@@ -42,6 +42,7 @@
         @if (dataLayoutStyle === componentLayoutStyleEnum.TABLE) {
           <div class="table-scroll-container">
             <angular2-smart-table
+              [class.ga-table-loading]="loading"
               [settings]="settingsSmartTable"
               [source]="smartTableSource"
               (userRowSelect)="selectTag($event)"
@@ -53,6 +54,7 @@
           }
         } @else {
           <ga-card-grid
+            [loading]="loading"
             [totalItems]="pagination?.totalItems"
             [settings]="settingsSmartTable"
             [source]="tags"
