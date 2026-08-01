@@ -106,7 +106,26 @@ $gauzy-density: (
 	gauzy-table-chip-padding-x: 0.375rem,
 	gauzy-table-chip-gap: 0.1875rem,
 	// A status pill should cost a row exactly one line box and no more.
-	gauzy-table-badge-height: 1.25rem
+	gauzy-table-badge-height: 1.25rem,
+	// ── People lists inside cells (`ngx-people-list`) ───────────────────────
+	// One shared treatment for "several people in one cell" (Members,
+	// Managers, Employees, Assigned To, Interviewers …). The whole group must
+	// cost the row a SINGLE line box, so the avatar is the tallest thing in it
+	// and everything else is sized off `gauzy-people-avatar-size`.
+	gauzy-people-avatar-size: 1.25rem,
+	// Horizontal gap between two people; also the gap between the avatar and
+	// the name inside one person.
+	gauzy-people-gap: 0.375rem,
+	// Gap inside the avatar-only stack. Deliberately NOT a negative margin:
+	// overlapped avatars need a ring to stay legible, and a ring is exactly the
+	// per-person border this treatment exists to get rid of.
+	gauzy-people-stack-gap: 0.125rem,
+	// Names truncate on WIDTH, never on a character count: anything shorter
+	// than this renders in full, only genuinely long names get an ellipsis.
+	gauzy-people-name-max-width: 8rem,
+	gauzy-people-font-size: 0.75rem,
+	// Initials fallback + the "+N" chip, both of which sit inside an avatar box.
+	gauzy-people-initials-font-size: 0.5625rem
 );
 
 $nb-themes: nb-register-theme(
