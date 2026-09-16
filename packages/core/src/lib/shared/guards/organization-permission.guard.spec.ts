@@ -166,6 +166,11 @@ function signToken(payload: { role: string; employeeId?: string | null; id?: str
 
 /**
  * Points `RequestContext` at a caller without needing a real HTTP request in flight.
+ *
+ * Since GHSA-3cgp-m8xc (stale token authorization) the guard reads the caller from the DB-fresh user
+ * JwtStrategy attaches to the request (`currentUser()` / `currentRoleName()`), never from the bearer
+ * token's claims. The token below deliberately carries a DIFFERENT, stale identity (a SUPER_ADMIN with
+ * no employee record) so that any regression back to decoding the token changes the verdicts.
  */
 function asCaller(options: {
 	role: string;
@@ -175,8 +180,13 @@ function asCaller(options: {
 	isSuperAdmin?: boolean;
 }) {
 	jest.spyOn(RequestContext, 'currentToken').mockReturnValue(
-		signToken({ role: options.role, employeeId: options.employeeId })
+		signToken({ role: RolesEnum.SUPER_ADMIN, employeeId: null, id: 'stale-token-user' })
 	);
+	jest.spyOn(RequestContext, 'currentUser').mockReturnValue({
+		id: 'user-1',
+		employeeId: options.employeeId ?? undefined
+	} as any);
+	jest.spyOn(RequestContext, 'currentRoleName').mockReturnValue(options.role as RolesEnum);
 	jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(
 		options.tenantId === undefined ? TENANT_ID : (options.tenantId as any)
 	);
@@ -386,10 +396,25 @@ describe('OrganizationPermissionGuard', () => {
 			await expect(guard.canActivate(context)).resolves.toBe(false);
 		});
 
-		it('denies when the request carries no usable token', async () => {
-			const { guard } = createGuard();
+		it('denies when the request carries no authenticated user', async () => {
+			const { guard, createQueryBuilder } = createGuard();
 			asCaller({ role: RolesEnum.ADMIN, employeeId: null, organizationId: 'org-allow' });
-			jest.spyOn(RequestContext, 'currentToken').mockReturnValue('not-a-jwt');
+			jest.spyOn(RequestContext, 'currentUser').mockReturnValue(null);
+
+			const context = createContext([PermissionsEnum.ALLOW_MANUAL_TIME], {
+				body: { organizationId: 'org-allow' }
+			});
+
+			await expect(guard.canActivate(context)).resolves.toBe(false);
+			expect(createQueryBuilder).not.toHaveBeenCalled();
+		});
+
+		it('authorizes from the DB-fresh employee context, never from the token claims', async () => {
+			// The token (see asCaller) claims no employee record; the request's validated user is an
+			// employee of the org-deny organization. Decoding the token would skip the employee's own
+			// organization and let the permissive org-allow named by the body through.
+			const { guard } = createGuard();
+			asCaller({ role: RolesEnum.EMPLOYEE, employeeId: 'employee-in-deny' });
 
 			const context = createContext([PermissionsEnum.ALLOW_MANUAL_TIME], {
 				body: { organizationId: 'org-allow' }

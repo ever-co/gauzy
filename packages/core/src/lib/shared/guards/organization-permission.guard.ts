@@ -4,7 +4,6 @@ import { Reflector } from '@nestjs/core';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Brackets, WhereExpressionBuilder } from 'typeorm';
-import { verify } from 'jsonwebtoken';
 import { PERMISSIONS_METADATA } from '@gauzy/constants';
 import { ID, IOrganization, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { deduplicate, isEmpty, isNotEmpty } from '@gauzy/utils';
@@ -94,22 +93,21 @@ export class OrganizationPermissionGuard implements CanActivate {
 			return true;
 		}
 
-		// Read the verified JWT. A request that arrives without a usable token cannot be authorized.
-		let role: string | undefined;
-		let employeeId: string | undefined;
-		let id: string | undefined;
+		// Authorize from the request's DB-fresh user, not from the bearer token's claims. The `role`
+		// claim is frozen at issuance, so decoding it here meant a demoted user kept the role (and the
+		// employee context) the token was minted with for the token's whole lifetime. `employeeId` is the
+		// claim JwtStrategy already validated against the database (active, same user) before attaching it.
+		const user = RequestContext.currentUser();
 
-		try {
-			const token = RequestContext.currentToken();
-			({ id, role, employeeId } = verify(token, env.JWT_SECRET) as {
-				id: string;
-				role: string;
-				employeeId: string;
-			});
-		} catch (error) {
-			console.log('OrganizationPermissionGuard: unable to verify the request token, access denied');
+		// No authenticated caller means no verdict can be reached: deny.
+		if (!user) {
+			console.log('OrganizationPermissionGuard: no authenticated user on the request, access denied');
 			return false;
 		}
+
+		const id: string | undefined = user.id;
+		const role: string | undefined = RequestContext.currentRoleName() ?? undefined;
+		const employeeId: string | undefined = user.employeeId;
 
 		const tenantId = RequestContext.currentTenantId();
 
