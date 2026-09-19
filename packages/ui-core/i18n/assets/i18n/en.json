@@ -5491,7 +5491,9 @@
 		"SCREENSHOTS": {
 			"SCREENSHOTS": "Screenshots",
 			"OF": "of",
-			"TIME_LOG": "TimeLog"
+			"TIME_LOG": "TimeLog",
+			"TAKEN_AT": "Screenshot taken at {{ time }}",
+			"POSITION": "Screenshot {{ position }} of {{ total }}"
 		},
 		"RUNNING_TIMER_WARNING": "Warning. Timer is running, you can only remove screenshots if you stop timer or Inside Timer app",
 		"DELETE_CONFIRM": "Are you sure to delete this screenshots and time log?",
