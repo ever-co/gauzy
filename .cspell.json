@@ -4,6 +4,9 @@
 	"$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
 	"ignoreRegExpList": ["GHSA-[A-Za-z0-9-]+"],
 	"words": [
+		"dotfile",
+		"dotfiles",
+		"unmocked",
 		"recno",
 		"blackhole",
 		"homelab",
@@ -266,6 +269,8 @@
 		"dearmor",
 		"deductable",
 		"dedup",
+		"deduped",
+		"dedups",
 		"deepmerge",
 		"deepseek",
 		"Dejavu",
@@ -842,6 +847,7 @@
 		"repos",
 		"reranking",
 		"resave",
+		"resaved",
 		"responsibile",
 		"resume",
 		"résumé",
@@ -1065,6 +1071,7 @@
 		"UPDATECHECK",
 		"uploader",
 		"uppercasing",
+		"upsert",
 		"upserted",
 		"upserting",
 		"upserts",
@@ -1245,7 +1252,12 @@
 		"upscaled",
 		"voxtral",
 		"webui",
-		"Yakutat"
+		"Yakutat",
+		"orms",
+		"toplevel",
+		"reimplementation",
+		"strategized",
+		"unwindowed"
 	],
 	"useGitignore": true,
 	"ignorePaths": [
