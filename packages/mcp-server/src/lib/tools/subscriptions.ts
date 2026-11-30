@@ -940,13 +940,29 @@ function unbilled(row: SubscriptionRow, outcome: UnbilledOutcome, reason: string
 }
 
 /**
- * A charge of the period that failed waits for the dunning schedule's next attempt, which the next billing answers.
- * A paused subscription is not read so: its next billing is where its resume puts it.
+ * A charge of the period that failed waits for the dunning schedule's next attempt, which the next billing answers as
+ * its billing instant. A paused subscription bills the period its resume puts it on at once, however late that period
+ * starts, so for it only a retry waits: one the next billing answers apart from the start of the period, which a failed
+ * opening charge keeps when the pause ends before its next attempt.
  */
 function waitsForRetry(row: SubscriptionRow, billing: UpcomingBilling, asOf: number): boolean {
-	const notPaused = row.status !== 'PAUSED';
 	const later = Date.parse(billing.nextBillingAt) > asOf;
-	return notPaused && later;
+	if (!later) {
+		return false;
+	}
+	if (row.status !== 'PAUSED') {
+		return true;
+	}
+	return Date.parse(billing.nextBillingAt) !== Date.parse(billing.periodStart);
+}
+
+/** Why a run bills nothing for a subscription whose failed charge waits for its retry, the resume of a paused one said. */
+function retryLaterReasonOf(row: SubscriptionRow, billing: UpcomingBilling): string {
+	const retried = `failed charge of its period is retried at ${billing.nextBillingAt}: the run bills nothing before.`;
+	if (row.status === 'PAUSED') {
+		return `Its pause is over, so the run resumes it, but a ${retried}`;
+	}
+	return `A ${retried}`;
 }
 
 /** What the next billing of a due subscription tells of the run: the cycle it bills, or why it bills none. */
@@ -965,11 +981,7 @@ async function upcomingOutcomeOf(
 		return unbilled(row, 'NOTHING_DUE', 'Its period is already invoiced or paid: the run bills nothing.');
 	}
 	if (waitsForRetry(row, billing, asOf)) {
-		return unbilled(
-			row,
-			'RETRY_LATER',
-			`A failed charge of its period is retried at ${billing.nextBillingAt}: the run bills nothing before.`
-		);
+		return unbilled(row, 'RETRY_LATER', retryLaterReasonOf(row, billing));
 	}
 	const plans = await billingPlansOf(row, plan, billing, planOf);
 	const billed = billedCycleOf(row, plans, billing);

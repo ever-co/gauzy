@@ -771,6 +771,43 @@ describe('subscriptions_billing_run', () => {
 		expect(now.isError).toBeFalsy();
 	});
 
+	it('bills nothing before the retry of a failed opening charge whose pause ended first, and says the run resumes it', async () => {
+		const openingFailed = row('s3', {
+			status: 'PAUSED',
+			billingCycleCount: 0,
+			pausedUntil: '2026-11-25T00:00:00.000Z',
+			nextBillingAt: '2026-11-10T00:00:00.000Z',
+			currentPeriodStart: '2026-11-10T00:00:00.000Z',
+			currentPeriodEnd: '2026-12-10T00:00:00.000Z'
+		});
+		const resumedLater = row('s4', {
+			status: 'PAUSED',
+			pausedUntil: '2026-11-26T00:00:00.000Z',
+			currentPeriodEnd: '2026-12-05T00:00:00.000Z'
+		});
+		bench.rows = [openingFailed, resumedLater];
+		bench.upcoming = {
+			[openingFailed.id]: upcoming(openingFailed.id, '2026-11-10T00:00:00.000Z', '2026-12-03T00:00:00.000Z'),
+			[resumedLater.id]: upcoming(resumedLater.id, '2026-12-05T00:00:00.000Z')
+		};
+
+		const { effects } = parsed(await call({ asOf: AS_OF }));
+
+		expect(effects.notBilled).toEqual([
+			{
+				subscriptionId: openingFailed.id,
+				customerId: CUSTOMER,
+				outcome: 'RETRY_LATER',
+				reason:
+					'Its pause is over, so the run resumes it, but a failed charge of its period is retried at ' +
+					'2026-12-03T00:00:00.000Z: the run bills nothing before.'
+			}
+		]);
+		expect(effects.billed).toEqual([
+			expect.objectContaining({ subscriptionId: resumedLater.id, periodStart: '2026-12-05T00:00:00.000Z' })
+		]);
+	});
+
 	it('shows no period for a resumed cycle that starts at the run, and commits it although each read moves it', async () => {
 		const resumed = row('s2', {
 			status: 'PAUSED',
