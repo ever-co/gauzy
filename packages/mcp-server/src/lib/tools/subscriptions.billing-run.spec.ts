@@ -22,6 +22,7 @@ const BASIC = '00000000-0000-4000-8000-000000000011';
 const RETIRED = '00000000-0000-4000-8000-000000000012';
 const DOLLAR = '00000000-0000-4000-8000-000000000013';
 const CUSTOMER = '00000000-0000-4000-8000-000000000030';
+const PAYMENT_METHOD = '00000000-0000-4000-8000-000000000070';
 
 const AS_OF = '2026-12-01T00:00:00.000Z';
 
@@ -53,6 +54,8 @@ function row(suffix: string, fields: Record<string, unknown>): Row {
 		nextBillingAt: null,
 		pausedUntil: null,
 		currentPeriodEnd: null,
+		paymentAccountHolderId: null,
+		paymentMethodTokenId: PAYMENT_METHOD,
 		metadata: {},
 		...fields
 	};
@@ -279,7 +282,7 @@ describe('subscriptions_billing_run', () => {
 		expect(effects.billed[2]).toEqual(expect.objectContaining({ setupFee: null, carriedCredit: null }));
 		expect(effects.billed[3]).toEqual(expect.objectContaining({ status: 'PENDING', setupFee: null }));
 		expect(warnings).toEqual([
-			'Each billed cycle raises an order for its amount, with the setup fee and less the carried credit shown, and charges it to the stored payment method of the subscription where one is set.',
+			'Each billed cycle raises an order for its amount, with the setup fee and less the carried credit shown, and charges it to the payment method remembered for the subscription. This preview does not check that the method can still be charged: one that cannot fails the cycle instead, a step of its dunning.',
 			'Before billing, the run also settles the plan changes of the organization left unfinished, which this preview does not show.'
 		]);
 		expect(pathsRead().filter((path) => path.endsWith('/upcoming-billing'))).toHaveLength(4);
@@ -341,6 +344,38 @@ describe('subscriptions_billing_run', () => {
 		]);
 		expect(pathsRead()).not.toContain(`/api/subscriptions/${cancelled.id}/upcoming-billing`);
 		expect(pathsRead()).not.toContain(`/api/subscriptions/${atLimit.id}/upcoming-billing`);
+		expect(post).not.toHaveBeenCalled();
+	});
+
+	it('shows the failed charge of a due subscription that remembers no payer, and bills one that remembers either', async () => {
+		const noPayer = row('n1', { nextBillingAt: '2026-11-30T00:00:00.000Z', paymentMethodTokenId: null });
+		const holderOnly = row('n2', {
+			nextBillingAt: '2026-11-30T01:00:00.000Z',
+			paymentMethodTokenId: null,
+			paymentAccountHolderId: '00000000-0000-4000-8000-000000000071'
+		});
+		bench.rows = [noPayer, holderOnly];
+		bench.upcoming = {
+			[noPayer.id]: upcoming(noPayer.id, '2026-11-30T00:00:00.000Z'),
+			[holderOnly.id]: upcoming(holderOnly.id, '2026-11-30T01:00:00.000Z')
+		};
+
+		const { effects, warnings } = parsed(await call({ asOf: AS_OF }));
+
+		expect(effects.notBilled).toEqual([
+			{
+				subscriptionId: noPayer.id,
+				customerId: CUSTOMER,
+				outcome: 'FAILS',
+				reason:
+					'No payment method is remembered for it: the run records a failed charge of its cycle ' +
+					'(SUBSCRIPTION_PAYMENT_METHOD_MISSING), a step of its dunning, and raises no order.'
+			}
+		]);
+		expect(effects.billed.map((cycle: { subscriptionId: string }) => cycle.subscriptionId)).toEqual([
+			holderOnly.id
+		]);
+		expect(warnings[0]).toContain('This preview does not check that the method can still be charged');
 		expect(post).not.toHaveBeenCalled();
 	});
 

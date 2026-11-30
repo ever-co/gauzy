@@ -84,7 +84,11 @@ const SCHEDULED_PLAN_CHANGE = 'scheduledPlanChange';
 
 const CHARGE_WARNING =
 	'Each billed cycle raises an order for its amount, with the setup fee and less the carried credit shown, and ' +
-	'charges it to the stored payment method of the subscription where one is set.';
+	'charges it to the payment method remembered for the subscription. This preview does not check that the method ' +
+	'can still be charged: one that cannot fails the cycle instead, a step of its dunning.';
+const MISSING_PAYER_REASON =
+	'No payment method is remembered for it: the run records a failed charge of its cycle ' +
+	'(SUBSCRIPTION_PAYMENT_METHOD_MISSING), a step of its dunning, and raises no order.';
 const RECOVERY_WARNING =
 	'Before billing, the run also settles the plan changes of the organization left unfinished, which this preview ' +
 	'does not show.';
@@ -188,6 +192,8 @@ interface SubscriptionRow {
 	pausedUntil?: string | null;
 	currentPeriodStart?: string | null;
 	currentPeriodEnd?: string | null;
+	paymentAccountHolderId?: string | null;
+	paymentMethodTokenId?: string | null;
 	metadata?: Record<string, unknown> | null;
 }
 
@@ -956,6 +962,15 @@ function waitsForRetry(row: SubscriptionRow, billing: UpcomingBilling, asOf: num
 	return Date.parse(billing.nextBillingAt) !== Date.parse(billing.periodStart);
 }
 
+/**
+ * The run charges a cycle to the account holder or the payment method the subscription remembers, and fails one that
+ * remembers neither before it raises an order (`resolvePayer`). Whether a remembered one can still be charged, no route
+ * shows.
+ */
+function remembersPayer(row: SubscriptionRow): boolean {
+	return !!row.paymentAccountHolderId || !!row.paymentMethodTokenId;
+}
+
 /** Why a run bills nothing for a subscription whose failed charge waits for its retry, the resume of a paused one said. */
 function retryLaterReasonOf(row: SubscriptionRow, billing: UpcomingBilling): string {
 	const retried = `failed charge of its period is retried at ${billing.nextBillingAt}: the run bills nothing before.`;
@@ -982,6 +997,9 @@ async function upcomingOutcomeOf(
 	}
 	if (waitsForRetry(row, billing, asOf)) {
 		return unbilled(row, 'RETRY_LATER', retryLaterReasonOf(row, billing));
+	}
+	if (!remembersPayer(row)) {
+		return unbilled(row, 'FAILS', MISSING_PAYER_REASON);
 	}
 	const plans = await billingPlansOf(row, plan, billing, planOf);
 	const billed = billedCycleOf(row, plans, billing);
@@ -1339,8 +1357,9 @@ function registerBillingRunTool(server: McpServer): void {
 			"Runs a billing pass over the organization's subscriptions due by asOf (now when omitted), oldest first and " +
 			`at most ${RUN_PASS_SIZE} per run: each active subscription whose billing instant has come, each paused one ` +
 			'whose pause ran out (resumed first) and each one whose trial ended is billed for its next period, unless an ' +
-			'unpaid invoice holds it. Billing a cycle raises its order and charges the stored payment method of the ' +
-			'subscription where one is set; one cancelled at the end of a period that is over is cancelled instead, and ' +
+			'unpaid invoice holds it. Billing a cycle raises its order and charges the payment method remembered for the ' +
+			'subscription; one that remembers none fails its cycle instead, and the preview shows so. One cancelled ' +
+			'at the end of a period that is over is cancelled instead, and ' +
 			'one at the cycle limit of its plan expired. The preview reads the due subscriptions, the unpaid invoices, ' +
 			'the plans and the next billings, and shows per subscription the cycle the run would bill (its plan, after ' +
 			'a change scheduled for the period, with the current plan beside it where the routes cannot confirm the ' +
