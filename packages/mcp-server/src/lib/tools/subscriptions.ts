@@ -1,7 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { apiClient } from '../common/api-client';
-import { explained, sanitizeErrorMessage } from '../common/error-utils';
+import { explained, sanitizeErrorMessage, sanitizeForLogging } from '../common/error-utils';
 import {
 	previewTokenRefusal,
 	registerReadTool,
@@ -21,6 +22,8 @@ const BILLINGS_PATH = '/api/subscription-billings';
 const BILLING_RUN_PATH = '/api/subscriptions/billing-run';
 
 const BILLING_RUN_TOOL = 'subscriptions_billing_run';
+
+const logger = new Logger('SubscriptionTools');
 
 /** What every subscription tool declares: its group and the feature code its routes are gated by. */
 const SUBSCRIPTIONS = { group: 'subscriptions', feature: 'FEATURE_SUBSCRIPTION' };
@@ -107,6 +110,14 @@ const PREVIEW_UNUSABLE_REFUSAL =
 const FUTURE_INSTANT_REFUSAL =
 	'The run bills at once every period due by its instant, so a run as of a later instant would charge periods ' +
 	'before they are due. Omit asOf to run as of now. Nothing was billed.';
+
+/**
+ * The code the run route gives a subscription whose billing threw an error naming no code of its own: one the route did
+ * not foresee, whose raw message (a database or driver error, say) it puts in the run's answer as it is.
+ */
+const UNFORESEEN_FAILURE_CODE = 'SUBSCRIPTION_BILL_FAILED';
+const UNFORESEEN_FAILURE_MESSAGE =
+	'The run could not bill this subscription, on an error it did not foresee. The MCP server logged its reason.';
 
 /** How far ahead of the current time an asOf is taken, for the clocks of the caller and the API to differ by. */
 const AS_OF_CLOCK_SKEW_MS = 60 * 1000;
@@ -1169,10 +1180,42 @@ async function refuseChangedSelection(args: BillingRunArgs): Promise<void> {
 	}
 }
 
+/** One subscription's outcome in the run's answer, as far as the tool reads it. */
+interface RunResult {
+	subscriptionId?: unknown;
+	errorCode?: unknown;
+	message?: unknown;
+}
+
+/**
+ * One subscription's outcome as the commit answers it: as the route answered it, but for the message of a failure the
+ * route did not foresee, which goes to the MCP server's log and is answered with a message of the tool's own.
+ */
+function shownResultOf(result: unknown): unknown {
+	const outcome = result as RunResult | null;
+	if (outcome?.errorCode !== UNFORESEEN_FAILURE_CODE) {
+		return result;
+	}
+	logger.warn(
+		`Billing run: subscription ${String(outcome.subscriptionId)} failed: ${sanitizeForLogging(outcome.message)}`
+	);
+	return { ...outcome, message: UNFORESEEN_FAILURE_MESSAGE };
+}
+
+/** The run's answer as the commit gives it: its counts and every outcome kept, an unforeseen error's text held back. */
+function shownRunOf(answer: unknown): unknown {
+	const results = (answer as { results?: unknown } | null)?.results;
+	if (!Array.isArray(results)) {
+		return answer;
+	}
+	return { ...(answer as object), results: results.map(shownResultOf) };
+}
+
 async function runBilling(args: BillingRunArgs) {
 	await refuseChangedSelection(args);
 	const body = runBillingBodyOf(args);
-	return apiClient.post(BILLING_RUN_PATH, body);
+	const answer = await apiClient.post(BILLING_RUN_PATH, body);
+	return shownRunOf(answer);
 }
 
 /** An input the subscription routes take as an exact decimal string. */

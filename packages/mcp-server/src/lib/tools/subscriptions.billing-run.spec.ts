@@ -9,6 +9,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { Logger } from '@nestjs/common';
 import { apiClient } from '../common/api-client';
 import { authManager } from '../common/auth-manager';
 import { registerSubscriptionTools } from './subscriptions';
@@ -919,6 +920,63 @@ describe('subscriptions_billing_run', () => {
 		expect(post.mock.calls[1][0]).toBe('/api/subscriptions/billing-run');
 		expect(JSON.parse(JSON.stringify(post.mock.calls[1][1]))).toEqual({});
 		expect(parsed(now).committed).toBe(true);
+	});
+
+	it("answers the run's counts and outcomes, with the text of an error the route did not foresee held back", async () => {
+		const logged = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		const unforeseen =
+			'insert into "subscription_billing" violates foreign key constraint "FK_9a8b7c" on 10.0.4.17';
+		const run = {
+			examined: 3,
+			billed: 1,
+			failed: 2,
+			skipped: 0,
+			results: [
+				{ subscriptionId: subscriptionId('i1'), billingId: 'cycle-1', status: 'PAID', replayed: false },
+				{
+					subscriptionId: subscriptionId('i2'),
+					status: 'FAILED',
+					replayed: false,
+					errorCode: 'SUBSCRIPTION_BILL_FAILED',
+					message: unforeseen
+				},
+				{
+					subscriptionId: subscriptionId('i3'),
+					billingId: 'cycle-3',
+					status: 'FAILED',
+					replayed: false,
+					errorCode: 'SUBSCRIPTION_PAYMENT_METHOD_MISSING',
+					message:
+						'No payment instrument is remembered for this subscription, so the cycle cannot be charged.'
+				}
+			]
+		};
+		post.mockResolvedValueOnce(run);
+		const { previewToken } = parsed(await call({ asOf: AS_OF }));
+
+		const answer = await call({
+			asOf: AS_OF,
+			preview: false,
+			idempotencyKey: 'run-2026-12-01-mixed',
+			previewToken
+		});
+
+		expect(answer.isError).toBeFalsy();
+		expect(answer.content[0].text).not.toContain('FK_9a8b7c');
+		expect(answer.content[0].text).not.toContain('10.0.4.17');
+		expect(parsed(answer).result).toEqual({
+			...run,
+			results: [
+				run.results[0],
+				{
+					...run.results[1],
+					message:
+						'The run could not bill this subscription, on an error it did not foresee. The MCP server logged its reason.'
+				},
+				run.results[2]
+			]
+		});
+		expect(logged).toHaveBeenCalledWith(expect.stringContaining('FK_9a8b7c'));
 	});
 
 	it('runs once for a repeated key, and refuses a commit without a key', async () => {

@@ -441,6 +441,9 @@ no idempotency key and receives `asOf` only: the tool's
 `idempotencyKey` answers a repeated call with the first result only within the MCP server process that received it, so
 a retry that reaches another process, or the same one after a restart, sends a new run. The route still bills each
 period of a subscription once, whatever the number of runs.
+The commit answers the run's counts and each subscription's outcome as the route gives them, except the message of a
+subscription whose billing failed on an error the route did not foresee (`SUBSCRIPTION_BILL_FAILED`, where the route
+passes the raw error text on): the MCP server logs that text and answers a message of its own.
 
 The route takes no selection: it bills what is due when it runs. So a commit needs the `previewToken` of its preview,
 and reads the run again, as the preview does, just before it is made: when the subscriptions, their periods or their
