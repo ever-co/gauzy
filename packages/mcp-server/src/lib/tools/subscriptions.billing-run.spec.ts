@@ -25,7 +25,7 @@ const CUSTOMER = '00000000-0000-4000-8000-000000000030';
 
 const AS_OF = '2026-12-01T00:00:00.000Z';
 
-/** The order the preview reads every list in: by id, so a row leaving a list between two pages moves none unread. */
+/** The order the preview reads every list in: by id, so the rows a page reads again show whether the list moved. */
 const BY_ID = { id: 'ASC' };
 
 type CallAnswer = { isError?: boolean; content: Array<{ type: string; text: string }> };
@@ -120,7 +120,10 @@ describe('subscriptions_billing_run', () => {
 	const call = async (args: Record<string, unknown>) =>
 		(await client.callTool({ name: 'subscriptions_billing_run', arguments: args })) as CallAnswer;
 
-	/** One page of the rows of a status, as a list route answers it, in id order when asked for it. */
+	/**
+	 * One page of the rows of a status, as a list route answers it, in id order when asked for it: copies of the rows,
+	 * so a row changed after the page was answered stays in it as it was read.
+	 */
 	function listPage(
 		rows: Row[],
 		params: { where: { status: string }; take: number; skip: number; order?: { id?: string } }
@@ -129,7 +132,9 @@ describe('subscriptions_billing_run', () => {
 		if (params.order?.id === 'ASC') {
 			matching.sort((left, right) => left.id.localeCompare(right.id));
 		}
-		const items = matching.slice(params.skip, params.skip + params.take);
+		const items = matching
+			.slice(params.skip, params.skip + params.take)
+			.map((candidate) => structuredClone(candidate));
 		return { items, total: matching.length };
 	}
 
@@ -378,13 +383,15 @@ describe('subscriptions_billing_run', () => {
 		expect(post).not.toHaveBeenCalled();
 	});
 
-	it('keeps the 101st due subscription when one read before it is cancelled between two pages', async () => {
-		const due = Array.from({ length: 101 }, (_, index) =>
-			row(`w${String(index).padStart(3, '0')}`, { nextBillingAt: '2026-11-30T00:00:00.000Z' })
-		);
+	it('gives no place in the pass to a subscription cancelled after the first page, and takes the 201st due', async () => {
+		const due = Array.from({ length: 201 }, (_, index) => {
+			const minute = String(index % 60).padStart(2, '0');
+			const hour = String(Math.floor(index / 60)).padStart(2, '0');
+			return row(`w${String(index).padStart(3, '0')}`, { nextBillingAt: `2026-11-30T${hour}:${minute}:00.000Z` });
+		});
 		bench.rows = [...due];
 		bench.upcoming = Object.fromEntries(
-			due.map((subscription) => [subscription.id, upcoming(subscription.id, '2026-11-30T00:00:00.000Z')])
+			due.map((subscription) => [subscription.id, upcoming(subscription.id, String(subscription.nextBillingAt))])
 		);
 		let activePagesRead = 0;
 		get.mockImplementation(async (path: string, config?: { params?: { where?: { status?: string } } }) => {
@@ -394,7 +401,44 @@ describe('subscriptions_billing_run', () => {
 				activePagesRead += 1;
 			}
 			if (activePage && activePagesRead === 1) {
+				// The oldest due is cancelled once the first page holds it as ACTIVE: the route no longer takes it.
 				due[0].status = 'CANCELED';
+				delete bench.upcoming[due[0].id];
+			}
+			return answer;
+		});
+
+		const { effects, warnings } = parsed(await call({ asOf: AS_OF }));
+		const billed = effects.billed.map((cycle: { subscriptionId: string }) => cycle.subscriptionId);
+
+		expect(effects.due).toBe(200);
+		expect(billed).toEqual(due.slice(1).map((subscription) => subscription.id));
+		expect(effects.notBilled).toEqual([]);
+		expect(warnings.some((warning: string) => warning.includes('subscriptions are due'))).toBe(false);
+		expect(post).not.toHaveBeenCalled();
+	});
+
+	it('reads the list again when a subscription joins it before a page read, and shows the run that bills it', async () => {
+		const due = Array.from({ length: 100 }, (_, index) =>
+			row(`k${String(index + 1).padStart(3, '0')}`, { nextBillingAt: '2026-11-30T00:00:00.000Z' })
+		);
+		const activatedMeanwhile = row('k000', { status: 'PENDING', nextBillingAt: '2026-11-29T00:00:00.000Z' });
+		bench.rows = [activatedMeanwhile, ...due];
+		bench.upcoming = Object.fromEntries(
+			[activatedMeanwhile, ...due].map((subscription) => [
+				subscription.id,
+				upcoming(subscription.id, String(subscription.nextBillingAt))
+			])
+		);
+		let activePagesRead = 0;
+		get.mockImplementation(async (path: string, config?: { params?: { where?: { status?: string } } }) => {
+			const answer = await answerFor(path, config);
+			const activePage = path === '/api/subscriptions' && config?.params?.where?.status === 'ACTIVE';
+			if (activePage) {
+				activePagesRead += 1;
+			}
+			if (activePage && activePagesRead === 1) {
+				activatedMeanwhile.status = 'ACTIVE';
 			}
 			return answer;
 		});
@@ -402,7 +446,8 @@ describe('subscriptions_billing_run', () => {
 		const { effects } = parsed(await call({ asOf: AS_OF }));
 		const billed = effects.billed.map((cycle: { subscriptionId: string }) => cycle.subscriptionId);
 
-		expect(billed).toContain(due[100].id);
+		expect(billed[0]).toBe(activatedMeanwhile.id);
+		expect(billed).toHaveLength(101);
 		expect(post).not.toHaveBeenCalled();
 	});
 

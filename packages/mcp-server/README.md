@@ -441,7 +441,9 @@ and reads the run again, as the preview does, just before it is made: when the s
 amounts differ from what the preview showed, the commit is refused and the run must be previewed again. A
 subscription that falls due in the moment between that read and the route's own is still billed; only a selection the
 route itself takes would close that gap. The preview reads every list in id order, each page from a few rows before
-where the last ended, so a subscription cancelled between two pages moves no other one past the read.
+where the last ended, and reads the list again from the start when those rows moved: a subscription cancelled or
+activated between two pages would otherwise leave a stale copy in the selection, or miss one the run bills. A list
+that keeps moving through three reads refuses the preview.
 
 ### 🏗️ Technical Features
 

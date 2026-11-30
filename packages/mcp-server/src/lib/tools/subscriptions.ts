@@ -53,11 +53,14 @@ const SHORTEST_IDEMPOTENCY_KEY = 8;
 /** How many subscriptions one billing run takes: the route's own default, which the tool leaves as it is. */
 const RUN_PASS_SIZE = 200;
 
-/** The most rows a list route answers in one page, and how many rows before a page's start each page reads again. */
+/**
+ * The most rows a list route answers in one page, and how many rows of the page before each page reads again: the rows
+ * that show whether the list moved under the read.
+ */
 const LIST_PAGE_SIZE = 100;
 const LIST_PAGE_OVERLAP = 10;
 
-/** How many times the preview reads a list from the start while more rows leave it meanwhile than a page reads again. */
+/** How many times the preview reads a list from the start while rows leave or join it before the page being read. */
 const LIST_READ_ATTEMPTS = 3;
 
 const LIST_CHANGED_REFUSAL =
@@ -243,7 +246,7 @@ interface RunContext {
 	held: Map<string, number[]>;
 }
 
-/** A row a list route answers, which a read in id order keeps its place by. */
+/** A row a list route answers, which a read in id order finds again by its id. */
 interface IdentifiedRow {
 	id: string;
 }
@@ -487,49 +490,44 @@ function pageByIdQuery(where: Record<string, unknown>, offset: number) {
 }
 
 /**
- * A page read past the cursor holds no row read before: the rows that left the list since the last page number more
- * than a page reads again, and a row between the cursor and that page may have gone unread.
+ * Whether a page starts with the rows the page before ended with, at the places they were read at. A row that left
+ * the list or joined it before them since moves them: the rows read before would then keep a copy of a row no longer
+ * in the list (a subscription cancelled meanwhile, taking a place in the pass it no longer takes) or miss one now in
+ * it (a subscription activated meanwhile, which the run bills).
  */
-function startsPastCursor(items: readonly IdentifiedRow[], lastId: string | null): boolean {
-	if (lastId === null) {
+function startsWithRowsRead(items: readonly IdentifiedRow[], readAgain: readonly IdentifiedRow[]): boolean {
+	if (items.length < readAgain.length) {
 		return false;
 	}
-	const first = items[0];
-	if (!first) {
-		return true;
-	}
-	return compareText(first.id, lastId) > 0;
+	return readAgain.every((row, index) => items[index].id === row.id);
 }
 
 /**
- * The rows of a list route the filter keeps, in id order, read as a cursor on the id: each page starts a few rows
- * before where the last one ended and is kept from the row after the last id read, so a row leaving the list between
- * two pages moves no row that stays in it past the cursor unread. Null when more rows left than a page reads again.
+ * The rows of a list route the filter keeps, in id order, page by page: each page starts with the last rows of the
+ * page before, read again to show that no row left or joined the list before them meanwhile. Null when one did: the
+ * rows read no longer hold the list as it is, so it is read again from the start.
  */
 async function readByIdOnce<T extends IdentifiedRow>(
 	path: string,
 	where: Record<string, unknown>
 ): Promise<T[] | null> {
 	const rows: T[] = [];
-	let lastId: string | null = null;
 	for (let offset = 0; ; offset += LIST_PAGE_SIZE - LIST_PAGE_OVERLAP) {
 		const params = pageByIdQuery(where, offset);
 		const answer = await apiClient.get<{ items?: T[] }>(path, { params });
 		const items = answer?.items ?? [];
-		if (startsPastCursor(items, lastId)) {
+		const readAgain = rows.slice(offset);
+		if (!startsWithRowsRead(items, readAgain)) {
 			return null;
 		}
-		const cursor = lastId;
-		const unread = items.filter((row) => cursor === null || compareText(row.id, cursor) > 0);
-		rows.push(...unread);
-		lastId = rows[rows.length - 1]?.id ?? null;
+		rows.push(...items.slice(readAgain.length));
 		if (items.length < LIST_PAGE_SIZE) {
 			return rows;
 		}
 	}
 }
 
-/** Every row of a list route the filter keeps, read again from the start while too many rows leave it meanwhile. */
+/** Every row of a list route the filter keeps, read again from the start while rows leave or join it meanwhile. */
 async function readAllById<T extends IdentifiedRow>(path: string, where: Record<string, unknown>): Promise<T[]> {
 	for (let attempt = 1; attempt <= LIST_READ_ATTEMPTS; attempt += 1) {
 		const rows = await readByIdOnce<T>(path, where);
