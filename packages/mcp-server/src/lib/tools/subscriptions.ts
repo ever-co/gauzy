@@ -186,6 +186,7 @@ interface SubscriptionRow {
 	billingCycleCount?: number;
 	nextBillingAt?: string | null;
 	pausedUntil?: string | null;
+	currentPeriodStart?: string | null;
 	currentPeriodEnd?: string | null;
 	metadata?: Record<string, unknown> | null;
 }
@@ -209,8 +210,9 @@ interface BilledCycle {
 	status: string;
 	amount: string;
 	currency: string;
-	periodStart: string;
-	periodEnd: string;
+	/** Null for a period that starts at the run's own instant, which no read knows before the run. */
+	periodStart: string | null;
+	periodEnd: string | null;
 	setupFee: string | null;
 	carriedCredit: string | null;
 	/** The cycle bills on the plan a scheduled change moves the subscription to. */
@@ -234,7 +236,7 @@ interface BillingPlans {
 interface RunOutcome {
 	billed?: BilledCycle;
 	unbilled?: UnbilledSubscription;
-	warning?: string;
+	warnings?: string[];
 }
 
 /** Reads a plan by id, each plan once per preview. */
@@ -860,6 +862,29 @@ function billingPlanSummaryOf(row: SubscriptionRow, plan: PlanRow) {
 	return { planId: plan.id, plan: plan.code ?? null, setupFee: setupFeeOf(row, plan) };
 }
 
+/**
+ * A paused subscription whose paid period is over resumes onto a period that starts at the resume itself, the instant
+ * the run is made at: the next billing route answers that period from the instant it is asked at, so two reads a moment
+ * apart answer two periods, and neither is the run's. Any other period a resume bills starts at an instant the
+ * subscription holds (its next billing, or the start or the end of its current period).
+ */
+function startsAtResume(row: SubscriptionRow, billing: UpcomingBilling): boolean {
+	if (row.status !== 'PAUSED') {
+		return false;
+	}
+	const start = Date.parse(billing.periodStart);
+	const held = [row.nextBillingAt, row.currentPeriodStart, row.currentPeriodEnd];
+	return !held.some((instant) => !!instant && Date.parse(instant) === start);
+}
+
+/** The period a cycle covers as the preview shows and signs it: unknown, both ends null, when it starts at the run. */
+function shownPeriodOf(row: SubscriptionRow, billing: UpcomingBilling) {
+	if (startsAtResume(row, billing)) {
+		return { periodStart: null, periodEnd: null };
+	}
+	return { periodStart: billing.periodStart, periodEnd: billing.periodEnd };
+}
+
 /** The cycle a run bills, on the plan that bills it, and on the current plan should the run refuse the change. */
 function billedCycleOf(row: SubscriptionRow, plans: BillingPlans, billing: UpcomingBilling): BilledCycle {
 	const billingPlan = plans.plan;
@@ -875,8 +900,7 @@ function billedCycleOf(row: SubscriptionRow, plans: BillingPlans, billing: Upcom
 		status: row.status,
 		amount: billing.amount,
 		currency: billing.currency,
-		periodStart: billing.periodStart,
-		periodEnd: billing.periodEnd,
+		...shownPeriodOf(row, billing),
 		setupFee: setupFeeOf(row, billingPlan),
 		carriedCredit: carriedCreditOf(row),
 		scheduledPlanChange: billingPlan.id !== row.planId,
@@ -885,9 +909,9 @@ function billedCycleOf(row: SubscriptionRow, plans: BillingPlans, billing: Upcom
 }
 
 /** Says that a scheduled change the routes cannot confirm may leave the cycle on the current plan. */
-function unconfirmedChangeWarningOf(row: SubscriptionRow, plans: BillingPlans): string | undefined {
+function unconfirmedChangeWarningOf(row: SubscriptionRow, plans: BillingPlans): string | null {
 	if (!plans.ifChangeRefused) {
-		return undefined;
+		return null;
 	}
 	const target = plans.plan.code ?? plans.plan.id;
 	const current = plans.ifChangeRefused.code ?? plans.ifChangeRefused.id;
@@ -896,6 +920,18 @@ function unconfirmedChangeWarningOf(row: SubscriptionRow, plans: BillingPlans): 
 		"the run also refuses it when the plan's product is no longer sold, its lines cannot be priced or the " +
 		`change's record does not verify, and then bills plan ${current} as ifChangeRefused shows. The amount shown ` +
 		"is the route's own either way."
+	);
+}
+
+/** Says why a cycle shows no period: it starts when the run resumes the subscription. */
+function resumePeriodWarningOf(row: SubscriptionRow, billing: UpcomingBilling): string | null {
+	if (!startsAtResume(row, billing)) {
+		return null;
+	}
+	return (
+		`Subscription ${row.id} resumes from its pause after the period it paid for ended: its new period starts ` +
+		'when the run resumes it, at the instant the run is made, so this preview shows no period for it. The ' +
+		"amount shown is the route's."
 	);
 }
 
@@ -937,8 +973,8 @@ async function upcomingOutcomeOf(
 	}
 	const plans = await billingPlansOf(row, plan, billing, planOf);
 	const billed = billedCycleOf(row, plans, billing);
-	const warning = unconfirmedChangeWarningOf(row, plans);
-	return { billed, warning };
+	const warnings = [unconfirmedChangeWarningOf(row, plans), resumePeriodWarningOf(row, billing)];
+	return { billed, warnings: warnings.filter((warning): warning is string => warning !== null) };
 }
 
 /** What a run does with one due subscription, read in the order the run decides it. */
@@ -1070,9 +1106,7 @@ async function previewBillingRun(args: BillingRunArgs): Promise<WritePreview> {
 		if (outcome.unbilled) {
 			notBilled.push(outcome.unbilled);
 		}
-		if (outcome.warning) {
-			cycleWarnings.push(outcome.warning);
-		}
+		cycleWarnings.push(...(outcome.warnings ?? []));
 	}
 	const effects = { asOf: args.asOf ?? null, due: due.length, billed, notBilled };
 	const warnings = runWarningsOf(selection, billed.length, cycleWarnings);
@@ -1298,7 +1332,8 @@ function registerBillingRunTool(server: McpServer): void {
 			'one at the cycle limit of its plan expired. The preview reads the due subscriptions, the unpaid invoices, ' +
 			'the plans and the next billings, and shows per subscription the cycle the run would bill (its plan, after ' +
 			'a change scheduled for the period, with the current plan beside it where the routes cannot confirm the ' +
-			'change, amount, period, setup fee, carried credit) or why it would bill none; ' +
+			'change, amount, period, setup fee, carried credit) or why it would bill none; a paused subscription whose ' +
+			'paid period is over resumes onto a period starting at the run itself, shown as no period (null); ' +
 			'it bills nothing. The run is made as of now: an asOf already past is refused, since the next billings are ' +
 			'read as of now, and so is one more than a minute ahead, which would bill periods before they are due, or ' +
 			'one ahead at all that takes a paused subscription. A commit needs the previewToken of its preview, and reads ' +

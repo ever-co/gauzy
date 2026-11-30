@@ -227,7 +227,11 @@ describe('subscriptions_billing_run', () => {
 			metadata: { pendingCredit: { amount: '10.000000', currency: 'EUR' } }
 		});
 		const notYetDue = row('a3', { nextBillingAt: '2026-12-15T00:00:00.000Z' });
-		const pauseOver = row('a4', { status: 'PAUSED', pausedUntil: '2026-11-28T00:00:00.000Z' });
+		const pauseOver = row('a4', {
+			status: 'PAUSED',
+			pausedUntil: '2026-11-28T00:00:00.000Z',
+			currentPeriodEnd: '2026-12-05T00:00:00.000Z'
+		});
 		const neverActivated = row('a5', { status: 'PENDING', nextBillingAt: '2026-11-01T00:00:00.000Z' });
 		const trialOver = row('a6', {
 			status: 'PENDING',
@@ -239,7 +243,7 @@ describe('subscriptions_billing_run', () => {
 		bench.upcoming = {
 			[renewal.id]: upcoming(renewal.id, '2026-11-30T00:00:00.000Z'),
 			[firstCycle.id]: upcoming(firstCycle.id, '2026-11-29T00:00:00.000Z'),
-			[pauseOver.id]: upcoming(pauseOver.id, '2026-11-28T00:00:00.000Z'),
+			[pauseOver.id]: upcoming(pauseOver.id, '2026-12-05T00:00:00.000Z'),
 			[trialOver.id]: upcoming(trialOver.id, '2026-11-30T12:00:00.000Z')
 		};
 
@@ -765,6 +769,50 @@ describe('subscriptions_billing_run', () => {
 		expect(commit.isError).toBe(true);
 		expect(post).not.toHaveBeenCalled();
 		expect(now.isError).toBeFalsy();
+	});
+
+	it('shows no period for a resumed cycle that starts at the run, and commits it although each read moves it', async () => {
+		const resumed = row('s2', {
+			status: 'PAUSED',
+			pausedUntil: '2026-11-20T00:00:00.000Z',
+			nextBillingAt: '2026-11-15T00:00:00.000Z',
+			currentPeriodStart: '2026-10-15T00:00:00.000Z',
+			currentPeriodEnd: '2026-11-15T00:00:00.000Z'
+		});
+		bench.rows = [resumed];
+		// The next billing route starts the resumed period at the instant it is asked at: a second later on each read.
+		let apiClock = Date.parse(AS_OF);
+		get.mockImplementation(async (path: string, config?: { params?: unknown }) => {
+			if (path === `/api/subscriptions/${resumed.id}/upcoming-billing`) {
+				apiClock += 1000;
+				return upcoming(resumed.id, new Date(apiClock).toISOString());
+			}
+			return answerFor(path, config);
+		});
+
+		const preview = parsed(await call({}));
+		const answer = await call({
+			preview: false,
+			idempotencyKey: 'run-resumed',
+			previewToken: preview.previewToken
+		});
+
+		expect(preview.effects.billed).toEqual([
+			expect.objectContaining({
+				subscriptionId: resumed.id,
+				amount: '98.000000',
+				periodStart: null,
+				periodEnd: null
+			})
+		]);
+		expect(preview.warnings).toContain(
+			`Subscription ${resumed.id} resumes from its pause after the period it paid for ended: its new period starts ` +
+				'when the run resumes it, at the instant the run is made, so this preview shows no period for it. The ' +
+				"amount shown is the route's."
+		);
+		expect(answer.isError).toBeFalsy();
+		expect(parsed(answer).committed).toBe(true);
+		expect(post).toHaveBeenCalledTimes(1);
 	});
 
 	it('runs as of now without an instant, and says so with no instant in its effects', async () => {

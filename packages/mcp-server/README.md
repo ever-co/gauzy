@@ -423,8 +423,11 @@ the routes only (`GET /subscriptions`, `GET /subscription-billings`, `GET /subsc
 `GET /subscriptions/:id/upcoming-billing`, under `SUBSCRIPTIONS_VIEW`): the subscriptions due by the run's instant,
 selected and ordered as the run selects them (those an unpaid invoice holds left out first), at most 200, and for each
 the cycle the run would bill (its plan after a change scheduled for the period, amount, period, setup fee, carried
-credit) or why it would bill none. A scheduled plan change that passes what the routes show keeps the current plan
-beside it (`ifChangeRefused`), since the run also refuses a change on grounds no route shows. The run orders paused
+credit) or why it would bill none. A paused subscription whose paid period is over resumes onto a period that starts
+at the run's own instant, which no read knows before the run: its cycle shows no period (`periodStart` and `periodEnd`
+null) and a warning says so, so a commit is not refused for a period that moves with every read. A scheduled plan
+change that passes what the routes show keeps the current plan beside it (`ifChangeRefused`), since the run also
+refuses a change on grounds no route shows. The run orders paused
 subscriptions by the end of their pause only; the preview breaks a tie by id and warns when tied subscriptions straddle
 the cut of a pass.
 It does not show the unfinished plan changes the run settles first. The tool runs only as of now: in its preview and
