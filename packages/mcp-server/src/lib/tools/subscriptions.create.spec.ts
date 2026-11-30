@@ -52,11 +52,10 @@ const request = { planId: PLAN, customerId: CUSTOMER, quantity: '2', activate: t
 /** A write no spec expects: refused, so it never reaches the HTTP client while the spec reports the call. */
 const unexpectedWrite = () => Promise.reject(new Error('An unexpected write reached the API client'));
 
-async function connectedClient(server: McpServer): Promise<Client> {
+/** Connects the client to the server over an in-memory link; both are the caller's to close, connected or not. */
+async function connect(server: McpServer, client: Client): Promise<void> {
 	const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-	const client = new Client({ name: 'Acme assistant', version: '0.0.0' });
 	await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
-	return client;
 }
 
 describe('subscriptions_create', () => {
@@ -71,6 +70,10 @@ describe('subscriptions_create', () => {
 		(await client.callTool({ name: 'subscriptions_create', arguments: args })) as CallAnswer;
 
 	beforeEach(async () => {
+		// Each spec starts with none of the last one's resources, so a setup that fails tears down only its own.
+		server = undefined;
+		client = undefined;
+		otherWrites = [];
 		jest.spyOn(authManager, 'getDefaultParams').mockReturnValue({ tenantId: TENANT, organizationId: ORGANIZATION });
 		jest.spyOn(authManager, 'getUserId').mockReturnValue('marie');
 		plan = proPlan();
@@ -88,7 +91,8 @@ describe('subscriptions_create', () => {
 		];
 		server = new McpServer({ name: 'subscription-create-spec', version: '0.0.0' }, { capabilities: { tools: {} } });
 		registerSubscriptionTools(server);
-		client = await connectedClient(server);
+		client = new Client({ name: 'Acme assistant', version: '0.0.0' });
+		await connect(server, client);
 	});
 
 	afterEach(async () => {
@@ -97,8 +101,12 @@ describe('subscriptions_create', () => {
 				expect(write).not.toHaveBeenCalled();
 			}
 		} finally {
-			await Promise.allSettled([client.close(), server.close()]);
-			jest.restoreAllMocks();
+			try {
+				await Promise.allSettled([client?.close(), server?.close()]);
+			} finally {
+				// Every spy is restored, even when a close or the setup failed.
+				jest.restoreAllMocks();
+			}
 		}
 	});
 
