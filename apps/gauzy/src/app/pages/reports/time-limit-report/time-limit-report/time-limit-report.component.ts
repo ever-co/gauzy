@@ -10,7 +10,11 @@ import { distinctUntilChange, isEmpty } from '@gauzy/ui-core/common';
 import { DateRangePickerBuilderService, Store, TimesheetFilterService, TimesheetService } from '@gauzy/ui-core/core';
 import { IGetTimeLimitReportInput, ITimeLogFilters } from '@gauzy/contracts';
 import { BaseSelectorFilterComponent, GauzyFiltersComponent, TimeZoneService } from '@gauzy/ui-core/shared';
-import { ITimeLimitRow, TimeLimitDetailsComponent } from '../time-limit-details/time-limit-details.component';
+import {
+	ITimeLimitPeriod,
+	ITimeLimitRow,
+	TimeLimitDetailsComponent
+} from '../time-limit-details/time-limit-details.component';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -154,17 +158,26 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 			return;
 		}
 
-		this.dialogService.open(TimeLimitDetailsComponent, {
-			context: {
-				row,
-				date,
-				duration: this.duration,
-				request,
-				rangeStart: this.request?.startDate ? moment(this.request.startDate).format('YYYY-MM-DD') : null,
-				rangeEnd: this.request?.endDate ? moment(this.request.endDate).format('YYYY-MM-DD') : null,
-				timeFormat: this.filters?.timeFormat
-			},
-			autoFocus: true
-		});
+		this.dialogService
+			.open(TimeLimitDetailsComponent, {
+				context: {
+					row,
+					date,
+					duration: this.duration,
+					request,
+					rangeStart: this.request?.startDate ? moment(this.request.startDate).format('YYYY-MM-DD') : null,
+					rangeEnd: this.request?.endDate ? moment(this.request.endDate).format('YYYY-MM-DD') : null,
+					timeFormat: this.filters?.timeFormat,
+					periods: (this.dailyData || []) as ITimeLimitPeriod[]
+				},
+				autoFocus: true
+			})
+			.onClose.pipe(
+				// An entry was changed from the dialog: the report's figures are out of date
+				filter((changed: boolean) => !!changed),
+				tap(() => this.getTimeLimitReport()),
+				untilDestroyed(this)
+			)
+			.subscribe();
 	}
 }
