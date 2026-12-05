@@ -1337,6 +1337,36 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "Подробности дневного лимита",
+				"TITLE_WEEK": "Подробности недельного лимита",
+				"VIEW": "Посмотреть подробности",
+				"NO_LIMIT": "Лимит не задан",
+				"OVER_LIMIT": "Сверх лимита",
+				"USED": "Использовано лимита",
+				"BY_DAY": "По дням",
+				"DAYS_WORKED": "Отработано дней: {{ count }} из {{ total }}",
+				"BY_PROJECT": "По проектам",
+				"TOP_TASKS": "Основные задачи",
+				"NO_TIME": "За этот период время не записано.",
+				"UNAVAILABLE": "Не удалось загрузить детализацию.",
+				"AVG_ACTIVITY": "Средняя активность",
+				"ENTRIES": "Записи времени",
+				"BILLABLE": "Оплачиваемое",
+				"DAILY_AVERAGE": "В среднем за день",
+				"WORKED_BETWEEN": "Работа с — по",
+				"TIME_SPLIT": "Время по типу",
+				"TRACKED": "Отслежено",
+				"MANUAL": "Вручную",
+				"IDLE": "Простой",
+				"RESUMED": "Возобновлено",
+				"BY_CLIENT": "По клиентам",
+				"ENTRY_COUNT": "Записей: {{ count }}",
+				"RUNNING": "Идёт",
+				"MORE_ENTRIES": "И ещё записей: {{ count }}"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Открыть проект {{ name }}",

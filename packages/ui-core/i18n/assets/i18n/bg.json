@@ -1356,6 +1356,36 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "Подробности за дневния лимит",
+				"TITLE_WEEK": "Подробности за седмичния лимит",
+				"VIEW": "Преглед на подробностите",
+				"NO_LIMIT": "Няма зададен лимит",
+				"OVER_LIMIT": "Над лимита",
+				"USED": "Използван лимит",
+				"BY_DAY": "По дни",
+				"DAYS_WORKED": "{{ count }} от {{ total }} работни дни",
+				"BY_PROJECT": "По проекти",
+				"TOP_TASKS": "Основни задачи",
+				"NO_TIME": "Няма отчетено време за този период.",
+				"UNAVAILABLE": "Разбивката не можа да бъде заредена.",
+				"AVG_ACTIVITY": "Средна активност",
+				"ENTRIES": "Записи на време",
+				"BILLABLE": "Фактурируемо",
+				"DAILY_AVERAGE": "Средно на ден",
+				"WORKED_BETWEEN": "Работа между",
+				"TIME_SPLIT": "Време по тип",
+				"TRACKED": "Проследено",
+				"MANUAL": "Ръчно",
+				"IDLE": "Неактивно",
+				"RESUMED": "Възобновено",
+				"BY_CLIENT": "По клиенти",
+				"ENTRY_COUNT": "Записи: {{ count }}",
+				"RUNNING": "В ход",
+				"MORE_ENTRIES": "И още {{ count }} записа"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Отвори проекта {{ name }}",

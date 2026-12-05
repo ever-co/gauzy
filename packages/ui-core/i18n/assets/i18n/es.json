@@ -1331,6 +1331,36 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "Detalles del límite diario",
+				"TITLE_WEEK": "Detalles del límite semanal",
+				"VIEW": "Ver detalles",
+				"NO_LIMIT": "Sin límite establecido",
+				"OVER_LIMIT": "Por encima del límite",
+				"USED": "Límite usado",
+				"BY_DAY": "Por día",
+				"DAYS_WORKED": "{{ count }} de {{ total }} días trabajados",
+				"BY_PROJECT": "Por proyecto",
+				"TOP_TASKS": "Tareas principales",
+				"NO_TIME": "No se registró tiempo en este periodo.",
+				"UNAVAILABLE": "No se pudo cargar el desglose.",
+				"AVG_ACTIVITY": "Actividad media",
+				"ENTRIES": "Entradas de tiempo",
+				"BILLABLE": "Facturable",
+				"DAILY_AVERAGE": "Promedio diario",
+				"WORKED_BETWEEN": "Trabajó entre",
+				"TIME_SPLIT": "Tiempo por tipo",
+				"TRACKED": "Registrado",
+				"MANUAL": "Manual",
+				"IDLE": "Inactivo",
+				"RESUMED": "Reanudado",
+				"BY_CLIENT": "Por cliente",
+				"ENTRY_COUNT": "Entradas: {{ count }}",
+				"RUNNING": "En curso",
+				"MORE_ENTRIES": "Y {{ count }} entradas más"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Abrir el proyecto {{ name }}",

@@ -1333,6 +1333,36 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "פרטי מגבלה יומית",
+				"TITLE_WEEK": "פרטי מגבלה שבועית",
+				"VIEW": "הצג פרטים",
+				"NO_LIMIT": "לא הוגדרה מגבלה",
+				"OVER_LIMIT": "מעל המגבלה",
+				"USED": "ניצול המגבלה",
+				"BY_DAY": "לפי יום",
+				"DAYS_WORKED": "{{ count }} מתוך {{ total }} ימי עבודה",
+				"BY_PROJECT": "לפי פרויקט",
+				"TOP_TASKS": "משימות מובילות",
+				"NO_TIME": "לא נרשם זמן בתקופה זו.",
+				"UNAVAILABLE": "לא ניתן היה לטעון את הפירוט.",
+				"AVG_ACTIVITY": "פעילות ממוצעת",
+				"ENTRIES": "רישומי זמן",
+				"BILLABLE": "לחיוב",
+				"DAILY_AVERAGE": "ממוצע יומי",
+				"WORKED_BETWEEN": "עבד בין",
+				"TIME_SPLIT": "זמן לפי סוג",
+				"TRACKED": "במעקב",
+				"MANUAL": "ידני",
+				"IDLE": "לא פעיל",
+				"RESUMED": "חודש",
+				"BY_CLIENT": "לפי לקוח",
+				"ENTRY_COUNT": "רישומים: {{ count }}",
+				"RUNNING": "פועל",
+				"MORE_ENTRIES": "ועוד {{ count }} רישומים"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Open project {{ name }}",

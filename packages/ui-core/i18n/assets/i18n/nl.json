@@ -1329,6 +1329,36 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "Details daglimiet",
+				"TITLE_WEEK": "Details weeklimiet",
+				"VIEW": "Details bekijken",
+				"NO_LIMIT": "Geen limiet ingesteld",
+				"OVER_LIMIT": "Boven de limiet",
+				"USED": "Gebruikte limiet",
+				"BY_DAY": "Per dag",
+				"DAYS_WORKED": "{{ count }} van {{ total }} dagen gewerkt",
+				"BY_PROJECT": "Per project",
+				"TOP_TASKS": "Belangrijkste taken",
+				"NO_TIME": "Geen tijd geregistreerd in deze periode.",
+				"UNAVAILABLE": "De uitsplitsing kon niet worden geladen.",
+				"AVG_ACTIVITY": "Gemiddelde activiteit",
+				"ENTRIES": "Tijdregistraties",
+				"BILLABLE": "Factureerbaar",
+				"DAILY_AVERAGE": "Daggemiddelde",
+				"WORKED_BETWEEN": "Gewerkt tussen",
+				"TIME_SPLIT": "Tijd per type",
+				"TRACKED": "Bijgehouden",
+				"MANUAL": "Handmatig",
+				"IDLE": "Inactief",
+				"RESUMED": "Hervat",
+				"BY_CLIENT": "Per klant",
+				"ENTRY_COUNT": "Registraties: {{ count }}",
+				"RUNNING": "Loopt",
+				"MORE_ENTRIES": "En nog {{ count }} registraties"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Project {{ name }} openen",

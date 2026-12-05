@@ -1328,6 +1328,36 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "تفاصيل الحد اليومي",
+				"TITLE_WEEK": "تفاصيل الحد الأسبوعي",
+				"VIEW": "عرض التفاصيل",
+				"NO_LIMIT": "لم يتم تعيين حد",
+				"OVER_LIMIT": "تجاوز الحد",
+				"USED": "المستخدم من الحد",
+				"BY_DAY": "حسب اليوم",
+				"DAYS_WORKED": "{{ count }} من {{ total }} أيام عمل",
+				"BY_PROJECT": "حسب المشروع",
+				"TOP_TASKS": "أبرز المهام",
+				"NO_TIME": "لم يتم تسجيل أي وقت في هذه الفترة.",
+				"UNAVAILABLE": "تعذر تحميل التفاصيل.",
+				"AVG_ACTIVITY": "متوسط النشاط",
+				"ENTRIES": "إدخالات الوقت",
+				"BILLABLE": "قابل للفوترة",
+				"DAILY_AVERAGE": "المتوسط اليومي",
+				"WORKED_BETWEEN": "العمل بين",
+				"TIME_SPLIT": "الوقت حسب النوع",
+				"TRACKED": "مُتتبَّع",
+				"MANUAL": "يدوي",
+				"IDLE": "خامل",
+				"RESUMED": "مُستأنف",
+				"BY_CLIENT": "حسب العميل",
+				"ENTRY_COUNT": "الإدخالات: {{ count }}",
+				"RUNNING": "قيد التشغيل",
+				"MORE_ENTRIES": "و {{ count }} إدخالات أخرى"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "فتح المشروع {{ name }}",
