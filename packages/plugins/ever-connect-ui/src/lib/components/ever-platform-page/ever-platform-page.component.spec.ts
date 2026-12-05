@@ -62,6 +62,7 @@ describe('EverPlatformPageComponent', () => {
 		connect: jest.fn(),
 		checkApproval: jest.fn(),
 		setPublicUrl: jest.fn(),
+		refreshEntitlement: jest.fn(),
 		clearPublicUrl: jest.fn(),
 		licenceSummary: jest.fn()
 	};
@@ -186,11 +187,17 @@ describe('EverPlatformPageComponent', () => {
 		component.reportAddress();
 		expect(api.licenceSummary).toHaveBeenCalledTimes(1);
 
+		// A refresh on demand can store the installation's document and then fail on the
+		// organization's: the summary is read again, so a licence that was stored is shown.
+		api.refreshEntitlement.mockReturnValue(throwError(() => ({ status: 502, error: {} })));
+		component.refreshEntitlement();
+		expect(api.licenceSummary).toHaveBeenCalledTimes(2);
+
 		// The operator's connection is approved: the section says so without a reload of the page.
 		api.checkApproval.mockReturnValue(of({ status: 'connected' }));
 		component.checkApproval();
 		fixture.detectChanges();
-		expect(api.licenceSummary).toHaveBeenCalledTimes(2);
+		expect(api.licenceSummary).toHaveBeenCalledTimes(3);
 		expect(find('licence-connection')?.textContent).toContain('EVER_CONNECT.LICENCE.CONNECTED');
 	});
 

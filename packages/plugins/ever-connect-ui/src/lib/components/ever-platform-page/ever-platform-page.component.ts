@@ -909,7 +909,9 @@ export class EverPlatformPageComponent implements OnInit {
 
 	refreshEntitlement(): void {
 		if (!this.organizationId) return;
-		this.run(this.api.refreshEntitlement(this.organizationId), () => undefined);
+		// The installation's document is stored before the organization's is asked for: when the second
+		// fails, the first is kept, so the Licence section reads what is stored now.
+		this.run(this.api.refreshEntitlement(this.organizationId), () => undefined, true);
 	}
 
 	/** Operator only: reads the chosen `.jws` file (at most 16 KiB) and imports it. */
@@ -945,7 +947,8 @@ export class EverPlatformPageComponent implements OnInit {
 		});
 	}
 
-	private run<T>(action: Observable<T>, done: (value: T) => void): void {
+	/** `rereadLicenceOnFailure`: for an action that can be stored in part before it fails. */
+	private run<T>(action: Observable<T>, done: (value: T) => void, rereadLicenceOnFailure = false): void {
 		this.busy = true;
 		this.notice = null;
 		action.subscribe({
@@ -956,7 +959,12 @@ export class EverPlatformPageComponent implements OnInit {
 				// The Licence section above (and the notice) read the same connection: they follow it.
 				this.licence.refresh();
 			},
-			error: (error: HttpErrorResponse) => this.failed(error)
+			error: (error: HttpErrorResponse) => {
+				this.failed(error);
+				if (rereadLicenceOnFailure) {
+					this.licence.refresh();
+				}
+			}
 		});
 	}
 

@@ -86,10 +86,10 @@ import { EverConnectLicenceService } from './licence.service';
 			.connect-card {
 				margin: 0 0 16px;
 				padding: 16px 20px;
-				border: 1px solid var(--border-basic-color-4, #e4e9f2);
-				border-radius: var(--border-radius, 0.25rem);
-				background: var(--background-basic-color-1, #fff);
-				color: var(--text-basic-color);
+				border: 1px solid var(--gauzy-border-default-color);
+				border-radius: var(--border-radius);
+				background: var(--gauzy-card-1);
+				color: var(--gauzy-text-color-1);
 				text-align: start;
 			}
 			h2 {
@@ -106,7 +106,7 @@ import { EverConnectLicenceService } from './licence.service';
 				font-size: 0.75rem;
 				line-height: 1rem;
 				font-weight: 400;
-				color: var(--text-hint-color);
+				color: var(--gauzy-text-color-2);
 			}
 			.lead {
 				margin: 0 0 8px;

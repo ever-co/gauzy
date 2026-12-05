@@ -138,6 +138,21 @@ describe('MembersNoticeComponent', () => {
 		expect(find('members-notice')).toBeNull();
 	});
 
+	it('a browser that keeps nothing: dismissing one kind of notice does not hide the other', () => {
+		jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+			throw new Error('denied');
+		});
+		const { find, fixture } = render({ userId: 'u1', summary: summary(NO_LICENCE) });
+		find('members-notice-dismiss')?.click();
+		fixture.detectChanges();
+		expect(find('members-notice')).toBeNull();
+
+		// The same person then attaches a licence that covers fewer members than they have.
+		summary$.next({ userId: 'u1', summary: summary(OVER) });
+		fixture.detectChanges();
+		expect(find('members-notice-text')?.textContent).toContain('EVER_CONNECT.MEMBERS_NOTICE.OVER');
+	});
+
 	it('a link the answer should not carry is replaced by the known one', () => {
 		const { find } = render({
 			userId: 'u1',

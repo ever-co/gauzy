@@ -3,7 +3,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NbButtonModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { browserStorage } from './browser-storage';
-import { dismissNotice, noticeAction, noticeText, readDismissals, shouldShowNotice } from './licence.logic';
+import {
+	dismissNotice,
+	LicenceNotice,
+	noticeAction,
+	noticeText,
+	readDismissals,
+	shouldShowNotice
+} from './licence.logic';
 import { EverConnectLicenceService } from './licence.service';
 
 /**
@@ -67,10 +74,10 @@ import { EverConnectLicenceService } from './licence.service';
 				gap: 0.25rem 0.75rem;
 				margin-bottom: 0.75rem;
 				padding: 0.375rem 0.75rem;
-				border: 1px solid var(--border-basic-color-4, #e4e9f2);
-				border-radius: 0.375rem;
-				background: var(--background-basic-color-2, #f7f9fc);
-				color: var(--text-basic-color);
+				border: 1px solid var(--gauzy-border-default-color);
+				border-radius: calc(var(--border-radius) / 2);
+				background: var(--gauzy-card-2);
+				color: var(--gauzy-text-color-1);
 				font-size: 0.75rem;
 				line-height: 1.125rem;
 			}
@@ -94,16 +101,16 @@ export class MembersNoticeComponent {
 	private readonly licence = inject(EverConnectLicenceService);
 	private readonly current = toSignal(this.licence.summary$, { initialValue: null });
 	/**
-	 * The person who dismissed the strip on this page: it leaves at once, also in a browser that keeps
-	 * nothing (there it is back when the page is loaded again).
+	 * What was dismissed on this page, by person and kind of notice: the strip leaves at once, also in a
+	 * browser that keeps nothing (there it is back when the page is loaded again).
 	 */
-	private readonly dismissedBy = signal<string | null>(null);
+	private readonly dismissedHere = signal<ReadonlySet<string>>(new Set());
 
 	/** The notice to show now, or `null`. */
 	protected readonly view = computed(() => {
 		const current = this.current();
 		const notice = current?.summary.notice;
-		if (!current || !notice || this.dismissedBy() === current.userId) {
+		if (!current || !notice || this.dismissedHere().has(dismissedKey(current.userId, notice.kind))) {
 			return null;
 		}
 		const action = noticeAction(current.summary);
@@ -120,6 +127,9 @@ export class MembersNoticeComponent {
 			return;
 		}
 		dismissNotice(browserStorage(), current.userId, notice, Date.now());
-		this.dismissedBy.set(current.userId);
+		this.dismissedHere.update((seen) => new Set(seen).add(dismissedKey(current.userId, notice.kind)));
 	}
 }
+
+/** One entry for each person and kind of notice: dismissing "no licence" does not hide "over your licence". */
+const dismissedKey = (userId: string, kind: LicenceNotice['kind']): string => `${userId}:${kind}`;

@@ -548,6 +548,22 @@ export class SetupComponent implements OnInit, OnDestroy {
 	}
 
 	/**
+	 * The line that says Ever Platform was opened. It follows the same choice of server as the card, so it
+	 * leaves when the person goes back and picks a server that is not this app's own.
+	 */
+	public get showConnectCardOpened(): boolean {
+		return (
+			this.connectCardOpened &&
+			offersSetupConnectCard({
+				integrated: !!this.connectivity.integrated,
+				timerApp: !!this.isDesktopTimer,
+				agentApp: !!this.isAgent,
+				answered: false
+			})
+		);
+	}
+
+	/**
 	 * "Connect" opens Ever Platform in the system browser; "Not now" only removes the card. Either way the
 	 * card is not offered again, and the wizard goes on as it was.
 	 */
