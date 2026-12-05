@@ -1,10 +1,13 @@
 // The ui-core barrel boots half the app (and needs packages this spec does not): what the card names from it is doubled.
 jest.mock('@gauzy/ui-core/core', () => ({ Store: class Store {} }));
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { NbSelectComponent, NbThemeModule } from '@nebular/theme';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { IChatTaskUpdateResult, PermissionsEnum } from '@gauzy/contracts';
 import { Store } from '@gauzy/ui-core/core';
 import { ChatTaskSummary } from '../../chat-tasks';
+import { ChatPresenceService } from '../../services/chat-presence.service';
 import { ChatTasksService } from '../../services/chat-tasks.service';
 import { ChatUiService } from '../../services/chat-ui.service';
 import { TaskCardComponent } from './task-card.component';
@@ -31,11 +34,12 @@ describe('TaskCardComponent', () => {
 			reload: jest.fn(() => of(TASK))
 		};
 		await TestBed.configureTestingModule({
-			imports: [TaskCardComponent],
+			imports: [TaskCardComponent, NbThemeModule.forRoot()],
 			providers: [
 				{ provide: ChatUiService, useValue: { updateTask } },
 				{ provide: ChatTasksService, useValue: tasks },
-				{ provide: Store, useValue: { hasPermission: (permission: string) => granted.has(permission) } }
+				{ provide: Store, useValue: { hasPermission: (permission: string) => granted.has(permission) } },
+				{ provide: ChatPresenceService, useValue: { presenceOf: () => 'offline', watch: () => NEVER } }
 			]
 		}).compileComponents();
 		fixture = TestBed.createComponent(TaskCardComponent);
@@ -48,11 +52,12 @@ describe('TaskCardComponent', () => {
 	});
 
 	const element = (): HTMLElement => fixture.nativeElement;
-	const select = (test: string): HTMLSelectElement | null => element().querySelector(`[data-test="${test}"]`);
-	function pick(test: string, value: string): void {
-		const control = select(test) as HTMLSelectElement;
-		control.value = value;
-		control.dispatchEvent(new Event('change'));
+	const select = (test: string): NbSelectComponent | null =>
+		fixture.debugElement.query(By.css(`nb-select[data-test="${test}"]`))?.componentInstance ?? null;
+	const optionValues = (test: string): unknown[] => select(test)?.options.map((option) => option.value) ?? [];
+	/** A pick in the list, as the select answers it (a multiple select answers the whole selection). */
+	function pick(test: string, value: string | string[]): void {
+		(select(test) as NbSelectComponent).selectedChange.emit(value);
 		fixture.detectChanges();
 	}
 
@@ -63,12 +68,64 @@ describe('TaskCardComponent', () => {
 		expect(link.textContent).toContain('Fix login');
 	});
 
+	it('shows what else the task holds: its type, project, description, due date, estimate, size and assignees', () => {
+		fixture.componentRef.setInput('summary', {
+			...TASK,
+			issueType: 'Bug',
+			projectName: 'Website',
+			description: 'The login page loops.',
+			dueDate: '2020-01-15T00:00:00.000Z',
+			estimate: 9000,
+			size: 'medium',
+			assigneeIds: ['e1', 'e2']
+		});
+		fixture.detectChanges();
+		const text = (test: string) => element().querySelector(`[data-test="${test}"]`)?.textContent?.trim() ?? '';
+		expect(text('task-meta')).toContain('Bug');
+		expect(text('task-meta')).toContain('Website');
+		expect(text('task-description')).toBe('The login page loops.');
+		expect(text('task-due')).toContain('2020');
+		// Past its date and not resolved: overdue.
+		expect(element().querySelector('[data-test="task-due"]')?.classList).toContain('overdue');
+		expect(text('task-estimate')).toBe('2h 30m');
+		expect(text('task-size')).toBe('medium');
+		expect(element().querySelectorAll('[data-test="task-faces"] ngx-chat-person-avatar').length).toBe(2);
+		expect(element().querySelector('[data-test="task-faces"]')?.getAttribute('title')).toBe('Anna, Ben');
+	});
+
+	it("draws the status as the task page's tag, tinted with its record's colour", () => {
+		tasks.statusChoices.mockReturnValue(of([{ name: 'Open', id: 's1', color: '#1e40af' }, { name: 'in-progress', id: 's2', color: '#fde68a' }]));
+		fixture.componentRef.setInput('summary', { ...TASK });
+		fixture.detectChanges();
+		const tag = element().querySelector('[data-test="task-status"] [data-test="task-status-tag"]') as HTMLElement;
+		// The name as the task page writes it, as stored.
+		expect(tag.textContent?.trim()).toBe('Open');
+		expect(tag.style.getPropertyValue('--status-color')).toBe('#1e40af');
+
+		// A status the list does not hold: the task's own record colours it; to a reader who cannot change it, in the facts.
+		granted.clear();
+		fixture.componentRef.setInput('summary', { ...TASK, status: 'ready-for-review', statusColor: '#fde68a' });
+		fixture.detectChanges();
+		const shown = element().querySelector('.task-status [data-test="task-status-tag"]') as HTMLElement;
+		expect(shown.textContent?.trim()).toBe('ready-for-review');
+		expect(shown.style.getPropertyValue('--status-color')).toBe('#fde68a');
+	});
+
+	it('shows no facts line for a task without any', () => {
+		fixture.componentRef.setInput('summary', { ...TASK, assigneeIds: [] });
+		fixture.detectChanges();
+		expect(element().querySelector('[data-test="task-facts"]')).toBeNull();
+		expect(element().querySelector('[data-test="task-description"]')).toBeNull();
+	});
+
 	it("offers the project's statuses, the priorities and the people to a reader who may change tasks", () => {
 		expect(tasks.statusChoices).toHaveBeenCalledWith(TASK);
-		expect([...(select('task-status')?.options ?? [])].map((option) => option.value)).toEqual(['Open', 'Done']);
-		expect(select('task-status')?.value).toBe('Open');
-		expect(select('task-priority')?.value).toBe('high');
-		expect([...(select('task-assignee')?.options ?? [])].map((option) => option.textContent?.trim())).toEqual(['CHAT.TASKS.ASSIGNED', '✓ Anna', 'Ben']);
+		expect(optionValues('task-status')).toEqual(['Open', 'Done']);
+		expect(select('task-status')?.selected).toBe('Open');
+		expect(select('task-priority')?.selected).toBe('high');
+		expect(optionValues('task-assignee')).toEqual(['e1', 'e2']);
+		expect(select('task-assignee')?.selected).toEqual(['e1']);
+		expect(element().querySelector('[data-test="task-assignee"]')?.textContent).toContain('CHAT.TASKS.ASSIGNED');
 	});
 
 	it('changes the status with its record, then reads the whole task again (the answer may lack its assignees)', () => {
@@ -91,7 +148,7 @@ describe('TaskCardComponent', () => {
 	it('keeps the controls held after a change it could not read again, and offers to read again', () => {
 		// The change went through; the read after it failed (a passing failure answers undefined).
 		tasks.reload.mockReturnValueOnce(of(undefined));
-		pick('task-assignee', 'e2');
+		pick('task-assignee', ['e1', 'e2']);
 		expect(updateTask).toHaveBeenCalledWith('m1', 't1', { assigneeEmployeeIds: ['e1', 'e2'] });
 		// What the card holds may be older than what is stored: no change until a read succeeds.
 		expect(select('task-assignee')?.disabled).toBe(true);
@@ -103,15 +160,53 @@ describe('TaskCardComponent', () => {
 		expect(element().querySelector('[data-test="task-unsynced"]')).toBeNull();
 	});
 
-	it('clears the priority, and adds or takes off one assignee at a time', () => {
+	it('clears the priority, and sends the assignees as picked', () => {
 		pick('task-priority', '');
 		expect(updateTask).toHaveBeenLastCalledWith('m1', 't1', { priority: null });
-		pick('task-assignee', 'e2');
+		pick('task-assignee', ['e1', 'e2']);
 		expect(updateTask).toHaveBeenLastCalledWith('m1', 't1', { assigneeEmployeeIds: ['e1', 'e2'] });
-		// The list goes back to its count after each pick.
-		expect(select('task-assignee')?.value).toBe('');
-		pick('task-assignee', 'e1');
+		pick('task-assignee', []);
 		expect(updateTask).toHaveBeenLastCalledWith('m1', 't1', { assigneeEmployeeIds: [] });
+	});
+
+	it('keeps the assignees the list does not offer (an inactive employee, one past its limit)', () => {
+		fixture.componentRef.setInput('summary', { ...TASK, assigneeIds: ['e1', 'gone'] });
+		fixture.detectChanges();
+		// The select answers only the ids it has options for.
+		pick('task-assignee', ['e1', 'e2']);
+		expect(updateTask).toHaveBeenLastCalledWith('m1', 't1', { assigneeEmployeeIds: ['e1', 'e2', 'gone'] });
+	});
+
+	it('turns overdue when its due moment passes while the card is open', () => {
+		jest.useFakeTimers({ now: new Date('2026-12-04T10:00:00.000Z') });
+		try {
+			fixture.componentRef.setInput('summary', { ...TASK, dueDate: '2026-12-04T11:00:00.000Z' });
+			fixture.detectChanges();
+			const due = () => element().querySelector('[data-test="task-due"]')?.classList;
+			expect(due()).not.toContain('overdue');
+			jest.advanceTimersByTime(60 * 60 * 1000 + 10);
+			fixture.detectChanges();
+			expect(due()).toContain('overdue');
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('shows no finished task as overdue, though nothing set its resolved date', () => {
+		fixture.componentRef.setInput('summary', { ...TASK, dueDate: '2020-01-15T00:00:00.000Z', finished: true });
+		fixture.detectChanges();
+		expect(element().querySelector('[data-test="task-due"]')?.classList).not.toContain('overdue');
+	});
+
+	it('sends nothing when the pick changes nothing, or while a change is on its way', () => {
+		pick('task-status', 'Open');
+		pick('task-priority', 'high');
+		pick('task-assignee', ['e1']);
+		expect(updateTask).not.toHaveBeenCalled();
+		updateTask.mockReturnValueOnce(new Subject<IChatTaskUpdateResult>());
+		pick('task-status', 'Done');
+		pick('task-priority', 'low');
+		expect(updateTask).toHaveBeenCalledTimes(1);
 	});
 
 	it("shows the platform's refusal and reads the task again", () => {

@@ -153,11 +153,19 @@ export class ChatTasksService {
 		if (!read) {
 			const params = toParams({ ...(organizationId ? { organizationId } : {}), ...(task.projectId ? { projectId: task.projectId } : {}) });
 			read = this.http.get<IPagination<ITaskStatus>>(`${API_PREFIX}/task-statuses`, { params }).pipe(
-				map((page) => (page?.items ?? []).map((status) => ({ id: status.id ? String(status.id) : null, name: status.name, value: status.value, order: status.order }))),
+				map((page) =>
+					(page?.items ?? []).map((status) => ({
+						id: status.id ? String(status.id) : null,
+						name: status.name,
+						value: status.value,
+						order: status.order,
+						color: status.color ?? null
+					}))
+				),
 				catchError(() => {
 					// Not kept for the next cards: a passing failure is asked again by the next card that opens.
 					this.statusReads.delete(key);
-					return of([] as Array<{ id: string | null; name?: string; value?: string; order?: number }>);
+					return of([] as Array<{ id: string | null; name?: string; value?: string; order?: number; color?: string | null }>);
 				}),
 				shareReplay(1)
 			);
@@ -183,7 +191,7 @@ export class ChatTasksService {
 	summary(id: ID): Observable<ChatTaskSummary | null | undefined> {
 		const where = { id: String(id), ...(this.organizationId ? { organizationId: this.organizationId } : {}) };
 		return this.http
-			.get<IPagination<ITask>>(`${API_PREFIX}/tasks`, { params: toParams({ where, relations: ['taskStatus', 'members'], take: 1 }) })
+			.get<IPagination<ITask>>(`${API_PREFIX}/tasks`, { params: toParams({ where, relations: ['taskStatus', 'members', 'project'], take: 1 }) })
 			.pipe(
 				map((page) => {
 					const task = (page?.items ?? []).find((item) => String(item?.id) === String(id));
