@@ -55,17 +55,27 @@
 }
 
 // The eye button that opens a line's details: just wide enough for the icon.
+// The row packs its columns from the start (see `report-table.scss`); this
+// one alone takes the leftover width before it, so the button sits at the
+// row's far end rather than straight after the last figure.
 .actions-column {
 	@include report-column(40px);
 	justify-content: flex-end;
+	margin-inline-start: auto;
 }
 
+// Pulled 12px into the row's 16px gutter, so the icon ends near the row's edge
+// instead of 20px short of it.
 .view-button {
-	padding: 0.25rem;
+	margin-inline-end: -12px;
+	padding: 3px;
 	color: nb-theme(text-hint-color);
 
 	nb-icon {
+		width: 14px;
+		height: 14px;
 		margin: 0;
+		font-size: 14px;
 	}
 
 	&:hover {
