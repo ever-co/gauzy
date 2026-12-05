@@ -1,3 +1,4 @@
+// cspell:ignore notgauzy myever
 import {
 	ADDITIONAL_MEMBER_MONTHLY_USD,
 	buildLicenceSummary,

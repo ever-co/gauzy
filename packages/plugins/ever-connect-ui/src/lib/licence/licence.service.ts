@@ -1,3 +1,4 @@
+// cspell:ignore Showable
 import { inject, Injectable } from '@angular/core';
 import { Observable, of, Subject } from 'rxjs';
 import { catchError, distinctUntilChanged, map, shareReplay, startWith, switchMap } from 'rxjs/operators';
