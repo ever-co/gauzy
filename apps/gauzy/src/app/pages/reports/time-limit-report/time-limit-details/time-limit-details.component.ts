@@ -17,6 +17,7 @@ import {
 import { toUtcOffset } from '@gauzy/ui-core/common';
 import { Store, TimesheetService } from '@gauzy/ui-core/core';
 import { ViewTimeLogModalComponent } from '@gauzy/ui-core/shared';
+import { ITimeLimitPrintDocument, printTimeLimitDetails } from './time-limit-details-print';
 
 /** One employee's line of the time limit report, as the table holds it. */
 export interface ITimeLimitRow {
@@ -115,16 +116,10 @@ function formatDuration(seconds: number): string {
 	return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
 }
 
-/** One CSV field, quoted when it needs to be. */
-function csvField(value: unknown): string {
-	const text = value === null || value === undefined ? '' : String(value);
-	return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
 /**
  * The details of one line of the Weekly / Daily Limits report: the employee's limit for the period against the time
  * they logged, how it compares with the period before, and where the time went - on a timeline, by type, day,
- * project, client and task, entry by entry.
+ * project, client and task, entry by entry - and saves all of it as a PDF.
  *
  * The headline figures are the row's own, so the dialog never disagrees with the line it was opened from; the rest
  * is read from the employee's time logs for that period, with the report's other filters. The arrows step to the
@@ -437,53 +432,150 @@ export class TimeLimitDetailsComponent implements OnInit {
 			.subscribe();
 	}
 
-	/** Downloads the period's time entries as a CSV file. */
-	exportCsv(): void {
-		const t = (key: string) => this._translateService.instant(key);
-		const header = [
-			t('REPORT_PAGE.DATE'),
-			t('REPORT_PAGE.TIME_LIMIT.DETAILS.START'),
-			t('REPORT_PAGE.TIME_LIMIT.DETAILS.END'),
-			t('REPORT_PAGE.DURATION'),
-			t('REPORT_PAGE.TIME_LIMIT.DETAILS.TYPE'),
-			t('REPORT_PAGE.PROJECT'),
-			t('REPORT_PAGE.TIME_LIMIT.DETAILS.TASK'),
-			t('REPORT_PAGE.CLIENT'),
-			t('REPORT_PAGE.TIME_LIMIT.DETAILS.BILLABLE'),
-			t('REPORT_PAGE.ACTIVITY'),
-			t('REPORT_PAGE.TIME_LIMIT.DETAILS.NOTES')
-		];
-		const rows = this.allEntries.map((log) => {
-			const start = moment.utc(log.startedAt).tz(this.timeZone);
-			const end = log.stoppedAt ? moment.utc(log.stoppedAt).tz(this.timeZone) : null;
-			const activity = this.activityOf(log);
-			return [
-				start.format('YYYY-MM-DD'),
-				start.format('HH:mm:ss'),
-				end ? end.format('HH:mm:ss') : t('REPORT_PAGE.TIME_LIMIT.DETAILS.RUNNING'),
-				formatDuration(log.duration),
-				t('REPORT_PAGE.TIME_LIMIT.DETAILS.' + (log.logType || TimeLogType.TRACKED)),
-				log.project?.name ?? '',
-				log.task?.title ?? '',
-				log.organizationContact?.name ?? '',
-				t(log.isBillable ? 'REPORT_PAGE.TIME_LIMIT.DETAILS.YES' : 'REPORT_PAGE.TIME_LIMIT.DETAILS.NO'),
-				activity === null ? '' : `${activity}%`,
-				log.description ?? ''
-			];
-		});
+	/**
+	 * Opens the print dialog on a print-only page of everything the dialog shows - the figures, the breakdowns and
+	 * every time entry - where it is saved as a PDF (or printed).
+	 */
+	downloadPdf(): void {
+		const locale = this._translateService.getCurrentLang() || 'en';
+		const t = (key: string, params?: Record<string, unknown>) => this._translateService.instant(key, params);
+		const d = (key: string, params?: Record<string, unknown>) => t('REPORT_PAGE.TIME_LIMIT.DETAILS.' + key, params);
+		const date = (value: string) => moment(value, 'YYYY-MM-DD').locale(locale).format('LL');
+		const format = this.timeFormat ?? this._store.selectedOrganization?.timeFormat;
+		const clock = format === TimeFormatEnum.FORMAT_24_HOURS ? 'HH:mm' : 'hh:mm A';
+		const time = (value: Date | string) => moment.utc(value).tz(this.timeZone).locale(locale).format(clock);
+		const isDay = this.duration === 'day';
+		const period = this.isMultiDay ? `${date(this.from)} – ${date(this.to)}` : date(this.from);
 
-		// A byte order mark, so spreadsheet apps read the file as UTF-8
-		const csv = '﻿' + [header, ...rows].map((line) => line.map(csvField).join(',')).join('\r\n');
-		const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-		const url = URL.createObjectURL(blob);
-		const name = (this.employeeName || 'employee').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
-		const anchor = document.createElement('a');
-		anchor.href = url;
-		anchor.download = `time-limit-${name}-${this.from}${this.isMultiDay ? '_' + this.to : ''}.csv`;
-		document.body.appendChild(anchor);
-		anchor.click();
-		anchor.remove();
-		URL.revokeObjectURL(url);
+		const comparison =
+			this.previousDelta === null
+				? null
+				: this.previousDelta === 0
+				? d(isDay ? 'SAME_AS_PREVIOUS_DAY' : 'SAME_AS_PREVIOUS_WEEK')
+				: d(isDay ? 'VS_PREVIOUS_DAY' : 'VS_PREVIOUS_WEEK', {
+						delta: this.previousDeltaSign + formatDuration(this.previousDeltaSize)
+				  });
+
+		const share = (value: number) => `${value}%`;
+		const pdf: ITimeLimitPrintDocument = {
+			lang: locale,
+			rtl: ['ar', 'he'].includes(locale),
+			title: [d(isDay ? 'TITLE_DAY' : 'TITLE_WEEK'), this.employeeName, this.from + (this.isMultiDay ? '_' + this.to : '')]
+				.filter(Boolean)
+				.join(' - '),
+			organization: this._store.selectedOrganization?.name ?? null,
+			printedOn: d('PRINTED_ON', { date: moment().locale(locale).format('LL') }),
+			heading: `${d(isDay ? 'TITLE_DAY' : 'TITLE_WEEK')} · ${this.employeeName || t('REPORT_PAGE.NO_EMPLOYEE')}`,
+			period,
+			notes:
+				this.overLimit > 0
+					? [d('OVER_LIMIT_NOTE', { over: formatDuration(this.overLimit), percent: this.percentage })]
+					: [],
+			figures: [
+				{ label: t('REPORT_PAGE.LIMIT'), value: this.limit > 0 ? formatDuration(this.limit) : d('NO_LIMIT') },
+				{ label: t('REPORT_PAGE.SPENT_HOURS'), value: formatDuration(this.spent), sub: comparison },
+				this.overLimit > 0
+					? { label: d('OVER_LIMIT'), value: formatDuration(this.overLimit), alert: true }
+					: { label: t('REPORT_PAGE.REMAINING_HOURS'), value: formatDuration(this.remaining) },
+				{ label: d('USED'), value: share(this.percentage) }
+			],
+			secondaryFigures: [
+				{ label: d('AVG_ACTIVITY'), value: this.activity !== null ? share(this.activity) : '—' },
+				{ label: d('ENTRIES'), value: String(this.entryCount) },
+				{ label: d('BILLABLE'), value: formatDuration(this.billable), sub: share(this.billableShare) },
+				this.isMultiDay
+					? { label: d('DAILY_AVERAGE'), value: this.daysWorked ? formatDuration(this.dailyAverage) : '—' }
+					: {
+							label: d('WORKED_BETWEEN'),
+							value: this.firstStart ? `${time(this.firstStart)} – ${time(this.lastStop)}` : '—'
+					  }
+			],
+			tables: [
+				{
+					title: d('TIME_SPLIT'),
+					caption: this.breaks > 0 ? d('BREAKS_NOTE', { duration: formatDuration(this.breaks) }) : null,
+					columns: [{ label: d('TYPE') }, { label: t('REPORT_PAGE.DURATION'), numeric: true }, { label: '%', numeric: true }],
+					rows: this.types.map((item) => [t(item.label), formatDuration(item.duration), share(item.share)])
+				},
+				...(this.isMultiDay
+					? [
+							{
+								title: d('BY_DAY'),
+								caption: d('DAYS_WORKED', { count: this.daysWorked, total: this.days.length }),
+								columns: [{ label: t('REPORT_PAGE.DATE') }, { label: t('REPORT_PAGE.DURATION'), numeric: true }],
+								rows: this.days.map((day) => [date(day.date), day.duration ? formatDuration(day.duration) : '—'])
+							}
+					  ]
+					: []),
+				{
+					title: d('BY_PROJECT'),
+					columns: [{ label: t('REPORT_PAGE.PROJECT') }, { label: t('REPORT_PAGE.DURATION'), numeric: true }, { label: '%', numeric: true }],
+					rows: this.projects.map((item) => [
+						item.project?.name || t('REPORT_PAGE.NO_PROJECT'),
+						formatDuration(item.duration),
+						share(item.share)
+					])
+				},
+				{
+					title: d('BY_CLIENT'),
+					columns: [{ label: t('REPORT_PAGE.CLIENT') }, { label: t('REPORT_PAGE.DURATION'), numeric: true }, { label: '%', numeric: true }],
+					rows: this.clients.map((item) => [
+						item.name || t('REPORT_PAGE.NO_CLIENT'),
+						formatDuration(item.duration),
+						share(item.share)
+					])
+				},
+				{
+					title: d('TOP_TASKS'),
+					columns: [
+						{ label: d('TASK') },
+						{ label: t('REPORT_PAGE.PROJECT') },
+						{ label: d('ENTRIES'), numeric: true },
+						{ label: t('REPORT_PAGE.DURATION'), numeric: true }
+					],
+					rows: this.tasks.map((task) => [
+						task.title || t('REPORT_PAGE.NO_TASK'),
+						task.projectName || t('REPORT_PAGE.NO_PROJECT'),
+						String(task.entries),
+						formatDuration(task.duration)
+					])
+				},
+				{
+					title: d('ENTRIES'),
+					caption: String(this.entryCount),
+					columns: [
+						...(this.isMultiDay ? [{ label: t('REPORT_PAGE.DATE') }] : []),
+						{ label: t('REPORT_PAGE.TIME') },
+						{ label: d('TASK') },
+						{ label: d('TYPE') },
+						{ label: t('REPORT_PAGE.ACTIVITY'), numeric: true },
+						{ label: t('REPORT_PAGE.DURATION'), numeric: true }
+					],
+					rows: this.allEntries.map((log) => {
+						const activity = this.activityOf(log);
+						const start = moment.utc(log.startedAt).tz(this.timeZone).format('YYYY-MM-DD');
+						return [
+							...(this.isMultiDay ? [date(start)] : []),
+							`${time(log.startedAt)} – ${log.stoppedAt ? time(log.stoppedAt) : d('RUNNING')}`,
+							{
+								text: `${log.task?.title || t('REPORT_PAGE.NO_TASK')} · ${
+									log.project?.name || t('REPORT_PAGE.NO_PROJECT')
+								}`,
+								sub: log.description || null
+							},
+							d(log.logType || TimeLogType.TRACKED),
+							{
+								text: activity === null ? '—' : share(activity),
+								strong: activity !== null && activity < LOW_ACTIVITY
+							},
+							formatDuration(log.duration)
+						];
+					})
+				}
+			]
+		};
+
+		printTimeLimitDetails(pdf);
 	}
 
 	widthOf(value: number, of: number): number {

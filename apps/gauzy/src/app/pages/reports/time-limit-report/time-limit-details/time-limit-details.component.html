@@ -514,12 +514,13 @@
 				nbButton
 				status="basic"
 				ghost
-				size="small"
-				[disabled]="loading || !allEntries.length"
-				(click)="exportCsv()"
+				size="tiny"
+				class="pdf-button"
+				[disabled]="loading || failed"
+				(click)="downloadPdf()"
 			>
-				<nb-icon icon="download-outline"></nb-icon>
-				{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.EXPORT_CSV' | translate }}
+				<nb-icon icon="file-text-outline"></nb-icon>
+				{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.DOWNLOAD_PDF' | translate }}
 			</button>
 		</div>
 	</nb-card-footer>
