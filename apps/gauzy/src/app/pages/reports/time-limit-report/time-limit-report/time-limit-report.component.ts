@@ -1,5 +1,7 @@
 import { AfterViewInit, ChangeDetectorRef, Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { NbDialogService } from '@nebular/theme';
+import * as moment from 'moment';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { filter, tap } from 'rxjs/operators';
 import { Observable, BehaviorSubject } from 'rxjs';
@@ -8,6 +10,7 @@ import { distinctUntilChange, isEmpty } from '@gauzy/ui-core/common';
 import { DateRangePickerBuilderService, Store, TimesheetFilterService, TimesheetService } from '@gauzy/ui-core/core';
 import { IGetTimeLimitReportInput, ITimeLogFilters } from '@gauzy/contracts';
 import { BaseSelectorFilterComponent, GauzyFiltersComponent, TimeZoneService } from '@gauzy/ui-core/shared';
+import { ITimeLimitRow, TimeLimitDetailsComponent } from '../time-limit-details/time-limit-details.component';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -32,6 +35,7 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 		private readonly cd: ChangeDetectorRef,
 		private readonly activatedRoute: ActivatedRoute,
 		private readonly timesheetService: TimesheetService,
+		private readonly dialogService: NbDialogService,
 		public readonly translateService: TranslateService,
 		protected readonly store: Store,
 		private readonly timesheetFilterService: TimesheetFilterService,
@@ -136,5 +140,31 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 			// Set the loading flag to false, regardless of success or failure
 			this.loading = false;
 		}
+	}
+
+	/**
+	 * Opens the details of one report line: the employee's limit for the period, and where the time went.
+	 *
+	 * @param date - The first day of the period the line covers.
+	 * @param row - The report line.
+	 */
+	openDetails(date: string, row: ITimeLimitRow): void {
+		const request = this.payloads$.getValue() as IGetTimeLimitReportInput;
+		if (!row || !request) {
+			return;
+		}
+
+		this.dialogService.open(TimeLimitDetailsComponent, {
+			context: {
+				row,
+				date,
+				duration: this.duration,
+				request,
+				rangeStart: this.request?.startDate ? moment(this.request.startDate).format('YYYY-MM-DD') : null,
+				rangeEnd: this.request?.endDate ? moment(this.request.endDate).format('YYYY-MM-DD') : null,
+				timeFormat: this.filters?.timeFormat
+			},
+			autoFocus: true
+		});
 	}
 }
