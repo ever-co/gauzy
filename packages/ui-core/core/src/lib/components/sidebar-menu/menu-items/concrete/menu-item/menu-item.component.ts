@@ -1,6 +1,7 @@
 import {
 	ChangeDetectorRef,
 	Component,
+	DestroyRef,
 	effect,
 	EventEmitter,
 	inject,
@@ -8,6 +9,8 @@ import {
 	Input,
 	OnInit,
 	Output,
+	signal,
+	untracked,
 	ViewChild,
 	ChangeDetectionStrategy
 } from '@angular/core';
@@ -67,6 +70,10 @@ export class MenuItemComponent implements OnInit {
 	private readonly _permissionsService = inject(NgxPermissionsService);
 	private readonly _alwaysExpanded = inject(GA_MENU_ALWAYS_EXPANDED, { optional: true }) ?? false;
 
+	constructor() {
+		inject(DestroyRef).onDestroy(() => clearTimeout(this._flashTimer));
+	}
+
 	private _user: IUser;
 
 	/**
@@ -80,7 +87,33 @@ export class MenuItemComponent implements OnInit {
 	}
 	@Input() set item(value: IMenuItem) {
 		this._item = value;
+		this._itemSignal.set(value);
 	}
+
+	/** The item as a signal, so the flash below follows a new item as well as its badge. */
+	private readonly _itemSignal = signal<IMenuItem | null>(null);
+
+	/** How long a row stays lit after something new arrives behind it (the animation's length in the stylesheet). */
+	private static readonly FLASH_MS = 10_000;
+
+	/** Whether the row is lit right now: for a few seconds after its badge's `flash` rises. */
+	public readonly flashing = signal(false);
+	private _lastFlash: number | undefined;
+	private _flashTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/**
+	 * Lights the row when its badge's `flash` rises. The first value seen is only noted: it is what was there when the
+	 * row appeared, not something that just came in.
+	 */
+	private readonly _flashOnArrival = effect(() => {
+		const flash = this._itemSignal()?.data?.badge?.()?.flash;
+		if (flash === undefined) return;
+		const previous = this._lastFlash;
+		this._lastFlash = flash;
+		if (previous !== undefined && flash > previous) {
+			untracked(() => this.startFlash());
+		}
+	});
 
 	/**
 	 * Returns the current collapse state.
@@ -214,6 +247,18 @@ export class MenuItemComponent implements OnInit {
 	}
 
 	/**
+	 * The live mark the entry asks for (`data.badge`), e.g. how many conversations hold unread messages; null while
+	 * there is nothing to show. Read at every render rather than cached, so a count that moves (a signal the entry's
+	 * callback reads) shows without the menu being built again.
+	 *
+	 * @return {{ text: string; label?: string } | null} The mark, or null when there is none.
+	 */
+	public get badge(): { text: string; label?: string } | null {
+		const mark = this.item?.data?.badge?.();
+		return mark?.text ? mark : null;
+	}
+
+	/**
 	 * Whether this entry owns a sub-menu worth opening.
 	 *
 	 * @return {boolean} True when the item has at least one child entry that renders.
@@ -301,6 +346,19 @@ export class MenuItemComponent implements OnInit {
 
 		// Manually detect changes using ChangeDetectorRef
 		this._cdr.detectChanges();
+	}
+
+	/**
+	 * Light the row for {@link FLASH_MS}. An arrival while it is still lit starts it over: the class comes off for one
+	 * turn and back on, so the browser plays the animation from the start again.
+	 */
+	private startFlash(): void {
+		clearTimeout(this._flashTimer);
+		this.flashing.set(false);
+		this._flashTimer = setTimeout(() => {
+			this.flashing.set(true);
+			this._flashTimer = setTimeout(() => this.flashing.set(false), MenuItemComponent.FLASH_MS);
+		});
 	}
 
 	/**

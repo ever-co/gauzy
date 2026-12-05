@@ -31,6 +31,28 @@
 		"ADD_CHANNEL": "Add a channel",
 		"ADD_DIRECT": "Start a direct message",
 		"TOGGLE_SECTION": "Show or hide {{name}}",
+		"PREFERENCES": {
+			"TITLE": "Chat settings",
+			"NOTE": "Saved in this browser",
+			"SOUND": "Message sound",
+			"SOUND_ON": "A chime plays when a message arrives",
+			"SOUND_OFF": "New messages arrive silently",
+			"TONE": "Sound",
+			"TONES": {
+				"CHIME": "Chime",
+				"POP": "Pop",
+				"BELL": "Bell",
+				"RIPPLE": "Ripple",
+				"WOOD": "Wood"
+			},
+			"FLASH": "Sidebar highlight",
+			"FLASH_ON": "Chat lights up in the sidebar",
+			"FLASH_OFF": "The sidebar stays still",
+			"COUNTS": "Unread counts",
+			"COUNTS_ON": "Red numbers on the chat icons",
+			"COUNTS_OFF": "The chat icons show no numbers",
+			"TEST_SOUND": "Play a test sound"
+		},
 		"UNREAD_IN": "{{count}} unread"
 	},
 	"VIEW": {
