@@ -792,6 +792,23 @@ $type-colors: (
 	text-overflow: ellipsis;
 }
 
+// A secondary action: kept as small as it can be while staying readable.
+// Scoped under the footer so it outranks the theme's own button size rules.
+.footer-actions [nbButton].pdf-button {
+	padding: 0 0.25rem;
+	font-size: 8px;
+	font-weight: 500;
+	line-height: 12px;
+	text-transform: none;
+
+	nb-icon {
+		width: 10px;
+		height: 10px;
+		margin-inline-end: 0.125rem;
+		font-size: 10px;
+	}
+}
+
 .footer-actions {
 	display: flex;
 	flex: 0 0 auto;
