@@ -1263,15 +1263,11 @@
 				"LOW_ACTIVITY": "Low activity",
 				"OPEN_TIMESHEET": "Open timesheet",
 				"VIEW_SCREENSHOTS": "View screenshots",
-				"EXPORT_CSV": "Export CSV",
+				"DOWNLOAD_PDF": "Download PDF",
 				"OPEN_ENTRY": "Open entry",
-				"START": "Start",
-				"END": "End",
 				"TYPE": "Type",
 				"TASK": "Task",
-				"YES": "Yes",
-				"NO": "No",
-				"NOTES": "Notes"
+				"PRINTED_ON": "Printed on {{ date }}"
 			}
 		},
 		"MANUAL_TIME": {

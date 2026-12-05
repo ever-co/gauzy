@@ -1373,15 +1373,11 @@
 				"LOW_ACTIVITY": "نشاط منخفض",
 				"OPEN_TIMESHEET": "فتح الجدول الزمني",
 				"VIEW_SCREENSHOTS": "عرض لقطات الشاشة",
-				"EXPORT_CSV": "تصدير CSV",
+				"DOWNLOAD_PDF": "تنزيل PDF",
 				"OPEN_ENTRY": "فتح الإدخال",
-				"START": "البداية",
-				"END": "النهاية",
 				"TYPE": "النوع",
 				"TASK": "المهمة",
-				"YES": "نعم",
-				"NO": "لا",
-				"NOTES": "ملاحظات"
+				"PRINTED_ON": "طُبع في {{ date }}"
 			}
 		},
 		"MANUAL_TIME": {

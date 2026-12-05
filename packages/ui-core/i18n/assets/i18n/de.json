@@ -1374,15 +1374,11 @@
 				"LOW_ACTIVITY": "Geringe Aktivität",
 				"OPEN_TIMESHEET": "Stundenzettel öffnen",
 				"VIEW_SCREENSHOTS": "Screenshots ansehen",
-				"EXPORT_CSV": "CSV exportieren",
+				"DOWNLOAD_PDF": "PDF herunterladen",
 				"OPEN_ENTRY": "Eintrag öffnen",
-				"START": "Beginn",
-				"END": "Ende",
 				"TYPE": "Typ",
 				"TASK": "Aufgabe",
-				"YES": "Ja",
-				"NO": "Nein",
-				"NOTES": "Notizen"
+				"PRINTED_ON": "Gedruckt am {{ date }}"
 			}
 		},
 		"MANUAL_TIME": {

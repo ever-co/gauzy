@@ -1407,15 +1407,11 @@
 				"LOW_ACTIVITY": "活跃度低",
 				"OPEN_TIMESHEET": "打开工时表",
 				"VIEW_SCREENSHOTS": "查看截图",
-				"EXPORT_CSV": "导出 CSV",
+				"DOWNLOAD_PDF": "下载 PDF",
 				"OPEN_ENTRY": "打开记录",
-				"START": "开始",
-				"END": "结束",
 				"TYPE": "类型",
 				"TASK": "任务",
-				"YES": "是",
-				"NO": "否",
-				"NOTES": "备注"
+				"PRINTED_ON": "打印于 {{ date }}"
 			}
 		},
 		"MANUAL_TIME": {

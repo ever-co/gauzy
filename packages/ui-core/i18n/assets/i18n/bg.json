@@ -1401,15 +1401,11 @@
 				"LOW_ACTIVITY": "Ниска активност",
 				"OPEN_TIMESHEET": "Отвори графика",
 				"VIEW_SCREENSHOTS": "Виж екранните снимки",
-				"EXPORT_CSV": "Експорт в CSV",
+				"DOWNLOAD_PDF": "Изтегли PDF",
 				"OPEN_ENTRY": "Отвори записа",
-				"START": "Начало",
-				"END": "Край",
 				"TYPE": "Тип",
 				"TASK": "Задача",
-				"YES": "Да",
-				"NO": "Не",
-				"NOTES": "Бележки"
+				"PRINTED_ON": "Отпечатано на {{ date }}"
 			}
 		},
 		"MANUAL_TIME": {

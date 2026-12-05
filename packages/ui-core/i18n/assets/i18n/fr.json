@@ -1375,15 +1375,11 @@
 				"LOW_ACTIVITY": "Activité faible",
 				"OPEN_TIMESHEET": "Ouvrir la feuille de temps",
 				"VIEW_SCREENSHOTS": "Voir les captures d'écran",
-				"EXPORT_CSV": "Exporter en CSV",
+				"DOWNLOAD_PDF": "Télécharger le PDF",
 				"OPEN_ENTRY": "Ouvrir l'entrée",
-				"START": "Début",
-				"END": "Fin",
 				"TYPE": "Type",
 				"TASK": "Tâche",
-				"YES": "Oui",
-				"NO": "Non",
-				"NOTES": "Notes"
+				"PRINTED_ON": "Imprimé le {{ date }}"
 			}
 		},
 		"MANUAL_TIME": {

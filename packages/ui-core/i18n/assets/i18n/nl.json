@@ -1374,15 +1374,11 @@
 				"LOW_ACTIVITY": "Lage activiteit",
 				"OPEN_TIMESHEET": "Urenstaat openen",
 				"VIEW_SCREENSHOTS": "Schermafbeeldingen bekijken",
-				"EXPORT_CSV": "CSV exporteren",
+				"DOWNLOAD_PDF": "PDF downloaden",
 				"OPEN_ENTRY": "Registratie openen",
-				"START": "Begin",
-				"END": "Einde",
 				"TYPE": "Type",
 				"TASK": "Taak",
-				"YES": "Ja",
-				"NO": "Nee",
-				"NOTES": "Notities"
+				"PRINTED_ON": "Afgedrukt op {{ date }}"
 			}
 		},
 		"MANUAL_TIME": {

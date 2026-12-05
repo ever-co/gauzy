@@ -1382,15 +1382,11 @@
 				"LOW_ACTIVITY": "Низкая активность",
 				"OPEN_TIMESHEET": "Открыть табель",
 				"VIEW_SCREENSHOTS": "Посмотреть скриншоты",
-				"EXPORT_CSV": "Экспорт в CSV",
+				"DOWNLOAD_PDF": "Скачать PDF",
 				"OPEN_ENTRY": "Открыть запись",
-				"START": "Начало",
-				"END": "Конец",
 				"TYPE": "Тип",
 				"TASK": "Задача",
-				"YES": "Да",
-				"NO": "Нет",
-				"NOTES": "Заметки"
+				"PRINTED_ON": "Напечатано {{ date }}"
 			}
 		},
 		"MANUAL_TIME": {

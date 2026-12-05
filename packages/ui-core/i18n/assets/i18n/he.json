@@ -1378,15 +1378,11 @@
 				"LOW_ACTIVITY": "פעילות נמוכה",
 				"OPEN_TIMESHEET": "פתח גיליון שעות",
 				"VIEW_SCREENSHOTS": "הצג צילומי מסך",
-				"EXPORT_CSV": "ייצא ל-CSV",
+				"DOWNLOAD_PDF": "הורד PDF",
 				"OPEN_ENTRY": "פתח רישום",
-				"START": "התחלה",
-				"END": "סיום",
 				"TYPE": "סוג",
 				"TASK": "משימה",
-				"YES": "כן",
-				"NO": "לא",
-				"NOTES": "הערות"
+				"PRINTED_ON": "הודפס ב-{{ date }}"
 			}
 		},
 		"MANUAL_TIME": {

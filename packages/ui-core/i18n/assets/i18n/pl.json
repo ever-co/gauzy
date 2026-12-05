@@ -1373,15 +1373,11 @@
 				"LOW_ACTIVITY": "Niska aktywność",
 				"OPEN_TIMESHEET": "Otwórz grafik czasu pracy",
 				"VIEW_SCREENSHOTS": "Zobacz zrzuty ekranu",
-				"EXPORT_CSV": "Eksportuj CSV",
+				"DOWNLOAD_PDF": "Pobierz PDF",
 				"OPEN_ENTRY": "Otwórz wpis",
-				"START": "Początek",
-				"END": "Koniec",
 				"TYPE": "Typ",
 				"TASK": "Zadanie",
-				"YES": "Tak",
-				"NO": "Nie",
-				"NOTES": "Notatki"
+				"PRINTED_ON": "Wydrukowano {{ date }}"
 			}
 		},
 		"MANUAL_TIME": {
