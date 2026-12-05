@@ -8,6 +8,7 @@ import {
 	LicenceNotice,
 	noticeAction,
 	noticeText,
+	openEverPage,
 	readDismissals,
 	shouldShowNotice
 } from './licence.logic';
@@ -37,16 +38,16 @@ import { EverConnectLicenceService } from './licence.service';
 					{{ notice.text.key | translate: notice.text.params }}
 				</p>
 				<div class="notice-actions">
-					<a
+					<button
 						nbButton
 						size="tiny"
 						status="primary"
-						[href]="notice.action.url"
-						target="_blank"
-						rel="noopener noreferrer"
+						type="button"
 						data-test="members-notice-action"
-						>{{ notice.action.label | translate }}</a
+						(click)="open(notice.action.url)"
 					>
+						{{ notice.action.label | translate }}
+					</button>
 					<button
 						nbButton
 						ghost
@@ -119,6 +120,11 @@ export class MembersNoticeComponent {
 		}
 		return { text: noticeText(notice, current.summary.pricing), action };
 	});
+
+	/** The one action of the strip: a button that opens Ever's page in a new tab. */
+	protected open(url: string): void {
+		openEverPage(url);
+	}
 
 	protected dismiss(): void {
 		const current = this.current();

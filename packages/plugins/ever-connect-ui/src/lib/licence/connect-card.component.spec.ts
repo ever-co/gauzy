@@ -42,7 +42,12 @@ describe('ConnectCardComponent', () => {
 		};
 	}
 
-	beforeEach(() => localStorage.clear());
+	let opened: jest.SpyInstance;
+	beforeEach(() => {
+		localStorage.clear();
+		opened = jest.spyOn(window, 'open').mockImplementation(() => null);
+	});
+	afterEach(() => jest.restoreAllMocks());
 
 	it('the person setting the installation up: the five benefits, "Connect" and "Not now"', () => {
 		const { find, el } = render(NEW_OWNER);
@@ -56,9 +61,10 @@ describe('ConnectCardComponent', () => {
 			'EVER_CONNECT.CONNECT_CARD.BENEFIT_EVER_ID',
 			'EVER_CONNECT.CONNECT_CARD.BENEFIT_LICENCES'
 		]);
-		const connect = find('connect-card-connect') as HTMLAnchorElement;
-		expect(connect.getAttribute('href')).toBe('https://app.ever.co/connect/new?product=gauzy');
-		expect(connect.getAttribute('target')).toBe('_blank');
+		// A button, not a link: the page names no Ever host until it is pressed.
+		expect(find('connect-card-connect')?.tagName).toBe('BUTTON');
+		expect(el.querySelectorAll('a')).toHaveLength(0);
+		expect(opened).not.toHaveBeenCalled();
 		expect(find('connect-card-not-now')).not.toBeNull();
 	});
 
@@ -90,6 +96,11 @@ describe('ConnectCardComponent', () => {
 	it('"Connect": one line says where the code goes, and the card is not shown again', () => {
 		const { find, fixture } = render(NEW_OWNER);
 		find('connect-card-connect')?.click();
+		expect(opened).toHaveBeenCalledWith(
+			'https://app.ever.co/connect/new?product=gauzy',
+			'_blank',
+			'noopener,noreferrer'
+		);
 		fixture.detectChanges();
 		expect(find('connect-card')).toBeNull();
 		expect(find('connect-card-opened')?.textContent).toContain('EVER_CONNECT.CONNECT_CARD.OPENED');

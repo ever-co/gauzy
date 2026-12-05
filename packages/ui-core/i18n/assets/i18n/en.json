@@ -7135,9 +7135,9 @@
 				"BENEFIT_CREDITS": "Free credits",
 				"BENEFIT_EVER_ID": "Sign in with Ever ID",
 				"BENEFIT_LICENCES": "Licences and members in one place",
-				"CONNECT": "Connect",
+				"CONNECT": "Connect after setup",
 				"NOT_NOW": "Not now",
-				"OPENED": "app.ever.co opened in your browser. Create a connect code there, then paste it under Integrations > Ever Platform once setup is done."
+				"LATER": "When setup is done, connect under Integrations > Ever Platform."
 			}
 		},
 		"SETTINGS": {

@@ -585,22 +585,6 @@ app.on('ready', async () => {
 	});
 });
 
-/**
- * The setup screen opens a page in the person's own browser (the optional "Connect to Ever Platform"
- * card). Only `https` addresses are opened.
- */
-ipcMain.on('open_browser', async (_event, arg) => {
-	const url = typeof arg?.url === 'string' ? arg.url : '';
-	if (!/^https:\/\//i.test(url)) {
-		return;
-	}
-	try {
-		await shell.openExternal(url);
-	} catch (error) {
-		console.error('ERROR: Occurred while open browser:' + error);
-	}
-});
-
 ipcMain.on('restart_app', async (event, arg) => {
 	console.log('Restarting Server', arg);
 	serverConfig.setting = arg;

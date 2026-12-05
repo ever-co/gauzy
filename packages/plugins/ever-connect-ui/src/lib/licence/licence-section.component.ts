@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NbButtonModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { connectionLine, licenceActions, membersLine } from './licence.logic';
+import { connectionLine, licenceActions, membersLine, openEverPage } from './licence.logic';
 import { EverConnectLicenceService } from './licence.service';
 
 /**
  * The Licence section of Integrations > Ever Platform, for owners and administrators of a self-hosted
  * installation: whether it is connected, the licence certificate ids and plan of its document, its
  * members ("27 of 25 members", or "27 members" when what the licence covers is not known) and the
- * buttons the state calls for, each a link to one of Ever's own pages in a new tab.
+ * buttons the state calls for, each opening one of Ever's own pages in a new tab.
  *
  * It renders nothing for anyone else, on Ever's cloud, and while there is no answer. It shows what is
  * so and what could be done next; nothing on this page or elsewhere is limited by it.
@@ -62,17 +62,17 @@ import { EverConnectLicenceService } from './licence.service';
 				@if (licence.actions.length) {
 					<div class="actions">
 						@for (action of licence.actions; track action.id) {
-							<a
+							<button
 								nbButton
 								size="small"
+								type="button"
 								[status]="action.primary ? 'primary' : 'basic'"
 								[outline]="!action.primary"
-								[href]="action.url"
-								target="_blank"
-								rel="noopener noreferrer"
 								[attr.data-test]="'licence-action-' + action.id"
-								>{{ action.label | translate }}</a
+								(click)="open(action.url)"
 							>
+								{{ action.label | translate }}
+							</button>
 						}
 					</div>
 				}
@@ -157,4 +157,9 @@ export class LicenceSectionComponent {
 			actions: licenceActions(summary)
 		};
 	});
+
+	/** Each action is a button that opens Ever's page in a new tab: the section renders no link. */
+	protected open(url: string): void {
+		openEverPage(url);
+	}
 }

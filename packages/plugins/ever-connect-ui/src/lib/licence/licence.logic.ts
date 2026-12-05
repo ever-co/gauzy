@@ -127,6 +127,17 @@ export function licenceLinks(summary: Pick<LicenceSummary, 'links'> | null | und
 	};
 }
 
+/**
+ * Opens one of Ever's pages in a new tab, from a button. The module renders no link (`href`) to an Ever
+ * host: a page of the installation names none until its owner presses the button (the browser leg of
+ * `tools/egress-audit` fails on a rendered link, with the module switched on or off).
+ */
+export function openEverPage(url: string): void {
+	if (typeof window !== 'undefined') {
+		window.open(url, '_blank', 'noopener,noreferrer');
+	}
+}
+
 // ── What each state offers ────────────────────────────────────────────────────
 
 export type LicenceActionId = 'connect' | 'add_members' | 'see_licences';

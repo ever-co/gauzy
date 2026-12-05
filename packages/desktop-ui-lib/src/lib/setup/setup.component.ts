@@ -34,7 +34,6 @@ import {
 	answerSetupConnectCard,
 	offersSetupConnectCard,
 	SETUP_CONNECT_BENEFITS,
-	SETUP_CONNECT_URL,
 	setupConnectCardAnswered,
 	SetupConnectChoice,
 	setupStorage
@@ -248,8 +247,8 @@ export class SetupComponent implements OnInit, OnDestroy {
 	 */
 	readonly connectBenefits = SETUP_CONNECT_BENEFITS;
 	connectCardAnswered = setupConnectCardAnswered(setupStorage());
-	/** "Connect" was pressed in this run: one line says where the connect code goes. */
-	connectCardOpened = false;
+	/** "Connect after setup" was pressed in this run: one line says where to connect once setup is done. */
+	connectCardLater = false;
 
 	progressSetup = 0;
 	progressMessage = 'Waiting ...';
@@ -548,12 +547,12 @@ export class SetupComponent implements OnInit, OnDestroy {
 	}
 
 	/**
-	 * The line that says Ever Platform was opened. It follows the same choice of server as the card, so it
-	 * leaves when the person goes back and picks a server that is not this app's own.
+	 * The line that says where to connect once setup is done. It follows the same choice of server as the
+	 * card, so it leaves when the person goes back and picks a server that is not this app's own.
 	 */
-	public get showConnectCardOpened(): boolean {
+	public get showConnectCardLater(): boolean {
 		return (
-			this.connectCardOpened &&
+			this.connectCardLater &&
 			offersSetupConnectCard({
 				integrated: !!this.connectivity.integrated,
 				timerApp: !!this.isDesktopTimer,
@@ -564,16 +563,14 @@ export class SetupComponent implements OnInit, OnDestroy {
 	}
 
 	/**
-	 * "Connect" opens Ever Platform in the system browser; "Not now" only removes the card. Either way the
-	 * card is not offered again, and the wizard goes on as it was.
+	 * "Connect after setup" shows where to connect once the app runs; "Not now" only removes the card.
+	 * Neither opens anything nor sends anything. Either way the card is not offered again, and the wizard
+	 * goes on as it was.
 	 */
 	answerConnectCard(choice: SetupConnectChoice) {
 		answerSetupConnectCard(setupStorage(), choice, Date.now());
 		this.connectCardAnswered = true;
-		this.connectCardOpened = choice === 'connect';
-		if (choice === 'connect') {
-			this.openLink(SETUP_CONNECT_URL);
-		}
+		this.connectCardLater = choice === 'connect';
 	}
 
 	getInputType() {

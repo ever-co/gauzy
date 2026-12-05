@@ -53,7 +53,7 @@ At the top of **Integrations > Ever Platform**, also where the page says the con
 
 ### The notice
 
-One thin strip above the page of the signed-in layout (extension slot `layout-notices`), in the layout's neutral colours, with one link and **Dismiss**:
+One thin strip above the page of the signed-in layout (extension slot `layout-notices`), in the layout's neutral colours, with one button and **Dismiss**:
 
 - more members than the licence covers: "You have 27 members. Your licence covers 25. Add 2 members: $5 per member per month." with **Add members**;
 - more than 25 members and no licence: "You have 31 members. Free under AGPL. Running it for your business? A licence covers 25 members, and $5 per additional member per month." with **See licences**;
@@ -65,7 +65,9 @@ One thin strip above the page of the signed-in layout (extension slot `layout-no
 
 On the first-run page (`/onboarding/tenant`, extension slot `onboarding-tenant`), above the form, for the person who sets the installation up: what connecting brings (work with other organizations, a public profile and handle, free credits, sign in with Ever ID, licences and members in one place) and two buttons of the same weight, **Connect** (opens app.ever.co in a new tab) and **Not now** (removes the card). Either answer is remembered in this browser (`ever-connect.connect-card`), so the card is shown once. The form never waits for it, and there is no licence-key or code field.
 
-The desktop setup wizard shows the same card in its last step, only where it installs a server of the person's own (never in the Timer and Agent apps, nor for a custom or live server). It is a copy in `packages/desktop-ui-lib/src/lib/setup` (`connect-card.ts`, strings under `TIMER_TRACKER.SETUP.CONNECT_CARD`), because the desktop library does not import this plugin.
+The desktop setup wizard shows a card with the same benefits in its last step, only where it installs a server of the person's own (never in the Timer and Agent apps, nor for a custom or live server). It is a copy in `packages/desktop-ui-lib/src/lib/setup` (`connect-card.ts`, strings under `TIMER_TRACKER.SETUP.CONNECT_CARD`), because the desktop library does not import this plugin. Being core code, it names no address and opens nothing: its buttons are **Connect after setup** (one line says to connect under Integrations > Ever Platform, and the card above is offered once the app runs) and **Not now** (which also answers the card above, where the two share storage).
+
+Every address the three pieces lead to is opened from a button (`openEverPage`, a new tab). None is rendered as a link: the browser leg of `tools/egress-audit` fails when a page of the installation renders a link to an Ever host.
 
 ### Pieces
 

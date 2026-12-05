@@ -30,6 +30,11 @@ const LICENCE = { ids: ['EVR-GZ-2026-000123'], planCode: 'gauzy_lifetime', tier:
  * buttons the state calls for. It shows and links; it has nothing that limits anything.
  */
 describe('LicenceSectionComponent', () => {
+	let opened: jest.SpyInstance;
+	beforeEach(() => {
+		opened = jest.spyOn(window, 'open').mockImplementation(() => null);
+	});
+	afterEach(() => jest.restoreAllMocks());
 	let summary$: BehaviorSubject<LicenceSummaryFor | null>;
 
 	function render(initial: LicenceSummary | null) {
@@ -46,12 +51,17 @@ describe('LicenceSectionComponent', () => {
 			el,
 			find: (test: string) => el.querySelector<HTMLElement>(`[data-test="${test}"]`),
 			actions: () =>
-				Array.from(el.querySelectorAll<HTMLAnchorElement>('[data-test^="licence-action-"]')).map((a) => ({
-					id: a.getAttribute('data-test'),
-					href: a.getAttribute('href'),
-					target: a.getAttribute('target'),
-					filled: a.classList.contains('status-primary') && !a.classList.contains('appearance-outline')
-				}))
+				// Each is a button that opens a page when pressed: what it opens is read from the press.
+				Array.from(el.querySelectorAll<HTMLButtonElement>('button[data-test^="licence-action-"]')).map((a) => {
+					opened.mockClear();
+					a.click();
+					return {
+						id: a.getAttribute('data-test'),
+						opens: opened.mock.calls[0]?.[0] ?? null,
+						target: opened.mock.calls[0]?.[1] ?? null,
+						filled: a.classList.contains('status-primary') && !a.classList.contains('appearance-outline')
+					};
+				})
 		};
 	}
 
@@ -73,11 +83,11 @@ describe('LicenceSectionComponent', () => {
 		expect(actions()).toEqual([
 			{
 				id: 'licence-action-connect',
-				href: 'https://app.ever.co/connect/new?product=gauzy',
+				opens: 'https://app.ever.co/connect/new?product=gauzy',
 				target: '_blank',
 				filled: true
 			},
-			{ id: 'licence-action-see_licences', href: 'https://gauzy.co/pricing', target: '_blank', filled: false }
+			{ id: 'licence-action-see_licences', opens: 'https://gauzy.co/pricing', target: '_blank', filled: false }
 		]);
 		expect(find('licence-optional')?.textContent).toContain('EVER_CONNECT.LICENCE.OPTIONAL');
 	});
@@ -124,7 +134,7 @@ describe('LicenceSectionComponent', () => {
 		expect(actions()).toEqual([
 			{
 				id: 'licence-action-add_members',
-				href: 'https://app.ever.co/o/acme/billing',
+				opens: 'https://app.ever.co/o/acme/billing',
 				target: '_blank',
 				filled: false
 			}
@@ -175,12 +185,21 @@ describe('LicenceSectionComponent', () => {
 		expect(actions()).toEqual([]);
 	});
 
-	it('has no control that could limit anything: links only', () => {
+	it('has no control that could limit anything: only buttons that open a page', () => {
 		const { el } = render(summary());
-		expect(el.querySelectorAll('button, input, select, textarea, form, nb-toggle, nb-checkbox')).toHaveLength(0);
-		for (const link of Array.from(el.querySelectorAll('a'))) {
-			expect(link.getAttribute('href')).toMatch(/^https:\/\/(app\.ever\.co|gauzy\.co)\//);
-			expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+		expect(el.querySelectorAll('input, select, textarea, form, nb-toggle, nb-checkbox')).toHaveLength(0);
+		// No link is rendered: a page of the installation names no Ever host until a button is pressed.
+		expect(el.querySelectorAll('a, [href], [src]')).toHaveLength(0);
+		const buttons = Array.from(el.querySelectorAll('button'));
+		expect(buttons.length).toBeGreaterThan(0);
+		for (const button of buttons) {
+			expect(button.getAttribute('data-test')).toMatch(/^licence-action-/);
+			button.click();
+		}
+		expect(opened).toHaveBeenCalledTimes(buttons.length);
+		for (const [url, target] of opened.mock.calls) {
+			expect(url).toMatch(/^https:\/\/(app\.ever\.co|gauzy\.co)\//);
+			expect(target).toBe('_blank');
 		}
 	});
 

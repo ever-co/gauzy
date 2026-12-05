@@ -11,6 +11,7 @@ import {
 	ConnectCardChoice,
 	DEFAULT_LICENCE_LINKS,
 	isLicenceAudience,
+	openEverPage,
 	roleNameOf
 } from './licence.logic';
 import { EverConnectLicenceService } from './licence.service';
@@ -43,18 +44,17 @@ import { EverConnectLicenceService } from './licence.service';
 						}
 					</ul>
 					<div class="actions">
-						<a
+						<button
 							nbButton
 							outline
 							status="basic"
 							size="small"
-							[href]="connectUrl"
-							target="_blank"
-							rel="noopener noreferrer"
+							type="button"
 							data-test="connect-card-connect"
 							(click)="answer('connect')"
-							>{{ 'EVER_CONNECT.CONNECT_CARD.CONNECT' | translate }}</a
 						>
+							{{ 'EVER_CONNECT.CONNECT_CARD.CONNECT' | translate }}
+						</button>
 						<button
 							nbButton
 							outline
@@ -181,5 +181,8 @@ export class ConnectCardComponent {
 		answerConnectCard(browserStorage(), choice, Date.now());
 		this.answered.set(choice);
 		this.opened.set(choice === 'connect');
+		if (choice === 'connect') {
+			openEverPage(this.connectUrl);
+		}
 	}
 }

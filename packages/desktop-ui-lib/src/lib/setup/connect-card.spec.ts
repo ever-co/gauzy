@@ -1,11 +1,11 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
+	APP_CONNECT_CARD_STORAGE_KEY,
 	answerSetupConnectCard,
 	offersSetupConnectCard,
 	SETUP_CONNECT_BENEFITS,
 	SETUP_CONNECT_CARD_STORAGE_KEY,
-	SETUP_CONNECT_URL,
 	setupConnectCardAnswered,
 	SetupKeyValueStore
 } from './connect-card';
@@ -66,8 +66,25 @@ describe('setup wizard: the optional connect card', () => {
 		expect(() => answerSetupConnectCard(refusing, 'connect', 1)).not.toThrow();
 	});
 
-	it('"Connect" leads to Ever Platform\'s own page, and the card lists the five benefits', () => {
-		expect(new URL(SETUP_CONNECT_URL).origin).toBe('https://app.ever.co');
+	it('"Not now" also answers the app\'s own first-run card; "Connect after setup" leaves it to offer Connect', () => {
+		const later = memoryStorage();
+		answerSetupConnectCard(later, 'connect', 1);
+		expect(later.data.has(APP_CONNECT_CARD_STORAGE_KEY)).toBe(false);
+		const no = memoryStorage();
+		answerSetupConnectCard(no, 'not_now', 1);
+		expect(no.data.has(APP_CONNECT_CARD_STORAGE_KEY)).toBe(true);
+	});
+
+	/** The wizard is core code: the egress audit holds it to naming no Ever host. */
+	it('names no address and opens nothing, and the card lists the five benefits', () => {
+		expect(readFileSync(join(__dirname, 'connect-card.ts'), 'utf8')).not.toMatch(/https?:\/\/|ever\.co/);
+		const component = readFileSync(join(__dirname, 'setup.component.ts'), 'utf8');
+		const answer = component.slice(
+			component.indexOf('answerConnectCard(choice'),
+			component.indexOf('getInputType()')
+		);
+		expect(answer).toContain('answerSetupConnectCard(');
+		expect(answer).not.toMatch(/openLink|open_browser|ipcRenderer/);
 		expect(SETUP_CONNECT_BENEFITS).toHaveLength(5);
 	});
 
@@ -101,11 +118,12 @@ describe('setup wizard: the optional connect card', () => {
 			'LEAD',
 			'CONNECT',
 			'NOT_NOW',
-			'OPENED',
+			'LATER',
 			...SETUP_CONNECT_BENEFITS.map((benefit) => benefit.split('.').pop() as string)
 		]) {
 			expect(typeof card[key]).toBe('string');
 			expect(card[key].length).toBeGreaterThan(0);
+			expect(card[key]).not.toMatch(/ever\.co|gauzy\.co|https?:/i);
 		}
 	});
 });

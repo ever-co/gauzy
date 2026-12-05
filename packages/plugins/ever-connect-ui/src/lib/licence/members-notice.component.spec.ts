@@ -51,7 +51,11 @@ describe('MembersNoticeComponent', () => {
 		};
 	}
 
-	beforeEach(() => localStorage.clear());
+	let opened: jest.SpyInstance;
+	beforeEach(() => {
+		localStorage.clear();
+		opened = jest.spyOn(window, 'open').mockImplementation(() => null);
+	});
 	afterEach(() => jest.restoreAllMocks());
 
 	it('nothing to say (no answer, or no notice): renders nothing', () => {
@@ -66,25 +70,28 @@ describe('MembersNoticeComponent', () => {
 		const { find } = render({ userId: 'u1', summary: summary(OVER) });
 		expect(find('members-notice')).not.toBeNull();
 		expect(find('members-notice-text')?.textContent).toContain('EVER_CONNECT.MEMBERS_NOTICE.OVER');
-		const action = find('members-notice-action') as HTMLAnchorElement;
+		const action = find('members-notice-action') as HTMLButtonElement;
 		expect(action.textContent).toContain('EVER_CONNECT.LICENCE.ADD_MEMBERS');
-		expect(action.getAttribute('href')).toBe('https://app.ever.co/o/acme/billing');
-		expect(action.getAttribute('target')).toBe('_blank');
-		expect(action.getAttribute('rel')).toBe('noopener noreferrer');
+		// A button that opens the page: the strip renders no link to an Ever host.
+		expect(action.tagName).toBe('BUTTON');
+		expect(opened).not.toHaveBeenCalled();
+		action.click();
+		expect(opened).toHaveBeenCalledWith('https://app.ever.co/o/acme/billing', '_blank', 'noopener,noreferrer');
 	});
 
 	it('more than a licence includes and no licence: the text, and "See licences"', () => {
 		const { find } = render({ userId: 'u1', summary: summary(NO_LICENCE) });
 		expect(find('members-notice-text')?.textContent).toContain('EVER_CONNECT.MEMBERS_NOTICE.NO_LICENCE');
-		const action = find('members-notice-action') as HTMLAnchorElement;
+		const action = find('members-notice-action') as HTMLButtonElement;
 		expect(action.textContent).toContain('EVER_CONNECT.LICENCE.SEE_LICENCES');
-		expect(action.getAttribute('href')).toBe('https://gauzy.co/pricing');
+		action.click();
+		expect(opened).toHaveBeenCalledWith('https://gauzy.co/pricing', '_blank', 'noopener,noreferrer');
 	});
 
-	it('is a suggestion only: one link and Dismiss, nothing to fill in', () => {
+	it('is a suggestion only: one button that opens a page and Dismiss, nothing to fill in', () => {
 		const { el } = render({ userId: 'u1', summary: summary(OVER) });
-		expect(el.querySelectorAll('a')).toHaveLength(1);
-		expect(el.querySelectorAll('button')).toHaveLength(1);
+		expect(el.querySelectorAll('a, [href], [src]')).toHaveLength(0);
+		expect(el.querySelectorAll('button')).toHaveLength(2);
 		expect(el.querySelectorAll('input, select, textarea, form')).toHaveLength(0);
 		// A status, not an alert: it interrupts nobody.
 		expect(el.querySelector('[role="status"]')).not.toBeNull();
@@ -160,6 +167,7 @@ describe('MembersNoticeComponent', () => {
 				links: { connect: '', addMembers: 'https://example.com/pay', pricing: 'javascript:void(0)' }
 			})
 		});
-		expect(find('members-notice-action')?.getAttribute('href')).toBe('https://app.ever.co/billing');
+		find('members-notice-action')?.click();
+		expect(opened).toHaveBeenCalledWith('https://app.ever.co/billing', '_blank', 'noopener,noreferrer');
 	});
 });
