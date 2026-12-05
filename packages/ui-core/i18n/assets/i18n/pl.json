@@ -8341,6 +8341,28 @@
 			"CLEAR": "Wyczyść filtry",
 			"RESULTS": "{{ shown }} z {{ total }} zadań"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Widok",
+			"BOARD": "Tablica",
+			"LIST": "Lista"
+		},
+		"BOARD_LIST": {
+			"TASK": "Zadanie",
+			"ASSIGNEES": "Przypisani",
+			"PRIORITY": "Priorytet",
+			"STATUS": "Status",
+			"DUE": "Termin",
+			"TIME_WORKED": "Przepracowany czas",
+			"CREATED": "Utworzono",
+			"UPDATED": "Zaktualizowano",
+			"ACTIONS": "Akcje",
+			"SELECT_ALL": "Zaznacz wszystko",
+			"SELECT_TASK": "Zaznacz {{ title }}",
+			"SELECTION": "Zaznaczone zadania",
+			"SELECTED": "zaznaczono",
+			"SELECTED_ONE": "zaznaczono",
+			"CLEAR_SELECTION": "Wyczyść zaznaczenie"
+		},
 		"ACTIVITY": "Aktywność",
 		"ACTIVITY_CAPTION": "Ostatnie zmiany w projekcie i jego zadaniach",
 		"GOALS_CAPTION": "Cele z kluczowym rezultatem w tym projekcie",

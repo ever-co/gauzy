@@ -8334,6 +8334,28 @@
 			"CLEAR": "مسح عوامل التصفية",
 			"RESULTS": "{{ shown }} من {{ total }} مهمة"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "العرض",
+			"BOARD": "لوحة",
+			"LIST": "قائمة"
+		},
+		"BOARD_LIST": {
+			"TASK": "المهمة",
+			"ASSIGNEES": "المكلّفون",
+			"PRIORITY": "الأولوية",
+			"STATUS": "الحالة",
+			"DUE": "تاريخ الاستحقاق",
+			"TIME_WORKED": "الوقت المستغرق",
+			"CREATED": "تاريخ الإنشاء",
+			"UPDATED": "آخر تحديث",
+			"ACTIONS": "الإجراءات",
+			"SELECT_ALL": "تحديد الكل",
+			"SELECT_TASK": "تحديد {{ title }}",
+			"SELECTION": "المهام المحددة",
+			"SELECTED": "محدد",
+			"SELECTED_ONE": "محدد",
+			"CLEAR_SELECTION": "إلغاء التحديد"
+		},
 		"ACTIVITY": "النشاط",
 		"ACTIVITY_CAPTION": "أحدث التغييرات على المشروع ومهامه",
 		"GOALS_CAPTION": "أهداف لها نتيجة رئيسية في هذا المشروع",

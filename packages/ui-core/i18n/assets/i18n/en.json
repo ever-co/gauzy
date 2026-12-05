@@ -9680,6 +9680,28 @@
 			"CLEAR": "Clear filters",
 			"RESULTS": "{{ shown }} of {{ total }} tasks"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "View",
+			"BOARD": "Board",
+			"LIST": "List"
+		},
+		"BOARD_LIST": {
+			"TASK": "Task",
+			"ASSIGNEES": "Assignees",
+			"PRIORITY": "Priority",
+			"STATUS": "Status",
+			"DUE": "Due date",
+			"TIME_WORKED": "Time worked",
+			"CREATED": "Created",
+			"UPDATED": "Updated",
+			"ACTIONS": "Actions",
+			"SELECT_ALL": "Select all",
+			"SELECT_TASK": "Select {{ title }}",
+			"SELECTION": "Selected tasks",
+			"SELECTED": "selected",
+			"SELECTED_ONE": "selected",
+			"CLEAR_SELECTION": "Clear selection"
+		},
 		"ACTIVITY": "Activity",
 		"ACTIVITY_CAPTION": "Recent changes to the project and its tasks",
 		"GOALS_CAPTION": "Objectives with a key result on this project",

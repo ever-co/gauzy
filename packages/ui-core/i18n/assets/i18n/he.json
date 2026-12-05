@@ -8350,6 +8350,28 @@
 			"CLEAR": "ניקוי מסננים",
 			"RESULTS": "{{ shown }} מתוך {{ total }} משימות"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "תצוגה",
+			"BOARD": "לוח",
+			"LIST": "רשימה"
+		},
+		"BOARD_LIST": {
+			"TASK": "משימה",
+			"ASSIGNEES": "אחראים",
+			"PRIORITY": "עדיפות",
+			"STATUS": "סטטוס",
+			"DUE": "תאריך יעד",
+			"TIME_WORKED": "זמן עבודה",
+			"CREATED": "נוצרה",
+			"UPDATED": "עודכנה",
+			"ACTIONS": "פעולות",
+			"SELECT_ALL": "בחירת הכול",
+			"SELECT_TASK": "בחירת {{ title }}",
+			"SELECTION": "משימות שנבחרו",
+			"SELECTED": "נבחרו",
+			"SELECTED_ONE": "נבחרה",
+			"CLEAR_SELECTION": "ניקוי הבחירה"
+		},
 		"ACTIVITY": "פעילות",
 		"ACTIVITY_CAPTION": "שינויים אחרונים בפרויקט ובמשימותיו",
 		"GOALS_CAPTION": "יעדים עם תוצאת מפתח בפרויקט זה",

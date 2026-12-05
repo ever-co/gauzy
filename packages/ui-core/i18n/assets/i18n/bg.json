@@ -8385,6 +8385,28 @@
 			"CLEAR": "Изчистване на филтрите",
 			"RESULTS": "{{ shown }} от {{ total }} задачи"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Изглед",
+			"BOARD": "Табло",
+			"LIST": "Списък"
+		},
+		"BOARD_LIST": {
+			"TASK": "Задача",
+			"ASSIGNEES": "Изпълнители",
+			"PRIORITY": "Приоритет",
+			"STATUS": "Статус",
+			"DUE": "Краен срок",
+			"TIME_WORKED": "Отработено време",
+			"CREATED": "Създадена",
+			"UPDATED": "Обновена",
+			"ACTIONS": "Действия",
+			"SELECT_ALL": "Избери всички",
+			"SELECT_TASK": "Избери {{ title }}",
+			"SELECTION": "Избрани задачи",
+			"SELECTED": "избрани",
+			"SELECTED_ONE": "избрана",
+			"CLEAR_SELECTION": "Изчисти избора"
+		},
 		"ACTIVITY": "Активност",
 		"ACTIVITY_CAPTION": "Последни промени по проекта и задачите му",
 		"GOALS_CAPTION": "Цели с ключов резултат по този проект",

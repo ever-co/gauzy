@@ -123,6 +123,7 @@
 						[reloadKey]="boardReloadKey"
 						[filterable]="true"
 						(taskMoved)="onBoardTaskMoved()"
+						(taskChanged)="onBoardTaskMoved()"
 					>
 						<ng-container *ngTemplateOutlet="statusMenu"></ng-container>
 					</ga-project-board>

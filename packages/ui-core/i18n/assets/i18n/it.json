@@ -8342,6 +8342,28 @@
 			"CLEAR": "Cancella filtri",
 			"RESULTS": "{{ shown }} di {{ total }} attività"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Vista",
+			"BOARD": "Bacheca",
+			"LIST": "Elenco"
+		},
+		"BOARD_LIST": {
+			"TASK": "Attività",
+			"ASSIGNEES": "Assegnatari",
+			"PRIORITY": "Priorità",
+			"STATUS": "Stato",
+			"DUE": "Scadenza",
+			"TIME_WORKED": "Tempo lavorato",
+			"CREATED": "Creata",
+			"UPDATED": "Aggiornata",
+			"ACTIONS": "Azioni",
+			"SELECT_ALL": "Seleziona tutto",
+			"SELECT_TASK": "Seleziona {{ title }}",
+			"SELECTION": "Attività selezionate",
+			"SELECTED": "selezionate",
+			"SELECTED_ONE": "selezionata",
+			"CLEAR_SELECTION": "Cancella selezione"
+		},
 		"ACTIVITY": "Attività",
 		"ACTIVITY_CAPTION": "Modifiche recenti al progetto e alle sue attività",
 		"GOALS_CAPTION": "Obiettivi con un risultato chiave su questo progetto",

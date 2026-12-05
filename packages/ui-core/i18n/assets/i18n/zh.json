@@ -9663,6 +9663,28 @@
 			"CLEAR": "清除筛选",
 			"RESULTS": "{{ shown }} / {{ total }} 个任务"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "视图",
+			"BOARD": "看板",
+			"LIST": "列表"
+		},
+		"BOARD_LIST": {
+			"TASK": "任务",
+			"ASSIGNEES": "负责人",
+			"PRIORITY": "优先级",
+			"STATUS": "状态",
+			"DUE": "截止日期",
+			"TIME_WORKED": "已用时间",
+			"CREATED": "创建时间",
+			"UPDATED": "更新时间",
+			"ACTIONS": "操作",
+			"SELECT_ALL": "全选",
+			"SELECT_TASK": "选择 {{ title }}",
+			"SELECTION": "已选任务",
+			"SELECTED": "已选",
+			"SELECTED_ONE": "已选",
+			"CLEAR_SELECTION": "清除选择"
+		},
 		"ACTIVITY": "动态",
 		"ACTIVITY_CAPTION": "项目及其任务的最新变更",
 		"GOALS_CAPTION": "在此项目中有关键结果的目标",

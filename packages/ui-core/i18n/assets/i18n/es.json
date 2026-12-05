@@ -8344,6 +8344,28 @@
 			"CLEAR": "Borrar filtros",
 			"RESULTS": "{{ shown }} de {{ total }} tareas"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Vista",
+			"BOARD": "Tablero",
+			"LIST": "Lista"
+		},
+		"BOARD_LIST": {
+			"TASK": "Tarea",
+			"ASSIGNEES": "Asignados",
+			"PRIORITY": "Prioridad",
+			"STATUS": "Estado",
+			"DUE": "Fecha de vencimiento",
+			"TIME_WORKED": "Tiempo trabajado",
+			"CREATED": "Creada",
+			"UPDATED": "Actualizada",
+			"ACTIONS": "Acciones",
+			"SELECT_ALL": "Seleccionar todo",
+			"SELECT_TASK": "Seleccionar {{ title }}",
+			"SELECTION": "Tareas seleccionadas",
+			"SELECTED": "seleccionadas",
+			"SELECTED_ONE": "seleccionada",
+			"CLEAR_SELECTION": "Borrar selección"
+		},
 		"ACTIVITY": "Actividad",
 		"ACTIVITY_CAPTION": "Cambios recientes en el proyecto y sus tareas",
 		"GOALS_CAPTION": "Objetivos con un resultado clave en este proyecto",

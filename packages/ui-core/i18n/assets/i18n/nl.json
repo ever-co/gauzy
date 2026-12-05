@@ -8342,6 +8342,28 @@
 			"CLEAR": "Filters wissen",
 			"RESULTS": "{{ shown }} van {{ total }} taken"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Weergave",
+			"BOARD": "Bord",
+			"LIST": "Lijst"
+		},
+		"BOARD_LIST": {
+			"TASK": "Taak",
+			"ASSIGNEES": "Toegewezen aan",
+			"PRIORITY": "Prioriteit",
+			"STATUS": "Status",
+			"DUE": "Vervaldatum",
+			"TIME_WORKED": "Gewerkte tijd",
+			"CREATED": "Aangemaakt",
+			"UPDATED": "Bijgewerkt",
+			"ACTIONS": "Acties",
+			"SELECT_ALL": "Alles selecteren",
+			"SELECT_TASK": "{{ title }} selecteren",
+			"SELECTION": "Geselecteerde taken",
+			"SELECTED": "geselecteerd",
+			"SELECTED_ONE": "geselecteerd",
+			"CLEAR_SELECTION": "Selectie wissen"
+		},
 		"ACTIVITY": "Activiteit",
 		"ACTIVITY_CAPTION": "Recente wijzigingen aan het project en zijn taken",
 		"GOALS_CAPTION": "Doelen met een kernresultaat in dit project",

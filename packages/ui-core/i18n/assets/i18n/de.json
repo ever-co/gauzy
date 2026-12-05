@@ -8338,6 +8338,28 @@
 			"CLEAR": "Filter zurücksetzen",
 			"RESULTS": "{{ shown }} von {{ total }} Aufgaben"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Ansicht",
+			"BOARD": "Board",
+			"LIST": "Liste"
+		},
+		"BOARD_LIST": {
+			"TASK": "Aufgabe",
+			"ASSIGNEES": "Zugewiesene",
+			"PRIORITY": "Priorität",
+			"STATUS": "Status",
+			"DUE": "Fälligkeitsdatum",
+			"TIME_WORKED": "Erfasste Zeit",
+			"CREATED": "Erstellt",
+			"UPDATED": "Aktualisiert",
+			"ACTIONS": "Aktionen",
+			"SELECT_ALL": "Alle auswählen",
+			"SELECT_TASK": "{{ title }} auswählen",
+			"SELECTION": "Ausgewählte Aufgaben",
+			"SELECTED": "ausgewählt",
+			"SELECTED_ONE": "ausgewählt",
+			"CLEAR_SELECTION": "Auswahl aufheben"
+		},
 		"ACTIVITY": "Aktivität",
 		"ACTIVITY_CAPTION": "Letzte Änderungen am Projekt und seinen Aufgaben",
 		"GOALS_CAPTION": "Ziele mit einem Schlüsselergebnis in diesem Projekt",

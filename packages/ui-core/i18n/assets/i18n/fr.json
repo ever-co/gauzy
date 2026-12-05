@@ -8339,6 +8339,28 @@
 			"CLEAR": "Effacer les filtres",
 			"RESULTS": "{{ shown }} sur {{ total }} tâches"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Affichage",
+			"BOARD": "Tableau",
+			"LIST": "Liste"
+		},
+		"BOARD_LIST": {
+			"TASK": "Tâche",
+			"ASSIGNEES": "Responsables",
+			"PRIORITY": "Priorité",
+			"STATUS": "Statut",
+			"DUE": "Échéance",
+			"TIME_WORKED": "Temps passé",
+			"CREATED": "Créée",
+			"UPDATED": "Mise à jour",
+			"ACTIONS": "Actions",
+			"SELECT_ALL": "Tout sélectionner",
+			"SELECT_TASK": "Sélectionner {{ title }}",
+			"SELECTION": "Tâches sélectionnées",
+			"SELECTED": "sélectionnées",
+			"SELECTED_ONE": "sélectionnée",
+			"CLEAR_SELECTION": "Effacer la sélection"
+		},
 		"ACTIVITY": "Activité",
 		"ACTIVITY_CAPTION": "Changements récents du projet et de ses tâches",
 		"GOALS_CAPTION": "Objectifs ayant un résultat clé sur ce projet",
