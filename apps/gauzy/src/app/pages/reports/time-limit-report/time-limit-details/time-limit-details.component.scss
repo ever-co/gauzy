@@ -479,6 +479,7 @@ $type-colors: (
 }
 
 .list-title {
+	display: block;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -532,6 +533,42 @@ $type-colors: (
 	white-space: nowrap;
 }
 
+// A project or task that opens its own page: the value at rest, an underlined
+// link in the primary colour on hover and focus - no surface, no icon.
+.entity-link {
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	transition: color 0.15s ease;
+
+	&:hover,
+	&:focus-visible {
+		color: var(--color-primary-default);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+		border-radius: 2px;
+	}
+
+	// The project chip draws its own name; it takes the hover treatment too.
+	&:hover ::ng-deep ga-project-column-view .main-header {
+		color: var(--color-primary-default);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+}
+
+.bar-label .entity-link {
+	display: block;
+	&:hover {
+		text-decoration: none;
+	}
+}
+
 .muted {
 	color: var(--gauzy-text-color-2);
 }
@@ -577,7 +614,8 @@ $type-colors: (
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.icon-button {
+	.icon-button,
+	.entity-link {
 		transition: none;
 	}
 }

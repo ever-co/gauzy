@@ -192,7 +192,14 @@
 								<li class="bar-row bar-row--wide">
 									<span class="bar-label">
 										@if (item.project) {
-											<ga-project-column-view [project]="item.project"></ga-project-column-view>
+											<a
+												class="entity-link"
+												[routerLink]="projectLink(item.project.id)"
+												[attr.aria-label]="item.project.name"
+												(click)="close()"
+											>
+												<ga-project-column-view [project]="item.project"></ga-project-column-view>
+											</a>
 										} @else {
 											<span class="muted">{{ 'REPORT_PAGE.NO_PROJECT' | translate }}</span>
 										}
@@ -247,11 +254,21 @@
 							@for (task of tasks; track task.id) {
 								<li class="list-row">
 									<span class="list-name">
-										<span class="list-title" [class.muted]="!task.title">
-											{{ task.title || ('REPORT_PAGE.NO_TASK' | translate) }}
-										</span>
+										@if (task.taskId) {
+											<a class="list-title entity-link" [routerLink]="taskLink(task.taskId)" (click)="close()">
+												{{ task.title }}
+											</a>
+										} @else {
+											<span class="list-title muted">{{ 'REPORT_PAGE.NO_TASK' | translate }}</span>
+										}
 										<span class="list-sub">
-											{{ task.projectName || ('REPORT_PAGE.NO_PROJECT' | translate) }}
+											@if (task.projectId) {
+												<a class="entity-link" [routerLink]="projectLink(task.projectId)" (click)="close()">{{
+													task.projectName
+												}}</a>
+											} @else {
+												{{ 'REPORT_PAGE.NO_PROJECT' | translate }}
+											}
 											&middot;
 											{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.ENTRY_COUNT' | translate : { count: task.entries } }}
 										</span>
@@ -290,11 +307,21 @@
 										</span>
 									</span>
 									<span class="list-name">
-										<span class="list-title" [class.muted]="!log.task?.title">
-											{{ log.task?.title || ('REPORT_PAGE.NO_TASK' | translate) }}
-										</span>
+										@if (log.task?.id) {
+											<a class="list-title entity-link" [routerLink]="taskLink(log.task.id)" (click)="close()">
+												{{ log.task.title }}
+											</a>
+										} @else {
+											<span class="list-title muted">{{ 'REPORT_PAGE.NO_TASK' | translate }}</span>
+										}
 										<span class="list-sub">
-											{{ log.project?.name || ('REPORT_PAGE.NO_PROJECT' | translate) }}
+											@if (log.project?.id) {
+												<a class="entity-link" [routerLink]="projectLink(log.project.id)" (click)="close()">{{
+													log.project.name
+												}}</a>
+											} @else {
+												{{ 'REPORT_PAGE.NO_PROJECT' | translate }}
+											}
 										</span>
 									</span>
 									<span class="entry-type">

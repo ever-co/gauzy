@@ -47,6 +47,8 @@ interface ITimeLimitClient {
 /** A task (or the entries without one, per project) and the time logged against it in the period. */
 interface ITimeLimitTask {
 	id: string;
+	taskId: string | null;
+	projectId: string | null;
 	title: string | null;
 	projectName: string | null;
 	duration: number;
@@ -216,6 +218,16 @@ export class TimeLimitDetailsComponent implements OnInit {
 		return Number(log.duration) || 0;
 	}
 
+	/** A project's own page; `null` without a project. */
+	projectLink(projectId: string | null | undefined): string[] | null {
+		return projectId ? ['/pages/organization/projects/view', projectId] : null;
+	}
+
+	/** A task's own page; `null` without a task. */
+	taskLink(taskId: string | null | undefined): string[] | null {
+		return taskId ? ['/pages/tasks/view', taskId] : null;
+	}
+
 	close(): void {
 		this._dialogRef.close();
 	}
@@ -335,6 +347,8 @@ export class TimeLimitDetailsComponent implements OnInit {
 			const taskId = log.task?.id ? `task:${log.task.id}` : `none:${projectId}`;
 			const task = byTask.get(taskId) || {
 				id: taskId,
+				taskId: log.task?.id || null,
+				projectId: log.project?.id || null,
 				title: log.task?.title || null,
 				projectName: log.project?.name || null,
 				duration: 0,
