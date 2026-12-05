@@ -40,10 +40,10 @@ for (const [k, v] of Object.entries({
 
 /** GitHub repo -> object-key prefix. Must stay in step with `switchToCDN` in ever-gauzy-website. */
 const APPS = {
-	'ever-gauzy-desktop': 'gauzy-desktop',
-	'ever-gauzy-desktop-timer': 'gauzy-desktop-timer',
-	'ever-gauzy-server': 'gauzy-server',
-	'ever-gauzy-agent': 'gauzy-agent'
+	'gauzy-desktop': 'gauzy-desktop',
+	'gauzy-desktop-timer': 'gauzy-desktop-timer',
+	'gauzy-server': 'gauzy-server',
+	'gauzy-agent': 'gauzy-agent'
 };
 
 // Installers only. Mirroring the update metadata (latest*.yml) would turn R2 into an update feed,

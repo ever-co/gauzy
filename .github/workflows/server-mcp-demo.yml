@@ -240,10 +240,10 @@ jobs:
             console.log(script.servermcp(false))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_MCP_SERVER_APP_NAME: 'gauzy-mcp-server'
           # Demo electron releases go to the same repo
-          DESKTOP_MCP_SERVER_REPO_NAME: 'ever-gauzy'
+          DESKTOP_MCP_SERVER_REPO_NAME: 'gauzy'
           DESKTOP_MCP_SERVER_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_MCP_SERVER_APP_DESCRIPTION: 'Gauzy MCP Server'
@@ -312,10 +312,10 @@ jobs:
           NX_NO_CLOUD: true
           NX_PLUGIN_NO_TIMEOUTS: true
           NX_DAEMON: false
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           # Demo electron releases go to the same repo
           DESKTOP_MCP_SERVER_REPO_OWNER: 'ever-co'
-          DESKTOP_MCP_SERVER_REPO_NAME: 'ever-gauzy'
+          DESKTOP_MCP_SERVER_REPO_NAME: 'gauzy'
           DESKTOP_MCP_SERVER_APP_NAME: 'gauzy-mcp-server'
           DESKTOP_MCP_SERVER_APP_DESCRIPTION: 'Gauzy MCP Server'
           DESKTOP_MCP_SERVER_APP_ID: 'com.ever.gauzymcpserver'
