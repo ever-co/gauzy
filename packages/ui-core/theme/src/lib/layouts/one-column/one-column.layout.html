@@ -170,6 +170,8 @@
 		@if (user()) {
 			<ngx-email-verification-notice></ngx-email-verification-notice>
 		}
+		<!-- Notices a plugin adds (the app projects its "layout-notices" extension slot here); nothing by default. -->
+		<ng-content select="[layoutNotices]"></ng-content>
 		<ng-content select="router-outlet"></ng-content>
 	</nb-layout-column>
 

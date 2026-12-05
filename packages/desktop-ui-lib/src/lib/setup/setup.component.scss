@@ -294,3 +294,60 @@ input {
 ::ng-deep .ssl nb-card {
   background-color: var(--gauzy-card-2);
 }
+
+// The optional "Connect to Ever Platform" card of the last step: the look of the wizard's other cards
+// (same radius and shadow), and two buttons of the same weight.
+.connect-card {
+  padding: 16px 20px;
+  border-radius: $border-radius;
+  background: var(--card-background-color);
+  box-shadow: var(--gauzy-shadow);
+  text-align: start;
+}
+
+.connect-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.connect-card-optional {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-hint-color);
+}
+
+.connect-card-lead {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.connect-card-benefits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 24px;
+  margin: 0 0 16px;
+  padding-inline-start: 20px;
+  font-size: 14px;
+}
+
+.connect-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  button {
+    min-width: 112px;
+  }
+}
+
+.connect-card-later {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-hint-color);
+  text-align: start;
+}

@@ -9,6 +9,10 @@
      verification email is on its way (with a Resend), not only later on the dashboard. -->
 <ngx-email-verification-notice class="verification-notice"></ngx-email-verification-notice>
 
+<!-- Optional cards a plugin adds (PAGE_EXTENSION_SLOTS.ONBOARDING_TENANT), e.g. "Connect to Ever Platform".
+     The form below never waits for them. -->
+<ga-page-extension-slot slotId="onboarding-tenant"></ga-page-extension-slot>
+
 <ga-organizations-step-form
 	class="step-form"
 	[loading]="loading"

@@ -390,6 +390,63 @@
 									{{ 'TIMER_TRACKER.SETUP.FINAL_STEP_GP' | translate }}
 								</p>
 							</div>
+							<!-- connect card: optional, shown once, to the person who installs a server of their own.
+							     Two buttons and no field; nothing below waits for it. -->
+							@if (showConnectCard) {
+							<div class="col-8 col-center margin-setting-content">
+								<section
+									class="connect-card"
+									data-test="setup-connect-card"
+									aria-labelledby="setup-connect-card-title"
+								>
+									<h5 id="setup-connect-card-title" class="connect-card-title">
+										{{ 'TIMER_TRACKER.SETUP.CONNECT_CARD.TITLE' | translate }}
+										<span class="connect-card-optional">{{
+											'TIMER_TRACKER.SETUP.CONNECT_CARD.OPTIONAL' | translate
+										}}</span>
+									</h5>
+									<p class="connect-card-lead">
+										{{ 'TIMER_TRACKER.SETUP.CONNECT_CARD.LEAD' | translate }}
+									</p>
+									<ul class="connect-card-benefits">
+										@for (benefit of connectBenefits; track benefit) {
+										<li>{{ benefit | translate }}</li>
+										}
+									</ul>
+									<div class="connect-card-actions">
+										<button
+											nbButton
+											outline
+											status="basic"
+											size="small"
+											type="button"
+											data-test="setup-connect-card-connect"
+											(click)="answerConnectCard('connect')"
+										>
+											{{ 'TIMER_TRACKER.SETUP.CONNECT_CARD.CONNECT' | translate }}
+										</button>
+										<button
+											nbButton
+											outline
+											status="basic"
+											size="small"
+											type="button"
+											data-test="setup-connect-card-not-now"
+											(click)="answerConnectCard('not_now')"
+										>
+											{{ 'TIMER_TRACKER.SETUP.CONNECT_CARD.NOT_NOW' | translate }}
+										</button>
+									</div>
+								</section>
+							</div>
+							} @if (showConnectCardLater) {
+							<div class="col-8 col-center margin-setting-content">
+								<p class="connect-card-later" role="status" data-test="setup-connect-card-later">
+									{{ 'TIMER_TRACKER.SETUP.CONNECT_CARD.LATER' | translate }}
+								</p>
+							</div>
+							}
+							<!-- /connect card -->
 							@if (connectivity.integrated) {
 							<div class="col-8 margin-setting-content col-center">
 								<div class="row">

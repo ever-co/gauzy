@@ -7,6 +7,7 @@ import { EverConnectPlatformService, isCredentialRevoked } from './ever-connect-
 import { EverConnectSecretStore } from './ever-connect-secret-store';
 import { EverConnectSignals } from './ever-connect-signals';
 import { EverConnectStore, LinkRecord } from './ever-connect.store';
+import type { LicenceConnection } from './licence/licence-summary';
 import {
 	EntitlementError,
 	entitlementStatus,
@@ -601,6 +602,43 @@ export class EverConnectEntitlementService {
 						connection.status === 'revoked'
 					)
 				: null
+		};
+	}
+
+	/**
+	 * What the installation's stored document says about its licence, for the licence summary
+	 * (`GET /ever-connect/licence-summary`): the connection as it is stored and the claims of the document
+	 * that was verified before it was stored. One read of the database: no request to Ever Platform, and
+	 * nothing is written (the connection row is not created by it).
+	 */
+	async instanceLicence(): Promise<LicenceConnection> {
+		const connection = await this.store.peekConnection();
+		if (!connection) {
+			return { connected: false, handle: null, document: null };
+		}
+		const stored = connection.instanceEntitlementJwsEncrypted;
+		const summary = this.summarize(
+			'instance',
+			this.secrets.open(stored),
+			connection.instanceEntitlementFetchedAt,
+			connection.status === 'revoked'
+		);
+		const members = summary?.limits?.['members'];
+		return {
+			connected: connection.status === 'connected',
+			handle: connection.ownerHandle ?? summary?.handle ?? null,
+			document: summary
+				? {
+						ladder: summary.ladder,
+						tier: summary.tier,
+						planCode: summary.plan,
+						licenceIds: summary.licence_ids,
+						membersLimit: typeof members === 'number' ? members : null
+					}
+				: null,
+			// A document is stored and nothing could be read of it: `open()` answers `null` (it does not
+			// throw) when the secret that protects it changed. That is not "no document".
+			...(stored && !summary ? { unreadable: true } : {})
 		};
 	}
 

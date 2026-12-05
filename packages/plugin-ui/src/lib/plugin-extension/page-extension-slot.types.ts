@@ -51,6 +51,19 @@ export const PAGE_EXTENSION_SLOTS = {
 	/** Sidebar footer. */
 	SIDEBAR_FOOTER: 'sidebar-footer',
 
+	/**
+	 * Notices of the signed-in layout: thin strips above the page, below the header. An extension here decides
+	 * itself whom it is for and renders nothing while it has nothing to say; register it with an eager
+	 * `component` (a lazy one shows "Loading…" on every page while it loads).
+	 */
+	LAYOUT_NOTICES: 'layout-notices',
+
+	/**
+	 * Optional cards of the first-run page (`/onboarding/tenant`), above its form. The form never waits for
+	 * them: an extension here only offers something the person may skip.
+	 */
+	ONBOARDING_TENANT: 'onboarding-tenant',
+
 	// ─── Tab pages (align with PageTabsetPageId from @gauzy/ui-core) ─
 	/** Dashboard tabs (tabset: dashboard-page). */
 	DASHBOARD_TABS: 'dashboard-page',

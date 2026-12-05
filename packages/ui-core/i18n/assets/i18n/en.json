@@ -7125,7 +7125,20 @@
 			"JWT_SECRET": "Jwt Secret",
 			"JWT_SECRET_PLACEHOLDER": "secret key for JWT",
 			"JWT_REFRESH_TOKEN_SECRET": "Jwt Refresh Token Secret",
-			"JWT_REFRESH_TOKEN_SECRET_PLACEHOLDER": "secret key for JWT refresh token"
+			"JWT_REFRESH_TOKEN_SECRET_PLACEHOLDER": "secret key for JWT refresh token",
+			"CONNECT_CARD": {
+				"TITLE": "Connect to Ever Platform",
+				"OPTIONAL": "Optional",
+				"LEAD": "You can connect this installation now or at any time later. Everything works without it.",
+				"BENEFIT_ORGANIZATIONS": "Work with other organizations",
+				"BENEFIT_PROFILE": "A public profile and handle",
+				"BENEFIT_CREDITS": "Free credits",
+				"BENEFIT_EVER_ID": "Sign in with Ever ID",
+				"BENEFIT_LICENCES": "Licences and members in one place",
+				"CONNECT": "Connect after setup",
+				"NOT_NOW": "Not now",
+				"LATER": "When setup is done, connect under Integrations > Ever Platform."
+			}
 		},
 		"SETTINGS": {
 			"INSTALL_FROM_COMPUTER": "Install from your computer",
