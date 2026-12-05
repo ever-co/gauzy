@@ -1,5 +1,13 @@
 import { NgModule } from '@angular/core';
-import { NbIconModule, NbSpinnerModule, NbCardModule, NbSelectModule } from '@nebular/theme';
+import {
+	NbButtonModule,
+	NbCardModule,
+	NbDialogModule,
+	NbIconModule,
+	NbSelectModule,
+	NbSpinnerModule,
+	NbTooltipModule
+} from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
 	GauzyFiltersModule,
@@ -11,17 +19,21 @@ import {
 } from '@gauzy/ui-core/shared';
 import { TimeLimitReportRoutingModule } from './time-limit-report-routing.module';
 import { TimeLimitReportComponent } from './time-limit-report/time-limit-report.component';
+import { TimeLimitDetailsComponent } from './time-limit-details/time-limit-details.component';
 
 @NgModule({
-	declarations: [TimeLimitReportComponent],
+	declarations: [TimeLimitReportComponent, TimeLimitDetailsComponent],
 	imports: [
 		TimeLimitReportRoutingModule,
 		SharedModule,
 		TranslatePipe,
+		NbButtonModule,
 		NbIconModule,
 		NbSpinnerModule,
 		NbCardModule,
+		NbDialogModule.forChild(),
 		NbSelectModule,
+		NbTooltipModule,
 		LineChartModule,
 		ProgressStatusModule,
 		GauzyFiltersModule,
