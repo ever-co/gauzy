@@ -1,3 +1,4 @@
+// cspell:ignore Showable
 /**
  * The rules of the licence suggestions, as plain functions (no Angular): who sees them, where they are
  * never shown, when a dismissed notice may come back, and what each state offers.

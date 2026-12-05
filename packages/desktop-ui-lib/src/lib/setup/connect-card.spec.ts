@@ -1,3 +1,4 @@
+// cspell:ignore licen LICEN
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {

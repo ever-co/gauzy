@@ -1,3 +1,4 @@
+// cspell:ignore Showable licen notgauzy
 // A namespace import: this project's spec build has no `esModuleInterop`.
 import * as en from '../../i18n/en.json';
 import {
