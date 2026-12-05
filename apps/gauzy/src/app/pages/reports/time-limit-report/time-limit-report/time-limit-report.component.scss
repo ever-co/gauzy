@@ -54,6 +54,25 @@
 	@include report-column(26%, $min: 190px);
 }
 
+// The eye button that opens a line's details: just wide enough for the icon.
+.actions-column {
+	@include report-column(40px);
+	justify-content: flex-end;
+}
+
+.view-button {
+	padding: 0.25rem;
+	color: nb-theme(text-hint-color);
+
+	nb-icon {
+		margin: 0;
+	}
+
+	&:hover {
+		color: nb-theme(text-basic-color);
+	}
+}
+
 // ── Cells ───────────────────────────────────────────────────────────────────
 
 // The three figure columns read from the START of their column, headers
@@ -87,5 +106,9 @@
 			justify-content: flex-start;
 			width: 50%;
 		}
+	}
+
+	.actions-column {
+		justify-content: flex-end;
 	}
 }
