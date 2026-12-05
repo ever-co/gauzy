@@ -15,7 +15,8 @@ import {
 	NoDataMessageModule,
 	ProgressStatusModule,
 	ProjectColumnViewModule,
-	SharedModule
+	SharedModule,
+	ViewTimeLogModalModule
 } from '@gauzy/ui-core/shared';
 import { TimeLimitReportRoutingModule } from './time-limit-report-routing.module';
 import { TimeLimitReportComponent } from './time-limit-report/time-limit-report.component';
@@ -38,7 +39,8 @@ import { TimeLimitDetailsComponent } from './time-limit-details/time-limit-detai
 		ProgressStatusModule,
 		GauzyFiltersModule,
 		ProjectColumnViewModule,
-		NoDataMessageModule
+		NoDataMessageModule,
+		ViewTimeLogModalModule
 	]
 })
 export class TimeLimitReportModule {}
