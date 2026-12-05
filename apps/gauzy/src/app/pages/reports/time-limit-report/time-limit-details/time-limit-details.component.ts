@@ -1,18 +1,22 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, Input, OnInit } from '@angular/core';
-import { NbDialogRef } from '@nebular/theme';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, inject, Input, OnInit } from '@angular/core';
+import { NbDialogRef, NbDialogService } from '@nebular/theme';
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
+import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment-timezone';
+import { filter, tap } from 'rxjs/operators';
 import { omit } from 'underscore';
 import {
 	IEmployee,
 	IGetTimeLimitReportInput,
-	IGetTimeLogInput,
+	IGetTimeLogReportInput,
 	IOrganizationProject,
 	ITimeLog,
 	TimeFormatEnum,
 	TimeLogType
 } from '@gauzy/contracts';
 import { toUtcOffset } from '@gauzy/ui-core/common';
-import { TimesheetService } from '@gauzy/ui-core/core';
+import { Store, TimesheetService } from '@gauzy/ui-core/core';
+import { ViewTimeLogModalComponent } from '@gauzy/ui-core/shared';
 
 /** One employee's line of the time limit report, as the table holds it. */
 export interface ITimeLimitRow {
@@ -20,6 +24,12 @@ export interface ITimeLimitRow {
 	duration: number;
 	durationPercentage: number | string;
 	limit: number;
+}
+
+/** One period of the time limit report: its first day, and a line per employee. */
+export interface ITimeLimitPeriod {
+	date: string;
+	employees: ITimeLimitRow[];
 }
 
 /** A day of the period, and the time the employee logged on it. */
@@ -63,13 +73,34 @@ interface ITimeLimitTypeShare {
 	share: number;
 }
 
+/** One mark on a day's timeline: where a time log falls within the day. */
+interface ITimeLimitSegment {
+	id: string;
+	type: string;
+	left: number;
+	width: number;
+	tooltip: string;
+}
+
+/** A day's row of the timeline. */
+interface ITimeLimitTimelineDay {
+	date: string;
+	segments: ITimeLimitSegment[];
+}
+
 /** How many tasks and time entries the dialog lists. */
 const MAX_TASKS = 8;
 const MAX_ENTRIES = 15;
 
+/** Below this average activity a time entry is marked as low. */
+export const LOW_ACTIVITY = 20;
+
 const API_DATE_FORMAT = 'YYYY-MM-DD HH:mm:ss';
 
-/** The types a worked period splits into, in the order the split bar draws them. */
+/** The hour marks under the timeline. */
+export const TIMELINE_TICKS = [0, 6, 12, 18, 24];
+
+/** The types a worked period splits into, in the order the dialog lists them. */
 const TYPE_ORDER: { type: TimeLogType; label: string }[] = [
 	{ type: TimeLogType.TRACKED, label: 'REPORT_PAGE.TIME_LIMIT.DETAILS.TRACKED' },
 	{ type: TimeLogType.MANUAL, label: 'REPORT_PAGE.TIME_LIMIT.DETAILS.MANUAL' },
@@ -77,13 +108,30 @@ const TYPE_ORDER: { type: TimeLogType; label: string }[] = [
 	{ type: TimeLogType.RESUMED, label: 'REPORT_PAGE.TIME_LIMIT.DETAILS.RESUMED' }
 ];
 
+/** Seconds as `HH:mm:ss`, the way the report writes durations. */
+function formatDuration(seconds: number): string {
+	const total = Math.max(Math.round(Number(seconds) || 0), 0);
+	const pad = (value: number) => String(value).padStart(2, '0');
+	return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
+}
+
+/** One CSV field, quoted when it needs to be. */
+function csvField(value: unknown): string {
+	const text = value === null || value === undefined ? '' : String(value);
+	return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
 /**
  * The details of one line of the Weekly / Daily Limits report: the employee's limit for the period against the time
- * they logged, and where that time went - day by day, by type, project, client and task, entry by entry.
+ * they logged, how it compares with the period before, and where the time went - on a timeline, by type, day,
+ * project, client and task, entry by entry.
  *
- * The four headline figures are the row's own, so the dialog never disagrees with the line it was opened from; the
- * rest is read once from the employee's time logs for this period only, with the report's other filters.
+ * The headline figures are the row's own, so the dialog never disagrees with the line it was opened from; the rest
+ * is read from the employee's time logs for that period, with the report's other filters. The arrows step to the
+ * next period or employee of the report without closing. Closes with `true` when an entry was changed from here, so
+ * the report can reload.
  */
+@UntilDestroy({ checkProperties: true })
 @Component({
 	selector: 'ga-time-limit-details',
 	templateUrl: './time-limit-details.component.html',
@@ -93,7 +141,10 @@ const TYPE_ORDER: { type: TimeLogType; label: string }[] = [
 })
 export class TimeLimitDetailsComponent implements OnInit {
 	private readonly _dialogRef = inject<NbDialogRef<TimeLimitDetailsComponent>>(NbDialogRef);
+	private readonly _dialogService = inject(NbDialogService);
 	private readonly _timesheetService = inject(TimesheetService);
+	private readonly _translateService = inject(TranslateService);
+	private readonly _store = inject(Store);
 	private readonly _cd = inject(ChangeDetectorRef);
 
 	/** The report line. */
@@ -109,21 +160,34 @@ export class TimeLimitDetailsComponent implements OnInit {
 	@Input() rangeEnd: string;
 	/** The time format the report's filters chose. */
 	@Input() timeFormat: TimeFormatEnum | undefined;
+	/** Every period of the report, for the arrows. */
+	@Input() periods: ITimeLimitPeriod[] = [];
+
+	public readonly ticks = TIMELINE_TICKS;
+	public readonly lowActivity = LOW_ACTIVITY;
 
 	public days: ITimeLimitDay[] = [];
 	public projects: ITimeLimitProject[] = [];
 	public clients: ITimeLimitClient[] = [];
 	public tasks: ITimeLimitTask[] = [];
 	public types: ITimeLimitTypeShare[] = [];
-	/** The period's time entries, oldest first, as many as the dialog lists. */
+	public timeline: ITimeLimitTimelineDay[] = [];
+	/** All the period's worked time entries, oldest first. */
+	public allEntries: ITimeLog[] = [];
+	/** As many of them as the dialog lists. */
 	public entries: ITimeLog[] = [];
-	/** All the period's time entries. */
 	public entryCount = 0;
 	public billable = 0;
+	/** Time on breaks: shown apart, never counted in the figures. */
+	public breaks = 0;
 	/** Average activity over the period's time slots, as a whole percentage; `null` with no slots. */
 	public activity: number | null = null;
+	/** Each entry's own average activity, by log id; missing for an entry without slots. */
+	public entryActivity = new Map<string, number>();
 	public firstStart: Date | string | null = null;
 	public lastStop: Date | string | null = null;
+	/** The time spent in the period before, as the report counts it; `null` until read or when it could not be. */
+	public previousSpent: number | null = null;
 	public loading = false;
 	public failed = false;
 
@@ -131,13 +195,40 @@ export class TimeLimitDetailsComponent implements OnInit {
 	public from: string;
 	public to: string;
 
+	/** An entry was changed from here: the report behind is out of date. */
+	private changed = false;
+	/** The latest read started: an older one that answers later is dropped. */
+	private loadTicket = 0;
+	/** An entry is open in its own dialog on top of this one: the arrow keys are its, not ours. */
+	private entryOpen = false;
+
 	ngOnInit(): void {
 		if (!this.row) {
 			return;
 		}
-		this.setPeriod();
-		this.loadBreakdown();
+		this.load();
 	}
+
+	/** The arrow keys step between periods, as the arrows in the header do. */
+	@HostListener('document:keydown', ['$event'])
+	onKeydown(event: KeyboardEvent): void {
+		const target = event.target as HTMLElement | null;
+		if (
+			this.entryOpen ||
+			target?.closest('input, textarea, select, [contenteditable="true"]') ||
+			event.altKey ||
+			event.ctrlKey
+		) {
+			return;
+		}
+		if (event.key === 'ArrowLeft') {
+			this.stepPeriod(-1);
+		} else if (event.key === 'ArrowRight') {
+			this.stepPeriod(1);
+		}
+	}
+
+	// ── Figures ─────────────────────────────────────────────────────────────
 
 	get timeZone(): string {
 		const timeZone = this.request?.timeZone;
@@ -171,6 +262,21 @@ export class TimeLimitDetailsComponent implements OnInit {
 
 	get isMultiDay(): boolean {
 		return this.from !== this.to;
+	}
+
+	/** The change from the period before, in seconds; `null` until known. */
+	get previousDelta(): number | null {
+		return this.previousSpent === null ? null : this.spent - this.previousSpent;
+	}
+
+	/** `+` or `−`, for the comparison line. */
+	get previousDeltaSign(): string {
+		return (this.previousDelta ?? 0) > 0 ? '+' : '−';
+	}
+
+	/** The size of the change from the period before, in seconds. */
+	get previousDeltaSize(): number {
+		return Math.abs(this.previousDelta ?? 0);
 	}
 
 	/** The longest day, the 100% of the day bars. */
@@ -209,14 +315,69 @@ export class TimeLimitDetailsComponent implements OnInit {
 		return Math.max(this.entryCount - this.entries.length, 0);
 	}
 
-	widthOf(value: number, of: number): number {
-		return of > 0 ? Math.min((value * 100) / of, 100) : 0;
+	// ── Navigation ──────────────────────────────────────────────────────────
+
+	private get periodIndex(): number {
+		return this.periods.findIndex((period) => period.date === this.date);
 	}
 
-	/** An entry's duration in seconds. */
-	durationOf(log: ITimeLog): number {
-		return Number(log.duration) || 0;
+	private get periodEmployees(): ITimeLimitRow[] {
+		return this.periods[this.periodIndex]?.employees ?? [];
 	}
+
+	private get employeeIndex(): number {
+		return this.periodEmployees.findIndex((row) => row.employee?.id === this.row?.employee?.id);
+	}
+
+	get hasPreviousPeriod(): boolean {
+		return this.periodIndex > 0;
+	}
+
+	get hasNextPeriod(): boolean {
+		const index = this.periodIndex;
+		return index >= 0 && index < this.periods.length - 1;
+	}
+
+	get hasPreviousEmployee(): boolean {
+		return this.employeeIndex > 0;
+	}
+
+	get hasNextEmployee(): boolean {
+		const index = this.employeeIndex;
+		return index >= 0 && index < this.periodEmployees.length - 1;
+	}
+
+	/**
+	 * Steps to the period before or after, for the same employee. A period they did not work in has no line in the
+	 * report; it opens on their limit with nothing spent, which is what the line would have said.
+	 */
+	stepPeriod(step: number): void {
+		const period = this.periods[this.periodIndex + step];
+		if (this.periodIndex < 0 || !period) {
+			return;
+		}
+		const row = period.employees.find((line) => line.employee?.id === this.row.employee?.id) ?? {
+			employee: this.row.employee,
+			duration: 0,
+			durationPercentage: 0,
+			limit: this.row.limit
+		};
+		this.row = row;
+		this.date = period.date;
+		this.load();
+	}
+
+	/** Steps to the employee before or after, in the same period. */
+	stepEmployee(step: number): void {
+		const row = this.periodEmployees[this.employeeIndex + step];
+		if (this.employeeIndex < 0 || !row) {
+			return;
+		}
+		this.row = row;
+		this.load();
+	}
+
+	// ── Links and actions ───────────────────────────────────────────────────
 
 	/** A project's own page; `null` without a project. */
 	projectLink(projectId: string | null | undefined): string[] | null {
@@ -228,8 +389,124 @@ export class TimeLimitDetailsComponent implements OnInit {
 		return taskId ? ['/pages/tasks/view', taskId] : null;
 	}
 
+	/** The employee's timesheet for the period: the day's, or the week's. */
+	get timesheetLink(): string[] {
+		return [this.isMultiDay ? '/pages/employees/timesheets/weekly' : '/pages/employees/timesheets/daily'];
+	}
+
+	/** The employee's screenshots page. */
+	get screenshotsLink(): string[] {
+		return ['/pages/employees/activity/screenshots'];
+	}
+
+	get timesheetParams(): Record<string, string> {
+		return { date: this.from, employeeId: this.row?.employee?.id };
+	}
+
+	/** The screenshots of the day, or of the busiest day of a longer period. */
+	get screenshotsParams(): Record<string, string> {
+		const date = this.isMultiDay ? this.busiestDay?.date ?? this.from : this.from;
+		return { date, employeeId: this.row?.employee?.id };
+	}
+
+	/** An entry's own average activity, as a whole percentage; `null` without slots. */
+	activityOf(log: ITimeLog): number | null {
+		return this.entryActivity.has(log.id) ? this.entryActivity.get(log.id) : null;
+	}
+
+	/**
+	 * Opens an entry in the time log dialog, which shows it in full and edits or deletes it for whoever may. A change
+	 * made there reloads this dialog, and the report once this one closes.
+	 */
+	openEntry(log: ITimeLog): void {
+		this.entryOpen = true;
+		this._dialogService
+			.open(ViewTimeLogModalComponent, {
+				context: { timeLog: log },
+				dialogClass: 'view-log-dialog'
+			})
+			.onClose.pipe(
+				tap(() => (this.entryOpen = false)),
+				filter((result) => !!result),
+				tap(() => {
+					this.changed = true;
+					this.load();
+				}),
+				untilDestroyed(this)
+			)
+			.subscribe();
+	}
+
+	/** Downloads the period's time entries as a CSV file. */
+	exportCsv(): void {
+		const t = (key: string) => this._translateService.instant(key);
+		const header = [
+			t('REPORT_PAGE.DATE'),
+			t('REPORT_PAGE.TIME_LIMIT.DETAILS.START'),
+			t('REPORT_PAGE.TIME_LIMIT.DETAILS.END'),
+			t('REPORT_PAGE.DURATION'),
+			t('REPORT_PAGE.TIME_LIMIT.DETAILS.TYPE'),
+			t('REPORT_PAGE.PROJECT'),
+			t('REPORT_PAGE.TIME_LIMIT.DETAILS.TASK'),
+			t('REPORT_PAGE.CLIENT'),
+			t('REPORT_PAGE.TIME_LIMIT.DETAILS.BILLABLE'),
+			t('REPORT_PAGE.ACTIVITY'),
+			t('REPORT_PAGE.TIME_LIMIT.DETAILS.NOTES')
+		];
+		const rows = this.allEntries.map((log) => {
+			const start = moment.utc(log.startedAt).tz(this.timeZone);
+			const end = log.stoppedAt ? moment.utc(log.stoppedAt).tz(this.timeZone) : null;
+			const activity = this.activityOf(log);
+			return [
+				start.format('YYYY-MM-DD'),
+				start.format('HH:mm:ss'),
+				end ? end.format('HH:mm:ss') : t('REPORT_PAGE.TIME_LIMIT.DETAILS.RUNNING'),
+				formatDuration(log.duration),
+				t('REPORT_PAGE.TIME_LIMIT.DETAILS.' + (log.logType || TimeLogType.TRACKED)),
+				log.project?.name ?? '',
+				log.task?.title ?? '',
+				log.organizationContact?.name ?? '',
+				t(log.isBillable ? 'REPORT_PAGE.TIME_LIMIT.DETAILS.YES' : 'REPORT_PAGE.TIME_LIMIT.DETAILS.NO'),
+				activity === null ? '' : `${activity}%`,
+				log.description ?? ''
+			];
+		});
+
+		// A byte order mark, so spreadsheet apps read the file as UTF-8
+		const csv = '﻿' + [header, ...rows].map((line) => line.map(csvField).join(',')).join('\r\n');
+		const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+		const url = URL.createObjectURL(blob);
+		const name = (this.employeeName || 'employee').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+		const anchor = document.createElement('a');
+		anchor.href = url;
+		anchor.download = `time-limit-${name}-${this.from}${this.isMultiDay ? '_' + this.to : ''}.csv`;
+		document.body.appendChild(anchor);
+		anchor.click();
+		anchor.remove();
+		URL.revokeObjectURL(url);
+	}
+
+	widthOf(value: number, of: number): number {
+		return of > 0 ? Math.min((value * 100) / of, 100) : 0;
+	}
+
+	/** Where an hour mark sits on the timeline. */
+	tickPosition(hour: number): number {
+		return (hour / 24) * 100;
+	}
+
 	close(): void {
-		this._dialogRef.close();
+		this._dialogRef.close(this.changed);
+	}
+
+	// ── Loading ─────────────────────────────────────────────────────────────
+
+	/** Sets the period for the current line, and reads everything shown about it. */
+	private load(): void {
+		this.setPeriod();
+		this.resetBreakdown();
+		this.loadBreakdown();
+		this.loadPrevious();
 	}
 
 	/**
@@ -238,12 +515,7 @@ export class TimeLimitDetailsComponent implements OnInit {
 	 */
 	private setPeriod(): void {
 		const start = moment(this.date, 'YYYY-MM-DD');
-		const end =
-			this.duration === 'day'
-				? start.clone()
-				: this.duration === 'month'
-				? start.clone().endOf('month')
-				: start.clone().add(6, 'days');
+		const end = this.periodEnd(start);
 
 		const rangeStart = this.rangeStart ? moment(this.rangeStart, 'YYYY-MM-DD') : null;
 		const rangeEnd = this.rangeEnd ? moment(this.rangeEnd, 'YYYY-MM-DD') : null;
@@ -262,9 +534,48 @@ export class TimeLimitDetailsComponent implements OnInit {
 		this.days = days;
 	}
 
+	/** The last day of the period that starts on `start`. */
+	private periodEnd(start: moment.Moment): moment.Moment {
+		if (this.duration === 'day') {
+			return start.clone();
+		}
+		return this.duration === 'month' ? start.clone().endOf('month') : start.clone().add(6, 'days');
+	}
+
+	private resetBreakdown(): void {
+		this.projects = [];
+		this.clients = [];
+		this.tasks = [];
+		this.types = [];
+		this.timeline = this.days.map((day) => ({ date: day.date, segments: [] }));
+		this.allEntries = [];
+		this.entries = [];
+		this.entryCount = 0;
+		this.billable = 0;
+		this.breaks = 0;
+		this.activity = null;
+		this.entryActivity = new Map();
+		this.firstStart = null;
+		this.lastStop = null;
+		this.previousSpent = null;
+	}
+
+	/** The UTC bounds the API is asked for, from one local day to another, kept inside the report's own. */
+	private apiBounds(from: string, to: string, clamp = true): { startDate: string; endDate: string } {
+		let startDate = toUtcOffset(moment(from, 'YYYY-MM-DD').startOf('day'), this.timeZone).format(API_DATE_FORMAT);
+		let endDate = toUtcOffset(moment(to, 'YYYY-MM-DD').endOf('day'), this.timeZone).format(API_DATE_FORMAT);
+		if (clamp && typeof this.request.startDate === 'string' && this.request.startDate > startDate) {
+			startDate = this.request.startDate;
+		}
+		if (clamp && typeof this.request.endDate === 'string' && this.request.endDate < endDate) {
+			endDate = this.request.endDate;
+		}
+		return { startDate, endDate };
+	}
+
 	/**
-	 * Reads the employee's time logs in the period, with their slots' activity, and folds them into the dialog's
-	 * figures and lists.
+	 * Reads the employee's time logs in the period - breaks included, to show them apart - with their slots'
+	 * activity, and folds them into the dialog's figures, timeline and lists.
 	 */
 	private async loadBreakdown(): Promise<void> {
 		const employeeId = this.row?.employee?.id;
@@ -272,26 +583,15 @@ export class TimeLimitDetailsComponent implements OnInit {
 			return;
 		}
 
-		// The period's bounds, kept inside the bounds the report itself was read with
-		let startDate = toUtcOffset(moment(this.from, 'YYYY-MM-DD').startOf('day'), this.timeZone).format(
-			API_DATE_FORMAT
-		);
-		let endDate = toUtcOffset(moment(this.to, 'YYYY-MM-DD').endOf('day'), this.timeZone).format(API_DATE_FORMAT);
-		if (typeof this.request.startDate === 'string' && this.request.startDate > startDate) {
-			startDate = this.request.startDate;
-		}
-		if (typeof this.request.endDate === 'string' && this.request.endDate < endDate) {
-			endDate = this.request.endDate;
-		}
-
 		// The report's own filters, for this employee and this period; the limit's `duration` is not a log filter
-		const request: IGetTimeLogInput = {
+		const request: IGetTimeLogReportInput = {
 			...omit(this.request, 'duration'),
+			...this.apiBounds(this.from, this.to),
 			employeeIds: [employeeId],
-			startDate,
-			endDate
+			includeBreaks: true
 		};
 
+		const ticket = ++this.loadTicket;
 		this.loading = true;
 		this.failed = false;
 
@@ -300,32 +600,77 @@ export class TimeLimitDetailsComponent implements OnInit {
 				'project',
 				'task',
 				'organizationContact',
+				'employee.user',
 				'timeSlots'
 			]);
-			this.buildBreakdown((logs || []).filter((log) => log.logType !== TimeLogType.BREAK));
+			if (ticket !== this.loadTicket) {
+				return;
+			}
+			this.buildBreakdown(logs || []);
 		} catch (error) {
+			if (ticket !== this.loadTicket) {
+				return;
+			}
 			console.error('Error while loading the time limit details', error);
 			this.failed = true;
 		} finally {
-			this.loading = false;
+			if (ticket === this.loadTicket) {
+				this.loading = false;
+				this._cd.markForCheck();
+			}
+		}
+	}
+
+	/**
+	 * Reads what the report says the employee spent in the period before, with the report's own count, for the
+	 * comparison under "Spent hours".
+	 */
+	private async loadPrevious(): Promise<void> {
+		const employeeId = this.row?.employee?.id;
+		if (!employeeId || !this.request) {
+			return;
+		}
+		const ticket = this.loadTicket;
+		const unit = this.duration === 'day' ? 'day' : this.duration === 'month' ? 'month' : 'week';
+		const start = moment(this.date, 'YYYY-MM-DD').subtract(1, unit);
+		const previousDate = start.format('YYYY-MM-DD');
+
+		try {
+			const periods = (await this._timesheetService.getTimeLimit({
+				...this.request,
+				...this.apiBounds(previousDate, this.periodEnd(start).format('YYYY-MM-DD'), false),
+				employeeIds: [employeeId]
+			})) as unknown as ITimeLimitPeriod[];
+			if (ticket !== this.loadTicket) {
+				return;
+			}
+			this.previousSpent = (periods || [])
+				.flatMap((period) => period.employees || [])
+				.filter((line) => line.employee?.id === employeeId)
+				.reduce((sum, line) => sum + (Number(line.duration) || 0), 0);
+		} catch (error) {
+			console.error('Error while loading the previous period of the time limit details', error);
+		} finally {
 			this._cd.markForCheck();
 		}
 	}
 
 	private buildBreakdown(logs: ITimeLog[]): void {
 		const sorted = [...logs].sort((a, b) => moment(a.startedAt).valueOf() - moment(b.startedAt).valueOf());
+		const worked = sorted.filter((log) => log.logType !== TimeLogType.BREAK);
 
 		const byDay = new Map<string, number>();
 		const byProject = new Map<string, ITimeLimitProject>();
 		const byClient = new Map<string, ITimeLimitClient>();
 		const byTask = new Map<string, ITimeLimitTask>();
 		const byType = new Map<TimeLogType, number>();
+		const entryActivity = new Map<string, number>();
 		let billable = 0;
 		let slotOverall = 0;
 		let slotDuration = 0;
 
-		for (const log of sorted) {
-			const duration = this.durationOf(log);
+		for (const log of worked) {
+			const duration = Number(log.duration) || 0;
 			const date = moment.utc(log.startedAt).tz(this.timeZone).format('YYYY-MM-DD');
 			byDay.set(date, (byDay.get(date) || 0) + duration);
 
@@ -365,10 +710,17 @@ export class TimeLimitDetailsComponent implements OnInit {
 				billable += duration;
 			}
 
+			let logOverall = 0;
+			let logDuration = 0;
 			for (const slot of log.timeSlots || []) {
-				slotOverall += Number(slot.overall) || 0;
-				slotDuration += Number(slot.duration) || 0;
+				logOverall += Number(slot.overall) || 0;
+				logDuration += Number(slot.duration) || 0;
 			}
+			if (logDuration > 0) {
+				entryActivity.set(log.id, Math.round((logOverall * 100) / logDuration));
+			}
+			slotOverall += logOverall;
+			slotDuration += logDuration;
 		}
 
 		this.days = this.days.map((day) => ({ ...day, duration: byDay.get(day.date) || 0 }));
@@ -394,16 +746,64 @@ export class TimeLimitDetailsComponent implements OnInit {
 		}));
 
 		this.billable = billable;
+		this.breaks = sorted
+			.filter((log) => log.logType === TimeLogType.BREAK)
+			.reduce((sum, log) => sum + (Number(log.duration) || 0), 0);
 		this.activity = slotDuration > 0 ? Math.round((slotOverall * 100) / slotDuration) : null;
-		this.entryCount = sorted.length;
-		this.entries = sorted.slice(0, MAX_ENTRIES);
-		this.firstStart = sorted.length ? sorted[0].startedAt : null;
+		this.entryActivity = entryActivity;
+		this.allEntries = worked;
+		this.entryCount = worked.length;
+		this.entries = worked.slice(0, MAX_ENTRIES);
+		this.firstStart = worked.length ? worked[0].startedAt : null;
 
-		const lastStop = sorted.reduce<moment.Moment | null>((latest, log) => {
+		const lastStop = worked.reduce<moment.Moment | null>((latest, log) => {
 			const stop = moment(log.stoppedAt || log.startedAt);
 			return !latest || stop.isAfter(latest) ? stop : latest;
 		}, null);
 		this.lastStop = lastStop ? lastStop.toISOString() : null;
+
+		this.timeline = this.buildTimeline(sorted);
+	}
+
+	/**
+	 * Places every log, breaks included, on the day (or days) it falls in: its offset and length as shares of that
+	 * day's own length, so a 23- or 25-hour day still lines up.
+	 */
+	private buildTimeline(logs: ITimeLog[]): ITimeLimitTimelineDay[] {
+		// The report's choice, else the organization's, as the time pipe reads it
+		const format = this.timeFormat ?? this._store.selectedOrganization?.timeFormat;
+		const timeFormat = format === TimeFormatEnum.FORMAT_24_HOURS ? 'HH:mm' : 'hh:mm A';
+		const noTask = this._translateService.instant('REPORT_PAGE.NO_TASK');
+		const breakLabel = this._translateService.instant('REPORT_PAGE.TIME_LIMIT.DETAILS.BREAK');
+
+		return this.days.map(({ date }) => {
+			const dayStart = moment.tz(date, 'YYYY-MM-DD', this.timeZone).startOf('day');
+			const dayEnd = dayStart.clone().add(1, 'day');
+			const dayLength = dayEnd.valueOf() - dayStart.valueOf();
+
+			const segments: ITimeLimitSegment[] = [];
+			for (const log of logs) {
+				const start = moment.utc(log.startedAt).tz(this.timeZone);
+				const end = log.stoppedAt ? moment.utc(log.stoppedAt).tz(this.timeZone) : moment().tz(this.timeZone);
+				const from = Math.max(start.valueOf(), dayStart.valueOf());
+				const to = Math.min(end.valueOf(), dayEnd.valueOf());
+				if (to <= from) {
+					continue;
+				}
+				const isBreak = log.logType === TimeLogType.BREAK;
+				const title = isBreak ? breakLabel : log.task?.title || noTask;
+				segments.push({
+					id: `${log.id}:${date}`,
+					type: (log.logType || TimeLogType.TRACKED).toLowerCase(),
+					left: ((from - dayStart.valueOf()) * 100) / dayLength,
+					width: ((to - from) * 100) / dayLength,
+					tooltip: `${start.format(timeFormat)} – ${end.format(timeFormat)} · ${title} · ${formatDuration(
+						log.duration
+					)}`
+				});
+			}
+			return { date, segments };
+		});
 	}
 
 	private percentOf(value: number, of: number): number {
