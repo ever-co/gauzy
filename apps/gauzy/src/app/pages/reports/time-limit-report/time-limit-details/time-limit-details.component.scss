@@ -388,17 +388,20 @@ $type-colors: (
 }
 
 .split-figures {
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 1rem;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem 1.5rem;
 	margin: 0;
 }
 
+// One line per type, the name followed by its time: a legend under the bar
+// rather than a block of stacked figures.
 .split-figure {
 	display: flex;
-	flex-direction: column;
-	gap: 0.125rem;
+	align-items: center;
+	gap: 0.5rem;
 	min-width: 0;
+	line-height: 1rem;
 
 	dt {
 		display: flex;
@@ -407,7 +410,6 @@ $type-colors: (
 		min-width: 0;
 		font-size: 11px;
 		font-weight: 400;
-		line-height: 1rem;
 		color: var(--gauzy-text-color-2);
 	}
 
@@ -418,9 +420,9 @@ $type-colors: (
 		margin: 0;
 		font-size: 11px;
 		font-weight: 600;
-		line-height: 1.25rem;
 		color: var(--gauzy-text-color-1);
 		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
 	}
 }
 
@@ -593,10 +595,6 @@ $type-colors: (
 
 	.entry-time {
 		flex-basis: 7rem;
-	}
-
-	.split-figures {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
 	.entry-type {
