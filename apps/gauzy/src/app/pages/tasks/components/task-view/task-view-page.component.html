@@ -39,6 +39,39 @@
 			>
 				<nb-icon icon="link-2-outline"></nb-icon>
 			</button>
+			<!-- Archive (Unarchive for an archived task opened by its link) and Delete, as the team page's quiet icons. -->
+			@if (canEdit) {
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="basic"
+					type="button"
+					[disabled]="archiving || deleting"
+					[nbTooltip]="(task.isArchived ? 'BUTTONS.UNARCHIVE' : 'BUTTONS.ARCHIVE') | translate"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="(task.isArchived ? 'BUTTONS.UNARCHIVE' : 'BUTTONS.ARCHIVE') | translate"
+					(click)="toggleArchived()"
+				>
+					<nb-icon icon="archive-outline"></nb-icon>
+				</button>
+			}
+			@if (canDelete) {
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="danger"
+					type="button"
+					[disabled]="archiving || deleting"
+					[nbTooltip]="'BUTTONS.DELETE' | translate"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="'BUTTONS.DELETE' | translate"
+					(click)="deleteTask()"
+				>
+					<nb-icon icon="trash-2-outline"></nb-icon>
+				</button>
+			}
 			<ngx-favorite-toggle
 				[entityType]="favoriteEntity"
 				[entityId]="task.id"
