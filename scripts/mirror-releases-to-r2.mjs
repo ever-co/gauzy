@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// cspell:ignore AKID
 /**
  * Mirror desktop-app release assets from GitHub Releases into the Cloudflare R2 bucket behind
  * https://downloads.ever.co, and publish a manifest of what is actually there.
