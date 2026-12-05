@@ -166,9 +166,9 @@ $type-colors: (
 .summary-value {
 	display: inline-flex;
 	align-items: center;
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 500;
-	line-height: 20px;
+	line-height: 18px;
 	color: var(--gauzy-text-color-1);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
@@ -176,7 +176,7 @@ $type-colors: (
 	text-overflow: ellipsis;
 
 	&--hero {
-		font-size: 15px;
+		font-size: 13px;
 		font-weight: 600;
 		letter-spacing: -0.01em;
 	}
@@ -356,6 +356,7 @@ $type-colors: (
 }
 
 .bar-value {
+	font-size: 11px;
 	display: flex;
 	align-items: baseline;
 	justify-content: flex-end;
@@ -367,7 +368,7 @@ $type-colors: (
 .bar-share {
 	min-width: 2.25rem;
 	text-align: end;
-	font-size: 11px;
+	font-size: 10px;
 	color: var(--gauzy-text-color-2);
 }
 
@@ -415,7 +416,7 @@ $type-colors: (
 		align-items: baseline;
 		gap: 0.375rem;
 		margin: 0;
-		font-size: 12px;
+		font-size: 11px;
 		font-weight: 600;
 		line-height: 1.25rem;
 		color: var(--gauzy-text-color-1);
@@ -430,7 +431,7 @@ $type-colors: (
 }
 
 .split-share {
-	font-size: 11px;
+	font-size: 10px;
 	font-weight: 400;
 	color: var(--gauzy-text-color-2);
 }
@@ -501,7 +502,7 @@ $type-colors: (
 	flex: 0 0 auto;
 	min-width: 4.5rem;
 	text-align: end;
-	font-size: 12px;
+	font-size: 11px;
 	font-variant-numeric: tabular-nums;
 	color: var(--gauzy-text-color-1);
 }
@@ -510,7 +511,7 @@ $type-colors: (
 	display: flex;
 	flex: 0 0 8.5rem;
 	flex-direction: column;
-	font-size: 12px;
+	font-size: 11px;
 	line-height: 1.25rem;
 	font-variant-numeric: tabular-nums;
 	color: var(--gauzy-text-color-1);
