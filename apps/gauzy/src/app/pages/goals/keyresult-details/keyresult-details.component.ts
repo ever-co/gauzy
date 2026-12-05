@@ -48,6 +48,11 @@ export class KeyResultDetailsComponent extends TranslationBaseComponent implemen
 	keyResultDeadlineEnum = KeyResultDeadlineEnum;
 	keyResultTypeEnum = KeyResultTypeEnum;
 	isUpdatable = true;
+	/**
+	 * Shows the key result without its write actions — a progress update and Delete: set where it may only be read,
+	 * such as on an archived project's page.
+	 */
+	readOnly = false;
 	startDate: Date;
 	today = new Date();
 	loading = true;
@@ -187,6 +192,9 @@ export class KeyResultDetailsComponent extends TranslationBaseComponent implemen
 	 * needs `GOALS_EDIT` and refused an employee reporting their own key result.
 	 */
 	async keyResultUpdate() {
+		if (this.readOnly) {
+			return;
+		}
 		if (this.keyResult.type === KeyResultTypeEnum.TASK) {
 			const taskDialog = this.dialogService.open(AddTaskDialogComponent, {
 				context: {
@@ -253,6 +261,9 @@ export class KeyResultDetailsComponent extends TranslationBaseComponent implemen
 	}
 
 	async deleteKeyResult() {
+		if (this.readOnly) {
+			return;
+		}
 		const dialog = this.dialogService.open(GoalDeleteConfirmComponent, {
 			context: {
 				data: {

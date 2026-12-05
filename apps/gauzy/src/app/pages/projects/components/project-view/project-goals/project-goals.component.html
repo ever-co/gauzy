@@ -1,0 +1,251 @@
+<!-- The objectives with a key result on this project, each over those key results, drawn as the Goals page's list; the
+     open objective's details sit in a column beside it, as on the Goals page. Where the column lies over the list, the
+     list is inert and a click on its uncovered part closes the column. -->
+<div class="goals-workspace" (click)="onWorkspaceClick($event)">
+<section
+	class="panel project-view-panel"
+	[nbSpinner]="loading"
+	nbSpinnerSize="small"
+	nbSpinnerStatus="basic"
+	[attr.inert]="detailCoversList ? '' : null"
+>
+	<header class="panel-header">
+		<div class="panel-heading">
+			<h5 class="panel-title panel-title--icon">
+				<nb-icon icon="flag-outline" aria-hidden="true"></nb-icon>
+				{{ 'PROJECT_VIEW.TABS.GOALS' | translate }}
+				@if (goals.length) {
+				<span class="title-count">{{ goals.length }}</span>
+				}
+			</h5>
+			<span class="panel-caption">{{ 'PROJECT_VIEW.GOALS_CAPTION' | translate }}</span>
+		</div>
+		<div class="goals-actions">
+			<a class="panel-link" [routerLink]="goalsLink">
+				{{ 'PROJECT_VIEW.OPEN_GOALS' | translate }}
+				<nb-icon icon="arrow-forward-outline" aria-hidden="true"></nb-icon>
+			</a>
+			@if (canEdit) {
+			<button nbButton size="tiny" status="basic" type="button" [disabled]="busy" (click)="addObjective()">
+				<nb-icon icon="plus-outline"></nb-icon>
+				{{ 'GOALS_PAGE.ADD_NEW_OBJECTIVE' | translate }}
+			</button>
+			}
+		</div>
+	</header>
+	<div class="panel-body panel-body--flush">
+		@if (failed) {
+		<!-- Any failed read, a network or server error as much as a refusal: the goals could not be loaded. -->
+		<div class="state">
+			<nb-icon icon="alert-circle-outline" aria-hidden="true"></nb-icon>
+			<p>{{ 'PROJECT_VIEW.GOALS_LOAD_ERROR' | translate }}</p>
+			<button nbButton size="tiny" status="basic" type="button" [disabled]="loading" (click)="load()">
+				{{ 'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.VIEW.RETRY' | translate }}
+			</button>
+		</div>
+		} @else if (!loading && !goals.length) {
+		<div class="state">
+			<nb-icon icon="flag-outline" aria-hidden="true"></nb-icon>
+			<p>{{ 'PROJECT_VIEW.NO_GOALS' | translate }}</p>
+		</div>
+		} @else {
+		<div class="goals-rows" role="table" [attr.aria-label]="'PROJECT_VIEW.TABS.GOALS' | translate">
+			<div class="goals-row goals-head" role="row">
+				<span role="columnheader" class="col-toggle"></span>
+				<span role="columnheader" class="col-name">{{ 'FORM.LABELS.NAME' | translate }}</span>
+				<span role="columnheader" class="col-status">{{ 'GOALS_PAGE.FORM.LABELS.STATUS' | translate }}</span>
+				<span role="columnheader" class="col-owner">{{ 'GOALS_PAGE.FORM.LABELS.OWNER' | translate }}</span>
+				<span role="columnheader" class="col-session">{{ 'GOALS_PAGE.SESSION' | translate }}</span>
+				<span role="columnheader" class="col-progress">{{ 'GOALS_PAGE.PROGRESS' | translate }}</span>
+				<span role="columnheader" class="col-actions"></span>
+			</div>
+
+			@for (item of goals; track item.goal.id) {
+			@let expanded = isExpanded(item.goal);
+			@let goalRow = rows.get(item.goal.id);
+			<!-- The objective: a click opens its details beside the list; the chevron shows or hides its key results. -->
+			<div
+				class="goals-row goal-row"
+				role="row"
+				tabindex="0"
+				[attr.data-goal-id]="item.goal.id"
+				[class.active]="detailGoalId === item.goal.id"
+				[attr.aria-expanded]="expanded"
+				(click)="openGoalDetails(item.goal)"
+				(keydown.enter)="onGoalRowEnter($event, item.goal)"
+			>
+				<span role="cell" class="col-toggle">
+					<button
+						type="button"
+						class="row-toggle"
+						[attr.aria-label]="'GOALS_PAGE.KEY_RESULTS' | translate"
+						[attr.aria-expanded]="expanded"
+						(click)="$event.stopPropagation(); toggleExpanded(item.goal)"
+					>
+						<nb-icon [icon]="expanded ? 'chevron-down-outline' : 'chevron-right-outline'" aria-hidden="true"></nb-icon>
+					</button>
+				</span>
+				<span role="cell" class="col-name">
+					<span class="name-text" [title]="item.goal.name">{{ item.goal.name }}</span>
+				</span>
+				<!-- The status that asks for the most attention among its key results, as on the Goals page. -->
+				<span role="cell" class="col-status">
+					@if (goalRow?.status) {
+					<ng-container *ngTemplateOutlet="statusTemplate; context: { $implicit: statusKey(goalRow.status) }"></ng-container>
+					}
+				</span>
+				<span role="cell" class="col-owner" [title]="ownerOf(item.goal)">{{ ownerOf(item.goal) }}</span>
+				<span role="cell" class="col-session" [class.overdue]="goalRow?.overdue" [title]="deadlineTitle(goalRow)">{{
+					item.goal.deadline
+				}}</span>
+				<span role="cell" class="col-progress" [class.progress-pending]="isProgressPending(item.goal)">
+					<ga-goal-progress
+						[value]="item.goal.progress ?? 0"
+						[hint]="'GOALS_PAGE.TOOLTIPS.PROGRESS' | translate"
+					></ga-goal-progress>
+					<!-- A key result was saved but this progress was not written: it stays pending until written again. -->
+					@if (isProgressPending(item.goal)) {
+					<button
+						type="button"
+						nbButton
+						ghost
+						size="tiny"
+						class="row-action progress-retry"
+						[disabled]="busy || !canEdit"
+						[nbTooltip]="'PROJECT_VIEW.GOAL_PROGRESS_PENDING' | translate"
+						[attr.aria-label]="'PROJECT_VIEW.GOAL_PROGRESS_PENDING' | translate"
+						(click)="$event.stopPropagation(); retryGoalProgress(item.goal)"
+					>
+						<nb-icon status="warning" icon="alert-triangle-outline"></nb-icon>
+					</button>
+					}
+				</span>
+				<span role="cell" class="col-actions">
+					@if (canEdit) {
+					<button
+						type="button"
+						nbButton
+						ghost
+						size="tiny"
+						class="row-action"
+						[disabled]="busy"
+						[nbTooltip]="'GOALS_PAGE.ADD_NEW_KEY_RESULT' | translate"
+						[attr.aria-label]="'GOALS_PAGE.ADD_NEW_KEY_RESULT' | translate"
+						(click)="$event.stopPropagation(); addKeyResult(item.goal)"
+					>
+						<nb-icon icon="plus-outline"></nb-icon>
+					</button>
+					<button
+						type="button"
+						nbButton
+						ghost
+						size="tiny"
+						class="row-action"
+						[disabled]="busy"
+						[nbTooltip]="'GOALS_PAGE.DELETE_OBJECTIVE' | translate"
+						[attr.aria-label]="'GOALS_PAGE.DELETE_OBJECTIVE' | translate"
+						(click)="$event.stopPropagation(); deleteGoal(item.goal)"
+					>
+						<nb-icon status="danger" icon="trash-2-outline"></nb-icon>
+					</button>
+					}
+				</span>
+			</div>
+
+			@if (expanded) {
+			<!-- Its key results on this project, indented under it; a click opens the key result's details. -->
+			@for (keyResult of item.keyResults; track keyResult.id) {
+			@let keyResultRow = rows.get(keyResult.id);
+			<div
+				class="goals-row key-result-row"
+				role="row"
+				tabindex="0"
+				(click)="openKeyResultDetails(keyResult)"
+				(keydown.enter)="onKeyResultRowEnter($event, keyResult)"
+			>
+				<span role="cell" class="col-toggle"></span>
+				<span role="cell" class="col-name">
+					<span class="name-text" [title]="keyResult.name">{{ keyResult.name }}</span>
+				</span>
+				<span role="cell" class="col-status">
+					<ng-container *ngTemplateOutlet="statusTemplate; context: { $implicit: statusKey(keyResult.status) }"></ng-container>
+				</span>
+				<span role="cell" class="col-owner" [title]="employeeName(keyResult.owner)">{{ employeeName(keyResult.owner) }}</span>
+				<!-- Its own deadline, or its objective's time frame's end, as on the Goals page. -->
+				<span
+					role="cell"
+					class="col-session"
+					[class.overdue]="keyResultRow?.overdue"
+					[title]="deadlineTitle(keyResultRow)"
+					>{{ keyResultRow?.deadline | date }}</span
+				>
+				<span role="cell" class="col-progress">
+					<ga-goal-progress [value]="keyResult.progress ?? 0"></ga-goal-progress>
+				</span>
+				<span role="cell" class="col-actions">
+					@if (canEdit) {
+					<button
+						type="button"
+						nbButton
+						ghost
+						size="tiny"
+						class="row-action"
+						[disabled]="busy"
+						[nbTooltip]="'KEY_RESULT_PAGE.TOOLTIPS.EDIT' | translate"
+						[attr.aria-label]="'KEY_RESULT_PAGE.TOOLTIPS.EDIT' | translate"
+						(click)="$event.stopPropagation(); editKeyResult(item.goal, keyResult)"
+					>
+						<nb-icon icon="edit-outline"></nb-icon>
+					</button>
+					<button
+						type="button"
+						nbButton
+						ghost
+						size="tiny"
+						class="row-action"
+						[disabled]="busy"
+						[nbTooltip]="'GOALS_PAGE.DELETE_KEY_RESULT' | translate"
+						[attr.aria-label]="'GOALS_PAGE.DELETE_KEY_RESULT' | translate"
+						(click)="$event.stopPropagation(); deleteKeyResult(keyResult)"
+					>
+						<nb-icon status="danger" icon="trash-2-outline"></nb-icon>
+					</button>
+					}
+				</span>
+			</div>
+			}
+			}
+			}
+		</div>
+		}
+	</div>
+</section>
+
+@if (detailGoal; as goal) {
+<aside
+	#detailPane
+	class="goals-detail"
+	tabindex="-1"
+	[attr.aria-label]="'GOALS_PAGE.TOOLTIPS.DETAILS' | translate"
+	(keydown.escape)="onDetailEscape()"
+>
+	<ga-goal-details
+		[goal]="goal"
+		[embedded]="true"
+		[readOnly]="!canEdit"
+		(closed)="closeGoalDetails()"
+		(changed)="onGoalDetailsChanged($event)"
+		(editGoal)="editGoal(goal)"
+		(addKeyResult)="addKeyResult(goal)"
+	></ga-goal-details>
+</aside>
+}
+</div>
+
+<!-- A status: a dot and a word. -->
+<ng-template #statusTemplate let-key>
+	<span class="status" [attr.data-status]="key">
+		<span class="status-dot" aria-hidden="true"></span>
+		<span class="status-label">{{ 'KEY_RESULT_PAGE.UPDATE.STATUS.' + key | translate }}</span>
+	</span>
+</ng-template>
