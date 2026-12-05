@@ -1,0 +1,583 @@
+@use 'gauzy/_gauzy-overrides' as *;
+
+// The details of one line of the Weekly / Daily Limits report, in the same
+// vocabulary as the Manual Time details dialog: a summary strip, then hairline
+// panels with a title and plain bars.
+
+$hairline: 1px solid var(--gauzy-border-default-color);
+
+// The time-by-type colours: the theme's validated chart series, each named in
+// text beside its swatch as that palette's note requires.
+$type-colors: (
+	tracked: var(--gauzy-chart-profit),
+	manual: var(--gauzy-chart-bonus),
+	idle: var(--gauzy-chart-expenses),
+	resumed: var(--gauzy-chart-revenue)
+);
+
+:host {
+	display: block;
+	width: 42rem;
+	max-width: calc(100vw - 2rem);
+}
+
+.details {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	max-height: calc(100vh - 3rem);
+	overflow: hidden;
+	border: none;
+	border-radius: var(--border-radius);
+	background-color: var(--gauzy-card-1);
+	box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--gauzy-border-default-color);
+}
+
+// ── Header ──────────────────────────────────────────────────────────────────
+
+.details-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 1.125rem 1.25rem 1rem;
+	border-bottom: $hairline;
+}
+
+.header-main {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	min-width: 0;
+}
+
+.details-title {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 22px;
+	letter-spacing: -0.01em;
+	color: var(--gauzy-text-color-1);
+}
+
+.header-meta {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	min-width: 0;
+	font-size: 12px;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.header-avatar {
+	min-width: 0;
+}
+
+.meta-separator {
+	width: 3px;
+	height: 3px;
+	border-radius: 50%;
+	background-color: var(--gauzy-text-color-2);
+	opacity: 0.6;
+}
+
+.header-date {
+	white-space: nowrap;
+}
+
+.icon-button {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: none;
+	border-radius: var(--gauzy-radius-sm);
+	background: transparent;
+	color: var(--gauzy-text-color-2);
+	cursor: pointer;
+	transition: color 0.15s ease, background-color 0.15s ease;
+
+	nb-icon {
+		font-size: 1.25rem;
+	}
+
+	&:hover {
+		color: var(--gauzy-text-color-1);
+		background-color: var(--gauzy-card-2);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+	}
+}
+
+// ── Body ────────────────────────────────────────────────────────────────────
+
+.details-body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 1rem;
+	min-height: 0;
+	padding: 1.25rem;
+	overflow-x: hidden;
+	overflow-y: auto;
+	background-color: var(--gauzy-card-2);
+
+	> * {
+		flex: 0 0 auto;
+		min-width: 0;
+	}
+}
+
+// ── Summary strip ───────────────────────────────────────────────────────────
+
+.summary {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	overflow: hidden;
+	border-radius: var(--gauzy-radius-sm);
+	background-color: var(--gauzy-card-1);
+	box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color);
+}
+
+.summary-cell {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 0.25rem;
+	min-width: 0;
+	padding: 0.75rem 1rem;
+	box-shadow: -1px 0 0 0 var(--gauzy-border-default-color);
+}
+
+.summary-label {
+	font-size: 11px;
+	font-weight: 400;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.summary-value {
+	display: inline-flex;
+	align-items: center;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 20px;
+	color: var(--gauzy-text-color-1);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+
+	&--hero {
+		font-size: 15px;
+		font-weight: 600;
+		letter-spacing: -0.01em;
+	}
+
+	&--over {
+		color: var(--color-danger-default);
+	}
+}
+
+.summary-share {
+	margin-inline-start: 0.375rem;
+	font-size: 11px;
+	font-weight: 400;
+	color: var(--gauzy-text-color-2);
+}
+
+// The limit used, under the four figures it sums up: the same 8px track as
+// every other bar in the dialog.
+.summary-usage {
+	grid-column: 1 / -1;
+	padding: 0 1rem 0.875rem;
+
+	.bar-track {
+		display: block;
+	}
+}
+
+// ── Panels ──────────────────────────────────────────────────────────────────
+
+.breakdown {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	min-height: 4rem;
+}
+
+.panel {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	padding: 1rem;
+	border-radius: var(--gauzy-radius-sm);
+	background-color: var(--gauzy-card-1);
+	box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color);
+}
+
+.panel-heading {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.panel-title {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-1);
+}
+
+.panel-caption {
+	margin: 0;
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.panel-empty {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.panel-note {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	margin: 0;
+	padding: 0.75rem 1rem;
+	border-radius: var(--gauzy-radius-sm);
+	background-color: var(--gauzy-card-1);
+	box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color);
+	font-size: 12px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+
+	nb-icon {
+		width: 0.875rem;
+		height: 0.875rem;
+		font-size: 0.875rem;
+	}
+}
+
+// ── Bars (days and projects) ────────────────────────────────────────────────
+
+.bars {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.bar-row {
+	display: grid;
+	grid-template-columns: 8rem minmax(0, 1fr) 6.5rem;
+	align-items: center;
+	gap: 0.75rem;
+	font-size: 12px;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-1);
+
+	&--wide {
+		grid-template-columns: 11rem minmax(0, 1fr) 6.5rem;
+	}
+
+	// The busiest day of the period.
+	&--top .bar-label,
+	&--top .bar-value {
+		font-weight: 600;
+	}
+
+	// A day off has no bar at all, not the 4px floor.
+	&--empty .bar-fill {
+		display: none;
+	}
+
+	&--empty {
+		.bar-label,
+		.bar-value {
+			color: var(--gauzy-text-color-2);
+		}
+	}
+}
+
+.bar-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+// The project chip's second line is a member count the logs are not read
+// with (it always says 0 here), and in English only: one line, the name.
+.bar-label ::ng-deep ga-project-column-view .employees-count {
+	display: none;
+}
+
+// Every bar in the dialog is the report table's: a 4px pill on the same track
+// colour, so the dialog reads as a closer look at the row, not a new chart.
+.bar-track {
+	position: relative;
+	height: 4px;
+	overflow: hidden;
+	border-radius: 999px;
+	background-color: nb-theme(border-basic-color-4);
+}
+
+.bar-fill {
+	display: block;
+	height: 100%;
+	min-width: 4px;
+	border-radius: 999px;
+	background-color: var(--color-primary-default);
+
+	&--usage {
+		background-color: var(--color-success-default);
+	}
+
+	&--over {
+		background-color: var(--color-danger-default);
+	}
+}
+
+.bar-value {
+	display: flex;
+	align-items: baseline;
+	justify-content: flex-end;
+	gap: 0.375rem;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.bar-share {
+	min-width: 2.25rem;
+	text-align: end;
+	font-size: 11px;
+	color: var(--gauzy-text-color-2);
+}
+
+// ── Time by type: one 100% bar, then a figure per type ─────────────────────
+
+.split-bar {
+	display: flex;
+	gap: 2px;
+	height: 4px;
+	overflow: hidden;
+	border-radius: 999px;
+}
+
+.split-part {
+	min-width: 4px;
+	height: 100%;
+}
+
+.split-figures {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 1rem;
+	margin: 0;
+}
+
+.split-figure {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+
+	dt {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		min-width: 0;
+		font-size: 11px;
+		font-weight: 400;
+		line-height: 1rem;
+		color: var(--gauzy-text-color-2);
+	}
+
+	dd {
+		display: flex;
+		align-items: baseline;
+		gap: 0.375rem;
+		margin: 0;
+		font-size: 12px;
+		font-weight: 600;
+		line-height: 1.25rem;
+		color: var(--gauzy-text-color-1);
+		font-variant-numeric: tabular-nums;
+	}
+}
+
+.split-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.split-share {
+	font-size: 11px;
+	font-weight: 400;
+	color: var(--gauzy-text-color-2);
+}
+
+.swatch {
+	display: inline-block;
+	flex: 0 0 auto;
+	width: 0.625rem;
+	height: 0.625rem;
+	border-radius: 2px;
+}
+
+@each $type, $color in $type-colors {
+	.split-part--#{$type},
+	.swatch--#{$type} {
+		background-color: $color;
+	}
+}
+
+// ── Lists (tasks and time entries) ──────────────────────────────────────────
+
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.list-row {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.5rem 0;
+	border-top: $hairline;
+
+	&:first-child {
+		padding-top: 0;
+		border-top: none;
+	}
+}
+
+.list-name {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.list-title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-1);
+}
+
+.list-sub {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.list-value {
+	flex: 0 0 auto;
+	min-width: 4.5rem;
+	text-align: end;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-1);
+}
+
+.entry-time {
+	display: flex;
+	flex: 0 0 8.5rem;
+	flex-direction: column;
+	font-size: 12px;
+	line-height: 1.25rem;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-1);
+	white-space: nowrap;
+}
+
+.entry-date {
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.entry-type {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 11px;
+	color: var(--gauzy-text-color-2);
+	white-space: nowrap;
+}
+
+.muted {
+	color: var(--gauzy-text-color-2);
+}
+
+// ── Footer ──────────────────────────────────────────────────────────────────
+
+.details-footer {
+	display: flex;
+	justify-content: flex-end;
+	padding: 0.75rem 1.25rem;
+	border-top: $hairline;
+	background-color: var(--gauzy-card-1);
+}
+
+// ── Narrow ──────────────────────────────────────────────────────────────────
+
+@media (max-width: 40rem) {
+	.summary {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.entry-time {
+		flex-basis: 7rem;
+	}
+
+	.split-figures {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.entry-type {
+		display: none;
+	}
+
+	.bar-row,
+	.bar-row--wide {
+		grid-template-columns: minmax(0, 1fr) auto;
+
+		.bar-track {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.icon-button {
+		transition: none;
+	}
+}
