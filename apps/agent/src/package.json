@@ -40,7 +40,7 @@
 		"publish": [
 			{
 				"provider": "github",
-				"repo": "ever-gauzy-agent",
+				"repo": "gauzy-agent",
 				"releaseType": "release"
 			}
 		],

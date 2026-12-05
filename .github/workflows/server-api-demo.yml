@@ -240,10 +240,10 @@ jobs:
             console.log(script.serverapi(false))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_API_SERVER_APP_NAME: 'gauzy-api-server'
           # Demo electron releases go to the same repo
-          DESKTOP_API_SERVER_REPO_NAME: 'ever-gauzy'
+          DESKTOP_API_SERVER_REPO_NAME: 'gauzy'
           DESKTOP_API_SERVER_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_API_SERVER_APP_DESCRIPTION: 'Gauzy API Server'
@@ -312,10 +312,10 @@ jobs:
           NX_NO_CLOUD: true
           NX_PLUGIN_NO_TIMEOUTS: true
           NX_DAEMON: false
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           # Demo electron releases go to the same repo
           DESKTOP_API_SERVER_REPO_OWNER: 'ever-co'
-          DESKTOP_API_SERVER_REPO_NAME: 'ever-gauzy'
+          DESKTOP_API_SERVER_REPO_NAME: 'gauzy'
           DESKTOP_API_SERVER_APP_NAME: 'gauzy-api-server'
           DESKTOP_API_SERVER_APP_DESCRIPTION: 'Gauzy API Server'
           DESKTOP_API_SERVER_APP_ID: 'com.ever.gauzyapiserver'
