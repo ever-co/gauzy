@@ -19,7 +19,7 @@
  * module makes in this release.
  *
  * The page is published at https://docs.gauzy.co/ever-platform/outbound-calls/ from
- * ever-co/ever-gauzy-docs (website/docs/ever-platform/outbound-calls.md): after a --write that
+ * ever-co/gauzy-docs (website/docs/ever-platform/outbound-calls.md): after a --write that
  * changes the tables, copy them there too.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
