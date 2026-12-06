@@ -1,5 +1,7 @@
 import { AfterViewInit, ChangeDetectorRef, Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { NbDialogService } from '@nebular/theme';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
+import * as moment from 'moment';
 import { filter, tap } from 'rxjs/operators';
 import { Observable, BehaviorSubject } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
@@ -14,6 +16,7 @@ import {
 import { distinctUntilChange, isEmpty } from '@gauzy/ui-core/common';
 import { DateRangePickerBuilderService, Store, TimesheetFilterService, TimesheetService } from '@gauzy/ui-core/core';
 import { BaseSelectorFilterComponent, GauzyFiltersComponent, TimeZoneService } from '@gauzy/ui-core/shared';
+import { ProjectBudgetDetailsComponent } from '../project-budget-details/project-budget-details.component';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -34,9 +37,24 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 	datePickerConfig$: Observable<any> = this.dateRangePickerBuilderService.datePickerConfig$;
 	payloads$: BehaviorSubject<ITimeLogFilters> = new BehaviorSubject(null);
 
+	/**
+	 * The report as last read: its rows with the request, range and time format that produced them. A project's
+	 * details open from it, so they never pair the rows on screen with newer filters whose read failed or is running.
+	 */
+	private shown: {
+		request: IGetTimeLogReportInput;
+		rangeStart: string | null;
+		rangeEnd: string | null;
+		timeFormat: ITimeLogFilters['timeFormat'];
+		rows: IProjectBudgetLimitReport[];
+	} | null = null;
+	/** The latest read started: an older one that answers later is dropped. */
+	private reportTicket = 0;
+
 	constructor(
 		private readonly cd: ChangeDetectorRef,
 		private readonly timesheetService: TimesheetService,
+		private readonly dialogService: NbDialogService,
 		private readonly timesheetFilterService: TimesheetFilterService,
 		public readonly translateService: TranslateService,
 		protected readonly store: Store,
@@ -117,23 +135,69 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 			return;
 		}
 
+		// What this read is for, as it stands now: the rows it brings are kept with it
+		const ticket = ++this.reportTicket;
+		const payloads = this.payloads$.getValue() as IGetTimeLogReportInput;
+		const rangeStart = this.request?.startDate ? moment(this.request.startDate).format('YYYY-MM-DD') : null;
+		const rangeEnd = this.request?.endDate ? moment(this.request.endDate).format('YYYY-MM-DD') : null;
+		const timeFormat = this.filters?.timeFormat;
+
 		// Clear previous project data and set the loading flag to true
 		this.projects = [];
+		this.shown = null;
 		this.loading = true;
 
 		try {
-			// Get the current payloads from the observable
-			const payloads = this.payloads$.getValue();
-
 			// Fetch the project budget reports from the timesheetService
-			this.projects = await this.timesheetService.getProjectBudgetLimit(payloads);
+			const projects = await this.timesheetService.getProjectBudgetLimit(payloads);
+			// A newer read was started meanwhile: its rows, not these, are the report's
+			if (ticket !== this.reportTicket) {
+				return;
+			}
+			this.projects = projects || [];
+			this.shown = { request: payloads, rangeStart, rangeEnd, timeFormat, rows: this.projects };
 		} catch (error) {
-			// Log any errors during the process
-			console.error('Error while retrieving project budget chart:', error);
-			// Optionally: this.notificationService.showError('Failed to retrieve project budget reports.');
+			if (ticket === this.reportTicket) {
+				console.error('Error while retrieving project budget chart:', error);
+			}
 		} finally {
-			// Set the loading flag to false, regardless of success or failure
-			this.loading = false;
+			if (ticket === this.reportTicket) {
+				this.loading = false;
+			}
 		}
+	}
+
+	/**
+	 * Opens the details of one project: its budget against what was spent in the range, and where that went.
+	 *
+	 * @param row - The report line.
+	 */
+	openDetails(row: IProjectBudgetLimitReport): void {
+		// The rows on screen and the request that produced them
+		const shown = this.shown;
+		if (!row?.project || !shown) {
+			return;
+		}
+
+		const dialog = this.dialogService.open(ProjectBudgetDetailsComponent, {
+			context: {
+				row,
+				rows: shown.rows,
+				request: shown.request,
+				rangeStart: shown.rangeStart,
+				rangeEnd: shown.rangeEnd,
+				timeFormat: shown.timeFormat
+			},
+			autoFocus: true
+		});
+		dialog.onClose
+			.pipe(
+				// An entry was changed from the dialog: the report's figures are out of date. Esc and the backdrop close
+				// it with no result, so the dialog's own flag is read too.
+				filter((changed: boolean) => !!changed || !!dialog.componentRef?.instance?.entryChanged),
+				tap(() => this.getProjectBudgetReport()),
+				untilDestroyed(this)
+			)
+			.subscribe();
 	}
 }

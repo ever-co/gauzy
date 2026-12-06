@@ -65,11 +65,14 @@
 									<div class="responsive-table-row budget-column">
 										<span class="budget-heading">{{ 'REPORT_PAGE.BUDGET' | translate }}</span>
 									</div>
+									<div class="responsive-table-row actions-column" aria-hidden="true"></div>
 								</div>
 							</div>
 							@for (project of projects; track project.project?.id || i; let i = $index) {
+								<!-- A click anywhere on the row opens the project's details; the keyboard and screen readers
+								     reach them by the row's own button at its end. -->
 								<div class="cart-body project-row">
-									<div class="table-row">
+									<div class="table-row" [class.table-row--link]="!!project?.project" (click)="openDetails(project)">
 										<div class="table-inner-wrapper">
 											<div class="responsive-table-row project-column">
 												<div class="responsive-table-header">
@@ -183,6 +186,26 @@
 														</ngx-progress-status>
 													</div>
 												</div>
+											</div>
+											<div class="responsive-table-row actions-column">
+												@if (project?.project) {
+													<button
+														type="button"
+														nbButton
+														ghost
+														size="tiny"
+														status="basic"
+														class="view-button"
+														[nbTooltip]="'REPORT_PAGE.PROJECT_BUDGET.DETAILS.VIEW' | translate"
+														nbTooltipPlacement="top"
+														[attr.aria-label]="
+															('REPORT_PAGE.PROJECT_BUDGET.DETAILS.VIEW' | translate) + ': ' + project.project.name
+														"
+														(click)="$event.stopPropagation(); openDetails(project)"
+													>
+														<nb-icon icon="eye-outline"></nb-icon>
+													</button>
+												}
 											</div>
 										</div>
 									</div>
