@@ -1,0 +1,860 @@
+import {
+	ChangeDetectionStrategy,
+	ChangeDetectorRef,
+	Component,
+	HostListener,
+	inject,
+	Input,
+	OnInit
+} from '@angular/core';
+import { NbDialogRef, NbDialogService } from '@nebular/theme';
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
+import { TranslateService } from '@ngx-translate/core';
+import moment from 'moment-timezone';
+import { filter, tap } from 'rxjs/operators';
+import {
+	IEmployee,
+	IGetTimeLogInput,
+	IGetTimeLogReportInput,
+	IProjectBudgetLimitReport,
+	ITimeLog,
+	OrganizationProjectBudgetTypeEnum,
+	TimeFormatEnum,
+	TimeLogType
+} from '@gauzy/contracts';
+import { Store, TimesheetService } from '@gauzy/ui-core/core';
+import { ViewTimeLogModalComponent } from '@gauzy/ui-core/shared';
+import {
+	ITimeLimitPrintDocument,
+	ITimeLimitPrintTable,
+	printTimeLimitDetails
+} from '../../time-limit-report/time-limit-details/time-limit-details-print';
+
+/** A member and what they logged on the project in the report's range. */
+interface IBudgetMember {
+	id: string;
+	employee: IEmployee | null;
+	duration: number;
+	cost: number;
+	entries: number;
+	share: number;
+}
+
+/** A stretch of the report's range (a day, a week or a month) and what was logged on the project in it. */
+interface IBudgetPeriod {
+	start: string;
+	end: string;
+	label: string;
+	duration: number;
+	cost: number;
+}
+
+/** A task (or the entries without one) and what was logged against it. */
+interface IBudgetTask {
+	id: string;
+	taskId: string | null;
+	title: string | null;
+	duration: number;
+	cost: number;
+	entries: number;
+}
+
+/** How the time splits by the way it was logged. */
+interface IBudgetTypeShare {
+	type: TimeLogType;
+	label: string;
+	duration: number;
+	share: number;
+}
+
+/** The stretch of time the "over time" panel groups the range by. */
+export type BudgetPeriodUnit = 'day' | 'week' | 'month';
+
+/** How many tasks and time entries the dialog lists. */
+const MAX_TASKS = 8;
+const MAX_ENTRIES = 15;
+
+/** Below this average activity a time entry is marked as low. */
+const LOW_ACTIVITY = 20;
+
+/** The types a worked period splits into, in the order the dialog lists them. */
+const TYPE_ORDER: { type: TimeLogType; label: string }[] = [
+	{ type: TimeLogType.TRACKED, label: 'REPORT_PAGE.TIME_LIMIT.DETAILS.TRACKED' },
+	{ type: TimeLogType.MANUAL, label: 'REPORT_PAGE.TIME_LIMIT.DETAILS.MANUAL' },
+	{ type: TimeLogType.IDLE, label: 'REPORT_PAGE.TIME_LIMIT.DETAILS.IDLE' },
+	{ type: TimeLogType.RESUMED, label: 'REPORT_PAGE.TIME_LIMIT.DETAILS.RESUMED' }
+];
+
+/** Seconds as `HH:mm:ss`, the way the reports write durations. */
+function formatDuration(seconds: number): string {
+	const total = Math.max(Math.round(Number(seconds) || 0), 0);
+	const pad = (value: number) => String(value).padStart(2, '0');
+	return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
+}
+
+/** Whether a time log stores the rates that price it (a boolean column some drivers return as 0 or 1). */
+function storesRates(log: Pick<ITimeLog, 'ratesStored'>): boolean {
+	const marker: unknown = log?.ratesStored;
+	return marker === true || marker === 1 || marker === '1' || marker === 'true';
+}
+
+/**
+ * The stretch the range is grouped by: a day up to a month, a week up to half a year, a month beyond.
+ *
+ * @param days - How many days the range covers.
+ */
+export function budgetPeriodUnit(days: number): BudgetPeriodUnit {
+	if (days <= 31) {
+		return 'day';
+	}
+	return days <= 7 * 26 ? 'week' : 'month';
+}
+
+/**
+ * The details of one project of the Project Budgets report: its budget against what was spent in the report's
+ * range, and where that went - by member, over time, by type and task, entry by entry - and saves all of it as a PDF.
+ *
+ * The headline figures are the row's own, so the dialog never disagrees with the line it was opened from; the rest is
+ * read from the project's time logs in the report's range, for the report's employees. A cost budget prices each log
+ * as the report does: at the rate it stores, else its member's, else the organization's default billing rate. The
+ * arrows step to the project before or after without closing. Closes with `true` when an entry was changed from here,
+ * so the report can reload; a close by Esc or the backdrop has no result, so the report reads `entryChanged` too.
+ */
+@UntilDestroy({ checkProperties: true })
+@Component({
+	selector: 'ga-project-budget-details',
+	templateUrl: './project-budget-details.component.html',
+	// The Weekly / Daily Limits details dialog's sheet, so the two read as one dialog, plus what is this one's own.
+	styleUrls: [
+		'../../time-limit-report/time-limit-details/time-limit-details.component.scss',
+		'./project-budget-details.component.scss'
+	],
+	changeDetection: ChangeDetectionStrategy.Eager,
+	standalone: false
+})
+export class ProjectBudgetDetailsComponent implements OnInit {
+	private readonly _dialogRef = inject<NbDialogRef<ProjectBudgetDetailsComponent>>(NbDialogRef);
+	private readonly _dialogService = inject(NbDialogService);
+	private readonly _timesheetService = inject(TimesheetService);
+	private readonly _translateService = inject(TranslateService);
+	private readonly _store = inject(Store);
+	private readonly _cd = inject(ChangeDetectorRef);
+
+	/** The report line. */
+	@Input() row: IProjectBudgetLimitReport;
+	/** Every line of the report, for the arrows. */
+	@Input() rows: IProjectBudgetLimitReport[] = [];
+	/** The request the report was loaded with. */
+	@Input() request: IGetTimeLogReportInput;
+	/** The first and last day of the report's date range (YYYY-MM-DD). */
+	@Input() rangeStart: string;
+	@Input() rangeEnd: string;
+	/** The time format the report's filters chose. */
+	@Input() timeFormat: TimeFormatEnum | undefined;
+
+	public readonly lowActivity = LOW_ACTIVITY;
+
+	public members: IBudgetMember[] = [];
+	public periods: IBudgetPeriod[] = [];
+	public periodUnit: BudgetPeriodUnit = 'day';
+	public tasks: IBudgetTask[] = [];
+	public types: IBudgetTypeShare[] = [];
+	/** All the worked time entries, oldest first. */
+	public allEntries: ITimeLog[] = [];
+	/** As many of them as the dialog lists. */
+	public entries: ITimeLog[] = [];
+	public entryCount = 0;
+	/** The time logged, in seconds, and what it costs. */
+	public totalDuration = 0;
+	public totalCost = 0;
+	public billable = 0;
+	/** Average activity over the time slots, as a whole percentage; `null` with no slots. */
+	public activity: number | null = null;
+	/** Each entry's own average activity, by log id; missing for an entry without slots. */
+	public entryActivity = new Map<string, number>();
+	public loading = false;
+	public failed = false;
+	/** The headline figures could not be read again after an entry changed. */
+	public rowStale = false;
+	public rowRefreshing = false;
+
+	/** An entry was changed from here: the report behind is out of date. */
+	private changed = false;
+	/** The latest reads started: an older one that answers later is dropped. */
+	private loadTicket = 0;
+	private rowTicket = 0;
+	/** An entry is open in its own dialog on top of this one: the arrow keys are its, not ours. */
+	private entryOpen = false;
+
+	/** Whether an entry was changed from here, however the dialog is closed. */
+	get entryChanged(): boolean {
+		return this.changed;
+	}
+
+	/** Whether the PDF can be made: the entries and the headline figures are both in, so the two agree. */
+	get exportReady(): boolean {
+		return !this.loading && !this.failed && !this.rowRefreshing && !this.rowStale;
+	}
+
+	ngOnInit(): void {
+		if (!this.row) {
+			return;
+		}
+		this.load();
+	}
+
+	/** The arrow keys step between projects, as the arrows in the header do. */
+	@HostListener('document:keydown', ['$event'])
+	onKeydown(event: KeyboardEvent): void {
+		const target = event.target as HTMLElement | null;
+		if (
+			this.entryOpen ||
+			target?.closest('input, textarea, select, [contenteditable="true"]') ||
+			event.altKey ||
+			event.ctrlKey
+		) {
+			return;
+		}
+		if (event.key === 'ArrowLeft') {
+			this.stepProject(-1);
+		} else if (event.key === 'ArrowRight') {
+			this.stepProject(1);
+		}
+	}
+
+	// ── Figures ─────────────────────────────────────────────────────────────
+
+	get timeZone(): string {
+		const timeZone = this.request?.timeZone;
+		return timeZone && moment.tz.zone(timeZone) ? timeZone : moment.tz.guess();
+	}
+
+	get organization() {
+		return this._store.selectedOrganization;
+	}
+
+	get projectName(): string {
+		return this.row?.project?.name || '';
+	}
+
+	/** A cost budget counts money; any other counts hours. */
+	get isCost(): boolean {
+		return this.row?.budgetType === OrganizationProjectBudgetTypeEnum.COST;
+	}
+
+	/** The budget, what was spent and what is left: hours for an hours budget, money for a cost budget. */
+	get budget(): number {
+		return Number(this.row?.budget) || 0;
+	}
+
+	get spent(): number {
+		return Number(this.row?.spent) || 0;
+	}
+
+	get remaining(): number {
+		return Number(this.row?.remainingBudget) || 0;
+	}
+
+	get overBudget(): number {
+		return this.budget > 0 ? Math.max(this.spent - this.budget, 0) : 0;
+	}
+
+	get percentage(): number {
+		return Number(this.row?.spentPercentage) || 0;
+	}
+
+	get isMultiDay(): boolean {
+		return !!this.rangeStart && this.rangeStart !== this.rangeEnd;
+	}
+
+	/** What the bars measure: the cost on a cost budget, the time on an hours budget. */
+	get measureTotal(): number {
+		return this.isCost ? this.totalCost : this.totalDuration;
+	}
+
+	get billableShare(): number {
+		return this.percentOf(this.billable, this.totalDuration);
+	}
+
+	/** The longest period, the 100% of the period bars. */
+	get maxPeriod(): number {
+		return Math.max(...this.periods.map((period) => this.measureOf(period)), 0);
+	}
+
+	/** Periods anything was logged in. */
+	get periodsWorked(): number {
+		return this.periods.filter((period) => period.duration > 0).length;
+	}
+
+	/** The time entries the list leaves out. */
+	get moreEntries(): number {
+		return Math.max(this.entryCount - this.entries.length, 0);
+	}
+
+	get periodTitle(): string {
+		switch (this.periodUnit) {
+			case 'week':
+				return 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.BY_WEEK';
+			case 'month':
+				return 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.BY_MONTH';
+			default:
+				return 'REPORT_PAGE.TIME_LIMIT.DETAILS.BY_DAY';
+		}
+	}
+
+	/** What a member, period or task weighs in the bars. */
+	measureOf(item: { duration: number; cost: number }): number {
+		return this.isCost ? item.cost : item.duration;
+	}
+
+	// ── Navigation ──────────────────────────────────────────────────────────
+
+	private get rowIndex(): number {
+		const id = this.row?.project?.id;
+		return id ? this.rows.findIndex((row) => row.project?.id === id) : -1;
+	}
+
+	get hasPreviousProject(): boolean {
+		return this.rowIndex > 0;
+	}
+
+	get hasNextProject(): boolean {
+		const index = this.rowIndex;
+		return index >= 0 && index < this.rows.length - 1;
+	}
+
+	/** Steps to the project before or after, in the report's order. */
+	stepProject(step: number): void {
+		const index = this.rowIndex;
+		const row = this.rows[index + step];
+		if (index < 0 || !row) {
+			return;
+		}
+		this.row = row;
+		this.rowStale = false;
+		this.load();
+	}
+
+	// ── Links and actions ───────────────────────────────────────────────────
+
+	/** The project's own page. */
+	get projectLink(): string[] | null {
+		const id = this.row?.project?.id;
+		return id ? ['/pages/organization/projects/view', id] : null;
+	}
+
+	/** A task's own page; `null` without a task. */
+	taskLink(taskId: string | null | undefined): string[] | null {
+		return taskId ? ['/pages/tasks/view', taskId] : null;
+	}
+
+	memberName(employee: IEmployee | null | undefined): string {
+		const user = employee?.user;
+		return user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+	}
+
+	/** What the button that opens an entry reads out: which entry it is, by its time, task and member. */
+	entryLabel(log: ITimeLog): string {
+		const t = (key: string) => this._translateService.instant(key);
+		const local = (value: Date | string) => moment.utc(value).tz(this.timeZone).locale(this.locale);
+		const until =
+			log.isRunning || !log.stoppedAt
+				? t('REPORT_PAGE.TIME_LIMIT.DETAILS.RUNNING')
+				: local(log.stoppedAt).format(this.clock);
+		const day = this.isMultiDay ? `${local(log.startedAt).format('LL')}, ` : '';
+		const task = log.task?.title || t('REPORT_PAGE.NO_TASK');
+		const member = this.memberName(log.employee);
+		return `${t('REPORT_PAGE.TIME_LIMIT.DETAILS.OPEN_ENTRY')}: ${day}${local(log.startedAt).format(this.clock)} – ${until}, ${task}${member ? ', ' + member : ''}`;
+	}
+
+	/** An entry's own average activity, as a whole percentage; `null` without slots. */
+	activityOf(log: ITimeLog): number | null {
+		return this.entryActivity.has(log.id) ? this.entryActivity.get(log.id) : null;
+	}
+
+	/**
+	 * Opens an entry in the time log dialog, which shows it in full and edits or deletes it for whoever may. A change
+	 * made there reloads this dialog, and the report once this one closes.
+	 */
+	openEntry(log: ITimeLog): void {
+		this.entryOpen = true;
+		this._dialogService
+			.open(ViewTimeLogModalComponent, {
+				context: { timeLog: log },
+				dialogClass: 'view-log-dialog'
+			})
+			.onClose.pipe(
+				tap(() => (this.entryOpen = false)),
+				filter((result) => !!result),
+				tap(() => {
+					this.changed = true;
+					void this.refreshRow();
+					this.load();
+				}),
+				untilDestroyed(this)
+			)
+			.subscribe();
+	}
+
+	/** Reads the project's line again, after that read failed. */
+	retryRow(): void {
+		void this.refreshRow();
+	}
+
+	widthOf(value: number, of: number): number {
+		return of > 0 ? Math.min((value * 100) / of, 100) : 0;
+	}
+
+	close(): void {
+		this._dialogRef.close(this.changed);
+	}
+
+	/**
+	 * Opens the print dialog on a print-only page of everything the dialog shows - the figures, the breakdowns and
+	 * every time entry - where it is saved as a PDF (or printed).
+	 */
+	downloadPdf(): void {
+		const t = (key: string, params?: Record<string, unknown>) => this._translateService.instant(key, params);
+		const b = (key: string, params?: Record<string, unknown>) =>
+			t('REPORT_PAGE.PROJECT_BUDGET.DETAILS.' + key, params);
+		const d = (key: string, params?: Record<string, unknown>) => t('REPORT_PAGE.TIME_LIMIT.DETAILS.' + key, params);
+		const date = (value: string) => moment(value, 'YYYY-MM-DD').locale(this.locale).format('LL');
+		const time = (value: Date | string) =>
+			moment.utc(value).tz(this.timeZone).locale(this.locale).format(this.clock);
+		const share = (value: number) => `${value}%`;
+		const amount = (value: number) => this.formatAmount(value);
+		const period = this.rangeStart
+			? this.isMultiDay
+				? `${date(this.rangeStart)} – ${date(this.rangeEnd)}`
+				: date(this.rangeStart)
+			: '';
+		const name = this.projectName || t('REPORT_PAGE.NO_PROJECT');
+		// A cost budget lists the cost of each line beside its time
+		const costColumn = this.isCost ? [{ label: b('COST'), numeric: true }] : [];
+		const costCell = (cost: number) => (this.isCost ? [this.formatMoney(cost)] : []);
+
+		const tables: ITimeLimitPrintTable[] = [
+			{
+				title: b('BY_MEMBER'),
+				caption: this.isCost ? b('COST_NOTE') : null,
+				columns: [
+					{ label: t('REPORT_PAGE.EMPLOYEE') },
+					{ label: t('REPORT_PAGE.DURATION'), numeric: true },
+					...costColumn,
+					{ label: '%', numeric: true }
+				],
+				rows: this.members.map((member) => [
+					this.memberName(member.employee) || t('REPORT_PAGE.NO_EMPLOYEE'),
+					formatDuration(member.duration),
+					...costCell(member.cost),
+					share(member.share)
+				])
+			}
+		];
+		if (this.periods.length > 1) {
+			tables.push({
+				title: t(this.periodTitle),
+				columns: [
+					{ label: t('REPORT_PAGE.DATE') },
+					{ label: t('REPORT_PAGE.DURATION'), numeric: true },
+					...costColumn
+				],
+				rows: this.periods.map((item) => [
+					this.periodUnit === 'day' ? date(item.start) : item.label,
+					item.duration ? formatDuration(item.duration) : '—',
+					...costCell(item.cost)
+				])
+			});
+		}
+		tables.push(
+			{
+				title: d('TIME_SPLIT'),
+				columns: [
+					{ label: d('TYPE') },
+					{ label: t('REPORT_PAGE.DURATION'), numeric: true },
+					{ label: '%', numeric: true }
+				],
+				rows: this.types.map((item) => [t(item.label), formatDuration(item.duration), share(item.share)])
+			},
+			{
+				title: d('TOP_TASKS'),
+				columns: [
+					{ label: d('TASK') },
+					{ label: d('ENTRIES'), numeric: true },
+					{ label: t('REPORT_PAGE.DURATION'), numeric: true },
+					...costColumn
+				],
+				rows: this.tasks.map((task) => [
+					task.title || t('REPORT_PAGE.NO_TASK'),
+					String(task.entries),
+					formatDuration(task.duration),
+					...costCell(task.cost)
+				])
+			},
+			{
+				title: d('ENTRIES'),
+				caption: String(this.entryCount),
+				columns: [
+					...(this.isMultiDay ? [{ label: t('REPORT_PAGE.DATE') }] : []),
+					{ label: t('REPORT_PAGE.TIME') },
+					{ label: d('TASK') },
+					{ label: d('TYPE') },
+					{ label: t('REPORT_PAGE.ACTIVITY'), numeric: true },
+					{ label: t('REPORT_PAGE.DURATION'), numeric: true }
+				],
+				rows: this.allEntries.map((log) => {
+					const activity = this.activityOf(log);
+					const start = moment.utc(log.startedAt).tz(this.timeZone).format('YYYY-MM-DD');
+					return [
+						...(this.isMultiDay ? [date(start)] : []),
+						`${time(log.startedAt)} – ${log.stoppedAt ? time(log.stoppedAt) : d('RUNNING')}`,
+						{
+							text: `${log.task?.title || t('REPORT_PAGE.NO_TASK')} · ${
+								this.memberName(log.employee) || t('REPORT_PAGE.NO_EMPLOYEE')
+							}`,
+							sub: log.description || null
+						},
+						d(log.logType || TimeLogType.TRACKED),
+						{
+							text: activity === null ? '—' : share(activity),
+							strong: activity !== null && activity < LOW_ACTIVITY
+						},
+						formatDuration(log.duration)
+					];
+				})
+			}
+		);
+
+		const pdf: ITimeLimitPrintDocument = {
+			lang: this.locale,
+			rtl: ['ar', 'he'].includes(this.locale),
+			title: [b('TITLE'), name, this.rangeStart + (this.isMultiDay ? '_' + this.rangeEnd : '')]
+				.filter(Boolean)
+				.join(' - '),
+			organization: this.organization?.name ?? null,
+			printedOn: d('PRINTED_ON', { date: moment().locale(this.locale).format('LL') }),
+			heading: `${b('TITLE')} · ${name}`,
+			period,
+			notes:
+				this.overBudget > 0
+					? [b('OVER_BUDGET_NOTE', { over: amount(this.overBudget), percent: this.percentage })]
+					: [],
+			figures: [
+				{
+					label: t('REPORT_PAGE.BUDGET'),
+					value: this.budget > 0 ? amount(this.budget) : b('NO_BUDGET'),
+					sub: b(this.isCost ? 'BUDGET_COST' : 'BUDGET_HOURS')
+				},
+				{
+					label: t('REPORT_PAGE.SPENT'),
+					value: amount(this.spent),
+					sub: this.isCost ? b('TIME_LOGGED', { duration: formatDuration(this.totalDuration) }) : null
+				},
+				this.overBudget > 0
+					? { label: b('OVER_BUDGET'), value: amount(this.overBudget), alert: true }
+					: { label: t('REPORT_PAGE.REMAINING'), value: amount(this.remaining) },
+				{ label: b('USED'), value: share(this.percentage) }
+			],
+			secondaryFigures: [
+				{ label: b('MEMBERS'), value: String(this.members.length) },
+				{ label: d('ENTRIES'), value: String(this.entryCount) },
+				{ label: d('AVG_ACTIVITY'), value: this.activity !== null ? share(this.activity) : '—' },
+				{ label: d('BILLABLE'), value: formatDuration(this.billable), sub: share(this.billableShare) }
+			],
+			tables
+		};
+
+		printTimeLimitDetails(pdf);
+	}
+
+	// ── Loading ─────────────────────────────────────────────────────────────
+
+	private get locale(): string {
+		return this._translateService.getCurrentLang() || 'en';
+	}
+
+	/** The clock the report's filters chose, else the organization's. */
+	private get clock(): string {
+		const format = this.timeFormat ?? this.organization?.timeFormat;
+		return format === TimeFormatEnum.FORMAT_24_HOURS ? 'HH:mm' : 'hh:mm A';
+	}
+
+	/** A budget figure as text: hours as `HH:mm:ss`, money in the organization's currency. */
+	private formatAmount(value: number): string {
+		return this.isCost ? this.formatMoney(value) : formatDuration(value * 3600);
+	}
+
+	private formatMoney(value: number): string {
+		const currency = this.organization?.currency;
+		const amount = Number(value) || 0;
+		try {
+			return new Intl.NumberFormat(this.locale, {
+				...(currency ? { style: 'currency', currency } : {}),
+				minimumFractionDigits: 2,
+				maximumFractionDigits: 2
+			}).format(amount);
+		} catch {
+			return `${currency ?? ''} ${amount.toFixed(2)}`.trim();
+		}
+	}
+
+	private load(): void {
+		this.resetBreakdown();
+		void this.loadBreakdown();
+	}
+
+	private resetBreakdown(): void {
+		this.members = [];
+		this.periods = this.buildPeriods();
+		this.tasks = [];
+		this.types = [];
+		this.allEntries = [];
+		this.entries = [];
+		this.entryCount = 0;
+		this.totalDuration = 0;
+		this.totalCost = 0;
+		this.billable = 0;
+		this.activity = null;
+		this.entryActivity = new Map();
+	}
+
+	/**
+	 * The report's range cut into days, weeks or months, so a quiet stretch shows as one rather than going missing.
+	 * Weeks run from the first day of the range; months are calendar months, the first and last cut to the range.
+	 */
+	private buildPeriods(): IBudgetPeriod[] {
+		if (!this.rangeStart || !this.rangeEnd) {
+			return [];
+		}
+		const start = moment(this.rangeStart, 'YYYY-MM-DD');
+		const end = moment(this.rangeEnd, 'YYYY-MM-DD');
+		this.periodUnit = budgetPeriodUnit(end.diff(start, 'days') + 1);
+
+		const short = (value: moment.Moment) => value.clone().locale(this.locale).format('ll');
+		const periods: IBudgetPeriod[] = [];
+		for (const from = start.clone(); from.isSameOrBefore(end, 'day'); ) {
+			let to: moment.Moment;
+			let label: string;
+			if (this.periodUnit === 'day') {
+				to = from.clone();
+				label = short(from);
+			} else if (this.periodUnit === 'week') {
+				to = moment.min(from.clone().add(6, 'days'), end);
+				label = `${short(from)} – ${short(to)}`;
+			} else {
+				to = moment.min(from.clone().endOf('month').startOf('day'), end);
+				label = from.clone().locale(this.locale).format('MMMM YYYY');
+			}
+			periods.push({ start: from.format('YYYY-MM-DD'), end: to.format('YYYY-MM-DD'), label, duration: 0, cost: 0 });
+			from.add(to.diff(from, 'days') + 1, 'days');
+		}
+		return periods;
+	}
+
+	/**
+	 * Reads the project's time logs in the report's range - as the report counts them: its employees, no breaks -
+	 * with their slots' activity, and folds them into the dialog's figures and lists.
+	 */
+	private async loadBreakdown(): Promise<void> {
+		const projectId = this.row?.project?.id;
+		if (!projectId || !this.request) {
+			return;
+		}
+
+		// The filters the report itself reads; its team filter is not one of them
+		const { organizationId, tenantId, startDate, endDate, timeZone, employeeIds } = this.request;
+		const request: IGetTimeLogInput = {
+			organizationId,
+			tenantId,
+			startDate,
+			endDate,
+			timeZone,
+			...(employeeIds?.length ? { employeeIds } : {}),
+			projectIds: [projectId]
+		};
+
+		const ticket = ++this.loadTicket;
+		this.loading = true;
+		this.failed = false;
+
+		try {
+			const logs = await this._timesheetService.getTimeLogs(request, ['employee.user', 'task', 'timeSlots']);
+			if (ticket !== this.loadTicket) {
+				return;
+			}
+			this.buildBreakdown(logs || []);
+		} catch (error) {
+			if (ticket !== this.loadTicket) {
+				return;
+			}
+			console.error('Error while loading the project budget details', error);
+			this.failed = true;
+		} finally {
+			if (ticket === this.loadTicket) {
+				this.loading = false;
+				this._cd.markForCheck();
+			}
+		}
+	}
+
+	/**
+	 * Reads the project's line anew after an entry changed here, so the headline figures follow the change. A project
+	 * with nothing left in the range has spent nothing of its budget.
+	 */
+	private async refreshRow(): Promise<void> {
+		const projectId = this.row?.project?.id;
+		if (!projectId || !this.request) {
+			return;
+		}
+		const ticket = ++this.rowTicket;
+		this.rowRefreshing = true;
+		try {
+			const lines = (await this._timesheetService.getProjectBudgetLimit({
+				...this.request,
+				projectIds: [projectId]
+			})) as IProjectBudgetLimitReport[];
+			if (ticket !== this.rowTicket) {
+				return;
+			}
+			const base = this.rows.find((line) => line.project?.id === projectId) ?? this.row;
+			const found = (lines || []).find((line) => line.project?.id === projectId);
+			const row: IProjectBudgetLimitReport = found ?? {
+				...base,
+				spent: 0,
+				spentPercentage: 0,
+				remainingBudget: Number(base.budget) || 0
+			};
+			this.rows = this.rows.map((line) => (line.project?.id === projectId ? row : line));
+			if (this.row?.project?.id === projectId) {
+				this.row = row;
+			}
+			this.rowStale = false;
+		} catch (error) {
+			if (ticket !== this.rowTicket) {
+				return;
+			}
+			console.error('Error while reading the project budget line again', error);
+			this.rowStale = true;
+		} finally {
+			if (ticket === this.rowTicket) {
+				this.rowRefreshing = false;
+			}
+			this._cd.markForCheck();
+		}
+	}
+
+	/** What a log's time costs against the budget, priced as the report prices it. */
+	private costOf(log: ITimeLog): number {
+		const own = Number(storesRates(log) ? log.billRateValue : log.employee?.billRateValue);
+		const fallback = Number(this.organization?.defaultBillRateValue);
+		const rate = own > 0 ? own : fallback > 0 ? fallback : 0;
+		return ((Number(log.duration) || 0) / 3600) * rate;
+	}
+
+	private buildBreakdown(logs: ITimeLog[]): void {
+		const worked = [...logs]
+			.filter((log) => log.logType !== TimeLogType.BREAK)
+			.sort((a, b) => moment(a.startedAt).valueOf() - moment(b.startedAt).valueOf());
+
+		const byMember = new Map<string, IBudgetMember>();
+		const byTask = new Map<string, IBudgetTask>();
+		const byType = new Map<TimeLogType, number>();
+		const entryActivity = new Map<string, number>();
+		const periods = this.periods.map((period) => ({ ...period }));
+		let totalDuration = 0;
+		let totalCost = 0;
+		let billable = 0;
+		let slotOverall = 0;
+		let slotDuration = 0;
+
+		for (const log of worked) {
+			const duration = Number(log.duration) || 0;
+			const cost = this.isCost ? this.costOf(log) : 0;
+			totalDuration += duration;
+			totalCost += cost;
+
+			const memberId = log.employee?.id || log.employeeId || 'none';
+			const member = byMember.get(memberId) || {
+				id: memberId,
+				employee: log.employee || null,
+				duration: 0,
+				cost: 0,
+				entries: 0,
+				share: 0
+			};
+			member.duration += duration;
+			member.cost += cost;
+			member.entries += 1;
+			byMember.set(memberId, member);
+
+			// An entry starting just outside the range's days (the API bounds use today's offset) counts on its edge
+			if (periods.length) {
+				const day = moment.utc(log.startedAt).tz(this.timeZone).format('YYYY-MM-DD');
+				const period =
+					periods.find((item) => item.start <= day && day <= item.end) ??
+					(day < periods[0].start ? periods[0] : periods[periods.length - 1]);
+				period.duration += duration;
+				period.cost += cost;
+			}
+
+			const taskId = log.task?.id ? `task:${log.task.id}` : 'none';
+			const task = byTask.get(taskId) || {
+				id: taskId,
+				taskId: log.task?.id || null,
+				title: log.task?.title || null,
+				duration: 0,
+				cost: 0,
+				entries: 0
+			};
+			task.duration += duration;
+			task.cost += cost;
+			task.entries += 1;
+			byTask.set(taskId, task);
+
+			const type = (log.logType as TimeLogType) || TimeLogType.TRACKED;
+			byType.set(type, (byType.get(type) || 0) + duration);
+
+			if (log.isBillable) {
+				billable += duration;
+			}
+
+			let logOverall = 0;
+			let logDuration = 0;
+			for (const slot of log.timeSlots || []) {
+				logOverall += Number(slot.overall) || 0;
+				logDuration += Number(slot.duration) || 0;
+			}
+			if (logDuration > 0) {
+				entryActivity.set(log.id, Math.round((logOverall * 100) / logDuration));
+			}
+			slotOverall += logOverall;
+			slotDuration += logDuration;
+		}
+
+		this.totalDuration = totalDuration;
+		this.totalCost = totalCost;
+		const total = this.measureTotal;
+
+		this.members = [...byMember.values()]
+			.map((member) => ({ ...member, share: this.percentOf(this.measureOf(member), total) }))
+			.sort((a, b) => this.measureOf(b) - this.measureOf(a));
+		this.periods = periods;
+		this.tasks = [...byTask.values()].sort((a, b) => b.duration - a.duration).slice(0, MAX_TASKS);
+		this.types = TYPE_ORDER.filter(({ type }) => byType.get(type) > 0).map(({ type, label }) => ({
+			type,
+			label,
+			duration: byType.get(type),
+			share: this.percentOf(byType.get(type), totalDuration)
+		}));
+		this.billable = billable;
+		this.activity = slotDuration > 0 ? Math.round((slotOverall * 100) / slotDuration) : null;
+		this.entryActivity = entryActivity;
+		this.allEntries = worked;
+		this.entryCount = worked.length;
+		this.entries = worked.slice(0, MAX_ENTRIES);
+	}
+
+	private percentOf(value: number, of: number): number {
+		return of > 0 ? Math.round((value * 100) / of) : 0;
+	}
+}
