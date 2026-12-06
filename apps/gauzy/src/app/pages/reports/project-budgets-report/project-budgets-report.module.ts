@@ -4,6 +4,7 @@ import {
 	NbCardModule,
 	NbDialogModule,
 	NbIconModule,
+	NbInputModule,
 	NbSelectModule,
 	NbSpinnerModule,
 	NbTooltipModule
@@ -31,6 +32,7 @@ import { ProjectBudgetDetailsComponent } from './project-budget-details/project-
 		TranslatePipe,
 		NbButtonModule,
 		NbIconModule,
+		NbInputModule,
 		NbSpinnerModule,
 		NbCardModule,
 		NbDialogModule.forChild(),
