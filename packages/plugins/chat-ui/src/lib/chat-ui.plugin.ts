@@ -23,6 +23,7 @@ import {
 import { ChatHeaderBadgeComponent } from './components/chat-header-badge/chat-header-badge.component';
 import { ChatAvailabilityService } from './services/chat-availability.service';
 import { ChatPresenceReporterService } from './services/chat-presence-reporter.service';
+import { ChatUnreadService } from './services/chat-unread.service';
 import en from '../i18n/en.json';
 
 /**
@@ -133,7 +134,8 @@ export const CHAT_NAV_SECTION = {
 };
 
 /**
- * Adds the nav entry and the header badge once the API serves the chat to the signed-in user, and takes them
+ * Adds the nav entry (with the count of conversations holding unread messages) and the header badge once the API
+ * serves the chat to the signed-in user, and takes them
  * away again when that changes (signed out, another user). Where the API does not load `@gauzy/plugin-chat`,
  * or `FEATURE_CHAT` is off for the tenant, neither appears, so the app looks exactly as before; the route still
  * exists and the page then says the chat is off.
@@ -148,12 +150,19 @@ export function registerChatEntryPoints(injector: Injector): Subscription {
 		const changed = available !== state.available;
 		state.available = available;
 		const header = injector.get(NavigationBuilderService);
+		// The unread count behind both the header's icon and the nav entry's badge; read only where the chat is served.
+		if (available) injector.get(ChatUnreadService).start();
 		if ((available && !state.navAdded) || (state.navAdded && changed)) {
 			state.navAdded = true;
 			injector.get(NavMenuBuilderService).addNavMenuSection(
 				{
 					...CHAT_NAV_SECTION,
-					data: { ...CHAT_NAV_SECTION.data, hide: () => !state.available }
+					data: {
+						...CHAT_NAV_SECTION.data,
+						hide: () => !state.available,
+						// How many conversations and threads hold something unread, live (the menu reads it at every render).
+						badge: () => (state.available ? injector.get(ChatUnreadService).navBadge() : null)
+					}
 				} as never,
 				CHAT_NAV_BEFORE
 			);

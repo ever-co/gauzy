@@ -240,10 +240,10 @@ jobs:
             console.log(script.desktopTimer(false))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_TIMER_APP_NAME: 'gauzy-desktop-timer'
           # Demo electron releases go to the same repo
-          DESKTOP_TIMER_APP_REPO_NAME: 'ever-gauzy'
+          DESKTOP_TIMER_APP_REPO_NAME: 'gauzy'
           DESKTOP_TIMER_APP_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_TIMER_APP_DESCRIPTION: 'Gauzy Desktop Timer'
@@ -316,10 +316,10 @@ jobs:
           # failures. Matches the e2e workflow's proven setting on the same box.
           NX_ISOLATE_PLUGINS: false
           NX_DAEMON: false
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           # Demo electron releases go to the same repo
           DESKTOP_TIMER_APP_REPO_OWNER: 'ever-co'          
-          DESKTOP_TIMER_APP_REPO_NAME: 'ever-gauzy'
+          DESKTOP_TIMER_APP_REPO_NAME: 'gauzy'
           DESKTOP_TIMER_APP_NAME: 'gauzy-desktop-timer'
           DESKTOP_TIMER_APP_DESCRIPTION: 'Gauzy Desktop Timer'
           DESKTOP_TIMER_APP_ID: 'com.ever.gauzydesktoptimer'

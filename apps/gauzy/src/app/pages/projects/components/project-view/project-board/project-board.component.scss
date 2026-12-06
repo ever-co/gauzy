@@ -381,3 +381,873 @@
     color: var(--gauzy-text-color-2);
   }
 }
+
+// A task's card, laid out as issue trackers draw theirs: the title first, then the time worked, then one line with
+// the key, priority and due date at its start and the assignees at its end. Only the tasks board's cards: the deals
+// board reuses the classes above. On the card itself, so the copy under the pointer while dragging keeps the look.
+.board-card.task-card {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem;
+  border-radius: calc(var(--border-radius) * 0.5);
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.12),
+    0 0 1px rgba(0, 0, 0, 0.2);
+  transition:
+    background-color 0.12s ease-in-out,
+    border-color 0.12s ease-in-out;
+
+  // On the whole item: the pointer on the card's actions, which lie over it, still has the card hovered.
+  .board-card-item:hover > & {
+    border-color: color-mix(in srgb, var(--gauzy-text-color-2) 45%, transparent);
+    background-color: color-mix(in srgb, var(--gauzy-text-color-1) 4%, var(--gauzy-card-1));
+    box-shadow:
+      0 1px 1px rgba(0, 0, 0, 0.12),
+      0 0 1px rgba(0, 0, 0, 0.2);
+  }
+
+  // The rows that span the card; the key, priority, due date and assignees share the line after them.
+  .board-card-title,
+  .board-card-progress {
+    flex: 0 0 100%;
+  }
+
+  .board-card-title {
+    order: 1;
+    -webkit-line-clamp: 3;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.25rem;
+  }
+
+  &.is-parent .board-card-title {
+    font-weight: 500;
+  }
+
+  // Under the title, outlined, on a line of its own: the next row spans the card.
+  .board-card-parent {
+    order: 2;
+    flex: 0 0 auto;
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid color-mix(in srgb, var(--gauzy-text-color-2) 45%, transparent);
+    border-radius: calc(var(--border-radius) * 0.5);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1rem;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--gauzy-text-color-1);
+  }
+
+  .board-card-progress {
+    order: 3;
+  }
+
+  // Their children join the card's bottom line.
+  .board-card-meta,
+  .board-card-footer {
+    display: contents;
+  }
+
+  .board-card-meta > *,
+  .board-card-footer > * {
+    order: 4;
+  }
+
+  // The footer's placeholder when there is no due date. The assignees stay, empty or not: they hold the line's height
+  // and the room for the menu button.
+  .board-card-footer > :empty:not(.board-card-people) {
+    display: none;
+  }
+
+  .board-card-key {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1rem;
+    color: var(--gauzy-text-color-2);
+  }
+
+  .board-card-priority,
+  .board-card-due {
+    font-size: 0.6875rem;
+    line-height: 1rem;
+  }
+
+  // The priority's level is in its icon's colour; its name stays quiet beside it.
+  .board-card-priority {
+    color: var(--gauzy-text-color-2);
+
+    nb-icon {
+      width: 1rem;
+      height: 1rem;
+      font-size: 1rem;
+    }
+
+    &.priority-urgent nb-icon,
+    &.priority-high nb-icon {
+      color: var(--gauzy-action-danger-text);
+    }
+
+    &.priority-medium nb-icon {
+      color: var(--gauzy-chart-expenses);
+    }
+
+    &.priority-low nb-icon {
+      color: var(--gauzy-action-info-text);
+    }
+  }
+
+  // At the line's end, leaving room after them for the menu button.
+  .board-card-people {
+    min-height: 1.5rem;
+    margin-left: auto;
+    margin-right: 1.375rem;
+  }
+
+  .board-card-person {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.625rem;
+
+    & + .board-card-person {
+      margin-left: -0.375rem;
+    }
+  }
+}
+
+// A task card's menu button, after the assignees at the end of its bottom line, in the room they leave: shown while
+// the card is hovered or focused, or its menu is open. The line is the card's last, 1.5rem tall (the avatars'), above
+// the card's padding: the button sits at its middle.
+.board-card-item {
+  position: relative;
+}
+
+.board-card-actions {
+  position: absolute;
+  right: calc(0.75rem + 1px);
+  bottom: calc(0.75rem + 1px + (1.5rem - 1.125rem) / 2);
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease-in-out;
+
+  .board-card-item:hover &,
+  .board-card-item:focus-within &,
+  &.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  // Not on the copy under the pointer while dragging.
+  .cdk-drag-preview &,
+  .cdk-drag-placeholder & {
+    display: none;
+  }
+}
+
+.board-card-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--border-radius) * 0.375);
+  background: none;
+  color: var(--gauzy-text-color-2);
+  cursor: pointer;
+
+  nb-icon {
+    width: 0.75rem;
+    height: 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  &:hover,
+  .is-open > &[aria-haspopup],
+  &:focus-visible {
+    background-color: var(--gauzy-hover-tint);
+    color: var(--gauzy-text-color-1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gauzy-action-info-text);
+    outline-offset: 0;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+// The card's menu, in the popover: which task it is and where it stands, the statuses it can move to, then the
+// actions, each group set off by a rule.
+.board-card-menu {
+  display: flex;
+  flex-direction: column;
+  width: 16rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.25rem 0;
+  font-size: 0.8125rem;
+}
+
+.board-card-menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem 0.875rem 0.625rem;
+}
+
+.board-card-menu-key {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1rem;
+  color: var(--gauzy-text-color-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-card-menu-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.125rem;
+  color: var(--gauzy-text-color-1);
+  overflow-wrap: anywhere;
+}
+
+.board-card-menu-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.125rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
+// The status, priority and due date, as the card shows them; the priority's level in its icon's colour only.
+.board-card-menu-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  color: var(--gauzy-text-color-2);
+
+  nb-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    font-size: 0.875rem;
+  }
+
+  &.board-card-priority {
+    gap: 0.125rem;
+    color: var(--gauzy-text-color-2);
+
+    &.priority-urgent nb-icon,
+    &.priority-high nb-icon {
+      color: var(--gauzy-action-danger-text);
+    }
+
+    &.priority-medium nb-icon {
+      color: var(--gauzy-chart-expenses);
+    }
+
+    &.priority-low nb-icon {
+      color: var(--gauzy-action-info-text);
+    }
+  }
+}
+
+.board-card-menu-section {
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem 0;
+  border-top: 1px solid var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+}
+
+.board-card-menu-label {
+  padding: 0.375rem 0.875rem 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1rem;
+  color: var(--gauzy-text-color-2);
+}
+
+// A project with many statuses scrolls its list, not the page.
+.board-card-menu-statuses {
+  display: flex;
+  flex-direction: column;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.board-card-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.3125rem 0.875rem;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  text-align: left;
+  text-decoration: none;
+  color: var(--gauzy-text-color-1);
+  cursor: pointer;
+
+  &:hover,
+  &:focus,
+  &:active {
+    color: var(--gauzy-text-color-1);
+    text-decoration: none;
+  }
+
+  nb-icon {
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+    color: var(--gauzy-text-color-2);
+  }
+
+  // A status's dot, in the icons' column.
+  .board-column-dot {
+    margin: 0 0.25rem;
+  }
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background-color: var(--gauzy-hover-tint);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 2px 0 0 var(--gauzy-action-info-text);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &.is-current {
+    font-weight: 500;
+    cursor: default;
+  }
+
+  &.is-danger,
+  &.is-danger nb-icon {
+    color: var(--gauzy-action-danger-text);
+  }
+}
+
+.board-card-menu-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-card-menu-item .board-card-menu-check {
+  color: var(--gauzy-action-info-text);
+}
+
+// A row's or the card's menu button, while its menu is open.
+.board-card-action.is-open {
+  background-color: var(--gauzy-hover-tint);
+  color: var(--gauzy-text-color-1);
+}
+
+// A menu holding only statuses: no header above them.
+.board-card-menu.is-compact {
+  width: auto;
+  min-width: 11rem;
+}
+
+// The switch between the board and the list, at the end of the filters' row.
+.board-view-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem;
+  border: 1px solid var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+  border-radius: calc(var(--border-radius) * 0.75);
+}
+
+.board-view-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.625rem;
+  height: 1.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--border-radius) * 0.5);
+  background: none;
+  color: var(--gauzy-text-color-2);
+  cursor: pointer;
+
+  nb-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    font-size: 0.875rem;
+  }
+
+  &:hover {
+    color: var(--gauzy-text-color-1);
+  }
+
+  &.is-active {
+    background-color: var(--gauzy-active-tint);
+    color: var(--gauzy-text-color-1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gauzy-action-info-text);
+    outline-offset: 0;
+  }
+}
+
+// The list view: one table of the board's cards, scrolling sideways in its frame when its columns do not fit.
+.board-list-scroller {
+  overflow-x: auto;
+  border: 1px solid var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+  border-radius: calc(var(--border-radius) * 0.75);
+  background-color: var(--gauzy-card-1);
+}
+
+.board-list {
+  width: 100%;
+  min-width: 62rem;
+  border-collapse: collapse;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  color: var(--gauzy-text-color-1);
+
+  th,
+  td {
+    padding: 0.375rem 0.625rem;
+    border-bottom: 1px solid var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  th {
+    background-color: var(--gauzy-card-1);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--gauzy-text-color-2);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.board-list-row {
+  transition: background-color 0.12s ease-in-out;
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--gauzy-text-color-1) 3%, transparent);
+  }
+
+  &.is-selected {
+    background-color: color-mix(in srgb, var(--gauzy-action-info-text) 8%, transparent);
+  }
+
+  &.is-saving {
+    opacity: 0.6;
+  }
+
+  &.is-done .board-list-title {
+    color: var(--gauzy-text-color-2);
+    text-decoration: line-through;
+  }
+}
+
+// The row's tick box, drawn in the theme's colours rather than the browser's: an outlined square, filled with a
+// check when ticked, or a dash when only some rows are.
+.board-list .board-list-check {
+  width: 2rem;
+  padding-right: 0;
+
+  input {
+    appearance: none;
+    -webkit-appearance: none;
+    display: block;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 0.875rem;
+    height: 0.875rem;
+    // The theme's rule for every `input` gives text fields a control's height floor and an inset shadow; a tick box
+    // drawn by hand would take both and stretch into a bar.
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    box-shadow: none;
+    border: 1.5px solid color-mix(in srgb, var(--gauzy-text-color-2) 70%, transparent);
+    border-radius: calc(var(--border-radius) * 0.375);
+    background-color: transparent;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 0.625rem;
+    cursor: pointer;
+    transition:
+      background-color 0.1s ease-in-out,
+      border-color 0.1s ease-in-out;
+
+    &:hover:not(:disabled) {
+      border-color: var(--gauzy-action-info-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gauzy-action-info-text);
+      outline-offset: 1px;
+    }
+
+    &:checked,
+    &:indeterminate {
+      border-color: var(--gauzy-action-info-text);
+      background-color: var(--gauzy-action-info-text);
+    }
+
+    &:checked {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+
+    &:indeterminate {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+}
+
+// The key and title, as one link to the task; the title takes what room is left, cut short with its tooltip.
+.board-list-task {
+  width: 100%;
+  max-width: 0;
+  min-width: 16rem;
+}
+
+.board-list-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover .board-list-title {
+    text-decoration: underline;
+  }
+
+  &:hover,
+  &:focus {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gauzy-action-info-text);
+    outline-offset: 2px;
+    border-radius: calc(var(--border-radius) * 0.25);
+  }
+}
+
+.board-list-parent {
+  flex: 0 0 auto;
+  width: 0.875rem;
+  height: 0.875rem;
+  font-size: 0.875rem;
+  color: var(--gauzy-text-color-2);
+}
+
+.board-list-key {
+  flex: 0 0 auto;
+  font-weight: 500;
+  color: var(--gauzy-text-color-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-list-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.board-list-person-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 11rem;
+
+  .board-card-person {
+    width: 1.25rem;
+    height: 1.25rem;
+    font-size: 0.5rem;
+  }
+}
+
+.board-list-person-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.board-list-none {
+  color: var(--gauzy-text-color-2);
+}
+
+// The priority's level in its icon's colour, as the cards show it.
+.board-list-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  nb-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    font-size: 0.875rem;
+    color: var(--gauzy-text-color-2);
+  }
+
+  &.priority-urgent nb-icon,
+  &.priority-high nb-icon {
+    color: var(--gauzy-action-danger-text);
+  }
+
+  &.priority-medium nb-icon {
+    color: var(--gauzy-chart-expenses);
+  }
+
+  &.priority-low nb-icon {
+    color: var(--gauzy-action-info-text);
+  }
+}
+
+// The status, as a button opening its menu: its dot and name, outlined, with a chevron.
+.board-list-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 10rem;
+  height: 1.375rem;
+  padding: 0 0.3125rem 0 0.4375rem;
+  border: 1px solid var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+  border-radius: calc(var(--border-radius) * 0.5);
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--gauzy-text-color-1);
+  cursor: pointer;
+
+  nb-icon {
+    flex: 0 0 auto;
+    width: 0.75rem;
+    height: 0.75rem;
+    font-size: 0.75rem;
+    color: var(--gauzy-text-color-2);
+  }
+
+  &:hover:not(:disabled),
+  &.is-open {
+    border-color: color-mix(in srgb, var(--gauzy-text-color-2) 45%, transparent);
+    background-color: var(--gauzy-hover-tint);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gauzy-action-info-text);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  &.is-static {
+    border-color: transparent;
+    padding-left: 0;
+    cursor: default;
+  }
+}
+
+.board-list-status-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.board-list-due {
+  color: var(--gauzy-text-color-1);
+
+  &.is-soon {
+    font-weight: 500;
+    color: var(--gauzy-chart-expenses);
+  }
+
+  &.is-overdue {
+    font-weight: 500;
+    color: var(--gauzy-action-danger-text);
+  }
+}
+
+.board-list-time {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+
+  &.is-over {
+    color: var(--gauzy-action-danger-text);
+  }
+}
+
+.board-list-date {
+  color: var(--gauzy-text-color-2);
+  font-variant-numeric: tabular-nums;
+}
+
+// As wide as its header, which names the column; the menu button centred under it.
+.board-list .board-list-actions {
+  width: 1%;
+  text-align: center;
+
+  .board-card-action {
+    width: 1.375rem;
+    height: 1.375rem;
+
+    nb-icon {
+      width: 0.875rem;
+      height: 0.875rem;
+      font-size: 0.875rem;
+    }
+  }
+}
+
+.board-list-empty {
+  padding: 1.5rem 0.75rem;
+  text-align: center;
+  color: var(--gauzy-text-color-2);
+}
+
+// What can be done with the ticked rows: a bar fixed near the foot of the window, in the middle, as long as any are
+// ticked; high enough to clear the page's footer. Under the overlays, so its status menu opens over it.
+.board-list-bulk {
+  position: fixed;
+  bottom: 3.5rem;
+  left: 50%;
+  z-index: 999;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: 0.3125rem 0.375rem 0.3125rem 0.625rem;
+  border: 1px solid var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+  border-radius: var(--border-radius);
+  background-color: var(--gauzy-card-1);
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.35);
+  overflow-x: auto;
+  font-size: 0.75rem;
+}
+
+// Room under the list for the bar, so it never covers the last rows.
+.board-list-scroller:has(+ .board-list-bulk) {
+  margin-bottom: 4rem;
+}
+
+.board-list-bulk-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-right: 0.375rem;
+  white-space: nowrap;
+  color: var(--gauzy-text-color-1);
+}
+
+.board-list-bulk-number {
+  min-width: 1.25rem;
+  padding: 0 0.3125rem;
+  border-radius: calc(var(--border-radius) * 0.5);
+  background-color: var(--gauzy-hover-tint);
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-list-bulk-action,
+.board-list-bulk-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.75rem;
+  padding: 0 0.5625rem;
+  border: 0;
+  border-radius: calc(var(--border-radius) * 0.5);
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  white-space: nowrap;
+  color: var(--gauzy-text-color-1);
+  cursor: pointer;
+
+  nb-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    font-size: 0.875rem;
+    color: var(--gauzy-text-color-2);
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--gauzy-hover-tint);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gauzy-action-info-text);
+    outline-offset: 0;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &.is-danger,
+  &.is-danger nb-icon {
+    color: var(--gauzy-action-danger-text);
+  }
+}
+
+.board-list-bulk-close {
+  width: 1.75rem;
+  padding: 0;
+  justify-content: center;
+}
+
+.board-list-bulk-rule {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 1.25rem;
+  margin: 0 0.25rem;
+  background-color: var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+}

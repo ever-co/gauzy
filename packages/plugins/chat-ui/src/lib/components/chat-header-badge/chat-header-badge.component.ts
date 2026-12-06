@@ -1,46 +1,26 @@
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { NbBadgeModule, NbIconModule, NbPopoverDirective, NbPopoverModule } from '@nebular/theme';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { EMPTY, forkJoin, merge, Observable, of, Subject, timer } from 'rxjs';
-import { auditTime, catchError, filter, map, startWith, switchMap, take, takeUntil } from 'rxjs/operators';
-import { CHAT_EVENT_NAMES, ChatConversationKindEnum, IChatConversationWithState, IChatStates, IOrganization, IUser } from '@gauzy/contracts';
+import { EMPTY, forkJoin, Observable, of, Subject } from 'rxjs';
+import { catchError, map, startWith, switchMap, take } from 'rxjs/operators';
+import { ChatConversationKindEnum, IChatConversationWithState, IOrganization, IUser } from '@gauzy/contracts';
 import { Store } from '@gauzy/ui-core/core';
-import { CHAT_BADGE_POLL_MS, CHAT_LINK, CHAT_LIVE_LIST_AUDIT_MS } from '../../chat-ui.constants';
+import { CHAT_LINK } from '../../chat-ui.constants';
 import { badgeText, ChatPerson, conversationPerson, conversationTitle, hasMessages, isUnread } from '../../chat-ui.helpers';
-import { ChatAvailabilityService, isFinalRefusal } from '../../services/chat-availability.service';
-import { ChatHint, coalesceReads } from '../../services/chat-live';
-import { ChatLiveService, isTabVisible } from '../../services/chat-live.service';
+import { ChatAvailabilityService } from '../../services/chat-availability.service';
 import { ChatPeople, ChatPeopleService, EMPTY_PEOPLE } from '../../services/chat-people.service';
 import { ChatUiService } from '../../services/chat-ui.service';
+import { ChatUnreadService } from '../../services/chat-unread.service';
 import { PersonAvatarComponent } from '../person-avatar/person-avatar.component';
 
 /** How many conversations the header's dropdown lists; the rest is one click away on the chat page. */
 export const CHAT_HEADER_MENU_SIZE = 6;
 
-/** How many conversations hold unread messages, plus the followed threads with unread replies. */
-export function unreadOf(states: IChatStates | null | undefined): number {
-	const conversations = (states?.states ?? []).filter((state) => (state.unreadCount ?? 0) > 0 || (state.mentionCount ?? 0) > 0).length;
-	const threads = (states?.threads ?? []).filter((thread) => (thread.unreadReplies ?? 0) > 0).length;
-	return conversations + threads;
-}
-
-/** The chat events that can move the badge's count: my state, a message created or deleted, a thread, a membership. */
-const BADGE_EVENTS = new Set<string>([
-	CHAT_EVENT_NAMES.MEMBER_STATE_CHANGED,
-	CHAT_EVENT_NAMES.MESSAGE_CREATED,
-	CHAT_EVENT_NAMES.MESSAGE_DELETED,
-	CHAT_EVENT_NAMES.THREAD_CHANGED,
-	CHAT_EVENT_NAMES.CONVERSATION_CHANGED
-]);
-
-/** Whether a chat event can change how many conversations and threads hold something unread. */
-export function movesBadge(hint: Pick<ChatHint, 'name'>): boolean {
-	return BADGE_EVENTS.has(hint.name);
-}
+// The count lives in ChatUnreadService (the sidebar's Chat entry shows it too); its helpers stay importable from here.
+export { movesBadge, unreadOf } from '../../services/chat-unread.service';
 
 /** One row of the header's dropdown: a conversation with its name, face, unread state and last activity. */
 export interface ChatMenuRow {
@@ -180,6 +160,21 @@ type MenuState = 'loading' | 'ready' | 'error';
 				font: inherit;
 				cursor: pointer;
 			}
+			/* The count: a small pill on the icon's top trailing corner (the default badge is as tall as the icon). */
+			.chat-badge nb-badge.position-top.position-right {
+				top: -0.25rem;
+				right: -0.25rem;
+				box-sizing: border-box;
+				min-width: 1rem;
+				height: 1rem;
+				padding: 0 0.25rem;
+				border-radius: 0.5rem;
+				font-size: 0.625rem;
+				font-weight: 600;
+				font-variant-numeric: tabular-nums;
+				line-height: 1rem;
+				text-align: center;
+			}
 			.menu {
 				display: flex;
 				flex-direction: column;
@@ -297,27 +292,26 @@ type MenuState = 'loading' | 'ready' | 'error';
 })
 export class ChatHeaderBadgeComponent implements OnInit {
 	private readonly api = inject(ChatUiService);
-	private readonly live = inject(ChatLiveService);
 	private readonly availability = inject(ChatAvailabilityService);
+	private readonly unreadService = inject(ChatUnreadService);
 	private readonly peopleService = inject(ChatPeopleService);
 	private readonly store = inject(Store);
 	private readonly translate = inject(TranslateService);
 	private readonly destroyRef = inject(DestroyRef);
 	private readonly popover = viewChild(NbPopoverDirective);
-	/** A final refusal (the chat went away for this scope) stops the polling until the scope changes. */
-	private readonly refused$ = new Subject<void>();
 	/** Asks for the dropdown's conversations (each time it opens). */
 	private readonly loadMenu$ = new Subject<void>();
 
 	protected readonly link = CHAT_LINK;
-	protected readonly unread = signal(0);
-	protected readonly text = signal('');
+	protected readonly unread = this.unreadService.count;
+	protected readonly text = this.unreadService.text;
 	protected readonly open = signal(false);
 	protected readonly state = signal<MenuState>('loading');
 	protected readonly rows = signal<ChatMenuRow[]>([]);
 
 	ngOnInit(): void {
-		this.startPolling();
+		// Started with the plugin already; this covers a badge shown without it.
+		this.unreadService.start();
 		this.followMenu();
 	}
 
@@ -374,47 +368,5 @@ export class ChatHeaderBadgeComponent implements OnInit {
 			map(({ list, people }) => menuRows(list?.conversations ?? [], people, meEmployeeId, this.translate.instant('CHAT.UNNAMED'))),
 			catchError(() => of(null))
 		);
-	}
-
-	/**
-	 * Reads my states, anew for every scope the chat is served in: at once, after every write of the page, when a chat
-	 * event that moves a count arrives (live; a burst is read once), after a reconnect, and on a timer as the fallback.
-	 */
-	private startPolling(): void {
-		this.availability.scope$
-			.pipe(
-				switchMap((scope) => {
-					this.show(0);
-					if (!scope) return EMPTY;
-					const events$ = this.live.hints$.pipe(
-						filter((hint) => movesBadge(hint) && isTabVisible()),
-						auditTime(CHAT_LIVE_LIST_AUDIT_MS)
-					);
-					return merge(timer(0), this.live.ticks(CHAT_BADGE_POLL_MS), this.api.changed$, events$, this.live.catchUp$).pipe(
-						// A read under way finishes; triggers meanwhile ask for one more after it.
-						coalesceReads(() => this.readStates()),
-						takeUntil(this.refused$)
-					);
-				}),
-				takeUntilDestroyed(this.destroyRef)
-			)
-			.subscribe((states) => this.show(unreadOf(states)));
-	}
-
-	private readStates() {
-		return this.api.states().pipe(
-			catchError((error: HttpErrorResponse) => {
-				if (isFinalRefusal(error)) {
-					this.show(0);
-					this.refused$.next();
-				}
-				return EMPTY;
-			})
-		);
-	}
-
-	private show(unread: number): void {
-		this.unread.set(unread);
-		this.text.set(badgeText(unread));
 	}
 }

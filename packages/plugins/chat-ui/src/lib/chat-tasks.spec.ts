@@ -1,5 +1,17 @@
 import { ChatConversationKindEnum, ChatTaskReferenceKindEnum, ChatVisibilityEnum, IChatConversationWithState, IChatMessageWithRelations, TaskStatusEnum } from '@gauzy/contracts';
-import { conversationChoices, sendToChatBody, statusChoicesOf, taskSummaryOf, taskTitleFromBody, toggledAssignees, withTaskReference } from './chat-tasks';
+import {
+	conversationChoices,
+	isTaskOverdue,
+	plainTaskDescription,
+	sendToChatBody,
+	statusChoicesOf,
+	taskEstimateLabel,
+	taskStatusColor,
+	taskSummaryOf,
+	taskTitleFromBody,
+	toggledAssignees,
+	withTaskReference
+} from './chat-tasks';
 import { ChatPerson } from './chat-ui.helpers';
 
 const ANNA = '11111111-1111-4111-8111-111111111111';
@@ -28,10 +40,19 @@ describe('chat tasks', () => {
 			title: 'Fix login',
 			status: 'In review',
 			statusId: null,
+			statusColor: null,
 			priority: null,
 			assigneeIds: [],
 			projectId: null,
-			organizationId: null
+			organizationId: null,
+			projectName: null,
+			issueType: null,
+			size: null,
+			dueDate: null,
+			resolvedAt: null,
+			finished: false,
+			estimate: null,
+			description: null
 		});
 		expect(taskSummaryOf({ id: 't2', title: 'No prefix', number: 7, status: TaskStatusEnum.OPEN })).toMatchObject({ key: '#7', status: TaskStatusEnum.OPEN });
 		expect(taskSummaryOf({ id: 't3', title: 'Draft' })).toMatchObject({ key: null, status: null });
@@ -51,6 +72,69 @@ describe('chat tasks', () => {
 			})
 		).toMatchObject({ status: 'Open', statusId: 's1', priority: 'high', assigneeIds: ['e1', 'e2'], projectId: 'p1', organizationId: 'o1' });
 		expect(taskSummaryOf({ id: 't2', title: 'x', taskStatusId: 's2' } as never).statusId).toBe('s2');
+	});
+
+	it('reads what a card shows besides: the project, type, size, dates, estimate and description', () => {
+		expect(
+			taskSummaryOf({
+				id: 't1',
+				title: 'Fix login',
+				status: TaskStatusEnum.OPEN,
+				taskStatus: null as never,
+				project: { name: ' Website ' } as never,
+				issueType: 'Bug' as never,
+				size: 'large' as never,
+				dueDate: new Date('2026-01-15T00:00:00.000Z'),
+				estimate: 5400,
+				description: '<p>The <b>login</b> page&nbsp;loops.</p>'
+			})
+		).toMatchObject({ projectName: 'Website', issueType: 'Bug', size: 'large', dueDate: '2026-01-15T00:00:00.000Z', resolvedAt: null, estimate: 5400, description: 'The login page loops.' });
+		expect(taskSummaryOf({ id: 't2', title: 'x', estimate: 0, dueDate: 'not a date' as never })).toMatchObject({ estimate: null, dueDate: null });
+	});
+
+	it('tints a status only with a colour it can read', () => {
+		expect(taskStatusColor('#1e40af')).toBe('#1e40af');
+		expect(taskStatusColor('fde68a')).toBe('#fde68a');
+		expect(taskStatusColor('rgb(30, 64, 175)')).toBe('rgb(30, 64, 175)');
+		expect(taskStatusColor('red; background: url(x)')).toBeNull();
+		expect(taskStatusColor(null)).toBeNull();
+	});
+
+	it('keeps the colour of the status records it offers', () => {
+		expect(statusChoicesOf([{ id: 's1', name: 'Open', order: 1, color: '#fff' }], 'Open')).toEqual([{ name: 'Open', id: 's1', color: '#fff' }]);
+	});
+
+	it('turns a description into short plain text', () => {
+		expect(plainTaskDescription('<p>One &amp; two</p><script>alert(1)</script><ul><li>three</li></ul>')).toBe('One & two three');
+		expect(plainTaskDescription('<p> </p>')).toBeNull();
+		expect(plainTaskDescription(null)).toBeNull();
+		expect(plainTaskDescription('abcdefghij', 5)).toBe('abcd…');
+	});
+
+	it('writes an estimate as hours and minutes', () => {
+		expect(taskEstimateLabel(9000)).toBe('2h 30m');
+		expect(taskEstimateLabel(7200)).toBe('2h');
+		expect(taskEstimateLabel(2700)).toBe('45m');
+		expect(taskEstimateLabel(20)).toBe('1m');
+		expect(taskEstimateLabel(0)).toBeNull();
+		expect(taskEstimateLabel(null)).toBeNull();
+	});
+
+	it('is overdue past its due date unless resolved', () => {
+		const now = new Date('2026-02-01T00:00:00.000Z').getTime();
+		expect(isTaskOverdue({ dueDate: '2026-01-15T00:00:00.000Z', resolvedAt: null }, now)).toBe(true);
+		expect(isTaskOverdue({ dueDate: '2026-01-15T00:00:00.000Z', resolvedAt: '2026-01-10T00:00:00.000Z' }, now)).toBe(false);
+		expect(isTaskOverdue({ dueDate: '2026-03-01T00:00:00.000Z', resolvedAt: null }, now)).toBe(false);
+		expect(isTaskOverdue({ dueDate: null }, now)).toBe(false);
+		// Finished by its status, though a status change writes no resolved date.
+		expect(isTaskOverdue({ dueDate: '2026-01-15T00:00:00.000Z', resolvedAt: null, finished: true }, now)).toBe(false);
+	});
+
+	it('reads a task as finished by its done status record, or its done, completed or cancelled status', () => {
+		expect(taskSummaryOf({ id: 't1', title: 'x', status: 'in-progress' as never, taskStatus: { name: 'Shipped', isDone: true } as never }).finished).toBe(true);
+		expect(taskSummaryOf({ id: 't2', title: 'x', status: TaskStatusEnum.COMPLETED, taskStatus: null as never }).finished).toBe(true);
+		expect(taskSummaryOf({ id: 't3', title: 'x', status: TaskStatusEnum.CANCELLED, taskStatus: null as never }).finished).toBe(true);
+		expect(taskSummaryOf({ id: 't4', title: 'x', status: TaskStatusEnum.OPEN, taskStatus: { name: 'Open', isDone: false } as never }).finished).toBe(false);
 	});
 
 	it("offers the project's statuses in their order, each name once, and never hides the task's own", () => {

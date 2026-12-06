@@ -49,7 +49,7 @@
 		"publish": [
 			{
 				"provider": "github",
-				"repo": "ever-gauzy-mcp-server",
+				"repo": "gauzy-mcp-server",
 				"releaseType": "release"
 			}
 		],

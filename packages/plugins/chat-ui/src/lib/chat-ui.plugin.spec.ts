@@ -5,20 +5,23 @@ import { NavigationBuilderService, NavMenuBuilderService } from '@gauzy/ui-core/
 import { CHAT_HEADER_ACTION_ID, CHAT_LINK, CHAT_NAV_BEFORE, CHAT_NAV_ID, CHAT_THREADS_PATH, CHAT_UNREADS_PATH } from './chat-ui.constants';
 import { CHAT_CHILD_ROUTES, CHAT_PAGE_ROUTE, CHAT_VIEW_ROUTES, ChatUiPlugin, registerChatEntryPoints } from './chat-ui.plugin';
 import { ChatAvailabilityService } from './services/chat-availability.service';
+import { ChatUnreadService } from './services/chat-unread.service';
 
 describe('ChatUiPlugin', () => {
 	function injectorWith(available: BehaviorSubject<boolean>) {
 		const nav = { addNavMenuSection: jest.fn() };
 		const header = { registerHeaderAction: jest.fn(), removeHeaderAction: jest.fn() };
 		const availability = { available$: available.asObservable() as unknown as ChatAvailabilityService['available$'] };
+		const unread = { start: jest.fn(), navBadge: jest.fn(() => ({ text: '3', label: 'Chat: 3 unread' })) };
 		const injector = Injector.create({
 			providers: [
 				{ provide: NavMenuBuilderService, useValue: nav },
 				{ provide: NavigationBuilderService, useValue: header },
-				{ provide: ChatAvailabilityService, useValue: availability }
+				{ provide: ChatAvailabilityService, useValue: availability },
+				{ provide: ChatUnreadService, useValue: unread }
 			]
 		});
-		return { injector, nav, header };
+		return { injector, nav, header, unread };
 	}
 
 	it('registers the page route for CHAT_VIEW with its views', () => {
@@ -58,6 +61,23 @@ describe('ChatUiPlugin', () => {
 		expect(nav.addNavMenuSection).toHaveBeenCalledTimes(2);
 		expect(section.data.hide()).toBe(true);
 		expect(header.removeHeaderAction).toHaveBeenCalledWith(CHAT_HEADER_ACTION_ID);
+
+		subscription.unsubscribe();
+	});
+
+	it('shows the unread count on the nav entry, and reads it only where the chat is served', () => {
+		const available = new BehaviorSubject<boolean>(false);
+		const { injector, nav, unread } = injectorWith(available);
+		const subscription = registerChatEntryPoints(injector);
+		expect(unread.start).not.toHaveBeenCalled();
+
+		available.next(true);
+		expect(unread.start).toHaveBeenCalled();
+		const [section] = nav.addNavMenuSection.mock.calls[0] as [{ data: { badge: () => unknown } }];
+		expect(section.data.badge()).toEqual({ text: '3', label: 'Chat: 3 unread' });
+
+		available.next(false);
+		expect(section.data.badge()).toBeNull();
 
 		subscription.unsubscribe();
 	});

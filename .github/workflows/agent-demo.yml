@@ -240,10 +240,10 @@ jobs:
             console.log(script.agent(false))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           AGENT_APP_NAME: 'gauzy-agent'
           # Demo electron releases go to the same repo
-          AGENT_APP_REPO_NAME: 'ever-gauzy'
+          AGENT_APP_REPO_NAME: 'gauzy'
           AGENT_APP_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           AGENT_APP_DESCRIPTION: 'Gauzy Agent'
@@ -312,10 +312,10 @@ jobs:
           NX_NO_CLOUD: true
           NX_PLUGIN_NO_TIMEOUTS: true
           NX_DAEMON: false
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           # Demo electron releases go to the same repo
           AGENT_APP_REPO_OWNER: 'ever-co'
-          AGENT_APP_REPO_NAME: 'ever-gauzy'
+          AGENT_APP_REPO_NAME: 'gauzy'
           AGENT_APP_NAME: 'gauzy-agent'
           AGENT_APP_DESCRIPTION: 'Gauzy Agent'
           AGENT_APP_ID: 'com.ever.gauzyagent'

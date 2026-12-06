@@ -54,6 +54,11 @@ export class GoalDetailsComponent extends TranslationBaseComponent implements On
 	 * deleting are emitted (`closed`, `changed`) for the page to act on.
 	 */
 	@Input() @HostBinding('class.embedded') embedded = false;
+	/**
+	 * Shows the objective without its write actions — Edit, Delete, "Add new key result" — and opens its key results
+	 * the same way: set where the objective may only be read, such as on an archived project's page.
+	 */
+	@Input() readOnly = false;
 	@Output() readonly closed = new EventEmitter<void>();
 	/**
 	 * Embedded only: `deleted` once an objective is deleted, `updated` once one of its key results changed, each
@@ -481,6 +486,9 @@ export class GoalDetailsComponent extends TranslationBaseComponent implements On
 	}
 
 	async deleteGoal() {
+		if (this.readOnly) {
+			return;
+		}
 		const dialog = this.dialogService.open(GoalDeleteConfirmComponent, {
 			context: {
 				data: {
@@ -531,7 +539,8 @@ export class GoalDetailsComponent extends TranslationBaseComponent implements On
 		const dialog = this.dialogService.open(KeyResultDetailsComponent, {
 			hasScroll: true,
 			context: {
-				keyResult: selectedKeyResult
+				keyResult: selectedKeyResult,
+				readOnly: this.readOnly
 			},
 			closeOnBackdropClick: false
 		});

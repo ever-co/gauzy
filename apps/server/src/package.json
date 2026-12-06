@@ -51,7 +51,7 @@
 		"publish": [
 			{
 				"provider": "github",
-				"repo": "ever-gauzy-server",
+				"repo": "gauzy-server",
 				"releaseType": "release"
 			}
 		],

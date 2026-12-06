@@ -8,6 +8,7 @@ import { CHAT_EVENT_NAMES, IChatConversationWithState, IChatFile, IChatMessageWi
 import { Store, ToastrService } from '@gauzy/ui-core/core';
 import { Router } from '@angular/router';
 import { CHAT_DOCK_PAGE_SIZE, CHAT_LINK, CHAT_LIVE_AUDIT_MS, CHAT_MESSAGES_POLL_MS } from '../../chat-ui.constants';
+import { ChatConfirm, ChatConfirmContext } from '../../dialogs/chat-confirm-dialog.component';
 import { ChatCreateTaskFlow } from '../../dialogs/chat-task-dialogs.component';
 import * as helpers from '../../chat-ui.helpers';
 import { ChatDockService } from '../../services/chat-dock.service';
@@ -33,6 +34,8 @@ describe('ChatDockComponent', () => {
 	let files: { byDocument: ReturnType<typeof signal<ReadonlyMap<string, IChatFile>>>; ensureFor: jest.Mock };
 	let hints$: Subject<Partial<ChatHint>>;
 	let catchUp$: Subject<void>;
+	/** The app's confirmation dialog: confirms (running its action, as the dialog does) unless a test says otherwise. */
+	let confirmDialog: { ask: jest.Mock };
 	let tasks: { summaries: ReturnType<typeof signal>; ensure: jest.Mock; refreshAll: jest.Mock; refreshShownBy: jest.Mock };
 	let dock: {
 		person: ReturnType<typeof signal<typeof ANNA | null>>;
@@ -49,6 +52,7 @@ describe('ChatDockComponent', () => {
 		user$ = new BehaviorSubject<{ id: string; employeeId?: string; firstName?: string } | null>(null);
 		hints$ = new Subject();
 		catchUp$ = new Subject();
+		confirmDialog = { ask: jest.fn((context: ChatConfirmContext) => (context.run ? context.run().pipe(map(() => true)) : of(true))) };
 		tasks = { summaries: signal(new Map()), ensure: jest.fn(), refreshAll: jest.fn(), refreshShownBy: jest.fn() };
 		files = { byDocument: signal<ReadonlyMap<string, IChatFile>>(new Map()), ensureFor: jest.fn() };
 		dock = { person: signal<typeof ANNA | null>(ANNA), team: signal<typeof TEAM | null>(null), teamSetups: new Map(), close: jest.fn() };
@@ -77,6 +81,7 @@ describe('ChatDockComponent', () => {
 				{ provide: ChatFilesStore, useValue: files },
 				{ provide: ChatTasksService, useValue: tasks },
 				{ provide: ChatCreateTaskFlow, useValue: { open: jest.fn(() => NEVER) } },
+				{ provide: ChatConfirm, useValue: confirmDialog },
 				// No live events here (the poll's fallback pace), unless a test sends one.
 				{ provide: ChatLiveService, useValue: { ticks: (ms: number) => timer(ms, ms).pipe(map(() => undefined)), hints$, catchUp$ } }
 			]
@@ -705,8 +710,6 @@ describe('ChatDockComponent', () => {
 		const removed = new Subject<unknown>();
 		api['setFollowing'] = jest.fn(() => followed);
 		api['remove'] = jest.fn(() => removed);
-		const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
-
 		card['onAction'](card['messages']()[0], { kind: 'follow', following: true });
 		card['onAction'](card['messages']()[0], { kind: 'delete' });
 		// A refresh lands while both are under way: the message was edited and reacted to.
@@ -719,7 +722,19 @@ describe('ChatDockComponent', () => {
 		removed.next({});
 		expect(card['messages']()[0]).toMatchObject({ body: '', following: true, reactions: [{ emoji: '👍', count: 1, mine: false }] });
 		expect(card['messages']()[0].deletedAt).toBeTruthy();
-		confirm.mockRestore();
+	});
+
+	it('deletes a message only once the dialog confirms it', () => {
+		api['messages'].mockReturnValue(of({ messages: [message('m1', 'Hello')] }));
+		jest.advanceTimersByTime(CHAT_MESSAGES_POLL_MS);
+		const card = fixture.componentInstance;
+		api['remove'] = jest.fn(() => of({}));
+		confirmDialog.ask.mockReturnValueOnce(of(false));
+		card['onAction'](card['messages']()[0], { kind: 'delete' });
+		expect(confirmDialog.ask).toHaveBeenCalledWith(expect.objectContaining({ title: 'CHAT.MESSAGE.DELETE_TITLE', danger: true }));
+		expect(api['remove']).not.toHaveBeenCalled();
+		card['onAction'](card['messages']()[0], { kind: 'delete' });
+		expect(api['remove']).toHaveBeenCalledWith('m1');
 	});
 
 	it('ends only the edit that was saved: another message picked meanwhile stays in edit', () => {

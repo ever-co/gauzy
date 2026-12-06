@@ -18,5 +18,6 @@ export interface IMenuItem extends NbMenuItem {
 		add?: string;
 		activePaths?: string[]; // Extra paths the item is highlighted on besides its link, each matched with everything below it
 		count?: number; // A number shown at the row's trailing edge
+		badge?: () => { text: string; label?: string; flash?: number } | null; // A live mark on a top-level row (see NavMenuBadge)
 	};
 }
