@@ -358,7 +358,7 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 		this.load();
 		// A project whose figures were left out of date by a change made here reads them again before the PDF can use them
 		if (this.rowStale && !this.rowRefreshing) {
-			void this.refreshRow();
+			void this.refreshRow(this.row?.project?.id);
 		}
 	}
 
@@ -375,9 +375,10 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 		return taskId ? ['/pages/tasks/view', taskId] : null;
 	}
 
+	/** A member's name: their user's, else the employee's own (a placeholder member has no user). */
 	memberName(employee: IEmployee | null | undefined): string {
 		const user = employee?.user;
-		return user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+		return user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(' ') || employee?.fullName || '';
 	}
 
 	/** What the button that opens an entry reads out: which entry it is, by its time, task and member. */
@@ -413,9 +414,15 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 			.onClose.pipe(
 				tap(() => (this.entryOpen = false)),
 				filter((result) => !!result),
-				tap(() => {
+				tap((result: ITimeLog | unknown) => {
 					this.changed = true;
-					void this.refreshRow();
+					const projectId = this.row?.project?.id;
+					void this.refreshRow(projectId);
+					// A saved entry moved to another project of the report changes that project's figures too
+					const movedTo = (result as ITimeLog)?.projectId;
+					if (movedTo && movedTo !== projectId && this.rows.some((line) => line.project?.id === movedTo)) {
+						void this.refreshRow(movedTo);
+					}
 					this.load();
 				}),
 				untilDestroyed(this)
@@ -425,7 +432,7 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 
 	/** Reads the project's line again, after that read failed. */
 	retryRow(): void {
-		void this.refreshRow();
+		void this.refreshRow(this.row?.project?.id);
 	}
 
 	widthOf(value: number, of: number): number {
@@ -768,11 +775,12 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 	}
 
 	/**
-	 * Reads the project's line anew after an entry changed here, so the headline figures follow the change. A project
-	 * with nothing left in the range has spent nothing of its budget.
+	 * Reads a project's line anew after an entry changed here, so its headline figures follow the change: the project
+	 * on screen, or one an entry was moved to. A project with nothing left in the range has spent nothing of its budget.
+	 *
+	 * @param projectId - The project whose line to read.
 	 */
-	private async refreshRow(): Promise<void> {
-		const projectId = this.row?.project?.id;
+	private async refreshRow(projectId: string | undefined): Promise<void> {
 		if (!projectId || !this.request) {
 			return;
 		}
