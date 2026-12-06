@@ -1413,6 +1413,29 @@
 				"PRINTED_ON": "Printed on {{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "Project budget details",
+				"VIEW": "View details",
+				"PREVIOUS_PROJECT": "Previous project",
+				"NEXT_PROJECT": "Next project",
+				"NO_BUDGET": "No budget set",
+				"BUDGET_HOURS": "Hours budget",
+				"BUDGET_COST": "Cost budget",
+				"TIME_LOGGED": "{{ duration }} logged",
+				"OVER_BUDGET": "Over budget",
+				"OVER_BUDGET_NOTE": "Over the budget by {{ over }} ({{ percent }}% of the budget)",
+				"USED": "Budget used",
+				"MEMBERS": "Members",
+				"BY_MEMBER": "By member",
+				"COST_NOTE": "At each member's billing rate",
+				"COST": "Cost",
+				"BY_WEEK": "By week",
+				"BY_MONTH": "By month",
+				"NO_TIME": "No time logged on this project in this period.",
+				"OPEN_PROJECT": "Open project"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Open project {{ name }}",

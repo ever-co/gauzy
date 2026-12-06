@@ -1390,6 +1390,29 @@
 				"PRINTED_ON": "Напечатано {{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "Подробности бюджета проекта",
+				"VIEW": "Посмотреть подробности",
+				"PREVIOUS_PROJECT": "Предыдущий проект",
+				"NEXT_PROJECT": "Следующий проект",
+				"NO_BUDGET": "Бюджет не задан",
+				"BUDGET_HOURS": "Бюджет в часах",
+				"BUDGET_COST": "Бюджет по стоимости",
+				"TIME_LOGGED": "Учтено: {{ duration }}",
+				"OVER_BUDGET": "Бюджет превышен",
+				"OVER_BUDGET_NOTE": "Бюджет превышен на {{ over }} ({{ percent }}% бюджета)",
+				"USED": "Использовано бюджета",
+				"MEMBERS": "Участники",
+				"BY_MEMBER": "По участникам",
+				"COST_NOTE": "По ставке оплаты каждого участника",
+				"COST": "Стоимость",
+				"BY_WEEK": "По неделям",
+				"BY_MONTH": "По месяцам",
+				"NO_TIME": "За этот период по проекту не учтено время.",
+				"OPEN_PROJECT": "Открыть проект"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Открыть проект {{ name }}",

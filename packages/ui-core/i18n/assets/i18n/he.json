@@ -1386,6 +1386,29 @@
 				"PRINTED_ON": "הודפס ב-{{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "פרטי תקציב הפרויקט",
+				"VIEW": "הצג פרטים",
+				"PREVIOUS_PROJECT": "הפרויקט הקודם",
+				"NEXT_PROJECT": "הפרויקט הבא",
+				"NO_BUDGET": "לא הוגדר תקציב",
+				"BUDGET_HOURS": "תקציב שעות",
+				"BUDGET_COST": "תקציב עלות",
+				"TIME_LOGGED": "{{ duration }} נרשמו",
+				"OVER_BUDGET": "חריגה מהתקציב",
+				"OVER_BUDGET_NOTE": "מעל התקציב ב-{{ over }} ({{ percent }}% מהתקציב)",
+				"USED": "ניצול התקציב",
+				"MEMBERS": "חברים",
+				"BY_MEMBER": "לפי חבר",
+				"COST_NOTE": "לפי תעריף החיוב של כל חבר",
+				"COST": "עלות",
+				"BY_WEEK": "לפי שבוע",
+				"BY_MONTH": "לפי חודש",
+				"NO_TIME": "לא נרשם זמן בפרויקט זה בתקופה זו.",
+				"OPEN_PROJECT": "פתח פרויקט"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Open project {{ name }}",

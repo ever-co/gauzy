@@ -1381,6 +1381,29 @@
 				"PRINTED_ON": "Wydrukowano {{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "Szczegóły budżetu projektu",
+				"VIEW": "Zobacz szczegóły",
+				"PREVIOUS_PROJECT": "Poprzedni projekt",
+				"NEXT_PROJECT": "Następny projekt",
+				"NO_BUDGET": "Nie ustawiono budżetu",
+				"BUDGET_HOURS": "Budżet godzinowy",
+				"BUDGET_COST": "Budżet kosztowy",
+				"TIME_LOGGED": "Zarejestrowano {{ duration }}",
+				"OVER_BUDGET": "Przekroczono budżet",
+				"OVER_BUDGET_NOTE": "Budżet przekroczony o {{ over }} ({{ percent }}% budżetu)",
+				"USED": "Wykorzystany budżet",
+				"MEMBERS": "Członkowie",
+				"BY_MEMBER": "Według członka",
+				"COST_NOTE": "Według stawki rozliczeniowej każdego członka",
+				"COST": "Koszt",
+				"BY_WEEK": "Według tygodnia",
+				"BY_MONTH": "Według miesiąca",
+				"NO_TIME": "W tym okresie nie zarejestrowano czasu w tym projekcie.",
+				"OPEN_PROJECT": "Otwórz projekt"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Otwórz projekt {{ name }}",

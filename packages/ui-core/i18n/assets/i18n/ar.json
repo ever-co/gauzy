@@ -1381,6 +1381,29 @@
 				"PRINTED_ON": "طُبع في {{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "تفاصيل ميزانية المشروع",
+				"VIEW": "عرض التفاصيل",
+				"PREVIOUS_PROJECT": "المشروع السابق",
+				"NEXT_PROJECT": "المشروع التالي",
+				"NO_BUDGET": "لم يتم تحديد ميزانية",
+				"BUDGET_HOURS": "ميزانية بالساعات",
+				"BUDGET_COST": "ميزانية بالتكلفة",
+				"TIME_LOGGED": "{{ duration }} مسجلة",
+				"OVER_BUDGET": "تجاوز الميزانية",
+				"OVER_BUDGET_NOTE": "تجاوز الميزانية بمقدار {{ over }} ({{ percent }}% من الميزانية)",
+				"USED": "المستخدم من الميزانية",
+				"MEMBERS": "الأعضاء",
+				"BY_MEMBER": "حسب العضو",
+				"COST_NOTE": "بسعر الفوترة لكل عضو",
+				"COST": "التكلفة",
+				"BY_WEEK": "حسب الأسبوع",
+				"BY_MONTH": "حسب الشهر",
+				"NO_TIME": "لم يُسجَّل أي وقت على هذا المشروع في هذه الفترة.",
+				"OPEN_PROJECT": "فتح المشروع"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "فتح المشروع {{ name }}",
