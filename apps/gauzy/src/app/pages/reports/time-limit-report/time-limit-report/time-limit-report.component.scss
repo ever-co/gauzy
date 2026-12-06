@@ -30,28 +30,43 @@
 // goes back to `.table-inner-wrapper`'s `space-between`, which spreads it evenly
 // between all five columns rather than pooling several hundred px of emptiness
 // in whichever single column was left flexible.
+// A fixed width that holds an avatar chip with a full name: the column no
+// longer grows to 320px, which left most of it empty beside short names.
 .employee-column {
-	@include report-column(auto, $min: 170px, $max: 320px);
+	@include report-column(200px, $min: 170px);
 }
 
 // The three numeric columns are sized by their HEADERS, not their values: every
 // value is a `00:00:00` about 58px wide, but the labels above them run to
 // "Remaining hours", which at 11px in caps needs ~118px and was wrapping onto a
 // second line and pushing the header row taller than any row under it.
-.limit-column,
 .spent-column {
-	@include report-column(112px);
+	@include report-column(120px);
 }
 
 .remaining-column {
-	@include report-column(128px);
+	@include report-column(136px);
 }
 
-// Was the column that took the remainder, which on a 1274px table made it 640px
-// wide — a bar longer than the four other columns put together, for a value that
-// is a proportion and reads no better for the length.
+// "Limit" is the shortest label, so this column needs only its value's width.
+.limit-column {
+	@include report-column(88px);
+}
+
+// Takes the width the employee and limit columns give up, rather than it
+// pooling as an empty gap before the View button.
 .activity-column {
-	@include report-column(26%, $min: 190px);
+	@include report-column(auto, $min: 190px);
+}
+
+// The bar itself stays short whatever the column's width: it is a scale for the
+// percentage beside it, not the subject of the row. Outranks the shared rule in
+// `report-table.scss` that lets it fill the cell.
+:host ::ng-deep .responsive-table-row.activity-column .responsive-table-content ngx-progress-status.report-progress {
+	.progress-col {
+		flex: 0 1 160px;
+		max-width: 160px;
+	}
 }
 
 // The eye button that opens a line's details: just wide enough for the icon.
@@ -302,6 +317,25 @@ nb-toggle.tool-control {
 
 	&:hover {
 		color: nb-theme(text-basic-color);
+	}
+}
+
+// The View button shows on the row under the pointer only. It stays in the
+// layout while hidden, so nothing shifts when it appears; keyboard focus shows
+// it too, and on touch screens, which have no hover, it is always shown.
+.view-button {
+	opacity: 0;
+	transition: opacity 0.15s ease;
+}
+
+.table-row:hover .view-button,
+.table-row:focus-within .view-button {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.view-button {
+		opacity: 1;
 	}
 }
 
