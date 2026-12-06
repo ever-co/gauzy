@@ -1382,6 +1382,42 @@
 				"PRINTED_ON": "Gedruckt am {{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "Details zum Projektbudget",
+				"VIEW": "Details anzeigen",
+				"PREVIOUS_PROJECT": "Vorheriges Projekt",
+				"NEXT_PROJECT": "Nächstes Projekt",
+				"NO_BUDGET": "Kein Budget festgelegt",
+				"BUDGET_HOURS": "Stundenbudget",
+				"BUDGET_COST": "Kostenbudget",
+				"TIME_LOGGED": "{{ duration }} erfasst",
+				"OVER_BUDGET": "Budget überschritten",
+				"OVER_BUDGET_NOTE": "{{ over }} über dem Budget ({{ percent }}% des Budgets)",
+				"USED": "Budget verbraucht",
+				"MEMBERS": "Mitglieder",
+				"BY_MEMBER": "Nach Mitglied",
+				"COST_NOTE": "Zum im Eintrag gespeicherten Satz, sonst zum Abrechnungssatz des Mitglieds, sonst zum Standardsatz der Organisation",
+				"COST": "Kosten",
+				"BY_WEEK": "Nach Woche",
+				"BY_MONTH": "Nach Monat",
+				"NO_TIME": "In diesem Zeitraum wurde keine Zeit für dieses Projekt erfasst.",
+				"OPEN_PROJECT": "Projekt öffnen"
+			},
+			"FILTERS": {
+				"SEARCH": "Projekte suchen",
+				"BUDGET_TYPE": "Budgettyp",
+				"ALL_TYPES": "Alle Budgettypen",
+				"ANY_USAGE": "Beliebige Budgetnutzung",
+				"NEAR_LIMIT": "{{ percent }}–100% verbraucht",
+				"UNDER_LIMIT": "Unter {{ percent }}% verbraucht",
+				"MEMBER": "Mitglied",
+				"ALL_MEMBERS": "Alle Mitglieder",
+				"CLEAR": "Filter zurücksetzen",
+				"NO_MATCH": "Keine Projekte entsprechen diesen Filtern.",
+				"MEMBERS_FAILED": "Die Mitglieder konnten nicht geladen werden."
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Projekt {{ name }} öffnen",

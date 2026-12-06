@@ -1383,6 +1383,42 @@
 				"PRINTED_ON": "Imprimé le {{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "Détails du budget du projet",
+				"VIEW": "Voir les détails",
+				"PREVIOUS_PROJECT": "Projet précédent",
+				"NEXT_PROJECT": "Projet suivant",
+				"NO_BUDGET": "Aucun budget défini",
+				"BUDGET_HOURS": "Budget en heures",
+				"BUDGET_COST": "Budget en coût",
+				"TIME_LOGGED": "{{ duration }} enregistrées",
+				"OVER_BUDGET": "Budget dépassé",
+				"OVER_BUDGET_NOTE": "Au-dessus du budget de {{ over }} ({{ percent }} % du budget)",
+				"USED": "Budget utilisé",
+				"MEMBERS": "Membres",
+				"BY_MEMBER": "Par membre",
+				"COST_NOTE": "Au taux enregistré sur chaque entrée, sinon au taux de facturation du membre, sinon au taux par défaut de l'organisation",
+				"COST": "Coût",
+				"BY_WEEK": "Par semaine",
+				"BY_MONTH": "Par mois",
+				"NO_TIME": "Aucun temps enregistré sur ce projet pour cette période.",
+				"OPEN_PROJECT": "Ouvrir le projet"
+			},
+			"FILTERS": {
+				"SEARCH": "Rechercher des projets",
+				"BUDGET_TYPE": "Type de budget",
+				"ALL_TYPES": "Tous les types de budget",
+				"ANY_USAGE": "Toute utilisation du budget",
+				"NEAR_LIMIT": "{{ percent }}–100 % utilisé",
+				"UNDER_LIMIT": "Moins de {{ percent }} % utilisé",
+				"MEMBER": "Membre",
+				"ALL_MEMBERS": "Tous les membres",
+				"CLEAR": "Effacer les filtres",
+				"NO_MATCH": "Aucun projet ne correspond à ces filtres.",
+				"MEMBERS_FAILED": "Les membres n'ont pas pu être chargés."
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Ouvrir le projet {{ name }}",
