@@ -13,6 +13,49 @@
 // chip (logo, name, member count) rather than a single line of text.
 @include report-table(48px);
 
+// ── Column labels and rows, at the Documents list's values ──────────────────
+
+// Sentence case at 11px semi-bold in the muted colour, on a 36px header: the
+// labels read as quiet signposts, as they do over the Documents table, rather
+// than as an uppercase band with letter-spacing competing with the figures.
+.columns-header {
+	letter-spacing: normal;
+	text-transform: none;
+
+	.table-inner-wrapper {
+		min-height: 2.25rem;
+	}
+}
+
+// The project chip at the row's own type size: the name at 12px medium, as the
+// Documents table sets a document's name, and a 24px logo. At its own 14px
+// semi-bold the name was the loudest text in the row by two sizes.
+:host ::ng-deep .project-cell ga-project-column-view .single-project-template {
+	.logo-wrapper {
+		min-width: 24px;
+		min-height: 24px;
+		width: 24px;
+		height: 24px;
+	}
+
+	.main-header {
+		font-size: 12px;
+		font-weight: 500;
+		line-height: 16px;
+	}
+
+	.employees-count {
+		line-height: 14px;
+		color: nb-theme(text-hint-color);
+	}
+}
+
+// A row opens its project's details: the pointer says so; the hover fill is the
+// shared table's.
+.table-row--link {
+	cursor: pointer;
+}
+
 // ── Columns ─────────────────────────────────────────────────────────────────
 
 // The name column takes the slack, up to a point. Past its cap the leftover goes
@@ -36,6 +79,33 @@
 // window, and a bar is a proportion, which reads no better for being longer.
 .budget-column {
 	@include report-column(32%, $min: 290px);
+}
+
+// The details button, last. Its column is a fixed 40px pushed to the row's end,
+// so the five columns before it keep the grid they had.
+.actions-column {
+	@include report-column(40px);
+	justify-content: flex-end;
+	margin-inline-start: auto;
+}
+
+// Pulled 12px into the row's 16px gutter, so the icon ends near the row's edge
+// instead of 20px short of it - as on the Weekly / Daily Limits reports.
+.view-button {
+	margin-inline-end: -12px;
+	padding: 3px;
+	color: nb-theme(text-hint-color);
+
+	nb-icon {
+		width: 14px;
+		height: 14px;
+		margin: 0;
+		font-size: 14px;
+	}
+
+	&:hover {
+		color: nb-theme(text-basic-color);
+	}
 }
 
 // ── Cells ───────────────────────────────────────────────────────────────────
@@ -130,5 +200,9 @@
 		text-overflow: ellipsis;
 		overflow: hidden;
 		white-space: nowrap;
+	}
+
+	.actions-column {
+		justify-content: flex-end;
 	}
 }
