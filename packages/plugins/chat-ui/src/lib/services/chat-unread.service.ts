@@ -53,24 +53,31 @@ const NO_ARRIVALS: ChatArrivals = { any: false, audible: false, risen: [] };
  */
 const CHAT_HELD_ARRIVAL_MS = 15_000;
 
-/** A rise set aside, as it stood then: its count and, for a conversation, its read position. */
-interface ChatHeld extends ChatRisen {
-	at: number;
+/** How a conversation or followed thread stands in a read: its unread count, read position and notify level. */
+interface ChatStanding {
 	count: number;
 	position: string;
+	level: ChatNotifyLevelEnum;
 }
 
-/** How a conversation or followed thread stands in a read: its unread count and read position; null when not listed. */
-function standing(item: ChatRisen, states: IChatStates): { count: number; position: string } | null {
+/** A rise set aside, as it stood then. */
+interface ChatHeld extends ChatRisen, ChatStanding {
+	at: number;
+}
+
+/** How a conversation or followed thread (by its conversation's level) stands in a read; null when not listed. */
+function standing(item: ChatRisen, states: IChatStates): ChatStanding | null {
+	const conversation = (states.states ?? []).find((each) => String(each.conversationId) === item.conversationId);
+	const level = conversation?.notifyLevel ?? ChatNotifyLevelEnum.ALL;
 	if (item.threadRootId) {
 		const thread = (states.threads ?? []).find((each) => String(each.rootMessageId) === item.threadRootId);
-		return thread ? { count: thread.unreadReplies ?? 0, position: '' } : null;
+		return thread ? { count: thread.unreadReplies ?? 0, position: '', level } : null;
 	}
-	const state = (states.states ?? []).find((each) => String(each.conversationId) === item.conversationId);
-	return state
+	return conversation
 		? {
-				count: (state.unreadCount ?? 0) + (state.mentionCount ?? 0),
-				position: String(state.lastReadMessageId ?? '')
+				count: (conversation.unreadCount ?? 0) + (conversation.mentionCount ?? 0),
+				position: String(conversation.lastReadMessageId ?? ''),
+				level
 			}
 		: null;
 }
@@ -254,14 +261,19 @@ export class ChatUnreadService {
 					const named = new Set<string>();
 					// What such a read of my own found risen, set aside rather than dropped: a message created there whose
 					// event comes only after the answer (which already held it) makes it an arrival after all, if it still
-					// stands as it did. A rise no message follows ("Undo") stays silent.
+					// stands as it did. A rise no message follows ("Undo"), or only one of mine, stays silent.
 					let held: ChatHeld[] = [];
 					const events$ = this.live.hints$.pipe(
 						filter((hint) => movesBadge(hint)),
 						tap((hint) => {
 							if (hint.name === CHAT_EVENT_NAMES.MEMBER_STATE_CHANGED) mine = true;
 							else other = true;
-							if (hint.name === CHAT_EVENT_NAMES.MESSAGE_CREATED && hint.messageId) {
+							// My own messages name no arrival of mine (they still ask for a read, which counts).
+							if (
+								hint.name === CHAT_EVENT_NAMES.MESSAGE_CREATED &&
+								hint.messageId &&
+								String(hint.authorUserId ?? '') !== String(scope.userId)
+							) {
 								const now = Date.now();
 								created = [
 									...created.filter((item) => now - item.at < CHIME_SAME_ARRIVAL_MS),
@@ -304,7 +316,11 @@ export class ChatUnreadService {
 									...found.risen.map((item) => ({
 										...item,
 										at: now,
-										...(standing(item, states) ?? { count: 0, position: '' })
+										...(standing(item, states) ?? {
+											count: 0,
+											position: '',
+											level: ChatNotifyLevelEnum.ALL
+										})
 									}))
 								];
 								found = NO_ARRIVALS;
@@ -313,10 +329,12 @@ export class ChatUnreadService {
 									a.conversationId === b.conversationId && a.threadRootId === b.threadRootId;
 								const rescued = held.filter((item) => {
 									const stands = standing(item, states);
+									// Still as it was: not read, not lower, and heard as it was (a mute or unmute since is mine).
 									return (
 										!!stands &&
 										stands.position === item.position &&
 										stands.count >= item.count &&
+										stands.level === item.level &&
 										!found.risen.some((risen) => same(risen, item)) &&
 										fresh.some((hint) => hint.at >= item.at && namesArrival(item, hint))
 									);

@@ -261,6 +261,48 @@ describe('ChatUnreadService', () => {
 			expect(sound.received).not.toHaveBeenCalled();
 		});
 
+		it('takes no message of mine for the message an earlier answer held, however late that answer comes', () => {
+			const { service, api, changed$, sound, hints$, incoming } = setUp();
+			api.states.mockReturnValue(of(one(3)));
+			service.start();
+			tick();
+			api.states.mockReturnValue(of(one(0)));
+			changed$.next(); // "Mark all read"
+			api.states.mockReturnValue(of(one(3)));
+			changed$.next(); // its "Undo"
+
+			// A read someone's thread change asked for is under way when I send a message; its answer, from before my
+			// message, comes after.
+			const answer = new Subject<IChatStates>();
+			api.states.mockReturnValue(answer);
+			incoming(CHAT_EVENT_NAMES.THREAD_CHANGED);
+			hints$.next({ ...created('m10'), authorUserId: 'u1' });
+			answer.next(one(3));
+			answer.complete();
+			api.states.mockReturnValue(of(one(0, 'm10')));
+			jest.advanceTimersByTime(CHAT_LIVE_LIST_AUDIT_MS);
+
+			expect(service.arrivals()).toBe(0);
+			expect(sound.received).not.toHaveBeenCalled();
+		});
+
+		it('does not sound a held rise of a conversation muted before its message event came', () => {
+			const { service, api, changed$, sound, hints$ } = setUp();
+			api.states.mockReturnValue(of(one(3)));
+			service.start();
+			tick();
+			api.states.mockReturnValue(of(one(4)));
+			changed$.next(); // my own read, already holding someone's message
+			const muted = { states: [{ ...one(4).states[0], notifyLevel: 'muted' }], threads: [] } as never;
+			api.states.mockReturnValue(of(muted));
+			changed$.next(); // I mute the conversation
+
+			hints$.next(created('m9'));
+			jest.advanceTimersByTime(CHAT_LIVE_LIST_AUDIT_MS);
+
+			expect(sound.received).not.toHaveBeenCalled();
+		});
+
 		it('names a later rise that no new message explains by its counts, not by an earlier message', () => {
 			const { service, api, changed$, sound, hints$ } = setUp();
 			api.states.mockReturnValue(of(one(0)));
