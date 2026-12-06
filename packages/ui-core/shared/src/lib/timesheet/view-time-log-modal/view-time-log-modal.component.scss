@@ -1,128 +1,213 @@
 @use 'gauzy/_gauzy-table' as *;
 @use 'gauzy/_gauzy-dialogs' as *;
 
+// One time log, read-only, with Edit and Delete at the foot. Laid out like the
+// report details dialogs: a summary header, hairline dividers, and labels set
+// above their values instead of trailing colons.
+
+$hairline: 1px solid var(--gauzy-border-default-color);
+
 :host {
-  display: flex;
-  justify-content: center;
+	display: flex;
+	justify-content: center;
+}
 
-  .close-button {
-    position: absolute;
-    top: 3px;
-    right: 5px;
-    z-index: 9;
-  }
+.log-card {
+	width: 360px;
+	// The pane is sized to this card, so the card is what has to give way on a phone.
+	max-width: 90vw;
+	margin: 0;
+	overflow: hidden;
+	border: none;
+	border-radius: var(--border-radius);
+	background-color: var(--gauzy-card-1);
+	box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--gauzy-border-default-color);
+}
 
-  nb-card-header,
-  nb-card-body,
-  nb-card-footer {
-    padding: 1rem;
-  }
+// ── Header ──────────────────────────────────────────────────────────────────
 
-  .description {
-    overflow-wrap: break-word;
-    display: flex;
-    flex-direction: column;
-    flex-direction: flex-start;
+.log-header {
+	display: flex;
+	flex-direction: column;
+	gap: 0.875rem;
+	padding: 1rem 1.25rem;
+	border-bottom: $hairline;
+}
 
-    > .subtitle {
-      font-size: 11px;
-      font-weight: 600;
-      line-height: 13px;
-      letter-spacing: -0.01em;
-      text-align: left;
-      margin-bottom: 10px;
-    }
+.header-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
 
-    // The text under each label (To-do, Notes, Reason).
-    > .value {
-      font-size: 12px;
-      line-height: 15px;
-    }
-  }
+.log-title {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 22px;
+	letter-spacing: -0.01em;
+	color: var(--gauzy-text-color-1);
+}
 
-  nb-alert {
-    font-size: 14px !important;
-    padding: 8px !important;
-    height: 4.5rem !important;
-    line-height: unset !important;
-  }
+.icon-button {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	margin-inline-end: -0.5rem;
+	padding: 0;
+	border: none;
+	border-radius: var(--gauzy-radius-sm);
+	background: transparent;
+	color: var(--gauzy-text-color-2);
+	cursor: pointer;
+	transition: color 0.15s ease, background-color 0.15s ease;
 
-  nb-card {
-    background-color: nb-theme(gauzy-card-1);
-    width: 328px;
-    // The pane is sized to this card now, so the card is what has to give way
-    // on a phone.
-    max-width: 90vw;
-  }
+	nb-icon {
+		font-size: 1.25rem;
+	}
 
-  .title,
-  .subtitle,
-  .date {
-    color: rgba(126, 126, 143, 1);
-  }
-  .date {
-    margin-top: 5%;
-  }
+	&:hover {
+		color: var(--gauzy-text-color-1);
+		background-color: var(--gauzy-card-2);
+	}
 
-  ngx-label {
-    display: flex;
-    position: relative;
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+	}
+}
 
-    ::ng-deep nb-badge {
-      border-radius: 4px;
-      font-size: 12px;
-      font-weight: 600;
-      line-height: 15px;
-      letter-spacing: 0em;
-      text-align: left;
-      padding: 4px 8px;
-    }
-  }
+// The employee on the left, the log's type opposite.
+.log-who {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	min-width: 0;
+}
 
-  .contact {
-    width: fit-content;
-    background: rgba(36, 189, 255, 0.1);
-    border-radius: nb-theme(button-rectangle-border-radius);
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    padding: 5px 14px 5px 5px;
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 15px;
-    letter-spacing: 0em;
-    text-align: left;
+.log-when {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
 
-    gap: 8px;
-    color: nb-theme(text-primary-color);
-    cursor: pointer;
+.log-date {
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--gauzy-text-color-2);
+}
 
-    .initial {
-      color: white;
-      background-color: rgba(126, 126, 143, 1);
-      border-radius: nb-theme(button-rectangle-border-radius);
-      padding: 4px 5px;
-      width: 18px;
-      height: 18px;
-      font-size: 8px;
-      font-weight: 600;
-      line-height: 10px;
-      letter-spacing: 0em;
-      text-align: center;
-    }
-  }
+.log-time {
+	font-size: 13px;
+	line-height: 18px;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-1);
+}
+
+// The length of the log, after its start and end.
+.log-duration {
+	color: var(--gauzy-text-color-2);
+
+	&::before {
+		content: '·';
+		margin: 0 0.375rem;
+	}
+}
+
+.log-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+}
+
+// One size for every badge in the header: the type, the source and the version.
+.log-type,
+.badge-item {
+	display: inline-flex;
+
+	::ng-deep nb-badge {
+		position: static;
+		padding: 3px 8px;
+		border-radius: 4px;
+		font-size: 11px;
+		font-weight: 600;
+		line-height: 14px;
+		letter-spacing: 0;
+	}
+}
+
+// ── Body ────────────────────────────────────────────────────────────────────
+
+.log-body {
+	padding: 1rem 1.25rem;
+}
+
+.log-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	margin: 0;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	min-width: 0;
+}
+
+.field-label {
+	margin: 0;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 14px;
+	color: var(--gauzy-text-color-2);
+}
+
+.field-value {
+	margin: 0;
+	overflow-wrap: break-word;
+	font-size: 13px;
+	line-height: 18px;
+	color: var(--gauzy-text-color-1);
+}
+
+.muted {
+	color: var(--gauzy-text-color-2);
+}
+
+// ── Footer ──────────────────────────────────────────────────────────────────
+
+.log-footer {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	padding: 0.75rem 1.25rem;
+	border-top: $hairline;
+}
+
+nb-alert {
+	margin: 0;
+	font-size: 12px !important;
+	padding: 8px !important;
+	line-height: 16px !important;
 }
 
 .actions {
-  width: fit-content;
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
 }
-.avatar-log {
-  display: flex;
-  justify-content: space-between;
+
+.action nb-icon {
+	font-size: 1rem;
 }
-.row {
-  .source-version {
-    display: flex;
-    gap: 10%;
-  }
+
+.action-delete nb-icon {
+	color: var(--color-danger-default);
 }
