@@ -125,10 +125,21 @@
 	}
 }
 
-// The placeholder the Employees/Teams column renders until that data exists.
-// Muted, so an empty cell reads as empty rather than as a value.
-.employees-column .responsive-table-content {
-	color: nb-theme(text-hint-color);
+// The people group, cut to the column's width; the dash for a project nobody
+// logged time on is muted, so an empty cell reads as empty rather than as a value.
+.employees-column .members-cell {
+	min-width: 0;
+	overflow: hidden;
+
+	ngx-people-list {
+		display: block;
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	.no-members {
+		color: nb-theme(text-hint-color);
+	}
 }
 
 // The column heading, over the amount rather than over the bar beside it — the
