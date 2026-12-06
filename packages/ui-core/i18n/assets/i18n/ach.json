@@ -7360,7 +7360,9 @@
 			"SELECTION": "Selected tasks",
 			"SELECTED": "selected",
 			"SELECTED_ONE": "selected",
-			"CLEAR_SELECTION": "Clear selection"
+			"CLEAR_SELECTION": "Clear selection",
+			"DELETE_COUNT": "{{ count }} tasks",
+			"DELETE_COUNT_ONE": "this task"
 		},
 		"ACTIVITY": "Activity",
 		"ACTIVITY_CAPTION": "Recent changes to the project and its tasks",

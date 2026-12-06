@@ -8361,7 +8361,9 @@
 			"SELECTION": "Zaznaczone zadania",
 			"SELECTED": "zaznaczono",
 			"SELECTED_ONE": "zaznaczono",
-			"CLEAR_SELECTION": "Wyczyść zaznaczenie"
+			"CLEAR_SELECTION": "Wyczyść zaznaczenie",
+			"DELETE_COUNT": "zadania ({{ count }})",
+			"DELETE_COUNT_ONE": "to zadanie"
 		},
 		"ACTIVITY": "Aktywność",
 		"ACTIVITY_CAPTION": "Ostatnie zmiany w projekcie i jego zadaniach",

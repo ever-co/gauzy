@@ -8370,7 +8370,9 @@
 			"SELECTION": "משימות שנבחרו",
 			"SELECTED": "נבחרו",
 			"SELECTED_ONE": "נבחרה",
-			"CLEAR_SELECTION": "ניקוי הבחירה"
+			"CLEAR_SELECTION": "ניקוי הבחירה",
+			"DELETE_COUNT": "{{ count }} משימות",
+			"DELETE_COUNT_ONE": "משימה זו"
 		},
 		"ACTIVITY": "פעילות",
 		"ACTIVITY_CAPTION": "שינויים אחרונים בפרויקט ובמשימותיו",

@@ -3,7 +3,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, merge, Subject, timer } from 'rxjs';
-import { auditTime, catchError, filter, switchMap, takeUntil, tap } from 'rxjs/operators';
+import { auditTime, catchError, filter, map, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { CHAT_EVENT_NAMES, ChatNotifyLevelEnum, IChatStates } from '@gauzy/contracts';
 import { CHAT_BADGE_POLL_MS, CHAT_LIVE_LIST_AUDIT_MS } from '../chat-ui.constants';
 import { badgeText } from '../chat-ui.helpers';
@@ -149,23 +149,41 @@ export class ChatUnreadService {
 					if (!scope) return EMPTY;
 					// What the last read of this scope found; null before its first (what was already waiting is no arrival).
 					let last: IChatStates | null = null;
+					// What asked for the next read: my own state changes (a write of the page, or my member state changing,
+					// from this tab or another) and anything else (a message, a thread, a membership, the timer, a
+					// reconnect). A read asked for by my changes alone finds no arrival: "Undo" of "Mark all read" puts the
+					// unread counts back with the same read positions, and "Mark unread" of a conversation never read leaves
+					// its position unset, and neither is a message that came in.
+					let mine = false;
+					let other = false;
 					const events$ = this.live.hints$.pipe(
 						filter((hint) => movesBadge(hint)),
+						tap((hint) => {
+							if (hint.name === CHAT_EVENT_NAMES.MEMBER_STATE_CHANGED) mine = true;
+							else other = true;
+						}),
 						auditTime(CHAT_LIVE_LIST_AUDIT_MS)
 					);
+					const writes$ = this.api.changed$.pipe(tap(() => (mine = true)));
 					// A plain timer, not `live.ticks`: those stop while the tab is hidden.
 					const ticks$ = timer(CHAT_BADGE_POLL_MS, CHAT_BADGE_POLL_MS);
-					return merge(timer(0), ticks$, this.api.changed$, events$, this.live.catchUp$).pipe(
+					const others$ = merge(timer(0), ticks$, this.live.catchUp$).pipe(tap(() => (other = true)));
+					return merge(others$, writes$, events$).pipe(
 						// A read under way finishes; triggers meanwhile ask for one more after it.
-						coalesceReads(() => this.readStates()),
+						coalesceReads(() => {
+							const mineOnly = mine && !other;
+							mine = other = false;
+							return this.readStates().pipe(map((states) => ({ states, mineOnly })));
+						}),
 						takeUntil(this.refused$),
-						tap((states) => {
-							const found = arrivalsBetween(last, states);
+						tap(({ states, mineOnly }) => {
+							const found = mineOnly ? NO_ARRIVALS : arrivalsBetween(last, states);
 							last = states;
 							// Only while the flash is on: turning it back on then never lights the row for what came in meanwhile.
 							if (found.any && this.preferences.flash()) this.arrivals.update((n) => n + 1);
 							if (found.audible) this.sound.received();
-						})
+						}),
+						map(({ states }) => states)
 					);
 				}),
 				takeUntilDestroyed(this.destroyRef)

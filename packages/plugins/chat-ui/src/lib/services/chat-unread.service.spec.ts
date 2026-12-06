@@ -4,7 +4,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, NEVER, of, Subject, throwError } from 'rxjs';
-import { IChatStates } from '@gauzy/contracts';
+import { CHAT_EVENT_NAMES, IChatStates } from '@gauzy/contracts';
+import { CHAT_LIVE_LIST_AUDIT_MS } from '../chat-ui.constants';
 import { ChatAvailabilityService, ChatScope } from './chat-availability.service';
 import { ChatLiveService } from './chat-live.service';
 import { CHAT_PREFERENCES_STORAGE_KEY, ChatPreferencesService } from './chat-preferences.service';
@@ -28,18 +29,24 @@ describe('ChatUnreadService', () => {
 	function setUp() {
 		const scope$ = new BehaviorSubject<ChatScope | null>({ userId: 'u1', organizationId: 'o1' });
 		const changed$ = new Subject<void>();
+		const hints$ = new Subject<{ name: string }>();
 		const api = { states: jest.fn(() => of(unread(2))), changed$ };
 		const sound = { received: jest.fn() };
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: ChatUiService, useValue: api },
 				{ provide: ChatAvailabilityService, useValue: { scope$ } },
-				{ provide: ChatLiveService, useValue: { hints$: NEVER, catchUp$: NEVER, ticks: () => NEVER } },
+				{ provide: ChatLiveService, useValue: { hints$, catchUp$: NEVER, ticks: () => NEVER } },
 				{ provide: ChatSoundService, useValue: sound },
 				{ provide: TranslateService, useValue: { instant: (_key: string, params: { count: number }) => `Chat: ${params.count} unread` } }
 			]
 		});
-		return { service: TestBed.inject(ChatUnreadService), api, scope$, changed$, sound };
+		/** A chat event that something came in (a message created), read once its burst is over. */
+		const incoming = (name: string = CHAT_EVENT_NAMES.MESSAGE_CREATED) => {
+			hints$.next({ name });
+			jest.advanceTimersByTime(CHAT_LIVE_LIST_AUDIT_MS);
+		};
+		return { service: TestBed.inject(ChatUnreadService), api, scope$, changed$, sound, incoming };
 	}
 
 	it('reads the count once started, again after a write, and starts only once', () => {
@@ -60,7 +67,7 @@ describe('ChatUnreadService', () => {
 	});
 
 	it('counts an arrival each time a read finds more unread messages, not what was already waiting', () => {
-		const { service, api, changed$, scope$ } = setUp();
+		const { service, api, scope$, incoming } = setUp();
 		service.start();
 		tick();
 		// The first read (two unread waiting) is not an arrival.
@@ -68,14 +75,14 @@ describe('ChatUnreadService', () => {
 
 		// A second message in a conversation already unread: the count stays, the arrival counts.
 		api.states.mockReturnValue(of({ states: [{ conversationId: 'c0', unreadCount: 2, mentionCount: 0 }, { conversationId: 'c1', unreadCount: 1, mentionCount: 0 }], threads: [] } as never));
-		changed$.next();
+		incoming();
 		expect(service.count()).toBe(2);
 		expect(service.arrivals()).toBe(1);
 		expect(service.navBadge().flash).toBe(1);
 
 		// Reading them lowers the total: no arrival.
 		api.states.mockReturnValue(of(unread(0)));
-		changed$.next();
+		incoming();
 		expect(service.arrivals()).toBe(1);
 
 		// Another organization: its first read is what was waiting there.
@@ -102,7 +109,7 @@ describe('ChatUnreadService', () => {
 	});
 
 	it('chimes for a new message I want to hear, never for one in a muted conversation or a mentions-only one without a mention', () => {
-		const { service, api, changed$, sound } = setUp();
+		const { service, api, sound, incoming } = setUp();
 		const states = (...list: object[]) => of({ states: list, threads: [] } as never);
 		api.states.mockReturnValue(
 			states(
@@ -123,7 +130,7 @@ describe('ChatUnreadService', () => {
 				{ conversationId: 'muted', notifyLevel: 'muted', unreadCount: 5, mentionCount: 1 }
 			)
 		);
-		changed$.next();
+		incoming();
 		expect(sound.received).not.toHaveBeenCalled();
 		expect(service.arrivals()).toBe(1);
 
@@ -135,7 +142,7 @@ describe('ChatUnreadService', () => {
 				{ conversationId: 'muted', notifyLevel: 'muted', unreadCount: 5, mentionCount: 1 }
 			)
 		);
-		changed$.next();
+		incoming();
 		expect(sound.received).toHaveBeenCalledTimes(1);
 		api.states.mockReturnValue(
 			states(
@@ -144,12 +151,41 @@ describe('ChatUnreadService', () => {
 				{ conversationId: 'muted', notifyLevel: 'muted', unreadCount: 5, mentionCount: 1 }
 			)
 		);
-		changed$.next();
+		incoming();
 		expect(sound.received).toHaveBeenCalledTimes(2);
 	});
 
+	it('finds no arrival in a read that only my own changes asked for (Undo of "Mark all read", "Mark unread" of a conversation never read)', () => {
+		const { service, api, changed$, sound, incoming } = setUp();
+		const one = (unreadCount: number, lastReadMessageId: string | null) =>
+			of({ states: [{ conversationId: 'c0', notifyLevel: 'all', unreadCount, mentionCount: 0, lastReadMessageId }], threads: [] } as never);
+		api.states.mockReturnValue(one(3, 'm1'));
+		service.start();
+		tick();
+
+		// "Mark all read", then its Undo: the counts come back with the same read position.
+		api.states.mockReturnValue(one(0, 'm1'));
+		changed$.next();
+		api.states.mockReturnValue(one(3, 'm1'));
+		changed$.next();
+		// "Mark unread" here or in another tab, with no read position before or after.
+		api.states.mockReturnValue(one(0, null));
+		incoming(CHAT_EVENT_NAMES.MEMBER_STATE_CHANGED);
+		api.states.mockReturnValue(one(4, null));
+		incoming(CHAT_EVENT_NAMES.MEMBER_STATE_CHANGED);
+		expect(service.arrivals()).toBe(0);
+		expect(sound.received).not.toHaveBeenCalled();
+
+		// A message that comes in is still one, and my write right after it adds none.
+		api.states.mockReturnValue(one(5, null));
+		incoming();
+		changed$.next();
+		expect(service.arrivals()).toBe(1);
+		expect(sound.received).toHaveBeenCalledTimes(1);
+	});
+
 	it('hides the counts while they are turned off, and does not flash while the flash is off', () => {
-		const { service, api, changed$ } = setUp();
+		const { service, api, incoming } = setUp();
 		const preferences = TestBed.inject(ChatPreferencesService);
 		service.start();
 		tick();
@@ -162,7 +198,7 @@ describe('ChatUnreadService', () => {
 
 		preferences.set('flash', false);
 		api.states.mockReturnValue(of(unread(3)));
-		changed$.next();
+		incoming();
 		expect(service.arrivals()).toBe(0);
 	});
 

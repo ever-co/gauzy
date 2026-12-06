@@ -248,7 +248,11 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	/** The subtasks whose status is being saved from their rows. */
 	readonly savingSubtasks = new Set<string>();
 
-	readonly canEdit: boolean;
+	/**
+	 * Whether the task may be edited (and archived): the grants the task list's Edit asks for. Follows the permissions,
+	 * which may load after the page is built.
+	 */
+	canEdit = false;
 	/**
 	 * Whether the task may be deleted: the grants the task list's Delete asks for. Follows the permissions, which may
 	 * load after the page is built.
@@ -331,6 +335,13 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 				untilDestroyed(this)
 			)
 			.subscribe((canCreateTasks) => (this.canCreateTasks = canCreateTasks));
+		this.store.userRolePermissions$
+			.pipe(
+				map(() => this.store.hasAnyPermission(PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TASK_EDIT)),
+				distinctUntilChanged(),
+				untilDestroyed(this)
+			)
+			.subscribe((canEdit) => (this.canEdit = canEdit));
 		this.store.userRolePermissions$
 			.pipe(
 				map(() => this.store.hasAnyPermission(PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TASK_DELETE)),

@@ -7,7 +7,7 @@ import { NbIconModule, NbSelectModule } from '@nebular/theme';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { IChatTaskUpdateInput, PermissionsEnum } from '@gauzy/contracts';
 import { Store } from '@gauzy/ui-core/core';
-import { CHAT_TASK_PRIORITIES, ChatTaskStatusChoice, ChatTaskSummary, isTaskOverdue, taskEstimateLabel, taskStatusColor } from '../../chat-tasks';
+import { CHAT_TASK_PRIORITIES, ChatTaskStatusChoice, ChatTaskSummary, isDayOnlyDue, isTaskOverdue, taskDueMoment, taskEstimateLabel, taskStatusColor } from '../../chat-tasks';
 import { CHAT_TASK_LINK } from '../../chat-ui.constants';
 import { apiErrorMessage, ChatPerson } from '../../chat-ui.helpers';
 import { ChatPeople } from '../../services/chat-people.service';
@@ -72,7 +72,7 @@ const MAX_TIMER_MS = 2_147_483_647;
 										[class.overdue]="overdue()"
 										[attr.title]="(overdue() ? 'CHAT.TASKS.OVERDUE' : 'CHAT.TASKS.DUE_DATE') | translate"
 									>
-										<nb-icon icon="calendar-outline"></nb-icon>{{ task.dueDate | date: 'mediumDate' }}
+										<nb-icon icon="calendar-outline"></nb-icon>{{ task.dueDate | date: 'mediumDate' : dueZone(task.dueDate) }}
 									</span>
 								}
 								@if (estimate(); as label) {
@@ -546,11 +546,16 @@ export class TaskCardComponent {
 			const task = this.summary();
 			this.clock();
 			if (!task?.dueDate || task.resolvedAt || task.finished) return;
-			const wait = new Date(task.dueDate).getTime() - Date.now();
+			const wait = taskDueMoment(task.dueDate) - Date.now();
 			if (!Number.isFinite(wait) || wait < 0) return;
 			const timer = setTimeout(() => this.clock.update((tick) => tick + 1), Math.min(wait + 1, MAX_TIMER_MS));
 			onCleanup(() => clearTimeout(timer));
 		});
+	}
+
+	/** The zone a due date is shown in: UTC for a picked day (saved as its midnight UTC), so it shows its own day everywhere. */
+	protected dueZone(dueDate: string | Date | null | undefined): string | undefined {
+		return isDayOnlyDue(dueDate) ? 'UTC' : undefined;
 	}
 
 	protected link(): string {

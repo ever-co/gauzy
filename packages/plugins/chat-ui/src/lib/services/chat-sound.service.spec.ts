@@ -50,6 +50,30 @@ describe('ChatSoundService', () => {
 		expect(played[0].stop).toHaveBeenCalled();
 	});
 
+	it('plays in one tab per browser: only the tab that takes the chime lock', async () => {
+		const { played } = fakeAudio();
+		const n = navigator as unknown as { locks?: unknown };
+		let held = false;
+		n.locks = {
+			request: async (_name: string, _options: unknown, callback: (lock: unknown) => Promise<void>) => {
+				if (held) return callback(null);
+				held = true;
+				await callback({});
+			}
+		};
+		try {
+			jest.useFakeTimers();
+			const sound = create();
+			sound.received(); // takes the lock and plays
+			sound.received(); // another tab's read of the same arrival: the lock is taken
+			await Promise.resolve();
+			expect(played).toHaveLength(2);
+		} finally {
+			jest.useRealTimers();
+			delete n.locks;
+		}
+	});
+
 	it('wakes an audio context the browser put to sleep', () => {
 		const { resume } = fakeAudio('suspended');
 		create().received();

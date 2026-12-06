@@ -1,11 +1,13 @@
 import { ChatConversationKindEnum, ChatTaskReferenceKindEnum, ChatVisibilityEnum, IChatConversationWithState, IChatMessageWithRelations, TaskStatusEnum } from '@gauzy/contracts';
 import {
 	conversationChoices,
+	isDayOnlyDue,
 	isTaskOverdue,
 	plainTaskDescription,
 	sendToChatBody,
 	statusChoicesOf,
 	taskEstimateLabel,
+	taskDueMoment,
 	taskStatusColor,
 	taskSummaryOf,
 	taskTitleFromBody,
@@ -128,6 +130,24 @@ describe('chat tasks', () => {
 		expect(isTaskOverdue({ dueDate: null }, now)).toBe(false);
 		// Finished by its status, though a status change writes no resolved date.
 		expect(isTaskOverdue({ dueDate: '2026-01-15T00:00:00.000Z', resolvedAt: null, finished: true }, now)).toBe(false);
+	});
+
+	it('keeps a task due on a picked day open for all of that day in the reader time zone', () => {
+		const picked = '2026-01-15T00:00:00.000Z';
+		const endOfDay = new Date(2026, 0, 16).getTime(); // the next local midnight after the picked day
+		expect(isDayOnlyDue(picked)).toBe(true);
+		expect(taskDueMoment(picked)).toBe(endOfDay);
+		expect(isTaskOverdue({ dueDate: picked, resolvedAt: null }, new Date(2026, 0, 15, 23, 59).getTime())).toBe(false);
+		expect(isTaskOverdue({ dueDate: picked, resolvedAt: null }, endOfDay)).toBe(true);
+	});
+
+	it('makes a due moment that is not a picked day due at that moment', () => {
+		const moment = '2026-01-15T14:30:00.000Z';
+		expect(isDayOnlyDue(moment)).toBe(false);
+		expect(taskDueMoment(moment)).toBe(Date.parse(moment));
+		expect(isTaskOverdue({ dueDate: moment, resolvedAt: null }, Date.parse(moment) - 1)).toBe(false);
+		expect(isTaskOverdue({ dueDate: moment, resolvedAt: null }, Date.parse(moment))).toBe(true);
+		expect(Number.isNaN(taskDueMoment(null))).toBe(true);
 	});
 
 	it('reads a task as finished by its done status record, or its done, completed or cancelled status', () => {

@@ -48,6 +48,11 @@ const TONES: Record<ChatTone, Note[]> = {
 	]
 };
 
+/** The Web Lock the open tabs of one browser share, so one of them plays a chime. */
+const CHIME_LOCK = 'gauzy-chat-chime';
+/** How long the tab that played holds the lock: past the other tabs' reads of the same arrival (they wait about 1s). */
+const CHIME_LOCK_HOLD_MS = 2000;
+
 /** The browser's audio context constructor, where it has one (the prefixed one in older Safari). */
 function audioContextClass(): typeof AudioContext | null {
 	if (typeof window === 'undefined') return null;
@@ -65,9 +70,25 @@ export class ChatSoundService {
 	private readonly preferences = inject(ChatPreferencesService);
 	private context: AudioContext | null = null;
 
-	/** The chosen sound: a new message came in for me. Nothing while the sounds are turned off. */
+	/**
+	 * The chosen sound: a new message came in for me. Nothing while the sounds are turned off. Every open tab reads the
+	 * same arrivals, so one tab per browser plays it: the one that takes the lock, which it holds a moment so the other
+	 * tabs' reads of the same message find it taken (where the browser has no Web Locks, each tab plays).
+	 */
 	received(): void {
-		if (this.preferences.sound()) this.play(this.preferences.tone());
+		if (!this.preferences.sound()) return;
+		const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+		if (!locks?.request) {
+			this.play(this.preferences.tone());
+			return;
+		}
+		void locks
+			.request(CHIME_LOCK, { ifAvailable: true }, async (lock) => {
+				if (!lock) return;
+				this.play(this.preferences.tone());
+				await new Promise((resolve) => setTimeout(resolve, CHIME_LOCK_HOLD_MS));
+			})
+			.catch(() => undefined);
 	}
 
 	/** A sound on demand (the settings' test, or a sound just picked), whether the sounds are on or off. */

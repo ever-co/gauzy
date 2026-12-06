@@ -28,7 +28,7 @@ import {
 	NbSpinnerModule,
 	NbTooltipModule
 } from '@nebular/theme';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import * as moment from 'moment-timezone';
 import { IPagination, ITask, ITasksStatistics, ITaskStatus, PermissionsEnum } from '@gauzy/contracts';
 import { API_PREFIX, toParams } from '@gauzy/ui-core/common';
@@ -270,7 +270,8 @@ export class ProjectBoardComponent implements OnChanges, OnDestroy {
 		private readonly _changeDetectorRef: ChangeDetectorRef,
 		private readonly _tasksService: TasksService,
 		private readonly _dialogService: NbDialogService,
-		private readonly _router: Router
+		private readonly _router: Router,
+		private readonly _translate: TranslateService
 	) {}
 
 	/** The end of the board, there while pages remain: the next page loads once it nears the view. */
@@ -441,24 +442,43 @@ export class ProjectBoardComponent implements OnChanges, OnDestroy {
 		this._changeDetectorRef.markForCheck();
 	}
 
-	/** Deletes the ticked rows once confirmed, one after another; the board reads again after. */
+	/** Set while the ticked rows are being deleted: the bar's actions wait, and a second Delete does nothing. */
+	public deleting = false;
+
+	/**
+	 * Deletes the ticked rows once confirmed, one after another; the board reads again after. The confirmation says how
+	 * many tasks go, since "Select all" ticks every loaded row and a delete without the trash is for good.
+	 */
 	async deleteSelected(): Promise<void> {
 		this.closeMenus();
 		const cards = this.deletableSelected;
-		if (!this.canDelete || !cards.length) return;
-		const confirmed = await firstValueFrom(this._dialogService.open(DeleteConfirmationComponent).onClose.pipe(first()));
-		if (!confirmed) return;
-		let deletedId: string | null = null;
-		for (const card of cards) {
-			try {
-				await firstValueFrom(this._tasksService.deleteTask(card.id));
-				this._selected.delete(card.id);
-				deletedId ??= card.id;
-			} catch {
-				// The service has shown the error; the rest are still deleted.
+		if (this.deleting || !this.canDelete || !cards.length) return;
+		this.deleting = true;
+		this._changeDetectorRef.markForCheck();
+		try {
+			const recordType =
+				cards.length === 1
+					? this._translate.instant('PROJECT_VIEW.BOARD_LIST.DELETE_COUNT_ONE')
+					: this._translate.instant('PROJECT_VIEW.BOARD_LIST.DELETE_COUNT', { count: cards.length });
+			const confirmed = await firstValueFrom(
+				this._dialogService.open(DeleteConfirmationComponent, { context: { recordType, isRecord: false } }).onClose.pipe(first())
+			);
+			if (!confirmed || this._destroyed) return;
+			let deletedId: string | null = null;
+			for (const card of cards) {
+				try {
+					await firstValueFrom(this._tasksService.deleteTask(card.id));
+					this._selected.delete(card.id);
+					deletedId ??= card.id;
+				} catch {
+					// The service has shown the error; the rest are still deleted.
+				}
 			}
+			if (deletedId && !this._destroyed) this.cardChanged(deletedId);
+		} finally {
+			this.deleting = false;
+			this._changeDetectorRef.markForCheck();
 		}
-		if (deletedId) this.cardChanged(deletedId);
 	}
 
 	/**

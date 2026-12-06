@@ -68,11 +68,34 @@ export function taskEstimateLabel(seconds: number | null | undefined): string | 
 /** The statuses of a task that is no longer worked on (the due reminders' list). */
 export const CHAT_TASK_FINISHED_STATUSES: readonly string[] = [TaskStatusEnum.DONE, TaskStatusEnum.COMPLETED, TaskStatusEnum.CANCELLED];
 
-/** Whether the task is past its due date and not finished or resolved. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether a due date names a day rather than a moment: midnight UTC, the form a picked day is saved in (the core due
+ * reminders' rule, `isDayOnlyDueDate`).
+ */
+export function isDayOnlyDue(dueDate: string | Date | null | undefined): boolean {
+	const at = dueDate ? new Date(dueDate).getTime() : Number.NaN;
+	return Number.isFinite(at) && at % DAY_MS === 0;
+}
+
+/**
+ * The moment a task is due here, in milliseconds (NaN for none): a picked day once that day is over in this browser's
+ * time zone, so a task due "Friday" is open all of Friday; a moment at that moment (the core due reminders' rule,
+ * `taskDueMomentOf`).
+ */
+export function taskDueMoment(dueDate: string | Date | null | undefined): number {
+	const at = dueDate ? new Date(dueDate).getTime() : Number.NaN;
+	if (!Number.isFinite(at) || at % DAY_MS !== 0) return at;
+	const day = new Date(at);
+	return new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + 1).getTime();
+}
+
+/** Whether the task is past its due moment ({@link taskDueMoment}) and not finished or resolved. */
 export function isTaskOverdue(task: Pick<ChatTaskSummary, 'dueDate' | 'resolvedAt' | 'finished'> | null | undefined, now = Date.now()): boolean {
 	if (!task?.dueDate || task.resolvedAt || task.finished) return false;
-	const due = new Date(task.dueDate).getTime();
-	return Number.isFinite(due) && due < now;
+	const due = taskDueMoment(task.dueDate);
+	return Number.isFinite(due) && due <= now;
 }
 
 /** The priorities a card offers when the task has no priority records of its own: the platform's four. */

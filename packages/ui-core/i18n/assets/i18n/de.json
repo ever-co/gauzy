@@ -8358,7 +8358,9 @@
 			"SELECTION": "Ausgewählte Aufgaben",
 			"SELECTED": "ausgewählt",
 			"SELECTED_ONE": "ausgewählt",
-			"CLEAR_SELECTION": "Auswahl aufheben"
+			"CLEAR_SELECTION": "Auswahl aufheben",
+			"DELETE_COUNT": "{{ count }} Aufgaben",
+			"DELETE_COUNT_ONE": "diese Aufgabe"
 		},
 		"ACTIVITY": "Aktivität",
 		"ACTIVITY_CAPTION": "Letzte Änderungen am Projekt und seinen Aufgaben",
