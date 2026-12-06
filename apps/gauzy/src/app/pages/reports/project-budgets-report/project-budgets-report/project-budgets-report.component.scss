@@ -50,6 +50,31 @@
 	}
 }
 
+// The project chip is a link to the project's own page: the chip's colours at
+// rest, its name in the link colour on hover.
+.project-link {
+	display: inline-block;
+	max-width: 100%;
+	min-width: 0;
+	color: inherit;
+	text-decoration: none;
+
+	&:hover,
+	&:focus-visible {
+		text-decoration: none;
+
+		::ng-deep .main-header {
+			color: nb-theme(text-primary-color);
+		}
+	}
+
+	&:focus-visible {
+		outline: 2px solid nb-theme(color-primary-default);
+		outline-offset: 2px;
+		border-radius: 0.25rem;
+	}
+}
+
 // A row opens its project's details: the pointer says so; the hover fill is the
 // shared table's.
 .table-row--link {
