@@ -93,10 +93,20 @@
 												>
 													{{ 'REPORT_PAGE.EMPLOYEES/TEAMS' | translate }}
 												</div>
-												<!-- Was the literal string "No data yet....". The same template already renders an
-													 em dash for a budget type it has no figure for; this column has no data at
-													 all yet, so it says so the same way rather than in prose with four dots. -->
-													<div class="responsive-table-content day-col">—</div>
+												<!-- Who logged time on the project in the range, most time first: the first with
+													 their name, the next three as avatars, the rest as +N. An em dash once the
+													 read has answered with nobody, or failed; blank while it is running. -->
+												<div class="responsive-table-content day-col members-cell">
+													@if (membersOf(project).length) {
+														<ngx-people-list
+															[people]="membersOf(project)"
+															[maxNames]="1"
+															[maxAvatars]="3"
+														></ngx-people-list>
+													} @else if (membersLoaded) {
+														<span class="no-members">—</span>
+													}
+												</div>
 											</div>
 											<div class="responsive-table-row spent-column">
 												<div class="responsive-table-header">
