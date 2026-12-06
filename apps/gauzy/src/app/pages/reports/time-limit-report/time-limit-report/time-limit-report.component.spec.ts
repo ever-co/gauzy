@@ -100,4 +100,109 @@ describe('TimeLimitReportComponent', () => {
 		);
 		error.mockRestore();
 	});
+
+	describe('sections', () => {
+		/** A line for an employee with a two-hour limit, unless another is given. */
+		const line = (name: string, duration: number, durationPercentage: number, limit = 7200) =>
+			({
+				employee: { id: name, user: { name } } as IEmployee,
+				duration,
+				durationPercentage,
+				limit
+			}) as ITimeLimitRow;
+
+		const EMPLOYEES = [
+			line('Ann', 3600, 50),
+			line('Bob', 5760, 80), // exactly at the warning threshold
+			line('Cid', 7920, 110), // 12 minutes over the limit
+			line('Dee', 28800, 0, 0), // no limit set
+			line('Eve', 5750, 79.86) // just under the warning threshold
+		];
+
+		const readSections = async (periods = [{ date: '2026-11-01', employees: EMPLOYEES }]) => {
+			jest.spyOn(TestBed.inject(TimesheetService), 'getTimeLimit').mockResolvedValue(periods as never);
+			await readReport();
+		};
+		const names = (index = 0) => component.sections[index].lines.map((l) => l.row.employee.user.name);
+		const byName = (name: string) => component.sections[0].lines.find((l) => l.row.employee.user.name === name);
+
+		it('colours the bar amber from 80% of the limit and red past it', async () => {
+			await readSections();
+			expect(byName('Ann').status).toBe('success');
+			expect(byName('Eve').status).toBe('success');
+			expect(byName('Bob').status).toBe('warning');
+			expect(byName('Cid').status).toBe('danger');
+			expect(byName('Dee').status).toBe('success');
+		});
+
+		it('counts overtime only against a limit, and shows no time left without one', async () => {
+			await readSections();
+			expect(byName('Cid').overtime).toBe(720);
+			expect(byName('Cid').remaining).toBe(-720);
+			expect(byName('Dee').overtime).toBe(0);
+			expect(byName('Dee').remaining).toBe(0);
+		});
+
+		it('totals each section and counts who is over the limit', async () => {
+			await readSections();
+			const [section] = component.sections;
+			expect(section.total).toBe(5);
+			expect(section.spent).toBe(3600 + 5760 + 7920 + 28800 + 5750);
+			expect(section.limit).toBe(7200 * 4);
+			expect(section.overCount).toBe(1);
+		});
+
+		it('keeps only employees past their limit with the filter on, leaving out those with no limit', async () => {
+			await readSections();
+			component.setOverLimitOnly(true);
+			expect(names()).toEqual(['Cid']);
+			expect(component.sections[0].total).toBe(5);
+
+			component.setOverLimitOnly(false);
+			expect(names()).toEqual(['Ann', 'Bob', 'Cid', 'Dee', 'Eve']);
+		});
+
+		it('sorts by a column ascending, then descending on the next click', async () => {
+			await readSections();
+
+			component.sortBy('remaining');
+			expect(names()).toEqual(['Cid', 'Dee', 'Bob', 'Eve', 'Ann']);
+			component.sortBy('remaining');
+			expect(names()).toEqual(['Ann', 'Eve', 'Bob', 'Dee', 'Cid']);
+
+			component.sortBy('employee');
+			expect(component.sortDirection).toBe('asc');
+			expect(names()).toEqual(['Ann', 'Bob', 'Cid', 'Dee', 'Eve']);
+			component.sortBy('employee');
+			expect(names()).toEqual(['Eve', 'Dee', 'Cid', 'Bob', 'Ann']);
+		});
+
+		it('closes every section when one is open, and opens them all when none is', async () => {
+			await readSections([
+				{ date: '2026-11-01', employees: EMPLOYEES },
+				{ date: '2026-11-02', employees: EMPLOYEES }
+			]);
+			component.toggleDay('2026-11-01');
+			expect(component.anyExpanded).toBe(true);
+
+			component.toggleAll();
+			expect(component.isCollapsed('2026-11-01')).toBe(true);
+			expect(component.isCollapsed('2026-11-02')).toBe(true);
+			expect(component.anyExpanded).toBe(false);
+
+			component.toggleAll();
+			expect(component.isCollapsed('2026-11-01')).toBe(false);
+			expect(component.isCollapsed('2026-11-02')).toBe(false);
+		});
+
+		it('gives a weekly section its last day, and a daily one none', async () => {
+			component.duration = 'week';
+			await readSections();
+			expect(component.sections[0].endDate).toBe('2026-11-07');
+
+			component.duration = 'day';
+			component.setOverLimitOnly(false);
+			expect(component.sections[0].endDate).toBeNull();
+		});
+	});
 });

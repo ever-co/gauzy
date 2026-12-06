@@ -309,7 +309,10 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 		const overtime = limit > 0 ? Math.max(duration - limit, 0) : 0;
 		const status = overtime > 0 || used > 100 ? 'danger' : used >= 80 ? 'warning' : 'success';
 
-		return { row, used, remaining: limit - duration, overtime, status };
+		// Without a limit there is no time left to count down, and it must not sort as if it were over
+		const remaining = limit > 0 ? limit - duration : 0;
+
+		return { row, used, remaining, overtime, status };
 	}
 
 	/** The lines in the chosen order; the report's own order when no column is chosen. */
