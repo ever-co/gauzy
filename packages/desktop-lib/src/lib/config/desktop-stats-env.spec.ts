@@ -2,9 +2,13 @@ import { applyDesktopStatsEnv, desktopStatsEnv } from './desktop-stats-env';
 
 describe('desktopStatsEnv', () => {
 	it('always declares a desktop installation and its release', () => {
-		expect(desktopStatsEnv({}, '111.48.2')).toEqual({ EVER_INSTALL_SOURCE: 'desktop', GAUZY_APP_VERSION: '111.48.2' });
+		expect(desktopStatsEnv({}, '111.48.2')).toEqual({
+			EVER_INSTALL_SOURCE: 'desktop',
+			GAUZY_APP_VERSION: '111.48.2',
+			EVER_CONNECT_ENABLED: 'true'
+		});
 		expect(desktopStatsEnv({ EVER_INSTALL_SOURCE: 'self-hosted' }, '1.2.3')['EVER_INSTALL_SOURCE']).toBe('desktop');
-		expect(desktopStatsEnv(null, '')).toEqual({ EVER_INSTALL_SOURCE: 'desktop' });
+		expect(desktopStatsEnv(null, '')).toEqual({ EVER_INSTALL_SOURCE: 'desktop', EVER_CONNECT_ENABLED: 'true' });
 	});
 
 	it.each([
@@ -25,7 +29,12 @@ describe('desktopStatsEnv', () => {
 	it('removes a switch the user cleared, so an earlier false does not stay (in-process restart)', () => {
 		const env: Record<string, string | undefined> = { EVER_STATS_ENABLED: 'false', OTHER: 'x' };
 		applyDesktopStatsEnv(env, { EVER_STATS_ENABLED: '' }, '1.0.0');
-		expect(env).toEqual({ OTHER: 'x', EVER_INSTALL_SOURCE: 'desktop', GAUZY_APP_VERSION: '1.0.0' });
+		expect(env).toEqual({
+			OTHER: 'x',
+			EVER_INSTALL_SOURCE: 'desktop',
+			GAUZY_APP_VERSION: '1.0.0',
+			EVER_CONNECT_ENABLED: 'true'
+		});
 		// A switch the settings do not mention at all is left as the launch environment set it.
 		const launched: Record<string, string | undefined> = { EVER_STATS_ENABLED: 'false' };
 		applyDesktopStatsEnv(launched, {}, '1.0.0');
@@ -37,5 +46,43 @@ describe('desktopStatsEnv', () => {
 	it('leaves an empty switch to the default', () => {
 		expect(desktopStatsEnv({ EVER_STATS_ENABLED: '  ' }, '1.0.0')).not.toHaveProperty('EVER_STATS_ENABLED');
 		expect(desktopStatsEnv({}, '1.0.0')).not.toHaveProperty('EVER_STATS_ENABLED');
+	});
+
+	describe('the Ever Platform connection', () => {
+		// The setup wizard offers "Connect to Ever Platform" to the person who installs a server of their
+		// own, and connecting starts under Integrations > Ever Platform: the API must load the module.
+		// Loaded and not connected it sends nothing (ever-connect-request.db.spec.ts pins that).
+		it('is loaded by default, so "Connect after setup" leads somewhere', () => {
+			expect(desktopStatsEnv({}, '1.0.0')['EVER_CONNECT_ENABLED']).toBe('true');
+			expect(desktopStatsEnv(null, '1.0.0')['EVER_CONNECT_ENABLED']).toBe('true');
+			expect(desktopStatsEnv({ EVER_CONNECT_ENABLED: '  ' }, '1.0.0')['EVER_CONNECT_ENABLED']).toBe('true');
+		});
+
+		it.each([
+			['false', 'false'],
+			[' Off ', 'false'],
+			['no', 'false'],
+			['0', 'false'],
+			['DISABLED', 'false'],
+			['true', 'true'],
+			['on', 'true'],
+			['1', 'true'],
+			['later', 'later']
+		])('takes "%s" typed in the settings as "%s"', (typed, sent) => {
+			expect(desktopStatsEnv({ EVER_CONNECT_ENABLED: typed }, '1.0.0')['EVER_CONNECT_ENABLED']).toBe(sent);
+		});
+
+		it('is switched off by the settings over the default, and back on when the setting is cleared', () => {
+			const env: Record<string, string | undefined> = {};
+			applyDesktopStatsEnv(env, { EVER_CONNECT_ENABLED: 'false' }, '1.0.0');
+			expect(env['EVER_CONNECT_ENABLED']).toBe('false');
+			applyDesktopStatsEnv(env, { EVER_CONNECT_ENABLED: '' }, '1.0.0');
+			expect(env['EVER_CONNECT_ENABLED']).toBe('true');
+		});
+
+		it('leaves the statistics switch alone', () => {
+			expect(desktopStatsEnv({ EVER_CONNECT_ENABLED: 'false' }, '1.0.0')).not.toHaveProperty('EVER_STATS_ENABLED');
+			expect(desktopStatsEnv({ EVER_STATS_ENABLED: 'false' }, '1.0.0')['EVER_CONNECT_ENABLED']).toBe('true');
+		});
 	});
 });

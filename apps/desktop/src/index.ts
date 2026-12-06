@@ -426,8 +426,9 @@ async function startServer(setupConfig: DesktopSetupConfig, restart = false) {
 		setEnvAdditional();
 
 		// The integrated server reports its anonymous usage statistics as a desktop installation of
-		// this release (after the additional settings, so they cannot change it), and the statistics
-		// switch typed in the settings is normalised.
+		// this release (after the additional settings, so they cannot change it), the statistics
+		// switch typed in the settings is normalised, and the Ever Platform connection is loaded unless
+		// the settings switch it off (the setup wizard's "Connect after setup" leads to it).
 		applyDesktopStatsEnv(process.env, LocalStore.getAdditionalConfig(), app.getVersion());
 
 		try {

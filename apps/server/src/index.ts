@@ -433,7 +433,9 @@ const getEnvApi = () => {
 		...desktopSeedCredentialsToEnv(DesktopSignInNotices.provisionSeedCredentials(), process.env),
 		...addsConfig,
 		// The embedded server reports its anonymous usage statistics as a desktop installation of
-		// this release, and the statistics switch typed in the settings is normalised.
+		// this release, the statistics switch typed in the settings is normalised, and the Ever Platform
+		// connection is loaded unless the settings switch it off (the setup wizard's "Connect after
+		// setup" leads to it).
 		...desktopStatsEnv(addsConfig, app.getVersion()),
 		...desktopSecretsToEnv(secret)
 	};
