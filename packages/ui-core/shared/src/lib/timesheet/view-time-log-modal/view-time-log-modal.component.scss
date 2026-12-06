@@ -21,7 +21,8 @@ $hairline: 1px solid var(--gauzy-border-default-color);
 	border: none;
 	border-radius: var(--border-radius);
 	background-color: var(--gauzy-card-1);
-	box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--gauzy-border-default-color);
+	// The theme's card elevation, as every other dialog card has, with the hairline edge.
+	box-shadow: var(--card-shadow), inset 0 0 0 1px var(--gauzy-border-default-color);
 }
 
 // ── Header ──────────────────────────────────────────────────────────────────
@@ -88,6 +89,33 @@ $hairline: 1px solid var(--gauzy-border-default-color);
 	justify-content: space-between;
 	gap: 0.75rem;
 	min-width: 0;
+
+	// A long name gives way to the badge: the avatar shrinks below its name's
+	// width and the name ends in an ellipsis, its full text kept in the title.
+	ngx-avatar {
+		flex: 1 1 auto;
+		min-width: 0;
+
+		::ng-deep {
+			.avatar-wrapper,
+			.inner-wrapper,
+			.names-wrapper {
+				min-width: 0;
+				max-width: 100%;
+			}
+
+			.link-text {
+				display: block;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+		}
+	}
+
+	.log-type {
+		flex: 0 0 auto;
+	}
 }
 
 .log-when {
@@ -133,7 +161,7 @@ $hairline: 1px solid var(--gauzy-border-default-color);
 	::ng-deep nb-badge {
 		position: static;
 		padding: 3px 8px;
-		border-radius: 4px;
+		border-radius: var(--gauzy-radius-sm);
 		font-size: 11px;
 		font-weight: 600;
 		line-height: 14px;
