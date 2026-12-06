@@ -1403,6 +1403,18 @@
 				"BY_MONTH": "Nach Monat",
 				"NO_TIME": "In diesem Zeitraum wurde keine Zeit für dieses Projekt erfasst.",
 				"OPEN_PROJECT": "Projekt öffnen"
+			},
+			"FILTERS": {
+				"SEARCH": "Projekte suchen",
+				"BUDGET_TYPE": "Budgettyp",
+				"ALL_TYPES": "Alle Budgettypen",
+				"ANY_USAGE": "Beliebige Budgetnutzung",
+				"NEAR_LIMIT": "{{ percent }}% oder mehr verbraucht",
+				"UNDER_LIMIT": "Unter {{ percent }}% verbraucht",
+				"MEMBER": "Mitglied",
+				"ALL_MEMBERS": "Alle Mitglieder",
+				"CLEAR": "Filter zurücksetzen",
+				"NO_MATCH": "Keine Projekte entsprechen diesen Filtern."
 			}
 		},
 		"MANUAL_TIME": {

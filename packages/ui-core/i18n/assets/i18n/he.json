@@ -1407,6 +1407,18 @@
 				"BY_MONTH": "לפי חודש",
 				"NO_TIME": "לא נרשם זמן בפרויקט זה בתקופה זו.",
 				"OPEN_PROJECT": "פתח פרויקט"
+			},
+			"FILTERS": {
+				"SEARCH": "חיפוש פרויקטים",
+				"BUDGET_TYPE": "סוג תקציב",
+				"ALL_TYPES": "כל סוגי התקציב",
+				"ANY_USAGE": "כל ניצול תקציב",
+				"NEAR_LIMIT": "נוצלו {{ percent }}% ומעלה",
+				"UNDER_LIMIT": "נוצלו פחות מ-{{ percent }}%",
+				"MEMBER": "חבר",
+				"ALL_MEMBERS": "כל החברים",
+				"CLEAR": "נקה מסננים",
+				"NO_MATCH": "אין פרויקטים התואמים למסננים אלה."
 			}
 		},
 		"MANUAL_TIME": {

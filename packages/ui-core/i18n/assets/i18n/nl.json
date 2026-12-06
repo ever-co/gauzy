@@ -1403,6 +1403,18 @@
 				"BY_MONTH": "Per maand",
 				"NO_TIME": "Geen tijd geregistreerd op dit project in deze periode.",
 				"OPEN_PROJECT": "Project openen"
+			},
+			"FILTERS": {
+				"SEARCH": "Projecten zoeken",
+				"BUDGET_TYPE": "Budgettype",
+				"ALL_TYPES": "Alle budgettypen",
+				"ANY_USAGE": "Elk budgetgebruik",
+				"NEAR_LIMIT": "{{ percent }}% of meer gebruikt",
+				"UNDER_LIMIT": "Minder dan {{ percent }}% gebruikt",
+				"MEMBER": "Lid",
+				"ALL_MEMBERS": "Alle leden",
+				"CLEAR": "Filters wissen",
+				"NO_MATCH": "Geen projecten komen overeen met deze filters."
 			}
 		},
 		"MANUAL_TIME": {

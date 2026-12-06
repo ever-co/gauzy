@@ -1436,6 +1436,18 @@
 				"BY_MONTH": "按月",
 				"NO_TIME": "此期间该项目没有记录时间。",
 				"OPEN_PROJECT": "打开项目"
+			},
+			"FILTERS": {
+				"SEARCH": "搜索项目",
+				"BUDGET_TYPE": "预算类型",
+				"ALL_TYPES": "所有预算类型",
+				"ANY_USAGE": "任意预算使用",
+				"NEAR_LIMIT": "已使用 {{ percent }}% 或以上",
+				"UNDER_LIMIT": "已使用不足 {{ percent }}%",
+				"MEMBER": "成员",
+				"ALL_MEMBERS": "所有成员",
+				"CLEAR": "清除筛选",
+				"NO_MATCH": "没有符合这些筛选条件的项目。"
 			}
 		},
 		"MANUAL_TIME": {

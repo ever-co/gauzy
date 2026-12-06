@@ -1292,6 +1292,18 @@
 				"BY_MONTH": "By month",
 				"NO_TIME": "No time logged on this project in this period.",
 				"OPEN_PROJECT": "Open project"
+			},
+			"FILTERS": {
+				"SEARCH": "Search projects",
+				"BUDGET_TYPE": "Budget type",
+				"ALL_TYPES": "All budget types",
+				"ANY_USAGE": "Any budget use",
+				"NEAR_LIMIT": "{{ percent }}% or more used",
+				"UNDER_LIMIT": "Under {{ percent }}% used",
+				"MEMBER": "Member",
+				"ALL_MEMBERS": "All members",
+				"CLEAR": "Clear filters",
+				"NO_MATCH": "No projects match these filters."
 			}
 		},
 		"MANUAL_TIME": {
