@@ -8412,7 +8412,9 @@
 			"SELECTION": "Tâches sélectionnées",
 			"SELECTED": "sélectionnées",
 			"SELECTED_ONE": "sélectionnée",
-			"CLEAR_SELECTION": "Effacer la sélection"
+			"CLEAR_SELECTION": "Effacer la sélection",
+			"DELETE_COUNT": "{{ count }} tâches",
+			"DELETE_COUNT_ONE": "cette tâche"
 		},
 		"ACTIVITY": "Activité",
 		"ACTIVITY_CAPTION": "Changements récents du projet et de ses tâches",

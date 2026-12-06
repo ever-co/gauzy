@@ -544,7 +544,7 @@
 		<button
 			type="button"
 			class="board-list-bulk-action"
-			[disabled]="board.loading"
+			[disabled]="board.loading || deleting"
 			[nbPopover]="bulkStatus"
 			nbPopoverPlacement="top"
 			nbPopoverTrigger="click"
@@ -555,7 +555,7 @@
 		</button>
 		}
 		@if (canDelete && deletableSelected.length) {
-		<button type="button" class="board-list-bulk-action is-danger" (click)="deleteSelected()">
+		<button type="button" class="board-list-bulk-action is-danger" [disabled]="deleting" (click)="deleteSelected()">
 			<nb-icon icon="trash-2-outline" aria-hidden="true"></nb-icon>
 			{{ 'BUTTONS.DELETE' | translate }}
 		</button>

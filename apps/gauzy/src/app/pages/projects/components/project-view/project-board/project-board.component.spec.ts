@@ -2,7 +2,8 @@ import { ChangeDetectorRef, SimpleChange } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { NbDialogService } from '@nebular/theme';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { TranslateService } from '@ngx-translate/core';
+import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { ITask } from '@gauzy/contracts';
 import { Store, TasksService, TimesheetStatisticsService, ToastrService } from '@gauzy/ui-core/core';
 import { ProjectBoardComponent } from './project-board.component';
@@ -57,7 +58,8 @@ describe('ProjectBoardComponent', () => {
 			{ markForCheck: jest.fn() } as unknown as ChangeDetectorRef,
 			{} as unknown as TasksService,
 			{} as unknown as NbDialogService,
-			{} as unknown as Router
+			{} as unknown as Router,
+			{ instant: (key: string, params?: { count: number }) => (params ? `${key}:${params.count}` : key) } as unknown as TranslateService
 		);
 		Object.assign(component, { parentId: PARENT_ID, organizationId: ORGANIZATION, tenantId: TENANT, ...inputs });
 		component.ngOnChanges({ parentId: new SimpleChange(undefined, PARENT_ID, true) });
@@ -285,6 +287,38 @@ describe('ProjectBoardComponent', () => {
 			// The parent's own row is never deleted: sub-1 failed, sub-2 went.
 			expect(deleteTask.mock.calls.map(([id]) => id)).toEqual(['sub-1', 'sub-2']);
 			expect(changed).toHaveBeenCalledWith('sub-2');
+		});
+	});
+
+	describe('deleting the ticked rows, counted', () => {
+		it('says how many tasks go, and deletes them once however often Delete is pressed', async () => {
+			const component = await board();
+			const deleteTask = jest.fn(() => of(undefined));
+			const close$ = new Subject<boolean>();
+			const open = jest.fn(() => ({ onClose: close$ }));
+			Object.assign(component as any, { _tasksService: { deleteTask }, _dialogService: { open } });
+			component.selectAll(true);
+
+			const first = component.deleteSelected();
+			await component.deleteSelected(); // pressed again while the confirmation is open
+			expect(open).toHaveBeenCalledTimes(1);
+			expect((open.mock.calls[0] as unknown[])[1]).toEqual({ context: { recordType: 'PROJECT_VIEW.BOARD_LIST.DELETE_COUNT:2', isRecord: false } });
+			expect(component.deleting).toBe(true);
+
+			close$.next(true);
+			await first;
+			expect(deleteTask).toHaveBeenCalledTimes(2);
+			expect(component.deleting).toBe(false);
+		});
+
+		it('deletes nothing when the confirmation is refused, and lets Delete be pressed again', async () => {
+			const component = await board();
+			const deleteTask = jest.fn(() => of(undefined));
+			Object.assign(component as any, { _tasksService: { deleteTask }, _dialogService: { open: () => ({ onClose: of(false) }) } });
+			component.selectAll(true);
+			await component.deleteSelected();
+			expect(deleteTask).not.toHaveBeenCalled();
+			expect(component.deleting).toBe(false);
 		});
 	});
 

@@ -9736,7 +9736,9 @@
 			"SELECTION": "已选任务",
 			"SELECTED": "已选",
 			"SELECTED_ONE": "已选",
-			"CLEAR_SELECTION": "清除选择"
+			"CLEAR_SELECTION": "清除选择",
+			"DELETE_COUNT": "{{ count }} 个任务",
+			"DELETE_COUNT_ONE": "此任务"
 		},
 		"ACTIVITY": "动态",
 		"ACTIVITY_CAPTION": "项目及其任务的最新变更",

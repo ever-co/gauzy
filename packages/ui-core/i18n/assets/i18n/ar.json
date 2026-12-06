@@ -8407,7 +8407,9 @@
 			"SELECTION": "المهام المحددة",
 			"SELECTED": "محدد",
 			"SELECTED_ONE": "محدد",
-			"CLEAR_SELECTION": "إلغاء التحديد"
+			"CLEAR_SELECTION": "إلغاء التحديد",
+			"DELETE_COUNT": "{{ count }} من المهام",
+			"DELETE_COUNT_ONE": "هذه المهمة"
 		},
 		"ACTIVITY": "النشاط",
 		"ACTIVITY_CAPTION": "أحدث التغييرات على المشروع ومهامه",

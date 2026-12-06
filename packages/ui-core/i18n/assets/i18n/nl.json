@@ -8415,7 +8415,9 @@
 			"SELECTION": "Geselecteerde taken",
 			"SELECTED": "geselecteerd",
 			"SELECTED_ONE": "geselecteerd",
-			"CLEAR_SELECTION": "Selectie wissen"
+			"CLEAR_SELECTION": "Selectie wissen",
+			"DELETE_COUNT": "{{ count }} taken",
+			"DELETE_COUNT_ONE": "deze taak"
 		},
 		"ACTIVITY": "Activiteit",
 		"ACTIVITY_CAPTION": "Recente wijzigingen aan het project en zijn taken",

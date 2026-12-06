@@ -8431,7 +8431,9 @@
 			"SELECTION": "Выбранные задачи",
 			"SELECTED": "выбрано",
 			"SELECTED_ONE": "выбрана",
-			"CLEAR_SELECTION": "Снять выделение"
+			"CLEAR_SELECTION": "Снять выделение",
+			"DELETE_COUNT": "задачи ({{ count }})",
+			"DELETE_COUNT_ONE": "эту задачу"
 		},
 		"ACTIVITY": "Активность",
 		"ACTIVITY_CAPTION": "Последние изменения проекта и его задач",

@@ -9740,7 +9740,9 @@
 			"SELECTION": "Tarefas selecionadas",
 			"SELECTED": "selecionadas",
 			"SELECTED_ONE": "selecionada",
-			"CLEAR_SELECTION": "Limpar seleção"
+			"CLEAR_SELECTION": "Limpar seleção",
+			"DELETE_COUNT": "{{ count }} tarefas",
+			"DELETE_COUNT_ONE": "esta tarefa"
 		},
 		"ACTIVITY": "Atividade",
 		"ACTIVITY_CAPTION": "Mudanças recentes no projeto e em suas tarefas",

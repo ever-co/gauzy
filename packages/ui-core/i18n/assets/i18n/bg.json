@@ -8458,7 +8458,9 @@
 			"SELECTION": "Избрани задачи",
 			"SELECTED": "избрани",
 			"SELECTED_ONE": "избрана",
-			"CLEAR_SELECTION": "Изчисти избора"
+			"CLEAR_SELECTION": "Изчисти избора",
+			"DELETE_COUNT": "{{ count }} задачи",
+			"DELETE_COUNT_ONE": "тази задача"
 		},
 		"ACTIVITY": "Активност",
 		"ACTIVITY_CAPTION": "Последни промени по проекта и задачите му",

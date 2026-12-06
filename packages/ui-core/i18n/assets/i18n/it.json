@@ -8415,7 +8415,9 @@
 			"SELECTION": "Attività selezionate",
 			"SELECTED": "selezionate",
 			"SELECTED_ONE": "selezionata",
-			"CLEAR_SELECTION": "Cancella selezione"
+			"CLEAR_SELECTION": "Cancella selezione",
+			"DELETE_COUNT": "{{ count }} attività",
+			"DELETE_COUNT_ONE": "questa attività"
 		},
 		"ACTIVITY": "Attività",
 		"ACTIVITY_CAPTION": "Modifiche recenti al progetto e alle sue attività",
