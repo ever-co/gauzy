@@ -297,6 +297,11 @@ input {
 
 // The optional "Connect to Ever Platform" card of the last step: the look of the wizard's other cards
 // (same radius and shadow), and two buttons of the same weight.
+//
+// Its text uses the body text colour, never the theme's hint colour: in the desktop's light theme the
+// hint colour (#8f9bb3) gives 2.5:1 on the card and on the wizard's background (measured in a built Gauzy
+// Desktop), below the 4.5:1 that 12-14 px text needs, and on the two buttons it made both answers look
+// disabled.
 .connect-card {
   padding: 16px 20px;
   border-radius: $border-radius;
@@ -318,7 +323,7 @@ input {
 .connect-card-optional {
   font-size: 12px;
   font-weight: 400;
-  color: var(--text-hint-color);
+  color: var(--text-basic-color);
 }
 
 .connect-card-lead {
@@ -339,6 +344,12 @@ input {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  // Nebular's basic outline buttons write in the hint colour in every state: both buttons get the body
+  // text colour instead (12.4:1 in the light theme), still the same outline, size and weight.
+  --button-outline-basic-text-color: var(--text-basic-color);
+  --button-outline-basic-hover-text-color: var(--text-basic-color);
+  --button-outline-basic-focus-text-color: var(--text-basic-color);
+  --button-outline-basic-active-text-color: var(--text-basic-color);
 
   button {
     min-width: 112px;
@@ -348,6 +359,6 @@ input {
 .connect-card-later {
   margin: 0;
   font-size: 12px;
-  color: var(--text-hint-color);
+  color: var(--text-basic-color);
   text-align: start;
 }
