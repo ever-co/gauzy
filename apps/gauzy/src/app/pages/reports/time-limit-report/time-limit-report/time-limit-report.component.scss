@@ -88,13 +88,23 @@
 
 // ── Sticky headers ──────────────────────────────────────────────────────────
 //
-// Past the widest screen a row can overflow at, the card has nothing to scroll
-// sideways, so it clips instead: `clip` keeps the radius but, unlike `auto` or
-// `hidden`, does not make the card a scroll box of its own. The date bar and
-// the column labels can then hold to the top of `.report-container` while the
-// rows of a long section scroll under them. Below this width they scroll away
-// with their rows, as before, so the sideways scroll above still works.
-@media only screen and (min-width: $break-xxl + 1) {
+// Once the card is wider than its row, it has nothing to scroll sideways, so it
+// clips instead: `clip` keeps the radius but, unlike `auto` or `hidden`, does
+// not make the card a scroll box of its own. The date bar and the column labels
+// can then hold to the top of `.report-container` while the rows of a long
+// section scroll under them. While the card is narrower than its row they
+// scroll away with their rows, as before, so the sideways scroll above still
+// reaches the View button.
+//
+// Measured on the container, not the screen: the sidebar and the chat panel
+// both take width from the page, so no screen width says how wide the card is.
+// A row needs 866px: 774 of columns, 5 × 12 of gaps and 2 × 16 of gutter; 900
+// leaves room for the container's 8px of padding and the card's edge.
+.report-container {
+	container: limit-report / inline-size;
+}
+
+@container limit-report (min-width: 900px) {
 	:host .card {
 		overflow: clip;
 	}
@@ -110,7 +120,7 @@
 		position: sticky;
 		top: 40px;
 		z-index: 1;
-		background-color: nb-theme(gauzy-card-1);
+		background-color: var(--gauzy-card-1);
 	}
 }
 
@@ -138,13 +148,13 @@
 	min-height: 2rem;
 	padding: 3px 1rem;
 	border: 0;
-	border-radius: nb-theme(gauzy-radius-sm);
-	background-color: nb-theme(gauzy-card-1);
+	border-radius: var(--gauzy-radius-sm);
+	background-color: var(--gauzy-card-1);
 	box-shadow: inset 0 0 0 1px var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
-	color: nb-theme(select-outline-basic-text-color);
-	font-size: nb-theme(gauzy-table-header-font-size);
+	color: var(--select-outline-basic-text-color);
+	font-size: var(--gauzy-table-header-font-size);
 	font-weight: 400;
-	line-height: nb-theme(gauzy-table-header-line-height);
+	line-height: var(--gauzy-table-header-line-height);
 	white-space: nowrap;
 }
 
@@ -179,7 +189,7 @@ nb-toggle.tool-control {
 	cursor: pointer;
 
 	&:focus-visible {
-		outline: 2px solid nb-theme(color-primary-default);
+		outline: 2px solid var(--color-primary-default);
 		outline-offset: 2px;
 	}
 }
@@ -233,11 +243,11 @@ nb-toggle.tool-control {
 
 	&:hover,
 	&.active {
-		color: nb-theme(text-basic-color);
+		color: var(--text-basic-color);
 	}
 
 	&:focus-visible {
-		outline: 2px solid nb-theme(color-primary-default);
+		outline: 2px solid var(--color-primary-default);
 		outline-offset: 2px;
 		border-radius: 2px;
 	}
@@ -245,7 +255,7 @@ nb-toggle.tool-control {
 
 // Time past the limit, in place of a remaining time of zero.
 .overtime {
-	color: nb-theme(color-danger-default);
+	color: var(--color-danger-default);
 }
 
 // The date header is the button that opens and closes its section: the date
@@ -266,7 +276,7 @@ nb-toggle.tool-control {
 	cursor: pointer;
 
 	&:focus-visible {
-		outline: 2px solid nb-theme(color-primary-default);
+		outline: 2px solid var(--color-primary-default);
 		outline-offset: 2px;
 		border-radius: 2px;
 	}
@@ -280,11 +290,11 @@ nb-toggle.tool-control {
 }
 
 .group-summary {
-	color: nb-theme(text-hint-color);
+	color: var(--text-hint-color);
 }
 
 .group-over {
-	color: nb-theme(color-danger-default);
+	color: var(--color-danger-default);
 }
 
 .group-chevron {
@@ -293,7 +303,7 @@ nb-toggle.tool-control {
 	width: 16px;
 	height: 16px;
 	font-size: 16px;
-	color: nb-theme(text-hint-color);
+	color: var(--text-hint-color);
 	transition: transform 0.15s ease;
 
 	.collapsed & {
@@ -376,5 +386,34 @@ nb-toggle.tool-control {
 
 	.actions-column {
 		justify-content: flex-end;
+	}
+
+	// The stacked rows label every figure themselves, so `report.scss` hides the
+	// column header here. Its sort labels are kept, as one strip above the rows,
+	// so the lines can still be ordered and reversed on a narrow screen.
+	.columns-header {
+		display: block;
+
+		.table-inner-wrapper {
+			flex-direction: row;
+			flex-wrap: wrap;
+			gap: 6px 16px;
+			min-height: 0;
+			padding: 10px 16px;
+		}
+
+		.responsive-table-row {
+			flex: 0 0 auto;
+			width: auto !important;
+			min-width: 0 !important;
+			max-width: none !important;
+			margin: 0;
+			padding: 0;
+			border: 0;
+		}
+
+		.actions-column {
+			display: none;
+		}
 	}
 }
