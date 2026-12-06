@@ -56,6 +56,127 @@
 	cursor: pointer;
 }
 
+// ── Filters ─────────────────────────────────────────────────────────────────
+
+// This page's filters, projected into the shared filters bar on Time Zone's
+// line, as the Manual Time report does with its own. The bar's own
+// `.single-filter-wrapper` rule is scoped to the filters component and never
+// reaches projected content, so the same box is given here: the timezone
+// pill's 2rem height and its 5px below.
+$filter-control-height: 2rem;
+
+.filters .single-filter-wrapper {
+	display: flex;
+	align-items: center;
+	height: $filter-control-height;
+	margin-bottom: 5px;
+	padding-right: 0 !important;
+}
+
+.search-filter {
+	width: 13rem;
+}
+
+.filter-search {
+	position: relative;
+	display: block;
+	width: 100%;
+
+	nb-icon {
+		position: absolute;
+		inset-inline-start: 0.5rem;
+		top: 50%;
+		transform: translateY(-50%);
+		font-size: 0.875rem;
+		color: nb-theme(text-hint-color);
+		pointer-events: none;
+	}
+
+	// The theme's input padding and minimum height made the field taller than
+	// the selects and the timezone pill beside it: pinned to their 2rem, the
+	// text centred by its line height rather than by padding.
+	input[nbInput] {
+		box-sizing: border-box;
+		width: 100%;
+		max-width: none;
+		height: $filter-control-height !important;
+		min-height: $filter-control-height !important;
+		max-height: $filter-control-height;
+		padding-block: 0 !important;
+		padding-inline-start: 1.875rem;
+		line-height: calc(#{$filter-control-height} - 2px);
+		font-size: var(--gauzy-table-header-font-size);
+	}
+}
+
+.select-filter {
+	width: 10rem;
+
+	nb-select {
+		width: 100%;
+		max-width: none;
+	}
+
+	// The same 2rem as the search and the timezone pill, whatever the theme's
+	// select padding adds up to.
+	::ng-deep .select-button {
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		height: $filter-control-height !important;
+		min-height: $filter-control-height !important;
+		padding-block: 0 !important;
+		font-size: var(--gauzy-table-header-font-size);
+	}
+}
+
+// A quiet text action after the filters, as on the Manual Time report: the
+// placeholder's type and colour at rest, the field surface on hover.
+.reset-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	height: $filter-control-height;
+	padding: 0 0.75rem;
+	border: none;
+	border-radius: nb-theme(button-rectangle-border-radius);
+	background: transparent;
+	font-size: var(--gauzy-table-header-font-size);
+	font-weight: 500;
+	line-height: 1;
+	color: nb-theme(text-hint-color);
+	white-space: nowrap;
+	cursor: pointer;
+	transition: color 0.15s ease, background-color 0.15s ease;
+
+	nb-icon {
+		width: 1rem;
+		height: 1rem;
+		font-size: 1rem;
+	}
+
+	&:hover {
+		color: nb-theme(text-basic-color);
+		background-color: nb-theme(gauzy-card-1);
+	}
+
+	&:focus-visible {
+		outline: 2px solid nb-theme(color-primary-default);
+		outline-offset: 2px;
+	}
+}
+
+// Nothing passes the filters: said once, with the way back beside it.
+.no-match {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 1.5rem 0;
+	font-size: 0.8125rem;
+	color: nb-theme(text-hint-color);
+}
+
 // ── Columns ─────────────────────────────────────────────────────────────────
 
 // The name column takes the slack, up to a point. Past its cap the leftover goes
