@@ -54,9 +54,10 @@ export function approvedLinks(document) {
 	});
 }
 
-/** The paths of a parsed ui-routes.json. */
+/** The paths of a parsed ui-routes.json. Throws when it has no list of routes: a malformed list excuses nothing. */
 export function routePaths(document) {
-	return new Set((document?.routes ?? []).map((route) => route.path).filter(text));
+	if (!Array.isArray(document?.routes)) throw new Error('ui-routes.json: `routes` must be an array');
+	return new Set(document.routes.map((route) => route?.path).filter(text));
 }
 
 /** Whether a route is a link's: listed, or the prefix itself or a route below it. */

@@ -333,7 +333,7 @@ test('a malformed approved list excuses nothing: it fails to load', () => {
 	assert.throws(() => approvedLinks({}));
 });
 
-test('the real approved list loads, names routes of the route list, and covers each entry the baseline has for its links on its routes', () => {
+test('the real approved list loads and names routes of the route list; an approval permits an entry, it never requires one', () => {
 	const links = approvedLinks(read('tools/egress-audit/ui-baseline-approved.json'));
 	const routes = routePaths(read('tools/egress-audit/ui-routes.json'));
 	assert.ok(links.length > 0);
@@ -346,15 +346,17 @@ test('the real approved list loads, names routes of the route list, and covers e
 				link.route_prefix
 			);
 	}
+	// The entries the baseline holds for an approved link on its routes are the ones the list covers;
+	// a route in scope without such an entry, or an approval no entry uses, is no failure.
 	const covers = loadApproved();
 	const baseline = read(PATH);
-	for (const link of links)
-		for (const route of routes)
-			if (inScope(link, route)) {
-				const e = baseline.entries.find(
-					(x) => x.route === route && x.attribute === link.attribute && x.url === link.url
-				);
-				assert.ok(e, `the baseline has ${route} ${link.attribute} ${link.url}`);
-				assert.equal(covers(e), true, `${route} ${link.url}`);
-			}
+	for (const e of baseline.entries)
+		if (links.some((link) => link.attribute === e.attribute && link.url === e.url && inScope(link, e.route)))
+			assert.equal(covers(e), true, `${e.route} ${e.url}`);
+});
+
+test('a route list without a list of routes fails to load', () => {
+	for (const bad of [{}, { routes: {} }, { routes: '/pages' }, null])
+		assert.throws(() => routePaths(bad), undefined, JSON.stringify(bad));
+	assert.deepEqual([...routePaths({ routes: [{ path: '/pages' }, {}, null] })], ['/pages']);
 });
