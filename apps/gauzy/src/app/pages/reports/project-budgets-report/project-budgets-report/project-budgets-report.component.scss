@@ -301,6 +301,23 @@ $filter-control-height: 2rem;
 	.no-members {
 		color: nb-theme(text-hint-color);
 	}
+
+	// The members could not be read: a quiet retry where they would be.
+	.members-retry {
+		padding: 3px;
+		color: nb-theme(text-hint-color);
+
+		nb-icon {
+			width: 14px;
+			height: 14px;
+			margin: 0;
+			font-size: 14px;
+		}
+
+		&:hover {
+			color: nb-theme(text-basic-color);
+		}
+	}
 }
 
 // The column heading, over the amount rather than over the bar beside it — the

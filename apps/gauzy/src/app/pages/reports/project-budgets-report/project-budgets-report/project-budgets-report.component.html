@@ -114,8 +114,16 @@
 			>
 				@if (projects?.length > 0) {
 					@if (visibleProjects.length === 0) {
-						<!-- A member filter waits for the members' read before it can say nobody matches -->
-						@if (membersLoaded || !memberFilter) {
+						<!-- A member filter waits for the members' read before it can say nobody matches, and cannot say
+						     anything when that read failed: it offers to read them again instead. -->
+						@if (memberFilter && membersFailed) {
+							<div class="no-match" role="status">
+								<span>{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.MEMBERS_FAILED' | translate }}</span>
+								<button type="button" nbButton ghost size="small" status="primary" (click)="retryMembers()">
+									{{ 'BUTTONS.RETRY' | translate }}
+								</button>
+							</div>
+						} @else if (membersLoaded || !memberFilter) {
 							<div class="no-match">
 								<span>{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.NO_MATCH' | translate }}</span>
 								<button type="button" nbButton ghost size="small" status="primary" (click)="clearFilters()">
@@ -193,6 +201,24 @@
 																[maxNames]="1"
 																[maxAvatars]="3"
 															></ngx-people-list>
+														} @else if (membersFailed) {
+															<button
+																type="button"
+																nbButton
+																ghost
+																size="tiny"
+																status="basic"
+																class="members-retry"
+																[nbTooltip]="
+																	('REPORT_PAGE.PROJECT_BUDGET.FILTERS.MEMBERS_FAILED' | translate) +
+																	' ' +
+																	('BUTTONS.RETRY' | translate)
+																"
+																[attr.aria-label]="'BUTTONS.RETRY' | translate"
+																(click)="$event.stopPropagation(); retryMembers()"
+															>
+																<nb-icon icon="refresh-outline"></nb-icon>
+															</button>
 														} @else if (membersLoaded) {
 															<span class="no-members">—</span>
 														}

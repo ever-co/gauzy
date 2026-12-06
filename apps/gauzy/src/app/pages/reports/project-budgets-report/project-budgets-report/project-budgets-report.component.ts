@@ -45,6 +45,11 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 	public membersByProject = new Map<string, IEmployee[]>();
 	/** The members' read for the rows on screen has answered, or failed: an empty cell then means nobody. */
 	public membersLoaded = false;
+	/**
+	 * The members' read failed. Not the same as nobody: the column and the Member filter then offer to read them again
+	 * rather than show every project as having no one.
+	 */
+	public membersFailed = false;
 	private readonly noMembers: IEmployee[] = [];
 	/** Everyone who logged time on a project in the report, by name: the Member filter's choices. */
 	public memberOptions: IEmployee[] = [];
@@ -172,6 +177,7 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 		this.membersByProject = new Map();
 		this.memberOptions = [];
 		this.membersLoaded = false;
+		this.membersFailed = false;
 		this.visibleProjects = [];
 		this.loading = true;
 
@@ -279,6 +285,15 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 		return [...members.values()].sort((a, b) => this.memberName(a).localeCompare(this.memberName(b)));
 	}
 
+	/** Reads the members of the rows on screen again, after that read failed. */
+	retryMembers(): void {
+		const shown = this.shown;
+		if (!shown || !this.membersFailed) {
+			return;
+		}
+		void this.loadMembers(this.reportTicket, shown.request, shown.rows);
+	}
+
 	/**
 	 * The people who logged time on a row's project in the range.
 	 *
@@ -302,10 +317,12 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 		rows: IProjectBudgetLimitReport[]
 	): Promise<void> {
 		const projectIds = rows.map((row) => row.project?.id).filter(Boolean);
+		this.membersFailed = false;
 		if (!projectIds.length) {
 			this.membersLoaded = true;
 			return;
 		}
+		this.membersLoaded = false;
 
 		const { organizationId, tenantId, startDate, endDate, timeZone, employeeIds } = request;
 		const logsRequest: IGetTimeLogInput = {
@@ -328,8 +345,12 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 			this.applyFilters();
 		} catch (error) {
 			if (ticket === this.reportTicket) {
-				// The column stays empty; the figures beside it are unaffected
+				// Said as a failure with a retry, not as projects nobody worked on; the figures beside it are unaffected
 				console.error('Error while retrieving the project budget members:', error);
+				this.membersByProject = new Map();
+				this.memberOptions = [];
+				this.membersFailed = true;
+				this.applyFilters();
 			}
 		} finally {
 			if (ticket === this.reportTicket) {
