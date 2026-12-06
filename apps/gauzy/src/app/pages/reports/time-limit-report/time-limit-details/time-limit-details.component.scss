@@ -1,0 +1,912 @@
+@use 'gauzy/_gauzy-overrides' as *;
+
+// The details of one line of the Weekly / Daily Limits report, in the same
+// vocabulary as the Manual Time details dialog: a summary strip, then hairline
+// panels with a title and plain bars.
+
+$hairline: 1px solid var(--gauzy-border-default-color);
+
+// The time-by-type colours: the theme's validated chart series, each named in
+// text beside its swatch as that palette's note requires.
+$type-colors: (
+	tracked: var(--gauzy-chart-profit),
+	manual: var(--gauzy-chart-bonus),
+	idle: var(--gauzy-chart-expenses),
+	resumed: var(--gauzy-chart-revenue)
+);
+
+:host {
+	display: block;
+	width: 42rem;
+	max-width: calc(100vw - 2rem);
+}
+
+.details {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	max-height: calc(100vh - 3rem);
+	overflow: hidden;
+	border: none;
+	border-radius: var(--border-radius);
+	background-color: var(--gauzy-card-1);
+	box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--gauzy-border-default-color);
+}
+
+// ── Header ──────────────────────────────────────────────────────────────────
+
+.details-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 1.125rem 1.25rem 1rem;
+	border-bottom: $hairline;
+}
+
+.header-main {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	min-width: 0;
+}
+
+.details-title {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 22px;
+	letter-spacing: -0.01em;
+	color: var(--gauzy-text-color-1);
+}
+
+.header-meta {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	min-width: 0;
+	font-size: 12px;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.header-avatar {
+	min-width: 0;
+}
+
+.meta-separator {
+	width: 3px;
+	height: 3px;
+	border-radius: 50%;
+	background-color: var(--gauzy-text-color-2);
+	opacity: 0.6;
+}
+
+.header-date {
+	white-space: nowrap;
+}
+
+// The arrows either side of the employee and of the date: step through the
+// report without closing.
+.stepper {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-width: 0;
+}
+
+.step-button {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 1.375rem;
+	height: 1.375rem;
+	padding: 0;
+	border: none;
+	border-radius: var(--gauzy-radius-sm);
+	background: transparent;
+	color: var(--gauzy-text-color-2);
+	cursor: pointer;
+	transition: color 0.15s ease, background-color 0.15s ease;
+
+	nb-icon {
+		width: 14px;
+		height: 14px;
+		font-size: 14px;
+	}
+
+	&:hover:not(:disabled) {
+		color: var(--gauzy-text-color-1);
+		background-color: var(--gauzy-card-2);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 1px;
+	}
+
+	&:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+}
+
+.icon-button {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: none;
+	border-radius: var(--gauzy-radius-sm);
+	background: transparent;
+	color: var(--gauzy-text-color-2);
+	cursor: pointer;
+	transition: color 0.15s ease, background-color 0.15s ease;
+
+	nb-icon {
+		font-size: 1.25rem;
+	}
+
+	&:hover {
+		color: var(--gauzy-text-color-1);
+		background-color: var(--gauzy-card-2);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+	}
+}
+
+// ── Body ────────────────────────────────────────────────────────────────────
+
+.details-body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 1rem;
+	min-height: 0;
+	padding: 1.25rem;
+	overflow-x: hidden;
+	overflow-y: auto;
+	background-color: var(--gauzy-card-2);
+
+	> * {
+		flex: 0 0 auto;
+		min-width: 0;
+	}
+}
+
+// ── Summary strip ───────────────────────────────────────────────────────────
+
+.summary {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	overflow: hidden;
+	border-radius: var(--gauzy-radius-sm);
+	background-color: var(--gauzy-card-1);
+	box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color);
+}
+
+.summary-cell {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 0.25rem;
+	min-width: 0;
+	padding: 0.75rem 1rem;
+	box-shadow: -1px 0 0 0 var(--gauzy-border-default-color);
+}
+
+.summary-label {
+	font-size: 11px;
+	font-weight: 400;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.summary-value {
+	display: inline-flex;
+	align-items: center;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 18px;
+	color: var(--gauzy-text-color-1);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+
+	&--hero {
+		font-size: 13px;
+		font-weight: 600;
+		letter-spacing: -0.01em;
+	}
+
+	&--over {
+		color: var(--color-danger-default);
+	}
+}
+
+.summary-compare {
+	display: block;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-size: 11px;
+	line-height: 14px;
+	color: var(--gauzy-text-color-2);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+// Over the limit, in one plain line: the icon carries the colour, the words
+// stay in the text colour.
+.over-note {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--gauzy-text-color-1);
+
+	nb-icon {
+		flex: 0 0 auto;
+		width: 14px;
+		height: 14px;
+		font-size: 14px;
+		color: var(--color-danger-default);
+	}
+}
+
+.summary-share {
+	margin-inline-start: 0.375rem;
+	font-size: 11px;
+	font-weight: 400;
+	color: var(--gauzy-text-color-2);
+}
+
+// The limit used, under the four figures it sums up: the same 8px track as
+// every other bar in the dialog.
+.summary-usage {
+	grid-column: 1 / -1;
+	padding: 0 1rem 0.875rem;
+
+	.bar-track {
+		display: block;
+	}
+}
+
+// ── Panels ──────────────────────────────────────────────────────────────────
+
+.breakdown {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	min-height: 4rem;
+}
+
+.panel {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	padding: 1rem;
+	border-radius: var(--gauzy-radius-sm);
+	background-color: var(--gauzy-card-1);
+	box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color);
+}
+
+.panel-heading {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.panel-title {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-1);
+}
+
+.panel-caption {
+	margin: 0;
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.panel-empty {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.panel-note {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	margin: 0;
+	padding: 0.75rem 1rem;
+	border-radius: var(--gauzy-radius-sm);
+	background-color: var(--gauzy-card-1);
+	box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color);
+	font-size: 12px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+
+	nb-icon {
+		width: 0.875rem;
+		height: 0.875rem;
+		font-size: 0.875rem;
+	}
+}
+
+// ── Bars (days and projects) ────────────────────────────────────────────────
+
+.bars {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.bar-row {
+	display: grid;
+	grid-template-columns: 8rem minmax(0, 1fr) 6.5rem;
+	align-items: center;
+	gap: 0.75rem;
+	font-size: 12px;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-1);
+
+	&--wide {
+		grid-template-columns: 11rem minmax(0, 1fr) 6.5rem;
+	}
+
+	// The busiest day of the period.
+	&--top .bar-label,
+	&--top .bar-value {
+		font-weight: 600;
+	}
+
+	// A day off has no bar at all, not the 4px floor.
+	&--empty .bar-fill {
+		display: none;
+	}
+
+	&--empty {
+		.bar-label,
+		.bar-value {
+			color: var(--gauzy-text-color-2);
+		}
+	}
+}
+
+.bar-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+// The project chip's second line is a member count the logs are not read
+// with (it always says 0 here), and in English only: one line, the name.
+.bar-label ::ng-deep ga-project-column-view .employees-count {
+	display: none;
+}
+
+// Every bar in the dialog is the report table's: a 4px pill on the same track
+// colour, so the dialog reads as a closer look at the row, not a new chart.
+.bar-track {
+	position: relative;
+	height: 4px;
+	overflow: hidden;
+	border-radius: 999px;
+	background-color: nb-theme(border-basic-color-4);
+}
+
+.bar-fill {
+	display: block;
+	height: 100%;
+	min-width: 4px;
+	border-radius: 999px;
+	background-color: var(--color-primary-default);
+
+	&--usage {
+		background-color: var(--color-success-default);
+	}
+
+	&--over {
+		background-color: var(--color-danger-default);
+	}
+}
+
+.bar-value {
+	font-size: 11px;
+	display: flex;
+	align-items: baseline;
+	justify-content: flex-end;
+	gap: 0.375rem;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.bar-share {
+	min-width: 2.25rem;
+	text-align: end;
+	font-size: 10px;
+	color: var(--gauzy-text-color-2);
+}
+
+// ── Time by type: a row per type, its bar in the type's colour ─────────────
+
+.type-label {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+}
+
+.swatch {
+	display: inline-block;
+	flex: 0 0 auto;
+	width: 0.625rem;
+	height: 0.625rem;
+	border-radius: 2px;
+}
+
+@each $type, $color in $type-colors {
+	.bar-fill--#{$type},
+	.swatch--#{$type} {
+		background-color: $color;
+	}
+}
+
+// ── Timeline: a 24-hour strip per day, one mark per time log ────────────────
+
+.timeline {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+}
+
+.timeline-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.timeline--days .timeline-row {
+	grid-template-columns: 8rem minmax(0, 1fr);
+}
+
+.timeline-date {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 11px;
+	color: var(--gauzy-text-color-2);
+}
+
+.timeline-track {
+	position: relative;
+	height: 1rem;
+	border-radius: 3px;
+	background-color: var(--gauzy-card-2);
+}
+
+.timeline--days .timeline-track {
+	height: 0.75rem;
+}
+
+// Recessive hour lines at 06, 12 and 18: a reading aid, not data.
+.timeline-grid {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 1px;
+	background-color: var(--gauzy-chart-grid);
+}
+
+.timeline-segment {
+	position: absolute;
+	top: 2px;
+	bottom: 2px;
+	min-width: 2px;
+	border-radius: 2px;
+	cursor: default;
+	transition: filter 0.15s ease;
+
+	&:hover {
+		filter: brightness(1.15);
+	}
+
+	// A break: on the strip, but hatched and grey - it is not worked time.
+	&--break {
+		background: repeating-linear-gradient(135deg, var(--gauzy-text-color-2) 0 2px, transparent 2px 5px);
+		opacity: 0.6;
+	}
+}
+
+@each $type, $color in $type-colors {
+	.timeline-segment--#{$type} {
+		background-color: $color;
+	}
+}
+
+.timeline-axis {
+	position: relative;
+	height: 0.875rem;
+}
+
+.timeline-tick {
+	position: absolute;
+	top: 0;
+	transform: translateX(-50%);
+	font-size: 10px;
+	line-height: 0.875rem;
+	color: var(--gauzy-chart-label);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+
+	&:first-child {
+		transform: none;
+	}
+
+	&:last-child {
+		transform: translateX(-100%);
+	}
+}
+
+// ── Lists (tasks and time entries) ──────────────────────────────────────────
+
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.list-row {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.5rem 0;
+	border-top: $hairline;
+
+	&:first-child {
+		padding-top: 0;
+		border-top: none;
+	}
+}
+
+.list-name {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.list-title {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-1);
+}
+
+.list-sub {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.list-value {
+	flex: 0 0 auto;
+	min-width: 4.5rem;
+	text-align: end;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-1);
+}
+
+// A time entry opens in the time log dialog: a click anywhere on the row, or its own button (the entry's time).
+.entry-row {
+	margin: 0 -0.5rem;
+	padding-inline: 0.5rem;
+	border-radius: var(--gauzy-radius-sm);
+	cursor: pointer;
+	transition: background-color 0.15s ease;
+
+	&:hover {
+		background-color: var(--gauzy-card-2);
+	}
+
+	&:first-child {
+		padding-top: 0.5rem;
+	}
+}
+
+// The entry's own control: a native button, styled as the time it shows.
+.entry-open {
+	padding: 0;
+	border: 0;
+	border-radius: var(--gauzy-radius-sm);
+	background: none;
+	font-family: inherit;
+	text-align: start;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+	}
+}
+
+// The headline figures could not be read again after an entry changed.
+.row-note {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
+}
+
+.list-note {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 11px;
+	line-height: 1rem;
+	font-style: italic;
+	color: var(--gauzy-text-color-2);
+}
+
+.entry-activity {
+	flex: 0 0 2.5rem;
+	text-align: end;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-2);
+
+	&--low {
+		font-weight: 600;
+		color: var(--color-warning-default);
+	}
+}
+
+.entry-time {
+	display: flex;
+	flex: 0 0 8.5rem;
+	flex-direction: column;
+	font-size: 11px;
+	line-height: 1.25rem;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-1);
+	white-space: nowrap;
+}
+
+.entry-date {
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.entry-type {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 11px;
+	color: var(--gauzy-text-color-2);
+	white-space: nowrap;
+}
+
+// A project or task that opens its own page: the value at rest, an underlined
+// link in the primary colour on hover and focus - no surface, no icon.
+.entity-link {
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	transition: color 0.15s ease;
+
+	&:hover,
+	&:focus-visible {
+		color: var(--color-primary-default);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+		border-radius: 2px;
+	}
+
+	// The project chip draws its own name; it takes the hover treatment too.
+	&:hover ::ng-deep ga-project-column-view .main-header {
+		color: var(--color-primary-default);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+}
+
+.bar-label .entity-link {
+	display: block;
+	&:hover {
+		text-decoration: none;
+	}
+}
+
+.muted {
+	color: var(--gauzy-text-color-2);
+}
+
+// ── Footer ──────────────────────────────────────────────────────────────────
+
+.details-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.75rem 1.25rem;
+	border-top: $hairline;
+	background-color: var(--gauzy-card-1);
+}
+
+// Where to go next: the employee's timesheet and screenshots for the period.
+.footer-links {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 1rem;
+	min-width: 0;
+}
+
+.footer-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--gauzy-text-color-2);
+	max-width: 100%;
+	text-decoration: none;
+	white-space: nowrap;
+
+	nb-icon {
+		flex: 0 0 auto;
+		width: 14px;
+		height: 14px;
+		font-size: 14px;
+	}
+
+	&:hover,
+	&:focus-visible {
+		color: var(--color-primary-default);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+}
+
+.footer-link-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+// A secondary action: kept as small as it can be while staying readable.
+// Scoped under the footer so it outranks the theme's own button size rules.
+.footer-actions [nbButton].pdf-button {
+	padding: 0 0.25rem;
+	font-size: 8px;
+	font-weight: 500;
+	line-height: 12px;
+	text-transform: none;
+
+	nb-icon {
+		width: 10px;
+		height: 10px;
+		margin-inline-end: 0.125rem;
+		font-size: 10px;
+	}
+}
+
+.footer-actions {
+	display: flex;
+	flex: 0 0 auto;
+	gap: 0.5rem;
+
+	nb-icon {
+		margin-inline-end: 0.25rem;
+	}
+}
+
+// ── Narrow ──────────────────────────────────────────────────────────────────
+
+@media (max-width: 40rem) {
+	.summary {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.header-meta {
+		flex-wrap: wrap;
+	}
+
+	.timeline--days .timeline-row {
+		grid-template-columns: 5.5rem minmax(0, 1fr);
+	}
+
+	// An entry's type and activity go to a second line under it, rather than away.
+	.entry-row {
+		flex-wrap: wrap;
+
+		&::after {
+			content: '';
+			order: 1;
+			flex-basis: 100%;
+		}
+
+		.list-name {
+			flex-basis: 0;
+		}
+	}
+
+	.entry-type,
+	.entry-activity {
+		order: 2;
+	}
+
+	.entry-activity {
+		flex-basis: auto;
+	}
+
+	.details-footer {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.footer-actions {
+		justify-content: flex-end;
+	}
+
+	.entry-time {
+		flex-basis: 7rem;
+	}
+
+	.bar-row,
+	.bar-row--wide {
+		grid-template-columns: minmax(0, 1fr) auto;
+
+		.bar-track {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.icon-button,
+	.step-button,
+	.entry-row,
+	.timeline-segment,
+	.entity-link {
+		transition: none;
+	}
+}

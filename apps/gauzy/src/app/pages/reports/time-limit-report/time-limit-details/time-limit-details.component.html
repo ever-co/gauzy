@@ -1,0 +1,530 @@
+<nb-card class="details" role="dialog" aria-labelledby="time-limit-details-title">
+	<!-- ── Header: whose limit, and for when ─────────────────────────────── -->
+	<nb-card-header class="details-header">
+		<div class="header-main">
+			<h5 class="details-title" id="time-limit-details-title">
+				{{
+					(duration === 'day' ? 'REPORT_PAGE.TIME_LIMIT.DETAILS.TITLE_DAY' : 'REPORT_PAGE.TIME_LIMIT.DETAILS.TITLE_WEEK')
+						| translate
+				}}
+			</h5>
+			<div class="header-meta">
+				<span class="stepper">
+					<button
+						type="button"
+						class="step-button"
+						[disabled]="!hasPreviousEmployee"
+						[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.PREVIOUS_EMPLOYEE' | translate"
+						[attr.aria-label]="'REPORT_PAGE.TIME_LIMIT.DETAILS.PREVIOUS_EMPLOYEE' | translate"
+						(click)="stepEmployee(-1)"
+					>
+						<nb-icon icon="chevron-left-outline"></nb-icon>
+					</button>
+					@if (row?.employee) {
+						<ngx-avatar
+							class="report-table header-avatar"
+							[src]="row.employee.user?.imageUrl"
+							[name]="employeeName"
+							[id]="row.employee.id"
+							[employee]="row.employee"
+							linkTo="view"
+						></ngx-avatar>
+					} @else {
+						<span>{{ 'REPORT_PAGE.NO_EMPLOYEE' | translate }}</span>
+					}
+					<button
+						type="button"
+						class="step-button"
+						[disabled]="!hasNextEmployee"
+						[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.NEXT_EMPLOYEE' | translate"
+						[attr.aria-label]="'REPORT_PAGE.TIME_LIMIT.DETAILS.NEXT_EMPLOYEE' | translate"
+						(click)="stepEmployee(1)"
+					>
+						<nb-icon icon="chevron-right-outline"></nb-icon>
+					</button>
+				</span>
+				<span class="meta-separator" aria-hidden="true"></span>
+				<span class="stepper">
+					<button
+						type="button"
+						class="step-button"
+						[disabled]="!hasPreviousPeriod"
+						[nbTooltip]="(duration === 'day' ? 'REPORT_PAGE.TIME_LIMIT.DETAILS.PREVIOUS_DAY' : 'REPORT_PAGE.TIME_LIMIT.DETAILS.PREVIOUS_WEEK') | translate"
+						[attr.aria-label]="(duration === 'day' ? 'REPORT_PAGE.TIME_LIMIT.DETAILS.PREVIOUS_DAY' : 'REPORT_PAGE.TIME_LIMIT.DETAILS.PREVIOUS_WEEK') | translate"
+						(click)="stepPeriod(-1)"
+					>
+						<nb-icon icon="chevron-left-outline"></nb-icon>
+					</button>
+					<span class="header-date">
+						{{ from | dateFormat }}
+						@if (isMultiDay) {
+							&ndash; {{ to | dateFormat }}
+						}
+					</span>
+					<button
+						type="button"
+						class="step-button"
+						[disabled]="!hasNextPeriod"
+						[nbTooltip]="(duration === 'day' ? 'REPORT_PAGE.TIME_LIMIT.DETAILS.NEXT_DAY' : 'REPORT_PAGE.TIME_LIMIT.DETAILS.NEXT_WEEK') | translate"
+						[attr.aria-label]="(duration === 'day' ? 'REPORT_PAGE.TIME_LIMIT.DETAILS.NEXT_DAY' : 'REPORT_PAGE.TIME_LIMIT.DETAILS.NEXT_WEEK') | translate"
+						(click)="stepPeriod(1)"
+					>
+						<nb-icon icon="chevron-right-outline"></nb-icon>
+					</button>
+				</span>
+			</div>
+		</div>
+		<button type="button" class="icon-button" [attr.aria-label]="'BUTTONS.CLOSE' | translate" (click)="close()">
+			<nb-icon icon="close-outline"></nb-icon>
+		</button>
+	</nb-card-header>
+
+	<nb-card-body class="details-body">
+		<!-- ── Over the limit: said in words, before the figures ─────────── -->
+		@if (overLimit > 0) {
+			<p class="over-note" role="status">
+				<nb-icon icon="alert-triangle-outline" aria-hidden="true"></nb-icon>
+				{{
+					'REPORT_PAGE.TIME_LIMIT.DETAILS.OVER_LIMIT_NOTE'
+						| translate : { over: (overLimit | durationFormat), percent: percentage }
+				}}
+			</p>
+		}
+
+		<!-- ── The line in four figures, and how much of the limit it used ── -->
+		<section class="summary">
+			<div class="summary-cell">
+				<span class="summary-label">{{ 'REPORT_PAGE.LIMIT' | translate }}</span>
+				<span class="summary-value">
+					@if (limit > 0) {
+						{{ limit | durationFormat }}
+					} @else {
+						<span class="muted">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.NO_LIMIT' | translate }}</span>
+					}
+				</span>
+			</div>
+			<div class="summary-cell">
+				<span class="summary-label">{{ 'REPORT_PAGE.SPENT_HOURS' | translate }}</span>
+				<span class="summary-value summary-value--hero">{{ spent | durationFormat }}</span>
+				@if (previousDelta !== null) {
+					<span class="summary-compare">
+						@if (previousDelta === 0) {
+							{{
+								(duration === 'day'
+									? 'REPORT_PAGE.TIME_LIMIT.DETAILS.SAME_AS_PREVIOUS_DAY'
+									: 'REPORT_PAGE.TIME_LIMIT.DETAILS.SAME_AS_PREVIOUS_WEEK'
+								) | translate
+							}}
+						} @else {
+							{{
+								(duration === 'day'
+									? 'REPORT_PAGE.TIME_LIMIT.DETAILS.VS_PREVIOUS_DAY'
+									: 'REPORT_PAGE.TIME_LIMIT.DETAILS.VS_PREVIOUS_WEEK'
+								) | translate : { delta: previousDeltaSign + (previousDeltaSize | durationFormat) }
+							}}
+						}
+					</span>
+				}
+			</div>
+			<div class="summary-cell">
+				@if (overLimit > 0) {
+					<span class="summary-label">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.OVER_LIMIT' | translate }}</span>
+					<span class="summary-value summary-value--over">{{ overLimit | durationFormat }}</span>
+				} @else {
+					<span class="summary-label">{{ 'REPORT_PAGE.REMAINING_HOURS' | translate }}</span>
+					<span class="summary-value">{{ remaining | durationFormat }}</span>
+				}
+			</div>
+			<div class="summary-cell">
+				<span class="summary-label">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.USED' | translate }}</span>
+				<span class="summary-value">{{ percentage }}%</span>
+			</div>
+			<div class="summary-usage">
+				<span class="bar-track" role="img" [attr.aria-label]="percentage + '%'">
+					<span
+						class="bar-fill bar-fill--usage"
+						[class.bar-fill--over]="overLimit > 0"
+						[style.width.%]="widthOf(percentage, 100)"
+					></span>
+				</span>
+			</div>
+		</section>
+
+		@if (rowStale) {
+			<p class="panel-note row-note" role="status">
+				<nb-icon icon="alert-circle-outline" aria-hidden="true"></nb-icon>
+				<span>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.FIGURES_UNAVAILABLE' | translate }}</span>
+				<button type="button" nbButton ghost size="tiny" status="basic" (click)="retryRow()">
+					{{ 'BUTTONS.RETRY' | translate }}
+				</button>
+			</p>
+		}
+
+		<div class="breakdown" [nbSpinner]="loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
+			@if (failed) {
+				<p class="panel-note">
+					<nb-icon icon="alert-circle-outline" aria-hidden="true"></nb-icon>
+					{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.UNAVAILABLE' | translate }}
+				</p>
+			} @else {
+				<!-- ── A second strip: how the time was worked ─────────────── -->
+				<section class="summary summary--secondary">
+					<div class="summary-cell">
+						<span class="summary-label">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.AVG_ACTIVITY' | translate }}</span>
+						<span class="summary-value">{{ activity !== null ? activity + '%' : '—' }}</span>
+					</div>
+					<div class="summary-cell">
+						<span class="summary-label">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.ENTRIES' | translate }}</span>
+						<span class="summary-value">{{ entryCount }}</span>
+					</div>
+					<div class="summary-cell">
+						<span class="summary-label">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.BILLABLE' | translate }}</span>
+						<span class="summary-value">
+							{{ billable | durationFormat }}
+							<span class="summary-share">{{ billableShare }}%</span>
+						</span>
+					</div>
+					@if (isMultiDay) {
+						<div class="summary-cell">
+							<span class="summary-label">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.DAILY_AVERAGE' | translate }}</span>
+							<span class="summary-value">{{ daysWorked ? (dailyAverage | durationFormat) : '—' }}</span>
+						</div>
+					} @else {
+						<div class="summary-cell">
+							<span class="summary-label">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.WORKED_BETWEEN' | translate }}</span>
+							<span class="summary-value">
+								@if (firstStart) {
+									{{ firstStart | utcToTimezone : timeZone | timeFormat : timeFormat : false }}
+									&ndash;
+									{{ lastStop | utcToTimezone : timeZone | timeFormat : timeFormat : false }}
+								} @else {
+									—
+								}
+							</span>
+						</div>
+					}
+				</section>
+
+				<!-- ── When the time was worked: a 24-hour strip per day ────── -->
+				<section class="panel">
+					<header class="panel-heading">
+						<h6 class="panel-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.TIMELINE' | translate }}</h6>
+					</header>
+					<div class="timeline" [class.timeline--days]="isMultiDay">
+						@for (day of timeline; track day.date) {
+							<div class="timeline-row">
+								@if (isMultiDay) {
+									<span class="timeline-date">{{ day.date | dateFormat }}</span>
+								}
+								<div class="timeline-track">
+									@for (tick of ticks; track tick) {
+										@if (tick > 0 && tick < 24) {
+											<span class="timeline-grid" [style.left.%]="tickPosition(tick)"></span>
+										}
+									}
+									@for (segment of day.segments; track segment.id) {
+										<span
+											class="timeline-segment timeline-segment--{{ segment.type }}"
+											[style.left.%]="segment.left"
+											[style.width.%]="segment.width"
+											[nbTooltip]="segment.tooltip"
+											nbTooltipPlacement="top"
+											nbTooltipStatus="basic"
+										></span>
+									}
+								</div>
+							</div>
+						}
+						<div class="timeline-row timeline-row--axis" aria-hidden="true">
+							@if (isMultiDay) {
+								<span class="timeline-date"></span>
+							}
+							<div class="timeline-axis">
+								@for (tick of ticks; track tick) {
+									<span class="timeline-tick" [style.left.%]="tickPosition(tick)">
+										{{ tick === 24 ? '24:00' : (tick < 10 ? '0' + tick : tick) + ':00' }}
+									</span>
+								}
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<!-- ── Time by type ─────────────────────────────────────────── -->
+				@if (types.length) {
+					<section class="panel">
+						<header class="panel-heading">
+							<h6 class="panel-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.TIME_SPLIT' | translate }}</h6>
+							@if (breaks > 0) {
+								<span class="panel-caption">
+									{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.BREAKS_NOTE' | translate : { duration: (breaks | durationFormat) } }}
+								</span>
+							}
+						</header>
+						<ul class="bars">
+							@for (item of types; track item.type) {
+								<li class="bar-row">
+									<span class="bar-label type-label">
+										<span class="swatch swatch--{{ item.type | lowercase }}"></span>
+										{{ item.label | translate }}
+									</span>
+									<span class="bar-track">
+										<span
+											class="bar-fill bar-fill--{{ item.type | lowercase }}"
+											[style.width.%]="item.share"
+										></span>
+									</span>
+									<span class="bar-value">
+										{{ item.duration | durationFormat }}
+										<span class="bar-share">{{ item.share }}%</span>
+									</span>
+								</li>
+							}
+						</ul>
+					</section>
+				}
+
+				<!-- ── Day by day (a period longer than a day) ──────────────── -->
+				@if (isMultiDay) {
+					<section class="panel">
+						<header class="panel-heading">
+							<h6 class="panel-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.BY_DAY' | translate }}</h6>
+							@if (!loading) {
+								<span class="panel-caption">
+									{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.DAYS_WORKED' | translate : { count: daysWorked, total: days.length } }}
+								</span>
+							}
+						</header>
+						<ul class="bars">
+							@for (day of days; track day.date) {
+								<li
+									class="bar-row"
+									[class.bar-row--empty]="!day.duration"
+									[class.bar-row--top]="day === busiestDay"
+								>
+									<span class="bar-label">{{ day.date | dateFormat }}</span>
+									<span class="bar-track">
+										<span class="bar-fill" [style.width.%]="widthOf(day.duration, maxDay)"></span>
+									</span>
+									<span class="bar-value">{{ day.duration ? (day.duration | durationFormat) : '—' }}</span>
+								</li>
+							}
+						</ul>
+					</section>
+				}
+
+				<!-- ── By project ───────────────────────────────────────────── -->
+				<section class="panel">
+					<header class="panel-heading">
+						<h6 class="panel-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.BY_PROJECT' | translate }}</h6>
+					</header>
+					@if (projects.length) {
+						<ul class="bars">
+							@for (item of projects; track item.id) {
+								<li class="bar-row bar-row--wide">
+									<span class="bar-label">
+										@if (item.project) {
+											<a
+												class="entity-link"
+												[routerLink]="projectLink(item.project.id)"
+												[attr.aria-label]="item.project.name"
+												(click)="close()"
+											>
+												<ga-project-column-view [project]="item.project"></ga-project-column-view>
+											</a>
+										} @else {
+											<span class="muted">{{ 'REPORT_PAGE.NO_PROJECT' | translate }}</span>
+										}
+									</span>
+									<span class="bar-track">
+										<span class="bar-fill" [style.width.%]="item.share"></span>
+									</span>
+									<span class="bar-value">
+										{{ item.duration | durationFormat }}
+										<span class="bar-share">{{ item.share }}%</span>
+									</span>
+								</li>
+							}
+						</ul>
+					} @else if (!loading) {
+						<p class="panel-empty">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.NO_TIME' | translate }}</p>
+					}
+				</section>
+
+				<!-- ── By client (only when some time was for a client) ─────── -->
+				@if (clients.length) {
+					<section class="panel">
+						<header class="panel-heading">
+							<h6 class="panel-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.BY_CLIENT' | translate }}</h6>
+						</header>
+						<ul class="bars">
+							@for (item of clients; track item.id) {
+								<li class="bar-row bar-row--wide">
+									<span class="bar-label" [class.muted]="!item.name">
+										{{ item.name || ('REPORT_PAGE.NO_CLIENT' | translate) }}
+									</span>
+									<span class="bar-track">
+										<span class="bar-fill" [style.width.%]="item.share"></span>
+									</span>
+									<span class="bar-value">
+										{{ item.duration | durationFormat }}
+										<span class="bar-share">{{ item.share }}%</span>
+									</span>
+								</li>
+							}
+						</ul>
+					</section>
+				}
+
+				<!-- ── Tasks, longest first ─────────────────────────────────── -->
+				@if (tasks.length) {
+					<section class="panel">
+						<header class="panel-heading">
+							<h6 class="panel-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.TOP_TASKS' | translate }}</h6>
+						</header>
+						<ul class="list">
+							@for (task of tasks; track task.id) {
+								<li class="list-row">
+									<span class="list-name">
+										@if (task.taskId) {
+											<a class="list-title entity-link" [routerLink]="taskLink(task.taskId)" (click)="close()">
+												{{ task.title }}
+											</a>
+										} @else {
+											<span class="list-title muted">{{ 'REPORT_PAGE.NO_TASK' | translate }}</span>
+										}
+										<span class="list-sub">
+											@if (task.projectId) {
+												<a class="entity-link" [routerLink]="projectLink(task.projectId)" (click)="close()">{{
+													task.projectName
+												}}</a>
+											} @else {
+												{{ 'REPORT_PAGE.NO_PROJECT' | translate }}
+											}
+											&middot;
+											{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.ENTRY_COUNT' | translate : { count: task.entries } }}
+										</span>
+									</span>
+									<span class="list-value">{{ task.duration | durationFormat }}</span>
+								</li>
+							}
+						</ul>
+					</section>
+				}
+
+				<!-- ── The time entries themselves ──────────────────────────── -->
+				@if (entries.length) {
+					<section class="panel">
+						<header class="panel-heading">
+							<h6 class="panel-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.ENTRIES' | translate }}</h6>
+							<span class="panel-caption">{{ entryCount }}</span>
+						</header>
+						<ul class="list">
+							@for (log of entries; track log.id) {
+								<!-- A click anywhere on the row opens the entry; the keyboard and screen readers reach it by its
+								     own button, the entry's time, whose click comes up to the row. The task and project links
+								     are controls of their own beside it. -->
+								<li class="list-row entry-row" (click)="openEntry(log)">
+									<button type="button" class="entry-time entry-open" [attr.aria-label]="entryLabel(log)">
+										@if (isMultiDay) {
+											<span class="entry-date">
+												{{ log.startedAt | utcToTimezone : timeZone | dateFormat }}
+											</span>
+										}
+										<span>
+											{{ log.startedAt | utcToTimezone : timeZone | timeFormat : timeFormat : false }}
+											&ndash;
+											@if (log.isRunning) {
+												{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.RUNNING' | translate }}
+											} @else {
+												{{ log.stoppedAt | utcToTimezone : timeZone | timeFormat : timeFormat : false }}
+											}
+										</span>
+									</button>
+									<span class="list-name">
+										@if (log.task?.id) {
+											<a
+												class="list-title entity-link"
+												[routerLink]="taskLink(log.task.id)"
+												(click)="$event.stopPropagation(); close()"
+											>
+												{{ log.task.title }}
+											</a>
+										} @else {
+											<span class="list-title muted">{{ 'REPORT_PAGE.NO_TASK' | translate }}</span>
+										}
+										<span class="list-sub">
+											@if (log.project?.id) {
+												<a
+													class="entity-link"
+													[routerLink]="projectLink(log.project.id)"
+													(click)="$event.stopPropagation(); close()"
+													>{{ log.project.name }}</a
+												>
+											} @else {
+												{{ 'REPORT_PAGE.NO_PROJECT' | translate }}
+											}
+										</span>
+										@if (log.description) {
+											<span class="list-note" [title]="log.description">{{ log.description }}</span>
+										}
+									</span>
+									<span class="entry-type">
+										<span class="swatch swatch--{{ (log.logType || 'TRACKED') | lowercase }}"></span>
+										{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.' + (log.logType || 'TRACKED') | translate }}
+									</span>
+									<span
+										class="entry-activity"
+										[class.entry-activity--low]="activityOf(log) !== null && activityOf(log) < lowActivity"
+										[attr.title]="
+											activityOf(log) !== null && activityOf(log) < lowActivity
+												? ('REPORT_PAGE.TIME_LIMIT.DETAILS.LOW_ACTIVITY' | translate)
+												: ('REPORT_PAGE.ACTIVITY' | translate)
+										"
+									>
+										{{ activityOf(log) !== null ? activityOf(log) + '%' : '—' }}
+									</span>
+									<span class="list-value">{{ log.duration | durationFormat }}</span>
+								</li>
+							}
+						</ul>
+						@if (moreEntries > 0) {
+							<p class="panel-caption">
+								{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.MORE_ENTRIES' | translate : { count: moreEntries } }}
+							</p>
+						}
+					</section>
+				}
+			}
+		</div>
+	</nb-card-body>
+
+	<nb-card-footer class="details-footer">
+		<div class="footer-links">
+			@if (row?.employee?.id) {
+				<a class="footer-link" [routerLink]="timesheetLink" [queryParams]="timesheetParams" (click)="close()">
+					<nb-icon icon="clock-outline" aria-hidden="true"></nb-icon>
+					<span class="footer-link-text">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.OPEN_TIMESHEET' | translate }}</span>
+				</a>
+				<a class="footer-link" [routerLink]="screenshotsLink" [queryParams]="screenshotsParams" (click)="close()">
+					<nb-icon icon="image-outline" aria-hidden="true"></nb-icon>
+					<span class="footer-link-text">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW_SCREENSHOTS' | translate }}</span>
+				</a>
+			}
+		</div>
+		<div class="footer-actions">
+			<button
+				nbButton
+				status="basic"
+				ghost
+				size="tiny"
+				class="pdf-button"
+				[disabled]="!exportReady"
+				(click)="downloadPdf()"
+			>
+				<nb-icon icon="file-text-outline"></nb-icon>
+				{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.DOWNLOAD_PDF' | translate }}
+			</button>
+		</div>
+	</nb-card-footer>
+</nb-card>
