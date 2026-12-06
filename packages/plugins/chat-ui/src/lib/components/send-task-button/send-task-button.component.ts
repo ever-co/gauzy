@@ -1,3 +1,4 @@
+// cspell:ignore keyshortcuts
 import { ChangeDetectionStrategy, Component, DestroyRef, Injector, NgZone, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';

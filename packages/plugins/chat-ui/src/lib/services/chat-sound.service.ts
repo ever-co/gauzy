@@ -18,7 +18,7 @@ interface Note {
 const VOLUME = 0.12;
 
 /**
- * The notes of each sound. Each is synthesised here from plain tones (Web Audio): no recording, no audio file,
+ * The notes of each sound. Each is synthesized here from plain tones (Web Audio): no recording, no audio file,
  * nothing taken from elsewhere, so there is no licence or copyright to clear. None copies a known product's
  * notification sound.
  */
