@@ -254,6 +254,21 @@ $filter-control-height: 2rem;
 	}
 }
 
+// Shown when its row is hovered, and when it has the keyboard's focus. Hidden
+// by opacity rather than `visibility`, so Tab still reaches it. On a screen
+// with no hover (touch) it stays shown, as there is nothing to reveal it.
+@media (hover: hover) {
+	.view-button {
+		opacity: 0;
+		transition: opacity 0.15s ease;
+	}
+
+	.table-row:hover .view-button,
+	.view-button:focus-visible {
+		opacity: 1;
+	}
+}
+
 // ── Cells ───────────────────────────────────────────────────────────────────
 
 // Figures read from the START of their column, headers included, so a value
