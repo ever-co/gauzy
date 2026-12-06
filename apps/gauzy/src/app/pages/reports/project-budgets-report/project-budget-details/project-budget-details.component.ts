@@ -11,8 +11,10 @@ import { NbDialogRef, NbDialogService } from '@nebular/theme';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment-timezone';
+import { firstValueFrom } from 'rxjs';
 import { filter, tap } from 'rxjs/operators';
 import {
+	CurrencyPosition,
 	IEmployee,
 	IGetTimeLogInput,
 	IGetTimeLogReportInput,
@@ -22,7 +24,7 @@ import {
 	TimeFormatEnum,
 	TimeLogType
 } from '@gauzy/contracts';
-import { Store, TimesheetService } from '@gauzy/ui-core/core';
+import { EmployeesService, Store, TimesheetService } from '@gauzy/ui-core/core';
 import { ViewTimeLogModalComponent } from '@gauzy/ui-core/shared';
 import {
 	ITimeLimitPrintDocument,
@@ -129,6 +131,7 @@ export function budgetPeriodUnit(days: number): BudgetPeriodUnit {
 		'../../time-limit-report/time-limit-details/time-limit-details.component.scss',
 		'./project-budget-details.component.scss'
 	],
+	providers: [EmployeesService],
 	changeDetection: ChangeDetectionStrategy.Eager,
 	standalone: false
 })
@@ -136,6 +139,7 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 	private readonly _dialogRef = inject<NbDialogRef<ProjectBudgetDetailsComponent>>(NbDialogRef);
 	private readonly _dialogService = inject(NbDialogService);
 	private readonly _timesheetService = inject(TimesheetService);
+	private readonly _employeesService = inject(EmployeesService);
 	private readonly _translateService = inject(TranslateService);
 	private readonly _store = inject(Store);
 	private readonly _cd = inject(ChangeDetectorRef);
@@ -174,21 +178,41 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 	public entryActivity = new Map<string, number>();
 	public loading = false;
 	public failed = false;
-	/** The headline figures could not be read again after an entry changed. */
-	public rowStale = false;
-	public rowRefreshing = false;
 
 	/** An entry was changed from here: the report behind is out of date. */
 	private changed = false;
-	/** The latest reads started: an older one that answers later is dropped. */
+	/** The latest breakdown read started: an older one that answers later is dropped. */
 	private loadTicket = 0;
-	private rowTicket = 0;
+	/**
+	 * The headline reads, by project. Kept per project, so stepping away from a project whose line is being read, or
+	 * could not be read, after a change neither drops that read nor forgets that its figures are out of date.
+	 */
+	private rowTickets = new Map<string, number>();
+	private refreshingRows = new Set<string>();
+	private staleRows = new Set<string>();
+	/**
+	 * The members' own billing rates, by employee id, for the logs that do not store theirs. The time-log read may
+	 * leave the rate out of the member it brings, so it is read from the employees once, when a cost budget needs it.
+	 */
+	private memberRates: Map<string, number> | null = null;
 	/** An entry is open in its own dialog on top of this one: the arrow keys are its, not ours. */
 	private entryOpen = false;
 
 	/** Whether an entry was changed from here, however the dialog is closed. */
 	get entryChanged(): boolean {
 		return this.changed;
+	}
+
+	/** The headline figures could not be read again after an entry changed. */
+	get rowStale(): boolean {
+		const id = this.row?.project?.id;
+		return !!id && this.staleRows.has(id);
+	}
+
+	/** The headline figures are being read again after an entry changed. */
+	get rowRefreshing(): boolean {
+		const id = this.row?.project?.id;
+		return !!id && this.refreshingRows.has(id);
 	}
 
 	/** Whether the PDF can be made: the entries and the headline figures are both in, so the two agree. */
@@ -331,8 +355,11 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 			return;
 		}
 		this.row = row;
-		this.rowStale = false;
 		this.load();
+		// A project whose figures were left out of date by a change made here reads them again before the PDF can use them
+		if (this.rowStale && !this.rowRefreshing) {
+			void this.refreshRow();
+		}
 	}
 
 	// ── Links and actions ───────────────────────────────────────────────────
@@ -584,18 +611,47 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 		return this.isCost ? this.formatMoney(value) : formatDuration(value * 3600);
 	}
 
+	/**
+	 * Money as the dialog writes it: the organization's currency symbol, on the side the organization puts it (as the
+	 * `position` pipe does on screen), else on the side the locale puts it.
+	 */
 	private formatMoney(value: number): string {
 		const currency = this.organization?.currency;
 		const amount = Number(value) || 0;
+		let symbol = currency ?? '';
+		let number = amount.toFixed(2);
+		let symbolFirst = true;
 		try {
-			return new Intl.NumberFormat(this.locale, {
-				...(currency ? { style: 'currency', currency } : {}),
+			const parts = new Intl.NumberFormat(this.locale, {
+				...(currency ? { style: 'currency', currency, currencyDisplay: 'symbol' } : {}),
 				minimumFractionDigits: 2,
 				maximumFractionDigits: 2
-			}).format(amount);
+			}).formatToParts(amount);
+			const at = parts.findIndex((part) => part.type === 'currency');
+			if (at >= 0) {
+				symbol = parts[at].value;
+				symbolFirst = at < parts.findIndex((part) => part.type === 'integer');
+			}
+			number = parts
+				.filter((part) => part.type !== 'currency')
+				.map((part) => part.value)
+				.join('')
+				.trim();
 		} catch {
-			return `${currency ?? ''} ${amount.toFixed(2)}`.trim();
+			// An unknown currency code: the code itself, before the amount
 		}
+		if (!symbol) {
+			return number;
+		}
+		switch (this.organization?.currencyPosition) {
+			case CurrencyPosition.LEFT:
+				symbolFirst = true;
+				break;
+			case CurrencyPosition.RIGHT:
+				symbolFirst = false;
+				break;
+		}
+		return symbolFirst ? `${symbol} ${number}` : `${number} ${symbol}`;
 	}
 
 	private load(): void {
@@ -678,11 +734,25 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 		this.failed = false;
 
 		try {
-			const logs = await this._timesheetService.getTimeLogs(request, ['employee.user', 'task', 'timeSlots']);
+			// The project and the contact too: an entry opens from here in the time log dialog, which shows them
+			const logs =
+				(await this._timesheetService.getTimeLogs(request, [
+					'employee.user',
+					'task',
+					'timeSlots',
+					'project',
+					'organizationContact'
+				])) || [];
 			if (ticket !== this.loadTicket) {
 				return;
 			}
-			this.buildBreakdown(logs || []);
+			if (this.isCost && this.needsMemberRates(logs)) {
+				await this.loadMemberRates();
+				if (ticket !== this.loadTicket) {
+					return;
+				}
+			}
+			this.buildBreakdown(logs);
 		} catch (error) {
 			if (ticket !== this.loadTicket) {
 				return;
@@ -706,14 +776,15 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 		if (!projectId || !this.request) {
 			return;
 		}
-		const ticket = ++this.rowTicket;
-		this.rowRefreshing = true;
+		const ticket = (this.rowTickets.get(projectId) ?? 0) + 1;
+		this.rowTickets.set(projectId, ticket);
+		this.refreshingRows.add(projectId);
 		try {
 			const lines = (await this._timesheetService.getProjectBudgetLimit({
 				...this.request,
 				projectIds: [projectId]
 			})) as IProjectBudgetLimitReport[];
-			if (ticket !== this.rowTicket) {
+			if (ticket !== this.rowTickets.get(projectId)) {
 				return;
 			}
 			const base = this.rows.find((line) => line.project?.id === projectId) ?? this.row;
@@ -728,24 +799,53 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 			if (this.row?.project?.id === projectId) {
 				this.row = row;
 			}
-			this.rowStale = false;
+			this.staleRows.delete(projectId);
 		} catch (error) {
-			if (ticket !== this.rowTicket) {
+			if (ticket !== this.rowTickets.get(projectId)) {
 				return;
 			}
 			console.error('Error while reading the project budget line again', error);
-			this.rowStale = true;
+			this.staleRows.add(projectId);
 		} finally {
-			if (ticket === this.rowTicket) {
-				this.rowRefreshing = false;
+			if (ticket === this.rowTickets.get(projectId)) {
+				this.refreshingRows.delete(projectId);
 			}
 			this._cd.markForCheck();
 		}
 	}
 
+	/** Whether a log is priced at its member's own rate, and the read left that rate out of the member it brought. */
+	private needsMemberRates(logs: ITimeLog[]): boolean {
+		return (
+			!this.memberRates &&
+			logs.some((log) => !storesRates(log) && !!log.employee && log.employee.billRateValue === undefined)
+		);
+	}
+
+	/**
+	 * Reads the organization's members once for their own billing rates. A member it does not return (no longer
+	 * active, say) or a read that fails leaves their logs at the organization's default rate.
+	 */
+	private async loadMemberRates(): Promise<void> {
+		const rates = new Map<string, number>();
+		try {
+			const { organizationId, tenantId } = this.request;
+			const { items } = await firstValueFrom(this._employeesService.getAll([], { organizationId, tenantId }));
+			for (const employee of items || []) {
+				if (employee?.id && employee.billRateValue != null) {
+					rates.set(employee.id, Number(employee.billRateValue));
+				}
+			}
+		} catch (error) {
+			console.error("Error while reading the members' billing rates", error);
+		}
+		this.memberRates = rates;
+	}
+
 	/** What a log's time costs against the budget, priced as the report prices it. */
 	private costOf(log: ITimeLog): number {
-		const own = Number(storesRates(log) ? log.billRateValue : log.employee?.billRateValue);
+		const memberRate = log.employee?.billRateValue ?? this.memberRates?.get(log.employee?.id ?? log.employeeId);
+		const own = Number(storesRates(log) ? log.billRateValue : memberRate);
 		const fallback = Number(this.organization?.defaultBillRateValue);
 		const rate = own > 0 ? own : fallback > 0 ? fallback : 0;
 		return ((Number(log.duration) || 0) / 3600) * rate;
