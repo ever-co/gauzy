@@ -22,6 +22,9 @@ import { DateRangePickerBuilderService, Store, TimesheetFilterService, Timesheet
 import { BaseSelectorFilterComponent, GauzyFiltersComponent, TimeZoneService } from '@gauzy/ui-core/shared';
 import { ProjectBudgetDetailsComponent } from '../project-budget-details/project-budget-details.component';
 
+/** How much of its budget a project has used: past it, from 80% of it, under that, or no budget set. */
+export type BudgetUsageFilter = 'over' | 'near' | 'within' | 'none';
+
 @UntilDestroy({ checkProperties: true })
 @Component({
 	selector: 'ga-project-budgets-report',
@@ -35,12 +38,24 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 	public groupBy: ReportGroupByFilter = ReportGroupFilterEnum.date;
 	public OrganizationProjectBudgetTypeEnum = OrganizationProjectBudgetTypeEnum;
 	public projects: IProjectBudgetLimitReport[] = [];
+	/** The rows the filters above the table let through, in the report's order. */
+	public visibleProjects: IProjectBudgetLimitReport[] = [];
 	public filters: ITimeLogFilters;
 	/** Who logged time on each project in the range, most time first, by project id. */
 	public membersByProject = new Map<string, IEmployee[]>();
 	/** The members' read for the rows on screen has answered, or failed: an empty cell then means nobody. */
 	public membersLoaded = false;
 	private readonly noMembers: IEmployee[] = [];
+	/** Everyone who logged time on a project in the report, by name: the Member filter's choices. */
+	public memberOptions: IEmployee[] = [];
+
+	// The filters above the table. The report's read takes none of them, so they sort through the rows it brought.
+	public search = '';
+	public budgetTypeFilter: OrganizationProjectBudgetTypeEnum | null = null;
+	public usageFilter: BudgetUsageFilter | null = null;
+	public memberFilter: string | null = null;
+	/** The share of its budget from which a project counts as near the limit. */
+	public readonly nearLimit = 80;
 
 	@ViewChild(GauzyFiltersComponent) gauzyFiltersComponent: GauzyFiltersComponent;
 	datePickerConfig$: Observable<any> = this.dateRangePickerBuilderService.datePickerConfig$;
@@ -155,7 +170,9 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 		this.projects = [];
 		this.shown = null;
 		this.membersByProject = new Map();
+		this.memberOptions = [];
 		this.membersLoaded = false;
+		this.visibleProjects = [];
 		this.loading = true;
 
 		try {
@@ -167,6 +184,7 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 			}
 			this.projects = projects || [];
 			this.shown = { request: payloads, rangeStart, rangeEnd, timeFormat, rows: this.projects };
+			this.applyFilters();
 			void this.loadMembers(ticket, payloads, this.projects);
 		} catch (error) {
 			if (ticket === this.reportTicket) {
@@ -177,6 +195,88 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 				this.loading = false;
 			}
 		}
+	}
+
+	/** Whether any filter above the table is set. */
+	get hasFilters(): boolean {
+		return !!this.search.trim() || !!this.budgetTypeFilter || !!this.usageFilter || !!this.memberFilter;
+	}
+
+	/**
+	 * Sets one of the filters above the table and shows the rows it lets through.
+	 *
+	 * @param name - The filter.
+	 * @param value - Its new value; empty for all.
+	 */
+	setFilter(name: 'search' | 'budgetTypeFilter' | 'usageFilter' | 'memberFilter', value: any): void {
+		(this as any)[name] = name === 'search' ? value || '' : value || null;
+		this.applyFilters();
+	}
+
+	/** Clears every filter above the table. */
+	clearFilters(): void {
+		this.search = '';
+		this.budgetTypeFilter = null;
+		this.usageFilter = null;
+		this.memberFilter = null;
+		this.applyFilters();
+	}
+
+	/**
+	 * How much of its budget a row's project has used.
+	 *
+	 * @param row - The report line.
+	 */
+	usageOf(row: IProjectBudgetLimitReport): BudgetUsageFilter {
+		const budget = Number(row?.budget) || 0;
+		if (budget <= 0) {
+			return 'none';
+		}
+		if ((Number(row?.spent) || 0) > budget) {
+			return 'over';
+		}
+		return (Number(row?.spentPercentage) || 0) >= this.nearLimit ? 'near' : 'within';
+	}
+
+	/**
+	 * A member's name, as the Member filter lists it.
+	 *
+	 * @param employee - The member.
+	 */
+	memberName(employee: IEmployee): string {
+		const user = employee?.user;
+		return [user?.firstName, user?.lastName].filter(Boolean).join(' ') || employee?.fullName || user?.email || '';
+	}
+
+	/** Shows the rows every filter above the table lets through. */
+	private applyFilters(): void {
+		const search = this.search.trim().toLocaleLowerCase();
+		this.visibleProjects = this.projects.filter((row) => {
+			if (search && !(row.project?.name || '').toLocaleLowerCase().includes(search)) {
+				return false;
+			}
+			if (this.budgetTypeFilter && row.budgetType !== this.budgetTypeFilter) {
+				return false;
+			}
+			if (this.usageFilter && this.usageOf(row) !== this.usageFilter) {
+				return false;
+			}
+			if (this.memberFilter && !this.membersOf(row).some((member) => member.id === this.memberFilter)) {
+				return false;
+			}
+			return true;
+		});
+	}
+
+	/**
+	 * Everyone in the projects' member lists once, by name.
+	 *
+	 * @param byProject - Each project's members.
+	 */
+	private listMembers(byProject: Map<string, IEmployee[]>): IEmployee[] {
+		const members = new Map<string, IEmployee>();
+		byProject.forEach((list) => list.forEach((member) => members.set(member.id, member)));
+		return [...members.values()].sort((a, b) => this.memberName(a).localeCompare(this.memberName(b)));
 	}
 
 	/**
@@ -224,6 +324,8 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 				return;
 			}
 			this.membersByProject = this.groupMembers(logs || []);
+			this.memberOptions = this.listMembers(this.membersByProject);
+			this.applyFilters();
 		} catch (error) {
 			if (ticket === this.reportTicket) {
 				// The column stays empty; the figures beside it are unaffected
@@ -279,7 +381,8 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 		const dialog = this.dialogService.open(ProjectBudgetDetailsComponent, {
 			context: {
 				row,
-				rows: shown.rows,
+				// Previous / next step through the rows the filters show, in their order
+				rows: this.visibleProjects.length ? this.visibleProjects : shown.rows,
 				request: shown.request,
 				rangeStart: shown.rangeStart,
 				rangeEnd: shown.rangeEnd,
