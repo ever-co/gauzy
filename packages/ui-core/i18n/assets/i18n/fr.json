@@ -1398,7 +1398,7 @@
 				"USED": "Budget utilisé",
 				"MEMBERS": "Membres",
 				"BY_MEMBER": "Par membre",
-				"COST_NOTE": "Au taux de facturation de chaque membre, ou au taux par défaut de l'organisation lorsqu'un membre n'en a pas",
+				"COST_NOTE": "Au taux enregistré sur chaque entrée, sinon au taux de facturation du membre, sinon au taux par défaut de l'organisation",
 				"COST": "Coût",
 				"BY_WEEK": "Par semaine",
 				"BY_MONTH": "Par mois",

@@ -1397,7 +1397,7 @@
 				"USED": "Budget verbraucht",
 				"MEMBERS": "Mitglieder",
 				"BY_MEMBER": "Nach Mitglied",
-				"COST_NOTE": "Zum Abrechnungssatz des jeweiligen Mitglieds oder zum Standardsatz der Organisation, wenn ein Mitglied keinen hat",
+				"COST_NOTE": "Zum im Eintrag gespeicherten Satz, sonst zum Abrechnungssatz des Mitglieds, sonst zum Standardsatz der Organisation",
 				"COST": "Kosten",
 				"BY_WEEK": "Nach Woche",
 				"BY_MONTH": "Nach Monat",

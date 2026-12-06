@@ -1397,7 +1397,7 @@
 				"USED": "Budget gebruikt",
 				"MEMBERS": "Leden",
 				"BY_MEMBER": "Per lid",
-				"COST_NOTE": "Tegen het factuurtarief van elk lid, of het standaardtarief van de organisatie als een lid er geen heeft",
+				"COST_NOTE": "Tegen het tarief dat bij elke registratie is opgeslagen, anders het factuurtarief van het lid, anders het standaardtarief van de organisatie",
 				"COST": "Kosten",
 				"BY_WEEK": "Per week",
 				"BY_MONTH": "Per maand",

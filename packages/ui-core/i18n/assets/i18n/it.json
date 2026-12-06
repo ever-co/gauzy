@@ -1397,7 +1397,7 @@
 				"USED": "Budget utilizzato",
 				"MEMBERS": "Membri",
 				"BY_MEMBER": "Per membro",
-				"COST_NOTE": "Alla tariffa di fatturazione di ciascun membro, o alla tariffa predefinita dell'organizzazione se un membro non ne ha una",
+				"COST_NOTE": "Alla tariffa memorizzata in ogni voce, altrimenti alla tariffa di fatturazione del membro, altrimenti alla tariffa predefinita dell'organizzazione",
 				"COST": "Costo",
 				"BY_WEEK": "Per settimana",
 				"BY_MONTH": "Per mese",

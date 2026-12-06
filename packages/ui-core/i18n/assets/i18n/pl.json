@@ -1396,7 +1396,7 @@
 				"USED": "Wykorzystany budżet",
 				"MEMBERS": "Członkowie",
 				"BY_MEMBER": "Według członka",
-				"COST_NOTE": "Według stawki rozliczeniowej każdego członka lub domyślnej stawki organizacji, jeśli członek jej nie ma",
+				"COST_NOTE": "Według stawki zapisanej we wpisie, w przeciwnym razie stawki rozliczeniowej członka, a w przeciwnym razie domyślnej stawki organizacji",
 				"COST": "Koszt",
 				"BY_WEEK": "Według tygodnia",
 				"BY_MONTH": "Według miesiąca",
