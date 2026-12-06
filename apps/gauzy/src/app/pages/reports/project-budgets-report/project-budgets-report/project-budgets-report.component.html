@@ -327,9 +327,14 @@
 
 <ng-template let-project #projectEl>
 	@if (project) {
-		<span>
+		<!-- The project opens its own page; the rest of the row still opens its budget details. -->
+		<a
+			class="project-link"
+			[routerLink]="['/pages/organization/projects/view', project.id]"
+			(click)="$event.stopPropagation()"
+		>
 			<ga-project-column-view [project]="project"></ga-project-column-view>
-		</span>
+		</a>
 	} @else {
 		<span>{{ 'REPORT_PAGE.NO_PROJECT' | translate }}</span>
 	}
