@@ -195,6 +195,8 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 	 * leave the rate out of the member it brings, so it is read from the employees once, when a cost budget needs it.
 	 */
 	private memberRates: Map<string, number> | null = null;
+	/** The members' rates read in flight, shared by every load that needs it, so only one publishes the rates. */
+	private memberRatesRead: Promise<void> | null = null;
 	/** An entry is open in its own dialog on top of this one: the arrow keys are its, not ours. */
 	private entryOpen = false;
 
@@ -831,23 +833,35 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 	}
 
 	/**
-	 * Reads the organization's members once for their own billing rates. A member it does not return (no longer
-	 * active, say) or a read that fails leaves their logs at the organization's default rate.
+	 * Reads the organization's members for their own billing rates, once: a load that needs them while the read is in
+	 * flight waits for the same read rather than starting another, so an older read can never replace a newer one's
+	 * rates. A member it does not return (no longer active, say) is priced at the organization's default rate.
 	 */
-	private async loadMemberRates(): Promise<void> {
-		const rates = new Map<string, number>();
+	private loadMemberRates(): Promise<void> {
+		if (!this.memberRatesRead) {
+			this.memberRatesRead = this.readMemberRates().finally(() => (this.memberRatesRead = null));
+		}
+		return this.memberRatesRead;
+	}
+
+	/**
+	 * One read of the members' rates. A failed read publishes nothing: the rates read before stay, or, with none, the
+	 * next load reads them again.
+	 */
+	private async readMemberRates(): Promise<void> {
 		try {
 			const { organizationId, tenantId } = this.request;
 			const { items } = await firstValueFrom(this._employeesService.getAll([], { organizationId, tenantId }));
+			const rates = new Map<string, number>();
 			for (const employee of items || []) {
 				if (employee?.id && employee.billRateValue != null) {
 					rates.set(employee.id, Number(employee.billRateValue));
 				}
 			}
+			this.memberRates = rates;
 		} catch (error) {
 			console.error("Error while reading the members' billing rates", error);
 		}
-		this.memberRates = rates;
 	}
 
 	/** What a log's time costs against the budget, priced as the report prices it. */
