@@ -442,7 +442,7 @@ You can also view a full list of our [contributors tracked by Github](https://gi
 
 ## ⭐ Star History
 
-[![Star History Chart](https://stats-github.ever.co/svg?repos=ever-co/gauzy&type=Date)](https://stats-github.ever.co/#ever-co/gauzy&Date)
+[![Star History Chart](https://stats-github.ever.co/svg?repos=ever-co/ever-gauzy&type=Date)](https://stats-github.ever.co/#ever-co/ever-gauzy&Date)
 
 ## 💪 Powered By
 
