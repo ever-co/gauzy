@@ -31,12 +31,12 @@
 
 ## Phase 3 — Ever Teams (PR 3, ever-teams)
 
-- [x] **T15**. Settings → Automations behind `NEXT_PUBLIC_TASK_AUTOMATIONS_ENABLED` (default off), hidden on 404; strings in all 13 locales; spec in `docs/specs/features/task-automations/` ([ever-teams#5073](https://github.com/ever-co/ever-teams/pull/5073), `b53891188a`)
+- [x] **T15**. Settings → Automations behind `NEXT_PUBLIC_TASK_AUTOMATIONS_ENABLED` (default off), hidden on 404; strings in all 13 locales; spec in `docs/specs/features/task-automations/` ([ever-teams#5073](https://github.com/ever-co/teams/pull/5073), `b53891188a`)
 
 ## Follow-ups
 
 - [x] **T16**. An integration that reports `task_link.closed` (GitHub pull requests, Linear / Asana / Trello attachments) so the link-closed template fires
-  ([ever-gauzy#11908](https://github.com/ever-co/ever-gauzy/pull/11908): GitHub pull requests, merged or not, and
+  ([ever-gauzy#11908](https://github.com/ever-co/gauzy/pull/11908): GitHub pull requests, merged or not, and
   issues report it — a task link to the item, the task's reference in the pull request's title or branch, the mirrored
   issue — once per task and link (`task_automation_link_closure`); Linear, Asana and Trello attachments carry no state to
   report (spec FR-20), and one that points at GitHub is reported by the GitHub integration)
@@ -44,4 +44,4 @@
 - [x] **T18**. "Merged pull requests only" on the link-closed trigger (spec FR-21): `mergedOnly` on the trigger
       (validated, stored only when on), the merge claimed beside the close in `task_automation_link_closure` (kind
       `pull_request.merged`, no migration) so a close without merging never blocks a later merge, `closedBefore` on
-      `task_link.closed`; the checkbox in the Gauzy rule editor ([ever-gauzy#11944](https://github.com/ever-co/ever-gauzy/pull/11944))
+      `task_link.closed`; the checkbox in the Gauzy rule editor ([ever-gauzy#11944](https://github.com/ever-co/gauzy/pull/11944))

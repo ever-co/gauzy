@@ -3,7 +3,7 @@
 # Ever Gauzy documentation
 
 The Ever Gauzy documentation does not live in this repository. It is written in
-[`ever-co/ever-gauzy-docs`](https://github.com/ever-co/ever-gauzy-docs) and published at
+[`ever-co/gauzy-docs`](https://github.com/ever-co/gauzy-docs) and published at
 **[docs.gauzy.co](https://docs.gauzy.co)**. This folder only points there.
 
 ## Read
@@ -18,7 +18,7 @@ The Ever Gauzy documentation does not live in this repository. It is written in
 | 🚢 Deployment (Kubernetes)      | [docs.gauzy.co/deployment/kubernetes](https://docs.gauzy.co/deployment/kubernetes/)                       |
 | 🐳 Deployment (Docker Compose)  | [docs.gauzy.co/deployment/docker/docker-compose](https://docs.gauzy.co/deployment/docker/docker-compose/) |
 | 💻 Contributing to Gauzy        | [docs.gauzy.co/development/contributing](https://docs.gauzy.co/development/contributing/)                 |
-| 📚 Wiki                         | [github.com/ever-co/ever-gauzy/wiki](https://github.com/ever-co/ever-gauzy/wiki)                          |
+| 📚 Wiki                         | [github.com/ever-co/gauzy/wiki](https://github.com/ever-co/gauzy/wiki)                          |
 
 ## Use
 
@@ -31,7 +31,7 @@ The Ever Gauzy documentation does not live in this repository. It is written in
 
 ## Write or fix a page
 
-Open a pull request in **[`ever-co/ever-gauzy-docs`](https://github.com/ever-co/ever-gauzy-docs)**, not here:
+Open a pull request in **[`ever-co/gauzy-docs`](https://github.com/ever-co/gauzy-docs)**, not here:
 
 - the site is a [Docusaurus](https://docusaurus.io/) app in `website/`; the pages are Markdown under
   `website/docs/`, one folder per section of the sidebar;
