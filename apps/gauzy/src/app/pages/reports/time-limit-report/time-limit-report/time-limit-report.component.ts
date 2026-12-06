@@ -35,6 +35,20 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 	datePickerConfig$: Observable<any> = this.dateRangePickerBuilderService.datePickerConfig$;
 	payloads$: BehaviorSubject<ITimeLogFilters> = new BehaviorSubject(null);
 
+	/**
+	 * The report as last read: its rows with the request, range and time format that produced them. A line's details
+	 * open from it, so they never pair the rows on screen with newer filters whose read failed or is still running.
+	 */
+	private shown: {
+		request: IGetTimeLimitReportInput;
+		rangeStart: string | null;
+		rangeEnd: string | null;
+		timeFormat: ITimeLogFilters['timeFormat'];
+		periods: ITimeLimitPeriod[];
+	} | null = null;
+	/** The latest read started: an older one that answers later is dropped. */
+	private reportTicket = 0;
+
 	constructor(
 		private readonly cd: ChangeDetectorRef,
 		private readonly activatedRoute: ActivatedRoute,
@@ -128,21 +142,40 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 			return;
 		}
 
+		// What this read is for, as it stands now: the rows it brings are kept with it
+		const ticket = ++this.reportTicket;
+		const request = this.payloads$.getValue() as IGetTimeLimitReportInput;
+		const rangeStart = this.request?.startDate ? moment(this.request.startDate).format('YYYY-MM-DD') : null;
+		const rangeEnd = this.request?.endDate ? moment(this.request.endDate).format('YYYY-MM-DD') : null;
+		const timeFormat = this.filters?.timeFormat;
+
 		// Set the loading flag to true
 		this.loading = true;
 
 		try {
-			// Get the current payloads from the observable
-			const payloads = this.payloads$.getValue();
-
 			// Fetch the time limit report data from the timesheetService
-			this.dailyData = await this.timesheetService.getTimeLimit(payloads);
+			const periods = await this.timesheetService.getTimeLimit(request);
+			// A newer read was started meanwhile: its rows, not these, are the report's
+			if (ticket !== this.reportTicket) {
+				return;
+			}
+			this.dailyData = periods;
+			this.shown = {
+				request,
+				rangeStart,
+				rangeEnd,
+				timeFormat,
+				periods: (periods || []) as unknown as ITimeLimitPeriod[]
+			};
 		} catch (error) {
-			// Log any errors during the process
-			console.error(`Error while retrieving ${this.title} time limit report`, error);
+			if (ticket === this.reportTicket) {
+				// The rows on screen stay, with the request that produced them
+				console.error(`Error while retrieving ${this.title} time limit report`, error);
+			}
 		} finally {
-			// Set the loading flag to false, regardless of success or failure
-			this.loading = false;
+			if (ticket === this.reportTicket) {
+				this.loading = false;
+			}
 		}
 	}
 
@@ -153,8 +186,9 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 	 * @param row - The report line.
 	 */
 	openDetails(date: string, row: ITimeLimitRow): void {
-		const request = this.payloads$.getValue() as IGetTimeLimitReportInput;
-		if (!row || !request) {
+		// The rows on screen and the request that produced them
+		const shown = this.shown;
+		if (!row || !shown) {
 			return;
 		}
 
@@ -163,11 +197,11 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 				row,
 				date,
 				duration: this.duration,
-				request,
-				rangeStart: this.request?.startDate ? moment(this.request.startDate).format('YYYY-MM-DD') : null,
-				rangeEnd: this.request?.endDate ? moment(this.request.endDate).format('YYYY-MM-DD') : null,
-				timeFormat: this.filters?.timeFormat,
-				periods: (this.dailyData || []) as ITimeLimitPeriod[]
+				request: shown.request,
+				rangeStart: shown.rangeStart,
+				rangeEnd: shown.rangeEnd,
+				timeFormat: shown.timeFormat,
+				periods: shown.periods
 			},
 			autoFocus: true
 		});

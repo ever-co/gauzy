@@ -145,6 +145,24 @@ describe('TimeLimitDetailsComponent', () => {
 		expect(segment.width).toBeCloseTo(100 / 24, 5);
 	});
 
+	it('keeps an entry its width across the repeated hour of a fall-back day (a DST change)', async () => {
+		// New York falls back on 2026-11-01 at 02:00 EDT (06:00 UTC): 01:50 EDT to 01:10 EST is 20 minutes.
+		const { component } = build([log('repeat', '2026-11-01T05:50:00.000Z', 1200)], [], {
+			date: '2026-11-01',
+			duration: 'day',
+			rangeEnd: '2026-11-01',
+			timeZone: 'America/New_York'
+		});
+		await settle();
+
+		const segments = component.timeline[0].segments;
+		expect(segments).toHaveLength(2);
+		expect(segments[0].left).toBeCloseTo((110 * 60) / 864, 5); // 01:50
+		expect(segments[1].left).toBeCloseTo((60 * 60) / 864, 5); // 01:00, the second time
+		expect(segments[0].width + segments[1].width).toBeCloseTo((100 * 20) / 1440, 5);
+		expect(new Set(segments.map((segment) => segment.id)).size).toBe(2);
+	});
+
 	it('reads the line anew after an entry changed, so the headline figures follow it', async () => {
 		const periods = [{ date: '2026-11-01', employees: [line(3600)] }];
 		const { component, entryClosed, timesheet } = build([], periods);
@@ -160,5 +178,81 @@ describe('TimeLimitDetailsComponent', () => {
 		expect(timesheet.getTimeLimit).toHaveBeenCalledWith(
 			expect.objectContaining({ employeeIds: [EMPLOYEE.id], startDate: '2026-11-01 00:00:00' })
 		);
+	});
+
+	describe('after an entry changed', () => {
+		const changeEntry = (entryClosed: (result: unknown) => void, component: TimeLimitDetailsComponent) => {
+			component.openEntry(log('entry', '2026-11-03T09:00:00.000Z', 1800));
+			entryClosed(true);
+		};
+
+		it('keeps the newest read of the line when two reads answer out of order', async () => {
+			const periods = [{ date: '2026-11-01', employees: [line(3600)] }];
+			const { component, entryClosed, timesheet } = build([], periods);
+			await settle();
+			let answerFirst: (value: ITimeLimitPeriod[]) => void = () => undefined;
+			timesheet.getTimeLimit
+				.mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve))) // the first change's read
+				.mockResolvedValueOnce([]) // its period before
+				.mockResolvedValueOnce([{ date: '2026-11-01', employees: [line(900)] }]) // the second change's read
+				.mockResolvedValueOnce([]);
+
+			changeEntry(entryClosed, component);
+			changeEntry(entryClosed, component);
+			await settle();
+			expect(component.row.duration).toBe(900);
+
+			answerFirst([{ date: '2026-11-01', employees: [line(1800)] }]);
+			await settle();
+			expect(component.row.duration).toBe(900);
+			expect(component.periods[0].employees[0].duration).toBe(900);
+		});
+
+		it('keeps the change for its own period when the dialog moved on before the line was read', async () => {
+			const periods = [
+				{ date: '2026-11-01', employees: [line(3600)] },
+				{ date: '2026-11-08', employees: [line(7200)] }
+			];
+			const { component, entryClosed, timesheet } = build([], periods);
+			await settle();
+			let answer: (value: ITimeLimitPeriod[]) => void = () => undefined;
+			timesheet.getTimeLimit.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+
+			changeEntry(entryClosed, component);
+			component.stepPeriod(1);
+			await settle();
+			expect(component.row.duration).toBe(7200);
+
+			answer([{ date: '2026-11-01', employees: [line(1800)] }]);
+			await settle();
+			expect(component.row.duration).toBe(7200); // the period shown is not the one read
+
+			component.stepPeriod(-1);
+			await settle();
+			expect(component.row.duration).toBe(1800);
+		});
+
+		it('holds the PDF back while the line is read, and offers to read it again when that fails', async () => {
+			const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+			const periods = [{ date: '2026-11-01', employees: [line(3600)] }];
+			const { component, entryClosed, timesheet } = build([], periods);
+			await settle();
+			expect(component.exportReady).toBe(true);
+			timesheet.getTimeLimit.mockRejectedValueOnce(new Error('down'));
+
+			changeEntry(entryClosed, component);
+			expect(component.exportReady).toBe(false);
+			await settle();
+			expect(component.rowStale).toBe(true);
+			expect(component.exportReady).toBe(false);
+
+			timesheet.getTimeLimit.mockResolvedValueOnce([{ date: '2026-11-01', employees: [line(1800)] }]);
+			component.retryRow();
+			await settle();
+			expect(component.rowStale).toBe(false);
+			expect(component.exportReady).toBe(true);
+			expect(component.row.duration).toBe(1800);
+			error.mockRestore();
+		});
 	});
 });

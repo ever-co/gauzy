@@ -626,7 +626,7 @@ $type-colors: (
 	color: var(--gauzy-text-color-1);
 }
 
-// A time entry opens in the time log dialog: the whole row is the control.
+// A time entry opens in the time log dialog: a click anywhere on the row, or its own button (the entry's time).
 .entry-row {
 	margin: 0 -0.5rem;
 	padding-inline: 0.5rem;
@@ -638,14 +638,33 @@ $type-colors: (
 		background-color: var(--gauzy-card-2);
 	}
 
-	&:focus-visible {
-		outline: 2px solid var(--color-primary-default);
-		outline-offset: -2px;
-	}
-
 	&:first-child {
 		padding-top: 0.5rem;
 	}
+}
+
+// The entry's own control: a native button, styled as the time it shows.
+.entry-open {
+	padding: 0;
+	border: 0;
+	border-radius: var(--gauzy-radius-sm);
+	background: none;
+	font-family: inherit;
+	text-align: start;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+	}
+}
+
+// The headline figures could not be read again after an entry changed.
+.row-note {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
 }
 
 .list-note {
@@ -834,8 +853,32 @@ $type-colors: (
 		grid-template-columns: 5.5rem minmax(0, 1fr);
 	}
 
+	// An entry's type and activity go to a second line under it, rather than away.
+	.entry-row {
+		flex-wrap: wrap;
+
+		&::after {
+			content: '';
+			order: 1;
+			flex-basis: 100%;
+		}
+
+		.list-name {
+			flex-basis: 0;
+		}
+	}
+
+	.entry-type,
 	.entry-activity {
-		display: none;
+		order: 2;
+	}
+
+	.entry-type {
+		margin-inline-start: calc(7rem + 1rem);
+	}
+
+	.entry-activity {
+		flex-basis: auto;
 	}
 
 	.details-footer {
@@ -849,10 +892,6 @@ $type-colors: (
 
 	.entry-time {
 		flex-basis: 7rem;
-	}
-
-	.entry-type {
-		display: none;
 	}
 
 	.bar-row,

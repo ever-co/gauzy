@@ -64,6 +64,13 @@
 	margin-inline-start: auto;
 }
 
+// Where the row is wider than the card (the first unstacked width, with the sidebar open), the card scrolls
+// sideways instead of clipping it, so the View button at the row's end stays reachable. Up and down it still
+// clips, for the rows' hover fill to keep the card's radius.
+:host .card {
+	overflow-x: auto;
+}
+
 // Pulled 12px into the row's 16px gutter, so the icon ends near the row's edge
 // instead of 20px short of it.
 .view-button {

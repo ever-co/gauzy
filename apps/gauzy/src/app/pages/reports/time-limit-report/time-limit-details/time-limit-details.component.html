@@ -150,6 +150,16 @@
 			</div>
 		</section>
 
+		@if (rowStale) {
+			<p class="panel-note row-note" role="status">
+				<nb-icon icon="alert-circle-outline" aria-hidden="true"></nb-icon>
+				<span>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.FIGURES_UNAVAILABLE' | translate }}</span>
+				<button type="button" nbButton ghost size="tiny" status="basic" (click)="retryRow()">
+					{{ 'BUTTONS.RETRY' | translate }}
+				</button>
+			</p>
+		}
+
 		<div class="breakdown" [nbSpinner]="loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
 			@if (failed) {
 				<p class="panel-note">
@@ -411,16 +421,11 @@
 						</header>
 						<ul class="list">
 							@for (log of entries; track log.id) {
-								<li
-									class="list-row entry-row"
-									role="button"
-									tabindex="0"
-									[attr.aria-label]="'REPORT_PAGE.TIME_LIMIT.DETAILS.OPEN_ENTRY' | translate"
-									(click)="openEntry(log)"
-									(keydown.enter)="openEntry(log)"
-									(keydown.space)="$event.preventDefault(); openEntry(log)"
-								>
-									<span class="entry-time">
+								<!-- A click anywhere on the row opens the entry; the keyboard and screen readers reach it by its
+								     own button, the entry's time, whose click comes up to the row. The task and project links
+								     are controls of their own beside it. -->
+								<li class="list-row entry-row" (click)="openEntry(log)">
+									<button type="button" class="entry-time entry-open" [attr.aria-label]="entryLabel(log)">
 										@if (isMultiDay) {
 											<span class="entry-date">
 												{{ log.startedAt | utcToTimezone : timeZone | dateFormat }}
@@ -435,14 +440,13 @@
 												{{ log.stoppedAt | utcToTimezone : timeZone | timeFormat : timeFormat : false }}
 											}
 										</span>
-									</span>
+									</button>
 									<span class="list-name">
 										@if (log.task?.id) {
 											<a
 												class="list-title entity-link"
 												[routerLink]="taskLink(log.task.id)"
 												(click)="$event.stopPropagation(); close()"
-												(keydown.enter)="$event.stopPropagation()"
 											>
 												{{ log.task.title }}
 											</a>
@@ -455,7 +459,6 @@
 													class="entity-link"
 													[routerLink]="projectLink(log.project.id)"
 													(click)="$event.stopPropagation(); close()"
-													(keydown.enter)="$event.stopPropagation()"
 													>{{ log.project.name }}</a
 												>
 											} @else {
@@ -516,7 +519,7 @@
 				ghost
 				size="tiny"
 				class="pdf-button"
-				[disabled]="loading || failed"
+				[disabled]="!exportReady"
 				(click)="downloadPdf()"
 			>
 				<nb-icon icon="file-text-outline"></nb-icon>

@@ -219,7 +219,13 @@
 			class="view-button"
 			[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
 			nbTooltipPlacement="top"
-			[attr.aria-label]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+			[attr.aria-label]="
+				('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+				': ' +
+				(timeLogRow?.employee?.user?.name || '') +
+				', ' +
+				(date | dateFormat)
+			"
 			(click)="openDetails(date, timeLogRow)"
 		>
 			<nb-icon icon="eye-outline"></nb-icon>
@@ -302,7 +308,13 @@
 			class="view-button"
 			[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
 			nbTooltipPlacement="top"
-			[attr.aria-label]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+			[attr.aria-label]="
+				('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+				': ' +
+				(timeLogRow?.employee?.user?.name || '') +
+				', ' +
+				(date | dateFormat)
+			"
 			(click)="openDetails(date, timeLogRow)"
 		>
 			<nb-icon icon="eye-outline"></nb-icon>

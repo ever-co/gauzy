@@ -1376,6 +1376,7 @@
 				"TOP_TASKS": "主要任务",
 				"NO_TIME": "此期间没有记录时间。",
 				"UNAVAILABLE": "无法加载明细。",
+				"FIGURES_UNAVAILABLE": "更改后无法重新读取合计。",
 				"AVG_ACTIVITY": "平均活跃度",
 				"ENTRIES": "时间记录",
 				"BILLABLE": "可计费",

@@ -206,10 +206,31 @@ export class TimeLimitDetailsComponent implements OnInit {
 	get entryChanged(): boolean {
 		return this.changed;
 	}
+
+	/** The headline figures of the line shown could not be read again after an entry changed. */
+	get rowStale(): boolean {
+		return this.rowsStale.has(this.lineKey());
+	}
+
+	/**
+	 * Whether the PDF can be made: the entries and the headline figures are both in for the line shown, so the two
+	 * agree. While the line is read again after an entry changed, or when that read failed, it waits.
+	 */
+	get exportReady(): boolean {
+		const key = this.lineKey();
+		return !this.loading && !this.failed && !this.rowsRefreshing.has(key) && !this.rowsStale.has(key);
+	}
 	/** The latest read started: an older one that answers later is dropped. */
 	private loadTicket = 0;
 	/** An entry is open in its own dialog on top of this one: the arrow keys are its, not ours. */
 	private entryOpen = false;
+	/**
+	 * Lines read again after an entry changed, by period and employee: the latest read of each (an older one that
+	 * answers later is dropped), those still being read, and those whose read failed.
+	 */
+	private rowTickets = new Map<string, number>();
+	private rowsRefreshing = new Set<string>();
+	private rowsStale = new Set<string>();
 
 	ngOnInit(): void {
 		if (!this.row) {
@@ -437,6 +458,22 @@ export class TimeLimitDetailsComponent implements OnInit {
 		return { date, employeeId: this.row?.employee?.id };
 	}
 
+	/** What the button that opens an entry reads out: which entry it is, by its time and task. */
+	entryLabel(log: ITimeLog): string {
+		const locale = this._translateService.getCurrentLang() || 'en';
+		const t = (key: string) => this._translateService.instant(key);
+		const format = this.timeFormat ?? this._store.selectedOrganization?.timeFormat;
+		const clock = format === TimeFormatEnum.FORMAT_24_HOURS ? 'HH:mm' : 'hh:mm A';
+		const local = (value: Date | string) => moment.utc(value).tz(this.timeZone).locale(locale);
+		const until =
+			log.isRunning || !log.stoppedAt
+				? t('REPORT_PAGE.TIME_LIMIT.DETAILS.RUNNING')
+				: local(log.stoppedAt).format(clock);
+		const day = this.isMultiDay ? `${local(log.startedAt).format('LL')}, ` : '';
+		const task = log.task?.title || t('REPORT_PAGE.NO_TASK');
+		return `${t('REPORT_PAGE.TIME_LIMIT.DETAILS.OPEN_ENTRY')}: ${day}${local(log.startedAt).format(clock)} – ${until}, ${task}`;
+	}
+
 	/** An entry's own average activity, as a whole percentage; `null` without slots. */
 	activityOf(log: ITimeLog): number | null {
 		return this.entryActivity.has(log.id) ? this.entryActivity.get(log.id) : null;
@@ -464,6 +501,11 @@ export class TimeLimitDetailsComponent implements OnInit {
 				untilDestroyed(this)
 			)
 			.subscribe();
+	}
+
+	/** Reads the line shown again, after that read failed. */
+	retryRow(): void {
+		void this.refreshRow();
 	}
 
 	/**
@@ -655,6 +697,15 @@ export class TimeLimitDetailsComponent implements OnInit {
 		this.resetBreakdown();
 		this.loadBreakdown();
 		this.loadPrevious();
+		// Back on a line whose read after an entry change failed: read it again.
+		if (this.rowsStale.has(this.lineKey())) {
+			void this.refreshRow();
+		}
+	}
+
+	/** A line of the report, by its period and employee: the line shown, unless another is named. */
+	private lineKey(date: string = this.date, employeeId: string | undefined = this.row?.employee?.id): string {
+		return `${date}|${employeeId ?? ''}`;
 	}
 
 	/**
@@ -805,27 +856,35 @@ export class TimeLimitDetailsComponent implements OnInit {
 	/**
 	 * Reads the line anew after an entry changed here: the headline figures are the report line's own, so they follow
 	 * the change, and the period the arrows come back to holds it too. A line with nothing left is nothing spent.
+	 *
+	 * Each line keeps only its latest read. The answer goes to the line's period in any case, and to the headline only
+	 * while that line is still shown; the dialog may have moved to another period or employee meanwhile.
 	 */
 	private async refreshRow(): Promise<void> {
-		const employeeId = this.row?.employee?.id;
+		const base = this.row;
+		const employeeId = base?.employee?.id;
 		if (!employeeId || !this.request) {
 			return;
 		}
 		const date = this.date;
+		const key = this.lineKey(date, employeeId);
+		const ticket = (this.rowTickets.get(key) ?? 0) + 1;
+		this.rowTickets.set(key, ticket);
+		this.rowsRefreshing.add(key);
+		const latest = () => this.rowTickets.get(key) === ticket;
 		try {
 			const periods = ((await this._timesheetService.getTimeLimit({
 				...this.request,
 				...this.apiBounds(this.from, this.to),
 				employeeIds: [employeeId]
 			})) || []) as unknown as ITimeLimitPeriod[];
-			if (this.date !== date || this.row?.employee?.id !== employeeId) {
+			if (!latest()) {
 				return;
 			}
 			const lineOf = (period?: ITimeLimitPeriod) =>
 				(period?.employees || []).find((line) => line.employee?.id === employeeId);
 			const line = lineOf(periods.find((period) => period.date === date)) ?? periods.map(lineOf).find(Boolean);
-			const row: ITimeLimitRow = line ?? { ...this.row, duration: 0, durationPercentage: 0 };
-			this.row = row;
+			const row: ITimeLimitRow = line ?? { ...base, duration: 0, durationPercentage: 0 };
 			this.periods = this.periods.map((period) => {
 				if (period.date !== date) {
 					return period;
@@ -838,9 +897,20 @@ export class TimeLimitDetailsComponent implements OnInit {
 						: [...period.employees, row]
 				};
 			});
+			if (this.lineKey() === key) {
+				this.row = row;
+			}
+			this.rowsStale.delete(key);
 		} catch (error) {
+			if (!latest()) {
+				return;
+			}
 			console.error('Error while reading the time limit line again', error);
+			this.rowsStale.add(key);
 		} finally {
+			if (latest()) {
+				this.rowsRefreshing.delete(key);
+			}
 			this._cd.markForCheck();
 		}
 	}
@@ -978,6 +1048,15 @@ export class TimeLimitDetailsComponent implements OnInit {
 		// of 23 or 25 hours (a DST change) still puts noon under 12:00.
 		const clock = (time: moment.Moment) => ((time.hours() * 60 + time.minutes()) * 60 + time.seconds()) / 864;
 
+		// A log the zone's offset changes in (a DST change) is cut there, so each piece's clock times run forward: one
+		// across the repeated hour of a fall-back day keeps its width, and one across a spring-forward gap skips it.
+		const untils = moment.tz.zone(this.timeZone)?.untils ?? [];
+		const pieces = (from: moment.Moment, to: moment.Moment): Array<[moment.Moment, moment.Moment]> => {
+			const cuts = untils.filter((until) => until > from.valueOf() && until < to.valueOf());
+			const bounds = [from, ...cuts.map((until) => moment.tz(until, this.timeZone)), to];
+			return bounds.slice(1).map((end, index): [moment.Moment, moment.Moment] => [bounds[index], end]);
+		};
+
 		return this.days.map(({ date }) => {
 			const dayStart = moment.tz(date, 'YYYY-MM-DD', this.timeZone).startOf('day');
 			const dayEnd = dayStart.clone().add(1, 'day');
@@ -991,18 +1070,25 @@ export class TimeLimitDetailsComponent implements OnInit {
 				if (!to.isAfter(from)) {
 					continue;
 				}
-				const left = clock(from);
-				const right = to.isSame(dayEnd) ? 100 : clock(to);
 				const isBreak = log.logType === TimeLogType.BREAK;
 				const title = isBreak ? breakLabel : log.task?.title || noTask;
-				segments.push({
-					id: `${log.id}:${date}`,
-					type: (log.logType || TimeLogType.TRACKED).toLowerCase(),
-					left,
-					width: Math.max(right - left, 0),
-					tooltip: `${start.format(timeFormat)} – ${end.format(timeFormat)} · ${title} · ${formatDuration(
-						log.duration
-					)}`
+				const tooltip = `${start.format(timeFormat)} – ${end.format(timeFormat)} · ${title} · ${formatDuration(
+					log.duration
+				)}`;
+				pieces(from, to).forEach(([pieceStart, pieceEnd], index, all) => {
+					const left = clock(pieceStart);
+					// A piece that ends where the offset changes ends on the clock it ran on.
+					const last = index === all.length - 1;
+					const right = pieceEnd.isSame(dayEnd)
+						? 100
+						: clock(last ? pieceEnd : pieceEnd.clone().utcOffset(pieceStart.utcOffset()));
+					segments.push({
+						id: index ? `${log.id}:${date}:${index}` : `${log.id}:${date}`,
+						type: (log.logType || TimeLogType.TRACKED).toLowerCase(),
+						left,
+						width: Math.max(right - left, 0),
+						tooltip
+					});
 				});
 			}
 			return { date, segments };
