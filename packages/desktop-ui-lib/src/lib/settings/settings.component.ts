@@ -408,8 +408,9 @@ export class SettingsComponent implements OnInit, AfterViewInit, OnDestroy {
 			title: 'Ever Platform',
 			fields: [
 				{
-					// Empty or `true`: the Ever Platform connection is loaded (idle, nothing sent, until someone
-					// connects under Integrations > Ever Platform); `false` leaves it out. Applies on the next start.
+					// `true`: the Ever Platform connection is loaded (idle, nothing sent, until someone connects
+					// under Integrations > Ever Platform); `false` leaves it out; empty: the environment the app was
+					// launched with decides, else it is loaded. Applies on the next start.
 					name: 'EVER_CONNECT_ENABLED',
 					field: 'EVER_CONNECT_ENABLED',
 					value: ''
