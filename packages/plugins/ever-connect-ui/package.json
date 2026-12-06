@@ -32,6 +32,7 @@
 		"@angular/forms": "22.2.2",
 		"@gauzy/contracts": "^0.1.0",
 		"@gauzy/plugin-ui": "^0.1.0",
+		"@gauzy/ui-config": "^0.1.0",
 		"@gauzy/ui-core": "^0.1.0",
 		"@nebular/theme": "^18.0.0",
 		"@ngx-translate/core": "^18.0.0",

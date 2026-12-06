@@ -41,7 +41,7 @@ ARG NX_BRANCH
 FROM node:26.12.1-alpine3.24 AS dependencies
 
 LABEL maintainer="ever@ever.co"
-LABEL org.opencontainers.image.source="https://github.com/ever-co/ever-gauzy"
+LABEL org.opencontainers.image.source="https://github.com/ever-co/gauzy"
 
 # Global npm installs (here and in the proddependencies stage) go through the internal Verdaccio
 # cache when VERDACCIO_REGISTRY is set and its /-/ping answers - the same probe as the yarn

@@ -19,11 +19,13 @@ import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { ToastrService } from '@gauzy/ui-core/core';
 import { Store } from '@gauzy/ui-core/core';
 import { TaskSizesService } from '@gauzy/ui-core/core';
+import { taskLozengeColorOf, taskLozengeLabelOf } from '../task-lozenge';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
 	selector: 'ga-task-size-select',
 	templateUrl: './task-size-select.component.html',
+	styleUrls: ['./task-size-select.component.scss'],
 	providers: [
 		{
 			provide: NG_VALUE_ACCESSOR,
@@ -38,6 +40,9 @@ export class TaskSizeSelectComponent extends TranslationBaseComponent implements
 	private subject$: Subject<boolean> = new Subject();
 	public organization: IOrganization;
 	public sizes$: BehaviorSubject<ITaskSize[]> = new BehaviorSubject([]);
+	/** The colour and the name a size's lozenge shows. */
+	readonly colorOf = taskLozengeColorOf;
+	readonly labelOf = taskLozengeLabelOf;
 
 	/**
 	 * Default global task sizes

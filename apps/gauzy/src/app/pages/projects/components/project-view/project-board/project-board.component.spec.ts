@@ -1,8 +1,11 @@
 import { ChangeDetectorRef, SimpleChange } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { Router } from '@angular/router';
+import { NbDialogService } from '@nebular/theme';
+import { TranslateService } from '@ngx-translate/core';
+import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { ITask } from '@gauzy/contracts';
-import { Store, TimesheetStatisticsService, ToastrService } from '@gauzy/ui-core/core';
+import { Store, TasksService, TimesheetStatisticsService, ToastrService } from '@gauzy/ui-core/core';
 import { ProjectBoardComponent } from './project-board.component';
 
 const PARENT_ID = 'aaaaaaaa-1111-4111-8111-111111111111';
@@ -52,7 +55,11 @@ describe('ProjectBoardComponent', () => {
 			{ hasAnyPermission: () => true } as unknown as Store,
 			toastr as unknown as ToastrService,
 			statistics as unknown as TimesheetStatisticsService,
-			{ markForCheck: jest.fn() } as unknown as ChangeDetectorRef
+			{ markForCheck: jest.fn() } as unknown as ChangeDetectorRef,
+			{} as unknown as TasksService,
+			{} as unknown as NbDialogService,
+			{} as unknown as Router,
+			{ instant: (key: string, params?: { count: number }) => (params ? `${key}:${params.count}` : key) } as unknown as TranslateService
 		);
 		Object.assign(component, { parentId: PARENT_ID, organizationId: ORGANIZATION, tenantId: TENANT, ...inputs });
 		component.ngOnChanges({ parentId: new SimpleChange(undefined, PARENT_ID, true) });
@@ -181,6 +188,176 @@ describe('ProjectBoardComponent', () => {
 
 		expect(component.visibleCards(open).map((card) => card.id)).toEqual(['sub-1', 'sub-2']);
 		expect(component.visibleCards(done)).toEqual([]);
+	});
+
+	describe('the list view', () => {
+		it('lists the cards the filter leaves, in the board order', async () => {
+			const component = await board();
+
+			expect(component.listCards.map((card) => card.id)).toEqual([PARENT_ID, 'sub-1', 'sub-2']);
+
+			component.filter = { ...component.filter, search: 'sub' };
+
+			expect(component.listCards.map((card) => card.id)).toEqual(['sub-1', 'sub-2']);
+		});
+
+		it('ticks every row on show, acts only on ticked rows on show, and never deletes the parent', async () => {
+			const component = await board();
+
+			component.selectAll(true);
+
+			expect(component.selectedCards.map((card) => card.id)).toEqual([PARENT_ID, 'sub-1', 'sub-2']);
+			expect(component.deletableSelected.map((card) => card.id)).toEqual(['sub-1', 'sub-2']);
+
+			component.filter = { ...component.filter, search: 'sub-2' };
+
+			expect(component.selectedCards.map((card) => card.id)).toEqual(['sub-2']);
+
+			component.selectAll(false);
+
+			expect(component.selectedCards).toEqual([]);
+		});
+
+		it('moves the ticked rows to a status, saves each, and tells the host once', async () => {
+			const put = jest.fn(() => of({}));
+			Object.assign(http, { put });
+			const component = await board();
+			const [open, done] = component.board.value;
+			const moved = jest.fn();
+			component.taskMoved.subscribe(moved);
+			component.toggleSelected(open.cards.find((card) => card.id === 'sub-1'));
+			component.toggleSelected(open.cards.find((card) => card.id === PARENT_ID));
+			component.toggleSelected(done.cards[0]);
+
+			await component.moveSelectedTo(done);
+
+			// The card already done stays; the other two move.
+			expect(put).toHaveBeenCalledTimes(2);
+			expect(done.cards.map((card) => card.id).sort()).toEqual([PARENT_ID, 'sub-1', 'sub-2'].sort());
+			expect(open.cards).toEqual([]);
+			expect(moved).toHaveBeenCalledTimes(1);
+		});
+
+		it('puts rows back in their column order when their moves together fail', async () => {
+			Object.assign(http, { put: jest.fn(() => throwError(() => new Error('refused'))) });
+			const component = await board();
+			const [open, done] = component.board.value;
+			open.cards.forEach((card) => component.toggleSelected(card));
+
+			await component.moveSelectedTo(done);
+
+			expect(open.cards.map((card) => card.id)).toEqual([PARENT_ID, 'sub-1']);
+			expect(toastr.danger).toHaveBeenCalledTimes(2);
+		});
+
+		it('puts peer rows back in the order they had when their moves together fail', async () => {
+			http.get.mockImplementation((url: string) => {
+				if (url.endsWith('/task-statuses')) return of({ items: STATUSES });
+				if (url.endsWith(`/tasks/${PARENT_ID}`)) return parent$();
+				return of({ items: [task('sub-1', 'open'), task('sub-2', 'open'), task('sub-3', 'open')], total: 3 });
+			});
+			Object.assign(http, { put: jest.fn(() => throwError(() => new Error('refused'))) });
+			const component = await board();
+			const [open, done] = component.board.value;
+			component.toggleSelected(open.cards.find((card) => card.id === 'sub-1'));
+			component.toggleSelected(open.cards.find((card) => card.id === 'sub-2'));
+
+			await component.moveSelectedTo(done);
+
+			expect(open.cards.map((card) => card.id)).toEqual([PARENT_ID, 'sub-1', 'sub-2', 'sub-3']);
+			expect(done.cards).toEqual([]);
+		});
+
+		it('reports a task that was deleted, not the first one ticked', async () => {
+			const component = await board();
+			const deleteTask = jest
+				.fn()
+				.mockReturnValueOnce(throwError(() => new Error('refused')))
+				.mockReturnValueOnce(of(undefined));
+			Object.assign(component as any, {
+				_tasksService: { deleteTask },
+				_dialogService: { open: () => ({ onClose: of(true) }) }
+			});
+			const changed = jest.fn();
+			component.taskChanged.subscribe(changed);
+			component.selectAll(true);
+
+			await component.deleteSelected();
+
+			// The parent's own row is never deleted: sub-1 failed, sub-2 went.
+			expect(deleteTask.mock.calls.map(([id]) => id)).toEqual(['sub-1', 'sub-2']);
+			expect(changed).toHaveBeenCalledWith('sub-2');
+		});
+	});
+
+	describe('deleting the ticked rows, counted', () => {
+		it('says how many tasks go, and deletes them once however often Delete is pressed', async () => {
+			const component = await board();
+			const deleteTask = jest.fn(() => of(undefined));
+			const close$ = new Subject<boolean>();
+			const open = jest.fn(() => ({ onClose: close$ }));
+			Object.assign(component as any, { _tasksService: { deleteTask }, _dialogService: { open } });
+			component.selectAll(true);
+
+			const first = component.deleteSelected();
+			await component.deleteSelected(); // pressed again while the confirmation is open
+			expect(open).toHaveBeenCalledTimes(1);
+			expect((open.mock.calls[0] as unknown[])[1]).toEqual({ context: { recordType: 'PROJECT_VIEW.BOARD_LIST.DELETE_COUNT:2', isRecord: false } });
+			expect(component.deleting).toBe(true);
+
+			close$.next(true);
+			await first;
+			expect(deleteTask).toHaveBeenCalledTimes(2);
+			expect(component.deleting).toBe(false);
+		});
+
+		it('deletes nothing when the confirmation is refused, and lets Delete be pressed again', async () => {
+			const component = await board();
+			const deleteTask = jest.fn(() => of(undefined));
+			Object.assign(component as any, { _tasksService: { deleteTask }, _dialogService: { open: () => ({ onClose: of(false) }) } });
+			component.selectAll(true);
+			await component.deleteSelected();
+			expect(deleteTask).not.toHaveBeenCalled();
+			expect(component.deleting).toBe(false);
+		});
+	});
+
+	describe("a card's Edit", () => {
+		it('opens no editor when the board has gone to another task while the task was read', async () => {
+			const component = await board();
+			const [open] = component.board.value;
+			let answer: (task: ITask) => void;
+			const open$ = jest.fn();
+			Object.assign(component as any, {
+				_tasksService: { getById: () => new Promise<ITask>((resolve) => (answer = resolve)) },
+				_dialogService: { open: open$ }
+			});
+
+			const editing = component.editCard(open.cards[1]);
+			component.parentId = 'eeeeeeee-5555-4555-8555-555555555555';
+			answer(task('sub-1', 'open'));
+			await editing;
+
+			expect(open$).not.toHaveBeenCalled();
+		});
+
+		it('opens no editor once the board is gone', async () => {
+			const component = await board();
+			const [open] = component.board.value;
+			let answer: (task: ITask) => void;
+			const open$ = jest.fn();
+			Object.assign(component as any, {
+				_tasksService: { getById: () => new Promise<ITask>((resolve) => (answer = resolve)) },
+				_dialogService: { open: open$ }
+			});
+
+			const editing = component.editCard(open.cards[1]);
+			component.ngOnDestroy();
+			answer(task('sub-1', 'open'));
+			await editing;
+
+			expect(open$).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('dropping a card', () => {

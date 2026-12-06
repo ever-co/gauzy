@@ -4,7 +4,9 @@
 
 Connects an Ever Gauzy installation to Ever Platform, links its organizations to Ever organizations, and keeps the state of each integration the organizations consent to in app.ever.co.
 
-**Off by default.** Unless `EVER_CONNECT_ENABLED=true`, the module is not part of the API at all: no route (`/api/ever-connect/*` answers 404), no timer, no HTTP client object, no request. Loaded but not connected, it sends nothing until the operator of the installation submits a connect code.
+**Off by default.** Unless `EVER_CONNECT_ENABLED=true`, the connection module is not part of the API at all: none of its routes (`/api/ever-connect/*` answers 404), no timer, no HTTP client object, no request. Loaded but not connected, it sends nothing until the operator of the installation submits a connect code.
+
+One route is always there, whatever the setting: the read-only [licence summary](#licence-and-members-suggestions-self-hosted-installations) of a self-hosted installation (`GET /api/ever-connect/licence-summary`). It reads this installation's database and sends nothing anywhere.
 
 The web part is [`@gauzy/plugin-ever-connect-ui`](../ever-connect-ui/README.md): **Integrations > Ever Platform**.
 
@@ -234,6 +236,64 @@ Tables `ever_connect_connection`, `ever_connect_link`, `ever_connect_integration
 - **After a disconnect** the connection row keeps its ids and times (status `disconnected`, no document, no key), the links stay as archived rows (`unlinked`, no document), and the integration states, the policy and the audit stay, for the operator.
 - **When a Gauzy organization or tenant is deleted**, its link is removed on Ever Platform (best effort) and here, and its rows are deleted from `ever_connect_link`, `ever_connect_integration`, `ever_connect_lookup_cache` and `ever_connect_audit`; the audit keeps one row of the installation saying a deleted organization's link was removed, without the organization's ids. The tables have no foreign keys, so this runs when Gauzy deletes the organization through its entities and, for any other deletion, before each heartbeat, each read of the event feed and each re-read of the states.
 
+## Licence and members suggestions (self-hosted installations)
+
+A self-hosted installation needs no account, no licence and no connection: every feature works, for any number of members. This part only **suggests**, to the people who run the installation, connecting to Ever Platform and buying members. It refuses, holds and limits nothing: there is no check where an employee, an agent, a user or an invite is created, no route answers differently above a number of members, and setup asks for no licence key. `licence-no-guard.spec.ts` pins that.
+
+### `GET /api/ever-connect/licence-summary`
+
+Always part of the API, also with `EVER_CONNECT_ENABLED` unset: it is a small module of its own (`EverConnectLicencePlugin`), and the connection module stays unloaded. It reads this installation's database only (the count, and the entitlement document already stored): **it makes no request, to Ever Platform or anywhere else**, writes nothing, and is answered with `Cache-Control: no-store`.
+
+- **Who**: the owners and administrators of the tenant (roles `SUPER_ADMIN` and `ADMIN`); everyone else gets 403. On an installation with more than one tenant only its operator gets it (404 for everyone else): a tenant there does not run the installation.
+- **Answer**:
+
+    ```json
+    {
+    	"selfHosted": true,
+    	"connectAvailable": true,
+    	"connected": true,
+    	"licence": { "ids": ["EVR-…"], "planCode": "…", "tier": "paid", "status": "valid" },
+    	"members": { "used": 27, "employees": 25, "agents": 2, "covered": 25 },
+    	"state": "over",
+    	"notice": { "kind": "over_licence", "members": 27, "covered": 25, "extra": 2 },
+    	"pricing": { "includedMembers": 25, "additionalMemberMonthlyUsd": 5 },
+    	"links": {
+    		"connect": "https://app.ever.co/connect/new?product=gauzy",
+    		"addMembers": "https://app.ever.co/o/<handle>/billing",
+    		"pricing": "https://gauzy.co/pricing"
+    	}
+    }
+    ```
+
+- **What is counted** (`members.used`): the active employees of the caller's tenant that are neither archived nor deleted, people (`employees`) and agents (`agents`, `employee.kind = 'agent'`) together, with one `COUNT` on `employee`. Inactive, archived and deleted records are not counted. Nothing else uses this number: payroll, the statistics and the usage report count as they did.
+- **What a licence covers** (`members.covered`): `limits.members` of the installation's verified entitlement document, when it is a whole number of 0 or more. `-1` (unlimited), no document, or a document that expired: `null`, and then the installation is never said to be over its licence.
+- **`connectAvailable`**: `true` where the connection module is loaded (`EVER_CONNECT_ENABLED=true`), so a connect code can be used on **Integrations > Ever Platform**.
+- **`state`**:
+    - `cloud`: Ever operates the installation (see below). Nothing is counted, nothing is read, nothing is shown.
+    - `not_connected`: no connection to Ever Platform, or the connection is switched off, or what is stored of it cannot be read (see `notice`).
+    - `no_licence`: connected, and the document names no licence (the free tier, or no document yet).
+    - `covered`: a licence, and the members are within what it covers, or what it covers is not known.
+    - `over`: a licence that covers fewer members than there are.
+- **`notice`**: the one suggestion the web app may show. `over_licence` when `state` is `over`; `no_licence` when there is no licence and there are more than 25 members (`LICENCE_INCLUDED_MEMBERS`, what a licence includes); otherwise `null`. `extra` is `members - covered`. When the stored connection cannot be read (its tables are missing), or a document is stored and cannot be read (the secret that protects it changed, or it is damaged), the answer is `not_connected` with `notice: null`: a licence may be in what could not be read, so the installation is never told it has none, and nothing is suggested on a guess.
+- **`links`**: where the buttons lead. `pricing` is the product's own page (`https://ever.team/pricing` when `EVER_STATS_SERVES` is exactly `teams`); `addMembers` carries the handle of the Ever organization the installation is connected to, which Ever Platform already has, and nothing else.
+
+Another web app of the same installation (Ever Teams) shows the same suggestions by reading this route with the person's own token: `state`, `notice`, `members`, `pricing` and `links` are all it needs, and any answer other than 200 means "show nothing".
+
+### Ever-operated installations never get a suggestion
+
+There the answer is `{ "selfHosted": false, "state": "cloud", "notice": null, … }` and the employees are not even counted. An installation is Ever-operated when either holds:
+
+1. its operator declared it: `EVER_INSTALL_SOURCE=cloud`;
+2. it answers on one of Ever's own domains (`gauzy.co`, `ever.team`, `ever.works`, `ever.co`, and their subdomains): the host of `API_BASE_URL` or `CLIENT_BASE_URL`, or of the request itself (`Host`, `X-Forwarded-Host`, `Origin`).
+
+The second is a safety net for an Ever deployment that does not declare its install source. It only ever hides the suggestions: it changes nothing else, and not the install source the installation reports. The web app applies the same rule before it asks (see its README), so on Ever's cloud the route is not even called.
+
+### What is shown, to whom, and what is sent
+
+- **Shown** by [`@gauzy/plugin-ever-connect-ui`](../ever-connect-ui/README.md), to owners and administrators only, never to a regular member: a Licence section on **Integrations > Ever Platform**, one notice that can be dismissed, and an optional "Connect to Ever Platform" card on the first-run page and in the desktop setup wizard ("Connect" or "Not now").
+- **Blocked**: nothing. No code reads the summary to decide anything.
+- **Sent**: nothing new. The summary is made from what the installation already has. While the installation is not connected, nothing about its members, its licence or these suggestions leaves it. Connecting sends what "What connecting sends" lists, as before. The buttons are plain links to app.ever.co or to the product's site, opened in a new tab.
+
 ## Environment variables
 
 | Variable                                               | Default               | Meaning                                                                                                                               |
@@ -260,4 +320,4 @@ Tables `ever_connect_connection`, `ever_connect_link`, `ever_connect_integration
 
 ## How to verify yourself
 
-Run the API with `EVER_CONNECT_ENABLED` unset and capture its traffic (for example `tcpdump -i any host api.ever.co`, or a Compose network with `internal: true`): there is none from this module, and `/api/ever-connect/status` answers 404. Set `EVER_CONNECT_ENABLED=true` without connecting: still none. After connecting, every request is one of the table above.
+Run the API with `EVER_CONNECT_ENABLED` unset and capture its traffic (for example `tcpdump -i any host api.ever.co`, or a Compose network with `internal: true`): there is none from this module, and `/api/ever-connect/status` answers 404. `/api/ever-connect/licence-summary` answers an owner or administrator in that state too, and asking for it causes no traffic either. Set `EVER_CONNECT_ENABLED=true` without connecting: still none. After connecting, every request is one of the table above.

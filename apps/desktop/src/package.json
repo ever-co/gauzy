@@ -48,7 +48,7 @@
 		"publish": [
 			{
 				"provider": "github",
-				"repo": "ever-gauzy-desktop",
+				"repo": "gauzy-desktop",
 				"releaseType": "release"
 			}
 		],

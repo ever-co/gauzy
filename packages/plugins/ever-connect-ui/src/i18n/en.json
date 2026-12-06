@@ -244,5 +244,48 @@
 			"terms_required": "Accept the documents below to create the workspace."
 		},
 		"SIGN_IN_ELSEWHERE": "Your workspace is ready. Sign in with Ever ID to open it."
+	},
+	"LICENCE": {
+		"TITLE": "Licence",
+		"CONNECTION": "Ever Platform",
+		"CONNECTED": "Connected",
+		"NOT_CONNECTED": "Not connected",
+		"LICENCE": "Licence",
+		"NONE": "None (free under AGPL)",
+		"NOT_KNOWN": "Free under AGPL. A licence you bought shows here once this installation is connected.",
+		"PLAN": "Plan {{ plan }}",
+		"STATUS": {
+			"grace": "could not be refreshed lately",
+			"expired": "expired"
+		},
+		"MEMBERS_LABEL": "Members",
+		"MEMBERS_OF": "{{ used }} of {{ covered }} members",
+		"MEMBERS": "{{ used }} members",
+		"MEMBERS_ONE": "1 member",
+		"COUNTED": "Active employees: {{ employees }}, active agents: {{ agents }}",
+		"CONNECT": "Connect to Ever Platform",
+		"ADD_MEMBERS": "Add members",
+		"SEE_LICENCES": "See licences",
+		"HINT_CONNECT": "To connect, create a connect code in app.ever.co and paste it in the Connection tab below.",
+		"OPTIONAL": "Connecting and a licence are optional. Every feature works without them, for any number of members."
+	},
+	"MEMBERS_NOTICE": {
+		"OVER": "You have {{ members }} members. Your licence covers {{ covered }}. Add {{ extra }} members: ${{ price }} per member per month.",
+		"OVER_ONE": "You have {{ members }} members. Your licence covers {{ covered }}. Add 1 member: ${{ price }} per month.",
+		"NO_LICENCE": "You have {{ members }} members. Free under AGPL. Running it for your business? A licence covers {{ covered }} members, and ${{ price }} per additional member per month.",
+		"DISMISS": "Dismiss"
+	},
+	"CONNECT_CARD": {
+		"TITLE": "Connect to Ever Platform",
+		"OPTIONAL": "Optional",
+		"LEAD": "You can connect this installation now or at any time later. Everything works without it.",
+		"BENEFIT_ORGANIZATIONS": "Work with other organizations",
+		"BENEFIT_PROFILE": "A public profile and handle",
+		"BENEFIT_CREDITS": "Free credits",
+		"BENEFIT_EVER_ID": "Sign in with Ever ID",
+		"BENEFIT_LICENCES": "Licences and members in one place",
+		"CONNECT": "Connect",
+		"NOT_NOW": "Not now",
+		"OPENED": "app.ever.co opened in a new tab. Create a connect code there, then paste it under Integrations > Ever Platform."
 	}
 }

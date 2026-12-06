@@ -60,6 +60,7 @@ import { clearDraft, ComposerSubmission, MessageComposerComponent } from '../mes
 import { MessageAction, MessageItemComponent } from '../message-item/message-item.component';
 import { PersonAvatarComponent } from '../person-avatar/person-avatar.component';
 import { TypingIndicatorComponent } from '../typing-indicator/typing-indicator.component';
+import { ChatConfirm, deleteMessageConfirm } from '../../dialogs/chat-confirm-dialog.component';
 
 /** How close to the bottom (px) counts as "reading the latest", for auto-scroll and read-on-view. */
 const NEAR_BOTTOM_PX = 80;
@@ -903,6 +904,7 @@ export class ConversationViewComponent {
 	private readonly createTaskFlow = inject(ChatCreateTaskFlow);
 	private readonly toastr = inject(ToastrService);
 	private readonly translate = inject(TranslateService);
+	private readonly confirm = inject(ChatConfirm);
 	private readonly destroyRef = inject(DestroyRef);
 	private readonly locale = inject(LOCALE_ID);
 
@@ -1560,15 +1562,16 @@ export class ConversationViewComponent {
 				this.editing.set(message);
 				return;
 			case 'delete':
-				if (typeof window !== 'undefined' && !window.confirm(this.translate.instant('CHAT.MESSAGE.DELETE_CONFIRM'))) return;
-				this.api
-					.remove(message.id)
-					.pipe(takeUntilDestroyed(this.destroyRef))
-					.subscribe({
-						next: () => {
-							if (this.isCurrent(id)) this.replace({ ...message, body: '', deletedAt: new Date() });
-						},
-						error: (error) => this.fail(error)
+				// The dialog deletes it (and says why when it cannot): only a deletion that went through comes back here.
+				this.confirm
+					.ask(deleteMessageConfirm(message, this.people(), this.conversationNames(), () => this.api.remove(message.id)))
+					.pipe(
+						filter((confirmed) => confirmed),
+						takeUntilDestroyed(this.destroyRef)
+					)
+					.subscribe(() => {
+						// Only the fields the deletion changed: what a refresh brought while the dialog was open stays.
+						if (this.isCurrent(id)) this.replace({ id: message.id, body: '', deletedAt: new Date() });
 					});
 				return;
 			case 'replaced':

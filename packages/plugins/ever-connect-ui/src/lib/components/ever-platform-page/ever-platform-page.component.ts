@@ -16,6 +16,8 @@ import { distinctUntilChanged, forkJoin, Observable, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { Store } from '@gauzy/ui-core/core';
+import { LicenceSectionComponent } from '../../licence/licence-section.component';
+import { EverConnectLicenceService } from '../../licence/licence.service';
 import { LookupOptionsComponent } from '../lookup-options/lookup-options.component';
 import { ApprovalDecision, PendingApprovalsComponent } from '../pending-approvals/pending-approvals.component';
 import {
@@ -46,6 +48,9 @@ export type EverPlatformView = 'loading' | 'ready' | 'unavailable' | 'error';
  *   (the result of a consent given in app.ever.co shows at once).
  * - Entitlements and Audit.
  *
+ * Above the tabs, the Licence section (`LicenceSectionComponent`): for the owners and administrators of
+ * a self-hosted installation, also where the connection is switched off.
+ *
  * When the API answers 404 the module is not loaded on this installation: the page says so and
  * makes no other request.
  */
@@ -64,12 +69,15 @@ export type EverPlatformView = 'loading' | 'ready' | 'unavailable' | 'error';
 		NbToggleModule,
 		TranslatePipe,
 		PendingApprovalsComponent,
-		LookupOptionsComponent
+		LookupOptionsComponent,
+		LicenceSectionComponent
 	],
 	template: `
 		<nb-card>
 			<nb-card-header>{{ 'EVER_CONNECT.TITLE' | translate }}</nb-card-header>
 			<nb-card-body>
+				<!-- Owners and administrators of a self-hosted installation only; it renders nothing otherwise. -->
+				<ngx-ever-connect-licence />
 				@switch (view) {
 					@case ('unavailable') {
 						<p data-test="unavailable">{{ 'EVER_CONNECT.UNAVAILABLE' | translate }}</p>
@@ -694,6 +702,7 @@ export type EverPlatformView = 'loading' | 'ready' | 'unavailable' | 'error';
 })
 export class EverPlatformPageComponent implements OnInit {
 	private readonly api = inject(EverConnectUiService);
+	private readonly licence = inject(EverConnectLicenceService);
 	private readonly store = inject(Store);
 	private readonly cdr = inject(ChangeDetectorRef);
 	private readonly destroyRef = inject(DestroyRef);
@@ -900,7 +909,9 @@ export class EverPlatformPageComponent implements OnInit {
 
 	refreshEntitlement(): void {
 		if (!this.organizationId) return;
-		this.run(this.api.refreshEntitlement(this.organizationId), () => undefined);
+		// The installation's document is stored before the organization's is asked for: when the second
+		// fails, the first is kept, so the Licence section reads what is stored now.
+		this.run(this.api.refreshEntitlement(this.organizationId), () => undefined, true);
 	}
 
 	/** Operator only: reads the chosen `.jws` file (at most 16 KiB) and imports it. */
@@ -936,7 +947,8 @@ export class EverPlatformPageComponent implements OnInit {
 		});
 	}
 
-	private run<T>(action: Observable<T>, done: (value: T) => void): void {
+	/** `rereadLicenceOnFailure`: for an action that can be stored in part before it fails. */
+	private run<T>(action: Observable<T>, done: (value: T) => void, rereadLicenceOnFailure = false): void {
 		this.busy = true;
 		this.notice = null;
 		action.subscribe({
@@ -944,8 +956,15 @@ export class EverPlatformPageComponent implements OnInit {
 				this.busy = false;
 				done(value);
 				this.load();
+				// The Licence section above (and the notice) read the same connection: they follow it.
+				this.licence.refresh();
 			},
-			error: (error: HttpErrorResponse) => this.failed(error)
+			error: (error: HttpErrorResponse) => {
+				this.failed(error);
+				if (rereadLicenceOnFailure) {
+					this.licence.refresh();
+				}
+			}
 		});
 	}
 

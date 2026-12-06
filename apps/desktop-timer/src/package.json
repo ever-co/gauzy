@@ -45,7 +45,7 @@
 		"publish": [
 			{
 				"provider": "github",
-				"repo": "ever-gauzy-desktop-timer",
+				"repo": "gauzy-desktop-timer",
 				"releaseType": "release"
 			}
 		],

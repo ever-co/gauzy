@@ -1,4 +1,4 @@
-import { ChatTaskReferenceKindEnum, CHAT_MESSAGE_MAX_LENGTH, IChatConversationWithState, IChatMessageWithRelations, IChatTaskReference, ITask } from '@gauzy/contracts';
+import { ChatTaskReferenceKindEnum, CHAT_MESSAGE_MAX_LENGTH, IChatConversationWithState, IChatMessageWithRelations, IChatTaskReference, ITask, TaskStatusEnum } from '@gauzy/contracts';
 import { ChatPerson, plainBody } from './chat-ui.helpers';
 
 /** What a task card shows of a task the reader may see. */
@@ -11,6 +11,8 @@ export interface ChatTaskSummary {
 	status: string | null;
 	/** The status record, when the status is one (what a change from the card writes with the name). */
 	statusId?: string | null;
+	/** The status record's colour (the task pages draw the status as a tag tinted with it). */
+	statusColor?: string | null;
 	/** The priority's name, or null. */
 	priority?: string | null;
 	/** The assignees (employee ids). */
@@ -18,6 +20,82 @@ export interface ChatTaskSummary {
 	/** The task's project and organization (where its statuses come from). */
 	projectId?: string | null;
 	organizationId?: string | null;
+	/** The project's name, when the read brought the project. */
+	projectName?: string | null;
+	/** The task's type (bug, story, task…) and size, as the platform names them. */
+	issueType?: string | null;
+	size?: string | null;
+	/** When the task is due (ISO), and when it was resolved (a resolved task is not overdue). */
+	dueDate?: string | null;
+	resolvedAt?: string | null;
+	/**
+	 * Whether the task is finished: its status record is a done one, or its status is done, completed or cancelled (as
+	 * the due reminders read it). A status change writes no `resolvedAt`, so that date alone does not say it.
+	 */
+	finished?: boolean;
+	/** The estimate, in seconds. */
+	estimate?: number | null;
+	/** The description as plain text (the editor writes HTML), shortened. */
+	description?: string | null;
+}
+
+/** The longest description a card shows. */
+export const CHAT_TASK_DESCRIPTION_MAX = 280;
+
+/** The task's description as plain text: tags and their entities taken off, the spaces collapsed, shortened. */
+export function plainTaskDescription(html: string | null | undefined, max = CHAT_TASK_DESCRIPTION_MAX): string | null {
+	const entities: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" };
+	const text = (html ?? '')
+		.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+		.replace(/<[^>]*>/g, ' ')
+		.replace(/&(nbsp|amp|lt|gt|quot|apos|#39);/g, (_, name: string) => entities[name])
+		.replace(/\s+/g, ' ')
+		.trim();
+	if (!text) return null;
+	return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/** An estimate in seconds as hours and minutes ("2h 30m", "45m"); null for none. */
+export function taskEstimateLabel(seconds: number | null | undefined): string | null {
+	if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return null;
+	const minutes = Math.round(seconds / 60);
+	const hours = Math.floor(minutes / 60);
+	const rest = minutes % 60;
+	if (!hours) return `${Math.max(rest, 1)}m`;
+	return rest ? `${hours}h ${rest}m` : `${hours}h`;
+}
+
+/** The statuses of a task that is no longer worked on (the due reminders' list). */
+export const CHAT_TASK_FINISHED_STATUSES: readonly string[] = [TaskStatusEnum.DONE, TaskStatusEnum.COMPLETED, TaskStatusEnum.CANCELLED];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether a due date names a day rather than a moment: midnight UTC, the form a picked day is saved in (the core due
+ * reminders' rule, `isDayOnlyDueDate`).
+ */
+export function isDayOnlyDue(dueDate: string | Date | null | undefined): boolean {
+	const at = dueDate ? new Date(dueDate).getTime() : Number.NaN;
+	return Number.isFinite(at) && at % DAY_MS === 0;
+}
+
+/**
+ * The moment a task is due here, in milliseconds (NaN for none): a picked day once that day is over in this browser's
+ * time zone, so a task due "Friday" is open all of Friday; a moment at that moment (the core due reminders' rule,
+ * `taskDueMomentOf`).
+ */
+export function taskDueMoment(dueDate: string | Date | null | undefined): number {
+	const at = dueDate ? new Date(dueDate).getTime() : Number.NaN;
+	if (!Number.isFinite(at) || at % DAY_MS !== 0) return at;
+	const day = new Date(at);
+	return new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + 1).getTime();
+}
+
+/** Whether the task is past its due moment ({@link taskDueMoment}) and not finished or resolved. */
+export function isTaskOverdue(task: Pick<ChatTaskSummary, 'dueDate' | 'resolvedAt' | 'finished'> | null | undefined, now = Date.now()): boolean {
+	if (!task?.dueDate || task.resolvedAt || task.finished) return false;
+	const due = taskDueMoment(task.dueDate);
+	return Number.isFinite(due) && due <= now;
 }
 
 /** The priorities a card offers when the task has no priority records of its own: the platform's four. */
@@ -27,6 +105,15 @@ export const CHAT_TASK_PRIORITIES: readonly string[] = ['urgent', 'high', 'mediu
 export interface ChatTaskStatusChoice {
 	name: string;
 	id: string | null;
+	/** The record's colour, when it has one. */
+	color?: string;
+}
+
+/** A status colour a card can tint with (a hex colour, `#` or not, or an rgb/hsl one); null for anything else. */
+export function taskStatusColor(color: string | null | undefined): string | null {
+	const value = (color ?? '').trim();
+	if (/^#?([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)) return value.startsWith('#') ? value : `#${value}`;
+	return /^(rgb|rgba|hsl|hsla)\([\d\s.,%/]+\)$/i.test(value) ? value : null;
 }
 
 /**
@@ -34,7 +121,7 @@ export interface ChatTaskStatusChoice {
  * order, each name once; the task's own status first when the records do not hold it, so the card never hides it.
  */
 export function statusChoicesOf(
-	records: ReadonlyArray<{ id?: string | null; name?: string | null; value?: string | null; order?: number | null }>,
+	records: ReadonlyArray<{ id?: string | null; name?: string | null; value?: string | null; order?: number | null; color?: string | null }>,
 	current: string | null
 ): ChatTaskStatusChoice[] {
 	const seen = new Set<string>();
@@ -43,7 +130,11 @@ export function statusChoicesOf(
 		const name = (record.name ?? record.value ?? '').trim();
 		if (!name || seen.has(name.toLowerCase())) continue;
 		seen.add(name.toLowerCase());
-		choices.push({ name, id: record.id ? String(record.id) : null });
+		choices.push({
+			name,
+			id: record.id ? String(record.id) : null,
+			...(record.color ? { color: String(record.color) } : {})
+		});
 	}
 	if (current && !seen.has(current.toLowerCase())) choices.unshift({ name: current, id: null });
 	return choices;
@@ -61,8 +152,18 @@ export const CHAT_TASK_TITLE_MAX = 120;
 /** A task as its card shows it. */
 export function taskSummaryOf(
 	task: Pick<ITask, 'id' | 'title' | 'number' | 'prefix' | 'status' | 'taskStatus'> &
-		Partial<Pick<ITask, 'taskStatusId' | 'priority' | 'members' | 'projectId' | 'organizationId'>>
+		Partial<
+			Pick<
+				ITask,
+				'taskStatusId' | 'priority' | 'members' | 'projectId' | 'organizationId' | 'project' | 'issueType' | 'size' | 'dueDate' | 'resolvedAt' | 'estimate' | 'description'
+			>
+		>
 ): ChatTaskSummary {
+	const isoOf = (value: Date | string | null | undefined): string | null => {
+		if (!value) return null;
+		const time = new Date(value).getTime();
+		return Number.isFinite(time) ? new Date(time).toISOString() : null;
+	};
 	const number = typeof task.number === 'number' && Number.isFinite(task.number) ? task.number : null;
 	const prefix = (task.prefix ?? '').trim();
 	return {
@@ -71,10 +172,19 @@ export function taskSummaryOf(
 		title: (task.title ?? '').trim(),
 		status: task.taskStatus?.name?.trim() || (task.status ? String(task.status) : null),
 		statusId: task.taskStatusId ? String(task.taskStatusId) : (task.taskStatus?.id ? String(task.taskStatus.id) : null),
+		statusColor: task.taskStatus?.color ? String(task.taskStatus.color) : null,
 		priority: task.priority ? String(task.priority) : null,
 		assigneeIds: (task.members ?? []).map((member) => String(member?.id)).filter((id) => !!id && id !== 'undefined'),
 		projectId: task.projectId ? String(task.projectId) : null,
-		organizationId: task.organizationId ? String(task.organizationId) : null
+		organizationId: task.organizationId ? String(task.organizationId) : null,
+		projectName: task.project?.name?.trim() || null,
+		issueType: task.issueType ? String(task.issueType) : null,
+		size: task.size ? String(task.size) : null,
+		dueDate: isoOf(task.dueDate),
+		resolvedAt: isoOf(task.resolvedAt),
+		finished: task.taskStatus?.isDone === true || (!!task.status && CHAT_TASK_FINISHED_STATUSES.includes(String(task.status).toLowerCase())),
+		estimate: typeof task.estimate === 'number' && Number.isFinite(task.estimate) && task.estimate > 0 ? task.estimate : null,
+		description: plainTaskDescription(task.description)
 	};
 }
 

@@ -32,7 +32,13 @@ export class DealService extends TenantAwareCrudService<Deal> {
 				tenantId: RequestContext.currentTenantId() // Set the tenant ID
 			});
 		} catch (error) {
-			// Handle any errors that occur during deal creation
+			// A refusal the base create already worded (a stage or client of another tenant or organization,
+			// a record outside the caller's reach) keeps its own status and message: wrapped below, a 403
+			// would read as a 400 about the request's shape.
+			if (error instanceof HttpException) {
+				throw error;
+			}
+			// Handle any other error that occurs during deal creation
 			console.error(`Error occurred while creating deal: ${error.message}`);
 			throw new HttpException(`Error occurred while creating deal: ${error.message}`, HttpStatus.BAD_REQUEST);
 		}

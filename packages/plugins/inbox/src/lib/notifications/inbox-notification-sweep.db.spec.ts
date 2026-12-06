@@ -49,7 +49,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
-import { DataSource, EntitySchema } from 'typeorm';
+import { DataSource, EntitySchema, EntitySubscriberInterface, InsertEvent, UpdateEvent } from 'typeorm';
 import {
 	EmployeeNotificationTypeEnum,
 	IInboxItemUpsertInput,
@@ -139,6 +139,24 @@ const recipientSchema = new EntitySchema({
 		doneAt: { type: Date, nullable: true }
 	}
 });
+
+/**
+ * Stands in for the core audit subscriber (`BaseEntitySubscriber`), on the checkpoint: it stamps the user on every
+ * insert and update it is told of, `updatedByUserId` included, a column the checkpoint row does not have.
+ */
+class CheckpointAuditStamp implements EntitySubscriberInterface<InboxSweepCheckpoint> {
+	listenTo() {
+		return InboxSweepCheckpoint;
+	}
+
+	beforeInsert(event: InsertEvent<InboxSweepCheckpoint>) {
+		if (event.entity) Object.assign(event.entity, { createdByUserId: null });
+	}
+
+	beforeUpdate(event: UpdateEvent<InboxSweepCheckpoint>) {
+		if (event.entity) Object.assign(event.entity, { updatedByUserId: null });
+	}
+}
 
 const checkpointSchema = new EntitySchema({
 	name: 'InboxSweepCheckpoint',
@@ -346,6 +364,22 @@ describe('The notification filing on SQLite', () => {
 			// The next sweep starts after it: nothing to read, nothing filed twice.
 			expect(await sweepNow()).toMatchObject({ read: 0, filed: 0 });
 			expect(await itemsOf()).toHaveLength(1);
+		});
+
+		it('moves its checkpoint with the core audit subscriber active (the checkpoint row has no audit columns)', async () => {
+			dataSource.subscribers.push(new CheckpointAuditStamp());
+			const checkpoints = dataSource.getRepository(InboxSweepCheckpoint);
+			const lost = await notify();
+
+			expect(await sweepNow()).toMatchObject({ read: 1, filed: 1, held: false });
+			expect((await checkpoints.findOneByOrFail({ id: INBOX_NOTIFICATION_SWEEP_CHECKPOINT })).cursorId).toBe(lost.id);
+
+			// The fallback place, written when the row is missing, and moved by the same sweep.
+			await checkpoints.delete({ id: INBOX_NOTIFICATION_SWEEP_CHECKPOINT });
+			const next = await notify();
+			expect(await sweepNow()).toMatchObject({ filed: 1, held: false });
+			expect((await itemsOf()).map((item) => item.externalId).sort()).toEqual([lost.id, next.id].sort());
+			expect((await checkpoints.findOneByOrFail({ id: INBOX_NOTIFICATION_SWEEP_CHECKPOINT })).cursorId).not.toBeNull();
 		});
 
 		it('leaves what the live filing filed alone, and never makes two entries of one notification', async () => {

@@ -15,7 +15,9 @@ $hairline: var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
   min-width: 0;
 }
 
+// After the page's heading, as the project page orders its own controls: back, the heading, then the actions.
 .task-page-actions {
+  order: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

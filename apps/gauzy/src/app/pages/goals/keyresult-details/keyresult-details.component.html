@@ -38,7 +38,7 @@
 							outline
 							status="basic"
 							size="tiny"
-							[hidden]="!isUpdatable"
+							[hidden]="!isUpdatable || readOnly"
 							(click)="keyResultUpdate()"
 						>
 							<nb-icon icon="plus-outline"></nb-icon>
@@ -162,7 +162,9 @@
 	<!-- Delete on the leading edge, away from Save. `div.d-flex > button` is the e2e hook for Save. -->
 	<nb-card-footer class="footer">
 		<div class="d-flex footer-actions">
+			<!-- Read-only (an archived project's page): no Delete; the container keeps Save on its trailing edge. -->
 			<div class="button-container">
+				@if (!readOnly) {
 				<button
 					type="button"
 					class="action"
@@ -176,10 +178,18 @@
 				>
 					<nb-icon status="danger" icon="trash-2-outline"></nb-icon>
 				</button>
+				}
 			</div>
+			<!-- Read-only, nothing was changed: Close answers nothing, so no change is reported. -->
+			@if (readOnly) {
+			<button nbButton status="basic" size="small" (click)="closeDialog(false)">
+				{{ 'BUTTONS.CLOSE' | translate }}
+			</button>
+			} @else {
 			<button nbButton status="success" size="small" (click)="closeDialog(true)">
 				{{ 'BUTTONS.SAVE' | translate }}
 			</button>
+			}
 		</div>
 	</nb-card-footer>
 </nb-card>

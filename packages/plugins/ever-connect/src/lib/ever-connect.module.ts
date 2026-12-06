@@ -36,6 +36,8 @@ import { PersonDeletionHandler } from './handlers/person-deletion.handler';
 import { PersonExportHandler } from './handlers/person-export.handler';
 import { PersonRequestsHandler } from './handlers/person-requests.handler';
 import { IntegrationHandlerRegistry } from './integrations/integration-handler.registry';
+import { EverConnectLicenceSource } from './licence/licence-source';
+import { EVER_CONNECT_LICENCE_SOURCE } from './licence/licence-summary';
 import { PersonLinkReporter } from './reporters/person-link.reporter';
 import { EverConnectIntentVerifier } from './services/ever-connect-intent-verifier.service';
 import { EverConnectProvisionCompletion } from './services/ever-connect-provision-completion.service';
@@ -105,8 +107,9 @@ export class EverConnectLifecycle implements OnApplicationBootstrap {
  * counted or sent.
  *
  * Global so that the Ever ID sign-in plugin finds `EVER_CONNECT_CONFIG` (Sign in with Ever ID's
- * client) and, with the App Launcher on, `EVER_ID_TOKEN_VAULT`, which it asks optionally; the module's
- * other providers stay its own.
+ * client) and, with the App Launcher on, `EVER_ID_TOKEN_VAULT`, which it asks optionally, and so that the
+ * licence summary (`EverConnectLicenceModule`) finds `EVER_CONNECT_LICENCE_SOURCE`, which it also asks
+ * optionally; the module's other providers stay its own.
  */
 @Module({})
 export class EverConnectModule {
@@ -191,6 +194,9 @@ export class EverConnectModule {
 				EverConnectOperatorGuard,
 				EverConnectEnabledGuard,
 				EverConnectLifecycle,
+				// What the licence summary (`EverConnectLicenceModule`, always loaded) reads of the connection.
+				EverConnectLicenceSource,
+				{ provide: EVER_CONNECT_LICENCE_SOURCE, useExisting: EverConnectLicenceSource },
 				...membershipProviders,
 				...usageProviders,
 				...launcherProviders
@@ -199,6 +205,7 @@ export class EverConnectModule {
 				EverConnectConnectionService,
 				EverConnectIntegrationStateService,
 				EVER_CONNECT_CONFIG,
+				EVER_CONNECT_LICENCE_SOURCE,
 				...(launcher.enabled ? [EVER_ID_TOKEN_VAULT] : [])
 			]
 		};

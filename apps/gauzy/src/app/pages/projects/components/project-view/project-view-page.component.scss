@@ -75,6 +75,12 @@
   gap: 0.25rem;
 }
 
+// Set apart from the icon buttons after them.
+.project-page-add-task,
+.project-page-add-module {
+  margin-right: 0.25rem;
+}
+
 .project-page-range,
 .project-page-archived {
   display: inline-flex;
@@ -173,6 +179,22 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+// The task's header takes the row; Edit sits at its end, level with the breadcrumb.
+.project-task-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+
+  ga-task-view-header {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+.project-task-edit {
+  flex: none;
 }
 
 // Label | bar | time worked over share — one line, as the "Most worked tasks" rows.

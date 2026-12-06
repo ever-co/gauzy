@@ -21,7 +21,7 @@ import { AiProviderWhisperCppPlugin } from '@gauzy/plugin-ai-provider-whisper-cp
 import { AiProviderOpenAiCompatiblePlugin } from '@gauzy/plugin-ai-provider-openai-compatible';
 import { ChangelogPlugin } from '@gauzy/plugin-changelog';
 import { DocsLivePlugin, DocsPlugin, isDocsLiveEnabled } from '@gauzy/plugin-docs';
-import { EverConnectPlugin, isEverConnectEnabled } from '@gauzy/plugin-ever-connect';
+import { EverConnectLicencePlugin, EverConnectPlugin, isEverConnectEnabled } from '@gauzy/plugin-ever-connect';
 import { EverStatsPlugin, isEverStatsEnabled } from '@gauzy/plugin-ever-stats';
 import { IntegrationAIPlugin } from '@gauzy/plugin-integration-ai';
 import { IntegrationGithubPlugin } from '@gauzy/plugin-integration-github';
@@ -150,6 +150,13 @@ export const plugins = [
 	// EVER_CONNECT_ENABLED=true; when off it is not loaded at all (no route, no timer, no outbound
 	// request). Any other value keeps it off and is logged once.
 	...(isEverConnectEnabled(process.env, (message) => console.warn(message)) ? [EverConnectPlugin] : []),
+
+	// The licence summary of a self-hosted installation (GET /api/ever-connect/licence-summary): what the web
+	// apps read to suggest, to owners and administrators only, connecting to Ever Platform and adding members.
+	// Always loaded, because an installation that never switched the connection on is the one it is for:
+	// there it answers "not connected". One read-only route: no table, no timer, no outbound request, and
+	// nothing reads it to refuse or limit anything.
+	EverConnectLicencePlugin,
 
 	// Ever Works integration (two-way sync of tasks, teams, goals, missions, ideas, agents, inbox and
 	// docs with an Ever Works tenant). Off unless EVER_WORKS_ENABLED=true; when off it is not loaded at

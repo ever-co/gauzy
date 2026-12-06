@@ -339,7 +339,7 @@ export const env: Env = cleanEnv(
 			default: 'assets/images/logos/logo_Gauzy.svg'
 		}),
 		PROJECT_REPO: str({
-			default: 'https://github.com/ever-co/ever-gauzy.git'
+			default: 'https://github.com/ever-co/gauzy.git'
 		}),
 
 		DESKTOP_TIMER_APP_NAME: str({
@@ -352,7 +352,7 @@ export const env: Env = cleanEnv(
 			default: 'com.ever.gauzydesktoptimer'
 		}),
 		DESKTOP_TIMER_APP_REPO_NAME: str({
-			default: 'ever-gauzy-desktop-timer'
+			default: 'gauzy-desktop-timer'
 		}),
 		DESKTOP_TIMER_APP_REPO_OWNER: str({ default: 'ever-co' }),
 		DESKTOP_TIMER_APP_WELCOME_TITLE: str({ default: '' }),
@@ -369,7 +369,7 @@ export const env: Env = cleanEnv(
 			default: 'com.ever.gauzydesktop'
 		}),
 		DESKTOP_APP_REPO_NAME: str({
-			default: 'ever-gauzy-desktop'
+			default: 'gauzy-desktop'
 		}),
 		DESKTOP_APP_REPO_OWNER: str({ default: 'ever-co' }),
 		DESKTOP_APP_WELCOME_TITLE: str({ default: '' }),
@@ -386,7 +386,7 @@ export const env: Env = cleanEnv(
 			default: 'com.ever.gauzyserver'
 		}),
 		DESKTOP_SERVER_APP_REPO_NAME: str({
-			default: 'ever-gauzy-server'
+			default: 'gauzy-server'
 		}),
 		DESKTOP_SERVER_APP_REPO_OWNER: str({ default: 'ever-co' }),
 		DESKTOP_SERVER_APP_WELCOME_TITLE: str({ default: '' }),
@@ -409,7 +409,7 @@ export const env: Env = cleanEnv(
 			default: 'com.ever.gauzyapiserver'
 		}),
 		DESKTOP_API_SERVER_APP_REPO_NAME: str({
-			default: 'ever-gauzy-api-server'
+			default: 'gauzy-api-server'
 		}),
 		DESKTOP_API_SERVER_APP_REPO_OWNER: str({ default: 'ever-co' }),
 		DESKTOP_API_SERVER_APP_WELCOME_TITLE: str({ default: '' }),
@@ -425,7 +425,7 @@ export const env: Env = cleanEnv(
 			default: 'com.ever.gauzymcpserver'
 		}),
 		DESKTOP_MCP_SERVER_APP_REPO_NAME: str({
-			default: 'ever-gauzy-mcp-server'
+			default: 'gauzy-mcp-server'
 		}),
 		DESKTOP_MCP_SERVER_APP_REPO_OWNER: str({ default: 'ever-co' }),
 		DESKTOP_MCP_SERVER_APP_WELCOME_TITLE: str({ default: '' }),
@@ -443,7 +443,7 @@ export const env: Env = cleanEnv(
 			default: 'Gauzy Agent'
 		}),
 		AGENT_APP_REPO_NAME: str({
-			default: 'ever-gauzy-agent'
+			default: 'gauzy-agent'
 		}),
 		AGENT_APP_REPO_OWNER: str({
 			default: 'ever-co'

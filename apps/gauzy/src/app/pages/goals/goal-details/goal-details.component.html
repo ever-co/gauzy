@@ -10,6 +10,8 @@
 				}}
 			</span>
 			<div class="panel-actions">
+				<!-- Read-only (an archived project's page): no Edit or Delete. -->
+				@if (!readOnly) {
 				<button
 					type="button"
 					nbButton
@@ -34,6 +36,7 @@
 				>
 					<nb-icon status="danger" icon="trash-2-outline"></nb-icon>
 				</button>
+				}
 				<button
 					type="button"
 					nbButton
@@ -162,10 +165,12 @@
 		<section class="panel-section">
 			<div class="section-head">
 				<h3 class="section-title">{{ 'GOALS_PAGE.KEY_RESULTS' | translate }}</h3>
+				@if (!readOnly) {
 				<button type="button" class="text-link" (click)="addKeyResult.emit()">
 					<nb-icon icon="plus-outline" aria-hidden="true"></nb-icon>
 					{{ 'GOALS_PAGE.ADD_NEW_KEY_RESULT' | translate }}
 				</button>
+				}
 			</div>
 			@if (!goal.keyResults?.length) {
 			<p class="empty-text">{{ 'GOALS_PAGE.MESSAGE.NO_KEY_RESULT' | translate }}</p>
@@ -313,6 +318,7 @@
 				>
 					<i class="fas fa-times" aria-hidden="true"></i>
 				</button>
+				@if (!readOnly) {
 				<div class="button-container">
 					<button
 						type="button"
@@ -328,6 +334,7 @@
 						<nb-icon status="danger" icon="trash-2-outline"></nb-icon>
 					</button>
 				</div>
+				}
 			</div>
 		</div>
 		<div class="meta">

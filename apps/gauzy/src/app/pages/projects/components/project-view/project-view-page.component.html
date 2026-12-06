@@ -67,6 +67,36 @@
 		</nb-select>
 		}
 		<div class="project-page-buttons">
+			<!-- A new task of this project, in the task lists' dialog with the project filled in. -->
+			@if (canAddTask && !isArchived) {
+			<button
+				nbButton
+				size="tiny"
+				status="primary"
+				type="button"
+				class="project-page-add-task"
+				[disabled]="addingTask || busy"
+				(click)="addTask()"
+			>
+				<nb-icon icon="plus-outline"></nb-icon>
+				{{ 'TASKS_PAGE.CREATE_TASK' | translate }}
+			</button>
+			}
+			<!-- A new module of this project, in the dialog the project list's Add Module opens. -->
+			@if (canAddModule && !isArchived) {
+			<button
+				nbButton
+				size="tiny"
+				status="basic"
+				type="button"
+				class="project-page-add-module"
+				[disabled]="addingModule || busy"
+				(click)="addModule()"
+			>
+				<nb-icon icon="plus-circle-outline"></nb-icon>
+				{{ 'BUTTONS.ADD_MODULE' | translate }}
+			</button>
+			}
 			<ngx-favorite-toggle
 				[entityType]="'OrganizationProject'"
 				[entityId]="card.id"
@@ -206,7 +236,7 @@
 		<div class="tab-row project-page-tabs">
 			<div class="tabs" role="tablist" [attr.aria-label]="card.name">
 				@for (item of tabs; track item.id) {
-				@if (item.id !== 'documents' || canSeeDocuments) {
+				@if (canOpenTab(item.id)) {
 				<button
 					type="button"
 					role="tab"
@@ -272,7 +302,28 @@
 				[filterable]="true"
 				[reloadKey]="reloadKey"
 				(taskMoved)="quickLook?.reloadTasks()"
+				(taskChanged)="quickLook?.reloadTasks()"
 			></ga-project-board>
+		</div>
+		}
+
+		<!-- The Goals load when first opened, then stay loaded. -->
+		@if (goalsOpened) {
+		<div
+			class="project-page-pane"
+			role="tabpanel"
+			id="project-view-pane-goals"
+			aria-labelledby="project-view-tab-goals"
+			[hidden]="tab !== 'goals'"
+		>
+			<ga-project-goals
+				[project]="project"
+				[organizationId]="organization?.id"
+				[tenantId]="organization?.tenantId"
+				[organizationName]="organization?.name"
+				[archived]="isArchived"
+				[reloadKey]="reloadKey"
+			></ga-project-goals>
 		</div>
 		}
 
@@ -346,7 +397,26 @@
 	@if (viewedTask) {
 	<ngx-record-view [record]="viewedTask" [sections]="viewSections" [placeholder]="'SM_TABLE.NONE' | translate">
 		<div recordViewHeader class="project-task-head">
-			<ga-task-view-header [task]="viewedTask" [status]="viewStatus"></ga-task-view-header>
+			<!-- The task's header, with an Edit beside it that opens the task dialog, as the task's own page does. -->
+			<div class="project-task-title-row">
+				<ga-task-view-header [task]="viewedTask" [status]="viewStatus"></ga-task-view-header>
+				@if (canEditTask) {
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="basic"
+					type="button"
+					class="project-task-edit"
+					[disabled]="editingTask"
+					[attr.aria-label]="'BUTTONS.EDIT' | translate"
+					(click)="editTask()"
+				>
+					<nb-icon icon="edit-outline"></nb-icon>
+					{{ 'BUTTONS.EDIT' | translate }}
+				</button>
+				}
+			</div>
 			<!-- Time worked against the estimate, as the "Most worked tasks" rows draw it: label, a thin bar, then
 			     the time worked over its share. Without an estimate, the share is of the project's tracked time.
 			     The bar always fills to the share. -->

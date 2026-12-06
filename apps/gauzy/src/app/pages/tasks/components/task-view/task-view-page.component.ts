@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, HostBinding, OnInit } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NbDialogService } from '@nebular/theme';
 import { TranslateService } from '@ngx-translate/core';
@@ -14,6 +14,7 @@ import {
 	IOrganization,
 	IPagination,
 	ITask,
+	ITaskBulkUpdateOutcome,
 	ITaskLinkedIssue,
 	ITaskStatus,
 	PermissionsEnum,
@@ -32,6 +33,8 @@ import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { PAGE_EXTENSION_SLOTS } from '@gauzy/plugin-ui';
 import {
 	AddTaskDialogComponent,
+	ArchiveConfirmationComponent,
+	DeleteConfirmationComponent,
 	HashNumberPipe,
 	IRecordViewSection,
 	IRecordViewStatus,
@@ -245,7 +248,19 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	/** The subtasks whose status is being saved from their rows. */
 	readonly savingSubtasks = new Set<string>();
 
-	readonly canEdit: boolean;
+	/**
+	 * Whether the task may be edited (and archived): the grants the task list's Edit asks for. Follows the permissions,
+	 * which may load after the page is built.
+	 */
+	canEdit = false;
+	/**
+	 * Whether the task may be deleted: the grants the task list's Delete asks for. Follows the permissions, which may
+	 * load after the page is built.
+	 */
+	canDelete = false;
+	/** The task is being archived (or unarchived), or deleted: a second press does nothing. */
+	archiving = false;
+	deleting = false;
 	/**
 	 * Whether the project panel links to the project's own page, which has its own guard. Follows the
 	 * permissions, which may load after the page is built.
@@ -259,12 +274,17 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	private openingSubtask = false;
 	/** Bumped by every load; a load that is no longer the latest one when it answers is discarded. */
 	private loadSequence = 0;
+	/** The load whose statuses were asked for: a permission that lands later asks for them once, not again. */
+	private statusesSequence = -1;
 	/**
 	 * The sequence of the refresh still reading the task, if any. The Overview opened meanwhile reads nothing itself:
 	 * the task on screen is about to be replaced, and the refresh reads the panels for the one that replaces it.
 	 */
 	private refreshSequence: number | null = null;
 	private readonly hashNumberPipe = new HashNumberPipe();
+	/** The rows' task links and assignee names, kept so the template's checks find them ready (see `taskLink`). */
+	private readonly taskLinks = new Map<string, string[]>();
+	private readonly namesOf = new WeakMap<IPersonChip[], string>();
 
 	constructor(
 		public readonly translateService: TranslateService,
@@ -316,13 +336,36 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 				distinctUntilChanged(),
 				untilDestroyed(this)
 			)
-			.subscribe((canCreateTasks) => (this.canCreateTasks = canCreateTasks));
+			.subscribe((canCreateTasks) => {
+				this.canCreateTasks = canCreateTasks;
+				this.readLateStatuses();
+			});
+		this.store.userRolePermissions$
+			.pipe(
+				map(() => this.store.hasAnyPermission(PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TASK_EDIT)),
+				distinctUntilChanged(),
+				untilDestroyed(this)
+			)
+			.subscribe((canEdit) => {
+				this.canEdit = canEdit;
+				this.readLateStatuses();
+			});
+		this.store.userRolePermissions$
+			.pipe(
+				map(() => this.store.hasAnyPermission(PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TASK_DELETE)),
+				distinctUntilChanged(),
+				untilDestroyed(this)
+			)
+			.subscribe((canDelete) => (this.canDelete = canDelete));
 		// The open tab follows the URL, so a tab can be bookmarked, shared and reached with Back. A link that names a
 		// comment (`?comment=`, as an Inbox notification's does) opens the Comments tab on it, tab or no tab. It is
 		// checked again when the permissions and feature flags land: they arrive after the page, and gate the Documents tab.
 		combineLatest([
 			this.route.queryParamMap.pipe(
-				map((params) => ({ tab: params.get('tab') as TaskViewTab, comment: params.get('comment')?.trim() || null })),
+				map((params) => ({
+					tab: params.get('tab') as TaskViewTab,
+					comment: params.get('comment')?.trim() || null
+				})),
 				distinctUntilChanged((a, b) => a.tab === b.tab && a.comment === b.comment)
 			),
 			this.store.userRolePermissions$,
@@ -467,7 +510,10 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	 * organization's Documents feature — so the tab never opens on an empty pane.
 	 */
 	private hasDocumentsAccess(): boolean {
-		return this.store.hasPermission(PermissionsEnum.DOCS_READ) && this.store.hasFeatureEnabled(FeatureEnum.FEATURE_DOCUMENTS);
+		return (
+			this.store.hasPermission(PermissionsEnum.DOCS_READ) &&
+			this.store.hasFeatureEnabled(FeatureEnum.FEATURE_DOCUMENTS)
+		);
 	}
 
 	/** Whether a tab named in the URL may open; the others fall back to the Overview. */
@@ -635,7 +681,9 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 			status: TaskStatusEnum.OPEN,
 			taskStatus: newTaskStatusOf(statuses)
 		} as ITask;
-		const dialog = this.dialogService.open(AddTaskDialogComponent, { context: { selectedTask, parentLocked: true } });
+		const dialog = this.dialogService.open(AddTaskDialogComponent, {
+			context: { selectedTask, parentLocked: true }
+		});
 		const data: any = await firstValueFrom(dialog.onClose.pipe(first()));
 		if (!data) return;
 		try {
@@ -658,8 +706,120 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	/** The seconds the task dialog's estimate fields add up to, or none when they are blank. */
 	private estimateOf({ estimateDays, estimateHours, estimateMinutes }: any): number | null {
 		const estimate =
-			(Number(estimateDays) || 0) * 24 * 60 * 60 + (Number(estimateHours) || 0) * 60 * 60 + (Number(estimateMinutes) || 0) * 60;
+			(Number(estimateDays) || 0) * 24 * 60 * 60 +
+			(Number(estimateHours) || 0) * 60 * 60 +
+			(Number(estimateMinutes) || 0) * 60;
 		return estimate || null;
+	}
+
+	/**
+	 * Archives the task, once confirmed, and goes back to where the back button leads, as the team page does; an
+	 * archived task opened by its link is unarchived in place. The task is read again first, to check its organization
+	 * and name it; only the flag is written where the platform can (see `saveArchived`). The organization sent is the task's, as the page held it when the button was pressed: the update writes the
+	 * organization it is given, so one switched to in the header meanwhile would move the task there. A switch, or
+	 * another task on the page, before the update goes stops it.
+	 */
+	async toggleArchived(): Promise<void> {
+		if (!this.task || !this.canEdit || this.archiving) return;
+		const { id: taskId, title } = this.task;
+		const scope = this.scope();
+		if (!scope.organizationId) return;
+		const archive = !this.task.isArchived;
+		// Still the task, and the organization, the button was pressed for.
+		const unchanged = () => this.task?.id === taskId && this.organization?.id === scope.organizationId;
+		if (archive) {
+			const confirmed = await firstValueFrom(
+				this.dialogService.open(ArchiveConfirmationComponent, { context: { recordType: title } }).onClose
+			);
+			// The answer was about a task that is no longer on the page.
+			if (!confirmed || !unchanged()) return;
+		}
+		const backLink = this.backLink;
+		this.archiving = true;
+		try {
+			const current = await this.tasksService.getById(taskId);
+			// Read meanwhile: the page moved on, or the task is not this organization's.
+			if (!unchanged() || (current.organizationId && current.organizationId !== scope.organizationId)) return;
+			await this.saveArchived(taskId, archive, scope, current);
+			this.toastrService.success(
+				archive ? 'TOASTR.MESSAGE.GOAL_SETTING_ARCHIVED' : 'TOASTR.MESSAGE.GOAL_SETTING_RESTORED',
+				{
+					name: current.title
+				}
+			);
+			if (this.task?.id !== taskId) return;
+			if (archive) {
+				await this.router.navigateByUrl(backLink);
+			} else {
+				await this.refresh(taskId);
+				this.reloadPanes();
+			}
+		} catch (error) {
+			this.toastrService.danger(error);
+		} finally {
+			this.archiving = false;
+		}
+	}
+
+	/**
+	 * Writes the archived flag. The bulk update changes it alone, in the organization given: nothing read before is
+	 * sent back, so a rename or a status move saved meanwhile stays. Where it is not served (the task views off, a
+	 * 404), the full update, which needs the title and the status, sends them as just read.
+	 */
+	private async saveArchived(
+		taskId: string,
+		isArchived: boolean,
+		scope: { organizationId?: string; tenantId?: string },
+		current: ITask
+	): Promise<void> {
+		try {
+			const outcome = await firstValueFrom(
+				this.http.post<ITaskBulkUpdateOutcome>(`${API_PREFIX}/tasks/bulk-update`, {
+					taskIds: [taskId],
+					changes: { isArchived },
+					...scope
+				})
+			);
+			const result = outcome?.results?.find((item) => item.taskId === taskId);
+			if (!result?.ok)
+				throw new Error(result?.error || this.getTranslation('TOASTR.MESSAGE.SOMETHING_BAD_HAPPENED'));
+			return;
+		} catch (error) {
+			if (!(error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound)) throw error;
+		}
+		await firstValueFrom(
+			this.http.put<ITask>(`${API_PREFIX}/tasks/${taskId}`, {
+				title: current.title,
+				status: current.status,
+				...(current.taskStatusId ? { taskStatusId: current.taskStatusId } : {}),
+				isArchived,
+				...scope
+			})
+		);
+	}
+
+	/**
+	 * Deletes the task, once confirmed as the task list does — to the trash where the platform keeps one — and goes
+	 * back to where the back button led. The service tells how it went.
+	 */
+	async deleteTask(): Promise<void> {
+		if (!this.task || !this.canDelete || this.deleting) return;
+		const taskId = this.task.id;
+		const confirmed = await firstValueFrom(
+			this.dialogService.open(DeleteConfirmationComponent).onClose.pipe(first())
+		);
+		// The answer was about a task that is no longer on the page.
+		if (!confirmed || this.task?.id !== taskId) return;
+		const backLink = this.backLink;
+		this.deleting = true;
+		try {
+			await firstValueFrom(this.tasksService.deleteTask(taskId));
+			if (this.task?.id === taskId) await this.router.navigateByUrl(backLink);
+		} catch {
+			// The service has shown the error.
+		} finally {
+			this.deleting = false;
+		}
 	}
 
 	/** Copies the page's address, with the open tab, to paste in a chat or a ticket. */
@@ -712,12 +872,27 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 		return this.statuses.find((status) => status.id === this.currentStatusId) || null;
 	}
 
+	/**
+	 * A task's link, the same array for the same task: the page checks its rows at every change detection, and a new
+	 * array each time would have each row's router link build and serialize its URL again.
+	 */
 	taskLink(id: string): string[] {
-		return ['/pages/tasks/view', id];
+		let link = this.taskLinks.get(id);
+		if (!link) {
+			link = ['/pages/tasks/view', id];
+			this.taskLinks.set(id, link);
+		}
+		return link;
 	}
 
+	/** A row's assignees by name, worked out once per list the row holds rather than at every check. */
 	peopleNames(people: IPersonChip[]): string {
-		return people.map((person) => person.name).join(', ');
+		let names = this.namesOf.get(people);
+		if (names === undefined) {
+			names = people.map((person) => person.name).join(', ');
+			this.namesOf.set(people, names);
+		}
+		return names;
 	}
 
 	/** A status's name in a row, read as words: a seeded status is named by its slug, `ready-for-review`. */
@@ -762,7 +937,11 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	 */
 	private async loadTime(task: ITask, sequence: number): Promise<void> {
 		this.tracking = loading(this.tracking.value);
-		const filters = { ...this.scope(), taskIds: [task.id], ...(task.projectId ? { projectIds: [task.projectId] } : {}) };
+		const filters = {
+			...this.scope(),
+			taskIds: [task.id],
+			...(task.projectId ? { projectIds: [task.projectId] } : {})
+		};
 		const [totals, people] = await Promise.allSettled([
 			this.statisticsService.getTasksStatistics(filters),
 			this.statisticsService.getTaskEmployees(filters)
@@ -850,8 +1029,20 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 		}
 	}
 
+	/**
+	 * The status choices, read once the permission that needs them lands after the task did (the permissions arrive
+	 * after the page): the menus would otherwise stay empty until the next load.
+	 */
+	private readLateStatuses(): void {
+		// A refresh under way reads them itself once the task is in (it may have moved to another project).
+		if (!this.task || this.state !== 'ready' || this.refreshSequence === this.loadSequence) return;
+		if (this.statusesSequence === this.loadSequence) return;
+		if (this.canEdit || this.canAddSubtask) void this.loadStatuses(this.task, this.loadSequence);
+	}
+
 	/** The statuses the task's project takes, for the menus. */
 	private async loadStatuses(task: ITask, sequence: number): Promise<void> {
+		this.statusesSequence = sequence;
 		try {
 			const statuses = await this.readStatuses(task.projectId);
 			if (sequence !== this.loadSequence) return;
@@ -860,7 +1051,8 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 			// The rows find their entries in the menu now that it has them.
 			this.subtasks = this.subtasksOf(task);
 		} catch {
-			// The status shows without its menu.
+			// The status shows without its menu; a permission that lands later may ask for it again.
+			if (this.statusesSequence === sequence) this.statusesSequence = -1;
 		}
 	}
 
@@ -887,7 +1079,9 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 		const byRow = task.taskStatusId && this.statuses.find((status) => status.id === task.taskStatusId);
 		if (byRow) return byRow.id;
 		const keys = new Set([normalize(task.status), normalize(task.taskStatus?.name)].filter(Boolean));
-		const byName = this.statuses.find((status) => keys.has(normalize(status.value)) || keys.has(normalize(status.name)));
+		const byName = this.statuses.find(
+			(status) => keys.has(normalize(status.value)) || keys.has(normalize(status.name))
+		);
 		return byName?.id ?? null;
 	}
 
@@ -901,7 +1095,11 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 		const format = (date: moment.Moment) => toUtcOffset(date, timeZone).format('YYYY-MM-DD HH:mm:ss');
 		return {
 			...this.scope(),
-			startDate: format(moment().subtract(days - 1, 'days').startOf('day')),
+			startDate: format(
+				moment()
+					.subtract(days - 1, 'days')
+					.startOf('day')
+			),
 			endDate: format(moment().endOf('day')),
 			timeZone
 		};
@@ -940,7 +1138,10 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	private subtasksOf(task: ITask): ISubtaskRow[] {
 		return (task.children || [])
 			.map((child) => ({ child, done: isTaskFinished(child) }))
-			.sort((a, b) => Number(a.done) - Number(b.done) || (Number(a.child.number) || 0) - (Number(b.child.number) || 0))
+			.sort(
+				(a, b) =>
+					Number(a.done) - Number(b.done) || (Number(a.child.number) || 0) - (Number(b.child.number) || 0)
+			)
 			.map(({ child, done }) => {
 				// `taskNumber` is a server-side virtual column (prefix + number), absent from ITask.
 				const number = (child as any).taskNumber;

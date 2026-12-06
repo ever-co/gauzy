@@ -30,6 +30,14 @@ import { ElectronService, LoggerService } from '../electron/services';
 import { LanguageElectronService } from '../language/language-electron.service';
 import { LanguageSelectorComponent } from '../language/language-selector.component';
 import { ErrorHandlerService, Store, ToastrNotificationService } from '../services';
+import {
+	answerSetupConnectCard,
+	offersSetupConnectCard,
+	SETUP_CONNECT_BENEFITS,
+	setupConnectCardAnswered,
+	SetupConnectChoice,
+	setupStorage
+} from './connect-card';
 import { SetupService } from './setup.service';
 import { FormsModule } from '@angular/forms';
 import { SpinnerButtonDirective } from '../directives/spinner-button.directive';
@@ -231,6 +239,16 @@ export class SetupComponent implements OnInit, OnDestroy {
 	}
 
 	showPassword = false;
+
+	/**
+	 * The optional "Connect to Ever Platform" card of the last step (see `connect-card.ts`): offered once
+	 * to the person who installs a server of their own. Nothing in the wizard reads these to allow or hold
+	 * anything: Check and Save work the same with the card on screen, answered or not.
+	 */
+	readonly connectBenefits = SETUP_CONNECT_BENEFITS;
+	connectCardAnswered = setupConnectCardAnswered(setupStorage());
+	/** "Connect after setup" was pressed in this run: one line says where to connect once setup is done. */
+	connectCardLater = false;
 
 	progressSetup = 0;
 	progressMessage = 'Waiting ...';
@@ -516,6 +534,43 @@ export class SetupComponent implements OnInit, OnDestroy {
 		this.electronService.ipcRenderer.send('open_browser', {
 			url: link
 		});
+	}
+
+	/** Whether the last step offers the optional connect card now. */
+	public get showConnectCard(): boolean {
+		return offersSetupConnectCard({
+			integrated: !!this.connectivity.integrated,
+			timerApp: !!this.isDesktopTimer,
+			agentApp: !!this.isAgent,
+			answered: this.connectCardAnswered
+		});
+	}
+
+	/**
+	 * The line that says where to connect once setup is done. It follows the same choice of server as the
+	 * card, so it leaves when the person goes back and picks a server that is not this app's own.
+	 */
+	public get showConnectCardLater(): boolean {
+		return (
+			this.connectCardLater &&
+			offersSetupConnectCard({
+				integrated: !!this.connectivity.integrated,
+				timerApp: !!this.isDesktopTimer,
+				agentApp: !!this.isAgent,
+				answered: false
+			})
+		);
+	}
+
+	/**
+	 * "Connect after setup" shows where to connect once the app runs; "Not now" only removes the card.
+	 * Neither opens anything nor sends anything. Either way the card is not offered again, and the wizard
+	 * goes on as it was.
+	 */
+	answerConnectCard(choice: SetupConnectChoice) {
+		answerSetupConnectCard(setupStorage(), choice, Date.now());
+		this.connectCardAnswered = true;
+		this.connectCardLater = choice === 'connect';
 	}
 
 	getInputType() {

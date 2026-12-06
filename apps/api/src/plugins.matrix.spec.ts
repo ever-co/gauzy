@@ -43,6 +43,7 @@ class AuthKeycloakPlugin {}
 class AuthOidcPlugin {}
 class EverStatsPlugin {}
 class EverConnectPlugin {}
+class EverConnectLicencePlugin {}
 class IntegrationEverWorksPlugin {}
 class IntegrationLinearPlugin {}
 class IntegrationJiraPlugin {}
@@ -110,6 +111,7 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 			}));
 			jest.doMock('@gauzy/plugin-ever-connect', () => ({
 				EverConnectPlugin,
+				EverConnectLicencePlugin,
 				isEverConnectEnabled: jest.requireActual('../../../packages/plugins/ever-connect/src/lib/ever-connect-enabled').isEverConnectEnabled
 			}));
 			jest.doMock('@gauzy/plugin-integration-ever-works', () => ({
@@ -309,6 +311,22 @@ describe('API plugin list: Ever Platform connection', () => {
 			const plugins = loadPlugins({ EVER_CONNECT_ENABLED: value });
 			expect(plugins.includes(EverConnectPlugin)).toBe(loaded);
 			expect(warn.mock.calls.filter(([message]) => String(message).includes('EVER_CONNECT_ENABLED'))).toHaveLength(lines);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	// The licence summary answers "not connected" where the connection is off: it is loaded with every value.
+	it.each([
+		['unset (the default)', undefined],
+		['false', 'false'],
+		['true', 'true'],
+		['yes', 'yes']
+	])('EVER_CONNECT_ENABLED %s: the licence summary is loaded, once', (_name, value) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins({ EVER_CONNECT_ENABLED: value });
+			expect(plugins.filter((plugin) => plugin === EverConnectLicencePlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}
