@@ -1,4 +1,12 @@
 /**
+ * The switches of the launch environment this module reads, as they were when the app started: the
+ * desktop app writes the server's settings into `process.env` at each start of its server.
+ */
+const LAUNCH_ENV: Readonly<Record<string, string | undefined>> = Object.freeze({
+	EVER_CONNECT_ENABLED: typeof process === 'undefined' ? undefined : process.env['EVER_CONNECT_ENABLED']
+});
+
+/**
  * The anonymous usage statistics settings, and the Ever Platform connection switch, of the API a
  * desktop app runs locally (Gauzy Desktop with its integrated server, Gauzy Server, Gauzy API Server).
  *
@@ -10,29 +18,43 @@
  *   off only for the exact value `false`. `false`, `off`, `no`, `0` and `disabled`, in any case and
  *   with spaces around, become `false`; `true`, `on`, `yes` and `1` become `true`; anything else is
  *   passed on unchanged (the API keeps the default, on, and logs a warning).
- * - `EVER_CONNECT_ENABLED`: `true` unless the settings switch it off (the same spellings as above).
- *   The person who installs a server of their own is offered "Connect to Ever Platform" in the setup
- *   wizard, and connecting starts under Integrations > Ever Platform, which needs the connection
- *   module loaded. Loaded and not connected, it sends nothing and schedules nothing until that person
- *   submits a connect code (see the `@gauzy/plugin-ever-connect` README, "When nothing is sent").
- *   An unknown value is passed on unchanged: the API then keeps the module off and logs it once.
+ * - `EVER_CONNECT_ENABLED`: the value in the settings (the same spellings as above), else the value
+ *   the app was launched with, else `true`. The person who installs a server of their own is offered
+ *   "Connect to Ever Platform" in the setup wizard, and connecting starts under Integrations > Ever
+ *   Platform, which needs the connection module loaded. Loaded and not connected, it sends nothing and
+ *   schedules nothing until that person submits a connect code (see the `@gauzy/plugin-ever-connect`
+ *   README, "When nothing is sent"). An operator who launches the app with `EVER_CONNECT_ENABLED=false`
+ *   keeps it off. An unknown value is passed on unchanged: the API then keeps the module off and logs
+ *   it once.
  *
  * @param additional - The user's additional settings (`LocalStore.getAdditionalConfig()`).
  * @param version - The release of the desktop app (`app.getVersion()`).
+ * @param launch - The environment the app was launched with, before any start of its server wrote to
+ *   it (default: the snapshot taken when this module loaded), so a value set for an earlier start
+ *   does not read as the operator's.
  */
 /**
  * Applies {@link desktopStatsEnv} to `target` (the process environment of an integrated server): a
  * switch the user cleared in the settings is removed, so a value from an earlier start does not stay.
  */
-export function applyDesktopStatsEnv(target: Record<string, string | undefined>, additional: object | null | undefined, version: string): void {
-	const env = desktopStatsEnv(additional, version);
+export function applyDesktopStatsEnv(
+	target: Record<string, string | undefined>,
+	additional: object | null | undefined,
+	version: string,
+	launch: Readonly<Record<string, string | undefined>> = LAUNCH_ENV
+): void {
+	const env = desktopStatsEnv(additional, version, launch);
 	if (!('EVER_STATS_ENABLED' in env) && additional && 'EVER_STATS_ENABLED' in additional) {
 		delete target['EVER_STATS_ENABLED'];
 	}
 	Object.assign(target, env);
 }
 
-export function desktopStatsEnv(additional: object | null | undefined, version: string): Record<string, string> {
+export function desktopStatsEnv(
+	additional: object | null | undefined,
+	version: string,
+	launch: Readonly<Record<string, string | undefined>> = LAUNCH_ENV
+): Record<string, string> {
 	const env: Record<string, string> = { EVER_INSTALL_SOURCE: 'desktop' };
 	if (typeof version === 'string' && version.trim()) {
 		env['GAUZY_APP_VERSION'] = version.trim();
@@ -42,7 +64,8 @@ export function desktopStatsEnv(additional: object | null | undefined, version: 
 	if (stats !== undefined) {
 		env['EVER_STATS_ENABLED'] = stats;
 	}
-	env['EVER_CONNECT_ENABLED'] = settingSwitch(settings?.['EVER_CONNECT_ENABLED']) ?? 'true';
+	env['EVER_CONNECT_ENABLED'] =
+		settingSwitch(settings?.['EVER_CONNECT_ENABLED']) ?? settingSwitch(launch?.['EVER_CONNECT_ENABLED']) ?? 'true';
 	return env;
 }
 
