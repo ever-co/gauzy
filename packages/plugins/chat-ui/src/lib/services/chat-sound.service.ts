@@ -51,11 +51,17 @@ const TONES: Record<ChatTone, Note[]> = {
 /** The Web Lock the open tabs of one browser take in turn to check and note the arrival they chime for. */
 const CHIME_LOCK = 'gauzy-chat-chime';
 
-/** Where the open tabs of one browser note the last arrival chimed: its key and when. */
+/** Where the open tabs of one browser note the arrivals chimed lately: each one's key and when. */
 export const CHIME_LAST_STORAGE_KEY = 'gauzy-chat-chime-last';
 
-/** How long a chimed arrival stays noted: past every tab's own read of it (a tab without live events reads each minute). */
-const CHIME_SAME_ARRIVAL_MS = 2 * 60_000;
+/**
+ * How long a chimed arrival stays noted: past every tab's own read of it (a hidden tab's timers can wait a minute, and a
+ * tab without live events reads each minute).
+ */
+export const CHIME_SAME_ARRIVAL_MS = 2 * 60_000;
+
+/** The most arrivals noted at once. */
+const CHIME_NOTED_MAX = 200;
 
 /** The browser's audio context constructor, where it has one (the prefixed one in older Safari). */
 function audioContextClass(): typeof AudioContext | null {
@@ -75,21 +81,22 @@ export class ChatSoundService {
 	private context: AudioContext | null = null;
 
 	/**
-	 * The chosen sound: a new message came in for me. Nothing while the sounds are turned off. Every open tab reads the
-	 * same arrivals, each at its own time, so the tabs of one browser note the arrival they chimed for (`arrival`, a key
-	 * of what came in) and the next tab that reads the same one stays silent; a different arrival plays, however soon.
-	 * A tab the browser will not let play yet (no click or key press on it) leaves the arrival to the others.
+	 * The chosen sound: something new came in for me. Nothing while the sounds are turned off. Every open tab reads the
+	 * same arrivals, each at its own time and in its own batches, so the tabs of one browser note each arrival they
+	 * chimed for (`arrivals`, one key each) and a read whose arrivals were all chimed already stays silent; a read with a
+	 * new one plays, however soon. A tab the browser will not let play yet (no click or key press on it) leaves the
+	 * chime to the others.
 	 */
-	received(arrival = ''): void {
+	received(arrivals: readonly string[] = []): void {
 		if (!this.preferences.sound() || !this.mayPlay()) return;
 		const locks =
 			typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
 		if (!locks?.request) {
-			this.chimeOnce(arrival);
+			this.chimeOnce(arrivals);
 			return;
 		}
-		// The tabs check and note the arrival one at a time; where the lock fails, the tab plays as one without locks would.
-		void locks.request(CHIME_LOCK, () => this.chimeOnce(arrival)).catch(() => this.chimeOnce(arrival));
+		// The tabs check and note the arrivals one at a time; where the lock fails, the tab goes on as one without locks.
+		void locks.request(CHIME_LOCK, () => this.chimeOnce(arrivals)).catch(() => this.chimeOnce(arrivals));
 	}
 
 	/** A sound on demand (the settings' test, or a sound just picked), whether the sounds are on or off. */
@@ -97,22 +104,25 @@ export class ChatSoundService {
 		this.play(tone);
 	}
 
-	/** Plays the chosen sound for an arrival, unless a tab of this browser already played it for the same one. */
-	private chimeOnce(arrival: string): void {
-		if (arrival && this.alreadyChimed(arrival)) return;
+	/** Plays the chosen sound, unless a tab of this browser already played it for every one of the arrivals. */
+	private chimeOnce(arrivals: readonly string[]): void {
+		if (arrivals.length && this.allChimed(arrivals)) return;
 		this.play(this.preferences.tone());
 	}
 
-	/** Whether the arrival was chimed a moment ago (in any tab); notes it as chimed now when not. */
-	private alreadyChimed(arrival: string): boolean {
+	/** Whether every arrival was chimed lately (in any tab); notes them all as chimed now when not. */
+	private allChimed(arrivals: readonly string[]): boolean {
 		try {
 			const now = Date.now();
-			const last = JSON.parse(localStorage.getItem(CHIME_LAST_STORAGE_KEY) ?? 'null') as {
-				key?: string;
-				at?: number;
-			} | null;
-			if (last?.key === arrival && now - Number(last.at) < CHIME_SAME_ARRIVAL_MS) return true;
-			localStorage.setItem(CHIME_LAST_STORAGE_KEY, JSON.stringify({ key: arrival, at: now }));
+			const stored = JSON.parse(localStorage.getItem(CHIME_LAST_STORAGE_KEY) ?? '[]') as unknown;
+			const noted = new Map<string, number>();
+			for (const entry of Array.isArray(stored) ? stored : []) {
+				const [key, at] = Array.isArray(entry) ? entry : [];
+				if (typeof key === 'string' && now - Number(at) < CHIME_SAME_ARRIVAL_MS) noted.set(key, Number(at));
+			}
+			if (arrivals.every((key) => noted.has(key))) return true;
+			for (const key of arrivals) noted.set(key, now);
+			localStorage.setItem(CHIME_LAST_STORAGE_KEY, JSON.stringify([...noted].slice(-CHIME_NOTED_MAX)));
 		} catch {
 			// No storage to share: this tab plays, as each tab did before.
 		}

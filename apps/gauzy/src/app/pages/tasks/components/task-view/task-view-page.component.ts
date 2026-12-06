@@ -1034,7 +1034,9 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	 * after the page): the menus would otherwise stay empty until the next load.
 	 */
 	private readLateStatuses(): void {
-		if (!this.task || this.state !== 'ready' || this.statusesSequence === this.loadSequence) return;
+		// A refresh under way reads them itself once the task is in (it may have moved to another project).
+		if (!this.task || this.state !== 'ready' || this.refreshSequence === this.loadSequence) return;
+		if (this.statusesSequence === this.loadSequence) return;
 		if (this.canEdit || this.canAddSubtask) void this.loadStatuses(this.task, this.loadSequence);
 	}
 

@@ -69,12 +69,14 @@ describe('ChatSoundService', () => {
 		};
 		try {
 			const sound = create();
-			sound.received('c:a:1:0:'); // this tab's read: plays
-			sound.received('c:a:1:0:'); // another tab's read of the same arrival, later: silent
-			sound.received('c:a:2:0:'); // the next message, a moment after: plays
+			sound.received(['m:a']); // this tab's read: plays
+			sound.received(['m:a']); // another tab's read of the same arrival, later: silent
+			sound.received(['m:b']); // the next message, a moment after: plays
+			sound.received(['m:a', 'm:b']); // a slower tab that read both at once: silent
+			sound.received(['m:b', 'm:c']); // one of them new: plays
 			await Promise.resolve();
-			expect(played).toHaveLength(4);
-			expect(requested).toEqual(['gauzy-chat-chime', 'gauzy-chat-chime', 'gauzy-chat-chime']);
+			expect(played).toHaveLength(6);
+			expect(requested).toHaveLength(5);
 		} finally {
 			delete n.locks;
 		}
@@ -84,7 +86,7 @@ describe('ChatSoundService', () => {
 		const { played } = fakeAudio('suspended');
 		Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: false }, configurable: true });
 		try {
-			create().received('c:a:1:0:');
+			create().received(['m:a']);
 			expect(played).toHaveLength(0);
 			expect(localStorage.getItem(CHIME_LAST_STORAGE_KEY)).toBeNull();
 		} finally {

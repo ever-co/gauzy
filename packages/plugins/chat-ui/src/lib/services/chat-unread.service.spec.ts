@@ -14,7 +14,7 @@ import { ChatLiveService } from './chat-live.service';
 import { CHAT_PREFERENCES_STORAGE_KEY, ChatPreferencesService } from './chat-preferences.service';
 import { ChatSoundService } from './chat-sound.service';
 import { ChatUiService } from './chat-ui.service';
-import { arrivalsBetween, ChatUnreadService } from './chat-unread.service';
+import { arrivalKeys, arrivalsBetween, ChatUnreadService } from './chat-unread.service';
 
 describe('ChatUnreadService', () => {
 	const unread = (count: number): IChatStates =>
@@ -39,14 +39,15 @@ describe('ChatUnreadService', () => {
 	function setUp() {
 		const scope$ = new BehaviorSubject<ChatScope | null>({ userId: 'u1', organizationId: 'o1' });
 		const changed$ = new Subject<void>();
-		const hints$ = new Subject<{ name: string }>();
+		const hints$ = new Subject<object>();
+		const mode$ = new BehaviorSubject<'live' | 'fallback'>('live');
 		const api = { states: jest.fn(() => of(unread(2))), changed$ };
 		const sound = { received: jest.fn() };
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: ChatUiService, useValue: api },
 				{ provide: ChatAvailabilityService, useValue: { scope$ } },
-				{ provide: ChatLiveService, useValue: { hints$, catchUp$: NEVER, ticks: () => NEVER } },
+				{ provide: ChatLiveService, useValue: { hints$, mode$, catchUp$: NEVER, ticks: () => NEVER } },
 				{ provide: ChatSoundService, useValue: sound },
 				{
 					provide: TranslateService,
@@ -59,7 +60,7 @@ describe('ChatUnreadService', () => {
 			hints$.next({ name });
 			jest.advanceTimersByTime(CHAT_LIVE_LIST_AUDIT_MS);
 		};
-		return { service: TestBed.inject(ChatUnreadService), api, scope$, changed$, sound, incoming };
+		return { service: TestBed.inject(ChatUnreadService), api, scope$, changed$, sound, incoming, hints$, mode$ };
 	}
 
 	it('reads the count once started, again after a write, and starts only once', () => {
@@ -211,27 +212,53 @@ describe('ChatUnreadService', () => {
 		expect(sound.received).toHaveBeenCalledTimes(1);
 	});
 
-	it('finds a message that reached the server before a read my own change asked for (its hint not yet here)', () => {
-		const { service, api, changed$, sound } = setUp();
-		const one = (unreadCount: number) =>
-			of({
+	describe('a read my own change asked for', () => {
+		const one = (unreadCount: number): IChatStates =>
+			({
 				states: [
 					{ conversationId: 'c0', notifyLevel: 'all', unreadCount, mentionCount: 0, lastReadMessageId: 'm1' }
 				],
 				threads: []
-			} as never);
-		api.states.mockReturnValue(one(3));
-		service.start();
-		tick();
+			}) as never;
 
-		// "Mark all read", then its "Undo", which reads one message more than the counts it put back.
-		api.states.mockReturnValue(one(0));
-		changed$.next();
-		api.states.mockReturnValue(one(4));
-		changed$.next();
-		expect(service.arrivals()).toBe(1);
-		expect(sound.received).toHaveBeenCalledTimes(1);
-		expect(sound.received).toHaveBeenCalledWith('c:c0:4:0:m1');
+		it('counts when a message comes in while it runs, named by that message for the chime', () => {
+			const { service, api, changed$, sound, hints$ } = setUp();
+			api.states.mockReturnValue(of(one(3)));
+			service.start();
+			tick();
+			api.states.mockReturnValue(of(one(0)));
+			changed$.next(); // "Mark all read"
+
+			// Its "Undo": the read is under way when someone's message comes in, and its answer holds that message.
+			const answer = new Subject<IChatStates>();
+			api.states.mockReturnValue(answer);
+			changed$.next();
+			hints$.next({
+				name: CHAT_EVENT_NAMES.MESSAGE_CREATED,
+				conversationId: 'c0',
+				messageId: 'm9',
+				threadRootId: null
+			});
+			answer.next(one(4));
+			answer.complete();
+
+			expect(service.arrivals()).toBe(1);
+			expect(sound.received).toHaveBeenCalledTimes(1);
+			expect(sound.received).toHaveBeenCalledWith(['m:m9']);
+		});
+
+		it('counts without live events (polling), so a message that came in since the last poll is never lost', () => {
+			const { service, api, changed$, sound, mode$ } = setUp();
+			mode$.next('fallback');
+			api.states.mockReturnValue(of(one(3)));
+			service.start();
+			tick();
+			api.states.mockReturnValue(of(one(4)));
+			changed$.next();
+
+			expect(service.arrivals()).toBe(1);
+			expect(sound.received).toHaveBeenCalledWith(['c:c0:4:0:m1']);
+		});
 	});
 
 	it('hides the counts while they are turned off, and does not flash while the flash is off', () => {
@@ -262,6 +289,29 @@ describe('ChatUnreadService', () => {
 			...extra
 		});
 		const states = (list: object[], threads: object[] = []) => ({ states: list, threads }) as never;
+
+		it('names each arrival by the newest message the chat events named in it, else by its counts', () => {
+			const risen = [
+				{ conversationId: 'a', threadRootId: null, key: 'c:a:2:0:m1' },
+				{ conversationId: 'a', threadRootId: 'root', key: 't:root:1' },
+				{ conversationId: 'b', threadRootId: null, key: 'c:b:1:0:m1' }
+			];
+			const hint = (messageId: string, conversationId: string, threadRootId: string | null = null) =>
+				({
+					name: CHAT_EVENT_NAMES.MESSAGE_CREATED,
+					eventId: messageId,
+					conversationId,
+					messageId,
+					threadRootId,
+					change: null
+				}) as never;
+			expect(arrivalKeys(risen, [hint('m2', 'a'), hint('m3', 'a'), hint('r1', 'a', 'root')])).toEqual([
+				'c:b:1:0:m1',
+				'm:m3',
+				'm:r1'
+			]);
+			expect(arrivalKeys(risen, [])).toEqual(['c:a:2:0:m1', 'c:b:1:0:m1', 't:root:1']);
+		});
 
 		it('finds nothing on the first read: what was already waiting is no arrival', () => {
 			expect(arrivalsBetween(null, states([conversation('a', 5)]))).toMatchObject({ any: false, audible: false });
