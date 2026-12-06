@@ -25,19 +25,19 @@
 - [x] **T11**. `pdf/tiptap-pdf.ts`: TipTap JSON → pdfmake content for every node type (+spec)
 - [x] **T12**. `DocumentPdfService`: page, subtree with a table of contents, zip of PDFs; images from storage; header and footer (+spec on a real buffer)
 - [x] **T13**. `DocumentPdfController`: `GET /exports/pdf` probe, `GET /documents/:id/export.pdf`
-- [x] **T14**. Plugin README section (done); bot threads answered ([#11803](https://github.com/ever-co/ever-gauzy/pull/11803))
+- [x] **T14**. Plugin README section (done); bot threads answered ([#11803](https://github.com/ever-co/gauzy/pull/11803))
 
 ## Phase 3 — Angular docs-ui (ever-gauzy PR 2)
 
-- [x] **T15**. `DocsImportService` (probe, upload with progress, poll, and the PDF download `downloadPdf`) (+spec; `DocsExportService` keeps the browser print) ([#11810](https://github.com/ever-co/ever-gauzy/pull/11810))
-- [x] **T16**. Import dialog: zip, target page or space, start, progress, report with links, skipped and failed lists (+spec) ([#11810](https://github.com/ever-co/ever-gauzy/pull/11810))
-- [x] **T17**. "Import" in the browse header, "Export as PDF" (page / with sub-pages) in the page menu; hidden on 404; i18n ([#11810](https://github.com/ever-co/ever-gauzy/pull/11810))
+- [x] **T15**. `DocsImportService` (probe, upload with progress, poll, and the PDF download `downloadPdf`) (+spec; `DocsExportService` keeps the browser print) ([#11810](https://github.com/ever-co/gauzy/pull/11810))
+- [x] **T16**. Import dialog: zip, target page or space, start, progress, report with links, skipped and failed lists (+spec) ([#11810](https://github.com/ever-co/gauzy/pull/11810))
+- [x] **T17**. "Import" in the browse header, "Export as PDF" (page / with sub-pages) in the page menu; hidden on 404; i18n ([#11810](https://github.com/ever-co/gauzy/pull/11810))
 
 ## Phase 4 — Ever Teams Docs (ever-teams PR)
 
-- [x] **T18**. Proxy routes, `docs-import` service, hooks, `NEXT_PUBLIC_DOCS_IMPORT_ENABLED` ([ever-teams#5074](https://github.com/ever-co/ever-teams/pull/5074))
-- [x] **T19**. Import dialog in Docs home; PDF entries in the page menu; hidden on 404 (+tests) ([ever-teams#5074](https://github.com/ever-co/ever-teams/pull/5074))
-- [ ] **T20**. Strings in the 13 locales; Teams `docs` spec updated (strings done in [ever-teams#5074](https://github.com/ever-co/ever-teams/pull/5074); open: `docs/specs/features/docs/spec.md` in ever-teams still says PDF goes through the browser)
+- [x] **T18**. Proxy routes, `docs-import` service, hooks, `NEXT_PUBLIC_DOCS_IMPORT_ENABLED` ([ever-teams#5074](https://github.com/ever-co/teams/pull/5074))
+- [x] **T19**. Import dialog in Docs home; PDF entries in the page menu; hidden on 404 (+tests) ([ever-teams#5074](https://github.com/ever-co/teams/pull/5074))
+- [ ] **T20**. Strings in the 13 locales; Teams `docs` spec updated (strings done in [ever-teams#5074](https://github.com/ever-co/teams/pull/5074); open: `docs/specs/features/docs/spec.md` in ever-teams still says PDF goes through the browser)
 
 ## Phase 5 — Verification
 

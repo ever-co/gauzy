@@ -33,9 +33,9 @@
   manager; a project created with `taskKey: null`, or when the key lookup
   cannot run (no organization scope, a failed read), is created without one
 - [x] **T12**. GraphQL twins of the new routes
-- [x] **T13**. Ever Teams lane `tasks-keyboard-and-views` (shortcut registry over `uiPreferences.keyboard`, bulk toolbar, saved views pages, palette groups) ([ever-teams#4970](https://github.com/ever-co/ever-teams/pull/4970), [ever-teams#5057](https://github.com/ever-co/ever-teams/pull/5057), [ever-teams#5058](https://github.com/ever-co/ever-teams/pull/5058), [ever-teams#5108](https://github.com/ever-co/ever-teams/pull/5108))
+- [x] **T13**. Ever Teams lane `tasks-keyboard-and-views` (shortcut registry over `uiPreferences.keyboard`, bulk toolbar, saved views pages, palette groups) ([ever-teams#4970](https://github.com/ever-co/teams/pull/4970), [ever-teams#5057](https://github.com/ever-co/teams/pull/5057), [ever-teams#5058](https://github.com/ever-co/teams/pull/5058), [ever-teams#5108](https://github.com/ever-co/teams/pull/5108))
 
-**Status 2026-11-07:** phase 1 in ever-gauzy [#11688](https://github.com/ever-co/ever-gauzy/pull/11688) (ready for review; in-cluster build + bot threads next).
+**Status 2026-11-07:** phase 1 in ever-gauzy [#11688](https://github.com/ever-co/gauzy/pull/11688) (ready for review; in-cluster build + bot threads next).
 
 ## Follow-ups (from the plan's §7)
 
@@ -85,5 +85,5 @@
   Timeline and back, the same view opened in Ever Teams)
 
 **Status 2026-11-11 (phase 3):** ever-gauzy
-[#11805](https://github.com/ever-co/ever-gauzy/pull/11805)
+[#11805](https://github.com/ever-co/gauzy/pull/11805)
 (`feat/task-views-angular`): T17-T24 written with unit specs; T25 not done.

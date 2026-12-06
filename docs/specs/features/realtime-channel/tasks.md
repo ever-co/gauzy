@@ -5,7 +5,7 @@
 
 **Feature ID**: `realtime-channel`
 **Plan**: `./plan.md`
-**Status**: `In Progress` — T1–T15 in ever-co/ever-gauzy#11681
+**Status**: `In Progress` — T1–T15 in ever-co/gauzy#11681
 **Last updated**: 2026-11-08
 
 ---
