@@ -1051,7 +1051,8 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 			// The rows find their entries in the menu now that it has them.
 			this.subtasks = this.subtasksOf(task);
 		} catch {
-			// The status shows without its menu.
+			// The status shows without its menu; a permission that lands later may ask for it again.
+			if (this.statusesSequence === sequence) this.statusesSequence = -1;
 		}
 	}
 

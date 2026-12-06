@@ -337,6 +337,28 @@ describe('TaskViewPageComponent', () => {
 		expect(statusReads()).toBe(reads);
 	});
 
+	it('reads the status choices again when a permission lands after a read that failed', async () => {
+		statuses = [{ id: 'st-open', name: 'Open', value: 'open', order: 1, organizationId: ORGANIZATION }];
+		const read = http.get.getMockImplementation();
+		let down = true;
+		http.get.mockImplementation((url: string, options: any) =>
+			down && url.endsWith('/task-statuses') ? throwError(() => new Error('down')) : read(url, options)
+		);
+		permissions = [PermissionsEnum.ORG_TASK_ADD];
+		const page = create();
+		await settle();
+		await flush();
+		expect(page.statuses).toEqual([]);
+
+		down = false;
+		permissions = [PermissionsEnum.ORG_TASK_ADD, PermissionsEnum.ORG_TASK_EDIT];
+		permissions$.next(permissions);
+		await flush();
+
+		expect(page.canEdit).toBe(true);
+		expect(page.statuses.map((status) => status.id)).toEqual(['st-open']);
+	});
+
 	it('follows the URL to the next task when the page is reused', async () => {
 		const page = create();
 		await settle();

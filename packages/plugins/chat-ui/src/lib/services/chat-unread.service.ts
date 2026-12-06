@@ -41,9 +41,46 @@ export interface ChatRisen {
 	threadRootId: string | null;
 	/** It as every open tab reads it without a message to name: its counts now (and the conversation's read position). */
 	key: string;
+	/** Whether it is one I asked to hear about, by its conversation's notify level. */
+	audible: boolean;
 }
 
 const NO_ARRIVALS: ChatArrivals = { any: false, audible: false, risen: [] };
+
+/**
+ * How long a rise that a read my own changes alone asked for stays set aside: a message event for it that comes in
+ * this long after makes it an arrival after all (the read's answer already held that message).
+ */
+const CHAT_HELD_ARRIVAL_MS = 15_000;
+
+/** A rise set aside, as it stood then: its count and, for a conversation, its read position. */
+interface ChatHeld extends ChatRisen {
+	at: number;
+	count: number;
+	position: string;
+}
+
+/** How a conversation or followed thread stands in a read: its unread count and read position; null when not listed. */
+function standing(item: ChatRisen, states: IChatStates): { count: number; position: string } | null {
+	if (item.threadRootId) {
+		const thread = (states.threads ?? []).find((each) => String(each.rootMessageId) === item.threadRootId);
+		return thread ? { count: thread.unreadReplies ?? 0, position: '' } : null;
+	}
+	const state = (states.states ?? []).find((each) => String(each.conversationId) === item.conversationId);
+	return state
+		? {
+				count: (state.unreadCount ?? 0) + (state.mentionCount ?? 0),
+				position: String(state.lastReadMessageId ?? '')
+			}
+		: null;
+}
+
+/** Whether a message the chat events named was created in that conversation (outside threads) or that thread. */
+export function namesArrival(item: Pick<ChatRisen, 'conversationId' | 'threadRootId'>, hint: ChatHint): boolean {
+	return item.threadRootId
+		? String(hint.threadRootId ?? '') === item.threadRootId
+		: String(hint.conversationId ?? '') === item.conversationId && !hint.threadRootId;
+}
 
 /**
  * One key per arrival, the same in every open tab, so each chimes once per browser: the newest message created in it
@@ -54,10 +91,7 @@ export function arrivalKeys(risen: readonly ChatRisen[], created: readonly ChatH
 	const keys = risen.map((item) => {
 		let newest: ChatHint | undefined;
 		for (const hint of created) {
-			const same = item.threadRootId
-				? String(hint.threadRootId ?? '') === item.threadRootId
-				: String(hint.conversationId ?? '') === item.conversationId && !hint.threadRootId;
-			if (same) newest = hint;
+			if (namesArrival(item, hint)) newest = hint;
 		}
 		return newest?.messageId ? `m:${newest.messageId}` : item.key;
 	});
@@ -109,16 +143,15 @@ export function arrivalsBetween(
 			message = (state.unreadCount ?? 0) > (previous.unreadCount ?? 0);
 			mention = (state.mentionCount ?? 0) > (previous.mentionCount ?? 0);
 		}
+		const heard =
+			(level === ChatNotifyLevelEnum.ALL && (message || mention)) ||
+			(level === ChatNotifyLevelEnum.MENTIONS && mention);
 		if (message || mention) {
 			any = true;
 			const key = `c:${id}:${state.unreadCount ?? 0}:${state.mentionCount ?? 0}:${state.lastReadMessageId ?? ''}`;
-			risen.push({ conversationId: id, threadRootId: null, key });
+			risen.push({ conversationId: id, threadRootId: null, key, audible: heard });
 		}
-		if (
-			(level === ChatNotifyLevelEnum.ALL && (message || mention)) ||
-			(level === ChatNotifyLevelEnum.MENTIONS && mention)
-		)
-			audible = true;
+		if (heard) audible = true;
 	}
 
 	const earlierReplies = new Map(
@@ -129,9 +162,10 @@ export function arrivalsBetween(
 		if ((thread.unreadReplies ?? 0) <= (earlierReplies.get(id) ?? 0)) continue;
 		any = true;
 		const key = `t:${id}:${thread.unreadReplies ?? 0}`;
-		risen.push({ conversationId: String(thread.conversationId), threadRootId: id, key });
-		if ((levels.get(String(thread.conversationId)) ?? ChatNotifyLevelEnum.ALL) === ChatNotifyLevelEnum.ALL)
-			audible = true;
+		const heard =
+			(levels.get(String(thread.conversationId)) ?? ChatNotifyLevelEnum.ALL) === ChatNotifyLevelEnum.ALL;
+		risen.push({ conversationId: String(thread.conversationId), threadRootId: id, key, audible: heard });
+		if (heard) audible = true;
 	}
 	return { any, audible, risen };
 }
@@ -216,6 +250,12 @@ export class ChatUnreadService {
 					let live = false;
 					// The messages created lately, as the chat events named them: they name each arrival for the chime.
 					let created: Array<ChatHint & { at: number }> = [];
+					// Those that named an arrival here already: a later rise without a newer message is not theirs.
+					const named = new Set<string>();
+					// What such a read of my own found risen, set aside rather than dropped: a message created there whose
+					// event comes only after the answer (which already held it) makes it an arrival after all, if it still
+					// stands as it did. A rise no message follows ("Undo") stays silent.
+					let held: ChatHeld[] = [];
 					const events$ = this.live.hints$.pipe(
 						filter((hint) => movesBadge(hint)),
 						tap((hint) => {
@@ -227,6 +267,9 @@ export class ChatUnreadService {
 									...created.filter((item) => now - item.at < CHIME_SAME_ARRIVAL_MS),
 									{ ...hint, at: now }
 								].slice(-200);
+								for (const id of named) {
+									if (!created.some((item) => String(item.messageId) === id)) named.delete(id);
+								}
 							}
 						}),
 						auditTime(CHAT_LIVE_LIST_AUDIT_MS)
@@ -251,11 +294,62 @@ export class ChatUnreadService {
 						}),
 						takeUntil(this.refused$),
 						tap(({ states, mineOnly }) => {
-							const found = mineOnly ? NO_ARRIVALS : arrivalsBetween(last, states);
+							const now = Date.now();
+							held = held.filter((item) => now - item.at < CHAT_HELD_ARRIVAL_MS);
+							const fresh = created.filter((hint) => !named.has(String(hint.messageId)));
+							let found = arrivalsBetween(last, states);
+							if (mineOnly) {
+								held = [
+									...held,
+									...found.risen.map((item) => ({
+										...item,
+										at: now,
+										...(standing(item, states) ?? { count: 0, position: '' })
+									}))
+								];
+								found = NO_ARRIVALS;
+							} else {
+								const same = (a: ChatRisen, b: ChatRisen) =>
+									a.conversationId === b.conversationId && a.threadRootId === b.threadRootId;
+								const rescued = held.filter((item) => {
+									const stands = standing(item, states);
+									return (
+										!!stands &&
+										stands.position === item.position &&
+										stands.count >= item.count &&
+										!found.risen.some((risen) => same(risen, item)) &&
+										fresh.some((hint) => hint.at >= item.at && namesArrival(item, hint))
+									);
+								});
+								if (rescued.length) {
+									held = held.filter((item) => !rescued.includes(item));
+									const risen = [
+										...found.risen,
+										...rescued.map(({ conversationId, threadRootId, key, audible }) => ({
+											conversationId,
+											threadRootId,
+											key,
+											audible
+										}))
+									];
+									found = { any: true, audible: risen.some((item) => item.audible), risen };
+								}
+							}
 							last = states;
 							// Only while the flash is on: turning it back on then never lights the row for what came in meanwhile.
 							if (found.any && this.preferences.flash()) this.arrivals.update((n) => n + 1);
-							if (found.audible) this.sound.received(arrivalKeys(found.risen, created));
+							if (found.audible) {
+								this.sound.received(
+									arrivalKeys(
+										found.risen.filter((item) => item.audible),
+										fresh
+									)
+								);
+							}
+							for (const hint of fresh) {
+								if (found.risen.some((item) => namesArrival(item, hint)))
+									named.add(String(hint.messageId));
+							}
 						}),
 						map(({ states }) => states)
 					);

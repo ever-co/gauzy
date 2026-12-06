@@ -8,7 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, NEVER, of, Subject, throwError } from 'rxjs';
 import { CHAT_EVENT_NAMES, IChatStates } from '@gauzy/contracts';
-import { CHAT_LIVE_LIST_AUDIT_MS } from '../chat-ui.constants';
+import { CHAT_BADGE_POLL_MS, CHAT_LIVE_LIST_AUDIT_MS } from '../chat-ui.constants';
 import { ChatAvailabilityService, ChatScope } from './chat-availability.service';
 import { ChatLiveService } from './chat-live.service';
 import { CHAT_PREFERENCES_STORAGE_KEY, ChatPreferencesService } from './chat-preferences.service';
@@ -213,13 +213,73 @@ describe('ChatUnreadService', () => {
 	});
 
 	describe('a read my own change asked for', () => {
-		const one = (unreadCount: number): IChatStates =>
+		const one = (unreadCount: number, lastReadMessageId = 'm1'): IChatStates =>
 			({
-				states: [
-					{ conversationId: 'c0', notifyLevel: 'all', unreadCount, mentionCount: 0, lastReadMessageId: 'm1' }
-				],
+				states: [{ conversationId: 'c0', notifyLevel: 'all', unreadCount, mentionCount: 0, lastReadMessageId }],
 				threads: []
 			}) as never;
+		const created = (messageId: string) => ({
+			name: CHAT_EVENT_NAMES.MESSAGE_CREATED,
+			conversationId: 'c0',
+			messageId,
+			threadRootId: null
+		});
+
+		it('counts a message whose event comes only after the answer, which already held it', () => {
+			const { service, api, changed$, sound, hints$ } = setUp();
+			api.states.mockReturnValue(of(one(3)));
+			service.start();
+			tick();
+			// A favourite changed: my own read, whose answer already holds a message that just came in.
+			api.states.mockReturnValue(of(one(4)));
+			changed$.next();
+			expect(service.arrivals()).toBe(0);
+
+			hints$.next(created('m9'));
+			jest.advanceTimersByTime(CHAT_LIVE_LIST_AUDIT_MS);
+
+			expect(service.arrivals()).toBe(1);
+			expect(sound.received).toHaveBeenCalledWith(['m:m9']);
+		});
+
+		it('takes no message of mine, sent just after "Undo", for an arrival', () => {
+			const { service, api, changed$, sound, hints$ } = setUp();
+			api.states.mockReturnValue(of(one(3)));
+			service.start();
+			tick();
+			api.states.mockReturnValue(of(one(0)));
+			changed$.next(); // "Mark all read"
+			api.states.mockReturnValue(of(one(3)));
+			changed$.next(); // its "Undo"
+
+			// Sending reads the conversation up to my message.
+			api.states.mockReturnValue(of(one(0, 'm10')));
+			hints$.next(created('m10'));
+			jest.advanceTimersByTime(CHAT_LIVE_LIST_AUDIT_MS);
+
+			expect(service.arrivals()).toBe(0);
+			expect(sound.received).not.toHaveBeenCalled();
+		});
+
+		it('names a later rise that no new message explains by its counts, not by an earlier message', () => {
+			const { service, api, changed$, sound, hints$ } = setUp();
+			api.states.mockReturnValue(of(one(0)));
+			service.start();
+			tick();
+			api.states.mockReturnValue(of(one(1)));
+			hints$.next(created('m5'));
+			jest.advanceTimersByTime(CHAT_LIVE_LIST_AUDIT_MS);
+			expect(sound.received).toHaveBeenLastCalledWith(['m:m5']);
+
+			api.states.mockReturnValue(of(one(0, 'm5')));
+			changed$.next(); // I read it
+			// A rise no event names (a missed event): the poll finds it.
+			api.states.mockReturnValue(of(one(1, 'm5')));
+			jest.advanceTimersByTime(CHAT_BADGE_POLL_MS);
+
+			expect(service.arrivals()).toBe(2);
+			expect(sound.received).toHaveBeenLastCalledWith(['c:c0:1:0:m5']);
+		});
 
 		it('counts when a message comes in while it runs, named by that message for the chime', () => {
 			const { service, api, changed$, sound, hints$ } = setUp();
@@ -292,9 +352,9 @@ describe('ChatUnreadService', () => {
 
 		it('names each arrival by the newest message the chat events named in it, else by its counts', () => {
 			const risen = [
-				{ conversationId: 'a', threadRootId: null, key: 'c:a:2:0:m1' },
-				{ conversationId: 'a', threadRootId: 'root', key: 't:root:1' },
-				{ conversationId: 'b', threadRootId: null, key: 'c:b:1:0:m1' }
+				{ conversationId: 'a', threadRootId: null, key: 'c:a:2:0:m1', audible: true },
+				{ conversationId: 'a', threadRootId: 'root', key: 't:root:1', audible: true },
+				{ conversationId: 'b', threadRootId: null, key: 'c:b:1:0:m1', audible: true }
 			];
 			const hint = (messageId: string, conversationId: string, threadRootId: string | null = null) =>
 				({
