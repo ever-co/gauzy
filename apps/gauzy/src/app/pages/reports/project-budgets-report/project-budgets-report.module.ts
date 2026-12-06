@@ -16,6 +16,7 @@ import {
 	ProgressStatusModule,
 	ProjectColumnViewModule,
 	SharedModule,
+	TableComponentsModule,
 	ViewTimeLogModalModule
 } from '@gauzy/ui-core/shared';
 import { ProjectBudgetsReportRoutingModule } from './project-budgets-report-routing.module';
@@ -40,6 +41,7 @@ import { ProjectBudgetDetailsComponent } from './project-budget-details/project-
 		GauzyFiltersModule,
 		ProjectColumnViewModule,
 		NoDataMessageModule,
+		TableComponentsModule,
 		ViewTimeLogModalModule
 	]
 })
