@@ -1379,7 +1379,13 @@
 				"TYPE": "النوع",
 				"TASK": "المهمة",
 				"PRINTED_ON": "طُبع في {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "توسيع الكل",
+			"COLLAPSE_ALL": "طي الكل",
+			"OVER_LIMIT_ONLY": "تجاوز الحد فقط",
+			"GROUP_SUMMARY": "{{ spent }} من {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} تجاوزوا الحد",
+			"NO_ONE_OVER_LIMIT": "لم يتجاوز أحد الحد في هذه الفترة."
 		},
 		"MANUAL_TIME": {
 			"DETAILS": {

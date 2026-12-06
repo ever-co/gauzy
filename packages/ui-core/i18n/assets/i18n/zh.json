@@ -1413,7 +1413,13 @@
 				"TYPE": "类型",
 				"TASK": "任务",
 				"PRINTED_ON": "打印于 {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "全部展开",
+			"COLLAPSE_ALL": "全部收起",
+			"OVER_LIMIT_ONLY": "仅显示超出限额",
+			"GROUP_SUMMARY": "{{ spent }} / {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} 人超出限额",
+			"NO_ONE_OVER_LIMIT": "此期间没有人超出限额。"
 		},
 		"MANUAL_TIME": {
 			"DETAILS": {

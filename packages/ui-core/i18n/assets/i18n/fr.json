@@ -1381,7 +1381,13 @@
 				"TYPE": "Type",
 				"TASK": "Tâche",
 				"PRINTED_ON": "Imprimé le {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Tout développer",
+			"COLLAPSE_ALL": "Tout réduire",
+			"OVER_LIMIT_ONLY": "Au-dessus de la limite uniquement",
+			"GROUP_SUMMARY": "{{ spent }} sur {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} au-dessus de la limite",
+			"NO_ONE_OVER_LIMIT": "Personne ne dépasse la limite sur cette période."
 		},
 		"MANUAL_TIME": {
 			"DETAILS": {
