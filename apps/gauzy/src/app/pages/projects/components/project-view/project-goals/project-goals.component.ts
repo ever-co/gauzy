@@ -37,13 +37,16 @@ import { buildGoalRows, IGoalRow } from '../../../../goals/goal-rows';
 const KEY_RESULT_STATUS_KEYS = ['ON_TRACK', 'NEEDS_ATTENTION', 'OFF_TRACK', 'NONE'];
 
 /**
- * What the list reads of each objective: its owner, and its key results with theirs. The API cannot read a project's
- * objectives alone, so every objective is read, but without the progress updates and alignments only the details need.
+ * What the list reads of each objective: its owner, and its key results with their owners and leads. The key result
+ * editor opens from the list and writes the lead it was given, so a lead not read here would be cleared on save. The
+ * API cannot read a project's objectives alone, so every objective is read, but without the progress updates and
+ * alignments only the details need.
  */
 const LIST_RELATIONS = [
 	'keyResults',
 	'keyResults.owner',
 	'keyResults.owner.user',
+	'keyResults.lead',
 	'ownerEmployee',
 	'ownerEmployee.user',
 	'ownerTeam',

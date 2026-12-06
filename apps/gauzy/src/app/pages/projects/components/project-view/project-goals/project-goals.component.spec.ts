@@ -229,6 +229,22 @@ describe('ProjectGoalsComponent', () => {
 		expect(component.toastrService.success).toHaveBeenCalledWith('TOASTR.MESSAGE.KEY_RESULT_ADDED');
 	});
 
+	it('reads each key result with its lead, so editing one from the list keeps the lead', async () => {
+		const lead = { id: 'e-2' };
+		const component = create();
+		component.goalService.getAllGoals.mockResolvedValue({
+			items: [{ id: 'g-1', name: 'Grow', deadline: 'Q1', keyResults: [{ id: 'kr-1', projectId: 'p-1', lead }] }]
+		});
+
+		await component.load();
+		const [relations] = component.goalService.getAllGoals.mock.calls[0];
+		expect(relations).toEqual(expect.arrayContaining(['keyResults.owner', 'keyResults.lead']));
+
+		await component.editKeyResult(component.goals[0].goal, component.goals[0].keyResults[0]);
+		const [, options] = component.dialogService.open.mock.calls[0];
+		expect(options.context.data.lead).toBe(lead);
+	});
+
 	it('keeps an edited key result on the project, then writes the progress of the key results as stored', async () => {
 		const keyResult = { id: 'kr-1', projectId: 'p-1', progress: 50, weight: '1' };
 		const component = create([{ name: 'Ship', projectId: undefined, goal: {}, updates: [] }]);
