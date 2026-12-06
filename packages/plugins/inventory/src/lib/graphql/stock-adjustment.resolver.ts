@@ -18,6 +18,7 @@ import {
 	PermissionGuard,
 	Permissions,
 	TenantPermissionGuard,
+	UseValidationPipe,
 	Versioned,
 	connectionFromOffsetPage,
 	resolveConnectionWindow
@@ -28,6 +29,7 @@ import { InventoryPermission } from './../inventory.permissions';
 import { StockAdjustmentStatus } from './../inventory.enums';
 import { StockAdjustment } from './../stock-adjustment/stock-adjustment.entity';
 import { StockAdjustmentService } from './../stock-adjustment/stock-adjustment.service';
+import { CreateStockAdjustmentInputDTO } from './../stock-adjustment/dto';
 import { STOCK_LEVEL_VERSION_TARGET } from './../stock-level/stock-level.types';
 
 /**
@@ -47,9 +49,7 @@ import { STOCK_LEVEL_VERSION_TARGET } from './../stock-level/stock-level.types';
 @FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 export class StockAdjustmentResolver {
-	constructor(
-		private readonly service: StockAdjustmentService
-	) {}
+	constructor(private readonly service: StockAdjustmentService) {}
 
 	/**
 	 * Manual correction instructions, as a page a cursor can walk.
@@ -108,11 +108,24 @@ export class StockAdjustmentResolver {
 		return await this.service.findOneByIdString(id);
 	}
 
-	/** Drafts a manual correction. */
+	/**
+	 * Drafts a manual correction: `POST /stock-adjustments` over GraphQL.
+	 *
+	 * It runs the route's validation under the route's pipe options: the route's `CreateStockAdjustmentDTO`
+	 * rules, without the scope members (`CreateStockAdjustmentInputDTO` says why). The schema's input type
+	 * cannot say that the location and the variant are UUIDs, that the type is one the ledger knows, or that
+	 * the reason code and the reason fit their columns. Without the pipe this field accepted a draft the
+	 * route refuses. Every member the input type declares is one the DTO validates, so the whitelist strips
+	 * nothing a caller can send.
+	 *
+	 * @param input The draft, validated as the route validates its body.
+	 * @returns The drafted instruction, numbered and in `DRAFT`.
+	 */
 	@Mutation('adjustStock')
 	@Permissions(InventoryPermission.STOCK_EDIT as PermissionsEnum)
-	async adjustStock(@Args('input') input: any): Promise<any> {
-		return await this.service.createAdjustment(input);
+	@UseValidationPipe({ transform: true, whitelist: true })
+	async adjustStock(@Args('input') input: CreateStockAdjustmentInputDTO): Promise<any> {
+		return await this.service.createAdjustment(input as any);
 	}
 
 	/**
