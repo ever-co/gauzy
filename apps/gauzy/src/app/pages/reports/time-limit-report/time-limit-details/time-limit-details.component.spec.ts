@@ -23,7 +23,16 @@ const log = (id: string, startedAt: string, duration: number): ITimeLog =>
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('TimeLimitDetailsComponent', () => {
-	const build = (logs: ITimeLog[] = [], periods: ITimeLimitPeriod[] = []) => {
+	/** A day period in another zone, for the timeline. */
+	interface IPeriodOptions {
+		date: string;
+		duration: 'day' | 'week' | 'month';
+		rangeEnd: string;
+		timeZone: string;
+	}
+	const WEEKS: IPeriodOptions = { date: '2026-11-01', duration: 'week', rangeEnd: '2026-11-21', timeZone: 'UTC' };
+
+	const build = (logs: ITimeLog[] = [], periods: ITimeLimitPeriod[] = [], options: IPeriodOptions = WEEKS) => {
 		const dialogRef = { close: jest.fn() };
 		// Each entry dialog closes on its own: the last one opened
 		const entryDialogs: Subject<unknown>[] = [];
@@ -34,7 +43,10 @@ describe('TimeLimitDetailsComponent', () => {
 				return { onClose: entryDialogs[entryDialogs.length - 1].asObservable() };
 			})
 		};
-		const timesheet = { getTimeLogs: jest.fn(async () => logs), getTimeLimit: jest.fn(async () => []) };
+		const timesheet = {
+			getTimeLogs: jest.fn(async () => logs),
+			getTimeLimit: jest.fn(async (): Promise<ITimeLimitPeriod[]> => [])
+		};
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: NbDialogRef, useValue: dialogRef },
@@ -47,15 +59,15 @@ describe('TimeLimitDetailsComponent', () => {
 		});
 		const component = TestBed.runInInjectionContext(() => new TimeLimitDetailsComponent());
 		component.row = periods[0]?.employees[0] ?? line(3600);
-		component.date = '2026-11-01';
-		component.duration = 'week';
-		component.rangeStart = '2026-11-01';
-		component.rangeEnd = '2026-11-21';
+		component.date = options.date;
+		component.duration = options.duration;
+		component.rangeStart = options.date;
+		component.rangeEnd = options.rangeEnd;
 		component.periods = periods;
 		component.request = {
-			timeZone: 'UTC',
-			startDate: '2026-11-01 00:00:00',
-			endDate: '2026-11-21 23:59:59'
+			timeZone: options.timeZone,
+			startDate: `${options.date} 00:00:00`,
+			endDate: `${options.rangeEnd} 23:59:59`
 		} as IGetTimeLimitReportInput;
 		component.ngOnInit();
 		return { component, dialogRef, entryClosed, timesheet };
@@ -117,5 +129,36 @@ describe('TimeLimitDetailsComponent', () => {
 		component.close();
 		expect(dialogRef.close).toHaveBeenCalledWith(true);
 		await settle();
+	});
+	it('puts an entry under its clock time on a day of 23 hours (a DST change)', async () => {
+		// New York springs forward on 2026-03-08: noon to 13:00 local is 16:00 to 17:00 UTC.
+		const { component } = build([log('noon', '2026-03-08T16:00:00.000Z', 3600)], [], {
+			date: '2026-03-08',
+			duration: 'day',
+			rangeEnd: '2026-03-08',
+			timeZone: 'America/New_York'
+		});
+		await settle();
+
+		const [segment] = component.timeline[0].segments;
+		expect(segment.left).toBeCloseTo(50, 5);
+		expect(segment.width).toBeCloseTo(100 / 24, 5);
+	});
+
+	it('reads the line anew after an entry changed, so the headline figures follow it', async () => {
+		const periods = [{ date: '2026-11-01', employees: [line(3600)] }];
+		const { component, entryClosed, timesheet } = build([], periods);
+		await settle();
+		timesheet.getTimeLimit.mockResolvedValueOnce([{ date: '2026-11-01', employees: [line(1800)] }]);
+
+		component.openEntry(log('entry', '2026-11-03T09:00:00.000Z', 1800));
+		entryClosed(true);
+		await settle();
+
+		expect(component.row.duration).toBe(1800);
+		expect(component.periods[0].employees[0].duration).toBe(1800);
+		expect(timesheet.getTimeLimit).toHaveBeenCalledWith(
+			expect.objectContaining({ employeeIds: [EMPLOYEE.id], startDate: '2026-11-01 00:00:00' })
+		);
 	});
 });

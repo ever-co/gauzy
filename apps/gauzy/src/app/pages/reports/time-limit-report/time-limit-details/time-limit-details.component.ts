@@ -458,6 +458,7 @@ export class TimeLimitDetailsComponent implements OnInit {
 				filter((result) => !!result),
 				tap(() => {
 					this.changed = true;
+					void this.refreshRow();
 					this.load();
 				}),
 				untilDestroyed(this)
@@ -801,6 +802,49 @@ export class TimeLimitDetailsComponent implements OnInit {
 		}
 	}
 
+	/**
+	 * Reads the line anew after an entry changed here: the headline figures are the report line's own, so they follow
+	 * the change, and the period the arrows come back to holds it too. A line with nothing left is nothing spent.
+	 */
+	private async refreshRow(): Promise<void> {
+		const employeeId = this.row?.employee?.id;
+		if (!employeeId || !this.request) {
+			return;
+		}
+		const date = this.date;
+		try {
+			const periods = ((await this._timesheetService.getTimeLimit({
+				...this.request,
+				...this.apiBounds(this.from, this.to),
+				employeeIds: [employeeId]
+			})) || []) as unknown as ITimeLimitPeriod[];
+			if (this.date !== date || this.row?.employee?.id !== employeeId) {
+				return;
+			}
+			const lineOf = (period?: ITimeLimitPeriod) =>
+				(period?.employees || []).find((line) => line.employee?.id === employeeId);
+			const line = lineOf(periods.find((period) => period.date === date)) ?? periods.map(lineOf).find(Boolean);
+			const row: ITimeLimitRow = line ?? { ...this.row, duration: 0, durationPercentage: 0 };
+			this.row = row;
+			this.periods = this.periods.map((period) => {
+				if (period.date !== date) {
+					return period;
+				}
+				const listed = period.employees.some((item) => item.employee?.id === employeeId);
+				return {
+					...period,
+					employees: listed
+						? period.employees.map((item) => (item.employee?.id === employeeId ? row : item))
+						: [...period.employees, row]
+				};
+			});
+		} catch (error) {
+			console.error('Error while reading the time limit line again', error);
+		} finally {
+			this._cd.markForCheck();
+		}
+	}
+
 	private buildBreakdown(logs: ITimeLog[]): void {
 		const sorted = [...logs].sort((a, b) => moment(a.startedAt).valueOf() - moment(b.startedAt).valueOf());
 		const worked = sorted.filter((log) => log.logType !== TimeLogType.BREAK);
@@ -930,27 +974,32 @@ export class TimeLimitDetailsComponent implements OnInit {
 		const noTask = this._translateService.instant('REPORT_PAGE.NO_TASK');
 		const breakLabel = this._translateService.instant('REPORT_PAGE.TIME_LIMIT.DETAILS.BREAK');
 
+		// Where a time sits on the day's 24-hour axis, by its clock time: the hour marks are clock times too, so a day
+		// of 23 or 25 hours (a DST change) still puts noon under 12:00.
+		const clock = (time: moment.Moment) => ((time.hours() * 60 + time.minutes()) * 60 + time.seconds()) / 864;
+
 		return this.days.map(({ date }) => {
 			const dayStart = moment.tz(date, 'YYYY-MM-DD', this.timeZone).startOf('day');
 			const dayEnd = dayStart.clone().add(1, 'day');
-			const dayLength = dayEnd.valueOf() - dayStart.valueOf();
 
 			const segments: ITimeLimitSegment[] = [];
 			for (const log of logs) {
 				const start = moment.utc(log.startedAt).tz(this.timeZone);
 				const end = log.stoppedAt ? moment.utc(log.stoppedAt).tz(this.timeZone) : moment().tz(this.timeZone);
-				const from = Math.max(start.valueOf(), dayStart.valueOf());
-				const to = Math.min(end.valueOf(), dayEnd.valueOf());
-				if (to <= from) {
+				const from = moment.max(start, dayStart);
+				const to = moment.min(end, dayEnd);
+				if (!to.isAfter(from)) {
 					continue;
 				}
+				const left = clock(from);
+				const right = to.isSame(dayEnd) ? 100 : clock(to);
 				const isBreak = log.logType === TimeLogType.BREAK;
 				const title = isBreak ? breakLabel : log.task?.title || noTask;
 				segments.push({
 					id: `${log.id}:${date}`,
 					type: (log.logType || TimeLogType.TRACKED).toLowerCase(),
-					left: ((from - dayStart.valueOf()) * 100) / dayLength,
-					width: ((to - from) * 100) / dayLength,
+					left,
+					width: Math.max(right - left, 0),
 					tooltip: `${start.format(timeFormat)} – ${end.format(timeFormat)} · ${title} · ${formatDuration(
 						log.duration
 					)}`
