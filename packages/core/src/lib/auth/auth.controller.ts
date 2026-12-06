@@ -30,7 +30,7 @@ import { RequestContext } from '../core/context';
 import { UseValidationPipe } from '../shared/pipes';
 import { User as IUser } from '../user/user.entity';
 import { ChangePasswordRequestDTO, ResetPasswordRequestDTO } from './../password-reset/dto';
-import { Permissions } from './../shared/decorators';
+import { Permissions, TargetTenantInBody } from './../shared/decorators';
 import {
 	AuthRefreshGuard,
 	PermissionGuard,
@@ -464,6 +464,7 @@ export class AuthController {
 	})
 	@HttpCode(HttpStatus.OK)
 	@Post('/switch-workspace')
+	@TargetTenantInBody()
 	@UseGuards(TenantPermissionGuard)
 	@UseValidationPipe({ whitelist: true })
 	async switchWorkspace(@Body() input: SwitchWorkspaceDTO): Promise<IAuthResponse | null> {

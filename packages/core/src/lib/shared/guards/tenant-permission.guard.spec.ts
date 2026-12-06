@@ -6,6 +6,7 @@ import { ID, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { Cache } from 'cache-manager';
 import { RequestContext } from './../../core/context';
 import { RolePermissionService } from '../../role-permission/role-permission.service';
+import { TARGET_TENANT_IN_BODY_METADATA } from '../decorators';
 import { TenantBaseGuard } from './tenant-base.guard';
 import { TenantPermissionGuard } from './tenant-permission.guard';
 
@@ -173,9 +174,9 @@ describe('TenantBaseGuard', () => {
 				// The read shape the no-header path checks too (CodeRabbit on #10647).
 				{ method: 'GET', query: { data: JSON.stringify({ findInput: { tenantId: OTHER_TENANT_ID } }) } }
 			]) {
-				await expect(guard.canActivate(contextFor({ ...request, headerTenantId: TENANT_ID } as any))).resolves.toBe(
-					false
-				);
+				await expect(
+					guard.canActivate(contextFor({ ...request, headerTenantId: TENANT_ID } as any))
+				).resolves.toBe(false);
 			}
 		});
 
@@ -189,9 +190,9 @@ describe('TenantBaseGuard', () => {
 				{ method: 'GET', query: { data: JSON.stringify({ findInput: { tenantId: TENANT_ID } }) } },
 				{ method: 'GET', query: { data: JSON.stringify({ findInput: { name: 'x' } }) } }
 			]) {
-				await expect(guard.canActivate(contextFor({ ...request, headerTenantId: TENANT_ID } as any))).resolves.toBe(
-					true
-				);
+				await expect(
+					guard.canActivate(contextFor({ ...request, headerTenantId: TENANT_ID } as any))
+				).resolves.toBe(true);
 			}
 		});
 	});
@@ -815,5 +816,73 @@ describe('TenantPermissionGuard', () => {
 				`tenantPermissions_${TENANT_ID}_${ROLE_ID}_${PermissionsEnum.ORG_EMPLOYEES_VIEW}`
 			);
 		});
+	});
+});
+
+describe('TenantBaseGuard on a route that takes the tenant to move to in its body (#12131)', () => {
+	const guard = new TenantBaseGuard();
+	const takesTargetInBody = { handler: { [TARGET_TENANT_IN_BODY_METADATA]: true } };
+
+	it('allows a body that names another tenant, with the caller’s own header', async () => {
+		actAs();
+		const context = contextFor(
+			{ method: 'POST', headerTenantId: TENANT_ID, body: { tenantId: OTHER_TENANT_ID } },
+			takesTargetInBody
+		);
+		await expect(guard.canActivate(context)).resolves.toBe(true);
+	});
+
+	it('allows a body that names another tenant, without a header', async () => {
+		actAs();
+		const context = contextFor({ method: 'POST', body: { tenantId: OTHER_TENANT_ID } }, takesTargetInBody);
+		await expect(guard.canActivate(context)).resolves.toBe(true);
+	});
+
+	it('refuses a header that names another tenant', async () => {
+		actAs();
+		const context = contextFor(
+			{ method: 'POST', headerTenantId: OTHER_TENANT_ID, body: { tenantId: OTHER_TENANT_ID } },
+			takesTargetInBody
+		);
+		await expect(guard.canActivate(context)).resolves.toBe(false);
+	});
+
+	it('refuses a query string that names another tenant', async () => {
+		actAs();
+		const context = contextFor(
+			{ method: 'POST', query: { tenantId: OTHER_TENANT_ID }, body: { tenantId: OTHER_TENANT_ID } },
+			takesTargetInBody
+		);
+		await expect(guard.canActivate(context)).resolves.toBe(false);
+	});
+
+	it('refuses a route parameter that names another tenant', async () => {
+		actAs();
+		const context = contextFor(
+			{ method: 'POST', params: { tenantId: OTHER_TENANT_ID }, body: { tenantId: OTHER_TENANT_ID } },
+			takesTargetInBody
+		);
+		await expect(guard.canActivate(context)).resolves.toBe(false);
+	});
+
+	it('refuses the same body on a route that is not marked', async () => {
+		actAs();
+		const withHeader = contextFor({
+			method: 'POST',
+			headerTenantId: TENANT_ID,
+			body: { tenantId: OTHER_TENANT_ID }
+		});
+		const withoutHeader = contextFor({ method: 'POST', body: { tenantId: OTHER_TENANT_ID } });
+		await expect(guard.canActivate(withHeader)).resolves.toBe(false);
+		await expect(guard.canActivate(withoutHeader)).resolves.toBe(false);
+	});
+
+	it('reads the mark on the handler, not on the controller', async () => {
+		actAs();
+		const context = contextFor(
+			{ method: 'POST', body: { tenantId: OTHER_TENANT_ID } },
+			{ controller: { [TARGET_TENANT_IN_BODY_METADATA]: true } }
+		);
+		await expect(guard.canActivate(context)).resolves.toBe(false);
 	});
 });
