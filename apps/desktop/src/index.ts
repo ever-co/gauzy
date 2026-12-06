@@ -114,7 +114,8 @@ const sqlite3filename = `${process.env.GAUZY_USER_PATH}/gauzy.sqlite3`;
 log.info(`Sqlite DB path: ${sqlite3filename}`);
 
 // The environment the app was started with, before the integrated server's settings are written into
-// it: a seed password set there is the operator's, and the generated one never replaces it.
+// it: a seed password set there is the operator's, and the generated one never replaces it; an
+// EVER_CONNECT_ENABLED set there is the operator's too, read from here at each start of the server.
 const launchEnv: Record<string, string | undefined> = { ...process.env };
 
 try {
@@ -428,8 +429,10 @@ async function startServer(setupConfig: DesktopSetupConfig, restart = false) {
 		// The integrated server reports its anonymous usage statistics as a desktop installation of
 		// this release (after the additional settings, so they cannot change it), the statistics
 		// switch typed in the settings is normalised, and the Ever Platform connection is loaded unless
-		// the settings switch it off (the setup wizard's "Connect after setup" leads to it).
-		applyDesktopStatsEnv(process.env, LocalStore.getAdditionalConfig(), app.getVersion());
+		// the settings, or else the environment the app was launched with, switch it off (the setup
+		// wizard's "Connect after setup" leads to it). `launchEnv`, not `process.env`: the previous start
+		// of the server wrote its own value into `process.env`.
+		applyDesktopStatsEnv(process.env, LocalStore.getAdditionalConfig(), app.getVersion(), launchEnv);
 
 		try {
 			console.log('Starting local server...', path.join(__dirname, 'api/main.js'));
