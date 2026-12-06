@@ -163,6 +163,21 @@ describe('TimeLimitDetailsComponent', () => {
 		expect(new Set(segments.map((segment) => segment.id)).size).toBe(2);
 	});
 
+	it('keeps an entry its width when it ends just where the clocks fall back', async () => {
+		// 01:50 EDT to 01:00 EST (06:00 UTC, the change itself) is 10 minutes.
+		const { component } = build([log('edge', '2026-11-01T05:50:00.000Z', 600)], [], {
+			date: '2026-11-01',
+			duration: 'day',
+			rangeEnd: '2026-11-01',
+			timeZone: 'America/New_York'
+		});
+		await settle();
+
+		const [segment] = component.timeline[0].segments;
+		expect(segment.left).toBeCloseTo((110 * 60) / 864, 5); // 01:50
+		expect(segment.width).toBeCloseTo((100 * 10) / 1440, 5);
+	});
+
 	it('reads the line anew after an entry changed, so the headline figures follow it', async () => {
 		const periods = [{ date: '2026-11-01', employees: [line(3600)] }];
 		const { component, entryClosed, timesheet } = build([], periods);
@@ -264,6 +279,32 @@ describe('TimeLimitDetailsComponent', () => {
 			answer([{ date: '2026-11-08', employees: [{ ...line(3600), employee: OTHER }] }]);
 			await settle();
 			expect(component.row.duration).toBe(3600);
+			expect(component.exportReady).toBe(true);
+		});
+
+		it('reads the line of a period with nothing in it yet when an entry moved there', async () => {
+			const periods = [{ date: '2026-11-01', employees: [line(3600)] }];
+			const { component, entryClosed, timesheet } = build([], periods);
+			await settle();
+			let answer: (value: ITimeLimitPeriod[]) => void = () => undefined;
+			timesheet.getTimeLimit
+				.mockResolvedValueOnce([{ date: '2026-11-01', employees: [line(1800)] }]) // the line shown
+				.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve))); // the week moved to
+
+			component.openEntry(log('entry', '2026-11-03T09:00:00.000Z', 1800));
+			entryClosed(log('entry', '2026-11-10T09:00:00.000Z', 1800)); // its date moved to the next week
+			expect(timesheet.getTimeLimit).toHaveBeenCalledWith(
+				expect.objectContaining({ employeeIds: [EMPLOYEE.id], startDate: '2026-11-08 00:00:00' })
+			);
+
+			component.stepPeriod(1);
+			await settle();
+			expect(component.row.duration).toBe(0);
+			expect(component.exportReady).toBe(false);
+
+			answer([{ date: '2026-11-08', employees: [line(1800)] }]);
+			await settle();
+			expect(component.row.duration).toBe(1800);
 			expect(component.exportReady).toBe(true);
 		});
 

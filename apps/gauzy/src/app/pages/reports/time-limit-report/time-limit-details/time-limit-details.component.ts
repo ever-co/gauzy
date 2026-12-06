@@ -745,18 +745,43 @@ export class TimeLimitDetailsComponent implements OnInit {
 	 */
 	private refreshMovedTo(result: unknown): void {
 		const saved = result as Partial<ITimeLog> | null;
-		if (!saved?.startedAt || !saved.employeeId) {
+		const employee = this.row?.employee;
+		if (!saved?.startedAt || !employee?.id) {
 			return;
 		}
+		const employeeId = String(saved.employeeId ?? employee.id);
 		const day = moment.utc(saved.startedAt).tz(this.timeZone).format('YYYY-MM-DD');
-		const period = this.periods.find(
-			(item) => item.date <= day && day <= this.periodEnd(moment(item.date, 'YYYY-MM-DD')).format('YYYY-MM-DD')
-		);
-		const base = period?.employees.find((line) => line.employee?.id === saved.employeeId);
-		if (!period || !base || this.lineKey(period.date, String(saved.employeeId)) === this.lineKey()) {
+		const date = this.periodHolding(day);
+		if (!date || !this.inRange(date) || this.lineKey(date, employeeId) === this.lineKey()) {
 			return;
 		}
-		void this.refreshRow({ date: period.date, ...this.periodBounds(period.date), base });
+		// The line as the dialog holds it; for this employee, a period with nothing yet starts from nothing spent
+		const cached = this.periods
+			.find((period) => period.date === date)
+			?.employees.find((line) => line.employee?.id === employeeId);
+		const base: ITimeLimitRow | undefined =
+			cached ??
+			(employeeId === employee.id
+				? { employee, duration: 0, durationPercentage: 0, limit: this.row.limit }
+				: undefined);
+		if (base) {
+			void this.refreshRow({ date, ...this.periodBounds(date), base });
+		}
+	}
+
+	/** The first day of the period, of those the arrows step through, that holds a day; null when none does. */
+	private periodHolding(day: string): string | null {
+		const holds = (date: string) =>
+			date <= day && day <= this.periodEnd(moment(date, 'YYYY-MM-DD')).format('YYYY-MM-DD');
+		const cached = this.periods.find((period) => holds(period.date));
+		if (cached) {
+			return cached.date;
+		}
+		const unit = this.duration === 'day' || this.duration === 'month' ? this.duration : 'week';
+		const anchor = moment(this.date, 'YYYY-MM-DD');
+		const step = Math.floor(moment(day, 'YYYY-MM-DD').diff(anchor, unit, true));
+		const date = anchor.add(step, unit).format('YYYY-MM-DD');
+		return holds(date) ? date : null;
 	}
 
 	/** The last day of the period that starts on `start`. */
@@ -917,6 +942,10 @@ export class TimeLimitDetailsComponent implements OnInit {
 				(period?.employees || []).find((line) => line.employee?.id === employeeId);
 			const found = lineOf(periods.find((period) => period.date === date)) ?? periods.map(lineOf).find(Boolean);
 			const row: ITimeLimitRow = found ?? { ...base, duration: 0, durationPercentage: 0 };
+			// A period the dialog held nothing for yet holds this line now
+			if (!this.periods.some((period) => period.date === date)) {
+				this.periods = [...this.periods, { date, employees: [] }];
+			}
 			this.periods = this.periods.map((period) => {
 				if (period.date !== date) {
 					return period;
@@ -1107,13 +1136,12 @@ export class TimeLimitDetailsComponent implements OnInit {
 				const tooltip = `${start.format(timeFormat)} – ${end.format(timeFormat)} · ${title} · ${formatDuration(
 					log.duration
 				)}`;
-				pieces(from, to).forEach(([pieceStart, pieceEnd], index, all) => {
+				pieces(from, to).forEach(([pieceStart, pieceEnd], index) => {
 					const left = clock(pieceStart);
-					// A piece that ends where the offset changes ends on the clock it ran on.
-					const last = index === all.length - 1;
+					// A piece ends on the clock it ran on, also when it ends just where the offset changes.
 					const right = pieceEnd.isSame(dayEnd)
 						? 100
-						: clock(last ? pieceEnd : pieceEnd.clone().utcOffset(pieceStart.utcOffset()));
+						: clock(pieceEnd.clone().utcOffset(pieceStart.utcOffset()));
 					segments.push({
 						id: index ? `${log.id}:${date}:${index}` : `${log.id}:${date}`,
 						type: (log.logType || TimeLogType.TRACKED).toLowerCase(),
