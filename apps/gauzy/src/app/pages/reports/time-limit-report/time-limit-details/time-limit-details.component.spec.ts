@@ -232,6 +232,41 @@ describe('TimeLimitDetailsComponent', () => {
 			expect(component.row.duration).toBe(1800);
 		});
 
+		it('reads again the line an entry was moved to, holding its PDF back until then', async () => {
+			const OTHER = { id: 'employee-2', user: { name: 'Grace' } } as IEmployee;
+			const periods = [
+				{ date: '2026-11-01', employees: [line(3600)] },
+				{ date: '2026-11-08', employees: [line(7200), { ...line(1800), employee: OTHER }] }
+			];
+			const { component, entryClosed, timesheet } = build([], periods);
+			await settle();
+			let answer: (value: ITimeLimitPeriod[]) => void = () => undefined;
+			timesheet.getTimeLimit
+				.mockResolvedValueOnce([{ date: '2026-11-01', employees: [line(1800)] }]) // the line shown
+				.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve))); // the line moved to
+
+			component.openEntry(log('entry', '2026-11-03T09:00:00.000Z', 1800));
+			// Saved to Grace, in the next week
+			entryClosed({
+				...log('entry', '2026-11-10T09:00:00.000Z', 1800),
+				employeeId: OTHER.id
+			});
+			expect(timesheet.getTimeLimit).toHaveBeenCalledWith(
+				expect.objectContaining({ employeeIds: [OTHER.id], startDate: '2026-11-08 00:00:00' })
+			);
+
+			component.stepPeriod(1);
+			component.stepEmployee(1);
+			await settle();
+			expect(component.row.employee.id).toBe(OTHER.id);
+			expect(component.exportReady).toBe(false);
+
+			answer([{ date: '2026-11-08', employees: [{ ...line(3600), employee: OTHER }] }]);
+			await settle();
+			expect(component.row.duration).toBe(3600);
+			expect(component.exportReady).toBe(true);
+		});
+
 		it('holds the PDF back while the line is read, and offers to read it again when that fails', async () => {
 			const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 			const periods = [{ date: '2026-11-01', employees: [line(3600)] }];

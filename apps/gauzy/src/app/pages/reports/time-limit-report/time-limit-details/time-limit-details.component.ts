@@ -493,9 +493,10 @@ export class TimeLimitDetailsComponent implements OnInit {
 			.onClose.pipe(
 				tap(() => (this.entryOpen = false)),
 				filter((result) => !!result),
-				tap(() => {
+				tap((result) => {
 					this.changed = true;
 					void this.refreshRow();
+					this.refreshMovedTo(result);
 					this.load();
 				}),
 				untilDestroyed(this)
@@ -713,17 +714,9 @@ export class TimeLimitDetailsComponent implements OnInit {
 	 * which can start or end part-way through it.
 	 */
 	private setPeriod(): void {
-		const start = moment(this.date, 'YYYY-MM-DD');
-		const end = this.periodEnd(start);
-
-		const rangeStart = this.rangeStart ? moment(this.rangeStart, 'YYYY-MM-DD') : null;
-		const rangeEnd = this.rangeEnd ? moment(this.rangeEnd, 'YYYY-MM-DD') : null;
-
-		const from = rangeStart && rangeStart.isAfter(start) ? rangeStart : start;
-		const to = rangeEnd && rangeEnd.isBefore(end, 'day') ? rangeEnd : end;
-
-		this.from = from.format('YYYY-MM-DD');
-		this.to = (to.isBefore(from) ? from : to).format('YYYY-MM-DD');
+		const { from, to } = this.periodBounds(this.date);
+		this.from = from;
+		this.to = to;
 
 		// Every day of the period, so a day off shows as a day off rather than going missing
 		const days: ITimeLimitDay[] = [];
@@ -731,6 +724,39 @@ export class TimeLimitDetailsComponent implements OnInit {
 			days.push({ date: day.format('YYYY-MM-DD'), duration: 0 });
 		}
 		this.days = days;
+	}
+
+	/** The first and last day of the period that starts on `date`, cut to the report's range. */
+	private periodBounds(date: string): { from: string; to: string } {
+		const start = moment(date, 'YYYY-MM-DD');
+		const end = this.periodEnd(start);
+
+		const rangeStart = this.rangeStart ? moment(this.rangeStart, 'YYYY-MM-DD') : null;
+		const rangeEnd = this.rangeEnd ? moment(this.rangeEnd, 'YYYY-MM-DD') : null;
+
+		const from = rangeStart && rangeStart.isAfter(start) ? rangeStart : start;
+		const to = rangeEnd && rangeEnd.isBefore(end, 'day') ? rangeEnd : end;
+		return { from: from.format('YYYY-MM-DD'), to: (to.isBefore(from) ? from : to).format('YYYY-MM-DD') };
+	}
+
+	/**
+	 * An entry saved to another employee or another period: the line it went to is read again too, when the dialog
+	 * holds that line (the arrows would come back to it). The report behind reloads once the dialog closes.
+	 */
+	private refreshMovedTo(result: unknown): void {
+		const saved = result as Partial<ITimeLog> | null;
+		if (!saved?.startedAt || !saved.employeeId) {
+			return;
+		}
+		const day = moment.utc(saved.startedAt).tz(this.timeZone).format('YYYY-MM-DD');
+		const period = this.periods.find(
+			(item) => item.date <= day && day <= this.periodEnd(moment(item.date, 'YYYY-MM-DD')).format('YYYY-MM-DD')
+		);
+		const base = period?.employees.find((line) => line.employee?.id === saved.employeeId);
+		if (!period || !base || this.lineKey(period.date, String(saved.employeeId)) === this.lineKey()) {
+			return;
+		}
+		void this.refreshRow({ date: period.date, ...this.periodBounds(period.date), base });
 	}
 
 	/** The last day of the period that starts on `start`. */
@@ -860,13 +886,19 @@ export class TimeLimitDetailsComponent implements OnInit {
 	 * Each line keeps only its latest read. The answer goes to the line's period in any case, and to the headline only
 	 * while that line is still shown; the dialog may have moved to another period or employee meanwhile.
 	 */
-	private async refreshRow(): Promise<void> {
-		const base = this.row;
+	private async refreshRow(
+		target: { date: string; from: string; to: string; base: ITimeLimitRow } = {
+			date: this.date,
+			from: this.from,
+			to: this.to,
+			base: this.row
+		}
+	): Promise<void> {
+		const { date, from, to, base } = target;
 		const employeeId = base?.employee?.id;
 		if (!employeeId || !this.request) {
 			return;
 		}
-		const date = this.date;
 		const key = this.lineKey(date, employeeId);
 		const ticket = (this.rowTickets.get(key) ?? 0) + 1;
 		this.rowTickets.set(key, ticket);
@@ -875,7 +907,7 @@ export class TimeLimitDetailsComponent implements OnInit {
 		try {
 			const periods = ((await this._timesheetService.getTimeLimit({
 				...this.request,
-				...this.apiBounds(this.from, this.to),
+				...this.apiBounds(from, to),
 				employeeIds: [employeeId]
 			})) || []) as unknown as ITimeLimitPeriod[];
 			if (!latest()) {
@@ -883,8 +915,8 @@ export class TimeLimitDetailsComponent implements OnInit {
 			}
 			const lineOf = (period?: ITimeLimitPeriod) =>
 				(period?.employees || []).find((line) => line.employee?.id === employeeId);
-			const line = lineOf(periods.find((period) => period.date === date)) ?? periods.map(lineOf).find(Boolean);
-			const row: ITimeLimitRow = line ?? { ...base, duration: 0, durationPercentage: 0 };
+			const found = lineOf(periods.find((period) => period.date === date)) ?? periods.map(lineOf).find(Boolean);
+			const row: ITimeLimitRow = found ?? { ...base, duration: 0, durationPercentage: 0 };
 			this.periods = this.periods.map((period) => {
 				if (period.date !== date) {
 					return period;
