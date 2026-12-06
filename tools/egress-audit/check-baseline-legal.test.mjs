@@ -15,6 +15,8 @@ import {
 	readDocument,
 	REPO_ROOT
 } from './check-baseline-legal.mjs';
+import { approvedCovers, approvedLinks, inScope, loadApproved, routePaths } from './approved-links.mjs';
+import { newLinks } from './check-baseline-rewalk.mjs';
 
 const read = (path) => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
 const PATH = 'tools/egress-audit/ui-baseline.json';
@@ -206,4 +208,153 @@ test('anything the harness reports besides growth stays a failure, even with cov
 	}
 	assert.equal(verdict(added, { exit: 2, problems: ['the base x is not a commit of this repository'] }).exit, 2);
 	assert.deepEqual(verdict([], { exit: 0, problems: [] }), { exit: 0, problems: [], added: 0 });
+});
+
+// The owner-approved exception (approved-links.mjs, ui-baseline-approved.json), which both
+// check-baseline-legal.mjs and check-baseline-rewalk.mjs apply to the entries a change adds.
+
+/** A stand-in approved list: one link on named routes, one under a route prefix. */
+const APPROVED = approvedLinks({
+	links: [
+		{
+			attribute: 'href',
+			url: 'https://gauzy.co/downloads',
+			routes: ['/downloads'],
+			approved: 'owner decision (test)',
+			reason: 'a test link'
+		},
+		{
+			attribute: 'href',
+			url: 'https://docs.gauzy.co/',
+			route_prefix: '/pages',
+			approved: 'owner decision (test)',
+			reason: 'a test link'
+		}
+	]
+});
+const ROUTES = routePaths({
+	routes: [
+		'/',
+		'/downloads',
+		'/pages',
+		'/pages/accounting',
+		'/pages/accounting/expense-recurring',
+		'/pages-extra',
+		'/auth/login'
+	].map((path) => ({ path }))
+});
+const isApproved = (e) => approvedCovers(e, APPROVED, ROUTES);
+const approvedVerdict = (added) =>
+	legalVerdict({
+		harness: growth(...added),
+		current: { ...BASE, entries: [...BASE.entries, ...added] },
+		base: BASE,
+		path: PATH,
+		hrefsOf,
+		isApproved
+	});
+
+test('an owner-approved link passes on the routes it names, and under its prefix', () => {
+	const added = [
+		entry('/downloads', 'https://gauzy.co/downloads'),
+		entry('/pages', 'https://docs.gauzy.co/'),
+		entry('/pages/accounting', 'https://docs.gauzy.co/'),
+		entry('/pages/accounting/expense-recurring', 'https://docs.gauzy.co/')
+	];
+	assert.deepEqual(approvedVerdict(added), { exit: 0, problems: [], added: 4 });
+	// Without the approved list the same entries fail, as before.
+	assert.equal(verdict(added).exit, 1);
+});
+
+test('an owner-approved link excuses nothing off its routes, for another URL or another attribute', () => {
+	for (const added of [
+		// a named route only
+		entry('/pages/accounting', 'https://gauzy.co/downloads'),
+		// a prefix is a path segment, not a string prefix
+		entry('/pages-extra', 'https://docs.gauzy.co/'),
+		// outside the prefix
+		entry('/auth/login', 'https://docs.gauzy.co/'),
+		entry('/', 'https://docs.gauzy.co/'),
+		// a route the route list does not have
+		entry('/pages/unknown', 'https://docs.gauzy.co/'),
+		// another URL on an approved route, including a deeper path of the same host
+		entry('/downloads', 'https://gauzy.co/'),
+		entry('/pages/accounting', 'https://docs.gauzy.co/reference/faq'),
+		// another attribute
+		entry('/downloads', 'https://gauzy.co/downloads', 'src')
+	]) {
+		const { exit, problems } = approvedVerdict([added]);
+		assert.equal(exit, 1, JSON.stringify(added));
+		assert.ok(problems.join('\n').includes(`${added.route} ${added.attribute} ${added.url}`), problems.join('\n'));
+	}
+});
+
+test('the rewalk check accepts the same owner-approved entries and nothing more', () => {
+	const base = {
+		base_commit: '65c127cc62',
+		entries: [entry('/downloads', 'https://gauzy.co/'), entry('/pages/accounting', 'https://gauzy.co/')]
+	};
+	const approved = [
+		entry('/downloads', 'https://gauzy.co/downloads'),
+		entry('/pages/accounting', 'https://docs.gauzy.co/')
+	];
+	const refused = entry('/pages/accounting', 'https://gauzy.co/downloads');
+	const current = { ...base, entries: [...base.entries, ...approved, refused] };
+	assert.deepEqual(newLinks(current, base, isApproved), { added: 3, unknown: [refused] });
+	// Without the approved list, a route walked before still gains no link.
+	assert.equal(newLinks(current, base).unknown.length, 3);
+});
+
+test('a malformed approved list excuses nothing: it fails to load', () => {
+	const link = {
+		attribute: 'href',
+		url: 'https://gauzy.co/downloads',
+		routes: ['/downloads'],
+		approved: 'owner',
+		reason: 'r'
+	};
+	assert.doesNotThrow(() => approvedLinks({ links: [link] }));
+	for (const bad of [
+		{ ...link, approved: '' },
+		{ ...link, approved: undefined },
+		{ ...link, reason: ' ' },
+		{ ...link, attribute: undefined },
+		{ ...link, url: 'http://gauzy.co/downloads' },
+		{ ...link, url: 'https://gauzy.co' },
+		{ ...link, url: '/downloads' },
+		{ ...link, routes: [] },
+		{ ...link, routes: '/downloads' },
+		{ ...link, route_prefix: '/pages' },
+		{ ...link, routes: undefined },
+		{ ...link, routes: undefined, route_prefix: '/' },
+		{ ...link, routes: undefined, route_prefix: 'pages' }
+	])
+		assert.throws(() => approvedLinks({ links: [bad] }), undefined, JSON.stringify(bad));
+	assert.throws(() => approvedLinks({}));
+});
+
+test('the real approved list loads, names routes of the route list, and covers each entry the baseline has for its links on its routes', () => {
+	const links = approvedLinks(read('tools/egress-audit/ui-baseline-approved.json'));
+	const routes = routePaths(read('tools/egress-audit/ui-routes.json'));
+	assert.ok(links.length > 0);
+	for (const link of links) {
+		for (const route of link.routes ?? [])
+			assert.ok(routes.has(route), `${link.url} names ${route}, which the route list does not have`);
+		if (link.route_prefix)
+			assert.ok(
+				[...routes].some((r) => inScope(link, r)),
+				link.route_prefix
+			);
+	}
+	const covers = loadApproved();
+	const baseline = read(PATH);
+	for (const link of links)
+		for (const route of routes)
+			if (inScope(link, route)) {
+				const e = baseline.entries.find(
+					(x) => x.route === route && x.attribute === link.attribute && x.url === link.url
+				);
+				assert.ok(e, `the baseline has ${route} ${link.attribute} ${link.url}`);
+				assert.equal(covers(e), true, `${route} ${link.url}`);
+			}
 });

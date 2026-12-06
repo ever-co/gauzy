@@ -54,14 +54,20 @@ This directory holds only Gauzy's inputs:
 - `route-params.json`: values for route parameters (the adapter adds the seeded ids);
 - `ui-baseline.json`: the links to Ever hosts the web app rendered before the modules (the product
   site, legal pages, downloads), recorded with both modules off from `base_commit`. It may only
-  shrink, and an entry excuses that one link on that one route, never a lookup or a request. Two
+  shrink, and an entry excuses that one link on that one route, never a lookup or a request. Three
   exceptions let it grow: `BASELINE_REWALK` for the one change that makes the walk open routes it
   did not open before (`check-baseline-rewalk.mjs`: only the links already excused elsewhere), and,
   standing, the links a legal document vendored from the `@ever-co/legal` corpus writes, on the
   legal page that renders it (`check-baseline-legal.mjs`): a re-sync of the corpus can add one, as
   the DPIA Support Pack of `@ever-co/legal` 0.5.0 did with its links to the Data Processing
   Addendum, Privacy Policy, sub-processor list and Security page. The static scan exempts the same
-  files (`*.generated.ts` of the legal UI plugin) for the same reason.
+  files (`*.generated.ts` of the legal UI plugin) for the same reason. Third, the links the owner
+  accepted, listed in `ui-baseline-approved.json` with the decision each rests on and the routes it
+  may appear on (`routes`, or `route_prefix` and every route below it); `approved-links.mjs` reads
+  it, and both checks above accept an added entry one of them covers. Since 2026-12-06 it holds the
+  Downloads page's link to `https://gauzy.co/downloads` and the seeded What's New entry's link to
+  `https://docs.gauzy.co/`, which the What's New panel can show on any signed-in page. A link joins
+  that list only with the owner's decision.
 
 `allowed_external_hosts` names the third-party hosts the web app reaches by default whatever the
 modules do, none of them Ever's: Google Fonts (`fonts.googleapis.com`, the fonts' stylesheet), Google

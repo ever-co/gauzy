@@ -1,0 +1,81 @@
+/**
+ * The owner-approved exception to "ui-baseline.json may only shrink": a link the owner decided to
+ * accept on routes the browser walk already records, listed in ui-baseline-approved.json with the
+ * decision it rests on.
+ *
+ * The two checks that look at the entries a change adds (check-baseline-rewalk.mjs while
+ * BASELINE_REWALK is 'true', check-baseline-legal.mjs otherwise) also accept an added entry that one
+ * of these links covers: the same attribute and URL, on a route the link lists (`routes`) or under
+ * the path it names (`route_prefix`, the path itself and every route below it) and in the route list
+ * (ui-routes.json). Anything else they refused before is still refused. An entry excuses only that
+ * link on that route, never a lookup or a request, and the list itself only grows with the owner's
+ * decision, cited in each link's `approved`.
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+export const APPROVED_FILE = join(HERE, 'ui-baseline-approved.json');
+export const ROUTES_FILE = join(HERE, 'ui-routes.json');
+
+/** Whether a value is a non-empty string. */
+const text = (value) => typeof value === 'string' && value.trim().length > 0;
+
+/**
+ * The approved links of a parsed ui-baseline-approved.json. Throws on a link that is not exactly one
+ * absolute https URL with an attribute, a reason, the decision it rests on, and either a non-empty
+ * list of routes or a route prefix: a malformed list excuses nothing.
+ */
+export function approvedLinks(document) {
+	const links = document?.links;
+	if (!Array.isArray(links)) throw new Error('ui-baseline-approved.json: `links` must be an array');
+	return links.map((link, i) => {
+		const where = `ui-baseline-approved.json links[${i}]`;
+		if (!text(link?.attribute)) throw new Error(`${where}: \`attribute\` is required`);
+		let url;
+		try {
+			url = new URL(link.url);
+		} catch {
+			throw new Error(`${where}: \`url\` must be an absolute URL`);
+		}
+		if (url.protocol !== 'https:' || url.href !== link.url)
+			throw new Error(`${where}: \`url\` must be an https URL written as the browser leg records it`);
+		if (!text(link.reason)) throw new Error(`${where}: \`reason\` is required`);
+		if (!text(link.approved)) throw new Error(`${where}: \`approved\` must cite the owner's decision`);
+		const hasRoutes = link.routes !== undefined;
+		const hasPrefix = link.route_prefix !== undefined;
+		if (hasRoutes === hasPrefix) throw new Error(`${where}: give either \`routes\` or \`route_prefix\``);
+		if (hasRoutes && (!Array.isArray(link.routes) || link.routes.length === 0 || !link.routes.every(text)))
+			throw new Error(`${where}: \`routes\` must be a non-empty list of routes`);
+		if (hasPrefix && (!text(link.route_prefix) || !link.route_prefix.startsWith('/') || link.route_prefix === '/'))
+			throw new Error(`${where}: \`route_prefix\` must be a path below /`);
+		return Object.freeze({ ...link });
+	});
+}
+
+/** The paths of a parsed ui-routes.json. */
+export function routePaths(document) {
+	return new Set((document?.routes ?? []).map((route) => route.path).filter(text));
+}
+
+/** Whether a route is a link's: listed, or the prefix itself or a route below it. */
+export function inScope(link, route) {
+	if (link.routes) return link.routes.includes(route);
+	return route === link.route_prefix || route.startsWith(`${link.route_prefix}/`);
+}
+
+/** Whether an approved link covers an entry: same attribute and URL, on a route of the route list in its scope. */
+export function approvedCovers(entry, links, routes) {
+	if (!routes.has(entry.route)) return false;
+	return links.some(
+		(link) => link.attribute === entry.attribute && link.url === entry.url && inScope(link, entry.route)
+	);
+}
+
+/** The cover test the checks use, read from the files next to this module. */
+export function loadApproved(approvedFile = APPROVED_FILE, routesFile = ROUTES_FILE) {
+	const links = approvedLinks(JSON.parse(readFileSync(approvedFile, 'utf8')));
+	const routes = routePaths(JSON.parse(readFileSync(routesFile, 'utf8')));
+	return (entry) => approvedCovers(entry, links, routes);
+}
