@@ -1413,7 +1413,8 @@
 				"MEMBER": "Członek",
 				"ALL_MEMBERS": "Wszyscy członkowie",
 				"CLEAR": "Wyczyść filtry",
-				"NO_MATCH": "Żaden projekt nie pasuje do tych filtrów."
+				"NO_MATCH": "Żaden projekt nie pasuje do tych filtrów.",
+				"MEMBERS_FAILED": "Nie udało się wczytać członków."
 			}
 		},
 		"MANUAL_TIME": {

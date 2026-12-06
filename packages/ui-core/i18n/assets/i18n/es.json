@@ -1416,7 +1416,8 @@
 				"MEMBER": "Miembro",
 				"ALL_MEMBERS": "Todos los miembros",
 				"CLEAR": "Borrar filtros",
-				"NO_MATCH": "Ningún proyecto coincide con estos filtros."
+				"NO_MATCH": "Ningún proyecto coincide con estos filtros.",
+				"MEMBERS_FAILED": "No se pudieron cargar los miembros."
 			}
 		},
 		"MANUAL_TIME": {

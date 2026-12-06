@@ -1303,7 +1303,8 @@
 				"MEMBER": "Member",
 				"ALL_MEMBERS": "All members",
 				"CLEAR": "Clear filters",
-				"NO_MATCH": "No projects match these filters."
+				"NO_MATCH": "No projects match these filters.",
+				"MEMBERS_FAILED": "The members could not be loaded."
 			}
 		},
 		"MANUAL_TIME": {

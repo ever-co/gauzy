@@ -1414,7 +1414,8 @@
 				"MEMBER": "Lid",
 				"ALL_MEMBERS": "Alle leden",
 				"CLEAR": "Filters wissen",
-				"NO_MATCH": "Geen projecten komen overeen met deze filters."
+				"NO_MATCH": "Geen projecten komen overeen met deze filters.",
+				"MEMBERS_FAILED": "De leden konden niet worden geladen."
 			}
 		},
 		"MANUAL_TIME": {
