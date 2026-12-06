@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, inject, Input, OnInit } from '@angular/core';
+import {
+	ChangeDetectionStrategy,
+	ChangeDetectorRef,
+	Component,
+	HostListener,
+	inject,
+	Input,
+	OnInit
+} from '@angular/core';
 import { NbDialogRef, NbDialogService } from '@nebular/theme';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService } from '@ngx-translate/core';
@@ -123,8 +131,9 @@ function formatDuration(seconds: number): string {
  *
  * The headline figures are the row's own, so the dialog never disagrees with the line it was opened from; the rest
  * is read from the employee's time logs for that period, with the report's other filters. The arrows step to the
- * next period or employee of the report without closing. Closes with `true` when an entry was changed from here, so
- * the report can reload.
+ * period before or after (one day, week or month, inside the report's range) or to the next employee of the report
+ * without closing. Closes with `true` when an entry was changed from here, so the report can reload; a close by Esc
+ * or the backdrop has no result, so the report reads `entryChanged` too.
  */
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -192,6 +201,11 @@ export class TimeLimitDetailsComponent implements OnInit {
 
 	/** An entry was changed from here: the report behind is out of date. */
 	private changed = false;
+
+	/** Whether an entry was changed from here, however the dialog is closed. */
+	get entryChanged(): boolean {
+		return this.changed;
+	}
 	/** The latest read started: an older one that answers later is dropped. */
 	private loadTicket = 0;
 	/** An entry is open in its own dialog on top of this one: the arrow keys are its, not ours. */
@@ -325,12 +339,29 @@ export class TimeLimitDetailsComponent implements OnInit {
 	}
 
 	get hasPreviousPeriod(): boolean {
-		return this.periodIndex > 0;
+		return this.inRange(this.periodDate(-1));
 	}
 
 	get hasNextPeriod(): boolean {
-		const index = this.periodIndex;
-		return index >= 0 && index < this.periods.length - 1;
+		return this.inRange(this.periodDate(1));
+	}
+
+	/**
+	 * The first day of the period `step` periods away. The report dates each period by its first day (the day, or the
+	 * start of the week or month in its zone), so a calendar step lands on the date the report gives that period.
+	 */
+	private periodDate(step: number): string {
+		const unit = this.duration === 'day' || this.duration === 'month' ? this.duration : 'week';
+		return moment(this.date, 'YYYY-MM-DD').add(step, unit).format('YYYY-MM-DD');
+	}
+
+	/** Whether the period that starts on `date` overlaps the report's range. */
+	private inRange(date: string): boolean {
+		const start = moment(date, 'YYYY-MM-DD');
+		if (this.rangeEnd && start.isAfter(this.rangeEnd, 'day')) {
+			return false;
+		}
+		return !this.rangeStart || !this.periodEnd(start).isBefore(this.rangeStart, 'day');
 	}
 
 	get hasPreviousEmployee(): boolean {
@@ -343,22 +374,24 @@ export class TimeLimitDetailsComponent implements OnInit {
 	}
 
 	/**
-	 * Steps to the period before or after, for the same employee. A period they did not work in has no line in the
-	 * report; it opens on their limit with nothing spent, which is what the line would have said.
+	 * Steps one period back or on, for the same employee, inside the report's range. A period they did not work in
+	 * (nobody did, or not them) has no line in the report; it opens on their limit with nothing spent, which is what
+	 * the line would have said.
 	 */
 	stepPeriod(step: number): void {
-		const period = this.periods[this.periodIndex + step];
-		if (this.periodIndex < 0 || !period) {
+		const date = this.periodDate(step);
+		if (!this.row || !this.inRange(date)) {
 			return;
 		}
-		const row = period.employees.find((line) => line.employee?.id === this.row.employee?.id) ?? {
+		const period = this.periods.find((item) => item.date === date);
+		const row = period?.employees.find((line) => line.employee?.id === this.row.employee?.id) ?? {
 			employee: this.row.employee,
 			duration: 0,
 			durationPercentage: 0,
 			limit: this.row.limit
 		};
 		this.row = row;
-		this.date = period.date;
+		this.date = date;
 		this.load();
 	}
 
@@ -400,7 +433,7 @@ export class TimeLimitDetailsComponent implements OnInit {
 
 	/** The screenshots of the day, or of the busiest day of a longer period. */
 	get screenshotsParams(): Record<string, string> {
-		const date = this.isMultiDay ? this.busiestDay?.date ?? this.from : this.from;
+		const date = this.isMultiDay ? (this.busiestDay?.date ?? this.from) : this.from;
 		return { date, employeeId: this.row?.employee?.id };
 	}
 
@@ -451,16 +484,20 @@ export class TimeLimitDetailsComponent implements OnInit {
 			this.previousDelta === null
 				? null
 				: this.previousDelta === 0
-				? d(isDay ? 'SAME_AS_PREVIOUS_DAY' : 'SAME_AS_PREVIOUS_WEEK')
-				: d(isDay ? 'VS_PREVIOUS_DAY' : 'VS_PREVIOUS_WEEK', {
-						delta: this.previousDeltaSign + formatDuration(this.previousDeltaSize)
-				  });
+					? d(isDay ? 'SAME_AS_PREVIOUS_DAY' : 'SAME_AS_PREVIOUS_WEEK')
+					: d(isDay ? 'VS_PREVIOUS_DAY' : 'VS_PREVIOUS_WEEK', {
+							delta: this.previousDeltaSign + formatDuration(this.previousDeltaSize)
+						});
 
 		const share = (value: number) => `${value}%`;
 		const pdf: ITimeLimitPrintDocument = {
 			lang: locale,
 			rtl: ['ar', 'he'].includes(locale),
-			title: [d(isDay ? 'TITLE_DAY' : 'TITLE_WEEK'), this.employeeName, this.from + (this.isMultiDay ? '_' + this.to : '')]
+			title: [
+				d(isDay ? 'TITLE_DAY' : 'TITLE_WEEK'),
+				this.employeeName,
+				this.from + (this.isMultiDay ? '_' + this.to : '')
+			]
 				.filter(Boolean)
 				.join(' - '),
 			organization: this._store.selectedOrganization?.name ?? null,
@@ -488,13 +525,17 @@ export class TimeLimitDetailsComponent implements OnInit {
 					: {
 							label: d('WORKED_BETWEEN'),
 							value: this.firstStart ? `${time(this.firstStart)} – ${time(this.lastStop)}` : '—'
-					  }
+						}
 			],
 			tables: [
 				{
 					title: d('TIME_SPLIT'),
 					caption: this.breaks > 0 ? d('BREAKS_NOTE', { duration: formatDuration(this.breaks) }) : null,
-					columns: [{ label: d('TYPE') }, { label: t('REPORT_PAGE.DURATION'), numeric: true }, { label: '%', numeric: true }],
+					columns: [
+						{ label: d('TYPE') },
+						{ label: t('REPORT_PAGE.DURATION'), numeric: true },
+						{ label: '%', numeric: true }
+					],
 					rows: this.types.map((item) => [t(item.label), formatDuration(item.duration), share(item.share)])
 				},
 				...(this.isMultiDay
@@ -502,14 +543,24 @@ export class TimeLimitDetailsComponent implements OnInit {
 							{
 								title: d('BY_DAY'),
 								caption: d('DAYS_WORKED', { count: this.daysWorked, total: this.days.length }),
-								columns: [{ label: t('REPORT_PAGE.DATE') }, { label: t('REPORT_PAGE.DURATION'), numeric: true }],
-								rows: this.days.map((day) => [date(day.date), day.duration ? formatDuration(day.duration) : '—'])
+								columns: [
+									{ label: t('REPORT_PAGE.DATE') },
+									{ label: t('REPORT_PAGE.DURATION'), numeric: true }
+								],
+								rows: this.days.map((day) => [
+									date(day.date),
+									day.duration ? formatDuration(day.duration) : '—'
+								])
 							}
-					  ]
+						]
 					: []),
 				{
 					title: d('BY_PROJECT'),
-					columns: [{ label: t('REPORT_PAGE.PROJECT') }, { label: t('REPORT_PAGE.DURATION'), numeric: true }, { label: '%', numeric: true }],
+					columns: [
+						{ label: t('REPORT_PAGE.PROJECT') },
+						{ label: t('REPORT_PAGE.DURATION'), numeric: true },
+						{ label: '%', numeric: true }
+					],
 					rows: this.projects.map((item) => [
 						item.project?.name || t('REPORT_PAGE.NO_PROJECT'),
 						formatDuration(item.duration),
@@ -518,7 +569,11 @@ export class TimeLimitDetailsComponent implements OnInit {
 				},
 				{
 					title: d('BY_CLIENT'),
-					columns: [{ label: t('REPORT_PAGE.CLIENT') }, { label: t('REPORT_PAGE.DURATION'), numeric: true }, { label: '%', numeric: true }],
+					columns: [
+						{ label: t('REPORT_PAGE.CLIENT') },
+						{ label: t('REPORT_PAGE.DURATION'), numeric: true },
+						{ label: '%', numeric: true }
+					],
 					rows: this.clients.map((item) => [
 						item.name || t('REPORT_PAGE.NO_CLIENT'),
 						formatDuration(item.duration),
@@ -723,9 +778,8 @@ export class TimeLimitDetailsComponent implements OnInit {
 			return;
 		}
 		const ticket = this.loadTicket;
-		const unit = this.duration === 'day' ? 'day' : this.duration === 'month' ? 'month' : 'week';
-		const start = moment(this.date, 'YYYY-MM-DD').subtract(1, unit);
-		const previousDate = start.format('YYYY-MM-DD');
+		const previousDate = this.periodDate(-1);
+		const start = moment(previousDate, 'YYYY-MM-DD');
 
 		try {
 			const periods = (await this._timesheetService.getTimeLimit({
@@ -763,11 +817,19 @@ export class TimeLimitDetailsComponent implements OnInit {
 
 		for (const log of worked) {
 			const duration = Number(log.duration) || 0;
-			const date = moment.utc(log.startedAt).tz(this.timeZone).format('YYYY-MM-DD');
+			// The API bounds use the zone's offset of today (as the report does), so near a DST change an entry can
+			// start just outside the period's days: it counts on the nearest one, so the days add up to the figures.
+			const day = moment.utc(log.startedAt).tz(this.timeZone).format('YYYY-MM-DD');
+			const date = day < this.from ? this.from : day > this.to ? this.to : day;
 			byDay.set(date, (byDay.get(date) || 0) + duration);
 
 			const projectId = log.project?.id || 'none';
-			const project = byProject.get(projectId) || { id: projectId, project: log.project || null, duration: 0, share: 0 };
+			const project = byProject.get(projectId) || {
+				id: projectId,
+				project: log.project || null,
+				duration: 0,
+				share: 0
+			};
 			project.duration += duration;
 			byProject.set(projectId, project);
 

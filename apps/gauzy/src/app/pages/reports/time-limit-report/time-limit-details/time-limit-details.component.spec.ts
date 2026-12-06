@@ -1,0 +1,121 @@
+import { ChangeDetectorRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { NbDialogRef, NbDialogService } from '@nebular/theme';
+import { TranslateService } from '@ngx-translate/core';
+import { Subject } from 'rxjs';
+import { IEmployee, IGetTimeLimitReportInput, ITimeLog, TimeLogType } from '@gauzy/contracts';
+import { Store, TimesheetService } from '@gauzy/ui-core/core';
+import { ITimeLimitPeriod, ITimeLimitRow, TimeLimitDetailsComponent } from './time-limit-details.component';
+
+const EMPLOYEE = { id: 'employee-1', user: { name: 'Ada' } } as IEmployee;
+const line = (duration: number): ITimeLimitRow => ({ employee: EMPLOYEE, duration, durationPercentage: 0, limit: 40 });
+const log = (id: string, startedAt: string, duration: number): ITimeLog =>
+	({
+		id,
+		startedAt,
+		stoppedAt: new Date(new Date(startedAt).getTime() + duration * 1000).toISOString(),
+		duration,
+		logType: TimeLogType.TRACKED,
+		timeSlots: []
+	}) as unknown as ITimeLog;
+
+/** Lets the dialog's reads (promises) answer. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('TimeLimitDetailsComponent', () => {
+	const build = (logs: ITimeLog[] = [], periods: ITimeLimitPeriod[] = []) => {
+		const dialogRef = { close: jest.fn() };
+		// Each entry dialog closes on its own: the last one opened
+		const entryDialogs: Subject<unknown>[] = [];
+		const entryClosed = (result: unknown) => entryDialogs[entryDialogs.length - 1].next(result);
+		const dialogService = {
+			open: jest.fn(() => {
+				entryDialogs.push(new Subject<unknown>());
+				return { onClose: entryDialogs[entryDialogs.length - 1].asObservable() };
+			})
+		};
+		const timesheet = { getTimeLogs: jest.fn(async () => logs), getTimeLimit: jest.fn(async () => []) };
+		TestBed.configureTestingModule({
+			providers: [
+				{ provide: NbDialogRef, useValue: dialogRef },
+				{ provide: NbDialogService, useValue: dialogService },
+				{ provide: TimesheetService, useValue: timesheet },
+				{ provide: TranslateService, useValue: { instant: (key: string) => key, getCurrentLang: () => 'en' } },
+				{ provide: Store, useValue: { selectedOrganization: { id: 'org-1', name: 'Org' } } },
+				{ provide: ChangeDetectorRef, useValue: { markForCheck: jest.fn() } }
+			]
+		});
+		const component = TestBed.runInInjectionContext(() => new TimeLimitDetailsComponent());
+		component.row = periods[0]?.employees[0] ?? line(3600);
+		component.date = '2026-11-01';
+		component.duration = 'week';
+		component.rangeStart = '2026-11-01';
+		component.rangeEnd = '2026-11-21';
+		component.periods = periods;
+		component.request = {
+			timeZone: 'UTC',
+			startDate: '2026-11-01 00:00:00',
+			endDate: '2026-11-21 23:59:59'
+		} as IGetTimeLimitReportInput;
+		component.ngOnInit();
+		return { component, dialogRef, entryClosed, timesheet };
+	};
+
+	afterEach(() => TestBed.resetTestingModule());
+
+	it('steps one week at a time inside the report range, opening a week nobody worked on the limit with nothing spent', async () => {
+		const periods = [
+			{ date: '2026-11-01', employees: [line(3600)] },
+			{ date: '2026-11-15', employees: [line(7200)] }
+		];
+		const { component } = build([], periods);
+		expect(component.hasPreviousPeriod).toBe(false);
+		expect(component.hasNextPeriod).toBe(true);
+
+		component.stepPeriod(1);
+		expect(component.date).toBe('2026-11-08');
+		expect(component.row).toMatchObject({ employee: EMPLOYEE, duration: 0, limit: 40 });
+
+		component.stepPeriod(1);
+		expect(component.date).toBe('2026-11-15');
+		expect(component.row.duration).toBe(7200);
+		expect(component.hasNextPeriod).toBe(false);
+
+		component.stepPeriod(1);
+		expect(component.date).toBe('2026-11-15');
+		component.stepPeriod(-2);
+		expect(component.date).toBe('2026-11-01');
+		await settle();
+	});
+
+	it('counts an entry that starts just outside the period on its nearest day, so the days add up', async () => {
+		const { component } = build([
+			log('edge', '2026-10-31T23:30:00.000Z', 1800),
+			log('inside', '2026-11-03T09:00:00.000Z', 3600)
+		]);
+		await settle();
+
+		expect(component.days[0]).toEqual({ date: '2026-11-01', duration: 1800 });
+		expect(component.days.find((day) => day.date === '2026-11-03')?.duration).toBe(3600);
+		expect(component.breakdownTotal).toBe(5400);
+	});
+
+	it('tells the report an entry changed, however the dialog is closed', async () => {
+		const { component, dialogRef, entryClosed, timesheet } = build();
+		await settle();
+		expect(component.entryChanged).toBe(false);
+
+		component.openEntry(log('entry', '2026-11-03T09:00:00.000Z', 3600));
+		entryClosed(false);
+		expect(component.entryChanged).toBe(false);
+
+		component.openEntry(log('entry', '2026-11-03T09:00:00.000Z', 3600));
+		entryClosed(true);
+		expect(component.entryChanged).toBe(true);
+		expect(timesheet.getTimeLogs).toHaveBeenCalledTimes(2);
+
+		component.close();
+		expect(dialogRef.close).toHaveBeenCalledWith(true);
+		await settle();
+	});
+});

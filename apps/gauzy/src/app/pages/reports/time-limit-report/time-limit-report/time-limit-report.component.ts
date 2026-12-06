@@ -158,23 +158,24 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 			return;
 		}
 
-		this.dialogService
-			.open(TimeLimitDetailsComponent, {
-				context: {
-					row,
-					date,
-					duration: this.duration,
-					request,
-					rangeStart: this.request?.startDate ? moment(this.request.startDate).format('YYYY-MM-DD') : null,
-					rangeEnd: this.request?.endDate ? moment(this.request.endDate).format('YYYY-MM-DD') : null,
-					timeFormat: this.filters?.timeFormat,
-					periods: (this.dailyData || []) as ITimeLimitPeriod[]
-				},
-				autoFocus: true
-			})
-			.onClose.pipe(
-				// An entry was changed from the dialog: the report's figures are out of date
-				filter((changed: boolean) => !!changed),
+		const dialog = this.dialogService.open(TimeLimitDetailsComponent, {
+			context: {
+				row,
+				date,
+				duration: this.duration,
+				request,
+				rangeStart: this.request?.startDate ? moment(this.request.startDate).format('YYYY-MM-DD') : null,
+				rangeEnd: this.request?.endDate ? moment(this.request.endDate).format('YYYY-MM-DD') : null,
+				timeFormat: this.filters?.timeFormat,
+				periods: (this.dailyData || []) as ITimeLimitPeriod[]
+			},
+			autoFocus: true
+		});
+		dialog.onClose
+			.pipe(
+				// An entry was changed from the dialog: the report's figures are out of date. Esc and the backdrop close
+				// it with no result, so the dialog's own flag is read too.
+				filter((changed: boolean) => !!changed || !!dialog.componentRef?.instance?.entryChanged),
 				tap(() => this.getTimeLimitReport()),
 				untilDestroyed(this)
 			)
