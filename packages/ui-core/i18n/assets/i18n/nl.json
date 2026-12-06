@@ -1380,7 +1380,13 @@
 				"TYPE": "Type",
 				"TASK": "Taak",
 				"PRINTED_ON": "Afgedrukt op {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Alles uitklappen",
+			"COLLAPSE_ALL": "Alles inklappen",
+			"OVER_LIMIT_ONLY": "Alleen boven de limiet",
+			"GROUP_SUMMARY": "{{ spent }} van {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} boven de limiet",
+			"NO_ONE_OVER_LIMIT": "Niemand zit in deze periode boven de limiet."
 		},
 		"MANUAL_TIME": {
 			"DETAILS": {

@@ -30,28 +30,43 @@
 // goes back to `.table-inner-wrapper`'s `space-between`, which spreads it evenly
 // between all five columns rather than pooling several hundred px of emptiness
 // in whichever single column was left flexible.
+// A fixed width that holds an avatar chip with a full name: the column no
+// longer grows to 320px, which left most of it empty beside short names.
 .employee-column {
-	@include report-column(auto, $min: 170px, $max: 320px);
+	@include report-column(200px, $min: 170px);
 }
 
 // The three numeric columns are sized by their HEADERS, not their values: every
 // value is a `00:00:00` about 58px wide, but the labels above them run to
 // "Remaining hours", which at 11px in caps needs ~118px and was wrapping onto a
 // second line and pushing the header row taller than any row under it.
-.limit-column,
 .spent-column {
-	@include report-column(112px);
+	@include report-column(120px);
 }
 
 .remaining-column {
-	@include report-column(128px);
+	@include report-column(136px);
 }
 
-// Was the column that took the remainder, which on a 1274px table made it 640px
-// wide — a bar longer than the four other columns put together, for a value that
-// is a proportion and reads no better for the length.
+// "Limit" is the shortest label, so this column needs only its value's width.
+.limit-column {
+	@include report-column(88px);
+}
+
+// Takes the width the employee and limit columns give up, rather than it
+// pooling as an empty gap before the View button.
 .activity-column {
-	@include report-column(26%, $min: 190px);
+	@include report-column(auto, $min: 190px);
+}
+
+// The bar itself stays short whatever the column's width: it is a scale for the
+// percentage beside it, not the subject of the row. Outranks the shared rule in
+// `report-table.scss` that lets it fill the cell.
+:host ::ng-deep .responsive-table-row.activity-column .responsive-table-content ngx-progress-status.report-progress {
+	.progress-col {
+		flex: 0 1 160px;
+		max-width: 160px;
+	}
 }
 
 // The eye button that opens a line's details: just wide enough for the icon.
@@ -71,6 +86,231 @@
 	overflow-x: auto;
 }
 
+// ── Sticky headers ──────────────────────────────────────────────────────────
+//
+// Once the card is wider than its row, it has nothing to scroll sideways, so it
+// clips instead: `clip` keeps the radius but, unlike `auto` or `hidden`, does
+// not make the card a scroll box of its own. The date bar and the column labels
+// can then hold to the top of `.report-container` while the rows of a long
+// section scroll under them. While the card is narrower than its row they
+// scroll away with their rows, as before, so the sideways scroll above still
+// reaches the View button.
+//
+// Measured on the container, not the screen: the sidebar and the chat panel
+// both take width from the page, so no screen width says how wide the card is.
+// A row needs 866px: 774 of columns, 5 × 12 of gaps and 2 × 16 of gutter; 900
+// leaves room for the container's 8px of padding and the card's edge.
+.report-container {
+	container: limit-report / inline-size;
+}
+
+@container limit-report (min-width: 900px) {
+	:host .card {
+		overflow: clip;
+	}
+
+	:host .card nb-card-header.card-title {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+	}
+
+	// Sits under the date bar, which is 40px tall: 12 + 10 of padding and its 18px line.
+	.columns-header {
+		position: sticky;
+		top: 40px;
+		z-index: 1;
+		background-color: var(--gauzy-card-1);
+	}
+}
+
+// ── Filter line ─────────────────────────────────────────────────────────────
+//
+// The page's own two controls are projected into `ngx-gauzy-filters` (see the
+// template), whose `fullWidth` / `compact` inputs lay the line out. This
+// `.col-auto` is the page's and would otherwise cap the line at its content.
+.filters-row > .filters-col {
+	flex: 1 1 100%;
+	max-width: 100%;
+}
+
+.report-tool {
+	display: flex;
+	align-items: center;
+}
+
+// The switch and the expand/collapse button take the filter controls' own box:
+// their surface, hairline, radius, height, text colour and size. Projected, so
+// they carry this component's encapsulation and are styled directly.
+.tool-control {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2rem;
+	padding: 3px 1rem;
+	border: 0;
+	border-radius: var(--gauzy-radius-sm);
+	background-color: var(--gauzy-card-1);
+	box-shadow: inset 0 0 0 1px var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+	color: var(--select-outline-basic-text-color);
+	font-size: var(--gauzy-table-header-font-size);
+	font-weight: 400;
+	line-height: var(--gauzy-table-header-line-height);
+	white-space: nowrap;
+}
+
+// The switch stands bare, with no box of its own, centred on the line's 2rem.
+nb-toggle.tool-control {
+	padding: 0;
+	background: none;
+	box-shadow: none;
+
+	::ng-deep .toggle-label {
+		display: flex;
+		align-items: center;
+		margin: 0;
+	}
+
+	// Nebular's switch is 50 × 30px, near the full height of the controls beside
+	// it. `zoom` shrinks it with its geometry intact, the knob's travel included,
+	// and unlike a transform it gives back the space too.
+	::ng-deep .toggle {
+		zoom: 0.7;
+	}
+
+	::ng-deep .text {
+		font-size: inherit;
+		font-weight: inherit;
+		line-height: inherit;
+		color: inherit;
+	}
+}
+
+.tool-button {
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+	}
+}
+
+// The filters' text is set in a regular weight on this page, rather than the
+// semibold the select and button styles bring.
+:host ::ng-deep ngx-gauzy-filters .filter-item-list {
+	.select-button,
+	.select-button.placeholder,
+	.activity-level-filter,
+	.popover-button[nbButton] {
+		font-weight: 400 !important;
+	}
+
+	// Narrower than `compact`'s 170px: 150px still holds "Activity Level", the
+	// longest label, with its padding and chevron at this weight.
+	.filter-item {
+		min-width: 0 !important;
+	}
+
+	.filter-item nb-select,
+	.filter-item .activity-level-filter {
+		width: 150px !important;
+		min-width: 0 !important;
+		inline-size: 150px !important;
+	}
+}
+
+// ── Sortable column labels ──────────────────────────────────────────────────
+
+// Reads as the label it replaces: same size, case and colour, with the arrow
+// of the column in use beside it.
+.sort-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+	color: inherit;
+	cursor: pointer;
+
+	nb-icon {
+		width: 12px;
+		height: 12px;
+		font-size: 12px;
+	}
+
+	&:hover,
+	&.active {
+		color: var(--text-basic-color);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+		border-radius: 2px;
+	}
+}
+
+// Time past the limit, in place of a remaining time of zero.
+.overtime {
+	color: var(--color-danger-default);
+}
+
+// The date header is the button that opens and closes its section: the date
+// range on the left, its totals after it, and a chevron at the far end that
+// points up while the section is closed.
+.group-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 12px;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: inherit;
+	text-align: start;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+		border-radius: 2px;
+	}
+}
+
+.group-summary,
+.group-over {
+	font-size: 12px;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+}
+
+.group-summary {
+	color: var(--text-hint-color);
+}
+
+.group-over {
+	color: var(--color-danger-default);
+}
+
+.group-chevron {
+	margin-inline-start: auto;
+	flex-shrink: 0;
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+	color: var(--text-hint-color);
+	transition: transform 0.15s ease;
+
+	.collapsed & {
+		transform: rotate(-180deg);
+	}
+}
+
 // Pulled 12px into the row's 16px gutter, so the icon ends near the row's edge
 // instead of 20px short of it.
 .view-button {
@@ -87,6 +327,25 @@
 
 	&:hover {
 		color: nb-theme(text-basic-color);
+	}
+}
+
+// The View button shows on the row under the pointer only. It stays in the
+// layout while hidden, so nothing shifts when it appears; keyboard focus shows
+// it too, and on touch screens, which have no hover, it is always shown.
+.view-button {
+	opacity: 0;
+	transition: opacity 0.15s ease;
+}
+
+.table-row:hover .view-button,
+.table-row:focus-within .view-button {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.view-button {
+		opacity: 1;
 	}
 }
 
@@ -127,5 +386,34 @@
 
 	.actions-column {
 		justify-content: flex-end;
+	}
+
+	// The stacked rows label every figure themselves, so `report.scss` hides the
+	// column header here. Its sort labels are kept, as one strip above the rows,
+	// so the lines can still be ordered and reversed on a narrow screen.
+	.columns-header {
+		display: block;
+
+		.table-inner-wrapper {
+			flex-direction: row;
+			flex-wrap: wrap;
+			gap: 6px 16px;
+			min-height: 0;
+			padding: 10px 16px;
+		}
+
+		.responsive-table-row {
+			flex: 0 0 auto;
+			width: auto !important;
+			min-width: 0 !important;
+			max-width: none !important;
+			margin: 0;
+			padding: 0;
+			border: 0;
+		}
+
+		.actions-column {
+			display: none;
+		}
 	}
 }

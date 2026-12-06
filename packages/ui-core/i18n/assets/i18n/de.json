@@ -1380,7 +1380,13 @@
 				"TYPE": "Typ",
 				"TASK": "Aufgabe",
 				"PRINTED_ON": "Gedruckt am {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Alle aufklappen",
+			"COLLAPSE_ALL": "Alle zuklappen",
+			"OVER_LIMIT_ONLY": "Nur über dem Limit",
+			"GROUP_SUMMARY": "{{ spent }} von {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} über dem Limit",
+			"NO_ONE_OVER_LIMIT": "In diesem Zeitraum liegt niemand über dem Limit."
 		},
 		"MANUAL_TIME": {
 			"DETAILS": {

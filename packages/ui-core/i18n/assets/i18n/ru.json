@@ -1388,7 +1388,13 @@
 				"TYPE": "Тип",
 				"TASK": "Задача",
 				"PRINTED_ON": "Напечатано {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Развернуть все",
+			"COLLAPSE_ALL": "Свернуть все",
+			"OVER_LIMIT_ONLY": "Только сверх лимита",
+			"GROUP_SUMMARY": "{{ spent }} из {{ limit }}",
+			"OVER_LIMIT_COUNT": "Сверх лимита: {{ count }}",
+			"NO_ONE_OVER_LIMIT": "В этом периоде никто не превысил лимит."
 		},
 		"MANUAL_TIME": {
 			"DETAILS": {

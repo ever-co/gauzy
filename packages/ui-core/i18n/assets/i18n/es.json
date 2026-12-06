@@ -1382,7 +1382,13 @@
 				"TYPE": "Tipo",
 				"TASK": "Tarea",
 				"PRINTED_ON": "Impreso el {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Expandir todo",
+			"COLLAPSE_ALL": "Contraer todo",
+			"OVER_LIMIT_ONLY": "Solo por encima del límite",
+			"GROUP_SUMMARY": "{{ spent }} de {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} por encima del límite",
+			"NO_ONE_OVER_LIMIT": "Nadie supera el límite en este periodo."
 		},
 		"MANUAL_TIME": {
 			"DETAILS": {

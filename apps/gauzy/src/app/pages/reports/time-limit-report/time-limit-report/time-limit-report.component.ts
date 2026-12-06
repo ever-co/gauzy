@@ -16,6 +16,35 @@ import {
 	TimeLimitDetailsComponent
 } from '../time-limit-details/time-limit-details.component';
 
+/** A column the employees of a section can be ordered by. */
+export type TimeLimitSortKey = 'employee' | 'limit' | 'spent' | 'used' | 'remaining';
+
+/** A report line with the figures the table shows worked out once. */
+export interface ITimeLimitLine {
+	row: ITimeLimitRow;
+	/** Share of the limit spent, in percent. */
+	used: number;
+	/** Seconds left before the limit; negative once it is passed. */
+	remaining: number;
+	/** Seconds past the limit; 0 while under it. */
+	overtime: number;
+	/** Colour of the usage bar: under 80%, from 80% up to the limit, and past it. */
+	status: 'success' | 'warning' | 'danger';
+}
+
+/** A period of the report as the page shows it: its range, its totals and its lines in the chosen order. */
+export interface ITimeLimitSection {
+	date: string;
+	/** The period's last day, for a period longer than a day. */
+	endDate: string | null;
+	/** Every line of the period, before the over-limit filter. */
+	total: number;
+	spent: number;
+	limit: number;
+	overCount: number;
+	lines: ITimeLimitLine[];
+}
+
 @UntilDestroy({ checkProperties: true })
 @Component({
 	selector: 'ga-time-limit-report',
@@ -48,6 +77,16 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 	} | null = null;
 	/** The latest read started: an older one that answers later is dropped. */
 	private reportTicket = 0;
+	/** The date sections the user has closed. Kept by date, so a section stays closed when the report is read again. */
+	private readonly collapsedDays = new Set<string>();
+
+	/** The periods as shown: totals worked out, lines sorted and filtered. */
+	sections: ITimeLimitSection[] = [];
+	/** The column the lines are ordered by; none keeps the order the report came in. */
+	sortKey: TimeLimitSortKey | null = null;
+	sortDirection: 'asc' | 'desc' = 'asc';
+	/** Show only the employees who went past their limit. */
+	overLimitOnly = false;
 
 	constructor(
 		private readonly cd: ChangeDetectorRef,
@@ -160,6 +199,7 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 				return;
 			}
 			this.dailyData = periods;
+			this.buildSections();
 			this.shown = {
 				request,
 				rangeStart,
@@ -177,6 +217,142 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 				this.loading = false;
 			}
 		}
+	}
+
+	/**
+	 * Whether a date section is closed.
+	 *
+	 * @param date - The first day of the period the section covers.
+	 */
+	isCollapsed(date: string): boolean {
+		return this.collapsedDays.has(date);
+	}
+
+	/**
+	 * Opens a closed date section, or closes an open one.
+	 *
+	 * @param date - The first day of the period the section covers.
+	 */
+	toggleDay(date: string): void {
+		if (this.collapsedDays.has(date)) {
+			this.collapsedDays.delete(date);
+		} else {
+			this.collapsedDays.add(date);
+		}
+	}
+
+	/** Whether at least one section is open, which makes the shared toggle close them all. */
+	get anyExpanded(): boolean {
+		return this.sections.some((section) => !this.collapsedDays.has(section.date));
+	}
+
+	/** Closes every section when one is open, otherwise opens them all. */
+	toggleAll(): void {
+		if (this.anyExpanded) {
+			this.sections.forEach((section) => this.collapsedDays.add(section.date));
+		} else {
+			this.collapsedDays.clear();
+		}
+	}
+
+	/**
+	 * Orders the lines by a column: ascending first, the other way on the next click.
+	 *
+	 * @param key - The column clicked.
+	 */
+	sortBy(key: TimeLimitSortKey): void {
+		if (this.sortKey === key) {
+			this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
+		} else {
+			this.sortKey = key;
+			this.sortDirection = 'asc';
+		}
+		this.buildSections();
+	}
+
+	/**
+	 * Shows only the employees past their limit, or everyone again.
+	 *
+	 * @param checked - The switch's new state.
+	 */
+	setOverLimitOnly(checked: boolean): void {
+		this.overLimitOnly = checked;
+		this.buildSections();
+	}
+
+	/** Works out each period's range, totals and lines from the report last read. */
+	private buildSections(): void {
+		const periods = (this.dailyData || []) as ITimeLimitPeriod[];
+
+		this.sections = periods.map((period) => {
+			const lines = (period.employees || []).map((row) => this.toLine(row));
+			const shown = this.overLimitOnly ? lines.filter((line) => line.overtime > 0) : lines;
+
+			return {
+				date: period.date,
+				endDate: this.periodEnd(period.date),
+				total: lines.length,
+				spent: lines.reduce((sum, line) => sum + (Number(line.row.duration) || 0), 0),
+				limit: lines.reduce((sum, line) => sum + (Number(line.row.limit) || 0), 0),
+				overCount: lines.filter((line) => line.overtime > 0).length,
+				lines: this.sortLines(shown)
+			};
+		});
+	}
+
+	/** One report line with its usage, time left, overtime and bar colour. */
+	private toLine(row: ITimeLimitRow): ITimeLimitLine {
+		const duration = Number(row.duration) || 0;
+		const limit = Number(row.limit) || 0;
+		const used = Number(row.durationPercentage) || 0;
+		// With no limit set there is nothing to be over
+		const overtime = limit > 0 ? Math.max(duration - limit, 0) : 0;
+		const status = overtime > 0 || used > 100 ? 'danger' : used >= 80 ? 'warning' : 'success';
+
+		// Without a limit there is no time left to count down, and it must not sort as if it were over
+		const remaining = limit > 0 ? limit - duration : 0;
+
+		return { row, used, remaining, overtime, status };
+	}
+
+	/** The lines in the chosen order; the report's own order when no column is chosen. */
+	private sortLines(lines: ITimeLimitLine[]): ITimeLimitLine[] {
+		const key = this.sortKey;
+		if (!key) {
+			return lines;
+		}
+
+		const value = (line: ITimeLimitLine): number => {
+			switch (key) {
+				case 'limit':
+					return Number(line.row.limit) || 0;
+				case 'spent':
+					return Number(line.row.duration) || 0;
+				case 'used':
+					return line.used;
+				default:
+					return line.remaining;
+			}
+		};
+		const direction = this.sortDirection === 'asc' ? 1 : -1;
+
+		return [...lines].sort((a, b) => {
+			const order =
+				key === 'employee'
+					? (a.row.employee?.user?.name || '').localeCompare(b.row.employee?.user?.name || '')
+					: value(a) - value(b);
+			return order * direction;
+		});
+	}
+
+	/** The last day of a period that starts on `date`: none for a day, six days on for a week. */
+	private periodEnd(date: string): string | null {
+		if (this.duration === 'day' || !date) {
+			return null;
+		}
+		const start = moment(date, 'YYYY-MM-DD');
+		const end = this.duration === 'month' ? start.clone().endOf('month') : start.clone().add(6, 'days');
+		return end.format('YYYY-MM-DD');
 	}
 
 	/**

@@ -1407,7 +1407,13 @@
 				"TYPE": "Тип",
 				"TASK": "Задача",
 				"PRINTED_ON": "Отпечатано на {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Разгъни всички",
+			"COLLAPSE_ALL": "Свий всички",
+			"OVER_LIMIT_ONLY": "Само над лимита",
+			"GROUP_SUMMARY": "{{ spent }} от {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} над лимита",
+			"NO_ONE_OVER_LIMIT": "Никой не е над лимита за този период."
 		},
 		"MANUAL_TIME": {
 			"DETAILS": {
