@@ -46,7 +46,7 @@
 
 	.employees-count {
 		line-height: 14px;
-		color: nb-theme(text-hint-color);
+		color: var(--text-hint-color);
 	}
 }
 
@@ -64,14 +64,14 @@
 		text-decoration: none;
 
 		::ng-deep .main-header {
-			color: nb-theme(text-primary-color);
+			color: var(--text-primary-color);
 		}
 	}
 
 	&:focus-visible {
-		outline: 2px solid nb-theme(color-primary-default);
+		outline: 2px solid var(--color-primary-default);
 		outline-offset: 2px;
-		border-radius: 0.25rem;
+		border-radius: calc(var(--border-radius) / 2);
 	}
 }
 
@@ -113,7 +113,7 @@ $filter-control-height: 2rem;
 		top: 50%;
 		transform: translateY(-50%);
 		font-size: 0.875rem;
-		color: nb-theme(text-hint-color);
+		color: var(--text-hint-color);
 		pointer-events: none;
 	}
 
@@ -164,12 +164,12 @@ $filter-control-height: 2rem;
 	height: $filter-control-height;
 	padding: 0 0.75rem;
 	border: none;
-	border-radius: nb-theme(button-rectangle-border-radius);
+	border-radius: var(--button-rectangle-border-radius);
 	background: transparent;
 	font-size: var(--gauzy-table-header-font-size);
 	font-weight: 500;
 	line-height: 1;
-	color: nb-theme(text-hint-color);
+	color: var(--text-hint-color);
 	white-space: nowrap;
 	cursor: pointer;
 	transition: color 0.15s ease, background-color 0.15s ease;
@@ -181,12 +181,12 @@ $filter-control-height: 2rem;
 	}
 
 	&:hover {
-		color: nb-theme(text-basic-color);
-		background-color: nb-theme(gauzy-card-1);
+		color: var(--text-basic-color);
+		background-color: var(--gauzy-card-1);
 	}
 
 	&:focus-visible {
-		outline: 2px solid nb-theme(color-primary-default);
+		outline: 2px solid var(--color-primary-default);
 		outline-offset: 2px;
 	}
 }
@@ -199,7 +199,7 @@ $filter-control-height: 2rem;
 	gap: 0.5rem;
 	padding: 1.5rem 0;
 	font-size: 0.8125rem;
-	color: nb-theme(text-hint-color);
+	color: var(--text-hint-color);
 }
 
 // ── Columns ─────────────────────────────────────────────────────────────────
@@ -240,7 +240,7 @@ $filter-control-height: 2rem;
 .view-button {
 	margin-inline-end: -12px;
 	padding: 3px;
-	color: nb-theme(text-hint-color);
+	color: var(--text-hint-color);
 
 	nb-icon {
 		width: 14px;
@@ -250,7 +250,7 @@ $filter-control-height: 2rem;
 	}
 
 	&:hover {
-		color: nb-theme(text-basic-color);
+		color: var(--text-basic-color);
 	}
 }
 
@@ -299,13 +299,13 @@ $filter-control-height: 2rem;
 	}
 
 	.no-members {
-		color: nb-theme(text-hint-color);
+		color: var(--text-hint-color);
 	}
 
 	// The members could not be read: a quiet retry where they would be.
 	.members-retry {
 		padding: 3px;
-		color: nb-theme(text-hint-color);
+		color: var(--text-hint-color);
 
 		nb-icon {
 			width: 14px;
@@ -315,7 +315,7 @@ $filter-control-height: 2rem;
 		}
 
 		&:hover {
-			color: nb-theme(text-basic-color);
+			color: var(--text-basic-color);
 		}
 	}
 }
