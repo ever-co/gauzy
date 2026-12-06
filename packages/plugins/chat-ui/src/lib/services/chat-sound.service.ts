@@ -48,10 +48,14 @@ const TONES: Record<ChatTone, Note[]> = {
 	]
 };
 
-/** The Web Lock the open tabs of one browser share, so one of them plays a chime. */
+/** The Web Lock the open tabs of one browser take in turn to check and note the arrival they chime for. */
 const CHIME_LOCK = 'gauzy-chat-chime';
-/** How long the tab that played holds the lock: past the other tabs' reads of the same arrival (they wait about 1s). */
-const CHIME_LOCK_HOLD_MS = 2000;
+
+/** Where the open tabs of one browser note the last arrival chimed: its key and when. */
+export const CHIME_LAST_STORAGE_KEY = 'gauzy-chat-chime-last';
+
+/** How long a chimed arrival stays noted: past every tab's own read of it (a tab without live events reads each minute). */
+const CHIME_SAME_ARRIVAL_MS = 2 * 60_000;
 
 /** The browser's audio context constructor, where it has one (the prefixed one in older Safari). */
 function audioContextClass(): typeof AudioContext | null {
@@ -72,28 +76,60 @@ export class ChatSoundService {
 
 	/**
 	 * The chosen sound: a new message came in for me. Nothing while the sounds are turned off. Every open tab reads the
-	 * same arrivals, so one tab per browser plays it: the one that takes the lock, which it holds a moment so the other
-	 * tabs' reads of the same message find it taken (where the browser has no Web Locks, each tab plays).
+	 * same arrivals, each at its own time, so the tabs of one browser note the arrival they chimed for (`arrival`, a key
+	 * of what came in) and the next tab that reads the same one stays silent; a different arrival plays, however soon.
+	 * A tab the browser will not let play yet (no click or key press on it) leaves the arrival to the others.
 	 */
-	received(): void {
-		if (!this.preferences.sound()) return;
-		const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+	received(arrival = ''): void {
+		if (!this.preferences.sound() || !this.mayPlay()) return;
+		const locks =
+			typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
 		if (!locks?.request) {
-			this.play(this.preferences.tone());
+			this.chimeOnce(arrival);
 			return;
 		}
-		void locks
-			.request(CHIME_LOCK, { ifAvailable: true }, async (lock) => {
-				if (!lock) return;
-				this.play(this.preferences.tone());
-				await new Promise((resolve) => setTimeout(resolve, CHIME_LOCK_HOLD_MS));
-			})
-			.catch(() => undefined);
+		// The tabs check and note the arrival one at a time; where the lock fails, the tab plays as one without locks would.
+		void locks.request(CHIME_LOCK, () => this.chimeOnce(arrival)).catch(() => this.chimeOnce(arrival));
 	}
 
 	/** A sound on demand (the settings' test, or a sound just picked), whether the sounds are on or off. */
 	preview(tone: ChatTone = this.preferences.tone()): void {
 		this.play(tone);
+	}
+
+	/** Plays the chosen sound for an arrival, unless a tab of this browser already played it for the same one. */
+	private chimeOnce(arrival: string): void {
+		if (arrival && this.alreadyChimed(arrival)) return;
+		this.play(this.preferences.tone());
+	}
+
+	/** Whether the arrival was chimed a moment ago (in any tab); notes it as chimed now when not. */
+	private alreadyChimed(arrival: string): boolean {
+		try {
+			const now = Date.now();
+			const last = JSON.parse(localStorage.getItem(CHIME_LAST_STORAGE_KEY) ?? 'null') as {
+				key?: string;
+				at?: number;
+			} | null;
+			if (last?.key === arrival && now - Number(last.at) < CHIME_SAME_ARRIVAL_MS) return true;
+			localStorage.setItem(CHIME_LAST_STORAGE_KEY, JSON.stringify({ key: arrival, at: now }));
+		} catch {
+			// No storage to share: this tab plays, as each tab did before.
+		}
+		return false;
+	}
+
+	/**
+	 * Whether this tab may play a sound: its audio already runs, or the person clicked or typed on it once (the browser's
+	 * autoplay rule). Browsers that do not say are taken to allow it.
+	 */
+	private mayPlay(): boolean {
+		if (this.context?.state === 'running') return true;
+		const activation =
+			typeof navigator !== 'undefined'
+				? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }).userActivation
+				: undefined;
+		return activation?.hasBeenActive ?? true;
 	}
 
 	private play(tone: ChatTone): void {

@@ -108,10 +108,12 @@ describe('TaskViewPageComponent', () => {
 				commands,
 				queryParams: extras?.queryParams || {}
 			})),
-			serializeUrl: jest.fn(({ commands, queryParams }: { commands: string[]; queryParams: Record<string, string> }) => {
-				const query = new URLSearchParams(queryParams).toString();
-				return commands.join('/') + (query ? `?${query}` : '');
-			})
+			serializeUrl: jest.fn(
+				({ commands, queryParams }: { commands: string[]; queryParams: Record<string, string> }) => {
+					const query = new URLSearchParams(queryParams).toString();
+					return commands.join('/') + (query ? `?${query}` : '');
+				}
+			)
 		};
 		permissions = [];
 		permissions$ = new BehaviorSubject<PermissionsEnum[]>([]);
@@ -143,7 +145,8 @@ describe('TaskViewPageComponent', () => {
 						featureToggles$: features$.asObservable(),
 						hasAnyPermission: (...wanted: PermissionsEnum[]) => wanted.some((p) => permissions.includes(p)),
 						hasPermission: (wanted: PermissionsEnum) => permissions.includes(wanted),
-						hasFeatureEnabled: (feature: FeatureEnum) => feature === FeatureEnum.FEATURE_DOCUMENTS && documentsEnabled
+						hasFeatureEnabled: (feature: FeatureEnum) =>
+							feature === FeatureEnum.FEATURE_DOCUMENTS && documentsEnabled
 					}
 				}
 			],
@@ -224,7 +227,9 @@ describe('TaskViewPageComponent', () => {
 		});
 
 		it('leads a subtask to its main task, and says so', async () => {
-			tasksService.getById.mockImplementation(async (id: string) => task({ id, parentId: OTHER_ID, parent: PARENT }));
+			tasksService.getById.mockImplementation(async (id: string) =>
+				task({ id, parentId: OTHER_ID, parent: PARENT })
+			);
 			const page = create();
 			await settle();
 
@@ -239,7 +244,9 @@ describe('TaskViewPageComponent', () => {
 		});
 
 		it('leads to the list from a subtask whose main task is gone: its page would read "not found"', async () => {
-			tasksService.getById.mockImplementation(async (id: string) => task({ id, parentId: OTHER_ID, parent: null }));
+			tasksService.getById.mockImplementation(async (id: string) =>
+				task({ id, parentId: OTHER_ID, parent: null })
+			);
 			const page = create();
 			await settle();
 
@@ -301,6 +308,33 @@ describe('TaskViewPageComponent', () => {
 			expect(panel()).toBeNull();
 			expect(fixture.nativeElement.textContent).toContain('TASK_VIEW.NO_PROJECT');
 		});
+	});
+
+	it('reads the status choices once when the edit permission lands after the task', async () => {
+		statuses = [{ id: 'st-open', name: 'Open', value: 'open', order: 1, organizationId: ORGANIZATION }];
+		const statusReads = () =>
+			http.get.mock.calls.filter(([url]: [string]) => url.endsWith('/task-statuses')).length;
+		const page = create();
+		await settle();
+		await flush();
+		expect(page.canEdit).toBe(false);
+		expect(page.statuses).toEqual([]);
+		expect(statusReads()).toBe(0);
+
+		permissions = [PermissionsEnum.ORG_TASK_EDIT];
+		permissions$.next(permissions);
+		await flush();
+
+		expect(page.canEdit).toBe(true);
+		expect(page.statuses.map((status) => status.id)).toEqual(['st-open']);
+		const reads = statusReads();
+		expect(reads).toBeGreaterThan(0);
+
+		// Another permission change (adding tasks too) asks for nothing more.
+		permissions = [PermissionsEnum.ORG_TASK_EDIT, PermissionsEnum.ORG_TASK_ADD];
+		permissions$.next(permissions);
+		await flush();
+		expect(statusReads()).toBe(reads);
 	});
 
 	it('follows the URL to the next task when the page is reused', async () => {
@@ -400,10 +434,11 @@ describe('TaskViewPageComponent', () => {
 			expect(timesheetService.getDailyReportChart).toHaveBeenCalledWith(
 				expect.objectContaining({ taskIds: [TASK_ID], organizationId: ORGANIZATION })
 			);
-			expect(timesheetService.getTimeLogs).toHaveBeenCalledWith(
-				expect.objectContaining({ taskIds: [TASK_ID] }),
-				['employee', 'employee.user', 'timeSlots']
-			);
+			expect(timesheetService.getTimeLogs).toHaveBeenCalledWith(expect.objectContaining({ taskIds: [TASK_ID] }), [
+				'employee',
+				'employee.user',
+				'timeSlots'
+			]);
 		});
 
 		it('keeps the page when the time reads fail, blanking only their panels', async () => {
@@ -469,7 +504,9 @@ describe('TaskViewPageComponent', () => {
 				const page = await load([child('s1', { members: [member('e1', 'Ann'), member('e2', 'Bob')] })]);
 
 				expect(page.subtasks[0].people.map((person) => person.name)).toEqual(['Ann Brown', 'Bob Brown']);
-				expect(rows()[0].querySelector('.task-row-people').getAttribute('aria-label')).toBe('Ann Brown, Bob Brown');
+				expect(rows()[0].querySelector('.task-row-people').getAttribute('aria-label')).toBe(
+					'Ann Brown, Bob Brown'
+				);
 				expect(rows()[0].querySelectorAll('.project-task-worker-avatar').length).toBe(2);
 				expect(rows()[0].querySelector('.task-row-unassigned')).toBeNull();
 			});
@@ -522,7 +559,13 @@ describe('TaskViewPageComponent', () => {
 
 			it('keeps a linked issue to its key, title and status', async () => {
 				outgoingLinks = of({
-					items: [{ id: 'l1', action: TaskRelatedIssuesRelationEnum.BLOCKS, taskTo: { id: 't2', title: 'Ship it' } }]
+					items: [
+						{
+							id: 'l1',
+							action: TaskRelatedIssuesRelationEnum.BLOCKS,
+							taskTo: { id: 't2', title: 'Ship it' }
+						}
+					]
 				});
 				create();
 				await settle();
@@ -536,9 +579,22 @@ describe('TaskViewPageComponent', () => {
 
 			describe('status menu', () => {
 				const MENU = [
-					{ id: 'st-open', name: 'Open', value: 'open', color: '#112233', order: 1, organizationId: ORGANIZATION },
+					{
+						id: 'st-open',
+						name: 'Open',
+						value: 'open',
+						color: '#112233',
+						order: 1,
+						organizationId: ORGANIZATION
+					},
 					{ id: 'st-done', name: 'Done', value: 'done', order: 2, organizationId: ORGANIZATION },
-					{ id: 'st-ready', name: 'ready-for-review', value: 'ready-for-review', order: 3, organizationId: ORGANIZATION }
+					{
+						id: 'st-ready',
+						name: 'ready-for-review',
+						value: 'ready-for-review',
+						order: 3,
+						organizationId: ORGANIZATION
+					}
 				];
 				const select = (row: HTMLElement) => row.querySelector('nb-select');
 
@@ -546,7 +602,9 @@ describe('TaskViewPageComponent', () => {
 				const editable = async (children: unknown[], allowed = [PermissionsEnum.ORG_TASK_EDIT]) => {
 					permissions = allowed;
 					statuses = MENU;
-					tasksService.getById.mockImplementation(async (id: string) => task({ id, children: children as ITask[] }));
+					tasksService.getById.mockImplementation(async (id: string) =>
+						task({ id, children: children as ITask[] })
+					);
 					const page = create();
 					await settle();
 					await flush();
@@ -589,9 +647,15 @@ describe('TaskViewPageComponent', () => {
 				it('reads a status named by its slug as words, on the button and in the menu', async () => {
 					await editable([child('s1', { status: TaskStatusEnum.READY_FOR_REVIEW })]);
 
-					expect(rows()[0].querySelector('nb-select-label .task-status-tag').textContent.trim()).toBe('Ready for review');
+					expect(rows()[0].querySelector('nb-select-label .task-status-tag').textContent.trim()).toBe(
+						'Ready for review'
+					);
 					const options = Array.from(rows()[0].querySelectorAll('nb-option .task-status-tag'));
-					expect(options.map((option) => option.textContent.trim())).toEqual(['Open', 'Done', 'Ready for review']);
+					expect(options.map((option) => option.textContent.trim())).toEqual([
+						'Open',
+						'Done',
+						'Ready for review'
+					]);
 				});
 
 				it('keeps the plain tag for those who may not edit', async () => {
@@ -637,7 +701,13 @@ describe('TaskViewPageComponent', () => {
 
 				it('keeps the plain tag on a linked issue', async () => {
 					outgoingLinks = of({
-						items: [{ id: 'l1', action: TaskRelatedIssuesRelationEnum.BLOCKS, taskTo: { id: 't2', title: 'Ship it' } }]
+						items: [
+							{
+								id: 'l1',
+								action: TaskRelatedIssuesRelationEnum.BLOCKS,
+								taskTo: { id: 't2', title: 'Ship it' }
+							}
+						]
 					});
 					await editable([]);
 
@@ -840,7 +910,9 @@ describe('TaskViewPageComponent', () => {
 			/** The statuses' read, held until the test answers it. */
 			const holdStatuses = () => {
 				const read$ = new Subject<{ items: unknown[] }>();
-				http.get.mockImplementation((url: string) => (url.endsWith('/task-statuses') ? read$ : of({ items: [] })));
+				http.get.mockImplementation((url: string) =>
+					url.endsWith('/task-statuses') ? read$ : of({ items: [] })
+				);
 				return read$;
 			};
 			const answer = (read$: Subject<{ items: unknown[] }>) => {
@@ -877,7 +949,9 @@ describe('TaskViewPageComponent', () => {
 				const held$ = new Subject<{ items: unknown[] }>();
 				// The Add subtask read, then the refresh's own, which never answers here.
 				const reads = [held$, NEVER];
-				http.get.mockImplementation((url: string) => (url.endsWith('/task-statuses') ? reads.shift() : of({ items: [] })));
+				http.get.mockImplementation((url: string) =>
+					url.endsWith('/task-statuses') ? reads.shift() : of({ items: [] })
+				);
 
 				const opening = page.addSubtask();
 				await page.onBoardTaskMoved();
@@ -1011,7 +1085,9 @@ describe('TaskViewPageComponent', () => {
 			const reads = tasksService.getById.mock.calls.length;
 			const { boardReloadKey, activityReloadKey } = page;
 			tasksService.getById.mockResolvedValue(
-				task({ children: [{ id: 's1', title: 'A subtask', status: TaskStatusEnum.OPEN }] as unknown as ITask[] })
+				task({
+					children: [{ id: 's1', title: 'A subtask', status: TaskStatusEnum.OPEN }] as unknown as ITask[]
+				})
 			);
 
 			await page.addSubtask();
@@ -1110,10 +1186,14 @@ describe('TaskViewPageComponent', () => {
 	describe('linked issues', () => {
 		it('groups the links the task starts and the ones that end at it, read from its side', async () => {
 			outgoingLinks = of({
-				items: [{ id: 'l1', action: TaskRelatedIssuesRelationEnum.BLOCKS, taskTo: { id: 't2', title: 'Ship it' } }]
+				items: [
+					{ id: 'l1', action: TaskRelatedIssuesRelationEnum.BLOCKS, taskTo: { id: 't2', title: 'Ship it' } }
+				]
 			});
 			incomingLinks = of({
-				items: [{ id: 'l2', action: TaskRelatedIssuesRelationEnum.BLOCKS, taskFrom: { id: 't3', title: 'Design' } }]
+				items: [
+					{ id: 'l2', action: TaskRelatedIssuesRelationEnum.BLOCKS, taskFrom: { id: 't3', title: 'Design' } }
+				]
 			});
 			const page = create();
 			await settle();
@@ -1157,7 +1237,9 @@ describe('TaskViewPageComponent', () => {
 			permissions = [PermissionsEnum.ORG_TASK_EDIT];
 			statuses = STATUSES;
 			// Many tasks carry only the status value, with no status row.
-			tasksService.getById.mockResolvedValueOnce(task({ status: TaskStatusEnum.IN_PROGRESS, taskStatusId: null }));
+			tasksService.getById.mockResolvedValueOnce(
+				task({ status: TaskStatusEnum.IN_PROGRESS, taskStatusId: null })
+			);
 			const page = create();
 			await settle();
 			await flush();
@@ -1244,7 +1326,9 @@ describe('TaskViewPageComponent', () => {
 	});
 
 	describe('moving to another task', () => {
-		const STATUSES = [{ id: 'st-1', name: 'In Progress', value: 'in-progress', order: 1, organizationId: ORGANIZATION }];
+		const STATUSES = [
+			{ id: 'st-1', name: 'In Progress', value: 'in-progress', order: 1, organizationId: ORGANIZATION }
+		];
 
 		it("drops the previous task's statuses and figures while the next one loads", async () => {
 			permissions = [PermissionsEnum.ORG_TASK_EDIT];
@@ -1271,7 +1355,10 @@ describe('TaskViewPageComponent', () => {
 
 		it('lets the next task finish loading when a status save for the previous one lands after it', async () => {
 			permissions = [PermissionsEnum.ORG_TASK_EDIT];
-			statuses = [...STATUSES, { id: 'st-2', name: 'Done', value: 'done', order: 2, organizationId: ORGANIZATION }];
+			statuses = [
+				...STATUSES,
+				{ id: 'st-2', name: 'Done', value: 'done', order: 2, organizationId: ORGANIZATION }
+			];
 			let answerSave: (value: unknown) => void;
 			http.put.mockReturnValueOnce({
 				subscribe: (observer: any) => {
@@ -1395,7 +1482,10 @@ describe('TaskViewPageComponent', () => {
 			// A tab the user chooses clears the comment from the address, so the Comments tab can be left.
 			queryParams$.next(convertToParamMap({ comment: 'c-9' }));
 			page.selectTab('overview');
-			expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { tab: null, comment: null } }));
+			expect(router.navigate).toHaveBeenLastCalledWith(
+				[],
+				expect.objectContaining({ queryParams: { tab: null, comment: null } })
+			);
 		});
 
 		it('keeps the comments behind another tab, so a draft survives', async () => {
@@ -1477,7 +1567,9 @@ describe('TaskViewPageComponent', () => {
 
 		it('drops a count from an earlier visit of the same task, after a return to it', async () => {
 			let answerFirst: (count: number) => void;
-			commentService.count.mockImplementationOnce(() => new Promise<number>((resolve) => (answerFirst = resolve)));
+			commentService.count.mockImplementationOnce(
+				() => new Promise<number>((resolve) => (answerFirst = resolve))
+			);
 			const page = create();
 			await settle();
 
@@ -1538,7 +1630,8 @@ describe('TaskViewPageComponent', () => {
 
 	describe('opened on another tab', () => {
 		const overviewPane = (): HTMLElement => fixture.nativeElement.querySelector('#task-view-pane-overview');
-		const linkReads = () => http.get.mock.calls.filter(([url]) => String(url).endsWith('/task-linked-issue')).length;
+		const linkReads = () =>
+			http.get.mock.calls.filter(([url]) => String(url).endsWith('/task-linked-issue')).length;
 		const overviewReads = () =>
 			statisticsService.getTasksStatistics.mock.calls.length +
 			statisticsService.getTaskEmployees.mock.calls.length +
@@ -1620,7 +1713,9 @@ describe('TaskViewPageComponent', () => {
 
 			// The refresh after a board move waits on the server; the estimate changed meanwhile.
 			let answerRefresh: (value: ITask) => void;
-			tasksService.getById.mockImplementationOnce(() => new Promise<ITask>((resolve) => (answerRefresh = resolve)));
+			tasksService.getById.mockImplementationOnce(
+				() => new Promise<ITask>((resolve) => (answerRefresh = resolve))
+			);
 			// Each statistics read waits, so they can answer in any order.
 			const answers: ((rows: any[]) => void)[] = [];
 			statisticsService.getTasksStatistics.mockImplementation(
@@ -1752,7 +1847,7 @@ describe('TaskViewPageComponent', () => {
 			expect(pane().hidden).toBe(true);
 		});
 
-		it("shows the count the tab reports, and drops it when the page moves to another task", async () => {
+		it('shows the count the tab reports, and drops it when the page moves to another task', async () => {
 			const page = create();
 			await settle();
 			page.selectTab('documents');

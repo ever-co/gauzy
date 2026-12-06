@@ -274,6 +274,8 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	private openingSubtask = false;
 	/** Bumped by every load; a load that is no longer the latest one when it answers is discarded. */
 	private loadSequence = 0;
+	/** The load whose statuses were asked for: a permission that lands later asks for them once, not again. */
+	private statusesSequence = -1;
 	/**
 	 * The sequence of the refresh still reading the task, if any. The Overview opened meanwhile reads nothing itself:
 	 * the task on screen is about to be replaced, and the refresh reads the panels for the one that replaces it.
@@ -334,14 +336,20 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 				distinctUntilChanged(),
 				untilDestroyed(this)
 			)
-			.subscribe((canCreateTasks) => (this.canCreateTasks = canCreateTasks));
+			.subscribe((canCreateTasks) => {
+				this.canCreateTasks = canCreateTasks;
+				this.readLateStatuses();
+			});
 		this.store.userRolePermissions$
 			.pipe(
 				map(() => this.store.hasAnyPermission(PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TASK_EDIT)),
 				distinctUntilChanged(),
 				untilDestroyed(this)
 			)
-			.subscribe((canEdit) => (this.canEdit = canEdit));
+			.subscribe((canEdit) => {
+				this.canEdit = canEdit;
+				this.readLateStatuses();
+			});
 		this.store.userRolePermissions$
 			.pipe(
 				map(() => this.store.hasAnyPermission(PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TASK_DELETE)),
@@ -354,7 +362,10 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 		// checked again when the permissions and feature flags land: they arrive after the page, and gate the Documents tab.
 		combineLatest([
 			this.route.queryParamMap.pipe(
-				map((params) => ({ tab: params.get('tab') as TaskViewTab, comment: params.get('comment')?.trim() || null })),
+				map((params) => ({
+					tab: params.get('tab') as TaskViewTab,
+					comment: params.get('comment')?.trim() || null
+				})),
 				distinctUntilChanged((a, b) => a.tab === b.tab && a.comment === b.comment)
 			),
 			this.store.userRolePermissions$,
@@ -499,7 +510,10 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	 * organization's Documents feature — so the tab never opens on an empty pane.
 	 */
 	private hasDocumentsAccess(): boolean {
-		return this.store.hasPermission(PermissionsEnum.DOCS_READ) && this.store.hasFeatureEnabled(FeatureEnum.FEATURE_DOCUMENTS);
+		return (
+			this.store.hasPermission(PermissionsEnum.DOCS_READ) &&
+			this.store.hasFeatureEnabled(FeatureEnum.FEATURE_DOCUMENTS)
+		);
 	}
 
 	/** Whether a tab named in the URL may open; the others fall back to the Overview. */
@@ -667,7 +681,9 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 			status: TaskStatusEnum.OPEN,
 			taskStatus: newTaskStatusOf(statuses)
 		} as ITask;
-		const dialog = this.dialogService.open(AddTaskDialogComponent, { context: { selectedTask, parentLocked: true } });
+		const dialog = this.dialogService.open(AddTaskDialogComponent, {
+			context: { selectedTask, parentLocked: true }
+		});
 		const data: any = await firstValueFrom(dialog.onClose.pipe(first()));
 		if (!data) return;
 		try {
@@ -690,7 +706,9 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	/** The seconds the task dialog's estimate fields add up to, or none when they are blank. */
 	private estimateOf({ estimateDays, estimateHours, estimateMinutes }: any): number | null {
 		const estimate =
-			(Number(estimateDays) || 0) * 24 * 60 * 60 + (Number(estimateHours) || 0) * 60 * 60 + (Number(estimateMinutes) || 0) * 60;
+			(Number(estimateDays) || 0) * 24 * 60 * 60 +
+			(Number(estimateHours) || 0) * 60 * 60 +
+			(Number(estimateMinutes) || 0) * 60;
 		return estimate || null;
 	}
 
@@ -723,9 +741,12 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 			// Read meanwhile: the page moved on, or the task is not this organization's.
 			if (!unchanged() || (current.organizationId && current.organizationId !== scope.organizationId)) return;
 			await this.saveArchived(taskId, archive, scope, current);
-			this.toastrService.success(archive ? 'TOASTR.MESSAGE.GOAL_SETTING_ARCHIVED' : 'TOASTR.MESSAGE.GOAL_SETTING_RESTORED', {
-				name: current.title
-			});
+			this.toastrService.success(
+				archive ? 'TOASTR.MESSAGE.GOAL_SETTING_ARCHIVED' : 'TOASTR.MESSAGE.GOAL_SETTING_RESTORED',
+				{
+					name: current.title
+				}
+			);
 			if (this.task?.id !== taskId) return;
 			if (archive) {
 				await this.router.navigateByUrl(backLink);
@@ -760,7 +781,8 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 				})
 			);
 			const result = outcome?.results?.find((item) => item.taskId === taskId);
-			if (!result?.ok) throw new Error(result?.error || this.getTranslation('TOASTR.MESSAGE.SOMETHING_BAD_HAPPENED'));
+			if (!result?.ok)
+				throw new Error(result?.error || this.getTranslation('TOASTR.MESSAGE.SOMETHING_BAD_HAPPENED'));
 			return;
 		} catch (error) {
 			if (!(error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound)) throw error;
@@ -783,7 +805,9 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	async deleteTask(): Promise<void> {
 		if (!this.task || !this.canDelete || this.deleting) return;
 		const taskId = this.task.id;
-		const confirmed = await firstValueFrom(this.dialogService.open(DeleteConfirmationComponent).onClose.pipe(first()));
+		const confirmed = await firstValueFrom(
+			this.dialogService.open(DeleteConfirmationComponent).onClose.pipe(first())
+		);
 		// The answer was about a task that is no longer on the page.
 		if (!confirmed || this.task?.id !== taskId) return;
 		const backLink = this.backLink;
@@ -913,7 +937,11 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	 */
 	private async loadTime(task: ITask, sequence: number): Promise<void> {
 		this.tracking = loading(this.tracking.value);
-		const filters = { ...this.scope(), taskIds: [task.id], ...(task.projectId ? { projectIds: [task.projectId] } : {}) };
+		const filters = {
+			...this.scope(),
+			taskIds: [task.id],
+			...(task.projectId ? { projectIds: [task.projectId] } : {})
+		};
 		const [totals, people] = await Promise.allSettled([
 			this.statisticsService.getTasksStatistics(filters),
 			this.statisticsService.getTaskEmployees(filters)
@@ -1001,8 +1029,18 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 		}
 	}
 
+	/**
+	 * The status choices, read once the permission that needs them lands after the task did (the permissions arrive
+	 * after the page): the menus would otherwise stay empty until the next load.
+	 */
+	private readLateStatuses(): void {
+		if (!this.task || this.state !== 'ready' || this.statusesSequence === this.loadSequence) return;
+		if (this.canEdit || this.canAddSubtask) void this.loadStatuses(this.task, this.loadSequence);
+	}
+
 	/** The statuses the task's project takes, for the menus. */
 	private async loadStatuses(task: ITask, sequence: number): Promise<void> {
+		this.statusesSequence = sequence;
 		try {
 			const statuses = await this.readStatuses(task.projectId);
 			if (sequence !== this.loadSequence) return;
@@ -1038,7 +1076,9 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 		const byRow = task.taskStatusId && this.statuses.find((status) => status.id === task.taskStatusId);
 		if (byRow) return byRow.id;
 		const keys = new Set([normalize(task.status), normalize(task.taskStatus?.name)].filter(Boolean));
-		const byName = this.statuses.find((status) => keys.has(normalize(status.value)) || keys.has(normalize(status.name)));
+		const byName = this.statuses.find(
+			(status) => keys.has(normalize(status.value)) || keys.has(normalize(status.name))
+		);
 		return byName?.id ?? null;
 	}
 
@@ -1052,7 +1092,11 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 		const format = (date: moment.Moment) => toUtcOffset(date, timeZone).format('YYYY-MM-DD HH:mm:ss');
 		return {
 			...this.scope(),
-			startDate: format(moment().subtract(days - 1, 'days').startOf('day')),
+			startDate: format(
+				moment()
+					.subtract(days - 1, 'days')
+					.startOf('day')
+			),
 			endDate: format(moment().endOf('day')),
 			timeZone
 		};
@@ -1091,7 +1135,10 @@ export class TaskViewPageComponent extends TranslationBaseComponent implements O
 	private subtasksOf(task: ITask): ISubtaskRow[] {
 		return (task.children || [])
 			.map((child) => ({ child, done: isTaskFinished(child) }))
-			.sort((a, b) => Number(a.done) - Number(b.done) || (Number(a.child.number) || 0) - (Number(b.child.number) || 0))
+			.sort(
+				(a, b) =>
+					Number(a.done) - Number(b.done) || (Number(a.child.number) || 0) - (Number(b.child.number) || 0)
+			)
 			.map(({ child, done }) => {
 				// `taskNumber` is a server-side virtual column (prefix + number), absent from ITask.
 				const number = (child as any).taskNumber;

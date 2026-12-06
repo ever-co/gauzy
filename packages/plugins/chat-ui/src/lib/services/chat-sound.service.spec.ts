@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { CHAT_PREFERENCES_STORAGE_KEY, CHAT_TONES, ChatPreferencesService } from './chat-preferences.service';
-import { ChatSoundService } from './chat-sound.service';
+import { CHIME_LAST_STORAGE_KEY, ChatSoundService } from './chat-sound.service';
 
 describe('ChatSoundService', () => {
 	const w = window as unknown as { AudioContext?: unknown };
 	afterEach(() => {
 		delete w.AudioContext;
 		localStorage.removeItem(CHAT_PREFERENCES_STORAGE_KEY);
+		localStorage.removeItem(CHIME_LAST_STORAGE_KEY);
 		TestBed.resetTestingModule();
 	});
 
@@ -27,7 +28,13 @@ describe('ChatSoundService', () => {
 				created();
 			}
 			createOscillator() {
-				const tone = { type: '', frequency: param(), connect: (next: unknown) => next, start: jest.fn(), stop: jest.fn() };
+				const tone = {
+					type: '',
+					frequency: param(),
+					connect: (next: unknown) => next,
+					start: jest.fn(),
+					stop: jest.fn()
+				};
 				played.push(tone);
 				return tone;
 			}
@@ -50,27 +57,38 @@ describe('ChatSoundService', () => {
 		expect(played[0].stop).toHaveBeenCalled();
 	});
 
-	it('plays in one tab per browser: only the tab that takes the chime lock', async () => {
+	it('plays an arrival once per browser: a tab that reads the same one later stays silent, a new one plays at once', async () => {
 		const { played } = fakeAudio();
 		const n = navigator as unknown as { locks?: unknown };
-		let held = false;
+		const requested: string[] = [];
 		n.locks = {
-			request: async (_name: string, _options: unknown, callback: (lock: unknown) => Promise<void>) => {
-				if (held) return callback(null);
-				held = true;
-				await callback({});
+			request: async (name: string, callback: () => void) => {
+				requested.push(name);
+				callback();
 			}
 		};
 		try {
-			jest.useFakeTimers();
 			const sound = create();
-			sound.received(); // takes the lock and plays
-			sound.received(); // another tab's read of the same arrival: the lock is taken
+			sound.received('c:a:1:0:'); // this tab's read: plays
+			sound.received('c:a:1:0:'); // another tab's read of the same arrival, later: silent
+			sound.received('c:a:2:0:'); // the next message, a moment after: plays
 			await Promise.resolve();
-			expect(played).toHaveLength(2);
+			expect(played).toHaveLength(4);
+			expect(requested).toEqual(['gauzy-chat-chime', 'gauzy-chat-chime', 'gauzy-chat-chime']);
 		} finally {
-			jest.useRealTimers();
 			delete n.locks;
+		}
+	});
+
+	it('leaves the chime to another tab while the browser will not let this one play yet', () => {
+		const { played } = fakeAudio('suspended');
+		Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: false }, configurable: true });
+		try {
+			create().received('c:a:1:0:');
+			expect(played).toHaveLength(0);
+			expect(localStorage.getItem(CHIME_LAST_STORAGE_KEY)).toBeNull();
+		} finally {
+			delete (navigator as unknown as { userActivation?: unknown }).userActivation;
 		}
 	});
 

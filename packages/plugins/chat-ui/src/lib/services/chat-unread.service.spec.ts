@@ -1,5 +1,8 @@
 // The ui-core barrel boots half the app (and needs packages this spec does not): what the chat names from it is doubled.
-jest.mock('@gauzy/ui-core/core', () => ({ RealtimeSocketService: class RealtimeSocketService {}, Store: class Store {} }));
+jest.mock('@gauzy/ui-core/core', () => ({
+	RealtimeSocketService: class RealtimeSocketService {},
+	Store: class Store {}
+}));
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
@@ -15,7 +18,14 @@ import { arrivalsBetween, ChatUnreadService } from './chat-unread.service';
 
 describe('ChatUnreadService', () => {
 	const unread = (count: number): IChatStates =>
-		({ states: Array.from({ length: count }, (_, i) => ({ conversationId: `c${i}`, unreadCount: 1, mentionCount: 0 })), threads: [] }) as never;
+		({
+			states: Array.from({ length: count }, (_, i) => ({
+				conversationId: `c${i}`,
+				unreadCount: 1,
+				mentionCount: 0
+			})),
+			threads: []
+		}) as never;
 
 	beforeEach(() => jest.useFakeTimers());
 	afterEach(() => {
@@ -38,7 +48,10 @@ describe('ChatUnreadService', () => {
 				{ provide: ChatAvailabilityService, useValue: { scope$ } },
 				{ provide: ChatLiveService, useValue: { hints$, catchUp$: NEVER, ticks: () => NEVER } },
 				{ provide: ChatSoundService, useValue: sound },
-				{ provide: TranslateService, useValue: { instant: (_key: string, params: { count: number }) => `Chat: ${params.count} unread` } }
+				{
+					provide: TranslateService,
+					useValue: { instant: (_key: string, params: { count: number }) => `Chat: ${params.count} unread` }
+				}
 			]
 		});
 		/** A chat event that something came in (a message created), read once its burst is over. */
@@ -74,7 +87,15 @@ describe('ChatUnreadService', () => {
 		expect(service.arrivals()).toBe(0);
 
 		// A second message in a conversation already unread: the count stays, the arrival counts.
-		api.states.mockReturnValue(of({ states: [{ conversationId: 'c0', unreadCount: 2, mentionCount: 0 }, { conversationId: 'c1', unreadCount: 1, mentionCount: 0 }], threads: [] } as never));
+		api.states.mockReturnValue(
+			of({
+				states: [
+					{ conversationId: 'c0', unreadCount: 2, mentionCount: 0 },
+					{ conversationId: 'c1', unreadCount: 1, mentionCount: 0 }
+				],
+				threads: []
+			} as never)
+		);
 		incoming();
 		expect(service.count()).toBe(2);
 		expect(service.arrivals()).toBe(1);
@@ -158,7 +179,10 @@ describe('ChatUnreadService', () => {
 	it('finds no arrival in a read that only my own changes asked for (Undo of "Mark all read", "Mark unread" of a conversation never read)', () => {
 		const { service, api, changed$, sound, incoming } = setUp();
 		const one = (unreadCount: number, lastReadMessageId: string | null) =>
-			of({ states: [{ conversationId: 'c0', notifyLevel: 'all', unreadCount, mentionCount: 0, lastReadMessageId }], threads: [] } as never);
+			of({
+				states: [{ conversationId: 'c0', notifyLevel: 'all', unreadCount, mentionCount: 0, lastReadMessageId }],
+				threads: []
+			} as never);
 		api.states.mockReturnValue(one(3, 'm1'));
 		service.start();
 		tick();
@@ -168,7 +192,10 @@ describe('ChatUnreadService', () => {
 		changed$.next();
 		api.states.mockReturnValue(one(3, 'm1'));
 		changed$.next();
-		// "Mark unread" here or in another tab, with no read position before or after.
+		// A conversation never read: "Mark all read" in another tab keeps its position unset, and "Mark unread" puts
+		// its count back.
+		api.states.mockReturnValue(one(4, null));
+		incoming(CHAT_EVENT_NAMES.MEMBER_STATE_CHANGED);
 		api.states.mockReturnValue(one(0, null));
 		incoming(CHAT_EVENT_NAMES.MEMBER_STATE_CHANGED);
 		api.states.mockReturnValue(one(4, null));
@@ -182,6 +209,29 @@ describe('ChatUnreadService', () => {
 		changed$.next();
 		expect(service.arrivals()).toBe(1);
 		expect(sound.received).toHaveBeenCalledTimes(1);
+	});
+
+	it('finds a message that reached the server before a read my own change asked for (its hint not yet here)', () => {
+		const { service, api, changed$, sound } = setUp();
+		const one = (unreadCount: number) =>
+			of({
+				states: [
+					{ conversationId: 'c0', notifyLevel: 'all', unreadCount, mentionCount: 0, lastReadMessageId: 'm1' }
+				],
+				threads: []
+			} as never);
+		api.states.mockReturnValue(one(3));
+		service.start();
+		tick();
+
+		// "Mark all read", then its "Undo", which reads one message more than the counts it put back.
+		api.states.mockReturnValue(one(0));
+		changed$.next();
+		api.states.mockReturnValue(one(4));
+		changed$.next();
+		expect(service.arrivals()).toBe(1);
+		expect(sound.received).toHaveBeenCalledTimes(1);
+		expect(sound.received).toHaveBeenCalledWith('c:c0:4:0:m1');
 	});
 
 	it('hides the counts while they are turned off, and does not flash while the flash is off', () => {
@@ -214,37 +264,59 @@ describe('ChatUnreadService', () => {
 		const states = (list: object[], threads: object[] = []) => ({ states: list, threads }) as never;
 
 		it('finds nothing on the first read: what was already waiting is no arrival', () => {
-			expect(arrivalsBetween(null, states([conversation('a', 5)]))).toEqual({ any: false, audible: false });
+			expect(arrivalsBetween(null, states([conversation('a', 5)]))).toMatchObject({ any: false, audible: false });
 		});
 
 		it('takes "Mark unread" (the read position moved back) for mine, not for a new message', () => {
 			const before = states([conversation('a', 0, { lastReadMessageId: 'm9' })]);
 			const after = states([conversation('a', 4, { lastReadMessageId: 'm5' })]);
-			expect(arrivalsBetween(before, after)).toEqual({ any: false, audible: false });
+			expect(arrivalsBetween(before, after)).toMatchObject({ any: false, audible: false });
 		});
 
 		it('finds a new message in one conversation while I read five in another (the total fell)', () => {
 			const before = states([conversation('a', 5, { lastReadMessageId: 'm1' }), conversation('b', 0)]);
 			const after = states([conversation('a', 0, { lastReadMessageId: 'm6' }), conversation('b', 1)]);
-			expect(arrivalsBetween(before, after)).toEqual({ any: true, audible: true });
+			expect(arrivalsBetween(before, after)).toMatchObject({ any: true, audible: true });
 		});
 
 		it('takes an unmute for mine, and still sounds for the next message', () => {
 			const muted = states([conversation('a', 5, { notifyLevel: 'muted' })]);
 			const unmuted = states([conversation('a', 5)]);
-			expect(arrivalsBetween(muted, unmuted)).toEqual({ any: false, audible: false });
-			expect(arrivalsBetween(unmuted, states([conversation('a', 6)]))).toEqual({ any: true, audible: true });
+			expect(arrivalsBetween(muted, unmuted)).toMatchObject({ any: false, audible: false });
+			expect(arrivalsBetween(unmuted, states([conversation('a', 6)]))).toMatchObject({
+				any: true,
+				audible: true
+			});
 		});
 
 		it('sounds for a followed thread reply only where I hear every message of its conversation', () => {
-			const reply = (conversationId: string, unreadReplies: number) => ({ rootMessageId: `r-${conversationId}`, conversationId, unreadReplies });
-			const levels = [conversation('all', 0), conversation('mentions', 0, { notifyLevel: 'mentions' }), conversation('muted', 0, { notifyLevel: 'muted' })];
+			const reply = (conversationId: string, unreadReplies: number) => ({
+				rootMessageId: `r-${conversationId}`,
+				conversationId,
+				unreadReplies
+			});
+			const levels = [
+				conversation('all', 0),
+				conversation('mentions', 0, { notifyLevel: 'mentions' }),
+				conversation('muted', 0, { notifyLevel: 'muted' })
+			];
 			const before = states(levels, []);
-			expect(arrivalsBetween(before, states(levels, [reply('all', 1)]))).toEqual({ any: true, audible: true });
-			expect(arrivalsBetween(before, states(levels, [reply('mentions', 1)]))).toEqual({ any: true, audible: false });
-			expect(arrivalsBetween(before, states(levels, [reply('muted', 1)]))).toEqual({ any: true, audible: false });
+			expect(arrivalsBetween(before, states(levels, [reply('all', 1)]))).toMatchObject({
+				any: true,
+				audible: true
+			});
+			expect(arrivalsBetween(before, states(levels, [reply('mentions', 1)]))).toMatchObject({
+				any: true,
+				audible: false
+			});
+			expect(arrivalsBetween(before, states(levels, [reply('muted', 1)]))).toMatchObject({
+				any: true,
+				audible: false
+			});
 			// Fewer unread replies (I read some): nothing new.
-			expect(arrivalsBetween(states(levels, [reply('all', 3)]), states(levels, [reply('all', 1)]))).toEqual({ any: false, audible: false });
+			expect(arrivalsBetween(states(levels, [reply('all', 3)]), states(levels, [reply('all', 1)]))).toMatchObject(
+				{ any: false, audible: false }
+			);
 		});
 	});
 });
