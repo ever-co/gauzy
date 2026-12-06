@@ -25,6 +25,14 @@ import { ProjectBudgetDetailsComponent } from '../project-budget-details/project
 /** How much of its budget a project has used: past it, from 80% of it, under that, or no budget set. */
 export type BudgetUsageFilter = 'over' | 'near' | 'within' | 'none';
 
+/** The filters above the table, each with the value it holds. */
+export interface IBudgetFilterValues {
+	search: string;
+	budgetTypeFilter: OrganizationProjectBudgetTypeEnum | null;
+	usageFilter: BudgetUsageFilter | null;
+	memberFilter: string | null;
+}
+
 @UntilDestroy({ checkProperties: true })
 @Component({
 	selector: 'ga-project-budgets-report',
@@ -214,8 +222,19 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 	 * @param name - The filter.
 	 * @param value - Its new value; empty for all.
 	 */
-	setFilter(name: 'search' | 'budgetTypeFilter' | 'usageFilter' | 'memberFilter', value: any): void {
-		(this as any)[name] = name === 'search' ? value || '' : value || null;
+	setFilter<K extends keyof IBudgetFilterValues>(name: K, value: IBudgetFilterValues[K]): void {
+		const values: IBudgetFilterValues = {
+			search: this.search,
+			budgetTypeFilter: this.budgetTypeFilter,
+			usageFilter: this.usageFilter,
+			memberFilter: this.memberFilter
+		};
+		values[name] = value;
+		// An emptied control means all: no text, or no value
+		this.search = values.search || '';
+		this.budgetTypeFilter = values.budgetTypeFilter || null;
+		this.usageFilter = values.usageFilter || null;
+		this.memberFilter = values.memberFilter || null;
 		this.applyFilters();
 	}
 
