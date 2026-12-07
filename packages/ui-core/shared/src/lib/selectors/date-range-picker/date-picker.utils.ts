@@ -108,14 +108,18 @@ export function toLocalPickerMoment(date: PickerDate | null | undefined): moment
 	if (!isWallClockDate(date) || !date.isValid()) {
 		return null;
 	}
+	const calendarAware = date as WallClockDate & { calendar?: (calendar: 'gregory') => WallClockDate };
+	const wallClock = !moment.isMoment(date) && typeof calendarAware.calendar === 'function'
+		? calendarAware.calendar('gregory')
+		: date;
 	return moment([
-		date.year(),
-		date.month(),
-		date.date(),
-		date.hour(),
-		date.minute(),
-		date.second(),
-		date.millisecond()
+		wallClock.year(),
+		wallClock.month(),
+		wallClock.date(),
+		wallClock.hour(),
+		wallClock.minute(),
+		wallClock.second(),
+		wallClock.millisecond()
 	]);
 }
 
@@ -185,8 +189,16 @@ export function isCustomDateRange(
 	const start = moment(range.startDate).format(day);
 	const end = moment(range.endDate).format(day);
 
+	const formatGregorian = (date: PresetDate): string => {
+		const calendarAware = date as PresetDate & { calendar?: (calendar: 'gregory') => PresetDate };
+		const gregorian = !moment.isMoment(date) && typeof calendarAware.calendar === 'function'
+			? calendarAware.calendar('gregory')
+			: date;
+		return gregorian.format(day);
+	};
+
 	return !Object.values(presets).some(
-		([presetStart, presetEnd]) => presetStart.format(day) === start && presetEnd.format(day) === end
+		([presetStart, presetEnd]) => formatGregorian(presetStart) === start && formatGregorian(presetEnd) === end
 	);
 }
 
