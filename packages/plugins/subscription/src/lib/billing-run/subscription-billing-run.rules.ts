@@ -7,7 +7,8 @@ import {
 	ISubscriptionBillingRunLine,
 	ISubscriptionBillingRunTotal,
 	SubscriptionBillingRunDecision,
-	SubscriptionBillingStatus
+	SubscriptionBillingStatus,
+	SubscriptionStatus
 } from '../subscription.types';
 
 /** How many subscriptions one run may name: as many as a run takes by default when it scans for due ones. */
@@ -25,6 +26,19 @@ export interface ISubscriptionBillingRunTiming {
 	startsAt?: Date | null;
 	/** The day the cycle is due; null when it has none. */
 	billingDate?: Date | null;
+}
+
+/** What a run reads to tell when a subscription is due. */
+export interface ISubscriptionDueCalendar {
+	status: SubscriptionStatus;
+	nextBillingAt?: Date | null;
+	pausedUntil?: Date | null;
+}
+
+/** Which of the due subscriptions a run takes. */
+export interface ISubscriptionBillingRunFilters {
+	planId?: ID;
+	customerId?: ID;
 }
 
 /**
@@ -60,6 +74,27 @@ export function billingRunInstantOf(asOf: Date | undefined, now: Date): Date {
  */
 export function cycleBillingDate(periodStart: Date, billDaysBefore = 0): Date {
 	return addDays(periodStart, -billDaysBefore);
+}
+
+/**
+ * The instant a run takes a subscription from: the end of its pause when it is paused, its next billing instant
+ * otherwise.
+ *
+ * @param subscription The subscription, as read.
+ * @returns The instant, or null when it has none (an indefinite pause, a subscription never activated).
+ */
+export function subscriptionDueAt(subscription: ISubscriptionDueCalendar): Date | null {
+	let due = subscription.nextBillingAt;
+
+	if (subscription.status === SubscriptionStatus.PAUSED) {
+		due = subscription.pausedUntil;
+	}
+
+	if (!due) {
+		return null;
+	}
+
+	return new Date(due);
 }
 
 /**

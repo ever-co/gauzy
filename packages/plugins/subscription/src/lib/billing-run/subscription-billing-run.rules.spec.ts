@@ -8,14 +8,15 @@ jest.mock('@gauzy/core', () => ({
 }));
 
 import { BadRequestException } from '@nestjs/common';
-import { SubscriptionBillingRunDecision, SubscriptionBillingStatus } from '../subscription.types';
+import { SubscriptionBillingRunDecision, SubscriptionBillingStatus, SubscriptionStatus } from '../subscription.types';
 import {
 	billingRunInstantOf,
 	billingRunRefusalOf,
 	billingRunTallyOf,
 	billingRunTotalsOf,
 	cycleBillingDate,
-	failedBillingOutcomeOf
+	failedBillingOutcomeOf,
+	subscriptionDueAt
 } from './subscription-billing-run.rules';
 
 const SUBSCRIPTION = '00000000-0000-4000-8000-000000000101';
@@ -76,6 +77,28 @@ describe('cycleBillingDate and billingRunRefusalOf (FR-59)', () => {
 	it('processes a subscription that started and a cycle that is due', () => {
 		expect(billingRunRefusalOf({ startsAt: NOVEMBER_25, billingDate: NOVEMBER_26 }, NOVEMBER_26)).toBeNull();
 		expect(billingRunRefusalOf({ startsAt: null, billingDate: null }, NOVEMBER_26)).toBeNull();
+	});
+});
+
+describe('subscriptionDueAt', () => {
+	it('takes an active or trialing subscription at its next billing instant', () => {
+		expect(subscriptionDueAt({ status: SubscriptionStatus.ACTIVE, nextBillingAt: DECEMBER_1 })).toEqual(DECEMBER_1);
+		expect(subscriptionDueAt({ status: SubscriptionStatus.PENDING, nextBillingAt: NOVEMBER_26 })).toEqual(NOVEMBER_26);
+	});
+
+	it('takes a paused subscription when its pause runs out, and an indefinite pause never', () => {
+		expect(
+			subscriptionDueAt({ status: SubscriptionStatus.PAUSED, nextBillingAt: NOVEMBER_25, pausedUntil: DECEMBER_1 })
+		).toEqual(DECEMBER_1);
+		expect(
+			subscriptionDueAt({ status: SubscriptionStatus.PAUSED, nextBillingAt: NOVEMBER_25, pausedUntil: null })
+		).toBeNull();
+	});
+
+	it('reads an instant stored as a string as that instant', () => {
+		const stored = DECEMBER_1.toISOString() as unknown as Date;
+
+		expect(subscriptionDueAt({ status: SubscriptionStatus.ACTIVE, nextBillingAt: stored })).toEqual(DECEMBER_1);
 	});
 });
 
