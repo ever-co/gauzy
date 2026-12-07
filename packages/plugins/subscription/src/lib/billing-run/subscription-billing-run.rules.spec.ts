@@ -184,6 +184,21 @@ describe('failedBillingOutcomeOf', () => {
 	it('names a refusal without a code SUBSCRIPTION_BILL_FAILED', () => {
 		expect(failedBillingOutcomeOf(SUBSCRIPTION, new Error('connection reset')).errorCode).toBe('SUBSCRIPTION_BILL_FAILED');
 	});
+
+	it('reports a thrown value that is not an error instead of throwing again', () => {
+		expect(failedBillingOutcomeOf(SUBSCRIPTION, null)).toMatchObject({
+			errorCode: 'SUBSCRIPTION_BILL_FAILED',
+			message: 'null'
+		});
+		expect(failedBillingOutcomeOf(SUBSCRIPTION, undefined).errorCode).toBe('SUBSCRIPTION_BILL_FAILED');
+		expect(failedBillingOutcomeOf(SUBSCRIPTION, 'CARD_DECLINED: the card was declined.')).toMatchObject({
+			errorCode: 'CARD_DECLINED',
+			message: 'CARD_DECLINED: the card was declined.'
+		});
+		expect(failedBillingOutcomeOf(SUBSCRIPTION, { message: 'CARD_EXPIRED: the card expired.' }).errorCode).toBe(
+			'CARD_EXPIRED'
+		);
+	});
 });
 
 describe('billingRunLimitOf', () => {

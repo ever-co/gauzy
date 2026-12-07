@@ -201,6 +201,21 @@ export function billingRunTallyOf(outcome: ISubscriptionBillingOutcome): Subscri
 }
 
 /**
+ * @param error What a cycle threw.
+ * @returns Its message, or the thrown value written out when it carries none, so a thrown `null` or string cannot
+ * throw again while the failure is reported.
+ */
+function thrownMessageOf(error: unknown): string {
+	const message = (error as { message?: unknown } | null | undefined)?.message;
+
+	if (typeof message === 'string') {
+		return message;
+	}
+
+	return String(error);
+}
+
+/**
  * The outcome of a subscription whose cycle threw. One subscription that cannot be billed must not abandon the run:
  * the failure is reported as that subscription's outcome rather than as the run's.
  *
@@ -209,14 +224,14 @@ export function billingRunTallyOf(outcome: ISubscriptionBillingOutcome): Subscri
  * @returns A failed outcome carrying the refusal's code, or `SUBSCRIPTION_BILL_FAILED` when it states none.
  */
 export function failedBillingOutcomeOf(subscriptionId: ID, error: unknown): ISubscriptionBillingOutcome {
-	const refusal = error as Error;
+	const message = thrownMessageOf(error);
 
 	return {
 		subscriptionId,
 		status: SubscriptionBillingStatus.FAILED,
 		replayed: false,
-		errorCode: ERROR_CODE_PREFIX.exec(refusal.message)?.[1] ?? 'SUBSCRIPTION_BILL_FAILED',
-		message: refusal.message
+		errorCode: ERROR_CODE_PREFIX.exec(message)?.[1] ?? 'SUBSCRIPTION_BILL_FAILED',
+		message
 	};
 }
 
