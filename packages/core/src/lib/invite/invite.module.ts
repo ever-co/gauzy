@@ -24,6 +24,7 @@ import { Invite } from './invite.entity';
 import { InviteResolver } from './invite.resolver';
 import { InviteService } from './invite.service';
 import { InviteBatchService } from './invite-batch.service';
+import { InviteLifecycleService } from './invite-lifecycle.service';
 import { EmailSendModule } from './../email-send/email-send.module';
 import { TypeOrmInviteRepository } from './repository/type-orm-invite.repository';
 import { MikroOrmInviteRepository } from './repository/mikro-orm-invite.repository';
@@ -73,6 +74,7 @@ import { MikroOrmInviteRepository } from './repository/mikro-orm-invite.reposito
 	providers: [
 		InviteService,
 		InviteBatchService,
+		InviteLifecycleService,
 		// The GraphQL view of the same resource.
 		InviteResolver,
 		TypeOrmInviteRepository,
@@ -80,6 +82,6 @@ import { MikroOrmInviteRepository } from './repository/mikro-orm-invite.reposito
 		...CommandHandlers,
 		...QueryHandlers
 	],
-	exports: [InviteService, TypeOrmInviteRepository, MikroOrmInviteRepository, CqrsModule]
+	exports: [InviteService, InviteLifecycleService, TypeOrmInviteRepository, MikroOrmInviteRepository, CqrsModule]
 })
 export class InviteModule {}

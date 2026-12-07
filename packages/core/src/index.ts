@@ -217,6 +217,9 @@ export { InviteBulkCreateCommand } from './lib/invite/commands/invite.bulk.creat
 // invited a user: the administration console's sign-in facts of the users page.
 export { InviteModule } from './lib/invite/invite.module';
 export { InviteService } from './lib/invite/invite.service';
+// The reminder and expiry of pending invitations, run in the background by the administration console.
+export { InviteLifecycleService } from './lib/invite/invite-lifecycle.service';
+export type { IInviteScope } from './lib/invite/invite-lifecycle.service';
 // The commands that create an organization and a team through the platform's own paths (their seeding, their
 // admin memberships), for a package that creates a workspace a person confirmed elsewhere: the Ever ID sign-in
 // plugin's workspace provisioning. `@nestjs/cqrs` dispatches on the constructor, so a copy would reach no handler.
