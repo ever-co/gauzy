@@ -2,10 +2,12 @@ import {
 	AfterViewInit,
 	ChangeDetectorRef,
 	Component,
+	EventEmitter,
 	inject,
 	Input,
 	OnDestroy,
 	OnInit,
+	Output,
 	ChangeDetectionStrategy
 } from '@angular/core';
 import { filter, tap } from 'rxjs/operators';
@@ -13,9 +15,13 @@ import { BehaviorSubject } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { pick } from 'underscore';
+import moment from 'moment';
 import {
+	IEmployee,
 	IGetTimeLogReportInput,
+	IOrganizationProject,
 	IReportDayData,
+	IReportDayTaskRow,
 	ITimeLogFilters,
 	ReportGroupByFilter,
 	ReportGroupFilterEnum
@@ -26,6 +32,23 @@ import { DateRangePickerBuilderService, Store, TimesheetService } from '@gauzy/u
 import { BaseSelectorFilterComponent, TimeZoneService } from '../../timesheet/gauzy-filters';
 import { buildReportExportFileName, ReportExportFormatEnum, ReportExportService } from '../export';
 import { buildDailyReportExportTable, DAILY_REPORT_EXPORT_NAME } from './daily-report-export';
+
+/** A time entry of the grid, with the request its rows answer: what a page needs to open the entry's details. */
+export interface IDailyGridEntryEvent {
+	/** The entry's day, `YYYY-MM-DD` in the zone the report was read in. */
+	date: string;
+	employee: IEmployee | null;
+	project: IOrganizationProject | null;
+	/** The row as the grid shows it. */
+	entry: IReportDayTaskRow;
+	/** The request the rows on screen answer. */
+	request: IGetTimeLogReportInput;
+	/** The first and last day of the report's date range (`YYYY-MM-DD`). */
+	rangeStart: string | null;
+	rangeEnd: string | null;
+	/** The report as the grid holds it, in the grouping `request.groupBy` names. */
+	logs: IReportDayData[];
+}
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -46,6 +69,12 @@ export class DailyGridComponent extends BaseSelectorFilterComponent implements O
 	ReportGroupFilterEnum = ReportGroupFilterEnum;
 
 	@Input() showGroupBy: boolean = true;
+
+	/** Whether each row ends with a button that opens the entry's details (`openDetails`). Off by default. */
+	@Input() showDetails: boolean = false;
+
+	/** A row's details button was pressed. */
+	@Output() openDetails = new EventEmitter<IDailyGridEntryEvent>();
 
 	private readonly reportExportService = inject(ReportExportService);
 
@@ -226,6 +255,27 @@ export class DailyGridComponent extends BaseSelectorFilterComponent implements O
 		this.reportExportService.export(table, {
 			fileName: buildReportExportFileName(reportName, this.request?.startDate, this.request?.endDate),
 			format
+		});
+	}
+
+	/**
+	 * Opens the details of a row: only while the rows on screen answer the latest request, so the page never pairs
+	 * them with filters whose read is still running.
+	 */
+	open(date: string, employee: IEmployee | null, project: IOrganizationProject | null, entry: IReportDayTaskRow): void {
+		if (this.loading || !this.loadedRequest || !entry) {
+			return;
+		}
+		const day = (value: unknown) => (value ? moment(value as Date).format('YYYY-MM-DD') : null);
+		this.openDetails.emit({
+			date,
+			employee: employee ?? null,
+			project: project ?? null,
+			entry,
+			request: this.loadedRequest,
+			rangeStart: day(this.request?.startDate),
+			rangeEnd: day(this.request?.endDate),
+			logs: this.dailyLogs
 		});
 	}
 
