@@ -140,7 +140,7 @@ export class DateRangePickerComponent extends TranslationBaseComponent implement
 			// Default to locale's first day of the week if value is null or undefined
 			this._firstDayOfWeek = moment.localeData().firstDayOfWeek();
 		}
-		this.locale.firstDay = this._firstDayOfWeek;
+		this.locale.firstDay = this.translateService.getCurrentLang()?.split('-')[0] === 'fa' ? 6 : this._firstDayOfWeek;
 	}
 	get firstDayOfWeek(): number {
 		return this._firstDayOfWeek;
@@ -261,7 +261,33 @@ export class DateRangePickerComponent extends TranslationBaseComponent implement
 		super(translateService);
 	}
 
+	private updateLocale(language: string): void {
+		const languageCode = (language || 'en').split('-')[0].toLowerCase();
+		const isPersian = languageCode === 'fa';
+		const isRtl = ['fa', 'ar', 'he'].includes(languageCode);
+		const format = isPersian ? 'YYYY/MM/DD' : this.locale.format || 'DD.MM.YYYY';
+
+		this.locale = {
+			...this.locale,
+			direction: isRtl ? 'rtl' : 'ltr',
+			format,
+			displayFormat: format,
+			separator: isPersian ? ' تا ' : ' - ',
+			applyLabel: isPersian ? 'اعمال' : 'Apply',
+			cancelLabel: isPersian ? 'انصراف' : 'Cancel',
+			clearLabel: isPersian ? 'پاک کردن' : 'Clear',
+			customRangeLabel: isPersian ? 'بازه سفارشی' : 'Custom range',
+			weekLabel: isPersian ? 'هفته' : 'W',
+			firstDay: isPersian ? 6 : this._firstDayOfWeek
+		};
+	}
+
 	ngOnInit(): void {
+		this.updateLocale(this.translateService.getCurrentLang() ?? 'en');
+		this.translateService.onLangChange
+			.pipe(tap(({ lang }) => this.updateLocale(lang)), untilDestroyed(this))
+			.subscribe();
+
 		const storeOrganization$ = this._store.selectedOrganization$;
 		const storeDatePickerConfig$ = this._dateRangePickerBuilderService.datePickerConfig$;
 		// This pipeline consumes ONLY `unit_of_time` from the query string. The raw
