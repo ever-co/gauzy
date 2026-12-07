@@ -27,13 +27,16 @@ function distinct<T>(values: readonly (T | null | undefined)[]): T[] {
 }
 
 /** What a batch of occurrences adds to its group. */
-function incrementOf(written: readonly IAdminErrorOccurrenceDraft[], newTenants: number): IAdminErrorGroupIncrement {
+function incrementOf(
+	written: readonly IAdminErrorOccurrenceDraft[],
+	tenantsCounted: number
+): IAdminErrorGroupIncrement {
 	const times = written.map(timeOf);
 	return {
 		count: written.length,
 		firstSeenAt: new Date(Math.min(...times)),
 		lastSeenAt: new Date(Math.max(...times)),
-		newTenants,
+		tenantsCounted,
 		releases: distinct(written.map((draft) => draft.occurrence.release))
 	};
 }
@@ -47,7 +50,8 @@ function ownIdOf(draft: IAdminErrorOccurrenceDraft): ID | null {
  * Writes the occurrences the flush takes from the buffer, and keeps their groups' counts.
  *
  * Per group: the group is read, or created on its first occurrence; the occurrences are inserted; then their count,
- * first and last seen, new tenants and releases are added to the group. An occurrence of a failed run or a dead letter
+ * first and last seen and releases are added to the group, and its tenants are counted again when the batch reached a
+ * new one. An occurrence of a failed run or a dead letter
  * carries the id its source gives it, so one another process or an earlier pass stored is skipped and counted once.
  *
  * A group that cannot be written does not hold the others: its occurrences are left out, and the error names it once
@@ -85,12 +89,13 @@ export class AdminErrorLogWriter {
 		if (fresh.length === 0) {
 			return;
 		}
-		const newTenants = await this.countNewTenants(group, fresh);
+		const reachesNewTenant = await this.reachesNewTenant(group, fresh);
 		const written = await this.insert(group.id, fresh);
 		if (written.length === 0) {
 			return;
 		}
-		await this.groups.addOccurrences(group, incrementOf(written, newTenants));
+		const tenantsCounted = await this.tenantsCountedAfter(group.id, reachesNewTenant);
+		await this.groups.addOccurrences(group, incrementOf(written, tenantsCounted));
 	}
 
 	/** The drafts whose source id no stored occurrence has. */
@@ -102,20 +107,34 @@ export class AdminErrorLogWriter {
 		});
 	}
 
-	/** How many tenants of the batch the group reaches for the first time. */
-	private async countNewTenants(group: AdminErrorGroup, batch: IAdminErrorOccurrenceDraft[]): Promise<number> {
+	/** Whether the batch has a tenant with no occurrence of the group yet. */
+	private async reachesNewTenant(group: AdminErrorGroup, batch: IAdminErrorOccurrenceDraft[]): Promise<boolean> {
 		const tenantIds = distinct(batch.map((draft) => draft.occurrence.tenantId));
-		if (Number(group.count) === 0) {
-			return tenantIds.length;
+		if (tenantIds.length === 0) {
+			return false;
 		}
-		let newTenants = 0;
+		if (Number(group.count) === 0) {
+			return true;
+		}
 		for (const tenantId of tenantIds) {
 			const seen = await this.occurrences.tenantHasOccurrence(group.id, tenantId);
 			if (!seen) {
-				newTenants += 1;
+				return true;
 			}
 		}
-		return newTenants;
+		return false;
+	}
+
+	/**
+	 * The group's tenants, counted once the batch is stored, when the batch reached a new one; 0 otherwise. Counting
+	 * after the insert rather than adding the batch's new tenants keeps a tenant that two processes reach at once from
+	 * being counted twice.
+	 */
+	private async tenantsCountedAfter(groupId: ID, reachesNewTenant: boolean): Promise<number> {
+		if (!reachesNewTenant) {
+			return 0;
+		}
+		return this.occurrences.countTenants(groupId);
 	}
 
 	/**

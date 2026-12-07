@@ -18,8 +18,12 @@ export interface IAdminErrorGroupIncrement {
 	readonly count: number;
 	readonly firstSeenAt: Date;
 	readonly lastSeenAt: Date;
-	/** The tenants of the batch that had no occurrence of the group before. */
-	readonly newTenants: number;
+	/**
+	 * The tenants the group's occurrences reach, counted once the batch was stored, or 0 when the batch reached no
+	 * tenant for the first time. The group keeps the higher of this and its own figure: of two processes that reach new
+	 * tenants at once, the one that counts last sees both.
+	 */
+	readonly tenantsCounted: number;
 	readonly releases: readonly string[];
 }
 
@@ -53,7 +57,7 @@ function countsAfter(group: AdminErrorGroup, added: IAdminErrorGroupIncrement) {
 		count: Number(group.count) + added.count,
 		firstSeenAt: earlierOf(new Date(group.firstSeenAt), added.firstSeenAt),
 		lastSeenAt: laterOf(new Date(group.lastSeenAt), added.lastSeenAt),
-		tenantsAffected: group.tenantsAffected + added.newTenants,
+		tenantsAffected: Math.max(Number(group.tenantsAffected), added.tenantsCounted),
 		releases: releasesAfter(group.releases, added.releases)
 	};
 }

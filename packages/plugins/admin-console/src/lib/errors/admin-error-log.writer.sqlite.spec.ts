@@ -155,6 +155,22 @@ function failedRun(occurrenceId = RUN_OCCURRENCE, runId = FAILED_RUN): IAdminErr
 	};
 }
 
+/** Holds each caller until the given number of callers arrived. */
+function barrierOf(parties: number): () => Promise<void> {
+	let arrived = 0;
+	let releaseAll: () => void = () => undefined;
+	const allArrived = new Promise<void>((resolve) => {
+		releaseAll = resolve;
+	});
+	return async () => {
+		arrived += 1;
+		if (arrived === parties) {
+			releaseAll();
+		}
+		await allArrived;
+	};
+}
+
 describe('AdminErrorLogWriter on the error tables', () => {
 	let dbPath: string;
 	let nodeA: DataSource;
@@ -175,11 +191,23 @@ describe('AdminErrorLogWriter on the error tables', () => {
 	const occurrencesOn = (dataSource: DataSource) =>
 		new AdminErrorOccurrenceService(dataSource.getRepository(OCCURRENCES) as never, {} as never);
 
-	const writerOn = (dataSource: DataSource) =>
+	const writerOn = (dataSource: DataSource, occurrences = occurrencesOn(dataSource)) =>
 		new AdminErrorLogWriter(
 			new AdminErrorGroupService(dataSource.getRepository(GROUPS) as never, {} as never),
-			occurrencesOn(dataSource)
+			occurrences
 		);
+
+	/** A writer that, once it checked whether a tenant was reached, waits for the others to check too. */
+	const writerCheckingWith = (dataSource: DataSource, checkedTogether: () => Promise<void>) => {
+		const occurrences = occurrencesOn(dataSource);
+		const tenantHasOccurrence = occurrences.tenantHasOccurrence.bind(occurrences);
+		jest.spyOn(occurrences, 'tenantHasOccurrence').mockImplementation(async (groupId, tenantId) => {
+			const seen = await tenantHasOccurrence(groupId, tenantId);
+			await checkedTogether();
+			return seen;
+		});
+		return writerOn(dataSource, occurrences);
+	};
 
 	const groupOf = async (fingerprint: string) => {
 		const [group] = await nodeA.getRepository(GROUPS).find({ where: { fingerprint } });
@@ -293,6 +321,24 @@ describe('AdminErrorLogWriter on the error tables', () => {
 				releases: ['98.4.0', '98.3.2']
 			})
 		);
+	});
+
+	it('counts a tenant once when two processes reach it at the same moment', async () => {
+		await writerOn(nodeA).write([httpError(SENDING_FAILED, { occurredAt: at('09:05') })]);
+		const checkedTogether = barrierOf(2);
+		const globexError = () =>
+			httpError(SENDING_FAILED, {
+				occurredAt: at('09:10'),
+				tenantId: GLOBEX,
+				organizationId: GLOBEX_ORGANIZATION
+			});
+
+		await Promise.all([
+			writerCheckingWith(nodeA, checkedTogether).write([globexError()]),
+			writerCheckingWith(nodeA, checkedTogether).write([globexError()])
+		]);
+
+		expect(await groupOf(SENDING_FAILED)).toEqual(expect.objectContaining({ count: 3, tenantsAffected: 2 }));
 	});
 
 	it('writes a failed run once, whatever the number of passes that read it', async () => {

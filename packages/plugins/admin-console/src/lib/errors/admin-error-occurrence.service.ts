@@ -38,6 +38,16 @@ export class AdminErrorOccurrenceService extends CrudService<AdminErrorOccurrenc
 		return found.length > 0;
 	}
 
+	/** How many tenants have an occurrence of the group. TypeORM is initialised under both ORMs, so this reads through it. */
+	async countTenants(groupId: ID): Promise<number> {
+		const row = await this.typeOrmAdminErrorOccurrenceRepository
+			.createQueryBuilder('occurrence')
+			.select('COUNT(DISTINCT occurrence.tenantId)', 'tenants')
+			.where('occurrence.groupId = :groupId', { groupId })
+			.getRawOne<{ tenants: number | string }>();
+		return Number(row?.tenants ?? 0);
+	}
+
 	/**
 	 * Inserts the occurrence under its own id unless one is stored under it, so that two processes writing the same
 	 * failure count it once: the second insert is refused by the key, and its caller is told it wrote nothing.
