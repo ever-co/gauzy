@@ -1049,7 +1049,10 @@
     "RECURRING_EXPENSES": "هزینه‌های تکرارشونده"
   },
   "INCOME_PAGE": {
-    "INCOME": "درآمد"
+    "INCOME": "درآمد",
+    "BONUS_HELP": "در صورت تعیین این گزینه، کارمزد درصدی شرکت از درآمد پاداش کسر نخواهد شد",
+    "BONUS_TOOLTIP": "این مبلغ یک پاداش مستقیم است",
+    "EMPLOYEES_GENERATE_INCOME": "کارمندانی که درآمد ایجاد می‌کنند"
   },
   "EXPENSES_PAGE": {
     "EXPENSES": "هزینه‌ها",
@@ -1600,7 +1603,11 @@
     "APPROVAL_POLICY_NAME": "نام",
     "APPROVAL_POLICY_TYPE": "نوع",
     "APPROVAL_POLICY_DESCRIPTION": "توضیحات",
-    "TIME_OFF": "مرخصی"
+    "TIME_OFF": "مرخصی",
+    "EDIT_APPROVAL_POLICY": "ویرایش سیاست تأیید",
+    "ADD_APPROVAL_POLICY": "افزودن سیاست تأیید",
+    "BUSINESS_TRIP": "سفر کاری",
+    "EQUIPMENT_SHARING": "اشتراک‌گذاری تجهیزات"
   },
   "TIME_OFF_PAGE": {
     "REQUEST": "درخواست",
@@ -1849,7 +1856,9 @@
     "HELP": "راهنما",
     "TIMER": "شروع زمان‌سنج",
     "TIME_LOG": "ثبت زمان",
-    "FAQ": "سؤالات متداول"
+    "FAQ": "سؤالات متداول",
+    "CONTRACT": "قرارداد",
+    "CHAT": "گفت‌وگوی پشتیبانی"
   },
   "QUICK_ACTIONS_MENU": {
     "DOCUMENTS": {
@@ -1989,7 +1998,11 @@
     "STATUS": "وضعیت",
     "OVERDUE": "سررسیدگذشته",
     "PROJECT": "پروژه",
-    "TAGS": "برچسب‌ها"
+    "TAGS": "برچسب‌ها",
+    "PAYMENT_DATE": "تاریخ پرداخت",
+    "RECORDED_BY": "ثبت‌شده توسط",
+    "ON_TIME": "به‌موقع",
+    "PAYMENT_METHOD": "روش پرداخت"
   },
   "HEADER": {
     "SELECT_EMPLOYEE": "کارمند",
@@ -1997,7 +2010,15 @@
     "SELECT_AN_ORGANIZATION": "سازمان",
     "SELECT_PROJECT": "پروژه",
     "SELECT_TEAM": "تیم",
-    "EVER_APPS": "برنامه‌ها"
+    "EVER_APPS": "برنامه‌ها",
+    "AI_CHAT": "گفت‌وگوی هوشمند Ever",
+    "COLLAPSE_SIDEBAR": "جمع کردن نوار کناری",
+    "EXPAND_SIDEBAR": "باز کردن نوار کناری",
+    "SWITCH_EVER_APP": "رفتن به برنامه دیگر Ever",
+    "WORKSPACE": "فضای کاری",
+    "SWITCH_WORKSPACE": "تغییر فضای کاری",
+    "SWITCH_TO_DARK_THEME": "تغییر به پوسته تیره",
+    "SWITCH_TO_LIGHT_THEME": "تغییر به پوسته روشن"
   },
   "APP_LAUNCHER": {
     "ADD": "افزودن",
@@ -2273,7 +2294,10 @@
     "ACTIVE": "فعال",
     "EMPLOYEE": "کارمند",
     "YES": "بله",
-    "NO": "خیر"
+    "NO": "خیر",
+    "MANAGE_EVENT_TYPE": "مدیریت نوع رویداد",
+    "EVENT_NAME": "نام نوع رویداد",
+    "DURATION_UNIT": "{{ unit }}"
   },
   "EMAIL_TEMPLATES_PAGE": {
     "SAVE": "ذخیره",
@@ -2311,7 +2335,10 @@
     "ERRORS": {}
   },
   "DIALOG": {
-    "CONFIRM": "تأیید"
+    "CONFIRM": "تأیید",
+    "ALERT": "هشدار",
+    "DELETE_CONFIRM": "تأیید حذف",
+    "QUICK_ACTIONS": "اقدام‌های سریع"
   },
   "SETTINGS_FILE_STORAGE": {
     "SUMMARY": {
@@ -2594,7 +2621,25 @@
     "HELP": "راهنما",
     "PROFILE": "نمایه",
     "ACCOUNT": "حساب",
-    "PREFERENCES": "ترجیحات"
+    "PREFERENCES": "ترجیحات",
+    "AVAILABLE": "در دسترس",
+    "UNAVAILABLE": "در دسترس نیست",
+    "PAUSE_NOTIFICATIONS": "توقف موقت اعلان‌ها",
+    "FOR_1_HOUR": "برای ۱ ساعت",
+    "FOR_2_HOURS": "برای ۲ ساعت",
+    "UNTIL_TOMORROW": "تا فردا",
+    "CUSTOM": "سفارشی",
+    "SET_AS_NOTIFICATION_SCHEDULE": "تنظیم برنامه اعلان‌ها",
+    "SET_YOURSELF_AS_AWAY": "وضعیت خود را <strong>دور از دسترس</strong> تنظیم کنید 😴",
+    "SET_YOURSELF_AS_ACTIVE": "وضعیت خود را <strong>فعال</strong> تنظیم کنید",
+    "HOTKEYS": "کلیدهای میانبر",
+    "SIGN_OUT": "خروج از حساب",
+    "DOWNLOAD_APPS": "دریافت برنامه‌ها",
+    "DOWNLOAD_MACOS": "دریافت نسخه macOS",
+    "DOWNLOAD_WINDOWS": "دریافت نسخه Windows",
+    "DOWNLOAD_LINUX": "دریافت نسخه Linux",
+    "DOWNLOAD_MOBILE": "دریافت برنامه موبایل",
+    "DOWNLOAD_BROWSER_EXTENSION": "دریافت افزونه مرورگر"
   },
   "WORKSPACES": {
     "SIGN_IN_LINK": "ورود",
@@ -2996,9 +3041,16 @@
   },
   "LANGUAGE_LEVELS": {},
   "SPRINTS_PAGE": {
-    "SPRINT": "اسپرینت"
+    "SPRINT": "اسپرینت",
+    "SPRINT_ADDED": "اسپرینت افزوده شد",
+    "SPRINT_UPDATED": "اسپرینت به‌روزرسانی شد",
+    "SPRINT_DELETED": "اسپرینت حذف شد",
+    "ADD_SPRINT_NAME": "نام اسپرینت را وارد کنید"
   },
-  "HEADER_TITLE": {},
+  "HEADER_TITLE": {
+    "FOR": "برای",
+    "FROM": "از"
+  },
   "RECORD_VIEW_PAGE": {},
   "PAGE_NOT_FOUND": {
     "404_PAGE_NOT_FOUND": "صفحه پیدا نشد",
@@ -3089,7 +3141,18 @@
   "FOOTER": {
     "PRIVACY_POLICY": "سیاست حفظ حریم خصوصی",
     "VERSION": "نسخه",
-    "WEB": "وب"
+    "WEB": "وب",
+    "BY": "توسط",
+    "RIGHTS_RESERVED": "تمامی حقوق محفوظ است.",
+    "PRESENT": "اکنون",
+    "LEGAL": "اسناد حقوقی",
+    "TERMS_OF_SERVICE": "شرایط استفاده از خدمات",
+    "COOKIE_POLICY": "سیاست کوکی‌ها",
+    "DPIA_SUPPORT_PACK": "بسته پشتیبانی ارزیابی اثرات حفاظت از داده",
+    "VERSION_HINT": "نسخه انتشار — مشاهده در GitHub",
+    "COMMIT": "نسخه ثبت‌شده",
+    "COMMIT_HINT": "نسخه مستقرشده — مشاهده در GitHub",
+    "API": "رابط برنامه‌نویسی"
   },
   "NOTES": {
     "INCOME": {},
@@ -3133,17 +3196,30 @@
     "ENTER_POSITIVE_NUMBER": "لطفاً یک عدد مثبت وارد کنید!"
   },
   "SCHEDULE": {
-    "SELECT_EMPLOYEE": "لطفاً کارمند را از منوی بالا انتخاب کنید."
+    "SELECT_EMPLOYEE": "لطفاً کارمند را از منوی بالا انتخاب کنید.",
+    "DATE_SPECIFIC_AVAILABILITY": "زمان‌های در دسترس در تاریخ مشخص",
+    "RECURRING_AVAILABILITY": "زمان‌های در دسترس تکرارشونده",
+    "DATE_SPECIFIC_AVAILABILITY_TOOLTIP": "برای تعیین زمان‌های در دسترس در یک تاریخ مشخص یا ثبت استثنا در برنامه تکرارشونده هفتگی، از این گزینه استفاده کنید. تغییرات فقط در همان تاریخ‌ها جایگزین برنامه هفتگی می‌شوند.",
+    "RECURRING_AVAILABILITY_TOOLTIP": "با این گزینه می‌توانید زمان‌های در دسترس خود را به‌صورت هفتگی تنظیم کنید. برای تغییر زمان در روزهای خاص، باید از گزینه زمان‌های در دسترس در تاریخ مشخص استفاده کنید.",
+    "MONDAY_FRIDAY": "دوشنبه تا جمعه",
+    "SUNDAY_THURSDAY": "یکشنبه تا پنجشنبه"
   },
   "PUBLIC_APPOINTMENTS": {
     "HOST": "میزبان"
   },
-  "PIPELINE_DEAL_EDIT_PAGE": {},
+  "PIPELINE_DEAL_EDIT_PAGE": {
+    "HEADER": "ویرایش معامله | فرایند فروش: «{{ name }}»"
+  },
   "SMS_GATEWAY_PAGE": {},
-  "FEATURE_PAGE": {},
+  "FEATURE_PAGE": {
+    "HEADER": "مدیریت قابلیت‌های «{{ name }}»"
+  },
   "LEGAL": {
     "PRIVACY_POLICY": "سیاست حفظ حریم خصوصی",
-    "TERMS_AND_CONDITIONS": "شرایط و ضوابط"
+    "TERMS_AND_CONDITIONS": "شرایط و ضوابط",
+    "DPIA_SUPPORT_PACK": "بسته پشتیبانی ارزیابی اثرات حفاظت از داده",
+    "DOCUMENT_VERSION": "نسخه {{ version }}",
+    "DOCUMENT_EFFECTIVE_DATE": "لازم‌الاجرا از {{ date }}"
   },
   "RESET_PASSWORD_PAGE": {
     "LABELS": {
@@ -3173,7 +3249,10 @@
     "WORKSPACE_SETUP": {},
     "BUTTONS": {}
   },
-  "NO_IMAGE": {},
+  "NO_IMAGE": {
+    "ADD_DROP": "افزودن یا رها کردن تصویر",
+    "AVAILABLE": "تصویر در دسترس نیست"
+  },
   "SERVER_DOWN": {},
   "EMAIL_VERIFICATION": {
     "NOTICE": "لطفاً نشانی ایمیل خود را تأیید کنید. پیوند تأیید به {{ email }} ارسال شده است.",
