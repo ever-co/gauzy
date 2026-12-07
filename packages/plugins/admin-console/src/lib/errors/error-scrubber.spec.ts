@@ -66,6 +66,17 @@ describe('maskSecrets', () => {
 		expect(masked).toContain(REDACTED_VALUE);
 	});
 
+	it('reads a long text with no email address in linear time', () => {
+		const text = `failed ${'x'.repeat(100_000)} with no mailbox`;
+
+		const startedAt = performance.now();
+		const masked = maskSecrets(text);
+		const elapsedMs = performance.now() - startedAt;
+
+		expect(masked).toBe(text);
+		expect(elapsedMs).toBeLessThan(1_000);
+	});
+
 	it('keeps an id, a word, a path and a short code', () => {
 		const text = `Invoice ${INVOICE_ID} of order 42 failed in /app/dist/invoice.service.js with ETIMEDOUT`;
 

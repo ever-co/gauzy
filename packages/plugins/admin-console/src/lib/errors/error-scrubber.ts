@@ -34,8 +34,11 @@ const ERROR_TYPE_ENDING = /(?:Error|Exception)$/;
 /** A JSON Web Token, wherever it stands in a text. */
 const JWT = /eyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/g;
 
-/** An email address, wherever it stands in a text. Neither part can match the other's separator, so it scans once. */
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+/**
+ * An email address, wherever it stands in a text. It starts only where a run of its local part's characters starts, so
+ * a long run with no `@` is read once rather than again from each of its characters.
+ */
+const EMAIL = /(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 /** A run of token characters long enough to be a key, a signature or a session id. */
 const TOKEN_CANDIDATE = /[\w+=-]{24,}/g;
