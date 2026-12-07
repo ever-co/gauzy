@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - develop
+      - feature/persian-language-rtl
     paths:
       - '.github/workflows/build-webapp-ghcr.yml'
       - '.deploy/webapp/**'
@@ -51,7 +52,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ghcr.io/alireza-aiden/gauzy-webapp:latest
+            ghcr.io/alireza-aiden/gauzy-webapp:${{ github.ref_name == 'develop' && 'latest' || 'persian-test' }}
             ghcr.io/alireza-aiden/gauzy-webapp:${{ github.sha }}
           cache-from: type=gha,scope=gauzy-webapp
           cache-to: type=gha,mode=max,scope=gauzy-webapp
@@ -65,5 +66,5 @@ jobs:
 
       - name: Build summary
         run: |
-          echo "Image: ghcr.io/alireza-aiden/gauzy-webapp:latest"
+          echo "Image tag: ${{ github.ref_name == 'develop' && 'latest' || 'persian-test' }}"
           echo "Commit: $GITHUB_SHA"
