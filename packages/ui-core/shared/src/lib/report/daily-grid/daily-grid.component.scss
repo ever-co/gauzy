@@ -60,8 +60,20 @@
 // report: just wide enough for the icon. The group and column headers carry an
 // empty one, so their columns keep lining up with the rows.
 .actions-column {
-  @include report-column(40px);
-  justify-content: flex-end;
+  @include report-column(20px);
+  justify-content: center;
+  // Closer to the badge than the 12px between the other columns.
+  @include nb-ltr(margin-left, -8px);
+  @include nb-rtl(margin-right, -8px);
+}
+
+// With the button, Activity keeps just the width of its badge, so the eye
+// sits beside it rather than across a wide empty gap.
+// (Sized by width, not flex-basis, so the stacked narrow layout is untouched.)
+:host(.has-details) .activity-column {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 4rem;
 }
 
 .view-button {
@@ -77,6 +89,48 @@
 
   &:hover {
     color: nb-theme(text-basic-color);
+  }
+}
+
+// The eye shows only on the row under the pointer, or when the keyboard
+// reaches it; on touch screens, which cannot hover, it always shows.
+@media (hover: hover) {
+  .view-button {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .table-row:hover .view-button,
+  .view-button:focus-visible {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-button {
+    transition: none;
+  }
+}
+
+// A project or to-do that opens its own page (`linkItems`): it reads as the
+// plain text it was, and is underlined on hover.
+.item-link {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:hover ::ng-deep .main-header {
+    color: nb-theme(color-primary-default);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid nb-theme(color-primary-default);
+    outline-offset: 2px;
+    border-radius: 2px;
   }
 }
 
