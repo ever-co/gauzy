@@ -1662,7 +1662,8 @@
     "HEADER": "مهارت‌ها"
   },
   "LANGUAGE_PAGE": {
-    "HEADER": "زبان‌ها"
+    "HEADER": "زبان‌ها",
+    "ADD_NEW_LANGUAGE": "افزودن زبان جدید"
   },
   "EQUIPMENT_PAGE": {
     "HEADER": "تجهیزات",
@@ -1872,11 +1873,13 @@
     "PASSWORD": "گذرواژه",
     "SAVE": "ذخیره",
     "VALIDATION": {
-      "EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!"
+      "EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!",
+      "PASSWORDS_DO_NOT_MATCH": "گذرواژه‌ها یکسان نیستند!"
     },
     "FIRST_NAME": "نام",
     "LAST_NAME": "نام خانوادگی",
-    "ERROR": "خطا"
+    "ERROR": "خطا",
+    "REPEAT_PASSWORD": "تکرار گذرواژه"
   },
   "INVITE_PAGE": {
     "INVITATION_EXPIRATION_OPTIONS": {
@@ -2466,19 +2469,38 @@
   "REGISTER_PAGE": {
     "TITLE": "ثبت‌نام",
     "LABELS": {
-      "PASSWORD": "گذرواژه"
+      "PASSWORD": "گذرواژه",
+      "FULL_NAME": "نام کامل:",
+      "EMAIL": "نشانی ایمیل:",
+      "CONFIRM_PASSWORD": "تکرار گذرواژه:"
     },
     "PLACEHOLDERS": {
       "PASSWORD": "گذرواژه",
-      "EMAIL": "نشانی ایمیل"
+      "EMAIL": "نشانی ایمیل",
+      "FULL_NAME": "نام کامل",
+      "CONFIRM_PASSWORD": "گذرواژه را دوباره وارد کنید"
     },
     "VALIDATIONS": {
       "EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!",
       "CHECK_BOX_TEXTS": {
         "TERMS_AND_CONDITIONS": "شرایط و ضوابط",
-        "PRIVACY_POLICY": "سیاست حفظ حریم خصوصی"
-      }
-    }
+        "PRIVACY_POLICY": "سیاست حفظ حریم خصوصی",
+        "AGREE_TO": "موافقم با",
+        "AND": " و "
+      },
+      "FULL_NAME_REQUIRED": "وارد کردن نام کامل الزامی است!",
+      "FULL_NAME_SHOULD_CONTAIN": "نام کامل باید بین {{ minLength }} تا {{ maxLength }} نویسه داشته باشد",
+      "EMAIL_SHOULD_BE_REAL": "لطفاً یک نشانی ایمیل معتبر وارد کنید!",
+      "PASSWORD_NO_SPACE_EDGES": "گذرواژه نباید با فاصله شروع یا تمام شود!",
+      "PASSWORD_REQUIRED": "وارد کردن گذرواژه الزامی است!",
+      "PASSWORD_SHOULD_CONTAIN": "گذرواژه باید بین {{ minLength }} تا {{ maxLength }} نویسه داشته باشد!",
+      "PASSWORD_STRENGTH": "گذرواژه باید دست‌کم شامل یک حرف بزرگ، یک حرف کوچک، یک عدد و یک نویسه ویژه باشد.",
+      "CONFIRM_PASSWORD_REQUIRED": "تأیید گذرواژه الزامی است!",
+      "PASSWORDS_NOT_MATCH": "گذرواژه و تکرار آن یکسان نیستند!",
+      "PASSWORD_MIN_LENGTH": "گذرواژه باید دست‌کم ۴ نویسه داشته باشد!"
+    },
+    "HAVE_AN_ACCOUNT": "از قبل حساب کاربری دارید؟",
+    "CONTINUE_TO_CHECKOUT": "ادامه برای پرداخت"
   },
   "LOGIN_PAGE": {
     "DEMO": {
@@ -2486,12 +2508,54 @@
       "EMPLOYEE_TITLE": "کارمند",
       "CREDENTIALS_TITLE": "اطلاعات ورود",
       "SUPER_ADMIN_TITLE": "مدیر ارشد",
-      "LABELS": {}
+      "LABELS": {
+        "EMAIL": "ایمیل: ",
+        "PASSWORD": "گذرواژه: "
+      },
+      "TITLE": "ورود خودکار به حساب‌های نمایشی",
+      "SUB_TITLE": "لطفاً نوع حساب را در ادامه انتخاب کنید.",
+      "DEMO_TITLE": "نسخه نمایشی"
     },
-    "LOGIN_MAGIC": {},
-    "LABELS": {},
-    "PLACEHOLDERS": {},
-    "VALIDATION": {}
+    "LOGIN_MAGIC": {
+      "TITLE": "ورود با کد یک‌بارمصرف",
+      "DESCRIPTION_TITLE": "یک کد یک‌بارمصرف برای ورود بدون گذرواژه به ایمیل شما ارسال می‌کنیم. همچنین می‌توانید از طریق ",
+      "OR_SIGN_IN_WITH_PASSWORD": "گذرواژه وارد شوید.",
+      "RESEND_CODE_TITLE": "ارسال دوباره کد",
+      "SUCCESS_SENT_CODE_TITLE": "یک کد ۶ رقمی به این نشانی ارسال شد: ",
+      "SUCCESS_SENT_CODE_SUB_TITLE": "اعتبار کد به‌زودی تمام می‌شود؛ لطفاً هرچه زودتر آن را وارد کنید.",
+      "REQUEST_NEW_CODE_TITLE": "درخواست کد جدید تا {{ countdown }} ثانیه دیگر"
+    },
+    "LABELS": {
+      "EMAIL": "نشانی ایمیل:",
+      "PASSWORD": "گذرواژه:",
+      "CODE": "کد:"
+    },
+    "PLACEHOLDERS": {
+      "EMAIL": "نشانی ایمیل خود را وارد کنید...",
+      "PASSWORD": "گذرواژه را وارد کنید...",
+      "CODE": "کد یک‌بارمصرف را وارد کنید..."
+    },
+    "VALIDATION": {
+      "EMAIL_REQUIRED": "وارد کردن نشانی ایمیل الزامی است!",
+      "CODE_REQUIRED": "برای ورود، وارد کردن کد الزامی است.",
+      "EMAIL_REAL_REQUIRED": "لطفاً یک نشانی ایمیل معتبر وارد کنید!",
+      "PASSWORD_REQUIRED": "وارد کردن گذرواژه الزامی است!",
+      "PASSWORD_SHOULD_CONTAIN": "گذرواژه باید بین {{ minLength }} تا {{ maxLength }} نویسه داشته باشد!",
+      "PASSWORD_STRENGTH": "گذرواژه باید دست‌کم شامل یک حرف بزرگ، یک حرف کوچک، یک عدد و یک نویسه ویژه باشد.",
+      "PASSWORD_NO_SPACE_EDGES": "گذرواژه نباید با فاصله شروع یا تمام شود.",
+      "CODE_REQUIRED_LENGTH": "کد باید {{ requiredLength }} نویسه داشته باشد."
+    },
+    "TITLE": "ورود",
+    "SUB_TITLE": "سلام! با ایمیل خود وارد شوید.",
+    "REMEMBER_ME_TITLE": "مرا به خاطر بسپار",
+    "DO_NOT_HAVE_ACCOUNT_TITLE": "حساب کاربری ندارید؟",
+    "FORGOT_PASSWORD_TITLE": "گذرواژه را فراموش کرده‌اید؟",
+    "OR_SIGN_IN_WITH": "یا ورود با",
+    "SIGN_IN_WITH_EVER_ID": "ورود با Ever ID",
+    "LOGIN_WITH_EVER_ID": "ورود با {{ everId }}",
+    "SIGN_IN_WITH_KEYCLOAK": "ورود با Keycloak",
+    "SIGN_IN_WITH_SSO": "ورود با {{ name }}",
+    "FORGOT_EMAIL_TITLE": "ایمیل را فراموش کرده‌اید؟"
   },
   "DELETE_ACCOUNT_PAGE": {
     "CONFIRM": {
@@ -2507,14 +2571,23 @@
   },
   "FORGOT_PASSWORD_PAGE": {
     "VALIDATION": {
-      "EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!"
+      "EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!",
+      "EMAIL_REAL_REQUIRED": "لطفاً یک نشانی ایمیل معتبر وارد کنید!"
     },
     "FAQ_TITLE": "سؤالات متداول",
     "FAQ_LEARN_MORE": "اطلاعات بیشتر",
-    "LABELS": {},
+    "LABELS": {
+      "EMAIL": "نشانی ایمیل خود را وارد کنید:"
+    },
     "PLACEHOLDERS": {
       "EMAIL": "نشانی ایمیل"
-    }
+    },
+    "TITLE": "بازیابی گذرواژه",
+    "SUB_TITLE": "نشانی ایمیل خود را وارد کنید تا پیوند بازنشانی گذرواژه برایتان ارسال شود",
+    "ALERT_TITLE": "توجه!",
+    "ALERT_SUCCESS_TITLE": "انجام شد!",
+    "REQUEST_PASSWORD_TEXT": "درخواست گذرواژه",
+    "BACK_TO_LOGIN": "بازگشت به ورود"
   },
   "USER_MENU": {
     "STATUS": "وضعیت",
@@ -2927,7 +3000,12 @@
   },
   "HEADER_TITLE": {},
   "RECORD_VIEW_PAGE": {},
-  "PAGE_NOT_FOUND": {},
+  "PAGE_NOT_FOUND": {
+    "404_PAGE_NOT_FOUND": "صفحه پیدا نشد",
+    "TAKE_ME_HOME": "بازگشت به صفحه اصلی",
+    "THE_PAGE_YOU_WERE_LOOKING_FOR_DOES_NOT_EXIST": "صفحه‌ای که به دنبال آن هستید وجود ندارد",
+    "REDIRECT_TO_HOME": "به‌زودی به صفحه اصلی هدایت می‌شوید"
+  },
   "SETTINGS_FEATURES_DESCRIPTION": {
     "INVOICE": {},
     "INCOME": {},
@@ -3050,7 +3128,10 @@
     "AVAILABILITY_SLOTS": {}
   },
   "ONBOARDING": {},
-  "VALIDATION": {},
+  "VALIDATION": {
+    "FIELD_REQUIRED": "تکمیل این فیلد الزامی است!",
+    "ENTER_POSITIVE_NUMBER": "لطفاً یک عدد مثبت وارد کنید!"
+  },
   "SCHEDULE": {
     "SELECT_EMPLOYEE": "لطفاً کارمند را از منوی بالا انتخاب کنید."
   },
@@ -3065,11 +3146,28 @@
     "TERMS_AND_CONDITIONS": "شرایط و ضوابط"
   },
   "RESET_PASSWORD_PAGE": {
-    "LABELS": {},
-    "PLACEHOLDERS": {},
-    "VALIDATION": {}
+    "LABELS": {
+      "NEW_PASSWORD": "گذرواژه جدید:",
+      "CONFIRM_PASSWORD": "تکرار گذرواژه:",
+      "BACK_TO": "بازگشت به"
+    },
+    "PLACEHOLDERS": {
+      "NEW_PASSWORD": "گذرواژه جدید",
+      "CONFIRM_PASSWORD": "تکرار گذرواژه"
+    },
+    "VALIDATION": {
+      "NEW_PASSWORD_REQUIRED": "وارد کردن گذرواژه جدید الزامی است!",
+      "CONFIRM_PASSWORD_REQUIRED": "تأیید گذرواژه الزامی است!",
+      "PASSWORDS_NOT_MATCH": "گذرواژه و تکرار آن یکسان نیستند!",
+      "PASSWORD_SHOULD_CONTAIN": "گذرواژه جدید باید بین {{ minLength }} تا {{ maxLength }} نویسه داشته باشد!",
+      "PASSWORD_STRENGTH": "گذرواژه باید دست‌کم شامل یک حرف بزرگ، یک حرف کوچک، یک عدد و یک نویسه ویژه باشد."
+    },
+    "TITLE": "تغییر گذرواژه",
+    "SUB_TITLE": "لطفاً یک گذرواژه جدید تعیین کنید"
   },
-  "PAGINATION": {},
+  "PAGINATION": {
+    "ITEMS": "مورد"
+  },
   "WORKSPACE_CREATE": {
     "ACCOUNT_CREATION": {},
     "WORKSPACE_SETUP": {},
@@ -3077,6 +3175,19 @@
   },
   "NO_IMAGE": {},
   "SERVER_DOWN": {},
-  "EMAIL_VERIFICATION": {},
+  "EMAIL_VERIFICATION": {
+    "NOTICE": "لطفاً نشانی ایمیل خود را تأیید کنید. پیوند تأیید به {{ email }} ارسال شده است.",
+    "NOTICE_NOT_SENT": "نشانی ایمیل {{ email }} هنوز تأیید نشده است. برای تأیید، پیوند را برای خود ارسال کنید.",
+    "SEND": "ارسال ایمیل تأیید",
+    "RESEND": "ارسال دوباره ایمیل",
+    "SENDING": "در حال ارسال…",
+    "SENT": "پیوند تأیید به‌زودی به {{ email }} می‌رسد.",
+    "RESEND_FAILED": "در حال حاضر امکان ارسال ایمیل وجود ندارد. چند دقیقه دیگر دوباره تلاش کنید.",
+    "TOO_MANY_REQUESTS": "درخواست‌ها بیش از حد مجاز است. یک دقیقه صبر کنید و دوباره تلاش کنید.",
+    "DISMISS": "بستن",
+    "GO_TO_DASHBOARD": "رفتن به پیشخوان",
+    "GO_TO_LOGIN": "رفتن به صفحه ورود",
+    "CONNECTION_ERROR": "برای تأیید ایمیل، ارتباط با سرور برقرار نشد. اتصال خود را بررسی کنید و پیوند را دوباره باز کنید."
+  },
   "COMMENT_REACTIONS": {}
 }
