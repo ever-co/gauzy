@@ -241,7 +241,10 @@
 												}
 											</span>
 											@if (log.description) {
-												<span class="agenda-note" [title]="log.description">{{ log.description }}</span>
+												<span class="agenda-note" [title]="log.description">
+													<span class="agenda-note-label">{{ 'REPORT_PAGE.NOTE' | translate }}</span>
+													<span class="agenda-note-text">{{ log.description }}</span>
+												</span>
 											}
 										</span>
 										<span class="agenda-duration">{{ log.duration | durationFormat }}</span>
