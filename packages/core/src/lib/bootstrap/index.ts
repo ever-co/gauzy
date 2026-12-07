@@ -196,9 +196,6 @@ export async function bootstrap(pluginConfig?: Partial<ApplicationPluginConfig>)
 	})) {
 		console.warn(`[GraphQL] ${warning}`);
 	}
-	// Right after the parsers, before any route reads the body: a key the validation pipe would drop without a word
-	// (`toString`, `constructor`, `__proto__` ...) is refused with a 400 naming it (see ./reserved-data-keys.ts).
-	app.use(refuseReservedDataKeys());
 
 	// Enable CORS with specific settings
 	// In production, ALLOWED_ORIGINS should be set to a comma-separated list of trusted origins.
@@ -309,6 +306,11 @@ export async function bootstrap(pluginConfig?: Partial<ApplicationPluginConfig>)
     		crossOriginEmbedderPolicy: isProduction // strict in production, relaxed in dev/stage for Electron/desktop
 		})
 	);
+
+	// After CORS and helmet, so a browser can read the refusal, and before any route reads the body: a key the
+	// validation pipe would drop without a word (`toString`, `constructor`, `__proto__` ...) is refused with a 400
+	// naming it (see ./reserved-data-keys.ts).
+	app.use(refuseReservedDataKeys());
 
 	// Compress responses (gzip / Brotli, negotiated per request). Nothing did until now — the API's JSON bodies
 	// crossed the network as they were (`/role-permissions/me` ~164 KB). See ./response-compression.ts.

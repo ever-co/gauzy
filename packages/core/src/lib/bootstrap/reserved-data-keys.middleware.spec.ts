@@ -1,10 +1,15 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import * as request from 'supertest';
 import { ApiExceptionFilter, DatabaseErrorFilter } from '../core/errors';
 import { installBodyParsers } from './body-parsers';
 import { RESERVED_KEY_CHECK_EXEMPT_ROUTES, refuseReservedDataKeys } from './reserved-data-keys.middleware';
+
+/** A browser origin the application allows. */
+const ALLOWED_ORIGIN = 'https://app.example.com';
 
 /** One path of each route the check leaves alone, as a sender reaches it. */
 const EXEMPT_PATHS = [
@@ -53,9 +58,9 @@ class EchoController {
 }
 
 /**
- * The step in front of every route that refuses a key the API cannot keep. A real application, with the body parsers
- * and the two error filters mounted as bootstrap mounts them, so the refusal is asserted in the error envelope every
- * client reads.
+ * The step in front of every route that refuses a key the API cannot keep. A real application, with the body parsers,
+ * CORS and the two error filters mounted as bootstrap mounts them, so the refusal is asserted in the error envelope
+ * every client reads.
  */
 describe('refuseReservedDataKeys', () => {
 	let app: NestExpressApplication;
@@ -65,6 +70,7 @@ describe('refuseReservedDataKeys', () => {
 		app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
 		app.set('query parser', 'extended');
 		installBodyParsers(app, { graphqlPath: '/graphql', env: {} });
+		app.enableCors({ origin: [ALLOWED_ORIGIN], credentials: true });
 		app.use(refuseReservedDataKeys());
 		app.useGlobalFilters(new DatabaseErrorFilter(app.getHttpAdapter()));
 		app.useGlobalFilters(new ApiExceptionFilter(app.getHttpAdapter()));
@@ -91,6 +97,16 @@ describe('refuseReservedDataKeys', () => {
 		});
 		expect(response.body.message).toContain('"toString"');
 		expect(response.body.message).toContain('metadata.toString');
+	});
+
+	it('answers the refusal with the CORS headers of an allowed browser origin, so the page can read it', async () => {
+		const response = await postJson('/api/notes', '{ "metadata": { "toString": "x" } }')
+			.set('Origin', ALLOWED_ORIGIN)
+			.expect(400);
+
+		expect(response.headers['access-control-allow-origin']).toBe(ALLOWED_ORIGIN);
+		expect(response.headers['access-control-allow-credentials']).toBe('true');
+		expect(response.body.code).toBe('VALIDATION_RESERVED_KEY');
 	});
 
 	it.each(['toString', 'valueOf', 'hasOwnProperty', 'constructor', 'prototype', '__proto__'])(
@@ -224,5 +240,27 @@ describe('refuseReservedDataKeys', () => {
 		});
 
 		expect(exemptRoutesReached).toEqual(RESERVED_KEY_CHECK_EXEMPT_ROUTES);
+	});
+});
+
+/**
+ * Where bootstrap mounts the step. After the body parsers, so there is a body to read, and after CORS and helmet, so a
+ * browser on an allowed origin can read the 400 instead of a CORS failure.
+ */
+describe('the reserved key check in bootstrap', () => {
+	const source = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+	const mount = 'app.use(refuseReservedDataKeys())';
+	const mountAt = source.indexOf(mount);
+
+	it('is mounted once', () => {
+		expect(mountAt).toBeGreaterThan(-1);
+		expect(source.indexOf(mount, mountAt + mount.length)).toBe(-1);
+	});
+
+	it.each(['installBodyParsers(app', 'app.enableCors(', 'helmet({'])('is mounted after %s', (code) => {
+		const lastAt = source.lastIndexOf(code);
+
+		expect(lastAt).toBeGreaterThan(-1);
+		expect(lastAt).toBeLessThan(mountAt);
 	});
 });
