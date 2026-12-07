@@ -61,6 +61,16 @@ describe('file of invitation addresses', () => {
 		expect(readAddressFile('First name,Mail\nMarie,marie@example.com')).toEqual(['marie@example.com']);
 	});
 
+	it('refuses a quote left open at the end of the file, and reads a quoted cell closed on a later line', () => {
+		expect(() => readAddressFile('"marie@example.com\nleon@example.com')).toThrow(BadRequestException);
+		expect(() => readAddressFile('marie@example.com\n"Leon ""Lee')).toThrow(BadRequestException);
+
+		expect(readAddressFile('"marie@example.com\n"\nleon@example.com')).toEqual([
+			'marie@example.com',
+			'leon@example.com'
+		]);
+	});
+
 	it('refuses a file heavier than the limit', () => {
 		const text = 'a'.repeat(INVITE_ADDRESS_FILE_MAX_BYTES + 1);
 

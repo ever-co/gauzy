@@ -98,6 +98,8 @@ function readPlain(reading: IRowsReading, char: string, next: string): number {
  * rows on line breaks, except inside a cell quoted with double quotes, as in a CSV file.
  *
  * @param text - The text of the file.
+ * @throws BadRequestException when a quote is still open at the end of the file: every row after it would be read as
+ * one cell.
  */
 function rowsOf(text: string): string[][] {
 	const reading: IRowsReading = { rows: [], cells: [], cell: '', isQuoted: false };
@@ -110,6 +112,11 @@ function rowsOf(text: string): string[][] {
 		} else {
 			index += readPlain(reading, char, next);
 		}
+	}
+	if (reading.isQuoted) {
+		throw new BadRequestException(
+			'A quote in the file of addresses is never closed. Close it or remove it, then send the file again.'
+		);
 	}
 	endRow(reading);
 	return reading.rows;
@@ -181,8 +188,8 @@ function addressesOfRow(cells: string[]): string[] {
  * and is skipped; any other row without an address is kept, to be answered as not an address.
  *
  * @param text - The text of the file.
- * @throws BadRequestException when the file weighs more than {@link INVITE_ADDRESS_FILE_MAX_BYTES} or holds more
- * than {@link INVITE_ADDRESS_FILE_MAX_ROWS} addresses.
+ * @throws BadRequestException when the file weighs more than {@link INVITE_ADDRESS_FILE_MAX_BYTES}, holds more
+ * than {@link INVITE_ADDRESS_FILE_MAX_ROWS} addresses, or leaves a quote open at its end.
  */
 export function readAddressFile(text: string): string[] {
 	if (Buffer.byteLength(text, 'utf8') > INVITE_ADDRESS_FILE_MAX_BYTES) {
