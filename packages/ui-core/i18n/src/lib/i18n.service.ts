@@ -4,7 +4,7 @@ import { BehaviorSubject, firstValueFrom, Observable } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { LanguagesEnum, NullableString } from '@gauzy/contracts';
 import { distinctUntilChange, setCalendarForLanguage } from '@gauzy/ui-core/common';
-import { NbLayoutDirectionService } from '@nebular/theme';
+import { NbLayoutDirection, NbLayoutDirectionService } from '@nebular/theme';
 
 /**
  * I18nService provides a wrapper around @ngx-translate's TranslateService
@@ -109,7 +109,7 @@ export class I18nService {
 			const isRtl = ['fa', 'ar', 'he'].includes(lang.split('-')[0].toLowerCase());
 			document.documentElement.setAttribute('lang', lang);
 			document.documentElement.setAttribute('dir', isRtl ? 'rtl' : 'ltr');
-			this._directionService?.setDirection(isRtl ? 'rtl' : 'ltr');
+			this._directionService?.setDirection(isRtl ? NbLayoutDirection.RTL : NbLayoutDirection.LTR);
 		}
 		this._preferredLanguage$.next(lang);
 	}
