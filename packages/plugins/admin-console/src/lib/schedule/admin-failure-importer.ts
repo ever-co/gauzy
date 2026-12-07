@@ -1,0 +1,157 @@
+import { Injectable } from '@nestjs/common';
+import { JobExecutionStatus } from '@gauzy/contracts';
+import { AdminDeadLetterStoreService } from '../dead-letters/admin-dead-letter-store.service';
+import { IAdminErrorOccurrenceDraft } from '../errors/admin-errors.types';
+import { ErrorOccurrenceSink } from '../errors/error-occurrence.sink';
+import { deadLetterDraftOf, failedRunDraftOf } from '../errors/failure-occurrences';
+import { AdminJobLedgerService } from '../jobs/admin-job-ledger.service';
+import { messageOf } from './repeating-pass';
+
+/** How many of a job's latest attempts are read once its run is over: the run and its retries. */
+export const FAILED_ATTEMPTS_READ = 10;
+
+/** How many dead letters a pass reads at most. */
+export const DEAD_LETTERS_PER_PASS = 100;
+
+/** How far back a process's first pass reads the dead letters, so a restart loses none of the day's. */
+export const DEAD_LETTER_LOOKBACK_MS = 24 * 60 * 60_000;
+
+/** A failure, with when it happened. */
+interface ITimedFailure<T> {
+	readonly row: T;
+	readonly id: string;
+	readonly time: number;
+}
+
+/** The instant up to which a source's failures were handed in, and the ones handed in at that very instant. */
+class HandedUntil {
+	private at: number;
+	private idsAt = new Set<string>();
+
+	constructor(start: number) {
+		this.at = start;
+	}
+
+	since(): Date {
+		return new Date(this.at);
+	}
+
+	isNew(id: string, time: number): boolean {
+		if (time > this.at) {
+			return true;
+		}
+		return time === this.at && !this.idsAt.has(id);
+	}
+
+	note(id: string, time: number): void {
+		if (time < this.at) {
+			return;
+		}
+		if (time > this.at) {
+			this.at = time;
+			this.idsAt = new Set();
+		}
+		this.idsAt.add(id);
+	}
+}
+
+function oldestFirst<T>(left: ITimedFailure<T>, right: ITimedFailure<T>): number {
+	return left.time - right.time;
+}
+
+/**
+ * Hands the error log's sink the failures the worker's ledgers record: each failed attempt of a scheduled job, read
+ * once the job's run is over, and each dead letter filed. The occurrence of each takes the row's own id, so a failure
+ * read by two worker nodes, or twice by one, is written once.
+ *
+ * Each source has its own mark, and only what failed past it is read: a job's attempts that failed after this process
+ * started, and the dead letters filed from the day before it started. What it hands in waits in the sink's buffer for
+ * the next flush.
+ */
+@Injectable()
+export class AdminFailureImporter {
+	private readonly startedAt = Date.now();
+	private readonly jobsOver = new Set<string>();
+	private readonly runsHanded = new Map<string, HandedUntil>();
+	private readonly lettersHanded = new HandedUntil(this.startedAt - DEAD_LETTER_LOOKBACK_MS);
+
+	constructor(
+		private readonly ledger: AdminJobLedgerService,
+		private readonly deadLetters: AdminDeadLetterStoreService,
+		private readonly sink: ErrorOccurrenceSink
+	) {}
+
+	/** Notes a job whose run is over, so the next pass reads its failed attempts. */
+	noteRunOver(jobId: string): void {
+		this.jobsOver.add(jobId);
+	}
+
+	/**
+	 * Hands in the failed attempts of the jobs whose run is over, then the dead letters filed since the last pass.
+	 *
+	 * @throws Error when a read fails: a job not read stays noted, and the dead letters are read on the next pass.
+	 */
+	async importFailures(): Promise<void> {
+		await this.importFailedRuns();
+		await this.importDeadLetters();
+	}
+
+	private async importFailedRuns(): Promise<void> {
+		for (const jobId of [...this.jobsOver]) {
+			try {
+				await this.importFailedRunsOf(jobId);
+			} catch (error) {
+				throw new Error(`the failed runs of "${jobId}" were not read: ${messageOf(error)}`);
+			}
+			this.jobsOver.delete(jobId);
+		}
+	}
+
+	private async importFailedRunsOf(jobId: string): Promise<void> {
+		const attempts = await this.ledger.listRecentAttempts(jobId, FAILED_ATTEMPTS_READ);
+		const release = this.sink.currentRelease();
+		const failed = attempts
+			.filter((run) => run.status === JobExecutionStatus.FAILED)
+			.map((run) => ({
+				row: run,
+				id: String(run.id),
+				time: new Date(run.finishedAt ?? run.startedAt).getTime()
+			}));
+		this.handIn(failed, this.runsHandedOf(jobId), (run) => failedRunDraftOf(run, release));
+	}
+
+	private async importDeadLetters(): Promise<void> {
+		const letters = await this.deadLetters.listFailedSince(this.lettersHanded.since(), DEAD_LETTERS_PER_PASS);
+		const release = this.sink.currentRelease();
+		const timed = letters.map((letter) => ({
+			row: letter,
+			id: String(letter.id),
+			time: new Date(letter.failedAt).getTime()
+		}));
+		this.handIn(timed, this.lettersHanded, (letter) => deadLetterDraftOf(letter, release));
+	}
+
+	private runsHandedOf(jobId: string): HandedUntil {
+		const stored = this.runsHanded.get(jobId);
+		if (stored) {
+			return stored;
+		}
+		const handed = new HandedUntil(this.startedAt);
+		this.runsHanded.set(jobId, handed);
+		return handed;
+	}
+
+	/** Hands the sink the failures not handed in yet, oldest first, and moves the source's mark past them. */
+	private handIn<T>(
+		failures: ITimedFailure<T>[],
+		handed: HandedUntil,
+		draftOf: (row: T) => IAdminErrorOccurrenceDraft
+	): void {
+		const fresh = failures.filter((failure) => handed.isNew(failure.id, failure.time));
+		fresh.sort(oldestFirst);
+		for (const failure of fresh) {
+			this.sink.take(() => draftOf(failure.row));
+			handed.note(failure.id, failure.time);
+		}
+	}
+}
