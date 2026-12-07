@@ -34,6 +34,13 @@ describe('InviteDTO address fields', () => {
 		expect(await invalidFieldsOf({ addressFile: 'marie@example.com', reportPerAddress: true })).toEqual([]);
 	});
 
+	it('refuses typed addresses that are not a list, beside a file of addresses too', async () => {
+		expect(await invalidFieldsOf({ emailIds: 'marie@example.com', addressFile: 'leon@example.com' })).toEqual([
+			'emailIds'
+		]);
+		expect(await invalidFieldsOf({ emailIds: null, addressFile: 'leon@example.com' })).toEqual([]);
+	});
+
 	it('refuses a file over the limit, a profile that is not an id and an ask that is not a boolean', async () => {
 		const tooLarge = 'a'.repeat(INVITE_ADDRESS_FILE_MAX_BYTES + 1);
 

@@ -10,11 +10,23 @@ import { IsEnum, ArrayNotEmpty, IsOptional, ValidateIf, IsString, IsBoolean, IsU
 import { TenantOrganizationBaseDTO } from './../../core/dto';
 
 /**
+ * Whether the typed addresses are checked: always without a file of addresses; with one, only when they are given as
+ * something other than a list, so that a file may come with no typed address.
+ *
+ * @param body - The body of the bulk invitation.
+ */
+function checksTypedAddresses(body: InviteDTO): boolean {
+	const hasFile = Boolean(body.addressFile);
+	const typed = body.emailIds ?? [];
+	return !hasFile || !Array.isArray(typed);
+}
+
+/**
  * Invite DTO validation
  */
 export class InviteDTO extends TenantOrganizationBaseDTO {
 	@ApiProperty({ type: () => Array, description: 'May be empty when a file of addresses is sent.' })
-	@ValidateIf((it) => !it.addressFile)
+	@ValidateIf(checksTypedAddresses)
 	@ArrayNotEmpty()
 	readonly emailIds: string[] = [];
 
