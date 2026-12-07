@@ -3,3 +3,51 @@
 :host ::ng-deep  nb-accordion .item-body {
 	padding-bottom: 0 !important;
 }
+
+// The header holds the export action in its top-right corner.
+.report-header {
+	position: relative;
+}
+
+// A quiet text action: small, no fill, not even on hover.
+.export-csv-button[nbButton].appearance-ghost {
+	position: absolute;
+	top: 0.5rem;
+	inset-inline-end: 0.75rem;
+	z-index: 1;
+	gap: 0.25rem;
+	padding: 0.125rem 0.25rem;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1rem;
+	text-transform: none;
+	color: var(--gauzy-text-color-2);
+	background-color: transparent;
+	border-color: transparent;
+
+	nb-icon {
+		width: 12px;
+		height: 12px;
+		margin: 0;
+		font-size: 12px;
+	}
+
+	&:hover,
+	&:focus,
+	&:active {
+		color: var(--gauzy-text-color-1);
+		background-color: transparent;
+		border-color: transparent;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 1px;
+	}
+
+	&[disabled] {
+		color: var(--gauzy-text-color-2);
+		background-color: transparent;
+		opacity: 0.5;
+	}
+}
