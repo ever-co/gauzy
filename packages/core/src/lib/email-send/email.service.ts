@@ -148,6 +148,15 @@ export class EmailService {
 	}
 
 	/**
+	 * Whether an address is of a domain this platform never emails: every email to it is dropped without an error.
+	 *
+	 * @param email - The recipient.
+	 */
+	isOfBlockedDomain(email: string): boolean {
+		return isEmailOfBlockedDomain(email, DISALLOW_EMAIL_SERVER_DOMAIN);
+	}
+
+	/**
 	 *
 	 * @param languageCode
 	 * @param email

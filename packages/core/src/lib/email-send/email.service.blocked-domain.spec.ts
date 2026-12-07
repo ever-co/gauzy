@@ -87,4 +87,13 @@ describe('EmailService - recipients of a blocked domain', () => {
 
 		expect(send).not.toHaveBeenCalled();
 	});
+
+	it.each([
+		['marie@example.com', true],
+		['MARIE@EXAMPLE.COM', true],
+		['Marie <marie@example.com>', true],
+		['marie@example.com.au', false]
+	])('tells a caller whether %s is of a blocked domain', (email, isBlocked) => {
+		expect(service.isOfBlockedDomain(email)).toBe(isBlocked);
+	});
 });
