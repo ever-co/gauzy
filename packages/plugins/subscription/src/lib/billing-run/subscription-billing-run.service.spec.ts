@@ -418,12 +418,12 @@ describe('SubscriptionBillingRunService', () => {
 	describe('named subscriptions (FR-59)', () => {
 		const subscriptions = [
 			subscriptionRow('due-today'),
-			subscriptionRow('starts-in-december', { createdAt: new Date(DECEMBER_1), nextBillingAt: new Date(NOVEMBER_26) }),
+			subscriptionRow('written-after-the-run', { createdAt: new Date(NOW), nextBillingAt: new Date(NOVEMBER_26) }),
 			subscriptionRow('due-in-december', { nextBillingAt: new Date(DECEMBER_1) }),
 			subscriptionRow('another-plan', { planId: '00000000-0000-4000-8000-000000000041' })
 		];
 
-		it('bills exactly the named ones that are due, refusing a future start, a later billing date and the rest by name', async () => {
+		it('bills exactly the named ones that are due, refusing a later billing date and the rest by name', async () => {
 			const fixture = runFixture({ subscriptions });
 			const unknown = '00000000-0000-4000-8000-000000000999';
 
@@ -431,22 +431,25 @@ describe('SubscriptionBillingRunService', () => {
 				{
 					asOf: NOVEMBER_26,
 					planId: PLAN,
-					subscriptionIds: ['due-today', 'starts-in-december', 'due-in-december', 'another-plan', unknown]
+					subscriptionIds: ['due-today', 'written-after-the-run', 'due-in-december', 'another-plan', unknown]
 				},
 				{ now: NOW }
 			);
 
 			expect(fixture.subscriptionService.findDueForRun).not.toHaveBeenCalled();
 			expect(fixture.subscriptionService.recoverAbandonedChanges).not.toHaveBeenCalled();
-			expect(fixture.subscriptionService.billCycle.mock.calls).toEqual([['due-today', { asOf: NOVEMBER_26 }]]);
-			expect(outcome).toMatchObject({ examined: 5, billed: 1, refused: 4 });
+			// The row written after the run's instant is due at it, and today's pass bills it: its `createdAt` is not a start.
+			expect(fixture.subscriptionService.billCycle.mock.calls).toEqual([
+				['due-today', { asOf: NOVEMBER_26 }],
+				['written-after-the-run', { asOf: NOVEMBER_26 }]
+			]);
+			expect(outcome).toMatchObject({ examined: 5, billed: 2, refused: 3 });
 			expect(outcome.refusals?.map((line) => [line.subscriptionId, line.reason])).toEqual([
 				['another-plan', 'SUBSCRIPTION_NOT_SELECTED'],
 				[unknown, 'SUBSCRIPTION_NOT_FOUND'],
-				['starts-in-december', 'SUBSCRIPTION_NOT_STARTED'],
 				['due-in-december', 'SUBSCRIPTION_NOT_DUE']
 			]);
-			expect(outcome.refusals?.[3]).toMatchObject({ decision: SubscriptionBillingRunDecision.REFUSE, billingDate: DECEMBER_1.toISOString() });
+			expect(outcome.refusals?.[2]).toMatchObject({ decision: SubscriptionBillingRunDecision.REFUSE, billingDate: DECEMBER_1.toISOString() });
 		});
 
 		it('takes the single subscription the route has always taken together with the list', async () => {

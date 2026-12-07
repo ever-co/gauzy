@@ -487,8 +487,9 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	}
 
 	/**
-	 * Refuses the subscriptions that start, or whose cycle is due, after the run's instant (FR-59): the run bills a
-	 * cycle from its billing date, never before.
+	 * Refuses the subscriptions whose cycle is due after the run's instant (FR-59): the run bills a cycle from its
+	 * billing date, never before. A subscription records no start date of its own (its `createdAt` is when the row was
+	 * written), so one that has not started yet is one whose first cycle is not due, which is how today's pass reads it.
 	 *
 	 * @param subscriptions The subscriptions the run would take.
 	 * @param asOf The instant it bills at.
@@ -506,7 +507,7 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 				billingDate = cycleBillingDate(dueAt);
 			}
 
-			const refusal = billingRunRefusalOf({ startsAt: subscription.createdAt, billingDate }, asOf);
+			const refusal = billingRunRefusalOf({ billingDate }, asOf);
 
 			if (!refusal) {
 				taken.push(subscription);
