@@ -1,16 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
-import { Index } from 'typeorm';
 import { JsonData } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import {
 	ColumnIndex,
 	JsonColumn,
+	MigrationFoldedUniqueIndex,
 	MultiORMColumn,
 	MultiORMEntity,
-	MultiORMOneToMany,
-	migrationOwnedFoldedUniqueIndex,
-	migrationOwnedTable
+	MultiORMOneToMany
 } from '../core/decorators/entity';
 import { PaymentTermLine } from './payment-term-line.entity';
 import { MikroOrmPaymentTermRepository } from './repository/mikro-orm-payment-term.repository';
@@ -34,14 +32,9 @@ import { MikroOrmPaymentTermRepository } from './repository/mikro-orm-payment-te
  * own basis date is a stronger guarantee than a window — a window would be a second, weaker answer to
  * "which term applied" — and a second state machine would need its own reconciler.
  */
-// TypeORM's own decorator: `ColumnIndex` would also give these rules to MikroORM's mapping under `DB_ORM=mikro-orm`.
-@Index('UQ_payment_term_org_code', ['organizationId', 'code'], migrationOwnedFoldedUniqueIndex('"deletedAt" IS NULL'))
-@Index(
-	'UQ_payment_term_default',
-	['organizationId'],
-	migrationOwnedFoldedUniqueIndex('"isDefault" = true AND "deletedAt" IS NULL')
-)
-@MultiORMEntity('payment_term', migrationOwnedTable({ mikroOrmRepository: () => MikroOrmPaymentTermRepository }))
+@MigrationFoldedUniqueIndex('UQ_payment_term_org_code', ['organizationId', 'code'], '"deletedAt" IS NULL')
+@MigrationFoldedUniqueIndex('UQ_payment_term_default', ['organizationId'], '"isDefault" = true AND "deletedAt" IS NULL')
+@MultiORMEntity('payment_term', { mikroOrmRepository: () => MikroOrmPaymentTermRepository })
 export class PaymentTerm extends TenantOrganizationBaseEntity {
 	/**
 	 * `Net 30`, `30/70`, `Deposit 30/70`.

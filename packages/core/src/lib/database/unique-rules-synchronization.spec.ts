@@ -9,19 +9,18 @@ import { CreateAddressRoleTable1791000000165 } from './migrations/1791000000165-
 import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/1791000000557-ScopeIdempotencyKeyByTenant';
 
 /**
- * The unique rules the migrations create, as schema synchronization (`DB_SYNCHRONIZE`) meets them on a database the
- * migrations built. Synchronization compares the entity metadata with the database and rewrites what differs: it
- * drops a unique index no entity declares, rebuilds one on the declared columns when it reads other columns, and drops
- * every column no entity maps. So each rule is declared, and left to its migration wherever synchronization would
- * rebuild it in another form:
+ * The unique rules the migrations create, as schema synchronization (`DB_SYNCHRONIZE`) meets them. Synchronization
+ * compares the entity metadata with the database and rewrites what differs: it drops a unique index no entity
+ * declares, rebuilds one on the declared columns when it reads other columns, and drops every column no entity maps.
+ * Each table stays synchronized on every database, so a database built by synchronization alone keeps working, and
+ * each rule is declared where synchronization keeps it as its migration wrote it:
  *
+ * - on PostgreSQL every rule is declared: one that folds a nullable scope column with `COALESCE` reads back without
+ *   its folded part, so it is left to its migration, and the others are synchronized;
+ * - on SQLite only the rules without a folded part are declared: synchronization would rebuild a folded one on its
+ *   plain columns, and fails to copy a table that keeps one, writing its folded part as a column named "null";
  * - on MySQL, which has no partial index, the migrations hold the rules through generated key columns no entity maps,
- *   so the table and its rules are left to them;
- * - on PostgreSQL, a rule that folds a nullable scope column with `COALESCE` reads back without its folded part, and
- *   one made of folded parts only does not read back at all, so it is left to its migration;
- * - on SQLite, which reads a folded part back as a column without a name, a folded rule is rebuilt on its plain
- *   columns, without the fold, because TypeORM would write that part back as a column named "null" the next time it
- *   copies the table to change a column.
+ *   so no rule is declared and synchronization drops those indexes before the columns.
  *
  * The migrations are recorded without a server; the entities are loaded again for each database type, which a class
  * reads when it is decorated.
@@ -29,53 +28,48 @@ import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/179100000
 
 type EntityClass = abstract new (...args: never[]) => object;
 
-/** A table whose unique rules its migrations hold in a form synchronization cannot rebuild on every database. */
-interface MigrationOwnedTable {
+/** A table whose migrations hold unique rules synchronization keeps only on some databases. */
+interface MigratedTable {
 	/** The table, as the migrations name it. */
 	table: string;
 	/** The entity mapping the table, required while the modules are loaded for one database type. */
 	entity: () => EntityClass;
 	/** The migrations that create the table and its unique rules, in the order they run. */
 	migrations: MigrationInterface[];
-	/** The generated key columns MySQL holds the rules through, which no entity maps. */
-	mysqlKeyColumns: string[];
 }
 
-const TABLES: MigrationOwnedTable[] = [
+const TABLES: MigratedTable[] = [
 	{
 		table: 'sequence',
 		entity: () => require('../sequence/sequence.entity').Sequence,
-		migrations: [new CreateSequenceTable1791000000000()],
-		mysqlKeyColumns: ['deletedKey', 'noChannelKey', 'organizationKey']
+		migrations: [new CreateSequenceTable1791000000000()]
 	},
 	{
 		table: 'unit',
 		entity: () => require('../measurement/unit.entity').Unit,
-		migrations: [new CreateMeasurementTables1791000000155()],
-		mysqlKeyColumns: ['deletedKey', 'isReferenceKey', 'organizationKey']
+		migrations: [new CreateMeasurementTables1791000000155()]
 	},
 	{
 		table: 'payment_term',
 		entity: () => require('../payment-term/payment-term.entity').PaymentTerm,
-		migrations: [new CreatePaymentTermTables1791000000160()],
-		mysqlKeyColumns: ['deletedKey', 'isDefaultKey', 'organizationKey']
+		migrations: [new CreatePaymentTermTables1791000000160()]
 	},
 	{
 		table: 'address_role',
 		entity: () => require('../address-role/address-role.entity').AddressRole,
-		migrations: [new CreateAddressRoleTable1791000000165()],
-		mysqlKeyColumns: ['deletedKey']
+		migrations: [new CreateAddressRoleTable1791000000165()]
 	},
 	{
 		table: 'idempotency_key',
 		entity: () => require('../idempotency/idempotency-key.entity').IdempotencyKey,
-		migrations: [new CreateIdempotencyKeyTable1791000000010(), new ScopeIdempotencyKeyByTenant1791000000557()],
-		mysqlKeyColumns: ['deletedKey', 'organizationKey', 'tenantKey']
+		migrations: [new CreateIdempotencyKeyTable1791000000010(), new ScopeIdempotencyKeyByTenant1791000000557()]
 	}
 ];
 
 /** The databases whose migrations index the declared columns, folded or not. */
 const PARTIAL_INDEX_TYPES = ['postgres', 'better-sqlite3'];
+
+const DATABASE_TYPES = [...PARTIAL_INDEX_TYPES, 'mysql'];
 
 const QUOTED_NAME = '[`"](\\w+)[`"]';
 
@@ -117,6 +111,12 @@ function migratedColumns(statements: string[], table: string): string[] {
 		}
 	}
 	return columns;
+}
+
+/** The unique indexes the migrations of `table` leave on a database of `type`, by name. */
+async function migratedUniqueIndexesOn(type: string, table: MigratedTable): Promise<Map<string, MigratedUniqueIndex>> {
+	const statements = await recordedStatements(type, table.migrations);
+	return migratedUniqueIndexes(statements, table.table);
 }
 
 /** A unique index the migrations leave on a table. */
@@ -243,10 +243,16 @@ function sortedNames(indexes: Map<string, MigratedUniqueIndex>): string[] {
 	return [...indexes.keys()].sort((first, second) => first.localeCompare(second));
 }
 
+/** The indexes among `indexes` without a folded key part. */
+function withoutFoldedParts(indexes: Map<string, MigratedUniqueIndex>): Map<string, MigratedUniqueIndex> {
+	const plain = [...indexes].filter(([, index]) => !isFolded(index.keyParts));
+	return new Map(plain);
+}
+
 const entitiesByType = new Map<string, Promise<Map<string, EntityClass>>>();
 
 /** The entity of `table` as an installation on `type` decorates it, every entity being loaded once per type. */
-async function entityOn(type: string, table: MigrationOwnedTable): Promise<EntityClass> {
+async function entityOn(type: string, table: MigratedTable): Promise<EntityClass> {
 	if (!entitiesByType.has(type)) {
 		entitiesByType.set(type, loadEntitiesOn(type));
 	}
@@ -289,16 +295,22 @@ describe('the unique rules the migrations create, under schema synchronization',
 	});
 
 	describe.each(TABLES)('$table', (table) => {
-		it('declares every unique rule the migrations create, on the columns they index', async () => {
-			for (const type of [...PARTIAL_INDEX_TYPES, 'mysql']) {
-				const statements = await recordedStatements(type, table.migrations);
-				const migrated = migratedUniqueIndexes(statements, table.table);
-				const declared = declaredUniqueIndexes(await entityOn(type, table));
-				expect({ type, names: declared.map((index) => index.name) }).toEqual({
-					type,
-					names: sortedNames(migrated)
-				});
-			}
+		it('declares on PostgreSQL every unique rule the migrations create, and on SQLite those without a folded part', async () => {
+			const onPostgres = await migratedUniqueIndexesOn('postgres', table);
+			const onSqlite = await migratedUniqueIndexesOn('better-sqlite3', table);
+			const declaredOnPostgres = declaredUniqueIndexes(await entityOn('postgres', table));
+			const declaredOnSqlite = declaredUniqueIndexes(await entityOn('better-sqlite3', table));
+
+			expect({
+				postgres: declaredOnPostgres.map((index) => index.name),
+				sqlite: declaredOnSqlite.map((index) => index.name)
+			}).toEqual({
+				postgres: sortedNames(onPostgres),
+				sqlite: sortedNames(withoutFoldedParts(onSqlite))
+			});
+		});
+
+		it('declares every unique rule on the columns its migration indexes, a folded part read as its column', async () => {
 			for (const type of PARTIAL_INDEX_TYPES) {
 				const migrated = migratedUniqueIndexes(await recordedStatements(type, table.migrations), table.table);
 				for (const index of declaredUniqueIndexes(await entityOn(type, table))) {
@@ -341,45 +353,40 @@ describe('the unique rules the migrations create, under schema synchronization',
 			}
 		});
 
-		it('synchronizes every rule on SQLite, a folded one on its plain columns', async () => {
+		it('synchronizes every rule it declares on SQLite', async () => {
 			for (const index of declaredUniqueIndexes(await entityOn('better-sqlite3', table))) {
 				const synchronized = index.synchronize !== false;
 				expect({ name: index.name, synchronized }).toEqual({ name: index.name, synchronized: true });
 			}
 		});
 
-		it('leaves the table and its unique rules to the migrations on MySQL, which holds them through key columns the entity does not map', async () => {
+		it('declares no unique rule on MySQL, where every rule of the migrations holds a key column the entity does not map', async () => {
 			const entity = await entityOn('mysql', table);
-			const statements = await recordedStatements('mysql', table.migrations);
-			const migrated = migratedUniqueIndexes(statements, table.table);
 			const mapped = mappedColumns(entity);
-			const unmapped = migratedColumns(statements, table.table).filter((column) => !mapped.includes(column));
+			const migrated = await migratedUniqueIndexesOn('mysql', table);
+			const onKeyColumns = [...migrated.values()].map((index) =>
+				index.keyParts.some((part) => !mapped.includes(part))
+			);
 
-			expect(unmapped.sort((first, second) => first.localeCompare(second))).toEqual(table.mysqlKeyColumns);
-			expect(isSynchronized(entity)).toBe(false);
-			for (const index of declaredUniqueIndexes(entity)) {
-				const keyParts = migrated.get(String(index.name))?.keyParts;
-				const sameColumns = JSON.stringify(keyParts) === JSON.stringify(index.columns);
-				const synchronized = index.synchronize !== false;
-				expect({ name: index.name, sameColumns, synchronized }).toEqual({
-					name: index.name,
-					sameColumns: false,
-					synchronized: false
-				});
+			expect({ declared: declaredUniqueIndexes(entity), onKeyColumns }).toEqual({
+				declared: [],
+				onKeyColumns: onKeyColumns.map(() => true)
+			});
+		});
+
+		it('synchronizes the table on every database', async () => {
+			for (const type of DATABASE_TYPES) {
+				const synchronized = isSynchronized(await entityOn(type, table));
+				expect({ type, synchronized }).toEqual({ type, synchronized: true });
 			}
 		});
 
-		it('synchronizes the table on PostgreSQL and SQLite, where the migrations create only columns the entity maps', async () => {
+		it('creates on PostgreSQL and SQLite only columns the entity maps', async () => {
 			for (const type of PARTIAL_INDEX_TYPES) {
-				const entity = await entityOn(type, table);
-				const mapped = mappedColumns(entity);
+				const mapped = mappedColumns(await entityOn(type, table));
 				const statements = await recordedStatements(type, table.migrations);
 				const unmapped = migratedColumns(statements, table.table).filter((column) => !mapped.includes(column));
-				expect({ type, unmapped, synchronized: isSynchronized(entity) }).toEqual({
-					type,
-					unmapped: [],
-					synchronized: true
-				});
+				expect({ type, unmapped }).toEqual({ type, unmapped: [] });
 			}
 		});
 	});

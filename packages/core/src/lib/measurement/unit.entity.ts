@@ -1,17 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
-import { Index, RelationId } from 'typeorm';
+import { RelationId } from 'typeorm';
 import { DecimalString, ID, IUnit, JsonData } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import {
 	ColumnIndex,
 	JsonColumn,
+	MigrationFoldedUniqueIndex,
+	MigrationPartialUniqueIndex,
 	MultiORMColumn,
 	MultiORMEntity,
-	MultiORMManyToOne,
-	migrationOwnedFoldedUniqueIndex,
-	migrationOwnedTable,
-	migrationOwnedUniqueIndex
+	MultiORMManyToOne
 } from '../core/decorators/entity';
 import { ColumnNumericTransformerPipe } from '../shared/pipes';
 import { UnitCategory } from './unit-category.entity';
@@ -36,10 +35,9 @@ import { MikroOrmUnitRepository } from './repository/mikro-orm-unit.repository';
  * happened, and the document line already freezes the factor it was entered with, so the snapshot
  * resolves the question once at write rather than at every read.
  */
-// TypeORM's own decorator: `ColumnIndex` would also give these rules to MikroORM's mapping under `DB_ORM=mikro-orm`.
-@Index('UQ_unit_code', ['organizationId', 'code'], migrationOwnedFoldedUniqueIndex('"deletedAt" IS NULL'))
-@Index('UQ_unit_reference', ['categoryId'], migrationOwnedUniqueIndex('"isReference" = true AND "deletedAt" IS NULL'))
-@MultiORMEntity('unit', migrationOwnedTable({ mikroOrmRepository: () => MikroOrmUnitRepository }))
+@MigrationFoldedUniqueIndex('UQ_unit_code', ['organizationId', 'code'], '"deletedAt" IS NULL')
+@MigrationPartialUniqueIndex('UQ_unit_reference', ['categoryId'], '"isReference" = true AND "deletedAt" IS NULL')
+@MultiORMEntity('unit', { mikroOrmRepository: () => MikroOrmUnitRepository })
 export class Unit extends TenantOrganizationBaseEntity implements IUnit {
 	/**
 	 * The family this unit belongs to. Conversion is defined only inside one family.
