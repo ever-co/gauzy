@@ -66,12 +66,52 @@ test('every Gauzy row of the contract is either made or listed as not made', () 
 });
 
 test('a row made only behind a switch that is off by default says so in the list of rows not made', () => {
-	const row27 = notMade(contract.rows).find((n) => n.row.row === 27);
-	assert.ok(row27, 'row 27 is listed as not made');
-	assert.match(row27.why, /EVER_CONNECT_USAGE_REPORTING_ENABLED=true/);
-	const without = { ...CONFIG, gauzy_rows: { ...CONFIG.gauzy_rows, 27: undefined } };
-	assert.equal(
-		notMade(contract.rows, without).find((n) => n.row.row === 27)?.why,
-		'not served by version 1 of the Ever Platform API'
+	for (const [n, name] of [
+		[27, 'EVER_CONNECT_USAGE_REPORTING_ENABLED'],
+		[38, 'EVER_CONNECT_MEMBERSHIP_SYNC_ENABLED']
+	]) {
+		const listed = notMade(contract.rows).find((x) => x.row.row === n);
+		assert.ok(listed, `row ${n} is listed as not made`);
+		assert.match(listed.why, new RegExp(`${name}=true`));
+		const without = { ...CONFIG, gauzy_rows: { ...CONFIG.gauzy_rows, [n]: undefined } };
+		assert.equal(notMade(contract.rows, without).find((x) => x.row.row === n)?.why, 'not built in this release');
+	}
+});
+
+test('a row the contract does not serve in version 1 says so; any other row not made is not built', () => {
+	const row = (n, availability) => ({
+		row: n,
+		title: `row ${n}`,
+		products: ['gauzy'],
+		phase: 1,
+		availability,
+		endpoints: []
+	});
+	assert.deepEqual(
+		notMade([row(90, 'not_in_v1'), row(91, 'v1')]).map((x) => x.why),
+		['not served by version 1 of the Ever Platform API', 'not built in this release']
+	);
+});
+
+test('an endpoint of a made row this release does not call is listed with why, and kept out of the README', () => {
+	const docs = readFileSync(DOCS, 'utf8');
+	assert.ok(docs.includes('| 5 | Tenant links: `PATCH /v1/instances/me/tenant-links/{link}` | not called:'));
+	assert.ok(!/^\| 5 \| connection \|[^|]*PATCH/m.test(docs), 'row 5 of the table of calls does not name the PATCH');
+
+	const rows5 = (notCalled) => ({ ...CONFIG, gauzy_rows: { ...CONFIG.gauzy_rows, 5: { not_called: notCalled } } });
+	assert.ok(
+		check(contract, rows5({})).includes(
+			'packages/plugins/ever-connect/README.md: row 5 does not name PATCH /v1/instances/me/tenant-links/{link}, which the module calls'
+		)
+	);
+	assert.ok(
+		check(contract, rows5({ 'DELETE /v1/instances/me/tenant-links/{link}': 'x' })).includes(
+			'packages/plugins/ever-connect/README.md: row 5 names DELETE /v1/instances/me/tenant-links/{link}, which the module does not call'
+		)
+	);
+	assert.ok(
+		check(contract, rows5({ 'PUT /v1/instances/me/tenant-links': 'x' })).includes(
+			"tools/ever-platform/outbound-calls.config.json: row 5 lists PUT /v1/instances/me/tenant-links as not called, which is not one of its row's"
+		)
 	);
 });

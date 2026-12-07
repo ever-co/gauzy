@@ -31,8 +31,8 @@
 		"@nestjs/core": "^12.0.0"
 	},
 	"dependencies": {
-		"@ever-co/connect-contracts": "1.0.0-rc.8",
-		"@ever-co/connect-sdk": "1.0.0-rc.8",
+		"@ever-co/connect-contracts": "1.0.0-rc.9",
+		"@ever-co/connect-sdk": "1.0.0-rc.9",
 		"@gauzy/common": "^0.1.0",
 		"@gauzy/constants": "^0.1.0",
 		"@gauzy/contracts": "^0.1.0",
@@ -47,7 +47,7 @@
 		"typeorm": "^1.1.2"
 	},
 	"devDependencies": {
-		"@ever-co/connect-tools": "1.0.0-rc.8",
+		"@ever-co/connect-tools": "1.0.0-rc.9",
 		"@types/jest": "30.0.0",
 		"@types/node": "^26.6.5",
 		"typescript": "~6.0.3"

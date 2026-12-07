@@ -7,15 +7,28 @@
 		"stats": [17]
 	},
 	"gauzy_rows": {
+		"5": {
+			"not_called": {
+				"PATCH /v1/instances/me/tenant-links/{link}": "not called: it moves the link of a single-organization product to a new organization id; Gauzy links each organization on its own and never moves a link"
+			}
+		},
 		"8": {
 			"trigger": "while connected: at connect and at each link, with each heartbeat, on an entitlement notice on the event feed, on demand (Refresh, at most 6 an hour)",
 			"cadence": "with the heartbeat (every 24 h); on a notice; on demand"
 		},
 		"14": {
-			"cadence": "once per installation (one client serves every linked organization), when ever_id_login is enabled; a request that did not go through (no answer, or an error other than a 422 refusal, which is final) is sent again by the worker 30 s later, the wait doubling up to every hour; then a read at least 5 s later (on the next 15 s pass of the worker), the wait doubling up to every 5 minutes, until the client is ready"
+			"trigger": "integration ever_id_login enabled; then a status read until the client is ready",
+			"cadence": "once per installation (one client serves every linked organization), when ever_id_login is enabled; a request that did not go through (no answer, or an error other than a 422 refusal, which is final) is sent again by the worker 30 s later, the wait doubling up to every hour; then a read at least 5 s later (on the next 15 s pass of the worker), the wait doubling up to every 5 minutes, until the client is ready",
+			"disable": "disable ever_id_login (the client is switched off on the Ever Platform side; enabling it again issues a new secret)",
+			"not_called": {
+				"DELETE /v1/instances/me/oidc-client": "not called: this release never deletes its sign-in client; disabling ever_id_login switches the client off on Ever Platform, as the contract allows"
+			}
 		},
 		"27": {
-			"not_made": "not served by version 1 of the Ever Platform API; made only with EVER_CONNECT_USAGE_REPORTING_ENABLED=true (off by default, see above)"
+			"not_made": "made only with EVER_CONNECT_USAGE_REPORTING_ENABLED=true (off by default, see above)"
+		},
+		"38": {
+			"not_made": "made only with EVER_CONNECT_MEMBERSHIP_SYNC_ENABLED=true (off by default, see above)"
 		}
 	},
 	"module_names": {

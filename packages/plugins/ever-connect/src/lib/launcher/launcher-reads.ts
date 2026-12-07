@@ -82,11 +82,11 @@ async function readLimited(response: Response, limit: number): Promise<string> {
  *   linked Ever organization installed from apps.ever.co, and its apps, with the person's token exchanged for
  *   `apps:read` in the `Authorization` header (never in the address).
  *
- * The two Ever Platform reads are not in the operation table of the SDK release this plugin pins
- * (`@ever-co/connect-sdk` 1.0.0-rc.8), so they are made here, under the same rules as the SDK's transport: the
+ * The two Ever Platform reads were not in the SDK's operation table before `@ever-co/connect-sdk` 1.0.0-rc.9 (which
+ * this plugin pins, and which has them), so they are made here, under the same rules as the SDK's transport: the
  * address is the configured base plus a fixed path (the organization id encoded as one segment), redirects are
  * refused rather than followed, no cookie is sent, every read has a deadline and a size limit, and an error carries
- * a code only. Move them to the SDK client once its table has `listInstalls` and `listOrganizationApps`.
+ * a code only. Move them to the SDK client, whose table has `listInstalls` and `listOrganizationApps` since rc.9.
  */
 @Injectable()
 export class LauncherReads {
