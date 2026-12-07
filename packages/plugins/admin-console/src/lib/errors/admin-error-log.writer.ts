@@ -26,17 +26,26 @@ function distinct<T>(values: readonly (T | null | undefined)[]): T[] {
 	return [...new Set(present)];
 }
 
+/** How many batches whose counts could not be added are kept for a later write; past that the oldest are dropped. */
+const OWED_COUNTS_KEPT = 1_000;
+
+/** What a batch of occurrences adds to its group, its tenants aside: they are counted when the counts are added. */
+type IWrittenCounts = Omit<IAdminErrorGroupIncrement, 'tenantsCounted'>;
+
+/** The counts of occurrences stored in a group, to add to it. */
+interface ICountsToAdd {
+	readonly group: AdminErrorGroup;
+	readonly written: IWrittenCounts;
+	readonly reachesNewTenant: boolean;
+}
+
 /** What a batch of occurrences adds to its group. */
-function incrementOf(
-	written: readonly IAdminErrorOccurrenceDraft[],
-	tenantsCounted: number
-): IAdminErrorGroupIncrement {
+function countsOf(written: readonly IAdminErrorOccurrenceDraft[]): IWrittenCounts {
 	const times = written.map(timeOf);
 	return {
 		count: written.length,
 		firstSeenAt: new Date(Math.min(...times)),
 		lastSeenAt: new Date(Math.max(...times)),
-		tenantsCounted,
 		releases: distinct(written.map((draft) => draft.occurrence.release))
 	};
 }
@@ -51,14 +60,17 @@ function ownIdOf(draft: IAdminErrorOccurrenceDraft): ID | null {
  *
  * Per group: the group is read, or created on its first occurrence; the occurrences are inserted; then their count,
  * first and last seen and releases are added to the group, and its tenants are counted again when the batch reached a
- * new one. An occurrence of a failed run or a dead letter
- * carries the id its source gives it, so one another process or an earlier pass stored is skipped and counted once.
+ * new one. An occurrence of a failed run or a dead letter carries the id its source gives it, so one another process
+ * or an earlier pass stored is skipped and counted once.
  *
  * A group that cannot be written does not hold the others: its occurrences are left out, and the error names it once
- * every other group is written.
+ * every other group is written. The counts of occurrences stored before a failure are added all the same, and those
+ * that could not be added are kept in this process and added again at the start of the next write.
  */
 @Injectable()
 export class AdminErrorLogWriter {
+	private countsOwed: ICountsToAdd[] = [];
+
 	constructor(
 		private readonly groups: AdminErrorGroupService,
 		private readonly occurrences: AdminErrorOccurrenceService
@@ -70,6 +82,7 @@ export class AdminErrorLogWriter {
 	 */
 	async write(drafts: readonly IAdminErrorOccurrenceDraft[]): Promise<void> {
 		const failures: string[] = [];
+		await this.addOwedCounts(failures);
 		for (const batch of byFingerprint(drafts)) {
 			try {
 				await this.writeGroup(batch);
@@ -90,12 +103,47 @@ export class AdminErrorLogWriter {
 			return;
 		}
 		const reachesNewTenant = await this.reachesNewTenant(group, fresh);
-		const written = await this.insert(group.id, fresh);
-		if (written.length === 0) {
-			return;
+		const written: IAdminErrorOccurrenceDraft[] = [];
+		try {
+			await this.insert(group.id, fresh, written);
+		} finally {
+			if (written.length > 0) {
+				await this.addCounts({ group, written: countsOf(written), reachesNewTenant });
+			}
 		}
-		const tenantsCounted = await this.tenantsCountedAfter(group.id, reachesNewTenant);
-		await this.groups.addOccurrences(group, incrementOf(written, tenantsCounted));
+	}
+
+	/** Adds the counts to the group, or keeps them for the next write when they cannot be added. */
+	private async addCounts(counts: ICountsToAdd): Promise<void> {
+		try {
+			const tenantsCounted = await this.tenantsCountedAfter(counts.group.id, counts.reachesNewTenant);
+			await this.groups.addOccurrences(counts.group, { ...counts.written, tenantsCounted });
+		} catch (error) {
+			this.owe(counts);
+			throw error;
+		}
+	}
+
+	private owe(counts: ICountsToAdd): void {
+		this.countsOwed.push(counts);
+		if (this.countsOwed.length > OWED_COUNTS_KEPT) {
+			this.countsOwed.shift();
+		}
+	}
+
+	/** Adds the counts an earlier write could not add; those that fail again stay owed and are named. */
+	private async addOwedCounts(failures: string[]): Promise<void> {
+		const owed = this.countsOwed;
+		this.countsOwed = [];
+		for (const counts of owed) {
+			try {
+				await this.addCounts(counts);
+			} catch (error) {
+				failures.push(
+					`the counts of ${counts.written.count} of "${counts.group.errorType}" (${messageOf(error)})`
+				);
+			}
+		}
 	}
 
 	/** The drafts whose source id no stored occurrence has. */
@@ -141,14 +189,18 @@ export class AdminErrorLogWriter {
 	 * Inserts the occurrences: those of HTTP errors in one statement, those with a source id one at a time, so one that
 	 * another process inserted since it was read is skipped rather than failing the others.
 	 *
-	 * @returns The occurrences this call inserted.
+	 * @param written Receives each occurrence as it is inserted, so those inserted before a failure are counted.
 	 */
-	private async insert(groupId: ID, batch: IAdminErrorOccurrenceDraft[]): Promise<IAdminErrorOccurrenceDraft[]> {
+	private async insert(
+		groupId: ID,
+		batch: IAdminErrorOccurrenceDraft[],
+		written: IAdminErrorOccurrenceDraft[]
+	): Promise<void> {
 		const once = batch.filter((draft) => ownIdOf(draft) === null);
 		if (once.length > 0) {
 			await this.occurrences.createMany(once.map((draft) => ({ ...draft.occurrence, groupId })));
 		}
-		const written = [...once];
+		written.push(...once);
 		for (const draft of batch) {
 			const id = ownIdOf(draft);
 			if (id === null) {
@@ -159,6 +211,5 @@ export class AdminErrorLogWriter {
 				written.push(draft);
 			}
 		}
-		return written;
 	}
 }

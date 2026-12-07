@@ -341,6 +341,36 @@ describe('AdminErrorLogWriter on the error tables', () => {
 		expect(await groupOf(SENDING_FAILED)).toEqual(expect.objectContaining({ count: 3, tenantsAffected: 2 }));
 	});
 
+	it('adds the counts of occurrences whose group could not be updated at the start of the next write', async () => {
+		const groups = new AdminErrorGroupService(nodeA.getRepository(GROUPS) as never, {} as never);
+		jest.spyOn(groups, 'addOccurrences').mockRejectedValueOnce(new Error('deadlock detected'));
+		const writer = new AdminErrorLogWriter(groups, occurrencesOn(nodeA));
+
+		const failed = writer.write([httpError(SENDING_FAILED, { occurredAt: at('09:05') })]);
+		await expect(failed).rejects.toThrow('deadlock detected');
+		const uncounted = await groupOf(SENDING_FAILED);
+		await writer.write([httpError(REPORT_FAILED, { occurredAt: at('09:06') })]);
+
+		expect(uncounted).toEqual(expect.objectContaining({ count: 0 }));
+		expect(await groupOf(SENDING_FAILED)).toEqual(
+			expect.objectContaining({ count: 1, tenantsAffected: 1, lastSeenAt: at('09:05') })
+		);
+	});
+
+	it('counts the occurrences stored before one that could not be stored', async () => {
+		const occurrences = occurrencesOn(nodeA);
+		const insertOnce = occurrences.insertOnce.bind(occurrences);
+		jest.spyOn(occurrences, 'insertOnce')
+			.mockImplementationOnce(insertOnce)
+			.mockRejectedValueOnce(new Error('disk full'));
+
+		const failed = writerOn(nodeA, occurrences).write([failedRun(), failedRun(EARLIER_OCCURRENCE, EARLIER_RUN)]);
+
+		await expect(failed).rejects.toThrow('disk full');
+		expect(await occurrencesOf(BILLING_TIMED_OUT)).toHaveLength(1);
+		expect(await groupOf(BILLING_TIMED_OUT)).toEqual(expect.objectContaining({ count: 1 }));
+	});
+
 	it('writes a failed run once, whatever the number of passes that read it', async () => {
 		const writer = writerOn(nodeA);
 
