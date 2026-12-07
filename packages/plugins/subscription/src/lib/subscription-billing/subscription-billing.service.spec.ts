@@ -931,6 +931,26 @@ describe('SubscriptionBillingService — the reads a pass is built from (doc 11 
 		expect(await fixture.service.findDueRetries(now, 1.9)).toHaveLength(1);
 		expect(await fixture.service.findDueRetries(now, 2)).toHaveLength(2);
 	});
+
+	it('records the run that billed a cycle on that cycle alone, and on no cycle of another organization', async () => {
+		const run = '00000000-0000-4000-8000-000000000901';
+		const fixture = billingFixture([
+			billingRow('billing-1', { status: SubscriptionBillingStatus.PAID, amount: '120.000000' }),
+			billingRow('billing-2'),
+			billingRow('theirs', { organizationId: OTHER_ORG })
+		]);
+
+		expect(await fixture.service.recordRunOf('billing-1', run)).toBe(true);
+		expect(fixture.billing('billing-1')).toMatchObject({
+			operationId: run,
+			status: SubscriptionBillingStatus.PAID,
+			amount: '120.000000'
+		});
+		expect(fixture.billing('billing-2')?.operationId).toBeUndefined();
+
+		expect(await fixture.service.recordRunOf('theirs', run)).toBe(false);
+		expect(fixture.billing('theirs')?.operationId).toBeUndefined();
+	});
 });
 
 describe('SubscriptionBillingService — a cycle that is not the caller’s is not a cycle', () => {

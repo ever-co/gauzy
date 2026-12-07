@@ -1505,6 +1505,20 @@ export class SubscriptionBillingService extends SubscriptionCrudService<Subscrip
 	}
 
 	/**
+	 * Records the billing run that billed a cycle, so the run's outcome per subscription is read from its cycles. Only
+	 * `operationId` is written: the cycle's status, amount and charge claim are the cycle's own.
+	 *
+	 * @param id The cycle the run billed.
+	 * @param operationId The run, as the core operation it is recorded as.
+	 * @returns True when a cycle of the caller's organization was stamped.
+	 */
+	public async recordRunOf(id: ID, operationId: ID): Promise<boolean> {
+		const recorded = await this.writeIf(id, {}, async () => null, { operationId });
+
+		return !!recorded.affected;
+	}
+
+	/**
 	 * Removes a cycle outright, but only one that records no money billed.
 	 *
 	 * `DELETE /subscription-billings/:id` reached the generic hard delete, while doc 13 §11.4 names
