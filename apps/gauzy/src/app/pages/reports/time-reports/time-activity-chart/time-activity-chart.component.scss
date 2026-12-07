@@ -1,0 +1,234 @@
+// The Time & Activity chart: a header that names the series and gives the
+// range's figures, then the days as stacked columns. Text stays in the text
+// inks; only the swatches and the marks carry the series colours.
+
+:host {
+	display: block;
+}
+
+.chart-card {
+	display: flex;
+	flex-direction: column;
+	gap: 1.25rem;
+	transition: opacity 0.2s ease;
+
+	// Read again: the last figures stay, dimmed, so nothing jumps.
+	&--loading {
+		opacity: 0.5;
+	}
+}
+
+// ── Header ──────────────────────────────────────────────────────────────────
+
+.chart-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem 2rem;
+}
+
+.chart-heading {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	min-width: 0;
+}
+
+// The title, and beside it the switch between columns and the earlier lines.
+.chart-title-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+}
+
+.view-switch {
+	display: inline-flex;
+	padding: 2px;
+	border: 1px solid var(--gauzy-border-default-color);
+	border-radius: 6px;
+}
+
+.view-option {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0.125rem 0.5rem;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	font-family: inherit;
+	font-size: 11px;
+	line-height: 1.125rem;
+	color: var(--gauzy-text-color-2);
+	cursor: pointer;
+	transition: color 0.15s ease, background-color 0.15s ease;
+
+	nb-icon {
+		width: 12px;
+		height: 12px;
+		font-size: 12px;
+	}
+
+	&:hover {
+		color: var(--gauzy-text-color-1);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 1px;
+	}
+
+	&--active {
+		font-weight: 600;
+		color: var(--gauzy-text-color-1);
+		background-color: var(--gauzy-card-2);
+	}
+}
+
+.chart-title {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-1);
+}
+
+.legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 12px;
+	line-height: 1rem;
+}
+
+// The key mirrors the mark: a block for the columns, a short line for the lines.
+.legend-swatch {
+	display: inline-block;
+	width: 0.625rem;
+	height: 0.625rem;
+	border-radius: 2px;
+
+	&--line {
+		width: 0.875rem;
+		height: 2px;
+		border-radius: 1px;
+	}
+}
+
+.legend-label {
+	color: var(--gauzy-chart-label, var(--gauzy-text-color-2));
+}
+
+.legend-total {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-1);
+}
+
+// Four figures, set apart by hairlines.
+.facts {
+	display: flex;
+	flex-wrap: wrap;
+	margin: 0;
+}
+
+.fact {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 6.5rem;
+	padding-inline: 1.25rem;
+	border-inline-start: 1px solid var(--gauzy-border-default-color);
+
+	&:first-child {
+		border-inline-start: none;
+	}
+
+	&:last-child {
+		padding-inline-end: 0;
+	}
+
+	dt {
+		font-size: 11px;
+		font-weight: 400;
+		line-height: 1rem;
+		white-space: nowrap;
+		color: var(--gauzy-chart-label, var(--gauzy-text-color-2));
+	}
+
+	dd {
+		display: flex;
+		align-items: baseline;
+		gap: 0.375rem;
+		margin: 0;
+		font-size: 16px;
+		font-weight: 600;
+		line-height: 1.5rem;
+		white-space: nowrap;
+		color: var(--gauzy-text-color-1);
+	}
+}
+
+.fact-sub {
+	font-size: 11px;
+	font-weight: 400;
+	color: var(--gauzy-chart-label, var(--gauzy-text-color-2));
+}
+
+// ── Plot ────────────────────────────────────────────────────────────────────
+
+// Its height holds the axis labels too, so nothing scrolls inside it.
+.chart-plot {
+	position: relative;
+	height: 320px;
+}
+
+.chart-empty {
+	position: absolute;
+	inset: 0 0 2rem 2.5rem;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	font-size: 12px;
+	color: var(--gauzy-text-color-2);
+	pointer-events: none;
+}
+
+// ── Narrow ──────────────────────────────────────────────────────────────────
+
+@media (max-width: 48rem) {
+	.facts {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.75rem 0;
+		width: 100%;
+	}
+
+	.fact:nth-child(odd) {
+		padding-inline-start: 0;
+		border-inline-start: none;
+	}
+
+	.chart-plot {
+		height: 260px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.chart-card,
+	.view-option {
+		transition: none;
+	}
+}
