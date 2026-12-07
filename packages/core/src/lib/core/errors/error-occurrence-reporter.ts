@@ -65,10 +65,16 @@ function httpErrorOccurrenceOf(thrown: unknown, httpStatus: number, request: IRe
 	};
 }
 
+/** Any promise, one of another realm included, which `instanceof Promise` does not recognize. */
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+	const isObject = typeof value === 'object' && value !== null;
+	return isObject && typeof (value as { then?: unknown }).then === 'function';
+}
+
 /** A rejection of a sink written as `async` is ignored as its throw would be. */
 function ignoreRejection(result: unknown): void {
-	if (result instanceof Promise) {
-		result.catch(() => undefined);
+	if (isThenable(result)) {
+		Promise.resolve(result).catch(() => undefined);
 	}
 }
 

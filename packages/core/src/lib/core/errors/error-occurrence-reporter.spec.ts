@@ -1,3 +1,4 @@
+import * as vm from 'vm';
 import { ArgumentsHost, HttpException, HttpStatus, INestApplicationContext } from '@nestjs/common';
 import { ErrorOccurrenceReporter, resolveErrorOccurrenceSink } from './error-occurrence-reporter';
 import { ERROR_OCCURRENCE_SINK, IErrorOccurrenceSink, IHttpErrorOccurrence } from './error-occurrence-sink';
@@ -102,6 +103,18 @@ describe('ErrorOccurrenceReporter', () => {
 
 		expect(() => new ErrorOccurrenceReporter(throwing).report(exception, hostOf(invoiceRequest))).not.toThrow();
 		expect(() => new ErrorOccurrenceReporter(rejecting).report(exception, hostOf(invoiceRequest))).not.toThrow();
+	});
+
+	it('ignores the rejection of a promise from another realm', async () => {
+		const foreign = vm.runInNewContext('new Promise(() => undefined)') as PromiseLike<void>;
+		const then = jest.spyOn(foreign, 'then');
+		const sink = { recordHttpError: () => foreign } as unknown as IErrorOccurrenceSink;
+
+		new ErrorOccurrenceReporter(sink).report(new HttpException('boom', 500), hostOf(invoiceRequest));
+		await new Promise((resolve) => setImmediate(resolve));
+
+		expect(foreign instanceof Promise).toBe(false);
+		expect(then).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
 	});
 
 	it('never throws on a host without a request', () => {
