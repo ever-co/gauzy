@@ -21,7 +21,7 @@ import {
 import { AdminDeadLetterStoreService } from '../dead-letters/admin-dead-letter-store.service';
 import { ErrorOccurrenceSink } from '../errors/error-occurrence.sink';
 import { AdminJobLedgerService } from '../jobs/admin-job-ledger.service';
-import { AdminFailureImporter, DEAD_LETTER_LOOKBACK_MS } from './admin-failure-importer';
+import { AdminFailureImporter, DEAD_LETTER_LOOKBACK_MS, DEAD_LETTERS_PER_PASS } from './admin-failure-importer';
 
 const REMINDERS = 'invoice-reminders';
 const ACME = '11111111-1111-4111-8111-111111111111';
@@ -81,10 +81,11 @@ class LetterReads {
 	letters: IJobDeadLetter[] = [];
 	readonly asked: Date[] = [];
 
-	async listFailedSince(since: Date, limit: number): Promise<IJobDeadLetter[]> {
+	async listFailedSince(since: Date, limit: number, passedIds: string[] = []): Promise<IJobDeadLetter[]> {
 		this.asked.push(since);
 		const filed = this.letters.filter((stored) => stored.failedAt.getTime() >= since.getTime());
-		return filed.slice(0, limit);
+		const unread = filed.filter((stored) => !passedIds.includes(String(stored.id)));
+		return unread.slice(0, limit);
 	}
 }
 
@@ -168,5 +169,17 @@ describe('AdminFailureImporter', () => {
 		expect(first.map((draft) => draft.occurrence.id)).toEqual(['letter-1', 'letter-2']);
 		expect(first[0].group.kind).toBe(AdminErrorKind.DELIVERY);
 		expect(handedIds()).toEqual(['letter-3', 'letter-4']);
+	});
+
+	it('reads on past a full page of dead letters that all failed at one instant', async () => {
+		letters.letters = Array.from({ length: DEAD_LETTERS_PER_PASS + 1 }, (_, index) =>
+			letter(`letter-${String(index).padStart(3, '0')}`, after(5))
+		);
+
+		await importer.importFailures();
+		expect(sink.drain()).toHaveLength(DEAD_LETTERS_PER_PASS);
+		await importer.importFailures();
+
+		expect(handedIds()).toEqual([`letter-${DEAD_LETTERS_PER_PASS}`]);
 	});
 });

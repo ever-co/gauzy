@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { FindOptionsOrder, In, MoreThanOrEqual } from 'typeorm';
+import { FindOptionsOrder, FindOptionsWhere, In, MoreThanOrEqual, Not } from 'typeorm';
 import { DeadLetterStatus, ID, IPagination } from '@gauzy/contracts';
 import {
 	CrudService,
@@ -81,13 +81,18 @@ export class AdminDeadLetterStoreService extends CrudService<JobDeadLetter> {
 	 *
 	 * @param since The earliest failure read.
 	 * @param limit How many letters to read.
+	 * @param passedIds Letters to leave out: those already read, so that a page of letters that all failed at one
+	 * instant is followed by the next ones.
 	 */
-	async listFailedSince(since: Date, limit: number): Promise<JobDeadLetter[]> {
-		return this.find({
-			where: { status: In(Object.values(DeadLetterStatus)), failedAt: MoreThanOrEqual(since) },
-			order: OLDEST_FAILURE_FIRST,
-			take: limit
-		});
+	async listFailedSince(since: Date, limit: number, passedIds: ID[] = []): Promise<JobDeadLetter[]> {
+		const where: FindOptionsWhere<JobDeadLetter> = {
+			status: In(Object.values(DeadLetterStatus)),
+			failedAt: MoreThanOrEqual(since)
+		};
+		if (passedIds.length > 0) {
+			where.id = Not(In(passedIds));
+		}
+		return this.find({ where, order: OLDEST_FAILURE_FIRST, take: limit });
 	}
 
 	/** The dead letters the ids name; an id no row has is absent. */

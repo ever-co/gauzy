@@ -36,6 +36,11 @@ class HandedUntil {
 		return new Date(this.at);
 	}
 
+	/** The failures handed in at the mark instant, which a read from that instant leaves out. */
+	passed(): string[] {
+		return [...this.idsAt];
+	}
+
 	isNew(id: string, time: number): boolean {
 		if (time > this.at) {
 			return true;
@@ -121,7 +126,11 @@ export class AdminFailureImporter {
 	}
 
 	private async importDeadLetters(): Promise<void> {
-		const letters = await this.deadLetters.listFailedSince(this.lettersHanded.since(), DEAD_LETTERS_PER_PASS);
+		const letters = await this.deadLetters.listFailedSince(
+			this.lettersHanded.since(),
+			DEAD_LETTERS_PER_PASS,
+			this.lettersHanded.passed()
+		);
 		const release = this.sink.currentRelease();
 		const timed = letters.map((letter) => ({
 			row: letter,

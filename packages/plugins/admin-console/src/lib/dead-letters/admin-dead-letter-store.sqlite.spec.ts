@@ -222,6 +222,19 @@ describe('AdminDeadLetterStoreService on two nodes sharing one database', () => 
 		expect(read.map((letter) => letter.id)).not.toContain(before);
 	});
 
+	it('leaves out the letters already read, so the letters of one instant are read past a full page', async () => {
+		const first = await newLetter(ACME, '2026-03-01T09:00:00.000Z');
+		const second = await newLetter(GLOBEX, '2026-03-01T09:00:00.000Z');
+		const third = await newLetter(ACME, '2026-03-01T09:00:00.000Z');
+		const instant = new Date('2026-03-01T09:00:00.000Z');
+
+		const page = await storeOn(nodeA).listFailedSince(instant, 2);
+		const next = await storeOn(nodeA).listFailedSince(instant, 2, [first, second]);
+
+		expect(page.map((letter) => letter.id)).toEqual([first, second]);
+		expect(next.map((letter) => letter.id)).toEqual([third]);
+	});
+
 	it('reads at most the number of letters asked for, the oldest ones', async () => {
 		const first = await newLetter(ACME, '2026-03-01T09:00:00.000Z');
 		await newLetter(ACME, '2026-03-01T09:01:00.000Z');
