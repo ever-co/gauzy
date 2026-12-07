@@ -463,13 +463,33 @@ export class SeedDataService {
 
 			await this.tryExecute(
 				'Default Report Category & Report',
-				createDefaultReport(this.dataSource, this.configService.getConfig(), this.tenant)
+				createDefaultReport(this.dataSource, this.configService.getConfig(), this.tenant, () =>
+					this.seedPluginReportCatalogues()
+				)
 			);
 
 			this.log(chalk.green(`✅ SEEDED ${env.production ? 'PRODUCTION' : ''} REPORTS DATABASE`));
 		} catch (error) {
 			this.handleError(error);
 		}
+	}
+
+	/**
+	 * Lets each loaded plugin file its rows into the report catalogue again, right after the seed rebuilt it. A failure
+	 * is reported and the seed goes on, so the organizations still get their switches for the platform's reports.
+	 */
+	private async seedPluginReportCatalogues(): Promise<void> {
+		await this.tryExecute(
+			'Plugin Report Catalogues',
+			this.bootstrapPluginSeedMethods(
+				'onPluginReportCatalogueSeed',
+				(instance: object) => {
+					const pluginName = instance.constructor.name || '(anonymous plugin)';
+					console.log(chalk.green(`SEEDED Report Catalogue Plugin [${pluginName}]`));
+				},
+				this.dataSource
+			)
+		);
 	}
 
 	/**
@@ -1840,10 +1860,12 @@ export class SeedDataService {
 	 *
 	 * @param lifecycleMethod
 	 * @param closure
+	 * @param dataSource What the method is handed: the seed's data source for the report catalogue method only.
 	 */
 	private async bootstrapPluginSeedMethods(
 		lifecycleMethod: keyof PluginLifecycleMethods,
-		closure?: (instance: any) => void
+		closure?: (instance: any) => void,
+		dataSource?: DataSource
 	): Promise<void> {
 		const plugins = getPluginModules(this.configService.plugins);
 		for (const plugin of plugins) {
@@ -1854,7 +1876,7 @@ export class SeedDataService {
 				console.log(`Could not find ${plugin.name}`, undefined, e.stack);
 			}
 			if (classInstance && hasLifecycleMethod(classInstance, lifecycleMethod)) {
-				await classInstance[lifecycleMethod]();
+				await classInstance[lifecycleMethod](dataSource);
 
 				if (typeof closure === 'function') {
 					closure(classInstance);
