@@ -2448,7 +2448,7 @@
     "EMAIL": "ایمیل",
     "ACTIVE": "فعال",
     "INACTIVE": "غیرفعال",
-    "LOCATION": "موقعیت",
+    "LOCATION": "مکان",
     "ADDRESS": "نشانی",
     "CITY": "شهر",
     "CONTACT": "مخاطب",
@@ -2461,7 +2461,51 @@
     "NOTES": "یادداشت‌ها",
     "ICON": "آیکون",
     "THIS_FIELD_IS_REQUIRED": "تکمیل این فیلد الزامی است",
-    "INVENTORY": "موجودی انبار"
+    "INVENTORY": "موجودی انبار",
+    "IMAGES_ADDED_TO_GALLERY": "تصاویر به گالری افزوده شدند",
+    "IMAGE_ASSET_UPDATED": "دارایی تصویر به‌روزرسانی شد",
+    "EDIT_IMAGE_ASSET": "ویرایش دارایی تصویر",
+    "WAREHOUSES": "انبارها",
+    "CREATE_WAREHOUSE": "ایجاد انبار",
+    "EDIT_WAREHOUSE": "ویرایش انبار",
+    "WAREHOUSE_CREATED": "انبار ایجاد شد",
+    "COULD_NOT_CREATE_WAREHOUSE": "ایجاد انبار انجام نشد",
+    "WAREHOUSE_WAS_CREATED": "انبار «{{ name }}» ایجاد شد",
+    "WAREHOUSE_WAS_DELETED": "انبار «{{ name }}» حذف شد",
+    "WAREHOUSE_WAS_UPDATED": "انبار «{{ name }}» به‌روزرسانی شد",
+    "LOGO": "لوگو",
+    "NEW_OPTION_GROUP": "گروه گزینه جدید",
+    "OPTION_GROUP_NAME": "نام گروه گزینه",
+    "OPTION_TRANSLATIONS": "ترجمه گزینه‌ها",
+    "ADD_PRODUCTS": "افزودن محصولات",
+    "MANAGE_VARIANTS_QUANTITY": "مدیریت گونه‌ها",
+    "ADD_PRODUCT": "افزودن محصول",
+    "STORES": "فروشگاه‌ها",
+    "ADD_STORE": "افزودن فروشگاه",
+    "EDIT_STORE": "ویرایش فروشگاه",
+    "CREATE_STORE": "ایجاد فروشگاه",
+    "PHONE": "تلفن",
+    "FAX": "نمابر",
+    "FISCAL_INFORMATION": "اطلاعات مالیاتی",
+    "MERCHANTS": "فروشندگان",
+    "CREATE_MERCHANT": "فروشنده جدید",
+    "DELETE_MERCHANT": "حذف فروشنده",
+    "EDIT_MERCHANT": "ویرایش فروشنده",
+    "MERCHANT_CREATED_SUCCESSFULLY": "فروشنده «{{ name }}» با موفقیت ایجاد شد!",
+    "MERCHANT_DELETED_SUCCESSFULLY": "فروشنده «{{ name }}» حذف شد!",
+    "MERCHANT_UPDATED_SUCCESSFULLY": "فروشنده «{{ name }}» با موفقیت به‌روزرسانی شد!",
+    "EMAIL_WRONG_FORMAT": "قالب ایمیل نادرست است",
+    "PHONE_WRONG_FORMAT": "قالب شماره تلفن نادرست است",
+    "SELECTED": "انتخاب‌شده",
+    "SUCCESSFULLY_ADDED_PRODUCTS": "محصولات با موفقیت افزوده شدند!",
+    "IMAGE_WAS_DELETED": "تصویر حذف شد",
+    "COULD_NOT_CREATE_MERCHANT": "ایجاد فروشنده انجام نشد",
+    "COULD_NOT_UPDATE_MERCHANT": "به‌روزرسانی فروشنده انجام نشد",
+    "COULD_NOT_UPLOAD_IMAGE": "بارگذاری تصویر انجام نشد",
+    "ERROR": "خطایی رخ داد",
+    "UPLOAD_IMAGE": "بارگذاری تصویر",
+    "IMAGES": "تصاویر",
+    "NO_IMAGES": "هنوز تصویری وجود ندارد"
   },
   "TASKS_PAGE": {
     "HEADER": "وظایف",
@@ -2935,8 +2979,59 @@
     "COLOR": "رنگ",
     "ADD_BASE": "افزودن پایگاه دانش",
     "CLEAR": "پاک‌کردن",
-    "FAQ": "سؤالات متداول",
-    "ERRORS": {}
+    "FAQ": "پرسش‌های متداول",
+    "ERRORS": {
+      "NAME_REQUIRE": "وارد کردن نام پایگاه الزامی است.",
+      "MAXIMUM_LENGTH": "حداکثر طول مجاز، ۲۵۵ نویسه است.",
+      "ARTICLE_DESC_REQUIRE": "وارد کردن توضیحات مقاله الزامی است.",
+      "ARTICLE_NAME_REQUIRE": "وارد کردن نام مقاله الزامی است."
+    },
+    "INTRO": "مستندات را پیدا کنید، پاسخ پرسش‌ها را بگیرید و با تیم پشتیبان گازی در ارتباط باشید.",
+    "DOCUMENTATION": "مستندات",
+    "DOCUMENTATION_DESC": "راهنماها و مرجع همه قابلیت‌های گازی.",
+    "FAQ_DESC": "پاسخ پرسش‌های پرتکرار.",
+    "SUPPORT_CHAT": "گفت‌وگوی پشتیبانی",
+    "SUPPORT_CHAT_DESC": "با تیم پشتیبانی ما گفتگو کنید.",
+    "REPORT_ISSUE": "گزارش مشکل",
+    "REPORT_ISSUE_DESC": "باگی پیدا کرده‌اید؟ در گیت‌هاب یک Issue ثبت کنید.",
+    "GITHUB": "گیت‌هاب",
+    "GITHUB_DESC": "کد منبع، نسخه‌ها و گفتگوها.",
+    "WEBSITE": "وب‌سایت گازی",
+    "WEBSITE_DESC": "درباره پلتفرم گازی بیشتر بدانید.",
+    "ABOUT_LINK": "درباره گازی",
+    "ABOUT_LINK_DESC": "جزئیات نسخه، مجوز و پیوندها.",
+    "KNOWLEDGE_BASE": "پایگاه دانش",
+    "CHOSE_ICON": "نماد موردنظر را انتخاب کنید",
+    "CREATED_AT": "ایجادشده در",
+    "WRITTEN_BY": "نوشته‌شده توسط",
+    "EMPLOYEES": "کارکنان",
+    "ONLY_FOR_EMPLOYEES": "فقط برای کارکنان",
+    "DRAFT": "پیش‌نویس",
+    "ADD_ARTICLE": "افزودن مقاله",
+    "CHOOSE_ANY_CATEGORY": "یک دسته‌بندی انتخاب کنید",
+    "ARTICLES": "مقاله‌ها",
+    "REMOVE_ARTICLE": "حذف مقاله",
+    "ARE_YOU_SURE": "آیا مطمئن هستید؟ این عملیات قابل بازگشت نیست.",
+    "ARTICLE_TEXT": "متن مقاله",
+    "EDIT_ARTICLE": "ویرایش مقاله",
+    "MANAGE_CATEGORY": "مدیریت دسته‌بندی",
+    "ADD_CATEGORY": "افزودن دسته‌بندی",
+    "EDIT_BASE": "ویرایش پایگاه دانش",
+    "DELETE_BASE": "حذف پایگاه",
+    "PUBLISH_STATUS": "وضعیت انتشار",
+    "PRIVATE_STATUS": "وضعیت خصوصی",
+    "NAME_CATEGORY": "نام دسته‌بندی",
+    "NAME_ARTICLE": "نام مقاله",
+    "MANAGE_BASE": "مدیریت پایگاه دانش",
+    "NAME_OF_THE_BASE": "نام پایگاه",
+    "REMOVE_CATEGORY": "حذف دسته‌بندی",
+    "REMOVE_BASE": "حذف پایگاه",
+    "SEARCH_BY_NAME": "جست‌وجو بر اساس نام",
+    "FILTER_BY_AUTHOR": "فیلتر بر اساس نویسنده",
+    "CATEGORY_EDIT_ADDED": "دسته‌بندی افزوده شد",
+    "CATEGORY_EDIT_UPDATED": "دسته‌بندی ویرایش شد",
+    "CATEGORY_EDIT_DELETED": "دسته‌بندی حذف شد",
+    "NO_MATCHING_ARTICLES": "مقاله‌ای مطابق با جست‌وجوی شما پیدا نشد"
   },
   "PROJECT_MANAGEMENT_PAGE": {
     "PROJECT_MODULE": {
@@ -3587,27 +3682,45 @@
   "SETTINGS_FILE_STORAGE": {
     "SUMMARY": {
       "REGION": "منطقه",
-      "CREDENTIALS": "اطلاعات ورود",
-      "PROVIDER": "ارائه‌دهنده"
+      "CREDENTIALS": "اطلاعات دسترسی",
+      "PROVIDER": "ارائه‌دهنده",
+      "TITLE": "پیکربندی فعلی",
+      "DESCRIPTION": "آخرین تنظیمات ذخیره‌شده؛ بارگذاری‌های جدید در حال حاضر از این تنظیمات استفاده می‌کنند.",
+      "BUCKET": "نام مخزن / فضای ابری",
+      "ENDPOINT": "نقطه پایانی",
+      "CREDENTIALS_SAVED": "ذخیره‌شده",
+      "CREDENTIALS_INCOMPLETE": "ناقص",
+      "CREDENTIALS_NONE": "تنظیم‌نشده",
+      "CREDENTIALS_NOT_NEEDED": "نیازی نیست",
+      "SERVER_DEFAULT": "پیش‌فرض سرور"
     },
     "S3": {
       "SECTIONS": {
-        "CREDENTIALS": "اطلاعات ورود",
+        "CREDENTIALS": "اطلاعات دسترسی",
         "BUCKET": "مخزن",
-        "BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده."
+        "BUCKET_HINT": "محل ذخیره فایل‌های بارگذاری‌شده.",
+        "CREDENTIALS_HINT": "کلید دسترسی IAM با مجوز خواندن و نوشتن در مخزن."
       },
       "LABELS": {
         "REGION": "منطقه",
-        "BUCKET": "مخزن"
+        "BUCKET": "مخزن",
+        "ACCESS_KEY_ID": "شناسه کلید دسترسی",
+        "SECRET_ACCESS_KEY": "کلید محرمانه دسترسی"
       },
       "PLACEHOLDERS": {
         "REGION": "منطقه",
-        "BUCKET": "مخزن"
+        "BUCKET": "مخزن",
+        "ACCESS_KEY_ID": "شناسه کلید دسترسی",
+        "SECRET_ACCESS_KEY": "کلید محرمانه دسترسی"
       },
       "HINTS": {
-        "ACCESS_KEY_ID": "بخش عمومی جفت‌کلید.",
-        "SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند."
-      }
+        "ACCESS_KEY_ID": "بخش عمومی جفت کلید.",
+        "SECRET_ACCESS_KEY": "این مقدار فقط هنگام ایجاد کلید نمایش داده می‌شود. مقادیر ذخیره‌شده به‌صورت پوشیده نمایش داده می‌شوند.",
+        "REGION": "منطقه AWS که مخزن در آن قرار دارد؛ مانند us-east-1 یا eu-west-1.",
+        "BUCKET": "نام مخزن دقیقاً مطابق نام آن در کنسول S3."
+      },
+      "HEADER": "پیکربندی S3",
+      "SUBTITLE": "فایل‌های بارگذاری‌شده را در مخزن Amazon S3 ذخیره کنید."
     },
     "WASABI": {
       "SECTIONS": {
@@ -3668,14 +3781,46 @@
       }
     },
     "PROVIDERS": {
-      "LOCAL": {},
-      "S3": {},
-      "WASABI": {},
-      "CLOUDINARY": {},
-      "DIGITALOCEAN": {}
+      "LOCAL": {
+        "NAME": "دیسک محلی",
+        "DESCRIPTION": "فایل‌ها در سیستم فایل خود سرور API ذخیره می‌شوند."
+      },
+      "S3": {
+        "NAME": "Amazon S3",
+        "DESCRIPTION": "فایل‌ها در یک مخزن AWS S3 ذخیره می‌شوند. از کلید دسترسی IAM با مجوز خواندن و نوشتن در مخزن استفاده کنید."
+      },
+      "WASABI": {
+        "NAME": "Wasabi",
+        "DESCRIPTION": "فضای ذخیره‌سازی ابری سازگار با S3. هنگام ذخیره تنظیمات، اطلاعات دسترسی با Wasabi بررسی می‌شوند."
+      },
+      "CLOUDINARY": {
+        "NAME": "Cloudinary",
+        "DESCRIPTION": "میزبانی تصویر و ویدئو. نام فضای ابری و کلیدهای API در بخش API Keys کنسول Cloudinary قرار دارند."
+      },
+      "DIGITALOCEAN": {
+        "NAME": "DigitalOcean Spaces",
+        "DESCRIPTION": "فضای ذخیره‌سازی شیء سازگار با S3 با CDN اختیاری. کلید دسترسی Spaces را در پنل کنترل DigitalOcean ایجاد کنید."
+      },
+      "DOCS_LINK": "دریافت کلیدها از کجا؟"
     },
-    "LOCAL": {},
-    "CHECK": {}
+    "LOCAL": {
+      "HEADER": "ذخیره‌سازی محلی",
+      "WHERE": "فایل‌های بارگذاری‌شده در سیستم فایل سرور API نوشته می‌شوند.",
+      "NO_CONFIG": "نیازی به پیکربندی نیست؛ ذخیره‌سازی محلی بلافاصله قابل استفاده است.",
+      "WARNING": "اگر سرور بدون volume پایدار مجدداً مستقر شود، فایل‌ها از بین می‌روند و بین چند نمونه API نیز به اشتراک گذاشته نمی‌شوند. در محیط عملیاتی از ارائه‌دهنده ابری استفاده کنید."
+    },
+    "CHECK": {
+      "BUTTON": "بررسی پیکربندی",
+      "OK": "همه فیلدهای الزامی تکمیل شده‌اند و نشانی‌ها معتبرند. اعتبار کلیدها فقط توسط ارائه‌دهنده بررسی می‌شود.",
+      "OK_LOCAL": "ذخیره‌سازی محلی به پیکربندی نیاز ندارد.",
+      "OK_SERVER_DEFAULTS": "موردی وجود ندارد. فیلدها خالی گذاشته شده‌اند تا از پیکربندی خود سرور استفاده شود:",
+      "MISSING": "موارد واردنشده:",
+      "INVALID_URL": "نشانی HTTP یا HTTPS معتبر نیست:",
+      "HTTPS_REQUIRED": "باید از https:// استفاده شود؛ کلیدها به این نشانی ارسال می‌شوند:"
+    },
+    "FILE_PROVIDER": "ارائه‌دهنده فضای ذخیره‌سازی فایل",
+    "SHOW_SECRET": "نمایش مقدار محرمانه",
+    "HIDE_SECRET": "پنهان‌کردن مقدار محرمانه"
   },
   "SETTINGS_GENERAL": {
     "ACCOUNT": {
