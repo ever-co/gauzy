@@ -8,11 +8,17 @@ jest.mock('@gauzy/core', () => ({
 }));
 
 import { BadRequestException } from '@nestjs/common';
-import { SubscriptionBillingRunDecision, SubscriptionBillingStatus, SubscriptionStatus } from '../subscription.types';
+import {
+	SubscriptionBillingRunDecision,
+	SubscriptionBillingRunMode,
+	SubscriptionBillingStatus,
+	SubscriptionStatus
+} from '../subscription.types';
 import {
 	billingRunInstantOf,
 	billingRunKeyOf,
 	billingRunLimitOf,
+	billingRunModeOf,
 	billingRunRefusalOf,
 	billingRunResultOf,
 	billingRunTallyOf,
@@ -266,5 +272,33 @@ describe('billingRunKeyOf', () => {
 		expect(() => billingRunKeyOf('short')).toThrow(/^SUBSCRIPTION_BILLING_RUN_KEY_INVALID:/);
 		expect(() => billingRunKeyOf('k'.repeat(256))).toThrow(BadRequestException);
 		expect(billingRunKeyOf('k'.repeat(255))).toHaveLength(255);
+	});
+});
+
+describe('billingRunModeOf', () => {
+	it('runs the pass the route has always run for the body it has always taken', () => {
+		expect(billingRunModeOf({})).toBe(SubscriptionBillingRunMode.PASS);
+		expect(billingRunModeOf({ asOf: NOVEMBER_26, limit: 25, subscriptionId: SUBSCRIPTION })).toBe(
+			SubscriptionBillingRunMode.PASS
+		);
+		expect(billingRunModeOf({ subscriptionIds: [], preview: false, async: false })).toBe(SubscriptionBillingRunMode.PASS);
+	});
+
+	it('records the run when it is narrowed to a list, a plan or a customer', () => {
+		expect(billingRunModeOf({ subscriptionIds: [SUBSCRIPTION, OTHER] })).toBe(SubscriptionBillingRunMode.RUN);
+		expect(billingRunModeOf({ planId: OTHER })).toBe(SubscriptionBillingRunMode.RUN);
+		expect(billingRunModeOf({ customerId: OTHER, limit: 25 })).toBe(SubscriptionBillingRunMode.RUN);
+	});
+
+	it('previews or starts the run when the caller asks for it', () => {
+		expect(billingRunModeOf({ preview: true })).toBe(SubscriptionBillingRunMode.PREVIEW);
+		expect(billingRunModeOf({ preview: true, planId: OTHER })).toBe(SubscriptionBillingRunMode.PREVIEW);
+		expect(billingRunModeOf({ async: true })).toBe(SubscriptionBillingRunMode.START);
+		expect(billingRunModeOf({ async: true, subscriptionId: SUBSCRIPTION })).toBe(SubscriptionBillingRunMode.START);
+	});
+
+	it('refuses a preview asked to answer with an operation', () => {
+		expect(() => billingRunModeOf({ preview: true, async: true })).toThrow(/^SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC:/);
+		expect(() => billingRunModeOf({ preview: true, async: true })).toThrow(BadRequestException);
 	});
 });

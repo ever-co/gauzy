@@ -587,6 +587,26 @@ export interface ISubscriptionBillingRunRequest {
 	customerId?: ID;
 }
 
+/** What a caller asks of a billing run: which subscriptions, and whether it answers with a preview or its operation. */
+export interface ISubscriptionBillingRunAsk extends ISubscriptionBillingRunRequest {
+	/** Answer what the run would do, writing nothing. */
+	preview?: boolean;
+	/** Answer with the run's operation and let the run go on after the answer. */
+	async?: boolean;
+}
+
+/** How a billing run answers its caller. */
+export enum SubscriptionBillingRunMode {
+	/** The pass the route has always run, answering as it always has. */
+	PASS = 'PASS',
+	/** What the run would do, writing nothing. */
+	PREVIEW = 'PREVIEW',
+	/** The run's operation, the run going on after the answer. */
+	START = 'START',
+	/** The run to its end, recorded as an operation. */
+	RUN = 'RUN'
+}
+
 /** What a run does with one subscription. */
 export enum SubscriptionBillingRunDecision {
 	/** Bills the cycle of the period that is due. */

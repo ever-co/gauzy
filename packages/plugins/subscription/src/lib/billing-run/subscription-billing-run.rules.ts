@@ -4,12 +4,14 @@ import { Money } from '@gauzy/core';
 import { addDays } from '../subscription.cycle';
 import {
 	ISubscriptionBillingOutcome,
+	ISubscriptionBillingRunAsk,
 	ISubscriptionBillingRunFailure,
 	ISubscriptionBillingRunLine,
 	ISubscriptionBillingRunRequest,
 	ISubscriptionBillingRunResult,
 	ISubscriptionBillingRunTotal,
 	SubscriptionBillingRunDecision,
+	SubscriptionBillingRunMode,
 	SubscriptionBillingStatus,
 	SubscriptionStatus
 } from '../subscription.types';
@@ -357,4 +359,49 @@ export function billingRunKeyOf(value: unknown): string | undefined {
 	}
 
 	return key;
+}
+
+/**
+ * @param ask What the caller asked of the run.
+ * @returns True when it narrows the run in a way only a recorded run reads: a list of subscriptions, a plan, a customer.
+ */
+function isNarrowedRun(ask: ISubscriptionBillingRunAsk): boolean {
+	const namesMany = (ask.subscriptionIds ?? []).length > 0;
+	const onPlan = !!ask.planId;
+	const ofCustomer = !!ask.customerId;
+
+	return namesMany || onPlan || ofCustomer;
+}
+
+/**
+ * How a run answers. A caller that sends what the route has always taken gets the pass it has always run; a list of
+ * subscriptions, a plan, a customer or `async` records the run as an operation, and `preview` writes nothing.
+ *
+ * @param ask What the caller asked of the run.
+ * @returns The way the run answers.
+ * @throws BadRequestException `SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC` when both a preview and an operation are asked.
+ */
+export function billingRunModeOf(ask: ISubscriptionBillingRunAsk): SubscriptionBillingRunMode {
+	const previews = ask.preview === true;
+	const detached = ask.async === true;
+
+	if (previews && detached) {
+		throw new BadRequestException(
+			'SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC: a preview answers at once and starts no operation; send it without async.'
+		);
+	}
+
+	if (previews) {
+		return SubscriptionBillingRunMode.PREVIEW;
+	}
+
+	if (detached) {
+		return SubscriptionBillingRunMode.START;
+	}
+
+	if (isNarrowedRun(ask)) {
+		return SubscriptionBillingRunMode.RUN;
+	}
+
+	return SubscriptionBillingRunMode.PASS;
 }
