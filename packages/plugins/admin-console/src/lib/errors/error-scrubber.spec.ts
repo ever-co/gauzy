@@ -154,6 +154,17 @@ describe('scrubStackText', () => {
 		expect(scrubStackText(null)).toEqual({ errorType: 'Error', message: '', frames: [] });
 	});
 
+	it('masks a credential pair that heads a stored failure, and keeps the type of an error named after a secret', () => {
+		const password = ['hunter', 'two'].join('');
+
+		const pair = scrubStackText(`password: ${password}\n    at Sender.send (/app/sender.js:1:1)`);
+		const expired = scrubStackText('TokenExpiredError: jwt expired');
+
+		expect(pair.errorType).toBe('Error');
+		expect(stackOf(pair.errorType, pair.message, pair.frames)).not.toContain(password);
+		expect(expired).toEqual({ errorType: 'TokenExpiredError', message: 'jwt expired', frames: [] });
+	});
+
 	it('masks the secrets of a stored failure, on every line', () => {
 		const text = `Error: webhook https://hooks.example.com/in?token=${API_KEY} refused\n    at Sender.send (/app/sender.js:1:1)`;
 

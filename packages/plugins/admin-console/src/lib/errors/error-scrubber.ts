@@ -28,6 +28,9 @@ const FRAME_LINE = /^\s+at\s/;
 /** The `Type: message` head of a stack written as text. */
 const STACK_HEAD = /^([A-Za-z_$][\w$.]{0,127}): ([\s\S]*)$/;
 
+/** How the name of an error type ends: `TokenExpiredError`, `UnauthorizedException`. */
+const ERROR_TYPE_ENDING = /(?:Error|Exception)$/;
+
 /** A JSON Web Token, wherever it stands in a text. */
 const JWT = /eyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/g;
 
@@ -201,10 +204,22 @@ function headOf(lines: string[]): string {
 	return lines.slice(0, firstFrame).join('\n').trim();
 }
 
-/** The head's type and message, or the whole head as the message of an unnamed error. */
+/**
+ * Whether the name of a `name: value` head is a credential's, `password: …`, rather than an error type. The request
+ * log's sensitive names also mark types such as `TokenExpiredError`, which keep their name.
+ */
+function namesCredential(name: string): boolean {
+	const isErrorType = ERROR_TYPE_ENDING.test(name);
+	return !isErrorType && isSensitiveParameter(name);
+}
+
+/** The head's type and message, or the whole head as the message of an unnamed error, a credential pair included. */
 function typeAndMessageOf(head: string): [errorType: string, message: string] {
 	const named = STACK_HEAD.exec(head);
 	if (!named) {
+		return [UNNAMED_ERROR_TYPE, head];
+	}
+	if (namesCredential(named[1])) {
 		return [UNNAMED_ERROR_TYPE, head];
 	}
 	return [bounded(named[1], ERROR_TYPE_LENGTH), named[2]];
