@@ -356,6 +356,30 @@ describe('SubscriptionBillingRunService', () => {
 			expect(outcome).toMatchObject({ billed: 0, skipped: 1 });
 			expect(fixture.billingService.recordRunOf).not.toHaveBeenCalled();
 		});
+
+		it('reports a retried run from what its steps recorded once the compensation walk skipped them', async () => {
+			const fixture = runFixture();
+
+			fixture.outbox.append.mockRejectedValueOnce(new Error('the database went away'));
+
+			await expect(fixture.service.run({ planId: PLAN }, { now: NOW })).rejects.toThrow(
+				/^SUBSCRIPTION_BILLING_RUN_FAILED:/
+			);
+
+			// A retry hands the report the outputs of completed steps only, and the walk marked select and bill skipped.
+			const report = fixture.registry
+				.require(SUBSCRIPTION_BILLING_RUN_OPERATION)
+				.steps.find((step) => step.name === 'report');
+			const input = { ...fixture.operations.operations[0].input, outputs: {} };
+
+			const reported = await report?.invoke(input, { operationId: 'operation-1' } as never);
+
+			expect(reported).toMatchObject({ output: { examined: 1, billed: 1, failed: 0 } });
+			expect(fixture.outbox.append.mock.calls[1][1]).toMatchObject({
+				data: { operationId: 'operation-1', billed: 1 }
+			});
+			expect(fixture.subscriptionService.billCycle).toHaveBeenCalledTimes(1);
+		});
 	});
 
 	describe('started in the background', () => {

@@ -382,11 +382,12 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 		input: ISubscriptionBillingRunStepInput,
 		context: IOperationStepContext
 	): Promise<ISubscriptionBillingRunResult> {
-		const selection = input.outputs.select;
+		const outputs = await this.recordedOutputsOf(input, context.operationId);
+		const selection = outputs.select;
 		const result = billingRunResultOf(
 			input.asOf,
 			{ held: selection?.held ?? [], refusals: selection?.refusals ?? [] },
-			input.outputs.bill?.outcomes ?? []
+			outputs.bill?.outcomes ?? []
 		);
 
 		await this.outbox.append(this.typeOrmSubscriptionBillingRepository.manager, {
@@ -399,6 +400,37 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 		} as Parameters<EventOutboxService['append']>[1]);
 
 		return result;
+	}
+
+	/**
+	 * What the select and bill steps recorded. The runtime hands a step the outputs of completed steps only, and a report
+	 * that failed sends the run through the compensation walk, which marks those two steps, having no undo, as skipped:
+	 * a retried report reads them from the steps' own rows, so it counts what the run billed without billing again.
+	 *
+	 * @param input What the report step was handed.
+	 * @param operationId The run.
+	 * @returns The two steps' outputs.
+	 */
+	private async recordedOutputsOf(
+		input: ISubscriptionBillingRunStepInput,
+		operationId: ID
+	): Promise<ISubscriptionBillingRunStepInput['outputs']> {
+		const handed = input.outputs;
+		const bothHanded = !!handed.select && !!handed.bill;
+
+		if (bothHanded) {
+			return handed;
+		}
+
+		const steps = await this.operationService.findSteps(operationId);
+		const recorded = (name: SubscriptionBillingRunStep) => steps.find((step) => step.name === name)?.output;
+		const select = handed.select ?? recorded(SubscriptionBillingRunStep.SELECT);
+		const bill = handed.bill ?? recorded(SubscriptionBillingRunStep.BILL);
+
+		return {
+			select: select as ISubscriptionBillingRunSelection | undefined,
+			bill: bill as ISubscriptionBillingRunBilled | undefined
+		};
 	}
 
 	/**
