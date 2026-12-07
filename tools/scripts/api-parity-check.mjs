@@ -135,6 +135,8 @@ const GRAPHQL_ONLY = {
 	subscriptionPlanByCode: 'A plan addressed by its code rather than its id; REST filters the plan route by code.',
 	upcomingSubscriptionBilling:
 		'The next billing of a subscription, a computation over its lines and plan that writes nothing; REST serves it at `/subscriptions/:id/upcoming-billing` on the subscription resource.',
+	subscriptionBillingRunPreview:
+		'What a billing run would do, a computation over the subscriptions it takes that writes nothing; REST serves it as `POST /subscriptions/billing-run` with `preview`.',
 	warehouseBinSubtree: 'Everything under a bin, a walk of the bin hierarchy.',
 	warehouseBinContents: 'What a bin holds, derived from the stock ledger.',
 	warehouseBinCapacity: 'How much of a bin’s capacity a request would use, a conversion and a comparison.',
