@@ -409,6 +409,10 @@ export class TimeActivityDetailsComponent implements OnInit {
 	 * every time entry - where it is saved as a PDF (or printed).
 	 */
 	downloadPdf(): void {
+		// Never a PDF of a day still being read, or of one that could not be
+		if (!this.exportReady) {
+			return;
+		}
 		const locale = this._translateService.getCurrentLang() || 'en';
 		const t = (key: string, params?: Record<string, unknown>) => this._translateService.instant(key, params);
 		const d = (key: string, params?: Record<string, unknown>) => t('REPORT_PAGE.TIME_LIMIT.DETAILS.' + key, params);
@@ -630,6 +634,8 @@ export class TimeActivityDetailsComponent implements OnInit {
 		const ticket = ++this.loadTicket;
 		this.loading = true;
 		this.failed = false;
+		// A reload can start outside this view's events (a change saved in the entry's own dialog): show it now
+		this._cd.markForCheck();
 
 		try {
 			// Breaks too, to show them apart (a report filter, which the log read takes as the limits report's does)

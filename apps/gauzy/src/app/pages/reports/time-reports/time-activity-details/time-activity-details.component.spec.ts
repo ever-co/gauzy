@@ -212,7 +212,13 @@ describe('TimeActivityDetailsComponent', () => {
 		entryDialog.next(null);
 		expect(component.entryChanged).toBe(false);
 
+		const markForCheck = TestBed.inject(ChangeDetectorRef).markForCheck as jest.Mock;
+		markForCheck.mockClear();
 		entryDialog.next({ id: 'a' });
+		// The reload shows at once: no PDF of the day being read again
+		expect(component.loading).toBe(true);
+		expect(component.exportReady).toBe(false);
+		expect(markForCheck).toHaveBeenCalled();
 		await settle();
 		expect(component.entryChanged).toBe(true);
 		// Read again: the day, and the day before, twice each
