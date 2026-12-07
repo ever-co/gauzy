@@ -85,12 +85,39 @@ describe('findReservedDataKey', () => {
 		}
 		level.child = JSON.parse('{ "valueOf": 1 }');
 
-		expect(findReservedDataKey(root)?.key).toBe('valueOf');
+		expect(findReservedDataKey(root)).toEqual({
+			key: 'valueOf',
+			path: `...child${'.child'.repeat(18)}.valueOf`
+		});
 	});
 
-	it('reads an object it meets twice only once', () => {
-		const shared: Record<string, unknown> = { sku: 'A-1' };
-		shared.self = shared;
+	it('spells out the last 20 keys of a deep path behind an ellipsis, however deep the key sits', () => {
+		const depth = 1_000_000;
+		const body = JSON.parse(`${'['.repeat(depth)}{ "toString": 1 }${']'.repeat(depth)}`);
+
+		expect(findReservedDataKey(body)).toEqual({ key: 'toString', path: `...${'[0]'.repeat(19)}.toString` });
+	});
+
+	it('spells out a path of 20 keys whole, and cuts one of 21', () => {
+		const twenty = JSON.parse(`${'{ "a": '.repeat(19)}{ "toString": 1 }${' }'.repeat(19)}`);
+		const twentyOne = JSON.parse(`${'{ "a": '.repeat(20)}{ "toString": 1 }${' }'.repeat(20)}`);
+
+		expect(findReservedDataKey(twenty)?.path).toBe(`a${'.a'.repeat(18)}.toString`);
+		expect(findReservedDataKey(twentyOne)?.path).toBe(`...a${'.a'.repeat(18)}.toString`);
+	});
+
+	it('cuts a path holding a long key to its last 256 characters', () => {
+		const longKey = 'k'.repeat(1_000);
+		const body = JSON.parse(`{ "${longKey}": { "toString": 1 } }`);
+
+		const path = findReservedDataKey(body)?.path ?? '';
+
+		expect(path).toHaveLength(3 + 256);
+		expect(path).toBe(`...${`${longKey}.toString`.slice(-256)}`);
+	});
+
+	it('reads a value shared under two keys under each of them', () => {
+		const shared = { sku: 'A-1', rows: [{ qty: 2 }] };
 
 		expect(findReservedDataKey({ first: shared, second: shared })).toBeNull();
 	});

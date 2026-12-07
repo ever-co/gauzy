@@ -128,6 +128,17 @@ describe('refuseReservedDataKeys', () => {
 		expect(response.body.details).toEqual({ key: '__proto__', path: '__proto__', location: 'body' });
 	});
 
+	it('names a deep key by the last keys of its path, in the message and the details alike', async () => {
+		const depth = 10_000;
+		const sent = `{ "rows": ${'['.repeat(depth)}{ "toString": 1 }${']'.repeat(depth)} }`;
+		const path = `...${'[0]'.repeat(19)}.toString`;
+
+		const response = await postJson('/api/notes', sent).expect(400);
+
+		expect(response.body.details).toEqual({ key: 'toString', path, location: 'body' });
+		expect(response.body.message).toContain(` at ${path} `);
+	});
+
 	it('refuses the key in a form body too', async () => {
 		const response = await request(app.getHttpServer())
 			.post('/api/notes')

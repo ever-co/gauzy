@@ -21,17 +21,26 @@ export interface ReservedDataKey {
 	readonly path: string;
 }
 
-/** One step from the body down to a value: a key of an object, or a position in a list. */
-interface PathStep {
+/** An object or a list of the body: how many keys deep it sits, and the key or position it sits under. */
+interface BodyValue {
+	readonly value: object;
+	readonly depth: number;
 	readonly segment: string | number;
-	readonly parent?: PathStep;
 }
 
-/** An object or a list still to be read, with the way down to it. */
-interface PendingValue {
-	readonly value: object;
-	readonly path?: PathStep;
+/** A value the walk read, and the first reserved key it holds, if any. */
+interface ReadValue {
+	readonly entry: BodyValue;
+	readonly reservedKey?: string;
 }
+
+/** A refusal spells out at most the last this many keys of a path, behind an ellipsis. */
+const PATH_SEGMENTS_SHOWN = 20;
+
+/** And at most the last this many characters of it, since one key may be long. */
+const PATH_CHARACTERS_SHOWN = 256;
+
+const ELIDED_PATH_START = '...';
 
 export function isReservedDataKey(key: string): boolean {
 	return RESERVED_DATA_KEYS.has(key);
@@ -41,67 +50,121 @@ function isObjectOrList(value: unknown): value is object {
 	return typeof value === 'object' && value !== null;
 }
 
-function appendSegment(path: string, segment: string | number): string {
-	if (typeof segment === 'number') {
-		return `${path}[${segment}]`;
+function queueIfObjectOrList(value: unknown, depth: number, segment: string | number, pending: BodyValue[]): void {
+	if (isObjectOrList(value)) {
+		pending.push({ value, depth, segment });
 	}
-	if (path === '') {
-		return segment;
-	}
-	return `${path}.${segment}`;
 }
 
-/** The path is only spelled out for the key that is refused, so reading a large body builds no text. */
-function pathText(step: PathStep): string {
-	const segments: Array<string | number> = [];
-	for (let current: PathStep | undefined = step; current; current = current.parent) {
-		segments.push(current.segment);
-	}
-	return segments.reverse().reduce<string>(appendSegment, '');
+function queueItems(list: readonly unknown[], depth: number, pending: BodyValue[]): void {
+	list.forEach((item, position) => queueIfObjectOrList(item, depth, position, pending));
 }
 
-function queueIfUnread(
-	value: unknown,
-	segment: string | number,
-	parent: PathStep | undefined,
-	pending: PendingValue[],
-	read: WeakSet<object>
-): void {
-	if (!isObjectOrList(value)) {
-		return;
-	}
-	if (read.has(value)) {
-		return;
-	}
-	read.add(value);
-	pending.push({ value, path: { segment, parent } });
-}
-
-function queueItems(
-	entry: PendingValue,
-	list: readonly unknown[],
-	pending: PendingValue[],
-	read: WeakSet<object>
-): void {
-	list.forEach((item, position) => queueIfUnread(item, position, entry.path, pending, read));
-}
-
-/** Answers the first reserved key of the object, or queues each of its values to be read. */
-function reservedKeyOf(entry: PendingValue, pending: PendingValue[], read: WeakSet<object>): ReservedDataKey | null {
-	const record = entry.value as Record<string, unknown>;
+/** Queues the values of the object, and answers the first of its keys that is reserved. */
+function queueValues(record: Record<string, unknown>, depth: number, pending: BodyValue[]): string | undefined {
+	let reservedKey: string | undefined;
 	for (const key of Object.keys(record)) {
-		if (isReservedDataKey(key)) {
-			return { key, path: pathText({ segment: key, parent: entry.path }) };
+		const isFirstReserved = reservedKey === undefined && isReservedDataKey(key);
+		if (isFirstReserved) {
+			reservedKey = key;
 		}
-		queueIfUnread(record[key], key, entry.path, pending, read);
+		queueIfObjectOrList(record[key], depth, key, pending);
+	}
+	return reservedKey;
+}
+
+/** Queues the objects and lists under the entry, and answers what was read of it. */
+function readValue(entry: BodyValue, pending: BodyValue[]): ReadValue {
+	const depth = entry.depth + 1;
+	if (Array.isArray(entry.value)) {
+		queueItems(entry.value, depth, pending);
+		return { entry };
+	}
+	const reservedKey = queueValues(entry.value as Record<string, unknown>, depth, pending);
+	return { entry, reservedKey };
+}
+
+/**
+ * Reads the objects and lists of the body until `isWanted` answers yes, and answers that one. The walk keeps its own
+ * list of what is left to read, so a body nested deeper than the call stack does not stop it, and it reads a parser's
+ * output, which is a tree, so it keeps no record of what it has read. It finishes everything under a value before it
+ * reads anything beside it.
+ */
+function walkUntil(body: object, isWanted: (read: ReadValue) => boolean): ReadValue | null {
+	const pending: BodyValue[] = [{ value: body, depth: 0, segment: '' }];
+	for (let entry = pending.pop(); entry; entry = pending.pop()) {
+		const read = readValue(entry, pending);
+		if (isWanted(read)) {
+			return read;
+		}
 	}
 	return null;
 }
 
+function holdsReservedKey(read: ReadValue): boolean {
+	return read.reservedKey !== undefined;
+}
+
+/** The depth of the first key a refusal spells out (depth 0 is the body itself, which no key leads to). */
+function firstShownDepth(holder: BodyValue): number {
+	const firstWanted = holder.depth + 2 - PATH_SEGMENTS_SHOWN;
+	return Math.max(1, firstWanted);
+}
+
 /**
- * The first reserved key of a parsed request body, at any depth, in objects and lists alike. The walk keeps its own
- * list of what is left to read and reads each object once, so neither a body nested deeper than the call stack nor a
- * cycle stops it. The body is only read, never changed.
+ * The keys leading to the holder from the first shown depth, read on a second walk that keeps one key per shown level.
+ * Since the walk finishes everything under a value before anything beside it, the last value read at each level above
+ * the holder, when the holder is reached, is its own ancestor.
+ */
+function segmentsTo(body: object, holder: BodyValue, firstShown: number): Array<string | number> {
+	const segments: Array<string | number> = [];
+	const isHolder = ({ entry }: ReadValue): boolean => {
+		if (entry.depth >= firstShown) {
+			segments[entry.depth - firstShown] = entry.segment;
+		}
+		return entry.value === holder.value;
+	};
+	walkUntil(body, isHolder);
+	return segments.slice(0, holder.depth - firstShown + 1);
+}
+
+function appendSegment(path: string, segment: string | number): string {
+	if (typeof segment === 'number') {
+		return `${path}[${segment}]`;
+	}
+	const isFirstKey = path === '' || path === ELIDED_PATH_START;
+	if (isFirstKey) {
+		return `${path}${segment}`;
+	}
+	return `${path}.${segment}`;
+}
+
+/** The path as a refusal shows it: its last characters behind an ellipsis when it is long. */
+function shownPath(path: string): string {
+	if (path.length <= PATH_CHARACTERS_SHOWN) {
+		return path;
+	}
+	const tail = path.slice(-PATH_CHARACTERS_SHOWN);
+	return `${ELIDED_PATH_START}${tail}`;
+}
+
+/** The path of the reserved key the holder holds, with its last keys only, behind an ellipsis when it is deeper. */
+function pathOf(body: object, holder: BodyValue, key: string): string {
+	const firstShown = firstShownDepth(holder);
+	const segments = segmentsTo(body, holder, firstShown);
+	segments.push(key);
+	let start = '';
+	if (firstShown > 1) {
+		start = ELIDED_PATH_START;
+	}
+	const path = segments.reduce<string>(appendSegment, start);
+	return shownPath(path);
+}
+
+/**
+ * The first reserved key of a parsed request body, at any depth, in objects and lists alike. The body is only read,
+ * never changed. Its path is only worked out for a body that holds one, on a second walk that keeps the keys of the
+ * last levels only, so reading a body costs no more memory than the list of what is left to read.
  *
  * @param body The parsed body (`JSON.parse` keeps a `__proto__` key as a key of its own, so it is found too).
  * @returns The key and its path, or `null` when the body holds none.
@@ -110,19 +173,12 @@ export function findReservedDataKey(body: unknown): ReservedDataKey | null {
 	if (!isObjectOrList(body)) {
 		return null;
 	}
-	const pending: PendingValue[] = [{ value: body }];
-	const read = new WeakSet<object>([body]);
-	for (let entry = pending.pop(); entry; entry = pending.pop()) {
-		if (Array.isArray(entry.value)) {
-			queueItems(entry, entry.value, pending, read);
-			continue;
-		}
-		const found = reservedKeyOf(entry, pending, read);
-		if (found) {
-			return found;
-		}
+	const found = walkUntil(body, holdsReservedKey);
+	if (!found?.reservedKey) {
+		return null;
 	}
-	return null;
+	const path = pathOf(body, found.entry, found.reservedKey);
+	return { key: found.reservedKey, path };
 }
 
 /** A query text read as the query parser reads it: `+` is a space, and text that does not decode stays as sent. */
@@ -165,7 +221,7 @@ export function findReservedQueryKey(rawQuery: string): ReservedDataKey | null {
 		const name = decodeQueryText(parameter.slice(0, nameEndOf(parameter)));
 		const key = keysOfParameterName(name).find(isReservedDataKey);
 		if (key !== undefined) {
-			return { key, path: name };
+			return { key, path: shownPath(name) };
 		}
 	}
 	return null;
