@@ -719,7 +719,8 @@ $agenda-columns: 4.5rem minmax(0, 1fr) 4.5rem 5.5rem;
 	color: var(--gauzy-text-color-2);
 }
 
-// A project or client: its name and time on one line, a hairline-thin share under.
+// A project or client on one line: its name, its share of the day beside it,
+// then its time. The bars start at the same x in every row so they compare.
 .shares {
 	display: flex;
 	flex-direction: column;
@@ -730,17 +731,32 @@ $agenda-columns: 4.5rem minmax(0, 1fr) 4.5rem 5.5rem;
 }
 
 .share-row {
-	display: flex;
-	flex-direction: column;
-	gap: 0.25rem;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 4rem auto;
+	align-items: center;
+	gap: 0.75rem;
 }
 
+// The name and the time are siblings in the markup; here they join the row's
+// grid on either side of the bar.
 .share-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.75rem;
-	min-width: 0;
+	display: contents;
+}
+
+.share-name {
+	grid-column: 1;
+	grid-row: 1;
+}
+
+.share-line {
+	grid-column: 2;
+	grid-row: 1;
+}
+
+.share-value {
+	grid-column: 3;
+	grid-row: 1;
+	text-align: end;
 }
 
 .share-name {
@@ -775,7 +791,7 @@ $agenda-columns: 4.5rem minmax(0, 1fr) 4.5rem 5.5rem;
 
 .share-line {
 	display: block;
-	height: 2px;
+	height: 4px;
 	overflow: hidden;
 	border-radius: 999px;
 	background-color: nb-theme(border-basic-color-4);
