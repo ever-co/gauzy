@@ -86,10 +86,11 @@ const SCHEMED_AUTHORIZATION = /\b(authorization["']?\s*[:=]\s*)(Bearer|Basic|Dig
 
 /**
  * An authorization header's unquoted value with another scheme, or none: `ApiKey k-1`, a bare key. Its second word is
- * taken too, since a scheme cannot be told from the prose after a bare key. A quoted value is the pair step's.
+ * taken too, since a scheme cannot be told from the prose after a bare key, unless it names a pair (`password: …`),
+ * which the pair step masks. A quoted value is the pair step's.
  */
 const OTHER_AUTHORIZATION =
-	/\b(authorization["']?\s*[:=]\s*)(?!(?:Bearer|Basic|Digest|Token)\s)([^\s"'<>`,;)}]+)(?:[ \t]+[^\s"'<>`,;)}]+)?/gi;
+	/\b(authorization["']?\s*[:=]\s*)(?!(?:Bearer|Basic|Digest|Token)\s)([^\s"'<>`,;)}]+)(?:[ \t]+(?![^\s"'<>`,;)}:=]+\s*[:=])[^\s"'<>`,;)}]+)?/gi;
 
 /** The other value masked, unless its first word is the mask already: the word after it is then prose. */
 function maskOtherAuthorization(value: string, head: string, firstWord: string): string {

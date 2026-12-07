@@ -91,6 +91,20 @@ describe('maskDeadLetterJson', () => {
 		);
 	});
 
+	it('masks a credential pair that follows an authorization value', () => {
+		const password = ['hunter', 'two'].join('');
+
+		expect(maskDeadLetterText(`Upstream refused Authorization: missing password: ${password}`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE} password: ${REDACTED_VALUE}`
+		);
+		expect(maskDeadLetterText(`Upstream refused Authorization: missing password = ${password}`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE} password = ${REDACTED_VALUE}`
+		);
+		expect(maskDeadLetterText(`Upstream refused Authorization: password: ${password}`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE}`
+		);
+	});
+
 	it('masks a URL whose password holds a bracket or a parenthesis, and a secret named in a pair', () => {
 		expect(maskDeadLetterText('connect postgres://gauzy:pa(ss]word@pg-rw/db refused')).toBe(
 			`connect ${REDACTED_VALUE} refused`
