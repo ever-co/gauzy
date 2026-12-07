@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { ApiErrorCode, ApiException } from '../core/errors';
-import { findReservedDataKey, ReservedDataKey } from './reserved-data-keys';
+import { findReservedDataKey, findReservedQueryKey, ReservedDataKey } from './reserved-data-keys';
 
 /** Where in the request a reserved key was found. */
 export type ReservedDataKeyLocation = 'body' | 'query';
@@ -56,11 +56,32 @@ function reservedKeyRefusal(found: ReservedDataKey, location: ReservedDataKeyLoc
 	});
 }
 
+function rawQueryOf(url: string): string {
+	const queryStart = url.indexOf('?');
+	if (queryStart === -1) {
+		return '';
+	}
+	return url.slice(queryStart + 1);
+}
+
+/** The refusal for the first reserved key of the body, else of the query string, or `null` when neither holds one. */
+function refusalFor(request: Request): ApiException | null {
+	const inBody = findReservedDataKey(request.body);
+	if (inBody) {
+		return reservedKeyRefusal(inBody, 'body');
+	}
+	const inQuery = findReservedQueryKey(rawQueryOf(request.url));
+	if (inQuery) {
+		return reservedKeyRefusal(inQuery, 'query');
+	}
+	return null;
+}
+
 /**
- * Refuses a request whose parsed body holds a key named `toString`, `valueOf`, `hasOwnProperty`, `constructor`,
- * `prototype` or `__proto__`, at any depth, with a 400 that names the key and its path. Mounted right after the body
- * parsers, so it reads REST bodies and GraphQL variables before any route, guard or validation pipe; a body without
- * such a key passes untouched.
+ * Refuses a request whose parsed body or query string holds a key named `toString`, `valueOf`, `hasOwnProperty`,
+ * `constructor`, `prototype` or `__proto__`, at any depth, with a 400 that names the key and its path. Mounted right
+ * after the body parsers, so it reads REST bodies, GraphQL variables and query strings before any route, guard or
+ * validation pipe; a request without such a key passes untouched.
  *
  * @param exemptRoutes The routes left alone (see {@link RESERVED_KEY_CHECK_EXEMPT_ROUTES}).
  */
@@ -76,9 +97,9 @@ export function refuseReservedDataKeys(exemptRoutes: readonly string[] = RESERVE
 			next();
 			return;
 		}
-		const found = findReservedDataKey(request.body);
-		if (found) {
-			next(reservedKeyRefusal(found, 'body'));
+		const refusal = refusalFor(request);
+		if (refusal) {
+			next(refusal);
 			return;
 		}
 		next();

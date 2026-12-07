@@ -1,4 +1,4 @@
-import { findReservedDataKey, RESERVED_DATA_KEYS } from './reserved-data-keys';
+import { findReservedDataKey, findReservedQueryKey, RESERVED_DATA_KEYS } from './reserved-data-keys';
 
 /**
  * A key of a request body that the validation pipe and the object builder behind it would drop without a word: the
@@ -93,5 +93,53 @@ describe('findReservedDataKey', () => {
 		shared.self = shared;
 
 		expect(findReservedDataKey({ first: shared, second: shared })).toBeNull();
+	});
+});
+
+/**
+ * The query parser keeps `toString`, `valueOf`, `hasOwnProperty`, `constructor` and `prototype` as keys, which the
+ * validation pipe then drops like a body's, and drops `__proto__` itself: the raw query is read for all six.
+ */
+describe('findReservedQueryKey', () => {
+	it.each(['toString', 'valueOf', 'hasOwnProperty', 'constructor', 'prototype', '__proto__'])(
+		'names the key %s in a parameter name, with the name as sent',
+		(key) => {
+			expect(findReservedQueryKey(`search=Acme&where[metadata][${key}]=1`)).toEqual({
+				key,
+				path: `where[metadata][${key}]`
+			});
+		}
+	);
+
+	it('names a reserved parameter at the top of the query', () => {
+		expect(findReservedQueryKey('constructor=1')).toEqual({ key: 'constructor', path: 'constructor' });
+		expect(findReservedQueryKey('__proto__[isAdmin]=true')).toEqual({
+			key: '__proto__',
+			path: '__proto__[isAdmin]'
+		});
+	});
+
+	it('reads a name the way the query parser decodes it', () => {
+		expect(findReservedQueryKey('%5F%5Fproto%5F%5F%5BisAdmin%5D=true')).toEqual({
+			key: '__proto__',
+			path: '__proto__[isAdmin]'
+		});
+		expect(findReservedQueryKey('where%5BtoString%5D')).toEqual({ key: 'toString', path: 'where[toString]' });
+		expect(findReservedQueryKey('filter[a=b][valueOf]=1')).toEqual({
+			key: 'valueOf',
+			path: 'filter[a=b][valueOf]'
+		});
+		expect(findReservedQueryKey('%E0%A4%A[prototype]=1')).toEqual({
+			key: 'prototype',
+			path: '%E0%A4%A[prototype]'
+		});
+	});
+
+	it('passes an ordinary query, values and dotted names included', () => {
+		const query =
+			'where[organizationId]=4b1d7c1e&relations[0]=tags&order[createdAt]=DESC&search=toString&tags[]=constructor&a.toString=1&bad=%E0%A4%A';
+
+		expect(findReservedQueryKey(query)).toBeNull();
+		expect(findReservedQueryKey('')).toBeNull();
 	});
 });

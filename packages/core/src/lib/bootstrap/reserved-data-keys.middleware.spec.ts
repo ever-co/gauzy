@@ -1,4 +1,5 @@
-import { Body, Controller, HttpCode, INestApplication, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { ApiExceptionFilter, DatabaseErrorFilter } from '../core/errors';
@@ -44,6 +45,11 @@ class EchoController {
 	graphql(@Body() body: unknown): { data: unknown } {
 		return { data: body };
 	}
+
+	@Get(['/api/notes', ...EXEMPT_PATHS])
+	list(@Query() query: unknown): { query: unknown } {
+		return { query };
+	}
 }
 
 /**
@@ -52,11 +58,12 @@ class EchoController {
  * client reads.
  */
 describe('refuseReservedDataKeys', () => {
-	let app: INestApplication;
+	let app: NestExpressApplication;
 
 	beforeAll(async () => {
 		const moduleRef = await Test.createTestingModule({ controllers: [EchoController] }).compile();
-		app = moduleRef.createNestApplication({ logger: false });
+		app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
+		app.set('query parser', 'extended');
 		installBodyParsers(app, { graphqlPath: '/graphql', env: {} });
 		app.use(refuseReservedDataKeys());
 		app.useGlobalFilters(new DatabaseErrorFilter(app.getHttpAdapter()));
@@ -150,6 +157,45 @@ describe('refuseReservedDataKeys', () => {
 		const response = await request(app.getHttpServer()).post('/graphql').send(body).expect(200);
 
 		expect(response.body).toEqual({ data: body });
+	});
+
+	it.each(['toString', 'valueOf', 'hasOwnProperty', 'constructor', 'prototype', '__proto__'])(
+		'refuses the key %s in a query string, naming the parameter as it was sent',
+		async (key) => {
+			const response = await request(app.getHttpServer())
+				.get(`/api/notes?search=Acme&where[metadata][${key}]=1`)
+				.expect(400);
+
+			expect(response.body.code).toBe('VALIDATION_RESERVED_KEY');
+			expect(response.body.details).toEqual({ key, path: `where[metadata][${key}]`, location: 'query' });
+		}
+	);
+
+	it('refuses an encoded __proto__ parameter, which the query parser alone would drop', async () => {
+		const response = await request(app.getHttpServer())
+			.get('/api/notes?%5F%5Fproto%5F%5F%5BisAdmin%5D=true')
+			.expect(400);
+
+		expect(response.body.details).toEqual({ key: '__proto__', path: '__proto__[isAdmin]', location: 'query' });
+	});
+
+	it('passes an ordinary query to the route unchanged', async () => {
+		const response = await request(app.getHttpServer())
+			.get('/api/notes?where[organizationId]=4b1d7c1e&relations[0]=tags&order[createdAt]=DESC&search=toString')
+			.expect(200);
+
+		expect(response.body).toEqual({
+			query: {
+				where: { organizationId: '4b1d7c1e' },
+				relations: ['tags'],
+				order: { createdAt: 'DESC' },
+				search: 'toString'
+			}
+		});
+	});
+
+	it('leaves the query string of an exempt route alone', async () => {
+		await request(app.getHttpServer()).get('/api/billing/webhook?constructor=1').expect(200);
 	});
 
 	it.each(EXEMPT_PATHS)('leaves %s, whose sender cannot rename a key, receiving the body as sent', async (path) => {

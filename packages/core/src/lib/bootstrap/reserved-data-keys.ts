@@ -124,3 +124,49 @@ export function findReservedDataKey(body: unknown): ReservedDataKey | null {
 	}
 	return null;
 }
+
+/** A query text read as the query parser reads it: `+` is a space, and text that does not decode stays as sent. */
+function decodeQueryText(text: string): string {
+	const spaced = text.replace(/\+/g, ' ');
+	try {
+		return decodeURIComponent(spaced);
+	} catch {
+		return spaced;
+	}
+}
+
+/** Where the name of a parameter ends; as for the query parser, `a[b=c]=d` is named `a[b=c]`. */
+function nameEndOf(parameter: string): number {
+	const bracketEquals = parameter.indexOf(']=');
+	if (bracketEquals !== -1) {
+		return bracketEquals + 1;
+	}
+	const equals = parameter.indexOf('=');
+	if (equals !== -1) {
+		return equals;
+	}
+	return parameter.length;
+}
+
+/** The keys a parameter name nests under: `filter[metadata][toString]` is filter, metadata and toString. */
+function keysOfParameterName(name: string): string[] {
+	return name.split(/[[\]]/).filter((key) => key !== '');
+}
+
+/**
+ * The first reserved key of a raw query string, in the name of any of its parameters. The raw text is read because the
+ * query parser drops a `__proto__` key without a word, before anything else could read it.
+ *
+ * @param rawQuery The query string as sent, without its `?`.
+ * @returns The key, with the parameter's name as its path (`metadata[toString]`), or `null` when the query holds none.
+ */
+export function findReservedQueryKey(rawQuery: string): ReservedDataKey | null {
+	for (const parameter of rawQuery.split('&')) {
+		const name = decodeQueryText(parameter.slice(0, nameEndOf(parameter)));
+		const key = keysOfParameterName(name).find(isReservedDataKey);
+		if (key !== undefined) {
+			return { key, path: name };
+		}
+	}
+	return null;
+}
