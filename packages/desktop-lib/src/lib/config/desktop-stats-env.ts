@@ -58,7 +58,7 @@ export function applyDesktopStatsEnv(
 ): void {
 	const recorded = launch?.[DESKTOP_LAUNCH_CONNECT_ENV];
 	const operator = recorded !== undefined ? recorded : launch?.['EVER_CONNECT_ENABLED'];
-	const env = desktopStatsEnv(additional, version, { EVER_CONNECT_ENABLED: operator });
+	const env = desktopStatsEnv(additional, version, { ...launch, EVER_CONNECT_ENABLED: operator });
 	if (!('EVER_STATS_ENABLED' in env) && additional && 'EVER_STATS_ENABLED' in additional) {
 		delete target['EVER_STATS_ENABLED'];
 	}
