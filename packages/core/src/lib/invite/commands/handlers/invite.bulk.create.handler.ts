@@ -1,11 +1,16 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { ICreateEmailInvitesOutput } from '@gauzy/contracts';
+import { isEmpty } from '@gauzy/utils';
 import { InviteService } from './../../invite.service';
+import { asksForPerAddressResults, InviteBatchService } from './../../invite-batch.service';
 import { InviteBulkCreateCommand } from './../invite.bulk.create.command';
 
 @CommandHandler(InviteBulkCreateCommand)
 export class InviteBulkCreateHandler implements ICommandHandler<InviteBulkCreateCommand> {
-	constructor(private readonly inviteService: InviteService) {}
+	constructor(
+		private readonly inviteService: InviteService,
+		private readonly inviteBatchService: InviteBatchService
+	) {}
 
 	/**
 	 * Executes the bulk invite creation command.
@@ -16,6 +21,10 @@ export class InviteBulkCreateHandler implements ICommandHandler<InviteBulkCreate
 	 */
 	public async execute(command: InviteBulkCreateCommand): Promise<ICreateEmailInvitesOutput> {
 		const { input, languageCode, placeholderEmployeeId } = command;
+		const isClaim = !isEmpty(placeholderEmployeeId);
+		if (!isClaim && asksForPerAddressResults(input)) {
+			return await this.inviteBatchService.send(input, languageCode);
+		}
 		return await this.inviteService.createBulk(input, languageCode, placeholderEmployeeId);
 	}
 }

@@ -1,0 +1,295 @@
+import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
+import { In, Raw } from 'typeorm';
+import { isEmail } from 'class-validator';
+import {
+	ICreateEmailInvitesInput,
+	ICreateEmailInvitesOutput,
+	ID,
+	IInvite,
+	IInviteAccessProfileSource,
+	IInviteAddressResult,
+	INVITE_ACCESS_PROFILES,
+	InviteAddressOutcomeEnum,
+	InviteStatusEnum,
+	LanguagesEnum
+} from '@gauzy/contracts';
+import { isEmpty, isNotEmpty } from '@gauzy/utils';
+import { RequestContext } from '../core/context';
+import { extractRoleIds } from '../user/role-assignment.helper';
+import { UserOrganizationService } from '../user-organization/user-organization.services';
+import { addressesOfBatch } from './invite-address-file';
+import { InviteService } from './invite.service';
+
+/**
+ * Whether a bulk invitation is answered address by address: it sends a file of addresses, names an access profile or
+ * asks for it. Every other request is answered as it always was.
+ *
+ * @param input - The bulk invitation.
+ */
+export function asksForPerAddressResults(input: ICreateEmailInvitesInput): boolean {
+	const sendsFile = typeof input.addressFile === 'string';
+	const namesProfile = isNotEmpty(input.accessProfileId);
+	const asksForResults = input.reportPerAddress === true;
+	return sendsFile || namesProfile || asksForResults;
+}
+
+/** Where a bulk invitation sends its invitations. */
+interface IBatchScope {
+	tenantId: ID;
+	organizationId: ID;
+	teamIds: ID[];
+}
+
+/**
+ * Whether an invitation can still be accepted.
+ *
+ * @param invite - A stored invitation.
+ * @param now - The current time.
+ */
+function isOpen(invite: IInvite, now: Date): boolean {
+	const isPending = invite.status === InviteStatusEnum.INVITED;
+	const neverLapses = invite.expireDate === null || invite.expireDate === undefined;
+	const isCurrent = neverLapses || new Date(invite.expireDate) >= now;
+	return isPending && isCurrent;
+}
+
+/**
+ * Whether an open invitation already covers an address of the batch: for a batch of teams, one naming one of its
+ * teams, as `createBulk` judges it; for a batch of no team, one naming no team.
+ *
+ * @param invite - An open invitation of the organization.
+ * @param teamIds - The teams of the batch.
+ */
+function coversBatch(invite: IInvite, teamIds: ID[]): boolean {
+	const inviteTeamIds = (invite.teams ?? []).map((team) => team.id);
+	if (isEmpty(teamIds)) {
+		return isEmpty(inviteTeamIds);
+	}
+	return inviteTeamIds.some((teamId) => teamIds.includes(teamId));
+}
+
+/**
+ * Sends a bulk invitation address by address: reads a file of addresses beside the typed ones, grants the role of an
+ * access profile, and answers what happened to each address. The invitations themselves are written and mailed by
+ * `InviteService.createBulk`, with every check it runs.
+ */
+@Injectable()
+export class InviteBatchService {
+	constructor(
+		private readonly inviteService: InviteService,
+		private readonly userOrganizationService: UserOrganizationService,
+		@Optional()
+		@Inject(INVITE_ACCESS_PROFILES)
+		private readonly accessProfiles?: IInviteAccessProfileSource
+	) {}
+
+	/**
+	 * @param input - The bulk invitation.
+	 * @param languageCode - The language of the emails.
+	 */
+	async send(input: ICreateEmailInvitesInput, languageCode: LanguagesEnum): Promise<ICreateEmailInvitesOutput> {
+		const granted = await this.withProfileRole(input);
+		// Checked before anything is read, so a refused request learns nothing about the addresses.
+		await this.inviteService.assertMayInvite(granted);
+
+		const addresses = addressesOfBatch(input.emailIds, input.addressFile);
+		if (isEmpty(addresses)) {
+			throw new BadRequestException('Add at least one address to invite.');
+		}
+
+		const scope: IBatchScope = {
+			tenantId: RequestContext.currentTenantId() ?? input.tenantId,
+			organizationId: input.organizationId,
+			teamIds: input.teamIds ?? []
+		};
+		const valid = addresses.filter((address) => isEmail(address));
+		const members = await this.membersAmong(valid, scope);
+		const invited = await this.openInvitationsOf(valid, scope);
+		const sendable = valid.filter((address) => {
+			const key = address.toLowerCase();
+			const isMember = members.has(key);
+			return !isMember && !invited.has(key);
+		});
+
+		let items: IInvite[] = [];
+		if (isNotEmpty(sendable)) {
+			const sent = await this.inviteService.createBulk({ ...granted, emailIds: sendable }, languageCode);
+			items = sent.items;
+		}
+
+		const sentIds = new Map<string, ID>(items.map((item) => [item.email.toLowerCase(), item.id]));
+		const results = addresses.map((address) => this.resultOf(address, members, invited, sentIds));
+		const ignored = results.filter((result) => result.outcome !== InviteAddressOutcomeEnum.SENT).length;
+
+		return { items, total: items.length, ignored, results };
+	}
+
+	/**
+	 * The bulk invitation with the role of its access profile, when it names one.
+	 *
+	 * @param input - The bulk invitation.
+	 */
+	private async withProfileRole(input: ICreateEmailInvitesInput): Promise<ICreateEmailInvitesInput> {
+		if (isEmpty(input.accessProfileId)) {
+			return input;
+		}
+		if (!this.accessProfiles) {
+			throw new BadRequestException('Access profiles are not available on this server. Choose a role instead.');
+		}
+
+		const roleId = await this.accessProfiles.roleIdOf(input.accessProfileId);
+		if (isEmpty(roleId)) {
+			throw new BadRequestException('This access profile grants no role you can give. Choose another profile.');
+		}
+
+		const namedRoleIds = extractRoleIds(input);
+		const namesAnotherRole = namedRoleIds.some((namedRoleId) => namedRoleId !== roleId);
+		if (namesAnotherRole) {
+			throw new BadRequestException('The access profile and the role must name the same role.');
+		}
+		return { ...input, roleId };
+	}
+
+	/**
+	 * The addresses, in lower case, of the users of the tenant already in the organization and in every team of the
+	 * batch.
+	 *
+	 * @param addresses - Valid addresses of the batch.
+	 * @param scope - Where the batch sends its invitations.
+	 */
+	private async membersAmong(addresses: string[], scope: IBatchScope): Promise<Set<string>> {
+		const members = new Set<string>();
+		if (isEmpty(addresses)) {
+			return members;
+		}
+
+		const lowered = addresses.map((address) => address.toLowerCase());
+		const users = await this.inviteService.typeOrmUserRepository.find({
+			select: { id: true, email: true },
+			where: {
+				tenantId: scope.tenantId,
+				email: Raw((column) => `LOWER(${column}) IN (:...addresses)`, { addresses: lowered })
+			}
+		});
+		if (isEmpty(users)) {
+			return members;
+		}
+
+		const userIds = users.map((user) => user.id);
+		const memberships = await this.userOrganizationService.typeOrmUserOrganizationRepository.find({
+			select: { userId: true },
+			where: {
+				tenantId: scope.tenantId,
+				organizationId: scope.organizationId,
+				userId: In(userIds),
+				isActive: true
+			}
+		});
+		const inOrganization = new Set(memberships.map((membership) => membership.userId));
+		const teamsOf = await this.teamsOfUsers(userIds, scope);
+
+		for (const user of users) {
+			const userTeams = teamsOf.get(user.id) ?? new Set<ID>();
+			const isInEveryTeam = scope.teamIds.every((teamId) => userTeams.has(teamId));
+			if (inOrganization.has(user.id) && isInEveryTeam) {
+				members.add(user.email.toLowerCase());
+			}
+		}
+		return members;
+	}
+
+	/**
+	 * The teams of the batch each user is already in.
+	 *
+	 * @param userIds - Users of the tenant.
+	 * @param scope - Where the batch sends its invitations.
+	 */
+	private async teamsOfUsers(userIds: ID[], scope: IBatchScope): Promise<Map<ID, Set<ID>>> {
+		const teamsOf = new Map<ID, Set<ID>>();
+		if (isEmpty(scope.teamIds)) {
+			return teamsOf;
+		}
+
+		const rows = await this.inviteService.typeOrmOrganizationTeamEmployeeRepository.find({
+			where: {
+				tenantId: scope.tenantId,
+				organizationTeamId: In(scope.teamIds),
+				employee: { userId: In(userIds) }
+			},
+			relations: { employee: true }
+		});
+		for (const row of rows) {
+			const userId = row.employee.userId;
+			const teams = teamsOf.get(userId) ?? new Set<ID>();
+			teams.add(row.organizationTeamId);
+			teamsOf.set(userId, teams);
+		}
+		return teamsOf;
+	}
+
+	/**
+	 * The open invitation of the organization that already covers each address, keyed by the address in lower case.
+	 *
+	 * @param addresses - Valid addresses of the batch.
+	 * @param scope - Where the batch sends its invitations.
+	 */
+	private async openInvitationsOf(addresses: string[], scope: IBatchScope): Promise<Map<string, ID>> {
+		const invited = new Map<string, ID>();
+		if (isEmpty(addresses)) {
+			return invited;
+		}
+
+		const lowered = addresses.map((address) => address.toLowerCase());
+		const invites = await this.inviteService.typeOrmInviteRepository.find({
+			where: {
+				tenantId: scope.tenantId,
+				organizationId: scope.organizationId,
+				status: InviteStatusEnum.INVITED,
+				email: Raw((column) => `LOWER(${column}) IN (:...addresses)`, { addresses: lowered })
+			},
+			relations: { teams: true }
+		});
+
+		const now = new Date();
+		for (const invite of invites) {
+			const key = invite.email.toLowerCase();
+			const isCovering = isOpen(invite, now) && coversBatch(invite, scope.teamIds);
+			if (isCovering && !invited.has(key)) {
+				invited.set(key, invite.id);
+			}
+		}
+		return invited;
+	}
+
+	/**
+	 * What happened to one address of the batch.
+	 *
+	 * @param address - An address as given.
+	 * @param members - The addresses of members, in lower case.
+	 * @param invited - The open invitation covering each address, in lower case.
+	 * @param sentIds - The invitation sent to each address, in lower case.
+	 */
+	private resultOf(
+		address: string,
+		members: Set<string>,
+		invited: Map<string, ID>,
+		sentIds: Map<string, ID>
+	): IInviteAddressResult {
+		if (!isEmail(address)) {
+			return { email: address, outcome: InviteAddressOutcomeEnum.INVALID };
+		}
+
+		const key = address.toLowerCase();
+		if (members.has(key)) {
+			return { email: address, outcome: InviteAddressOutcomeEnum.MEMBER };
+		}
+		if (invited.has(key)) {
+			return { email: address, outcome: InviteAddressOutcomeEnum.ALREADY_INVITED, inviteId: invited.get(key) };
+		}
+		if (sentIds.has(key)) {
+			return { email: address, outcome: InviteAddressOutcomeEnum.SENT, inviteId: sentIds.get(key) };
+		}
+		// `createBulk` skipped it: an invitation of the same teams was answered or sent in the meantime.
+		return { email: address, outcome: InviteAddressOutcomeEnum.ALREADY_INVITED };
+	}
+}
