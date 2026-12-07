@@ -18,7 +18,7 @@ The Ever Gauzy documentation does not live in this repository. It is written in
 | 🚢 Deployment (Kubernetes)      | [docs.gauzy.co/deployment/kubernetes](https://docs.gauzy.co/deployment/kubernetes/)                       |
 | 🐳 Deployment (Docker Compose)  | [docs.gauzy.co/deployment/docker/docker-compose](https://docs.gauzy.co/deployment/docker/docker-compose/) |
 | 💻 Contributing to Gauzy        | [docs.gauzy.co/development/contributing](https://docs.gauzy.co/development/contributing/)                 |
-| 📚 Wiki                         | [github.com/ever-co/gauzy/wiki](https://github.com/ever-co/gauzy/wiki)                          |
+| 📚 Wiki                         | [github.com/ever-co/gauzy/wiki](https://github.com/ever-co/gauzy/wiki)                                    |
 
 ## Use
 
