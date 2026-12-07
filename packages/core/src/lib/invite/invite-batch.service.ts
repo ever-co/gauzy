@@ -65,6 +65,36 @@ function isOpen(invite: IInvite, now: Date): boolean {
 }
 
 /**
+ * Whether an invitation is still pending past its expiry date, not yet marked expired.
+ *
+ * @param invite - A stored invitation.
+ * @param now - The current time.
+ */
+function isLapsed(invite: IInvite, now: Date): boolean {
+	const isPending = invite.status === InviteStatusEnum.INVITED;
+	return isPending && !isOpen(invite, now);
+}
+
+/**
+ * The open invitation that already covers each address, keyed by the address in lower case.
+ *
+ * @param pending - The invitations still pending for the addresses of the batch.
+ * @param teamIds - The teams of the batch.
+ * @param now - The current time.
+ */
+function openInvitationsAmong(pending: IInvite[], teamIds: ID[], now: Date): Map<string, ID> {
+	const invited = new Map<string, ID>();
+	for (const invite of pending) {
+		const key = invite.email.toLowerCase();
+		const isCovering = isOpen(invite, now) && coversBatch(invite, teamIds);
+		if (isCovering && !invited.has(key)) {
+			invited.set(key, invite.id);
+		}
+	}
+	return invited;
+}
+
+/**
  * Whether an open invitation already covers an address of the batch: for a batch of teams, one naming one of its
  * teams, as `createBulk` judges it; for a batch of no team, one naming no team.
  *
@@ -116,7 +146,9 @@ export class InviteBatchService {
 		const valid = addresses.filter((address) => isEmail(address));
 		const known = await this.membersAmong(valid, scope);
 		const { members } = known;
-		const invited = await this.openInvitationsOf(valid, scope);
+		const pending = await this.pendingInvitationsOf(valid, scope);
+		const now = new Date();
+		const invited = openInvitationsAmong(pending, scope.teamIds, now);
 		const sendable = valid.filter((address) => {
 			const key = address.toLowerCase();
 			const isMember = members.has(key);
@@ -125,6 +157,7 @@ export class InviteBatchService {
 
 		let items: IInvite[] = [];
 		if (isNotEmpty(sendable)) {
+			await this.expireLapsed(pending, sendable, now);
 			const sent = await this.inviteService.createBulk({ ...granted, emailIds: sendable }, languageCode);
 			items = sent.items;
 		}
@@ -246,19 +279,18 @@ export class InviteBatchService {
 	}
 
 	/**
-	 * The open invitation of the organization that already covers each address, keyed by the address in lower case.
+	 * The invitations of the organization still pending for these addresses, lapsed ones included, with their teams.
 	 *
 	 * @param addresses - Valid addresses of the batch.
 	 * @param scope - Where the batch sends its invitations.
 	 */
-	private async openInvitationsOf(addresses: string[], scope: IBatchScope): Promise<Map<string, ID>> {
-		const invited = new Map<string, ID>();
+	private async pendingInvitationsOf(addresses: string[], scope: IBatchScope): Promise<IInvite[]> {
 		if (isEmpty(addresses)) {
-			return invited;
+			return [];
 		}
 
 		const lowered = addresses.map((address) => address.toLowerCase());
-		const invites = await this.inviteService.typeOrmInviteRepository.find({
+		return await this.inviteService.typeOrmInviteRepository.find({
 			where: {
 				tenantId: scope.tenantId,
 				organizationId: scope.organizationId,
@@ -267,16 +299,32 @@ export class InviteBatchService {
 			},
 			relations: { teams: true }
 		});
+	}
 
-		const now = new Date();
-		for (const invite of invites) {
-			const key = invite.email.toLowerCase();
-			const isCovering = isOpen(invite, now) && coversBatch(invite, scope.teamIds);
-			if (isCovering && !invited.has(key)) {
-				invited.set(key, invite.id);
-			}
+	/**
+	 * Marks `EXPIRED` the lapsed invitations still pending for the addresses the batch sends to, as the hourly follow-up
+	 * does; the rows are kept. `createBulk` takes an invitation still pending for one of the batch's teams as covering
+	 * the address even once it lapsed, and would send nothing.
+	 *
+	 * @param pending - The invitations still pending for the addresses of the batch.
+	 * @param sendable - The addresses the batch sends to.
+	 * @param now - The current time.
+	 */
+	private async expireLapsed(pending: IInvite[], sendable: string[], now: Date): Promise<void> {
+		const sendableKeys = new Set(sendable.map((address) => address.toLowerCase()));
+		const lapsed = pending.filter((invite) => {
+			const isForSendable = sendableKeys.has(invite.email.toLowerCase());
+			return isForSendable && isLapsed(invite, now);
+		});
+		if (isEmpty(lapsed)) {
+			return;
 		}
-		return invited;
+
+		const lapsedIds = lapsed.map((invite) => invite.id);
+		await this.inviteService.typeOrmInviteRepository.update(
+			{ id: In(lapsedIds), status: InviteStatusEnum.INVITED },
+			{ status: InviteStatusEnum.EXPIRED }
+		);
 	}
 
 	/**
@@ -307,8 +355,8 @@ export class InviteBatchService {
 		if (sentIds.has(key)) {
 			return { email: address, outcome: InviteAddressOutcomeEnum.SENT, inviteId: sentIds.get(key) };
 		}
-		// `createBulk` skipped it: the person is already in every team of the batch, or an invitation of its teams is
-		// pending, sent in the meantime or lapsed before it was marked expired.
+		// `createBulk` skipped it: the person is already in every team of the batch, or an invitation of its teams was
+		// sent in the meantime.
 		if (known.inEveryTeam.has(key)) {
 			return { email: address, outcome: InviteAddressOutcomeEnum.MEMBER };
 		}

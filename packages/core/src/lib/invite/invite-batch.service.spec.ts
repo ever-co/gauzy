@@ -4,6 +4,7 @@
  */
 import '../core/entities/internal';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { FindOperator } from 'typeorm';
 import { InviteAddressOutcomeEnum, InviteStatusEnum, InvitationTypeEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { InviteBatchService } from './invite-batch.service';
@@ -35,6 +36,7 @@ interface IStore {
 interface IBatchInput {
 	emailIds: string[];
 	roleId?: string;
+	teamIds?: string[];
 }
 
 function build(store: IStore = {}, accessProfiles?: { roleIdOf: jest.Mock }) {
@@ -48,7 +50,18 @@ function build(store: IStore = {}, accessProfiles?: { roleIdOf: jest.Mock }) {
 		}),
 		typeOrmUserRepository: { find: jest.fn(async () => store.users ?? []) },
 		typeOrmOrganizationTeamEmployeeRepository: { find: jest.fn(async () => store.teamRows ?? []) },
-		typeOrmInviteRepository: { find: jest.fn(async () => store.invites ?? []) }
+		typeOrmInviteRepository: {
+			find: jest.fn(async () => store.invites ?? []),
+			update: jest.fn(async (where: { id: FindOperator<string>; status: InviteStatusEnum }, changes: object) => {
+				const ids = where.id.value as unknown as string[];
+				const hit = (store.invites ?? []).filter((invite) => {
+					const isNamed = ids.includes(invite.id);
+					return isNamed && invite.status === where.status;
+				});
+				hit.forEach((invite) => Object.assign(invite, changes));
+				return { affected: hit.length };
+			})
+		}
 	};
 	const userOrganizationService = {
 		typeOrmUserOrganizationRepository: { find: jest.fn(async () => store.memberships ?? []) }
@@ -256,6 +269,66 @@ describe('InviteBatchService', () => {
 		expect(output.results).toEqual([
 			{ email: 'marie@example.com', outcome: InviteAddressOutcomeEnum.MEMBER },
 			{ email: 'nadia@example.com', outcome: InviteAddressOutcomeEnum.ALREADY_INVITED }
+		]);
+	});
+
+	it('marks expired a lapsed invitation of the same team and sends a new one, which createBulk alone would skip', async () => {
+		const store: IStore = {
+			invites: [
+				{
+					id: 'invite-marie-lapsed',
+					email: 'marie@example.com',
+					status: InviteStatusEnum.INVITED,
+					expireDate: PAST,
+					teams: [{ id: TEAM_A }]
+				},
+				{
+					id: 'invite-leon-open',
+					email: 'leon@example.com',
+					status: InviteStatusEnum.INVITED,
+					expireDate: FUTURE,
+					teams: [{ id: TEAM_A }]
+				}
+			]
+		};
+		const { service, inviteService } = build(store);
+		// As createBulk judges it: an invitation still pending for one of the teams covers the address, lapsed or not.
+		inviteService.createBulk.mockImplementationOnce(async (input: IBatchInput) => {
+			const isCovered = (email: string) =>
+				store.invites.some((invite) => {
+					const isPending = invite.email === email && invite.status === InviteStatusEnum.INVITED;
+					return isPending && invite.teams.some((team) => input.teamIds.includes(team.id));
+				});
+			const sendable = input.emailIds.filter((email) => !isCovered(email));
+			const items = sendable.map((email) => ({ id: `invite-to-${email}`, email }));
+			return { items, total: items.length, ignored: input.emailIds.length - items.length };
+		});
+
+		const output = await service.send(
+			batch({
+				inviteType: InvitationTypeEnum.TEAM,
+				teamIds: [TEAM_A],
+				emailIds: ['marie@example.com', 'leon@example.com'],
+				reportPerAddress: true
+			}),
+			'en' as any
+		);
+
+		expect(output.results).toEqual([
+			{
+				email: 'marie@example.com',
+				outcome: InviteAddressOutcomeEnum.SENT,
+				inviteId: 'invite-to-marie@example.com'
+			},
+			{
+				email: 'leon@example.com',
+				outcome: InviteAddressOutcomeEnum.ALREADY_INVITED,
+				inviteId: 'invite-leon-open'
+			}
+		]);
+		expect(store.invites.map((invite) => [invite.id, invite.status])).toEqual([
+			['invite-marie-lapsed', InviteStatusEnum.EXPIRED],
+			['invite-leon-open', InviteStatusEnum.INVITED]
 		]);
 	});
 
