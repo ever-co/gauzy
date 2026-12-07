@@ -1,4 +1,4 @@
-// Base RTL support for Persian, Arabic, and Hebrew interfaces.
+// Shared RTL foundations for Persian, Arabic, and Hebrew.
 html[dir='rtl'] {
   direction: rtl;
 
@@ -7,9 +7,38 @@ html[dir='rtl'] {
     text-align: right;
   }
 
+  .cdk-overlay-container,
+  .cdk-global-overlay-wrapper,
+  .md-drppicker {
+    direction: rtl;
+  }
+
   input,
   textarea,
   select {
-    text-align: right;
+    text-align: start;
   }
+
+  [dir='ltr'],
+  pre,
+  code,
+  .ltr,
+  input[type='email'],
+  input[type='url'],
+  input[type='tel'] {
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
+  }
+}
+
+html[lang^='fa'] body,
+html[lang^='fa'] button,
+html[lang^='fa'] input,
+html[lang^='fa'] textarea,
+html[lang^='fa'] select,
+html[lang^='fa'] nb-layout,
+html[lang^='fa'] nb-menu,
+html[lang^='fa'] .md-drppicker {
+  font-family: 'Vazirmatn', Tahoma, sans-serif;
 }
