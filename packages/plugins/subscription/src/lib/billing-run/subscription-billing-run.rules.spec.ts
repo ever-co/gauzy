@@ -11,11 +11,15 @@ import { BadRequestException } from '@nestjs/common';
 import { SubscriptionBillingRunDecision, SubscriptionBillingStatus, SubscriptionStatus } from '../subscription.types';
 import {
 	billingRunInstantOf,
+	billingRunLimitOf,
 	billingRunRefusalOf,
+	billingRunResultOf,
 	billingRunTallyOf,
 	billingRunTotalsOf,
 	cycleBillingDate,
 	failedBillingOutcomeOf,
+	matchesRunFilters,
+	namedSubscriptionsOf,
 	subscriptionDueAt
 } from './subscription-billing-run.rules';
 
@@ -171,5 +175,80 @@ describe('failedBillingOutcomeOf', () => {
 
 	it('names a refusal without a code SUBSCRIPTION_BILL_FAILED', () => {
 		expect(failedBillingOutcomeOf(SUBSCRIPTION, new Error('connection reset')).errorCode).toBe('SUBSCRIPTION_BILL_FAILED');
+	});
+});
+
+describe('billingRunLimitOf', () => {
+	it('takes 200 when the caller states nothing, and at least one whole subscription otherwise', () => {
+		expect(billingRunLimitOf()).toBe(200);
+		expect(billingRunLimitOf(50)).toBe(50);
+		expect(billingRunLimitOf(2.9)).toBe(2);
+		expect(billingRunLimitOf(0)).toBe(1);
+		expect(billingRunLimitOf(-5)).toBe(1);
+	});
+});
+
+describe('namedSubscriptionsOf and matchesRunFilters', () => {
+	it('names the single subscription and the list, each once, and nothing when the run scans', () => {
+		expect(namedSubscriptionsOf({ subscriptionId: SUBSCRIPTION, subscriptionIds: [OTHER, SUBSCRIPTION] })).toEqual([
+			SUBSCRIPTION,
+			OTHER
+		]);
+		expect(namedSubscriptionsOf({ subscriptionIds: [OTHER] })).toEqual([OTHER]);
+		expect(namedSubscriptionsOf({})).toEqual([]);
+	});
+
+	it('keeps a subscription on the stated plan and of the stated customer, and any when none is stated', () => {
+		const subscription = { planId: 'plan-1', customerId: 'customer-1' };
+
+		expect(matchesRunFilters(subscription, {})).toBe(true);
+		expect(matchesRunFilters(subscription, { planId: 'plan-1', customerId: 'customer-1' })).toBe(true);
+		expect(matchesRunFilters(subscription, { planId: 'plan-2' })).toBe(false);
+		expect(matchesRunFilters(subscription, { customerId: 'customer-2' })).toBe(false);
+	});
+});
+
+describe('billingRunResultOf', () => {
+	const refused = {
+		subscriptionId: OTHER,
+		decision: SubscriptionBillingRunDecision.REFUSE,
+		reason: 'SUBSCRIPTION_NOT_DUE'
+	};
+	const held = { subscriptionId: OTHER, decision: SubscriptionBillingRunDecision.HOLD, reason: 'SUBSCRIPTION_INVOICE_OPEN' };
+
+	it('counts every subscription examined once, and lists each failure with its reason', () => {
+		const result = billingRunResultOf('2026-11-26T00:00:00.000Z', { held: [held], refusals: [refused] }, [
+			{ subscriptionId: SUBSCRIPTION, billingId: BILLING, status: SubscriptionBillingStatus.PAID, replayed: false },
+			{
+				subscriptionId: OTHER,
+				billingId: BILLING,
+				status: SubscriptionBillingStatus.FAILED,
+				replayed: false,
+				errorCode: 'card_declined',
+				message: 'The card was declined.'
+			},
+			failedBillingOutcomeOf(OTHER, new Error('SUBSCRIPTION_ITEMS_REQUIRED: this subscription has no recurring lines.')),
+			{ subscriptionId: OTHER, billingId: BILLING, status: SubscriptionBillingStatus.FAILED, replayed: true }
+		]);
+
+		expect(result).toEqual({
+			asOf: '2026-11-26T00:00:00.000Z',
+			examined: 6,
+			billed: 1,
+			failed: 2,
+			skipped: 1,
+			held: 1,
+			refused: 1,
+			failures: [
+				{ subscriptionId: OTHER, billingId: BILLING, errorCode: 'card_declined', message: 'The card was declined.' },
+				{
+					subscriptionId: OTHER,
+					billingId: undefined,
+					errorCode: 'SUBSCRIPTION_ITEMS_REQUIRED',
+					message: 'SUBSCRIPTION_ITEMS_REQUIRED: this subscription has no recurring lines.'
+				}
+			],
+			refusals: [refused]
+		});
 	});
 });

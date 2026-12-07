@@ -551,6 +551,12 @@ export interface ISubscriptionBillingRunOutcome {
 	results: ISubscriptionBillingOutcome[];
 	/** The operation the run was recorded as, when it was one (a run that named filters). */
 	operationId?: ID;
+	/** A run recorded as an operation: how many due subscriptions it held because their invoice is open. */
+	held?: number;
+	/** A run recorded as an operation: how many subscriptions it refused. */
+	refused?: number;
+	/** A run recorded as an operation: each subscription it refused, with the reason. */
+	refusals?: ISubscriptionBillingRunLine[];
 }
 
 /*

@@ -4,7 +4,10 @@ import { Money } from '@gauzy/core';
 import { addDays } from '../subscription.cycle';
 import {
 	ISubscriptionBillingOutcome,
+	ISubscriptionBillingRunFailure,
 	ISubscriptionBillingRunLine,
+	ISubscriptionBillingRunRequest,
+	ISubscriptionBillingRunResult,
 	ISubscriptionBillingRunTotal,
 	SubscriptionBillingRunDecision,
 	SubscriptionBillingStatus,
@@ -214,3 +217,112 @@ export function failedBillingOutcomeOf(subscriptionId: ID, error: unknown): ISub
 		message: refusal.message
 	};
 }
+
+/** How many due subscriptions a run takes when the caller states none. */
+const DEFAULT_RUN_LIMIT = 200;
+
+/**
+ * How many due subscriptions a run takes: the number stated, whole and at least one, so a run that took none never
+ * reports a success while billing nobody.
+ *
+ * @param limit The number the caller stated.
+ * @returns The number to take.
+ */
+export function billingRunLimitOf(limit?: number): number {
+	return Math.max(1, Math.trunc(limit ?? DEFAULT_RUN_LIMIT));
+}
+
+/**
+ * The subscriptions a run was named: the one the route has always taken and the list, each once, in that order.
+ *
+ * @param request The run's request.
+ * @returns Their ids; empty when the run scans for due subscriptions.
+ */
+export function namedSubscriptionsOf(
+	request: Pick<ISubscriptionBillingRunRequest, 'subscriptionId' | 'subscriptionIds'>
+): ID[] {
+	const named: ID[] = [];
+
+	if (request.subscriptionId) {
+		named.push(request.subscriptionId);
+	}
+
+	named.push(...(request.subscriptionIds ?? []));
+
+	return Array.from(new Set(named));
+}
+
+/**
+ * @param subscription A subscription a run was named.
+ * @param filters The plan and the customer the run is narrowed to.
+ * @returns True when it is on that plan and of that customer, each one that is stated.
+ */
+export function matchesRunFilters(
+	subscription: { planId: ID; customerId: ID },
+	filters: ISubscriptionBillingRunFilters
+): boolean {
+	const onPlan = !filters.planId || subscription.planId === filters.planId;
+	const ofCustomer = !filters.customerId || subscription.customerId === filters.customerId;
+
+	return onPlan && ofCustomer;
+}
+
+/**
+ * What a run did, as its operation records it: one count per subscription it examined, and each failure with its
+ * reason. A cycle that failed now counts as failed whether its charge was declined or it could not be raised at all
+ * (no row written), so every failure listed is counted; a replay of an earlier failure is skipped, as the pass skips
+ * it.
+ *
+ * @param asOf The instant the run billed at, as an ISO string.
+ * @param reported The subscriptions the run held and refused without billing.
+ * @param outcomes What each cycle it billed did.
+ * @returns The run's result.
+ */
+export function billingRunResultOf(
+	asOf: string,
+	reported: { held: ISubscriptionBillingRunLine[]; refusals: ISubscriptionBillingRunLine[] },
+	outcomes: readonly ISubscriptionBillingOutcome[]
+): ISubscriptionBillingRunResult {
+	const failures: ISubscriptionBillingRunFailure[] = [];
+	let billed = 0;
+	let skipped = 0;
+
+	for (const outcome of outcomes) {
+		const failedNow = outcome.status === SubscriptionBillingStatus.FAILED && !outcome.replayed;
+
+		if (failedNow) {
+			failures.push({
+				subscriptionId: outcome.subscriptionId,
+				billingId: outcome.billingId,
+				errorCode: outcome.errorCode ?? 'SUBSCRIPTION_BILL_FAILED',
+				message: outcome.message
+			});
+			continue;
+		}
+
+		if (billingRunTallyOf(outcome) === 'billed') {
+			billed++;
+		} else {
+			skipped++;
+		}
+	}
+
+	return {
+		asOf,
+		examined: outcomes.length + reported.held.length + reported.refusals.length,
+		billed,
+		failed: failures.length,
+		skipped,
+		held: reported.held.length,
+		refused: reported.refusals.length,
+		failures,
+		refusals: reported.refusals
+	};
+}
+
+/** A due subscription whose calendar waits on an open invoice (Q7-W4): no run bills it until the invoice is paid. */
+export const INVOICE_OPEN_HOLD: Readonly<Pick<ISubscriptionBillingRunLine, 'decision' | 'reason' | 'message'>> = {
+	decision: SubscriptionBillingRunDecision.HOLD,
+	reason: 'SUBSCRIPTION_INVOICE_OPEN',
+	message: 'The period is invoiced and waits on its payment, which moves the subscription on.'
+};

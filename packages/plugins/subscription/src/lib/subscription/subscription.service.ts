@@ -90,7 +90,9 @@ import {
 	SubscriptionBillingService
 } from '../subscription-billing/subscription-billing.service';
 import {
+	INVOICE_OPEN_HOLD,
 	ISubscriptionBillingRunFilters,
+	billingRunLimitOf,
 	billingRunTallyOf,
 	cycleBillingDate,
 	failedBillingOutcomeOf,
@@ -2272,11 +2274,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			existing.status === SubscriptionBillingStatus.INVOICED && this.billingService.holdsDeferredCalendar(existing);
 
 		if (invoiceOpen) {
-			return {
-				decision: SubscriptionBillingRunDecision.HOLD,
-				reason: 'SUBSCRIPTION_INVOICE_OPEN',
-				message: 'The period is invoiced and waits on its payment, which moves the subscription on.'
-			};
+			return { ...INVOICE_OPEN_HOLD };
 		}
 
 		return {
@@ -2321,7 +2319,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		options: { asOf?: Date; limit?: number; subscriptionId?: ID } = {}
 	): Promise<ISubscriptionBillingRunOutcome> {
 		const now = options.asOf ?? new Date();
-		const limit = Math.max(1, Math.trunc(options.limit ?? 200));
+		const limit = billingRunLimitOf(options.limit);
 
 		if (!options.subscriptionId) {
 			await this.recoverAbandonedChanges(limit);
