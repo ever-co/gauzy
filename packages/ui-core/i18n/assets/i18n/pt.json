@@ -1428,7 +1428,7 @@
 				"USED": "Orçamento usado",
 				"MEMBERS": "Membros",
 				"BY_MEMBER": "Por membro",
-				"COST_NOTE": "À taxa guardada em cada registro; senão, à taxa de faturamento do membro; senão, à taxa padrão da organização",
+				"COST_NOTE": "À taxa guardada em cada registro (a taxa de faturamento do membro para um registro que não guarda nenhuma); quando essa taxa não está definida, à taxa padrão da organização",
 				"COST": "Custo",
 				"BY_WEEK": "Por semana",
 				"BY_MONTH": "Por mês",

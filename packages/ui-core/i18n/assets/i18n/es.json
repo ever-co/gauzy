@@ -1399,7 +1399,7 @@
 				"USED": "Presupuesto usado",
 				"MEMBERS": "Miembros",
 				"BY_MEMBER": "Por miembro",
-				"COST_NOTE": "A la tarifa guardada en cada registro; si no, a la tarifa de facturación del miembro; si no, a la tarifa predeterminada de la organización",
+				"COST_NOTE": "A la tarifa guardada en cada registro (la tarifa de facturación del miembro si el registro no guarda ninguna); si esa tarifa no está definida, a la tarifa predeterminada de la organización",
 				"COST": "Costo",
 				"BY_WEEK": "Por semana",
 				"BY_MONTH": "Por mes",

@@ -1428,7 +1428,7 @@
 				"USED": "Budget used",
 				"MEMBERS": "Members",
 				"BY_MEMBER": "By member",
-				"COST_NOTE": "At the rate stored on each entry, else the member's billing rate, else the organization's default rate",
+				"COST_NOTE": "At the rate stored on each entry (the member's billing rate for an entry that stores none); where that rate is not set, the organization's default rate",
 				"COST": "Cost",
 				"BY_WEEK": "By week",
 				"BY_MONTH": "By month",
