@@ -1,2994 +1,3082 @@
 {
-	"BUTTONS": {
-		"PAY": "پرداخت",
-		"ADD_EXISTING_USER": "افزودن کاربر موجود",
-		"ADD_NEW": "افزودن مورد جدید",
-		"ADD": "افزودن",
-		"NEW": "جدید",
-		"ADD_INTEGRATION": "افزودن یکپارچه‌سازی",
-		"RESET_INTEGRATION": "بازنشانی یکپارچه‌سازی",
-		"CREATE": "ایجاد",
-		"REGISTER": "ثبت‌نام",
-		"CHANGE_PASSWORD": "تغییر گذرواژه",
-		"LOGIN": "ورود",
-		"SIGNIN": "ورود",
-		"SEND_CODE": "ارسال کد",
-		"SENDING_CODE": "در حال ارسال کد...",
-		"ADD_NOTE": "افزودن یادداشت",
-		"EDIT": "ویرایش",
-		"MANAGE": "مدیریت",
-		"DETAILS": "جزئیات",
-		"DUPLICATE": "تکثیر",
-		"DELETE": "حذف",
-		"REMOVE": "حذف",
-		"ADD_EXISTING": "افزودن مورد موجود",
-		"CONVERT_TO_EMPLOYEE": "تبدیل به کارمند",
-		"OK": "تأیید",
-		"YES": "بله",
-		"NO": "خیر",
-		"SAVE": "ذخیره",
-		"CLEAR_ALL": "پاک‌کردن همه",
-		"BACK": "بازگشت",
-		"SENT": "ارسال‌شده",
-		"ACCEPTED": "پذیرفته‌شده",
-		"MARK_AS_SENT": "علامت‌گذاری به‌عنوان ارسال‌شده",
-		"MARK_AS_ACCEPTED": "علامت‌گذاری به‌عنوان پذیرفته‌شده",
-		"CANCEL": "لغو",
-		"CLOSE": "بستن",
-		"INVITE": "دعوت",
-		"SELECT_ALL": "انتخاب همه",
-		"COPY_LINK": "کپی پیوند",
-		"COPIED": "کپی شد!",
-		"MANAGE_INTERVIEWS": "مدیریت مصاحبه‌ها",
-		"MANAGE_INVITES": "مدیریت دعوت‌ها",
-		"MANAGE_SPRINTS": "مدیریت اسپرینت‌ها",
-		"RESEND": "ارسال مجدد",
-		"NEXT": "بعدی",
-		"PREVIOUS": "قبلی",
-		"INVITE_AGAIN": "دعوت مجدد",
-		"REQUEST": "درخواست",
-		"HISTORY": "تاریخچه",
-		"SYNC": "همگام‌سازی",
-		"SYNCING": "در حال همگام‌سازی...",
-		"SELECTED_TASKS": "وظایف انتخاب‌شده",
-		"UPDATE": "به‌روزرسانی",
-		"AUTO_SYNC": "همگام‌سازی خودکار",
-		"AUTO_SYNCING": "در حال همگام‌سازی خودکار...",
-		"VIEW": "مشاهده",
-		"SEND": "ارسال",
-		"ARCHIVE": "بایگانی",
-		"UNARCHIVE": "خروج از بایگانی",
-		"HIRE": "استخدام",
-		"MANAGE_CATEGORIES": "مدیریت دسته‌بندی‌ها",
-		"REJECT": "رد",
-		"FIND_TIME": "یافتن زمان",
-		"DOWNLOAD": "دانلود",
-		"LOAD": "بارگذاری",
-		"ADD_KNOWLEDGE_BASE": "افزودن پایگاه دانش",
-		"CHOOSE_ICON": "انتخاب آیکون",
-		"SELECT": "انتخاب",
-		"EMAIL": "ایمیل",
-		"EVENT_TYPES": "انواع رویداد",
-		"SEARCH": "جست‌وجو",
-		"RESET": "بازنشانی",
-		"SPRINT": {
-			"EDIT": "ویرایش",
-			"DELETE": "حذف"
-		},
-		"APPROVE": "تأیید",
-		"PAYMENTS": "پرداخت‌ها",
-		"NOTE": "یادداشت",
-		"CLEAR": "پاک‌کردن",
-		"CONTINUE": "ادامه",
-		"RESTORE": "بازیابی",
-		"PRIVATE": "خصوصی",
-		"PUBLIC": "عمومی",
-		"APPLY": "اعمال",
-		"START": "شروع",
-		"COPY": "کپی",
-		"ENABLED": "فعال",
-		"DISABLED": "غیرفعال",
-		"INSTALL": "نصب",
-		"UPLOAD": "بارگذاری",
-		"RETRY": "تلاش مجدد",
-		"MARKETPLACE": "بازارچه",
-		"DONE": "انجام شد",
-		"OPEN": "باز",
-		"CONVERT_TO_INVOICE": "تبدیل به فاکتور",
-		"CANDIDATE_STATISTIC": "آمار",
-		"FILTER": "فیلتر",
-		"REFRESH": "بازخوانی",
-		"SCHEDULES": "برنامه‌های زمان‌بندی",
-		"VALIDATE": "اعتبارسنجی",
-		"DENY": "رد کردن",
-		"DELETE_ACCOUNT": "حذف حساب کاربری",
-		"ADD_KPI": "افزودن شاخص کلیدی عملکرد",
-		"PUBLIC_LINK": "پیوند عمومی",
-		"COLLAPSE": "جمع‌کردن",
-		"REPORT": "گزارش",
-		"UNINSTALL": "حذف نصب",
-		"DEACTIVATE": "غیرفعال‌سازی",
-		"UPLOAD_PLUGIN": "بارگذاری افزونه",
-		"ADD_MODULE": "افزودن ماژول",
-		"SKIP": "رد کردن",
-		"OPEN_SETTING": "بازکردن تنظیمات"
-	},
-	"SM_TABLE": {
-		"TRANSACTION_TYPE": "نوع",
-		"AMOUNT": "مبلغ",
-		"DATE": "تاریخ",
-		"TITLE": "عنوان",
-		"STAGE": "مرحله",
-		"START_DATE": "تاریخ شروع",
-		"END_DATE": "تاریخ پایان",
-		"NAME": "نام",
-		"VENDOR": "فروشنده",
-		"CATEGORY": "دسته‌بندی",
-		"CURRENCY": "واحد پول",
-		"VALUE": "مقدار",
-		"EMPLOYEE": "کارمند",
-		"EMPLOYEES": "کارمندان",
-		"EMAIL": "ایمیل",
-		"BONUS": "پاداش",
-		"STATUS": "وضعیت",
-		"SOURCE": "منبع",
-		"TODAY": "امروز",
-		"RATE": "نرخ",
-		"AUTHOR": "نویسنده",
-		"NONE": "هیچ‌کدام",
-		"ROLE": "نقش",
-		"PROJECTS": "پروژه‌ها",
-		"PROJECT": "پروژه",
-		"CLIENTS": "مشتریان",
-		"CONTACTS": "مخاطبان",
-		"CONTACT": "مخاطب",
-		"DEPARTMENTS": "واحدها",
-		"DESCRIPTION": "توضیحات",
-		"APPLIED": "اعمال‌شده",
-		"REJECTED": "ردشده",
-		"CLIENT": "مشتری",
-		"START": "شروع",
-		"CREATED_BY": "ایجادکننده",
-		"TAGS": "برچسب‌ها",
-		"CREATED": "ایجادشده",
-		"TIME_TRACKING": "ثبت زمان",
-		"NUMBER": "شماره",
-		"ACTIONS": "عملیات",
-		"NO_DATA": {},
-		"QUEUE": "صف",
-		"NOTES": "یادداشت‌ها",
-		"FULL_NAME": "نام کامل",
-		"MILESTONES": "نقاط عطف",
-		"EXPIRE_DATE": "تاریخ انقضا",
-		"POLICY": "سیاست",
-		"HIRED": "استخدام‌شده",
-		"END": "پایان",
-		"REQUEST_DATE": "تاریخ درخواست",
-		"REGION": {},
-		"TARGET_VALUE": "مقدار هدف",
-		"LABELS": "برچسب‌ها",
-		"CREATED_AT": "تاریخ ایجاد",
-		"SCREEN_CAPTURE": "ضبط صفحه",
-		"PROVIDER": "ارائه‌دهنده",
-		"GITHUB_REPOSITORY": "مخزن GitHub"
-	},
-	"FORM": {
-		"SECTIONS": {
-			"PROFILE": "نمایه",
-			"ACCOUNT": "حساب",
-			"EMPLOYMENT": "استخدام",
-			"HIRING": "استخدام",
-			"PHOTO": "تصویر نمایه"
-		},
-		"PASSWORD": "گذرواژه",
-		"CONFIRM": "تأیید",
-		"EMAIL": "ایمیل",
-		"LABELS": {
-			"NAME": "نام",
-			"WEBSITE": "وب‌سایت",
-			"EMPLOYEE": "کارمند",
-			"CURRENCY": "واحد پول",
-			"COUNTRY": "کشور",
-			"CITY": "شهر",
-			"ADDRESS": "نشانی",
-			"CURRENCY_PER_HOUR": "واحد پول",
-			"ROLE": "نقش",
-			"PROJECTS": "پروژه‌ها",
-			"EMPLOYMENT_TYPES": "نوع همکاری",
-			"SELECT_EQUIPMENT": "تجهیزات",
-			"SELECT_EMPLOYEE": "کارمند",
-			"SELECT_TEAM": "تیم",
-			"MEETING_LOCATION": "موقعیت",
-			"MEETING_DESCRIPTION": "توضیحات",
-			"TITLE": "عنوان",
-			"DATE": "تاریخ",
-			"TIME": "زمان",
-			"DURATION": "مدت‌زمان",
-			"CANDIDATE": "داوطلب",
-			"INTERVIEWERS": "مصاحبه‌کنندگان",
-			"LOCATION": "موقعیت",
-			"NOTE": "یادداشت",
-			"DESCRIPTION": "توضیحات",
-			"STATUS": "وضعیت",
-			"CLIENTS": "مشتریان",
-			"EMPLOYEE_LEVEL": "سطح کارمند",
-			"END_DATE": "تاریخ پایان",
-			"GOAL": "هدف",
-			"LANGUAGE": "زبان",
-			"DETAILS": "جزئیات",
-			"PROJECT": "پروژه",
-			"PHONE_NUMBER": "شماره تلفن",
-			"FIRST_NAME": "نام",
-			"FROM": "از",
-			"TO": "تا",
-			"DOCUMENT_URL": "نشانی سند",
-			"START_WEEK_ON": "شروع هفته از",
-			"TAX_ID": "شناسه مالیاتی",
-			"TIME_FORMAT": "قالب زمان",
-			"ADDRESS_2": "نشانی ۲",
-			"CHOOSE_TIME_ZONE": "انتخاب منطقه زمانی",
-			"POSTCODE": "کد پستی",
-			"BILL_RATE": "نرخ صورتحساب (ساعتی)",
-			"BILL_RATE_MIN": "حداقل نرخ صورتحساب (ساعتی)",
-			"RECURRING_WEEKLY_LIMIT": "سقف هفتگی تکرارشونده (ساعت)",
-			"BONUS_PERCENTAGE": "درصد پاداش",
-			"DOCUMENT_NAME": "نام سند",
-			"FEEDBACK_DESCRIPTION": "شرح بازخورد",
-			"SELECT_SHARE_START_DATE": "تاریخ شروع",
-			"SELECT_SHARE_END_DATE": "تاریخ پایان",
-			"MEETING_AGENDA": "دستور جلسه",
-			"PREFERRED_LANGUAGE": "زبان ترجیحی",
-			"DESCRIPTION_OPTIONAL": "توضیحات (اختیاری)",
-			"SHORT_DESCRIPTION": "توضیح کوتاه",
-			"FACEBOOK": "فیس‌بوک",
-			"INSTAGRAM": "اینستاگرام",
-			"TWITTER": "توییتر",
-			"GITLAB": "گیت‌لب",
-			"STACK_OVERFLOW": "استک اورفلو",
-			"PROJECT_URL": "نشانی پروژه",
-			"DATE_START": "تاریخ شروع",
-			"COORDINATE": {
-				"LATITUDE": "عرض جغرافیایی",
-				"LONGITUDE": "طول جغرافیایی"
-			},
-			"PUBLIC_LINK": "پیوند عمومی",
-			"TEMPLATE_NAME": "نام الگو",
-			"INVITATION_EXPIRATION": "انقضای دعوت‌نامه",
-			"PERIOD": "دوره",
-			"HOURLY_RATE": "نرخ ساعتی",
-			"UPWORK_ORGANIZATION_ID": "شناسه سازمان Upwork",
-			"UPWORK_ORGANIZATION_NAME": "نام سازمان Upwork",
-			"UPWORK_ID": "شناسه Upwork",
-			"LINKEDIN_ID": "شناسه لینکدین",
-			"AUTO_SYNC_TAG": "برچسب",
-			"GITHUB_REPOSITORY": "مخزن GitHub"
-		},
-		"PLACEHOLDERS": {
-			"NAME": "نام",
-			"CURRENCY": "واحد پول",
-			"START_DATE": "تاریخ",
-			"BILLING": "صورتحساب",
-			"COLOR": "رنگ",
-			"WEBSITE": "وب‌سایت",
-			"IMAGE_URL": "تصویر",
-			"CONTACTS": "مخاطبان",
-			"COUNTRY": "کشور",
-			"CITY": "شهر",
-			"ADDRESS": "نشانی",
-			"SKILLS": "مهارت‌ها",
-			"ROLE": "نقش",
-			"DEPARTMENTS": "واحدها",
-			"TEAMS": "تیم‌ها",
-			"REGIONS": "منطقه",
-			"UPLOADER_PLACEHOLDER": "تصویر",
-			"DATE": "تاریخ",
-			"VALUE": "مقدار",
-			"SELECT_CURRENCY": "واحد پول",
-			"SWITCH_PROJECT_STATE": "عمومی",
-			"EMPLOYMENT_TYPES": "نوع همکاری",
-			"ORGANIZATION": "سازمان",
-			"OWNER": "مالک",
-			"SELECT_STATUS": "وضعیت",
-			"STATUS": "وضعیت",
-			"CLIENTS": "مشتریان",
-			"BUDGET_TYPE": "نوع",
-			"BUDGET": "بودجه",
-			"ADD_EXPERIENCE": {
-				"DURATION": "مدت‌زمان",
-				"OCCUPATION": "عنوان شغلی",
-				"ORGANIZATION": "نام سازمان",
-				"DESCRIPTION": "توضیحات (اختیاری)"
-			},
-			"ADD_INTERVIEW": {
-				"TITLE": "عنوان",
-				"DATE": "تاریخ",
-				"TIME": "زمان",
-				"DURATION": "مدت‌زمان",
-				"INTERVIEWERS": "مصاحبه‌کنندگان",
-				"LOCATION": "موقعیت"
-			},
-			"MEETING_LOCATION": "موقعیت",
-			"MEETING_DESCRIPTION": "توضیحات",
-			"DESCRIPTION": "توضیحات",
-			"DURATION": "مدت‌زمان",
-			"TITLE": "عنوان",
-			"SELECT_EXPENSE": "هزینه",
-			"SELECT": "انتخاب",
-			"SELECT_DATE": "تاریخ",
-			"SELECT_PROJECT": "پروژه",
-			"PHONE_NUMBER": "شماره تلفن",
-			"DEFAULT": "پیش‌فرض",
-			"FIRST_NAME": "نام",
-			"LAST_NAME": "نام خانوادگی",
-			"ALL_EMPLOYEES": "همه کارمندان",
-			"PICK_DATE": "انتخاب تاریخ",
-			"BILLABLE": "قابل صورتحساب",
-			"CODE": "کد",
-			"FISCAL_INFORMATION": "اطلاعات مالی",
-			"ADD_DEPARTMENT": "افزودن واحد سازمانی",
-			"START_WEEK_ON": "شروع هفته از",
-			"TAX_ID": "شناسه مالیاتی",
-			"ADDRESS_2": "نشانی ۲",
-			"EDUCATION": "تحصیلات",
-			"POSTCODE": "کد پستی",
-			"BILL_RATE": "نرخ صورتحساب (ساعتی)",
-			"BILL_RATE_MIN": "حداقل نرخ صورتحساب (ساعتی)",
-			"RECURRING_WEEKLY_LIMIT": "سقف هفتگی تکرارشونده (ساعت)",
-			"CHOOSE_TIME_ZONE": "انتخاب منطقه زمانی",
-			"TIME_FORMAT": "قالب زمان",
-			"REMOVE_IMAGE": "حذف تصویر",
-			"UPLOADER_DOCUMENT_PLACEHOLDER": "نشانی اینترنتی",
-			"ADD_REMOVE_EMPLOYEES": "افزودن یا حذف کارمندان",
-			"ADD_REMOVE_INTERVIEWER": "مصاحبه‌کننده",
-			"BONUS_PERCENTAGE": "درصد پاداش",
-			"DOCUMENT_NAME": "نام سند",
-			"FEEDBACK_DESCRIPTION": "شرح بازخورد",
-			"PREFERRED_LANGUAGE": "زبان ترجیحی",
-			"FACEBOOK": "فیس‌بوک",
-			"INSTAGRAM": "اینستاگرام",
-			"TWITTER": "توییتر",
-			"GITLAB": "گیت‌لب",
-			"STACK_OVERFLOW": "استک اورفلو",
-			"INVOICE_NUMBER": "شماره فاکتور",
-			"PROJECT_URL": "نشانی پروژه",
-			"HOURS": "ساعت",
-			"ADD_EDUCATION": {
-				"SCHOOL_NAME": "نام مؤسسه آموزشی",
-				"DEGREE": "مدرک تحصیلی",
-				"DATE_OF_COMPLETION": "تاریخ پایان"
-			},
-			"MEETING_AGENDA": "دستور جلسه",
-			"SHORT_DESCRIPTION": "توضیح کوتاه",
-			"COORDINATE": {
-				"LATITUDE": "عرض جغرافیایی",
-				"LONGITUDE": "طول جغرافیایی"
-			},
-			"SELECT_ICON": "آیکون",
-			"TEMPLATES": "الگوها",
-			"INVITATION_EXPIRATION": "انقضای دعوت‌نامه",
-			"UPWORK_ORGANIZATION_ID": "شناسه سازمان Upwork",
-			"UPWORK_ORGANIZATION_NAME": "نام سازمان Upwork",
-			"UPWORK_ID": "شناسه Upwork",
-			"LINKEDIN_ID": "شناسه لینکدین"
-		},
-		"DELETE_CONFIRMATION": {
-			"EXPENSE": "هزینه"
-		},
-		"USERNAME": "نام کاربری",
-		"FILTER": "فیلتر",
-		"RATES": {
-			"ERRORS": {}
-		},
-		"CHECKBOXES": {},
-		"NOTIFICATIONS": {},
-		"ARCHIVE_CONFIRMATION": {},
-		"CANDIDATE_ACTION_CONFIRMATION": {},
-		"COUNTDOWN_CONFIRMATION": {},
-		"ERROR": {},
-		"VALIDATION": {
-			"REQUIRED": "تکمیل این فیلد الزامی است"
-		}
-	},
-	"POP_UPS": {
-		"EMPLOYEE": "کارمند",
-		"OVERVIEW": "نمای کلی",
-		"NAME": "نام",
-		"SIZE": "اندازه",
-		"DUPLICATE": "تکثیر",
-		"DATE": "تاریخ",
-		"CONTACT": "مخاطب",
-		"AMOUNT": "مبلغ",
-		"EDIT": "ویرایش",
-		"ADD": "افزودن",
-		"CONFIRM": "تأیید",
-		"OK": "تأیید",
-		"CANCEL": "لغو",
-		"LEVEL": "سطح",
-		"LANGUAGES": "زبان‌ها",
-		"DETAILS": "جزئیات",
-		"SKILLS": "مهارت‌ها",
-		"SOURCE": "منبع",
-		"DESCRIPTION": "توضیحات",
-		"MAIN": "اصلی",
-		"SELECT_ORGANIZATION": "لطفاً سازمان‌ها را از منوی بالا انتخاب کنید.",
-		"SHORT_DESCRIPTION": "توضیح کوتاه",
-		"YEAR_FOUNDED": "سال تأسیس",
-		"COMPANY_SIZE": "اندازه شرکت",
-		"CLIENT_FOCUS": "حوزه تمرکز مشتری",
-		"PICK_DATE": "انتخاب تاریخ",
-		"TAX_RATE": "نرخ مالیات",
-		"NOTES": "یادداشت‌ها",
-		"CURRENT_PERIOD": "جاری",
-		"AWARDS": "جوایز",
-		"PROFITS": "سودها",
-		"MINIMUM_PROJECT_SIZE": "حداقل اندازه پروژه"
-	},
-	"MENU": {
-		"DOCUMENTS": "اسناد",
-		"ACCOUNTING": "حسابداری",
-		"INCOME": "درآمد",
-		"EXPENSES": "هزینه‌ها",
-		"HELP": "راهنما",
-		"ABOUT": "درباره",
-		"CONTACTS": "مخاطبان",
-		"ADMIN": "مدیر سیستم",
-		"EMPLOYEE_LEVEL": "سطح کارمند",
-		"EMPLOYEES": "کارمندان",
-		"MANAGE": "مدیریت",
-		"CANDIDATES": "داوطلبان",
-		"ORGANIZATIONS": "سازمان‌ها",
-		"SETTINGS": "تنظیمات",
-		"GENERAL": "عمومی",
-		"USERS": "کاربران",
-		"IMPORT_EXPORT": {
-			"NAME": "نام",
-			"SIZE": "اندازه",
-			"PROGRESS": "پیشرفت",
-			"STATUS": "وضعیت",
-			"ACTIONS": "عملیات",
-			"CANCEL": "لغو",
-			"REMOVE": "حذف",
-			"ACTIVITY": "فعالیت",
-			"APPROVAL_POLICY": "سیاست تأیید",
-			"CANDIDATE": "داوطلب",
-			"CONTACT": "مخاطب",
-			"COUNTRY": "کشور",
-			"CURRENCY": "واحد پول",
-			"EMAIL": "ایمیل",
-			"EMPLOYEE": "کارمند",
-			"EQUIPMENT": "تجهیزات",
-			"EVENT_TYPES": "انواع رویداد",
-			"EXPENSE": "هزینه",
-			"GOAL": "هدف",
-			"INCOME": "درآمد",
-			"INVITE": "دعوت",
-			"INVOICE": "فاکتور",
-			"LANGUAGE": "زبان",
-			"ORGANIZATION": "سازمان",
-			"PAYMENT": "پرداخت",
-			"PRODUCT": "محصول",
-			"PROPOSAL": "پیشنهاد",
-			"ROLE": "نقش",
-			"TASK": "وظیفه",
-			"TENANT": "مستأجر",
-			"INTEGRATION": "یکپارچه‌سازی",
-			"KEY_RESULT": "نتایج کلیدی",
-			"REPORT": "گزارش",
-			"USER": "کاربر",
-			"EXPENSE_CATEGORY": "دسته‌بندی هزینه",
-			"GOAL_TEMPLATE": "الگوی هدف",
-			"TIME_LOG": "ثبت زمان",
-			"CUSTOM_SMTP": "SMTP سفارشی",
-			"DAILY_PLAN": "برنامه روزانه",
-			"FAVORITE": "علاقه‌مندی",
-			"CHANGELOG": "گزارش تغییرات"
-		},
-		"TAGS": "برچسب‌ها",
-		"LANGUAGE": "زبان",
-		"LANGUAGES": "زبان‌ها",
-		"EQUIPMENT": "تجهیزات",
-		"TASKS": "وظایف",
-		"TASKS_SETTINGS": "تنظیمات",
-		"INVOICES": "فاکتورها",
-		"ORGANIZATION": "سازمان",
-		"TENANT": "مستأجر",
-		"JOBS": "فرصت‌های شغلی",
-		"PROPOSAL_TEMPLATE": "الگوی پیشنهاد",
-		"JOBS_SEARCH": "مرور",
-		"GOALS": "اهداف",
-		"PAYMENTS": "پرداخت‌ها",
-		"BILLING": "صورتحساب",
-		"INITIATIVES": "ابتکارها",
-		"PIPELINES": "خطوط فروش",
-		"DASHBOARD": "داشبورد",
-		"DASHBOARDS": "داشبوردها",
-		"APPOINTMENTS": "قرارهای ملاقات",
-		"RECURRING_EXPENSE": "هزینه‌های تکرارشونده",
-		"POSITIONS": "موقعیت‌های شغلی",
-		"INTEGRATIONS": "برنامه‌ها و یکپارچه‌سازی‌ها",
-		"PROPOSALS": "پیشنهادها",
-		"TIME_OFF": "مرخصی",
-		"APPROVALS": "تأییدها",
-		"EMAIL_HISTORY": "تاریخچه ایمیل",
-		"ROLES": "نقش‌ها و مجوزها",
-		"FILE_STORAGE": "فضای ذخیره‌سازی فایل",
-		"ESTIMATES": "برآوردها",
-		"MY_TASKS": "وظایف من",
-		"SCHEDULES": "برنامه‌های زمان‌بندی",
-		"EMAIL_TEMPLATES": "قالب‌های ایمیل",
-		"REPORTS": "گزارش‌ها",
-		"ALL_REPORTS": "همه گزارش‌ها",
-		"CUSTOM_SMTP": "SMTP سفارشی",
-		"OAUTH_CLIENTS": "کلاینت‌های OAuth",
-		"API_TOKENS": "توکن‌های API",
-		"INVENTORY": "موجودی انبار",
-		"SALES": "فروش",
-		"FEATURES": "قابلیت‌ها",
-		"ACCOUNTING_TEMPLATES": "الگوهای حسابداری",
-		"WHATS_NEW": "تازه‌ها"
-	},
-	"SETTINGS_MENU": {
-		"LANGUAGE": "زبان",
-		"SETTINGS": "تنظیمات",
-		"BILLING": "صورتحساب",
-		"BILLING_STATUS": "وضعیت",
-		"BILLING_PRICE": "قیمت",
-		"BILLING_INVOICES": "فاکتورها",
-		"BILLING_INVOICE_DATE": "تاریخ",
-		"BILLING_INVOICE_NUMBER": "شماره",
-		"BILLING_INVOICE_AMOUNT": "مبلغ",
-		"BILLING_VIEW_INVOICE": "مشاهده",
-		"BILLING_RETRY": "تلاش مجدد",
-		"PREFERENCES": "ترجیحات",
-		"BILLING_PLAN": "طرح",
-		"BILLING_CURRENT": "جاری"
-	},
-	"CHANGELOG_MENU": {
-		"MANAGE": {
-			"PRODUCT": "محصول",
-			"DELETED": "حذف‌شده",
-			"COLUMNS": {
-				"DATE": "تاریخ",
-				"ACTIONS": "عملیات"
-			},
-			"FIELDS": {
-				"TITLE": "عنوان",
-				"DATE": "تاریخ",
-				"ICON": "آیکون"
-			},
-			"TITLE": "تازه‌ها",
-			"ERRORS": {}
-		},
-		"LEARN_MORE_URL": "اطلاعات بیشتر"
-	},
-	"REPORT_PAGE": {
-		"TIME_LIMIT": {
-			"DETAILS": {
-				"TYPE": "نوع",
-				"TASK": "وظیفه",
-				"BILLABLE": "قابل صورتحساب",
-				"TRACKED": "ردیابی‌شده",
-				"MANUAL": "دستی",
-				"TIMELINE": "خط زمانی"
-			}
-		},
-		"MANUAL_TIME": {
-			"DETAILS": {
-				"HISTORY": "تاریخچه",
-				"TRACKED": "ردیابی‌شده",
-				"ADDED_ON": "افزوده‌شده"
-			},
-			"EMPLOYEES": "کارمندان",
-			"TIME_RANGE": "زمان",
-			"START": "شروع",
-			"YES": "بله",
-			"NO": "خیر",
-			"ADDED": "افزوده‌شده",
-			"BILLABLE": "قابل صورتحساب",
-			"END": "پایان"
-		},
-		"DATE": "تاریخ",
-		"TIME": "زمان",
-		"PROJECT": "پروژه",
-		"CLIENT": "مشتری",
-		"ACTIVITY": "فعالیت",
-		"EMPLOYEE": "کارمند",
-		"TITLE": "عنوان",
-		"ACTION": "عملیات",
-		"DURATION": "مدت‌زمان",
-		"FILTERS": {
-			"CLEAR_SEARCH": "پاک‌کردن جست‌وجو",
-			"CATEGORY": "دسته‌بندی",
-			"RESET": "پاک‌کردن فیلترها"
-		},
-		"CATEGORY": "دسته‌بندی",
-		"DESCRIPTION": "توضیحات",
-		"AMOUNT": "مبلغ",
-		"CONTACT": "مخاطب",
-		"CURRENCY": "واحد پول",
-		"NOTE": "یادداشت",
-		"BUDGET": "بودجه",
-		"EXPENSE": "هزینه",
-		"PAYMENT": "پرداخت",
-		"NO_DATA": {
-			"APP_AND_URL_ACTIVITY": "موردی یافت نشد. لطفاً بازه زمانی، کارمند یا پروژه را انتخاب کنید.",
-			"MANUAL_ACTIVITY": "موردی یافت نشد. لطفاً بازه زمانی، کارمند یا پروژه را انتخاب کنید."
-		},
-		"NOTES": "یادداشت‌ها",
-		"FROM": "از",
-		"ALL_REPORTS": "همه گزارش‌ها",
-		"HOURS": "ساعت"
-	},
-	"INTEGRATIONS": {
-		"TITLE": "یکپارچه‌سازی‌ها",
-		"HUBSTAFF_PAGE": {
-			"SELECT_ORGANIZATION": "سازمان"
-		},
-		"UPWORK_PAGE": {
-			"SELECT_DATE": "تاریخ",
-			"REPORTS": "گزارش‌ها",
-			"HOURLY": "ساعتی"
-		},
-		"MAKE_COM_PAGE": {
-			"WEBHOOKS": "وب‌هوک‌ها",
-			"SCENARIO_ACTIVE": "فعال",
-			"SCENARIO_INACTIVE": "غیرفعال",
-			"WEBHOOK_ENABLED": "فعال",
-			"WEBHOOK_DISABLED": "غیرفعال",
-			"WEBHOOK_TYPE": "نوع",
-			"TEMPLATE_PUBLIC": "عمومی",
-			"SETTINGS": "تنظیمات",
-			"WEBHOOK_QUEUE": "صف",
-			"CONNECTIONS": "اتصالات",
-			"TEMPLATES": "الگوها",
-			"CONNECTION": {},
-			"ERRORS": {
-				"INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید"
-			},
-			"SUCCESS": {},
-			"SETUP_REQUIRED": {}
-		},
-		"ZAPIER_PAGE": {
-			"TAB": {
-				"ACTIONS": "عملیات",
-				"WEBHOOKS": "وب‌هوک‌ها",
-				"SETTINGS": "تنظیمات"
-			},
-			"ACTIONS": {
-				"TITLE": "عملیات"
-			},
-			"WEBHOOKS": {
-				"TITLE": "وب‌هوک‌ها"
-			},
-			"ZAPS": {
-				"SUBMIT": "ایجاد",
-				"ENABLED": "فعال",
-				"DISABLED": "غیرفعال",
-				"FIELDS": {
-					"TITLE": "عنوان",
-					"ACTION": "عملیات"
-				}
-			},
-			"ERRORS": {
-				"INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید"
-			},
-			"SUCCESS": {},
-			"TOOLTIP": {},
-			"MESSAGE": {},
-			"SETTINGS": {},
-			"TRIGGERS": {},
-			"ZAP_TEMPLATES": {}
-		},
-		"GAUZY_AI_PAGE": {
-			"TAB": {
-				"SETTINGS": "تنظیمات"
-			},
-			"TOOLTIP": {},
-			"MESSAGE": {}
-		},
-		"GITHUB_PAGE": {
-			"SELECT_REPOSITORY": "مخزن کد",
-			"TAB": {
-				"AUTO_SYNC": "همگام‌سازی خودکار"
-			},
-			"PROJECT_SYNC": {
-				"LABEL": "برچسب"
-			},
-			"INSTALLATION": {}
-		},
-		"ACTIVEPIECES_PAGE": {
-			"AUTHORIZE": {
-				"NEXT": "بعدی",
-				"ERRORS": {
-					"ORGANIZATION_NOT_FOUND": "سازمان پیدا نشد"
-				},
-				"SUCCESS": {}
-			},
-			"SETTINGS": {
-				"API_KEY": "کلید API"
-			},
-			"CONNECTIONS": {
-				"TYPE_HEADER": "نوع",
-				"STATUS_HEADER": "وضعیت",
-				"CREATED": "ایجادشده",
-				"ACTIONS": "عملیات",
-				"STATUS": {
-					"ACTIVE": "فعال",
-					"ERROR": "خطا"
-				},
-				"TITLE": "اتصالات",
-				"TYPE": {}
-			},
-			"MCP_SERVERS": {
-				"STATUS": "وضعیت",
-				"ACTIONS": "عملیات",
-				"ACTIVE": "فعال",
-				"CREATED": "ایجادشده"
-			},
-			"TAB": {
-				"SETTINGS": "تنظیمات",
-				"CONNECTIONS": "اتصالات"
-			},
-			"ERRORS": {
-				"INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید"
-			},
-			"SUCCESS": {},
-			"CALLBACK": {
-				"ERRORS": {
-					"ORGANIZATION_NOT_FOUND": "سازمان پیدا نشد"
-				},
-				"SUCCESS": {}
-			}
-		},
-		"SIM_PAGE": {
-			"SETTINGS": {
-				"API_KEY": "کلید API"
-			},
-			"EXECUTIONS": {
-				"STATUS": "وضعیت",
-				"DURATION": "مدت‌زمان",
-				"CREATED": "ایجادشده",
-				"LOAD": "جست‌وجو",
-				"WORKFLOW_ID": "شناسه گردش‌کار"
-			},
-			"EVENT_TRIGGERS": {
-				"ADD": "افزودن",
-				"WORKFLOW_ID": "شناسه گردش‌کار"
-			},
-			"AUTHORIZE": {
-				"ERRORS": {
-					"ORGANIZATION_NOT_FOUND": "سازمان پیدا نشد"
-				},
-				"SUCCESS": {}
-			},
-			"WORKFLOWS": {
-				"WORKFLOW_ID": "شناسه گردش‌کار",
-				"VALIDATE": "اعتبارسنجی"
-			}
-		},
-		"EVER_ASYNC_PAGE": {
-			"EMPLOYEE": "کارمند",
-			"API_KEY": "کلید API",
-			"API_SECRET": "رمز API"
-		},
-		"PLANE_PAGE": {
-			"RETRY": "تلاش مجدد",
-			"API_KEY_DIALOG": {
-				"API_KEY": "کلید API",
-				"COPY": "کپی",
-				"COPIED": "کپی شد!"
-			}
-		},
-		"PAID_LABEL": "پرداخت‌شده",
-		"SETTINGS": "تنظیمات",
-		"PAID": "پرداخت‌شده",
-		"PLUGINS": "افزونه‌ها",
-		"ENABLED": "فعال",
-		"DISABLED": "غیرفعال",
-		"MAKE_COM": {
-			"SETTINGS": {}
-		},
-		"INTEGRATION": "یکپارچه‌سازی",
-		"MESSAGE": {},
-		"MAKE_PAGE": {
-			"ERRORS": {},
-			"SUCCESS": {}
-		}
-	},
-	"DASHBOARD_PAGE": {
-		"TEAMS_DASHBOARD": {
-			"PERSON_TASKS": "وظایف",
-			"COLUMNS": {
-				"TEAM": "تیم"
-			},
-			"WORKED_TODAY": "کارکرد امروز"
-		},
-		"BUILDER": {
-			"HOST": {
-				"REMOVE": "حذف",
-				"RETRY": "تلاش مجدد"
-			},
-			"PALETTE": {
-				"CLEAR_SEARCH": "پاک‌کردن جست‌وجو"
-			},
-			"TABS": {
-				"DEFAULT_NAME": "نمای کلی"
-			},
-			"CATEGORIES": {
-				"TIME_TRACKING": "ثبت زمان",
-				"ACCOUNTING": "حسابداری",
-				"TEAMS": "تیم‌ها",
-				"PLUGIN": "افزونه‌ها",
-				"PROJECT_MANAGEMENT": "مدیریت پروژه"
-			},
-			"WIDGETS": {
-				"RETRY": "تلاش مجدد",
-				"TIME_TRACKING_TASKS": {
-					"TITLE": "وظایف"
-				},
-				"TEAMS_COUNT": {
-					"TITLE": "تیم‌ها"
-				},
-				"ACCOUNTING_TOTAL_INCOME": {
-					"TITLE": "کل درآمد"
-				},
-				"ACCOUNTING_TOTAL_EXPENSES": {
-					"TITLE": "کل هزینه‌ها"
-				},
-				"ACCOUNTING_PROFIT": {
-					"TITLE": "سود"
-				},
-				"MEMBERS_WORKED": {},
-				"PROJECTS_WORKED": {},
-				"TODAY_ACTIVITY": {},
-				"WORKED_TODAY": {},
-				"WORKED_THIS_WEEK": {},
-				"WEEKLY_ACTIVITY": {},
-				"TIME_TRACKING_RECENT_ACTIVITIES": {},
-				"TIME_TRACKING_MANUAL_TIME": {
-					"TITLE": "زمان ثبت‌شده دستی"
-				},
-				"TIME_TRACKING_PROJECTS": {},
-				"TIME_TRACKING_APPS_URLS": {},
-				"TIME_TRACKING_MEMBERS": {},
-				"TEAMS_MEMBERS_WORKED": {},
-				"TEAMS_PROJECTS_WORKED": {},
-				"TEAMS_ACTIVITY": {},
-				"TEAM_CARDS": {},
-				"TEAM_MEMBERS": {},
-				"TEAM_OVERVIEW": {},
-				"TEAM_MEMBER_DETAILS": {},
-				"TEAM_STATUS_CHART": {},
-				"DATA_ENTRY_SHORTCUTS": {},
-				"ACCOUNTING_TOTAL_BONUS": {},
-				"HR": {
-					"TOTAL_INCOME": {},
-					"INCOME": {},
-					"DIRECT_INCOME": {},
-					"EXPENSES_WITHOUT_SALARY": {},
-					"TOTAL_EXPENSES": {},
-					"PROFIT": {},
-					"TOTAL_DIRECT_BONUS": {},
-					"PROFIT_BONUS": {},
-					"REVENUE_BONUS": {}
-				},
-				"EMPLOYEE_STATISTICS_CHART": {},
-				"EMPLOYEE_BAR_CHART": {},
-				"EMPLOYEE_DOUGHNUT_CHART": {},
-				"EMPLOYEE_STACKED_BAR_CHART": {},
-				"ACCOUNTING_CASH_FLOW": {},
-				"ACCOUNTING_EMPLOYEE_STATISTICS": {},
-				"ACCOUNTING_RECORDS_HISTORY": {},
-				"ACCOUNTING_PROFIT_HISTORY": {},
-				"PROJECT_MANAGEMENT": {
-					"MY_TASKS": {
-						"TITLE": "وظایف من"
-					},
-					"MOST_VIEWED_PROJECTS": {},
-					"RECENTLY_ASSIGNED": {},
-					"INBOX": {}
-				}
-			},
-			"CONFIG": {},
-			"CANVAS": {}
-		},
-		"ACCOUNTING": "حسابداری",
-		"TIME_TRACKING": "ثبت زمان",
-		"PROJECT_MANAGEMENT_VIEW": {
-			"COLUMN_TASK": "وظیفه",
-			"COLUMN_PROJECT": "پروژه",
-			"COLUMN_STATUS": "وضعیت",
-			"OVERDUE": "سررسیدگذشته",
-			"FILTER_ALL": "همه",
-			"FILTER_OPEN": "باز",
-			"FILTER_IN_PROGRESS": "در حال انجام",
-			"FILTER_DONE": "انجام شد",
-			"PRIORITY": "اولویت",
-			"CLEAR_FILTERS": "پاک‌کردن فیلترها",
-			"RECENT_ACTIVITY": {
-				"TASKS": "وظایف",
-				"PROJECTS": "پروژه‌ها",
-				"CREATED": "ایجادشده",
-				"UPDATED": "به‌روزرسانی‌شده",
-				"DELETED": "حذف‌شده",
-				"ENTITY": {
-					"TASK": "وظیفه",
-					"PROJECT": "پروژه",
-					"TEAM": "تیم",
-					"COMMENT": "نظر",
-					"CONTACT": "مخاطب",
-					"DOCUMENT": "سند",
-					"SPRINT": "اسپرینت",
-					"MODULE": "ماژول",
-					"DAILY_PLAN": "برنامه روزانه"
-				}
-			},
-			"PRIORITY_HIGH": "زیاد",
-			"PRIORITY_MEDIUM": "متوسط",
-			"PRIORITY_LOW": "کم"
-		},
-		"CHARTS": {
-			"EXPENSES": "هزینه‌ها",
-			"PROFIT": "سود",
-			"BONUS": "پاداش"
-		},
-		"PROFIT_HISTORY": {
-			"TOTAL_EXPENSES": "کل هزینه‌ها",
-			"TOTAL_INCOME": "کل درآمد",
-			"DATE": "تاریخ",
-			"EXPENSES": "هزینه‌ها",
-			"INCOME": "درآمد",
-			"DESCRIPTION": "توضیحات"
-		},
-		"TITLE": {
-			"TOTAL_EXPENSES": "کل هزینه‌ها",
-			"TOTAL_INCOME": "کل درآمد",
-			"PROFIT": "سود"
-		},
-		"DEVELOPER": {
-			"TOTAL_INCOME": "کل درآمد",
-			"TOTAL_EXPENSES": "کل هزینه‌ها",
-			"PROFIT": "سود",
-			"BONUS": "پاداش",
-			"EMPLOYEES": "کارمندان",
-			"DEVELOPER": "توسعه‌دهنده"
-		},
-		"CUSTOM": {},
-		"PROJECT_MANAGEMENT": "مدیریت پروژه",
-		"ACCOUNTING_VIEW": {
-			"SORT_LABEL": "مرتب‌سازی بر اساس"
-		},
-		"RECURRING_EXPENSES": "هزینه‌های تکرارشونده"
-	},
-	"INCOME_PAGE": {
-		"INCOME": "درآمد"
-	},
-	"EXPENSES_PAGE": {
-		"EXPENSES": "هزینه‌ها",
-		"MUTATION": {
-			"VALUE": "مقدار",
-			"PAID": "پرداخت‌شده",
-			"TAX_RATE": "نرخ مالیات"
-		},
-		"DEFAULT_CATEGORY": {},
-		"EXPENSE_CATEGORY": "دسته‌بندی هزینه",
-		"RECURRING_EXPENSES": {
-			"FROM": "از"
-		}
-	},
-	"EMPLOYEES_PAGE": {
-		"KIND_ALL": "همه",
-		"ACTIVE": "فعال",
-		"DELETED": "حذف‌شده",
-		"ENABLED": "فعال",
-		"DISABLED": "غیرفعال",
-		"EMPLOYEE_NAME": "کارمند",
-		"EDIT_EMPLOYEE": {
-			"EMPLOYMENT_TYPE": "نوع همکاری",
-			"ACCOUNT": "حساب",
-			"LOCATION": "موقعیت",
-			"PROJECTS": "پروژه‌ها",
-			"CONTACTS": "مخاطبان",
-			"EMPLOYEE_LEVEL": "سطح کارمند",
-			"RATE": "نرخ",
-			"SETTINGS": "تنظیمات",
-			"INTEGRATIONS": "یکپارچه‌سازی‌ها",
-			"PROJECTS_TAB": {
-				"TITLE": "پروژه‌ها",
-				"SELECT_ALL": "انتخاب همه",
-				"CLEAR_SELECTION": "پاک‌کردن",
-				"COLUMNS": {
-					"PROJECT": "پروژه",
-					"ROLE": "نقش",
-					"STATUS": "وضعیت",
-					"MEMBERS": "اعضا",
-					"BILLING": "صورتحساب"
-				},
-				"ROLE_MANAGER": "مدیر",
-				"ROLE_MEMBER": "عضو",
-				"STATUS": {
-					"OPEN": "باز",
-					"IN_PROGRESS": "در حال انجام",
-					"COMPLETED": "تکمیل‌شده"
-				},
-				"PUBLIC": "عمومی",
-				"PRIVATE": "خصوصی",
-				"CLEAR_SEARCH": "پاک‌کردن جست‌وجو",
-				"DESELECT_ALL": "لغو انتخاب همه",
-				"SELECTED_COUNT": "{{ count }} مورد انتخاب شده",
-				"BILLING": {
-					"MILESTONES": "نقاط عطف"
-				}
-			},
-			"CONTACTS_TAB": {
-				"TITLE": "مخاطبان",
-				"SELECT_ALL": "انتخاب همه",
-				"CLEAR_SELECTION": "پاک‌کردن",
-				"COLUMNS": {
-					"CONTACT": "مخاطب",
-					"TYPE": "نوع",
-					"PROJECTS": "پروژه‌ها"
-				},
-				"TYPE": {
-					"CLIENT": "مشتری"
-				},
-				"CLEAR_SEARCH": "پاک‌کردن جست‌وجو",
-				"DESELECT_ALL": "لغو انتخاب همه",
-				"SELECTED_COUNT": "{{ count }} مورد انتخاب شده"
-			},
-			"DEVELOPER": "توسعه‌دهنده",
-			"DEPARTMENT": "واحد سازمانی",
-			"EMPLOYMENT": "استخدام",
-			"HIRING": "استخدام",
-			"PHOTO": {
-				"ALT": "تصویر نمایه"
-			}
-		},
-		"ADD_EMPLOYEES": {
-			"NEXT": "بعدی",
-			"PREVIOUS": "قبلی",
-			"PROGRESS": "پیشرفت",
-			"STEP_DETAILS": "جزئیات",
-			"CONTINUE": "ادامه",
-			"BACK": "بازگشت",
-			"STEP_1": "مرحله ۱",
-			"STEP_2": "مرحله ۲",
-			"STEP_3": "مرحله ۳"
-		},
-		"VIEW": {
-			"TABS": {
-				"OVERVIEW": "نمای کلی",
-				"PROFILE": "نمایه"
-			},
-			"MEMBER_SINCE": "عضو از تاریخ",
-			"PROJECTS": "پروژه‌ها",
-			"COLUMNS": {
-				"TASK": "وظیفه",
-				"PROJECT": "پروژه",
-				"STATUS": "وضعیت",
-				"TIME": "زمان",
-				"NAME": "نام",
-				"PRIORITY": "اولویت"
-			},
-			"PROFILE": {
-				"ABOUT": "درباره",
-				"CONTACT": "مخاطب"
-			},
-			"TASK_FILTERS": {
-				"OPEN": "باز",
-				"PROGRESS": "در حال انجام",
-				"OVERDUE": "سررسیدگذشته",
-				"DONE": "انجام شد"
-			},
-			"PERIOD": "دوره",
-			"PERIODS": {
-				"THIS_WEEK": "این هفته",
-				"THIS_MONTH": "این ماه"
-			},
-			"PRESENCE": {
-				"ONLINE": "آنلاین"
-			},
-			"WORKED_TODAY": "کارکرد امروز",
-			"VS_PREVIOUS": {},
-			"TRACKED": "ردیابی‌شده",
-			"MANUAL": "دستی",
-			"DUE": {}
-		},
-		"SELECT_EMPLOYEE_MSG": "لطفاً کارمند را از منوی بالا انتخاب کنید."
-	},
-	"STRATEGIC_INITIATIVES": {
-		"TITLE": "عنوان",
-		"TEAMS": "تیم‌ها",
-		"PROJECTS": "پروژه‌ها",
-		"GOALS": "اهداف",
-		"STATES": {
-			"ACTIVE": "فعال"
-		},
-		"VISIBILITY_SCOPES": {
-			"ORGANIZATION": "سازمان",
-			"TEAM": "تیم"
-		},
-		"VISIBILITY": "قابلیت مشاهده",
-		"NOTES": "یادداشت‌ها",
-		"CONFIDENCE_LEVELS": {
-			"LOW": "کم",
-			"MEDIUM": "متوسط",
-			"HIGH": "زیاد"
-		},
-		"MOMENTUMS": {}
-	},
-	"GOALS_PAGE": {
-		"GOAL": "هدف",
-		"PROGRESS": "پیشرفت",
-		"UPDATE": "به‌روزرسانی",
-		"COMMENTS": "دیدگاه‌ها",
-		"OWNERSHIP": {
-			"EMPLOYEES": "کارمندان",
-			"TEAMS": "تیم‌ها"
-		},
-		"SETTINGS": {
-			"GENERAL": "عمومی",
-			"ARCHIVED": "بایگانی‌شده",
-			"ADD_KPI": "افزودن شاخص کلیدی عملکرد",
-			"KPI": "شاخص کلیدی عملکرد",
-			"TEMPLATE": "الگوی هدف",
-			"GUIDE": {}
-		},
-		"LEVELS": {
-			"ORGANIZATION": "سازمان",
-			"TEAM": "تیم",
-			"EMPLOYEE": "کارمند"
-		},
-		"TIME_FRAME_STATUS": {
-			"ACTIVE": "فعال",
-			"INACTIVE": "غیرفعال"
-		},
-		"KPI_METRIC": {
-			"CURRENCY": "واحد پول"
-		},
-		"FORM": {
-			"LABELS": {
-				"LEVEL": "سطح",
-				"OWNER": "مالک",
-				"STATUS": "وضعیت",
-				"KEY_RESULT": "نتایج کلیدی"
-			},
-			"PLACEHOLDERS": {},
-			"ERROR": {}
-		},
-		"TIME_FRAME_VIEW": {
-			"COMPLETED": "تکمیل‌شده",
-			"IN_PROGRESS": "در حال انجام"
-		},
-		"COMMENT_THREAD": {},
-		"KEY_RESULTS": "نتایج کلیدی",
-		"MESSAGE": {},
-		"KPI_OPERATOR": {},
-		"TOOLTIPS": {},
-		"BUTTONS": {},
-		"HELPER_TEXT": {},
-		"TEMPLATE_CATEGORIES": {
-			"SALES": "فروش"
-		},
-		"TEMPLATE_VIEW": {},
-		"KPI_VIEW": {}
-	},
-	"KEY_RESULT_PAGE": {
-		"TYPE": {
-			"CURRENCY": "واحد پول",
-			"TASK": "وظیفه",
-			"KPI": "شاخص کلیدی عملکرد"
-		},
-		"FORM": {
-			"LABELS": {
-				"OWNER": "مالک",
-				"STATUS": "وضعیت",
-				"TYPE": "نوع",
-				"SELECT_PROJECT": "پروژه",
-				"SELECT_TASK": "وظیفه",
-				"TARGET_VALUE": "مقدار هدف",
-				"SELECT_KPI": "شاخص کلیدی عملکرد"
-			},
-			"PLACEHOLDERS": {}
-		},
-		"UPDATE": {
-			"STATUS": {}
-		},
-		"WEIGHT": {
-			"DEFAULT": "پیش‌فرض"
-		},
-		"MESSAGE": {},
-		"DEADLINE": {},
-		"TOOLTIPS": {},
-		"HELPER_TEXT": {}
-	},
-	"CANDIDATES_PAGE": {
-		"APPLIED": "اعمال‌شده",
-		"REJECTED": "ردشده",
-		"DELETED": "حذف‌شده",
-		"ARCHIVED": "بایگانی‌شده",
-		"SOURCE": "منبع",
-		"STATUS": "وضعیت",
-		"EDIT_CANDIDATE": {
-			"EMPLOYMENT_TYPE": "نوع همکاری",
-			"ACCOUNT": "حساب",
-			"LOCATION": "موقعیت",
-			"SKILLS": "مهارت‌ها",
-			"DURATION": "مدت‌زمان",
-			"DESCRIPTION": "توضیحات",
-			"TASKS": "وظایف",
-			"HISTORY": "تاریخچه",
-			"DOCUMENTS": "اسناد",
-			"NAME": "نام",
-			"DOCUMENT": "سند",
-			"FEEDBACK_STATUS": "وضعیت",
-			"INTERVIEW": {
-				"NEXT": "بعدی",
-				"PREVIOUS": "قبلی",
-				"SAVE": "ذخیره",
-				"HIRE": "استخدام",
-				"REJECT": "رد",
-				"TO": "تا",
-				"STEP_1": "مرحله ۱",
-				"STEP_2": "مرحله ۲",
-				"STEP_3": "مرحله ۳",
-				"RATING": "امتیاز"
-			},
-			"DEVELOPER": "توسعه‌دهنده",
-			"DEPARTMENT": "واحد سازمانی",
-			"EMPLOYMENT": "استخدام",
-			"HIRING": "استخدام",
-			"EDUCATION": "تحصیلات",
-			"SCHOOL_NAME": "نام مؤسسه آموزشی",
-			"DEGREE": "مدرک تحصیلی",
-			"COMPLETION_DATE": "تاریخ پایان",
-			"OCCUPATION": "عنوان شغلی",
-			"ORGANIZATION": "نام سازمان",
-			"DOCUMENT_NAME": "نام سند",
-			"FEEDBACK_DESCRIPTION": "شرح بازخورد",
-			"INTERVIEWER": "مصاحبه‌کننده"
-		},
-		"INTERVIEW_INFO_MODAL": {
-			"DATE": "تاریخ",
-			"TIME": "زمان",
-			"CANDIDATE": "داوطلب",
-			"INTERVIEWERS": "مصاحبه‌کنندگان",
-			"LOCATION": "موقعیت",
-			"NOTE": "یادداشت"
-		},
-		"ADD_CANDIDATES": {
-			"NEXT": "بعدی",
-			"PREVIOUS": "قبلی",
-			"STEP_1": "مرحله ۱",
-			"STEP_2": "مرحله ۲",
-			"STEP_3": "مرحله ۳"
-		},
-		"MANAGE_INTERVIEWS": {
-			"MANAGE_INTERVIEWS": "مدیریت مصاحبه‌ها",
-			"DATE": "تاریخ",
-			"TITLE": "عنوان",
-			"INTERVIEWERS": "مصاحبه‌کنندگان",
-			"LOCATION": "موقعیت",
-			"ACTIONS": "عملیات",
-			"EDIT": "ویرایش",
-			"ARCHIVE": "بایگانی",
-			"DELETE": "حذف",
-			"UPDATED": "به‌روزرسانی‌شده",
-			"CANDIDATE": "داوطلب",
-			"START_DATE": "تاریخ شروع",
-			"SORT_BY": "مرتب‌سازی بر اساس",
-			"RATING": "امتیاز",
-			"NOTES": "یادداشت‌ها"
-		},
-		"HIRED": "استخدام‌شده",
-		"SELECT_EMPLOYEE_MSG": "لطفاً کارمند را از منوی بالا انتخاب کنید.",
-		"RATING": "امتیاز",
-		"STATISTIC": {
-			"STATISTICS": "آمار"
-		},
-		"CRITERIONS": {}
-	},
-	"ORGANIZATIONS_PAGE": {
-		"ORGANIZATIONS": "سازمان‌ها",
-		"EMPLOYEES": "کارمندان",
-		"MAIN": "اصلی",
-		"DESCRIPTION": "توضیحات",
-		"DEPARTMENTS": "واحدها",
-		"VENDOR": "فروشنده",
-		"NAME": "نام",
-		"PROJECTS": "پروژه‌ها",
-		"ACTIVE": "فعال",
-		"EMPLOYMENT_TYPE": "نوع همکاری",
-		"ARCHIVED": "بایگانی‌شده",
-		"LOCATION": "موقعیت",
-		"SETTINGS": "تنظیمات",
-		"TEAMS": "تیم‌ها",
-		"DOCUMENTS": "اسناد",
-		"EMAIL": "ایمیل",
-		"WEBSITE": "وب‌سایت",
-		"TAGS": "برچسب‌ها",
-		"UPDATED": "به‌روزرسانی‌شده",
-		"VENDOR_VIEW": {
-			"EXPENSES": "هزینه‌ها",
-			"CURRENCY": "واحد پول",
-			"TODAY": "امروز",
-			"ONE_DAY_AGO": "دیروز",
-			"CODE": "کد",
-			"CONTACT_DETAILS": "اطلاعات تماس",
-			"TAG_COUNT": "{{ count }} برچسب",
-			"THIS_MONTH": "این ماه"
-		},
-		"CONTACTS": "مخاطبان",
-		"LEVEL": "سطح",
-		"CLIENTS": "مشتریان",
-		"PROFILE": "نمایه",
-		"BROWSE": "مرور",
-		"SEARCH": "جست‌وجو",
-		"EDIT": {
-			"ALL": "همه",
-			"ACCOUNTING": "حسابداری",
-			"HEADER": "مدیریت",
-			"CLIENT": "مشتری",
-			"CONTACT": "مخاطب",
-			"NAME": "نام",
-			"COUNTRY": "کشور",
-			"CITY": "شهر",
-			"PROJECTS": "پروژه‌ها",
-			"WEBSITE": "وب‌سایت",
-			"START_DATE": "تاریخ شروع",
-			"END_DATE": "تاریخ پایان",
-			"BILLING": "صورتحساب",
-			"CURRENCY": "واحد پول",
-			"OWNER": "مالک",
-			"TEAMS": "تیم‌ها",
-			"BONUS": "پاداش",
-			"INTEGRATIONS": "یکپارچه‌سازی‌ها",
-			"SETTINGS": {
-				"PROOF_OF_COMPLETION_TYPE_DROPDOWN": {
-					"NONE": "هیچ‌کدام",
-					"PRIVATE": "خصوصی",
-					"PUBLIC": "عمومی"
-				},
-				"COMMENT": "نظر",
-				"HISTORY": "تاریخچه",
-				"MANUAL_TIME": "زمان ثبت‌شده دستی",
-				"TOOLTIP": {}
-			},
-			"TEAMS_PAGE": {
-				"MEMBERS": "اعضا",
-				"VIEW": {
-					"TABS": {
-						"DETAILS": "جزئیات"
-					},
-					"PUBLIC": "عمومی",
-					"PRIVATE": "خصوصی",
-					"CREATED": "ایجادشده",
-					"COLUMNS": {
-						"MEMBER": "عضو",
-						"ROLE": "نقش",
-						"STATUS": "وضعیت",
-						"TODAY": "امروز",
-						"ACTIVITY": "فعالیت"
-					},
-					"ROLE": {
-						"MANAGER": "مدیر",
-						"MEMBER": "عضو"
-					},
-					"GENERAL": "عمومی",
-					"SETTINGS": "تنظیمات",
-					"COLOR": "رنگ",
-					"RETRY": "تلاش مجدد",
-					"PROJECT_PROGRESS": "پیشرفت",
-					"UPDATED": "آخرین به‌روزرسانی",
-					"VISIBILITY": "قابلیت مشاهده"
-				},
-				"FORM": {}
-			},
-			"FISCAL_INFORMATION": "اطلاعات مالی",
-			"ROLES_PERMISSIONS": "نقش‌ها و مجوزها",
-			"VISIBILITY": "قابلیت مشاهده"
-		},
-		"PERMISSIONS": {
-			"SELECT_EMPLOYEE": "کارمند",
-			"GROUPS": {
-				"GENERAL": "عمومی"
-			},
-			"SECTIONS": {
-				"JOBS": "فرصت‌های شغلی",
-				"CANDIDATES": "داوطلبان",
-				"TAGS": "برچسب‌ها",
-				"ACCOUNT": "حساب",
-				"DOCUMENTS": "اسناد",
-				"DASHBOARDS": "داشبوردها"
-			},
-			"DESCRIPTIONS": {}
-		},
-		"BILLING": "صورتحساب",
-		"BUDGET": "بودجه",
-		"IMAGE": "تصویر",
-		"INTEGRATIONS": "یکپارچه‌سازی‌ها",
-		"ADD_ORGANIZATION": {
-			"PROGRESS": "پیشرفت",
-			"STEP_DETAILS": "جزئیات",
-			"STEP_LOCATION": "موقعیت",
-			"STEP_BONUS": "پاداش",
-			"STEP_SETTINGS": "تنظیمات",
-			"STEP_EMPLOYEE": "کارمند",
-			"PROFILE": "نمایه",
-			"ADDRESS_TITLE": "نشانی",
-			"BONUS_TITLE": "پاداش",
-			"BACK": "بازگشت",
-			"CONTINUE": "ادامه",
-			"SKIP": "رد کردن"
-		},
-		"PROJECT_FORM": {
-			"DETAILS": "جزئیات",
-			"OPTIONS": "گزینه‌ها",
-			"REPOSITORY": "مخزن کد",
-			"TIMELINE": "خط زمانی"
-		},
-		"DELETE_DIALOG": {},
-		"POSITIONS": "موقعیت‌های شغلی",
-		"SELECT_ORGANIZATION": "لطفاً سازمان‌ها را از منوی بالا انتخاب کنید.",
-		"VENDORS": "تأمین‌کنندگان",
-		"EXPENSE_RECURRING": "هزینه‌های تکرارشونده",
-		"DOCUMENT_URL": "نشانی سند",
-		"SPRINTS": "اسپرینت‌ها"
-	},
-	"CONTACTS_PAGE": {
-		"CLIENTS": "مشتریان",
-		"CITY": "شهر",
-		"COUNTRY": "کشور",
-		"PROJECTS": "پروژه‌ها",
-		"MAIN": "اصلی",
-		"ADDRESS": "نشانی",
-		"MEMBERS": "اعضا",
-		"BUDGET": "بودجه",
-		"ADD_NOTE": "افزودن یادداشت",
-		"ADDRESS_2": "نشانی ۲",
-		"NOTES": "یادداشت‌ها"
-	},
-	"PUBLIC_PAGE": {
-		"LANGUAGES": "زبان‌ها",
-		"SKILLS": "مهارت‌ها",
-		"PROFILE": "نمایه",
-		"OVERVIEW": "نمای کلی",
-		"DESCRIPTION": "توضیحات",
-		"TOTAL_INCOME": "کل درآمد",
-		"EMPLOYEES": "کارمندان",
-		"RATE": "نرخ",
-		"ACTIVE": "فعال",
-		"ABOUT": "درباره",
-		"INACTIVE": "غیرفعال",
-		"MEMBER_SINCE": "عضو از تاریخ",
-		"AWARDS": "جوایز",
-		"YEAR_FOUNDED": "سال تأسیس",
-		"COMPANY_SIZE": "اندازه شرکت",
-		"CLIENT_FOCUS": "حوزه تمرکز مشتری",
-		"MINIMUM_PROJECT_SIZE": "حداقل اندازه پروژه",
-		"PROFITS": "سودها",
-		"EDIT": {}
-	},
-	"PROPOSALS_PAGE": {
-		"REGISTER": {
-			"AUTHOR": "نویسنده",
-			"UPLOAD": "بارگذاری",
-			"PICK_A_DATE": "انتخاب تاریخ",
-			"JOB_POST_CONTENT": "محتوای آگهی شغلی",
-			"PROPOSALS_CONTENT": "محتوای پیشنهاد"
-		},
-		"PROPOSAL_DETAILS": {
-			"AUTHOR": "نویسنده",
-			"STATUS": "وضعیت",
-			"JOB_POST_CONTENT": "محتوای آگهی شغلی",
-			"PROPOSAL_CONTENT": "محتوای پیشنهاد"
-		},
-		"EDIT_PROPOSAL": {
-			"AUTHOR": "نویسنده",
-			"JOB_POST_CONTENT": "محتوای آگهی شغلی",
-			"PROPOSAL_CONTENT": "محتوای پیشنهاد",
-			"PLACEHOLDER": {}
-		},
-		"PROPOSALS": "پیشنهادها"
-	},
-	"APPROVAL_REQUEST_PAGE": {
-		"APPROVAL_REQUEST_NAME": "نام",
-		"APPROVAL_REQUEST_TYPE": "نوع",
-		"APPROVAL_REQUEST_APPROVAL_POLICY": "سیاست تأیید",
-		"APPROVAL_REQUEST_STATUS": "وضعیت",
-		"APPROVAL_REQUEST_ACTIONS": "عملیات",
-		"CREATED_BY": "ایجادکننده",
-		"APPROVE": "تأیید",
-		"EMPLOYEES": "کارمندان",
-		"TEAMS": "تیم‌ها",
-		"APPROVAL_POLICY": "سیاست تأیید",
-		"ACTION": "عملیات",
-		"APPROVED": "تأییدشده",
-		"REQUESTED": "درخواست‌شده",
-		"CREATED_AT": "تاریخ ایجاد"
-	},
-	"APPROVAL_POLICY_PAGE": {
-		"HEADER": "سیاست تأیید",
-		"APPROVAL_POLICY_NAME": "نام",
-		"APPROVAL_POLICY_TYPE": "نوع",
-		"APPROVAL_POLICY_DESCRIPTION": "توضیحات",
-		"TIME_OFF": "مرخصی"
-	},
-	"TIME_OFF_PAGE": {
-		"REQUEST": "درخواست",
-		"EDIT": "ویرایش",
-		"SELECT_EMPLOYEES": "کارمندان",
-		"SETTINGS": "تنظیمات",
-		"DESCRIPTION": "توضیحات",
-		"START_DATE": "تاریخ شروع",
-		"END_DATE": "تاریخ پایان",
-		"STATUS": "وضعیت",
-		"STATUSES": {
-			"ALL": "همه",
-			"REQUESTED": "درخواست‌شده",
-			"APPROVED": "تأییدشده"
-		},
-		"POLICY": {
-			"NAME": "نام",
-			"PAID": "پرداخت‌شده",
-			"POLICY": "سیاست"
-		},
-		"HEADER": "مرخصی",
-		"ADD_OR_REMOVE_EMPLOYEES": "افزودن یا حذف کارمندان",
-		"REQUEST_DATE": "تاریخ درخواست",
-		"ACTIONS": {},
-		"NOTIFICATIONS": {}
-	},
-	"TAGS_PAGE": {
-		"HEADER": "برچسب‌ها",
-		"TAGS_NAME": "نام",
-		"TAGS_DESCRIPTION": "توضیحات",
-		"TAGS_COLOR": "رنگ",
-		"LEVEL": "سطح",
-		"LEVEL_TENANT": "مستأجر",
-		"LEVEL_ORGANIZATION": "سازمان",
-		"LEVEL_TEAM": "تیم",
-		"CREATED": "ایجادشده",
-		"USED_IN": {
-			"CANDIDATES": "داوطلبان",
-			"EMPLOYEES": "کارمندان",
-			"EQUIPMENT": "تجهیزات",
-			"EXPENSES": "هزینه‌ها",
-			"INTEGRATIONS": "یکپارچه‌سازی‌ها",
-			"INVOICES": "فاکتورها",
-			"ORGANIZATIONS": "سازمان‌ها",
-			"CONTACTS": "مخاطبان",
-			"DEPARTMENTS": "واحدها",
-			"PROJECTS": "پروژه‌ها",
-			"TEAMS": "تیم‌ها",
-			"PAYMENTS": "پرداخت‌ها",
-			"TASKS": "وظایف",
-			"USERS": "کاربران",
-			"POSITIONS": "موقعیت‌های شغلی",
-			"VENDORS": "تأمین‌کنندگان",
-			"PRODUCTS": "محصولات"
-		},
-		"LAST_UPDATED": "آخرین به‌روزرسانی"
-	},
-	"SKILLS_PAGE": {
-		"HEADER": "مهارت‌ها"
-	},
-	"LANGUAGE_PAGE": {
-		"HEADER": "زبان‌ها"
-	},
-	"EQUIPMENT_PAGE": {
-		"HEADER": "تجهیزات",
-		"EQUIPMENT_NAME": "نام",
-		"EQUIPMENT_TYPE": "نوع",
-		"EQUIPMENT_CURRENCY": "واحد پول",
-		"CURRENCY": "واحد پول"
-	},
-	"EQUIPMENT_VIEW": {
-		"LINK_COPIED": "پیوند کپی شد",
-		"DETAILS": "جزئیات",
-		"TAG_COUNT": "{{ count }} برچسب",
-		"THIS_MONTH": "این ماه",
-		"FREE": "رایگان"
-	},
-	"EQUIPMENT_SHARING_PAGE": {
-		"REQUEST": "درخواست",
-		"CREATED_BY": "ایجادکننده",
-		"STATUS": "وضعیت",
-		"ACTIONS": "عملیات",
-		"APPROVE": "تأیید",
-		"ACTION": "عملیات",
-		"MESSAGES": {},
-		"APPROVED": "تأییدشده",
-		"REQUESTED": "درخواست‌شده"
-	},
-	"EQUIPMENT_SHARING_POLICY_PAGE": {
-		"REQUEST": "درخواست",
-		"ACTIONS": "عملیات",
-		"MESSAGES": {}
-	},
-	"INVENTORY_PAGE": {
-		"NAME": "نام",
-		"ENABLED": "فعال",
-		"DESCRIPTION": "توضیحات",
-		"ORGANIZATION": "سازمان",
-		"IMAGE": "تصویر",
-		"LANGUAGE": "زبان",
-		"OPTIONS": "گزینه‌ها",
-		"CATEGORY": "دسته‌بندی",
-		"TYPE": "نوع",
-		"TAGS": "برچسب‌ها",
-		"PRICE": "قیمت",
-		"SAVE": "ذخیره",
-		"CANCEL": "لغو",
-		"EMAIL": "ایمیل",
-		"ACTIVE": "فعال",
-		"INACTIVE": "غیرفعال",
-		"LOCATION": "موقعیت",
-		"ADDRESS": "نشانی",
-		"CITY": "شهر",
-		"CONTACT": "مخاطب",
-		"COUNTRY": "کشور",
-		"WEBSITE": "وب‌سایت",
-		"MAIN": "اصلی",
-		"BROWSE": "مرور",
-		"HEADER": "موجودی انبار",
-		"CODE": "کد",
-		"NOTES": "یادداشت‌ها",
-		"ICON": "آیکون",
-		"THIS_FIELD_IS_REQUIRED": "تکمیل این فیلد الزامی است",
-		"INVENTORY": "موجودی انبار"
-	},
-	"TASKS_PAGE": {
-		"HEADER": "وظایف",
-		"TASKS_TITLE": "عنوان",
-		"TASKS_DESCRIPTION": "توضیحات",
-		"TASKS_PROJECT": "پروژه",
-		"TASKS_CREATOR": "ایجادکننده",
-		"TASK_MEMBERS": "کارمندان",
-		"TASK_TEAMS": "تیم‌ها",
-		"ESTIMATE": "برآورد",
-		"TASKS_STATUS": "وضعیت",
-		"TASK_PRIORITY": "اولویت",
-		"TASK_SIZE": "اندازه",
-		"OPEN": "باز",
-		"COMPLETED": "تکمیل‌شده",
-		"PROJECT": "پروژه",
-		"SELECT": "انتخاب",
-		"SETTINGS": "تنظیمات",
-		"TRASH": {
-			"RESTORE": "بازیابی"
-		},
-		"MY_TASK_HEADER": "وظایف من",
-		"DUE_DATE": "مهلت انجام",
-		"ESTIMATE_HOURS": "ساعت",
-		"MODULE": "ماژول"
-	},
-	"JOBS": {
-		"EMPLOYEE": "کارمند",
-		"TITLE": "عنوان",
-		"DESCRIPTION": "توضیحات",
-		"STATUS": "وضعیت",
-		"ACTION": "عملیات",
-		"OPEN": "باز",
-		"APPLIED": "اعمال‌شده",
-		"COMPLETED": "تکمیل‌شده",
-		"VIEW": "مشاهده",
-		"ACTIONS": "عملیات",
-		"FILTER": {
-			"SOURCE": "منبع",
-			"BUDGET": "بودجه"
-		},
-		"BROWSE": "مرور",
-		"SEARCH": "جست‌وجو",
-		"HISTORY": "تاریخچه",
-		"EMPLOYEES": "کارمندان",
-		"WEB": "وب",
-		"HOURLY": "ساعتی"
-	},
-	"JOB_MATCHING": {
-		"SOURCE": "منبع",
-		"CATEGORY": "دسته‌بندی",
-		"ADD_NEW_CRITERIONS": "افزودن مورد جدید",
-		"SAVE": "ذخیره",
-		"DELETE": "حذف",
-		"OCCUPATION": "عنوان شغلی",
-		"HOURLY": "ساعتی"
-	},
-	"JOB_EMPLOYEE": {
-		"EMPLOYEE": "کارمند",
-		"EMPLOYEES": "کارمندان",
-		"BROWSE": "مرور",
-		"SEARCH": "جست‌وجو",
-		"HISTORY": "تاریخچه"
-	},
-	"PROPOSAL_TEMPLATE": {
-		"PROPOSAL_TEMPLATE": "الگوی پیشنهاد",
-		"SELECT_PROPOSAL_TEMPLATE": "الگوی پیشنهاد",
-		"SELECT_EMPLOYEE": "کارمند",
-		"NAME": "نام",
-		"EMPLOYEE": "کارمند",
-		"DESCRIPTION": "توضیحات",
-		"YES": "بله",
-		"NO": "خیر",
-		"BROWSE": "مرور",
-		"SEARCH": "جست‌وجو"
-	},
-	"USERS_PAGE": {
-		"ADD_EXISTING_USER": "افزودن کاربر موجود",
-		"ROLE": {
-			"ADMIN": "مدیر سیستم",
-			"MANAGER": "مدیر",
-			"EMPLOYEE": "کارمند",
-			"CANDIDATE": "داوطلب",
-			"ROLE": "نقش",
-			"SUPER_ADMIN": "مدیر ارشد"
-		},
-		"EDIT_USER": {
-			"MAIN": "اصلی",
-			"USER_ORGANIZATIONS": "سازمان‌ها",
-			"MEMBER_SINCE": "عضو از تاریخ",
-			"NEVER_SIGNED_IN": "هرگز",
-			"PASSWORD": "گذرواژه",
-			"PREFERENCES": "ترجیحات",
-			"SELECT_ALL": "انتخاب همه",
-			"CLEAR_SELECTION": "پاک‌کردن",
-			"GROUP_ACCOUNT": "حساب",
-			"STATUS": "وضعیت",
-			"ACTIVE_STATUS": "فعال",
-			"INACTIVE_STATUS": "غیرفعال",
-			"LANGUAGE": "زبان",
-			"DESELECT_ALL": "لغو انتخاب همه",
-			"SELECTED_COUNT": "{{ count }} مورد انتخاب شده",
-			"LAST_UPDATED": "آخرین به‌روزرسانی"
-		},
-		"ACTIVE": "فعال"
-	},
-	"CONTEXT_MENU": {
-		"ADD_INCOME": "درآمد",
-		"ADD_EXPENSE": "هزینه",
-		"INVOICE": "فاکتور",
-		"ESTIMATE": "برآورد",
-		"PAYMENT": "پرداخت",
-		"CANDIDATE": "داوطلب",
-		"PROPOSAL": "پیشنهاد",
-		"TEAM": "تیم",
-		"TASK": "وظیفه",
-		"CLIENT": "مشتری",
-		"CONTACT": "مخاطب",
-		"PROJECT": "پروژه",
-		"ADD_EMPLOYEE": "کارمند",
-		"HELP": "راهنما",
-		"TIMER": "شروع زمان‌سنج",
-		"TIME_LOG": "ثبت زمان",
-		"FAQ": "سؤالات متداول"
-	},
-	"QUICK_ACTIONS_MENU": {
-		"DOCUMENTS": {
-			"UPLOAD": "بارگذاری"
-		},
-		"ADD_DEPARTMENT": "افزودن واحد سازمانی",
-		"START_TIMER": "شروع زمان‌سنج",
-		"TIME_LOG": "ثبت زمان"
-	},
-	"QUICK_ACTIONS_GROUP": {
-		"ACCOUNTING": "حسابداری",
-		"ORGANIZATION": "سازمان",
-		"JOBS": "فرصت‌های شغلی",
-		"CONTACTS": "مخاطبان",
-		"TIME_TRACKING": "ثبت زمان",
-		"DOCUMENTS": "اسناد",
-		"PROJECT_MANAGEMENT": "مدیریت پروژه"
-	},
-	"PROFILE_PAGE": {
-		"EMAIL": "ایمیل",
-		"PASSWORD": "گذرواژه",
-		"SAVE": "ذخیره",
-		"VALIDATION": {
-			"EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!"
-		},
-		"FIRST_NAME": "نام",
-		"LAST_NAME": "نام خانوادگی",
-		"ERROR": "خطا"
-	},
-	"INVITE_PAGE": {
-		"INVITATION_EXPIRATION_OPTIONS": {
-			"NEVER": "هرگز"
-		},
-		"USER": {},
-		"EMPLOYEE": {},
-		"CANDIDATE": {},
-		"FORM": {},
-		"DELETE_DIALOG": {}
-	},
-	"INVOICES_PAGE": {
-		"BROWSE": "مرور",
-		"COMMENT": "نظر",
-		"COMMENTS": "دیدگاه‌ها",
-		"HEADER": "فاکتورها",
-		"CURRENCY": "واحد پول",
-		"CONTACT": "مخاطب",
-		"INVOICES_SELECT_CURRENCY": "واحد پول",
-		"INVOICES_SELECT_PAID": "پرداخت‌شده",
-		"SELECT_EMPLOYEE": "کارمند",
-		"SELECT_PROJECT": "پروژه",
-		"SELECT_TASK": "وظیفه",
-		"SELECT_PRODUCT": "محصول",
-		"NAME": "نام",
-		"PAID": "پرداخت‌شده",
-		"APPLIED": "اعمال‌شده",
-		"STATUS": "وضعیت",
-		"SETTINGS": "تنظیمات",
-		"INVOICE": "فاکتور",
-		"ESTIMATE": "برآورد",
-		"ACTIONS": "عملیات",
-		"HISTORY": "تاریخچه",
-		"SEARCH": "جست‌وجو",
-		"NUMBER": "شماره",
-		"DATE": "تاریخ",
-		"YES": "بله",
-		"NO": "خیر",
-		"INVOICE_TYPE": {
-			"SELECT_PROJECTS": "پروژه‌ها",
-			"SELECT_TASKS": "وظایف",
-			"SELECT_EXPENSES": "هزینه‌ها",
-			"SELECT_PRODUCTS": "محصولات"
-		},
-		"INVOICE_ITEM": {
-			"TASK": "وظیفه",
-			"NAME": "نام",
-			"DESCRIPTION": "توضیحات",
-			"PRICE": "قیمت",
-			"EMPLOYEE": "کارمند",
-			"PROJECT": "پروژه",
-			"PRODUCT": "محصول",
-			"EXPENSE": "هزینه",
-			"HOURLY_RATE": "نرخ ساعتی"
-		},
-		"SEND": {
-			"SENT": "ارسال‌شده"
-		},
-		"ESTIMATES": {
-			"REJECT": "رد",
-			"ACCEPTED": "پذیرفته‌شده",
-			"REJECTED": "ردشده",
-			"HEADER": "برآوردها"
-		},
-		"PAYMENTS": {
-			"PAID": "پرداخت‌شده",
-			"AMOUNT": "مبلغ",
-			"NOTE": "یادداشت",
-			"STATUS": "وضعیت",
-			"OVERDUE": "سررسیدگذشته",
-			"SELECT_INVOICE": "فاکتور",
-			"PAYMENT": "پرداخت",
-			"ONLINE": "آنلاین"
-		},
-		"INTERNAL_NOTE": {
-			"ADD_NOTE": "افزودن یادداشت",
-			"NOTE": "یادداشت"
-		},
-		"STATUSES": {
-			"SENT": "ارسال‌شده",
-			"ACCEPTED": "پذیرفته‌شده",
-			"REJECTED": "ردشده"
-		},
-		"ACTION": {
-			"DUPLICATE": "تکثیر",
-			"SEND": "ارسال",
-			"EMAIL": "ایمیل",
-			"DELETE": "حذف",
-			"NOTE": "یادداشت",
-			"PAYMENTS": "پرداخت‌ها",
-			"CONVERT_TO_INVOICE": "تبدیل به فاکتور"
-		},
-		"INVOICE_NUMBER": "شماره فاکتور",
-		"DUE_DATE": "مهلت انجام",
-		"TAX": "مالیات",
-		"INVOICES_SELECT_DUE_DATE": "مهلت انجام",
-		"VIEW": {},
-		"DOWNLOAD": {},
-		"EMAIL": {},
-		"PUBLIC_LINK": {}
-	},
-	"PAYMENTS_PAGE": {
-		"HEADER": "پرداخت‌ها",
-		"CONTACT": "مخاطب",
-		"AMOUNT": "مبلغ",
-		"NOTE": "یادداشت",
-		"STATUS": "وضعیت",
-		"OVERDUE": "سررسیدگذشته",
-		"PROJECT": "پروژه",
-		"TAGS": "برچسب‌ها"
-	},
-	"HEADER": {
-		"SELECT_EMPLOYEE": "کارمند",
-		"SELECT_A_DATE": "تاریخ",
-		"SELECT_AN_ORGANIZATION": "سازمان",
-		"SELECT_PROJECT": "پروژه",
-		"SELECT_TEAM": "تیم",
-		"EVER_APPS": "برنامه‌ها"
-	},
-	"APP_LAUNCHER": {
-		"ADD": "افزودن",
-		"LINES": {}
-	},
-	"AI_ASSISTANT": {
-		"CANCEL": "لغو",
-		"DONE": "انجام شد",
-		"HISTORY": "تاریخچه",
-		"RETRY": "تلاش مجدد",
-		"COPY": "کپی",
-		"ATTACH_DOCUMENT": "سند",
-		"CITATIONS": {},
-		"COLLAPSE": "جمع‌کردن"
-	},
-	"HELP_PAGE": {
-		"HELP": "راهنما",
-		"DESCRIPTION": "توضیحات",
-		"LANGUAGE": "زبان",
-		"COLOR": "رنگ",
-		"ADD_BASE": "افزودن پایگاه دانش",
-		"CLEAR": "پاک‌کردن",
-		"FAQ": "سؤالات متداول",
-		"ERRORS": {}
-	},
-	"PROJECT_MANAGEMENT_PAGE": {
-		"PROJECT_MODULE": {
-			"PROJECT": "پروژه",
-			"SELECT_PROJECT": "پروژه",
-			"STATUS": "وضعیت",
-			"TEAMS": "تیم‌ها",
-			"SELECT_TEAMS": "تیم‌ها",
-			"START_DATE": "تاریخ شروع",
-			"END_DATE": "تاریخ پایان",
-			"DESCRIPTION": "توضیحات",
-			"MANAGER": "مدیر",
-			"SELECT_MANAGER": "مدیر",
-			"MEMBERS": "اعضا",
-			"TASKS": "وظایف",
-			"DURATION": "مدت‌زمان",
-			"SELECT_START_DATE": "تاریخ شروع",
-			"SELECT_END_DATE": "تاریخ پایان",
-			"SELECT_SPRINTS": "اسپرینت‌ها",
-			"IS_FAVORITE": "علاقه‌مندی",
-			"ADD_MODULE": "افزودن ماژول"
-		}
-	},
-	"SETTINGS_FEATURES": {
-		"INVOICE": "فاکتور",
-		"INCOME": "درآمد",
-		"EXPENSE": "هزینه",
-		"PAYMENT": "پرداخت",
-		"PROPOSAL": "پیشنهاد",
-		"JOBS": "فرصت‌های شغلی",
-		"EMPLOYEES": "کارمندان",
-		"CANDIDATE": "داوطلب",
-		"PROJECT": "پروژه",
-		"USERS": "کاربران",
-		"ORGANIZATIONS": "سازمان‌ها",
-		"TIME_TRACKING": "ثبت زمان",
-		"ESTIMATE": "برآورد",
-		"MARKETPLACE": "بازارچه",
-		"WEBHOOKS": "وب‌هوک‌ها",
-		"DOCUMENTS": "اسناد",
-		"APPS_INTEGRATIONS": "برنامه‌ها و یکپارچه‌سازی‌ها",
-		"EMAIL_HISTORY": "تاریخچه ایمیل",
-		"CUSTOM_SMTP": "SMTP سفارشی",
-		"ROLES_PERMISSIONS": "نقش‌ها و مجوزها",
-		"DASHBOARD": "داشبورد",
-		"TAX": "مالیات"
-	},
-	"SETTINGS_FEATURES_TEXT": {
-		"PROPOSAL": {
-			"PROPOSAL_TEMPLATE": "الگوی پیشنهاد"
-		},
-		"EMPLOYEES": {
-			"EMPLOYEE_LEVEL": "سطح کارمند"
-		},
-		"INVOICE": {},
-		"INCOME": {},
-		"EXPENSE": {},
-		"PAYMENT": {},
-		"SALES_PIPELINE": {},
-		"TASK_DASHBOARD": {},
-		"JOBS": {},
-		"TIME_ACTIVITY": {},
-		"TIMESHEET": {},
-		"APPOINTMENT_SCHEDULE": {},
-		"CANDIDATE": {},
-		"MANAGE_ORGANIZATION": {},
-		"PRODUCT_INVENTORY": {},
-		"PROJECT": {},
-		"ORGANIZATION_TEAM": {},
-		"ORGANIZATION_DOCUMENT": {},
-		"LEAD_CUSTOMER_CLIENT": {},
-		"GOAL_AND_OBJECTIVE": {},
-		"ALL_REPORT": {},
-		"USERS": {},
-		"ORGANIZATIONS": {},
-		"APPS_INTEGRATIONS": {},
-		"EMAIL_HISTORY": {},
-		"SETTING": {
-			"FILE_STORAGE": "فضای ذخیره‌سازی فایل"
-		},
-		"ENTITY_IMPORT_EXPORT": {},
-		"CUSTOM_SMTP": {},
-		"ROLES_PERMISSIONS": {},
-		"TIME_TRACKING": {},
-		"ESTIMATE": {},
-		"DASHBOARD": {}
-	},
-	"ABOUT_PAGE": {
-		"ABOUT": "درباره",
-		"CARD": {
-			"REPOSITORY": "مخزن کد"
-		},
-		"GITHUB": {
-			"LICENSE_FILE": "مجوز"
-		},
-		"ENV": {}
-	},
-	"DOWNLOADS_PAGE": {
-		"SETUP": {
-			"TRY_AGAIN": "تلاش مجدد"
-		},
-		"MOBILE": {
-			"DOWNLOAD": "دانلود"
-		},
-		"EXTENSION": {
-			"INSTALL": "نصب"
-		},
-		"DESKTOP": {},
-		"ILLUSTRATION": {
-			"THIS_WEEK": "این هفته"
-		}
-	},
-	"TOASTR": {
-		"MESSAGE": {
-			"CONFIRM": "تأیید",
-			"OK": "تأیید",
-			"CANCEL": "لغو",
-			"EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!"
-		},
-		"TITLE": {
-			"ERROR": "خطا",
-			"WARNING": "هشدار"
-		}
-	},
-	"ACCEPT_INVITE": {
-		"ACCEPT_INVITE_FORM": {
-			"PASSWORD": "گذرواژه",
-			"FULL_NAME": "نام کامل",
-			"TERMS_AND_CONDITIONS": "شرایط و ضوابط"
-		}
-	},
-	"TIMER_TRACKER": {
-		"SELECT_PROJECT": "پروژه",
-		"SELECT_TASK": "وظیفه",
-		"SELECT_CLIENT": "مشتری",
-		"SELECT_TEAM": "تیم",
-		"DATE": "تاریخ",
-		"DESCRIPTION": "توضیحات",
-		"TODAY": "امروز",
-		"SETUP": {
-			"PASSWORD": "گذرواژه",
-			"HOST": "میزبان",
-			"USER": "کاربر",
-			"CONNECT_CARD": {}
-		},
-		"SETTINGS": {
-			"UPDATE": "به‌روزرسانی",
-			"GENERAL": "عمومی",
-			"PLUGINS": "افزونه‌ها",
-			"PLUGIN_DESCRIPTION": "افزونه‌ها",
-			"CDN_URL": "نشانی CDN",
-			"SCREEN_CAPTURE": "ضبط صفحه",
-			"SERVER_HOST": {},
-			"MESSAGES": {},
-			"SSL": {},
-			"VERSION": "نسخه"
-		},
-		"SEARCH": "جست‌وجو",
-		"DIALOG": {
-			"SEED_ROLE_ADMIN": "مدیر سیستم",
-			"SEED_ROLE_EMPLOYEE": "کارمند",
-			"SEED_PASSWORD": "گذرواژه",
-			"WARNING": "هشدار",
-			"SEED_ROLE_SUPER_ADMIN": "مدیر ارشد"
-		},
-		"TASK": "وظیفه",
-		"MENU": {
-			"HELP": "راهنما"
-		},
-		"PERMISSIONS": {
-			"STATUS": "وضعیت",
-			"RESET_PERMISSION": "بازنشانی",
-			"ENABLED": "فعال",
-			"DISABLED": "غیرفعال"
-		},
-		"PLACEHOLDERS": {},
-		"START_TIMER": "شروع زمان‌سنج",
-		"MANUAL": "دستی",
-		"VALIDATION": {},
-		"OPEN_SETTINGS": "بازکردن تنظیمات",
-		"REFRESH": "بازخوانی",
-		"ONLINE": "آنلاین",
-		"TOASTR": {},
-		"NATIVE_NOTIFICATION": {},
-		"RECAP": {},
-		"LOADING": {}
-	},
-	"TIMESHEET": {
-		"TODAY": "امروز",
-		"ALL": "همه",
-		"SELECT_EMPLOYEE": "کارمند",
-		"SELECT_SOURCE": "منبع",
-		"VIEW": "مشاهده",
-		"EDIT": "ویرایش",
-		"CLOSE": "بستن",
-		"DELETE": "حذف",
-		"SOURCE": "منبع",
-		"STATUS": "وضعیت",
-		"APPROVE": "تأیید",
-		"ACTION": "عملیات",
-		"EMPLOYEE": "کارمند",
-		"DURATION": "مدت‌زمان",
-		"ORGANIZATION_CONTACT": "مشتری",
-		"PROJECT": "پروژه",
-		"TIME_TRACKING": "ثبت زمان",
-		"TASKS": "وظایف",
-		"PROJECTS": "پروژه‌ها",
-		"DATE": "تاریخ",
-		"MEMBERS": "اعضا",
-		"MEMBER": "عضو",
-		"TITLE": "عنوان",
-		"SOURCES": {
-			"TEAMS": "تیم‌ها"
-		},
-		"APPROVALS": "تأییدها",
-		"ALL_EMPLOYEE": "همه کارمندان",
-		"DENY": "رد کردن",
-		"NOTES": "یادداشت‌ها",
-		"APPS": "برنامه‌ها",
-		"WORKED_TODAY": "کارکرد امروز",
-		"MANUAL_TIME": "زمان ثبت‌شده دستی",
-		"THIS_WEEK": "این هفته",
-		"VALIDATION": {},
-		"SCREENSHOTS": {},
-		"NO_DATA": {},
-		"TIME_FORMAT": "قالب زمان",
-		"TIME_ZONE_OPTION": {}
-	},
-	"ACTIVITY": {
-		"NO_ACTIVITIES": "موردی یافت نشد. لطفاً بازه زمانی، کارمند یا پروژه را انتخاب کنید.",
-		"NO_RECORD_FOUND": "موردی یافت نشد. لطفاً بازه زمانی، کارمند یا پروژه را انتخاب کنید.",
-		"APPS_URLS": {
-			"VIEW": "مشاهده",
-			"TIME": "زمان"
-		},
-		"APPS": "برنامه‌ها"
-	},
-	"APPOINTMENTS_PAGE": {
-		"EMPLOYEE": "کارمند",
-		"DETAILS": "جزئیات"
-	},
-	"EMPLOYEE_SCHEDULES_MODAL": {
-		"EMPLOYEE": "کارمند"
-	},
-	"EVENT_TYPE_PAGE": {
-		"EVENT_TYPE": "انواع رویداد",
-		"EVENT_DURATION": "مدت‌زمان",
-		"EVENT_DESCRIPTION": "توضیحات",
-		"ACTIVE": "فعال",
-		"EMPLOYEE": "کارمند",
-		"YES": "بله",
-		"NO": "خیر"
-	},
-	"EMAIL_TEMPLATES_PAGE": {
-		"SAVE": "ذخیره",
-		"LABELS": {
-			"LANGUAGE": "زبان",
-			"TEMPLATE_NAME": "نام الگو"
-		},
-		"HEADER": "قالب‌های ایمیل",
-		"TEMPLATE_NAMES": {}
-	},
-	"PIPELINES_PAGE": {
-		"ACTIVE": "فعال",
-		"INACTIVE": "غیرفعال",
-		"BROWSE": "مرور",
-		"SEARCH": "جست‌وجو",
-		"NAME": "نام",
-		"STAGE": "مرحله",
-		"STATUS": "وضعیت",
-		"RESET": "بازنشانی",
-		"DETAILS": "جزئیات",
-		"HEADER": "خطوط فروش"
-	},
-	"PIPELINE_DEALS_PAGE": {
-		"BOARD": "تخته",
-		"LOW": "کم",
-		"MEDIUM": "متوسط",
-		"HIGH": "زیاد"
-	},
-	"PIPELINE_DEAL_CREATE_PAGE": {
-		"SELECT_STAGE": "مرحله",
-		"SELECT_CLIENT": "مشتری"
-	},
-	"QUICK_ACTIONS_CUSTOMIZE": {
-		"NO_SHORTCUT": "هیچ‌کدام",
-		"ERRORS": {}
-	},
-	"DIALOG": {
-		"CONFIRM": "تأیید"
-	},
-	"SETTINGS_FILE_STORAGE": {
-		"SUMMARY": {
-			"REGION": "منطقه",
-			"CREDENTIALS": "اطلاعات ورود",
-			"PROVIDER": "ارائه‌دهنده"
-		},
-		"S3": {
-			"SECTIONS": {
-				"CREDENTIALS": "اطلاعات ورود",
-				"BUCKET": "مخزن",
-				"BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده."
-			},
-			"LABELS": {
-				"REGION": "منطقه",
-				"BUCKET": "مخزن"
-			},
-			"PLACEHOLDERS": {
-				"REGION": "منطقه",
-				"BUCKET": "مخزن"
-			},
-			"HINTS": {
-				"ACCESS_KEY_ID": "بخش عمومی جفت‌کلید.",
-				"SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند."
-			}
-		},
-		"WASABI": {
-			"SECTIONS": {
-				"CREDENTIALS": "اطلاعات ورود",
-				"OPTIONS": "گزینه‌ها",
-				"BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده."
-			},
-			"LABELS": {
-				"REGION": "منطقه",
-				"BUCKET": "مخزن",
-				"SERVICE_URL": "نشانی سرویس"
-			},
-			"PLACEHOLDERS": {
-				"REGION": "منطقه",
-				"BUCKET": "مخزن",
-				"SERVICE_URL": "نشانی سرویس"
-			},
-			"HINTS": {
-				"ACCESS_KEY_ID": "بخش عمومی جفت‌کلید.",
-				"SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند."
-			}
-		},
-		"CLOUDINARY": {
-			"SECTIONS": {
-				"ACCOUNT": "حساب"
-			},
-			"HINTS": {},
-			"LABELS": {
-				"ACCESS_API_KEY": "کلید API",
-				"ACCESS_API_SECRET": "رمز API"
-			},
-			"PLACEHOLDERS": {
-				"ACCESS_API_KEY": "کلید API",
-				"ACCESS_API_SECRET": "رمز API"
-			}
-		},
-		"DIGITALOCEAN": {
-			"SECTIONS": {
-				"CREDENTIALS": "اطلاعات ورود",
-				"OPTIONS": "گزینه‌ها",
-				"BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده."
-			},
-			"LABELS": {
-				"REGION": "منطقه",
-				"BUCKET": "مخزن",
-				"SERVICE_URL": "نشانی سرویس",
-				"CDN_URL": "نشانی CDN"
-			},
-			"PLACEHOLDERS": {
-				"REGION": "منطقه",
-				"BUCKET": "مخزن",
-				"SERVICE_URL": "نشانی سرویس",
-				"CDN_URL": "نشانی CDN"
-			},
-			"HINTS": {
-				"ACCESS_KEY_ID": "بخش عمومی جفت‌کلید.",
-				"SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند."
-			}
-		},
-		"PROVIDERS": {
-			"LOCAL": {},
-			"S3": {},
-			"WASABI": {},
-			"CLOUDINARY": {},
-			"DIGITALOCEAN": {}
-		},
-		"LOCAL": {},
-		"CHECK": {}
-	},
-	"SETTINGS_GENERAL": {
-		"ACCOUNT": {
-			"TITLE": "حساب",
-			"ROLE": "نقش",
-			"MEMBER_SINCE": "عضو از تاریخ"
-		},
-		"PREFERENCES": {
-			"TITLE": "ترجیحات",
-			"LANGUAGE": "زبان"
-		},
-		"POSTHOG": {
-			"API_KEY": "کلید API",
-			"HOST": "نشانی میزبان"
-		},
-		"SCOPE": {},
-		"TENANT_PROFILE": {},
-		"PREFERRED_UI": {
-			"OPTIONS": {}
-		}
-	},
-	"SETTINGS_MONITORING": {
-		"TENANT": "مستأجر",
-		"POSTHOG": {
-			"API_KEY": "کلید API",
-			"HOST": "نشانی میزبان"
-		},
-		"SENTRY": {},
-		"JITSU": {
-			"HOST": "نشانی میزبان"
-		}
-	},
-	"CUSTOM_SMTP_PAGE": {
-		"AUTH": {
-			"PASSWORD": "گذرواژه",
-			"USERNAME": "نام کاربری"
-		},
-		"HINTS": {},
-		"HOST": "میزبان"
-	},
-	"SETTINGS": {
-		"EMAIL_HISTORY": {
-			"RESEND": "ارسال مجدد",
-			"ARCHIVE": "بایگانی",
-			"FILTERS": {
-				"STATUS": "وضعیت",
-				"SENT": "ارسال‌شده",
-				"ARCHIVED": "بایگانی‌شده",
-				"TO": "تا",
-				"FAILED": "ناموفق"
-			},
-			"HEADER": "تاریخچه ایمیل"
-		}
-	},
-	"ACCOUNTING_TEMPLATES_PAGE": {
-		"TEMPLATE_NAMES": {
-			"invoice": "فاکتور",
-			"estimate": "برآورد"
-		},
-		"HEADER": "الگوهای حسابداری"
-	},
-	"REGISTER_PAGE": {
-		"TITLE": "ثبت‌نام",
-		"LABELS": {
-			"PASSWORD": "گذرواژه"
-		},
-		"PLACEHOLDERS": {
-			"PASSWORD": "گذرواژه",
-			"EMAIL": "نشانی ایمیل"
-		},
-		"VALIDATIONS": {
-			"EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!",
-			"CHECK_BOX_TEXTS": {
-				"TERMS_AND_CONDITIONS": "شرایط و ضوابط",
-				"PRIVACY_POLICY": "سیاست حفظ حریم خصوصی"
-			}
-		}
-	},
-	"LOGIN_PAGE": {
-		"DEMO": {
-			"ADMIN_TITLE": "مدیر سیستم",
-			"EMPLOYEE_TITLE": "کارمند",
-			"CREDENTIALS_TITLE": "اطلاعات ورود",
-			"SUPER_ADMIN_TITLE": "مدیر ارشد",
-			"LABELS": {}
-		},
-		"LOGIN_MAGIC": {},
-		"LABELS": {},
-		"PLACEHOLDERS": {},
-		"VALIDATION": {}
-	},
-	"DELETE_ACCOUNT_PAGE": {
-		"CONFIRM": {
-			"TRY_AGAIN": "تلاش مجدد",
-			"FINISH": "انجام شد"
-		},
-		"REQUEST": {
-			"TITLE": "حذف حساب کاربری",
-			"EMAIL": "نشانی ایمیل"
-		},
-		"DANGER_ZONE_HELP": {},
-		"DANGER_ZONE": {}
-	},
-	"FORGOT_PASSWORD_PAGE": {
-		"VALIDATION": {
-			"EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!"
-		},
-		"FAQ_TITLE": "سؤالات متداول",
-		"FAQ_LEARN_MORE": "اطلاعات بیشتر",
-		"LABELS": {},
-		"PLACEHOLDERS": {
-			"EMAIL": "نشانی ایمیل"
-		}
-	},
-	"USER_MENU": {
-		"STATUS": "وضعیت",
-		"HELP": "راهنما",
-		"PROFILE": "نمایه",
-		"ACCOUNT": "حساب",
-		"PREFERENCES": "ترجیحات"
-	},
-	"WORKSPACES": {
-		"SIGN_IN_LINK": "ورود",
-		"PLACEHOLDERS": {
-			"PASSWORD": "گذرواژه"
-		},
-		"SELECTION": {
-			"OPEN": "باز"
-		},
-		"MENUS": {},
-		"LABELS": {},
-		"CREATE": {},
-		"FIND": {
-			"RESULTS_STEP": {}
-		},
-		"SWITCH": {}
-	},
-	"PLUGIN": {
-		"PENDING_INSTALLATION": {
-			"STATUS_INSTALLED": "نصب‌شده",
-			"INSTALLED": "نصب‌شده",
-			"STATUS_INSTALLING": "در حال نصب...",
-			"STATUS_FAILED": "ناموفق",
-			"FAILED": "ناموفق",
-			"INSTALLING_TEXT": "در حال نصب..."
-		},
-		"UPDATED": "به‌روزرسانی‌شده",
-		"INSTALL_LABEL": {
-			"INSTALLED": "نصب‌شده",
-			"INSTALL": "نصب"
-		},
-		"VIDEO": {
-			"DOWNLOAD": "دانلود",
-			"DURATION": "مدت‌زمان",
-			"SIZE": "اندازه",
-			"ERROR": {}
-		},
-		"FORM": {
-			"CATEGORY": "دسته‌بندی",
-			"STATUS": "وضعیت",
-			"STATUSES": {
-				"ACTIVE": "فعال",
-				"INACTIVE": "غیرفعال",
-				"ARCHIVED": "بایگانی‌شده"
-			},
-			"DESCRIPTION": "توضیحات",
-			"SOURCE": "منبع",
-			"CDN": {
-				"URL": "نشانی CDN"
-			},
-			"FILE_UPLOAD": {
-				"BROWSE": "مرور"
-			},
-			"METADATA": {
-				"AUTHOR": "نویسنده",
-				"REPOSITORY": "مخزن کد",
-				"LICENSE": "مجوز"
-			},
-			"SUBSCRIPTION_PLANS_CREATOR": {
-				"PRICE": "قیمت",
-				"CURRENCY": "واحد پول",
-				"PLAN": "طرح",
-				"FREE": "رایگان",
-				"FEATURES": "قابلیت‌ها"
-			},
-			"TITLE": "بارگذاری افزونه",
-			"VALIDATION": {},
-			"TYPES": {
-				"WEB": "وب"
-			},
-			"VERSION": "نسخه",
-			"SOURCE_TYPES": {},
-			"NPM": {},
-			"GAUZY": {},
-			"CHANGELOG": "گزارش تغییرات",
-			"SUBSCRIPTION_PLANS": "طرح‌های اشتراک",
-			"SUBSCRIPTION_PLANS_SUMMARY": "طرح‌های اشتراک"
-		},
-		"DETAILS": {
-			"INSTALLED": "نصب‌شده",
-			"OVERVIEW": "نمای کلی",
-			"SETTINGS": "تنظیمات"
-		},
-		"LAYOUT": {
-			"MARKETPLACE": "بازارچه",
-			"INSTALLED": "نصب‌شده"
-		},
-		"DIALOG": {
-			"DELETE": {
-				"CONFIRM": "حذف"
-			},
-			"VERSION": {
-				"UPDATE": {
-					"CONFIRM": "به‌روزرسانی"
-				},
-				"CREATE": {
-					"CONFIRM": "ایجاد"
-				},
-				"DELETE": {
-					"CONFIRM": "حذف"
-				},
-				"RESTORE": {
-					"CONFIRM": "بازیابی"
-				}
-			},
-			"SOURCE": {
-				"CREATE": {
-					"CONFIRM": "ایجاد"
-				}
-			},
-			"INSTALLATION": {
-				"CONFIRM": "نصب",
-				"VALIDATION": {}
-			},
-			"DEACTIVATE": {
-				"CONFIRM": "غیرفعال‌سازی"
-			},
-			"UNINSTALL": {
-				"CONFIRM": "حذف نصب"
-			},
-			"APP_SELECTOR": {}
-		},
-		"BUTTONS": {
-			"MANAGE": "مدیریت",
-			"ASSIGN_USERS": "اختصاص کاربران"
-		},
-		"USER_MANAGEMENT": {
-			"ACTIVE": "فعال",
-			"INACTIVE": "غیرفعال",
-			"DISABLED": "غیرفعال",
-			"ASSIGN_TAB": "اختصاص کاربران",
-			"SUCCESS": {},
-			"ERROR": {},
-			"ERRORS": {}
-		},
-		"ASSIGNMENT_DIALOG": {
-			"SELECT_USERS": "کاربران",
-			"ASSIGN_BUTTON": "اختصاص کاربران"
-		},
-		"HIERARCHY": {
-			"TYPE": "نوع",
-			"AMOUNT": "مبلغ",
-			"START_DATE": "تاریخ شروع",
-			"END_DATE": "تاریخ پایان",
-			"ENABLED": "فعال",
-			"DISABLED": "غیرفعال",
-			"FEATURES": "قابلیت‌ها"
-		},
-		"ACTIONS": {
-			"REPOSITORY": "مخزن کد",
-			"DELETE": "حذف"
-		},
-		"FREE": "رایگان",
-		"INSTALLING": "در حال نصب...",
-		"LICENSE": "مجوز",
-		"UPLOAD_SELECTION": {},
-		"BUILTIN": {},
-		"MARKETPLACE": {
-			"SUBSCRIPTION_PLANS": {
-				"TITLE": "طرح‌های اشتراک"
-			}
-		},
-		"TOASTR": {
-			"SUCCESS": {
-				"VERSION": {},
-				"SOURCE": {}
-			},
-			"INFO": {
-				"VERSION": {},
-				"SOURCE": {}
-			},
-			"ERROR": {
-				"VERSION": {},
-				"SOURCE": {}
-			},
-			"WARNING": {}
-		},
-		"ACCESS": {},
-		"SUBSCRIPTION": {
-			"PLAN": {}
-		},
-		"INSTALLATION": {},
-		"TOOLTIP": {},
-		"SETTINGS": {},
-		"REVOCATION_DIALOG": {
-			"WARNING_TITLE": "هشدار"
-		},
-		"SECURITY": {},
-		"SOURCE": {},
-		"CATEGORY": {
-			"TOASTR": {
-				"INFO": {},
-				"SUCCESS": {},
-				"ERROR": {}
-			}
-		},
-		"VALIDATION": {},
-		"ERRORS": {}
-	},
-	"OAUTH_CLIENTS": {
-		"STATUS": {
-			"ACTIVE": "فعال",
-			"INACTIVE": "غیرفعال"
-		},
-		"TABLE": {
-			"NAME": "نام",
-			"TYPE": "نوع",
-			"STATUS": "وضعیت",
-			"ACTIONS": "عملیات"
-		},
-		"ACTIONS": {
-			"EDIT": "ویرایش"
-		},
-		"FORM": {
-			"DESCRIPTION": "توضیحات"
-		},
-		"TITLE": "کلاینت‌های OAuth",
-		"EMPTY": {},
-		"DIALOG": {},
-		"SECRET_DIALOG": {},
-		"CONFIRM": {},
-		"TOASTS": {},
-		"ERRORS": {}
-	},
-	"USER_API_TOKENS": {
-		"TABLE": {
-			"NAME": "نام",
-			"CREATED": "ایجادشده",
-			"ACTIONS": "عملیات",
-			"EXPIRES": "تاریخ انقضا"
-		},
-		"VALUES": {
-			"NEVER_EXPIRES": "هرگز"
-		},
-		"DIALOG": {
-			"NAME": "نام",
-			"EXPIRY_NEVER": "هرگز"
-		},
-		"TITLE": "توکن‌های API",
-		"EMPTY": {},
-		"ACTIONS": {},
-		"SECRET_DIALOG": {},
-		"CONFIRM": {},
-		"TOASTS": {},
-		"ERRORS": {}
-	},
-	"RICH_TEXT_EDITOR": {
-		"LINK_DIALOG": {
-			"APPLY": "اعمال",
-			"REMOVE": "حذف",
-			"URL": "نشانی اینترنتی"
-		},
-		"TOOLBAR": {},
-		"TABLE": {}
-	},
-	"FAVORITES": {
-		"ALL": "همه",
-		"CLEAR_FILTERS": "پاک‌کردن فیلترها",
-		"CLEAR_SEARCH": "پاک‌کردن جست‌وجو",
-		"SORT": {
-			"TYPE": "نوع",
-			"LABEL": "مرتب‌سازی بر اساس"
-		},
-		"TYPES": {
-			"CANDIDATE": "داوطلبان",
-			"CHAT_WEBHOOK": "وب‌هوک‌ها",
-			"COMMENT": "دیدگاه‌ها",
-			"DOCUMENT": "اسناد",
-			"EMPLOYEE": "کارمندان",
-			"EQUIPMENT": "تجهیزات",
-			"EXPENSE": "هزینه‌ها",
-			"GOAL": "اهداف",
-			"INVOICE": "فاکتورها",
-			"INCOME": "درآمد",
-			"LANGUAGE": "زبان‌ها",
-			"ORGANIZATION": "سازمان‌ها",
-			"ORGANIZATION_CONTACT": "مخاطبان",
-			"ORGANIZATION_DEPARTMENT": "واحدها",
-			"ORGANIZATION_PROJECT": "پروژه‌ها",
-			"ORGANIZATION_TEAM": "تیم‌ها",
-			"PAYMENT": "پرداخت‌ها",
-			"TASK": "وظایف",
-			"USER": "کاربران",
-			"CONTACT": "اطلاعات تماس",
-			"DASHBOARD": "داشبوردها",
-			"EMPLOYEE_APPOINTMENT": "قرارهای ملاقات",
-			"ORGANIZATION_SPRINT": "اسپرینت‌ها",
-			"ORGANIZATION_VENDOR": "تأمین‌کنندگان",
-			"PRODUCT": "محصولات",
-			"PROPOSAL": "پیشنهادها",
-			"ORGANIZATION_STRATEGIC_INITIATIVE": "ابتکارها"
-		},
-		"TYPE": "نوع",
-		"ITEM_TYPES": {
-			"CANDIDATE": "داوطلب",
-			"COMMENT": "نظر",
-			"CURRENCY": "واحد پول",
-			"DOCUMENT": "سند",
-			"EMPLOYEE": "کارمند",
-			"EQUIPMENT": "تجهیزات",
-			"EXPENSE": "هزینه",
-			"GOAL": "هدف",
-			"INBOX_EMAIL": "ایمیل",
-			"INVOICE": "فاکتور",
-			"INCOME": "درآمد",
-			"LANGUAGE": "زبان",
-			"ORGANIZATION": "سازمان",
-			"ORGANIZATION_CONTACT": "مخاطب",
-			"ORGANIZATION_PROJECT": "پروژه",
-			"ORGANIZATION_TEAM": "تیم",
-			"ORGANIZATION_VENDOR": "فروشنده",
-			"PAYMENT": "پرداخت",
-			"PRODUCT": "محصول",
-			"PROPOSAL": "پیشنهاد",
-			"TASK": "وظیفه",
-			"TENANT": "مستأجر",
-			"CONTACT": "اطلاعات تماس",
-			"DAILY_PLAN": "برنامه روزانه",
-			"DASHBOARD": "داشبورد",
-			"ORGANIZATION_DEPARTMENT": "واحد سازمانی",
-			"ORGANIZATION_PROJECT_MODULE": "ماژول",
-			"ORGANIZATION_SPRINT": "اسپرینت",
-			"USER": "کاربر"
-		},
-		"ADDED": "افزوده‌شده",
-		"ERROR": {}
-	},
-	"PROJECT_QUICK_LOOK": {
-		"PROGRESS": "پیشرفت",
-		"TEAM": "تیم",
-		"TIMELINE": "خط زمانی"
-	},
-	"PROJECT_VIEW": {
-		"TABS": {
-			"OVERVIEW": "نمای کلی",
-			"BOARD": "تخته",
-			"ACTIVITY": "فعالیت",
-			"GOALS": "اهداف",
-			"COMMENTS": "دیدگاه‌ها",
-			"DOCUMENTS": "اسناد"
-		},
-		"BOARD": "تخته",
-		"BOARD_FILTER": {
-			"PRIORITY": "اولویت",
-			"TYPE": "نوع",
-			"CLEAR": "پاک‌کردن فیلترها",
-			"LABELS": "برچسب‌ها"
-		},
-		"BOARD_VIEW": {
-			"LABEL": "مشاهده",
-			"BOARD": "تخته"
-		},
-		"BOARD_LIST": {
-			"TASK": "وظیفه",
-			"PRIORITY": "اولویت",
-			"STATUS": "وضعیت",
-			"CREATED": "ایجادشده",
-			"UPDATED": "به‌روزرسانی‌شده",
-			"ACTIONS": "عملیات",
-			"SELECT_ALL": "انتخاب همه"
-		},
-		"ACTIVITY": "فعالیت",
-		"TODAY": "امروز",
-		"YESTERDAY": "دیروز",
-		"TASK_PROGRESS": "پیشرفت",
-		"COMMENTS": "دیدگاه‌ها",
-		"COMMENT_IMAGE": "تصویر",
-		"DELETE": {},
-		"REMOVE_IMAGE": "حذف تصویر"
-	},
-	"EXPENSE_VIEW": {
-		"EXPENSE": "هزینه",
-		"DETAILS": "جزئیات",
-		"DESCRIPTION": "توضیحات",
-		"AMOUNT": "مبلغ",
-		"TYPE": "نوع",
-		"LINK_COPIED": "پیوند کپی شد",
-		"TAX": "مالیات"
-	},
-	"RECURRING_EXPENSE_VIEW": {
-		"ACTIVE": "فعال"
-	},
-	"PAYMENT_VIEW": {
-		"TODAY": "امروز"
-	},
-	"INCOME_VIEW": {
-		"DETAILS": "جزئیات",
-		"AMOUNT": "مبلغ",
-		"TYPE": "نوع",
-		"BONUS": "پاداش",
-		"CURRENCY": "واحد پول",
-		"LINK_COPIED": "پیوند کپی شد",
-		"TAG_COUNT": "{{ count }} برچسب"
-	},
-	"TASK_VIEW": {
-		"PROJECT": "پروژه",
-		"LINK_COPIED": "پیوند کپی شد",
-		"LINKS": {}
-	},
-	"LANGUAGE_LEVELS": {},
-	"SPRINTS_PAGE": {
-		"SPRINT": "اسپرینت"
-	},
-	"HEADER_TITLE": {},
-	"RECORD_VIEW_PAGE": {},
-	"PAGE_NOT_FOUND": {},
-	"SETTINGS_FEATURES_DESCRIPTION": {
-		"INVOICE": {},
-		"INCOME": {},
-		"EXPENSE": {},
-		"PAYMENT": {},
-		"PROPOSAL": {},
-		"SALES_PIPELINE": {},
-		"TASK_DASHBOARD": {},
-		"JOBS": {},
-		"EMPLOYEES": {},
-		"TIME_ACTIVITY": {},
-		"TIMESHEET": {},
-		"APPOINTMENT_SCHEDULE": {},
-		"CANDIDATE": {},
-		"MANAGE_ORGANIZATION": {},
-		"PRODUCT_INVENTORY": {},
-		"PROJECT": {},
-		"ORGANIZATION_TEAM": {},
-		"ORGANIZATION_DOCUMENT": {},
-		"LEAD_CUSTOMER_CLIENT": {},
-		"GOAL_AND_OBJECTIVE": {},
-		"ALL_REPORT": {},
-		"USERS": {},
-		"ORGANIZATIONS": {},
-		"APPS_INTEGRATIONS": {},
-		"EMAIL_HISTORY": {},
-		"SETTING": {},
-		"ENTITY_IMPORT_EXPORT": {},
-		"CUSTOM_SMTP": {},
-		"ROLES_PERMISSIONS": {},
-		"TIME_TRACKING": {},
-		"ESTIMATE": {},
-		"DASHBOARD": {},
-		"ORDERS": {},
-		"CART": {},
-		"CATALOG": {},
-		"PRICING": {},
-		"TAX": {},
-		"PROMOTIONS": {},
-		"INVENTORY_LEDGER_AND_RESERVATIONS": {},
-		"GRAPHQL": {},
-		"WAREHOUSE_MANAGEMENT": {},
-		"STOCK_VALUATION": {},
-		"FULFILLMENT": {},
-		"RETURNS_CLAIMS_AND_EXCHANGES": {},
-		"SUBSCRIPTIONS_AND_RECURRING_BILLING": {},
-		"PURCHASING": {},
-		"ADMINISTRATION_CONSOLE": {},
-		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {},
-		"REPORT_BUILDER": {},
-		"MARKETPLACE": {},
-		"INTEGRATION_HUB": {},
-		"GLOBAL_SEARCH": {},
-		"BUSINESS_DOCUMENTS": {},
-		"ORGANIZATION_STRUCTURE": {},
-		"ADVANCED_ACCESS_CONTROL": {},
-		"MULTI-CURRENCY_PRICING": {},
-		"MULTI-REGION_PRICING": {},
-		"MULTI-LOCATION_ALLOCATION": {},
-		"B2B_CREDIT": {},
-		"ORDER_APPROVALS": {},
-		"GIFT_CARDS": {},
-		"WEBHOOKS": {},
-		"EXTERNAL_SEARCH_ENGINE": {},
-		"SERVE_READS_FROM_THE_SEARCH_INDEX": {},
-		"BACKORDERS": {},
-		"PRICE_TIERS": {},
-		"BULK_API": {},
-		"DATA_EXPORT": {},
-		"TAX_PROVIDER": {},
-		"SUBSCRIPTION_BILLING_RUN": {},
-		"MARKETPLACE_PAYOUTS": {},
-		"SCHEDULED_SELLER_PAYOUTS": {},
-		"ITEM_MASTER": {},
-		"PRICING_RULES": {},
-		"RECORD_ACCESS_RULES": {},
-		"DIRECTORY_SIGN-IN_AND_PROVISIONING": {},
-		"PERSONAL_DATA_REQUESTS_AND_RETENTION": {},
-		"DOCUMENTS": {}
-	},
-	"FOOTER": {
-		"PRIVACY_POLICY": "سیاست حفظ حریم خصوصی",
-		"VERSION": "نسخه",
-		"WEB": "وب"
-	},
-	"NOTES": {
-		"INCOME": {},
-		"INVOICE": {},
-		"EXPENSES": {},
-		"PROPOSALS": {},
-		"POLICY": {},
-		"USER": {},
-		"CANDIDATE": {
-			"EXPERIENCE": {}
-		},
-		"EMPLOYEE": {
-			"EDIT_EMPLOYEE_AWARDS": {},
-			"END_WORK": {}
-		},
-		"ORGANIZATIONS": {
-			"EDIT_ORGANIZATIONS_PROJECTS": {},
-			"EDIT_ORGANIZATIONS_TEAM": {},
-			"EDIT_ORGANIZATIONS_EMPLOYEE_LEVELS": {},
-			"EDIT_ORGANIZATIONS_VENDOR": {},
-			"EDIT_ORGANIZATIONS_EXPENSE_CATEGORIES": {},
-			"EDIT_ORGANIZATIONS_POSITIONS": {},
-			"EDIT_ORGANIZATIONS_DEPARTMENTS": {},
-			"EDIT_ORGANIZATIONS_CLIENTS": {},
-			"EDIT_ORGANIZATIONS_CONTACTS": {},
-			"EDIT_ORGANIZATIONS_EMPLOYMENT_TYPES": {},
-			"EDIT_ORGANIZATIONS_RECURRING_EXPENSES": {},
-			"EDIT_ORGANIZATIONS_AWARDS": {},
-			"EDIT_ORGANIZATIONS_LANGUAGES": {},
-			"EDIT_ORGANIZATION_DOCS": {}
-		},
-		"DANGER_ZONE": {
-			"TITLES": {}
-		},
-		"EVENT_TYPES": {},
-		"AVAILABILITY_SLOTS": {}
-	},
-	"ONBOARDING": {},
-	"VALIDATION": {},
-	"SCHEDULE": {
-		"SELECT_EMPLOYEE": "لطفاً کارمند را از منوی بالا انتخاب کنید."
-	},
-	"PUBLIC_APPOINTMENTS": {
-		"HOST": "میزبان"
-	},
-	"PIPELINE_DEAL_EDIT_PAGE": {},
-	"SMS_GATEWAY_PAGE": {},
-	"FEATURE_PAGE": {},
-	"LEGAL": {
-		"PRIVACY_POLICY": "سیاست حفظ حریم خصوصی",
-		"TERMS_AND_CONDITIONS": "شرایط و ضوابط"
-	},
-	"RESET_PASSWORD_PAGE": {
-		"LABELS": {},
-		"PLACEHOLDERS": {},
-		"VALIDATION": {}
-	},
-	"PAGINATION": {},
-	"WORKSPACE_CREATE": {
-		"ACCOUNT_CREATION": {},
-		"WORKSPACE_SETUP": {},
-		"BUTTONS": {}
-	},
-	"NO_IMAGE": {},
-	"SERVER_DOWN": {},
-	"EMAIL_VERIFICATION": {},
-	"COMMENT_REACTIONS": {}
+  "BUTTONS": {
+    "PAY": "پرداخت",
+    "ADD_EXISTING_USER": "افزودن کاربر موجود",
+    "ADD_NEW": "افزودن مورد جدید",
+    "ADD": "افزودن",
+    "NEW": "جدید",
+    "ADD_INTEGRATION": "افزودن یکپارچه‌سازی",
+    "RESET_INTEGRATION": "بازنشانی یکپارچه‌سازی",
+    "CREATE": "ایجاد",
+    "REGISTER": "ثبت‌نام",
+    "CHANGE_PASSWORD": "تغییر گذرواژه",
+    "LOGIN": "ورود",
+    "SIGNIN": "ورود",
+    "SEND_CODE": "ارسال کد",
+    "SENDING_CODE": "در حال ارسال کد...",
+    "ADD_NOTE": "افزودن یادداشت",
+    "EDIT": "ویرایش",
+    "MANAGE": "مدیریت",
+    "DETAILS": "جزئیات",
+    "DUPLICATE": "تکثیر",
+    "DELETE": "حذف",
+    "REMOVE": "حذف",
+    "ADD_EXISTING": "افزودن مورد موجود",
+    "CONVERT_TO_EMPLOYEE": "تبدیل به کارمند",
+    "OK": "تأیید",
+    "YES": "بله",
+    "NO": "خیر",
+    "SAVE": "ذخیره",
+    "CLEAR_ALL": "پاک‌کردن همه",
+    "BACK": "بازگشت",
+    "SENT": "ارسال‌شده",
+    "ACCEPTED": "پذیرفته‌شده",
+    "MARK_AS_SENT": "علامت‌گذاری به‌عنوان ارسال‌شده",
+    "MARK_AS_ACCEPTED": "علامت‌گذاری به‌عنوان پذیرفته‌شده",
+    "CANCEL": "لغو",
+    "CLOSE": "بستن",
+    "INVITE": "دعوت",
+    "SELECT_ALL": "انتخاب همه",
+    "COPY_LINK": "کپی پیوند",
+    "COPIED": "کپی شد!",
+    "MANAGE_INTERVIEWS": "مدیریت مصاحبه‌ها",
+    "MANAGE_INVITES": "مدیریت دعوت‌ها",
+    "MANAGE_SPRINTS": "مدیریت اسپرینت‌ها",
+    "RESEND": "ارسال مجدد",
+    "NEXT": "بعدی",
+    "PREVIOUS": "قبلی",
+    "INVITE_AGAIN": "دعوت مجدد",
+    "REQUEST": "درخواست",
+    "HISTORY": "تاریخچه",
+    "SYNC": "همگام‌سازی",
+    "SYNCING": "در حال همگام‌سازی...",
+    "SELECTED_TASKS": "وظایف انتخاب‌شده",
+    "UPDATE": "به‌روزرسانی",
+    "AUTO_SYNC": "همگام‌سازی خودکار",
+    "AUTO_SYNCING": "در حال همگام‌سازی خودکار...",
+    "VIEW": "مشاهده",
+    "SEND": "ارسال",
+    "ARCHIVE": "بایگانی",
+    "UNARCHIVE": "خروج از بایگانی",
+    "HIRE": "استخدام",
+    "MANAGE_CATEGORIES": "مدیریت دسته‌بندی‌ها",
+    "REJECT": "رد",
+    "FIND_TIME": "یافتن زمان",
+    "DOWNLOAD": "دانلود",
+    "LOAD": "بارگذاری",
+    "ADD_KNOWLEDGE_BASE": "افزودن پایگاه دانش",
+    "CHOOSE_ICON": "انتخاب آیکون",
+    "SELECT": "انتخاب",
+    "EMAIL": "ایمیل",
+    "EVENT_TYPES": "انواع رویداد",
+    "SEARCH": "جست‌وجو",
+    "RESET": "بازنشانی",
+    "SPRINT": {
+      "EDIT": "ویرایش",
+      "DELETE": "حذف",
+      "CREATE": "ایجاد اسپرینت"
+    },
+    "APPROVE": "تأیید",
+    "PAYMENTS": "پرداخت‌ها",
+    "NOTE": "یادداشت",
+    "CLEAR": "پاک‌کردن",
+    "CONTINUE": "ادامه",
+    "RESTORE": "بازیابی",
+    "PRIVATE": "خصوصی",
+    "PUBLIC": "عمومی",
+    "APPLY": "اعمال",
+    "START": "شروع",
+    "COPY": "کپی",
+    "ENABLED": "فعال",
+    "DISABLED": "غیرفعال",
+    "INSTALL": "نصب",
+    "UPLOAD": "بارگذاری",
+    "RETRY": "تلاش مجدد",
+    "MARKETPLACE": "بازارچه",
+    "DONE": "انجام شد",
+    "OPEN": "باز",
+    "CONVERT_TO_INVOICE": "تبدیل به فاکتور",
+    "CANDIDATE_STATISTIC": "آمار",
+    "FILTER": "فیلتر",
+    "REFRESH": "بازخوانی",
+    "SCHEDULES": "برنامه‌های زمان‌بندی",
+    "VALIDATE": "اعتبارسنجی",
+    "DENY": "رد کردن",
+    "DELETE_ACCOUNT": "حذف حساب کاربری",
+    "ADD_KPI": "افزودن شاخص کلیدی عملکرد",
+    "PUBLIC_LINK": "پیوند عمومی",
+    "COLLAPSE": "جمع‌کردن",
+    "REPORT": "گزارش",
+    "UNINSTALL": "حذف نصب",
+    "DEACTIVATE": "غیرفعال‌سازی",
+    "UPLOAD_PLUGIN": "بارگذاری افزونه",
+    "ADD_MODULE": "افزودن ماژول",
+    "SKIP": "رد کردن",
+    "OPEN_SETTING": "بازکردن تنظیمات",
+    "MAKE_PRIVATE": "خصوصی‌سازی",
+    "MAKE_PUBLIC": "عمومی‌سازی",
+    "KNOWLEDGE_BASES": "پایگاه‌های دانش",
+    "TO_INVOICE": "صدور صورتحساب",
+    "PUBLIC_APPOINTMENT_BOOK": "رزرو نوبت عمومی",
+    "SAVE_AS_DRAFT": "ذخیره به‌صورت پیش‌نویس",
+    "SAVE_AND_SEND_CONTACT": "ذخیره و ارسال به مخاطب در Gauzy",
+    "SAVE_AND_SEND_EMAIL": "ذخیره و ارسال از طریق ایمیل",
+    "LEAVE_FEEDBACK": "ثبت بازخورد",
+    "AUTO_REFRESH": "به‌روزرسانی خودکار",
+    "PROPOSAL_DELETE_MESSAGE": "قالب پیشنهاد با موفقیت حذف شد",
+    "PROPOSAL_MAKE_DEFAULT_MESSAGE": "قالب پیشنهاد با موفقیت به‌عنوان پیش‌فرض تنظیم شد",
+    "MANAGE_TEMPLATES": "مدیریت قالب‌ها",
+    "MAKE_DEFAULT": "تنظیم به‌عنوان پیش‌فرض",
+    "REMOVE_DEFAULT": "حذف حالت پیش‌فرض",
+    "HIDE_ALL": "مخفی کردن همه",
+    "YES_HIDE_ALL_JOBS": "بله، همه فرصت‌های شغلی را مخفی کن",
+    "VALIDATED": "اعتبارسنجی‌شده",
+    "SKIP_CONTINUE": "رد کردن {{ label }} و ادامه",
+    "BUY": "خرید",
+    "DELETE_ALL_DATA": "حذف همه داده‌ها",
+    "SELECT_AND_CONTINUE": "انتخاب و ادامه",
+    "PAID_DAYS_OFF": "مرخصی با حقوق",
+    "UNPAID_DAYS_OFF": "مرخصی بدون حقوق",
+    "SET": "تنظیم",
+    "RECORD_FULL_PAYMENT": "ثبت پرداخت کامل",
+    "EXPORT_TO_CSV": "خروجی CSV",
+    "INVOICE_REMAINING_AMOUNT": "صدور صورتحساب مبلغ باقی‌مانده",
+    "GENERATE": "تولید",
+    "SEND_RECEIPT": "ارسال رسید",
+    "ADD_COMMENT": "افزودن دیدگاه",
+    "SUPER_ADMIN_DEMO": "نسخه نمایشی مدیر ارشد",
+    "ADMIN_DEMO": "نسخه نمایشی مدیر",
+    "EMPLOYEE_DEMO": "نسخه نمایشی کارمند",
+    "DEMO_CREDENTIALS": "اطلاعات ورود نسخه نمایشی",
+    "CREATE_NEW_ROLE": "ایجاد نقش {{ name }}",
+    "DELETE_EXISTING_ROLE": "حذف نقش {{ name }}",
+    "VIEW_ALL": "مشاهده همه",
+    "VIEW_REPORT": "مشاهده گزارش",
+    "TIME_TRACKING_ENABLE": "فعال‌سازی ثبت زمان",
+    "TIME_TRACKING_DISABLE": "غیرفعال‌سازی ثبت زمان",
+    "PRINT": "چاپ",
+    "FEEDBACK": "بازخورد",
+    "EQUIPMENT_SHARING": "اشتراک‌گذاری تجهیزات",
+    "MANAGE_WIDGET": "مدیریت ابزارک‌ها",
+    "MOVE": "انتقال",
+    "EXPAND": "گسترش",
+    "SHOW_MORE": "نمایش بیشتر",
+    "START_WORK": "شروع کار",
+    "GENERATE_PROPOSAL": "ایجاد پیشنهاد",
+    "LET_S_GO": "بزن بریم",
+    "CHECK": "بررسی",
+    "CHECK_UPDATE": "بررسی به‌روزرسانی",
+    "DOWNLOAD_NOW": "اکنون دانلود کن",
+    "UPDATE_NOW": "اکنون به‌روزرسانی کن",
+    "SAVE_RESTART": "ذخیره و راه‌اندازی مجدد",
+    "FILES": "فایل‌ها",
+    "STOP": "توقف",
+    "ACKNOWLEDGE": "تأیید و پذیرش",
+    "RESTART": "راه‌اندازی مجدد",
+    "LATER": "بعداً",
+    "UPGRADE": "ارتقا",
+    "SKIP_NOW": "فعلاً رد کن",
+    "EXIT": "خروج",
+    "LOGOUT": "خروج از حساب",
+    "CUT": "برش",
+    "PASTE": "جای‌گذاری",
+    "FORWARD_PORTS": "هدایت درگاه‌ها",
+    "IGNORE": "نادیده گرفتن",
+    "RESYNC": "همگام‌سازی مجدد",
+    "ACTIVATE": "فعال‌سازی",
+    "ADD_PLUGIN": "افزودن افزونه",
+    "LOAD_PLUGIN": "بارگذاری افزونه",
+    "FROM_CDN": "از CDN",
+    "FROM_NPM": "از NPM",
+    "SHARE": "اشتراک‌گذاری",
+    "GET_INFO": "دریافت اطلاعات",
+    "ADD_VERSION": "افزودن نسخه",
+    "READ_MORE": "بیشتر بخوانید",
+    "READ_LESS": "کمتر بخوانید",
+    "RECOVER": "بازیابی",
+    "ADD_MORE_SOURCES": "افزودن منابع بیشتر",
+    "REMOVE_FROM_FAVORITES": "حذف از علاقه‌مندی‌ها",
+    "ADD_TO_FAVORITES": "افزودن به علاقه‌مندی‌ها",
+    "EXPAND_FULL_WIDTH": "گسترش به تمام عرض",
+    "UNSELECT_ALL": "لغو انتخاب همه",
+    "START_TIMER_ANYWAY": "در هر صورت زمان‌سنج را شروع کن"
+  },
+  "SM_TABLE": {
+    "TRANSACTION_TYPE": "نوع",
+    "AMOUNT": "مبلغ",
+    "DATE": "تاریخ",
+    "TITLE": "عنوان",
+    "STAGE": "مرحله",
+    "START_DATE": "تاریخ شروع",
+    "END_DATE": "تاریخ پایان",
+    "NAME": "نام",
+    "VENDOR": "فروشنده",
+    "CATEGORY": "دسته‌بندی",
+    "CURRENCY": "واحد پول",
+    "VALUE": "مقدار",
+    "EMPLOYEE": "کارمند",
+    "EMPLOYEES": "کارمندان",
+    "EMAIL": "ایمیل",
+    "BONUS": "پاداش",
+    "STATUS": "وضعیت",
+    "SOURCE": "منبع",
+    "TODAY": "امروز",
+    "RATE": "نرخ",
+    "AUTHOR": "نویسنده",
+    "NONE": "هیچ‌کدام",
+    "ROLE": "نقش",
+    "PROJECTS": "پروژه‌ها",
+    "PROJECT": "پروژه",
+    "CLIENTS": "مشتریان",
+    "CONTACTS": "مخاطبان",
+    "CONTACT": "مخاطب",
+    "DEPARTMENTS": "واحدها",
+    "DESCRIPTION": "توضیحات",
+    "APPLIED": "اعمال‌شده",
+    "REJECTED": "ردشده",
+    "CLIENT": "مشتری",
+    "START": "شروع",
+    "CREATED_BY": "ایجادکننده",
+    "TAGS": "برچسب‌ها",
+    "CREATED": "ایجادشده",
+    "TIME_TRACKING": "ثبت زمان",
+    "NUMBER": "شماره",
+    "ACTIONS": "عملیات",
+    "NO_DATA": {},
+    "QUEUE": "صف",
+    "NOTES": "یادداشت‌ها",
+    "FULL_NAME": "نام کامل",
+    "MILESTONES": "نقاط عطف",
+    "EXPIRE_DATE": "تاریخ انقضا",
+    "POLICY": "سیاست",
+    "HIRED": "استخدام‌شده",
+    "END": "پایان",
+    "REQUEST_DATE": "تاریخ درخواست",
+    "REGION": {},
+    "TARGET_VALUE": "مقدار هدف",
+    "LABELS": "برچسب‌ها",
+    "CREATED_AT": "تاریخ ایجاد",
+    "SCREEN_CAPTURE": "ضبط صفحه",
+    "PROVIDER": "ارائه‌دهنده",
+    "GITHUB_REPOSITORY": "مخزن GitHub"
+  },
+  "FORM": {
+    "SECTIONS": {
+      "PROFILE": "نمایه",
+      "ACCOUNT": "حساب",
+      "EMPLOYMENT": "استخدام",
+      "HIRING": "استخدام",
+      "PHOTO": "تصویر نمایه"
+    },
+    "PASSWORD": "گذرواژه",
+    "CONFIRM": "تأیید",
+    "EMAIL": "ایمیل",
+    "LABELS": {
+      "NAME": "نام",
+      "WEBSITE": "وب‌سایت",
+      "EMPLOYEE": "کارمند",
+      "CURRENCY": "واحد پول",
+      "COUNTRY": "کشور",
+      "CITY": "شهر",
+      "ADDRESS": "نشانی",
+      "CURRENCY_PER_HOUR": "واحد پول",
+      "ROLE": "نقش",
+      "PROJECTS": "پروژه‌ها",
+      "EMPLOYMENT_TYPES": "نوع همکاری",
+      "SELECT_EQUIPMENT": "تجهیزات",
+      "SELECT_EMPLOYEE": "کارمند",
+      "SELECT_TEAM": "تیم",
+      "MEETING_LOCATION": "موقعیت",
+      "MEETING_DESCRIPTION": "توضیحات",
+      "TITLE": "عنوان",
+      "DATE": "تاریخ",
+      "TIME": "زمان",
+      "DURATION": "مدت‌زمان",
+      "CANDIDATE": "داوطلب",
+      "INTERVIEWERS": "مصاحبه‌کنندگان",
+      "LOCATION": "موقعیت",
+      "NOTE": "یادداشت",
+      "DESCRIPTION": "توضیحات",
+      "STATUS": "وضعیت",
+      "CLIENTS": "مشتریان",
+      "EMPLOYEE_LEVEL": "سطح کارمند",
+      "END_DATE": "تاریخ پایان",
+      "GOAL": "هدف",
+      "LANGUAGE": "زبان",
+      "DETAILS": "جزئیات",
+      "PROJECT": "پروژه",
+      "PHONE_NUMBER": "شماره تلفن",
+      "FIRST_NAME": "نام",
+      "FROM": "از",
+      "TO": "تا",
+      "DOCUMENT_URL": "نشانی سند",
+      "START_WEEK_ON": "شروع هفته از",
+      "TAX_ID": "شناسه مالیاتی",
+      "TIME_FORMAT": "قالب زمان",
+      "ADDRESS_2": "نشانی ۲",
+      "CHOOSE_TIME_ZONE": "انتخاب منطقه زمانی",
+      "POSTCODE": "کد پستی",
+      "BILL_RATE": "نرخ صورتحساب (ساعتی)",
+      "BILL_RATE_MIN": "حداقل نرخ صورتحساب (ساعتی)",
+      "RECURRING_WEEKLY_LIMIT": "سقف هفتگی تکرارشونده (ساعت)",
+      "BONUS_PERCENTAGE": "درصد پاداش",
+      "DOCUMENT_NAME": "نام سند",
+      "FEEDBACK_DESCRIPTION": "شرح بازخورد",
+      "SELECT_SHARE_START_DATE": "تاریخ شروع",
+      "SELECT_SHARE_END_DATE": "تاریخ پایان",
+      "MEETING_AGENDA": "دستور جلسه",
+      "PREFERRED_LANGUAGE": "زبان ترجیحی",
+      "DESCRIPTION_OPTIONAL": "توضیحات (اختیاری)",
+      "SHORT_DESCRIPTION": "توضیح کوتاه",
+      "FACEBOOK": "فیس‌بوک",
+      "INSTAGRAM": "اینستاگرام",
+      "TWITTER": "توییتر",
+      "GITLAB": "گیت‌لب",
+      "STACK_OVERFLOW": "استک اورفلو",
+      "PROJECT_URL": "نشانی پروژه",
+      "DATE_START": "تاریخ شروع",
+      "COORDINATE": {
+        "LATITUDE": "عرض جغرافیایی",
+        "LONGITUDE": "طول جغرافیایی"
+      },
+      "PUBLIC_LINK": "پیوند عمومی",
+      "TEMPLATE_NAME": "نام الگو",
+      "INVITATION_EXPIRATION": "انقضای دعوت‌نامه",
+      "PERIOD": "دوره",
+      "HOURLY_RATE": "نرخ ساعتی",
+      "UPWORK_ORGANIZATION_ID": "شناسه سازمان Upwork",
+      "UPWORK_ORGANIZATION_NAME": "نام سازمان Upwork",
+      "UPWORK_ID": "شناسه Upwork",
+      "LINKEDIN_ID": "شناسه لینکدین",
+      "AUTO_SYNC_TAG": "برچسب",
+      "GITHUB_REPOSITORY": "مخزن GitHub"
+    },
+    "PLACEHOLDERS": {
+      "NAME": "نام",
+      "CURRENCY": "واحد پول",
+      "START_DATE": "تاریخ",
+      "BILLING": "صورتحساب",
+      "COLOR": "رنگ",
+      "WEBSITE": "وب‌سایت",
+      "IMAGE_URL": "تصویر",
+      "CONTACTS": "مخاطبان",
+      "COUNTRY": "کشور",
+      "CITY": "شهر",
+      "ADDRESS": "نشانی",
+      "SKILLS": "مهارت‌ها",
+      "ROLE": "نقش",
+      "DEPARTMENTS": "واحدها",
+      "TEAMS": "تیم‌ها",
+      "REGIONS": "منطقه",
+      "UPLOADER_PLACEHOLDER": "تصویر",
+      "DATE": "تاریخ",
+      "VALUE": "مقدار",
+      "SELECT_CURRENCY": "واحد پول",
+      "SWITCH_PROJECT_STATE": "عمومی",
+      "EMPLOYMENT_TYPES": "نوع همکاری",
+      "ORGANIZATION": "سازمان",
+      "OWNER": "مالک",
+      "SELECT_STATUS": "وضعیت",
+      "STATUS": "وضعیت",
+      "CLIENTS": "مشتریان",
+      "BUDGET_TYPE": "نوع",
+      "BUDGET": "بودجه",
+      "ADD_EXPERIENCE": {
+        "DURATION": "مدت‌زمان",
+        "OCCUPATION": "عنوان شغلی",
+        "ORGANIZATION": "نام سازمان",
+        "DESCRIPTION": "توضیحات (اختیاری)"
+      },
+      "ADD_INTERVIEW": {
+        "TITLE": "عنوان",
+        "DATE": "تاریخ",
+        "TIME": "زمان",
+        "DURATION": "مدت‌زمان",
+        "INTERVIEWERS": "مصاحبه‌کنندگان",
+        "LOCATION": "موقعیت"
+      },
+      "MEETING_LOCATION": "موقعیت",
+      "MEETING_DESCRIPTION": "توضیحات",
+      "DESCRIPTION": "توضیحات",
+      "DURATION": "مدت‌زمان",
+      "TITLE": "عنوان",
+      "SELECT_EXPENSE": "هزینه",
+      "SELECT": "انتخاب",
+      "SELECT_DATE": "تاریخ",
+      "SELECT_PROJECT": "پروژه",
+      "PHONE_NUMBER": "شماره تلفن",
+      "DEFAULT": "پیش‌فرض",
+      "FIRST_NAME": "نام",
+      "LAST_NAME": "نام خانوادگی",
+      "ALL_EMPLOYEES": "همه کارمندان",
+      "PICK_DATE": "انتخاب تاریخ",
+      "BILLABLE": "قابل صورتحساب",
+      "CODE": "کد",
+      "FISCAL_INFORMATION": "اطلاعات مالی",
+      "ADD_DEPARTMENT": "افزودن واحد سازمانی",
+      "START_WEEK_ON": "شروع هفته از",
+      "TAX_ID": "شناسه مالیاتی",
+      "ADDRESS_2": "نشانی ۲",
+      "EDUCATION": "تحصیلات",
+      "POSTCODE": "کد پستی",
+      "BILL_RATE": "نرخ صورتحساب (ساعتی)",
+      "BILL_RATE_MIN": "حداقل نرخ صورتحساب (ساعتی)",
+      "RECURRING_WEEKLY_LIMIT": "سقف هفتگی تکرارشونده (ساعت)",
+      "CHOOSE_TIME_ZONE": "انتخاب منطقه زمانی",
+      "TIME_FORMAT": "قالب زمان",
+      "REMOVE_IMAGE": "حذف تصویر",
+      "UPLOADER_DOCUMENT_PLACEHOLDER": "نشانی اینترنتی",
+      "ADD_REMOVE_EMPLOYEES": "افزودن یا حذف کارمندان",
+      "ADD_REMOVE_INTERVIEWER": "مصاحبه‌کننده",
+      "BONUS_PERCENTAGE": "درصد پاداش",
+      "DOCUMENT_NAME": "نام سند",
+      "FEEDBACK_DESCRIPTION": "شرح بازخورد",
+      "PREFERRED_LANGUAGE": "زبان ترجیحی",
+      "FACEBOOK": "فیس‌بوک",
+      "INSTAGRAM": "اینستاگرام",
+      "TWITTER": "توییتر",
+      "GITLAB": "گیت‌لب",
+      "STACK_OVERFLOW": "استک اورفلو",
+      "INVOICE_NUMBER": "شماره فاکتور",
+      "PROJECT_URL": "نشانی پروژه",
+      "HOURS": "ساعت",
+      "ADD_EDUCATION": {
+        "SCHOOL_NAME": "نام مؤسسه آموزشی",
+        "DEGREE": "مدرک تحصیلی",
+        "DATE_OF_COMPLETION": "تاریخ پایان"
+      },
+      "MEETING_AGENDA": "دستور جلسه",
+      "SHORT_DESCRIPTION": "توضیح کوتاه",
+      "COORDINATE": {
+        "LATITUDE": "عرض جغرافیایی",
+        "LONGITUDE": "طول جغرافیایی"
+      },
+      "SELECT_ICON": "آیکون",
+      "TEMPLATES": "الگوها",
+      "INVITATION_EXPIRATION": "انقضای دعوت‌نامه",
+      "UPWORK_ORGANIZATION_ID": "شناسه سازمان Upwork",
+      "UPWORK_ORGANIZATION_NAME": "نام سازمان Upwork",
+      "UPWORK_ID": "شناسه Upwork",
+      "LINKEDIN_ID": "شناسه لینکدین"
+    },
+    "DELETE_CONFIRMATION": {
+      "EXPENSE": "هزینه"
+    },
+    "USERNAME": "نام کاربری",
+    "FILTER": "فیلتر",
+    "RATES": {
+      "ERRORS": {}
+    },
+    "CHECKBOXES": {},
+    "NOTIFICATIONS": {},
+    "ARCHIVE_CONFIRMATION": {},
+    "CANDIDATE_ACTION_CONFIRMATION": {},
+    "COUNTDOWN_CONFIRMATION": {},
+    "ERROR": {},
+    "VALIDATION": {
+      "REQUIRED": "تکمیل این فیلد الزامی است"
+    }
+  },
+  "POP_UPS": {
+    "EMPLOYEE": "کارمند",
+    "OVERVIEW": "نمای کلی",
+    "NAME": "نام",
+    "SIZE": "اندازه",
+    "DUPLICATE": "تکثیر",
+    "DATE": "تاریخ",
+    "CONTACT": "مخاطب",
+    "AMOUNT": "مبلغ",
+    "EDIT": "ویرایش",
+    "ADD": "افزودن",
+    "CONFIRM": "تأیید",
+    "OK": "تأیید",
+    "CANCEL": "لغو",
+    "LEVEL": "سطح",
+    "LANGUAGES": "زبان‌ها",
+    "DETAILS": "جزئیات",
+    "SKILLS": "مهارت‌ها",
+    "SOURCE": "منبع",
+    "DESCRIPTION": "توضیحات",
+    "MAIN": "اصلی",
+    "SELECT_ORGANIZATION": "لطفاً سازمان‌ها را از منوی بالا انتخاب کنید.",
+    "SHORT_DESCRIPTION": "توضیح کوتاه",
+    "YEAR_FOUNDED": "سال تأسیس",
+    "COMPANY_SIZE": "اندازه شرکت",
+    "CLIENT_FOCUS": "حوزه تمرکز مشتری",
+    "PICK_DATE": "انتخاب تاریخ",
+    "TAX_RATE": "نرخ مالیات",
+    "NOTES": "یادداشت‌ها",
+    "CURRENT_PERIOD": "جاری",
+    "AWARDS": "جوایز",
+    "PROFITS": "سودها",
+    "MINIMUM_PROJECT_SIZE": "حداقل اندازه پروژه"
+  },
+  "MENU": {
+    "DOCUMENTS": "اسناد",
+    "ACCOUNTING": "حسابداری",
+    "INCOME": "درآمد",
+    "EXPENSES": "هزینه‌ها",
+    "HELP": "راهنما",
+    "ABOUT": "درباره",
+    "CONTACTS": "مخاطبان",
+    "ADMIN": "مدیر سیستم",
+    "EMPLOYEE_LEVEL": "سطح کارمند",
+    "EMPLOYEES": "کارمندان",
+    "MANAGE": "مدیریت",
+    "CANDIDATES": "داوطلبان",
+    "ORGANIZATIONS": "سازمان‌ها",
+    "SETTINGS": "تنظیمات",
+    "GENERAL": "عمومی",
+    "USERS": "کاربران",
+    "IMPORT_EXPORT": {
+      "NAME": "نام",
+      "SIZE": "اندازه",
+      "PROGRESS": "پیشرفت",
+      "STATUS": "وضعیت",
+      "ACTIONS": "عملیات",
+      "CANCEL": "لغو",
+      "REMOVE": "حذف",
+      "ACTIVITY": "فعالیت",
+      "APPROVAL_POLICY": "سیاست تأیید",
+      "CANDIDATE": "داوطلب",
+      "CONTACT": "مخاطب",
+      "COUNTRY": "کشور",
+      "CURRENCY": "واحد پول",
+      "EMAIL": "ایمیل",
+      "EMPLOYEE": "کارمند",
+      "EQUIPMENT": "تجهیزات",
+      "EVENT_TYPES": "انواع رویداد",
+      "EXPENSE": "هزینه",
+      "GOAL": "هدف",
+      "INCOME": "درآمد",
+      "INVITE": "دعوت",
+      "INVOICE": "فاکتور",
+      "LANGUAGE": "زبان",
+      "ORGANIZATION": "سازمان",
+      "PAYMENT": "پرداخت",
+      "PRODUCT": "محصول",
+      "PROPOSAL": "پیشنهاد",
+      "ROLE": "نقش",
+      "TASK": "وظیفه",
+      "TENANT": "مستأجر",
+      "INTEGRATION": "یکپارچه‌سازی",
+      "KEY_RESULT": "نتایج کلیدی",
+      "REPORT": "گزارش",
+      "USER": "کاربر",
+      "EXPENSE_CATEGORY": "دسته‌بندی هزینه",
+      "GOAL_TEMPLATE": "الگوی هدف",
+      "TIME_LOG": "ثبت زمان",
+      "CUSTOM_SMTP": "SMTP سفارشی",
+      "DAILY_PLAN": "برنامه روزانه",
+      "FAVORITE": "علاقه‌مندی",
+      "CHANGELOG": "گزارش تغییرات"
+    },
+    "TAGS": "برچسب‌ها",
+    "LANGUAGE": "زبان",
+    "LANGUAGES": "زبان‌ها",
+    "EQUIPMENT": "تجهیزات",
+    "TASKS": "وظایف",
+    "TASKS_SETTINGS": "تنظیمات",
+    "INVOICES": "فاکتورها",
+    "ORGANIZATION": "سازمان",
+    "TENANT": "مستأجر",
+    "JOBS": "فرصت‌های شغلی",
+    "PROPOSAL_TEMPLATE": "الگوی پیشنهاد",
+    "JOBS_SEARCH": "مرور",
+    "GOALS": "اهداف",
+    "PAYMENTS": "پرداخت‌ها",
+    "BILLING": "صورتحساب",
+    "INITIATIVES": "ابتکارها",
+    "PIPELINES": "خطوط فروش",
+    "DASHBOARD": "داشبورد",
+    "DASHBOARDS": "داشبوردها",
+    "APPOINTMENTS": "قرارهای ملاقات",
+    "RECURRING_EXPENSE": "هزینه‌های تکرارشونده",
+    "POSITIONS": "موقعیت‌های شغلی",
+    "INTEGRATIONS": "برنامه‌ها و یکپارچه‌سازی‌ها",
+    "PROPOSALS": "پیشنهادها",
+    "TIME_OFF": "مرخصی",
+    "APPROVALS": "تأییدها",
+    "EMAIL_HISTORY": "تاریخچه ایمیل",
+    "ROLES": "نقش‌ها و مجوزها",
+    "FILE_STORAGE": "فضای ذخیره‌سازی فایل",
+    "ESTIMATES": "برآوردها",
+    "MY_TASKS": "وظایف من",
+    "SCHEDULES": "برنامه‌های زمان‌بندی",
+    "EMAIL_TEMPLATES": "قالب‌های ایمیل",
+    "REPORTS": "گزارش‌ها",
+    "ALL_REPORTS": "همه گزارش‌ها",
+    "CUSTOM_SMTP": "SMTP سفارشی",
+    "OAUTH_CLIENTS": "کلاینت‌های OAuth",
+    "API_TOKENS": "توکن‌های API",
+    "INVENTORY": "موجودی انبار",
+    "SALES": "فروش",
+    "FEATURES": "قابلیت‌ها",
+    "ACCOUNTING_TEMPLATES": "الگوهای حسابداری",
+    "WHATS_NEW": "تازه‌ها"
+  },
+  "SETTINGS_MENU": {
+    "LANGUAGE": "زبان",
+    "SETTINGS": "تنظیمات",
+    "BILLING": "صورتحساب",
+    "BILLING_STATUS": "وضعیت",
+    "BILLING_PRICE": "قیمت",
+    "BILLING_INVOICES": "فاکتورها",
+    "BILLING_INVOICE_DATE": "تاریخ",
+    "BILLING_INVOICE_NUMBER": "شماره",
+    "BILLING_INVOICE_AMOUNT": "مبلغ",
+    "BILLING_VIEW_INVOICE": "مشاهده",
+    "BILLING_RETRY": "تلاش مجدد",
+    "PREFERENCES": "ترجیحات",
+    "BILLING_PLAN": "طرح",
+    "BILLING_CURRENT": "جاری"
+  },
+  "CHANGELOG_MENU": {
+    "MANAGE": {
+      "PRODUCT": "محصول",
+      "DELETED": "حذف‌شده",
+      "COLUMNS": {
+        "DATE": "تاریخ",
+        "ACTIONS": "عملیات"
+      },
+      "FIELDS": {
+        "TITLE": "عنوان",
+        "DATE": "تاریخ",
+        "ICON": "آیکون"
+      },
+      "TITLE": "تازه‌ها",
+      "ERRORS": {}
+    },
+    "LEARN_MORE_URL": "اطلاعات بیشتر"
+  },
+  "REPORT_PAGE": {
+    "TIME_LIMIT": {
+      "DETAILS": {
+        "TYPE": "نوع",
+        "TASK": "وظیفه",
+        "BILLABLE": "قابل صورتحساب",
+        "TRACKED": "ردیابی‌شده",
+        "MANUAL": "دستی",
+        "TIMELINE": "خط زمانی"
+      }
+    },
+    "MANUAL_TIME": {
+      "DETAILS": {
+        "HISTORY": "تاریخچه",
+        "TRACKED": "ردیابی‌شده",
+        "ADDED_ON": "افزوده‌شده"
+      },
+      "EMPLOYEES": "کارمندان",
+      "TIME_RANGE": "زمان",
+      "START": "شروع",
+      "YES": "بله",
+      "NO": "خیر",
+      "ADDED": "افزوده‌شده",
+      "BILLABLE": "قابل صورتحساب",
+      "END": "پایان"
+    },
+    "DATE": "تاریخ",
+    "TIME": "زمان",
+    "PROJECT": "پروژه",
+    "CLIENT": "مشتری",
+    "ACTIVITY": "فعالیت",
+    "EMPLOYEE": "کارمند",
+    "TITLE": "عنوان",
+    "ACTION": "عملیات",
+    "DURATION": "مدت‌زمان",
+    "FILTERS": {
+      "CLEAR_SEARCH": "پاک‌کردن جست‌وجو",
+      "CATEGORY": "دسته‌بندی",
+      "RESET": "پاک‌کردن فیلترها"
+    },
+    "CATEGORY": "دسته‌بندی",
+    "DESCRIPTION": "توضیحات",
+    "AMOUNT": "مبلغ",
+    "CONTACT": "مخاطب",
+    "CURRENCY": "واحد پول",
+    "NOTE": "یادداشت",
+    "BUDGET": "بودجه",
+    "EXPENSE": "هزینه",
+    "PAYMENT": "پرداخت",
+    "NO_DATA": {
+      "APP_AND_URL_ACTIVITY": "موردی یافت نشد. لطفاً بازه زمانی، کارمند یا پروژه را انتخاب کنید.",
+      "MANUAL_ACTIVITY": "موردی یافت نشد. لطفاً بازه زمانی، کارمند یا پروژه را انتخاب کنید."
+    },
+    "NOTES": "یادداشت‌ها",
+    "FROM": "از",
+    "ALL_REPORTS": "همه گزارش‌ها",
+    "HOURS": "ساعت"
+  },
+  "INTEGRATIONS": {
+    "TITLE": "یکپارچه‌سازی‌ها",
+    "HUBSTAFF_PAGE": {
+      "SELECT_ORGANIZATION": "سازمان"
+    },
+    "UPWORK_PAGE": {
+      "SELECT_DATE": "تاریخ",
+      "REPORTS": "گزارش‌ها",
+      "HOURLY": "ساعتی"
+    },
+    "MAKE_COM_PAGE": {
+      "WEBHOOKS": "وب‌هوک‌ها",
+      "SCENARIO_ACTIVE": "فعال",
+      "SCENARIO_INACTIVE": "غیرفعال",
+      "WEBHOOK_ENABLED": "فعال",
+      "WEBHOOK_DISABLED": "غیرفعال",
+      "WEBHOOK_TYPE": "نوع",
+      "TEMPLATE_PUBLIC": "عمومی",
+      "SETTINGS": "تنظیمات",
+      "WEBHOOK_QUEUE": "صف",
+      "CONNECTIONS": "اتصالات",
+      "TEMPLATES": "الگوها",
+      "CONNECTION": {},
+      "ERRORS": {
+        "INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید"
+      },
+      "SUCCESS": {},
+      "SETUP_REQUIRED": {}
+    },
+    "ZAPIER_PAGE": {
+      "TAB": {
+        "ACTIONS": "عملیات",
+        "WEBHOOKS": "وب‌هوک‌ها",
+        "SETTINGS": "تنظیمات"
+      },
+      "ACTIONS": {
+        "TITLE": "عملیات"
+      },
+      "WEBHOOKS": {
+        "TITLE": "وب‌هوک‌ها"
+      },
+      "ZAPS": {
+        "SUBMIT": "ایجاد",
+        "ENABLED": "فعال",
+        "DISABLED": "غیرفعال",
+        "FIELDS": {
+          "TITLE": "عنوان",
+          "ACTION": "عملیات"
+        }
+      },
+      "ERRORS": {
+        "INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید"
+      },
+      "SUCCESS": {},
+      "TOOLTIP": {},
+      "MESSAGE": {},
+      "SETTINGS": {},
+      "TRIGGERS": {},
+      "ZAP_TEMPLATES": {}
+    },
+    "GAUZY_AI_PAGE": {
+      "TAB": {
+        "SETTINGS": "تنظیمات"
+      },
+      "TOOLTIP": {},
+      "MESSAGE": {}
+    },
+    "GITHUB_PAGE": {
+      "SELECT_REPOSITORY": "مخزن کد",
+      "TAB": {
+        "AUTO_SYNC": "همگام‌سازی خودکار"
+      },
+      "PROJECT_SYNC": {
+        "LABEL": "برچسب"
+      },
+      "INSTALLATION": {}
+    },
+    "ACTIVEPIECES_PAGE": {
+      "AUTHORIZE": {
+        "NEXT": "بعدی",
+        "ERRORS": {
+          "ORGANIZATION_NOT_FOUND": "سازمان پیدا نشد"
+        },
+        "SUCCESS": {}
+      },
+      "SETTINGS": {
+        "API_KEY": "کلید API"
+      },
+      "CONNECTIONS": {
+        "TYPE_HEADER": "نوع",
+        "STATUS_HEADER": "وضعیت",
+        "CREATED": "ایجادشده",
+        "ACTIONS": "عملیات",
+        "STATUS": {
+          "ACTIVE": "فعال",
+          "ERROR": "خطا"
+        },
+        "TITLE": "اتصالات",
+        "TYPE": {}
+      },
+      "MCP_SERVERS": {
+        "STATUS": "وضعیت",
+        "ACTIONS": "عملیات",
+        "ACTIVE": "فعال",
+        "CREATED": "ایجادشده"
+      },
+      "TAB": {
+        "SETTINGS": "تنظیمات",
+        "CONNECTIONS": "اتصالات"
+      },
+      "ERRORS": {
+        "INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید"
+      },
+      "SUCCESS": {},
+      "CALLBACK": {
+        "ERRORS": {
+          "ORGANIZATION_NOT_FOUND": "سازمان پیدا نشد"
+        },
+        "SUCCESS": {}
+      }
+    },
+    "SIM_PAGE": {
+      "SETTINGS": {
+        "API_KEY": "کلید API"
+      },
+      "EXECUTIONS": {
+        "STATUS": "وضعیت",
+        "DURATION": "مدت‌زمان",
+        "CREATED": "ایجادشده",
+        "LOAD": "جست‌وجو",
+        "WORKFLOW_ID": "شناسه گردش‌کار"
+      },
+      "EVENT_TRIGGERS": {
+        "ADD": "افزودن",
+        "WORKFLOW_ID": "شناسه گردش‌کار"
+      },
+      "AUTHORIZE": {
+        "ERRORS": {
+          "ORGANIZATION_NOT_FOUND": "سازمان پیدا نشد"
+        },
+        "SUCCESS": {}
+      },
+      "WORKFLOWS": {
+        "WORKFLOW_ID": "شناسه گردش‌کار",
+        "VALIDATE": "اعتبارسنجی"
+      }
+    },
+    "EVER_ASYNC_PAGE": {
+      "EMPLOYEE": "کارمند",
+      "API_KEY": "کلید API",
+      "API_SECRET": "رمز API"
+    },
+    "PLANE_PAGE": {
+      "RETRY": "تلاش مجدد",
+      "API_KEY_DIALOG": {
+        "API_KEY": "کلید API",
+        "COPY": "کپی",
+        "COPIED": "کپی شد!"
+      }
+    },
+    "PAID_LABEL": "پرداخت‌شده",
+    "SETTINGS": "تنظیمات",
+    "PAID": "پرداخت‌شده",
+    "PLUGINS": "افزونه‌ها",
+    "ENABLED": "فعال",
+    "DISABLED": "غیرفعال",
+    "MAKE_COM": {
+      "SETTINGS": {}
+    },
+    "INTEGRATION": "یکپارچه‌سازی",
+    "MESSAGE": {},
+    "MAKE_PAGE": {
+      "ERRORS": {},
+      "SUCCESS": {}
+    }
+  },
+  "DASHBOARD_PAGE": {
+    "TEAMS_DASHBOARD": {
+      "PERSON_TASKS": "وظایف",
+      "COLUMNS": {
+        "TEAM": "تیم"
+      },
+      "WORKED_TODAY": "کارکرد امروز"
+    },
+    "BUILDER": {
+      "HOST": {
+        "REMOVE": "حذف",
+        "RETRY": "تلاش مجدد"
+      },
+      "PALETTE": {
+        "CLEAR_SEARCH": "پاک‌کردن جست‌وجو"
+      },
+      "TABS": {
+        "DEFAULT_NAME": "نمای کلی"
+      },
+      "CATEGORIES": {
+        "TIME_TRACKING": "ثبت زمان",
+        "ACCOUNTING": "حسابداری",
+        "TEAMS": "تیم‌ها",
+        "PLUGIN": "افزونه‌ها",
+        "PROJECT_MANAGEMENT": "مدیریت پروژه"
+      },
+      "WIDGETS": {
+        "RETRY": "تلاش مجدد",
+        "TIME_TRACKING_TASKS": {
+          "TITLE": "وظایف"
+        },
+        "TEAMS_COUNT": {
+          "TITLE": "تیم‌ها"
+        },
+        "ACCOUNTING_TOTAL_INCOME": {
+          "TITLE": "کل درآمد"
+        },
+        "ACCOUNTING_TOTAL_EXPENSES": {
+          "TITLE": "کل هزینه‌ها"
+        },
+        "ACCOUNTING_PROFIT": {
+          "TITLE": "سود"
+        },
+        "MEMBERS_WORKED": {},
+        "PROJECTS_WORKED": {},
+        "TODAY_ACTIVITY": {},
+        "WORKED_TODAY": {},
+        "WORKED_THIS_WEEK": {},
+        "WEEKLY_ACTIVITY": {},
+        "TIME_TRACKING_RECENT_ACTIVITIES": {},
+        "TIME_TRACKING_MANUAL_TIME": {
+          "TITLE": "زمان ثبت‌شده دستی"
+        },
+        "TIME_TRACKING_PROJECTS": {},
+        "TIME_TRACKING_APPS_URLS": {},
+        "TIME_TRACKING_MEMBERS": {},
+        "TEAMS_MEMBERS_WORKED": {},
+        "TEAMS_PROJECTS_WORKED": {},
+        "TEAMS_ACTIVITY": {},
+        "TEAM_CARDS": {},
+        "TEAM_MEMBERS": {},
+        "TEAM_OVERVIEW": {},
+        "TEAM_MEMBER_DETAILS": {},
+        "TEAM_STATUS_CHART": {},
+        "DATA_ENTRY_SHORTCUTS": {},
+        "ACCOUNTING_TOTAL_BONUS": {},
+        "HR": {
+          "TOTAL_INCOME": {},
+          "INCOME": {},
+          "DIRECT_INCOME": {},
+          "EXPENSES_WITHOUT_SALARY": {},
+          "TOTAL_EXPENSES": {},
+          "PROFIT": {},
+          "TOTAL_DIRECT_BONUS": {},
+          "PROFIT_BONUS": {},
+          "REVENUE_BONUS": {}
+        },
+        "EMPLOYEE_STATISTICS_CHART": {},
+        "EMPLOYEE_BAR_CHART": {},
+        "EMPLOYEE_DOUGHNUT_CHART": {},
+        "EMPLOYEE_STACKED_BAR_CHART": {},
+        "ACCOUNTING_CASH_FLOW": {},
+        "ACCOUNTING_EMPLOYEE_STATISTICS": {},
+        "ACCOUNTING_RECORDS_HISTORY": {},
+        "ACCOUNTING_PROFIT_HISTORY": {},
+        "PROJECT_MANAGEMENT": {
+          "MY_TASKS": {
+            "TITLE": "وظایف من"
+          },
+          "MOST_VIEWED_PROJECTS": {},
+          "RECENTLY_ASSIGNED": {},
+          "INBOX": {}
+        }
+      },
+      "CONFIG": {},
+      "CANVAS": {}
+    },
+    "ACCOUNTING": "حسابداری",
+    "TIME_TRACKING": "ثبت زمان",
+    "PROJECT_MANAGEMENT_VIEW": {
+      "COLUMN_TASK": "وظیفه",
+      "COLUMN_PROJECT": "پروژه",
+      "COLUMN_STATUS": "وضعیت",
+      "OVERDUE": "سررسیدگذشته",
+      "FILTER_ALL": "همه",
+      "FILTER_OPEN": "باز",
+      "FILTER_IN_PROGRESS": "در حال انجام",
+      "FILTER_DONE": "انجام شد",
+      "PRIORITY": "اولویت",
+      "CLEAR_FILTERS": "پاک‌کردن فیلترها",
+      "RECENT_ACTIVITY": {
+        "TASKS": "وظایف",
+        "PROJECTS": "پروژه‌ها",
+        "CREATED": "ایجادشده",
+        "UPDATED": "به‌روزرسانی‌شده",
+        "DELETED": "حذف‌شده",
+        "ENTITY": {
+          "TASK": "وظیفه",
+          "PROJECT": "پروژه",
+          "TEAM": "تیم",
+          "COMMENT": "نظر",
+          "CONTACT": "مخاطب",
+          "DOCUMENT": "سند",
+          "SPRINT": "اسپرینت",
+          "MODULE": "ماژول",
+          "DAILY_PLAN": "برنامه روزانه"
+        }
+      },
+      "PRIORITY_HIGH": "زیاد",
+      "PRIORITY_MEDIUM": "متوسط",
+      "PRIORITY_LOW": "کم"
+    },
+    "CHARTS": {
+      "EXPENSES": "هزینه‌ها",
+      "PROFIT": "سود",
+      "BONUS": "پاداش"
+    },
+    "PROFIT_HISTORY": {
+      "TOTAL_EXPENSES": "کل هزینه‌ها",
+      "TOTAL_INCOME": "کل درآمد",
+      "DATE": "تاریخ",
+      "EXPENSES": "هزینه‌ها",
+      "INCOME": "درآمد",
+      "DESCRIPTION": "توضیحات"
+    },
+    "TITLE": {
+      "TOTAL_EXPENSES": "کل هزینه‌ها",
+      "TOTAL_INCOME": "کل درآمد",
+      "PROFIT": "سود"
+    },
+    "DEVELOPER": {
+      "TOTAL_INCOME": "کل درآمد",
+      "TOTAL_EXPENSES": "کل هزینه‌ها",
+      "PROFIT": "سود",
+      "BONUS": "پاداش",
+      "EMPLOYEES": "کارمندان",
+      "DEVELOPER": "توسعه‌دهنده"
+    },
+    "CUSTOM": {},
+    "PROJECT_MANAGEMENT": "مدیریت پروژه",
+    "ACCOUNTING_VIEW": {
+      "SORT_LABEL": "مرتب‌سازی بر اساس"
+    },
+    "RECURRING_EXPENSES": "هزینه‌های تکرارشونده"
+  },
+  "INCOME_PAGE": {
+    "INCOME": "درآمد"
+  },
+  "EXPENSES_PAGE": {
+    "EXPENSES": "هزینه‌ها",
+    "MUTATION": {
+      "VALUE": "مقدار",
+      "PAID": "پرداخت‌شده",
+      "TAX_RATE": "نرخ مالیات"
+    },
+    "DEFAULT_CATEGORY": {},
+    "EXPENSE_CATEGORY": "دسته‌بندی هزینه",
+    "RECURRING_EXPENSES": {
+      "FROM": "از"
+    }
+  },
+  "EMPLOYEES_PAGE": {
+    "KIND_ALL": "همه",
+    "ACTIVE": "فعال",
+    "DELETED": "حذف‌شده",
+    "ENABLED": "فعال",
+    "DISABLED": "غیرفعال",
+    "EMPLOYEE_NAME": "کارمند",
+    "EDIT_EMPLOYEE": {
+      "EMPLOYMENT_TYPE": "نوع همکاری",
+      "ACCOUNT": "حساب",
+      "LOCATION": "موقعیت",
+      "PROJECTS": "پروژه‌ها",
+      "CONTACTS": "مخاطبان",
+      "EMPLOYEE_LEVEL": "سطح کارمند",
+      "RATE": "نرخ",
+      "SETTINGS": "تنظیمات",
+      "INTEGRATIONS": "یکپارچه‌سازی‌ها",
+      "PROJECTS_TAB": {
+        "TITLE": "پروژه‌ها",
+        "SELECT_ALL": "انتخاب همه",
+        "CLEAR_SELECTION": "پاک‌کردن",
+        "COLUMNS": {
+          "PROJECT": "پروژه",
+          "ROLE": "نقش",
+          "STATUS": "وضعیت",
+          "MEMBERS": "اعضا",
+          "BILLING": "صورتحساب"
+        },
+        "ROLE_MANAGER": "مدیر",
+        "ROLE_MEMBER": "عضو",
+        "STATUS": {
+          "OPEN": "باز",
+          "IN_PROGRESS": "در حال انجام",
+          "COMPLETED": "تکمیل‌شده"
+        },
+        "PUBLIC": "عمومی",
+        "PRIVATE": "خصوصی",
+        "CLEAR_SEARCH": "پاک‌کردن جست‌وجو",
+        "DESELECT_ALL": "لغو انتخاب همه",
+        "SELECTED_COUNT": "{{ count }} مورد انتخاب شده",
+        "BILLING": {
+          "MILESTONES": "نقاط عطف"
+        }
+      },
+      "CONTACTS_TAB": {
+        "TITLE": "مخاطبان",
+        "SELECT_ALL": "انتخاب همه",
+        "CLEAR_SELECTION": "پاک‌کردن",
+        "COLUMNS": {
+          "CONTACT": "مخاطب",
+          "TYPE": "نوع",
+          "PROJECTS": "پروژه‌ها"
+        },
+        "TYPE": {
+          "CLIENT": "مشتری"
+        },
+        "CLEAR_SEARCH": "پاک‌کردن جست‌وجو",
+        "DESELECT_ALL": "لغو انتخاب همه",
+        "SELECTED_COUNT": "{{ count }} مورد انتخاب شده"
+      },
+      "DEVELOPER": "توسعه‌دهنده",
+      "DEPARTMENT": "واحد سازمانی",
+      "EMPLOYMENT": "استخدام",
+      "HIRING": "استخدام",
+      "PHOTO": {
+        "ALT": "تصویر نمایه"
+      }
+    },
+    "ADD_EMPLOYEES": {
+      "NEXT": "بعدی",
+      "PREVIOUS": "قبلی",
+      "PROGRESS": "پیشرفت",
+      "STEP_DETAILS": "جزئیات",
+      "CONTINUE": "ادامه",
+      "BACK": "بازگشت",
+      "STEP_1": "مرحله ۱",
+      "STEP_2": "مرحله ۲",
+      "STEP_3": "مرحله ۳"
+    },
+    "VIEW": {
+      "TABS": {
+        "OVERVIEW": "نمای کلی",
+        "PROFILE": "نمایه"
+      },
+      "MEMBER_SINCE": "عضو از تاریخ",
+      "PROJECTS": "پروژه‌ها",
+      "COLUMNS": {
+        "TASK": "وظیفه",
+        "PROJECT": "پروژه",
+        "STATUS": "وضعیت",
+        "TIME": "زمان",
+        "NAME": "نام",
+        "PRIORITY": "اولویت"
+      },
+      "PROFILE": {
+        "ABOUT": "درباره",
+        "CONTACT": "مخاطب"
+      },
+      "TASK_FILTERS": {
+        "OPEN": "باز",
+        "PROGRESS": "در حال انجام",
+        "OVERDUE": "سررسیدگذشته",
+        "DONE": "انجام شد"
+      },
+      "PERIOD": "دوره",
+      "PERIODS": {
+        "THIS_WEEK": "این هفته",
+        "THIS_MONTH": "این ماه"
+      },
+      "PRESENCE": {
+        "ONLINE": "آنلاین"
+      },
+      "WORKED_TODAY": "کارکرد امروز",
+      "VS_PREVIOUS": {},
+      "TRACKED": "ردیابی‌شده",
+      "MANUAL": "دستی",
+      "DUE": {}
+    },
+    "SELECT_EMPLOYEE_MSG": "لطفاً کارمند را از منوی بالا انتخاب کنید."
+  },
+  "STRATEGIC_INITIATIVES": {
+    "TITLE": "عنوان",
+    "TEAMS": "تیم‌ها",
+    "PROJECTS": "پروژه‌ها",
+    "GOALS": "اهداف",
+    "STATES": {
+      "ACTIVE": "فعال"
+    },
+    "VISIBILITY_SCOPES": {
+      "ORGANIZATION": "سازمان",
+      "TEAM": "تیم"
+    },
+    "VISIBILITY": "قابلیت مشاهده",
+    "NOTES": "یادداشت‌ها",
+    "CONFIDENCE_LEVELS": {
+      "LOW": "کم",
+      "MEDIUM": "متوسط",
+      "HIGH": "زیاد"
+    },
+    "MOMENTUMS": {}
+  },
+  "GOALS_PAGE": {
+    "GOAL": "هدف",
+    "PROGRESS": "پیشرفت",
+    "UPDATE": "به‌روزرسانی",
+    "COMMENTS": "دیدگاه‌ها",
+    "OWNERSHIP": {
+      "EMPLOYEES": "کارمندان",
+      "TEAMS": "تیم‌ها"
+    },
+    "SETTINGS": {
+      "GENERAL": "عمومی",
+      "ARCHIVED": "بایگانی‌شده",
+      "ADD_KPI": "افزودن شاخص کلیدی عملکرد",
+      "KPI": "شاخص کلیدی عملکرد",
+      "TEMPLATE": "الگوی هدف",
+      "GUIDE": {}
+    },
+    "LEVELS": {
+      "ORGANIZATION": "سازمان",
+      "TEAM": "تیم",
+      "EMPLOYEE": "کارمند"
+    },
+    "TIME_FRAME_STATUS": {
+      "ACTIVE": "فعال",
+      "INACTIVE": "غیرفعال"
+    },
+    "KPI_METRIC": {
+      "CURRENCY": "واحد پول"
+    },
+    "FORM": {
+      "LABELS": {
+        "LEVEL": "سطح",
+        "OWNER": "مالک",
+        "STATUS": "وضعیت",
+        "KEY_RESULT": "نتایج کلیدی"
+      },
+      "PLACEHOLDERS": {},
+      "ERROR": {}
+    },
+    "TIME_FRAME_VIEW": {
+      "COMPLETED": "تکمیل‌شده",
+      "IN_PROGRESS": "در حال انجام"
+    },
+    "COMMENT_THREAD": {},
+    "KEY_RESULTS": "نتایج کلیدی",
+    "MESSAGE": {},
+    "KPI_OPERATOR": {},
+    "TOOLTIPS": {},
+    "BUTTONS": {},
+    "HELPER_TEXT": {},
+    "TEMPLATE_CATEGORIES": {
+      "SALES": "فروش"
+    },
+    "TEMPLATE_VIEW": {},
+    "KPI_VIEW": {}
+  },
+  "KEY_RESULT_PAGE": {
+    "TYPE": {
+      "CURRENCY": "واحد پول",
+      "TASK": "وظیفه",
+      "KPI": "شاخص کلیدی عملکرد"
+    },
+    "FORM": {
+      "LABELS": {
+        "OWNER": "مالک",
+        "STATUS": "وضعیت",
+        "TYPE": "نوع",
+        "SELECT_PROJECT": "پروژه",
+        "SELECT_TASK": "وظیفه",
+        "TARGET_VALUE": "مقدار هدف",
+        "SELECT_KPI": "شاخص کلیدی عملکرد"
+      },
+      "PLACEHOLDERS": {}
+    },
+    "UPDATE": {
+      "STATUS": {}
+    },
+    "WEIGHT": {
+      "DEFAULT": "پیش‌فرض"
+    },
+    "MESSAGE": {},
+    "DEADLINE": {},
+    "TOOLTIPS": {},
+    "HELPER_TEXT": {}
+  },
+  "CANDIDATES_PAGE": {
+    "APPLIED": "اعمال‌شده",
+    "REJECTED": "ردشده",
+    "DELETED": "حذف‌شده",
+    "ARCHIVED": "بایگانی‌شده",
+    "SOURCE": "منبع",
+    "STATUS": "وضعیت",
+    "EDIT_CANDIDATE": {
+      "EMPLOYMENT_TYPE": "نوع همکاری",
+      "ACCOUNT": "حساب",
+      "LOCATION": "موقعیت",
+      "SKILLS": "مهارت‌ها",
+      "DURATION": "مدت‌زمان",
+      "DESCRIPTION": "توضیحات",
+      "TASKS": "وظایف",
+      "HISTORY": "تاریخچه",
+      "DOCUMENTS": "اسناد",
+      "NAME": "نام",
+      "DOCUMENT": "سند",
+      "FEEDBACK_STATUS": "وضعیت",
+      "INTERVIEW": {
+        "NEXT": "بعدی",
+        "PREVIOUS": "قبلی",
+        "SAVE": "ذخیره",
+        "HIRE": "استخدام",
+        "REJECT": "رد",
+        "TO": "تا",
+        "STEP_1": "مرحله ۱",
+        "STEP_2": "مرحله ۲",
+        "STEP_3": "مرحله ۳",
+        "RATING": "امتیاز"
+      },
+      "DEVELOPER": "توسعه‌دهنده",
+      "DEPARTMENT": "واحد سازمانی",
+      "EMPLOYMENT": "استخدام",
+      "HIRING": "استخدام",
+      "EDUCATION": "تحصیلات",
+      "SCHOOL_NAME": "نام مؤسسه آموزشی",
+      "DEGREE": "مدرک تحصیلی",
+      "COMPLETION_DATE": "تاریخ پایان",
+      "OCCUPATION": "عنوان شغلی",
+      "ORGANIZATION": "نام سازمان",
+      "DOCUMENT_NAME": "نام سند",
+      "FEEDBACK_DESCRIPTION": "شرح بازخورد",
+      "INTERVIEWER": "مصاحبه‌کننده"
+    },
+    "INTERVIEW_INFO_MODAL": {
+      "DATE": "تاریخ",
+      "TIME": "زمان",
+      "CANDIDATE": "داوطلب",
+      "INTERVIEWERS": "مصاحبه‌کنندگان",
+      "LOCATION": "موقعیت",
+      "NOTE": "یادداشت"
+    },
+    "ADD_CANDIDATES": {
+      "NEXT": "بعدی",
+      "PREVIOUS": "قبلی",
+      "STEP_1": "مرحله ۱",
+      "STEP_2": "مرحله ۲",
+      "STEP_3": "مرحله ۳"
+    },
+    "MANAGE_INTERVIEWS": {
+      "MANAGE_INTERVIEWS": "مدیریت مصاحبه‌ها",
+      "DATE": "تاریخ",
+      "TITLE": "عنوان",
+      "INTERVIEWERS": "مصاحبه‌کنندگان",
+      "LOCATION": "موقعیت",
+      "ACTIONS": "عملیات",
+      "EDIT": "ویرایش",
+      "ARCHIVE": "بایگانی",
+      "DELETE": "حذف",
+      "UPDATED": "به‌روزرسانی‌شده",
+      "CANDIDATE": "داوطلب",
+      "START_DATE": "تاریخ شروع",
+      "SORT_BY": "مرتب‌سازی بر اساس",
+      "RATING": "امتیاز",
+      "NOTES": "یادداشت‌ها"
+    },
+    "HIRED": "استخدام‌شده",
+    "SELECT_EMPLOYEE_MSG": "لطفاً کارمند را از منوی بالا انتخاب کنید.",
+    "RATING": "امتیاز",
+    "STATISTIC": {
+      "STATISTICS": "آمار"
+    },
+    "CRITERIONS": {}
+  },
+  "ORGANIZATIONS_PAGE": {
+    "ORGANIZATIONS": "سازمان‌ها",
+    "EMPLOYEES": "کارمندان",
+    "MAIN": "اصلی",
+    "DESCRIPTION": "توضیحات",
+    "DEPARTMENTS": "واحدها",
+    "VENDOR": "فروشنده",
+    "NAME": "نام",
+    "PROJECTS": "پروژه‌ها",
+    "ACTIVE": "فعال",
+    "EMPLOYMENT_TYPE": "نوع همکاری",
+    "ARCHIVED": "بایگانی‌شده",
+    "LOCATION": "موقعیت",
+    "SETTINGS": "تنظیمات",
+    "TEAMS": "تیم‌ها",
+    "DOCUMENTS": "اسناد",
+    "EMAIL": "ایمیل",
+    "WEBSITE": "وب‌سایت",
+    "TAGS": "برچسب‌ها",
+    "UPDATED": "به‌روزرسانی‌شده",
+    "VENDOR_VIEW": {
+      "EXPENSES": "هزینه‌ها",
+      "CURRENCY": "واحد پول",
+      "TODAY": "امروز",
+      "ONE_DAY_AGO": "دیروز",
+      "CODE": "کد",
+      "CONTACT_DETAILS": "اطلاعات تماس",
+      "TAG_COUNT": "{{ count }} برچسب",
+      "THIS_MONTH": "این ماه"
+    },
+    "CONTACTS": "مخاطبان",
+    "LEVEL": "سطح",
+    "CLIENTS": "مشتریان",
+    "PROFILE": "نمایه",
+    "BROWSE": "مرور",
+    "SEARCH": "جست‌وجو",
+    "EDIT": {
+      "ALL": "همه",
+      "ACCOUNTING": "حسابداری",
+      "HEADER": "مدیریت",
+      "CLIENT": "مشتری",
+      "CONTACT": "مخاطب",
+      "NAME": "نام",
+      "COUNTRY": "کشور",
+      "CITY": "شهر",
+      "PROJECTS": "پروژه‌ها",
+      "WEBSITE": "وب‌سایت",
+      "START_DATE": "تاریخ شروع",
+      "END_DATE": "تاریخ پایان",
+      "BILLING": "صورتحساب",
+      "CURRENCY": "واحد پول",
+      "OWNER": "مالک",
+      "TEAMS": "تیم‌ها",
+      "BONUS": "پاداش",
+      "INTEGRATIONS": "یکپارچه‌سازی‌ها",
+      "SETTINGS": {
+        "PROOF_OF_COMPLETION_TYPE_DROPDOWN": {
+          "NONE": "هیچ‌کدام",
+          "PRIVATE": "خصوصی",
+          "PUBLIC": "عمومی"
+        },
+        "COMMENT": "نظر",
+        "HISTORY": "تاریخچه",
+        "MANUAL_TIME": "زمان ثبت‌شده دستی",
+        "TOOLTIP": {}
+      },
+      "TEAMS_PAGE": {
+        "MEMBERS": "اعضا",
+        "VIEW": {
+          "TABS": {
+            "DETAILS": "جزئیات"
+          },
+          "PUBLIC": "عمومی",
+          "PRIVATE": "خصوصی",
+          "CREATED": "ایجادشده",
+          "COLUMNS": {
+            "MEMBER": "عضو",
+            "ROLE": "نقش",
+            "STATUS": "وضعیت",
+            "TODAY": "امروز",
+            "ACTIVITY": "فعالیت"
+          },
+          "ROLE": {
+            "MANAGER": "مدیر",
+            "MEMBER": "عضو"
+          },
+          "GENERAL": "عمومی",
+          "SETTINGS": "تنظیمات",
+          "COLOR": "رنگ",
+          "RETRY": "تلاش مجدد",
+          "PROJECT_PROGRESS": "پیشرفت",
+          "UPDATED": "آخرین به‌روزرسانی",
+          "VISIBILITY": "قابلیت مشاهده"
+        },
+        "FORM": {}
+      },
+      "FISCAL_INFORMATION": "اطلاعات مالی",
+      "ROLES_PERMISSIONS": "نقش‌ها و مجوزها",
+      "VISIBILITY": "قابلیت مشاهده"
+    },
+    "PERMISSIONS": {
+      "SELECT_EMPLOYEE": "کارمند",
+      "GROUPS": {
+        "GENERAL": "عمومی"
+      },
+      "SECTIONS": {
+        "JOBS": "فرصت‌های شغلی",
+        "CANDIDATES": "داوطلبان",
+        "TAGS": "برچسب‌ها",
+        "ACCOUNT": "حساب",
+        "DOCUMENTS": "اسناد",
+        "DASHBOARDS": "داشبوردها"
+      },
+      "DESCRIPTIONS": {}
+    },
+    "BILLING": "صورتحساب",
+    "BUDGET": "بودجه",
+    "IMAGE": "تصویر",
+    "INTEGRATIONS": "یکپارچه‌سازی‌ها",
+    "ADD_ORGANIZATION": {
+      "PROGRESS": "پیشرفت",
+      "STEP_DETAILS": "جزئیات",
+      "STEP_LOCATION": "موقعیت",
+      "STEP_BONUS": "پاداش",
+      "STEP_SETTINGS": "تنظیمات",
+      "STEP_EMPLOYEE": "کارمند",
+      "PROFILE": "نمایه",
+      "ADDRESS_TITLE": "نشانی",
+      "BONUS_TITLE": "پاداش",
+      "BACK": "بازگشت",
+      "CONTINUE": "ادامه",
+      "SKIP": "رد کردن"
+    },
+    "PROJECT_FORM": {
+      "DETAILS": "جزئیات",
+      "OPTIONS": "گزینه‌ها",
+      "REPOSITORY": "مخزن کد",
+      "TIMELINE": "خط زمانی"
+    },
+    "DELETE_DIALOG": {},
+    "POSITIONS": "موقعیت‌های شغلی",
+    "SELECT_ORGANIZATION": "لطفاً سازمان‌ها را از منوی بالا انتخاب کنید.",
+    "VENDORS": "تأمین‌کنندگان",
+    "EXPENSE_RECURRING": "هزینه‌های تکرارشونده",
+    "DOCUMENT_URL": "نشانی سند",
+    "SPRINTS": "اسپرینت‌ها"
+  },
+  "CONTACTS_PAGE": {
+    "CLIENTS": "مشتریان",
+    "CITY": "شهر",
+    "COUNTRY": "کشور",
+    "PROJECTS": "پروژه‌ها",
+    "MAIN": "اصلی",
+    "ADDRESS": "نشانی",
+    "MEMBERS": "اعضا",
+    "BUDGET": "بودجه",
+    "ADD_NOTE": "افزودن یادداشت",
+    "ADDRESS_2": "نشانی ۲",
+    "NOTES": "یادداشت‌ها"
+  },
+  "PUBLIC_PAGE": {
+    "LANGUAGES": "زبان‌ها",
+    "SKILLS": "مهارت‌ها",
+    "PROFILE": "نمایه",
+    "OVERVIEW": "نمای کلی",
+    "DESCRIPTION": "توضیحات",
+    "TOTAL_INCOME": "کل درآمد",
+    "EMPLOYEES": "کارمندان",
+    "RATE": "نرخ",
+    "ACTIVE": "فعال",
+    "ABOUT": "درباره",
+    "INACTIVE": "غیرفعال",
+    "MEMBER_SINCE": "عضو از تاریخ",
+    "AWARDS": "جوایز",
+    "YEAR_FOUNDED": "سال تأسیس",
+    "COMPANY_SIZE": "اندازه شرکت",
+    "CLIENT_FOCUS": "حوزه تمرکز مشتری",
+    "MINIMUM_PROJECT_SIZE": "حداقل اندازه پروژه",
+    "PROFITS": "سودها",
+    "EDIT": {}
+  },
+  "PROPOSALS_PAGE": {
+    "REGISTER": {
+      "AUTHOR": "نویسنده",
+      "UPLOAD": "بارگذاری",
+      "PICK_A_DATE": "انتخاب تاریخ",
+      "JOB_POST_CONTENT": "محتوای آگهی شغلی",
+      "PROPOSALS_CONTENT": "محتوای پیشنهاد"
+    },
+    "PROPOSAL_DETAILS": {
+      "AUTHOR": "نویسنده",
+      "STATUS": "وضعیت",
+      "JOB_POST_CONTENT": "محتوای آگهی شغلی",
+      "PROPOSAL_CONTENT": "محتوای پیشنهاد"
+    },
+    "EDIT_PROPOSAL": {
+      "AUTHOR": "نویسنده",
+      "JOB_POST_CONTENT": "محتوای آگهی شغلی",
+      "PROPOSAL_CONTENT": "محتوای پیشنهاد",
+      "PLACEHOLDER": {}
+    },
+    "PROPOSALS": "پیشنهادها"
+  },
+  "APPROVAL_REQUEST_PAGE": {
+    "APPROVAL_REQUEST_NAME": "نام",
+    "APPROVAL_REQUEST_TYPE": "نوع",
+    "APPROVAL_REQUEST_APPROVAL_POLICY": "سیاست تأیید",
+    "APPROVAL_REQUEST_STATUS": "وضعیت",
+    "APPROVAL_REQUEST_ACTIONS": "عملیات",
+    "CREATED_BY": "ایجادکننده",
+    "APPROVE": "تأیید",
+    "EMPLOYEES": "کارمندان",
+    "TEAMS": "تیم‌ها",
+    "APPROVAL_POLICY": "سیاست تأیید",
+    "ACTION": "عملیات",
+    "APPROVED": "تأییدشده",
+    "REQUESTED": "درخواست‌شده",
+    "CREATED_AT": "تاریخ ایجاد"
+  },
+  "APPROVAL_POLICY_PAGE": {
+    "HEADER": "سیاست تأیید",
+    "APPROVAL_POLICY_NAME": "نام",
+    "APPROVAL_POLICY_TYPE": "نوع",
+    "APPROVAL_POLICY_DESCRIPTION": "توضیحات",
+    "TIME_OFF": "مرخصی"
+  },
+  "TIME_OFF_PAGE": {
+    "REQUEST": "درخواست",
+    "EDIT": "ویرایش",
+    "SELECT_EMPLOYEES": "کارمندان",
+    "SETTINGS": "تنظیمات",
+    "DESCRIPTION": "توضیحات",
+    "START_DATE": "تاریخ شروع",
+    "END_DATE": "تاریخ پایان",
+    "STATUS": "وضعیت",
+    "STATUSES": {
+      "ALL": "همه",
+      "REQUESTED": "درخواست‌شده",
+      "APPROVED": "تأییدشده"
+    },
+    "POLICY": {
+      "NAME": "نام",
+      "PAID": "پرداخت‌شده",
+      "POLICY": "سیاست"
+    },
+    "HEADER": "مرخصی",
+    "ADD_OR_REMOVE_EMPLOYEES": "افزودن یا حذف کارمندان",
+    "REQUEST_DATE": "تاریخ درخواست",
+    "ACTIONS": {},
+    "NOTIFICATIONS": {}
+  },
+  "TAGS_PAGE": {
+    "HEADER": "برچسب‌ها",
+    "TAGS_NAME": "نام",
+    "TAGS_DESCRIPTION": "توضیحات",
+    "TAGS_COLOR": "رنگ",
+    "LEVEL": "سطح",
+    "LEVEL_TENANT": "مستأجر",
+    "LEVEL_ORGANIZATION": "سازمان",
+    "LEVEL_TEAM": "تیم",
+    "CREATED": "ایجادشده",
+    "USED_IN": {
+      "CANDIDATES": "داوطلبان",
+      "EMPLOYEES": "کارمندان",
+      "EQUIPMENT": "تجهیزات",
+      "EXPENSES": "هزینه‌ها",
+      "INTEGRATIONS": "یکپارچه‌سازی‌ها",
+      "INVOICES": "فاکتورها",
+      "ORGANIZATIONS": "سازمان‌ها",
+      "CONTACTS": "مخاطبان",
+      "DEPARTMENTS": "واحدها",
+      "PROJECTS": "پروژه‌ها",
+      "TEAMS": "تیم‌ها",
+      "PAYMENTS": "پرداخت‌ها",
+      "TASKS": "وظایف",
+      "USERS": "کاربران",
+      "POSITIONS": "موقعیت‌های شغلی",
+      "VENDORS": "تأمین‌کنندگان",
+      "PRODUCTS": "محصولات"
+    },
+    "LAST_UPDATED": "آخرین به‌روزرسانی"
+  },
+  "SKILLS_PAGE": {
+    "HEADER": "مهارت‌ها"
+  },
+  "LANGUAGE_PAGE": {
+    "HEADER": "زبان‌ها"
+  },
+  "EQUIPMENT_PAGE": {
+    "HEADER": "تجهیزات",
+    "EQUIPMENT_NAME": "نام",
+    "EQUIPMENT_TYPE": "نوع",
+    "EQUIPMENT_CURRENCY": "واحد پول",
+    "CURRENCY": "واحد پول"
+  },
+  "EQUIPMENT_VIEW": {
+    "LINK_COPIED": "پیوند کپی شد",
+    "DETAILS": "جزئیات",
+    "TAG_COUNT": "{{ count }} برچسب",
+    "THIS_MONTH": "این ماه",
+    "FREE": "رایگان"
+  },
+  "EQUIPMENT_SHARING_PAGE": {
+    "REQUEST": "درخواست",
+    "CREATED_BY": "ایجادکننده",
+    "STATUS": "وضعیت",
+    "ACTIONS": "عملیات",
+    "APPROVE": "تأیید",
+    "ACTION": "عملیات",
+    "MESSAGES": {},
+    "APPROVED": "تأییدشده",
+    "REQUESTED": "درخواست‌شده"
+  },
+  "EQUIPMENT_SHARING_POLICY_PAGE": {
+    "REQUEST": "درخواست",
+    "ACTIONS": "عملیات",
+    "MESSAGES": {}
+  },
+  "INVENTORY_PAGE": {
+    "NAME": "نام",
+    "ENABLED": "فعال",
+    "DESCRIPTION": "توضیحات",
+    "ORGANIZATION": "سازمان",
+    "IMAGE": "تصویر",
+    "LANGUAGE": "زبان",
+    "OPTIONS": "گزینه‌ها",
+    "CATEGORY": "دسته‌بندی",
+    "TYPE": "نوع",
+    "TAGS": "برچسب‌ها",
+    "PRICE": "قیمت",
+    "SAVE": "ذخیره",
+    "CANCEL": "لغو",
+    "EMAIL": "ایمیل",
+    "ACTIVE": "فعال",
+    "INACTIVE": "غیرفعال",
+    "LOCATION": "موقعیت",
+    "ADDRESS": "نشانی",
+    "CITY": "شهر",
+    "CONTACT": "مخاطب",
+    "COUNTRY": "کشور",
+    "WEBSITE": "وب‌سایت",
+    "MAIN": "اصلی",
+    "BROWSE": "مرور",
+    "HEADER": "موجودی انبار",
+    "CODE": "کد",
+    "NOTES": "یادداشت‌ها",
+    "ICON": "آیکون",
+    "THIS_FIELD_IS_REQUIRED": "تکمیل این فیلد الزامی است",
+    "INVENTORY": "موجودی انبار"
+  },
+  "TASKS_PAGE": {
+    "HEADER": "وظایف",
+    "TASKS_TITLE": "عنوان",
+    "TASKS_DESCRIPTION": "توضیحات",
+    "TASKS_PROJECT": "پروژه",
+    "TASKS_CREATOR": "ایجادکننده",
+    "TASK_MEMBERS": "کارمندان",
+    "TASK_TEAMS": "تیم‌ها",
+    "ESTIMATE": "برآورد",
+    "TASKS_STATUS": "وضعیت",
+    "TASK_PRIORITY": "اولویت",
+    "TASK_SIZE": "اندازه",
+    "OPEN": "باز",
+    "COMPLETED": "تکمیل‌شده",
+    "PROJECT": "پروژه",
+    "SELECT": "انتخاب",
+    "SETTINGS": "تنظیمات",
+    "TRASH": {
+      "RESTORE": "بازیابی"
+    },
+    "MY_TASK_HEADER": "وظایف من",
+    "DUE_DATE": "مهلت انجام",
+    "ESTIMATE_HOURS": "ساعت",
+    "MODULE": "ماژول"
+  },
+  "JOBS": {
+    "EMPLOYEE": "کارمند",
+    "TITLE": "عنوان",
+    "DESCRIPTION": "توضیحات",
+    "STATUS": "وضعیت",
+    "ACTION": "عملیات",
+    "OPEN": "باز",
+    "APPLIED": "اعمال‌شده",
+    "COMPLETED": "تکمیل‌شده",
+    "VIEW": "مشاهده",
+    "ACTIONS": "عملیات",
+    "FILTER": {
+      "SOURCE": "منبع",
+      "BUDGET": "بودجه"
+    },
+    "BROWSE": "مرور",
+    "SEARCH": "جست‌وجو",
+    "HISTORY": "تاریخچه",
+    "EMPLOYEES": "کارمندان",
+    "WEB": "وب",
+    "HOURLY": "ساعتی"
+  },
+  "JOB_MATCHING": {
+    "SOURCE": "منبع",
+    "CATEGORY": "دسته‌بندی",
+    "ADD_NEW_CRITERIONS": "افزودن مورد جدید",
+    "SAVE": "ذخیره",
+    "DELETE": "حذف",
+    "OCCUPATION": "عنوان شغلی",
+    "HOURLY": "ساعتی"
+  },
+  "JOB_EMPLOYEE": {
+    "EMPLOYEE": "کارمند",
+    "EMPLOYEES": "کارمندان",
+    "BROWSE": "مرور",
+    "SEARCH": "جست‌وجو",
+    "HISTORY": "تاریخچه"
+  },
+  "PROPOSAL_TEMPLATE": {
+    "PROPOSAL_TEMPLATE": "الگوی پیشنهاد",
+    "SELECT_PROPOSAL_TEMPLATE": "الگوی پیشنهاد",
+    "SELECT_EMPLOYEE": "کارمند",
+    "NAME": "نام",
+    "EMPLOYEE": "کارمند",
+    "DESCRIPTION": "توضیحات",
+    "YES": "بله",
+    "NO": "خیر",
+    "BROWSE": "مرور",
+    "SEARCH": "جست‌وجو"
+  },
+  "USERS_PAGE": {
+    "ADD_EXISTING_USER": "افزودن کاربر موجود",
+    "ROLE": {
+      "ADMIN": "مدیر سیستم",
+      "MANAGER": "مدیر",
+      "EMPLOYEE": "کارمند",
+      "CANDIDATE": "داوطلب",
+      "ROLE": "نقش",
+      "SUPER_ADMIN": "مدیر ارشد"
+    },
+    "EDIT_USER": {
+      "MAIN": "اصلی",
+      "USER_ORGANIZATIONS": "سازمان‌ها",
+      "MEMBER_SINCE": "عضو از تاریخ",
+      "NEVER_SIGNED_IN": "هرگز",
+      "PASSWORD": "گذرواژه",
+      "PREFERENCES": "ترجیحات",
+      "SELECT_ALL": "انتخاب همه",
+      "CLEAR_SELECTION": "پاک‌کردن",
+      "GROUP_ACCOUNT": "حساب",
+      "STATUS": "وضعیت",
+      "ACTIVE_STATUS": "فعال",
+      "INACTIVE_STATUS": "غیرفعال",
+      "LANGUAGE": "زبان",
+      "DESELECT_ALL": "لغو انتخاب همه",
+      "SELECTED_COUNT": "{{ count }} مورد انتخاب شده",
+      "LAST_UPDATED": "آخرین به‌روزرسانی"
+    },
+    "ACTIVE": "فعال"
+  },
+  "CONTEXT_MENU": {
+    "ADD_INCOME": "درآمد",
+    "ADD_EXPENSE": "هزینه",
+    "INVOICE": "فاکتور",
+    "ESTIMATE": "برآورد",
+    "PAYMENT": "پرداخت",
+    "CANDIDATE": "داوطلب",
+    "PROPOSAL": "پیشنهاد",
+    "TEAM": "تیم",
+    "TASK": "وظیفه",
+    "CLIENT": "مشتری",
+    "CONTACT": "مخاطب",
+    "PROJECT": "پروژه",
+    "ADD_EMPLOYEE": "کارمند",
+    "HELP": "راهنما",
+    "TIMER": "شروع زمان‌سنج",
+    "TIME_LOG": "ثبت زمان",
+    "FAQ": "سؤالات متداول"
+  },
+  "QUICK_ACTIONS_MENU": {
+    "DOCUMENTS": {
+      "UPLOAD": "بارگذاری"
+    },
+    "ADD_DEPARTMENT": "افزودن واحد سازمانی",
+    "START_TIMER": "شروع زمان‌سنج",
+    "TIME_LOG": "ثبت زمان"
+  },
+  "QUICK_ACTIONS_GROUP": {
+    "ACCOUNTING": "حسابداری",
+    "ORGANIZATION": "سازمان",
+    "JOBS": "فرصت‌های شغلی",
+    "CONTACTS": "مخاطبان",
+    "TIME_TRACKING": "ثبت زمان",
+    "DOCUMENTS": "اسناد",
+    "PROJECT_MANAGEMENT": "مدیریت پروژه"
+  },
+  "PROFILE_PAGE": {
+    "EMAIL": "ایمیل",
+    "PASSWORD": "گذرواژه",
+    "SAVE": "ذخیره",
+    "VALIDATION": {
+      "EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!"
+    },
+    "FIRST_NAME": "نام",
+    "LAST_NAME": "نام خانوادگی",
+    "ERROR": "خطا"
+  },
+  "INVITE_PAGE": {
+    "INVITATION_EXPIRATION_OPTIONS": {
+      "NEVER": "هرگز"
+    },
+    "USER": {},
+    "EMPLOYEE": {},
+    "CANDIDATE": {},
+    "FORM": {},
+    "DELETE_DIALOG": {}
+  },
+  "INVOICES_PAGE": {
+    "BROWSE": "مرور",
+    "COMMENT": "نظر",
+    "COMMENTS": "دیدگاه‌ها",
+    "HEADER": "فاکتورها",
+    "CURRENCY": "واحد پول",
+    "CONTACT": "مخاطب",
+    "INVOICES_SELECT_CURRENCY": "واحد پول",
+    "INVOICES_SELECT_PAID": "پرداخت‌شده",
+    "SELECT_EMPLOYEE": "کارمند",
+    "SELECT_PROJECT": "پروژه",
+    "SELECT_TASK": "وظیفه",
+    "SELECT_PRODUCT": "محصول",
+    "NAME": "نام",
+    "PAID": "پرداخت‌شده",
+    "APPLIED": "اعمال‌شده",
+    "STATUS": "وضعیت",
+    "SETTINGS": "تنظیمات",
+    "INVOICE": "فاکتور",
+    "ESTIMATE": "برآورد",
+    "ACTIONS": "عملیات",
+    "HISTORY": "تاریخچه",
+    "SEARCH": "جست‌وجو",
+    "NUMBER": "شماره",
+    "DATE": "تاریخ",
+    "YES": "بله",
+    "NO": "خیر",
+    "INVOICE_TYPE": {
+      "SELECT_PROJECTS": "پروژه‌ها",
+      "SELECT_TASKS": "وظایف",
+      "SELECT_EXPENSES": "هزینه‌ها",
+      "SELECT_PRODUCTS": "محصولات"
+    },
+    "INVOICE_ITEM": {
+      "TASK": "وظیفه",
+      "NAME": "نام",
+      "DESCRIPTION": "توضیحات",
+      "PRICE": "قیمت",
+      "EMPLOYEE": "کارمند",
+      "PROJECT": "پروژه",
+      "PRODUCT": "محصول",
+      "EXPENSE": "هزینه",
+      "HOURLY_RATE": "نرخ ساعتی"
+    },
+    "SEND": {
+      "SENT": "ارسال‌شده"
+    },
+    "ESTIMATES": {
+      "REJECT": "رد",
+      "ACCEPTED": "پذیرفته‌شده",
+      "REJECTED": "ردشده",
+      "HEADER": "برآوردها"
+    },
+    "PAYMENTS": {
+      "PAID": "پرداخت‌شده",
+      "AMOUNT": "مبلغ",
+      "NOTE": "یادداشت",
+      "STATUS": "وضعیت",
+      "OVERDUE": "سررسیدگذشته",
+      "SELECT_INVOICE": "فاکتور",
+      "PAYMENT": "پرداخت",
+      "ONLINE": "آنلاین"
+    },
+    "INTERNAL_NOTE": {
+      "ADD_NOTE": "افزودن یادداشت",
+      "NOTE": "یادداشت"
+    },
+    "STATUSES": {
+      "SENT": "ارسال‌شده",
+      "ACCEPTED": "پذیرفته‌شده",
+      "REJECTED": "ردشده"
+    },
+    "ACTION": {
+      "DUPLICATE": "تکثیر",
+      "SEND": "ارسال",
+      "EMAIL": "ایمیل",
+      "DELETE": "حذف",
+      "NOTE": "یادداشت",
+      "PAYMENTS": "پرداخت‌ها",
+      "CONVERT_TO_INVOICE": "تبدیل به فاکتور"
+    },
+    "INVOICE_NUMBER": "شماره فاکتور",
+    "DUE_DATE": "مهلت انجام",
+    "TAX": "مالیات",
+    "INVOICES_SELECT_DUE_DATE": "مهلت انجام",
+    "VIEW": {},
+    "DOWNLOAD": {},
+    "EMAIL": {},
+    "PUBLIC_LINK": {}
+  },
+  "PAYMENTS_PAGE": {
+    "HEADER": "پرداخت‌ها",
+    "CONTACT": "مخاطب",
+    "AMOUNT": "مبلغ",
+    "NOTE": "یادداشت",
+    "STATUS": "وضعیت",
+    "OVERDUE": "سررسیدگذشته",
+    "PROJECT": "پروژه",
+    "TAGS": "برچسب‌ها"
+  },
+  "HEADER": {
+    "SELECT_EMPLOYEE": "کارمند",
+    "SELECT_A_DATE": "تاریخ",
+    "SELECT_AN_ORGANIZATION": "سازمان",
+    "SELECT_PROJECT": "پروژه",
+    "SELECT_TEAM": "تیم",
+    "EVER_APPS": "برنامه‌ها"
+  },
+  "APP_LAUNCHER": {
+    "ADD": "افزودن",
+    "LINES": {}
+  },
+  "AI_ASSISTANT": {
+    "CANCEL": "لغو",
+    "DONE": "انجام شد",
+    "HISTORY": "تاریخچه",
+    "RETRY": "تلاش مجدد",
+    "COPY": "کپی",
+    "ATTACH_DOCUMENT": "سند",
+    "CITATIONS": {},
+    "COLLAPSE": "جمع‌کردن"
+  },
+  "HELP_PAGE": {
+    "HELP": "راهنما",
+    "DESCRIPTION": "توضیحات",
+    "LANGUAGE": "زبان",
+    "COLOR": "رنگ",
+    "ADD_BASE": "افزودن پایگاه دانش",
+    "CLEAR": "پاک‌کردن",
+    "FAQ": "سؤالات متداول",
+    "ERRORS": {}
+  },
+  "PROJECT_MANAGEMENT_PAGE": {
+    "PROJECT_MODULE": {
+      "PROJECT": "پروژه",
+      "SELECT_PROJECT": "پروژه",
+      "STATUS": "وضعیت",
+      "TEAMS": "تیم‌ها",
+      "SELECT_TEAMS": "تیم‌ها",
+      "START_DATE": "تاریخ شروع",
+      "END_DATE": "تاریخ پایان",
+      "DESCRIPTION": "توضیحات",
+      "MANAGER": "مدیر",
+      "SELECT_MANAGER": "مدیر",
+      "MEMBERS": "اعضا",
+      "TASKS": "وظایف",
+      "DURATION": "مدت‌زمان",
+      "SELECT_START_DATE": "تاریخ شروع",
+      "SELECT_END_DATE": "تاریخ پایان",
+      "SELECT_SPRINTS": "اسپرینت‌ها",
+      "IS_FAVORITE": "علاقه‌مندی",
+      "ADD_MODULE": "افزودن ماژول"
+    }
+  },
+  "SETTINGS_FEATURES": {
+    "INVOICE": "فاکتور",
+    "INCOME": "درآمد",
+    "EXPENSE": "هزینه",
+    "PAYMENT": "پرداخت",
+    "PROPOSAL": "پیشنهاد",
+    "JOBS": "فرصت‌های شغلی",
+    "EMPLOYEES": "کارمندان",
+    "CANDIDATE": "داوطلب",
+    "PROJECT": "پروژه",
+    "USERS": "کاربران",
+    "ORGANIZATIONS": "سازمان‌ها",
+    "TIME_TRACKING": "ثبت زمان",
+    "ESTIMATE": "برآورد",
+    "MARKETPLACE": "بازارچه",
+    "WEBHOOKS": "وب‌هوک‌ها",
+    "DOCUMENTS": "اسناد",
+    "APPS_INTEGRATIONS": "برنامه‌ها و یکپارچه‌سازی‌ها",
+    "EMAIL_HISTORY": "تاریخچه ایمیل",
+    "CUSTOM_SMTP": "SMTP سفارشی",
+    "ROLES_PERMISSIONS": "نقش‌ها و مجوزها",
+    "DASHBOARD": "داشبورد",
+    "TAX": "مالیات"
+  },
+  "SETTINGS_FEATURES_TEXT": {
+    "PROPOSAL": {
+      "PROPOSAL_TEMPLATE": "الگوی پیشنهاد"
+    },
+    "EMPLOYEES": {
+      "EMPLOYEE_LEVEL": "سطح کارمند"
+    },
+    "INVOICE": {},
+    "INCOME": {},
+    "EXPENSE": {},
+    "PAYMENT": {},
+    "SALES_PIPELINE": {},
+    "TASK_DASHBOARD": {},
+    "JOBS": {},
+    "TIME_ACTIVITY": {},
+    "TIMESHEET": {},
+    "APPOINTMENT_SCHEDULE": {},
+    "CANDIDATE": {},
+    "MANAGE_ORGANIZATION": {},
+    "PRODUCT_INVENTORY": {},
+    "PROJECT": {},
+    "ORGANIZATION_TEAM": {},
+    "ORGANIZATION_DOCUMENT": {},
+    "LEAD_CUSTOMER_CLIENT": {},
+    "GOAL_AND_OBJECTIVE": {},
+    "ALL_REPORT": {},
+    "USERS": {},
+    "ORGANIZATIONS": {},
+    "APPS_INTEGRATIONS": {},
+    "EMAIL_HISTORY": {},
+    "SETTING": {
+      "FILE_STORAGE": "فضای ذخیره‌سازی فایل"
+    },
+    "ENTITY_IMPORT_EXPORT": {},
+    "CUSTOM_SMTP": {},
+    "ROLES_PERMISSIONS": {},
+    "TIME_TRACKING": {},
+    "ESTIMATE": {},
+    "DASHBOARD": {}
+  },
+  "ABOUT_PAGE": {
+    "ABOUT": "درباره",
+    "CARD": {
+      "REPOSITORY": "مخزن کد"
+    },
+    "GITHUB": {
+      "LICENSE_FILE": "مجوز"
+    },
+    "ENV": {}
+  },
+  "DOWNLOADS_PAGE": {
+    "SETUP": {
+      "TRY_AGAIN": "تلاش مجدد"
+    },
+    "MOBILE": {
+      "DOWNLOAD": "دانلود"
+    },
+    "EXTENSION": {
+      "INSTALL": "نصب"
+    },
+    "DESKTOP": {},
+    "ILLUSTRATION": {
+      "THIS_WEEK": "این هفته"
+    }
+  },
+  "TOASTR": {
+    "MESSAGE": {
+      "CONFIRM": "تأیید",
+      "OK": "تأیید",
+      "CANCEL": "لغو",
+      "EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!"
+    },
+    "TITLE": {
+      "ERROR": "خطا",
+      "WARNING": "هشدار"
+    }
+  },
+  "ACCEPT_INVITE": {
+    "ACCEPT_INVITE_FORM": {
+      "PASSWORD": "گذرواژه",
+      "FULL_NAME": "نام کامل",
+      "TERMS_AND_CONDITIONS": "شرایط و ضوابط"
+    }
+  },
+  "TIMER_TRACKER": {
+    "SELECT_PROJECT": "پروژه",
+    "SELECT_TASK": "وظیفه",
+    "SELECT_CLIENT": "مشتری",
+    "SELECT_TEAM": "تیم",
+    "DATE": "تاریخ",
+    "DESCRIPTION": "توضیحات",
+    "TODAY": "امروز",
+    "SETUP": {
+      "PASSWORD": "گذرواژه",
+      "HOST": "میزبان",
+      "USER": "کاربر",
+      "CONNECT_CARD": {}
+    },
+    "SETTINGS": {
+      "UPDATE": "به‌روزرسانی",
+      "GENERAL": "عمومی",
+      "PLUGINS": "افزونه‌ها",
+      "PLUGIN_DESCRIPTION": "افزونه‌ها",
+      "CDN_URL": "نشانی CDN",
+      "SCREEN_CAPTURE": "ضبط صفحه",
+      "SERVER_HOST": {},
+      "MESSAGES": {},
+      "SSL": {},
+      "VERSION": "نسخه"
+    },
+    "SEARCH": "جست‌وجو",
+    "DIALOG": {
+      "SEED_ROLE_ADMIN": "مدیر سیستم",
+      "SEED_ROLE_EMPLOYEE": "کارمند",
+      "SEED_PASSWORD": "گذرواژه",
+      "WARNING": "هشدار",
+      "SEED_ROLE_SUPER_ADMIN": "مدیر ارشد"
+    },
+    "TASK": "وظیفه",
+    "MENU": {
+      "HELP": "راهنما"
+    },
+    "PERMISSIONS": {
+      "STATUS": "وضعیت",
+      "RESET_PERMISSION": "بازنشانی",
+      "ENABLED": "فعال",
+      "DISABLED": "غیرفعال"
+    },
+    "PLACEHOLDERS": {},
+    "START_TIMER": "شروع زمان‌سنج",
+    "MANUAL": "دستی",
+    "VALIDATION": {},
+    "OPEN_SETTINGS": "بازکردن تنظیمات",
+    "REFRESH": "بازخوانی",
+    "ONLINE": "آنلاین",
+    "TOASTR": {},
+    "NATIVE_NOTIFICATION": {},
+    "RECAP": {},
+    "LOADING": {}
+  },
+  "TIMESHEET": {
+    "TODAY": "امروز",
+    "ALL": "همه",
+    "SELECT_EMPLOYEE": "کارمند",
+    "SELECT_SOURCE": "منبع",
+    "VIEW": "مشاهده",
+    "EDIT": "ویرایش",
+    "CLOSE": "بستن",
+    "DELETE": "حذف",
+    "SOURCE": "منبع",
+    "STATUS": "وضعیت",
+    "APPROVE": "تأیید",
+    "ACTION": "عملیات",
+    "EMPLOYEE": "کارمند",
+    "DURATION": "مدت‌زمان",
+    "ORGANIZATION_CONTACT": "مشتری",
+    "PROJECT": "پروژه",
+    "TIME_TRACKING": "ثبت زمان",
+    "TASKS": "وظایف",
+    "PROJECTS": "پروژه‌ها",
+    "DATE": "تاریخ",
+    "MEMBERS": "اعضا",
+    "MEMBER": "عضو",
+    "TITLE": "عنوان",
+    "SOURCES": {
+      "TEAMS": "تیم‌ها"
+    },
+    "APPROVALS": "تأییدها",
+    "ALL_EMPLOYEE": "همه کارمندان",
+    "DENY": "رد کردن",
+    "NOTES": "یادداشت‌ها",
+    "APPS": "برنامه‌ها",
+    "WORKED_TODAY": "کارکرد امروز",
+    "MANUAL_TIME": "زمان ثبت‌شده دستی",
+    "THIS_WEEK": "این هفته",
+    "VALIDATION": {},
+    "SCREENSHOTS": {},
+    "NO_DATA": {},
+    "TIME_FORMAT": "قالب زمان",
+    "TIME_ZONE_OPTION": {}
+  },
+  "ACTIVITY": {
+    "NO_ACTIVITIES": "موردی یافت نشد. لطفاً بازه زمانی، کارمند یا پروژه را انتخاب کنید.",
+    "NO_RECORD_FOUND": "موردی یافت نشد. لطفاً بازه زمانی، کارمند یا پروژه را انتخاب کنید.",
+    "APPS_URLS": {
+      "VIEW": "مشاهده",
+      "TIME": "زمان"
+    },
+    "APPS": "برنامه‌ها"
+  },
+  "APPOINTMENTS_PAGE": {
+    "EMPLOYEE": "کارمند",
+    "DETAILS": "جزئیات"
+  },
+  "EMPLOYEE_SCHEDULES_MODAL": {
+    "EMPLOYEE": "کارمند"
+  },
+  "EVENT_TYPE_PAGE": {
+    "EVENT_TYPE": "انواع رویداد",
+    "EVENT_DURATION": "مدت‌زمان",
+    "EVENT_DESCRIPTION": "توضیحات",
+    "ACTIVE": "فعال",
+    "EMPLOYEE": "کارمند",
+    "YES": "بله",
+    "NO": "خیر"
+  },
+  "EMAIL_TEMPLATES_PAGE": {
+    "SAVE": "ذخیره",
+    "LABELS": {
+      "LANGUAGE": "زبان",
+      "TEMPLATE_NAME": "نام الگو"
+    },
+    "HEADER": "قالب‌های ایمیل",
+    "TEMPLATE_NAMES": {}
+  },
+  "PIPELINES_PAGE": {
+    "ACTIVE": "فعال",
+    "INACTIVE": "غیرفعال",
+    "BROWSE": "مرور",
+    "SEARCH": "جست‌وجو",
+    "NAME": "نام",
+    "STAGE": "مرحله",
+    "STATUS": "وضعیت",
+    "RESET": "بازنشانی",
+    "DETAILS": "جزئیات",
+    "HEADER": "خطوط فروش"
+  },
+  "PIPELINE_DEALS_PAGE": {
+    "BOARD": "تخته",
+    "LOW": "کم",
+    "MEDIUM": "متوسط",
+    "HIGH": "زیاد"
+  },
+  "PIPELINE_DEAL_CREATE_PAGE": {
+    "SELECT_STAGE": "مرحله",
+    "SELECT_CLIENT": "مشتری"
+  },
+  "QUICK_ACTIONS_CUSTOMIZE": {
+    "NO_SHORTCUT": "هیچ‌کدام",
+    "ERRORS": {}
+  },
+  "DIALOG": {
+    "CONFIRM": "تأیید"
+  },
+  "SETTINGS_FILE_STORAGE": {
+    "SUMMARY": {
+      "REGION": "منطقه",
+      "CREDENTIALS": "اطلاعات ورود",
+      "PROVIDER": "ارائه‌دهنده"
+    },
+    "S3": {
+      "SECTIONS": {
+        "CREDENTIALS": "اطلاعات ورود",
+        "BUCKET": "مخزن",
+        "BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده."
+      },
+      "LABELS": {
+        "REGION": "منطقه",
+        "BUCKET": "مخزن"
+      },
+      "PLACEHOLDERS": {
+        "REGION": "منطقه",
+        "BUCKET": "مخزن"
+      },
+      "HINTS": {
+        "ACCESS_KEY_ID": "بخش عمومی جفت‌کلید.",
+        "SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند."
+      }
+    },
+    "WASABI": {
+      "SECTIONS": {
+        "CREDENTIALS": "اطلاعات ورود",
+        "OPTIONS": "گزینه‌ها",
+        "BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده."
+      },
+      "LABELS": {
+        "REGION": "منطقه",
+        "BUCKET": "مخزن",
+        "SERVICE_URL": "نشانی سرویس"
+      },
+      "PLACEHOLDERS": {
+        "REGION": "منطقه",
+        "BUCKET": "مخزن",
+        "SERVICE_URL": "نشانی سرویس"
+      },
+      "HINTS": {
+        "ACCESS_KEY_ID": "بخش عمومی جفت‌کلید.",
+        "SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند."
+      }
+    },
+    "CLOUDINARY": {
+      "SECTIONS": {
+        "ACCOUNT": "حساب"
+      },
+      "HINTS": {},
+      "LABELS": {
+        "ACCESS_API_KEY": "کلید API",
+        "ACCESS_API_SECRET": "رمز API"
+      },
+      "PLACEHOLDERS": {
+        "ACCESS_API_KEY": "کلید API",
+        "ACCESS_API_SECRET": "رمز API"
+      }
+    },
+    "DIGITALOCEAN": {
+      "SECTIONS": {
+        "CREDENTIALS": "اطلاعات ورود",
+        "OPTIONS": "گزینه‌ها",
+        "BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده."
+      },
+      "LABELS": {
+        "REGION": "منطقه",
+        "BUCKET": "مخزن",
+        "SERVICE_URL": "نشانی سرویس",
+        "CDN_URL": "نشانی CDN"
+      },
+      "PLACEHOLDERS": {
+        "REGION": "منطقه",
+        "BUCKET": "مخزن",
+        "SERVICE_URL": "نشانی سرویس",
+        "CDN_URL": "نشانی CDN"
+      },
+      "HINTS": {
+        "ACCESS_KEY_ID": "بخش عمومی جفت‌کلید.",
+        "SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند."
+      }
+    },
+    "PROVIDERS": {
+      "LOCAL": {},
+      "S3": {},
+      "WASABI": {},
+      "CLOUDINARY": {},
+      "DIGITALOCEAN": {}
+    },
+    "LOCAL": {},
+    "CHECK": {}
+  },
+  "SETTINGS_GENERAL": {
+    "ACCOUNT": {
+      "TITLE": "حساب",
+      "ROLE": "نقش",
+      "MEMBER_SINCE": "عضو از تاریخ"
+    },
+    "PREFERENCES": {
+      "TITLE": "ترجیحات",
+      "LANGUAGE": "زبان"
+    },
+    "POSTHOG": {
+      "API_KEY": "کلید API",
+      "HOST": "نشانی میزبان"
+    },
+    "SCOPE": {},
+    "TENANT_PROFILE": {},
+    "PREFERRED_UI": {
+      "OPTIONS": {}
+    }
+  },
+  "SETTINGS_MONITORING": {
+    "TENANT": "مستأجر",
+    "POSTHOG": {
+      "API_KEY": "کلید API",
+      "HOST": "نشانی میزبان"
+    },
+    "SENTRY": {},
+    "JITSU": {
+      "HOST": "نشانی میزبان"
+    }
+  },
+  "CUSTOM_SMTP_PAGE": {
+    "AUTH": {
+      "PASSWORD": "گذرواژه",
+      "USERNAME": "نام کاربری"
+    },
+    "HINTS": {},
+    "HOST": "میزبان"
+  },
+  "SETTINGS": {
+    "EMAIL_HISTORY": {
+      "RESEND": "ارسال مجدد",
+      "ARCHIVE": "بایگانی",
+      "FILTERS": {
+        "STATUS": "وضعیت",
+        "SENT": "ارسال‌شده",
+        "ARCHIVED": "بایگانی‌شده",
+        "TO": "تا",
+        "FAILED": "ناموفق"
+      },
+      "HEADER": "تاریخچه ایمیل"
+    }
+  },
+  "ACCOUNTING_TEMPLATES_PAGE": {
+    "TEMPLATE_NAMES": {
+      "invoice": "فاکتور",
+      "estimate": "برآورد"
+    },
+    "HEADER": "الگوهای حسابداری"
+  },
+  "REGISTER_PAGE": {
+    "TITLE": "ثبت‌نام",
+    "LABELS": {
+      "PASSWORD": "گذرواژه"
+    },
+    "PLACEHOLDERS": {
+      "PASSWORD": "گذرواژه",
+      "EMAIL": "نشانی ایمیل"
+    },
+    "VALIDATIONS": {
+      "EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!",
+      "CHECK_BOX_TEXTS": {
+        "TERMS_AND_CONDITIONS": "شرایط و ضوابط",
+        "PRIVACY_POLICY": "سیاست حفظ حریم خصوصی"
+      }
+    }
+  },
+  "LOGIN_PAGE": {
+    "DEMO": {
+      "ADMIN_TITLE": "مدیر سیستم",
+      "EMPLOYEE_TITLE": "کارمند",
+      "CREDENTIALS_TITLE": "اطلاعات ورود",
+      "SUPER_ADMIN_TITLE": "مدیر ارشد",
+      "LABELS": {}
+    },
+    "LOGIN_MAGIC": {},
+    "LABELS": {},
+    "PLACEHOLDERS": {},
+    "VALIDATION": {}
+  },
+  "DELETE_ACCOUNT_PAGE": {
+    "CONFIRM": {
+      "TRY_AGAIN": "تلاش مجدد",
+      "FINISH": "انجام شد"
+    },
+    "REQUEST": {
+      "TITLE": "حذف حساب کاربری",
+      "EMAIL": "نشانی ایمیل"
+    },
+    "DANGER_ZONE_HELP": {},
+    "DANGER_ZONE": {}
+  },
+  "FORGOT_PASSWORD_PAGE": {
+    "VALIDATION": {
+      "EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!"
+    },
+    "FAQ_TITLE": "سؤالات متداول",
+    "FAQ_LEARN_MORE": "اطلاعات بیشتر",
+    "LABELS": {},
+    "PLACEHOLDERS": {
+      "EMAIL": "نشانی ایمیل"
+    }
+  },
+  "USER_MENU": {
+    "STATUS": "وضعیت",
+    "HELP": "راهنما",
+    "PROFILE": "نمایه",
+    "ACCOUNT": "حساب",
+    "PREFERENCES": "ترجیحات"
+  },
+  "WORKSPACES": {
+    "SIGN_IN_LINK": "ورود",
+    "PLACEHOLDERS": {
+      "PASSWORD": "گذرواژه"
+    },
+    "SELECTION": {
+      "OPEN": "باز"
+    },
+    "MENUS": {},
+    "LABELS": {},
+    "CREATE": {},
+    "FIND": {
+      "RESULTS_STEP": {}
+    },
+    "SWITCH": {}
+  },
+  "PLUGIN": {
+    "PENDING_INSTALLATION": {
+      "STATUS_INSTALLED": "نصب‌شده",
+      "INSTALLED": "نصب‌شده",
+      "STATUS_INSTALLING": "در حال نصب...",
+      "STATUS_FAILED": "ناموفق",
+      "FAILED": "ناموفق",
+      "INSTALLING_TEXT": "در حال نصب..."
+    },
+    "UPDATED": "به‌روزرسانی‌شده",
+    "INSTALL_LABEL": {
+      "INSTALLED": "نصب‌شده",
+      "INSTALL": "نصب"
+    },
+    "VIDEO": {
+      "DOWNLOAD": "دانلود",
+      "DURATION": "مدت‌زمان",
+      "SIZE": "اندازه",
+      "ERROR": {}
+    },
+    "FORM": {
+      "CATEGORY": "دسته‌بندی",
+      "STATUS": "وضعیت",
+      "STATUSES": {
+        "ACTIVE": "فعال",
+        "INACTIVE": "غیرفعال",
+        "ARCHIVED": "بایگانی‌شده"
+      },
+      "DESCRIPTION": "توضیحات",
+      "SOURCE": "منبع",
+      "CDN": {
+        "URL": "نشانی CDN"
+      },
+      "FILE_UPLOAD": {
+        "BROWSE": "مرور"
+      },
+      "METADATA": {
+        "AUTHOR": "نویسنده",
+        "REPOSITORY": "مخزن کد",
+        "LICENSE": "مجوز"
+      },
+      "SUBSCRIPTION_PLANS_CREATOR": {
+        "PRICE": "قیمت",
+        "CURRENCY": "واحد پول",
+        "PLAN": "طرح",
+        "FREE": "رایگان",
+        "FEATURES": "قابلیت‌ها"
+      },
+      "TITLE": "بارگذاری افزونه",
+      "VALIDATION": {},
+      "TYPES": {
+        "WEB": "وب"
+      },
+      "VERSION": "نسخه",
+      "SOURCE_TYPES": {},
+      "NPM": {},
+      "GAUZY": {},
+      "CHANGELOG": "گزارش تغییرات",
+      "SUBSCRIPTION_PLANS": "طرح‌های اشتراک",
+      "SUBSCRIPTION_PLANS_SUMMARY": "طرح‌های اشتراک"
+    },
+    "DETAILS": {
+      "INSTALLED": "نصب‌شده",
+      "OVERVIEW": "نمای کلی",
+      "SETTINGS": "تنظیمات"
+    },
+    "LAYOUT": {
+      "MARKETPLACE": "بازارچه",
+      "INSTALLED": "نصب‌شده"
+    },
+    "DIALOG": {
+      "DELETE": {
+        "CONFIRM": "حذف"
+      },
+      "VERSION": {
+        "UPDATE": {
+          "CONFIRM": "به‌روزرسانی"
+        },
+        "CREATE": {
+          "CONFIRM": "ایجاد"
+        },
+        "DELETE": {
+          "CONFIRM": "حذف"
+        },
+        "RESTORE": {
+          "CONFIRM": "بازیابی"
+        }
+      },
+      "SOURCE": {
+        "CREATE": {
+          "CONFIRM": "ایجاد"
+        }
+      },
+      "INSTALLATION": {
+        "CONFIRM": "نصب",
+        "VALIDATION": {}
+      },
+      "DEACTIVATE": {
+        "CONFIRM": "غیرفعال‌سازی"
+      },
+      "UNINSTALL": {
+        "CONFIRM": "حذف نصب"
+      },
+      "APP_SELECTOR": {}
+    },
+    "BUTTONS": {
+      "MANAGE": "مدیریت",
+      "ASSIGN_USERS": "اختصاص کاربران"
+    },
+    "USER_MANAGEMENT": {
+      "ACTIVE": "فعال",
+      "INACTIVE": "غیرفعال",
+      "DISABLED": "غیرفعال",
+      "ASSIGN_TAB": "اختصاص کاربران",
+      "SUCCESS": {},
+      "ERROR": {},
+      "ERRORS": {}
+    },
+    "ASSIGNMENT_DIALOG": {
+      "SELECT_USERS": "کاربران",
+      "ASSIGN_BUTTON": "اختصاص کاربران"
+    },
+    "HIERARCHY": {
+      "TYPE": "نوع",
+      "AMOUNT": "مبلغ",
+      "START_DATE": "تاریخ شروع",
+      "END_DATE": "تاریخ پایان",
+      "ENABLED": "فعال",
+      "DISABLED": "غیرفعال",
+      "FEATURES": "قابلیت‌ها"
+    },
+    "ACTIONS": {
+      "REPOSITORY": "مخزن کد",
+      "DELETE": "حذف"
+    },
+    "FREE": "رایگان",
+    "INSTALLING": "در حال نصب...",
+    "LICENSE": "مجوز",
+    "UPLOAD_SELECTION": {},
+    "BUILTIN": {},
+    "MARKETPLACE": {
+      "SUBSCRIPTION_PLANS": {
+        "TITLE": "طرح‌های اشتراک"
+      }
+    },
+    "TOASTR": {
+      "SUCCESS": {
+        "VERSION": {},
+        "SOURCE": {}
+      },
+      "INFO": {
+        "VERSION": {},
+        "SOURCE": {}
+      },
+      "ERROR": {
+        "VERSION": {},
+        "SOURCE": {}
+      },
+      "WARNING": {}
+    },
+    "ACCESS": {},
+    "SUBSCRIPTION": {
+      "PLAN": {}
+    },
+    "INSTALLATION": {},
+    "TOOLTIP": {},
+    "SETTINGS": {},
+    "REVOCATION_DIALOG": {
+      "WARNING_TITLE": "هشدار"
+    },
+    "SECURITY": {},
+    "SOURCE": {},
+    "CATEGORY": {
+      "TOASTR": {
+        "INFO": {},
+        "SUCCESS": {},
+        "ERROR": {}
+      }
+    },
+    "VALIDATION": {},
+    "ERRORS": {}
+  },
+  "OAUTH_CLIENTS": {
+    "STATUS": {
+      "ACTIVE": "فعال",
+      "INACTIVE": "غیرفعال"
+    },
+    "TABLE": {
+      "NAME": "نام",
+      "TYPE": "نوع",
+      "STATUS": "وضعیت",
+      "ACTIONS": "عملیات"
+    },
+    "ACTIONS": {
+      "EDIT": "ویرایش"
+    },
+    "FORM": {
+      "DESCRIPTION": "توضیحات"
+    },
+    "TITLE": "کلاینت‌های OAuth",
+    "EMPTY": {},
+    "DIALOG": {},
+    "SECRET_DIALOG": {},
+    "CONFIRM": {},
+    "TOASTS": {},
+    "ERRORS": {}
+  },
+  "USER_API_TOKENS": {
+    "TABLE": {
+      "NAME": "نام",
+      "CREATED": "ایجادشده",
+      "ACTIONS": "عملیات",
+      "EXPIRES": "تاریخ انقضا"
+    },
+    "VALUES": {
+      "NEVER_EXPIRES": "هرگز"
+    },
+    "DIALOG": {
+      "NAME": "نام",
+      "EXPIRY_NEVER": "هرگز"
+    },
+    "TITLE": "توکن‌های API",
+    "EMPTY": {},
+    "ACTIONS": {},
+    "SECRET_DIALOG": {},
+    "CONFIRM": {},
+    "TOASTS": {},
+    "ERRORS": {}
+  },
+  "RICH_TEXT_EDITOR": {
+    "LINK_DIALOG": {
+      "APPLY": "اعمال",
+      "REMOVE": "حذف",
+      "URL": "نشانی اینترنتی"
+    },
+    "TOOLBAR": {},
+    "TABLE": {}
+  },
+  "FAVORITES": {
+    "ALL": "همه",
+    "CLEAR_FILTERS": "پاک‌کردن فیلترها",
+    "CLEAR_SEARCH": "پاک‌کردن جست‌وجو",
+    "SORT": {
+      "TYPE": "نوع",
+      "LABEL": "مرتب‌سازی بر اساس"
+    },
+    "TYPES": {
+      "CANDIDATE": "داوطلبان",
+      "CHAT_WEBHOOK": "وب‌هوک‌ها",
+      "COMMENT": "دیدگاه‌ها",
+      "DOCUMENT": "اسناد",
+      "EMPLOYEE": "کارمندان",
+      "EQUIPMENT": "تجهیزات",
+      "EXPENSE": "هزینه‌ها",
+      "GOAL": "اهداف",
+      "INVOICE": "فاکتورها",
+      "INCOME": "درآمد",
+      "LANGUAGE": "زبان‌ها",
+      "ORGANIZATION": "سازمان‌ها",
+      "ORGANIZATION_CONTACT": "مخاطبان",
+      "ORGANIZATION_DEPARTMENT": "واحدها",
+      "ORGANIZATION_PROJECT": "پروژه‌ها",
+      "ORGANIZATION_TEAM": "تیم‌ها",
+      "PAYMENT": "پرداخت‌ها",
+      "TASK": "وظایف",
+      "USER": "کاربران",
+      "CONTACT": "اطلاعات تماس",
+      "DASHBOARD": "داشبوردها",
+      "EMPLOYEE_APPOINTMENT": "قرارهای ملاقات",
+      "ORGANIZATION_SPRINT": "اسپرینت‌ها",
+      "ORGANIZATION_VENDOR": "تأمین‌کنندگان",
+      "PRODUCT": "محصولات",
+      "PROPOSAL": "پیشنهادها",
+      "ORGANIZATION_STRATEGIC_INITIATIVE": "ابتکارها"
+    },
+    "TYPE": "نوع",
+    "ITEM_TYPES": {
+      "CANDIDATE": "داوطلب",
+      "COMMENT": "نظر",
+      "CURRENCY": "واحد پول",
+      "DOCUMENT": "سند",
+      "EMPLOYEE": "کارمند",
+      "EQUIPMENT": "تجهیزات",
+      "EXPENSE": "هزینه",
+      "GOAL": "هدف",
+      "INBOX_EMAIL": "ایمیل",
+      "INVOICE": "فاکتور",
+      "INCOME": "درآمد",
+      "LANGUAGE": "زبان",
+      "ORGANIZATION": "سازمان",
+      "ORGANIZATION_CONTACT": "مخاطب",
+      "ORGANIZATION_PROJECT": "پروژه",
+      "ORGANIZATION_TEAM": "تیم",
+      "ORGANIZATION_VENDOR": "فروشنده",
+      "PAYMENT": "پرداخت",
+      "PRODUCT": "محصول",
+      "PROPOSAL": "پیشنهاد",
+      "TASK": "وظیفه",
+      "TENANT": "مستأجر",
+      "CONTACT": "اطلاعات تماس",
+      "DAILY_PLAN": "برنامه روزانه",
+      "DASHBOARD": "داشبورد",
+      "ORGANIZATION_DEPARTMENT": "واحد سازمانی",
+      "ORGANIZATION_PROJECT_MODULE": "ماژول",
+      "ORGANIZATION_SPRINT": "اسپرینت",
+      "USER": "کاربر"
+    },
+    "ADDED": "افزوده‌شده",
+    "ERROR": {}
+  },
+  "PROJECT_QUICK_LOOK": {
+    "PROGRESS": "پیشرفت",
+    "TEAM": "تیم",
+    "TIMELINE": "خط زمانی"
+  },
+  "PROJECT_VIEW": {
+    "TABS": {
+      "OVERVIEW": "نمای کلی",
+      "BOARD": "تخته",
+      "ACTIVITY": "فعالیت",
+      "GOALS": "اهداف",
+      "COMMENTS": "دیدگاه‌ها",
+      "DOCUMENTS": "اسناد"
+    },
+    "BOARD": "تخته",
+    "BOARD_FILTER": {
+      "PRIORITY": "اولویت",
+      "TYPE": "نوع",
+      "CLEAR": "پاک‌کردن فیلترها",
+      "LABELS": "برچسب‌ها"
+    },
+    "BOARD_VIEW": {
+      "LABEL": "مشاهده",
+      "BOARD": "تخته"
+    },
+    "BOARD_LIST": {
+      "TASK": "وظیفه",
+      "PRIORITY": "اولویت",
+      "STATUS": "وضعیت",
+      "CREATED": "ایجادشده",
+      "UPDATED": "به‌روزرسانی‌شده",
+      "ACTIONS": "عملیات",
+      "SELECT_ALL": "انتخاب همه"
+    },
+    "ACTIVITY": "فعالیت",
+    "TODAY": "امروز",
+    "YESTERDAY": "دیروز",
+    "TASK_PROGRESS": "پیشرفت",
+    "COMMENTS": "دیدگاه‌ها",
+    "COMMENT_IMAGE": "تصویر",
+    "DELETE": {},
+    "REMOVE_IMAGE": "حذف تصویر"
+  },
+  "EXPENSE_VIEW": {
+    "EXPENSE": "هزینه",
+    "DETAILS": "جزئیات",
+    "DESCRIPTION": "توضیحات",
+    "AMOUNT": "مبلغ",
+    "TYPE": "نوع",
+    "LINK_COPIED": "پیوند کپی شد",
+    "TAX": "مالیات"
+  },
+  "RECURRING_EXPENSE_VIEW": {
+    "ACTIVE": "فعال"
+  },
+  "PAYMENT_VIEW": {
+    "TODAY": "امروز"
+  },
+  "INCOME_VIEW": {
+    "DETAILS": "جزئیات",
+    "AMOUNT": "مبلغ",
+    "TYPE": "نوع",
+    "BONUS": "پاداش",
+    "CURRENCY": "واحد پول",
+    "LINK_COPIED": "پیوند کپی شد",
+    "TAG_COUNT": "{{ count }} برچسب"
+  },
+  "TASK_VIEW": {
+    "PROJECT": "پروژه",
+    "LINK_COPIED": "پیوند کپی شد",
+    "LINKS": {}
+  },
+  "LANGUAGE_LEVELS": {},
+  "SPRINTS_PAGE": {
+    "SPRINT": "اسپرینت"
+  },
+  "HEADER_TITLE": {},
+  "RECORD_VIEW_PAGE": {},
+  "PAGE_NOT_FOUND": {},
+  "SETTINGS_FEATURES_DESCRIPTION": {
+    "INVOICE": {},
+    "INCOME": {},
+    "EXPENSE": {},
+    "PAYMENT": {},
+    "PROPOSAL": {},
+    "SALES_PIPELINE": {},
+    "TASK_DASHBOARD": {},
+    "JOBS": {},
+    "EMPLOYEES": {},
+    "TIME_ACTIVITY": {},
+    "TIMESHEET": {},
+    "APPOINTMENT_SCHEDULE": {},
+    "CANDIDATE": {},
+    "MANAGE_ORGANIZATION": {},
+    "PRODUCT_INVENTORY": {},
+    "PROJECT": {},
+    "ORGANIZATION_TEAM": {},
+    "ORGANIZATION_DOCUMENT": {},
+    "LEAD_CUSTOMER_CLIENT": {},
+    "GOAL_AND_OBJECTIVE": {},
+    "ALL_REPORT": {},
+    "USERS": {},
+    "ORGANIZATIONS": {},
+    "APPS_INTEGRATIONS": {},
+    "EMAIL_HISTORY": {},
+    "SETTING": {},
+    "ENTITY_IMPORT_EXPORT": {},
+    "CUSTOM_SMTP": {},
+    "ROLES_PERMISSIONS": {},
+    "TIME_TRACKING": {},
+    "ESTIMATE": {},
+    "DASHBOARD": {},
+    "ORDERS": {},
+    "CART": {},
+    "CATALOG": {},
+    "PRICING": {},
+    "TAX": {},
+    "PROMOTIONS": {},
+    "INVENTORY_LEDGER_AND_RESERVATIONS": {},
+    "GRAPHQL": {},
+    "WAREHOUSE_MANAGEMENT": {},
+    "STOCK_VALUATION": {},
+    "FULFILLMENT": {},
+    "RETURNS_CLAIMS_AND_EXCHANGES": {},
+    "SUBSCRIPTIONS_AND_RECURRING_BILLING": {},
+    "PURCHASING": {},
+    "ADMINISTRATION_CONSOLE": {},
+    "ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {},
+    "REPORT_BUILDER": {},
+    "MARKETPLACE": {},
+    "INTEGRATION_HUB": {},
+    "GLOBAL_SEARCH": {},
+    "BUSINESS_DOCUMENTS": {},
+    "ORGANIZATION_STRUCTURE": {},
+    "ADVANCED_ACCESS_CONTROL": {},
+    "MULTI-CURRENCY_PRICING": {},
+    "MULTI-REGION_PRICING": {},
+    "MULTI-LOCATION_ALLOCATION": {},
+    "B2B_CREDIT": {},
+    "ORDER_APPROVALS": {},
+    "GIFT_CARDS": {},
+    "WEBHOOKS": {},
+    "EXTERNAL_SEARCH_ENGINE": {},
+    "SERVE_READS_FROM_THE_SEARCH_INDEX": {},
+    "BACKORDERS": {},
+    "PRICE_TIERS": {},
+    "BULK_API": {},
+    "DATA_EXPORT": {},
+    "TAX_PROVIDER": {},
+    "SUBSCRIPTION_BILLING_RUN": {},
+    "MARKETPLACE_PAYOUTS": {},
+    "SCHEDULED_SELLER_PAYOUTS": {},
+    "ITEM_MASTER": {},
+    "PRICING_RULES": {},
+    "RECORD_ACCESS_RULES": {},
+    "DIRECTORY_SIGN-IN_AND_PROVISIONING": {},
+    "PERSONAL_DATA_REQUESTS_AND_RETENTION": {},
+    "DOCUMENTS": {}
+  },
+  "FOOTER": {
+    "PRIVACY_POLICY": "سیاست حفظ حریم خصوصی",
+    "VERSION": "نسخه",
+    "WEB": "وب"
+  },
+  "NOTES": {
+    "INCOME": {},
+    "INVOICE": {},
+    "EXPENSES": {},
+    "PROPOSALS": {},
+    "POLICY": {},
+    "USER": {},
+    "CANDIDATE": {
+      "EXPERIENCE": {}
+    },
+    "EMPLOYEE": {
+      "EDIT_EMPLOYEE_AWARDS": {},
+      "END_WORK": {}
+    },
+    "ORGANIZATIONS": {
+      "EDIT_ORGANIZATIONS_PROJECTS": {},
+      "EDIT_ORGANIZATIONS_TEAM": {},
+      "EDIT_ORGANIZATIONS_EMPLOYEE_LEVELS": {},
+      "EDIT_ORGANIZATIONS_VENDOR": {},
+      "EDIT_ORGANIZATIONS_EXPENSE_CATEGORIES": {},
+      "EDIT_ORGANIZATIONS_POSITIONS": {},
+      "EDIT_ORGANIZATIONS_DEPARTMENTS": {},
+      "EDIT_ORGANIZATIONS_CLIENTS": {},
+      "EDIT_ORGANIZATIONS_CONTACTS": {},
+      "EDIT_ORGANIZATIONS_EMPLOYMENT_TYPES": {},
+      "EDIT_ORGANIZATIONS_RECURRING_EXPENSES": {},
+      "EDIT_ORGANIZATIONS_AWARDS": {},
+      "EDIT_ORGANIZATIONS_LANGUAGES": {},
+      "EDIT_ORGANIZATION_DOCS": {}
+    },
+    "DANGER_ZONE": {
+      "TITLES": {}
+    },
+    "EVENT_TYPES": {},
+    "AVAILABILITY_SLOTS": {}
+  },
+  "ONBOARDING": {},
+  "VALIDATION": {},
+  "SCHEDULE": {
+    "SELECT_EMPLOYEE": "لطفاً کارمند را از منوی بالا انتخاب کنید."
+  },
+  "PUBLIC_APPOINTMENTS": {
+    "HOST": "میزبان"
+  },
+  "PIPELINE_DEAL_EDIT_PAGE": {},
+  "SMS_GATEWAY_PAGE": {},
+  "FEATURE_PAGE": {},
+  "LEGAL": {
+    "PRIVACY_POLICY": "سیاست حفظ حریم خصوصی",
+    "TERMS_AND_CONDITIONS": "شرایط و ضوابط"
+  },
+  "RESET_PASSWORD_PAGE": {
+    "LABELS": {},
+    "PLACEHOLDERS": {},
+    "VALIDATION": {}
+  },
+  "PAGINATION": {},
+  "WORKSPACE_CREATE": {
+    "ACCOUNT_CREATION": {},
+    "WORKSPACE_SETUP": {},
+    "BUTTONS": {}
+  },
+  "NO_IMAGE": {},
+  "SERVER_DOWN": {},
+  "EMAIL_VERIFICATION": {},
+  "COMMENT_REACTIONS": {}
 }
