@@ -103,8 +103,43 @@ export interface ICreateEmailInvitesInput extends IBasePerTenantAndOrganizationE
 	 * each of those teams with their members' work asks for it; without it the invitees join as members.
 	 */
 	isTeamManager?: boolean;
+	/**
+	 * The text of a file of addresses (one per line, or rows of a CSV file), read on the server beside `emailIds`,
+	 * within {@link INVITE_ADDRESS_FILE_MAX_BYTES} and {@link INVITE_ADDRESS_FILE_MAX_ROWS}.
+	 */
+	addressFile?: string;
+	/** The access profile whose role the invitations grant, in place of naming the role. */
+	accessProfileId?: ID;
+	/** Asks for the result of each address ({@link ICreateEmailInvitesOutput.results}). */
+	reportPerAddress?: boolean;
 	[x: string]: any;
 }
+
+/** What a bulk invitation did with one address it was given. */
+export enum InviteAddressOutcomeEnum {
+	/** An invitation was sent. */
+	SENT = 'SENT',
+	/** A user of the tenant with this address is already a member of the organization, and of every team named. */
+	MEMBER = 'MEMBER',
+	/** Not an email address. */
+	INVALID = 'INVALID',
+	/** An open invitation of the organization already covers the address; it can be resent. */
+	ALREADY_INVITED = 'ALREADY_INVITED'
+}
+
+/** The result of one address of a bulk invitation. */
+export interface IInviteAddressResult {
+	email: string;
+	outcome: InviteAddressOutcomeEnum;
+	/** The invitation sent, or the open invitation that already covers the address. */
+	inviteId?: ID;
+}
+
+/** The most a file of invitation addresses may weigh, in bytes. */
+export const INVITE_ADDRESS_FILE_MAX_BYTES = 256 * 1024;
+
+/** The most addresses a file of invitation addresses may hold. */
+export const INVITE_ADDRESS_FILE_MAX_ROWS = 500;
 
 export interface ICreateOrganizationContactInviteInput extends IBasePerTenantAndOrganizationEntityModel {
 	emailId: string;
@@ -119,6 +154,11 @@ export interface ICreateEmailInvitesOutput {
 	items: IInvite[];
 	total: number;
 	ignored: number;
+	/**
+	 * The result of each address, in the order given. Answered only to a request that sends a file of addresses, an
+	 * access profile or `reportPerAddress`; every other request is answered without it, as it always was.
+	 */
+	results?: IInviteAddressResult[];
 }
 
 export interface IInviteFindInput extends IBasePerTenantAndOrganizationEntityModel {
