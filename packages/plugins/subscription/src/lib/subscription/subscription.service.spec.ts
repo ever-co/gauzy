@@ -8704,6 +8704,36 @@ describe('SubscriptionService — what a billing run does with one subscription,
 		expect(new Date(outcome.periodStart as Date)).toEqual(MAY);
 	});
 
+	it('resumes a subscription whose pause ran out, and neither previews nor bills a period that starts after the run’s instant', async () => {
+		const periodEnd = new Date('2026-04-10T00:00:00.000Z');
+		const fixture = subscriptionFixture({
+			subscriptions: [
+				subscriptionRow(SUBSCRIPTION, {
+					status: SubscriptionStatus.PAUSED,
+					pausedUntil: APRIL,
+					currentPeriodStart: new Date('2026-03-10T00:00:00.000Z'),
+					currentPeriodEnd: periodEnd,
+					nextBillingAt: periodEnd
+				})
+			]
+		});
+
+		expect(await explain(fixture, APRIL)).toMatchObject({
+			decision: SubscriptionBillingRunDecision.SKIP,
+			reason: 'SUBSCRIPTION_NOT_DUE',
+			resumes: true,
+			periodStart: periodEnd,
+			billingDate: periodEnd
+		});
+
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL, dueOnly: true });
+
+		expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.PENDING, replayed: false, periodStart: periodEnd });
+		expect(outcome.billingId).toBeUndefined();
+		expect(fixture.orderCalls).toEqual([]);
+		expect(fixture.subscription(SUBSCRIPTION)).toMatchObject({ status: SubscriptionStatus.ACTIVE });
+	});
+
 	it.each([
 		['cancelled', { status: SubscriptionStatus.CANCELED }, SubscriptionBillingRunDecision.SKIP, 'SUBSCRIPTION_ENDED'],
 		['expired', { status: SubscriptionStatus.EXPIRED }, SubscriptionBillingRunDecision.SKIP, 'SUBSCRIPTION_ENDED'],

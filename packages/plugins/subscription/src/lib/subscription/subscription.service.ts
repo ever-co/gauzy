@@ -2194,6 +2194,19 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			periodEnd: period.end,
 			billingDate: cycleBillingDate(period.start)
 		};
+		const notDue = billingRunRefusalOf({ billingDate: cycle.billingDate }, asOf);
+
+		if (notDue) {
+			// A pause that ran out resumes onto the end of the period already paid for, which may still be ahead: the run
+			// resumes the subscription and leaves that cycle for its date (`billCycle`'s `dueOnly`).
+			return {
+				...cycle,
+				decision: SubscriptionBillingRunDecision.SKIP,
+				reason: notDue.reason,
+				message: notDue.message
+			};
+		}
+
 		const existing = await this.billingService.findByPeriod(subscription.id, period.start);
 
 		if (existing && RAISED_CYCLE_STATUSES.includes(existing.status)) {
