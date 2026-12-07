@@ -105,6 +105,12 @@ export const ALL_SUBSCRIPTION_ENTITIES = [SubscriptionPlan, Subscription, Subscr
 	// Exporting the services is what makes the resolvers resolvable: the resolver host declares them
 	// as its own providers and imports this module, so a service this module keeps to itself is a
 	// service no resolver can inject.
-	exports: [SubscriptionPlanService, SubscriptionService, SubscriptionItemService, SubscriptionBillingService]
+	exports: [
+		SubscriptionPlanService,
+		SubscriptionService,
+		SubscriptionItemService,
+		SubscriptionBillingService,
+		SubscriptionBillingRunService
+	]
 })
 export class SubscriptionModule {}
