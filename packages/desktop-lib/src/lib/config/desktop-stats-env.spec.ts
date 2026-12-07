@@ -1,4 +1,4 @@
-import { applyDesktopStatsEnv, desktopStatsEnv } from './desktop-stats-env';
+import { applyDesktopStatsEnv, DESKTOP_LAUNCH_CONNECT_ENV, desktopStatsEnv } from './desktop-stats-env';
 
 describe('desktopStatsEnv', () => {
 	it('always declares a desktop installation and its release', () => {
@@ -33,7 +33,8 @@ describe('desktopStatsEnv', () => {
 			OTHER: 'x',
 			EVER_INSTALL_SOURCE: 'desktop',
 			GAUZY_APP_VERSION: '1.0.0',
-			EVER_CONNECT_ENABLED: 'true'
+			EVER_CONNECT_ENABLED: 'true',
+			[DESKTOP_LAUNCH_CONNECT_ENV]: ''
 		});
 		// A switch the settings do not mention at all is left as the launch environment set it.
 		const launched: Record<string, string | undefined> = { EVER_STATS_ENABLED: 'false' };
@@ -94,6 +95,54 @@ describe('desktopStatsEnv', () => {
 			applyDesktopStatsEnv(env, { EVER_CONNECT_ENABLED: 'false' }, '1.0.0', launch);
 			applyDesktopStatsEnv(env, {}, '1.0.0', launch);
 			expect(env['EVER_CONNECT_ENABLED']).toBe('true');
+		});
+
+		describe('across relaunches of Gauzy Desktop', () => {
+			// `app.relaunch()` (a restart from the settings) starts the next process with this process's
+			// environment, into which the server's switch was written. `relaunch` returns the next
+			// process's environment and the launch snapshot it takes, as apps/desktop does.
+			const relaunch = (env: Record<string, string | undefined>) => {
+				const next = { ...env };
+				return { env: next, launch: { ...next } };
+			};
+
+			it('goes back to the default when a switch set to false is cleared after a relaunch', () => {
+				const first: Record<string, string | undefined> = {};
+				applyDesktopStatsEnv(first, { EVER_CONNECT_ENABLED: 'false' }, '1.0.0', { ...first });
+				expect(first['EVER_CONNECT_ENABLED']).toBe('false');
+
+				const second = relaunch(first);
+				applyDesktopStatsEnv(second.env, { EVER_CONNECT_ENABLED: '' }, '1.0.0', second.launch);
+				expect(second.env['EVER_CONNECT_ENABLED']).toBe('true');
+
+				const third = relaunch(second.env);
+				applyDesktopStatsEnv(third.env, {}, '1.0.0', third.launch);
+				expect(third.env['EVER_CONNECT_ENABLED']).toBe('true');
+			});
+
+			it("keeps the operator's launch value through relaunches", () => {
+				const first: Record<string, string | undefined> = { EVER_CONNECT_ENABLED: 'false' };
+				applyDesktopStatsEnv(first, { EVER_CONNECT_ENABLED: 'true' }, '1.0.0', { ...first });
+				expect(first['EVER_CONNECT_ENABLED']).toBe('true');
+
+				const second = relaunch(first);
+				applyDesktopStatsEnv(second.env, { EVER_CONNECT_ENABLED: '' }, '1.0.0', second.launch);
+				expect(second.env['EVER_CONNECT_ENABLED']).toBe('false');
+
+				const third = relaunch(second.env);
+				applyDesktopStatsEnv(third.env, { EVER_CONNECT_ENABLED: 'on' }, '1.0.0', third.launch);
+				expect(third.env['EVER_CONNECT_ENABLED']).toBe('true');
+				expect(third.env[DESKTOP_LAUNCH_CONNECT_ENV]).toBe('false');
+			});
+
+			it('stays on by default through relaunches when nothing switches it', () => {
+				const first: Record<string, string | undefined> = {};
+				applyDesktopStatsEnv(first, {}, '1.0.0', { ...first });
+				const second = relaunch(first);
+				applyDesktopStatsEnv(second.env, {}, '1.0.0', second.launch);
+				expect(second.env['EVER_CONNECT_ENABLED']).toBe('true');
+				expect(second.env[DESKTOP_LAUNCH_CONNECT_ENV]).toBe('');
+			});
 		});
 
 		it('leaves the statistics switch alone', () => {
