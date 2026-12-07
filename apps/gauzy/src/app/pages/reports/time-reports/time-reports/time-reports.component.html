@@ -41,16 +41,16 @@
         <nb-card>
           @if (organization) {
             <nb-card-body class="chart">
-              <ngx-line-chart
-                [data]="charts"
+              <ga-time-activity-chart
+                [days]="chartDays"
+                [loading]="loading"
                 [standardWorkHours]="$safeNavigationMigration(organization?.standardWorkHoursPerDay)"
-                [enableAnnotations]="true"
-              ></ngx-line-chart>
+              ></ga-time-activity-chart>
             </nb-card-body>
           }
         </nb-card>
       </div>
-      <ga-daily-grid [filters]="filters"></ga-daily-grid>
+      <ga-daily-grid [filters]="filters" [showDetails]="true" (openDetails)="openDetails($event)"></ga-daily-grid>
     </div>
   </nb-card-body>
 </nb-card>
