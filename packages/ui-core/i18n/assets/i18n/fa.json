@@ -3536,7 +3536,20 @@
       "SELECT_PROJECTS": "پروژه‌ها",
       "SELECT_TASKS": "وظایف",
       "SELECT_EXPENSES": "هزینه‌ها",
-      "SELECT_PRODUCTS": "محصولات"
+      "SELECT_PRODUCTS": "محصولات",
+      "INVOICE_TYPE": "نوع صورتحساب",
+      "ESTIMATE_TYPE": "نوع پیش‌فاکتور",
+      "GENERATE_INVOICE_ITEMS": "ایجاد اقلام صورتحساب",
+      "GENERATE_ESTIMATE_ITEMS": "ایجاد اقلام پیش‌فاکتور",
+      "GENERATE_FOR_UNINVOICED_EXPENSES": "ایجاد برای تمام هزینه‌های صورتحساب‌نشده",
+      "BY_EMPLOYEE_HOURS": "بر اساس ساعات کاری کارمند",
+      "BY_PROJECT_HOURS": "بر اساس ساعات پروژه",
+      "BY_TASK_HOURS": "بر اساس ساعات وظیفه",
+      "BY_PRODUCTS": "بر اساس محصولات",
+      "BY_EXPENSES": "بر اساس هزینه‌ها",
+      "DETAILED_ITEMS": "اقلام با جزئیات",
+      "SELECT_INVOICE_TYPE": "نوع صورتحساب را انتخاب کنید",
+      "SELECT_ESTIMATE_TYPE": "نوع پیش‌فاکتور را انتخاب کنید"
     },
     "INVOICE_ITEM": {
       "TASK": "وظیفه",
@@ -3547,16 +3560,42 @@
       "PROJECT": "پروژه",
       "PRODUCT": "محصول",
       "EXPENSE": "هزینه",
-      "HOURLY_RATE": "نرخ ساعتی"
+      "HOURLY_RATE": "نرخ ساعتی",
+      "ITEM_NUMBER": "شماره قلم",
+      "QUANTITY": "تعداد",
+      "TOTAL_VALUE": "مبلغ کل",
+      "HOURS_WORKED": "ساعات کارکرد",
+      "NO_ITEMS": "لطفاً اقلام صورتحساب را اضافه کنید",
+      "INVALID_ITEM": "قلم صورتحساب نامعتبر است",
+      "EMPLOYEE_VALUE": "انتخاب کارمند الزامی است",
+      "PROJECT_VALUE": "انتخاب پروژه الزامی است",
+      "TASK_VALUE": "انتخاب وظیفه الزامی است",
+      "ITEM": "قلم"
     },
     "SEND": {
-      "SENT": "ارسال‌شده"
+      "SENT": "ارسال‌شده",
+      "CONFIRMATION_INVOICE": "این صورتحساب برای این نشانی ارسال شود؟",
+      "CONFIRMATION_ESTIMATE": "این پیش‌فاکتور برای این نشانی ارسال شود؟",
+      "ALREADY_SENT_INVOICE": "این صورتحساب قبلاً ارسال شده است به",
+      "ALREADY_SENT_ESTIMATE": "این پیش‌فاکتور قبلاً ارسال شده است به",
+      "NOT_LINKED": "مشتری به هیچ سازمانی متصل نیست",
+      "NOT_SENT": "ارسال‌نشده"
     },
     "ESTIMATES": {
       "REJECT": "رد",
       "ACCEPTED": "پذیرفته‌شده",
       "REJECTED": "ردشده",
-      "HEADER": "برآوردها"
+      "HEADER": "برآوردها",
+      "ESTIMATE_NUMBER": "شماره پیش‌فاکتور",
+      "ESTIMATE_DATE": "تاریخ پیش‌فاکتور",
+      "ACCEPT": "پذیرفتن",
+      "ACCEPTED_STATUS": "وضعیت پذیرش",
+      "ESTIMATE_CONVERT": "تبدیل پیش‌فاکتور",
+      "SELECT_ESTIMATE_TO_VIEW_HISTORY": "برای مشاهده تاریخچه، یک پیش‌فاکتور انتخاب کنید",
+      "ESTIMATE_ACCEPTED": "پیش‌فاکتور پذیرفته شد",
+      "ESTIMATE_REJECTED": "پیش‌فاکتور رد شد",
+      "ERROR": "خطایی رخ داد",
+      "CONVERTED_TO_INVOICE": "پیش‌فاکتور به صورتحساب تبدیل شد"
     },
     "PAYMENTS": {
       "PAID": "پرداخت‌شده",
@@ -3566,16 +3605,54 @@
       "OVERDUE": "سررسیدگذشته",
       "SELECT_INVOICE": "فاکتور",
       "PAYMENT": "پرداخت",
-      "ONLINE": "آنلاین"
+      "ONLINE": "آنلاین",
+      "HEADER": "پرداخت‌های صورتحساب",
+      "TOTAL_VALUE": "مبلغ کل صورتحساب",
+      "RECORD_PAYMENT": "ثبت پرداخت",
+      "EDIT_PAYMENT": "ویرایش پرداخت",
+      "DELETE_PAYMENT": "حذف پرداخت",
+      "TOTAL_PAID": "مبلغ پرداخت‌شده",
+      "PAYMENT_DATE": "تاریخ پرداخت",
+      "RECORDED_BY": "ثبت‌کننده",
+      "PAYMENT_ADD": "پرداخت اضافه شد",
+      "PAYMENT_EDIT": "پرداخت ویرایش شد",
+      "PAYMENT_DELETE": "پرداخت حذف شد",
+      "PAYMENT_DOWNLOAD": "رسید پرداخت دانلود شد",
+      "ON_TIME": "به‌موقع",
+      "NO_PAYMENTS_RECORDED": "هیچ پرداختی ثبت نشده است",
+      "LEFT_TO_PAY": "مانده قابل پرداخت",
+      "PAYMENT_METHOD": "روش پرداخت",
+      "PAYMENT_AMOUNT_ADDED": "پرداخت به مبلغ {{ amount }} {{ currency }} اضافه شد",
+      "BANK_TRANSFER": "انتقال بانکی",
+      "CASH": "نقدی",
+      "CHEQUE": "چک",
+      "CREDIT_CARD": "کارت اعتباری",
+      "DEBIT": "بدهکار",
+      "PAYMENTS_FOR_INVOICE": "پرداخت‌های صورتحساب",
+      "RECEIVED_FROM": "دریافت‌شده از",
+      "RECEIVER": "دریافت‌کننده",
+      "SEND_RECEIPT": "رسید برای {{ name }} ارسال شود؟",
+      "CONTACT_GREETING": "سلام {{ name }}،",
+      "RECEIPT_FOR": "این رسید پرداخت صورتحساب شماره {{ invoiceNumber }} به مبلغ {{ amount }} {{ currency }} است.",
+      "BEST_REGARDS": "با احترام، تیم {{ name }}."
     },
     "INTERNAL_NOTE": {
       "ADD_NOTE": "افزودن یادداشت",
-      "NOTE": "یادداشت"
+      "NOTE": "یادداشت",
+      "NOTE_SAVED": "یادداشت داخلی اضافه شد",
+      "ADD_INTERNAL_NOTE": "افزودن یادداشت داخلی",
+      "INTERNAL_NOTE": "یادداشت داخلی"
     },
     "STATUSES": {
       "SENT": "ارسال‌شده",
       "ACCEPTED": "پذیرفته‌شده",
-      "REJECTED": "ردشده"
+      "REJECTED": "ردشده",
+      "DRAFT": "پیش‌نویس",
+      "VIEWED": "مشاهده‌شده",
+      "FULLY_PAID": "تسویه‌شده",
+      "PARTIALLY_PAID": "پرداخت‌شده به‌صورت جزئی",
+      "OVERPAID": "اضافه‌پرداخت",
+      "VOID": "باطل‌شده"
     },
     "ACTION": {
       "DUPLICATE": "تکثیر",
@@ -3590,10 +3667,28 @@
     "DUE_DATE": "تاریخ سررسید",
     "TAX": "مالیات",
     "INVOICES_SELECT_DUE_DATE": "تاریخ سررسید",
-    "VIEW": {},
-    "DOWNLOAD": {},
-    "EMAIL": {},
-    "PUBLIC_LINK": {},
+    "VIEW": {
+      "FROM": "از",
+      "TO": "به"
+    },
+    "DOWNLOAD": {
+      "CONFIRMATION_INVOICE": "این صورتحساب دانلود شود؟",
+      "CONFIRMATION_ESTIMATE": "این پیش‌فاکتور دانلود شود؟",
+      "INVOICE_DOWNLOAD": "صورتحساب دانلود شد",
+      "ESTIMATE_DOWNLOAD": "پیش‌فاکتور دانلود شد",
+      "ERROR": "دانلود ناموفق بود"
+    },
+    "EMAIL": {
+      "EMAIL_INVOICE": "این صورتحساب از طریق ایمیل ارسال شود؟",
+      "EMAIL_ESTIMATE": "این پیش‌فاکتور از طریق ایمیل ارسال شود؟",
+      "EMAIL_SENT": "ایمیل ارسال شد"
+    },
+    "PUBLIC_LINK": {
+      "HEADER": "ایجاد پیوند عمومی",
+      "GENERATE": "پیوندی برای {{ text }} ایجاد کنید تا هر فردی که آن را دارد بتواند مشاهده کند.",
+      "ACCESS": "هر فردی که به این پیوند دسترسی داشته باشد می‌تواند {{ text }} را مشاهده کند.",
+      "COPY_TO_CLIPBOARD_TOOLTIP": "کپی پیوند عمومی در کلیپ‌بورد"
+    },
     "SENDER": "فرستنده",
     "COMMENT_PLACEHOLDER": "دیدگاه خود را بنویسید…",
     "NO_COMMENTS": "هنوز دیدگاهی ثبت نشده است",
@@ -3652,7 +3747,15 @@
     "APPLY_DISCOUNT_AFTER_TAX": "اعمال تخفیف پس از مالیات",
     "SELECT_INVOICE_TO_VIEW_HISTORY": "برای مشاهده تاریخچه، یک فاکتور انتخاب کنید",
     "INVOICE_SENT_TO": "فاکتور به «{{ name }}» ارسال شد",
-    "ESTIMATE_SENT_TO": "پیش‌فاکتور به «{{ name }}» ارسال شد"
+    "ESTIMATE_SENT_TO": "پیش‌فاکتور به «{{ name }}» ارسال شد",
+    "FROM": "از",
+    "TO": "به",
+    "ALREADY_PAID": "قبلاً پرداخت‌شده",
+    "AMOUNT_DUE": "مبلغ قابل پرداخت",
+    "INVOICED_REMAINING_AMOUNT": "مانده مبلغ صورتحساب",
+    "TAX_CALCULATION_TYPE": "روش محاسبه مالیات",
+    "SIMPLE": "ساده",
+    "COMPOSED": "ترکیبی"
   },
   "PAYMENTS_PAGE": {
     "HEADER": "پرداخت‌ها",
