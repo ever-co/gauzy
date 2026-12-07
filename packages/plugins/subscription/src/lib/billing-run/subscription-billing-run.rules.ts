@@ -326,3 +326,35 @@ export const INVOICE_OPEN_HOLD: Readonly<Pick<ISubscriptionBillingRunLine, 'deci
 	reason: 'SUBSCRIPTION_INVOICE_OPEN',
 	message: 'The period is invoiced and waits on its payment, which moves the subscription on.'
 };
+
+/** How long a caller's retry key may be: as long as the platform's `Idempotency-Key` on any other route. */
+const RUN_KEY_LENGTH = { min: 8, max: 255 };
+
+/**
+ * The key a run is started under: the caller's `Idempotency-Key`, trimmed.
+ *
+ * @param value The header as the request carried it.
+ * @returns The key, or undefined when the caller sent none.
+ * @throws BadRequestException `SUBSCRIPTION_BILLING_RUN_KEY_INVALID` when it is too short or too long to be found again.
+ */
+export function billingRunKeyOf(value: unknown): string | undefined {
+	if (typeof value !== 'string') {
+		return undefined;
+	}
+
+	const key = value.trim();
+
+	if (!key) {
+		return undefined;
+	}
+
+	const usable = key.length >= RUN_KEY_LENGTH.min && key.length <= RUN_KEY_LENGTH.max;
+
+	if (!usable) {
+		throw new BadRequestException(
+			`SUBSCRIPTION_BILLING_RUN_KEY_INVALID: an Idempotency-Key is ${RUN_KEY_LENGTH.min} to ${RUN_KEY_LENGTH.max} characters long.`
+		);
+	}
+
+	return key;
+}

@@ -1,0 +1,551 @@
+/**
+ * `@gauzy/core` boots the whole application graph from its barrel. The run reads only the money layer, the request
+ * context and the operation registry from it: the money layer and the registry are the platform's real ones, the
+ * request context is the caller's organization, and the operation runtime is a double below that runs the registered
+ * definition step by step, as the platform's runtime does.
+ */
+jest.mock('@gauzy/core', () => ({
+	Money: jest.requireActual('@gauzy/core/src/lib/money/money').Money,
+	...jest.requireActual('@gauzy/core/src/lib/money/decimal'),
+	OperationRegistry: jest.requireActual('@gauzy/core/src/lib/operation/operation.registry').OperationRegistry,
+	RequestContext: { currentTenantId: jest.fn(), currentOrganizationId: jest.fn() }
+}));
+
+// The services the run calls are doubled below; their modules reach the entity graph, which the barrel above leaves out.
+jest.mock('../subscription/subscription.service', () => ({ SubscriptionService: class SubscriptionService {} }));
+jest.mock('../subscription-billing/subscription-billing.service', () => ({
+	SubscriptionBillingService: class SubscriptionBillingService {}
+}));
+jest.mock('../subscription-billing/repository/type-orm-subscription-billing.repository', () => ({
+	TypeOrmSubscriptionBillingRepository: class TypeOrmSubscriptionBillingRepository {}
+}));
+
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { OperationStatus } from '@gauzy/contracts';
+import { OperationRegistry, RequestContext } from '@gauzy/core';
+import {
+	ISubscriptionBillingOutcome,
+	ISubscriptionBillingRunLine,
+	SUBSCRIPTION_BILLING_RUN_OPERATION,
+	SubscriptionBillingRunDecision,
+	SubscriptionBillingStatus,
+	SubscriptionStatus
+} from '../subscription.types';
+import { SUBSCRIPTION_BILLING_RUN_COMPLETED, SubscriptionBillingRunService } from './subscription-billing-run.service';
+
+const TENANT = '00000000-0000-4000-8000-000000000001';
+const ORG = '00000000-0000-4000-8000-000000000002';
+const CUSTOMER = '00000000-0000-4000-8000-000000000030';
+const PLAN = '00000000-0000-4000-8000-000000000040';
+
+const NOVEMBER_1 = new Date('2026-11-01T00:00:00.000Z');
+const NOVEMBER_26 = new Date('2026-11-26T00:00:00.000Z');
+const DECEMBER_1 = new Date('2026-12-01T00:00:00.000Z');
+const NOW = new Date('2026-11-26T10:00:00.000Z');
+
+type Row = Record<string, any>;
+
+/** One subscription of Acme's organization, due on November 26. */
+const subscriptionRow = (id: string, overrides: Row = {}): Row => ({
+	id,
+	tenantId: TENANT,
+	organizationId: ORG,
+	planId: PLAN,
+	customerId: CUSTOMER,
+	status: SubscriptionStatus.ACTIVE,
+	nextBillingAt: new Date(NOVEMBER_26),
+	createdAt: new Date(NOVEMBER_1),
+	currency: 'USD',
+	...overrides
+});
+
+/**
+ * The operation runtime, reduced to what a run uses: one live operation per aggregate, a key that answers with the
+ * operation it opened, and an execution that runs the registered steps in order, each reading the outputs of the
+ * steps before it, the last step's output becoming the result.
+ */
+function operationRuntime(registry: OperationRegistry) {
+	const operations: Row[] = [];
+	const steps = new Map<string, Row[]>();
+	let sequence = 0;
+
+	const runtime = {
+		operations,
+		start: jest.fn(async (input: Row) => {
+			const byKey = operations.find((operation) => !!input.idempotencyKey && operation.idempotencyKey === input.idempotencyKey);
+
+			if (byKey) {
+				return { operation: byKey, created: false };
+			}
+
+			const live = operations.find(
+				(operation) =>
+					operation.aggregateId === input.aggregateId &&
+					[OperationStatus.PENDING, OperationStatus.RUNNING].includes(operation.status)
+			);
+
+			if (live) {
+				return { operation: live, created: false };
+			}
+
+			registry.require(input.type);
+
+			const operation = {
+				id: `operation-${++sequence}`,
+				type: input.type,
+				status: OperationStatus.PENDING,
+				input: input.input,
+				idempotencyKey: input.idempotencyKey,
+				aggregateType: input.aggregateType,
+				aggregateId: input.aggregateId
+			};
+
+			operations.push(operation);
+
+			return { operation, created: true };
+		}),
+		execute: jest.fn(async (operationId: string, _options?: Row) => {
+			const operation = operations.find((candidate) => candidate.id === operationId) as Row;
+
+			if (operation.status !== OperationStatus.PENDING) {
+				return { operation, executedSteps: [], finished: true };
+			}
+
+			operation.status = OperationStatus.RUNNING;
+
+			const definition = registry.require(operation.type);
+			const outputs: Row = {};
+			const done: Row[] = [];
+
+			for (const step of [...definition.steps].sort((left, right) => left.order - right.order)) {
+				const context = { operationId, stepName: step.name, cancelRequested: async () => false } as never;
+
+				try {
+					const produced = (await step.invoke(JSON.parse(JSON.stringify({ ...operation.input, outputs })), context)) as Row | undefined;
+
+					outputs[step.name] = JSON.parse(JSON.stringify(produced?.output ?? {}));
+					done.push({ name: step.name, output: outputs[step.name] });
+				} catch (error) {
+					operation.status = OperationStatus.COMPENSATED;
+					operation.lastError = (error as Error).message;
+					steps.set(operationId, done);
+
+					return { operation, executedSteps: done.map((row) => row.name), finished: true };
+				}
+			}
+
+			steps.set(operationId, done);
+			operation.status = OperationStatus.COMPLETED;
+			operation.result = { steps: done.map((row) => row.name), output: done[done.length - 1]?.output ?? {} };
+
+			return { operation, executedSteps: done.map((row) => row.name), finished: true };
+		}),
+		findSteps: jest.fn(async (operationId: string) => steps.get(operationId) ?? [])
+	};
+
+	return runtime;
+}
+
+/**
+ * The run over a subscription service double: due subscriptions as `findDueForRun` answers them, named ones as
+ * `findOneScoped` reads them, each cycle billed as `billCycle` answers.
+ */
+function runFixture(
+	options: {
+		subscriptions?: Row[];
+		held?: Row[];
+		bill?: (id: string) => Promise<ISubscriptionBillingOutcome>;
+		explain?: (subscription: Row, asOf: Date) => Promise<ISubscriptionBillingRunLine>;
+	} = {}
+) {
+	const subscriptions = options.subscriptions ?? [subscriptionRow('subscription-1')];
+	const subscriptionService = {
+		findDueForRun: jest.fn(async (asOf: Date) => ({
+			due: subscriptions.filter((row) => new Date(row.nextBillingAt).getTime() <= asOf.getTime()),
+			held: options.held ?? []
+		})),
+		findOneScoped: jest.fn(async (id: string) => {
+			const found = subscriptions.find((row) => row.id === id);
+
+			if (!found) {
+				throw new NotFoundException('The subscription was not found.');
+			}
+
+			return found;
+		}),
+		recoverAbandonedChanges: jest.fn(async () => undefined),
+		billCycle: jest.fn(
+			options.bill ??
+				(async (id: string) => ({
+					subscriptionId: id,
+					billingId: `cycle-of-${id}`,
+					status: SubscriptionBillingStatus.PAID,
+					replayed: false,
+					amount: '120.000000',
+					currency: 'USD'
+				}))
+		),
+		explainCycleAt: jest.fn(
+			options.explain ??
+				(async (subscription: Row) => ({
+					subscriptionId: subscription.id,
+					customerId: subscription.customerId,
+					decision: SubscriptionBillingRunDecision.BILL,
+					planId: PLAN,
+					amount: '120.000000',
+					currency: 'USD'
+				}))
+		)
+	};
+	const billingService = { recordRunOf: jest.fn(async () => true) };
+	const registry = new OperationRegistry();
+	const operations = operationRuntime(registry);
+	const outbox = { append: jest.fn(async (_manager: unknown, _event: Row) => ({})) };
+	const service = new SubscriptionBillingRunService(
+		subscriptionService as never,
+		billingService as never,
+		operations as never,
+		registry,
+		outbox as never,
+		{ manager: {} } as never
+	);
+
+	service.onModuleInit();
+
+	return { service, subscriptionService, billingService, operations, outbox, registry };
+}
+
+/** Lets the run a request started in the background reach its end. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+describe('SubscriptionBillingRunService', () => {
+	beforeEach(() => {
+		(RequestContext.currentTenantId as jest.Mock).mockReturnValue(TENANT);
+		(RequestContext.currentOrganizationId as jest.Mock).mockReturnValue(ORG);
+	});
+
+	afterEach(() => jest.clearAllMocks());
+
+	it('registers the run as SUBSCRIPTION_BILLING_RUN: select, bill, report, in that order', () => {
+		const { registry } = runFixture();
+
+		expect(registry.require(SUBSCRIPTION_BILLING_RUN_OPERATION).steps.map((step) => [step.name, step.order])).toEqual([
+			['select', 1],
+			['bill', 2],
+			['report', 3]
+		]);
+	});
+
+	describe('run to its end', () => {
+		it('bills each due subscription, stamps the cycles it wrote with the run, and answers in the pass’s shape', async () => {
+			const fixture = runFixture({
+				subscriptions: [subscriptionRow('subscription-1'), subscriptionRow('subscription-2')]
+			});
+
+			const outcome = await fixture.service.run({ planId: PLAN }, { now: NOW });
+
+			expect(outcome).toMatchObject({
+				examined: 2,
+				billed: 2,
+				failed: 0,
+				skipped: 0,
+				held: 0,
+				refused: 0,
+				refusals: [],
+				operationId: 'operation-1'
+			});
+			expect(outcome.results.map((result) => result.subscriptionId)).toEqual(['subscription-1', 'subscription-2']);
+			expect(fixture.subscriptionService.findDueForRun).toHaveBeenCalledWith(NOW, 200, {
+				planId: PLAN,
+				customerId: undefined
+			});
+			expect(fixture.subscriptionService.recoverAbandonedChanges).toHaveBeenCalledWith(200);
+			expect(fixture.billingService.recordRunOf.mock.calls).toEqual([
+				['cycle-of-subscription-1', 'operation-1'],
+				['cycle-of-subscription-2', 'operation-1']
+			]);
+			expect(fixture.operations.operations[0]).toMatchObject({
+				type: SUBSCRIPTION_BILLING_RUN_OPERATION,
+				aggregateType: 'organization',
+				aggregateId: ORG,
+				status: OperationStatus.COMPLETED,
+				input: { asOf: NOW.toISOString(), limit: 200, planId: PLAN }
+			});
+		});
+
+		it('goes on past a subscription that cannot be billed, and lists the failure with its reason', async () => {
+			const fixture = runFixture({
+				subscriptions: [
+					subscriptionRow('subscription-1'),
+					subscriptionRow('without-lines'),
+					subscriptionRow('declined'),
+					subscriptionRow('subscription-4')
+				],
+				bill: async (id) => {
+					if (id === 'without-lines') {
+						throw new Error('SUBSCRIPTION_ITEMS_REQUIRED: this subscription has no recurring lines.');
+					}
+
+					if (id === 'declined') {
+						return {
+							subscriptionId: id,
+							billingId: 'cycle-declined',
+							status: SubscriptionBillingStatus.FAILED,
+							replayed: false,
+							errorCode: 'card_declined',
+							message: 'The card was declined.'
+						};
+					}
+
+					return { subscriptionId: id, billingId: `cycle-of-${id}`, status: SubscriptionBillingStatus.PAID, replayed: false };
+				}
+			});
+
+			const outcome = await fixture.service.run({ customerId: CUSTOMER }, { now: NOW });
+
+			expect(fixture.subscriptionService.billCycle).toHaveBeenCalledTimes(4);
+			expect(outcome).toMatchObject({ examined: 4, billed: 2, failed: 2, skipped: 0 });
+			expect(fixture.operations.operations[0].result.output.failures).toEqual([
+				{
+					subscriptionId: 'without-lines',
+					errorCode: 'SUBSCRIPTION_ITEMS_REQUIRED',
+					message: 'SUBSCRIPTION_ITEMS_REQUIRED: this subscription has no recurring lines.'
+				},
+				{
+					subscriptionId: 'declined',
+					billingId: 'cycle-declined',
+					errorCode: 'card_declined',
+					message: 'The card was declined.'
+				}
+			]);
+		});
+
+		it('appends one digest of the run, with its counts and failures', async () => {
+			const fixture = runFixture();
+
+			await fixture.service.run({ planId: PLAN }, { now: NOW });
+
+			expect(fixture.outbox.append).toHaveBeenCalledTimes(1);
+			expect(fixture.outbox.append.mock.calls[0][1]).toMatchObject({
+				name: SUBSCRIPTION_BILLING_RUN_COMPLETED,
+				aggregateType: SUBSCRIPTION_BILLING_RUN_OPERATION,
+				aggregateId: 'operation-1',
+				tenantId: TENANT,
+				organizationId: ORG,
+				data: { operationId: 'operation-1', examined: 1, billed: 1, failed: 0, failures: [] }
+			});
+		});
+
+		it('records no run on a cycle it only replayed', async () => {
+			const fixture = runFixture({
+				bill: async (id) => ({
+					subscriptionId: id,
+					billingId: 'cycle-earlier',
+					status: SubscriptionBillingStatus.PAID,
+					replayed: true
+				})
+			});
+
+			const outcome = await fixture.service.run({ planId: PLAN }, { now: NOW });
+
+			expect(outcome).toMatchObject({ billed: 0, skipped: 1 });
+			expect(fixture.billingService.recordRunOf).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('started in the background', () => {
+		it('answers with the operation at once, and the run reaches its end after the answer', async () => {
+			const fixture = runFixture();
+
+			const operation = await fixture.service.start({ planId: PLAN }, { now: NOW });
+
+			expect(operation).toMatchObject({ id: 'operation-1', type: SUBSCRIPTION_BILLING_RUN_OPERATION });
+			expect(fixture.operations.execute).toHaveBeenCalledWith('operation-1', { leaseMs: 60 * 60 * 1000 });
+
+			await settle();
+
+			expect(fixture.operations.operations[0]).toMatchObject({
+				status: OperationStatus.COMPLETED,
+				result: { output: { examined: 1, billed: 1 } }
+			});
+		});
+
+		it('refuses a second live run of the organization, and answers a repeated key with the run it started', async () => {
+			const fixture = runFixture();
+
+			fixture.operations.execute.mockImplementation(async (operationId: string) => ({
+				operation: fixture.operations.operations.find((operation) => operation.id === operationId),
+				executedSteps: [],
+				finished: false
+			}));
+
+			const first = await fixture.service.start({ planId: PLAN }, { now: NOW, idempotencyKey: 'acme-november' });
+
+			await expect(fixture.service.start({ customerId: CUSTOMER }, { now: NOW })).rejects.toThrow(
+				/^SUBSCRIPTION_BILLING_RUN_IN_PROGRESS:/
+			);
+			await expect(fixture.service.run({ customerId: CUSTOMER }, { now: NOW })).rejects.toBeInstanceOf(ConflictException);
+			expect(await fixture.service.start({ planId: PLAN }, { now: NOW, idempotencyKey: 'acme-november' })).toBe(first);
+			expect(fixture.operations.operations).toHaveLength(1);
+		});
+
+		it('is refused without an organization, before anything is started', async () => {
+			const fixture = runFixture();
+
+			(RequestContext.currentOrganizationId as jest.Mock).mockReturnValue(undefined);
+
+			await expect(fixture.service.start({ planId: PLAN }, { now: NOW })).rejects.toThrow(
+				/^SUBSCRIPTION_BILLING_RUN_ORGANIZATION_REQUIRED:/
+			);
+			expect(fixture.operations.start).not.toHaveBeenCalled();
+		});
+	});
+
+	it.each([
+		['previewed', (service: SubscriptionBillingRunService, asOf: Date) => service.preview({ asOf }, NOW)],
+		['started', (service: SubscriptionBillingRunService, asOf: Date) => service.start({ asOf }, { now: NOW })],
+		['run', (service: SubscriptionBillingRunService, asOf: Date) => service.run({ asOf }, { now: NOW })]
+	])('refuses a future date when %s, starting nothing', async (_case, call) => {
+		const fixture = runFixture();
+		const tomorrow = new Date('2026-11-27T00:00:00.000Z');
+
+		await expect(call(fixture.service, tomorrow)).rejects.toBeInstanceOf(BadRequestException);
+		await expect(call(fixture.service, tomorrow)).rejects.toThrow(/^SUBSCRIPTION_BILLING_RUN_FUTURE_DATE:/);
+		expect(fixture.operations.start).not.toHaveBeenCalled();
+		expect(fixture.subscriptionService.findDueForRun).not.toHaveBeenCalled();
+	});
+
+	describe('named subscriptions (FR-59)', () => {
+		const subscriptions = [
+			subscriptionRow('due-today'),
+			subscriptionRow('starts-in-december', { createdAt: new Date(DECEMBER_1), nextBillingAt: new Date(NOVEMBER_26) }),
+			subscriptionRow('due-in-december', { nextBillingAt: new Date(DECEMBER_1) }),
+			subscriptionRow('another-plan', { planId: '00000000-0000-4000-8000-000000000041' })
+		];
+
+		it('bills exactly the named ones that are due, refusing a future start, a later billing date and the rest by name', async () => {
+			const fixture = runFixture({ subscriptions });
+			const unknown = '00000000-0000-4000-8000-000000000999';
+
+			const outcome = await fixture.service.run(
+				{
+					asOf: NOVEMBER_26,
+					planId: PLAN,
+					subscriptionIds: ['due-today', 'starts-in-december', 'due-in-december', 'another-plan', unknown]
+				},
+				{ now: NOW }
+			);
+
+			expect(fixture.subscriptionService.findDueForRun).not.toHaveBeenCalled();
+			expect(fixture.subscriptionService.recoverAbandonedChanges).not.toHaveBeenCalled();
+			expect(fixture.subscriptionService.billCycle.mock.calls).toEqual([['due-today', { asOf: NOVEMBER_26 }]]);
+			expect(outcome).toMatchObject({ examined: 5, billed: 1, refused: 4 });
+			expect(outcome.refusals?.map((line) => [line.subscriptionId, line.reason])).toEqual([
+				['another-plan', 'SUBSCRIPTION_NOT_SELECTED'],
+				[unknown, 'SUBSCRIPTION_NOT_FOUND'],
+				['starts-in-december', 'SUBSCRIPTION_NOT_STARTED'],
+				['due-in-december', 'SUBSCRIPTION_NOT_DUE']
+			]);
+			expect(outcome.refusals?.[3]).toMatchObject({ decision: SubscriptionBillingRunDecision.REFUSE, billingDate: DECEMBER_1.toISOString() });
+		});
+
+		it('takes the single subscription the route has always taken together with the list', async () => {
+			const fixture = runFixture({ subscriptions });
+
+			await fixture.service.run({ subscriptionId: 'due-today', subscriptionIds: ['due-today'] }, { now: NOW });
+
+			expect(fixture.subscriptionService.billCycle).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe('preview', () => {
+		it('lists what each subscription would be billed, the held and the refused ones, and the totals, writing nothing', async () => {
+			const fixture = runFixture({
+				subscriptions: [
+					subscriptionRow('on-a-scheduled-plan'),
+					subscriptionRow('paused-until-today', { status: SubscriptionStatus.PAUSED, pausedUntil: new Date(NOVEMBER_26) })
+				],
+				held: [subscriptionRow('invoice-open')],
+				explain: async (subscription) => {
+					if (subscription.id === 'on-a-scheduled-plan') {
+						return {
+							subscriptionId: subscription.id,
+							decision: SubscriptionBillingRunDecision.BILL,
+							planId: 'plan-2',
+							planChange: { planId: 'plan-2', applies: true },
+							amount: '540.000000',
+							currency: 'USD'
+						};
+					}
+
+					return {
+						subscriptionId: subscription.id,
+						decision: SubscriptionBillingRunDecision.BILL,
+						resumes: true,
+						planId: PLAN,
+						amount: '120.000000',
+						currency: 'USD'
+					};
+				}
+			});
+
+			const preview = await fixture.service.preview({ planId: PLAN }, NOW);
+
+			expect(preview).toEqual({
+				preview: true,
+				asOf: NOW,
+				examined: 3,
+				totals: [{ currency: 'USD', amount: '660.000000', cycles: 2 }],
+				lines: [
+					expect.objectContaining({ subscriptionId: 'on-a-scheduled-plan', planChange: { planId: 'plan-2', applies: true } }),
+					expect.objectContaining({ subscriptionId: 'paused-until-today', resumes: true }),
+					expect.objectContaining({
+						subscriptionId: 'invoice-open',
+						decision: SubscriptionBillingRunDecision.HOLD,
+						reason: 'SUBSCRIPTION_INVOICE_OPEN'
+					})
+				]
+			});
+			expect(fixture.operations.start).not.toHaveBeenCalled();
+			expect(fixture.subscriptionService.billCycle).not.toHaveBeenCalled();
+			expect(fixture.subscriptionService.recoverAbandonedChanges).not.toHaveBeenCalled();
+			expect(fixture.billingService.recordRunOf).not.toHaveBeenCalled();
+			expect(fixture.outbox.append).not.toHaveBeenCalled();
+		});
+
+		it('previews the subscriptions a run named, then the run bills exactly those, and nothing that fell due in between', async () => {
+			const subscriptions = [subscriptionRow('subscription-1'), subscriptionRow('subscription-2')];
+			const fixture = runFixture({ subscriptions });
+
+			const preview = await fixture.service.preview({}, NOW);
+			const listed = preview.lines.map((line) => line.subscriptionId);
+
+			subscriptions.push(subscriptionRow('fell-due-meanwhile'));
+
+			const outcome = await fixture.service.run({ subscriptionIds: listed }, { now: NOW });
+
+			expect(listed).toEqual(['subscription-1', 'subscription-2']);
+			expect(outcome.results.map((result) => result.subscriptionId)).toEqual(listed);
+		});
+
+		it('fails the line of a subscription whose cycle cannot be read, and previews the others', async () => {
+			const fixture = runFixture({
+				subscriptions: [subscriptionRow('subscription-1'), subscriptionRow('plan-gone')],
+				explain: async (subscription) => {
+					if (subscription.id === 'plan-gone') {
+						throw new NotFoundException('The plan was not found.');
+					}
+
+					return { subscriptionId: subscription.id, decision: SubscriptionBillingRunDecision.BILL, amount: '120', currency: 'USD' };
+				}
+			});
+
+			const preview = await fixture.service.preview({}, NOW);
+
+			expect(preview.lines.map((line) => [line.subscriptionId, line.decision, line.reason])).toEqual([
+				['subscription-1', SubscriptionBillingRunDecision.BILL, undefined],
+				['plan-gone', SubscriptionBillingRunDecision.FAIL, 'SUBSCRIPTION_BILL_FAILED']
+			]);
+		});
+	});
+});

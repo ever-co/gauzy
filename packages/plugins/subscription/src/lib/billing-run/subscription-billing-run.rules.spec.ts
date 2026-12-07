@@ -11,6 +11,7 @@ import { BadRequestException } from '@nestjs/common';
 import { SubscriptionBillingRunDecision, SubscriptionBillingStatus, SubscriptionStatus } from '../subscription.types';
 import {
 	billingRunInstantOf,
+	billingRunKeyOf,
 	billingRunLimitOf,
 	billingRunRefusalOf,
 	billingRunResultOf,
@@ -250,5 +251,20 @@ describe('billingRunResultOf', () => {
 			],
 			refusals: [refused]
 		});
+	});
+});
+
+describe('billingRunKeyOf', () => {
+	it('takes the caller’s key trimmed, and none when the caller sent none', () => {
+		expect(billingRunKeyOf('  acme-november-run  ')).toBe('acme-november-run');
+		expect(billingRunKeyOf(undefined)).toBeUndefined();
+		expect(billingRunKeyOf('   ')).toBeUndefined();
+		expect(billingRunKeyOf(['acme-november-run', 'again'])).toBeUndefined();
+	});
+
+	it('refuses a key too short or too long to be found again', () => {
+		expect(() => billingRunKeyOf('short')).toThrow(/^SUBSCRIPTION_BILLING_RUN_KEY_INVALID:/);
+		expect(() => billingRunKeyOf('k'.repeat(256))).toThrow(BadRequestException);
+		expect(billingRunKeyOf('k'.repeat(255))).toHaveLength(255);
 	});
 });
