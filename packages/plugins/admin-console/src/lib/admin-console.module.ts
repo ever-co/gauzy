@@ -8,6 +8,7 @@ import { AdminInvitationsModule } from './invitations/admin-invitations.module';
 import { ADMIN_JOB_ENTITIES, AdminJobsDataModule } from './jobs/admin-jobs-data.module';
 import { AdminJobsController } from './jobs/admin-jobs.controller';
 import { AdminJobsService } from './jobs/admin-jobs.service';
+import { AdminMembersModule } from './members/admin-members.module';
 import { AdminSettingsModule } from './settings-hub/admin-settings.module';
 import { AdminUsersModule } from './users/admin-users.module';
 import { AdminPluginsController } from './workers/admin-plugins.controller';
@@ -31,7 +32,7 @@ export const ADMIN_CONSOLE_ENTITIES = [...ADMIN_JOB_ENTITIES, ...ADMIN_WORKER_EN
  * settings hub, deployment switches and installation settings routes. `AdminUsersModule` declares no route: it
  * answers the sign-in facts the core user list routes add when asked, and only for a tenant with the feature on.
  * `AdminInvitationsModule` declares no route either: it reminds and expires the pending invitations of organizations
- * with the feature on, once an hour.
+ * with the feature on, once an hour. `AdminMembersModule` adds an existing user of the tenant to an organization.
  */
 @Module({
 	imports: [
@@ -44,7 +45,8 @@ export const ADMIN_CONSOLE_ENTITIES = [...ADMIN_JOB_ENTITIES, ...ADMIN_WORKER_EN
 		TenantSettingModule,
 		AdminSettingsModule,
 		AdminUsersModule,
-		AdminInvitationsModule
+		AdminInvitationsModule,
+		AdminMembersModule
 	],
 	controllers: [AdminJobsController, AdminDeadLettersController, AdminWorkersController, AdminPluginsController],
 	providers: [
