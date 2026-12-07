@@ -212,17 +212,30 @@ describe('findReservedQueryKey', () => {
 
 describe('findReservedFormKey', () => {
 	it('finds a reserved field name of a form body, __proto__ included, with the name as its path', () => {
-		expect(findReservedFormKey('name=Acme&metadata[__proto__][isAdmin]=true')).toEqual({
+		expect(findReservedFormKey(Buffer.from('name=Acme&metadata[__proto__][isAdmin]=true'))).toEqual({
 			key: '__proto__',
 			path: 'metadata[__proto__][isAdmin]'
 		});
-		expect(findReservedFormKey('name=Acme&metadata[color]=blue')).toBeNull();
+		expect(findReservedFormKey(Buffer.from('name=Acme&metadata[color]=blue'))).toBeNull();
 	});
 
 	it('reads the 32 groups the form parser reads, past the five of the query parser', () => {
 		const name = 'a[1][2][3][4][5][toString]=1';
 
-		expect(findReservedFormKey(name)?.key).toBe('toString');
+		expect(findReservedFormKey(Buffer.from(name))?.key).toBe('toString');
 		expect(findReservedQueryKey(name)).toBeNull();
+	});
+
+	it('decodes names in the charset the form parser read the form with', () => {
+		const form = Buffer.from('caf%E9[%5F%5Fproto%5F%5F]=1');
+
+		expect(findReservedFormKey(form, 'iso-8859-1')).toEqual({ key: '__proto__', path: 'café[__proto__]' });
+		expect(findReservedFormKey(form, 'utf-8')).toBeNull();
+	});
+
+	it('skips a leading byte order mark of a UTF-8 form, as the form parser does', () => {
+		const form = Buffer.from('﻿__proto__[isAdmin]=true&name=Acme');
+
+		expect(findReservedFormKey(form, 'utf-8')).toEqual({ key: '__proto__', path: '__proto__[isAdmin]' });
 	});
 });

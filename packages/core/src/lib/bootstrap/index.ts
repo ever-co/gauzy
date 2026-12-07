@@ -182,9 +182,17 @@ export async function bootstrap(pluginConfig?: Partial<ApplicationPluginConfig>)
 	// body the same way Node does — i.e. not with a real mail provider.
 	//
 	// Cost is one Buffer reference per request; the buffer already exists, so nothing is copied.
-	const captureRawBody = (request: IncomingMessage & { rawBody?: Buffer }, _response: unknown, buffer: Buffer) => {
+	// The charset the parser read the bytes with goes beside them, so the reserved key check reads a form's field
+	// names as the parser read them.
+	const captureRawBody = (
+		request: IncomingMessage & { rawBody?: Buffer; rawBodyCharset?: string },
+		_response: unknown,
+		buffer: Buffer,
+		charset?: string
+	) => {
 		if (buffer?.length) {
 			request.rawBody = buffer;
+			request.rawBodyCharset = charset;
 		}
 	};
 	// 50 MB for every route, and a ceiling of its own for the GraphQL endpoint, whose body is parsed and validated

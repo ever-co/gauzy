@@ -192,9 +192,29 @@ const QUERY_KEY_DEPTH = 5;
 /** How many bracket groups of a form field's name the form parser reads as keys; it refuses a deeper name. */
 const FORM_KEY_DEPTH = 32;
 
-/** A name read as the parser reads it: `+` is a space, and text that does not decode stays as sent. */
-function decodeParameterText(text: string): string {
+/** The query parser's charset, and the form parser's unless the form names Latin-1, the only other one it reads. */
+const UTF8 = 'utf-8';
+const LATIN1 = 'iso-8859-1';
+
+const PERCENT_ESCAPE = /%[0-9a-f]{2}/gi;
+
+const BYTE_ORDER_MARK = '﻿';
+
+/** The character a `%XX` escape stands for in Latin-1, where each byte is one character. */
+function latin1CharacterOf(escape: string): string {
+	const byte = Number.parseInt(escape.slice(1), 16);
+	return String.fromCharCode(byte);
+}
+
+/**
+ * A name read as the parser reads it in its charset: `+` is a space, each `%XX` is one character in Latin-1, and in
+ * UTF-8 text that does not decode stays as sent.
+ */
+function decodeParameterText(text: string, charset: string): string {
 	const spaced = text.replace(/\+/g, ' ');
+	if (charset === LATIN1) {
+		return spaced.replace(PERCENT_ESCAPE, latin1CharacterOf);
+	}
 	try {
 		return decodeURIComponent(spaced);
 	} catch {
@@ -263,12 +283,12 @@ function keysOfParameterName(name: string, depth: number): string[] {
 }
 
 /** The first reserved key the parser would make of the names of these parameters, with the name as its path. */
-function findReservedParameterKey(rawParameters: string, depth: number): ReservedDataKey | null {
+function findReservedParameterKey(rawParameters: string, depth: number, charset: string): ReservedDataKey | null {
 	const plain = withPlainBrackets(rawParameters);
 	const parameters = plain.split('&', PARAMETER_LIMIT);
 	for (const parameter of parameters) {
 		const nameEnd = nameEndOf(parameter);
-		const name = decodeParameterText(parameter.slice(0, nameEnd));
+		const name = decodeParameterText(parameter.slice(0, nameEnd), charset);
 		const keys = keysOfParameterName(name, depth);
 		const key = keys.find(isReservedDataKey);
 		if (key !== undefined) {
@@ -287,16 +307,31 @@ function findReservedParameterKey(rawParameters: string, depth: number): Reserve
  * @returns The key, with the parameter's name as its path (`metadata[toString]`), or `null` when the query holds none.
  */
 export function findReservedQueryKey(rawQuery: string): ReservedDataKey | null {
-	return findReservedParameterKey(rawQuery, QUERY_KEY_DEPTH);
+	return findReservedParameterKey(rawQuery, QUERY_KEY_DEPTH, UTF8);
+}
+
+/** The text of a form as the form parser reads it: Latin-1 byte for byte, or UTF-8 without a leading byte order mark. */
+function formTextOf(rawForm: Buffer, charset: string): string {
+	if (charset === LATIN1) {
+		return rawForm.toString('latin1');
+	}
+	const text = rawForm.toString('utf8');
+	if (text.startsWith(BYTE_ORDER_MARK)) {
+		return text.slice(BYTE_ORDER_MARK.length);
+	}
+	return text;
 }
 
 /**
  * The first reserved key of a form body as sent, in the name of any of its fields, read for the same reason as a query
- * string: the form parser drops a `__proto__` key without a word.
+ * string: the form parser drops a `__proto__` key without a word. The bytes are read in the charset the parser read
+ * them with, so `caf%E9[%5F%5Fproto%5F%5F]` is found in a Latin-1 form, where the parser reads `café[__proto__]`.
  *
  * @param rawForm The form body as sent (`application/x-www-form-urlencoded`).
+ * @param charset The charset the form parser read it with: `utf-8`, its default, or `iso-8859-1`.
  * @returns The key, with the field's name as its path (`metadata[__proto__]`), or `null` when the form holds none.
  */
-export function findReservedFormKey(rawForm: string): ReservedDataKey | null {
-	return findReservedParameterKey(rawForm, FORM_KEY_DEPTH);
+export function findReservedFormKey(rawForm: Buffer, charset = UTF8): ReservedDataKey | null {
+	const text = formTextOf(rawForm, charset);
+	return findReservedParameterKey(text, FORM_KEY_DEPTH, charset);
 }

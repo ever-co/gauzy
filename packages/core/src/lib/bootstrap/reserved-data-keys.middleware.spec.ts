@@ -12,10 +12,16 @@ import { RESERVED_KEY_CHECK_EXEMPT_ROUTES, refuseReservedDataKeys } from './rese
 /** A browser origin the application allows. */
 const ALLOWED_ORIGIN = 'https://app.example.com';
 
-/** Keeps the body bytes as sent, as bootstrap keeps them. */
-function keepRawBody(incoming: IncomingMessage & { rawBody?: Buffer }, _response: unknown, buffer: Buffer): void {
+/** Keeps the body bytes as sent, with the charset the parser read them with, as bootstrap keeps them. */
+function keepRawBody(
+	incoming: IncomingMessage & { rawBody?: Buffer; rawBodyCharset?: string },
+	_response: unknown,
+	buffer: Buffer,
+	charset?: string
+): void {
 	if (buffer.length) {
 		incoming.rawBody = buffer;
+		incoming.rawBodyCharset = charset;
 	}
 }
 
@@ -171,6 +177,16 @@ describe('refuseReservedDataKeys', () => {
 			path: 'metadata[__proto__][isAdmin]',
 			location: 'body'
 		});
+	});
+
+	it('reads the field names of a Latin-1 form in Latin-1, as the form parser does', async () => {
+		const response = await request(app.getHttpServer())
+			.post('/api/notes')
+			.set('Content-Type', 'application/x-www-form-urlencoded; charset=iso-8859-1')
+			.send('caf%E9[%5F%5Fproto%5F%5F]=1')
+			.expect(400);
+
+		expect(response.body.details).toEqual({ key: '__proto__', path: 'café[__proto__]', location: 'body' });
 	});
 
 	it('passes an ordinary form body to the route unchanged', async () => {

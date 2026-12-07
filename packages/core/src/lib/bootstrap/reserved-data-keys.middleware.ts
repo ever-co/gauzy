@@ -6,8 +6,8 @@ import { findReservedDataKey, findReservedFormKey, findReservedQueryKey, Reserve
 /** Where in the request a reserved key was found. */
 export type ReservedDataKeyLocation = 'body' | 'query';
 
-/** A request whose body bytes bootstrap kept as sent. */
-type RequestWithRawBody = Request & { rawBody?: Buffer };
+/** A request whose body bytes bootstrap kept as sent, with the charset the body parser read them with. */
+type RequestWithRawBody = Request & { rawBody?: Buffer; rawBodyCharset?: string };
 
 /**
  * Routes the check leaves alone, `*` standing for any one path segment; a route covers every path below it.
@@ -68,13 +68,13 @@ function rawQueryOf(url: string): string {
 	return url.slice(queryStart + 1);
 }
 
-/** A form body as sent, or `''` when the request carries none. */
-function rawFormOf(request: RequestWithRawBody): string {
+/** The first reserved field name of a form body as sent, or `null` when the request carries no form or none. */
+function reservedFormKeyOf(request: RequestWithRawBody): ReservedDataKey | null {
 	const isForm = Boolean(request.is('application/x-www-form-urlencoded'));
 	if (!isForm || !request.rawBody) {
-		return '';
+		return null;
 	}
-	return request.rawBody.toString('utf8');
+	return findReservedFormKey(request.rawBody, request.rawBodyCharset);
 }
 
 /** The refusal for the first reserved key of the body, else of the query string, or `null` when neither holds one. */
@@ -83,7 +83,7 @@ function refusalFor(request: RequestWithRawBody): ApiException | null {
 	if (inBody) {
 		return reservedKeyRefusal(inBody, 'body');
 	}
-	const inForm = findReservedFormKey(rawFormOf(request));
+	const inForm = reservedFormKeyOf(request);
 	if (inForm) {
 		return reservedKeyRefusal(inForm, 'body');
 	}
