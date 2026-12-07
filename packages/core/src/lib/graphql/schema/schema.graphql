@@ -4977,6 +4977,11 @@ type Query {
   """
   upcomingSubscriptionBilling(id: ID!): UpcomingSubscriptionBilling
 
+  """
+  What a billing run would do to each subscription it takes, and the amount per currency, written nowhere.
+  """
+  subscriptionBillingRunPreview(input: RunSubscriptionBillingInput): SubscriptionBillingRunPreview!
+
   """The recurring lines of a subscription."""
   subscriptionItems(filter: SubscriptionItemFilter, page: PageInput, withDeleted: Boolean): SubscriptionItemConnection!
 
@@ -55657,6 +55662,19 @@ input RunSubscriptionBillingInput {
   subscriptionId: ID
   limit: Int
   asOf: DateTime
+
+  """
+  Bill exactly these subscriptions, at most 200, for example the ones a preview listed. Records the run as an operation.
+  """
+  subscriptionIds: [ID!]
+
+  """Bill only subscriptions on this plan. Records the run as an operation."""
+  planId: ID
+
+  """
+  Bill only subscriptions of this customer. Records the run as an operation.
+  """
+  customerId: ID
 }
 
 """One recurring line as it is added."""
@@ -55820,7 +55838,100 @@ type SubscriptionBillingRunPayload {
   failed: Int!
   skipped: Int!
   results: [SubscriptionBillingOutcomePayload!]!
+
+  """
+  The operation a run narrowed to a list, a plan or a customer is recorded as; null for the pass.
+  """
+  operationId: ID
+
+  """
+  How many subscriptions a recorded run held for a later run: a pause, a retry date, an open invoice.
+  """
+  held: Int
+
+  """How many subscriptions a recorded run refused."""
+  refused: Int
+
+  """Each subscription a recorded run refused, with the reason."""
+  refusals: [SubscriptionBillingRunLine!]
   userErrors: [UserError!]!
+}
+
+"""What a billing run does with one subscription."""
+enum SubscriptionBillingRunDecision {
+  BILL
+  CANCEL
+  EXPIRE
+  HOLD
+  SKIP
+  REFUSE
+  FAIL
+}
+
+"""
+A plan change scheduled for the period a cycle opens, which the cycle settles before it bills.
+"""
+type SubscriptionBillingRunPlanChange {
+  """The plan the change moves to; null for a change of lines alone."""
+  planId: ID
+
+  """
+  False when the cycle refuses the change and bills the plan the subscription is on.
+  """
+  applies: Boolean!
+  refusal: String
+}
+
+"""One subscription in a billing run or a preview of it."""
+type SubscriptionBillingRunLine {
+  subscriptionId: ID!
+  customerId: ID
+  decision: SubscriptionBillingRunDecision!
+
+  """A stable code for a decision other than BILL."""
+  reason: String
+  message: String
+
+  """
+  The plan the cycle bills: the scheduled plan when a change scheduled for the period applies first.
+  """
+  planId: ID
+  planChange: SubscriptionBillingRunPlanChange
+
+  """
+  True when the cycle first resumes a subscription whose pause has run out.
+  """
+  resumes: Boolean
+  amount: Decimal
+  currency: String
+  periodStart: DateTime
+  periodEnd: DateTime
+
+  """
+  The day the cycle is due: the period start, or the day a later run bills it.
+  """
+  billingDate: DateTime
+}
+
+"""The amount a billing run bills in one currency."""
+type SubscriptionBillingRunTotal {
+  currency: String!
+  amount: Decimal!
+
+  """How many cycles make it up."""
+  cycles: Int!
+}
+
+"""
+A billing run previewed: what it would do to each subscription it takes, written nowhere.
+"""
+type SubscriptionBillingRunPreview {
+  asOf: DateTime!
+
+  """How many subscriptions the run would take."""
+  examined: Int!
+  totals: [SubscriptionBillingRunTotal!]!
+  lines: [SubscriptionBillingRunLine!]!
 }
 
 """Where a purchase order is in its lifecycle."""
