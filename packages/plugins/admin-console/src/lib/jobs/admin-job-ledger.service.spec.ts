@@ -117,6 +117,30 @@ describe('AdminJobLedgerService', () => {
 		});
 	});
 
+	describe('listFailedAttemptsSince', () => {
+		const attempts = () =>
+			ledgerOver(
+				run({ id: 'before', startedAt: minutesAgo(30), status: FAILED }),
+				run({ id: 'read', startedAt: minutesAgo(20), status: FAILED }),
+				run({ id: 'retry', startedAt: minutesAgo(20), status: FAILED, trigger: RETRY, attemptCount: 2 }),
+				run({ id: 'succeeded', startedAt: minutesAgo(10), status: SUCCEEDED }),
+				run({ id: 'other-job', startedAt: minutesAgo(5), status: FAILED, jobId: OTHER_JOB }),
+				run({ id: 'latest', startedAt: minutesAgo(1), status: FAILED })
+			);
+
+		it("reads the job's failed attempts that started since the instant, oldest first, past those already read", async () => {
+			const read = await attempts().service.listFailedAttemptsSince(JOB, minutesAgo(20), 10, ['read']);
+
+			expect(read.map((attempt) => attempt.id)).toEqual(['retry', 'latest']);
+		});
+
+		it('reads at most the number of attempts asked for, the oldest ones', async () => {
+			const read = await attempts().service.listFailedAttemptsSince(JOB, minutesAgo(60), 2);
+
+			expect(read.map((attempt) => attempt.id)).toEqual(['before', 'read']);
+		});
+	});
+
 	describe('history reads', () => {
 		const history = () =>
 			ledgerOver(

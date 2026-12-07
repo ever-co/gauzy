@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { JobExecutionStatus } from '@gauzy/contracts';
 import { AdminDeadLetterStoreService } from '../dead-letters/admin-dead-letter-store.service';
 import { IAdminErrorOccurrenceDraft } from '../errors/admin-errors.types';
 import { ErrorOccurrenceSink } from '../errors/error-occurrence.sink';
@@ -7,8 +6,8 @@ import { deadLetterDraftOf, failedRunDraftOf } from '../errors/failure-occurrenc
 import { AdminJobLedgerService } from '../jobs/admin-job-ledger.service';
 import { messageOf } from './repeating-pass';
 
-/** How many of a job's latest attempts are read once its run is over: the run and its retries. */
-export const FAILED_ATTEMPTS_READ = 10;
+/** How many of a job's failed attempts a pass reads at most: a job with more stays noted for the next pass. */
+export const FAILED_ATTEMPTS_PER_PASS = 100;
 
 /** How many dead letters a pass reads at most. */
 export const DEAD_LETTERS_PER_PASS = 100;
@@ -69,9 +68,9 @@ function oldestFirst<T>(left: ITimedFailure<T>, right: ITimedFailure<T>): number
  * once the job's run is over, and each dead letter filed. The occurrence of each takes the row's own id, so a failure
  * read by two worker nodes, or twice by one, is written once.
  *
- * Each source has its own mark, and only what failed past it is read: a job's attempts that failed after this process
- * started, and the dead letters filed from the day before it started. What it hands in waits in the sink's buffer for
- * the next flush.
+ * Each source has its own mark, and only what failed past it is read, in pages: a job's failed attempts that started
+ * after this process started, and the dead letters filed from the day before it started. What it hands in waits in the
+ * sink's buffer for the next flush.
  */
 @Injectable()
 export class AdminFailureImporter {
@@ -103,26 +102,35 @@ export class AdminFailureImporter {
 
 	private async importFailedRuns(): Promise<void> {
 		for (const jobId of [...this.jobsOver]) {
+			let readToTheEnd: boolean;
 			try {
-				await this.importFailedRunsOf(jobId);
+				readToTheEnd = await this.importFailedRunsOf(jobId);
 			} catch (error) {
 				throw new Error(`the failed runs of "${jobId}" were not read: ${messageOf(error)}`, { cause: error });
 			}
-			this.jobsOver.delete(jobId);
+			if (readToTheEnd) {
+				this.jobsOver.delete(jobId);
+			}
 		}
 	}
 
-	private async importFailedRunsOf(jobId: string): Promise<void> {
-		const attempts = await this.ledger.listRecentAttempts(jobId, FAILED_ATTEMPTS_READ);
+	/** @returns Whether every failed attempt past the job's mark was read: a full page leaves more to read. */
+	private async importFailedRunsOf(jobId: string): Promise<boolean> {
+		const handed = this.runsHandedOf(jobId);
+		const attempts = await this.ledger.listFailedAttemptsSince(
+			jobId,
+			handed.since(),
+			FAILED_ATTEMPTS_PER_PASS,
+			handed.passed()
+		);
 		const release = this.sink.currentRelease();
-		const failed = attempts
-			.filter((run) => run.status === JobExecutionStatus.FAILED)
-			.map((run) => ({
-				row: run,
-				id: String(run.id),
-				time: new Date(run.finishedAt ?? run.startedAt).getTime()
-			}));
-		this.handIn(failed, this.runsHandedOf(jobId), (run) => failedRunDraftOf(run, release));
+		const failed = attempts.map((run) => ({
+			row: run,
+			id: String(run.id),
+			time: new Date(run.startedAt).getTime()
+		}));
+		this.handIn(failed, handed, (run) => failedRunDraftOf(run, release));
+		return attempts.length < FAILED_ATTEMPTS_PER_PASS;
 	}
 
 	private async importDeadLetters(): Promise<void> {

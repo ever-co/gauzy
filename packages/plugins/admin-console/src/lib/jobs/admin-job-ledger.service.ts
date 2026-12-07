@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { FindOptionsOrder, FindOptionsWhere, In, MoreThanOrEqual } from 'typeorm';
-import { IJobExecution, IPagination, JobExecutionStatus, JobTrigger } from '@gauzy/contracts';
+import { FindOptionsOrder, FindOptionsWhere, In, MoreThanOrEqual, Not } from 'typeorm';
+import { ID, IJobExecution, IPagination, JobExecutionStatus, JobTrigger } from '@gauzy/contracts';
 import {
 	CrudService,
 	JobExecution,
@@ -14,6 +14,7 @@ import { ATTEMPT_STATUSES, failedRunsOf, FINISHED_STATUSES, FIRST_ATTEMPT_TRIGGE
 
 const NEWEST_FIRST = { startedAt: 'DESC' } as FindOptionsOrder<JobExecution>;
 const OLDEST_FIRST = { startedAt: 'ASC' } as FindOptionsOrder<JobExecution>;
+const OLDEST_FIRST_BY_ID = { startedAt: 'ASC', id: 'ASC' } as FindOptionsOrder<JobExecution>;
 
 /** How long an attempt with no end recorded counts as a run in flight. */
 export const LIVE_RUN_BOUND_MS = 24 * 60 * 60 * 1000;
@@ -116,6 +117,32 @@ export class AdminJobLedgerService extends CrudService<JobExecution> {
 			order: NEWEST_FIRST,
 			take: limit
 		});
+	}
+
+	/**
+	 * The job's failed attempts that started at or after the instant, oldest first, through the job and start index.
+	 *
+	 * @param jobId The job.
+	 * @param since The earliest start read.
+	 * @param limit How many attempts to read.
+	 * @param passedIds Attempts to leave out: those already read, so that a page of attempts that all started at one
+	 * instant is followed by the next ones.
+	 */
+	async listFailedAttemptsSince(
+		jobId: string,
+		since: Date,
+		limit: number,
+		passedIds: ID[] = []
+	): Promise<IJobExecution[]> {
+		const where: FindOptionsWhere<JobExecution> = {
+			jobId,
+			status: JobExecutionStatus.FAILED,
+			startedAt: MoreThanOrEqual(since)
+		};
+		if (passedIds.length > 0) {
+			where.id = Not(In(passedIds));
+		}
+		return this.find({ where, order: OLDEST_FIRST_BY_ID, take: limit });
 	}
 
 	/** The job's runs that started at or after the instant and whose first attempt has ended: each run counted once. */

@@ -21,7 +21,12 @@ import {
 import { AdminDeadLetterStoreService } from '../dead-letters/admin-dead-letter-store.service';
 import { ErrorOccurrenceSink } from '../errors/error-occurrence.sink';
 import { AdminJobLedgerService } from '../jobs/admin-job-ledger.service';
-import { AdminFailureImporter, DEAD_LETTER_LOOKBACK_MS, DEAD_LETTERS_PER_PASS } from './admin-failure-importer';
+import {
+	AdminFailureImporter,
+	DEAD_LETTER_LOOKBACK_MS,
+	DEAD_LETTERS_PER_PASS,
+	FAILED_ATTEMPTS_PER_PASS
+} from './admin-failure-importer';
 
 const REMINDERS = 'invoice-reminders';
 const ACME = '11111111-1111-4111-8111-111111111111';
@@ -61,7 +66,15 @@ function letter(id: string, failedAt: Date): IJobDeadLetter {
 	};
 }
 
-/** The run ledger's latest attempts per job, newest first, as the ledger answers them. */
+function startedFirst(left: IJobExecution, right: IJobExecution): number {
+	const byStart = new Date(left.startedAt).getTime() - new Date(right.startedAt).getTime();
+	if (byStart !== 0) {
+		return byStart;
+	}
+	return String(left.id).localeCompare(String(right.id));
+}
+
+/** The run ledger's attempts per job, newest first, as the ledger answers them. */
 class LedgerReads {
 	readonly attempts = new Map<string, IJobExecution[]>();
 	readonly reads: string[] = [];
@@ -74,6 +87,31 @@ class LedgerReads {
 		}
 		return (this.attempts.get(jobId) ?? []).slice(0, limit);
 	}
+
+	async listFailedAttemptsSince(
+		jobId: string,
+		since: Date,
+		limit: number,
+		passedIds: string[] = []
+	): Promise<IJobExecution[]> {
+		this.reads.push(jobId);
+		if (this.failure) {
+			throw this.failure;
+		}
+		const failed = (this.attempts.get(jobId) ?? []).filter((run) => run.status === JobExecutionStatus.FAILED);
+		const sinceMark = failed.filter((run) => new Date(run.startedAt).getTime() >= since.getTime());
+		const unread = sinceMark.filter((run) => !passedIds.includes(String(run.id)));
+		unread.sort(startedFirst);
+		return unread.slice(0, limit);
+	}
+}
+
+/** A run and its retries, all failed, the first started at the given second, newest first as the ledger keeps them. */
+function failedAttempts(count: number, firstSecond: number): IJobExecution[] {
+	const runs = Array.from({ length: count }, (_, index) =>
+		attempt(`run-${String(index).padStart(3, '0')}`, JobExecutionStatus.FAILED, after(firstSecond + index + 1))
+	);
+	return runs.reverse();
 }
 
 /** The dead-letter store, as it answers the letters filed since an instant. */
@@ -155,6 +193,31 @@ describe('AdminFailureImporter', () => {
 		await importer.importFailures();
 
 		expect(handedIds()).toEqual(['run-1']);
+	});
+
+	it('hands in every failed attempt of a run and its ten retries, the first one included', async () => {
+		ledger.attempts.set(REMINDERS, failedAttempts(11, 0));
+
+		importer.noteRunOver(REMINDERS);
+		await importer.importFailures();
+
+		const handed = handedIds();
+		expect(handed).toHaveLength(11);
+		expect(handed[0]).toBe('run-000');
+	});
+
+	it('reads on past a full page of failed attempts, with the job still noted', async () => {
+		ledger.attempts.set(REMINDERS, failedAttempts(FAILED_ATTEMPTS_PER_PASS + 5, 0));
+		importer.noteRunOver(REMINDERS);
+
+		await importer.importFailures();
+		expect(sink.drain()).toHaveLength(FAILED_ATTEMPTS_PER_PASS);
+		await importer.importFailures();
+		const rest = handedIds();
+		await importer.importFailures();
+
+		expect(rest).toEqual(['run-100', 'run-101', 'run-102', 'run-103', 'run-104']);
+		expect(ledger.reads).toEqual([REMINDERS, REMINDERS]);
 	});
 
 	it('reads the dead letters from the day before it started, and hands in each once, those of one instant included', async () => {
