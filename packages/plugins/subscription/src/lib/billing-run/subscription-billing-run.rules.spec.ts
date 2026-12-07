@@ -15,6 +15,7 @@ import {
 	SubscriptionStatus
 } from '../subscription.types';
 import {
+	assertBillingRunNamedList,
 	billingRunInstantOf,
 	billingRunKeyOf,
 	billingRunLimitOf,
@@ -300,5 +301,21 @@ describe('billingRunModeOf', () => {
 	it('refuses a preview asked to answer with an operation', () => {
 		expect(() => billingRunModeOf({ preview: true, async: true })).toThrow(/^SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC:/);
 		expect(() => billingRunModeOf({ preview: true, async: true })).toThrow(BadRequestException);
+	});
+});
+
+describe('assertBillingRunNamedList', () => {
+	it('takes no list, and a list of 1 to 200 subscriptions', () => {
+		expect(() => assertBillingRunNamedList(undefined)).not.toThrow();
+		expect(() => assertBillingRunNamedList(null)).not.toThrow();
+		expect(() => assertBillingRunNamedList([SUBSCRIPTION])).not.toThrow();
+		expect(() => assertBillingRunNamedList(Array.from({ length: 200 }, () => SUBSCRIPTION))).not.toThrow();
+	});
+
+	it('refuses an empty list, which would bill every due subscription, and one over 200', () => {
+		expect(() => assertBillingRunNamedList([])).toThrow(/^SUBSCRIPTION_BILLING_RUN_NAMED_INVALID:/);
+		expect(() => assertBillingRunNamedList(Array.from({ length: 201 }, () => SUBSCRIPTION))).toThrow(
+			BadRequestException
+		);
 	});
 });

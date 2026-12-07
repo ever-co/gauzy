@@ -255,6 +255,28 @@ export function namedSubscriptionsOf(
 }
 
 /**
+ * Refuses a list of subscriptions a run cannot take, as the route's body refuses it: an empty one would read as no list
+ * and bill every due subscription, and a run looks each named subscription up one by one.
+ *
+ * @param subscriptionIds The subscriptions a caller named, when it named a list.
+ * @throws BadRequestException `SUBSCRIPTION_BILLING_RUN_NAMED_INVALID` when it names none, or more than a run takes.
+ */
+export function assertBillingRunNamedList(subscriptionIds: readonly ID[] | null | undefined): void {
+	if (!subscriptionIds) {
+		return;
+	}
+
+	const empty = subscriptionIds.length === 0;
+	const tooMany = subscriptionIds.length > SUBSCRIPTION_BILLING_RUN_MAX_NAMED;
+
+	if (empty || tooMany) {
+		throw new BadRequestException(
+			`SUBSCRIPTION_BILLING_RUN_NAMED_INVALID: a run names 1 to ${SUBSCRIPTION_BILLING_RUN_MAX_NAMED} subscriptions.`
+		);
+	}
+}
+
+/**
  * @param subscription A subscription a run was named.
  * @param filters The plan and the customer the run is narrowed to.
  * @returns True when it is on that plan and of that customer, each one that is stated.
