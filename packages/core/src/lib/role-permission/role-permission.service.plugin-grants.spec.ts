@@ -3,7 +3,7 @@
  * to finish initializing before the services (and the repositories they import) are evaluated.
  */
 import '../core/entities/internal';
-import { defineConfig, resetConfig } from '@gauzy/config';
+import { defineConfig, environment, resetConfig } from '@gauzy/config';
 import { IRolePermission, ITenant, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { GauzyCorePlugin } from '@gauzy/plugin';
 import { MultiORMEnum } from '../core/utils';
@@ -63,17 +63,32 @@ function rowsOf(rows: Array<{ roleId: string; permission: string; enabled: boole
 	return rows.map(({ roleId, permission, enabled }) => ({ roleId, permission, enabled }));
 }
 
+/**
+ * `environment.demo` is read from `process.env.DEMO` once, when `@gauzy/config` loads, and Nx loads the committed
+ * `.env.local` (DEMO=true) into a local test run: without pinning it, the written rows depend on that file.
+ * Assigned directly rather than with `jest.replaceProperty`, which `jest.restoreAllMocks()` would undo.
+ */
+let savedEnvironmentDemo: boolean;
+
 beforeAll(() => {
 	jest.spyOn(console, 'log').mockImplementation(() => undefined);
+	savedEnvironmentDemo = environment.demo;
+	environment.demo = false;
 });
 
 beforeEach(() => {
 	jest.spyOn(CrudService.prototype, 'ormType', 'get').mockReturnValue(MultiORMEnum.TypeORM);
 });
 
-afterEach(() => resetConfig());
+afterEach(() => {
+	resetConfig();
+	environment.demo = false;
+});
 
-afterAll(() => jest.restoreAllMocks());
+afterAll(() => {
+	jest.restoreAllMocks();
+	environment.demo = savedEnvironmentDemo;
+});
 
 describe('RolePermissionService.updateRolesAndPermissions with plugin permissions', () => {
 	it('writes exactly the platform rows when no loaded plugin declares a permission', async () => {
@@ -116,6 +131,19 @@ describe('RolePermissionService.updateRolesAndPermissions with plugin permission
 		const rows = await service.updateRolesAndPermissions([TENANT], { onlyMissing: true });
 
 		expect(rowsOf(rows)).toEqual([...platformRowsOf(ADMIN), ...platformRowsOf(EMPLOYEE)]);
+	});
+
+	it('in demo mode still writes no row of a denied permission and still writes a plugin grant', async () => {
+		environment.demo = true;
+		await defineConfig({ plugins: [AcmeShipmentsPlugin] });
+		const service = buildRolePermissionService();
+
+		const rows = await service.updateRolesAndPermissions([TENANT]);
+
+		const written = rows.map((row) => row.permission);
+		expect(written).not.toContain(PermissionsEnum.ACCESS_DELETE_ACCOUNT);
+		expect(written).not.toContain(PermissionsEnum.ACCESS_DELETE_ALL_DATA);
+		expect(rowsOf(rows)).toContainEqual({ roleId: ADMIN.id, permission: 'ACME_SHIPMENTS_VIEW', enabled: true });
 	});
 
 	it('persists the plugin grants through MikroORM as well', async () => {

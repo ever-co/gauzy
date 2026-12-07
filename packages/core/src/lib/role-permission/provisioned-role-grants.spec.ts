@@ -4,7 +4,7 @@
  */
 import '../core/entities/internal';
 import { DataSource } from 'typeorm';
-import { defineConfig, resetConfig } from '@gauzy/config';
+import { defineConfig, environment, resetConfig } from '@gauzy/config';
 import { IRole, IRolePermission, ITenant, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { GauzyCorePlugin } from '@gauzy/plugin';
 import { DEFAULT_ROLE_PERMISSIONS } from './default-role-permissions';
@@ -28,13 +28,25 @@ function platformDefaultsOf(roleName: RolesEnum): string[] {
 	return DEFAULT_ROLE_PERMISSIONS.find(({ role }) => role === roleName).defaultEnabledPermissions;
 }
 
+/**
+ * `environment.demo` is read from `process.env.DEMO` once, when `@gauzy/config` loads, and Nx loads the committed
+ * `.env.local` (DEMO=true) into a local test run: without pinning it, the seeded row counts depend on that file.
+ * Assigned directly rather than with `jest.replaceProperty`, which `jest.restoreAllMocks()` would undo.
+ */
+let savedEnvironmentDemo: boolean;
+
 beforeAll(() => {
 	jest.spyOn(console, 'log').mockImplementation(() => undefined);
+	savedEnvironmentDemo = environment.demo;
+	environment.demo = false;
 });
 
 afterEach(() => resetConfig());
 
-afterAll(() => jest.restoreAllMocks());
+afterAll(() => {
+	jest.restoreAllMocks();
+	environment.demo = savedEnvironmentDemo;
+});
 
 describe('getProvisionedGrants', () => {
 	it('grants exactly the platform defaults of each role when no plugin declares a permission', () => {
