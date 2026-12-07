@@ -98,6 +98,43 @@ function recordingRunner(type: 'postgres' | 'mysql', options: { acquired?: numbe
 	return { queryRunner, statements };
 }
 
+/**
+ * A PostgreSQL or MySQL data source whose one runner records, in order, each statement and each transaction step, and
+ * fails the first statement that starts with `failingStatement`.
+ */
+function recordingDataSource(type: 'postgres' | 'mysql', failingStatement?: string) {
+	const { queryRunner } = recordingRunner(type);
+	const steps: string[] = [];
+	let isTransactionActive = false;
+	const transactionStep = (step: string, isActiveAfter: boolean) =>
+		jest.fn(async () => {
+			steps.push(step);
+			isTransactionActive = isActiveAfter;
+		});
+	const runner = {
+		connection: queryRunner.connection,
+		get isTransactionActive() {
+			return isTransactionActive;
+		},
+		startTransaction: transactionStep('START TRANSACTION', true),
+		commitTransaction: transactionStep('COMMIT', false),
+		rollbackTransaction: transactionStep('ROLLBACK', false),
+		release: jest.fn(async () => {
+			steps.push('RELEASE RUNNER');
+		}),
+		query: async (sql: string, parameters?: unknown[]) => {
+			steps.push(sql);
+			const fails = failingStatement !== undefined && sql.startsWith(failingStatement);
+			if (fails) {
+				throw new Error('connection reset');
+			}
+			return queryRunner.query(sql, parameters);
+		}
+	};
+	const dataSource = { createQueryRunner: () => runner } as unknown as DataSource;
+	return { dataSource, steps };
+}
+
 describe('SeedPlatformReportCatalogue1791000037990', () => {
 	it('runs after the core migration that adds the feature key and after every table and feature migration of the set', () => {
 		const timestamps = REPORT_BUILDER_MIGRATIONS.map((migration) => Number(new migration().name.slice(-13)));
@@ -399,6 +436,26 @@ describe('SeedPlatformReportCatalogue1791000037990', () => {
 			expect(inserts.slice(1).map((statement) => statement.parameters[2])).toEqual(SLUGS);
 			expect(statements.some((statement) => statement.sql.includes('GET_LOCK'))).toBe(false);
 		});
+
+		it('files them for a seed in a transaction opened before the lock, committed, or rolled back on a failure', async () => {
+			const opening = ['START TRANSACTION', 'SELECT pg_advisory_xact_lock(hashtext($1))'];
+			const filed = recordingDataSource('postgres');
+
+			await refilePlatformReportCatalogue(filed.dataSource);
+
+			expect(filed.steps.slice(0, 2)).toEqual(opening);
+			expect(filed.steps.filter((step) => step.startsWith('INSERT'))).toHaveLength(12);
+			expect(filed.steps.slice(-2)).toEqual(['COMMIT', 'RELEASE RUNNER']);
+			expect(filed.steps).not.toContain('ROLLBACK');
+
+			const failed = recordingDataSource('postgres', 'INSERT INTO "report" (');
+
+			await expect(refilePlatformReportCatalogue(failed.dataSource)).rejects.toThrow('connection reset');
+
+			expect(failed.steps.slice(0, 2)).toEqual(opening);
+			expect(failed.steps.slice(-2)).toEqual(['ROLLBACK', 'RELEASE RUNNER']);
+			expect(failed.steps).not.toContain('COMMIT');
+		});
 	});
 
 	describe('on MySQL', () => {
@@ -453,6 +510,30 @@ describe('SeedPlatformReportCatalogue1791000037990', () => {
 			]);
 			expect(deletes.every((statement) => statement.index > getLock)).toBe(true);
 			expect(sql[sql.length - 1]).toBe('SELECT RELEASE_LOCK(?)');
+		});
+
+		it('files them for a seed in a transaction opened before the named lock, committed, or rolled back on a failure', async () => {
+			const opening = [
+				'START TRANSACTION',
+				'SELECT DATABASE() AS `database`',
+				'SELECT GET_LOCK(?, ?) AS `acquired`'
+			];
+			const filed = recordingDataSource('mysql');
+
+			await refilePlatformReportCatalogue(filed.dataSource);
+
+			expect(filed.steps.slice(0, 3)).toEqual(opening);
+			expect(filed.steps.filter((step) => step.startsWith('INSERT'))).toHaveLength(12);
+			expect(filed.steps.slice(-3)).toEqual(['SELECT RELEASE_LOCK(?)', 'COMMIT', 'RELEASE RUNNER']);
+			expect(filed.steps).not.toContain('ROLLBACK');
+
+			const failed = recordingDataSource('mysql', 'INSERT INTO `report` (');
+
+			await expect(refilePlatformReportCatalogue(failed.dataSource)).rejects.toThrow('connection reset');
+
+			expect(failed.steps.slice(0, 3)).toEqual(opening);
+			expect(failed.steps.slice(-3)).toEqual(['SELECT RELEASE_LOCK(?)', 'ROLLBACK', 'RELEASE RUNNER']);
+			expect(failed.steps).not.toContain('COMMIT');
 		});
 	});
 });
