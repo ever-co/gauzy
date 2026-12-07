@@ -634,11 +634,32 @@
 </ng-template>
 
 <ng-template let-project #projectEl>
-	<ga-project-column-view [project]="project"></ga-project-column-view>
+	@if (linkItems && project?.id) {
+		<!-- The project's own page; the click stays off a group header's toggle -->
+		<a
+			class="item-link"
+			[routerLink]="['/pages/organization/projects/view', project.id]"
+			(click)="$event.stopPropagation()"
+		>
+			<ga-project-column-view [project]="project"></ga-project-column-view>
+		</a>
+	} @else {
+		<ga-project-column-view [project]="project"></ga-project-column-view>
+	}
 </ng-template>
 
 <ng-template let-task #taskEl>
-	@if (task?.title) {
+	@if (task?.title && linkItems && task?.id) {
+		<!-- The to-do's own page -->
+		<a
+			class="item-link"
+			[routerLink]="['/pages/tasks/view', task.id]"
+			[nbTooltip]="$safeNavigationMigration(task?.title)"
+			(click)="$event.stopPropagation()"
+		>
+			{{ $safeNavigationMigration(task?.title) | truncate: 40 }}
+		</a>
+	} @else if (task?.title) {
 		<span [nbTooltip]="$safeNavigationMigration(task?.title)">
 			{{ $safeNavigationMigration(task?.title) | truncate: 40 }}
 		</span>
