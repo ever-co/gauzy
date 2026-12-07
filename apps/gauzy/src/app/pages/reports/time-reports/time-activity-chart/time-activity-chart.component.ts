@@ -114,6 +114,31 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 		return this.view === 'lines' ? this.lineLegend : this.legend;
 	}
 
+	/** The types the legend has filtered out of the chart and its figures. */
+	public hiddenTypes = new Set<TimeLogType>();
+
+	isHidden(type: TimeLogType): boolean {
+		return this.hiddenTypes.has(type);
+	}
+
+	/**
+	 * The legend as a filter: hides a type from the chart, in either view, and from the figures, or shows it again.
+	 * The last type shown stays, so the chart is never left blank.
+	 */
+	toggleType(type: TimeLogType): void {
+		if (!this.hiddenTypes.has(type) && this.hiddenTypes.size >= SERIES.length - 1) {
+			return;
+		}
+		const hidden = new Set(this.hiddenTypes);
+		if (hidden.has(type)) {
+			hidden.delete(type);
+		} else {
+			hidden.add(type);
+		}
+		this.hiddenTypes = hidden;
+		this.build();
+	}
+
 	/** Switches between the columns and the earlier lines, and remembers the choice in this browser. */
 	setView(view: TimeActivityChartView): void {
 		if (view === this.view) {
@@ -189,7 +214,9 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 		const t = (key: string, params?: Record<string, unknown>) => this._translate.instant(key, params);
 
 		const values = (type: TimeLogType) => days.map((day) => Number(day.value?.[type]) || 0);
-		this.totals = days.map((day) => SERIES.reduce((sum, { type }) => sum + (Number(day.value?.[type]) || 0), 0));
+		// Each day's total, of the types the legend leaves shown: the figures follow the filter
+		const shown = SERIES.filter(({ type }) => !this.hiddenTypes.has(type));
+		this.totals = days.map((day) => shown.reduce((sum, { type }) => sum + (Number(day.value?.[type]) || 0), 0));
 
 		this.legend = SERIES.map(({ type, label, color }) => ({
 			type,
@@ -209,7 +236,7 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 		// The top segment of each day's stack takes the rounded end; the others meet it square, a surface gap apart
 		const topSeries = days.map((_, index) => {
 			for (let series = SERIES.length - 1; series >= 0; series--) {
-				if (values(SERIES[series].type)[index] > 0) {
+				if (!this.hiddenTypes.has(SERIES[series].type) && values(SERIES[series].type)[index] > 0) {
 					return series;
 				}
 			}
@@ -223,6 +250,7 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 			datasets: SERIES.map(({ type }, index) => ({
 				label: this.legend[index].label,
 				data: values(type),
+				hidden: this.hiddenTypes.has(type),
 				backgroundColor: this.legend[index].color,
 				hoverBackgroundColor: this.legend[index].color,
 				borderColor: colors.surface,
@@ -350,6 +378,7 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 		const line = (type: TimeLogType, color: string) => ({
 			label: type,
 			data: days.map((day) => Number(day.value?.[type]) || 0),
+			hidden: this.hiddenTypes.has(type),
 			borderColor: color,
 			backgroundColor: ChartUtil.transparentize(color, 1),
 			...common
