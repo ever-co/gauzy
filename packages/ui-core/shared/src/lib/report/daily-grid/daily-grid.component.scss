@@ -56,6 +56,30 @@
   width: 15%;
 }
 
+// The eye button that opens a row's details (`showDetails`), as on the limits
+// report: just wide enough for the icon. The group and column headers carry an
+// empty one, so their columns keep lining up with the rows.
+.actions-column {
+  @include report-column(40px);
+  justify-content: flex-end;
+}
+
+.view-button {
+  padding: 3px;
+  color: nb-theme(text-hint-color);
+
+  nb-icon {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    font-size: 14px;
+  }
+
+  &:hover {
+    color: nb-theme(text-basic-color);
+  }
+}
+
 // The header and the data rows carry the same columns, but they resolve inside
 // different boxes: the rows sit inside `nb-accordion-item-body` and its inset,
 // while the header sits in the card and carries the expand chevron as an extra

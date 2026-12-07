@@ -53,6 +53,9 @@
 										[text]="(day?.activity || 0) + '%'"
 									></nb-badge>
 								</div>
+								@if (showDetails) {
+									<div class="responsive-table-row actions-column" aria-hidden="true"></div>
+								}
 							}
 							@case (ReportGroupFilterEnum.project) {
 								<div class="responsive-table-row employee-column">
@@ -74,6 +77,9 @@
 										[text]="(day?.activity || 0) + '%'"
 									></nb-badge>
 								</div>
+								@if (showDetails) {
+									<div class="responsive-table-row actions-column" aria-hidden="true"></div>
+								}
 							}
 							@case (ReportGroupFilterEnum.client) {
 								<div class="responsive-table-row employee-column">
@@ -95,6 +101,9 @@
 										[text]="(day?.activity || 0) + '%'"
 									></nb-badge>
 								</div>
+								@if (showDetails) {
+									<div class="responsive-table-row actions-column" aria-hidden="true"></div>
+								}
 							}
 							@default {
 								<div class="responsive-table-row employee-column">
@@ -118,6 +127,9 @@
 										[text]="(day?.activity || 0) + '%'"
 									></nb-badge>
 								</div>
+								@if (showDetails) {
+									<div class="responsive-table-row actions-column" aria-hidden="true"></div>
+								}
 							}
 						}
 					</nb-accordion-item-header>
@@ -249,6 +261,30 @@
 									></nb-badge>
 								</div>
 							</div>
+							@if (showDetails) {
+								<div class="responsive-table-row actions-column">
+									<button
+										type="button"
+										nbButton
+										ghost
+										size="tiny"
+										status="basic"
+										class="view-button"
+										[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+										nbTooltipPlacement="top"
+										[attr.aria-label]="
+											('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+											': ' +
+											(employeeLog?.employee?.user?.name || '') +
+											', ' +
+											(day.date | dateFormat)
+										"
+										(click)="open(day.date, employeeLog?.employee, logs?.project, task)"
+									>
+										<nb-icon icon="eye-outline"></nb-icon>
+									</button>
+								</div>
+							}
 						</div>
 					</div>
 				}
@@ -335,6 +371,30 @@
 									></nb-badge>
 								</div>
 							</div>
+							@if (showDetails) {
+								<div class="responsive-table-row actions-column">
+									<button
+										type="button"
+										nbButton
+										ghost
+										size="tiny"
+										status="basic"
+										class="view-button"
+										[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+										nbTooltipPlacement="top"
+										[attr.aria-label]="
+											('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+											': ' +
+											(employee?.employee?.user?.name || '') +
+											', ' +
+											(day.date | dateFormat)
+										"
+										(click)="open(day.date, employee?.employee, projectLog?.project, task)"
+									>
+										<nb-icon icon="eye-outline"></nb-icon>
+									</button>
+								</div>
+							}
 						</div>
 					</div>
 				}
@@ -423,6 +483,30 @@
 									></nb-badge>
 								</div>
 							</div>
+							@if (showDetails) {
+								<div class="responsive-table-row actions-column">
+									<button
+										type="button"
+										nbButton
+										ghost
+										size="tiny"
+										status="basic"
+										class="view-button"
+										[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+										nbTooltipPlacement="top"
+										[attr.aria-label]="
+											('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+											': ' +
+											(employeeLog?.employee?.user?.name || '') +
+											', ' +
+											(day.date | dateFormat)
+										"
+										(click)="open(day.date, employeeLog?.employee, project?.project, task)"
+									>
+										<nb-icon icon="eye-outline"></nb-icon>
+									</button>
+								</div>
+							}
 						</div>
 					</div>
 				}
@@ -516,6 +600,30 @@
 										></nb-badge>
 									</div>
 								</div>
+								@if (showDetails) {
+									<div class="responsive-table-row actions-column">
+										<button
+											type="button"
+											nbButton
+											ghost
+											size="tiny"
+											status="basic"
+											class="view-button"
+											[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+											nbTooltipPlacement="top"
+											[attr.aria-label]="
+												('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+												': ' +
+												(projectLog?.employee?.user?.name || '') +
+												', ' +
+												(day.date | dateFormat)
+											"
+											(click)="open(day.date, projectLog?.employee, clientLogs?.project, task)"
+										>
+											<nb-icon icon="eye-outline"></nb-icon>
+										</button>
+									</div>
+								}
 							</div>
 						</div>
 					}
@@ -611,6 +719,9 @@
 			<div class="responsive-table-row activity-column day-col">
 				{{ 'REPORT_PAGE.ACTIVITY' | translate }}
 			</div>
+			@if (showDetails) {
+				<div class="responsive-table-row actions-column" aria-hidden="true"></div>
+			}
 		</div>
 	</div>
 </ng-template>
