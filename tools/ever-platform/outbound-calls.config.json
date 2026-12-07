@@ -8,6 +8,7 @@
 	},
 	"gauzy_rows": {
 		"5": {
+			"trigger": "an organization admin submits a link code or removes a link",
 			"not_called": {
 				"PATCH /v1/instances/me/tenant-links/{link}": "not called: it moves the link of a single-organization product to a new organization id; Gauzy links each organization on its own and never moves a link"
 			}
