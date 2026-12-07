@@ -1245,10 +1245,66 @@
     "BILLING_INVOICE_NUMBER": "شماره",
     "BILLING_INVOICE_AMOUNT": "مبلغ",
     "BILLING_VIEW_INVOICE": "مشاهده",
-    "BILLING_RETRY": "تلاش مجدد",
+    "BILLING_RETRY": "تلاش دوباره",
     "PREFERENCES": "ترجیحات",
     "BILLING_PLAN": "طرح",
-    "BILLING_CURRENT": "جاری"
+    "BILLING_CURRENT": "فعلی",
+    "THEMES": "پوسته‌ها",
+    "LIGHT": "روشن",
+    "DARK": "تیره",
+    "COSMIC": "کیهانی",
+    "CORPORATE": "سازمانی",
+    "MATERIAL_LIGHT_THEME": "روشن متریال",
+    "MATERIAL_DARK_THEME": "تیره متریال",
+    "GAUZY_LIGHT": "روشن گازی",
+    "GAUZY_DARK": "تیره گازی",
+    "ENGLISH": "انگلیسی",
+    "FRENCH": "فرانسوی",
+    "SPANISH": "اسپانیایی",
+    "BULGARIAN": "بلغاری",
+    "HEBREW": "عبری",
+    "RUSSIAN": "روسی",
+    "CHINESE": "چینی",
+    "GERMAN": "آلمانی",
+    "PORTUGUESE": "پرتغالی",
+    "ITALIAN": "ایتالیایی",
+    "DUTCH": "هلندی",
+    "POLISH": "لهستانی",
+    "ARABIC": "عربی",
+    "PREFERRED_LAYOUT": "چیدمان",
+    "PREFERRED_LAYOUT_TOOLTIP": "این گزینه فقط چیدمان پیش‌فرض را تنظیم می‌کند و چیدمان صفحاتی را که قبلاً تغییر داده‌اید عوض نمی‌کند.",
+    "RESET_LAYOUT": "بازنشانی چیدمان",
+    "RESET_LAYOUT_TOOLTIP": "بازنشانی چیدمان همه صفحات به حالت پیش‌فرض",
+    "TABLE": "جدول",
+    "CARDS_GRID": "شبکه کارت‌ها",
+    "SPRINT_VIEW": "نمای اسپرینت",
+    "QUICK_SETTINGS": "تنظیمات سریع",
+    "NO_LAYOUT": "چیدمان داده‌ای در دسترس نیست",
+    "BILLING_NOT_CONFIGURED": "صورتحساب در این استقرار فعال نیست. نصب‌های خودمیزبان، مجوزهای خود را مستقلاً مدیریت می‌کنند.",
+    "BILLING_CURRENT_PLAN": "طرح فعلی",
+    "BILLING_TRIAL_ENDS": "پایان دوره آزمایشی",
+    "BILLING_RENEWS_ON": "تمدید در تاریخ",
+    "BILLING_ENDS_ON": "پایان در تاریخ",
+    "BILLING_CANCEL_PENDING": "این اشتراک در پایان دوره جاری خاتمه می‌یابد.",
+    "BILLING_CANCEL": "لغو اشتراک",
+    "BILLING_RESUME": "ادامه اشتراک",
+    "BILLING_CANCELLED": "اشتراک شما در پایان دوره جاری خاتمه خواهد یافت.",
+    "BILLING_RESUMED": "اشتراک شما ادامه خواهد یافت.",
+    "BILLING_NO_SUBSCRIPTION": "این حساب هنوز اشتراکی ندارد.",
+    "BILLING_VERIFY_EMAIL_TO_LINK": "قبلاً پرداخت کرده‌اید؟ پس از تأیید نشانی ایمیل، اشتراک به این فضای کاری متصل می‌شود. پیوند تأیید به {{ email }} ارسال شده است.",
+    "BILLING_VERIFY_EMAIL_TO_LINK_NOT_SENT": "قبلاً پرداخت کرده‌اید؟ پس از تأیید نشانی ایمیل ({{ email }})، اشتراک به این فضای کاری متصل می‌شود. برای این کار یک پیوند تأیید برای خود ارسال کنید.",
+    "BILLING_AVAILABLE_PLANS": "طرح‌های موجود",
+    "BILLING_SWITCH": "تغییر به این طرح",
+    "BILLING_PLAN_CHANGED": "به {{ name }} تغییر یافت.",
+    "BILLING_PAYMENT_METHOD_REQUIRED": "برای تغییر به طرح پولی، یک روش پرداخت اضافه کنید. در حال باز کردن درگاه صورتحساب...",
+    "BILLING_PAYMENT_METHOD_REQUIRED_NO_PORTAL": "برای تغییر به طرح پولی، یک روش پرداخت اضافه کنید. از همین صفحه درگاه صورتحساب را باز کنید، روش پرداخت را اضافه کرده و دوباره تغییر دهید.",
+    "BILLING_PAYMENT_METHOD": "روش پرداخت",
+    "BILLING_NO_CARD": "هیچ کارتی ثبت نشده است.",
+    "BILLING_PORTAL": "درگاه صورتحساب",
+    "BILLING_PORTAL_HINT": "برای به‌روزرسانی اطلاعات پرداخت، دریافت رسیدها و مدیریت اشتراک، درگاه امن Stripe را باز کنید.",
+    "BILLING_OPEN_PORTAL": "باز کردن درگاه صورتحساب",
+    "BILLING_LOAD_FAILED": "بارگذاری برخی جزئیات صورتحساب انجام نشد؛ اطلاعات نمایش‌داده‌شده ممکن است کامل نباشد.",
+    "SUPPORT": "پشتیبانی"
   },
   "CHANGELOG_MENU": {
     "MANAGE": {
@@ -3527,13 +3583,13 @@
     "PAYMENT": "پرداخت",
     "PROPOSAL": "پیشنهاد",
     "JOBS": "فرصت‌های شغلی",
-    "EMPLOYEES": "کارمندان",
-    "CANDIDATE": "داوطلب",
+    "EMPLOYEES": "کارکنان",
+    "CANDIDATE": "متقاضی",
     "PROJECT": "پروژه",
     "USERS": "کاربران",
     "ORGANIZATIONS": "سازمان‌ها",
     "TIME_TRACKING": "ثبت زمان",
-    "ESTIMATE": "برآورد",
+    "ESTIMATE": "پیش‌فاکتور",
     "MARKETPLACE": "بازارچه",
     "WEBHOOKS": "وب‌هوک‌ها",
     "DOCUMENTS": "اسناد",
@@ -3542,7 +3598,63 @@
     "CUSTOM_SMTP": "SMTP سفارشی",
     "ROLES_PERMISSIONS": "نقش‌ها و مجوزها",
     "DASHBOARD": "داشبورد",
-    "TAX": "مالیات"
+    "TAX": "مالیات",
+    "SALES_PIPELINE": "فرایند فروش",
+    "TASK_DASHBOARD": "داشبورد وظایف",
+    "TIME_ACTIVITY": "زمان و فعالیت",
+    "TIMESHEET": "برگه ثبت زمان",
+    "APPOINTMENT_SCHEDULE": "قرارها و برنامه‌ریزی",
+    "MANAGE_ORGANIZATION": "مدیریت سازمان",
+    "PRODUCT_INVENTORY": "موجودی محصولات",
+    "ORGANIZATION_TEAM": "تیم سازمان",
+    "ORGANIZATION_DOCUMENT": "سند سازمان",
+    "LEAD_CUSTOMER_CLIENT": "سرنخ، مشتری و کارفرما",
+    "GOAL_AND_OBJECTIVE": "هدف و مقصود",
+    "ALL_REPORT": "همه گزارش‌ها",
+    "SETTING": "تنظیمات",
+    "ENTITY_IMPORT_EXPORT": "درون‌ریزی و برون‌بری موجودیت‌ها",
+    "ORDERS": "سفارش‌ها",
+    "CART": "سبد خرید",
+    "CATALOG": "کاتالوگ",
+    "PRICING": "قیمت‌گذاری",
+    "PROMOTIONS": "طرح‌های تشویقی",
+    "INVENTORY_LEDGER_AND_RESERVATIONS": "دفتر موجودی و رزروها",
+    "GRAPHQL": "GraphQL",
+    "WAREHOUSE_MANAGEMENT": "مدیریت انبار",
+    "STOCK_VALUATION": "ارزش‌گذاری موجودی",
+    "FULFILLMENT": "اجرای سفارش",
+    "RETURNS_CLAIMS_AND_EXCHANGES": "مرجوعی‌ها، ادعاها و تعویض‌ها",
+    "SUBSCRIPTIONS_AND_RECURRING_BILLING": "اشتراک‌ها و صورتحساب دوره‌ای",
+    "PURCHASING": "خرید",
+    "ADMINISTRATION_CONSOLE": "کنسول مدیریت",
+    "ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "مجوزها، فعال‌سازی‌ها و کلیدهای لایسنس",
+    "REPORT_BUILDER": "گزارش‌ساز",
+    "INTEGRATION_HUB": "مرکز یکپارچه‌سازی",
+    "GLOBAL_SEARCH": "جست‌وجوی سراسری",
+    "BUSINESS_DOCUMENTS": "اسناد کسب‌وکار",
+    "ORGANIZATION_STRUCTURE": "ساختار سازمانی",
+    "ADVANCED_ACCESS_CONTROL": "کنترل دسترسی پیشرفته",
+    "MULTI-CURRENCY_PRICING": "قیمت‌گذاری چندارزی",
+    "MULTI-REGION_PRICING": "قیمت‌گذاری چندمنطقه‌ای",
+    "MULTI-LOCATION_ALLOCATION": "تخصیص چندمکانی",
+    "B2B_CREDIT": "اعتبار کسب‌وکار به کسب‌وکار",
+    "ORDER_APPROVALS": "تأیید سفارش‌ها",
+    "GIFT_CARDS": "کارت‌های هدیه",
+    "EXTERNAL_SEARCH_ENGINE": "موتور جست‌وجوی خارجی",
+    "SERVE_READS_FROM_THE_SEARCH_INDEX": "پاسخ‌گویی به خواندن‌ها از نمایه جست‌وجو",
+    "BACKORDERS": "سفارش‌های معوق",
+    "PRICE_TIERS": "سطوح قیمت",
+    "BULK_API": "API گروهی",
+    "DATA_EXPORT": "برون‌بری داده‌ها",
+    "TAX_PROVIDER": "ارائه‌دهنده مالیات",
+    "SUBSCRIPTION_BILLING_RUN": "اجرای صورتحساب اشتراک",
+    "MARKETPLACE_PAYOUTS": "تسویه‌حساب‌های بازارچه",
+    "SCHEDULED_SELLER_PAYOUTS": "تسویه‌حساب زمان‌بندی‌شده فروشندگان",
+    "ITEM_MASTER": "اطلاعات پایه اقلام",
+    "PRICING_RULES": "قواعد قیمت‌گذاری",
+    "RECORD_ACCESS_RULES": "قواعد دسترسی به رکوردها",
+    "DIRECTORY_SIGN-IN_AND_PROVISIONING": "ورود و تأمین دسترسی از طریق دایرکتوری",
+    "PERSONAL_DATA_REQUESTS_AND_RETENTION": "درخواست‌ها و نگهداری داده‌های شخصی"
   },
   "SETTINGS_FEATURES_TEXT": {
     "PROPOSAL": {
@@ -4820,15 +4932,57 @@
   },
   "DELETE_ACCOUNT_PAGE": {
     "CONFIRM": {
-      "TRY_AGAIN": "تلاش مجدد",
-      "FINISH": "انجام شد"
+      "TRY_AGAIN": "تلاش دوباره",
+      "FINISH": "پایان",
+      "TITLE": "تأیید حذف حساب کاربری",
+      "LOADING": "در حال بررسی پیوند...",
+      "INVALID_TITLE": "این پیوند قابل استفاده نیست",
+      "INVALID": "پیوند نامعتبر است، منقضی شده، با پیوند جدیدتری جایگزین شده یا قبلاً استفاده شده است. برای ادامه، پیوند جدیدی درخواست کنید.",
+      "REQUEST_NEW": "درخواست پیوند جدید",
+      "UNAVAILABLE_TITLE": "بررسی پیوند شما ممکن نشد",
+      "UNAVAILABLE": "این وضعیت معمولاً موقتی است (مشکل اتصال یا سرور، یا تلاش‌های بیش از حد). پیوند شما استفاده نشده است؛ لحظاتی دیگر دوباره تلاش کنید.",
+      "PLAN_CHANGED": "مواردی که قرار است حذف شوند از زمان باز کردن این صفحه تغییر کرده‌اند؛ بنابراین چیزی حذف نشد. دوباره آن‌ها را بررسی و سپس تأیید کنید.",
+      "PLAN_CHANGED_PARTIAL": "برخی حساب‌های شما حذف شدند، اما موارد قابل حذف برای حساب‌های دیگر تغییر کرده‌اند؛ بنابراین آن حساب‌ها حفظ شدند. موارد باقی‌مانده را بررسی و دوباره تأیید کنید.",
+      "INTRO": "این حساب‌ها با نشانی {{ email }} ثبت شده‌اند و حذف خواهند شد:",
+      "UNNAMED": "فضای کاری",
+      "OUTCOME_WORKSPACE": "شما تنها عضو هستید؛ کل فضای کاری و همه داده‌های آن حذف خواهد شد.",
+      "OUTCOME_ACCOUNT": "این فضا با {{ members }} عضو دیگر به اشتراک گذاشته شده است: حساب، پروفایل و رکوردهای شخصی شما (ثبت زمان، تصاویر صفحه و فعالیت) حذف می‌شوند. محتوایی که برای فضای کاری ایجاد کرده‌اید، بدون نام شما باقی می‌ماند.",
+      "OUTCOME_ACCOUNT_LAST": "شما تنها عضو هستید اما مدیر نیستید: حساب، پروفایل و رکوردهای شخصی شما (ثبت زمان، تصاویر صفحه و فعالیت) حذف می‌شوند. فضای کاری و سایر داده‌های آن باقی می‌مانند.",
+      "SOLE_ADMIN": "شما تنها مدیر این فضای کاری هستید. پس از خروج شما، اعضای دیگر مدیر نخواهند داشت.",
+      "KEPT": "موارد حفظ‌شده: رکورد حسابرسی این درخواست (بدون نام و با نشانی هش‌شده)، سوابق صورتحسابی که طبق قانون باید نگهداری شوند و نسخه‌های پشتیبان رمزنگاری‌شده تا زمان بازنویسی (۱۴ روز).",
+      "UNDERSTAND": "می‌دانم که این عملیات قابل بازگشت نیست.",
+      "TYPE_WORD": "برای تأیید، عبارت {{ word }} را وارد کنید",
+      "SUBMIT": "حذف دائمی",
+      "FAILED": "حذف کامل نشد. پیوند شما تا زمان انقضا همچنان معتبر است؛ لطفاً دوباره تلاش کنید.",
+      "DONE_TITLE": "حساب کاربری شما حذف شد",
+      "DONE": "{{ accounts }} حساب، شامل {{ workspaces }} فضای کاری کامل، حذف شدند. ایمیل تأیید برای شما ارسال می‌شود."
     },
     "REQUEST": {
-      "TITLE": "حذف حساب کاربری",
-      "EMAIL": "نشانی ایمیل"
+      "TITLE": "حذف حساب کاربری شما",
+      "EMAIL": "نشانی ایمیل",
+      "SUB_TITLE": "نشانی ایمیل حساب خود را وارد کنید. پیوندی برای بررسی و تأیید حذف همه حساب‌های ثبت‌شده با آن نشانی برایتان ارسال می‌کنیم. نیازی به گذرواژه نیست.",
+      "EMAIL_PLACEHOLDER": "you@company.com",
+      "STEP_1": "پیوند موجود در ایمیل را ظرف ۳۰ دقیقه باز کنید. این پیوند فقط یک بار کار می‌کند.",
+      "STEP_2": "حساب‌ها و فضاهای کاری که حذف خواهند شد را بررسی کنید.",
+      "STEP_3": "تأیید کنید. تا پیش از این مرحله چیزی حذف نمی‌شود.",
+      "SUBMIT": "ارسال پیوند حذف به ایمیل من",
+      "SENT_TITLE": "صندوق ورودی خود را بررسی کنید",
+      "SENT": "اگر حسابی با این نشانی وجود داشته باشد، پیوند حذف برای آن ارسال شده است. پیوند پس از ۳۰ دقیقه منقضی می‌شود. هنوز چیزی حذف نشده است.",
+      "TOO_MANY": "درخواست‌های زیادی ارسال شده است. یک دقیقه صبر کنید و دوباره تلاش کنید.",
+      "FAILED": "خطایی رخ داد. لطفاً دوباره تلاش کنید."
     },
-    "DANGER_ZONE_HELP": {},
-    "DANGER_ZONE": {}
+    "DANGER_ZONE_HELP": {
+      "DELETE_ACCOUNT": "حذف حساب: حساب شما در این فضای کاری، پروفایل، اطلاعات ورود و رکوردهای شخصی‌تان (ثبت زمان، تصاویر صفحه و فعالیت) را برای همیشه حذف می‌کند. محتوایی که برای فضای کاری ایجاد کرده‌اید بدون نام شما باقی می‌ماند. اگر تنها عضو و مدیر آن باشید، کل فضای کاری و همه داده‌های آن نیز حذف می‌شود. ایمیل تأیید ارسال خواهد شد.",
+      "DELETE_ALL_DATA": "حذف همه داده‌ها: همه داده‌های سازمان‌هایی را که در این فضای کاری عضو آن‌ها هستید (کارکنان، پروژه‌ها، وظایف، ثبت زمان، فاکتورها و...) حذف می‌کند و حساب شما را حفظ می‌کند.",
+      "BY_EMAIL": "در چند فضای کاری حساب دارید یا نمی‌توانید وارد شوید؟",
+      "BY_EMAIL_LINK": "حذف همه آن‌ها با پیوند ایمیل"
+    },
+    "DANGER_ZONE": {
+      "PREVIEW_FAILED": "بررسی مواردی که با حذف حساب شما حذف می‌شوند ممکن نشد؛ بنابراین تغییری اعمال نشد. لطفاً دوباره تلاش کنید.",
+      "PLAN_CHANGED": "فضای کاری شما از زمان باز کردن این پنجره تغییر کرده است؛ بنابراین چیزی حذف نشد. برای مشاهده مواردی که اکنون حذف می‌شوند، دوباره تلاش کنید."
+    },
+    "LOGIN_LINK": "حذف حساب کاربری من",
+    "BACK_TO_LOGIN": "بازگشت به صفحه ورود"
   },
   "FORGOT_PASSWORD_PAGE": {
     "VALIDATION": {
@@ -4878,18 +5032,64 @@
   "WORKSPACES": {
     "SIGN_IN_LINK": "ورود",
     "PLACEHOLDERS": {
-      "PASSWORD": "گذرواژه"
+      "PASSWORD": "گذرواژه",
+      "EMAIL": "name@workspace-email.com"
     },
     "SELECTION": {
-      "OPEN": "باز"
+      "OPEN": "باز کردن",
+      "WELCOME_BACK": "خوش برگشتید!",
+      "YOU_LOOK_NICE_TODAY": "امروز عالی به نظر می‌رسید!",
+      "EMAIL_MULTIPLE_WORKSPACE": "این ایمیل به چند فضای کاری مرتبط است؛ برای ادامه یکی را انتخاب کنید",
+      "SELECT_WORKSPACE_FOR": "انتخاب فضای کاری برای"
     },
-    "MENUS": {},
-    "LABELS": {},
-    "CREATE": {},
+    "MENUS": {
+      "SING_ANOTHER_WORKSPACE": "ورود به فضای کاری دیگر",
+      "CREATE_NEW_WORKSPACE": "ایجاد فضای کاری جدید",
+      "FIND_WORKSPACE": "یافتن فضای کاری"
+    },
+    "LABELS": {
+      "EMAIL": "نشانی ایمیل خود را وارد کنید:",
+      "PASSWORD": "گذرواژه خود را وارد کنید:"
+    },
+    "CREATE": {
+      "TITLE": "ایجاد فضای کاری جدید",
+      "SUBTITLE": "برای شروع، ایمیل خود را وارد کنید",
+      "SUCCESS_SENT_CODE_TITLE": "کد تأیید برای این نشانی ارسال شد",
+      "SUCCESS_SENT_CODE_SUB_TITLE": "ایمیل خود را بررسی و کد را در قسمت زیر وارد کنید",
+      "CREATE_NEW_WORKSPACE": "ایجاد فضای کاری جدید"
+    },
     "FIND": {
-      "RESULTS_STEP": {}
+      "RESULTS_STEP": {
+        "DESCRIPTION": "ایمیل شما با {{count}} فضای کاری مرتبط است"
+      },
+      "TITLE": "یافتن فضای کاری شما",
+      "SUBTITLE": "برای یافتن فضاهای کاری خود، ایمیل را وارد کنید",
+      "DESCRIPTION_TITLE": "برای تأیید هویت، یک کد جادویی برای شما ارسال می‌کنیم"
     },
-    "SWITCH": {}
+    "SWITCH": {
+      "WORKSPACE_SUCCESS": "تغییر فضای کاری با موفقیت انجام شد!",
+      "WORKSPACE_FAILED": "تغییر فضای کاری انجام نشد",
+      "ORGANIZATION_FAILED": "تغییر سازمان انجام نشد",
+      "ORGANIZATION_FAILED_TRY_AGAIN": "تغییر سازمان انجام نشد. لطفاً دوباره تلاش کنید.",
+      "ORGANIZATION_APPLY_FAILED": "اعمال داده‌های سازمان انجام نشد"
+    },
+    "EMAIL_SUGGESTION": "منظورتان {{ email }} بود؟",
+    "CODE_CHARACTER": "نویسه {{ index }} از {{ total }}",
+    "OPEN_INBOX": "باز کردن صندوق ورودی",
+    "NEED_NEW_WORKSPACE": "به فضای کاری جدید نیاز دارید؟",
+    "CREATE_ONE": "ایجاد فضای کاری",
+    "ALREADY_HAVE_WORKSPACE": "از قبل فضای کاری دارید؟",
+    "SIGN_IN_TITLE": "ورود به فضای کاری",
+    "SIGN_IN_SUBTITLE": "برای ورود به فضای کاری، ایمیل خود را وارد کنید",
+    "BACK_TO": "بازگشت به ",
+    "SUCCESS_SIGNIN_TITLE": "تبریک! با موفقیت وارد فضای کاری خود شدید.",
+    "SUCCESS_SIGNIN_SUB_TITLE": "لطفاً صبر کنید تا فضای کاری آماده شود...",
+    "FAIL_SIGNIN_TITLE": "خطا! کد یا پیوند جادویی ارائه‌شده منقضی یا نامعتبر است.",
+    "FAIL_SIGNIN_SUB_TITLE": "لطفاً فرایند را دوباره آغاز کنید.",
+    "THANKING_TEXT": "از انتخاب ما سپاسگزاریم.",
+    "UNKNOWN_WORKSPACE": "فضای کاری خود را نمی‌شناسید؟",
+    "FIND_WORKSPACE": "یافتن فضاهای کاری",
+    "EDIT_EMAIL": "ویرایش ایمیل"
   },
   "PLUGIN": {
     "PENDING_INSTALLATION": {
@@ -5082,21 +5282,80 @@
       "NAME": "نام",
       "TYPE": "نوع",
       "STATUS": "وضعیت",
-      "ACTIONS": "عملیات"
+      "ACTIONS": "عملیات",
+      "CLIENT_ID": "شناسه کارخواه",
+      "REDIRECT_URIS": "نشانی‌های بازگشت"
     },
     "ACTIONS": {
-      "EDIT": "ویرایش"
+      "EDIT": "ویرایش",
+      "REGISTER": "ثبت برنامه",
+      "ROTATE_SECRET": "تغییر کلید محرمانه",
+      "DELETE": "لغو دسترسی",
+      "COPY_CLIENT_ID": "کپی شناسه کارخواه"
     },
     "FORM": {
-      "DESCRIPTION": "توضیحات"
+      "DESCRIPTION": "توضیحات",
+      "NAME": "نام برنامه",
+      "NAME_PLACEHOLDER": "برای مثال Activepieces",
+      "DESCRIPTION_PLACEHOLDER": "توضیح کوتاهی که در صفحه رضایت نمایش داده می‌شود",
+      "CLIENT_TYPE": "نوع کارخواه",
+      "CLIENT_TYPE_IMMUTABLE": "پس از ایجاد، نوع کارخواه قابل تغییر نیست.",
+      "REDIRECT_URIS": "نشانی‌های بازگشت",
+      "REDIRECT_URI_PLACEHOLDER": "https://your-app.example.com/oauth/callback",
+      "ADD_REDIRECT_URI": "افزودن نشانی بازگشت",
+      "ALLOWED_SCOPES": "محدوده‌های مجاز",
+      "SCOPE_PLACEHOLDER": "برای مثال offline_access",
+      "ADD_SCOPE": "افزودن محدوده",
+      "GRANT_TYPES": "انواع مجوزدهی",
+      "PKCE_REQUIRED": "الزام PKCE (اجرای اجباری در آینده)",
+      "ACCESS_TTL": "عمر توکن دسترسی (ثانیه)",
+      "REFRESH_TTL": "عمر توکن نوسازی (ثانیه)",
+      "REDIRECT_URI": "نشانی بازگشت {{index}}",
+      "REMOVE_REDIRECT_URI": "حذف نشانی بازگشت {{index}}",
+      "ALLOWED_SCOPE": "محدوده مجاز {{index}}",
+      "REMOVE_SCOPE": "حذف محدوده {{index}}"
     },
-    "TITLE": "کلاینت‌های OAuth",
-    "EMPTY": {},
-    "DIALOG": {},
-    "SECRET_DIALOG": {},
-    "CONFIRM": {},
-    "TOASTS": {},
-    "ERRORS": {}
+    "TITLE": "کارخواه‌های OAuth",
+    "EMPTY": {
+      "TITLE": "هنوز هیچ کارخواه OAuth ثبت نشده است.",
+      "HINT": "برای افزودن نخستین یکپارچه‌سازی (مانند Activepieces، n8n یا Make.com) روی «ثبت برنامه» کلیک کنید."
+    },
+    "DIALOG": {
+      "CREATE_TITLE": "ثبت کارخواه OAuth جدید",
+      "EDIT_TITLE": "ویرایش کارخواه OAuth"
+    },
+    "SECRET_DIALOG": {
+      "TITLE": "کلید محرمانه کارخواه را ذخیره کنید",
+      "WARNING": "این تنها باری است که کلید محرمانه کارخواه نمایش داده می‌شود. اکنون آن را کپی و در یکپارچه‌سازی شخص ثالث ذخیره کنید؛ در صورت گم‌شدن، فقط با تعویض کلید می‌توان آن را بازیابی کرد.",
+      "CLIENT_ID": "شناسه کارخواه",
+      "CLIENT_SECRET": "کلید محرمانه کارخواه",
+      "ACKNOWLEDGE": "شناسه و کلید محرمانه کارخواه را کپی و در جای امن ذخیره کرده‌ام.",
+      "CLOSE": "ذخیره شد؛ بستن",
+      "COPIED_CLIENT_ID": "شناسه کارخواه در کلیپ‌بورد کپی شد",
+      "COPIED_SECRET": "کلید محرمانه کارخواه در کلیپ‌بورد کپی شد",
+      "COPY_CLIENT_ID_ARIA": "کپی شناسه کارخواه",
+      "COPY_SECRET_ARIA": "کپی کلید محرمانه کارخواه"
+    },
+    "CONFIRM": {
+      "ROTATE_SECRET": "کلید محرمانه کارخواه «{{name}}» تعویض شود؟ کلید قبلی بلافاصله برای تبادل توکن‌های جدید از کار می‌افتد.",
+      "DELETE": "دسترسی «{{name}}» لغو شود؟ این کار بلافاصله مانع دریافت توکن‌های جدید توسط برنامه شخص ثالث می‌شود."
+    },
+    "TOASTS": {
+      "CREATED": "«{{name}}» ثبت شد",
+      "UPDATED": "کارخواه OAuth به‌روزرسانی شد",
+      "SECRET_ROTATED": "کلید محرمانه کارخواه تعویض شد",
+      "DELETED": "دسترسی کارخواه OAuth لغو شد",
+      "CLIENT_ID_COPIED": "شناسه کارخواه در کلیپ‌بورد کپی شد"
+    },
+    "ERRORS": {
+      "LOAD_FAILED": "بارگذاری کارخواه‌های OAuth انجام نشد",
+      "CREATE_FAILED": "ثبت کارخواه OAuth انجام نشد",
+      "UPDATE_FAILED": "به‌روزرسانی کارخواه OAuth انجام نشد",
+      "ROTATE_FAILED": "تعویض کلید محرمانه کارخواه انجام نشد",
+      "DELETE_FAILED": "لغو دسترسی کارخواه OAuth انجام نشد",
+      "COPY_FAILED": "کپی در کلیپ‌بورد انجام نشد"
+    },
+    "SUBTITLE": "برنامه‌های شخص ثالثی را ثبت و مدیریت کنید که می‌توانند از طرف کاربران شما برای دسترسی به Ever Gauzy درخواست مجوز کنند."
   },
   "USER_API_TOKENS": {
     "TABLE": {
@@ -5126,8 +5385,51 @@
       "REMOVE": "حذف",
       "URL": "نشانی اینترنتی"
     },
-    "TOOLBAR": {},
-    "TABLE": {}
+    "TOOLBAR": {
+      "LABEL": "قالب‌بندی متن",
+      "UNDO": "واگرد",
+      "REDO": "ازنو",
+      "PARAGRAPH": "پاراگراف",
+      "HEADING": "عنوان {{level}}",
+      "BOLD": "ضخیم",
+      "ITALIC": "مورب",
+      "UNDERLINE": "زیرخط‌دار",
+      "STRIKE": "خط‌خورده",
+      "CODE": "کد درون‌خطی",
+      "CODE_BLOCK": "بلوک کد",
+      "SUBSCRIPT": "زیرنویس",
+      "SUPERSCRIPT": "بالانویس",
+      "TEXT_COLOR": "رنگ متن",
+      "HIGHLIGHT": "برجسته‌سازی",
+      "FONT_FAMILY": "قلم",
+      "ALIGN_LEFT": "تراز از راست",
+      "ALIGN_CENTER": "تراز وسط",
+      "ALIGN_RIGHT": "تراز از چپ",
+      "ALIGN_JUSTIFY": "تراز دوطرفه",
+      "BULLET_LIST": "فهرست نشانه‌دار",
+      "ORDERED_LIST": "فهرست شماره‌دار",
+      "TASK_LIST": "فهرست وظایف",
+      "BLOCKQUOTE": "نقل‌قول",
+      "HORIZONTAL_RULE": "جداکننده",
+      "LINK": "افزودن پیوند",
+      "UNLINK": "حذف پیوند",
+      "TABLE": "درج جدول",
+      "IMAGE": "درج تصویر",
+      "CLEAR_FORMAT": "پاک‌کردن قالب‌بندی"
+    },
+    "TABLE": {
+      "ROW_ADD_ABOVE": "افزودن ردیف در بالا",
+      "ROW_ADD_BELOW": "افزودن ردیف در پایین",
+      "ROW_DELETE": "حذف ردیف",
+      "COL_ADD_LEFT": "افزودن ستون در سمت چپ",
+      "COL_ADD_RIGHT": "افزودن ستون در سمت راست",
+      "COL_DELETE": "حذف ستون",
+      "HEADER_ROW": "تغییر وضعیت ردیف سرستون",
+      "DELETE": "حذف جدول",
+      "TOOLBAR_LABEL": "ابزارهای جدول"
+    },
+    "CHARACTERS": "{{count}} نویسه",
+    "WORDS": "{{count}} واژه"
   },
   "FAVORITES": {
     "ALL": "همه",
