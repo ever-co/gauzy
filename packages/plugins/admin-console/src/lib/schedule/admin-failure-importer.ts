@@ -101,7 +101,7 @@ export class AdminFailureImporter {
 			try {
 				await this.importFailedRunsOf(jobId);
 			} catch (error) {
-				throw new Error(`the failed runs of "${jobId}" were not read: ${messageOf(error)}`);
+				throw new Error(`the failed runs of "${jobId}" were not read: ${messageOf(error)}`, { cause: error });
 			}
 			this.jobsOver.delete(jobId);
 		}
