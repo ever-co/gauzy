@@ -1,10 +1,13 @@
 import { HttpStatus } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { ApiErrorCode, ApiException } from '../core/errors';
-import { findReservedDataKey, findReservedQueryKey, ReservedDataKey } from './reserved-data-keys';
+import { findReservedDataKey, findReservedFormKey, findReservedQueryKey, ReservedDataKey } from './reserved-data-keys';
 
 /** Where in the request a reserved key was found. */
 export type ReservedDataKeyLocation = 'body' | 'query';
+
+/** A request whose body bytes bootstrap kept as sent. */
+type RequestWithRawBody = Request & { rawBody?: Buffer };
 
 /**
  * Routes the check leaves alone, `*` standing for any one path segment; a route covers every path below it.
@@ -65,11 +68,24 @@ function rawQueryOf(url: string): string {
 	return url.slice(queryStart + 1);
 }
 
+/** A form body as sent, or `''` when the request carries none. */
+function rawFormOf(request: RequestWithRawBody): string {
+	const isForm = Boolean(request.is('application/x-www-form-urlencoded'));
+	if (!isForm || !request.rawBody) {
+		return '';
+	}
+	return request.rawBody.toString('utf8');
+}
+
 /** The refusal for the first reserved key of the body, else of the query string, or `null` when neither holds one. */
-function refusalFor(request: Request): ApiException | null {
+function refusalFor(request: RequestWithRawBody): ApiException | null {
 	const inBody = findReservedDataKey(request.body);
 	if (inBody) {
 		return reservedKeyRefusal(inBody, 'body');
+	}
+	const inForm = findReservedFormKey(rawFormOf(request));
+	if (inForm) {
+		return reservedKeyRefusal(inForm, 'body');
 	}
 	const inQuery = findReservedQueryKey(rawQueryOf(request.url));
 	if (inQuery) {
@@ -80,9 +96,9 @@ function refusalFor(request: Request): ApiException | null {
 
 /**
  * Refuses a request whose parsed body or query string holds a key named `toString`, `valueOf`, `hasOwnProperty`,
- * `constructor`, `prototype` or `__proto__`, at any depth, with a 400 that names the key and its path. Mounted right
- * after the body parsers, so it reads REST bodies, GraphQL variables and query strings before any route, guard or
- * validation pipe; a request without such a key passes untouched.
+ * `constructor`, `prototype` or `__proto__`, at any depth, with a 400 that names the key and its path. Mounted after
+ * the body parsers, CORS and helmet, so it reads REST bodies, form fields, GraphQL variables and query strings before
+ * any route, guard or validation pipe; a request without such a key passes untouched.
  *
  * @param exemptRoutes The routes left alone (see {@link RESERVED_KEY_CHECK_EXEMPT_ROUTES}).
  */

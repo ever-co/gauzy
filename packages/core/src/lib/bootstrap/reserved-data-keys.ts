@@ -181,11 +181,14 @@ export function findReservedDataKey(body: unknown): ReservedDataKey | null {
 	return { key: found.reservedKey, path };
 }
 
-/** The query parser reads at most this many parameters and ignores the rest. */
+/** The query parser reads this many parameters at most and ignores the rest; the form parser refuses more. */
 const PARAMETER_LIMIT = 1000;
 
 /** How many bracket groups of a query parameter's name the query parser reads as keys (its default depth). */
 const QUERY_KEY_DEPTH = 5;
+
+/** How many bracket groups of a form field's name the form parser reads as keys; it refuses a deeper name. */
+const FORM_KEY_DEPTH = 32;
 
 /** A name read as the parser reads it: `+` is a space, and text that does not decode stays as sent. */
 function decodeParameterText(text: string): string {
@@ -283,4 +286,15 @@ function findReservedParameterKey(rawParameters: string, depth: number): Reserve
  */
 export function findReservedQueryKey(rawQuery: string): ReservedDataKey | null {
 	return findReservedParameterKey(rawQuery, QUERY_KEY_DEPTH);
+}
+
+/**
+ * The first reserved key of a form body as sent, in the name of any of its fields, read for the same reason as a query
+ * string: the form parser drops a `__proto__` key without a word.
+ *
+ * @param rawForm The form body as sent (`application/x-www-form-urlencoded`).
+ * @returns The key, with the field's name as its path (`metadata[__proto__]`), or `null` when the form holds none.
+ */
+export function findReservedFormKey(rawForm: string): ReservedDataKey | null {
+	return findReservedParameterKey(rawForm, FORM_KEY_DEPTH);
 }

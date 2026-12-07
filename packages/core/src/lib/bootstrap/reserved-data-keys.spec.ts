@@ -1,4 +1,9 @@
-import { findReservedDataKey, findReservedQueryKey, RESERVED_DATA_KEYS } from './reserved-data-keys';
+import {
+	findReservedDataKey,
+	findReservedFormKey,
+	findReservedQueryKey,
+	RESERVED_DATA_KEYS
+} from './reserved-data-keys';
 
 /**
  * A key of a request body that the validation pipe and the object builder behind it would drop without a word: the
@@ -195,5 +200,22 @@ describe('findReservedQueryKey', () => {
 
 		expect(findReservedQueryKey(query)).toBeNull();
 		expect(findReservedQueryKey('')).toBeNull();
+	});
+});
+
+describe('findReservedFormKey', () => {
+	it('finds a reserved field name of a form body, __proto__ included, with the name as its path', () => {
+		expect(findReservedFormKey('name=Acme&metadata[__proto__][isAdmin]=true')).toEqual({
+			key: '__proto__',
+			path: 'metadata[__proto__][isAdmin]'
+		});
+		expect(findReservedFormKey('name=Acme&metadata[color]=blue')).toBeNull();
+	});
+
+	it('reads the 32 groups the form parser reads, past the five of the query parser', () => {
+		const name = 'a[1][2][3][4][5][toString]=1';
+
+		expect(findReservedFormKey(name)?.key).toBe('toString');
+		expect(findReservedQueryKey(name)).toBeNull();
 	});
 });

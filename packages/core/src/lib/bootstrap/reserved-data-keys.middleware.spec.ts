@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { readFileSync } from 'node:fs';
+import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
 import * as request from 'supertest';
 import { ApiExceptionFilter, DatabaseErrorFilter } from '../core/errors';
@@ -10,6 +11,13 @@ import { RESERVED_KEY_CHECK_EXEMPT_ROUTES, refuseReservedDataKeys } from './rese
 
 /** A browser origin the application allows. */
 const ALLOWED_ORIGIN = 'https://app.example.com';
+
+/** Keeps the body bytes as sent, as bootstrap keeps them. */
+function keepRawBody(incoming: IncomingMessage & { rawBody?: Buffer }, _response: unknown, buffer: Buffer): void {
+	if (buffer.length) {
+		incoming.rawBody = buffer;
+	}
+}
 
 /** One path of each route the check leaves alone, as a sender reaches it. */
 const EXEMPT_PATHS = [
@@ -71,7 +79,7 @@ describe('refuseReservedDataKeys', () => {
 		const moduleRef = await Test.createTestingModule({ controllers: [EchoController] }).compile();
 		app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
 		app.set('query parser', 'extended');
-		installBodyParsers(app, { graphqlPath: '/graphql', env: {} });
+		installBodyParsers(app, { graphqlPath: '/graphql', env: {}, verify: keepRawBody });
 		app.enableCors({ origin: [ALLOWED_ORIGIN], credentials: true });
 		app.use(refuseReservedDataKeys());
 		app.useGlobalFilters(new DatabaseErrorFilter(app.getHttpAdapter()));
@@ -149,6 +157,32 @@ describe('refuseReservedDataKeys', () => {
 			.expect(400);
 
 		expect(response.body.details).toEqual({ key: 'valueOf', path: 'metadata.valueOf', location: 'body' });
+	});
+
+	it('refuses a __proto__ field of a form body, which the form parser alone would drop', async () => {
+		const response = await request(app.getHttpServer())
+			.post('/api/notes')
+			.type('form')
+			.send('name=Acme&metadata[__proto__][isAdmin]=true')
+			.expect(400);
+
+		expect(response.body.details).toEqual({
+			key: '__proto__',
+			path: 'metadata[__proto__][isAdmin]',
+			location: 'body'
+		});
+	});
+
+	it('passes an ordinary form body to the route unchanged', async () => {
+		const response = await request(app.getHttpServer())
+			.post('/api/notes')
+			.type('form')
+			.send('name=Acme&note=toString%20and%20constructor&metadata[color]=blue')
+			.expect(200);
+
+		expect(response.body).toEqual({
+			body: { name: 'Acme', note: 'toString and constructor', metadata: { color: 'blue' } }
+		});
 	});
 
 	it('passes an ordinary body to the route unchanged', async () => {
