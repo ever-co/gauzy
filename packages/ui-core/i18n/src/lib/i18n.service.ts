@@ -3,7 +3,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, firstValueFrom, Observable } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { LanguagesEnum, NullableString } from '@gauzy/contracts';
-import { distinctUntilChange } from '@gauzy/ui-core/common';
+import { distinctUntilChange, setCalendarForLanguage } from '@gauzy/ui-core/common';
+import { NbLayoutDirectionService } from '@nebular/theme';
 
 /**
  * I18nService provides a wrapper around @ngx-translate's TranslateService
@@ -40,6 +41,7 @@ export class I18nService {
 	 * Use this for direct access to the ngx-translate API.
 	 */
 	readonly translateService = inject(TranslateService);
+	private readonly _directionService = inject(NbLayoutDirectionService, { optional: true });
 
 	/**
 	 * Gets the preferred language as an observable.
@@ -102,10 +104,12 @@ export class I18nService {
 	 */
 	setLanguage(lang: string): void {
 		this.translateService.use(lang);
+		setCalendarForLanguage(lang);
 		if (typeof document !== 'undefined') {
 			const isRtl = ['fa', 'ar', 'he'].includes(lang.split('-')[0].toLowerCase());
 			document.documentElement.setAttribute('lang', lang);
 			document.documentElement.setAttribute('dir', isRtl ? 'rtl' : 'ltr');
+			this._directionService?.setDirection(isRtl ? 'rtl' : 'ltr');
 		}
 		this._preferredLanguage$.next(lang);
 	}
