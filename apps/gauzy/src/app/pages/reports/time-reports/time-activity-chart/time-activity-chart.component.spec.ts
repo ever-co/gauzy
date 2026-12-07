@@ -113,6 +113,29 @@ describe('TimeActivityChartComponent', () => {
 		expect(build([]).view).toBe('lines');
 	});
 
+	it('filters a type out of the chart and its figures from the legend, never the last one shown', () => {
+		const component = build([day('2026-11-02', 6, 3), day('2026-11-03', 2, 8)]);
+		expect(component.busiest).toEqual({ date: '2026-11-03', hours: 10 });
+
+		component.toggleType(TimeLogType.MANUAL);
+		expect(component.isHidden(TimeLogType.MANUAL)).toBe(true);
+		expect(component.data.datasets[1].hidden).toBe(true);
+		expect(component.busiest).toEqual({ date: '2026-11-02', hours: 6 });
+		expect(component.dailyAverage).toBe(4);
+		// The lines view follows the same filter
+		expect(component.lineData.datasets[0]).toMatchObject({ label: TimeLogType.MANUAL, hidden: true });
+
+		component.toggleType(TimeLogType.IDLE);
+		component.toggleType(TimeLogType.RESUMED);
+		// Tracked is the last type shown: it stays
+		component.toggleType(TimeLogType.TRACKED);
+		expect(component.isHidden(TimeLogType.TRACKED)).toBe(false);
+
+		component.toggleType(TimeLogType.MANUAL);
+		expect(component.isHidden(TimeLogType.MANUAL)).toBe(false);
+		expect(component.busiest).toEqual({ date: '2026-11-03', hours: 10 });
+	});
+
 	it('has nothing to show for a range without time', () => {
 		const component = build([day('2026-11-02', 0), day('2026-11-03', 0)]);
 		expect(component.isEmpty).toBe(true);
