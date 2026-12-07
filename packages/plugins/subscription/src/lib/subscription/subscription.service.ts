@@ -86,6 +86,7 @@ import {
 	ICycleBookkeeping,
 	SubscriptionBillingService
 } from '../subscription-billing/subscription-billing.service';
+import { billingRunTallyOf, failedBillingOutcomeOf } from '../billing-run/subscription-billing-run.rules';
 import { Subscription } from './subscription.entity';
 import { MikroOrmSubscriptionRepository } from './repository/mikro-orm-subscription.repository';
 import { TypeOrmSubscriptionRepository } from './repository/type-orm-subscription.repository';
@@ -2067,24 +2068,16 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 				// One subscription that cannot be billed must not abandon the pass: the rest of the
 				// tenants' due cycles are owed their attempt, and the failure is reported as this
 				// subscription's outcome rather than as the run's.
-				const refusal = error as Error;
-
-				outcome = {
-					subscriptionId: subscription.id,
-					status: SubscriptionBillingStatus.FAILED,
-					replayed: false,
-					errorCode: /^([A-Z][A-Z0-9_]{3,}):/.exec(refusal.message)?.[1] ?? 'SUBSCRIPTION_BILL_FAILED',
-					message: refusal.message
-				};
+				outcome = failedBillingOutcomeOf(subscription.id, error);
 			}
 
 			results.push(outcome);
 
-			if (outcome.replayed || !outcome.billingId) {
-				skipped++;
-			} else if (outcome.status === SubscriptionBillingStatus.PAID || outcome.status === SubscriptionBillingStatus.INVOICED) {
+			const tally = billingRunTallyOf(outcome);
+
+			if (tally === 'billed') {
 				billed++;
-			} else if (outcome.status === SubscriptionBillingStatus.FAILED) {
+			} else if (tally === 'failed') {
 				failed++;
 			} else {
 				skipped++;
