@@ -310,7 +310,7 @@ export function matchesRunFilters(
  * What a run did, as its operation records it: one count per subscription it examined, and each failure with its
  * reason. A cycle that failed now counts as failed whether its charge was declined or it could not be raised at all
  * (no row written), so every failure listed is counted; a replay of an earlier failure is skipped, as the pass skips
- * it.
+ * it, except one still waiting for the dunning schedule's next attempt, which is held as the run's preview holds it.
  *
  * @param asOf The instant the run billed at, as an ISO string.
  * @param reported The subscriptions the run held and refused without billing.
@@ -323,8 +323,10 @@ export function billingRunResultOf(
 	outcomes: readonly ISubscriptionBillingOutcome[]
 ): ISubscriptionBillingRunResult {
 	const failures: ISubscriptionBillingRunFailure[] = [];
+	const billedAt = new Date(asOf);
 	let billed = 0;
 	let skipped = 0;
+	let waiting = 0;
 
 	for (const outcome of outcomes) {
 		const failedNow = outcome.status === SubscriptionBillingStatus.FAILED && !outcome.replayed;
@@ -336,6 +338,11 @@ export function billingRunResultOf(
 				errorCode: outcome.errorCode ?? 'SUBSCRIPTION_BILL_FAILED',
 				message: outcome.message
 			});
+			continue;
+		}
+
+		if (waitsForRetry(outcome, billedAt)) {
+			waiting++;
 			continue;
 		}
 
@@ -352,11 +359,24 @@ export function billingRunResultOf(
 		billed,
 		failed: failures.length,
 		skipped,
-		held: reported.held.length,
+		held: reported.held.length + waiting,
 		refused: reported.refusals.length,
 		failures,
 		refusals: reported.refusals
 	};
+}
+
+/**
+ * @param outcome What a cycle did.
+ * @param asOf The instant the run billed at.
+ * @returns True when the pass left a failed charge for the dunning schedule's next attempt, still ahead of the run.
+ */
+function waitsForRetry(outcome: ISubscriptionBillingOutcome, asOf: Date): boolean {
+	if (!outcome.replayed || !outcome.nextRetryAt) {
+		return false;
+	}
+
+	return new Date(outcome.nextRetryAt).getTime() > asOf.getTime();
 }
 
 /** A due subscription whose calendar waits on an open invoice (Q7-W4): no run bills it until the invoice is paid. */

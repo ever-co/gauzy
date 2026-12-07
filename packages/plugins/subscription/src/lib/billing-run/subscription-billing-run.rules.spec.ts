@@ -274,6 +274,23 @@ describe('billingRunResultOf', () => {
 			refusals: [refused]
 		});
 	});
+
+	it('holds a failed charge the pass left for the dunning schedule’s next attempt, as the preview holds it', () => {
+		const waiting = {
+			subscriptionId: SUBSCRIPTION,
+			billingId: BILLING,
+			status: SubscriptionBillingStatus.FAILED,
+			replayed: true,
+			nextRetryAt: DECEMBER_1
+		};
+		const replay = { ...waiting, subscriptionId: OTHER, nextRetryAt: NOVEMBER_25 };
+
+		const result = billingRunResultOf(NOVEMBER_26.toISOString(), { held: [held], refusals: [] }, [waiting, replay]);
+
+		expect(result).toMatchObject({ examined: 3, billed: 0, failed: 0, skipped: 1, held: 2, failures: [] });
+		// Today's pass counts it as it always has.
+		expect(billingRunTallyOf(waiting)).toBe('skipped');
+	});
 });
 
 describe('billingRunKeyOf', () => {
