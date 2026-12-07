@@ -173,6 +173,18 @@
     white-space: nowrap;
     overflow: visible;
   }
+
+  // With the details button, Activity and the button are fixed widths, so the
+  // badges line up from the right edge. Rendered, the header's figures sat
+  // 12px left of the rows' with the empty button column at full width, and
+  // 12px right of them without it: kept at no width, only the 12px gap before
+  // it counts, which sets the header's Time and Activity over the rows'.
+  .actions-column {
+    flex: 0 0 0;
+    width: 0;
+    min-width: 0;
+    margin: 0;
+  }
 }
 
 @include respond(lg) {
