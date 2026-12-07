@@ -38,6 +38,7 @@ import * as chalk from 'chalk';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { graphqlEndpointPath, installBodyParsers } from './body-parsers';
+import { refuseReservedDataKeys } from './reserved-data-keys.middleware';
 import { IncomingMessage } from 'node:http';
 import { EntitySubscriberInterface } from 'typeorm';
 import { ApplicationPluginConfig } from '@gauzy/common';
@@ -195,6 +196,9 @@ export async function bootstrap(pluginConfig?: Partial<ApplicationPluginConfig>)
 	})) {
 		console.warn(`[GraphQL] ${warning}`);
 	}
+	// Right after the parsers, before any route reads the body: a key the validation pipe would drop without a word
+	// (`toString`, `constructor`, `__proto__` ...) is refused with a 400 naming it (see ./reserved-data-keys.ts).
+	app.use(refuseReservedDataKeys());
 
 	// Enable CORS with specific settings
 	// In production, ALLOWED_ORIGINS should be set to a comma-separated list of trusted origins.
