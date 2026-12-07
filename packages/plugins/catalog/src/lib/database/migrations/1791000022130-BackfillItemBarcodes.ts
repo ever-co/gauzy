@@ -7,7 +7,7 @@ import {
 	lockMigrations,
 	migrationDialect,
 	quoteIdentifierFor,
-	withMysqlNamedLock
+	withDatabaseScopedMysqlLock
 } from '@gauzy/core';
 import { ItemBarcodeType } from '../../item-master.types';
 
@@ -176,7 +176,7 @@ export class BackfillItemBarcodes1791000022130 implements MigrationInterface {
 
 	public async mysqlUpQueryRunner(queryRunner: QueryRunner): Promise<void> {
 		// MySQL has no transaction-scoped advisory lock, and this step reads and then inserts.
-		await withMysqlNamedLock(queryRunner, LOCK_KEY, () => this.copyBarcodes(queryRunner, 'mysql'));
+		await withDatabaseScopedMysqlLock(queryRunner, LOCK_KEY, () => this.copyBarcodes(queryRunner, 'mysql'));
 	}
 
 	public async sqliteUpQueryRunner(queryRunner: QueryRunner): Promise<void> {
