@@ -245,7 +245,7 @@ function surfaces(): { service: Row; controller: Row; resolver: Row } {
 	return {
 		service: stubs.subscription,
 		controller: new SubscriptionController(stubs.subscription, {} as never) as Row,
-		resolver: new SubscriptionResolver(stubs.subscription, stubs.plan ?? {}, stubs.item ?? {}) as Row
+		resolver: new SubscriptionResolver(stubs.subscription, stubs.plan ?? {}, stubs.item ?? {}, {} as never) as Row
 	};
 }
 
@@ -685,7 +685,7 @@ describe('undo a cancellation at the end of the period — the two protocols rea
 		return {
 			service,
 			controller: new SubscriptionController(service as never, {} as never) as Row,
-			resolver: new SubscriptionResolver(service as never, {} as never, {} as never) as Row
+			resolver: new SubscriptionResolver(service as never, {} as never, {} as never, {} as never) as Row
 		};
 	};
 

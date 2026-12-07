@@ -18,8 +18,14 @@ import { SubscriptionPermissions } from '../../subscription.permissions';
 import {
 	ISubscription,
 	ISubscriptionBillingOutcome,
-	ISubscriptionUpcomingBilling
+	ISubscriptionBillingRunOutcome,
+	ISubscriptionBillingRunPreview,
+	ISubscriptionBillingRunRequest,
+	ISubscriptionUpcomingBilling,
+	SubscriptionBillingRunMode
 } from '../../subscription.types';
+import { assertBillingRunNamedList, billingRunModeOf } from '../../billing-run/subscription-billing-run.rules';
+import { SubscriptionBillingRunService } from '../../billing-run/subscription-billing-run.service';
 import { Subscription } from '../../subscription/subscription.entity';
 import { SubscriptionService } from '../../subscription/subscription.service';
 import { SubscriptionPlan } from '../../subscription-plan/subscription-plan.entity';
@@ -118,7 +124,8 @@ export class SubscriptionResolver {
 	constructor(
 		private readonly subscriptionService: SubscriptionService,
 		private readonly subscriptionPlanService: SubscriptionPlanService,
-		private readonly subscriptionItemService: SubscriptionItemService
+		private readonly subscriptionItemService: SubscriptionItemService,
+		private readonly billingRunService: SubscriptionBillingRunService
 	) {}
 
 	/**
@@ -205,6 +212,27 @@ export class SubscriptionResolver {
 	@Query('upcomingSubscriptionBilling')
 	async upcomingSubscriptionBilling(@Args('id') id: ID): Promise<ISubscriptionUpcomingBilling | null> {
 		return await this.subscriptionService.previewNextBilling(id);
+	}
+
+	/**
+	 * Previews a billing run, writing nothing.
+	 *
+	 * The route it mirrors is `POST /subscriptions/billing-run` with `preview`: the same preview of the same filters,
+	 * under the same billing grant, because it lists what each subscription the run takes would be charged.
+	 *
+	 * @param input The run's filters and instant.
+	 * @returns What the run would do to each subscription it takes, and the amount per currency.
+	 */
+	@Permissions(SubscriptionPermissions.SUBSCRIPTIONS_BILL)
+	@Query('subscriptionBillingRunPreview')
+	async subscriptionBillingRunPreview(
+		@Args('input') input?: ISubscriptionBillingRunRequest
+	): Promise<ISubscriptionBillingRunPreview> {
+		const request = input ?? {};
+
+		assertBillingRunNamedList(request.subscriptionIds);
+
+		return await this.billingRunService.preview(request);
 	}
 
 	/**
@@ -689,21 +717,17 @@ export class SubscriptionResolver {
 	/**
 	 * Runs a billing pass.
 	 *
-	 * @param input The instant to run against, how many subscriptions one pass may take, and an
-	 * optional single subscription to restrict it to.
+	 * The input the mutation has always taken runs the pass it has always run. A list of subscriptions, a plan or a
+	 * customer records the run as an operation, as `POST /subscriptions/billing-run` does, and the payload names it.
+	 *
+	 * @param input The instant to run against, how many subscriptions one pass may take, and which subscriptions.
 	 * @returns The payload, carrying what the pass did.
 	 */
 	@Permissions(SubscriptionPermissions.SUBSCRIPTIONS_BILL)
 	@Mutation('runSubscriptionBilling')
-	async runSubscriptionBilling(
-		@Args('input') input?: { subscriptionId?: ID; limit?: number; asOf?: Date }
-	) {
+	async runSubscriptionBilling(@Args('input') input?: ISubscriptionBillingRunRequest) {
 		try {
-			const run = await this.subscriptionService.runBilling({
-				asOf: input?.asOf,
-				limit: input?.limit,
-				subscriptionId: input?.subscriptionId
-			});
+			const run = await this.runBilling(input ?? {});
 
 			return {
 				...run,
@@ -713,6 +737,24 @@ export class SubscriptionResolver {
 		} catch (error) {
 			return { examined: 0, billed: 0, failed: 0, skipped: 0, results: [], userErrors: [toUserError(error)] };
 		}
+	}
+
+	/**
+	 * @param input The run's input.
+	 * @returns What the pass, or the run recorded as an operation, did.
+	 */
+	private async runBilling(input: ISubscriptionBillingRunRequest): Promise<ISubscriptionBillingRunOutcome> {
+		assertBillingRunNamedList(input.subscriptionIds);
+
+		if (billingRunModeOf(input) === SubscriptionBillingRunMode.RUN) {
+			return await this.billingRunService.run(input);
+		}
+
+		return await this.subscriptionService.runBilling({
+			asOf: input.asOf,
+			limit: input.limit,
+			subscriptionId: input.subscriptionId
+		});
 	}
 
 	/**
