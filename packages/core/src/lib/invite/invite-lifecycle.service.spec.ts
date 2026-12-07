@@ -164,6 +164,34 @@ describe('InviteLifecycleService', () => {
 		expect(table.rows[0].reminderClaimedAt).toBeNull();
 	});
 
+	it('judges each invitation at the time the pass reaches it, so one that lapsed meanwhile gets no reminder', async () => {
+		const table = inviteTable([
+			invitation(),
+			invitation({
+				id: 'invite-nadia',
+				email: 'nadia@example.com',
+				expireDate: new Date('2026-12-08T10:01:00.000Z')
+			})
+		]);
+		const emails = mailer();
+		let clock = 0;
+		const clockSpy = jest.spyOn(Date, 'now').mockImplementation(() => clock);
+		emails.inviteEmployee.mockImplementationOnce(async () => {
+			clock += 2 * 60_000;
+			return undefined;
+		});
+
+		try {
+			expect(await server(table, emails).remindAtHalfLife(SCOPE, AFTER_HALF_LIFE)).toBe(1);
+		} finally {
+			clockSpy.mockRestore();
+		}
+
+		expect(emails.inviteEmployee).toHaveBeenCalledTimes(1);
+		expect(emails.inviteEmployee).toHaveBeenCalledWith(expect.objectContaining({ email: 'marie@example.com' }));
+		expect(table.rows[1].reminderClaimedAt ?? null).toBeNull();
+	});
+
 	it('reminds with the invitation email it was sent with: the team one with its code, or the user one', async () => {
 		const table = inviteTable([
 			invitation({ id: 'invite-team', teams: [{ id: 'team-a', name: 'Support' }] }),

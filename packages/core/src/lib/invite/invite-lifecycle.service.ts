@@ -92,10 +92,11 @@ export class InviteLifecycleService {
 	 * tries again.
 	 *
 	 * @param scope - The organization.
-	 * @param now - The current time.
+	 * @param now - The current time, when the pass starts; each invitation is judged at the time the pass reaches it.
 	 * @returns How many reminders were sent.
 	 */
 	async remindAtHalfLife(scope: IInviteScope, now: Date): Promise<number> {
+		const startedAt = Date.now();
 		const candidates: IInvite[] = await this.inviteService.typeOrmInviteRepository.find({
 			where: {
 				tenantId: scope.tenantId,
@@ -109,10 +110,11 @@ export class InviteLifecycleService {
 
 		let sent = 0;
 		for (const invite of candidates) {
-			if (!isReminderDue(invite, now)) {
+			const reachedAt = timeInPass(now, startedAt);
+			if (!isReminderDue(invite, reachedAt)) {
 				continue;
 			}
-			const reminded = await this.remind(invite, now);
+			const reminded = await this.remind(invite, reachedAt);
 			if (reminded) {
 				sent++;
 			}
@@ -135,7 +137,8 @@ export class InviteLifecycleService {
 				id: invite.id,
 				reminderSentAt: IsNull(),
 				reminderClaimedAt: isUnclaimed,
-				status: InviteStatusEnum.INVITED
+				status: InviteStatusEnum.INVITED,
+				expireDate: MoreThan(now)
 			},
 			{ reminderClaimedAt: claimedAt }
 		);
@@ -212,6 +215,18 @@ function typeOfUnrecordedInvitation(invite: IInvite): InvitationTypeEnum {
 		return InvitationTypeEnum.EMPLOYEE;
 	}
 	return InvitationTypeEnum.USER;
+}
+
+/**
+ * The time of a pass, moved on by how long the pass has run: sending each email takes time, and an invitation can
+ * lapse before the pass reaches it.
+ *
+ * @param now - The time the pass started at.
+ * @param startedAt - The clock when the pass started, in milliseconds.
+ */
+function timeInPass(now: Date, startedAt: number): Date {
+	const elapsed = Date.now() - startedAt;
+	return new Date(now.getTime() + elapsed);
 }
 
 /**
