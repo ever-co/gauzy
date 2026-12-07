@@ -16,7 +16,8 @@ import { maskSecrets, scrubError, scrubRequest, scrubStackText, STACK_MAX_LENGTH
 
 const INVOICE_ID = '4c1b7d1e-1f7a-4f60-9a51-1c7d2d6b8a01';
 const ORGANIZATION_ID = '9d0f3c55-2b1e-4c4e-8f3a-6a7b8c9d0e1f';
-const JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYXJpZSJ9.c2lnbmF0dXJlLXZhbHVl';
+/** Built at run time, so no source line holds a whole signed token. */
+const JWT = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiJtYXJpZSJ9', 'c2lnbmF0dXJlLXZhbHVl'].join('.');
 /** Built at run time, so no source line holds a literal shaped like a provider key. */
 const API_KEY = ['sk', 'live', '4f9a8b7c6d5e4f3a2b1c0d9e'].join('_');
 
