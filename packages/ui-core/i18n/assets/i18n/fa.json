@@ -517,9 +517,9 @@
     "INCOME": "درآمد",
     "EXPENSES": "هزینه‌ها",
     "HELP": "راهنما",
-    "ABOUT": "درباره",
+    "ABOUT": "درباره ما",
     "CONTACTS": "مخاطبان",
-    "ADMIN": "مدیر سیستم",
+    "ADMIN": "مدیر",
     "EMPLOYEE_LEVEL": "سطح کارمند",
     "EMPLOYEES": "کارمندان",
     "MANAGE": "مدیریت",
@@ -581,18 +581,18 @@
     "ORGANIZATION": "سازمان",
     "TENANT": "مستأجر",
     "JOBS": "فرصت‌های شغلی",
-    "PROPOSAL_TEMPLATE": "الگوی پیشنهاد",
-    "JOBS_SEARCH": "مرور",
+    "PROPOSAL_TEMPLATE": "قالب پیشنهاد",
+    "JOBS_SEARCH": "جست‌وجو",
     "GOALS": "اهداف",
     "PAYMENTS": "پرداخت‌ها",
     "BILLING": "صورتحساب",
     "INITIATIVES": "ابتکارها",
-    "PIPELINES": "خطوط فروش",
+    "PIPELINES": "فرایندها",
     "DASHBOARD": "داشبورد",
     "DASHBOARDS": "داشبوردها",
-    "APPOINTMENTS": "قرارهای ملاقات",
+    "APPOINTMENTS": "قرارها",
     "RECURRING_EXPENSE": "هزینه‌های تکرارشونده",
-    "POSITIONS": "موقعیت‌های شغلی",
+    "POSITIONS": "سمت‌ها",
     "INTEGRATIONS": "برنامه‌ها و یکپارچه‌سازی‌ها",
     "PROPOSALS": "پیشنهادها",
     "TIME_OFF": "مرخصی",
@@ -609,11 +609,40 @@
     "CUSTOM_SMTP": "SMTP سفارشی",
     "OAUTH_CLIENTS": "کلاینت‌های OAuth",
     "API_TOKENS": "توکن‌های API",
-    "INVENTORY": "موجودی انبار",
+    "INVENTORY": "انبار",
     "SALES": "فروش",
     "FEATURES": "قابلیت‌ها",
-    "ACCOUNTING_TEMPLATES": "الگوهای حسابداری",
-    "WHATS_NEW": "تازه‌ها"
+    "ACCOUNTING_TEMPLATES": "قالب‌های حسابداری",
+    "WHATS_NEW": "تازه‌ها",
+    "ADD_ITEM": "افزودن {{ name }}",
+    "BREADCRUMB": "مسیر راهنما",
+    "FAVORITES": "علاقه‌مندی‌ها",
+    "UPWORK": "Upwork",
+    "MAKE_COM": "Make.com",
+    "ZAPIER": "Zapier",
+    "GAUZY_AI": "هوش مصنوعی Gauzy",
+    "ACTIVEPIECES": "Activepieces",
+    "MONITORING": "پایش",
+    "DANGER_ZONE": "بخش حساس",
+    "INVITE_PEOPLE": "دعوت از افراد",
+    "EQUIPMENT_SHARING": "اشتراک‌گذاری تجهیزات",
+    "RECURRING_INVOICES": "فاکتورهای دوره‌ای",
+    "INVOICES_RECEIVED": "فاکتورهای دریافتی",
+    "ESTIMATES_RECEIVED": "برآوردهای دریافتی",
+    "JOBS_MATCHING": "تطبیق فرصت‌های شغلی",
+    "TEAM_TASKS": "وظایف تیم",
+    "TIME_ACTIVITY": "زمان و فعالیت",
+    "TIMESHEETS": "برگه‌های ثبت زمان",
+    "TIME_REPORTS": "گزارش زمان",
+    "WEEKLY_TIME_REPORTS": "گزارش هفتگی",
+    "ACCOUNTING_REPORTS": "گزارش‌های حسابداری",
+    "PAYMENT_GATEWAYS": "درگاه‌های پرداخت",
+    "SMS_GATEWAYS": "درگاه‌های پیامک",
+    "FOCUS": "تمرکز",
+    "APPLICATIONS": "برنامه‌ها",
+    "OPEN_GA_BROWSER": "باز کردن Gauzy در مرورگر",
+    "START_SERVER": "راه‌اندازی سرور",
+    "STOP_SERVER": "توقف سرور"
   },
   "SETTINGS_MENU": {
     "LANGUAGE": "زبان",
@@ -1856,17 +1885,45 @@
     "HELP": "راهنما",
     "TIMER": "شروع زمان‌سنج",
     "TIME_LOG": "ثبت زمان",
-    "FAQ": "سؤالات متداول",
+    "FAQ": "پرسش‌های متداول",
     "CONTRACT": "قرارداد",
-    "CHAT": "گفت‌وگوی پشتیبانی"
+    "CHAT": "گفت‌وگو با پشتیبانی"
   },
   "QUICK_ACTIONS_MENU": {
     "DOCUMENTS": {
-      "UPLOAD": "بارگذاری"
+      "UPLOAD": "بارگذاری",
+      "NEW_PAGE": "صفحه جدید"
     },
     "ADD_DEPARTMENT": "افزودن واحد سازمانی",
     "START_TIMER": "شروع زمان‌سنج",
-    "TIME_LOG": "ثبت زمان"
+    "TIME_LOG": "ثبت زمان",
+    "CREATE_INVOICE": "ایجاد فاکتور",
+    "RECEIVED_INVOICES": "فاکتورهای دریافتی",
+    "CREATE_INCOME": "ثبت درآمد",
+    "CREATE_EXPENSE": "ثبت هزینه",
+    "CREATE_ESTIMATE": "ایجاد برآورد",
+    "RECEIVED_ESTIMATES": "برآوردهای دریافتی",
+    "CREATE_PAYMENT": "ثبت پرداخت",
+    "ADD_EMPLOYEE": "افزودن کارمند",
+    "ADD_INVENTORY": "افزودن موجودی انبار",
+    "ADD_EQUIPMENT": "افزودن تجهیزات",
+    "ADD_VENDOR": "افزودن فروشنده",
+    "CREATE_TEAM": "ایجاد تیم",
+    "CREATE_TASK": "ایجاد وظیفه",
+    "CREATE_PROJECT": "ایجاد پروژه",
+    "VIEW_TASKS": "مشاهده وظایف",
+    "VIEW_TEAM_TASKS": "مشاهده وظایف تیم",
+    "CREATE_CANDIDATE": "افزودن داوطلب",
+    "CREATE_PROPOSAL": "ایجاد پیشنهاد",
+    "CREATE_CONTRACT": "ایجاد قرارداد",
+    "CREATE_LEAD": "ایجاد سرنخ",
+    "CREATE_CUSTOMER": "ایجاد مشتری",
+    "CREATE_CLIENT": "افزودن مشتری",
+    "VIEW_CLIENTS": "مشاهده مشتریان",
+    "STOP_TIMER": "توقف زمان‌سنج",
+    "VIEW_APPOINTMENTS": "مشاهده قرارها",
+    "VIEW_TIME_ACTIVITY": "مشاهده زمان و فعالیت",
+    "VIEW_INVOICE": "مشاهده فاکتور"
   },
   "QUICK_ACTIONS_GROUP": {
     "ACCOUNTING": "حسابداری",
@@ -1883,7 +1940,7 @@
     "SAVE": "ذخیره",
     "VALIDATION": {
       "EMAIL_REQUIRED": "وارد کردن ایمیل الزامی است!",
-      "PASSWORDS_DO_NOT_MATCH": "گذرواژه‌ها یکسان نیستند!"
+      "PASSWORDS_DO_NOT_MATCH": "گذرواژه‌ها با یکدیگر مطابقت ندارند!"
     },
     "FIRST_NAME": "نام",
     "LAST_NAME": "نام خانوادگی",
@@ -2011,10 +2068,10 @@
     "SELECT_PROJECT": "پروژه",
     "SELECT_TEAM": "تیم",
     "EVER_APPS": "برنامه‌ها",
-    "AI_CHAT": "گفت‌وگوی هوشمند Ever",
+    "AI_CHAT": "Ever SI",
     "COLLAPSE_SIDEBAR": "جمع کردن نوار کناری",
     "EXPAND_SIDEBAR": "باز کردن نوار کناری",
-    "SWITCH_EVER_APP": "رفتن به برنامه دیگر Ever",
+    "SWITCH_EVER_APP": "تغییر به برنامه دیگر Ever",
     "WORKSPACE": "فضای کاری",
     "SWITCH_WORKSPACE": "تغییر فضای کاری",
     "SWITCH_TO_DARK_THEME": "تغییر به پوسته تیره",
@@ -2022,7 +2079,29 @@
   },
   "APP_LAUNCHER": {
     "ADD": "افزودن",
-    "LINES": {}
+    "LINES": {
+      "PLATFORM": "یک حساب برای همه برنامه‌های Ever",
+      "WORKS": "عامل‌های هوشمند برای اداره کسب‌وکار شما",
+      "TEAMS": "مدیریت کار و پروژه",
+      "GAUZY": "ERP، CRM و منابع انسانی در یک برنامه",
+      "REC": "ضبط و ثبت تصویر صفحه",
+      "TRADUORA": "مدیریت ترجمه برای تیم‌ها",
+      "DEMAND": "بازارهای تجارت و خدمات درخواستی",
+      "TECH": "مهندسان و عامل‌های عملیاتی برای استخدام"
+    },
+    "YOU_ARE_HERE": "مکان فعلی شما",
+    "SOON": "به‌زودی",
+    "BETA": "نسخه آزمایشی",
+    "FOOTER": "ممکن است لازم باشد دوباره وارد حساب شوید",
+    "OPEN_APP": "باز کردن {{ app }}",
+    "CURRENT_APP": "{{ app }}، برنامه فعلی شماست",
+    "ADD_HINT": "برنامه‌های خود را به پلتفرم Ever اضافه کنید",
+    "PLACEMENT_TITLE": "راه‌انداز برنامه‌ها",
+    "PLACEMENT_DESCRIPTION": "میانبر برنامه‌های دیگر Ever در این قسمت قرار می‌گیرد. این تنظیم فقط برای همین مرورگر اعمال می‌شود.",
+    "PLACEMENT_SIDEBAR": "نوار کناری",
+    "PLACEMENT_HEADER": "نوار بالایی",
+    "PLACEMENT_RAIL": "نوار سمت چپ",
+    "NOT_SAVED": "مرورگر این انتخاب را ذخیره نکرد؛ بنابراین فقط تا زمان بارگذاری دوباره صفحه معتبر است."
   },
   "AI_ASSISTANT": {
     "CANCEL": "لغو",
@@ -2337,8 +2416,8 @@
   "DIALOG": {
     "CONFIRM": "تأیید",
     "ALERT": "هشدار",
-    "DELETE_CONFIRM": "تأیید حذف",
-    "QUICK_ACTIONS": "اقدام‌های سریع"
+    "DELETE_CONFIRM": "هشدار",
+    "QUICK_ACTIONS": "عملیات سریع"
   },
   "SETTINGS_FILE_STORAGE": {
     "SUMMARY": {
@@ -2620,18 +2699,18 @@
     "STATUS": "وضعیت",
     "HELP": "راهنما",
     "PROFILE": "نمایه",
-    "ACCOUNT": "حساب",
+    "ACCOUNT": "حساب کاربری",
     "PREFERENCES": "ترجیحات",
     "AVAILABLE": "در دسترس",
     "UNAVAILABLE": "در دسترس نیست",
-    "PAUSE_NOTIFICATIONS": "توقف موقت اعلان‌ها",
-    "FOR_1_HOUR": "برای ۱ ساعت",
-    "FOR_2_HOURS": "برای ۲ ساعت",
+    "PAUSE_NOTIFICATIONS": "توقف اعلان‌ها",
+    "FOR_1_HOUR": "به مدت ۱ ساعت",
+    "FOR_2_HOURS": "به مدت ۲ ساعت",
     "UNTIL_TOMORROW": "تا فردا",
     "CUSTOM": "سفارشی",
-    "SET_AS_NOTIFICATION_SCHEDULE": "تنظیم برنامه اعلان‌ها",
-    "SET_YOURSELF_AS_AWAY": "وضعیت خود را <strong>دور از دسترس</strong> تنظیم کنید 😴",
-    "SET_YOURSELF_AS_ACTIVE": "وضعیت خود را <strong>فعال</strong> تنظیم کنید",
+    "SET_AS_NOTIFICATION_SCHEDULE": "تنظیم زمان‌بندی اعلان‌ها",
+    "SET_YOURSELF_AS_AWAY": "تنظیم وضعیت به <strong>دور از دسترس</strong> 😴",
+    "SET_YOURSELF_AS_ACTIVE": "تنظیم وضعیت به <strong>فعال</strong>",
     "HOTKEYS": "کلیدهای میانبر",
     "SIGN_OUT": "خروج از حساب",
     "DOWNLOAD_APPS": "دریافت برنامه‌ها",
@@ -3145,14 +3224,14 @@
     "BY": "توسط",
     "RIGHTS_RESERVED": "تمامی حقوق محفوظ است.",
     "PRESENT": "اکنون",
-    "LEGAL": "اسناد حقوقی",
+    "LEGAL": "حقوقی",
     "TERMS_OF_SERVICE": "شرایط استفاده از خدمات",
     "COOKIE_POLICY": "سیاست کوکی‌ها",
-    "DPIA_SUPPORT_PACK": "بسته پشتیبانی ارزیابی اثرات حفاظت از داده",
+    "DPIA_SUPPORT_PACK": "بسته پشتیبانی DPIA",
     "VERSION_HINT": "نسخه انتشار — مشاهده در GitHub",
-    "COMMIT": "نسخه ثبت‌شده",
-    "COMMIT_HINT": "نسخه مستقرشده — مشاهده در GitHub",
-    "API": "رابط برنامه‌نویسی"
+    "COMMIT": "کامیت",
+    "COMMIT_HINT": "کامیت مستقرشده — مشاهده در GitHub",
+    "API": "API"
   },
   "NOTES": {
     "INCOME": {},
@@ -3217,7 +3296,7 @@
   "LEGAL": {
     "PRIVACY_POLICY": "سیاست حفظ حریم خصوصی",
     "TERMS_AND_CONDITIONS": "شرایط و ضوابط",
-    "DPIA_SUPPORT_PACK": "بسته پشتیبانی ارزیابی اثرات حفاظت از داده",
+    "DPIA_SUPPORT_PACK": "بسته پشتیبانی DPIA",
     "DOCUMENT_VERSION": "نسخه {{ version }}",
     "DOCUMENT_EFFECTIVE_DATE": "لازم‌الاجرا از {{ date }}"
   },
@@ -3245,9 +3324,17 @@
     "ITEMS": "مورد"
   },
   "WORKSPACE_CREATE": {
-    "ACCOUNT_CREATION": {},
-    "WORKSPACE_SETUP": {},
-    "BUTTONS": {}
+    "ACCOUNT_CREATION": {
+      "TITLE": "ایجاد حساب کاربری",
+      "SUBTITLE": "برای ایجاد فضای کاری جدید، نمایه خود را تکمیل کنید."
+    },
+    "WORKSPACE_SETUP": {
+      "TITLE": "راه‌اندازی فضای کاری",
+      "SUBTITLE": "سازمان خود را ایجاد کنید و شروع به کار کنید."
+    },
+    "BUTTONS": {
+      "CONTINUE_TO_WORKSPACE_SETUP": "ادامه به راه‌اندازی فضای کاری"
+    }
   },
   "NO_IMAGE": {
     "ADD_DROP": "افزودن یا رها کردن تصویر",
