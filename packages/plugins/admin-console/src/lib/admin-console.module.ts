@@ -4,6 +4,8 @@ import { FeatureModule, JobExecutionModule, RolePermissionModule, TenantSettingM
 import { AdminDeadLetterStoreService } from './dead-letters/admin-dead-letter-store.service';
 import { AdminDeadLettersController } from './dead-letters/admin-dead-letters.controller';
 import { AdminDeadLettersService } from './dead-letters/admin-dead-letters.service';
+import { AdminErrorCaptureModule } from './errors/admin-error-capture.module';
+import { ADMIN_ERROR_ENTITIES } from './errors/admin-errors-data.module';
 import { ADMIN_JOB_ENTITIES, AdminJobsDataModule } from './jobs/admin-jobs-data.module';
 import { AdminJobsController } from './jobs/admin-jobs.controller';
 import { AdminJobsService } from './jobs/admin-jobs.service';
@@ -17,7 +19,7 @@ import { AdminWorkersService } from './workers/admin-workers.service';
 import { BacklogCardsService } from './workers/backlog-cards.service';
 
 /** The tables the console maps, in both ORMs. */
-export const ADMIN_CONSOLE_ENTITIES = [...ADMIN_JOB_ENTITIES, ...ADMIN_WORKER_ENTITIES];
+export const ADMIN_CONSOLE_ENTITIES = [...ADMIN_JOB_ENTITIES, ...ADMIN_WORKER_ENTITIES, ...ADMIN_ERROR_ENTITIES];
 
 /**
  * The console's Nest wiring. Every controller it declares is guarded by `TenantPermissionGuard`, `PermissionGuard`
@@ -29,6 +31,8 @@ export const ADMIN_CONSOLE_ENTITIES = [...ADMIN_JOB_ENTITIES, ...ADMIN_WORKER_EN
  * guards resolve, `TenantSettingModule` the tenant count the operator guard reads, and `AdminSettingsModule` the
  * settings hub, deployment switches and installation settings routes. `AdminUsersModule` declares no route: it
  * answers the sign-in facts the core user list routes add when asked, and only for a tenant with the feature on.
+ * `AdminErrorCaptureModule` binds the error log's sink the global filters report server errors to, and writes them
+ * while a tenant uses the console.
  */
 @Module({
 	imports: [
@@ -40,7 +44,8 @@ export const ADMIN_CONSOLE_ENTITIES = [...ADMIN_JOB_ENTITIES, ...ADMIN_WORKER_EN
 		RolePermissionModule,
 		TenantSettingModule,
 		AdminSettingsModule,
-		AdminUsersModule
+		AdminUsersModule,
+		AdminErrorCaptureModule
 	],
 	controllers: [AdminJobsController, AdminDeadLettersController, AdminWorkersController, AdminPluginsController],
 	providers: [
