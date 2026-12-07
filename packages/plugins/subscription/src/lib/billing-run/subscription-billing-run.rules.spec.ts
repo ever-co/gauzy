@@ -1,8 +1,99 @@
-import { SubscriptionBillingStatus } from '../subscription.types';
-import { billingRunTallyOf, failedBillingOutcomeOf } from './subscription-billing-run.rules';
+/**
+ * `@gauzy/core` boots the whole application graph from its barrel; the rules read only the money layer from it, which
+ * is the platform's real one here.
+ */
+jest.mock('@gauzy/core', () => ({
+	Money: jest.requireActual('@gauzy/core/src/lib/money/money').Money,
+	...jest.requireActual('@gauzy/core/src/lib/money/decimal')
+}));
+
+import { BadRequestException } from '@nestjs/common';
+import { SubscriptionBillingRunDecision, SubscriptionBillingStatus } from '../subscription.types';
+import {
+	billingRunInstantOf,
+	billingRunRefusalOf,
+	billingRunTallyOf,
+	billingRunTotalsOf,
+	cycleBillingDate,
+	failedBillingOutcomeOf
+} from './subscription-billing-run.rules';
 
 const SUBSCRIPTION = '00000000-0000-4000-8000-000000000101';
+const OTHER = '00000000-0000-4000-8000-000000000102';
 const BILLING = '00000000-0000-4000-8000-000000000201';
+
+const NOVEMBER_25 = new Date('2026-11-25T00:00:00.000Z');
+const NOVEMBER_26 = new Date('2026-11-26T00:00:00.000Z');
+const DECEMBER_1 = new Date('2026-12-01T00:00:00.000Z');
+
+describe('billingRunInstantOf', () => {
+	const now = new Date('2026-11-26T10:00:00.000Z');
+
+	it('bills as of now when the caller states no instant', () => {
+		expect(billingRunInstantOf(undefined, now)).toBe(now);
+	});
+
+	it('bills as of an instant that has come', () => {
+		expect(billingRunInstantOf(NOVEMBER_25, now)).toBe(NOVEMBER_25);
+		expect(billingRunInstantOf(now, now)).toBe(now);
+	});
+
+	it('refuses a future date', () => {
+		const tomorrow = new Date('2026-11-27T00:00:00.000Z');
+
+		expect(() => billingRunInstantOf(tomorrow, now)).toThrow(BadRequestException);
+		expect(() => billingRunInstantOf(tomorrow, now)).toThrow(/^SUBSCRIPTION_BILLING_RUN_FUTURE_DATE:/);
+	});
+});
+
+describe('cycleBillingDate and billingRunRefusalOf (FR-59)', () => {
+	it('bills a cycle of the period starting December 1 five days in advance on November 26', () => {
+		const billingDate = cycleBillingDate(DECEMBER_1, 5);
+
+		expect(billingDate).toEqual(NOVEMBER_26);
+		expect(billingRunRefusalOf({ billingDate }, NOVEMBER_26)).toBeNull();
+	});
+
+	it('refuses that cycle in a run on November 25, naming its billing date', () => {
+		const refusal = billingRunRefusalOf({ billingDate: cycleBillingDate(DECEMBER_1, 5) }, NOVEMBER_25);
+
+		expect(refusal?.reason).toBe('SUBSCRIPTION_NOT_DUE');
+		expect(refusal?.message).toContain(NOVEMBER_26.toISOString());
+	});
+
+	it('dates a cycle billed at its period start on that start', () => {
+		expect(cycleBillingDate(DECEMBER_1)).toEqual(DECEMBER_1);
+		expect(billingRunRefusalOf({ billingDate: DECEMBER_1 }, NOVEMBER_26)?.reason).toBe('SUBSCRIPTION_NOT_DUE');
+	});
+
+	it('refuses a subscription starting in the future, before its billing date is read', () => {
+		const refusal = billingRunRefusalOf({ startsAt: DECEMBER_1, billingDate: NOVEMBER_25 }, NOVEMBER_26);
+
+		expect(refusal?.reason).toBe('SUBSCRIPTION_NOT_STARTED');
+		expect(refusal?.message).toContain(DECEMBER_1.toISOString());
+	});
+
+	it('processes a subscription that started and a cycle that is due', () => {
+		expect(billingRunRefusalOf({ startsAt: NOVEMBER_25, billingDate: NOVEMBER_26 }, NOVEMBER_26)).toBeNull();
+		expect(billingRunRefusalOf({ startsAt: null, billingDate: null }, NOVEMBER_26)).toBeNull();
+	});
+});
+
+describe('billingRunTotalsOf', () => {
+	it('sums the billed lines per currency, exactly, and leaves the others out', () => {
+		const totals = billingRunTotalsOf([
+			{ subscriptionId: SUBSCRIPTION, decision: SubscriptionBillingRunDecision.BILL, amount: '10.10', currency: 'USD' },
+			{ subscriptionId: OTHER, decision: SubscriptionBillingRunDecision.BILL, amount: '0.20', currency: 'USD' },
+			{ subscriptionId: OTHER, decision: SubscriptionBillingRunDecision.BILL, amount: '5', currency: 'EUR' },
+			{ subscriptionId: OTHER, decision: SubscriptionBillingRunDecision.HOLD, amount: '99', currency: 'USD' }
+		]);
+
+		expect(totals).toEqual([
+			{ currency: 'USD', amount: '10.300000', cycles: 2 },
+			{ currency: 'EUR', amount: '5.000000', cycles: 1 }
+		]);
+	});
+});
 
 describe('billingRunTallyOf', () => {
 	it('counts a paid or invoiced cycle as billed', () => {
