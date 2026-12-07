@@ -1381,6 +1381,21 @@
 				"PRINTED_ON": "Wydrukowano {{ date }}"
 			}
 		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Szczegóły czasu i aktywności"
+			},
+			"CHART": {
+				"TITLE": "Czas według dni",
+				"BUSIEST_DAY": "Najbardziej pracowity dzień",
+				"DAYS_WORKED": "Dni przepracowane",
+				"DAYS_OVER": "Dni powyżej {{ hours }} h",
+				"TOTAL": "Razem",
+				"VIEW": "Widok wykresu",
+				"VIEW_COLUMNS": "Kolumny",
+				"VIEW_LINES": "Linie"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Otwórz projekt {{ name }}",

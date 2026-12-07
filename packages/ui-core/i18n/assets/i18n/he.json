@@ -1386,6 +1386,21 @@
 				"PRINTED_ON": "הודפס ב-{{ date }}"
 			}
 		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "פרטי זמן ופעילות"
+			},
+			"CHART": {
+				"TITLE": "זמן לפי יום",
+				"BUSIEST_DAY": "היום העמוס ביותר",
+				"DAYS_WORKED": "ימי עבודה",
+				"DAYS_OVER": "ימים מעל {{ hours }} ש׳",
+				"TOTAL": "סה״כ",
+				"VIEW": "תצוגת תרשים",
+				"VIEW_COLUMNS": "עמודות",
+				"VIEW_LINES": "קווים"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Open project {{ name }}",

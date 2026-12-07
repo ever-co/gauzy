@@ -1413,6 +1413,21 @@
 				"PRINTED_ON": "Impresso em {{ date }}"
 			}
 		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Detalhes de tempo e atividade"
+			},
+			"CHART": {
+				"TITLE": "Tempo por dia",
+				"BUSIEST_DAY": "Dia mais movimentado",
+				"DAYS_WORKED": "Dias trabalhados",
+				"DAYS_OVER": "Dias acima de {{ hours }} h",
+				"TOTAL": "Total",
+				"VIEW": "Visualização do gráfico",
+				"VIEW_COLUMNS": "Colunas",
+				"VIEW_LINES": "Linhas"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Abrir o projeto {{ name }}",

@@ -1390,6 +1390,21 @@
 				"PRINTED_ON": "Напечатано {{ date }}"
 			}
 		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Подробности времени и активности"
+			},
+			"CHART": {
+				"TITLE": "Время по дням",
+				"BUSIEST_DAY": "Самый загруженный день",
+				"DAYS_WORKED": "Рабочие дни",
+				"DAYS_OVER": "Дни сверх {{ hours }} ч",
+				"TOTAL": "Итого",
+				"VIEW": "Вид диаграммы",
+				"VIEW_COLUMNS": "Столбцы",
+				"VIEW_LINES": "Линии"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Открыть проект {{ name }}",

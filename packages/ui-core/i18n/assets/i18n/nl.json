@@ -1382,6 +1382,21 @@
 				"PRINTED_ON": "Afgedrukt op {{ date }}"
 			}
 		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Details van tijd en activiteit"
+			},
+			"CHART": {
+				"TITLE": "Tijd per dag",
+				"BUSIEST_DAY": "Drukste dag",
+				"DAYS_WORKED": "Gewerkte dagen",
+				"DAYS_OVER": "Dagen boven {{ hours }} u",
+				"TOTAL": "Totaal",
+				"VIEW": "Grafiekweergave",
+				"VIEW_COLUMNS": "Kolommen",
+				"VIEW_LINES": "Lijnen"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Project {{ name }} openen",

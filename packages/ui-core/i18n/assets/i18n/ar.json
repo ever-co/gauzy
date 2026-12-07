@@ -1381,6 +1381,21 @@
 				"PRINTED_ON": "طُبع في {{ date }}"
 			}
 		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "تفاصيل الوقت والنشاط"
+			},
+			"CHART": {
+				"TITLE": "الوقت حسب اليوم",
+				"BUSIEST_DAY": "أكثر الأيام انشغالًا",
+				"DAYS_WORKED": "أيام العمل",
+				"DAYS_OVER": "أيام تجاوزت {{ hours }} س",
+				"TOTAL": "الإجمالي",
+				"VIEW": "عرض المخطط",
+				"VIEW_COLUMNS": "أعمدة",
+				"VIEW_LINES": "خطوط"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "فتح المشروع {{ name }}",
