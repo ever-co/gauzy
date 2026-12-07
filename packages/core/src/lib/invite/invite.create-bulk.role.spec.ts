@@ -248,4 +248,19 @@ describe('InviteService.createBulk role (GHSA-x4mv-fhwj-g3rp)', () => {
 
 		expect(invite.roleId).toBe('role-employee');
 	});
+
+	it('checks a bulk invitation without writing one, with the same refusals', async () => {
+		const body = { emailIds: ['marie@example.com'], organizationId: ORGANIZATION, tenantId: TENANT };
+
+		const { service: manager } = build('role-manager');
+		await expect(manager.assertMayInvite({ ...body, roleId: 'role-admin' } as any)).rejects.toBeInstanceOf(
+			ForbiddenException
+		);
+		jest.restoreAllMocks();
+
+		const { service: admin } = build('role-admin');
+		await expect(admin.assertMayInvite({ ...body, roleId: 'role-employee' } as any)).resolves.toBeUndefined();
+		expect(admin.saveMany).not.toHaveBeenCalled();
+		expect(admin.findAll).not.toHaveBeenCalled();
+	});
 });
