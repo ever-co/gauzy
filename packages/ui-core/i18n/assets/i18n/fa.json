@@ -5550,20 +5550,104 @@
       }
     },
     "ORGANIZATIONS": {
-      "EDIT_ORGANIZATIONS_PROJECTS": {},
-      "EDIT_ORGANIZATIONS_TEAM": {},
-      "EDIT_ORGANIZATIONS_EMPLOYEE_LEVELS": {},
-      "EDIT_ORGANIZATIONS_VENDOR": {},
-      "EDIT_ORGANIZATIONS_EXPENSE_CATEGORIES": {},
-      "EDIT_ORGANIZATIONS_POSITIONS": {},
-      "EDIT_ORGANIZATIONS_DEPARTMENTS": {},
-      "EDIT_ORGANIZATIONS_CLIENTS": {},
-      "EDIT_ORGANIZATIONS_CONTACTS": {},
-      "EDIT_ORGANIZATIONS_EMPLOYMENT_TYPES": {},
-      "EDIT_ORGANIZATIONS_RECURRING_EXPENSES": {},
-      "EDIT_ORGANIZATIONS_AWARDS": {},
-      "EDIT_ORGANIZATIONS_LANGUAGES": {},
-      "EDIT_ORGANIZATION_DOCS": {},
+      "EDIT_ORGANIZATIONS_PROJECTS": {
+        "ADD_PROJECT": "پروژه «{{ name }}» ذخیره شد",
+        "REMOVE_PROJECT": "پروژه «{{ name }}» حذف شد",
+        "ARCHIVE_PROJECT": "پروژه «{{ name }}» بایگانی شد",
+        "UNARCHIVE_PROJECT": "پروژه «{{ name }}» از بایگانی خارج شد",
+        "INVALID_PROJECT_NAME": "لطفاً نام پروژه را وارد کنید",
+        "VISIBILITY": "وضعیت پروژه اکنون {{ name }} است",
+        "SYNC_REPOSITORY": "مخزن «{{ repository }}» با پروژه «{{ project }}» همگام شد",
+        "AUTO_SYNC_SETTING": "تنظیمات همگام‌سازی خودکار پروژه «{{ project }}» ذخیره شد"
+      },
+      "EDIT_ORGANIZATIONS_TEAM": {
+        "ADD_NEW_TEAM": "تیم «{{ name }}» افزوده شد",
+        "EDIT_EXISTING_TEAM": "تیم «{{ name }}» ویرایش شد",
+        "INVALID_TEAM_NAME": "لطفاً نام تیم و حداقل یک عضو را وارد کنید",
+        "REMOVE_TEAM": "تیم «{{ name }}» حذف شد",
+        "ARCHIVE_TEAM": "تیم «{{ name }}» بایگانی شد",
+        "UNARCHIVE_TEAM": "تیم «{{ name }}» از بایگانی خارج شد"
+      },
+      "EDIT_ORGANIZATIONS_EMPLOYEE_LEVELS": {
+        "ADD_EMPLOYEE_LEVEL": "سطح کارمند «{{ name }}» افزوده شد",
+        "REMOVE_EMPLOYEE_LEVEL": "سطح کارمند «{{ name }}» حذف شد",
+        "INVALID_EMPLOYEE_LEVEL": "لطفاً سطح کارمند را وارد کنید",
+        "ALREADY_EXISTS": "این سطح کارمند از قبل وجود دارد."
+      },
+      "EDIT_ORGANIZATIONS_VENDOR": {
+        "ADD_VENDOR": "فروشنده «{{ name }}» افزوده شد",
+        "UPDATE_VENDOR": "فروشنده «{{ name }}» ویرایش شد",
+        "REMOVE_VENDOR": "فروشنده «{{ name }}» حذف شد",
+        "INVALID_VENDOR_NAME": "لطفاً نام فروشنده را وارد کنید"
+      },
+      "EDIT_ORGANIZATIONS_EXPENSE_CATEGORIES": {
+        "ADD_EXPENSE_CATEGORY": "دسته‌بندی «{{ name }}» افزوده شد",
+        "UPDATE_EXPENSE_CATEGORY": "دسته‌بندی «{{ name }}» ویرایش شد",
+        "REMOVE_EXPENSE_CATEGORY": "دسته‌بندی «{{ name }}» حذف شد",
+        "INVALID_EXPENSE_CATEGORY_NAME": "لطفاً نام دسته‌بندی را وارد کنید"
+      },
+      "EDIT_ORGANIZATIONS_POSITIONS": {
+        "ADD_POSITION": "سمت «{{ name }}» افزوده شد",
+        "UPDATED_POSITION": "سمت «{{ name }}» ویرایش شد",
+        "REMOVE_POSITION": "سمت «{{ name }}» حذف شد",
+        "INVALID_POSITION_NAME": "لطفاً نام سمت را وارد کنید",
+        "ALREADY_EXISTS": "این سمت از قبل وجود دارد."
+      },
+      "EDIT_ORGANIZATIONS_DEPARTMENTS": {
+        "ADD_DEPARTMENT": "دپارتمان «{{ name }}» ذخیره شد",
+        "REMOVE_DEPARTMENT": "دپارتمان «{{ name }}» حذف شد",
+        "INVALID_DEPARTMENT_NAME": "لطفاً نام دپارتمان را وارد کنید",
+        "ALREADY_EXISTS": "این دپارتمان از قبل وجود دارد."
+      },
+      "EDIT_ORGANIZATIONS_CLIENTS": {
+        "ADD_CLIENT": "مشتری جدید «{{ name }}» با موفقیت افزوده شد!",
+        "REMOVE_CLIENT": "مشتری «{{ name }}» با موفقیت حذف شد!",
+        "INVALID_CLIENT_DATA": "نام، ایمیل اصلی و شماره تلفن اصلی مشتری را بررسی کنید",
+        "INVITE_CLIENT": "ایمیل دعوت برای «{{ name }}» ارسال شد.",
+        "INVITE_CLIENT_ERROR": "هنگام دعوت از مشتری خطایی رخ داد.",
+        "EMAIL_EXISTS": "این ایمیل مشتری از قبل به‌عنوان کاربر وجود دارد"
+      },
+      "EDIT_ORGANIZATIONS_CONTACTS": {
+        "ADD_CONTACT": "مخاطب «{{ name }}» افزوده شد",
+        "UPDATE_CONTACT": "مخاطب «{{ name }}» ویرایش شد",
+        "REMOVE_CONTACT": "مخاطب «{{ name }}» حذف شد",
+        "INVALID_CONTACT_DATA": "نام، ایمیل اصلی و شماره تلفن اصلی مخاطب را بررسی کنید",
+        "INVITE_CONTACT": "ایمیل دعوت برای «{{ name }}» ارسال شد.",
+        "INVITE_CONTACT_ERROR": "هنگام دعوت از مخاطب خطایی رخ داد.",
+        "EMAIL_EXISTS": "این ایمیل مخاطب از قبل به‌عنوان کاربر وجود دارد"
+      },
+      "EDIT_ORGANIZATIONS_EMPLOYMENT_TYPES": {
+        "ADD_EMPLOYMENT_TYPE": "نوع همکاری «{{ name }}» افزوده شد",
+        "UPDATE_EMPLOYMENT_TYPE": "نوع همکاری «{{ name }}» ویرایش شد",
+        "INVALID_EMPLOYMENT_TYPE": "لطفاً نام نوع همکاری را بررسی کنید",
+        "DELETE_EMPLOYMENT_TYPE": "نوع همکاری «{{ name }}» حذف شد",
+        "ALREADY_EXISTS": "این نوع همکاری از قبل وجود دارد."
+      },
+      "EDIT_ORGANIZATIONS_RECURRING_EXPENSES": {
+        "ADD_RECURRING_EXPENSE": "هزینه تکرارشونده برای «{{ name }}» افزوده شد",
+        "UPDATE_RECURRING_EXPENSE": "هزینه تکرارشونده برای «{{ name }}» ویرایش شد",
+        "DELETE_RECURRING_EXPENSE": "هزینه تکرارشونده حذف شد"
+      },
+      "EDIT_ORGANIZATIONS_AWARDS": {
+        "ADD_AWARD": "جایزه جدید «{{ name }}» افزوده شد",
+        "INVALID_AWARD_NAME_YEAR": "لطفاً نام و سال جایزه را بررسی کنید",
+        "REMOVE_AWARD": "جایزه «{{ name }}» حذف شد"
+      },
+      "EDIT_ORGANIZATIONS_LANGUAGES": {
+        "ADD_LANGUAGE": "زبان جدید «{{ name }}» افزوده شد",
+        "INVALID_LANGUAGE_NAME_LEVEL": "لطفاً نام و سطح زبان را بررسی کنید",
+        "REMOVE_LANGUAGE": "زبان «{{ name }}» حذف شد"
+      },
+      "EDIT_ORGANIZATION_DOCS": {
+        "CREATED": "سند «{{ name }}» افزوده شد",
+        "ERR_CREATE": "ایجاد سند جدید سازمان ممکن نیست",
+        "ERR_LOAD": "بارگذاری اسناد سازمان ممکن نیست",
+        "UPDATED": "سند «{{ name }}» ویرایش شد",
+        "ERR_UPDATED": "به‌روزرسانی سند انتخاب‌شده انجام نشد!",
+        "SELECTED_DOC": "سند انتخاب‌شده",
+        "DELETED": "سند «{{ name }}» حذف شد",
+        "ERR_DELETED": "حذف سند انتخاب‌شده انجام نشد!"
+      },
       "ADD_NEW_ORGANIZATION": "سازمان «{{ name }}» افزوده شد",
       "DELETE_ORGANIZATION": "سازمان «{{ name }}» حذف شد",
       "ADD_NEW_USER_TO_ORGANIZATION": "«{{ username }}» به «{{ orgname }}» افزوده شد",
@@ -5571,10 +5655,25 @@
       "DATA_ERROR": "{{ error }}"
     },
     "DANGER_ZONE": {
-      "TITLES": {}
+      "TITLES": {
+        "ACCOUNT": "حذف حساب کاربری",
+        "ALL_DATA": "حذف همه داده‌ها"
+      },
+      "WRONG_INPUT_DATA": "اطلاعات واردشده نادرست است! دوباره تلاش کنید.",
+      "ACCOUNT_DELETED": "حساب کاربری شما با موفقیت حذف شد!",
+      "ALL_DATA_DELETED": "داده‌های شما با موفقیت حذف شدند!",
+      "RECORD_TYPE": "برای تأیید، در صورت پاسخ مثبت، عبارت «{{ type }}» را وارد کنید."
     },
-    "EVENT_TYPES": {},
-    "AVAILABILITY_SLOTS": {}
+    "EVENT_TYPES": {
+      "ADD_EVENT_TYPE": "نوع رویداد «{{ name }}» افزوده شد",
+      "EDIT_EVENT_TYPE": "نوع رویداد «{{ name }}» ویرایش شد",
+      "DELETE_EVENT_TYPE": "نوع رویداد «{{ name }}» حذف شد",
+      "ERROR": "{{ error }}"
+    },
+    "AVAILABILITY_SLOTS": {
+      "SAVE": "بازه‌های دسترس‌پذیری ذخیره شدند",
+      "ERROR": "{{ error }}"
+    }
   },
   "ONBOARDING": {},
   "VALIDATION": {
