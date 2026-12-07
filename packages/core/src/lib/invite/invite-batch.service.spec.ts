@@ -5,7 +5,15 @@
 import '../core/entities/internal';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { FindOperator } from 'typeorm';
-import { InviteAddressOutcomeEnum, InviteStatusEnum, InvitationTypeEnum } from '@gauzy/contracts';
+import {
+	ICreateEmailInvitesInput,
+	IInvite,
+	InviteAddressOutcomeEnum,
+	InviteStatusEnum,
+	InvitationTypeEnum,
+	LanguagesEnum,
+	RolesEnum
+} from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { InviteBatchService } from './invite-batch.service';
 import { InviteService } from './invite.service';
@@ -84,6 +92,59 @@ function batch(body: Record<string, unknown>) {
 		tenantId: TENANT,
 		...body
 	} as any;
+}
+
+/**
+ * Makes the stubbed `createBulk` run the real one, which reads the invitations of the store, those sent in the
+ * meantime beside them, and the teams each address is already in.
+ *
+ * @returns The email service the real `createBulk` mails with.
+ */
+function runRealCreateBulk(
+	store: IStore,
+	inviteService: ReturnType<typeof build>['inviteService'],
+	sentInTheMeantime: NonNullable<IStore['invites']> = []
+) {
+	jest.spyOn(RequestContext, 'currentUserId').mockReturnValue('user-inviter');
+	const userIdOf = (email: string) => (store.users ?? []).find((user) => user.email === email)?.id;
+	const emailService = { inviteTeamMember: jest.fn(), inviteEmployee: jest.fn(), inviteUser: jest.fn() };
+
+	const realService: InviteService = Object.create(InviteService.prototype);
+	Object.assign(realService, {
+		configService: { get: () => 'http://localhost:4200' },
+		fetchInvitesRelations: jest.fn(
+			async (_projectIds: string[], _departmentIds: string[], _contactIds: string[], teamIds: string[]) => ({
+				projects: [],
+				departments: [],
+				organizationContacts: [],
+				organizationTeams: teamIds.map((id) => ({ id, name: id }))
+			})
+		),
+		userService: {
+			findOneByIdString: jest.fn(async () => ({ id: 'user-inviter', role: { name: RolesEnum.ADMIN } }))
+		},
+		roleService: { findOneByIdString: jest.fn(async () => ({ id: EMPLOYEE_ROLE, name: RolesEnum.EMPLOYEE })) },
+		organizationService: { findOneByIdString: jest.fn(async () => ({ id: ACME, inviteExpiryPeriod: 7 })) },
+		findAll: jest.fn(async () => ({ items: [...(store.invites ?? []), ...sentInTheMeantime] })),
+		typeOrmOrganizationTeamEmployeeRepository: {
+			findBy: jest.fn(async (where: { employee: { user: { email: string } } }) => {
+				const userId = userIdOf(where.employee.user.email);
+				return (store.teamRows ?? []).filter((row) => row.employee.userId === userId);
+			})
+		},
+		saveMany: jest.fn(async (invites: IInvite[]) =>
+			invites.map((invite) => Object.assign(invite, { id: `invite-to-${invite.email}` }))
+		),
+		emailService
+	});
+
+	inviteService.createBulk.mockImplementation(async (input: IBatchInput) => {
+		const real = input as unknown as ICreateEmailInvitesInput;
+		const output = await realService.createBulk(real, LanguagesEnum.ENGLISH);
+		const items = output.items.map(({ id, email }) => ({ id, email }));
+		return { items, total: output.total, ignored: output.ignored };
+	});
+	return emailService;
 }
 
 describe('InviteBatchService', () => {
@@ -245,15 +306,33 @@ describe('InviteBatchService', () => {
 	});
 
 	it('answers as a member a person createBulk skipped because they are in every team, without a membership', async () => {
-		const { service, inviteService } = build({
+		const store: IStore = {
 			users: [{ id: 'user-marie', email: 'marie@example.com' }],
 			memberships: [],
 			teamRows: [
 				{ organizationTeamId: TEAM_A, employee: { userId: 'user-marie' } },
 				{ organizationTeamId: TEAM_B, employee: { userId: 'user-marie' } }
+			],
+			invites: [
+				{
+					id: 'invite-marie-accepted',
+					email: 'marie@example.com',
+					status: InviteStatusEnum.ACCEPTED,
+					expireDate: FUTURE,
+					teams: [{ id: TEAM_A }]
+				}
 			]
-		});
-		inviteService.createBulk.mockImplementationOnce(async () => ({ items: [], total: 0, ignored: 2 }));
+		};
+		const { service, inviteService } = build(store);
+		runRealCreateBulk(store, inviteService, [
+			{
+				id: 'invite-nadia-meantime',
+				email: 'nadia@example.com',
+				status: InviteStatusEnum.INVITED,
+				expireDate: FUTURE,
+				teams: [{ id: TEAM_B }]
+			}
+		]);
 
 		const output = await service.send(
 			batch({
@@ -270,6 +349,40 @@ describe('InviteBatchService', () => {
 			{ email: 'marie@example.com', outcome: InviteAddressOutcomeEnum.MEMBER },
 			{ email: 'nadia@example.com', outcome: InviteAddressOutcomeEnum.ALREADY_INVITED }
 		]);
+	});
+
+	it('invites a person in every team with no membership and no earlier invitation, as createBulk does', async () => {
+		const store: IStore = {
+			users: [{ id: 'user-marie', email: 'marie@example.com' }],
+			memberships: [],
+			teamRows: [
+				{ organizationTeamId: TEAM_A, employee: { userId: 'user-marie' } },
+				{ organizationTeamId: TEAM_B, employee: { userId: 'user-marie' } }
+			]
+		};
+		const { service, inviteService } = build(store);
+		const emailService = runRealCreateBulk(store, inviteService);
+
+		const output = await service.send(
+			batch({
+				inviteType: InvitationTypeEnum.TEAM,
+				teamIds: [TEAM_A, TEAM_B],
+				emailIds: ['marie@example.com'],
+				reportPerAddress: true
+			}),
+			'en' as any
+		);
+
+		expect(output.results).toEqual([
+			{
+				email: 'marie@example.com',
+				outcome: InviteAddressOutcomeEnum.SENT,
+				inviteId: 'invite-to-marie@example.com'
+			}
+		]);
+		expect(emailService.inviteTeamMember).toHaveBeenCalledWith(
+			expect.objectContaining({ email: 'marie@example.com', teams: `${TEAM_A}, ${TEAM_B}` })
+		);
 	});
 
 	it('marks expired a lapsed invitation of the same team and sends a new one, which createBulk alone would skip', async () => {
