@@ -172,29 +172,34 @@ describe('TimeActivityDetailsComponent', () => {
 		expect(component.segments.filter((segment) => segment.current).map((segment) => segment.id)).toEqual(['it']);
 	});
 
-	it('steps days inside the report range and employees of the day, no longer marking the entry', async () => {
+	it('steps through the days the employee has time on and the employees of the day, no longer marking the entry', async () => {
 		const row: IReportDayTaskRow = { task: TASK, description: null, duration: 1800 };
 		const { component } = build([], row);
 		await settle();
-		expect(component.hasPreviousDay).toBe(true);
+		// Nothing before the first day the report has for them
+		expect(component.hasPreviousDay).toBe(false);
+		expect(component.hasNextDay).toBe(true);
 		expect(component.hasPreviousEmployee).toBe(false);
 		expect(component.hasNextEmployee).toBe(true);
 
 		component.stepEmployee(1);
 		expect(component.employee).toBe(BOB);
 		expect(component.entry).toBeNull();
+		// Bob has no other day in the report
+		expect(component.hasNextDay).toBe(false);
+		component.stepDay(1);
+		expect(component.date).toBe('2026-11-02');
 
+		// Ada's next day skips the empty 3rd
 		component.stepEmployee(-1);
-		component.stepDay(2);
+		component.stepDay(1);
 		expect(component.date).toBe('2026-11-04');
 		expect(component.hasNextDay).toBe(false);
 		component.stepDay(1);
 		expect(component.date).toBe('2026-11-04');
 
-		// A day the employee has no entries on: no other employee to step to
 		component.stepDay(-1);
-		expect(component.date).toBe('2026-11-03');
-		expect(component.hasNextEmployee).toBe(false);
+		expect(component.date).toBe('2026-11-02');
 		await settle();
 	});
 
@@ -215,5 +220,50 @@ describe('TimeActivityDetailsComponent', () => {
 
 		component.close();
 		expect(dialogRef.close).toHaveBeenCalledWith(true);
+	});
+
+	it("bounds a day by its own offset in the report's zone, whatever today's is", async () => {
+		const { component } = build();
+		await settle();
+		component.request = {
+			...component.request,
+			timeZone: 'America/New_York',
+			startDate: '2026-07-01 04:00:00',
+			endDate: '2026-07-31 03:59:59'
+		} as IGetTimeLogReportInput;
+		// A summer day is UTC−4, even read in winter (UTC−5)
+		const bounds = (component as unknown as { apiBounds(date: string): unknown }).apiBounds('2026-07-15');
+		expect(bounds).toEqual({ startDate: '2026-07-15 04:00:00', endDate: '2026-07-16 03:59:59' });
+	});
+
+	it("gives an entry without a client of its own its project's client, as the report does", async () => {
+		const ACME = { id: 'client-1', name: 'Acme' };
+		const { component } = build([
+			log('a', '2026-11-02T09:00:00.000Z', 3600, {
+				project: { ...PROJECT, organizationContact: ACME } as IOrganizationProject
+			})
+		]);
+		await settle();
+		expect(component.clients.map(({ id, name }) => [id, name])).toEqual([['client-1', 'Acme']]);
+	});
+
+	it('runs a running entry until now in the hours worked', async () => {
+		const startedAt = new Date(Date.now() - 3600 * 1000).toISOString();
+		const { component } = build([
+			{ ...log('running', startedAt, 0), stoppedAt: null, isRunning: true } as unknown as ITimeLog
+		]);
+		await settle();
+		expect(new Date(component.lastStop as string).getTime()).toBeGreaterThan(new Date(startedAt).getTime());
+	});
+
+	it('steps to the first employee of the day when the one shown is not among them', async () => {
+		const { component } = build();
+		await settle();
+		component.employee = { id: 'employee-3' } as IEmployee;
+		expect(component.hasPreviousEmployee).toBe(false);
+		expect(component.hasNextEmployee).toBe(true);
+		component.stepEmployee(1);
+		expect(component.employee).toBe(ADA);
+		await settle();
 	});
 });

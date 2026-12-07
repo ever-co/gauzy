@@ -49,45 +49,55 @@
 		min-width: 0;
 	}
 
-	// Activity badges with readable figures: white on the stock amber and sky
-	// blue came to about 2:1. Each fill now holds its text at 4.5:1 or better —
-	// white on the deeper red, blue and green, dark ink on the amber.
+	// Activity badges with readable figures: the control text on the stock
+	// amber and sky blue came to about 2:1. Each state now takes the deeper shade
+	// of its own theme colour, which holds the control text at 5:1 or better in
+	// the default palette (danger 700 6.2, warning 800 6.0, info 700 6.7,
+	// success 800 5.1) and the material one.
 	nb-badge {
 		font-variant-numeric: tabular-nums;
+		color: var(--text-control-color);
 
 		&.status-danger {
-			background-color: #c81e1e;
-			color: #ffffff;
+			background-color: var(--color-danger-700);
 		}
 
 		&.status-warning {
-			background-color: #f59e0b;
-			color: #1c1917;
+			background-color: var(--color-warning-800);
 		}
 
 		&.status-info {
-			background-color: #0369a1;
-			color: #ffffff;
+			background-color: var(--color-info-700);
 		}
 
 		&.status-success {
-			background-color: #047857;
-			color: #ffffff;
+			background-color: var(--color-success-800);
 		}
 	}
 }
 
-// The header holds the export action in its top-right corner.
-.report-header {
-	position: relative;
+// The title, and the export action in the top-right corner beside it. Both
+// stay in the flow, so a narrow header wraps the action under the title rather
+// than laying it over it. The negative margins only pull the action into the
+// corner's padding.
+.report-head-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 0.25rem 1rem;
+}
+
+.report-head-title {
+	min-width: 0;
 }
 
 // A quiet text action: small, no fill, not even on hover.
 .export-csv-button[nbButton].appearance-ghost {
-	position: absolute;
-	top: 0.5rem;
-	inset-inline-end: 0.75rem;
-	z-index: 1;
+	flex: 0 0 auto;
+	margin-top: -0.75rem;
+	margin-inline-end: -0.5rem;
+	margin-inline-start: auto;
 	gap: 0.25rem;
 	padding: 0.125rem 0.25rem;
 	font-size: 11px;

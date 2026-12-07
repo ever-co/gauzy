@@ -136,6 +136,12 @@ describe('TimeActivityChartComponent', () => {
 		expect(component.busiest).toEqual({ date: '2026-11-03', hours: 10 });
 	});
 
+	it('counts a day over the standard hours only when it is longer, to the minute', () => {
+		// 6.9 + 0.2 + 0.2 + 0.2 adds up to 7.500000000000001
+		const component = build([day('2026-11-02', 6.9, 0.2, 0.2, 0.2), day('2026-11-03', 7.6)], 7.5);
+		expect(component.daysOver).toBe(1);
+	});
+
 	it('has nothing to show for a range without time', () => {
 		const component = build([day('2026-11-02', 0), day('2026-11-03', 0)]);
 		expect(component.isEmpty).toBe(true);

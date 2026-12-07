@@ -213,31 +213,34 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 		};
 		const t = (key: string, params?: Record<string, unknown>) => this._translate.instant(key, params);
 
-		const values = (type: TimeLogType) => days.map((day) => Number(day.value?.[type]) || 0);
+		// Each series' hours day by day, read once and reused below
+		const series = SERIES.map(({ type }) => days.map((day) => Number(day.value?.[type]) || 0));
 		// Each day's total, of the types the legend leaves shown: the figures follow the filter
-		const shown = SERIES.filter(({ type }) => !this.hiddenTypes.has(type));
-		this.totals = days.map((day) => shown.reduce((sum, { type }) => sum + (Number(day.value?.[type]) || 0), 0));
+		const shown = SERIES.map((_, index) => index).filter((index) => !this.hiddenTypes.has(SERIES[index].type));
+		this.totals = days.map((_, day) => shown.reduce((sum, index) => sum + series[index][day], 0));
 
-		this.legend = SERIES.map(({ type, label, color }) => ({
-			type,
+		this.legend = SERIES.map(({ label, color }, index) => ({
+			type: SERIES[index].type,
 			label: t(label),
 			color: read(color, '#3b82f6'),
-			total: values(type).reduce((sum, value) => sum + value, 0)
+			total: series[index].reduce((sum, value) => sum + value, 0)
 		}));
 
 		// The figures of the header
 		const worked = this.totals.filter((total) => total > 0);
 		this.daysWorked = worked.length;
 		this.dailyAverage = worked.length ? worked.reduce((sum, total) => sum + total, 0) / worked.length : 0;
-		this.daysOver = this.totals.filter((total) => total > this.standard).length;
+		// Compared to the minute, so a sum's float noise (6.9 + 0.2 + 0.2 + 0.2) never tips an exact day over
+		const minutes = (hours: number) => Math.round(hours * 60);
+		this.daysOver = this.totals.filter((total) => minutes(total) > minutes(this.standard)).length;
 		const top = this.totals.reduce((best, total, index) => (total > (this.totals[best] ?? 0) ? index : best), -1);
 		this.busiest = top >= 0 && this.totals[top] > 0 ? { date: days[top].date, hours: this.totals[top] } : null;
 
 		// The top segment of each day's stack takes the rounded end; the others meet it square, a surface gap apart
-		const topSeries = days.map((_, index) => {
-			for (let series = SERIES.length - 1; series >= 0; series--) {
-				if (!this.hiddenTypes.has(SERIES[series].type) && values(SERIES[series].type)[index] > 0) {
-					return series;
+		const topSeries = days.map((_, day) => {
+			for (let index = SERIES.length - 1; index >= 0; index--) {
+				if (!this.hiddenTypes.has(SERIES[index].type) && series[index][day] > 0) {
+					return index;
 				}
 			}
 			return -1;
@@ -249,7 +252,7 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 			labels: days.map((day) => this.moment(day.date).format(short ? 'ddd D' : 'MMM D')),
 			datasets: SERIES.map(({ type }, index) => ({
 				label: this.legend[index].label,
-				data: values(type),
+				data: series[index],
 				hidden: this.hiddenTypes.has(type),
 				backgroundColor: this.legend[index].color,
 				hoverBackgroundColor: this.legend[index].color,

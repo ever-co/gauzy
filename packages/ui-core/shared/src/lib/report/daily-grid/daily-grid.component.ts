@@ -3,7 +3,6 @@ import {
 	ChangeDetectorRef,
 	Component,
 	EventEmitter,
-	HostBinding,
 	inject,
 	Input,
 	OnDestroy,
@@ -60,7 +59,11 @@ export interface IDailyGridEntryEvent {
 	templateUrl: './daily-grid.component.html',
 	styleUrls: ['./daily-grid.component.scss'],
 	changeDetection: ChangeDetectionStrategy.Eager,
-	standalone: false
+	standalone: false,
+	host: {
+		// Lets the stylesheet tighten the trailing columns around the details button
+		'[class.has-details]': 'showDetails'
+	}
 })
 export class DailyGridComponent extends BaseSelectorFilterComponent implements OnInit, AfterViewInit, OnDestroy {
 	// This constant holds the URL for downloading content from the platform's website.
@@ -76,11 +79,6 @@ export class DailyGridComponent extends BaseSelectorFilterComponent implements O
 
 	/** Whether each row ends with a button that opens the entry's details (`openDetails`). Off by default. */
 	@Input() showDetails: boolean = false;
-
-	/** Lets the stylesheet tighten the trailing columns around the details button. */
-	@HostBinding('class.has-details') get hasDetails(): boolean {
-		return this.showDetails;
-	}
 
 	/** Whether a row's project and to-do open their own pages when clicked. Off by default. */
 	@Input() linkItems: boolean = false;

@@ -425,7 +425,7 @@ $type-colors: (
 	height: 4px;
 	overflow: hidden;
 	border-radius: 999px;
-	background-color: nb-theme(border-basic-color-4);
+	background-color: var(--gauzy-border-default-color);
 	vertical-align: middle;
 }
 
@@ -697,7 +697,7 @@ $agenda-columns: 4.5rem minmax(0, 1fr) 4.5rem 5.5rem;
 	height: 0.5rem;
 	overflow: hidden;
 	border-radius: 999px;
-	background-color: nb-theme(border-basic-color-4);
+	background-color: var(--gauzy-border-default-color);
 }
 
 .split-part {
@@ -813,7 +813,7 @@ $agenda-columns: 4.5rem minmax(0, 1fr) 4.5rem 5.5rem;
 	height: 4px;
 	overflow: hidden;
 	border-radius: 999px;
-	background-color: nb-theme(border-basic-color-4);
+	background-color: var(--gauzy-border-default-color);
 }
 
 .share-fill {

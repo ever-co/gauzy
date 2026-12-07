@@ -4,7 +4,6 @@ import {
 	ChangeDetectorRef,
 	Component,
 	ElementRef,
-	HostListener,
 	inject,
 	Input,
 	OnInit
@@ -24,7 +23,6 @@ import {
 	TimeFormatEnum,
 	TimeLogType
 } from '@gauzy/contracts';
-import { toUtcOffset } from '@gauzy/ui-core/common';
 import { Store, TimesheetService } from '@gauzy/ui-core/core';
 import { ViewTimeLogModalComponent } from '@gauzy/ui-core/shared';
 import {
@@ -126,8 +124,11 @@ function textOf(value: string | null | undefined): string {
 	selector: 'ga-time-activity-details',
 	templateUrl: './time-activity-details.component.html',
 	styleUrls: ['./time-activity-details.component.scss'],
-	changeDetection: ChangeDetectionStrategy.Eager,
-	standalone: false
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	standalone: false,
+	host: {
+		'(document:keydown)': 'onKeydown($event)'
+	}
 })
 export class TimeActivityDetailsComponent implements OnInit {
 	private readonly _dialogRef = inject<NbDialogRef<TimeActivityDetailsComponent>>(NbDialogRef);
@@ -207,8 +208,7 @@ export class TimeActivityDetailsComponent implements OnInit {
 		this.load();
 	}
 
-	/** The arrow keys step between days, as the arrows in the header do. */
-	@HostListener('document:keydown', ['$event'])
+	/** The arrow keys step between days, as the arrows in the header do (bound in the component's `host`). */
 	onKeydown(event: KeyboardEvent): void {
 		const target = event.target as HTMLElement | null;
 		if (
@@ -268,20 +268,20 @@ export class TimeActivityDetailsComponent implements OnInit {
 	}
 
 	get hasPreviousDay(): boolean {
-		return this.inRange(this.dayAway(-1));
+		return this.workedDay(-1) !== null;
 	}
 
 	get hasNextDay(): boolean {
-		return this.inRange(this.dayAway(1));
+		return this.workedDay(1) !== null;
 	}
 
 	get hasPreviousEmployee(): boolean {
 		return this.employeeIndex > 0;
 	}
 
+	/** The next employee of the day; the first one when the employee shown is not among the day's. */
 	get hasNextEmployee(): boolean {
-		const index = this.employeeIndex;
-		return index >= 0 && index < this.dayEmployees.length - 1;
+		return this.employeeIndex < this.dayEmployees.length - 1;
 	}
 
 	/** The day `step` days away. */
@@ -295,12 +295,30 @@ export class TimeActivityDetailsComponent implements OnInit {
 	}
 
 	/**
-	 * Steps one day back or on, for the same employee, inside the report's range. A day they did not work on opens
-	 * with nothing logged, which is what the report would say.
+	 * The nearest day before (`step` < 0) or after the one shown on which the employee has time in the report, inside
+	 * its range; `null` when there is none.
+	 */
+	private workedDay(step: number): string | null {
+		const id = this.employee?.id;
+		if (!id || !step) {
+			return null;
+		}
+		const worked = (this.days ?? [])
+			.filter((day) => this.inRange(day.date) && day.employees.some((employee) => employee.id === id))
+			.map((day) => day.date)
+			.sort();
+		return step > 0
+			? worked.find((date) => date > this.date) ?? null
+			: [...worked].reverse().find((date) => date < this.date) ?? null;
+	}
+
+	/**
+	 * Steps back or on to the employee's previous or next day with time in the report, skipping the days without
+	 * any: an arrow never opens an empty day.
 	 */
 	stepDay(step: number): void {
-		const date = this.dayAway(step);
-		if (!this.employee || !this.inRange(date)) {
+		const date = this.workedDay(step);
+		if (!date) {
 			return;
 		}
 		this.date = date;
@@ -308,10 +326,14 @@ export class TimeActivityDetailsComponent implements OnInit {
 		this.load();
 	}
 
-	/** Steps to the employee before or after, on the same day. */
+	/**
+	 * Steps to the employee before or after, on the same day. When the employee shown is not among the day's, the
+	 * next one is the day's first, so the arrows never leave the dialog stuck.
+	 */
 	stepEmployee(step: number): void {
-		const employee = this.dayEmployees[this.employeeIndex + step];
-		if (this.employeeIndex < 0 || !employee) {
+		const index = this.employeeIndex;
+		const employee = index < 0 ? (step > 0 ? this.dayEmployees[0] : undefined) : this.dayEmployees[index + step];
+		if (!employee) {
 			return;
 		}
 		this.employee = employee;
@@ -569,10 +591,15 @@ export class TimeActivityDetailsComponent implements OnInit {
 		return moment.utc(value).tz(this.timeZone).locale(locale).format(clock);
 	}
 
-	/** The UTC bounds the API is asked for, for one local day, kept inside the report's own. */
+	/**
+	 * The UTC bounds the API is asked for, for one local day, kept inside the report's own. The day's midnights are
+	 * read in the report's zone with that day's own offset, so a day across a DST change keeps its hours.
+	 */
 	private apiBounds(date: string, clamp = true): { startDate: string; endDate: string } {
-		let startDate = toUtcOffset(moment(date, 'YYYY-MM-DD').startOf('day'), this.timeZone).format(API_DATE_FORMAT);
-		let endDate = toUtcOffset(moment(date, 'YYYY-MM-DD').endOf('day'), this.timeZone).format(API_DATE_FORMAT);
+		const dayStart = moment.tz(date, 'YYYY-MM-DD', this.timeZone).startOf('day');
+		const nextDayStart = dayStart.clone().add(1, 'day');
+		let startDate = dayStart.clone().utc().format(API_DATE_FORMAT);
+		let endDate = nextDayStart.clone().subtract(1, 'second').utc().format(API_DATE_FORMAT);
 		if (clamp && typeof this.request.startDate === 'string' && this.request.startDate > startDate) {
 			startDate = this.request.startDate;
 		}
@@ -609,6 +636,8 @@ export class TimeActivityDetailsComponent implements OnInit {
 			const request: IGetTimeLogReportInput = { ...this.dayRequest(this.date), includeBreaks: true };
 			const logs = await this._timesheetService.getTimeLogs(request, [
 				'project',
+				// The client a log without its own takes from its project, as the report does
+				'project.organizationContact',
 				'task',
 				'organizationContact',
 				'employee.user',
@@ -715,10 +744,12 @@ export class TimeActivityDetailsComponent implements OnInit {
 			project.duration += duration;
 			byProject.set(projectId, project);
 
-			const clientId = log.organizationContact?.id || 'none';
+			// The log's own client, or else its project's, as the report attributes it
+			const contact = log.organizationContact ?? log.project?.organizationContact ?? null;
+			const clientId = contact?.id || 'none';
 			const client = byClient.get(clientId) || {
 				id: clientId,
-				name: log.organizationContact?.name || null,
+				name: contact?.name || null,
 				duration: 0,
 				share: 0
 			};
@@ -789,8 +820,10 @@ export class TimeActivityDetailsComponent implements OnInit {
 		this.currentId = this.findCurrent(worked);
 		this.firstStart = worked.length ? worked[0].startedAt : null;
 
+		// A running entry runs until now, as the timeline draws it
+		const now = moment();
 		const lastStop = worked.reduce<moment.Moment | null>((latest, log) => {
-			const stop = moment(log.stoppedAt || log.startedAt);
+			const stop = log.stoppedAt ? moment(log.stoppedAt) : log.isRunning ? now : moment(log.startedAt);
 			return !latest || stop.isAfter(latest) ? stop : latest;
 		}, null);
 		this.lastStop = lastStop ? lastStop.toISOString() : null;
