@@ -1460,67 +1460,197 @@
     "TEAMS_DASHBOARD": {
       "PERSON_TASKS": "وظایف",
       "COLUMNS": {
-        "TEAM": "تیم"
+        "TEAM": "تیم",
+        "WORKED": "کارکرد",
+        "NOW": "اکنون",
+        "NOT_WORKED": "بدون کارکرد"
       },
-      "WORKED_TODAY": "کارکرد امروز"
+      "WORKED_TODAY": "کارکرد امروز",
+      "ALL_TEAMS": "همه تیم‌ها",
+      "TEAMS_ACTIVE": "تیم‌های فعال",
+      "OF_TEAMS": "از {{ total }} تیم زمان ثبت کرده‌اند",
+      "MEMBERS_WORKED": "اعضای فعال",
+      "OF_PROJECTS": "از {{ total }} پروژه",
+      "TEAMS_CAPTION": "نمایش افرادی که در روز انتخاب‌شده در هر تیم کار کرده‌اند",
+      "TOP_MEMBERS": "اعضای برتر",
+      "TRACKING_NOW": "در حال ثبت زمان",
+      "ONLINE_META": "{{ count }} نفر آنلاین",
+      "PROJECTS_META": "دارای زمان ثبت‌شده در روز انتخاب‌شده",
+      "MEMBERS_CAPTION": "وظایف، زمان و فعالیت هر عضو در روز انتخاب‌شده",
+      "OPEN_TEAM": "باز کردن صفحه تیم",
+      "MORE_TASKS": "+{{ count }} مورد دیگر",
+      "OF_WORKDAY": "{{ percent }} از {{ hours }}",
+      "SHOW_MEMBERS": "نمایش اعضا",
+      "EXPAND_ALL": "نمایش همه اعضا",
+      "COLLAPSE_ALL": "پنهان‌کردن اعضا",
+      "TOTAL_TODAY": "مجموع امروز",
+      "WORKDAY": "روز کاری",
+      "SCROLL_TEAMS_BACK": "نمایش تیم‌های قبلی",
+      "SCROLL_TEAMS_FORWARD": "نمایش تیم‌های بیشتر",
+      "WORKING_ON": "در حال کار روی",
+      "LAST_TASK": "آخرین وظیفه",
+      "PERSON_WORKDAY": "{{ percent }} از روز کاری {{ hours }} ساعته"
     },
     "BUILDER": {
       "HOST": {
         "REMOVE": "حذف",
-        "RETRY": "تلاش مجدد"
+        "RETRY": "تلاش دوباره",
+        "WIDGET_MENU": "منوی ابزارک",
+        "CONFIGURE": "پیکربندی",
+        "WIDTH": "عرض",
+        "WIDTH_COLUMNS": "عرض: {{ count }} ستون",
+        "HEIGHT": "ارتفاع",
+        "HEIGHT_ROWS": "ارتفاع: {{ count }} ردیف",
+        "LOADING": "در حال بارگذاری ابزارک",
+        "HIDDEN": "پنهان",
+        "UNTITLED_WIDGET": "ابزارک بدون عنوان",
+        "LOAD_FAILED": "بارگذاری این ابزارک ناموفق بود",
+        "UNAVAILABLE": "ابزارک در دسترس نیست",
+        "UNAVAILABLE_HINT": "این ابزارک دیگر ثبت نشده است. ممکن است افزونه ارائه‌دهنده آن غیرفعال شده باشد.",
+        "NO_ACCESS": "بدون دسترسی",
+        "NO_ACCESS_HINT": "شما مجوز مشاهده این ابزارک را ندارید."
       },
       "PALETTE": {
-        "CLEAR_SEARCH": "پاک‌کردن جست‌وجو"
+        "CLEAR_SEARCH": "پاک‌کردن جست‌وجو",
+        "TITLE": "ابزارک‌ها",
+        "HINT": "ابزارک را به بوم بکشید یا برای افزودن روی آن کلیک کنید.",
+        "SEARCH_PLACEHOLDER": "جست‌وجوی ابزارک‌ها",
+        "ADD_WIDGET": "افزودن «{{ name }}» به داشبورد",
+        "NO_RESULTS": "هیچ ابزارکی با عبارت «{{ term }}» مطابقت ندارد.",
+        "NO_WIDGETS": "با توجه به مجوزهای شما، ابزارکی در دسترس نیست."
       },
       "TABS": {
-        "DEFAULT_NAME": "نمای کلی"
+        "DEFAULT_NAME": "نمای کلی",
+        "TITLE": "زبانه‌های داشبورد",
+        "ADD_TAB": "افزودن زبانه",
+        "RENAME_TAB": "تغییر نام زبانه",
+        "DUPLICATE_TAB": "ایجاد نسخه تکراری از زبانه",
+        "DELETE_TAB": "حذف زبانه",
+        "DELETE_CONFIRM": "آیا مطمئن هستید که می‌خواهید زبانه «{{ name }}» و همه ابزارک‌های آن را حذف کنید؟",
+        "TAB_ACTIONS": "عملیات زبانه {{ name }}",
+        "NAME_LABEL": "نام زبانه",
+        "NAME_PLACEHOLDER": "نام زبانه را وارد کنید",
+        "COPY_SUFFIX": "(نسخه کپی)"
       },
       "CATEGORIES": {
         "TIME_TRACKING": "ثبت زمان",
         "ACCOUNTING": "حسابداری",
         "TEAMS": "تیم‌ها",
         "PLUGIN": "افزونه‌ها",
-        "PROJECT_MANAGEMENT": "مدیریت پروژه"
+        "PROJECT_MANAGEMENT": "مدیریت پروژه",
+        "HR": "منابع انسانی",
+        "OTHER": "سایر"
       },
       "WIDGETS": {
-        "RETRY": "تلاش مجدد",
+        "RETRY": "تلاش دوباره",
         "TIME_TRACKING_TASKS": {
-          "TITLE": "وظایف"
+          "TITLE": "وظایف",
+          "DESCRIPTION": "وظایفی که در بازه انتخاب‌شده بیشترین زمان ردیابی‌شده را به خود اختصاص داده‌اند، همراه با سهم هرکدام."
         },
         "TEAMS_COUNT": {
-          "TITLE": "تیم‌ها"
+          "TITLE": "تیم‌ها",
+          "DESCRIPTION": "تعداد تیم‌هایی که در بازه انتخاب‌شده حداقل یک عضو در آن‌ها فعالیت کرده است."
         },
         "ACCOUNTING_TOTAL_INCOME": {
-          "TITLE": "کل درآمد"
+          "TITLE": "مجموع درآمد",
+          "DESCRIPTION": "همه درآمدهای ثبت‌شده سازمان در بازه انتخاب‌شده."
         },
         "ACCOUNTING_TOTAL_EXPENSES": {
-          "TITLE": "کل هزینه‌ها"
+          "TITLE": "مجموع هزینه‌ها",
+          "DESCRIPTION": "همه هزینه‌های ثبت‌شده سازمان در بازه انتخاب‌شده."
         },
         "ACCOUNTING_PROFIT": {
-          "TITLE": "سود"
+          "TITLE": "سود",
+          "DESCRIPTION": "تفاضل درآمد و هزینه‌های سازمان در بازه انتخاب‌شده."
         },
-        "MEMBERS_WORKED": {},
-        "PROJECTS_WORKED": {},
-        "TODAY_ACTIVITY": {},
-        "WORKED_TODAY": {},
-        "WORKED_THIS_WEEK": {},
-        "WEEKLY_ACTIVITY": {},
-        "TIME_TRACKING_RECENT_ACTIVITIES": {},
+        "MEMBERS_WORKED": {
+          "TITLE": "اعضای دارای کارکرد",
+          "DESCRIPTION": "تعداد اعضایی که در بازه انتخاب‌شده زمان ثبت کرده‌اند، در مقایسه با کل کارکنان."
+        },
+        "PROJECTS_WORKED": {
+          "TITLE": "پروژه‌های دارای کارکرد",
+          "DESCRIPTION": "تعداد پروژه‌هایی که در بازه انتخاب‌شده برای آن‌ها زمان ثبت شده است، در مقایسه با کل پروژه‌ها."
+        },
+        "TODAY_ACTIVITY": {
+          "TITLE": "فعالیت امروز",
+          "DESCRIPTION": "درصد کلی فعالیت ثبت‌شده در امروز."
+        },
+        "WORKED_TODAY": {
+          "TITLE": "کارکرد امروز",
+          "DESCRIPTION": "مجموع زمان ثبت‌شده امروز در محدوده انتخاب‌شده."
+        },
+        "WORKED_THIS_WEEK": {
+          "TITLE": "کارکرد این هفته",
+          "DESCRIPTION": "مجموع زمان ثبت‌شده در بازه انتخاب‌شده؛ پیش‌فرض، هفته جاری است."
+        },
+        "WEEKLY_ACTIVITY": {
+          "TITLE": "فعالیت هفتگی",
+          "DESCRIPTION": "درصد کلی فعالیت در بازه انتخاب‌شده؛ پیش‌فرض، هفته جاری است."
+        },
+        "TIME_TRACKING_RECENT_ACTIVITIES": {
+          "TITLE": "فعالیت‌های اخیر",
+          "DESCRIPTION": "نمایش چرخشی تصاویر صفحه از بازه‌های زمانی ثبت‌شده توسط هر عضو در دوره انتخاب‌شده."
+        },
         "TIME_TRACKING_MANUAL_TIME": {
-          "TITLE": "زمان ثبت‌شده دستی"
+          "TITLE": "زمان دستی",
+          "DESCRIPTION": "ثبت‌های زمانی که به‌صورت دستی و نه با ردیاب افزوده شده‌اند، همراه با نام ثبت‌کننده و پروژه مربوطه."
         },
-        "TIME_TRACKING_PROJECTS": {},
-        "TIME_TRACKING_APPS_URLS": {},
-        "TIME_TRACKING_MEMBERS": {},
-        "TEAMS_MEMBERS_WORKED": {},
-        "TEAMS_PROJECTS_WORKED": {},
-        "TEAMS_ACTIVITY": {},
-        "TEAM_CARDS": {},
-        "TEAM_MEMBERS": {},
-        "TEAM_OVERVIEW": {},
-        "TEAM_MEMBER_DETAILS": {},
-        "TEAM_STATUS_CHART": {},
-        "DATA_ENTRY_SHORTCUTS": {},
+        "TIME_TRACKING_PROJECTS": {
+          "TITLE": "تفکیک پروژه‌ها",
+          "DESCRIPTION": "نحوه توزیع زمان ثبت‌شده در بازه انتخاب‌شده میان پروژه‌ها و سهم هرکدام."
+        },
+        "TIME_TRACKING_APPS_URLS": {
+          "TITLE": "برنامه‌ها و نشانی‌ها",
+          "DESCRIPTION": "برنامه‌ها و وب‌سایت‌هایی که زمان ثبت‌شده در آن‌ها صرف شده است، همراه با سهم هرکدام."
+        },
+        "TIME_TRACKING_MEMBERS": {
+          "TITLE": "تفکیک اعضا",
+          "DESCRIPTION": "برای هر عضو: زمان ثبت‌شده و میزان فعالیت امروز و در بازه انتخاب‌شده."
+        },
+        "TEAMS_MEMBERS_WORKED": {
+          "TITLE": "اعضای فعال تیم",
+          "DESCRIPTION": "تعداد اعضای تیم که در بازه انتخاب‌شده زمان ثبت کرده‌اند، در مقایسه با کل اعضای تیم‌ها."
+        },
+        "TEAMS_PROJECTS_WORKED": {
+          "TITLE": "پروژه‌های دارای کارکرد تیم",
+          "DESCRIPTION": "تعداد پروژه‌هایی که تیم‌ها برای آن‌ها زمان ثبت کرده‌اند، در مقایسه با کل پروژه‌ها."
+        },
+        "TEAMS_ACTIVITY": {
+          "TITLE": "فعالیت تیم",
+          "DESCRIPTION": "درصد کلی فعالیت تیم‌ها در بازه انتخاب‌شده."
+        },
+        "TEAM_CARDS": {
+          "TITLE": "کارت‌های تیم",
+          "DESCRIPTION": "یک کارت برای هر تیم: اعضای مشغول به کار و تفکیک وضعیت کار در حال حاضر، امروز و عدم فعالیت."
+        },
+        "TEAM_MEMBERS": {
+          "TITLE": "اعضای تیم",
+          "DESCRIPTION": "همه اعضای تیم همراه با وضعیت، زمان ثبت‌شده و فعالیت در بازه انتخاب‌شده.",
+          "EMPTY": "تیم‌های شما هنوز عضوی ندارند."
+        },
+        "TEAM_OVERVIEW": {
+          "TITLE": "نمای کلی تیم",
+          "DESCRIPTION": "یک کارت برای هر تیم، شامل آمار اصلی و اعضای آن.",
+          "EMPTY": "در محدوده انتخاب‌شده تیمی وجود ندارد.",
+          "NO_MEMBERS": "این تیم هنوز عضوی ندارد."
+        },
+        "TEAM_MEMBER_DETAILS": {
+          "TITLE": "جزئیات اعضای تیم",
+          "DESCRIPTION": "همه اعضای تیم همراه با وظایفی که برای آن‌ها زمان ثبت کرده‌اند و مقایسه با برآورد زمان هر وظیفه.",
+          "EMPTY": "تیم‌های شما هنوز عضوی ندارند."
+        },
+        "TEAM_STATUS_CHART": {
+          "TITLE": "وضعیت تیم",
+          "DESCRIPTION": "نمودار دوناتی تفکیک تیم‌ها به مشغول به کار در حال حاضر، مشغول به کار امروز و بدون فعالیت.",
+          "EMPTY": "در بازه انتخاب‌شده فعالیت تیمی ثبت نشده است."
+        },
+        "DATA_ENTRY_SHORTCUTS": {
+          "TITLE": "میانبرهای ثبت داده",
+          "DESCRIPTION": "دسترسی سریع برای افزودن درآمد، هزینه یا هزینه تکرارشونده.",
+          "ORGANIZATION_RECURRING": "هزینه تکرارشونده سازمان",
+          "EMPLOYEE_RECURRING": "هزینه تکرارشونده کارمند",
+          "NO_ACCESS": "شما مجوز افزودن درآمد یا هزینه را ندارید."
+        },
         "ACCOUNTING_TOTAL_BONUS": {},
         "HR": {
           "TOTAL_INCOME": {},
@@ -1548,10 +1678,22 @@
           "MOST_VIEWED_PROJECTS": {},
           "RECENTLY_ASSIGNED": {},
           "INBOX": {}
-        }
+        },
+        "LOADING": "در حال بارگذاری داده‌های ابزارک",
+        "ERROR": "بارگذاری این ابزارک ممکن نشد"
       },
-      "CONFIG": {},
-      "CANVAS": {}
+      "CONFIG": {
+        "TITLE": "تنظیمات ابزارک",
+        "HINT": "این تنظیمات فقط برای همین ابزارک اعمال می‌شوند."
+      },
+      "CANVAS": {
+        "DRAG_HANDLE": "جابجایی این ابزارک: کارت را بکشید یا از کلیدهای جهت‌نما استفاده کنید",
+        "EMPTY_TITLE": "بوم شما خالی است",
+        "EMPTY_HINT": "ابزارک‌ها را از پنل سمت راست بکشید یا برای افزودن روی آن‌ها کلیک کنید.",
+        "EMPTY_HINT_READONLY": "برای افزودن ابزارک به این زبانه، روی «ویرایش داشبورد» کلیک کنید."
+      },
+      "EDIT_HINT": "ابزارک‌ها را از پنل سمت راست به بوم بکشید، کارت‌ها را برای جابه‌جایی مرتب کنید و سپس روی ذخیره در بالا کلیک کنید.",
+      "UNSAVED_CHANGES": "تغییرات ذخیره‌نشده"
     },
     "ACCOUNTING": "حسابداری",
     "TIME_TRACKING": "ثبت زمان",
@@ -1614,7 +1756,28 @@
       "EMPLOYEES": "کارمندان",
       "DEVELOPER": "توسعه‌دهنده"
     },
-    "CUSTOM": {},
+    "CUSTOM": {
+      "STANDARD": "استاندارد",
+      "NEW_DASHBOARD": "داشبورد جدید",
+      "DUPLICATE_DASHBOARD": "ایجاد نسخه تکراری از داشبورد",
+      "RENAME_DASHBOARD": "تغییر نام داشبورد",
+      "SET_AS_DEFAULT": "تنظیم به‌عنوان پیش‌فرض",
+      "DELETE_DASHBOARD": "حذف داشبورد",
+      "EDIT_DASHBOARD": "ویرایش داشبورد",
+      "NAME_LABEL": "نام داشبورد",
+      "NAME_PLACEHOLDER": "نام داشبورد را وارد کنید",
+      "COPY_SUFFIX": "(نسخه کپی)",
+      "CREATED": "داشبورد «{{ name }}» ایجاد شد",
+      "UPDATED": "داشبورد «{{ name }}» به‌روزرسانی شد",
+      "DELETED": "داشبورد «{{ name }}» حذف شد",
+      "SET_DEFAULT_SUCCESS": "«{{ name }}» اکنون داشبورد پیش‌فرض شماست",
+      "LAYOUT_SAVED": "چیدمان داشبورد ذخیره شد",
+      "DELETE_CONFIRM": "آیا مطمئن هستید که می‌خواهید داشبورد «{{ name }}» را حذف کنید؟ این عملیات قابل بازگشت نیست.",
+      "EDIT_HINT": "برای جابه‌جایی ابزارک‌ها آن‌ها را بکشید و رها کنید یا از منوی مدیریت ابزارک برای نمایش یا پنهان‌کردن آن‌ها استفاده کنید. برای ذخیره چیدمان روی ذخیره کلیک کنید.",
+      "DISCARD_CHANGES": "تغییرات ذخیره‌نشده کنار گذاشته شوند؟",
+      "DISCARD_CONFIRM": "تغییرات چیدمان ذخیره نشده‌اند. با تغییر داشبورد، این تغییرات از بین می‌روند. ادامه می‌دهید؟",
+      "IS_DEFAULT": "داشبورد پیش‌فرض"
+    },
     "PROJECT_MANAGEMENT": "مدیریت پروژه",
     "ACCOUNTING_VIEW": {
       "SORT_LABEL": "مرتب‌سازی بر اساس"
