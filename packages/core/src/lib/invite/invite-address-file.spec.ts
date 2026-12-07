@@ -26,6 +26,22 @@ describe('file of invitation addresses', () => {
 		]);
 	});
 
+	it('never splits a quoted cell, so an address written inside a note is no recipient of its own', () => {
+		const text = [
+			'Name,Email,Note',
+			'"Doe, Marie","marie@example.com","Manager: boss@example.com, ext. 12"',
+			'"Leon ""Lee"" Martin",leon@example.com,"First line',
+			'nadia@example.com on the second line"'
+		].join('\r\n');
+
+		expect(readAddressFile(text)).toEqual([
+			'marie@example.com',
+			'Manager: boss@example.com, ext. 12',
+			'leon@example.com',
+			'First line\r\nnadia@example.com on the second line'
+		]);
+	});
+
 	it('keeps a first row without an address unless it names the column of addresses', () => {
 		expect(readAddressFile('not-an-address\nmarie@example.com')).toEqual(['not-an-address', 'marie@example.com']);
 		expect(readAddressFile('not-an-address')).toEqual(['not-an-address']);
