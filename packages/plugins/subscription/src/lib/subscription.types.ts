@@ -435,6 +435,8 @@ export interface ISubscriptionBilling extends IBasePerTenantAndOrganizationEntit
 	/** The billing pass charging the cycle right now, and when it took the claim; null when no charge is in flight. */
 	chargeClaimToken?: string;
 	chargeClaimedAt?: Date;
+	/** The billing run (a core operation) that last billed or failed the cycle; empty for a cycle billed by hand. */
+	operationId?: ID;
 	metadata?: Record<string, unknown>;
 }
 
@@ -547,4 +549,127 @@ export interface ISubscriptionBillingRunOutcome {
 	skipped: number;
 	/** Per-subscription results, in the order they were processed. */
 	results: ISubscriptionBillingOutcome[];
+	/** The operation the run was recorded as, when it was one (a run that named filters). */
+	operationId?: ID;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Billing runs
+|--------------------------------------------------------------------------
+*/
+
+/** The core operation type a billing run is recorded as, listed by `GET /operations?type=`. */
+export const SUBSCRIPTION_BILLING_RUN_OPERATION = 'SUBSCRIPTION_BILLING_RUN';
+
+/** The aggregate a run is held on: one live run per organization. */
+export const SUBSCRIPTION_BILLING_RUN_AGGREGATE = 'organization';
+
+/** Which subscriptions a run takes, and the instant it bills them at. */
+export interface ISubscriptionBillingRunRequest {
+	/** The instant to bill at; not after the moment the run is asked for. */
+	asOf?: Date;
+	/** How many due subscriptions one run takes when it scans for them. */
+	limit?: number;
+	/** One subscription, as the route has always taken it. */
+	subscriptionId?: ID;
+	/** Exactly these subscriptions, for example the ones a preview listed. */
+	subscriptionIds?: ID[];
+	/** Only subscriptions on this plan. */
+	planId?: ID;
+	/** Only subscriptions of this customer. */
+	customerId?: ID;
+}
+
+/** What a run does with one subscription. */
+export enum SubscriptionBillingRunDecision {
+	/** Bills the cycle of the period that is due. */
+	BILL = 'BILL',
+	/** Cancels the subscription at the end of the period it already paid for, billing nothing. */
+	CANCEL = 'CANCEL',
+	/** Expires the subscription at its plan's cycle limit, billing nothing. */
+	EXPIRE = 'EXPIRE',
+	/** Bills nothing now; a later run bills it without anyone acting (a pause, a retry date, an open invoice). */
+	HOLD = 'HOLD',
+	/** Bills nothing: the period is settled, or the subscription is not billed in its status. */
+	SKIP = 'SKIP',
+	/** Refuses it: it starts, or its cycle is due, after the run's instant. */
+	REFUSE = 'REFUSE',
+	/** Cannot price its cycle; the run records the failure and the next run tries again. */
+	FAIL = 'FAIL'
+}
+
+/** A plan change scheduled for the period a cycle opens, which the cycle settles before it bills. */
+export interface ISubscriptionBillingRunPlanChange {
+	/** The plan the change moves to; absent for a change of lines alone. */
+	planId?: ID;
+	/** False when the cycle refuses the change and bills the plan the subscription is on. */
+	applies: boolean;
+	/** Why the change is refused, when it is. */
+	refusal?: string;
+}
+
+/** One subscription in a run or a preview of it. */
+export interface ISubscriptionBillingRunLine {
+	subscriptionId: ID;
+	customerId?: ID;
+	decision: SubscriptionBillingRunDecision;
+	/** A stable code for a decision other than `BILL`. */
+	reason?: string;
+	message?: string;
+	/** The plan the cycle bills: the scheduled plan when a change scheduled for the period applies first. */
+	planId?: ID;
+	/** The plan change the cycle settles first, when one is scheduled for its period. */
+	planChange?: ISubscriptionBillingRunPlanChange;
+	/** True when the cycle first resumes a subscription whose pause has run out. */
+	resumes?: boolean;
+	amount?: DecimalString;
+	currency?: CurrencyCode;
+	periodStart?: Date;
+	periodEnd?: Date;
+	/** The day the cycle is due: the period start, or the day a later run bills it. */
+	billingDate?: Date;
+}
+
+/** The amount a run bills in one currency. */
+export interface ISubscriptionBillingRunTotal {
+	currency: CurrencyCode;
+	amount: DecimalString;
+	/** How many cycles make it up. */
+	cycles: number;
+}
+
+/** A run previewed: what it would do to each subscription it takes, written nowhere. */
+export interface ISubscriptionBillingRunPreview {
+	preview: true;
+	asOf: Date;
+	/** How many subscriptions the run would take. */
+	examined: number;
+	/** The amount it would bill, per currency. */
+	totals: ISubscriptionBillingRunTotal[];
+	lines: ISubscriptionBillingRunLine[];
+}
+
+/** One subscription a run could not bill, as the run's result lists it. */
+export interface ISubscriptionBillingRunFailure {
+	subscriptionId: ID;
+	billingId?: ID;
+	errorCode: string;
+	message?: string;
+}
+
+/** What a run recorded as an operation did: the operation's result. */
+export interface ISubscriptionBillingRunResult {
+	/** The instant it billed at, as an ISO string. */
+	asOf: string;
+	examined: number;
+	billed: number;
+	failed: number;
+	skipped: number;
+	held: number;
+	refused: number;
+	/** Each failure with its reason; a later run tries these again. */
+	failures: ISubscriptionBillingRunFailure[];
+	/** Each subscription the run refused, with its reason. */
+	refusals: ISubscriptionBillingRunLine[];
 }
