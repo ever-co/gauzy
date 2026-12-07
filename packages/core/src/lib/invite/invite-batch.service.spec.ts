@@ -231,6 +231,34 @@ describe('InviteBatchService', () => {
 		expect(inviteService.createBulk).not.toHaveBeenCalled();
 	});
 
+	it('answers as a member a person createBulk skipped because they are in every team, without a membership', async () => {
+		const { service, inviteService } = build({
+			users: [{ id: 'user-marie', email: 'marie@example.com' }],
+			memberships: [],
+			teamRows: [
+				{ organizationTeamId: TEAM_A, employee: { userId: 'user-marie' } },
+				{ organizationTeamId: TEAM_B, employee: { userId: 'user-marie' } }
+			]
+		});
+		inviteService.createBulk.mockImplementationOnce(async () => ({ items: [], total: 0, ignored: 2 }));
+
+		const output = await service.send(
+			batch({
+				inviteType: InvitationTypeEnum.TEAM,
+				teamIds: [TEAM_A, TEAM_B],
+				emailIds: ['marie@example.com', 'nadia@example.com'],
+				reportPerAddress: true
+			}),
+			'en' as any
+		);
+
+		expect(inviteService.createBulk.mock.calls[0][0].emailIds).toEqual(['marie@example.com', 'nadia@example.com']);
+		expect(output.results).toEqual([
+			{ email: 'marie@example.com', outcome: InviteAddressOutcomeEnum.MEMBER },
+			{ email: 'nadia@example.com', outcome: InviteAddressOutcomeEnum.ALREADY_INVITED }
+		]);
+	});
+
 	it('refuses a batch with no address, and sends nothing when no address needs it', async () => {
 		const empty = build();
 		await expect(empty.service.send(batch({ addressFile: 'Email\n' }), 'en' as any)).rejects.toBeInstanceOf(

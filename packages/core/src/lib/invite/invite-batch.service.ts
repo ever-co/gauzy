@@ -40,6 +40,17 @@ interface IBatchScope {
 	teamIds: ID[];
 }
 
+/** The people of a batch already where it sends its invitations, by address in lower case. */
+interface IBatchMembers {
+	/** In the organization and in every team of the batch. */
+	members: Set<string>;
+	/**
+	 * In every team of a batch of teams, whatever their membership of the organization: `createBulk` invites none of
+	 * them.
+	 */
+	inEveryTeam: Set<string>;
+}
+
 /**
  * Whether an invitation can still be accepted.
  *
@@ -103,7 +114,8 @@ export class InviteBatchService {
 			teamIds: input.teamIds ?? []
 		};
 		const valid = addresses.filter((address) => isEmail(address));
-		const members = await this.membersAmong(valid, scope);
+		const known = await this.membersAmong(valid, scope);
+		const { members } = known;
 		const invited = await this.openInvitationsOf(valid, scope);
 		const sendable = valid.filter((address) => {
 			const key = address.toLowerCase();
@@ -118,7 +130,7 @@ export class InviteBatchService {
 		}
 
 		const sentIds = new Map<string, ID>(items.map((item) => [item.email.toLowerCase(), item.id]));
-		const results = addresses.map((address) => this.resultOf(address, members, invited, sentIds));
+		const results = addresses.map((address) => this.resultOf(address, known, invited, sentIds));
 		const ignored = results.filter((result) => result.outcome !== InviteAddressOutcomeEnum.SENT).length;
 
 		return { items, total: items.length, ignored, results };
@@ -152,15 +164,16 @@ export class InviteBatchService {
 
 	/**
 	 * The addresses, in lower case, of the users of the tenant already in the organization and in every team of the
-	 * batch.
+	 * batch, and of those already in every team of a batch of teams.
 	 *
 	 * @param addresses - Valid addresses of the batch.
 	 * @param scope - Where the batch sends its invitations.
 	 */
-	private async membersAmong(addresses: string[], scope: IBatchScope): Promise<Set<string>> {
+	private async membersAmong(addresses: string[], scope: IBatchScope): Promise<IBatchMembers> {
 		const members = new Set<string>();
+		const inEveryTeam = new Set<string>();
 		if (isEmpty(addresses)) {
-			return members;
+			return { members, inEveryTeam };
 		}
 
 		const lowered = addresses.map((address) => address.toLowerCase());
@@ -172,7 +185,7 @@ export class InviteBatchService {
 			}
 		});
 		if (isEmpty(users)) {
-			return members;
+			return { members, inEveryTeam };
 		}
 
 		const userIds = users.map((user) => user.id);
@@ -187,15 +200,20 @@ export class InviteBatchService {
 		});
 		const inOrganization = new Set(memberships.map((membership) => membership.userId));
 		const teamsOf = await this.teamsOfUsers(userIds, scope);
+		const isTeamBatch = isNotEmpty(scope.teamIds);
 
 		for (const user of users) {
+			const key = user.email.toLowerCase();
 			const userTeams = teamsOf.get(user.id) ?? new Set<ID>();
 			const isInEveryTeam = scope.teamIds.every((teamId) => userTeams.has(teamId));
+			if (isTeamBatch && isInEveryTeam) {
+				inEveryTeam.add(key);
+			}
 			if (inOrganization.has(user.id) && isInEveryTeam) {
-				members.add(user.email.toLowerCase());
+				members.add(key);
 			}
 		}
-		return members;
+		return { members, inEveryTeam };
 	}
 
 	/**
@@ -265,13 +283,13 @@ export class InviteBatchService {
 	 * What happened to one address of the batch.
 	 *
 	 * @param address - An address as given.
-	 * @param members - The addresses of members, in lower case.
+	 * @param known - The members of the batch, and the people already in every team of it.
 	 * @param invited - The open invitation covering each address, in lower case.
 	 * @param sentIds - The invitation sent to each address, in lower case.
 	 */
 	private resultOf(
 		address: string,
-		members: Set<string>,
+		known: IBatchMembers,
 		invited: Map<string, ID>,
 		sentIds: Map<string, ID>
 	): IInviteAddressResult {
@@ -280,7 +298,7 @@ export class InviteBatchService {
 		}
 
 		const key = address.toLowerCase();
-		if (members.has(key)) {
+		if (known.members.has(key)) {
 			return { email: address, outcome: InviteAddressOutcomeEnum.MEMBER };
 		}
 		if (invited.has(key)) {
@@ -289,7 +307,11 @@ export class InviteBatchService {
 		if (sentIds.has(key)) {
 			return { email: address, outcome: InviteAddressOutcomeEnum.SENT, inviteId: sentIds.get(key) };
 		}
-		// `createBulk` skipped it: an invitation of the same teams was answered or sent in the meantime.
+		// `createBulk` skipped it: the person is already in every team of the batch, or an invitation of its teams is
+		// pending, sent in the meantime or lapsed before it was marked expired.
+		if (known.inEveryTeam.has(key)) {
+			return { email: address, outcome: InviteAddressOutcomeEnum.MEMBER };
+		}
 		return { email: address, outcome: InviteAddressOutcomeEnum.ALREADY_INVITED };
 	}
 }
