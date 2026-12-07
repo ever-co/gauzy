@@ -157,20 +157,27 @@ function migratedColumns(statements: string[], table: string): string[] {
 	return columns;
 }
 
-/** The unique indexes the statements leave on `table`, by name, with their key parts. */
-function migratedUniqueIndexes(statements: string[], table: string): Map<string, string[]> {
-	const indexes = new Map<string, string[]>();
+/** A unique index the migrations leave on a table. */
+interface MigratedUniqueIndex {
+	keyParts: string[];
+	/** The condition after `WHERE`, as written, when the index has one. */
+	condition?: string;
+}
+
+/** The unique indexes the statements leave on `table`, by name. */
+function migratedUniqueIndexes(statements: string[], table: string): Map<string, MigratedUniqueIndex> {
+	const indexes = new Map<string, MigratedUniqueIndex>();
 	const createIndex = new RegExp(`^CREATE UNIQUE INDEX (?:IF NOT EXISTS )?${QUOTED_NAME} ON [\`"]${table}[\`"] \\(`);
 	const dropIndex = new RegExp(`^DROP INDEX (?:IF EXISTS )?${QUOTED_NAME}`);
 	for (const sql of statements) {
 		if (new RegExp(`^CREATE TABLE [\`"]${table}[\`"]`).test(sql)) {
 			for (const inline of sql.matchAll(new RegExp(`UNIQUE INDEX ${QUOTED_NAME} \\(`, 'g'))) {
-				indexes.set(inline[1], keyPartsFrom(sql, Number(inline.index) + inline[0].length));
+				indexes.set(inline[1], { keyParts: keyPartsFrom(sql, Number(inline.index) + inline[0].length) });
 			}
 		}
 		const created = createIndex.exec(sql);
 		if (created) {
-			indexes.set(created[1], keyPartsFrom(sql, created[0].length));
+			indexes.set(created[1], { keyParts: keyPartsFrom(sql, created[0].length), condition: conditionOf(sql) });
 		}
 		const dropped = dropIndex.exec(sql)?.[1];
 		if (dropped) {
@@ -219,6 +226,20 @@ function unquotedKeyPart(part: string): string {
 	return column ?? trimmed;
 }
 
+function conditionOf(sql: string): string | undefined {
+	return /\sWHERE\s([\s\S]+)$/.exec(sql)?.[1];
+}
+
+/** A condition without identifier quotes and with single spaces, so that only what it tests is compared. */
+function normalizedCondition(condition: string | undefined): string | undefined {
+	if (condition === undefined) {
+		return undefined;
+	}
+	const unquoted = condition.replace(/[`"]/g, '');
+	const spaced = unquoted.replace(/\s+/g, ' ');
+	return spaced.trim();
+}
+
 /** The column a key part folds to the nil UUID, if it is a folded part. */
 function foldedColumnOf(part: string): string | undefined {
 	return /^COALESCE\("(\w+)", '0{8}-0{4}-0{4}-0{4}-0{12}'\)$/.exec(part)?.[1];
@@ -256,7 +277,7 @@ function isSynchronized(entity: EntityClass): boolean {
 	return table?.synchronize !== false;
 }
 
-function sortedNames(indexes: Map<string, string[]>): string[] {
+function sortedNames(indexes: Map<string, MigratedUniqueIndex>): string[] {
 	return [...indexes.keys()].sort((first, second) => first.localeCompare(second));
 }
 
@@ -319,7 +340,7 @@ describe('the unique rules the migrations create, under schema synchronization',
 			for (const type of PARTIAL_INDEX_TYPES) {
 				const migrated = migratedUniqueIndexes(await recordedStatements(type, table.migrations), table.table);
 				for (const index of declaredUniqueIndexes(await entityOn(type, table))) {
-					const columns = plainColumnsOf(migrated.get(String(index.name)) ?? []);
+					const columns = plainColumnsOf(migrated.get(String(index.name))?.keyParts ?? []);
 					expect({ type, name: index.name, columns }).toEqual({
 						type,
 						name: index.name,
@@ -329,11 +350,26 @@ describe('the unique rules the migrations create, under schema synchronization',
 			}
 		});
 
+		it('declares every unique rule with the condition its migration writes', async () => {
+			for (const type of PARTIAL_INDEX_TYPES) {
+				const migrated = migratedUniqueIndexes(await recordedStatements(type, table.migrations), table.table);
+				for (const index of declaredUniqueIndexes(await entityOn(type, table))) {
+					const migratedCondition = normalizedCondition(migrated.get(String(index.name))?.condition);
+					const declaredCondition = normalizedCondition(index.where);
+					expect({ type, name: index.name, condition: declaredCondition }).toEqual({
+						type,
+						name: index.name,
+						condition: migratedCondition
+					});
+				}
+			}
+		});
+
 		it('leaves each folded rule to its migration on PostgreSQL, which reads it back without its folded part', async () => {
 			const migrated = migratedUniqueIndexes(await recordedStatements('postgres', table.migrations), table.table);
 
 			for (const index of declaredUniqueIndexes(await entityOn('postgres', table))) {
-				const folded = isFolded(migrated.get(String(index.name)) ?? []);
+				const folded = isFolded(migrated.get(String(index.name))?.keyParts ?? []);
 				const synchronized = index.synchronize !== false;
 				expect({ name: index.name, folded, synchronized }).toEqual({
 					name: index.name,
@@ -360,7 +396,8 @@ describe('the unique rules the migrations create, under schema synchronization',
 			expect(unmapped.sort((first, second) => first.localeCompare(second))).toEqual(table.mysqlKeyColumns);
 			expect(isSynchronized(entity)).toBe(false);
 			for (const index of declaredUniqueIndexes(entity)) {
-				const sameColumns = JSON.stringify(migrated.get(String(index.name))) === JSON.stringify(index.columns);
+				const keyParts = migrated.get(String(index.name))?.keyParts;
+				const sameColumns = JSON.stringify(keyParts) === JSON.stringify(index.columns);
 				const synchronized = index.synchronize !== false;
 				expect({ name: index.name, sameColumns, synchronized }).toEqual({
 					name: index.name,
