@@ -228,6 +228,10 @@ export { OrganizationTeamCreateCommand } from './lib/organization-team/commands/
 // The membership check a REST DTO makes through `@IsOrganizationBelongsToUser()`, for a package that resolves the
 // organization from a stored record rather than from the request (an integration ID, for instance).
 export { assertCurrentUserBelongsToOrganization } from './lib/user-organization/assert-organization-membership';
+// The memberships, added through the path an accepted invitation takes, for a package that adds an existing user of
+// the tenant to an organization: the administration console's members route.
+export { UserOrganizationModule } from './lib/user-organization/user-organization.module';
+export { UserOrganizationService } from './lib/user-organization/user-organization.services';
 
 export * from './lib/organization';
 export {
