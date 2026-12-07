@@ -114,18 +114,20 @@ function firstShownDepth(holder: BodyValue): number {
 /**
  * The keys leading to the holder from the first shown depth, read on a second walk that keeps one key per shown level.
  * Since the walk finishes everything under a value before anything beside it, the last value read at each level above
- * the holder, when the holder is reached, is its own ancestor.
+ * the holder, when the holder is reached, is its own ancestor. Levels below the holder's, which a deeper branch beside
+ * it reaches, are never on its path and are not kept.
  */
 function segmentsTo(body: object, holder: BodyValue, firstShown: number): Array<string | number> {
 	const segments: Array<string | number> = [];
 	const isHolder = ({ entry }: ReadValue): boolean => {
-		if (entry.depth >= firstShown) {
+		const isShownLevel = entry.depth >= firstShown && entry.depth <= holder.depth;
+		if (isShownLevel) {
 			segments[entry.depth - firstShown] = entry.segment;
 		}
 		return entry.value === holder.value;
 	};
 	walkUntil(body, isHolder);
-	return segments.slice(0, holder.depth - firstShown + 1);
+	return segments;
 }
 
 function appendSegment(path: string, segment: string | number): string {

@@ -111,6 +111,13 @@ describe('findReservedDataKey', () => {
 		expect(findReservedDataKey(twentyOne)?.path).toBe(`...a${'.a'.repeat(18)}.toString`);
 	});
 
+	it('names the key by its own path when a deeper branch beside it is read first', () => {
+		const deepList = JSON.parse(`${'['.repeat(100_000)}1${']'.repeat(100_000)}`);
+		const body = { order: { bad: JSON.parse('{ "toString": 1 }'), safe: deepList } };
+
+		expect(findReservedDataKey(body)).toEqual({ key: 'toString', path: 'order.bad.toString' });
+	});
+
 	it('cuts a path holding a long key to its last 256 characters', () => {
 		const longKey = 'k'.repeat(1_000);
 		const body = JSON.parse(`{ "${longKey}": { "toString": 1 } }`);
