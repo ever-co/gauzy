@@ -1881,7 +1881,11 @@
           "EMPLOYEE_RECURRING": "هزینه تکرارشونده کارمند",
           "NO_ACCESS": "شما مجوز افزودن درآمد یا هزینه را ندارید."
         },
-        "ACCOUNTING_TOTAL_BONUS": {},
+        "ACCOUNTING_TOTAL_BONUS": {
+          "TITLE": "مجموع پاداش",
+          "DESCRIPTION": "مجموع پاداش پرداخت‌شده در سراسر سازمان طی بازه انتخاب‌شده.",
+          "NOT_CONFIGURED": "برای این سازمان نوع پاداشی پیکربندی نشده است."
+        },
         "HR": {
           "TOTAL_INCOME": {},
           "INCOME": {},
@@ -2569,7 +2573,36 @@
         "STEP_1": "مرحله ۱",
         "STEP_2": "مرحله ۲",
         "STEP_3": "مرحله ۳",
-        "RATING": "امتیاز"
+        "RATING": "امتیاز",
+        "INTERVIEW": "مصاحبه",
+        "INTERVIEWS": "مصاحبه‌ها",
+        "INTERVIEWER": "مصاحبه‌کننده: ",
+        "ADD_INTERVIEW": "افزودن مصاحبه",
+        "HIDE_PAST": "پنهان‌کردن مصاحبه‌های گذشته",
+        "ON": "در",
+        "FROM": "از",
+        "WITH": "با",
+        "SCHEDULE_INTERVIEW": "زمان‌بندی مصاحبه",
+        "SCHEDULED_INTERVIEWS": "مصاحبه‌های زمان‌بندی‌شده",
+        "CONTINUE": "ادامه ",
+        "PAST_DATE": "روزی در گذشته را انتخاب کرده‌اید",
+        "EDIT_INTERVIEW": "ویرایش مصاحبه",
+        "CREATE_CRITERIONS": "ایجاد معیارها",
+        "CLOSE_CRITERIONS": "بستن معیارها",
+        "EMAIL_NOTIFICATION": "اعلان ایمیلی",
+        "DELETE_INTERVIEW": "حذف مصاحبه",
+        "DELETE_FEEDBACK": "حذف بازخورد",
+        "DELETE_INTERVIEW_ARE_YOU_SURE": "آیا مطمئن هستید که می‌خواهید این مصاحبه را حذف کنید؟",
+        "DELETE_FEEDBACK_ARE_YOU_SURE": "آیا مطمئن هستید که می‌خواهید این بازخورد را حذف کنید؟",
+        "SUMMARY": "خلاصه",
+        "DETAILS": "ارسال جزئیات مصاحبه به",
+        "NOTIFY_CANDIDATE": "اطلاع‌رسانی به متقاضی",
+        "NOTIFY_INTERVIEWERS": "اطلاع‌رسانی به مصاحبه‌کننده‌ها",
+        "INTERVIEWERS": "مصاحبه‌کننده‌ها",
+        "DESCRIPTION": "توضیحات: ",
+        "POSTPONE": "تعویق",
+        "INTERVIEW_TITLE_EXIST": "مصاحبه‌ای با این نام از قبل وجود دارد",
+        "SET_AS_ARCHIVED": "{{ title }} بایگانی شد."
       },
       "DEVELOPER": "توسعه‌دهنده",
       "DEPARTMENT": "واحد سازمانی",
@@ -2583,7 +2616,20 @@
       "ORGANIZATION": "نام سازمان",
       "DOCUMENT_NAME": "نام سند",
       "FEEDBACK_DESCRIPTION": "شرح بازخورد",
-      "INTERVIEWER": "مصاحبه‌کننده"
+      "INTERVIEWER": "مصاحبه‌کننده",
+      "HEADER": "مدیریت متقاضی",
+      "POSITION": "سمت",
+      "CANDIDATE_DEPARTMENTS": "دپارتمان‌های کارمند:",
+      "CANDIDATES_LEVEL": "سطح متقاضی",
+      "RATE": "نرخ‌ها",
+      "EXPERIENCE": "سوابق کاری",
+      "ALL_FEEDBACKS": "همه بازخوردها",
+      "FEEDBACKS": "بازخوردها",
+      "FIELD": "رشته‌ها",
+      "ADDITIONAL_NOTES": "یادداشت‌های تکمیلی",
+      "INTERVIEW_FEEDBACK": "مصاحبه: ",
+      "LEAVE_FEEDBACK": "ثبت بازخورد درباره ",
+      "STATUS": "وضعیت انتخاب‌شده: "
     },
     "INTERVIEW_INFO_MODAL": {
       "DATE": "تاریخ",
@@ -2591,14 +2637,24 @@
       "CANDIDATE": "داوطلب",
       "INTERVIEWERS": "مصاحبه‌کنندگان",
       "LOCATION": "موقعیت",
-      "NOTE": "یادداشت"
+      "NOTE": "یادداشت",
+      "SCHEDULED": "زمان‌بندی‌شده",
+      "HOURS_AGO": " ساعت قبل",
+      "LESS_MINUTE": " کمتر از یک دقیقه قبل",
+      "MINUTES_AGO": " دقیقه قبل",
+      "DAYS_AGO": " روز قبل",
+      "OF": "از",
+      "INTERVIEWS_LOWER_CASE": "مصاحبه‌ها"
     },
     "ADD_CANDIDATES": {
       "NEXT": "بعدی",
       "PREVIOUS": "قبلی",
       "STEP_1": "مرحله ۱",
       "STEP_2": "مرحله ۲",
-      "STEP_3": "مرحله ۳"
+      "STEP_3": "مرحله ۳",
+      "UPLOAD_CV": "بارگذاری رزومه",
+      "ADD_ANOTHER_CANDIDATE": "افزودن متقاضی دیگر",
+      "FINISHED_ADDING": "افزودن همه متقاضیان فعلی را تمام کردم"
     },
     "MANAGE_INTERVIEWS": {
       "MANAGE_INTERVIEWS": "مدیریت مصاحبه‌ها",
@@ -2615,15 +2671,48 @@
       "START_DATE": "تاریخ شروع",
       "SORT_BY": "مرتب‌سازی بر اساس",
       "RATING": "امتیاز",
-      "NOTES": "یادداشت‌ها"
+      "NOTES": "یادداشت‌ها",
+      "CALENDAR": "تقویم",
+      "INTERVIEWS": "مصاحبه‌ها",
+      "CRITERIONS": "معیارها",
+      "DEFAULT": "فهرست پیش‌فرض",
+      "SEARCH_BY_INTERVIEW": "جست‌وجو بر اساس عنوان مصاحبه",
+      "SEARCH_BY_CANDIDATE": "جست‌وجو بر اساس نام متقاضی",
+      "CANDIDATE_NAME": "نام متقاضی",
+      "RESET_FILTERS": "بازنشانی فیلترها",
+      "ADD_FEEDBACK": "افزودن بازخورد",
+      "PAST": "گذشته",
+      "FEEDBACK_PROHIBIT": "افزودن بازخورد درباره مصاحبه‌های آینده مجاز نیست"
     },
     "HIRED": "استخدام‌شده",
     "SELECT_EMPLOYEE_MSG": "لطفاً کارمند را از منوی بالا انتخاب کنید.",
     "RATING": "امتیاز",
     "STATISTIC": {
-      "STATISTICS": "آمار"
+      "STATISTICS": "آمار",
+      "RATING": "امتیاز کلی",
+      "INTERVIEWER_ASSESSMENT": "امتیاز هر مصاحبه",
+      "CRITERIONS_RATING": "امتیاز معیار در هر مصاحبه",
+      "CANDIDATE_CRITERIONS_RATING": "میانگین امتیاز معیار",
+      "NO_DATA": "هنوز داده‌ای وجود ندارد",
+      "SELECT_INTERVIEW": "یک مصاحبه انتخاب کنید",
+      "SELECT_INTERVIEW_INTERVIEWER": "یک مصاحبه و مصاحبه‌کننده انتخاب کنید",
+      "SELECT_CANDIDATE": "یک متقاضی انتخاب کنید"
     },
-    "CRITERIONS": {}
+    "CRITERIONS": {
+      "CANDIDATE_CRITERIONS": "معیارهای متقاضیان",
+      "RATE_CANDIDATE_BY_CRITERIONS": "امتیازدهی به متقاضی بر اساس معیارها",
+      "TECHNOLOGY_STACK": "مجموعه فناوری",
+      "ALREADY_EXISTED": "از قبل وجود دارد",
+      "TOASTR_ALREADY_EXIST": "معیاری با این نام از قبل وجود دارد",
+      "PERSONAL_QUALITIES": "ویژگی‌های فردی",
+      "CHOOSE_CRITERIONS": "معیارهای متقاضی را انتخاب کنید",
+      "TECHNOLOGY_PLACEHOLDER": "برای افزودن معیار از مجموعه فناوری، ابتدا باید آن را ایجاد کنید",
+      "PERSONAL_QUALITIES_PLACEHOLDER": "برای افزودن معیار از فهرست ویژگی‌های فردی، ابتدا باید آن را ایجاد کنید"
+    },
+    "HEADER": "مدیریت متقاضیان",
+    "ADD_CANDIDATE": "افزودن متقاضیان",
+    "SHOW_REJECTED": "نمایش متقاضیان ردشده",
+    "JOBS_CANDIDATES": "متقاضیان فرصت‌های شغلی"
   },
   "ORGANIZATIONS_PAGE": {
     "ORGANIZATIONS": "سازمان‌ها",
