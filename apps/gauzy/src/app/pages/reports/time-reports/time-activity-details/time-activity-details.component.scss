@@ -1,0 +1,983 @@
+@use 'gauzy/_gauzy-overrides' as *;
+
+// The details of one row of the Time & Activity report: one employee's day.
+// A flat sheet rather than cards on a grey ground: the day's timeline and four
+// plain figures across the top, then the entries as an agenda beside where the
+// time went, split by hairlines only.
+
+$hairline: 1px solid var(--gauzy-border-default-color);
+
+// The time-by-type colours: the theme's chart series, each named in text beside
+// its swatch.
+$type-colors: (
+	tracked: var(--gauzy-chart-profit),
+	manual: var(--gauzy-chart-bonus),
+	idle: var(--gauzy-chart-expenses),
+	resumed: var(--gauzy-chart-revenue)
+);
+
+:host {
+	display: block;
+	width: 56rem;
+	max-width: calc(100vw - 2rem);
+}
+
+.details {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	max-height: calc(100vh - 3rem);
+	overflow: hidden;
+	border: none;
+	border-radius: var(--border-radius);
+	background-color: var(--gauzy-card-1);
+	box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--gauzy-border-default-color);
+}
+
+.muted {
+	color: var(--gauzy-text-color-2);
+}
+
+// ── Header: the title, then the employee and the day, each between arrows ──
+
+.details-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 1.125rem 1.25rem 1rem;
+	border-bottom: $hairline;
+}
+
+.header-main {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	min-width: 0;
+}
+
+.details-title {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 22px;
+	letter-spacing: -0.01em;
+	color: var(--gauzy-text-color-1);
+}
+
+.header-meta {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	min-width: 0;
+	font-size: 12px;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.header-avatar {
+	min-width: 0;
+}
+
+.meta-separator {
+	width: 3px;
+	height: 3px;
+	border-radius: 50%;
+	background-color: var(--gauzy-text-color-2);
+	opacity: 0.6;
+}
+
+.header-date {
+	white-space: nowrap;
+}
+
+// The arrows either side of the employee and of the day: step through the
+// report without closing.
+.stepper {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-width: 0;
+}
+
+.step-button,
+.icon-button {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--gauzy-text-color-2);
+	cursor: pointer;
+	transition: color 0.15s ease, background-color 0.15s ease;
+
+	&:hover:not(:disabled) {
+		color: var(--gauzy-text-color-1);
+		background-color: var(--gauzy-card-2);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 1px;
+	}
+
+	&:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+}
+
+.step-button {
+	width: 1.375rem;
+	height: 1.375rem;
+	border-radius: var(--gauzy-radius-sm);
+
+	nb-icon {
+		width: 14px;
+		height: 14px;
+		font-size: 14px;
+	}
+}
+
+.icon-button {
+	width: 2rem;
+	height: 2rem;
+	border-radius: var(--gauzy-radius-sm);
+
+	nb-icon {
+		font-size: 1.25rem;
+	}
+}
+
+// ── Body ────────────────────────────────────────────────────────────────────
+
+.details-body {
+	flex: 1 1 auto;
+	min-height: 10rem;
+	padding: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+
+.note {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 1.25rem;
+	font-size: 12px;
+	color: var(--gauzy-text-color-2);
+
+	nb-icon {
+		flex: 0 0 auto;
+		color: var(--color-warning-default);
+	}
+}
+
+// A day with no time logged: said once, under the figures.
+.empty-day {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 2.5rem 1.25rem 3rem;
+	text-align: center;
+
+	nb-icon {
+		width: 1.5rem;
+		height: 1.5rem;
+		font-size: 1.5rem;
+		color: var(--gauzy-text-color-2);
+		opacity: 0.7;
+	}
+
+	p {
+		margin: 0;
+		font-size: 12px;
+		color: var(--gauzy-text-color-2);
+	}
+}
+
+// ── Overview: the figures, then the day's strip ─────────────────────────────
+
+.overview {
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+	padding: 1.25rem 1.25rem 1.125rem;
+	border-bottom: $hairline;
+}
+
+.day-strip {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+// The heading, with the key to the strip's colours at its end.
+.timeline-head {
+	justify-content: space-between;
+	flex-wrap: wrap;
+	row-gap: 0.25rem;
+}
+
+.timeline-key {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.875rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.timeline-key-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.key-mark {
+	display: inline-block;
+	width: 0.75rem;
+	height: 0.5rem;
+	border-radius: 2px;
+
+	&--break {
+		background: repeating-linear-gradient(135deg, var(--gauzy-text-color-2) 0 2px, transparent 2px 4px);
+		opacity: 0.7;
+		box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color);
+	}
+}
+
+@each $type, $color in $type-colors {
+	.key-mark--#{$type} {
+		background-color: $color;
+	}
+}
+
+// The day's 24 hours: a framed track, its hours marked by quiet lines, each
+// time log a rounded block placed by its clock times.
+.day-chart {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+}
+
+.day-track {
+	position: relative;
+	height: 2.75rem;
+	overflow: hidden;
+	border-radius: 6px;
+	background-color: var(--gauzy-card-2);
+	box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color);
+}
+
+// Every three hours a dashed line; every six, a solid one.
+.day-grid {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 0;
+	border-inline-start: 1px dashed var(--gauzy-border-default-color);
+
+	&--major {
+		border-inline-start-style: solid;
+	}
+}
+
+.day-segment {
+	position: absolute;
+	top: 0.5rem;
+	bottom: 0.5rem;
+	min-width: 3px;
+	border-radius: 4px;
+	cursor: default;
+	transition: filter 0.15s ease, transform 0.15s ease;
+
+	&:hover {
+		z-index: 2;
+		filter: brightness(1.1);
+		transform: scaleY(1.12);
+	}
+
+	// A break: on the strip, hatched and grey - it is not worked time.
+	&--break {
+		background: repeating-linear-gradient(135deg, var(--gauzy-text-color-2) 0 2px, transparent 2px 5px);
+		opacity: 0.55;
+	}
+
+	// The entry the dialog was opened from: taller, with a selection ring.
+	&--current {
+		top: 0.3125rem;
+		bottom: 0.3125rem;
+		z-index: 1;
+		box-shadow: 0 0 0 2px var(--gauzy-card-2), 0 0 0 3px var(--color-primary-default);
+	}
+}
+
+@each $type, $color in $type-colors {
+	.day-segment--#{$type} {
+		background-color: $color;
+	}
+}
+
+.day-axis {
+	position: relative;
+	height: 1rem;
+}
+
+.day-tick {
+	position: absolute;
+	top: 0;
+	transform: translateX(-50%);
+	font-size: 10px;
+	line-height: 1rem;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-2);
+	opacity: 0.7;
+
+	&--major {
+		opacity: 1;
+	}
+
+	&:first-child {
+		transform: none;
+	}
+
+	&:last-child {
+		transform: translateX(-100%);
+	}
+}
+
+// Four figures in a row, label over value, set apart by hairlines only.
+.figures {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin: 0;
+
+	dt {
+		font-size: 11px;
+		font-weight: 400;
+		line-height: 1rem;
+		color: var(--gauzy-text-color-2);
+	}
+
+	dd {
+		margin: 0;
+	}
+}
+
+.figure {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	min-width: 0;
+	padding-inline: 1.25rem;
+	border-inline-start: $hairline;
+
+	&:first-child {
+		padding-inline-start: 0;
+		border-inline-start: none;
+	}
+}
+
+.figure-value {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 18px;
+	font-weight: 600;
+	line-height: 1.5rem;
+	letter-spacing: -0.01em;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-1);
+}
+
+.figure-sub {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 11px;
+	line-height: 1rem;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-2);
+}
+
+.figure-meter {
+	padding-top: 0.25rem;
+
+	.meter {
+		width: 100%;
+		max-width: 8rem;
+	}
+}
+
+// An activity level: a thin neutral meter, amber when it is low.
+.meter {
+	display: inline-block;
+	position: relative;
+	width: 2.5rem;
+	height: 4px;
+	overflow: hidden;
+	border-radius: 999px;
+	background-color: nb-theme(border-basic-color-4);
+	vertical-align: middle;
+}
+
+.meter-fill {
+	display: block;
+	height: 100%;
+	border-radius: 999px;
+	background-color: var(--gauzy-text-color-2);
+}
+
+.meter--low .meter-fill,
+.agenda-activity--low .meter-fill {
+	background-color: var(--color-warning-default);
+}
+
+// ── The two columns ─────────────────────────────────────────────────────────
+
+.columns {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.column {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	min-width: 0;
+	padding: 1.125rem 1.25rem 1.25rem;
+}
+
+.column--breakdown {
+	gap: 1.5rem;
+	border-inline-start: $hairline;
+}
+
+.section-head {
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+}
+
+.section-title {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-1);
+}
+
+.section-count {
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-2);
+}
+
+.block {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+	min-width: 0;
+}
+
+.block-note {
+	margin: 0;
+	font-size: 11px;
+	color: var(--gauzy-text-color-2);
+}
+
+// ── Agenda: the day's entries ───────────────────────────────────────────────
+
+// The columns every agenda row shares, its heading row included, so the times,
+// durations and activity read straight down.
+$agenda-columns: 4.5rem minmax(0, 1fr) 4.5rem 5.5rem;
+
+.agenda-head {
+	display: grid;
+	grid-template-columns: $agenda-columns;
+	gap: 0.75rem;
+	margin: 0 -0.5rem;
+	padding: 0 0.5rem 0.375rem;
+	border-bottom: $hairline;
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.agenda-head-end {
+	text-align: end;
+}
+
+.agenda {
+	margin: 0 -0.5rem;
+	padding: 0;
+	list-style: none;
+}
+
+.agenda-row {
+	display: grid;
+	grid-template-columns: $agenda-columns;
+	gap: 0.75rem;
+	align-items: start;
+	padding: 0.625rem 0.5rem;
+	border-top: $hairline;
+	border-radius: var(--gauzy-radius-sm);
+	cursor: pointer;
+	transition: background-color 0.15s ease;
+
+	&:first-child {
+		border-top: none;
+	}
+
+	&:hover {
+		background-color: var(--gauzy-card-2);
+	}
+
+	// The entry the dialog was opened from: the hover fill, kept.
+	&--current {
+		background-color: var(--gauzy-card-2);
+	}
+
+	// A filled row runs into its neighbour's hairline: drop the one under it.
+	&--current + &,
+	&--current {
+		border-top-color: transparent;
+	}
+}
+
+// The entry's own control: a native button, styled as its times.
+.agenda-time {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	border: 0;
+	border-radius: 2px;
+	background: none;
+	font-family: inherit;
+	text-align: start;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+	}
+}
+
+.agenda-start {
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-1);
+}
+
+.agenda-end {
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.agenda-main {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.agenda-title,
+.task-title {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+	line-height: 1.25rem;
+	color: var(--gauzy-text-color-1);
+}
+
+.agenda-sub,
+.task-sub {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	overflow: hidden;
+	white-space: nowrap;
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+
+	.entity-link {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}
+
+.agenda-note {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	margin-top: 0.125rem;
+	font-size: 11px;
+	line-height: 1rem;
+	color: var(--gauzy-text-color-2);
+}
+
+.agenda-duration {
+	text-align: end;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.25rem;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-1);
+}
+
+.agenda-activity {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.375rem;
+	min-height: 1.25rem;
+	font-size: 11px;
+	line-height: 1rem;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-2);
+
+	&--low {
+		font-weight: 600;
+		color: var(--color-warning-default);
+	}
+}
+
+.swatch {
+	display: inline-block;
+	flex: 0 0 auto;
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+}
+
+@each $type, $color in $type-colors {
+	.swatch--#{$type} {
+		background-color: $color;
+	}
+}
+
+// ── Breakdown: time by type, project, client and task ───────────────────────
+
+// Time by type as one split bar, read with the legend under it.
+.split {
+	display: flex;
+	gap: 2px;
+	height: 0.5rem;
+	overflow: hidden;
+	border-radius: 999px;
+	background-color: nb-theme(border-basic-color-4);
+}
+
+.split-part {
+	display: block;
+	min-width: 2px;
+	height: 100%;
+}
+
+.legend {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.legend-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto 2.5rem;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 11px;
+	line-height: 1.125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.legend-label {
+	color: var(--gauzy-text-color-1);
+}
+
+.legend-value {
+	color: var(--gauzy-text-color-1);
+}
+
+.legend-share {
+	text-align: end;
+	color: var(--gauzy-text-color-2);
+}
+
+// A project or client: its name and time on one line, a hairline-thin share under.
+.shares {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.share-row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.share-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	min-width: 0;
+}
+
+.share-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+	color: var(--gauzy-text-color-1);
+
+	.entity-link {
+		display: block;
+
+		&:hover {
+			text-decoration: none;
+		}
+	}
+
+	// The project chip's second line is a member count the logs are not read
+	// with: one line, the name.
+	::ng-deep ga-project-column-view .employees-count {
+		display: none;
+	}
+}
+
+.share-value {
+	flex: 0 0 auto;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-2);
+}
+
+.share-line {
+	display: block;
+	height: 2px;
+	overflow: hidden;
+	border-radius: 999px;
+	background-color: nb-theme(border-basic-color-4);
+}
+
+.share-fill {
+	display: block;
+	height: 100%;
+	min-width: 2px;
+	border-radius: 999px;
+	background-color: var(--color-primary-default);
+}
+
+.tasks {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.task-row {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.375rem 0;
+	border-top: $hairline;
+
+	&:first-child {
+		padding-top: 0;
+		border-top: none;
+	}
+}
+
+.task-main {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.task-value {
+	flex: 0 0 auto;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: var(--gauzy-text-color-1);
+}
+
+// ── Links ───────────────────────────────────────────────────────────────────
+
+// A project or task that opens its own page: plain at rest, underlined in the
+// primary colour on hover and focus.
+.entity-link {
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	transition: color 0.15s ease;
+
+	&:hover,
+	&:focus-visible {
+		color: var(--color-primary-default);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+		border-radius: 2px;
+	}
+
+	&:hover ::ng-deep ga-project-column-view .main-header {
+		color: var(--color-primary-default);
+	}
+}
+
+// ── Footer ──────────────────────────────────────────────────────────────────
+
+.details-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.625rem 1.25rem;
+	border-top: $hairline;
+	background-color: var(--gauzy-card-1);
+}
+
+.footer-links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 1.25rem;
+	min-width: 0;
+}
+
+.footer-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 12px;
+	line-height: 1rem;
+	white-space: nowrap;
+	text-decoration: none;
+	color: var(--gauzy-text-color-2);
+
+	nb-icon {
+		width: 14px;
+		height: 14px;
+		font-size: 14px;
+	}
+
+	&:hover,
+	&:focus-visible {
+		color: var(--color-primary-default);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+}
+
+// Scoped under the footer so it outranks the theme's own button size rules.
+.details-footer [nbButton].pdf-button {
+	flex: 0 0 auto;
+	text-transform: none;
+
+	nb-icon {
+		margin-inline-end: 0.25rem;
+	}
+}
+
+// ── Narrow ──────────────────────────────────────────────────────────────────
+
+@media (max-width: 48rem) {
+	.columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.column--breakdown {
+		border-inline-start: none;
+		border-top: $hairline;
+	}
+
+	.figures {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		row-gap: 1rem;
+	}
+
+	// Two to a row: the second of each pair keeps its hairline, the first starts the row.
+	.figure:nth-child(odd) {
+		padding-inline-start: 0;
+		border-inline-start: none;
+	}
+}
+
+@media (max-width: 36rem) {
+	.header-meta {
+		flex-wrap: wrap;
+	}
+
+	// Duration over activity, in the last column, beside the entry.
+	.agenda-head {
+		display: none;
+	}
+
+	.agenda-row {
+		grid-template-columns: 4rem minmax(0, 1fr) auto;
+		row-gap: 0.125rem;
+	}
+
+	.agenda-time,
+	.agenda-main {
+		grid-row: 1 / span 2;
+	}
+
+	.agenda-activity {
+		grid-column: 3;
+		grid-row: 2;
+	}
+
+	.details-footer {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}
+
+@media (max-width: 36rem) {
+	.day-tick:not(.day-tick--major) {
+		visibility: hidden;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.day-segment {
+		transition: none;
+
+		&:hover {
+			transform: none;
+		}
+	}
+
+	.step-button,
+	.icon-button,
+	.agenda-row,
+	.entity-link {
+		transition: none;
+	}
+}
