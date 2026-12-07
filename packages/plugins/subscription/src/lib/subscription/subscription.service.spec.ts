@@ -8629,6 +8629,46 @@ describe('SubscriptionService — what a billing run does with one subscription,
 		expect(await fixture.service.findDue(later)).toEqual([]);
 	});
 
+	it('checks each row the pass reads once, and keeps no more held subscriptions than a run reports', async () => {
+		const ids = ['subscription-a', 'subscription-b', 'subscription-c'];
+		const fixture = subscriptionFixture({
+			orders: { paid: false },
+			subscriptions: ids.map((id) => subscriptionRow(id)),
+			items: ids.map((id, index) => itemRow(`item-${index}`, { subscriptionId: id }))
+		});
+
+		for (const id of ids) {
+			await fixture.service.billCycle(id, { asOf: APRIL });
+		}
+
+		const read = fixture.service.heldByOpenInvoice.bind(fixture.service);
+		let checks = 0;
+
+		jest.spyOn(fixture.service, 'heldByOpenInvoice').mockImplementation(async (subscriptions) => {
+			const held = await read(subscriptions);
+			const has = held.has.bind(held);
+
+			held.has = (id: string) => {
+				checks++;
+
+				return has(id);
+			};
+
+			return held;
+		});
+
+		const later = monthAfter(APRIL);
+
+		// The pass reports no held subscription, so it keeps none: each row it reads is checked once, as it always was.
+		expect(await fixture.service.findDue(later)).toEqual([]);
+		expect(checks).toBe(ids.length);
+
+		const { due, held } = await fixture.service.findDueForRun(later, 1);
+
+		expect(due).toEqual([]);
+		expect(held.map((subscription) => subscription.id)).toEqual(['subscription-a']);
+	});
+
 	it('holds a paused subscription until its pause ends, then resumes and bills it; an indefinite pause is skipped', async () => {
 		const fixture = subscriptionFixture({
 			subscriptions: [

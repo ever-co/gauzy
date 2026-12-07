@@ -156,6 +156,12 @@ function spendableExpectation(expectation: IVersionExpectation): () => IVersionE
 	};
 }
 
+/** The subscriptions a due scan leaves out because their calendar waits on an open invoice, kept up to `capacity`. */
+interface IHeldByInvoice {
+	rows: Subscription[];
+	capacity: number;
+}
+
 /** The key a billing cycle's idempotency claim is scoped under. */
 const BILLING_SCOPE = 'subscription.bill';
 
@@ -2543,9 +2549,9 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 * @returns The subscriptions, oldest billing instant first.
 	 */
 	public async findDue(now: Date, limit: number = 200): Promise<Subscription[]> {
-		const { due } = await this.findDueForRun(now, limit);
+		const nothingKept: IHeldByInvoice = { rows: [], capacity: 0 };
 
-		return due;
+		return await this.scanDue(now, limit, {}, nothingKept);
 	}
 
 	/**
@@ -2563,8 +2569,26 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		limit: number = 200,
 		filters: ISubscriptionBillingRunFilters = {}
 	): Promise<{ due: Subscription[]; held: Subscription[] }> {
+		const held: IHeldByInvoice = { rows: [], capacity: limit };
+		const due = await this.scanDue(now, limit, filters, held);
+
+		return { due, held: held.rows };
+	}
+
+	/**
+	 * @param now The instant to compare against.
+	 * @param limit How many subscriptions one pass may take.
+	 * @param filters The plan or the customer a run is narrowed to.
+	 * @param held Where the subscriptions left out for an open invoice are kept, as many as a run reports.
+	 * @returns The due subscriptions, oldest billing instant first.
+	 */
+	private async scanDue(
+		now: Date,
+		limit: number,
+		filters: ISubscriptionBillingRunFilters,
+		held: IHeldByInvoice
+	): Promise<Subscription[]> {
 		const scope = { ...currentScope(), ...this.runFilterOf(filters) };
-		const held: Subscription[] = [];
 
 		const active = await this.dueOf(SubscriptionStatus.ACTIVE, now, limit, scope, held);
 
@@ -2586,7 +2610,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			(subscription) => !!this.trialEndOf(subscription)
 		);
 
-		const due = [...active, ...paused, ...pending]
+		return [...active, ...paused, ...pending]
 			.filter((subscription) => {
 				const dueAt = subscriptionDueAt(subscription);
 
@@ -2598,8 +2622,6 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 					new Date(right.nextBillingAt ?? right.pausedUntil).getTime()
 			)
 			.slice(0, limit);
-
-		return { due, held: held.slice(0, limit) };
 	}
 
 	/**
@@ -2635,7 +2657,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 * @param now The instant to compare against.
 	 * @param limit How many subscriptions one pass may take, which is also the size of each page read.
 	 * @param scope The tenant, organization and filters the pass reads within.
-	 * @param heldByInvoice Collects the subscriptions left out because their calendar waits on an open invoice.
+	 * @param heldByInvoice Keeps the subscriptions left out because their calendar waits on an open invoice.
 	 * @param accept Which of the rows read the pass bills at all (a pending subscription only inside its trial).
 	 * @returns Up to `limit` subscriptions.
 	 */
@@ -2644,7 +2666,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		now: Date,
 		limit: number,
 		scope: { tenantId?: ID; organizationId?: ID; planId?: ID; customerId?: ID },
-		heldByInvoice: Subscription[],
+		heldByInvoice: IHeldByInvoice,
 		accept: (subscription: Subscription) => boolean = () => true
 	): Promise<Subscription[]> {
 		const due: Subscription[] = [];
@@ -2659,7 +2681,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			const accepted = page.filter(accept);
 			const held = await this.heldByOpenInvoice(accepted);
 
-			heldByInvoice.push(...accepted.filter((subscription) => held.has(String(subscription.id))));
+			this.keepHeld(heldByInvoice, accepted, held);
 			due.push(...accepted.filter((subscription) => !held.has(String(subscription.id))));
 
 			if (page.length < limit) {
@@ -2668,6 +2690,26 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		}
 
 		return due.slice(0, limit);
+	}
+
+	/**
+	 * Keeps a page's held subscriptions while there is room, so a scan holds no more of them than a run reports, and
+	 * the scheduled pass's own scan (`findDue`), which reports none, keeps none.
+	 *
+	 * @param heldByInvoice What the scan keeps.
+	 * @param accepted The rows of one page the pass bills at all.
+	 * @param held The ids of those whose calendar waits on an open invoice.
+	 */
+	private keepHeld(heldByInvoice: IHeldByInvoice, accepted: Subscription[], held: Set<string>): void {
+		const room = heldByInvoice.capacity - heldByInvoice.rows.length;
+
+		if (room <= 0) {
+			return;
+		}
+
+		const left = accepted.filter((subscription) => held.has(String(subscription.id)));
+
+		heldByInvoice.rows.push(...left.slice(0, room));
 	}
 
 	/**
