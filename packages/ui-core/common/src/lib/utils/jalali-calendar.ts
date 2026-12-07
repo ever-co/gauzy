@@ -1,6 +1,4 @@
 import dayjs from 'dayjs';
-// jalaliday currently ships without TypeScript declarations.
-// @ts-expect-error The package exposes a Day.js plugin at this subpath.
 import jalaliday from 'jalaliday/dayjs';
 import 'dayjs/locale/fa';
 
