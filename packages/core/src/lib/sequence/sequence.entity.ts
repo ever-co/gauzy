@@ -1,8 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { Index } from 'typeorm';
 import { ISequence, SequenceResetPolicy, ID } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
-import { ColumnIndex, MultiORMColumn, MultiORMEntity } from '../core/decorators/entity';
+import {
+	ColumnIndex,
+	MultiORMColumn,
+	MultiORMEntity,
+	migrationOwnedFoldedUniqueIndex,
+	migrationOwnedTable
+} from '../core/decorators/entity';
 import { MikroOrmSequenceRepository } from './repository/mikro-orm-sequence.repository';
 
 /**
@@ -13,7 +20,18 @@ import { MikroOrmSequenceRepository } from './repository/mikro-orm-sequence.repo
  * handed the same value. A series is scoped to an organization and, optionally, to a channel, which is
  * what lets one organization number its documents per sales surface without the series colliding.
  */
-@MultiORMEntity('sequence', { mikroOrmRepository: () => MikroOrmSequenceRepository })
+// TypeORM's own decorator: `ColumnIndex` would also give these rules to MikroORM's mapping under `DB_ORM=mikro-orm`.
+@Index(
+	'UQ_sequence_org_key_no_channel',
+	['organizationId', 'key'],
+	migrationOwnedFoldedUniqueIndex('"channelId" IS NULL AND "deletedAt" IS NULL')
+)
+@Index(
+	'UQ_sequence_org_channel_key',
+	['organizationId', 'channelId', 'key'],
+	migrationOwnedFoldedUniqueIndex('"channelId" IS NOT NULL AND "deletedAt" IS NULL')
+)
+@MultiORMEntity('sequence', migrationOwnedTable({ mikroOrmRepository: () => MikroOrmSequenceRepository }))
 export class Sequence extends TenantOrganizationBaseEntity implements ISequence {
 	/**
 	 * Series key, upper snake case, for example `ORDER` or `PURCHASE_ORDER`.

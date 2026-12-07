@@ -1,7 +1,13 @@
 import 'reflect-metadata';
 
 import { MigrationInterface, QueryRunner, getMetadataArgsStorage } from 'typeorm';
+import { CreateSequenceTable1791000000000 } from './migrations/1791000000000-CreateSequenceTable';
+import { CreateIdempotencyKeyTable1791000000010 } from './migrations/1791000000010-CreateIdempotencyKeyTable';
 import { CreateChannelAndRegionTables1791000000085 } from './migrations/1791000000085-CreateChannelAndRegionTables';
+import { CreateMeasurementTables1791000000155 } from './migrations/1791000000155-CreateMeasurementTables';
+import { CreatePaymentTermTables1791000000160 } from './migrations/1791000000160-CreatePaymentTermTables';
+import { CreateAddressRoleTable1791000000165 } from './migrations/1791000000165-CreateAddressRoleTable';
+import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/1791000000557-ScopeIdempotencyKeyByTenant';
 import { AddTimeLogOneRunningTimerPerEmployee1791000018800 } from './migrations/1791000018800-AddTimeLogOneRunningTimerPerEmployee';
 
 /**
@@ -73,6 +79,36 @@ const TABLES: MigrationOwnedTable[] = [
 		entity: () => require('../time-tracking/time-log/time-log.entity').TimeLog,
 		migrations: [new AddTimeLogOneRunningTimerPerEmployee1791000018800()],
 		mysqlKeyColumns: ['runningTimerKey']
+	},
+	{
+		table: 'sequence',
+		entity: () => require('../sequence/sequence.entity').Sequence,
+		migrations: [new CreateSequenceTable1791000000000()],
+		mysqlKeyColumns: ['deletedKey', 'noChannelKey', 'organizationKey']
+	},
+	{
+		table: 'unit',
+		entity: () => require('../measurement/unit.entity').Unit,
+		migrations: [new CreateMeasurementTables1791000000155()],
+		mysqlKeyColumns: ['deletedKey', 'isReferenceKey', 'organizationKey']
+	},
+	{
+		table: 'payment_term',
+		entity: () => require('../payment-term/payment-term.entity').PaymentTerm,
+		migrations: [new CreatePaymentTermTables1791000000160()],
+		mysqlKeyColumns: ['deletedKey', 'isDefaultKey', 'organizationKey']
+	},
+	{
+		table: 'address_role',
+		entity: () => require('../address-role/address-role.entity').AddressRole,
+		migrations: [new CreateAddressRoleTable1791000000165()],
+		mysqlKeyColumns: ['deletedKey']
+	},
+	{
+		table: 'idempotency_key',
+		entity: () => require('../idempotency/idempotency-key.entity').IdempotencyKey,
+		migrations: [new CreateIdempotencyKeyTable1791000000010(), new ScopeIdempotencyKeyByTenant1791000000557()],
+		mysqlKeyColumns: ['deletedKey', 'organizationKey', 'tenantKey']
 	}
 ];
 

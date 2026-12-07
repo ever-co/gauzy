@@ -1,8 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { Index } from 'typeorm';
 import { ID, JsonData } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
-import { ColumnIndex, JsonColumn, MultiORMColumn, MultiORMEntity } from '../core/decorators/entity';
+import {
+	ColumnIndex,
+	JsonColumn,
+	MultiORMColumn,
+	MultiORMEntity,
+	migrationOwnedTable,
+	migrationOwnedUniqueIndex
+} from '../core/decorators/entity';
 import { AddressRoleEnum } from './address-role.enums';
 import { MikroOrmAddressRoleRepository } from './repository/mikro-orm-address-role.repository';
 
@@ -27,7 +35,9 @@ import { MikroOrmAddressRoleRepository } from './repository/mikro-orm-address-ro
  * check plus the nightly `address-default-reconcile`, exactly as the schema chapter states — and
  * `AddressRoleService.defaultFor` is the check, so a caller cannot read two answers and believe both.
  */
-@MultiORMEntity('address_role', { mikroOrmRepository: () => MikroOrmAddressRoleRepository })
+// TypeORM's own decorator: `ColumnIndex` would also give this rule to MikroORM's mapping under `DB_ORM=mikro-orm`.
+@Index('UQ_address_role', ['addressId', 'role'], migrationOwnedUniqueIndex('"deletedAt" IS NULL'))
+@MultiORMEntity('address_role', migrationOwnedTable({ mikroOrmRepository: () => MikroOrmAddressRoleRepository }))
 export class AddressRole extends TenantOrganizationBaseEntity {
 	/**
 	 * The address this role belongs to.

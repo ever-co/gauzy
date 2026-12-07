@@ -1,9 +1,17 @@
 import { ExportRedacted } from '../export-import/export-redact.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID } from 'class-validator';
+import { Index } from 'typeorm';
 import { ID, IIdempotencyKey, IdempotencyStatus, JsonData } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
-import { ColumnIndex, JsonColumn, MultiORMColumn, MultiORMEntity } from '../core/decorators/entity';
+import {
+	ColumnIndex,
+	JsonColumn,
+	MultiORMColumn,
+	MultiORMEntity,
+	migrationOwnedFoldedUniqueIndex,
+	migrationOwnedTable
+} from '../core/decorators/entity';
 import { MikroOrmIdempotencyKeyRepository } from './repository/mikro-orm-idempotency-key.repository';
 
 /**
@@ -25,7 +33,13 @@ import { MikroOrmIdempotencyKeyRepository } from './repository/mikro-orm-idempot
  * key is scoped by tenant: the index without it let one tenant's key refuse another tenant's
  * request — see `ScopeIdempotencyKeyByTenant1791000000557`.
  */
-@MultiORMEntity('idempotency_key', { mikroOrmRepository: () => MikroOrmIdempotencyKeyRepository })
+// TypeORM's own decorator: `ColumnIndex` would also give this rule to MikroORM's mapping under `DB_ORM=mikro-orm`.
+@Index(
+	'UQ_idempotency_tenant_org_scope_key',
+	['tenantId', 'organizationId', 'scope', 'key'],
+	migrationOwnedFoldedUniqueIndex('"deletedAt" IS NULL')
+)
+@MultiORMEntity('idempotency_key', migrationOwnedTable({ mikroOrmRepository: () => MikroOrmIdempotencyKeyRepository }))
 export class IdempotencyKey extends TenantOrganizationBaseEntity implements IIdempotencyKey {
 	/**
 	 * The client-supplied value, taken from the request header.
