@@ -285,4 +285,44 @@ describe('DailyGridComponent', () => {
 			expect(component.canExport).toBe(true);
 		});
 	});
+
+	/** The button that opens a row's details, for a page that asks for it (`showDetails`). */
+	describe('details', () => {
+		it('hands over the row with the request and the report it was read from', async () => {
+			const opened = jest.fn();
+			component.openDetails.subscribe(opened);
+			selectOrganization();
+			const logs = byDate('Build');
+			await answer(0, logs);
+
+			const row = (logs as any)[0].logs[0];
+			const entry = row.employeeLogs[0].tasks[0];
+			component.open('2026-10-01', row.employeeLogs[0].employee, row.project, entry);
+
+			expect(opened).toHaveBeenCalledWith({
+				date: '2026-10-01',
+				employee: row.employeeLogs[0].employee,
+				project: row.project,
+				entry,
+				request: requests[0].payload,
+				rangeStart: '2026-10-01',
+				rangeEnd: '2026-10-31',
+				logs
+			});
+		});
+
+		it('opens nothing while the rows do not answer the latest request', async () => {
+			const opened = jest.fn();
+			component.openDetails.subscribe(opened);
+			selectOrganization();
+			const logs = byDate('Build');
+			await answer(0, logs);
+			const row = (logs as any)[0].logs[0];
+
+			// The grouping changed: the rows on screen are being read again
+			component.groupBy = ReportGroupFilterEnum.employee;
+			component.open('2026-10-01', row.employeeLogs[0].employee, row.project, row.employeeLogs[0].tasks[0]);
+			expect(opened).not.toHaveBeenCalled();
+		});
+	});
 });
