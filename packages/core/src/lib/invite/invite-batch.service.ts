@@ -45,8 +45,8 @@ interface IBatchMembers {
 	/** In the organization and in every team of the batch. */
 	members: Set<string>;
 	/**
-	 * In every team of a batch of teams, whatever their membership of the organization: `createBulk` invites none of
-	 * them.
+	 * In every team of a batch of teams, whatever their membership of the organization. Without a membership they are
+	 * invited, unless `createBulk` skips them because they answered an invitation of one of the batch's teams.
 	 */
 	inEveryTeam: Set<string>;
 }
@@ -355,8 +355,8 @@ export class InviteBatchService {
 		if (sentIds.has(key)) {
 			return { email: address, outcome: InviteAddressOutcomeEnum.SENT, inviteId: sentIds.get(key) };
 		}
-		// `createBulk` skipped it: the person is already in every team of the batch, or an invitation of its teams was
-		// sent in the meantime.
+		// `createBulk` skipped it: the person answered an invitation of the batch's teams and is already in every one of
+		// them, or an invitation of its teams was sent in the meantime.
 		if (known.inEveryTeam.has(key)) {
 			return { email: address, outcome: InviteAddressOutcomeEnum.MEMBER };
 		}
