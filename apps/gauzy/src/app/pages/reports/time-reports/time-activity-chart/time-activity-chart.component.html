@@ -30,16 +30,25 @@
 			</div>
 			<ul class="legend">
 				@for (item of shownLegend; track item.type) {
-					<li class="legend-item">
-						<!-- The key mirrors the mark: a block for the columns, a short line for the lines -->
-						<span
-							class="legend-swatch"
-							[class.legend-swatch--line]="view === 'lines'"
-							[style.background-color]="item.color"
-							aria-hidden="true"
-						></span>
-						<span class="legend-label">{{ item.label }}</span>
-						<span class="legend-total">{{ formatHours(item.total) }}</span>
+					<li>
+						<!-- A filter: shows or hides the type in the chart and its figures -->
+						<button
+							type="button"
+							class="legend-item"
+							[class.legend-item--hidden]="isHidden(item.type)"
+							[attr.aria-pressed]="!isHidden(item.type)"
+							(click)="toggleType(item.type)"
+						>
+							<!-- The key mirrors the mark: a block for the columns, a short line for the lines -->
+							<span
+								class="legend-swatch"
+								[class.legend-swatch--line]="view === 'lines'"
+								[style.background-color]="item.color"
+								aria-hidden="true"
+							></span>
+							<span class="legend-label">{{ item.label }}</span>
+							<span class="legend-total">{{ formatHours(item.total) }}</span>
+						</button>
 					</li>
 				}
 			</ul>
