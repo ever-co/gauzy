@@ -3,6 +3,7 @@ import {
 	ChangeDetectorRef,
 	Component,
 	EventEmitter,
+	HostBinding,
 	inject,
 	Input,
 	OnDestroy,
@@ -72,6 +73,14 @@ export class DailyGridComponent extends BaseSelectorFilterComponent implements O
 
 	/** Whether each row ends with a button that opens the entry's details (`openDetails`). Off by default. */
 	@Input() showDetails: boolean = false;
+
+	/** Lets the stylesheet tighten the trailing columns around the details button. */
+	@HostBinding('class.has-details') get hasDetails(): boolean {
+		return this.showDetails;
+	}
+
+	/** Whether a row's project and to-do open their own pages when clicked. Off by default. */
+	@Input() linkItems: boolean = false;
 
 	/** A row's details button was pressed. */
 	@Output() openDetails = new EventEmitter<IDailyGridEntryEvent>();
