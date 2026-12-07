@@ -78,6 +78,24 @@ interface IUpdateSubscriptionArgs {
 }
 
 /**
+ * A billing run's request with its instant read as a `Date`: the `DateTime` scalar hands a resolver the instant as
+ * the caller sent it, an RFC 3339 string or a millisecond count, and the run compares instants. An instant left out
+ * stays out, so the run bills as of now.
+ *
+ * @param input The request as the resolver received it.
+ * @returns The request the run is handed.
+ */
+function billingRunRequestOf(input: ISubscriptionBillingRunRequest): ISubscriptionBillingRunRequest {
+	const sent = input.asOf as Date | string | number | null | undefined;
+
+	if (sent === undefined || sent === null) {
+		return input;
+	}
+
+	return { ...input, asOf: new Date(sent) };
+}
+
+/**
  * Subscriptions over GraphQL.
  *
  * The lifecycle and the billing entry points are the same service calls the REST controller makes, so
@@ -232,7 +250,7 @@ export class SubscriptionResolver {
 
 		assertBillingRunNamedList(request.subscriptionIds);
 
-		return await this.billingRunService.preview(request);
+		return await this.billingRunService.preview(billingRunRequestOf(request));
 	}
 
 	/**
@@ -747,7 +765,7 @@ export class SubscriptionResolver {
 		assertBillingRunNamedList(input.subscriptionIds);
 
 		if (billingRunModeOf(input) === SubscriptionBillingRunMode.RUN) {
-			return await this.billingRunService.run(input);
+			return await this.billingRunService.run(billingRunRequestOf(input));
 		}
 
 		return await this.subscriptionService.runBilling({

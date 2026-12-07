@@ -23,6 +23,7 @@ import { SubscriptionResolver } from './subscription.resolver';
 const SUBSCRIPTION = '00000000-0000-4000-8000-000000000701';
 const OTHER = '00000000-0000-4000-8000-000000000702';
 const RUN = '00000000-0000-4000-8000-000000000703';
+const NOVEMBER_26 = new Date('2026-11-26T00:00:00.000Z');
 
 /** What today's pass answers. */
 const PASSED = { examined: 1, billed: 1, failed: 0, skipped: 0, results: [] };
@@ -146,6 +147,18 @@ describe('runSubscriptionBilling', () => {
 		expect(payload).toMatchObject({ billed: 1, operationId: RUN, held: 1, refused: 0, userErrors: [] });
 	});
 
+	it('hands a recorded run the instant the DateTime scalar keeps as sent, read as a Date', async () => {
+		const { runs, resolver } = resolverOf();
+
+		await resolver.runSubscriptionBilling({ planId: OTHER, asOf: NOVEMBER_26.toISOString() as never });
+		await resolver.runSubscriptionBilling({ planId: OTHER, asOf: NOVEMBER_26.getTime() as never });
+
+		expect(runs.run.mock.calls).toEqual([
+			[{ planId: OTHER, asOf: NOVEMBER_26 }],
+			[{ planId: OTHER, asOf: NOVEMBER_26 }]
+		]);
+	});
+
 	it('refuses an empty list as a user error, billing nothing', async () => {
 		const { service, runs, resolver } = resolverOf();
 
@@ -170,6 +183,15 @@ describe('subscriptionBillingRunPreview', () => {
 		});
 		expect(runs.preview).toHaveBeenCalledWith(input);
 		expect(service.runBilling).not.toHaveBeenCalled();
+	});
+
+	it('previews as of the instant the DateTime scalar keeps as sent, read as a Date, and as of now without one', async () => {
+		const { runs, resolver } = resolverOf();
+
+		await resolver.subscriptionBillingRunPreview({ asOf: NOVEMBER_26.toISOString() as never });
+		await resolver.subscriptionBillingRunPreview({ asOf: null as never });
+
+		expect(runs.preview.mock.calls).toEqual([[{ asOf: NOVEMBER_26 }], [{ asOf: null }]]);
 	});
 
 	it('runs under the grant the run itself needs, because it lists what each subscription would be charged', () => {
