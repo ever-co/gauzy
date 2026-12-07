@@ -1,4 +1,4 @@
-import { ArgumentsHost, Catch, HttpException, Logger } from '@nestjs/common';
+import { ArgumentsHost, Catch, HttpException, HttpServer, Logger } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import {
 	describeDatabaseError,
@@ -6,6 +6,7 @@ import {
 	redactDatabaseError,
 	safeMessageForDatabaseText
 } from './database-error';
+import { ErrorOccurrenceReporter } from './error-occurrence-reporter';
 import { isHttpHost } from './execution-host';
 
 /**
@@ -38,6 +39,17 @@ export class DatabaseErrorFilter extends BaseExceptionFilter {
 	private readonly logger = new Logger(DatabaseErrorFilter.name);
 
 	/**
+	 * @param applicationRef - The HTTP adapter the reply is written through.
+	 * @param occurrences - Where a server error goes once its reply is written; nowhere when left out.
+	 */
+	constructor(
+		applicationRef?: HttpServer,
+		private readonly occurrences: ErrorOccurrenceReporter = new ErrorOccurrenceReporter()
+	) {
+		super(applicationRef);
+	}
+
+	/**
 	 * @param exception - The thrown HTTP exception.
 	 * @param host - The arguments host for the current context.
 	 */
@@ -56,6 +68,7 @@ export class DatabaseErrorFilter extends BaseExceptionFilter {
 		if (!safeMessage) {
 			// Not a database leak — hand it to Nest's own handler untouched.
 			super.catch(exception, host);
+			this.occurrences.report(exception, host);
 			return;
 		}
 
@@ -98,6 +111,7 @@ export class DatabaseErrorFilter extends BaseExceptionFilter {
 					};
 
 		super.catch(new HttpException(body, status), host);
+		this.occurrences.report(exception, host);
 	}
 
 	/**
