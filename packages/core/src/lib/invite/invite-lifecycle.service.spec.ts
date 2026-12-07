@@ -192,6 +192,27 @@ describe('InviteLifecycleService', () => {
 		expect(table.rows[1].reminderClaimedAt ?? null).toBeNull();
 	});
 
+	it('leaves to a later pass an invitation resent after it was read, and reminds it with its new token', async () => {
+		const table = inviteTable([invitation()]);
+		const emails = mailer();
+		const readRows = table.find.getMockImplementation();
+		table.find.mockImplementationOnce(async (options) => {
+			const read = await readRows(options);
+			Object.assign(table.rows[0], { token: 'token-resent', code: '654321' });
+			return read;
+		});
+
+		expect(await server(table, emails).remindAtHalfLife(SCOPE, AFTER_HALF_LIFE)).toBe(0);
+		expect(emails.inviteEmployee).not.toHaveBeenCalled();
+
+		expect(await server(table, emails).remindAtHalfLife(SCOPE, new Date('2026-12-08T11:00:00.000Z'))).toBe(1);
+		expect(emails.inviteEmployee).toHaveBeenCalledWith(
+			expect.objectContaining({
+				registerUrl: 'http://localhost:4200/#/auth/accept-invite?email=marie%40example.com&token=token-resent'
+			})
+		);
+	});
+
 	it('reminds with the invitation email it was sent with: the team one with its code, or the user one', async () => {
 		const table = inviteTable([
 			invitation({ id: 'invite-team', teams: [{ id: 'team-a', name: 'Support' }] }),

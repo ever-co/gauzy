@@ -123,7 +123,9 @@ export class InviteLifecycleService {
 	}
 
 	/**
-	 * Claims and sends the reminder of one invitation, then records it as sent; on failure, releases the claim.
+	 * Claims and sends the reminder of one invitation, then records it as sent; on failure, releases the claim. The
+	 * claim holds only while the invitation still carries the token and the code it was read with: a resend in the
+	 * meantime gave it new ones, and a later pass reminds it with those.
 	 *
 	 * @param invite - A pending invitation past the half of its life.
 	 * @param now - The current time.
@@ -138,7 +140,9 @@ export class InviteLifecycleService {
 				reminderSentAt: IsNull(),
 				reminderClaimedAt: isUnclaimed,
 				status: InviteStatusEnum.INVITED,
-				expireDate: MoreThan(now)
+				expireDate: MoreThan(now),
+				token: invite.token,
+				code: invite.code
 			},
 			{ reminderClaimedAt: claimedAt }
 		);
