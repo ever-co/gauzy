@@ -109,6 +109,15 @@ export class Invite extends TenantOrganizationBaseEntity implements IInvite {
 	isTeamManager?: boolean;
 
 	/**
+	 * When the reminder of the invitation was sent, at the half of its life. Null until then, and for an invitation
+	 * that never lapses.
+	 */
+	@ApiPropertyOptional({ type: () => Date })
+	@IsOptional()
+	@MultiORMColumn({ nullable: true })
+	reminderSentAt?: Date;
+
+	/**
 	 * Additional Virtual Columns
 	 */
 	@VirtualMultiOrmColumn()

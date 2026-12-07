@@ -44,6 +44,11 @@ interface IInviteBase extends IBasePerTenantAndOrganizationEntityModel {
 	actionDate?: Date;
 	fullName?: string;
 	isExpired?: boolean;
+	/**
+	 * When the reminder of the invitation was sent, at the half of its life. Null until then, and for an invitation
+	 * that never lapses.
+	 */
+	reminderSentAt?: Date | null;
 }
 
 interface IInviteAssociations extends IRelationalUser, IRelationalRole {
