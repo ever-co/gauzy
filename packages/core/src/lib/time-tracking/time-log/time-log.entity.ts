@@ -39,9 +39,7 @@ import {
 	MultiORMEntity,
 	MultiORMManyToMany,
 	MultiORMManyToOne,
-	VirtualMultiOrmColumn,
-	migrationOwnedTable,
-	migrationOwnedUniqueIndex
+	VirtualMultiOrmColumn
 } from '../../core/decorators/entity';
 import { billingRateColumn } from '../../shared/pipes/billing-rate.transform';
 import { MikroOrmTimeLogRepository } from './repository/mikro-orm-time-log.repository';
@@ -55,12 +53,11 @@ import { MikroOrmTimeLogRepository } from './repository/mikro-orm-time-log.repos
 // One running timer run per employee (`AddTimeLogOneRunningTimerPerEmployee1791000018800`). The desktop's rows are left
 // out: it stores the time it uploads as running by design. MySQL has no filtered index: the migration indexes a virtual
 // generated `runningTimerKey` column there instead, which no entity declares.
-@ColumnIndex(
-	'UQ_time_log_running_timer_employee',
-	['employeeId'],
-	migrationOwnedUniqueIndex(`"isRunning" = true AND "deletedAt" IS NULL AND "source" <> 'DESKTOP'`)
-)
-@MultiORMEntity('time_log', migrationOwnedTable({ mikroOrmRepository: () => MikroOrmTimeLogRepository }))
+@ColumnIndex('UQ_time_log_running_timer_employee', ['employeeId'], {
+	unique: true,
+	where: `"isRunning" = true AND "deletedAt" IS NULL AND "source" <> 'DESKTOP'`
+})
+@MultiORMEntity('time_log', { mikroOrmRepository: () => MikroOrmTimeLogRepository })
 export class TimeLog extends TenantOrganizationBaseEntity implements ITimeLog, ITimeLogStoredRates {
 	@ApiProperty({ type: () => 'timestamptz' })
 	@IsDateString()

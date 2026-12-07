@@ -7,7 +7,6 @@ import { CreateMeasurementTables1791000000155 } from './migrations/1791000000155
 import { CreatePaymentTermTables1791000000160 } from './migrations/1791000000160-CreatePaymentTermTables';
 import { CreateAddressRoleTable1791000000165 } from './migrations/1791000000165-CreateAddressRoleTable';
 import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/1791000000557-ScopeIdempotencyKeyByTenant';
-import { AddTimeLogOneRunningTimerPerEmployee1791000018800 } from './migrations/1791000018800-AddTimeLogOneRunningTimerPerEmployee';
 
 /**
  * The unique rules the migrations create, as schema synchronization (`DB_SYNCHRONIZE`) meets them on a database the
@@ -43,12 +42,6 @@ interface MigrationOwnedTable {
 }
 
 const TABLES: MigrationOwnedTable[] = [
-	{
-		table: 'time_log',
-		entity: () => require('../time-tracking/time-log/time-log.entity').TimeLog,
-		migrations: [new AddTimeLogOneRunningTimerPerEmployee1791000018800()],
-		mysqlKeyColumns: ['runningTimerKey']
-	},
 	{
 		table: 'sequence',
 		entity: () => require('../sequence/sequence.entity').Sequence,
