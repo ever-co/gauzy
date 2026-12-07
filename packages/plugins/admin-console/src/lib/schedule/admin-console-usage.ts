@@ -51,26 +51,47 @@ export class AdminConsoleUsage {
 		);
 	}
 
+	/**
+	 * The tenants that use the console now, each once: a live tenant with a live, enabled toggle, tenant-wide or of one
+	 * of its live organizations. Read on each call; a failed read rejects.
+	 */
+	async tenantIdsUsingConsole(): Promise<string[]> {
+		const tenantId = this.quote('tenantId');
+		const selection = `DISTINCT ${this.quote('toggle')}.${tenantId} AS ${tenantId}`;
+		const rows = await this.readToggles<{ tenantId: string }>(selection, []);
+		return rows.map((row) => row.tenantId);
+	}
+
 	private async anyEnabledToggle(): Promise<boolean> {
-		const rows: unknown[] = await this.dataSource.query(this.enabledToggleQuery(), [
-			ADMIN_CONSOLE_FEATURE_ROW.code
-		]);
+		const selection = `${this.quote('toggle')}.${this.quote('id')}`;
+		const rows = await this.readToggles<unknown>(selection, ['LIMIT 1']);
 		return rows.length > 0;
 	}
 
+	private async readToggles<T>(selection: string, tail: string[]): Promise<T[]> {
+		return await this.dataSource.query(this.enabledToggleQuery(selection, tail), [ADMIN_CONSOLE_FEATURE_ROW.code]);
+	}
+
+	private quote(name: string): string {
+		return this.dataSource.driver.escape(name);
+	}
+
 	/**
-	 * One live enabled toggle of the code's live catalogue row, of a live tenant, at most: a tenant-wide toggle, or one
-	 * of a live organization. `TRUE` is a boolean on every dialect.
+	 * The live enabled toggles of the code's live catalogue row, of a live tenant: a tenant-wide toggle, or one of a
+	 * live organization. `TRUE` is a boolean on every dialect.
+	 *
+	 * @param selection What is read of each toggle.
+	 * @param tail The clauses after the conditions, such as a limit.
 	 */
-	private enabledToggleQuery(): string {
-		const q = (name: string) => this.dataSource.driver.escape(name);
+	private enabledToggleQuery(selection: string, tail: string[]): string {
+		const q = (name: string) => this.quote(name);
 		const code = this.dataSource.driver.createParameter('code', 0);
 		const toggle = q('toggle');
 		const feature = q('feature');
 		const tenant = q('tenant');
 		const organization = q('organization');
 		return [
-			`SELECT ${toggle}.${q('id')} FROM ${q('feature_organization')} ${toggle}`,
+			`SELECT ${selection} FROM ${q('feature_organization')} ${toggle}`,
 			`INNER JOIN ${feature} ${feature} ON ${feature}.${q('id')} = ${toggle}.${q('featureId')}`,
 			`INNER JOIN ${tenant} ${tenant} ON ${tenant}.${q('id')} = ${toggle}.${q('tenantId')}`,
 			// An organization of another tenant is no organization of the toggle's: the toggle then counts for none.
@@ -82,7 +103,7 @@ export class AdminConsoleUsage {
 			`AND ${feature}.${q('deletedAt')} IS NULL`,
 			`AND ${tenant}.${q('deletedAt')} IS NULL`,
 			`AND (${toggle}.${q('organizationId')} IS NULL OR (${organization}.${q('id')} IS NOT NULL AND ${organization}.${q('deletedAt')} IS NULL))`,
-			'LIMIT 1'
+			...tail
 		].join(' ');
 	}
 }
