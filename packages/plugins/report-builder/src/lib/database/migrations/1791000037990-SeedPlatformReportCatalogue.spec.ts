@@ -14,6 +14,7 @@ import * as path from 'path';
 import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
 import { REPORT_SLUG_PATTERN } from '@gauzy/core/src/lib/reports/dto/report-authoring.dto';
 import { PLATFORM_CATALOGUE_REPORTS, PLATFORM_REPORT_CATEGORY } from '../../report-builder.catalogue';
+import { refilePlatformReportCatalogue } from '../platform-report-catalogue';
 import { REPORT_BUILDER_MIGRATIONS } from '../report-builder-migrations';
 import { reportBuilderMysqlLockName } from '../report-builder-mysql-lock';
 import { SeedPlatformReportCatalogue1791000037990 } from './1791000037990-SeedPlatformReportCatalogue';
@@ -267,6 +268,65 @@ describe('SeedPlatformReportCatalogue1791000037990', () => {
 				{ id: 'acme-jobs' }
 			]);
 			expect(await dataSource.query(`SELECT "id" FROM "report_category" WHERE "id" = ?`, [PLATFORM])).toEqual([]);
+		});
+
+		describe('after a seed rebuilt the catalogue from the platform’s own list', () => {
+			/** What the fresh-install seed leaves: today's catalogue, every row a migration filed gone. */
+			const rebuildTodaysCatalogue = async () => {
+				await runAll(dataSource, [
+					`DELETE FROM "report_organization"`,
+					`DELETE FROM "report"`,
+					`DELETE FROM "report_category"`,
+					...TODAYS_CATALOGUE
+				]);
+			};
+
+			it('files the rows the migration files, under the feature code', async () => {
+				await migration().up(queryRunner);
+				const filed = await catalogue();
+				await rebuildTodaysCatalogue();
+				const rebuilt = await catalogue();
+
+				await refilePlatformReportCatalogue(dataSource);
+
+				expect(rebuilt.categories.map((row: { id: string }) => row.id)).not.toContain(PLATFORM);
+				expect(await catalogue()).toEqual(filed);
+				expect(
+					await dataSource.query(`SELECT "featureKey" FROM "report_category" WHERE "id" = ?`, [PLATFORM])
+				).toEqual([{ featureKey: 'FEATURE_REPORT_BUILDER' }]);
+			});
+
+			it('writes nothing when it files them a second time', async () => {
+				await rebuildTodaysCatalogue();
+				await refilePlatformReportCatalogue(dataSource);
+				const once = await catalogue();
+				const query = jest.spyOn(dataSource.createQueryRunner(), 'query');
+
+				await refilePlatformReportCatalogue(dataSource);
+
+				const writes = query.mock.calls.filter(([sql]) => /^(INSERT|UPDATE|DELETE)/.test(String(sql)));
+				expect(query).toHaveBeenCalled();
+				expect(writes).toEqual([]);
+				expect(await catalogue()).toEqual(once);
+			});
+
+			it('writes nothing and keeps the catalogue when a write fails', async () => {
+				await rebuildTodaysCatalogue();
+				const before = await catalogue();
+				const runner = dataSource.createQueryRunner();
+				const query = runner.query.bind(runner);
+				jest.spyOn(runner, 'query').mockImplementation(async (sql, parameters) => {
+					if (sql.startsWith('INSERT INTO "report"')) {
+						throw new Error('disk I/O error');
+					}
+					return query(sql, parameters);
+				});
+
+				await expect(refilePlatformReportCatalogue(dataSource)).rejects.toThrow('disk I/O error');
+
+				expect(runner.isTransactionActive).toBe(false);
+				expect(await catalogue()).toEqual(before);
+			});
 		});
 	});
 

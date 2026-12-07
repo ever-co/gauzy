@@ -1,4 +1,4 @@
-import { QueryRunner } from 'typeorm';
+import { DataSource, QueryRunner } from 'typeorm';
 import { MigrationDialect, quoteIdentifierFor } from '@gauzy/core';
 import {
 	IPlatformCatalogueReport,
@@ -24,6 +24,29 @@ const REPORT_COLUMNS = ['id', 'name', 'slug', 'description', 'iconClass', 'categ
 export async function filePlatformReportCatalogue(queryRunner: QueryRunner): Promise<void> {
 	const dialect = await startReportBuilderMigration(queryRunner);
 	await withReportBuilderMysqlLock(queryRunner, () => seedCatalogue(queryRunner, dialect));
+}
+
+/**
+ * Files the "Platform" category and its reports again after a seed rebuilt the report catalogue, which removed the rows
+ * the plugin's migration filed. It writes what the migration writes, in a transaction of its own on the seed's data
+ * source.
+ *
+ * @param dataSource The data source the seed writes through.
+ */
+export async function refilePlatformReportCatalogue(dataSource: DataSource): Promise<void> {
+	const queryRunner = dataSource.createQueryRunner();
+	try {
+		await queryRunner.startTransaction();
+		await filePlatformReportCatalogue(queryRunner);
+		await queryRunner.commitTransaction();
+	} catch (error) {
+		if (queryRunner.isTransactionActive) {
+			await queryRunner.rollbackTransaction();
+		}
+		throw error;
+	} finally {
+		await queryRunner.release();
+	}
 }
 
 /** Writes the category and each report that is absent. */
