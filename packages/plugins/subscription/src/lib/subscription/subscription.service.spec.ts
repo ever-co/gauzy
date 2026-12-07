@@ -8812,6 +8812,25 @@ describe('SubscriptionService — what a billing run does with one subscription,
 		expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.PAID, amount: line.amount });
 	});
 
+	it('bills no cycle due after the run’s instant when another pass moved the calendar after the run chose it', async () => {
+		const fixture = subscriptionFixture();
+
+		// The run chose the April cycle; another pass bills it first, which moves the calendar to May.
+		await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL });
+
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL, dueOnly: true });
+
+		expect(outcome).toMatchObject({
+			status: SubscriptionBillingStatus.PENDING,
+			replayed: false,
+			periodStart: MAY,
+			message: expect.stringMatching(/^SUBSCRIPTION_NOT_DUE:/)
+		});
+		expect(outcome.billingId).toBeUndefined();
+		expect(fixture.orderCalls).toHaveLength(1);
+		expect(fixture.cycle(MAY)).toBeUndefined();
+	});
+
 	it('narrows the due scan to one plan or one customer, and scans as before without a filter', async () => {
 		const otherCustomer = '00000000-0000-4000-8000-000000000031';
 		const fixture = subscriptionFixture({

@@ -346,7 +346,7 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 		let outcome: ISubscriptionBillingOutcome;
 
 		try {
-			outcome = await this.subscriptionService.billCycle(subscriptionId, { asOf });
+			outcome = await this.subscriptionService.billCycle(subscriptionId, { asOf, dueOnly: true });
 		} catch (error) {
 			return failedBillingOutcomeOf(subscriptionId, error);
 		}

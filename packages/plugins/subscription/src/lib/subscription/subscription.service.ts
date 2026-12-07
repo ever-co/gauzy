@@ -94,6 +94,7 @@ import {
 	INVOICE_OPEN_HOLD,
 	ISubscriptionBillingRunFilters,
 	billingRunLimitOf,
+	billingRunRefusalOf,
 	billingRunTallyOf,
 	cycleBillingDate,
 	failedBillingOutcomeOf,
@@ -1744,7 +1745,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 *
 	 * @param id The subscription to bill.
 	 * @param options The instant to bill against, and whether an operator asked for it — a manual
-	 * attempt ignores the dunning schedule, which is what makes "retry this now" possible.
+	 * attempt ignores the dunning schedule, which is what makes "retry this now" possible. A billing run also states
+	 * `dueOnly`: only a cycle due by that instant is billed (FR-59).
 	 * @param expectation The version the caller read the subscription at. The cycle spends it on the
 	 * first write it makes to the subscription — a resume, a cancellation, an expiry or the cycle's own
 	 * record — because the subscription's version moves with that write and the version the caller
@@ -1753,7 +1755,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 */
 	public async billCycle(
 		id: ID,
-		options: { asOf?: Date; manual?: boolean } = {},
+		options: { asOf?: Date; manual?: boolean; dueOnly?: boolean } = {},
 		expectation: IVersionExpectation = ANY_VERSION
 	): Promise<ISubscriptionBillingOutcome> {
 		const now = options.asOf ?? new Date();
@@ -1847,6 +1849,24 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		}
 
 		const period = nextCyclePeriod(subscription, cadence, now);
+
+		if (options.dueOnly) {
+			// The run chose the subscription by the cycle due at its instant. Another pass may have billed that cycle since,
+			// or a resume moved the calendar onto a period already paid for: the period read now is then still ahead, and
+			// the run leaves it for its date.
+			const notDue = billingRunRefusalOf({ billingDate: cycleBillingDate(period.start) }, now);
+
+			if (notDue) {
+				return this.outcome(subscription, {
+					status: SubscriptionBillingStatus.PENDING,
+					replayed: false,
+					periodStart: period.start,
+					periodEnd: period.end,
+					message: notDue.message
+				});
+			}
+		}
+
 		const key = `${subscription.id}:${period.start.toISOString()}`;
 
 		const claim = await this.idempotencyService.claim({

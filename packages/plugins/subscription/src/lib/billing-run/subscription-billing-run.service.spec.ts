@@ -445,8 +445,8 @@ describe('SubscriptionBillingRunService', () => {
 			expect(fixture.subscriptionService.recoverAbandonedChanges).not.toHaveBeenCalled();
 			// The row written after the run's instant is due at it, and today's pass bills it: its `createdAt` is not a start.
 			expect(fixture.subscriptionService.billCycle.mock.calls).toEqual([
-				['due-today', { asOf: NOVEMBER_26 }],
-				['written-after-the-run', { asOf: NOVEMBER_26 }]
+				['due-today', { asOf: NOVEMBER_26, dueOnly: true }],
+				['written-after-the-run', { asOf: NOVEMBER_26, dueOnly: true }]
 			]);
 			expect(outcome).toMatchObject({ examined: 5, billed: 2, refused: 3 });
 			expect(outcome.refusals?.map((line) => [line.subscriptionId, line.reason])).toEqual([
