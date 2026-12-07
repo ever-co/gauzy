@@ -418,7 +418,8 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	/**
 	 * The subscriptions a run takes: the ones it was named, or the due ones the pass would take, narrowed by its
 	 * filters; less the ones it refuses (FR-59). A named subscription the caller cannot read, or that the filters leave
-	 * out, is refused by name rather than failing the run.
+	 * out, is refused by name rather than failing the run; one whose calendar waits on an open invoice is held, as the
+	 * scan holds it.
 	 *
 	 * @param request The run's filters.
 	 * @param asOf The instant it bills at.
@@ -466,8 +467,15 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 		}
 
 		const gated = this.gate(found, asOf);
+		const holding = await this.subscriptionService.heldByOpenInvoice(gated.taken);
+		const taken = gated.taken.filter((subscription) => !holding.has(String(subscription.id)));
+		const held = gated.taken.filter((subscription) => holding.has(String(subscription.id)));
 
-		return { taken: gated.taken, held: [], refusals: [...refusals, ...gated.refusals] };
+		return {
+			taken,
+			held: held.map((subscription) => this.heldLineOf(subscription)),
+			refusals: [...refusals, ...gated.refusals]
+		};
 	}
 
 	/**

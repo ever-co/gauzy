@@ -154,6 +154,7 @@ function runFixture(
 	options: {
 		subscriptions?: Row[];
 		held?: Row[];
+		invoiceOpen?: string[];
 		bill?: (id: string) => Promise<ISubscriptionBillingOutcome>;
 		explain?: (subscription: Row, asOf: Date) => Promise<ISubscriptionBillingRunLine>;
 	} = {}
@@ -173,6 +174,10 @@ function runFixture(
 
 			return found;
 		}),
+		heldByOpenInvoice: jest.fn(
+			async (rows: Row[]) =>
+				new Set(rows.map((row) => String(row.id)).filter((id) => (options.invoiceOpen ?? []).includes(id)))
+		),
 		recoverAbandonedChanges: jest.fn(async () => undefined),
 		billCycle: jest.fn(
 			options.bill ??
@@ -450,6 +455,25 @@ describe('SubscriptionBillingRunService', () => {
 				['due-in-december', 'SUBSCRIPTION_NOT_DUE']
 			]);
 			expect(outcome.refusals?.[2]).toMatchObject({ decision: SubscriptionBillingRunDecision.REFUSE, billingDate: DECEMBER_1.toISOString() });
+		});
+
+		it('holds a named subscription whose calendar waits on an open invoice, as its preview lists it', async () => {
+			const fixture = runFixture({ subscriptions, invoiceOpen: ['due-today'] });
+			const request = { asOf: NOVEMBER_26, subscriptionIds: ['due-today'] };
+
+			const preview = await fixture.service.preview(request, NOW);
+			const outcome = await fixture.service.run(request, { now: NOW });
+
+			expect(preview.lines).toEqual([
+				expect.objectContaining({
+					subscriptionId: 'due-today',
+					decision: SubscriptionBillingRunDecision.HOLD,
+					reason: 'SUBSCRIPTION_INVOICE_OPEN'
+				})
+			]);
+			expect(fixture.subscriptionService.explainCycleAt).not.toHaveBeenCalled();
+			expect(fixture.subscriptionService.billCycle).not.toHaveBeenCalled();
+			expect(outcome).toMatchObject({ examined: 1, billed: 0, held: 1 });
 		});
 
 		it('takes the single subscription the route has always taken together with the list', async () => {

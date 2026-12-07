@@ -2648,7 +2648,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 * @param subscriptions The subscriptions, as read.
 	 * @returns Their ids.
 	 */
-	private async heldByOpenInvoice(subscriptions: Subscription[]): Promise<Set<string>> {
+	public async heldByOpenInvoice(subscriptions: Subscription[]): Promise<Set<string>> {
 		const candidates = subscriptions.filter(
 			(subscription) => !!subscription.nextBillingAt && subscription.metadata?.[CANCEL_AT_PERIOD_END] !== true
 		);
