@@ -91,6 +91,13 @@ class FailingCataloguePlugin {
 	});
 }
 
+/** A plugin whose basic seed fails. */
+class FailingBasicSeedPlugin {
+	readonly onPluginBasicSeed = jest.fn(async () => {
+		throw new Error('changelog is locked');
+	});
+}
+
 describe('the report catalogue the seed rebuilds', () => {
 	let dataSource: DataSource;
 	let tenant: ITenant;
@@ -224,6 +231,33 @@ describe('the report catalogue the seed rebuilds', () => {
 			expect(failing.onPluginReportCatalogueSeed).toHaveBeenCalledTimes(1);
 			expect(await reports()).toEqual(TODAYS_REPORTS);
 			expect(await switchedReports()).toEqual(todaysSwitches());
+		});
+
+		it('still lets the plugins after a failing one file their rows, and gives the switches', async () => {
+			const failing = new FailingCataloguePlugin();
+			const fieldService = new FieldServicePlugin();
+			const log = jest.spyOn(console, 'log');
+
+			await seedWith([failing, fieldService])['seedReportsData']();
+
+			expect(failing.onPluginReportCatalogueSeed).toHaveBeenCalledTimes(1);
+			expect(fieldService.onPluginReportCatalogueSeed).toHaveBeenCalledWith(dataSource);
+			expect(await reports()).toEqual(['Field service/acme-visits', ...TODAYS_REPORTS]);
+			expect(await switchedReports()).toEqual(todaysSwitches());
+			expect(log).toHaveBeenCalledWith(
+				expect.stringContaining('[FailingCataloguePlugin]: report_category is locked')
+			);
+		});
+
+		it('keeps stopping the other seed methods at the first plugin that fails', async () => {
+			const failing = new FailingBasicSeedPlugin();
+			const timesheetExport = new TimesheetExportPlugin();
+
+			await expect(
+				seedWith([failing, timesheetExport])['bootstrapPluginSeedMethods']('onPluginBasicSeed')
+			).rejects.toThrow('changelog is locked');
+
+			expect(timesheetExport.onPluginBasicSeed).not.toHaveBeenCalled();
 		});
 	});
 });

@@ -475,8 +475,9 @@ export class SeedDataService {
 	}
 
 	/**
-	 * Lets each loaded plugin file its rows into the report catalogue again, right after the seed rebuilt it. A failure
-	 * is reported and the seed goes on, so the organizations still get their switches for the platform's reports.
+	 * Lets each loaded plugin file its rows into the report catalogue again, right after the seed rebuilt it. A plugin
+	 * that fails is reported and the next plugins still file theirs, and the organizations still get their switches for
+	 * the platform's reports.
 	 */
 	private async seedPluginReportCatalogues(): Promise<void> {
 		await this.tryExecute(
@@ -484,10 +485,13 @@ export class SeedDataService {
 			this.bootstrapPluginSeedMethods(
 				'onPluginReportCatalogueSeed',
 				(instance: object) => {
-					const pluginName = instance.constructor.name || '(anonymous plugin)';
-					console.log(chalk.green(`SEEDED Report Catalogue Plugin [${pluginName}]`));
+					console.log(chalk.green(`SEEDED Report Catalogue Plugin [${pluginNameOf(instance)}]`));
 				},
-				this.dataSource
+				this.dataSource,
+				(instance: object, error: unknown) => {
+					const failure = `Report Catalogue Plugin [${pluginNameOf(instance)}]: ${failureMessage(error)}`;
+					this.log(chalk.bgRed(`🛑 ERROR: ${failure}`));
+				}
 			)
 		);
 	}
@@ -1861,11 +1865,14 @@ export class SeedDataService {
 	 * @param lifecycleMethod
 	 * @param closure
 	 * @param dataSource What the method is handed: the seed's data source for the report catalogue method only.
+	 * @param onFailure Handed each plugin whose method fails, and the next plugin still runs. Without it a failure stops
+	 * the plugins after it.
 	 */
 	private async bootstrapPluginSeedMethods(
 		lifecycleMethod: keyof PluginLifecycleMethods,
 		closure?: (instance: any) => void,
-		dataSource?: DataSource
+		dataSource?: DataSource,
+		onFailure?: (instance: object, error: unknown) => void
 	): Promise<void> {
 		const plugins = getPluginModules(this.configService.plugins);
 		for (const plugin of plugins) {
@@ -1876,7 +1883,15 @@ export class SeedDataService {
 				console.log(`Could not find ${plugin.name}`, undefined, e.stack);
 			}
 			if (classInstance && hasLifecycleMethod(classInstance, lifecycleMethod)) {
-				await classInstance[lifecycleMethod](dataSource);
+				try {
+					await classInstance[lifecycleMethod](dataSource);
+				} catch (error) {
+					if (!onFailure) {
+						throw error;
+					}
+					onFailure(classInstance, error);
+					continue;
+				}
 
 				if (typeof closure === 'function') {
 					closure(classInstance);
@@ -1904,4 +1919,17 @@ export class SeedDataService {
 		this.log(chalk.bgRed(`🛑 ERROR: ${message ? message + '-> ' : ''} ${error ? error.message : ''}`));
 		throw error;
 	}
+}
+
+/** The class name of a loaded plugin, as the seed logs it. */
+function pluginNameOf(instance: object): string {
+	return instance.constructor.name || '(anonymous plugin)';
+}
+
+/** The message of whatever a plugin's seed method threw. */
+function failureMessage(error: unknown): string {
+	if (error instanceof Error) {
+		return error.message;
+	}
+	return String(error);
 }
