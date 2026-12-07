@@ -79,6 +79,18 @@ describe('maskDeadLetterJson', () => {
 		);
 	});
 
+	it('masks the whole credential of an authorization header, a short one or one of another scheme', () => {
+		const shortBasic = ['YT', 'pi'].join('');
+		const apiKey = ['live', 'secret'].join('_');
+
+		expect(maskDeadLetterText(`Upstream refused Authorization: Basic ${shortBasic}, retrying`)).toBe(
+			`Upstream refused Authorization: Basic ${REDACTED_VALUE}, retrying`
+		);
+		expect(maskDeadLetterText(`Upstream refused Authorization: ApiKey ${apiKey}`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE}`
+		);
+	});
+
 	it('masks a URL whose password holds a bracket or a parenthesis, and a secret named in a pair', () => {
 		expect(maskDeadLetterText('connect postgres://gauzy:pa(ss]word@pg-rw/db refused')).toBe(
 			`connect ${REDACTED_VALUE} refused`

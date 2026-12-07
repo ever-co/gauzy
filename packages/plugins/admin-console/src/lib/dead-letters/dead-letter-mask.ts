@@ -65,7 +65,7 @@ function maskSensitivePairs(text: string): string {
 		const valueStart = pair.index + pair[0].length;
 		PAIR_VALUE.lastIndex = valueStart;
 		const value = PAIR_VALUE.exec(text)?.[0];
-		if (!value || isMaskedAlready(value)) {
+		if (!value || isMaskedAlready(text, valueStart, value)) {
 			continue;
 		}
 		masked += text.slice(kept, valueStart) + REDACTED_VALUE;
@@ -80,6 +80,24 @@ const URL_WITH_CREDENTIALS = /^[a-z][a-z0-9+.-]*:\/\/[^/?#\s@]+@/i;
 
 /** The credential after an HTTP authorization scheme in a text: `Bearer sk_live_…`, `Basic dXNlcjpwYXNz`. */
 const SCHEME_CREDENTIAL = /\b(Bearer|Basic|Digest|Token)(\s+)[^\s"'<>`,;]{6,}/gi;
+
+/** An authorization header's unquoted value that starts with a scheme named above: its credential, of any length. */
+const SCHEMED_AUTHORIZATION = /\b(authorization["']?\s*[:=]\s*)(Bearer|Basic|Digest|Token)(\s+)[^\s"'<>`,;)}]+/gi;
+
+/**
+ * An authorization header's unquoted value with another scheme, or none: `ApiKey k-1`, a bare key. Its second word is
+ * taken too, since a scheme cannot be told from the prose after a bare key. A quoted value is the pair step's.
+ */
+const OTHER_AUTHORIZATION =
+	/\b(authorization["']?\s*[:=]\s*)(?!(?:Bearer|Basic|Digest|Token)\s)([^\s"'<>`,;)}]+)(?:[ \t]+[^\s"'<>`,;)}]+)?/gi;
+
+/** The other value masked, unless its first word is the mask already: the word after it is then prose. */
+function maskOtherAuthorization(value: string, head: string, firstWord: string): string {
+	if (firstWord.startsWith(REDACTED_VALUE)) {
+		return value;
+	}
+	return `${head}${REDACTED_VALUE}`;
+}
 
 /** A text that starts like JSON but is not JSON (`[timeout] job exceeded 30s`): prose, not a structure to check. */
 function isUnparsedStructure(value: string): boolean {
@@ -96,6 +114,11 @@ function isUnparsedStructure(value: string): boolean {
 function maskWithinText(value: string): string {
 	const withoutCredentials = value
 		.replace(
+			SCHEMED_AUTHORIZATION,
+			(_value, head: string, scheme: string, space: string) => `${head}${scheme}${space}${REDACTED_VALUE}`
+		)
+		.replace(OTHER_AUTHORIZATION, maskOtherAuthorization)
+		.replace(
 			SCHEME_CREDENTIAL,
 			(_credential, scheme: string, space: string) => `${scheme}${space}${REDACTED_VALUE}`
 		)
@@ -106,8 +129,10 @@ function maskWithinText(value: string): string {
 }
 
 /** A pair's value the steps before already dealt with: the mask, or the scheme word of `Authorization: Bearer [mask]`. */
-function isMaskedAlready(pairValue: string): boolean {
-	return pairValue.startsWith(REDACTED_VALUE) || /^(Bearer|Basic|Digest|Token)$/i.test(pairValue);
+function isMaskedAlready(text: string, valueStart: number, pairValue: string): boolean {
+	// Read in the text: an unquoted value stops before the mask's closing bracket.
+	const isMask = text.startsWith(REDACTED_VALUE, valueStart);
+	return isMask || /^(Bearer|Basic|Digest|Token)$/i.test(pairValue);
 }
 
 /**

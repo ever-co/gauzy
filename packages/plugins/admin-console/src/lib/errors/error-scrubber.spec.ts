@@ -20,6 +20,9 @@ const ORGANIZATION_ID = '9d0f3c55-2b1e-4c4e-8f3a-6a7b8c9d0e1f';
 const JWT = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiJtYXJpZSJ9', 'c2lnbmF0dXJlLXZhbHVl'].join('.');
 /** Built at run time, so no source line holds a literal shaped like a provider key. */
 const API_KEY = ['sk', 'live', '4f9a8b7c6d5e4f3a2b1c0d9e'].join('_');
+/** A basic credential too short to look like a key, and a key of a scheme other than bearer or basic. */
+const SHORT_BASIC = ['YT', 'pi'].join('');
+const SCHEME_KEY = ['live', 'secret'].join('_');
 
 function occurrenceOf(facts: Partial<IHttpErrorOccurrence>): IHttpErrorOccurrence {
 	return {
@@ -52,6 +55,8 @@ describe('maskSecrets', () => {
 		['an email address', 'no user marie@example.com', 'marie@example.com'],
 		['an API key', `key ${API_KEY} refused`, API_KEY],
 		['a bearer credential', 'Authorization: Bearer abcdef123456', 'abcdef123456'],
+		['a short basic credential', `Authorization: Basic ${SHORT_BASIC}`, SHORT_BASIC],
+		['a key of another authorization scheme', `Authorization: ApiKey ${SCHEME_KEY} refused`, SCHEME_KEY],
 		['a password pair', 'password=Marie-password failed', 'Marie-password'],
 		['URL credentials', 'connect postgres://gauzy:hidden-word@db:5432/gauzy refused', 'hidden-word']
 	])('masks %s', (_name, text, secret) => {
