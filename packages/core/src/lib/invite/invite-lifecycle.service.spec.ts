@@ -71,7 +71,8 @@ function mailer() {
 	return {
 		inviteUser: jest.fn(async () => undefined),
 		inviteEmployee: jest.fn(async () => undefined),
-		inviteTeamMember: jest.fn(async () => undefined)
+		inviteTeamMember: jest.fn(async () => undefined),
+		isOfBlockedDomain: jest.fn(() => false)
 	};
 }
 
@@ -115,6 +116,19 @@ describe('InviteLifecycleService', () => {
 			registerUrl: 'http://localhost:4200/#/auth/accept-invite?email=marie%40example.com&token=token-marie'
 		});
 		expect(table.rows[0].reminderSentAt).toEqual(new Date('2026-12-08T10:00:00.000Z'));
+	});
+
+	it('sends no reminder for an invitation to a domain the platform never emails', async () => {
+		const table = inviteTable([invitation()]);
+		const emails = mailer();
+		emails.isOfBlockedDomain.mockReturnValue(true);
+
+		expect(await server(table, emails).remindAtHalfLife(SCOPE, AFTER_HALF_LIFE)).toBe(0);
+
+		expect(emails.isOfBlockedDomain).toHaveBeenCalledWith('marie@example.com');
+		expect(emails.inviteEmployee).not.toHaveBeenCalled();
+		expect(table.update).not.toHaveBeenCalled();
+		expect(table.rows[0].reminderSentAt).toBeNull();
 	});
 
 	it('sends it once when two servers run the pass at the same time', async () => {

@@ -125,13 +125,18 @@ export class InviteLifecycleService {
 	/**
 	 * Claims and sends the reminder of one invitation, then records it as sent; on failure, releases the claim. The
 	 * claim holds only while the invitation still carries the token and the code it was read with: a resend in the
-	 * meantime gave it new ones, and a later pass reminds it with those.
+	 * meantime gave it new ones, and a later pass reminds it with those. An invitation to a domain the platform never
+	 * emails is left as it is: the email service would drop its reminder without an error.
 	 *
 	 * @param invite - A pending invitation past the half of its life.
 	 * @param now - The current time.
 	 * @returns Whether the reminder was sent.
 	 */
 	private async remind(invite: IInvite, now: Date): Promise<boolean> {
+		if (this.emailService.isOfBlockedDomain(invite.email)) {
+			return false;
+		}
+
 		const claimedAt = reminderClaimTime(now);
 		const isUnclaimed = Or(IsNull(), LessThan(reminderClaimLapsedBefore(now)));
 		const claim = await this.inviteService.typeOrmInviteRepository.update(
