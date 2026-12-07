@@ -84,6 +84,8 @@ class LedgerReads {
 	readonly attempts = new Map<string, IJobExecution[]>();
 	readonly reads: string[] = [];
 	failure: Error | null = null;
+	/** What happens once a read took its page and before it answers. */
+	afterPageTaken: (() => void) | null = null;
 
 	async listRecentAttempts(jobId: string, limit: number): Promise<IJobExecution[]> {
 		this.reads.push(jobId);
@@ -107,7 +109,9 @@ class LedgerReads {
 		const sinceMark = failed.filter((run) => endOf(run) >= since.getTime());
 		const unread = sinceMark.filter((run) => !passedIds.includes(String(run.id)));
 		unread.sort(firstEndedFirst);
-		return unread.slice(0, limit);
+		const page = unread.slice(0, limit);
+		this.afterPageTaken?.();
+		return page;
 	}
 }
 
@@ -198,6 +202,24 @@ describe('AdminFailureImporter', () => {
 		await importer.importFailures();
 
 		expect(handedIds()).toEqual(['run-1']);
+	});
+
+	it('reads a job again when another of its runs ends while its attempts are read', async () => {
+		const firstRun = attempt('run-1', JobExecutionStatus.FAILED, after(10));
+		ledger.attempts.set(REMINDERS, [firstRun]);
+		ledger.afterPageTaken = () => {
+			ledger.afterPageTaken = null;
+			ledger.attempts.set(REMINDERS, [attempt('run-2', JobExecutionStatus.FAILED, after(20)), firstRun]);
+			importer.noteRunOver(REMINDERS);
+		};
+		importer.noteRunOver(REMINDERS);
+
+		await importer.importFailures();
+		const first = handedIds();
+		await importer.importFailures();
+
+		expect(first).toEqual(['run-1']);
+		expect(handedIds()).toEqual(['run-2']);
 	});
 
 	it('hands in every failed attempt of a run and its ten retries, the first one included', async () => {

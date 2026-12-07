@@ -100,16 +100,19 @@ export class AdminFailureImporter {
 		await this.importDeadLetters();
 	}
 
+	/** A job's notice is taken before its read, so a run that ends during the read is noted again for the next pass. */
 	private async importFailedRuns(): Promise<void> {
 		for (const jobId of [...this.jobsOver]) {
+			this.jobsOver.delete(jobId);
 			let readToTheEnd: boolean;
 			try {
 				readToTheEnd = await this.importFailedRunsOf(jobId);
 			} catch (error) {
+				this.jobsOver.add(jobId);
 				throw new Error(`the failed runs of "${jobId}" were not read: ${messageOf(error)}`, { cause: error });
 			}
-			if (readToTheEnd) {
-				this.jobsOver.delete(jobId);
+			if (!readToTheEnd) {
+				this.jobsOver.add(jobId);
 			}
 		}
 	}
