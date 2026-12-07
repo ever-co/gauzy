@@ -26,6 +26,13 @@ describe('file of invitation addresses', () => {
 		]);
 	});
 
+	it('keeps a first row without an address unless it names the column of addresses', () => {
+		expect(readAddressFile('not-an-address\nmarie@example.com')).toEqual(['not-an-address', 'marie@example.com']);
+		expect(readAddressFile('not-an-address')).toEqual(['not-an-address']);
+		expect(readAddressFile('E-mail address\nmarie@example.com')).toEqual(['marie@example.com']);
+		expect(readAddressFile('First name,Mail\nMarie,marie@example.com')).toEqual(['marie@example.com']);
+	});
+
 	it('refuses a file heavier than the limit', () => {
 		const text = 'a'.repeat(INVITE_ADDRESS_FILE_MAX_BYTES + 1);
 

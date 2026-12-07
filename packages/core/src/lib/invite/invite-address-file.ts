@@ -4,6 +4,9 @@ import { INVITE_ADDRESS_FILE_MAX_BYTES, INVITE_ADDRESS_FILE_MAX_ROWS } from '@ga
 const ROW_BREAK = /\r\n|\r|\n/;
 const CELL_BREAK = /[,;\t]/;
 const SURROUNDING_QUOTES = /^["']+|["']+$/g;
+const NAME_SEPARATORS = /[\s_-]/g;
+/** How a header row names the column of addresses, once lowercased and without spaces, hyphens or underscores. */
+const ADDRESS_COLUMN_NAME = /^(e?mails?(address(es)?)?|address(es)?)$/;
 
 /**
  * A cell of a file of addresses, without its spaces and quotes.
@@ -36,6 +39,16 @@ function looksLikeAddress(cell: string): boolean {
 }
 
 /**
+ * Whether a cell names the column of addresses, as a header row does: Email, E-mail, Email address, Mail, Address.
+ *
+ * @param cell - A clean cell.
+ */
+function namesAddressColumn(cell: string): boolean {
+	const name = cell.toLowerCase().replace(NAME_SEPARATORS, '');
+	return ADDRESS_COLUMN_NAME.test(name);
+}
+
+/**
  * The addresses of one row: every cell meant as an address, or, when there is none, the row's first cell, so that
  * the row is answered as not an address instead of being dropped without a word.
  *
@@ -51,7 +64,8 @@ function addressesOfRow(cells: string[]): string[] {
 
 /**
  * Reads the addresses of a file of addresses: one address per line, or the rows of a CSV file (cells split on
- * commas, semicolons or tabs). A first row with no address in it is a header row and is skipped.
+ * commas, semicolons or tabs). A first row with no address in it that names the column of addresses is a header row
+ * and is skipped; any other row without an address is kept, to be answered as not an address.
  *
  * @param text - The text of the file.
  * @throws BadRequestException when the file weighs more than {@link INVITE_ADDRESS_FILE_MAX_BYTES} or holds more
@@ -73,7 +87,9 @@ export function readAddressFile(text: string): string[] {
 			continue;
 		}
 
-		const isHeader = isFirstRow && !cells.some(looksLikeAddress);
+		const hasNoAddress = !cells.some(looksLikeAddress);
+		const namesColumn = cells.some(namesAddressColumn);
+		const isHeader = isFirstRow && hasNoAddress && namesColumn;
 		isFirstRow = false;
 		if (isHeader) {
 			continue;
