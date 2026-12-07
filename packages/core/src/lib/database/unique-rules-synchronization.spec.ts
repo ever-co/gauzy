@@ -2,6 +2,7 @@ import 'reflect-metadata';
 
 import { MigrationInterface, QueryRunner, getMetadataArgsStorage } from 'typeorm';
 import { CreateChannelAndRegionTables1791000000085 } from './migrations/1791000000085-CreateChannelAndRegionTables';
+import { AddTimeLogOneRunningTimerPerEmployee1791000018800 } from './migrations/1791000018800-AddTimeLogOneRunningTimerPerEmployee';
 
 /**
  * The unique rules the migrations create, as schema synchronization (`DB_SYNCHRONIZE`) meets them on a database the
@@ -66,6 +67,12 @@ const TABLES: MigrationOwnedTable[] = [
 		entity: () => require('../channel-region/channel-region.entity').ChannelRegion,
 		migrations: [new CreateChannelAndRegionTables1791000000085()],
 		mysqlKeyColumns: ['deletedKey', 'isDefaultKey']
+	},
+	{
+		table: 'time_log',
+		entity: () => require('../time-tracking/time-log/time-log.entity').TimeLog,
+		migrations: [new AddTimeLogOneRunningTimerPerEmployee1791000018800()],
+		mysqlKeyColumns: ['runningTimerKey']
 	}
 ];
 
