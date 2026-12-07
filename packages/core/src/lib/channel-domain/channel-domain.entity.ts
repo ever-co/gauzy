@@ -8,9 +8,7 @@ import {
 	JsonColumn,
 	MultiORMColumn,
 	MultiORMEntity,
-	MultiORMManyToOne,
-	migrationOwnedTable,
-	migrationOwnedUniqueIndex
+	MultiORMManyToOne
 } from '../core/decorators/entity';
 import { Channel } from '../channel/channel.entity';
 import { MikroOrmChannelDomainRepository } from './repository/mikro-orm-channel-domain.repository';
@@ -36,14 +34,16 @@ import { MikroOrmChannelDomainRepository } from './repository/mikro-orm-channel-
  * **A channel must carry at least one hostname before it can serve** (invariant I-25). The check belongs
  * to the operation that moves a channel into `ACTIVE`, and this table is where it reads the answer.
  */
-@ColumnIndex('UQ_channel_domain_hostname', ['hostname'], migrationOwnedUniqueIndex('"deletedAt" IS NULL'))
-@ColumnIndex(
-	'UQ_channel_domain_primary',
-	['channelId'],
-	migrationOwnedUniqueIndex('"isPrimary" = true AND "deletedAt" IS NULL')
-)
+@ColumnIndex('UQ_channel_domain_hostname', ['hostname'], {
+	unique: true,
+	where: '"deletedAt" IS NULL'
+})
+@ColumnIndex('UQ_channel_domain_primary', ['channelId'], {
+	unique: true,
+	where: '"isPrimary" = true AND "deletedAt" IS NULL'
+})
 @ColumnIndex('IDX_channel_domain_channel', ['channelId'])
-@MultiORMEntity('channel_domain', migrationOwnedTable({ mikroOrmRepository: () => MikroOrmChannelDomainRepository }))
+@MultiORMEntity('channel_domain', { mikroOrmRepository: () => MikroOrmChannelDomainRepository })
 export class ChannelDomain extends TenantOrganizationBaseEntity implements IChannelDomain {
 	/**
 	 * The channel this hostname resolves to.

@@ -3,14 +3,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsArray, IsBoolean, IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
 import { ICountry, ID, IRegion, IRegionCountry } from '@gauzy/contracts';
 import { Country, TenantOrganizationBaseEntity } from '../core/entities/internal';
-import {
-	ColumnIndex,
-	MultiORMColumn,
-	MultiORMEntity,
-	MultiORMManyToOne,
-	migrationOwnedTable,
-	migrationOwnedUniqueIndex
-} from '../core/decorators/entity';
+import { ColumnIndex, MultiORMColumn, MultiORMEntity, MultiORMManyToOne } from '../core/decorators/entity';
 import { Region } from '../region/region.entity';
 import { MikroOrmRegionCountryRepository } from './repository/mikro-orm-region-country.repository';
 
@@ -38,9 +31,12 @@ import { MikroOrmRegionCountryRepository } from './repository/mikro-orm-region-c
  * tests for absence reads it as "the whole country" — the one value the two readings of the column
  * disagree about. The service refuses it.
  */
-@ColumnIndex('UQ_region_country', ['regionId', 'countryId'], migrationOwnedUniqueIndex('"deletedAt" IS NULL'))
+@ColumnIndex('UQ_region_country', ['regionId', 'countryId'], {
+	unique: true,
+	where: '"deletedAt" IS NULL'
+})
 @ColumnIndex('IDX_region_country_country', ['countryId'])
-@MultiORMEntity('region_country', migrationOwnedTable({ mikroOrmRepository: () => MikroOrmRegionCountryRepository }))
+@MultiORMEntity('region_country', { mikroOrmRepository: () => MikroOrmRegionCountryRepository })
 export class RegionCountry extends TenantOrganizationBaseEntity implements IRegionCountry {
 	/**
 	 * The region the country belongs to.

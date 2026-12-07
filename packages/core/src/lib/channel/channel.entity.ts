@@ -30,9 +30,7 @@ import {
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
-	MultiORMOneToMany,
-	migrationOwnedFoldedUniqueIndex,
-	migrationOwnedTable
+	MultiORMOneToMany
 } from '../core/decorators/entity';
 import { ChannelDomain } from '../channel-domain/channel-domain.entity';
 import { ChannelRegion } from '../channel-region/channel-region.entity';
@@ -68,12 +66,14 @@ import { MikroOrmChannelRepository } from './repository/mikro-orm-channel.reposi
  * reading a class that is still `undefined`; the property is typed by the interface instead, which is
  * also what a consumer sees.
  */
-@ColumnIndex('UQ_channel_org_code', ['organizationId', 'code'], migrationOwnedFoldedUniqueIndex('"deletedAt" IS NULL'))
-@ColumnIndex(
-	'UQ_channel_default',
-	['organizationId'],
-	migrationOwnedFoldedUniqueIndex('"isDefault" = true AND "deletedAt" IS NULL')
-)
+@ColumnIndex('UQ_channel_org_code', ['organizationId', 'code'], {
+	unique: true,
+	where: '"deletedAt" IS NULL'
+})
+@ColumnIndex('UQ_channel_default', ['organizationId'], {
+	unique: true,
+	where: '"isDefault" = true AND "deletedAt" IS NULL'
+})
 @ColumnIndex('IDX_channel_org_status', ['organizationId', 'status'], {
 	where: '"deletedAt" IS NULL'
 })
@@ -86,7 +86,7 @@ import { MikroOrmChannelRepository } from './repository/mikro-orm-channel.reposi
 // generated columns exist on MySQL only and are declared by no entity; the migration creates them.
 // `IDX_channel_org_status` is a lookup narrowing rather than a uniqueness rule, so MySQL gets it
 // without its predicate.
-@MultiORMEntity('channel', migrationOwnedTable({ mikroOrmRepository: () => MikroOrmChannelRepository }))
+@MultiORMEntity('channel', { mikroOrmRepository: () => MikroOrmChannelRepository })
 export class Channel extends TenantOrganizationBaseEntity implements IChannel {
 	/**
 	 * Admin-facing name.

@@ -3,7 +3,6 @@ import 'reflect-metadata';
 import { MigrationInterface, QueryRunner, getMetadataArgsStorage } from 'typeorm';
 import { CreateSequenceTable1791000000000 } from './migrations/1791000000000-CreateSequenceTable';
 import { CreateIdempotencyKeyTable1791000000010 } from './migrations/1791000000010-CreateIdempotencyKeyTable';
-import { CreateChannelAndRegionTables1791000000085 } from './migrations/1791000000085-CreateChannelAndRegionTables';
 import { CreateMeasurementTables1791000000155 } from './migrations/1791000000155-CreateMeasurementTables';
 import { CreatePaymentTermTables1791000000160 } from './migrations/1791000000160-CreatePaymentTermTables';
 import { CreateAddressRoleTable1791000000165 } from './migrations/1791000000165-CreateAddressRoleTable';
@@ -44,36 +43,6 @@ interface MigrationOwnedTable {
 }
 
 const TABLES: MigrationOwnedTable[] = [
-	{
-		table: 'region',
-		entity: () => require('../region/region.entity').Region,
-		migrations: [new CreateChannelAndRegionTables1791000000085()],
-		mysqlKeyColumns: ['deletedKey', 'isDefaultKey', 'organizationKey']
-	},
-	{
-		table: 'channel',
-		entity: () => require('../channel/channel.entity').Channel,
-		migrations: [new CreateChannelAndRegionTables1791000000085()],
-		mysqlKeyColumns: ['deletedKey', 'isDefaultKey', 'organizationKey']
-	},
-	{
-		table: 'channel_domain',
-		entity: () => require('../channel-domain/channel-domain.entity').ChannelDomain,
-		migrations: [new CreateChannelAndRegionTables1791000000085()],
-		mysqlKeyColumns: ['deletedKey', 'isPrimaryKey']
-	},
-	{
-		table: 'region_country',
-		entity: () => require('../region-country/region-country.entity').RegionCountry,
-		migrations: [new CreateChannelAndRegionTables1791000000085()],
-		mysqlKeyColumns: ['deletedKey']
-	},
-	{
-		table: 'channel_region',
-		entity: () => require('../channel-region/channel-region.entity').ChannelRegion,
-		migrations: [new CreateChannelAndRegionTables1791000000085()],
-		mysqlKeyColumns: ['deletedKey', 'isDefaultKey']
-	},
 	{
 		table: 'time_log',
 		entity: () => require('../time-tracking/time-log/time-log.entity').TimeLog,
