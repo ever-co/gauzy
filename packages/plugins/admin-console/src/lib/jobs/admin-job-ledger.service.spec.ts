@@ -118,23 +118,27 @@ describe('AdminJobLedgerService', () => {
 	});
 
 	describe('listFailedAttemptsSince', () => {
+		const failed = (id: string, startedAt: Date, finishedAt: Date, overrides: Partial<IJobExecution> = {}) =>
+			run({ id, startedAt, finishedAt, status: FAILED, ...overrides });
 		const attempts = () =>
 			ledgerOver(
-				run({ id: 'before', startedAt: minutesAgo(30), status: FAILED }),
-				run({ id: 'read', startedAt: minutesAgo(20), status: FAILED }),
-				run({ id: 'retry', startedAt: minutesAgo(20), status: FAILED, trigger: RETRY, attemptCount: 2 }),
-				run({ id: 'succeeded', startedAt: minutesAgo(10), status: SUCCEEDED }),
-				run({ id: 'other-job', startedAt: minutesAgo(5), status: FAILED, jobId: OTHER_JOB }),
-				run({ id: 'latest', startedAt: minutesAgo(1), status: FAILED })
+				failed('before', minutesAgo(40), minutesAgo(30)),
+				failed('read', minutesAgo(25), minutesAgo(20)),
+				failed('retry', minutesAgo(21), minutesAgo(20), { trigger: RETRY, attemptCount: 2 }),
+				failed('other-tenant', minutesAgo(50), minutesAgo(15), { tenantId: 'globex' }),
+				failed('started-days-before', minutesAgo(3 * 24 * 60), minutesAgo(12)),
+				run({ id: 'succeeded', startedAt: minutesAgo(11), finishedAt: minutesAgo(10), status: SUCCEEDED }),
+				failed('other-job', minutesAgo(6), minutesAgo(5), { jobId: OTHER_JOB }),
+				failed('latest', minutesAgo(2), minutesAgo(1))
 			);
 
-		it("reads the job's failed attempts that started since the instant, oldest first, past those already read", async () => {
+		it("reads the job's failed attempts that ended since the instant, first ended first, past those already read", async () => {
 			const read = await attempts().service.listFailedAttemptsSince(JOB, minutesAgo(20), 10, ['read']);
 
-			expect(read.map((attempt) => attempt.id)).toEqual(['retry', 'latest']);
+			expect(read.map((attempt) => attempt.id)).toEqual(['retry', 'other-tenant', 'latest']);
 		});
 
-		it('reads at most the number of attempts asked for, the oldest ones', async () => {
+		it('reads at most the number of attempts asked for, the first ended ones', async () => {
 			const read = await attempts().service.listFailedAttemptsSince(JOB, minutesAgo(60), 2);
 
 			expect(read.map((attempt) => attempt.id)).toEqual(['before', 'read']);

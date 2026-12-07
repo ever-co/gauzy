@@ -14,7 +14,7 @@ import { ATTEMPT_STATUSES, failedRunsOf, FINISHED_STATUSES, FIRST_ATTEMPT_TRIGGE
 
 const NEWEST_FIRST = { startedAt: 'DESC' } as FindOptionsOrder<JobExecution>;
 const OLDEST_FIRST = { startedAt: 'ASC' } as FindOptionsOrder<JobExecution>;
-const OLDEST_FIRST_BY_ID = { startedAt: 'ASC', id: 'ASC' } as FindOptionsOrder<JobExecution>;
+const FIRST_ENDED_FIRST = { finishedAt: 'ASC', id: 'ASC' } as FindOptionsOrder<JobExecution>;
 
 /** How long an attempt with no end recorded counts as a run in flight. */
 export const LIVE_RUN_BOUND_MS = 24 * 60 * 60 * 1000;
@@ -120,12 +120,15 @@ export class AdminJobLedgerService extends CrudService<JobExecution> {
 	}
 
 	/**
-	 * The job's failed attempts that started at or after the instant, oldest first, through the job and start index.
+	 * The job's failed attempts that ended at or after the instant, first ended first. Runs of one job for two tenants
+	 * may overlap, so one that started earlier can end later: the read goes by the end. It reads the runs started at
+	 * most {@link LIVE_RUN_BOUND_MS} before the instant, the longest a run counts as live, so the job and start index
+	 * bounds it.
 	 *
 	 * @param jobId The job.
-	 * @param since The earliest start read.
+	 * @param since The earliest end read.
 	 * @param limit How many attempts to read.
-	 * @param passedIds Attempts to leave out: those already read, so that a page of attempts that all started at one
+	 * @param passedIds Attempts to leave out: those already read, so that a page of attempts that all ended at one
 	 * instant is followed by the next ones.
 	 */
 	async listFailedAttemptsSince(
@@ -134,15 +137,17 @@ export class AdminJobLedgerService extends CrudService<JobExecution> {
 		limit: number,
 		passedIds: ID[] = []
 	): Promise<IJobExecution[]> {
+		const startedSince = new Date(since.getTime() - LIVE_RUN_BOUND_MS);
 		const where: FindOptionsWhere<JobExecution> = {
 			jobId,
 			status: JobExecutionStatus.FAILED,
-			startedAt: MoreThanOrEqual(since)
+			startedAt: MoreThanOrEqual(startedSince),
+			finishedAt: MoreThanOrEqual(since)
 		};
 		if (passedIds.length > 0) {
 			where.id = Not(In(passedIds));
 		}
-		return this.find({ where, order: OLDEST_FIRST_BY_ID, take: limit });
+		return this.find({ where, order: FIRST_ENDED_FIRST, take: limit });
 	}
 
 	/** The job's runs that started at or after the instant and whose first attempt has ended: each run counted once. */

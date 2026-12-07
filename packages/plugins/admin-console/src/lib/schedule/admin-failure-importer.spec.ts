@@ -30,6 +30,7 @@ import {
 
 const REMINDERS = 'invoice-reminders';
 const ACME = '11111111-1111-4111-8111-111111111111';
+const GLOBEX = '22222222-2222-4222-8222-222222222222';
 const START = Date.parse('2026-12-07T09:00:00.000Z');
 
 /** An instant, in seconds after this process started. */
@@ -66,10 +67,14 @@ function letter(id: string, failedAt: Date): IJobDeadLetter {
 	};
 }
 
-function startedFirst(left: IJobExecution, right: IJobExecution): number {
-	const byStart = new Date(left.startedAt).getTime() - new Date(right.startedAt).getTime();
-	if (byStart !== 0) {
-		return byStart;
+function endOf(run: IJobExecution): number {
+	return new Date(run.finishedAt ?? run.startedAt).getTime();
+}
+
+function firstEndedFirst(left: IJobExecution, right: IJobExecution): number {
+	const byEnd = endOf(left) - endOf(right);
+	if (byEnd !== 0) {
+		return byEnd;
 	}
 	return String(left.id).localeCompare(String(right.id));
 }
@@ -99,9 +104,9 @@ class LedgerReads {
 			throw this.failure;
 		}
 		const failed = (this.attempts.get(jobId) ?? []).filter((run) => run.status === JobExecutionStatus.FAILED);
-		const sinceMark = failed.filter((run) => new Date(run.startedAt).getTime() >= since.getTime());
+		const sinceMark = failed.filter((run) => endOf(run) >= since.getTime());
 		const unread = sinceMark.filter((run) => !passedIds.includes(String(run.id)));
-		unread.sort(startedFirst);
+		unread.sort(firstEndedFirst);
 		return unread.slice(0, limit);
 	}
 }
@@ -204,6 +209,27 @@ describe('AdminFailureImporter', () => {
 		const handed = handedIds();
 		expect(handed).toHaveLength(11);
 		expect(handed[0]).toBe('run-000');
+	});
+
+	it("hands in a run that started before another tenant's run of the job and failed after it", async () => {
+		const longRun = { ...attempt('run-long', JobExecutionStatus.RUNNING, undefined), startedAt: after(1) };
+		const shortRun = {
+			...attempt('run-short', JobExecutionStatus.FAILED, after(6)),
+			tenantId: GLOBEX,
+			startedAt: after(5)
+		};
+		ledger.attempts.set(REMINDERS, [shortRun, longRun]);
+		importer.noteRunOver(REMINDERS);
+		await importer.importFailures();
+		const first = handedIds();
+
+		const longRunFailed = { ...longRun, status: JobExecutionStatus.FAILED, finishedAt: after(20) };
+		ledger.attempts.set(REMINDERS, [shortRun, longRunFailed]);
+		importer.noteRunOver(REMINDERS);
+		await importer.importFailures();
+
+		expect(first).toEqual(['run-short']);
+		expect(handedIds()).toEqual(['run-long']);
 	});
 
 	it('reads on past a full page of failed attempts, with the job still noted', async () => {

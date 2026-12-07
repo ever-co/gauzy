@@ -68,8 +68,8 @@ function oldestFirst<T>(left: ITimedFailure<T>, right: ITimedFailure<T>): number
  * once the job's run is over, and each dead letter filed. The occurrence of each takes the row's own id, so a failure
  * read by two worker nodes, or twice by one, is written once.
  *
- * Each source has its own mark, and only what failed past it is read, in pages: a job's failed attempts that started
- * after this process started, and the dead letters filed from the day before it started. What it hands in waits in the
+ * Each source has its own mark, and only what failed past it is read, in pages: a job's attempts that failed after
+ * this process started, and the dead letters filed from the day before it started. What it hands in waits in the
  * sink's buffer for the next flush.
  */
 @Injectable()
@@ -127,7 +127,7 @@ export class AdminFailureImporter {
 		const failed = attempts.map((run) => ({
 			row: run,
 			id: String(run.id),
-			time: new Date(run.startedAt).getTime()
+			time: new Date(run.finishedAt ?? run.startedAt).getTime()
 		}));
 		this.handIn(failed, handed, (run) => failedRunDraftOf(run, release));
 		return attempts.length < FAILED_ATTEMPTS_PER_PASS;
