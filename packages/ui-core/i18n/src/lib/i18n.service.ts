@@ -102,6 +102,11 @@ export class I18nService {
 	 */
 	setLanguage(lang: string): void {
 		this.translateService.use(lang);
+		if (typeof document !== 'undefined') {
+			const isRtl = ['fa', 'ar', 'he'].includes(lang.split('-')[0].toLowerCase());
+			document.documentElement.setAttribute('lang', lang);
+			document.documentElement.setAttribute('dir', isRtl ? 'rtl' : 'ltr');
+		}
 		this._preferredLanguage$.next(lang);
 	}
 

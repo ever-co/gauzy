@@ -332,7 +332,8 @@ export enum LanguagesEnum {
 	ITALIAN = 'it',
 	DUTCH = 'nl',
 	POLISH = 'pl',
-	ARABIC = 'ar'
+	ARABIC = 'ar',
+	PERSIAN = 'fa'
 }
 
 export enum ComponentLayoutStyleEnum {

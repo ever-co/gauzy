@@ -1,0 +1,15 @@
+// Base RTL support for Persian, Arabic, and Hebrew interfaces.
+html[dir='rtl'] {
+  direction: rtl;
+
+  body {
+    direction: rtl;
+    text-align: right;
+  }
+
+  input,
+  textarea,
+  select {
+    text-align: right;
+  }
+}

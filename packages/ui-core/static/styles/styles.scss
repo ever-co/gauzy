@@ -27,6 +27,7 @@
 @use './gauzy/gauzy-table-filters' as *; // collapsed-by-default filter row + sort affordances
 
 @use './site-menu.scss' as *;
+@use './rtl' as *;
 
 @use './includes/fullcalendar' as *;
 @use './includes/tabset' as *;

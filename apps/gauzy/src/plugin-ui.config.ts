@@ -57,7 +57,8 @@ export const uiPluginConfig: PluginUiConfig = {
 		LanguagesEnum.CHINESE,
 		LanguagesEnum.ARABIC,
 		LanguagesEnum.BULGARIAN,
-		LanguagesEnum.HEBREW
+		LanguagesEnum.HEBREW,
+		LanguagesEnum.PERSIAN
 	],
 
 	availableLocales: [
@@ -73,7 +74,8 @@ export const uiPluginConfig: PluginUiConfig = {
 		'zh-CN',
 		'ar-SA',
 		'bg-BG',
-		'he-IL'
+		'he-IL',
+		'fa-IR'
 	],
 
 	// Day of week the week starts on (0 = Sunday, 1 = Monday, …)
