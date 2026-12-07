@@ -4,6 +4,79 @@
 	padding-bottom: 0 !important;
 }
 
+// The grid's client chip and project, on this report: the chip stays inside its
+// column (it ran into the project beside it), with an even inset, and the
+// project sits level with it. Classes are doubled to outweigh the components'
+// own encapsulated rules.
+:host ::ng-deep ga-daily-grid {
+	// The flex cell and its wrapper may shrink below the chip's own width.
+	.responsive-table-content:has(ngx-contact-links) {
+		min-width: 0;
+
+		> span {
+			min-width: 0;
+			max-width: 100%;
+		}
+	}
+
+	ngx-contact-links {
+		display: block;
+		min-width: 0;
+	}
+
+	.contact-links-container.contact-links-container {
+		min-width: 0;
+
+		.inner-wrapper.inner-wrapper {
+			max-width: 100%;
+			gap: 6px;
+			padding: 4px 8px 4px 4px !important;
+		}
+
+		.names-wrapper.names-wrapper {
+			flex: 1 1 auto;
+			min-width: 0;
+			max-width: none;
+		}
+	}
+
+	[dir='rtl'] & .contact-links-container .inner-wrapper.inner-wrapper {
+		padding: 4px 4px 4px 8px !important;
+	}
+
+	ga-project-column-view .single-project-template.single-project-template {
+		padding-top: 0;
+		min-width: 0;
+	}
+
+	// Activity badges with readable figures: white on the stock amber and sky
+	// blue came to about 2:1. Each fill now holds its text at 4.5:1 or better —
+	// white on the deeper red, blue and green, dark ink on the amber.
+	nb-badge {
+		font-variant-numeric: tabular-nums;
+
+		&.status-danger {
+			background-color: #c81e1e;
+			color: #ffffff;
+		}
+
+		&.status-warning {
+			background-color: #f59e0b;
+			color: #1c1917;
+		}
+
+		&.status-info {
+			background-color: #0369a1;
+			color: #ffffff;
+		}
+
+		&.status-success {
+			background-color: #047857;
+			color: #ffffff;
+		}
+	}
+}
+
 // The header holds the export action in its top-right corner.
 .report-header {
 	position: relative;
