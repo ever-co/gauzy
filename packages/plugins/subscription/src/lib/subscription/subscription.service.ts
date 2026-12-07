@@ -41,6 +41,7 @@ import {
 	IChangeSubscriptionPlanInput,
 	ICreateSubscriptionInput,
 	ISubscriptionInstrumentPort,
+	ISubscriptionItem,
 	ISubscriptionItemInput,
 	ISubscriptionOrderGatewayPort,
 	ISubscriptionOrderResult,
@@ -358,6 +359,9 @@ type IPricedLine = {
 	position: number;
 	metadata?: Record<string, unknown>;
 };
+
+/** The part of a subscription's calendar a cycle derives the period it bills from (`nextCyclePeriod`). */
+type ICycleCalendar = { nextBillingAt?: Date | null; currentPeriodEnd?: Date | null };
 
 /** A change recorded under {@link SCHEDULED_PLAN_CHANGE}, as `applyChange` writes it. */
 interface IScheduledPlanChange {
@@ -1934,30 +1938,10 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		// The run bills it when its billing instant (or the end of its pause) comes, or at once when that has passed.
 		const due = new Date((paused ? subscription.pausedUntil : subscription.nextBillingAt) as Date);
 		let runsAt = due.getTime() > now.getTime() ? due : now;
-		let calendar: { nextBillingAt?: Date | null; currentPeriodEnd?: Date | null } = subscription;
+		let calendar: ICycleCalendar = subscription;
 
 		if (paused) {
-			// The cycle resumes it first, and bills the calendar the resume writes.
-			if (this.owesOpeningPeriod(subscription)) {
-				const charging = await this.chargeInFlight(subscription);
-				const opening = await this.billingService.findByPeriod(
-					subscription.id,
-					new Date(subscription.currentPeriodStart)
-				);
-				const resumed = this.resumedCalendar(subscription, runsAt, cadence, opening, charging);
-
-				calendar = {
-					nextBillingAt: resumed.nextBillingAt,
-					currentPeriodEnd: resumed.restart?.end ?? subscription.currentPeriodEnd
-				};
-			} else {
-				calendar = {
-					nextBillingAt: (await this.calendarHeldByCycle(subscription))
-						? new Date(subscription.nextBillingAt as Date)
-						: resumedNextBillingAt(subscription.currentPeriodEnd, runsAt),
-					currentPeriodEnd: subscription.currentPeriodEnd
-				};
-			}
+			calendar = await this.resumedCalendarAt(subscription, runsAt, cadence);
 		}
 
 		const period = nextCyclePeriod(calendar, cadence, runsAt);
@@ -2002,17 +1986,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			return null;
 		}
 
-		// The cycle applies the change scheduled for this period before pricing it (`applyScheduledChange`), so the
-		// preview prices what that change makes of the subscription, writing none of it.
-		const scheduled = await this.scheduledChangeAt(subscription, period.start);
-		const opensOn =
-			scheduled?.items && !scheduled.refused
-				? { items: scheduled.items, plan: scheduled.plan ?? plan, metadata: scheduled.metadata }
-				: { items, plan, metadata: subscription.metadata };
-		const periodEnd =
-			scheduled?.plan && !scheduled.refused
-				? periodFrom(period.start, this.planService.cadenceOf(scheduled.plan)).end
-				: period.end;
+		const { opensOn, periodEnd } = await this.openingOf(subscription, plan, items, period);
 
 		// A retry prices the lines as they stand when it runs, exactly as a first attempt does, rather than
 		// charging what the failed attempt recorded — so the preview prices them now, with the same function.
@@ -2026,6 +2000,78 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			periodEnd,
 			nextBillingAt: retryAt ?? period.start
 		};
+	}
+
+	/**
+	 * The calendar a paused subscription bills on once the cycle running at `runsAt` resumes it: the rule `resume`
+	 * writes, read without writing it.
+	 *
+	 * @param subscription The paused subscription, as read.
+	 * @param runsAt The instant the cycle runs at.
+	 * @param cadence Its plan's period and interval.
+	 * @returns The next billing instant and the end of the period already paid for, as the resume leaves them.
+	 */
+	private async resumedCalendarAt(
+		subscription: Subscription,
+		runsAt: Date,
+		cadence: ISubscriptionCadence
+	): Promise<ICycleCalendar> {
+		// The cycle resumes it first, and bills the calendar the resume writes.
+		if (this.owesOpeningPeriod(subscription)) {
+			const charging = await this.chargeInFlight(subscription);
+			const opening = await this.billingService.findByPeriod(subscription.id, new Date(subscription.currentPeriodStart));
+			const resumed = this.resumedCalendar(subscription, runsAt, cadence, opening, charging);
+
+			return {
+				nextBillingAt: resumed.nextBillingAt,
+				currentPeriodEnd: resumed.restart?.end ?? subscription.currentPeriodEnd
+			};
+		}
+
+		return {
+			nextBillingAt: (await this.calendarHeldByCycle(subscription))
+				? new Date(subscription.nextBillingAt as Date)
+				: resumedNextBillingAt(subscription.currentPeriodEnd, runsAt),
+			currentPeriodEnd: subscription.currentPeriodEnd
+		};
+	}
+
+	/**
+	 * What the cycle opening a period prices, read without writing anything: the cycle applies the change scheduled
+	 * for the period before pricing it (`applyScheduledChange`), so this is what that change makes of the subscription.
+	 *
+	 * @param subscription The subscription, as read.
+	 * @param plan The plan it is on.
+	 * @param items Its recurring lines.
+	 * @param period The period the cycle opens.
+	 * @returns The lines, plan and metadata the period is priced on, the period's end on that plan, and the change
+	 * scheduled for the period, when there is one.
+	 */
+	private async openingOf(
+		subscription: Subscription,
+		plan: SubscriptionPlan,
+		items: ReadonlyArray<Pick<ISubscriptionItem, 'quantity' | 'unitPrice'>>,
+		period: ISubscriptionPeriod
+	): Promise<{
+		opensOn: {
+			items: ReadonlyArray<Pick<ISubscriptionItem, 'quantity' | 'unitPrice'>>;
+			plan: SubscriptionPlan;
+			metadata?: Record<string, unknown>;
+		};
+		periodEnd: Date;
+		scheduled: Awaited<ReturnType<SubscriptionService['scheduledChangeAt']>>;
+	}> {
+		const scheduled = await this.scheduledChangeAt(subscription, period.start);
+		const opensOn =
+			scheduled?.items && !scheduled.refused
+				? { items: scheduled.items, plan: scheduled.plan ?? plan, metadata: scheduled.metadata }
+				: { items, plan, metadata: subscription.metadata };
+		const periodEnd =
+			scheduled?.plan && !scheduled.refused
+				? periodFrom(period.start, this.planService.cadenceOf(scheduled.plan)).end
+				: period.end;
+
+		return { opensOn, periodEnd, scheduled };
 	}
 
 	/**
