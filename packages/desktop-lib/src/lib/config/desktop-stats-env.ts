@@ -1,9 +1,19 @@
 /**
+ * Where Gauzy Desktop keeps the `EVER_CONNECT_ENABLED` its operator launched it with (empty: none), for
+ * its own relaunches. {@link applyDesktopStatsEnv} writes the server's switch into `process.env`, and
+ * `app.relaunch()` (a restart from the settings, for one) starts the next process with that
+ * environment, so the next process would read the app's own value as the operator's: a switch set to
+ * `false` and then cleared would stay off. The next process reads the operator's value from here.
+ */
+export const DESKTOP_LAUNCH_CONNECT_ENV = 'GAUZY_DESKTOP_LAUNCH_EVER_CONNECT_ENABLED';
+
+/**
  * The switches of the launch environment this module reads, as they were when the app started: the
  * desktop app writes the server's settings into `process.env` at each start of its server.
  */
 const LAUNCH_ENV: Readonly<Record<string, string | undefined>> = Object.freeze({
-	EVER_CONNECT_ENABLED: typeof process === 'undefined' ? undefined : process.env['EVER_CONNECT_ENABLED']
+	EVER_CONNECT_ENABLED: typeof process === 'undefined' ? undefined : process.env['EVER_CONNECT_ENABLED'],
+	[DESKTOP_LAUNCH_CONNECT_ENV]: typeof process === 'undefined' ? undefined : process.env[DESKTOP_LAUNCH_CONNECT_ENV]
 });
 
 /**
@@ -36,6 +46,9 @@ const LAUNCH_ENV: Readonly<Record<string, string | undefined>> = Object.freeze({
 /**
  * Applies {@link desktopStatsEnv} to `target` (the process environment of an integrated server): a
  * switch the user cleared in the settings is removed, so a value from an earlier start does not stay.
+ * The operator's `EVER_CONNECT_ENABLED` is the one an earlier process of this app recorded under
+ * {@link DESKTOP_LAUNCH_CONNECT_ENV}, else the launch environment's own; it is recorded in `target`
+ * too, so a relaunched process inherits the operator's value, not the one written here.
  */
 export function applyDesktopStatsEnv(
 	target: Record<string, string | undefined>,
@@ -43,11 +56,14 @@ export function applyDesktopStatsEnv(
 	version: string,
 	launch: Readonly<Record<string, string | undefined>> = LAUNCH_ENV
 ): void {
-	const env = desktopStatsEnv(additional, version, launch);
+	const recorded = launch?.[DESKTOP_LAUNCH_CONNECT_ENV];
+	const operator = recorded !== undefined ? recorded : launch?.['EVER_CONNECT_ENABLED'];
+	const env = desktopStatsEnv(additional, version, { ...launch, EVER_CONNECT_ENABLED: operator });
 	if (!('EVER_STATS_ENABLED' in env) && additional && 'EVER_STATS_ENABLED' in additional) {
 		delete target['EVER_STATS_ENABLED'];
 	}
 	Object.assign(target, env);
+	target[DESKTOP_LAUNCH_CONNECT_ENV] = operator ?? '';
 }
 
 export function desktopStatsEnv(
