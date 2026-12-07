@@ -4295,12 +4295,48 @@
   "ABOUT_PAGE": {
     "ABOUT": "درباره",
     "CARD": {
-      "REPOSITORY": "مخزن کد"
+      "REPOSITORY": "مخزن کد",
+      "IN_SYNC": "همگام",
+      "DIFFERENT": "نسخه‌های متفاوت",
+      "RELEASE_NOTES": "یادداشت‌های انتشار",
+      "COMMIT": "کامیت"
     },
     "GITHUB": {
-      "LICENSE_FILE": "مجوز"
+      "LICENSE_FILE": "مجوز",
+      "TITLE": "در گیت‌هاب",
+      "DESCRIPTION": "توسعه Ever Gauzy به‌صورت عمومی انجام می‌شود؛ انتشارها را دنبال کنید، مشکلات را گزارش دهید یا مشارکت کنید.",
+      "RELEASES": "انتشارها",
+      "ISSUES": "مسائل و باگ‌ها",
+      "PULL_REQUESTS": "درخواست‌های ادغام",
+      "CONTRIBUTORS": "مشارکت‌کنندگان",
+      "CONTRIBUTING": "راهنمای مشارکت",
+      "CODE_OF_CONDUCT": "آیین‌نامه رفتاری"
     },
-    "ENV": {}
+    "ENV": {
+      "TITLE": "محیط",
+      "BUILD": "نسخه ساخت",
+      "PRODUCTION": "عملیاتی",
+      "DEVELOPMENT": "توسعه",
+      "MODE": "حالت",
+      "DEMO": "نمایشی",
+      "STANDARD": "استاندارد",
+      "RUNNING_IN": "در حال اجرا در",
+      "DESKTOP": "برنامه دسکتاپ",
+      "BROWSER": "مرورگر",
+      "API_ADDRESS": "نشانی API",
+      "WEB_ADDRESS": "نشانی وب",
+      "COPY": "کپی {{ name }}"
+    },
+    "COPYRIGHT": "حق نشر © ۲۰۱۹-{{year}}، شرکت Ever. تمامی حقوق محفوظ است.",
+    "DESCRIPTION": "Ever® Gauzy™ یک پلتفرم متن‌باز مدیریت کسب‌وکار برای اقتصادهای مشارکتی، مبتنی بر تقاضا و اشتراکی است؛ شامل ERP، CRM، HRM، ATS و مدیریت پروژه با قابلیت ثبت یکپارچه زمان.",
+    "LICENSE": "متن‌باز، منتشرشده تحت مجوز",
+    "VERSION_DETAILS": "جزئیات نسخه",
+    "VERSION_MISMATCH": "برنامه وب و API از کامیت‌های متفاوتی ساخته شده‌اند؛ ممکن است فرایند استقرار هنوز در حال انجام باشد.",
+    "WEB_APP": "برنامه وب",
+    "API": "رابط برنامه‌نویسی (API)",
+    "UNTAGGED": "نسخه ساخت بدون برچسب",
+    "API_UNAVAILABLE": "نسخه API در دسترس نیست",
+    "LEARN_MORE": "اطلاعات بیشتر"
   },
   "DOWNLOADS_PAGE": {
     "SETUP": {
