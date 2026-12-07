@@ -9,10 +9,11 @@ import { MembershipPosition, sameIssuer } from './membership-sync.config';
  * e-mail or a person id). It is the re-read Ever Platform asks for after the feed answered `410 resync_required`, and
  * answers `404 module_disabled` while Ever Platform sends no membership events.
  *
- * The pinned SDK (`1.0.0-rc.8`) has no method for this route yet, so its operation is added to the SDK's own
- * operation table, as the published contract describes it, the first time it is needed: the call then goes through
- * the SDK client like every other one (the installation's token, its timeouts, redirect refusal and problem
- * documents). A later SDK that ships the operation keeps its own entry.
+ * SDK releases before `1.0.0-rc.9` have no operation for this route, so it is added to the SDK's own operation
+ * table, as the published contract describes it, the first time it is needed: the call then goes through the SDK
+ * client like every other one (the installation's token, its timeouts, redirect refusal and problem documents). An
+ * SDK that ships the operation keeps its own entry: `1.0.0-rc.9`, which this plugin pins, does (with
+ * `instances.tenantLinks.memberships`), so the entry here is only a fallback until this file moves to that method.
  */
 export const LINK_MEMBERSHIPS_OPERATION = 'instanceListLinkMemberships';
 

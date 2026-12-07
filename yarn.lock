@@ -4629,23 +4629,23 @@
     "@eslint/core" "^1.2.1"
     levn "^0.4.1"
 
-"@ever-co/connect-contracts@1.0.0-rc.8":
-  version "1.0.0-rc.8"
-  resolved "https://registry.yarnpkg.com/@ever-co/connect-contracts/-/connect-contracts-1.0.0-rc.8.tgz#64dac6283adbc09b2ff96c2b3e5b96462d4ecae0"
-  integrity sha512-WmBcFC0mRxKWcTAWeb0YVFPAwovxnxf/FyUib0UDJgu+EdDIj5eVYSRQ6iwCO1FojRcA3Pnc8ZkG++R3ju0A4w==
+"@ever-co/connect-contracts@1.0.0-rc.9":
+  version "1.0.0-rc.9"
+  resolved "https://registry.yarnpkg.com/@ever-co/connect-contracts/-/connect-contracts-1.0.0-rc.9.tgz#bd0af59355838b6622d9278edbee4874360f5d5e"
+  integrity sha512-CW5AD/XGLnppxua83FhSO4OkrIQOS8m8AgvwGXP3aoWCdu+q+9HDpnJztWTEfGDxt5MMu2yaXc3NB2RXHg/qzQ==
 
-"@ever-co/connect-sdk@1.0.0-rc.8":
-  version "1.0.0-rc.8"
-  resolved "https://registry.yarnpkg.com/@ever-co/connect-sdk/-/connect-sdk-1.0.0-rc.8.tgz#b6c95510e3eace5f0f8a5d6ce9455d91284163cf"
-  integrity sha512-vbJy0CpKJNGxkwyZh+OVFw18otpA03wMRJU31HCcqSg5s4hTbOvCKfYWoN4vu/Qk03QdLSs+PQoxmWnzGwjAEw==
+"@ever-co/connect-sdk@1.0.0-rc.9":
+  version "1.0.0-rc.9"
+  resolved "https://registry.yarnpkg.com/@ever-co/connect-sdk/-/connect-sdk-1.0.0-rc.9.tgz#ca093947ab7bccd8a1f1a4413293728e092bfd5c"
+  integrity sha512-6PxmR2HiYWWXnde1gPiPRG4MsGblnCieOquGbvamOzs3XIyujgcpBmwV8+gMaHcn+vWHDRrdi9Mtq6JBxeeK1Q==
   dependencies:
-    "@ever-co/connect-contracts" "1.0.0-rc.8"
+    "@ever-co/connect-contracts" "1.0.0-rc.9"
     ajv "8.20.0"
 
-"@ever-co/connect-tools@1.0.0-rc.8":
-  version "1.0.0-rc.8"
-  resolved "https://registry.yarnpkg.com/@ever-co/connect-tools/-/connect-tools-1.0.0-rc.8.tgz#d7233e6ec60353ab97eb52cfe300dce7c37fc1d3"
-  integrity sha512-njqMIHzHP5GbdlfVQ/YynohGJISORIidzFEG/AazawHEyQ678wF6CXhBG3PFKVlQy6bYBIxUwHeW54oz1ZFbIA==
+"@ever-co/connect-tools@1.0.0-rc.9":
+  version "1.0.0-rc.9"
+  resolved "https://registry.yarnpkg.com/@ever-co/connect-tools/-/connect-tools-1.0.0-rc.9.tgz#851f74f5436ac193915e9cf18d9e50e22ba7146b"
+  integrity sha512-T9x4W5GT2qf+F2beXP5avkbhRciuFc35vAQg8ZWYJdAPFEycRCH/o8K+MfYjb8ANhExwPSW2Mhid3v6jOa3gWA==
   dependencies:
     ajv "8.20.0"
     ajv-formats "3.0.1"
