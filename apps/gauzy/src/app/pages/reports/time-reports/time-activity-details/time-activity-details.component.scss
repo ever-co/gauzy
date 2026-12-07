@@ -911,12 +911,44 @@ $agenda-columns: 4.5rem minmax(0, 1fr) 4.5rem 5.5rem;
 }
 
 // Scoped under the footer so it outranks the theme's own button size rules.
+// It reads like the links beside it: no border, no fill, not even on hover.
 .details-footer [nbButton].pdf-button {
 	flex: 0 0 auto;
+	gap: 0.375rem;
+	padding: 0;
+	border-color: transparent;
+	background-color: transparent;
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 1rem;
 	text-transform: none;
+	color: var(--gauzy-text-color-2);
 
 	nb-icon {
-		margin-inline-end: 0.25rem;
+		width: 14px;
+		height: 14px;
+		margin: 0;
+		font-size: 14px;
+	}
+
+	&:hover,
+	&:focus,
+	&:active {
+		border-color: transparent;
+		background-color: transparent;
+		color: var(--color-primary-default);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: 2px;
+	}
+
+	&[disabled] {
+		border-color: transparent;
+		background-color: transparent;
+		color: var(--gauzy-text-color-2);
+		opacity: 0.5;
 	}
 }
 
