@@ -18,6 +18,7 @@ export const ERROR_USAGE_CHECK_MS = 60_000;
  * Nothing is written while no tenant uses the console: whether one does is read at boot and once a minute, and the
  * sink takes no server error until one does. Occurrences that wait while the last read said none does (failed runs the
  * worker's half handed in on its own read) have it read again at once; when none does, they are dropped unwritten.
+ * While that read fails they wait in the bounded buffer: only a read that answers off drops them.
  *
  * Every five seconds the buffer is taken out and written, in a MikroORM request context of its own under
  * DB_ORM=mikro-orm. A write that fails is logged by the pass and its occurrences are not tried again; the next ones
@@ -53,6 +54,10 @@ export class AdminErrorFlush implements OnApplicationBootstrap, OnModuleDestroy 
 		const inUse = await this.readUsageWhenDue();
 		this.sink.takeHttpErrors(inUse);
 		if (this.sink.size() === 0) {
+			return;
+		}
+		const offUnconfirmed = !inUse && this.usage.lastReadFailed();
+		if (offUnconfirmed) {
 			return;
 		}
 		const drafts = this.sink.drain();

@@ -55,7 +55,9 @@ function draftOf(occurrence: IHttpErrorOccurrence): IAdminErrorOccurrenceDraft {
 class UsageReads {
 	on = false;
 	reads = 0;
+	readsFail = false;
 	private answer = false;
+	private failing = false;
 
 	answerFromNowOn(on: boolean): void {
 		this.answer = on;
@@ -65,9 +67,17 @@ class UsageReads {
 		return this.on;
 	}
 
+	lastReadFailed(): boolean {
+		return this.failing;
+	}
+
+	/** A failed read keeps the last answer, as the usage reader does. */
 	async refresh(): Promise<boolean> {
 		this.reads += 1;
-		this.on = this.answer;
+		this.failing = this.readsFail;
+		if (!this.readsFail) {
+			this.on = this.answer;
+		}
 		return this.on;
 	}
 }
@@ -173,6 +183,23 @@ describe('AdminErrorFlush', () => {
 		await flush.flush();
 
 		expect(usage.reads).toBe(2);
+		expect(writes.batches).toEqual([[failure]]);
+	});
+
+	it('keeps the failures that wait while the read fails, and writes them once a read says a tenant uses the console', async () => {
+		usage.readsFail = true;
+		const flush = flushOf();
+		await flush.flush();
+		const failure = draftOf(serverError());
+
+		sink.take(() => failure);
+		await flush.flush();
+		const keptWhileFailing = sink.size();
+		usage.readsFail = false;
+		usage.answerFromNowOn(true);
+		await flush.flush();
+
+		expect(keptWhileFailing).toBe(1);
 		expect(writes.batches).toEqual([[failure]]);
 	});
 
