@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { lockMigrations, MigrationDialect, migrationDialect, quoteIdentifierFor } from '@gauzy/core';
+import {
+	lockMigrations,
+	MigrationDialect,
+	migrationDialect,
+	quoteIdentifierFor,
+	readDatabaseScopedMysqlLockName
+} from '@gauzy/core';
 import { INVENTORY_VALUATION_FEATURE_ROW } from '../../inventory-valuation.features';
 import { INVENTORY_VALUATION_MIGRATION_LOCK } from '../migration-lock';
 
@@ -100,16 +106,15 @@ async function seedFeature(queryRunner: QueryRunner, dialect: MigrationDialect):
  * run its check and its inserts one after the other. The lock is session-level and released in `finally`.
  */
 async function withMysqlNamedLock(queryRunner: QueryRunner, work: () => Promise<void>): Promise<void> {
-	const [row] = await queryRunner.query(`SELECT GET_LOCK(?, 120) AS \`acquired\``, [
-		INVENTORY_VALUATION_MIGRATION_LOCK
-	]);
+	const lockName = await readDatabaseScopedMysqlLockName(queryRunner, INVENTORY_VALUATION_MIGRATION_LOCK);
+	const [row] = await queryRunner.query(`SELECT GET_LOCK(?, 120) AS \`acquired\``, [lockName]);
 	if (Number(row?.acquired) !== 1) {
-		throw new Error(`Could not acquire the MySQL migration lock ${INVENTORY_VALUATION_MIGRATION_LOCK}.`);
+		throw new Error(`Could not acquire the MySQL migration lock ${lockName}.`);
 	}
 	try {
 		await work();
 	} finally {
-		await queryRunner.query(`SELECT RELEASE_LOCK(?)`, [INVENTORY_VALUATION_MIGRATION_LOCK]);
+		await queryRunner.query(`SELECT RELEASE_LOCK(?)`, [lockName]);
 	}
 }
 
