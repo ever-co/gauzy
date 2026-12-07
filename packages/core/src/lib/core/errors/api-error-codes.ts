@@ -50,6 +50,12 @@ export const ApiErrorCode = {
 	VALIDATION_URI_TOO_LONG: 'VALIDATION_URI_TOO_LONG',
 	/** A path segment that is meant to be an identifier is not one. */
 	VALIDATION_INVALID_PATH_ID: 'VALIDATION_INVALID_PATH_ID',
+	/**
+	 * A key of the body or the query is named `toString`, `valueOf`, `hasOwnProperty`, `constructor`, `prototype` or
+	 * `__proto__`, which the API cannot keep. `details.key` names it, `details.path` says where it sits, and
+	 * `details.location` is `body` or `query`.
+	 */
+	VALIDATION_RESERVED_KEY: 'VALIDATION_RESERVED_KEY',
 
 	/* ------------------------------------------------------------------ *
 	 * Query protocol — the request is well-formed but asks for something the resource does not allow

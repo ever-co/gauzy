@@ -1,0 +1,182 @@
+import { Body, Controller, HttpCode, INestApplication, Post } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import * as request from 'supertest';
+import { ApiExceptionFilter, DatabaseErrorFilter } from '../core/errors';
+import { installBodyParsers } from './body-parsers';
+import { RESERVED_KEY_CHECK_EXEMPT_ROUTES, refuseReservedDataKeys } from './reserved-data-keys.middleware';
+
+/** One path of each route the check leaves alone, as a sender reaches it. */
+const EXEMPT_PATHS = [
+	'/api/billing/webhook',
+	'/api/public/invoice-payments/4b1d7c1e-2f7a-4c55-9a3e-0d6f1c2b3a4d/notifications',
+	'/api/integration/acme-tracker/webhook',
+	'/api/integration/acme-tracker/webhook/4b1d7c1e',
+	'/api/integration/acme-tracker/webhooks/4b1d7c1e',
+	'/api/integration/acme-tracker/installed',
+	'/api/integration/acme-tracker/uninstalled',
+	'/api/integration/acme-tracker/issue-created',
+	'/api/integration/acme-tracker/issue-updated',
+	'/api/integration/acme-tracker/issue-deleted',
+	'/api/chat/hooks/acme_token',
+	'/api/plugins/docs/inbound-email',
+	'/api/inbox/inbound/acme-mail/4b1d7c1e',
+	'/api/inbox/inbound/acme-mail/4b1d7c1e/mime',
+	'/api/offline-sync/batches'
+];
+
+/** Paths next to an exempt route that a signed-in client calls, which stay checked. */
+const NEAR_PATHS = [
+	'/api/integration/acme-tracker/4b1d7c1e/webhook',
+	'/api/public/invoice-payments/invoice/1/acme/checkout'
+];
+
+/** Answers what the route was handed, the way a route reads a body. */
+@Controller()
+class EchoController {
+	@Post(['/api/notes', ...EXEMPT_PATHS, ...NEAR_PATHS])
+	@HttpCode(200)
+	echo(@Body() body: unknown): { body: unknown } {
+		return { body };
+	}
+
+	@Post('/graphql')
+	@HttpCode(200)
+	graphql(@Body() body: unknown): { data: unknown } {
+		return { data: body };
+	}
+}
+
+/**
+ * The step in front of every route that refuses a key the API cannot keep. A real application, with the body parsers
+ * and the two error filters mounted as bootstrap mounts them, so the refusal is asserted in the error envelope every
+ * client reads.
+ */
+describe('refuseReservedDataKeys', () => {
+	let app: INestApplication;
+
+	beforeAll(async () => {
+		const moduleRef = await Test.createTestingModule({ controllers: [EchoController] }).compile();
+		app = moduleRef.createNestApplication({ logger: false });
+		installBodyParsers(app, { graphqlPath: '/graphql', env: {} });
+		app.use(refuseReservedDataKeys());
+		app.useGlobalFilters(new DatabaseErrorFilter(app.getHttpAdapter()));
+		app.useGlobalFilters(new ApiExceptionFilter(app.getHttpAdapter()));
+		await app.init();
+	});
+
+	afterAll(() => app?.close());
+
+	/** Sends the JSON text exactly as written, so a `__proto__` key reaches the API as a key. */
+	const postJson = (path: string, json: string) =>
+		request(app.getHttpServer()).post(path).set('Content-Type', 'application/json').send(json);
+
+	it('refuses a free-form object holding toString with a 400 that names the key', async () => {
+		const response = await postJson('/api/notes', '{ "name": "Acme", "metadata": { "toString": "x" } }').expect(
+			400
+		);
+
+		expect(response.body).toMatchObject({
+			statusCode: 400,
+			error: 'Bad Request',
+			code: 'VALIDATION_RESERVED_KEY',
+			details: { key: 'toString', path: 'metadata.toString', location: 'body' },
+			path: '/api/notes'
+		});
+		expect(response.body.message).toContain('"toString"');
+		expect(response.body.message).toContain('metadata.toString');
+	});
+
+	it.each(['toString', 'valueOf', 'hasOwnProperty', 'constructor', 'prototype', '__proto__'])(
+		'refuses the key %s sent in a list of the body',
+		async (key) => {
+			const response = await postJson(
+				'/api/notes',
+				`{ "lines": [{ "sku": "A-1", "options": { "${key}": 1 } }] }`
+			).expect(400);
+
+			expect(response.body.code).toBe('VALIDATION_RESERVED_KEY');
+			expect(response.body.details).toEqual({ key, path: `lines[0].options.${key}`, location: 'body' });
+		}
+	);
+
+	it('refuses a __proto__ key sent at the top of a raw JSON text', async () => {
+		const response = await postJson('/api/notes', '{ "__proto__": { "isAdmin": true } }').expect(400);
+
+		expect(response.body.details).toEqual({ key: '__proto__', path: '__proto__', location: 'body' });
+	});
+
+	it('refuses the key in a form body too', async () => {
+		const response = await request(app.getHttpServer())
+			.post('/api/notes')
+			.type('form')
+			.send('name=Acme&metadata[valueOf]=2')
+			.expect(400);
+
+		expect(response.body.details).toEqual({ key: 'valueOf', path: 'metadata.valueOf', location: 'body' });
+	});
+
+	it('passes an ordinary body to the route unchanged', async () => {
+		const body = {
+			name: 'Marie',
+			email: 'marie@example.com',
+			tags: ['toString', 'constructor'],
+			metadata: { color: '#fff', rows: [{ sku: 'A-1', qty: 2 }], toStringValue: 'kept' }
+		};
+
+		const response = await request(app.getHttpServer()).post('/api/notes').send(body).expect(200);
+
+		expect(response.body).toEqual({ body });
+	});
+
+	it('refuses a GraphQL request holding the key in its variables', async () => {
+		const response = await request(app.getHttpServer())
+			.post('/graphql')
+			.send({
+				query: 'mutation Save($input: NoteInput!) { saveNote(input: $input) { id } }',
+				variables: { input: { metadata: JSON.parse('{ "hasOwnProperty": true }') } }
+			})
+			.expect(400);
+
+		expect(response.body).toMatchObject({
+			statusCode: 400,
+			code: 'VALIDATION_RESERVED_KEY',
+			details: { key: 'hasOwnProperty', path: 'variables.input.metadata.hasOwnProperty', location: 'body' }
+		});
+	});
+
+	it('passes an ordinary GraphQL request unchanged', async () => {
+		const body = { query: 'query Note($id: ID!) { note(id: $id) { id } }', variables: { id: '4b1d7c1e' } };
+
+		const response = await request(app.getHttpServer()).post('/graphql').send(body).expect(200);
+
+		expect(response.body).toEqual({ data: body });
+	});
+
+	it.each(EXEMPT_PATHS)('leaves %s, whose sender cannot rename a key, receiving the body as sent', async (path) => {
+		const sent =
+			'{ "toString": "a", "data": { "constructor": { "prototype": 1 }, "__proto__": { "valueOf": 2 } } }';
+
+		const response = await postJson(path, sent).expect(200);
+
+		expect(response.body).toEqual({ body: JSON.parse(sent) });
+	});
+
+	it('leaves an exempt route alone whatever the case of its path', async () => {
+		await postJson('/API/Billing/Webhook', '{ "constructor": 1 }').expect(200);
+	});
+
+	it.each(NEAR_PATHS)('still checks %s, next to an exempt route', async (path) => {
+		const response = await postJson(path, '{ "constructor": 1 }').expect(400);
+
+		expect(response.body.code).toBe('VALIDATION_RESERVED_KEY');
+	});
+
+	it('has a path above for every exempt route', () => {
+		const exemptRoutesReached = RESERVED_KEY_CHECK_EXEMPT_ROUTES.filter((route) => {
+			const pattern = new RegExp(`^${route.replace(/\*/g, '[^/]+')}(/|$)`);
+			return EXEMPT_PATHS.some((path) => pattern.test(path));
+		});
+
+		expect(exemptRoutesReached).toEqual(RESERVED_KEY_CHECK_EXEMPT_ROUTES);
+	});
+});
