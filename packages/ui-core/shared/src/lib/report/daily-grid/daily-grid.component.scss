@@ -92,6 +92,11 @@
   }
 }
 
+// The whole row opens its details, so it points like a link.
+:host(.has-details) .table-row {
+  cursor: pointer;
+}
+
 // The eye shows only on the row under the pointer, or when the keyboard
 // reaches it; on touch screens, which cannot hover, it always shows.
 @media (hover: hover) {

@@ -34,6 +34,9 @@ import { BaseSelectorFilterComponent, TimeZoneService } from '../../timesheet/ga
 import { buildReportExportFileName, ReportExportFormatEnum, ReportExportService } from '../export';
 import { buildDailyReportExportTable, DAILY_REPORT_EXPORT_NAME } from './daily-report-export';
 
+/** What inside a row has a click of its own, which the row leaves to it. */
+const DAILY_GRID_ROW_CONTROLS = 'a, button, input, select, textarea, [role="button"], ngx-avatar, ngx-contact-links';
+
 /** A time entry of the grid, with the request its rows answer: what a page needs to open the entry's details. */
 export interface IDailyGridEntryEvent {
 	/** The entry's day, `YYYY-MM-DD` in the zone the report was read in. */
@@ -286,6 +289,30 @@ export class DailyGridComponent extends BaseSelectorFilterComponent implements O
 			rangeEnd: day(this.request?.endDate),
 			logs: this.dailyLogs
 		});
+	}
+
+	/**
+	 * A click anywhere on a row opens its details too, as the eye button does; the row's own links and buttons (its
+	 * employee, client, project and to-do, the button itself) keep their click, and so does selecting the row's text.
+	 */
+	openFromRow(
+		event: MouseEvent,
+		date: string,
+		employee: IEmployee | null,
+		project: IOrganizationProject | null,
+		entry: IReportDayTaskRow
+	): void {
+		if (!this.showDetails) {
+			return;
+		}
+		const target = event.target as HTMLElement | null;
+		if (target?.closest?.(DAILY_GRID_ROW_CONTROLS)) {
+			return;
+		}
+		if (window.getSelection?.()?.toString()) {
+			return;
+		}
+		this.open(date, employee, project, entry);
 	}
 
 	public getStatus(value: number) {
