@@ -12,7 +12,8 @@ export type ReservedDataKeyLocation = 'body' | 'query';
  * - Deliveries a third party signs and sends as it likes, which their routes read as they came and never pass through
  *   the validation pipe: a sender cannot rename a key, so a refusal would only make it retry and then stop delivering.
  *   These are the billing provider's events, a payment connector's notifications, every integration's webhook and
- *   lifecycle events, the chat's incoming webhooks, and the mail deliveries of documents and of the inbox.
+ *   lifecycle events, the chat's incoming webhooks, and the mail deliveries of documents and of the inbox. Under
+ *   `webhooks`, only the receiver of one integration is a delivery: the same name holds signed-in subscription routes.
  * - The offline upload, which keeps each payload as the device sent it and refuses `constructor`, `prototype` and
  *   `__proto__` in one with its own message, naming the operation.
  */
@@ -20,7 +21,7 @@ export const RESERVED_KEY_CHECK_EXEMPT_ROUTES: readonly string[] = [
 	'/api/billing/webhook',
 	'/api/public/invoice-payments/*/notifications',
 	'/api/integration/*/webhook',
-	'/api/integration/*/webhooks',
+	'/api/integration/ever-works/webhooks',
 	'/api/integration/*/installed',
 	'/api/integration/*/uninstalled',
 	'/api/integration/*/issue-created',

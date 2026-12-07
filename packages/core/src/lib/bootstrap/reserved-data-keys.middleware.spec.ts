@@ -17,7 +17,7 @@ const EXEMPT_PATHS = [
 	'/api/public/invoice-payments/4b1d7c1e-2f7a-4c55-9a3e-0d6f1c2b3a4d/notifications',
 	'/api/integration/acme-tracker/webhook',
 	'/api/integration/acme-tracker/webhook/4b1d7c1e',
-	'/api/integration/acme-tracker/webhooks/4b1d7c1e',
+	'/api/integration/ever-works/webhooks/4b1d7c1e',
 	'/api/integration/acme-tracker/installed',
 	'/api/integration/acme-tracker/uninstalled',
 	'/api/integration/acme-tracker/issue-created',
@@ -33,7 +33,9 @@ const EXEMPT_PATHS = [
 /** Paths next to an exempt route that a signed-in client calls, which stay checked. */
 const NEAR_PATHS = [
 	'/api/integration/acme-tracker/4b1d7c1e/webhook',
-	'/api/public/invoice-payments/invoice/1/acme/checkout'
+	'/api/public/invoice-payments/invoice/1/acme/checkout',
+	'/api/integration/acme-automation/webhooks',
+	'/api/integration/acme-automation/webhooks/4b1d7c1e'
 ];
 
 /** Answers what the route was handed, the way a route reads a body. */
