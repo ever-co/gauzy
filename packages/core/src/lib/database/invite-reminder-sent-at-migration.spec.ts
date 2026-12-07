@@ -5,8 +5,8 @@ import { DataSource } from 'typeorm';
 import { AddInviteReminderSentAt1791000094210 } from './migrations/1791000094210-AddInviteReminderSentAt';
 
 /**
- * `invite.reminderSentAt`, run for real on SQLite: it arrives nullable with no default, so no invitation sent before
- * reads as reminded, and it can be dropped and added again.
+ * `invite.reminderSentAt` and `invite.reminderClaimedAt`, run for real on SQLite: they arrive nullable with no default,
+ * so no invitation sent before reads as reminded or claimed, and they can be dropped and added again.
  */
 const EXISTING = 'a0000000-0000-4000-8000-000000000001';
 
@@ -41,14 +41,14 @@ describe('invite.reminderSentAt migration on SQLite', () => {
 		}
 	};
 
-	const column = async () => {
+	const column = async (name = 'reminderSentAt') => {
 		const columns = (await dataSource.query('PRAGMA table_info(invite)')) as Array<{
 			name: string;
 			notnull: number;
 			dflt_value: string | null;
 			type: string;
 		}>;
-		return columns.find((it) => it.name === 'reminderSentAt');
+		return columns.find((it) => it.name === name);
 	};
 
 	it('adds the column nullable with no default, and an invitation sent before has no reminder', async () => {
@@ -59,6 +59,16 @@ describe('invite.reminderSentAt migration on SQLite', () => {
 			EXISTING
 		]);
 		expect(row.value).toBeNull();
+	});
+
+	it('adds the claim of a reminder nullable with no default, and drops it with the rest', async () => {
+		await run('up');
+
+		expect(await column('reminderClaimedAt')).toMatchObject({ type: 'datetime', notnull: 0, dflt_value: null });
+
+		await run('down');
+		expect(await column('reminderClaimedAt')).toBeUndefined();
+		expect(await column()).toBeUndefined();
 	});
 
 	it('is harmless when run twice', async () => {

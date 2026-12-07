@@ -29,6 +29,10 @@ function meets(value: unknown, condition: unknown): boolean {
 		if (condition.type === 'moreThan') {
 			return value !== null && new Date(value as Date) > condition.value;
 		}
+		if (condition.type === 'or') {
+			const options = condition.value as unknown as FindOperator<unknown>[];
+			return options.some((option) => meets(value, option));
+		}
 		throw new Error(`Unexpected operator ${condition.type}`);
 	}
 	if (condition instanceof Date) {
@@ -136,6 +140,28 @@ describe('InviteLifecycleService', () => {
 		expect(table.rows[0].reminderSentAt).toBeNull();
 		expect(await lifecycle.remindAtHalfLife(SCOPE, new Date('2026-12-08T11:00:00.000Z'))).toBe(1);
 		expect(emails.inviteEmployee).toHaveBeenCalledTimes(2);
+	});
+
+	it('sends on a later pass a reminder whose server stopped before the email went out', async () => {
+		const table = inviteTable([invitation()]);
+		const emails = mailer();
+		let serverStopped: () => void = () => undefined;
+		const stopping = new Promise<void>((resolve) => {
+			serverStopped = resolve;
+		});
+		emails.inviteEmployee.mockImplementationOnce(() => {
+			serverStopped();
+			return new Promise<undefined>(() => undefined);
+		});
+
+		void server(table, emails).remindAtHalfLife(SCOPE, AFTER_HALF_LIFE);
+		await stopping;
+
+		expect(await server(table, emails).remindAtHalfLife(SCOPE, new Date('2026-12-08T10:05:00.000Z'))).toBe(0);
+		expect(await server(table, emails).remindAtHalfLife(SCOPE, new Date('2026-12-08T11:00:00.000Z'))).toBe(1);
+		expect(emails.inviteEmployee).toHaveBeenCalledTimes(2);
+		expect(table.rows[0].reminderSentAt).toEqual(new Date('2026-12-08T11:00:00.000Z'));
+		expect(table.rows[0].reminderClaimedAt).toBeNull();
 	});
 
 	it('reminds with the invitation email it was sent with: the team one with its code, or the user one', async () => {

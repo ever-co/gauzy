@@ -1,5 +1,5 @@
 import { InviteStatusEnum } from '@gauzy/contracts';
-import { halfLifeOf, isReminderDue, reminderClaimTime } from './invite-reminder';
+import { halfLifeOf, isReminderDue, reminderClaimLapsedBefore, reminderClaimTime } from './invite-reminder';
 
 const DAY = 24 * 3600 * 1000;
 const SENT = new Date('2026-12-01T09:00:00.000Z');
@@ -42,5 +42,11 @@ describe('invitation reminder rules', () => {
 
 	it('claims a reminder to the second', () => {
 		expect(reminderClaimTime(new Date('2026-12-08T09:00:00.987Z'))).toEqual(new Date('2026-12-08T09:00:00.000Z'));
+	});
+
+	it('lets a claim lapse a quarter of an hour after it was taken, before the next hourly pass', () => {
+		expect(reminderClaimLapsedBefore(new Date('2026-12-08T10:00:00.987Z'))).toEqual(
+			new Date('2026-12-08T09:45:00.000Z')
+		);
 	});
 });

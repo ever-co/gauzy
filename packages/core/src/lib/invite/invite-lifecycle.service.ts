@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { IsNull, LessThan, MoreThan } from 'typeorm';
+import { IsNull, LessThan, MoreThan, Or } from 'typeorm';
 import { ConfigService } from '@gauzy/config';
 import { ID, IInvite, IOrganizationTeam, InviteStatusEnum, LanguagesEnum, RolesEnum } from '@gauzy/contracts';
 import { isNotEmpty } from '@gauzy/utils';
 import { EmailService } from '../email-send/email.service';
 import { InviteService } from './invite.service';
-import { isReminderDue, reminderClaimTime } from './invite-reminder';
+import { isReminderDue, reminderClaimLapsedBefore, reminderClaimTime } from './invite-reminder';
 
 /** The invitations of one organization. */
 export interface IInviteScope {
@@ -76,8 +76,9 @@ export class InviteLifecycleService {
 
 	/**
 	 * Sends its reminder to each pending invitation of an organization past the half of its life, once: the reminder
-	 * is claimed on the row before it is sent, so two servers never both send it, and released when the send fails, so
-	 * a later pass tries again.
+	 * is claimed on the row while it is sent, so two servers never both send it, and recorded as sent once the email
+	 * went out. A failed send releases the claim, and a claim left by a server that stopped lapses, so a later pass
+	 * tries again.
 	 *
 	 * @param scope - The organization.
 	 * @param now - The current time.
@@ -109,7 +110,7 @@ export class InviteLifecycleService {
 	}
 
 	/**
-	 * Claims, sends and, on failure, releases the reminder of one invitation.
+	 * Claims and sends the reminder of one invitation, then records it as sent; on failure, releases the claim.
 	 *
 	 * @param invite - A pending invitation past the half of its life.
 	 * @param now - The current time.
@@ -117,9 +118,15 @@ export class InviteLifecycleService {
 	 */
 	private async remind(invite: IInvite, now: Date): Promise<boolean> {
 		const claimedAt = reminderClaimTime(now);
+		const isUnclaimed = Or(IsNull(), LessThan(reminderClaimLapsedBefore(now)));
 		const claim = await this.inviteService.typeOrmInviteRepository.update(
-			{ id: invite.id, reminderSentAt: IsNull(), status: InviteStatusEnum.INVITED },
-			{ reminderSentAt: claimedAt }
+			{
+				id: invite.id,
+				reminderSentAt: IsNull(),
+				reminderClaimedAt: isUnclaimed,
+				status: InviteStatusEnum.INVITED
+			},
+			{ reminderClaimedAt: claimedAt }
 		);
 		if (claim.affected !== 1) {
 			return false;
@@ -127,15 +134,20 @@ export class InviteLifecycleService {
 
 		try {
 			await this.sendReminder(invite);
-			return true;
 		} catch (error) {
 			this.logger.warn(`The reminder of invitation ${invite.id} could not be sent: ${error?.message}`);
 			await this.inviteService.typeOrmInviteRepository.update(
-				{ id: invite.id, reminderSentAt: claimedAt },
-				{ reminderSentAt: null }
+				{ id: invite.id, reminderClaimedAt: claimedAt },
+				{ reminderClaimedAt: null }
 			);
 			return false;
 		}
+
+		await this.inviteService.typeOrmInviteRepository.update(
+			{ id: invite.id },
+			{ reminderSentAt: claimedAt, reminderClaimedAt: null }
+		);
+		return true;
 	}
 
 	/**

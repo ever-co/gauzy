@@ -118,6 +118,15 @@ export class Invite extends TenantOrganizationBaseEntity implements IInvite {
 	reminderSentAt?: Date;
 
 	/**
+	 * When a server claimed the reminder it is sending, so that no other server sends it too. Null once the reminder is
+	 * recorded as sent or its send failed; a claim older than the lease was left by a server that stopped, and a later
+	 * pass takes it over.
+	 */
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ nullable: true })
+	reminderClaimedAt?: Date;
+
+	/**
 	 * Additional Virtual Columns
 	 */
 	@VirtualMultiOrmColumn()

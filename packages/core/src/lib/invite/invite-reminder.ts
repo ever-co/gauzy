@@ -54,3 +54,19 @@ export function reminderClaimTime(now: Date): Date {
 	const seconds = Math.floor(now.getTime() / 1000);
 	return new Date(seconds * 1000);
 }
+
+/**
+ * How long a server holds the claim on a reminder it is sending. A claim older than this was left by a server that
+ * stopped before the email went out; the pass runs hourly, so the next pass takes it over and sends the reminder.
+ */
+export const REMINDER_CLAIM_LEASE_MS = 15 * 60_000;
+
+/**
+ * The time before which a claim on a reminder has lapsed.
+ *
+ * @param now - The current time.
+ */
+export function reminderClaimLapsedBefore(now: Date): Date {
+	const claimedAt = reminderClaimTime(now);
+	return new Date(claimedAt.getTime() - REMINDER_CLAIM_LEASE_MS);
+}
