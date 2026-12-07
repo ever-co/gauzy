@@ -137,7 +137,8 @@ export const MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS = 120;
  * `work` ends, failed or not. A lock not obtained within the timeout refuses the migration. Elsewhere `work` runs
  * at once: PostgreSQL serializes through `lockMigrations`, and SQLite has one writer.
  *
- * @param name The lock's name, at most 64 characters, for example `gauzy-procurement:migrations`.
+ * @param name The lock's name, at most 64 characters. Named locks are server-wide: a migration set takes its lock
+ * through {@link withDatabaseScopedMysqlLock}, so two databases on one server do not wait for each other.
  */
 export async function withMysqlNamedLock<T>(
 	queryRunner: QueryRunner,
