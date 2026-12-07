@@ -25,8 +25,12 @@
 				"DELETE /v1/instances/me/oidc-client": "not called: this release never deletes its sign-in client; disabling ever_id_login switches the client off on Ever Platform, as the contract allows"
 			}
 		},
+		"19": {
+			"cadence": "on action (a link or an unlink); once for the links that existed before, by the worker once the sign-in client is ready (the linked tenants only, 200 a read); a report that did not reach Ever Platform, or a link just made that was answered 422 subject_unknown, is sent again 30 s later, the wait doubling up to a day, then given up; any other refusal is final (403 drops it: Sign in with Ever ID is off on Ever Platform); a link whose report ended on 422 subject_unknown (at once for a link that existed before) is reported again when its user next signs in with Ever ID"
+		},
 		"20": {
-			"payload": "job_id, result (deleted, anonymised, retained_legal, no_account, forwarded_to_controller, exported or failed), and only what that answer needs: detail.reason_code (a machine token, for failed), legal_basis (for retained_legal) or export_url (for exported: the https address of this installation's own export of the person's data, which Ever Platform stores for the person and never fetches)"
+			"payload": "job_id, result (deleted, anonymised, retained_legal, no_account, forwarded_to_controller, exported or failed), and only what that answer needs: detail.reason_code (a machine token, for failed), legal_basis (for retained_legal) or export_url (for exported: the https address of this installation's own export of the person's data, which Ever Platform stores for the person and never fetches)",
+			"cadence": "once per request; an answer Ever Platform did not receive is kept and sent again by the API process holding the connection's lease, 30 s later, the wait doubling up to a day, until it is taken or refused"
 		},
 		"27": {
 			"not_made": "made only with EVER_CONNECT_USAGE_REPORTING_ENABLED=true (off by default, see above)"
