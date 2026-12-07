@@ -162,6 +162,33 @@ describe('findReservedQueryKey', () => {
 		});
 	});
 
+	it('finds a name split by brackets sent encoded, as the parser reads them', () => {
+		expect(findReservedQueryKey('filter%5Ba=b%5D%5BvalueOf%5D=1')).toEqual({
+			key: 'valueOf',
+			path: 'filter[a=b][valueOf]'
+		});
+	});
+
+	it('splits a name into the text before the first bracket and each balanced bracket group, as the parser does', () => {
+		expect(findReservedQueryKey('note[constructor]=1')).toEqual({ key: 'constructor', path: 'note[constructor]' });
+		expect(findReservedQueryKey('a[b]x[toString]=1')).toEqual({ key: 'toString', path: 'a[b]x[toString]' });
+		expect(findReservedQueryKey('note]constructor=1')).toBeNull();
+		expect(findReservedQueryKey('a[toString=1')).toBeNull();
+		expect(findReservedQueryKey('a[b[toString]]=1')).toBeNull();
+	});
+
+	it('leaves a key past the five groups the query parser reads, which it keeps whole as one literal key', () => {
+		expect(findReservedQueryKey('a[1][2][3][4][toString]=1')?.key).toBe('toString');
+		expect(findReservedQueryKey('a[1][2][3][4][5][toString]=1')).toBeNull();
+	});
+
+	it('reads only the first 1000 parameters, as the parser does', () => {
+		const ordinary = Array.from({ length: 1_000 }, (_, position) => `p${position}=1`).join('&');
+
+		expect(findReservedQueryKey(`${ordinary}&constructor=1`)).toBeNull();
+		expect(findReservedQueryKey(`constructor=1&${ordinary}`)?.key).toBe('constructor');
+	});
+
 	it('passes an ordinary query, values and dotted names included', () => {
 		const query =
 			'where[organizationId]=4b1d7c1e&relations[0]=tags&order[createdAt]=DESC&search=toString&tags[]=constructor&a.toString=1&bad=%E0%A4%A';

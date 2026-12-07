@@ -181,8 +181,14 @@ export function findReservedDataKey(body: unknown): ReservedDataKey | null {
 	return { key: found.reservedKey, path };
 }
 
-/** A query text read as the query parser reads it: `+` is a space, and text that does not decode stays as sent. */
-function decodeQueryText(text: string): string {
+/** The query parser reads at most this many parameters and ignores the rest. */
+const PARAMETER_LIMIT = 1000;
+
+/** How many bracket groups of a query parameter's name the query parser reads as keys (its default depth). */
+const QUERY_KEY_DEPTH = 5;
+
+/** A name read as the parser reads it: `+` is a space, and text that does not decode stays as sent. */
+function decodeParameterText(text: string): string {
 	const spaced = text.replace(/\+/g, ' ');
 	try {
 		return decodeURIComponent(spaced);
@@ -191,7 +197,13 @@ function decodeQueryText(text: string): string {
 	}
 }
 
-/** Where the name of a parameter ends; as for the query parser, `a[b=c]=d` is named `a[b=c]`. */
+/** Brackets sent encoded are brackets to the parser, before it looks for where a name ends. */
+function withPlainBrackets(text: string): string {
+	const opened = text.replace(/%5B/gi, '[');
+	return opened.replace(/%5D/gi, ']');
+}
+
+/** Where the name of a parameter ends; as for the parser, `a[b=c]=d` is named `a[b=c]`. */
 function nameEndOf(parameter: string): number {
 	const bracketEquals = parameter.indexOf(']=');
 	if (bracketEquals !== -1) {
@@ -204,25 +216,71 @@ function nameEndOf(parameter: string): number {
 	return parameter.length;
 }
 
-/** The keys a parameter name nests under: `filter[metadata][toString]` is filter, metadata and toString. */
-function keysOfParameterName(name: string): string[] {
-	return name.split(/[[\]]/).filter((key) => key !== '');
+/** Where the bracket group opened at `open` closes, counting the groups nested in it, or -1 when it never does. */
+function closingBracketOf(name: string, open: number): number {
+	let level = 0;
+	for (let position = open; position < name.length; position++) {
+		const character = name[position];
+		if (character === '[') {
+			level++;
+		}
+		if (character === ']') {
+			level--;
+		}
+		if (level === 0) {
+			return position;
+		}
+	}
+	return -1;
 }
 
 /**
- * The first reserved key of a raw query string, in the name of any of its parameters. The raw text is read because the
- * query parser drops a `__proto__` key without a word, before anything else could read it.
- *
- * @param rawQuery The query string as sent, without its `?`.
- * @returns The key, with the parameter's name as its path (`metadata[toString]`), or `null` when the query holds none.
+ * The keys the parser makes of a parameter name: the text before the first `[`, then the content of each balanced
+ * `[...]` group, up to `depth` groups. A group that never closes, and whatever follows the last group read, become one
+ * literal key that starts with `[`, so never a reserved name, and are not listed.
  */
-export function findReservedQueryKey(rawQuery: string): ReservedDataKey | null {
-	for (const parameter of rawQuery.split('&')) {
-		const name = decodeQueryText(parameter.slice(0, nameEndOf(parameter)));
-		const key = keysOfParameterName(name).find(isReservedDataKey);
+function keysOfParameterName(name: string, depth: number): string[] {
+	const firstOpen = name.indexOf('[');
+	if (firstOpen === -1) {
+		return [name];
+	}
+	const keys = [name.slice(0, firstOpen)];
+	let open = firstOpen;
+	while (open !== -1 && keys.length <= depth) {
+		const close = closingBracketOf(name, open);
+		if (close === -1) {
+			return keys;
+		}
+		keys.push(name.slice(open + 1, close));
+		open = name.indexOf('[', close + 1);
+	}
+	return keys;
+}
+
+/** The first reserved key the parser would make of the names of these parameters, with the name as its path. */
+function findReservedParameterKey(rawParameters: string, depth: number): ReservedDataKey | null {
+	const plain = withPlainBrackets(rawParameters);
+	const parameters = plain.split('&', PARAMETER_LIMIT);
+	for (const parameter of parameters) {
+		const nameEnd = nameEndOf(parameter);
+		const name = decodeParameterText(parameter.slice(0, nameEnd));
+		const keys = keysOfParameterName(name, depth);
+		const key = keys.find(isReservedDataKey);
 		if (key !== undefined) {
 			return { key, path: shownPath(name) };
 		}
 	}
 	return null;
+}
+
+/**
+ * The first reserved key of a raw query string, in the name of any of its parameters. The raw text is read because the
+ * query parser drops a `__proto__` key without a word, before anything else could read it. Names are split as the
+ * parser splits them, so a name such as `note]constructor` stays one key and is not refused.
+ *
+ * @param rawQuery The query string as sent, without its `?`.
+ * @returns The key, with the parameter's name as its path (`metadata[toString]`), or `null` when the query holds none.
+ */
+export function findReservedQueryKey(rawQuery: string): ReservedDataKey | null {
+	return findReservedParameterKey(rawQuery, QUERY_KEY_DEPTH);
 }
