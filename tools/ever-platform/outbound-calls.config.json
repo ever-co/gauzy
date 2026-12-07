@@ -26,7 +26,7 @@
 			}
 		},
 		"19": {
-			"cadence": "on action (a link or an unlink; a link refused with 422 subject_unknown is reported again when its user next signs in with Ever ID); once for the links that existed before, by the worker once the sign-in client is ready (the linked tenants only, 200 a read); a report that did not go through is sent again 30 s later, the wait doubling up to a day, then given up (a link that existed before is not sent again after 422 subject_unknown)"
+			"cadence": "on action (a link or an unlink); once for the links that existed before, by the worker once the sign-in client is ready (the linked tenants only, 200 a read); a report that did not reach Ever Platform, or a link just made that was answered 422 subject_unknown, is sent again 30 s later, the wait doubling up to a day, then given up; any other refusal is final (403 drops it: Sign in with Ever ID is off on Ever Platform); a link whose report ended on 422 subject_unknown (at once for a link that existed before) is reported again when its user next signs in with Ever ID"
 		},
 		"20": {
 			"payload": "job_id, result (deleted, anonymised, retained_legal, no_account, forwarded_to_controller, exported or failed), and only what that answer needs: detail.reason_code (a machine token, for failed), legal_basis (for retained_legal) or export_url (for exported: the https address of this installation's own export of the person's data, which Ever Platform stores for the person and never fetches)",
