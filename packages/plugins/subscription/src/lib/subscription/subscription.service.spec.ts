@@ -8742,6 +8742,36 @@ describe('SubscriptionService — what a billing run does with one subscription,
 		expect(await explain(fixture, retryAt)).toMatchObject({ decision: SubscriptionBillingRunDecision.BILL });
 	});
 
+	it('bills what an attempt whose outcome was never recorded froze, which the pass that takes it over resends', async () => {
+		const fixture = subscriptionFixture();
+
+		// The order is raised, and the write recording its payment fails before it lands.
+		jest.spyOn(fixture.billingService, 'markPaid').mockRejectedValueOnce(new Error('the database went away'));
+		await expect(fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL })).rejects.toThrow('the database went away');
+
+		// The line's quantity changes, and the period key's lease runs out so the next pass takes the attempt over.
+		Object.assign(fixture.items()[0], { quantity: '2.000000' });
+		fixture.idempotencyService.advanceBy(3 * 60 * 1000);
+		const before = everythingWritten(fixture);
+
+		const line = await explain(fixture, APRIL);
+
+		expect(line).toMatchObject({
+			decision: SubscriptionBillingRunDecision.BILL,
+			planId: PLAN,
+			amount: '120.000000',
+			currency: 'USD',
+			periodStart: APRIL,
+			periodEnd: monthAfter(APRIL)
+		});
+		expect(everythingWritten(fixture)).toBe(before);
+
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL });
+
+		expect(fixture.orderCalls[1]).toEqual(fixture.orderCalls[0]);
+		expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.PAID, amount: line.amount });
+	});
+
 	it('narrows the due scan to one plan or one customer, and scans as before without a filter', async () => {
 		const otherCustomer = '00000000-0000-4000-8000-000000000031';
 		const fixture = subscriptionFixture({

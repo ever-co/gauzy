@@ -87,6 +87,7 @@ import { SubscriptionBilling } from '../subscription-billing/subscription-billin
 import {
 	CHARGE_CLAIM_LOST,
 	ICycleBookkeeping,
+	IFrozenAttempt,
 	SubscriptionBillingService
 } from '../subscription-billing/subscription-billing.service';
 import {
@@ -2093,7 +2094,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 * `resume` writes, a cancellation at the end of a period that has ended cancels it, and the plan's cycle ceiling
 	 * expires it. The period is the one the cycle opens: a settled one is skipped, or held while its invoice is open and
 	 * holds the calendar; a subscription without recurring lines fails as `executeCycle` refuses it; a charge that failed
-	 * is held until the dunning schedule's next attempt. Anything else is billed, priced by `priceCycle` on the plan and
+	 * is held until the dunning schedule's next attempt; an attempt whose outcome was never recorded bills what it froze.
+	 * Anything else is billed, priced by `priceCycle` on the plan and
 	 * lines the period opens on once the change scheduled for it is settled, as the upcoming-billing preview prices it.
 	 *
 	 * @param subscription The subscription, as read.
@@ -2192,6 +2194,20 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 				reason: 'SUBSCRIPTION_RETRY_PENDING',
 				message: `The charge of this period failed; the dunning schedule tries it again on ${retryAt.toISOString()}.`,
 				billingDate: retryAt
+			};
+		}
+
+		const resent = this.unrecordedAttemptOf(existing);
+
+		if (resent) {
+			// The pass resends that attempt's request as it was frozen (`executeCycle`), whatever the lines say now.
+			return {
+				...cycle,
+				planId: subscription.planId,
+				amount: resent.request.amount,
+				currency: resent.request.currency,
+				periodStart: resent.request.periodStart,
+				periodEnd: resent.request.periodEnd
 			};
 		}
 
@@ -2301,6 +2317,20 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		}
 
 		return retryAt;
+	}
+
+	/**
+	 * @param existing The cycle an earlier attempt wrote for the period, when there is one.
+	 * @returns The attempt it froze and never recorded the outcome of, which the next pass resends; else null.
+	 */
+	private unrecordedAttemptOf(existing: SubscriptionBilling | null): IFrozenAttempt | null {
+		if (!existing) {
+			return null;
+		}
+
+		const attempt = (existing.attemptCount ?? 0) + 1;
+
+		return this.billingService.frozenAttemptOf(existing, attempt);
 	}
 
 	/**
