@@ -26,7 +26,7 @@ discussions or pull requests.**
 Report them privately, in one of these two ways:
 
 1. **GitHub private vulnerability reporting (preferred):** open
-   <https://github.com/ever-co/ever-gauzy/security/advisories/new>. Only you
+   <https://github.com/ever-co/gauzy/security/advisories/new>. Only you
    and the maintainers can see the report, and we can discuss it, prepare the
    fix in a private fork and publish the advisory from the same place.
 2. **Email:** <mailto:security@ever.co>.
@@ -66,4 +66,4 @@ under "Run with Docker Compose" in the [README](README.md#production). In
 production, serve REST and GraphQL over HTTPS, and WebSocket connections
 (GraphQL subscriptions included) over WSS.
 
-[releases]: https://github.com/ever-co/ever-gauzy/releases
+[releases]: https://github.com/ever-co/gauzy/releases

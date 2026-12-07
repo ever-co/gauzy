@@ -1,0 +1,19 @@
+{
+	"description": "Ever links the owner accepted on routes the browser walk already records, beyond the rule that ui-baseline.json may only shrink (approved-links.mjs). Each excuses that link on the routes it names only (`routes`, or `route_prefix` and every route below it), never a lookup or a request. A link is added here only with the owner's decision, cited in `approved`.",
+	"links": [
+		{
+			"attribute": "href",
+			"url": "https://gauzy.co/downloads",
+			"routes": ["/downloads"],
+			"approved": "owner decision 2026-12-06: allow-list the downloads link (release #16 follow-up, ever-co/gauzy#12355)",
+			"reason": "the Downloads page links the product website's downloads page (PLATFORM_WEBSITE_DOWNLOAD_URL, defaulted in .deploy/webapp/Dockerfile); the baseline already accepts the same link on the activity pages"
+		},
+		{
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"route_prefix": "/pages",
+			"approved": "owner decision 2026-12-06: allow-list the What's New documentation link (release #16 follow-up, ever-co/gauzy#12355)",
+			"reason": "the seeded What's New entry \"Open source, your way\" links the documentation (initial-changelog-template.ts, migration 1790000005000-RefreshChangelogContent); Settings > What's New lists it, and the What's New panel can open on any signed-in page"
+		}
+	]
+}
