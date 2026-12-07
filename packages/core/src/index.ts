@@ -93,6 +93,7 @@ export {
 	addColumnIfMissing,
 	addForeignKeyIfMissing,
 	createIndexIfMissing,
+	databaseScopedMysqlLockName,
 	dropTableIfExists,
 	hasColumn,
 	hasConstraint,
@@ -101,11 +102,13 @@ export {
 	migrationDialect,
 	MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS,
 	quoteIdentifierFor,
+	readDatabaseScopedMysqlLockName,
 	sqliteForeignKeys,
 	sqliteTenantOrganizationForeignKeys,
 	tenantOrganizationBaseColumns,
 	tenantOrganizationBaseIndexes,
 	tenantOrganizationForeignKeys,
+	withDatabaseScopedMysqlLock,
 	withMysqlNamedLock
 } from './lib/database/migration-helpers';
 export type {

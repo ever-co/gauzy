@@ -1,4 +1,5 @@
 // cspell:ignore sqljs schemaname tablename conrelid relnamespace nspname relname conname xinfo
+import { createHash } from 'node:crypto';
 import { QueryRunner } from 'typeorm';
 import { DatabaseTypeEnum } from '@gauzy/config';
 
@@ -157,6 +158,66 @@ export async function withMysqlNamedLock<T>(
 	} finally {
 		await queryRunner.query('SELECT RELEASE_LOCK(?)', [name]);
 	}
+}
+
+/** The longest name `databaseScopedMysqlLockName` builds: MySQL refuses lock names over 64 characters. */
+const MYSQL_SCOPED_LOCK_NAME_MAX_LENGTH = 63;
+
+/** Hex characters of the database name's SHA-256 a lock name keeps, fewer when its key leaves less room. */
+const MYSQL_SCOPED_LOCK_DIGEST_LENGTH = 40;
+
+/** The fewest hex characters a lock name keeps, so two databases never share one by chance. */
+const MYSQL_SCOPED_LOCK_MIN_DIGEST_LENGTH = 16;
+
+/**
+ * The MySQL named lock of `key` for one database. Named locks are server-wide, so the name goes on with a digest of
+ * the database's full name (MySQL refuses lock names over 64 characters): two databases on one server never wait for
+ * each other, as on PostgreSQL, where advisory locks belong to one database.
+ *
+ * @param key The lock of a migration set, for example `gauzy-procurement:migrations`.
+ * @param database The database's full name, as `DATABASE()` answers it.
+ * @returns `<key>:<digest>`, at most 63 characters.
+ */
+export function databaseScopedMysqlLockName(key: string, database: string): string {
+	const prefix = `${key}:`;
+	const room = MYSQL_SCOPED_LOCK_NAME_MAX_LENGTH - prefix.length;
+	const digestLength = Math.min(MYSQL_SCOPED_LOCK_DIGEST_LENGTH, room);
+	if (digestLength < MYSQL_SCOPED_LOCK_MIN_DIGEST_LENGTH) {
+		throw new Error(`The MySQL lock key ${key} is too long to name a lock per database.`);
+	}
+	const digest = createHash('sha256').update(database).digest('hex');
+	return `${prefix}${digest.slice(0, digestLength)}`;
+}
+
+/**
+ * The MySQL named lock of `key` for the database this session uses.
+ *
+ * @param queryRunner The migration's query runner, on MySQL.
+ * @param key The lock of a migration set.
+ */
+export async function readDatabaseScopedMysqlLockName(queryRunner: QueryRunner, key: string): Promise<string> {
+	const [row] = await queryRunner.query('SELECT DATABASE() AS `database`');
+	const database = String(row?.database ?? '');
+	return databaseScopedMysqlLockName(key, database);
+}
+
+/**
+ * Runs `work` under the MySQL named lock of `key` for the database this session uses, so two processes that run the
+ * same data step on one database run its reads and its inserts one after the other (see {@link withMysqlNamedLock}).
+ * Elsewhere `work` runs at once: PostgreSQL serializes through `lockMigrations`, and SQLite has one writer.
+ *
+ * @param key The lock of a migration set, for example `gauzy-procurement:migrations`.
+ */
+export async function withDatabaseScopedMysqlLock<T>(
+	queryRunner: QueryRunner,
+	key: string,
+	work: () => Promise<T>
+): Promise<T> {
+	if (migrationDialect(queryRunner) !== 'mysql') {
+		return work();
+	}
+	const name = await readDatabaseScopedMysqlLockName(queryRunner, key);
+	return withMysqlNamedLock(queryRunner, name, work);
 }
 
 /** Whether the table has a column of that name. */
