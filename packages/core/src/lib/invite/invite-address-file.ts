@@ -4,7 +4,7 @@ import { INVITE_ADDRESS_FILE_MAX_BYTES, INVITE_ADDRESS_FILE_MAX_ROWS } from '@ga
 const CELL_DELIMITERS = new Set([',', ';', '\t']);
 const LINE_BREAKS = new Set(['\r', '\n']);
 const QUOTE = '"';
-const SURROUNDING_QUOTES = /^["']+|["']+$/g;
+const QUOTE_MARKS = ['"', "'"];
 const NAME_SEPARATORS = /[\s_-]/g;
 /** How a header row names the column of addresses, once lowercased and without spaces, hyphens or underscores. */
 const ADDRESS_COLUMN_NAME = /^(e?mails?(address(es)?)?|address(es)?)$/;
@@ -116,14 +116,20 @@ function rowsOf(text: string): string[][] {
 }
 
 /**
- * A cell of a file of addresses, without its spaces and quotes.
+ * A cell of a file of addresses, without its spaces, and without the quotes around it when the same quote mark opens
+ * and closes it. A quote mark on one side only is kept: an apostrophe belongs to an address.
  *
  * @param cell - A raw cell.
  */
 function cleanCell(cell: string): string {
 	const trimmed = cell.trim();
-	const unquoted = trimmed.replace(SURROUNDING_QUOTES, '');
-	return unquoted.trim();
+	const opening = trimmed.charAt(0);
+	const opensWithQuote = QUOTE_MARKS.includes(opening);
+	const closesAlike = trimmed.length > 1 && trimmed.endsWith(opening);
+	if (!opensWithQuote || !closesAlike) {
+		return trimmed;
+	}
+	return trimmed.slice(1, -1).trim();
 }
 
 /**

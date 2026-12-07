@@ -42,6 +42,18 @@ describe('file of invitation addresses', () => {
 		]);
 	});
 
+	it('takes off only the quotes that wrap a whole cell, and keeps an apostrophe of an address', () => {
+		const rows = ["'marie@example.com", "'leon@example.com'", 'nadia@example.com"', ' "sofia@example.com" '];
+		const text = rows.join('\n');
+
+		expect(readAddressFile(text)).toEqual([
+			"'marie@example.com",
+			'leon@example.com',
+			'nadia@example.com"',
+			'sofia@example.com'
+		]);
+	});
+
 	it('keeps a first row without an address unless it names the column of addresses', () => {
 		expect(readAddressFile('not-an-address\nmarie@example.com')).toEqual(['not-an-address', 'marie@example.com']);
 		expect(readAddressFile('not-an-address')).toEqual(['not-an-address']);
