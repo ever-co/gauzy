@@ -1,6 +1,7 @@
+// cspell:ignore relname indexdef indexrelid relnamespace regnamespace conindid
 import 'reflect-metadata';
 
-import { MigrationInterface, QueryRunner, getMetadataArgsStorage } from 'typeorm';
+import { DataSource, MigrationInterface, QueryRunner, Table, getMetadataArgsStorage } from 'typeorm';
 import { CreateSequenceTable1791000000000 } from './migrations/1791000000000-CreateSequenceTable';
 import { CreateIdempotencyKeyTable1791000000010 } from './migrations/1791000000010-CreateIdempotencyKeyTable';
 import { CreateMeasurementTables1791000000155 } from './migrations/1791000000155-CreateMeasurementTables';
@@ -23,7 +24,9 @@ import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/179100000
  *   so no rule is declared and synchronization drops those indexes before the columns.
  *
  * The migrations are recorded without a server; the entities are loaded again for each database type, which a class
- * reads when it is decorated.
+ * reads when it is decorated. Synchronization then runs for real: on a SQLite database in memory, on PostgreSQL when
+ * `GAUZY_MIGRATION_TEST_POSTGRES_URL` names a database, inside one transaction rolled back at the end, and on MySQL as
+ * the statements it would run, recorded without a server.
  */
 
 type EntityClass = abstract new (...args: never[]) => object;
@@ -124,6 +127,8 @@ interface MigratedUniqueIndex {
 	keyParts: string[];
 	/** The condition after `WHERE`, as written, when the index has one. */
 	condition?: string;
+	/** The statement that creates it, when the migration creates it on its own. */
+	statement?: string;
 }
 
 /** The unique indexes the statements leave on `table`, by name. */
@@ -139,7 +144,8 @@ function migratedUniqueIndexes(statements: string[], table: string): Map<string,
 		}
 		const created = createIndex.exec(sql);
 		if (created) {
-			indexes.set(created[1], { keyParts: keyPartsFrom(sql, created[0].length), condition: conditionOf(sql) });
+			const keyParts = keyPartsFrom(sql, created[0].length);
+			indexes.set(created[1], { keyParts, condition: conditionOf(sql), statement: sql });
 		}
 		const dropped = dropIndex.exec(sql)?.[1];
 		if (dropped) {
@@ -261,20 +267,33 @@ async function entityOn(type: string, table: MigratedTable): Promise<EntityClass
 }
 
 async function loadEntitiesOn(type: string): Promise<Map<string, EntityClass>> {
+	return withModulesOn(type, async () => {
+		const entities = new Map<string, EntityClass>();
+		for (const table of TABLES) {
+			entities.set(table.table, table.entity());
+		}
+		return entities;
+	});
+}
+
+/**
+ * Runs `use` with every core entity while the modules are loaded as an installation on `type` loads them. A data
+ * source is built inside: an entity requires the class of some relations only when TypeORM reads them.
+ */
+async function withModulesOn<T>(type: string, use: (entities: EntityClass[]) => Promise<T>): Promise<T> {
 	const previousType = process.env.DB_TYPE;
 	process.env.DB_TYPE = type;
-	const entities = new Map<string, EntityClass>();
+	let result: T | undefined;
 	try {
 		await jest.isolateModulesAsync(async () => {
 			require('../core/entities/internal');
-			for (const table of TABLES) {
-				entities.set(table.table, table.entity());
-			}
+			const entities: EntityClass[] = require('../core/entities').coreEntities;
+			result = await use(entities);
 		});
 	} finally {
 		restoreDatabaseType(previousType);
 	}
-	return entities;
+	return result as T;
 }
 
 function restoreDatabaseType(previousType: string | undefined): void {
@@ -283,6 +302,134 @@ function restoreDatabaseType(previousType: string | undefined): void {
 		return;
 	}
 	process.env.DB_TYPE = previousType;
+}
+
+const SYNCHRONIZATION_TIMEOUT = 600_000;
+
+const postgresUrl = process.env.GAUZY_MIGRATION_TEST_POSTGRES_URL;
+
+/** `describe` when the condition holds, `describe.skip` otherwise. */
+function describeWhen(condition: boolean): jest.Describe {
+	if (condition) {
+		return describe;
+	}
+	return describe.skip;
+}
+
+/** A unique rule as a database holds it. */
+interface HeldRule {
+	name: string;
+	columns: string[];
+	condition?: string;
+}
+
+/** A unique index a database holds, with the statement that would create it again. */
+interface HeldUniqueIndex extends HeldRule {
+	definition: string;
+}
+
+type RunQuery = (sql: string, parameters?: unknown[]) => Promise<unknown>;
+
+/** A condition compared without identifier quotes, parentheses or repeated spaces, which each database writes its way. */
+function comparableCondition(condition: string | undefined | null): string | undefined {
+	const normalized = normalizedCondition(condition ?? undefined);
+	return normalized?.replace(/[()]/g, '');
+}
+
+function ruleOf(index: HeldUniqueIndex): HeldRule {
+	return { name: index.name, columns: index.columns, condition: index.condition };
+}
+
+function byName(first: HeldRule, second: HeldRule): number {
+	return first.name.localeCompare(second.name);
+}
+
+/** The unique rules synchronization creates for `entity` on a database without its table. */
+function synchronizedRules(entity: EntityClass): HeldRule[] {
+	const synchronized = declaredUniqueIndexes(entity).filter((index) => index.synchronize !== false);
+	return synchronized.map((index) => ({
+		name: String(index.name),
+		columns: index.columns as string[],
+		condition: comparableCondition(index.where)
+	}));
+}
+
+/** The unique indexes a SQLite database holds on `table`, the ones behind a constraint aside. */
+async function sqliteUniqueIndexes(query: RunQuery, table: string): Promise<HeldUniqueIndex[]> {
+	const rows = (await query(`SELECT "name", "sql" FROM "sqlite_master" WHERE "type" = 'index' AND "tbl_name" = ?`, [
+		table
+	])) as { name: string; sql: string | null }[];
+	const indexes: HeldUniqueIndex[] = [];
+	for (const row of rows) {
+		const definition = row.sql ?? '';
+		const isUniqueIndex = definition.startsWith('CREATE UNIQUE INDEX');
+		if (!isUniqueIndex) {
+			continue;
+		}
+		const keyColumns = (await query(`PRAGMA index_info("${row.name}")`)) as { name: string | null }[];
+		indexes.push({
+			name: row.name,
+			columns: keyColumns.map((column) => String(column.name)),
+			condition: comparableCondition(conditionOf(definition)),
+			definition
+		});
+	}
+	return indexes.sort(byName);
+}
+
+const POSTGRES_UNIQUE_INDEXES = `
+	SELECT "index"."relname" AS "name",
+		pg_get_indexdef("entry"."indexrelid") AS "definition",
+		pg_get_expr("entry"."indpred", "entry"."indrelid") AS "condition",
+		ARRAY(
+			SELECT "attribute"."attname"::text
+			FROM unnest("entry"."indkey"::int2[]) WITH ORDINALITY AS "key"("number", "position")
+			JOIN "pg_attribute" "attribute"
+				ON "attribute"."attrelid" = "entry"."indrelid" AND "attribute"."attnum" = "key"."number"
+			ORDER BY "key"."position"
+		) AS "columns"
+	FROM "pg_index" "entry"
+	JOIN "pg_class" "index" ON "index"."oid" = "entry"."indexrelid"
+	JOIN "pg_class" "table" ON "table"."oid" = "entry"."indrelid"
+	WHERE "table"."relname" = $1
+		AND "table"."relnamespace" = current_schema()::regnamespace
+		AND "entry"."indisunique"
+		AND NOT EXISTS (SELECT 1 FROM "pg_constraint" WHERE "pg_constraint"."conindid" = "entry"."indexrelid")`;
+
+/** The unique indexes a PostgreSQL database holds on `table`, the ones behind a constraint aside. */
+async function postgresUniqueIndexes(query: RunQuery, table: string): Promise<HeldUniqueIndex[]> {
+	const rows = (await query(POSTGRES_UNIQUE_INDEXES, [table])) as {
+		name: string;
+		definition: string;
+		condition: string | null;
+		columns: string[];
+	}[];
+	const indexes = rows.map((row) => ({
+		name: row.name,
+		columns: row.columns,
+		condition: comparableCondition(row.condition),
+		definition: row.definition
+	}));
+	return indexes.sort(byName);
+}
+
+/** Puts the unique indexes the migrations create in place of those `table` holds, as on a database they built. */
+async function installMigratedIndexes(
+	query: RunQuery,
+	held: HeldUniqueIndex[],
+	migrated: Map<string, MigratedUniqueIndex>
+): Promise<void> {
+	for (const index of held) {
+		await query(`DROP INDEX "${index.name}"`);
+	}
+	for (const index of migrated.values()) {
+		await query(String(index.statement));
+	}
+}
+
+/** What `DataSource.initialize` builds before it connects, so the metadata is there without a server. */
+interface MetadataBuilder {
+	buildMetadatas(): Promise<void>;
 }
 
 describe('the unique rules the migrations create, under schema synchronization', () => {
@@ -389,5 +536,181 @@ describe('the unique rules the migrations create, under schema synchronization',
 				expect({ type, unmapped }).toEqual({ type, unmapped: [] });
 			}
 		});
+	});
+
+	describe('a SQLite database schema synchronization builds', () => {
+		let dataSource: DataSource;
+		let query: RunQuery;
+
+		beforeAll(async () => {
+			dataSource = await withModulesOn('better-sqlite3', async (entities) => {
+				const source = new DataSource({
+					type: 'better-sqlite3',
+					database: ':memory:',
+					entities,
+					synchronize: true,
+					logging: false
+				});
+				await source.initialize();
+				return source;
+			});
+			query = (sql, parameters) => dataSource.query(sql, parameters);
+		}, SYNCHRONIZATION_TIMEOUT);
+
+		afterAll(async () => {
+			if (dataSource?.isInitialized) {
+				await dataSource.destroy();
+			}
+		}, SYNCHRONIZATION_TIMEOUT);
+
+		it('gets every unique rule declared on SQLite', async () => {
+			for (const table of TABLES) {
+				const held = await sqliteUniqueIndexes(query, table.table);
+				const declared = synchronizedRules(await entityOn('better-sqlite3', table));
+				expect({ table: table.table, rules: held.map(ruleOf) }).toEqual({
+					table: table.table,
+					rules: declared
+				});
+			}
+		});
+
+		it(
+			'keeps, once the migrations built the rules, each one without a folded part as its migration wrote it',
+			async () => {
+				const migratedHeld = new Map<string, HeldUniqueIndex[]>();
+				for (const table of TABLES) {
+					const migrated = await migratedUniqueIndexesOn('better-sqlite3', table);
+					await installMigratedIndexes(query, await sqliteUniqueIndexes(query, table.table), migrated);
+					const plain = sortedNames(withoutFoldedParts(migrated));
+					const held = await sqliteUniqueIndexes(query, table.table);
+					migratedHeld.set(
+						table.table,
+						held.filter((index) => plain.includes(index.name))
+					);
+				}
+
+				await dataSource.synchronize();
+
+				for (const table of TABLES) {
+					const held = await sqliteUniqueIndexes(query, table.table);
+					expect({ table: table.table, held }).toEqual({
+						table: table.table,
+						held: migratedHeld.get(table.table)
+					});
+				}
+			},
+			SYNCHRONIZATION_TIMEOUT
+		);
+	});
+
+	describeWhen(!!postgresUrl)('a PostgreSQL database schema synchronization builds', () => {
+		let dataSource: DataSource;
+		let runner: QueryRunner;
+		let releaseRunner: () => Promise<void>;
+		let query: RunQuery;
+
+		beforeAll(async () => {
+			dataSource = await withModulesOn('postgres', async (entities) => {
+				const source = new DataSource({
+					type: 'postgres',
+					url: postgresUrl,
+					entities,
+					installExtensions: false,
+					uuidExtension: 'pgcrypto',
+					migrationsTransactionMode: 'none',
+					logging: false
+				});
+				await source.initialize();
+				return source;
+			});
+			runner = dataSource.createQueryRunner();
+			releaseRunner = runner.release.bind(runner);
+			await runner.startTransaction();
+			// Synchronization runs on this runner, inside the transaction rolled back at the end.
+			runner.release = async () => undefined;
+			dataSource.createQueryRunner = () => runner;
+			query = (sql, parameters) => runner.query(sql, parameters);
+			await dataSource.synchronize();
+		}, SYNCHRONIZATION_TIMEOUT);
+
+		afterAll(async () => {
+			if (runner?.isTransactionActive) {
+				await runner.rollbackTransaction();
+			}
+			await releaseRunner?.();
+			if (dataSource?.isInitialized) {
+				await dataSource.destroy();
+			}
+		}, SYNCHRONIZATION_TIMEOUT);
+
+		it('gets every unique rule synchronized on PostgreSQL', async () => {
+			for (const table of TABLES) {
+				const held = await postgresUniqueIndexes(query, table.table);
+				const declared = synchronizedRules(await entityOn('postgres', table));
+				expect({ table: table.table, rules: held.map(ruleOf) }).toEqual({
+					table: table.table,
+					rules: declared
+				});
+			}
+		});
+
+		it(
+			'keeps, once the migrations built the rules, every one as its migration wrote it',
+			async () => {
+				const migratedHeld = new Map<string, HeldUniqueIndex[]>();
+				for (const table of TABLES) {
+					const migrated = await migratedUniqueIndexesOn('postgres', table);
+					await installMigratedIndexes(query, await postgresUniqueIndexes(query, table.table), migrated);
+					migratedHeld.set(table.table, await postgresUniqueIndexes(query, table.table));
+				}
+
+				await dataSource.synchronize();
+
+				for (const table of TABLES) {
+					const held = await postgresUniqueIndexes(query, table.table);
+					expect({ table: table.table, held }).toEqual({
+						table: table.table,
+						held: migratedHeld.get(table.table)
+					});
+				}
+			},
+			SYNCHRONIZATION_TIMEOUT
+		);
+	});
+
+	describe('a MySQL database schema synchronization builds', () => {
+		it(
+			'creates each table, without the unique rules its migrations hold through key columns',
+			async () => {
+				const dataSource = await withModulesOn('mysql', async (entities) => {
+					const source = new DataSource({ type: 'mysql', database: 'synchronized', entities });
+					await (source as unknown as MetadataBuilder).buildMetadatas();
+					return source;
+				});
+
+				for (const table of TABLES) {
+					const metadata = dataSource.getMetadata(table.table);
+					const runner = dataSource.createQueryRunner();
+					runner.enableSqlMemory();
+					await runner.createTable(Table.create(metadata, dataSource.driver), false, false);
+					const statements = runner.getMemorySql().upQueries.map((statement) => statement.query);
+					const createsTable = statements.some((sql) => sql.startsWith(`CREATE TABLE \`${table.table}\``));
+					const rules = sortedNames(await migratedUniqueIndexesOn('mysql', table));
+					const createdRules = rules.filter((rule) => statements.some((sql) => sql.includes(rule)));
+					expect({
+						table: table.table,
+						synchronized: metadata.synchronize,
+						createsTable,
+						createdRules
+					}).toEqual({
+						table: table.table,
+						synchronized: true,
+						createsTable: true,
+						createdRules: []
+					});
+				}
+			},
+			SYNCHRONIZATION_TIMEOUT
+		);
 	});
 });
