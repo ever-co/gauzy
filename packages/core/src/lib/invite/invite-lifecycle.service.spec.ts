@@ -4,7 +4,7 @@
  */
 import '../core/entities/internal';
 import { FindOperator } from 'typeorm';
-import { InviteStatusEnum, LanguagesEnum, RolesEnum } from '@gauzy/contracts';
+import { InvitationTypeEnum, InviteStatusEnum, LanguagesEnum, RolesEnum } from '@gauzy/contracts';
 import { InviteLifecycleService } from './invite-lifecycle.service';
 import { InviteService } from './invite.service';
 
@@ -181,6 +181,36 @@ describe('InviteLifecycleService', () => {
 			expect.objectContaining({ email: 'nadia@example.com', role: RolesEnum.VIEWER })
 		);
 		expect(emails.inviteEmployee).not.toHaveBeenCalled();
+	});
+
+	it('reminds with the email of the type the invitation was sent as, whatever its teams and role', async () => {
+		const table = inviteTable([
+			invitation({
+				id: 'invite-employee-with-team',
+				inviteType: InvitationTypeEnum.EMPLOYEE,
+				teams: [{ id: 'team-a', name: 'Support' }]
+			}),
+			invitation({
+				id: 'invite-user-as-employee',
+				email: 'nadia@example.com',
+				inviteType: InvitationTypeEnum.USER
+			}),
+			invitation({ id: 'invite-team', email: 'sofia@example.com', inviteType: InvitationTypeEnum.TEAM })
+		]);
+		const emails = mailer();
+
+		expect(await server(table, emails).remindAtHalfLife(SCOPE, AFTER_HALF_LIFE)).toBe(3);
+
+		expect(emails.inviteEmployee).toHaveBeenCalledTimes(1);
+		expect(emails.inviteEmployee).toHaveBeenCalledWith(expect.objectContaining({ email: 'marie@example.com' }));
+		expect(emails.inviteUser).toHaveBeenCalledTimes(1);
+		expect(emails.inviteUser).toHaveBeenCalledWith(
+			expect.objectContaining({ email: 'nadia@example.com', role: RolesEnum.EMPLOYEE })
+		);
+		expect(emails.inviteTeamMember).toHaveBeenCalledTimes(1);
+		expect(emails.inviteTeamMember).toHaveBeenCalledWith(
+			expect.objectContaining({ email: 'sofia@example.com', teams: '', inviteCode: '123456' })
+		);
 	});
 
 	it('marks the lapsed pending invitations EXPIRED and deletes nothing', async () => {

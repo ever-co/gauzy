@@ -485,6 +485,7 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 					tenantId,
 					invitedByUserId,
 					status: InviteStatusEnum.INVITED,
+					inviteType: input.inviteType,
 					expireDate,
 					actionDate: startedWorkOn ?? appliedDate,
 					code,

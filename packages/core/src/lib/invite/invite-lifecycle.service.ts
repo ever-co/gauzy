@@ -1,7 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { IsNull, LessThan, MoreThan, Or } from 'typeorm';
 import { ConfigService } from '@gauzy/config';
-import { ID, IInvite, IOrganizationTeam, InviteStatusEnum, LanguagesEnum, RolesEnum } from '@gauzy/contracts';
+import {
+	ID,
+	IInvite,
+	InvitationTypeEnum,
+	InviteStatusEnum,
+	IOrganizationTeam,
+	LanguagesEnum,
+	RolesEnum
+} from '@gauzy/contracts';
 import { isNotEmpty } from '@gauzy/utils';
 import { EmailService } from '../email-send/email.service';
 import { InviteService } from './invite.service';
@@ -13,7 +21,10 @@ export interface IInviteScope {
 	organizationId: ID;
 }
 
-/** The roles whose invitations are mailed with the employee invitation. */
+/** The invitation types mailed with the employee invitation, as when they are sent. */
+const EMPLOYEE_INVITE_TYPES: string[] = [InvitationTypeEnum.EMPLOYEE, InvitationTypeEnum.CANDIDATE];
+
+/** The roles of an invitation sent before its type was recorded that are read as an employee invitation. */
 const EMPLOYEE_INVITE_ROLES: string[] = [RolesEnum.EMPLOYEE, RolesEnum.CANDIDATE];
 
 /**
@@ -151,9 +162,8 @@ export class InviteLifecycleService {
 	}
 
 	/**
-	 * Sends the invitation email again, with the link and the code the invitation already carries: the team
-	 * invitation when it names teams, the employee invitation for an employee or a candidate, the user invitation
-	 * otherwise. The link opens the platform's own accept page.
+	 * Sends the invitation email again, the one of the type it was sent as, with the link and the code the invitation
+	 * already carries. The link opens the platform's own accept page.
 	 *
 	 * @param invite - A pending invitation, with its organization, role, teams and inviter.
 	 */
@@ -168,8 +178,9 @@ export class InviteLifecycleService {
 			invitedByUser: invite.invitedByUser
 		};
 
-		const teams: IOrganizationTeam[] = invite.teams ?? [];
-		if (isNotEmpty(teams)) {
+		const inviteType = invite.inviteType ?? typeOfUnrecordedInvitation(invite);
+		if (inviteType === InvitationTypeEnum.TEAM) {
+			const teams: IOrganizationTeam[] = invite.teams ?? [];
 			await this.emailService.inviteTeamMember({
 				...common,
 				teams: teams.map((team) => team.name).join(', '),
@@ -179,13 +190,28 @@ export class InviteLifecycleService {
 			return;
 		}
 
-		const roleName = invite.role?.name;
-		if (EMPLOYEE_INVITE_ROLES.includes(roleName)) {
+		if (EMPLOYEE_INVITE_TYPES.includes(inviteType)) {
 			await this.emailService.inviteEmployee({ ...common, registerUrl });
 			return;
 		}
-		await this.emailService.inviteUser({ ...common, role: roleName, registerUrl });
+		await this.emailService.inviteUser({ ...common, role: invite.role?.name, registerUrl });
 	}
+}
+
+/**
+ * The type of an invitation sent before the type was recorded, read from its teams and its role.
+ *
+ * @param invite - The invitation, with its teams and role.
+ */
+function typeOfUnrecordedInvitation(invite: IInvite): InvitationTypeEnum {
+	const teams: IOrganizationTeam[] = invite.teams ?? [];
+	if (isNotEmpty(teams)) {
+		return InvitationTypeEnum.TEAM;
+	}
+	if (EMPLOYEE_INVITE_ROLES.includes(invite.role?.name)) {
+		return InvitationTypeEnum.EMPLOYEE;
+	}
+	return InvitationTypeEnum.USER;
 }
 
 /**

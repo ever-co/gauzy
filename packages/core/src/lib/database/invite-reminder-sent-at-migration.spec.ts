@@ -71,6 +71,15 @@ describe('invite.reminderSentAt migration on SQLite', () => {
 		expect(await column()).toBeUndefined();
 	});
 
+	it('adds the type an invitation was sent as nullable with no default, and drops it with the rest', async () => {
+		await run('up');
+
+		expect(await column('inviteType')).toMatchObject({ type: 'varchar', notnull: 0, dflt_value: null });
+
+		await run('down');
+		expect(await column('inviteType')).toBeUndefined();
+	});
+
 	it('is harmless when run twice', async () => {
 		await run('up');
 		await run('up');

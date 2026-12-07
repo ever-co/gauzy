@@ -5,7 +5,7 @@
  */
 import '../core/entities/internal';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { RolesEnum } from '@gauzy/contracts';
+import { InvitationTypeEnum, RolesEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { InviteService } from './invite.service';
 
@@ -139,6 +139,20 @@ describe('InviteService.createBulk role (GHSA-x4mv-fhwj-g3rp)', () => {
 		expect(claim.placeholderEmployeeId).toBe('employee-amina');
 		expect(ordinary.placeholderEmployeeId).toBeUndefined();
 		expect(named.placeholderEmployeeId).toBeUndefined();
+	});
+
+	it('records the type an invitation is sent as, so that its reminder is the same email', async () => {
+		const [user] = await invitesOf(build('role-admin').service, {
+			roleId: 'role-employee',
+			inviteType: InvitationTypeEnum.USER
+		});
+		const [employee] = await invitesOf(build('role-admin').service, {
+			roleId: 'role-employee',
+			inviteType: InvitationTypeEnum.EMPLOYEE
+		});
+
+		expect(user.inviteType).toBe(InvitationTypeEnum.USER);
+		expect(employee.inviteType).toBe(InvitationTypeEnum.EMPLOYEE);
 	});
 
 	it('a manager still invites an employee with the role it asked for', async () => {

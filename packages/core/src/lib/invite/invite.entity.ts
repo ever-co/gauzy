@@ -1,6 +1,7 @@
 import {
 	IEmployee,
 	IInvite,
+	InvitationTypeEnum,
 	InviteStatusEnum,
 	IOrganizationDepartment,
 	IOrganizationContact,
@@ -125,6 +126,16 @@ export class Invite extends TenantOrganizationBaseEntity implements IInvite {
 	@Exclude({ toPlainOnly: true })
 	@MultiORMColumn({ nullable: true })
 	reminderClaimedAt?: Date;
+
+	/**
+	 * The type the invitation was sent as, which picks its email and its reminder's: user, employee, candidate or team.
+	 * Null for an invitation sent before the type was recorded.
+	 */
+	@ApiPropertyOptional({ type: () => String, enum: InvitationTypeEnum })
+	@IsOptional()
+	@IsEnum(InvitationTypeEnum)
+	@MultiORMColumn({ type: 'varchar', nullable: true })
+	inviteType?: InvitationTypeEnum;
 
 	/**
 	 * Additional Virtual Columns

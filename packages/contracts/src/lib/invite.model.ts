@@ -49,6 +49,11 @@ interface IInviteBase extends IBasePerTenantAndOrganizationEntityModel {
 	 * that never lapses.
 	 */
 	reminderSentAt?: Date | null;
+	/**
+	 * The type the invitation was sent as, which picks its email: user, employee, candidate or team. Null for an
+	 * invitation sent before the type was recorded.
+	 */
+	inviteType?: InvitationTypeEnum | null;
 }
 
 interface IInviteAssociations extends IRelationalUser, IRelationalRole {
