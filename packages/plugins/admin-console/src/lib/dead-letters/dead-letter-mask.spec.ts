@@ -105,6 +105,21 @@ describe('maskDeadLetterJson', () => {
 		);
 	});
 
+	it('masks a padded base64 credential after another scheme', () => {
+		const credential = ['quiet', 'Harbor'].join('');
+		const credentialReadAsSecretName = ['token', 'Harbor'].join('');
+
+		expect(maskDeadLetterText(`Upstream refused Authorization: ApiKey ${credential}==`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE}`
+		);
+		expect(maskDeadLetterText(`Upstream refused Authorization: ApiKey ${credential}=`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE}`
+		);
+		expect(maskDeadLetterText(`Upstream refused Authorization: ApiKey ${credentialReadAsSecretName}==`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE}`
+		);
+	});
+
 	it('masks a URL whose password holds a bracket or a parenthesis, and a secret named in a pair', () => {
 		expect(maskDeadLetterText('connect postgres://gauzy:pa(ss]word@pg-rw/db refused')).toBe(
 			`connect ${REDACTED_VALUE} refused`

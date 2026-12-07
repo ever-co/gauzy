@@ -86,18 +86,52 @@ const SCHEMED_AUTHORIZATION = /\b(authorization["']?\s*[:=]\s*)(Bearer|Basic|Dig
 
 /**
  * An authorization header's unquoted value with another scheme, or none: `ApiKey k-1`, a bare key. Its second word is
- * taken too, since a scheme cannot be told from the prose after a bare key, unless it names a pair (`password: …`),
- * which the pair step masks. A quoted value is the pair step's.
+ * taken too, since a scheme cannot be told from the prose after a bare key. A quoted value is the pair step's.
  */
 const OTHER_AUTHORIZATION =
-	/\b(authorization["']?\s*[:=]\s*)(?!(?:Bearer|Basic|Digest|Token)\s)([^\s"'<>`,;)}]+)(?:[ \t]+(?![^\s"'<>`,;)}:=]+\s*[:=])[^\s"'<>`,;)}]+)?/gi;
+	/\b(authorization["']?\s*[:=]\s*)(?!(?:Bearer|Basic|Digest|Token)\s)([^\s"'<>`,;)}]+)(?:([ \t]+)([^\s"'<>`,;)}]+))?/gi;
 
-/** The other value masked, unless its first word is the mask already: the word after it is then prose. */
-function maskOtherAuthorization(value: string, head: string, firstWord: string): string {
+/**
+ * A pair read from the start of a word, with a value after its separator: `password: x`, `token=x`. The padding of a
+ * base64 credential (`abc==`) is followed by no value, so it is no pair.
+ */
+const PAIR_WITH_VALUE = /([A-Za-z_][\w.-]{0,63})\s*[:=]\s*[^\s:=,;&)}\]]/y;
+
+/** Whether the text names, from a position, a pair whose value the pair step masks. */
+function namesSecretPair(text: string, start: number): boolean {
+	PAIR_WITH_VALUE.lastIndex = start;
+	const pair = PAIR_WITH_VALUE.exec(text);
+	if (!pair) {
+		return false;
+	}
+	return isSensitiveField(pair[1]);
+}
+
+/**
+ * The other value masked, unless its first word is the mask already: the word after it is then prose. A second word
+ * that names a secret pair (`missing password: …`) is kept, so the pair step still sees the name and masks its value.
+ */
+function maskOtherAuthorization(
+	value: string,
+	head: string,
+	firstWord: string,
+	space: string | undefined,
+	secondWord: string | undefined,
+	offset: number,
+	text: string
+): string {
 	if (firstWord.startsWith(REDACTED_VALUE)) {
 		return value;
 	}
-	return `${head}${REDACTED_VALUE}`;
+	const masked = `${head}${REDACTED_VALUE}`;
+	if (space === undefined || secondWord === undefined) {
+		return masked;
+	}
+	const secondWordStart = offset + head.length + firstWord.length + space.length;
+	if (namesSecretPair(text, secondWordStart)) {
+		return `${masked}${space}${secondWord}`;
+	}
+	return masked;
 }
 
 /** A text that starts like JSON but is not JSON (`[timeout] job exceeded 30s`): prose, not a structure to check. */
