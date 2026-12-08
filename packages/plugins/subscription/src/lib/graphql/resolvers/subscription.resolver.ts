@@ -343,14 +343,14 @@ export class SubscriptionResolver {
 	@Mutation('pauseSubscription')
 	async pauseSubscription(
 		@Args('id') id: ID,
-		@Args('input') input: { until?: Date; reason?: string } | undefined,
+		@Args('input') input: { until?: SentInstant; reason?: string } | undefined,
 		@Context() context: any
 	) {
 		try {
 			return {
 				subscription: await this.subscriptionService.pause(
 					id,
-					{ until: input?.until, reason: input?.reason },
+					{ until: sentInstantOf(input?.until), reason: input?.reason },
 					versionExpectationOf(context?.req)
 				),
 				userErrors: []

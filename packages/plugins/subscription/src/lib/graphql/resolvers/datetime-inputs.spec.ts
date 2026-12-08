@@ -161,13 +161,11 @@ describe('billSubscription', () => {
 				metadata: { cancelAtPeriodEnd: true },
 				currency: 'USD'
 			});
-			const cancel = jest
-				.spyOn(service, 'cancel')
-				.mockResolvedValue({
-					id: SUBSCRIPTION,
-					status: SubscriptionStatus.CANCELED,
-					currency: 'USD'
-				} as Subscription);
+			const cancel = jest.spyOn(service, 'cancel').mockResolvedValue({
+				id: SUBSCRIPTION,
+				status: SubscriptionStatus.CANCELED,
+				currency: 'USD'
+			} as Subscription);
 
 			const payload = await resolverOver(service).billSubscription(
 				SUBSCRIPTION,
@@ -204,5 +202,38 @@ describe('billSubscription', () => {
 			message: 'The subscription is paused, so the period is not consumed and nothing is billed.',
 			userErrors: []
 		});
+	});
+});
+
+describe('pauseSubscription', () => {
+	/** @returns The resolver over a stubbed subscription service. */
+	function pauseResolver() {
+		const service = { pause: jest.fn(async () => ({ id: SUBSCRIPTION, status: SubscriptionStatus.PAUSED })) };
+
+		return { service, resolver: new SubscriptionResolver(service as never, {} as never, {} as never, {} as never) };
+	}
+
+	it.each(SENT_FORMS)('pauses until an instant sent as %s', async (_form, sent) => {
+		const { service, resolver } = pauseResolver();
+
+		await resolver.pauseSubscription(SUBSCRIPTION, { until: sent, reason: 'Marie is away.' }, ANY_VERSION_CONTEXT);
+
+		expect(service.pause).toHaveBeenCalledWith(
+			SUBSCRIPTION,
+			{ until: NOVEMBER_26, reason: 'Marie is away.' },
+			ANY_VERSION
+		);
+	});
+
+	it('pauses until a resume when no instant is sent', async () => {
+		const { service, resolver } = pauseResolver();
+
+		await resolver.pauseSubscription(SUBSCRIPTION, { until: null }, ANY_VERSION_CONTEXT);
+		await resolver.pauseSubscription(SUBSCRIPTION, undefined, ANY_VERSION_CONTEXT);
+
+		expect(service.pause.mock.calls).toEqual([
+			[SUBSCRIPTION, { until: undefined, reason: undefined }, ANY_VERSION],
+			[SUBSCRIPTION, { until: undefined, reason: undefined }, ANY_VERSION]
+		]);
 	});
 });
