@@ -5412,7 +5412,12 @@
 			"REC": "Capturas y grabación de pantalla",
 			"TRADUORA": "Gestión de traducciones para equipos",
 			"DEMAND": "Comercio y marketplaces bajo demanda",
-			"TECH": "Ingenieros y agentes operados a contratar"
+			"TECH": "Ingenieros y agentes operados a contratar",
+			"ONE": "La plataforma abierta bajo las apps de Ever",
+			"NOW": "El mercado abierto del tiempo",
+			"OPS": "Centro de control para agentes de IA y equipos",
+			"PAY": "Pagos que fluyen por segundo",
+			"FIRE": "IA local, ajustada a tu máquina"
 		},
 		"PLACEMENT_TITLE": "Lanzador de aplicaciones",
 		"PLACEMENT_DESCRIPTION": "Dónde está el acceso directo a las demás aplicaciones de Ever. Solo se aplica a este navegador.",
@@ -7059,7 +7064,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Extensión del navegador",
 			"TEAMS": "Equipos",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (versión anterior)",
 			"EMBED": "Temporizador integrado"
 		},
 		"LAST_WORKED": "Última vez trabajado:",

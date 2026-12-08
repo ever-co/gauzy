@@ -87,7 +87,7 @@ export default {
           HUBSTAFF: 'Hubstaff',
           UPWORK: 'Upwork',
           TEAMS: 'Teams',
-          CLOC: 'Cloc'
+          CLOC: 'Ever Teams (legacy)'
         },
         default: 'BROWSER',
         helpText: 'The source of this timer entry'
