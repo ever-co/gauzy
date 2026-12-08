@@ -76,6 +76,9 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 				`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
 			);
 			await dataSource.query(
+				`CREATE UNIQUE INDEX "IDX_role_permission_unique" ON "role_permission" ("tenantId", "roleId", "permission")`
+			);
+			await dataSource.query(
 				`INSERT INTO "role" ("id", "tenantId", "name", "deletedAt") VALUES
 					('acme-super', '${ACME}', 'SUPER_ADMIN', NULL),
 					('acme-admin', '${ACME}', 'ADMIN', NULL),

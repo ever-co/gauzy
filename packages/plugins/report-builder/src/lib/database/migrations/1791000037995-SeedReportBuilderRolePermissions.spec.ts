@@ -248,7 +248,7 @@ describe('SeedReportBuilderRolePermissions1791000037995', () => {
 			expect(releaseLock).toBe(sql.length - 1);
 			const inserts = statements.filter((statement) => statement.sql.startsWith('INSERT'));
 			expect(inserts.map((statement) => statement.sql)).toEqual([
-				'INSERT INTO `role_permission` (`id`, `tenantId`, `roleId`, `permission`, `enabled`) VALUES (?, ?, ?, ?, 1)'
+				'INSERT INTO `role_permission` (`id`, `tenantId`, `roleId`, `permission`, `enabled`) VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE `id` = `id`'
 			]);
 			expect(inserts[0].parameters.slice(1)).toEqual(['acme', 'acme-VIEWER', VIEW]);
 			expect(sql.indexOf(inserts[0].sql)).toBeGreaterThan(getLock);
@@ -276,7 +276,7 @@ describe('SeedReportBuilderRolePermissions1791000037995', () => {
 			});
 			expect(statements.some((statement) => statement.sql.includes('GET_LOCK'))).toBe(false);
 			expect(statements.filter((statement) => statement.sql.startsWith('INSERT')).map((s) => s.sql)).toEqual([
-				'INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled") VALUES ($1, $2, $3, $4, true)'
+				'INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled") VALUES ($1, $2, $3, $4, true) ON CONFLICT ("tenantId", "roleId", "permission") DO NOTHING'
 			]);
 		});
 	});

@@ -684,5 +684,24 @@ async function insertGrantChunk(
 		rows.push(`(${parameterListFor(dialect, 4, first)}, ${GRANT_ENABLED[dialect]})`);
 		parameters.push(randomUUID(), grant.tenantId, grant.roleId, grant.permission);
 	}
-	await queryRunner.query(`INSERT INTO ${q('role_permission')} (${columns}) VALUES ${rows.join(', ')}`, parameters);
+	const skipWrittenMeanwhile = skipGrantWrittenMeanwhile(dialect);
+	await queryRunner.query(
+		`INSERT INTO ${q('role_permission')} (${columns}) VALUES ${rows.join(', ')} ${skipWrittenMeanwhile}`,
+		parameters
+	);
+}
+
+/**
+ * Skips a grant another process wrote after this step read the grants: an administrator through the permission
+ * routes, which take no migration lock. Only a duplicate of `IDX_role_permission_unique` (tenant, role, permission) is
+ * skipped, and the row already there is left exactly as it is. MySQL cannot name the index: its update that sets the
+ * id to itself changes nothing, and the only other unique key is the random id.
+ */
+function skipGrantWrittenMeanwhile(dialect: MigrationDialect): string {
+	const q = (name: string) => quoteIdentifierFor(dialect, name);
+	if (dialect === 'mysql') {
+		return `ON DUPLICATE KEY UPDATE ${q('id')} = ${q('id')}`;
+	}
+	const grantColumns = ['tenantId', 'roleId', 'permission'].map(q).join(', ');
+	return `ON CONFLICT (${grantColumns}) DO NOTHING`;
 }

@@ -80,6 +80,9 @@ describe('grantRolePermissions on SQLite', () => {
 			`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
 		);
 		await dataSource.query(
+			`CREATE UNIQUE INDEX "IDX_role_permission_unique" ON "role_permission" ("tenantId", "roleId", "permission")`
+		);
+		await dataSource.query(
 			`INSERT INTO "role" ("id", "tenantId", "name", "deletedAt") VALUES
 				('acme-admin', '${ACME}', 'ADMIN', NULL),
 				('acme-employee', '${ACME}', 'EMPLOYEE', NULL),
@@ -190,6 +193,31 @@ describe('grantRolePermissions on SQLite', () => {
 
 		expect(await grants()).toEqual(once);
 	});
+
+	it('keeps a grant an administrator writes between the read and the insert, and inserts the others', async () => {
+		const run = queryRunner.query.bind(queryRunner);
+		jest.spyOn(queryRunner, 'query').mockImplementation((async (sql: string, parameters?: unknown[]) => {
+			if (sql.startsWith('INSERT')) {
+				await run(
+					`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "createdByUserId") VALUES ('meanwhile', '${ACME}', 'acme-admin', 'ACME_EDIT', 0, '${MARIE}')`
+				);
+			}
+			return run(sql, parameters);
+		}) as never);
+
+		await grantRolePermissions(queryRunner, GRANTS);
+
+		expect(await grants()).toEqual([
+			{ roleId: 'acme-admin', permission: 'ACME_EDIT', enabled: 0 },
+			{ roleId: 'acme-admin', permission: 'ACME_VIEW', enabled: 1 },
+			{ roleId: 'acme-employee', permission: 'ACME_VIEW', enabled: 1 },
+			{ roleId: 'globex-admin', permission: 'ACME_EDIT', enabled: 1 },
+			{ roleId: 'globex-admin', permission: 'ACME_VIEW', enabled: 1 }
+		]);
+		expect(
+			await dataSource.query(`SELECT "id", "createdByUserId" FROM "role_permission" WHERE "id" = 'meanwhile'`)
+		).toEqual([{ id: 'meanwhile', createdByUserId: MARIE }]);
+	});
 });
 
 describe('grantRolePermissions on PostgreSQL and MySQL', () => {
@@ -235,6 +263,23 @@ describe('grantRolePermissions on PostgreSQL and MySQL', () => {
 		const inserts = statements.filter((statement) => statement.sql.startsWith('INSERT INTO `role_permission`'));
 		expect(inserts.map((insert) => insert.parameters.length)).toEqual([800, 4]);
 	});
+
+	it.each([
+		['postgres', 'VALUES ($1, $2, $3, $4, true) ON CONFLICT ("tenantId", "roleId", "permission") DO NOTHING'],
+		['mysql', 'VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE `id` = `id`']
+	] as const)(
+		'on %s, skips only a grant the unique index already holds, leaving that row as it is',
+		async (type, ending) => {
+			const roles = [{ id: 'acme-admin', tenantId: ACME, name: 'ADMIN' }];
+			const { queryRunner, statements } = recordingRunner(type, roles);
+
+			await grantRolePermissions(queryRunner, { ADMIN: ['ACME_VIEW'] });
+
+			const inserts = statements.filter((statement) => statement.sql.startsWith('INSERT'));
+			expect(inserts).toHaveLength(1);
+			expect(inserts[0].sql.endsWith(ending)).toBe(true);
+		}
+	);
 
 	it('switches a provisioned grant on only while nobody has changed it when it is written', async () => {
 		const roles = [{ id: 'acme-admin', tenantId: ACME, name: 'ADMIN' }];
