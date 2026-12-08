@@ -11,6 +11,7 @@ import { CreateAddressRoleTable1791000000165 } from './migrations/1791000000165-
 import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/1791000000557-ScopeIdempotencyKeyByTenant';
 import { AddTimeLogOneRunningTimerPerEmployee1791000018800 } from './migrations/1791000018800-AddTimeLogOneRunningTimerPerEmployee';
 import { MigrationLockingDataSource } from './migration-run-lock';
+import { withKeyColumnGenerations } from './generated-column-synchronization';
 
 /**
  * The unique rules the migrations create, as schema synchronization (`DB_SYNCHRONIZE`) meets them. Synchronization
@@ -742,6 +743,19 @@ interface MetadataBuilder {
 	buildMetadatas(): Promise<void>;
 }
 
+/** The statements TypeORM runs to create the table of `metadata`, recorded without a server. */
+async function createdStatements(dataSource: DataSource, metadata: EntityMetadata): Promise<string[]> {
+	const runner = dataSource.createQueryRunner();
+	runner.enableSqlMemory();
+	await runner.createTable(Table.create(metadata, dataSource.driver), false, false);
+	return runner.getMemorySql().upQueries.map((statement) => statement.query);
+}
+
+/** The name of each generated column `generatedColumns` writes. */
+function namesOf(generated: string[]): string[] {
+	return generated.map((column) => column.split(' ')[0]);
+}
+
 describe('the unique rules the migrations create, under schema synchronization', () => {
 	beforeAll(() => {
 		jest.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -1068,7 +1082,9 @@ describe('the unique rules the migrations create, under schema synchronization',
 			async () => {
 				await dataSource.synchronize();
 
-				const pending = await dataSource.driver.createSchemaBuilder().log();
+				const pending = await withKeyColumnGenerations(dataSource, () =>
+					dataSource.driver.createSchemaBuilder().log()
+				);
 				for (const table of TABLES) {
 					const changes = pending.upQueries.filter((change) =>
 						change.query.includes(quotedName(table.table))
@@ -1100,10 +1116,7 @@ describe('the unique rules the migrations create, under schema synchronization',
 
 				for (const table of TABLES) {
 					const metadata = dataSource.getMetadata(table.table);
-					const runner = dataSource.createQueryRunner();
-					runner.enableSqlMemory();
-					await runner.createTable(Table.create(metadata, dataSource.driver), false, false);
-					const created = runner.getMemorySql().upQueries.map((statement) => statement.query);
+					const created = await createdStatements(dataSource, metadata);
 					const migrated = await recordedStatements('mysql', table.migrations);
 					expect({
 						table: table.table,
@@ -1115,6 +1128,46 @@ describe('the unique rules the migrations create, under schema synchronization',
 						synchronized: true,
 						rules: keyPartsByName(migratedUniqueIndexes(migrated, table.table)),
 						keyColumns: keyColumnsOn('mysql', generatedColumns(migrated, table.table))
+					});
+				}
+			},
+			SYNCHRONIZATION_TIMEOUT
+		);
+
+		it(
+			'reads no key column back after a write, and still builds every key column when it synchronizes',
+			async () => {
+				const dataSource = await withModulesOn('mysql', async (entities) => {
+					const source = new MigrationLockingDataSource({
+						type: 'mysql',
+						database: 'synchronized',
+						entities
+					});
+					await (source as unknown as MetadataBuilder).buildMetadatas();
+					return source;
+				});
+
+				for (const table of TABLES) {
+					const metadata = dataSource.getMetadata(table.table);
+					const migrated = await recordedStatements('mysql', table.migrations);
+					const keyColumns = namesOf(generatedColumns(migrated, table.table));
+					const readBack = metadata.getInsertionReturningColumns().map((column) => column.databaseName);
+					const built = await withKeyColumnGenerations(dataSource, () =>
+						createdStatements(dataSource, metadata)
+					);
+					const generatedAfterTheBuild = metadata.columns.filter(
+						(column) => column.generatedType !== undefined
+					);
+					expect({
+						table: table.table,
+						keyColumnsReadBack: readBack.filter((column) => keyColumns.includes(column)),
+						built: generatedColumns(built, table.table),
+						generatedAfterTheBuild: generatedAfterTheBuild.length
+					}).toEqual({
+						table: table.table,
+						keyColumnsReadBack: [],
+						built: keyColumnsOn('mysql', generatedColumns(migrated, table.table)),
+						generatedAfterTheBuild: 0
 					});
 				}
 			},

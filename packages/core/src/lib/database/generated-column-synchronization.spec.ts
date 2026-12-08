@@ -1,5 +1,9 @@
 import { DataSource } from 'typeorm';
-import { recordMigratedGeneratedColumns } from './generated-column-synchronization';
+import {
+	recordMigratedGeneratedColumns,
+	takeKeyColumnGenerations,
+	withKeyColumnGenerations
+} from './generated-column-synchronization';
 
 interface DeclaredColumn {
 	databaseName: string;
@@ -121,5 +125,70 @@ describe('recordMigratedGeneratedColumns', () => {
 		await recordMigratedGeneratedColumns(dataSource);
 
 		expect(query).not.toHaveBeenCalled();
+	});
+});
+
+describe('takeKeyColumnGenerations and withKeyColumnGenerations', () => {
+	/** A key column: generated, never read or written. */
+	const keyColumn = () => ({ ...DELETED_KEY, isSelect: false, isInsert: false, isUpdate: false });
+
+	/** A generated column the entity reads. */
+	const readColumn = () => ({ ...RUNNING_TIMER_KEY, isSelect: true, isInsert: false, isUpdate: false });
+
+	function dataSourceWith(...columns: DeclaredColumn[]): DataSource {
+		return { entityMetadatas: [{ tableName: 'time_log', columns }] } as unknown as DataSource;
+	}
+
+	function generationOf(column: DeclaredColumn): DeclaredColumn {
+		return {
+			databaseName: column.databaseName,
+			generatedType: column.generatedType,
+			asExpression: column.asExpression
+		};
+	}
+
+	it('takes the generation off a generated column never read or written, and leaves it on one the entity reads', () => {
+		const key = keyColumn();
+		const read = readColumn();
+
+		takeKeyColumnGenerations(dataSourceWith(key, read));
+
+		expect([generationOf(key), generationOf(read)]).toEqual([
+			{ databaseName: 'deletedKey', generatedType: undefined, asExpression: undefined },
+			RUNNING_TIMER_KEY
+		]);
+	});
+
+	it('puts the generation back while a build runs, and takes it off again after it, failed or not', async () => {
+		const key = keyColumn();
+		const dataSource = dataSourceWith(key);
+		takeKeyColumnGenerations(dataSource);
+		const seen: DeclaredColumn[] = [];
+		const failure = new Error('the build failed');
+
+		const built = await withKeyColumnGenerations(dataSource, async () => {
+			seen.push(generationOf(key));
+			return 'built';
+		});
+		const failed = withKeyColumnGenerations(dataSource, async () => {
+			seen.push(generationOf(key));
+			throw failure;
+		});
+
+		await expect(failed).rejects.toBe(failure);
+		expect({ built, seen, after: generationOf(key) }).toEqual({
+			built: 'built',
+			seen: [DELETED_KEY, DELETED_KEY],
+			after: { databaseName: 'deletedKey', generatedType: undefined, asExpression: undefined }
+		});
+	});
+
+	it('runs the build of a data source that took nothing off with its metadata as it is', async () => {
+		const key = keyColumn();
+		const dataSource = dataSourceWith(key);
+
+		const seen = await withKeyColumnGenerations(dataSource, async () => generationOf(key));
+
+		expect({ seen, after: generationOf(key) }).toEqual({ seen: DELETED_KEY, after: DELETED_KEY });
 	});
 });

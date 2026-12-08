@@ -87,6 +87,15 @@
 				"testPathIgnorePatterns": ["/node_modules/"],
 				"passWithNoTests": false
 			}
+		},
+		"test-migration-runtime": {
+			"executor": "@nx/jest:jest",
+			"options": {
+				"jestConfig": "packages/core/jest.config.ts",
+				"testFile": "src/lib/database/migration-key-columns-runtime\\.spec\\.ts$",
+				"testPathIgnorePatterns": ["/node_modules/"],
+				"passWithNoTests": false
+			}
 		}
 	}
 }

@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import { DataSource, Migration, MigrationExecutor, QueryRunner } from 'typeorm';
 import { DatabaseTypeEnum } from '@gauzy/config';
 import { leaveExpressionIndexesToMigrations } from './expression-index-synchronization';
-import { recordMigratedGeneratedColumns } from './generated-column-synchronization';
+import {
+	recordMigratedGeneratedColumns,
+	takeKeyColumnGenerations,
+	withKeyColumnGenerations
+} from './generated-column-synchronization';
 import { MYSQL_DRIVERS } from './migration-helpers';
 
 /**
@@ -209,16 +213,25 @@ async function discardMySqlSession(queryRunner: QueryRunner): Promise<void> {
  * Its schema synchronization (`DB_SYNCHRONIZE`, development only) leaves to the migrations the indexes
  * PostgreSQL holds on an expression, which TypeORM cannot read (see expression-index-synchronization.ts), and records
  * on MySQL the expression of the generated columns the migrations created (see generated-column-synchronization.ts).
+ * The MySQL key columns of the unique rules keep their generation only while the schema is built, so no query of the
+ * application reads them back.
  */
 export class MigrationLockingDataSource extends DataSource {
+	protected override async buildMetadatas(): Promise<void> {
+		await super.buildMetadatas();
+		takeKeyColumnGenerations(this);
+	}
+
 	override async synchronize(dropBeforeSync = false): Promise<void> {
-		// Not connected, TypeORM's own method throws the right error; dropped first, the schema holds nothing to keep.
-		const keepsTheSchema = this.isInitialized && !dropBeforeSync;
-		if (keepsTheSchema) {
-			await leaveExpressionIndexesToMigrations(this);
-			await recordMigratedGeneratedColumns(this);
-		}
-		return super.synchronize(dropBeforeSync);
+		return withKeyColumnGenerations(this, async () => {
+			// Not connected, TypeORM's own method throws the right error; dropped first, the schema holds nothing to keep.
+			const keepsTheSchema = this.isInitialized && !dropBeforeSync;
+			if (keepsTheSchema) {
+				await leaveExpressionIndexesToMigrations(this);
+				await recordMigratedGeneratedColumns(this);
+			}
+			return super.synchronize(dropBeforeSync);
+		});
 	}
 
 	override async runMigrations(options?: RunMigrationsOptions): Promise<Migration[]> {

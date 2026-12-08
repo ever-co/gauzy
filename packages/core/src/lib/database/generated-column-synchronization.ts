@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { MetadataTableType } from 'typeorm/driver/types/MetadataTableType';
 import { DatabaseTypeEnum } from '@gauzy/config';
 
@@ -77,4 +78,65 @@ async function recordedColumns(dataSource: DataSource, metadataTable: string): P
 
 function qualifiedName(table: string, column: string): string {
 	return `${table}.${column}`;
+}
+
+/** How the database computes a generated column, which TypeORM reads off the column's metadata. */
+interface ColumnGeneration {
+	column: ColumnMetadata;
+	asExpression?: string;
+	generatedType?: 'VIRTUAL' | 'STORED';
+}
+
+const KEY_COLUMN_GENERATIONS = new WeakMap<DataSource, ColumnGeneration[]>();
+
+/**
+ * Takes off the metadata of `dataSource` the generation of every generated column its entities never read or write:
+ * the key columns of the migrations' MySQL unique rules. TypeORM reads every generated column back after it writes
+ * a row, whatever the column's `select` option, which put the key columns in the statements of a running application
+ * and in the rows it returns. A schema build still needs the generation: `withKeyColumnGenerations` puts it back.
+ */
+export function takeKeyColumnGenerations(dataSource: DataSource): void {
+	const generations: ColumnGeneration[] = [];
+	for (const metadata of dataSource.entityMetadatas) {
+		for (const column of metadata.columns.filter(isKeyColumn)) {
+			generations.push({ column, asExpression: column.asExpression, generatedType: column.generatedType });
+		}
+	}
+	KEY_COLUMN_GENERATIONS.set(dataSource, generations);
+	takeOff(generations);
+}
+
+/**
+ * Runs `build`, a schema synchronization or the statements one would run, with the generation of the key columns back
+ * on the metadata of `dataSource`, and takes it off again.
+ */
+export async function withKeyColumnGenerations<T>(dataSource: DataSource, build: () => Promise<T>): Promise<T> {
+	const generations = KEY_COLUMN_GENERATIONS.get(dataSource) ?? [];
+	putBack(generations);
+	try {
+		return await build();
+	} finally {
+		takeOff(generations);
+	}
+}
+
+/** A generated column no statement may read or write: MySQL computes it for a unique rule. */
+function isKeyColumn(column: ColumnMetadata): boolean {
+	const generated = column.generatedType !== undefined;
+	const used = [column.isSelect, column.isInsert, column.isUpdate].some(Boolean);
+	return generated && !used;
+}
+
+function takeOff(generations: ColumnGeneration[]): void {
+	for (const generation of generations) {
+		generation.column.asExpression = undefined;
+		generation.column.generatedType = undefined;
+	}
+}
+
+function putBack(generations: ColumnGeneration[]): void {
+	for (const generation of generations) {
+		generation.column.asExpression = generation.asExpression;
+		generation.column.generatedType = generation.generatedType;
+	}
 }
