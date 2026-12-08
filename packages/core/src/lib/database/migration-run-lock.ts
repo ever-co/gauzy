@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { DataSource, Migration, MigrationExecutor, QueryRunner } from 'typeorm';
 import { DatabaseTypeEnum } from '@gauzy/config';
+import { leaveExpressionIndexesToMigrations } from './expression-index-synchronization';
 import { MYSQL_DRIVERS } from './migration-helpers';
 
 /**
@@ -203,8 +204,20 @@ async function discardMySqlSession(queryRunner: QueryRunner): Promise<void> {
  *
  * Used for every Gauzy data source that runs migrations: the application's (`DatabaseModule`), the
  * migration CLI and the seeder. SQLite runs exactly as before.
+ *
+ * Its schema synchronization (`DB_SYNCHRONIZE`, development only) leaves to the migrations the indexes
+ * PostgreSQL holds on an expression, which TypeORM cannot read (see expression-index-synchronization.ts).
  */
 export class MigrationLockingDataSource extends DataSource {
+	override async synchronize(dropBeforeSync = false): Promise<void> {
+		// Not connected, TypeORM's own method throws the right error; dropped first, the schema holds no index.
+		const keepsTheSchema = this.isInitialized && !dropBeforeSync;
+		if (keepsTheSchema) {
+			await leaveExpressionIndexesToMigrations(this);
+		}
+		return super.synchronize(dropBeforeSync);
+	}
+
 	override async runMigrations(options?: RunMigrationsOptions): Promise<Migration[]> {
 		const runLock = migrationRunLockFor(this.options);
 		if (!runLock || !this.isInitialized) {

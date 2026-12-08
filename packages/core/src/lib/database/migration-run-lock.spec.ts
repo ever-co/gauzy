@@ -525,4 +525,43 @@ describe('migration run lock', () => {
 			expect(plain).toHaveBeenCalled();
 		});
 	});
+
+	describe('MigrationLockingDataSource.synchronize', () => {
+		/** The override, called on a stand-in Postgres data source whose database holds `UQ_channel_default` on an expression. */
+		const synchronize = async (isInitialized: boolean, dropBeforeSync?: boolean) => {
+			const log: string[] = [];
+			const index = { name: 'UQ_channel_default', synchronize: true };
+			const dataSource = {
+				options: { type: 'postgres' },
+				isInitialized,
+				entityMetadatas: [{ tableName: 'channel', indices: [index] }],
+				query: async () => {
+					log.push('read the indexes held on an expression');
+					return [{ table: 'channel', name: 'UQ_channel_default' }];
+				}
+			};
+			jest.spyOn(DataSource.prototype, 'synchronize').mockImplementation(async (drop?: boolean) => {
+				log.push(`synchronize, drop first: ${drop}, UQ_channel_default synchronized: ${index.synchronize}`);
+			});
+			await MigrationLockingDataSource.prototype.synchronize.call(
+				dataSource as unknown as MigrationLockingDataSource,
+				dropBeforeSync
+			);
+			return log;
+		};
+
+		it('leaves the indexes held on an expression to the migrations before TypeORM synchronizes', async () => {
+			expect(await synchronize(true)).toEqual([
+				'read the indexes held on an expression',
+				'synchronize, drop first: false, UQ_channel_default synchronized: false'
+			]);
+		});
+
+		it('reads nothing when the schema is dropped first, or when the data source is not connected', async () => {
+			expect([await synchronize(true, true), await synchronize(false)]).toEqual([
+				['synchronize, drop first: true, UQ_channel_default synchronized: true'],
+				['synchronize, drop first: false, UQ_channel_default synchronized: true']
+			]);
+		});
+	});
 });
