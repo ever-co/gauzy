@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException, ValidationPipe } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { BaseEntityEnum, ITask, ITaskUpdateInput } from '@gauzy/contracts';
+import { ReservedKeyValidationPipe } from '../shared/pipes/reserved-key-validation.pipe';
 import { TaskUpdateCommand } from '../tasks/commands/task-update.command';
 import { TaskRecordPatchDTO } from '../tasks/dto/task-record-patch.dto';
 import { Task } from '../tasks/task.entity';
@@ -19,7 +20,7 @@ import {
  * Validates a task change as the task update route validates its body, and refuses a field the update does not
  * take instead of dropping it.
  */
-const TASK_PATCH_PIPE = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true });
+const TASK_PATCH_PIPE = new ReservedKeyValidationPipe({ whitelist: true, forbidNonWhitelisted: true });
 
 /**
  * The writer of tasks, by the rules of `PUT /tasks/:id`.
