@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { QueryRunner } from 'typeorm';
 import { DatabaseTypeEnum } from '@gauzy/config';
 import type { PluginPermissionContribution } from '@gauzy/plugin';
+import { DEFAULT_ROLE_PERMISSIONS } from '../role-permission/default-role-permissions';
 
 /** The three SQL families Gauzy migrations are written for. */
 export type MigrationDialect = 'postgres' | 'sqlite' | 'mysql';
@@ -476,8 +477,13 @@ const GRANT_DISABLED: Readonly<Record<MigrationDialect, string>> = { postgres: '
 /** Rows per insert, well inside the strictest driver's limit on bound parameters (999 on older SQLite builds). */
 const GRANT_ROWS_PER_INSERT = 200;
 
+/** The roles a tenant is provisioned with: the seed and sign-up give a plugin's `defaultFor` to these roles only. */
+const PROVISIONED_ROLE_NAMES: ReadonlySet<string> = new Set<string>(DEFAULT_ROLE_PERMISSIONS.map(({ role }) => role));
+
 /**
- * The grants the contributions' `defaultFor` names, by role: what a tenant provisioned from now on receives.
+ * The grants the contributions' `defaultFor` names, by role: what a tenant provisioned from now on receives. A role
+ * name the platform does not provision is left out, as provisioning leaves it out: a role a tenant created under that
+ * name is not the one the declaration means.
  *
  * @param contributions The permission contributions of a plugin.
  * @returns The permission values each role name receives, in the contributions' order.
@@ -486,6 +492,9 @@ export function roleGrantsOf(contributions: readonly PluginPermissionContributio
 	const grants: Record<string, string[]> = {};
 	for (const contribution of contributions) {
 		for (const role of contribution.defaultFor ?? []) {
+			if (!PROVISIONED_ROLE_NAMES.has(role)) {
+				continue;
+			}
 			const held = grants[role] ?? [];
 			grants[role] = [...held, contribution.value];
 		}

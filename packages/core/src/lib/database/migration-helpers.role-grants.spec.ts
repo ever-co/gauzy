@@ -29,6 +29,14 @@ describe('roleGrantsOf', () => {
 
 		expect(grants).toEqual({ ADMIN: ['ACME_VIEW', 'ACME_EDIT'], EMPLOYEE: ['ACME_VIEW'] });
 	});
+
+	it('leaves out a role name no tenant is provisioned with, as the seed does', () => {
+		const grants = roleGrantsOf([
+			{ value: 'ACME_VIEW', label: 'View', defaultFor: ['ADMIN', 'ACCOUNTANT', 'DATA_ENTRY'] }
+		]);
+
+		expect(grants).toEqual({ ADMIN: ['ACME_VIEW'], DATA_ENTRY: ['ACME_VIEW'] });
+	});
 });
 
 describe('grantRolePermissions on SQLite', () => {
