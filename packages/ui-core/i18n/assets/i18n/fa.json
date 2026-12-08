@@ -8528,38 +8528,102 @@
     "REDIRECT_TO_HOME": "به‌زودی به صفحه اصلی هدایت می‌شوید."
   },
   "SETTINGS_FEATURES_DESCRIPTION": {
-    "INVOICE": {},
-    "INCOME": {},
-    "EXPENSE": {},
-    "PAYMENT": {},
-    "PROPOSAL": {},
-    "SALES_PIPELINE": {},
-    "TASK_DASHBOARD": {},
-    "JOBS": {},
-    "EMPLOYEES": {},
-    "TIME_ACTIVITY": {},
-    "TIMESHEET": {},
-    "APPOINTMENT_SCHEDULE": {},
-    "CANDIDATE": {},
-    "MANAGE_ORGANIZATION": {},
-    "PRODUCT_INVENTORY": {},
-    "PROJECT": {},
-    "ORGANIZATION_TEAM": {},
-    "ORGANIZATION_DOCUMENT": {},
-    "LEAD_CUSTOMER_CLIENT": {},
-    "GOAL_AND_OBJECTIVE": {},
-    "ALL_REPORT": {},
-    "USERS": {},
-    "ORGANIZATIONS": {},
-    "APPS_INTEGRATIONS": {},
-    "EMAIL_HISTORY": {},
-    "SETTING": {},
-    "ENTITY_IMPORT_EXPORT": {},
-    "CUSTOM_SMTP": {},
-    "ROLES_PERMISSIONS": {},
-    "TIME_TRACKING": {},
-    "ESTIMATE": {},
-    "DASHBOARD": {},
+    "INVOICE": {
+      "MANAGE_INVOICE_CREATE_FIRST_INVOICE": "مدیریت فاکتورها و ایجاد نخستین فاکتور"
+    },
+    "INCOME": {
+      "CREATE_FIRST_INCOME": "ثبت نخستین درآمد"
+    },
+    "EXPENSE": {
+      "CREATE_FIRST_EXPENSE": "ثبت نخستین هزینه"
+    },
+    "PAYMENT": {
+      "MANAGE_PAYMENT_CREATE_FIRST_PAYMENT": "مدیریت پرداخت‌ها و ثبت نخستین پرداخت"
+    },
+    "PROPOSAL": {
+      "MANAGE_PROPOSAL_REGISTER_FIRST_PROPOSAL": "مدیریت پیشنهادها و ثبت نخستین پیشنهاد"
+    },
+    "SALES_PIPELINE": {
+      "CREATE_SALES_PIPELINE": "ایجاد فرایند فروش"
+    },
+    "TASK_DASHBOARD": {
+      "TASK_DASHBOARD": "داشبورد وظایف"
+    },
+    "JOBS": {
+      "JOB_SEARCH_JOBS_MATCHING": "جست‌وجوی شغل و تطبیق فرصت‌های شغلی"
+    },
+    "EMPLOYEES": {
+      "MANAGE_EMPLOYEES_ADD_OR_INVITE_EMPLOYEES": "مدیریت کارکنان و افزودن یا دعوت از آن‌ها"
+    },
+    "TIME_ACTIVITY": {
+      "MANAGE_TIME_ACTIVITY_SCREENSHOTS_APP_VISITED_SITES_ACTIVITIES": "مدیریت فعالیت زمانی، تصاویر صفحه، برنامه‌ها، وب‌سایت‌های بازدیدشده و فعالیت‌ها"
+    },
+    "TIMESHEET": {
+      "MANAGE_EMPLOYEE_TIMESHEET_DAILY_WEEKLY_CALENDAR_CREATE_FIRST_TIMESHEET": "مدیریت برگه زمانی کارکنان در نمای روزانه، هفتگی و تقویمی و ایجاد نخستین برگه زمانی"
+    },
+    "APPOINTMENT_SCHEDULE": {
+      "EMPLOYEE_APPOINTMENT_SCHEDULES_BOOK_PUBLIC_APPOINTMENT": "مدیریت برنامه نوبت‌دهی کارکنان و رزرو نوبت عمومی"
+    },
+    "CANDIDATE": {
+      "MANAGE_CANDIDATES_INTERVIEWS_INVITES": "مدیریت داوطلبان، مصاحبه‌ها و دعوت‌نامه‌ها"
+    },
+    "MANAGE_ORGANIZATION": {
+      "MANAGE_ORGANIZATION_DETAILS_LOCATION_AND_SETTINGS": "مدیریت اطلاعات، موقعیت مکانی و تنظیمات سازمان"
+    },
+    "PRODUCT_INVENTORY": {
+      "MANAGE_PRODUCT_INVENTORY_CREATE_FIRST_PRODUCT": "مدیریت موجودی محصولات و ایجاد نخستین محصول"
+    },
+    "PROJECT": {
+      "MANAGE_PROJECT_CREATE_FIRST_PROJECT": "مدیریت پروژه‌ها و ایجاد نخستین پروژه"
+    },
+    "ORGANIZATION_TEAM": {
+      "MANAGE_ORGANIZATION_TEAM_CREATE_FIRST_TEAM": "مدیریت تیم‌های سازمان و ایجاد نخستین تیم"
+    },
+    "ORGANIZATION_DOCUMENT": {
+      "MANAGE_ORGANIZATION_DOCUMENT_CREATE_FIRST_DOCUMENT": "مدیریت اسناد سازمان و ایجاد نخستین سند"
+    },
+    "LEAD_CUSTOMER_CLIENT": {
+      "MANAGE_LEADS_CUSTOMERS_AND_CLIENTS_CREATE_FIRST_CUSTOMER/CLIENTS": "مدیریت سرنخ‌ها، مشتریان و کارفرمایان و ایجاد نخستین مشتری"
+    },
+    "GOAL_AND_OBJECTIVE": {
+      "MANAGE_GOALS_AND_OBJECTIVES": "مدیریت اهداف و مقاصد"
+    },
+    "ALL_REPORT": {
+      "MANAGE_EXPENSE_WEEKLY_TIME_ACTIVITY_AND_ETC_REPORTS": "مدیریت گزارش‌های هزینه، گزارش هفتگی، زمان، فعالیت و سایر گزارش‌ها"
+    },
+    "USERS": {
+      "MANAGE_TENANT_USERS": "مدیریت کاربران مستأجر"
+    },
+    "ORGANIZATIONS": {
+      "MANAGE_TENANT_ORGANIZATIONS": "مدیریت سازمان‌های مستأجر"
+    },
+    "APPS_INTEGRATIONS": {
+      "MANAGE_AVAILABLE_APPS_INTEGRATIONS_LIKE_UPWORK_HUBSTAFF": "مدیریت برنامه‌ها و یکپارچه‌سازی‌های موجود، مانند Upwork و Hubstaff"
+    },
+    "EMAIL_HISTORY": {
+      "MANAGE_EMAIL_HISTORY": "مدیریت تاریخچه ایمیل‌ها"
+    },
+    "SETTING": {
+      "MANAGE_SETTING": "مدیریت تنظیمات"
+    },
+    "ENTITY_IMPORT_EXPORT": {
+      "MANAGE_ENTITY_IMPORT_AND_EXPORT": "مدیریت درون‌ریزی و برون‌بری موجودیت‌ها"
+    },
+    "CUSTOM_SMTP": {
+      "MANAGE_TENANT_ORGANIZATION_CUSTOM_SMTP": "مدیریت SMTP سفارشی مستأجر و سازمان"
+    },
+    "ROLES_PERMISSIONS": {
+      "MANAGE_ROLES_PERMISSIONS": "مدیریت نقش‌ها و مجوزها"
+    },
+    "TIME_TRACKING": {
+      "DOWNLOAD_DESKTOP_APP_CREATE_FIRST_TIMESHEET": "دریافت برنامه دسکتاپ و ایجاد نخستین برگه زمانی"
+    },
+    "ESTIMATE": {
+      "MANAGE_ESTIMATE_CREATE_FIRST_ESTIMATE": "مدیریت برآوردها و ایجاد نخستین برآورد"
+    },
+    "DASHBOARD": {
+      "GO_TO_DASHBOARD_MANAGE_EMPLOYEE_STATISTICS_TIME_TRACKING_DASHBOARD": "رفتن به داشبورد و مدیریت آمار کارکنان و داشبورد ثبت زمان"
+    },
     "ORDERS": {},
     "CART": {},
     "CATALOG": {},
@@ -8605,7 +8669,9 @@
     "RECORD_ACCESS_RULES": {},
     "DIRECTORY_SIGN-IN_AND_PROVISIONING": {},
     "PERSONAL_DATA_REQUESTS_AND_RETENTION": {},
-    "DOCUMENTS": {}
+    "DOCUMENTS": {
+      "CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "مرکز یکپارچه اسناد شرکت شامل بارگذاری فایل، صفحه‌های ویکی، بازبینی و پایگاه دانش هوش مصنوعی"
+    }
   },
   "FOOTER": {
     "PRIVACY_POLICY": "سیاست حفظ حریم خصوصی",
