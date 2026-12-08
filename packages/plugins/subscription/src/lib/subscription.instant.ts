@@ -1,6 +1,10 @@
 import { TransformFnParams } from 'class-transformer';
 import { isISO8601 } from 'class-validator';
 
+/** ISO 8601 text in its extended form, the one the engine reads: the date, then optionally a time and a zone. */
+const EXTENDED_ISO_INSTANT =
+	/^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})(?:(?<time>[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)(?<zone>[Zz]|[+-]\d{2}:?\d{2})?)?$/;
+
 /**
  * Reads an instant a caller sent, over REST or GraphQL, as a `Date`.
  *
@@ -12,10 +16,42 @@ import { isISO8601 } from 'class-validator';
  */
 export function instantOf(sent: Date | string | number): Date {
 	if (typeof sent === 'string') {
-		return new Date(sent.trim());
+		return instantOfText(sent.trim());
 	}
 
 	return new Date(sent);
+}
+
+/**
+ * A date-time with no zone is read as UTC, as the `DateTime` scalar documents: the engine reads it in the server's own
+ * zone, so the same request would name another instant on each deployment. A date alone is already read as UTC.
+ *
+ * @param text The text, trimmed.
+ * @returns The instant.
+ */
+function instantOfText(text: string): Date {
+	const match = EXTENDED_ISO_INSTANT.exec(text);
+
+	if (isDateTimeWithoutZone(match)) {
+		return new Date(`${text}Z`);
+	}
+
+	return new Date(text);
+}
+
+/**
+ * @param match The text matched as extended ISO 8601, or null when it is not.
+ * @returns True when the text names a time of day and no zone.
+ */
+function isDateTimeWithoutZone(match: RegExpExecArray | null): boolean {
+	if (!match) {
+		return false;
+	}
+
+	const hasTime = match.groups.time !== undefined;
+	const hasZone = match.groups.zone !== undefined;
+
+	return hasTime && !hasZone;
 }
 
 /**

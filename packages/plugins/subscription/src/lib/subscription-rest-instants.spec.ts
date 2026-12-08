@@ -38,7 +38,8 @@ const SENT_FORMS: [string, string | number][] = [
 /** November 26 in each form the members read by the subscription instant rule take it. */
 const INSTANT_FORMS: [string, string | number][] = [
 	...SENT_FORMS,
-	['RFC 3339 text with spaces around it', ` ${NOVEMBER_26.toISOString()} `]
+	['RFC 3339 text with spaces around it', ` ${NOVEMBER_26.toISOString()} `],
+	['date-time text with no zone', '2026-11-26T00:00:00']
 ];
 
 /** Values a JSON body can carry in an instant's place that name no instant. */

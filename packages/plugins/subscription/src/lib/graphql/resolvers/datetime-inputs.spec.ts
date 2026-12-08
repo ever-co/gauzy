@@ -29,6 +29,7 @@ const DECEMBER_26 = new Date('2026-12-26T00:00:00.000Z');
 const SENT_FORMS: [string, string | number][] = [
 	['RFC 3339 text', NOVEMBER_26.toISOString()],
 	['RFC 3339 text with spaces around it', ` ${NOVEMBER_26.toISOString()} `],
+	['date-time text with no zone', '2026-11-26T00:00:00'],
 	['a millisecond count', NOVEMBER_26.getTime()]
 ];
 
