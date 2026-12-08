@@ -648,9 +648,20 @@ async function installMigratedKeyColumnsAndRules(query: RunQuery, table: Migrate
 		...[...rules].map(([name, rule]) => `ADD UNIQUE INDEX ${quotedName(name)} (${keyPartList(rule.keyParts)})`)
 	];
 	await query(`ALTER TABLE ${quotedName(table.table)} ${changes.join(', ')}`);
-	await query(`DELETE FROM \`typeorm_metadata\` WHERE \`type\` = 'GENERATED_COLUMN' AND \`table\` = ?`, [
-		table.table
-	]);
+	await forgetRecordedKeyColumns(query, table.table);
+}
+
+const MYSQL_METADATA_TABLE = `
+	SELECT 1 FROM \`information_schema\`.\`TABLES\`
+	WHERE \`TABLE_SCHEMA\` = DATABASE() AND \`TABLE_NAME\` = 'typeorm_metadata'`;
+
+/** Drops TypeORM's record of the key columns of `table`, which TypeORM keeps only once it created a generated column. */
+async function forgetRecordedKeyColumns(query: RunQuery, table: string): Promise<void> {
+	const metadataTables = (await query(MYSQL_METADATA_TABLE)) as unknown[];
+	if (metadataTables.length === 0) {
+		return;
+	}
+	await query(`DELETE FROM \`typeorm_metadata\` WHERE \`type\` = 'GENERATED_COLUMN' AND \`table\` = ?`, [table]);
 }
 
 async function dropForeignKeysOnFoldedScope(query: RunQuery, table: string, keyColumn: string): Promise<void> {
