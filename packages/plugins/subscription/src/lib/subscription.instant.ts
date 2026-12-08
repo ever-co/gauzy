@@ -1,9 +1,8 @@
 import { TransformFnParams } from 'class-transformer';
-import { isISO8601 } from 'class-validator';
 
 /** ISO 8601 text in its extended form, the one the engine reads: the date, then optionally a time and a zone. */
 const EXTENDED_ISO_INSTANT =
-	/^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})(?:(?<time>[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)(?<zone>[Zz]|[+-]\d{2}:?\d{2})?)?$/;
+	/^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})(?:(?<time>[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)(?<zone>[Zz]|[+-]\d{2}(?::?\d{2})?)?)?$/;
 
 /**
  * Reads an instant a caller sent, over REST or GraphQL, as a `Date`.
@@ -12,7 +11,7 @@ const EXTENDED_ISO_INSTANT =
  * trimmed, and the engine reads the same text with its spaces as no instant at all.
  *
  * @param sent The instant as it was sent: RFC 3339 or date text, a millisecond count, or a `Date`.
- * @returns The instant.
+ * @returns The instant, or an invalid date when the text names none.
  */
 export function instantOf(sent: Date | string | number): Date {
 	if (typeof sent === 'string') {
@@ -23,14 +22,24 @@ export function instantOf(sent: Date | string | number): Date {
 }
 
 /**
- * A date-time with no zone is read as UTC, as the `DateTime` scalar documents: the engine reads it in the server's own
- * zone, so the same request would name another instant on each deployment. A date alone is already read as UTC.
+ * Only the extended form is read: the engine cannot read the basic form (`20261126T101530Z`), and its own parser rolls
+ * a day the calendar does not have over, so 30 February would become 2 March. A date-time with no zone is read as UTC,
+ * as the `DateTime` scalar documents: the engine reads it in the server's own zone, so the same request would name
+ * another instant on each deployment. A date alone is already read as UTC.
  *
  * @param text The text, trimmed.
- * @returns The instant.
+ * @returns The instant, or an invalid date when the text names none.
  */
 function instantOfText(text: string): Date {
 	const match = EXTENDED_ISO_INSTANT.exec(text);
+
+	if (!match) {
+		return new Date(Number.NaN);
+	}
+
+	if (!isCalendarDay(match)) {
+		return new Date(Number.NaN);
+	}
 
 	if (isDateTimeWithoutZone(match)) {
 		return new Date(`${text}Z`);
@@ -40,14 +49,26 @@ function instantOfText(text: string): Date {
 }
 
 /**
- * @param match The text matched as extended ISO 8601, or null when it is not.
+ * @param match The text matched as extended ISO 8601.
+ * @returns True when its date is a day the calendar has.
+ */
+function isCalendarDay(match: RegExpExecArray): boolean {
+	const year = Number(match.groups.year);
+	const month = Number(match.groups.month);
+	const day = Number(match.groups.day);
+	const date = new Date(Date.UTC(year, month - 1, day));
+	const keepsYear = date.getUTCFullYear() === year;
+	const keepsMonth = date.getUTCMonth() === month - 1;
+	const keepsDay = date.getUTCDate() === day;
+
+	return keepsYear && keepsMonth && keepsDay;
+}
+
+/**
+ * @param match The text matched as extended ISO 8601.
  * @returns True when the text names a time of day and no zone.
  */
-function isDateTimeWithoutZone(match: RegExpExecArray | null): boolean {
-	if (!match) {
-		return false;
-	}
-
+function isDateTimeWithoutZone(match: RegExpExecArray): boolean {
 	const hasTime = match.groups.time !== undefined;
 	const hasZone = match.groups.zone !== undefined;
 
@@ -57,41 +78,34 @@ function isDateTimeWithoutZone(match: RegExpExecArray | null): boolean {
 /**
  * Reads a JSON body member declared as an instant (`instantOf`), for `@Transform` ahead of `@IsDate()`.
  *
- * Only ISO 8601 text on a day the calendar has and a finite millisecond count are read. Any other value reaches
- * `@IsDate()` as it was sent, which refuses it: the engine's own conversion would read `true` as an instant in 1970
- * and `"2026-02-30"` as 2 March. A `Date`, null and a missing member reach the handler as they came.
+ * Text and a number become a `Date` only when `instantOf` reads them as one, so the reading is its own check. Any other
+ * value reaches `@IsDate()` as it was sent, which refuses it: the engine's own conversion would read `true` as an
+ * instant in 1970. A `Date`, null and a missing member reach the handler as they came.
  *
  * @param params The member's value as the body carried it.
  * @returns The instant, or the value as it came.
  */
 export function toSentInstant({ value }: TransformFnParams): unknown {
-	if (isInstantText(value)) {
-		return instantOf(value);
+	if (!isInstantForm(value)) {
+		return value;
 	}
 
-	if (isMillisecondCount(value)) {
-		return instantOf(value);
+	const instant = instantOf(value);
+
+	if (Number.isNaN(instant.getTime())) {
+		return value;
 	}
 
-	return value;
+	return instant;
 }
 
 /**
  * @param value A body member's value.
- * @returns True when it is ISO 8601 text, spaces around it aside, on a day the calendar has.
+ * @returns True when it is text or a number, the two forms a JSON body carries an instant in.
  */
-function isInstantText(value: unknown): value is string {
-	if (typeof value !== 'string') {
-		return false;
-	}
+function isInstantForm(value: unknown): value is string | number {
+	const isText = typeof value === 'string';
+	const isNumber = typeof value === 'number';
 
-	return isISO8601(value.trim(), { strict: true });
-}
-
-/**
- * @param value A body member's value.
- * @returns True when it is a number a millisecond count can be.
- */
-function isMillisecondCount(value: unknown): value is number {
-	return typeof value === 'number' && Number.isFinite(value);
+	return isText || isNumber;
 }

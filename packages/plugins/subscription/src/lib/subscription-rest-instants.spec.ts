@@ -48,7 +48,8 @@ const NOT_INSTANTS: [string, unknown][] = [
 	['a one-item list of RFC 3339 text', [NOVEMBER_26.toISOString()]],
 	['an object', { at: NOVEMBER_26.toISOString() }],
 	['a day the calendar does not have', '2026-02-30'],
-	['text that is not ISO 8601', 'November 26, 2026']
+	['text that is not ISO 8601', 'November 26, 2026'],
+	['the basic ISO 8601 form', '20261126T000000Z']
 ];
 
 /** The pipe every one of these routes states: `@UseValidationPipe({ transform: true, whitelist: true })`. */
