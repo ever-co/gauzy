@@ -171,7 +171,7 @@
     "CREATED_AT": "ایجادشده",
     "UPDATED_AT": "به‌روزرسانی‌شده",
     "DUE_DATE": "تاریخ سررسید",
-    "TITLE": "Title",
+    "TITLE": "عنوان",
     "MANUAL": "دستی",
     "ASC": "صعودی",
     "DESC": "نزولی",
@@ -190,7 +190,7 @@
     "PROPERTIES": "ویژگی‌های نمایان",
     "COLUMNS": {
       "REFERENCE": "شناسه",
-      "TITLE": "Title",
+      "TITLE": "عنوان",
       "STATUS": "وضعیت",
       "PRIORITY": "اولویت",
       "SIZE": "اندازه",
