@@ -28,13 +28,19 @@ export const DELETED_KEY: MigrationKeyColumn = {
 	storage: 'STORED'
 };
 
-/** The organization, or the nil UUID without one, so that the rows without an organization still compete. */
+/**
+ * The organization, or the nil UUID without one, so that the rows without an organization still compete.
+ *
+ * Virtual where some migrations store it: MySQL refuses the cascading foreign key synchronization adds to
+ * `organizationId` beside a stored column computed from it, and indexes a virtual column all the same. Synchronization
+ * rebuilds a stored one virtual, with the rules on it.
+ */
 export const ORGANIZATION_KEY: MigrationKeyColumn = {
 	name: 'organizationKey',
 	type: 'varchar',
 	length: 36,
 	expression: "IFNULL(`organizationId`, '00000000-0000-0000-0000-000000000000')",
-	storage: 'STORED'
+	storage: 'VIRTUAL'
 };
 
 /** `1` while the row is the live default and NULL otherwise: NULL key parts never collide. */

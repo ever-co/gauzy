@@ -16,13 +16,16 @@ import {
 } from '../core/decorators/entity';
 import { MikroOrmIdempotencyKeyRepository } from './repository/mikro-orm-idempotency-key.repository';
 
-/** The tenant, or the nil UUID without one, so that the keys without a tenant still compete. */
+/**
+ * The tenant, or the nil UUID without one, so that the keys without a tenant still compete. Virtual where the migration
+ * stores it, as `ORGANIZATION_KEY` is, for the cascading foreign key on `tenantId`.
+ */
 const TENANT_KEY: MigrationKeyColumn = {
 	name: 'tenantKey',
 	type: 'varchar',
 	length: 36,
 	expression: "IFNULL(`tenantId`, '00000000-0000-0000-0000-000000000000')",
-	storage: 'STORED'
+	storage: 'VIRTUAL'
 };
 
 /**

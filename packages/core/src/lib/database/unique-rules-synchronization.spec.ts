@@ -27,7 +27,9 @@ import { MigrationLockingDataSource } from './migration-run-lock';
  *   database gets them on PostgreSQL and SQLite: the data source leaves to its migration a rule a PostgreSQL database
  *   holds on an expression, and SQLite rebuilds it on the plain columns;
  * - on MySQL, which has no partial index, the migrations hold each rule on generated key columns: the entity maps the
- *   key columns and declares the rule on them, so synchronization keeps both.
+ *   key columns and declares the rule on them, so synchronization keeps both. A key column folding a missing tenant or
+ *   organization is mapped virtual where a migration stores it: MySQL refuses the cascading foreign key synchronization
+ *   adds to the scope column beside a stored column computed from it, so a migrated database gets it virtual.
  *
  * The migrations are recorded without a server; the entities are loaded again for each database type, which a class
  * reads when it is decorated. Synchronization then runs for real: on a SQLite database in memory, on PostgreSQL when
@@ -293,7 +295,7 @@ function declaredGeneratedColumns(entity: EntityClass): string[] {
 /** The key columns of `migrated` a database of `type` holds: only MySQL holds a rule on them. */
 function keyColumnsOn(type: string, migrated: string[]): string[] {
 	if (type === 'mysql') {
-		return migrated;
+		return migrated.map(asMapped);
 	}
 	return [];
 }
@@ -327,6 +329,22 @@ function foldedColumnOf(part: string): string | undefined {
 /** The columns a rule indexes, a folded part read as the column it folds. */
 function plainColumnsOf(parts: string[]): string[] {
 	return parts.map((part) => foldedColumnOf(part) ?? part);
+}
+
+/** The MySQL key columns folding a missing tenant or organization to the nil UUID. */
+const FOLDED_SCOPE_KEYS = new Set(['organizationKey', 'tenantKey']);
+
+function isFoldedScopeKey(column: string): boolean {
+	return FOLDED_SCOPE_KEYS.has(column);
+}
+
+/** A key column definition `generatedColumns` writes as the entity maps it: a folded scope is virtual. */
+function asMapped(definition: string): string {
+	const name = definition.split(' ')[0];
+	if (!isFoldedScopeKey(name)) {
+		return definition;
+	}
+	return definition.replace(/ STORED$/, ' VIRTUAL');
 }
 
 function isFolded(parts: string[]): boolean {
@@ -649,7 +667,7 @@ describe('the unique rules the migrations create, under schema synchronization',
 			}
 		});
 
-		it('maps on MySQL only the generated key columns its migrations create, computed as they compute them', async () => {
+		it('maps on MySQL the generated key columns its migrations create, computed as they compute them, a folded scope virtual', async () => {
 			const statements = await recordedStatements('mysql', table.migrations);
 			const migrated = generatedColumns(statements, table.table);
 
@@ -851,7 +869,7 @@ describe('the unique rules the migrations create, under schema synchronization',
 						table: table.table,
 						synchronized: true,
 						rules: keyPartsByName(migratedUniqueIndexes(migrated, table.table)),
-						keyColumns: generatedColumns(migrated, table.table)
+						keyColumns: keyColumnsOn('mysql', generatedColumns(migrated, table.table))
 					});
 				}
 			},
