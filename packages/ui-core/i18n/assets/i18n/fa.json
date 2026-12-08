@@ -4619,21 +4619,45 @@
       "UPLOAD": "بارگذاری",
       "PICK_A_DATE": "انتخاب تاریخ",
       "JOB_POST_CONTENT": "محتوای آگهی شغلی",
-      "PROPOSALS_CONTENT": "محتوای پیشنهاد"
+      "PROPOSALS_CONTENT": "محتوای پیشنهاد",
+      "REGISTER_PROPOSALS": "ثبت پیشنهاد",
+      "TEMPLATE": "قالب",
+      "JOB_POST_URL": "نشانی آگهی شغلی",
+      "PROPOSAL_DATE": "تاریخ پیشنهاد",
+      "REGISTER_PROPOSALS_BUTTON": "ثبت پیشنهاد"
     },
     "PROPOSAL_DETAILS": {
       "AUTHOR": "نویسنده",
       "STATUS": "وضعیت",
       "JOB_POST_CONTENT": "محتوای آگهی شغلی",
-      "PROPOSAL_CONTENT": "محتوای پیشنهاد"
+      "PROPOSAL_CONTENT": "محتوای پیشنهاد",
+      "PROPOSAL_DETAILS": "جزئیات پیشنهاد",
+      "JOB_POST_URL": "نشانی آگهی شغلی",
+      "PROPOSAL_SENT_ON": "تاریخ ارسال پیشنهاد",
+      "VIEW_JOB_POST": "مشاهده آگهی شغلی",
+      "PROJECT_PROPOSAL": "پیشنهاد پروژه",
+      "ACCEPTED_BY": "پذیرفته‌شده توسط",
+      "PREPARED_FOR": "تهیه‌شده برای",
+      "PREPARED_BY": "تهیه‌شده توسط"
     },
     "EDIT_PROPOSAL": {
       "AUTHOR": "نویسنده",
       "JOB_POST_CONTENT": "محتوای آگهی شغلی",
       "PROPOSAL_CONTENT": "محتوای پیشنهاد",
-      "PLACEHOLDER": {}
+      "PLACEHOLDER": {
+        "JOB_POST_URL": "نشانی آگهی شغلی"
+      },
+      "EDIT_PROPOSAL": "ویرایش پیشنهاد",
+      "JOB_POST_URL": "نشانی آگهی شغلی",
+      "PROPOSAL_SENT_ON": "تاریخ ارسال پیشنهاد",
+      "EDIT_PROPOSAL_BUTTON": "ویرایش پیشنهاد"
     },
-    "PROPOSALS": "پیشنهادها"
+    "PROPOSALS": "پیشنهادها",
+    "HEADER": "مدیریت پیشنهادها",
+    "STATISTICS": "آمار",
+    "ACCEPTED_PROPOSALS": "پیشنهادهای پذیرفته‌شده",
+    "TOTAL_PROPOSALS": "مجموع پیشنهادها",
+    "SUCCESS_RATE": "نرخ موفقیت"
   },
   "APPROVAL_REQUEST_PAGE": {
     "APPROVAL_REQUEST_NAME": "نام",
@@ -4810,7 +4834,21 @@
     "EQUIPMENT_NAME": "نام",
     "EQUIPMENT_TYPE": "نوع",
     "EQUIPMENT_CURRENCY": "واحد پول",
-    "CURRENCY": "واحد پول"
+    "CURRENCY": "واحد پول",
+    "ADD_EQUIPMENT": "افزودن تجهیز",
+    "EDIT_EQUIPMENT": "ویرایش تجهیز",
+    "EQUIPMENT_SN": "شماره سریال",
+    "EQUIPMENT_MANUFACTURED_YEAR": "سال ساخت",
+    "EQUIPMENT_INITIAL_COST": "هزینه اولیه",
+    "EQUIPMENT_MAX_SHARE_PERIOD": "حداکثر مدت اشتراک‌گذاری",
+    "EQUIPMENT_AUTO_APPROVE": "تأیید خودکار",
+    "EQUIPMENT_EDITED": "تجهیز ویرایش شد",
+    "EQUIPMENT_DELETED": "تجهیز «{{ name }}» حذف شد",
+    "EQUIPMENT_ADDED": "تجهیز اضافه شد",
+    "EQUIPMENT_SAVED": "تجهیز «{{ name }}» ذخیره شد",
+    "PURCHASE": "خرید",
+    "SHARING": "اشتراک‌گذاری",
+    "UNIT_DAYS": "روز"
   },
   "EQUIPMENT_VIEW": {
     "LINK_COPIED": "پیوند کپی شد",
@@ -4854,14 +4892,47 @@
     "ACTIONS": "عملیات",
     "APPROVE": "تأیید",
     "ACTION": "عملیات",
-    "MESSAGES": {},
+    "MESSAGES": {
+      "BEFORE_REQUEST_DAY_ERR": "تاریخ باید پس از روز ثبت درخواست باشد.",
+      "EXCEED_PERIOD_ERR": "حداکثر تعداد روزهای مجاز برای این مورد برابر است با ",
+      "BEFORE_START_DATE_ERR": "تاریخ پایان نمی‌تواند پیش از تاریخ شروع باشد.",
+      "ITEM_RETURNED_BEFORE_ERR": "این مورد باید پیش از تاریخ زیر بازگردانده شود: ",
+      "CHANGED_BY_SOMEONE_ELSE": "این درخواست در این فاصله توسط شخص دیگری تغییر کرده است. فهرست دوباره بارگذاری شد؛ درخواست را بررسی و مجدداً تلاش کنید."
+    },
     "APPROVED": "تأییدشده",
-    "REQUESTED": "درخواست‌شده"
+    "REQUESTED": "درخواست‌شده",
+    "HEADER": "اشتراک‌گذاری تجهیزات",
+    "ADD_EQUIPMENT_REQUEST": "افزودن درخواست تجهیز",
+    "EDIT_EQUIPMENT_REQUEST": "ویرایش درخواست تجهیز",
+    "DELETE_EQUIPMENT_REQUEST": "حذف درخواست تجهیز",
+    "EQUIPMENT_NAME": "نام تجهیز",
+    "EQUIPMENT_SHARING_POLICY": "سیاست اشتراک‌گذاری تجهیزات",
+    "SHARE_REQUEST_DATE": "تاریخ درخواست اشتراک‌گذاری",
+    "SHARE_START_DATE": "تاریخ شروع اشتراک‌گذاری",
+    "SHARE_END_DATE": "تاریخ پایان اشتراک‌گذاری",
+    "REQUEST_SAVED": "درخواست ذخیره شد",
+    "REQUEST_DELETED": "درخواست حذف شد",
+    "REFUSE": "رد درخواست",
+    "APPROVAL_SUCCESS": "درخواست با موفقیت تأیید شد",
+    "REFUSE_SUCCESS": "درخواست با موفقیت رد شد",
+    "REFUSED": "ردشده"
   },
   "EQUIPMENT_SHARING_POLICY_PAGE": {
     "REQUEST": "درخواست",
     "ACTIONS": "عملیات",
-    "MESSAGES": {}
+    "MESSAGES": {
+      "EQUIPMENT_REQUEST_SAVED": "درخواست «{{ name }}» تغییر کرد",
+      "EQUIPMENT_REQUEST_DELETED": "درخواست «{{ name }}» حذف شد"
+    },
+    "HEADER": "سیاست اشتراک‌گذاری تجهیزات",
+    "ADD_EQUIPMENT_SHARING_POLICY": "افزودن سیاست اشتراک‌گذاری تجهیزات",
+    "EDIT_EQUIPMENT_SHARING_POLICY": "ویرایش سیاست اشتراک‌گذاری تجهیزات",
+    "DELETE_EQUIPMENT_SHARING_POLICY": "حذف سیاست اشتراک‌گذاری تجهیزات",
+    "EQUIPMENT_SHARING_POLICY_NAME": "نام سیاست اشتراک‌گذاری تجهیزات",
+    "EQUIPMENT_SHARING_POLICY_ORG": "سازمانِ سیاست اشتراک‌گذاری تجهیزات",
+    "EQUIPMENT_SHARING_POLICY_DESCRIPTION": "شرح سیاست اشتراک‌گذاری تجهیزات",
+    "REQUEST_SAVED": "سیاست ذخیره شد",
+    "REQUEST_DELETED": "سیاست حذف شد"
   },
   "INVENTORY_PAGE": {
     "NAME": "نام",
@@ -5091,14 +5162,34 @@
     "ACTIONS": "عملیات",
     "FILTER": {
       "SOURCE": "منبع",
-      "BUDGET": "بودجه"
+      "BUDGET": "بودجه",
+      "TITLE": "فیلتر پیشرفته",
+      "JOB_TYPE": "نوع شغل",
+      "JOB_STATUS": "وضعیت شغل",
+      "LESS_THAN": "کمتر از"
     },
     "BROWSE": "مرور",
     "SEARCH": "جست‌وجو",
     "HISTORY": "تاریخچه",
     "EMPLOYEES": "کارمندان",
     "WEB": "وب",
-    "HOURLY": "ساعتی"
+    "HOURLY": "ساعتی",
+    "CREATED_DATE": "تاریخ ایجاد",
+    "APPLY": "درخواست دستی",
+    "APPLY_AUTO": "درخواست خودکار",
+    "CLOSED": "بسته‌شده",
+    "HIDE": "مخفی‌کردن",
+    "NO_JOBS": "فرصت شغلی‌ای یافت نشد",
+    "JOB_SEARCH": "جست‌وجوی شغل",
+    "JOB_DETAILS": "جزئیات شغل",
+    "LOAD_MORE": "بارگذاری موارد بیشتر",
+    "HIDE_ALL_CONFIRM": "آیا مطمئن هستید که می‌خواهید همه فرصت‌های شغلی را مخفی کنید؟",
+    "UPWORK": "Upwork",
+    "FIXED": "ثابت",
+    "LINKEDIN": "LinkedIn",
+    "MATCHINGS": "موارد منطبق",
+    "PROPOSALS_TEMPLATE": "قالب پیشنهادها",
+    "APPLY_JOB_TITLE": "درخواست برای شغل"
   },
   "JOB_MATCHING": {
     "SOURCE": "منبع",
@@ -5126,7 +5217,17 @@
     "YES": "بله",
     "NO": "خیر",
     "BROWSE": "مرور",
-    "SEARCH": "جست‌وجو"
+    "SEARCH": "جست‌وجو",
+    "EDIT_PROPOSAL_TEMPLATE": "ویرایش قالب پیشنهاد",
+    "ADD_PROPOSAL_TEMPLATE": "افزودن قالب پیشنهاد",
+    "CONTENT": "محتوا",
+    "IS_DEFAULT": "قالب پیش‌فرض است",
+    "CONFIRM_DELETE": "آیا مطمئن هستید که می‌خواهید این قالب پیشنهاد را حذف کنید؟",
+    "PROPOSAL_CREATE_MESSAGE": "قالب پیشنهاد «{{ name }}» اضافه شد",
+    "PROPOSAL_EDIT_MESSAGE": "قالب پیشنهاد «{{ name }}» تغییر کرد",
+    "PROPOSAL_DELETE_MESSAGE": "قالب پیشنهاد «{{ name }}» حذف شد",
+    "PROPOSAL_MAKE_DEFAULT_MESSAGE": "قالب پیشنهاد «{{ name }}» به‌عنوان پیش‌فرض تنظیم شد",
+    "PROPOSAL_REMOVE_DEFAULT_MESSAGE": "حالت پیش‌فرض از قالب پیشنهاد «{{ name }}» برداشته شد"
   },
   "USERS_PAGE": {
     "ADD_EXISTING_USER": "افزودن کاربر موجود",
@@ -6230,8 +6331,20 @@
     "ACCEPT_INVITE_FORM": {
       "PASSWORD": "گذرواژه",
       "FULL_NAME": "نام کامل",
-      "TERMS_AND_CONDITIONS": "شرایط و ضوابط"
-    }
+      "TERMS_AND_CONDITIONS": "شرایط و ضوابط",
+      "ENTER_YOUR_FULL_NAME": "نام کامل خود را وارد کنید",
+      "REPEAT_PASSWORD": "تکرار گذرواژه",
+      "AGREE_TO": "موافقت با",
+      "ADD_ORGANIZATION": "افزودن سازمان",
+      "COMPLETE_REGISTRATION": "تکمیل ثبت‌نام",
+      "PASSWORDS_DO_NOT_MATCH": "گذرواژه‌ها یکسان نیستند!"
+    },
+    "INVALID_INVITE": "نشانی واردشده نادرست است یا اعتبار دعوت‌نامه به پایان رسیده است",
+    "HEADING": "پذیرش دعوت‌نامه برای {{ organizationName }}",
+    "SUB_HEADING": "ثبت‌نام خود را تکمیل کنید: {{ email }}",
+    "INVITATION_NO_LONGER_VALID": "این دعوت‌نامه دیگر معتبر نیست",
+    "ACCOUNT_CREATED": "حساب کاربری شما ایجاد شد؛ لطفاً وارد شوید",
+    "COULD_NOT_CREATE_ACCOUNT": "ایجاد حساب کاربری شما ناموفق بود"
   },
   "TIMER_TRACKER": {
     "SELECT_PROJECT": "پروژه",
@@ -6930,10 +7043,49 @@
     "SAVE": "ذخیره",
     "LABELS": {
       "LANGUAGE": "زبان",
-      "TEMPLATE_NAME": "نام الگو"
+      "TEMPLATE_NAME": "نام الگو",
+      "SUBJECT": "موضوع",
+      "EMAIL_BODY": "متن ایمیل",
+      "EMAIL_PREVIEW": "پیش‌نمایش ایمیل",
+      "SUBJECT_PREVIEW": "پیش‌نمایش موضوع"
     },
     "HEADER": "قالب‌های ایمیل",
-    "TEMPLATE_NAMES": {}
+    "TEMPLATE_NAMES": {
+      "password": "بازنشانی گذرواژه",
+      "password-less-authentication": "احراز هویت بدون گذرواژه",
+      "multi-tenant-password": "بازیابی گذرواژه در چند مستأجر",
+      "welcome-user": "خوشامدگویی به کاربر",
+      "email-verification": "تأیید ایمیل",
+      "invite-organization-client": "دعوت از مشتری سازمان",
+      "email-estimate": "ارسال پیش‌فاکتور با ایمیل",
+      "email-invoice": "ارسال فاکتور با ایمیل",
+      "invite-employee": "دعوت از کارمند",
+      "invite-user": "دعوت از کاربر",
+      "invite-gauzy-teams": "دعوت به تیم‌های Gauzy",
+      "appointment-confirmation": "تأیید نوبت",
+      "appointment-cancellation": "لغو نوبت",
+      "equipment": "ایجاد تجهیز",
+      "equipment-request": "درخواست تجهیز",
+      "timesheet-overview": "نمای کلی برگه زمانی",
+      "timesheet-submit": "ارسال برگه زمانی",
+      "timesheet-action": "اقدامات مربوط به برگه زمانی",
+      "timesheet-delete": "حذف برگه زمانی",
+      "time-off-report-action": "اقدام مربوط به سیاست مرخصی",
+      "task-update": "به‌روزرسانی وظیفه",
+      "candidate-schedule-interview": "زمان‌بندی مصاحبه داوطلب",
+      "interviewer-interview-schedule": "زمان‌بندی مصاحبه برای مصاحبه‌کننده",
+      "employee-join": "پیوستن کارمند",
+      "email-reset": "بازنشانی ایمیل",
+      "organization-team-join-request": "درخواست عضویت در تیم سازمان",
+      "payment-receipt": "رسید پرداخت",
+      "invoice-reminder": "یادآوری فاکتور",
+      "order-confirmation": "تأیید سفارش",
+      "reject-candidate": "رد داوطلب"
+    },
+    "HTML_EDITOR": "ویرایشگر HTML",
+    "FULL_PREVIEW": "پیش‌نمایش کامل",
+    "VIEW_GRID": "نمای شبکه‌ای",
+    "VIEW_EDITOR": "ویرایشگر"
   },
   "PIPELINES_PAGE": {
     "ACTIVE": "فعال",
@@ -6988,7 +7140,24 @@
   },
   "QUICK_ACTIONS_CUSTOMIZE": {
     "NO_SHORTCUT": "هیچ‌کدام",
-    "ERRORS": {}
+    "ERRORS": {
+      "INVALID": "از یک حرف، رقم یا نویسه نشانه‌گذاری، با امکان استفاده از Shift، استفاده کنید.",
+      "TOO_MANY_KEYS": "حداکثر از دو کلید، با امکان استفاده از Shift، استفاده کنید.",
+      "RESERVED": "میانبر {{ shortcut }} توسط مرورگر یا سیستم‌عامل رزرو شده است.",
+      "CONFLICT": "میانبر {{ shortcut }} قبلاً برای {{ action }} استفاده شده است."
+    },
+    "EDIT": "سفارشی‌سازی اقدامات سریع",
+    "HINT": "برای مرتب‌سازی اقدامات در گروه خود، آن‌ها را بکشید یا از پیکان‌ها استفاده کنید. یک میانبر را انتخاب و کلیدهای جدید را فشار دهید.",
+    "RESET": "بازنشانی به پیش‌فرض‌ها",
+    "PRESS_KEYS": "کلیدها را فشار دهید…",
+    "MOVE_UP": "انتقال {{ action }} به بالا",
+    "MOVE_DOWN": "انتقال {{ action }} به پایین",
+    "MOVED": "{{ action }} به جایگاه {{ position }} از {{ total }} منتقل شد",
+    "CHANGE_SHORTCUT": "تغییر میانبر {{ action }} (فعلی: {{ shortcut }})",
+    "RECORDING": "کلیدهای جدید را برای {{ action }} فشار دهید. برای لغو Escape و برای حذف میانبر Backspace را بزنید.",
+    "CLEAR_SHORTCUT": "حذف میانبر {{ action }}",
+    "SAVED": "اقدامات سریع ذخیره شدند",
+    "SAVE_ERROR": "ذخیره اقدامات سریع ناموفق بود. دوباره تلاش کنید."
   },
   "DIALOG": {
     "CONFIRM": "تأیید",
@@ -7214,20 +7383,50 @@
     "TENANT": "مستأجر",
     "POSTHOG": {
       "API_KEY": "کلید API",
-      "HOST": "نشانی میزبان"
+      "HOST": "نشانی میزبان",
+      "TITLE": "تحلیل‌گر PostHog",
+      "ENABLED": "فعال‌سازی PostHog",
+      "API_KEY_PLACEHOLDER": "کلید API پروژه PostHog را وارد کنید",
+      "FLUSH_INTERVAL": "فاصله ارسال (میلی‌ثانیه)",
+      "FLUSH_INTERVAL_HINT": "فاصله زمانی بین ارسال دسته‌ای رویدادها، بر حسب میلی‌ثانیه"
     },
-    "SENTRY": {},
+    "SENTRY": {
+      "TITLE": "ردیابی خطا با Sentry",
+      "ENABLED": "فعال‌سازی Sentry",
+      "DSN": "DSN"
+    },
     "JITSU": {
-      "HOST": "نشانی میزبان"
-    }
+      "HOST": "نشانی میزبان",
+      "TITLE": "تحلیل‌گر Jitsu",
+      "ENABLED": "فعال‌سازی Jitsu",
+      "WRITE_KEY": "کلید نوشتن",
+      "WRITE_KEY_PLACEHOLDER": "کلید نوشتن Jitsu را وارد کنید"
+    },
+    "HEADER": "پایش و تحلیل",
+    "SERVICES": "سرویس‌ها",
+    "SCOPE": "دامنه",
+    "GLOBAL": "سراسری"
   },
   "CUSTOM_SMTP_PAGE": {
     "AUTH": {
       "PASSWORD": "گذرواژه",
       "USERNAME": "نام کاربری"
     },
-    "HINTS": {},
-    "HOST": "میزبان"
+    "HINTS": {
+      "FROM_ADDRESS": "نشانی فرستنده‌ای که گیرندگان در صندوق ورودی خود می‌بینند.",
+      "HOST": "نشانی سرور SMTP شما؛ برای مثال smtp.gmail.com.",
+      "PORT": "معمولاً ۵۸۷ (STARTTLS) یا ۴۶۵ (SSL).",
+      "SECURE": "این گزینه فقط برای درگاه‌های دیگر اعمال می‌شود: درگاه ۴۶۵ همیشه از SSL و درگاه ۵۸۷ همیشه از STARTTLS استفاده می‌کند.",
+      "USERNAME": "حسابی که برای ورود به سرور SMTP استفاده می‌شود. مقادیر ذخیره‌شده به‌صورت پوشیده نمایش داده می‌شوند؛ برای تغییر تنظیمات، نام کاربری و گذرواژه را دوباره وارد کنید.",
+      "PASSWORD": "گذرواژه یا گذرواژه برنامه مربوط به آن حساب."
+    },
+    "HOST": "میزبان",
+    "HEADER": "مدیریت SMTP برای «{{ name }}»",
+    "DESCRIPTION_TENANT": "برای ایمیل‌های همه سازمان‌هایی استفاده می‌شود که SMTP اختصاصی ندارند؛ مانند دعوت‌نامه‌ها، فاکتورها و اعلان‌های برگه زمانی. در صورت تنظیم‌نشدن، تنظیمات پیش‌فرض ایمیل سرور اعمال می‌شود. ایمیل‌های تأیید حساب و بازنشانی گذرواژه همواره از تنظیمات سرور استفاده می‌کنند.",
+    "DESCRIPTION_ORGANIZATION": "برای ایمیل‌های این سازمان، به‌جای SMTP مستأجر استفاده می‌شود. ابتدا اتصال را اعتبارسنجی و سپس ذخیره کنید.",
+    "FROM_ADDRESS": "نشانی ایمیل فرستنده",
+    "PORT": "درگاه",
+    "SECURE": "اتصال امن"
   },
   "SETTINGS": {
     "EMAIL_HISTORY": {
@@ -7238,9 +7437,26 @@
         "SENT": "ارسال‌شده",
         "ARCHIVED": "بایگانی‌شده",
         "TO": "تا",
-        "FAILED": "ناموفق"
+        "FAILED": "ناموفق",
+        "TEMPLATE_LANGUAGE": "قالب/زبان",
+        "RECIPIENT": "گیرنده",
+        "TEMPLATE": "قالب",
+        "ALL_RECIPIENTS": "همه گیرندگان",
+        "ALL_TEMPLATES": "همه قالب‌ها",
+        "ALL_STATUSES": "همه وضعیت‌ها",
+        "SHOWING": "نمایش {{ count }} مورد از {{ total }}",
+        "NO_MATCH": "هیچ ایمیلی با این فیلترها مطابقت ندارد."
       },
-      "HEADER": "تاریخچه ایمیل"
+      "HEADER": "تاریخچه ایمیل",
+      "EMAIL_ARCHIVED": "ایمیل بایگانی شد",
+      "FROM": "فرستنده:",
+      "TO": "گیرنده:",
+      "DATE": "تاریخ:",
+      "SUBJECT": "موضوع:",
+      "LANGUAGE": "زبان:",
+      "TEMPLATE": "قالب:",
+      "NO_EMAILS_SENT": "ایمیلی ارسال نشده است.",
+      "SYSTEM": "سامانه"
     }
   },
   "ACCOUNTING_TEMPLATES_PAGE": {
@@ -8168,7 +8384,24 @@
     "RECEIPT_UPLOAD_FAILED": "بارگذاری رسید انجام نشد. تصویر دیگری را امتحان کنید."
   },
   "RECURRING_EXPENSE_VIEW": {
-    "ACTIVE": "فعال"
+    "ACTIVE": "فعال",
+    "UPCOMING": "پیشِ‌رو",
+    "ENDED": "پایان‌یافته",
+    "MONTHLY": "ماهانه",
+    "AMOUNT_PER_MONTH": "مبلغ ماهانه",
+    "NO_END_DATE": "بدون تاریخ پایان",
+    "TOTAL_SO_FAR": "مجموع تا این لحظه",
+    "MONTHS_CHARGED": "ماه‌های محاسبه‌شده: {{ count }}",
+    "HISTORY": "تاریخچه مبالغ",
+    "HISTORY_CAPTION": "هر تغییر در مبلغ، یک دوره جدید ایجاد می‌کند",
+    "HISTORY_FAILED": "بارگذاری تاریخچه ناموفق بود",
+    "THIS_PERIOD": "این دوره",
+    "MONTHLY_COST": "هزینه ماهانه",
+    "MONTHLY_COST_CAPTION": "{{ count }} ماه گذشته · {{ currency }}",
+    "OTHER_PERIODS": "دوره‌های دیگر",
+    "SHARE": "سهم از هزینه‌های تکرارشونده",
+    "SHARE_CAPTION": "{{ month }} · {{ currency }}",
+    "OTHER_RECURRING": "سایر هزینه‌های تکرارشونده"
   },
   "PAYMENT_VIEW": {
     "TODAY": "امروز",
@@ -8590,7 +8823,28 @@
     "SUNDAY_THURSDAY": "یکشنبه تا پنجشنبه"
   },
   "PUBLIC_APPOINTMENTS": {
-    "HOST": "میزبان"
+    "HOST": "میزبان",
+    "BOOK_APPOINTMENT": "رزرو نوبت",
+    "BOOK_APPOINTMENTS": "رزرو یک نوبت",
+    "SELECT_EVENT_TYPES": "لطفاً نوع رویداد را انتخاب کنید",
+    "PICK_DATETIME": "تاریخ و زمان را انتخاب کنید",
+    "DURATION": "مدت:",
+    "EVENT_TYPE": "نوع رویداد:",
+    "CONFIRM_APPOINTMENT": "نوبت تأیید شد",
+    "APPOINTMENT_INFO": "اطلاعات نوبت",
+    "DETAILS": "جزئیات رزرو",
+    "PARTICIPANTS": "ایمیل شرکت‌کنندگان",
+    "RESCHEDULE": "تغییر زمان نوبت",
+    "CANCEL": "لغو نوبت",
+    "TIMEZONE": "منطقه زمانی شما:",
+    "CHANGE": "(تغییر)",
+    "CHANGE_TIMEZONE": "تغییر",
+    "SELECT_EMPLOYEE_ERROR": "لطفاً یک کارمند انتخاب کنید.",
+    "SELECT_EMPLOYEE_HINT": "فردی را که می‌خواهید ملاقات کنید انتخاب کنید و سپس زمان مناسب را برگزینید.",
+    "EXPIRED_OR_CANCELLED": "**این نوبت منقضی شده یا لغو شده است.",
+    "EMAIL_SENT": "**ایمیلی برای میزبان و همه شرکت‌کنندگان این جلسه ارسال شده است.",
+    "NO_ACTIVE_EVENT_TYPES": "نوع رویداد فعالی وجود ندارد",
+    "CLICK_HERE": "اینجا کلیک کنید"
   },
   "PIPELINE_DEAL_EDIT_PAGE": {
     "HEADER": "ویرایش معامله | فرایند فروش: «{{ name }}»"
