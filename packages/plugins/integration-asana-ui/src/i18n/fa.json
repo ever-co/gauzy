@@ -1,0 +1,155 @@
+{
+  "TITLE": "Asana",
+  "UNAVAILABLE": "یکپارچه‌سازی Asana در این سرور بارگذاری نشده است (ASANA_ENABLED خاموش است).",
+  "NOT_CONFIGURED": "برنامه OAuth مربوط به Asana در این سرور پیکربندی نشده است.",
+  "ERROR": "مشکلی پیش آمد.",
+  "RETRY": "تلاش دوباره",
+  "LOADING": "در حال بارگذاری…",
+  "COMMON": {
+    "SAVE": "ذخیره",
+    "CANCEL": "لغو",
+    "REMOVE": "حذف",
+    "REFRESH": "تازه‌سازی",
+    "BACK": "بازگشت",
+    "YES": "بله",
+    "NO": "خیر",
+    "NEVER": "هرگز"
+  },
+  "CONNECT": {
+    "TITLE": "اتصال حساب Asana",
+    "TEXT": "You will authorize this platform in Asana and come back here. Then map Asana projects to projects, import their tasks, and keep them in sync.",
+    "BUTTON": "اتصال به Asana",
+    "STARTING": "در حال باز کردن Asana…"
+  },
+  "CALLBACK_ERRORS": {
+    "not_configured": "برنامه OAuth مربوط به Asana در این سرور پیکربندی نشده است.",
+    "denied": "Asana اتصال را تأیید نکرد.",
+    "invalid_state": "مهلت فرایند اتصال تمام شده یا قبلاً استفاده شده است. دوباره آن را آغاز کنید.",
+    "exchange_failed": "Asana کد مجوز را نپذیرفت. فرایند اتصال را دوباره آغاز کنید.",
+    "user_unreadable": "پس از تأیید دسترسی، خواندن حساب Asana ممکن نشد.",
+    "not_saved": "ذخیره اتصال انجام نشد."
+  },
+  "CONNECTED": {
+    "TITLE": "اتصال به Asana برقرار است.",
+    "ACCOUNT": "حساب",
+    "CONNECTED_ON": "زمان اتصال",
+    "OPEN_SETTINGS": "باز کردن تنظیمات",
+    "ATTENTION": "این اتصال به بررسی نیاز دارد: {{ reason }}",
+    "REASONS": {
+      "token_refused": "Asana توکن را نپذیرفت. دوباره متصل شوید."
+    }
+  },
+  "SETTINGS": {
+    "TITLE": "تنظیمات Asana",
+    "OVERVIEW": "اتصال",
+    "WEBHOOKS": "وب‌هوک‌ها",
+    "WEBHOOKS_ON": "On: Asana sends changes as they happen.",
+    "WEBHOOKS_OFF": "Off: this server has no public address for Asana (ASANA_WEBHOOK_BASE_URL); use the imports.",
+    "DISCONNECT": "قطع اتصال",
+    "DISCONNECT_CONFIRM": "Disconnect Asana from this organization? The mappings go; the imported tasks stay.",
+    "DISCONNECTED": "اتصال Asana قطع شد."
+  },
+  "MAPPINGS": {
+    "TITLE": "پروژه‌های Asana و پروژه‌ها",
+    "INTRO": "Each Asana project maps to one project. Inbound brings the Asana project's tasks in as tasks; outbound sends the project's tasks to Asana (one outbound mapping per project). A completed Asana task is always the completed status; a section can name the status its tasks get.",
+    "EMPTY": "هنوز پروژه‌ای از Asana نگاشت نشده است.",
+    "WORKSPACE": "فضای کاری Asana",
+    "ASANA_PROJECT": "پروژه Asana",
+    "PROJECT": "پروژه",
+    "DIRECTION": "جهت",
+    "SECTION_MAP": "وضعیت وظیفه برای هر بخش",
+    "SECTION_MAP_HINT": "نام وضعیتی که وظیفه برای هر بخش پروژه Asana می‌گیرد. اگر نام بخش با وضعیت مطابقت دارد آن را خالی بگذارید تا از همان نام استفاده شود؛ در غیر این صورت وضعیت باز اعمال می‌شود.",
+    "SECTION_BY_NAME": "بر اساس نام بخش",
+    "SECTIONS_MAPPED": "{{ count }} بخش نگاشت شده",
+    "SYNC": "همگام‌سازی",
+    "ENABLED": "روشن",
+    "DISABLED": "خاموش",
+    "WEBHOOK": "وب‌هوک",
+    "WEBHOOK_ON": "ثبت‌شده",
+    "WEBHOOK_REGISTER": "ثبت",
+    "WEBHOOK_REQUESTED": "وب‌هوک در حال ثبت است؛ فهرست تا لحظاتی دیگر تازه می‌شود.",
+    "ADD": "Map an Asana project",
+    "ADDING": "در حال ذخیره…",
+    "REMOVE_CONFIRM": "این نگاشت حذف شود؟ وظایف درون‌ریزی‌شده باقی می‌مانند.",
+    "IMPORT": "درون‌ریزی تغییرات",
+    "IMPORT_FULL": "درون‌ریزی همه موارد",
+    "IMPORT_STARTED": "درون‌ریزی آغاز شد؛ اجراهای آن را در پایین ببینید.",
+    "LAST_IMPORT": "آخرین درون‌ریزی",
+    "LAST_ERROR": "آخرین خطا",
+    "DIRECTIONS": {
+      "inbound": "ورودی (Asana ← وظایف)",
+      "outbound": "خروجی (وظایف ← Asana)",
+      "both": "دوطرفه"
+    },
+    "NO_WORKSPACES": "این حساب به هیچ فضای کاری دسترسی ندارد.",
+    "NO_PROJECTS": "همه پروژه‌های این فضای کاری نگاشت شده‌اند یا پروژه‌ای وجود ندارد.",
+    "NO_SECTIONS": "این پروژه Asana بخشی ندارد."
+  },
+  "RUNS": {
+    "TITLE": "اجراها",
+    "EMPTY": "هنوز اجرایی ثبت نشده است.",
+    "KIND": "نوع",
+    "FULL": "(کامل)",
+    "STATUS": "وضعیت",
+    "STARTED": "شروع",
+    "FINISHED": "پایان",
+    "COUNTS": "ایجادشده / به‌روزرسانی‌شده / ردشده / ناموفق",
+    "CONFLICTS": "تعارض‌ها",
+    "SHOW_CONFLICTS": "نمایش تعارض‌های شناسایی‌شده در این اجرا",
+    "ERROR": "خطا",
+    "KINDS": {
+      "import": "درون‌ریزی",
+      "webhook": "وب‌هوک"
+    },
+    "STATUSES": {
+      "running": "در حال اجرا",
+      "done": "انجام‌شده",
+      "failed": "ناموفق"
+    }
+  },
+  "CONFLICTS": {
+    "TITLE": "تعارض‌های همگام‌سازی",
+    "INTRO": "یک فیلد هم در Asana و هم در سامانه تغییر کرده است. مقدار Asana روی وظیفه اعمال شده و مقدار وظیفه نیز اینجا نگهداری می‌شود: مقدار Asana را حفظ کنید یا مقدار وظیفه را بازگردانید.",
+    "STATUSES": {
+      "open": "باز",
+      "resolved": "حل‌شده"
+    },
+    "RUN_FILTER": "یافت‌شده در یک اجرا.",
+    "SHOW_ALL": "نمایش همه اجراها",
+    "EMPTY": "تعارض بازی وجود ندارد.",
+    "EMPTY_RESOLVED": "تعارض حل‌شده‌ای وجود ندارد.",
+    "TASK": "وظیفه",
+    "OPEN_TASK": "باز کردن وظیفه",
+    "ITEM": "وظیفه Asana با شناسه {{ id }}",
+    "FIELD": "فیلد",
+    "PLATFORM_VALUE": "مقدار وظیفه",
+    "EXTERNAL_VALUE": "مقدار Asana (اعمال‌شده)",
+    "EMPTY_VALUE": "خالی",
+    "SHOW_FULL": "نمایش همه",
+    "SHOW_LESS": "نمایش کمتر",
+    "FOUND": "یافت شد",
+    "RESOLVE": "حل تعارض",
+    "RESOLUTION": "نتیجه",
+    "SHOW_MORE": "نمایش تعارض‌های قدیمی‌تر",
+    "KEEP_EXTERNAL": "حفظ مقدار Asana",
+    "KEEP_PLATFORM": "بازگرداندن مقدار وظیفه",
+    "KEPT_EXTERNAL": "حل شد: مقدار فعلی وظیفه حفظ می‌شود.",
+    "KEPT_PLATFORM": "مقدار وظیفه دوباره ثبت شد.",
+    "FIELDS": {
+      "title": "عنوان",
+      "description": "توضیحات",
+      "status": "وضعیت",
+      "priority": "اولویت",
+      "dueDate": "تاریخ سررسید"
+    },
+    "RESOLUTIONS": {
+      "kept_external": "مقدار Asana حفظ شد",
+      "kept_platform": "مقدار وظیفه بازگردانده شد.",
+      "superseded": "Replaced by a later conflict"
+    },
+    "ERRORS": {
+      "STALE": "از زمان شناسایی تعارض، وظیفه تغییر کرده است؛ بنابراین مقدار آن بازنویسی نشد. مقدار Asana را نگه دارید یا وظیفه را ویرایش کنید.",
+      "NOT_FOUND": "This conflict was resolved already; the list was read again."
+    }
+  }
+}
