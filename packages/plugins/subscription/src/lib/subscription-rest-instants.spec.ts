@@ -14,7 +14,7 @@ jest.mock('@gauzy/core', () => ({
 }));
 
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
-import { PauseSubscriptionDTO } from './subscription/dto/subscription-action.dto';
+import { PauseSubscriptionDTO, RunSubscriptionBillingDTO } from './subscription/dto/subscription-action.dto';
 import {
 	CreateSubscriptionBillingDTO,
 	PaySubscriptionBillingDTO,
@@ -148,5 +148,13 @@ describe('POST /subscription-billings/:id/pay', () => {
 		});
 		await expect(readByRoutePipe(PaySubscriptionBillingDTO, { paidAt: null })).resolves.toEqual({ paidAt: null });
 		await expect(readByRoutePipe(PaySubscriptionBillingDTO, {})).resolves.toEqual({});
+	});
+});
+
+describe('POST /subscriptions/billing-run', () => {
+	it.each(SENT_FORMS)('reads an asOf sent as %s as that instant', async (_form, sent) => {
+		const read = await readByRoutePipe(RunSubscriptionBillingDTO, { asOf: sent, limit: 25 });
+
+		expect(read).toEqual({ asOf: NOVEMBER_26, limit: 25 });
 	});
 });
