@@ -8414,7 +8414,16 @@
     },
     "ASSIGNMENT_DIALOG": {
       "SELECT_USERS": "کاربران",
-      "ASSIGN_BUTTON": "اختصاص کاربران"
+      "ASSIGN_BUTTON": "اختصاص کاربران",
+      "TITLE": "اختصاص کاربران به افزونه",
+      "SELECT_USERS_PLACEHOLDER": "کاربران موردنظر برای تخصیص را انتخاب کنید",
+      "SELECTED_COUNT": "{{count}} کاربر انتخاب شده است",
+      "USERS_REQUIRED": "لطفاً دست‌کم یک کاربر انتخاب کنید",
+      "REASON": "دلیل تخصیص",
+      "OPTIONAL": "اختیاری",
+      "REASON_PLACEHOLDER": "دلیل تخصیص را وارد کنید (اختیاری)",
+      "REASON_TOO_LONG": "دلیل بیش از حد طولانی است (حداکثر ۵۰۰ نویسه)",
+      "LOADING_USERS": "در حال بارگذاری کاربران..."
     },
     "HIERARCHY": {
       "TYPE": "نوع",
@@ -8423,11 +8432,24 @@
       "END_DATE": "تاریخ پایان",
       "ENABLED": "فعال",
       "DISABLED": "غیرفعال",
-      "FEATURES": "قابلیت‌ها"
+      "FEATURES": "قابلیت‌ها",
+      "TITLE": "سلسله‌مراتب اشتراک",
+      "USER_ID": "شناسه کاربر",
+      "BILLING_PERIOD": "دوره صورتحساب",
+      "NEXT_BILLING": "تاریخ صورتحساب بعدی",
+      "AUTO_RENEW": "تمدید خودکار",
+      "NO_SUBSCRIPTIONS": "اشتراکی یافت نشد"
     },
     "ACTIONS": {
       "REPOSITORY": "مخزن کد",
-      "DELETE": "حذف"
+      "DELETE": "حذف",
+      "SETTINGS": "تنظیمات افزونه",
+      "MANAGE_USERS": "مدیریت کاربران",
+      "EDIT": "ویرایش افزونه",
+      "MORE": "اقدامات بیشتر",
+      "VIEW_DETAILS": "مشاهده جزئیات",
+      "MANAGE_SUBSCRIPTION": "مدیریت اشتراک",
+      "HOMEPAGE": "صفحه اصلی"
     },
     "FREE": "رایگان",
     "INSTALLING": "در حال نصب...",
@@ -8595,22 +8617,84 @@
       "FEATURE_2_TITLE": "اعتبارسنجی و امنیت",
       "FEATURE_2_DESC": "اعتبارسنجی داخلی، صحت و امنیت همه تنظیمات را تضمین می‌کند",
       "FEATURE_3_TITLE": "تنظیمات در سطوح مختلف",
-      "FEATURE_3_DESC": "تنظیمات را در سطح سراسری، مستأجر، سازمان یا کاربر پیکربندی کنید"
+      "FEATURE_3_DESC": "تنظیمات را در سطح سراسری، مستأجر، سازمان یا کاربر پیکربندی کنید",
+      "FEATURE_4_TITLE": "به‌روزرسانی‌های بی‌درنگ",
+      "FEATURE_4_DESC": "تغییرات فوراً اعمال می‌شوند و نیازی به راه‌اندازی مجدد افزونه نیست."
     },
     "REVOCATION_DIALOG": {
-      "WARNING_TITLE": "هشدار"
+      "WARNING_TITLE": "هشدار",
+      "TITLE": "لغو دسترسی کاربر",
+      "WARNING_MESSAGE": "در حال لغو دسترسی {{count}} کاربر هستید. این عملیات قابل بازگشت نیست.",
+      "USERS_TO_REVOKE": "کاربران مشمول لغو دسترسی",
+      "REASON": "دلیل لغو دسترسی",
+      "REASON_PLACEHOLDER": "دلیل لغو دسترسی را وارد کنید (الزامی)",
+      "MIN_LENGTH": "حداقل {{min}} نویسه",
+      "REASON_REQUIRED": "واردکردن دلیل الزامی است",
+      "REASON_TOO_SHORT": "دلیل بیش از حد کوتاه است",
+      "REASON_TOO_LONG": "دلیل بیش از حد طولانی است",
+      "REVOKE_BUTTON": "لغو دسترسی"
     },
-    "SECURITY": {},
-    "SOURCE": {},
+    "SECURITY": {
+      "VERIFIED": "افزونه تأییدشده",
+      "SIGNED": "دارای امضای دیجیتال"
+    },
+    "SOURCE": {
+      "DELETE_CONFIRMATION": "آیا مطمئن هستید که می‌خواهید این منبع را حذف کنید؟",
+      "DELETE_TITLE": "حذف منبع",
+      "RESTORE_CONFIRMATION": "آیا مطمئن هستید که می‌خواهید این منبع را بازیابی کنید؟",
+      "RESTORE_TITLE": "بازیابی منبع"
+    },
     "CATEGORY": {
       "TOASTR": {
-        "INFO": {},
-        "SUCCESS": {},
-        "ERROR": {}
+        "INFO": {
+          "CREATING": "در حال ایجاد دسته‌بندی...",
+          "UPDATING": "در حال به‌روزرسانی دسته‌بندی...",
+          "DELETING": "در حال حذف دسته‌بندی..."
+        },
+        "SUCCESS": {
+          "CREATED": "دسته‌بندی با موفقیت ایجاد شد",
+          "UPDATED": "دسته‌بندی با موفقیت به‌روزرسانی شد",
+          "PATCHED": "دسته‌بندی با موفقیت اصلاح شد",
+          "DELETED": "دسته‌بندی با موفقیت حذف شد"
+        },
+        "ERROR": {
+          "LOAD": "بارگذاری دسته‌بندی‌ها ناموفق بود",
+          "LOAD_MORE": "بارگذاری دسته‌بندی‌های بیشتر ناموفق بود",
+          "LOAD_TREE": "بارگذاری ساختار درختی دسته‌بندی‌ها ناموفق بود",
+          "LOAD_ONE": "بارگذاری دسته‌بندی ناموفق بود",
+          "CREATE": "ایجاد دسته‌بندی ناموفق بود",
+          "UPDATE": "به‌روزرسانی دسته‌بندی ناموفق بود",
+          "PATCH": "اصلاح دسته‌بندی ناموفق بود",
+          "DELETE": "حذف دسته‌بندی ناموفق بود"
+        }
       }
     },
-    "VALIDATION": {},
-    "ERRORS": {},
+    "VALIDATION": {
+      "INVALID_PLUGIN": "افزونه معتبر نیست",
+      "CHAIN_BUILD_ERROR": "خطا در ساخت زنجیره",
+      "INVALID_CONTEXT": "زمینه معتبر نیست",
+      "MISSING_PLUGIN_ID": "شناسه افزونه وارد نشده است",
+      "ACCESS_CHECK_FAILED": "بررسی دسترسی ناموفق بود",
+      "ACCESS_DENIED": "دسترسی رد شد",
+      "MISSING_REQUIRED_FIELDS": "فیلدهای الزامی تکمیل نشده‌اند",
+      "PLUGIN_NOT_ACTIVE": "افزونه فعال نیست",
+      "NO_VERSIONS_AVAILABLE": "نسخه‌ای در دسترس نیست",
+      "VERSION_INFO_MISSING": "اطلاعات نسخه موجود نیست",
+      "CANNOT_UPDATE_NOT_INSTALLED": "افزونه‌ای را که نصب نشده است نمی‌توان به‌روزرسانی کرد",
+      "SUBSCRIPTION_CHECK_ERROR": "خطا در بررسی اشتراک",
+      "SUBSCRIPTION_VALIDATION_FAILED": "اعتبارسنجی اشتراک ناموفق بود",
+      "CHAIN_ERROR": "خطای زنجیره",
+      "SYNC_ERROR": "خطای همگام‌سازی",
+      "ERROR": "خطای اعتبارسنجی",
+      "START_ERROR": "خطا هنگام شروع"
+    },
+    "ERRORS": {
+      "CANNOT_INSTALL": "امکان نصب این افزونه وجود ندارد",
+      "DESKTOP_PLUGIN_REQUIRES_DESKTOP_ENVIRONMENT": "این افزونه دسکتاپ فقط در محیط دسکتاپ قابل نصب است",
+      "WEB_PLUGIN_REQUIRES_WEB_ENVIRONMENT": "این افزونه وب فقط در محیط مرورگر وب قابل نصب است",
+      "MOBILE_PLUGIN_REQUIRES_MOBILE_ENVIRONMENT": "این افزونه موبایل فقط در محیط موبایل قابل نصب است",
+      "UNSUPPORTED_PLUGIN_TYPE": "این نوع افزونه پشتیبانی نمی‌شود"
+    },
     "BY": "توسط",
     "DOWNLOADS": "دریافت‌ها",
     "NO_DESCRIPTION": "توضیحی در دسترس نیست",
