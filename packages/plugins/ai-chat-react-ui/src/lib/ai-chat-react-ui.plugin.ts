@@ -5,6 +5,7 @@ import { AI_CHAT_PAGE_ROUTE } from './ai-chat-page.routes';
 import { AI_CHAT_SETTINGS_ROUTE, provideAiProviderConnectCallback } from './settings';
 import { AI_CHAT_REACT_UI_PLUGIN_ID, provideAiChatSidebar } from './provide-ai-chat-sidebar';
 import en from '../i18n/en.json';
+import fa from '../i18n/fa.json';
 
 /**
  * AI Chat React UI Plugin Definition.
@@ -57,7 +58,7 @@ export const AiChatReactUiPlugin = defineDeclarativePlugin(AI_CHAT_REACT_UI_PLUG
 
 	// ── Namespace-isolated translations ──────────────────────────
 	translationNamespace: 'AI_CHAT_UI',
-	translations: { en },
+	translations: { en, fa },
 
 	// ── Plugin Settings (auto-generated UI) ──────────────────────
 	settings: {
