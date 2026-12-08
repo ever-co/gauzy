@@ -1,12 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ApiException } from '../core/errors';
-import {
-	findReservedDataKey,
-	findReservedFormKey,
-	findReservedQueryKey,
-	ReservedDataKey,
-	reservedKeyRefusal
-} from './reserved-data-keys';
+import { findReservedFormKey, findReservedQueryKey, ReservedDataKey, reservedKeyRefusal } from './reserved-data-keys';
 
 /** A request whose body bytes bootstrap kept as sent, with the charset the body parser read them with. */
 type RequestWithRawBody = Request & { rawBody?: Buffer; rawBodyCharset?: string };
@@ -53,6 +47,11 @@ function isUnderRoute(pathSegments: readonly string[], routeSegments: readonly s
 	return routeSegments.every((segment, position) => segment === '*' || segment === pathSegments[position]);
 }
 
+/** The query and form parsers drop a `__proto__` key on every route; they keep the five other names. */
+function isDroppedByParsers(key: string): boolean {
+	return key === '__proto__';
+}
+
 function rawQueryOf(url: string): string {
 	const queryStart = url.indexOf('?');
 	if (queryStart === -1) {
@@ -61,26 +60,22 @@ function rawQueryOf(url: string): string {
 	return url.slice(queryStart + 1);
 }
 
-/** The first reserved field name of a form body as sent, or `null` when the request carries no form or none. */
-function reservedFormKeyOf(request: RequestWithRawBody): ReservedDataKey | null {
+/** The first field name of a form body as sent that the form parser drops, or `null` when there is no form or none. */
+function droppedFormKeyOf(request: RequestWithRawBody): ReservedDataKey | null {
 	const isForm = Boolean(request.is('application/x-www-form-urlencoded'));
 	if (!isForm || !request.rawBody) {
 		return null;
 	}
-	return findReservedFormKey(request.rawBody, request.rawBodyCharset);
+	return findReservedFormKey(request.rawBody, request.rawBodyCharset, isDroppedByParsers);
 }
 
-/** The refusal for the first reserved key of the body, else of the query string, or `null` when neither holds one. */
+/** The refusal for the first key the form parser drops, else the query parser, or `null` when they drop none. */
 function refusalFor(request: RequestWithRawBody): ApiException | null {
-	const inBody = findReservedDataKey(request.body);
-	if (inBody) {
-		return reservedKeyRefusal(inBody, 'body');
-	}
-	const inForm = reservedFormKeyOf(request);
+	const inForm = droppedFormKeyOf(request);
 	if (inForm) {
 		return reservedKeyRefusal(inForm, 'body');
 	}
-	const inQuery = findReservedQueryKey(rawQueryOf(request.url));
+	const inQuery = findReservedQueryKey(rawQueryOf(request.url), isDroppedByParsers);
 	if (inQuery) {
 		return reservedKeyRefusal(inQuery, 'query');
 	}
@@ -88,10 +83,10 @@ function refusalFor(request: RequestWithRawBody): ApiException | null {
 }
 
 /**
- * Refuses a request whose parsed body or query string holds a key named `toString`, `valueOf`, `hasOwnProperty`,
- * `constructor`, `prototype` or `__proto__`, at any depth, with a 400 that names the key and its path. Mounted after
- * the body parsers, CORS and helmet, so it reads REST bodies, form fields, GraphQL variables and query strings before
- * any route, guard or validation pipe; a request without such a key passes untouched.
+ * Refuses a request whose query string or form body names a `__proto__` key, at any depth, with a 400 that names the
+ * key and its path: the query and form parsers drop that key without a word, so no route could ever read it. Mounted
+ * after the body parsers, CORS and helmet. Every other key reaches the routes as the parsers read it, and the
+ * validation pipe refuses a reserved one only where it would drop it (see `ReservedKeyValidationPipe`).
  *
  * @param exemptRoutes The routes left alone (see {@link RESERVED_KEY_CHECK_EXEMPT_ROUTES}).
  */

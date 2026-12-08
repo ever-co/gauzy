@@ -315,9 +315,8 @@ export async function bootstrap(pluginConfig?: Partial<ApplicationPluginConfig>)
 		})
 	);
 
-	// After CORS and helmet, so a browser can read the refusal, and before any route reads the body: a key the
-	// validation pipe would drop without a word (`toString`, `constructor`, `__proto__` ...) is refused with a 400
-	// naming it (see ./reserved-data-keys.ts).
+	// After CORS and helmet, so a browser can read the refusal: a `__proto__` key of a query string or a form, which
+	// the parsers drop without a word, is refused with a 400 naming it (see ./reserved-data-keys.middleware.ts).
 	app.use(refuseReservedDataKeys());
 
 	// Compress responses (gzip / Brotli, negotiated per request). Nothing did until now — the API's JSON bodies

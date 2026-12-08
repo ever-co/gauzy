@@ -1,11 +1,13 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, UsePipes } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
+import { IsObject, IsOptional, IsString } from 'class-validator';
 import * as request from 'supertest';
 import { ApiExceptionFilter, DatabaseErrorFilter } from '../core/errors';
+import { ReservedKeyValidationPipe } from '../shared/pipes/reserved-key-validation.pipe';
 import { installBodyParsers } from './body-parsers';
 import { RESERVED_KEY_CHECK_EXEMPT_ROUTES, refuseReservedDataKeys } from './reserved-data-keys.middleware';
 
@@ -52,6 +54,16 @@ const NEAR_PATHS = [
 	'/api/integration/acme-automation/webhooks/4b1d7c1e'
 ];
 
+class NoteDTO {
+	@IsOptional()
+	@IsString()
+	name?: string;
+
+	@IsOptional()
+	@IsObject()
+	metadata?: Record<string, unknown>;
+}
+
 /** Answers what the route was handed, the way a route reads a body. */
 @Controller()
 class EchoController {
@@ -69,6 +81,19 @@ class EchoController {
 
 	@Get(['/api/notes', ...EXEMPT_PATHS])
 	list(@Query() query: unknown): { query: unknown } {
+		return { query };
+	}
+
+	@Post('/api/validated-notes')
+	@HttpCode(200)
+	@UsePipes(new ReservedKeyValidationPipe({ transform: true, whitelist: true }))
+	create(@Body() body: NoteDTO): { body: unknown } {
+		return { body };
+	}
+
+	@Get('/api/validated-notes')
+	@UsePipes(new ReservedKeyValidationPipe({ transform: true, whitelist: true }))
+	search(@Query() query: NoteDTO): { query: unknown } {
 		return { query };
 	}
 }
@@ -99,24 +124,33 @@ describe('refuseReservedDataKeys', () => {
 	const postJson = (path: string, json: string) =>
 		request(app.getHttpServer()).post(path).set('Content-Type', 'application/json').send(json);
 
-	it('refuses a free-form object holding toString with a 400 that names the key', async () => {
-		const response = await postJson('/api/notes', '{ "name": "Acme", "metadata": { "toString": "x" } }').expect(
-			400
-		);
+	it('refuses a free-form object holding toString with a 400 that names the key, where the pipe would drop it', async () => {
+		const response = await postJson(
+			'/api/validated-notes',
+			'{ "name": "Acme", "metadata": { "toString": "x" } }'
+		).expect(400);
 
 		expect(response.body).toMatchObject({
 			statusCode: 400,
 			error: 'Bad Request',
 			code: 'VALIDATION_RESERVED_KEY',
 			details: { key: 'toString', path: 'metadata.toString', location: 'body' },
-			path: '/api/notes'
+			path: '/api/validated-notes'
 		});
 		expect(response.body.message).toContain('"toString"');
 		expect(response.body.message).toContain('metadata.toString');
 	});
 
+	it('passes a free-form object holding toString to a route with no validation pipe, which keeps it', async () => {
+		const sent = '{ "name": "Acme", "metadata": { "toString": "x", "constructor": "y", "__proto__": { "a": 1 } } }';
+
+		const response = await postJson('/api/notes', sent).expect(200);
+
+		expect(response.body).toEqual({ body: JSON.parse(sent) });
+	});
+
 	it('answers the refusal with the CORS headers of an allowed browser origin, so the page can read it', async () => {
-		const response = await postJson('/api/notes', '{ "metadata": { "toString": "x" } }')
+		const response = await postJson('/api/validated-notes', '{ "metadata": { "toString": "x" } }')
 			.set('Origin', ALLOWED_ORIGIN)
 			.expect(400);
 
@@ -129,7 +163,7 @@ describe('refuseReservedDataKeys', () => {
 		'refuses the key %s sent in a list of the body',
 		async (key) => {
 			const response = await postJson(
-				'/api/notes',
+				'/api/validated-notes',
 				`{ "lines": [{ "sku": "A-1", "options": { "${key}": 1 } }] }`
 			).expect(400);
 
@@ -139,7 +173,7 @@ describe('refuseReservedDataKeys', () => {
 	);
 
 	it('refuses a __proto__ key sent at the top of a raw JSON text', async () => {
-		const response = await postJson('/api/notes', '{ "__proto__": { "isAdmin": true } }').expect(400);
+		const response = await postJson('/api/validated-notes', '{ "__proto__": { "isAdmin": true } }').expect(400);
 
 		expect(response.body.details).toEqual({ key: '__proto__', path: '__proto__', location: 'body' });
 	});
@@ -149,7 +183,7 @@ describe('refuseReservedDataKeys', () => {
 		const sent = `{ "rows": ${'['.repeat(depth)}{ "toString": 1 }${']'.repeat(depth)} }`;
 		const path = `...${'[0]'.repeat(19)}.toString`;
 
-		const response = await postJson('/api/notes', sent).expect(400);
+		const response = await postJson('/api/validated-notes', sent).expect(400);
 
 		expect(response.body.details).toEqual({ key: 'toString', path, location: 'body' });
 		expect(response.body.message).toContain(` at ${path} `);
@@ -157,7 +191,7 @@ describe('refuseReservedDataKeys', () => {
 
 	it('refuses the key in a form body too', async () => {
 		const response = await request(app.getHttpServer())
-			.post('/api/notes')
+			.post('/api/validated-notes')
 			.type('form')
 			.send('name=Acme&metadata[valueOf]=2')
 			.expect(400);
@@ -214,20 +248,15 @@ describe('refuseReservedDataKeys', () => {
 		expect(response.body).toEqual({ body });
 	});
 
-	it('refuses a GraphQL request holding the key in its variables', async () => {
-		const response = await request(app.getHttpServer())
-			.post('/graphql')
-			.send({
-				query: 'mutation Save($input: NoteInput!) { saveNote(input: $input) { id } }',
-				variables: { input: { metadata: JSON.parse('{ "hasOwnProperty": true }') } }
-			})
-			.expect(400);
+	it('passes GraphQL variables holding the key, which a resolver that does not validate them keeps', async () => {
+		const body = {
+			query: 'mutation Save($input: NoteInput!) { saveNote(input: $input) { id } }',
+			variables: { input: { metadata: JSON.parse('{ "hasOwnProperty": true }') } }
+		};
 
-		expect(response.body).toMatchObject({
-			statusCode: 400,
-			code: 'VALIDATION_RESERVED_KEY',
-			details: { key: 'hasOwnProperty', path: 'variables.input.metadata.hasOwnProperty', location: 'body' }
-		});
+		const response = await request(app.getHttpServer()).post('/graphql').send(body).expect(200);
+
+		expect(response.body).toEqual({ data: body });
 	});
 
 	it('passes an ordinary GraphQL request unchanged', async () => {
@@ -238,15 +267,39 @@ describe('refuseReservedDataKeys', () => {
 		expect(response.body).toEqual({ data: body });
 	});
 
-	it.each(['toString', 'valueOf', 'hasOwnProperty', 'constructor', 'prototype', '__proto__'])(
-		'refuses the key %s in a query string, naming the parameter as it was sent',
+	it('refuses a __proto__ key in a query string, which the query parser drops, naming the parameter as it was sent', async () => {
+		const response = await request(app.getHttpServer())
+			.get('/api/notes?search=Acme&where[metadata][__proto__]=1')
+			.expect(400);
+
+		expect(response.body.code).toBe('VALIDATION_RESERVED_KEY');
+		expect(response.body.details).toEqual({
+			key: '__proto__',
+			path: 'where[metadata][__proto__]',
+			location: 'query'
+		});
+	});
+
+	it.each(['toString', 'valueOf', 'hasOwnProperty', 'constructor', 'prototype'])(
+		'passes the key %s in a query string to a route that reads it without a validation pipe',
 		async (key) => {
 			const response = await request(app.getHttpServer())
 				.get(`/api/notes?search=Acme&where[metadata][${key}]=1`)
+				.expect(200);
+
+			expect(Object.keys(response.body.query.where.metadata)).toEqual([key]);
+		}
+	);
+
+	it.each(['toString', 'valueOf', 'hasOwnProperty', 'constructor', 'prototype'])(
+		'refuses the key %s in a query string a route validates, which the pipe would drop',
+		async (key) => {
+			const response = await request(app.getHttpServer())
+				.get(`/api/validated-notes?name=Acme&metadata[${key}]=1`)
 				.expect(400);
 
 			expect(response.body.code).toBe('VALIDATION_RESERVED_KEY');
-			expect(response.body.details).toEqual({ key, path: `where[metadata][${key}]`, location: 'query' });
+			expect(response.body.details).toEqual({ key, path: `metadata.${key}`, location: 'query' });
 		}
 	);
 
@@ -274,24 +327,24 @@ describe('refuseReservedDataKeys', () => {
 	});
 
 	it('leaves the query string of an exempt route alone', async () => {
-		await request(app.getHttpServer()).get('/api/billing/webhook?constructor=1').expect(200);
+		await request(app.getHttpServer()).get('/api/billing/webhook?__proto__[isAdmin]=true').expect(200);
 	});
 
 	it.each(EXEMPT_PATHS)('leaves %s, whose sender cannot rename a key, receiving the body as sent', async (path) => {
 		const sent =
 			'{ "toString": "a", "data": { "constructor": { "prototype": 1 }, "__proto__": { "valueOf": 2 } } }';
 
-		const response = await postJson(path, sent).expect(200);
+		const response = await postJson(`${path}?__proto__[isAdmin]=true`, sent).expect(200);
 
 		expect(response.body).toEqual({ body: JSON.parse(sent) });
 	});
 
 	it('leaves an exempt route alone whatever the case of its path', async () => {
-		await postJson('/API/Billing/Webhook', '{ "constructor": 1 }').expect(200);
+		await postJson('/API/Billing/Webhook?__proto__[isAdmin]=true', '{ "constructor": 1 }').expect(200);
 	});
 
 	it.each(NEAR_PATHS)('still checks %s, next to an exempt route', async (path) => {
-		const response = await postJson(path, '{ "constructor": 1 }').expect(400);
+		const response = await postJson(`${path}?__proto__[isAdmin]=true`, '{ "name": "Acme" }').expect(400);
 
 		expect(response.body.code).toBe('VALIDATION_RESERVED_KEY');
 	});

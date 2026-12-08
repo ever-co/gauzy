@@ -2,12 +2,12 @@ import { HttpStatus, Paramtype } from '@nestjs/common';
 import { ApiErrorCode, ApiException } from '../core/errors';
 
 /**
- * Key names a request may not carry, at any depth.
+ * Key names the API can lose without telling the caller, at any depth.
  *
  * The object builder the validation pipe runs (class-transformer 0.5.1, the last release) leaves out `toString`,
- * `valueOf` and `hasOwnProperty` of every plain object it builds and throws on a bare `constructor`, and the pipe
- * itself deletes `constructor`, `prototype` and `__proto__` before that. A key with one of these names was therefore
- * lost without the caller being told; it is refused instead, naming the key.
+ * `valueOf` and `hasOwnProperty` of every plain object it builds and skips `constructor`, the pipe itself deletes
+ * `constructor`, `prototype` and `__proto__` before that, and the query and form parsers drop `__proto__`. A request
+ * is refused, naming the key, only where one of them would lose it; a route that keeps such a key keeps receiving it.
  */
 export const RESERVED_DATA_KEYS: ReadonlySet<string> = new Set([
 	'toString',

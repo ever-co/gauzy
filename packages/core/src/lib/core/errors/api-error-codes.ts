@@ -52,8 +52,8 @@ export const ApiErrorCode = {
 	VALIDATION_INVALID_PATH_ID: 'VALIDATION_INVALID_PATH_ID',
 	/**
 	 * A key of the body or the query is named `toString`, `valueOf`, `hasOwnProperty`, `constructor`, `prototype` or
-	 * `__proto__`, which the API cannot keep. `details.key` names it, `details.path` says where it sits, and
-	 * `details.location` is `body` or `query`.
+	 * `__proto__`, and the route would have dropped it without a word. `details.key` names it, `details.path` says
+	 * where it sits, and `details.location` is `body` or `query`.
 	 */
 	VALIDATION_RESERVED_KEY: 'VALIDATION_RESERVED_KEY',
 
