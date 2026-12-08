@@ -739,7 +739,10 @@
       "AUTO_SYNC_TAG": "برچسب همگام‌سازی خودکار",
       "ENABLE_JOBS_SEARCH_MATCHING_ANALYSIS": "فعال‌سازی تحلیل جست‌وجو و تطبیق فرصت‌های شغلی",
       "ENABLE_EMPLOYEE_PERFORMANCE_ANALYSIS": "فعال‌سازی تحلیل عملکرد کارکنان",
-      "STANDARD_WORK_HOURS_PER_DAY": "تعداد ساعات کاری استاندارد روزانه را وارد کنید (مثلاً ۸)"
+      "STANDARD_WORK_HOURS_PER_DAY": "تعداد ساعات کاری استاندارد روزانه را وارد کنید (مثلاً ۸)",
+      "LINKEDIN": "LinkedIn",
+      "GITHUB": "GitHub",
+      "UPWORK": "Upwork"
     },
     "DELETE_CONFIRMATION": {
       "EXPENSE": "هزینه",
@@ -2025,7 +2028,8 @@
         "CHECK_STATUS": "بررسی وضعیت",
         "JOB_RESULT": "وضعیت کار",
         "INVALID_JSON": "ورودی JSON معتبر نیست",
-        "EXECUTION_FAILED": "اجرای گردش‌کار ناموفق بود"
+        "EXECUTION_FAILED": "اجرای گردش‌کار ناموفق بود",
+        "INPUT_PLACEHOLDER": "{ \"key\": \"value\" }"
       },
       "TITLE": "SIM AI",
       "SUBTITLE": "یکپارچه‌سازی گردش‌کار SIM AI"
@@ -2105,7 +2109,10 @@
       "SETTINGS_SAVED": "تنظیمات Plane ذخیره شد.",
       "INTEGRATION_REMOVED": "یکپارچه‌سازی Plane حذف شد.",
       "SESSION_EXPIRED": "نشست شما منقضی شده است. برای بازکردن Plane دوباره وارد شوید.",
-      "LOAD_FAILED": "بارگذاری تنظیمات یکپارچه‌سازی Plane ناموفق بود."
+      "LOAD_FAILED": "بارگذاری تنظیمات یکپارچه‌سازی Plane ناموفق بود.",
+      "WEB_URL_PLACEHOLDER": "https://plane.example.com",
+      "ADMIN_URL_PLACEHOLDER": "https://plane-admin.example.com",
+      "SPACE_URL_PLACEHOLDER": "https://plane-space.example.com"
     },
     "PAID_LABEL": "پرداخت‌شده",
     "SETTINGS": "تنظیمات",
@@ -6208,12 +6215,16 @@
     "INVOICE": {
       "INVOICE_RECEIVED": "فاکتور دریافت شد"
     },
-    "INCOME": {},
+    "INCOME": {
+      "": ""
+    },
     "EXPENSE": {
       "EMPLOYEE_RECURRING_EXPENSE": "هزینه تکرارشونده کارمند",
       "ORGANIZATION_RECURRING_EXPENSES": "هزینه‌های تکرارشونده سازمان"
     },
-    "PAYMENT": {},
+    "PAYMENT": {
+      "": ""
+    },
     "SALES_PIPELINE": {
       "SALES_PIPELINE_DEAL": "معامله در فرایند فروش"
     },
@@ -6221,10 +6232,18 @@
       "TEAM_TASK_DASHBOARD": "داشبورد وظایف تیم",
       "MY_TASK_DASHBOARD": "داشبورد وظایف من"
     },
-    "JOBS": {},
-    "TIME_ACTIVITY": {},
-    "TIMESHEET": {},
-    "APPOINTMENT_SCHEDULE": {},
+    "JOBS": {
+      "": ""
+    },
+    "TIME_ACTIVITY": {
+      "": ""
+    },
+    "TIMESHEET": {
+      "": ""
+    },
+    "APPOINTMENT_SCHEDULE": {
+      "": ""
+    },
     "CANDIDATE": {
       "MANAGE_INTERVIEW": "مدیریت مصاحبه",
       "MANAGE_INVITE": "مدیریت دعوت‌نامه"
@@ -6237,18 +6256,36 @@
       "ORGANIZATION_DEPARTMENT": "دپارتمان سازمان",
       "ORGANIZATION_EMPLOYMENT_TYPE": "نوع همکاری سازمان"
     },
-    "PRODUCT_INVENTORY": {},
-    "PROJECT": {},
-    "ORGANIZATION_TEAM": {},
-    "ORGANIZATION_DOCUMENT": {},
-    "LEAD_CUSTOMER_CLIENT": {},
+    "PRODUCT_INVENTORY": {
+      "": ""
+    },
+    "PROJECT": {
+      "": ""
+    },
+    "ORGANIZATION_TEAM": {
+      "": ""
+    },
+    "ORGANIZATION_DOCUMENT": {
+      "": ""
+    },
+    "LEAD_CUSTOMER_CLIENT": {
+      "": ""
+    },
     "GOAL_AND_OBJECTIVE": {
       "GOAL_TIME_FRAME_KPI": "بازه زمانی هدف و شاخص کلیدی عملکرد"
     },
-    "ALL_REPORT": {},
-    "USERS": {},
-    "ORGANIZATIONS": {},
-    "APPS_INTEGRATIONS": {},
+    "ALL_REPORT": {
+      "": ""
+    },
+    "USERS": {
+      "": ""
+    },
+    "ORGANIZATIONS": {
+      "": ""
+    },
+    "APPS_INTEGRATIONS": {
+      "": ""
+    },
     "EMAIL_HISTORY": {
       "CUSTOM_EMAIL_TEMPLATE": "قالب ایمیل سفارشی"
     },
@@ -6256,14 +6293,24 @@
       "FILE_STORAGE": "فضای ذخیره‌سازی فایل",
       "SMS_GATEWAY": "درگاه پیامک"
     },
-    "ENTITY_IMPORT_EXPORT": {},
-    "CUSTOM_SMTP": {},
-    "ROLES_PERMISSIONS": {},
-    "TIME_TRACKING": {},
+    "ENTITY_IMPORT_EXPORT": {
+      "": ""
+    },
+    "CUSTOM_SMTP": {
+      "": ""
+    },
+    "ROLES_PERMISSIONS": {
+      "": ""
+    },
+    "TIME_TRACKING": {
+      "": ""
+    },
     "ESTIMATE": {
       "ESTIMATE_RECEIVED": "برآورد دریافت شد"
     },
-    "DASHBOARD": {}
+    "DASHBOARD": {
+      "": ""
+    }
   },
   "ABOUT_PAGE": {
     "ABOUT": "درباره",
@@ -7672,19 +7719,23 @@
       "ENABLED": "فعال‌سازی PostHog",
       "API_KEY_PLACEHOLDER": "کلید API پروژه PostHog را وارد کنید",
       "FLUSH_INTERVAL": "فاصله ارسال (میلی‌ثانیه)",
-      "FLUSH_INTERVAL_HINT": "فاصله زمانی بین ارسال دسته‌ای رویدادها، بر حسب میلی‌ثانیه"
+      "FLUSH_INTERVAL_HINT": "فاصله زمانی بین ارسال دسته‌ای رویدادها، بر حسب میلی‌ثانیه",
+      "HOST_PLACEHOLDER": "https://app.posthog.com",
+      "FLUSH_INTERVAL_PLACEHOLDER": "10000"
     },
     "SENTRY": {
       "TITLE": "ردیابی خطا با Sentry",
       "ENABLED": "فعال‌سازی Sentry",
-      "DSN": "DSN"
+      "DSN": "DSN",
+      "DSN_PLACEHOLDER": "https://xxx@sentry.io/xxx"
     },
     "JITSU": {
       "HOST": "نشانی میزبان",
       "TITLE": "تحلیل‌گر Jitsu",
       "ENABLED": "فعال‌سازی Jitsu",
       "WRITE_KEY": "کلید نوشتن",
-      "WRITE_KEY_PLACEHOLDER": "کلید نوشتن Jitsu را وارد کنید"
+      "WRITE_KEY_PLACEHOLDER": "کلید نوشتن Jitsu را وارد کنید",
+      "HOST_PLACEHOLDER": "https://your-jitsu-host.com"
     },
     "HEADER": "پایش و تحلیل",
     "SERVICES": "سرویس‌ها",
