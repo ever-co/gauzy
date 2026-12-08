@@ -8707,51 +8707,141 @@
     "DASHBOARD": {
       "GO_TO_DASHBOARD_MANAGE_EMPLOYEE_STATISTICS_TIME_TRACKING_DASHBOARD": "رفتن به داشبورد و مدیریت آمار کارکنان و داشبورد ثبت زمان"
     },
-    "ORDERS": {},
-    "CART": {},
-    "CATALOG": {},
-    "PRICING": {},
-    "TAX": {},
-    "PROMOTIONS": {},
-    "INVENTORY_LEDGER_AND_RESERVATIONS": {},
-    "GRAPHQL": {},
-    "WAREHOUSE_MANAGEMENT": {},
-    "STOCK_VALUATION": {},
-    "FULFILLMENT": {},
-    "RETURNS_CLAIMS_AND_EXCHANGES": {},
-    "SUBSCRIPTIONS_AND_RECURRING_BILLING": {},
-    "PURCHASING": {},
-    "ADMINISTRATION_CONSOLE": {},
-    "ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {},
-    "REPORT_BUILDER": {},
-    "MARKETPLACE": {},
-    "INTEGRATION_HUB": {},
-    "GLOBAL_SEARCH": {},
-    "BUSINESS_DOCUMENTS": {},
-    "ORGANIZATION_STRUCTURE": {},
-    "ADVANCED_ACCESS_CONTROL": {},
-    "MULTI-CURRENCY_PRICING": {},
-    "MULTI-REGION_PRICING": {},
-    "MULTI-LOCATION_ALLOCATION": {},
-    "B2B_CREDIT": {},
-    "ORDER_APPROVALS": {},
-    "GIFT_CARDS": {},
-    "WEBHOOKS": {},
-    "EXTERNAL_SEARCH_ENGINE": {},
-    "SERVE_READS_FROM_THE_SEARCH_INDEX": {},
-    "BACKORDERS": {},
-    "PRICE_TIERS": {},
-    "BULK_API": {},
-    "DATA_EXPORT": {},
-    "TAX_PROVIDER": {},
-    "SUBSCRIPTION_BILLING_RUN": {},
-    "MARKETPLACE_PAYOUTS": {},
-    "SCHEDULED_SELLER_PAYOUTS": {},
-    "ITEM_MASTER": {},
-    "PRICING_RULES": {},
-    "RECORD_ACCESS_RULES": {},
-    "DIRECTORY_SIGN-IN_AND_PROVISIONING": {},
-    "PERSONAL_DATA_REQUESTS_AND_RETENTION": {},
+    "ORDERS": {
+      "ORDERS_ORDER_LINES_ORDER_CHANGES_THE_ORDER_TIMELINE_AND_THE_INVOICE_BRIDGE.": "مدیریت سفارش‌ها، ردیف‌های سفارش، تغییرات سفارش، خط زمانی سفارش و ارتباط آن با فاکتور."
+    },
+    "CART": {
+      "THE_CART_FAMILY_AND_THE_CHECKOUT_SESSION_THAT_TURNS_A_CART_INTO_AN_ORDER.": "مدیریت سبدهای خرید و نشست تسویه‌حساب که سبد خرید را به سفارش تبدیل می‌کند."
+    },
+    "CATALOG": {
+      "PRODUCT_AND_COLLECTION_PUBLICATION_VARIANT_FACETS_RELATIONS_AND_THE_CATALOG_BULK_ENDPOINT.": "انتشار محصولات و مجموعه‌ها، ویژگی‌های گونه‌ها، ارتباطات و API درون‌ریزی گروهی کاتالوگ."
+    },
+    "PRICING": {
+      "PRICE_LISTS_PRODUCT_PRICES_PRICE_PREFERENCES_EXCHANGE_RATES_AND_THE_SIMULATE_ENDPOINTS.": "فهرست‌های قیمت، قیمت محصولات، ترجیحات قیمت‌گذاری، نرخ ارز و APIهای شبیه‌سازی."
+    },
+    "TAX": {
+      "TAX_CATEGORIES_TAX_RATES_AND_THE_RESOLUTION_A_DOCUMENT_IS_TAXED_THROUGH.": "دسته‌بندی‌های مالیاتی، نرخ‌های مالیات و سازوکار تعیین مالیات اسناد."
+    },
+    "PROMOTIONS": {
+      "PROMOTIONS_CAMPAIGNS_COUPONS_AND_THE_DISCOUNT_ENGINE_THAT_EVALUATES_THEM.": "طرح‌های ترویجی، کمپین‌ها، کوپن‌ها و موتور محاسبه تخفیف آن‌ها."
+    },
+    "INVENTORY_LEDGER_AND_RESERVATIONS": {
+      "MOVEMENTS_RESERVATIONS_TRANSFERS_ALERTS_ADJUSTMENTS_COUNTS_AND_RECONCILIATION.": "گردش موجودی، رزروها، انتقال‌ها، هشدارها، اصلاحات، شمارش و تطبیق موجودی."
+    },
+    "GRAPHQL": {
+      "THE_GRAPHQL_ENDPOINT_AND_ITS_RESOLVERS_UNDER_THE_SAME_GUARDS_AND_PERMISSIONS_AS_REST.": "نقطه پایانی GraphQL و حل‌کننده‌های آن با همان کنترل‌های دسترسی و مجوزهای REST."
+    },
+    "WAREHOUSE_MANAGEMENT": {
+      "ZONES_BINS_PICK_WAVES_PICK_LISTS_PACKING_AND_CARRIER_MANIFESTS.": "مدیریت ناحیه‌ها و خانه‌های انبار، موج‌های برداشت، فهرست‌های برداشت، بسته‌بندی و فهرست‌های باربری."
+    },
+    "STOCK_VALUATION": {
+      "VALUATION_LAYERS_COSTING_METHODS_LANDED_COST_STOCK_CLOSING_AND_INTEGRITY_CHECKS.": "لایه‌های ارزش‌گذاری، روش‌های بهایابی، هزینه‌های حمل تا مقصد، بستن موجودی و بررسی یکپارچگی."
+    },
+    "FULFILLMENT": {
+      "SHIPPING_PROFILES_AND_OPTIONS_FULFILLMENTS_LABELS_AND_THE_PACKING_AND_MANIFEST_FLOW.": "پروفایل‌ها و گزینه‌های ارسال، تکمیل سفارش، برچسب‌ها و فرایند بسته‌بندی و تهیه فهرست بار."
+    },
+    "RETURNS_CLAIMS_AND_EXCHANGES": {
+      "THE_POST-PURCHASE_FLOWS_RETURNS_CLAIMS_AND_EXCHANGES_WITH_THEIR_REASONS_AND_STOCK_EFFECTS.": "فرایندهای پس از خرید شامل مرجوعی، ادعا و مبادله، همراه با دلایل و اثر آن‌ها بر موجودی."
+    },
+    "SUBSCRIPTIONS_AND_RECURRING_BILLING": {
+      "PLANS_SUBSCRIPTIONS_AND_THE_BILLING_HISTORY;_RECURRING_CHARGES_ARE_A_SEPARATE_FLAG.": "طرح‌ها، اشتراک‌ها و تاریخچه صورتحساب؛ دریافت‌های تکرارشونده تنظیم جداگانه‌ای دارند."
+    },
+    "PURCHASING": {
+      "PURCHASE_ORDERS_VENDOR_TERMS_AND_GOODS_RECEIPTS.": "سفارش‌های خرید، شرایط فروشندگان و رسیدهای دریافت کالا."
+    },
+    "ADMINISTRATION_CONSOLE": {
+      "SETUP_ONBOARDING_TRANSLATIONS_AND_BACKUPS_FOR_TENANTS_AND_JOBS_ERRORS_AND_HEALTH_FOR_THE_OPERATOR.": "راه‌اندازی، شروع به کار، ترجمه‌ها و پشتیبان‌گیری مستأجران؛ همچنین پایش وظایف، خطاها و سلامت سامانه برای مدیر عملیات."
+    },
+    "ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {
+      "ENTITLEMENTS_THEIR_ACTIVATIONS_AND_THE_KEYS_ISSUED_AGAINST_THEM.": "مجوزها، فعال‌سازی آن‌ها و کلیدهایی که برایشان صادر می‌شود."
+    },
+    "REPORT_BUILDER": {
+      "REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "تعریف گزارش بر اساس هر مجموعه‌داده، کارت‌های گزارش در داشبوردها، زمان‌بندی و خروجی‌گرفتن."
+    },
+    "MARKETPLACE": {
+      "SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "فروشندگان، خدمات ارائه‌شده، کمیسیون‌ها، پرداختی‌ها و تسویه‌حساب‌ها."
+    },
+    "INTEGRATION_HUB": {
+      "WEBHOOK_SCREENS_EVENT_AND_API_CATALOGUES_INBOUND_ENDPOINTS_CONNECTED_ACCOUNTS_AND_THE_CALL_LOG.": "صفحه‌های وب‌هوک، کاتالوگ رویدادها و APIها، نقاط پایانی ورودی، حساب‌های متصل و گزارش فراخوانی‌ها."
+    },
+    "GLOBAL_SEARCH": {
+      "THE_SEARCH_SUGGEST_AND_FACET_ENDPOINTS_AND_THE_INDEX_DEFINITIONS_THEY_READ.": "نقاط پایانی جست‌وجو، پیشنهاد و دسته‌بندی نتایج و تعریف‌های نمایه‌ای که از آن‌ها استفاده می‌کنند."
+    },
+    "BUSINESS_DOCUMENTS": {
+      "NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "سری‌های شماره‌گذاری، گردش اسناد، مجموعه تغییرات، تکرار و اجرای گروهی اسناد تجاری."
+    },
+    "ORGANIZATION_STRUCTURE": {
+      "COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "پروفایل شرکت‌ها، ساختار درختی گروه‌ها، مقادیر پیش‌فرض ارث‌بری‌شده و سوابق مشترک میان سازمان‌ها."
+    },
+    "ADVANCED_ACCESS_CONTROL": {
+      "ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "بسته‌های نقش، پروفایل‌های دسترسی، قواعد فیلدها، اشتراک‌گذاری، انواع کاربر، سیاست‌های ورود و کلید و سوابق ممیزی."
+    },
+    "MULTI-CURRENCY_PRICING": {
+      "MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "پشتیبانی از چند ارز در هر کانال، استفاده از نرخ تبدیل، بازنویسی ارز و تبدیل ارز خارجی."
+    },
+    "MULTI-REGION_PRICING": {
+      "MORE_THAN_ONE_REGION_PER_CHANNEL_WITH_REGION-SPECIFIC_TAX_AND_SHIPPING.": "پشتیبانی از چند منطقه برای هر کانال، همراه با مالیات و ارسال مختص هر منطقه."
+    },
+    "MULTI-LOCATION_ALLOCATION": {
+      "ALLOCATION_SPLIT_ACROSS_STOCK_LOCATIONS_PER-LOCATION_AVAILABILITY_AND_TRANSFERS_BETWEEN_THEM.": "تخصیص موجودی میان چند محل نگهداری، دسترس‌پذیری هر محل و انتقال میان آن‌ها."
+    },
+    "B2B_CREDIT": {
+      "CREDIT_LIMITS_SETTLEMENT_TERMS_PERIOD_SPENDING_LIMITS_AND_THE_CREDIT_CHECK_AT_PLACEMENT.": "سقف اعتبار، شرایط تسویه، محدودیت هزینه در هر دوره و بررسی اعتبار هنگام ثبت سفارش."
+    },
+    "ORDER_APPROVALS": {
+      "ROUTING_AN_ORDER_THROUGH_THE_APPROVAL_MODULE_BEFORE_IT_IS_PLACED.": "ارسال سفارش به ماژول تأیید برای دریافت مجوز پیش از ثبت نهایی."
+    },
+    "GIFT_CARDS": {
+      "ISSUING_AND_REDEEMING_GIFT_CARDS_AND_THE_BALANCE_LOOKUP_ENDPOINT.": "صدور و استفاده از کارت‌های هدیه و API بررسی مانده اعتبار آن‌ها."
+    },
+    "WEBHOOKS": {
+      "OUTBOUND_WEBHOOK_SUBSCRIPTIONS_AND_THEIR_DELIVERIES.": "اشتراک‌های وب‌هوک خروجی و تحویل پیام‌های آن‌ها."
+    },
+    "EXTERNAL_SEARCH_ENGINE": {
+      "USING_AN_EXTERNAL_ENGINE_INSTEAD_OF_THE_BUILT-IN_DATABASE_PROVIDER_FOR_GLOBAL_SEARCH.": "استفاده از موتور جست‌وجوی خارجی به‌جای جست‌وجوی داخلی مبتنی بر پایگاه داده برای جست‌وجوی سراسری."
+    },
+    "SERVE_READS_FROM_THE_SEARCH_INDEX": {
+      "ROUTING_READS_TO_THE_SEARCH_PROJECTION_RATHER_THAN_TO_THE_SOURCE_TABLES.": "هدایت درخواست‌های خواندن به نمایه جست‌وجو به‌جای جدول‌های منبع."
+    },
+    "BACKORDERS": {
+      "ALLOWING_AN_ORDER_FOR_MORE_THAN_IS_ON_HAND_AND_THE_BACKORDERABLE_AVAILABILITY_RESPONSE.": "امکان ثبت سفارش بیش از موجودی فعلی و اعلام قابلیت تأمین کسری موجودی در آینده."
+    },
+    "PRICE_TIERS": {
+      "QUANTITY-BAND_PRICES_AND_PER-CONTACT-GROUP_PRICES.": "قیمت‌گذاری پلکانی بر اساس تعداد و قیمت‌های اختصاصی هر گروه مخاطب."
+    },
+    "BULK_API": {
+      "THE_BATCH_AUTHORING_ENDPOINTS.": "نقاط پایانی ثبت و پردازش گروهی داده‌ها."
+    },
+    "DATA_EXPORT": {
+      "STREAMING_EXPORTS_OF_THE_CATALOG_AND_OF_THE_ORDER_DOCUMENTS.": "خروجی‌گیری جریانی از کاتالوگ و اسناد سفارش."
+    },
+    "TAX_PROVIDER": {
+      "DELEGATING_TAX_CALCULATION_TO_AN_EXTERNAL_ENGINE_THROUGH_CONFIGURED_INTEGRATION_CREDENTIALS.": "واگذاری محاسبه مالیات به موتور خارجی از طریق اطلاعات احراز هویت یکپارچه‌سازی پیکربندی‌شده."
+    },
+    "SUBSCRIPTION_BILLING_RUN": {
+      "THE_RECURRING_BILLING_RUN_AND_THE_AUTOMATIC_CHARGE_PATH.": "اجرای دوره‌ای صورتحساب و فرایند دریافت خودکار وجه اشتراک."
+    },
+    "MARKETPLACE_PAYOUTS": {
+      "BUILDING_APPROVING_AND_EXECUTING_A_PAYOUT_THROUGH_A_PAYMENT_PROVIDER.": "ایجاد، تأیید و اجرای پرداختی از طریق ارائه‌دهنده خدمات پرداخت."
+    },
+    "SCHEDULED_SELLER_PAYOUTS": {
+      "AUTOMATIC_PAYOUT_RUNS_ON_A_SELLER_PAYOUT_SCHEDULE.": "اجرای خودکار پرداختی‌ها بر اساس برنامه زمان‌بندی پرداخت به فروشندگان."
+    },
+    "ITEM_MASTER": {
+      "ITEM_KINDS_BRANDS_INHERITED_DEFAULTS_BARCODES_ATTRIBUTES_AND_BUNDLES.": "انواع کالا، برندها، مقادیر پیش‌فرض ارث‌بری‌شده، بارکدها، ویژگی‌ها و بسته‌های محصول."
+    },
+    "PRICING_RULES": {
+      "PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "قواعد قیمت‌گذاری، زنجیره فهرست‌ها، کنترل قیمت و محاسبه مبلغ سبد در اسناد فروش و خرید."
+    },
+    "RECORD_ACCESS_RULES": {
+      "RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "قواعد تعیین اینکه هر گروه کاربری کدام سوابق از یک نوع را مشاهده یا ویرایش کند و محدودیت‌های کاربران."
+    },
+    "DIRECTORY_SIGN-IN_AND_PROVISIONING": {
+      "IDENTITY_PROVIDERS_OF_THE_TENANT_DIRECTORY_SYNC_AND_THE_PROVISIONING_OF_USERS_FROM_THEM.": "ارائه‌دهندگان هویت مستأجر، همگام‌سازی فهرست کاربران و ایجاد حساب کاربران از طریق آن‌ها."
+    },
+    "PERSONAL_DATA_REQUESTS_AND_RETENTION": {
+      "DATA_COPY_AND_ERASURE_REQUESTS_RETENTION_POLICIES_LEGAL_HOLDS_AND_DATA_RESIDENCY.": "درخواست‌های دریافت نسخه یا حذف داده‌های شخصی، سیاست‌های نگهداری، توقف حذف به دلایل قانونی و محل نگهداری داده‌ها."
+    },
     "DOCUMENTS": {
       "CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "مرکز یکپارچه اسناد شرکت شامل بارگذاری فایل، صفحه‌های ویکی، بازبینی و پایگاه دانش هوش مصنوعی"
     }
