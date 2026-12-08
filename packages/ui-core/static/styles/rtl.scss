@@ -42,3 +42,23 @@ html[lang^='fa'] nb-menu,
 html[lang^='fa'] .md-drppicker {
   font-family: 'Vazirmatn', Tahoma, sans-serif;
 }
+
+// Persian must use Vazirmatn throughout the complete UI, including shared
+// Nebular, Angular Material, form controls, tables, dialogs and third-party
+// component templates. Keep icon-font glyphs on their own font families.
+html[lang^='fa'] body,
+html[lang^='fa'] body
+  :not(.material-icons)
+  :not(.material-icons-outlined)
+  :not(.material-symbols-outlined)
+  :not(.fa)
+  :not(.fas)
+  :not(.far)
+  :not(.fab)
+  :not(.fa-solid)
+  :not(.fa-regular)
+  :not(.fa-brands)
+  :not([class^='icon-'])
+  :not([class*=' icon-']) {
+  font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+}
