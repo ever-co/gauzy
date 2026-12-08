@@ -10,6 +10,15 @@ const ACME = 'acme';
 const GLOBEX = 'globex';
 const MARIE = '6f1c2a40-0000-4000-8000-000000000001';
 
+/** When the tenants signed up: their roles are created then. */
+const SIGN_UP = '2026-10-01 08:00:00';
+
+/** When signing up wrote the roles' rows: in the same command, seconds after the roles. */
+const SIGN_UP_ROWS = '2026-10-01 08:00:02';
+
+/** When Marie, weeks later, deleted a grant and created it again switched off. */
+const RECREATED = '2026-11-20 14:30:00';
+
 const GRANTS: RoleGrants = {
 	ADMIN: ['ACME_VIEW', 'ACME_EDIT'],
 	EMPLOYEE: ['ACME_VIEW']
@@ -74,7 +83,7 @@ describe('grantRolePermissions on SQLite', () => {
 		dataSource = new DataSource({ type: 'better-sqlite3', database: dbPath, synchronize: false, logging: false });
 		await dataSource.initialize();
 		await dataSource.query(
-			`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
+			`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
 		);
 		await dataSource.query(
 			`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
@@ -83,13 +92,13 @@ describe('grantRolePermissions on SQLite', () => {
 			`CREATE UNIQUE INDEX "IDX_role_permission_unique" ON "role_permission" ("tenantId", "roleId", "permission")`
 		);
 		await dataSource.query(
-			`INSERT INTO "role" ("id", "tenantId", "name", "deletedAt") VALUES
-				('acme-admin', '${ACME}', 'ADMIN', NULL),
-				('acme-employee', '${ACME}', 'EMPLOYEE', NULL),
-				('acme-viewer', '${ACME}', 'VIEWER', NULL),
-				('globex-admin', '${GLOBEX}', 'ADMIN', NULL),
-				('globex-old-admin', '${GLOBEX}', 'ADMIN', '2026-01-01 00:00:00'),
-				('template-admin', NULL, 'ADMIN', NULL)`
+			`INSERT INTO "role" ("id", "createdAt", "tenantId", "name", "deletedAt") VALUES
+				('acme-admin', '${SIGN_UP}', '${ACME}', 'ADMIN', NULL),
+				('acme-employee', '${SIGN_UP}', '${ACME}', 'EMPLOYEE', NULL),
+				('acme-viewer', '${SIGN_UP}', '${ACME}', 'VIEWER', NULL),
+				('globex-admin', '${SIGN_UP}', '${GLOBEX}', 'ADMIN', NULL),
+				('globex-old-admin', '${SIGN_UP}', '${GLOBEX}', 'ADMIN', '2026-01-01 00:00:00'),
+				('template-admin', '${SIGN_UP}', NULL, 'ADMIN', NULL)`
 		);
 		queryRunner = dataSource.createQueryRunner();
 	});
@@ -112,7 +121,7 @@ describe('grantRolePermissions on SQLite', () => {
 		]);
 	});
 
-	it('switches on a platform grant provisioning wrote switched off, and leaves decided and deleted grants as they are', async () => {
+	it('switches on a platform grant the permission reload wrote switched off, and leaves decided and deleted grants as they are', async () => {
 		await dataSource.query(
 			`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "updatedByUserId", "deletedAt") VALUES
 				('provisioned', '${ACME}', 'acme-admin', '${PROVISIONED_OFF}', 0, NULL, NULL),
@@ -131,12 +140,52 @@ describe('grantRolePermissions on SQLite', () => {
 
 	it("switches on a platform grant signing the tenant up wrote switched off under its creator's name", async () => {
 		await dataSource.query(
-			`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "createdByUserId") VALUES ('sign-up', '${ACME}', 'acme-admin', '${PROVISIONED_OFF}', 0, '${MARIE}')`
+			`INSERT INTO "role_permission" ("id", "createdAt", "updatedAt", "tenantId", "roleId", "permission", "enabled", "createdByUserId") VALUES ('sign-up', '${SIGN_UP_ROWS}', '${SIGN_UP_ROWS}', '${ACME}', 'acme-admin', '${PROVISIONED_OFF}', 0, '${MARIE}')`
 		);
 
 		await grantRolePermissions(queryRunner, { ADMIN: [PROVISIONED_OFF] });
 
 		expect(await grants()).toContainEqual({ roleId: 'acme-admin', permission: PROVISIONED_OFF, enabled: 1 });
+	});
+
+	it('leaves off a platform grant an administrator deleted and created again switched off', async () => {
+		await dataSource.query(
+			`INSERT INTO "role_permission" ("id", "createdAt", "updatedAt", "tenantId", "roleId", "permission", "enabled", "createdByUserId") VALUES ('recreated', '${RECREATED}', '${RECREATED}', '${ACME}', 'acme-admin', '${PROVISIONED_OFF}', 0, '${MARIE}')`
+		);
+
+		await grantRolePermissions(queryRunner, { ADMIN: [PROVISIONED_OFF] });
+
+		expect(await grants()).toContainEqual({ roleId: 'acme-admin', permission: PROVISIONED_OFF, enabled: 0 });
+	});
+
+	describe('under MikroORM, where no create records its author', () => {
+		const orm = process.env.DB_ORM;
+
+		beforeEach(() => {
+			process.env.DB_ORM = 'mikro-orm';
+		});
+
+		afterEach(() => {
+			if (orm === undefined) {
+				delete process.env.DB_ORM;
+				return;
+			}
+			process.env.DB_ORM = orm;
+		});
+
+		it('switches on a grant written with its role, and leaves off one an administrator created later', async () => {
+			await dataSource.query(
+				`INSERT INTO "role_permission" ("id", "createdAt", "updatedAt", "tenantId", "roleId", "permission", "enabled") VALUES
+					('sign-up', '${SIGN_UP_ROWS}', '${SIGN_UP_ROWS}', '${GLOBEX}', 'globex-admin', '${PROVISIONED_OFF}', 0),
+					('recreated', '${RECREATED}', '${RECREATED}', '${ACME}', 'acme-admin', '${PROVISIONED_OFF}', 0)`
+			);
+
+			await grantRolePermissions(queryRunner, { ADMIN: [PROVISIONED_OFF] });
+
+			const rows = await grants();
+			expect(rows).toContainEqual({ roleId: 'globex-admin', permission: PROVISIONED_OFF, enabled: 1 });
+			expect(rows).toContainEqual({ roleId: 'acme-admin', permission: PROVISIONED_OFF, enabled: 0 });
+		});
 	});
 
 	it('leaves off a platform grant an administrator switched off, once their account is deleted', async () => {
@@ -282,14 +331,18 @@ describe('grantRolePermissions on PostgreSQL and MySQL', () => {
 	);
 
 	it('switches a provisioned grant on only while nobody has changed it when it is written', async () => {
-		const roles = [{ id: 'acme-admin', tenantId: ACME, name: 'ADMIN' }];
+		const roles = [
+			{ id: 'acme-admin', tenantId: ACME, name: 'ADMIN', createdAt: new Date('2026-10-01T08:00:00Z') }
+		];
 		const held = [
 			{
 				id: 'provisioned',
 				roleId: 'acme-admin',
 				permission: PROVISIONED_OFF,
 				enabled: false,
+				createdByUserId: null,
 				updatedByUserId: null,
+				createdAt: new Date('2026-11-02T03:00:00Z'),
 				deletedAt: null
 			}
 		];

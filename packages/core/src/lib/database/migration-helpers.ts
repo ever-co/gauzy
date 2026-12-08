@@ -450,10 +450,14 @@ function updateRuleOf(foreignKey: MigrationForeignKeySpec): string {
 /** The permissions each role name receives in every tenant. */
 export type RoleGrants = Readonly<Record<string, readonly string[]>>;
 
+/** A date as a driver reads it: a `Date`, epoch milliseconds, or text (SQLite). */
+type StoredDate = string | number | Date;
+
 interface ITenantRole {
 	id: string;
 	tenantId: string;
 	name: string;
+	createdAt: StoredDate;
 }
 
 interface IHeldGrant {
@@ -461,7 +465,9 @@ interface IHeldGrant {
 	roleId: string;
 	permission: string;
 	enabled: boolean | number;
+	createdByUserId: string | null;
 	updatedByUserId: string | null;
+	createdAt: StoredDate;
 	deletedAt: string | Date | null;
 }
 
@@ -482,6 +488,14 @@ const PROVISIONED_ROLE_NAMES: ReadonlySet<string> = new Set<string>(DEFAULT_ROLE
 
 /** The platform's own permissions: signing a tenant up and the permission reload write a row of each for every role. */
 const PLATFORM_PERMISSIONS: ReadonlySet<string> = new Set<string>(Object.values(PermissionsEnum));
+
+/**
+ * How far apart a role and a row can be created and still be one sign-up. Onboarding creates a tenant's roles and then,
+ * in the same command, every role's rows in one save (`TenantRoleBulkCreateHandler`): seconds apart, on one clock (the
+ * database's under TypeORM, the server's under MikroORM). The creator can write a row only once onboarding has
+ * finished and linked them to the tenant.
+ */
+const WRITTEN_WITH_ROLE_MS = 60_000;
 
 /**
  * The grants the contributions' `defaultFor` names, by role: what a tenant provisioned from now on receives. A role
@@ -536,7 +550,7 @@ export async function grantRolePermissions(queryRunner: QueryRunner, grants: Rol
 				missing.push({ tenantId: role.tenantId, roleId: role.id, permission });
 				continue;
 			}
-			if (isUnchangedProvisionedOff(role.name, grant)) {
+			if (isUnchangedProvisionedOff(role, grant)) {
 				await switchOn(queryRunner, dialect, grant);
 			}
 		}
@@ -594,7 +608,7 @@ async function liveTenantRoles(
 	const live = `${q('deletedAt')} IS NULL`;
 	const named = `${q('name')} IN (${parameterListFor(dialect, names.length)})`;
 	return queryRunner.query(
-		`SELECT ${q('id')}, ${q('tenantId')}, ${q('name')} FROM ${q('role')} WHERE ${ofTenant} AND ${live} AND ${named}`,
+		`SELECT ${q('id')}, ${q('tenantId')}, ${q('name')}, ${q('createdAt')} FROM ${q('role')} WHERE ${ofTenant} AND ${live} AND ${named}`,
 		[...names]
 	);
 }
@@ -606,7 +620,16 @@ async function heldGrants(
 	permissions: readonly string[]
 ): Promise<Map<string, IHeldGrant>> {
 	const q = (name: string) => quoteIdentifierFor(dialect, name);
-	const columns = ['id', 'roleId', 'permission', 'enabled', 'updatedByUserId', 'deletedAt'];
+	const columns = [
+		'id',
+		'roleId',
+		'permission',
+		'enabled',
+		'createdByUserId',
+		'updatedByUserId',
+		'createdAt',
+		'deletedAt'
+	];
 	const rows: IHeldGrant[] = await queryRunner.query(
 		`SELECT ${columns.map(q).join(', ')} FROM ${q('role_permission')} WHERE ${q('permission')} IN (${parameterListFor(dialect, permissions.length)})`,
 		[...permissions]
@@ -628,16 +651,56 @@ function isProvisionedOff(roleName: string, permission: string): boolean {
 }
 
 /**
- * Whether the grant may still be as provisioning wrote it, switched off ({@link isProvisionedOff}): not changed under
- * a user's name, not deleted. Signing a tenant up stamps its creator as `createdByUserId` on every row it writes, so
- * that column tells nothing; {@link switchOn} proves from the row's timestamps that nobody changed it.
+ * Whether the grant may still be as provisioning wrote it, switched off ({@link isProvisionedOff}): written by the
+ * platform ({@link isWrittenAutomatically}), not changed under a user's name, not deleted. {@link switchOn} proves from
+ * the row's timestamps that nobody changed it.
  */
-function isUnchangedProvisionedOff(roleName: string, grant: IHeldGrant): boolean {
+function isUnchangedProvisionedOff(role: ITenantRole, grant: IHeldGrant): boolean {
 	const isOff = Number(grant.enabled) === 0;
 	const isUnchanged = !grant.updatedByUserId;
 	const isLive = !grant.deletedAt;
-	const isProvisioned = isProvisionedOff(roleName, grant.permission);
-	return isOff && isUnchanged && isLive && isProvisioned;
+	const isProvisioned = isProvisionedOff(role.name, grant.permission);
+	const isAutomatic = isWrittenAutomatically(role, grant);
+	return isOff && isUnchanged && isLive && isProvisioned && isAutomatic;
+}
+
+/**
+ * Whether the platform wrote the row rather than a person: the permission reload writes it with no author
+ * (`RolePermissionUtils.migrateRolePermissions`), signing a tenant up writes it with its role under the creator's name
+ * ({@link WRITTEN_WITH_ROLE_MS}). A row an administrator deletes and creates again through the permission routes
+ * carries their name and comes well after the role.
+ */
+function isWrittenAutomatically(role: ITenantRole, grant: IHeldGrant): boolean {
+	const hasNoAuthor = !grant.createdByUserId;
+	const isReloadRow = hasNoAuthor && recordsAuthors();
+	const sinceRole = millisecondsOf(grant.createdAt) - millisecondsOf(role.createdAt);
+	const isWrittenWithRole = Math.abs(sinceRole) <= WRITTEN_WITH_ROLE_MS;
+	return isReloadRow || isWrittenWithRole;
+}
+
+/**
+ * Whether a row with no author was written by no user. Under MikroORM no create records its author: `createdByUserId`
+ * is the `persist: false` mirror of `createdByUser`, which neither the permission routes nor sign-up state.
+ */
+function recordsAuthors(): boolean {
+	return process.env.DB_ORM !== 'mikro-orm';
+}
+
+/** A stored date as epoch milliseconds. Text that names no offset is UTC, as SQLite stores it; unreadable is NaN. */
+function millisecondsOf(value: StoredDate): number {
+	if (value instanceof Date) {
+		return value.getTime();
+	}
+	const text = String(value);
+	if (/^\d+$/.test(text)) {
+		return Number(text);
+	}
+	const isoText = text.replace(' ', 'T');
+	const namesOffset = /(Z|[+-]\d{2}:?\d{2})$/.test(isoText);
+	if (namesOffset) {
+		return Date.parse(isoText);
+	}
+	return Date.parse(`${isoText}Z`);
 }
 
 /**

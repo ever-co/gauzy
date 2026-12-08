@@ -65,6 +65,23 @@ describe('SeedInventoryRolePermissions1791000085105', () => {
 			expect(await database.grants()).toEqual(expectedGrantRows(INVENTORY_PERMISSIONS));
 		});
 
+		it("switches on a manager's stock view that the permission reload wrote switched off under no name", async () => {
+			await database.writeOffAsReload('acme-MANAGER', 'STOCK_VIEW');
+
+			await migration().up(database.queryRunner);
+
+			expect(await database.grants()).toEqual(expectedGrantRows(INVENTORY_PERMISSIONS));
+		});
+
+		it("leaves off a manager's stock view an administrator deleted and created again switched off", async () => {
+			await database.recreateOffAsAdministrator('acme-MANAGER', 'STOCK_VIEW');
+
+			await migration().up(database.queryRunner);
+
+			const rows = await database.grants();
+			expect(rows).toContainEqual({ roleId: 'acme-MANAGER', permission: 'STOCK_VIEW', enabled: 0 });
+		});
+
 		it('leaves a grant an administrator switched off as it is once their account is deleted', async () => {
 			await database.switchOffAsAdministrator('acme-MANAGER', 'STOCK_VIEW');
 			await database.forgetUser(MARIE_USER_ID);

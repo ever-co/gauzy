@@ -13,7 +13,7 @@ import type { PluginPermissionContribution } from '@gauzy/plugin';
 /** The tenants of the SQLite database. */
 export const GRANT_STEP_TENANTS: readonly string[] = ['acme', 'globex'];
 
-/** Every role a tenant is provisioned with, and `ACCOUNTANT`, a role a tenant created itself. */
+/** Every role a tenant is provisioned with, and `ACCOUNTANT`, a role a tenant created itself, all created at sign-up. */
 const TENANT_ROLE_NAMES: readonly string[] = [
 	'SUPER_ADMIN',
 	'ADMIN',
@@ -29,8 +29,17 @@ const TENANT_ROLE_NAMES: readonly string[] = [
 /** A tenant administrator: a grant they changed is their decision. */
 export const MARIE_USER_ID = '6f1c2a40-0000-4000-8000-000000000001';
 
-/** When the rows an administrator later changed were written, as signing their tenant up writes them. */
+/** When Marie signed her tenant up: its roles are created then. */
 const SIGN_UP_TIME = '2026-10-01 08:00:00';
+
+/** When signing the tenant up wrote the roles' rows: in the same command, seconds after the roles. */
+const SIGN_UP_ROWS_TIME = '2026-10-01 08:00:02';
+
+/** When an upgrade's permission reload wrote the rows the tenant lacked, as no user. */
+const RELOAD_TIME = '2026-11-02 03:00:00';
+
+/** When Marie, weeks later, deleted a grant and created it again switched off. */
+const RECREATED_TIME = '2026-11-20 14:30:00';
 
 /** The database `DATABASE()` answers on the recording MySQL runner. */
 export const RECORDED_MYSQL_DATABASE = 'gauzy_acme';
@@ -55,6 +64,10 @@ export interface IRoleGrantDatabase {
 	switchOffAsAdministrator(roleId: string, permission: string): Promise<void>;
 	/** Records a grant of the role as signing Marie's tenant up writes one its defaults leave out: off, under her name. */
 	writeOffAsSignUp(roleId: string, permission: string): Promise<void>;
+	/** Records a grant of the role as the permission reload writes one its defaults leave out: off, under no name. */
+	writeOffAsReload(roleId: string, permission: string): Promise<void>;
+	/** Records a grant of the role Marie deleted and created again switched off, weeks after signing up. */
+	recreateOffAsAdministrator(roleId: string, permission: string): Promise<void>;
 	/** Clears a user from every grant, as deleting their account does. */
 	forgetUser(userId: string): Promise<void>;
 	close(): Promise<void>;
@@ -83,7 +96,20 @@ export async function openRoleGrantDatabase(): Promise<IRoleGrantDatabase> {
 		grants: () => grantRowsOf(dataSource),
 		switchOffAsAdministrator: (roleId: string, permission: string) =>
 			insertDecidedGrant(dataSource, roleId, permission),
-		writeOffAsSignUp: (roleId: string, permission: string) => insertSignUpGrant(dataSource, roleId, permission),
+		writeOffAsSignUp: (roleId: string, permission: string) =>
+			insertOffGrant(dataSource, roleId, permission, {
+				id: 'sign-up',
+				writtenAt: SIGN_UP_ROWS_TIME,
+				author: MARIE_USER_ID
+			}),
+		writeOffAsReload: (roleId: string, permission: string) =>
+			insertOffGrant(dataSource, roleId, permission, { id: 'reload', writtenAt: RELOAD_TIME, author: null }),
+		recreateOffAsAdministrator: (roleId: string, permission: string) =>
+			insertOffGrant(dataSource, roleId, permission, {
+				id: 'recreated',
+				writtenAt: RECREATED_TIME,
+				author: MARIE_USER_ID
+			}),
 		forgetUser: (userId: string) => forgetUserOfGrants(dataSource, userId),
 		close: async () => {
 			await queryRunner.release();
@@ -96,7 +122,7 @@ export async function openRoleGrantDatabase(): Promise<IRoleGrantDatabase> {
 /** Creates the `role` and `role_permission` tables with the columns the grant step reads and writes. */
 export async function createRoleTables(dataSource: DataSource): Promise<void> {
 	await dataSource.query(
-		`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
+		`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
 	);
 	await dataSource.query(
 		`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
@@ -108,8 +134,9 @@ export async function createRoleTables(dataSource: DataSource): Promise<void> {
 
 async function addTenantRoles(dataSource: DataSource, tenant: string): Promise<void> {
 	for (const name of TENANT_ROLE_NAMES) {
-		await dataSource.query(`INSERT INTO "role" ("id", "tenantId", "name") VALUES (?, ?, ?)`, [
+		await dataSource.query(`INSERT INTO "role" ("id", "createdAt", "tenantId", "name") VALUES (?, ?, ?, ?)`, [
 			`${tenant}-${name}`,
+			SIGN_UP_TIME,
 			tenant,
 			name
 		]);
@@ -129,11 +156,17 @@ async function insertDecidedGrant(dataSource: DataSource, roleId: string, permis
 	);
 }
 
-async function insertSignUpGrant(dataSource: DataSource, roleId: string, permission: string): Promise<void> {
+/** Inserts a switched-off grant created by `author` at `writtenAt` and never changed since. */
+async function insertOffGrant(
+	dataSource: DataSource,
+	roleId: string,
+	permission: string,
+	row: { id: string; writtenAt: string; author: string | null }
+): Promise<void> {
 	const [tenantId] = roleId.split('-');
 	await dataSource.query(
-		`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "createdByUserId") VALUES (?, ?, ?, ?, 0, ?)`,
-		[`sign-up-${roleId}-${permission}`, tenantId, roleId, permission, MARIE_USER_ID]
+		`INSERT INTO "role_permission" ("id", "createdAt", "updatedAt", "tenantId", "roleId", "permission", "enabled", "createdByUserId") VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+		[`${row.id}-${roleId}-${permission}`, row.writtenAt, row.writtenAt, tenantId, roleId, permission, row.author]
 	);
 }
 
