@@ -4469,7 +4469,12 @@
       "PLUGIN_RESTRICT": "محدودسازی افزونه‌ها",
       "PLUGIN_ASSIGN_ACCESS": "اختصاص دسترسی افزونه",
       "PLUGIN_DELETE": "حذف افزونه‌ها",
-      "PLUGIN_DELETE_FOREVER": "حذف دائمی افزونه‌ها"
+      "PLUGIN_DELETE_FOREVER": "حذف دائمی افزونه‌ها",
+      "ORG_TASK_SETTING": "تنظیمات وظایف",
+      "SUBSCRIPTIONS_BILL": "صدور صورتحساب اشتراک‌ها",
+      "PAYMENT_SESSIONS_AUTHORIZE": "تأیید مجوز پرداخت‌ها",
+      "PAYMENT_SESSIONS_CAPTURE": "ثبت و دریافت وجه پرداخت‌ها",
+      "MIGRATE_GAUZY_CLOUD": "انتقال به فضای ابری Gauzy"
     },
     "BILLING": "صورتحساب",
     "BUDGET": "بودجه",
@@ -5995,39 +6000,70 @@
       "PROPOSAL_TEMPLATE": "الگوی پیشنهاد"
     },
     "EMPLOYEES": {
-      "EMPLOYEE_LEVEL": "سطح کارمند"
+      "EMPLOYEE_LEVEL": "سطح کارمند",
+      "EMPLOYEE_POSITION": "سمت کارمند",
+      "EMPLOYEE_TIME_OFF": "مرخصی کارمند",
+      "EMPLOYEE_APPROVAL": "تأیید کارمند",
+      "EMPLOYEE_APPROVAL_POLICY": "سیاست تأیید کارمند"
     },
-    "INVOICE": {},
+    "INVOICE": {
+      "INVOICE_RECEIVED": "فاکتور دریافت شد"
+    },
     "INCOME": {},
-    "EXPENSE": {},
+    "EXPENSE": {
+      "EMPLOYEE_RECURRING_EXPENSE": "هزینه تکرارشونده کارمند",
+      "ORGANIZATION_RECURRING_EXPENSES": "هزینه‌های تکرارشونده سازمان"
+    },
     "PAYMENT": {},
-    "SALES_PIPELINE": {},
-    "TASK_DASHBOARD": {},
+    "SALES_PIPELINE": {
+      "SALES_PIPELINE_DEAL": "معامله در فرایند فروش"
+    },
+    "TASK_DASHBOARD": {
+      "TEAM_TASK_DASHBOARD": "داشبورد وظایف تیم",
+      "MY_TASK_DASHBOARD": "داشبورد وظایف من"
+    },
     "JOBS": {},
     "TIME_ACTIVITY": {},
     "TIMESHEET": {},
     "APPOINTMENT_SCHEDULE": {},
-    "CANDIDATE": {},
-    "MANAGE_ORGANIZATION": {},
+    "CANDIDATE": {
+      "MANAGE_INTERVIEW": "مدیریت مصاحبه",
+      "MANAGE_INVITE": "مدیریت دعوت‌نامه"
+    },
+    "MANAGE_ORGANIZATION": {
+      "HELP_CENTER": "مرکز راهنما",
+      "ORGANIZATION_TAG": "برچسب سازمان",
+      "ORGANIZATION_EQUIPMENT": "تجهیزات سازمان",
+      "ORGANIZATION_VENDOR": "فروشنده سازمان",
+      "ORGANIZATION_DEPARTMENT": "دپارتمان سازمان",
+      "ORGANIZATION_EMPLOYMENT_TYPE": "نوع همکاری سازمان"
+    },
     "PRODUCT_INVENTORY": {},
     "PROJECT": {},
     "ORGANIZATION_TEAM": {},
     "ORGANIZATION_DOCUMENT": {},
     "LEAD_CUSTOMER_CLIENT": {},
-    "GOAL_AND_OBJECTIVE": {},
+    "GOAL_AND_OBJECTIVE": {
+      "GOAL_TIME_FRAME_KPI": "بازه زمانی هدف و شاخص کلیدی عملکرد"
+    },
     "ALL_REPORT": {},
     "USERS": {},
     "ORGANIZATIONS": {},
     "APPS_INTEGRATIONS": {},
-    "EMAIL_HISTORY": {},
+    "EMAIL_HISTORY": {
+      "CUSTOM_EMAIL_TEMPLATE": "قالب ایمیل سفارشی"
+    },
     "SETTING": {
-      "FILE_STORAGE": "فضای ذخیره‌سازی فایل"
+      "FILE_STORAGE": "فضای ذخیره‌سازی فایل",
+      "SMS_GATEWAY": "درگاه پیامک"
     },
     "ENTITY_IMPORT_EXPORT": {},
     "CUSTOM_SMTP": {},
     "ROLES_PERMISSIONS": {},
     "TIME_TRACKING": {},
-    "ESTIMATE": {},
+    "ESTIMATE": {
+      "ESTIMATE_RECEIVED": "برآورد دریافت شد"
+    },
     "DASHBOARD": {}
   },
   "ABOUT_PAGE": {
@@ -7212,59 +7248,106 @@
       "SECTIONS": {
         "CREDENTIALS": "اطلاعات ورود",
         "OPTIONS": "گزینه‌ها",
-        "BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده."
+        "BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده.",
+        "CREDENTIALS_HINT": "یک جفت کلید دسترسی از کنسول Wasabi.",
+        "BUCKET": "مخزن و نقطه پایانی"
       },
       "LABELS": {
         "REGION": "منطقه",
         "BUCKET": "مخزن",
-        "SERVICE_URL": "نشانی سرویس"
+        "SERVICE_URL": "نشانی سرویس",
+        "ACCESS_KEY_ID": "شناسه کلید دسترسی",
+        "SECRET_ACCESS_KEY": "کلید دسترسی محرمانه",
+        "FORCE_PATH_STYLE": "اجبار به استفاده از قالب مسیر"
       },
       "PLACEHOLDERS": {
         "REGION": "منطقه",
         "BUCKET": "مخزن",
-        "SERVICE_URL": "نشانی سرویس"
+        "SERVICE_URL": "نشانی سرویس",
+        "ACCESS_KEY_ID": "شناسه کلید دسترسی",
+        "SECRET_ACCESS_KEY": "کلید دسترسی محرمانه"
       },
       "HINTS": {
         "ACCESS_KEY_ID": "بخش عمومی جفت‌کلید.",
-        "SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند."
-      }
+        "SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند.",
+        "REGION": "منطقه‌ای که مخزن در آن قرار دارد؛ مانند us-east-1 یا eu-central-1.",
+        "SERVICE_URL": "نقطه پایانی S3 برای این منطقه.",
+        "BUCKET": "نام مخزن فقط می‌تواند شامل حروف کوچک، اعداد، نقطه و خط تیره باشد و باید در کل Wasabi یکتا باشد.",
+        "FORCE_PATH_STYLE": "نشانی فایل‌ها را به شکل endpoint/bucket/file بسازید، نه bucket.endpoint/file. مگر در صورت نیاز به نشانی‌های میزبان مجازی، این گزینه را فعال نگه دارید."
+      },
+      "HEADER": "پیکربندی Wasabi",
+      "SUBTITLE": "ذخیره فایل‌های بارگذاری‌شده در مخزن Wasabi از طریق API سازگار با S3.",
+      "SUGGESTED_ENDPOINT": "نقطه پایانی پیشنهادی برای این منطقه:",
+      "USE_SUGGESTION": "استفاده از آن",
+      "SAVE_NOTE": "هنگام ذخیره، Gauzy با استفاده از این اطلاعات دسترسی، مخزن را در Wasabi ایجاد می‌کند. اگر Wasabi درخواست را رد کند، تنظیمات ذخیره نمی‌شوند."
     },
     "CLOUDINARY": {
       "SECTIONS": {
-        "ACCOUNT": "حساب"
+        "ACCOUNT": "حساب",
+        "ACCOUNT_HINT": "هر سه مقدار در بخش کلیدهای API کنسول Cloudinary قرار دارند.",
+        "DELIVERY": "تحویل فایل",
+        "DELIVERY_HINT": "نحوه ساخت پیوند فایل‌های بارگذاری‌شده."
       },
-      "HINTS": {},
+      "HINTS": {
+        "CLOUD_NAME": "نامی که در بالای کنسول Cloudinary نمایش داده می‌شود.",
+        "ACCESS_API_KEY": "حساب را شناسایی می‌کند و همراه با رمز محرمانه API استفاده می‌شود.",
+        "ACCESS_API_SECRET": "مقادیر ذخیره‌شده به‌صورت پوشیده نمایش داده می‌شوند.",
+        "DELIVERY_URL": "نشانی پایه پیوند فایل‌ها. اگر دامنه سفارشی ندارید، https://res.cloudinary.com را حفظ کنید.",
+        "SECURE": "پیوند فایل‌ها با https ساخته می‌شود. این گزینه را فعال نگه دارید."
+      },
       "LABELS": {
         "ACCESS_API_KEY": "کلید API",
-        "ACCESS_API_SECRET": "رمز API"
+        "ACCESS_API_SECRET": "رمز API",
+        "CLOUD_NAME": "نام فضای ابری",
+        "DELIVERY_URL": "نشانی تحویل فایل",
+        "SECURE": "امن (HTTPS)"
       },
       "PLACEHOLDERS": {
         "ACCESS_API_KEY": "کلید API",
-        "ACCESS_API_SECRET": "رمز API"
-      }
+        "ACCESS_API_SECRET": "رمز API",
+        "CLOUD_NAME": "نام فضای ابری",
+        "DELIVERY_URL": "نشانی تحویل فایل",
+        "SECURE": "امن (HTTPS)"
+      },
+      "HEADER": "پیکربندی Cloudinary",
+      "SUBTITLE": "ذخیره فایل‌های بارگذاری‌شده در Cloudinary و ارائه آن‌ها از طریق شبکه تحویل محتوای آن."
     },
     "DIGITALOCEAN": {
       "SECTIONS": {
         "CREDENTIALS": "اطلاعات ورود",
         "OPTIONS": "گزینه‌ها",
-        "BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده."
+        "BUCKET_HINT": "مسیر ذخیره فایل‌های بارگذاری‌شده.",
+        "CREDENTIALS_HINT": "کلید دسترسی Spaces از پنل کنترل DigitalOcean.",
+        "BUCKET": "فضای ذخیره‌سازی و نقطه پایانی"
       },
       "LABELS": {
         "REGION": "منطقه",
         "BUCKET": "مخزن",
         "SERVICE_URL": "نشانی سرویس",
-        "CDN_URL": "نشانی CDN"
+        "CDN_URL": "نشانی CDN",
+        "ACCESS_KEY_ID": "شناسه کلید دسترسی",
+        "SECRET_ACCESS_KEY": "کلید دسترسی محرمانه",
+        "FORCE_PATH_STYLE": "اجبار به استفاده از قالب مسیر"
       },
       "PLACEHOLDERS": {
         "REGION": "منطقه",
         "BUCKET": "مخزن",
         "SERVICE_URL": "نشانی سرویس",
-        "CDN_URL": "نشانی CDN"
+        "CDN_URL": "نشانی CDN",
+        "ACCESS_KEY_ID": "شناسه کلید دسترسی",
+        "SECRET_ACCESS_KEY": "کلید دسترسی محرمانه"
       },
       "HINTS": {
         "ACCESS_KEY_ID": "بخش عمومی جفت‌کلید.",
-        "SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند."
-      }
+        "SECRET_ACCESS_KEY": "این مقدار فقط هنگام ساخت کلید نمایش داده می‌شود؛ مقادیر ذخیره‌شده به‌صورت مخفی نمایش داده می‌شوند.",
+        "SERVICE_URL": "نقطه پایانی مرکز داده Space شما؛ برای مثال https://fra1.digitaloceanspaces.com.",
+        "REGION": "طبق انتظار Spaces، مقدار آن ثابت و برابر us-east-1 است؛ مرکز داده از نقطه پایانی مشخص می‌شود.",
+        "BUCKET": "نام Space.",
+        "CDN_URL": "اختیاری؛ نقطه پایانی CDN مربوط به Space، در صورت فعال بودن CDN.",
+        "FORCE_PATH_STYLE": "نشانی فایل‌ها را به شکل endpoint/space/file بسازید، نه space.endpoint/file."
+      },
+      "HEADER": "پیکربندی DigitalOcean",
+      "SUBTITLE": "ذخیره فایل‌های بارگذاری‌شده در DigitalOcean Spaces از طریق API سازگار با S3."
     },
     "PROVIDERS": {
       "LOCAL": {
