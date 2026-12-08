@@ -25,6 +25,7 @@ import { ChatAvailabilityService } from './services/chat-availability.service';
 import { ChatPresenceReporterService } from './services/chat-presence-reporter.service';
 import { ChatUnreadService } from './services/chat-unread.service';
 import en from '../i18n/en.json';
+import fa from '../i18n/fa.json';
 
 /**
  * The page's views: home, Unreads, Threads, a conversation. They carry only the URL (the view's name, the
@@ -191,7 +192,7 @@ const declarative = defineDeclarativePlugin('chat', {
 	featureKey: FeatureEnum.FEATURE_CHAT,
 	permissionKeys: [PermissionsEnum.CHAT_VIEW],
 	translationNamespace: 'CHAT',
-	translations: { en }
+	translations: { en, fa }
 });
 
 /**
