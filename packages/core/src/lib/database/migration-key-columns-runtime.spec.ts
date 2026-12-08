@@ -377,7 +377,7 @@ async function migratedDataSource(type: string, options: DataSourceOptions, logg
 		await jest.isolateModulesAsync(async () => {
 			require('../core/entities/internal');
 			const entities = require('../core/entities').coreEntities;
-			dataSource = new MigrationLockingDataSource({
+			const source = new MigrationLockingDataSource({
 				...options,
 				...postgresOptions(type),
 				entities,
@@ -385,13 +385,24 @@ async function migratedDataSource(type: string, options: DataSourceOptions, logg
 				logging: ['query'],
 				logger
 			} as DataSourceOptions);
-			await dataSource.initialize();
-			await dataSource.runMigrations({ transaction: 'each' });
+			await source.initialize();
+			await runMigrationsOrClose(source);
+			dataSource = source;
 		});
 	} finally {
 		restoreDatabaseType(previousType);
 	}
 	return dataSource as DataSource;
+}
+
+/** Runs every migration on `dataSource`, and closes it when one fails: the caller only gets it to close once migrated. */
+async function runMigrationsOrClose(dataSource: DataSource): Promise<void> {
+	try {
+		await dataSource.runMigrations({ transaction: 'each' });
+	} catch (error) {
+		await dataSource.destroy();
+		throw error;
+	}
 }
 
 /** The application's PostgreSQL options a migrated database needs. */
