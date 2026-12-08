@@ -17,7 +17,7 @@
   },
   "CONNECT": {
     "TITLE": "اتصال فضای کاری Linear",
-    "TEXT": "You will authorize this platform in Linear and come back here. Then map Linear teams to projects, import their issues as tasks, and keep them in sync.",
+    "TEXT": "در Linear به این سامانه اجازه دسترسی می‌دهید و سپس به اینجا بازمی‌گردید. بعد تیم‌های Linear را به پروژه‌ها نگاشت کنید، Issueهای آن‌ها را به‌عنوان وظیفه درون‌ریزی کنید و همگام نگه دارید.",
     "BUTTON": "اتصال به Linear",
     "STARTING": "در حال باز کردن Linear…"
   },
@@ -43,12 +43,12 @@
     "TITLE": "تنظیمات Linear",
     "OVERVIEW": "اتصال",
     "DISCONNECT": "قطع اتصال",
-    "DISCONNECT_CONFIRM": "Disconnect Linear from this organization? The mappings go; the imported tasks stay.",
+    "DISCONNECT_CONFIRM": "اتصال Linear از این سازمان قطع شود؟ نگاشت‌ها حذف می‌شوند، اما وظایف درون‌ریزی‌شده باقی می‌مانند.",
     "DISCONNECTED": "اتصال Linear قطع شد."
   },
   "MAPPINGS": {
     "TITLE": "تیم‌ها و پروژه‌ها",
-    "INTRO": "Each Linear team maps to one project. Inbound brings the team's issues in as tasks; outbound sends the project's tasks to the team (one outbound mapping per project).",
+    "INTRO": "هر تیم Linear به یک پروژه نگاشت می‌شود. در همگام‌سازی ورودی، Issueهای تیم به‌صورت وظیفه وارد می‌شوند؛ در همگام‌سازی خروجی، وظایف پروژه به تیم فرستاده می‌شوند (برای هر پروژه فقط یک نگاشت خروجی مجاز است).",
     "EMPTY": "هنوز تیمی نگاشت نشده است.",
     "TEAM": "تیم Linear",
     "PROJECT": "پروژه",
@@ -141,11 +141,11 @@
     "RESOLUTIONS": {
       "kept_external": "مقدار Linear حفظ شد",
       "kept_platform": "مقدار وظیفه بازگردانده شد.",
-      "superseded": "Replaced by a later conflict"
+      "superseded": "با تعارض جدیدتری جایگزین شد"
     },
     "ERRORS": {
       "STALE": "از زمان شناسایی تعارض، وظیفه تغییر کرده است؛ بنابراین مقدار آن بازنویسی نشد. مقدار Linear را نگه دارید یا وظیفه را ویرایش کنید.",
-      "NOT_FOUND": "This conflict was resolved already; the list was read again."
+      "NOT_FOUND": "این تعارض قبلاً حل شده است؛ فهرست دوباره بارگذاری شد."
     }
   }
 }
