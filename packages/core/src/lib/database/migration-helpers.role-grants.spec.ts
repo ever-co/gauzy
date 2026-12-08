@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { DataSource, QueryRunner } from 'typeorm';
+import { PermissionsEnum } from '@gauzy/contracts';
+import { DEFAULT_ROLE_PERMISSIONS } from '../role-permission/default-role-permissions';
 import { grantRolePermissions, RoleGrants, roleGrantsOf } from './migration-helpers';
 
 const ACME = 'acme';
@@ -12,6 +14,24 @@ const GRANTS: RoleGrants = {
 	ADMIN: ['ACME_VIEW', 'ACME_EDIT'],
 	EMPLOYEE: ['ACME_VIEW']
 };
+
+function defaultsOf(role: string): readonly string[] {
+	return DEFAULT_ROLE_PERMISSIONS.find((entry) => entry.role === role)?.defaultEnabledPermissions ?? [];
+}
+
+function firstPlatformPermission(matches: (permission: string) => boolean): string {
+	const permission = Object.values(PermissionsEnum).find(matches);
+	if (!permission) {
+		throw new Error('The platform catalogue holds no such permission');
+	}
+	return permission;
+}
+
+/** A permission of the platform the administrator role's defaults leave out: provisioning writes it switched off. */
+const PROVISIONED_OFF = firstPlatformPermission((permission) => !defaultsOf('ADMIN').includes(permission));
+
+/** A permission of the platform the administrator role's defaults switch on: provisioning writes it switched on. */
+const PROVISIONED_ON = firstPlatformPermission((permission) => defaultsOf('ADMIN').includes(permission));
 
 interface IGrant {
 	roleId: string;
@@ -57,7 +77,7 @@ describe('grantRolePermissions on SQLite', () => {
 			`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
 		);
 		await dataSource.query(
-			`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
+			`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
 		);
 		await dataSource.query(
 			`INSERT INTO "role" ("id", "tenantId", "name", "deletedAt") VALUES
@@ -89,21 +109,77 @@ describe('grantRolePermissions on SQLite', () => {
 		]);
 	});
 
-	it('switches on a grant nobody decided, and leaves decided and deleted grants as they are', async () => {
+	it('switches on a platform grant provisioning wrote switched off, and leaves decided and deleted grants as they are', async () => {
 		await dataSource.query(
 			`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "updatedByUserId", "deletedAt") VALUES
-				('undecided', '${ACME}', 'acme-admin', 'ACME_VIEW', 0, NULL, NULL),
+				('provisioned', '${ACME}', 'acme-admin', '${PROVISIONED_OFF}', 0, NULL, NULL),
 				('decided', '${ACME}', 'acme-admin', 'ACME_EDIT', 0, '${MARIE}', NULL),
 				('deleted', '${GLOBEX}', 'globex-admin', 'ACME_VIEW', 0, NULL, '2026-01-01 00:00:00')`
 		);
 
-		await grantRolePermissions(queryRunner, GRANTS);
+		await grantRolePermissions(queryRunner, { ...GRANTS, ADMIN: [...GRANTS.ADMIN, PROVISIONED_OFF] });
 
 		const rows = await grants();
-		expect(rows).toContainEqual({ roleId: 'acme-admin', permission: 'ACME_VIEW', enabled: 1 });
+		expect(rows).toContainEqual({ roleId: 'acme-admin', permission: PROVISIONED_OFF, enabled: 1 });
 		expect(rows).toContainEqual({ roleId: 'acme-admin', permission: 'ACME_EDIT', enabled: 0 });
 		expect(rows).toContainEqual({ roleId: 'globex-admin', permission: 'ACME_VIEW', enabled: 0 });
-		expect(rows).toHaveLength(5);
+		expect(rows).toHaveLength(7);
+	});
+
+	it("switches on a platform grant signing the tenant up wrote switched off under its creator's name", async () => {
+		await dataSource.query(
+			`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "createdByUserId") VALUES ('sign-up', '${ACME}', 'acme-admin', '${PROVISIONED_OFF}', 0, '${MARIE}')`
+		);
+
+		await grantRolePermissions(queryRunner, { ADMIN: [PROVISIONED_OFF] });
+
+		expect(await grants()).toContainEqual({ roleId: 'acme-admin', permission: PROVISIONED_OFF, enabled: 1 });
+	});
+
+	it('leaves off a platform grant an administrator switched off, once their account is deleted', async () => {
+		await dataSource.query(
+			`INSERT INTO "role_permission" ("id", "createdAt", "updatedAt", "tenantId", "roleId", "permission", "enabled", "createdByUserId", "updatedByUserId") VALUES ('decided', '2026-10-01 08:00:00', '2026-11-20 14:30:00', '${ACME}', 'acme-admin', '${PROVISIONED_OFF}', 0, NULL, NULL)`
+		);
+
+		await grantRolePermissions(queryRunner, { ADMIN: [PROVISIONED_OFF] });
+
+		expect(await grants()).toContainEqual({ roleId: 'acme-admin', permission: PROVISIONED_OFF, enabled: 0 });
+	});
+
+	it.each([
+		['a permission only a plugin declares', 'ACME_VIEW'],
+		["a platform permission the role's defaults switch on", PROVISIONED_ON]
+	])(
+		'leaves off a switched-off grant of %s, which no provisioning writes switched off',
+		async (_kind, permission) => {
+			await dataSource.query(
+				`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled") VALUES ('unattributed', '${ACME}', 'acme-admin', ?, 0)`,
+				[permission]
+			);
+
+			await grantRolePermissions(queryRunner, { ADMIN: [permission] });
+
+			expect(await grants()).toContainEqual({ roleId: 'acme-admin', permission, enabled: 0 });
+		}
+	);
+
+	it('leaves a provisioned grant off when an administrator decides it between the read and the write', async () => {
+		await dataSource.query(
+			`INSERT INTO "role_permission" ("id", "createdAt", "updatedAt", "tenantId", "roleId", "permission", "enabled") VALUES ('provisioned', '2026-10-01 08:00:00', '2026-10-01 08:00:00', '${ACME}', 'acme-admin', '${PROVISIONED_OFF}', 0)`
+		);
+		const run = queryRunner.query.bind(queryRunner);
+		jest.spyOn(queryRunner, 'query').mockImplementation((async (sql: string, parameters?: unknown[]) => {
+			if (sql.startsWith('UPDATE')) {
+				await run(
+					`UPDATE "role_permission" SET "enabled" = 0, "updatedAt" = '2026-12-08 10:00:00' WHERE "id" = 'provisioned'`
+				);
+			}
+			return run(sql, parameters);
+		}) as never);
+
+		await grantRolePermissions(queryRunner, { ADMIN: [PROVISIONED_OFF] });
+
+		expect(await grants()).toContainEqual({ roleId: 'acme-admin', permission: PROVISIONED_OFF, enabled: 0 });
 	});
 
 	it('changes nothing when it runs again', async () => {
@@ -160,26 +236,25 @@ describe('grantRolePermissions on PostgreSQL and MySQL', () => {
 		expect(inserts.map((insert) => insert.parameters.length)).toEqual([800, 4]);
 	});
 
-	it('switches a grant on only while it is still undecided when it is written', async () => {
+	it('switches a provisioned grant on only while nobody has changed it when it is written', async () => {
 		const roles = [{ id: 'acme-admin', tenantId: ACME, name: 'ADMIN' }];
 		const held = [
 			{
-				id: 'undecided',
+				id: 'provisioned',
 				roleId: 'acme-admin',
-				permission: 'ACME_VIEW',
+				permission: PROVISIONED_OFF,
 				enabled: false,
-				createdByUserId: null,
 				updatedByUserId: null,
 				deletedAt: null
 			}
 		];
 		const { queryRunner, statements } = recordingRunner('postgres', roles, held);
 
-		await grantRolePermissions(queryRunner, { ADMIN: ['ACME_VIEW'] });
+		await grantRolePermissions(queryRunner, { ADMIN: [PROVISIONED_OFF] });
 
 		expect(statements[statements.length - 1]).toEqual({
-			sql: 'UPDATE "role_permission" SET "enabled" = true WHERE "id" = $1 AND "enabled" = false AND "createdByUserId" IS NULL AND "updatedByUserId" IS NULL AND "deletedAt" IS NULL',
-			parameters: ['undecided']
+			sql: 'UPDATE "role_permission" SET "enabled" = true WHERE "id" = $1 AND "enabled" = false AND "updatedByUserId" IS NULL AND "updatedAt" = "createdAt" AND "deletedAt" IS NULL',
+			parameters: ['provisioned']
 		});
 	});
 });

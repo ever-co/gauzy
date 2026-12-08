@@ -29,6 +29,9 @@ const TENANT_ROLE_NAMES: readonly string[] = [
 /** A tenant administrator: a grant they changed is their decision. */
 export const MARIE_USER_ID = '6f1c2a40-0000-4000-8000-000000000001';
 
+/** When the rows an administrator later changed were written, as signing their tenant up writes them. */
+const SIGN_UP_TIME = '2026-10-01 08:00:00';
+
 /** The database `DATABASE()` answers on the recording MySQL runner. */
 export const RECORDED_MYSQL_DATABASE = 'gauzy_acme';
 
@@ -50,6 +53,10 @@ export interface IRoleGrantDatabase {
 	grants(): Promise<IGrantRow[]>;
 	/** Records a grant of the role, switched off by Marie. */
 	switchOffAsAdministrator(roleId: string, permission: string): Promise<void>;
+	/** Records a grant of the role as signing Marie's tenant up writes one its defaults leave out: off, under her name. */
+	writeOffAsSignUp(roleId: string, permission: string): Promise<void>;
+	/** Clears a user from every grant, as deleting their account does. */
+	forgetUser(userId: string): Promise<void>;
 	close(): Promise<void>;
 }
 
@@ -76,6 +83,8 @@ export async function openRoleGrantDatabase(): Promise<IRoleGrantDatabase> {
 		grants: () => grantRowsOf(dataSource),
 		switchOffAsAdministrator: (roleId: string, permission: string) =>
 			insertDecidedGrant(dataSource, roleId, permission),
+		writeOffAsSignUp: (roleId: string, permission: string) => insertSignUpGrant(dataSource, roleId, permission),
+		forgetUser: (userId: string) => forgetUserOfGrants(dataSource, userId),
 		close: async () => {
 			await queryRunner.release();
 			await dataSource.destroy();
@@ -90,7 +99,7 @@ export async function createRoleTables(dataSource: DataSource): Promise<void> {
 		`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
 	);
 	await dataSource.query(
-		`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
+		`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
 	);
 	await dataSource.query(
 		`CREATE UNIQUE INDEX "IDX_role_permission_unique" ON "role_permission" ("tenantId", "roleId", "permission")`
@@ -115,9 +124,23 @@ async function grantRowsOf(dataSource: DataSource): Promise<IGrantRow[]> {
 async function insertDecidedGrant(dataSource: DataSource, roleId: string, permission: string): Promise<void> {
 	const [tenantId] = roleId.split('-');
 	await dataSource.query(
-		`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "updatedByUserId") VALUES (?, ?, ?, ?, 0, ?)`,
-		[`decided-${roleId}-${permission}`, tenantId, roleId, permission, MARIE_USER_ID]
+		`INSERT INTO "role_permission" ("id", "createdAt", "tenantId", "roleId", "permission", "enabled", "updatedByUserId") VALUES (?, ?, ?, ?, ?, 0, ?)`,
+		[`decided-${roleId}-${permission}`, SIGN_UP_TIME, tenantId, roleId, permission, MARIE_USER_ID]
 	);
+}
+
+async function insertSignUpGrant(dataSource: DataSource, roleId: string, permission: string): Promise<void> {
+	const [tenantId] = roleId.split('-');
+	await dataSource.query(
+		`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "createdByUserId") VALUES (?, ?, ?, ?, 0, ?)`,
+		[`sign-up-${roleId}-${permission}`, tenantId, roleId, permission, MARIE_USER_ID]
+	);
+}
+
+async function forgetUserOfGrants(dataSource: DataSource, userId: string): Promise<void> {
+	for (const column of ['createdByUserId', 'updatedByUserId']) {
+		await dataSource.query(`UPDATE "role_permission" SET "${column}" = NULL WHERE "${column}" = ?`, [userId]);
+	}
 }
 
 /**

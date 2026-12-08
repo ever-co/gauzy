@@ -15,6 +15,7 @@ import {
 	insertedGrants,
 	IRoleGrantDatabase,
 	isWrite,
+	MARIE_USER_ID,
 	mysqlLockOf,
 	openRoleGrantDatabase,
 	RECORDED_MYSQL_DATABASE,
@@ -54,6 +55,24 @@ describe('SeedInventoryRolePermissions1791000085105', () => {
 
 			const rows = await database.grants();
 			expect(rows).toContainEqual({ roleId: 'acme-MANAGER', permission: 'STOCK_EDIT', enabled: 0 });
+		});
+
+		it("switches on a manager's stock view that signing the tenant up wrote switched off under its creator's name", async () => {
+			await database.writeOffAsSignUp('acme-MANAGER', 'STOCK_VIEW');
+
+			await migration().up(database.queryRunner);
+
+			expect(await database.grants()).toEqual(expectedGrantRows(INVENTORY_PERMISSIONS));
+		});
+
+		it('leaves a grant an administrator switched off as it is once their account is deleted', async () => {
+			await database.switchOffAsAdministrator('acme-MANAGER', 'STOCK_VIEW');
+			await database.forgetUser(MARIE_USER_ID);
+
+			await migration().up(database.queryRunner);
+
+			const rows = await database.grants();
+			expect(rows).toContainEqual({ roleId: 'acme-MANAGER', permission: 'STOCK_VIEW', enabled: 0 });
 		});
 
 		it('writes nothing when it runs again, and changes nothing when it is reverted', async () => {

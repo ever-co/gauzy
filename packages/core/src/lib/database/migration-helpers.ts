@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { QueryRunner } from 'typeorm';
 import { DatabaseTypeEnum } from '@gauzy/config';
+import { PermissionsEnum } from '@gauzy/contracts';
 import type { PluginPermissionContribution } from '@gauzy/plugin';
 import { DEFAULT_ROLE_PERMISSIONS } from '../role-permission/default-role-permissions';
 
@@ -460,7 +461,6 @@ interface IHeldGrant {
 	roleId: string;
 	permission: string;
 	enabled: boolean | number;
-	createdByUserId: string | null;
 	updatedByUserId: string | null;
 	deletedAt: string | Date | null;
 }
@@ -479,6 +479,9 @@ const GRANT_ROWS_PER_INSERT = 200;
 
 /** The roles a tenant is provisioned with: the seed and sign-up give a plugin's `defaultFor` to these roles only. */
 const PROVISIONED_ROLE_NAMES: ReadonlySet<string> = new Set<string>(DEFAULT_ROLE_PERMISSIONS.map(({ role }) => role));
+
+/** The platform's own permissions: signing a tenant up and the permission reload write a row of each for every role. */
+const PLATFORM_PERMISSIONS: ReadonlySet<string> = new Set<string>(Object.values(PermissionsEnum));
 
 /**
  * The grants the contributions' `defaultFor` names, by role: what a tenant provisioned from now on receives. A role
@@ -506,8 +509,9 @@ export function roleGrantsOf(contributions: readonly PluginPermissionContributio
  * Gives the named roles of every tenant their permissions: the step a plugin permission's `defaultFor` needs on an
  * existing installation, since the permission reload adds the platform's own permissions only.
  *
- * A role without a row for a grant gets one, switched on. A row that exists is left as its tenant left it, unless
- * nobody decided it (see {@link isUndecidedOff}). Running it again changes nothing.
+ * A role without a row for a grant gets one, switched on. A row that exists is left as its tenant left it, unless the
+ * platform's provisioning wrote it switched off and nobody changed it since (see {@link isUnchangedProvisionedOff}).
+ * Running it again changes nothing.
  *
  * @param queryRunner The migration's query runner.
  * @param grants The permissions each role name receives.
@@ -532,7 +536,7 @@ export async function grantRolePermissions(queryRunner: QueryRunner, grants: Rol
 				missing.push({ tenantId: role.tenantId, roleId: role.id, permission });
 				continue;
 			}
-			if (isUndecidedOff(grant)) {
+			if (isUnchangedProvisionedOff(role.name, grant)) {
 				await switchOn(queryRunner, dialect, grant);
 			}
 		}
@@ -602,7 +606,7 @@ async function heldGrants(
 	permissions: readonly string[]
 ): Promise<Map<string, IHeldGrant>> {
 	const q = (name: string) => quoteIdentifierFor(dialect, name);
-	const columns = ['id', 'roleId', 'permission', 'enabled', 'createdByUserId', 'updatedByUserId', 'deletedAt'];
+	const columns = ['id', 'roleId', 'permission', 'enabled', 'updatedByUserId', 'deletedAt'];
 	const rows: IHeldGrant[] = await queryRunner.query(
 		`SELECT ${columns.map(q).join(', ')} FROM ${q('role_permission')} WHERE ${q('permission')} IN (${parameterListFor(dialect, permissions.length)})`,
 		[...permissions]
@@ -611,30 +615,45 @@ async function heldGrants(
 }
 
 /**
- * Whether nobody decided this grant: switched off, never created or changed by a user, not deleted. That is what a
- * permission reload writes for a value a role lacks, and it is switched on; a grant a tenant administrator switched
- * off stays off.
+ * Whether the platform's provisioning writes this grant switched off: one of the platform's own permissions that the
+ * role's defaults leave out. Signing a tenant up, the seed and the permission reload write that row for every role of
+ * a tenant, so a person deciding the grant changes the row. A permission only a plugin declares gets a row from none
+ * of them for a role its `defaultFor` names, so a switched-off row of it is a person's decision.
  */
-function isUndecidedOff(grant: IHeldGrant): boolean {
-	const isOff = Number(grant.enabled) === 0;
-	const isUnattributed = !grant.createdByUserId && !grant.updatedByUserId;
-	const isLive = !grant.deletedAt;
-	return isOff && isUnattributed && isLive;
+function isProvisionedOff(roleName: string, permission: string): boolean {
+	const isPlatformPermission = PLATFORM_PERMISSIONS.has(permission);
+	const defaults = DEFAULT_ROLE_PERMISSIONS.find(({ role }) => role === roleName);
+	const isDefaultOn = (defaults?.defaultEnabledPermissions ?? []).some((enabled) => enabled === permission);
+	return isPlatformPermission && !isDefaultOn;
 }
 
 /**
- * Switches the grant on only while it is still undecided ({@link isUndecidedOff}, restated in the statement): an
+ * Whether the grant may still be as provisioning wrote it, switched off ({@link isProvisionedOff}): not changed under
+ * a user's name, not deleted. Signing a tenant up stamps its creator as `createdByUserId` on every row it writes, so
+ * that column tells nothing; {@link switchOn} proves from the row's timestamps that nobody changed it.
+ */
+function isUnchangedProvisionedOff(roleName: string, grant: IHeldGrant): boolean {
+	const isOff = Number(grant.enabled) === 0;
+	const isUnchanged = !grant.updatedByUserId;
+	const isLive = !grant.deletedAt;
+	const isProvisioned = isProvisionedOff(roleName, grant.permission);
+	return isOff && isUnchanged && isLive && isProvisioned;
+}
+
+/**
+ * Switches the grant on only while nobody has changed it since it was written, restated in the statement: an
  * administrator may decide it between this step's read and its write, and the permission routes take no migration
- * lock. A grant decided meanwhile is left as it is.
+ * lock. A change through those routes moves `updatedAt` past `createdAt`, and deleting the account that made it
+ * clears the user columns but never moves `updatedAt` back, so the decision outlives its author.
  */
 async function switchOn(queryRunner: QueryRunner, dialect: MigrationDialect, grant: IHeldGrant): Promise<void> {
 	const q = (name: string) => quoteIdentifierFor(dialect, name);
 	const sameRow = `${q('id')} = ${parameterFor(dialect, 1)}`;
 	const stillOff = `${q('enabled')} = ${GRANT_DISABLED[dialect]}`;
-	const stillUnattributed = `${q('createdByUserId')} IS NULL AND ${q('updatedByUserId')} IS NULL`;
+	const neverChanged = `${q('updatedByUserId')} IS NULL AND ${q('updatedAt')} = ${q('createdAt')}`;
 	const stillLive = `${q('deletedAt')} IS NULL`;
 	await queryRunner.query(
-		`UPDATE ${q('role_permission')} SET ${q('enabled')} = ${GRANT_ENABLED[dialect]} WHERE ${sameRow} AND ${stillOff} AND ${stillUnattributed} AND ${stillLive}`,
+		`UPDATE ${q('role_permission')} SET ${q('enabled')} = ${GRANT_ENABLED[dialect]} WHERE ${sameRow} AND ${stillOff} AND ${neverChanged} AND ${stillLive}`,
 		[grant.id]
 	);
 }

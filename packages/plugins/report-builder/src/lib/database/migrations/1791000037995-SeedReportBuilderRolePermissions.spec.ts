@@ -134,7 +134,7 @@ describe('SeedReportBuilderRolePermissions1791000037995', () => {
 			expect((await grants()).some((row) => row.permission === EXTERNAL)).toBe(false);
 		});
 
-		it('switches on a grant nobody decided, and leaves one an administrator decided as it is', async () => {
+		it('leaves every grant a tenant holds as it is, whether or not a user is named on it', async () => {
 			await dataSource.query(
 				`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "updatedByUserId", "deletedAt") VALUES
 					('undecided', 'acme', 'acme-EMPLOYEE', '${VIEW}', 0, NULL, NULL),
@@ -146,7 +146,7 @@ describe('SeedReportBuilderRolePermissions1791000037995', () => {
 			await migration().up(queryRunner);
 
 			const rows = await grants();
-			expect(rows).toContainEqual({ roleId: 'acme-EMPLOYEE', permission: VIEW, enabled: 1 });
+			expect(rows).toContainEqual({ roleId: 'acme-EMPLOYEE', permission: VIEW, enabled: 0 });
 			expect(rows).toContainEqual({ roleId: 'acme-MANAGER', permission: EXPORT, enabled: 0 });
 			expect(rows).toContainEqual({ roleId: 'globex-VIEWER', permission: VIEW, enabled: 0 });
 			expect(rows).toContainEqual({ roleId: 'acme-ADMIN', permission: EXTERNAL, enabled: 1 });

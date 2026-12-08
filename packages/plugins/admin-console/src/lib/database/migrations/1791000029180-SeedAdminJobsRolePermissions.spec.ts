@@ -103,7 +103,7 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 			]);
 		});
 
-		it('switches on a grant nobody decided, and leaves one an administrator switched off as it is', async () => {
+		it('leaves a switched-off grant as it is, whether or not a user is named on it', async () => {
 			await dataSource.query(
 				`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "updatedByUserId") VALUES
 					('undecided', '${ACME}', 'acme-super', '${JOBS_VIEW}', 0, NULL),
@@ -114,7 +114,7 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 
 			const rows = await grants();
 			expect(rows).toHaveLength(4);
-			expect(rows).toContainEqual({ roleId: 'acme-super', permission: JOBS_VIEW, enabled: 1 });
+			expect(rows).toContainEqual({ roleId: 'acme-super', permission: JOBS_VIEW, enabled: 0 });
 			expect(rows).toContainEqual({ roleId: 'globex-super', permission: JOBS_MANAGE, enabled: 0 });
 		});
 
