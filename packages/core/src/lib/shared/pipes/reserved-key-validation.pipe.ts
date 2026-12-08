@@ -45,7 +45,7 @@ function underParameterName(value: unknown, name: string | undefined): unknown {
  */
 @Injectable()
 export class ReservedKeyValidationPipe extends ValidationPipe {
-	async transform(value: unknown, metadata: ArgumentMetadata): ReturnType<ValidationPipe['transform']> {
+	override async transform(value: unknown, metadata: ArgumentMetadata): ReturnType<ValidationPipe['transform']> {
 		this.refuseKeyItWouldDrop(value, metadata);
 		return super.transform(value, metadata);
 	}
