@@ -4,7 +4,9 @@ import { ID, JsonData } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	JsonColumn,
+	MigrationKeyColumns,
 	MigrationPartialUniqueIndex,
 	MultiORMColumn,
 	MultiORMEntity
@@ -33,7 +35,12 @@ import { MikroOrmAddressRoleRepository } from './repository/mikro-orm-address-ro
  * check plus the nightly `address-default-reconcile`, exactly as the schema chapter states — and
  * `AddressRoleService.defaultFor` is the check, so a caller cannot read two answers and believe both.
  */
-@MigrationPartialUniqueIndex('UQ_address_role', ['addressId', 'role'], '"deletedAt" IS NULL')
+@MigrationPartialUniqueIndex('UQ_address_role', ['addressId', 'role'], '"deletedAt" IS NULL', [
+	'addressId',
+	'role',
+	'deletedKey'
+])
+@MigrationKeyColumns(DELETED_KEY)
 @MultiORMEntity('address_role', { mikroOrmRepository: () => MikroOrmAddressRoleRepository })
 export class AddressRole extends TenantOrganizationBaseEntity {
 	/**

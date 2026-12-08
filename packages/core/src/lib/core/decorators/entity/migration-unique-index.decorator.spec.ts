@@ -140,28 +140,7 @@ describe('the unique rules a migration holds in a form only some databases synch
 		]);
 	});
 
-	it('declares a rule the migration holds as a partial index on PostgreSQL and SQLite, and none on MySQL', () => {
-		const declared = TYPES.map((type) => [
-			type,
-			declaredBy(decoratorsOn(type).MigrationPartialUniqueIndex('UQ_rule', ['first', 'second'], WHERE))
-		]);
-
-		const rule = {
-			name: 'UQ_rule',
-			columns: ['first', 'second'],
-			unique: true,
-			where: WHERE,
-			synchronize: true
-		};
-		expect(declared).toEqual([
-			['postgres', [rule]],
-			['mysql', []],
-			['better-sqlite3', [rule]],
-			['sqlite', [rule]]
-		]);
-	});
-
-	it('declares a partial rule on MySQL on the key columns the migration holds it on', () => {
+	it('declares a rule the migration holds as a partial index on PostgreSQL and SQLite, and on its key columns on MySQL', () => {
 		const declared = TYPES.map((type) => [
 			type,
 			declaredBy(
@@ -239,10 +218,16 @@ describe('the unique rules a migration holds in a form only some databases synch
 		});
 	});
 
-	it('declares a rule folding a nullable scope on PostgreSQL only, left to its migration', () => {
+	it('declares a rule folding a nullable scope left to its migration on PostgreSQL, on its key columns on MySQL', () => {
 		const declared = TYPES.map((type) => [
 			type,
-			declaredBy(decoratorsOn(type).MigrationFoldedUniqueIndex('UQ_rule', ['organizationId', 'code'], WHERE))
+			declaredBy(
+				decoratorsOn(type).MigrationFoldedUniqueIndex('UQ_rule', ['organizationId', 'code'], WHERE, [
+					'organizationKey',
+					'code',
+					'liveKey'
+				])
+			)
 		]);
 
 		const rule = {
@@ -252,9 +237,16 @@ describe('the unique rules a migration holds in a form only some databases synch
 			where: WHERE,
 			synchronize: false
 		};
+		const onKeyColumns = {
+			name: 'UQ_rule',
+			columns: ['organizationKey', 'code', 'liveKey'],
+			unique: true,
+			where: undefined,
+			synchronize: true
+		};
 		expect(declared).toEqual([
 			['postgres', [rule]],
-			['mysql', []],
+			['mysql', [onKeyColumns]],
 			['better-sqlite3', []],
 			['sqlite', []]
 		]);

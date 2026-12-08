@@ -5,16 +5,29 @@ import { DecimalString, ID, IUnit, JsonData } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	JsonColumn,
 	MigrationFoldedUniqueIndex,
+	MigrationKeyColumn,
+	MigrationKeyColumns,
 	MigrationPartialUniqueIndex,
 	MultiORMColumn,
 	MultiORMEntity,
-	MultiORMManyToOne
+	MultiORMManyToOne,
+	ORGANIZATION_KEY
 } from '../core/decorators/entity';
 import { ColumnNumericTransformerPipe } from '../shared/pipes';
 import { UnitCategory } from './unit-category.entity';
 import { MikroOrmUnitRepository } from './repository/mikro-orm-unit.repository';
+
+/** `'1'` for the reference unit and NULL otherwise: NULL key parts never collide. */
+const REFERENCE_KEY: MigrationKeyColumn = {
+	name: 'isReferenceKey',
+	type: 'varchar',
+	length: 1,
+	expression: "IF(`isReference`, '1', NULL)",
+	storage: 'STORED'
+};
 
 /**
  * One unit inside a family, with the factor that defines it.
@@ -35,8 +48,17 @@ import { MikroOrmUnitRepository } from './repository/mikro-orm-unit.repository';
  * happened, and the document line already freezes the factor it was entered with, so the snapshot
  * resolves the question once at write rather than at every read.
  */
-@MigrationFoldedUniqueIndex('UQ_unit_code', ['organizationId', 'code'], '"deletedAt" IS NULL')
-@MigrationPartialUniqueIndex('UQ_unit_reference', ['categoryId'], '"isReference" = true AND "deletedAt" IS NULL')
+@MigrationFoldedUniqueIndex('UQ_unit_code', ['organizationId', 'code'], '"deletedAt" IS NULL', [
+	'organizationKey',
+	'code',
+	'deletedKey'
+])
+@MigrationPartialUniqueIndex('UQ_unit_reference', ['categoryId'], '"isReference" = true AND "deletedAt" IS NULL', [
+	'categoryId',
+	'isReferenceKey',
+	'deletedKey'
+])
+@MigrationKeyColumns(DELETED_KEY, REFERENCE_KEY, ORGANIZATION_KEY)
 @MultiORMEntity('unit', { mikroOrmRepository: () => MikroOrmUnitRepository })
 export class Unit extends TenantOrganizationBaseEntity implements IUnit {
 	/**

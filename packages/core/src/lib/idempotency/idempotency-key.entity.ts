@@ -5,12 +5,25 @@ import { ID, IIdempotencyKey, IdempotencyStatus, JsonData } from '@gauzy/contrac
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	JsonColumn,
 	MigrationFoldedUniqueIndex,
+	MigrationKeyColumn,
+	MigrationKeyColumns,
 	MultiORMColumn,
-	MultiORMEntity
+	MultiORMEntity,
+	ORGANIZATION_KEY
 } from '../core/decorators/entity';
 import { MikroOrmIdempotencyKeyRepository } from './repository/mikro-orm-idempotency-key.repository';
+
+/** The tenant, or the nil UUID without one, so that the keys without a tenant still compete. */
+const TENANT_KEY: MigrationKeyColumn = {
+	name: 'tenantKey',
+	type: 'varchar',
+	length: 36,
+	expression: "IFNULL(`tenantId`, '00000000-0000-0000-0000-000000000000')",
+	storage: 'STORED'
+};
 
 /**
  * A stored idempotency key.
@@ -34,8 +47,10 @@ import { MikroOrmIdempotencyKeyRepository } from './repository/mikro-orm-idempot
 @MigrationFoldedUniqueIndex(
 	'UQ_idempotency_tenant_org_scope_key',
 	['tenantId', 'organizationId', 'scope', 'key'],
-	'"deletedAt" IS NULL'
+	'"deletedAt" IS NULL',
+	['tenantKey', 'organizationKey', 'scope', 'key', 'deletedKey']
 )
+@MigrationKeyColumns(DELETED_KEY, ORGANIZATION_KEY, TENANT_KEY)
 @MultiORMEntity('idempotency_key', { mikroOrmRepository: () => MikroOrmIdempotencyKeyRepository })
 export class IdempotencyKey extends TenantOrganizationBaseEntity implements IIdempotencyKey {
 	/**
@@ -126,7 +141,7 @@ export class IdempotencyKey extends TenantOrganizationBaseEntity implements IIde
 	@ApiProperty({ type: () => Date })
 	@IsDateString()
 	@ColumnIndex()
-	@MultiORMColumn({ })
+	@MultiORMColumn({})
 	expiresAt: Date;
 
 	/**

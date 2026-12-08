@@ -20,13 +20,13 @@ import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/179100000
  *   its folded part, so it is left to its migration, and the others are synchronized;
  * - on SQLite only the rules without a folded part are declared: synchronization would rebuild a folded one on its
  *   plain columns, and fails to copy a table that keeps one, writing its folded part as a column named "null";
- * - on MySQL, which has no partial index, the migrations hold the rules through generated key columns no entity maps,
- *   so no rule is declared and synchronization drops those indexes before the columns.
+ * - on MySQL, which has no partial index, the migrations hold each rule on generated key columns: the entity maps the
+ *   key columns and declares the rule on them, so synchronization keeps both.
  *
  * The migrations are recorded without a server; the entities are loaded again for each database type, which a class
  * reads when it is decorated. Synchronization then runs for real: on a SQLite database in memory, on PostgreSQL when
  * `GAUZY_MIGRATION_TEST_POSTGRES_URL` names a database, inside one transaction rolled back at the end, and on MySQL as
- * the statements it would run, recorded without a server.
+ * the statements it would run to create the tables, recorded without a server.
  */
 
 type EntityClass = abstract new (...args: never[]) => object;
@@ -194,6 +194,66 @@ function unquotedKeyPart(part: string): string {
 	return column ?? trimmed;
 }
 
+/** The text from `start` to the parenthesis that closes it. */
+function enclosedFrom(sql: string, start: number): string {
+	let depth = 0;
+	let end = start;
+	while (end < sql.length) {
+		const character = sql[end];
+		const closes = character === ')' && depth === 0;
+		if (closes) {
+			break;
+		}
+		depth += nestingChange(character);
+		end += 1;
+	}
+	return sql.slice(start, end);
+}
+
+const GENERATED_COLUMN = /[`"](\w+)[`"] (\w+(?:\(\d+\))?) (?:GENERATED ALWAYS )?AS \(/g;
+
+/** The generated columns the statements give `table`, each written `name type AS (expression) storage`. */
+function generatedColumns(statements: string[], table: string): string[] {
+	const aboutTable = new RegExp(`^(?:CREATE|ALTER) TABLE [\`"]${table}[\`"]`);
+	const columns: string[] = [];
+	for (const sql of statements.filter((statement) => aboutTable.test(statement))) {
+		for (const generated of sql.matchAll(GENERATED_COLUMN)) {
+			const start = Number(generated.index) + generated[0].length;
+			const expression = enclosedFrom(sql, start);
+			const storage = /^\)\s*(STORED|VIRTUAL)/.exec(sql.slice(start + expression.length))?.[1];
+			columns.push(`${generated[1]} ${generated[2]} AS (${expression}) ${storage}`);
+		}
+	}
+	return columns.sort((first, second) => first.localeCompare(second));
+}
+
+/** The generated columns TypeORM maps for the entity, written as `generatedColumns` writes them. */
+function declaredGeneratedColumns(entity: EntityClass): string[] {
+	const generated = getMetadataArgsStorage().columns.filter(
+		(column) => column.target === entity && column.options.generatedType !== undefined
+	);
+	const columns = generated.map(({ propertyName, options }) => {
+		const length = lengthOf(options.length);
+		return `${propertyName} ${options.type}${length} AS (${options.asExpression}) ${options.generatedType}`;
+	});
+	return columns.sort((first, second) => first.localeCompare(second));
+}
+
+/** The key columns of `migrated` a database of `type` holds: only MySQL holds a rule on them. */
+function keyColumnsOn(type: string, migrated: string[]): string[] {
+	if (type === 'mysql') {
+		return migrated;
+	}
+	return [];
+}
+
+function lengthOf(length: string | number | undefined): string {
+	if (length === undefined) {
+		return '';
+	}
+	return `(${length})`;
+}
+
 function conditionOf(sql: string): string | undefined {
 	return /\sWHERE\s([\s\S]+)$/.exec(sql)?.[1];
 }
@@ -247,6 +307,11 @@ function isSynchronized(entity: EntityClass): boolean {
 
 function sortedNames(indexes: Map<string, MigratedUniqueIndex>): string[] {
 	return [...indexes.keys()].sort((first, second) => first.localeCompare(second));
+}
+
+/** The key parts of each index, by name in order. */
+function keyPartsByName(indexes: Map<string, MigratedUniqueIndex>): [string, string[]][] {
+	return sortedNames(indexes).map((name) => [name, indexes.get(name)?.keyParts ?? []]);
 }
 
 /** The indexes among `indexes` without a folded key part. */
@@ -442,23 +507,27 @@ describe('the unique rules the migrations create, under schema synchronization',
 	});
 
 	describe.each(TABLES)('$table', (table) => {
-		it('declares on PostgreSQL every unique rule the migrations create, and on SQLite those without a folded part', async () => {
+		it('declares on PostgreSQL and MySQL every unique rule the migrations create, and on SQLite those without a folded part', async () => {
 			const onPostgres = await migratedUniqueIndexesOn('postgres', table);
 			const onSqlite = await migratedUniqueIndexesOn('better-sqlite3', table);
+			const onMysql = await migratedUniqueIndexesOn('mysql', table);
 			const declaredOnPostgres = declaredUniqueIndexes(await entityOn('postgres', table));
 			const declaredOnSqlite = declaredUniqueIndexes(await entityOn('better-sqlite3', table));
+			const declaredOnMysql = declaredUniqueIndexes(await entityOn('mysql', table));
 
 			expect({
 				postgres: declaredOnPostgres.map((index) => index.name),
-				sqlite: declaredOnSqlite.map((index) => index.name)
+				sqlite: declaredOnSqlite.map((index) => index.name),
+				mysql: declaredOnMysql.map((index) => index.name)
 			}).toEqual({
 				postgres: sortedNames(onPostgres),
-				sqlite: sortedNames(withoutFoldedParts(onSqlite))
+				sqlite: sortedNames(withoutFoldedParts(onSqlite)),
+				mysql: sortedNames(onMysql)
 			});
 		});
 
 		it('declares every unique rule on the columns its migration indexes, a folded part read as its column', async () => {
-			for (const type of PARTIAL_INDEX_TYPES) {
+			for (const type of DATABASE_TYPES) {
 				const migrated = migratedUniqueIndexes(await recordedStatements(type, table.migrations), table.table);
 				for (const index of declaredUniqueIndexes(await entityOn(type, table))) {
 					const columns = plainColumnsOf(migrated.get(String(index.name))?.keyParts ?? []);
@@ -471,8 +540,8 @@ describe('the unique rules the migrations create, under schema synchronization',
 			}
 		});
 
-		it('declares every unique rule with the condition its migration writes', async () => {
-			for (const type of PARTIAL_INDEX_TYPES) {
+		it('declares every unique rule with the condition its migration writes, none on MySQL', async () => {
+			for (const type of DATABASE_TYPES) {
 				const migrated = migratedUniqueIndexes(await recordedStatements(type, table.migrations), table.table);
 				for (const index of declaredUniqueIndexes(await entityOn(type, table))) {
 					const migratedCondition = normalizedCondition(migrated.get(String(index.name))?.condition);
@@ -500,25 +569,27 @@ describe('the unique rules the migrations create, under schema synchronization',
 			}
 		});
 
-		it('synchronizes every rule it declares on SQLite', async () => {
-			for (const index of declaredUniqueIndexes(await entityOn('better-sqlite3', table))) {
-				const synchronized = index.synchronize !== false;
-				expect({ name: index.name, synchronized }).toEqual({ name: index.name, synchronized: true });
+		it('synchronizes every rule it declares on SQLite and MySQL', async () => {
+			for (const type of ['better-sqlite3', 'mysql']) {
+				for (const index of declaredUniqueIndexes(await entityOn(type, table))) {
+					const synchronized = index.synchronize !== false;
+					expect({ type, name: index.name, synchronized }).toEqual({
+						type,
+						name: index.name,
+						synchronized: true
+					});
+				}
 			}
 		});
 
-		it('declares no unique rule on MySQL, where every rule of the migrations holds a key column the entity does not map', async () => {
-			const entity = await entityOn('mysql', table);
-			const mapped = mappedColumns(entity);
-			const migrated = await migratedUniqueIndexesOn('mysql', table);
-			const onKeyColumns = [...migrated.values()].map((index) =>
-				index.keyParts.some((part) => !mapped.includes(part))
-			);
+		it('maps on MySQL only the generated key columns its migrations create, computed as they compute them', async () => {
+			const statements = await recordedStatements('mysql', table.migrations);
+			const migrated = generatedColumns(statements, table.table);
 
-			expect({ declared: declaredUniqueIndexes(entity), onKeyColumns }).toEqual({
-				declared: [],
-				onKeyColumns: onKeyColumns.map(() => true)
-			});
+			for (const type of DATABASE_TYPES) {
+				const declared = declaredGeneratedColumns(await entityOn(type, table));
+				expect({ type, declared }).toEqual({ type, declared: keyColumnsOn(type, migrated) });
+			}
 		});
 
 		it('synchronizes the table on every database', async () => {
@@ -528,8 +599,8 @@ describe('the unique rules the migrations create, under schema synchronization',
 			}
 		});
 
-		it('creates on PostgreSQL and SQLite only columns the entity maps', async () => {
-			for (const type of PARTIAL_INDEX_TYPES) {
+		it('creates only columns the entity maps', async () => {
+			for (const type of DATABASE_TYPES) {
 				const mapped = mappedColumns(await entityOn(type, table));
 				const statements = await recordedStatements(type, table.migrations);
 				const unmapped = migratedColumns(statements, table.table).filter((column) => !mapped.includes(column));
@@ -680,7 +751,7 @@ describe('the unique rules the migrations create, under schema synchronization',
 
 	describe('a MySQL database schema synchronization builds', () => {
 		it(
-			'creates each table, without the unique rules its migrations hold through key columns',
+			'creates each table with the unique rules and the key columns its migrations create',
 			async () => {
 				const dataSource = await withModulesOn('mysql', async (entities) => {
 					const source = new DataSource({ type: 'mysql', database: 'synchronized', entities });
@@ -693,20 +764,18 @@ describe('the unique rules the migrations create, under schema synchronization',
 					const runner = dataSource.createQueryRunner();
 					runner.enableSqlMemory();
 					await runner.createTable(Table.create(metadata, dataSource.driver), false, false);
-					const statements = runner.getMemorySql().upQueries.map((statement) => statement.query);
-					const createsTable = statements.some((sql) => sql.startsWith(`CREATE TABLE \`${table.table}\``));
-					const rules = sortedNames(await migratedUniqueIndexesOn('mysql', table));
-					const createdRules = rules.filter((rule) => statements.some((sql) => sql.includes(rule)));
+					const created = runner.getMemorySql().upQueries.map((statement) => statement.query);
+					const migrated = await recordedStatements('mysql', table.migrations);
 					expect({
 						table: table.table,
 						synchronized: metadata.synchronize,
-						createsTable,
-						createdRules
+						rules: keyPartsByName(migratedUniqueIndexes(created, table.table)),
+						keyColumns: generatedColumns(created, table.table)
 					}).toEqual({
 						table: table.table,
 						synchronized: true,
-						createsTable: true,
-						createdRules: []
+						rules: keyPartsByName(migratedUniqueIndexes(migrated, table.table)),
+						keyColumns: generatedColumns(migrated, table.table)
 					});
 				}
 			},

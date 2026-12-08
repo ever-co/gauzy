@@ -80,18 +80,16 @@ function keyColumnOptions(column: MigrationKeyColumn): ColumnOptions {
  * on PostgreSQL and SQLite, where schema synchronization keeps it on a migrated database and creates it on a new one.
  *
  * MySQL has no partial index: the migration holds the rule on `mysqlColumns`, among them the generated key columns
- * `MigrationKeyColumns` declares, and the rule is declared there on the same columns. Without them it is not declared
- * on MySQL, so synchronization drops the index first, like any index no entity declares: a declared index would lose
- * only its key columns and become a stricter rule.
+ * `MigrationKeyColumns` declares, and the rule is declared there on the same columns.
  */
 export function MigrationPartialUniqueIndex(
 	name: string,
 	columns: string[],
 	where: string,
-	mysqlColumns?: string[]
+	mysqlColumns: string[]
 ): ClassDecorator {
 	if (isMySQL()) {
-		return onMySqlKeyColumns(name, mysqlColumns);
+		return onKeyColumns(name, mysqlColumns);
 	}
 	return Index(name, columns, { unique: true, where });
 }
@@ -115,10 +113,8 @@ export function MultiORMPartialUniqueIndex(
 	};
 }
 
-function onMySqlKeyColumns(name: string, mysqlColumns: string[] | undefined): ClassDecorator {
-	if (!mysqlColumns) {
-		return NOT_DECLARED;
-	}
+/** The rule on MySQL, on the columns its migration indexes. */
+function onKeyColumns(name: string, mysqlColumns: string[]): ClassDecorator {
 	return Index(name, mysqlColumns, { unique: true });
 }
 
@@ -131,15 +127,25 @@ function onMySqlKeyColumns(name: string, mysqlColumns: string[] | undefined): Cl
  *
  * SQLite synchronization would also rebuild it on the plain columns, and that index would keep a later migration that
  * folds the rule from installing it; an index left to its migration fails TypeORM's next copy of the table instead,
- * which writes a folded part as a column named "null". On MySQL the rule lives in key columns, as for
- * `MigrationPartialUniqueIndex`. The rule is not declared on either, so synchronization drops it there, like any
- * index no entity declares.
+ * which writes a folded part as a column named "null". The rule is not declared there, so synchronization drops it,
+ * like any index no entity declares.
+ *
+ * On MySQL the migration folds the scope into a generated key column, and the rule is declared on `mysqlColumns` as
+ * `MigrationPartialUniqueIndex` declares it.
  */
-export function MigrationFoldedUniqueIndex(name: string, columns: string[], where: string): ClassDecorator {
-	if (!isPostgres()) {
-		return NOT_DECLARED;
+export function MigrationFoldedUniqueIndex(
+	name: string,
+	columns: string[],
+	where: string,
+	mysqlColumns: string[]
+): ClassDecorator {
+	if (isMySQL()) {
+		return onKeyColumns(name, mysqlColumns);
 	}
-	return Index(name, columns, leftToMigration(where));
+	if (isPostgres()) {
+		return Index(name, columns, leftToMigration(where));
+	}
+	return NOT_DECLARED;
 }
 
 /**
