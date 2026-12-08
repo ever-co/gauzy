@@ -64,11 +64,12 @@ describe('OrganizationStructurePlugin', () => {
 		expect(Reflect.getMetadata(MODULE_METADATA.EXPORTS, OrganizationStructureModule) ?? []).toEqual([]);
 	});
 
-	it('hands the platform the seed of its feature row as its only migration', () => {
+	it('hands the platform the seed of its feature row and the grant step of its default permissions', () => {
 		const migrations = getMigrationsFromPlugins([OrganizationStructurePlugin]);
 
 		expect(migrations.map((migration) => migration.name)).toEqual([
-			'SeedOrganizationStructureFeature1791000071190'
+			'SeedOrganizationStructureFeature1791000071190',
+			'SeedOrganizationStructureRolePermissions1791000071195'
 		]);
 	});
 });
