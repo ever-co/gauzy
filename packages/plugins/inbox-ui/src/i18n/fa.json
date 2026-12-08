@@ -1,0 +1,576 @@
+{
+  "MENU": "صندوق ورودی",
+  "TITLE": "صندوق ورودی",
+  "UNAVAILABLE": "صندوق ورودی در این نصب فعال نیست.",
+  "ERROR": "بارگذاری صندوق ورودی انجام نشد.",
+  "ITEM_LINK_ERROR": "مورد پیوندشده باز نشد. برای تلاش دوباره صفحه را بارگذاری کنید.",
+  "ACTION_FAILED": "عملیات انجام نشد. دوباره تلاش کنید.",
+  "RETRY": "تلاش دوباره",
+  "SUBTITLE": "پیام‌ها، تصمیم‌ها و اعلان‌هایی که برای شما ارسال شده‌اند.",
+  "UNREAD_SUMMARY": "{{ count }} unread",
+  "EMPTY": "موردی وجود ندارد.",
+  "EMPTY_HINT": "همه موارد را بررسی کرده‌اید. موارد جدیدی که برای شما ارسال شوند اینجا نمایش داده می‌شوند.",
+  "EMPTY_TAB": {
+    "all": {
+      "TITLE": "صندوق ورودی شما خالی است",
+      "HINT": "همه موارد را بررسی کرده‌اید. موارد جدیدی که برای شما ارسال شوند اینجا نمایش داده می‌شوند."
+    },
+    "decisions": {
+      "TITLE": "تصمیمی در انتظار نیست",
+      "HINT": "Questions, approvals and escalations that need your answer appear here."
+    },
+    "email": {
+      "TITLE": "ایمیلی وجود ندارد",
+      "HINT": "Email from your mailboxes appears here."
+    },
+    "snoozed": {
+      "TITLE": "موردی برای یادآوری بعدی وجود ندارد",
+      "HINT": "Snooze an item to hide it until later; it comes back when its time is up."
+    },
+    "done": {
+      "TITLE": "هنوز موردی انجام نشده است",
+      "HINT": "Items you mark done move here."
+    },
+    "archived": {
+      "TITLE": "موردی بایگانی نشده است",
+      "HINT": "Items you archive move here."
+    }
+  },
+  "EMPTY_FILTERED": {
+    "TITLE": "هیچ موردی با این فیلترها مطابقت ندارد",
+    "HINT": "جست‌وجوی دیگری انجام دهید یا فیلترها را پاک کنید."
+  },
+  "WELCOME": {
+    "HEAD": {
+      "all": {
+        "TITLE": "همه موارد ارسال‌شده برای شما",
+        "TEXT": "Decisions, email and notices that are not snoozed, done or archived. Select one to read it, answer it or act on it."
+      },
+      "decisions": {
+        "TITLE": "تصمیم‌های ارسال‌شده برای شما",
+        "TEXT": "Questions, approvals and escalations. Select one to answer it; your answer goes back to where it was asked."
+      },
+      "email": {
+        "TITLE": "ایمیل‌های صندوق‌های پستی شما",
+        "TEXT": "Select a message to read it."
+      },
+      "snoozed": {
+        "TITLE": "یادآوری‌شده برای بعد",
+        "TEXT": "Each item comes back to your inbox when its time is up. Select one to see it, or wake it now."
+      },
+      "done": {
+        "TITLE": "مواردی که انجام‌شده علامت زده‌اید",
+        "TEXT": "Select one to see it, or mark it not done to bring it back to your inbox."
+      },
+      "archived": {
+        "TITLE": "مواردی که بایگانی کرده‌اید",
+        "TEXT": "Select one to see it, or unarchive it to bring it back to your inbox."
+      }
+    },
+    "DECISIONS_TEXT": "Answer questions, approve requests and handle escalations right here; your answer goes back to where it was asked.",
+    "OPEN_DECISIONS": "Open decisions",
+    "KINDS": "Decisions can be",
+    "EMAIL_TEXT": "Messages from your mailboxes, next to everything else. Opening one marks it read.",
+    "EMAIL_LABEL": "Your mailboxes",
+    "NOTIFICATIONS_TEXT": "Mentions, assignments, comments and other updates from Gauzy. Select one to mark it read, or mark them all read at once.",
+    "NOTIFICATIONS_LABEL": "Your Gauzy updates",
+    "LATER_TITLE": "Snoozed, done and archived",
+    "LATER_TEXT": "Snooze an item until later, mark it done when it is handled, or archive it. It leaves your inbox for its own tab, where you can bring it back, and each move can be undone.",
+    "OPEN": "باز کردن",
+    "OPEN_TAB_LABEL": "Open the {{ tab }} tab",
+    "YOU": "شما"
+  },
+  "BACK": "بازگشت به فهرست",
+  "LOAD_MORE": "بارگذاری موارد بیشتر",
+  "NEW_ITEMS": "{{ count }} new",
+  "SHOW_NEW": "نمایش",
+  "RESIZE": "برای تغییر اندازه فهرست بکشید",
+  "GROUP": {
+    "TODAY": "امروز",
+    "YESTERDAY": "دیروز",
+    "THIS_WEEK": "اوایل این هفته",
+    "OLDER": "قدیمی‌تر"
+  },
+  "DUE_STATE": {
+    "OVERDUE": "سررسیدگذشته",
+    "TODAY": "سررسید امروز",
+    "UPCOMING": "Due {{ date }}"
+  },
+  "BULK": {
+    "SELECT": "Select",
+    "SELECT_ALL": "Select all",
+    "SELECTED": "{{ count }} selected",
+    "CLEAR": "Clear selection",
+    "FAILED": "Some items could not be changed. Try again."
+  },
+  "UNDO": {
+    "ACTION": "Undo",
+    "ARCHIVED": "{{ count }} archived",
+    "UNARCHIVED": "{{ count }} moved back to the inbox",
+    "DONE": "{{ count }} marked done",
+    "NOT_DONE": "{{ count }} moved back to the inbox",
+    "SNOOZED": "{{ count }} snoozed",
+    "UNSNOOZED": "{{ count }} woken up",
+    "FAILED": "That could not be undone. Try again."
+  },
+  "SHORTCUTS": {
+    "TITLE": "Keyboard shortcuts",
+    "OPEN": "Keyboard shortcuts (?)",
+    "CLOSE_SHEET": "بستن",
+    "NEXT": "Next item",
+    "PREVIOUS": "Previous item",
+    "SELECT": "Select the open item",
+    "ARCHIVE": "Archive or unarchive",
+    "DONE": "Mark done or not done",
+    "READ": "Mark read or unread",
+    "REPLY": "پاسخ",
+    "SEARCH": "جست‌وجو",
+    "CLOSE": "Close the item, clear the selection",
+    "HELP": "Show these shortcuts"
+  },
+  "ACTIVITY": {
+    "TITLE": "Activity",
+    "RECEIVED": "Received",
+    "READ": "Read",
+    "ANSWERED": "Answered",
+    "SNOOZED": "Snoozed until",
+    "DONE": "Marked done",
+    "ARCHIVED": "بایگانی‌شده"
+  },
+  "EMAIL": {
+    "UNKNOWN_SENDER": "Unknown sender",
+    "TO": "to {{ to }}",
+    "ATTACHMENTS": "Attachments: {{ count }}",
+    "SPAM": {
+      "suspect": "This message looks suspicious. Be careful with its links and attachments.",
+      "spam": "This message was marked as spam."
+    }
+  },
+  "BADGE_LABEL": "Inbox: {{ count }} unread",
+  "HEADER_MENU": {
+    "SEE_ALL": "See all in Inbox",
+    "EMPTY": "Nothing new. You're all caught up.",
+    "ERROR": "بارگذاری صندوق ورودی انجام نشد.",
+    "LOADING": "در حال بارگذاری…"
+  },
+  "DUE": "Due {{ date }}",
+  "ANSWERED": "Answered {{ date }}",
+  "ROUTED": "Delivered: {{ routed }}",
+  "ALREADY_DECIDED": "Already decided in {{ source }}: this is the answer it holds.",
+  "THE_SOURCE": "the source",
+  "TABS": {
+    "all": "همه",
+    "decisions": "تصمیم‌ها",
+    "email": "ایمیل",
+    "notifications": "اعلان‌ها",
+    "snoozed": "یادآوری‌شده",
+    "done": "انجام‌شده",
+    "archived": "بایگانی‌شده"
+  },
+  "FILTERS": {
+    "KIND": "Kind",
+    "ALL_KINDS": "All kinds",
+    "SOURCE": "Source",
+    "ALL_SOURCES": "All sources",
+    "UNREAD": "Unread only",
+    "SEARCH": "جست‌وجو",
+    "CLEAR": "Clear filters"
+  },
+  "KIND": {
+    "QUESTION": "Question",
+    "APPROVAL": "Approval",
+    "ESCALATION": "Escalation",
+    "NOTICE": "Notice",
+    "NOTIFICATION": "Notification",
+    "EMAIL": "ایمیل"
+  },
+  "SOURCE": {
+    "EVER_WORKS": "Ever Works",
+    "EMAIL": "ایمیل",
+    "GAUZY": "Gauzy",
+    "SYSTEM": "System"
+  },
+  "STATUS": {
+    "OPEN": "باز کردن",
+    "ANSWERED": "Answered",
+    "RESOLVED": "Resolved",
+    "CANCELLED": "Cancelled"
+  },
+  "PRIORITY": {
+    "low": "Low",
+    "normal": "Normal",
+    "high": "High",
+    "urgent": "Urgent"
+  },
+  "ESCALATION": {
+    "DECISION": "Decision needed",
+    "ATTEMPTED": "Already tried",
+    "CONFIDENCE": "Confidence"
+  },
+  "REPLY": {
+    "OPTIONS": "Choices",
+    "RECOMMENDED": "recommended",
+    "TEXT": "پاسخ",
+    "REASON": "Reason (required)",
+    "NOTE": "Note",
+    "RESOLVE_NOTE": "Resolve note",
+    "REASON_REQUIRED": "This item asks for a reason with the reply.",
+    "PLACEHOLDER": "Write a reply…",
+    "SEND": "Send"
+  },
+  "APPROVAL": {
+    "APPROVE": "تأیید",
+    "REJECT": "رد"
+  },
+  "ACTIONS": {
+    "MARK_READ": "Mark read",
+    "MARK_UNREAD": "Mark unread",
+    "ARCHIVE": "بایگانی",
+    "UNARCHIVE": "خروج از بایگانی",
+    "MARK_DONE": "Mark done",
+    "MARK_NOT_DONE": "Not done",
+    "UNSNOOZE": "Snoozed until {{ date }}: wake now",
+    "MARK_ALL_READ": "Mark all read"
+  },
+  "SNOOZE": {
+    "MENU": "یادآوری در آینده",
+    "hour": "Snooze 1 hour",
+    "tomorrow": "Snooze until tomorrow",
+    "next-week": "Snooze until next week"
+  },
+  "OPEN": {
+    "task": "Open task",
+    "comment": "Open comment",
+    "project": "Open project",
+    "agent": "Open agent",
+    "estimate": "Open estimate"
+  },
+  "NOTIFICATIONS": {
+    "NO_EMPLOYEE": "Notifications are addressed to employees; this account has no employee profile.",
+    "ERROR": "The notifications could not be loaded.",
+    "EMPTY": "No notifications.",
+    "ALL_READ": "All caught up",
+    "FROM": "From {{ name }}",
+    "TYPE": {
+      "Payment": "Payment",
+      "Assignment": "Assignment",
+      "Invitation": "Invitation",
+      "Mention": "Mention",
+      "Comment": "Comment",
+      "Message": "Message",
+      "Broadcast": "Announcement",
+      "RateChangeRequest": "Rate change request",
+      "TaskUpdate": "Task update",
+      "TimerReminder": "Timer reminder",
+      "Invoice": "Invoice",
+      "Meeting": "Meeting",
+      "TaskDueReminder": "Task due",
+      "BoardShare": "Board shared",
+      "BoardMention": "Board mention"
+    }
+  },
+  "SETTINGS": {
+    "MENU_PROVIDERS": "Inbox providers",
+    "UNAVAILABLE": "Email for the Inbox is not switched on for this installation.",
+    "FORBIDDEN": "Managing the Inbox email needs the permission to manage mailboxes.",
+    "COPY": "Copy",
+    "EDIT": "Edit",
+    "DELETE": "Delete",
+    "CANCEL": "لغو",
+    "SAVE": "ذخیره",
+    "ERRORS": {
+      "LOAD": "The email settings could not be loaded.",
+      "SAVE": "That could not be saved. Try again.",
+      "ACTION": "عملیات انجام نشد. دوباره تلاش کنید."
+    },
+    "TOAST": {
+      "SAVED": "Saved.",
+      "ADDED": "Added.",
+      "DELETED": "Deleted.",
+      "COPIED": "Copied to the clipboard."
+    },
+    "CAPABILITY": {
+      "INBOUND": "Receives",
+      "OUTBOUND": "Sends",
+      "CUSTOM_DOMAINS": "Custom domains"
+    },
+    "STATUS": {
+      "ACTIVE": "Active",
+      "ERROR": "Connection test failed",
+      "DISABLED": "Disabled"
+    },
+    "PROVIDERS": {
+      "TITLE": "Inbox providers",
+      "SUBTITLE": "Email providers this server can receive and send mail through, and your accounts with them.",
+      "AVAILABLE": "Available providers",
+      "ADD": "Add account",
+      "NO_PROVIDERS": "No email provider is loaded on this server.",
+      "ACCOUNTS": "Accounts",
+      "NO_ACCOUNTS": "No accounts yet. Platform addresses need none; a custom domain receives through one.",
+      "ADD_TITLE": "Add a provider account",
+      "EDIT_TITLE": "Edit {{ name }}",
+      "PROVIDER": "Provider",
+      "NAME": "Name",
+      "SCOPE": "For",
+      "SCOPE_ORGANIZATION": "This organization",
+      "SCOPE_TENANT": "All organizations",
+      "DEFAULT_OUTBOUND": "Send this scope's outbound mail through this account",
+      "DEFAULT_OUTBOUND_HINT": "Replies from the Inbox and other mail of the scope use it instead of SMTP.",
+      "IS_DEFAULT_OUTBOUND": "Outbound default",
+      "CONFIGURATION": "Configuration",
+      "TEST": "Test connection",
+      "ENABLE": "Enable",
+      "DISABLE": "Disable",
+      "MAKE_DEFAULT": "Make outbound default",
+      "TENANT_READ_ONLY": "This account is for all organizations: changing it needs the permission to edit all organizations.",
+      "NOT_LOADED": "This provider is not loaded on this server: the account receives and sends nothing.",
+      "DELETE_CONFIRM": "Delete this account? Nothing is received or sent through it any more.",
+      "WEBHOOK_URL": "Webhook URL",
+      "WEBHOOK_HINT": "Paste this URL into the provider's inbound webhook settings.",
+      "WEBHOOK_SHOWN_ONCE": "This provider's webhook URL carries a credential: it was shown once, when the account was created. Edit the account and generate a new credential to see a new URL.",
+      "SECRETS_SET": "Secrets set",
+      "LAST_CHECK": "Last connection test",
+      "NEVER_CHECKED": "Never",
+      "LAST_ERROR": "Last error",
+      "CHECK_OK": "The connection works.",
+      "CHECK_FAILED": "The connection test failed."
+    },
+    "FORM": {
+      "CHOOSE": "Choose",
+      "NONE": "None",
+      "SECRET_SET": "Set",
+      "SECRET_NOT_SET": "Not set",
+      "SECRET_KEEP": "Leave empty to keep the stored value; type to replace it",
+      "SECRET_ENTER": "Enter the value",
+      "CLEAR_SECRET": "Clear the stored value",
+      "GENERATED_ON_CREATE": "Generated by the server when the account is saved, and shown once.",
+      "ROTATE": "Generate a new one when saved (the current one stops working)",
+      "NO_FIELDS": "This provider needs no configuration.",
+      "ERRORS": {
+        "REQUIRED": "Required.",
+        "NUMBER": "Enter a number.",
+        "INTEGER": "Enter a whole number.",
+        "MIN": "At least {{ min }}.",
+        "MAX": "At most {{ max }}.",
+        "MIN_LENGTH": "At least {{ min }} characters.",
+        "MAX_LENGTH": "At most {{ max }} characters.",
+        "PATTERN": "Not in the expected format.",
+        "EMAIL": "Enter an email address.",
+        "HOSTNAME": "Enter a host name.",
+        "URL": "Enter an https URL.",
+        "SINGLE_LINE": "One line only.",
+        "OPTION": "Choose one of the options.",
+        "UNSUPPORTED": "This field has a type the form does not support."
+      }
+    },
+    "ONE_TIME": {
+      "TITLE": "Shown once",
+      "WARNING": "Copy these values now: they cannot be shown again. Losing one means generating a new one.",
+      "ACK": "I have copied them",
+      "PROVIDER_HINT": "Paste them into the provider's settings.",
+      "MAILBOX_HINT": "Give it to the relay that delivers this mailbox's mail."
+    },
+    "MENU_MAILBOXES": "Inbox mailboxes",
+    "OWNER": {
+      "EMPLOYEE": "Employee",
+      "ORGANIZATION": "Organization",
+      "TEAM": "Team"
+    },
+    "KIND": {
+      "PLATFORM": "Platform address",
+      "CUSTOM_DOMAIN": "Custom domain",
+      "FORWARDING": "Forwarding",
+      "CONNECTED": "Connected mailbox"
+    },
+    "KIND_HINT": {
+      "PLATFORM": "An address on this server's mail domain, allocated for the owner: nothing to set up.",
+      "CUSTOM_DOMAIN": "An address on your own domain: prove the domain with a DNS record and receive through a provider account.",
+      "FORWARDING": "A platform address you forward an existing mailbox to: no DNS change."
+    },
+    "DOMAIN_STATUS": {
+      "PENDING": "Waiting for DNS",
+      "VERIFIED": "Verified",
+      "FAILED": "Record missing"
+    },
+    "DOMAIN_STATUS_HINT": {
+      "PENDING": "Mail to this address is not accepted until the TXT record below is found. DNS changes can take a while to spread.",
+      "VERIFIED": "The domain is proven: mail is accepted.",
+      "FAILED": "The domain was verified, but its TXT record is gone: mail is no longer accepted. Put the record back."
+    },
+    "MAILBOXES": {
+      "TITLE": "Inbox mailboxes",
+      "SUBTITLE": "The addresses your organization receives mail at: shared mailboxes and each employee's own.",
+      "ADD": "Add mailbox",
+      "ADD_TITLE": "Add a mailbox",
+      "EDIT_TITLE": "Edit {{ address }}",
+      "CREATE": "ایجاد",
+      "OWNER": "Owner",
+      "KIND": "How it receives",
+      "LOCAL_PART": "Address",
+      "DOMAIN": "Domain",
+      "ACCOUNT": "Provider account",
+      "ACCOUNT_MISSING": "None (the account was removed or disabled)",
+      "NO_RECEIVING_ACCOUNT": "No provider account that receives mail yet: add one in Settings → Inbox providers first.",
+      "NAME_PART": "Name part (optional)",
+      "NAME_PART_PLACEHOLDER": "support",
+      "ADDRESS_PREVIEW": "The address will be {{ name }}.<organization>@{{ domain }}; left empty, the name part comes from the owner.",
+      "FORWARD_FROM": "Forwarded from (optional)",
+      "DISPLAY_NAME": "Display name",
+      "ALLOWLIST": "Sender allowlist",
+      "ALLOWLIST_PLACEHOLDER": "billing@vendor.test or @vendor.test, one per line",
+      "ALLOWLIST_HINT": "Empty: mail from any sender that passes the checks is accepted.",
+      "MAKE_DEFAULT_ON_CREATE": "Make it the owner's default mailbox",
+      "IS_DEFAULT_TOGGLE": "The owner's default mailbox",
+      "LIST_UNAVAILABLE": "This list could not be loaded (it needs the permission to view it).",
+      "AGENT_TITLE": "Ever Works",
+      "AGENT": "Hand the mail to an Ever Works agent",
+      "NO_AGENT": "No agent",
+      "AGENT_HINT": "Every message this mailbox receives is passed to the agent, which works on it in Ever Works.",
+      "AGENTS_UNAVAILABLE": "The agents could not be listed.",
+      "NO_AGENTS": "No Ever Works agent in this organization: connect Ever Works in Integrations first.",
+      "AGENT_MIRROR_HINT": "To also see the agents' own mail in the Inbox, switch on \"Agent email\" on Integrations → Ever Works → Entities and directions.",
+      "PLATFORM_DOMAIN": "Platform addresses are allocated on {{ domain }}.",
+      "NO_PLATFORM_DOMAIN": "This server has no platform mail domain (GAUZY_INBOX_DOMAIN): only custom-domain mailboxes can be added.",
+      "AUTO_PROVISION": "Create a mailbox for every new employee",
+      "PROVISION_EMPLOYEES": "Create the missing employee mailboxes now",
+      "PROVISION_DEFAULT": "Create the default organization mailbox",
+      "AUTO_PROVISION_HINT": "Agent employees never get a mailbox automatically.",
+      "PROVISIONED": "{{ count }} mailbox(es) created.",
+      "NOTHING_TO_PROVISION": "Nothing was missing.",
+      "GROUP_SHARED": "Shared mailboxes",
+      "GROUP_PERSONAL": "Personal mailboxes",
+      "EMPTY_SHARED": "No shared mailbox yet.",
+      "EMPTY_PERSONAL": "No employee mailbox yet.",
+      "IS_DEFAULT": "Default",
+      "INACTIVE": "Inactive",
+      "AUTO": "Created automatically",
+      "MEMBERS": "اعضا",
+      "MAKE_DEFAULT": "Make default",
+      "ACTIVATE": "Activate",
+      "DEACTIVATE": "Deactivate",
+      "ROTATE_SECRET": "New relay secret",
+      "ROTATE_CONFIRM": "Generate a new relay secret? The current one stops working at once.",
+      "ADDRESS": "Address",
+      "RELAY_SECRET": "Relay secret",
+      "DOMAIN_STATUS": "Domain",
+      "CHECK_DNS": "Check DNS now",
+      "DOMAIN_VERIFIED": "The domain is verified.",
+      "DOMAIN_NOT_VERIFIED": "The TXT record was not found yet.",
+      "DNS_RECORDS": "DNS records to create",
+      "DNS_TYPE": "Type",
+      "DNS_NAME": "Name",
+      "DNS_VALUE": "Value",
+      "MX_HINT": "Point the domain's MX records at the inbound servers of {{ account }} (see its documentation).",
+      "DNS_UNAVAILABLE": "The DNS record could not be read: try \"Check DNS now\".",
+      "FORWARDING": "Forwarding",
+      "FORWARD_FROM_TO": "Forward the mail of {{ from }} to {{ to }}.",
+      "FORWARD_TO": "Forward the mail you want in the Inbox to {{ to }}.",
+      "MESSAGES": "Messages",
+      "LAST_MESSAGE": "last",
+      "ERRORS": {
+        "LOCAL_PART": "Letters, digits, dashes and dots only (at most 64).",
+        "DOMAIN": "Enter a domain such as example.test.",
+        "RESERVED_DOMAIN": "That domain belongs to the platform.",
+        "ALLOWLIST": "{{ entry }} is neither an address nor an @domain.",
+        "ALLOWLIST_MAX": "At most {{ max }} entries.",
+        "NO_PLATFORM_DOMAIN": "This server has no platform mail domain: choose a custom domain."
+      }
+    },
+    "MEMBERS": {
+      "TITLE": "Members of {{ address }}",
+      "HINT": "Members receive the mail; managers also release held mail and read the raw message. Without members, a team mailbox reaches the team and an organization mailbox the users who manage mailboxes.",
+      "LOAD_ERROR": "The members could not be loaded.",
+      "USERS_FORBIDDEN": "The organization's users cannot be listed with your permissions.",
+      "NO_USERS": "No users found.",
+      "COUNT": "{{ count }} member(s)",
+      "ROLE": {
+        "READER": "Reader",
+        "MANAGER": "Manager"
+      }
+    }
+  },
+  "MY_MAILBOX": {
+    "LINK": "My mailbox",
+    "TITLE": "My mailbox",
+    "SUBTITLE": "The addresses whose mail reaches your Inbox.",
+    "BACK": "Back to the Inbox",
+    "FORBIDDEN": "Your account cannot see the Inbox mailboxes.",
+    "ERROR": "Your mailboxes could not be loaded.",
+    "SHARED": "Shared",
+    "PERSONAL": "Personal",
+    "MESSAGES": "{{ count }} message(s)",
+    "EMPTY": "You have no mailbox yet. An administrator can create one in Settings → Inbox mailboxes.",
+    "MANAGE": "Manage mailboxes"
+  },
+  "NOTIFICATION_SETTINGS": {
+    "MENU": "اعلان‌ها",
+    "TITLE": "اعلان‌ها",
+    "SUBTITLE": "What reaches you, and how: in your inbox always, by email at once or in a daily digest.",
+    "NO_EMPLOYEE": "Notifications belong to your employee profile in an organization, and this account has none here.",
+    "FORBIDDEN": "These settings are not yours to read.",
+    "LOAD_ERROR": "Your notification settings could not load.",
+    "SAVE_FAILED": "That setting was not saved. Try again.",
+    "KINDS_TITLE": "Kinds",
+    "KINDS_HINT": "Turning a kind off stops its emails and browser notifications; its notifications still reach your bell and your Inbox. The select beside a kind is how its email goes out.",
+    "KINDS": {
+      "ASSIGNMENT": {
+        "TITLE": "Assignments",
+        "TEXT": "Someone assigns a task to you."
+      },
+      "MENTION": {
+        "TITLE": "Mentions",
+        "TEXT": "Someone writes @ and your name in a comment."
+      },
+      "COMMENT": {
+        "TITLE": "Comments",
+        "TEXT": "Someone comments on a task you follow."
+      },
+      "INVITATION": {
+        "TITLE": "Invitations",
+        "TEXT": "Someone invites you to a team."
+      },
+      "MESSAGE": {
+        "TITLE": "Messages",
+        "TEXT": "Someone sends you a direct message."
+      },
+      "PAYMENT": {
+        "TITLE": "Payments",
+        "TEXT": "A payment is recorded for you."
+      }
+    },
+    "MODE_LABEL": "ایمیل",
+    "MODE": {
+      "default": "As every kind ({{mode}})",
+      "immediate": "At once",
+      "digest": "In the daily digest",
+      "off": "Never"
+    },
+    "EMAIL_TITLE": "ایمیل",
+    "EMAIL_HINT": "How a kind reaches you by email unless its own select says otherwise.",
+    "EMAIL_NOTICE": {
+      "OFF": "This server sends no notification emails. Your choices are kept and apply once it does.",
+      "UNAVAILABLE": "No mail server answers for this organization right now, so notification emails cannot go out. Your choices are kept."
+    },
+    "DEFAULT_LABEL": "Every kind",
+    "DEFAULT_TEXT": "At once, in the daily digest, or never.",
+    "QUIET_TITLE": "Quiet hours and digest",
+    "QUIET_LABEL": "Quiet hours",
+    "QUIET_TEXT": "No email between these times ({{timeZone}}); it waits until the window ends.",
+    "QUIET_FROM": "From",
+    "QUIET_TO": "Until",
+    "DIGEST_LABEL": "Daily digest",
+    "DIGEST_TEXT": "One email a day, at this hour, with the entries set to the digest.",
+    "PUSH_TITLE": "Browser notifications",
+    "PUSH_HINT": "A notification on this device when something new reaches your inbox, even when the app is not open.",
+    "PUSH_LABEL": "Notifications on this device",
+    "PUSH_FAILED": "Browser notifications could not be changed. Try again.",
+    "PUSH_RETRY_FAILED": "This browser's notifications still could not be confirmed. Try again later, or switch notifications off.",
+    "PUSH_STATE": {
+      "on": "This browser shows your new inbox entries.",
+      "off": "Off for this browser.",
+      "sync-failed": "This browser's notifications could not be confirmed for your account: your new entries may not arrive here, or an earlier sign-in's still could. Try again, or switch notifications off.",
+      "blocked": "Notifications are blocked for this site: allow them in your browser settings, then switch this on.",
+      "unsupported": "This browser cannot show notifications."
+    }
+  }
+}
