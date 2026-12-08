@@ -90,8 +90,16 @@ describe('Ever Cloud confirmed sign-up (HTTP, against a mock OpenID Provider)', 
 			const accepted = { documentId: 'tos:gauzy', version: '1.0.2', sha256: 'a'.repeat(64), locale: 'en' };
 			t.terms.required = [{ ...accepted, ...document } as never];
 			t.gate.allowed = false;
-			t.issuer.nextClaims = { sub: 'buyer', email: 'buyer@example.test', given_name: 'Bea', family_name: 'Buyer' };
-			const landing = await browser.follow(`${t.baseUrl}/api/auth/zitadel?redirect=/pages/dashboard`, TEST_CLIENT_BASE_URL);
+			t.issuer.nextClaims = {
+				sub: 'buyer',
+				email: 'buyer@example.test',
+				given_name: 'Bea',
+				family_name: 'Buyer'
+			};
+			const landing = await browser.follow(
+				`${t.baseUrl}/api/auth/zitadel?redirect=/pages/dashboard`,
+				TEST_CLIENT_BASE_URL
+			);
 			const refused = await browser.post(`${t.baseUrl}/api/auth/zitadel/signup`, {
 				handoff: hashParam(landing, 'handoff'),
 				confirm: true,
@@ -106,7 +114,11 @@ describe('Ever Cloud confirmed sign-up (HTTP, against a mock OpenID Provider)', 
 			const republished = { ...accepted, sha256: 'c'.repeat(64) };
 			t.terms.required = [{ ...republished, ...document } as never];
 			t.gate.allowed = true;
-			const back = await signIn('buyer', { email: 'buyer@example.test', given_name: 'Bea', family_name: 'Buyer' });
+			const back = await signIn('buyer', {
+				email: 'buyer@example.test',
+				given_name: 'Bea',
+				family_name: 'Buyer'
+			});
 			expect(back).toMatch(`${TEST_CLIENT_BASE_URL}/#/auth/ever-id/signup?handoff=`);
 			expect(t.gauzyAuth.registered).toHaveLength(0);
 			expect(t.accounts.users).toHaveLength(0);
@@ -116,7 +128,11 @@ describe('Ever Cloud confirmed sign-up (HTTP, against a mock OpenID Provider)', 
 			const shown = await details.json();
 			expect(shown).toEqual(expect.objectContaining({ firstName: 'Ann', lastName: 'Buyer' }));
 			expect(shown.terms).toEqual([expect.objectContaining({ sha256: republished.sha256 })]);
-			const created = await browser.post(`${t.baseUrl}/api/auth/zitadel/signup`, { handoff, confirm: true, terms: [republished] });
+			const created = await browser.post(`${t.baseUrl}/api/auth/zitadel/signup`, {
+				handoff,
+				confirm: true,
+				terms: [republished]
+			});
 			expect(created.status).toBe(200);
 			expect((await created.json()).redirect).toBe('/pages/dashboard');
 			expect(t.gauzyAuth.registered).toEqual([
