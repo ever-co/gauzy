@@ -24,6 +24,30 @@ function isDeletedBeforeValidation(key: string, holder: Readonly<Record<string, 
 	return isConstructor && Boolean(holder[key]);
 }
 
+/** Objects a pipe built around the value sent, with the key it put that value under. */
+const KEY_OF_SENT_VALUE_BY_WRAPPER = new WeakMap<object, string>();
+
+/**
+ * Tells the reserved key pipe that a pipe ahead of it built `wrapper` around the value sent, under `key`, so a refusal
+ * names a key by its path in what was sent. A value sent with a key of the same name is never taken for a wrapper.
+ */
+export function recordSentValueWrapper(wrapper: object, key: string): void {
+	KEY_OF_SENT_VALUE_BY_WRAPPER.set(wrapper, key);
+}
+
+/** The value as sent: the one a pipe ahead wrapped, or the value itself when none did. */
+function sentValueOf(value: unknown): unknown {
+	const isObject = typeof value === 'object' && value !== null;
+	if (!isObject) {
+		return value;
+	}
+	const key = KEY_OF_SENT_VALUE_BY_WRAPPER.get(value);
+	if (key === undefined) {
+		return value;
+	}
+	return (value as Record<string, unknown>)[key];
+}
+
 /**
  * The framework's validation pipe, which refuses with a 400 a key named `toString`, `valueOf`, `hasOwnProperty`,
  * `constructor`, `prototype` or `__proto__` that it would otherwise drop without a word. Every key it keeps is kept as
@@ -46,7 +70,8 @@ export class ReservedKeyValidationPipe extends ValidationPipe {
 		if (!this.validatesAgainstClass(metadata)) {
 			return;
 		}
-		const found = findReservedDataKey(value, this.droppedKeys(), metadata.data);
+		const sent = sentValueOf(value);
+		const found = findReservedDataKey(sent, this.droppedKeys(), metadata.data);
 		if (found) {
 			throw reservedKeyRefusal(found, metadata.type);
 		}

@@ -5,6 +5,7 @@ import { PipesConsumer } from '@nestjs/core/pipes/pipes-consumer';
 import { GqlParamtype } from '@nestjs/graphql/dist/enums/gql-paramtype.enum';
 import { IsArray, IsObject, IsOptional, IsString } from 'class-validator';
 import { ApiException } from '../../core/errors';
+import { BulkBodyLoadTransformPipe } from './bulk-body-load-transform.pipe';
 import { ReservedKeyValidationPipe } from './reserved-key-validation.pipe';
 
 class NoteDTO {
@@ -19,6 +20,12 @@ class NoteDTO {
 	@IsOptional()
 	@IsArray()
 	lines?: Record<string, unknown>[];
+}
+
+/** What a bulk route reads: the list sent, under the key the bulk pipe puts it in. */
+class NoteListDTO {
+	@IsArray()
+	list?: Record<string, unknown>[];
 }
 
 type Outcome = 'kept' | 'lost';
@@ -129,11 +136,15 @@ const TARGETS: readonly Target[] = [
 	{ name: "a custom decorator's value bound to a class", paramtype: 'custom', metatype: NoteDTO, isValidated: false }
 ];
 
-/** Runs a pipe the way the framework runs it for a route or a resolver: through its pipes consumer. */
-function runAsFramework(pipe: PipeTransform, value: unknown, target: Target, data?: string): Promise<unknown> {
+/** Runs pipes the way the framework runs them for a route or a resolver: through its pipes consumer, in order. */
+function runChainAsFramework(pipes: PipeTransform[], value: unknown, target: Target, data?: string): Promise<unknown> {
 	// The framework hands the consumer the numeric parameter type, which it turns into `body`, `query` or `custom`.
 	const metadata = { type: target.paramtype, metatype: target.metatype, data } as unknown as ArgumentMetadata;
-	return new PipesConsumer().apply(value, metadata, [pipe]);
+	return new PipesConsumer().apply(value, metadata, pipes);
+}
+
+function runAsFramework(pipe: PipeTransform, value: unknown, target: Target, data?: string): Promise<unknown> {
+	return runChainAsFramework([pipe], value, target, data);
 }
 
 function holderAt(value: unknown, holderPath: ReadonlyArray<string | number>): unknown {
@@ -269,6 +280,70 @@ describe('ReservedKeyValidationPipe', () => {
 		const settled = await settle(new ReservedKeyValidationPipe({ transform: true }), payload, target, 'payload');
 
 		expect(settled.refusal?.details).toEqual({ key: 'prototype', path: 'payload.prototype', location: 'body' });
+	});
+
+	describe('behind the bulk pipe, which puts the list sent under a list key of its own', () => {
+		const bulkBody: Target = {
+			name: 'a bulk route body',
+			paramtype: RouteParamtypes.BODY,
+			metatype: NoteListDTO,
+			isValidated: true
+		};
+		const behindBulkPipe = (pipe: PipeTransform): PipeTransform[] => [new BulkBodyLoadTransformPipe(), pipe];
+
+		it('names a key by its path in the list sent', async () => {
+			const sent = JSON.parse('[{ "sku": "A-1" }, { "toString": "x" }]');
+			const pipes = behindBulkPipe(new ReservedKeyValidationPipe({ transform: true }));
+
+			const refused = runChainAsFramework(pipes, sent, bulkBody);
+
+			await expect(refused).rejects.toHaveProperty('details', {
+				key: 'toString',
+				path: '[1].toString',
+				location: 'body'
+			});
+		});
+
+		it('names a list key of an object sent as sent', async () => {
+			const sent = JSON.parse('{ "list": [{ "valueOf": 1 }] }');
+			const pipes = behindBulkPipe(new ReservedKeyValidationPipe({ transform: true }));
+
+			const refused = runChainAsFramework(pipes, sent, bulkBody);
+
+			await expect(refused).rejects.toHaveProperty('details', {
+				key: 'valueOf',
+				path: 'list[0].valueOf',
+				location: 'body'
+			});
+		});
+
+		it('hands on a clean list under the list key, as the framework pipe does', async () => {
+			const sent = '[{ "sku": "A-1" }, { "qty": 2 }]';
+			const options = { transform: true };
+
+			const expected = await runChainAsFramework(
+				behindBulkPipe(new ValidationPipe(options)),
+				JSON.parse(sent),
+				bulkBody
+			);
+			const handedOn = await runChainAsFramework(
+				behindBulkPipe(new ReservedKeyValidationPipe(options)),
+				JSON.parse(sent),
+				bulkBody
+			);
+
+			expect(handedOn).toBeInstanceOf(NoteListDTO);
+			expect(handedOn).toEqual(expected);
+		});
+	});
+
+	it('names a list key sent at the top of a body no bulk pipe wrapped by its own name', async () => {
+		const target = { ...TARGETS[0], metatype: NoteListDTO };
+		const sent = JSON.parse('{ "list": [{ "toString": "x" }] }');
+
+		const settled = await settle(new ReservedKeyValidationPipe({ transform: true }), sent, target);
+
+		expect(settled.refusal?.details).toEqual({ key: 'toString', path: 'list[0].toString', location: 'body' });
 	});
 
 	it('names a GraphQL argument by its name, in the body', async () => {
