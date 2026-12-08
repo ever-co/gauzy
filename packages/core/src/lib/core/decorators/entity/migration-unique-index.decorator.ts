@@ -1,7 +1,77 @@
-import { Index, IndexOptions } from 'typeorm';
+import { Column, ColumnOptions, Index, IndexOptions } from 'typeorm';
 import { isMySQL, isPostgres } from '@gauzy/config';
 
 const NOT_DECLARED: ClassDecorator = () => undefined;
+
+/**
+ * A generated column a MySQL migration adds so that a unique index can hold a rule MySQL has no partial index for, as
+ * the migration writes it.
+ */
+export interface MigrationKeyColumn {
+	/** The column, as the migration names it. */
+	readonly name: string;
+	readonly type: 'varchar' | 'tinyint';
+	readonly length?: number;
+	/** The expression the migration computes the column with, as written. */
+	readonly expression: string;
+	readonly storage: 'STORED' | 'VIRTUAL';
+}
+
+/** `'0'` while the row is live and its own id once it is deleted: live rows collide on it, deleted rows never do. */
+export const DELETED_KEY: MigrationKeyColumn = {
+	name: 'deletedKey',
+	type: 'varchar',
+	length: 36,
+	expression: "IF(`deletedAt` IS NULL, '0', `id`)",
+	storage: 'STORED'
+};
+
+/** The organization, or the nil UUID without one, so that the rows without an organization still compete. */
+export const ORGANIZATION_KEY: MigrationKeyColumn = {
+	name: 'organizationKey',
+	type: 'varchar',
+	length: 36,
+	expression: "IFNULL(`organizationId`, '00000000-0000-0000-0000-000000000000')",
+	storage: 'STORED'
+};
+
+/** `1` while the row is the live default and NULL otherwise: NULL key parts never collide. */
+export const LIVE_DEFAULT_KEY: MigrationKeyColumn = {
+	name: 'isDefaultKey',
+	type: 'tinyint',
+	expression: 'IF(`isDefault` = 1 AND `deletedAt` IS NULL, 1, NULL)',
+	storage: 'STORED'
+};
+
+/**
+ * Declares, for TypeORM only and on MySQL only, the generated key columns the table's MySQL migrations add for its
+ * unique rules. Schema synchronization drops every column no entity maps, which took the columns out of the rules'
+ * indexes; declared, they stay on a migrated database and a new one gets them. They map no property and are never
+ * read or written: MySQL computes them.
+ */
+export function MigrationKeyColumns(...columns: MigrationKeyColumn[]): ClassDecorator {
+	if (!isMySQL()) {
+		return NOT_DECLARED;
+	}
+	return (target) => {
+		for (const column of columns) {
+			Column(keyColumnOptions(column))(target.prototype, column.name);
+		}
+	};
+}
+
+function keyColumnOptions(column: MigrationKeyColumn): ColumnOptions {
+	return {
+		type: column.type,
+		length: column.length,
+		asExpression: column.expression,
+		generatedType: column.storage,
+		nullable: true,
+		select: false,
+		insert: false,
+		update: false
+	};
+}
 
 /**
  * Declares, for TypeORM only, a unique rule among the rows `where` names whose migration holds it as a partial index

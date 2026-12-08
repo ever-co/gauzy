@@ -39,9 +39,78 @@ function declaredBy(decorate: ClassDecorator) {
 	}));
 }
 
+/** The columns TypeORM records for a class `decorate` decorates, and whether the class gets a property for them. */
+function columnsDeclaredBy(decorate: ClassDecorator) {
+	class Target {}
+	decorate(Target);
+	const columns = getMetadataArgsStorage().columns.filter((column) => column.target === Target);
+	return {
+		columns: columns.map(({ propertyName, mode, options }) => ({ propertyName, mode, options })),
+		properties: Object.getOwnPropertyNames(new Target())
+	};
+}
+
 describe('the unique rules a migration holds in a form only some databases synchronize', () => {
 	const WHERE = '"deletedAt" IS NULL';
 	const TYPES = ['postgres', 'mysql', 'better-sqlite3', 'sqlite'];
+
+	it('declares on MySQL only the generated key columns of the rules, never read or written', () => {
+		const liveKey = {
+			name: 'liveKey',
+			type: 'varchar',
+			length: 36,
+			expression: "IF(`deletedAt` IS NULL, '0', `id`)",
+			storage: 'STORED'
+		} as const;
+		const runningKey = {
+			name: 'runningKey',
+			type: 'tinyint',
+			expression: 'IF(`isRunning` = 1, 1, NULL)',
+			storage: 'VIRTUAL'
+		} as const;
+		const declared = TYPES.map((type) => [
+			type,
+			columnsDeclaredBy(decoratorsOn(type).MigrationKeyColumns(liveKey, runningKey))
+		]);
+
+		const neverReadOrWritten = { nullable: true, select: false, insert: false, update: false };
+		const none = { columns: [], properties: [] };
+		expect(declared).toEqual([
+			['postgres', none],
+			[
+				'mysql',
+				{
+					columns: [
+						{
+							propertyName: 'liveKey',
+							mode: 'regular',
+							options: {
+								type: 'varchar',
+								length: 36,
+								asExpression: "IF(`deletedAt` IS NULL, '0', `id`)",
+								generatedType: 'STORED',
+								...neverReadOrWritten
+							}
+						},
+						{
+							propertyName: 'runningKey',
+							mode: 'regular',
+							options: {
+								type: 'tinyint',
+								length: undefined,
+								asExpression: 'IF(`isRunning` = 1, 1, NULL)',
+								generatedType: 'VIRTUAL',
+								...neverReadOrWritten
+							}
+						}
+					],
+					properties: []
+				}
+			],
+			['better-sqlite3', none],
+			['sqlite', none]
+		]);
+	});
 
 	it('declares a rule the migration holds as a partial index on PostgreSQL and SQLite, and none on MySQL', () => {
 		const declared = TYPES.map((type) => [
