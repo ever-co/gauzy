@@ -34,7 +34,7 @@ the "When" and "How often" columns give Gauzy's.
 
 <!-- generated:version (node tools/ever-platform/outbound-calls.mjs --write, from the pinned contract; do not edit by hand) -->
 
-Contract version: `1.0.0-rc.9` (`@ever-co/connect-contracts` and `@ever-co/connect-tools` at the same version).
+Contract version: `1.0.0-rc.10` (`@ever-co/connect-contracts` and `@ever-co/connect-tools` at the same version).
 
 <!-- /generated:version -->
 
