@@ -1,3 +1,6 @@
+import { HttpStatus } from '@nestjs/common';
+import { ApiErrorCode, ApiException } from '../core/errors';
+
 /**
  * Key names a request may not carry, at any depth.
  *
@@ -20,6 +23,9 @@ export interface ReservedDataKey {
 	readonly key: string;
 	readonly path: string;
 }
+
+/** Where in the request a reserved key was found. */
+export type ReservedDataKeyLocation = 'body' | 'query';
 
 /** An object or a list of the body: how many keys deep it sits, and the key or position it sits under. */
 interface BodyValue {
@@ -334,4 +340,13 @@ function formTextOf(rawForm: Buffer, charset: string): string {
 export function findReservedFormKey(rawForm: Buffer, charset = UTF8): ReservedDataKey | null {
 	const text = formTextOf(rawForm, charset);
 	return findReservedParameterKey(text, FORM_KEY_DEPTH, charset);
+}
+
+export function reservedKeyRefusal(found: ReservedDataKey, location: ReservedDataKeyLocation): ApiException {
+	const message = `The key "${found.key}" at ${found.path} is a reserved name and cannot be accepted. Rename the key and send the request again.`;
+	return new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_RESERVED_KEY, message, {
+		key: found.key,
+		path: found.path,
+		location
+	});
 }

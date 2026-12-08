@@ -1,10 +1,12 @@
-import { HttpStatus } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
-import { ApiErrorCode, ApiException } from '../core/errors';
-import { findReservedDataKey, findReservedFormKey, findReservedQueryKey, ReservedDataKey } from './reserved-data-keys';
-
-/** Where in the request a reserved key was found. */
-export type ReservedDataKeyLocation = 'body' | 'query';
+import { ApiException } from '../core/errors';
+import {
+	findReservedDataKey,
+	findReservedFormKey,
+	findReservedQueryKey,
+	ReservedDataKey,
+	reservedKeyRefusal
+} from './reserved-data-keys';
 
 /** A request whose body bytes bootstrap kept as sent, with the charset the body parser read them with. */
 type RequestWithRawBody = Request & { rawBody?: Buffer; rawBodyCharset?: string };
@@ -49,15 +51,6 @@ function isUnderRoute(pathSegments: readonly string[], routeSegments: readonly s
 		return false;
 	}
 	return routeSegments.every((segment, position) => segment === '*' || segment === pathSegments[position]);
-}
-
-function reservedKeyRefusal(found: ReservedDataKey, location: ReservedDataKeyLocation): ApiException {
-	const message = `The key "${found.key}" at ${found.path} is a reserved name and cannot be accepted. Rename the key and send the request again.`;
-	return new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_RESERVED_KEY, message, {
-		key: found.key,
-		path: found.path,
-		location
-	});
 }
 
 function rawQueryOf(url: string): string {
