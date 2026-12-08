@@ -1,5 +1,7 @@
 import { Column, ColumnOptions, Index, IndexOptions } from 'typeorm';
 import { isMySQL, isPostgres } from '@gauzy/config';
+import { MultiORMEnum, getORMType } from '../../utils';
+import { applyMikroOrmIndex } from './column-index.decorator';
 
 const NOT_DECLARED: ClassDecorator = () => undefined;
 
@@ -77,15 +79,47 @@ function keyColumnOptions(column: MigrationKeyColumn): ColumnOptions {
  * Declares, for TypeORM only, a unique rule among the rows `where` names whose migration holds it as a partial index
  * on PostgreSQL and SQLite, where schema synchronization keeps it on a migrated database and creates it on a new one.
  *
- * MySQL has no partial index: the migration holds the rule through generated key columns the entity does not map, and
- * synchronization drops those columns. The rule is not declared there, so synchronization drops the index first, like
- * any index no entity declares: a declared index would lose only its key columns and become a stricter rule.
+ * MySQL has no partial index: the migration holds the rule on `mysqlColumns`, among them the generated key columns
+ * `MigrationKeyColumns` declares, and the rule is declared there on the same columns. Without them it is not declared
+ * on MySQL, so synchronization drops the index first, like any index no entity declares: a declared index would lose
+ * only its key columns and become a stricter rule.
  */
-export function MigrationPartialUniqueIndex(name: string, columns: string[], where: string): ClassDecorator {
+export function MigrationPartialUniqueIndex(
+	name: string,
+	columns: string[],
+	where: string,
+	mysqlColumns?: string[]
+): ClassDecorator {
 	if (isMySQL()) {
-		return NOT_DECLARED;
+		return onMySqlKeyColumns(name, mysqlColumns);
 	}
 	return Index(name, columns, { unique: true, where });
+}
+
+/**
+ * Declares a unique rule for TypeORM as `MigrationPartialUniqueIndex` does, and for MikroORM as `ColumnIndex` does
+ * under `DB_ORM=mikro-orm`, on the plain columns, for a table whose entity declared the rule with `ColumnIndex`.
+ */
+export function MultiORMPartialUniqueIndex(
+	name: string,
+	columns: string[],
+	where: string,
+	mysqlColumns: string[]
+): ClassDecorator {
+	const typeOrmIndex = MigrationPartialUniqueIndex(name, columns, where, mysqlColumns);
+	return (target) => {
+		typeOrmIndex(target);
+		if (getORMType() === MultiORMEnum.MikroORM) {
+			applyMikroOrmIndex(target, undefined as never, name, columns as never[], { unique: true, where });
+		}
+	};
+}
+
+function onMySqlKeyColumns(name: string, mysqlColumns: string[] | undefined): ClassDecorator {
+	if (!mysqlColumns) {
+		return NOT_DECLARED;
+	}
+	return Index(name, mysqlColumns, { unique: true });
 }
 
 /**
