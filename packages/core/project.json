@@ -90,6 +90,7 @@
 		},
 		"test-migration-runtime": {
 			"executor": "@nx/jest:jest",
+			"cache": false,
 			"options": {
 				"jestConfig": "packages/core/jest.config.ts",
 				"testFile": "src/lib/database/migration-key-columns-runtime\\.spec\\.ts$",
