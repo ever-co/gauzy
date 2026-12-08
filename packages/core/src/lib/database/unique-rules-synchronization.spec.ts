@@ -1,7 +1,7 @@
 // cspell:ignore relname indexdef indexrelid relnamespace regnamespace conindid
 import 'reflect-metadata';
 
-import { DataSource, MigrationInterface, QueryRunner, Table, getMetadataArgsStorage } from 'typeorm';
+import { DataSource, EntityMetadata, MigrationInterface, QueryRunner, Table, getMetadataArgsStorage } from 'typeorm';
 import { CreateSequenceTable1791000000000 } from './migrations/1791000000000-CreateSequenceTable';
 import { CreateIdempotencyKeyTable1791000000010 } from './migrations/1791000000010-CreateIdempotencyKeyTable';
 import { CreateChannelAndRegionTables1791000000085 } from './migrations/1791000000085-CreateChannelAndRegionTables';
@@ -34,7 +34,8 @@ import { MigrationLockingDataSource } from './migration-run-lock';
  * The migrations are recorded without a server; the entities are loaded again for each database type, which a class
  * reads when it is decorated. Synchronization then runs for real: on a SQLite database in memory, on PostgreSQL when
  * `GAUZY_MIGRATION_TEST_POSTGRES_URL` names a database, inside one transaction rolled back at the end, and on MySQL as
- * the statements it would run to create the tables, recorded without a server.
+ * the statements it would run to create the tables, recorded without a server, and on a database it creates and drops
+ * when `GAUZY_MIGRATION_TEST_MYSQL_URL` names a server.
  */
 
 type EntityClass = abstract new (...args: never[]) => object;
@@ -331,8 +332,11 @@ function plainColumnsOf(parts: string[]): string[] {
 	return parts.map((part) => foldedColumnOf(part) ?? part);
 }
 
-/** The MySQL key columns folding a missing tenant or organization to the nil UUID. */
-const FOLDED_SCOPE_KEYS = new Set(['organizationKey', 'tenantKey']);
+/** The MySQL key columns folding a missing tenant or organization to the nil UUID, each with the scope it folds. */
+const FOLDED_SCOPE_KEYS = new Map([
+	['organizationKey', 'organizationId'],
+	['tenantKey', 'tenantId']
+]);
 
 function isFoldedScopeKey(column: string): boolean {
 	return FOLDED_SCOPE_KEYS.has(column);
@@ -452,6 +456,8 @@ function restoreDatabaseType(previousType: string | undefined): void {
 const SYNCHRONIZATION_TIMEOUT = 600_000;
 
 const postgresUrl = process.env.GAUZY_MIGRATION_TEST_POSTGRES_URL;
+
+const mysqlUrl = process.env.GAUZY_MIGRATION_TEST_MYSQL_URL;
 
 /** `describe` when the condition holds, `describe.skip` otherwise. */
 function describeWhen(condition: boolean): jest.Describe {
@@ -574,6 +580,150 @@ async function installMigratedIndexes(
 	for (const index of migrated.values()) {
 		await query(String(index.statement));
 	}
+}
+
+/** A generated column as MySQL holds it. */
+interface HeldKeyColumn {
+	name: string;
+	type: string;
+	expression: string;
+	storage: string;
+}
+
+/** The unique rules and the generated key columns a MySQL database holds on a table. */
+interface HeldMysqlTable {
+	rules: HeldRule[];
+	keyColumns: HeldKeyColumn[];
+}
+
+const MYSQL_UNIQUE_INDEXES = `
+	SELECT \`INDEX_NAME\` AS \`name\`, GROUP_CONCAT(\`COLUMN_NAME\` ORDER BY \`SEQ_IN_INDEX\`) AS \`columns\`
+	FROM \`information_schema\`.\`STATISTICS\`
+	WHERE \`TABLE_SCHEMA\` = DATABASE() AND \`TABLE_NAME\` = ? AND \`NON_UNIQUE\` = 0 AND \`INDEX_NAME\` <> 'PRIMARY'
+	GROUP BY \`INDEX_NAME\`
+	ORDER BY \`INDEX_NAME\``;
+
+const MYSQL_GENERATED_COLUMNS = `
+	SELECT \`COLUMN_NAME\` AS \`name\`, \`COLUMN_TYPE\` AS \`type\`, \`GENERATION_EXPRESSION\` AS \`expression\`,
+		\`EXTRA\` AS \`storage\`
+	FROM \`information_schema\`.\`COLUMNS\`
+	WHERE \`TABLE_SCHEMA\` = DATABASE() AND \`TABLE_NAME\` = ? AND \`GENERATION_EXPRESSION\` <> ''
+	ORDER BY \`COLUMN_NAME\``;
+
+/** The unique rules and the key columns a MySQL database holds on `table`, each key column as MySQL rewrote it. */
+async function mysqlHeld(query: RunQuery, table: string): Promise<HeldMysqlTable> {
+	const indexes = (await query(MYSQL_UNIQUE_INDEXES, [table])) as { name: string; columns: string }[];
+	const keyColumns = (await query(MYSQL_GENERATED_COLUMNS, [table])) as HeldKeyColumn[];
+	return {
+		rules: indexes.map((index) => ({ name: index.name, columns: index.columns.split(',') })),
+		keyColumns: keyColumns.map(({ name, type, expression, storage }) => ({ name, type, expression, storage }))
+	};
+}
+
+const MYSQL_FOREIGN_KEYS_ON = `
+	SELECT \`CONSTRAINT_NAME\` AS \`name\`
+	FROM \`information_schema\`.\`KEY_COLUMN_USAGE\`
+	WHERE \`TABLE_SCHEMA\` = DATABASE() AND \`TABLE_NAME\` = ? AND \`COLUMN_NAME\` = ?
+		AND \`REFERENCED_TABLE_NAME\` IS NOT NULL`;
+
+/**
+ * Rebuilds the key columns and the unique rules of `table` as its migrations create them, in one statement because
+ * MySQL refuses to drop on its own the index a foreign key uses, and forgets TypeORM's record of the key columns, which
+ * a database the migrations built has none of. Such a database has no foreign key either on a scope column a stored key
+ * column folds, which MySQL refuses beside it: the ones synchronization added are dropped first.
+ */
+async function installMigratedKeyColumnsAndRules(query: RunQuery, table: MigratedTable): Promise<void> {
+	const statements = await recordedStatements('mysql', table.migrations);
+	const rules = migratedUniqueIndexes(statements, table.table);
+	const keyColumns = generatedColumns(statements, table.table);
+	for (const definition of keyColumns) {
+		await dropForeignKeysOnFoldedScope(query, table.table, definition.split(' ')[0]);
+	}
+	const held = await mysqlHeld(query, table.table);
+	const droppedRules = held.rules.filter((rule) => rules.has(rule.name));
+	const changes = [
+		...droppedRules.map((rule) => `DROP INDEX ${quotedName(rule.name)}`),
+		...held.keyColumns.map((column) => `DROP COLUMN ${quotedName(column.name)}`),
+		...keyColumns.map((definition) => `ADD ${quotedColumnDefinition(definition)}`),
+		...[...rules].map(([name, rule]) => `ADD UNIQUE INDEX ${quotedName(name)} (${keyPartList(rule.keyParts)})`)
+	];
+	await query(`ALTER TABLE ${quotedName(table.table)} ${changes.join(', ')}`);
+	await query(`DELETE FROM \`typeorm_metadata\` WHERE \`type\` = 'GENERATED_COLUMN' AND \`table\` = ?`, [
+		table.table
+	]);
+}
+
+async function dropForeignKeysOnFoldedScope(query: RunQuery, table: string, keyColumn: string): Promise<void> {
+	const scopeColumn = FOLDED_SCOPE_KEYS.get(keyColumn);
+	if (scopeColumn === undefined) {
+		return;
+	}
+	const foreignKeys = (await query(MYSQL_FOREIGN_KEYS_ON, [table, scopeColumn])) as { name: string }[];
+	for (const foreignKey of foreignKeys) {
+		await query(`ALTER TABLE ${quotedName(table)} DROP FOREIGN KEY ${quotedName(foreignKey.name)}`);
+	}
+}
+
+/** What synchronization holds of what the migrations built on MySQL: a key column folding a scope is virtual. */
+function asSynchronized(held: HeldMysqlTable | undefined): HeldMysqlTable {
+	const rules = held?.rules ?? [];
+	const keyColumns = held?.keyColumns ?? [];
+	return { rules, keyColumns: keyColumns.map(asMappedKeyColumn) };
+}
+
+function asMappedKeyColumn(column: HeldKeyColumn): HeldKeyColumn {
+	if (!isFoldedScopeKey(column.name)) {
+		return column;
+	}
+	return { ...column, storage: 'VIRTUAL GENERATED' };
+}
+
+function keyPartList(keyParts: string[]): string {
+	return keyParts.map(quotedName).join(', ');
+}
+
+/** A column definition `generatedColumns` writes, its name quoted. */
+function quotedColumnDefinition(definition: string): string {
+	const [name, ...rest] = definition.split(' ');
+	return `${quotedName(name)} ${rest.join(' ')}`;
+}
+
+function quotedName(name: string): string {
+	return `\`${name}\``;
+}
+
+/**
+ * Leaves out of synchronization every table but those of `TABLES` and the ones their foreign keys reference, in turn.
+ * Synchronizing every core table fails on MySQL whatever this spec tests: `organization_sprint_task_history` indexes
+ * a TEXT column, which MySQL refuses without a key length.
+ */
+function synchronizeOnlyWhatTablesNeed(dataSource: DataSource): void {
+	const kept = new Set<EntityMetadata>();
+	const pending = TABLES.map((table) => dataSource.getMetadata(table.table));
+	let metadata = pending.pop();
+	while (metadata) {
+		if (!kept.has(metadata)) {
+			kept.add(metadata);
+			pending.push(...metadata.foreignKeys.map((foreignKey) => foreignKey.referencedEntityMetadata));
+		}
+		metadata = pending.pop();
+	}
+	for (const entity of dataSource.entityMetadatas) {
+		if (!kept.has(entity)) {
+			entity.synchronize = false;
+		}
+	}
+}
+
+/** The connection options `GAUZY_MIGRATION_TEST_MYSQL_URL` names, without a database. */
+function mysqlServer() {
+	const url = new URL(String(mysqlUrl));
+	return {
+		host: url.hostname,
+		port: Number(url.port || 3306),
+		username: decodeURIComponent(url.username),
+		password: decodeURIComponent(url.password)
+	};
 }
 
 /** What `DataSource.initialize` builds before it connects, so the metadata is there without a server. */
@@ -843,7 +993,91 @@ describe('the unique rules the migrations create, under schema synchronization',
 		);
 	});
 
-	describe('a MySQL database schema synchronization builds', () => {
+	describeWhen(!!mysqlUrl)('a MySQL database schema synchronization builds', () => {
+		const database = `gauzy_sync_${Date.now()}`;
+		let server: DataSource;
+		let dataSource: DataSource;
+		let query: RunQuery;
+		const migratedHeld = new Map<string, HeldMysqlTable>();
+
+		beforeAll(async () => {
+			server = new DataSource({ type: 'mysql', ...mysqlServer(), logging: false });
+			await server.initialize();
+			await server.query(`CREATE DATABASE \`${database}\``);
+			dataSource = await withModulesOn('mysql', async (entities) => {
+				const source = new MigrationLockingDataSource({
+					type: 'mysql',
+					...mysqlServer(),
+					database,
+					entities,
+					logging: false
+				});
+				await source.initialize();
+				return source;
+			});
+			query = (sql, parameters) => dataSource.query(sql, parameters);
+			synchronizeOnlyWhatTablesNeed(dataSource);
+			await dataSource.synchronize();
+		}, SYNCHRONIZATION_TIMEOUT);
+
+		afterAll(async () => {
+			if (dataSource?.isInitialized) {
+				await dataSource.destroy();
+			}
+			if (server?.isInitialized) {
+				await server.query(`DROP DATABASE IF EXISTS \`${database}\``);
+				await server.destroy();
+			}
+		}, SYNCHRONIZATION_TIMEOUT);
+
+		it(
+			'gets every unique rule and key column as the migrations create them, a folded scope virtual',
+			async () => {
+				const built = new Map<string, HeldMysqlTable>();
+				for (const table of TABLES) {
+					built.set(table.table, await mysqlHeld(query, table.table));
+				}
+				for (const table of TABLES) {
+					await installMigratedKeyColumnsAndRules(query, table);
+					migratedHeld.set(table.table, await mysqlHeld(query, table.table));
+				}
+
+				for (const table of TABLES) {
+					expect({ table: table.table, held: built.get(table.table) }).toEqual({
+						table: table.table,
+						held: asSynchronized(migratedHeld.get(table.table))
+					});
+				}
+			},
+			SYNCHRONIZATION_TIMEOUT
+		);
+
+		it(
+			'keeps, once the migrations built them, every unique rule and key column, a folded scope made virtual, with nothing left to change',
+			async () => {
+				await dataSource.synchronize();
+
+				const pending = await dataSource.driver.createSchemaBuilder().log();
+				for (const table of TABLES) {
+					const changes = pending.upQueries.filter((change) =>
+						change.query.includes(quotedName(table.table))
+					);
+					expect({
+						table: table.table,
+						held: await mysqlHeld(query, table.table),
+						changes: changes.map((change) => change.query)
+					}).toEqual({
+						table: table.table,
+						held: asSynchronized(migratedHeld.get(table.table)),
+						changes: []
+					});
+				}
+			},
+			SYNCHRONIZATION_TIMEOUT
+		);
+	});
+
+	describe('the MySQL tables schema synchronization creates, recorded without a server', () => {
 		it(
 			'creates each table with the unique rules and the key columns its migrations create',
 			async () => {
