@@ -39,7 +39,7 @@
 		"@apollo/subgraph": "^2.15.1",
 		"@aws-sdk/client-s3": "3.1150.0",
 		"@aws-sdk/s3-request-presigner": "3.1150.0",
-		"@ever-co/legal": "^0.5.1",
+		"@ever-co/legal": "^0.8.0",
 		"@faker-js/faker": "^10.6.0",
 		"@fastify/swagger": "^9.9.2",
 		"@gauzy/auth": "^0.1.0",
