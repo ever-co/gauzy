@@ -6,6 +6,7 @@ import ar from '../i18n/ar.json';
 import bg from '../i18n/bg.json';
 import de from '../i18n/de.json';
 import en from '../i18n/en.json';
+import fa from '../i18n/fa.json';
 import es from '../i18n/es.json';
 import fr from '../i18n/fr.json';
 import he from '../i18n/he.json';
@@ -39,7 +40,7 @@ export const DashboardTimeTrackAngularUiPlugin = defineDeclarativePlugin('dashbo
 	version: '0.1.0',
 
 	// ── Translations ────────────────────────────────────────────
-	translations: { ar, bg, de, en, es, fr, he, it, nl, pl, pt, ru, zh },
+	translations: { ar, bg, de, en, es, fa, fr, he, it, nl, pl, pt, ru, zh },
 
 	// ── Location ─────────────────────────────────────────────────
 	location: 'page-sections',
