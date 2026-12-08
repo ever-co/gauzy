@@ -1,6 +1,9 @@
+// cspell:ignore Rdbms
 import { DataSource } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { MetadataTableType } from 'typeorm/driver/types/MetadataTableType';
+import { SqlInMemory } from 'typeorm/driver/SqlInMemory';
+import { RdbmsSchemaBuilder } from 'typeorm/schema-builder/RdbmsSchemaBuilder';
 import { DatabaseTypeEnum } from '@gauzy/config';
 
 /** A column of the current database, with its table. */
@@ -117,6 +120,37 @@ export async function withKeyColumnGenerations<T>(dataSource: DataSource, build:
 		return await build();
 	} finally {
 		takeOff(generations);
+	}
+}
+
+/**
+ * The statements `migration:generate` writes for `dataSource`: those a schema synchronization would run, the key
+ * columns' generation included, after the creation of TypeORM's metadata table where the database lacks it. TypeORM
+ * records there the expression of each generated column it creates, and creates the table itself when it
+ * synchronizes, but its list of statements leaves the table out.
+ */
+export async function migrationStatements(dataSource: DataSource): Promise<SqlInMemory> {
+	return withKeyColumnGenerations(dataSource, async () => {
+		const builder = dataSource.driver.createSchemaBuilder() as RdbmsSchemaBuilder;
+		const statements = await builder.log();
+		const metadataTable = await metadataTableStatements(dataSource, builder);
+		const generated = new SqlInMemory();
+		generated.upQueries = [...metadataTable.upQueries, ...statements.upQueries];
+		generated.downQueries = [...metadataTable.downQueries, ...statements.downQueries];
+		return generated;
+	});
+}
+
+/** The creation of TypeORM's metadata table, if the entities need it and the database lacks it. */
+async function metadataTableStatements(dataSource: DataSource, builder: RdbmsSchemaBuilder): Promise<SqlInMemory> {
+	const queryRunner = dataSource.createQueryRunner();
+	queryRunner.enableSqlMemory();
+	try {
+		await builder.createMetadataTableIfNecessary(queryRunner);
+		return queryRunner.getMemorySql();
+	} finally {
+		queryRunner.disableSqlMemory();
+		await queryRunner.release();
 	}
 }
 

@@ -12,7 +12,7 @@ import { CreateAddressRoleTable1791000000165 } from './migrations/1791000000165-
 import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/1791000000557-ScopeIdempotencyKeyByTenant';
 import { AddTimeLogOneRunningTimerPerEmployee1791000018800 } from './migrations/1791000018800-AddTimeLogOneRunningTimerPerEmployee';
 import { MigrationLockingDataSource } from './migration-run-lock';
-import { withKeyColumnGenerations } from './generated-column-synchronization';
+import { migrationStatements, withKeyColumnGenerations } from './generated-column-synchronization';
 
 /**
  * The unique rules the migrations create, as schema synchronization (`DB_SYNCHRONIZE`) meets them. Synchronization
@@ -1121,6 +1121,59 @@ describe('the unique rules the migrations create, under schema synchronization',
 						changes: []
 					});
 				}
+			},
+			SYNCHRONIZATION_TIMEOUT
+		);
+	});
+
+	describeWhen(!!mysqlUrl)('a MySQL migration generated for an empty database', () => {
+		const database = new MysqlThrowaway();
+		let dataSource: DataSource;
+
+		beforeAll(async () => {
+			await database.create();
+			dataSource = await withModulesOn('mysql', async (entities) => {
+				const source = new MigrationLockingDataSource({
+					type: 'mysql',
+					...mysqlServer(),
+					database: database.name,
+					entities,
+					logging: false
+				});
+				await source.initialize();
+				return source;
+			});
+			synchronizeOnlyWhatTablesNeed(dataSource);
+		}, SYNCHRONIZATION_TIMEOUT);
+
+		afterAll(async () => {
+			if (dataSource?.isInitialized) {
+				await dataSource.destroy();
+			}
+			await database.drop();
+		}, SYNCHRONIZATION_TIMEOUT);
+
+		it(
+			'runs to the end, creating the metadata table where it records the key columns, with nothing left to change',
+			async () => {
+				const generated = await migrationStatements(dataSource);
+				let failure: string | undefined;
+				for (const statement of generated.upQueries) {
+					try {
+						await dataSource.query(statement.query, statement.parameters);
+					} catch (error) {
+						failure = `${statement.query.slice(0, 120)}: ${String(error)}`;
+						break;
+					}
+				}
+				expect(failure).toBeUndefined();
+
+				const left = await migrationStatements(dataSource);
+				const tables = [...TABLES.map((table) => table.table), dataSource.metadataTableName];
+				const changes = left.upQueries.filter((change) =>
+					tables.some((table) => change.query.includes(quotedName(table)))
+				);
+				expect(changes.map((change) => change.query)).toEqual([]);
 			},
 			SYNCHRONIZATION_TIMEOUT
 		);
