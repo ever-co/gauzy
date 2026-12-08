@@ -563,5 +563,45 @@ describe('migration run lock', () => {
 				['synchronize, drop first: false, UQ_channel_default synchronized: true']
 			]);
 		});
+
+		it('records on MySQL the expression of a generated column a migration created before TypeORM synchronizes', async () => {
+			const log: string[] = [];
+			const dataSource = {
+				options: { type: 'mysql' },
+				isInitialized: true,
+				metadataTableName: 'typeorm_metadata',
+				entityMetadatas: [
+					{
+						tableName: 'channel',
+						indices: [],
+						columns: [{ databaseName: 'deletedKey', generatedType: 'STORED', asExpression: 'IF(1, 1, 0)' }]
+					}
+				],
+				query: async (sql: string) => {
+					const inserts = sql.startsWith('INSERT');
+					if (inserts) {
+						log.push('record the expression of channel.deletedKey');
+					}
+					const readsColumns = sql.includes('COLUMNS');
+					if (readsColumns) {
+						return [{ schema: 'gauzy_sync_example', table: 'channel', name: 'deletedKey' }];
+					}
+					const readsTables = sql.includes('TABLES');
+					if (readsTables) {
+						return [{ present: 1 }];
+					}
+					return [];
+				}
+			};
+			jest.spyOn(DataSource.prototype, 'synchronize').mockImplementation(async (drop?: boolean) => {
+				log.push(`synchronize, drop first: ${drop}`);
+			});
+
+			await MigrationLockingDataSource.prototype.synchronize.call(
+				dataSource as unknown as MigrationLockingDataSource
+			);
+
+			expect(log).toEqual(['record the expression of channel.deletedKey', 'synchronize, drop first: false']);
+		});
 	});
 });

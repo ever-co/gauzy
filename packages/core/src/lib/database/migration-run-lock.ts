@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { DataSource, Migration, MigrationExecutor, QueryRunner } from 'typeorm';
 import { DatabaseTypeEnum } from '@gauzy/config';
 import { leaveExpressionIndexesToMigrations } from './expression-index-synchronization';
+import { recordMigratedGeneratedColumns } from './generated-column-synchronization';
 import { MYSQL_DRIVERS } from './migration-helpers';
 
 /**
@@ -206,14 +207,16 @@ async function discardMySqlSession(queryRunner: QueryRunner): Promise<void> {
  * migration CLI and the seeder. SQLite runs exactly as before.
  *
  * Its schema synchronization (`DB_SYNCHRONIZE`, development only) leaves to the migrations the indexes
- * PostgreSQL holds on an expression, which TypeORM cannot read (see expression-index-synchronization.ts).
+ * PostgreSQL holds on an expression, which TypeORM cannot read (see expression-index-synchronization.ts), and records
+ * on MySQL the expression of the generated columns the migrations created (see generated-column-synchronization.ts).
  */
 export class MigrationLockingDataSource extends DataSource {
 	override async synchronize(dropBeforeSync = false): Promise<void> {
-		// Not connected, TypeORM's own method throws the right error; dropped first, the schema holds no index.
+		// Not connected, TypeORM's own method throws the right error; dropped first, the schema holds nothing to keep.
 		const keepsTheSchema = this.isInitialized && !dropBeforeSync;
 		if (keepsTheSchema) {
 			await leaveExpressionIndexesToMigrations(this);
+			await recordMigratedGeneratedColumns(this);
 		}
 		return super.synchronize(dropBeforeSync);
 	}
