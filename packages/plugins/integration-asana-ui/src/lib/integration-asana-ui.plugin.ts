@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { defineDeclarativePlugin, PluginRouteInput, PluginUiDefinition } from '@gauzy/plugin-ui';
 import en from '../i18n/en.json';
+import fa from '../i18n/fa.json';
 
 /** The path under Integrations: equals the catalogue card's `redirectUrl` (`asana`), which opens it. */
 export const ASANA_PATH = 'asana';
@@ -40,5 +41,5 @@ export const IntegrationAsanaUiPlugin: PluginUiDefinition = defineDeclarativePlu
 	routes: [ASANA_ROUTE],
 	permissionKeys: [PermissionsEnum.INTEGRATION_VIEW],
 	translationNamespace: 'ASANA',
-	translations: { en }
+	translations: { en, fa }
 });
