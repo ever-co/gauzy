@@ -219,7 +219,7 @@
     "CREATE": "ایجاد وظیفه",
     "CREATED": "وظیفه ایجاد شد: {{title}}",
     "SEND_TITLE": "ارسال به گفت‌وگو",
-    "SEND_SHORTCUT": "Send to chat (S)",
+    "SEND_SHORTCUT": "ارسال به گفت‌وگو (S)",
     "RECENT": "اخیر",
     "PICKED": "{{count}} مورد انتخاب‌شده",
     "PICK_HINT": "یک یا چند مورد انتخاب کنید",
