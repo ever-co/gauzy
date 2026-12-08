@@ -180,7 +180,9 @@ export class LanguageSelectorComponent extends TranslationBaseComponent implemen
 
 	async getAllLanguages() {
 		const { items } = await this.languagesService.getAllLanguages();
-		this.languages = items;
+		this.languages = items.map((language: ILanguage) =>
+			language.code === 'fa' ? { ...language, name: 'فارسی' } : language
+		);
 	}
 
 	checkPreFilledLanguage() {
