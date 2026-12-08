@@ -1,4 +1,4 @@
-import { HttpStatus } from '@nestjs/common';
+import { HttpStatus, Paramtype } from '@nestjs/common';
 import { ApiErrorCode, ApiException } from '../core/errors';
 
 /**
@@ -24,8 +24,8 @@ export interface ReservedDataKey {
 	readonly path: string;
 }
 
-/** Where in the request a reserved key was found. */
-export type ReservedDataKeyLocation = 'body' | 'query';
+/** Where in the request a reserved key was found, named as the framework names the part a route reads: `body`, `query`. */
+export type ReservedDataKeyLocation = Paramtype;
 
 /**
  * Whether a key of an object of the body is one to report. The object holding it is read too, since whether some keys
