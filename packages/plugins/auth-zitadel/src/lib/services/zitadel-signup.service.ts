@@ -146,23 +146,31 @@ export class ZitadelSignupService {
 	): Promise<{ type: 'workspaces'; response: ZitadelSigninWorkspaceResponse } | { type: 'signup'; key: string }> {
 		const pendingKey = this.pendingKey(identity);
 		const pending = await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey);
+		let dropped: ZitadelPendingSignup | null = null;
 		if (pending) {
-			const result = await this.withIdentityHeld(pendingKey, async () =>
-				(await this.dropIfTermsRepublished(pendingKey)) ? null : this.attempt(pending, idToken.sid, hints)
-			);
+			const outcome = await this.withIdentityHeld(pendingKey, async () => {
+				const republished = await this.dropIfTermsRepublished(pendingKey);
+				return republished
+					? { dropped: republished }
+					: { result: await this.attempt(pending, idToken.sid, hints) };
+			});
+			const result = outcome.result;
 			if (result) {
 				return result.type === 'workspaces' ? result : { type: 'signup', key: result.key };
 			}
+			dropped = outcome.dropped ?? null;
 		}
 		const key = this.store.newKey();
+		// A sign-up offered again keeps what the person already chose: the names they confirmed and the page to
+		// open afterwards, unless this sign-in asks for another one.
 		const offer: ZitadelSignupOffer = {
 			identity,
 			email: identity.email,
-			firstName: idToken.givenName,
-			lastName: idToken.familyName,
+			firstName: dropped?.firstName ?? idToken.givenName,
+			lastName: dropped?.lastName ?? idToken.familyName,
 			sid: idToken.sid,
 			hints,
-			redirect
+			redirect: redirect ?? dropped?.redirect
 		};
 		await this.store.put('signup', key, offer, this.config.settings.confirmTtlSeconds);
 		return { type: 'signup', key };
@@ -370,12 +378,12 @@ export class ZitadelSignupService {
 	 * sign-in; dropping it lets this sign-in offer the confirmation page again with the documents published
 	 * now. Called while the identity's pending sign-up is held.
 	 *
-	 * @returns `true` when the sign-up was dropped.
+	 * @returns The dropped sign-up, or `null` when it was kept.
 	 */
-	private async dropIfTermsRepublished(pendingKey: string): Promise<boolean> {
+	private async dropIfTermsRepublished(pendingKey: string): Promise<ZitadelPendingSignup | null> {
 		const pending = await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey);
 		if (!pending || pending.userId || !pending.terms?.length) {
-			return false;
+			return null;
 		}
 		const required = this.termsDocuments.getRequiredDocuments(pending.locale);
 		const republished = pending.terms.some(
@@ -388,11 +396,11 @@ export class ZitadelSignupService {
 				)
 		);
 		if (!republished) {
-			return false;
+			return null;
 		}
 		await this.store.delete('pending-signup', pendingKey);
 		this.logger.log('A confirmed Ever ID sign-up was offered again: a legal document it accepted was republished.');
-		return true;
+		return pending;
 	}
 
 	/**
