@@ -12,7 +12,8 @@ jest.mock('@gauzy/core', () => {
 		PermissionGuard: class PermissionGuard {},
 		TenantPermissionGuard: class TenantPermissionGuard {},
 		UseValidationPipe: decorator,
-		UUIDValidationPipe: class UUIDValidationPipe {}
+		UUIDValidationPipe: class UUIDValidationPipe {},
+		ReservedKeyValidationPipe: jest.requireActual('@nestjs/common').ValidationPipe
 	};
 });
 jest.mock('../../domain/services/plugin-billing.service', () => ({

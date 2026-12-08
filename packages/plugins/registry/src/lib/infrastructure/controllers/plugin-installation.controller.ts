@@ -1,6 +1,12 @@
 import { ID, IPluginInstallation, PermissionsEnum } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
-import { Body, Controller, Delete, HttpStatus, Param, Post, UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
+import {
+	PermissionGuard,
+	Permissions,
+	TenantPermissionGuard,
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
+import { Body, Controller, Delete, HttpStatus, Param, Post, UseGuards, UsePipes } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { InstallPluginCommand, UninstallPluginCommand } from '../../application';
@@ -36,7 +42,7 @@ export class PluginInstallationController {
 		status: HttpStatus.BAD_REQUEST,
 		description: 'Invalid plugin ID or version ID'
 	})
-	@UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+	@UsePipes(new ReservedKeyValidationPipe({ transform: true, whitelist: true }))
 	@UseGuards(PluginSubscriptionGuard)
 	@Permissions(PermissionsEnum.PLUGIN_INSTALL)
 	@Post()

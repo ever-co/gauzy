@@ -1,19 +1,13 @@
 import { Public } from '@gauzy/common';
 import { ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
 import {
-	Body,
-	Controller,
-	Delete,
-	Get,
-	HttpStatus,
-	Param,
-	Post,
-	Put,
-	Query,
-	UseGuards,
-	ValidationPipe
-} from '@nestjs/common';
+	PermissionGuard,
+	Permissions,
+	TenantPermissionGuard,
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
+import { Body, Controller, Delete, Get, HttpStatus, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { DeleteResult, UpdateResult } from 'typeorm';
 import { PluginTag } from '../../domain/entities/plugin-tag.entity';
@@ -88,7 +82,7 @@ export class PluginTagController {
 	@Public()
 	async findAll(
 		@Query() options: any,
-		@Query(new ValidationPipe({ transform: true })) filter: FindPluginTagDTO,
+		@Query(new ReservedKeyValidationPipe({ transform: true })) filter: FindPluginTagDTO,
 		@Query('aggregate') aggregate?: string
 	): Promise<IPagination<PluginTag>> {
 		// For count aggregation, users should use GET /plugin-tags?aggregate=count which internally calls the count method
@@ -158,7 +152,9 @@ export class PluginTagController {
 		status: HttpStatus.BAD_REQUEST,
 		description: 'Invalid input data or relationship already exists'
 	})
-	async create(@Body(new ValidationPipe({ transform: true })) createDto: CreatePluginTagDTO): Promise<IPluginTag> {
+	async create(
+		@Body(new ReservedKeyValidationPipe({ transform: true })) createDto: CreatePluginTagDTO
+	): Promise<IPluginTag> {
 		return this.pluginTagService.create(createDto);
 	}
 
@@ -188,7 +184,7 @@ export class PluginTagController {
 	})
 	async update(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Body(new ValidationPipe({ transform: true })) updateDto: UpdatePluginTagDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true })) updateDto: UpdatePluginTagDTO
 	): Promise<IPluginTag | UpdateResult> {
 		return this.pluginTagService.update(id, updateDto);
 	}
@@ -218,7 +214,7 @@ export class PluginTagController {
 		}
 	})
 	async batchDelete(
-		@Body(new ValidationPipe({ transform: true })) bulkDeleteDto: BulkDeletePluginTagDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true })) bulkDeleteDto: BulkDeletePluginTagDTO
 	): Promise<{ deleted: number }> {
 		const deleted = await this.pluginTagService.bulkDelete(bulkDeleteDto);
 		return { deleted };
@@ -272,7 +268,7 @@ export class PluginTagController {
 		}
 	})
 	async batchCreate(
-		@Body(new ValidationPipe({ transform: true })) bulkCreateDto: BulkCreatePluginTagDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true })) bulkCreateDto: BulkCreatePluginTagDTO
 	): Promise<IPluginTagBulkCreateResponse> {
 		return this.pluginTagService.bulkCreate(bulkCreateDto);
 	}
