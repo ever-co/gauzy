@@ -527,8 +527,8 @@ describe('migration run lock', () => {
 	});
 
 	describe('MigrationLockingDataSource.synchronize', () => {
-		/** The override, called on a stand-in Postgres data source whose database holds `UQ_channel_default` on an expression. */
-		const synchronize = async (isInitialized: boolean, dropBeforeSync?: boolean) => {
+		/** A stand-in Postgres data source whose database holds `UQ_channel_default` on an expression, and its log. */
+		const postgresStandIn = (isInitialized: boolean) => {
 			const log: string[] = [];
 			const index = { name: 'UQ_channel_default', synchronize: true };
 			const dataSource = {
@@ -543,10 +543,13 @@ describe('migration run lock', () => {
 			jest.spyOn(DataSource.prototype, 'synchronize').mockImplementation(async (drop?: boolean) => {
 				log.push(`synchronize, drop first: ${drop}, UQ_channel_default synchronized: ${index.synchronize}`);
 			});
-			await MigrationLockingDataSource.prototype.synchronize.call(
-				dataSource as unknown as MigrationLockingDataSource,
-				dropBeforeSync
-			);
+			return { dataSource: dataSource as unknown as MigrationLockingDataSource, log };
+		};
+
+		/** The override, called once on a new stand-in. */
+		const synchronize = async (isInitialized: boolean, dropBeforeSync?: boolean) => {
+			const { dataSource, log } = postgresStandIn(isInitialized);
+			await MigrationLockingDataSource.prototype.synchronize.call(dataSource, dropBeforeSync);
 			return log;
 		};
 
@@ -554,6 +557,19 @@ describe('migration run lock', () => {
 			expect(await synchronize(true)).toEqual([
 				'read the indexes held on an expression',
 				'synchronize, drop first: false, UQ_channel_default synchronized: false'
+			]);
+		});
+
+		it('synchronizes those indexes again when a later synchronization drops the schema first', async () => {
+			const { dataSource, log } = postgresStandIn(true);
+
+			await MigrationLockingDataSource.prototype.synchronize.call(dataSource);
+			await MigrationLockingDataSource.prototype.synchronize.call(dataSource, true);
+
+			expect(log).toEqual([
+				'read the indexes held on an expression',
+				'synchronize, drop first: false, UQ_channel_default synchronized: false',
+				'synchronize, drop first: true, UQ_channel_default synchronized: true'
 			]);
 		});
 

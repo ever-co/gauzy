@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { DataSource, Migration, MigrationExecutor, QueryRunner } from 'typeorm';
 import { DatabaseTypeEnum } from '@gauzy/config';
-import { leaveExpressionIndexesToMigrations } from './expression-index-synchronization';
+import { withExpressionIndexesLeftToMigrations } from './expression-index-synchronization';
 import {
 	recordMigratedGeneratedColumns,
 	takeKeyColumnGenerations,
@@ -226,11 +226,13 @@ export class MigrationLockingDataSource extends DataSource {
 		return withKeyColumnGenerations(this, async () => {
 			// Not connected, TypeORM's own method throws the right error; dropped first, the schema holds nothing to keep.
 			const keepsTheSchema = this.isInitialized && !dropBeforeSync;
-			if (keepsTheSchema) {
-				await leaveExpressionIndexesToMigrations(this);
-				await recordMigratedGeneratedColumns(this);
+			if (!keepsTheSchema) {
+				return super.synchronize(dropBeforeSync);
 			}
-			return super.synchronize(dropBeforeSync);
+			return withExpressionIndexesLeftToMigrations(this, async () => {
+				await recordMigratedGeneratedColumns(this);
+				return super.synchronize(dropBeforeSync);
+			});
 		});
 	}
 

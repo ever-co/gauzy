@@ -1,5 +1,8 @@
 import { DataSource } from 'typeorm';
-import { leaveExpressionIndexesToMigrations } from './expression-index-synchronization';
+import {
+	leaveExpressionIndexesToMigrations,
+	withExpressionIndexesLeftToMigrations
+} from './expression-index-synchronization';
 
 interface DeclaredIndex {
 	name: string;
@@ -70,5 +73,47 @@ describe('leaveExpressionIndexesToMigrations', () => {
 			queried: 0,
 			synchronized: ['UQ_channel_default']
 		});
+	});
+});
+
+describe('withExpressionIndexesLeftToMigrations', () => {
+	const held = [
+		{ table: 'channel', name: 'UQ_channel_default' },
+		{ table: 'channel', name: 'UQ_channel_org_code' }
+	];
+
+	/** Two indexes the database holds on an expression, the second declared without synchronization. */
+	function declaredIndexes(): Record<string, DeclaredIndex[]> {
+		return {
+			channel: [
+				{ name: 'UQ_channel_default', synchronize: true },
+				{ name: 'UQ_channel_org_code', synchronize: false },
+				{ name: 'IDX_channel_org_status', synchronize: true }
+			]
+		};
+	}
+
+	it('leaves those indexes out of the build, then gives back to synchronization only the ones it took', async () => {
+		const declared = declaredIndexes();
+		const { dataSource } = dataSourceOn('postgres', held, declared);
+
+		const during = await withExpressionIndexesLeftToMigrations(dataSource, async () => synchronizedNames(declared));
+
+		expect({ during, after: synchronizedNames(declared) }).toEqual({
+			during: ['IDX_channel_org_status'],
+			after: ['UQ_channel_default', 'IDX_channel_org_status']
+		});
+	});
+
+	it('gives them back when the build fails', async () => {
+		const declared = declaredIndexes();
+		const { dataSource } = dataSourceOn('postgres', held, declared);
+
+		const build = withExpressionIndexesLeftToMigrations(dataSource, async () => {
+			throw new Error('synchronization failed');
+		});
+
+		await expect(build).rejects.toThrow('synchronization failed');
+		expect(synchronizedNames(declared)).toEqual(['UQ_channel_default', 'IDX_channel_org_status']);
 	});
 });
