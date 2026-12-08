@@ -7808,18 +7808,75 @@
       "STATUS_INSTALLING": "در حال نصب...",
       "STATUS_FAILED": "ناموفق",
       "FAILED": "ناموفق",
-      "INSTALLING_TEXT": "در حال نصب..."
+      "INSTALLING_TEXT": "در حال نصب...",
+      "TITLE": "افزونه‌های در انتظار نصب",
+      "DESCRIPTION": "افزونه‌های زیر در صف نصب قرار دارند",
+      "LOADING": "در حال بارگذاری افزونه‌ها...",
+      "CHECKING_PLUGINS": "در حال بررسی افزونه‌های در انتظار نصب",
+      "INSTALLING": "در حال نصب افزونه‌ها",
+      "COMPLETE": "تکمیل شد",
+      "ALL_INSTALLED": "همه افزونه‌ها نصب شدند",
+      "ALL_INSTALLED_DESC": "همه افزونه‌های در انتظار با موفقیت نصب شدند.",
+      "AVAILABLE_PLUGINS": "افزونه‌های موجود",
+      "MANDATORY": "افزونه الزامی",
+      "SKIP_TOOLTIP": "رد کردن نصب این افزونه",
+      "INSTALL_TOOLTIP": "نصب این افزونه",
+      "PLUGINS_COUNT": "{{ count }} افزونه در انتظار نصب",
+      "FAILED_LOWERCASE": "ناموفق",
+      "RETRY_FAILED_TOOLTIP": "تلاش دوباره برای نصب افزونه‌های ناموفق",
+      "RETRY_FAILED": "تلاش دوباره برای موارد ناموفق",
+      "SKIP_ALL": "رد کردن همه",
+      "SKIP_ALL_TOOLTIP": "رد کردن نصب همه افزونه‌های در انتظار",
+      "INSTALL_ALL": "نصب همه",
+      "INSTALL_ALL_TOOLTIP": "نصب همه افزونه‌های در انتظار"
     },
     "UPDATED": "به‌روزرسانی‌شده",
     "INSTALL_LABEL": {
       "INSTALLED": "نصب‌شده",
-      "INSTALL": "نصب"
+      "INSTALL": "نصب",
+      "SUBSCRIBE": "اشتراک و نصب"
     },
     "VIDEO": {
       "DOWNLOAD": "دانلود",
       "DURATION": "مدت‌زمان",
       "SIZE": "اندازه",
-      "ERROR": {}
+      "ERROR": {
+        "REQUIRED": "عنوان الزامی است.",
+        "AT_LEAST_3": "عنوان باید دست‌کم ۳ نویسه داشته باشد.",
+        "AT_MOST_255": "طول عنوان نمی‌تواند بیشتر از ۲۵۵ نویسه باشد.",
+        "AT_MOST_1000": "طول توضیحات نمی‌تواند بیشتر از ۱۰۰۰ نویسه باشد.",
+        "SHARE_CANCELED": "اشتراک‌گذاری لغو شد",
+        "INVALID_SHARE_DATA": "اطلاعات اشتراک‌گذاری معتبر نیست",
+        "SHARE_NOT_ALLOWED": "اشتراک‌گذاری مجاز نیست",
+        "UNEXPECTED_SHARING_ERROR": "خطای پیش‌بینی‌نشده در اشتراک‌گذاری"
+      },
+      "SINGLE": "ویدئو",
+      "PLURAL": "ویدئوها",
+      "NOT_FOUND": "ویدئو یافت نشد",
+      "NO_VIDEO": "ویدئویی وجود ندارد",
+      "DOWNLOADS": "دریافت‌ها",
+      "NO_VIDEO_DOWNLOAD": "فایلی برای دریافت ویدئو وجود ندارد",
+      "LOADING_VIDEOS": "در حال بارگذاری ویدئوها...",
+      "EDIT_METADATA": "ویرایش فراداده ویدئو",
+      "STARTING_DOWNLOAD_FOR": "شروع دریافت: {{ url }}",
+      "DOWNLOAD_FAILED_FOR": "دریافت ناموفق بود: {{ url }}؛ دوباره تلاش کنید",
+      "DOWNLOAD_COMPLETED_FOR": "دریافت تکمیل شد: {{ url }}",
+      "SHARED_SUCCESSFULLY": "ویدئو با موفقیت به اشتراک گذاشته شد",
+      "COPIED_SUCCESSFULLY": "ویدئو با موفقیت کپی شد",
+      "CORE_INFO": "اطلاعات اصلی",
+      "RECORDED": "ضبط‌شده",
+      "VIEW_FULL": "مشاهده ویدئوی کامل",
+      "TECHNICAL_DETAILS": "جزئیات فنی",
+      "RESOLUTION": "وضوح تصویر",
+      "CODEC": "کُدک",
+      "FRAME_RATE": "نرخ فریم",
+      "UPLOADED_BY": "بارگذاری‌شده توسط",
+      "NO_VIDEO_AVAILABLE": "ویدئویی در دسترس نیست",
+      "RETRIED": "تلاش مجدد برای ویدئو انجام شد",
+      "REMOVED_FROM_QUEUE": "ویدئو از صف حذف شد",
+      "ADDED_TO_QUEUE": "ویدئو به صف اضافه شد",
+      "DELETE_SUCCESSFULLY": "ویدئو با موفقیت حذف شد",
+      "UPDATE_SUCCESSFULLY": "ویدئو با موفقیت به‌روزرسانی شد"
     },
     "FORM": {
       "CATEGORY": "دسته‌بندی",
@@ -7827,20 +7884,40 @@
       "STATUSES": {
         "ACTIVE": "فعال",
         "INACTIVE": "غیرفعال",
-        "ARCHIVED": "بایگانی‌شده"
+        "ARCHIVED": "بایگانی‌شده",
+        "DEPRECATED": "منسوخ‌شده"
       },
       "DESCRIPTION": "توضیحات",
       "SOURCE": "منبع",
       "CDN": {
-        "URL": "نشانی CDN"
+        "URL": "نشانی CDN",
+        "TITLE": "پیکربندی CDN",
+        "DESCRIPTION": "اطلاعات CDN را برای توزیع افزونه وارد کنید",
+        "INTEGRITY": "یکپارچگی",
+        "CROSS_ORIGIN": "مبدأ متقابل",
+        "SECURITY": "تنظیمات امنیتی",
+        "SECURITY_INFO": "این تنظیمات امنیتی به حفظ یکپارچگی افزونه کمک می‌کنند"
       },
       "FILE_UPLOAD": {
-        "BROWSE": "مرور"
+        "BROWSE": "مرور",
+        "DRAG_DROP": "فایل خود را اینجا بکشید و رها کنید",
+        "REMOVE": "حذف فایل",
+        "RESTRICTIONS": "فقط فایل‌های ZIP مجاز هستند",
+        "FILE": "فایل"
       },
       "METADATA": {
         "AUTHOR": "نویسنده",
         "REPOSITORY": "مخزن کد",
-        "LICENSE": "مجوز"
+        "LICENSE": "مجوز",
+        "TITLE": "فراداده",
+        "DESCRIPTION": "اطلاعات تکمیلی درباره افزونه",
+        "AUTHOR_PLACEHOLDER": "نام نویسنده را وارد کنید",
+        "LICENSE_PLACEHOLDER": "مجوز را وارد کنید",
+        "HOMEPAGE": "صفحه اصلی",
+        "HOMEPAGE_PLACEHOLDER": "نشانی صفحه اصلی را وارد کنید",
+        "REPOSITORY_PLACEHOLDER": "نشانی مخزن را وارد کنید",
+        "URLS_SECTION": "نشانی‌ها",
+        "OPTIONAL_INFO": "همه فیلدهای فراداده اختیاری هستند، اما برای یافتن بهتر افزونه توصیه می‌شوند"
       },
       "SUBSCRIPTION_PLANS_CREATOR": {
         "PRICE": "قیمت",
@@ -7850,22 +7927,104 @@
         "FEATURES": "قابلیت‌ها"
       },
       "TITLE": "بارگذاری افزونه",
-      "VALIDATION": {},
+      "VALIDATION": {
+        "NAME_REQUIRED": "نام افزونه الزامی است",
+        "NAME_TOO_LONG": "نام افزونه بیش از حد طولانی است",
+        "VERSION_REQUIRED": "نسخه الزامی است",
+        "VERSION_FORMAT": "قالب نسخه معتبر نیست",
+        "DESCRIPTION_TOO_LONG": "توضیحات بیش از حد طولانی است",
+        "URL_REQUIRED": "نشانی URL الزامی است",
+        "INVALID_URL": "قالب نشانی URL معتبر نیست",
+        "PACKAGE_NAME_REQUIRED": "نام بسته الزامی است",
+        "INVALID_PACKAGE_NAME": "قالب نام بسته معتبر نیست",
+        "INVALID_SCOPE": "قالب محدوده معتبر نیست",
+        "AUTHOR_TOO_LONG": "نام نویسنده بیش از حد طولانی است",
+        "LICENSE_TOO_LONG": "فیلد مجوز بیش از حد طولانی است",
+        "CHANGELOG_TOO_SHORT": "فهرست تغییرات بیش از حد کوتاه است",
+        "CHANGELOG_REQUIRED": "فهرست تغییرات الزامی است",
+        "FAILED": "پیش از ارسال، همه خطاهای اعتبارسنجی را برطرف کنید",
+        "SUBSCRIPTION_PLANS_INVALID": "معتبر بودن همه طرح‌های اشتراک را بررسی کنید",
+        "REQUIRED": "الزامی",
+        "INVALID_SOURCE": "پیکربندی منبع معتبر نیست",
+        "RELEASE_DATE_REQUIRED": "تاریخ انتشار الزامی است",
+        "FUTURE_DATE": "تاریخ انتشار نمی‌تواند در آینده باشد"
+      },
       "TYPES": {
-        "WEB": "وب"
+        "WEB": "وب",
+        "DESKTOP": "دسکتاپ",
+        "MOBILE": "موبایل"
       },
       "VERSION": "نسخه",
-      "SOURCE_TYPES": {},
-      "NPM": {},
-      "GAUZY": {},
+      "SOURCE_TYPES": {
+        "CDN": "CDN",
+        "NPM": "NPM",
+        "GAUZY": "Gauzy"
+      },
+      "NPM": {
+        "TITLE": "پیکربندی NPM",
+        "DESCRIPTION": "اطلاعات بسته NPM افزونه را پیکربندی کنید",
+        "PACKAGE_NAME": "نام بسته NPM",
+        "REGISTRY": "مخزن NPM",
+        "SCOPE": "محدوده",
+        "AUTH_TOKEN": "توکن احراز هویت",
+        "PRIVATE_PACKAGE": "بسته خصوصی",
+        "PRIVATE_PACKAGE_DESC": "اگر افزونه در مخزن خصوصی NPM میزبانی می‌شود، این گزینه را فعال کنید"
+      },
+      "GAUZY": {
+        "TITLE": "بارگذاری افزونه Gauzy",
+        "DESCRIPTION": "فایل افزونه را مستقیماً در Gauzy بارگذاری کنید",
+        "UPLOAD_INFO_TITLE": "اطلاعات بارگذاری",
+        "UPLOAD_INFO_DESC": "افزونه را به‌صورت فایل ZIP بارگذاری کنید. فایل به‌صورت امن ذخیره و از طریق Gauzy توزیع می‌شود."
+      },
       "CHANGELOG": "گزارش تغییرات",
       "SUBSCRIPTION_PLANS": "طرح‌های اشتراک",
-      "SUBSCRIPTION_PLANS_SUMMARY": "طرح‌های اشتراک"
+      "SUBSCRIPTION_PLANS_SUMMARY": "طرح‌های اشتراک",
+      "BASIC_INFO": "اطلاعات پایه",
+      "BASIC_INFO_TITLE": "جزئیات افزونه",
+      "BASIC_INFO_DESCRIPTION": "اطلاعات ضروری افزونه را وارد کنید",
+      "NAME": "نام افزونه",
+      "NAME_PLACEHOLDER": "نام افزونه را وارد کنید",
+      "STATUS_INFO_TITLE": "اطلاعات وضعیت",
+      "STATUS_INFO_DESCRIPTION": "وضعیت، میزان نمایش و دسترس‌پذیری افزونه در بازارچه را تعیین می‌کند",
+      "VERSION_TITLE": "اطلاعات نسخه",
+      "VERSION_DESCRIPTION": "اطلاعات نسخه و فهرست تغییرات را مشخص کنید",
+      "VERSION_INFO": "از اطلاعات نسخه برای پیگیری به‌روزرسانی‌ها و سازگاری استفاده می‌شود",
+      "PLATFORM_CONFIG": "پیکربندی پلتفرم",
+      "SUBMISSION_ERROR": "هنگام ارسال فرم خطایی رخ داد",
+      "TYPE": "نوع افزونه",
+      "TYPE_PLACEHOLDER": "نوع افزونه",
+      "VERSION_NUMBER": "شماره نسخه",
+      "DESCRIPTION_PLACEHOLDER": "توضیحات افزونه را وارد کنید",
+      "SOURCES": "منابع",
+      "SOURCE_TYPE": "نوع منبع",
+      "OR": "یا",
+      "RELEASE_DATE": "تاریخ انتشار",
+      "CHANGELOG_PLACEHOLDER": "فهرست تغییرات را وارد کنید",
+      "CLICK_TO_SELECT_SOURCE": "برای انتخاب منبع کلیک کنید",
+      "SELECT_SOURCE_TYPE": "نوع منبع را انتخاب کنید",
+      "ADD_SOURCE": "افزودن منبع جدید",
+      "OPERATING_SYSTEM": "سیستم‌عامل",
+      "ARCHITECTURE": "معماری",
+      "ENABLE_SUBSCRIPTIONS": "فعال‌سازی طرح‌های اشتراک برای این افزونه",
+      "SUBSCRIPTION_DESCRIPTION": "برای کسب درآمد از افزونه، طرح‌های اشتراک ایجاد کنید. کاربران می‌توانند بر اساس نیاز خود از میان سطوح قیمت‌گذاری مختلف انتخاب کنند.",
+      "FREE_PLUGIN_MESSAGE": "این افزونه برای همه کاربران رایگان خواهد بود.",
+      "FREE_PLUGIN_REVIEW_MESSAGE": "این افزونه برای همه کاربران رایگان خواهد بود.",
+      "REVIEW": "بازبینی و ارسال",
+      "REVIEW_TITLE": "پیش از ارسال، اطلاعات افزونه را بازبینی کنید",
+      "PLUGIN_INFORMATION": "اطلاعات افزونه",
+      "VERSION_INFORMATION": "اطلاعات نسخه"
     },
     "DETAILS": {
       "INSTALLED": "نصب‌شده",
       "OVERVIEW": "نمای کلی",
-      "SETTINGS": "تنظیمات"
+      "SETTINGS": "تنظیمات",
+      "USAGE_STATS": "آمار استفاده",
+      "DOWNLOAD_COUNT": "تعداد دریافت",
+      "LAST_DOWNLOADED": "آخرین دریافت",
+      "UPLOADED_BY": "بارگذاری‌شده توسط",
+      "UPLOADED_AT": "زمان بارگذاری",
+      "SECURITY_INFO": "اطلاعات امنیتی",
+      "SECURITY_DESCRIPTION": "یکپارچگی و اصالت این افزونه را بررسی کنید"
     },
     "LAYOUT": {
       "MARKETPLACE": "بازارچه",
@@ -7939,7 +8098,14 @@
     "FREE": "رایگان",
     "INSTALLING": "در حال نصب...",
     "LICENSE": "مجوز",
-    "UPLOAD_SELECTION": {},
+    "UPLOAD_SELECTION": {
+      "TITLE": "انتخاب روش بارگذاری",
+      "DESCRIPTION": "مایلید چگونه ادامه دهید؟",
+      "INSTALL_LOCAL": "نصب افزونه به‌صورت محلی",
+      "INSTALL_LOCAL_DESC": "نصب مستقیم افزونه روی دستگاه برای استفاده شخصی",
+      "PUBLISH_MARKETPLACE": "انتشار در بازارچه",
+      "PUBLISH_MARKETPLACE_DESC": "اشتراک‌گذاری افزونه با جامعه کاربران در بازارچه"
+    },
     "BUILTIN": {},
     "MARKETPLACE": {
       "SUBSCRIPTION_PLANS": {
@@ -7981,7 +8147,17 @@
       }
     },
     "VALIDATION": {},
-    "ERRORS": {}
+    "ERRORS": {},
+    "BY": "توسط",
+    "DOWNLOADS": "دریافت‌ها",
+    "NO_DESCRIPTION": "توضیحی در دسترس نیست",
+    "INSTALL_IN_DESKTOP": "نصب در {{ appName }}",
+    "INSTALL_IN_DESKTOP_TOOLTIP": "نصب این افزونه در برنامه دسکتاپ دلخواه شما",
+    "SUBSCRIPTION_REQUIRED": "نیازمند اشتراک",
+    "UNINSTALLING": "در حال حذف نصب...",
+    "TRIAL": "آزمایشی",
+    "RELEASED": "منتشرشده",
+    "MORE_TAGS": "+{{ count }} مورد دیگر"
   },
   "OAUTH_CLIENTS": {
     "STATUS": {
