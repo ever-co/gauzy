@@ -241,6 +241,36 @@ describe('ReservedKeyValidationPipe', () => {
 		expect(settled.refusal?.details).toEqual({ key: 'toString', path: 'lines[1].toString', location: 'body' });
 	});
 
+	it.each([
+		['prototype', {}],
+		['constructor', {}],
+		['__proto__', {}],
+		['prototype', { transform: true, whitelist: true }],
+		['constructor', { transform: true, whitelist: true }],
+		['__proto__', { transform: true, whitelist: true }]
+	])(
+		'hands on a clean value the route reads by the name %s, with %j, as the framework pipe does',
+		async (name, options) => {
+			const target = TARGETS[0];
+			const sent = '{ "name": "Acme" }';
+
+			const expected = await runAsFramework(new ValidationPipe(options), JSON.parse(sent), target, name);
+			const settled = await settle(new ReservedKeyValidationPipe(options), JSON.parse(sent), target, name);
+
+			expect(settled.refusal).toBeUndefined();
+			expect(settled.handedOn).toEqual(expected);
+		}
+	);
+
+	it('names a reserved key at the top of a value the route reads by name, under that name', async () => {
+		const target = TARGETS[0];
+		const payload = JSON.parse('{ "name": "Acme", "prototype": 1 }');
+
+		const settled = await settle(new ReservedKeyValidationPipe({ transform: true }), payload, target, 'payload');
+
+		expect(settled.refusal?.details).toEqual({ key: 'prototype', path: 'payload.prototype', location: 'body' });
+	});
+
 	it('names a GraphQL argument by its name, in the body', async () => {
 		const target = TARGETS[2];
 		const input = JSON.parse('{ "metadata": { "hasOwnProperty": true } }');

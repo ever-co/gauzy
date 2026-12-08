@@ -113,11 +113,11 @@ function readValue(entry: BodyValue, pending: BodyValue[], isWantedKey: Reserved
  * reads anything beside it.
  */
 function walkUntil(
-	body: object,
+	root: BodyValue,
 	isWanted: (read: ReadValue) => boolean,
 	isWantedKey: ReservedKeyFilter
 ): ReadValue | null {
-	const pending: BodyValue[] = [{ value: body, depth: 0, segment: '' }];
+	const pending: BodyValue[] = [root];
 	for (let entry = pending.pop(); entry; entry = pending.pop()) {
 		const read = readValue(entry, pending, isWantedKey);
 		if (isWanted(read)) {
@@ -131,10 +131,19 @@ function holdsReservedKey(read: ReadValue): boolean {
 	return read.reservedKey !== undefined;
 }
 
-/** The depth of the first key a refusal spells out (depth 0 is the body itself, which no key leads to). */
-function firstShownDepth(holder: BodyValue): number {
+/** Depth 0 is the body itself, which no key leads to, unless the route reads the body by a name. */
+function shallowestKeyDepth(root: BodyValue): number {
+	if (root.segment === '') {
+		return 1;
+	}
+	return 0;
+}
+
+/** The depth of the first key a refusal spells out. */
+function firstShownDepth(root: BodyValue, holder: BodyValue): number {
 	const firstWanted = holder.depth + 2 - PATH_SEGMENTS_SHOWN;
-	return Math.max(1, firstWanted);
+	const shallowest = shallowestKeyDepth(root);
+	return Math.max(shallowest, firstWanted);
 }
 
 /**
@@ -143,7 +152,7 @@ function firstShownDepth(holder: BodyValue): number {
  * the holder, when the holder is reached, is its own ancestor. Levels below the holder's, which a deeper branch beside
  * it reaches, are never on its path and are not kept.
  */
-function segmentsTo(body: object, holder: BodyValue, firstShown: number): Array<string | number> {
+function segmentsTo(root: BodyValue, holder: BodyValue, firstShown: number): Array<string | number> {
 	const segments: Array<string | number> = [];
 	const isHolder = ({ entry }: ReadValue): boolean => {
 		const isShownLevel = entry.depth >= firstShown && entry.depth <= holder.depth;
@@ -152,7 +161,7 @@ function segmentsTo(body: object, holder: BodyValue, firstShown: number): Array<
 		}
 		return entry.value === holder.value;
 	};
-	walkUntil(body, isHolder, isNoKey);
+	walkUntil(root, isHolder, isNoKey);
 	return segments;
 }
 
@@ -177,12 +186,12 @@ function shownPath(path: string): string {
 }
 
 /** The path of the reserved key the holder holds, with its last keys only, behind an ellipsis when it is deeper. */
-function pathOf(body: object, holder: BodyValue, key: string): string {
-	const firstShown = firstShownDepth(holder);
-	const segments = segmentsTo(body, holder, firstShown);
+function pathOf(root: BodyValue, holder: BodyValue, key: string): string {
+	const firstShown = firstShownDepth(root, holder);
+	const segments = segmentsTo(root, holder, firstShown);
 	segments.push(key);
 	let start = '';
-	if (firstShown > 1) {
+	if (firstShown > shallowestKeyDepth(root)) {
 		start = ELIDED_PATH_START;
 	}
 	const path = segments.reduce<string>(appendSegment, start);
@@ -196,20 +205,24 @@ function pathOf(body: object, holder: BodyValue, key: string): string {
  *
  * @param body The parsed body (`JSON.parse` keeps a `__proto__` key as a key of its own, so it is found too).
  * @param isWantedKey The reserved keys to look for, all six unless it says otherwise.
+ * @param name The name the route reads the body by (`@Body('lines')`), which the path then starts with. The name is
+ * never read as a key of the body. An empty name, with which the framework reads the whole request body, is no name.
  * @returns The key and its path, or `null` when the body holds none.
  */
 export function findReservedDataKey(
 	body: unknown,
-	isWantedKey: ReservedKeyFilter = isReservedDataKey
+	isWantedKey: ReservedKeyFilter = isReservedDataKey,
+	name = ''
 ): ReservedDataKey | null {
 	if (!isObjectOrList(body)) {
 		return null;
 	}
-	const found = walkUntil(body, holdsReservedKey, isWantedKey);
+	const root: BodyValue = { value: body, depth: 0, segment: name };
+	const found = walkUntil(root, holdsReservedKey, isWantedKey);
 	if (!found?.reservedKey) {
 		return null;
 	}
-	const path = pathOf(body, found.entry, found.reservedKey);
+	const path = pathOf(root, found.entry, found.reservedKey);
 	return { key: found.reservedKey, path };
 }
 

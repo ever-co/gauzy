@@ -24,14 +24,6 @@ function isDeletedBeforeValidation(key: string, holder: Readonly<Record<string, 
 	return isConstructor && Boolean(holder[key]);
 }
 
-/** The value under the name the route reads it by, so a refusal's path starts where the request put the value. */
-function underParameterName(value: unknown, name: string | undefined): unknown {
-	if (name === undefined) {
-		return value;
-	}
-	return { [name]: value };
-}
-
 /**
  * The framework's validation pipe, which refuses with a 400 a key named `toString`, `valueOf`, `hasOwnProperty`,
  * `constructor`, `prototype` or `__proto__` that it would otherwise drop without a word. Every key it keeps is kept as
@@ -54,8 +46,7 @@ export class ReservedKeyValidationPipe extends ValidationPipe {
 		if (!this.validatesAgainstClass(metadata)) {
 			return;
 		}
-		const reached = underParameterName(value, metadata.data);
-		const found = findReservedDataKey(reached, this.droppedKeys());
+		const found = findReservedDataKey(value, this.droppedKeys(), metadata.data);
 		if (found) {
 			throw reservedKeyRefusal(found, metadata.type);
 		}

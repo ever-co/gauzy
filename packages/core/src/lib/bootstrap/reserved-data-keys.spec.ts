@@ -2,6 +2,7 @@ import {
 	findReservedDataKey,
 	findReservedFormKey,
 	findReservedQueryKey,
+	isReservedDataKey,
 	RESERVED_DATA_KEYS
 } from './reserved-data-keys';
 
@@ -109,6 +110,39 @@ describe('findReservedDataKey', () => {
 
 		expect(findReservedDataKey(twenty)?.path).toBe(`a${'.a'.repeat(18)}.toString`);
 		expect(findReservedDataKey(twentyOne)?.path).toBe(`...a${'.a'.repeat(18)}.toString`);
+	});
+
+	it('never reads the name the route reads the body by as a key of the body', () => {
+		const body = JSON.parse('{ "name": "Acme" }');
+
+		expect(findReservedDataKey(body, isReservedDataKey, 'prototype')).toBeNull();
+		expect(findReservedDataKey(body, isReservedDataKey, 'constructor')).toBeNull();
+		expect(findReservedDataKey(body, isReservedDataKey, '__proto__')).toBeNull();
+	});
+
+	it('starts the path with the name the route reads the body by', () => {
+		const payload = JSON.parse('{ "prototype": 1 }');
+		const lines = JSON.parse('[{ "sku": "A-1" }, { "toString": "x" }]');
+
+		expect(findReservedDataKey(payload, isReservedDataKey, 'payload')).toEqual({
+			key: 'prototype',
+			path: 'payload.prototype'
+		});
+		expect(findReservedDataKey(lines, isReservedDataKey, 'lines')).toEqual({
+			key: 'toString',
+			path: 'lines[1].toString'
+		});
+		expect(findReservedDataKey(lines, isReservedDataKey, '')).toEqual({ key: 'toString', path: '[1].toString' });
+	});
+
+	it('counts the name the route reads the body by as the first of the 20 keys spelled out', () => {
+		const nineteen = JSON.parse(`${'{ "a": '.repeat(18)}{ "toString": 1 }${' }'.repeat(18)}`);
+		const twenty = JSON.parse(`${'{ "a": '.repeat(19)}{ "toString": 1 }${' }'.repeat(19)}`);
+
+		expect(findReservedDataKey(nineteen, isReservedDataKey, 'payload')?.path).toBe(
+			`payload${'.a'.repeat(18)}.toString`
+		);
+		expect(findReservedDataKey(twenty, isReservedDataKey, 'payload')?.path).toBe(`...a${'.a'.repeat(18)}.toString`);
 	});
 
 	it('names the key by its own path when a deeper branch beside it is read first', () => {
