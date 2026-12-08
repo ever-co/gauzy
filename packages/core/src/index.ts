@@ -96,6 +96,7 @@ export {
 	createIndexIfMissing,
 	databaseScopedMysqlLockName,
 	dropTableIfExists,
+	grantDefaultRolePermissions,
 	grantRolePermissions,
 	hasColumn,
 	hasConstraint,

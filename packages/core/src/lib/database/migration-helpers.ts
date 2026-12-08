@@ -540,6 +540,28 @@ export async function grantRolePermissions(queryRunner: QueryRunner, grants: Rol
 	await insertGrants(queryRunner, dialect, missing);
 }
 
+/**
+ * The grant step of a plugin's permissions: gives the roles of every existing tenant what the contributions'
+ * `defaultFor` gives a tenant provisioned from now on ({@link roleGrantsOf}), through {@link grantRolePermissions}.
+ * The grants are read from the contributions when the step runs, so they cannot drift from the catalogue.
+ *
+ * Two processes starting together run it one after the other: under the set's advisory lock on PostgreSQL, under the
+ * database's named lock on MySQL.
+ *
+ * @param queryRunner The migration's query runner.
+ * @param lockKey The lock of the plugin's migration set, for example `gauzy-tax:migrations`.
+ * @param contributions The permission contributions of the plugin.
+ */
+export async function grantDefaultRolePermissions(
+	queryRunner: QueryRunner,
+	lockKey: string,
+	contributions: readonly PluginPermissionContribution[]
+): Promise<void> {
+	const grants = roleGrantsOf(contributions);
+	await lockMigrations(queryRunner, lockKey);
+	await withDatabaseScopedMysqlLock(queryRunner, lockKey, () => grantRolePermissions(queryRunner, grants));
+}
+
 function grantKey(roleId: string, permission: string): string {
 	return `${roleId}|${permission}`;
 }
