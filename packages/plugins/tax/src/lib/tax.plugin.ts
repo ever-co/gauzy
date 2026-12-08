@@ -6,7 +6,8 @@ import {
 	CreateTaxRatePartTable1791000000145,
 	CreateTaxRegimeTables1791000000146,
 	CreateTaxTables1791000000140,
-	EnableTaxFeatureForTenantsWithTaxData1791000078100
+	EnableTaxFeatureForTenantsWithTaxData1791000078100,
+	SeedTaxRolePermissions1791000078115
 } from './database/migrations';
 import { resolvers } from './graphql/resolvers';
 import { schemaExtensions } from './graphql/schema-extensions';
@@ -45,7 +46,8 @@ import { TAX_SETTINGS } from './tax.settings';
 	 * The migrations of the set, in run order: the tables first, then the parts and the columns the
 	 * revision adds to them, then the regimes, then the foreign keys whose targets the set creates, then the
 	 * data step that keeps the tax routes open, once they check the flag, for every tenant holding tax data and
-	 * every live tenant without a toggle, and last the tax engine's columns.
+	 * every live tenant without a toggle, then the tax engine's columns, and last the grant step that gives the roles
+	 * of every existing tenant the tax permissions a new tenant's roles get.
 	 */
 	migrations: [
 		CreateTaxTables1791000000140,
@@ -53,7 +55,8 @@ import { TAX_SETTINGS } from './tax.settings';
 		CreateTaxRegimeTables1791000000146,
 		AddTaxCategoryForeignKeys1791000000150,
 		EnableTaxFeatureForTenantsWithTaxData1791000078100,
-		AddTaxEngineColumns1791000078110
+		AddTaxEngineColumns1791000078110,
+		SeedTaxRolePermissions1791000078115
 	],
 	/**
 	 * The permissions the package contributes to the platform role model.
