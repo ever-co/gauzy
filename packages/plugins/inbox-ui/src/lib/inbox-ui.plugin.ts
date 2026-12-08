@@ -28,6 +28,7 @@ import { InboxAvailabilityService } from './services/inbox-availability.service'
 import { InboxEmailAvailabilityService } from './services/inbox-email-availability.service';
 import { InboxWebPushService } from './services/inbox-web-push.service';
 import en from '../i18n/en.json';
+import fa from '../i18n/fa.json';
 
 /** The page and "My mailbox" (standalone, each loaded on first visit). */
 export const INBOX_CHILD_ROUTES: Routes = [
@@ -244,7 +245,7 @@ const declarative = defineDeclarativePlugin('inbox', {
 	routes: [INBOX_PAGE_ROUTE, INBOX_NOTIFICATION_SETTINGS_ROUTE, INBOX_PROVIDERS_SETTINGS_ROUTE, INBOX_MAILBOXES_SETTINGS_ROUTE],
 	permissionKeys: [PermissionsEnum.INBOX_VIEW],
 	translationNamespace: 'INBOX',
-	translations: { en }
+	translations: { en, fa }
 });
 
 /**
