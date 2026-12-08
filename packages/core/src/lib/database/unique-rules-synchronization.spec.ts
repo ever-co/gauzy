@@ -4,10 +4,12 @@ import 'reflect-metadata';
 import { DataSource, MigrationInterface, QueryRunner, Table, getMetadataArgsStorage } from 'typeorm';
 import { CreateSequenceTable1791000000000 } from './migrations/1791000000000-CreateSequenceTable';
 import { CreateIdempotencyKeyTable1791000000010 } from './migrations/1791000000010-CreateIdempotencyKeyTable';
+import { CreateChannelAndRegionTables1791000000085 } from './migrations/1791000000085-CreateChannelAndRegionTables';
 import { CreateMeasurementTables1791000000155 } from './migrations/1791000000155-CreateMeasurementTables';
 import { CreatePaymentTermTables1791000000160 } from './migrations/1791000000160-CreatePaymentTermTables';
 import { CreateAddressRoleTable1791000000165 } from './migrations/1791000000165-CreateAddressRoleTable';
 import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/1791000000557-ScopeIdempotencyKeyByTenant';
+import { MigrationLockingDataSource } from './migration-run-lock';
 
 /**
  * The unique rules the migrations create, as schema synchronization (`DB_SYNCHRONIZE`) meets them. Synchronization
@@ -20,6 +22,9 @@ import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/179100000
  *   its folded part, so it is left to its migration, and the others are synchronized;
  * - on SQLite only the rules without a folded part are declared: synchronization would rebuild a folded one on its
  *   plain columns, and fails to copy a table that keeps one, writing its folded part as a column named "null";
+ * - the channel and region tables declare their folded rules on the plain columns and synchronize them, so a new
+ *   database gets them on PostgreSQL and SQLite: the data source leaves to its migration a rule a PostgreSQL database
+ *   holds on an expression, and SQLite rebuilds it on the plain columns;
  * - on MySQL, which has no partial index, the migrations hold each rule on generated key columns: the entity maps the
  *   key columns and declares the rule on them, so synchronization keeps both.
  *
@@ -39,33 +44,72 @@ interface MigratedTable {
 	entity: () => EntityClass;
 	/** The migrations that create the table and its unique rules, in the order they run. */
 	migrations: MigrationInterface[];
+	/** Whether the entity declares its folded rules on the plain columns, synchronized on every database. */
+	synchronizesFoldedRules: boolean;
 }
+
+const CHANNEL_AND_REGION_TABLES = [new CreateChannelAndRegionTables1791000000085()];
 
 const TABLES: MigratedTable[] = [
 	{
 		table: 'sequence',
 		entity: () => require('../sequence/sequence.entity').Sequence,
-		migrations: [new CreateSequenceTable1791000000000()]
+		migrations: [new CreateSequenceTable1791000000000()],
+		synchronizesFoldedRules: false
 	},
 	{
 		table: 'unit',
 		entity: () => require('../measurement/unit.entity').Unit,
-		migrations: [new CreateMeasurementTables1791000000155()]
+		migrations: [new CreateMeasurementTables1791000000155()],
+		synchronizesFoldedRules: false
 	},
 	{
 		table: 'payment_term',
 		entity: () => require('../payment-term/payment-term.entity').PaymentTerm,
-		migrations: [new CreatePaymentTermTables1791000000160()]
+		migrations: [new CreatePaymentTermTables1791000000160()],
+		synchronizesFoldedRules: false
 	},
 	{
 		table: 'address_role',
 		entity: () => require('../address-role/address-role.entity').AddressRole,
-		migrations: [new CreateAddressRoleTable1791000000165()]
+		migrations: [new CreateAddressRoleTable1791000000165()],
+		synchronizesFoldedRules: false
 	},
 	{
 		table: 'idempotency_key',
 		entity: () => require('../idempotency/idempotency-key.entity').IdempotencyKey,
-		migrations: [new CreateIdempotencyKeyTable1791000000010(), new ScopeIdempotencyKeyByTenant1791000000557()]
+		migrations: [new CreateIdempotencyKeyTable1791000000010(), new ScopeIdempotencyKeyByTenant1791000000557()],
+		synchronizesFoldedRules: false
+	},
+	{
+		table: 'channel',
+		entity: () => require('../channel/channel.entity').Channel,
+		migrations: CHANNEL_AND_REGION_TABLES,
+		synchronizesFoldedRules: true
+	},
+	{
+		table: 'region',
+		entity: () => require('../region/region.entity').Region,
+		migrations: CHANNEL_AND_REGION_TABLES,
+		synchronizesFoldedRules: true
+	},
+	{
+		table: 'channel_domain',
+		entity: () => require('../channel-domain/channel-domain.entity').ChannelDomain,
+		migrations: CHANNEL_AND_REGION_TABLES,
+		synchronizesFoldedRules: true
+	},
+	{
+		table: 'channel_region',
+		entity: () => require('../channel-region/channel-region.entity').ChannelRegion,
+		migrations: CHANNEL_AND_REGION_TABLES,
+		synchronizesFoldedRules: true
+	},
+	{
+		table: 'region_country',
+		entity: () => require('../region-country/region-country.entity').RegionCountry,
+		migrations: CHANNEL_AND_REGION_TABLES,
+		synchronizesFoldedRules: true
 	}
 ];
 
@@ -314,6 +358,17 @@ function keyPartsByName(indexes: Map<string, MigratedUniqueIndex>): [string, str
 	return sortedNames(indexes).map((name) => [name, indexes.get(name)?.keyParts ?? []]);
 }
 
+/** The indexes among `indexes` synchronization keeps on SQLite: every one for a table that synchronizes its folded rules. */
+function synchronizedOnSqlite(
+	table: MigratedTable,
+	indexes: Map<string, MigratedUniqueIndex>
+): Map<string, MigratedUniqueIndex> {
+	if (table.synchronizesFoldedRules) {
+		return indexes;
+	}
+	return withoutFoldedParts(indexes);
+}
+
 /** The indexes among `indexes` without a folded key part. */
 function withoutFoldedParts(indexes: Map<string, MigratedUniqueIndex>): Map<string, MigratedUniqueIndex> {
 	const plain = [...indexes].filter(([, index]) => !isFolded(index.keyParts));
@@ -507,7 +562,7 @@ describe('the unique rules the migrations create, under schema synchronization',
 	});
 
 	describe.each(TABLES)('$table', (table) => {
-		it('declares on PostgreSQL and MySQL every unique rule the migrations create, and on SQLite those without a folded part', async () => {
+		it('declares on PostgreSQL and MySQL every unique rule the migrations create, and on SQLite those it synchronizes', async () => {
 			const onPostgres = await migratedUniqueIndexesOn('postgres', table);
 			const onSqlite = await migratedUniqueIndexesOn('better-sqlite3', table);
 			const onMysql = await migratedUniqueIndexesOn('mysql', table);
@@ -521,7 +576,7 @@ describe('the unique rules the migrations create, under schema synchronization',
 				mysql: declaredOnMysql.map((index) => index.name)
 			}).toEqual({
 				postgres: sortedNames(onPostgres),
-				sqlite: sortedNames(withoutFoldedParts(onSqlite)),
+				sqlite: sortedNames(synchronizedOnSqlite(table, onSqlite)),
 				mysql: sortedNames(onMysql)
 			});
 		});
@@ -555,16 +610,17 @@ describe('the unique rules the migrations create, under schema synchronization',
 			}
 		});
 
-		it('leaves each folded rule to its migration on PostgreSQL, which reads it back without its folded part', async () => {
+		it('leaves each folded rule to its migration on PostgreSQL, unless the table synchronizes it', async () => {
 			const migrated = migratedUniqueIndexes(await recordedStatements('postgres', table.migrations), table.table);
 
 			for (const index of declaredUniqueIndexes(await entityOn('postgres', table))) {
 				const folded = isFolded(migrated.get(String(index.name))?.keyParts ?? []);
+				const leftToMigration = folded && !table.synchronizesFoldedRules;
 				const synchronized = index.synchronize !== false;
 				expect({ name: index.name, folded, synchronized }).toEqual({
 					name: index.name,
 					folded,
-					synchronized: !folded
+					synchronized: !leftToMigration
 				});
 			}
 		});
@@ -646,14 +702,16 @@ describe('the unique rules the migrations create, under schema synchronization',
 		});
 
 		it(
-			'keeps, once the migrations built the rules, each one without a folded part as its migration wrote it',
+			'keeps, once the migrations built the rules, each one without a folded part as its migration wrote it, and rebuilds a folded one it declares',
 			async () => {
 				const migratedHeld = new Map<string, HeldUniqueIndex[]>();
+				const plainRules = new Map<string, string[]>();
 				for (const table of TABLES) {
 					const migrated = await migratedUniqueIndexesOn('better-sqlite3', table);
 					await installMigratedIndexes(query, await sqliteUniqueIndexes(query, table.table), migrated);
 					const plain = sortedNames(withoutFoldedParts(migrated));
 					const held = await sqliteUniqueIndexes(query, table.table);
+					plainRules.set(table.table, plain);
 					migratedHeld.set(
 						table.table,
 						held.filter((index) => plain.includes(index.name))
@@ -663,10 +721,17 @@ describe('the unique rules the migrations create, under schema synchronization',
 				await dataSource.synchronize();
 
 				for (const table of TABLES) {
+					const plain = plainRules.get(table.table) ?? [];
 					const held = await sqliteUniqueIndexes(query, table.table);
-					expect({ table: table.table, held }).toEqual({
+					const declared = synchronizedRules(await entityOn('better-sqlite3', table));
+					expect({
 						table: table.table,
-						held: migratedHeld.get(table.table)
+						kept: held.filter((index) => plain.includes(index.name)),
+						rebuilt: held.filter((index) => !plain.includes(index.name)).map(ruleOf)
+					}).toEqual({
+						table: table.table,
+						kept: migratedHeld.get(table.table),
+						rebuilt: declared.filter((rule) => !plain.includes(rule.name))
 					});
 				}
 			},
@@ -682,7 +747,7 @@ describe('the unique rules the migrations create, under schema synchronization',
 
 		beforeAll(async () => {
 			dataSource = await withModulesOn('postgres', async (entities) => {
-				const source = new DataSource({
+				const source = new MigrationLockingDataSource({
 					type: 'postgres',
 					url: postgresUrl,
 					entities,

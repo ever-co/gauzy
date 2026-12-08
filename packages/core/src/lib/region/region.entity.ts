@@ -11,10 +11,15 @@ import {
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	JsonColumn,
+	LIVE_DEFAULT_KEY,
+	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
-	MultiORMOneToMany
+	MultiORMOneToMany,
+	MultiORMPartialUniqueIndex,
+	ORGANIZATION_KEY
 } from '../core/decorators/entity';
 import { RegionCountry } from '../region-country/region-country.entity';
 import { ChannelRegion } from '../channel-region/channel-region.entity';
@@ -47,14 +52,16 @@ import { MikroOrmRegionRepository } from './repository/mikro-orm-region.reposito
  * must exist whether or not any provider package is installed; null means "every enabled provider", and
  * an explicit empty list means "none", which is why the columns are nullable and not defaulted.
  */
-@ColumnIndex('UQ_region_org_code', ['organizationId', 'code'], {
-	unique: true,
-	where: '"deletedAt" IS NULL'
-})
-@ColumnIndex('UQ_region_default', ['organizationId'], {
-	unique: true,
-	where: '"isDefault" = true AND "deletedAt" IS NULL'
-})
+@MultiORMPartialUniqueIndex('UQ_region_org_code', ['organizationId', 'code'], '"deletedAt" IS NULL', [
+	'organizationKey',
+	'code',
+	'deletedKey'
+])
+@MultiORMPartialUniqueIndex('UQ_region_default', ['organizationId'], '"isDefault" = true AND "deletedAt" IS NULL', [
+	'organizationKey',
+	'isDefaultKey'
+])
+@MigrationKeyColumns(DELETED_KEY, LIVE_DEFAULT_KEY, ORGANIZATION_KEY)
 @ColumnIndex('IDX_region_org_status', ['organizationId', 'status'], {
 	where: '"deletedAt" IS NULL'
 })
@@ -63,8 +70,8 @@ import { MikroOrmRegionRepository } from './repository/mikro-orm-region.reposito
 // prescribes for exactly this case: a stored generated `isDefaultKey` column that is `1` while the row
 // is the live default and `NULL` otherwise, appended to the tuple. Live defaults then collide on the
 // key, every non-default row is distinct because `NULL` values are distinct in a unique index, and a
-// soft-deleted default releases the key. The generated column is declared by no entity and exists on
-// MySQL only; the migration is where it is created.
+// soft-deleted default releases the key. The generated column exists on MySQL only: the migration
+// creates it, and `MigrationKeyColumns` declares it for schema synchronization.
 @MultiORMEntity('region', { mikroOrmRepository: () => MikroOrmRegionRepository })
 export class Region extends TenantOrganizationBaseEntity implements IRegion {
 	/**
