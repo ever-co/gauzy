@@ -9,6 +9,7 @@ import { CreateMeasurementTables1791000000155 } from './migrations/1791000000155
 import { CreatePaymentTermTables1791000000160 } from './migrations/1791000000160-CreatePaymentTermTables';
 import { CreateAddressRoleTable1791000000165 } from './migrations/1791000000165-CreateAddressRoleTable';
 import { ScopeIdempotencyKeyByTenant1791000000557 } from './migrations/1791000000557-ScopeIdempotencyKeyByTenant';
+import { AddTimeLogOneRunningTimerPerEmployee1791000018800 } from './migrations/1791000018800-AddTimeLogOneRunningTimerPerEmployee';
 import { MigrationLockingDataSource } from './migration-run-lock';
 
 /**
@@ -110,6 +111,12 @@ const TABLES: MigratedTable[] = [
 		entity: () => require('../region-country/region-country.entity').RegionCountry,
 		migrations: CHANNEL_AND_REGION_TABLES,
 		synchronizesFoldedRules: true
+	},
+	{
+		table: 'time_log',
+		entity: () => require('../time-tracking/time-log/time-log.entity').TimeLog,
+		migrations: [new AddTimeLogOneRunningTimerPerEmployee1791000018800()],
+		synchronizesFoldedRules: false
 	}
 ];
 
@@ -450,10 +457,14 @@ interface HeldUniqueIndex extends HeldRule {
 
 type RunQuery = (sql: string, parameters?: unknown[]) => Promise<unknown>;
 
-/** A condition compared without identifier quotes, parentheses or repeated spaces, which each database writes its way. */
+/**
+ * A condition compared without identifier quotes, parentheses, type casts or repeated spaces, which each database
+ * writes its way: PostgreSQL reads `"source" <> 'DESKTOP'` back as `(source)::text <> 'DESKTOP'::text`.
+ */
 function comparableCondition(condition: string | undefined | null): string | undefined {
 	const normalized = normalizedCondition(condition ?? undefined);
-	return normalized?.replace(/[()]/g, '');
+	const withoutCasts = normalized?.replace(/::[a-z]+(?: varying)?/g, '');
+	return withoutCasts?.replace(/[()]/g, '');
 }
 
 function ruleOf(index: HeldUniqueIndex): HeldRule {
