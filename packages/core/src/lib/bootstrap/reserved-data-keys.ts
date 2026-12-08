@@ -27,6 +27,12 @@ export interface ReservedDataKey {
 /** Where in the request a reserved key was found. */
 export type ReservedDataKeyLocation = 'body' | 'query';
 
+/**
+ * Whether a key of an object of the body is one to report. The object holding it is read too, since whether some keys
+ * are lost depends on their value.
+ */
+export type ReservedKeyFilter = (key: string, holder: Readonly<Record<string, unknown>>) => boolean;
+
 /** An object or a list of the body: how many keys deep it sits, and the key or position it sits under. */
 interface BodyValue {
 	readonly value: object;
@@ -52,6 +58,11 @@ export function isReservedDataKey(key: string): boolean {
 	return RESERVED_DATA_KEYS.has(key);
 }
 
+/** The second walk looks for an object already found, not for a key. */
+function isNoKey(): boolean {
+	return false;
+}
+
 function isObjectOrList(value: unknown): value is object {
 	return typeof value === 'object' && value !== null;
 }
@@ -66,11 +77,16 @@ function queueItems(list: readonly unknown[], depth: number, pending: BodyValue[
 	list.forEach((item, position) => queueIfObjectOrList(item, depth, position, pending));
 }
 
-/** Queues the values of the object, and answers the first of its keys that is reserved. */
-function queueValues(record: Record<string, unknown>, depth: number, pending: BodyValue[]): string | undefined {
+/** Queues the values of the object, and answers the first of its keys that the filter reports. */
+function queueValues(
+	record: Record<string, unknown>,
+	depth: number,
+	pending: BodyValue[],
+	isWantedKey: ReservedKeyFilter
+): string | undefined {
 	let reservedKey: string | undefined;
 	for (const key of Object.keys(record)) {
-		const isFirstReserved = reservedKey === undefined && isReservedDataKey(key);
+		const isFirstReserved = reservedKey === undefined && isWantedKey(key, record);
 		if (isFirstReserved) {
 			reservedKey = key;
 		}
@@ -80,13 +96,13 @@ function queueValues(record: Record<string, unknown>, depth: number, pending: Bo
 }
 
 /** Queues the objects and lists under the entry, and answers what was read of it. */
-function readValue(entry: BodyValue, pending: BodyValue[]): ReadValue {
+function readValue(entry: BodyValue, pending: BodyValue[], isWantedKey: ReservedKeyFilter): ReadValue {
 	const depth = entry.depth + 1;
 	if (Array.isArray(entry.value)) {
 		queueItems(entry.value, depth, pending);
 		return { entry };
 	}
-	const reservedKey = queueValues(entry.value as Record<string, unknown>, depth, pending);
+	const reservedKey = queueValues(entry.value as Record<string, unknown>, depth, pending, isWantedKey);
 	return { entry, reservedKey };
 }
 
@@ -96,10 +112,14 @@ function readValue(entry: BodyValue, pending: BodyValue[]): ReadValue {
  * output, which is a tree, so it keeps no record of what it has read. It finishes everything under a value before it
  * reads anything beside it.
  */
-function walkUntil(body: object, isWanted: (read: ReadValue) => boolean): ReadValue | null {
+function walkUntil(
+	body: object,
+	isWanted: (read: ReadValue) => boolean,
+	isWantedKey: ReservedKeyFilter
+): ReadValue | null {
 	const pending: BodyValue[] = [{ value: body, depth: 0, segment: '' }];
 	for (let entry = pending.pop(); entry; entry = pending.pop()) {
-		const read = readValue(entry, pending);
+		const read = readValue(entry, pending, isWantedKey);
 		if (isWanted(read)) {
 			return read;
 		}
@@ -132,7 +152,7 @@ function segmentsTo(body: object, holder: BodyValue, firstShown: number): Array<
 		}
 		return entry.value === holder.value;
 	};
-	walkUntil(body, isHolder);
+	walkUntil(body, isHolder, isNoKey);
 	return segments;
 }
 
@@ -175,13 +195,17 @@ function pathOf(body: object, holder: BodyValue, key: string): string {
  * last levels only, so reading a body costs no more memory than the list of what is left to read.
  *
  * @param body The parsed body (`JSON.parse` keeps a `__proto__` key as a key of its own, so it is found too).
+ * @param isWantedKey The reserved keys to look for, all six unless it says otherwise.
  * @returns The key and its path, or `null` when the body holds none.
  */
-export function findReservedDataKey(body: unknown): ReservedDataKey | null {
+export function findReservedDataKey(
+	body: unknown,
+	isWantedKey: ReservedKeyFilter = isReservedDataKey
+): ReservedDataKey | null {
 	if (!isObjectOrList(body)) {
 		return null;
 	}
-	const found = walkUntil(body, holdsReservedKey);
+	const found = walkUntil(body, holdsReservedKey, isWantedKey);
 	if (!found?.reservedKey) {
 		return null;
 	}
@@ -289,14 +313,19 @@ function keysOfParameterName(name: string, depth: number): string[] {
 }
 
 /** The first reserved key the parser would make of the names of these parameters, with the name as its path. */
-function findReservedParameterKey(rawParameters: string, depth: number, charset: string): ReservedDataKey | null {
+function findReservedParameterKey(
+	rawParameters: string,
+	depth: number,
+	charset: string,
+	isWantedKey: (key: string) => boolean
+): ReservedDataKey | null {
 	const plain = withPlainBrackets(rawParameters);
 	const parameters = plain.split('&', PARAMETER_LIMIT);
 	for (const parameter of parameters) {
 		const nameEnd = nameEndOf(parameter);
 		const name = decodeParameterText(parameter.slice(0, nameEnd), charset);
 		const keys = keysOfParameterName(name, depth);
-		const key = keys.find(isReservedDataKey);
+		const key = keys.find(isWantedKey);
 		if (key !== undefined) {
 			return { key, path: shownPath(name) };
 		}
@@ -310,10 +339,14 @@ function findReservedParameterKey(rawParameters: string, depth: number, charset:
  * parser splits them, so a name such as `note]constructor` stays one key and is not refused.
  *
  * @param rawQuery The query string as sent, without its `?`.
+ * @param isWantedKey The reserved keys to look for, all six unless it says otherwise.
  * @returns The key, with the parameter's name as its path (`metadata[toString]`), or `null` when the query holds none.
  */
-export function findReservedQueryKey(rawQuery: string): ReservedDataKey | null {
-	return findReservedParameterKey(rawQuery, QUERY_KEY_DEPTH, UTF8);
+export function findReservedQueryKey(
+	rawQuery: string,
+	isWantedKey: (key: string) => boolean = isReservedDataKey
+): ReservedDataKey | null {
+	return findReservedParameterKey(rawQuery, QUERY_KEY_DEPTH, UTF8, isWantedKey);
 }
 
 /** The text of a form as the form parser reads it: Latin-1 byte for byte, or UTF-8 without a leading byte order mark. */
@@ -335,11 +368,16 @@ function formTextOf(rawForm: Buffer, charset: string): string {
  *
  * @param rawForm The form body as sent (`application/x-www-form-urlencoded`).
  * @param charset The charset the form parser read it with: `utf-8`, its default, or `iso-8859-1`.
+ * @param isWantedKey The reserved keys to look for, all six unless it says otherwise.
  * @returns The key, with the field's name as its path (`metadata[__proto__]`), or `null` when the form holds none.
  */
-export function findReservedFormKey(rawForm: Buffer, charset = UTF8): ReservedDataKey | null {
+export function findReservedFormKey(
+	rawForm: Buffer,
+	charset = UTF8,
+	isWantedKey: (key: string) => boolean = isReservedDataKey
+): ReservedDataKey | null {
 	const text = formTextOf(rawForm, charset);
-	return findReservedParameterKey(text, FORM_KEY_DEPTH, charset);
+	return findReservedParameterKey(text, FORM_KEY_DEPTH, charset, isWantedKey);
 }
 
 export function reservedKeyRefusal(found: ReservedDataKey, location: ReservedDataKeyLocation): ApiException {

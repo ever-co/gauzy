@@ -133,6 +133,25 @@ describe('findReservedDataKey', () => {
 
 		expect(findReservedDataKey({ first: shared, second: shared })).toBeNull();
 	});
+
+	it('looks only for the keys a filter asks for, past a reserved key it leaves out', () => {
+		const body = JSON.parse('{ "notes": { "toString": "x" }, "lines": [{ "prototype": 1 }] }');
+		const isPrototype = (key: string): boolean => key === 'prototype';
+
+		expect(findReservedDataKey(body, isPrototype)).toEqual({ key: 'prototype', path: 'lines[0].prototype' });
+		expect(findReservedDataKey(JSON.parse('{ "notes": { "toString": "x" } }'), isPrototype)).toBeNull();
+	});
+
+	it('hands a filter the object holding the key, so it can read the value', () => {
+		const isConstructorWithValue = (key: string, holder: Readonly<Record<string, unknown>>): boolean =>
+			key === 'constructor' && Boolean(holder[key]);
+
+		expect(findReservedDataKey(JSON.parse('{ "a": { "constructor": 0 } }'), isConstructorWithValue)).toBeNull();
+		expect(findReservedDataKey(JSON.parse('{ "a": { "constructor": "x" } }'), isConstructorWithValue)).toEqual({
+			key: 'constructor',
+			path: 'a.constructor'
+		});
+	});
 });
 
 /**
@@ -201,6 +220,16 @@ describe('findReservedQueryKey', () => {
 		expect(findReservedQueryKey(`constructor=1&${ordinary}`)?.key).toBe('constructor');
 	});
 
+	it('looks only for the keys a filter asks for, past a reserved key it leaves out', () => {
+		const isProto = (key: string): boolean => key === '__proto__';
+
+		expect(findReservedQueryKey('a[toString]=1&b[__proto__][c]=1', isProto)).toEqual({
+			key: '__proto__',
+			path: 'b[__proto__][c]'
+		});
+		expect(findReservedQueryKey('a[toString]=1&constructor=2', isProto)).toBeNull();
+	});
+
 	it('passes an ordinary query, values and dotted names included', () => {
 		const query =
 			'where[organizationId]=4b1d7c1e&relations[0]=tags&order[createdAt]=DESC&search=toString&tags[]=constructor&a.toString=1&bad=%E0%A4%A';
@@ -231,6 +260,16 @@ describe('findReservedFormKey', () => {
 
 		expect(findReservedFormKey(form, 'iso-8859-1')).toEqual({ key: '__proto__', path: 'café[__proto__]' });
 		expect(findReservedFormKey(form, 'utf-8')).toBeNull();
+	});
+
+	it('looks only for the keys a filter asks for, past a reserved key it leaves out', () => {
+		const isProto = (key: string): boolean => key === '__proto__';
+
+		expect(findReservedFormKey(Buffer.from('a[valueOf]=1&__proto__[b]=1'), 'utf-8', isProto)).toEqual({
+			key: '__proto__',
+			path: '__proto__[b]'
+		});
+		expect(findReservedFormKey(Buffer.from('a[valueOf]=1'), 'utf-8', isProto)).toBeNull();
 	});
 
 	it('skips a leading byte order mark of a UTF-8 form, as the form parser does', () => {
