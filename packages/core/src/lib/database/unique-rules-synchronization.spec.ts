@@ -1049,6 +1049,9 @@ describe('the unique rules the migrations create, under schema synchronization',
 		const database = new MysqlThrowaway();
 		let dataSource: DataSource;
 		let query: RunQuery;
+		/** Each table as synchronization builds it on a new database. */
+		const built = new Map<string, HeldMysqlTable>();
+		/** Each table once the migrations' key columns and rules replace what synchronization built. */
 		const migratedHeld = new Map<string, HeldMysqlTable>();
 
 		beforeAll(async () => {
@@ -1067,6 +1070,13 @@ describe('the unique rules the migrations create, under schema synchronization',
 			query = (sql, parameters) => dataSource.query(sql, parameters);
 			synchronizeOnlyWhatTablesNeed(dataSource);
 			await dataSource.synchronize();
+			for (const table of TABLES) {
+				built.set(table.table, await mysqlHeld(query, table.table));
+			}
+			for (const table of TABLES) {
+				await installMigratedKeyColumnsAndRules(query, table);
+				migratedHeld.set(table.table, await mysqlHeld(query, table.table));
+			}
 		}, SYNCHRONIZATION_TIMEOUT);
 
 		afterAll(async () => {
@@ -1079,15 +1089,6 @@ describe('the unique rules the migrations create, under schema synchronization',
 		it(
 			'gets every unique rule and key column as the migrations create them, a folded scope virtual',
 			async () => {
-				const built = new Map<string, HeldMysqlTable>();
-				for (const table of TABLES) {
-					built.set(table.table, await mysqlHeld(query, table.table));
-				}
-				for (const table of TABLES) {
-					await installMigratedKeyColumnsAndRules(query, table);
-					migratedHeld.set(table.table, await mysqlHeld(query, table.table));
-				}
-
 				for (const table of TABLES) {
 					expect({ table: table.table, held: built.get(table.table) }).toEqual({
 						table: table.table,
