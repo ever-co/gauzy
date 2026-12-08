@@ -1,6 +1,7 @@
 import { defineDeclarativePlugin, PluginNavItemInput, PluginRouteInput } from '@gauzy/plugin-ui';
 import { NoAuthGuard } from '@gauzy/ui-core/core';
 import en from '../i18n/en.json';
+import fa from '../i18n/fa.json';
 import { CONNECTED_IDENTITIES_LINK, CONNECTED_IDENTITIES_PATH, isEverIdSettingsVisible } from './ever-id-ui.state';
 
 /** `#/auth/ever-id`: redeems the one-time key of an Ever ID sign-in. */
@@ -73,5 +74,5 @@ export const AuthZitadelUiPlugin = defineDeclarativePlugin('auth-zitadel', {
 		}
 	],
 	translationNamespace: 'AUTH_ZITADEL',
-	translations: { en }
+	translations: { en, fa }
 });
