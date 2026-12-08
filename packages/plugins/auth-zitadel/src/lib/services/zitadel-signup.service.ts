@@ -133,7 +133,8 @@ export class ZitadelSignupService {
 
 	/**
 	 * Called for a verified identity without a link: resumes a confirmed sign-up waiting for this
-	 * identity, or offers the confirmation page.
+	 * identity, or offers the confirmation page (also when a document the waiting sign-up accepted was
+	 * republished since, see {@link dropIfTermsRepublished}).
 	 *
 	 * @throws 409 `handoff_busy` while another attempt finishes this identity's sign-up.
 	 */
@@ -146,8 +147,12 @@ export class ZitadelSignupService {
 		const pendingKey = this.pendingKey(identity);
 		const pending = await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey);
 		if (pending) {
-			const result = await this.withIdentityHeld(pendingKey, () => this.attempt(pending, idToken.sid, hints));
-			return result.type === 'workspaces' ? result : { type: 'signup', key: result.key };
+			const result = await this.withIdentityHeld(pendingKey, async () =>
+				(await this.dropIfTermsRepublished(pendingKey)) ? null : this.attempt(pending, idToken.sid, hints)
+			);
+			if (result) {
+				return result.type === 'workspaces' ? result : { type: 'signup', key: result.key };
+			}
 		}
 		const key = this.store.newKey();
 		const offer: ZitadelSignupOffer = {
@@ -356,6 +361,38 @@ export class ZitadelSignupService {
 			await this.store.put('pending-signup', pendingKey, { ...claimed, userId }, this.config.settings.confirmTtlSeconds);
 			throw error;
 		}
+	}
+
+	/**
+	 * Drops a confirmed sign-up that has no account yet when a document it accepted is no longer the one
+	 * Gauzy publishes (another version, or the same version with other text, so another `sha256`).
+	 * Gauzy's register path refuses such a claim, and resuming would only refuse it again on every Ever ID
+	 * sign-in; dropping it lets this sign-in offer the confirmation page again with the documents published
+	 * now. Called while the identity's pending sign-up is held.
+	 *
+	 * @returns `true` when the sign-up was dropped.
+	 */
+	private async dropIfTermsRepublished(pendingKey: string): Promise<boolean> {
+		const pending = await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey);
+		if (!pending || pending.userId || !pending.terms?.length) {
+			return false;
+		}
+		const required = this.termsDocuments.getRequiredDocuments(pending.locale);
+		const republished = pending.terms.some(
+			(claim) =>
+				!required.some(
+					(document) =>
+						document.documentId === claim.documentId &&
+						document.version === claim.version &&
+						document.sha256 === claim.sha256
+				)
+		);
+		if (!republished) {
+			return false;
+		}
+		await this.store.delete('pending-signup', pendingKey);
+		this.logger.log('A confirmed Ever ID sign-up was offered again: a legal document it accepted was republished.');
+		return true;
 	}
 
 	/**

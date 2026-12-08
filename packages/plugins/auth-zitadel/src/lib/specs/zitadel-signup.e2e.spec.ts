@@ -85,6 +85,56 @@ describe('Ever Cloud confirmed sign-up (HTTP, against a mock OpenID Provider)', 
 			expect(t.gauzyAuth.registered).toHaveLength(1);
 		});
 
+		it('offers the confirmation page again when a document a waiting sign-up accepted was republished', async () => {
+			const document = { url: '/legal/tos', title: 'Terms of Service' };
+			const accepted = { documentId: 'tos:gauzy', version: '1.0.2', sha256: 'a'.repeat(64), locale: 'en' };
+			t.terms.required = [{ ...accepted, ...document } as never];
+			t.gate.allowed = false;
+			const landing = await signIn('buyer', { email: 'buyer@example.test' });
+			const refused = await browser.post(`${t.baseUrl}/api/auth/zitadel/signup`, {
+				handoff: hashParam(landing, 'handoff'),
+				confirm: true,
+				terms: [accepted]
+			});
+			expect(refused.status).toBe(403);
+
+			// While the person is at checkout, the same version is republished with other text: Gauzy's
+			// register path would refuse the old digest on every sign-in, so the sign-up is offered again.
+			const republished = { ...accepted, sha256: 'c'.repeat(64) };
+			t.terms.required = [{ ...republished, ...document } as never];
+			t.gate.allowed = true;
+			const back = await signIn('buyer', { email: 'buyer@example.test' });
+			expect(back).toMatch(`${TEST_CLIENT_BASE_URL}/#/auth/ever-id/signup?handoff=`);
+			expect(t.gauzyAuth.registered).toHaveLength(0);
+			expect(t.accounts.users).toHaveLength(0);
+
+			const handoff = hashParam(back, 'handoff');
+			const details = await browser.post(`${t.baseUrl}/api/auth/zitadel/signup/details`, { handoff });
+			expect((await details.json()).terms).toEqual([expect.objectContaining({ sha256: republished.sha256 })]);
+			const created = await browser.post(`${t.baseUrl}/api/auth/zitadel/signup`, { handoff, confirm: true, terms: [republished] });
+			expect(created.status).toBe(200);
+			expect(t.gauzyAuth.registered).toEqual([expect.objectContaining({ terms: [republished] })]);
+			expect(t.accounts.users).toHaveLength(1);
+		});
+
+		it('resumes a waiting sign-up whose accepted documents are still the published ones', async () => {
+			const accepted = { documentId: 'tos:gauzy', version: '1.0.2', sha256: 'a'.repeat(64), locale: 'en' };
+			t.terms.required = [{ ...accepted, url: '/legal/tos', title: 'Terms of Service' } as never];
+			t.gate.allowed = false;
+			const landing = await signIn('buyer', { email: 'buyer@example.test' });
+			const refused = await browser.post(`${t.baseUrl}/api/auth/zitadel/signup`, {
+				handoff: hashParam(landing, 'handoff'),
+				confirm: true,
+				terms: [accepted]
+			});
+			expect(refused.status).toBe(403);
+
+			t.gate.allowed = true;
+			const back = await signIn('buyer', { email: 'buyer@example.test' });
+			expect(back).toMatch(`${TEST_CLIENT_BASE_URL}/#/auth/ever-id?handoff=`);
+			expect(t.gauzyAuth.registered).toEqual([expect.objectContaining({ terms: [accepted] })]);
+		});
+
 		it('requires every document Gauzy currently requires before creating anything', async () => {
 			const terms = { documentId: 'terms', version: '2', sha256: 'a'.repeat(64), locale: 'en' };
 			const privacy = { documentId: 'privacy', version: '1', sha256: 'b'.repeat(64), locale: 'en' };
