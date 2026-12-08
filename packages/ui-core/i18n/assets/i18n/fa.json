@@ -1545,12 +1545,35 @@
   "INTEGRATIONS": {
     "TITLE": "یکپارچه‌سازی‌ها",
     "HUBSTAFF_PAGE": {
-      "SELECT_ORGANIZATION": "سازمان"
+      "SELECT_ORGANIZATION": "سازمان",
+      "TITLE": "Hubstaff",
+      "SYNCED_PROJECTS": "پروژه‌های همگام‌سازی‌شده",
+      "SETTINGS_UPDATED": "تنظیمات یکپارچه‌سازی به‌روزرسانی شد",
+      "SYNCED_ENTITIES": "موارد همگام‌سازی‌شده خودکار",
+      "TOOLTIP_ACTIVITY_INFO": "محدوده تاریخ: حداکثر ۷ روز؛ قدیمی‌ترین تاریخ: ۶ ماه کامل گذشته",
+      "DATE_RANGE_PLACEHOLDER": "بازه تاریخ را انتخاب کنید",
+      "CLIENT_ID": "شناسه کارخواه Hubstaff",
+      "CLIENT_SECRET": "رمز محرمانه کارخواه Hubstaff",
+      "GRANT_PERMISSION": "در مرحله بعد به Hubstaff هدایت می‌شوید تا دسترسی Gauzy را تأیید کنید.",
+      "ENTER_CLIENT_SECRET": "برای دریافت توکن دسترسی، رمز محرمانه کارخواه را وارد کنید.",
+      "DESCRIPTION": "برای مدیریت بهتر نیروی کار، یکپارچه‌سازی Hubstaff را فعال کنید."
     },
     "UPWORK_PAGE": {
       "SELECT_DATE": "تاریخ",
       "REPORTS": "گزارش‌ها",
-      "HOURLY": "ساعتی"
+      "HOURLY": "ساعتی",
+      "ACTIVITIES": "فعالیت‌ها",
+      "TRANSACTIONS": "تراکنش‌ها",
+      "SUCCESSFULLY_AUTHORIZED": "احراز هویت با موفقیت انجام شد",
+      "API_KEY": "کلید API آپ‌ورک",
+      "SECRET": "رمز محرمانه آپ‌ورک",
+      "NEXT_STEP_INFO": "در مرحله بعد به Upwork هدایت می‌شوید تا دسترسی Gauzy را تأیید کنید.",
+      "CONTRACTS": "قراردادها",
+      "SYNCED_CONTRACTS": "قراردادهای همگام‌سازی‌شده",
+      "ONLY_CONTRACTS": "فقط قراردادها",
+      "CONTRACTS_RELATED_DATA": "موارد مرتبط با قراردادهای همگام‌سازی‌شده",
+      "DATE_RANGE_PLACEHOLDER": "بازه تاریخ را انتخاب کنید",
+      "DESCRIPTION": "برای مدیریت نیروی کار دورکار و آزادکار، یکپارچه‌سازی Upwork را فعال کنید."
     },
     "MAKE_COM_PAGE": {
       "WEBHOOKS": "وب‌هوک‌ها",
@@ -1564,24 +1587,100 @@
       "WEBHOOK_QUEUE": "صف",
       "CONNECTIONS": "اتصالات",
       "TEMPLATES": "الگوها",
-      "CONNECTION": {},
-      "ERRORS": {
-        "INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید"
+      "CONNECTION": {
+        "ACCOUNT": "حساب: {{value}}",
+        "TYPE": "نوع: {{value}}",
+        "PACKAGE": "بسته: {{value}}",
+        "EXPIRES": "تاریخ انقضا: {{value}}"
       },
-      "SUCCESS": {},
-      "SETUP_REQUIRED": {}
+      "ERRORS": {
+        "INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید",
+        "START_AUTHORIZATION": "شروع فرایند مجوزدهی ناموفق بود",
+        "NO_ORGANIZATION": "ابتدا یک سازمان انتخاب کنید",
+        "LOAD_SETTINGS": "بارگذاری تنظیمات Make.com ناموفق بود",
+        "SAVE_SETTINGS": "ذخیره تنظیمات Make.com ناموفق بود",
+        "LOAD_SETUP_STATUS": "بارگذاری وضعیت راه‌اندازی ناموفق بود",
+        "LOAD_SCENARIOS": "بارگذاری سناریوها ناموفق بود",
+        "TOGGLE_SCENARIO": "تغییر وضعیت سناریو ناموفق بود",
+        "RUN_SCENARIO": "اجرای سناریو ناموفق بود",
+        "LOAD_CONNECTIONS": "بارگذاری اتصال‌ها ناموفق بود",
+        "TEST_CONNECTION": "آزمایش اتصال ناموفق بود",
+        "LOAD_WEBHOOKS": "بارگذاری وب‌هوک‌ها ناموفق بود",
+        "TOGGLE_WEBHOOK": "تغییر وضعیت وب‌هوک ناموفق بود",
+        "PING_WEBHOOK": "ارسال پینگ به وب‌هوک ناموفق بود",
+        "SET_ZONE": "تنظیم ناحیه ناموفق بود",
+        "LOAD_ORGANIZATIONS": "بارگذاری سازمان‌ها ناموفق بود",
+        "SELECT_ORGANIZATION": "انتخاب سازمان ناموفق بود",
+        "LOAD_TEAMS": "بارگذاری تیم‌ها ناموفق بود",
+        "SELECT_TEAM": "انتخاب تیم ناموفق بود",
+        "LOAD_TEMPLATES": "بارگذاری قالب‌ها ناموفق بود",
+        "REQUEST_TIMEOUT": "مهلت درخواست به پایان رسید. دوباره تلاش کنید."
+      },
+      "SUCCESS": {
+        "SETTINGS_SAVED": "تنظیمات Make.com با موفقیت ذخیره شد",
+        "SCENARIO_ACTIVATED": "سناریو فعال شد",
+        "SCENARIO_DEACTIVATED": "سناریو غیرفعال شد",
+        "SCENARIO_EXECUTED": "سناریو اجرا شد",
+        "CONNECTION_VALID": "اتصال «{{name}}» معتبر است",
+        "WEBHOOK_TOGGLED_ON": "وب‌هوک فعال شد",
+        "WEBHOOK_TOGGLED_OFF": "وب‌هوک غیرفعال شد",
+        "WEBHOOK_PINGED": "پینگ وب‌هوک «{{name}}» با موفقیت ارسال شد",
+        "ZONE_SET": "ناحیه روی {{zone}} تنظیم شد",
+        "ORGANIZATION_SELECTED": "سازمان «{{name}}» انتخاب شد",
+        "TEAM_SELECTED": "تیم «{{name}}» انتخاب شد"
+      },
+      "SETUP_REQUIRED": {
+        "AUTHORIZE": "ابتدا در Make.com مجوز اتصال را تأیید کنید. برای اتصال حساب به زبانه تنظیمات بروید.",
+        "ZONE": "در زبانه تنظیمات، ناحیه Make.com خود را انتخاب کنید.",
+        "ORGANIZATION": "در زبانه تنظیمات، سازمان Make.com خود را انتخاب کنید.",
+        "TEAM": "در زبانه تنظیمات، تیم Make.com خود را انتخاب کنید."
+      },
+      "SCENARIOS": "سناریوها",
+      "WEBHOOKS_REFRESH": "بازخوانی وب‌هوک‌ها",
+      "WEBHOOK_ENABLE": "فعال‌سازی وب‌هوک",
+      "WEBHOOK_DISABLE": "غیرفعال‌سازی وب‌هوک",
+      "WEBHOOK_PING": "ارسال پینگ به وب‌هوک",
+      "SCENARIO_LAST_EDITED": "آخرین ویرایش: {{value}}",
+      "SCENARIO_DISABLE": "غیرفعال‌سازی سناریو",
+      "SCENARIO_ENABLE": "فعال‌سازی سناریو",
+      "SCENARIO_RUN_ONCE": "اجرای یک‌باره سناریو",
+      "TEMPLATE_PUBLISHED": "منتشرشده",
+      "REFRESH_CONNECTIONS": "بازخوانی اتصال‌ها",
+      "CONFIGURATION_TITLE": "پیکربندی Make.com",
+      "ZONE_LABEL": "ناحیه",
+      "ZONE_HINT": "ناحیه متناسب با حساب Make.com خود را انتخاب کنید؛ برای مثال us2.make.com",
+      "ORGANIZATION_LABEL": "سازمان Make.com",
+      "LOADING_ORGANIZATIONS": "در حال بارگذاری سازمان‌ها...",
+      "NO_ORGANIZATIONS": "سازمانی یافت نشد",
+      "TEAM_LABEL": "تیم Make.com",
+      "LOADING_TEAMS": "در حال بارگذاری تیم‌ها...",
+      "NO_TEAMS": "تیمی یافت نشد",
+      "CONNECTED_TO": "متصل به {{org}} / {{team}} در {{zone}}",
+      "WEBHOOK_SETTINGS_TITLE": "تنظیمات وب‌هوک",
+      "CONNECT_TO_MAKE_COM": "اتصال به Make.com",
+      "CONNECT_INFO": "برای اتصال حساب Make.com روی دکمه زیر کلیک کنید. برای تأیید دسترسی به وب‌سایت Make.com هدایت می‌شوید.",
+      "NO_SCENARIOS": "سناریویی یافت نشد. در داشبورد Make.com سناریو ایجاد کنید.",
+      "NO_HOOKS": "وب‌هوکی یافت نشد. در داشبورد Make.com وب‌هوک ایجاد کنید.",
+      "NO_CONNECTIONS": "اتصالی یافت نشد. در داشبورد Make.com اتصال ایجاد کنید.",
+      "NO_TEMPLATES": "قالبی یافت نشد.",
+      "TEST_CONNECTION": "آزمایش اتصال"
     },
     "ZAPIER_PAGE": {
       "TAB": {
         "ACTIONS": "عملیات",
         "WEBHOOKS": "وب‌هوک‌ها",
-        "SETTINGS": "تنظیمات"
+        "SETTINGS": "تنظیمات",
+        "TRIGGERS": "محرک‌ها",
+        "ZAPS": "Zapها",
+        "ZAP_TEMPLATES": "قالب‌های Zap"
       },
       "ACTIONS": {
-        "TITLE": "عملیات"
+        "TITLE": "عملیات",
+        "NO_ACTIONS": "اقدامی در دسترس نیست"
       },
       "WEBHOOKS": {
-        "TITLE": "وب‌هوک‌ها"
+        "TITLE": "وب‌هوک‌ها",
+        "NO_WEBHOOKS": "هیچ وب‌هوکی پیکربندی نشده است"
       },
       "ZAPS": {
         "SUBMIT": "ایجاد",
@@ -1589,46 +1688,168 @@
         "DISABLED": "غیرفعال",
         "FIELDS": {
           "TITLE": "عنوان",
-          "ACTION": "عملیات"
-        }
+          "ACTION": "عملیات",
+          "STEPS": "مراحل",
+          "STEP": "مرحله",
+          "STEP_TITLE": "عنوان مرحله",
+          "AUTHENTICATION": "احراز هویت",
+          "INPUTS": "ورودی‌ها (JSON)"
+        },
+        "TITLE": "Zapها",
+        "NO_ZAPS": "هیچ Zapی در دسترس نیست",
+        "CREATE": "ایجاد Zap",
+        "ADD_STEP": "افزودن مرحله",
+        "OPEN_EDITOR": "بازکردن در Zapier",
+        "TITLE_PLACEHOLDER": "عنوان Zap جدید را وارد کنید"
       },
       "ERRORS": {
-        "INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید"
+        "INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید",
+        "LOAD_SETTINGS": "بارگذاری تنظیمات Zapier ناموفق بود",
+        "SAVE_SETTINGS": "ذخیره تنظیمات Zapier ناموفق بود",
+        "MISSING_CREDENTIALS": "اطلاعات احراز هویت کارخواه وارد نشده است",
+        "NO_ORGANIZATION": "ابتدا یک سازمان انتخاب کنید",
+        "NO_ACCESS_TOKEN": "توکن دسترسی موجود نیست",
+        "LOAD_WEBHOOKS": "بارگذاری وب‌هوک‌ها ناموفق بود",
+        "DELETE_WEBHOOK": "حذف وب‌هوک ناموفق بود",
+        "LOAD_ACTIONS": "بارگذاری اقدامات ناموفق بود",
+        "LOAD_TRIGGERS": "بارگذاری محرک‌ها ناموفق بود",
+        "LOAD_ZAPS": "بارگذاری Zapها ناموفق بود",
+        "LOAD_ZAP_TEMPLATES": "بارگذاری قالب‌های Zap ناموفق بود",
+        "CREATE_ZAP": "ایجاد Zap ناموفق بود",
+        "ZAP_TITLE_REQUIRED": "برای Zap جدید یک عنوان وارد کنید",
+        "INVALID_STEP_INPUTS": "ورودی‌های مرحله {{step}} در فیلد ورودی، JSON معتبر نیستند",
+        "NO_INTEGRATION_ID": "شناسه یکپارچه‌سازی Zapier ارائه نشده است",
+        "START_AUTHORIZATION": "ابتدا فرایند مجوزدهی را آغاز کنید",
+        "INVALID_TOKEN": "توکن ارائه‌شده معتبر نیست",
+        "TOKEN_NOT_FOUND": "توکن یافت نشد",
+        "AUTHORIZATION": "احراز هویت با Zapier ناموفق بود",
+        "INVALID_CALLBACK": "پارامترهای بازگشت معتبر نیستند. تکمیل صحیح فرایند مجوزدهی را بررسی کنید.",
+        "WEBHOOK_NOT_FOUND": "وب‌هوک یافت نشد"
       },
-      "SUCCESS": {},
-      "TOOLTIP": {},
-      "MESSAGE": {},
-      "SETTINGS": {},
-      "TRIGGERS": {},
-      "ZAP_TEMPLATES": {}
+      "SUCCESS": {
+        "SETTINGS_SAVED": "تنظیمات Zapier با موفقیت ذخیره شد",
+        "DELETE_WEBHOOK": "وب‌هوک با موفقیت حذف شد",
+        "CREATE_ZAP": "Zap با موفقیت ایجاد شد",
+        "AUTHORIZATION": "احراز هویت با Zapier با موفقیت انجام شد"
+      },
+      "TOOLTIP": {
+        "TRIGGERS": "محرک‌ها رویدادهایی هستند که در Gauzy رخ می‌دهند و می‌توانند اجرای اقداماتی را در Zapier آغاز کنند.",
+        "ACTIONS": "اقدامات رویدادهایی هستند که در Zapier رخ می‌دهند و می‌توانند اقداماتی را در Gauzy آغاز کنند.",
+        "WEBHOOKS": "وب‌هوک‌ها رویدادهایی هستند که برای اجرای اقدامات میان Zapier و Gauzy استفاده می‌شوند.",
+        "SETTINGS": "تنظیمات مربوط به یکپارچه‌سازی Zapier."
+      },
+      "MESSAGE": {
+        "TRIGGERS_ENABLED": "محرک‌ها با موفقیت فعال شدند.",
+        "TRIGGERS_DISABLED": "محرک‌ها با موفقیت غیرفعال شدند.",
+        "ACTIONS_ENABLED": "اقدامات با موفقیت فعال شدند.",
+        "ACTIONS_DISABLED": "اقدامات با موفقیت غیرفعال شدند.",
+        "WEBHOOKS_ENABLED": "وب‌هوک‌ها با موفقیت فعال شدند.",
+        "WEBHOOKS_DISABLED": "وب‌هوک‌ها با موفقیت غیرفعال شدند."
+      },
+      "SETTINGS": {
+        "TITLE": "تنظیمات Zapier",
+        "ENABLE_INTEGRATION": "فعال‌سازی یکپارچه‌سازی Zapier",
+        "WEBHOOK_URL": "نشانی وب‌هوک",
+        "WEBHOOK_URL_PLACEHOLDER": "نشانی وب‌هوک را وارد کنید",
+        "WEBHOOK_URL_INVALID": "یک نشانی وب‌هوک معتبر وارد کنید",
+        "WEBHOOK_INFO": "وب‌هوک نشانی‌ای است که برای به‌روزرسانی داده‌های Gauzy بر اساس یک رویداد مشخص در Zapier استفاده می‌شود.",
+        "SAVE": "ذخیره تنظیمات"
+      },
+      "TRIGGERS": {
+        "TITLE": "محرک‌ها",
+        "NO_TRIGGERS": "محرکی در دسترس نیست"
+      },
+      "ZAP_TEMPLATES": {
+        "TITLE": "قالب‌های Zap",
+        "NO_TEMPLATES": "قالب Zapی در دسترس نیست",
+        "USE": "استفاده از قالب"
+      },
+      "CONNECT_TO_ZAPIER": "اتصال به Zapier",
+      "CONNECT_INFO": "برای اتصال حساب Zapier روی دکمه زیر کلیک کنید. برای تأیید دسترسی به وب‌سایت Zapier هدایت می‌شوید."
     },
     "GAUZY_AI_PAGE": {
       "TAB": {
-        "SETTINGS": "تنظیمات"
+        "SETTINGS": "تنظیمات",
+        "KEYS": "کلیدها"
       },
-      "TOOLTIP": {},
-      "MESSAGE": {}
+      "TOOLTIP": {
+        "API_KEY": "کلید API شناسه برنامه شما برای درخواست‌های API است. این مقدار به‌صورت محرمانه نگهداری می‌شود و فقط برخی نویسه‌های آن نمایش داده می‌شوند.",
+        "API_SECRET": "رمز محرمانه API برای شناسایی برنامه در درخواست‌های API استفاده می‌شود و به‌صورت محرمانه نگهداری می‌شود.",
+        "OPEN_AI_API_SECRET_KEY": "کلید محرمانه OpenAI برای شناسایی برنامه در درخواست‌های API استفاده می‌شود و به‌صورت محرمانه نگهداری می‌شود.",
+        "OPEN_AI_ORGANIZATION_ID": "شناسه‌ای اختیاری برای سازمان‌دهی تعاملات با API اوپن‌ای‌آی و تفکیک پروژه‌ها یا موجودیت‌های سازمان."
+      },
+      "MESSAGE": {},
+      "TITLE": "یکپارچه‌سازی هوش مصنوعی Gauzy",
+      "API_KEY": "کلید API گازی",
+      "API_SECRET": "رمز محرمانه API گازی",
+      "OPEN_AI_API_SECRET_KEY": "کلید محرمانه API اوپن‌ای‌آی",
+      "OPEN_AI_ORGANIZATION_ID": "شناسه سازمان OpenAI",
+      "DESCRIPTION": "برای هوشمندتر شدن جست‌وجو و یافتن فرصت‌های شغلی، یکپارچه‌سازی هوش مصنوعی Gauzy را فعال کنید.",
+      "CONSUMER_KEYS": "کلیدهای کارخواه",
+      "OPEN_AI_API_KEYS": "کلیدهای API اوپن‌ای‌آی",
+      "GENERATED": "ایجادشده"
     },
     "GITHUB_PAGE": {
       "SELECT_REPOSITORY": "مخزن کد",
       "TAB": {
-        "AUTO_SYNC": "همگام‌سازی خودکار"
+        "AUTO_SYNC": "همگام‌سازی خودکار",
+        "MANUAL_SYNC": "همگام‌سازی دستی"
       },
       "PROJECT_SYNC": {
-        "LABEL": "برچسب"
+        "LABEL": "برچسب",
+        "COLUMN": "برچسب همگام‌سازی",
+        "TITLE": "تنظیمات همگام‌سازی",
+        "SUBTITLE": "نحوه همگام‌سازی Issueهای {{ repository }} با {{ project }}",
+        "AUTO_SYNC": "همگام‌سازی خودکار Issueها",
+        "AUTO_SYNC_HINT": "با ایجاد یا تغییر Issue در GitHub، وظایف این پروژه ایجاد یا به‌روزرسانی می‌شوند.",
+        "ONLY_LABELLED": "فقط Issueهای دارای برچسب",
+        "ONLY_LABELLED_HINT": "فقط Issueهایی که برچسب زیر را دارند به‌صورت خودکار همگام‌سازی می‌شوند.",
+        "LABEL_HINT": "یکی از برچسب‌های مخزن را انتخاب کنید یا برچسب دیگری بنویسید. برای استفاده از برچسب پیش‌فرض {{ label }}، این فیلد را خالی بگذارید.",
+        "LABEL_INVALID": "برچسب GitHub باید یک‌خطی و حداکثر {{ max }} نویسه باشد.",
+        "ALL_ISSUES": "همه Issueها",
+        "AUTO_SYNC_OFF": "همگام‌سازی خودکار غیرفعال است",
+        "EDIT": "ویرایش تنظیمات همگام‌سازی",
+        "SAVED": "تنظیمات همگام‌سازی برای «{{ project }}» ذخیره شد"
       },
-      "INSTALLATION": {}
+      "INSTALLATION": {
+        "INSTALLING": "در حال نصب؛ لطفاً منتظر بمانید...",
+        "NOT_CONNECTED": "اتصال GitHub برقرار نشده است",
+        "DEFAULT_ERROR": "اتصال نصب GitHub ناموفق بود.",
+        "REQUESTED": "درخواست نصب ثبت شد",
+        "REQUESTED_DESCRIPTION": "مالک حساب GitHub باید پیش از اتصال، نصب را تأیید کند.",
+        "UPDATED": "نصب GitHub شما به‌روزرسانی شد",
+        "CLOSE_WINDOW": "اکنون می‌توانید این پنجره را ببندید."
+      },
+      "TITLE": "یکپارچه‌سازی GitHub",
+      "AUTO_SYNC_TABLE_LABEL": "همگام‌سازی مخازن و پروژه‌های GitHub",
+      "SEARCH_REPOSITORY": "برای جست‌وجوی مخزن تایپ کنید",
+      "SYNCED_ISSUES": "Issueها و برچسب‌های «{{repository}}» با موفقیت همگام‌سازی شدند",
+      "HAS_SYNCED_ENABLED": "همگام‌سازی «{{repository}}» با موفقیت فعال شد",
+      "HAS_SYNCED_DISABLED": "همگام‌سازی «{{repository}}» با موفقیت غیرفعال شد",
+      "DESCRIPTION": "برای همگام‌سازی پروژه و مخزن، یکپارچه‌سازی GitHub را فعال کنید."
     },
     "ACTIVEPIECES_PAGE": {
       "AUTHORIZE": {
         "NEXT": "بعدی",
         "ERRORS": {
-          "ORGANIZATION_NOT_FOUND": "سازمان پیدا نشد"
+          "ORGANIZATION_NOT_FOUND": "سازمان پیدا نشد",
+          "INVALID_FORM": "همه فیلدهای الزامی را به‌درستی تکمیل کنید",
+          "SAVE_SETTINGS": "ذخیره تنظیمات ناموفق بود",
+          "START_AUTHORIZATION": "شروع فرایند مجوزدهی ناموفق بود",
+          "CHECK_REMEMBER_STATE": "بررسی وضعیت یادآوری ناموفق بود"
         },
-        "SUCCESS": {}
+        "SUCCESS": {
+          "SETTINGS_SAVED": "تنظیمات با موفقیت ذخیره شد"
+        },
+        "TITLE": "Activepieces",
+        "INFOS": "برای اتصال حساب خود، کلید API مربوط به Activepieces را وارد کنید."
       },
       "SETTINGS": {
-        "API_KEY": "کلید API"
+        "API_KEY": "کلید API",
+        "TITLE": "تنظیمات Activepieces",
+        "SUBTITLE": "تنظیمات یکپارچه‌سازی Activepieces را پیکربندی کنید",
+        "API_KEY_PLACEHOLDER": "کلید API مربوط به Activepieces را وارد کنید",
+        "SETTINGS_UPDATED": "تنظیمات Activepieces با موفقیت به‌روزرسانی شد"
       },
       "CONNECTIONS": {
         "TYPE_HEADER": "نوع",
@@ -1640,28 +1861,81 @@
           "ERROR": "خطا"
         },
         "TITLE": "اتصالات",
-        "TYPE": {}
+        "TYPE": {
+          "SECRET_TEXT": "متن محرمانه",
+          "OAUTH2": "احراز هویت OAuth 2.0",
+          "CLOUD_OAUTH2": "احراز هویت ابری OAuth 2.0",
+          "PLATFORM_OAUTH2": "احراز هویت پلتفرمی OAuth 2.0",
+          "BASIC_AUTH": "احراز هویت پایه",
+          "CUSTOM_AUTH": "احراز هویت سفارشی"
+        },
+        "SUBTITLE": "اتصال‌های Activepieces خود را مدیریت کنید",
+        "NO_CONNECTIONS": "اتصالی یافت نشد. شناسه پروژه را وارد و برای مشاهده اتصال‌ها روی بارگذاری کلیک کنید.",
+        "DISPLAY_NAME": "نام نمایشی",
+        "NAME": "نام اتصال",
+        "PIECE_NAME": "نام جزء",
+        "PROJECT_ID": "شناسه پروژه",
+        "PROJECT_ID_PLACEHOLDER": "شناسه پروژه Activepieces را وارد کنید (در تنظیمات پروژه)",
+        "PROJECT_ID_HINT": "برای بارگذاری اتصال‌ها، شناسه پروژه Activepieces را وارد کنید.",
+        "LOADING": "در حال بارگذاری اتصال‌ها...",
+        "DELETE_CONFIRM": "آیا از حذف این اتصال مطمئن هستید؟",
+        "DELETE_ARIA": "حذف اتصال"
       },
       "MCP_SERVERS": {
         "STATUS": "وضعیت",
         "ACTIONS": "عملیات",
         "ACTIVE": "فعال",
-        "CREATED": "ایجادشده"
+        "CREATED": "ایجادشده",
+        "TITLE": "سرورهای MCP",
+        "NO_SERVERS": "سرور MCP یافت نشد. شناسه پروژه را وارد و برای مشاهده سرورها روی بارگذاری کلیک کنید.",
+        "PROJECT_ID": "شناسه پروژه",
+        "PROJECT_ID_PLACEHOLDER": "شناسه پروژه Activepieces را وارد کنید (در تنظیمات پروژه)",
+        "PROJECT_ID_HINT": "برای بارگذاری سرورهای MCP، شناسه پروژه Activepieces را وارد کنید.",
+        "NAME": "نام سرور",
+        "SERVER_ID": "شناسه سرور",
+        "AGENT_ID": "شناسه عامل",
+        "URL": "نشانی سرور",
+        "TOOLS_COUNT": "تعداد ابزارها",
+        "LOADING": "در حال بارگذاری سرورهای MCP..."
       },
       "TAB": {
         "SETTINGS": "تنظیمات",
-        "CONNECTIONS": "اتصالات"
+        "CONNECTIONS": "اتصالات",
+        "MCP_SERVERS": "سرورهای MCP"
       },
       "ERRORS": {
-        "INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید"
+        "INVALID_FORM": "لطفاً همه فیلدهای الزامی را تکمیل کنید",
+        "LOAD_SETTINGS": "بارگذاری تنظیمات Activepieces ناموفق بود",
+        "SAVE_SETTINGS": "ذخیره تنظیمات Activepieces ناموفق بود",
+        "START_AUTHORIZATION": "شروع فرایند مجوزدهی ناموفق بود",
+        "LOAD_CONNECTION": "بارگذاری اتصال ناموفق بود",
+        "PROJECT_ID_REQUIRED": "شناسه پروژه الزامی است",
+        "LOAD_CONNECTIONS": "بارگذاری اتصال‌ها ناموفق بود",
+        "DELETE_CONNECTION": "حذف اتصال ناموفق بود",
+        "INVALID_CONNECTION": "اطلاعات اتصال معتبر نیست",
+        "INTEGRATION_MISMATCH": "این اتصال متعلق به یکپارچه‌سازی دیگری است",
+        "LOAD_MCP_SERVERS": "بارگذاری سرورهای MCP ناموفق بود"
       },
-      "SUCCESS": {},
+      "SUCCESS": {
+        "AUTHORIZED": "احراز هویت با Activepieces با موفقیت انجام شد",
+        "SETTINGS_SAVED": "تنظیمات Activepieces با موفقیت ذخیره شد",
+        "CONNECTION_DELETED": "اتصال با موفقیت حذف شد"
+      },
       "CALLBACK": {
         "ERRORS": {
-          "ORGANIZATION_NOT_FOUND": "سازمان پیدا نشد"
+          "ORGANIZATION_NOT_FOUND": "سازمان پیدا نشد",
+          "INVALID_PARAMETERS": "پارامترهای بازگشت معتبر نیستند. تکمیل موفق فرایند مجوزدهی و پارامترهای بازگشت را بررسی کنید.",
+          "EXCHANGE_TOKEN": "تبادل کد مجوز با توکن ناموفق بود",
+          "INVALID_PROJECT_ID": "یک شناسه پروژه معتبر وارد کنید",
+          "TOKEN_NOT_FOUND": "توکن یافت نشد. دوباره مجوزدهی کنید و پارامترهای بازگشت را بررسی کنید.",
+          "CREATE_CONNECTION": "ایجاد اتصال ناموفق بود"
         },
-        "SUCCESS": {}
-      }
+        "SUCCESS": {
+          "CONNECTION_CREATED": "اتصال Activepieces با موفقیت ایجاد شد"
+        }
+      },
+      "TITLE": "Activepieces",
+      "SUBTITLE": "راه‌اندازی یکپارچه‌سازی Activepieces"
     },
     "SIM_PAGE": {
       "SETTINGS": {
@@ -1709,14 +1983,23 @@
     "ENABLED": "فعال",
     "DISABLED": "غیرفعال",
     "MAKE_COM": {
-      "SETTINGS": {}
+      "SETTINGS": {
+        "TITLE": "تنظیمات Make.com",
+        "ENABLE_INTEGRATION": "فعال‌سازی یکپارچه‌سازی Make.com",
+        "WEBHOOK_URL": "نشانی وب‌هوک",
+        "WEBHOOK_URL_PLACEHOLDER": "نشانی وب‌هوک را وارد کنید",
+        "WEBHOOK_URL_INVALID": "یک نشانی وب‌هوک معتبر وارد کنید"
+      }
     },
     "INTEGRATION": "یکپارچه‌سازی",
     "MESSAGE": {},
     "MAKE_PAGE": {
       "ERRORS": {},
       "SUCCESS": {}
-    }
+    },
+    "AVAILABLE_INTEGRATIONS": "برنامه‌ها و یکپارچه‌سازی‌های موجود",
+    "ADDED_UPWORK_TRANSACTION": "تراکنش Upwork اضافه شد",
+    "TOTAL_UPWORK_TRANSACTIONS_SUCCEED": "تعداد تراکنش‌های هزینه موفق: {{ totalExpenses }}. تعداد تراکنش‌های درآمد موفق: {{ totalIncomes }}"
   },
   "DASHBOARD_PAGE": {
     "TEAMS_DASHBOARD": {
