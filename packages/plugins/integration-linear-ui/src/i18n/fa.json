@@ -1,0 +1,151 @@
+{
+  "TITLE": "Linear",
+  "UNAVAILABLE": "یکپارچه‌سازی Linear در این سرور بارگذاری نشده است (LINEAR_ENABLED خاموش است).",
+  "NOT_CONFIGURED": "برنامه OAuth مربوط به Linear در این سرور پیکربندی نشده است.",
+  "ERROR": "مشکلی پیش آمد.",
+  "RETRY": "تلاش دوباره",
+  "LOADING": "در حال بارگذاری…",
+  "COMMON": {
+    "SAVE": "ذخیره",
+    "CANCEL": "لغو",
+    "REMOVE": "حذف",
+    "REFRESH": "تازه‌سازی",
+    "BACK": "بازگشت",
+    "YES": "بله",
+    "NO": "خیر",
+    "NEVER": "هرگز"
+  },
+  "CONNECT": {
+    "TITLE": "اتصال فضای کاری Linear",
+    "TEXT": "You will authorize this platform in Linear and come back here. Then map Linear teams to projects, import their issues as tasks, and keep them in sync.",
+    "BUTTON": "اتصال به Linear",
+    "STARTING": "در حال باز کردن Linear…"
+  },
+  "CALLBACK_ERRORS": {
+    "not_configured": "برنامه OAuth مربوط به Linear در این سرور پیکربندی نشده است.",
+    "denied": "Linear اتصال را تأیید نکرد.",
+    "invalid_state": "مهلت فرایند اتصال تمام شده یا قبلاً استفاده شده است. دوباره آن را آغاز کنید.",
+    "exchange_failed": "Linear کد مجوز را نپذیرفت. فرایند اتصال را دوباره آغاز کنید.",
+    "workspace_unreadable": "پس از تأیید دسترسی، خواندن فضای کاری ممکن نشد.",
+    "not_saved": "ذخیره اتصال انجام نشد."
+  },
+  "CONNECTED": {
+    "TITLE": "اتصال به Linear برقرار است.",
+    "WORKSPACE": "فضای کاری",
+    "CONNECTED_ON": "زمان اتصال",
+    "OPEN_SETTINGS": "باز کردن تنظیمات",
+    "ATTENTION": "این اتصال به بررسی نیاز دارد: {{ reason }}",
+    "REASONS": {
+      "token_refused": "Linear توکن را نپذیرفت. دوباره متصل شوید."
+    }
+  },
+  "SETTINGS": {
+    "TITLE": "تنظیمات Linear",
+    "OVERVIEW": "اتصال",
+    "DISCONNECT": "قطع اتصال",
+    "DISCONNECT_CONFIRM": "Disconnect Linear from this organization? The mappings go; the imported tasks stay.",
+    "DISCONNECTED": "اتصال Linear قطع شد."
+  },
+  "MAPPINGS": {
+    "TITLE": "تیم‌ها و پروژه‌ها",
+    "INTRO": "Each Linear team maps to one project. Inbound brings the team's issues in as tasks; outbound sends the project's tasks to the team (one outbound mapping per project).",
+    "EMPTY": "هنوز تیمی نگاشت نشده است.",
+    "TEAM": "تیم Linear",
+    "PROJECT": "پروژه",
+    "DIRECTION": "جهت",
+    "STATE_MAP": "وضعیت وظیفه برای هر حالت Linear",
+    "STATE_MAP_HINT": "نام وضعیتی که وظیفه برای هر نوع حالت گردش‌کار Linear می‌گیرد.",
+    "SYNC": "همگام‌سازی",
+    "ENABLED": "روشن",
+    "DISABLED": "خاموش",
+    "ADD": "نگاشت تیم",
+    "ADDING": "در حال ذخیره…",
+    "REMOVE_CONFIRM": "این نگاشت حذف شود؟ وظایف درون‌ریزی‌شده باقی می‌مانند.",
+    "IMPORT": "درون‌ریزی تغییرات",
+    "IMPORT_FULL": "درون‌ریزی همه موارد",
+    "IMPORT_STARTED": "درون‌ریزی آغاز شد؛ اجراهای آن را در پایین ببینید.",
+    "LAST_IMPORT": "آخرین درون‌ریزی",
+    "LAST_ERROR": "آخرین خطا",
+    "DIRECTIONS": {
+      "inbound": "ورودی (Linear ← وظایف)",
+      "outbound": "خروجی (وظایف ← Linear)",
+      "both": "دوطرفه"
+    },
+    "STATE_KINDS": {
+      "triage": "بررسی اولیه",
+      "backlog": "پس‌زمینه",
+      "unstarted": "شروع‌نشده",
+      "started": "شروع",
+      "completed": "تکمیل‌شده",
+      "canceled": "لغوشده"
+    },
+    "NO_TEAMS": "این فضای کاری تیمی ندارد که اتصال بتواند آن را ببیند."
+  },
+  "RUNS": {
+    "TITLE": "اجراها",
+    "EMPTY": "هنوز اجرایی ثبت نشده است.",
+    "KIND": "نوع",
+    "FULL": "(کامل)",
+    "STATUS": "وضعیت",
+    "STARTED": "شروع",
+    "FINISHED": "پایان",
+    "COUNTS": "ایجادشده / به‌روزرسانی‌شده / ردشده / ناموفق",
+    "CONFLICTS": "تعارض‌ها",
+    "SHOW_CONFLICTS": "نمایش تعارض‌های شناسایی‌شده در این اجرا",
+    "ERROR": "خطا",
+    "KINDS": {
+      "import": "درون‌ریزی",
+      "webhook": "وب‌هوک"
+    },
+    "STATUSES": {
+      "running": "در حال اجرا",
+      "done": "انجام‌شده",
+      "failed": "ناموفق"
+    }
+  },
+  "CONFLICTS": {
+    "TITLE": "تعارض‌های همگام‌سازی",
+    "INTRO": "یک فیلد هم در Linear و هم در سامانه تغییر کرده است. مقدار Linear روی وظیفه اعمال شده و مقدار وظیفه نیز اینجا نگهداری می‌شود: مقدار Linear را حفظ کنید یا مقدار وظیفه را بازگردانید.",
+    "STATUSES": {
+      "open": "باز",
+      "resolved": "حل‌شده"
+    },
+    "RUN_FILTER": "یافت‌شده در یک اجرا.",
+    "SHOW_ALL": "نمایش همه اجراها",
+    "EMPTY": "تعارض بازی وجود ندارد.",
+    "EMPTY_RESOLVED": "تعارض حل‌شده‌ای وجود ندارد.",
+    "TASK": "وظیفه",
+    "OPEN_TASK": "باز کردن وظیفه",
+    "ITEM": "Issue Linear با شناسه {{ id }}",
+    "FIELD": "فیلد",
+    "PLATFORM_VALUE": "مقدار وظیفه",
+    "EXTERNAL_VALUE": "مقدار Linear (اعمال‌شده)",
+    "EMPTY_VALUE": "خالی",
+    "SHOW_FULL": "نمایش همه",
+    "SHOW_LESS": "نمایش کمتر",
+    "FOUND": "یافت شد",
+    "RESOLVE": "حل تعارض",
+    "RESOLUTION": "نتیجه",
+    "SHOW_MORE": "نمایش تعارض‌های قدیمی‌تر",
+    "KEEP_EXTERNAL": "حفظ مقدار Linear",
+    "KEEP_PLATFORM": "بازگرداندن مقدار وظیفه",
+    "KEPT_EXTERNAL": "حل شد: مقدار فعلی وظیفه حفظ می‌شود.",
+    "KEPT_PLATFORM": "مقدار وظیفه دوباره ثبت شد.",
+    "FIELDS": {
+      "title": "عنوان",
+      "description": "توضیحات",
+      "status": "وضعیت",
+      "priority": "اولویت",
+      "dueDate": "تاریخ سررسید"
+    },
+    "RESOLUTIONS": {
+      "kept_external": "مقدار Linear حفظ شد",
+      "kept_platform": "مقدار وظیفه بازگردانده شد.",
+      "superseded": "Replaced by a later conflict"
+    },
+    "ERRORS": {
+      "STALE": "از زمان شناسایی تعارض، وظیفه تغییر کرده است؛ بنابراین مقدار آن بازنویسی نشد. مقدار Linear را نگه دارید یا وظیفه را ویرایش کنید.",
+      "NOT_FOUND": "This conflict was resolved already; the list was read again."
+    }
+  }
+}
