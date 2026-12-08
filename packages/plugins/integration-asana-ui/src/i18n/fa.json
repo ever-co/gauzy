@@ -17,7 +17,7 @@
   },
   "CONNECT": {
     "TITLE": "اتصال حساب Asana",
-    "TEXT": "You will authorize this platform in Asana and come back here. Then map Asana projects to projects, import their tasks, and keep them in sync.",
+    "TEXT": "در Asana به این سامانه اجازه دسترسی می‌دهید و سپس به اینجا بازمی‌گردید. بعد پروژه‌های Asana را به پروژه‌های سامانه نگاشت کنید، وظایف آن‌ها را درون‌ریزی کنید و همگام نگه دارید.",
     "BUTTON": "اتصال به Asana",
     "STARTING": "در حال باز کردن Asana…"
   },
@@ -43,15 +43,15 @@
     "TITLE": "تنظیمات Asana",
     "OVERVIEW": "اتصال",
     "WEBHOOKS": "وب‌هوک‌ها",
-    "WEBHOOKS_ON": "On: Asana sends changes as they happen.",
-    "WEBHOOKS_OFF": "Off: this server has no public address for Asana (ASANA_WEBHOOK_BASE_URL); use the imports.",
+    "WEBHOOKS_ON": "روشن: Asana تغییرات را هنگام رخ‌دادن ارسال می‌کند.",
+    "WEBHOOKS_OFF": "خاموش: این سرور نشانی عمومی در دسترس Asana ندارد (ASANA_WEBHOOK_BASE_URL)؛ از درون‌ریزی استفاده کنید.",
     "DISCONNECT": "قطع اتصال",
-    "DISCONNECT_CONFIRM": "Disconnect Asana from this organization? The mappings go; the imported tasks stay.",
+    "DISCONNECT_CONFIRM": "اتصال Asana از این سازمان قطع شود؟ نگاشت‌ها حذف می‌شوند، اما وظایف درون‌ریزی‌شده باقی می‌مانند.",
     "DISCONNECTED": "اتصال Asana قطع شد."
   },
   "MAPPINGS": {
     "TITLE": "پروژه‌های Asana و پروژه‌ها",
-    "INTRO": "Each Asana project maps to one project. Inbound brings the Asana project's tasks in as tasks; outbound sends the project's tasks to Asana (one outbound mapping per project). A completed Asana task is always the completed status; a section can name the status its tasks get.",
+    "INTRO": "هر پروژه Asana به یک پروژه در سامانه نگاشت می‌شود. در همگام‌سازی ورودی، وظایف پروژه Asana وارد می‌شوند؛ در همگام‌سازی خروجی، وظایف پروژه به Asana فرستاده می‌شوند (برای هر پروژه فقط یک نگاشت خروجی مجاز است). وظیفه تکمیل‌شده در Asana همیشه وضعیت تکمیل‌شده می‌گیرد؛ برای هر بخش می‌توان وضعیت وظایف آن را تعیین کرد.",
     "EMPTY": "هنوز پروژه‌ای از Asana نگاشت نشده است.",
     "WORKSPACE": "فضای کاری Asana",
     "ASANA_PROJECT": "پروژه Asana",
@@ -68,7 +68,7 @@
     "WEBHOOK_ON": "ثبت‌شده",
     "WEBHOOK_REGISTER": "ثبت",
     "WEBHOOK_REQUESTED": "وب‌هوک در حال ثبت است؛ فهرست تا لحظاتی دیگر تازه می‌شود.",
-    "ADD": "Map an Asana project",
+    "ADD": "نگاشت پروژه Asana",
     "ADDING": "در حال ذخیره…",
     "REMOVE_CONFIRM": "این نگاشت حذف شود؟ وظایف درون‌ریزی‌شده باقی می‌مانند.",
     "IMPORT": "درون‌ریزی تغییرات",
@@ -145,11 +145,11 @@
     "RESOLUTIONS": {
       "kept_external": "مقدار Asana حفظ شد",
       "kept_platform": "مقدار وظیفه بازگردانده شد.",
-      "superseded": "Replaced by a later conflict"
+      "superseded": "با تعارض جدیدتری جایگزین شد"
     },
     "ERRORS": {
       "STALE": "از زمان شناسایی تعارض، وظیفه تغییر کرده است؛ بنابراین مقدار آن بازنویسی نشد. مقدار Asana را نگه دارید یا وظیفه را ویرایش کنید.",
-      "NOT_FOUND": "This conflict was resolved already; the list was read again."
+      "NOT_FOUND": "این تعارض قبلاً حل شده است؛ فهرست دوباره بارگذاری شد."
     }
   }
 }
