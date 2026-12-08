@@ -6216,12 +6216,16 @@
     "INVOICE": {
       "INVOICE_RECEIVED": "فاکتور دریافت شد"
     },
-    "INCOME": {},
+    "INCOME": {
+      "": ""
+    },
     "EXPENSE": {
       "EMPLOYEE_RECURRING_EXPENSE": "هزینه تکرارشونده کارمند",
       "ORGANIZATION_RECURRING_EXPENSES": "هزینه‌های تکرارشونده سازمان"
     },
-    "PAYMENT": {},
+    "PAYMENT": {
+      "": ""
+    },
     "SALES_PIPELINE": {
       "SALES_PIPELINE_DEAL": "معامله در فرایند فروش"
     },
@@ -6229,10 +6233,18 @@
       "TEAM_TASK_DASHBOARD": "داشبورد وظایف تیم",
       "MY_TASK_DASHBOARD": "داشبورد وظایف من"
     },
-    "JOBS": {},
-    "TIME_ACTIVITY": {},
-    "TIMESHEET": {},
-    "APPOINTMENT_SCHEDULE": {},
+    "JOBS": {
+      "": ""
+    },
+    "TIME_ACTIVITY": {
+      "": ""
+    },
+    "TIMESHEET": {
+      "": ""
+    },
+    "APPOINTMENT_SCHEDULE": {
+      "": ""
+    },
     "CANDIDATE": {
       "MANAGE_INTERVIEW": "مدیریت مصاحبه",
       "MANAGE_INVITE": "مدیریت دعوت‌نامه"
@@ -6245,18 +6257,36 @@
       "ORGANIZATION_DEPARTMENT": "دپارتمان سازمان",
       "ORGANIZATION_EMPLOYMENT_TYPE": "نوع همکاری سازمان"
     },
-    "PRODUCT_INVENTORY": {},
-    "PROJECT": {},
-    "ORGANIZATION_TEAM": {},
-    "ORGANIZATION_DOCUMENT": {},
-    "LEAD_CUSTOMER_CLIENT": {},
+    "PRODUCT_INVENTORY": {
+      "": ""
+    },
+    "PROJECT": {
+      "": ""
+    },
+    "ORGANIZATION_TEAM": {
+      "": ""
+    },
+    "ORGANIZATION_DOCUMENT": {
+      "": ""
+    },
+    "LEAD_CUSTOMER_CLIENT": {
+      "": ""
+    },
     "GOAL_AND_OBJECTIVE": {
       "GOAL_TIME_FRAME_KPI": "بازه زمانی هدف و شاخص کلیدی عملکرد"
     },
-    "ALL_REPORT": {},
-    "USERS": {},
-    "ORGANIZATIONS": {},
-    "APPS_INTEGRATIONS": {},
+    "ALL_REPORT": {
+      "": ""
+    },
+    "USERS": {
+      "": ""
+    },
+    "ORGANIZATIONS": {
+      "": ""
+    },
+    "APPS_INTEGRATIONS": {
+      "": ""
+    },
     "EMAIL_HISTORY": {
       "CUSTOM_EMAIL_TEMPLATE": "قالب ایمیل سفارشی"
     },
@@ -6264,14 +6294,24 @@
       "FILE_STORAGE": "فضای ذخیره‌سازی فایل",
       "SMS_GATEWAY": "درگاه پیامک"
     },
-    "ENTITY_IMPORT_EXPORT": {},
-    "CUSTOM_SMTP": {},
-    "ROLES_PERMISSIONS": {},
-    "TIME_TRACKING": {},
+    "ENTITY_IMPORT_EXPORT": {
+      "": ""
+    },
+    "CUSTOM_SMTP": {
+      "": ""
+    },
+    "ROLES_PERMISSIONS": {
+      "": ""
+    },
+    "TIME_TRACKING": {
+      "": ""
+    },
     "ESTIMATE": {
       "ESTIMATE_RECEIVED": "برآورد دریافت شد"
     },
-    "DASHBOARD": {}
+    "DASHBOARD": {
+      "": ""
+    }
   },
   "ABOUT_PAGE": {
     "ABOUT": "درباره",
