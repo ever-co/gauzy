@@ -4641,13 +4641,48 @@
       "BONUS_TITLE": "پاداش",
       "BACK": "بازگشت",
       "CONTINUE": "ادامه",
-      "SKIP": "رد کردن"
+      "SKIP": "رد کردن",
+      "SUBTITLE": "سازمان جدید را همراه با نشانی، پاداش و تنظیمات منطقه‌ای راه‌اندازی کنید.",
+      "LOGO": "لوگوی سازمان",
+      "LOGO_HINT": "اختیاری؛ برای بارگذاری، روی لوگو کلیک کنید و تصویری مربعی با حداقل ابعاد ۲۵۶ در ۲۵۶ پیکسل انتخاب کنید.",
+      "BUSINESS": "اطلاعات کسب‌وکار",
+      "ADDRESS_HINT": "اختیاری؛ نشانی را جست‌وجو و وارد کنید یا برای تعیین موقعیت سازمان روی نقشه کلیک کنید.",
+      "BONUS_HINT": "روش محاسبه پاداش کارکنان را انتخاب کنید. بعداً می‌توانید این گزینه را در تنظیمات سازمان تغییر دهید.",
+      "REGIONAL": "تنظیمات منطقه‌ای",
+      "FISCAL_YEAR": "سال مالی",
+      "INVITES": "دعوت‌نامه‌ها",
+      "EMPLOYEE_TITLE": "ثبت‌نام به‌عنوان کارمند",
+      "EMPLOYEE_HINT": "خودتان را به‌عنوان کارمند به سازمان جدید اضافه کنید.",
+      "CREATE": "ایجاد سازمان"
     },
     "PROJECT_FORM": {
       "DETAILS": "جزئیات",
       "OPTIONS": "گزینه‌ها",
       "REPOSITORY": "مخزن کد",
-      "TIMELINE": "خط زمانی"
+      "TIMELINE": "خط زمانی",
+      "SECTIONS": "بخش‌های پروژه",
+      "LOGO": "لوگوی پروژه",
+      "LOGO_HINT": "اختیاری؛ برای بارگذاری، روی لوگو کلیک کنید و یک تصویر مربعی انتخاب کنید.",
+      "PEOPLE": "افراد",
+      "APPEARANCE": "ظاهر",
+      "TASK_SYNC": "همگام‌سازی وظایف",
+      "CREATE_SUBTITLE": "پروژه جدید را همراه با افراد، زمان‌بندی و صورتحساب راه‌اندازی کنید.",
+      "OPEN_SOURCE_TITLE": "پروژه متن‌باز",
+      "OPEN_SOURCE_DESCRIPTION": "کد این پروژه را به‌صورت عمومی به اشتراک بگذارید. با فعال‌کردن این گزینه، پیوند مخزن عمومی آن اضافه می‌شود.",
+      "OPEN_SOURCE_URL_HINT": "نشانی عمومی کد پروژه؛ برای مثال مخزن GitHub یا GitLab.",
+      "OPEN_REPOSITORY": "بازکردن مخزن",
+      "DESCRIPTION_CARD_DESC": "اهداف و محدوده پروژه را برای همه افرادی که روی آن کار می‌کنند توضیح دهید.",
+      "TAGS_DESC": "برای یافتن و گروه‌بندی آسان‌تر، به پروژه برچسب بزنید.",
+      "BILLING_DESC": "روش محاسبه هزینه پروژه برای مشتری و واحد پول آن را مشخص کنید.",
+      "BUDGET_DESC": "بودجه را بر اساس ساعت یا هزینه تعیین کنید تا پروژه در مسیر خود باقی بماند.",
+      "APPEARANCE_DESC": "رنگ پروژه و نحوه نمایش وظایف آن را مشخص کنید.",
+      "PUBLIC_TITLE": "پروژه عمومی",
+      "PUBLIC_DESC": "همه می‌توانند ببینند چه کسانی روی پروژه عمومی کار می‌کنند. در پروژه خصوصی، افراد فقط خودشان را می‌بینند؛ مگر اینکه به پروژه‌های خصوصی دسترسی داشته باشند.",
+      "BILLABLE_DESC": "کار انجام‌شده در این پروژه را قابل‌صورتحساب برای مشتری علامت‌گذاری کنید.",
+      "REPOSITORY_DESC": "مخزن GitHubای را انتخاب کنید که Issueهای آن با این پروژه مرتبط هستند.",
+      "AUTO_SYNC_DESC": "وظایف پروژه را با Issueهای مخزن همگام نگه دارید. تغییرات این بخش فوراً ذخیره می‌شوند.",
+      "SYNC_LABEL_TITLE": "همگام‌سازی بر اساس برچسب",
+      "SYNC_LABEL_DESC": "فقط Issueهای دارای برچسب انتخاب‌شده همگام‌سازی می‌شوند. تغییرات این بخش فوراً ذخیره می‌شوند."
     },
     "DELETE_DIALOG": {
       "TITLE": "حذف سازمان",
@@ -4689,7 +4724,10 @@
     "EXPENSE_NO_DATA_MESSAGE": "هنوز هیچ هزینه دوره‌ای ایجاد نکرده‌اید.",
     "ORGANIZATION": "سازمان",
     "HOURS_WORKED": "ساعات کارکرد",
-    "PORTFOLIO": "نمونه‌کارها"
+    "PORTFOLIO": "نمونه‌کارها",
+    "OPEN_SOURCE": "متن‌باز",
+    "ORGANIZATION_ADD": "افزودن سازمان",
+    "NO_IMAGE": "تصویری در دسترس نیست"
   },
   "CONTACTS_PAGE": {
     "CLIENTS": "مشتریان",
@@ -5352,14 +5390,26 @@
     "SAVE": "ذخیره",
     "DELETE": "حذف",
     "OCCUPATION": "عنوان شغلی",
-    "HOURLY": "ساعتی"
+    "HOURLY": "ساعتی",
+    "CONFIGURE_EMPLOYEES_TO_JOBS_MATCHING": "پیکربندی تطبیق کارکنان با فرصت‌های شغلی",
+    "PRESET": "تنظیم از پیش تعیین‌شده",
+    "KEYWORDS": "کلیدواژه‌ها",
+    "FIX_PRICE": "قیمت ثابت",
+    "CRITERIONS": "معیارها",
+    "DELETE_CRITERION_MESSAGE": "آیا مطمئن هستید که می‌خواهید این معیار را حذف کنید؟",
+    "SAVE_PRESET_MESSAGE": "معیارها برای تنظیم شغل ذخیره می‌شوند. آیا از ذخیره آن مطمئن هستید؟"
   },
   "JOB_EMPLOYEE": {
     "EMPLOYEE": "کارمند",
     "EMPLOYEES": "کارمندان",
     "BROWSE": "مرور",
     "SEARCH": "جست‌وجو",
-    "HISTORY": "تاریخچه"
+    "HISTORY": "تاریخچه",
+    "AVAILABLE_JOBS": "فرصت‌های شغلی موجود",
+    "APPLIED_JOBS": "فرصت‌های شغلی درخواست‌شده",
+    "JOB_SEARCH_STATUS": "وضعیت جست‌وجوی شغل",
+    "BILLING_RATE": "نرخ ساعتی صورتحساب",
+    "MINIMUM_BILLING_RATE": "حداقل نرخ ساعتی صورتحساب"
   },
   "PROPOSAL_TEMPLATE": {
     "PROPOSAL_TEMPLATE": "الگوی پیشنهاد",
@@ -7210,7 +7260,9 @@
     "PARTICIPANTS_HINT": "افرادی که دعوت‌نامه را دریافت می‌کنند."
   },
   "EMPLOYEE_SCHEDULES_MODAL": {
-    "EMPLOYEE": "کارمند"
+    "EMPLOYEE": "کارمند",
+    "SLOTS_AVAILABLE": "این کارمند فقط در بازه‌های زمانی زیر در دسترس است. آیا همچنان می‌خواهید ادامه دهید؟",
+    "SLOTS_UNAVAILABLE": "کارمند در این بازه زمانی در دسترس نیست"
   },
   "EVENT_TYPE_PAGE": {
     "EVENT_TYPE": "انواع رویداد",
@@ -7694,9 +7746,14 @@
   "ACCOUNTING_TEMPLATES_PAGE": {
     "TEMPLATE_NAMES": {
       "invoice": "فاکتور",
-      "estimate": "برآورد"
+      "estimate": "برآورد",
+      "receipt": "رسید"
     },
-    "HEADER": "الگوهای حسابداری"
+    "HEADER": "الگوهای حسابداری",
+    "VIEW_GRID": "نمای شبکه‌ای",
+    "VIEW_EDITOR": "ویرایشگر",
+    "FULL_PREVIEW": "پیش‌نمایش کامل",
+    "SAVED": "قالب «{{ templateName }}» ذخیره شد"
   },
   "REGISTER_PAGE": {
     "TITLE": "ثبت‌نام",
@@ -8749,7 +8806,8 @@
     "OPEN_IMAGE": "باز کردن تصویر اصلی",
     "COMMENT_IMAGE_TYPES": "فقط تصاویر PNG، JPEG، GIF، WebP و BMP قابل پیوست هستند.",
     "COMMENT_IMAGE_LIMIT": "هر دیدگاه می‌تواند حداکثر {{ count }} تصویر داشته باشد.",
-    "COMMENT_IMAGE_FAILED": "بارگذاری {{ name }} انجام نشد."
+    "COMMENT_IMAGE_FAILED": "بارگذاری {{ name }} انجام نشد.",
+    "TASK_PROGRESS_SHARE": "{{ worked }} · {{ share }}٪ از زمان ثبت‌شده پروژه (بدون برآورد)"
   },
   "EXPENSE_VIEW": {
     "EXPENSE": "هزینه",
@@ -8916,7 +8974,11 @@
     "RUNNING": "در حال اجرا",
     "ACTIVITY_LEVEL": "فعالیت: میزان استفاده از صفحه‌کلید و ماوس هنگام ثبت زمان"
   },
-  "LANGUAGE_LEVELS": {},
+  "LANGUAGE_LEVELS": {
+    "CONVERSATIONAL": "مکالمه‌ای",
+    "NATIVE": "زبان مادری",
+    "FLUENT": "روان"
+  },
   "SPRINTS_PAGE": {
     "SPRINT": "اسپرینت",
     "SPRINT_ADDED": "اسپرینت افزوده شد",
@@ -8928,7 +8990,12 @@
     "FOR": "برای",
     "FROM": "از"
   },
-  "RECORD_VIEW_PAGE": {},
+  "RECORD_VIEW_PAGE": {
+    "BACK_TO_LIST": "بازگشت به فهرست",
+    "NOT_FOUND": "این سابقه وجود ندارد یا حذف شده است.",
+    "FORBIDDEN": "اجازه مشاهده این سابقه را ندارید.",
+    "ERROR": "بارگذاری این سابقه ناموفق بود."
+  },
   "PAGE_NOT_FOUND": {
     "404_PAGE_NOT_FOUND": "صفحه پیدا نشد",
     "TAKE_ME_HOME": "رفتن به صفحه اصلی",
@@ -9372,7 +9439,11 @@
       "ERROR": "{{ error }}"
     }
   },
-  "ONBOARDING": {},
+  "ONBOARDING": {
+    "FIRST_ORGANIZATION": "بیایید نخستین سازمان شما را ایجاد کنیم",
+    "COMPLETE_TITLE": "همه‌چیز آماده است!",
+    "COMPLETE_SUB_TITLE": "اکنون می‌خواهید به کجا بروید؟"
+  },
   "VALIDATION": {
     "FIELD_REQUIRED": "تکمیل این فیلد الزامی است!",
     "ENTER_POSITIVE_NUMBER": "لطفاً یک عدد مثبت وارد کنید!"
@@ -9413,7 +9484,12 @@
   "PIPELINE_DEAL_EDIT_PAGE": {
     "HEADER": "ویرایش معامله | فرایند فروش: «{{ name }}»"
   },
-  "SMS_GATEWAY_PAGE": {},
+  "SMS_GATEWAY_PAGE": {
+    "HEADER": "ارائه‌دهنده پیامک",
+    "TWILIO": "Twilio",
+    "TWILIO_DESCRIPTION": "ارسال اعلان‌ها و دعوت‌نامه‌های پیامکی از طریق سرویس Twilio Programmable Messaging.",
+    "DOCUMENTATION": "مستندات"
+  },
   "FEATURE_PAGE": {
     "HEADER": "مدیریت قابلیت‌های «{{ name }}»"
   },
@@ -9484,8 +9560,21 @@
     "GO_TO_LOGIN": "رفتن به صفحه ورود",
     "CONNECTION_ERROR": "برای تأیید ایمیل، اتصال به سرور برقرار نشد. اتصال اینترنت خود را بررسی کنید و پیوند را دوباره باز کنید."
   },
-  "COMMENT_REACTIONS": {},
+  "COMMENT_REACTIONS": {
+    "ADD": "افزودن واکنش",
+    "REACT_WITH": "واکنش با {{ emoji }}",
+    "REACTED_WITH": "{{ people }} با {{ emoji }} واکنش نشان دادند",
+    "YOU": "شما",
+    "OTHERS": "{{ count }} نفر دیگر",
+    "FAILED": "ذخیره واکنش ناموفق بود."
+  },
   "LOADING": "در حال بارگذاری، لطفاً منتظر بمانید...",
   "SERVER": "سرور",
-  "COMING_SOON": "این صفحه به‌زودی در دسترس خواهد بود!"
+  "COMING_SOON": "این صفحه به‌زودی در دسترس خواهد بود!",
+  "SERVER_LOG": "گزارش سرور",
+  "GAUZY_MAINTENANCE": "{{ companySite }} @ در حال تعمیر و نگهداری",
+  "SERVER_API": "سرور API",
+  "AGENT_APP": "عامل",
+  "AGENT_LOG": "گزارش عامل",
+  "SERVER_API_LOG": "گزارش سرور API"
 }
