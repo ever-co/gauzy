@@ -34,7 +34,7 @@ import { SubscriptionItem } from '../../subscription-item/subscription-item.enti
 import { SubscriptionItemService } from '../../subscription-item/subscription-item.service';
 import { SubscriptionBilling } from '../../subscription-billing/subscription-billing.entity';
 import { buildConnection, IPageSelection, resolvePageWindow } from '../pagination';
-import { toUserError } from '../wire';
+import { SentInstant, sentInstantOf, toUserError, withSentInstants } from '../wire';
 
 /** The subscription filter, as the schema declares it. */
 interface ISubscriptionFilter {
@@ -78,21 +78,13 @@ interface IUpdateSubscriptionArgs {
 }
 
 /**
- * A billing run's request with its instant read as a `Date`: the `DateTime` scalar hands a resolver the instant as
- * the caller sent it, an RFC 3339 string or a millisecond count, and the run compares instants. An instant left out
- * stays out, so the run bills as of now.
+ * A billing run's request with its instant read as a `Date` (`sentInstantOf`), for the run that compares instants.
  *
  * @param input The request as the resolver received it.
  * @returns The request the run is handed.
  */
 function billingRunRequestOf(input: ISubscriptionBillingRunRequest): ISubscriptionBillingRunRequest {
-	const sent = input.asOf as Date | string | number | null | undefined;
-
-	if (sent === undefined || sent === null) {
-		return input;
-	}
-
-	return { ...input, asOf: new Date(sent) };
+	return withSentInstants(input, ['asOf']);
 }
 
 /**
@@ -702,13 +694,13 @@ export class SubscriptionResolver {
 	@Mutation('billSubscription')
 	async billSubscription(
 		@Args('id') id: ID,
-		@Args('input') input: { asOf?: Date } | undefined,
+		@Args('input') input: { asOf?: SentInstant } | undefined,
 		@Context() context: any
 	) {
 		try {
 			const outcome = await this.subscriptionService.billCycle(
 				id,
-				{ asOf: input?.asOf, manual: true },
+				{ asOf: sentInstantOf(input?.asOf), manual: true },
 				versionExpectationOf(context?.req)
 			);
 
@@ -769,7 +761,7 @@ export class SubscriptionResolver {
 		}
 
 		return await this.subscriptionService.runBilling({
-			asOf: input.asOf,
+			asOf: sentInstantOf(input.asOf),
 			limit: input.limit,
 			subscriptionId: input.subscriptionId
 		});
