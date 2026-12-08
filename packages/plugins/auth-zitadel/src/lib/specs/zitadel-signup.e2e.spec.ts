@@ -10,6 +10,7 @@ describe('Ever Cloud confirmed sign-up (HTTP, against a mock OpenID Provider)', 
 	let browser: TestBrowser;
 
 	afterEach(async () => {
+		jest.restoreAllMocks();
 		await t?.close();
 	});
 
