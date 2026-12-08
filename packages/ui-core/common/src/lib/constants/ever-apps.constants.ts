@@ -1,6 +1,19 @@
 import { InjectionToken, Provider } from '@angular/core';
 
-export type EverAppId = 'gauzy' | 'teams' | 'works' | 'platform' | 'demand' | 'rec' | 'traduora' | 'tech';
+export type EverAppId =
+	| 'gauzy'
+	| 'teams'
+	| 'works'
+	| 'platform'
+	| 'demand'
+	| 'rec'
+	| 'traduora'
+	| 'tech'
+	| 'one'
+	| 'now'
+	| 'ops'
+	| 'pay'
+	| 'fire';
 
 /**
  * Where an Ever app stands, shown as a chip beside its name in the App Launcher: `beta` ("Beta") or `soon`
@@ -25,6 +38,12 @@ export interface IEverApp {
 	/** The host of `url`. The App Launcher does not show it (no addresses in the list, owner 2026-11-26). */
 	domain: string;
 	status?: EverAppStatus;
+	/**
+	 * Listed only where the deployment links it: the catalog gives the app no address (`url` and `domain` empty), and
+	 * `withEverAppLinks` leaves it out unless the `EVER_APP_LINKS` setting names it. The apps born in Ever Labs
+	 * (One, Now, Ops, Pay and Fire) are such apps until their production hosts are live.
+	 */
+	linkedOnly?: true;
 }
 
 export const CURRENT_EVER_APP_ID: EverAppId = 'gauzy';

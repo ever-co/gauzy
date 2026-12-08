@@ -165,4 +165,40 @@ describe('EVER_APP_LINKS', () => {
 			expect(app.logo).toBe(CATALOG[index].logo);
 		});
 	});
+
+	describe('an app listed only where the deployment links it (`linkedOnly`)', () => {
+		const ONE: IEverApp = {
+			id: 'one',
+			shortName: 'One',
+			name: 'Ever One',
+			lineKey: 'APP_LAUNCHER.LINES.ONE',
+			logo: 'o.svg',
+			url: '',
+			domain: '',
+			linkedOnly: true
+		};
+		const WITH_ONE: ReadonlyArray<IEverApp> = [...CATALOG, ONE];
+
+		it.each([undefined, '', 'works=https://works.example.com', 'zero=https://zero.example.com'])(
+			'%p: left out, the other apps as without it',
+			(raw) => {
+				expect(withEverAppLinks(WITH_ONE, raw)).toEqual(withEverAppLinks(CATALOG, raw));
+			}
+		);
+
+		it('is listed, in its catalog place, with the address the setting gives', () => {
+			const apps = withEverAppLinks(WITH_ONE, 'one=https://one-app-stage.example.com');
+			expect(apps.map((app) => [app.id, app.url, app.domain])).toEqual([
+				...CATALOG.map((app) => [app.id, app.url, app.domain]),
+				['one', 'https://one-app-stage.example.com/', 'one-app-stage.example.com']
+			]);
+			expect(apps[CATALOG.length].linkedOnly).toBe(true);
+			// The catalog keeps no address for the next deployment that reads it.
+			expect(ONE.url).toBe('');
+		});
+
+		it('is left out when its only pair is not a valid link', () => {
+			expect(withEverAppLinks(WITH_ONE, 'one=javascript:alert(1)').map((app) => app.id)).not.toContain('one');
+		});
+	});
 });

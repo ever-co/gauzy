@@ -4,7 +4,7 @@ import type { IEverApp } from '../constants/ever-apps.constants';
  * `EVER_APP_LINKS`: where this deployment's app switcher sends people for each Ever app, as `id=url` pairs separated
  * by commas, for example `platform=https://platform.example.com,works=https://works.example.com` (the format Ever
  * Teams reads from `NEXT_PUBLIC_EVER_APP_LINKS`). The ids are those of the catalog (`platform`, `works`, `teams`,
- * `gauzy`, `demand`, `rec`, `traduora`, `tech`).
+ * `gauzy`, `demand`, `rec`, `traduora`, `tech`, and the apps born in Ever Labs: `one`, `now`, `ops`, `pay`, `fire`).
  *
  * Each valid pair replaces the address (and its domain) of the app with that id; every other
  * app keeps the catalog's address, so with the setting unset the switcher is exactly the catalog. A pair is ignored
@@ -32,8 +32,9 @@ export function parseEverAppLinks(raw: string | null | undefined): Map<string, U
 
 /**
  * The catalog with this deployment's addresses (`EVER_APP_LINKS`, see {@link parseEverAppLinks}) in place of the
- * catalog's for the apps it names. The order, names, lines and logos stay the catalog's; nothing is added or
- * removed. An app the catalog marks "Soon" loses the mark when the setting links it: the deployment says it is
+ * catalog's for the apps it names. The order, names, lines and logos stay the catalog's; nothing is added, and
+ * nothing is removed but an app the catalog lists only where linked (`linkedOnly`) that the setting does not
+ * name. An app the catalog marks "Soon" loses the mark when the setting links it: the deployment says it is
  * reachable.
  *
  * @param apps - The Ever apps the switcher lists (the catalog).
@@ -50,10 +51,12 @@ export function withEverAppLinks(
 	for (const id of keep) {
 		links.delete(id);
 	}
+	const isListed = (app: IEverApp) => !app.linkedOnly || links.has(app.id);
+	const listed = apps.every(isListed) ? apps : apps.filter(isListed);
 	if (links.size === 0) {
-		return apps;
+		return listed;
 	}
-	return apps.map((app) => {
+	return listed.map((app) => {
 		const link = links.get(app.id);
 		if (!link) {
 			return app;
