@@ -1,0 +1,188 @@
+{
+  "TITLE": "Jira",
+  "UNAVAILABLE": "یکپارچه‌سازی Jira در این سرور بارگذاری نشده است (JIRA_ENABLED خاموش است).",
+  "NOT_CONFIGURED": "برنامه OAuth مربوط به Jira در این سرور پیکربندی نشده است.",
+  "ERROR": "مشکلی پیش آمد.",
+  "RETRY": "تلاش دوباره",
+  "LOADING": "در حال بارگذاری…",
+  "COMMON": {
+    "SAVE": "ذخیره",
+    "CANCEL": "لغو",
+    "REMOVE": "حذف",
+    "REFRESH": "تازه‌سازی",
+    "BACK": "بازگشت",
+    "YES": "بله",
+    "NO": "خیر",
+    "NEVER": "هرگز"
+  },
+  "CONNECT": {
+    "TITLE": "اتصال سایت ابری Jira",
+    "TEXT": "You will authorize this platform with Atlassian and come back here. Then map Jira projects to projects, import their issues as tasks, and keep them in sync.",
+    "BUTTON": "اتصال به Jira",
+    "STARTING": "در حال باز کردن Jira…"
+  },
+  "CALLBACK_ERRORS": {
+    "not_configured": "برنامه OAuth مربوط به Jira در این سرور پیکربندی نشده است.",
+    "denied": "Atlassian did not authorize the connection.",
+    "invalid_state": "مهلت فرایند اتصال تمام شده یا قبلاً استفاده شده است. دوباره آن را آغاز کنید.",
+    "exchange_failed": "Atlassian refused the authorization code. Start the flow again.",
+    "site_unreadable": "The Jira sites of your account could not be read after authorizing.",
+    "no_site": "حساب Atlassian شما به هیچ سایت Jira Cloud قابل استفاده برای این برنامه دسترسی ندارد.",
+    "site_mismatch": "این اتصال در سایتی از Jira نگاشت دارد که حساب Atlassian شما دیگر به آن دسترسی ندارد؛ بنابراین بدون تغییر حفظ شده است. با حسابی متصل شوید که به آن سایت دسترسی دارد یا ابتدا نگاشت‌ها را حذف کنید.",
+    "not_saved": "ذخیره اتصال انجام نشد."
+  },
+  "CONNECTED": {
+    "TITLE": "اتصال به Jira برقرار است.",
+    "SITE": "سایت",
+    "ACCOUNT": "Atlassian account",
+    "CONNECTED_ON": "زمان اتصال",
+    "OPEN_SETTINGS": "باز کردن تنظیمات",
+    "ATTENTION": "این اتصال به بررسی نیاز دارد: {{ reason }}",
+    "REASONS": {
+      "token_refused": "اتصال Jira را دوباره برقرار کنید."
+    }
+  },
+  "SETTINGS": {
+    "TITLE": "تنظیمات Jira",
+    "OVERVIEW": "اتصال",
+    "DISCONNECT": "قطع اتصال",
+    "DISCONNECT_CONFIRM": "Disconnect Jira from this organization? The mappings and the site's webhook go; the imported tasks stay.",
+    "DISCONNECTED": "اتصال Jira قطع شد."
+  },
+  "SITES": {
+    "TITLE": "Jira site",
+    "REQUIRED": "حساب Atlassian شما به چند سایت Jira دسترسی دارد. سایتی را که این اتصال باید با آن کار کند انتخاب کنید؛ تا پیش از انتخاب، همگام‌سازی انجام نمی‌شود.",
+    "SITE": "سایت",
+    "CHOOSE": "استفاده از این سایت",
+    "CHOSEN": "اکنون اتصال با این سایت کار می‌کند.",
+    "NONE": "هنوز انتخاب نشده است",
+    "EMPTY": "اتصال Jira را دوباره برقرار کنید.",
+    "LOCKED": "اتصالی که نگاشت دارد، سایت فعلی خود را حفظ می‌کند؛ زیرا هر نگاشت پروژه Jira را با شناسه‌ای مشخص می‌کند که فقط همان سایت می‌شناسد. برای انتخاب سایت دیگر، ابتدا نگاشت‌ها را حذف کنید."
+  },
+  "WEBHOOK": {
+    "TITLE": "وب‌هوک",
+    "INTRO": "Jira delivers the changes of the mapped projects to this server through one webhook per connection. Jira expires it after 30 days; the server renews it before then. Without it, the scheduled import picks the changes up.",
+    "ACTIVE": "Registered; Jira keeps it until {{ date }}.",
+    "NONE": "هیچ وب‌هوکی ثبت نشده است.",
+    "FAILED": "آخرین تلاش برای ثبت ناموفق بود: {{ error }}",
+    "REGISTER": "ثبت دوباره",
+    "OUTCOMES": {
+      "off": "وب‌هوکی استفاده نمی‌شود: وب‌هوک‌ها در این سرور غیرفعال‌اند، یا اتصال هنوز سایتی ندارد یا منتظر اتصال دوباره است. در عوض، درون‌ریزی زمان‌بندی‌شده تغییرات Jira را دریافت می‌کند.",
+      "unchanged": "وب‌هوک از قبل با نگاشت‌ها هماهنگ بود (تا وقتی هیچ نگاشتی Issueها را وارد نکند، نیازی به وب‌هوک نیست).",
+      "registered": "وب‌هوک ثبت شد.",
+      "refreshed": "وب‌هوک تمدید شد.",
+      "removed": "وب‌هوک حذف شد؛ هیچ نگاشتی داده‌ای را به داخل وارد نمی‌کند.",
+      "failed": "ثبت وب‌هوک انجام نشد؛ خطای بالا را ببینید."
+    }
+  },
+  "MAPPINGS": {
+    "TITLE": "پروژه‌های Jira و پروژه‌ها",
+    "INTRO": "Each Jira project maps to one project. Inbound brings the Jira project's issues in as tasks; outbound sends the project's tasks to the Jira project (one outbound mapping per project).",
+    "EMPTY": "هنوز پروژه‌ای از Jira نگاشت نشده است.",
+    "JIRA_PROJECT": "پروژه Jira",
+    "PROJECT": "پروژه",
+    "DIRECTION": "جهت",
+    "STATUS_MAP": "وضعیت وظیفه برای هر وضعیت Jira",
+    "STATUS_MAP_HINT": "نام وضعیتی که وظیفه برای هر دسته وضعیت Jira می‌گیرد. اگر خالی بماند، مقدار پیش‌فرض حفظ می‌شود.",
+    "NAMED_STATUSES_HINT": "برای هر وضعیت Jira می‌توان نگاشت جداگانه‌ای تعیین کرد که بر دسته آن اولویت دارد. برای پیروی از دسته، آن را خالی بگذارید.",
+    "CATEGORIES": {
+      "new": "برای انجام",
+      "indeterminate": "در حال انجام",
+      "done": "انجام‌شده"
+    },
+    "ISSUE_TYPES": "انواع Issue",
+    "ISSUE_TYPES_HINT": "فقط این نوع Issueها وارد شوند. اگر هیچ موردی انتخاب نشود، همه انواع وارد می‌شوند.",
+    "ISSUE_TYPES_ALL": "همه انواع",
+    "ISSUE_TYPES_SOME": "{{ count }} مورد انتخاب‌شده",
+    "SYNC": "همگام‌سازی",
+    "ENABLED": "روشن",
+    "DISABLED": "خاموش",
+    "ADD": "نگاشت پروژه Jira",
+    "ADDING": "در حال ذخیره…",
+    "REMOVE_CONFIRM": "این نگاشت حذف شود؟ وظایف درون‌ریزی‌شده باقی می‌مانند.",
+    "IMPORT": "درون‌ریزی تغییرات",
+    "IMPORT_FULL": "درون‌ریزی همه موارد",
+    "IMPORT_STARTED": "درون‌ریزی آغاز شد؛ اجراهای آن را در پایین ببینید.",
+    "LAST_IMPORT": "آخرین درون‌ریزی",
+    "LAST_ERROR": "آخرین خطا",
+    "DIRECTIONS": {
+      "inbound": "ورودی (Jira ← وظایف)",
+      "outbound": "خروجی (وظایف ← Jira)",
+      "both": "دوطرفه"
+    },
+    "NO_JIRA_PROJECTS": "این سایت پروژه‌ای ندارد که اتصال بتواند آن را ببیند."
+  },
+  "RUNS": {
+    "TITLE": "اجراها",
+    "EMPTY": "هنوز اجرایی ثبت نشده است.",
+    "KIND": "نوع",
+    "FULL": "(کامل)",
+    "STATUS": "وضعیت",
+    "STARTED": "شروع",
+    "FINISHED": "پایان",
+    "COUNTS": "ایجادشده / به‌روزرسانی‌شده / ردشده / ناموفق",
+    "CONFLICTS": "تعارض‌ها",
+    "SHOW_CONFLICTS": "نمایش تعارض‌های شناسایی‌شده در این اجرا",
+    "REPORT": "گزارش",
+    "REPORT_LINE": "{{ issues }} ایشو در {{ pages }} صفحه؛ {{ comments }} دیدگاه و {{ links }} پیوند",
+    "REPORT_PARTIAL": "فرایند زودتر متوقف شد؛ درون‌ریزی بعدی از همان نقطه ادامه می‌یابد.",
+    "REPORT_FAILURES": "اعمال‌نشده:",
+    "REPORT_MORE": "و {{ count }} مورد دیگر",
+    "ERROR": "خطا",
+    "KINDS": {
+      "import": "درون‌ریزی",
+      "webhook": "وب‌هوک"
+    },
+    "STATUSES": {
+      "running": "در حال اجرا",
+      "done": "انجام‌شده",
+      "failed": "ناموفق"
+    }
+  },
+  "CONFLICTS": {
+    "TITLE": "تعارض‌های همگام‌سازی",
+    "INTRO": "یک فیلد هم در Jira و هم در سامانه تغییر کرده است. مقدار Jira روی وظیفه اعمال شده و مقدار وظیفه نیز اینجا نگهداری می‌شود: مقدار Jira را حفظ کنید یا مقدار وظیفه را بازگردانید.",
+    "STATUS_LABEL": "Conflicts to show",
+    "STATUSES": {
+      "open": "باز",
+      "resolved": "حل‌شده"
+    },
+    "RUN_FILTER": "یافت‌شده در یک اجرا.",
+    "SHOW_ALL": "نمایش همه اجراها",
+    "EMPTY": "تعارض بازی وجود ندارد.",
+    "EMPTY_RESOLVED": "تعارض حل‌شده‌ای وجود ندارد.",
+    "TASK": "وظیفه",
+    "OPEN_TASK": "باز کردن وظیفه",
+    "ITEM": "Issue Jira با شناسه {{ id }}",
+    "FIELD": "فیلد",
+    "PLATFORM_VALUE": "مقدار وظیفه",
+    "EXTERNAL_VALUE": "مقدار Jira (اعمال‌شده)",
+    "EMPTY_VALUE": "خالی",
+    "SHOW_FULL": "نمایش همه",
+    "SHOW_LESS": "نمایش کمتر",
+    "FOUND": "یافت شد",
+    "RESOLVE": "حل تعارض",
+    "RESOLUTION": "نتیجه",
+    "SHOW_MORE": "نمایش تعارض‌های قدیمی‌تر",
+    "KEEP_EXTERNAL": "حفظ مقدار Jira",
+    "KEEP_PLATFORM": "بازگرداندن مقدار وظیفه",
+    "KEPT_EXTERNAL": "حل شد: مقدار فعلی وظیفه حفظ می‌شود.",
+    "KEPT_PLATFORM": "مقدار وظیفه دوباره ثبت شد.",
+    "FIELDS": {
+      "title": "عنوان",
+      "description": "توضیحات",
+      "status": "وضعیت",
+      "priority": "اولویت",
+      "dueDate": "تاریخ سررسید"
+    },
+    "RESOLUTIONS": {
+      "kept_external": "مقدار Jira حفظ شد",
+      "kept_platform": "مقدار وظیفه بازگردانده شد.",
+      "superseded": "Replaced by a later conflict"
+    },
+    "ERRORS": {
+      "STALE": "از زمان شناسایی تعارض، وظیفه تغییر کرده است؛ بنابراین مقدار آن بازنویسی نشد. مقدار Jira را نگه دارید یا وظیفه را ویرایش کنید.",
+      "NOT_FOUND": "This conflict was resolved already; the list was read again."
+    }
+  }
+}
