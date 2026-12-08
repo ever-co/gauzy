@@ -18,6 +18,19 @@ describe('Ever Cloud confirmed sign-up (HTTP, against a mock OpenID Provider)', 
 		return browser.follow(`${t.baseUrl}/api/auth/zitadel`, TEST_CLIENT_BASE_URL);
 	}
 
+	/** A concurrent sign-in runs `meanwhile` just before the next one holds the waiting sign-up. */
+	function concurrentlyBeforeTheHold(meanwhile: (pendingKey: string) => Promise<void>): void {
+		const hold = t.store.hold.bind(t.store);
+		let done = false;
+		jest.spyOn(t.store, 'hold').mockImplementation(async (namespace: string, key: string) => {
+			if (namespace === 'pending-signup' && !done) {
+				done = true;
+				await meanwhile(key);
+			}
+			return hold(namespace, key);
+		});
+	}
+
 	describe('with the sign-up path on (cloud)', () => {
 		beforeEach(async () => {
 			t = await createZitadelTestApp({ env: { EVER_INSTALL_SOURCE: 'cloud', ZITADEL_SIGNUP_ENABLED: 'true' } });
@@ -191,6 +204,43 @@ describe('Ever Cloud confirmed sign-up (HTTP, against a mock OpenID Provider)', 
 			});
 			expect(created.status).toBe(200);
 			expect(t.gauzyAuth.registered).toEqual([expect.objectContaining({ terms: [tos, privacy] })]);
+		});
+
+		describe('when a concurrent sign-in changed the waiting sign-up before this one held it', () => {
+			const accepted = { documentId: 'tos:gauzy', version: '1.0.2', sha256: 'a'.repeat(64), locale: 'en' };
+
+			beforeEach(async () => {
+				t.terms.required = [{ ...accepted, url: '/legal/tos', title: 'Terms of Service' } as never];
+				t.gate.allowed = false;
+				const landing = await signIn('buyer', { email: 'buyer@example.test' });
+				const refused = await browser.post(`${t.baseUrl}/api/auth/zitadel/signup`, {
+					handoff: hashParam(landing, 'handoff'),
+					confirm: true,
+					terms: [accepted]
+				});
+				expect(refused.status).toBe(403);
+				t.gate.allowed = true;
+			});
+
+			it('offers the confirmation page when the other one dropped it', async () => {
+				const republished = { ...accepted, sha256: 'c'.repeat(64) };
+				t.terms.required = [{ ...republished, url: '/legal/tos', title: 'Terms of Service' } as never];
+				concurrentlyBeforeTheHold((pendingKey) => t.store.delete('pending-signup', pendingKey));
+				const back = await signIn('buyer', { email: 'buyer@example.test' });
+				expect(back).toMatch(`${TEST_CLIENT_BASE_URL}/#/auth/ever-id/signup?handoff=`);
+				expect(t.gauzyAuth.registered).toHaveLength(0);
+			});
+
+			it('signs in to the account the other one created and linked', async () => {
+				concurrentlyBeforeTheHold(async (pendingKey) => {
+					await t.store.delete('pending-signup', pendingKey);
+					const user = t.accounts.addUser({ email: 'buyer@example.test' });
+					await t.accounts.link([user], { issuer: t.issuer.issuer, subject: 'buyer' }, 'signup');
+				});
+				const back = await signIn('buyer', { email: 'buyer@example.test' });
+				expect(back).toMatch(`${TEST_CLIENT_BASE_URL}/#/auth/ever-id?handoff=`);
+				expect(t.gauzyAuth.registered).toHaveLength(0);
+			});
 		});
 
 		it('requires every document Gauzy currently requires before creating anything', async () => {

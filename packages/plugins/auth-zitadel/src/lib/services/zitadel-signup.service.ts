@@ -134,7 +134,7 @@ export class ZitadelSignupService {
 	/**
 	 * Called for a verified identity without a link: resumes a confirmed sign-up waiting for this
 	 * identity, or offers the confirmation page (also when the documents the waiting sign-up accepted are no
-	 * longer the ones required, see {@link dropIfTermsOutdated}).
+	 * longer the ones required, see {@link termsOutdated}).
 	 *
 	 * @throws 409 `handoff_busy` while another attempt finishes this identity's sign-up.
 	 */
@@ -145,13 +145,11 @@ export class ZitadelSignupService {
 		redirect?: string
 	): Promise<{ type: 'workspaces'; response: ZitadelSigninWorkspaceResponse } | { type: 'signup'; key: string }> {
 		const pendingKey = this.pendingKey(identity);
-		const pending = await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey);
 		let dropped: ZitadelPendingSignup | null = null;
-		if (pending) {
-			const outcome = await this.withIdentityHeld(pendingKey, async () => {
-				const outdated = await this.dropIfTermsOutdated(pendingKey);
-				return outdated ? { dropped: outdated } : { result: await this.attempt(pending, idToken.sid, hints) };
-			});
+		if (await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey)) {
+			const outcome = await this.withIdentityHeld(pendingKey, () =>
+				this.resumeOrDrop(identity, pendingKey, idToken.sid, hints)
+			);
 			const result = outcome.result;
 			if (result) {
 				return result.type === 'workspaces' ? result : { type: 'signup', key: result.key };
@@ -370,21 +368,53 @@ export class ZitadelSignupService {
 	}
 
 	/**
-	 * Drops a confirmed sign-up that has no account yet when the documents it accepted are no longer the
-	 * ones Gauzy requires: one it accepted was republished (another version, or the same version with other
-	 * text, so another `sha256`) or is no longer required, or Gauzy now requires one it did not accept.
-	 * Gauzy's register path refuses a republished claim, so resuming would refuse it again on every Ever ID
-	 * sign-in; and it does not check that every required document was accepted (only the confirmation does,
-	 * see {@link assertRequiredTermsAccepted}), so resuming would create an account without a document
-	 * Gauzy requires. Dropping it lets this sign-in offer the confirmation page again with the documents
-	 * required now. Called while the identity's pending sign-up is held.
+	 * Decides, while the identity's pending sign-up is held, on that sign-up as it is now: a concurrent
+	 * sign-in may have finished or dropped it since {@link offer} saw it.
 	 *
-	 * @returns The dropped sign-up, or `null` when it was kept.
+	 * - Gone: signs in to the account a concurrent sign-in linked, if any; otherwise `{}`, and the caller
+	 *   offers the confirmation page.
+	 * - Its documents outdated ({@link termsOutdated}): dropped and returned, so the caller offers the
+	 *   confirmation page again.
+	 * - Otherwise: resumed with this record, so what a concurrent attempt wrote (a `userId`) is kept.
 	 */
-	private async dropIfTermsOutdated(pendingKey: string): Promise<ZitadelPendingSignup | null> {
+	private async resumeOrDrop(
+		identity: ZitadelIdentity,
+		pendingKey: string,
+		sid: string | undefined,
+		hints: ZitadelClaimHints
+	): Promise<{ result?: ZitadelSignupResult; dropped?: ZitadelPendingSignup }> {
 		const pending = await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey);
-		if (!pending || pending.userId) {
-			return null;
+		if (!pending) {
+			const linked = await this.accounts.findLinkedUsers(identity.issuer, identity.subject);
+			if (!linked.length) {
+				return {};
+			}
+			const response = await this.workspaces.signIn(linked, identity, hints, sid);
+			return { result: { type: 'workspaces', response } };
+		}
+		if (this.termsOutdated(pending)) {
+			await this.store.delete('pending-signup', pendingKey);
+			this.logger.log(
+				'A confirmed Ever ID sign-up was offered again: the legal documents it accepted are no longer the ones required.'
+			);
+			return { dropped: pending };
+		}
+		return { result: await this.attempt(pending, sid, hints) };
+	}
+
+	/**
+	 * Whether a confirmed sign-up that has no account yet accepted other documents than the ones Gauzy
+	 * requires now: one it accepted was republished (another version, or the same version with other text,
+	 * so another `sha256`) or is no longer required, or Gauzy now requires one it did not accept. Gauzy's
+	 * register path refuses a republished claim, so resuming would refuse it again on every Ever ID sign-in;
+	 * and it does not check that every required document was accepted (only the confirmation does, see
+	 * {@link assertRequiredTermsAccepted}), so resuming would create an account without a document Gauzy
+	 * requires. Such a sign-up is offered the confirmation page again with the documents required now.
+	 * Documents are compared as {@link details} shows them, in the sign-up's locale.
+	 */
+	private termsOutdated(pending: ZitadelPendingSignup): boolean {
+		if (pending.userId) {
+			return false;
 		}
 		const accepted = pending.terms ?? [];
 		const required = this.termsDocuments.getRequiredDocuments(pending.locale);
@@ -392,17 +422,10 @@ export class ZitadelSignupService {
 			document.documentId === claim.documentId &&
 			document.version === claim.version &&
 			document.sha256 === claim.sha256;
-		const outdated =
+		return (
 			accepted.some((claim) => !required.some((document) => same(claim, document))) ||
-			required.some((document) => !accepted.some((claim) => same(claim, document)));
-		if (!outdated) {
-			return null;
-		}
-		await this.store.delete('pending-signup', pendingKey);
-		this.logger.log(
-			'A confirmed Ever ID sign-up was offered again: the legal documents it accepted are no longer the ones required.'
+			required.some((document) => !accepted.some((claim) => same(claim, document)))
 		);
-		return pending;
 	}
 
 	/**
