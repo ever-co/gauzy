@@ -1,6 +1,7 @@
 import { PermissionsEnum } from '@gauzy/contracts';
 import { defineDeclarativePlugin, PluginNavItemInput, PluginRouteInput } from '@gauzy/plugin-ui';
 import en from '../i18n/en.json';
+import fa from '../i18n/fa.json';
 
 /** Path of the settings page, relative to `/pages/settings`. */
 export const USAGE_STATISTICS_PATH = 'usage-statistics';
@@ -57,5 +58,5 @@ export const EverStatsUiPlugin = defineDeclarativePlugin('ever-stats', {
 	],
 	permissionKeys: [],
 	translationNamespace: 'EVER_STATS',
-	translations: { en }
+	translations: { en, fa }
 });
