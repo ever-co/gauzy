@@ -1,5 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { normalizeDecimal } from '../subscription.cycle';
+import { instantOf } from '../subscription.instant';
 
 /**
  * The wire shapes a resolver answers with.
@@ -113,7 +114,7 @@ export function sentInstantOf(sent: SentInstant): Date | undefined {
 		return undefined;
 	}
 
-	return new Date(sent);
+	return instantOf(sent);
 }
 
 /**
