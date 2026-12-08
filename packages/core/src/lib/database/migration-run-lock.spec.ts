@@ -1,6 +1,7 @@
 import { DataSource, MigrationExecutor, QueryRunner } from 'typeorm';
 import { MysqlQueryRunner } from 'typeorm/driver/mysql/MysqlQueryRunner';
 import type { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver';
+import { takeKeyColumnGenerations } from './generated-column-synchronization';
 import {
 	MIGRATION_RUN_LOCK_KEYS,
 	MYSQL_MIGRATION_RUN_LOCK,
@@ -582,21 +583,23 @@ describe('migration run lock', () => {
 
 		it('records on MySQL the expression of a generated column a migration created before TypeORM synchronizes', async () => {
 			const log: string[] = [];
+			const keyColumn = {
+				databaseName: 'deletedKey',
+				generatedType: 'STORED',
+				asExpression: 'IF(1, 1, 0)',
+				isSelect: false,
+				isInsert: false,
+				isUpdate: false
+			};
 			const dataSource = {
 				options: { type: 'mysql' },
 				isInitialized: true,
 				metadataTableName: 'typeorm_metadata',
-				entityMetadatas: [
-					{
-						tableName: 'channel',
-						indices: [],
-						columns: [{ databaseName: 'deletedKey', generatedType: 'STORED', asExpression: 'IF(1, 1, 0)' }]
-					}
-				],
-				query: async (sql: string) => {
+				entityMetadatas: [{ tableName: 'channel', indices: [], columns: [keyColumn] }],
+				query: async (sql: string, parameters: unknown[] = []) => {
 					const inserts = sql.startsWith('INSERT');
 					if (inserts) {
-						log.push('record the expression of channel.deletedKey');
+						log.push(`record the expression of channel.deletedKey: ${parameters[4]}`);
 					}
 					const readsColumns = sql.includes('COLUMNS');
 					if (readsColumns) {
@@ -609,15 +612,25 @@ describe('migration run lock', () => {
 					return [];
 				}
 			};
+			// As `buildMetadatas` leaves it: the key column without its generation.
+			takeKeyColumnGenerations(dataSource as unknown as DataSource);
 			jest.spyOn(DataSource.prototype, 'synchronize').mockImplementation(async (drop?: boolean) => {
-				log.push(`synchronize, drop first: ${drop}`);
+				log.push(
+					`synchronize, drop first: ${drop}, channel.deletedKey generated as: ${keyColumn.asExpression}`
+				);
 			});
 
 			await MigrationLockingDataSource.prototype.synchronize.call(
 				dataSource as unknown as MigrationLockingDataSource
 			);
 
-			expect(log).toEqual(['record the expression of channel.deletedKey', 'synchronize, drop first: false']);
+			expect({ log, generatedAfterwardsAs: keyColumn.asExpression }).toEqual({
+				log: [
+					'record the expression of channel.deletedKey: IF(1, 1, 0)',
+					'synchronize, drop first: false, channel.deletedKey generated as: IF(1, 1, 0)'
+				],
+				generatedAfterwardsAs: undefined
+			});
 		});
 	});
 });
