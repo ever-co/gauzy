@@ -5,6 +5,10 @@
  * refuses both ("must be a Date instance"). Each member below is read as a `Date` before it is validated, as the
  * billing run's `asOf` always was; a `Date`, a missing member and null keep reaching the handler as they did.
  *
+ * Unlike `asOf`, these members read only ISO 8601 text on a real day and a millisecond count. A boolean, a list or an
+ * object was refused before they were read at all, and still is: the engine's own conversion turns `true` into an
+ * instant in 1970.
+ *
  * `@gauzy/core` boots the whole application graph from its barrel; the DTOs read only the money layer and the base
  * DTO's class from it, and the base DTO's tenant members are not what these cases are about.
  */
@@ -31,6 +35,21 @@ const SENT_FORMS: [string, string | number][] = [
 	['a millisecond count', NOVEMBER_26.getTime()]
 ];
 
+/** November 26 in each form the members read by the subscription instant rule take it. */
+const INSTANT_FORMS: [string, string | number][] = [
+	...SENT_FORMS,
+	['RFC 3339 text with spaces around it', ` ${NOVEMBER_26.toISOString()} `]
+];
+
+/** Values a JSON body can carry in an instant's place that name no instant. */
+const NOT_INSTANTS: [string, unknown][] = [
+	['a boolean', true],
+	['a one-item list of RFC 3339 text', [NOVEMBER_26.toISOString()]],
+	['an object', { at: NOVEMBER_26.toISOString() }],
+	['a day the calendar does not have', '2026-02-30'],
+	['text that is not ISO 8601', 'November 26, 2026']
+];
+
 /** The pipe every one of these routes states: `@UseValidationPipe({ transform: true, whitelist: true })`. */
 const ROUTE_PIPE = new ValidationPipe({ transform: true, whitelist: true });
 
@@ -45,7 +64,7 @@ async function readByRoutePipe<T>(metatype: new () => T, body: Record<string, un
 }
 
 describe('POST /subscriptions/:id/pause', () => {
-	it.each(SENT_FORMS)('reads an until sent as %s as that instant', async (_form, sent) => {
+	it.each(INSTANT_FORMS)('reads an until sent as %s as that instant', async (_form, sent) => {
 		const read = await readByRoutePipe(PauseSubscriptionDTO, { until: sent, reason: 'Marie is away.' });
 
 		expect(read.until).toEqual(NOVEMBER_26);
@@ -67,10 +86,29 @@ describe('POST /subscriptions/:id/pause', () => {
 			BadRequestException
 		);
 	});
+
+	it.each(NOT_INSTANTS)('refuses an until sent as %s', async (_form, sent) => {
+		await expect(readByRoutePipe(PauseSubscriptionDTO, { until: sent })).rejects.toThrow(BadRequestException);
+	});
 });
 
 describe('POST /subscription-billings', () => {
-	it.each(SENT_FORMS)('reads a period and a due date sent as %s as those instants', async (_form, sent) => {
+	/**
+	 * @param members The members that replace the cycle's own.
+	 * @returns A cycle body with a readable period, an amount and a currency.
+	 */
+	function cycleBody(members: Record<string, unknown>): Record<string, unknown> {
+		return {
+			subscriptionId: SUBSCRIPTION,
+			periodStart: NOVEMBER_26.toISOString(),
+			periodEnd: DECEMBER_26.toISOString(),
+			amount: '120.000000',
+			currency: 'USD',
+			...members
+		};
+	}
+
+	it.each(INSTANT_FORMS)('reads a period and a due date sent as %s as those instants', async (_form, sent) => {
 		const read = await readByRoutePipe(CreateSubscriptionBillingDTO, {
 			subscriptionId: SUBSCRIPTION,
 			periodStart: sent,
@@ -112,10 +150,28 @@ describe('POST /subscription-billings', () => {
 			})
 		).rejects.toThrow(BadRequestException);
 	});
+
+	it.each(NOT_INSTANTS)('refuses a period start sent as %s', async (_form, sent) => {
+		await expect(readByRoutePipe(CreateSubscriptionBillingDTO, cycleBody({ periodStart: sent }))).rejects.toThrow(
+			BadRequestException
+		);
+	});
+
+	it.each(NOT_INSTANTS)('refuses a period end sent as %s', async (_form, sent) => {
+		await expect(readByRoutePipe(CreateSubscriptionBillingDTO, cycleBody({ periodEnd: sent }))).rejects.toThrow(
+			BadRequestException
+		);
+	});
+
+	it.each(NOT_INSTANTS)('refuses a due date sent as %s', async (_form, sent) => {
+		await expect(readByRoutePipe(CreateSubscriptionBillingDTO, cycleBody({ dueAt: sent }))).rejects.toThrow(
+			BadRequestException
+		);
+	});
 });
 
 describe('PUT /subscription-billings/:id', () => {
-	it.each(SENT_FORMS)('reads a due date sent as %s as that instant', async (_form, sent) => {
+	it.each(INSTANT_FORMS)('reads a due date sent as %s as that instant', async (_form, sent) => {
 		const read = await readByRoutePipe(UpdateSubscriptionBillingDTO, { amount: '90.000000', dueAt: sent });
 
 		expect(read).toEqual({ amount: '90.000000', dueAt: NOVEMBER_26 });
@@ -130,10 +186,16 @@ describe('PUT /subscription-billings/:id', () => {
 			amount: '90.000000'
 		});
 	});
+
+	it.each(NOT_INSTANTS)('refuses a due date sent as %s', async (_form, sent) => {
+		await expect(readByRoutePipe(UpdateSubscriptionBillingDTO, { dueAt: sent })).rejects.toThrow(
+			BadRequestException
+		);
+	});
 });
 
 describe('POST /subscription-billings/:id/pay', () => {
-	it.each(SENT_FORMS)('reads a paidAt sent as %s as that instant', async (_form, sent) => {
+	it.each(INSTANT_FORMS)('reads a paidAt sent as %s as that instant', async (_form, sent) => {
 		const read = await readByRoutePipe(PaySubscriptionBillingDTO, {
 			paidAt: sent,
 			note: 'Bank transfer from Acme.'
@@ -148,6 +210,10 @@ describe('POST /subscription-billings/:id/pay', () => {
 		});
 		await expect(readByRoutePipe(PaySubscriptionBillingDTO, { paidAt: null })).resolves.toEqual({ paidAt: null });
 		await expect(readByRoutePipe(PaySubscriptionBillingDTO, {})).resolves.toEqual({});
+	});
+
+	it.each(NOT_INSTANTS)('refuses a paidAt sent as %s', async (_form, sent) => {
+		await expect(readByRoutePipe(PaySubscriptionBillingDTO, { paidAt: sent })).rejects.toThrow(BadRequestException);
 	});
 });
 

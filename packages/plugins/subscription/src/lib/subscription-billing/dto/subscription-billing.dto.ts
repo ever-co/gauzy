@@ -1,8 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import { IsDate, IsEnum, IsInt, IsObject, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { CurrencyCode, ID } from '@gauzy/contracts';
 import { TenantOrganizationBaseDTO } from '@gauzy/core';
+import { toSentInstant } from '../../subscription.instant';
 import { SubscriptionBillingStatus } from '../../subscription.types';
 
 /**
@@ -51,7 +52,7 @@ export class SubscriptionBillingDTO extends TenantOrganizationBaseDTO {
 
 	@ApiPropertyOptional({ type: () => 'timestamptz' })
 	@IsOptional()
-	@Type(() => Date)
+	@Transform(toSentInstant)
 	@IsDate()
 	readonly dueAt?: Date;
 

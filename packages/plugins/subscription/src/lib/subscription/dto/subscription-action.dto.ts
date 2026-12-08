@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
 	ArrayMaxSize,
 	ArrayNotEmpty,
@@ -15,6 +15,7 @@ import {
 } from 'class-validator';
 import { ID } from '@gauzy/contracts';
 import { SUBSCRIPTION_BILLING_RUN_MAX_NAMED } from '../../billing-run/subscription-billing-run.rules';
+import { toSentInstant } from '../../subscription.instant';
 
 /**
  * A pause: for how long, and why.
@@ -25,7 +26,7 @@ import { SUBSCRIPTION_BILLING_RUN_MAX_NAMED } from '../../billing-run/subscripti
 export class PauseSubscriptionDTO {
 	@ApiPropertyOptional({ type: () => 'timestamptz', description: 'When the subscription resumes itself.' })
 	@IsOptional()
-	@Type(() => Date)
+	@Transform(toSentInstant)
 	@IsDate()
 	readonly until?: Date;
 
