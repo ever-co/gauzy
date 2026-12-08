@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -318,23 +318,27 @@ function sqliteDatabase(): ThrowawayDatabase {
 	};
 }
 
-/** A database created on the server `url` names, under a name only this run uses. */
+/** A database created on the server `url` names, under a name only this run uses, and dropped only once created. */
 function serverDatabase(type: 'mysql' | 'postgres', url: string): ThrowawayDatabase {
-	const database = `gauzy_sync_runtime_${Date.now()}`;
+	const database = `gauzy_sync_runtime_${randomBytes(6).toString('hex')}`;
 	const server = new DataSource({ type, url, logging: false });
+	let created = false;
 	return {
 		type,
 		create: async () => {
 			await server.initialize();
 			await server.query(`CREATE DATABASE ${quotedName(type, database)}`);
+			created = true;
 			return { type, url: withDatabase(url, database) };
 		},
 		drop: async () => {
 			if (!server.isInitialized) {
 				return;
 			}
-			await closeOtherSessions(server, type, database);
-			await server.query(`DROP DATABASE IF EXISTS ${quotedName(type, database)}`);
+			if (created) {
+				await closeOtherSessions(server, type, database);
+				await server.query(`DROP DATABASE IF EXISTS ${quotedName(type, database)}`);
+			}
 			await server.destroy();
 		}
 	};

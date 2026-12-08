@@ -1,5 +1,6 @@
 // cspell:ignore relname indexdef indexrelid relnamespace regnamespace conindid
 import 'reflect-metadata';
+import { randomBytes } from 'crypto';
 
 import { DataSource, EntityMetadata, MigrationInterface, QueryRunner, Table, getMetadataArgsStorage } from 'typeorm';
 import { CreateSequenceTable1791000000000 } from './migrations/1791000000000-CreateSequenceTable';
@@ -738,6 +739,32 @@ function mysqlServer() {
 	};
 }
 
+/** A database on the MySQL server `GAUZY_MIGRATION_TEST_MYSQL_URL` names, dropped only by the run that created it. */
+class MysqlThrowaway {
+	readonly name = `gauzy_sync_${randomBytes(6).toString('hex')}`;
+
+	private server: DataSource | undefined;
+
+	private created = false;
+
+	async create(): Promise<void> {
+		this.server = new DataSource({ type: 'mysql', ...mysqlServer(), logging: false });
+		await this.server.initialize();
+		await this.server.query(`CREATE DATABASE \`${this.name}\``);
+		this.created = true;
+	}
+
+	async drop(): Promise<void> {
+		if (!this.server?.isInitialized) {
+			return;
+		}
+		if (this.created) {
+			await this.server.query(`DROP DATABASE IF EXISTS \`${this.name}\``);
+		}
+		await this.server.destroy();
+	}
+}
+
 /** What `DataSource.initialize` builds before it connects, so the metadata is there without a server. */
 interface MetadataBuilder {
 	buildMetadatas(): Promise<void>;
@@ -1019,21 +1046,18 @@ describe('the unique rules the migrations create, under schema synchronization',
 	});
 
 	describeWhen(!!mysqlUrl)('a MySQL database schema synchronization builds', () => {
-		const database = `gauzy_sync_${Date.now()}`;
-		let server: DataSource;
+		const database = new MysqlThrowaway();
 		let dataSource: DataSource;
 		let query: RunQuery;
 		const migratedHeld = new Map<string, HeldMysqlTable>();
 
 		beforeAll(async () => {
-			server = new DataSource({ type: 'mysql', ...mysqlServer(), logging: false });
-			await server.initialize();
-			await server.query(`CREATE DATABASE \`${database}\``);
+			await database.create();
 			dataSource = await withModulesOn('mysql', async (entities) => {
 				const source = new MigrationLockingDataSource({
 					type: 'mysql',
 					...mysqlServer(),
-					database,
+					database: database.name,
 					entities,
 					logging: false
 				});
@@ -1049,10 +1073,7 @@ describe('the unique rules the migrations create, under schema synchronization',
 			if (dataSource?.isInitialized) {
 				await dataSource.destroy();
 			}
-			if (server?.isInitialized) {
-				await server.query(`DROP DATABASE IF EXISTS \`${database}\``);
-				await server.destroy();
-			}
+			await database.drop();
 		}, SYNCHRONIZATION_TIMEOUT);
 
 		it(
