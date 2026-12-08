@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import { IsDate, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 /**
@@ -10,6 +11,7 @@ import { IsDate, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-valid
 export class PaySubscriptionBillingDTO {
 	@ApiPropertyOptional({ type: () => 'timestamptz' })
 	@IsOptional()
+	@Type(() => Date)
 	@IsDate()
 	readonly paidAt?: Date;
 

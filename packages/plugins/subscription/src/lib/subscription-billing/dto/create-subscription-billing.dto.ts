@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import { IsDate, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { CurrencyCode, ID } from '@gauzy/contracts';
 import { SubscriptionBillingDTO } from './subscription-billing.dto';
@@ -18,11 +19,13 @@ export class CreateSubscriptionBillingDTO extends SubscriptionBillingDTO {
 
 	@ApiProperty({ type: () => 'timestamptz' })
 	@IsNotEmpty()
+	@Type(() => Date)
 	@IsDate()
 	readonly periodStart: Date;
 
 	@ApiProperty({ type: () => 'timestamptz' })
 	@IsNotEmpty()
+	@Type(() => Date)
 	@IsDate()
 	readonly periodEnd: Date;
 
@@ -38,6 +41,7 @@ export class CreateSubscriptionBillingDTO extends SubscriptionBillingDTO {
 
 	@ApiPropertyOptional({ type: () => 'timestamptz' })
 	@IsOptional()
+	@Type(() => Date)
 	@IsDate()
 	readonly dueAt?: Date;
 }

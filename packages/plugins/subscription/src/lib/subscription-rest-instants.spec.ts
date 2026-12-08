@@ -5,16 +5,25 @@
  * refuses both ("must be a Date instance"). Each member below is read as a `Date` before it is validated, as the
  * billing run's `asOf` always was; a `Date`, a missing member and null keep reaching the handler as they did.
  *
- * `@gauzy/core` boots the whole application graph from its barrel; the DTOs read only the money layer from it.
+ * `@gauzy/core` boots the whole application graph from its barrel; the DTOs read only the money layer and the base
+ * DTO's class from it, and the base DTO's tenant members are not what these cases are about.
  */
 jest.mock('@gauzy/core', () => ({
-	Money: jest.requireActual('@gauzy/core/src/lib/money/money').Money
+	Money: jest.requireActual('@gauzy/core/src/lib/money/money').Money,
+	TenantOrganizationBaseDTO: class TenantOrganizationBaseDTO {}
 }));
 
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { PauseSubscriptionDTO } from './subscription/dto/subscription-action.dto';
+import {
+	CreateSubscriptionBillingDTO,
+	PaySubscriptionBillingDTO,
+	UpdateSubscriptionBillingDTO
+} from './subscription-billing/dto';
 
+const SUBSCRIPTION = '00000000-0000-4000-8000-000000000901';
 const NOVEMBER_26 = new Date('2026-11-26T00:00:00.000Z');
+const DECEMBER_26 = new Date('2026-12-26T00:00:00.000Z');
 
 /** November 26 in each form a JSON body carries it. */
 const SENT_FORMS: [string, string | number][] = [
@@ -57,5 +66,87 @@ describe('POST /subscriptions/:id/pause', () => {
 		await expect(readByRoutePipe(PauseSubscriptionDTO, { until: 'next week' })).rejects.toThrow(
 			BadRequestException
 		);
+	});
+});
+
+describe('POST /subscription-billings', () => {
+	it.each(SENT_FORMS)('reads a period and a due date sent as %s as those instants', async (_form, sent) => {
+		const read = await readByRoutePipe(CreateSubscriptionBillingDTO, {
+			subscriptionId: SUBSCRIPTION,
+			periodStart: sent,
+			periodEnd: DECEMBER_26.toISOString(),
+			amount: '120.000000',
+			currency: 'USD',
+			dueAt: sent
+		});
+
+		expect(read).toMatchObject({ periodStart: NOVEMBER_26, periodEnd: DECEMBER_26, dueAt: NOVEMBER_26 });
+	});
+
+	it('takes Dates, and no due date, as it did', async () => {
+		const read = await readByRoutePipe(CreateSubscriptionBillingDTO, {
+			subscriptionId: SUBSCRIPTION,
+			periodStart: NOVEMBER_26,
+			periodEnd: DECEMBER_26,
+			amount: '120.000000',
+			currency: 'USD'
+		});
+
+		expect(read).toEqual({
+			subscriptionId: SUBSCRIPTION,
+			periodStart: NOVEMBER_26,
+			periodEnd: DECEMBER_26,
+			amount: '120.000000',
+			currency: 'USD'
+		});
+	});
+
+	it('still refuses a period it cannot read', async () => {
+		await expect(
+			readByRoutePipe(CreateSubscriptionBillingDTO, {
+				subscriptionId: SUBSCRIPTION,
+				periodStart: 'soon',
+				periodEnd: DECEMBER_26,
+				amount: '120.000000',
+				currency: 'USD'
+			})
+		).rejects.toThrow(BadRequestException);
+	});
+});
+
+describe('PUT /subscription-billings/:id', () => {
+	it.each(SENT_FORMS)('reads a due date sent as %s as that instant', async (_form, sent) => {
+		const read = await readByRoutePipe(UpdateSubscriptionBillingDTO, { amount: '90.000000', dueAt: sent });
+
+		expect(read).toEqual({ amount: '90.000000', dueAt: NOVEMBER_26 });
+	});
+
+	it('takes a Date, null or no due date as it did', async () => {
+		await expect(readByRoutePipe(UpdateSubscriptionBillingDTO, { dueAt: NOVEMBER_26 })).resolves.toEqual({
+			dueAt: NOVEMBER_26
+		});
+		await expect(readByRoutePipe(UpdateSubscriptionBillingDTO, { dueAt: null })).resolves.toEqual({ dueAt: null });
+		await expect(readByRoutePipe(UpdateSubscriptionBillingDTO, { amount: '90.000000' })).resolves.toEqual({
+			amount: '90.000000'
+		});
+	});
+});
+
+describe('POST /subscription-billings/:id/pay', () => {
+	it.each(SENT_FORMS)('reads a paidAt sent as %s as that instant', async (_form, sent) => {
+		const read = await readByRoutePipe(PaySubscriptionBillingDTO, {
+			paidAt: sent,
+			note: 'Bank transfer from Acme.'
+		});
+
+		expect(read).toEqual({ paidAt: NOVEMBER_26, note: 'Bank transfer from Acme.' });
+	});
+
+	it('takes a Date, null or no paidAt as it did', async () => {
+		await expect(readByRoutePipe(PaySubscriptionBillingDTO, { paidAt: NOVEMBER_26 })).resolves.toEqual({
+			paidAt: NOVEMBER_26
+		});
+		await expect(readByRoutePipe(PaySubscriptionBillingDTO, { paidAt: null })).resolves.toEqual({ paidAt: null });
+		await expect(readByRoutePipe(PaySubscriptionBillingDTO, {})).resolves.toEqual({});
 	});
 });
