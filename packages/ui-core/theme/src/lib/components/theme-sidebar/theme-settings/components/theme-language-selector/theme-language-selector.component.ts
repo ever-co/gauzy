@@ -106,7 +106,7 @@ export class ThemeLanguageSelectorComponent implements OnInit, OnDestroy, AfterV
 					return {
 						value: item.code,
 						code: item.code,
-						name: 'SETTINGS_MENU.' + item.name.toUpperCase()
+						name: item.code === LanguagesEnum.PERSIAN ? 'فارسی' : 'SETTINGS_MENU.' + item.name.toUpperCase()
 					};
 				});
 		} else {
