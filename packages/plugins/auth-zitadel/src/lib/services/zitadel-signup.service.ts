@@ -133,8 +133,8 @@ export class ZitadelSignupService {
 
 	/**
 	 * Called for a verified identity without a link: resumes a confirmed sign-up waiting for this
-	 * identity, or offers the confirmation page (also when a document the waiting sign-up accepted was
-	 * republished since, see {@link dropIfTermsRepublished}).
+	 * identity, or offers the confirmation page (also when the documents the waiting sign-up accepted are no
+	 * longer the ones required, see {@link dropIfTermsOutdated}).
 	 *
 	 * @throws 409 `handoff_busy` while another attempt finishes this identity's sign-up.
 	 */
@@ -149,10 +149,8 @@ export class ZitadelSignupService {
 		let dropped: ZitadelPendingSignup | null = null;
 		if (pending) {
 			const outcome = await this.withIdentityHeld(pendingKey, async () => {
-				const republished = await this.dropIfTermsRepublished(pendingKey);
-				return republished
-					? { dropped: republished }
-					: { result: await this.attempt(pending, idToken.sid, hints) };
+				const outdated = await this.dropIfTermsOutdated(pendingKey);
+				return outdated ? { dropped: outdated } : { result: await this.attempt(pending, idToken.sid, hints) };
 			});
 			const result = outcome.result;
 			if (result) {
@@ -372,34 +370,38 @@ export class ZitadelSignupService {
 	}
 
 	/**
-	 * Drops a confirmed sign-up that has no account yet when a document it accepted is no longer the one
-	 * Gauzy publishes (another version, or the same version with other text, so another `sha256`).
-	 * Gauzy's register path refuses such a claim, and resuming would only refuse it again on every Ever ID
-	 * sign-in; dropping it lets this sign-in offer the confirmation page again with the documents published
-	 * now. Called while the identity's pending sign-up is held.
+	 * Drops a confirmed sign-up that has no account yet when the documents it accepted are no longer the
+	 * ones Gauzy requires: one it accepted was republished (another version, or the same version with other
+	 * text, so another `sha256`) or is no longer required, or Gauzy now requires one it did not accept.
+	 * Gauzy's register path refuses a republished claim, so resuming would refuse it again on every Ever ID
+	 * sign-in; and it does not check that every required document was accepted (only the confirmation does,
+	 * see {@link assertRequiredTermsAccepted}), so resuming would create an account without a document
+	 * Gauzy requires. Dropping it lets this sign-in offer the confirmation page again with the documents
+	 * required now. Called while the identity's pending sign-up is held.
 	 *
 	 * @returns The dropped sign-up, or `null` when it was kept.
 	 */
-	private async dropIfTermsRepublished(pendingKey: string): Promise<ZitadelPendingSignup | null> {
+	private async dropIfTermsOutdated(pendingKey: string): Promise<ZitadelPendingSignup | null> {
 		const pending = await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey);
-		if (!pending || pending.userId || !pending.terms?.length) {
+		if (!pending || pending.userId) {
 			return null;
 		}
+		const accepted = pending.terms ?? [];
 		const required = this.termsDocuments.getRequiredDocuments(pending.locale);
-		const republished = pending.terms.some(
-			(claim) =>
-				!required.some(
-					(document) =>
-						document.documentId === claim.documentId &&
-						document.version === claim.version &&
-						document.sha256 === claim.sha256
-				)
-		);
-		if (!republished) {
+		const same = (claim: ITermsAcceptanceClaim, document: ITermsAcceptanceDocument) =>
+			document.documentId === claim.documentId &&
+			document.version === claim.version &&
+			document.sha256 === claim.sha256;
+		const outdated =
+			accepted.some((claim) => !required.some((document) => same(claim, document))) ||
+			required.some((document) => !accepted.some((claim) => same(claim, document)));
+		if (!outdated) {
 			return null;
 		}
 		await this.store.delete('pending-signup', pendingKey);
-		this.logger.log('A confirmed Ever ID sign-up was offered again: a legal document it accepted was republished.');
+		this.logger.log(
+			'A confirmed Ever ID sign-up was offered again: the legal documents it accepted are no longer the ones required.'
+		);
 		return pending;
 	}
 

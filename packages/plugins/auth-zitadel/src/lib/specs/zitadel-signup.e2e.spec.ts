@@ -159,6 +159,40 @@ describe('Ever Cloud confirmed sign-up (HTTP, against a mock OpenID Provider)', 
 			expect(t.gauzyAuth.registered).toEqual([expect.objectContaining({ terms: [accepted] })]);
 		});
 
+		it('offers the confirmation page again when Gauzy now requires a document a waiting sign-up did not accept', async () => {
+			const tos = { documentId: 'tos:gauzy', version: '1.0.2', sha256: 'a'.repeat(64), locale: 'en' };
+			t.terms.required = [{ ...tos, url: '/legal/tos', title: 'Terms of Service' } as never];
+			t.gate.allowed = false;
+			const landing = await signIn('buyer', { email: 'buyer@example.test' });
+			const refused = await browser.post(`${t.baseUrl}/api/auth/zitadel/signup`, {
+				handoff: hashParam(landing, 'handoff'),
+				confirm: true,
+				terms: [tos]
+			});
+			expect(refused.status).toBe(403);
+
+			// Register checks each claim against the published text, not that every required document is
+			// there: resuming would create the account without the document required since.
+			const privacy = { documentId: 'privacy:gauzy', version: '1.0.3', sha256: 'b'.repeat(64), locale: 'en' };
+			t.terms.required = [
+				{ ...tos, url: '/legal/tos', title: 'Terms of Service' } as never,
+				{ ...privacy, url: '/legal/privacy', title: 'Privacy Policy' } as never
+			];
+			t.gate.allowed = true;
+			const back = await signIn('buyer', { email: 'buyer@example.test' });
+			expect(back).toMatch(`${TEST_CLIENT_BASE_URL}/#/auth/ever-id/signup?handoff=`);
+			expect(t.gauzyAuth.registered).toHaveLength(0);
+			expect(t.accounts.users).toHaveLength(0);
+
+			const created = await browser.post(`${t.baseUrl}/api/auth/zitadel/signup`, {
+				handoff: hashParam(back, 'handoff'),
+				confirm: true,
+				terms: [tos, privacy]
+			});
+			expect(created.status).toBe(200);
+			expect(t.gauzyAuth.registered).toEqual([expect.objectContaining({ terms: [tos, privacy] })]);
+		});
+
 		it('requires every document Gauzy currently requires before creating anything', async () => {
 			const terms = { documentId: 'terms', version: '2', sha256: 'a'.repeat(64), locale: 'en' };
 			const privacy = { documentId: 'privacy', version: '1', sha256: 'b'.repeat(64), locale: 'en' };
