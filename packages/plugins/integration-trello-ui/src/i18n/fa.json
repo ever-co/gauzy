@@ -17,10 +17,10 @@
   },
   "CONNECT": {
     "TITLE": "اتصال حساب Trello",
-    "TEXT": "You will allow this platform in Trello and come back here. Then map Trello boards to projects, import their cards as tasks, and keep them in sync.",
+    "TEXT": "در Trello به این سامانه اجازه دسترسی می‌دهید و سپس به اینجا بازمی‌گردید. بعد بردهای Trello را به پروژه‌ها نگاشت کنید، کارت‌های آن‌ها را به‌عنوان وظیفه درون‌ریزی کنید و همگام نگه دارید.",
     "BUTTON": "اتصال به Trello",
     "STARTING": "در حال باز کردن Trello…",
-    "FINISHING": "Finishing the connection with Trello…"
+    "FINISHING": "در حال تکمیل اتصال به Trello…"
   },
   "CONNECTED": {
     "TITLE": "اتصال به Trello برقرار است.",
@@ -36,15 +36,15 @@
     "TITLE": "تنظیمات Trello",
     "OVERVIEW": "اتصال",
     "WEBHOOKS": "وب‌هوک‌ها",
-    "WEBHOOKS_ON": "On: Trello sends changes as they happen.",
-    "WEBHOOKS_OFF": "Off: this server has no public address for Trello or no application secret (TRELLO_WEBHOOK_BASE_URL, TRELLO_API_SECRET); use the imports.",
+    "WEBHOOKS_ON": "روشن: Trello تغییرات را هنگام رخ‌دادن ارسال می‌کند.",
+    "WEBHOOKS_OFF": "خاموش: این سرور نشانی عمومی برای Trello یا کلید محرمانه برنامه را ندارد (TRELLO_WEBHOOK_BASE_URL، TRELLO_API_SECRET)؛ از درون‌ریزی استفاده کنید.",
     "DISCONNECT": "قطع اتصال",
-    "DISCONNECT_CONFIRM": "Disconnect Trello from this organization? The mappings go; the imported tasks stay.",
+    "DISCONNECT_CONFIRM": "اتصال Trello از این سازمان قطع شود؟ نگاشت‌ها حذف می‌شوند، اما وظایف درون‌ریزی‌شده باقی می‌مانند.",
     "DISCONNECTED": "اتصال Trello قطع شد."
   },
   "MAPPINGS": {
     "TITLE": "بردها و پروژه‌ها",
-    "INTRO": "Each Trello board maps to one project. Inbound brings the board's cards in as tasks; outbound sends the project's tasks to Trello (one outbound mapping per project). An archived or done card is always the completed status; a list can name the status its cards get.",
+    "INTRO": "هر برد Trello به یک پروژه نگاشت می‌شود. در همگام‌سازی ورودی، کارت‌های برد به‌صورت وظیفه وارد می‌شوند؛ در همگام‌سازی خروجی، وظایف پروژه به Trello فرستاده می‌شوند (برای هر پروژه فقط یک نگاشت خروجی مجاز است). کارت بایگانی‌شده یا انجام‌شده همیشه وضعیت تکمیل‌شده می‌گیرد؛ برای هر فهرست می‌توان وضعیت کارت‌های آن را تعیین کرد.",
     "EMPTY": "هنوز بردی نگاشت نشده است.",
     "BOARD": "برد Trello",
     "PROJECT": "پروژه",
@@ -136,11 +136,11 @@
     "RESOLUTIONS": {
       "kept_external": "مقدار Trello حفظ شد",
       "kept_platform": "مقدار وظیفه بازگردانده شد.",
-      "superseded": "Replaced by a later conflict"
+      "superseded": "با تعارض جدیدتری جایگزین شد"
     },
     "ERRORS": {
       "STALE": "از زمان شناسایی تعارض، وظیفه تغییر کرده است؛ بنابراین مقدار آن بازنویسی نشد. مقدار Trello را نگه دارید یا وظیفه را ویرایش کنید.",
-      "NOT_FOUND": "This conflict was resolved already; the list was read again."
+      "NOT_FOUND": "این تعارض قبلاً حل شده است؛ فهرست دوباره بارگذاری شد."
     }
   }
 }
