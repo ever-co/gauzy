@@ -5410,7 +5410,12 @@
 			"REC": "Schermafbeeldingen en schermopnames",
 			"TRADUORA": "Vertaalbeheer voor teams",
 			"DEMAND": "Handel en on-demand marktplaatsen",
-			"TECH": "Engineers en beheerde agents te huur"
+			"TECH": "Engineers en beheerde agents te huur",
+			"ONE": "Het open platform onder de Ever-apps",
+			"NOW": "De open markt voor tijd",
+			"OPS": "Controlecentrum voor AI-agents en teams",
+			"PAY": "Betalingen die per seconde stromen",
+			"FIRE": "Lokale AI, afgestemd op uw machine"
 		},
 		"PLACEMENT_TITLE": "App-starter",
 		"PLACEMENT_DESCRIPTION": "Waar de snelkoppeling naar de andere Ever-apps staat. Geldt alleen voor deze browser.",

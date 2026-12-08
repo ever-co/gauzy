@@ -1,12 +1,15 @@
 import { EVER_APP_CATALOG } from './ever-app-catalog';
 
+/** The apps with a built-in address: the eight every deployment lists. */
+const ADDRESSED = EVER_APP_CATALOG.filter((app) => !app.linkedOnly);
+
 /**
  * The App Launcher's list is the same in every Ever app: same apps, same order, same lines, Demand marked "Soon",
- * each row going to the app (not the website).
+ * each row going to the app (not the website). The apps born in Ever Labs follow, listed only where linked.
  */
 describe('EVER_APP_CATALOG', () => {
-	it('lists the Ever apps in the order every Ever app shares, Ever Tech last', () => {
-		expect(EVER_APP_CATALOG.map((app) => app.id)).toEqual([
+	it('lists the Ever apps in the order every Ever app shares, Ever Tech last of the eight', () => {
+		expect(ADDRESSED.map((app) => app.id)).toEqual([
 			'platform',
 			'works',
 			'teams',
@@ -18,6 +21,28 @@ describe('EVER_APP_CATALOG', () => {
 		]);
 	});
 
+	it('lists the apps born in Ever Labs after the eight, each only where a deployment links it', () => {
+		expect(EVER_APP_CATALOG.map((app) => app.id)).toEqual([
+			...ADDRESSED.map((app) => app.id),
+			'one',
+			'now',
+			'ops',
+			'pay',
+			'fire'
+		]);
+		for (const app of EVER_APP_CATALOG.slice(ADDRESSED.length)) {
+			expect(app.linkedOnly).toBe(true);
+			// No built-in address: production, which links none of them, lists exactly the eight.
+			expect(app.url).toBe('');
+			expect(app.domain).toBe('');
+			expect(app.status).toBeUndefined();
+		}
+	});
+
+	it('never lists Ever Zero, a framework inside Ever One', () => {
+		expect(EVER_APP_CATALOG.some((app) => (app.id as string) === 'zero')).toBe(false);
+	});
+
 	it('marks Ever Demand, and only it, as coming soon', () => {
 		const soon = EVER_APP_CATALOG.filter((app) => app.status === 'soon').map((app) => app.id);
 		expect(soon).toEqual(['demand']);
@@ -25,7 +50,7 @@ describe('EVER_APP_CATALOG', () => {
 	});
 
 	it('gives every app an https address and its domain', () => {
-		for (const app of EVER_APP_CATALOG) {
+		for (const app of ADDRESSED) {
 			const url = new URL(app.url);
 			expect(url.protocol).toBe('https:');
 			expect(app.domain).toBe(url.host);
@@ -33,7 +58,7 @@ describe('EVER_APP_CATALOG', () => {
 	});
 
 	it('links the apps, not the websites', () => {
-		const hosts = Object.fromEntries(EVER_APP_CATALOG.map((app) => [app.id, new URL(app.url).host]));
+		const hosts = Object.fromEntries(ADDRESSED.map((app) => [app.id, new URL(app.url).host]));
 		expect(hosts).toEqual({
 			platform: 'app.ever.co',
 			works: 'app.ever.works',

@@ -5411,7 +5411,12 @@
 			"REC": "Capture et enregistrement d'écran",
 			"TRADUORA": "Gestion des traductions pour les équipes",
 			"DEMAND": "Commerce et marketplaces à la demande",
-			"TECH": "Ingénieurs et agents opérés à engager"
+			"TECH": "Ingénieurs et agents opérés à engager",
+			"ONE": "La plateforme ouverte sous les apps Ever",
+			"NOW": "Le marché ouvert du temps",
+			"OPS": "Le centre de contrôle des agents IA et des équipes",
+			"PAY": "Des paiements qui s’écoulent à la seconde",
+			"FIRE": "L’IA locale, réglée pour votre machine"
 		},
 		"PLACEMENT_TITLE": "Lanceur d'applications",
 		"PLACEMENT_DESCRIPTION": "L'emplacement du raccourci vers les autres applications Ever. S'applique à ce navigateur uniquement.",

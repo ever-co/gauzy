@@ -5940,7 +5940,12 @@
 			"REC": "Captura e gravação de tela",
 			"TRADUORA": "Gestão de traduções para equipes",
 			"DEMAND": "Comércio e marketplaces sob demanda",
-			"TECH": "Contrate engenheiros e agentes operados"
+			"TECH": "Contrate engenheiros e agentes operados",
+			"ONE": "A plataforma aberta por trás dos aplicativos Ever",
+			"NOW": "O mercado aberto do tempo",
+			"OPS": "Centro de controle para agentes de IA e equipes",
+			"PAY": "Pagamentos que fluem por segundo",
+			"FIRE": "IA local, ajustada à sua máquina"
 		},
 		"PLACEMENT_TITLE": "Inicializador de aplicativos",
 		"PLACEMENT_DESCRIPTION": "Onde fica o atalho para os outros aplicativos Ever. Vale apenas para este navegador.",
