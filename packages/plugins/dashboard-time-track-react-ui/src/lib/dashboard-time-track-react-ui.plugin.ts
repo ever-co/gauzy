@@ -6,6 +6,7 @@ import {
 	LEGACY_DASHBOARD_TIME_TRACK_REDIRECT_ROUTE
 } from './dashboard-time-track-react-ui.routes';
 import en from '../i18n/en.json';
+import fa from '../i18n/fa.json';
 
 /**
  * React UI Plugin Definition — the React flavour of the Time Tracking dashboard.
@@ -63,7 +64,7 @@ export const DashboardTimeTrackReactUiPlugin = defineDeclarativePlugin('dashboar
 	// tab). This bundle only carries strings that have no global key, wrapped under 'REACT_UI'
 	// (English falls back for every other language, see `applyPluginTranslations`).
 	translationNamespace: 'REACT_UI',
-	translations: { en },
+	translations: { en, fa },
 
 	// ── Dashboard Tab ────────────────────────────────────────────
 	// Same `tabId`, title, icon, order and path as the Angular flavour: the tab registry
