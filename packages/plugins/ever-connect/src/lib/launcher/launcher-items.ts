@@ -6,7 +6,7 @@
  *
  * Copied from the Ever Platform SDK, `ever-co/ever-connect-sdk` `packages/ts/connect-sdk/src/launcher.ts`
  * (`launcherSnapshot`, `isLauncherItem`, `mapInstalls`, `mapApps`, `mergeLauncherResponse` and their types) when no
- * SDK release carried that module. `@ever-co/connect-sdk` 1.0.0-rc.9, which this plugin pins, exports it: replace
+ * SDK release carried that module. `@ever-co/connect-sdk` 1.0.0-rc.9 and later (pinned here: rc.10) export it: replace
  * this file with the SDK's exports once the SDK has the two additions, marked below: Ever Platform's own deployment
  * states (`error`, `timeout`, `retired`, `canceled`), and the truncation flag of a page that has more.
  *

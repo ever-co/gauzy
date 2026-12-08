@@ -12,7 +12,7 @@ import { MembershipPosition, sameIssuer } from './membership-sync.config';
  * SDK releases before `1.0.0-rc.9` have no operation for this route, so it is added to the SDK's own operation
  * table, as the published contract describes it, the first time it is needed: the call then goes through the SDK
  * client like every other one (the installation's token, its timeouts, redirect refusal and problem documents). An
- * SDK that ships the operation keeps its own entry: `1.0.0-rc.9`, which this plugin pins, does (with
+ * SDK that ships the operation keeps its own entry: `1.0.0-rc.9` and later (pinned here: rc.10) do (with
  * `instances.tenantLinks.memberships`), so the entry here is only a fallback until this file moves to that method.
  */
 export const LINK_MEMBERSHIPS_OPERATION = 'instanceListLinkMemberships';
