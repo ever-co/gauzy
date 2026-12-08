@@ -25,6 +25,7 @@ import { SUBSCRIPTION_BILLING_RUN_MAX_NAMED } from '../../billing-run/subscripti
 export class PauseSubscriptionDTO {
 	@ApiPropertyOptional({ type: () => 'timestamptz', description: 'When the subscription resumes itself.' })
 	@IsOptional()
+	@Type(() => Date)
 	@IsDate()
 	readonly until?: Date;
 
