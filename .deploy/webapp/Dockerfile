@@ -20,7 +20,7 @@
 FROM node:26.12.1-alpine3.24 AS dependencies
 
 LABEL maintainer="ever@ever.co"
-LABEL org.opencontainers.image.source="https://github.com/ever-co/ever-gauzy"
+LABEL org.opencontainers.image.source="https://github.com/ever-co/gauzy"
 
 ENV CI=true
 
@@ -97,6 +97,10 @@ COPY --chown=node:node packages/plugins/integration-ever-works/package.json ./pa
 COPY --chown=node:node packages/plugins/integration-plane-ui/package.json ./packages/plugins/integration-plane-ui/
 COPY --chown=node:node packages/plugins/integration-ever-async-ui/package.json ./packages/plugins/integration-ever-async-ui/
 COPY --chown=node:node packages/plugins/integration-ever-works-ui/package.json ./packages/plugins/integration-ever-works-ui/
+COPY --chown=node:node packages/plugins/integration-linear-ui/package.json ./packages/plugins/integration-linear-ui/
+COPY --chown=node:node packages/plugins/integration-asana-ui/package.json ./packages/plugins/integration-asana-ui/
+COPY --chown=node:node packages/plugins/integration-trello-ui/package.json ./packages/plugins/integration-trello-ui/
+COPY --chown=node:node packages/plugins/integration-jira-ui/package.json ./packages/plugins/integration-jira-ui/
 COPY --chown=node:node packages/plugins/auth-zitadel-ui/package.json ./packages/plugins/auth-zitadel-ui/
 COPY --chown=node:node packages/plugins/ever-stats-ui/package.json ./packages/plugins/ever-stats-ui/
 COPY --chown=node:node packages/plugins/ever-connect-ui/package.json ./packages/plugins/ever-connect-ui/
@@ -135,6 +139,9 @@ COPY --chown=node:node packages/plugins/docs-ui/package.json ./packages/plugins/
 COPY --chown=node:node packages/plugins/docs/package.json ./packages/plugins/docs/
 COPY --chown=node:node packages/plugins/ai-chat/package.json ./packages/plugins/ai-chat/
 COPY --chown=node:node packages/plugins/inbox-ui/package.json ./packages/plugins/inbox-ui/
+COPY --chown=node:node packages/plugins/chat-ui/package.json ./packages/plugins/chat-ui/
+COPY --chown=node:node packages/plugins/task-automations-ui/package.json ./packages/plugins/task-automations-ui/
+COPY --chown=node:node packages/plugins/task-views-ui/package.json ./packages/plugins/task-views-ui/
 COPY --chown=node:node packages/ui-core/package.json ./packages/ui-core/
 COPY --chown=node:node packages/ui-config/package.json ./packages/ui-config/
 COPY --chown=node:node packages/ui-auth/package.json ./packages/ui-auth/
@@ -338,7 +345,7 @@ ENV PLATFORM_LOGO="assets/images/logos/logo_Gauzy.svg"
 ENV GAUZY_DESKTOP_LOGO_512X512="assets/icons/icon_512x512.png"
 ENV PLATFORM_PRIVACY_URL="https://gauzy.co/privacy"
 ENV PLATFORM_TOS_URL="https://gauzy.co/tos"
-ENV PROJECT_REPO="https://github.com/ever-co/ever-gauzy.git"
+ENV PROJECT_REPO="https://github.com/ever-co/gauzy.git"
 ENV COMPANY_NAME="Ever Co. LTD"
 ENV COMPANY_LINK="https://ever.co"
 ENV COMPANY_SITE_NAME="Gauzy"

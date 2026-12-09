@@ -22,6 +22,7 @@ import {
 	resolveConnectionWindow
 } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { StockMovement } from './../stock-movement/stock-movement.entity';
 import { StockMovementService } from './../stock-movement/stock-movement.service';
@@ -40,6 +41,7 @@ import { StockMovementService } from './../stock-movement/stock-movement.service
 @Resolver('StockMovement')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 export class StockMovementResolver {
 	constructor(

@@ -1,4 +1,25 @@
+import { FeatureEnum } from '@gauzy/contracts';
 import { PluginFeatureContribution } from '@gauzy/plugin';
+
+/**
+ * Presents a feature code of this plugin as a platform feature code.
+ *
+ * @param code The feature code.
+ * @returns The code, as the platform feature enum.
+ */
+function feature(code: string): FeatureEnum {
+	return code as unknown as FeatureEnum;
+}
+
+/**
+ * The feature codes this plugin gates its endpoints with.
+ *
+ * `CATALOG` is read on every catalogue controller. Tenants that held catalogue rows when the guard arrived have it
+ * switched on by `EnableCatalogForActiveTenants1791000022140`, and a new tenant gets it on by default.
+ */
+export const CatalogFeatures = {
+	CATALOG: feature('FEATURE_CATALOG')
+} as const;
 
 /**
  * The feature flags the catalog plugin contributes.
@@ -29,6 +50,14 @@ export const CATALOG_FEATURES: PluginFeatureContribution[] = [
 		name: 'Bulk API',
 		description: 'The batch authoring endpoints.',
 		icon: 'layers-outline',
+		defaultEnabled: false,
+		dependsOn: ['FEATURE_CATALOG']
+	},
+	{
+		code: 'FEATURE_ITEM_MASTER',
+		name: 'Item master',
+		description: 'Item kinds, brands, inherited defaults, barcodes, attributes and bundles.',
+		icon: 'grid-outline',
 		defaultEnabled: false,
 		dependsOn: ['FEATURE_CATALOG']
 	}

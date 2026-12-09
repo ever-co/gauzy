@@ -80,8 +80,8 @@ $chat-hairline: var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
       width: var(--gz-chat-width, 24rem) !important;
     }
 
-    // Maximized: take all space except the nav menu (Menu | Chat);
-    // the canvas is hidden (components stay alive) until restored.
+    // Maximized: take all space except the nav menu (Menu | Chat), still under the header band;
+    // the canvas is hidden (components stay alive, unsaved form input included) until restored.
     //
     // The fixed panel's horizontal start is its STATIC position — i.e. wherever the host lands in
     // the flex row — so pinning `right: 0` and letting the width compute keeps it exactly between
@@ -194,20 +194,82 @@ $chat-hairline: var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
     padding: 0.5rem 0.75rem;
     --gz-user-surface: #{nb-theme(gauzy-sidebar-background-2)};
     --gz-user-presence: none;
-    --gz-user-email-size: 0.875rem;
+    --gz-user-email-size: 0.6875rem;
 
     gauzy-user {
       flex: 1 1 auto;
       min-width: 0;
     }
 
+    // The Downloads link at the end of the user row (a plain icon, like the rail toggle).
+    .footer-icon-button {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      margin-inline-start: 0.25rem;
+      border-radius: 0.5rem;
+      color: nb-theme(text-hint-color);
+      text-decoration: none;
+      transition:
+        background-color 0.15s ease-in-out,
+        color 0.15s ease-in-out;
+
+      svg {
+        width: 1.125rem;
+        height: 1.125rem;
+        overflow: visible;
+      }
+
+      .dl-monitor,
+      .dl-phone {
+        transform-box: fill-box;
+        transform-origin: center bottom;
+      }
+
+      &:hover,
+      &:focus-visible {
+        color: nb-theme(text-basic-color);
+        background-color: nb-theme(background-basic-color-3);
+
+        // Plays once per hover / focus: the phone hops up and settles, the monitor dips under it.
+        .dl-phone {
+          animation: gz-downloads-phone 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .dl-monitor {
+          animation: gz-downloads-monitor 0.6s ease-out;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        &:hover,
+        &:focus-visible {
+          .dl-phone,
+          .dl-monitor {
+            animation: none;
+          }
+        }
+      }
+    }
+
     &.compacted {
       justify-content: center;
+      // Stacked when the rail is narrow: the icon goes ABOVE the avatar so the avatar keeps its
+      // place at the bottom, where the user menu (`bottom: 3.25rem`) expects it.
+      flex-direction: column-reverse;
+      gap: 0.25rem;
       padding-left: 0.25rem;
       padding-right: 0.25rem;
 
       gauzy-user {
         flex: 0 0 auto;
+      }
+
+      .footer-icon-button {
+        margin-inline-start: 0;
       }
     }
   }
@@ -238,7 +300,7 @@ nb-sidebar[tag='menu-sidebar'] {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 0.25rem;
+  gap: 0.375rem;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
@@ -250,11 +312,11 @@ nb-sidebar[tag='menu-sidebar'] {
     min-width: 0;
     width: auto;
     z-index: 2;
-    margin-right: 2rem;
+    margin-right: 2.375rem;
 
     @include nb-rtl() {
       margin-right: 0;
-      margin-left: 2rem;
+      margin-left: 2.375rem;
     }
   }
   ::ng-deep .accordion.workspace {
@@ -286,7 +348,6 @@ nb-sidebar[tag='menu-sidebar'] {
   // trailing padding + the row `gap` (0.25rem) is all that separates it from
   // the launcher.
   &:not(.compacted) ::ng-deep .accordion.workspace nb-accordion-item-header.principal {
-    padding-inline-end: 0.25rem;
 
     .expansion-indicator {
       position: static;
@@ -294,10 +355,9 @@ nb-sidebar[tag='menu-sidebar'] {
       margin-inline-start: 0.125rem;
     }
   }
-  &.not-collapsed {
-    padding: 0.75rem 0.5rem;
-  }
   &.compacted {
+    // The icon rail is too narrow for the app grid and the tenant glyph side by side, so they stack.
+    flex-direction: column;
     justify-content: center;
     padding: 0.375rem 0.25rem;
     min-height: 0;
@@ -312,25 +372,13 @@ nb-sidebar[tag='menu-sidebar'] {
     }
     ::ng-deep .accordion.workspace {
       box-shadow: none;
-      width: 1.75rem;
-      max-width: 1.75rem;
+      width: 2rem;
+      max-width: 2rem;
       height: auto;
       max-height: none;
 
-      .description,
-      .switch-indicator,
       nb-accordion-item-body {
         display: none;
-      }
-
-      .tenant {
-        justify-content: center;
-
-        img {
-          width: 1.25rem;
-          height: 1.25rem;
-          margin-right: 0;
-        }
       }
 
       nb-accordion-item-header,
@@ -338,13 +386,34 @@ nb-sidebar[tag='menu-sidebar'] {
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 1.75rem;
-        min-width: 1.75rem;
-        min-height: 1.75rem;
-        max-height: 1.75rem;
+        width: 2rem;
+        min-width: 2rem;
+        min-height: 2rem;
+        max-height: 2rem;
         padding: 0;
-        border-radius: var(--gauzy-radius-sm, 6px);
+        border-radius: 0.5rem;
         box-shadow: unset;
+      }
+
+      nb-accordion-item-header.principal .tenant {
+        justify-content: center;
+        width: 100%;
+        gap: 0;
+
+        .description,
+        .switch-indicator {
+          display: none;
+        }
+
+        .tenant-avatar {
+          width: 1.25rem;
+          height: 1.25rem;
+          border-radius: 0.3125rem;
+        }
+
+        .tenant-initials {
+          font-size: 0.5625rem;
+        }
       }
     }
   }
@@ -491,6 +560,37 @@ nb-sidebar[tag='menu-sidebar'] {
   position: relative;
 }
 
+// The App Launcher's rail (the person's "Left rail" position, wide screens only): a column at the sidebar's start
+// edge. The sidebar grows by the rail's width and everything in it keeps Nebular's widths, so the brand row, the menu
+// and the user block look as they do without the rail; the header band and the page follow the sidebar's measured
+// edge (`--gz-band-left`), as they do when it collapses. Nebular sizes the sidebar from these custom properties.
+$nebular-sidebar-width: 16rem; // Nebular's `sidebar-width`, which no Gauzy theme changes
+$nebular-sidebar-width-compact: 3.5rem; // Nebular's `sidebar-width-compact`
+$app-rail-width: 3rem;
+
+nb-sidebar.menu-sidebar.with-app-rail {
+  --sidebar-width: #{$nebular-sidebar-width + $app-rail-width};
+  --sidebar-width-compact: #{$nebular-sidebar-width-compact + $app-rail-width};
+}
+
+.custom-box.with-app-rail {
+  padding-inline-start: $app-rail-width;
+
+  // Back to Nebular's widths for the content: some of its rules size from these properties (the compact menu).
+  > :not(.app-rail-column) {
+    --sidebar-width: #{$nebular-sidebar-width};
+    --sidebar-width-compact: #{$nebular-sidebar-width-compact};
+  }
+}
+
+.app-rail-column {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: $app-rail-width;
+  z-index: 1;
+}
+
 .rail-edge-button {
   position: absolute;
   z-index: 1041;
@@ -533,8 +633,17 @@ nb-sidebar[tag='menu-sidebar'] {
 .rail-edge-button.rail-toggle {
   top: 50%;
   transform: translateY(-50%);
-  border-radius: var(--gauzy-radius-sm, 6px);
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  border-radius: 0.5rem;
+  background-color: transparent;
   right: 0.75rem;
+
+  svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
 
   @include nb-rtl() {
     right: auto;
@@ -543,7 +652,23 @@ nb-sidebar[tag='menu-sidebar'] {
 }
 
 .custom-box.compacted .rail-edge-button.rail-toggle {
+  width: 1.75rem;
+  height: 1.75rem;
+  min-width: 1.75rem;
+  border-radius: 50%;
+  border: 1px solid var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+  background-color: nb-theme(gauzy-sidebar-background-2);
   right: -0.875rem;
+
+  svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  &:hover {
+    border-color: nb-theme(color-primary-default);
+    color: nb-theme(color-primary-default);
+  }
 
   @include nb-rtl() {
     right: auto;
@@ -575,6 +700,23 @@ nb-sidebar[tag='menu-sidebar'] {
   min-width: 0;
   position: relative;
   overflow: visible;
+  margin-bottom: 0.5rem;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0;
+    height: 1px;
+    background-color: #{$chat-hairline};
+    pointer-events: none;
+  }
+}
+
+.custom-box.compacted .custom-row.logo::after {
+  left: 0.5rem;
+  right: 0.5rem;
 }
 
 .custom-box .custom-row.menu {
@@ -702,4 +844,38 @@ nb-sidebar[tag='menu-sidebar'] {
   max-width: none;
   margin-left: 0;
   margin-right: 0;
+}
+
+// Sidebar footer Downloads icon (hover / focus). Distances are in the icon's 24-unit viewBox.
+@keyframes gz-downloads-phone {
+  0% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-3px) rotate(-6deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+}
+
+@keyframes gz-downloads-monitor {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(1px);
+  }
+}
+
+// The full-page chat route (/pages/ai-chat): that page covers the screen, so the shell's chrome is
+// hidden rather than torn down — leaving the page shows it again instantly, with nothing to reload.
+// The window's scroll is locked meanwhile by the layout component.
+:host ::ng-deep nb-layout.gz-chat-full-page {
+  nb-layout-header,
+  nb-layout-footer,
+  nb-sidebar.menu-sidebar {
+    display: none !important;
+  }
 }

@@ -1,5 +1,6 @@
 export * from './sequence.entity';
 export * from './sequence.service';
+export * from './sequence-counter-guard';
 export * from './sequence.controller';
 export * from './sequence.resolver';
 export * from './sequence.module';

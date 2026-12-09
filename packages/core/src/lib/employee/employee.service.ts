@@ -30,6 +30,8 @@ import {
 	EmployeeKindEnum,
 	IAgentEmployee,
 	IAgentEmployeeCreateInput,
+	IEmployeePayRate,
+	IEmployeeUpdateInput,
 	RolesEnum
 } from '@gauzy/contracts';
 import { isNotEmpty } from '@gauzy/utils';
@@ -51,10 +53,21 @@ import { prepareSQLQuery as p } from './../database/database.helper';
 import { MikroOrmEmployeeRepository } from './repository/mikro-orm-employee.repository';
 import { TypeOrmEmployeeRepository } from './repository/type-orm-employee.repository';
 import { Employee } from './employee.entity';
+import { NO_ACCESSIBLE_EMPLOYEE_ID } from './managed-employee.service';
 import { FavoriteService } from '../core/decorators';
 import { EmployeeAgentProfile, Organization, Role, Tenant, User } from '../core/entities/internal';
 import { writeAgentProfile } from '../employee-agent-profile/employee-agent-profile.service';
+import { recountMembersOfEmployeeProjects } from '../organization-project/organization-project-members-count';
 import { defaultAgentEmail, findOneForUpdate, isAgentEmail, isEmployeeKind } from './agent-employee';
+import { withoutAssignedComments } from '../comment/assigned-comments';
+import { assertCurrentUserBelongsToOrganization } from '../user-organization/assert-organization-membership';
+import { callerEmployeeId, changesPayRate, findStoredPayRates, mayReadPayRateOf } from './pay-rate';
+import { isSameId } from './own-rates';
+import { keepsTimeLogRates, MemberRatesSent, repriceMemberTime } from '../time-tracking/time-log/time-log-repricing';
+import {
+	JoinTrackingSwitchWrite,
+	writeUnderTrackingSwitchAsSeen
+} from '../time-tracking/timer/tracking-switch-as-seen';
 
 /**
  * Columns the employees table can be sorted by. Any other `order` key from the query string is ignored.
@@ -77,15 +90,48 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 	 * `Employee.description` is rendered with `[innerHTML]` on the PUBLIC organization page, so
 	 * every write path must be sanitized (see `sanitizeRichHtml`).
 	 *
+	 * The comments the employee is assigned (`assignedComments`) are never written here: a comment is assigned
+	 * through the comment API, where its record's policy decides (see `withoutAssignedComments`).
+	 *
 	 * @param entity - The employee data to persist.
 	 * @returns The persisted employee.
 	 */
 	public async create(entity: IPartialEntity<Employee>): Promise<Employee> {
-		const input = entity as { description?: string };
+		const employee = withoutAssignedComments(entity);
+		const input = employee as { description?: string };
 		if (typeof input.description === 'string') {
 			input.description = sanitizeRichHtml(input.description);
 		}
-		return await super.create(entity);
+		return await super.create(employee);
+	}
+
+	/**
+	 * Runs a write of the employee under the tracking switch the caller's screen showed (`expectedIsTrackingEnabled`,
+	 * ever-co/ever-gauzy#11830): the employee is read again under lock in the write's transaction, and the write is made
+	 * there only when their switch is still the one the screen showed, so another admin's switch saved after the
+	 * caller's check is never undone (see `writeUnderTrackingSwitchAsSeen`). A switch stored without a value reads as
+	 * off, as the timer reads it. Without an expectation, the write runs as before.
+	 *
+	 * @param id The employee.
+	 * @param expected The switch the caller's screen showed, if it says.
+	 * @param write The write, made on the service it is given: on TypeORM, a view of this one in the transaction.
+	 * `join` puts another service's writes in the same transaction.
+	 * @returns What the write answered.
+	 * @throws ConflictException With the code TRACKING_SWITCH_CHANGED when the stored switch differs; nothing is written.
+	 */
+	public async writeUnderTrackingSwitchAsSeen<R>(
+		id: ID,
+		expected: boolean | null | undefined,
+		write: (service: EmployeeService, join: JoinTrackingSwitchWrite) => Promise<R>
+	): Promise<R> {
+		return await writeUnderTrackingSwitchAsSeen(
+			this,
+			{ typeOrm: this.typeOrmEmployeeRepository, mikroOrm: this.mikroOrmEmployeeRepository },
+			{ id, tenantId: RequestContext.currentTenantId() ?? undefined },
+			(isTrackingEnabled) => isTrackingEnabled === true,
+			expected,
+			write
+		);
 	}
 
 	/**
@@ -268,6 +314,28 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 	}
 
 	/**
+	 * Refuses to file a person for the account behind a member without an account (ever-co/ever-gauzy#11913). That
+	 * account is made for its member alone: it never signs in (the access-token guard reads only the member it finds),
+	 * and a claim or a merge retires it with the member. The person is reached by claiming or merging the member.
+	 *
+	 * @param userId The account to file a person for.
+	 * @param tenantId The tenant.
+	 * @throws ConflictException when the account stands behind a member without an account.
+	 */
+	public async assertNotPlaceholderAccount(userId: ID, tenantId: ID): Promise<void> {
+		const placeholders = await this.typeOrmRepository.count({
+			where: { userId, ...(tenantId ? { tenantId } : {}), isPlaceholder: true },
+			// A removed placeholder still stands on the account, and a recovery brings it back.
+			withDeleted: true
+		});
+		if (placeholders > 0) {
+			throw new ConflictException(
+				'This user stands behind a member without an account: claim or merge that member instead.'
+			);
+		}
+	}
+
+	/**
 	 * The tenant's `EMPLOYEE` role, which the account of an agent employee carries.
 	 *
 	 * @param manager The transaction manager.
@@ -286,9 +354,10 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 	 * Finds members based on provided options.
 	 *
 	 * @param options - The options to filter members.
+	 * @param employeeIds - Narrows the list to these employees (a caller's colleagues); not a client input.
 	 * @returns A pagination object containing the list of members and total count.
 	 */
-	async findMembers(options: IFindMembersInput): Promise<IPagination<IEmployee>> {
+	async findMembers(options: IFindMembersInput, employeeIds?: ID[]): Promise<IPagination<IEmployee>> {
 		const { organizationId, organizationTeamId, organizationProjectId } = options;
 		const tenantId = RequestContext.currentTenantId() || options.tenantId;
 
@@ -308,10 +377,22 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 				if (organizationTeamId) {
 					mWhere.teams = { organizationTeamId };
 				}
+				if (employeeIds) {
+					mWhere.id = { $in: employeeIds };
+				}
 
 				const [mItems, mTotal] = await this.mikroOrmRepository.findAndCount(mWhere, {
 					populate: ['user'] as any[],
-					fields: ['id', 'isActive', 'isArchived', 'userId', 'isOnline', 'isAway'] as any[]
+					fields: [
+						'id',
+						'isActive',
+						'isArchived',
+						'userId',
+						'isOnline',
+						'isAway',
+						'isPlaceholder',
+						'placeholderEmail'
+					] as any[]
 				});
 				return { items: mItems.map((item) => this.serialize(item)), total: mTotal };
 
@@ -329,6 +410,8 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 						userId: true,
 						isOnline: true,
 						isAway: true,
+						isPlaceholder: true,
+						placeholderEmail: true,
 						user: {
 							id: true,
 							firstName: true,
@@ -354,6 +437,13 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 					query.andWhere('teams.organizationTeamId = :organizationTeamId', { organizationTeamId });
 				}
 
+				// A caller's colleagues. An empty list matches no one, and is never read as "no filter".
+				if (employeeIds) {
+					query.andWhere(p(`"${query.alias}"."id" IN (:...employeeIds)`), {
+						employeeIds: employeeIds.length ? employeeIds : [NO_ACCESSIBLE_EMPLOYEE_ID]
+					});
+				}
+
 				// Apply filter conditions using TypeORM SelectQueryBuilder
 				query.andWhere(
 					new Brackets((web: WhereExpressionBuilder) => {
@@ -375,6 +465,26 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 			default:
 				throw new Error(`Not implemented for ${this.ormType}`);
 		}
+	}
+
+	/**
+	 * The employees, among the given ones, who still work in the organization: active and not archived. End Work
+	 * sets both flags (`EmployeeSubscriber`); a deleted employee is not found. The member lists leave the others
+	 * out, and the member edits keep their memberships (`former-employees.ts`).
+	 *
+	 * @param employeeIds - The employees to look up; empty values are ignored.
+	 * @returns The IDs of the working employees.
+	 */
+	async findWorkingEmployeeIds(employeeIds: ID[]): Promise<Set<ID>> {
+		const ids = [...new Set((employeeIds ?? []).filter(Boolean))];
+		if (!ids.length) {
+			return new Set();
+		}
+
+		const employees = await this.find({
+			where: { id: In(ids), isActive: true, isArchived: false }
+		});
+		return new Set(employees.map(({ id }) => id));
 	}
 
 	/**
@@ -628,6 +738,8 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 							userId: true,
 							isAway: true,
 							isOnline: true,
+							isPlaceholder: true,
+							placeholderEmail: true,
 							user: {
 								id: true,
 								firstName: true,
@@ -959,7 +1071,9 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 							isArchived: true,
 							isAway: true,
 							isOnline: true,
-							kind: true
+							kind: true,
+							isPlaceholder: true,
+							placeholderEmail: true
 						},
 						...(options && options.relations
 							? { relations: parseFindOptionsRelations(options.relations) }
@@ -1080,10 +1194,13 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 			const tenantId = RequestContext.currentTenantId() || params.tenantId;
 
 			// Perform the soft delete operation
-			return await super.softRemove(employeeId, {
+			const employee = await super.softRemove(employeeId, {
 				where: { organizationId, tenantId },
 				relations: { user: { organizations: true }, teams: true }
 			});
+			// A deleted employee no longer counts in the members of their projects
+			await this.recountMembersOfProjects(employeeId);
+			return employee;
 		} catch (error) {
 			console.error('Error during soft delete for employee', error);
 			throw new BadRequestException(error.message || 'Soft delete failed');
@@ -1110,15 +1227,184 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 			const tenantId = RequestContext.currentTenantId() || params.tenantId;
 
 			// Perform the soft recovery operation using the ID, organization ID, and tenant ID
-			return await super.softRecover(employeeId, {
+			const employee = await super.softRecover(employeeId, {
 				where: { organizationId, tenantId },
 				relations: { user: { organizations: true }, teams: true },
 				withDeleted: true
 			});
+			// A recovered employee who still works counts in the members of their projects again
+			await this.recountMembersOfProjects(employeeId);
+			return employee;
 		} catch (error) {
 			console.error('Error during soft recovery operation for employee:', error);
 			// Throw a BadRequestException if any error occurs during soft recovery
 			throw new BadRequestException(error.message || 'Failed to recover soft-deleted employee');
 		}
 	}
+
+	/**
+	 * Recounts `membersCount` of the employee's projects after a soft delete or its recovery, which change whether
+	 * the employee counts there but run no update hook (`EmployeeSubscriber` recounts for the writes that do). A
+	 * failure is logged and does not undo the write: the count is derived, and the next save of the project
+	 * recounts it.
+	 *
+	 * @param employeeId - The employee deleted or recovered.
+	 */
+	private async recountMembersOfProjects(employeeId: ID): Promise<void> {
+		try {
+			const em =
+				this.ormType === MultiORMEnum.MikroORM
+					? this.mikroOrmRepository.getEntityManager()
+					: this.typeOrmRepository.manager;
+			await recountMembersOfEmployeeProjects(em, employeeId);
+		} catch (error) {
+			console.error('EmployeeService: could not recount the members of the employee’s projects', error);
+		}
+	}
+
+	/**
+	 * An employee's pay rate, for the employee themself or a holder of ORG_EMPLOYEES_EDIT. It is salary data: no
+	 * teammate, manager by role or generic read gets it.
+	 *
+	 * @throws ForbiddenException for anyone else.
+	 * @throws NotFoundException when the employee is not one of the organization.
+	 */
+	async findPayRate(employeeId: ID, organizationId: ID): Promise<IEmployeePayRate> {
+		const manager = this.typeOrmRepository.manager;
+		await assertCurrentUserBelongsToOrganization(manager, organizationId);
+
+		const mayRead = mayReadPayRateOf(employeeId);
+		if (!mayRead) {
+			throw new ForbiddenException('Only the employee and the organization rate editors read a pay rate.');
+		}
+
+		const tenantId = RequestContext.currentTenantId();
+		const [stored] = await findStoredPayRates(manager, [employeeId], tenantId, organizationId);
+		if (!stored) {
+			throw new NotFoundException('Employee not found.');
+		}
+		const organization = await manager.findOne(Organization, {
+			where: { id: organizationId, tenantId },
+			select: { id: true, currency: true }
+		});
+		const currency = stored.payRateCurrency || organization?.currency;
+		return {
+			employeeId,
+			payRateValue: toPayRateNumber(stored.payRateValue),
+			payRateCurrency: stored.payRateCurrency,
+			currency: currency ?? null
+		};
+	}
+
+	/**
+	 * Refuses an edit of one's own employee record that would change one's own pay rate without CHANGE_OWN_RATES, which
+	 * SUPER_ADMIN and ADMIN hold by default. Someone else's pay rate needs ORG_EMPLOYEES_EDIT, which the edit route
+	 * requires. Sending the stored value again passes.
+	 *
+	 * @throws ForbiddenException when the pay rate would change.
+	 */
+	async assertOwnPayRateUnchanged(employeeId: ID, input: IEmployeeUpdateInput): Promise<void> {
+		const isOwnRecord = isSameId(callerEmployeeId(), employeeId);
+		if (!isOwnRecord) {
+			return;
+		}
+		const changesOwnRates = RequestContext.hasPermission(PermissionsEnum.CHANGE_OWN_RATES);
+		if (changesOwnRates) {
+			return;
+		}
+		const sendsPayRate = input.payRateValue !== undefined || input.payRateCurrency !== undefined;
+		if (!sendsPayRate) {
+			return;
+		}
+		const tenantId = RequestContext.currentTenantId();
+		const [stored] = await findStoredPayRates(this.typeOrmRepository.manager, [employeeId], tenantId);
+		if (changesPayRate(stored, input)) {
+			throw new ForbiddenException(
+				'You cannot change your own pay rate. Send a rate change request to an admin instead.'
+			);
+		}
+	}
+
+	/**
+	 * Refuses to re-price the time of an employee whose rates the caller may not change: one's own time needs
+	 * CHANGE_OWN_RATES, as changing one's own rates does, and anyone else's needs ORG_EMPLOYEES_EDIT. A member who keeps
+	 * their rate could otherwise give their past time the rate they have now.
+	 *
+	 * @throws ForbiddenException for any other caller.
+	 */
+	assertMayRepriceTimeOf(employeeId: ID): void {
+		const isOwnRecord = isSameId(callerEmployeeId(), employeeId);
+		let requiredPermission = PermissionsEnum.ORG_EMPLOYEES_EDIT;
+		if (isOwnRecord) {
+			requiredPermission = PermissionsEnum.CHANGE_OWN_RATES;
+		}
+		const mayReprice = RequestContext.hasPermission(requiredPermission);
+		if (!mayReprice) {
+			throw new ForbiddenException(
+				'You cannot apply a rate to time already tracked: only someone who may change these rates can.'
+			);
+		}
+	}
+
+	/**
+	 * Gives the employee's time logs the billing or pay rate the update sent (see time-log-repricing.ts): with a day,
+	 * the ones started on or after it. Without one, all of them, as before time logs stored their rates, when the update
+	 * sends a rate, unless the organization's time logs keep their rates: then past time keeps its price. Only the logs
+	 * whose stored rate differs are written, so the same update sent again completes a re-pricing that failed.
+	 *
+	 * @param employeeId - The employee the update changed.
+	 * @param changes - The update as it was written.
+	 * @param from - The day the new rates price time from, if the update named one.
+	 * @returns How many time logs took the new rates, or undefined when none was re-priced.
+	 */
+	async repriceTimeFrom(
+		employeeId: ID,
+		changes: IEmployeeUpdateInput,
+		from: Date | string | undefined
+	): Promise<number | undefined> {
+		const sent = ratesSentBy(changes);
+		if (!from && !sendsRates(sent)) {
+			return undefined;
+		}
+		const tenantId = RequestContext.currentTenantId();
+		const employee = await this.typeOrmRepository.findOne({
+			where: { id: employeeId, tenantId },
+			select: { id: true, organizationId: true }
+		});
+		if (!employee) {
+			throw new NotFoundException('Employee not found.');
+		}
+		const manager = this.typeOrmRepository.manager;
+		const organization = { tenantId, organizationId: employee.organizationId };
+		if (!from) {
+			const keepsTheirRates = await keepsTimeLogRates(manager, organization);
+			if (keepsTheirRates) {
+				return undefined;
+			}
+		}
+		const time = { ...organization, from: from ? new Date(from) : null };
+		return await repriceMemberTime(manager, time, employeeId, sent);
+	}
+}
+
+/** The rates an update sends: the billing and pay rates and their currencies it names, the others left out. */
+function ratesSentBy(changes: IEmployeeUpdateInput): MemberRatesSent {
+	return {
+		billRateValue: changes.billRateValue,
+		billRateCurrency: changes.billRateCurrency,
+		payRateValue: changes.payRateValue,
+		payRateCurrency: changes.payRateCurrency
+	};
+}
+
+/** Whether an update sends any rate or rate currency. */
+function sendsRates(sent: MemberRatesSent): boolean {
+	return Object.values(sent).some((value) => value !== undefined);
+}
+
+function toPayRateNumber(rate: number | string | null): number | null {
+	if (rate === null) {
+		return null;
+	}
+	return Number(rate);
 }

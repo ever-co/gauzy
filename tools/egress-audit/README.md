@@ -54,7 +54,20 @@ This directory holds only Gauzy's inputs:
 - `route-params.json`: values for route parameters (the adapter adds the seeded ids);
 - `ui-baseline.json`: the links to Ever hosts the web app rendered before the modules (the product
   site, legal pages, downloads), recorded with both modules off from `base_commit`. It may only
-  shrink, and an entry excuses that one link on that one route, never a lookup or a request.
+  shrink, and an entry excuses that one link on that one route, never a lookup or a request. Three
+  exceptions let it grow: `BASELINE_REWALK` for the one change that makes the walk open routes it
+  did not open before (`check-baseline-rewalk.mjs`: only the links already excused elsewhere), and,
+  standing, the links a legal document vendored from the `@ever-co/legal` corpus writes, on the
+  legal page that renders it (`check-baseline-legal.mjs`): a re-sync of the corpus can add one, as
+  the DPIA Support Pack of `@ever-co/legal` 0.5.0 did with its links to the Data Processing
+  Addendum, Privacy Policy, sub-processor list and Security page. The static scan exempts the same
+  files (`*.generated.ts` of the legal UI plugin) for the same reason. Third, the links the owner
+  accepted, listed in `ui-baseline-approved.json` with the decision each rests on and the routes it
+  may appear on (`routes`, or `route_prefix` and every route below it); `approved-links.mjs` reads
+  it, and both checks above accept an added entry one of them covers. Since 2026-12-06 it holds the
+  Downloads page's link to `https://gauzy.co/downloads` and the seeded What's New entry's link to
+  `https://docs.gauzy.co/`, which the What's New panel can show on any signed-in page. A link joins
+  that list only with the owner's decision.
 
 `allowed_external_hosts` names the third-party hosts the web app reaches by default whatever the
 modules do, none of them Ever's: Google Fonts (`fonts.googleapis.com`, the fonts' stylesheet), Google
@@ -78,10 +91,37 @@ that ends on it faults the run.
 | `loaded_off` | both modules loaded: statistics on by configuration and switched off by the operator in Settings, connection on and not connected | yes | no call at all, in both legs |
 | `positive_stats` | statistics on, `EVER_STATS_API_URL` = the mock platform | yes | reports accepted (`202`), no call but the statistics report; the browser's settings page asks the API for the statistics status |
 | control | `positive_stats` with the mock platform left out | yes | must **fail** (exit 1): a green run is not a blind one |
-| `every_trigger` | both modules on against the mock platform; the adapter fires every trigger of every call (connect with `EVER_CONNECT_CODE`, link, entitlement refresh unchanged and new, a consent and the operator's accept, the statistics link, switching off, unlink, disconnect; the report goes out by itself) | no | the calls made are **exactly** the Gauzy rows of the contract this release makes, row for row; the rows it does not make (`every_trigger_exclude_rows`, kept equal to the "not made" table of [the list of outbound calls](../ever-platform/outbound-calls.md) by a check) are never called |
+| `every_trigger` | both modules on against the mock platform; the adapter fires every trigger of every call (connect with `EVER_CONNECT_CODE`, link, entitlement refresh unchanged and new, a consent and the operator's accept, the statistics link, Sign in with Ever ID consented and accepted so the connection asks for its sign-in client, an Ever ID linked in Settings and a sign-in with it at the mock platform's Ever ID issuer, the installation address consented, accepted, reported and withdrawn, a person's deletion request on the event feed and its answer, switching off, unlink, disconnect; the report goes out by itself) | no | the calls made are **exactly** the Gauzy rows of the contract this release makes, row for row; the rows it does not make (`every_trigger_exclude_rows`, kept equal to the "not made" table of [the list of outbound calls](../ever-platform/outbound-calls.md) by a check) are never called |
 | `connect_off_sign_in_on` | connection off, statistics off, the Ever ID sign-in plugin on (`ZITADEL_ENABLED=true`) with an issuer on an Ever host | yes | the plugin leaves the issuer unused on a self-hosted installation: no Ever host looked up or requested, no redirect to it, `/api/ever-stats/*` 404 |
 | `entitlement_ladder` | connection on against the mock platform; the mock's clock moves so its documents are issued 600 s in the future, 8 days ago (a 7-day document: expired a day ago), 38 days ago (expired 31 days ago), 200 s ahead | no | the future one is refused and the stored one kept; the others are stored and the ladder reads `grace`, `paused` (every feature off), `valid`; Gauzy's own routes (health, sign-in, the user, the organization, projects, invoices, time logs, contacts) answer the same at every step; only the connection's documented calls |
+| `positive_lookup` | connection on against the mock platform; the operator's organization links, its owner enables the counterparty check and discoverability (the mock's consent); the adapter checks a contact (a VAT number of the mock's discoverable organization, an e-mail, a value that cannot be checked), saves the organization's tax id and switches discoverability off | no | the check is refused before the consent with no call; then the only calls beyond the connection's own are the salt and the query (row 13) and the identifier upload and its removal (row 12), with salted hashes only. The mock platform of `@ever-co/connect-tools` 1.0.0-rc.8 refuses the upload and its removal (`422`: it looks for their link in the `Ever-Link-Id` header, while the contract names it in the path only), so the run checks that both calls are made, not what they answer |
+| control | `positive_lookup` with the mock platform left out | no | must **fail** (exit 1) |
 | static-bundle | the web app image's built files | - | no Ever host the baseline's `bundle` list does not have |
+
+`every_trigger` fires rows 19 (person links) and 22 (identity resolution) of the connection with a
+sign-in through the installation's own sign-in client. The mock platform serves the Ever ID issuer
+that client names (`@ever-co/connect-tools` 1.0.0-rc.9 or later): `https://<subnet>.252:8443/idp`,
+at its own address on the sealed network (no name to look up), over https under the mock's TEST CA,
+which the harness puts beside the TEST root file (`/ever-audit/mock-platform-ca.pem`; it signs for
+local and private addresses only). The mode loads the Ever ID sign-in plugin (`ZITADEL_ENABLED=true`)
+with no issuer or client of its own, so it uses the ones the connection hands it once the client of
+row 14 is ready, and the API trusts that CA (`NODE_EXTRA_CA_CERTS`). The adapter then plays the
+browser, following each redirect itself and carrying the plugin's transaction cookie
+(`ever_zitadel_txn`); the callback, named on the public address of `ZITADEL_CALLBACK_URL`, is opened
+on the API's own address:
+
+1. row 19: the operator starts an Ever ID link in Settings (`POST /api/auth/zitadel/link`), the
+   browser opens its start address, signs in again at the issuer (where the mock's configured
+   person consents at once) and comes back through the callback with a confirmation key; the operator
+   previews and confirms the link (`POST /api/auth/zitadel/link/preview`, then `/link/confirm`), and
+   the connection reports it (`POST /v1/instances/me/person-links`, for the tenant linked above);
+2. row 22: the same person signs in with Ever ID (`GET /api/auth/zitadel`, the issuer, the
+   callback). The mock's ID token carries none of the platform's `urn:ever:*` claims, so the sign-in
+   asks Ever Platform about the identity (`POST /v1/identity/resolve`) before it leads to the linked
+   account's workspaces.
+
+The sign-in's own requests to the issuer (discovery, authorization, token, keys) are not in the
+mock's call record: they have no row.
 
 ## Running it
 
@@ -118,7 +158,12 @@ Run on every pull request that touches code, with nothing installed but the harn
   demo accounts, downloads); it may only shrink (`--check-shrink <the file at the base>`), and
   `--write` refuses to grow it. With `--bundle <dir>` the same scan reads a built web app (the
   `/srv/gauzy` of the web app image) against the baseline's `bundle` hosts; the `static-bundle` job
-  does it on the image under test.
+  does it on the image under test. A host that the shipped sources of a module's web part
+  (`src/` of `ever-connect-ui` and `ever-stats-ui`; not their tests, prose, test setup or package
+  files) name passes there too: the module's
+  code and core code share the bundle's chunks, so the bundle scan cannot tell them apart, and the
+  source scan already holds core code to the baseline. The bundle scan still catches a host from
+  neither, one the build puts in (configuration, environment, a dependency).
 
   The uptime monitor (`.github/workflows/external-uptime-monitor.yml`) is exempt by its exact path,
   for the reason tests are: it never ships. It is a scheduled job on a GitHub-hosted runner that
@@ -127,9 +172,9 @@ Run on every pull request that touches code, with nothing installed but the harn
   because the workflows that build and deploy the images can put a host into one.
 - `node tools/ever-platform/check-import-boundary.mjs`: only the modules and the two plugin lists
   import a module, through its entry point; the statistics never import the connection or an
-  analytics plugin, the instance identity no HTTP client, the connection and the sign-in plugin
-  never each other, a web part never a server module, and the connection's entry point exports no
-  entitlement code. The same rules are the ESLint rule `ever-platform/import-boundary` of the root
+  analytics plugin, the instance identity no HTTP client, the sign-in plugin never the
+  connection (which uses the sign-in plugin only through its entry point), a web part never a
+  server module, and the connection's entry point exports no entitlement code. The same rules are the ESLint rule `ever-platform/import-boundary` of the root
   `eslint.config.js` (`tools/ever-platform/import-boundary.cjs`).
 - `node tools/ever-platform/outbound-calls.mjs --check`: the tables of
   [`tools/ever-platform/outbound-calls.md`](../ever-platform/outbound-calls.md) are the pinned

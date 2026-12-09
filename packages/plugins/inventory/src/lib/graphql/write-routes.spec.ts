@@ -73,6 +73,8 @@
  * kernel's own where a controller extends it, and the document the fields are read out of is the real one.
  */
 
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { PIPES_METADATA } from '@nestjs/common/constants';
 import { PERMISSIONS_METADATA } from '@gauzy/constants';
 import { PermissionsEnum } from '@gauzy/contracts';
 import {
@@ -84,11 +86,14 @@ import {
 } from '@gauzy/core';
 import {
 	FieldDefinitionNode,
+	InputObjectTypeDefinitionNode,
 	ObjectTypeDefinitionNode,
 	ObjectTypeExtensionNode,
 	TypeNode
 } from 'graphql';
+import { StockAdjustmentType } from './../inventory.enums';
 import { InventoryPermission } from './../inventory.permissions';
+import { CreateStockAdjustmentInputDTO } from './../stock-adjustment/dto';
 import { StockAdjustmentController } from './../stock-adjustment/stock-adjustment.controller';
 import { StockCountController } from './../stock-count/stock-count.controller';
 import { StockReservationController } from './../stock-reservation/stock-reservation.controller';
@@ -674,5 +679,87 @@ describe('the inventory document — consumption reason and the partial alert ed
 		expect(arguments_[1].type.kind).toBe('NamedType');
 		expect(namedTypeName(arguments_[2].type)).toBe('UpdateStockAlertInput');
 		expect(arguments_[2].type.kind).toBe('NamedType');
+	});
+});
+
+/**
+ * `adjustStock` serves `POST /stock-adjustments`, so it validates its input as the route validates its body.
+ * The field used to take `input: any` with no pipe, so GraphQL accepted a draft the route refuses: a location
+ * or variant that is not a UUID, a type the ledger does not know, a reason longer than its column.
+ */
+describe('the inventory document — adjustStock validates its input as the route does', () => {
+	const WAREHOUSE = '00000000-0000-4000-8000-000000000201';
+	const VARIANT = '00000000-0000-4000-8000-000000000202';
+
+	/** The one validation pipe a handler declares. */
+	function pipeOf(handler: (...args: any[]) => any): ValidationPipe {
+		const pipes = (Reflect.getMetadata(PIPES_METADATA, handler) ?? []) as unknown[];
+		expect(pipes).toHaveLength(1);
+		expect(pipes[0]).toBeInstanceOf(ValidationPipe);
+		return pipes[0] as ValidationPipe;
+	}
+
+	/** Runs the field's pipe on an input, as Nest does for a GraphQL argument. */
+	function validate(input: Row): Promise<CreateStockAdjustmentInputDTO> {
+		const pipe = pipeOf(StockAdjustmentResolver.prototype.adjustStock);
+		return pipe.transform(input, { type: 'body', metatype: CreateStockAdjustmentInputDTO, data: 'input' });
+	}
+
+	/** A draft every member of `StockAdjustmentInput` fills, as a client sends it. */
+	const draft = (): Row => ({
+		warehouseId: WAREHOUSE,
+		variantId: VARIANT,
+		type: StockAdjustmentType.SET,
+		quantity: 12.5,
+		reasonCode: 'COUNT_CORRECTION',
+		reason: 'Shelf count',
+		note: 'Found behind the rack'
+	});
+
+	it('runs the route’s validation pipe, with the route’s options', () => {
+		const field = pipeOf(StockAdjustmentResolver.prototype.adjustStock) as unknown as Row;
+		const route = pipeOf(StockAdjustmentController.prototype.create) as unknown as Row;
+
+		expect(field['isTransformEnabled']).toBe(true);
+		expect(field['isTransformEnabled']).toBe(route['isTransformEnabled']);
+		expect(field['validatorOptions']).toEqual(route['validatorOptions']);
+		expect(field['validatorOptions'].whitelist).toBe(true);
+	});
+
+	it('reads its input as the route’s DTO without the scope members', () => {
+		const [input] = Reflect.getMetadata('design:paramtypes', StockAdjustmentResolver.prototype, 'adjustStock');
+		expect(input).toBe(CreateStockAdjustmentInputDTO);
+	});
+
+	it('keeps every member the schema’s input type declares, and hands the draft to the service', async () => {
+		const declared = inventorySchemaExtensions.definitions.find(
+			(definition): definition is InputObjectTypeDefinitionNode =>
+				definition.kind === 'InputObjectTypeDefinition' && definition.name.value === 'StockAdjustmentInput'
+		);
+		expect(declared).toBeDefined();
+		const members = (declared!.fields ?? []).map((field) => field.name.value);
+		expect(members.sort()).toEqual(Object.keys(draft()).sort());
+
+		const validated = await validate(draft());
+		expect({ ...validated }).toEqual(draft());
+
+		const service = { createAdjustment: jest.fn().mockResolvedValue({ id: ADJUSTMENT }) };
+		await new StockAdjustmentResolver(service as never).adjustStock(validated);
+		expect(service.createAdjustment).toHaveBeenCalledWith(validated);
+	});
+
+	it('accepts a draft that leaves the optional members out', async () => {
+		const { warehouseId, variantId, type, quantity, reason } = draft();
+		await expect(validate({ warehouseId, variantId, type, quantity, reason })).resolves.toBeDefined();
+	});
+
+	it.each([
+		['a location that is not a UUID', { warehouseId: 'not-a-uuid' }],
+		['a variant that is not a UUID', { variantId: 'warehouse-7' }],
+		['a type the ledger does not know', { type: 'TELEPORT' }],
+		['a reason code longer than its column', { reasonCode: 'X'.repeat(65) }],
+		['a reason longer than its column', { reason: 'X'.repeat(256) }]
+	])('refuses %s, as the route does', async (_label, change) => {
+		await expect(validate({ ...draft(), ...change })).rejects.toBeInstanceOf(BadRequestException);
 	});
 });

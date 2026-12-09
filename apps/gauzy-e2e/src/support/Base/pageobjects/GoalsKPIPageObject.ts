@@ -19,7 +19,7 @@ export const GoalsKPIPage = {
 	saveKPIButtonCss: 'nb-card-footer > button[status="success"]',
 	editButtonCss: '.gauzy-button-container button.action.primary',
 	deleteButtonCss: '.gauzy-button-container button.action:has(nb-icon[status="danger"])',
-	confirmDeleteButtonCss: 'nb-card-footer > button[status="success"]',
+	confirmDeleteButtonCss: 'ga-goal-delete-confirm nb-card-footer button[status="danger"]',
 	// Scope verify to the ACTIVE tab body. The KPI and Time-Frame nb-tabs both render the SAME
 	// #tableLayout template (one <angular2-smart-table> each) bound to the same shared smartTableData,
 	// so the created KPI row exists in BOTH tables. Nebular keeps inactive tab bodies in the DOM with

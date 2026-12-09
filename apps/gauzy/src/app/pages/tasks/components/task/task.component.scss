@@ -147,14 +147,22 @@ nb-card-body {
     padding-block: var(--gauzy-table-badge-padding-y, 0.1875rem);
     padding-inline: var(--gauzy-table-chip-padding-x, 0.3125rem);
     gap: var(--gauzy-table-chip-gap, 0.125rem);
-    font-size: var(--gauzy-table-header-font-size, 0.75rem);
+    font-size: 0.6875rem;
+    font-weight: 500;
     line-height: var(--gauzy-table-header-line-height, 0.8125rem);
     border-radius: var(--gauzy-table-badge-radius, 0.25rem);
 
     .badge-img.badge-img {
-      width: var(--gauzy-table-header-font-size, 0.75rem);
-      height: var(--gauzy-table-header-font-size, 0.75rem);
+      width: 0.6875rem;
+      height: 0.6875rem;
     }
+  }
+
+  // The plain status badge (a task holding only its status's value, e.g. "Open"): the same smaller, lighter text as
+  // the pill above. SPECIFICITY: the component's own `.badge[_ngcontent]` is (0,2,0); the doubled class clears it.
+  ngx-status-view nb-badge.badge.badge {
+    font-size: 0.6875rem;
+    font-weight: 500;
   }
 
   // ── Project cell ───────────────────────────────────────────────────────────

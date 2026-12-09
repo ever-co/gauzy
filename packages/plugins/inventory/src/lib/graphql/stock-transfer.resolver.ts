@@ -26,6 +26,7 @@ import {
 	tenantScopedEventStream
 } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { StockTransferStatus } from './../inventory.enums';
 import { StockTransfer } from './../stock-transfer/stock-transfer.entity';
@@ -46,6 +47,7 @@ import { StockTransferChangedEvent } from './../events';
 @Resolver('StockTransfer')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 export class StockTransferResolver {
 	constructor(

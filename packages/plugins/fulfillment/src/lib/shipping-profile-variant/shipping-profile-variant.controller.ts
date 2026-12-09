@@ -3,6 +3,7 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -10,9 +11,11 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { ShippingProfileVariant } from './shipping-profile-variant.entity';
 import { ShippingProfileVariantService } from './shipping-profile-variant.service';
 import { CreateShippingProfileVariantDTO, UpdateShippingProfileVariantDTO } from './dto';
+import { FEATURE_FULFILLMENT } from '../fulfillment.features';
 import { FULFILLMENT_PERMISSIONS } from '../fulfillment.permissions';
 
 /**
@@ -30,7 +33,8 @@ import { FULFILLMENT_PERMISSIONS } from '../fulfillment.permissions';
  * body at all and writes it.
  */
 @ApiTags('ShippingProfileVariant')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_FULFILLMENT)
 @Permissions(FULFILLMENT_PERMISSIONS.SHIPPING_OPTIONS_VIEW)
 @Controller('/shipping-profile-variants')
 export class ShippingProfileVariantController extends CrudController<ShippingProfileVariant> {

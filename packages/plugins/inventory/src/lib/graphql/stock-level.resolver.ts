@@ -26,6 +26,7 @@ import {
 	tenantScopedEventStream
 } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { StockLevelService } from './../stock-level/stock-level.service';
 import { InventoryLevelChangedEvent, InventoryLevelLowEvent, InventoryLevelOutOfStockEvent } from './../events';
@@ -45,6 +46,7 @@ import { IStockAvailability, STOCK_LEVEL_VERSION_TARGET } from './../stock-level
 @Resolver('StockLevel')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 export class StockLevelResolver {
 	constructor(

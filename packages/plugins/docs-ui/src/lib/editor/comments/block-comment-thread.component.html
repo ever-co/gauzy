@@ -1,115 +1,194 @@
 <div class="gz-block-comments" [nbSpinner]="loading" nbSpinnerStatus="primary">
 	<!-- Load failure — same retry affordance as the detail panel's thread. -->
-	<div class="gz-block-comments-error" *ngIf="loadError">
-		<span>{{ 'DOCS.COMMENTS.LOAD_ERROR' | translate }}</span>
-		<button nbButton size="tiny" status="primary" type="button" (click)="reload()">
-			{{ 'DOCS.ERRORS.GENERIC_RETRY' | translate }}
-		</button>
-	</div>
-
-	<!-- Nothing anchored anywhere, and no block picked. -->
-	<p class="muted" *ngIf="!loading && !loadError && !threads.length">
-		{{ 'DOCS.COMMENTS.BLOCK_EMPTY' | translate }}
-	</p>
-
-	<section class="gz-block-thread" *ngFor="let thread of threads; trackBy: trackThread">
-		<header class="gz-block-thread-head">
-			<button
-				nbButton
-				ghost
-				size="tiny"
-				type="button"
-				[disabled]="thread.detached"
-				(click)="focusBlock(thread)"
-			>
-				<nb-icon icon="pin-outline"></nb-icon>
-				{{ 'DOCS.COMMENTS.BLOCK_THREAD' | translate }}
-			</button>
-			<nb-badge *ngIf="thread.openCount" status="info" [text]="thread.openCount.toString()"></nb-badge>
-			<!-- The anchored block was deleted; the thread stays readable (spec 05 §8). -->
-			<span class="gz-block-detached" *ngIf="thread.detached">
-				{{ 'DOCS.EDITOR.COMMENT.DETACHED' | translate }}
-			</span>
-		</header>
-
-		<ul class="gz-block-comments-list">
-			<li *ngFor="let node of thread.nodes; trackBy: trackNode">
-				<ng-container *ngTemplateOutlet="commentBlock; context: { $implicit: node.comment }"></ng-container>
-				<ul class="gz-block-comment-replies" *ngIf="node.replies.length">
-					<li *ngFor="let reply of node.replies; trackBy: trackComment">
-						<ng-container *ngTemplateOutlet="commentBlock; context: { $implicit: reply }"></ng-container>
-					</li>
-				</ul>
-			</li>
-		</ul>
-	</section>
-
-	<!-- Composer — a comment always belongs to a specific block, so it needs one in focus. -->
-	<div class="gz-block-composer" *ngIf="blockId && canComment">
-		<textarea
-			#composerInput
-			nbInput
-			fullWidth
-			fieldSize="small"
-			rows="3"
-			[value]="draft"
-			[disabled]="posting"
-			[placeholder]="'DOCS.COMMENTS.PLACEHOLDER' | translate"
-			[attr.aria-label]="'DOCS.COMMENTS.PLACEHOLDER' | translate"
-			(input)="onInput($event)"
-			(keydown)="onKeyDown($event)"
-			(blur)="closeMentions()"
-		></textarea>
-
-		<ul
-			class="gz-block-mentions"
-			*ngIf="mentionsOpen && suggestions.length"
-			role="listbox"
-			[attr.aria-label]="'DOCS.COMMENTS.MENTION_ARIA' | translate"
-		>
-			<li *ngFor="let candidate of suggestions; let index = index">
-				<button
-					type="button"
-					role="option"
-					[attr.aria-selected]="index === activeIndex"
-					[class.active]="index === activeIndex"
-					(mousedown)="pick(candidate, $event)"
-				>
-					<nb-icon icon="person-outline"></nb-icon>
-					<span>{{ candidate.label }}</span>
-				</button>
-			</li>
-		</ul>
-
-		<div class="gz-block-composer-actions">
-			<span class="gz-block-hint">{{ 'DOCS.COMMENTS.MENTION_HINT' | translate }}</span>
-			<button nbButton status="primary" size="tiny" type="button" [disabled]="!canSubmit" (click)="post()">
-				{{ 'DOCS.COMMENTS.POST' | translate }}
+	@if (loadError) {
+		<div class="gz-block-comments-error">
+			<span>{{ 'DOCS.COMMENTS.LOAD_ERROR' | translate }}</span>
+			<button nbButton size="tiny" status="primary" type="button" (click)="reload()">
+				{{ 'DOCS.ERRORS.GENERIC_RETRY' | translate }}
 			</button>
 		</div>
-	</div>
+	}
 
-	<p class="muted" *ngIf="blockId && !canComment">{{ 'DOCS.COMMENTS.NO_EMPLOYEE_RECORD' | translate }}</p>
-	<p class="muted" *ngIf="!blockId && threads.length">{{ 'DOCS.COMMENTS.BLOCK_PICK_HINT' | translate }}</p>
+	<!-- Nothing anchored anywhere, and no block picked. -->
+	@if (!loading && !loadError && !threads.length) {
+		<p class="muted">
+			{{ 'DOCS.COMMENTS.BLOCK_EMPTY' | translate }}
+		</p>
+	}
+
+	@for (thread of threads; track trackThread($index, thread)) {
+		<section class="gz-block-thread">
+			<header class="gz-block-thread-head">
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					type="button"
+					[disabled]="thread.detached"
+					(click)="focusBlock(thread)"
+				>
+					<nb-icon icon="pin-outline"></nb-icon>
+					{{ 'DOCS.COMMENTS.BLOCK_THREAD' | translate }}
+				</button>
+				@if (thread.openCount) {
+					<nb-badge status="info" [text]="thread.openCount.toString()"></nb-badge>
+				}
+				<!-- The anchored block was deleted; the thread stays readable (spec 05 §8). -->
+				@if (thread.detached) {
+					<span class="gz-block-detached">
+						{{ 'DOCS.EDITOR.COMMENT.DETACHED' | translate }}
+					</span>
+				}
+			</header>
+			<ul class="gz-block-comments-list">
+				@for (node of thread.nodes; track trackNode($index, node)) {
+					<li>
+						<ng-container
+							*ngTemplateOutlet="commentBlock; context: { $implicit: node.comment }"
+						></ng-container>
+						@if (node.replies.length) {
+							<ul class="gz-block-comment-replies">
+								@for (reply of node.replies; track trackComment($index, reply)) {
+									<li>
+										<ng-container
+											*ngTemplateOutlet="commentBlock; context: { $implicit: reply }"
+										></ng-container>
+									</li>
+								}
+							</ul>
+						}
+					</li>
+				}
+			</ul>
+		</section>
+	}
+
+	<!-- Composer — a comment always belongs to a specific block, so it needs one in focus. -->
+	@if (blockId && canComment) {
+		<div class="gz-block-composer">
+			<!-- The selected text the new thread is made on (docs-collaboration FR-16) -->
+			@if (composerRange; as selection) {
+				<div class="gz-block-composer-range">
+					<span class="gz-block-composer-range-label">{{
+						'DOCS.COMMENTS.RANGE_COMMENTING_ON' | translate
+					}}</span>
+					<q class="gz-block-range-text">{{ selection.quote }}</q>
+					<button
+						nbButton
+						ghost
+						size="tiny"
+						type="button"
+						class="gz-block-composer-range-clear"
+						[attr.aria-label]="'DOCS.COMMENTS.RANGE_CLEAR' | translate"
+						[attr.title]="'DOCS.COMMENTS.RANGE_CLEAR' | translate"
+						(click)="clearRange()"
+					>
+						<nb-icon icon="close-outline"></nb-icon>
+					</button>
+				</div>
+			}
+			<textarea
+				#composerInput
+				nbInput
+				fullWidth
+				fieldSize="small"
+				rows="3"
+				[value]="draft"
+				[disabled]="posting"
+				[placeholder]="'DOCS.COMMENTS.PLACEHOLDER' | translate"
+				[attr.aria-label]="'DOCS.COMMENTS.PLACEHOLDER' | translate"
+				(input)="onInput($event)"
+				(keydown)="onKeyDown($event)"
+				(blur)="closeMentions()"
+			></textarea>
+			@if (mentionsOpen && suggestions.length) {
+				<ul
+					class="gz-block-mentions"
+					role="listbox"
+					[attr.aria-label]="'DOCS.COMMENTS.MENTION_ARIA' | translate"
+				>
+					@for (candidate of suggestions; track candidate; let index = $index) {
+						<li>
+							<button
+								type="button"
+								role="option"
+								[attr.aria-selected]="index === activeIndex"
+								[class.active]="index === activeIndex"
+								(mousedown)="pick(candidate, $event)"
+							>
+								<nb-icon icon="person-outline"></nb-icon>
+								<span>{{ candidate.label }}</span>
+							</button>
+						</li>
+					}
+				</ul>
+			}
+			<div class="gz-block-composer-actions">
+				<span class="gz-block-hint">{{ 'DOCS.COMMENTS.MENTION_HINT' | translate }}</span>
+				<button nbButton status="primary" size="tiny" type="button" [disabled]="!canSubmit" (click)="post()">
+					{{ 'DOCS.COMMENTS.POST' | translate }}
+				</button>
+			</div>
+		</div>
+	}
+
+	@if (blockId && !canComment) {
+		<p class="muted">{{ 'DOCS.COMMENTS.NO_EMPLOYEE_RECORD' | translate }}</p>
+	}
+	@if (!blockId && threads.length) {
+		<p class="muted">{{ 'DOCS.COMMENTS.BLOCK_PICK_HINT' | translate }}</p>
+	}
 </div>
 
 <!-- One comment: author, date, body, resolve toggle. -->
 <ng-template #commentBlock let-comment>
-	<article class="gz-block-comment" [class.resolved]="comment.resolved">
+	<article
+		class="gz-block-comment"
+		[class.resolved]="comment.resolved"
+		[class.active]="isActiveThread(comment)"
+		[attr.data-thread-id]="comment.id"
+	>
 		<header class="gz-block-comment-head">
 			<span class="gz-block-comment-author">{{ authorLabel(comment) }}</span>
-			<span class="gz-block-comment-date">{{ comment.createdAt | date : 'short' }}</span>
-			<nb-badge
-				*ngIf="comment.resolved"
-				status="success"
-				[text]="'DOCS.COMMENTS.RESOLVED' | translate"
-			></nb-badge>
+			<span class="gz-block-comment-date">{{ comment.createdAt | date: 'short' }}</span>
+			@if (comment.resolved) {
+				<nb-badge status="success" [text]="'DOCS.COMMENTS.RESOLVED' | translate"></nb-badge>
+			}
 		</header>
+		<!-- A thread made on a range of text: the text it is on now (a click shows it in the page) -->
+		@if (rangeViews.get(comment.id); as range) {
+			<div class="gz-block-range" [class.gone]="range.kind !== 'range'">
+				<button
+					type="button"
+					class="gz-block-range-quote"
+					[disabled]="range.kind !== 'range'"
+					[attr.title]="'DOCS.COMMENTS.RANGE_GO_TO' | translate"
+					(click)="focusRange(comment)"
+				>
+					<q class="gz-block-range-text">{{ range.text }}</q>
+				</button>
+				@if (range.kind === 'block') {
+					<span class="gz-block-detached">{{ 'DOCS.COMMENTS.RANGE_ON_BLOCK' | translate }}</span>
+				}
+				@if (range.kind === 'orphaned') {
+					<span class="gz-block-detached">{{ 'DOCS.COMMENTS.RANGE_GONE' | translate }}</span>
+				}
+			</div>
+		}
 		<p class="gz-block-comment-body">{{ body(comment) }}</p>
-		<div class="gz-block-comment-actions" *ngIf="canResolve(comment)">
-			<button nbButton ghost size="tiny" type="button" [disabled]="isBusy(comment)" (click)="toggleResolved(comment)">
-				{{ (comment.resolved ? 'DOCS.COMMENTS.REOPEN' : 'DOCS.COMMENTS.RESOLVE') | translate }}
-			</button>
-		</div>
+		@if (canResolve(comment)) {
+			<div class="gz-block-comment-actions">
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					type="button"
+					[disabled]="isBusy(comment)"
+					(click)="toggleResolved(comment)"
+				>
+					{{ (comment.resolved ? 'DOCS.COMMENTS.REOPEN' : 'DOCS.COMMENTS.RESOLVE') | translate }}
+				</button>
+			</div>
+		}
 	</article>
 </ng-template>

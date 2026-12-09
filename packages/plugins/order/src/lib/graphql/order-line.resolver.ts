@@ -6,6 +6,7 @@ import { OrderLineInvoiceService } from '../order-line-invoice/order-line-invoic
 import { OrderLineService } from '../order-line/order-line.service';
 import { OrderEditGuard } from '../order/order-edit.guard';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import { OrderLine } from './types';
 
 /**
@@ -21,12 +22,13 @@ import { OrderLine } from './types';
  * this package declared — while the register's remaining root fields stay on `OrderLineInvoiceResolver`.
  *
  * **The gate is the catalogue's**, as on every resolver of this package: `FeatureFlagGuard` reads
- * `FEATURE_GRAPHQL`, so a tenant that switched the endpoint off is answered the refusal a disabled
+ * `FEATURE_GRAPHQL` and `FEATURE_ORDER`, so a tenant that switched either off is answered the refusal a disabled
  * capability's routes answer with, and the permission is the one both surfaces require for these rows.
  */
 @Resolver('OrderLine')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 export class OrderLineResolver {
 	constructor(

@@ -3,6 +3,7 @@ import { UseGuards } from '@nestjs/common';
 import { ID } from '@gauzy/contracts';
 import { connectionFromOffsetPage, FEATURE_GRAPHQL, IConnectionPageSelection, resolveConnectionWindow, FeatureFlagGuard, GraphqlConnection, PermissionGuard, Permissions, TenantPermissionGuard } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../../catalog.permissions';
 import { ProductVariantMedia } from '../../product-variant-media/product-variant-media.entity';
 import { ProductVariantMediaService } from '../../product-variant-media/product-variant-media.service';
@@ -40,6 +41,7 @@ export function galleryOrder<T extends { position?: number | null }>(items: read
 @Resolver('ProductVariantMedia')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(CatalogFeatures.CATALOG)
 export class ProductVariantMediaResolver {
 	constructor(private readonly productVariantMediaService: ProductVariantMediaService) {}
 

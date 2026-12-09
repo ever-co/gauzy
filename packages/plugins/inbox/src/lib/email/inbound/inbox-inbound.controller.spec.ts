@@ -1,5 +1,7 @@
-// The controller alone: its decorators' packages and the pipeline (which needs a database) are doubled.
+// The controller alone: its decorators' packages, `@gauzy/core` (its barrel boots the whole application) and the
+// pipeline (which needs a database) are doubled.
 jest.mock('@gauzy/common', () => ({ Public: () => () => undefined }));
+jest.mock('@gauzy/core', () => ({}));
 jest.mock('./inbox-inbound.service', () => ({ InboxInboundService: class {} }));
 
 import 'reflect-metadata';

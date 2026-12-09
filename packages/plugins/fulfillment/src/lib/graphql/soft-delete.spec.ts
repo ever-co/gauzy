@@ -419,10 +419,9 @@ describe('the soft-delete pair — the permission and the guards are the route�
  * The rule is the REST surface's: a resolver states every feature code the controllers serving the same
  * resources state, beside `FEATURE_GRAPHQL`, and nothing else — a code the routes do not state would refuse
  * over GraphQL what REST serves, and a code they state that the resolver left out would serve over GraphQL
- * what REST refuses. `FEATURE_FULFILLMENT` is declared by this plugin's catalogue and stated by none of its
- * controllers today, so the resolvers state `FEATURE_GRAPHQL` alone; the day a controller states a code,
- * the first case below fails until its resolver states it too. `@FeatureFlag` stacks and the guard requires
- * every code a class states, so stating it is all that is needed.
+ * what REST refuses. Every controller states `FEATURE_FULFILLMENT`, so every resolver states it beside
+ * `FEATURE_GRAPHQL`; a code a controller adds fails the first case below until its resolver states it too.
+ * `@FeatureFlag` stacks and the guard requires every code a class states, so stating it is all that is needed.
  */
 describe('the feature gates — every resolver states the codes its routes state', () => {
 	/** Every code one target states, whichever of the two shapes the metadata holds. */

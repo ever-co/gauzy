@@ -1,4 +1,8 @@
-<nb-layout windowMode>
+<!-- On the full-page chat route (/pages/ai-chat, a direct link) the menu, header and footer are hidden
+     (.gz-chat-full-page in the scss) and that page covers the screen; the docked chat is not rendered
+     there, since the page is the chat. Maximize of the DOCKED chat keeps the nav menu and the header
+     (Menu | Chat) and shrinks the canvas to zero width, so the page underneath stays alive. -->
+<nb-layout windowMode [class.gz-chat-full-page]="chatSidebarService.fullPageOpen()">
 	<!-- Header — spans everything right of the nav menu, INCLUDING the chat column.
 	     Nebular renders a `fixed` header at full width, so the BAND ITSELF is inset to the menu
 	     sidebar's trailing edge (see `--gz-band-left/right` in the layout ts and scss); the chat
@@ -14,10 +18,17 @@
 	@if (user()) {
 		<nb-sidebar
 			class="menu-sidebar sidebar_class"
+			[class.with-app-rail]="launcher.showsRail()"
 			tag="menu-sidebar"
 			(stateChange)="onStateChange($event)"
 		>
-			<div class="custom-box" [class.compacted]="!isExpanded()">
+			<div class="custom-box" [class.compacted]="!isExpanded()" [class.with-app-rail]="launcher.showsRail()">
+				<!-- The App Launcher as a rail (the person's "Left rail" position, wide screens): a column at the
+				     sidebar's start edge. The sidebar grows by the rail's width, so the menu keeps its own. -->
+				@if (launcher.showsRail()) {
+					<gauzy-app-rail class="app-rail-column"></gauzy-app-rail>
+				}
+
 
 				@if (chatSidebarService.available() && !chatSidebarService.expanded()) {
 					<button
@@ -76,9 +87,9 @@
 
 					<div
 						class="logo-container"
-						[class.not-collapsed]="!isCollapse() && isExpanded()"
 						[class.compacted]="!isExpanded()"
 					>
+						<gauzy-app-switcher [compact]="!isExpanded()"></gauzy-app-switcher>
 						<ngx-gauzy-logo
 							[controlled]="trigger()"
 							[isWorkspaceOpen]="isWorkspaceOpen()"
@@ -93,7 +104,37 @@
 				</div>
 
 				<div class="sidebar-footer" [class.compacted]="!isExpanded()">
-					<gauzy-user [user$]="user$" [showIdentity]="isExpanded()" (clicked)="toggleUserMenu()"></gauzy-user>
+					<gauzy-user
+						[user$]="user$"
+						[showIdentity]="isExpanded()"
+						[showChevrons]="true"
+						(clicked)="toggleUserMenu()"
+					></gauzy-user>
+					<!-- Downloads page (full screen, outside this layout): desktop, mobile and browser-extension apps. -->
+					<a
+						class="footer-icon-button"
+						routerLink="/downloads"
+						[title]="'USER_MENU.DOWNLOAD_APPS' | translate"
+						[attr.aria-label]="'USER_MENU.DOWNLOAD_APPS' | translate"
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+							focusable="false"
+						>
+							<g class="dl-monitor">
+								<path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8" />
+								<path d="M10 19v-3.96 3.15" />
+								<path d="M7 19h5" />
+							</g>
+							<rect class="dl-phone" width="6" height="10" x="16" y="12" rx="2" />
+						</svg>
+					</a>
 				</div>
 			</div>
 		</nb-sidebar>
@@ -102,7 +143,10 @@
 	<!-- AI Chat sidebar — dedicated slot between the nav menu and the main content.
 	     Single @if (like the menu sidebar above): nesting control-flow blocks breaks
 	     nb-layout's select-based content projection for nb-sidebar. -->
-	@if (user() && chatSidebarService.available() && chatSidebarComponent(); as chatComponent) {
+	@if (
+		user() && chatSidebarService.available() && !chatSidebarService.fullPageOpen() && chatSidebarComponent();
+		as chatComponent
+	) {
 		<!-- A column that starts UNDER the fixed header band (top = the band's measured height)
 		     and runs to the viewport bottom, in both docks. It still uses Nebular's default fixed
 		     `.main-container` — see the scss for why COLLAPSED must then be `display: none`
@@ -126,6 +170,8 @@
 		@if (user()) {
 			<ngx-email-verification-notice></ngx-email-verification-notice>
 		}
+		<!-- Notices a plugin adds (the app projects its "layout-notices" extension slot here); nothing by default. -->
+		<ng-content select="[layoutNotices]"></ng-content>
 		<ng-content select="router-outlet"></ng-content>
 	</nb-layout-column>
 

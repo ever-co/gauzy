@@ -1,7 +1,9 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
-import { Permissions, PermissionGuard, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
+import { FeatureFlagGuard, Permissions, PermissionGuard, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { StockMovement } from './stock-movement.entity';
 import { StockMovementService } from './stock-movement.service';
@@ -13,7 +15,8 @@ import { StockMovementService } from './stock-movement.service';
  * that changes the level row, and the ledger is the platform’s record of what actually happened.
  */
 @ApiTags('StockMovement')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 @Controller('/stock-movements')
 export class StockMovementController {

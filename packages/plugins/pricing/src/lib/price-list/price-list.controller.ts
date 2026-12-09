@@ -17,6 +17,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -24,7 +25,9 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { PRICING_PERMISSION_VALUES, pricingPermission } from '../pricing.permissions';
+import { PricingFeatures } from '../pricing.features';
 import { IResolvedPrice } from '../pricing.types';
 import { PriceList } from './price-list.entity';
 import { PriceListService } from './price-list.service';
@@ -41,9 +44,12 @@ import { CreatePriceListDTO, SimulatePriceListDTO, UpdatePriceListDTO } from './
  *
  * There is one API surface: this controller. A caller outside the platform reaches the same routes
  * with a tenant API key and is constrained by the permissions of the role that key is bound to.
+ *
+ * Every route answers `404` while `FEATURE_PRICING` is off for the tenant.
  */
 @ApiTags('PriceList')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PricingFeatures.PRICING)
 @Permissions(pricingPermission(PRICING_PERMISSION_VALUES.PRICE_LISTS_VIEW))
 @Controller('/price-lists')
 export class PriceListController extends CrudController<PriceList> {

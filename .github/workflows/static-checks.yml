@@ -119,7 +119,7 @@ jobs:
       # `hashFiles()` in the key above evaluates at step runtime - configuring the registry first
       # would move the key and split the cache namespace by VIP reachability.
       - name: Configure Registry
-        uses: ever-co/ever-gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
+        uses: ever-co/gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
         with:
           verdaccio-registry: ${{ vars.VERDACCIO_REGISTRY }}
           verdaccio-token: ${{ secrets.VERDACCIO_TOKEN }}
@@ -211,6 +211,12 @@ jobs:
         if: always()
         run: node tools/scripts/port-binding-check.mjs
 
+      # A plugin the API or worker image depends on but its Dockerfile does not copy stops the image build in
+      # `yarn install` ("Couldn't find package ... on the npm registry"), and no pull request check builds images.
+      - name: Image Dockerfiles copy every plugin the apps depend on
+        if: always()
+        run: node tools/scripts/docker-plugin-copy-check.mjs --self-test && node tools/scripts/docker-plugin-copy-check.mjs
+
       - name: Permission and feature contributions
         if: always()
         run: node tools/scripts/permission-contribution-check.mjs
@@ -235,6 +241,12 @@ jobs:
       - name: The decorator reader reads every shape it must
         if: always()
         run: node --test tools/scripts/decorator-runs.test.mjs
+
+      # The webapp image's entrypoints hand EVER_APP_LINKS to sed and into a JS string in the bundles: whatever the
+      # value holds (`&`, `|`, quotes, backslashes), the app reads back exactly what was set.
+      - name: The webapp entrypoints substitute EVER_APP_LINKS as it was set
+        if: always()
+        run: node --test tools/scripts/webapp-ever-app-links.test.mjs
 
       # The feature gate's second reading: a `@FeatureFlag` with no `FeatureFlagGuard` in the operation's chain gates
       # nothing and fails the gate.
@@ -327,6 +339,21 @@ jobs:
       - name: Install the composition gate's packages
         if: always()
         run: npm install --no-save --no-package-lock --ignore-scripts --prefix "$RUNNER_TEMP/graphql-composition" typescript@5.9.3 graphql@16.12.0
+
+      # Every MCP tool calls a REST route the API serves and reaches no database: a new tool that fails it fails
+      # here, a tool that exists today is only reported. It reads the tool sources with the TypeScript compiler, so
+      # it borrows the composition gate's install through the same NODE_PATH. One suite per step, as above.
+      - name: Every MCP tool calls an existing route
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/graphql-composition/node_modules
+        run: node tools/scripts/mcp-tool-route-check.mjs
+
+      - name: The MCP tool route check reads every shape it must
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/graphql-composition/node_modules
+        run: node --test tools/scripts/mcp-tool-route-check.test.mjs
 
       - name: The GraphQL schema composes
         if: always()
@@ -448,6 +475,18 @@ jobs:
         if: always()
         run: node --test tools/scripts/runtime-dependency-check.test.mjs
 
+      # The web UI's translations (#9448): every language catalogue must parse - one JSON error and the UI cannot load
+      # a single string of that language - and the report lists, per language, the keys still shown in English and the
+      # values whose placeholders differ from English. It holds no language to parity (that would make every new
+      # English key wait for its translations); hold one locally with `node tools/scripts/i18n-parity-check.mjs zh`.
+      - name: Every UI translation catalogue parses, with a parity report per language
+        if: always()
+        run: node tools/scripts/i18n-parity-check.mjs --all
+
+      - name: The translation parity check's own cases
+        if: always()
+        run: node --test tools/scripts/i18n-parity-check.test.mjs
+
       # The mapped types (`PartialType`, `PickType`, `OmitType`, `IntersectionType`) copy the parent DTO's field
       # initializers into every instance, and a `ValidationPipe` builds the request body with that constructor - so a
       # partial update arrived carrying the create DTO's defaults and wrote them back: `PUT /payment-collections/:id
@@ -486,6 +525,14 @@ jobs:
         if: always()
         run: node --test tools/electron/app-builder-lib-patch.test.js
 
+      # electron-builder unpacks a package from app.asar on its own only for files ending in .dll/.exe/.dylib/.so/.node,
+      # so sharp's versioned Linux libvips (libvips-cpp.so.42) stayed packed while its .node addon was unpacked, and Ever
+      # Gauzy Desktop failed on Linux with "Could not load the sharp module" (#9167). Every desktop app that packages
+      # sharp (through @gauzy/core or @gauzy/plugin-docs) must unpack sharp and @img explicitly, as sharp's docs ask.
+      - name: Every desktop app that packages sharp unpacks it from app.asar
+        if: always()
+        run: node --test tools/electron/asar-unpack.test.js
+
       # Every release-mac job ends by adding minimumSystemVersion (Darwin 22.0.0 = macOS 13, Electron 44's minimum) to
       # the latest-mac.yml it published; without it electron-updater on macOS 12 updates into an app that does not
       # start. Only a release run reaches that action, so its manifest edit and its staged swap of the release asset
@@ -493,3 +540,31 @@ jobs:
       - name: The latest-mac.yml minimum-macOS edit keeps the manifest and swaps it safely
         if: always()
         run: node --test .github/actions/set-mac-minimum-system-version/set-mac-minimum-system-version.test.cjs
+
+      # The API and worker builds copy every compiled @gauzy package into dist/apps/<app>/node_modules/@gauzy and
+      # rewrite the copied source maps so they still lead to packages/*/src; without that, breakpoints in the
+      # packages never bind and stack traces point to files that do not exist (#9573). Only a full API build runs
+      # that copy, so its cases run here (a temporary workspace: no build, no install).
+      - name: The API and worker builds keep the copied packages' source maps pointing at the sources
+        if: always()
+        run: node --test apps/api/config/source-map-rebase.test.mjs
+
+      # In a GitHub codespace the browser reaches the forwarded ports, not localhost: the dev container points the API
+      # and web UI URLs at them there, and changes nothing anywhere else. Only a codespace runs that path.
+      - name: The dev container's Codespaces URLs apply in a codespace only and never override a set value
+        if: always()
+        run: node --test .devcontainer/codespaces-env.test.mjs
+
+      # In production the API refuses to start without its JWT and session secrets, and to seed without the
+      # DEMO_*_PASSWORD values (packages/core/src/lib/bootstrap/validate-secrets.ts). The one-click templates
+      # (Deploy to DigitalOcean, the Caddy compose file and its env sample) must ask the operator for each of them
+      # and ship none: a missing one deploys an API that never starts, a filled-in one is a published credential.
+      # They also serve the web app and the API from one origin, so every path the API declares (REST prefix,
+      # GraphQL, uploaded files) must be routed to the API, or that feature silently does not work.
+      - name: The self-hosting templates ask for every secret the API needs, ship none, and route every API path
+        if: always()
+        run: node tools/scripts/self-hosting-templates-check.mjs
+
+      - name: The self-hosting templates gate reads every shape it must
+        if: always()
+        run: node --test tools/scripts/self-hosting-templates-check.test.mjs

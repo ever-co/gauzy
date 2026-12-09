@@ -130,6 +130,16 @@ export class ApiCallLog extends TenantOrganizationBaseEntity implements IApiCall
 	@MultiORMColumn({ nullable: true })
 	origin: string; // Added column to track request origin
 
+	/** The credential the request was made with (a personal key, an application or an agent), when it is known. */
+	@ApiPropertyOptional({ type: () => String, maxLength: 64 })
+	@MultiORMColumn({ nullable: true, length: 64 })
+	credentialRef?: string | null;
+
+	/** Whether the request and response bodies were logged. Every row written before this column logged them. */
+	@ApiPropertyOptional({ type: () => Boolean, default: true })
+	@MultiORMColumn({ type: Boolean, nullable: true, default: true })
+	bodiesLogged?: boolean | null;
+
 	/*
 	|--------------------------------------------------------------------------
 	| @ManyToOne

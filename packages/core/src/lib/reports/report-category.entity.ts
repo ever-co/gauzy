@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { IReport, IReportCategory } from '@gauzy/contracts';
 import { BaseEntity, Report } from '../core/entities/internal';
 import { ColumnIndex, MultiORMColumn, MultiORMEntity, MultiORMOneToMany } from './../core/decorators/entity';
@@ -19,6 +19,13 @@ export class ReportCategory extends BaseEntity implements IReportCategory {
 	@IsString()
 	@MultiORMColumn({ nullable: true })
 	iconClass?: string;
+
+	/** The feature code the row belongs to: listed only for tenants with that feature on. */
+	@ApiPropertyOptional({ type: () => String, maxLength: 64 })
+	@IsOptional()
+	@IsString()
+	@MultiORMColumn({ nullable: true, length: 64 })
+	featureKey?: string | null;
 
 	/*
 	|--------------------------------------------------------------------------

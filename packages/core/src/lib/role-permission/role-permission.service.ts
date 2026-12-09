@@ -18,12 +18,15 @@ import { environment } from '@gauzy/config';
 import { TenantAwareCrudService } from './../core/crud';
 import { IFindOneOptions } from './../core/crud/icrud.service';
 import { RequestContext } from './../core/context';
+import { safeErrorMessage } from './../core/errors/database-error';
+import { DATABASE_UNAVAILABLE_MESSAGE, isDatabaseUnavailableError } from './../core/errors/database-unavailable';
 import { MultiORMEnum } from '../core/utils';
 import { ImportRecordUpdateOrCreateCommand } from './../export-import/import-record';
 import { RolePermission } from './role-permission.entity';
 import { Role } from '../role/role.entity';
 import { RoleService } from './../role/role.service';
 import { DEFAULT_ROLE_PERMISSIONS } from './default-role-permissions';
+import { EMBED_TOKEN_PERMISSIONS } from '../embed/embed-session';
 import { MikroOrmRolePermissionRepository } from './repository/mikro-orm-role-permission.repository';
 import { TypeOrmRolePermissionRepository } from './repository/type-orm-role-permission.repository';
 
@@ -46,6 +49,8 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 	async findMePermissions(): Promise<IRolePermissions> {
 		const tenantId = RequestContext.currentTenantId();
 		const roleId = RequestContext.currentRoleId();
+		// An embed token acts with these of its role only (JwtStrategy): it is told those, not the role's whole list.
+		const isEmbedToken = !!RequestContext.currentUser()?.embedCredentialId;
 
 		return await this.find({
 			where: {
@@ -53,7 +58,8 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 				tenant: { id: tenantId },
 				enabled: true,
 				isActive: true,
-				isArchived: false
+				isArchived: false,
+				...(isEmbedToken ? { permission: In([...EMBED_TOKEN_PERMISSIONS]) } : {})
 			}
 		});
 	}
@@ -207,6 +213,12 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 				this.assertMayGrant(role, partialEntity.permission, partialEntity.enabled);
 				return await this.create(partialEntity);
 			}
+			// Any other role (for example a custom role that was given CHANGE_ROLES_PERMISSIONS) used to fall through
+			// with no answer: a 201 with an empty body and nothing written. Refuse it, as `updatePermission`,
+			// `deletePermission`, `softRemove` and `softRecover` do.
+			throw new ForbiddenException(
+				`You can not add the permissions of ${wantToCreatePermissionForRole?.name ?? 'this role'}; please ask your SUPER_ADMIN.`
+			);
 		} catch (error) {
 			throw new BadRequestException(error.message);
 		}
@@ -304,61 +316,24 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 	 */
 	public async deletePermission(id: string) {
 		try {
-			const currentTenantId = RequestContext.currentTenantId();
-			const currentRoleId = RequestContext.currentRoleId();
-
-			/**
-			 * Find current user role
-			 */
-			const role = await this._roleService.findOneByWhereOptions({
-				id: currentRoleId,
-				tenantId: currentTenantId
-			});
-
-			/**
-			 * User try to delete permission for below role
-			 */
+			// The role rule `updatePermission`, `softRemove` and `softRecover` already apply, instead of a copy of
+			// `createPermission`'s branches. A caller that is neither SUPER_ADMIN nor ADMIN used to fall through
+			// with no answer at all, and a row without a readable role reached `.role.name` on `undefined`.
+			// `findOneByOptions` raises NotFound for a missing row.
 			const permRecord = await this.findOneByOptions({
 				where: { id },
 				relations: { role: true }
 			});
-			const wantToDeletePermissionForRole = permRecord?.role;
-			if (role.name === RolesEnum.SUPER_ADMIN) {
-				/**
-				 * Reject request, if SUPER ADMIN try to delete permissions for SUPER ADMIN role.
-				 */
-				if (
-					wantToDeletePermissionForRole.name === RolesEnum.SUPER_ADMIN ||
-					!RequestContext.hasPermission(PermissionsEnum.CHANGE_ROLES_PERMISSIONS)
-				) {
-					throw new NotAcceptableException('You can not delete your permissions to SUPER_ADMIN');
-				}
-				return await this.delete(id);
-			} else if (role.name === RolesEnum.ADMIN) {
-				/**
-				 * Reject request, if ADMIN try to update permissions for SUPER ADMIN role.
-				 */
-				if (wantToDeletePermissionForRole.name === RolesEnum.SUPER_ADMIN) {
-					throw new NotAcceptableException(
-						'You can not delete SUPER_ADMIN permission, please ask your SUPER_ADMIN to give you more permissions'
-					);
-				}
-
-				/**
-				 * Reject request, if ADMIN try to create permissions for ADMIN role.
-				 */
-				if (
-					wantToDeletePermissionForRole.name === RolesEnum.ADMIN ||
-					!RequestContext.hasPermission(PermissionsEnum.CHANGE_ROLES_PERMISSIONS)
-				) {
-					throw new NotAcceptableException(
-						'You can not delete your permissions to ADMIN, please ask your SUPER_ADMIN to give you more permissions'
-					);
-				}
-				return await this.delete(id);
-			}
+			await this.assertMayChangePermissionsOf(permRecord?.role, 'delete');
+			return await this.delete(id);
 		} catch (error /*: WriteError*/) {
-			throw new BadRequestException(error);
+			// The message, not the error, is the response: a plain `Error` (such as that TypeError) serialised to
+			// `{}`. A database error is described by its driver code, never by its own text (table and column
+			// names), and an unreachable database by the generic text, never by its host and port. Still a 400,
+			// as every refusal of this method has been.
+			throw new BadRequestException(
+				isDatabaseUnavailableError(error) ? DATABASE_UNAVAILABLE_MESSAGE : safeErrorMessage(error)
+			);
 		}
 	}
 
@@ -484,7 +459,18 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 		await this.createMany(rolePermissions);
 	}
 
-	public async updateRolesAndPermissions(tenants: ITenant[]): Promise<IRolePermission[] & RolePermission[]> {
+	/**
+	 * Writes the default permission rows of every role of the given tenants.
+	 *
+	 * @param tenants - The tenants whose roles get their default permissions.
+	 * @param options.onlyMissing - Skip every (role, permission) pair the tenant already holds, soft-deleted rows
+	 * included, so their `enabled` flags stay as they are and the unique index is never hit: for a tenant an
+	 * earlier, failed onboarding created.
+	 */
+	public async updateRolesAndPermissions(
+		tenants: ITenant[],
+		options: { onlyMissing?: boolean } = {}
+	): Promise<IRolePermission[] & RolePermission[]> {
 		if (!tenants.length) {
 			return;
 		}
@@ -499,6 +485,7 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 					}
 				})
 			).items;
+			const held = options.onlyMissing ? await this.heldPermissionPairs(tenant.id) : new Set<string>();
 			for await (const role of roles) {
 				const defaultPermissions = DEFAULT_ROLE_PERMISSIONS.find(
 					(defaultRole) => role.name === defaultRole.role
@@ -507,7 +494,7 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 					environment.demo ? !deniedPermissions.includes(permission) : true
 				);
 				for await (const permission of permissions) {
-					if (defaultPermissions) {
+					if (defaultPermissions && !held.has(`${role.id}:${permission}`)) {
 						const { defaultEnabledPermissions = [] } = defaultPermissions;
 						const rolePermission = new RolePermission();
 						rolePermission.roleId = role.id;
@@ -532,6 +519,16 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 				break;
 		}
 		return rolesPermissions;
+	}
+
+	/**
+	 * The (role, permission) pairs a tenant holds, soft-deleted rows included, as `roleId:permission` keys.
+	 *
+	 * @param tenantId - The tenant.
+	 */
+	private async heldPermissionPairs(tenantId: ID): Promise<Set<string>> {
+		const rows = await this.find({ where: { tenantId }, withDeleted: true } as never);
+		return new Set((rows ?? []).map((row) => `${row.roleId}:${row.permission}`));
 	}
 
 	public async migratePermissions(): Promise<IRolePermissionMigrateInput[]> {

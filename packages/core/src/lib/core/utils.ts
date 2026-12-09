@@ -28,6 +28,7 @@ import { IDBConnectionOptions } from '@gauzy/common';
 import { parseToBoolean } from '@gauzy/utils';
 import { getConfig, DatabaseTypeEnum } from '@gauzy/config';
 import { moment } from './../core/moment-extend';
+import { getPlaceholderImageUrl } from '../placeholder-image/placeholder-image-url';
 
 namespace Utils {
 	export function generatedLogoColor() {
@@ -35,8 +36,19 @@ namespace Utils {
 	}
 }
 
+/**
+ * A placeholder image (a letter or two in white on one of the generated logo colors) for a user, organization, team,
+ * project, contact or tenant that has no image of its own: a short URL of the API's own placeholder route.
+ *
+ * It used to be a `https://dummyimage.com` URL, which made every browser and app showing the record call a third party
+ * that has no legal entity, privacy policy or contract (legal audit item 7). See `placeholder-image-url.ts`.
+ *
+ * @param width - The width, in pixels.
+ * @param height - The height, in pixels.
+ * @param letter - The text: usually one or two initials.
+ */
 export const getDummyImage = (width: number, height: number, letter: string) => {
-	return `https://dummyimage.com/${width}x${height}/${Utils.generatedLogoColor()}/ffffff.jpg&text=${letter}`;
+	return getPlaceholderImageUrl(width, height, Utils.generatedLogoColor(), letter);
 };
 
 export const getUserDummyImage = (user: IUser) => {
@@ -858,22 +870,25 @@ export function parseTypeORMFindOptions<T, O extends { relations?: any; select?:
 }
 
 /**
- * Concatenate an ID to the given MikroORM where condition.
+ * Adds an ID to a where condition (MikroORM or TypeORM: both read a list as alternatives joined by OR).
  *
- * @param id - The ID to concatenate to the where condition.
- * @param where - MikroORM where condition.
- * @returns Concatenated MikroORM where condition.
+ * Each alternative of a list gets the id, and the id wins over an `id` a condition states. Appending `{ id }` as one more alternative (as this used to) read the row
+ * with the id OR any row another alternative matched, so a read "by id" with a list condition could answer a row the
+ * id never named. An empty list (no condition) becomes `{ id }`.
+ *
+ * @param id - The ID every condition must match.
+ * @param where - The where condition, an object or a list of alternatives.
+ * @returns The where condition with the id.
  */
 export function concatIdToWhere<T>(id: any, where: MikroFilterQuery<T>): MikroFilterQuery<T> {
-	if (where instanceof Array) {
-		where = where.concat({ id } as any);
-	} else {
-		where = {
-			id,
-			...(where ? where : ({} as any))
-		};
+	if (Array.isArray(where)) {
+		return (where.length ? where.map((alternative) => ({ ...(alternative as any), id })) : { id }) as MikroFilterQuery<T>;
 	}
-	return where;
+	// The id comes last: a condition that states another id never reads a row the id did not name.
+	return {
+		...(where ? where : ({} as any)),
+		id
+	};
 }
 
 /**
@@ -1184,9 +1199,15 @@ export function processFindOperator<T>(operator: FindOperator<T>) {
 		case 'and': {
 			// `And(a, b)` is several conditions on one property, which MikroORM spells as one object
 			// carrying both — `{ $gte: 1, $lte: 5 }` — rather than as a list.
-			const parts = (Array.isArray(operator.value) ? operator.value : [operator.value]).map((part: unknown) =>
-				part instanceof FindOperator ? processFindOperator(part) : { $eq: part }
-			);
+			// A nested `And` is flattened, each of its parts one more condition of this property: kept as one part, its
+			// list sat beside the other parts' operators, and stating it at the entity level dropped them (a
+			// `Not(ChatMessage)` added beside a caller's `And(Not(Task), Not(Comment))` was lost).
+			const parts = (Array.isArray(operator.value) ? operator.value : [operator.value]).flatMap((part: unknown) => {
+				const processed = part instanceof FindOperator ? processFindOperator(part) : { $eq: part };
+				return processed !== null && typeof processed === 'object' && AND_PARTS in processed
+					? ((processed as Record<string, unknown>)[AND_PARTS] as unknown[])
+					: [processed];
+			});
 
 			// Parts that state the same operator (`And(Not(1), Not(4))`, `And(MoreThan(3), MoreThan(1))`) cannot share one
 			// object: merged, the last one replaced the others and the read asked a different question. They are kept as

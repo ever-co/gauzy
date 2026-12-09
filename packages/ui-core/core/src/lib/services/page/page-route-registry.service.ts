@@ -36,6 +36,7 @@ export const PAGE_SECTIONS_LOCATION: PageRouteLocationId = 'page-sections';
  */
 export const RESERVED_PAGE_SECTION_PATHS = new Set<string>([
 	'dashboard',
+	'favorites',
 	'accounting',
 	'contacts',
 	'projects',
@@ -254,6 +255,13 @@ export class PageRouteRegistryService implements IPageRouteRegistry {
 			// `paramsOrQueryParamsChange`; Angular's default only re-runs guards on path params.
 			if (config.runGuardsAndResolvers) {
 				route.runGuardsAndResolvers = config.runGuardsAndResolvers;
+			}
+
+			// The browser tab title (a string or a resolver). Without this a registration's `title`
+			// never reached the router. Attached only when given — an explicit empty string included,
+			// so it stays distinguishable from an omitted title.
+			if (config.title !== undefined) {
+				route.title = config.title;
 			}
 
 			// Copy the route's navigation target. `loadComponent` matters: dropping it

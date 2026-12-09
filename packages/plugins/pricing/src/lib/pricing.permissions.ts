@@ -15,6 +15,12 @@ import { PluginPermissionContribution } from '@gauzy/plugin';
  * the whole matrix in one call, and `EXCHANGE_RATES_EDIT` changes the conversion applied to every
  * foreign-currency amount. Both are listed under `ADMINISTRATION` so a role editor only offers them
  * to an administrator; everything else is routine authoring and is listed under `GENERAL`.
+ * `PRICING_SETTINGS_EDIT` joins them for the same reason: a guard set to block refuses lines on every
+ * document of the organization.
+ *
+ * A new tenant's roles get the grants `defaultFor` names. An existing tenant gets them from a grant step that
+ * ships with the first route reading them, because the core permission reload reads the platform's own defaults
+ * only.
  */
 export const PRICING_PERMISSIONS: PluginPermissionContribution[] = [
 	{
@@ -86,6 +92,30 @@ export const PRICING_PERMISSIONS: PluginPermissionContribution[] = [
 		group: 'ADMINISTRATION',
 		description: 'Create, update and delete rates and trigger a provider sync.',
 		defaultFor: ['SUPER_ADMIN']
+	},
+	{
+		value: 'PRICING_GUARD_OVERRIDE',
+		label: 'Override price guards',
+		group: 'GENERAL',
+		description:
+			'Confirm a document line that a blocking price guard or a locked rule discount refuses; the override is recorded.',
+		defaultFor: ['SUPER_ADMIN', 'ADMIN']
+	},
+	{
+		value: 'PRICING_SETTINGS_EDIT',
+		label: 'Edit pricing settings',
+		group: 'ADMINISTRATION',
+		description:
+			'Set the price guards, rate stickiness, default lists, fallback and document price writes of an organization.',
+		defaultFor: ['SUPER_ADMIN', 'ADMIN']
+	},
+	{
+		value: 'PRICING_INSIGHTS_VIEW',
+		label: 'View pricing insights',
+		group: 'GENERAL',
+		description:
+			'Replay the impact of a draft list or rule on past sales, and read and settle the margin-leak findings.',
+		defaultFor: ['SUPER_ADMIN', 'ADMIN', 'MANAGER']
 	}
 ];
 
@@ -106,7 +136,10 @@ export const PRICING_PERMISSION_VALUES = {
 	PRODUCT_PRICES_EDIT: 'PRODUCT_PRICES_EDIT',
 	PRODUCT_PRICES_BULK_EDIT: 'PRODUCT_PRICES_BULK_EDIT',
 	EXCHANGE_RATES_VIEW: 'EXCHANGE_RATES_VIEW',
-	EXCHANGE_RATES_EDIT: 'EXCHANGE_RATES_EDIT'
+	EXCHANGE_RATES_EDIT: 'EXCHANGE_RATES_EDIT',
+	PRICING_GUARD_OVERRIDE: 'PRICING_GUARD_OVERRIDE',
+	PRICING_SETTINGS_EDIT: 'PRICING_SETTINGS_EDIT',
+	PRICING_INSIGHTS_VIEW: 'PRICING_INSIGHTS_VIEW'
 } as const;
 
 /**

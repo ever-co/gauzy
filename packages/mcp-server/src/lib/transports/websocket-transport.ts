@@ -10,6 +10,10 @@ import { ExtendedMcpServer, ToolDescriptor } from '../mcp-server';
 import { getEnhancedTLSOptions, validateMCPToolInput, validateRequestSize } from '../common/security-config';
 import { SecurityLogger, SecurityEvents } from '../common/security-logger';
 import { runWithAuthKey } from '../common/auth-context';
+import { filterCollaborationTools, isCollaborationTool, requestScopes, runWithCollaborationScopes } from '../tools/collaboration/scopes';
+import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant, ToolGroupGrant } from '../tools/tool-group-grants';
+import { hasPrivateArguments } from '../tools/tool-metadata';
+import { failureForLog, toolFailureForLog } from '../common/tool-failure-log';
 import { isLocalCaller } from '../common/local-caller';
 import { authManager } from '../common/auth-manager';
 import { sessionIdForLog } from '../common/error-utils';
@@ -141,6 +145,10 @@ interface WebSocketConnection {
 	isLocal: boolean;
 	/** The OAuth bearer token the connection opened with, checked again before each message it sends */
 	bearerToken?: string;
+	/** The scopes the connection's bearer token carried at its last validation (the collaboration tools read them). */
+	tokenScopes?: string[];
+	/** The token was admitted on collaboration scopes alone: the collaboration tools only. */
+	collaborationOnly?: boolean;
 	created: Date;
 	lastSeen: Date;
 	metadata: Record<string, any>;
@@ -402,6 +410,8 @@ export class WebSocketTransport {
 					return;
 				}
 				connection.bearerToken = bearerToken;
+				connection.tokenScopes = Array.isArray(validation.scopes) ? validation.scopes : [];
+				connection.collaborationOnly = !!validation.collaborationOnly;
 			} else if (!connection.isLocal) {
 				logger.warn(`WebSocket connection rejected: no bearer token from ${clientIP}`);
 				refuse(1008, 'Authorization required');
@@ -508,6 +518,8 @@ export class WebSocketTransport {
 						connection.bearerToken,
 						this.authorizationConfig.requiredScopes
 					);
+					connection.tokenScopes = Array.isArray(validation.scopes) ? validation.scopes : [];
+					connection.collaborationOnly = !!validation.collaborationOnly;
 					if (!validation.valid) {
 						logger.warn(`WebSocket connection ${connection.id} closed: ${validation.error}`);
 						this.sendError(connection, message.id ?? null, -32001, 'Token is no longer valid');
@@ -524,6 +536,20 @@ export class WebSocketTransport {
 			logger.error(`Error parsing message from ${connection.id}:`, error);
 			this.sendError(connection, null, -32700, 'Parse error');
 		}
+	}
+
+	/** The collaboration scopes of a connection: its bearer token's when it has one, else its session's. */
+	private collaborationScopesOf(connection: WebSocketConnection): Set<string> {
+		return requestScopes(connection.bearerToken ? (connection.tokenScopes ?? []) : undefined, connection.userContext?.sessionId);
+	}
+
+	/** What a connection holds for the groups added since: its bearer token's grant when it has one, else its session's. */
+	private toolGroupGrantOf(connection: WebSocketConnection): ToolGroupGrant {
+		let tokenScopes: readonly string[] | undefined;
+		if (connection.bearerToken) {
+			tokenScopes = connection.tokenScopes ?? [];
+		}
+		return requestToolGroupGrant(tokenScopes, connection.userContext?.sessionId);
 	}
 
 	private async handleMcpMessage(connection: WebSocketConnection, message: JsonRpcRequest): Promise<void> {
@@ -573,7 +599,11 @@ export class WebSocketTransport {
 			// Route the request to appropriate MCP server handler
 			await this.routeMcpRequest(method, enrichedParams, id, mockTransport, connection);
 		} catch (error) {
-			logger.error(`Error processing MCP method ${method} for ${connection.id}:`, error);
+			// A failed tool call is logged as the tool call itself logs it: without its message when its content is private
+			logger.error(
+				`Error processing MCP method ${method} for ${connection.id}:`,
+				failureForLog(method, params, error)
+			);
 			this.sendError(
 				connection,
 				id,
@@ -610,20 +640,30 @@ export class WebSocketTransport {
 					break;
 
 				case 'tools/list': {
-					const tools = await this.getTools();
-					logger.debug(`Tools list: ${JSON.stringify(tools)}`);
+					// The collaboration tools the connection's session does not allow are not listed (see `requestScopes`).
+					const tools = filterCollaborationTools(await this.getTools(), this.collaborationScopesOf(connection)).filter(
+						(tool) => !connection.collaborationOnly || isCollaborationTool(tool.name)
+					);
+					// Nor the tools of a group added since that the connection's grant does not allow.
+					const granted = filterGrantedTools(tools, this.toolGroupGrantOf(connection));
+					logger.debug(`Tools list: ${JSON.stringify(granted)}`);
 					transport.send({
 						jsonrpc: '2.0',
 						id,
-						result: { tools }
+						result: { tools: granted }
 					});
 					break;
 				}
 				case 'tools/call': {
-					const result = await this.callTool(
-						params as Record<string, unknown>,
-						this.resolveAuthKey(connection),
-						connection.isLocal
+					// The collaboration tools check the session's scopes again at the call (not found when not allowed).
+					// A token admitted on collaboration scopes alone reaches no other tool.
+					if (connection.collaborationOnly && !isCollaborationTool((params as Record<string, unknown>)?.['name'])) {
+						throw new Error(`Tool '${String((params as Record<string, unknown>)?.['name'] ?? '')}' not found`);
+					}
+					// A tool of a group added since that the connection's grant does not allow is not found either.
+					refuseToolNotGranted((params as Record<string, unknown>)?.['name'], this.toolGroupGrantOf(connection));
+					const result = await runWithCollaborationScopes(this.collaborationScopesOf(connection), () =>
+						this.callTool(params as Record<string, unknown>, this.resolveAuthKey(connection), connection.isLocal)
 					);
 					transport.send({
 						jsonrpc: '2.0',
@@ -721,8 +761,14 @@ export class WebSocketTransport {
 			}
 
 			// Never log sensitive args; for login show only argument keys
-			const safeArgsForLog =
-				name === 'login' ? { keys: Object.keys((args as Record<string, unknown>) || {}) } : sanitized;
+			// The login's secrets, a collaboration tool's messages and pages, and a tool's private arguments (a gift card's
+			// PIN): only the argument names are logged.
+			const isLogin = name === 'login';
+			const privateArguments = isCollaborationTool(name) || hasPrivateArguments(name);
+			let safeArgsForLog: unknown = sanitized;
+			if (isLogin || privateArguments) {
+				safeArgsForLog = { keys: Object.keys((args as Record<string, unknown>) || {}) };
+			}
 			logger.debug(`Calling tool: ${name} with args:`, safeArgsForLog);
 
 			// Pass the original args, as stdio does: the API would store the HTML-escaped copy as is
@@ -735,7 +781,7 @@ export class WebSocketTransport {
 
 			return result;
 		} catch (error) {
-			logger.error('Error calling tool:', error);
+			logger.error('Error calling tool:', toolFailureForLog(params?.['name'], error));
 			throw error;
 		}
 	}

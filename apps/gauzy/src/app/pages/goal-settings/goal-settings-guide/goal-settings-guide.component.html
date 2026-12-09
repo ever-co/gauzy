@@ -1,0 +1,75 @@
+<section class="shell">
+	<div class="panel">
+		<h3 class="panel-title">{{ 'GOALS_PAGE.SETTINGS.GUIDE.TITLE' | translate }}</h3>
+		<p class="panel-description">{{ 'GOALS_PAGE.SETTINGS.GUIDE.DESCRIPTION' | translate }}</p>
+
+		<!-- A desktop computer showing an objective and its key results, with the progress the Goals page shows. -->
+		<div class="art" aria-hidden="true">
+			<div class="pc">
+				<div class="monitor">
+					<div class="screen">
+						<div class="browser-bar">
+							<span class="dots"><span></span><span></span><span></span></span>
+							<span class="address"></span>
+						</div>
+						<div class="app">
+							<div class="app-nav">
+								<span class="line" style="inline-size: 70%"></span>
+								<span class="line" style="inline-size: 55%"></span>
+								<span class="nav-active">
+									<nb-icon icon="flag"></nb-icon>
+									<span class="nav-label">{{ 'MENU.GOALS' | translate }}</span>
+								</span>
+								<span class="line" style="inline-size: 75%"></span>
+								<span class="line" style="inline-size: 50%"></span>
+							</div>
+
+							<div class="app-main">
+								<div class="objective">
+									<span class="tile"><nb-icon icon="flag-outline"></nb-icon></span>
+									<span class="measure">
+										<span class="measure-head">
+											<span class="line is-strong" style="inline-size: 60%"></span>
+											<span class="percent">64%</span>
+										</span>
+										<span class="bar">
+											<span class="fill is-primary" style="inline-size: 64%"></span>
+										</span>
+									</span>
+								</div>
+
+								<span class="caption">{{ 'GOALS_PAGE.KEY_RESULTS' | translate }}</span>
+								@for (keyResult of keyResults; track $index) {
+									<div class="drawn-key-result" [style.--i]="$index + 1">
+										<span class="measure-head">
+											<span class="line" [style.inline-size.%]="keyResult.nameWidth"></span>
+											<span class="percent">{{ keyResult.progress }}%</span>
+										</span>
+										<span class="bar">
+											<span
+												class="fill"
+												[class.is-success]="keyResult.status === 'success'"
+												[class.is-info]="keyResult.status === 'info'"
+												[class.is-warning]="keyResult.status === 'warning'"
+												[style.inline-size.%]="keyResult.progress"
+											></span>
+										</span>
+									</div>
+								}
+
+								<span class="cursor">
+									<svg class="cursor-arrow" viewBox="0 0 20 20">
+										<path d="M3 2.5 16.5 9l-5.75 1.75L8 16.5Z" />
+									</svg>
+									<span class="cursor-label">{{ 'DOWNLOADS_PAGE.ILLUSTRATION.YOU' | translate }}</span>
+								</span>
+							</div>
+						</div>
+					</div>
+				</div>
+				<span class="stand-neck"></span>
+				<span class="stand-base"></span>
+			</div>
+		</div>
+	</div>
+</section>

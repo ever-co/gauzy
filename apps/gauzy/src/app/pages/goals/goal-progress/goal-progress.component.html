@@ -1,0 +1,15 @@
+@if (hasValue) {
+@let expectedText = expectedPercent === null ? '' : ('GOALS_PAGE.EXPECTED' | translate) + ': ' + expectedPercent + '%';
+@let tooltip = [hint, expectedText].join(hint && expectedText ? ' · ' : '');
+<div class="goal-progress" [nbTooltip]="tooltip" [nbTooltipDisabled]="!tooltip">
+	<span class="track">
+		<nb-progress-bar [value]="barPercent" [status]="status" size="tiny"></nb-progress-bar>
+		@if (expectedPercent !== null) {
+		<span class="expected" [style.inset-inline-start.%]="expectedPercent"></span>
+		}
+	</span>
+	<span class="percent">{{ percent }}%</span>
+</div>
+} @else {
+<span class="none">—</span>
+}

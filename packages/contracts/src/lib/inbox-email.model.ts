@@ -13,6 +13,17 @@ export enum InboxProviderAccountScopeEnum {
 	ORGANIZATION = 'ORGANIZATION'
 }
 
+/**
+ * The channels a provider account serves; `channels` stores them comma-separated. Every account made before the
+ * column existed is an email account.
+ */
+export enum InboxProviderAccountChannelEnum {
+	EMAIL = 'EMAIL',
+	TEXT = 'TEXT',
+	PUSH = 'PUSH',
+	VOICE = 'VOICE'
+}
+
 export enum InboxProviderAccountStatusEnum {
 	ACTIVE = 'ACTIVE',
 	/** The last connection test failed (`lastError`); inbound and outbound still try it. */

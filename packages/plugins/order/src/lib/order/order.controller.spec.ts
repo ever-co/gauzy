@@ -77,6 +77,9 @@ jest.mock('@gauzy/core', () => {
 		UseValidationPipe: decorator,
 		PermissionGuard: class {},
 		TenantPermissionGuard: class {},
+		// The controller names the feature guard beside the two above, and `@UseGuards` refuses a token
+		// that is not a class.
+		FeatureFlagGuard: class {},
 		commitVersionedUpdate: jest.requireActual('@gauzy/core/src/lib/concurrency/versioned-write')
 			.commitVersionedUpdate,
 		versionExpectationOf: jest.requireActual('@gauzy/core/src/lib/concurrency/versioned-write')

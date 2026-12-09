@@ -57,6 +57,46 @@ export type IAiChatUiPreferences = {
 	maximized?: boolean;
 };
 
+/**
+ * Per-user customization of the Quick Actions dialog and its keyboard shortcuts.
+ *
+ * Stored server-side under `IUserUiPreferences.quickActions` as OVERRIDES of the built-in
+ * defaults, so actions and default shortcuts added by a later release still reach the user.
+ * No stored object means "the defaults", exactly as before the feature existed.
+ */
+export type IQuickActionsUiPreferences = {
+	/**
+	 * Action ids in the user's order. Actions are only ever reordered within their group;
+	 * an action missing from the list keeps its default place after the listed ones.
+	 */
+	order?: string[];
+	/**
+	 * Action id → shortcut, in hotkeys-js syntax (`'shift+i'`, `'a+e'`). An empty string means
+	 * the user removed that action's shortcut; an action missing from the map keeps its default.
+	 */
+	shortcuts?: Record<string, string>;
+};
+
+/**
+ * Per-user keyboard bindings of the clients' command registries, stored server-side under
+ * `IUserUiPreferences.keyboard` so a rebinding follows the person to every device. Keyed by command id; the
+ * value is the binding in the client's own syntax (`'shift+i'`, `'g t'`); an empty string removes the default.
+ */
+export type IKeyboardUiPreferences = {
+	bindings?: Record<string, string>;
+};
+
+/**
+ * The person's newsletter subscription, stored server-side under `IUserUiPreferences.newsletter` by a client's sign-up
+ * flow (Ever Teams' `/api/subscribe`) once the mailing list took the address, so the opt-in is not offered to them again
+ * on any device (ever-co/ever-teams#5097): when, and the list status, `pending` while the list waits for the owner of
+ * an address other than the person's verified one to confirm it.
+ */
+export type INewsletterUiPreferences = {
+	subscribedAt?: string;
+	status?: 'subscribed' | 'pending';
+};
+
 /** A feature's state: a plain JSON object (the API rejects arrays and primitives at the top level). */
 export type UiPreferenceFeature = { [key: string]: unknown };
 
@@ -69,6 +109,9 @@ export type UiPreferenceFeature = { [key: string]: unknown };
  */
 export interface IUserUiPreferences {
 	aiChat?: IAiChatUiPreferences;
+	quickActions?: IQuickActionsUiPreferences;
+	keyboard?: IKeyboardUiPreferences;
+	newsletter?: INewsletterUiPreferences;
 	/** Any other feature: ONE plain (non-array) object per feature key. */
 	[feature: string]: UiPreferenceFeature | undefined;
 }
@@ -79,6 +122,9 @@ export interface IUserUiPreferences {
  */
 export interface IUserUiPreferencesUpdateInput {
 	aiChat?: IAiChatUiPreferences | null;
+	quickActions?: IQuickActionsUiPreferences | null;
+	keyboard?: IKeyboardUiPreferences | null;
+	newsletter?: INewsletterUiPreferences | null;
 	[feature: string]: UiPreferenceFeature | null | undefined;
 }
 
@@ -214,6 +260,8 @@ export interface ILastLoginAtInput {
 
 export interface IWorkspaceResponse extends IUserTokenInput {
 	user: IUser;
+	/** True when signing in to this workspace asks for a two-factor authentication code. */
+	twoFactorRequired?: boolean;
 }
 
 export interface IWorkSpace {
@@ -239,6 +287,8 @@ export interface IAuthResponse {
 	user: IUser;
 	token: string;
 	refresh_token?: string;
+	/** True when the organization of this session asks its members to turn on two-factor authentication and this user has not. */
+	twoFactorSetupRequired?: boolean;
 }
 export interface IUserCreateInput extends IRelationalImageAsset {
 	firstName?: string;

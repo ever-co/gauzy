@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import {
 	FileStorageProviderEnum,
@@ -9,7 +9,7 @@ import {
 	IUser,
 	RolesEnum
 } from '@gauzy/contracts';
-import { UpdateResult } from 'typeorm';
+import { DataSource, IsNull, Not, UpdateResult } from 'typeorm';
 import { ConfigService } from '@gauzy/config';
 import { MultiORMEnum } from '../core/utils';
 import { CrudService } from '../core/crud/crud.service';
@@ -28,11 +28,32 @@ import { MikroOrmUserRepository } from '../user/repository/mikro-orm-user.reposi
 import { TypeOrmTenantRepository } from './repository/type-orm-tenant.repository';
 import { MikroOrmTenantRepository } from './repository/mikro-orm-tenant.repository';
 import { ImageAsset } from '../image-asset/image-asset.entity';
+import {
+	IssueType,
+	Organization,
+	TaskPriority,
+	TaskSize,
+	TaskStatus,
+	TenantSetting,
+	User
+} from '../core/entities/internal';
 import { Tenant } from './tenant.entity';
 import { StripeSubscriptionService, describeError } from '../shared/billing/stripe-subscription.service';
+import { RegistrationPolicyService } from '../auth/auth-switches/registration-policy.service';
+import { lockConnectionSlots, releaseLockConnectionSlot, takeLockConnectionSlot } from '../database/lock-connection-slots';
 
 @Injectable()
 export class TenantService extends CrudService<Tenant> {
+	static readonly ONBOARDING_IN_PROGRESS =
+		'Your workspace is already being set up. Please wait a moment and try again.';
+
+	/** Creators onboarding in this process right now: the onboarding lock where the database offers none. */
+	private static readonly onboardingInProgress = new Set<ID>();
+
+	/** The onboarding lock every creator shares while only the first tenant of an empty database may be created. */
+	private static readonly FIRST_TENANT_LOCK_ID = 'first-tenant';
+
+	private readonly logger = new Logger(TenantService.name);
 	private readonly billingLogger = new Logger('TenantBillingLink');
 
 	constructor(
@@ -44,7 +65,8 @@ export class TenantService extends CrudService<Tenant> {
 		readonly mikroOrmUserRepository: MikroOrmUserRepository,
 		readonly commandBus: CommandBus,
 		readonly configService: ConfigService,
-		readonly stripeSubscriptionService: StripeSubscriptionService
+		readonly stripeSubscriptionService: StripeSubscriptionService,
+		readonly registrationPolicyService: RegistrationPolicyService
 	) {
 		super(typeOrmTenantRepository, mikroOrmTenantRepository);
 	}
@@ -65,14 +87,67 @@ export class TenantService extends CrudService<Tenant> {
 		// holds the tenant's SUPER_ADMIN role.
 		const { stripeCheckoutSessionId, ...tenantInput } = entity;
 
-		// Creates and saves a tenant entity from the given details.
-		const tenant = await this.create(tenantInput);
+		// Everything from choosing the tenant to linking its creator runs under the creator's onboarding lock.
+		const tenant = await this.withOnboardingLock(user, () => this.createOrResumeTenant(tenantInput, user));
 
-		// Create Role/Permissions to relative tenants.
-		await this.commandBus.execute(new TenantRoleBulkCreateCommand([tenant]));
+		// Record which Stripe customer this tenant bills through, if that can be established safely now.
+		// A buyer arriving from the shared checkout brings their Checkout Session, which proves the
+		// purchase outright; anyone else is linked by verified email, which at this moment usually does
+		// nothing (the confirmation mail has only just gone out) and is completed on their first visit to
+		// the billing page instead. Best-effort: never fails the onboarding around it.
+		await this.linkStripeCustomerAtOnboarding(tenant, user, stripeCheckoutSessionId);
+
+		// Create Import Records while migrating for relative tenant.
+		await this.importRecords(entity, tenant, user);
+
+		console.timeEnd('On Boarding Tenant');
+		return tenant;
+	}
+
+	/**
+	 * Creates the creator's tenant, or finishes the one an earlier, failed attempt left behind, seeds it and
+	 * links the creator to it as SUPER_ADMIN. Runs under the creator's onboarding lock.
+	 *
+	 * Every seed is awaited and its failure propagates before the creator is linked: a tenant whose seeding
+	 * failed stays unlinked, so the creator's retry finds it with {@link findUnfinishedTenant} and completes it.
+	 *
+	 * @param input - The tenant details, without the Checkout Session id.
+	 * @param user - The creator.
+	 * @throws BadRequestException when the creator already has a tenant: a second request (a double submit, a
+	 * retry while the first attempt was still running) that passed the route's check before the first one linked
+	 * the creator.
+	 * @throws ForbiddenException when a new tenant would be created while the operator has closed tenant
+	 * registration (`ALLOW_TENANTS_REGISTRATION=false`).
+	 */
+	private async createOrResumeTenant(input: ITenantCreateInput, user: IUser): Promise<Tenant> {
+		if (await this.userHasTenant(user)) {
+			throw new BadRequestException('Tenant already exists');
+		}
+
+		// A failed attempt can leave behind a tenant that was created but never linked to its creator, and
+		// the creator, still without a tenant, is sent back here. Finish that tenant instead of creating
+		// another one: every retry used to leave one more empty tenant behind.
+		const unfinished = await this.findUnfinishedTenant(user);
+		const onlyMissing = !!unfinished;
+
+		// Only a NEW tenant is subject to the operator's switch: finishing the creator's own unfinished tenant adds
+		// no workspace. Checked here, where REST (`POST /tenant`) and GraphQL (`createTenant`) meet.
+		if (!unfinished) {
+			await this.registrationPolicyService.assertTenantRegistrationOpen();
+		}
+
+		// Creates and saves a tenant entity from the given details. The creator is stated here, not left to the base
+		// subscriber alone: under MikroORM `createdByUserId` is a mirror (`persist: false`) that is stored only through
+		// the `createdByUser` relation `create` derives from the input, so the creator would otherwise not be recorded.
+		const tenant = unfinished
+			? await this.resumeUnfinishedTenant(unfinished, input)
+			: await this.create({ ...input, createdByUserId: user.id } as Partial<Tenant>);
+
+		// Create Role/Permissions to relative tenants. An unfinished tenant gets only the ones it is missing.
+		await this.commandBus.execute(new TenantRoleBulkCreateCommand([tenant], { onlyMissing }));
 
 		// Executes Runs update tasks for the newly created tenant.
-		this.executeTenantUpdateTasks(tenant);
+		await this.executeTenantUpdateTasks(tenant, { onlyMissing, throwOnError: true });
 
 		// Store the unique identifier of the tenant for easy access in subsequent operations.
 		const tenantId = tenant.id;
@@ -112,18 +187,242 @@ export class TenantService extends CrudService<Tenant> {
 				break;
 		}
 
-		// Record which Stripe customer this tenant bills through, if that can be established safely now.
-		// A buyer arriving from the shared checkout brings their Checkout Session, which proves the
-		// purchase outright; anyone else is linked by verified email, which at this moment usually does
-		// nothing (the confirmation mail has only just gone out) and is completed on their first visit to
-		// the billing page instead. Best-effort: never fails the onboarding around it.
-		await this.linkStripeCustomerAtOnboarding(tenant, user, stripeCheckoutSessionId);
-
-		// Create Import Records while migrating for relative tenant.
-		await this.importRecords(entity, tenant, user);
-
-		console.timeEnd('On Boarding Tenant');
 		return tenant;
+	}
+
+	/**
+	 * Runs `work` while holding the creator's onboarding lock, so that two onboardings of one user (a double
+	 * submit, a retry while the first attempt is still running), on any API pod, never both choose or create
+	 * a tenant. The lock is not waited for: the second request is refused at once.
+	 *
+	 * - Postgres: a transaction-scoped advisory lock, taken on a connection of its own whose transaction
+	 *   writes nothing and ends (releasing the lock) when `work` settles or the connection drops.
+	 * - MySQL: a named lock (`GET_LOCK`) on a connection of its own, released when `work` settles.
+	 * - SQLite and MikroORM: an in-process guard. These setups run a single API process.
+	 *
+	 * The lock's connection comes from the pool `work` draws on, so a process lets only a few lock holders hold one
+	 * at a time (see `lock-connection-slots.ts`, a budget shared with every workflow of the process that holds a lock
+	 * this way); the others wait for a slot, holding no connection meanwhile.
+	 * Without that bound, enough simultaneous signups would each hold a lock connection while waiting for a
+	 * connection to work with, and none could finish. A pool of a single connection cannot spare one and uses the
+	 * in-process guard alone: such a deployment serializes every query through one connection, and across pods it keeps
+	 * the behaviour from before this lock (a duplicate tenant, never a half-seeded one).
+	 *
+	 * While `ALLOW_TENANTS_REGISTRATION=false` still lets the first tenant of an empty database be created, the
+	 * creator also takes a lock shared by every creator (see {@link onboardingLockIds}).
+	 *
+	 * @param user - The creator.
+	 * @param work - Everything from choosing the tenant to linking the creator.
+	 * @throws ConflictException when another onboarding of the same user (or, while only the first tenant may be
+	 * created, any other first onboarding) holds one of the locks.
+	 */
+	private async withOnboardingLock<T>(user: IUser, work: () => Promise<T>): Promise<T> {
+		const lockIds = await this.onboardingLockIds(user);
+		const keys = lockIds.map((lockId) => `tenant-onboarding:${lockId}`);
+		const dataSource = this.ormType === MultiORMEnum.TypeORM ? this.typeOrmRepository?.manager?.dataSource : null;
+		const type = dataSource?.options.type;
+		const slots = lockConnectionSlots(dataSource?.options);
+
+		// A second onboarding of the same creator (or a second first onboarding) in this process is refused at once,
+		// before it could wait for a lock-connection slot; the database lock then keeps out the ones on other pods.
+		if (lockIds.some((lockId) => TenantService.onboardingInProgress.has(lockId))) {
+			throw new ConflictException(TenantService.ONBOARDING_IN_PROGRESS);
+		}
+		lockIds.forEach((lockId) => TenantService.onboardingInProgress.add(lockId));
+		try {
+			if ((type === 'postgres' || type === 'mysql') && slots > 0) {
+				await takeLockConnectionSlot(slots);
+				try {
+					return await this.withDatabaseLock(dataSource, type, keys, work);
+				} finally {
+					releaseLockConnectionSlot();
+				}
+			}
+			return await work();
+		} finally {
+			lockIds.forEach((lockId) => TenantService.onboardingInProgress.delete(lockId));
+		}
+	}
+
+	/**
+	 * The onboarding locks {@link withOnboardingLock} holds, in the order it takes them.
+	 *
+	 * Always the creator's own, so that one person's onboardings never overlap. While
+	 * `ALLOW_TENANTS_REGISTRATION=false` still lets the first tenant of an empty database be created, also one lock
+	 * shared by every creator: the switch's check and the tenant's insert are separate steps, so without it two first
+	 * onboardings could both find the table empty and both create a tenant. Once a tenant exists only the creator's
+	 * own lock is taken, and the switch refuses new tenants.
+	 *
+	 * @param user - The creator.
+	 */
+	private async onboardingLockIds(user: IUser): Promise<ID[]> {
+		const lockIds: ID[] = [user.id];
+		if (await this.registrationPolicyService.isFirstTenantExceptionOpen()) {
+			lockIds.push(TenantService.FIRST_TENANT_LOCK_ID);
+		}
+		return lockIds;
+	}
+
+	/**
+	 * Runs `work` holding the database locks named `keys`, taken in order on one connection of its own (see
+	 * {@link withOnboardingLock}). One connection however many locks, so an onboarding never waits for a second
+	 * lock-connection slot while it holds the first.
+	 *
+	 * @throws ConflictException when any of the locks is held.
+	 */
+	private async withDatabaseLock<T>(
+		dataSource: DataSource,
+		type: 'postgres' | 'mysql',
+		keys: string[],
+		work: () => Promise<T>
+	): Promise<T> {
+		const runner = dataSource.createQueryRunner();
+		await runner.connect();
+		try {
+			if (type === 'postgres') {
+				await runner.startTransaction();
+				try {
+					// The transaction sits idle while `work` runs on other connections: a server-side
+					// `idle_in_transaction_session_timeout` would end the session, and the lock with it, mid-onboarding.
+					await runner.query('SET LOCAL idle_in_transaction_session_timeout = 0');
+					for (const key of keys) {
+						const [row] = await runner.query(
+							`SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS "acquired"`,
+							[key]
+						);
+						if (!row?.acquired) {
+							throw new ConflictException(TenantService.ONBOARDING_IN_PROGRESS);
+						}
+					}
+					return await work();
+				} finally {
+					// The transaction wrote nothing: ending it only releases the locks it took. If it cannot be ended
+					// the connection is gone, and the locks went with its session.
+					await runner.rollbackTransaction().catch((error) => {
+						this.logger.warn(`The onboarding lock's transaction could not be ended: ${error?.message}`);
+					});
+				}
+			}
+
+			// GET_LOCK names are at most 64 characters: `gauzy:tenant-onboarding:<uuid>` is 60.
+			const held: string[] = [];
+			try {
+				for (const key of keys) {
+					const name = `gauzy:${key}`;
+					const [row] = await runner.query('SELECT GET_LOCK(?, 0) AS `acquired`', [name]);
+					if (Number(row?.acquired) !== 1) {
+						throw new ConflictException(TenantService.ONBOARDING_IN_PROGRESS);
+					}
+					held.push(name);
+				}
+				return await work();
+			} finally {
+				// In reverse order, best effort, so a failure here never replaces the onboarding's result or error: a
+				// named lock the server could not release is gone with the session anyway.
+				for (const name of held.reverse()) {
+					await runner.query('SELECT RELEASE_LOCK(?)', [name]).catch((error) => {
+						this.logger.warn(`The onboarding lock could not be released: ${error?.message}`);
+					});
+				}
+			}
+		} finally {
+			await runner.release().catch((error) => {
+				this.logger.warn(`The onboarding lock's connection could not be released: ${error?.message}`);
+			});
+		}
+	}
+
+	/**
+	 * Whether the user belongs to a tenant now, read from the database rather than from the request: the
+	 * request's copy was loaded before any onboarding running alongside it could link the user.
+	 *
+	 * @param user - The creator.
+	 */
+	private async userHasTenant(user: IUser): Promise<boolean> {
+		// A count is always answered by the database: MikroORM's `findOne` could hand back the user its identity map
+		// cached when the request was authenticated.
+		return this.ormType === MultiORMEnum.MikroORM
+			? (await this.mikroOrmUserRepository.count(
+					{ id: user.id, tenant: { $ne: null } } as any,
+					{ filters: false } as any
+				)) > 0
+			: await this.typeOrmUserRepository.exists({
+					where: { id: user.id, tenantId: Not(IsNull()) },
+					withDeleted: true
+				});
+	}
+
+	/**
+	 * The newest tenant this user created whose onboarding never finished, or null.
+	 *
+	 * Onboarding creates the tenant, then its roles and default rows, then links the creator to it as
+	 * SUPER_ADMIN. When a step after the first one fails (production 2026-10-27: every signup timed out
+	 * connecting to the database, see the Jitsu plugin's BoundedEventQueue), the tenant stays behind with
+	 * nobody in it and the creator, still without a tenant, is sent back to onboarding. Only the user who
+	 * created such a tenant can finish it, and finishing it is safe because nobody else can have used it.
+	 *
+	 * A tenant counts as unfinished when the user created it and no user and no organization (deleted ones
+	 * included) belong to it. Whatever roles, permissions and default rows it holds are completed by the
+	 * seeding steps, which add only what is missing.
+	 *
+	 * Every tenant the user created is considered, newest first: a cap taken before qualifying them could
+	 * hide the one that qualifies behind newer tenants that do not.
+	 *
+	 * @param user - The user being onboarded.
+	 */
+	async findUnfinishedTenant(user: IUser): Promise<Tenant | null> {
+		// Under MikroORM nothing is resumed and a retry creates a new tenant, as before: MikroORM writes a seed's rows
+		// one by one, outside a common transaction, so a row the seed left behind does not prove the seed completed.
+		if (!user?.id || this.ormType === MultiORMEnum.MikroORM) return null;
+
+		const candidates = await this.find({
+			where: { createdByUserId: user.id },
+			order: { createdAt: 'DESC' }
+		});
+
+		for (const candidate of candidates ?? []) {
+			if (await this.tenantHasRows(User, candidate.id)) continue;
+			if (await this.tenantHasRows(Organization, candidate.id)) continue;
+			return candidate;
+		}
+		return null;
+	}
+
+	/**
+	 * Gives an unfinished tenant the name, logo and image of the attempt that finishes it, through
+	 * {@link updateProfile} like any other change to a tenant's profile: an `imageId` must name an image of
+	 * this tenant, and an explicit null clears the image. An omitted logo or image leaves it as it is.
+	 *
+	 * @param tenant - A tenant returned by {@link findUnfinishedTenant}.
+	 * @param input - The tenant details of this attempt.
+	 */
+	private async resumeUnfinishedTenant(tenant: Tenant, input: ITenantCreateInput): Promise<Tenant> {
+		const changes: ITenantUpdateInput = { name: input.name };
+		if (input.logo !== undefined) changes.logo = input.logo;
+		if (input.imageId !== undefined) changes.imageId = input.imageId;
+
+		await this.updateProfile(tenant.id, changes);
+
+		// Read back, so the image relation and the logo derived from it are the ones now stored, not the earlier
+		// attempt's.
+		return (await this.findOneByIdString(tenant.id)) ?? Object.assign(tenant, changes);
+	}
+
+	/**
+	 * Whether any row of `entity` belongs to the tenant, soft-deleted rows included.
+	 *
+	 * @param entity - An entity with a `tenantId` column.
+	 * @param tenantId - The tenant.
+	 */
+	private async tenantHasRows(entity: new (...args: any[]) => unknown, tenantId: ID): Promise<boolean> {
+		const where = { tenantId };
+		return this.ormType === MultiORMEnum.MikroORM
+			? (await this.mikroOrmRepository
+					.getEntityManager()
+					.count(entity as any, where as any, { filters: false })) > 0
+			: await this.typeOrmRepository.manager
+					.getRepository(entity)
+					.exists({ where: where as any, withDeleted: true });
 	}
 
 	/**
@@ -371,30 +670,55 @@ export class TenantService extends CrudService<Tenant> {
 	 * Executes a set of update tasks for a given tenant in parallel.
 	 *
 	 * @param tenant An instance of the Tenant class.
+	 * @param options.onlyMissing - Create only the rows the tenant does not have yet: for a tenant an earlier,
+	 * failed onboarding already created, where some of the tasks may have run. Each task below writes its rows in
+	 * one save, so a tenant has all of a task's rows or none of them; feature toggles are completed pair by pair
+	 * instead, because a migration gives every tenant some of them.
+	 * @param options.throwOnError - Throw the first failure (once every task has settled) instead of logging it.
 	 * @returns Promise<void>
 	 */
-	public async executeTenantUpdateTasks(tenant: Tenant): Promise<void> {
+	public async executeTenantUpdateTasks(
+		tenant: Tenant,
+		options: { onlyMissing?: boolean; throwOnError?: boolean } = {}
+	): Promise<void> {
+		const onlyMissing = !!options.onlyMissing;
+
+		// Each check and its seed run as one task, so a seed that fails is always awaited by someone.
+		const seed = async (entity: new (...args: any[]) => unknown, run: () => Promise<unknown>) => {
+			if (onlyMissing && (await this.tenantHasRows(entity, tenant.id))) return;
+			await run();
+		};
+
 		try {
-			await Promise.all([
+			// Every task is started at once and all of them settle before this goes on, so none is still writing
+			// when a failure is reported (and the creator retries).
+			const results = await Promise.allSettled([
 				// 1. Create Enabled/Disabled features for relative tenants.
-				this.commandBus.execute(new TenantFeatureOrganizationCreateCommand([tenant])),
+				this.commandBus.execute(new TenantFeatureOrganizationCreateCommand([tenant], { onlyMissing })),
 
 				// 2. Create Default task statuses for relative tenants.
-				this.commandBus.execute(new TenantStatusBulkCreateCommand([tenant])),
+				seed(TaskStatus, () => this.commandBus.execute(new TenantStatusBulkCreateCommand([tenant]))),
 
 				// 3. Create default task sizes for relative tenants.
-				this.commandBus.execute(new TenantTaskSizeBulkCreateCommand([tenant])),
+				seed(TaskSize, () => this.commandBus.execute(new TenantTaskSizeBulkCreateCommand([tenant]))),
 
 				// 4. Create default task priorities for relative tenants.
-				this.commandBus.execute(new TenantTaskPriorityBulkCreateCommand([tenant])),
+				seed(TaskPriority, () => this.commandBus.execute(new TenantTaskPriorityBulkCreateCommand([tenant]))),
 
 				// 5. Create default issue types for relative tenants.
-				this.commandBus.execute(new TenantIssueTypeBulkCreateCommand([tenant]))
+				seed(IssueType, () => this.commandBus.execute(new TenantIssueTypeBulkCreateCommand([tenant])))
 			]);
+			const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+			if (failure) {
+				throw failure.reason;
+			}
 
 			// 6. Initialize default settings for the new tenant, including file storage provider.
-			await this.initializeTenantSettings(tenant);
+			await seed(TenantSetting, () => this.initializeTenantSettings(tenant));
 		} catch (error) {
+			if (options.throwOnError) {
+				throw error;
+			}
 			console.log(error, 'Error occurred while executing tenant create tasks:', error.message);
 		}
 	}

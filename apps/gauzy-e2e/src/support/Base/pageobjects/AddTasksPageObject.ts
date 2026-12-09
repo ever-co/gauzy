@@ -1,7 +1,12 @@
 export const AddTaskPage = {
 	gridButtonCss: 'div.layout-switch > button',
 	addTaskButtonCss: 'button[status="success"]',
-	selectProjectDropdownCss: 'ga-project-selector ng-select',
+	// Scoped to the Add/Edit Task dialog: once any project exists the app HEADER renders its own
+	// <ga-project-selector class="header-selector project-selector"> on the tasks route (header.component.html,
+	// showProjectsSelector = project count > 0), and it precedes the dialog in DOM order — a bare
+	// 'ga-project-selector ng-select' then drives the GLOBAL project filter instead of the task's project.
+	selectProjectDropdownCss: 'ngx-add-task-dialog ga-project-selector ng-select',
+	addTaskDialogCss: 'ngx-add-task-dialog',
 	selectProjectDropdownOptionCss: '.ng-dropdown-panel .ng-option',
 	// Edit and Duplicate are BOTH rendered as `button.action.primary` in the tasks toolbar, so a bare
 	// index (nth 0/1) is ambiguous and brittle across grid re-renders + the show/hide transition
@@ -21,7 +26,10 @@ export const AddTaskPage = {
 	// ng-select's (click)="toggleItem(item)". ':not(.ng-option-disabled)' is applied by the shared driver.
 	tagsSelectOptionCss: 'div.ng-option',
 	closeTagsMultiSelectDropdownCss: '.ng-select-container > .ng-arrow-wrapper',
-	confirmDuplicateOrEditTaskButtonCss: 'nb-card-footer > button[status="success"]',
+	// The dialog's primary action (Create / Save): since the dialog layout of #11566 it sits in the footer's
+	// `.task-actions` group with status "primary", beside a ghost Cancel; it was a direct footer child with
+	// status "success".
+	confirmDuplicateOrEditTaskButtonCss: 'ngx-add-task-dialog nb-card-footer .task-actions > button[status="primary"]',
 	confirmEditTaskButtonCss: '',
 	confirmDeleteTaskButtonCss: 'button.mr-3.ml-3',
 	addTitleInputCss: '[formControlName="title"]',
@@ -32,7 +40,7 @@ export const AddTaskPage = {
 	estimateHoursInputCss: '[formControlName="estimateHours"]',
 	estimateMinsInputCss: '[formControlName="estimateMinutes"]',
 	descriptionTextareaCss: '[formControlName="description"]',
-	saveNewTaskButtonCss: 'nb-card-footer > button[status="success"]',
+	saveNewTaskButtonCss: 'ngx-add-task-dialog nb-card-footer .task-actions > button[status="primary"]',
 	verifyTextCss: 'angular2-smart-table table tbody',
 	toastrMessageCss: 'nb-toast.ng-trigger',
 	searchTitleInputCss: 'input[placeholder="Title"]'

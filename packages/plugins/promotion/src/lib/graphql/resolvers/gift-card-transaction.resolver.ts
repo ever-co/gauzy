@@ -4,6 +4,7 @@ import { DecimalString, ID, PermissionsEnum } from '@gauzy/contracts';
 import { FEATURE_GRAPHQL, FeatureFlagGuard, PermissionGuard, Permissions, TenantPermissionGuard } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
 import { PromotionPermission } from '../../promotion.permissions';
+import { PromotionFeatures } from '../../promotion.features';
 import { IGiftCard, IGiftCardTransaction } from '../../promotion.types';
 import { GiftCardService } from '../../gift-card/gift-card.service';
 import { GiftCardTransactionService } from '../../gift-card-transaction/gift-card-transaction.service';
@@ -34,10 +35,14 @@ import { RecoverGiftCardTransactionPayload, SoftDeleteGiftCardTransactionPayload
  * caller with nothing red anywhere. One statement on the class puts every field behind it, and a tenant
  * that switched the capability off is answered the refusal a disabled capability's routes answer with a
  * 404.
+ *
+ * `FEATURE_GIFT_CARDS` stands beside it, the code the REST routes of the same records are gated on, so GraphQL
+ * never serves what REST refuses.
  */
 @Resolver('GiftCardTransaction')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(PromotionFeatures.GIFT_CARDS)
 @Permissions(PromotionPermission.GIFT_CARDS_VIEW as PermissionsEnum)
 export class GiftCardTransactionResolver {
 	constructor(

@@ -13,6 +13,10 @@ jest.mock('@gauzy/core', () => ({
 	RequestContext: { currentRequest: jest.fn().mockReturnValue(null) }
 }));
 
+// The service reads only the default host from `@gauzy/common`, whose barrel would load the contracts under this
+// package's strict compiler settings.
+jest.mock('@gauzy/common', () => jest.requireActual('@gauzy/common/src/lib/interfaces/IPosthogConfig'));
+
 import { PosthogService } from './posthog.service';
 
 /**

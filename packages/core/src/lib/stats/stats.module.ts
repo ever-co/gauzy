@@ -12,6 +12,7 @@ import { StatisticModule } from '../time-tracking/statistic';
 import { StatsController } from './stats.controller';
 import { StatsResolver } from './stats.resolver';
 import { StatsService } from './stats.service';
+import { UsageMeterModule } from './usage-meter.module';
 
 /**
  * The installation's own aggregate statistics.
@@ -49,7 +50,9 @@ import { StatsService } from './stats.service';
 		forwardRef(() => InvoiceModule),
 		forwardRef(() => PaymentModule),
 		forwardRef(() => TaskModule),
-		forwardRef(() => StatisticModule)
+		forwardRef(() => StatisticModule),
+		// The usage meter is global (see `usage-meter.module.ts`); importing it here registers it in the API.
+		forwardRef(() => UsageMeterModule)
 	],
 	controllers: [StatsController],
 	providers: [

@@ -6,6 +6,7 @@ export * from './lib/catalog.module';
 export * from './lib/catalog.types';
 export * from './lib/catalog.permissions';
 export * from './lib/catalog.features';
+export * from './lib/catalog.settings';
 export * from './lib/events';
 export * from './lib/graphql/schema-extensions';
 export * from './lib/graphql/resolvers';
@@ -76,3 +77,70 @@ export * from './lib/tag-product-variant/repository/mikro-orm-tag-product-varian
 
 export * from './lib/catalog-item/catalog-item.service';
 export * from './lib/product-variant-sale/product-variant-sale.service';
+
+export * from './lib/item-master.types';
+
+export * from './lib/brand/brand.entity';
+export * from './lib/brand/brand-translation.entity';
+export * from './lib/brand/repository/type-orm-brand.repository';
+export * from './lib/brand/repository/mikro-orm-brand.repository';
+export * from './lib/brand/repository/type-orm-brand-translation.repository';
+export * from './lib/brand/repository/mikro-orm-brand-translation.repository';
+
+export * from './lib/manufacturer/manufacturer.entity';
+export * from './lib/manufacturer/repository/type-orm-manufacturer.repository';
+export * from './lib/manufacturer/repository/mikro-orm-manufacturer.repository';
+
+export * from './lib/item-manufacturer-part/item-manufacturer-part.entity';
+export * from './lib/item-manufacturer-part/repository/type-orm-item-manufacturer-part.repository';
+export * from './lib/item-manufacturer-part/repository/mikro-orm-item-manufacturer-part.repository';
+
+export * from './lib/item-barcode/item-barcode.entity';
+export * from './lib/item-barcode/repository/type-orm-item-barcode.repository';
+export * from './lib/item-barcode/repository/mikro-orm-item-barcode.repository';
+
+export * from './lib/item-attribute/item-attribute.entity';
+export * from './lib/item-attribute/item-attribute-translation.entity';
+export * from './lib/item-attribute/repository/type-orm-item-attribute.repository';
+export * from './lib/item-attribute/repository/mikro-orm-item-attribute.repository';
+export * from './lib/item-attribute/repository/type-orm-item-attribute-translation.repository';
+export * from './lib/item-attribute/repository/mikro-orm-item-attribute-translation.repository';
+
+export * from './lib/item-attribute-value/item-attribute-value.entity';
+export * from './lib/item-attribute-value/item-attribute-value-translation.entity';
+export * from './lib/item-attribute-value/repository/type-orm-item-attribute-value.repository';
+export * from './lib/item-attribute-value/repository/mikro-orm-item-attribute-value.repository';
+export * from './lib/item-attribute-value/repository/type-orm-item-attribute-value-translation.repository';
+export * from './lib/item-attribute-value/repository/mikro-orm-item-attribute-value-translation.repository';
+
+export * from './lib/item-variant-attribute/item-variant-attribute.entity';
+export * from './lib/item-variant-attribute/repository/type-orm-item-variant-attribute.repository';
+export * from './lib/item-variant-attribute/repository/mikro-orm-item-variant-attribute.repository';
+
+export * from './lib/item-customer-code/item-customer-code.entity';
+export * from './lib/item-customer-code/repository/type-orm-item-customer-code.repository';
+export * from './lib/item-customer-code/repository/mikro-orm-item-customer-code.repository';
+
+export * from './lib/item-code-alias/item-code-alias.entity';
+export * from './lib/item-code-alias/repository/type-orm-item-code-alias.repository';
+export * from './lib/item-code-alias/repository/mikro-orm-item-code-alias.repository';
+
+export * from './lib/item-bundle/item-bundle.entity';
+export * from './lib/item-bundle/repository/type-orm-item-bundle.repository';
+export * from './lib/item-bundle/repository/mikro-orm-item-bundle.repository';
+
+export * from './lib/item-bundle-component/item-bundle-component.entity';
+export * from './lib/item-bundle-component/repository/type-orm-item-bundle-component.repository';
+export * from './lib/item-bundle-component/repository/mikro-orm-item-bundle-component.repository';
+
+export * from './lib/item-default/item-default.entity';
+export * from './lib/item-default/repository/type-orm-item-default.repository';
+export * from './lib/item-default/repository/mikro-orm-item-default.repository';
+
+export * from './lib/item-completeness/item-completeness.entity';
+export * from './lib/item-completeness/repository/type-orm-item-completeness.repository';
+export * from './lib/item-completeness/repository/mikro-orm-item-completeness.repository';
+
+export * from './lib/item-translation-draft/item-translation-draft.entity';
+export * from './lib/item-translation-draft/repository/type-orm-item-translation-draft.repository';
+export * from './lib/item-translation-draft/repository/mikro-orm-item-translation-draft.repository';

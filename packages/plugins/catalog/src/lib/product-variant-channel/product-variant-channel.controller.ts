@@ -16,6 +16,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -23,6 +24,8 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../catalog.permissions';
 import { PublicationStatus } from '../catalog.types';
 import { CreateProductVariantChannelDTO, UpdateProductVariantChannelDTO } from './dto';
@@ -33,7 +36,8 @@ import { ProductVariantChannelService } from './product-variant-channel.service'
  * The channel side of a variant, mounted at the pairing the table stores.
  */
 @ApiTags('ProductVariantPublication')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(CatalogFeatures.CATALOG)
 @Permissions(catalogPermission(CATALOG_PERMISSION_VALUES.PRODUCTS_VIEW))
 @Controller('/product-variant-channels')
 export class ProductVariantChannelController extends CrudController<ProductVariantChannel> {

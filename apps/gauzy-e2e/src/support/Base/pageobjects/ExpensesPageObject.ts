@@ -2,7 +2,9 @@ export const ExpensesPage = {
 	gridButtonCss: 'div.layout-switch > button',
 	addExpenseButtonCss: 'div.actions-container button[status="success"]',
 	selectEmployeeDropdownCss: 'ga-employee-selector.employees',
-	selectEmployeeDropdownOptionCss: 'div.ng-option',
+	// The selector's ng-select carries the static class `employee`, which ng-select copies onto its
+	// body-appended panel — scopes the options to THIS panel.
+	selectEmployeeDropdownOptionCss: 'ng-dropdown-panel.employee div.ng-option',
 	categoryInputCss: 'ga-expenses-mutation ga-expense-category-select ng-select',
 	categorySearchInputCss: 'ga-expenses-mutation ga-expense-category-select ng-select input[type="text"]',
 	dateInputCss: 'ga-expenses-mutation [formcontrolname="valueDate"]',
@@ -16,7 +18,8 @@ export const ExpensesPage = {
 	addTagsDropdownCss: '#addTags',
 	tagsDropdownOption: 'div.ng-option',
 	purposeInputCss: 'ga-expenses-mutation textarea[formcontrolname="purpose"]',
-	saveExpenseButtonCss: 'ga-expenses-mutation nb-card-footer > button[status="success"]',
+	// The dialog's primary action, since its redesign: no longer a success-coloured button.
+	saveExpenseButtonCss: 'ga-expenses-mutation nb-card-footer > button[status="primary"]',
 	selectTableRowCss: 'table > tbody > tr.angular2-smart-row',
 	editExpenseButtonCss: 'div.actions-container button.action.primary:has-text("Edit")',
 	deleteExpenseButtonCss: 'div.actions-container button.action:has(nb-icon[icon="trash-2-outline"])',

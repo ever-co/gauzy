@@ -70,8 +70,10 @@ export interface IFeatureCatalogueEntry {
 /**
  * The module flags: one per capability area.
  *
- * The default-on eight are the ones whose capability is additive to an installation that already
- * holds the underlying tables — an enabled module with no data changes nothing observable. The
+ * The default-on nine are the ones whose capability is additive to an installation that already
+ * holds the underlying tables — an enabled module with no data changes nothing observable. Fulfillment
+ * joined them when its routes started reading the code, so a new tenant gets the routes an existing
+ * one keeps. The
  * default-off ones are enabled by an explicit business decision (see the appendix's rationale
  * column), so they get a catalogue row and no enabled toggle.
  */
@@ -168,14 +170,24 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Stock valuation',
+		code: 'FEATURE_INVENTORY_VALUATION',
+		description: 'Valuation layers, costing methods, landed cost, stock closing and integrity checks.',
+		image: null,
+		link: 'pages/inventory/valuation',
+		status: 'info',
+		icon: 'pricetags-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Fulfillment',
 		code: 'FEATURE_FULFILLMENT',
 		description: 'Shipping profiles and options, fulfillments, labels and the packing and manifest flow.',
 		image: null,
 		link: 'pages/sales/fulfillments',
-		status: 'info',
+		status: 'success',
 		icon: 'cube-outline',
-		defaultEnabled: false
+		defaultEnabled: true
 	},
 	{
 		name: 'Returns, claims and exchanges',
@@ -218,6 +230,16 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Integration hub',
+		code: 'FEATURE_INTEGRATION_HUB',
+		description: 'Webhook screens, event and API catalogues, inbound endpoints, connected accounts and the call log.',
+		image: null,
+		link: 'pages/integrations',
+		status: 'info',
+		icon: 'link-2-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Marketplace',
 		code: 'FEATURE_MARKETPLACE',
 		description: 'Sellers, offerings, commission, payouts and settlements.',
@@ -228,6 +250,17 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Administration console',
+		code: 'FEATURE_ADMIN_CONSOLE',
+		description:
+			'Setup, onboarding, translations and backups for tenants, and jobs, errors and health for the operator.',
+		image: null,
+		link: 'pages/settings/administration',
+		status: 'info',
+		icon: 'settings-2-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Global search',
 		code: 'FEATURE_SEARCH',
 		description: 'The search, suggest and facet endpoints and the index definitions they read.',
@@ -235,6 +268,47 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		link: 'pages/search',
 		status: 'info',
 		icon: 'search-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Report builder',
+		code: 'FEATURE_REPORT_BUILDER',
+		description: 'Report definitions over any dataset, report cards on dashboards, schedules and exports.',
+		image: null,
+		link: 'pages/reports/library',
+		status: 'info',
+		icon: 'bar-chart-2-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Business documents',
+		code: 'FEATURE_BUSINESS_DOCUMENTS',
+		description: 'Numbering series, document flow, change sets, recurrence and bulk runs for business documents.',
+		image: null,
+		link: 'pages/settings/numbering',
+		status: 'info',
+		icon: 'file-text-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Organization structure',
+		code: 'FEATURE_ORGANIZATION_STRUCTURE',
+		description: 'Company profiles, group trees, inherited defaults and records shared across organizations.',
+		image: null,
+		link: 'pages/organizations/tree',
+		status: 'info',
+		icon: 'layers-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Advanced access control',
+		code: 'FEATURE_ADVANCED_ACCESS',
+		description:
+			'Role bundles, access profiles, field rules, sharing, user types, sign-in and key policies and the audit trail.',
+		image: null,
+		link: 'pages/settings/security',
+		status: 'info',
+		icon: 'shield-outline',
 		defaultEnabled: false
 	}
 ];
@@ -416,10 +490,60 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 		status: 'info',
 		icon: 'calendar-outline',
 		defaultEnabled: false
+	},
+	{
+		name: 'Item master',
+		code: 'FEATURE_ITEM_MASTER',
+		description: 'Item kinds, brands, inherited defaults, barcodes, attributes and bundles.',
+		image: null,
+		link: 'settings/features',
+		status: 'info',
+		icon: 'grid-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Pricing rules',
+		code: 'FEATURE_PRICING_RULES',
+		description: 'Pricing rules, list chains, price guards and the basket quote on selling and buying documents.',
+		image: null,
+		link: 'settings/features',
+		status: 'info',
+		icon: 'options-2-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Record access rules',
+		code: 'FEATURE_ACCESS_RECORD_RULES',
+		description: 'Rules on which records of a type each audience reads and changes, and user restrictions.',
+		image: null,
+		link: 'pages/settings/security/record-rules',
+		status: 'info',
+		icon: 'lock-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Directory sign-in and provisioning',
+		code: 'FEATURE_ACCESS_DIRECTORY',
+		description: 'Identity providers of the tenant, directory sync and the provisioning of users from them.',
+		image: null,
+		link: 'pages/settings/security/identity-providers',
+		status: 'info',
+		icon: 'people-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Personal data requests and retention',
+		code: 'FEATURE_ACCESS_PRIVACY',
+		description: 'Data copy and erasure requests, retention policies, legal holds and data residency.',
+		image: null,
+		link: 'pages/settings/security/privacy',
+		status: 'info',
+		icon: 'eye-off-outline',
+		defaultEnabled: false
 	}
 ];
 
-/** The 33 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 45 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */

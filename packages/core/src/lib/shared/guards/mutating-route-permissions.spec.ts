@@ -253,10 +253,14 @@ describe('OrganizationPermissionGuard placement', () => {
 	it('gates exactly the manual time-log routes on the organization policy', () => {
 		// `bulk` is `POST /timesheet/time-log/bulk`: many `addManualTime` bodies in one request. It carries
 		// the single route's guard and grant, and asks the same guard about every item again.
+		// `splitTimeLog` is `POST /timesheet/time-log/:id/split`: an edit of the log, under the update's grant (CORE-26).
+		// `updateTimeLogTags` is `PUT /timesheet/time-log/:id/tags`: an edit of the log, under the update's grant.
 		expect(organizationGuardedRoutes(TimeLogController)).toEqual({
 			addManualTime: [PermissionsEnum.ALLOW_MANUAL_TIME],
 			bulk: [PermissionsEnum.ALLOW_MANUAL_TIME],
 			updateManualTime: [PermissionsEnum.ALLOW_MODIFY_TIME],
+			splitTimeLog: [PermissionsEnum.ALLOW_MODIFY_TIME],
+			updateTimeLogTags: [PermissionsEnum.ALLOW_MODIFY_TIME],
 			deleteTimeLog: [PermissionsEnum.ALLOW_DELETE_TIME]
 		});
 	});
@@ -273,6 +277,12 @@ describe('OrganizationPermissionGuard placement', () => {
 		// the body while the handler loads and rewrites a record of an organization whose policy is off.
 		expect(
 			Reflect.getMetadata(ORGANIZATION_POLICY_TARGET_METADATA, TimeLogController.prototype.updateManualTime)
+		).toEqual({ entity: TimeLog, param: 'id', source: 'params' });
+		expect(
+			Reflect.getMetadata(ORGANIZATION_POLICY_TARGET_METADATA, TimeLogController.prototype.splitTimeLog)
+		).toEqual({ entity: TimeLog, param: 'id', source: 'params' });
+		expect(
+			Reflect.getMetadata(ORGANIZATION_POLICY_TARGET_METADATA, TimeLogController.prototype.updateTimeLogTags)
 		).toEqual({ entity: TimeLog, param: 'id', source: 'params' });
 		expect(Reflect.getMetadata(ORGANIZATION_POLICY_TARGET_METADATA, TimeSlotController.prototype.update)).toEqual({
 			entity: TimeSlot,
@@ -327,6 +337,8 @@ describe('OrganizationPermissionGuard placement', () => {
 const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// AuthController: acts on the session of the caller and nobody else
 	'AuthController.logout',
+	// a new account for the caller's own proven address only, and only while tenant registration is open (open-workspace.ts)
+	'AuthController.openWorkspace',
 	'AuthController.switchWorkspace',
 	// AuthZitadelController (auth-zitadel plugin): Ever ID account links of the caller only: each route requires a signed-in
 	// user (currentUserId() throws 401 without one) and ZitadelLinkService scopes every step to that user
@@ -334,6 +346,12 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'AuthZitadelController.linkConfirm', // pending link must belong to the caller (pendingFor), plus the e-mail code for same-address accounts
 	'AuthZitadelController.linkPreview', // reads the caller's own pending link (pendingFor rejects another user's key)
 	'AuthZitadelController.unlink', // findOwnLink(id, caller): another user's link id is a 404; the last sign-in method is a 409
+	// BoardNotificationController: the Boards app tells colleagues about a Board, as the caller and in the caller's
+	// organization only: the sender is the caller's own working employee there, and each colleague told must work
+	// there too (board-notification.ts boardNotificationsOf); a third-party app's sign-in without a write scope is
+	// refused (employee-notification.service.ts notifyAboutBoard)
+	'BoardNotificationController.mention',
+	'BoardNotificationController.share',
 	// CommentController: user-owned: CommentService pins the author to the employee of the caller, and only a
 	// CHANGE_SELECTED_EMPLOYEE holder may edit or delete another employee comment
 	// (comment.service.ts:52, 125)
@@ -344,6 +362,13 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'CommentController.update',
 	// EmailVerificationController: re-sends the confirmation link to the address of the caller
 	'EmailVerificationController.resendConfirmationLink',
+	// EmbedSiteGrantController: the signed-in person's own site grants. authorize issues tokens for the caller only: the
+	// user and the tenant come from the session, and the service refuses a person who may not track time, a site the
+	// organization does not allow and one it does not let people sign in from (embed-site-grant.service.ts authorize).
+	// revokeGrant reads the grant in the caller's tenant and answers 404 unless it is the caller's own or the caller
+	// holds ALL_ORG_EDIT (embed-site-grant.service.ts revokeGrant)
+	'EmbedSiteGrantController.authorize',
+	'EmbedSiteGrantController.revokeGrant',
 	// EmployeeController: own presence: the employee comes from RequestContext.currentUser().employeeId, never from the
 	// request, and the body only carries isIdle (employee.service.ts updatePresence)
 	'EmployeeController.updatePresence',
@@ -355,6 +380,9 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// findOneByIdString, and delete adds the receiver to its criteria, so a non-holder only reaches their own rows
 	'EmployeeNotificationController.create',
 	'EmployeeNotificationController.delete',
+	// inviteToBoard files Invitations as the caller, to members of a team the caller is an active member of, in the
+	// caller's tenant (board-invitation.ts boardInvitationsOf)
+	'EmployeeNotificationController.inviteToBoard',
 	'EmployeeNotificationController.markAllAsRead',
 	'EmployeeNotificationController.softRecover',
 	'EmployeeNotificationController.softRemove',
@@ -368,6 +396,13 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'EmployeeNotificationSettingController.softRecover',
 	'EmployeeNotificationSettingController.softRemove',
 	'EmployeeNotificationSettingController.update',
+	// EmployeeRateChangeRequestController: own request: an employee whose role lacks CHANGE_OWN_RATES asks the
+	// admins for another rate (Ever Teams shows the form to exactly those employees, so any permission would lock
+	// its audience out). The requester is the caller's own employee, never one the body names; a caller with none
+	// is refused, the caller must belong to the organization and be its employee, and the only effect is a
+	// notification to the organization's ORG_EMPLOYEES_EDIT holders; no rate changes
+	// (rate-change-request.service.ts request). Limited to 5 a minute
+	'EmployeeRateChangeRequestController.request',
 	// EmployeeSettingController: own settings: the rows carry employeeId, so TenantAwareCrudService scopes every
 	// read and write to the employee of the caller unless they hold CHANGE_SELECTED_EMPLOYEE; a caller with neither
 	// reaches no row and may not create one (employee-setting.service.ts findConditionsWithoutOwnEmployee, create)
@@ -396,6 +431,11 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'FavoriteController.softRecover',
 	'FavoriteController.softRemove',
 	'FavoriteController.update',
+	// InviteController: the caller's own invitations: the service reads the invitation by id AND the caller's own e-mail,
+	// still open and unexpired, before it accepts or refuses anything (invite.service.ts handleInvitationResponse). A role
+	// without ORG_INVITE_EDIT (Manager, Viewer, Candidate) has no other way to accept: an account that already exists
+	// accepts from its own session only (invite-accept.handler.ts requireSessionOfExistingAccount)
+	'InviteController.handleInvitationResponse',
 	// KeyResultUpdateController: user-owned progress updates: the author is stamped from the request; KeyResultUpdateService
 	// refuses to change, withdraw, restore or remove an update somebody else wrote unless the caller is a tenant admin, and
 	// the bulk removal removes the caller's own updates only (keyresult-update.service.ts assertCallerMayChange,
@@ -415,6 +455,17 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'MentionController.softRecover',
 	'MentionController.softRemove',
 	'MentionController.update',
+	// OrganizationProjectController: a project's client rate and its members' client rates on it are set by an
+	// admin or by a manager an admin flagged on that project, and a flagged manager's role (EMPLOYEE, typically)
+	// holds none of the admin permissions, so any permission on the route would let TenantPermissionGuard refuse
+	// them before the service decides (Ever Teams opens the project rates to both: use-project-people-rates.ts).
+	// The handler's empty @Permissions() replaces the class gate on purpose; OrganizationProjectRateService
+	// refuses anyone outside the organization and anyone who neither holds ORG_EMPLOYEES_EDIT or
+	// CHANGE_SELECTED_EMPLOYEE nor manages the project with the isManager flag (which only a
+	// CHANGE_SELECTED_EMPLOYEE holder raises), and a manager may not set their own member rate
+	// (organization-project-rate.service.ts assertMayManageRates, updateMemberRate)
+	'OrganizationProjectController.updateMemberRate',
+	'OrganizationProjectController.updateRate',
 	// OrganizationVendorController: the shared ga-vendor-select creates a vendor inline from the Expenses dialog, which expense editors
 	// reach without ALL_ORG_EDIT; renaming and deleting a vendor stay behind ALL_ORG_EDIT
 	'OrganizationVendorController.create',
@@ -422,6 +473,14 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// by its id, its plugin and installedById = the employee of the caller, and refuse any other
 	// (activate-plugin-command.handler.ts, deactivate-plugin-command.handler.ts)
 	'PluginActivationController.updateStatus',
+	// PollController: host-governed: who adds, votes on, closes and deletes the polls of a record is the host access
+	// policy of the record's type, which PollService applies to every call before it writes (403 when the policy
+	// refuses, 404 when the caller cannot read the record); a type without a policy carries no polls, so with no host
+	// registered every write is refused (poll.service.ts hostOrFail)
+	'PollController.close',
+	'PollController.create',
+	'PollController.delete',
+	'PollController.vote',
 	// ReactionController: user-owned: ReactionService pins the reacting employee to the caller and refuses to update or delete
 	// the reaction of another employee (reaction.service.ts:32, 98, 134)
 	'ReactionController.create',
@@ -430,10 +489,11 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'ReactionController.softRemove',
 	'ReactionController.update',
 	// SharedEntityController: author-owned: creating a share checks the caller may read what it shares
-	// (shared-entity.access.ts assertCallerMayShare), and the edit, removal, withdrawal and restoration of a share
-	// are refused to anyone but its author or an ALL_ORG_EDIT holder (shared-entity.service.ts assertCallerManages)
+	// (shared-entity.access.ts assertCallerMayShare), and the edit, removal, withdrawal, restoration and revocation of a
+	// share are refused to anyone but its author or an ALL_ORG_EDIT holder (shared-entity.service.ts assertCallerManages)
 	'SharedEntityController.create',
 	'SharedEntityController.delete',
+	'SharedEntityController.revoke',
 	'SharedEntityController.softRecover',
 	'SharedEntityController.softRemove',
 	'SharedEntityController.update',
@@ -451,11 +511,33 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// TenantController: onboarding: a user without a tenant creates their own and becomes its SUPER_ADMIN
 	// (tenant.service.ts onboardTenant)
 	'TenantController.create',
+	// TwoFactorController: the caller's own two-factor authentication: each route reads RequestContext.currentUser() /
+	// currentUserId(), nothing in the body names a user, and a first-party session is required (assertFirstPartyRequest);
+	// turning it off and new recovery codes also need a current code (two-factor.controller.ts). Resetting another
+	// member's goes through resetForMember, behind ORG_USERS_EDIT
+	'TwoFactorController.confirm',
+	'TwoFactorController.disable',
+	'TwoFactorController.enroll',
+	'TwoFactorController.regenerateRecoveryCodes',
+	// UserApiTokenController: own personal API tokens: a token is exchanged for a session with exactly its user's
+	// role and permissions, so it grants nothing the caller does not hold already. Each write states the caller's
+	// own user id (another user's token id is a 404), only a first-party session may make or revoke one (a
+	// session from an API token is refused, and so is an OAuth-app token unless the operator turned
+	// OAUTH_APP_TOKEN_SCOPE_ENFORCEMENT off, which gives such tokens the user's full role again), and the server
+	// switch must be on (user-api-token.service.ts createOwn, revokeOwn, assertFirstPartyRequest;
+	// UserApiTokensEnabledGuard). The settings page is open to every signed-in user
+	'UserApiTokenController.create',
+	'UserApiTokenController.revoke',
 	// UserController: own preferences: the service ignores any id in the payload and writes RequestContext.currentUserId()
 	// (user.service.ts:569, 583, 607)
 	'UserController.updatePreferredComponentLayout',
 	'UserController.updatePreferredLanguage',
 	'UserController.updateUiPreferences',
+	// UserSessionController: own sessions: UserSessionService reads the tokens of RequestContext.currentUserId() only, a
+	// session id reaches one of them or nothing, and signing out the others needs the account's password or sign-in code
+	// (user-session.service.ts assertOwnerConfirmed)
+	'UserSessionController.signOut',
+	'UserSessionController.signOutOthers',
 	// WakatimeController (integration-wakatime plugin): own heartbeats: WakatimeService files every heartbeat under the
 	// employee of the caller, never one the body names, and refuses a caller with no employee (wakatime.service.ts
 	// parameterSanitize)
@@ -764,8 +846,30 @@ describe('the routes GHSA-v79w-54p2-wmh5 left reachable by any tenant member', (
 		);
 	});
 
-	it('gates deleting, soft-deleting and restoring an organization contact with ORG_CONTACT_EDIT', () => {
-		expectFullyGated(OrganizationContactController, [PermissionsEnum.ORG_CONTACT_EDIT], ['updateByEmployee']);
+	it('gates editing an organization contact with ORG_CONTACT_EDIT', () => {
+		expectFullyGated(
+			OrganizationContactController,
+			[PermissionsEnum.ORG_CONTACT_EDIT],
+			['updateByEmployee', 'create', 'delete', 'softRemove', 'softRecover']
+		);
+	});
+
+	it('gates creating an organization contact with ORG_CONTACT_ADD or ORG_CONTACT_EDIT (ever-co/ever-gauzy#5468)', () => {
+		const otherRoutes = ['updateByEmployee', 'update', 'softRecover', 'delete', 'softRemove'];
+		expectFullyGated(
+			OrganizationContactController,
+			[PermissionsEnum.ORG_CONTACT_ADD, PermissionsEnum.ORG_CONTACT_EDIT],
+			otherRoutes
+		);
+	});
+
+	it('gates deleting, soft-deleting and restoring an organization contact with ORG_CONTACT_DELETE or ORG_CONTACT_EDIT', () => {
+		const otherRoutes = ['updateByEmployee', 'update', 'create'];
+		expectFullyGated(
+			OrganizationContactController,
+			[PermissionsEnum.ORG_CONTACT_DELETE, PermissionsEnum.ORG_CONTACT_EDIT],
+			otherRoutes
+		);
 	});
 
 	it('gates deleting, soft-deleting and restoring a tag', () => {

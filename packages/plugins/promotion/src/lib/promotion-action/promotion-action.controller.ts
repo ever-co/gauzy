@@ -4,6 +4,7 @@ import { PermissionsEnum } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -11,10 +12,12 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { PromotionAction } from './promotion-action.entity';
 import { PromotionActionService } from './promotion-action.service';
 import { CreatePromotionActionDTO, UpdatePromotionActionDTO } from './dto';
 import { PromotionPermission } from '../promotion.permissions';
+import { PromotionFeatures } from '../promotion.features';
 
 /**
  * The promotion-action resource: what an offer does when it matches.
@@ -28,9 +31,12 @@ import { PromotionPermission } from '../promotion.permissions';
  * Changing an action's type, target or allocation is how an offer is reshaped; the service refuses a
  * combination the promotion's own type does not allow, so a `BUY_GET` promotion cannot be given a
  * percentage that its buy rules could never drive.
+ *
+ * Every route answers `404` while `FEATURE_PROMOTION` is off for the tenant.
  */
 @ApiTags('PromotionAction')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PromotionFeatures.PROMOTION)
 @Permissions(PromotionPermission.PROMOTIONS_VIEW as PermissionsEnum)
 @Controller('/promotion-actions')
 export class PromotionActionController extends CrudController<PromotionAction> {

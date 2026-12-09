@@ -7,12 +7,15 @@ import {
 	NbDialogModule,
 	NbIconModule,
 	NbInputModule,
+	NbProgressBarModule,
 	NbSelectModule,
-	NbSpinnerModule
+	NbSpinnerModule,
+	NbTooltipModule
 } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { NgxPermissionsModule } from 'ngx-permissions';
 import { SharedModule } from '@gauzy/ui-core/shared';
+import { GoalProgressComponent } from '../goal-progress/goal-progress.component';
 import { InitiativesRoutingModule } from './initiatives-routing.module';
 import { InitiativesComponent } from './initiatives.component';
 import { InitiativeMutationComponent } from './initiative-mutation/initiative-mutation.component';
@@ -32,11 +35,14 @@ import { InitiativeDetailComponent } from './initiative-detail/initiative-detail
 		NbDialogModule.forChild(),
 		NbIconModule,
 		NbInputModule,
+		NbProgressBarModule,
 		NbSelectModule,
 		NbSpinnerModule,
+		NbTooltipModule,
 		NgxPermissionsModule.forChild(),
 		TranslatePipe,
 		SharedModule,
+		GoalProgressComponent,
 		InitiativesRoutingModule
 	]
 })

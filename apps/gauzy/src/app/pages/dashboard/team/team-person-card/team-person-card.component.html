@@ -1,5 +1,5 @@
 @let day = person.day;
-<div class="person-card team-person-card">
+<div class="person-card team-person-card" tabindex="-1">
 	<div class="person-card-banner" aria-hidden="true"></div>
 	<div class="person-card-photo" [class]="'person-card-photo presence-' + person.presence">
 		<img type="user" [src]="person.avatarUrl" [alt]="person.name" />
@@ -35,7 +35,8 @@
 			}
 		</span>
 
-		<!-- Their day so far -->
+		<!-- Their day so far, once read -->
+		@if (day) {
 		<div class="person-day">
 			<dl class="person-stats">
 				<div class="person-stat">
@@ -77,15 +78,33 @@
 			</div>
 			}
 		</div>
+		}
 
 		@if (person.bio) {
 		<p class="person-card-bio">{{ person.bio }}</p>
 		}
-		@if (person.employeeId) {
-		<a class="person-card-action" [routerLink]="['/pages/employees/view', person.employeeId]">
-			{{ 'EMPLOYEES_PAGE.VIEW.VIEW_PROFILE' | translate }}
-			<nb-icon icon="arrow-forward-outline" aria-hidden="true"></nb-icon>
-		</a>
+		@let canMessage = person.employeeId && person.canMessage && (chatAvailable$ | async);
+		@let canViewProfile = person.employeeId && person.canViewProfile;
+		@if (canMessage || canViewProfile) {
+		<div class="person-card-actions">
+			@if (canMessage) {
+			<a
+				class="person-card-action"
+				data-test="team-person-message"
+				[routerLink]="chatLink"
+				[queryParams]="chatQueryParams"
+			>
+				<nb-icon icon="message-circle-outline" aria-hidden="true"></nb-icon>
+				{{ 'CHAT.PROFILE.MESSAGE' | translate }}
+			</a>
+			}
+			@if (canViewProfile) {
+			<a class="person-card-action" [routerLink]="['/pages/employees/view', person.employeeId]">
+				{{ 'EMPLOYEES_PAGE.VIEW.VIEW_PROFILE' | translate }}
+				<nb-icon icon="arrow-forward-outline" aria-hidden="true"></nb-icon>
+			</a>
+			}
+		</div>
 		}
 	</div>
 </div>

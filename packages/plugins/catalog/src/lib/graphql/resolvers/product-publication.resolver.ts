@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { ID } from '@gauzy/contracts';
 import { connectionFromOffsetPage, deliverPayloadAsIs, FEATURE_GRAPHQL, IConnectionPageSelection, resolveConnectionWindow, EventBus, FeatureFlagGuard, GraphqlConnection, PermissionGuard, Permissions, TenantPermissionGuard, tenantScopedEventStream } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../../catalog.permissions';
 import { PublicationStatus } from '../../catalog.types';
 import { ProductPublishedEvent, ProductUnpublishedEvent } from '../../events';
@@ -32,6 +33,7 @@ import { ProductVariantChannelService } from '../../product-variant-channel/prod
 @Resolver('ProductPublication')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(CatalogFeatures.CATALOG)
 export class ProductPublicationResolver {
 	constructor(
 		private readonly productChannelService: ProductChannelService,

@@ -1,0 +1,73 @@
+{
+	"name": "@gauzy/plugin-integration-trello",
+	"version": "0.1.0",
+	"description": "Ever Gauzy Platform plugin for the Trello integration (key and token connect, board to project mapping with lists as statuses, card import, two-way sync, webhooks); off unless TRELLO_ENABLED=true",
+	"author": {
+		"name": "Ever Co. LTD",
+		"url": "https://github.com/ever-co"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/ever-co/gauzy",
+		"directory": "packages/plugins/integration-trello"
+	},
+	"bugs": {
+		"url": "https://github.com/ever-co/gauzy/issues"
+	},
+	"homepage": "https://github.com/ever-co/gauzy/tree/develop/packages/plugins/integration-trello",
+	"license": "AGPL-3.0",
+	"private": true,
+	"type": "commonjs",
+	"main": "./src/index.js",
+	"types": "./src/index.d.ts",
+	"scripts": {
+		"lib:build": "yarn nx build plugin-integration-trello",
+		"lib:build:prod": "yarn nx build plugin-integration-trello",
+		"lib:watch": "yarn nx build plugin-integration-trello --watch"
+	},
+	"peerDependencies": {
+		"@nestjs/common": "^12.0.0",
+		"@nestjs/core": "^12.0.0"
+	},
+	"dependencies": {
+		"@gauzy/common": "^0.1.0",
+		"@gauzy/contracts": "^0.1.0",
+		"@gauzy/core": "^0.1.0",
+		"@gauzy/plugin": "^0.1.0",
+		"@gauzy/scheduler": "^0.1.0",
+		"@gauzy/utils": "^0.1.0",
+		"@mikro-orm/core": "^6.6.17",
+		"@mikro-orm/nestjs": "^6.1.2",
+		"@nestjs/cache-manager": "^12.0.1",
+		"@nestjs/cqrs": "^12.1.0",
+		"@nestjs/schedule": "^12.0.2",
+		"@nestjs/swagger": "^12.0.2",
+		"@nestjs/typeorm": "^12.0.2",
+		"bullmq": "^6.3.13",
+		"cache-manager": "^7.2.9",
+		"class-transformer": "^0.5.1",
+		"class-validator": "^0.15.1",
+		"express": "^5.3.0",
+		"nestjs-cls": "^7.0.1",
+		"rxjs": "^7.8.2",
+		"tslib": "^2.8.1",
+		"typeorm": "^1.1.2"
+	},
+	"devDependencies": {
+		"@types/jest": "30.0.0",
+		"@types/node": "^26.6.5",
+		"typescript": "~6.0.3"
+	},
+	"keywords": [
+		"gauzy",
+		"trello",
+		"integration",
+		"sync",
+		"plugin"
+	],
+	"engines": {
+		"node": ">=26",
+		"yarn": ">=1.22"
+	},
+	"sideEffects": false
+}

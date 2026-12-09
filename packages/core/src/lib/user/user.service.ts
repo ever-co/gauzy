@@ -21,6 +21,7 @@ import {
 	UpdateResult,
 	DeleteResult,
 	MoreThan,
+	MoreThanOrEqual,
 	IsNull
 } from 'typeorm';
 import { EventBus } from '@nestjs/cqrs';
@@ -47,7 +48,7 @@ import { prepareSQLQuery as p } from './../database/database.helper';
 import { TenantAwareCrudService } from './../core/crud';
 import { RequestContext } from './../core/context';
 import { runOutsideOrganizationBoundary } from './../core/crud/organization-boundary';
-import { freshTimestamp, MultiORMEnum, parseFindOptionsRelations } from './../core/utils';
+import { freshTimestamp, getUserDummyImage, MultiORMEnum, parseFindOptionsRelations } from './../core/utils';
 import { EmployeeService } from '../employee/employee.service';
 import { liftEmployeeAgentRestrictions } from '../employee/agent-exit-logout-restriction';
 import { ActivityLogService } from '../activity-log/activity-log.service';
@@ -59,6 +60,8 @@ import { Employee } from '../core/entities/internal';
 import { validateUserDeletion } from './default-protected-users';
 import { assertUiPreferencesSize, mergeUiPreferences, sanitizeUiPreferencesPatch } from './ui-preferences.util';
 import { isEmailAddressChange, UNCONFIRMED_EMAIL_STATE } from './email-change.util';
+import { isAvatarRemoval } from './user-avatar';
+import { isPlaceholderImageUrl } from '../placeholder-image/placeholder-image-url';
 import { UserEmailChangedEvent } from './events/user-email-changed.event';
 import { PasswordHashService } from '../password-hash/password-hash.service';
 import {
@@ -73,6 +76,13 @@ import {
 	magicCodeClaimWhere
 } from '../shared/single-use/claim-criteria';
 import { assertFirstPartyRequest } from '../auth/oauth-app-first-party';
+import {
+	detachEmployeeReferences,
+	detachUserReferences,
+	employeeIdsOfUser,
+	lockRowForUpdate,
+	lockRowsForUpdate
+} from './user-authorship';
 
 /**
  * The account-status predicate every authentication path applies.
@@ -677,6 +687,12 @@ export class UserService extends TenantAwareCrudService<User> {
 			// token to, so naming another organization of the tenant here put the user inside it.
 			await this.assertOrganizationPreferencesAreMemberships(user, entity);
 
+			// A password or an address is how an account is kept for good, so a session that came from an API token does
+			// not set one: it would hold the account after the API token is revoked.
+			if (entity['hash'] !== undefined || isEmailAddressChange(user.email, entity.email)) {
+				assertFirstPartyRequest('Changing the password or the address of an account');
+			}
+
 			// Update password hash if provided
 			if (entity['hash']) {
 				entity['hash'] = await this.getPasswordHash(entity['hash']);
@@ -692,6 +708,22 @@ export class UserService extends TenantAwareCrudService<User> {
 				for (const column of ['email', ...Object.keys(UNCONFIRMED_EMAIL_STATE)]) {
 					delete entity[column];
 				}
+			}
+
+			// A removed photo falls back to the placeholder a user created without one has (their initial).
+			// The initial comes from the stored user, since the update may carry neither name nor address.
+			// A user already showing the placeholder keeps it, so a repeated removal does not change its color.
+			if (isAvatarRemoval(entity)) {
+				entity.image = null;
+				entity.imageUrl =
+					!user.imageId && isPlaceholderImageUrl(user.imageUrl)
+						? user.imageUrl
+						: getUserDummyImage({
+								...user,
+								firstName: entity.firstName ?? user.firstName,
+								// A user without an address (an agent) gets a placeholder without a letter, not an error.
+								email: user.email ?? ''
+							});
 			}
 
 			// Save the updated user entity
@@ -1221,6 +1253,51 @@ export class UserService extends TenantAwareCrudService<User> {
 	}
 
 	/**
+	 * Spends the sign-in code of one user to confirm an action of theirs (signing out their other sessions), when it
+	 * matches and has not expired.
+	 *
+	 * One conditional write checks and spends it, so two requests racing on one code cannot both pass: the code and its
+	 * expiry stay in the WHERE clause, and only the first request matches the row. The same code, which the sign-in code
+	 * e-mail gave every account of the address, is then spent on the address's other accounts too, as a sign-in spends
+	 * it (`invalidateMagicCode`).
+	 *
+	 * @param userId - The user confirming the action.
+	 * @param email - Their address.
+	 * @param code - The code they sent.
+	 * @param now - The time the code must not have expired at.
+	 * @returns Whether the code matched and is now spent.
+	 */
+	async claimSignInCode(userId: ID, email: string, code: string, now: Date = new Date()): Promise<boolean> {
+		const update = { code: null, codeExpireAt: null };
+		let claimed: number;
+
+		switch (this.ormType) {
+			case MultiORMEnum.MikroORM:
+				claimed = await this.mikroOrmUserRepository.nativeUpdate(
+					{ id: userId, code, codeExpireAt: { $gte: now } },
+					update
+				);
+				break;
+			case MultiORMEnum.TypeORM: {
+				const { affected } = await this.typeOrmUserRepository.update(
+					{ id: userId, code, codeExpireAt: MoreThanOrEqual(now) },
+					update
+				);
+				claimed = affected ?? 0;
+				break;
+			}
+			default:
+				throw new Error(`ORM type not implemented: ${this.ormType}`);
+		}
+
+		if (claimed === 0) {
+			return false;
+		}
+		await this.invalidateMagicCode(email, code);
+		return true;
+	}
+
+	/**
 	 * Atomically claims the magic sign-in code for every user matching the given email and code.
 	 *
 	 * The code stays in the WHERE clause, which is what makes this the single-use claim rather
@@ -1523,7 +1600,25 @@ export class UserService extends TenantAwareCrudService<User> {
 				await this._taskService.unassignEmployeeFromTeamTasks(employee.id);
 			}
 
-			return await super.delete(userId);
+			// One transaction, with the user row locked (new references wait): first keep what the user created,
+			// edited or approved in the workspace, and the shared rows that point at their member record - the
+			// `ON DELETE CASCADE` on those columns deleted them for every member - then delete the user. A failure
+			// rolls the detaching back with it.
+			return await this.typeOrmRepository.manager.transaction(async (manager) => {
+				if (!(await lockRowForUpdate(manager, 'user', user.id))) {
+					throw new ForbiddenException('User not found for this ID!');
+				}
+				// Every member record of the user (all organizations, soft-deleted included) goes with it.
+				const employeeIds = await employeeIdsOfUser(manager, user.id);
+				await lockRowsForUpdate(manager, 'employee', employeeIds);
+				await detachUserReferences(manager, user.id);
+				await detachEmployeeReferences(manager, employeeIds);
+				const result = await manager.delete(User, { id: user.id });
+				if (!result.affected) {
+					throw new ForbiddenException('User not found for this ID!');
+				}
+				return result;
+			});
 		} catch (error) {
 			throw new ForbiddenException(error?.message);
 		}

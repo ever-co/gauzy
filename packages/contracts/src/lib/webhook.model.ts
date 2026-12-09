@@ -41,6 +41,22 @@ export enum WebhookHeader {
 	TENANT = 'X-Tenant'
 }
 
+/** Why a subscription is disabled. A subscription disabled before the reason existed has none. */
+export enum WebhookDisabledReason {
+	/** A person paused it, with a reason; its events are kept for a replay on resume. */
+	OWNER_PAUSED = 'OWNER_PAUSED',
+	/** Its failure count crossed the auto-disable threshold. */
+	FAILURE_THRESHOLD = 'FAILURE_THRESHOLD'
+}
+
+/** What a delivery carries of the record it tells of. */
+export enum WebhookPayloadMode {
+	/** Ids and changed field names only. */
+	IDS = 'IDS',
+	/** The record as the event left it. */
+	SNAPSHOT = 'SNAPSHOT'
+}
+
 /**
  * An outbound delivery endpoint.
  *
@@ -87,6 +103,33 @@ export interface IWebhookSubscription extends IBasePerTenantAndOrganizationEntit
 
 	/** Operator metadata, including the previous secret and its expiry during a rotation. */
 	metadata?: JsonData;
+
+	/** Receives sample and test events only, never live data. */
+	isTestMode?: boolean;
+
+	/** Why it is disabled; none for a subscription disabled before reasons were recorded. */
+	disabledReason?: WebhookDisabledReason | null;
+
+	/** Who paused it. */
+	disabledByUserId?: ID | null;
+
+	/** The person it delivers for. */
+	ownerUserId?: ID | null;
+
+	/**
+	 * Delivers only events its owner may read, for the organizations the owner reads. Off for every subscription made
+	 * through the existing routes, which keep today's delivery scope.
+	 */
+	ownerScoped?: boolean;
+
+	/** Deliveries per minute; more are spaced out, never dropped. Empty sets no rate. */
+	maxPerMinute?: number | null;
+
+	/** What a delivery carries of the record; empty carries today's payloads. */
+	payloadMode?: WebhookPayloadMode | null;
+
+	/** The connection that manages it, for a subscription an integration made. */
+	integrationTenantId?: ID | null;
 }
 
 /**
@@ -130,6 +173,21 @@ export interface IWebhookDelivery extends IBasePerTenantAndOrganizationEntityMod
 
 	/** Transport, TLS or timeout error of the last attempt. */
 	lastError?: string;
+
+	/** The delivery this one sends again, for a replay. */
+	replayOfDeliveryId?: ID | null;
+
+	/** Who asked for the replay. */
+	replayedByUserId?: ID | null;
+
+	/** A test event sent from the screen, never live data. */
+	isTest?: boolean;
+
+	/** The headers of the last attempt, as sent. */
+	requestHeaders?: JsonData | null;
+
+	/** The payload version it was built for; empty for version 1, today's payloads. */
+	payloadVersion?: string | null;
 }
 
 /**

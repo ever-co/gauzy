@@ -12,7 +12,10 @@
 				<button
 					nbButton
 					nbPopoverPlacement="bottom"
+					class="settings-trigger"
+					#settingsTrigger
 					[nbPopover]="settingsPopover"
+					[attr.aria-label]="'INVOICES_PAGE.SETTINGS' | translate"
 					nbPopoverTrigger="noop"
 					(click)="toggleTableSettingsPopover()"
 					size="small"
@@ -521,7 +524,7 @@
 					nbButton
 					status="info"
 					(click)="convert(selectedInvoice)"
-					class="action info mr-2"
+					class="action info"
 					[disabled]="!selectedInvoice && disableButton"
 					size="small"
 				>
@@ -606,7 +609,7 @@
 				nbButton
 				status="basic"
 				(click)="payments()"
-				class="action primary mr-2"
+				class="action primary"
 				[disabled]="!selectedInvoice && disableButton"
 				size="small"
 			>
@@ -627,9 +630,12 @@
 		</button>
 		<button
 			nbButton
+			status="basic"
 			nbPopoverPlacement="bottom"
-			class="action"
+			class="action primary more-actions"
+			#moreActionsTrigger
 			[nbPopover]="actionsPopover"
+			[attr.aria-label]="'INVOICES_PAGE.ACTIONS' | translate"
 			nbPopoverTrigger="noop"
 			(click)="toggleActionsPopover()"
 			size="small"
@@ -641,138 +647,123 @@
 
 <ng-template #settingsPopover>
 	<div class="popover-container">
-		<span class="d-flex justify-content-end w-100"
-			><i class="fas fa-times" (click)="toggleTableSettingsPopover()"></i
-		></span>
-		<span class="title">{{ 'INVOICES_PAGE.SETTINGS' | translate }}</span>
-		@if (columns) {
-			<div class="show-columns">
-				<label class="show-columns-label label">
-					{{ 'INVOICES_PAGE.SHOW_COLUMNS' | translate }}
-				</label>
-				<nb-select
-					class="show-columns-select"
-					[multiple]="true"
-					[(selected)]="columns"
-					(selectedChange)="selectColumn($event)"
-					placeholder="{{ 'INVOICES_PAGE.SHOW_COLUMNS' | translate }}"
-				>
-					@for (column of getColumns(); track column) {
-						<nb-option class="column" [value]="column">
-							{{ 'INVOICES_PAGE.' + column | translate }}
-						</nb-option>
-					}
-				</nb-select>
-			</div>
-		}
-		<div class="per-page-container mr-3">
-			<div class="per-page">
-				@if (!isEstimate) {
-					<label class="label per-page-label">
-						{{ 'INVOICES_PAGE.INVOICES_PER_PAGE' | translate }}
-					</label>
-				}
-				@if (isEstimate) {
-					<label class="label per-page-label">
-						{{ 'INVOICES_PAGE.ESTIMATES_PER_PAGE' | translate }}
-					</label>
-				}
-				<input class="per-page-input" [(ngModel)]="perPage" type="number" nbInput />
-			</div>
+		<div class="settings-header">
+			<span class="settings-title">{{ 'INVOICES_PAGE.SETTINGS' | translate }}</span>
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				class="settings-close"
+				(click)="toggleTableSettingsPopover()"
+				[attr.aria-label]="'BUTTONS.CLOSE' | translate"
+				[nbTooltip]="'BUTTONS.CLOSE' | translate"
+			>
+				<nb-icon icon="close-outline"></nb-icon>
+			</button>
 		</div>
-		<div class="w-100 d-flex justify-content-between align-items-center mr-3">
-			<nb-checkbox (checkedChange)="toggleIncludeArchived($event)" status="warning">
+		<div class="settings-body">
+			@if (columns) {
+				<div class="settings-field">
+					<label class="label" for="settingsShowColumns">
+						{{ 'INVOICES_PAGE.SHOW_COLUMNS' | translate }}
+					</label>
+					<nb-select
+						id="settingsShowColumns"
+						fullWidth
+						size="small"
+						[multiple]="true"
+						[(selected)]="columns"
+						(selectedChange)="selectColumn($event)"
+						placeholder="{{ 'INVOICES_PAGE.SHOW_COLUMNS' | translate }}"
+					>
+						@for (column of getColumns(); track column) {
+							<nb-option class="column" [value]="column">
+								{{ 'INVOICES_PAGE.' + column | translate }}
+							</nb-option>
+						}
+					</nb-select>
+				</div>
+			}
+			<div class="settings-field">
+				<label class="label" for="settingsPerPage">
+					{{
+						(isEstimate ? 'INVOICES_PAGE.ESTIMATES_PER_PAGE' : 'INVOICES_PAGE.INVOICES_PER_PAGE')
+							| translate
+					}}
+				</label>
+				<div class="settings-per-page">
+					<input id="settingsPerPage" type="number" min="1" nbInput fieldSize="small" [(ngModel)]="perPage" />
+					<button nbButton status="success" size="small" (click)="showPerPage()">
+						{{ 'BUTTONS.SAVE' | translate }}
+					</button>
+				</div>
+			</div>
+			<nb-checkbox class="settings-archived" (checkedChange)="toggleIncludeArchived($event)" status="warning">
 				{{ 'FORM.CHECKBOXES.INCLUDE_ARCHIVED' | translate }}
 			</nb-checkbox>
-			<button class="per-page-button" status="success" nbButton (click)="showPerPage()">
-				{{ 'BUTTONS.SAVE' | translate }}
-			</button>
 		</div>
 	</div>
 </ng-template>
 
 <ng-template #actionsPopover>
-	<div gauzyOutside (clickOutside)="onClickOutside($event)" class="popover-container-action d-flex flex-column">
-		<button
-			nbButton
-			status="basic"
-			class="action primary"
-			size="small"
-			(click)="addInternalNote()"
-			[disabled]="disableButton"
-		>
-			<nb-icon icon="book-open-outline"> </nb-icon>
-			<span class="icon-text">{{ 'BUTTONS.NOTE' | translate }}</span>
-		</button>
-		<button
-			nbButton
-			status="basic"
-			class="action primary"
-			size="small"
-			(click)="duplicated()"
-			[disabled]="disableButton"
-		>
-			<nb-icon icon="copy-outline"></nb-icon>
-			<span class="icon-text">{{ 'BUTTONS.DUPLICATE' | translate }}</span>
-		</button>
-		<button nbButton status="basic" class="action primary" size="small" (click)="send()" [disabled]="!canBeSend">
-			<nb-icon icon="upload-outline"> </nb-icon>
-			<span class="icon-text">{{ 'BUTTONS.SEND' | translate }}</span>
-		</button>
-		<button
-			nbButton
-			status="basic"
-			class="action primary"
-			size="small"
-			(click)="generatePublicLink()"
-			[disabled]="disableButton"
-		>
-			<nb-icon icon="link-2-outline"> </nb-icon>
-			<span class="icon-text">{{ 'BUTTONS.PUBLIC_LINK' | translate }}</span>
-		</button>
-		<button
-			nbButton
-			status="basic"
-			class="action primary"
-			size="small"
-			(click)="email()"
-			[disabled]="disableButton"
-		>
-			<nb-icon icon="email-outline"> </nb-icon>
-			<span class="icon-text">{{ 'BUTTONS.EMAIL' | translate }}</span>
-		</button>
-		<button
-			nbButton
-			status="basic"
-			class="action primary"
-			size="small"
-			(click)="exportToCsv()"
-			[disabled]="disableButton"
-		>
-			<nb-icon icon="file-text-outline"> </nb-icon>
-			<span class="icon-text">{{ 'BUTTONS.EXPORT_TO_CSV' | translate }}</span>
-		</button>
-		<button
-			nbButton
-			status="basic"
-			class="action primary"
-			size="small"
-			(click)="archive()"
-			[disabled]="disableButton || selectedInvoice.isArchived"
-		>
-			<nb-icon icon="archive-outline"> </nb-icon>
-			<span class="icon-text">{{ 'BUTTONS.ARCHIVE' | translate }}</span>
-		</button>
-		<button
-			nbButton
-			status="basic"
-			class="action danger"
-			size="small"
-			(click)="delete()"
-			[disabled]="disableButton"
-		>
-			<nb-icon status="danger" icon="trash-2-outline"> </nb-icon>
-			<span class="icon-text">{{ 'BUTTONS.DELETE' | translate }}</span>
-		</button>
+	<!-- A click on any enabled action closes the menu (see onActionsMenuClick); the
+	     header's close button does the same, and clicks on the header itself do not. -->
+	<div class="popover-container-action" (click)="onActionsMenuClick($event)">
+		<div class="actions-menu-header">
+			<span class="actions-menu-title">{{ 'INVOICES_PAGE.ACTIONS' | translate }}</span>
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				class="actions-menu-close"
+				[attr.aria-label]="'BUTTONS.CLOSE' | translate"
+				[nbTooltip]="'BUTTONS.CLOSE' | translate"
+			>
+				<nb-icon icon="close-outline"></nb-icon>
+			</button>
+		</div>
+		<div class="actions-menu-list">
+			<button nbButton ghost class="menu-item" (click)="addInternalNote()" [disabled]="disableButton">
+				<nb-icon icon="book-open-outline"></nb-icon>
+				<span>{{ 'BUTTONS.NOTE' | translate }}</span>
+			</button>
+			<button nbButton ghost class="menu-item" (click)="duplicated()" [disabled]="disableButton">
+				<nb-icon icon="copy-outline"></nb-icon>
+				<span>{{ 'BUTTONS.DUPLICATE' | translate }}</span>
+			</button>
+			<button nbButton ghost class="menu-item" (click)="send()" [disabled]="!canBeSend">
+				<nb-icon icon="upload-outline"></nb-icon>
+				<span>{{ 'BUTTONS.SEND' | translate }}</span>
+			</button>
+			<button nbButton ghost class="menu-item" (click)="generatePublicLink()" [disabled]="disableButton">
+				<nb-icon icon="link-2-outline"></nb-icon>
+				<span>{{ 'BUTTONS.PUBLIC_LINK' | translate }}</span>
+			</button>
+			<button nbButton ghost class="menu-item" (click)="email()" [disabled]="disableButton">
+				<nb-icon icon="email-outline"></nb-icon>
+				<span>{{ 'BUTTONS.EMAIL' | translate }}</span>
+			</button>
+			<button nbButton ghost class="menu-item" (click)="exportToCsv()" [disabled]="disableButton">
+				<nb-icon icon="file-text-outline"></nb-icon>
+				<span>{{ 'BUTTONS.EXPORT_TO_CSV' | translate }}</span>
+			</button>
+			<button
+				nbButton
+				ghost
+				class="menu-item"
+				(click)="archive()"
+				[disabled]="disableButton || selectedInvoice?.isArchived"
+			>
+				<nb-icon icon="archive-outline"></nb-icon>
+				<span>{{ 'BUTTONS.ARCHIVE' | translate }}</span>
+			</button>
+			<div class="menu-divider" role="separator"></div>
+			<button nbButton ghost class="menu-item menu-item-danger" (click)="delete()" [disabled]="disableButton">
+				<nb-icon icon="trash-2-outline"></nb-icon>
+				<span>{{ 'BUTTONS.DELETE' | translate }}</span>
+			</button>
+		</div>
 	</div>
 </ng-template>

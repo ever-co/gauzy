@@ -1,3 +1,4 @@
+import { Kind, TypeNode, parse } from 'graphql';
 import { FilterOperator } from '../../api/query-ast';
 import { FILTER_OPERATORS_BY_KIND, operatorsForKind } from '../../api/filter-parser';
 import type { ApiQueryFieldKind, ApiQuerySchema } from '../../api/query-schema';
@@ -558,7 +559,7 @@ export function assertUniqueInputTypeNames(schemas: readonly ApiQuerySchema[]): 
 /** The two sets a parity check compares, or the reason they differ. */
 export interface InputParityViolation {
 	/** What was compared. */
-	readonly aspect: 'filterable' | 'sortable' | 'relations';
+	readonly aspect: 'filterable' | 'sortable' | 'relations' | 'kinds';
 	/** Entries the declaration has and the generated input does not. */
 	readonly missing: readonly string[];
 	/** Entries the generated input has and the declaration does not. */
@@ -646,6 +647,128 @@ export function assertGeneratedInputParity(schema: ApiQuerySchema): void {
 	throw new Error(`The generated inputs for "${schema.resource}" do not match its declaration: ${detail}.`);
 }
 
+/** The members every filter input carries besides its fields. */
+const FILTER_COMBINATOR_FIELDS: readonly string[] = ['and', 'or', 'not'];
+
+/**
+ * Whether a resource's GraphQL inputs are written by hand in its own SDL, so the generator emits none for it.
+ *
+ * @param schema The resource's declaration.
+ */
+export function declaresGraphqlInputsByHand(schema: ApiQuerySchema): boolean {
+	return typeof schema.graphqlInputsDeclaredIn === 'string';
+}
+
+/** The input object types and enums an SDL text declares, by name. */
+interface DeclaredSdlTypes {
+	readonly inputs: ReadonlyMap<string, ReadonlyMap<string, string>>;
+	readonly enums: ReadonlyMap<string, readonly string[]>;
+}
+
+/** The name of the type a field references, through its list and non-null wrappers. */
+function namedTypeOf(type: TypeNode): string {
+	if (type.kind === Kind.NAMED_TYPE) {
+		return type.name.value;
+	}
+	return namedTypeOf(type.type);
+}
+
+/** Reads the input object types, with each field's type, and the enums of an SDL text. */
+function declaredSdlTypes(sdl: string): DeclaredSdlTypes {
+	const inputs = new Map<string, Map<string, string>>();
+	const enums = new Map<string, string[]>();
+	for (const definition of parse(sdl).definitions) {
+		if (definition.kind === Kind.INPUT_OBJECT_TYPE_DEFINITION) {
+			const fields = (definition.fields ?? []).map((field): [string, string] => [
+				field.name.value,
+				namedTypeOf(field.type)
+			]);
+			inputs.set(definition.name.value, new Map(fields));
+		}
+		if (definition.kind === Kind.ENUM_TYPE_DEFINITION) {
+			const values = (definition.values ?? []).map((value) => value.name.value);
+			enums.set(definition.name.value, values);
+		}
+	}
+	return { inputs, enums };
+}
+
+/** Entries of the first list absent from the second. */
+function absentFrom(entries: readonly string[], others: readonly string[]): string[] {
+	return entries.filter((entry) => !others.includes(entry));
+}
+
+/**
+ * The fields whose declared type is not the one the schema's kind gives them.
+ *
+ * A field of a kind with a shared input must reference that input. An enum field may reference its own enum input, as
+ * a hand-written list names it after the domain enum, as long as that input offers exactly the operators the
+ * projection allows for an enum.
+ */
+function kindViolations(
+	schema: ApiQuerySchema,
+	declared: DeclaredSdlTypes,
+	filter: ReadonlyMap<string, string>
+): InputParityViolation {
+	const missing: string[] = [];
+	const unexpected: string[] = [];
+	for (const field of buildFilterInput(schema).fields) {
+		const declaredType = filter.get(field.name);
+		if (declaredType === undefined) {
+			continue;
+		}
+		const isEnum = schema.kinds?.[field.name] === 'ENUM';
+		const enumOperators = [...(declared.inputs.get(declaredType)?.keys() ?? [])];
+		const offersEnumOperators = sameEntries(enumOperators, GRAPHQL_FILTER_OPERATORS.ENUM);
+		const matchesEnum = isEnum && offersEnumOperators;
+		const matchesKind = !isEnum && declaredType === field.type;
+		if (matchesEnum || matchesKind) {
+			continue;
+		}
+		missing.push(`${field.name}: ${field.type}`);
+		unexpected.push(`${field.name}: ${declaredType}`);
+	}
+	return { aspect: 'kinds', missing, unexpected };
+}
+
+/** Whether two lists hold the same entries, in any order. */
+function sameEntries(left: readonly string[], right: readonly string[]): boolean {
+	const leftOnly = absentFrom(left, right);
+	const rightOnly = absentFrom(right, left);
+	return leftOnly.length === 0 && rightOnly.length === 0;
+}
+
+/**
+ * Compares a resource's hand-written GraphQL inputs with its query schema.
+ *
+ * The declared `<Resource>Filter` must offer exactly the schema's filterable fields, each with the input its kind
+ * takes, and the declared `<Resource>SortField` exactly its sortable fields, so the GraphQL list and every reader of
+ * the schema narrow and order the same rows. The comparison runs both ways, as for generated inputs.
+ *
+ * @param schema The resource's declaration.
+ * @param sdl The text of the file that declares its inputs.
+ * @returns One entry per aspect that disagrees; empty when the two agree.
+ */
+export function collectDeclaredInputParityViolations(schema: ApiQuerySchema, sdl: string): InputParityViolation[] {
+	const declared = declaredSdlTypes(sdl);
+	const resource = pascalCase(schema.resource);
+	const filter = declared.inputs.get(`${resource}Filter`) ?? new Map<string, string>();
+	const filterFields = absentFrom([...filter.keys()], FILTER_COMBINATOR_FIELDS);
+	const sortFields = declared.enums.get(`${resource}SortField`) ?? [];
+	const filterable = schema.filterable ?? [];
+	const sortable = schema.sortable ?? [];
+	const violations: InputParityViolation[] = [
+		{
+			aspect: 'filterable',
+			missing: absentFrom(filterable, filterFields),
+			unexpected: absentFrom(filterFields, filterable)
+		},
+		{ aspect: 'sortable', missing: absentFrom(sortable, sortFields), unexpected: absentFrom(sortFields, sortable) },
+		kindViolations(schema, declared, filter)
+	];
+	return violations.filter((violation) => violation.missing.length > 0 || violation.unexpected.length > 0);
+}
+
 /**
  * Writes the generated fragments to disk.
  *
@@ -676,7 +799,7 @@ async function main(): Promise<void> {
 	}
 
 	if (generated.files.length === 0) {
-		console.log('[graphql-inputs] no resource declares a query schema; nothing to generate.');
+		console.log('[graphql-inputs] no query schema needs generated inputs; nothing to generate.');
 		return;
 	}
 

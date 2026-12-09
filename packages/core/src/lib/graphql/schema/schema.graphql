@@ -2674,6 +2674,32 @@ type Query {
     createdByUserId: ID
     projectId: ID
     organizationSprintId: ID
+
+    """
+    The calendar day (`YYYY-MM-DD`) `dueDateFrom` starts, in the reader's zone, sent with that instant: a due date
+    stored as a date only (midnight UTC of its day) is compared with this day rather than the instant, so it counts on
+    its own day west of UTC too. Omitted, every due date compares with the instant.
+    """
+    dueDateFromDay: String
+
+    """
+    The calendar day (`YYYY-MM-DD`) `dueDateTo` ends, in the reader's zone, sent with that instant (the day's last
+    instant): a due date stored as a date only is compared with this day rather than the instant.
+    """
+    dueDateToDay: String
+
+    """
+    The calendar day (`YYYY-MM-DD`) `startDateFrom` starts, in the reader's zone, sent with that instant: a start
+    date stored as a date only (midnight UTC of its day) is compared with this day rather than the instant, so it
+    counts on its own day west of UTC too. Omitted, every start date compares with the instant.
+    """
+    startDateFromDay: String
+
+    """
+    The calendar day (`YYYY-MM-DD`) `startDateTo` ends, in the reader's zone, sent with that instant (the day's last
+    instant): a start date stored as a date only is compared with this day rather than the instant.
+    """
+    startDateToDay: String
     filter: TaskFilter
     sort: [TaskSort!]
     page: PageInput
@@ -2728,6 +2754,48 @@ type Query {
   taskByNumber(prefix: String!, number: Int!, projectId: ID): Task
 
   """
+  The tasks of a built-in view — `mine`, `thisWeek`, `overdue`, `dueSoon` — computed by the platform for
+  the caller in the caller's time zone, as `GET /tasks/built-in/:key` answers them: the caller's own open
+  tasks, due in the window the view names, soonest due first. The delivered reader answers at most 200
+  rows, within which the connection pages. Served only where the task views extensions are enabled
+  (`GAUZY_TASK_VIEWS_ENABLED`); refused as not found otherwise, as the route is.
+  """
+  builtInViewTasks(
+    view: TaskBuiltInView!
+
+    """The organization the view is read in; the credential's when omitted."""
+    organizationId: ID
+
+    """IANA time zone the day and week bounds are taken in (default UTC)."""
+    timeZone: String
+    filter: TaskFilter
+    sort: [TaskSort!]
+    page: PageInput
+    first: Int
+    after: String
+    last: Int
+    before: String
+    limit: Int
+    offset: Int
+  ): TaskConnection!
+
+  """
+  `KEY-number` references (`API-42`) resolved to the tasks they name — by the project's key, its former
+  keys, or the key derived from its name — one resolution per reference, in request order, at most fifty.
+  A reference nobody answers to resolves to nothing; one that two projects answer to is reported ambiguous
+  rather than guessed. Mirrors `POST /tasks/resolve-references`; served only where the task views
+  extensions are enabled.
+  """
+  resolveTaskReferences(
+    references: [String!]!
+
+    """
+    The organization the references are resolved in; the credential's when omitted.
+    """
+    organizationId: ID
+  ): [TaskReferenceResolution!]!
+
+  """
   The estimates the caller's tenant holds. One task's estimates are this connection with `taskId` in
   `filter`.
   """
@@ -2759,6 +2827,42 @@ type Query {
 
   """How many saved views the caller's tenant holds."""
   taskViewCount: Int
+
+  """
+  The tasks of a saved view, as `GET /task-views/:id/tasks` serves them: the view's filter tree (or
+  `filter`, an unsaved edit of it) over the tasks the caller may list, a keyset page with a cursor, the
+  counts per group, relative dates resolved in `timeZone`, and the conditions the platform could not apply
+  reported in `invalidFilters` rather than refused — a filter on a deleted label loads the view without it
+  and says so.
+  
+  Not `tasksByView`: that field replays the filter set the older `queryParams` document stores; this one
+  reads the view's `filterOptions` tree, pages by keyset and counts the groups. Served only where the task
+  views extensions are enabled.
+  """
+  taskViewTasks(
+    viewId: ID!
+
+    """The organization the view is read in; the view's own when omitted."""
+    organizationId: ID
+
+    """
+    A filter tree instead of the view's: an and / or group of conditions, as `filterOptions.filter` holds it.
+    """
+    filter: JSON
+    groupBy: TaskViewGroupBy
+
+    """IANA time zone the relative dates are resolved in (default UTC)."""
+    timeZone: String
+
+    """The cursor the previous page answered."""
+    cursor: String
+
+    """How many tasks the page carries (default 50, at most 200)."""
+    limit: Int
+
+    """The relations the tasks carry, from the built-in views' allowlist."""
+    relations: [String!]
+  ): TaskViewTasksPage!
 
   """The days planned in the caller's tenant and organization."""
   dailyPlans(filter: DailyPlanFilter, sort: [DailyPlanSort!], page: PageInput, first: Int, after: String, last: Int, before: String, limit: Int, offset: Int): DailyPlanConnection!
@@ -3453,7 +3557,7 @@ type Query {
     logType: [String!]
 
     """
-    Narrows the read to these time-log sources, by value: `DESKTOP`, `BROWSER`, `BROWSER_EXTENSION`, `MOBILE`, `HUBSTAFF`, `UPWORK`, `TEAMS` or `CLOC`.
+    Narrows the read to these time-log sources, by value: `DESKTOP`, `BROWSER`, `BROWSER_EXTENSION`, `MOBILE`, `HUBSTAFF`, `UPWORK`, `TEAMS`, `CLOC` or `EMBED`.
     """
     source: [String!]
 
@@ -3754,6 +3858,11 @@ type Query {
     before: String
     limit: Int
     offset: Int
+
+    """
+    Keep breaks (time logs of type BREAK) in the list. Without it they are left out, as before breaks existed.
+    """
+    includeBreaks: Boolean
   ): TimeLogConnection!
 
   """One time log of the caller's tenant, or null when there is none."""
@@ -3995,7 +4104,8 @@ type Query {
   
   `sum` is the employee's summed duration over the range, **in seconds**, and it is null where the
   range holds no log of theirs at all — the delivered answer rather than a fabricated zero.
-  `activity` is the tracked activity of the range as a percentage of its tracked time.
+  `activity` is the tracked activity of the range as a percentage of its tracked time. `spent` is
+  that duration priced at the employee's bill rate, in `currency`, and null where they have no rate.
   """
   timeLogWeeklyReport(
     """The organization whose week is reported."""
@@ -4475,6 +4585,12 @@ type Query {
 
   """One delivery of the caller's organization, or null when there is none."""
   webhookDelivery(id: ID!): WebhookDelivery
+
+  """
+  The anchors of a Docs page's comments, each found again in the page as it is now. The page must be readable by
+  the caller (an error otherwise, as the REST route's 404). Requires DOCS_READ and Docs collaboration.
+  """
+  documentCommentAnchors(documentId: ID!, organizationId: ID): DocumentCommentAnchorList!
   collections(filter: CollectionFilter, page: PageInput, limit: Int, offset: Int, withDeleted: Boolean): CollectionConnection!
   collection(id: ID!): Collection
   collectionBySlug(slug: String!): Collection
@@ -7252,8 +7368,14 @@ type Mutation {
   A document that does not exist is not refused by this field: nothing here reads the document, and
   the lines are stored as they are stated. The document's own surface is where its existence is
   established.
+  
+  `expectedUpdatedAt` is the `updatedAt` the document was read with, as the REST route takes it in its
+  query string: stated, the lines are replaced only while the document still holds it (a document that
+  does not exist is then refused, status 404), and otherwise nothing is stored and the error is
+  `CONCURRENT_MODIFICATION` (status 409), with the document as it is now in
+  `extensions.details.invoice`. Left out, the lines are replaced as they always were.
   """
-  createInvoiceItemsInBulk(invoiceId: ID!, input: [CreateInvoiceItemInput!]!): [InvoiceItem!]!
+  createInvoiceItemsInBulk(invoiceId: ID!, input: [CreateInvoiceItemInput!]!, expectedUpdatedAt: DateTime): [InvoiceItem!]!
 
   """
   Raises an invoice or an estimate.
@@ -7277,10 +7399,13 @@ type Mutation {
   """
   Records the buyer's answer to an estimate.
   
-  The delivered route's body is exactly the one member, and it is required: an estimate is answered
-  accepted or rejected, and a body that states neither has answered nothing.
+  The delivered route's body is the answer, and it is required: an estimate is answered accepted or
+  rejected, and a body that states neither has answered nothing. `expectedUpdatedAt` is the `updatedAt`
+  the estimate was read with: stated, the answer is saved only while the estimate still holds it, and
+  otherwise nothing is saved and the error is `CONCURRENT_MODIFICATION` (status 409), with the estimate
+  as it is now in `extensions.details.invoice`. Left out, the answer is saved as it always was.
   """
-  updateInvoiceEstimate(id: ID!, isAccepted: Boolean!): Invoice!
+  updateInvoiceEstimate(id: ID!, isAccepted: Boolean!, expectedUpdatedAt: DateTime): Invoice!
 
   """
   Moves a document along: its status, its settlement, its note, the recipient it was sent to.
@@ -7317,8 +7442,13 @@ type Mutation {
   This is the hard removal, and it is the one to reach for only for a document that was raised in
   error: the payments applied against a document and the lines that explain it are the store's own
   rows to refuse or to cascade, and a document a buyer holds is withdrawn instead.
+  
+  `expectedUpdatedAt` is the `updatedAt` the document was read with: stated, the document is removed
+  only while it still holds it, and otherwise nothing is removed and the error is
+  `CONCURRENT_MODIFICATION` (status 409), with the document as it is now in
+  `extensions.details.invoice`. Left out, the document is removed as it always was.
   """
-  deleteInvoice(id: ID!): Boolean!
+  deleteInvoice(id: ID!, expectedUpdatedAt: DateTime): Boolean!
 
   """
   Withdraws a document without removing the row.
@@ -7879,6 +8009,15 @@ type Mutation {
   recoverOrganizationProject(id: ID!): OrganizationProject!
 
   """
+  Archives a project the organization finished with: it keeps its members, tasks and time, and stays
+  readable by its identifier, but no list answers it unless the caller asks for archived projects.
+  """
+  archiveOrganizationProject(id: ID!): OrganizationProject!
+
+  """Brings an archived project back: the lists answer it again."""
+  unarchiveOrganizationProject(id: ID!): OrganizationProject!
+
+  """
   Records a standing cost.
   
   The tenant the new row belongs to is stamped from the credential and is never stated by the caller, so
@@ -8158,6 +8297,16 @@ type Mutation {
   recoverOrganizationTeam(id: ID!): OrganizationTeam!
 
   """
+  Archives a team the organization finished with: it keeps its members, projects and history, and stays
+  readable by its identifier, but no list answers it unless the caller asks for archived teams. A caller
+  who may not act for every employee must manage the team, as for editing it.
+  """
+  archiveOrganizationTeam(id: ID!): OrganizationTeam!
+
+  """Brings an archived team back: the lists answer it again."""
+  unarchiveOrganizationTeam(id: ID!): OrganizationTeam!
+
+  """
   Records a supplier.
   
   The tenant the new row belongs to is stamped from the credential and is never stated by the caller, so
@@ -8369,8 +8518,8 @@ type Mutation {
   createPipeline(input: CreatePipelineInput!): Pipeline!
 
   """
-  Replaces a pipeline's facts and its whole stage set. A stage the body does not name is removed —
-  see `UpdatePipelineInput`.
+  Changes a pipeline's facts, and replaces its whole stage set when the input states `stages`: a stage
+  the list does not name is removed. See `UpdatePipelineInput`.
   """
   updatePipeline(input: UpdatePipelineInput!): Pipeline!
 
@@ -9114,6 +9263,22 @@ type Mutation {
   recoverTask(id: ID!): Task!
 
   """
+  Assigns one employee to one task and writes nothing else on it. Mirrors
+  `PUT /tasks/:id/members/:employeeId`, in the caller's own organization.
+  
+  An employee may assign themselves; assigning someone else needs an organization admin or a manager
+  of the task's team. An employee already on the task is a no-op.
+  """
+  addTaskMember(taskId: ID!, employeeId: ID!): Boolean!
+
+  """
+  Takes one employee off one task and writes nothing else on it. Mirrors
+  `DELETE /tasks/:id/members/:employeeId`, under the same rule as `addTaskMember`. An employee who is
+  not on the task is a no-op.
+  """
+  removeTaskMember(taskId: ID!, employeeId: ID!): Boolean!
+
+  """
   Takes one employee off every task of one team.
   
   The delivered route answers nothing at all — it is a statement about the tasks it touched rather
@@ -9121,6 +9286,15 @@ type Mutation {
   carries.
   """
   unassignEmployeeFromTeamTasks(employeeId: ID!, organizationTeamId: ID!): Boolean!
+
+  """
+  Changes many tasks in one request — one change for up to 100 tasks (`taskIds` + `changes`), or a change
+  per task (`items`, how an undo sends the previous values back) — every task through the same command
+  `updateTask` dispatches, with one result per task and the values before the change. Mirrors
+  `POST /tasks/bulk-update` under its permission and cap: refused with `BULK_LIMIT_EXCEEDED` over it, and
+  as not found where the task views extensions are off.
+  """
+  bulkUpdateTasks(input: TaskBulkUpdateInput!): TaskBulkUpdatePayload!
 
   """Records an estimate for a task."""
   createTaskEstimation(input: CreateTaskEstimationInput!): TaskEstimation!
@@ -9170,6 +9344,13 @@ type Mutation {
 
   """Puts a withdrawn view back."""
   recoverTaskView(id: ID!): TaskView!
+
+  """
+  Writes the order a view shows its tasks in — the task ids in display order, at most 5000 — refused with
+  `TASK_VIEW_VERSION_CONFLICT` when `expectedVersion` is not the version stored. Mirrors
+  `PUT /task-views/:id/order`; served only where the task views extensions are enabled.
+  """
+  setTaskViewOrder(id: ID!, input: TaskViewOrderInput!): TaskView!
 
   """Opens a day's plan."""
   createDailyPlan(input: CreateDailyPlanInput!): DailyPlan!
@@ -9686,6 +9867,10 @@ type Mutation {
   """
   Starts the timer when none is running and stops it when one is, and answers the log it touched.
   
+  A toggle that names a time log (`timeLogId`) only ever stops that log: while nothing runs it is
+  refused with 406 and starts nothing, and while another log runs it is refused with 409 and that
+  log goes on.
+  
   Nullable, because a toggle that stops the timer ends where the stop write ends — a re-read that
   answers nothing when the row it wrote cannot be found — which is the possibility the route's own
   `log or null` declares.
@@ -9710,6 +9895,37 @@ type Mutation {
   REST route raises, in this protocol's vocabulary.
   """
   stopTimer(input: TimerToggleInput!): TimeLog
+
+  """
+  Moves the start of the caller's running timer, earlier or later, while it keeps running, and answers
+  the running log: one entry, marked edited, with the reason given.
+  
+  The move follows the rules of time changed by hand: not later than now (`TIMER_START_IN_FUTURE`), the
+  organization's switch on changing tracked time for any move (`TIMER_START_EDIT_NOT_ALLOWED`) and on
+  manual time for an earlier one (`TIMER_START_MANUAL_NOT_ALLOWED`), its reason rule
+  (`TIMER_START_REASON_REQUIRED`), and no overlap with another entry of the caller
+  (`TIMER_START_OVERLAP`). A run of the desktop app or the agent is refused (`TIMER_START_TRACKER_RUN`),
+  since they upload its slots themselves; with no running timer the move is refused
+  (`TIMER_NOT_RUNNING`).
+  
+  Nullable for the reason the stop is: the write ends with a re-read of the row it updated, which
+  answers nothing when the row is not there.
+  """
+  moveTimerStart(input: TimerStartMoveInput!): TimeLog
+
+  """
+  Discards the caller's running timer: the run is removed with its time slots and screenshots, as if it
+  never started, and the answer is true. The role permission to delete time is not asked, since the time was
+  never kept. A time slot the run shares with another entry stays, with its screenshots, as part of
+  that entry.
+  
+  The delivered write refuses with 400 when nothing runs, with 403 when the organization turned
+  discarding or deleting time off (code `TIMER_DISCARD_DISABLED`) or the run started longer ago than it allows (code
+  `TIMER_DISCARD_TOO_LATE`), and with 409 when the input names another time log than the running one,
+  or when the run is a tracker app's (code `TIMER_DISCARD_TRACKER_RUN`), which then goes on. Each
+  refusal travels as the REST route raises it.
+  """
+  discardTimer(input: TimerDiscardInput!): Boolean!
 
   """
   Raises a request to move the time booked to one project over to another. The request is filed in
@@ -9992,6 +10208,18 @@ type Mutation {
   endpoint, so neither this field nor the route behind it ever blocks on a partner's server.
   """
   redeliverWebhook(id: ID!): WebhookDelivery!
+
+  """
+  Sets where a comment of a Docs page was made: its author only, a root comment only, on a page that takes the
+  author's comments. Requires DOCS_READ and Docs collaboration.
+  """
+  setDocumentCommentAnchor(documentId: ID!, commentId: ID!, input: DocumentCommentAnchorInput!, organizationId: ID): DocumentCommentAnchor!
+
+  """
+  Removes a comment's anchor (its author only): the comment is on its block again. True when one was removed.
+  Requires DOCS_READ and Docs collaboration.
+  """
+  removeDocumentCommentAnchor(documentId: ID!, commentId: ID!, organizationId: ID): Boolean!
   createCollection(input: CreateCollectionInput!): Collection!
   updateCollection(id: ID!, input: UpdateCollectionInput!): Collection!
   deleteCollection(id: ID!): Boolean!
@@ -10825,6 +11053,13 @@ type Mutation {
   brings it back). A credit line is money owed back and is never hard-deleted.
   """
   deleteOrderCreditLine(id: ID!): OrderDeleteResult!
+
+  """
+  Sends the confirmation of a confirmed, processing or completed order to its buyer again, always to the
+  order's own e-mail: the caller cannot name another address. Refused with ORDER_NOT_CONFIRMED for any other
+  order. Rate limited to 5 calls a minute. `sent` says whether the e-mail went.
+  """
+  sendOrderConfirmation(id: ID!, idempotencyKey: String): OrderConfirmationDelivery!
   createPaymentProvider(input: CreatePaymentProviderInput!): CreatePaymentProviderPayload!
   updatePaymentProvider(input: UpdatePaymentProviderInput!): UpdatePaymentProviderPayload!
   deletePaymentProvider(id: ID!): DeletePaymentProviderPayload!
@@ -16336,6 +16571,13 @@ type Comment {
 
   """When the comment was last changed."""
   updatedAt: DateTime
+
+  """
+  Where the comment was made in its Docs page, found again in the page as it is now; null for a comment that is not
+  on a page, has no range (a block comment, a reply), whose page the caller may not read, or while Docs collaboration
+  is off.
+  """
+  documentAnchor: DocumentCommentAnchor
 }
 
 """The boundary of one page of comments."""
@@ -19608,7 +19850,7 @@ type EmployeeNotification {
 
   """
   The kind of notification, as the vocabulary's own value: `Payment`, `Assignment`, `Invitation`,
-  `Mention`, `Comment`, `Message` or `Broadcast`. The value is the column's own, which is why it is
+  `Mention`, `Comment`, `Message`, `Broadcast` or `RateChangeRequest`. The value is the column's own, which is why it is
   carried as text rather than as an enum declared here.
   """
   type: String
@@ -19640,6 +19882,12 @@ type EmployeeNotification {
 
   """The record the notification is about, by identifier."""
   entityId: ID
+
+  """
+  The comment the notification is about, when it is about one (a comment on a record the receiver follows): the
+  record stays in `entity` / `entityId`, and this names the thread to open.
+  """
+  commentId: ID
   createdAt: DateTime
   updatedAt: DateTime
   isActive: Boolean
@@ -19749,7 +19997,7 @@ input CreateEmployeeNotificationInput {
   message: String
 
   """
-  The kind of notification, as the vocabulary's own value — `Payment`, `Assignment`, `Invitation`, `Mention`, `Comment`, `Message` or `Broadcast`.
+  The kind of notification, as the vocabulary's own value — `Payment`, `Assignment`, `Invitation`, `Mention`, `Comment`, `Message`, `Broadcast` or `RateChangeRequest`.
   """
   type: String
 
@@ -20885,6 +21133,16 @@ type Employee {
   kind: String
 
   """
+  Whether this member has no account: kept for time and reports only, it never signs in and never runs a timer. Never written through this surface.
+  """
+  isPlaceholder: Boolean
+
+  """
+  The email given when a member without an account was created, if any: never a login. Never written through this surface.
+  """
+  placeholderEmail: String
+
+  """
   The account this engagement belongs to. The account row is read from this surface's own `user(id)` by this identifier.
   """
   userId: ID
@@ -21009,6 +21267,7 @@ input EmployeeFilter {
   upworkId: StringFilter
   linkedInId: StringFilter
   kind: StringFilter
+  isPlaceholder: BooleanFilter
   userId: IDFilter
   contactId: IDFilter
   organizationPositionId: IDFilter
@@ -26312,6 +26571,7 @@ enum IntegrationEntity {
   OrganizationTeam
   StrategicInitiative
   Comment
+  Attachment
   Document
   InboxItem
   Agent
@@ -26489,6 +26749,17 @@ type Invite {
   invitedByUserId: ID
 
   """
+  The member without an account a claim invitation hands over, by identifier: accepting it moves that
+  member's time to the person. Null for every other invitation, and once the member is gone.
+  """
+  placeholderEmployeeId: ID
+
+  """
+  Whether accepting makes the person a manager of the invitation's teams. False or null for every other invitation.
+  """
+  isTeamManager: Boolean
+
+  """
   The tenant the invitation belongs to, by identifier. Stamped by the delivered write.
   """
   tenantId: ID
@@ -26582,6 +26853,7 @@ input InviteFilter {
   roleId: IDFilter
   userId: IDFilter
   invitedByUserId: IDFilter
+  placeholderEmployeeId: IDFilter
   tenantId: IDFilter
   organizationId: IDFilter
   isActive: BooleanFilter
@@ -26721,6 +26993,12 @@ input CreateInvitesInput {
   The name to greet the invited people by. Omit to greet the address alone.
   """
   fullName: String
+
+  """
+  Makes the invited people managers of the invitation's teams when they accept. Only a caller who may
+  make managers of each of those teams with their members' work states it. Omit to invite members.
+  """
+  isTeamManager: Boolean
 
   """
   The link the message points at instead of the platform's own acceptance page. When it is stated the
@@ -26886,6 +27164,11 @@ that domain's create and the two have to agree member for member.
 
 `originalUrl` is absent for the same reason it is absent above: the transport's origin header supplies
 it, and the delivered handler overwrites a stated one.
+
+Screen capture is the one exception to "member for member" (issue #9872): the organization is created with
+`allowScreenshotCapture` off whatever the body says, and `screenshotCaptureAcknowledgement` is dropped, because
+this request is public and nobody could be recorded as having acknowledged it. The new workspace's admin turns
+capture on from the organization's settings. Every other member of `contactOrganization` is passed through.
 """
 input AcceptOrganizationContactInviteInput {
   """The invitation to take up."""
@@ -27591,7 +27874,6 @@ input InvoiceFilter {
   alreadyPaid: DecimalFilter
   amountDue: DecimalFilter
   hasRemainingAmountInvoiced: BooleanFilter
-  token: StringFilter
   paymentTermId: IDFilter
   vendorId: IDFilter
   fromOrganizationId: IDFilter
@@ -27767,6 +28049,14 @@ input UpdateInvoiceInput {
   The facets attached to the document, by identifier. The pivot is written from these.
   """
   tagIds: [ID!]
+
+  """
+  The `updatedAt` the document was read with. When stated, the change is saved only while the document still holds
+  it; otherwise nothing is saved and the error is `CONCURRENT_MODIFICATION` (status 409), with the document as it is
+  now in `extensions.details.invoice`. An identifier that names no document is then refused (status 404) rather
+  than stored as a new row. Left out, the change is saved as it always was.
+  """
+  expectedUpdatedAt: DateTime
 }
 
 """
@@ -27801,6 +28091,13 @@ input UpdateInvoiceActionInput {
 
   """The recipient the document has been sent to."""
   sentTo: String
+
+  """
+  The `updatedAt` the document was read with. When stated, the step is saved only while the document still holds
+  it; otherwise nothing is saved and the error is `CONCURRENT_MODIFICATION` (status 409), with the document as it is
+  now in `extensions.details.invoice`. Left out, the step is saved as it always was.
+  """
+  expectedUpdatedAt: DateTime
 }
 
 """
@@ -33494,7 +33791,7 @@ type Organization {
   """
   profile_link: String
 
-  """The banner the public profile shows, as a URL."""
+  """The tagline the public profile shows under the organization's name."""
   banner: String
 
   """
@@ -33640,7 +33937,11 @@ type Organization {
   """Whether a manually recorded time entry must carry a description."""
   requireDescription: Boolean!
 
-  """Whether a time entry must name a project."""
+  """
+  Whether a new time entry must name a project. The server checks timer starts and time recorded by hand, not stops
+  or edits of existing logs. It files an entry without one under its task's project, then its team's default project,
+  and refuses it otherwise, except what a client sends with source `DESKTOP` (the desktop timer and the agent).
+  """
   requireProject: Boolean!
 
   """Whether a time entry must name a task."""
@@ -33649,8 +33950,66 @@ type Organization {
   """Whether a time entry must name a client."""
   requireClient: Boolean!
 
+  """
+  Whether a new time entry must name a team. The server checks timer starts and time recorded by hand, not stops or
+  edits of existing logs. It files an entry without one under the employee's team when they have exactly one active
+  team in the organization (inactive, archived or deleted teams do not count), and refuses it otherwise, except what
+  a client sends with source `DESKTOP` (the desktop timer and the agent).
+  """
+  requireTeam: Boolean!
+
+  """
+  Whether only someone of a higher role may turn a person's time tracking on or off: an admin for anyone, another
+  admin and themselves included, a manager for the members of their teams, never for themselves or another manager.
+  Off by default: whoever may edit the employee or the membership may switch it.
+  """
+  restrictTrackingSwitchToHigherRoles: Boolean!
+
+  """
+  Whether a private project (`public` false) is kept to its members and managers and to those who hold
+  `ACCESS_PRIVATE_PROJECTS`: no project read answers it to anyone else. A project whose `public` is unset counts as
+  public. Off by default: every project of the organization is listed to whoever may view projects.
+  """
+  enforcePrivateProjects: Boolean!
+
+  """
+  Whether time logs keep the rates they were recorded at: a rate change without a day then prices only the time
+  recorded from then on. Off when null, as before the setting: a rate change prices all the time already tracked.
+  """
+  timeLogsKeepTheirRates: Boolean
+
+  """
+  Whether a member may discard their own running timer, which removes the run instead of keeping it. On by default,
+  and null counts as on.
+  """
+  allowDiscardTimer: Boolean
+
+  """
+  When set, a running timer may be discarded only within this many minutes of its start. Null sets no limit.
+  """
+  discardTimerWithinMinutes: Int
+
+  """
+  Whether members may record breaks (time logs of type BREAK), which never count as worked, billable or invoiced time.
+  Off when null or false: a break is then refused.
+  """
+  allowBreaks: Boolean
+
   """Whether the organization renders times on a 12- or a 24-hour clock."""
   timeFormat: Int!
+
+  """
+  The interval, in minutes, a client rounds each duration to in the reports and exports it shows: 1, 5, 6, 10, 15, 30
+  or 60. The API stores the rule and rounds nothing itself, and stored time never changes. Null, the default, means
+  no rounding.
+  """
+  durationRoundingInterval: Int
+
+  """
+  Which way a client rounds a duration to that interval: `UP`, `DOWN` or `NEAREST`. Null, the default, means no
+  rounding. Carried as its own value: the vocabulary is the platform's `DurationRoundingDirectionEnum`.
+  """
+  durationRoundingDirection: String
 
   """
   Whether a document's tax and its discount are stated as separate lines.
@@ -33889,6 +34248,28 @@ input OrganizationContactDetailInput {
 }
 
 """
+The statements an admin confirms before screen capture is turned on for an organization in the EEA or the UK
+(issue #9872). The write is refused with `SCREENSHOT_CAPTURE_ACKNOWLEDGEMENT_REQUIRED`, naming the statements
+still missing, unless all three are true.
+"""
+input ScreenshotCaptureAcknowledgementInput {
+  """
+  The organization has a lawful basis for capturing its workers' screens (GDPR Art. 6), assessed as necessary and proportionate.
+  """
+  lawfulBasis: Boolean
+
+  """
+  The workers concerned were told, before capture starts, what is captured, why and for how long (GDPR Art. 13).
+  """
+  employeeNotice: Boolean
+
+  """
+  Any works council or employee-representative process this requires is complete, or none applies.
+  """
+  worksCouncil: Boolean
+}
+
+"""
 What a caller states when it files an organization.
 
 The members are the ones the delivered create body validates and the delivered handler reads. Three
@@ -33952,6 +34333,17 @@ input CreateOrganizationInput {
 
   """The contact row to file beside the organization."""
   contact: OrganizationContactDetailInput
+
+  """
+  Whether the tracker captures screenshots. A new organization starts with it off unless this turns it on (issue #9872).
+  """
+  allowScreenshotCapture: Boolean
+
+  """
+  The admin's acknowledgement, required with all three statements true when this write turns screen capture on
+  for an organization in the EEA or the UK. Request-only: the server records who gave it and when.
+  """
+  screenshotCaptureAcknowledgement: ScreenshotCaptureAcknowledgementInput
 }
 
 """
@@ -33983,6 +34375,17 @@ input UpdateOrganizationInput {
   bonusPercentage: Float
   bonusType: String
   contact: OrganizationContactDetailInput
+
+  """
+  Whether the tracker captures screenshots. Turning it on for an organization in the EEA or the UK takes the acknowledgement below.
+  """
+  allowScreenshotCapture: Boolean
+
+  """
+  The admin's acknowledgement, required with all three statements true when this write turns screen capture on
+  for an organization in the EEA or the UK. Request-only: the server records who gave it and when.
+  """
+  screenshotCaptureAcknowledgement: ScreenshotCaptureAcknowledgementInput
 
   """Whether the public profile shows income."""
   show_income: Boolean
@@ -35195,12 +35598,12 @@ input CreatePipelineInput {
 """
 What a caller states when it changes a pipeline that exists.
 
-**A member the caller leaves out is left as it is on the pipeline row, and `stages` is the exception
-that makes this input worth reading twice.** The delivered writer keeps the stages the body names,
-saves them, creates the ones that state no identifier, and **removes every existing stage the body
-does not name**. A body that omits `stages` altogether therefore empties the pipeline: the stage rows
-are diffed against an absent array and every one of them is removed. Stating this here is what keeps
-a client from reading "absent" as "unchanged".
+**A member the caller leaves out is left as it is on the pipeline row, `stages` included.** A body
+that states `stages` replaces the stage set: the delivered writer keeps the stages the list names,
+saves them, creates the ones that state no identifier, and **removes every existing stage the list
+does not name**, with the deals filed in it. `stages: []` therefore empties the pipeline, and
+`stages: null` does the same. A body that omits `stages` leaves the stages, and the deals filed in
+them, as they are.
 
 The edit runs in one transaction and hands the stages their `pipelineId` and their `index` itself, in
 the order the array states.
@@ -38233,16 +38636,12 @@ input SharedEntitySort {
 The fields a share list may be narrowed by. `and` is the default; `or` requires any of its members and
 `not` excludes the rows that match it.
 
-A share's own token is filterable, and that is deliberate rather than a leak: the list is
-tenant-guarded, and the filter runs over the rows as the caller reads them, so it only matches a
-token the row already answers — one of a share the caller manages. What it is *not* is a way to
-resolve the shared record — that is the token read, and its answer is the target rather than a
-`SharedEntity`.
+A share's token is not filterable: it is a secret, like every credential column. Reading the shared
+record by its token is the token read, whose answer is the target rather than a `SharedEntity`.
 """
 input SharedEntityFilter {
   id: IDFilter
   organizationId: IDFilter
-  token: StringFilter
   entity: StringFilter
   entityId: IDFilter
   shareRules: JSONFilter
@@ -40112,6 +40511,17 @@ type TaskView {
   Whether the view is protected from edits. The delivered create never sets it and the column is not updateable.
   """
   isLocked: Boolean
+
+  """
+  Bumped by every save. `updateTaskView` and `setTaskViewOrder` refuse a stated `expectedVersion` that is not this
+  one (`TASK_VIEW_VERSION_CONFLICT`), so a client reads it before a save and gets the bumped one back.
+  """
+  version: Int
+
+  """
+  The task ids in the order the view shows them (a manual ordering), as `setTaskViewOrder` wrote them.
+  """
+  manualOrder: [ID!]
   projectId: ID
   organizationTeamId: ID
   projectModuleId: ID
@@ -40192,6 +40602,11 @@ What a caller states when it changes a saved view. Every member but the identifi
 """
 input UpdateTaskViewInput {
   id: ID!
+
+  """
+  The version the client read; the save is refused when the view moved on (`TASK_VIEW_VERSION_CONFLICT`).
+  """
+  expectedVersion: Int
   organizationId: ID
   name: String
   description: String
@@ -40204,6 +40619,205 @@ input UpdateTaskViewInput {
   organizationTeamId: ID
   projectModuleId: ID
   organizationSprintId: ID
+}
+
+"""
+The views the platform computes without saving, as `builtInViewTasks` names them.
+"""
+enum TaskBuiltInView {
+  """The caller's open tasks."""
+  mine
+
+  """The caller's open tasks due this week."""
+  thisWeek
+
+  """The caller's open tasks whose due date has passed."""
+  overdue
+
+  """The caller's open tasks due in the next seven days."""
+  dueSoon
+}
+
+"""One `KEY-number` reference as `resolveTaskReferences` answers it."""
+type TaskReferenceResolution {
+  """The reference as it was sent."""
+  reference: String!
+  key: String!
+  number: Int!
+  resolved: Boolean!
+
+  """
+  More than one project answers to the key with that number: refused rather than guessed.
+  """
+  ambiguous: Boolean
+  taskId: ID
+  projectId: ID
+  title: String
+  status: String
+
+  """The key the task is addressed by today (the project's current key)."""
+  currentKey: String
+
+  """
+  The number the task holds today (differs from `number` when it was resolved by a former reference).
+  """
+  currentNumber: Int
+
+  """
+  Resolved by a reference the task held before it moved to another project.
+  """
+  formerReference: Boolean
+}
+
+"""
+What a bulk update changes on a task. A member sent as null is cleared; a list named `set…` replaces the
+task's, `add…` and `remove…` adjust it.
+"""
+input TaskBulkChangesInput {
+  status: String
+  taskStatusId: ID
+  priority: String
+  taskPriorityId: ID
+  size: String
+  taskSizeId: ID
+  addTagIds: [ID!]
+  removeTagIds: [ID!]
+  setTagIds: [ID!]
+  addMemberIds: [ID!]
+  removeMemberIds: [ID!]
+  setMemberIds: [ID!]
+  projectId: ID
+  organizationSprintId: ID
+  dueDate: DateTime
+  isArchived: Boolean
+}
+
+"""
+One task and the change it takes — how an undo sends the previous values back.
+"""
+input TaskBulkUpdateItemInput {
+  taskId: ID!
+  changes: TaskBulkChangesInput!
+}
+
+"""
+What `bulkUpdateTasks` takes: one change for many tasks (`taskIds` + `changes`), or a change per task
+(`items`); never both.
+"""
+input TaskBulkUpdateInput {
+  """The organization the tasks belong to; the credential's when omitted."""
+  organizationId: ID
+  taskIds: [ID!]
+  changes: TaskBulkChangesInput
+  items: [TaskBulkUpdateItemInput!]
+}
+
+"""
+The values a task held before a bulk update changed them, as the changes that put them back.
+"""
+type TaskBulkChanges {
+  status: String
+  taskStatusId: ID
+  priority: String
+  taskPriorityId: ID
+  size: String
+  taskSizeId: ID
+  addTagIds: [ID!]
+  removeTagIds: [ID!]
+  setTagIds: [ID!]
+  addMemberIds: [ID!]
+  removeMemberIds: [ID!]
+  setMemberIds: [ID!]
+  projectId: ID
+  organizationSprintId: ID
+  dueDate: DateTime
+  isArchived: Boolean
+}
+
+"""One task's outcome in a bulk update."""
+type TaskBulkUpdateResult {
+  taskId: ID!
+  ok: Boolean!
+
+  """
+  Why the task was not changed (not found, not this organization's, refused by the update).
+  """
+  error: String
+
+  """The values before the change, as the changes that put them back."""
+  previous: TaskBulkChanges
+}
+
+"""
+What a bulk update adds up to: `applied + refused` is how many entries `results` holds.
+"""
+type TaskBulkUpdatePayload {
+  applied: Int!
+  refused: Int!
+
+  """One entry per task, in request order."""
+  results: [TaskBulkUpdateResult!]!
+}
+
+"""The order a view shows its tasks in, as `setTaskViewOrder` takes it."""
+input TaskViewOrderInput {
+  """The organization the view belongs to; the credential's when omitted."""
+  organizationId: ID
+
+  """Task ids in display order, at most 5000."""
+  taskIds: [ID!]!
+
+  """The version the client read; refused when stale."""
+  expectedVersion: Int
+}
+
+"""How a view's tasks are grouped for the counts `taskViewTasks` answers."""
+enum TaskViewGroupBy {
+  none
+  status
+  priority
+  size
+  project
+  sprint
+  assignee
+  team
+  label
+}
+
+"""
+One group of a view's tasks: the key (an id, or null for the tasks without one), its name when known, and
+how many.
+"""
+type TaskViewGroupCount {
+  key: ID
+  label: String
+  count: Int!
+}
+
+"""
+A condition the platform could not apply: where it is in the tree (`filter.conditions.0.conditions.2`),
+and why — `unknown-field`, `unknown-operator`, `malformed`, or `deleted-reference` with the ids that no
+longer exist (the condition was applied without them).
+"""
+type TaskViewInvalidFilter {
+  path: String!
+  field: String
+  reason: String!
+  values: [ID!]
+}
+
+"""
+One page of a view's tasks, as `taskViewTasks` answers it: the tasks, the cursor of the next page (null on
+the last one), how many tasks the filter selects, the counts per group when a grouping was asked for (the
+view's, or the query's), and the conditions that could not be applied.
+"""
+type TaskViewTasksPage {
+  items: [Task!]!
+  nextCursor: String
+  total: Int!
+  groups: [TaskViewGroupCount!]
+  groupBy: TaskViewGroupBy!
+  invalidFilters: [TaskViewInvalidFilter!]!
 }
 
 """
@@ -41358,6 +41972,12 @@ type TimeOffPolicy {
 
   """Whether this is the organization's default policy."""
   isDefault: Boolean
+
+  """
+  Whether approving a request refuses it when an employee's leave balance for this policy cannot cover the
+  request's working days. Off by default: the approval goes through and the balance is overdrawn.
+  """
+  requireSufficientBalance: Boolean
   tenantId: ID
   organizationId: ID
   isActive: Boolean
@@ -41481,6 +42101,7 @@ input CreateTimeOffPolicyInput {
   """The accrual period, as the contracts package's vocabulary states it."""
   accrualFrequency: String
   isDefault: Boolean
+  requireSufficientBalance: Boolean
 }
 
 """
@@ -41505,6 +42126,7 @@ input UpdateTimeOffPolicyInput {
   accrualRate: Decimal
   accrualFrequency: String
   isDefault: Boolean
+  requireSufficientBalance: Boolean
 }
 
 """One stretch of leave asked for under a policy."""
@@ -41926,6 +42548,18 @@ type DailyActivity {
 
   """The activity title the group is for."""
   title: String
+
+  """
+  Whether the group's activities are an app's (`APP`) or a site's (`URL`), so a client can draw the right icon.
+  """
+  type: String
+
+  """
+  An address the group's site was visited at, from the metadata of one of its `URL` activities, so a client can
+  draw the site's icon. Null for an app, even when its entry holds the page a browser showed, and for a site
+  whose activities recorded no address.
+  """
+  url: String
 }
 
 """
@@ -42012,6 +42646,18 @@ type DailyActivityReportRow {
 
   """The activity title the row is for."""
   title: String
+
+  """
+  Whether the row's activities are an app's (`APP`) or a site's (`URL`), so a client can draw the right icon.
+  """
+  type: String
+
+  """
+  An address the row's site was visited at, from the metadata of one of its `URL` activities, so a client can
+  draw the site's icon. Null for an app, even when its entry holds the page a browser showed, and for a site
+  whose activities recorded no address.
+  """
+  url: String
 }
 
 """One project's activity inside a day, or inside an engagement's day."""
@@ -42731,9 +43377,14 @@ type TimeTrackingProjectStatistic {
   id: ID!
 
   """
-  The project's name, as the delivered read reads it beside the identifier.
+  The project's name, as the delivered read reads it beside the identifier. Null for a project the caller may not see, where the organization keeps its private projects private: `projectHidden` is then true.
   """
-  name: String!
+  name: String
+
+  """
+  True for a private project the caller may not see (neither on it nor holding `ACCESS_PRIVATE_PROJECTS`), where the organization keeps its private projects private: the answer then carries its identifier and its tracked time, and no name.
+  """
+  projectHidden: Boolean
 
   """The time tracked against the project over the range. Seconds."""
   duration: Float!
@@ -42778,12 +43429,24 @@ type TimeTrackingTaskStatistic {
 """The name and image of a project, as a manual time log carries them."""
 type TimeTrackingProjectSummary {
   """
-  The project's name, as the delivered read reads it from the project row beside the log.
+  The project's identifier. Answered only for a project the caller may not see, beside `projectHidden`; the delivered read names a project by its name and image alone.
+  """
+  id: ID
+
+  """
+  The project's name, as the delivered read reads it from the project row beside the log. Null for a project the caller may not see.
   """
   name: String
 
-  """The project's image, as that row carries it."""
+  """
+  The project's image, as that row carries it. Null for a project the caller may not see.
+  """
   imageUrl: String
+
+  """
+  True for a private project the caller may not see, where the organization keeps its private projects private: the summary then carries the project's identifier and nothing else of it.
+  """
+  projectHidden: Boolean
 }
 
 """One manual time log of an organization."""
@@ -42962,7 +43625,7 @@ type TimeLog {
 
   """
   Where the time came from: `BROWSER`, `DESKTOP`, `MOBILE`, `BROWSER_EXTENSION`, `HUBSTAFF`,
-  `UPWORK`, `TEAMS` or `CLOC`, carried as its value for the same reason as `logType`.
+  `UPWORK`, `TEAMS`, `CLOC` or `EMBED`, carried as its value for the same reason as `logType`.
   """
   source: String
 
@@ -43284,6 +43947,11 @@ type TimeLogOwedAmountReportEmployee {
 
   """What the organization owes for it. Money."""
   amount: Decimal!
+
+  """
+  The currency of `amount`. A day priced in several currencies has one line per currency, never one sum.
+  """
+  currency: String
 }
 
 """One day of the owed-amount report, with the lines it is made of."""
@@ -43295,13 +43963,31 @@ type TimeLogOwedAmountReportEntry {
   employees: [TimeLogOwedAmountReportEmployee!]!
 }
 
+"""
+An amount of money in one currency. Amounts in different currencies are never added together.
+"""
+type TimeLogCurrencyAmount {
+  """
+  The currency the amount is in; null where neither the rate nor the organization states one.
+  """
+  currency: String
+
+  """The amount. Money."""
+  amount: Decimal!
+}
+
 """One day of the owed-amount chart: the whole day's total in one figure."""
 type TimeLogOwedAmountReportChartPoint {
   """The day, as `YYYY-MM-DD` in the time zone the caller named."""
   date: String!
 
-  """What the organization owes for that day, over every employee. Money."""
+  """
+  What the organization owes for that day, over every employee, whatever their currencies. Money.
+  """
   value: Decimal!
+
+  """The same day's total in each currency it is owed in."""
+  valueByCurrency: [TimeLogCurrencyAmount!]!
 }
 
 """
@@ -43352,7 +44038,8 @@ One employee's week.
 
 `sum` is **in seconds** and is null where the range holds no log of that employee at all, which is the
 delivered answer rather than a fabricated zero. `activity` is a percentage of the tracked activity of
-the week over its tracked time.
+the week over its tracked time. `spent` is **money**: the week's summed duration priced at the
+employee's bill rate, as the owed-amount report prices a day, and null where the employee has no rate.
 """
 type TimeLogWeeklyReport {
   """
@@ -43368,6 +44055,21 @@ type TimeLogWeeklyReport {
 
   """The week's tracked activity, as a percentage."""
   activity: Float
+
+  """
+  What the week's tracked time costs at the employee's bill rate, rounded once to the minor unit of `currency`. Money; null without a rate.
+  """
+  spent: Decimal
+
+  """
+  The currency `spent` is in: the employee's bill rate currency, or the organization's where the rate states none. Null without an amount, or when the week is priced in several currencies.
+  """
+  currency: String
+
+  """
+  What the week's tracked time costs in each currency its time logs are priced in; empty without any rate.
+  """
+  spentByCurrency: [TimeLogCurrencyAmount!]!
 }
 
 """
@@ -43517,6 +44219,13 @@ input CreateManualTimeLogInput {
   """The client to attribute the work to."""
   organizationContactId: ID
 
+  """
+  The team to attribute the work to. An organization that requires a team refuses an entry without one, unless the
+  employee has exactly one active team in the organization, which the entry is then filed under. Inactive, archived
+  or deleted teams do not count.
+  """
+  organizationTeamId: ID
+
   """What was worked on."""
   description: String
 
@@ -43525,6 +44234,13 @@ input CreateManualTimeLogInput {
 
   """Whether the interval is billed for."""
   isBillable: Boolean
+
+  """
+  When true, an interval with a project (the one named, else its task's) is billable as that project is set, a project with
+  no setting counting as not billable; `isBillable` then applies only without a project. Left out, `isBillable`
+  decides as always.
+  """
+  billableFromProject: Boolean
 }
 
 """
@@ -44085,6 +44801,13 @@ input TimerToggleInput {
   """Whether the recorded time is billable."""
   isBillable: Boolean
 
+  """
+  When true, a run with a project (the one named, else its task's) is billable as that project is set, a project with
+  no setting counting as not billable; `isBillable` then applies only without a project. Left out, `isBillable`
+  decides as always.
+  """
+  billableFromProject: Boolean
+
   """What the log is about, in the caller's own words."""
   description: String
 
@@ -44125,6 +44848,53 @@ input TimerToggleInput {
 
   """The tags to file the log under, by the tag identifiers' text form."""
   tags: [String!]
+
+  """
+  The member's current day, as `YYYY-MM-DD`. When the team requires a daily plan, an Ever Teams start
+  (`TEAMS`, `MOBILE`) needs a plan for that day. Ignored unless it is today somewhere.
+  """
+  planDay: String
+
+  """
+  The running time log a stop or a toggle is for, as the client last saw it. When another log is the
+  running one, the stop is refused and that log goes on. A start ignores it.
+  """
+  timeLogId: ID
+}
+
+"""
+The body of `moveTimerStart`, as `PUT /timesheet/timer/started-at` binds it: the new start and the
+reason. The tenant, the organization and the log come from the caller: the write moves the caller's
+own running timer and no other.
+"""
+input TimerStartMoveInput {
+  """
+  The new start of the running timer, earlier or later. Not later than now.
+  """
+  startedAt: DateTime!
+
+  """
+  Why the tracked time changed. Required when the organization asks for a reason.
+  """
+  reason: String
+}
+
+"""
+What a caller states when it discards its running timer.
+
+Only what the delivered discard reads: the organization the route validates, and the running time log
+the discard is for. The tenant is stamped from the credential, as for the other three writes, and none
+of the start body's members is read by a discard.
+"""
+input TimerDiscardInput {
+  """The organization the running timer belongs to."""
+  organizationId: ID
+
+  """
+  The running time log the discard is for, as the client last saw it. When another log is the running
+  one, the discard is refused with 409 and that log goes on.
+  """
+  timeLogId: ID
 }
 
 """
@@ -45866,6 +46636,71 @@ type WebhookSubscriptionCredential {
 
   """When the previous secret stops being accepted, on a rotation."""
   previousSecretValidUntil: DateTime
+}
+
+"""
+Where a comment anchor is in the page as it is now. status: exact (the range still covers the quote), moved (the
+quote was found elsewhere, or approximately), block (only the block is left) or orphaned (neither). method: offsets,
+relative (the live relative positions), quote, fuzzy or block. start and end are UTF-16 offsets into the block's
+text (every text node under the block, in order); null without a range.
+"""
+type DocumentCommentAnchorPosition {
+  status: String!
+  method: String
+  blockId: String
+  start: Int
+  end: Int
+  text: String
+}
+
+"""
+Where a comment of a Docs page was made: a range of one block's text, the quote it covered and a few characters of
+context, and in a live session the range's relative positions in the page's shared document (base64
+Y.RelativePosition). One per root comment; a reply is on its thread's place.
+"""
+type DocumentCommentAnchor {
+  id: ID
+  commentId: ID!
+  documentId: ID!
+  blockId: String!
+  start: Int!
+  end: Int!
+  quote: String!
+  prefix: String
+  suffix: String
+  relativeStart: String
+  relativeEnd: String
+  createdAt: DateTime
+  updatedAt: DateTime
+
+  """Where the anchor is in the page as it is now."""
+  position: DocumentCommentAnchorPosition!
+}
+
+"""
+The anchors of a page's comments, each found again in the page as it is now (its live state when it has one, else
+its JSON). revision is the page's contentRevision the positions were computed on.
+"""
+type DocumentCommentAnchorList {
+  documentId: ID!
+  revision: Int!
+  live: Boolean!
+  items: [DocumentCommentAnchor!]!
+}
+
+"""
+Where a comment was made. The quote is the range's text (its length is end - start, at most 1000); prefix and
+suffix at most 32 characters; relativeStart and relativeEnd together or not at all.
+"""
+input DocumentCommentAnchorInput {
+  blockId: String!
+  start: Int!
+  end: Int!
+  quote: String!
+  prefix: String
+  suffix: String
+  relativeStart: String
+  relativeEnd: String
 }
 
 type ProductReview {
@@ -50179,7 +51014,8 @@ type OrderQuoteDelivery {
   """
   Why it was not sent: NO_RECIPIENT (the order carries no e-mail), EMAIL_NOT_PREPARED,
   DOCUMENT_NOT_GENERATED, or EMAIL_NOT_SENT (the mail transport refused it — typically an installation
-  with no mail server configured).
+  with no mail server configured — or the address is of a domain the platform never emails, such as
+  @example.com).
   """
   reason: String
 }
@@ -50206,6 +51042,20 @@ type OrderDeleteResult {
   Whether a row of the caller's was there to retire; a delete of one that was not answers false.
   """
   deleted: Boolean!
+}
+
+"""
+Whether the order confirmation e-mail was handed to the mail transport, to whom, and when it was not, why.
+"""
+type OrderConfirmationDelivery {
+  sent: Boolean!
+  recipient: String
+
+  """
+  Why it was not sent: NO_RECIPIENT (the order carries no address) or EMAIL_NOT_SENT (the mail transport
+  refused it, or the address is of a domain the platform never emails).
+  """
+  reason: String
 }
 
 enum PaymentCollectionStatus {

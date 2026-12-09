@@ -1,4 +1,8 @@
-import { InboxProviderAccountScopeEnum, InboxProviderAccountStatusEnum } from '@gauzy/contracts';
+import {
+	InboxProviderAccountChannelEnum,
+	InboxProviderAccountScopeEnum,
+	InboxProviderAccountStatusEnum
+} from '@gauzy/contracts';
 import { ExportRedacted, MultiORMColumn, MultiORMEntity, TenantOrganizationBaseEntity } from '@gauzy/core';
 import { MikroOrmInboxProviderAccountRepository } from './inbox-email.repositories';
 
@@ -28,6 +32,10 @@ export class InboxProviderAccount extends TenantOrganizationBaseEntity {
 
 	@MultiORMColumn({ type: 'varchar', length: 16, default: InboxProviderAccountStatusEnum.ACTIVE })
 	status!: InboxProviderAccountStatusEnum;
+
+	/** The channels the account serves, comma-separated `InboxProviderAccountChannelEnum` values. */
+	@MultiORMColumn({ type: 'varchar', length: 64, default: InboxProviderAccountChannelEnum.EMAIL })
+	channels!: string;
 
 	/** The account the scope's outbound mail goes through (one per tenant, one per organization). */
 	@MultiORMColumn({ default: false })

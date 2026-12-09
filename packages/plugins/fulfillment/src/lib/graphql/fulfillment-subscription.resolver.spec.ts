@@ -51,6 +51,7 @@ import { FEATURE_METADATA, PERMISSIONS_METADATA } from '@gauzy/constants';
 import { featureFlagsOf } from '@gauzy/common';
 import { FEATURE_GRAPHQL, GraphqlPubSub, RequestContext, deliverPayloadAsIs } from '@gauzy/core';
 import { FULFILLMENT_STREAMED_EVENTS } from '../fulfillment-streamed-events';
+import { FEATURE_FULFILLMENT } from '../fulfillment.features';
 import { FULFILLMENT_PERMISSIONS } from '../fulfillment.permissions';
 import { fulfillmentSchemaExtensions } from './schema-extensions';
 import { FulfillmentSubscriptionResolver } from './fulfillment-subscription.resolver';
@@ -267,7 +268,10 @@ describe('the shipment subscriptions, scoped to the subscriber', () => {
 		expect(Reflect.getMetadata(PERMISSIONS_METADATA, FulfillmentSubscriptionResolver)).toEqual([
 			FULFILLMENT_PERMISSIONS.FULFILLMENTS_VIEW
 		]);
-		expect(featureFlagsOf(Reflect.getMetadata(FEATURE_METADATA, FulfillmentSubscriptionResolver))).toEqual([FEATURE_GRAPHQL]);
+		expect(featureFlagsOf(Reflect.getMetadata(FEATURE_METADATA, FulfillmentSubscriptionResolver))).toEqual([
+			FEATURE_GRAPHQL,
+			FEATURE_FULFILLMENT
+		]);
 		const guards = (Reflect.getMetadata('__guards__', FulfillmentSubscriptionResolver) ?? []).map(
 			(guard: Function) => guard.name
 		);

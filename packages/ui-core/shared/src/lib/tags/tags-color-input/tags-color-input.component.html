@@ -6,6 +6,7 @@
   }
   <!-- `tags-select` is copied onto the body-appended panel; _overrides.scss sizes its rows -->
   <ng-select
+    [ariaLabel]="accessibleLabel() || ('MENU.TAGS' | translate)"
     id="addTags"
     class="tags-select"
     [items]="tags"
@@ -28,8 +29,7 @@
             }
           </span>
         }
-        <span class="tag-dot"></span>
-        <span class="text">{{ tag.name }}</span>
+        <span class="text tag-chip">{{ tag.name }}</span>
       </div>
     </ng-template>
     <ng-template ng-multi-label-tmp let-tags="selectedTags" let-clear="clear">

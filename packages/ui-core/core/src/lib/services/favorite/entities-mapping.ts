@@ -8,6 +8,7 @@ export const ENTITY_ICONS: Record<BaseEntityEnum, string> = {
 	[BaseEntityEnum.OrganizationProject]: 'fas fa-book',
 	[BaseEntityEnum.Task]: 'fas fa-tasks',
 	[BaseEntityEnum.Employee]: 'fas fa-user-friends',
+	[BaseEntityEnum.EmployeeAppointment]: 'fas fa-calendar-alt',
 	[BaseEntityEnum.Candidate]: 'fas fa-user-tie',
 	[BaseEntityEnum.Contact]: 'fas fa-address-book',
 	[BaseEntityEnum.OrganizationTeam]: 'fas fa-users',
@@ -27,6 +28,7 @@ export const ENTITY_ICONS: Record<BaseEntityEnum, string> = {
 	[BaseEntityEnum.ResourceLink]: 'fas fa-link',
 	[BaseEntityEnum.ScreeningTask]: 'fas fa-clipboard-check',
 	[BaseEntityEnum.TaskLinkedIssue]: 'fas fa-link',
+	[BaseEntityEnum.TimeLog]: 'fas fa-stopwatch',
 	[BaseEntityEnum.User]: 'fas fa-user',
 	[BaseEntityEnum.Tenant]: 'fas fa-building',
 	[BaseEntityEnum.OrganizationContact]: 'fas fa-address-card',
@@ -43,7 +45,10 @@ export const ENTITY_ICONS: Record<BaseEntityEnum, string> = {
 	[BaseEntityEnum.Goal]: 'fas fa-flag-checkered',
 	[BaseEntityEnum.KeyResult]: 'fas fa-chart-line',
 	[BaseEntityEnum.InboxItem]: 'fas fa-inbox',
-	[BaseEntityEnum.InboxEmail]: 'fas fa-envelope'
+	[BaseEntityEnum.InboxEmail]: 'fas fa-envelope',
+	[BaseEntityEnum.ChatConversation]: 'fas fa-comments',
+	[BaseEntityEnum.ChatMessage]: 'fas fa-comment',
+	[BaseEntityEnum.ChatWebhook]: 'fas fa-plug'
 };
 
 /** Record-specific icons, where one type holds two kinds of record (an estimate is an invoice row). */
@@ -106,6 +111,8 @@ export const ENTITY_LINKS: Record<BaseEntityEnum, FavoriteLinkBuilder> = {
 	[BaseEntityEnum.OrganizationProject]: (id) => `/pages/organization/projects/${id}/edit`,
 	[BaseEntityEnum.Task]: (id) => `/pages/tasks/view/${id}`,
 	[BaseEntityEnum.Employee]: (id) => `/pages/employees/view/${id}`,
+	// An appointment is read in the appointments of the employees.
+	[BaseEntityEnum.EmployeeAppointment]: () => `/pages/employees/appointments`,
 	[BaseEntityEnum.Candidate]: (id) => `/pages/employees/candidates/edit/${id}`,
 	// The address/contact-details row has no page; the contacts hub is where contacts are read.
 	[BaseEntityEnum.Contact]: () => `/pages/contacts`,
@@ -131,6 +138,8 @@ export const ENTITY_LINKS: Record<BaseEntityEnum, FavoriteLinkBuilder> = {
 	[BaseEntityEnum.ResourceLink]: () => `/pages/dashboard`,
 	[BaseEntityEnum.ScreeningTask]: () => `/pages/tasks/dashboard`,
 	[BaseEntityEnum.TaskLinkedIssue]: () => `/pages/tasks/dashboard`,
+	// A time log is read in the timesheets.
+	[BaseEntityEnum.TimeLog]: () => `/pages/employees/timesheets/daily`,
 	[BaseEntityEnum.User]: (id) => `/pages/users/edit/${id}`,
 	[BaseEntityEnum.Tenant]: () => `/pages/settings/general`,
 	[BaseEntityEnum.OrganizationContact]: (id) => `/pages/contacts/view/${id}`,
@@ -148,7 +157,11 @@ export const ENTITY_LINKS: Record<BaseEntityEnum, FavoriteLinkBuilder> = {
 	[BaseEntityEnum.Goal]: () => `/pages/goals`,
 	[BaseEntityEnum.KeyResult]: () => `/pages/goals`,
 	[BaseEntityEnum.InboxItem]: () => `/pages/dashboard`,
-	[BaseEntityEnum.InboxEmail]: () => `/pages/dashboard`
+	[BaseEntityEnum.InboxEmail]: () => `/pages/dashboard`,
+	// The chat pages arrive with the chat UI; until then a favourite leads home.
+	[BaseEntityEnum.ChatConversation]: () => `/pages/dashboard`,
+	[BaseEntityEnum.ChatMessage]: () => `/pages/dashboard`,
+	[BaseEntityEnum.ChatWebhook]: () => `/pages/dashboard`
 };
 
 /** `120 USD` — an amount with its currency, as a record's name when it has no other. */
@@ -208,3 +221,27 @@ export const ENTITY_TITLES: Partial<Record<BaseEntityEnum, (record: IFavoriteRec
 		return translations?.find((translation) => translation?.name)?.name;
 	}
 };
+
+const DESCRIPTION_FIELDS: Partial<Record<BaseEntityEnum, string[]>> = {
+	[BaseEntityEnum.Document]: ['summary', 'description'],
+	[BaseEntityEnum.Employee]: ['short_description', 'description'],
+	[BaseEntityEnum.OrganizationSprint]: ['goal']
+};
+
+const DESCRIPTION_MAX_LENGTH = 200;
+
+export function favoriteDescription(
+	entity: BaseEntityEnum,
+	record: IFavoriteRecord,
+	title?: string
+): string | undefined {
+	const fields = DESCRIPTION_FIELDS[entity] ?? ['description'];
+	const text = fields
+		.map((field) => textOf(record?.[field]))
+		.find((value) => !!value)
+		?.trim();
+	if (!text || text === title) {
+		return undefined;
+	}
+	return text.length > DESCRIPTION_MAX_LENGTH ? `${text.slice(0, DESCRIPTION_MAX_LENGTH - 1)}…` : text;
+}

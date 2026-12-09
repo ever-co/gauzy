@@ -9,11 +9,11 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy",
+		"url": "https://github.com/ever-co/gauzy",
 		"directory": "packages/utils"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"homepage": "https://ever.co",
 	"license": "AGPL-3.0",
@@ -28,6 +28,7 @@
 	},
 	"dependencies": {
 		"@gauzy/constants": "^0.1.0",
+		"@gauzy/contracts": "^0.1.0",
 		"generate-password": "^1.7.1",
 		"slugify": "^1.6.9",
 		"tslib": "^2.8.1"

@@ -24,6 +24,7 @@ import {
 } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
 import { toDecimalWire } from './../inventory.decimal';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { StockCountMode, StockCountStatus } from './../inventory.enums';
 import { StockCount } from './../stock-count/stock-count.entity';
@@ -44,6 +45,7 @@ import { STOCK_LEVEL_VERSION_TARGET } from './../stock-level/stock-level.types';
 @Resolver('StockCount')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 export class StockCountResolver {
 	constructor(

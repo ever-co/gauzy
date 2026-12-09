@@ -4,6 +4,7 @@ import { PermissionsEnum } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -11,10 +12,12 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { PromotionUsage } from './promotion-usage.entity';
 import { PromotionUsageService } from './promotion-usage.service';
 import { CreatePromotionUsageDTO, UpdatePromotionUsageDTO } from './dto';
 import { PromotionPermission } from '../promotion.permissions';
+import { PromotionFeatures } from '../promotion.features';
 
 /**
  * The promotion-usage resource: one row per application of a promotion.
@@ -37,9 +40,12 @@ import { PromotionPermission } from '../promotion.permissions';
  * grant rather than the read one, because a row written here is counted against the caps and the
  * budget the next basket is checked against. The class-level `PROMOTIONS_VIEW` grant is what guards
  * the read routes the base controller contributes.
+ *
+ * Every route answers `404` while `FEATURE_PROMOTION` is off for the tenant.
  */
 @ApiTags('PromotionUsage')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PromotionFeatures.PROMOTION)
 @Permissions(PromotionPermission.PROMOTIONS_VIEW as PermissionsEnum)
 @Controller('/promotion-usages')
 export class PromotionUsageController extends CrudController<PromotionUsage> {

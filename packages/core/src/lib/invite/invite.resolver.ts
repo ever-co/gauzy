@@ -56,6 +56,7 @@ export interface ICreateInvitesInput {
 	appliedDate?: Date;
 	invitationExpirationPeriod?: string;
 	fullName?: string;
+	isTeamManager?: boolean;
 	callbackUrl?: string;
 	queryParams?: Record<string, string>;
 }
@@ -133,6 +134,7 @@ const INVITE_FILTERABLE = {
 	roleId: 'ID',
 	userId: 'ID',
 	invitedByUserId: 'ID',
+	placeholderEmployeeId: 'ID',
 	tenantId: 'ID',
 	organizationId: 'ID',
 	isActive: 'BOOLEAN',
@@ -253,7 +255,6 @@ export class InviteResolver {
 	 */
 	@Query('myInvites')
 	@UseGuards(TenantPermissionGuard, PermissionGuard)
-	@Permissions(PermissionsEnum.ORG_INVITE_VIEW)
 	async myInvites(
 		@Args('filter') filter?: ConnectionFilter,
 		@Args('sort') sort?: ConnectionSortKey[],
@@ -471,7 +472,6 @@ export class InviteResolver {
 	 */
 	@Mutation('handleInvitationResponse')
 	@UseGuards(TenantPermissionGuard, PermissionGuard)
-	@Permissions(PermissionsEnum.ORG_INVITE_EDIT)
 	async handleInvitationResponse(
 		@Args('id', { type: () => ID }) id: Id,
 		@Args('action', { type: () => String }) action: string

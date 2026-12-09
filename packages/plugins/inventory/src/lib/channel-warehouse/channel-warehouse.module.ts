@@ -6,7 +6,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { RolePermissionModule } from '@gauzy/core';
+import { FeatureModule, RolePermissionModule } from '@gauzy/core';
 import { ChannelWarehouse } from './channel-warehouse.entity';
 import { ChannelWarehouseController } from './channel-warehouse.controller';
 import { ChannelWarehouseService } from './channel-warehouse.service';
@@ -16,7 +16,7 @@ import { ChannelWarehouseResolver } from '../graphql/channel-warehouse.resolver'
 
 @Module({
 	controllers: [ChannelWarehouseController],
-	imports: [TypeOrmModule.forFeature([ChannelWarehouse]), MikroOrmModule.forFeature([ChannelWarehouse]), RolePermissionModule],
+	imports: [TypeOrmModule.forFeature([ChannelWarehouse]), MikroOrmModule.forFeature([ChannelWarehouse]), RolePermissionModule, FeatureModule],
 	providers: [ChannelWarehouseService, TypeOrmChannelWarehouseRepository, MikroOrmChannelWarehouseRepository, ChannelWarehouseResolver],
 	exports: [ChannelWarehouseService]
 })

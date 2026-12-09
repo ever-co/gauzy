@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { TenantSettingService } from '@gauzy/core';
 import { ID } from '@gauzy/contracts';
-import { IPosthogConfig } from '@gauzy/common';
+import { DEFAULT_POSTHOG_HOST, IPosthogConfig } from '@gauzy/common';
 import { environment } from '@gauzy/config';
 import { PosthogModuleOptions } from './posthog.interfaces';
 
@@ -43,7 +43,7 @@ export class PosthogConfigService {
 		// Environment variable defaults using IPosthogConfig property names
 		const envDefaults: Record<string, string> = {
 			posthogKey: envConfig.posthogKey ?? '',
-			posthogHost: envConfig.posthogHost ?? 'https://app.posthog.com',
+			posthogHost: envConfig.posthogHost ?? DEFAULT_POSTHOG_HOST,
 			posthogEnabled: String(envConfig.posthogEnabled ?? false),
 			posthogFlushInterval: String(envConfig.posthogFlushInterval ?? 10000)
 		};
@@ -66,7 +66,7 @@ export class PosthogConfigService {
 
 		return {
 			apiKey,
-			apiHost: resolvedSettings['posthogHost'] || 'https://app.posthog.com',
+			apiHost: resolvedSettings['posthogHost'] || DEFAULT_POSTHOG_HOST,
 			enableErrorTracking: resolvedSettings['posthogEnableErrorTracking'] !== 'false',
 			flushInterval: parseInt(resolvedSettings['posthogFlushInterval'], 10) || 10000,
 			flushAt: parseInt(resolvedSettings['posthogFlushAt'], 10) || 20,

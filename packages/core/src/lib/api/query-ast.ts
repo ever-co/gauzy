@@ -31,6 +31,19 @@ export type FilterOperator =
 	| 'contains';
 
 /**
+ * A field the resource does not declare and a bound resolver answers.
+ *
+ * `cf.renewal` on the contacts resource is the field `renewal` of the resolver bound to the prefix
+ * `cf`, asked about that resource. See `registerDynamicQueryFields`.
+ */
+export interface DynamicQueryFieldRef {
+	readonly prefix: string;
+	readonly key: string;
+	/** The concept root word of the resource the field was resolved on. */
+	readonly resource: string;
+}
+
+/**
  * A compiled filter.
  *
  * A node is either one condition or one boolean group. The tree is deliberately small: a
@@ -46,6 +59,8 @@ export type FilterNode =
 			readonly op: FilterOperator;
 			/** The value, already coerced to the field's kind. Never a bare `null` — see `isNull`. */
 			readonly value: unknown;
+			/** Set when the path names a dynamic field: the translator hands the condition to its resolver. */
+			readonly dynamic?: DynamicQueryFieldRef;
 	  }
 	| { readonly kind: 'and'; readonly children: readonly FilterNode[]; readonly negated?: boolean }
 	| { readonly kind: 'or'; readonly children: readonly FilterNode[]; readonly negated?: boolean };
@@ -54,6 +69,8 @@ export type FilterNode =
 export interface SortKey {
 	readonly field: string;
 	readonly direction: 'ASC' | 'DESC';
+	/** Set when the field is a dynamic field: the translator hands the key to its resolver. */
+	readonly dynamic?: DynamicQueryFieldRef;
 }
 
 /**

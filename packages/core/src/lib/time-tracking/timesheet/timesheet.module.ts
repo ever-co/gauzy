@@ -13,6 +13,8 @@ import { TimeSheetService } from './timesheet.service';
 import { Timesheet } from './timesheet.entity';
 import { TypeOrmTimesheetRepository } from './repository/type-orm-timesheet.repository';
 import { MikroOrmTimesheetRepository } from './repository/mikro-orm-timesheet.repository';
+import { EventOutboxModule } from '../../event-outbox/event-outbox.module';
+import { TimesheetStatusEventsService } from './timesheet-status-events.service';
 
 @Module({
 	controllers: [TimeSheetController],
@@ -23,7 +25,10 @@ import { MikroOrmTimesheetRepository } from './repository/mikro-orm-timesheet.re
 		EmailSendModule,
 		RolePermissionModule,
 		TimeSlotModule,
-		EmployeeModule
+		EmployeeModule,
+		// The outbox and its consumer registry that `time_tracking.timesheet.status_changed` is appended through
+		// (TimesheetStatusEventsService).
+		EventOutboxModule
 	],
 	providers: [
 		TimeSheetService,
@@ -32,6 +37,7 @@ import { MikroOrmTimesheetRepository } from './repository/mikro-orm-timesheet.re
 		TimesheetResolver,
 		TypeOrmTimesheetRepository,
 		MikroOrmTimesheetRepository,
+		TimesheetStatusEventsService,
 		...CommandHandlers
 	],
 	// `CqrsModule` is re-exported, not merely imported, and that is what makes the resolver's

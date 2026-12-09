@@ -17,6 +17,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -26,10 +27,12 @@ import {
 	Versioned,
 	versionExpectationOf
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { OrderChange } from './order-change.entity';
 import { OrderChangeService } from './order-change.service';
 import { OrderService } from '../order/order.service';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import { CreateOrderChangeDTO, UpdateOrderChangeDTO } from './dto';
 
 /**
@@ -46,7 +49,8 @@ import { CreateOrderChangeDTO, UpdateOrderChangeDTO } from './dto';
  * the handler resolves the order and predicates the order's write on the stated version.
  */
 @ApiTags('OrderChange')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 @Controller('/order-changes')
 export class OrderChangeController extends CrudController<OrderChange> {

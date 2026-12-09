@@ -26,7 +26,7 @@ import {
  *
  * `REUSED_FEATURES` and `SEEDED_CATALOGUE` are exported so that invariant — "the rows written here are
  * the rows the fresh-install seed writes" — can be checked without a database. `down()` removes
- * `COMMERCE_CATALOGUE` only, for the reason above.
+ * `SHIPPED_CATALOGUE_CODES` only, for the reason above.
  */
 export const REUSED_FEATURES: IFeatureCatalogueEntry[] = DEFAULT_FEATURES.filter((feature) =>
 	REUSED_FEATURE_CODES.includes(feature.code)
@@ -43,6 +43,49 @@ export const REUSED_FEATURES: IFeatureCatalogueEntry[] = DEFAULT_FEATURES.filter
 
 /** Every code this migration writes a catalogue row for: the programme's own, then the reused pair. */
 export const SEEDED_CATALOGUE: IFeatureCatalogueEntry[] = [...COMMERCE_CATALOGUE, ...REUSED_FEATURES];
+
+/**
+ * The commerce codes of `COMMERCE_CATALOGUE` when this migration shipped, frozen: the only codes `down()` removes.
+ *
+ * `up()` still writes every code of the live catalogue, so a fresh installation gets them all. A code the catalogue
+ * gained later reaches an existing installation through its own seed migration, which owns that row and the toggles
+ * administrators set on it, so reverting this migration must leave them in place. Never add a code here.
+ */
+export const SHIPPED_CATALOGUE_CODES: readonly string[] = [
+	'FEATURE_ORDER',
+	'FEATURE_CART',
+	'FEATURE_CATALOG',
+	'FEATURE_PRICING',
+	'FEATURE_TAX',
+	'FEATURE_PROMOTION',
+	'FEATURE_INVENTORY',
+	'FEATURE_GRAPHQL',
+	'FEATURE_WAREHOUSE',
+	'FEATURE_FULFILLMENT',
+	'FEATURE_RETURNS',
+	'FEATURE_SUBSCRIPTION',
+	'FEATURE_PURCHASING',
+	'FEATURE_ENTITLEMENT',
+	'FEATURE_MARKETPLACE',
+	'FEATURE_SEARCH',
+	'FEATURE_MULTI_CURRENCY',
+	'FEATURE_MULTI_REGION',
+	'FEATURE_MULTI_WAREHOUSE',
+	'FEATURE_B2B_CREDIT',
+	'FEATURE_ORDER_APPROVALS',
+	'FEATURE_GIFT_CARDS',
+	'FEATURE_WEBHOOKS',
+	'FEATURE_EXTERNAL_SEARCH',
+	'FEATURE_SEARCH_INDEX',
+	'FEATURE_BACKORDERS',
+	'FEATURE_PRICE_TIERS',
+	'FEATURE_BULK_API',
+	'FEATURE_DATA_EXPORT',
+	'FEATURE_TAX_PROVIDER',
+	'FEATURE_SUBSCRIPTION_BILLING',
+	'FEATURE_MARKETPLACE_PAYOUTS',
+	'FEATURE_SELLER_PAYOUT_SCHEDULER'
+];
 
 /**
  * The second of the three data-only kernel migrations: the feature seed.
@@ -111,48 +154,49 @@ export class SeedCoreFeatures1791000000510 implements MigrationInterface {
 	 * Removes the toggle rows first and then the catalogue rows this migration wrote. The reused pair
 	 * is deliberately left in place: it is only ever inserted when it was absent, and a row this
 	 * migration did not create is not this migration's to remove — the same reason the reload's `down`
-	 * is a no-op.
+	 * is a no-op. A code the catalogue gained after this migration shipped is left in place too: see
+	 * `SHIPPED_CATALOGUE_CODES`.
 	 *
 	 * @param queryRunner
 	 */
 	public async down(queryRunner: QueryRunner): Promise<void> {
 		console.log(chalk.yellow(this.name + ' reverting changes!'));
 
-		const seeded = COMMERCE_CATALOGUE;
+		const seededCodes = SHIPPED_CATALOGUE_CODES;
 
 		switch (queryRunner.connection.options.type as DatabaseTypeEnum) {
 			case DatabaseTypeEnum.sqlite:
 			case DatabaseTypeEnum.betterSqlite3:
-				for (const feature of seeded) {
+				for (const code of seededCodes) {
 					await queryRunner.query(
 						`DELETE FROM "feature_organization" WHERE "featureId" IN (SELECT "id" FROM "feature" WHERE "code" = ?)`,
-						[feature.code]
+						[code]
 					);
 				}
-				for (const feature of seeded) {
-					await queryRunner.query(`DELETE FROM "feature" WHERE "code" = ?`, [feature.code]);
+				for (const code of seededCodes) {
+					await queryRunner.query(`DELETE FROM "feature" WHERE "code" = ?`, [code]);
 				}
 				break;
 			case DatabaseTypeEnum.postgres:
-				for (const feature of seeded) {
+				for (const code of seededCodes) {
 					await queryRunner.query(
 						`DELETE FROM "feature_organization" WHERE "featureId" IN (SELECT "id" FROM "feature" WHERE "code" = $1)`,
-						[feature.code]
+						[code]
 					);
 				}
-				for (const feature of seeded) {
-					await queryRunner.query(`DELETE FROM "feature" WHERE "code" = $1`, [feature.code]);
+				for (const code of seededCodes) {
+					await queryRunner.query(`DELETE FROM "feature" WHERE "code" = $1`, [code]);
 				}
 				break;
 			case DatabaseTypeEnum.mysql:
-				for (const feature of seeded) {
+				for (const code of seededCodes) {
 					await queryRunner.query(
 						`DELETE FROM \`feature_organization\` WHERE \`featureId\` IN (SELECT \`id\` FROM \`feature\` WHERE \`code\` = ?)`,
-						[feature.code]
+						[code]
 					);
 				}
-				for (const feature of seeded) {
-					await queryRunner.query(`DELETE FROM \`feature\` WHERE \`code\` = ?`, [feature.code]);
+				for (const code of seededCodes) {
+					await queryRunner.query(`DELETE FROM \`feature\` WHERE \`code\` = ?`, [code]);
 				}
 				break;
 			default:

@@ -16,7 +16,27 @@
 		}
 	</div>
 	<div class="kpi">
-		<span class="kpi-label">{{ 'DASHBOARD_PAGE.TEAMS_DASHBOARD.MEMBERS_WORKED' | translate }}</span>
+		<div class="kpi-head">
+			<span class="kpi-label">{{ 'DASHBOARD_PAGE.TEAMS_DASHBOARD.MEMBERS_WORKED' | translate }}</span>
+			<!-- Opens the people behind the figure, as "Projects worked" does its projects. -->
+			<button
+				type="button"
+				class="kpi-action"
+				aria-haspopup="dialog"
+				[attr.aria-expanded]="membersPopover.isShown"
+				[nbPopover]="membersList"
+				#membersPopover="nbPopover"
+				nbPopoverTrigger="click"
+				nbPopoverPlacement="bottom-start"
+				nbPopoverAdjustment="noop"
+				(click)="fitListPopover(membersPopover, $event.currentTarget)"
+				nbPopoverClass="gz-projects-popover"
+				[attr.aria-label]="('BUTTONS.VIEW' | translate) + ': ' + ('DASHBOARD_PAGE.TEAMS_DASHBOARD.MEMBERS_WORKED' | translate)"
+			>
+				{{ 'BUTTONS.VIEW' | translate }}
+				<nb-icon icon="chevron-down-outline" aria-hidden="true"></nb-icon>
+			</button>
+		</div>
 		<span class="kpi-value">{{ overview?.membersWorked || 0 }}</span>
 		<span class="kpi-meta">
 			{{ 'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.VIEW.ACTIVE_MEMBERS_META' | translate: { total: overview?.membersTotal || 0 } }}
@@ -33,18 +53,19 @@
 		<div class="kpi-head">
 			<span class="kpi-label">{{ 'TIMESHEET.PROJECTS_WORKED' | translate }}</span>
 			<!-- Opens the projects behind the figure — always there, empty days included. Each click fits
-			     the popover to the screen first (fitProjectsPopover): below the button, or above it when
+			     the popover to the screen first (fitListPopover): below the button, or above it when
 			     there is more room there, with the list capped to that room. -->
 			<button
 				type="button"
 				class="kpi-action"
+				aria-haspopup="dialog"
+				[attr.aria-expanded]="projectsPopover.isShown"
 				[nbPopover]="projectsList"
 				#projectsPopover="nbPopover"
-				[nbPopoverContext]="{ projects: projects, maxHeight: 352, maxWidth: 320 }"
 				nbPopoverTrigger="click"
 				nbPopoverPlacement="bottom-start"
 				nbPopoverAdjustment="noop"
-				(click)="fitProjectsPopover(projectsPopover, $event.currentTarget, projects)"
+				(click)="fitListPopover(projectsPopover, $event.currentTarget)"
 				nbPopoverClass="gz-projects-popover"
 				[attr.aria-label]="('BUTTONS.VIEW' | translate) + ': ' + ('TIMESHEET.PROJECTS_WORKED' | translate)"
 			>
@@ -195,9 +216,11 @@
 					@for (row of topMembers; track row.id) {
 					<tr>
 						<td class="cell-main">
+							@if (row.person.canViewDetails) {
 							<a
 								class="cell-title member-link"
-								[routerLink]="['/pages/employees/view', row.employeeId]"
+								[routerLink]="row.person.canViewProfile ? ['/pages/employees/view', row.employeeId] : null"
+								[attr.tabindex]="row.person.canViewProfile ? null : 0"
 								#cardPopover="nbPopover"
 								[nbPopover]="personCard"
 								[nbPopoverContext]="{ person: row.person, cardId: cardIdPrefix + '-' + $index }"
@@ -212,6 +235,9 @@
 							>
 								{{ row.name }}
 							</a>
+							} @else {
+							<span class="cell-title">{{ row.name }}</span>
+							}
 							<span class="cell-meta">{{ row.meta }}</span>
 							<span class="bar-track" aria-hidden="true"><span class="bar" [style.width.%]="row.width"></span></span>
 						</td>
@@ -225,12 +251,21 @@
 	</section>
 </div>
 
+<!-- The people behind the "Active members" tile, opened from its View button. -->
+<ng-template #membersList let-size>
+	<gauzy-team-members-list
+		[members]="members"
+		[maxHeight]="size.maxHeight"
+		[maxWidth]="size.maxWidth"
+	></gauzy-team-members-list>
+</ng-template>
+
 <!-- The projects behind a "Projects worked" tile, opened from its View button. -->
-<ng-template #projectsList let-list>
+<ng-template #projectsList let-size>
 	<gauzy-team-projects-list
-		[projects]="list.projects"
-		[maxHeight]="list.maxHeight"
-		[maxWidth]="list.maxWidth"
+		[projects]="projects"
+		[maxHeight]="size.maxHeight"
+		[maxWidth]="size.maxWidth"
 	></gauzy-team-projects-list>
 </ng-template>
 

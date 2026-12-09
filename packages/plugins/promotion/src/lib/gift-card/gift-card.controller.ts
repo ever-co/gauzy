@@ -17,6 +17,7 @@ import { ID, PermissionsEnum } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -24,11 +25,13 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { GiftCard } from './gift-card.entity';
 import { GiftCardService } from './gift-card.service';
-import { CreateGiftCardDTO, UpdateGiftCardDTO } from './dto';
+import { CreateGiftCardDTO, GiftCardBalanceDTO, UpdateGiftCardDTO } from './dto';
 import { GiftCardStatus, IGiftCard } from '../promotion.types';
 import { PromotionPermission } from '../promotion.permissions';
+import { PromotionFeatures } from '../promotion.features';
 import { CouponService, DEFAULT_COUPON_FORMAT } from '../coupon/coupon.service';
 
 /**
@@ -41,13 +44,17 @@ import { CouponService, DEFAULT_COUPON_FORMAT } from '../coupon/coupon.service';
  * correction in either direction that has to carry its reason, and a cancellation keeps the ledger
  * while taking the card out of circulation.
  *
- * `balance` is the one route that takes a code rather than an identifier. It exists for the caller
+ * `balance` is the one route that takes a code rather than an identifier: from the query on `GET`, or
+ * from the body on `POST`, which keeps the code and the pin out of the URL. It exists for the caller
  * who holds a card and not its id — a customer, or an agent on the phone — and it is answered from
  * the ledger, so the figure it reports is the one the card would actually spend. The optional `pin`
  * is the second factor a card may carry; it is compared where it is stored, never read back here.
+ *
+ * Every route answers `404` while `FEATURE_GIFT_CARDS` is off for the tenant.
  */
 @ApiTags('GiftCard')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PromotionFeatures.GIFT_CARDS)
 @Permissions(PromotionPermission.GIFT_CARDS_VIEW as PermissionsEnum)
 @Controller('/gift-cards')
 export class GiftCardController extends CrudController<GiftCard> {
@@ -105,6 +112,30 @@ export class GiftCardController extends CrudController<GiftCard> {
 		@Query() query: { code: string; pin?: string }
 	): Promise<{ balance: string; currency: string; status: GiftCardStatus }> {
 		return this.giftCardService.balanceByCode(query?.code, query?.pin);
+	}
+
+	/**
+	 * Reads the balance of a card from its code, the code and the PIN sent in the body.
+	 *
+	 * The same lookup as `GET /gift-cards/balance`, under the same guards, grant and feature flag. A query string is
+	 * kept by access logs, proxies and browser history, so a caller holding a redeemable code and its second factor
+	 * sends them here; the GET stays for the callers that use it.
+	 *
+	 * @param body The code presented, and the pin when the card carries one.
+	 * @returns The balance, the currency and the status of the card.
+	 */
+	@ApiOperation({ summary: 'Read a gift card balance by code, sent in the request body' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Balance retrieved' })
+	@ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'No code, or a missing or wrong PIN' })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'No card carries that code' })
+	@Permissions(PromotionPermission.GIFT_CARDS_VIEW as PermissionsEnum)
+	@Post('balance')
+	@HttpCode(HttpStatus.OK)
+	@UseValidationPipe({ transform: true, whitelist: true })
+	async balanceFromBody(
+		@Body() body: GiftCardBalanceDTO
+	): Promise<{ balance: string; currency: string; status: GiftCardStatus }> {
+		return this.giftCardService.balanceByCode(body.code, body.pin);
 	}
 
 	/**

@@ -47,6 +47,7 @@ import {
 	inCallerOrganization,
 	retirementResult
 } from '../write-rules';
+import { calculationBasisOf } from './calculation-basis';
 import { TaxRate } from './tax-rate.entity';
 import { MikroOrmTaxRateRepository } from './repository/mikro-orm-tax-rate.repository';
 import { TypeOrmTaxRateRepository } from './repository/type-orm-tax-rate.repository';
@@ -185,7 +186,14 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 			endsAt: this.toDate(entity.endsAt)
 		});
 
-		return await super.create({ ...entity, taxCategoryId, organizationId } as DeepPartial<TaxRate>);
+		// The basis follows the two columns that state it today, by the rule the migration backfilled with. No route
+		// accepts a basis of its own yet (FR-9), so a basis an in-process caller states does not outrank them.
+		return await super.create({
+			...entity,
+			taxCategoryId,
+			organizationId,
+			calculationBasis: calculationBasisOf(entity.amountType, entity.isCompound)
+		} as DeepPartial<TaxRate>);
 	}
 
 	/**
@@ -256,7 +264,20 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 			});
 		}
 
-		await super.update(id, entity as DeepPartial<TaxRate>);
+		// A write to either column that states the basis restates it from both as they stand after the write; a write
+		// to neither leaves it as stored.
+		const writesBasisColumns = entity.amountType !== undefined || entity.isCompound !== undefined;
+		const changes = writesBasisColumns
+			? {
+					...entity,
+					calculationBasis: calculationBasisOf(
+						entity.amountType !== undefined ? entity.amountType : rate.amountType,
+						compoundAfterWrite
+					)
+				}
+			: entity;
+
+		await super.update(id, changes as DeepPartial<TaxRate>);
 
 		// The row is read back rather than returned from the update, because the two ORMs answer an
 		// update differently and the caller of an update wants the record, not the driver's result.

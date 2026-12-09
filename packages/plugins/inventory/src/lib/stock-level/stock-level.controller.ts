@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } f
 import { ApiTags, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
 import {
+	FeatureFlagGuard,
 	Idempotent,
 	Permissions,
 	PermissionGuard,
@@ -10,6 +11,8 @@ import {
 	UseValidationPipe,
 	Versioned
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { InventoryErrorCode, inventoryError } from './../inventory.errors';
 import { StockLevelService } from './stock-level.service';
@@ -69,7 +72,8 @@ function stockLevelPage(take: unknown, skip: unknown): { take: number; skip: num
  * a third number in step with the two it is computed from.
  */
 @ApiTags('StockLevel')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 @Controller('/stock-levels')
 export class StockLevelController {

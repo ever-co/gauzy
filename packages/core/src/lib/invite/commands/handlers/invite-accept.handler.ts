@@ -1,7 +1,9 @@
 import { CommandBus, CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
-import { IInvite, IUser, RolesEnum } from '@gauzy/contracts';
+import { Raw } from 'typeorm';
+import { ID, IEmployee, IInvite, IUser, RolesEnum } from '@gauzy/contracts';
 import { AuthService } from './../../../auth/auth.service';
+import { TwoFactorRequiredException, twoFactorRequiredFor } from './../../../auth/two-factor/two-factor-challenge';
 import { UserService } from './../../../user/user.service';
 import { EmployeeService } from './../../../employee/employee.service';
 import { InviteService } from './../../invite.service';
@@ -11,6 +13,16 @@ import { InviteAcceptUserCommand } from '../invite.accept-user.command';
 import { InviteAcceptCommand } from '../invite-accept.command';
 import { User } from './../../../core/entities/internal';
 import { TypeOrmUserRepository } from './../../../user/repository/type-orm-user.repository';
+import { RequestContext } from './../../../core/context';
+import { ExistingAccountSignInRequiredException } from '../../existing-account-sign-in-required';
+import { EndedEmployeeException } from '../../invited-employee';
+
+/** Whether an account may still sign in: neither deactivated nor archived. */
+function canSignIn(account: IUser): boolean {
+	const deactivated = account.isActive === false;
+	const archived = account.isArchived === true;
+	return !deactivated && !archived;
+}
 
 @CommandHandler(InviteAcceptCommand)
 export class InviteAcceptHandler implements ICommandHandler<InviteAcceptCommand> {
@@ -79,7 +91,7 @@ export class InviteAcceptHandler implements ICommandHandler<InviteAcceptCommand>
 
 			// Assign role to user
 			const { id: inviteId } = invite;
-			const { role, tenant, tenantId } = await this.inviteService.findOneByIdString(inviteId, {
+			const { role, tenant, tenantId, organizationId } = await this.inviteService.findOneByIdString(inviteId, {
 				relations: { role: true, tenant: true }
 			});
 			// Pin BOTH the relation and its foreign key to the role stored on the invite. The request
@@ -100,31 +112,97 @@ export class InviteAcceptHandler implements ICommandHandler<InviteAcceptCommand>
 			}
 			input['inviteId'] = inviteId;
 
+			await this.requireSessionOfExistingAccount(invite.email, tenantId);
+
 			// Invite accept for employee, candidate & user
 			let user: IUser;
 			switch (role.name) {
 				case RolesEnum.EMPLOYEE:
 					user = await this.commandBus.execute(new InviteAcceptEmployeeCommand(input, languageCode));
-					return await this._authorizeUser(user);
+					return await this._authorizeUser(user, { organizationId, tenantId });
 				case RolesEnum.CANDIDATE:
 					user = await this.commandBus.execute(new InviteAcceptCandidateCommand(input, languageCode));
-					return await this._authorizeUser(user);
+					return await this._authorizeUser(user, { organizationId, tenantId });
 				default:
 					user = await this.commandBus.execute(new InviteAcceptUserCommand(input, languageCode));
-					return await this._authorizeUser(user);
+					return await this._authorizeUser(user, { organizationId, tenantId });
 			}
 		} catch (error) {
+			// The account asks for its two-factor code: the 403 carries the challenge, untouched.
+			if (error instanceof TwoFactorRequiredException) {
+				throw error;
+			}
+			// The address already has an account: the 409 tells the person to sign in to it, untouched.
+			if (error instanceof ExistingAccountSignInRequiredException) {
+				throw error;
+			}
+			// The invitee's employee in the organization has ended: the 409 says an administrator restores it first.
+			if (error instanceof EndedEmployeeException) {
+				throw error;
+			}
 			throw new BadRequestException(error);
 		}
 	}
 
 	/**
+	 * Refuses the acceptance when the invited address already has an account that can sign in and the request is not
+	 * that account's own session. The token and the code of an invitation are known to whoever sent it, so alone they
+	 * never open an existing account: its owner signs in and accepts from there (`PUT /invite/:id/ACCEPTED`). A new
+	 * address registers as before. Nothing is written and the invitation stays open.
+	 *
+	 * @param email The invited address.
+	 * @param tenantId The invitation's tenant.
+	 */
+	private async requireSessionOfExistingAccount(email: string, tenantId: ID): Promise<void> {
+		const invitedEmail = email.toLowerCase();
+		const accounts = await this.typeOrmUserRepository.find({
+			where: { tenantId, email: Raw((column) => `LOWER(${column}) = :email`, { email: invitedEmail }) }
+		});
+		const signInAccounts = accounts.filter(canSignIn);
+		if (signInAccounts.length === 0) {
+			return;
+		}
+
+		const sessionUserId = RequestContext.currentUserId();
+		const isOwnSession = signInAccounts.some((account) => account.id === sessionUserId);
+		if (!isOwnSession) {
+			throw new ExistingAccountSignInRequiredException();
+		}
+	}
+
+	/**
+	 * The account's active employee in the invitation's organization and tenant, or null (also when the invitation names
+	 * neither). Read straight from the repository, so a signed-in caller's own tenant does not replace the invitation's.
+	 *
+	 * @param userId The account that accepted.
+	 * @param invited The invitation's organization and tenant.
+	 */
+	private async findInvitedEmployee(
+		userId: ID,
+		invited: { organizationId?: ID; tenantId?: ID }
+	): Promise<IEmployee | null> {
+		if (!invited.organizationId || !invited.tenantId) {
+			return null;
+		}
+		return await this.employeeService.typeOrmEmployeeRepository.findOne({
+			where: {
+				userId,
+				organizationId: invited.organizationId,
+				tenantId: invited.tenantId,
+				isActive: true,
+				isArchived: false
+			}
+		});
+	}
+
+	/**
 	 * After accept invite authorize user
 	 *
-	 * @param user
+	 * @param user The account that accepted.
+	 * @param invited The invitation's organization and tenant: the employee answered with the session is the one there.
 	 * @returns
 	 */
-	private async _authorizeUser(user: IUser): Promise<Object> {
+	private async _authorizeUser(user: IUser, invited: { organizationId?: ID; tenantId?: ID }): Promise<Object> {
 		try {
 			const { id, email } = user;
 			await this.typeOrmUserRepository.findOneOrFail({
@@ -145,18 +223,39 @@ export class InviteAcceptHandler implements ICommandHandler<InviteAcceptCommand>
 				throw new UnauthorizedException();
 			}
 
-			// Retrieve the employee details associated with the user.
-			const employee = await this.employeeService.findOneByUserId(user.id);
+			// The account's employee in the INVITATION's organization (a team or Employee invitation gives it one there).
+			// Unscoped, the lookup answered whichever employee the account has in any organization, so someone already
+			// employed elsewhere got that other employee back. Read from the repository with the invitation's tenant: the
+			// tenant-aware service would put a signed-in caller's own tenant in its place (as AuthService.getJwtAccessToken
+			// and switchWorkspace also read it).
+			const invitedEmployee = await this.findInvitedEmployee(user.id, invited);
+			// Without one there (an invitation that grants no employee), the answer stays as it was: the account's employee
+			// as the session finds it, which is the one the tokens below name.
+			const employee = invitedEmployee ?? (await this.employeeService.findOneByUserId(user.id));
+			// The tokens name the invitation's organization whenever the answer does, so the session and the employee it
+			// carries agree.
+			const sessionOrganizationId = invitedEmployee ? invited.organizationId : undefined;
 
 			// Check if the employee is active and not archived. If not, throw an error.
 			if (employee && (!employee.isActive || employee.isArchived)) {
 				throw new UnauthorizedException();
 			}
 
+			// An existing account with two-factor authentication on gets no session from the invitation alone: the answer is
+			// the challenge every other sign-in answers, completed at POST /auth/two-factor/verify (ever-co/ever-gauzy#11916).
+			if (await this.authService.asksForTwoFactorCode(user.id)) {
+				throw twoFactorRequiredFor({
+					userId: user.id,
+					email: user.email,
+					tenantId: user.tenantId ?? null,
+					lastOrganizationId: employee?.organizationId
+				});
+			}
+
 			// Generate both access and refresh tokens concurrently for efficiency.
 			const [access_token, refresh_token] = await Promise.all([
-				this.authService.getJwtAccessToken(user),
-				this.authService.getJwtRefreshToken(user)
+				this.authService.getJwtAccessToken(user, sessionOrganizationId),
+				this.authService.getJwtRefreshToken(user, sessionOrganizationId)
 			]);
 
 			// Store the current refresh token with the user for later validation.
@@ -172,6 +271,10 @@ export class InviteAcceptHandler implements ICommandHandler<InviteAcceptCommand>
 				refresh_token: refresh_token
 			};
 		} catch (error) {
+			// The account asks for its two-factor code: the 403 carries the challenge, untouched.
+			if (error instanceof TwoFactorRequiredException) {
+				throw error;
+			}
 			throw new BadRequestException(error);
 		}
 	}

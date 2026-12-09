@@ -111,6 +111,22 @@
 		}
 		<dd class="record-value" [class]="row.field.tone ? 'tone-text-' + row.field.tone : ''">
 			<ng-container *ngTemplateOutlet="recordValue; context: { $implicit: row }"></ng-container>
+			@if (row.field.copyable && !row.isEmpty) {
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="basic"
+					type="button"
+					class="record-copy"
+					[nbTooltip]="'BUTTONS.COPY' | translate"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="'BUTTONS.COPY' | translate"
+					(click)="copy(row.value)"
+				>
+					<nb-icon icon="copy-outline"></nb-icon>
+				</button>
+			}
 		</dd>
 	</div>
 </ng-template>
@@ -121,7 +137,15 @@
 	} @else {
 		@switch (row.type) {
 			@case ('tags') {
-				<ga-only-tags [rowData]="row.tagsHost"></ga-only-tags>
+				@if (row.tagChips) {
+					<span class="record-tags-tinted">
+						@for (tag of row.tagChips; track $index) {
+							<nb-badge class="record-tag-tinted" [style.--tag-color]="tag.color" [text]="tag.name"></nb-badge>
+						}
+					</span>
+				} @else {
+					<ga-only-tags [rowData]="row.tagsHost"></ga-only-tags>
+				}
 			}
 			@case ('people') {
 				<ul class="record-people">
@@ -219,9 +243,13 @@
 				<a class="record-link" [href]="'tel:' + row.value">{{ row.value }}</a>
 			}
 			@case ('link') {
-				<a class="record-link" [href]="row.field.href || row.value" target="_blank" rel="noopener noreferrer">{{
-					row.value
-				}}</a>
+				@if (row.field.route) {
+					<a class="record-link" [routerLink]="row.field.route">{{ row.value }}</a>
+				} @else {
+					<a class="record-link" [href]="row.field.href || row.value" target="_blank" rel="noopener noreferrer">{{
+						row.value
+					}}</a>
+				}
 			}
 			@case ('html') {
 				<div class="record-rich" [innerHTML]="row.value"></div>

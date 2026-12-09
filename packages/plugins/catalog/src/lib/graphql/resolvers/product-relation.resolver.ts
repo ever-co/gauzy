@@ -3,6 +3,7 @@ import { UseGuards } from '@nestjs/common';
 import { ID } from '@gauzy/contracts';
 import { connectionFromOffsetPage, FEATURE_GRAPHQL, IConnectionPageSelection, resolveConnectionWindow, FeatureFlagGuard, GraphqlConnection, PermissionGuard, Permissions, TenantPermissionGuard } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../../catalog.permissions';
 import { ProductRelationType } from '../../catalog.types';
 import { ProductRelation } from '../../product-relation/product-relation.entity';
@@ -27,6 +28,7 @@ import { ProductRelationService } from '../../product-relation/product-relation.
 @Resolver('ProductRelation')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(CatalogFeatures.CATALOG)
 export class ProductRelationResolver {
 	constructor(private readonly productRelationService: ProductRelationService) {}
 

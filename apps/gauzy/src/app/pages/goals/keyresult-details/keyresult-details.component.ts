@@ -29,7 +29,8 @@ import {
 } from '@gauzy/contracts';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { TranslateService } from '@ngx-translate/core';
-import { AddTaskDialogComponent, AlertModalComponent } from '@gauzy/ui-core/shared';
+import { AddTaskDialogComponent } from '@gauzy/ui-core/shared';
+import { GoalDeleteConfirmComponent } from '../delete-confirm/delete-confirm.component';
 import { KeyResultUpdateComponent } from '../keyresult-update/keyresult-update.component';
 import { KeyResultProgressChartComponent } from '../keyresult-progress-chart/keyresult-progress-chart.component';
 
@@ -47,6 +48,11 @@ export class KeyResultDetailsComponent extends TranslationBaseComponent implemen
 	keyResultDeadlineEnum = KeyResultDeadlineEnum;
 	keyResultTypeEnum = KeyResultTypeEnum;
 	isUpdatable = true;
+	/**
+	 * Shows the key result without its write actions — a progress update and Delete: set where it may only be read,
+	 * such as on an archived project's page.
+	 */
+	readOnly = false;
 	startDate: Date;
 	today = new Date();
 	loading = true;
@@ -186,6 +192,9 @@ export class KeyResultDetailsComponent extends TranslationBaseComponent implemen
 	 * needs `GOALS_EDIT` and refused an employee reporting their own key result.
 	 */
 	async keyResultUpdate() {
+		if (this.readOnly) {
+			return;
+		}
 		if (this.keyResult.type === KeyResultTypeEnum.TASK) {
 			const taskDialog = this.dialogService.open(AddTaskDialogComponent, {
 				context: {
@@ -252,15 +261,17 @@ export class KeyResultDetailsComponent extends TranslationBaseComponent implemen
 	}
 
 	async deleteKeyResult() {
-		const dialog = this.dialogService.open(AlertModalComponent, {
+		if (this.readOnly) {
+			return;
+		}
+		const dialog = this.dialogService.open(GoalDeleteConfirmComponent, {
 			context: {
 				data: {
 					title: this.getTranslation('GOALS_PAGE.DELETE_KEY_RESULT'),
-					message: this.getTranslation('GOALS_PAGE.ARE_YOU_SURE'),
-					status: 'danger'
+					message: this.getTranslation('GOALS_PAGE.ARE_YOU_SURE')
 				}
 			},
-			closeOnBackdropClick: false
+			closeOnBackdropClick: true
 		});
 		const response = await firstValueFrom(dialog.onClose);
 		if (!!response) {

@@ -4,7 +4,8 @@
  * left out, a generated secret shown once), the organization / tenant scoping, the one default outbound account
  * per scope, and the transport resolver's order (named account → organization default → tenant default → none).
  *
- * `@gauzy/core` is doubled at the module boundary (its barrel boots the whole application), as the inbox suite does.
+ * `@gauzy/core` is doubled at the module boundary (its barrel boots the whole application), as the inbox suite does;
+ * its secret box is the real one.
  */
 const mockCaller: {
 	tenantId: string | null;
@@ -20,6 +21,7 @@ jest.mock('@gauzy/core', () => {
 	class BaseEntity {}
 	class UserOrganization {}
 	return {
+		...jest.requireActual('../../../../../../core/src/lib/core/util/secret-box'),
 		MultiORMColumn: decorator,
 		MultiORMEntity: decorator,
 		ExportRedacted: decorator,

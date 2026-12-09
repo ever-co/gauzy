@@ -18,6 +18,7 @@ import {
 	AbstractValidationPipe,
 	BaseQueryDTO,
 	CrudController,
+	FeatureFlagGuard,
 	Idempotent,
 	Permissions,
 	PermissionGuard,
@@ -26,8 +27,10 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { ShippingOption } from './shipping-option.entity';
 import { IShippingEligibilityContext, ShippingOptionService } from './shipping-option.service';
+import { FEATURE_FULFILLMENT } from '../fulfillment.features';
 import { FULFILLMENT_PERMISSIONS } from '../fulfillment.permissions';
 import { CreateShippingOptionDTO, UpdateShippingOptionDTO } from './dto';
 
@@ -44,7 +47,8 @@ import { CreateShippingOptionDTO, UpdateShippingOptionDTO } from './dto';
  * reads expressed as POSTs, and a key on a read cannot duplicate anything.
  */
 @ApiTags('ShippingOption')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_FULFILLMENT)
 @Permissions(FULFILLMENT_PERMISSIONS.SHIPPING_OPTIONS_VIEW)
 @Controller('/shipping-options')
 export class ShippingOptionController extends CrudController<ShippingOption> {

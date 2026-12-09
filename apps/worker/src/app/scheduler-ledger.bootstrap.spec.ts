@@ -17,7 +17,10 @@ jest.mock('uuid', () => {
  * and is the one Jest cannot parse; mocking the package keeps the suite about the mapping it is testing
  * rather than about the kernel's module graph.
  */
-jest.mock('@gauzy/core', () => ({ JobExecutionService: class JobExecutionService {} }));
+jest.mock('@gauzy/core', () => ({
+	JobExecutionService: class JobExecutionService {},
+	runInMikroOrmContext: jest.requireActual('@gauzy/core/src/lib/core/context/mikro-orm-context').runInMikroOrmContext
+}));
 
 import { ConflictException } from '@nestjs/common';
 import { JobExecutionStatus, JobTrigger } from '@gauzy/contracts';
@@ -196,5 +199,45 @@ describe('SchedulerLedgerBootstrap', () => {
 			attemptCount: 3,
 			reason: 'lock:scheduler:docs-reconcile-schedule held by another replica'
 		});
+	});
+
+	it('records a tick an operator paused as paused, not as an overlap', async () => {
+		const { recorder, ledger } = attach();
+
+		await recorder.recordSkippedOverlap({
+			jobId: 'invoice-reminders',
+			jobName: 'invoice-reminders',
+			trigger: 'SCHEDULED',
+			attemptCount: 1,
+			reason: 'paused',
+			observedAt: new Date(),
+			cause: 'PAUSED'
+		});
+
+		expect(ledger.recordSkippedOverlap).toHaveBeenCalledWith({
+			jobId: 'invoice-reminders',
+			jobName: 'invoice-reminders',
+			trigger: JobTrigger.SCHEDULED,
+			attemptCount: 1,
+			reason: 'paused',
+			status: JobExecutionStatus.SKIPPED_PAUSED
+		});
+	});
+
+	it('records an overlap the runner names as such exactly as one it does not name', async () => {
+		const { recorder, ledger } = attach();
+
+		await recorder.recordSkippedOverlap({
+			jobId: 'j',
+			jobName: 'j',
+			trigger: 'SCHEDULED',
+			attemptCount: 1,
+			reason: 'the previous run of this job is still in progress in this process',
+			observedAt: new Date(),
+			cause: 'OVERLAP'
+		});
+
+		const [skip] = ledger.recordSkippedOverlap.mock.calls.at(-1) as [Record<string, unknown>];
+		expect('status' in skip).toBe(false);
 	});
 });

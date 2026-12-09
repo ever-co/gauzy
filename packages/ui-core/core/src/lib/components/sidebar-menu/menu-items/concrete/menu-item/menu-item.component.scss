@@ -53,11 +53,11 @@ $menu-row-color: var(--gauzy-text-color-2, var(--text-hint-color));
 $menu-row-weight: 400;
 $menu-row-active-weight: 500;
 
-// 14px for every label in the nav — deliberately NOT `menu-text-font-size`
-// (0.8125rem / 13px), which is the app's shared CONTROL text size and is also
-// what overlay menus, ng-select rows and the settings menu resolve. The sidebar
-// runs on its own step; the shared token stays where it is.
-$menu-row-font-size: 0.875rem;
+// 13px for every label in the nav. The same value as `menu-text-font-size`,
+// but a literal on purpose: that token is the app's shared CONTROL text size
+// (overlay menus, ng-select rows, the settings menu), and the sidebar keeps its
+// own step so a change to one never moves the other.
+$menu-row-font-size: 0.8125rem;
 
 // Row padding, one step tighter than the shared `menu-item-padding`
 // (0.5rem 0.75rem). The bigger label would otherwise push a row from 36px to
@@ -82,6 +82,35 @@ $menu-row-inline-padding: 0.625rem;
 // Child rows sit one step in from the parent row's icon column:
 // 0.625rem (row padding) + 0.625rem (step).
 $menu-child-indent: 1.25rem;
+
+// Where the open sub-list's guide line runs: the centre of a header's icon
+// column, 0.625rem (row padding) + 0.5rem (half the 1rem column).
+// KEEP IN SYNC with `$guide-x` in children-menu-item.component.scss.
+$menu-guide-x: 1.125rem;
+
+// The arrival flash of a row (see `.nav-flash` below): the gradient travels
+// across, and the layer comes in quickly, holds, then fades away.
+@keyframes nav-flash-sweep {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes nav-flash-fade {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 
 :host {
   position: relative;
@@ -153,6 +182,67 @@ $menu-child-indent: 1.25rem;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
+    }
+
+    // Live mark (`data.badge`, e.g. unread messages): a small solid pill at the
+    // trailing edge. It never shrinks or truncates; the label gives way instead.
+    > span.nav-badge {
+      flex: 0 0 auto;
+      min-width: 1rem;
+      padding: 0 0.3125rem;
+      overflow: visible;
+      border-radius: 0.5rem;
+      background-color: var(--color-danger-default);
+      color: var(--text-control-color);
+      font-size: 0.625rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1rem;
+      text-align: center;
+    }
+
+    // The same mark in the icon rail, where there is no room for the figure: a
+    // dot on the glyph's top trailing corner. Absolute, so it takes no part in
+    // centring the glyph.
+    > span.nav-badge-dot {
+      position: absolute;
+      top: 0.375rem;
+      inset-inline-start: calc(50% + 0.25rem);
+      width: 0.4375rem;
+      height: 0.4375rem;
+      overflow: visible;
+      border-radius: 50%;
+      background-color: var(--color-danger-default);
+      pointer-events: none;
+    }
+
+    // Something new arrived behind the row (its badge's `flash` rose): a soft
+    // gradient sweeps across it and back for 10s and fades out. It sits on a layer under
+    // the icon and label, so they stay as they are; the hover and active tints
+    // show through it. KEEP the 10s in sync with FLASH_MS in the component.
+    &.nav-flash {
+      position: relative;
+      isolation: isolate;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background-image: linear-gradient(
+          100deg,
+          color-mix(in srgb, var(--color-primary-default) 24%, transparent),
+          color-mix(in srgb, var(--color-info-default) 24%, transparent),
+          color-mix(in srgb, var(--color-danger-default) 16%, transparent),
+          color-mix(in srgb, var(--color-primary-default) 24%, transparent)
+        );
+        background-size: 300% 100%;
+        pointer-events: none;
+        animation:
+          nav-flash-sweep 5s linear 2 alternate both,
+          nav-flash-fade 10s ease-in-out both;
+      }
     }
 
     // Collapsed and expanded headers look identical — the radius must not be
@@ -240,6 +330,43 @@ $menu-child-indent: 1.25rem;
     }
   }
 
+  // ── Open section ──────────────────────────────────────────────────────────
+  // An expanded section's header carries the hover tint and the label's full
+  // colour, so the header and its sub-list read as one group. The current page
+  // inside it still has the stronger active tint (see .sub-item.selected), and
+  // this rule outranks the transparent one above. Not in the icon rail, where
+  // a section is a lone glyph.
+  nb-accordion:not(.closed) nb-accordion-item.expanded:has(nb-accordion-item-body) > nb-accordion-item-header {
+    background-color: $menu-row-hover-background;
+    // The CSS variable of the colour the hovered and selected rows use, so an
+    // open header matches them; `gauzy-text-color-1` is a different shade.
+    color: var(--text-basic-color);
+    font-weight: $menu-row-active-weight;
+
+    > i {
+      opacity: 1;
+    }
+  }
+
+  // ── Guide line ────────────────────────────────────────────────────────────
+  // A hairline down the open sub-list, under the centre of the header's icon,
+  // that the sub-rows hang off. The current page marks its stretch of it (see
+  // children-menu-item.component.scss).
+  nb-accordion-item-body:not(.item-collapsed) ::ng-deep .item-body {
+    position: relative;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset-inline-start: calc(#{$menu-guide-x} - 0.5px);
+      top: 0.125rem;
+      bottom: 0.25rem;
+      width: 1px;
+      background-color: var(--gauzy-border-default-color, var(--border-basic-color-3));
+      pointer-events: none;
+    }
+  }
+
   // ── Sub-list ──────────────────────────────────────────────────────────────
   nb-accordion-item-body {
     background-color: transparent;
@@ -265,6 +392,8 @@ $menu-child-indent: 1.25rem;
   // with the tint centred under the glyph instead of a full-bleed band.
   nb-accordion.closed {
     nb-accordion-item-header {
+      // The anchor of the badge dot.
+      position: relative;
       justify-content: center;
       // The glyph is the only thing in the row, so the inline padding is the
       // chevron gutter's as well — it all goes back to centring the icon.
@@ -479,4 +608,12 @@ $menu-child-indent: 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
+}
+
+// Without motion, the arrival flash's colours hold still and only fade in and
+// out. Last in the file so it wins over the `.nav-flash` rule of equal weight.
+@media (prefers-reduced-motion: reduce) {
+  :host nb-accordion-item-header.nav-flash::before {
+    animation: nav-flash-fade 10s ease-in-out both;
+  }
 }

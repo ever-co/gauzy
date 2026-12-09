@@ -1,6 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsBoolean, IsDate, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
 import { ID } from '@gauzy/contracts';
+import { toRequestDate } from '../../request-date.transform';
 
 /**
  * Resolve the regime that applies to a document request DTO validation.
@@ -46,6 +48,7 @@ export class ResolveTaxRegimeDTO {
 
 	@ApiPropertyOptional({ type: () => Date })
 	@IsOptional()
+	@Transform(toRequestDate)
 	@IsDate()
 	readonly at: Date;
 }

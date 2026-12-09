@@ -8,9 +8,9 @@
       </h4>
     </div>
   </nb-card-header>
-  <nb-card-body class="p-0">
+  <nb-card-body class="p-0 settings-tabs">
     @if (selectedTab != 'general') {
-      <div class="gauzy-button-container">
+      <div class="gauzy-button-container" gaActionsFit>
         <ngx-gauzy-button-action
           [buttonTemplateVisible]="visibleButton"
           [isDisable]="!selectedItem && disableButton"
@@ -22,6 +22,7 @@
     }
     <nb-tabset (changeTab)="tabChange($event)">
       <nb-tab
+        class="general-tab"
         tabId="general"
         tabTitle="{{ 'GOALS_PAGE.SETTINGS.GENERAL' | translate }}"
         >
@@ -36,97 +37,101 @@
                   <h6 class="settings-title">
                     {{ 'GOALS_PAGE.SETTINGS.MAX_ENTITIES' | translate }}
                   </h6>
-                  <div class="settings-row">
-                    <label class="settings-label" for="max-goals">
-                      {{ 'GOALS_PAGE.FORM.LABELS.OBJECTIVE' | translate }}
-                    </label>
-                    <div class="settings-control">
-                      <input
-                        nbInput
-                        fieldSize="small"
-                        id="max-goals"
-                        min="5"
-                        formControlName="maxObjectives"
-                        type="number"
-                        />
+                  <div class="settings-rows">
+                    <div class="settings-row">
+                      <label class="settings-label" for="max-goals">
+                        {{ 'GOALS_PAGE.FORM.LABELS.OBJECTIVE' | translate }}
+                      </label>
+                      <div class="settings-control">
+                        <input
+                          nbInput
+                          fieldSize="small"
+                          id="max-goals"
+                          min="5"
+                          formControlName="maxObjectives"
+                          type="number"
+                          />
+                      </div>
                     </div>
-                  </div>
-                  <div class="settings-row">
-                    <label class="settings-label" for="max-key-result">
-                      {{ 'GOALS_PAGE.FORM.LABELS.KEY_RESULT' | translate }}
-                    </label>
-                    <div class="settings-control">
-                      <input
-                        nbInput
-                        fieldSize="small"
-                        id="max-key-result"
-                        min="5"
-                        formControlName="maxKeyResults"
-                        type="number"
-                        />
+                    <div class="settings-row">
+                      <label class="settings-label" for="max-key-result">
+                        {{ 'GOALS_PAGE.FORM.LABELS.KEY_RESULT' | translate }}
+                      </label>
+                      <div class="settings-control">
+                        <input
+                          nbInput
+                          fieldSize="small"
+                          id="max-key-result"
+                          min="5"
+                          formControlName="maxKeyResults"
+                          type="number"
+                          />
+                      </div>
                     </div>
                   </div>
                 </section>
 
                 <section class="settings-group">
-                  <div class="settings-row">
-                    <span class="settings-label">
-                      {{ 'GOALS_PAGE.SETTINGS.EMPLOYEE_OBJECTIVES' | translate }}
-                    </span>
-                    <div class="settings-control">
-                      <nb-toggle formControlName="employeeCanCreateObjective"></nb-toggle>
+                  <div class="settings-rows">
+                    <div class="settings-row">
+                      <span class="settings-label">
+                        {{ 'GOALS_PAGE.SETTINGS.EMPLOYEE_OBJECTIVES' | translate }}
+                      </span>
+                      <div class="settings-control">
+                        <nb-toggle formControlName="employeeCanCreateObjective"></nb-toggle>
+                      </div>
                     </div>
-                  </div>
-                  <div class="settings-row">
-                    <span class="settings-label">
-                      {{ 'GOALS_PAGE.SETTINGS.WHO_CAN_OWN_OBJECTIVES' | translate }}
-                    </span>
-                    <div class="settings-control">
-                      <nb-select
-                        fullWidth
-                        (selectedChange)="saveGeneralSettings()"
-                        formControlName="canOwnObjectives"
-                        >
-                        @for (level of goalOwnershipEnum | keyvalue; track level) {
-                          <nb-option [value]="level.value">
-                            {{ 'GOALS_PAGE.OWNERSHIP.' + level.key | translate }}
-                          </nb-option>
-                        }
-                      </nb-select>
+                    <div class="settings-row">
+                      <span class="settings-label">
+                        {{ 'GOALS_PAGE.SETTINGS.WHO_CAN_OWN_OBJECTIVES' | translate }}
+                      </span>
+                      <div class="settings-control">
+                        <nb-select
+                          fullWidth
+                          (selectedChange)="saveGeneralSettings()"
+                          formControlName="canOwnObjectives"
+                          >
+                          @for (level of goalOwnershipEnum | keyvalue; track level) {
+                            <nb-option [value]="level.value">
+                              {{ 'GOALS_PAGE.OWNERSHIP.' + level.key | translate }}
+                            </nb-option>
+                          }
+                        </nb-select>
+                      </div>
                     </div>
-                  </div>
-                  <div class="settings-row">
-                    <span class="settings-label">
-                      {{ 'GOALS_PAGE.SETTINGS.WHO_CAN_OWN_KEY_RESULTS' | translate }}
-                    </span>
-                    <div class="settings-control">
-                      <nb-select
-                        fullWidth
-                        (selectedChange)="saveGeneralSettings()"
-                        formControlName="canOwnKeyResult"
-                        >
-                        @for (level of goalOwnershipEnum | keyvalue; track level) {
-                          <nb-option [value]="level.value">
-                            {{ 'GOALS_PAGE.OWNERSHIP.' + level.key | translate }}
-                          </nb-option>
-                        }
-                      </nb-select>
+                    <div class="settings-row">
+                      <span class="settings-label">
+                        {{ 'GOALS_PAGE.SETTINGS.WHO_CAN_OWN_KEY_RESULTS' | translate }}
+                      </span>
+                      <div class="settings-control">
+                        <nb-select
+                          fullWidth
+                          (selectedChange)="saveGeneralSettings()"
+                          formControlName="canOwnKeyResult"
+                          >
+                          @for (level of goalOwnershipEnum | keyvalue; track level) {
+                            <nb-option [value]="level.value">
+                              {{ 'GOALS_PAGE.OWNERSHIP.' + level.key | translate }}
+                            </nb-option>
+                          }
+                        </nb-select>
+                      </div>
                     </div>
-                  </div>
-                  <div class="settings-row">
-                    <span class="settings-label">
-                      {{ 'GOALS_PAGE.SETTINGS.ADD_KPI_TO_KEY_RESULT' | translate }}
-                    </span>
-                    <div class="settings-control">
-                      <nb-toggle status="basic" formControlName="krTypeKPI"></nb-toggle>
+                    <div class="settings-row">
+                      <span class="settings-label">
+                        {{ 'GOALS_PAGE.SETTINGS.ADD_KPI_TO_KEY_RESULT' | translate }}
+                      </span>
+                      <div class="settings-control">
+                        <nb-toggle status="basic" formControlName="krTypeKPI"></nb-toggle>
+                      </div>
                     </div>
-                  </div>
-                  <div class="settings-row">
-                    <span class="settings-label">
-                      {{ 'GOALS_PAGE.SETTINGS.ADD_TASK_TO_KEY_RESULT' | translate }}
-                    </span>
-                    <div class="settings-control">
-                      <nb-toggle status="basic" formControlName="krTypeTask"></nb-toggle>
+                    <div class="settings-row">
+                      <span class="settings-label">
+                        {{ 'GOALS_PAGE.SETTINGS.ADD_TASK_TO_KEY_RESULT' | translate }}
+                      </span>
+                      <div class="settings-control">
+                        <nb-toggle status="basic" formControlName="krTypeTask"></nb-toggle>
+                      </div>
                     </div>
                   </div>
                 </section>
@@ -143,6 +148,7 @@
                 </button>
               </nb-card-footer> -->
             </nb-card>
+            <ga-goal-settings-guide></ga-goal-settings-guide>
           </div>
         </nb-tab>
         <nb-tab
@@ -154,34 +160,74 @@
 					'GOALS_PAGE.SETTINGS.TIME_FRAME_PAGE_TITLE' | translate
 				}}"
           >
-          <ng-container>
+          @if (selectedTab === 'timeframe') {
             <ng-template
-						[ngTemplateOutlet]="
-							dataLayoutStyle === 'TABLE'
-								? tableLayout
-								: gridLayout
-						"
+              [ngTemplateOutlet]="dataLayoutStyle === 'TABLE' ? tableLayout : gridLayout"
             ></ng-template>
-          </ng-container>
+          }
         </nb-tab>
         <nb-tab
           tabId="kpi"
           tabTitle="{{ 'GOALS_PAGE.SETTINGS.KPI' | translate }}"
           >
-          <ng-container>
+          @if (selectedTab === 'kpi') {
             <ng-template
-						[ngTemplateOutlet]="
-							dataLayoutStyle === 'TABLE'
-								? tableLayout
-								: gridLayout
-						"
+              [ngTemplateOutlet]="dataLayoutStyle === 'TABLE' ? tableLayout : gridLayout"
             ></ng-template>
-          </ng-container>
+          }
+        </nb-tab>
+        <nb-tab
+          [nbSpinner]="loading"
+          nbSpinnerStatus="primary"
+          nbSpinnerSize="large"
+          tabId="template"
+          [tabTitle]="'GOALS_PAGE.GOAL_TEMPLATES' | translate"
+          >
+          @if (selectedTab === 'template') {
+            <ng-template
+              [ngTemplateOutlet]="dataLayoutStyle === 'TABLE' ? tableLayout : gridLayout"
+            ></ng-template>
+          }
+        </nb-tab>
+        <nb-tab
+          [nbSpinner]="loading"
+          nbSpinnerStatus="primary"
+          nbSpinnerSize="large"
+          tabId="kpi-template"
+          [tabTitle]="'GOALS_PAGE.SETTINGS.KPI_TEMPLATES' | translate"
+          >
+          @if (selectedTab === 'kpi-template') {
+            <ng-template
+              [ngTemplateOutlet]="dataLayoutStyle === 'TABLE' ? tableLayout : gridLayout"
+            ></ng-template>
+          }
         </nb-tab>
       </nb-tabset>
     </nb-card-body>
   </nb-card>
   <ng-template #visibleButton>
+    @if (hasArchive) {
+      <button
+        nbButton
+        class="archived-toggle"
+        [status]="showArchived ? 'primary' : 'basic'"
+        [attr.aria-pressed]="showArchived"
+        (click)="toggleArchived()"
+        size="small"
+        >
+        {{ 'GOALS_PAGE.SETTINGS.ARCHIVED' | translate }}
+      </button>
+    }
+    @if (selectedTab === 'template' && canEdit && !showArchived) {
+      <button nbButton status="success" (click)="editTemplate('add')" size="small">
+        <nb-icon class="mr-1" icon="plus-outline"></nb-icon>{{ 'BUTTONS.ADD' | translate }}
+      </button>
+    }
+    @if (selectedTab === 'kpi-template' && canEdit && !showArchived) {
+      <button nbButton status="success" (click)="editKpiTemplate('add')" size="small">
+        <nb-icon class="mr-1" icon="plus-outline"></nb-icon>{{ 'BUTTONS.ADD' | translate }}
+      </button>
+    }
     @if (selectedTab === 'timeframe') {
       <button
         nbButton
@@ -193,7 +239,7 @@
           >{{ 'BUTTONS.ADD' | translate }}
         </button>
       }
-      @if (selectedTab === 'kpi') {
+      @if (selectedTab === 'kpi' && !showArchived) {
         <button
           nbButton
           status="success"
@@ -207,7 +253,7 @@
       </ng-template>
       <ng-template #actionButtons let-selectedItem="selectedItem">
         <div class="btn-group actions">
-          <!-- One View for both tabs — the route carries no view permission
+          <!-- One View for every tab — the route carries no view permission
                (feature-gated only), so the button carries none either. -->
           <button
             nbButton
@@ -220,7 +266,7 @@
             <nb-icon icon="eye-outline" pack="eva"></nb-icon>
             {{ 'BUTTONS.VIEW' | translate }}
           </button>
-          @if (selectedTab !== 'kpi') {
+          @if (selectedTab === 'timeframe') {
             <button
               nbButton
               status="basic"
@@ -233,7 +279,7 @@
               {{ 'BUTTONS.EDIT' | translate }}
             </button>
           }
-          @if (selectedTab !== 'kpi') {
+          @if (selectedTab === 'timeframe') {
             <button
               nbButton
               (click)="deleteTimeFrame(selectedItem)"
@@ -245,7 +291,7 @@
             </button>
           }
 
-          @if (selectedTab === 'kpi') {
+          @if (selectedTab === 'kpi' && !showArchived) {
             <button
               nbButton
               status="basic"
@@ -258,7 +304,86 @@
               {{ 'BUTTONS.EDIT' | translate }}
             </button>
           }
-          @if (selectedTab === 'kpi') {
+          @if (selectedTab === 'template' && canEdit && !showArchived) {
+            <button
+              nbButton
+              status="basic"
+              (click)="editTemplate('edit', selectedItem)"
+              class="action primary"
+              [disabled]="!selectedItem && disableButton"
+              size="small"
+              >
+              <nb-icon icon="edit-outline"></nb-icon>
+              {{ 'BUTTONS.EDIT' | translate }}
+            </button>
+          }
+          @if (selectedTab === 'kpi-template' && canEdit && !showArchived) {
+            <button
+              nbButton
+              status="basic"
+              (click)="editKpiTemplate('edit', selectedItem)"
+              class="action primary"
+              [disabled]="!selectedItem && disableButton"
+              size="small"
+              >
+              <nb-icon icon="edit-outline"></nb-icon>
+              {{ 'BUTTONS.EDIT' | translate }}
+            </button>
+          }
+          @if (hasArchive && canEdit) {
+            @if (showArchived) {
+              <button
+                nbButton
+                status="basic"
+                (click)="restore(selectedItem)"
+                class="action secondary"
+                [disabled]="!selectedItem && disableButton"
+                size="small"
+                >
+                <nb-icon icon="undo-outline"></nb-icon>
+                {{ 'BUTTONS.RESTORE' | translate }}
+              </button>
+            } @else {
+              <button
+                nbButton
+                status="basic"
+                (click)="archive(selectedItem)"
+                class="action secondary"
+                [disabled]="!selectedItem && disableButton"
+                size="small"
+                >
+                <nb-icon icon="archive-outline"></nb-icon>
+                {{ 'BUTTONS.ARCHIVE' | translate }}
+              </button>
+            }
+          }
+          @if (selectedTab === 'template' && canEdit && !showArchived) {
+            <button
+              nbButton
+              status="basic"
+              (click)="deleteTemplate(selectedItem)"
+              class="action"
+              [disabled]="!selectedItem && disableButton"
+              size="small"
+              [nbTooltip]="'BUTTONS.DELETE' | translate"
+              >
+              <nb-icon status="danger" icon="trash-2-outline"></nb-icon>
+            </button>
+          }
+          @if (selectedTab === 'kpi-template' && canEdit && !showArchived) {
+            <button
+              nbButton
+              status="basic"
+              (click)="deleteKpiTemplate(selectedItem)"
+              class="action"
+              [disabled]="!selectedItem && disableButton"
+              size="small"
+              [nbTooltip]="'BUTTONS.DELETE' | translate"
+              >
+              <nb-icon status="danger" icon="trash-2-outline"></nb-icon>
+            </button>
+          }
+          @if (selectedTab === 'kpi' && !showArchived) {
             <button
               nbButton
               status="basic"
@@ -284,11 +409,7 @@
           ></angular2-smart-table>
         </div>
         <div class="pagination-container">
-          @if (smartTableSource) {
-            <ngx-pagination
-              [source]="smartTableSource"
-            ></ngx-pagination>
-          }
+          <ngx-pagination [source]="smartTableData"></ngx-pagination>
         </div>
       </ng-template>
       <ng-template #gridLayout>

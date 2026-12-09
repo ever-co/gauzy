@@ -73,14 +73,14 @@
 												@if (duration === 'week') {
 													<ng-container
 														[ngTemplateOutlet]="weeklyTable"
-														[ngTemplateOutletContext]="{ $implicit: timeLogRow }"
+														[ngTemplateOutletContext]="{ $implicit: timeLogRow, date: day.date }"
 													>
 													</ng-container>
 												}
 												@if (duration === 'day') {
 													<ng-container
 														[ngTemplateOutlet]="dailyTable"
-														[ngTemplateOutletContext]="{ $implicit: timeLogRow }"
+														[ngTemplateOutletContext]="{ $implicit: timeLogRow, date: day.date }"
 													>
 													</ng-container>
 												}
@@ -161,8 +161,9 @@
 	<div class="responsive-table-row remaining-column">
 		{{ 'REPORT_PAGE.REMAINING_HOURS' | translate }}
 	</div>
+	<div class="responsive-table-row actions-column" aria-hidden="true"></div>
 </ng-template>
-<ng-template let-timeLogRow #weeklyTable>
+<ng-template let-timeLogRow let-date="date" #weeklyTable>
 	<div class="responsive-table-row employee-column">
 		<div class="responsive-table-header">
 			{{ 'REPORT_PAGE.EMPLOYEE' | translate }}
@@ -208,6 +209,28 @@
 			}}
 		</div>
 	</div>
+	<div class="responsive-table-row actions-column">
+		<button
+			type="button"
+			nbButton
+			ghost
+			size="tiny"
+			status="basic"
+			class="view-button"
+			[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+			nbTooltipPlacement="top"
+			[attr.aria-label]="
+				('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+				': ' +
+				(timeLogRow?.employee?.user?.name || '') +
+				', ' +
+				(date | dateFormat)
+			"
+			(click)="openDetails(date, timeLogRow)"
+		>
+			<nb-icon icon="eye-outline"></nb-icon>
+		</button>
+	</div>
 </ng-template>
 
 <ng-template #dailyHeadings>
@@ -227,8 +250,9 @@
 	<div class="responsive-table-row limit-column">
 		{{ 'REPORT_PAGE.LIMIT' | translate }}
 	</div>
+	<div class="responsive-table-row actions-column" aria-hidden="true"></div>
 </ng-template>
-<ng-template let-timeLogRow #dailyTable>
+<ng-template let-timeLogRow let-date="date" #dailyTable>
 	<div class="responsive-table-row employee-column">
 		<div class="responsive-table-header">
 			{{ 'REPORT_PAGE.EMPLOYEE' | translate }}
@@ -273,5 +297,27 @@
 		<div class="responsive-table-content project-name">
 			{{ timeLogRow.limit | durationFormat }}
 		</div>
+	</div>
+	<div class="responsive-table-row actions-column">
+		<button
+			type="button"
+			nbButton
+			ghost
+			size="tiny"
+			status="basic"
+			class="view-button"
+			[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+			nbTooltipPlacement="top"
+			[attr.aria-label]="
+				('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+				': ' +
+				(timeLogRow?.employee?.user?.name || '') +
+				', ' +
+				(date | dateFormat)
+			"
+			(click)="openDetails(date, timeLogRow)"
+		>
+			<nb-icon icon="eye-outline"></nb-icon>
+		</button>
 	</div>
 </ng-template>

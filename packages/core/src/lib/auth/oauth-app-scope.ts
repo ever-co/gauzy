@@ -1,4 +1,4 @@
-import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
+import { ADVANCED_ACCESS_PERMISSIONS, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 
 /**
  * Third-party OAuth-app tokens carry only the scopes the user approved (owner decision Q12, 2026-10-24).
@@ -43,7 +43,8 @@ import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
  * super-admin and tenant/global settings, tenant API keys and OAuth clients, user accounts and invitations (an app
  * that can rewrite a user's address or password owns the account), organization switching, the inbox, the sent-mail
  * history, the SMTP settings and the email templates (sign-in codes and password-reset links travel there),
- * account/data deletion, import/export and cloud migration. Those stay with the user's own session.
+ * account/data deletion, import/export, cloud migration, and the access management keys of the advanced access plugin.
+ * Those stay with the user's own session.
  *
  * A token without the `write` rule (`zap:write`) never runs a write — a GraphQL mutation, or an HTTP method other than
  * GET/HEAD/OPTIONS — whatever the route declares: several write routes also accept a read permission
@@ -115,6 +116,21 @@ export const OAUTH_APP_SCOPE_RULES: ReadonlyMap<string, OAuthAppScopeRule> = new
  */
 export const OAUTH_APP_SCOPE_ROLES: ReadonlyMap<string, readonly RolesEnum[]> = new Map<string, readonly RolesEnum[]>();
 
+/**
+ * Carries a permission a plugin contributes: plugins union their keys into the catalogue at boot, so the key is an
+ * ordinary string where the enum is expected.
+ */
+function contributedPermission(value: string): PermissionsEnum {
+	return value as PermissionsEnum;
+}
+
+/**
+ * Bundles, rules, user types, sign-in and key policies, elevation, impersonation, the audit trail and privacy
+ * requests: whoever holds them manages access itself.
+ */
+const ADVANCED_ACCESS_RESERVED_PERMISSIONS: PermissionsEnum[] =
+	Object.values(ADVANCED_ACCESS_PERMISSIONS).map(contributedPermission);
+
 /** The permissions no scope grants: they stay with the user's own (first-party) session. */
 export const OAUTH_APP_RESERVED_PERMISSIONS: ReadonlySet<PermissionsEnum> = new Set<PermissionsEnum>([
 	// Role and permission management, super admin, tenant and global settings.
@@ -150,7 +166,9 @@ export const OAUTH_APP_RESERVED_PERMISSIONS: ReadonlySet<PermissionsEnum> = new 
 	PermissionsEnum.ACCESS_DELETE_ALL_DATA,
 	PermissionsEnum.IMPORT_ADD,
 	PermissionsEnum.EXPORT_ADD,
-	PermissionsEnum.MIGRATE_GAUZY_CLOUD
+	PermissionsEnum.MIGRATE_GAUZY_CLOUD,
+	// Access management, contributed by the advanced access plugin.
+	...ADVANCED_ACCESS_RESERVED_PERMISSIONS
 ]);
 
 /**

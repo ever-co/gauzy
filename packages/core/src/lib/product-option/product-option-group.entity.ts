@@ -1,7 +1,7 @@
 import { JoinColumn, RelationId } from 'typeorm';
-import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
-import { IProductOptionGroupTranslatable } from '@gauzy/contracts';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { ID, IProductOptionGroupTranslatable } from '@gauzy/contracts';
 import {
 	Product,
 	ProductOption,
@@ -39,6 +39,16 @@ export class ProductOptionGroup extends TenantOrganizationBaseEntity implements 
 	@ColumnIndex()
 	@MultiORMColumn({ relationId: true })
 	productId: string;
+
+	/**
+	 * The catalog plugin's attribute this group follows, whose set adds the constraint. Null keeps the group's own
+	 * options, as every group that predates it does.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	attributeId?: ID;
 
 	/*
 	|--------------------------------------------------------------------------

@@ -3,7 +3,7 @@ import { combineLatest, EMPTY } from 'rxjs';
 import { catchError, debounceTime, filter, startWith, tap } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
-import { FeatureEnum, IDashboard, IOrganization, PermissionsEnum } from '@gauzy/contracts';
+import { FeatureEnum, IDashboard, IOrganization, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { distinctUntilChange } from '@gauzy/ui-core/common';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { DashboardStoreService } from '../../services/dashboard/dashboard-store.service';
@@ -13,6 +13,11 @@ import { NavMenuSectionItem } from '../../services/nav-builder/nav-builder-types
 import { SidebarMenuService } from '../../services/nav-builder/sidebar-menu.service';
 import { EmployeeTrackedDataAccessService } from '../../services/timesheet/employee-tracked-data-access.service';
 import { Store } from '../../services/store/store.service';
+import { UserApiTokenService } from '../../services/user-api-token/user-api-token.service';
+import { mayOpenContactAddForm } from '../../utils/contact-permissions.util';
+
+/** How many favorites the sidebar lists before linking to the Favorites page. */
+export const SIDEBAR_FAVORITES_LIMIT = 7;
 
 @UntilDestroy()
 @Directive({
@@ -26,9 +31,11 @@ export class BaseNavMenuComponent extends TranslationBaseComponent implements On
 	protected readonly _favoriteStoreService = inject(FavoriteStoreService);
 	protected readonly _dashboardStoreService = inject(DashboardStoreService);
 	protected readonly _employeeTrackedDataAccessService = inject(EmployeeTrackedDataAccessService);
+	protected readonly _userApiTokenService = inject(UserApiTokenService);
 
 	private _favoriteItems: NavMenuSectionItem[] = [];
 	private _customDashboards: IDashboard[] = [];
+	private _userApiTokensEnabled = false;
 
 	constructor(protected readonly _translateService: TranslateService) {
 		super(_translateService);
@@ -50,13 +57,16 @@ export class BaseNavMenuComponent extends TranslationBaseComponent implements On
 			this._store.featureOrganizations$,
 			this._store.featureTenant$,
 			this._store.userRolePermissions$,
-			this._employeeTrackedDataAccessService.access$
+			this._employeeTrackedDataAccessService.access$,
+			// Starts as off, so that the menu never waits for this one answer.
+			this._userApiTokenService.enabled$.pipe(startWith(false))
 		])
 			.pipe(
 				debounceTime(50),
-				tap(([favorites, dashboards]) => {
+				tap(([favorites, dashboards, , , , , , , userApiTokensEnabled]) => {
 					this._favoriteItems = favorites;
 					this._customDashboards = dashboards;
+					this._userApiTokensEnabled = userApiTokensEnabled;
 					this.defineBaseNavMenus();
 				}),
 				catchError((error) => {
@@ -170,7 +180,10 @@ export class BaseNavMenuComponent extends TranslationBaseComponent implements On
 				icon: 'fas fa-columns',
 				link: '/pages/dashboard/time-tracking',
 				data: {
-					translationKey: 'DASHBOARD_PAGE.CUSTOM.STANDARD'
+					translationKey: 'DASHBOARD_PAGE.CUSTOM.STANDARD',
+					// Every standard tab (accounting, hr, teams, plugin tabs...) belongs to this row, not just
+					// the one it opens. Custom dashboards still win: their links are longer, so more specific.
+					activePaths: ['/pages/dashboard']
 				}
 			},
 			...this._customDashboards.map((dashboard: IDashboard) => ({
@@ -189,19 +202,37 @@ export class BaseNavMenuComponent extends TranslationBaseComponent implements On
 	}
 
 	/**
-	 * Returns the favorites menu section.
+	 * Returns the favorites menu section: the newest favorites, and past that a link to the Favorites page,
+	 * which lists them all.
 	 */
 	private _getFavoritesMenu(): NavMenuSectionItem[] {
+		const total = this._favoriteItems.length;
+		const items = this._favoriteItems.slice(0, SIDEBAR_FAVORITES_LIMIT);
+
+		if (total > SIDEBAR_FAVORITES_LIMIT) {
+			items.push({
+				id: 'favorites-view-all',
+				title: 'View all',
+				icon: 'fas fa-ellipsis-h',
+				link: '/pages/favorites',
+				class: 'view-all',
+				data: {
+					translationKey: 'FAVORITES.VIEW_ALL',
+					count: total
+				}
+			});
+		}
+
 		return [
 			{
 				id: 'favorites',
 				title: 'Favorites',
 				icon: 'far fa-star',
-				hidden: this._favoriteItems.length === 0,
+				hidden: total === 0,
 				data: {
 					translationKey: 'MENU.FAVORITES'
 				},
-				items: this._favoriteItems
+				items
 			}
 		];
 	}
@@ -848,6 +879,8 @@ export class BaseNavMenuComponent extends TranslationBaseComponent implements On
 	 * Returns the contacts menu section with sub-items.
 	 */
 	private _getContactsMenu(): NavMenuSectionItem[] {
+		// The "+" of each list opens its add form, for those who may create a contact and open the list.
+		const addContact = (link: string) => (mayOpenContactAddForm(this._store) ? { add: link } : undefined);
 		return [
 			{
 				id: 'contacts',
@@ -875,11 +908,7 @@ export class BaseNavMenuComponent extends TranslationBaseComponent implements On
 						link: `/pages/contacts/leads`,
 						data: {
 							translationKey: 'CONTACTS_PAGE.LEADS',
-							...this._addLink(
-								'/pages/contacts/leads?openAddDialog=true',
-								PermissionsEnum.ALL_ORG_EDIT,
-								PermissionsEnum.ORG_CONTACT_EDIT
-							)
+							...addContact('/pages/contacts/leads?openAddDialog=true')
 						}
 					},
 					{
@@ -889,11 +918,7 @@ export class BaseNavMenuComponent extends TranslationBaseComponent implements On
 						link: `/pages/contacts/customers`,
 						data: {
 							translationKey: 'CONTACTS_PAGE.CUSTOMERS',
-							...this._addLink(
-								'/pages/contacts/customers?openAddDialog=true',
-								PermissionsEnum.ALL_ORG_EDIT,
-								PermissionsEnum.ORG_CONTACT_EDIT
-							)
+							...addContact('/pages/contacts/customers?openAddDialog=true')
 						}
 					},
 					{
@@ -903,11 +928,7 @@ export class BaseNavMenuComponent extends TranslationBaseComponent implements On
 						link: `/pages/contacts/clients`,
 						data: {
 							translationKey: 'CONTACTS_PAGE.CLIENTS',
-							...this._addLink(
-								'/pages/contacts/clients?openAddDialog=true',
-								PermissionsEnum.ALL_ORG_EDIT,
-								PermissionsEnum.ORG_CONTACT_EDIT
-							)
+							...addContact('/pages/contacts/clients?openAddDialog=true')
 						}
 					}
 				]
@@ -1222,6 +1243,29 @@ export class BaseNavMenuComponent extends TranslationBaseComponent implements On
 						data: {
 							translationKey: 'MENU.OAUTH_CLIENTS',
 							permissionKeys: [PermissionsEnum.OAUTH_CLIENT_VIEW]
+						}
+					},
+					{
+						id: 'settings-api-tokens',
+						title: 'API Tokens',
+						icon: 'fas fa-key',
+						link: '/pages/settings/api-tokens',
+						// Absent unless this server has API tokens on. Open to anyone who can sign in otherwise: a token
+						// carries only its user's own permissions.
+						hidden: !this._userApiTokensEnabled,
+						data: {
+							translationKey: 'MENU.API_TOKENS'
+						}
+					},
+					{
+						id: 'settings-whats-new',
+						title: "What's New",
+						icon: 'fas fa-bullhorn',
+						link: '/pages/settings/whats-new',
+						data: {
+							translationKey: 'MENU.WHATS_NEW',
+							// The entries are installation-wide; the page's guard asks the API for the same role.
+							hide: () => this._store.user?.role?.name !== RolesEnum.SUPER_ADMIN
 						}
 					},
 					{

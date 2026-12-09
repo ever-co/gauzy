@@ -1,4 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+	BadRequestException,
+	ConflictException,
+	Inject,
+	Injectable,
+	NotFoundException,
+	Optional
+} from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { EntityManager, LessThan } from 'typeorm';
 import {
@@ -11,6 +18,7 @@ import {
 import { isMySQL, isPostgres } from '@gauzy/config';
 import { IAllocatedNumber, ID, ISequence, IdempotencyOutcome, JsonData, SequenceResetPolicy } from '@gauzy/contracts';
 import { CrudService } from '../core/crud/crud.service';
+import { isWithinOrganizationBoundary } from '../core/crud/organization-boundary';
 import { RequestContext } from '../core/context/request-context';
 import { MultiORMEnum } from '../core/utils';
 import { readAffectedRows } from '../database/database.helper';
@@ -20,6 +28,7 @@ import { stableStringify } from '../idempotency/idempotency.policy';
 import { Sequence } from './sequence.entity';
 import { TypeOrmSequenceRepository } from './repository/type-orm-sequence.repository';
 import { MikroOrmSequenceRepository } from './repository/mikro-orm-sequence.repository';
+import { ISequenceCounterGuard, SEQUENCE_COUNTER_GUARD, SequenceCounterMove } from './sequence-counter-guard';
 
 /**
  * The idempotency namespace an allocation claims the caller's key under.
@@ -37,6 +46,18 @@ const ALLOCATION_SCOPE = 'sequence.allocate';
  * manager of the ORM it dispatches that statement to.
  */
 type SeriesManager = EntityManager | MikroOrmEntityManager;
+
+/** The transaction manager a caller of {@link SequenceService.allocateWithin} hands over, of the configured ORM. */
+export type SequenceTransactionManager = SeriesManager;
+
+/** The largest counter the `integer` column holds on PostgreSQL and MySQL. */
+const SERIES_COUNTER_MAX = 2_147_483_647;
+
+/** A number one allocation attempt took, and the series it was taken from. */
+interface TakenNumber {
+	readonly allocated: IAllocatedNumber;
+	readonly seriesId: ID;
+}
 
 /**
  * The `relationId` mirrors of the series table, and the relation MikroORM writes each one through.
@@ -145,7 +166,8 @@ export class SequenceService extends CrudService<Sequence> {
 	constructor(
 		readonly typeOrmSequenceRepository: TypeOrmSequenceRepository,
 		readonly mikroOrmSequenceRepository: MikroOrmSequenceRepository,
-		readonly idempotencyService: IdempotencyService
+		readonly idempotencyService: IdempotencyService,
+		@Optional() @Inject(SEQUENCE_COUNTER_GUARD) private readonly counterGuard?: ISequenceCounterGuard
 	) {
 		super(typeOrmSequenceRepository, mikroOrmSequenceRepository);
 	}
@@ -249,95 +271,9 @@ export class SequenceService extends CrudService<Sequence> {
 			);
 		}
 
-		let seriesId: ID | undefined;
-		let allocated: IAllocatedNumber | undefined;
-
-		// 🛑 **The allocation is a compare-and-swap, and the retry around it is what makes the
-		// guarantee hold on four dialects rather than on two.** Postgres and MySQL serialise two
-		// allocators with `FOR UPDATE`, so the swap there never loses. The embedded dialects have no row
-		// lock, and their transactions do not serialise either: TypeORM's better-sqlite3 driver nests a
-		// second transaction inside the first as a savepoint on the one connection it holds, so two
-		// allocations can both read `nextValue` before either writes it — and the unconditional `save`
-		// this replaced then handed the same number to both while the series advanced only once.
-		//
-		// Predicating the update on the state that was read turns that into one rule that holds
-		// everywhere: the counter moves only from the value this allocator saw, so a second allocator
-		// that saw the same value changes nothing and reads again. Nobody is handed a number that was
-		// handed out already, on any dialect, with or without a lock.
-		for (let attempt = 1; attempt <= SequenceService.ALLOCATION_ATTEMPTS && !allocated; attempt += 1) {
-			if (attempt > 1) {
-				await this.pauseBeforeRetry(attempt - 1);
-			}
-
-			allocated = await this.seriesTransaction(async (manager) => {
-				const tenantId = RequestContext.currentTenantId();
-				const organizationId = RequestContext.currentOrganizationId();
-
-				const scope = { key, tenantId, organizationId } as any;
-
-				// Prefer the channel series; fall back to the organization series.
-				let series = options.channelId
-					? await this.lockSeries(manager, { ...scope, channelId: options.channelId })
-					: null;
-
-				series = series ?? (await this.lockSeries(manager, { ...scope, channelId: null }));
-
-				if (!series) {
-					throw new NotFoundException(
-						`No numbering series is configured for "${key}". Create one before requesting a number.`
-					);
-				}
-
-				if (series.isActive === false) {
-					throw new BadRequestException(`The numbering series "${key}" is not active.`);
-				}
-
-				// What the row held when it was read: the swap is predicated on it, so it has to be taken
-				// before the restart rewinds the counter or the first contact records a period.
-				const observedValue = series.nextValue;
-				const observedPeriod = series.lastResetAt;
-
-				const restarted = this.applyResetIfDue(series, at);
-
-				if (restarted) {
-					// Stamped before the write rather than after it, so the rewind and the record of when the
-					// period started are one statement: a row carrying one without the other would restart
-					// twice inside one period. At the whole second: see {@link restartStamp}.
-					series.lastResetAt = this.restartStamp(at);
-				}
-
-				const allocatedValue = series.nextValue;
-
-				series.nextValue = allocatedValue + (series.step ?? 1);
-
-				const swapped = await this.swapCounter(manager, series, {
-					nextValue: observedValue,
-					restartedInto: restarted ? this.currentPeriodStart(series.resetPolicy, at) : undefined,
-					periodChanged: series.lastResetAt !== observedPeriod
-				});
-
-				if (!swapped) {
-					// Another allocator moved the series between the read and this statement. Nothing was
-					// written, so nothing has to be undone; the loop reads the series again.
-					return undefined;
-				}
-
-				seriesId = series.id;
-
-				return {
-					formatted: this.format(series, allocatedValue),
-					value: allocatedValue,
-					key: series.key
-				};
-			});
-		}
-
-		if (!allocated) {
-			throw new ConflictException(
-				`${ApiErrorCode.CONCURRENT_MODIFICATION}: the numbering series "${key}" was moved by another allocation ` +
-					`${SequenceService.ALLOCATION_ATTEMPTS} times in a row, so no number was handed out. Retry the request.`
-			);
-		}
+		const { allocated, seriesId } = await this.allocateWithRetries(key, () =>
+			this.seriesTransaction((manager) => this.takeNextNumber(manager, key, options.channelId, at))
+		);
 
 		if (claim) {
 			// Recorded once the number is committed, so an allocation that failed leaves the key
@@ -351,6 +287,186 @@ export class SequenceService extends CrudService<Sequence> {
 		}
 
 		return allocated;
+	}
+
+	/**
+	 * Allocates the next number of a series inside the caller's own transaction.
+	 *
+	 * This is the allocation a gap-free series needs: the number is taken on the transaction that writes
+	 * the document, so when that transaction rolls back the counter rolls back with it and the value is
+	 * handed to the next document instead of being lost. The series is read under the same row lock
+	 * `allocate` takes where the dialect has one, and moved with the same compare-and-swap elsewhere.
+	 *
+	 * Gap-free only on PostgreSQL and MySQL, or under MikroORM on SQLite: TypeORM on SQLite shares one connection and
+	 * nests an overlapping caller's transaction as a savepoint, so an outer rollback also takes back a number the
+	 * inner caller already reported, as `allocate` does there today.
+	 *
+	 * There is no idempotency key here: the caller's transaction is the unit that is retried, and a
+	 * retried transaction allocates again only because the first one left nothing behind.
+	 *
+	 * @param manager The caller's transaction manager, of the configured ORM.
+	 * @param key The series key.
+	 * @param options.channelId The channel the document belongs to.
+	 * @param options.at The moment the number is allocated at; defaults to now.
+	 * @returns The allocated number, formatted and raw.
+	 * @throws Error when the manager is not in a transaction: a number taken outside one cannot be given back.
+	 */
+	async allocateWithin(
+		manager: SequenceTransactionManager,
+		key: string,
+		options: { channelId?: ID; at?: Date } = {}
+	): Promise<IAllocatedNumber> {
+		if (!this.isInTransaction(manager)) {
+			throw new Error(
+				`allocateWithin("${key}") needs the caller's transaction, so that a rollback gives the number back.`
+			);
+		}
+
+		const at = options.at ?? new Date();
+		const { allocated } = await this.allocateWithRetries(key, () =>
+			this.takeNextNumber(manager, key, options.channelId, at)
+		);
+
+		return allocated;
+	}
+
+	/**
+	 * Whether a manager of the configured ORM is inside an active transaction.
+	 *
+	 * @param manager The manager the caller handed over.
+	 * @returns True when a write through it commits or rolls back with its transaction.
+	 */
+	private isInTransaction(manager: SeriesManager): boolean {
+		if (this.ormType === MultiORMEnum.MikroORM) {
+			return (manager as MikroOrmEntityManager).isInTransaction();
+		}
+
+		return (manager as EntityManager).queryRunner?.isTransactionActive === true;
+	}
+
+	/**
+	 * Runs one allocation attempt until it hands out a number, or gives up on a contended counter.
+	 *
+	 * @param key The series key, for the refusal.
+	 * @param attemptOnce One attempt: the number it took, or `undefined` when another allocator moved the
+	 * series between its read and its write.
+	 * @returns The number the first successful attempt took.
+	 * @throws ConflictException when every attempt lost its swap.
+	 */
+	private async allocateWithRetries(
+		key: string,
+		attemptOnce: () => Promise<TakenNumber | undefined>
+	): Promise<TakenNumber> {
+		let taken: TakenNumber | undefined;
+
+		// 🛑 **The allocation is a compare-and-swap, and the retry around it is what makes the
+		// guarantee hold on four dialects rather than on two.** Postgres and MySQL serialise two
+		// allocators with `FOR UPDATE`, so the swap there never loses. The embedded dialects have no row
+		// lock, and their transactions do not serialise either: TypeORM's better-sqlite3 driver nests a
+		// second transaction inside the first as a savepoint on the one connection it holds, so two
+		// allocations can both read `nextValue` before either writes it — and the unconditional `save`
+		// this replaced then handed the same number to both while the series advanced only once.
+		//
+		// Predicating the update on the state that was read turns that into one rule that holds
+		// everywhere: the counter moves only from the value this allocator saw, so a second allocator
+		// that saw the same value changes nothing and reads again. Nobody is handed a number that was
+		// handed out already, on any dialect, with or without a lock.
+		for (let attempt = 1; attempt <= SequenceService.ALLOCATION_ATTEMPTS && !taken; attempt += 1) {
+			if (attempt > 1) {
+				await this.pauseBeforeRetry(attempt - 1);
+			}
+
+			taken = await attemptOnce();
+		}
+
+		if (!taken) {
+			throw new ConflictException(
+				`${ApiErrorCode.CONCURRENT_MODIFICATION}: the numbering series "${key}" was moved by another allocation ` +
+					`${SequenceService.ALLOCATION_ATTEMPTS} times in a row, so no number was handed out. Retry the request.`
+			);
+		}
+
+		return taken;
+	}
+
+	/**
+	 * One allocation attempt on the manager it is handed: read the series, restart it when due, and move
+	 * its counter from the value that was read.
+	 *
+	 * @param manager The transaction's manager.
+	 * @param key The series key.
+	 * @param channelId The channel the document belongs to, when the caller stated one.
+	 * @param at The moment of allocation.
+	 * @returns The number taken, or `undefined` when another allocator moved the series first.
+	 */
+	private async takeNextNumber(
+		manager: SeriesManager,
+		key: string,
+		channelId: ID | undefined,
+		at: Date
+	): Promise<TakenNumber | undefined> {
+		const tenantId = RequestContext.currentTenantId();
+		const organizationId = RequestContext.currentOrganizationId();
+
+		const scope = { key, tenantId, organizationId } as any;
+
+		// Prefer the channel series; fall back to the organization series.
+		let series = channelId ? await this.lockSeries(manager, { ...scope, channelId }) : null;
+
+		series = series ?? (await this.lockSeries(manager, { ...scope, channelId: null }));
+
+		if (!series) {
+			throw new NotFoundException(
+				`No numbering series is configured for "${key}". Create one before requesting a number.`
+			);
+		}
+
+		if (series.isActive === false) {
+			throw new BadRequestException(`The numbering series "${key}" is not active.`);
+		}
+
+		// What the row held when it was read: the swap is predicated on it, so it has to be taken
+		// before the restart rewinds the counter or the first contact records a period.
+		const observedValue = series.nextValue;
+		const observedPeriod = series.lastResetAt;
+
+		const restarted = this.applyResetIfDue(series, at);
+
+		if (restarted) {
+			// Stamped before the write rather than after it, so the rewind and the record of when the
+			// period started are one statement: a row carrying one without the other would restart
+			// twice inside one period. At the whole second: see {@link restartStamp}.
+			series.lastResetAt = this.restartStamp(at);
+		}
+
+		const allocatedValue = series.nextValue;
+
+		// Formatted before the counter moves: a padding wider than a string can hold throws, and on the caller's
+		// transaction a counter already moved stays moved when the caller catches that error and commits.
+		const formatted = this.format(series, allocatedValue);
+
+		series.nextValue = allocatedValue + (series.step ?? 1);
+
+		const swapped = await this.swapCounter(manager, series, {
+			nextValue: observedValue,
+			restartedInto: restarted ? this.currentPeriodStart(series.resetPolicy, at) : undefined,
+			periodChanged: series.lastResetAt !== observedPeriod
+		});
+
+		if (!swapped) {
+			// Another allocator moved the series between the read and this statement. Nothing was
+			// written, so nothing has to be undone; the loop reads the series again.
+			return undefined;
+		}
+
+		return {
+			allocated: {
+				formatted,
+				value: allocatedValue,
+				key: series.key
+			},
+			seriesId: series.id
+		};
 	}
 
 	/**
@@ -401,10 +517,14 @@ export class SequenceService extends CrudService<Sequence> {
 	 * handed another organization's counters. The order is the series' own — by key — because that is
 	 * the order an operator reads a numbering configuration in.
 	 *
-	 * @param filter Optional narrowing by series key and by channel.
-	 * @returns The series of the caller's organization, by key.
+	 * A request with no organization leaves it out of the read, and then the platform's organization boundary decides
+	 * which series are listed: a tenant admin, or a call with no signed-in user, lists every series of the tenant;
+	 * anyone else lists only the series stored without an organization.
+	 *
+	 * @param filter Optional narrowing by series key, by the start of the key, and by channel.
+	 * @returns The series the caller may reach, by key.
 	 */
-	async listSeries(filter: { key?: string; channelId?: ID } = {}): Promise<Sequence[]> {
+	async listSeries(filter: { key?: string; keyPrefix?: string; channelId?: ID } = {}): Promise<Sequence[]> {
 		const tenantId = RequestContext.currentTenantId();
 		const organizationId = RequestContext.currentOrganizationId();
 
@@ -418,7 +538,17 @@ export class SequenceService extends CrudService<Sequence> {
 			order: { key: 'ASC' }
 		} as any);
 
-		return series ?? [];
+		const found = series ?? [];
+		const listed = found.filter((row) => this.isInCallerOrganizationBoundary(row, organizationId));
+		const keyPrefix = filter.keyPrefix;
+
+		if (!keyPrefix) {
+			return listed;
+		}
+
+		// Matched here rather than with `LIKE`, so `%` and `_` in a prefix stay literal on every dialect. An
+		// organization holds a handful of series, which this read already loads whole.
+		return listed.filter((row) => row.key.startsWith(keyPrefix));
 	}
 
 	/**
@@ -426,9 +556,9 @@ export class SequenceService extends CrudService<Sequence> {
 	 *
 	 * @param id The series id.
 	 * @returns The series.
-	 * @throws NotFoundException when no series of that id is in the caller's scope — the same answer a
-	 * series that does not exist gets, because a caller is never told that another organization holds
-	 * the identifier it asked about.
+	 * @throws NotFoundException when no series of that id is in the caller's scope or organization boundary. A series
+	 * that does not exist gets the same answer, because a caller is never told that another organization holds the
+	 * identifier it asked about.
 	 */
 	async findSeriesOrFail(id: ID): Promise<Sequence> {
 		const tenantId = RequestContext.currentTenantId();
@@ -442,13 +572,7 @@ export class SequenceService extends CrudService<Sequence> {
 			} as any
 		} as any);
 
-		if (!series?.length) {
-			throw new NotFoundException(
-				`${ApiErrorCode.RESOURCE_NOT_FOUND}: no numbering series '${String(id)}' exists in this organization.`
-			);
-		}
-
-		return series[0];
+		return this.reachableSeriesOrFail(series?.[0], id, organizationId);
 	}
 
 	/**
@@ -635,17 +759,9 @@ export class SequenceService extends CrudService<Sequence> {
 		const organizationId = RequestContext.currentOrganizationId();
 
 		return this.seriesTransaction(async (manager) => {
-			const series = await this.lockSeries(manager, {
-				id,
-				...(tenantId ? { tenantId } : {}),
-				...(organizationId ? { organizationId } : {})
-			});
+			const series = await this.lockScopedSeriesOrFail(manager, id, tenantId, organizationId);
 
-			if (!series) {
-				throw new NotFoundException(
-					`${ApiErrorCode.RESOURCE_NOT_FOUND}: no numbering series '${String(id)}' exists in this organization.`
-				);
-			}
+			await this.refuseGuardedMove(series, 'reset');
 
 			// Whether a period was recorded has to be read before the decision, because the kernel's
 			// first-contact path records one as it declines to restart. The counter is read for the
@@ -693,6 +809,208 @@ export class SequenceService extends CrudService<Sequence> {
 			// — its `updatedAt` included — which is what the `save` this replaced returned.
 			return (await this.rereadSeries(manager, series.id)) ?? series;
 		});
+	}
+
+	/**
+	 * Moves a series' counter forward, so the next document is numbered from `nextValue`.
+	 *
+	 * Used when numbers were issued outside the series, for example by a system an installation moved from: the
+	 * counter skips past them. It only moves forward, because a value at or below the current one may already be
+	 * printed on a document. The move is written with the same compare-and-swap an allocation uses, so an
+	 * allocation running beside it is never handed a value twice.
+	 *
+	 * @param id The series to move.
+	 * @param nextValue The value the next allocation hands out, above the current one.
+	 * @param options.at The moment of the move; defaults to now. A restart due at that moment is applied first.
+	 * @returns The stored series.
+	 * @throws BadRequestException when `nextValue` is not a whole number above the current one, or when the
+	 * feature that owns the series refuses the move through `SEQUENCE_COUNTER_GUARD`.
+	 * @throws ConflictException when an allocation moved the series between the read and the write.
+	 * @throws NotFoundException when the series is not in the caller's scope.
+	 */
+	async advanceSeries(id: ID, nextValue: number, options: { at?: Date } = {}): Promise<Sequence> {
+		const at = options.at ?? new Date();
+		const isPositiveWholeNumber = Number.isSafeInteger(nextValue) && nextValue > 0;
+
+		if (!isPositiveWholeNumber) {
+			throw new BadRequestException(
+				`${ApiErrorCode.VALIDATION_FAILED}: a series moves forward to a whole number above zero, and ${String(nextValue)} is not one.`
+			);
+		}
+
+		const tenantId = RequestContext.currentTenantId();
+		const organizationId = RequestContext.currentOrganizationId();
+
+		return this.seriesTransaction(async (manager) => {
+			const series = await this.lockScopedSeriesOrFail(manager, id, tenantId, organizationId);
+
+			await this.refuseGuardedMove(series, 'advance');
+
+			const observedValue = series.nextValue;
+			const observedPeriod = series.lastResetAt;
+
+			// A restart that is due is applied first, as the next allocation would apply it: otherwise that allocation
+			// would rewind the counter the advance just moved.
+			const restarted = this.applyResetIfDue(series, at);
+			let restartedInto: Date | undefined;
+
+			if (restarted) {
+				series.lastResetAt = this.restartStamp(at);
+				restartedInto = this.currentPeriodStart(series.resetPolicy, at);
+			}
+
+			const currentNextValue = series.nextValue;
+
+			if (nextValue <= currentNextValue) {
+				throw new BadRequestException(
+					`${ApiErrorCode.PRECONDITION_REQUIRED}: the series '${series.key}' already continues from ${currentNextValue}; a counter only moves forward, so state a next value above it.`
+				);
+			}
+
+			const nextWrite = nextValue + (series.step ?? 1);
+
+			if (nextWrite > SERIES_COUNTER_MAX) {
+				throw new BadRequestException(
+					`${ApiErrorCode.PRECONDITION_REQUIRED}: the series '${series.key}' cannot continue from ${nextValue}: its next allocation would store ${nextWrite}, above the largest value the counter holds (${SERIES_COUNTER_MAX}).`
+				);
+			}
+
+			series.nextValue = nextValue;
+
+			const swapped = await this.swapCounter(manager, series, {
+				nextValue: observedValue,
+				restartedInto,
+				periodChanged: series.lastResetAt !== observedPeriod
+			});
+
+			if (!swapped) {
+				throw new ConflictException(
+					`${ApiErrorCode.CONCURRENT_MODIFICATION}: the series '${series.key}' was allocated from while this move was being applied, so it was not moved. Read it again and decide again.`
+				);
+			}
+
+			return (await this.rereadSeries(manager, series.id)) ?? series;
+		});
+	}
+
+	/**
+	 * Asks the bound counter guard whether a move made by hand may go ahead. With no guard bound, every move may.
+	 * A bound guard allows a move only by answering `null`.
+	 *
+	 * @param series The series about to move.
+	 * @param move The move.
+	 * @throws BadRequestException with the guard's reason when it refuses.
+	 */
+	private async refuseGuardedMove(series: Sequence, move: SequenceCounterMove): Promise<void> {
+		if (!this.counterGuard) {
+			return;
+		}
+
+		const refusal = await this.counterGuard.refusalFor(
+			{
+				id: series.id,
+				key: series.key,
+				channelId: series.channelId,
+				tenantId: series.tenantId,
+				organizationId: series.organizationId
+			},
+			move
+		);
+
+		if (refusal === null) {
+			return;
+		}
+
+		const reason = this.refusalReason(series, move, refusal);
+
+		throw new BadRequestException(`${ApiErrorCode.PRECONDITION_REQUIRED}: ${reason}`);
+	}
+
+	/**
+	 * The reason a guard refused a move with, or a default one when it refused without stating one.
+	 *
+	 * @param series The series the move was refused on.
+	 * @param move The move.
+	 * @param refusal What the guard answered.
+	 * @returns The reason shown to the caller.
+	 */
+	private refusalReason(series: Sequence, move: SequenceCounterMove, refusal: string): string {
+		const statesReason = Boolean(refusal?.trim());
+
+		if (statesReason) {
+			return refusal;
+		}
+
+		return `the feature that numbers the series '${series.key}' does not allow this ${move}.`;
+	}
+
+	/**
+	 * Reads one series of the caller's scope by id, under the row lock where the dialect has one.
+	 *
+	 * @param manager The transaction's manager.
+	 * @param id The series id.
+	 * @param tenantId The caller's tenant.
+	 * @param organizationId The caller's organization.
+	 * @returns The series.
+	 * @throws NotFoundException when no series of that id is in the caller's scope or organization boundary.
+	 */
+	private async lockScopedSeriesOrFail(
+		manager: SeriesManager,
+		id: ID,
+		tenantId: ID | undefined,
+		organizationId: ID | undefined
+	): Promise<Sequence> {
+		const series = await this.lockSeries(manager, {
+			id,
+			...(tenantId ? { tenantId } : {}),
+			...(organizationId ? { organizationId } : {})
+		});
+
+		return this.reachableSeriesOrFail(series, id, organizationId);
+	}
+
+	/**
+	 * The series a lookup by id found, when the caller may reach it.
+	 *
+	 * @param series What the lookup found.
+	 * @param id The series id the caller asked for.
+	 * @param organizationId The organization of the request.
+	 * @returns The series.
+	 * @throws NotFoundException when the lookup found none, or one outside the caller's organization boundary: both
+	 * get the same answer, so a caller is never told that another organization holds the identifier it asked about.
+	 */
+	private reachableSeriesOrFail(
+		series: Sequence | null | undefined,
+		id: ID,
+		organizationId: ID | undefined
+	): Sequence {
+		if (!series || !this.isInCallerOrganizationBoundary(series, organizationId)) {
+			throw new NotFoundException(
+				`${ApiErrorCode.RESOURCE_NOT_FOUND}: no numbering series '${String(id)}' exists in this organization.`
+			);
+		}
+
+		return series;
+	}
+
+	/**
+	 * Whether a series a read found lies inside the caller's organization boundary.
+	 *
+	 * A lookup made with the request's organization finds only that organization's series. A request with no
+	 * organization leaves it out of the lookup, and then the platform's boundary decides: a tenant admin, or a call
+	 * with no signed-in user, reaches every series of the tenant; anyone else reaches only the series stored without
+	 * an organization.
+	 *
+	 * @param series The series the lookup found.
+	 * @param organizationId The organization of the request.
+	 * @returns True when the caller may list, read, change or move the series.
+	 */
+	private isInCallerOrganizationBoundary(series: Sequence, organizationId: ID | undefined): boolean {
+		if (organizationId) {
+			return true;
+		}
+
+		return isWithinOrganizationBoundary(series.organizationId);
 	}
 
 	/**

@@ -43,11 +43,23 @@ export enum EmailTemplateEnum {
 	INVITE_USER = 'invite-user',
 	EMAIL_INVOICE = 'email-invoice',
 	EMAIL_ESTIMATE = 'email-estimate',
+	/** To the team member who created an estimate: the client accepted or declined it from `email-estimate`. */
+	ESTIMATE_ANSWERED = 'estimate-answered',
+	/** To the client of an unpaid invoice: it is due soon, or overdue (the organization's payment reminders). */
+	INVOICE_REMINDER = 'invoice-reminder',
+	/** To the buyer of an order: the order is confirmed, with its lines and totals (one template for every order source). */
+	ORDER_CONFIRMATION = 'order-confirmation',
 	EMPLOYEE_JOIN = 'employee-join',
 	EMAIL_RESET = 'email-reset',
 	ORGANIZATION_TEAM_JOIN_REQUEST = 'organization-team-join-request',
 	PAYMENT_RECEIPT = 'payment-receipt',
-	REJECT_CANDIDATE = 'reject-candidate'
+	REJECT_CANDIDATE = 'reject-candidate',
+	ACCOUNT_DELETION_REQUEST = 'account-deletion-request',
+	ACCOUNT_DELETION_COMPLETED = 'account-deletion-completed',
+	/** One Inbox entry, sent at once (the Inbox spec, FR-10 / FR-12). */
+	INBOX_NOTIFICATION = 'inbox-notification',
+	/** The daily digest of an employee's unread Inbox entries. */
+	INBOX_DIGEST = 'inbox-digest'
 }
 
 export interface ICustomizeEmailTemplateFindInput extends IBasePerTenantAndOrganizationEntityModel {

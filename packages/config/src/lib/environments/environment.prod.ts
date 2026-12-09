@@ -9,8 +9,10 @@ dotenv.config({ quiet: true });
 
 import { FileStorageProviderEnum, isKnownDefaultSecret } from '@gauzy/contracts';
 import { IEnvironment, IGauzyFeatures } from './ienvironment';
+import { DEFAULT_JWT_REFRESH_TOKEN_EXPIRATION_TIME } from './token-lifetimes';
 import { isEnvFlagEnabled, isFeatureEnabled, parseNonNegativeInt, resolveAppLink } from './environment.helper';
 import { resolveSocialAuthClients } from './social-auth.helper';
+import { resolveAuthSwitches } from './auth-switches.helper';
 import { resolveSecret } from './secret-resolver';
 
 /**
@@ -84,7 +86,8 @@ export const environment: IEnvironment = {
 	get JWT_REFRESH_TOKEN_SECRET(): string {
 		return process.env.JWT_REFRESH_TOKEN_SECRET!; // Validated at startup — must be set in production
 	},
-	JWT_REFRESH_TOKEN_EXPIRATION_TIME: parseInt(process.env.JWT_REFRESH_TOKEN_EXPIRATION_TIME) || 86400 * 7, // default JWT refresh token expire time (7 days)
+	JWT_REFRESH_TOKEN_EXPIRATION_TIME:
+		parseInt(process.env.JWT_REFRESH_TOKEN_EXPIRATION_TIME) || DEFAULT_JWT_REFRESH_TOKEN_EXPIRATION_TIME, // default JWT refresh token expire time (7 days)
 
 	/**
 	 * Email verification options
@@ -324,6 +327,7 @@ export const environment: IEnvironment = {
 	gauzyUserPath: process.env.GAUZY_USER_PATH,
 	gauzySeedPath: process.env.GAUZY_SEED_PATH,
 	allowSuperAdminRole: process.env.ALLOW_SUPER_ADMIN_ROLE === 'false' ? false : true,
+	authSwitches: resolveAuthSwitches(process.env, (message) => console.warn(message)),
 	reportCatalogueAuthoring: process.env.REPORT_CATALOGUE_AUTHORING_ENABLED === 'true',
 	electronResourcesPath: process.env.ELECTRON_RESOURCES_PATH,
 
@@ -456,5 +460,7 @@ export const gauzyToggleFeatures: IGauzyFeatures = {
 	FEATURE_SMTP: isFeatureEnabled('FEATURE_SMTP'),
 	FEATURE_ROLES_PERMISSION: isFeatureEnabled('FEATURE_ROLES_PERMISSION'),
 	FEATURE_EMAIL_VERIFICATION: isFeatureEnabled('FEATURE_EMAIL_VERIFICATION'),
-	FEATURE_OPEN_STATS: process.env.FEATURE_OPEN_STATS === 'true' // enable/disable global open stats endpoint configuration
+	FEATURE_OPEN_STATS: process.env.FEATURE_OPEN_STATS === 'true', // enable/disable global open stats endpoint configuration
+	// Chat is new behaviour: off unless FEATURE_CHAT=true (the other features default on).
+	FEATURE_CHAT: process.env['FEATURE_CHAT'] === 'true'
 };

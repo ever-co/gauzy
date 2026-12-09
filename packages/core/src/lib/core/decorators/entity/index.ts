@@ -3,5 +3,7 @@ export * from './column.decorator';
 export * from './embedded-column.decorator';
 export * from './entity.decorator';
 export * from './json-column.decorator';
+export * from './migration-owned-table';
+export * from './migration-owned-unique-index';
 export * from './relations';
 export * from './virtual-column.decorator';

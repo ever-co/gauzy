@@ -44,7 +44,7 @@ type Organization {
 	isDefault: Boolean!
 	"The public profile's path segment, when the organization publishes one."
 	profile_link: String
-	"The banner the public profile shows, as a URL."
+	"The tagline the public profile shows under the organization's name."
 	banner: String
 	"How many people work in the organization, as the row records it. A figure the row carries rather than one this surface counts."
 	totalEmployees: Int
@@ -129,14 +129,66 @@ type Organization {
 	requireReason: Boolean!
 	"Whether a manually recorded time entry must carry a description."
 	requireDescription: Boolean!
-	"Whether a time entry must name a project."
+	"""
+	Whether a new time entry must name a project. The server checks timer starts and time recorded by hand, not stops
+	or edits of existing logs. It files an entry without one under its task's project, then its team's default project,
+	and refuses it otherwise, except what a client sends with source `DESKTOP` (the desktop timer and the agent).
+	"""
 	requireProject: Boolean!
 	"Whether a time entry must name a task."
 	requireTask: Boolean!
 	"Whether a time entry must name a client."
 	requireClient: Boolean!
+	"""
+	Whether a new time entry must name a team. The server checks timer starts and time recorded by hand, not stops or
+	edits of existing logs. It files an entry without one under the employee's team when they have exactly one active
+	team in the organization (inactive, archived or deleted teams do not count), and refuses it otherwise, except what
+	a client sends with source `DESKTOP` (the desktop timer and the agent).
+	"""
+	requireTeam: Boolean!
+	"""
+	Whether only someone of a higher role may turn a person's time tracking on or off: an admin for anyone, another
+	admin and themselves included, a manager for the members of their teams, never for themselves or another manager.
+	Off by default: whoever may edit the employee or the membership may switch it.
+	"""
+	restrictTrackingSwitchToHigherRoles: Boolean!
+	"""
+	Whether a private project (`public` false) is kept to its members and managers and to those who hold
+	`ACCESS_PRIVATE_PROJECTS`: no project read answers it to anyone else. A project whose `public` is unset counts as
+	public. Off by default: every project of the organization is listed to whoever may view projects.
+	"""
+	enforcePrivateProjects: Boolean!
+	"""
+	Whether time logs keep the rates they were recorded at: a rate change without a day then prices only the time
+	recorded from then on. Off when null, as before the setting: a rate change prices all the time already tracked.
+	"""
+	timeLogsKeepTheirRates: Boolean
+
+	"""
+	Whether a member may discard their own running timer, which removes the run instead of keeping it. On by default,
+	and null counts as on.
+	"""
+	allowDiscardTimer: Boolean
+	"When set, a running timer may be discarded only within this many minutes of its start. Null sets no limit."
+	discardTimerWithinMinutes: Int
+	"""
+	Whether members may record breaks (time logs of type BREAK), which never count as worked, billable or invoiced time.
+	Off when null or false: a break is then refused.
+	"""
+	allowBreaks: Boolean
 	"Whether the organization renders times on a 12- or a 24-hour clock."
 	timeFormat: Int!
+	"""
+	The interval, in minutes, a client rounds each duration to in the reports and exports it shows: 1, 5, 6, 10, 15, 30
+	or 60. The API stores the rule and rounds nothing itself, and stored time never changes. Null, the default, means
+	no rounding.
+	"""
+	durationRoundingInterval: Int
+	"""
+	Which way a client rounds a duration to that interval: `UP`, `DOWN` or `NEAREST`. Null, the default, means no
+	rounding. Carried as its own value: the vocabulary is the platform's `DurationRoundingDirectionEnum`.
+	"""
+	durationRoundingDirection: String
 	"Whether a document's tax and its discount are stated as separate lines."
 	separateInvoiceItemTaxAndDiscount: Boolean
 	"The organization's public website."
@@ -313,6 +365,20 @@ input OrganizationContactDetailInput {
 }
 
 """
+The statements an admin confirms before screen capture is turned on for an organization in the EEA or the UK
+(issue #9872). The write is refused with `SCREENSHOT_CAPTURE_ACKNOWLEDGEMENT_REQUIRED`, naming the statements
+still missing, unless all three are true.
+"""
+input ScreenshotCaptureAcknowledgementInput {
+	"The organization has a lawful basis for capturing its workers' screens (GDPR Art. 6), assessed as necessary and proportionate."
+	lawfulBasis: Boolean
+	"The workers concerned were told, before capture starts, what is captured, why and for how long (GDPR Art. 13)."
+	employeeNotice: Boolean
+	"Any works council or employee-representative process this requires is complete, or none applies."
+	worksCouncil: Boolean
+}
+
+"""
 What a caller states when it files an organization.
 
 The members are the ones the delivered create body validates and the delivered handler reads. Three
@@ -352,6 +418,13 @@ input CreateOrganizationInput {
 	bonusType: String
 	"The contact row to file beside the organization."
 	contact: OrganizationContactDetailInput
+	"Whether the tracker captures screenshots. A new organization starts with it off unless this turns it on (issue #9872)."
+	allowScreenshotCapture: Boolean
+	"""
+	The admin's acknowledgement, required with all three statements true when this write turns screen capture on
+	for an organization in the EEA or the UK. Request-only: the server records who gave it and when.
+	"""
+	screenshotCaptureAcknowledgement: ScreenshotCaptureAcknowledgementInput
 }
 
 """
@@ -383,6 +456,13 @@ input UpdateOrganizationInput {
 	bonusPercentage: Float
 	bonusType: String
 	contact: OrganizationContactDetailInput
+	"Whether the tracker captures screenshots. Turning it on for an organization in the EEA or the UK takes the acknowledgement below."
+	allowScreenshotCapture: Boolean
+	"""
+	The admin's acknowledgement, required with all three statements true when this write turns screen capture on
+	for an organization in the EEA or the UK. Request-only: the server records who gave it and when.
+	"""
+	screenshotCaptureAcknowledgement: ScreenshotCaptureAcknowledgementInput
 	"Whether the public profile shows income."
 	show_income: Boolean
 	"Whether the public profile shows profits."

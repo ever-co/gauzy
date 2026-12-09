@@ -17,6 +17,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -24,6 +25,8 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { TaxFeatures } from '../tax.features';
 import { TAX_PERMISSION_VALUES, taxPermission } from '../tax.permissions';
 import { IResolvedTaxRegime, TaxWriteInput } from '../tax.types';
 import { TaxRegimeRate } from '../tax-regime-rate/tax-regime-rate.entity';
@@ -46,7 +49,8 @@ import { TaxRegimeService } from './tax-regime.service';
  * read-guarded without restating it; each authoring route below carries the editing permission instead.
  */
 @ApiTags('TaxRegime')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(TaxFeatures.TAX)
 @Permissions(taxPermission(TAX_PERMISSION_VALUES.TAX_REGIMES_VIEW))
 @Controller('/tax-regimes')
 export class TaxRegimeController extends CrudController<TaxRegime> {

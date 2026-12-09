@@ -16,10 +16,19 @@
 #   POSTGRES_IMAGE   default postgres:16
 #   BOOT_TIMEOUT_MIN default 60 — one boot, demo seed included
 #   GATED_PLUGIN_FLAGS  optional, upgrade mode: space-separated KEY=true switches of the plugins that load only when
-#                    switched on (the Ever Works integration, the Inbox, Inbox email, the email providers). Set, this
-#                    branch's image boots once more on the same database with them on, and its checks go to
-#                    "$RESULTS_DIR/<db>-gated/" (see "gated plugins" below). Unset, nothing of it runs.
+#                    switched on (the Ever Works integration, the Inbox, Inbox email, the email providers, advanced
+#                    access, the report builder, the integration hub). Set, this branch's image boots once more on the same database with them on, and its
+#                    checks go to "$RESULTS_DIR/<db>-gated/" (see "gated plugins" below). Unset, nothing of it runs.
 #   GATED_SMOKE_PATHS   optional: comma-separated GET routes of those plugins that must answer 200 then
+#   GATED_MIGRATION_PATHS  optional: space-separated path prefixes, repo-relative as NEW_MIGRATIONS lists them, of the
+#                    plugin packages those switches load (apps/api/src/plugins.ts). Default:
+#                    "packages/plugins/inbox/ packages/plugins/integration-ever-works/ packages/plugins/email-provider-
+#                    packages/plugins/advanced-access/ packages/plugins/report-builder/ packages/plugins/integration-hub/"
+#                    (GAUZY_INBOX_ENABLED / GAUZY_INBOX_EMAIL_ENABLED, EVER_WORKS_ENABLED, EMAIL_PROVIDER_*_ENABLED,
+#                    GAUZY_ADVANCED_ACCESS_ENABLED, GAUZY_REPORT_BUILDER_ENABLED, GAUZY_INTEGRATION_HUB_ENABLED).
+#                    When the gated boot runs, a new migration under one of them that the switches-off boot did not
+#                    record is left to the gated boot (an info row), which must record it. Set to "", none is left
+#                    to it: every missing migration fails the switches-off check, as without the gated boot.
 #
 # Every check is written to "$RESULTS_DIR/<label>/checks.tsv" as "check<TAB>pass|fail|info<TAB>detail" for the
 # job summary. The script exits 1 when any check failed. Nothing is pushed or published: the images stay on the
@@ -38,6 +47,10 @@ case "$MODE" in upgrade | fresh) ;; *) echo "unknown mode: $MODE" >&2; exit 2 ;;
 [ "$MODE" = fresh ] || : "${BEFORE_IMAGE:?}"
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:16}"
 BOOT_TIMEOUT_MIN="${BOOT_TIMEOUT_MIN:-60}"
+GATED_MIGRATION_PATHS="${GATED_MIGRATION_PATHS-packages/plugins/inbox/ packages/plugins/integration-ever-works/ packages/plugins/email-provider- packages/plugins/advanced-access/ packages/plugins/report-builder/ packages/plugins/integration-hub/}"
+# 1 when the "gated plugins" boot below runs (an upgrade with switches to turn on).
+GATED=0
+[ "$MODE" = upgrade ] && [ -n "${GATED_PLUGIN_FLAGS:-}" ] && GATED=1
 
 LABEL="$DB"
 [ "$MODE" = fresh ] && LABEL="$DB-fresh"
@@ -182,6 +195,17 @@ error_lines() {
 		grep -v 'INSECURE' | head -5 | cut -c1-300 || true
 }
 
+# migration_errors <boot log>: how many lines show a failed migration. The one tolerated QueryFailedError is develop's
+# AddDocumentChunkVector1790000002000 (see below). A connect retry ("[TypeOrmModule] Unable to connect to the database.
+# Retrying (n)...") is not a migration error when the same boot then reached "Listening at": TypeORM retried and
+# connected. The shared Postgres container answers the first connect of a boot late now and then.
+migration_errors() {
+	local retry='^$'
+	grep -q 'Listening at http' "$1" && retry='Unable to connect to the database\. Retrying \([0-9]+\)'
+	grep -E 'QueryFailedError|Error during migration|MigrationError|Unable to connect to the database' "$1" |
+		grep -v 'pgvector extension unavailable' | grep -Evc "$retry" || true
+}
+
 # dump_migrations <file>: the executed-migration rows ("timestamp<TAB>name"), as TypeORM recorded them.
 dump_migrations() {
 	if [ "$DB" = sqlite ]; then
@@ -315,8 +339,7 @@ awk '{ print } /Listening at http/ { exit }' "$OUT/after.log" >"$LOG"
 # One tolerated line: develop's AddDocumentChunkVector1790000002000 tries `CREATE EXTENSION vector` and, where the
 # server has no pgvector (the stock postgres image), logs "pgvector extension unavailable … QueryFailedError" and
 # degrades retrieval to lexical — a documented outcome, not a failed migration.
-errors="$(grep -E 'QueryFailedError|Error during migration|MigrationError|Unable to connect to the database' "$LOG" |
-	grep -vc 'pgvector extension unavailable' || true)"
+errors="$(migration_errors "$LOG")"
 if [ "${errors:-0}" = 0 ]; then
 	check "after: migration errors in the API log" pass "none"
 else
@@ -332,23 +355,45 @@ cut -f1 "$NEW_MIGRATIONS" | sort -u >"$OUT/new.names"
 comm -23 "$OUT/new.names" "$OUT/before.names" >"$OUT/expected.names"
 comm -23 "$OUT/expected.names" "$OUT/after.names" >"$OUT/missing.names"
 comm -13 "$OUT/expected.names" "$OUT/applied.names" >"$OUT/unexpected.names"
+# A gated plugin's migration (a file under GATED_MIGRATION_PATHS, and no file elsewhere of the same name) cannot run
+# with every switch off. When the gated boot below runs, one missing here is left to it ("deferred"): that boot checks
+# the whole expected.names again, so a gated migration that never runs still fails, in the "<db>-gated" column.
+: >"$OUT/gated.names"
+if [ "$GATED" = 1 ]; then
+	awk -F '\t' -v paths="$GATED_MIGRATION_PATHS" '
+		BEGIN { n = split(paths, prefix, " ") }
+		{ gated = 0; for (i = 1; i <= n; i++) if (index($2, prefix[i]) == 1) gated = 1 }
+		gated { g[$1] = 1 }
+		!gated { u[$1] = 1 }
+		END { for (name in g) if (!(name in u)) print name }' "$NEW_MIGRATIONS" | sort -u >"$OUT/gated.names"
+fi
+comm -12 "$OUT/missing.names" "$OUT/gated.names" >"$OUT/deferred.names"
+comm -23 "$OUT/missing.names" "$OUT/gated.names" >"$OUT/missing-off.names"
 
 applied=$(wc -l <"$OUT/applied.names")
 expected=$(wc -l <"$OUT/expected.names")
+expected_off=$(comm -23 "$OUT/expected.names" "$OUT/gated.names" | wc -l)
 missing=$(wc -l <"$OUT/missing.names")
+deferred=$(wc -l <"$OUT/deferred.names")
+missing_off=$(wc -l <"$OUT/missing-off.names")
 
 if [ "$MODE" = upgrade ]; then
-	check "after: migrations applied by the upgrade" "$([ "$applied" -gt 0 ] || [ "$expected" = 0 ] && echo pass || echo fail)" \
+	check "after: migrations applied by the upgrade" "$([ "$applied" -gt 0 ] || [ "$expected_off" = 0 ] && echo pass || echo fail)" \
 		"$applied (rows $(wc -l <"$OUT/before-migrations.tsv") -> $(wc -l <"$OUT/after-migrations.tsv"))"
 else
 	check "after: migrations recorded" "$([ -s "$OUT/after.names" ] && echo pass || echo fail)" "$(wc -l <"$OUT/after.names")"
 fi
 
-if [ "$missing" = 0 ]; then
-	check "after: every migration this branch adds is recorded" pass "$expected of $expected"
+if [ "$missing_off" = 0 ]; then
+	check "after: every migration this branch adds is recorded" pass \
+		"$((expected - missing)) of $expected$([ "$deferred" -gt 0 ] && echo ", the other $deferred left to the gated boot")"
 else
 	check "after: every migration this branch adds is recorded" fail \
-		"$((expected - missing)) of $expected; missing: $(head -5 "$OUT/missing.names" | tr '\n' ' ')$([ "$missing" -gt 5 ] && echo "… (+$((missing - 5)))")"
+		"$((expected - missing)) of $expected; missing: $(head -5 "$OUT/missing-off.names" | tr '\n' ' ')$([ "$missing_off" -gt 5 ] && echo "… (+$((missing_off - 5)))")"
+fi
+if [ "$deferred" -gt 0 ]; then
+	check "after: left to the gated boot" info \
+		"$deferred, a gated plugin's (they run only with its switch on): $(head -5 "$OUT/deferred.names" | tr '\n' ' ')$([ "$deferred" -gt 5 ] && echo "… (+$((deferred - 5)))")"
 fi
 
 if [ -s "$OUT/lost.names" ]; then
@@ -377,11 +422,12 @@ sed 's/^/    /' "$OUT/applied.names"
 
 # The plugins behind a switch (the Ever Works integration, the Inbox, Inbox email, the email providers) load, and
 # register their migrations, only when their switch is exactly `true`; the boots above run with every switch off, so
-# they never run those migrations (a new one of theirs reads as missing above until develop's image has it). Here
-# this branch's image boots once more on the SAME database with the switches on: their migrations have to apply on
-# top of everything above, and the API has to serve, the switched-on plugins' routes included. Additive: every
-# check above is unchanged; these go to their own column of the summary ("<db>-gated").
-if [ "$MODE" = upgrade ] && [ -n "${GATED_PLUGIN_FLAGS:-}" ]; then
+# they never run those migrations (a new one of theirs under GATED_MIGRATION_PATHS is left to this boot above: an
+# info row, not a failure). Here this branch's image boots once more on the SAME database with the switches on: their
+# migrations have to apply on top of everything above, and the API has to serve, the switched-on plugins' routes
+# included. These checks go to their own column of the summary ("<db>-gated"), and require every migration this
+# branch adds (the whole $MAIN_OUT/expected.names, the deferred ones included).
+if [ "$GATED" = 1 ]; then
 	MAIN_OUT="$OUT"
 	OUT="$RESULTS_DIR/$LABEL-gated"
 	mkdir -p "$OUT"
@@ -427,8 +473,7 @@ if [ "$MODE" = upgrade ] && [ -n "${GATED_PLUGIN_FLAGS:-}" ]; then
 		dump_migrations "$OUT/after-migrations.tsv"
 
 		awk '{ print } /Listening at http/ { exit }' "$OUT/gated.log" >"$OUT/gated-boot.log"
-		errors="$(grep -E 'QueryFailedError|Error during migration|MigrationError|Unable to connect to the database' "$OUT/gated-boot.log" |
-			grep -vc 'pgvector extension unavailable' || true)"
+		errors="$(migration_errors "$OUT/gated-boot.log")"
 		if [ "${errors:-0}" = 0 ]; then
 			check "gated plugins: migration errors in the API log" pass "none"
 		else

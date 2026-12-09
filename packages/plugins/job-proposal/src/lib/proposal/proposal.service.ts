@@ -1,8 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { FindManyOptions, Between, Raw, DeepPartial } from 'typeorm';
 import * as moment from 'moment';
-import { BaseEntityEnum, IPagination } from '@gauzy/contracts';
-import { FavoriteService, LIKE_OPERATOR, TenantAwareCrudService, sanitizeRichHtml } from '@gauzy/core';
+import {
+	BaseEntityEnum,
+	ID,
+	IPagination,
+	IProposalNeighbour,
+	IProposalNeighbours,
+	IProposalNeighboursFindInput
+} from '@gauzy/contracts';
+import { isPostgres } from '@gauzy/config';
+import {
+	FavoriteService,
+	LIKE_OPERATOR,
+	RequestContext,
+	TenantAwareCrudService,
+	prepareSQLQuery as p,
+	sanitizeRichHtml
+} from '@gauzy/core';
 import { Proposal } from './proposal.entity';
 import { MikroOrmProposalRepository } from './repository/mikro-orm-proposal.repository';
 import { TypeOrmProposalRepository } from './repository/type-orm-proposal.repository';
@@ -88,4 +103,136 @@ export class ProposalService extends TenantAwareCrudService<Proposal> {
 		// Return the paginated data after applying any modifications
 		return super.paginate(filter);
 	}
+
+	/**
+	 * Finds the proposals just before and just after one proposal, in the order the proposals list
+	 * uses: `valueDate` newest first, then `createdAt` newest first, then `id` ascending.
+	 *
+	 * The proposal is read first with the usual scoping (tenant, the caller's organization
+	 * boundary, and the caller's own employee when they cannot pick another one). So a proposal of
+	 * another tenant, or one the caller cannot open, is not found. The neighbours are then found in
+	 * the same list: the proposal's tenant and organization, and one employee when the caller is
+	 * limited to their own proposals or `employeeId` names one. If the proposal is not in that
+	 * employee's list, it has no neighbours.
+	 *
+	 * Each side is one query that returns at most one row. It joins the open proposal back in, and
+	 * takes the list's tenant and organization from that row. It also compares the dates with the
+	 * stored values: PostgreSQL keeps `createdAt` to the microsecond, which a JavaScript `Date`
+	 * would cut to the millisecond.
+	 *
+	 * @param id - The open proposal.
+	 * @param options - The employee selected in the header, if any.
+	 * @returns The previous and next proposal (`id` and dates), each `null` at the list's ends.
+	 * @throws NotFoundException when the caller cannot read the proposal.
+	 */
+	public async findNeighbours(id: ID, options: IProposalNeighboursFindInput = {}): Promise<IProposalNeighbours> {
+		// This read decides only whether the caller may open the proposal. Its scope columns are not
+		// used: on MikroORM, `tenantId`, `organizationId` and `employeeId` mirror their relations
+		// (`persist: false`), and a read that selects fields leaves them unset. The queries below read
+		// them from the proposal's own row instead.
+		await this.findOneByIdString(id, { select: { id: true } });
+
+		// A caller who cannot pick another employee only sees their own proposals, whatever they ask for.
+		const employeeId = RequestContext.currentEmployeeId() || options.employeeId || null;
+
+		const scope: IProposalNeighbourScope = { id, tenantId: RequestContext.currentTenantId(), employeeId };
+		const [previous, next] = await Promise.all([
+			this.findNeighbour('previous', scope),
+			this.findNeighbour('next', scope)
+		]);
+		return { previous, next };
+	}
+
+	/**
+	 * Whether the database puts rows with no `valueDate` first under `ORDER BY "valueDate" DESC`,
+	 * the order the list sends with no NULLS clause. PostgreSQL does; SQLite and MySQL sort NULL as
+	 * the lowest value, so those rows come last. The neighbour queries follow the same rule.
+	 */
+	protected nullValueDatesFirst(): boolean {
+		return isPostgres();
+	}
+
+	/**
+	 * Finds the one proposal directly before (`previous`) or after (`next`) the open proposal.
+	 *
+	 * The open proposal is joined in as `current`, and the rows are kept to its tenant and
+	 * organization. With an employee, both it and the rows must be that employee's, so a proposal
+	 * outside that employee's list has no neighbours. The WHERE clause keeps the rows on the asked
+	 * side of it, and the ORDER BY puts the nearest one first: the list's order for `next`, reversed
+	 * for `previous`. Rows with no `valueDate` are grouped by an explicit rank in both clauses, so
+	 * their place does not depend on how a database sorts NULL in either direction.
+	 *
+	 * @param side - Which neighbour to find.
+	 * @param scope - The open proposal, the caller's tenant and the employee whose list it is, if any.
+	 * @returns That neighbour's id and dates, or `null` when there is none.
+	 */
+	private async findNeighbour(
+		side: 'previous' | 'next',
+		{ id, tenantId, employeeId }: IProposalNeighbourScope
+	): Promise<IProposalNeighbour | null> {
+		const nullsFirst = this.nullValueDatesFirst();
+		const previous = side === 'previous';
+
+		// In the list's order, an earlier row has a later date (DESC) or, on equal dates, a lower id (ASC).
+		const later = previous ? '>' : '<';
+		const lowerId = previous ? '<' : '>';
+		const row = (column: string) => `"proposal"."${column}"`;
+		const current = (column: string) => `"current"."${column}"`;
+
+		// Rows with no valueDate sit before every dated row (nulls first) or after them (nulls last).
+		const acrossTheNullGroup =
+			previous === nullsFirst
+				? `(${row('valueDate')} IS NULL AND ${current('valueDate')} IS NOT NULL)`
+				: `(${row('valueDate')} IS NOT NULL AND ${current('valueDate')} IS NULL)`;
+		const sameValueDate = `(${row('valueDate')} = ${current('valueDate')} OR (${row('valueDate')} IS NULL AND ${current('valueDate')} IS NULL))`;
+		const onThisSide = [
+			`${row('valueDate')} ${later} ${current('valueDate')}`,
+			acrossTheNullGroup,
+			`(${sameValueDate} AND (${row('createdAt')} ${later} ${current('createdAt')} OR (${row('createdAt')} = ${current('createdAt')} AND ${row('id')} ${lowerId} ${current('id')})))`
+		].join(' OR ');
+
+		// Rank 0 sorts first in the list's order: the undated rows when they come first, else the dated ones.
+		const nullRank = `CASE WHEN ${row('valueDate')} IS NULL THEN ${nullsFirst ? 0 : 1} ELSE ${nullsFirst ? 1 : 0} END`;
+		const ascending = previous ? 'DESC' : 'ASC';
+		const descending = previous ? 'ASC' : 'DESC';
+
+		// The open proposal, in the caller's tenant (already checked by the scoped read; restated here).
+		const currentRow = tenantId
+			? `${current('id')} = :id AND ${current('tenantId')} = :tenantId`
+			: `${current('id')} = :id`;
+		const query = this.typeOrmRepository
+			.createQueryBuilder('proposal')
+			.innerJoin(this.typeOrmRepository.metadata.target, 'current', p(currentRow), {
+				id,
+				...(tenantId ? { tenantId } : {})
+			})
+			.select(['proposal.id', 'proposal.valueDate', 'proposal.createdAt'])
+			.where(p(`${row('tenantId')} = ${current('tenantId')}`))
+			.andWhere(p(`${row('organizationId')} = ${current('organizationId')}`));
+		if (employeeId) {
+			query.andWhere(p(`${row('employeeId')} = :employeeId AND ${current('employeeId')} = :employeeId`), {
+				employeeId
+			});
+		}
+		query
+			.andWhere(p(`(${onThisSide})`))
+			.orderBy(p(nullRank), ascending)
+			.addOrderBy(p(row('valueDate')), descending)
+			.addOrderBy(p(row('createdAt')), descending)
+			.addOrderBy(p(row('id')), ascending)
+			.limit(1);
+
+		const neighbour = await query.getOne();
+		return neighbour ? { id: neighbour.id, valueDate: neighbour.valueDate, createdAt: neighbour.createdAt } : null;
+	}
+}
+
+/** The open proposal and the list its neighbours are looked up in. */
+interface IProposalNeighbourScope {
+	/** The open proposal, which the caller may read. */
+	id: ID;
+	/** The caller's tenant; `null` without a signed-in caller (the scoped read then had none either). */
+	tenantId: ID | null;
+	/** The employee whose proposals the list shows, if any. */
+	employeeId: ID | null;
 }

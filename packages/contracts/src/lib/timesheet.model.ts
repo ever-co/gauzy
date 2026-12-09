@@ -174,6 +174,11 @@ export interface ITimeLog
 	projectId?: ID;
 	organizationContact?: IOrganizationContact;
 	organizationContactId?: ID;
+	/**
+	 * The invoice line that bills this time; the time is invoiced only while that line's invoice is live, not void, and
+	 * not a rejected estimate.
+	 */
+	invoiceItemId?: ID;
 	source?: TimeLogSourceEnum;
 	startedAt?: Date;
 	stoppedAt?: Date;
@@ -185,6 +190,67 @@ export interface ITimeLog
 	isBillable?: boolean;
 	isRunning?: boolean;
 	isEdited?: boolean;
+	/**
+	 * The member's billing rate when the log was recorded, and its currency (empty: the organization's). It prices
+	 * the log's time when `ratesStored` is true; a rate change moves it only from the date its editor names.
+	 */
+	billRateValue?: number | null;
+	billRateCurrency?: string | null;
+	/**
+	 * Whether the log stores the rates that price it. A log recorded outside the API (a restored archive) stores
+	 * none and is priced at the current rates.
+	 */
+	ratesStored?: boolean | null;
+	/**
+	 * The client rates the log keeps. Answered only on a read that asks for them (`withClientRates`), to a caller who
+	 * may read the client rates of the log's project: an admin, or a manager of the project.
+	 */
+	clientRates?: ITimeLogClientRates;
+}
+
+/**
+ * The rates a time log stores beside its billing rate. Generic reads never answer them: the pay rate is salary data
+ * and the client rates are read by rate editors only, as on the employee and the project.
+ */
+export interface ITimeLogStoredRates {
+	/** The member's pay rate when the log was recorded, and its currency (empty: the organization's). */
+	payRateValue?: number | null;
+	payRateCurrency?: string | null;
+	/** The project's client rate when the log was recorded. */
+	projectBillRateValue?: number | null;
+	/** The member's client rate on the project when the log was recorded, over the project's. */
+	projectMemberBillRateValue?: number | null;
+	/** The currency of the project's client rate. */
+	projectBillRateCurrency?: string | null;
+	/** The currency of the member's client rate on the project. */
+	projectMemberBillRateCurrency?: string | null;
+}
+
+/** The client rates a time log keeps, as a read that asks for them (`withClientRates`) answers them. */
+export type ITimeLogClientRates = Required<
+	Pick<
+		ITimeLogStoredRates,
+		| 'projectBillRateValue'
+		| 'projectMemberBillRateValue'
+		| 'projectBillRateCurrency'
+		| 'projectMemberBillRateCurrency'
+	>
+>;
+
+/**
+ * A reminder the platform sent about a running time log (`TimerReminder`): level 1 once the timer ran for the
+ * employee's threshold, level 2 at twice it. One row per log and level, so each is sent once whatever the processes.
+ */
+export interface ITimeLogReminder extends IBasePerTenantAndOrganizationEntityModel {
+	timeLog?: ITimeLog;
+	timeLogId: ID;
+	level: number;
+	/** The id its notification is filed under, chosen with the claim. */
+	employeeNotificationId: ID;
+	/** When the claim was taken, or taken over from a process that stopped before it filed the notification. */
+	claimedAt: Date;
+	/** When its notification was filed; unset while it is not. */
+	filedAt?: Date;
 }
 
 export interface ITimeLogCreateInput extends IBasePerTenantAndOrganizationEntityModel {
@@ -215,7 +281,9 @@ export enum TimeLogType {
 	TRACKED = 'TRACKED',
 	MANUAL = 'MANUAL',
 	IDLE = 'IDLE',
-	RESUMED = 'RESUMED'
+	RESUMED = 'RESUMED',
+	/** Time away from work. Counted apart: never in worked, billable or invoiced time. */
+	BREAK = 'BREAK'
 }
 
 export enum ManualTimeLogAction {
@@ -231,7 +299,13 @@ export enum TimeLogSourceEnum {
 	HUBSTAFF = 'HUBSTAFF',
 	UPWORK = 'UPWORK',
 	TEAMS = 'TEAMS',
-	CLOC = 'CLOC'
+	/**
+	 * Time logs written by the old time tracker that is now Ever Teams. The value is stored in existing rows and
+	 * sent by API clients, so it is kept as is; screens show it with the `TIMESHEET.SOURCES.CLOC` label.
+	 */
+	CLOC = 'CLOC',
+	/** A timer embedded in another product through the Ever Teams kit (widget, script tag or iframe). */
+	EMBED = 'EMBED'
 }
 
 export interface ITimeLogFilters extends IBasePerTenantAndOrganizationEntityModel {
@@ -243,6 +317,13 @@ export interface ITimeLogFilters extends IBasePerTenantAndOrganizationEntityMode
 	projectIds?: ID[];
 	teamIds?: ID[];
 	taskIds?: ID[];
+	/** Keeps the time logs that carry at least one of these tags (the log's own tags, not its task's). */
+	tagIds?: ID[];
+	/**
+	 * Keeps the time logs that carry no tag: alone, only those; with `tagIds`, those as well as the logs carrying one of
+	 * the tags.
+	 */
+	untagged?: boolean;
 	logType?: TimeLogType[];
 	source?: TimeLogSourceEnum[];
 	activityLevel?: {
@@ -394,10 +475,41 @@ export interface ITimerToggleInput
 	source?: TimeLogSourceEnum;
 	tags?: string[];
 	isBillable?: boolean;
+	/**
+	 * When true, time with a project (the one named, else its task's) is billable as that project is set, a project with
+	 * no setting counting as not billable; `isBillable` then applies only to time without a project. Left out, `isBillable`
+	 * decides as always (ever-co/ever-teams#5571).
+	 */
+	billableFromProject?: boolean;
 	manualTimeSlot?: boolean;
 	version?: string;
 	startedAt?: Date;
 	stoppedAt?: Date;
+	planDay?: string;
+	/**
+	 * The running time log a stop or a toggle is for, as the client last saw it. A stop naming another log than the
+	 * running one is refused, and the running one goes on. A start ignores it.
+	 */
+	timeLogId?: ID;
+}
+
+/**
+ * Moves the start of the caller's running timer, earlier or later, while it keeps running.
+ */
+export interface ITimerStartMoveInput {
+	/** The new start. Not later than now, and no overlap with another entry of the caller. */
+	startedAt: Date;
+	/** Why the tracked time changed. Required when the organization asks for a reason (`requireReason`). */
+	reason?: string;
+}
+
+/** A discard of the caller's running timer: the run is removed instead of kept. */
+export interface ITimerDiscardInput extends IBasePerTenantAndOrganizationEntityModel {
+	/**
+	 * The running time log the discard is for, as the client last saw it. A discard naming another log than the
+	 * running one is refused, and the running one goes on.
+	 */
+	timeLogId?: ID;
 }
 
 export interface IManualTimeInput extends IBasePerTenantAndOrganizationEntityModel {
@@ -411,8 +523,48 @@ export interface IManualTimeInput extends IBasePerTenantAndOrganizationEntityMod
 	startedAt?: Date;
 	stoppedAt?: Date;
 	editedAt?: Date;
+	/**
+	 * On an update, the `updatedAt` the entry was read with (ever-co/ever-teams#5382): stated, the update is saved only
+	 * while the entry still holds it, else nothing is saved and the answer is 409 `CONCURRENT_MODIFICATION`. Left out,
+	 * the update is saved as it always was. Never a column.
+	 */
+	expectedUpdatedAt?: Date | string | null;
 	tags?: string[];
 	isBillable?: boolean;
+	/**
+	 * When true, time with a project (the one named, else its task's) is billable as that project is set, a project with
+	 * no setting counting as not billable; `isBillable` then applies only to time without a project. Left out, `isBillable`
+	 * decides as always (ever-co/ever-teams#5571).
+	 */
+	billableFromProject?: boolean;
+}
+
+/** The tags a time log is filed under from now on, by id: an empty list takes them all off. */
+export interface ITimeLogTagsInput extends IBasePerTenantAndOrganizationEntityModel {
+	tags: ID[];
+}
+
+/**
+ * A split of one stopped time log at a moment of its range (`POST /timesheet/time-log/:id/split`): the log ends at
+ * `splitAt`, and a second log runs from `splitAt` to its old end. The other fields name what the second part changes;
+ * every field left out is copied from the log.
+ */
+export interface ITimeLogSplitInput {
+	/** Where the log is split. On a log of tracked time, a slot boundary (every ten minutes). */
+	splitAt: Date;
+	/** The second part's task, project and notes, when they differ from the log's. */
+	taskId?: ID | null;
+	projectId?: ID | null;
+	description?: string | null;
+	isBillable?: boolean;
+	/** Why the time changes, kept in both parts' history; required where the organization asks for one. */
+	reason?: string | null;
+}
+
+/** The two time logs a split leaves: the log, now ending at the split, and the part after it. */
+export interface ITimeLogSplitResult {
+	first: ITimeLog;
+	second: ITimeLog;
 }
 
 export interface IGetTimeLogInput extends ITimeLogFilters, IBaseRelationsEntityModel {
@@ -423,6 +575,21 @@ export interface IGetTimeLogInput extends ITimeLogFilters, IBaseRelationsEntityM
 export interface IGetTimeLogReportInput extends IGetTimeLogInput {
 	groupBy?: ReportGroupByFilter;
 	isEdited?: boolean;
+	billableOnly?: boolean;
+	includeTimeWithoutTeam?: boolean;
+	/**
+	 * Leave out the time a live invoice bills: a line that is not removed, of an invoice neither removed nor void, nor
+	 * a rejected estimate.
+	 */
+	notInvoiced?: boolean;
+	/** Keep breaks (time logs of type BREAK) in a read that lists entries. Totals never count breaks. */
+	includeBreaks?: boolean;
+	/**
+	 * Answer the client rates each log keeps (the entry list and the daily report only), for a caller who may read the
+	 * client rates of every project asked: an admin, or a manager of each project named in `projectIds`. Anyone else
+	 * is refused.
+	 */
+	withClientRates?: boolean;
 }
 
 export interface IGetTimeLogConflictInput extends IBasePerTenantAndOrganizationEntityModel, IBaseRelationsEntityModel {
@@ -430,6 +597,11 @@ export interface IGetTimeLogConflictInput extends IBasePerTenantAndOrganizationE
 	startDate: string | Date;
 	endDate: string | Date;
 	employeeId: ID;
+	/**
+	 * Also answer work logs without time slots. By default a work log takes part only with a slot; a break always does.
+	 * Set only by the server, for a break started in the past (#11920).
+	 */
+	includeSlotless?: boolean;
 }
 
 export interface IGetTimeSlotInput extends ITimeLogFilters, IBaseRelationsEntityModel {
@@ -448,12 +620,39 @@ export interface IBulkActivitiesInput extends IBasePerTenantAndOrganizationEntit
 	activities: IActivity[];
 }
 
+/**
+ * One time log as a row of the daily report. `organizationTeamId` is stated only when the report includes the time
+ * logged without a team (`includeTimeWithoutTeam`), and is null for that time.
+ */
+export interface IReportDayTaskRow {
+	task?: ITask | null;
+	description?: string | null;
+	duration?: number;
+	client?: (Pick<IOrganizationContact, 'id' | 'name'> & { imageUrl?: string | null }) | null;
+	organizationTeamId?: ID | null;
+	/**
+	 * The billing rate that prices this entry, and its currency (empty: the organization's): the rate the log stores,
+	 * or the member's current rate for a log that stores none.
+	 */
+	billRateValue?: number | null;
+	billRateCurrency?: string | null;
+	/** Whether the entry's log keeps the rates that price it. Stated with `clientRates` only. */
+	ratesStored?: boolean;
+	/** The client rates the entry's log keeps, on a report that asks for them (`withClientRates`). */
+	clientRates?: ITimeLogClientRates;
+	/** The tags the entry carries, each counted in its own group by a client that groups by tag. */
+	tags?: ITimeLogTag[];
+}
+
+/** A tag as a time log read answers it: what a chip shows. */
+export type ITimeLogTag = Pick<ITag, 'id' | 'name' | 'color'>;
+
 export interface IReportDayGroupByDate {
 	date: string;
 	logs: {
-		project: IOrganizationProject;
+		project: IOrganizationProject | null;
 		employeeLogs: {
-			tasks: ITask[];
+			tasks: IReportDayTaskRow[];
 			employee: IEmployee;
 			sum: number;
 			activity: number;
@@ -461,21 +660,31 @@ export interface IReportDayGroupByDate {
 	}[];
 }
 
+/** Which of the employee's rates priced what they are owed: the pay rate, or the billing rate while no pay rate is set. */
+export type OwedRateSource = 'pay' | 'billing';
+
 export interface IAmountOwedReport {
 	date: string;
+	/**
+	 * One line per employee, or one per currency when the rates their time logs store that day are in several:
+	 * amounts in different currencies are never added.
+	 */
 	employees: {
 		employee: IEmployee;
 		duration: number;
 		amount: number;
+		rateSource?: OwedRateSource;
+		/** The currency `amount` is in. */
+		currency?: string | null;
 	}[];
 }
 
 export interface IReportDayGroupByDate {
 	date: string;
 	logs: {
-		project: IOrganizationProject;
+		project: IOrganizationProject | null;
 		employeeLogs: {
-			tasks: ITask[];
+			tasks: IReportDayTaskRow[];
 			employee: IEmployee;
 			sum: number;
 			activity: number;
@@ -487,21 +696,21 @@ export interface IReportDayGroupByEmployee {
 	employee: IEmployee;
 	logs: {
 		date: string;
-		employeeLogs: {
+		projectLogs: {
 			sum: number;
 			activity: number;
-			project: IOrganizationProject;
-			tasks: ITask[];
+			project: IOrganizationProject | null;
+			tasks: IReportDayTaskRow[];
 		}[];
 	}[];
 }
 
 export interface IReportDayGroupByProject {
-	project: IOrganizationProject;
+	project: IOrganizationProject | null;
 	logs: {
 		date: string;
 		employeeLogs: {
-			tasks: ITask[];
+			tasks: IReportDayTaskRow[];
 			employee: IEmployee;
 			sum: number;
 			activity: number;
@@ -512,17 +721,17 @@ export interface IReportDayGroupByProject {
 export interface IReportDayGroupByClient {
 	client: IOrganizationContact;
 	logs: {
-		project: IOrganizationProject;
+		project: IOrganizationProject | null;
 		logs: {
 			date: string;
-			employeeLogs: {
-				tasks: ITask[];
+			projectLogs: {
+				tasks: IReportDayTaskRow[];
 				employee: IEmployee;
 				sum: number;
 				activity: number;
 			}[];
 		}[];
-	};
+	}[];
 }
 
 export type IReportDayData =

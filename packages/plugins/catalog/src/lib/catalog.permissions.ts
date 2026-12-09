@@ -15,6 +15,8 @@ export const CATALOG_PERMISSION_VALUES = {
 	PRODUCTS_EDIT: 'PRODUCTS_EDIT',
 	PRODUCTS_DELETE: 'PRODUCTS_DELETE',
 	PRODUCTS_BULK_IMPORT: 'PRODUCTS_BULK_IMPORT',
+	PRODUCTS_MERGE: 'PRODUCTS_MERGE',
+	CATALOG_SETTINGS_EDIT: 'CATALOG_SETTINGS_EDIT',
 	COLLECTIONS_VIEW: 'COLLECTIONS_VIEW',
 	COLLECTIONS_CREATE: 'COLLECTIONS_CREATE',
 	COLLECTIONS_EDIT: 'COLLECTIONS_EDIT',
@@ -68,6 +70,21 @@ export const CATALOG_PERMISSIONS: PluginPermissionContribution[] = [
 		group: 'ADMINISTRATION',
 		description: 'Run the catalog bulk endpoint.',
 		defaultFor: ['SUPER_ADMIN']
+	},
+	{
+		value: CATALOG_PERMISSION_VALUES.PRODUCTS_MERGE,
+		label: 'Merge products',
+		group: 'GENERAL',
+		description:
+			'Merge one item into another, and change the code of an item that already appears on transactions.',
+		defaultFor: ['SUPER_ADMIN', 'ADMIN']
+	},
+	{
+		value: CATALOG_PERMISSION_VALUES.CATALOG_SETTINGS_EDIT,
+		label: 'Edit catalog settings',
+		group: 'ADMINISTRATION',
+		description: 'Change the item settings of an organization and the defaults set on brands and item groups.',
+		defaultFor: ['SUPER_ADMIN', 'ADMIN']
 	},
 	{
 		value: CATALOG_PERMISSION_VALUES.COLLECTIONS_VIEW,

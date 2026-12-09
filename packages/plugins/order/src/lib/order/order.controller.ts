@@ -20,6 +20,7 @@ import {
 	AbstractValidationPipe,
 	BaseQueryDTO,
 	CrudController,
+	FeatureFlagGuard,
 	Idempotent,
 	Permissions,
 	PermissionGuard,
@@ -30,9 +31,11 @@ import {
 	Versioned,
 	versionExpectationOf
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { Order } from './order.entity';
 import { IOrderApprovalRequested, OrderService } from './order.service';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import { CreateOrderDTO, UpdateOrderDTO } from './dto';
 import { OrderChangeService } from '../order-change/order-change.service';
 import { OrderCreditLineService } from '../order-credit-line/order-credit-line.service';
@@ -64,9 +67,14 @@ import { CreateOrderCreditLineDTO } from '../order-credit-line/dto';
  *   the aggregate the order's version describes, and its own `version` column means something else —
  *   the order version the change produces. A route whose path names only the change states no resource,
  *   because the order it belongs to is resolved by the handler.
+ *
+ * Every route answers `404` while `FEATURE_ORDER` is off for the tenant. `request-approval` and `approve` read
+ * that code alone: `FEATURE_ORDER_APPROVALS` decides whether a placed order is routed to approval by value,
+ * never whether these two routes answer.
  */
 @ApiTags('Order')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 @Controller('/orders')
 export class OrderController extends CrudController<Order> {

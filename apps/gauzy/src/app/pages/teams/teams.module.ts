@@ -9,9 +9,13 @@ import {
 	NbSpinnerModule,
 	NbSelectModule,
 	NbBadgeModule,
+	NbCheckboxModule,
 	NbTooltipModule,
-	NbPopoverModule
+	NbPopoverModule,
+	NbToggleModule
 } from '@nebular/theme';
+import { NgSelectModule } from '@ng-select/ng-select';
+import { ColorPickerComponent, ColorPickerDirective } from 'ngx-color-picker';
 import { NgxPermissionsModule } from 'ngx-permissions';
 import { TranslatePipe } from '@ngx-translate/core';
 import { OrganizationTeamsService } from '@gauzy/ui-core/core';
@@ -27,6 +31,7 @@ import {
 	TagsColorInputModule,
 	RecordViewModule
 } from '@gauzy/ui-core/shared';
+import { PageExtensionSlotComponent } from '@gauzy/plugin-ui';
 import { TeamsRoutingModule } from './teams-routing.module';
 import { TeamsComponent } from './teams.component';
 import { TeamsMutationComponent } from './teams-mutation/teams-mutation.component';
@@ -46,11 +51,16 @@ import { EmployeeHoursChartComponent } from '../employees/view-employee/employee
 		NbSpinnerModule,
 		NbSelectModule,
 		NbBadgeModule,
+		NbCheckboxModule,
+		NgSelectModule,
+		ColorPickerComponent,
+		ColorPickerDirective,
 		SharedModule,
 		CardGridModule,
 		FavoriteToggleModule,
 		NbTooltipModule,
 		NbPopoverModule,
+		NbToggleModule,
 		TeamsRoutingModule,
 		NbDialogModule.forChild(),
 		TranslatePipe,
@@ -61,7 +71,9 @@ import { EmployeeHoursChartComponent } from '../employees/view-employee/employee
 		ImageUploaderModule,
 		RecordViewModule,
 		EmployeeHoursChartComponent,
-		TaskViewHeaderComponent
+		TaskViewHeaderComponent,
+		// The view page's actions slot: what plugins add beside the favorite toggle (the chat's "Team chat").
+		PageExtensionSlotComponent
 	],
 	declarations: [TeamsComponent, TeamsMutationComponent, ViewTeamComponent],
 	providers: [OrganizationTeamsService]

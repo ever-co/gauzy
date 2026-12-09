@@ -16,6 +16,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -23,13 +24,16 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../catalog.permissions';
 import { CreateProductVariantMediaDTO, UpdateProductVariantMediaDTO } from './dto';
 import { ProductVariantMedia } from './product-variant-media.entity';
 import { ProductVariantMediaService } from './product-variant-media.service';
 
 @ApiTags('ProductVariantMedia')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(CatalogFeatures.CATALOG)
 @Permissions(catalogPermission(CATALOG_PERMISSION_VALUES.PRODUCTS_VIEW))
 @Controller('/product-variant-media')
 export class ProductVariantMediaController extends CrudController<ProductVariantMedia> {

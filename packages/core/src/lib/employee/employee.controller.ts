@@ -26,6 +26,8 @@ import {
 	LanguagesEnum,
 	IPagination,
 	IEmployee,
+	IEmployeePayRate,
+	IEmployeeUpdateInput,
 	IEmployeePresence,
 	ID
 } from '@gauzy/contracts';
@@ -56,6 +58,8 @@ import {
 	EmployeePresenceDTO,
 	EmployeeListQueryDTO
 } from './dto';
+import { withoutOwnPayRateWrite, withoutPayRateCriteria, withoutPayRateKeys } from './pay-rate';
+import { RespondsWithPayRate } from '../core/interceptors/employee-pay-rate-scrub';
 import { SensitiveRelations } from '../core/decorators/sensitive-relations.decorator';
 import { SensitiveRelationsInterceptor } from '../core/interceptors/sensitive-relations.interceptor';
 import { ORGANIZATION_SENSITIVE_RELATIONS } from '../core/util/organization-sensitive-relations.config';
@@ -199,8 +203,10 @@ export class EmployeeController extends CrudController<Employee> {
 	@Get('/count')
 	@UseValidationPipe()
 	async getCount(@Query() options: CountQueryDTO<Employee>): Promise<number> {
+		// The count's query keys are its filter: a count by pay rate would tell the rate
+		const criteria = withoutPayRateKeys(options) as CountQueryDTO<Employee>;
 		// The headcount is people: agent employees (`kind = 'agent'`) are not counted.
-		return await this._employeeService.countBy({ ...options, kind: EmployeeKindEnum.HUMAN });
+		return await this._employeeService.countBy({ ...criteria, kind: EmployeeKindEnum.HUMAN });
 	}
 
 	/**
@@ -229,7 +235,7 @@ export class EmployeeController extends CrudController<Employee> {
 	@Get('/pagination')
 	@UseValidationPipe({ transform: true })
 	async pagination(@Query() params: BaseQueryDTO<Employee>): Promise<IPagination<IEmployee>> {
-		return await this._employeeService.pagination(params);
+		return await this._employeeService.pagination(withoutPayRateCriteria(params));
 	}
 
 	/**
@@ -256,29 +262,35 @@ export class EmployeeController extends CrudController<Employee> {
 	})
 	@ApiResponse({
 		status: HttpStatus.FORBIDDEN,
-		description: 'Without an organization-wide view, organizationTeamId must be a team the caller belongs to.'
+		description:
+			'Without an organization-wide view, a named team or project must be one the caller belongs to, ' +
+			'and the caller must have an employee record. Naming neither lists the people the caller shares ' +
+			'an active team or project with.'
 	})
 	@Permissions(PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_MEMBERS_VIEW)
 	@Get('/members')
 	@UseValidationPipe()
 	async getMembers(@Query() options: FindMembersInputDTO): Promise<IPagination<IEmployee>> {
-		// ORG_MEMBERS_VIEW, which the EMPLOYEE role holds, only covers the caller's own teams: findMembers
-		// filters by team only when one is given, so without this check it returns the whole organization.
-		// isMemberOfTeam fails closed on a missing team id or a caller without an employee record.
+		// ORG_MEMBERS_VIEW, which the EMPLOYEE role holds, only covers the people the caller works with:
+		// findMembers filters by team or project only when one is given, so without this scope it returns
+		// the whole organization. scopeMembersRead fails closed on a caller without an employee record.
 		const hasOrganizationWideView = RequestContext.hasAnyPermission([
 			PermissionsEnum.ALL_ORG_VIEW,
 			PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
 		]);
-		if (
-			!hasOrganizationWideView &&
-			!(await this._managedEmployeeService.isMemberOfTeam(
-				RequestContext.currentEmployeeId(),
-				options.organizationTeamId
-			))
-		) {
-			throw new ForbiddenException('You can only list the members of a team you belong to.');
+		if (hasOrganizationWideView) {
+			return await this._employeeService.findMembers(options);
 		}
-		return await this._employeeService.findMembers(options);
+
+		const scope = await this._managedEmployeeService.scopeMembersRead(
+			RequestContext.currentEmployeeId(),
+			options.organizationTeamId,
+			options.organizationProjectId
+		);
+		if (!scope.allowed) {
+			throw new ForbiddenException('You can only list the members of a team or project you belong to.');
+		}
+		return await this._employeeService.findMembers(options, scope.employeeIds);
 	}
 
 	/**
@@ -334,7 +346,8 @@ export class EmployeeController extends CrudController<Employee> {
 	async findAll(@Query() options: EmployeeListQueryDTO): Promise<IPagination<IEmployee>> {
 		// `kind` narrows the list to people or to agents (`GET /employee?kind=agent`); absent, the list is
 		// unchanged. It is a column condition, not a find option, so it is taken out of the options.
-		const { kind, ...findOptions } = options;
+		const { kind, ...requestedOptions } = options;
+		const findOptions = withoutPayRateCriteria(requestedOptions);
 
 		// Enforce that only active, non-archived users are retrieved
 		const where = {
@@ -450,7 +463,50 @@ export class EmployeeController extends CrudController<Employee> {
 	@Put('/:id')
 	@UseValidationPipe({ whitelist: true })
 	async update(@Param('id', UUIDValidationPipe) id: ID, @Body() entity: UpdateEmployeeDTO): Promise<IEmployee> {
-		return await this._commandBus.execute(new EmployeeUpdateCommand(id, entity));
+		await this._employeeService.assertOwnPayRateUnchanged(id, entity);
+		const { ratesApplyFrom, ...input } = entity;
+		if (ratesApplyFrom) {
+			this._employeeService.assertMayRepriceTimeOf(id);
+		}
+		const changes = withoutOwnPayRateWrite(id, input);
+		const employee = await this._commandBus.execute(new EmployeeUpdateCommand(id, changes));
+		return await this.withRepricedTime(id, employee, changes, ratesApplyFrom);
+	}
+
+	/**
+	 * The updated employee, with how many time logs took its new rates (`repricedTimeLogs`) when the update re-priced
+	 * any: from the day it named, or, without one, all the time already tracked unless the organization's time logs
+	 * keep their rates (see EmployeeService.repriceTimeFrom). Otherwise the answer is the employee as before.
+	 */
+	private async withRepricedTime(
+		id: ID,
+		employee: IEmployee,
+		changes: IEmployeeUpdateInput,
+		ratesApplyFrom: string | undefined
+	): Promise<IEmployee> {
+		const repricedTimeLogs = await this._employeeService.repriceTimeFrom(id, changes, ratesApplyFrom);
+		if (repricedTimeLogs === undefined) {
+			return employee;
+		}
+		return Object.assign(employee, { repricedTimeLogs });
+	}
+
+	/**
+	 * An employee's pay rate, for the employee themself or a holder of ORG_EMPLOYEES_EDIT. Generic employee reads
+	 * never return it.
+	 */
+	@ApiOperation({ summary: "An employee's pay rate, for the employee or a rate editor" })
+	@ApiResponse({ status: HttpStatus.OK, description: 'The pay rate and the currency it is in' })
+	@ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'Neither the employee nor a rate editor' })
+	@Permissions()
+	@RespondsWithPayRate()
+	@Get('/:id/pay-rate')
+	@UseValidationPipe({ whitelist: true })
+	async findPayRate(
+		@Param('id', UUIDValidationPipe) id: ID,
+		@Query() options: TenantOrganizationBaseDTO
+	): Promise<IEmployeePayRate> {
+		return await this._employeeService.findPayRate(id, options.organizationId);
 	}
 
 	/**
@@ -475,7 +531,12 @@ export class EmployeeController extends CrudController<Employee> {
 	@Put('/:id/profile')
 	@UseValidationPipe({ whitelist: true })
 	async updateProfile(@Param('id', UUIDValidationPipe) id: ID, @Body() entity: UpdateProfileDTO): Promise<IEmployee> {
-		return await this._commandBus.execute(new EmployeeUpdateCommand(id, entity));
+		const { ratesApplyFrom, ...changes } = entity;
+		if (ratesApplyFrom) {
+			this._employeeService.assertMayRepriceTimeOf(id);
+		}
+		const employee = await this._commandBus.execute(new EmployeeUpdateCommand(id, changes));
+		return await this.withRepricedTime(id, employee, changes, ratesApplyFrom);
 	}
 
 	/**

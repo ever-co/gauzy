@@ -1,138 +1,327 @@
-<nb-card class="initiative-detail" [nbSpinner]="loading" nbSpinnerStatus="primary">
+<nb-card class="initiative-detail" [nbSpinner]="loading || deleting" nbSpinnerStatus="primary">
+	<!-- Back, where the initiative sits (Strategic Initiatives, as a link), its title and state; Edit and
+	     Delete on the trailing edge. -->
 	<nb-card-header class="header">
-		<div class="title">
-			<button nbButton ghost size="small" (click)="back()" [attr.aria-label]="'BUTTONS.BACK' | translate">
+		<div class="heading">
+			<button
+				nbButton
+				ghost
+				size="small"
+				class="back"
+				(click)="back()"
+				[nbTooltip]="'BUTTONS.BACK' | translate"
+				[attr.aria-label]="'BUTTONS.BACK' | translate"
+			>
 				<nb-icon icon="arrow-back-outline"></nb-icon>
 			</button>
-			<h4>{{ initiative?.title || ('STRATEGIC_INITIATIVES.HEADER' | translate) }}</h4>
-			@if (initiative) {
-				<span class="badge" [class]="'state-' + initiative.state">
-					{{ 'STRATEGIC_INITIATIVES.STATES.' + (initiative.state | uppercase) | translate }}
-				</span>
-			}
+			<div class="heading-text">
+				<nav class="crumbs" [attr.aria-label]="'STRATEGIC_INITIATIVES.HEADER' | translate">
+					<a class="crumb" routerLink="/pages/goals/initiatives">{{
+						'STRATEGIC_INITIATIVES.HEADER' | translate
+					}}</a>
+				</nav>
+				<div class="title-row">
+					<h4 class="title">{{ initiative?.title || ('STRATEGIC_INITIATIVES.HEADER' | translate) }}</h4>
+					@if (initiative) {
+						<span class="state" [attr.data-state]="initiative.state">
+							<span class="state-dot" aria-hidden="true"></span>
+							{{ 'STRATEGIC_INITIATIVES.STATES.' + (initiative.state | uppercase) | translate }}
+						</span>
+					}
+				</div>
+			</div>
 		</div>
 		@if (initiative) {
-			<ng-template [ngxPermissionsOnly]="[PermissionsEnum.ORG_STRATEGIC_INITIATIVE_UPDATE]">
-				<button nbButton status="primary" size="small" (click)="edit()">
-					<nb-icon icon="edit-outline"></nb-icon>
-					{{ 'BUTTONS.EDIT' | translate }}
-				</button>
-			</ng-template>
+			<div class="header-actions">
+				<ng-template [ngxPermissionsOnly]="[PermissionsEnum.ORG_STRATEGIC_INITIATIVE_DELETE]">
+					<button
+						nbButton
+						ghost
+						size="small"
+						class="icon-action"
+						[disabled]="deleting"
+						[nbTooltip]="'BUTTONS.DELETE' | translate"
+						[attr.aria-label]="'BUTTONS.DELETE' | translate"
+						(click)="delete()"
+					>
+						<nb-icon status="danger" icon="trash-2-outline"></nb-icon>
+					</button>
+				</ng-template>
+				<ng-template [ngxPermissionsOnly]="[PermissionsEnum.ORG_STRATEGIC_INITIATIVE_UPDATE]">
+					<button nbButton status="primary" size="small" class="edit" (click)="edit()">
+						<nb-icon icon="edit-outline"></nb-icon>
+						{{ 'BUTTONS.EDIT' | translate }}
+					</button>
+				</ng-template>
+			</div>
 		}
 	</nb-card-header>
 	<nb-card-body>
 		@if (notFound) {
-			<div class="empty">{{ 'STRATEGIC_INITIATIVES.NOT_FOUND' | translate }}</div>
+			<div class="empty">
+				<nb-icon icon="search-outline" aria-hidden="true"></nb-icon>
+				<p>{{ 'STRATEGIC_INITIATIVES.NOT_FOUND' | translate }}</p>
+				<button nbButton ghost status="basic" size="small" (click)="back()">
+					<nb-icon icon="arrow-back-outline"></nb-icon>
+					{{ 'STRATEGIC_INITIATIVES.HEADER' | translate }}
+				</button>
+			</div>
 		}
 		@if (initiative) {
-			<section class="block">
-				<h6>{{ 'STRATEGIC_INITIATIVES.INTENT' | translate }}</h6>
-				<p class="intent">{{ initiative.intent || '—' }}</p>
-			</section>
+			<!-- An issue view: the substance (intent, risks and notes, what is aligned to it) on the left, the
+			     fields as label / value rows in a column on the right that stays in view while the left scrolls. -->
+			<div class="detail-layout">
+				<div class="main">
+					<section class="section">
+						<h6 class="section-title">{{ 'STRATEGIC_INITIATIVES.INTENT' | translate }}</h6>
+						<p class="text" [class.muted]="!initiative.intent">{{ initiative.intent || '—' }}</p>
+					</section>
 
-			<section class="facts">
-				<div>
-					<span class="label">{{ 'STRATEGIC_INITIATIVES.STEWARD' | translate }}</span>
-					<span>{{ stewardName() }}</span>
-				</div>
-				<div>
-					<span class="label">{{ 'STRATEGIC_INITIATIVES.VISIBILITY' | translate }}</span>
-					<span>
-						{{
-							'STRATEGIC_INITIATIVES.VISIBILITY_SCOPES.' + (initiative.visibilityScope | uppercase)
-								| translate
-						}}
-					</span>
-				</div>
-				<div>
-					<span class="label">{{ 'STRATEGIC_INITIATIVES.CONFIDENCE' | translate }}</span>
-					<span>
-						@if (signals.confidenceLevel) {
-							{{
-								'STRATEGIC_INITIATIVES.CONFIDENCE_LEVELS.' + (signals.confidenceLevel | uppercase)
-									| translate
-							}}
-						} @else {
-							—
-						}
-					</span>
-				</div>
-				<div>
-					<span class="label">{{ 'STRATEGIC_INITIATIVES.MOMENTUM' | translate }}</span>
-					<span>
-						@if (signals.perceivedMomentum) {
-							{{
-								'STRATEGIC_INITIATIVES.MOMENTUMS.' + (signals.perceivedMomentum | uppercase) | translate
-							}}
-						} @else {
-							—
-						}
-					</span>
-				</div>
-				<div>
-					<span class="label">{{ 'STRATEGIC_INITIATIVES.LAST_ASSESSED' | translate }}</span>
-					<span>{{ signals.lastAssessedAt ? (signals.lastAssessedAt | date: 'medium') : '—' }}</span>
-				</div>
-			</section>
-
-			@if (signals.knownRisks?.length || signals.strategicNotes) {
-				<section class="block">
 					@if (signals.knownRisks?.length) {
-						<h6>{{ 'STRATEGIC_INITIATIVES.KNOWN_RISKS' | translate }}</h6>
-						<ul>
-							@for (risk of signals.knownRisks; track $index) {
-								<li>{{ risk }}</li>
-							}
-						</ul>
+						<section class="section">
+							<h6 class="section-title">{{ 'STRATEGIC_INITIATIVES.KNOWN_RISKS' | translate }}</h6>
+							<!-- One outlined box, a row per risk with a warning glyph. -->
+							<ul class="risk-list">
+								@for (risk of signals.knownRisks; track $index) {
+									<li class="risk">
+										<nb-icon
+											class="risk-icon"
+											icon="alert-triangle-outline"
+											aria-hidden="true"
+										></nb-icon>
+										<span class="risk-text">{{ risk }}</span>
+									</li>
+								}
+							</ul>
+						</section>
 					}
-					@if (signals.strategicNotes) {
-						<h6>{{ 'STRATEGIC_INITIATIVES.NOTES' | translate }}</h6>
-						<p>{{ signals.strategicNotes }}</p>
-					}
-				</section>
-			}
 
-			<section class="columns">
-				<div class="block">
-					<h6>{{ 'STRATEGIC_INITIATIVES.TEAMS' | translate }}</h6>
-					@if (teams.length) {
-						<ul>
-							@for (team of teams; track team.id) {
-								<li>{{ team.name }}</li>
-							}
-						</ul>
-					} @else {
-						<p class="muted">{{ 'STRATEGIC_INITIATIVES.NO_TEAMS' | translate }}</p>
+					@if (signals.strategicNotes) {
+						<section class="section">
+							<h6 class="section-title">{{ 'STRATEGIC_INITIATIVES.NOTES' | translate }}</h6>
+							<p class="text">{{ signals.strategicNotes }}</p>
+						</section>
 					}
-				</div>
-				<div class="block">
-					<h6>{{ 'STRATEGIC_INITIATIVES.GOALS' | translate }}</h6>
-					@if (goals.length) {
-						<ul>
-							@for (goal of goals; track goal.id) {
-								<li>
-									{{ goal.name }}
-									<span class="muted">· {{ goal.progress || 0 }}%</span>
-								</li>
+
+					<!-- Teams, goals and projects side by side, as columns that wrap under each other when the column
+					     is too narrow for three. -->
+					<div class="aligned">
+						<section class="section">
+							<h6 class="section-title">{{ 'STRATEGIC_INITIATIVES.TEAMS' | translate }}</h6>
+							@if (teams.length) {
+								<ul class="items">
+									@for (team of teams; track team.id) {
+										<li class="item">
+											<span class="avatar square" aria-hidden="true">{{
+												initials(team.name)
+											}}</span>
+											<span class="item-name">{{ team.name }}</span>
+										</li>
+									}
+								</ul>
+							} @else {
+								<p class="empty-text">{{ 'STRATEGIC_INITIATIVES.NO_TEAMS' | translate }}</p>
 							}
-						</ul>
-					} @else {
-						<p class="muted">{{ 'STRATEGIC_INITIATIVES.NO_GOALS' | translate }}</p>
-					}
-				</div>
-				<div class="block">
-					<h6>{{ 'STRATEGIC_INITIATIVES.PROJECTS' | translate }}</h6>
-					@if (initiative.projects?.length) {
-						<ul>
-							@for (project of initiative.projects; track project.id) {
-								<li>{{ project.name }}</li>
+						</section>
+
+						<section class="section">
+							<h6 class="section-title">{{ 'STRATEGIC_INITIATIVES.GOALS' | translate }}</h6>
+							@if (goals.length) {
+								<ul class="items">
+									@for (goal of goals; track goal.id) {
+										<li class="item">
+											<nb-icon class="item-icon" icon="flag-outline" aria-hidden="true"></nb-icon>
+											<span class="item-name">{{ goal.name }}</span>
+											<span class="goal-progress">
+												<nb-progress-bar
+													class="goal-progress-bar"
+													[value]="goal.progress || 0"
+													[status]="progressStatus(goal.progress)"
+													size="tiny"
+												></nb-progress-bar>
+												<span class="goal-progress-percent">{{ goal.progress || 0 }}%</span>
+											</span>
+										</li>
+									}
+								</ul>
+							} @else {
+								<p class="empty-text">{{ 'STRATEGIC_INITIATIVES.NO_GOALS' | translate }}</p>
 							}
-						</ul>
-					} @else {
-						<p class="muted">{{ 'STRATEGIC_INITIATIVES.NO_PROJECTS' | translate }}</p>
-					}
+						</section>
+
+						<section class="section">
+							<h6 class="section-title">{{ 'STRATEGIC_INITIATIVES.PROJECTS' | translate }}</h6>
+							@if (initiative.projects?.length) {
+								<ul class="items">
+									@for (project of initiative.projects; track project.id) {
+										<li class="item">
+											<!-- Opens the project's own page when it would open (see `canOpenProjects`);
+										     the name alone otherwise. -->
+											@if (canOpenProjects) {
+												<a
+													class="item-link"
+													[routerLink]="['/pages/organization/projects/view', project.id]"
+												>
+													<nb-icon
+														class="item-icon"
+														icon="briefcase-outline"
+														aria-hidden="true"
+													></nb-icon>
+													<span class="item-name">{{ project.name }}</span>
+													<nb-icon
+														class="item-go"
+														icon="chevron-right-outline"
+														aria-hidden="true"
+													></nb-icon>
+												</a>
+											} @else {
+												<nb-icon
+													class="item-icon"
+													icon="briefcase-outline"
+													aria-hidden="true"
+												></nb-icon>
+												<span class="item-name">{{ project.name }}</span>
+											}
+										</li>
+									}
+								</ul>
+							} @else {
+								<p class="empty-text">{{ 'STRATEGIC_INITIATIVES.NO_PROJECTS' | translate }}</p>
+							}
+						</section>
+					</div>
 				</div>
-			</section>
+
+				<aside class="details">
+					<dl class="fields">
+						<div class="field">
+							<dt>{{ 'STRATEGIC_INITIATIVES.STEWARD' | translate }}</dt>
+							<dd>
+								@if (steward) {
+									<!-- Opens the steward's profile, for those who may see it; plain text for others,
+									     who the profile page would only turn away. -->
+									@if (canViewEmployees) {
+										<a
+											class="person person-link"
+											[routerLink]="['/pages/employees/view', steward.id]"
+										>
+											<ng-container *ngTemplateOutlet="stewardPerson"></ng-container>
+										</a>
+									} @else {
+										<span class="person">
+											<ng-container *ngTemplateOutlet="stewardPerson"></ng-container>
+										</span>
+									}
+									<ng-template #stewardPerson>
+										<span class="avatar" aria-hidden="true">
+											@if (steward.user?.imageUrl) {
+												<img [src]="steward.user.imageUrl" alt="" />
+											} @else {
+												{{ initials(stewardName()) }}
+											}
+										</span>
+										<span class="person-name">{{ stewardName() }}</span>
+									</ng-template>
+								} @else {
+									<span class="muted">—</span>
+								}
+							</dd>
+						</div>
+						<div class="field">
+							<dt>{{ 'STRATEGIC_INITIATIVES.VISIBILITY' | translate }}</dt>
+							<dd>
+								<span class="with-icon">
+									<nb-icon
+										class="field-icon"
+										[icon]="
+											initiative.visibilityScope === 'leadership'
+												? 'lock-outline'
+												: initiative.visibilityScope === 'team'
+													? 'people-outline'
+													: 'globe-2-outline'
+										"
+										aria-hidden="true"
+									></nb-icon>
+									{{
+										'STRATEGIC_INITIATIVES.VISIBILITY_SCOPES.' +
+											(initiative.visibilityScope | uppercase) | translate
+									}}
+								</span>
+							</dd>
+						</div>
+						<div class="field">
+							<dt>{{ 'STRATEGIC_INITIATIVES.CONFIDENCE' | translate }}</dt>
+							<dd>
+								@if (signals.confidenceLevel) {
+									<span class="with-icon" [attr.data-confidence]="signals.confidenceLevel">
+										<!-- Three pips, lit up to the level: one for low, three for high. -->
+										<span class="pips" aria-hidden="true">
+											@for (pip of [1, 2, 3]; track pip) {
+												<span
+													class="pip"
+													[class.on]="pip <= confidenceRank(signals.confidenceLevel)"
+												></span>
+											}
+										</span>
+										{{
+											'STRATEGIC_INITIATIVES.CONFIDENCE_LEVELS.' +
+												(signals.confidenceLevel | uppercase) | translate
+										}}
+									</span>
+								} @else {
+									<span class="muted">—</span>
+								}
+							</dd>
+						</div>
+						<div class="field">
+							<dt>{{ 'STRATEGIC_INITIATIVES.MOMENTUM' | translate }}</dt>
+							<dd>
+								@if (signals.perceivedMomentum) {
+									<span class="with-icon" [attr.data-momentum]="signals.perceivedMomentum">
+										<nb-icon
+											class="field-icon momentum-icon"
+											[icon]="momentumIcon(signals.perceivedMomentum)"
+											aria-hidden="true"
+										></nb-icon>
+										{{
+											'STRATEGIC_INITIATIVES.MOMENTUMS.' + (signals.perceivedMomentum | uppercase)
+												| translate
+										}}
+									</span>
+								} @else {
+									<span class="muted">—</span>
+								}
+							</dd>
+						</div>
+						<div class="field">
+							<dt>{{ 'STRATEGIC_INITIATIVES.LAST_ASSESSED' | translate }}</dt>
+							<dd>
+								@if (signals.lastAssessedAt) {
+									{{ signals.lastAssessedAt | date: 'medium' }}
+								} @else {
+									<span class="muted">—</span>
+								}
+							</dd>
+						</div>
+					</dl>
+
+					<!-- When the record was made and last changed, quieter, under a hairline. -->
+					<dl class="fields meta">
+						@if (initiative.createdAt) {
+							<div class="field">
+								<dt>{{ 'SM_TABLE.CREATED' | translate }}</dt>
+								<dd>{{ initiative.createdAt | date: 'mediumDate' }}</dd>
+							</div>
+						}
+						@if (initiative.updatedAt) {
+							<div class="field">
+								<dt>{{ 'SM_TABLE.LAST_UPDATED' | translate }}</dt>
+								<dd>{{ initiative.updatedAt | date: 'medium' }}</dd>
+							</div>
+						}
+					</dl>
+				</aside>
+			</div>
 		}
 	</nb-card-body>
 </nb-card>

@@ -9,5 +9,19 @@ export class OrganizationSettingDTO extends PickType(Organization, [
 	'startWeekOn',
 	'inviteExpiryPeriod',
 	'regionCode',
-	'allowEmployeeToSeeTrackedData'
+	'allowEmployeeToSeeTrackedData',
+	'allowScreenshotCapture',
+	'requireTeam',
+	'restrictTrackingSwitchToHigherRoles',
+	'enforcePrivateProjects',
+	'timeLogsKeepTheirRates',
+	'defaultBillRateValue',
+	'defaultBillRateCurrency',
+	'durationRoundingInterval',
+	'durationRoundingDirection',
+	'requireTwoFactor',
+	'allowDiscardTimer',
+	'discardTimerWithinMinutes',
+	'allowBreaks',
+	'invoiceRemindersEnabled'
 ] as const) {}

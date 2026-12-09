@@ -48,6 +48,17 @@
 					></textarea>
 				</div>
 
+				<!-- Opened from a project's page: the key result is on that project, which is what links its objective
+				     there, so the project is shown and cannot be changed. -->
+				@if (project) {
+				<div class="field span-6">
+					<label for="key-result-project" class="label">
+						{{ 'KEY_RESULT_PAGE.FORM.LABELS.SELECT_PROJECT' | translate }}
+					</label>
+					<input type="text" id="key-result-project" nbInput fullWidth readonly [value]="project.name" />
+				</div>
+				}
+
 				<!-- Type, and whatever that type needs: its fields are items of this grid. -->
 				<ga-keyresult-type-select
 					[parentFormGroup]="keyResultsForm"
@@ -55,6 +66,7 @@
 					[orgId]="orgId"
 					[settings]="settings"
 					[KPIs]="KPIs"
+					[lockedProjectId]="project?.id ?? null"
 				></ga-keyresult-type-select>
 
 				<div
@@ -159,7 +171,9 @@
 				</div>
 				}
 
-				<!-- Turning this on adds the objective fields below, so it reads as the switch it is. -->
+				<!-- Turning this on adds the objective fields below, so it reads as the switch it is. Hidden while the
+				     objective this key result belongs to is not saved yet: Save would create an objective of its own. -->
+				@if (!hideAssignAsObjective) {
 				<div class="field span-6 toggle-field">
 					<!-- The label is projected into nb-toggle, so it sits inside the control's own
 					     <label> and names the switch for a screen reader. -->
@@ -167,6 +181,7 @@
 						{{ 'KEY_RESULT_PAGE.FORM.LABELS.ASSIGN_AS_OBJECTIVE' | translate }}
 					</nb-toggle>
 				</div>
+				}
 
 				<ga-goal-level-select
 					[parentFormGroup]="keyResultsForm"

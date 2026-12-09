@@ -19,10 +19,13 @@ import {
 	ITaskSize,
 	ITaskStatus,
 	ITaskVersion,
-	ITaskView
+	ITaskView,
+	ITeamNotificationDefaults
 } from '@gauzy/contracts';
+import { isMySQL, isPostgres } from '@gauzy/config';
+import { teamNotificationDefaultsTransformer } from '../employee-notification-setting/team-notification-defaults.rules';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID } from 'class-validator';
 import {
 	Comment,
 	DailyPlan,
@@ -132,6 +135,21 @@ export class OrganizationTeam extends TenantOrganizationBaseEntity implements IO
 	requirePlanToTrack?: boolean;
 
 	/**
+	 * The defaults of the team's members' notifications: what a member who chose nothing for a key of their own
+	 * preferences gets (ever-co/ever-teams#5022). Null, the default, changes nothing. Saved as
+	 * `teamNotificationDefaultsOf` keeps it: the known keys with a valid value each.
+	 */
+	@ApiPropertyOptional({ type: () => Object, nullable: true })
+	@IsOptional()
+	@IsObject()
+	@MultiORMColumn({
+		type: isPostgres() ? 'jsonb' : isMySQL() ? 'json' : 'text',
+		nullable: true,
+		transformer: teamNotificationDefaultsTransformer
+	})
+	notificationDefaults?: ITeamNotificationDefaults | null;
+
+	/**
 	 * Optional property representing the team type (boolean true/false).
 	 * Default value is set to false.
 	 */
@@ -177,6 +195,24 @@ export class OrganizationTeam extends TenantOrganizationBaseEntity implements IO
 	@ColumnIndex()
 	@MultiORMColumn({ nullable: true, relationId: true })
 	imageId?: ID;
+
+	/**
+	 * The project the team files its members' new tasks and time under. Ever Teams creates one with each team; deleting
+	 * that project releases the choice rather than the team.
+	 */
+	@MultiORMManyToOne(() => OrganizationProject, {
+		nullable: true,
+		onDelete: 'SET NULL'
+	})
+	@JoinColumn()
+	defaultProject?: IOrganizationProject | null;
+
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@RelationId((it: OrganizationTeam) => it.defaultProject)
+	@MultiORMColumn({ nullable: true, relationId: true })
+	defaultProjectId?: ID | null;
 	/*
 	|--------------------------------------------------------------------------
 	| @OneToMany
@@ -281,7 +317,9 @@ export class OrganizationTeam extends TenantOrganizationBaseEntity implements IO
 	tags?: ITag[];
 
 	/**
-	 * Task
+	 * Task — the inverse side of `Task.teams`, which owns the relation through `task_team`. No `@JoinTable()` here:
+	 * with one, TypeORM treated this side as a second owner with its own (always empty) junction table and the query
+	 * load strategy answered the tasks of a team empty.
 	 */
 	@MultiORMManyToMany(() => Task, (it) => it.teams, {
 		/** Defines the database action to perform on update. */
@@ -289,7 +327,6 @@ export class OrganizationTeam extends TenantOrganizationBaseEntity implements IO
 		/** Defines the database cascade action on delete. */
 		onDelete: 'CASCADE'
 	})
-	@JoinTable()
 	tasks?: ITask[];
 
 	/**
@@ -332,7 +369,12 @@ export class OrganizationTeam extends TenantOrganizationBaseEntity implements IO
 		/** Defines the database action to perform on update. */
 		onUpdate: 'CASCADE',
 		/** Defines the database cascade action on delete. */
-		onDelete: 'CASCADE'
+		onDelete: 'CASCADE',
+		/**
+		 * Read-only from this side: a comment is assigned through the comment API (`Comment.teams`), where its
+		 * record's policy decides, never by saving a team.
+		 */
+		persistence: false
 	})
 	assignedComments?: IComment[];
 }

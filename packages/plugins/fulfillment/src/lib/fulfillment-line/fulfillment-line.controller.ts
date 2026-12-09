@@ -3,6 +3,7 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -10,10 +11,12 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { FulfillmentLine } from './fulfillment-line.entity';
 import { FulfillmentLineService } from './fulfillment-line.service';
 import { FulfillmentService } from '../fulfillment/fulfillment.service';
 import { CreateFulfillmentLineDTO, UpdateFulfillmentLineDTO } from './dto';
+import { FEATURE_FULFILLMENT } from '../fulfillment.features';
 import { FULFILLMENT_PERMISSIONS } from '../fulfillment.permissions';
 
 /**
@@ -30,7 +33,8 @@ import { FULFILLMENT_PERMISSIONS } from '../fulfillment.permissions';
  * all and writes it.
  */
 @ApiTags('FulfillmentLine')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_FULFILLMENT)
 @Permissions(FULFILLMENT_PERMISSIONS.FULFILLMENTS_VIEW)
 @Controller('/fulfillment-lines')
 export class FulfillmentLineController extends CrudController<FulfillmentLine> {

@@ -16,6 +16,7 @@ import { ID, PermissionsEnum } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -23,6 +24,7 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { Campaign } from './campaign.entity';
 import { CampaignService } from './campaign.service';
 import { CampaignBudgetService } from '../campaign-budget/campaign-budget.service';
@@ -30,6 +32,7 @@ import { CreateCampaignDTO, UpdateCampaignDTO } from './dto';
 import { CreateCampaignBudgetDTO } from '../campaign-budget/dto';
 import { ICampaign, ICampaignBudget, ICampaignBudgetUsage } from '../promotion.types';
 import { PromotionPermission } from '../promotion.permissions';
+import { PromotionFeatures } from '../promotion.features';
 
 /**
  * The campaign resource: the window and the ceiling a group of promotions runs inside.
@@ -43,9 +46,12 @@ import { PromotionPermission } from '../promotion.permissions';
  *
  * Resetting consumption is an operator action with a reason: it re-opens a budget that has been
  * spent, so who did it and why is part of the record rather than a side effect of a plain update.
+ *
+ * Every route answers `404` while `FEATURE_PROMOTION` is off for the tenant.
  */
 @ApiTags('Campaign')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PromotionFeatures.PROMOTION)
 @Permissions(PromotionPermission.PROMOTIONS_VIEW as PermissionsEnum)
 @Controller('/campaigns')
 export class CampaignController extends CrudController<Campaign> {

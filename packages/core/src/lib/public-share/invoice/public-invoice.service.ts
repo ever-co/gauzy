@@ -1,14 +1,19 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, IsNull, MoreThan, Repository, UpdateResult } from 'typeorm';
-import { IInvoice, IInvoiceUpdateInput } from '@gauzy/contracts';
+import { EntityManager, FindOptionsWhere, IsNull, MoreThan, Repository, UpdateResult } from 'typeorm';
+import { IInvoice, IInvoiceUpdateInput, InvoiceStatusTypesEnum } from '@gauzy/contracts';
 import { EstimateEmail, Invoice } from './../../core/entities/internal';
+import { answerCriteria } from './estimate-answer-criteria';
 import { parseFindOptionsRelations } from '../../core/utils';
 import { TypeOrmInvoiceRepository } from '../../invoice/repository/type-orm-invoice.repository';
 import { isNonEmptyString, TokenPurposeEnum, verifyPurposeToken } from '../../auth/purpose-token';
+import { assertFinalStatusKept } from '../../invoice/invoice-final-status';
+import { locksRows, typeOrmRowLock } from '../../invoice-item/invoice-item-billed-time';
 
 @Injectable()
 export class PublicInvoiceService {
+	private readonly logger = new Logger(PublicInvoiceService.name);
+
 	constructor(
 		@InjectRepository(Invoice)
 		private readonly typeOrmInvoiceRepository: TypeOrmInvoiceRepository,
@@ -55,7 +60,7 @@ export class PublicInvoiceService {
 
 		try {
 			// Get invoice
-			let invoice = await this.typeOrmInvoiceRepository.findOneOrFail({
+			const invoice = await this.typeOrmInvoiceRepository.findOneOrFail({
 				select: {
 					tenant: {
 						name: true,
@@ -64,12 +69,14 @@ export class PublicInvoiceService {
 					organization: {
 						name: true,
 						officialName: true,
-						brandColor: true
+						brandColor: true,
+						timeZone: true
 					},
 					fromOrganization: {
 						name: true,
 						officialName: true,
-						brandColor: true
+						brandColor: true,
+						timeZone: true
 					},
 					invoiceItems: {
 						id: true,
@@ -129,14 +136,45 @@ export class PublicInvoiceService {
 				...(relations ? { relations: parseFindOptionsRelations(relations) } : {})
 			});
 
+			// A voided invoice is no longer owed: its link stops opening it, as a revoked link does
+			if (invoice.status === InvoiceStatusTypesEnum.VOID) {
+				throw new ForbiddenException();
+			}
+
 			// `select` above names relations only, so TypeORM selects every invoice column. The internal note is
 			// written for the organization, never for whoever holds the share link, so it is not served here.
 			delete invoice.internalNote;
 
-			return invoice;
+			return await this.markViewed(invoice);
 		} catch {
 			throw new ForbiddenException();
 		}
+	}
+
+	/**
+	 * Opening the link is the client seeing the invoice: a sent invoice or estimate becomes Viewed. Only one still at
+	 * Sent moves, by a conditional write, so a status set meanwhile (a payment, a void) is never written over. A failed
+	 * write is logged and the invoice is still served: the client came to read it.
+	 *
+	 * @param invoice The invoice as read for the link.
+	 * @returns The invoice, with its status as it now stands.
+	 */
+	private async markViewed(invoice: Invoice): Promise<Invoice> {
+		if (invoice.status !== InvoiceStatusTypesEnum.SENT) {
+			return invoice;
+		}
+		try {
+			const { affected } = await this.typeOrmInvoiceRepository.update(
+				{ id: invoice.id, tenantId: invoice.tenantId, status: InvoiceStatusTypesEnum.SENT },
+				{ status: InvoiceStatusTypesEnum.VIEWED }
+			);
+			if (affected) {
+				invoice.status = InvoiceStatusTypesEnum.VIEWED;
+			}
+		} catch (error) {
+			this.logger.warn(`Invoice ${invoice.id} was opened from its link but not marked viewed: ${error?.message}`);
+		}
+		return invoice;
 	}
 
 	/**
@@ -181,14 +219,29 @@ export class PublicInvoiceService {
 				throw new ForbiddenException('Invalid estimate token');
 			}
 
-			const invoice = await this.typeOrmInvoiceRepository.findOneByOrFail({
-				id: invoiceId,
-				organizationId: decoded.organizationId ?? IsNull(),
-				tenantId: decoded.tenantId
-			});
-			return await this.typeOrmInvoiceRepository.update(invoice.id, entity);
+			const answer = async (manager: EntityManager): Promise<UpdateResult> => {
+				const invoices = manager.getRepository<Invoice>(this.typeOrmInvoiceRepository.target);
+				const invoice = await invoices.findOneOrFail({
+					where: {
+						id: invoiceId,
+						organizationId: decoded.organizationId ?? IsNull(),
+						tenantId: decoded.tenantId
+					},
+					...typeOrmRowLock()
+				});
+				assertFinalStatusKept(invoice, entity.status);
+				// Only a change of status is written, so its `affected` count tells the answer that changed it
+				return await invoices.update(answerCriteria(invoice.id, entity), entity);
+			};
+			// Where the database locks rows (Postgres, MySQL), the invoice is read locked and written in one
+			// transaction: a void another request is writing is waited for and refused against, not written over.
+			// SQLite locks no rows and runs every write on its one connection, where a second transaction begun
+			// meanwhile fails ("cannot start a transaction within a transaction"): there the read and the conditional
+			// write run without one, and two answers at the same moment still change the estimate once.
+			const manager = this.typeOrmInvoiceRepository.manager;
+			return locksRows() ? await manager.transaction(answer) : await answer(manager);
 		} catch (error) {
-			if (error instanceof ForbiddenException) {
+			if (error instanceof HttpException) {
 				throw error;
 			}
 			throw new BadRequestException(error);

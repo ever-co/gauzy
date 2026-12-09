@@ -142,7 +142,7 @@ jobs:
       # and blew through the 180-minute job ceiling twice on stage run 32513912629.
       - name: Configure Registry
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: ever-co/ever-gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
+        uses: ever-co/gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
         with:
           verdaccio-registry: ${{ vars.VERDACCIO_REGISTRY }}
           verdaccio-token: ${{ secrets.VERDACCIO_TOKEN }}
@@ -248,7 +248,7 @@ jobs:
       # Measured cost of NOT having it here: the bootstrap fallback pulled from the public registry
       # and blew through the 180-minute job ceiling twice on stage run 32513912629.
       - name: Configure Registry
-        uses: ever-co/ever-gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
+        uses: ever-co/gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
         with:
           verdaccio-registry: ${{ vars.VERDACCIO_REGISTRY }}
           verdaccio-token: ${{ secrets.VERDACCIO_TOKEN }}
@@ -344,7 +344,7 @@ jobs:
       # Measured cost of NOT having it here: the bootstrap fallback pulled from the public registry
       # and blew through the 180-minute job ceiling twice on stage run 32513912629.
       - name: Configure Registry
-        uses: ever-co/ever-gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
+        uses: ever-co/gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
         with:
           verdaccio-registry: ${{ vars.VERDACCIO_REGISTRY }}
           verdaccio-token: ${{ secrets.VERDACCIO_TOKEN }}
@@ -378,6 +378,12 @@ jobs:
         # when switched on, without ever stopping the API.
         run: node --experimental-vm-modules node_modules/jest/bin/jest.js -c packages/plugins/integration-ever-works/jest.config.ts --runInBand
 
+      - name: Test the task automations plugin
+        # The switch (only GAUZY_TASK_AUTOMATIONS_ENABLED=true loads it), every trigger, condition and action, the loop
+        # guard and the rate limit, the change capture, the runner's once-per-event claim, the dry run (no write), the
+        # due-date sweep, and on a real SQLite database the migrations (up, up again, down) and the role grants.
+        run: node --experimental-vm-modules node_modules/jest/bin/jest.js -c packages/plugins/task-automations/jest.config.ts --runInBand
+
       - name: Test the Inbox plugin
         # The switch (only GAUZY_INBOX_ENABLED=true loads it), the source-handler registry, and on a real
         # SQLite database the migrations (up, up again, down), the role grants, the recipient-scoped reads,
@@ -408,6 +414,11 @@ jobs:
         # The switch (EMAIL_PROVIDER_SES_ENABLED=true only), the webhook signature (an unsigned or forged request is refused),
         # recorded provider payloads parsed into inbox messages, and the outbound transport.
         run: node --experimental-vm-modules node_modules/jest/bin/jest.js -c packages/plugins/email-provider-ses/jest.config.ts --runInBand
+
+      - name: Test the Plane integration plugin
+        # The proxy's token checks (only an access token is a session), both session cookie formats, and
+        # its upstream: this API over loopback unless PLANE_PROXY_UPSTREAM_URL is set, never the public URL.
+        run: node --experimental-vm-modules node_modules/jest/bin/jest.js -c packages/plugins/integration-plane/jest.config.ts --runInBand
 
       - name: Test anonymous usage statistics on SQLite, PostgreSQL and MySQL
         # The database suites of the statistics plugins on the three engines (Postgres in a schema
@@ -450,6 +461,35 @@ jobs:
           EVER_CONNECT_TEST_POSTGRES_URL: postgres://migration_test:migration_test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/migration_test
           EVER_CONNECT_TEST_MYSQL_URL: mysql://migration_test:migration_test@127.0.0.1:${{ job.services.mysql.ports[3306] }}/migration_test
         run: node --experimental-vm-modules node_modules/jest/bin/jest.js -c packages/plugins/ever-connect/jest.config.ts --runInBand --testPathIgnorePatterns mock-platform
+
+      - name: Test the subscription plan row lock on PostgreSQL and MySQL
+        # Two connections on each database: a plan update and a subscription created on the plan wait for one another
+        # in either order (the plan row FOR UPDATE / FOR SHARE, MySQL LOCK IN SHARE MODE) until the holder commits or
+        # rolls back, and then see what it left; two subscriptions created on one plan do not wait. SQLite takes no lock.
+        env:
+          SUBSCRIPTION_TEST_POSTGRES_URL: postgres://migration_test:migration_test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/migration_test
+          SUBSCRIPTION_TEST_MYSQL_URL: mysql://migration_test:migration_test@127.0.0.1:${{ job.services.mysql.ports[3306] }}/migration_test
+        run: node --experimental-vm-modules node_modules/jest/bin/jest.js -c packages/plugins/subscription/jest.config.ts --runInBand packages/plugins/subscription/src/lib/subscription-plan/subscription-plan.lock.db.spec.ts
+
+      - name: Test a delivery replay against the realtime outbox retention on PostgreSQL
+        # Two connections, both lock orders, the replay on TypeORM and on MikroORM: a retention delete in flight makes the
+        # replay's FOR UPDATE wait, and the replay is then refused with the delivery record untouched; a replay holding the
+        # row makes the delete wait, and the delete then keeps the re-queued row. Skipped without the URL.
+        env:
+          REALTIME_TEST_POSTGRES_URL: postgres://migration_test:migration_test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/migration_test
+        run: yarn nx run plugin-realtime:test-postgres
+
+      - name: Test the due-date filters of task views and the built-in views on SQLite, PostgreSQL and MySQL
+        # A view's "before", "on or after", "between" and "today" filters run by the service on each database: a due date
+        # that is a date only (midnight UTC of its day) falls on its own day for a reader in UTC-4 and in UTC+2, a due date
+        # with a time of day on the reader's day, and a view saved before the picked days came keeps its instants. The
+        # built-in views ("Overdue", "Due soon", "This week", "Mine") the same way: due today is never overdue. And the
+        # task list's due-date filters with the days of their ends, on TypeORM and on MikroORM; `filter-by-date` /
+        # `tasksByDate` and a saved view's `dueDates` likewise, with the server in UTC and in UTC-4.
+        env:
+          TASK_VIEWS_TEST_POSTGRES_URL: postgres://migration_test:migration_test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/migration_test
+          TASK_VIEWS_TEST_MYSQL_URL: mysql://migration_test:migration_test@127.0.0.1:${{ job.services.mysql.ports[3306] }}/migration_test
+        run: node --experimental-vm-modules node_modules/jest/bin/jest.js -c packages/core/jest.config.ts --runInBand packages/core/src/lib/tasks/views/view-tasks.due-day.db.spec.ts packages/core/src/lib/tasks/task.service.built-in-views.db.spec.ts packages/core/src/lib/tasks/task.service.advanced-due-date.db.spec.ts packages/core/src/lib/tasks/task.service.date-filters.db.spec.ts
 
       - name: Test the Ever Platform connection against the mock
         # The plugin against the mock platform of the SDK's dev tools (`@ever-co/connect-tools`, the
@@ -539,7 +579,7 @@ jobs:
       # Measured cost of NOT having it here: the bootstrap fallback pulled from the public registry
       # and blew through the 180-minute job ceiling twice on stage run 32513912629.
       - name: Configure Registry
-        uses: ever-co/ever-gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
+        uses: ever-co/gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
         with:
           verdaccio-registry: ${{ vars.VERDACCIO_REGISTRY }}
           verdaccio-token: ${{ secrets.VERDACCIO_TOKEN }}
@@ -625,7 +665,7 @@ jobs:
       # Measured cost of NOT having it here: the bootstrap fallback pulled from the public registry
       # and blew through the 180-minute job ceiling twice on stage run 32513912629.
       - name: Configure Registry
-        uses: ever-co/ever-gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
+        uses: ever-co/gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
         with:
           verdaccio-registry: ${{ vars.VERDACCIO_REGISTRY }}
           verdaccio-token: ${{ secrets.VERDACCIO_TOKEN }}
@@ -672,7 +712,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts"             --jq '.artifacts[] | select(.name=="build-node-modules") | .id')
+          # A run with no GitHub Actions run behind it (the in-cluster ci-builds runner) has no artifact
+          # list to read: the listing answers 404 and there is nothing of this run to delete. Any other
+          # failure stays a failure, with gh's own message.
+          # cspell:words mktemp
+          err=$(mktemp)
+          if ! ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts"             --jq '.artifacts[] | select(.name=="build-node-modules") | .id' 2>"$err"); then
+            if grep -q 'HTTP 404' "$err"; then
+              echo "::notice::no artifact list for run $GITHUB_RUN_ID (404: not a GitHub Actions run) - nothing to delete"
+              exit 0
+            fi
+            echo "::error::could not list the artifacts of run $GITHUB_RUN_ID: $(cat "$err")"
+            exit 1
+          fi
           if [ -z "$ids" ]; then echo "nothing to delete"; exit 0; fi
           for id in $ids; do
             if gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" >/dev/null 2>&1; then

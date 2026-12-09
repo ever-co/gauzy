@@ -1,5 +1,6 @@
 {
 	"TITLE": "Ever Platform",
+	"MENU": "Ever Platform",
 	"UNAVAILABLE": "The Ever Platform connection is not switched on for this installation. Its operator can switch it on with EVER_CONNECT_ENABLED=true; until then nothing is sent to Ever Platform.",
 	"ERROR": "Ever Platform settings could not be loaded. Please try again.",
 	"CANCEL": "Cancel",
@@ -12,6 +13,10 @@
 	},
 	"CONNECTION": {
 		"EVER_CLOUD": "Operated by Ever Cloud. The connection of this installation is managed by Ever.",
+		"EVER_CLOUD_OPERATOR": "Operated by Ever Cloud. You manage the connection of this installation for Ever: what you change here applies to every organization of this installation.",
+		"LINKS": "Linked organizations ({{ count }})",
+		"LINKS_MORE": "The {{ shown }} most recent of {{ count }} are listed.",
+		"NO_LINKS": "No organization of this installation is linked yet.",
 		"KEY_MATERIAL": "Set ENCRYPTION_KEY (or a strong, unique JWT_SECRET) on the API before connecting: the connection key and the documents of the connection are stored encrypted with it.",
 		"NOTICE": "Connecting sends Ever Platform: the product (Ever Gauzy) and its version, how it is installed (EVER_INSTALL_SOURCE), whether this API also serves Ever Teams, the public part of a key this installation makes for the connection, the address of this web app so app.ever.co can send you back here (https only; Ever Platform keeps only a fingerprint of it) and, if you choose, the ids of this organization and its tenant to link it at once. No address of this installation's API, no name and no e-mail address is sent. Paste the connect code you created in app.ever.co.",
 		"SECRET_SHORT": "The secret that protects the keys of this connection (ENCRYPTION_KEY, or JWT_SECRET) is shorter than 32 characters. Use a long, random one.",
@@ -28,7 +33,20 @@
 		"KEY": "Key fingerprint",
 		"LAST_SEEN": "Last heartbeat",
 		"FEED": "Event feed",
-		"LAST_ERROR": "Last error"
+		"LAST_ERROR": "Last error",
+		"LINK_STATUS": {
+			"linked": "Linked",
+			"suspended": "Suspended",
+			"orphaned": "Ended in app.ever.co"
+		}
+	},
+	"ADDRESS": {
+		"TITLE": "Installation address",
+		"DESCRIPTION": "Type the public https address of this installation to report it to Ever Platform. Nothing is read from this server: only the address you type is sent.",
+		"REPORTED": "Reported to Ever Platform: {{ url }}",
+		"REPORT": "Report address",
+		"WITHDRAW": "Withdraw",
+		"OFF": "To report this installation's address, enable \"Installation address\" in app.ever.co (Integrations & data), then accept it here."
 	},
 	"APPROVALS": {
 		"TITLE": "Approvals requested",
@@ -66,6 +84,44 @@
 		"CONSENTED_AT": "Enabled in app.ever.co on {{ date }}",
 		"WAITING_OPERATOR": "Waiting for the instance operator",
 		"OPERATOR_ONLY": "This integration acts for the whole installation: only its operator manages it."
+	},
+	"LOOKUP": {
+		"BUTTON": "Check on Ever Platform",
+		"TITLE": "Check this contact on Ever Platform",
+		"WHAT_IS_SENT": "Only salted hashes of what you enter leave this installation: the values themselves never do, and Ever Platform keeps none of them. Only organizations that chose to be discoverable can be found. Nothing is written back to the contact.",
+		"EMAIL": "E-mail",
+		"VAT": "VAT number",
+		"VAT_SUGGESTED": "Suggested from the contact's fiscal information. Check it before you send it.",
+		"REGISTRATION": "Registration number",
+		"COUNTRY": "Country (two letters)",
+		"CHECK": "Check",
+		"KIND": {
+			"vat": "VAT number",
+			"registration": "Registration number",
+			"email": "E-mail"
+		},
+		"NONE": "No discoverable organization found",
+		"OFFERS": "Offers:",
+		"FEATURE": {
+			"pay": "payments",
+			"invoice_exchange": "invoice exchange",
+			"listings": "listings"
+		},
+		"CANNOT_BE_CHECKED": {
+			"empty": "Cannot be checked: nothing to check.",
+			"no_country": "Cannot be checked: add the country (two letters) or the country prefix of the number.",
+			"no_at_sign": "Cannot be checked: this is not an e-mail address.",
+			"bad_domain": "Cannot be checked: the domain of this e-mail address is not valid."
+		},
+		"ERRORS": {
+			"rate_limited": "Too many checks. Try again in {{ seconds }} seconds.",
+			"integration_disabled": "Checking contacts on Ever Platform is not enabled for this organization.",
+			"entitlement_required": "Checking contacts is not included for this organization on Ever Platform.",
+			"generic": "The check failed. Please try again later."
+		},
+		"AUTO_CHECK": "Check a contact automatically when it is opened",
+		"AUTO_CHECK_HINT": "Off by default. When on, the e-mail of a contact is checked each time the contact is opened (the answer is kept for up to a day). It is part of what was enabled in app.ever.co.",
+		"AUTO_CHECK_FAILED": "The setting could not be saved. Please try again."
 	},
 	"STATE": {
 		"available": "Available",
@@ -108,6 +164,7 @@
 	"NOTICES": {
 		"CONNECTED": "This installation is connected to Ever Platform.",
 		"PENDING": "Connected, waiting for approval in app.ever.co.",
+		"STILL_PENDING": "Still waiting for approval in app.ever.co.",
 		"DISCONNECTED": "This installation is disconnected from Ever Platform.",
 		"ACCEPTED": "Accepted: the integration is enabled.",
 		"DECLINED": "Declined: nothing is sent.",
@@ -117,6 +174,8 @@
 		"DISABLED": "Disabled.",
 		"DISABLED_OFFLINE": "Disabled here. Ever Platform has not taken it yet; it is told again until it does.",
 		"KEY_ROTATED": "The connection key was replaced.",
+		"ADDRESS_REPORTED": "The address was reported to Ever Platform.",
+		"ADDRESS_WITHDRAWN": "The address was withdrawn from Ever Platform.",
 		"ENTITLEMENT_IMPORTED": "Entitlement document #{{ seq }} imported.",
 		"ENTITLEMENT_UNCHANGED": "This entitlement document (#{{ seq }}) is already the current one."
 	},
@@ -133,11 +192,100 @@
 		"not_connected": "This installation is not connected to Ever Platform.",
 		"denied_by_policy": "The operator of this installation does not allow this integration.",
 		"not_available": "This integration is not available yet.",
+		"consent_required": "Enable this in app.ever.co first, then accept it here.",
+		"consent_changed": "\"Installation address\" or the connection changed meanwhile. Nothing was kept: check the page and report the address again.",
+		"url_invalid": "Use an https address with a host name (no IP address), without a query or a fragment, of at most 255 characters.",
 		"keys_unverifiable": "Ever Platform's keys could not be verified for this address. Nothing was sent.",
 		"entitlement_unverifiable": "Ever Platform's entitlement document could not be verified. The installation was not connected.",
 		"platform_unreachable": "Ever Platform could not be reached. Please try again later.",
 		"rate_limited": "Too many requests. Please try again later.",
 		"generic": "The request failed ({{ code }}).",
 		"entitlement_invalid": "The entitlement document was refused: it does not name this installation, it is older than the current one, or it does not verify."
+	},
+	"PROVISION": {
+		"TITLE": "Create your Ever Gauzy workspace",
+		"LOADING": "Loading…",
+		"LEAD": "Create your Ever Gauzy workspace {{ name }}, linked to ever.co/{{ handle }}.",
+		"ALREADY_CREATED": "This workspace was already created. Confirm to open it.",
+		"WILL_CREATE": "This includes:",
+		"ITEMS": {
+			"WORKSPACE": "the workspace {{ name }}",
+			"ORGANIZATION": "the organization {{ name }}",
+			"ADMIN_ACCOUNT": "your administrator account, signed in with your Ever ID",
+			"EMPLOYEE": "your employee record",
+			"TEAM": "a team for Ever Teams"
+		},
+		"EMAIL": "E-mail (from your Ever ID)",
+		"FIRST_NAME": "First name",
+		"LAST_NAME": "Last name",
+		"TERMS": "I accept",
+		"TERMS_LINK": "Terms of Service",
+		"CREATE": "Create",
+		"CANCEL": "Back to Ever",
+		"RETRY": "Try again",
+		"CREATED": "Your workspace {{ name }} was created.",
+		"EXISTS": "Your workspace {{ name }} is ready.",
+		"SIGNING_IN": "Signing you in…",
+		"OPEN": "Open Ever Gauzy",
+		"BACK_TO_EVER": "Back to Ever",
+		"ERRORS": {
+			"identity_mismatch": "Signed in as a different Ever ID than the one that started this. Sign out and try again.",
+			"intent_expired": "This request has expired. Start again from Ever.",
+			"intent_invalid": "This link is not valid. Start again from Ever.",
+			"sign_in_required": "Your sign-in has expired. Start again from Ever.",
+			"intent_replayed": "This request was already used. Start again from Ever.",
+			"organization_already_linked": "Your Ever organization already has an Ever Gauzy workspace.",
+			"validation_failed": "Your Ever plan does not include this yet. Go back to Ever to choose a plan.",
+			"provisioning_in_progress": "Your workspace is being created. Try again in a moment.",
+			"rate_limited": "Too many attempts. Wait a minute, then try again.",
+			"not_found": "Creating a workspace from Ever is not available on this installation.",
+			"provisioning_failed": "The workspace could not be created. Try again.",
+			"generic": "Something went wrong. Try again.",
+			"terms_required": "Accept the documents below to create the workspace."
+		},
+		"SIGN_IN_ELSEWHERE": "Your workspace is ready. Sign in with Ever ID to open it."
+	},
+	"LICENCE": {
+		"TITLE": "Licence",
+		"CONNECTION": "Ever Platform",
+		"CONNECTED": "Connected",
+		"NOT_CONNECTED": "Not connected",
+		"LICENCE": "Licence",
+		"NONE": "None (free under AGPL)",
+		"NOT_KNOWN": "Free under AGPL. A licence you bought shows here once this installation is connected.",
+		"PLAN": "Plan {{ plan }}",
+		"STATUS": {
+			"grace": "could not be refreshed lately",
+			"expired": "expired"
+		},
+		"MEMBERS_LABEL": "Members",
+		"MEMBERS_OF": "{{ used }} of {{ covered }} members",
+		"MEMBERS": "{{ used }} members",
+		"MEMBERS_ONE": "1 member",
+		"COUNTED": "Active employees: {{ employees }}, active agents: {{ agents }}",
+		"CONNECT": "Connect to Ever Platform",
+		"ADD_MEMBERS": "Add members",
+		"SEE_LICENCES": "See licences",
+		"HINT_CONNECT": "To connect, create a connect code in app.ever.co and paste it in the Connection tab below.",
+		"OPTIONAL": "Connecting and a licence are optional. Every feature works without them, for any number of members."
+	},
+	"MEMBERS_NOTICE": {
+		"OVER": "You have {{ members }} members. Your licence covers {{ covered }}. Add {{ extra }} members: ${{ price }} per member per month.",
+		"OVER_ONE": "You have {{ members }} members. Your licence covers {{ covered }}. Add 1 member: ${{ price }} per month.",
+		"NO_LICENCE": "You have {{ members }} members. Free under AGPL. Running it for your business? A licence covers {{ covered }} members, and ${{ price }} per additional member per month.",
+		"DISMISS": "Dismiss"
+	},
+	"CONNECT_CARD": {
+		"TITLE": "Connect to Ever Platform",
+		"OPTIONAL": "Optional",
+		"LEAD": "You can connect this installation now or at any time later. Everything works without it.",
+		"BENEFIT_ORGANIZATIONS": "Work with other organizations",
+		"BENEFIT_PROFILE": "A public profile and handle",
+		"BENEFIT_CREDITS": "Free credits",
+		"BENEFIT_EVER_ID": "Sign in with Ever ID",
+		"BENEFIT_LICENCES": "Licences and members in one place",
+		"CONNECT": "Connect",
+		"NOT_NOW": "Not now",
+		"OPENED": "app.ever.co opened in a new tab. Create a connect code there, then paste it under Integrations > Ever Platform."
 	}
 }

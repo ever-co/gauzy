@@ -18,6 +18,7 @@ jest.mock('@gauzy/core', () => {
 	class BaseEntity {}
 	class UserOrganization {}
 	return {
+		...jest.requireActual('../../../../../../core/src/lib/core/util/secret-box'),
 		MultiORMColumn: decorator,
 		MultiORMEntity: decorator,
 		ExportRedacted: decorator,

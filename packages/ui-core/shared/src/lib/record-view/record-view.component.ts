@@ -2,7 +2,7 @@ import { Component, inject, Input, OnChanges, type SimpleChanges, ChangeDetectio
 import { Router } from '@angular/router';
 import { NbPopoverDirective } from '@nebular/theme';
 import { ISelectedEmployee } from '@gauzy/contracts';
-import { Store } from '@gauzy/ui-core/core';
+import { Store, ToastrService } from '@gauzy/ui-core/core';
 import {
 	IRecordViewField,
 	IRecordViewPerson,
@@ -13,8 +13,8 @@ import {
 } from './record-view.model';
 import { richTextToHtml } from './record-view-markdown';
 
-/** Seeded / generated avatar placeholders: a grey silhouette, or a letter on black. */
-const PLACEHOLDER_AVATAR = /avatar-default\.svg|dummyimage\.com/i;
+/** Seeded / generated avatar placeholders: a grey silhouette, or a letter on a color (the API placeholder route, formerly dummyimage.com). */
+const PLACEHOLDER_AVATAR = /avatar-default\.svg|dummyimage\.com|\/api\/placeholder\//i;
 
 /**
  * Read-only rendering of one record as label/value pairs, driven by a field
@@ -44,6 +44,7 @@ export class RecordViewComponent implements OnChanges {
 
 	private readonly router = inject(Router);
 	private readonly store = inject(Store);
+	private readonly toastrService = inject(ToastrService);
 	/** The team chip whose member list is open, to close it and give focus back to the chip. */
 	private teamList: { popover: NbPopoverDirective; trigger: HTMLElement } | null = null;
 	/** Numbers each team's member list, so focus goes to the list of the chip that opened it. */
@@ -52,6 +53,15 @@ export class RecordViewComponent implements OnChanges {
 	ngOnChanges(changes: SimpleChanges): void {
 		if (changes['record'] || changes['sections']) {
 			this.resolved = this.build();
+		}
+	}
+
+	async copy(value: unknown): Promise<void> {
+		try {
+			await navigator.clipboard.writeText(String(value));
+			this.toastrService.success('BUTTONS.COPIED');
+		} catch (error) {
+			this.toastrService.danger(error);
 		}
 	}
 
@@ -156,6 +166,12 @@ export class RecordViewComponent implements OnChanges {
 		switch (type) {
 			case 'tags':
 				row.tagsHost = { tags: Array.isArray(value) ? value : [] };
+				if (field.tagStyle === 'tinted') {
+					row.tagChips = row.tagsHost.tags.map((tag: any) => ({
+						name: tag?.name ?? '',
+						color: RecordViewComponent.tagColor(tag?.color)
+					}));
+				}
 				break;
 			case 'person':
 				row.person = RecordViewComponent.toPerson(value);
@@ -214,6 +230,19 @@ export class RecordViewComponent implements OnChanges {
 			return true;
 		}
 		return Array.isArray(value) && value.length === 0;
+	}
+
+	/**
+	 * A tag's colour as CSS, read as the tag picker reads it: a stored hex may lack its `#`. A tag with no readable
+	 * colour takes the theme's secondary text colour, so its chip follows the light and the dark theme.
+	 */
+	private static tagColor(color: string | null | undefined): string {
+		const value = typeof color === 'string' ? color.trim() : '';
+		if (/^[0-9a-f]{6}$/i.test(value)) {
+			return `#${value}`;
+		}
+		const valid = !!value && (typeof CSS === 'undefined' || CSS.supports('color', value));
+		return valid ? value : 'var(--gauzy-text-color-2)';
 	}
 
 	/**

@@ -1,323 +1,303 @@
-<nb-card class="main">
-	<nb-card-header class="d-flex flex-column">
-		<div class="cancel">
-			<i class="fas fa-times" (click)="close()"></i>
-		</div>
-		<div>
-			@if (expense) {
-			<h4 class="title">
-				{{ (duplicate ? 'POP_UPS.DUPLICATE' : 'POP_UPS.EDIT_EXPENSE') | translate }}
-			</h4>
-			} @else {
-			<h4 class="title">
-				{{ 'POP_UPS.ADD_EXPENSE' | translate }}
-			</h4>
-			}
-		</div>
+<nb-card class="main expense-dialog">
+	<nb-card-header class="expense-header">
+		<h5 class="title">
+			{{ (expense ? (duplicate ? 'POP_UPS.DUPLICATE' : 'POP_UPS.EDIT_EXPENSE') : 'POP_UPS.ADD_EXPENSE') | translate }}
+		</h5>
+		<button type="button" class="close-button" [attr.aria-label]="'BUTTONS.CLOSE' | translate" (click)="close()">
+			<i class="fas fa-times" aria-hidden="true"></i>
+		</button>
 	</nb-card-header>
-	<nb-card-body class="body">
-		<form [formGroup]="form">
-			<div class="text-center">
-				<nb-radio-group formControlName="typeOfExpense">
-					@for (expenseType of expenseTypes; track expenseType) {
+	<nb-card-body class="expense-body">
+		<!-- The money and what it was for on the left; who, where and when in the details panel on the right. -->
+		<form class="expense-layout" [formGroup]="form">
+			<!-- The type decides the statuses on offer: one choice of three, as radio buttons across the top. -->
+			<nb-radio-group
+				class="type-options"
+				role="radiogroup"
+				[attr.aria-label]="'EXPENSE_VIEW.TYPE' | translate"
+				formControlName="typeOfExpense"
+			>
+				@for (expenseType of expenseTypes; track expenseType) {
 					<nb-radio [value]="expenseType" (valueChange)="setExpenseStatuses($event)">
 						{{ 'EXPENSES_PAGE.MUTATION.' + expenseType | translate }}
 					</nb-radio>
-					}
-				</nb-radio-group>
-			</div>
-			<div class="row employees">
-				<div class="col-sm-6">
-					<label class="label" for="status" [hidden]="expense && !duplicate">
-						{{ 'EXPENSES_PAGE.MUTATION.EMPLOYEES_GENERATE_EXPENSE' | translate }}
-					</label>
-					<ga-employee-selector
-						fullWidth
-						[hidden]="expense && !duplicate"
-						[skipGlobalChange]="true"
-						class="employees"
-						[placeholder]="'EXPENSES_PAGE.MUTATION.EMPLOYEES_GENERATE_EXPENSE' | translate"
-						[defaultSelected]="true"
-						(selectionChanged)="onEmployeeChange($event)"
-					></ga-employee-selector>
-				</div>
-				<div class="col-sm-6 categories" [class.col-sm-12]="expense && !duplicate">
+				}
+			</nb-radio-group>
+			<section class="expense-main">
+				@if (showWarning) {
+					<div class="expense-alert" role="alert">
+						<nb-icon icon="alert-triangle-outline" aria-hidden="true"></nb-icon>
+						<div class="expense-alert-text">
+							<strong>{{ 'EXPENSES_PAGE.MUTATION.CONTACT_IS_REQUIRED' | translate }}</strong>
+							<span>{{ 'EXPENSES_PAGE.MUTATION.PLEASE_SELECT_A_CONTACT_OR_CHANGE_EXPENSE_TYPE' | translate }}</span>
+						</div>
+						<button
+							type="button"
+							class="close-button close-button--small"
+							[attr.aria-label]="'BUTTONS.CLOSE' | translate"
+							(click)="closeWarning()"
+						>
+							<nb-icon icon="close-outline" aria-hidden="true"></nb-icon>
+						</button>
+					</div>
+				}
+
+				<!-- The amount and its currency, side by side, as the headline of the form. -->
+				<div class="amount-row">
 					<div class="form-group">
-						<label class="label">{{ 'POP_UPS.CATEGORIES' | translate }}</label>
+						<label class="label" for="expenseAmount">
+							{{ 'POP_UPS.AMOUNT' | translate }}
+							<span class="required-mark" aria-hidden="true">*</span>
+						</label>
+						<input
+							id="expenseAmount"
+							class="amount-input"
+							nbInput
+							fullWidth
+							type="number"
+							step="1"
+							[min]="0"
+							formControlName="amount"
+							autocomplete="off"
+							aria-required="true"
+							[placeholder]="'0.00'"
+							[status]="FormHelpers.isInvalidControl(form, 'amount') ? 'danger' : 'basic'"
+						/>
+					</div>
+					<div class="form-group">
+						<label class="label">
+							{{ 'FORM.LABELS.CURRENCY' | translate }}
+							<span class="required-mark" aria-hidden="true">*</span>
+						</label>
+						<ga-currency
+							[label]="false"
+							[accessibleLabel]="'FORM.LABELS.CURRENCY' | translate"
+							formControlName="currency"
+							(optionChange)="currencyChanged($event)"
+						></ga-currency>
+					</div>
+				</div>
+				<!-- Only while the employee is being picked: an edited expense keeps the split it was saved with. -->
+				@if (showTooltip && (!expense || duplicate)) {
+					<p class="split-note">
+						<nb-icon icon="people-outline" aria-hidden="true"></nb-icon>
+						<span>{{ 'EXPENSES_PAGE.SPLIT_HELP' | translate }}</span>
+					</p>
+				}
+
+				<div class="form-group">
+					<label class="label" for="expensePurpose">{{ 'POP_UPS.PURPOSE' | translate }}</label>
+					<textarea
+						id="expensePurpose"
+						class="text-box"
+						nbInput
+						fullWidth
+						formControlName="purpose"
+						[placeholder]="'POP_UPS.PURPOSE' | translate"
+					></textarea>
+				</div>
+
+				<div class="form-group">
+					<label class="label" for="expenseNotes">{{ 'POP_UPS.NOTES' | translate }}</label>
+					<textarea
+						id="expenseNotes"
+						class="text-box"
+						nbInput
+						fullWidth
+						formControlName="notes"
+						[placeholder]="'POP_UPS.NOTES' | translate"
+						[status]="FormHelpers.isInvalidControl(form, 'notes') ? 'danger' : 'basic'"
+					></textarea>
+				</div>
+
+				<!-- Taxes open a section once included; the receipt button says whether one is attached. -->
+				@if (showTaxesInput) {
+					<div class="form-group">
+						<div class="label-row">
+							<label class="label">{{ 'EXPENSE_VIEW.TAX' | translate }}</label>
+							<button nbButton ghost size="tiny" status="basic" type="button" (click)="removeTaxes()">
+								<nb-icon icon="close-outline" aria-hidden="true"></nb-icon>
+								{{ 'BUTTONS.REMOVE' | translate }}
+							</button>
+						</div>
+						<div class="tax-grid">
+							<input
+								nbInput
+								fullWidth
+								type="text"
+								formControlName="taxLabel"
+								[attr.aria-label]="'POP_UPS.TAX_LABEL' | translate"
+								[placeholder]="'POP_UPS.TAX_LABEL' | translate"
+							/>
+							<nb-select fullWidth formControlName="taxType" [placeholder]="'POP_UPS.TAX_TYPE' | translate">
+								@for (taxType of taxTypes; track taxType) {
+									<nb-option [value]="taxType">
+										{{ 'EXPENSES_PAGE.MUTATION.' + taxType | translate }}
+									</nb-option>
+								}
+							</nb-select>
+							<input
+								class="amount-input"
+								nbInput
+								fullWidth
+								type="number"
+								step="1"
+								[min]="0"
+								formControlName="rateValue"
+								[attr.aria-label]="'POP_UPS.TAX_RATE' | translate"
+								[placeholder]="'POP_UPS.TAX_RATE' | translate"
+							/>
+							<span class="tax-result" role="status">{{ calculatedValue }}</span>
+						</div>
+					</div>
+				}
+				<div class="extra-actions">
+					@if (!showTaxesInput) {
+						<button nbButton outline size="tiny" status="basic" type="button" (click)="includeTaxes()">
+							<nb-icon icon="percent-outline" aria-hidden="true"></nb-icon>
+							{{ 'EXPENSES_PAGE.MUTATION.INCLUDE_TAXES' | translate }}
+						</button>
+					}
+					<button
+						nbButton
+						outline
+						size="tiny"
+						type="button"
+						[status]="form.get('receipt').value ? 'success' : 'basic'"
+						(click)="attachReceipt()"
+					>
+						<nb-icon
+							[icon]="form.get('receipt').value ? 'checkmark-circle-2-outline' : 'attach-outline'"
+							aria-hidden="true"
+						></nb-icon>
+						{{
+							(form.get('receipt').value
+								? 'EXPENSES_PAGE.MUTATION.RECEIPT_ATTACHED'
+								: 'EXPENSES_PAGE.MUTATION.ATTACH_A_RECEIPT'
+							) | translate
+						}}
+					</button>
+				</div>
+			</section>
+
+			<aside class="expense-side">
+				<div class="expense-details">
+					<h6 class="details-title">{{ 'BUTTONS.DETAILS' | translate }}</h6>
+
+					<!-- Kept rendered while hidden: on edit it still reports the employee the split flag reads. -->
+					<div class="field" [hidden]="expense && !duplicate">
+						<label class="label">{{ 'SM_TABLE.EMPLOYEE' | translate }}</label>
+						<ga-employee-selector
+							class="employees"
+							fullWidth
+							[ariaLabel]="'SM_TABLE.EMPLOYEE' | translate"
+							[skipGlobalChange]="true"
+							[placeholder]="'EXPENSES_PAGE.MUTATION.EMPLOYEES_GENERATE_EXPENSE' | translate"
+							[defaultSelected]="true"
+							(selectionChanged)="onEmployeeChange($event)"
+						></ga-employee-selector>
+					</div>
+					<div class="field">
+						<label class="label">{{ 'SM_TABLE.CATEGORY' | translate }}</label>
 						<ga-expense-category-select
+							[accessibleLabel]="'SM_TABLE.CATEGORY' | translate"
 							[clearable]="true"
-							formControlName="category"
 							[addTag]="true"
+							formControlName="category"
 							[placeholder]="'POP_UPS.ALL_CATEGORIES' | translate"
 						></ga-expense-category-select>
 					</div>
-				</div>
-			</div>
-			<div class="row">
-				<div class="col-sm-6">
-					<label class="label">{{ 'POP_UPS.DATE' | translate }}</label>
-					<input
-						formControlName="valueDate"
-						nbInput
-						class="datepicker"
-						[placeholder]="'POP_UPS.PICK_DATE' | translate"
-						[nbDatepicker]="valueDatePicker"
-						[status]="FormHelpers.isInvalidControl(form, 'valueDate') ? 'danger' : 'basic'"
-					/>
-					<nb-datepicker #valueDatePicker></nb-datepicker>
-				</div>
-				<div class="col-sm-6">
-					<div class="form-group">
-						<label class="label">{{ 'POP_UPS.ALL_VENDORS' | translate }}</label>
+					<div class="field">
+						<label class="label" for="expenseDate">
+							{{ 'POP_UPS.DATE' | translate }}
+							<span class="required-mark" aria-hidden="true">*</span>
+						</label>
+						<div>
+							<input
+								id="expenseDate"
+								class="detail-input"
+								nbInput
+								fullWidth
+								formControlName="valueDate"
+								[placeholder]="'POP_UPS.PICK_DATE' | translate"
+								[nbDatepicker]="valueDatePicker"
+								[status]="FormHelpers.isInvalidControl(form, 'valueDate') ? 'danger' : 'basic'"
+							/>
+							<nb-datepicker #valueDatePicker></nb-datepicker>
+						</div>
+					</div>
+					<div class="field">
+						<label class="label">{{ 'SM_TABLE.VENDOR' | translate }}</label>
 						<ga-vendor-select
+							[accessibleLabel]="'SM_TABLE.VENDOR' | translate"
 							formControlName="vendor"
 							[searchable]="true"
 							[addTag]="true"
-							[placeholder]="'POP_UPS.ALL_VENDORS' | translate"
 							[clearable]="true"
+							[placeholder]="'POP_UPS.ALL_VENDORS' | translate"
 						></ga-vendor-select>
 					</div>
-				</div>
-			</div>
-			<div class="row">
-				<div class="col-sm-6">
-					<div class="form-group">
-						<label class="label d-flex align-items-center">
-							{{ 'POP_UPS.AMOUNT' | translate }}
-							@if (showTooltip) {
-							<span class="help-text ml-2" [nbTooltip]="'EXPENSES_PAGE.SPLIT_HELP' | translate">
-								<nb-icon size="small" status="danger" icon="alert-triangle-outline"></nb-icon>
-							</span>
+					<div class="field">
+						<label class="label" for="expenseStatus">{{ 'FORM.LABELS.STATUS' | translate }}</label>
+						<nb-select
+							id="expenseStatus"
+							fullWidth
+							formControlName="status"
+							[placeholder]="'FORM.PLACEHOLDERS.SELECT_STATUS' | translate"
+						>
+							@for (status of statuses; track status) {
+								<nb-option [value]="status">
+									{{ 'EXPENSES_PAGE.MUTATION.' + status | translate }}
+								</nb-option>
 							}
-						</label>
-						<input
-							nbInput
-							[min]="0"
-							type="number"
-							step="1"
-							fullWidth
-							[placeholder]="'POP_UPS.AMOUNT' | translate"
-							formControlName="amount"
-							[status]="FormHelpers.isInvalidControl(form, 'amount') ? 'danger' : 'basic'"
-							autocomplete="off"
-						/>
+						</nb-select>
 					</div>
-				</div>
-				<div class="col-sm-6">
-					<ga-currency formControlName="currency" (optionChange)="currencyChanged($event)"></ga-currency>
-				</div>
-			</div>
-			<div class="row">
-				<div class="col-sm-12">
-					<label class="label">{{ 'POP_UPS.PURPOSE' | translate }}</label>
-					<div class="form-group">
-						<textarea
-							nbInput
-							formControlName="purpose"
-							fullWidth
-							[placeholder]="'POP_UPS.PURPOSE' | translate"
-						></textarea>
+
+					<h6 class="details-title details-title--group">{{ 'EXPENSES_PAGE.MUTATION.ASSIGN_TO' | translate }}</h6>
+					<div class="field">
+						<label class="label">{{ 'CONTEXT_MENU.CONTACT' | translate }}</label>
+						<ga-contact-select
+							[accessibleLabel]="'CONTEXT_MENU.CONTACT' | translate"
+							[addTag]="true"
+							[clearable]="true"
+							[searchable]="true"
+							formControlName="organizationContact"
+							[placeholder]="'CONTEXT_MENU.CONTACT' | translate"
+							(onChanged)="selectedOrganizationContact($event)"
+						></ga-contact-select>
 					</div>
-				</div>
-			</div>
-			@if (showWarning) {
-			<nb-card accent="warning" class="p-3">
-				<nb-icon class="ml-auto close" (click)="closeWarning()" icon="close-outline"></nb-icon>
-				<p>
-					<b>{{ 'EXPENSES_PAGE.MUTATION.CONTACT_IS_REQUIRED' | translate }}</b>
-				</p>
-				<p>
-					{{ 'EXPENSES_PAGE.MUTATION.PLEASE_SELECT_A_CONTACT_OR_CHANGE_EXPENSE_TYPE' | translate }}
-				</p>
-			</nb-card>
-			}
-			<div>
-				<h6 class="title mb-3">
-					{{ 'EXPENSES_PAGE.MUTATION.ASSIGN_TO' | translate }}
-				</h6>
-				<div class="row">
-					<div class="col-sm-6">
-						<div class="form-group">
-							<label class="label">
-								{{ 'CONTEXT_MENU.CONTACT' | translate }}
-							</label>
-							<ga-contact-select
-								[addTag]="true"
-								[clearable]="true"
-								[searchable]="true"
-								[placeholder]="'CONTEXT_MENU.CONTACT' | translate"
-								formControlName="organizationContact"
-								(onChanged)="selectedOrganizationContact($event)"
-							></ga-contact-select>
-						</div>
+					<div class="field">
+						<label class="label">{{ 'CONTEXT_MENU.PROJECT' | translate }}</label>
+						<ga-project-selector
+							[accessibleLabel]="'CONTEXT_MENU.PROJECT' | translate"
+							formControlName="projectId"
+							[placeholder]="'CONTEXT_MENU.PROJECT' | translate"
+							[skipGlobalChange]="true"
+							[defaultSelected]="false"
+							[showAllOption]="false"
+							(onChanged)="selectedProject($event)"
+						></ga-project-selector>
 					</div>
-					<div class="col-sm-6">
-						<div class="form-group">
-							<label class="label">{{ 'CONTEXT_MENU.PROJECT' | translate }}</label>
-							<ga-project-selector
-								formControlName="projectId"
-								[placeholder]="'CONTEXT_MENU.PROJECT' | translate"
-								[skipGlobalChange]="true"
-								[defaultSelected]="false"
-								[showAllOption]="false"
-								(onChanged)="selectedProject($event)"
-							></ga-project-selector>
-						</div>
-					</div>
-				</div>
-			</div>
-			<div class="row">
-				<div class="col-sm-12">
-					<div class="form-group">
+					<div class="field">
+						<label class="label">{{ 'TAGS_PAGE.HEADER' | translate }}</label>
 						<ga-tags-color-input
+							[label]="false"
+							[accessibleLabel]="'TAGS_PAGE.HEADER' | translate"
 							[selectedTags]="form.get('tags').value"
 							(selectedTagsEvent)="selectedTagsHandler($event)"
 							[isOrgLevel]="true"
 						></ga-tags-color-input>
 					</div>
 				</div>
-			</div>
-			<div class="row">
-				<div class="col-4">
-					<div class="form-group">
-						<label class="label" for="status">
-							{{ 'FORM.LABELS.STATUS' | translate }}
-						</label>
-						<div>
-							<nb-select
-								id="status"
-								[placeholder]="'FORM.PLACEHOLDERS.SELECT_STATUS' | translate"
-								fullWidth
-								formControlName="status"
-							>
-								@for (status of statuses; track status) {
-								<nb-option [value]="status">
-									{{ 'EXPENSES_PAGE.MUTATION.' + status | translate }}
-								</nb-option>
-								}
-							</nb-select>
-						</div>
-					</div>
-				</div>
-				<div class="col-8">
-					<div class="mt-2 text-right">
-						@if (!showNotes) {
-						<button
-							nbButton
-							size="tiny"
-							status="basic"
-							outline
-							(click)="showNotesInput()"
-							class="gray ml-2 mt-3"
-						>
-							<i class="fas fa-plus mr-1"></i>
-							{{ 'BUTTONS.ADD_NOTE' | translate }}
-						</button>
-						} @if (!showTaxesInput) {
-						<button
-							nbButton
-							size="tiny"
-							status="basic"
-							outline
-							(click)="includeTaxes()"
-							class="gray ml-2 mt-3"
-						>
-							<i class="fas fa-percentage mr-1"></i>
-							{{ 'EXPENSES_PAGE.MUTATION.INCLUDE_TAXES' | translate }}
-						</button>
-						}
-						<button
-							nbButton
-							size="tiny"
-							status="basic"
-							outline
-							(click)="attachReceipt()"
-							class="gray ml-2 mt-3"
-						>
-							<i class="fas fa-paperclip mr-1"></i>
-							{{ 'EXPENSES_PAGE.MUTATION.ATTACH_A_RECEIPT' | translate }}
-						</button>
-					</div>
-				</div>
-			</div>
-			@if (showNotes) {
-			<div>
-				<h6 class="title mb-3">
-					{{ 'POP_UPS.NOTES' | translate }}
-				</h6>
-				<div class="row">
-					<div class="col">
-						<div class="form-group">
-							<textarea
-								nbInput
-								fullWidth
-								[placeholder]="'POP_UPS.NOTES' | translate"
-								formControlName="notes"
-								[status]="FormHelpers.isInvalidControl(form, 'notes') ? 'danger' : 'basic'"
-							>
-							</textarea>
-						</div>
-					</div>
-				</div>
-			</div>
-			} @if (showTaxesInput) {
-			<div>
-				<h6 class="title mb-3">
-					{{ 'EXPENSES_PAGE.MUTATION.INCLUDE_TAXES' | translate }}
-				</h6>
-				<div class="row">
-					<div class="col-sm-6">
-						<div class="form-group">
-							<input
-								nbInput
-								type="text"
-								formControlName="taxLabel"
-								fullWidth
-								[placeholder]="'POP_UPS.TAX_LABEL' | translate"
-							/>
-						</div>
-					</div>
-					<div class="col-sm-6">
-						<div class="form-group">
-							<nb-select
-								formControlName="taxType"
-								[placeholder]="'POP_UPS.TAX_TYPE' | translate"
-								fullWidth
-							>
-								@for (taxType of taxTypes; track taxType) {
-								<nb-option [value]="taxType">
-									{{ 'EXPENSES_PAGE.MUTATION.' + taxType | translate }}
-								</nb-option>
-								}
-							</nb-select>
-						</div>
-					</div>
-					<div class="col-sm-6">
-						<div class="form-group">
-							<input
-								nbInput
-								[min]="0"
-								type="number"
-								step="1"
-								fullWidth
-								formControlName="rateValue"
-								[placeholder]="'POP_UPS.TAX_RATE' | translate"
-							/>
-						</div>
-					</div>
-					<div class="col-sm-6">
-						<input nbInput type="text" fullWidth [placeholder]="calculatedValue" disabled />
-					</div>
-				</div>
-			</div>
-			}
+			</aside>
 		</form>
 	</nb-card-body>
-	<nb-card-footer>
-		<button (click)="close()" status="basic" outline class="mr-3" nbButton>
+	<nb-card-footer class="expense-footer">
+		<button nbButton outline status="basic" size="small" type="button" (click)="close()">
 			{{ 'BUTTONS.CANCEL' | translate }}
 		</button>
-		<button [disabled]="form.invalid" (click)="addOrEditExpense()" status="success" nbButton>
+		<button nbButton status="primary" size="small" type="button" [disabled]="form.invalid" (click)="addOrEditExpense()">
+			<nb-icon [icon]="expense && !duplicate ? 'save-outline' : 'plus-outline'"></nb-icon>
 			{{ 'BUTTONS.SAVE' | translate }}
 		</button>
 	</nb-card-footer>

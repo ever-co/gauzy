@@ -98,6 +98,7 @@
 			[membersByTeam]="membersByTeam"
 			[topMembers]="topMembers"
 			[projects]="overviewProjects"
+			[members]="overviewMembers"
 			[overview]="overview"
 			[projectCount]="projectCount"
 			(selectedTeam)="select($event)"
@@ -140,18 +141,19 @@
 					<div class="kpi-head">
 						<span class="kpi-label">{{ 'TIMESHEET.PROJECTS_WORKED' | translate }}</span>
 						<!-- Opens the projects behind the figure — always there, empty days included. Each click fits
-						     the popover to the screen first (fitProjectsPopover): below the button, or above it when
+						     the popover to the screen first (fitListPopover): below the button, or above it when
 						     there is more room there, with the list capped to that room. -->
 						<button
 							type="button"
 							class="kpi-action"
+							aria-haspopup="dialog"
+							[attr.aria-expanded]="projectsPopover.isShown"
 							[nbPopover]="projectsList"
 							#projectsPopover="nbPopover"
-							[nbPopoverContext]="{ projects: team.projectList, maxHeight: 352, maxWidth: 320 }"
 							nbPopoverTrigger="click"
 							nbPopoverPlacement="bottom-start"
 							nbPopoverAdjustment="noop"
-							(click)="fitProjectsPopover(projectsPopover, $event.currentTarget, team.projectList)"
+							(click)="fitListPopover(projectsPopover, $event.currentTarget)"
 							nbPopoverClass="gz-projects-popover"
 							[attr.aria-label]="('BUTTONS.VIEW' | translate) + ': ' + ('TIMESHEET.PROJECTS_WORKED' | translate)"
 						>
@@ -210,10 +212,10 @@
 </nb-card>
 
 <!-- The projects behind a "Projects worked" tile, opened from its View button. -->
-<ng-template #projectsList let-list>
+<ng-template #projectsList let-size>
 	<gauzy-team-projects-list
-		[projects]="list.projects"
-		[maxHeight]="list.maxHeight"
-		[maxWidth]="list.maxWidth"
+		[projects]="selectedTeam?.projectList ?? []"
+		[maxHeight]="size.maxHeight"
+		[maxWidth]="size.maxWidth"
 	></gauzy-team-projects-list>
 </ng-template>

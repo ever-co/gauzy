@@ -44,6 +44,7 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntitySchema } from 'typeorm';
 import {
+	IInboxItemChange,
 	IInboxSourceHandler,
 	InboxItemKindEnum,
 	InboxItemSourceEnum,
@@ -56,6 +57,7 @@ import { InboxItem } from './entities/inbox-item.entity';
 import { InboxItemRecipient } from './entities/inbox-item-recipient.entity';
 import { INBOX_MIGRATIONS } from './database/inbox-migrations';
 import { InboxService } from './inbox.service';
+import { InboxItemFeed } from './inbox-item-feed';
 import { InboxSourceHandlerRegistry } from './inbox-source-handler.registry';
 
 jest.setTimeout(60_000);
@@ -228,12 +230,12 @@ describe('Inbox on SQLite', () => {
 				)
 			).map((row: { name: string }) => row.name);
 
-		it('create both tables, and a second run adds nothing', async () => {
-			expect(await tables()).toEqual(['inbox_item', 'inbox_item_recipient']);
+		it('create the tables (the items, their recipients, the sweep checkpoints), and a second run adds nothing', async () => {
+			expect(await tables()).toEqual(['inbox_item', 'inbox_item_recipient', 'inbox_sweep_checkpoint']);
 			for (const Migration of INBOX_MIGRATIONS) {
 				await new Migration().up(dataSource.createQueryRunner());
 			}
-			expect(await tables()).toEqual(['inbox_item', 'inbox_item_recipient']);
+			expect(await tables()).toEqual(['inbox_item', 'inbox_item_recipient', 'inbox_sweep_checkpoint']);
 		});
 
 		it('keep one recipient row per item and user, and cascade with the item', async () => {
@@ -523,6 +525,7 @@ describe('Inbox on SQLite', () => {
 			await expect(service.counts()).resolves.toEqual({
 				unread: 4,
 				decisionsOpen: 1,
+				emailUnread: 3,
 				byMailbox: [
 					{ mailboxId: first, unread: 2 },
 					{ mailboxId: second, unread: 1 }
@@ -532,6 +535,7 @@ describe('Inbox on SQLite', () => {
 			await expect(service.counts()).resolves.toEqual({
 				unread: 1,
 				decisionsOpen: 0,
+				emailUnread: 1,
 				byMailbox: [{ mailboxId: second, unread: 1 }]
 			});
 		});
@@ -547,7 +551,7 @@ describe('Inbox on SQLite', () => {
 				title: 'FYI',
 				recipients: [{ userId: ADA }]
 			});
-			await expect(service.counts()).resolves.toEqual({ unread: 2, decisionsOpen: 1, byMailbox: [] });
+			await expect(service.counts()).resolves.toEqual({ unread: 2, decisionsOpen: 1, emailUnread: 0, byMailbox: [] });
 		});
 	});
 
@@ -995,6 +999,178 @@ describe('Inbox on SQLite', () => {
 					recipients: []
 				})
 			).rejects.toBeInstanceOf(BadRequestException);
+		});
+	});
+
+	describe('observers (INBOX_ITEM_FEED)', () => {
+		let feed: InboxItemFeed;
+		let changes: IInboxItemChange[];
+
+		beforeEach(() => {
+			feed = new InboxItemFeed(dataSource);
+			changes = [];
+			feed.register({ id: 'test', changed: (change) => void changes.push(change) });
+			service = new InboxService(dataSource, registry, undefined, feed);
+		});
+
+		it('are told about a write whose recipients failed part way, naming the rows inserted before the failure', async () => {
+			const failure = new Error('the database went away');
+			const real = (
+				InboxService.prototype as unknown as { writeRecipients: (...args: unknown[]) => Promise<unknown> }
+			).writeRecipients;
+			// Ada's row is written, then the database goes away before Bob's.
+			jest.spyOn(service as never, 'writeRecipients').mockImplementationOnce((async (
+				item: unknown,
+				recipients: unknown[],
+				...rest: unknown[]
+			) => {
+				await real.call(service, item, recipients.slice(0, 1), ...rest);
+				throw failure;
+			}) as never);
+			await expect(question({ recipients: [{ userId: ADA }, { userId: BOB }] })).rejects.toBe(failure);
+			expect(changes).toHaveLength(1);
+			expect(changes[0]).toMatchObject({ scope: 'item', type: 'created' });
+			const rows: Array<{ id: string; userId: string }> = await dataSource.query(
+				`SELECT "id", "userId" FROM "inbox_item_recipient" WHERE "inboxItemId" = ?`,
+				[changes[0].inboxItemId]
+			);
+			expect(rows.map((row) => row.userId)).toEqual([ADA]);
+			expect(changes[0].recipients).toEqual(rows.map((row) => ({ id: row.id, userId: row.userId })));
+		});
+
+		it('are told about a new item, a re-delivery, a reply and a recipient state, naming the recipient rows', async () => {
+			const { item } = await question({ recipients: [{ userId: ADA }, { userId: BOB }] });
+			const rows: Array<{ id: string; userId: string }> = await dataSource.query(
+				`SELECT "id", "userId" FROM "inbox_item_recipient" WHERE "inboxItemId" = ?`,
+				[item.id as string]
+			);
+			expect(changes).toHaveLength(1);
+			expect(changes[0]).toMatchObject({
+				tenantId: TENANT,
+				organizationId: ORG,
+				inboxItemId: item.id,
+				kind: InboxItemKindEnum.QUESTION,
+				source: InboxItemSourceEnum.GAUZY,
+				scope: 'item',
+				type: 'created'
+			});
+			expect(changes[0].recipients).toHaveLength(rows.length);
+			expect(changes[0].recipients).toEqual(
+				expect.arrayContaining(rows.map((row) => ({ id: row.id, userId: row.userId })))
+			);
+
+			await service.reply(item.id as never, { optionId: 'yes' });
+			expect(changes[1]).toMatchObject({ scope: 'item', type: 'answered', actorUserId: ADA });
+
+			await service.setState(item.id as never, { isArchived: true });
+			const ada = rows.find((row) => row.userId === ADA) as { id: string };
+			expect(changes[2]).toMatchObject({
+				scope: 'recipient',
+				recipients: [{ id: ada.id, userId: ADA }],
+				stated: ['isArchived']
+			});
+
+			await service.upsertExternal({
+				tenantId: TENANT,
+				kind: InboxItemKindEnum.NOTICE,
+				source: 'SYSTEM',
+				externalSource: 'test',
+				externalId: 'n-1',
+				title: 'Hello',
+				recipients: [{ userId: ADA }]
+			});
+			await service.upsertExternal({
+				tenantId: TENANT,
+				kind: InboxItemKindEnum.NOTICE,
+				source: 'SYSTEM',
+				externalSource: 'test',
+				externalId: 'n-1',
+				title: 'Hello again',
+				recipients: [{ userId: ADA }]
+			});
+			expect(changes.slice(3).map((change) => change.type)).toEqual(['created', 'updated']);
+		});
+
+		it('never fail, undo or wait for a write when an observer throws, rejects or never answers', async () => {
+			feed.register({
+				id: 'broken',
+				changed: () => {
+					throw new Error('observer down');
+				}
+			});
+			feed.register({ id: 'rejects', changed: () => Promise.reject(new Error('rejected')) });
+			feed.register({ id: 'pending', changed: () => new Promise<void>(() => undefined) });
+			const { item } = await question();
+			expect(item.id).toBeTruthy();
+			expect(changes).toHaveLength(1);
+			await expect(service.setState(item.id as never, { isRead: true })).resolves.toMatchObject({
+				recipient: expect.objectContaining({ isRead: true })
+			});
+		});
+
+		it('name the recipient rows a replacing re-delivery removed', async () => {
+			const input = {
+				tenantId: TENANT,
+				organizationId: ORG,
+				kind: InboxItemKindEnum.NOTICE,
+				source: 'SYSTEM',
+				externalSource: 'test',
+				externalId: 'n-2',
+				title: 'For Ada, then Bob',
+				recipients: [{ userId: ADA }]
+			};
+			await service.upsertExternal(input);
+			const [adaRow] = await dataSource.query(`SELECT "id" FROM "inbox_item_recipient" WHERE "userId" = ?`, [
+				ADA
+			]);
+			await service.upsertExternal({ ...input, recipients: [{ userId: BOB }], replaceRecipients: true });
+			expect(changes[1]).toMatchObject({
+				type: 'updated',
+				recipients: [expect.objectContaining({ userId: BOB })],
+				removedRecipients: [{ id: adaRow.id, userId: ADA }]
+			});
+		});
+
+		it('read one recipient copy, the open items of some users, and the rows changed since a time', async () => {
+			const open = await question({ recipients: [{ userId: ADA }, { userId: BOB }] });
+			const answered = await question({ title: 'Answered one' });
+			as(ADA);
+			await service.reply(answered.item.id as never, { optionId: 'no' });
+			const archived = await question({ title: 'Archived one' });
+			await service.setState(archived.item.id as never, { isArchived: true });
+			const [adaRow] = await dataSource.query(
+				`SELECT "id" FROM "inbox_item_recipient" WHERE "inboxItemId" = ? AND "userId" = ?`,
+				[open.item.id as string, ADA]
+			);
+
+			const copy = await feed.readRecipient(TENANT, adaRow.id);
+			expect(copy?.item).toMatchObject({ id: open.item.id, options: expect.any(Array) });
+			expect(copy?.recipient).toMatchObject({ userId: ADA });
+			expect(await feed.readRecipient(OTHER_TENANT, adaRow.id)).toBeNull();
+			const unknown = randomUUID();
+			expect(await feed.missingRecipients(TENANT, [adaRow.id, unknown])).toEqual([unknown]);
+			expect(await feed.missingRecipients(OTHER_TENANT, [adaRow.id])).toEqual([adaRow.id]);
+
+			const page = await feed.openRecipientsOf(TENANT, ORG, [ADA]);
+			expect(page.recipients.map((row) => row.inboxItemId)).toEqual([open.item.id]);
+			expect(page.next).toBeNull();
+			const both = await feed.openRecipientsOf(TENANT, ORG, [ADA, BOB], { limit: 1 });
+			expect(both.recipients).toHaveLength(1);
+			expect(both.next).toBe(both.recipients[0].id);
+			const rest = await feed.openRecipientsOf(TENANT, ORG, [ADA, BOB], { after: both.next, limit: 1 });
+			expect(rest.recipients).toHaveLength(1);
+			expect(rest.recipients[0].id > (both.next as string)).toBe(true);
+
+			const changed = await feed.recipientsChangedSince(TENANT, new Date(Date.now() - 60_000));
+			expect(changed.recipients.length).toBe(4);
+			expect(changed.recipients.every((row) => row.changedAt !== null)).toBe(true);
+			// The times read the same in every time zone of the process: just written, not hours off.
+			for (const row of changed.recipients) {
+				for (const at of [row.changedAt, row.itemUpdatedAt]) {
+					expect(Math.abs(new Date(at as string | Date).getTime() - Date.now())).toBeLessThan(5 * 60_000);
+				}
+			}
+			expect((await feed.recipientsChangedSince(TENANT, new Date(Date.now() + 60_000))).recipients).toEqual([]);
 		});
 	});
 });

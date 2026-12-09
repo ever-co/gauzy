@@ -1,0 +1,627 @@
+// The task page's own pieces; the layout, panels and record sections are the project page's.
+
+$hairline: var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+
+/* ── Header: the actions beside the back button, then the task's own header ── */
+
+// The breadcrumb starts right under the page's header.
+:host(.is-page) {
+  --record-page-body-padding-top: 0;
+}
+
+// The task's own header, with the page's whole width for a long title.
+.task-page-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+// After the page's heading, as the project page orders its own controls: back, the heading, then the actions.
+.task-page-actions {
+  order: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+// The status menu and the buttons beside it — the project page's tiny Edit button — at one height.
+.task-page-actions [nbButton] {
+  height: 1.75rem;
+}
+
+// The status as the menu shows it: the same tag, in its own colour, with the chevron beside it. The button itself draws
+// nothing; only the chevron's colour and the height, matched to the buttons beside it, are its own.
+.task-status-select {
+  --status-color: var(--gauzy-text-color-2);
+
+  max-width: 14rem;
+
+  // The global input floor would draw the menu 46px tall, above the buttons beside it; matched to Nebular's own
+  // `nb-select.appearance-outline.size-small` so this rule outranks it, as the project page's period switcher does.
+  &.appearance-outline.status-basic.size-small ::ng-deep .select-button {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 1.75rem !important;
+    height: 1.75rem;
+    padding: 0 1.125rem 0 0;
+    border: 0;
+    // The global select rules draw the control's edge as a shadow, and paint its background with `!important`.
+    box-shadow: none;
+    background-color: transparent !important;
+    overflow: visible;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: color-mix(in srgb, var(--status-color) 55%, var(--gauzy-text-color-1));
+
+    // The global select rules clip the label's span as well as Nebular clipping the button.
+    span {
+      overflow: visible;
+    }
+
+    &:hover .task-status-tag,
+    &:focus .task-status-tag {
+      border-color: color-mix(in srgb, var(--status-color) 70%, transparent);
+      background-color: color-mix(in srgb, var(--status-color) 30%, transparent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gauzy-action-info-text);
+      outline-offset: 1px;
+    }
+
+    nb-icon {
+      right: 0;
+      font-size: 1rem;
+      color: inherit;
+    }
+  }
+}
+
+// A row of the menu, opened in an overlay: the one the task is in is tinted in its colour, and barred at its edge.
+.task-status-option {
+  --status-color: var(--gauzy-text-color-2);
+  --gauzy-overlay-item-active-background: color-mix(in srgb, var(--status-color) 14%, transparent);
+
+  position: relative;
+
+  &.selected::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 2px;
+    background-color: var(--status-color);
+  }
+}
+
+// A status in its own colour, on the button and in the menu alike. The text leans to the theme's so a dark colour stays
+// readable on a dark page.
+.task-status-tag {
+  display: inline-block;
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid color-mix(in srgb, var(--status-color) 45%, transparent);
+  border-radius: 0.1875rem;
+  background-color: color-mix(in srgb, var(--status-color) 18%, transparent);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: color-mix(in srgb, var(--status-color) 55%, var(--gauzy-text-color-1));
+}
+
+/* ── Tabs: Overview, Board and Activity ── */
+
+// The tabs between the headline and the columns; the Board and the Activity span both columns.
+:host(.is-page) .project-view-top {
+  grid-template-areas:
+    'headline  headline'
+    'tabs      tabs'
+    'main      side';
+}
+
+.task-page-tabs {
+  grid-area: tabs;
+}
+
+.task-page-wide {
+  grid-row: 3;
+  grid-column: 1 / -1;
+}
+
+// The page layout draws the columns as flex boxes, which would outrank the `hidden` attribute.
+:host(.is-page) .project-view-col[hidden] {
+  display: none;
+}
+
+/* ── Rows: subtasks and linked issues ── */
+
+.task-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid $hairline;
+  }
+}
+
+// Check | key | title | priority | assignees | status, one line per task. The columns after the title have fixed widths,
+// so they line up from row to row.
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  // Stated in full: the employee page's stylesheet, which this page loads, pads a `.task-row` of its own.
+  padding: 0;
+  padding-inline-end: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--gauzy-text-color-1);
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--gauzy-hover-tint);
+  }
+
+  &.is-done .task-row-title {
+    color: var(--gauzy-text-color-2);
+    text-decoration: line-through;
+  }
+}
+
+// All of the row but its status opens the task's page.
+.task-row-link {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding-block: 0.5rem;
+  padding-inline-start: 1rem;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gauzy-action-info-text);
+    outline-offset: -2px;
+  }
+}
+
+.task-row-check {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  font-size: 1rem;
+  color: var(--gauzy-text-color-2);
+
+  .is-done & {
+    color: var(--gauzy-chart-revenue);
+  }
+}
+
+.task-row-key {
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--gauzy-text-color-2);
+}
+
+.task-row-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+// The priority as an arrow in its tone, as the Board's cards draw it; its name is on the tooltip.
+.task-row-priority {
+  flex: 0 0 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gauzy-text-color-2);
+
+  nb-icon {
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+  }
+
+  &.tone-danger {
+    color: var(--gauzy-action-danger-text);
+  }
+
+  &.tone-warning {
+    color: var(--gauzy-chart-expenses);
+  }
+
+  &.tone-success {
+    color: var(--gauzy-chart-revenue);
+  }
+}
+
+// Up to three assignees, overlapping, then how many more; a dashed circle says there is none. Wide enough for all four
+// circles, and held to the status beside it.
+.task-row-people {
+  flex: 0 0 4.625rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  .project-task-worker-avatar {
+    width: 1.375rem;
+    height: 1.375rem;
+    box-shadow: 0 0 0 2px var(--gauzy-card-1);
+
+    & + .project-task-worker-avatar {
+      margin-inline-start: -0.3125rem;
+    }
+  }
+
+  .task-row-unassigned {
+    border: 1px dashed $hairline;
+    background-color: transparent;
+    box-shadow: none;
+    color: var(--gauzy-text-color-2);
+
+    nb-icon {
+      font-size: 0.75rem;
+    }
+  }
+}
+
+// The status as the header draws it: one tag, in the status's own colour — seeded ones are too pale to be text as they
+// are — or in its tone for a status with none. Held to the row's end, in line with the panel's Add subtask button. A
+// long name is cut short; its tooltip reads in full. The column is wide enough for the longest seeded status and the
+// menu's chevron.
+.task-row-status {
+  --status-color: var(--gauzy-text-color-2);
+
+  flex: 0 0 8.75rem;
+  min-width: 0;
+
+  .task-status-select {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline-start: auto;
+
+    // A name longer than the column stops short of the chevron: the header's menu lets its label overflow.
+    &.appearance-outline.status-basic.size-small ::ng-deep .select-button {
+      max-width: 100%;
+
+      span {
+        min-width: 0;
+        overflow: hidden;
+      }
+    }
+  }
+
+  .task-status-tag {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline-start: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &.tone-success {
+      --status-color: var(--gauzy-chart-revenue);
+    }
+
+    &.tone-info {
+      --status-color: var(--gauzy-chart-profit);
+    }
+
+    &.tone-danger {
+      --status-color: var(--gauzy-chart-negative);
+    }
+  }
+}
+
+// The share of subtasks done, under the panel's title.
+.task-subtasks-track {
+  flex: 0 0 8rem;
+  align-self: center;
+  margin-top: 0;
+}
+
+// The share done and the Add subtask button, at the end of the panel's header.
+.task-subtasks-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.task-subtask-add {
+  flex: 0 0 auto;
+}
+
+// "Blocks", "Is blocked by": the relation over its tasks.
+.task-link-group {
+  margin: 0;
+  padding: 0.5rem 1rem 0.25rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--gauzy-text-color-2);
+
+  & + .task-rows {
+    border-bottom: 1px solid $hairline;
+  }
+}
+
+/* ── Time tracking ── */
+
+.task-tracking {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: var(--gauzy-text-color-2);
+
+  strong {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--gauzy-text-color-1);
+  }
+}
+
+.task-tracking-track {
+  display: block;
+  height: 0.375rem;
+  border-radius: 999px;
+  background-color: var(--gauzy-hover-tint);
+  overflow: hidden;
+
+  > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background-color: var(--gauzy-chart-profit);
+  }
+
+  .is-over & > span {
+    background-color: var(--gauzy-chart-negative);
+  }
+}
+
+.task-tracking-figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.task-tracking-over {
+  font-weight: 600;
+  color: var(--gauzy-action-danger-text);
+}
+
+.task-tracking-estimate {
+  font-size: 0.6875rem;
+}
+
+.task-workers {
+  margin-top: 1rem;
+}
+
+/* ── Recent time entries ── */
+
+.task-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Avatar | who and when | duration and activity.
+.task-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 0.5rem 1rem;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+
+  & + & {
+    border-top: 1px solid $hairline;
+  }
+}
+
+.task-entry-avatar {
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+
+.task-entry-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.task-entry-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--gauzy-text-color-1);
+  text-decoration: none;
+
+  // The name is a link to the profile: it says so on hover and focus.
+  &:is(a):hover,
+  &:is(a):focus-visible {
+    text-decoration: underline;
+  }
+}
+
+.task-entry-when {
+  font-size: 0.6875rem;
+  color: var(--gauzy-text-color-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-entry-figures {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.125rem;
+}
+
+.task-entry-duration {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gauzy-text-color-1);
+}
+
+.task-entry-activity {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gauzy-chart-revenue);
+
+  &.is-low {
+    color: var(--gauzy-action-danger-text);
+  }
+}
+
+.task-entry-badge {
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background-color: var(--gauzy-hover-tint);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1rem;
+  color: var(--gauzy-text-color-2);
+
+  &.is-running {
+    background-color: color-mix(in srgb, var(--gauzy-chart-revenue) 16%, transparent);
+    color: var(--gauzy-chart-revenue);
+  }
+}
+
+/* ── Project ── */
+
+.task-project {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.625rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--gauzy-text-color-1);
+  text-decoration: none;
+}
+
+a.task-project {
+  &:hover,
+  &:focus-visible {
+    background-color: var(--gauzy-hover-tint);
+    text-decoration: none;
+
+    .task-project-open {
+      color: var(--gauzy-text-color-1);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gauzy-action-info-text);
+    outline-offset: -2px;
+  }
+}
+
+.task-project-avatar {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+  background-color: var(--gauzy-active-tint);
+  color: var(--gauzy-text-color-2);
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  nb-icon {
+    font-size: 0.875rem;
+  }
+}
+
+.task-project-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-project-open {
+  flex: 0 0 auto;
+  font-size: 1rem;
+  color: var(--gauzy-text-color-2);
+}
+
+/* ── Narrow pages ── */
+
+// The project page's one column, under the tabs.
+@media screen and (max-width: 60rem) {
+  :host(.is-page) .project-view-top {
+    grid-template-areas:
+      'headline'
+      'tabs'
+      'side'
+      'main';
+  }
+}
+
+// The actions share a line with the back button and the page's name: Edit keeps its icon, and the menu narrows.
+@media screen and (max-width: 40rem) {
+  .task-page-edit-label {
+    display: none;
+  }
+
+  .task-status-select {
+    max-width: 8rem;
+  }
+
+  // A row keeps its title and status; the assignees are on the subtask's own page.
+  .task-row-people {
+    display: none;
+  }
+
+  .task-row-status {
+    flex-basis: 6.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-row {
+    transition: none;
+  }
+}

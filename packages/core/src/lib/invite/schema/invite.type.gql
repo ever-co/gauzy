@@ -78,6 +78,13 @@ type Invite {
 	userId: ID
 	"The person who issued the invitation, by identifier. The account is read on the user domain."
 	invitedByUserId: ID
+	"""
+	The member without an account a claim invitation hands over, by identifier: accepting it moves that
+	member's time to the person. Null for every other invitation, and once the member is gone.
+	"""
+	placeholderEmployeeId: ID
+	"Whether accepting makes the person a manager of the invitation's teams. False or null for every other invitation."
+	isTeamManager: Boolean
 	"The tenant the invitation belongs to, by identifier. Stamped by the delivered write."
 	tenantId: ID
 	"The organization the invitation is into, by identifier."
@@ -163,6 +170,7 @@ input InviteFilter {
 	roleId: IDFilter
 	userId: IDFilter
 	invitedByUserId: IDFilter
+	placeholderEmployeeId: IDFilter
 	tenantId: IDFilter
 	organizationId: IDFilter
 	isActive: BooleanFilter
@@ -272,6 +280,11 @@ input CreateInvitesInput {
 	invitationExpirationPeriod: String
 	"The name to greet the invited people by. Omit to greet the address alone."
 	fullName: String
+	"""
+	Makes the invited people managers of the invitation's teams when they accept. Only a caller who may
+	make managers of each of those teams with their members' work states it. Omit to invite members.
+	"""
+	isTeamManager: Boolean
 	"""
 	The link the message points at instead of the platform's own acceptance page. When it is stated the
 	message carries this address with the invitation's own query parameters appended.
@@ -406,6 +419,11 @@ that domain's create and the two have to agree member for member.
 
 `originalUrl` is absent for the same reason it is absent above: the transport's origin header supplies
 it, and the delivered handler overwrites a stated one.
+
+Screen capture is the one exception to "member for member" (issue #9872): the organization is created with
+`allowScreenshotCapture` off whatever the body says, and `screenshotCaptureAcknowledgement` is dropped, because
+this request is public and nobody could be recorded as having acknowledged it. The new workspace's admin turns
+capture on from the organization's settings. Every other member of `contactOrganization` is passed through.
 """
 input AcceptOrganizationContactInviteInput {
 	"The invitation to take up."

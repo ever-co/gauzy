@@ -11,7 +11,13 @@ import { DeleteResult, EntityManager, FindOptionsWhere, In, IsNull, UpdateResult
 import { DatabaseTypeEnum } from '@gauzy/config';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { CurrencyCode, DecimalString, ID } from '@gauzy/contracts';
-import { readAffectedRows, RequestContext, SequenceService, TenantSettingService } from '@gauzy/core';
+import {
+	EventOutboxService,
+	readAffectedRows,
+	RequestContext,
+	SequenceService,
+	TenantSettingService
+} from '@gauzy/core';
 import {
 	GoodsReceiptStatus,
 	IGoodsReceiptInput,
@@ -26,6 +32,7 @@ import {
 	isGreaterThanQuantity,
 	negateQuantity,
 	normalizeQuantity,
+	openLineQuantity,
 	quantityWithTolerance,
 	sumQuantity,
 	toQuantityUnits
@@ -42,6 +49,7 @@ import { PurchaseOrder } from '../purchase-order/purchase-order.entity';
 import { PurchaseOrderService } from '../purchase-order/purchase-order.service';
 import { VendorProductTermService } from '../vendor-product-term/vendor-product-term.service';
 import { immutableMembers, movedMembers } from '../purchasing.immutable';
+import { GoodsReceiptFacts, goodsReceiptPostedEvent, goodsReceiptReversedEvent } from '../events/purchasing.events';
 import { GoodsReceipt } from './goods-receipt.entity';
 import { MikroOrmGoodsReceiptRepository } from './repository/mikro-orm-goods-receipt.repository';
 import { TypeOrmGoodsReceiptRepository } from './repository/type-orm-goods-receipt.repository';
@@ -178,7 +186,9 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 		private readonly sequenceService: SequenceService,
 		@Optional()
 		@Inject(PURCHASING_INVENTORY)
-		private readonly inventory?: IInventoryPort
+		private readonly inventory?: IInventoryPort,
+		@Optional()
+		private readonly outbox?: EventOutboxService
 	) {
 		super(typeOrmGoodsReceiptRepository, mikroOrmGoodsReceiptRepository);
 	}
@@ -376,12 +386,18 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 					{ tenantId: posted.tenantId, organizationId: posted.organizationId },
 					manager
 				);
+				const movementIds = await this.writeReceiptMovements(
+					this.numberOf(input, orders),
+					posted,
+					lines,
+					currency,
+					manager
+				);
+				const statuses = await this.refreshOrders(resolved, manager);
 
-				return {
-					receipt: posted,
-					movementIds: await this.writeReceiptMovements(this.numberOf(input, orders), posted, lines, currency, manager),
-					statuses: await this.refreshOrders(resolved, manager)
-				};
+				await this.announce(manager, goodsReceiptPostedEvent, posted, lines);
+
+				return { receipt: posted, movementIds, statuses };
 			}
 		);
 
@@ -469,17 +485,18 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 					{ tenantId: receipt.tenantId, organizationId: receipt.organizationId },
 					manager
 				);
+				const movementIds = await this.writeReceiptMovements(
+					this.numberOf({} as IGoodsReceiptInput, orders),
+					receipt,
+					lines,
+					this.currencyOf(orders),
+					manager
+				);
+				const statuses = await this.refreshOrders(resolved, manager);
 
-				return {
-					movementIds: await this.writeReceiptMovements(
-						this.numberOf({} as IGoodsReceiptInput, orders),
-						receipt,
-						lines,
-						this.currencyOf(orders),
-						manager
-					),
-					statuses: await this.refreshOrders(resolved, manager)
-				};
+				await this.announce(manager, goodsReceiptPostedEvent, current, lines);
+
+				return { movementIds, statuses };
 			}
 		);
 
@@ -572,6 +589,12 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 		const readVersion = receipt.version;
 		const nextVersion = (readVersion ?? 1) + 1;
 		const scope = this.statementScope();
+		const reversal = {
+			status: GoodsReceiptStatus.CANCELED,
+			canceledAt: occurredAt,
+			note: reason ?? receipt.note,
+			version: nextVersion
+		};
 
 		const reversed = await this.receiving(async (manager: EntityManager) => {
 			// **The reversal is claimed before it is performed.** The status moves to `CANCELED` only while
@@ -588,12 +611,7 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 					version: readVersion === null || readVersion === undefined ? IsNull() : readVersion,
 					...scope
 				} as never,
-				{
-					status: GoodsReceiptStatus.CANCELED,
-					canceledAt: occurredAt,
-					note: reason ?? receipt.note,
-					version: nextVersion
-				} as never
+				reversal as never
 			);
 
 			if (readAffectedRows(claimed) === 0) {
@@ -673,6 +691,8 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 				await this.assertPositionHeld(manager, receipt, line, warehouseId, binId);
 			}
 
+			await this.announce(manager, goodsReceiptReversedEvent, { ...receipt, ...reversal }, held);
+
 			return true;
 		});
 
@@ -728,13 +748,7 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 		const lines = await this.purchaseOrderLineService.findForOrder(purchaseOrderId);
 
 		return sumQuantity(
-			lines.map((line) => {
-				const settled = sumQuantity([line.receivedQuantity, line.damagedQuantity]);
-
-				return isGreaterThanQuantity(settled, line.quantity)
-					? '0'
-					: sumQuantity([line.quantity, negateQuantity(settled)]);
-			})
+			lines.map((line) => openLineQuantity(line.quantity, line.receivedQuantity, line.damagedQuantity))
 		);
 	}
 
@@ -1135,6 +1149,72 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 		}
 
 		return statuses;
+	}
+
+	/**
+	 * Appends a `purchasing.goods_receipt.*` fact to the platform outbox, on the operation's transaction.
+	 *
+	 * Called last in the transaction, once the counters, the movements and the orders' statuses are written, so the
+	 * fact is committed with the step it describes or rolled back with it: an append that fails leaves no receipt, no
+	 * movement and no moved counter behind. The orders and their lines are read on the transaction, as the step left
+	 * them, which is what the incoming figures of the fact are measured from.
+	 *
+	 * @param manager The operation's transaction.
+	 * @param build The fact the step announces.
+	 * @param receipt The receipt as the step left it.
+	 * @param lines The receipt lines the step moved.
+	 */
+	private async announce(
+		manager: EntityManager,
+		build: typeof goodsReceiptPostedEvent,
+		receipt: GoodsReceiptFacts,
+		lines: GoodsReceiptLine[]
+	): Promise<void> {
+		if (!this.outbox) {
+			return;
+		}
+
+		const orderLines = await this.orderLinesOf(manager, lines);
+		const orders = await this.ordersOf(manager, orderLines);
+		const event = build(receipt, lines, orders, orderLines);
+
+		await this.outbox.append(manager, event);
+	}
+
+	/**
+	 * @param manager The operation's transaction.
+	 * @param lines Receipt lines.
+	 * @returns The order lines they name, as the transaction holds them, oldest first.
+	 */
+	private async orderLinesOf(manager: EntityManager, lines: GoodsReceiptLine[]): Promise<PurchaseOrderLine[]> {
+		const ids = [...new Set(lines.map((line) => line.purchaseOrderLineId))];
+
+		if (ids.length === 0) {
+			return [];
+		}
+
+		return (await manager.find(PurchaseOrderLine, {
+			where: { id: In(ids), ...this.statementScope() } as never,
+			order: { createdAt: 'ASC' } as never
+		})) as PurchaseOrderLine[];
+	}
+
+	/**
+	 * @param manager The operation's transaction.
+	 * @param orderLines Order lines.
+	 * @returns The orders they belong to, as the transaction holds them.
+	 */
+	private async ordersOf(manager: EntityManager, orderLines: PurchaseOrderLine[]): Promise<PurchaseOrder[]> {
+		const ids = [...new Set(orderLines.map((line) => line.purchaseOrderId))];
+
+		if (ids.length === 0) {
+			return [];
+		}
+
+		return (await manager.find(PurchaseOrder, {
+			where: { id: In(ids), ...this.statementScope() } as never,
+			order: { number: 'ASC' } as never
+		})) as PurchaseOrder[];
 	}
 
 	/**

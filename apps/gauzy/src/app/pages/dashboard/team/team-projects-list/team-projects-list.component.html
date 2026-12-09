@@ -1,4 +1,4 @@
-<section class="projects-list" [style.max-height.px]="maxHeight" [style.width.px]="maxWidth" [attr.aria-label]="'EMPLOYEES_PAGE.VIEW.PROJECTS' | translate">
+<section class="projects-list" role="dialog" [style.max-height.px]="maxHeight" [style.width.px]="maxWidth" [attr.aria-label]="'EMPLOYEES_PAGE.VIEW.PROJECTS' | translate">
 	<header class="projects-list-header">
 		<span class="projects-list-title">{{ 'EMPLOYEES_PAGE.VIEW.PROJECTS' | translate }}</span>
 		<span class="projects-list-count">{{ projects.length }}</span>
@@ -12,37 +12,50 @@
 	<ul class="projects-list-rows">
 		@for (project of projects; track project.id) {
 		<li class="project-row" [class.is-idle]="!project.duration">
-			<span class="project-badge" aria-hidden="true">
-				@if (project.imageUrl) {
-				<img [src]="project.imageUrl" alt="" />
-				} @else {
-				{{ project.initials }}
-				}
-			</span>
-			<span class="project-text">
-				<span class="project-name-row">
-					<span class="project-name" [title]="project.name">{{ project.name }}</span>
-					@if (!project.isLinked) {
-					<span
-						class="project-chip"
-						[nbTooltip]="'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.VIEW.NOT_LINKED_HINT' | translate"
-						nbTooltipPlacement="top"
-						>{{ 'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.VIEW.NOT_LINKED' | translate }}</span
-					>
-					}
-				</span>
-				<span class="project-meta">
-					@if (project.members) {
-					{{ 'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.VIEW.MEMBERS_COUNT' | translate: { count: project.members } }}
-					} @else {
-					{{ 'EMPLOYEES_PAGE.VIEW.NO_TIME' | translate }}
-					}
-				</span>
-				<span class="project-bar" aria-hidden="true"><span [style.width.%]="project.width"></span></span>
-			</span>
-			<span class="project-time">{{ formatDuration(project.duration) }}</span>
+			<!-- Opens the project's own page when it would open (see `canOpenProjects`); plain text otherwise. -->
+			@if (canOpenProjects) {
+			<a class="project-line" [routerLink]="['/pages/organization/projects/view', project.id]">
+				<ng-container [ngTemplateOutlet]="projectLine" [ngTemplateOutletContext]="{ $implicit: project }"></ng-container>
+			</a>
+			} @else {
+			<div class="project-line">
+				<ng-container [ngTemplateOutlet]="projectLine" [ngTemplateOutletContext]="{ $implicit: project }"></ng-container>
+			</div>
+			}
 		</li>
 		}
 	</ul>
 	}
 </section>
+
+<ng-template #projectLine let-project>
+	<span class="project-badge" aria-hidden="true">
+		@if (project.imageUrl) {
+		<img [src]="project.imageUrl" alt="" />
+		} @else {
+		{{ project.initials }}
+		}
+	</span>
+	<span class="project-text">
+		<span class="project-name-row">
+			<span class="project-name" [title]="project.name">{{ project.name }}</span>
+			@if (!project.isLinked) {
+			<span
+				class="project-chip"
+				[nbTooltip]="'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.VIEW.NOT_LINKED_HINT' | translate"
+				nbTooltipPlacement="top"
+				>{{ 'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.VIEW.NOT_LINKED' | translate }}</span
+			>
+			}
+		</span>
+		<span class="project-meta">
+			@if (project.members) {
+			{{ 'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.VIEW.MEMBERS_COUNT' | translate: { count: project.members } }}
+			} @else {
+			{{ 'EMPLOYEES_PAGE.VIEW.NO_TIME' | translate }}
+			}
+		</span>
+		<span class="project-bar" aria-hidden="true"><span [style.width.%]="project.width"></span></span>
+	</span>
+	<span class="project-time">{{ formatDuration(project.duration) }}</span>
+</ng-template>

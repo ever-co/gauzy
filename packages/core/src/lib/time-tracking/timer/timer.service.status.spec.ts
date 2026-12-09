@@ -2,13 +2,19 @@
 import '../../core/entities/internal';
 
 import { DatabaseTypeEnum, defineConfig } from '@gauzy/config';
-import { ITimerStatus, ITimerStatusInput, TimeLogSourceEnum } from '@gauzy/contracts';
+import { ITimerStatus, ITimerStatusInput, TimeLogSourceEnum, TimeLogType } from '@gauzy/contracts';
 import { FindOperator } from 'typeorm';
 import * as moment from 'moment';
 import { MultiORMEnum } from '../../core/utils';
 import { asTenantUser, createTenantFixture } from '../../core/testing/tenant-isolation/tenant-isolation.fixtures';
 import { exclusiveWindowEnd, secondsWithinWindow } from './timer.helper';
 import { TimerService } from './timer.service';
+
+// These logs carry no tags: the tags the timer reads and answers are proven in timer.service.tags.spec.ts
+jest.mock('../time-log/time-log-tags', () => ({
+	...jest.requireActual('../time-log/time-log-tags'),
+	loadTimeLogTags: jest.fn(async () => undefined)
+}));
 
 /**
  * `getTimerStatus` looked up the last log (running or completed) with the same `startedAt` window as today's
@@ -43,6 +49,7 @@ interface TimeLogRow {
 	stoppedAt: Date;
 	createdAt: Date;
 	duration: number;
+	logType?: TimeLogType;
 }
 
 const time = (value: unknown): number => new Date(value as Date).getTime();
@@ -191,6 +198,26 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('TimerService.getTi
 		jest.restoreAllMocks();
 	});
 
+	it('answers the last log with the tags the loader read for it (ever-co/ever-gauzy#12029)', async () => {
+		const { loadTimeLogTags } = jest.requireMock('../time-log/time-log-tags');
+		loadTimeLogTags.mockImplementationOnce(async (_manager: unknown, logs: Array<{ tags?: unknown }>) => {
+			logs[0].tags = [{ id: 'meeting', name: 'meeting', color: '#2563eb' }];
+		});
+		const runningToday = timeLog({
+			id: 'running-today',
+			isRunning: true,
+			startedAt: new Date('2026-10-24T00:30:00.000Z'),
+			stoppedAt: new Date('2026-10-24T01:59:00.000Z')
+		});
+
+		const status = await getTimerStatus([runningToday]);
+
+		expect(status.lastLog).toMatchObject({
+			id: 'running-today',
+			tags: [{ id: 'meeting', name: 'meeting', color: '#2563eb' }]
+		});
+	});
+
 	it('keeps a timer started before todayStart running, and counts only its part since todayStart', async () => {
 		const runningSinceYesterday = timeLog({
 			id: 'running-since-yesterday',
@@ -296,6 +323,35 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('TimerService.getTi
 		expect(status.running).toBe(true);
 		expect(status.lastLog).toMatchObject({ id: 'running-today' });
 		// 30 minutes completed, plus 01:30 to 02:00 running
+		expect(status.duration).toBe(HOUR);
+	});
+
+	it("leaves breaks out of today's worked time, the completed ones and the one running now", async () => {
+		const worked = timeLog({
+			id: 'worked',
+			startedAt: new Date('2026-10-24T00:00:00.000Z'),
+			stoppedAt: new Date('2026-10-24T01:00:00.000Z')
+		});
+		const lunch = timeLog({
+			id: 'lunch',
+			logType: TimeLogType.BREAK,
+			startedAt: new Date('2026-10-24T01:00:00.000Z'),
+			stoppedAt: new Date('2026-10-24T01:30:00.000Z')
+		});
+		const coffee = timeLog({
+			id: 'coffee',
+			logType: TimeLogType.BREAK,
+			isRunning: true,
+			startedAt: new Date('2026-10-24T01:40:00.000Z'),
+			stoppedAt: new Date('2026-10-24T01:40:00.000Z')
+		});
+
+		const status = await getTimerStatus([worked, lunch, coffee]);
+
+		// The break running now is the last log, and the timer reads stopped: a client that does not know breaks
+		// posts no heartbeat slots during it
+		expect(status.running).toBe(false);
+		expect(status.lastLog).toMatchObject({ id: 'coffee', logType: TimeLogType.BREAK, isRunning: true });
 		expect(status.duration).toBe(HOUR);
 	});
 

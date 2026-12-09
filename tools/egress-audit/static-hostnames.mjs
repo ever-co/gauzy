@@ -11,12 +11,14 @@
  * links): those occurrences are recorded in `static-hostnames.baseline.json`, which may only shrink.
  *
  *   node tools/egress-audit/static-hostnames.mjs
- *       the files git tracks, outside the module directories (ALLOWED below), against the `code`
- *       part of the baseline: per file and host, never more occurrences than recorded
+ *       the files git tracks (and new files it does not ignore), outside the module directories
+ *       (ALLOWED below), against the `code` part of the baseline: per file and host, never more
+ *       occurrences than recorded
  *   node tools/egress-audit/static-hostnames.mjs --bundle <dir>
  *       every text file of a built web app (the `/srv/gauzy` of the web app image), against the
  *       `bundle` part: never a host that is not recorded (file names and counts change with every
- *       build; a new host does not)
+ *       build; a new host does not), unless the shipped sources of a module's web part name it (the
+ *       module's own host: module and core code share the bundle's chunks; see moduleHosts)
  *   node tools/egress-audit/static-hostnames.mjs --check-shrink <file>
  *       the baseline only lost entries (or occurrences) since the base of the change, <file>
  *       being the baseline at the base (git show <base>:tools/egress-audit/static-hostnames.baseline.json)
@@ -28,6 +30,7 @@
  *
  * Exit 0 when clean, 1 naming every new occurrence, 2 on a usage error.
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +39,18 @@ import { hostsInText, isEverOwned, loadEverHosts, normaliseHost } from '@ever-co
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '..', '..');
 export const BASELINE_FILE = join(HERE, 'static-hostnames.baseline.json');
+
+/** The Ever Platform modules: they may name Ever hosts. */
+export const MODULES = [
+	'packages/plugins/ever-connect/',
+	'packages/plugins/ever-connect-ui/',
+	'packages/plugins/ever-stats/',
+	'packages/plugins/ever-stats-ui/',
+	'packages/plugins/ever-instance/'
+];
+
+/** Prose and tests: they never ship. */
+const NOT_SHIPPED = ['**/*.md', '**/*.spec.ts', '**/*.e2e-spec.ts', '**/*.test.*'];
 
 /**
  * Where an Ever host may be named: the modules themselves, their docs, the audit and its checks,
@@ -48,17 +63,10 @@ export const BASELINE_FILE = join(HERE, 'static-hostnames.baseline.json');
  * can end up inside one.
  */
 export const ALLOWED = [
-	'packages/plugins/ever-connect/',
-	'packages/plugins/ever-connect-ui/',
-	'packages/plugins/ever-stats/',
-	'packages/plugins/ever-stats-ui/',
-	'packages/plugins/ever-instance/',
+	...MODULES,
 	'tools/egress-audit/',
 	'tools/ever-platform/',
-	'**/*.md',
-	'**/*.spec.ts',
-	'**/*.e2e-spec.ts',
-	'**/*.test.*',
+	...NOT_SHIPPED,
 	'apps/gauzy-e2e/',
 	'.github/workflows/external-uptime-monitor.yml',
 	// The legal documents vendored from the `@ever-co/legal` Markdown corpus by
@@ -121,7 +129,7 @@ const SKIP_DIRS = new Set([
 	'tmp'
 ]);
 
-/** Every file under `root`, outside SKIP_DIRS (in CI the checkout holds exactly the tracked files). */
+/** Every file under `root`, outside SKIP_DIRS: a tree that is not a git work tree (the fixtures, a source archive). */
 function walk(root, skip = SKIP_DIRS) {
 	const out = [];
 	const visit = (dir) => {
@@ -136,8 +144,32 @@ function walk(root, skip = SKIP_DIRS) {
 	return out.sort(byCodeUnit);
 }
 
+/**
+ * The source files of the work tree at `root`: those git tracks and the new ones it does not ignore, outside
+ * SKIP_DIRS, as in a CI checkout. A local checkout also holds files git ignores because they are generated (the web
+ * app's `environment*.ts`, written from `.env`): they are not source, never reach CI, and would fail the scan only
+ * there. Outside a git work tree, or without git, every file under `root` (`walk`).
+ */
+export function sourceFiles(root, skip = SKIP_DIRS) {
+	let listed;
+	try {
+		listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+			cwd: root,
+			encoding: 'utf8',
+			maxBuffer: 256 * 1024 * 1024,
+			stdio: ['ignore', 'pipe', 'ignore']
+		});
+	} catch {
+		return walk(root, skip);
+	}
+	// `--cached` lists a file once per merge stage while a conflict is unresolved.
+	return [...new Set(listed.split('\0').filter(Boolean))]
+		.filter((file) => !file.split('/').some((part) => skip.has(part)))
+		.sort(byCodeUnit);
+}
+
 /** `{file: {host: count}}` of the core code under `root` (outside ALLOWED). */
-export function scanCode(root, { patterns = ALLOWED, files = walk(root) } = {}) {
+export function scanCode(root, { patterns = ALLOWED, files = sourceFiles(root) } = {}) {
 	const lists = loadEverHosts();
 	const found = {};
 	for (const file of files) {
@@ -165,6 +197,41 @@ export function scanBundle(dir) {
 	return [...hosts].sort(byCodeUnit);
 }
 
+/** The modules the web app ships: their web parts (a web part never imports a server module). */
+export const UI_MODULES = MODULES.filter((p) => p.endsWith('-ui/'));
+
+/**
+ * Whether the web app build compiles `file` of a module's web part: under its `src/`, not its tests, prose or
+ * test setup. The package's own files (package.json, jest and lint configs, tsconfigs, .env.test) never ship.
+ */
+export const shippedByWebPart = (file) =>
+	UI_MODULES.some((module) => file.startsWith(`${module}src/`)) &&
+	!/(^|\/)test-setup\.[cm]?[jt]s$/.test(file) &&
+	!allowed(file, NOT_SHIPPED);
+
+/**
+ * The sorted Ever hosts and variables that the shipped sources of the modules' web parts name (not their tests
+ * or prose). The built web app holds module code and core code in the same chunks, so the bundle scan cannot
+ * tell them apart by file: a host these sources name is the module's own and passes there. The source scan,
+ * which can tell them apart, holds core code to the baseline. What the bundle scan adds is a host from neither:
+ * one the build puts in (configuration, environment, a dependency).
+ */
+export function moduleHosts(root, { files = sourceFiles(root) } = {}) {
+	const lists = loadEverHosts();
+	const hosts = new Set();
+	for (const file of files) {
+		if (!TEXT.test(file) || SKIP.test(file) || !shippedByWebPart(file)) continue;
+		let text;
+		try {
+			text = readFileSync(join(root, file), 'utf8');
+		} catch {
+			continue; // a file deleted in the working copy
+		}
+		for (const key of Object.keys(occurrences(text, lists))) hosts.add(key);
+	}
+	return [...hosts].sort(byCodeUnit);
+}
+
 /** What `found` has beyond `baseline` (both `{file: {host: count}}`): `file host now (recorded n)`. */
 export function codeGrowth(found, baseline = {}) {
 	const out = [];
@@ -178,6 +245,13 @@ export function codeGrowth(found, baseline = {}) {
 
 /** The hosts of `found` that `recorded` does not have. */
 export const bundleGrowth = (found, recorded = []) => found.filter((host) => !recorded.includes(host));
+
+/**
+ * The bundle hosts `--write --bundle` records: every recorded host the bundle still names (core code may name it
+ * too, even when a module's web part also does), and of the others only those no module's web part names.
+ */
+export const bundleHostsToRecord = (found, recorded = [], own = []) =>
+	found.filter((host) => recorded.includes(host) || !own.includes(host));
 
 export function readBaseline(file = BASELINE_FILE) {
 	if (!existsSync(file)) return { code: {}, bundle: { hosts: [] } };
@@ -267,7 +341,10 @@ export function main(
 		const next = { code: baseline.code, bundle: baseline.bundle };
 		let grown;
 		if (bundleDir) {
-			next.bundle = { hosts: scanBundle(resolve(bundleDir)), ...(arg('image') ? { image: arg('image') } : {}) };
+			// A new host a module's web part names passes by itself (moduleHosts) and is not recorded; a recorded
+			// host stays while the bundle names it, since core code may name it as well.
+			const hosts = bundleHostsToRecord(scanBundle(resolve(bundleDir)), baseline.bundle.hosts, moduleHosts(root));
+			next.bundle = { hosts, ...(arg('image') ? { image: arg('image') } : {}) };
 			grown = bundleGrowth(next.bundle.hosts, baseline.bundle.hosts);
 		} else {
 			next.code = scanCode(root);
@@ -284,14 +361,18 @@ export function main(
 
 	if (bundleDir) {
 		const found = scanBundle(resolve(bundleDir));
-		const grown = bundleGrowth(found, baseline.bundle.hosts);
+		const own = moduleHosts(root);
+		const grown = bundleGrowth(found, [...baseline.bundle.hosts, ...own]);
 		if (grown.length) {
 			err(
-				`static-hostnames: the built web app names Ever hosts the baseline does not have (core code must not call or link Ever hosts; the modules' own hosts come from the modules):\n  ${grown.join('\n  ')}`
+				`static-hostnames: the built web app names Ever hosts the baseline does not have and no module's web part names (core code must not call or link Ever hosts; the modules' own hosts come from the modules):\n  ${grown.join('\n  ')}`
 			);
 			return 1;
 		}
-		log(`static-hostnames: ok (bundle: ${found.length} Ever host(s), all recorded)`);
+		const recorded = found.filter((host) => baseline.bundle.hosts.includes(host)).length;
+		log(
+			`static-hostnames: ok (bundle: ${found.length} Ever host(s): ${recorded} recorded, ${found.length - recorded} named by the modules' web parts)`
+		);
 		return 0;
 	}
 

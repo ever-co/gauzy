@@ -24,6 +24,7 @@ import { isBetterSqlite3, isSqlite } from '@gauzy/config';
 import {
 	FileContentTooLargeError,
 	FileStorage,
+	MAX_BUFFERED_FILE_BYTES,
 	readStorageFileAsBuffer,
 	RequestContext,
 	StorageFileReadError
@@ -51,6 +52,7 @@ import { DocumentQuotaService } from './document-quota.service';
 import { DocumentService } from './document.service';
 import { DocumentSettingsService } from './document-settings.service';
 import { canonicalExtension, ISniffResult, sniffFile } from './file-sniffer';
+import { IImageDimensions, imageDimensions } from './image-dimensions';
 import { IDocumentQuotaState } from './quota.calculator';
 
 /** Sources a client may claim on the upload endpoint — everything else is reserved. */
@@ -365,7 +367,9 @@ export class DocumentUploadService {
 			const sha256 = createHash('sha256').update(buffer).digest('hex');
 			const duplicate = await this.findDuplicate(sha256, context);
 
-			const document = await this.storeAcceptedFile(file, fileName, sniff, sha256, context);
+			// A picture's size, read from its header while the bytes are here (a client reserves its space with it).
+			const image = imageDimensions(buffer, sniff.type.mimeType);
+			const document = await this.storeAcceptedFile(file, fileName, sniff, sha256, context, image);
 
 			return { result: { document, duplicateOfId: duplicate?.id } };
 		} catch (error) {
@@ -439,6 +443,7 @@ export class DocumentUploadService {
 	 * @param sniff The successful sniff result — its canonical MIME wins over the declared one.
 	 * @param sha256 The digest of the stored bytes.
 	 * @param context The per-batch context.
+	 * @param image A picture's size (width and height as shown), recorded as `metadata.upload.image`; null otherwise.
 	 * @returns The created document row.
 	 */
 	private async storeAcceptedFile(
@@ -446,7 +451,8 @@ export class DocumentUploadService {
 		fileName: string,
 		sniff: ISniffResult,
 		sha256: string,
-		context: IUploadBatchContext
+		context: IUploadBatchContext,
+		image: IImageDimensions | null = null
 	): Promise<Document> {
 		const { input } = context;
 
@@ -475,7 +481,8 @@ export class DocumentUploadService {
 			metadata: {
 				upload: {
 					declaredMimeType: file.mimetype ?? null,
-					canonicalExtension: canonicalExtension(sniff.type.mimeType)
+					canonicalExtension: canonicalExtension(sniff.type.mimeType),
+					...(image ? { image: { width: image.width, height: image.height } } : {})
 				}
 			}
 		});
@@ -606,7 +613,15 @@ export class DocumentUploadService {
 				throw new BadRequestException({ message: sniff.message, code: sniff.code });
 			}
 
-			await this.persistReplacedFile(document, file, fileName, sniff, createHash('sha256').update(buffer).digest('hex'), provider);
+			await this.persistReplacedFile(
+				document,
+				file,
+				fileName,
+				sniff,
+				createHash('sha256').update(buffer).digest('hex'),
+				provider,
+				imageDimensions(buffer, sniff.type.mimeType)
+			);
 		} catch (error) {
 			await this.cleanupOne(provider, file);
 			throw error;
@@ -641,6 +656,9 @@ export class DocumentUploadService {
 	 * Writes the replacement's columns onto the existing row and mirrors them onto the in-memory
 	 * entity. Everything the spec calls "extraction state" is reset here, so the document cannot
 	 * keep serving text that describes the file it no longer holds.
+	 *
+	 * @param image The replacement picture's size, recorded as `metadata.upload.image` as a new
+	 * upload's is (the previous file's size goes with it); null for anything else.
 	 */
 	private async persistReplacedFile(
 		document: Document,
@@ -648,7 +666,8 @@ export class DocumentUploadService {
 		fileName: string,
 		sniff: ISniffResult,
 		sha256: string,
-		provider: any
+		provider: any,
+		image: IImageDimensions | null = null
 	): Promise<void> {
 		const existingMetadata = (
 			document.metadata && typeof document.metadata === 'object' ? document.metadata : {}
@@ -658,7 +677,8 @@ export class DocumentUploadService {
 			upload: {
 				declaredMimeType: file.mimetype ?? null,
 				canonicalExtension: canonicalExtension(sniff.type.mimeType),
-				replacedAt: new Date().toISOString()
+				replacedAt: new Date().toISOString(),
+				...(image ? { image: { width: image.width, height: image.height } } : {})
 			}
 		};
 
@@ -732,19 +752,31 @@ export class DocumentUploadService {
 	 * sanitized copy instead.
 	 *
 	 * @param id The FILE document id.
+	 * @param organizationId The selected organization the document is read with.
+	 * @param options `maxBytes`: a tighter bound of the caller's own (what an export has left of its byte budget). It
+	 * only ever lowers the per-file one. A file whose stored size is past it is not read at all, and one of no stored
+	 * size (or a smaller one than its bytes) is abandoned at it while it is read, never held whole.
 	 * @returns The blob plus its hardened response metadata.
+	 * @throws FileContentTooLargeError when the stored bytes (or the stored size, under a caller's bound) are more than
+	 * the bound.
 	 */
-	async getRawFile(id: ID): Promise<IDocumentRawFile> {
-		const document = await this.requireFileDocument(id);
-		const provider = new FileStorage().setProvider(document.storageProvider).getProviderInstance();
+	async getRawFile(id: ID, organizationId?: ID, options: { maxBytes?: number } = {}): Promise<IDocumentRawFile> {
+		const document = await this.requireFileDocument(id, organizationId);
 
 		// As bytes whatever the provider answers (the S3 family returns the SDK's body stream, whose `length` is
-		// undefined): bounded by the per-file limit, or by the document's own size if it was stored under a higher one.
+		// undefined): bounded by the per-file limit, or by the document's own size if it was stored under a higher one,
+		// and by the caller's bound when it states a lower one.
+		const maxBytes = rawReadBound(Math.max(getDocsConfig().maxFileSize || 0, document.fileSize || 0), options.maxBytes);
+		// A file the bound already refuses by its stored size is not fetched: a provider that answers a Buffer (local
+		// storage) would otherwise read it whole before the bound is checked. Only a caller's bound can be below the
+		// stored size (the per-file one is at least that size).
+		if (Number(document.fileSize ?? 0) > maxBytes) {
+			throw new FileContentTooLargeError(maxBytes);
+		}
+		const provider = new FileStorage().setProvider(document.storageProvider).getProviderInstance();
 		let buffer: Buffer;
 		try {
-			buffer = await readStorageFileAsBuffer(provider, document.storageKey, {
-				maxBytes: Math.max(getDocsConfig().maxFileSize || 0, document.fileSize || 0)
-			});
+			buffer = await readStorageFileAsBuffer(provider, document.storageKey, { maxBytes });
 		} catch (error) {
 			if (error instanceof StorageFileReadError) {
 				this.logger.warn(`Raw read of document ${id} failed: ${error.message}`);
@@ -767,8 +799,8 @@ export class DocumentUploadService {
 	 * Resolves a FILE document through the read scope (404 on a cross-org / invisible id) and
 	 * validates its storage key shape before any provider call.
 	 */
-	private async requireFileDocument(id: ID): Promise<Document> {
-		const document = await this.documentService.findOneScoped(id);
+	private async requireFileDocument(id: ID, organizationId?: ID): Promise<Document> {
+		const document = await this.documentService.findOneScoped(id, [], organizationId);
 
 		if (document.kind !== DocumentKindEnum.FILE) {
 			throw new ConflictException({
@@ -871,4 +903,20 @@ export class DocumentUploadService {
 			await this.cleanupOne(provider, file);
 		}
 	}
+}
+
+/**
+ * The bound of a raw read: the per-file one, or the caller's when it is lower. A bound that is not a positive number
+ * is none: `readStorageFileAsBuffer` reads such a file up to `MAX_BUFFERED_FILE_BYTES`, so that is what the caller's
+ * bound is compared with. Without a bound of the caller's, the per-file one is passed as it always was.
+ *
+ * @param perFile The per-file bound (the docs limit, or the document's own stored size when higher).
+ * @param callerMax The caller's bound, if any.
+ * @returns The `maxBytes` the read takes.
+ */
+export function rawReadBound(perFile: number, callerMax?: number): number {
+	const positive = (value: number | undefined): value is number =>
+		typeof value === 'number' && Number.isFinite(value) && value > 0;
+	if (!positive(callerMax)) return perFile;
+	return Math.min(positive(perFile) ? perFile : MAX_BUFFERED_FILE_BYTES, callerMax);
 }

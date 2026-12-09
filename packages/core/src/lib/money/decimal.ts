@@ -24,7 +24,7 @@ export const DECIMAL_STRING_PATTERN = /^-?\d{1,14}(\.\d{1,12})?$/;
  * before it is rounded. The contract is enforced where a value enters the platform (`Money.of`, a DTO,
  * a stored column); inside the arithmetic the only requirement is that the digits are decimal.
  */
-const DECIMAL_SYNTAX_PATTERN = /^[+-]?\d+(\.\d+)?$/;
+export const DECIMAL_SYNTAX_PATTERN = /^[+-]?\d+(\.\d+)?$/;
 
 /** The widest scale an intermediate value may carry. */
 export const WORKING_SCALE = 12;

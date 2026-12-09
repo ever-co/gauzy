@@ -18,13 +18,25 @@ import {
 	logAuthorizationSetup
 } from '../common/auth-types';
 import { sanitizeErrorMessage, sessionIdForLog } from '../common/error-utils';
+import { failureForLog, toolFailureForLog } from '../common/tool-failure-log';
 import { SecurityEvents, SecurityLogger } from '../common/security-logger';
 import { AuthorizationMiddleware, AuthorizedRequest } from '../common/authorization-middleware';
 import { runWithAuthKey } from '../common/auth-context';
+import { filterCollaborationTools, isCollaborationTool, requestScopes, runWithCollaborationScopes } from '../tools/collaboration/scopes';
+import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant } from '../tools/tool-group-grants';
+import { hasPrivateArguments } from '../tools/tool-metadata';
 import { isLocalCaller } from '../common/local-caller';
 import { authManager } from '../common/auth-manager';
 
 const logger = new Logger('HttpTransport');
+
+/** The scopes of a request's bearer token once it was validated; none for a request without a valid token. */
+function validatedTokenScopes(tokenInfo: AuthorizedRequest['tokenInfo'] | undefined): unknown {
+	if (!tokenInfo?.valid) {
+		return undefined;
+	}
+	return tokenInfo.scopes;
+}
 
 // JSON-RPC 2.0 interfaces
 interface JsonRpcRequest {
@@ -849,12 +861,19 @@ export class HttpTransport {
 					break;
 
 				case 'tools/list': {
-					const tools = await this.getTools();
-					logger.debug(`Tools list: ${JSON.stringify(tools)}`);
+					// The collaboration tools a caller's token (or session) does not allow are not listed (see `requestScopes`).
+					const tools = filterCollaborationTools(
+						await this.getTools(),
+						requestScopes(tokenInfo?.valid ? tokenInfo.scopes : undefined, userContext?.sessionId)
+					).filter((tool) => !tokenInfo?.collaborationOnly || isCollaborationTool(tool.name));
+					// Nor the tools of a group added since that the caller's grant does not allow.
+					const grant = requestToolGroupGrant(validatedTokenScopes(tokenInfo), userContext?.sessionId);
+					const granted = filterGrantedTools(tools, grant);
+					logger.debug(`Tools list: ${JSON.stringify(granted)}`);
 					transport.send({
 						jsonrpc: '2.0',
 						id,
-						result: { tools }
+						result: { tools: granted }
 					});
 					break;
 				}
@@ -869,7 +888,16 @@ export class HttpTransport {
 					const authKey = callerKey ?? `http:anonymous:${randomUUID()}`;
 					let result: unknown;
 					try {
-						result = await this.callTool(params as Record<string, unknown>, authKey, callerIsLocal);
+						// The collaboration tools check the caller's scopes again at the call (not found when not allowed).
+						// A token admitted on collaboration scopes alone reaches no other tool.
+						if (tokenInfo?.collaborationOnly && !isCollaborationTool((params as Record<string, unknown>)?.['name'])) {
+							throw new Error(`Tool '${String((params as Record<string, unknown>)?.['name'] ?? '')}' not found`);
+						}
+						// A tool of a group added since that the caller's grant does not allow is not found either.
+						const grant = requestToolGroupGrant(validatedTokenScopes(tokenInfo), userContext?.sessionId);
+						refuseToolNotGranted((params as Record<string, unknown>)?.['name'], grant);
+						const scopes = requestScopes(tokenInfo?.valid ? tokenInfo.scopes : undefined, userContext?.sessionId);
+						result = await runWithCollaborationScopes(scopes, () => this.callTool(params as Record<string, unknown>, authKey, callerIsLocal));
 					} finally {
 						if (callerKey === undefined) {
 							authManager.clearKey(authKey);
@@ -894,7 +922,8 @@ export class HttpTransport {
 					});
 			}
 		} catch (error) {
-			logger.error(`Error in routeMcpRequest for method ${method}:`, error);
+			// A failed tool call is logged as the tool call itself logs it: without its message when its content is private
+			logger.error(`Error in routeMcpRequest for method ${method}:`, failureForLog(method, params, error));
 			transport.send({
 				jsonrpc: '2.0',
 				id,
@@ -949,7 +978,13 @@ export class HttpTransport {
 					Object.keys((args as Record<string, unknown>) || {})
 				);
 			} else {
-				logger.debug(`Calling tool: ${name} with args:`, validation.sanitized);
+				// A collaboration tool carries people's messages and pages, a tool with private arguments a secret such
+				// as a gift card's PIN: only the argument names are logged.
+				let loggedArgs: unknown = validation.sanitized;
+				if (isCollaborationTool(name) || hasPrivateArguments(name)) {
+					loggedArgs = { keys: Object.keys((args as Record<string, unknown>) || {}) };
+				}
+				logger.debug(`Calling tool: ${name} with args:`, loggedArgs);
 			}
 
 			// Pass the original args, as stdio does: the API would store the HTML-escaped copy as is
@@ -962,7 +997,7 @@ export class HttpTransport {
 
 			return result;
 		} catch (error) {
-			logger.error('Error calling tool:', error);
+			logger.error('Error calling tool:', toolFailureForLog(params?.['name'], error));
 			throw error;
 		}
 	}

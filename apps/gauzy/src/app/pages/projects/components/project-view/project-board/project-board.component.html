@@ -1,49 +1,115 @@
-<!-- The project's tasks as a board: one column per status, each card opening its task. -->
-<section class="panel project-view-panel board-panel" [nbSpinner]="board.loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
-	<header class="panel-header">
-		<h5 class="panel-title panel-title--icon">
-			<nb-icon icon="grid-outline" aria-hidden="true"></nb-icon>
-			{{ 'PROJECT_VIEW.BOARD' | translate }}
-			@if (total) {
-			<span class="title-count">{{ total }}</span>
-			}
-		</h5>
-	</header>
+<!-- The project's tasks as a board: one column per status, each card opening its task. No title of its own: the
+     host's Board tab names it. -->
+<section
+	class="panel project-view-panel board-panel"
+	[class.is-flat]="filterable"
+	[nbSpinner]="board.loading"
+	nbSpinnerSize="small"
+	nbSpinnerStatus="basic"
+>
 	<div class="panel-body">
+		<!-- Whatever the board's state: what the host puts in this row must not go when the board fails to load. -->
+		@if (filterable) {
+		<ga-board-filter-bar
+			[filter]="filter"
+			[options]="filterOptions"
+			[shown]="shownCards"
+			[total]="totalCards"
+			(filterChange)="filter = $event"
+		>
+			<ng-content></ng-content>
+			<div boardFilterEnd class="board-view-switch" role="group" [attr.aria-label]="'PROJECT_VIEW.BOARD_VIEW.LABEL' | translate">
+				<button
+					type="button"
+					class="board-view-option"
+					[class.is-active]="view === 'board'"
+					[attr.aria-pressed]="view === 'board'"
+					[attr.aria-label]="'PROJECT_VIEW.BOARD_VIEW.BOARD' | translate"
+					[nbTooltip]="'PROJECT_VIEW.BOARD_VIEW.BOARD' | translate"
+					nbTooltipPlacement="top"
+					(click)="setView('board')"
+				>
+					<nb-icon icon="grid-outline" aria-hidden="true"></nb-icon>
+				</button>
+				<button
+					type="button"
+					class="board-view-option"
+					[class.is-active]="view === 'list'"
+					[attr.aria-pressed]="view === 'list'"
+					[attr.aria-label]="'PROJECT_VIEW.BOARD_VIEW.LIST' | translate"
+					[nbTooltip]="'PROJECT_VIEW.BOARD_VIEW.LIST' | translate"
+					nbTooltipPlacement="top"
+					(click)="setView('list')"
+				>
+					<nb-icon icon="list-outline" aria-hidden="true"></nb-icon>
+				</button>
+			</div>
+		</ga-board-filter-bar>
+		}
 		@if (board.failed) {
 		<ng-container *ngTemplateOutlet="unavailable"></ng-container>
-		} @else if (!board.loading && !total) {
-		<ng-container *ngTemplateOutlet="empty; context: { $implicit: 'PROJECT_QUICK_LOOK.NO_TASKS', icon: 'checkmark-square-2-outline' }"></ng-container>
+		} @else if (!board.loading && !total && !hasParent) {
+		<ng-container *ngTemplateOutlet="empty; context: { $implicit: emptyKey, icon: 'checkmark-square-2-outline' }"></ng-container>
+		} @else if (view === 'list') {
+		<ng-container *ngTemplateOutlet="listView"></ng-container>
 		} @else {
-		<div class="board" role="list" cdkDropListGroup>
+		<!-- cdkScrollable: a drag only scrolls what is marked so, and the columns run past the board's width. -->
+		<div #boardScroller class="board" role="list" cdkDropListGroup cdkScrollable>
 			@for (column of board.value; track column.id) {
-			<section class="board-column" role="listitem" [attr.aria-label]="column.name" [attr.data-column-id]="column.id" [class.is-refusing]="refusingColumnId === column.id">
+			@let cards = visibleCards(column);
+			<section
+				class="board-column"
+				role="listitem"
+				[attr.aria-label]="column.name"
+				[attr.data-column-id]="column.id"
+				[class.is-refusing]="refusingColumnId === column.id"
+				[class.is-drop-target]="dropColumnId === column.id"
+			>
 				<header class="board-column-header">
 					<span class="board-column-dot" [class]="'board-column-dot group-' + column.group" [style.background-color]="column.color || null"></span>
 					<span class="board-column-name" [nbTooltip]="column.name" nbTooltipPlacement="top">{{ column.name }}</span>
-					<span class="board-column-count">{{ column.cards.length }}</span>
+					<!-- With pages still to read, the column may hold more than it shows. -->
+					<span class="board-column-count">{{ cards.length }}{{ hasMore ? '+' : '' }}</span>
 				</header>
 				<ul
 					class="board-cards"
 					cdkDropList
 					[cdkDropListData]="column"
-					[cdkDropListDisabled]="!canMove"
+					[cdkDropListDisabled]="!canMove || board.loading"
 					[cdkDropListEnterPredicate]="acceptsDrop"
 					[cdkDropListSortingDisabled]="true"
+					[cdkDropListAutoScrollStep]="12"
 					(cdkDropListDropped)="drop($event)"
 				>
-					@for (card of column.cards; track card.id) {
-					<li class="board-card-item" cdkDrag [cdkDragData]="card" [cdkDragDisabled]="card.saving" [cdkDragStartDelay]="{ touch: 250, mouse: 0 }" (cdkDragMoved)="onDragMoved($event)">
+					@for (card of cards; track card.id) {
+					<li
+						class="board-card-item"
+						[attr.data-card-id]="card.id"
+						cdkDrag
+						[cdkDragData]="card"
+						[cdkDragDisabled]="card.saving"
+						[cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+						(cdkDragStarted)="onDragStarted()"
+						(cdkDragMoved)="onDragMoved($event)"
+						(cdkDragEnded)="onDragEnded()"
+					>
 						<a
-							class="board-card"
+							class="board-card task-card"
+							[class.is-parent]="card.isParent"
 							[class.is-done]="card.done"
 							[class.is-saving]="card.saving"
 							[class.is-draggable]="canMove"
 							[attr.aria-busy]="card.saving || null"
-							[routerLink]="[]"
-							[queryParams]="{ task: card.id }"
-							queryParamsHandling="merge"
+							[routerLink]="openTaskPage ? ['/pages/tasks/view', card.id] : []"
+							[queryParams]="openTaskPage ? null : { task: card.id }"
+							[queryParamsHandling]="openTaskPage ? null : 'merge'"
 						>
+							@if (card.isParent) {
+							<span class="board-card-parent">
+								<nb-icon icon="layers-outline" aria-hidden="true"></nb-icon>
+								{{ 'TASKS_PAGE.PARENT_TASK' | translate }}
+							</span>
+							}
 							<span class="board-card-title">{{ card.title }}</span>
 							<span class="board-card-meta">
 								@if (card.key) {
@@ -97,7 +163,7 @@
 									@for (person of card.people.slice(0, 3); track $index) {
 									<span class="board-card-person" [nbTooltip]="person.name" nbTooltipPlacement="top">
 										@if (person.avatarUrl) {
-										<img [src]="person.avatarUrl" [alt]="person.name" />
+										<img loading="lazy" decoding="async" [src]="person.avatarUrl" [alt]="person.name" />
 										} @else {
 										<span aria-hidden="true">{{ person.initials }}</span>
 										}
@@ -111,17 +177,403 @@
 								</span>
 							</span>
 						</a>
+						<!-- Beside the card's link, not in it: a button inside a link would open the task too. Shown on hover. -->
+						<div class="board-card-actions" [class.is-open]="menuCard === card">
+							<button
+								type="button"
+								class="board-card-action"
+								[nbPopover]="cardActions"
+								nbPopoverPlacement="bottom"
+								nbPopoverTrigger="click"
+								aria-haspopup="menu"
+								[attr.aria-expanded]="menuCard === card"
+								[attr.aria-label]="'PLUGIN.ACTIONS.MORE' | translate"
+								(nbPopoverShowStateChange)="onMenuState(card, $event.isShown)"
+							>
+								<nb-icon icon="more-horizontal-outline" aria-hidden="true"></nb-icon>
+							</button>
+						</div>
 					</li>
 					} @empty {
+					@if (!hasMore) {
 					<li class="board-column-empty">{{ 'PROJECT_VIEW.COLUMN_EMPTY' | translate }}</li>
+					}
 					}
 				</ul>
 			</section>
 			}
 		</div>
+		@if (filterable) {
+		<ga-board-minimap [target]="boardScroller" [columnCount]="board.value.length"></ga-board-minimap>
+		}
+		}
+		<!-- The next page loads as the end of either view nears. -->
+		@if (!board.failed && (board.loading || total || hasParent) && hasMore) {
+		<div #boardEnd class="board-end" [nbSpinner]="loadingMore" nbSpinnerSize="tiny" nbSpinnerStatus="basic">
+			@if (loadMoreFailed) {
+			<button type="button" nbButton ghost size="tiny" status="basic" (click)="loadMore()">{{ 'BUTTONS.RETRY' | translate }}</button>
+			}
+		</div>
 		}
 	</div>
 </section>
+
+<!-- One card's actions menu, for the card whose menu is open: which task it is and where it stands, the statuses it can
+     move to, then what can be done with it. -->
+<ng-template #cardActions>
+	@if (menuCard; as card) {
+	@let current = columnOf(card);
+	<div class="board-card-menu" role="menu" [attr.aria-label]="card.title">
+		<div class="board-card-menu-head">
+			@if (card.key) {
+			<span class="board-card-menu-key">{{ card.key }}</span>
+			}
+			<span class="board-card-menu-title">{{ card.title }}</span>
+			<span class="board-card-menu-facts">
+				@if (current) {
+				<span class="board-card-menu-fact">
+					<span class="board-column-dot" [class]="'board-column-dot group-' + current.group" [style.background-color]="current.color || null"></span>
+					{{ current.name }}
+				</span>
+				}
+				@if (card.priority) {
+				<span [class]="'board-card-menu-fact board-card-priority priority-' + (card.priorityLevel || 'none')">
+					<nb-icon
+						[icon]="card.priorityLevel === 'urgent' || card.priorityLevel === 'high' ? 'arrow-upward-outline' : card.priorityLevel === 'low' ? 'arrow-downward-outline' : 'minus-outline'"
+						aria-hidden="true"
+					></nb-icon>
+					{{ card.priority }}
+				</span>
+				}
+				@if (card.due) {
+				<span class="board-card-menu-fact board-card-due" [class.is-overdue]="card.overdue" [class.is-soon]="card.soon">
+					<nb-icon icon="calendar-outline" aria-hidden="true"></nb-icon>
+					{{ card.due.key | translate : { count: card.due.count } }}
+				</span>
+				}
+			</span>
+		</div>
+
+		@if (canMove && movableColumns.length) {
+		<div class="board-card-menu-section" role="group" [attr.aria-label]="'TASK_VIEW.CHANGE_STATUS' | translate">
+			<span class="board-card-menu-label" aria-hidden="true">{{ 'TASK_VIEW.CHANGE_STATUS' | translate }}</span>
+			<ng-container *ngTemplateOutlet="statusOptions; context: { card: card, current: current }"></ng-container>
+		</div>
+		}
+
+		<div class="board-card-menu-section">
+			<a
+				role="menuitem"
+				class="board-card-menu-item"
+				[routerLink]="openTaskPage ? ['/pages/tasks/view', card.id] : []"
+				[queryParams]="openTaskPage ? null : { task: card.id }"
+				[queryParamsHandling]="openTaskPage ? null : 'merge'"
+				(click)="closeMenus()"
+			>
+				<nb-icon icon="external-link-outline" aria-hidden="true"></nb-icon>
+				<span class="board-card-menu-text">{{ 'BUTTONS.OPEN' | translate }}</span>
+			</a>
+			@if (canEdit) {
+			<button type="button" role="menuitem" class="board-card-menu-item" [disabled]="card.saving" (click)="editCard(card)">
+				<nb-icon icon="edit-2-outline" aria-hidden="true"></nb-icon>
+				<span class="board-card-menu-text">{{ 'BUTTONS.EDIT' | translate }}</span>
+			</button>
+			}
+			<button type="button" role="menuitem" class="board-card-menu-item" (click)="copyCardLink(card)">
+				<nb-icon icon="link-2-outline" aria-hidden="true"></nb-icon>
+				<span class="board-card-menu-text">{{ 'BUTTONS.COPY_LINK' | translate }}</span>
+			</button>
+		</div>
+
+		@if (canDelete && !card.isParent) {
+		<div class="board-card-menu-section">
+			<button
+				type="button"
+				role="menuitem"
+				class="board-card-menu-item is-danger"
+				[disabled]="card.saving"
+				(click)="deleteCard(card)"
+			>
+				<nb-icon icon="trash-2-outline" aria-hidden="true"></nb-icon>
+				<span class="board-card-menu-text">{{ 'BUTTONS.DELETE' | translate }}</span>
+			</button>
+		</div>
+		}
+	</div>
+	}
+</ng-template>
+
+<!-- The statuses a card can move to, its own checked; for the ticked rows when no card is given. -->
+<ng-template #statusOptions let-card="card" let-current="current">
+	<div class="board-card-menu-statuses">
+		@for (column of movableColumns; track column.id) {
+		<button
+			type="button"
+			role="menuitemradio"
+			class="board-card-menu-item"
+			[class.is-current]="column === current"
+			[attr.aria-checked]="column === current"
+			[disabled]="card?.saving || board.loading"
+			(click)="pickStatus(card, column)"
+		>
+			<span class="board-column-dot" [class]="'board-column-dot group-' + column.group" [style.background-color]="column.color || null"></span>
+			<span class="board-card-menu-text">{{ column.name }}</span>
+			@if (column === current) {
+			<nb-icon class="board-card-menu-check" icon="checkmark-outline" aria-hidden="true"></nb-icon>
+			}
+		</button>
+		}
+	</div>
+</ng-template>
+
+<!-- A row's status menu, in the list view. -->
+<ng-template #statusPicker>
+	@if (statusCard; as card) {
+	<div class="board-card-menu is-compact" role="menu" [attr.aria-label]="'TASK_VIEW.CHANGE_STATUS' | translate">
+		<ng-container *ngTemplateOutlet="statusOptions; context: { card: card, current: columnOf(card) }"></ng-container>
+	</div>
+	}
+</ng-template>
+
+<!-- The selection bar's status menu: the ticked rows move together. -->
+<ng-template #bulkStatus>
+	<div class="board-card-menu is-compact" role="menu" [attr.aria-label]="'TASK_VIEW.CHANGE_STATUS' | translate">
+		<ng-container *ngTemplateOutlet="statusOptions; context: { card: null, current: null }"></ng-container>
+	</div>
+</ng-template>
+
+<!-- The same cards as a table, one row each, in the board's order; ticked rows can be moved or deleted together. -->
+<ng-template #listView>
+	@let rows = listCards;
+	@let picked = selectedCards;
+	<div class="board-list-scroller">
+		<table class="board-list">
+			<thead>
+				<tr>
+					<th scope="col" class="board-list-check">
+						<input
+							type="checkbox"
+							[checked]="rows.length > 0 && picked.length === rows.length"
+							[indeterminate]="picked.length > 0 && picked.length < rows.length"
+							[disabled]="!rows.length"
+							[attr.aria-label]="'PROJECT_VIEW.BOARD_LIST.SELECT_ALL' | translate"
+							(change)="selectAll(picked.length < rows.length)"
+						/>
+					</th>
+					<th scope="col" class="board-list-task">{{ 'PROJECT_VIEW.BOARD_LIST.TASK' | translate }}</th>
+					<th scope="col" class="board-list-people">{{ 'PROJECT_VIEW.BOARD_LIST.ASSIGNEES' | translate }}</th>
+					<th scope="col">{{ 'PROJECT_VIEW.BOARD_LIST.PRIORITY' | translate }}</th>
+					<th scope="col">{{ 'PROJECT_VIEW.BOARD_LIST.STATUS' | translate }}</th>
+					<th scope="col">{{ 'PROJECT_VIEW.BOARD_LIST.DUE' | translate }}</th>
+					<th scope="col">{{ 'PROJECT_VIEW.BOARD_LIST.TIME_WORKED' | translate }}</th>
+					<th scope="col">{{ 'PROJECT_VIEW.BOARD_LIST.CREATED' | translate }}</th>
+					<th scope="col">{{ 'PROJECT_VIEW.BOARD_LIST.UPDATED' | translate }}</th>
+					<th scope="col" class="board-list-actions">{{ 'PROJECT_VIEW.BOARD_LIST.ACTIONS' | translate }}</th>
+				</tr>
+			</thead>
+			<tbody>
+				@for (card of rows; track card.id) {
+				@let column = columnOf(card);
+				<tr class="board-list-row" [class.is-selected]="isSelected(card)" [class.is-done]="card.done" [class.is-saving]="card.saving">
+					<td class="board-list-check">
+						<input
+							type="checkbox"
+							[checked]="isSelected(card)"
+							[attr.aria-label]="'PROJECT_VIEW.BOARD_LIST.SELECT_TASK' | translate : { title: card.title }"
+							(change)="toggleSelected(card)"
+						/>
+					</td>
+					<td class="board-list-task">
+						<a
+							class="board-list-link"
+							[routerLink]="openTaskPage ? ['/pages/tasks/view', card.id] : []"
+							[queryParams]="openTaskPage ? null : { task: card.id }"
+							[queryParamsHandling]="openTaskPage ? null : 'merge'"
+						>
+							@if (card.isParent) {
+							<nb-icon
+								class="board-list-parent"
+								icon="layers-outline"
+								[nbTooltip]="'TASKS_PAGE.PARENT_TASK' | translate"
+								nbTooltipPlacement="top"
+							></nb-icon>
+							}
+							@if (card.key) {
+							<span class="board-list-key">{{ card.key }}</span>
+							}
+							<span class="board-list-title" [nbTooltip]="card.title" nbTooltipPlacement="top">{{ card.title }}</span>
+						</a>
+					</td>
+					<td class="board-list-people">
+						@if (card.people.length) {
+						<span class="board-list-person-group">
+							<span class="board-card-people">
+								@for (person of card.people.slice(0, 3); track $index) {
+								<span class="board-card-person" [nbTooltip]="person.name" nbTooltipPlacement="top">
+									@if (person.avatarUrl) {
+									<img loading="lazy" decoding="async" [src]="person.avatarUrl" [alt]="person.name" />
+									} @else {
+									<span aria-hidden="true">{{ person.initials }}</span>
+									}
+								</span>
+								}
+								@if (card.people.length > 3) {
+								<span class="board-card-person board-card-person--more" [nbTooltip]="peopleNames(card.people.slice(3))" nbTooltipPlacement="top"
+									>+{{ card.people.length - 3 }}</span
+								>
+								}
+							</span>
+							@if (card.people.length === 1) {
+							<span class="board-list-person-name">{{ card.people[0].name }}</span>
+							}
+						</span>
+						} @else {
+						<span class="board-list-none">{{ 'PROJECT_VIEW.BOARD_FILTER.UNASSIGNED' | translate }}</span>
+						}
+					</td>
+					<td>
+						@if (card.priority) {
+						<span [class]="'board-list-priority priority-' + (card.priorityLevel || 'none')">
+							<nb-icon
+								[icon]="card.priorityLevel === 'urgent' || card.priorityLevel === 'high' ? 'arrow-upward-outline' : card.priorityLevel === 'low' ? 'arrow-downward-outline' : 'minus-outline'"
+								aria-hidden="true"
+							></nb-icon>
+							{{ card.priority }}
+						</span>
+						} @else {
+						<span class="board-list-none">—</span>
+						}
+					</td>
+					<td>
+						@if (column) {
+						@if (canMove && movableColumns.length) {
+						<button
+							type="button"
+							class="board-list-status"
+							[class.is-open]="statusCard === card"
+							[disabled]="card.saving || board.loading"
+							[nbPopover]="statusPicker"
+							nbPopoverPlacement="bottom"
+							nbPopoverTrigger="click"
+							aria-haspopup="menu"
+							[attr.aria-expanded]="statusCard === card"
+							[attr.aria-label]="('TASK_VIEW.CHANGE_STATUS' | translate) + ': ' + column.name"
+							(nbPopoverShowStateChange)="onStatusMenuState(card, $event.isShown)"
+						>
+							<span class="board-column-dot" [class]="'board-column-dot group-' + column.group" [style.background-color]="column.color || null"></span>
+							<span class="board-list-status-name">{{ column.name }}</span>
+							<nb-icon icon="chevron-down-outline" aria-hidden="true"></nb-icon>
+						</button>
+						} @else {
+						<span class="board-list-status is-static">
+							<span class="board-column-dot" [class]="'board-column-dot group-' + column.group" [style.background-color]="column.color || null"></span>
+							<span class="board-list-status-name">{{ column.name }}</span>
+						</span>
+						}
+						}
+					</td>
+					<td>
+						@if (card.due) {
+						<span class="board-list-due" [class.is-overdue]="card.overdue" [class.is-soon]="card.soon">
+							{{ card.due.key | translate : { count: card.due.count } }}
+						</span>
+						} @else {
+						<span class="board-list-none">—</span>
+						}
+					</td>
+					<td>
+						@if (card.progress?.hint; as hint) {
+						<span
+							class="board-list-time"
+							[class.is-over]="card.progress.over"
+							[nbTooltip]="hint.key | translate : hint.params"
+							nbTooltipPlacement="top"
+							>{{ card.progress.worked }}</span
+						>
+						} @else {
+						<span class="board-list-none">—</span>
+						}
+					</td>
+					<td class="board-list-date">{{ card.createdAt | date : 'MMM d, y' }}</td>
+					<td class="board-list-date">{{ card.updatedAt | date : 'MMM d, y' }}</td>
+					<td class="board-list-actions">
+						<button
+							type="button"
+							class="board-card-action"
+							[class.is-open]="menuCard === card"
+							[nbPopover]="cardActions"
+							nbPopoverPlacement="bottom-end"
+							nbPopoverTrigger="click"
+							aria-haspopup="menu"
+							[attr.aria-expanded]="menuCard === card"
+							[attr.aria-label]="'PLUGIN.ACTIONS.MORE' | translate"
+							(nbPopoverShowStateChange)="onMenuState(card, $event.isShown)"
+						>
+							<nb-icon icon="more-horizontal-outline" aria-hidden="true"></nb-icon>
+						</button>
+					</td>
+				</tr>
+				} @empty {
+				@if (!hasMore && !board.loading) {
+				<tr>
+					<td class="board-list-empty" colspan="10">{{ 'PROJECT_VIEW.COLUMN_EMPTY' | translate }}</td>
+				</tr>
+				}
+				}
+			</tbody>
+		</table>
+	</div>
+
+	<!-- What can be done with the ticked rows, at the foot of the window while any are ticked. -->
+	@if (picked.length) {
+	<div class="board-list-bulk" role="toolbar" [attr.aria-label]="'PROJECT_VIEW.BOARD_LIST.SELECTION' | translate">
+		<span class="board-list-bulk-count">
+			<span class="board-list-bulk-number">{{ picked.length }}</span>
+			{{ (picked.length === 1 ? 'PROJECT_VIEW.BOARD_LIST.SELECTED_ONE' : 'PROJECT_VIEW.BOARD_LIST.SELECTED') | translate }}
+		</span>
+		@if (picked.length < rows.length) {
+		<button type="button" class="board-list-bulk-action" (click)="selectAll(true)">
+			<nb-icon icon="checkmark-square-2-outline" aria-hidden="true"></nb-icon>
+			{{ 'PROJECT_VIEW.BOARD_LIST.SELECT_ALL' | translate }}
+		</button>
+		}
+		@if ((canMove && movableColumns.length) || (canDelete && deletableSelected.length)) {
+		<span class="board-list-bulk-rule" aria-hidden="true"></span>
+		}
+		@if (canMove && movableColumns.length) {
+		<button
+			type="button"
+			class="board-list-bulk-action"
+			[disabled]="board.loading || deleting"
+			[nbPopover]="bulkStatus"
+			nbPopoverPlacement="top"
+			nbPopoverTrigger="click"
+			aria-haspopup="menu"
+		>
+			<nb-icon icon="swap-outline" aria-hidden="true"></nb-icon>
+			{{ 'TASK_VIEW.CHANGE_STATUS' | translate }}
+		</button>
+		}
+		@if (canDelete && deletableSelected.length) {
+		<button type="button" class="board-list-bulk-action is-danger" [disabled]="deleting" (click)="deleteSelected()">
+			<nb-icon icon="trash-2-outline" aria-hidden="true"></nb-icon>
+			{{ 'BUTTONS.DELETE' | translate }}
+		</button>
+		}
+		<span class="board-list-bulk-rule" aria-hidden="true"></span>
+		<button
+			type="button"
+			class="board-list-bulk-close"
+			[attr.aria-label]="'PROJECT_VIEW.BOARD_LIST.CLEAR_SELECTION' | translate"
+			[nbTooltip]="'PROJECT_VIEW.BOARD_LIST.CLEAR_SELECTION' | translate"
+			nbTooltipPlacement="top"
+			(click)="selectAll(false)"
+		>
+			<nb-icon icon="close-outline" aria-hidden="true"></nb-icon>
+		</button>
+	</div>
+	}
+</ng-template>
 
 <ng-template #empty let-key let-icon="icon">
 	<div class="state">

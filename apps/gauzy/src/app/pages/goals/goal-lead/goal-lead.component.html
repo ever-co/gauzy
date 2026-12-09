@@ -1,0 +1,41 @@
+@if (person?.canViewDetails) {
+<span
+	class="card-trigger"
+	role="button"
+	tabindex="0"
+	aria-haspopup="dialog"
+	[attr.aria-expanded]="cardPopover.isShown"
+	#cardPopover="nbPopover"
+	[nbPopover]="personCard"
+	[nbPopoverContext]="{ person: person, cardId: cardId }"
+	[nbPopoverTrigger]="ready ? 'hover' : 'noop'"
+	nbPopoverPlacement="bottom"
+	nbPopoverAdjustment="clockwise"
+	nbPopoverClass="person-popover"
+	(mouseenter)="wanted = true; load()"
+	(mouseleave)="wanted = false"
+	(focus)="wanted = true; load(); ready && cardKeyboard.onTriggerFocus(cardPopover)"
+	(blur)="wanted = false; pendingTrigger = null; cardKeyboard.onTriggerBlur($event, cardPopover)"
+	(keydown)="onTriggerKeydown($event, cardPopover)"
+	aria-keyshortcuts="ArrowDown"
+>
+	<ng-container *ngTemplateOutlet="name"></ng-container>
+</span>
+} @else {
+<ng-container *ngTemplateOutlet="name"></ng-container>
+}
+
+<ng-template #name><ng-content></ng-content></ng-template>
+
+<!-- The Teams dashboard's member card. -->
+<ng-template #personCard let-card>
+	<!-- Arrow Down, Enter or Space on the name moves focus in here; the card stays open while focus does. -->
+	<gauzy-team-person-card
+		role="dialog"
+		[attr.aria-label]="card.person.name"
+		[attr.id]="card.cardId"
+		[person]="card.person"
+		(focusout)="cardKeyboard.onCardFocusOut($event)"
+		(keydown.escape)="cardKeyboard.onCardEscape()"
+	></gauzy-team-person-card>
+</ng-template>

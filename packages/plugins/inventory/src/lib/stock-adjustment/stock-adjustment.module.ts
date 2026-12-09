@@ -6,7 +6,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { RolePermissionModule } from '@gauzy/core';
+import { FeatureModule, RolePermissionModule } from '@gauzy/core';
 import { InventorySequenceModule } from './../inventory-sequence.module';
 import { StockLevelModule } from './../stock-level/stock-level.module';
 import { StockAdjustment } from './stock-adjustment.entity';
@@ -18,7 +18,7 @@ import { StockAdjustmentResolver } from '../graphql/stock-adjustment.resolver';
 
 @Module({
 	controllers: [StockAdjustmentController],
-	imports: [TypeOrmModule.forFeature([StockAdjustment]), MikroOrmModule.forFeature([StockAdjustment]), RolePermissionModule, StockLevelModule, InventorySequenceModule],
+	imports: [TypeOrmModule.forFeature([StockAdjustment]), MikroOrmModule.forFeature([StockAdjustment]), RolePermissionModule, FeatureModule, StockLevelModule, InventorySequenceModule],
 	providers: [StockAdjustmentService, TypeOrmStockAdjustmentRepository, MikroOrmStockAdjustmentRepository, StockAdjustmentResolver],
 	exports: [StockAdjustmentService]
 })

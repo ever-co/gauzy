@@ -20,7 +20,11 @@ export class GoalService {
 		);
 	}
 
-	update(id: string, goal: IGoal): Promise<IGoal> {
+	/**
+	 * Updates an objective. Any of its fields may be sent, but `name` always: `PUT /goals/:id` validates the body
+	 * against the objective's DTO, which requires it.
+	 */
+	update(id: string, goal: Partial<IGoal> & Pick<IGoal, 'name'>): Promise<IGoal> {
 		return firstValueFrom(this._http.put<IGoal>(`${this.API_URL}/${id}`, goal));
 	}
 

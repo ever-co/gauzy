@@ -133,7 +133,8 @@ export class ZitadelSignupService {
 
 	/**
 	 * Called for a verified identity without a link: resumes a confirmed sign-up waiting for this
-	 * identity, or offers the confirmation page.
+	 * identity, or offers the confirmation page (also when the documents the waiting sign-up accepted are no
+	 * longer the ones required, see {@link termsOutdated}).
 	 *
 	 * @throws 409 `handoff_busy` while another attempt finishes this identity's sign-up.
 	 */
@@ -144,20 +145,28 @@ export class ZitadelSignupService {
 		redirect?: string
 	): Promise<{ type: 'workspaces'; response: ZitadelSigninWorkspaceResponse } | { type: 'signup'; key: string }> {
 		const pendingKey = this.pendingKey(identity);
-		const pending = await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey);
-		if (pending) {
-			const result = await this.withIdentityHeld(pendingKey, () => this.attempt(pending, idToken.sid, hints));
-			return result.type === 'workspaces' ? result : { type: 'signup', key: result.key };
+		let dropped: ZitadelPendingSignup | null = null;
+		if (await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey)) {
+			const outcome = await this.withIdentityHeld(pendingKey, () =>
+				this.resumeOrDrop(identity, pendingKey, idToken.sid, hints)
+			);
+			const result = outcome.result;
+			if (result) {
+				return result.type === 'workspaces' ? result : { type: 'signup', key: result.key };
+			}
+			dropped = outcome.dropped ?? null;
 		}
 		const key = this.store.newKey();
+		// A sign-up offered again keeps what the person already chose: the names they confirmed and the page to
+		// open afterwards, unless this sign-in asks for another one.
 		const offer: ZitadelSignupOffer = {
 			identity,
 			email: identity.email,
-			firstName: idToken.givenName,
-			lastName: idToken.familyName,
+			firstName: dropped?.firstName ?? idToken.givenName,
+			lastName: dropped?.lastName ?? idToken.familyName,
 			sid: idToken.sid,
 			hints,
-			redirect
+			redirect: redirect ?? dropped?.redirect
 		};
 		await this.store.put('signup', key, offer, this.config.settings.confirmTtlSeconds);
 		return { type: 'signup', key };
@@ -356,6 +365,77 @@ export class ZitadelSignupService {
 			await this.store.put('pending-signup', pendingKey, { ...claimed, userId }, this.config.settings.confirmTtlSeconds);
 			throw error;
 		}
+	}
+
+	/**
+	 * Decides, while the identity's pending sign-up is held, on that sign-up as it is now: a concurrent
+	 * sign-in may have finished or dropped it since {@link offer} saw it.
+	 *
+	 * - Gone: signs in to the account a concurrent sign-in linked, if any; otherwise `{}`, and the caller
+	 *   offers the confirmation page.
+	 * - Its documents outdated ({@link termsOutdated}): signs in to the account a concurrent sign-in linked, if
+	 *   any (never registers); otherwise dropped and returned, so the caller offers the confirmation page again.
+	 * - Otherwise: resumed with this record, so what a concurrent attempt wrote (a `userId`) is kept.
+	 */
+	private async resumeOrDrop(
+		identity: ZitadelIdentity,
+		pendingKey: string,
+		sid: string | undefined,
+		hints: ZitadelClaimHints
+	): Promise<{ result?: ZitadelSignupResult; dropped?: ZitadelPendingSignup }> {
+		const pending = await this.store.get<ZitadelPendingSignup>('pending-signup', pendingKey);
+		if (!pending) {
+			const linked = await this.accounts.findLinkedUsers(identity.issuer, identity.subject);
+			if (!linked.length) {
+				return {};
+			}
+			const response = await this.workspaces.signIn(linked, identity, hints, sid);
+			return { result: { type: 'workspaces', response } };
+		}
+		if (this.termsOutdated(pending)) {
+			// Linked in the meantime (linking in another tab leaves this record in place): sign in to the
+			// accounts found here and nothing else. Not through `attempt`, whose own lookup could find the link
+			// removed meanwhile and go on to register with documents that are outdated. Only an identity that is
+			// still unlinked is offered the documents again.
+			const linked = await this.accounts.findLinkedUsers(identity.issuer, identity.subject);
+			if (linked.length) {
+				await this.store.delete('pending-signup', pendingKey);
+				const response = await this.workspaces.signIn(linked, identity, hints, sid);
+				return { result: { type: 'workspaces', response } };
+			}
+			await this.store.delete('pending-signup', pendingKey);
+			this.logger.log(
+				'A confirmed Ever ID sign-up was offered again: the legal documents it accepted are no longer the ones required.'
+			);
+			return { dropped: pending };
+		}
+		return { result: await this.attempt(pending, sid, hints) };
+	}
+
+	/**
+	 * Whether a confirmed sign-up that has no account yet accepted other documents than the ones Gauzy
+	 * requires now: one it accepted was republished (another version, or the same version with other text,
+	 * so another `sha256`) or is no longer required, or Gauzy now requires one it did not accept. Gauzy's
+	 * register path refuses a republished claim, so resuming would refuse it again on every Ever ID sign-in;
+	 * and it does not check that every required document was accepted (only the confirmation does, see
+	 * {@link assertRequiredTermsAccepted}), so resuming would create an account without a document Gauzy
+	 * requires. Such a sign-up is offered the confirmation page again with the documents required now.
+	 * Documents are compared as {@link details} shows them, in the sign-up's locale.
+	 */
+	private termsOutdated(pending: ZitadelPendingSignup): boolean {
+		if (pending.userId) {
+			return false;
+		}
+		const accepted = pending.terms ?? [];
+		const required = this.termsDocuments.getRequiredDocuments(pending.locale);
+		const same = (claim: ITermsAcceptanceClaim, document: ITermsAcceptanceDocument) =>
+			document.documentId === claim.documentId &&
+			document.version === claim.version &&
+			document.sha256 === claim.sha256;
+		return (
+			accepted.some((claim) => !required.some((document) => same(claim, document))) ||
+			required.some((document) => !accepted.some((claim) => same(claim, document)))
+		);
 	}
 
 	/**

@@ -1,3 +1,4 @@
 export * from './1791000000161-CreateInventoryTables';
 export * from './1791000000405-BackfillStockRowScope';
 export * from './1791000000436-AddWarehouseSellerColumn';
+export * from './1791000085100-EnableInventoryForActiveTenants';

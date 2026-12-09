@@ -16,6 +16,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -23,6 +24,8 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../catalog.permissions';
 import { PublicationStatus } from '../catalog.types';
 import { CreateCollectionChannelDTO, UpdateCollectionChannelDTO } from './dto';
@@ -30,7 +33,8 @@ import { CollectionChannel } from './collection-channel.entity';
 import { CollectionChannelService } from './collection-channel.service';
 
 @ApiTags('CollectionChannel')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(CatalogFeatures.CATALOG)
 @Permissions(catalogPermission(CATALOG_PERMISSION_VALUES.COLLECTIONS_VIEW))
 @Controller('/collection-channels')
 export class CollectionChannelController extends CrudController<CollectionChannel> {

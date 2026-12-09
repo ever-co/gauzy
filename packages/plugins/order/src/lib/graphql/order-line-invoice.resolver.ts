@@ -17,6 +17,7 @@ import { OrderLineInvoice } from '../order-line-invoice/order-line-invoice.entit
 import { OrderLineInvoiceService } from '../order-line-invoice/order-line-invoice.service';
 import { OrderLineService } from '../order-line/order-line.service';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import { ILineInvoicePosition, OrderLineInvoiceDirection, OrderLineKind } from '../order.types';
 
 /** The link as the schema declares it. */
@@ -51,10 +52,14 @@ interface IOrderLineInvoiceInput {
  * caller with nothing red anywhere. One statement on the class puts every field behind it, and a tenant
  * that switched the capability off is answered the refusal a disabled capability's routes answer with a
  * 404.
+ *
+ * `FEATURE_ORDER` stands beside it, the code every order route is gated on, so GraphQL never serves an
+ * order REST refuses.
  */
 @Resolver('OrderLineInvoice')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 export class OrderLineInvoiceResolver {
 	constructor(

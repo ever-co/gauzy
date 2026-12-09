@@ -1,0 +1,20 @@
+// What a KPI's page adds to the shared record page.
+.kv-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.kv-description {
+  margin: 0;
+  max-width: 48rem;
+  color: var(--text-hint-color);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+// The target is met: the figure that says so, in the colour of a full bar.
+.kv-met {
+  color: var(--color-success-default);
+}

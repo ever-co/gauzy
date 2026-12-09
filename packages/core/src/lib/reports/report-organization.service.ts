@@ -9,6 +9,7 @@ import { MikroOrmReportRepository } from './repository/mikro-orm-report.reposito
 import { TypeOrmReportOrganizationRepository } from './repository/type-orm-report-organization.repository';
 import { TypeOrmReportRepository } from './repository/type-orm-report.repository';
 import { assertCallerIsAuthorOrTenantAdmin, isCallerTenantAdmin } from '../shared/ownership';
+import { listReportsThrough, ReportFeatureFilter } from './report-feature-filter';
 
 @Injectable()
 export class ReportOrganizationService extends TenantAwareCrudService<ReportOrganization> {
@@ -17,6 +18,7 @@ export class ReportOrganizationService extends TenantAwareCrudService<ReportOrga
         private readonly mikroOrmReportRepository: MikroOrmReportRepository,
         private readonly typeOrmReportOrganizationRepository: TypeOrmReportOrganizationRepository,
         private readonly mikroOrmReportOrganizationRepository: MikroOrmReportOrganizationRepository,
+        private readonly reportFeatureFilter?: ReportFeatureFilter
     ) {
         super(typeOrmReportOrganizationRepository, mikroOrmReportOrganizationRepository);
     }
@@ -104,8 +106,12 @@ export class ReportOrganizationService extends TenantAwareCrudService<ReportOrga
                     break;
             }
 
+            // A report whose feature is off for the new organization gets no switch: its menu starts as today's. Judged
+            // for that organization, not for the one its creator is acting in.
+            const listed = await listReportsThrough(this.reportFeatureFilter, reports, { tenantId, organizationId });
+
             // Create ReportOrganization instances based on fetched reports
-            const reportOrganizations: ReportOrganization[] = reports.map((report: IReport) =>
+            const reportOrganizations: ReportOrganization[] = listed.map((report: IReport) =>
                 new ReportOrganization({
                     report: { id: report.id },
                     isEnabled: true,

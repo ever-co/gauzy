@@ -8,7 +8,8 @@ import {
 	ViewChildren,
 	TemplateRef,
 	AfterViewInit,
-	ChangeDetectionStrategy
+	ChangeDetectionStrategy,
+	HostListener
 } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
@@ -43,8 +44,8 @@ import {
 } from '@gauzy/contracts';
 import { distinctUntilChange, isNotEmpty, toUTC } from '@gauzy/ui-core/common';
 import { Router } from '@angular/router';
-import { first, map, filter, tap, debounceTime } from 'rxjs/operators';
-import { Subject, firstValueFrom, combineLatest, BehaviorSubject } from 'rxjs';
+import { first, map, filter, tap, debounceTime, switchMap } from 'rxjs/operators';
+import { Subject, firstValueFrom, combineLatest, BehaviorSubject, from, of } from 'rxjs';
 import * as moment from 'moment';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { API_PREFIX, ComponentEnum } from '@gauzy/ui-core/common';
@@ -169,6 +170,18 @@ export class InvoicesComponent extends PaginationFilterBaseComponent implements 
 	 */
 	@ViewChild('actionButtons', { static: true })
 	actionButtons: TemplateRef<any>;
+
+	/** The ⚙ table-settings popover in the card header. */
+	@ViewChild('settingsTrigger', { read: NbPopoverDirective })
+	settingsPopover: NbPopoverDirective;
+
+	/**
+	 * The ⋮ "more actions" popover, queried on its own: `popups.last` is only
+	 * this one while the settings popover renders too, and it is absent for a
+	 * user without INVOICES_EDIT.
+	 */
+	@ViewChild('moreActionsTrigger', { read: NbPopoverDirective })
+	moreActionsPopover: NbPopoverDirective;
 
 	constructor(
 		private readonly fb: UntypedFormBuilder,
@@ -610,14 +623,20 @@ export class InvoicesComponent extends PaginationFilterBaseComponent implements 
 				data: selectedItem
 			});
 		}
-		this.dialogService
-			.open(InvoiceEmailMutationComponent, {
-				context: {
-					invoice: this.selectedInvoice,
-					isEstimate: this.isEstimate
-				}
-			})
-			.onClose.pipe(
+		const dialogRef = this.dialogService.open(InvoiceEmailMutationComponent, {
+			context: {
+				invoice: this.selectedInvoice,
+				isEstimate: this.isEstimate
+			}
+		});
+		dialogRef.onClose
+			.pipe(
+				// The dialog answers only when it sent the email: a cancel leaves the list as it is (#12011). Closed by
+				// Escape or its backdrop, it is asked whether the email went out once a send on its way has ended.
+				switchMap((answer) =>
+					answer ? of(true) : from(dialogRef.componentRef?.instance?.changed() ?? Promise.resolve(false))
+				),
+				filter(Boolean),
 				tap(() => this._refresh$.next(true)),
 				tap(() => this.invoices$.next(true)),
 				untilDestroyed(this)
@@ -631,13 +650,19 @@ export class InvoicesComponent extends PaginationFilterBaseComponent implements 
 	}
 
 	addInternalNote() {
-		this.dialogService
-			.open(AddInternalNoteComponent, {
-				context: {
-					invoice: this.selectedInvoice
-				}
-			})
-			.onClose.pipe(
+		const dialogRef = this.dialogService.open(AddInternalNoteComponent, {
+			context: {
+				invoice: this.selectedInvoice
+			}
+		});
+		dialogRef.onClose
+			.pipe(
+				// The dialog answers only when it saved the note: a cancel leaves the list as it is (#12011). Closed by
+				// Escape or its backdrop, it is asked whether the note was saved once a save on its way has ended.
+				switchMap((answer) =>
+					answer ? of(true) : from(dialogRef.componentRef?.instance?.changed() ?? Promise.resolve(false))
+				),
+				filter(Boolean),
 				tap(() => this._refresh$.next(true)),
 				tap(() => this.invoices$.next(true)),
 				untilDestroyed(this)
@@ -989,9 +1014,13 @@ export class InvoicesComponent extends PaginationFilterBaseComponent implements 
 	private statusMapper = (value: string) => {
 		let badgeClass;
 		if (value) {
-			badgeClass = ['sent', 'viewed', 'accepted', 'active', 'fully paid'].includes(value.toLowerCase())
+			// Statuses arrive as enum values (`FULLY_PAID`, `PARTIALLY_PAID`): compare
+			// with the underscore read as a space, or the two paid states never match
+			// and fall through to the danger colour.
+			const normalized = value.toLowerCase().replace(/_/g, ' ');
+			badgeClass = ['sent', 'viewed', 'accepted', 'active', 'fully paid'].includes(normalized)
 				? 'success'
-				: ['void', 'draft', 'partially paid'].includes(value.toLowerCase())
+				: ['void', 'draft', 'partially paid'].includes(normalized)
 				? 'warning'
 				: 'danger';
 		}
@@ -1267,7 +1296,7 @@ export class InvoicesComponent extends PaginationFilterBaseComponent implements 
 		// Same guard as toggleTableSettingsPopover: when the page renders a single
 		// NbPopoverDirective, `first` and `last` are the SAME instance, so hiding
 		// `first` unconditionally would undo the toggle above and the actions
-		// popover would never open. onClickOutside routes through here too.
+		// popover would never open.
 		if (this.popups.length > 1) {
 			this.popups.first.hide();
 		}
@@ -1362,12 +1391,60 @@ export class InvoicesComponent extends PaginationFilterBaseComponent implements 
 	}
 
 	/**
-	 * Handle event when user click outside tag
-	 * @param event is a boolean
+	 * Closes the actions menu once one of its enabled buttons — an action or the
+	 * header's close button — is clicked. Clicks on the header text or the gaps
+	 * between items leave it open. A disabled button fires no click, so the event
+	 * target is then the menu itself and nothing closes.
+	 *
+	 * Hides rather than toggles, so it can never reopen a menu that is already
+	 * shut.
+	 *
+	 * @param event - The click that bubbled up to the menu container.
 	 */
-	onClickOutside(event: boolean) {
-		// Close popover after click any button inside
-		if (event) this.toggleActionsPopover();
+	onActionsMenuClick(event: MouseEvent) {
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('button:not([disabled])')) {
+			this.moreActionsPopover?.hide();
+		}
+	}
+
+	/**
+	 * Closes the actions menu on a click anywhere outside it. Clicks on the ⋮
+	 * trigger are left to its own toggle — closing here as well would shut the
+	 * menu and the toggle would reopen it, or the reverse on the opening click.
+	 *
+	 * @param event - Any click on the document.
+	 */
+	@HostListener('document:click', ['$event'])
+	onDocumentClick(event: MouseEvent) {
+		if (!this.moreActionsPopover?.isShown) {
+			return;
+		}
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('.popover-container-action, .more-actions')) {
+			return;
+		}
+		this.moreActionsPopover.hide();
+	}
+
+	/**
+	 * Closes the settings popover on a click anywhere outside it. Clicks on the ⚙
+	 * trigger are left to its own toggle, and clicks in the "Show columns"
+	 * option list are treated as inside: Nebular renders that list in its own
+	 * overlay, outside the popover.
+	 *
+	 * @param event - Any click on the document.
+	 */
+	@HostListener('document:click', ['$event'])
+	closeSettingsOnOutsideClick(event: MouseEvent) {
+		if (!this.settingsPopover?.isShown) {
+			return;
+		}
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('.popover-container, .settings-trigger, nb-option-list')) {
+			return;
+		}
+		this.settingsPopover.hide();
 	}
 
 	ngOnDestroy() {}

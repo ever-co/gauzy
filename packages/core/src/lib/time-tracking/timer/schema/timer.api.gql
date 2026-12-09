@@ -7,7 +7,7 @@
 # same permission, so a client that reaches a capability over one protocol is not given a narrower or
 # a wider one than the client that reaches it over the other.
 #
-# **Two of the five fields are computed answers, and they are root fields of their own because there
+# **Two of the six fields are computed answers, and they are root fields of their own because there
 # is no resource for them to hang off.** A timer's status is not a row: it has no identifier of its
 # own, nothing to withdraw and nothing to state. It is a computation over the time logs of a period —
 # the sum of the seconds already recorded, whether a log is open right now, and which log the answer
@@ -19,7 +19,7 @@
 #   whatever day it belongs to, and how long ago it stopped.
 #
 # That is why this file declares no connection, no node query and no count. The controller serves
-# `GET /status` and `GET /status/worked` and three writes, and nothing else: there is no list route
+# `GET /status` and `GET /status/worked` and four writes, and nothing else: there is no list route
 # for a connection to mirror, no `GET /:id` for a node query to mirror, and no `GET /count` for a
 # count to mirror. Where a client needs the rows a state was computed from, those are time logs and
 # belong to the surface that owns them; the states here name them by identifier so they can be read
@@ -33,12 +33,16 @@
 #   write decide whether the timer starts or stops.
 # - `startTimer` mirrors `POST /start`, which dispatches the start command.
 # - `stopTimer` mirrors `POST /stop`, which dispatches the stop command.
+# - `moveTimerStart` mirrors `PUT /started-at`, which calls the service's start move directly.
+# - `discardTimer` mirrors `POST /discard`, which calls the discard write directly. Its route answers
+#   204 with no body, so the field answers `true`: the write either removed the run or raised. It
+#   takes an input of its own, since it reads none of the start body.
 #
-# **The three writes answer the log row itself, because that is what their routes answer.** The
-# controller declares each of them as answering a time log — the start as a log, the toggle and the
-# stop as a log or null — so a field that answered only the log's identifier would be a narrower answer
-# than the route's rather than the same answer in this protocol's spelling. The row is returned
-# unprojected: whatever the delivered write read back is what a client receives.
+# **The start, the stop and the toggle answer the log row itself, because that is what their routes
+# answer.** The controller declares each of them as answering a time log — the start as a log, the
+# toggle and the stop as a log or null — so a field that answered only the log's identifier would be a
+# narrower answer than the route's rather than the same answer in this protocol's spelling. The row is
+# returned unprojected: whatever the delivered write read back is what a client receives.
 #
 # The type is the time-log domain's own, declared by `time-log.type.gql`, and it is referenced here
 # rather than restated. That is the same rule the state members below follow from the other side: a
@@ -47,7 +51,7 @@
 # A state, by contrast, is not a row — `TimerStatus.lastLogId` and `TimerWorkedStatus.lastLogId` name
 # the log a computation was derived from, which is the identifier's job and not the row's.
 #
-# **The nullability of the three is the routes' and the handlers' own, and it differs between them.**
+# **The nullability of those three is the routes' and the handlers' own, and it differs between them.**
 # The start answers a row and never nothing: its handler ends by reading back the row it wrote through
 # a finder that raises on a miss, so its two outcomes are a row and a raised refusal. The toggle and
 # the stop answer a row *or null*, which is what their routes declare and what their handlers can
@@ -55,7 +59,7 @@
 # and a toggle that stops the timer ends where the stop ends. A non-null claim on those two would be a
 # promise the write can break.
 #
-# **The three writes take one input, because the two bodies the routes bind are one body.** `POST /stop`
+# **Those three writes take one input, because the two bodies the routes bind are one body.** `POST /stop`
 # validates its body against a DTO that widens the start body's two enum members to optional, and the
 # start DTO already states them as optional, so the two member sets are the same set. One input states
 # that set once, and a client that can start a timer can stop it with the same body.
@@ -105,6 +109,10 @@ extend type Mutation {
 	"""
 	Starts the timer when none is running and stops it when one is, and answers the log it touched.
 
+	A toggle that names a time log (`timeLogId`) only ever stops that log: while nothing runs it is
+	refused with 406 and starts nothing, and while another log runs it is refused with 409 and that
+	log goes on.
+
 	Nullable, because a toggle that stops the timer ends where the stop write ends — a re-read that
 	answers nothing when the row it wrote cannot be found — which is the possibility the route's own
 	`log or null` declares.
@@ -129,4 +137,35 @@ extend type Mutation {
 	REST route raises, in this protocol's vocabulary.
 	"""
 	stopTimer(input: TimerToggleInput!): TimeLog
+
+	"""
+	Moves the start of the caller's running timer, earlier or later, while it keeps running, and answers
+	the running log: one entry, marked edited, with the reason given.
+
+	The move follows the rules of time changed by hand: not later than now (`TIMER_START_IN_FUTURE`), the
+	organization's switch on changing tracked time for any move (`TIMER_START_EDIT_NOT_ALLOWED`) and on
+	manual time for an earlier one (`TIMER_START_MANUAL_NOT_ALLOWED`), its reason rule
+	(`TIMER_START_REASON_REQUIRED`), and no overlap with another entry of the caller
+	(`TIMER_START_OVERLAP`). A run of the desktop app or the agent is refused (`TIMER_START_TRACKER_RUN`),
+	since they upload its slots themselves; with no running timer the move is refused
+	(`TIMER_NOT_RUNNING`).
+
+	Nullable for the reason the stop is: the write ends with a re-read of the row it updated, which
+	answers nothing when the row is not there.
+	"""
+	moveTimerStart(input: TimerStartMoveInput!): TimeLog
+
+	"""
+	Discards the caller's running timer: the run is removed with its time slots and screenshots, as if it
+	never started, and the answer is true. The role permission to delete time is not asked, since the time was
+	never kept. A time slot the run shares with another entry stays, with its screenshots, as part of
+	that entry.
+
+	The delivered write refuses with 400 when nothing runs, with 403 when the organization turned
+	discarding or deleting time off (code `TIMER_DISCARD_DISABLED`) or the run started longer ago than it allows (code
+	`TIMER_DISCARD_TOO_LATE`), and with 409 when the input names another time log than the running one,
+	or when the run is a tracker app's (code `TIMER_DISCARD_TRACKER_RUN`), which then goes on. Each
+	refusal travels as the REST route raises it.
+	"""
+	discardTimer(input: TimerDiscardInput!): Boolean!
 }

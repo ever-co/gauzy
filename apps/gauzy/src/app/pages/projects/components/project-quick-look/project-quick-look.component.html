@@ -1,5 +1,5 @@
 <!-- A project's quick look: in the right-side drawer of a Projects panel, or, in page mode,
-     as the body of the project's own page. Either way, with a way to its edit page for those who may edit it. -->
+     as the body of the project's own page. In a drawer, with a way to its edit page for those who may edit it. -->
 @if (mode === 'page') {
 @if (viewedProject) {
 <ng-container *ngTemplateOutlet="content"></ng-container>
@@ -54,6 +54,8 @@
 						</p>
 						}
 					</div>
+					<!-- The project's page edits it from its own header. -->
+					@if (!isPage) {
 					<a
 						*ngxPermissionsOnly="[PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_PROJECT_EDIT]"
 						nbButton
@@ -66,6 +68,7 @@
 						<nb-icon icon="edit-outline"></nb-icon>
 						{{ 'ORGANIZATIONS_PAGE.EDIT.EDIT_PROJECT' | translate }}
 					</a>
+					}
 				</div>
 
 				@if (isPage) {

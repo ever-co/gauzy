@@ -6,7 +6,7 @@
 		</button>
 	</nb-card-header>
 	<nb-card-body>
-		<nb-stepper #stepper orientation="horizontal" [linear]="true">
+		<nb-stepper #stepper orientation="horizontal" [linear]="true" [selectedIndex]="preset ? 1 : 0">
 			<nb-step [label]="'GOALS_PAGE.SELECT_A_PRESET' | translate">
 				<div class="presets">
 					@for (template of goalTemplates; track template; let index = $index) {

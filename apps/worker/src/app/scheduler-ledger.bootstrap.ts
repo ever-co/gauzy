@@ -1,11 +1,13 @@
-import { ConflictException, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { JobExecutionStatus, JobTrigger } from '@gauzy/contracts';
-import { JobExecutionService } from '@gauzy/core';
+import { ConflictException, Injectable, Logger, OnApplicationBootstrap, Optional } from '@nestjs/common';
+import { MikroORM } from '@mikro-orm/core';
+import { JobExecutionSkipStatus, JobExecutionStatus, JobTrigger } from '@gauzy/contracts';
+import { JobExecutionService, runInMikroOrmContext } from '@gauzy/core';
 import {
 	SchedulerRunHandle,
 	SchedulerRunOutcome,
 	SchedulerRunRecorder,
 	SchedulerRunSkip,
+	SchedulerRunSkipCause,
 	SchedulerRunStart,
 	SchedulerRunStatus,
 	SchedulerRunTrigger,
@@ -32,6 +34,11 @@ import {
  * job; the port expresses that as `null` so the runner can record the tick as skipped instead of
  * treating the job as broken. Everything else — a ledger that is unreachable, a row that cannot be
  * written — is left to throw, and the runner catches it: a recorder never breaks the run it observes.
+ *
+ * **Each write runs in a MikroORM request context of its own under DB_ORM=mikro-orm.** A scheduled pass runs on a
+ * timer, outside any request, and MikroORM refuses its global EntityManager there: the ledger's insert of an attempt
+ * or of a skipped tick was refused, and every run went unrecorded. The job's own work runs between the writes, outside
+ * their contexts, as it always has. Under TypeORM no context is opened.
  */
 @Injectable()
 export class SchedulerLedgerBootstrap implements OnApplicationBootstrap {
@@ -39,7 +46,9 @@ export class SchedulerLedgerBootstrap implements OnApplicationBootstrap {
 
 	constructor(
 		private readonly schedulerService: SchedulerService,
-		private readonly jobExecutionService: JobExecutionService
+		private readonly jobExecutionService: JobExecutionService,
+		/** Opens the MikroORM request context each ledger write runs in under DB_ORM=mikro-orm. */
+		@Optional() private readonly orm?: MikroORM
 	) {}
 
 	/**
@@ -51,7 +60,7 @@ export class SchedulerLedgerBootstrap implements OnApplicationBootstrap {
 	 * not ready for.
 	 */
 	public onApplicationBootstrap(): void {
-		this.schedulerService.attachRunRecorder(new JobExecutionRunRecorder(this.jobExecutionService));
+		this.schedulerService.attachRunRecorder(new JobExecutionRunRecorder(this.jobExecutionService, this.orm));
 		this.logger.log('Scheduled runs are recorded in the job ledger.');
 	}
 }
@@ -63,7 +72,10 @@ export class SchedulerLedgerBootstrap implements OnApplicationBootstrap {
  * and exporting it would invite a second instance whose two halves could disagree about the mapping.
  */
 class JobExecutionRunRecorder implements SchedulerRunRecorder {
-	constructor(private readonly runs: JobExecutionService) {}
+	constructor(
+		private readonly runs: JobExecutionService,
+		private readonly orm?: MikroORM
+	) {}
 
 	/**
 	 * Opens an attempt.
@@ -73,15 +85,19 @@ class JobExecutionRunRecorder implements SchedulerRunRecorder {
 	 * one refusal the runner has to act on, and the reason this method answers instead of throwing.
 	 */
 	public async beginRun(run: SchedulerRunStart): Promise<SchedulerRunHandle | null> {
+		// `run.requestedBy` has no ledger column: an operator's "run now" is the console's run request row, which
+		// names the operator and links to the run this opens.
 		try {
-			const opened = await this.runs.beginRun({
-				jobId: run.jobId,
-				jobName: run.jobName,
-				trigger: toJobTrigger(run.trigger),
-				attemptCount: run.attemptCount,
-				...(run.nodeId ? { nodeId: run.nodeId } : {}),
-				startedAt: run.startedAt
-			});
+			const opened = await runInMikroOrmContext(this.orm, () =>
+				this.runs.beginRun({
+					jobId: run.jobId,
+					jobName: run.jobName,
+					trigger: toJobTrigger(run.trigger),
+					attemptCount: run.attemptCount,
+					...(run.nodeId ? { nodeId: run.nodeId } : {}),
+					startedAt: run.startedAt
+				})
+			);
 
 			return { id: opened.id };
 		} catch (error) {
@@ -102,30 +118,51 @@ class JobExecutionRunRecorder implements SchedulerRunRecorder {
 	 * @param outcome How the attempt ended.
 	 */
 	public async finishRun(handle: SchedulerRunHandle, outcome: SchedulerRunOutcome): Promise<void> {
-		await this.runs.finishRun(handle.id, {
-			status: toJobExecutionStatus(outcome.status),
-			finishedAt: outcome.finishedAt,
-			durationMs: outcome.durationMs,
-			attemptCount: outcome.attemptCount,
-			...(outcome.lastError ? { lastError: outcome.lastError } : {}),
-			...(outcome.metadata ? { metadata: outcome.metadata } : {})
-		});
+		await runInMikroOrmContext(this.orm, () =>
+			this.runs.finishRun(handle.id, {
+				status: toJobExecutionStatus(outcome.status),
+				finishedAt: outcome.finishedAt,
+				durationMs: outcome.durationMs,
+				attemptCount: outcome.attemptCount,
+				...(outcome.lastError ? { lastError: outcome.lastError } : {}),
+				...(outcome.metadata ? { metadata: outcome.metadata } : {})
+			})
+		);
 	}
 
 	/**
-	 * Records a tick that could not start.
+	 * Records a tick that could not start: an overlap, or a tick an operator's pause refused.
 	 *
 	 * @param skip The job whose tick was refused, and why.
 	 */
 	public async recordSkippedOverlap(skip: SchedulerRunSkip): Promise<void> {
-		await this.runs.recordSkippedOverlap({
-			jobId: skip.jobId,
-			jobName: skip.jobName,
-			trigger: toJobTrigger(skip.trigger),
-			attemptCount: skip.attemptCount,
-			reason: skip.reason
-		});
+		await runInMikroOrmContext(this.orm, () =>
+			this.runs.recordSkippedOverlap({
+				jobId: skip.jobId,
+				jobName: skip.jobName,
+				trigger: toJobTrigger(skip.trigger),
+				attemptCount: skip.attemptCount,
+				reason: skip.reason,
+				...pausedSkipOf(skip.cause)
+			})
+		);
 	}
+}
+
+/**
+ * The status a paused job's refused tick is recorded with, as a field of the skip write.
+ *
+ * An overlap states nothing, so the ledger records it as `SKIPPED_OVERLAP` exactly as before the cause existed.
+ *
+ * @param cause The port's value.
+ * @returns `{ status: SKIPPED_PAUSED }` for a paused job, nothing otherwise.
+ */
+function pausedSkipOf(cause?: SchedulerRunSkipCause): { status?: JobExecutionSkipStatus } {
+	if (cause === 'PAUSED') {
+		return { status: JobExecutionStatus.SKIPPED_PAUSED };
+	}
+
+	return {};
 }
 
 /**

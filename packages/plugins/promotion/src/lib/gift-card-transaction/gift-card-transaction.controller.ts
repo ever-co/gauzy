@@ -4,6 +4,7 @@ import { PermissionsEnum } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -11,10 +12,12 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { GiftCardTransaction } from './gift-card-transaction.entity';
 import { GiftCardTransactionService } from './gift-card-transaction.service';
 import { CreateGiftCardTransactionDTO, UpdateGiftCardTransactionDTO } from './dto';
 import { PromotionPermission } from '../promotion.permissions';
+import { PromotionFeatures } from '../promotion.features';
 
 /**
  * The gift-card-transaction resource: the movements of every card.
@@ -34,9 +37,12 @@ import { PromotionPermission } from '../promotion.permissions';
  * all, so an inherited route accepts any body and writes it. They are the repair surface a
  * reconciliation uses, and they carry the edit grant rather than the read one, because a row written
  * here changes what the card is worth.
+ *
+ * Every route answers `404` while `FEATURE_GIFT_CARDS` is off for the tenant.
  */
 @ApiTags('GiftCardTransaction')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PromotionFeatures.GIFT_CARDS)
 @Permissions(PromotionPermission.GIFT_CARDS_VIEW as PermissionsEnum)
 @Controller('/gift-card-transactions')
 export class GiftCardTransactionController extends CrudController<GiftCardTransaction> {

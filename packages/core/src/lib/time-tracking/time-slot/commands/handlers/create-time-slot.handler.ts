@@ -76,6 +76,11 @@ export class CreateTimeSlotHandler implements ICommandHandler<CreateTimeSlotComm
 
 		this.log(() => `Time Slot Request - Input: ${JSON.stringify(input)}`);
 
+		// A break holds no time slots: a slot is worked time, which a break never is
+		if (logType === TimeLogType.BREAK) {
+			throw new BadRequestException('A break holds no time slots.');
+		}
+
 		const tenantId = RequestContext.currentTenantId() || input.tenantId; // Retrieve the current tenant ID
 		const user = RequestContext.currentUser(); // Retrieve the current user
 		const hasChangeEmployeePermission = RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE);
@@ -200,6 +205,9 @@ export class CreateTimeSlotHandler implements ICommandHandler<CreateTimeSlotComm
 					query.andWhere(p(`"${query.alias}"."stoppedAt" IS NOT NULL`));
 					// Add order by clause
 					query.addOrderBy(p(`"${query.alias}"."createdAt"`), 'DESC');
+					// Only the newest row is read: `getOne` takes the first of whatever the query returns, and
+					// without a limit that is every stopped log of the employee (thousands, on a busy desktop).
+					query.limit(1);
 					this.log(() => `Find timelog for specific query: ${query.getQueryAndParameters()}`);
 					// Get the last time log
 					const timeLog = await query.getOneOrFail();

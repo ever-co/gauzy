@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import {
 	enterInput,
 	verifyElementIsVisible,
@@ -20,12 +20,52 @@ import { getPage } from '../page-context';
 // Selectors + data are framework-agnostic — reused from the Cypress tree during migration.
 import { GoalsPage } from '../../../src/support/Base/pageobjects/GoalsPageObject';
 
+// Playwright's `>> nth=` keeps an index-based fallback a plain selector string, so it can go through the
+// selector-based dispatchClickWhenSettled just like the name-scoped selectors.
+const nth = (selector: string, index: number) => `${selector} >> nth=${index}`;
+
+// OUR objective's row when a unique goal name is supplied (pollution resilience), else the index-th row.
+const objectiveRow = (index: number, name?: string): Locator => {
+	const page = getPage();
+	return name
+		? page.locator(GoalsPage.objectiveHeaderByName(name)).first()
+		: page.locator(GoalsPage.tableRowCss).nth(index);
+};
+
+// The objective row's id, which its key-result and add rows carry as `data-parent-goal-id`. Those rows
+// are siblings of the objective row, not children, so this id is the only thing that ties them to OUR
+// objective once more than one objective is expanded.
+const objectiveId = async (index: number, name?: string): Promise<string> => {
+	const row = objectiveRow(index, name);
+	await row.waitFor({ state: 'attached', timeout: 24_000 });
+	const goalId = await row.getAttribute('data-goal-id');
+	if (!goalId) {
+		throw new Error(`Goals: the objective row ${name ? `"${name}"` : `#${index}`} has no data-goal-id`);
+	}
+	return goalId;
+};
+
+// OUR objective's key-result rows (scoped by its id) when a unique goal name is supplied, else all of them.
+const keyResultRowsSelector = async (name?: string) =>
+	name ? GoalsPage.keyResultRowByGoalId(await objectiveId(0, name)) : GoalsPage.keyResultRowCss;
+
+// Row actions sit at opacity 0 until their row is hovered or focused (goals.component.scss). Playwright
+// counts opacity 0 as visible and a dispatched click needs no pointer, so this is not what makes the
+// click work; it shows the actions as a user would see them, which keeps traces and screenshots honest.
+const hoverRow = async (row: Locator) => {
+	await row.hover({ force: true, timeout: 5_000 }).catch(() => {});
+};
+
 export const addButtonVisible = async () => {
 	await verifyElementIsVisible(GoalsPage.addButtonCss);
 };
 
 // Open the "Add new Objective" nbPopover and confirm its "Create new" list actually rendered.
 // Returns true once the popover list is visible, false if every trigger attempt failed.
+//
+// Since the PR #12215 redesign the button is a plain page-header button: the gauzy-button-action
+// transform / clipping described below is gone. The dispatch-from-closed approach stays, because the
+// toggle hazard is Nebular's trigger strategy, which did not change.
 //
 // Why this is finicky (root cause of the round-6 regression): "Add new Objective" uses
 // nbPopoverTrigger="click" with NO explicit (click) handler, so it opens ONLY via Nebular's
@@ -102,15 +142,14 @@ export const clickAddButton = async (index, name?) => {
 		await openObjectivePopover();
 		return;
 	}
-	// index 1 = "Add new Key Result" inside the EXPANDED accordion body (a different element, not an
-	// nth() of the toolbar add button). When a unique goal name is supplied, scope the key-result add
-	// button to OUR objective's body so we never hit another (polluting) objective's button.
-	const selector = name ? GoalsPage.addKeyResultButtonByName(name) : GoalsPage.addKeyResultButtonCss;
-	const button = getPage().locator(selector).first();
-	await button.waitFor({ state: 'attached', timeout: 24000 }).catch(() => {});
-	// "Add new Key Result" has a normal Angular (click)="addKeyResult(...)" host listener, which a
-	// dispatched event triggers fine — dispatch past any fading post-mutation overlay.
-	await button.dispatchEvent('click');
+	// index 1 = "Add new Key Result": the "+" row action on the objective's row (a different element, not
+	// an nth() of the header add button). When a unique goal name is supplied, scope it to OUR objective's
+	// row so we never hit another (polluting) objective's button.
+	const selector = name ? GoalsPage.addKeyResultButtonByName(name) : nth(GoalsPage.addKeyResultButtonCss, 0);
+	await hoverRow(objectiveRow(0, name));
+	// The action has a normal Angular (click) listener, which a dispatched event triggers fine — dispatch
+	// past any fading post-mutation overlay, and prove the key-result dialog opened.
+	await dispatchClickWhenSettled(selector, GoalsPage.keyResultDialogCss);
 };
 
 export const selectOptionFromDropdown = async (index) => {
@@ -274,20 +313,32 @@ export const confirmButtonVisible = async () => {
 	await verifyElementIsVisible(GoalsPage.confirmButtonCss);
 };
 
-export const editButtonVisible = async () => {
-	await verifyElementIsVisible(GoalsPage.editButtonCss);
+// Edit is the objective row's own action now, not a toolbar button that depends on which row is selected,
+// so it is scoped to OUR objective's row (pollution resilience) and proven by the objective dialog opening.
+export const editButtonVisible = async (name?) => {
+	await verifyElementIsVisible(name ? GoalsPage.editButtonByName(name) : GoalsPage.editButtonCss);
 };
 
-export const clickEditButton = async (index) => {
-	await clickButtonByIndex(GoalsPage.editButtonCss, index);
+export const clickEditButton = async (index, name?) => {
+	await hoverRow(objectiveRow(index, name));
+	await dispatchClickWhenSettled(
+		name ? GoalsPage.editButtonByName(name) : nth(GoalsPage.editButtonCss, index),
+		GoalsPage.objectiveDialogCss
+	);
 };
 
-export const viewButtonVisible = async () => {
-	await verifyElementIsVisible(GoalsPage.viewButtonCss);
+// "View" is the objective row itself: a click on it opens the objective's details in the column beside
+// the list (where Delete now lives). The row's own (click) listener does it, so dispatch on the row — never
+// on its chevron or actions, which stop propagation — and prove the column shows OUR objective.
+export const viewButtonVisible = async (name?) => {
+	await verifyElementIsVisible(name ? GoalsPage.objectiveHeaderByName(name) : GoalsPage.viewButtonCss);
 };
 
-export const clickViewButton = async (index) => {
-	await clickButtonByIndex(GoalsPage.viewButtonCss, index);
+export const clickViewButton = async (index, name?) => {
+	await dispatchClickWhenSettled(
+		name ? GoalsPage.objectiveHeaderByName(name) : nth(GoalsPage.tableRowCss, index),
+		name ? GoalsPage.goalDetailsTitleByName(name) : GoalsPage.goalDetailsPanelCss
+	);
 };
 
 export const deleteButtonVisible = async () => {
@@ -295,7 +346,26 @@ export const deleteButtonVisible = async () => {
 };
 
 export const clickDeleteButton = async () => {
-	await clickButton(GoalsPage.deleteButtonCss);
+	// Dispatched past any fading toastr, and proven by the delete confirmation opening; checking the end
+	// state first keeps a retry from stacking a second confirmation.
+	await dispatchClickWhenSettled(GoalsPage.deleteButtonCss, GoalsPage.deleteConfirmDialogCss);
+};
+
+// The delete confirmation (ga-goal-delete-confirm) replaced the shared alert, whose Ok was the footer's
+// success button: here Delete is the danger button (it answers 'yes') and there is no success button at
+// all, so the generic confirmButtonCss can never match it.
+export const deleteConfirmButtonVisible = async () => {
+	await verifyElementIsVisible(GoalsPage.deleteConfirmButtonCss);
+};
+
+export const clickDeleteConfirmButton = async () => {
+	const page = getPage();
+	await dispatchClick(GoalsPage.deleteConfirmButtonCss);
+	await page
+		.locator(GoalsPage.deleteConfirmDialogCss)
+		.first()
+		.waitFor({ state: 'detached', timeout: 12_000 })
+		.catch(() => {});
 };
 
 export const clickConfirmButton = async () => {
@@ -314,105 +384,60 @@ export const tableRowVisible = async () => {
 };
 
 export const clickTableRow = async (index, name?) => {
-	// Settle after the preceding mutation/toastr (a fading cdk-overlay backdrop can swallow a coordinate
-	// click on the accordion header), then dispatch the click straight to the row so onClickObjective +
-	// the accordion expand reliably fire. The header click both selects the objective (enables the
-	// toolbar View/Edit/Delete) and expands the body (reveals "Add new Key Result").
+	// EXPAND the objective, so its key-result rows and its "Add new key result" row show. Since the redesign
+	// a click on the row itself opens the details column instead, so the expand is the row's chevron
+	// (`.row-toggle`): it toggles only the expansion and stops propagation, so the column stays shut.
+	// Settle after the preceding mutation/toastr first: the list re-reads after every save.
 	await waitForSpinnerGone();
 	await getPage().waitForLoadState('networkidle').catch(() => {});
 	await waitUntil(1500);
-	// IDEMPOTENT EXPAND: the header (click) TOGGLES both Nebular's accordion and the component's
-	// selectedGoal, and loadPage() after each mutation never resets selectedGoal (it keeps a stale ref
-	// with the SAME id) — so a single blind click may COLLAPSE an already-expanded item instead of
-	// opening it. Click the header, then verify the expanded body button is visible; only re-click if it
-	// isn't. Never rapid re-click (matches the row-selection playbook). When the body is open the
-	// objective is also selected, which is what the edit/delete steps need.
-	const page = getPage();
-	// Dispatch on the accordion-item-HEADER, not the item: both onClickObjective and Nebular's expand
-	// toggle are host (click) listeners on the header element, and a click dispatched on the parent item
-	// doesn't reach them. POLLUTION RESILIENCE: when a unique goal name is supplied, target the header of
-	// OUR objective (scoped by name) instead of nth(index) — the seed/serial run can carry other
-	// objectives, so nth(0) is not guaranteed to be ours.
-	const row = name
-		? page.locator(GoalsPage.objectiveHeaderByName(name)).first()
-		: page.locator(GoalsPage.verifyGoalCss).nth(index);
-	await row.waitFor({ state: 'attached', timeout: 24000 }).catch(() => {});
-	// The "expanded" signal must be OUR objective's add-key-result body button, not just any objective's.
-	const body = name
-		? page.locator(GoalsPage.addKeyResultButtonByName(name)).first()
-		: page.locator(GoalsPage.addKeyResultButtonCss).first();
+	// POLLUTION RESILIENCE: when a unique goal name is supplied, act on OUR objective's row (scoped by name)
+	// instead of nth(index) — the seed/serial run can carry other objectives, so nth(0) is not guaranteed
+	// to be ours.
+	const row = objectiveRow(index, name);
+	const goalId = await objectiveId(index, name);
+	// IDEMPOTENT EXPAND: the chevron TOGGLES, and an expansion survives every re-read (loadPage never clears
+	// expandedGoalIds, and adding a key result expands its objective by itself), so a blind click would
+	// COLLAPSE an objective that is already open. Click only while the row's aria-expanded is not "true",
+	// and take OUR objective's add row (stamped with its id) showing as the proof. Never rapid re-click.
+	const addRow = getPage().locator(GoalsPage.addRowByGoalId(goalId)).first();
 	for (let attempt = 0; attempt < 3; attempt++) {
-		if (await body.isVisible().catch(() => false)) {
+		if ((await row.getAttribute('aria-expanded').catch(() => null)) !== 'true') {
+			await row.locator(GoalsPage.rowToggleCss).dispatchEvent('click');
+		}
+		if (await addRow.waitFor({ state: 'visible', timeout: 6000 }).then(() => true).catch(() => false)) {
 			return;
 		}
-		await row.dispatchEvent('click');
-		await body.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {});
 	}
 };
 
 export const keyResultRowVisible = async (name?) => {
-	// Scope to OUR objective's key-result rows when a unique name is supplied (pollution resilience).
-	await verifyElementIsVisible(name ? GoalsPage.keyResultRowByName(name) : GoalsPage.keyResultRowCss);
+	// Scope to OUR objective's key-result rows when a unique name is supplied (pollution resilience). They
+	// are siblings of the objective row, so they are found by its id rather than under it.
+	await verifyElementIsVisible(await keyResultRowsSelector(name));
 };
 
 export const clickKeyResultRow = async (index, name?) => {
-	// Selecting a key result is what swaps the toolbar from the objective actions to the key-result
-	// actions (View / Edit / Weight%); the objective-header click alone never reveals those, so the
-	// deadline (step 3) and weight (step 4) flows must select the key-result row first. The row (click)
-	// also TOGGLES selectedKeyResult (with a stale same-id ref after loadPage), so do the same idempotent
-	// poll as clickTableRow: dispatch the click, then confirm the key-result-only Weight% button appeared
-	// (it never renders for an objective selection); only re-click if it didn't.
+	// OPENS the key result's details dialog, which the old flow reached by selecting the row and pressing
+	// the toolbar's View: a click on a key-result row now does it directly, and there is no selection or
+	// toolbar left to wait for. Settle first (the list re-reads after every save), then dispatch on OUR
+	// objective's index-th key-result row and prove the dialog opened. dispatchClickWhenSettled checks for
+	// the open dialog before every attempt, so a retry never stacks a second one.
 	await waitForSpinnerGone();
 	await getPage().waitForLoadState('networkidle').catch(() => {});
 	await waitUntil(1000);
-	const page = getPage();
-	// POLLUTION RESILIENCE: target the key-result row inside OUR objective's accordion body (scoped by
-	// the unique goal name) rather than a global nth(index) across every objective on the seed.
-	const row = name
-		? page.locator(GoalsPage.keyResultRowByName(name)).nth(index)
-		: page.locator(GoalsPage.keyResultRowCss).nth(index);
-	await row.waitFor({ state: 'attached', timeout: 24000 }).catch(() => {});
-	const keyResultToolbar = page.locator(GoalsPage.weightTypeButtonCss).first();
-	for (let attempt = 0; attempt < 3; attempt++) {
-		if (await keyResultToolbar.isVisible().catch(() => false)) {
-			return;
-		}
-		await row.dispatchEvent('click');
-		await keyResultToolbar.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {});
-	}
+	await dispatchClickWhenSettled(nth(await keyResultRowsSelector(name), index), GoalsPage.keyResultDetailsCardCss);
 };
 
 export const ensureObjectiveSelected = async (index, name?) => {
-	// The edit/delete steps need the OBJECTIVE actions template (Edit -> createObjective(selectedGoal),
-	// View -> openGoalDetails). After the weight/deadline flows a KEY RESULT is still selected, so the
-	// toolbar shows the key-result template (which also has an .action.primary Edit, but it edits the key
-	// result). Click the objective header to toggle selectedGoal until the objective is truly selected.
-	// Two robust signals (Playwright's isVisible is fooled by the toolbar's translateX/overflow hide):
-	//   1. the key-result-only Weight% button is ABSENT  -> not the key-result template; and
-	//   2. the objective Delete button's real `disabled` attr is gone -> selectedGoal.isSelected is true
-	//      (it is bound [disabled]="!selectedGoal.isSelected", so it stays disabled when nothing/only a
-	//      key result is selected). Idempotent, never rapid re-click.
+	// Nothing is "selected" on the redesigned page: Edit and Delete are OUR objective row's own actions (and
+	// the details column's), so there is no toolbar template left to switch to the objective's. What the
+	// edit / delete steps still need is a settled list with our row in it, as the list re-reads after the
+	// previous step's save, so this only waits for that.
 	await waitForSpinnerGone();
 	await getPage().waitForLoadState('networkidle').catch(() => {});
 	await waitUntil(1500);
-	const page = getPage();
-	// POLLUTION RESILIENCE: toggle OUR objective's header (scoped by unique name), not nth(index).
-	const header = name
-		? page.locator(GoalsPage.objectiveHeaderByName(name)).first()
-		: page.locator(GoalsPage.verifyGoalCss).nth(index);
-	await header.waitFor({ state: 'attached', timeout: 24000 }).catch(() => {});
-	const weightBtn = page.locator(GoalsPage.weightTypeButtonCss).first();
-	const objectiveDelete = page.locator(GoalsPage.objectiveDeleteButtonCss).first();
-	for (let attempt = 0; attempt < 4; attempt++) {
-		const weightVisible = await weightBtn.isVisible().catch(() => false);
-		const deleteDisabled = await objectiveDelete.getAttribute('disabled').catch(() => 'disabled');
-		// disabled attr present (any value incl. '') => not selected; null => selected.
-		if (!weightVisible && deleteDisabled === null) {
-			return;
-		}
-		await header.dispatchEvent('click');
-		await waitUntil(800);
-	}
+	await objectiveRow(index, name).waitFor({ state: 'visible', timeout: 24_000 });
 };
 
 export const keyResultInputVisible = async () => {
@@ -591,12 +616,22 @@ export const clickSaveDeadlineButton = async () => {
 		.catch(() => {});
 };
 
-export const weightTypeButtonVisible = async () => {
-	await verifyElementIsVisible(GoalsPage.weightTypeButtonCss);
+// Weight (%) is a key-result row's own action now, not a toolbar button that needed the key result
+// selected first. Scoped to OUR objective's key-result rows by its id (pollution resilience) and proven
+// by the weight dialog opening.
+export const weightTypeButtonVisible = async (name?) => {
+	await verifyElementIsVisible(
+		name ? GoalsPage.weightTypeButtonByGoalId(await objectiveId(0, name)) : GoalsPage.weightTypeButtonCss
+	);
 };
 
-export const clickWeightTypeButton = async (index) => {
-	await clickButtonByIndex(GoalsPage.weightTypeButtonCss, index);
+export const clickWeightTypeButton = async (index, name?) => {
+	const goalId = name ? await objectiveId(0, name) : null;
+	const rows = goalId ? GoalsPage.keyResultRowByGoalId(goalId) : GoalsPage.keyResultRowCss;
+	const button = goalId ? GoalsPage.weightTypeButtonByGoalId(goalId) : GoalsPage.weightTypeButtonCss;
+	await hoverRow(getPage().locator(rows).nth(index));
+	// One Weight action per key-result row, so the index-th action is the index-th row's.
+	await dispatchClickWhenSettled(nth(button, index), GoalsPage.keyResultParametersDialogCss);
 };
 
 export const weightParameterDropdownVisible = async () => {

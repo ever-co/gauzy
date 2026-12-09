@@ -17,6 +17,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -24,6 +25,8 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { TaxFeatures } from '../tax.features';
 import { TAX_PERMISSION_VALUES, taxPermission } from '../tax.permissions';
 import { IResolvedTaxRate, TaxCalculationResult, TaxWriteInput } from '../tax.types';
 import { TaxRatePart } from '../tax-rate-part/tax-rate-part.entity';
@@ -51,7 +54,8 @@ import { TaxRateService } from './tax-rate.service';
  * may not create.
  */
 @ApiTags('TaxRate')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(TaxFeatures.TAX)
 @Permissions(taxPermission(TAX_PERMISSION_VALUES.TAX_RATES_VIEW))
 @Controller('/tax-rates')
 export class TaxRateController extends CrudController<TaxRate> {

@@ -1,14 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
-import { ID } from '@gauzy/contracts';
 import {
-	ColumnIndex,
-	JsonColumn,
-	MultiORMColumn,
-	MultiORMEntity,
-	MultiORMOneToMany,
-	TenantOrganizationBaseEntity
-} from '@gauzy/core';
+	IsArray,
+	IsBoolean,
+	IsInt,
+	IsNotEmpty,
+	IsObject,
+	IsOptional,
+	IsString,
+	IsUUID,
+	MaxLength,
+	Min
+} from 'class-validator';
+import { ID } from '@gauzy/contracts';
+import { ColumnIndex, JsonColumn, MultiORMColumn, MultiORMEntity, MultiORMOneToMany } from '@gauzy/core';
+import { TaxPackBaseEntity } from '../tax-pack-base';
 import { TaxRegimeRate } from '../tax-regime-rate/tax-regime-rate.entity';
 import { MikroOrmTaxRegimeRepository } from './repository/mikro-orm-tax-regime.repository';
 
@@ -44,8 +49,13 @@ import { MikroOrmTaxRegimeRepository } from './repository/mikro-orm-tax-regime.r
 })
 /** The window scan, which is what makes a regime live or not. */
 @ColumnIndex('IDX_tax_regime_window', ['startsAt', 'endsAt'], { where: '"deletedAt" IS NULL' })
+/** One default regime per organization and direction among the regimes that are not soft-deleted. */
+@ColumnIndex('UQ_tax_regime_org_default_direction', ['organizationId', 'defaultForDirection'], {
+	unique: true,
+	where: '"defaultForDirection" IS NOT NULL AND "deletedAt" IS NULL'
+})
 @MultiORMEntity('tax_regime', { mikroOrmRepository: () => MikroOrmTaxRegimeRepository })
-export class TaxRegime extends TenantOrganizationBaseEntity {
+export class TaxRegime extends TaxPackBaseEntity {
 	/**
 	 * Human readable name, for example `Domestic standard rate`.
 	 */
@@ -160,6 +170,64 @@ export class TaxRegime extends TenantOrganizationBaseEntity {
 	@IsOptional()
 	@JsonColumn<Record<string, unknown>>({ nullable: true })
 	metadata?: Record<string, unknown>;
+
+	/**
+	 * What kind of rate set the regime is: `STANDARD` (the default), `BUYER_ACCOUNTED`, where the buyer accounts for
+	 * the tax and the legal mention is printed, or `DESTINATION`, taxed at the destination's rates.
+	 */
+	@ApiProperty({ type: () => String, default: 'STANDARD' })
+	@IsString()
+	@MaxLength(24)
+	@MultiORMColumn({ type: 'varchar', length: 24, default: 'STANDARD' })
+	kind: string;
+
+	/**
+	 * Which date makes the tax of a document taxed under the regime reportable: `DOCUMENT_DATE` (the default),
+	 * `DELIVERY_DATE`, or `PAYMENT_DATE`, in proportion as payments are allocated.
+	 */
+	@ApiProperty({ type: () => String, default: 'DOCUMENT_DATE' })
+	@IsString()
+	@MaxLength(16)
+	@MultiORMColumn({ type: 'varchar', length: 16, default: 'DOCUMENT_DATE' })
+	taxPointBasis: string;
+
+	/**
+	 * The legal mention printed on every document taxed under the regime, by language code.
+	 */
+	@ApiPropertyOptional({ type: () => Object })
+	@IsOptional()
+	@IsObject()
+	@JsonColumn<Record<string, string>>({ nullable: true, forceType: 'text' })
+	legalMention?: Record<string, string>;
+
+	/**
+	 * The direction, `SALE` or `PURCHASE`, the regime is the organization's default for; null for every other
+	 * regime.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MaxLength(8)
+	@MultiORMColumn({ type: 'varchar', length: 8, nullable: true })
+	defaultForDirection?: string;
+
+	/**
+	 * The sales channels the regime is limited to; null means every channel.
+	 */
+	@ApiPropertyOptional({ type: () => [String] })
+	@IsOptional()
+	@IsArray()
+	@IsUUID('all', { each: true })
+	@JsonColumn<ID[]>({ nullable: true, forceType: 'text' })
+	channelIds?: ID[];
+
+	/**
+	 * A disabled regime is no longer selected, and stays readable on the documents taxed under it.
+	 */
+	@ApiProperty({ type: () => Boolean, default: true })
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: true })
+	isEnabled: boolean;
 
 	/*
 	|--------------------------------------------------------------------------

@@ -1,0 +1,468 @@
+// The pages of the goal settings' records: the name and figures across the top, then two columns — what the record
+// holds in the wide one, its counts and dates in the narrow one. Same hairline, corner and type scale as the pipeline
+// page, so they sit together.
+$hairline: var(--gauzy-overlay-border-color, rgba(126, 126, 143, 0.18));
+
+:host {
+  display: block;
+
+  // Where the page is narrow (the chat open beside it), the actions go under the heading rather than out of the card.
+  ::ng-deep {
+    .record-page-header {
+      flex-wrap: wrap;
+    }
+
+    .record-page-heading {
+      flex: 1 1 8rem;
+    }
+
+    .record-page-actions {
+      flex: 0 1 auto;
+      margin-inline-start: auto;
+    }
+  }
+}
+
+// ── Header actions: quiet icons, then Edit, then the one filled button ───────
+.gt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.gt-step {
+  display: inline-flex;
+}
+
+// Two classes, to outweigh Nebular's own button sizes.
+.gt-action.gt-action-secondary,
+.gt-action.gt-action-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.625rem;
+  padding: 0 0.625rem;
+  margin-inline-start: 0.25rem;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  text-transform: none;
+  box-shadow: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+
+  nb-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    font-size: 0.875rem;
+    margin: 0;
+  }
+}
+
+.gt-action.gt-action-secondary {
+  background-color: transparent;
+  border: 1px solid $hairline;
+  color: var(--text-basic-color);
+
+  nb-icon {
+    color: var(--text-hint-color);
+  }
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--background-basic-color-2);
+    border-color: var(--border-basic-color-4);
+    color: var(--text-basic-color);
+  }
+}
+
+.gt-action.gt-action-primary {
+  border: 1px solid transparent;
+
+  nb-icon {
+    color: inherit;
+  }
+}
+
+// The layout follows the room the page has, not the window's: the chat or the sidebar beside it takes its share.
+.gt {
+  container: gs-record / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--text-basic-color);
+}
+
+.gt-name {
+  margin: 0;
+  min-width: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.gt-subtext {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 400;
+  line-height: 1rem;
+  color: var(--text-hint-color);
+}
+
+.gt-muted {
+  font-weight: 400;
+  color: var(--text-hint-color);
+}
+
+.gt-link {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+// ── Figures ──────────────────────────────────────────────────────────────────
+.gt-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid $hairline;
+  border-radius: 0.375rem;
+}
+
+.gt-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+
+  & + & {
+    border-inline-start: 1px solid $hairline;
+  }
+
+  dt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1rem;
+    color: var(--text-hint-color);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}
+
+// ── Columns ──────────────────────────────────────────────────────────────────
+.gt-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem 1.25rem;
+}
+
+.gt-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+// ── Panels ───────────────────────────────────────────────────────────────────
+.gt-panel {
+  border: 1px solid $hairline;
+  border-radius: 0.375rem;
+  min-width: 0;
+}
+
+.gt-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid $hairline;
+}
+
+.gt-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+
+  nb-icon {
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+    color: var(--text-hint-color);
+  }
+}
+
+.gt-panel-caption {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-hint-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.gt-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  color: var(--text-hint-color);
+
+  > nb-icon {
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+  }
+}
+
+.gt-empty-text {
+  flex: 1 1 auto;
+}
+
+// ── Tables ───────────────────────────────────────────────────────────────────
+.gt-table-scroll {
+  overflow-x: auto;
+}
+
+.gt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+
+  th,
+  td {
+    padding: 0.625rem 0.5rem;
+    text-align: start;
+    vertical-align: top;
+
+    &:first-child {
+      padding-inline-start: 1rem;
+    }
+
+    &:last-child {
+      padding-inline-end: 1rem;
+    }
+  }
+
+  th {
+    padding-block: 0.5rem;
+    border-bottom: 1px solid $hairline;
+    font-size: 0.6875rem;
+    font-weight: 400;
+    line-height: 1rem;
+    white-space: nowrap;
+    color: var(--text-hint-color);
+  }
+
+  tbody tr + tr td {
+    border-top: 1px solid $hairline;
+  }
+
+  td:not(.is-name) {
+    white-space: nowrap;
+  }
+
+  .is-name {
+    min-width: 12rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  th.is-number,
+  td.is-number {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .is-target {
+    font-weight: 600;
+  }
+}
+
+// The deadline follows two right-aligned columns: room between the target and it.
+.gt-table--key-results {
+  th:last-child,
+  td:last-child {
+    padding-inline-start: 1.5rem;
+  }
+}
+
+// ── Label / value lists ──────────────────────────────────────────────────────
+.gt-details {
+  margin: 0;
+  padding: 0.25rem 0;
+}
+
+// A value that does not fit beside its label goes under it.
+.gt-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 1rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+
+  dt {
+    flex: 0 0 7rem;
+    font-weight: 400;
+    color: var(--text-hint-color);
+  }
+
+  dd {
+    flex: 1 1 8rem;
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: break-word;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.gt-details--counts .gt-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  padding-block: 0.375rem;
+
+  dd {
+    font-weight: 600;
+  }
+}
+
+.gt-note {
+  margin: 0;
+  padding: 0.625rem 1rem;
+  border-top: 1px solid $hairline;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  color: var(--text-hint-color);
+}
+
+// ── Narrower pages ───────────────────────────────────────────────────────────
+// One column: the side panels go under the others, side by side where they fit.
+@container gs-record (max-width: 60rem) {
+  .gt-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gt-col + .gt-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    align-items: start;
+  }
+
+  // The tables keep every column in sight: their cells wrap rather than scroll.
+  .gt-table {
+    th,
+    td:not(.is-name) {
+      white-space: normal;
+    }
+
+    .is-name {
+      min-width: 9rem;
+    }
+  }
+
+  .gt-table--key-results th:last-child,
+  .gt-table--key-results td:last-child {
+    padding-inline-start: 0.75rem;
+  }
+}
+
+@container gs-record (max-width: 48rem) {
+  .gt-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  // Two rows of two: the second row gets its line on top, the right column on its left.
+  .gt-fact + .gt-fact {
+    border-inline-start: 0;
+  }
+
+  .gt-fact:nth-child(even) {
+    border-inline-start: 1px solid $hairline;
+  }
+
+  .gt-fact:nth-child(n + 3) {
+    border-top: 1px solid $hairline;
+  }
+}
+
+// Too narrow for columns: each row is a block, its name across the top and every value under its own label.
+@container gs-record (max-width: 38rem) {
+  .gt-table.gt-table {
+    &,
+    tbody {
+      display: block;
+    }
+
+    // Kept for screen readers.
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem 1rem;
+      padding: 0.75rem 1rem;
+    }
+
+    tr + tr {
+      border-top: 1px solid $hairline;
+    }
+
+    td:nth-child(n) {
+      display: block;
+      padding: 0;
+      border: 0;
+      text-align: start;
+      overflow-wrap: anywhere;
+    }
+
+    td.is-name {
+      grid-column: 1 / -1;
+      min-width: 0;
+    }
+
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.6875rem;
+      font-weight: 400;
+      line-height: 1rem;
+      color: var(--text-hint-color);
+    }
+  }
+}

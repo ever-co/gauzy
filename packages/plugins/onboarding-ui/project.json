@@ -5,7 +5,7 @@
 	"prefix": "lib",
 	"projectType": "library",
 	"tags": ["type:plugin"],
-	"implicitDependencies": ["contracts", "ui-config", "ui-core"],
+	"implicitDependencies": ["contracts", "ui-config", "ui-core", "plugin-ui"],
 	"targets": {
 		"build": {
 			"executor": "@nx/angular:ng-packagr-lite",

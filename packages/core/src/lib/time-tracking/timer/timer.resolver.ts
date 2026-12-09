@@ -4,7 +4,9 @@ import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
 	ID as Id,
 	ITimeLog,
+	ITimerDiscardInput,
 	ITimerStatus,
+	ITimerStartMoveInput,
 	ITimerStatusInput,
 	ITimerToggleInput,
 	PermissionsEnum
@@ -61,7 +63,7 @@ export interface ITimerWorkedStatus {
  * its own: every field below reaches the same `TimerService` method, dispatches the same command or
  * the same query, that the `/api/timesheet/timer` routes reach.
  *
- * **Two of the five fields are computed answers, and they are root fields of their own because there
+ * **Two of the six fields are computed answers, and they are root fields of their own because there
  * is no resource for them to hang off.** A timer's status is not a row: it has no identifier of its
  * own, nothing to withdraw and nothing to state, and what it answers is a computation over the time
  * logs of a period. So this surface declares no connection, no node query and no count — the
@@ -71,7 +73,7 @@ export interface ITimerWorkedStatus {
  * **The guard chain and the class permission are the controller's.** The class carries
  * `TenantPermissionGuard` and `PermissionGuard` with `TIME_TRACKER`, which is what
  * `TimerController` carries, and every field then states the permission its own route runs under: the
- * two status routes declare `ALL_ORG_VIEW` beside the class permission, and the three write routes
+ * two status routes declare `ALL_ORG_VIEW` beside the class permission, and the four write routes
  * declare none of their own and therefore run under the class one.
  *
  * **Neither read takes a `relations` argument, and that is a statement rather than an omission.** The
@@ -191,6 +193,10 @@ export class TimerResolver {
 	 * drifts. The answer is the service's own, unprojected: the route answers the log the write touched,
 	 * and so does this field.
 	 *
+	 * **A toggle that names a time log only ever stops that log.** With `timeLogId` in the input, the
+	 * service takes the toggle as a stop of that log: while nothing runs it is refused with 406 and starts
+	 * nothing, and while another log runs it is refused with 409 and that log goes on.
+	 *
 	 * **The answer is nullable, and the evidence for that is the stop side's own last statement.** A
 	 * toggle that stops the timer ends where the stop write ends — a `findOneBy` re-read of the row it
 	 * just wrote, which answers nothing at all when it cannot find it — and the route states the same
@@ -239,5 +245,34 @@ export class TimerResolver {
 	@Permissions(PermissionsEnum.TIME_TRACKER)
 	async stopTimer(@Args('input') input: ITimerToggleInput): Promise<ITimeLog | null> {
 		return await this.commandBus.execute(new StopTimerCommand(input));
+	}
+
+	/**
+	 * Moves the start of the caller's running timer, earlier or later, while it keeps running.
+	 *
+	 * The write calls the same service method the delivered `PUT /started-at` route calls, with the same body, and
+	 * answers what it answers: the running log, unprojected. Its refusals travel as the route raises them.
+	 *
+	 * **The answer is nullable for the reason the stop's is:** the write ends with the time log update, whose last
+	 * statement re-reads the row it wrote and answers nothing when the row is not there.
+	 */
+	@Mutation('moveTimerStart')
+	@Permissions(PermissionsEnum.TIME_TRACKER)
+	async moveTimerStart(@Args('input') input: ITimerStartMoveInput): Promise<ITimeLog | null> {
+		return await this.timerService.moveRunningTimerStart(input);
+	}
+
+	/**
+	 * Discards the running timer.
+	 *
+	 * The write is the same service method the delivered `POST /discard` route calls, with the same input,
+	 * under the class permission alone, as that route runs. The route answers 204 with no body, so this field
+	 * answers `true`: the write either removed the run or raised, and a refusal travels as the route raises it.
+	 */
+	@Mutation('discardTimer')
+	@Permissions(PermissionsEnum.TIME_TRACKER)
+	async discardTimer(@Args('input') input: ITimerDiscardInput): Promise<boolean> {
+		await this.timerService.discardTimer(input);
+		return true;
 	}
 }

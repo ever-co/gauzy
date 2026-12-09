@@ -24,7 +24,8 @@ import {
 	IKPI,
 	IGoalGeneralSetting,
 	KeyResultNumberUnitsEnum,
-	IOrganization
+	IOrganization,
+	IOrganizationProject
 } from '@gauzy/contracts';
 import { Store } from '@gauzy/ui-core/core';
 import { endOfTomorrow } from 'date-fns';
@@ -44,6 +45,13 @@ export class EditKeyResultsComponent implements OnInit, OnDestroy {
 	settings: IGoalGeneralSetting;
 	orgId: string;
 	orgName: string;
+	/** Set when opened from a project's page: the key result is saved on that project, shown and locked. */
+	project?: Pick<IOrganizationProject, 'id' | 'name'>;
+	/**
+	 * Set when the objective is saved only after this dialog answers: "Assign as objective" is not offered, since its
+	 * Save creates an objective at once, before the one this key result belongs to exists.
+	 */
+	hideAssignAsObjective = false;
 	numberUnitsEnum: string[] = Object.values(KeyResultNumberUnitsEnum);
 	helperText = '';
 	/**
@@ -115,6 +123,9 @@ export class EditKeyResultsComponent implements OnInit, OnDestroy {
 			});
 		} else {
 			await this.getKPI();
+		}
+		if (this.project) {
+			this.keyResultsForm.patchValue({ projectId: this.project.id });
 		}
 		const { id: organizationId, tenantId } = this.organization;
 		this.employeeService

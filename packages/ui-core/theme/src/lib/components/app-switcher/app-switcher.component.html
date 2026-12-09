@@ -1,0 +1,150 @@
+@if (isInteractive) {
+	<button
+		#trigger
+		#appsPopover="nbPopover"
+		type="button"
+		class="app-switcher-trigger"
+		[class.grid]="variant === 'grid'"
+		[class.open]="isPanelShown"
+		[nbPopover]="appsPanel"
+		nbPopoverTrigger="noop"
+		[nbPopoverPlacement]="placement"
+		[nbPopoverOffset]="6"
+		nbPopoverClass="gz-app-switcher-popover"
+		(nbPopoverShowStateChange)="onPanelShowStateChange($event.isShown)"
+		(click)="onTriggerClick()"
+		(pointerenter)="onPointerEnter($event)"
+		(pointerleave)="onPointerLeave($event)"
+		[attr.aria-expanded]="isPanelShown"
+		[attr.aria-controls]="isPanelShown ? panelId : null"
+		[attr.aria-label]="'HEADER.SWITCH_EVER_APP' | translate"
+	>
+		@if (variant === 'grid') {
+			<!-- Nine dots (lucide `grip`): the top bar's launcher button. -->
+			<svg
+				class="app-switcher-grid"
+				viewBox="0 0 24 24"
+				fill="currentColor"
+				stroke="none"
+				aria-hidden="true"
+				focusable="false"
+			>
+				<circle cx="5" cy="5" r="1.75" />
+				<circle cx="12" cy="5" r="1.75" />
+				<circle cx="19" cy="5" r="1.75" />
+				<circle cx="5" cy="12" r="1.75" />
+				<circle cx="12" cy="12" r="1.75" />
+				<circle cx="19" cy="12" r="1.75" />
+				<circle cx="5" cy="19" r="1.75" />
+				<circle cx="12" cy="19" r="1.75" />
+				<circle cx="19" cy="19" r="1.75" />
+			</svg>
+		} @else {
+			<ng-container [ngTemplateOutlet]="everMark"></ng-container>
+		}
+	</button>
+} @else {
+	<!-- The launcher sits in the top bar or the rail: the mark stays here, a plain mark. -->
+	<span class="app-switcher-mark-plain" aria-hidden="true">
+		<ng-container [ngTemplateOutlet]="everMark"></ng-container>
+	</span>
+}
+
+<ng-template #everMark>
+	<svg class="app-switcher-mark" viewBox="0 0 40 42" fill="none" aria-hidden="true" focusable="false">
+		<path fill-rule="evenodd" clip-rule="evenodd" [attr.d]="markPath" [attr.fill]="markGradientFill" />
+		<defs>
+			<linearGradient
+				[attr.id]="markGradientId"
+				x1="0.807"
+				y1="7.049"
+				x2="40.615"
+				y2="7.783"
+				gradientUnits="userSpaceOnUse"
+			>
+				<stop stop-color="#FF1CF7" />
+				<stop offset="1" stop-color="#00F0FF" />
+			</linearGradient>
+		</defs>
+	</svg>
+</ng-template>
+
+<ng-template #appsPanel>
+	<nav
+		class="app-switcher-panel"
+		[id]="panelId"
+		[attr.aria-labelledby]="panelId + '-title'"
+		(keydown)="onPanelKeydown($event)"
+		(pointerenter)="onPointerEnter($event)"
+		(pointerleave)="onPointerLeave($event)"
+	>
+		<div class="app-switcher-title" [id]="panelId + '-title'">{{ 'HEADER.EVER_APPS' | translate }}</div>
+		<ul class="app-switcher-list">
+			@for (app of apps; track app.id) {
+				<li>
+					@if (isCurrent(app)) {
+						<div class="app-row current" aria-current="page">
+							<img class="app-tile" [src]="app.logo" alt="" width="28" height="28" draggable="false" />
+							<span class="app-text">
+								<span class="app-title">
+									<span class="app-name">{{ app.name }}</span>
+									<span class="app-chip here">{{ 'APP_LAUNCHER.YOU_ARE_HERE' | translate }}</span>
+								</span>
+								<span class="app-line">{{ app.lineKey | translate }}</span>
+							</span>
+						</div>
+					} @else {
+						<!-- Same tab, as any link (no target): named by what it shows (name, line, "Soon" / "Beta"). -->
+						<a
+							class="app-row"
+							[href]="app.url"
+							[attr.aria-describedby]="panelId + '-footer'"
+							(click)="onAppPick($event, app)"
+						>
+							<img class="app-tile" [src]="app.logo" alt="" width="28" height="28" draggable="false" />
+							<span class="app-text">
+								<span class="app-title">
+									<span class="app-name">{{ app.name }}</span>
+									@if (statusKey(app); as key) {
+										<span class="app-chip">{{ key | translate }}</span>
+									}
+								</span>
+								<span class="app-line">{{ app.lineKey | translate }}</span>
+							</span>
+						</a>
+					}
+				</li>
+			}
+			@if (addUrl) {
+				<!-- Last, under a hairline: Ever Platform's page for adding one's own apps. -->
+				<li class="app-add-item">
+					<a
+						class="app-row add"
+						[href]="addUrl"
+						[attr.title]="'APP_LAUNCHER.ADD_HINT' | translate"
+						[attr.aria-label]="'APP_LAUNCHER.ADD_HINT' | translate"
+						(click)="onAddPick($event)"
+					>
+						<span class="app-tile add-tile" aria-hidden="true">
+							<!-- lucide `plus` -->
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.5"
+								stroke-linecap="round"
+								focusable="false"
+							>
+								<path d="M12 5v14M5 12h14" />
+							</svg>
+						</span>
+						<span class="app-text">
+							<span class="app-name">{{ 'APP_LAUNCHER.ADD' | translate }}</span>
+						</span>
+					</a>
+				</li>
+			}
+		</ul>
+		<p class="app-switcher-footer" [id]="panelId + '-footer'">{{ 'APP_LAUNCHER.FOOTER' | translate }}</p>
+	</nav>
+</ng-template>

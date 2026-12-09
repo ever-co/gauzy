@@ -21,7 +21,7 @@
 		@if (!state && hasChildren) {
 		<nb-accordion-item-header
 			role="button"
-			[attr.aria-label]="item?.title"
+			[attr.aria-label]="badge?.label || item?.title"
 			[attr.aria-controls]="isRailFlyoutShown ? railFlyoutId : null"
 			[nbPopover]="railFlyout"
 			nbPopoverTrigger="hover"
@@ -29,6 +29,7 @@
 			[nbPopoverOffset]="16"
 			nbPopoverClass="gz-rail-flyout"
 			[class.collapsed]="onCollapse"
+			[class.nav-flash]="flashing()"
 			(click)="redirectTo()"
 			(focus)="showRailFlyout()"
 			(blur)="closeRailFlyout()"
@@ -37,22 +38,31 @@
 			(keydown.escape)="closeRailFlyout()"
 		>
 			<i [class]="item?.icon"></i>
+			@if (badge) {
+			<span class="nav-badge-dot" aria-hidden="true"></span>
+			}
 		</nb-accordion-item-header>
 		} @if (!state && !hasChildren) {
 		<nb-accordion-item-header
-			[attr.aria-label]="item?.title"
+			[attr.aria-label]="badge?.label || item?.title"
 			[gaTooltip]="$safeNavigationMigration(item?.title)"
 			[icon]="$safeNavigationMigration(item?.icon)"
 			[class.collapsed]="onCollapse"
+			[class.nav-flash]="flashing()"
 			(click)="redirectTo()"
 		>
 			<i [class]="item?.icon"></i>
+			@if (badge) {
+			<span class="nav-badge-dot" aria-hidden="true"></span>
+			}
 		</nb-accordion-item-header>
 		} @if (state) {
 		<nb-accordion-item-header
+			[attr.aria-label]="badge?.label || null"
 			[nbTooltip]="$safeNavigationMigration(item?.title)"
 			nbTooltipPlacement="right"
 			[class.collapsed]="onCollapse"
+			[class.nav-flash]="flashing()"
 			(click)="redirectTo()"
 		>
 			<i [class]="item?.icon"></i>
@@ -61,6 +71,9 @@
 					{{ item?.title }}
 				</a>
 			</span>
+			@if (badge; as mark) {
+			<span class="nav-badge" [attr.aria-hidden]="mark.label ? 'true' : null">{{ mark.text }}</span>
+			}
 		</nb-accordion-item-header>
 		} @if (hasChildren) {
 		<nb-accordion-item-body [class.item-collapsed]="!state">
@@ -97,7 +110,6 @@
 				[parent]="item"
 				[collapse]="true"
 				[tooltipDisabled]="true"
-				[trackActiveRoute]="false"
 				[selected]="selected && isSelectedChild(subItem)"
 				(focusItemChange)="focusOn($event)"
 			></ga-children-menu-item>

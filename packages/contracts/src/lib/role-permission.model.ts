@@ -70,6 +70,8 @@ export enum PermissionsEnum {
 	ORG_EMPLOYEES_VIEW = 'ORG_EMPLOYEES_VIEW',
 	ORG_EMPLOYEES_EDIT = 'ORG_EMPLOYEES_EDIT',
 	ORG_EMPLOYEES_DELETE = 'ORG_EMPLOYEES_DELETE',
+	/** Change one's own rates on one's own employee record. Someone else's rates need ORG_EMPLOYEES_EDIT. */
+	CHANGE_OWN_RATES = 'CHANGE_OWN_RATES',
 	// Member View Permissions
 	ORG_MEMBERS_VIEW = 'ORG_MEMBERS_VIEW',
 	ORG_CANDIDATES_VIEW = 'ORG_CANDIDATES_VIEW',
@@ -136,7 +138,9 @@ export enum PermissionsEnum {
 	ORG_SPRINT_VIEW = 'ORG_SPRINT_VIEW',
 	ORG_SPRINT_EDIT = 'ORG_SPRINT_EDIT',
 	ORG_SPRINT_DELETE = 'ORG_SPRINT_DELETE',
+	ORG_CONTACT_ADD = 'ORG_CONTACT_ADD',
 	ORG_CONTACT_EDIT = 'ORG_CONTACT_EDIT',
+	ORG_CONTACT_DELETE = 'ORG_CONTACT_DELETE',
 	ORG_CONTACT_VIEW = 'ORG_CONTACT_VIEW',
 	ORG_PROJECT_ADD = 'ORG_PROJECT_ADD',
 	ORG_PROJECT_VIEW = 'ORG_PROJECT_VIEW',
@@ -267,6 +271,8 @@ export enum PermissionsEnum {
 	INBOX_MAILBOX_MANAGE = 'INBOX_MAILBOX_MANAGE',
 	/** Read the items of every shared mailbox of the organization (shared-mailbox administrators). */
 	INBOX_MAILBOX_READ_ALL = 'INBOX_MAILBOX_READ_ALL',
+	/** Open the real-time channel (`@gauzy/plugin-realtime`): the collaboration event stream, presence and typing. */
+	REALTIME_SUBSCRIBE = 'REALTIME_SUBSCRIBE',
 	/** Inbox Permissions End */
 	/** AI Chat Permissions Start */
 	AI_CHAT_ACCESS = 'AI_CHAT_ACCESS',
@@ -280,6 +286,14 @@ export enum PermissionsEnum {
 	DOCS_MANAGE = 'DOCS_MANAGE',
 	DOCS_REVIEW = 'DOCS_REVIEW',
 	DOCS_AI_IMPORT = 'DOCS_AI_IMPORT',
+	/** Chat (`@gauzy/plugin-chat`): read the conversations one is a member of. */
+	CHAT_VIEW = 'CHAT_VIEW',
+	/** Chat: post messages, create channels, start direct and group messages. */
+	CHAT_SEND = 'CHAT_SEND',
+	/** Chat: manage categories, any channel, and delete others' messages. */
+	CHAT_MANAGE = 'CHAT_MANAGE',
+	/** Task automations (`@gauzy/plugin-task-automations`): see, create, edit, test and delete the organization's automation rules. */
+	TASK_AUTOMATION_MANAGE = 'TASK_AUTOMATION_MANAGE',
 	/** Documents Permissions End */
 	/**
 	 * Plugin Permissions
@@ -393,6 +407,9 @@ export enum PermissionsEnum {
 	EVENT_OUTBOX_RETRY = 'EVENT_OUTBOX_RETRY',
 	IDEMPOTENCY_KEYS_VIEW = 'IDEMPOTENCY_KEYS_VIEW',
 	IDEMPOTENCY_KEYS_DELETE = 'IDEMPOTENCY_KEYS_DELETE',
+	OFFLINE_OPERATIONS_SYNC = 'OFFLINE_OPERATIONS_SYNC',
+	OFFLINE_EXCEPTIONS_VIEW = 'OFFLINE_EXCEPTIONS_VIEW',
+	OFFLINE_EXCEPTIONS_RESOLVE = 'OFFLINE_EXCEPTIONS_RESOLVE',
 	PROVIDERS_VIEW = 'PROVIDERS_VIEW',
 	UNITS_VIEW = 'UNITS_VIEW',
 	UNITS_EDIT = 'UNITS_EDIT',
@@ -610,7 +627,9 @@ export const PermissionGroups = {
 		PermissionsEnum.ORG_PROJECT_VIEW,
 		PermissionsEnum.ORG_PROJECT_EDIT,
 		PermissionsEnum.ORG_PROJECT_DELETE,
+		PermissionsEnum.ORG_CONTACT_ADD,
 		PermissionsEnum.ORG_CONTACT_EDIT,
+		PermissionsEnum.ORG_CONTACT_DELETE,
 		PermissionsEnum.ORG_CONTACT_VIEW,
 		/** Daily Plan Permissions Start */
 		PermissionsEnum.DAILY_PLAN_CREATE,
@@ -641,6 +660,7 @@ export const PermissionGroups = {
 		PermissionsEnum.ORG_TEAM_JOIN_REQUEST_EDIT,
 		/** Organization Team Permissions End */
 		PermissionsEnum.ORG_TASK_SETTING,
+		PermissionsEnum.TASK_AUTOMATION_MANAGE,
 		PermissionsEnum.ORG_CONTRACT_EDIT,
 		PermissionsEnum.EVENT_TYPES_VIEW,
 		PermissionsEnum.EVENT_TYPES_EDIT,
@@ -718,6 +738,9 @@ export const PermissionGroups = {
 		PermissionsEnum.OPERATIONS_VIEW,
 		PermissionsEnum.EVENT_OUTBOX_VIEW,
 		PermissionsEnum.IDEMPOTENCY_KEYS_VIEW,
+		PermissionsEnum.OFFLINE_OPERATIONS_SYNC,
+		PermissionsEnum.OFFLINE_EXCEPTIONS_VIEW,
+		PermissionsEnum.OFFLINE_EXCEPTIONS_RESOLVE,
 		PermissionsEnum.PROVIDERS_VIEW,
 		PermissionsEnum.UNITS_VIEW,
 		PermissionsEnum.PAYMENT_TERMS_VIEW,
@@ -879,6 +902,7 @@ export const PermissionGroups = {
 	//Readonly permissions, are only enabled for Super Admin/Admin role
 	ADMINISTRATION: [
 		PermissionsEnum.ORG_EMPLOYEES_EDIT,
+		PermissionsEnum.CHANGE_OWN_RATES,
 		PermissionsEnum.ORG_CANDIDATES_VIEW,
 		PermissionsEnum.ORG_CANDIDATES_EDIT,
 		PermissionsEnum.ORG_USERS_VIEW,

@@ -1,0 +1,428 @@
+<!-- A time frame's own page, laid out as the goal template's: the actions beside the back button, the name and key
+     figures across the top, then the progress, the objectives and the other time frames in the wide column, and the
+     counts and its record in the narrow one. -->
+<ngx-record-view-page
+	heading="GOALS_PAGE.SETTINGS.TIME_FRAME_PAGE_TITLE"
+	[backLink]="backLink"
+	[state]="state"
+	(retry)="load()"
+>
+	@if (record) {
+		<div recordPageActions class="gt-actions">
+			<!-- The time frames either side of this one, by start date. -->
+			<div class="gt-step">
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="basic"
+					type="button"
+					[disabled]="!previous"
+					[nbTooltip]="('BUTTONS.PREVIOUS' | translate) + ' (K)'"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="'BUTTONS.PREVIOUS' | translate"
+					(click)="open(previous)"
+				>
+					<nb-icon icon="arrow-ios-back-outline"></nb-icon>
+				</button>
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="basic"
+					type="button"
+					[disabled]="!next"
+					[nbTooltip]="('BUTTONS.NEXT' | translate) + ' (J)'"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="'BUTTONS.NEXT' | translate"
+					(click)="open(next)"
+				>
+					<nb-icon icon="arrow-ios-forward-outline"></nb-icon>
+				</button>
+			</div>
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				type="button"
+				[nbTooltip]="('BUTTONS.COPY_LINK' | translate) + ' (C)'"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="'BUTTONS.COPY_LINK' | translate"
+				(click)="copyLink()"
+			>
+				<nb-icon icon="link-2-outline"></nb-icon>
+			</button>
+			@if (canEdit) {
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="danger"
+					type="button"
+					[disabled]="busy"
+					[nbTooltip]="'BUTTONS.DELETE' | translate"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="'BUTTONS.DELETE' | translate"
+					(click)="delete()"
+				>
+					<nb-icon icon="trash-2-outline"></nb-icon>
+				</button>
+				<button
+					nbButton
+					size="small"
+					status="primary"
+					class="gt-action gt-action-primary"
+					type="button"
+					[disabled]="busy"
+					[nbTooltip]="('BUTTONS.EDIT' | translate) + ' (E)'"
+					nbTooltipPlacement="top"
+					(click)="edit()"
+				>
+					<nb-icon icon="edit-outline"></nb-icon>
+					<span>{{ 'BUTTONS.EDIT' | translate }}</span>
+				</button>
+			}
+		</div>
+	}
+
+	@if (record) {
+		<div class="gt">
+			<div class="tf-title-row">
+				<h5 class="gt-name">{{ record.name }}</h5>
+				<span class="tf-state" [class.is-active]="isActive">
+					<span class="tf-dot" aria-hidden="true"></span>
+					{{ (isActive ? 'PIPELINES_PAGE.ACTIVE' : 'PIPELINES_PAGE.INACTIVE') | translate }}
+				</span>
+			</div>
+
+			<!-- Key figures in one strip. -->
+			<dl class="gt-facts">
+				<div class="gt-fact">
+					<dt>{{ 'SM_TABLE.START_DATE' | translate }}</dt>
+					<dd>{{ record.startDate ? (record.startDate | dateFormat) : '—' }}</dd>
+				</div>
+				<div class="gt-fact">
+					<dt>{{ 'SM_TABLE.END_DATE' | translate }}</dt>
+					<dd>{{ record.endDate ? (record.endDate | dateFormat) : '—' }}</dd>
+				</div>
+				<div class="gt-fact">
+					<dt>{{ 'GOALS_PAGE.FORM.LABELS.DEADLINE' | translate }}</dt>
+					<dd [class.is-overdue]="due?.overdue">
+						{{ due ? (due.key | translate : { count: due.count }) : '—' }}
+					</dd>
+				</div>
+				<div class="gt-fact">
+					<dt>{{ 'GOALS_PAGE.FORM.LABELS.OBJECTIVE' | translate }}</dt>
+					<dd>{{ goalsFailed ? '—' : goals.length }}</dd>
+				</div>
+			</dl>
+
+			<!-- The objectives could not be read: say so, and offer to read them again. -->
+			@if (goalsFailed) {
+				<div class="tf-notice" role="alert">
+					<nb-icon icon="alert-triangle-outline" aria-hidden="true"></nb-icon>
+					<span class="tf-notice-text">{{ 'GOALS_PAGE.TIME_FRAME_VIEW.LOAD_FAILED' | translate }}</span>
+					<button
+						nbButton
+						size="small"
+						status="basic"
+						class="gt-action gt-action-secondary"
+						type="button"
+						[disabled]="reloading"
+						(click)="reload()"
+					>
+						{{ 'BUTTONS.RETRY' | translate }}
+					</button>
+				</div>
+			}
+
+			<div class="gt-columns">
+				<div class="gt-col">
+					<!-- How far along the objectives are, against how much of the time frame has passed. -->
+					<section class="gt-panel">
+						<header class="gt-panel-header">
+							<h6 class="gt-panel-title">
+								<nb-icon icon="trending-up-outline" aria-hidden="true"></nb-icon>
+								{{ 'GOALS_PAGE.PROGRESS' | translate }}
+							</h6>
+							@if (pace.lead !== null) {
+								<span class="gt-panel-caption">
+									{{ 'GOALS_PAGE.EXPECTED' | translate }}: {{ pace.expected }}% ·
+									@if (pace.lead < 0) {
+										{{ 'GOALS_PAGE.TIME_FRAME_VIEW.BEHIND' | translate : { count: -pace.lead } }}
+									} @else if (pace.lead > 0) {
+										{{ 'GOALS_PAGE.TIME_FRAME_VIEW.AHEAD' | translate : { count: pace.lead } }}
+									} @else {
+										{{ 'GOALS_PAGE.TIME_FRAME_VIEW.ON_PACE' | translate }}
+									}
+								</span>
+							}
+						</header>
+						<div class="tf-bars">
+							<div class="tf-bar">
+								<span class="tf-bar-label">{{ 'GOALS_PAGE.PROGRESS' | translate }}</span>
+								@if (pace.progress !== null) {
+									<span
+										class="tf-track"
+										role="progressbar"
+										aria-valuemin="0"
+										aria-valuemax="100"
+										[attr.aria-valuenow]="pace.progress"
+										[attr.aria-label]="'GOALS_PAGE.PROGRESS' | translate"
+										[nbTooltip]="('GOALS_PAGE.EXPECTED' | translate) + ': ' + pace.expected + '%'"
+										[nbTooltipDisabled]="pace.expected === null"
+									>
+										<span
+											[class]="'tf-fill is-' + progressStatus(pace.progress)"
+											[style.width.%]="pace.progress"
+										></span>
+										@if (pace.expected !== null) {
+											<span class="tf-mark" [style.inset-inline-start.%]="pace.expected"></span>
+										}
+									</span>
+									<span class="tf-bar-value">{{ pace.progress }}%</span>
+								} @else {
+									<span class="tf-track" aria-hidden="true"></span>
+									<span class="tf-bar-value gt-muted">—</span>
+								}
+							</div>
+							@if (pace.elapsed !== null) {
+								<div class="tf-bar">
+									<span class="tf-bar-label">{{ 'GOALS_PAGE.TIME_FRAME_VIEW.TIME_ELAPSED' | translate }}</span>
+									<span
+										class="tf-track"
+										role="progressbar"
+										aria-valuemin="0"
+										aria-valuemax="100"
+										[attr.aria-valuenow]="pace.elapsed"
+										[attr.aria-label]="'GOALS_PAGE.TIME_FRAME_VIEW.TIME_ELAPSED' | translate"
+									>
+										<span class="tf-fill" [style.width.%]="pace.elapsed"></span>
+									</span>
+									<span class="tf-bar-value">{{ pace.elapsed }}%</span>
+								</div>
+							}
+						</div>
+					</section>
+
+					@if (!goalsFailed) {
+						<section class="gt-panel">
+							<header class="gt-panel-header">
+								<h6 class="gt-panel-title">
+									<nb-icon icon="flag-outline" aria-hidden="true"></nb-icon>
+									{{ 'GOALS_PAGE.FORM.LABELS.OBJECTIVE' | translate }}
+								</h6>
+								<a class="tf-panel-link" [routerLink]="goalsLink">
+									{{ 'GOALS_PAGE.TIME_FRAME_VIEW.VIEW_OBJECTIVES' | translate }}
+									<nb-icon icon="arrow-forward-outline" aria-hidden="true"></nb-icon>
+								</a>
+							</header>
+							@if (goals.length) {
+								<div class="gt-table-scroll">
+									<table class="gt-table tf-goals">
+										<thead>
+											<tr>
+												<th scope="col">{{ 'SM_TABLE.NAME' | translate }}</th>
+												<th scope="col">{{ 'GOALS_PAGE.FORM.LABELS.OWNER' | translate }}</th>
+												<th scope="col" class="is-number">{{ 'GOALS_PAGE.CURRENT_TARGET' | translate }}</th>
+												<th scope="col">{{ 'GOALS_PAGE.FORM.LABELS.STATUS' | translate }}</th>
+												<th scope="col" class="is-progress">{{ 'GOALS_PAGE.PROGRESS' | translate }}</th>
+											</tr>
+										</thead>
+										@for (goal of goals; track goal.id) {
+											<tbody>
+												<tr>
+													<td class="is-name">
+														<span class="tf-goal">
+															@if (goal.keyResults.length) {
+																<button
+																	class="tf-toggle"
+																	type="button"
+																	[attr.aria-expanded]="!isFolded(goal.id)"
+																	[attr.aria-label]="('GOALS_PAGE.KEY_RESULTS' | translate) + ': ' + goal.name"
+																	(click)="toggle(goal.id)"
+																>
+																	<nb-icon
+																		[icon]="isFolded(goal.id) ? 'arrow-ios-forward-outline' : 'arrow-ios-downward-outline'"
+																	></nb-icon>
+																</button>
+															} @else {
+																<span class="tf-toggle" aria-hidden="true"></span>
+															}
+															<span>
+																{{ goal.name }}
+																<span class="gt-subtext">
+																	@if (goal.levelKey) {
+																		{{ goal.levelKey | translate }} ·
+																	}
+																	{{ 'GOALS_PAGE.KEY_RESULTS' | translate }}: {{ goal.done }} / {{ goal.keyResults.length }}
+																</span>
+															</span>
+														</span>
+													</td>
+													<td [attr.data-label]="'GOALS_PAGE.FORM.LABELS.OWNER' | translate">{{ goal.owner || '—' }}</td>
+													<td class="is-number" [attr.data-label]="'GOALS_PAGE.CURRENT_TARGET' | translate"><span class="gt-muted">—</span></td>
+													<td [attr.data-label]="'GOALS_PAGE.FORM.LABELS.STATUS' | translate"><ng-container *ngTemplateOutlet="status; context: { $implicit: goal.status }"></ng-container></td>
+													<td class="is-progress" [attr.data-label]="'GOALS_PAGE.PROGRESS' | translate">
+														<ga-goal-progress [value]="goal.progress" [expected]="goal.expected"></ga-goal-progress>
+													</td>
+												</tr>
+												@if (!isFolded(goal.id)) {
+													@for (keyResult of goal.keyResults; track keyResult.id) {
+														<tr class="is-key-result">
+															<td class="is-name">
+																{{ keyResult.name }}
+																@if (keyResult.typeKey) {
+																	<span class="gt-subtext">{{ keyResult.typeKey | translate }}</span>
+																}
+															</td>
+															<td [attr.data-label]="'GOALS_PAGE.FORM.LABELS.OWNER' | translate">{{ keyResult.owner || '—' }}</td>
+															<td class="is-number" [attr.data-label]="'GOALS_PAGE.CURRENT_TARGET' | translate">
+																@if (keyResult.target !== null) {
+																	{{ keyResult.current }} / {{ keyResult.target }}
+																} @else {
+																	<span class="gt-muted">—</span>
+																}
+															</td>
+															<td [attr.data-label]="'GOALS_PAGE.FORM.LABELS.STATUS' | translate">
+																<ng-container *ngTemplateOutlet="status; context: { $implicit: keyResult.status }"></ng-container>
+															</td>
+															<td class="is-progress" [attr.data-label]="'GOALS_PAGE.PROGRESS' | translate">
+																<ga-goal-progress
+																	[value]="keyResult.progress"
+																	[expected]="keyResult.expected"
+																></ga-goal-progress>
+															</td>
+														</tr>
+													}
+												}
+											</tbody>
+										}
+									</table>
+								</div>
+							} @else {
+								<div class="gt-empty">
+									<nb-icon icon="flag-outline" aria-hidden="true"></nb-icon>
+									<span class="gt-empty-text">{{ 'GOALS_PAGE.TIME_FRAME_VIEW.NO_OBJECTIVES' | translate }}</span>
+								</div>
+							}
+						</section>
+					}
+
+					@if (others.length) {
+						<section class="gt-panel">
+							<header class="gt-panel-header">
+								<h6 class="gt-panel-title">
+									<nb-icon icon="calendar-outline" aria-hidden="true"></nb-icon>
+									{{ 'GOALS_PAGE.TIME_FRAME_VIEW.OTHERS' | translate }}
+									@if (othersCount > others.length) {
+										<span class="gt-panel-caption">{{ others.length }} / {{ othersCount }}</span>
+									}
+								</h6>
+							</header>
+							<div class="gt-table-scroll">
+								<table class="gt-table">
+									<thead>
+										<tr>
+											<th scope="col">{{ 'SM_TABLE.NAME' | translate }}</th>
+											<th scope="col">{{ 'SM_TABLE.START_DATE' | translate }}</th>
+											<th scope="col">{{ 'SM_TABLE.END_DATE' | translate }}</th>
+											<th scope="col" class="is-number">{{ 'GOALS_PAGE.FORM.LABELS.OBJECTIVE' | translate }}</th>
+											<th scope="col" class="is-progress">{{ 'GOALS_PAGE.PROGRESS' | translate }}</th>
+										</tr>
+									</thead>
+									<tbody>
+										@for (item of others; track item.id) {
+											<tr>
+												<td class="is-name">
+													<a class="gt-link" [routerLink]="recordLink(item.id)">{{ item.name }}</a>
+												</td>
+												<td [attr.data-label]="'SM_TABLE.START_DATE' | translate">{{ item.startDate ? (item.startDate | dateFormat) : '—' }}</td>
+												<td [attr.data-label]="'SM_TABLE.END_DATE' | translate">{{ item.endDate ? (item.endDate | dateFormat) : '—' }}</td>
+												<td class="is-number" [attr.data-label]="'GOALS_PAGE.FORM.LABELS.OBJECTIVE' | translate">{{ item.goals ?? '—' }}</td>
+												<td class="is-progress" [attr.data-label]="'GOALS_PAGE.PROGRESS' | translate">
+													<ga-goal-progress [value]="item.progress" [expected]="item.expected"></ga-goal-progress>
+												</td>
+											</tr>
+										}
+									</tbody>
+								</table>
+							</div>
+						</section>
+					}
+				</div>
+
+				<!-- The counts behind the progress, and its record. -->
+				<div class="gt-col">
+					@if (goals.length) {
+						<section class="gt-panel">
+							<header class="gt-panel-header">
+								<h6 class="gt-panel-title">
+									<nb-icon icon="flag-outline" aria-hidden="true"></nb-icon>
+									{{ 'GOALS_PAGE.TIME_FRAME_VIEW.OBJECTIVES_BY_PROGRESS' | translate }}
+								</h6>
+							</header>
+							<dl class="gt-details gt-details--counts">
+								@for (state of goalStates; track state.labelKey) {
+									<div class="gt-detail">
+										<dt>{{ state.labelKey | translate }}</dt>
+										<dd>{{ state.count }}</dd>
+									</div>
+								}
+							</dl>
+						</section>
+					}
+
+					@if (keyResultCount) {
+						<section class="gt-panel">
+							<header class="gt-panel-header">
+								<h6 class="gt-panel-title">
+									<nb-icon icon="checkmark-circle-2-outline" aria-hidden="true"></nb-icon>
+									{{ 'GOALS_PAGE.TIME_FRAME_VIEW.KEY_RESULTS_BY_STATUS' | translate }}
+								</h6>
+							</header>
+							<dl class="gt-details gt-details--counts">
+								@for (item of statusCounts; track item.status) {
+									<div class="gt-detail">
+										<dt>
+											<ng-container *ngTemplateOutlet="status; context: { $implicit: item.status }"></ng-container>
+										</dt>
+										<dd>{{ item.count }}</dd>
+									</div>
+								}
+							</dl>
+						</section>
+					}
+
+					<section class="gt-panel">
+						<header class="gt-panel-header">
+							<h6 class="gt-panel-title">
+								<nb-icon icon="info-outline" aria-hidden="true"></nb-icon>
+								{{ 'PIPELINES_PAGE.DETAILS' | translate }}
+							</h6>
+						</header>
+						<dl class="gt-details">
+							<div class="gt-detail">
+								<dt>{{ 'SM_TABLE.CREATED_AT' | translate }}</dt>
+								<dd>{{ record.createdAt | dateTimeFormat }}</dd>
+							</div>
+							<div class="gt-detail">
+								<dt>{{ 'SM_TABLE.LAST_UPDATED' | translate }}</dt>
+								<dd>{{ record.updatedAt | dateTimeFormat }}</dd>
+							</div>
+						</dl>
+					</section>
+				</div>
+			</div>
+		</div>
+	}
+</ngx-record-view-page>
+
+<!-- A reported status: a dot and a word, as the goals list has it. -->
+<ng-template #status let-key>
+	<span class="tf-status" [attr.data-status]="key">
+		<span class="tf-dot" aria-hidden="true"></span>
+		<span class="tf-status-label">{{ 'KEY_RESULT_PAGE.UPDATE.STATUS.' + key | translate }}</span>
+	</span>
+</ng-template>

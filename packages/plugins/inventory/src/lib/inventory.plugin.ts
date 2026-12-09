@@ -18,6 +18,7 @@ import { StockCountLine } from './stock-count-line/stock-count-line.entity';
 import { CreateInventoryTables1791000000161 } from './database/migrations/1791000000161-CreateInventoryTables';
 import { BackfillStockRowScope1791000000405 } from './database/migrations/1791000000405-BackfillStockRowScope';
 import { AddWarehouseSellerColumn1791000000436 } from './database/migrations/1791000000436-AddWarehouseSellerColumn';
+import { EnableInventoryForActiveTenants1791000085100 } from './database/migrations/1791000085100-EnableInventoryForActiveTenants';
 import {
 	inventorySchemaExtensions,
 	StockMovementResolver,
@@ -68,7 +69,8 @@ const pluginMetadata = {
 	migrations: [
 		CreateInventoryTables1791000000161,
 		BackfillStockRowScope1791000000405,
-		AddWarehouseSellerColumn1791000000436
+		AddWarehouseSellerColumn1791000000436,
+		EnableInventoryForActiveTenants1791000085100
 	],
 	permissions: INVENTORY_PERMISSIONS,
 	features: INVENTORY_FEATURES,

@@ -13,8 +13,16 @@ export const ProposalsPage = {
 	proposalContentInputCss: '[formControlName="proposalContent"]',
 	addTagsDropdownCss: '#addTags',
 	tagsDropdownOption: 'div.ng-option',
-	saveProposalButtonCss: 'nb-card-footer > button[status="success"]',
+	// The register page keeps its footer Save; the redesigned edit page (#12199) has no footer and saves from
+	// its header (`.pe-actions`), so the selector names both. Only one of them exists on either page.
+	saveProposalButtonCss: 'nb-card-footer > button[status="success"], ngx-proposal-edit .pe-actions button.pe-action',
 	selectTableRowCss: 'table > tbody > tr.angular2-smart-row',
+	// "Job Title" column filter (custom InputFilterComponent -> setFilter({ field: 'jobPostContent' }),
+	// a server-side LIKE on the job post content). The default seed (job-proposal plugin,
+	// createDefaultProposals) adds 30 proposals per organization dated `startOf('day')` of the seed run —
+	// the same valueDate as the one this spec registers — and the list is sorted by valueDate only and
+	// paged by 10, so neither "our proposal is on page 1" nor "our proposal is row 0" holds without it.
+	jobTitleFilterInputCss: 'th.angular2-smart-th.jobTitle input',
 	// #9975 removed the toolbar's duplicate "Details" button: the View button — previously an
 	// `underConstruction` placeholder — took over `(click)="details(selectedItem)"` and is now the only
 	// way into the proposal details page. It is `class="action secondary"` and sits under
@@ -26,18 +34,22 @@ export const ProposalsPage = {
 	// change — unlike a `:has-text("View")` qualifier, which this suite's language-switching scenarios
 	// would invalidate.
 	detailsButtonCss: '.gauzy-button-container button.action.secondary',
-	// On the proposal DETAILS page the Edit button lives in nb-card-header (NOT .gauzy-button-container),
-	// so the old .gauzy-button-container-scoped selector never matched there.
-	editProposalButtonCss: 'button.action.primary:has-text("Edit")',
+	// On the proposal DETAILS page the Edit button is in the record page header actions (`.pd-actions`, #12199),
+	// identified by its icon so a language switch cannot break it.
+	editProposalButtonCss: 'ngx-proposal-details .pd-actions button.pd-action:has(nb-icon[icon="edit-outline"])',
 	markAsStatusButtonCss: '.gauzy-button-container button.action.warning',
 	deleteProposalButtonCss: '.gauzy-button-container button.action:has(nb-icon[icon="trash-2-outline"])',
 	confirmDeleteButtonCss: 'nb-card-footer > button[status="danger"]',
 	confirmStatusButtonCss: 'nb-card-footer > button[status="success"]',
-	cardBodyCss: 'nb-card-footer.text-left',
+	// A neutral spot to click so the tags dropdown closes: the register page's footer, or the edit page's
+	// title (the redesigned edit page has no footer).
+	cardBodyCss: 'nb-card-footer.text-left, ngx-proposal-edit h4.pe-title',
 	backButtonCss: 'div.main > button[status="primary"]',
 	toastrMessageCss: 'nb-toast.ng-trigger',
 	verifyProposalCss: 'angular2-smart-table',
-	acceptedProposalCss: 'div.badge-success',
+	// Status cell of a grid row (ga-status-badge renders `<div class="badge badge-success">` for
+	// ACCEPTED). Scoped to the data rows so only the (filtered) proposal's own badge can satisfy it.
+	acceptedProposalCss: 'table > tbody > tr.angular2-smart-row div.badge-success',
 	manageTemplatesBtnCss: 'button.action[status="info"]:has-text("Templates")',
 	addProposalTemplateBtnCss: '.gauzy-button-container button[status="success"]',
 	editProposalTemplateBtnCss: '.gauzy-button-container button.action.primary:has-text("Edit")',

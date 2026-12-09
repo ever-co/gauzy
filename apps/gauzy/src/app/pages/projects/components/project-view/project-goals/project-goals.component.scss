@@ -1,0 +1,336 @@
+// The rows as the Goals page's list draws them (goals.component.scss), value for value: a quiet 0.6875rem header,
+// 0.75rem cells on hairline rows, key results indented under their objective, status as a dot and a word, and each
+// row's actions shown on hover; the open objective's details in a column beside them. The panel around the rows is
+// the project page's.
+$hairline: var(--gauzy-border-default-color, rgba(126, 126, 143, 0.18));
+$divider: 1px solid $hairline;
+$muted: var(--gauzy-text-color-2, var(--text-hint-color, rgba(126, 126, 143, 1)));
+$text: var(--gauzy-text-color-1, var(--text-basic-color, inherit));
+$hover: var(--gauzy-hover-tint, rgba(126, 126, 143, 0.12));
+$surface: var(--gauzy-card-1, var(--card-background-color));
+$radius: var(--gauzy-radius-sm, 0.375rem);
+$row-padding-x: 0.75rem;
+// Key results sit this far in from their objective's name.
+$indent: 1.25rem;
+
+.project-view-panel .panel-header {
+  min-height: 3.5rem;
+}
+
+.goals-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+// ─── The list, and the open objective's details beside it ─────────────────────
+.goals-workspace {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  min-width: 0;
+
+  > .panel {
+    flex: 1 1 auto;
+  }
+}
+
+.goals-detail {
+  flex: 0 0 var(--goals-detail-width, 26rem);
+  align-self: flex-start;
+  min-width: 0;
+  max-height: calc(100vh - 12rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: $divider;
+  border-radius: var(--border-radius);
+  background: $surface;
+
+  // Takes focus when it opens over the list: a keyboard user sees an inset ring, a click shows none.
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: -2px;
+  }
+
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+}
+
+@media (min-width: 1800px) {
+  .goals-workspace {
+    --goals-detail-width: 30rem;
+  }
+}
+
+// Too narrow for both side by side: the details lie over the list's end.
+@media (max-width: 1200px) {
+  // Room for the details over a short list.
+  .goals-workspace:has(> .goals-detail) {
+    min-height: 32rem;
+  }
+
+  .goals-detail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inset-inline-end: 0;
+    z-index: 10;
+    width: min(26rem, 100%);
+    max-height: none;
+    box-shadow: var(--shadow, 0 0.5rem 1rem rgba(0, 0, 0, 0.15));
+  }
+}
+
+// ─── The list ───────────────────────────────────────────────────────────────
+// The container the column queries measure.
+.goals-rows {
+  // toggle | name | status | owner | session | progress | actions
+  --goals-columns: 1.5rem minmax(10rem, 1.6fr) 8rem minmax(8rem, 1fr) 6.5rem minmax(8rem, 1fr) 3.25rem;
+
+  container-type: inline-size;
+}
+
+.goals-row {
+  display: grid;
+  grid-template-columns: var(--goals-columns);
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 2.5rem;
+  padding-inline: 0.5rem $row-padding-x;
+  border-bottom: $divider;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: $text;
+
+  > [role='cell'],
+  > [role='columnheader'] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // The panel draws the last edge.
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.goals-head {
+  min-height: 2.25rem;
+  background: $surface;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: $muted;
+}
+
+.goal-row,
+.key-result-row {
+  cursor: pointer;
+
+  &:hover {
+    background: $hover;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: -2px;
+  }
+}
+
+.goal-row {
+  .name-text {
+    font-weight: 500;
+  }
+
+  // The objective whose details are open beside the list.
+  &.active {
+    background: var(--color-primary-transparent-100, $hover);
+  }
+}
+
+.key-result-row .col-name {
+  padding-inline-start: $indent;
+}
+
+.name-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.col-session {
+  color: $muted;
+}
+
+// Due, and not complete.
+.col-session.overdue {
+  color: var(--color-danger-default);
+}
+
+// The chevron that shows or hides an objective's key results.
+.row-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: $radius;
+  background: transparent;
+  color: $muted;
+  cursor: pointer;
+
+  nb-icon {
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+  }
+
+  &:hover {
+    background: $hover;
+    color: $text;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: -2px;
+  }
+}
+
+// ─── Status: a dot and a word, no tinted chip ───────────────────────────────
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.status-dot {
+  flex: 0 0 auto;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: $muted;
+}
+
+.status[data-status='ON_TRACK'] .status-dot {
+  background: var(--color-success-default);
+}
+
+.status[data-status='NEEDS_ATTENTION'] .status-dot {
+  background: var(--color-warning-default);
+}
+
+.status[data-status='OFF_TRACK'] .status-dot {
+  background: var(--color-danger-default);
+}
+
+.status[data-status='NONE'] .status-label {
+  color: $muted;
+}
+
+// The statuses are stored lower-case ("on track"); shown in sentence case.
+.status-label {
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+// ─── Row actions: shown on hover and on focus ───────────────────────────────
+.col-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.125rem;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.goals-row:hover .col-actions,
+.goals-row:focus-within .col-actions {
+  opacity: 1;
+}
+
+// No hover on a touch screen: the actions stay in view.
+@media (hover: none) {
+  .col-actions {
+    opacity: 1;
+  }
+}
+
+.row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  padding: 0;
+  color: $muted;
+
+  nb-icon {
+    margin: 0;
+    width: 0.875rem;
+    height: 0.875rem;
+    font-size: 0.875rem;
+  }
+}
+
+// A progress not written: the bar keeps its room, the retry sits after it.
+.col-progress.progress-pending {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  ga-goal-progress {
+    flex: 1 1 auto;
+  }
+
+  .progress-retry {
+    flex: 0 0 auto;
+  }
+}
+
+// ─── Columns that give way as the list narrows, as on the Goals page ────────
+@container (max-width: 53rem) {
+  .goals-row {
+    --goals-columns: 1.5rem minmax(8rem, 1fr) 8rem 8rem 3.25rem;
+  }
+
+  .goals-row .col-owner,
+  .goals-row .col-session {
+    display: none;
+  }
+}
+
+@container (max-width: 35rem) {
+  .goals-row {
+    --goals-columns: 1.5rem minmax(0, 1fr) 7rem 3.25rem;
+  }
+
+  .goals-row .col-status {
+    display: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .panel-header {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .col-actions {
+    transition: none;
+  }
+}

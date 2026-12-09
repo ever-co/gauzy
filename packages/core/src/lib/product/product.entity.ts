@@ -4,13 +4,15 @@ import {
 	JoinTable
 } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsInt, IsString, IsOptional, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNumber, IsString, IsOptional, IsUUID, MaxLength, Min } from 'class-validator';
 import {
+	ID,
 	IInvoiceItem,
 	IImageAsset,
 	IProductTranslatable,
 	ITag,
-	IWarehouse
+	IWarehouse,
+	ProductVariantBasis
 } from '@gauzy/contracts';
 import {
 	ImageAsset,
@@ -34,6 +36,7 @@ import {
 	MultiORMOneToMany
 } from './../core/decorators/entity';
 import { ProductStatus } from '../core/enums/kernel-extension.enums';
+import { ColumnNumericTransformerPipe } from '../shared/pipes';
 import { MikroOrmProductRepository } from './repository/mikro-orm-product.repository';
 
 /**
@@ -51,6 +54,8 @@ import { MikroOrmProductRepository } from './repository/mikro-orm-product.reposi
 	where: '"deletedAt" IS NULL'
 })
 @ColumnIndex('IDX_product_org_external', ['organizationId', 'externalId'], { where: '"externalId" IS NOT NULL' })
+@ColumnIndex('IDX_product_org_normalized_name', ['organizationId', 'normalizedName'], { where: '"deletedAt" IS NULL' })
+@ColumnIndex('IDX_product_org_brand', ['organizationId', 'brandId'])
 @MultiORMEntity('product', { mikroOrmRepository: () => MikroOrmProductRepository })
 export class Product extends TranslatableBase implements IProductTranslatable {
 
@@ -137,6 +142,177 @@ export class Product extends TranslatableBase implements IProductTranslatable {
 	@IsOptional()
 	@JsonColumn<Record<string, unknown>>({ nullable: true })
 	metadata?: Record<string, unknown>;
+
+	/**
+	 * The brand of the catalog plugin, whose set adds the constraint.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	brandId?: ID;
+
+	/**
+	 * From this instant the item is left out of the item search and code lookup of new documents.
+	 */
+	@ApiPropertyOptional({ type: () => Date })
+	@IsOptional()
+	@MultiORMColumn({ nullable: true })
+	endOfLifeAt?: Date;
+
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	@MultiORMColumn({ type: 'int', nullable: true })
+	warrantyDays?: number;
+
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	@MultiORMColumn({ type: 'int', nullable: true })
+	shelfLifeDays?: number;
+
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsNumber()
+	@Min(0)
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 6,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	minOrderQuantity?: number;
+
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsNumber()
+	@Min(0)
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 6,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	orderMultiple?: number;
+
+	/**
+	 * The item's own purchase lead time, read after the supplier term's and the supplier's.
+	 */
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	@MultiORMColumn({ type: 'int', nullable: true })
+	leadTimeDays?: number;
+
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	@MultiORMColumn({ type: 'int', nullable: true })
+	leadTimeBufferDays?: number;
+
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsNumber()
+	@Min(0)
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 9,
+		scale: 6,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	maxDiscountPercent?: number;
+
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsNumber()
+	@Min(0)
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 9,
+		scale: 6,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	overDeliveryAllowancePercent?: number;
+
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsNumber()
+	@Min(0)
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 9,
+		scale: 6,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	overBillingAllowancePercent?: number;
+
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	@MultiORMColumn({ type: 'int', nullable: true })
+	deferredRevenueMonths?: number;
+
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	@MultiORMColumn({ type: 'int', nullable: true })
+	deferredExpenseMonths?: number;
+
+	/**
+	 * The withholding category of the tax engine, whose set adds the constraint, as it does for the variant's
+	 * `taxCategoryId`.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	withholdingCategoryId?: ID;
+
+	@ApiPropertyOptional({ type: () => String, enum: ProductVariantBasis })
+	@IsOptional()
+	@IsEnum(ProductVariantBasis)
+	@MultiORMColumn({ type: 'simple-enum', enum: ProductVariantBasis, nullable: true })
+	variantBasis?: ProductVariantBasis;
+
+	/**
+	 * Marks a template, whose variants are what documents and stock use. False on every item that predates it.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	hasVariants?: boolean;
+
+	/**
+	 * The name folded for search and duplicate detection, written by the catalogue.
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 255 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true })
+	normalizedName?: string;
+
+	/**
+	 * The description as plain text, for search and receipts.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MultiORMColumn({ type: 'text', nullable: true })
+	plainSummary?: string;
 
 	/*
 	|--------------------------------------------------------------------------

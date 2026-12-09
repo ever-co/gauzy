@@ -3,6 +3,7 @@ export * from './actor-type-transform';
 export * from './api-query.pipe';
 export * from './billing-rate.transform';
 export * from './bulk-body-load-transform.pipe';
+export * from './column-decimal-string-transformer.pipe';
 export * from './column-numeric-transformer.pipe';
 export * from './employee-setting-type-transformer.pipe';
 export * from './http-method-transformer.pipe';

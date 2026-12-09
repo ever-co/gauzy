@@ -10,11 +10,11 @@
 	"license": "AGPL-3.0",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy",
+		"url": "https://github.com/ever-co/gauzy",
 		"directory": "packages/plugins/cart"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"homepage": "https://ever.co",
 	"private": true,
@@ -41,6 +41,7 @@
 		"@gauzy/plugin-pricing": "^0.1.0",
 		"@gauzy/scheduler": "^0.1.0",
 		"@gauzy/utils": "^0.1.0",
+		"@mikro-orm/core": "^6.6.17",
 		"@mikro-orm/nestjs": "^6.1.2",
 		"@nestjs/graphql": "^14.0.3",
 		"@nestjs/mapped-types": "^12.0.0",

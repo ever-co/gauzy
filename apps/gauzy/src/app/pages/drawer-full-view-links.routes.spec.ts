@@ -22,6 +22,14 @@ import { NotFoundComponent, RecordViewRoutePageComponent } from '@gauzy/ui-core/
 // Not part of the plugins' public barrels: each plugin registers its routes itself at bootstrap.
 import { JOBS_PAGE_ROUTE } from '../../../../../packages/plugins/jobs-ui/src/lib/job.routes';
 import { JOB_PROPOSAL_TEMPLATE_PAGE_ROUTE } from '../../../../../packages/plugins/job-proposal-ui/src/lib/proposal-template/job-proposal-template.routes';
+import { ExpenseViewPageComponent } from './expenses/expense-view/expense-view-page.component';
+import { RecurringExpenseViewPageComponent } from './expense-recurring/recurring-expense-view/recurring-expense-view-page.component';
+import { IncomeViewPageComponent } from './income/income-view/income-view-page.component';
+import { GoalTemplateViewPageComponent } from './goal-settings/goal-template-view/goal-template-view-page.component';
+import { KpiTemplateViewPageComponent } from './goal-settings/kpi-template-view/kpi-template-view-page.component';
+import { KpiViewPageComponent } from './goal-settings/kpi-view/kpi-view-page.component';
+import { TimeFrameViewPageComponent } from './goal-settings/time-frame-view/time-frame-view-page.component';
+import { VendorViewPageComponent } from './vendors/vendor-view/vendor-view-page.component';
 import { getPagesRoutes } from './pages.routes';
 import { resolvePagesLink } from './testing/route-matcher';
 
@@ -35,14 +43,18 @@ const ID = 'aaaaaaaa-1111-4111-8111-111111111111';
 const DRAWER_LINKS: Array<[string, string, boolean]> = [
 	// [drawer, the link it builds, whether the destination is a generic record page]
 	['tasks', `/pages/tasks/view/${ID}`, false],
-	['expenses', `/pages/accounting/expenses/view/${ID}`, true],
-	['income', `/pages/accounting/income/view/${ID}`, true],
+	// Pages of their own, with charts: checked below.
+	['expenses', `/pages/accounting/expenses/view/${ID}`, false],
+	['income', `/pages/accounting/income/view/${ID}`, false],
 	['approval requests', `/pages/employees/approvals/view/${ID}`, true],
-	['organization recurring expenses', `/pages/accounting/expense-recurring/view/${ID}`, true],
+	['organization recurring expenses', `/pages/accounting/expense-recurring/view/${ID}`, false],
 	['employee recurring expenses', `/pages/employees/recurring-expenses/view/${ID}`, true],
-	['goal KPIs', `/pages/goals/settings/kpi/${ID}`, true],
-	['goal time frames', `/pages/goals/settings/time-frame/${ID}`, true],
+	['goal KPIs', `/pages/goals/settings/kpi/${ID}`, false],
+	['goal time frames', `/pages/goals/settings/time-frame/${ID}`, false],
+	['goal templates', `/pages/goals/settings/template/${ID}`, false],
+	['goal KPI templates', `/pages/goals/settings/kpi-template/${ID}`, false],
 	['inventory merchants', `/pages/organization/inventory/merchants/view/${ID}`, true],
+	['vendors', `/pages/organization/vendors/view/${ID}`, false],
 	['proposal templates', `/pages/jobs/proposal-template/view/${ID}`, true],
 	['users', `/pages/users/edit/${ID}`, false],
 	['organizations', `/pages/organizations/edit/${ID}`, false],
@@ -68,6 +80,94 @@ describe('drawer "expand to full width" links resolve to real pages', () => {
 					expect.objectContaining({ heading: expect.any(String), load: expect.any(Function) })
 				);
 			}
+		},
+		120_000
+	);
+
+	it(
+		'expenses open their own page, not the generic record page',
+		async () => {
+			const chain = await resolvePagesLink(routes, `/pages/accounting/expenses/view/${ID}`, registry);
+			const page = chain[chain.length - 1];
+			expect(page.component).toBe(ExpenseViewPageComponent);
+			expect(page.data?.['recordView']).toBeUndefined();
+		},
+		120_000
+	);
+
+	it(
+		'organization recurring expenses open their own page, not the generic record page',
+		async () => {
+			const chain = await resolvePagesLink(routes, `/pages/accounting/expense-recurring/view/${ID}`, registry);
+			const page = chain[chain.length - 1];
+			expect(page.component).toBe(RecurringExpenseViewPageComponent);
+			expect(page.data?.['recordView']).toBeUndefined();
+		},
+		120_000
+	);
+
+	it(
+		'vendors open their own page, not the generic record page',
+		async () => {
+			const chain = await resolvePagesLink(routes, `/pages/organization/vendors/view/${ID}`, registry);
+			const page = chain[chain.length - 1];
+			expect(page.component).toBe(VendorViewPageComponent);
+			expect(page.data?.['recordView']).toBeUndefined();
+		},
+		120_000
+	);
+
+	it(
+		'income opens its own page, not the generic record page',
+		async () => {
+			const chain = await resolvePagesLink(routes, `/pages/accounting/income/view/${ID}`, registry);
+			const page = chain[chain.length - 1];
+			expect(page.component).toBe(IncomeViewPageComponent);
+			expect(page.data?.['recordView']).toBeUndefined();
+		},
+		120_000
+	);
+
+	it(
+		'goal templates open their own page, not the generic record page',
+		async () => {
+			const chain = await resolvePagesLink(routes, `/pages/goals/settings/template/${ID}`, registry);
+			const page = chain[chain.length - 1];
+			expect(page.component).toBe(GoalTemplateViewPageComponent);
+			expect(page.data?.['recordView']).toBeUndefined();
+		},
+		120_000
+	);
+
+	it(
+		'goal time frames open their own page, not the generic record page',
+		async () => {
+			const chain = await resolvePagesLink(routes, `/pages/goals/settings/time-frame/${ID}`, registry);
+			const page = chain[chain.length - 1];
+			expect(page.component).toBe(TimeFrameViewPageComponent);
+			expect(page.data?.['recordView']).toBeUndefined();
+		},
+		120_000
+	);
+
+	it(
+		'goal KPIs open their own page, not the generic record page',
+		async () => {
+			const chain = await resolvePagesLink(routes, `/pages/goals/settings/kpi/${ID}`, registry);
+			const page = chain[chain.length - 1];
+			expect(page.component).toBe(KpiViewPageComponent);
+			expect(page.data?.['recordView']).toBeUndefined();
+		},
+		120_000
+	);
+
+	it(
+		'goal KPI templates open their own page, not the generic record page',
+		async () => {
+			const chain = await resolvePagesLink(routes, `/pages/goals/settings/kpi-template/${ID}`, registry);
+			const page = chain[chain.length - 1];
+			expect(page.component).toBe(KpiTemplateViewPageComponent);
+			expect(page.data?.['recordView']).toBeUndefined();
 		},
 		120_000
 	);

@@ -6,7 +6,8 @@ import {
 	HttpStatus,
 	Injectable,
 	Logger,
-	NotFoundException
+	NotFoundException,
+	Optional
 } from '@nestjs/common';
 import { CommandBus, EventBus as CqrsEventBus } from '@nestjs/cqrs';
 import { Brackets, FindOneOptions, In, SelectQueryBuilder, WhereExpressionBuilder } from 'typeorm';
@@ -16,6 +17,7 @@ import {
 	DocumentKnowledgeStatusEnum,
 	DocumentReviewStatusEnum,
 	DocumentSourceEnum,
+	DocumentSpaceKindEnum,
 	DocumentStatusEnum,
 	DocumentVisibilityEnum,
 	EntitySubscriptionTypeEnum,
@@ -28,6 +30,8 @@ import {
 	EventBus,
 	FavoriteService,
 	MentionService,
+	OrganizationTeam,
+	OrganizationTeamEmployee,
 	RequestContext,
 	TenantAwareCrudService,
 	parseFindOptionsRelations,
@@ -38,6 +42,7 @@ import { CreateDocumentLinkCommand } from '../commands/create-document-link.comm
 import { DeleteDocumentLinkCommand } from '../commands/delete-document-link.command';
 import { getDocsConfig } from '../docs.config';
 import {
+	DOCS_COLLAB_DISABLED,
 	DOCS_CONTENT_BINARY_TOO_LARGE,
 	DOCS_CONTENT_CONFLICT,
 	DOCS_CONTENT_JSON_REQUIRED,
@@ -47,6 +52,9 @@ import {
 	DOCS_ORGANIZATION_REQUIRED,
 	DOCS_PARENT_NOT_CONTAINER,
 	DOCS_SOURCE_RESERVED,
+	DOCS_TEAM_NOT_IN_ORGANIZATION,
+	DOCS_TEAM_NOT_MEMBER,
+	DOCS_TEAM_REQUIRED,
 	DOCS_WRITE_FORBIDDEN
 } from '../docs.constants';
 import {
@@ -65,6 +73,8 @@ import { DocumentEvent, IDocumentEventContext } from '../events/document.event';
 import { MikroOrmDocumentRepository } from '../repositories/mikro-orm-document.repository';
 import { TypeOrmDocumentRepository } from '../repositories/type-orm-document.repository';
 import { TypeOrmDocumentLinkRepository } from '../repositories/type-orm-document-link.repository';
+// Deep import: the pure Yjs helpers of the live sessions, not the live module (which imports this one).
+import { isLiveStateFor } from '../live/document-live.yjs';
 import {
 	collectDocumentMentionIds,
 	generateDocumentHtml,
@@ -73,6 +83,9 @@ import {
 } from '../validation';
 import { assertContentSearchQueryLength } from './content-search.guard';
 import { DocumentAccessService } from './document-access.service';
+import { DocumentLiveBridge } from './document-live.bridge';
+import { collectEmployeeMentionIds } from './document-markdown';
+import { DOCS_SEARCH_SNIPPET_MAX_ITEMS, searchSnippetOf } from './document-search-snippet';
 import { DocumentSettingsService } from './document-settings.service';
 import { DocumentVersionService } from './document-version.service';
 
@@ -116,6 +129,8 @@ export const DOCUMENT_LIST_COLUMNS = [
 	'reviewedById',
 	'reviewedAt',
 	'visibility',
+	'organizationTeamId',
+	'contentRevision',
 	'externalSource',
 	'externalId'
 ];
@@ -127,6 +142,42 @@ export const DOCUMENT_LIST_COLUMNS = [
  *
  * @param loaded The `updatedAt` the save replaces.
  */
+/** The revision the next content write carries: one past the document's (a row born before revisions counts as 1). */
+export function nextContentRevision(document: Pick<Document, 'contentRevision'>): number {
+	const current = Number(document.contentRevision);
+	return (Number.isFinite(current) && current >= 1 ? current : 1) + 1;
+}
+
+/**
+ * Moves the document's revision from the one loaded to the next in one conditional `UPDATE`, and answers the next.
+ * Nothing moved means another content write landed since the load: 409 `DOCS_CONTENT_CONFLICT` with the revision
+ * the row holds now, and nothing is written by the caller either. Shared by the content save and the version
+ * restore, so every content change is a claimed revision.
+ *
+ * @param repository The document repository (TypeORM).
+ * @param document The document as loaded.
+ * @returns The claimed revision.
+ */
+export async function claimNextContentRevision(
+	repository: { update: TypeOrmDocumentRepository['update']; findOne: TypeOrmDocumentRepository['findOne'] },
+	document: Pick<Document, 'id' | 'tenantId' | 'contentRevision'>
+): Promise<number> {
+	const current = Number(document.contentRevision);
+	const loaded = Number.isFinite(current) && current >= 1 ? current : 1;
+	const next = loaded + 1;
+	const result = await repository.update({ id: document.id as ID, tenantId: document.tenantId, contentRevision: loaded }, { contentRevision: next });
+	if (!result.affected) {
+		const row = await repository.findOne({ select: { id: true, contentRevision: true, updatedAt: true }, where: { id: document.id as ID, tenantId: document.tenantId } });
+		throw new ConflictException({
+			message: `Document content changed since it was loaded (revision ${row?.contentRevision ?? '?'}, not ${loaded})`,
+			code: DOCS_CONTENT_CONFLICT,
+			currentUpdatedAt: row?.updatedAt ?? null,
+			currentRevision: row?.contentRevision ?? null
+		});
+	}
+	return next;
+}
+
 export function nextContentToken(loaded?: Date | string | null): Date {
 	const previous = loaded ? new Date(loaded).getTime() : Number.NaN;
 	const now = Date.now();
@@ -150,7 +201,9 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 		// above — the two are different buses and `DocumentEvent` travels on the other.
 		private readonly _cqrsEventBus: CqrsEventBus,
 		private readonly _commandBus: CommandBus,
-		private readonly _mentionService: MentionService
+		private readonly _mentionService: MentionService,
+		// Live editing sessions (`GAUZY_DOCS_LIVE_ENABLED=true`); optional so a hand-built service in a spec needs none.
+		@Optional() private readonly liveBridge?: DocumentLiveBridge
 	) {
 		super(typeOrmDocumentRepository, mikroOrmDocumentRepository);
 	}
@@ -181,6 +234,8 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 				if (userId) {
 					web.orWhere(p(`"${alias}"."createdByUserId" = :visibilityUserId`), { visibilityUserId: userId });
 				}
+				// The spaces of the teams the requester belongs to.
+				this.documentAccessService.applyTeamScope(web, alias);
 				// Additive share overlay — never subtracts rights, no-op without an employee identity.
 				this.documentAccessService.applyShareScope(web, alias);
 			})
@@ -251,7 +306,26 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 	 */
 	public canRead(document: Document): Promise<boolean> {
 		return this.documentAccessService.canRead(
-			{ createdByUserId: document.createdByUserId, visibility: document.visibility },
+			{ createdByUserId: document.createdByUserId, visibility: document.visibility, organizationTeamId: document.organizationTeamId },
+			document.id
+		);
+	}
+
+	/**
+	 * Whether the requester may MUTATE the given row, by the rule `assertCanWrite` enforces, for a caller that
+	 * tells it instead of refusing: the single-document read answers it so a client can open a page read-only.
+	 *
+	 * @param document The document row.
+	 * @returns True when the requester may change it.
+	 */
+	public canWrite(document: Document): Promise<boolean> {
+		return this.documentAccessService.canWrite(
+			{
+				createdByUserId: document.createdByUserId,
+				visibility: document.visibility,
+				organizationTeamId: document.organizationTeamId,
+				isLocked: document.isLocked
+			},
 			document.id
 		);
 	}
@@ -264,14 +338,7 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 	 * @param document The document about to be mutated.
 	 */
 	public async assertCanWrite(document: Document): Promise<void> {
-		const permitted = await this.documentAccessService.canWrite(
-			{
-				createdByUserId: document.createdByUserId,
-				visibility: document.visibility,
-				isLocked: document.isLocked
-			},
-			document.id
-		);
+		const permitted = await this.canWrite(document);
 		if (!permitted) {
 			throw new ForbiddenException({
 				message: 'You do not have write access to this document',
@@ -294,6 +361,7 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 	private async assertMayChangeOwnerFields(document: Document, input: UpdateDocumentDTO): Promise<void> {
 		const changesOwnerField =
 			(input.visibility !== undefined && input.visibility !== document.visibility) ||
+			(input.organizationTeamId !== undefined && (input.organizationTeamId ?? null) !== (document.organizationTeamId ?? null)) ||
 			(input.isLocked !== undefined && input.isLocked !== !!document.isLocked) ||
 			(input.organizationId !== undefined && input.organizationId !== document.organizationId);
 		if (!changesOwnerField) {
@@ -342,14 +410,14 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 		}
 
 		if (
-			document.visibility === DocumentVisibilityEnum.PRIVATE &&
+			document.visibility !== DocumentVisibilityEnum.ORGANIZATION &&
 			!RequestContext.hasPermission(PermissionsEnum.DOCS_MANAGE) &&
 			document.createdByUserId !== RequestContext.currentUserId()
 		) {
-			// Last gate: the share overlay. Only reached for someone else's PRIVATE document,
-			// so the extra lookup never touches the common read paths.
+			// Last gate: team membership and the share overlay. Only reached for someone else's PRIVATE or
+			// TEAM document, so the extra lookup never touches the common read paths.
 			const shared = await this.documentAccessService.canRead(
-				{ createdByUserId: document.createdByUserId, visibility: document.visibility },
+				{ createdByUserId: document.createdByUserId, visibility: document.visibility, organizationTeamId: document.organizationTeamId },
 				document.id
 			);
 			if (!shared) {
@@ -379,7 +447,7 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 				return related;
 			}
 			const readable = await this.documentAccessService.canRead(
-				{ createdByUserId: related.createdByUserId, visibility: related.visibility },
+				{ createdByUserId: related.createdByUserId, visibility: related.visibility, organizationTeamId: related.organizationTeamId },
 				related.id
 			);
 			return readable ? related : { id: null, restricted: true };
@@ -435,8 +503,13 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 		const contentJson = input.contentJson ? this.validateContentJson(input.contentJson) : null;
 
 		const organizationId = this.resolveOrganizationId(input as any);
+		// The visibility first (the organization's default when the input names none), then the team against it: a
+		// team id on a row that is not TEAM is never stored, whatever the input carried.
+		const visibility = input.visibility ?? (await this.resolveDefaultVisibility(organizationId));
+		const space = await this.resolveSpaceFields(visibility, input.organizationTeamId, organizationId);
 		const document = await this.create({
 			...this.buildAssignableFields(input),
+			...space,
 			kind: input.kind,
 			contentJson,
 			contentHtml: this.resolveContentHtml(input.contentHtml, contentJson, null),
@@ -447,14 +520,14 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 			// §4.3/§4.14 — the organization default is the whole point of the setting; hardcoding
 			// ORGANIZATION here meant an org that chose PRIVATE got ORGANIZATION for 100% of the
 			// content its people authored (the upload path already honours it).
-			visibility: input.visibility ?? (await this.resolveDefaultVisibility(organizationId))
+			visibility
 		});
 
 		// The create DTO accepts `mentionEmployeeIds`, so it has to mean something: without this
 		// the field was whitelisted, parsed and silently dropped.
 		await this.syncMentions(document.id, input.mentionEmployeeIds, document.organizationId ?? organizationId);
 		await this.syncDocumentLinks(document, contentJson);
-		this.subscribeRequesterToDocument(document, EntitySubscriptionTypeEnum.CREATED_ENTITY);
+		void this.subscribeRequesterToDocument(document, EntitySubscriptionTypeEnum.CREATED_ENTITY);
 
 		this.emitDocumentEvent(document, 'created', { phase: 'crud' }, input);
 		return document;
@@ -496,8 +569,18 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 	 * @param document The document to subscribe to.
 	 * @param type Why the subscription is created.
 	 */
-	public subscribeRequesterToDocument(document: Document, type: EntitySubscriptionTypeEnum): void {
-		const employeeId = RequestContext.currentEmployeeId();
+	public async subscribeRequesterToDocument(document: Document, type: EntitySubscriptionTypeEnum): Promise<void> {
+		// The requester's employee in the page's organization: the one that organization's fan-out and Inbox read
+		// (a user employed in several organizations carries their last organization's employee in the token).
+		// When that read fails the subscription is skipped: one saved under another organization's employee would
+		// outlive the failure.
+		let employeeId: ID | null;
+		try {
+			employeeId = await this.documentAccessService.currentEmployeeIdIn(document.organizationId, document.tenantId);
+		} catch (error) {
+			this.logger.warn(`Document ${document.id}: the requester was not subscribed: ${(error as Error)?.message}`);
+			return;
+		}
 		if (!employeeId) {
 			return; // no employee identity on this request — there is nobody to subscribe
 		}
@@ -533,10 +616,15 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 		const document = await this.findOneScoped(id);
 		await this.assertCanWrite(document);
 		await this.assertMayChangeOwnerFields(document, input);
+		const space =
+			input.visibility !== undefined || input.organizationTeamId !== undefined
+				? await this.resolveSpaceFields(input.visibility ?? document.visibility, input.organizationTeamId ?? document.organizationTeamId, document.organizationId)
+				: {};
 
 		const updated = await this.save({
 			...document,
 			...this.buildAssignableFields(input),
+			...space,
 			id: document.id
 		});
 
@@ -584,9 +672,12 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 			throw new ConflictException({
 				message: 'Document content changed since it was loaded',
 				code: DOCS_CONTENT_CONFLICT,
-				currentUpdatedAt: document.updatedAt
+				currentUpdatedAt: document.updatedAt,
+				currentRevision: document.contentRevision ?? 1
 			});
 		}
+		// The same check on the revision, for writers that hold one (API and MCP clients); the write below claims it.
+		this.assertExpectedRevision(document, input.expectedRevision);
 
 		// §6.1 step 1 — the TipTap schema is the first line of defense. Validated BEFORE the
 		// version snapshot so a rejected payload cannot burn a version slot.
@@ -604,17 +695,23 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 		// Nor can the ORM's own stamp be relied on: on SQLite `CURRENT_TIMESTAMP` has one-second
 		// precision, so two saves inside one second would share a token. The save states its own,
 		// strictly newer than the one it replaces (see `nextContentToken`).
+		// The revision moves in one guarded write before the save: two saves that read the same revision cannot both
+		// pass (the second finds it gone and gets the 409), whatever either of them stated as `expectedRevision`.
+		const contentRevision = await claimNextContentRevision(this.typeOrmRepository, document);
 		const { updatedAt: loadedToken, ...current } = document;
 		const updated = await this.save({
 			...current,
 			id: document.id,
 			updatedAt: nextContentToken(loadedToken),
+			contentRevision,
 			contentJson,
 			// 🛑 NOT `?? document.contentHtml`: reusing the stored HTML when the client omits it
 			// leaves the render cache describing the PREVIOUS revision, which is what read-only
 			// views render and what `searchIn=content` matches on.
 			contentHtml: this.resolveContentHtml(input.contentHtml, contentJson, document.contentHtml ?? null),
-			...(input.contentBinary !== undefined
+			// While the page has a live state, that state is the page's CRDT and the live sessions write it (they apply
+			// this save to it below); the seed an editor sends with an autosave would replace it with another lineage.
+			...(input.contentBinary !== undefined && !this.holdsLiveState(document)
 				? { contentBinary: this.decodeContentBinary(input.contentBinary) }
 				: {}),
 			metadata: this.mergeContentMetadata(document, input)
@@ -627,8 +724,57 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 		await this.syncMentions(document.id, input.mentionEmployeeIds, document.organizationId);
 		// The `+` cross-link half of the same idea (`05-editor-spec.md` §7.2).
 		await this.syncDocumentLinks(updated, contentJson);
+		// Open editors see a save that did not come through their session (an API or MCP client, a Markdown update).
+		await this.liveBridge?.contentWritten(document, updated);
 
 		this.emitDocumentEvent(updated, 'updated', { phase: 'crud' }, input as any);
+		return updated;
+	}
+
+	/**
+	 * Whether the page's stored `contentBinary` is the state of its live document (written by the live sessions for
+	 * the revision the page is at), with live sessions served by this process.
+	 *
+	 * @param document The page.
+	 */
+	public holdsLiveState(document: Pick<Document, 'contentBinary' | 'contentRevision'>): boolean {
+		return this.liveBridge?.enabled === true && isLiveStateFor(document.contentBinary as Buffer | null, document.contentRevision);
+	}
+
+	/**
+	 * Persists the merged state of a live document (`DocumentLiveService`): the content columns, the claimed
+	 * revision, the version snapshot, the mention and cross-link sync and the `updated` event, as a content save
+	 * does. The caller has claimed `contentRevision` in the guarded write the save path uses, so two writers of the
+	 * same page cannot both land.
+	 *
+	 * Runs in the request context of the session whose edits are saved, which is who the version, the mentions and
+	 * the activity entry are attributed to.
+	 *
+	 * @param document The page as loaded for this write.
+	 * @param input The live document's content, its stored state (`null` when the state is over the size limit: the
+	 * content is still saved, and the page has no live state to reload) and the claimed revision.
+	 * @returns The saved page.
+	 */
+	async saveLiveContent(document: Document, input: { contentJson: unknown; contentBinary: Buffer | null; contentRevision: number }): Promise<Document> {
+		const contentJson = this.validateContentJson(input.contentJson);
+		const maxBinaryBytes = getDocsConfig().maxBinaryBytes;
+		if (input.contentBinary && input.contentBinary.length > maxBinaryBytes) {
+			throw new BadRequestException({ message: `The collaboration state exceeds the ${maxBinaryBytes} byte limit`, code: DOCS_CONTENT_BINARY_TOO_LARGE });
+		}
+		await this.documentVersionService.captureSnapshotIfNeeded(document, { force: false });
+		const { updatedAt: loadedToken, ...current } = document;
+		const updated = await this.save({
+			...current,
+			id: document.id,
+			updatedAt: nextContentToken(loadedToken),
+			contentRevision: input.contentRevision,
+			contentJson,
+			contentHtml: this.resolveContentHtml(undefined, contentJson, document.contentHtml ?? null),
+			contentBinary: input.contentBinary
+		});
+		await this.syncMentions(document.id, collectEmployeeMentionIds(contentJson) as ID[], document.organizationId);
+		await this.syncDocumentLinks(updated, contentJson);
+		this.emitDocumentEvent(updated, 'updated', { phase: 'crud' });
 		return updated;
 	}
 
@@ -790,14 +936,25 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 	 * list path uses). The tree operations hand it to `DocumentTreeService` so a subtree
 	 * archive, unarchive, delete or reorder never reaches a document the caller cannot see.
 	 *
+	 * The real-time channel asks it too, in the subscriber's context, before it hands a `document.updated` fact to a
+	 * connection — with `withDeleted`, since a `deleted` fact names a page that is now in the trash.
+	 *
 	 * @param ids The candidate document ids.
 	 * @param organizationId The organization to filter in — the saved document's own scope.
+	 * @param options `withDeleted`: soft-deleted (trashed) rows are candidates too, under the same read scope.
 	 * @returns The subset that resolves inside the read scope.
 	 */
-	public async filterReadableDocumentIds(ids: ID[], organizationId: ID): Promise<ID[]> {
+	public async filterReadableDocumentIds(
+		ids: ID[],
+		organizationId: ID,
+		options: { withDeleted?: boolean } = {}
+	): Promise<ID[]> {
 		const tenantId = RequestContext.currentTenantId();
 
 		const qb = this.typeOrmRepository.createQueryBuilder('document');
+		if (options.withDeleted) {
+			qb.withDeleted();
+		}
 		qb.select('document.id', 'id');
 		qb.where(p(`"document"."tenantId" = :tenantId`), { tenantId });
 		qb.andWhere(p(`"document"."organizationId" = :organizationId`), { organizationId });
@@ -899,7 +1056,43 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 			return entity;
 		});
 
+		if (params.q) {
+			await this.attachSearchSnippets(items, params);
+		}
+
 		return { items, total };
+	}
+
+	/**
+	 * The search snippet of each result of a search (`searchSnippet`: about 160 characters of plain text around the
+	 * first match, the matches as offsets). A content search reads the text of the page's results (at most
+	 * {@link DOCS_SEARCH_SNIPPET_MAX_ITEMS} of them, the content of a document that is not `searchable` left out, as
+	 * the search leaves it out); a name search has the description and the name's matches. Best effort: a result
+	 * whose text cannot be read keeps no snippet.
+	 */
+	private async attachSearchSnippets(items: Document[], params: GetDocumentsQueryDTO): Promise<void> {
+		const shown = items.slice(0, DOCS_SEARCH_SNIPPET_MAX_ITEMS);
+		const texts = new Map<string, { contentJson?: unknown; contentHtml?: string | null; extractedText?: string | null }>();
+		if (params.searchIn === 'content' && shown.length) {
+			try {
+				const rows = await this.typeOrmRepository
+					.createQueryBuilder('document')
+					.select(['document.id', 'document.contentJson', 'document.contentHtml', 'document.extractedText', 'document.searchable'])
+					.where(p(`"document"."id" IN (:...snippetIds)`), { snippetIds: shown.map((item) => item.id) })
+					.andWhere(p(`"document"."tenantId" = :snippetTenantId`), { snippetTenantId: RequestContext.currentTenantId() })
+					.getMany();
+				for (const row of rows) {
+					if (row.searchable !== false) {
+						texts.set(String(row.id), { contentJson: row.contentJson, contentHtml: row.contentHtml, extractedText: row.extractedText });
+					}
+				}
+			} catch (error) {
+				this.logger.warn(`Search snippets were not read: ${(error as Error).message}`);
+			}
+		}
+		for (const item of shown) {
+			(item as any).searchSnippet = searchSnippetOf(params.q, { name: item.name, description: item.description, ...(texts.get(String(item.id)) ?? {}) });
+		}
 	}
 
 	/**
@@ -1095,8 +1288,35 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 		if (params.visibility) {
 			qb.andWhere(p(`"document"."visibility" = :visibility`), { visibility: params.visibility });
 		}
+		this.applySpaceFilter(qb, params);
 		if (typeof params.searchable === 'boolean') {
 			qb.andWhere(p(`"document"."searchable" = :searchableFlag`), { searchableFlag: params.searchable });
+		}
+	}
+
+	/**
+	 * The space a list is read in: the organization's pages, the caller's private pages, or a team's pages
+	 * (one team when `organizationTeamId` is given, else every team space the caller reaches).
+	 */
+	private applySpaceFilter(qb: SelectQueryBuilder<Document>, params: GetDocumentsQueryDTO): void {
+		switch (params.space) {
+			case DocumentSpaceKindEnum.ORGANIZATION:
+				qb.andWhere(p(`"document"."visibility" = :spaceVisibility`), { spaceVisibility: DocumentVisibilityEnum.ORGANIZATION });
+				return;
+			case DocumentSpaceKindEnum.PRIVATE:
+				qb.andWhere(p(`"document"."visibility" = :spaceVisibility`), { spaceVisibility: DocumentVisibilityEnum.PRIVATE });
+				qb.andWhere(p(`"document"."createdByUserId" = :spaceUserId`), { spaceUserId: RequestContext.currentUserId() ?? '' });
+				return;
+			case DocumentSpaceKindEnum.TEAM:
+				qb.andWhere(p(`"document"."visibility" = :spaceVisibility`), { spaceVisibility: DocumentVisibilityEnum.TEAM });
+				if (params.organizationTeamId) {
+					qb.andWhere(p(`"document"."organizationTeamId" = :spaceTeamId`), { spaceTeamId: params.organizationTeamId });
+				}
+				return;
+			default:
+				if (params.organizationTeamId) {
+					qb.andWhere(p(`"document"."organizationTeamId" = :spaceTeamId`), { spaceTeamId: params.organizationTeamId });
+				}
 		}
 	}
 
@@ -1247,6 +1467,9 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 		if (input.visibility !== undefined) {
 			fields.visibility = input.visibility;
 		}
+		if (input.organizationTeamId !== undefined) {
+			fields.organizationTeamId = (input.organizationTeamId ?? null) as ID;
+		}
 		if ((input as UpdateDocumentDTO).searchable !== undefined) {
 			fields.searchable = (input as UpdateDocumentDTO).searchable;
 		}
@@ -1266,6 +1489,78 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 			fields.tags = tagIds.map((id: ID) => ({ id })) as any;
 		}
 		return fields;
+	}
+
+	/**
+	 * The space fields of a create or update: a `TEAM` document names a team of its organization that the caller
+	 * belongs to (or administers with `DOCS_MANAGE`); any other visibility carries no team. Team spaces are part
+	 * of the collaboration feature, so a `TEAM` write is refused while `GAUZY_DOCS_COLLAB_ENABLED` is off.
+	 *
+	 * @param visibility The visibility written.
+	 * @param organizationTeamId The team named, if any.
+	 * @param organizationId The document's organization.
+	 * @returns The `visibility` / `organizationTeamId` pair to persist.
+	 */
+	public async resolveSpaceFields(
+		visibility: DocumentVisibilityEnum | undefined,
+		organizationTeamId: ID | null | undefined,
+		organizationId: ID
+	): Promise<Partial<Document>> {
+		if (visibility === undefined) {
+			return {};
+		}
+		if (visibility !== DocumentVisibilityEnum.TEAM) {
+			return { visibility, organizationTeamId: null as unknown as ID };
+		}
+		if (!getDocsConfig().collabEnabled) {
+			throw new NotFoundException({ message: 'Team spaces are not enabled on this installation', code: DOCS_COLLAB_DISABLED });
+		}
+		if (!organizationTeamId) {
+			throw new BadRequestException({ message: 'A TEAM document names its team (organizationTeamId)', code: DOCS_TEAM_REQUIRED });
+		}
+		const tenantId = RequestContext.currentTenantId();
+		const team = await this.typeOrmRepository.manager.findOne(OrganizationTeam, {
+			select: { id: true, organizationId: true },
+			where: { id: organizationTeamId, tenantId, organizationId }
+		});
+		if (!team) {
+			throw new BadRequestException({ message: 'The team is not one of this organization', code: DOCS_TEAM_NOT_IN_ORGANIZATION });
+		}
+		if (!RequestContext.hasPermission(PermissionsEnum.DOCS_MANAGE)) {
+			const employeeId = this.documentAccessService.currentEmployeeId();
+			const membership = employeeId
+				? await this.typeOrmRepository.manager.findOne(OrganizationTeamEmployee, {
+						select: { id: true },
+						where: { organizationTeamId, employeeId, tenantId }
+					})
+				: null;
+			if (!membership) {
+				throw new ForbiddenException({ message: 'Only a member of the team may put a document in its space', code: DOCS_TEAM_NOT_MEMBER });
+			}
+		}
+		return { visibility, organizationTeamId };
+	}
+
+	/**
+	 * 409 `DOCS_CONTENT_CONFLICT` when the writer's `expectedRevision` is not the document's: another write landed
+	 * since the writer read it. A writer that states no revision is not checked here.
+	 *
+	 * @param document The document as loaded.
+	 * @param expectedRevision The revision the writer read, if any.
+	 */
+	public assertExpectedRevision(document: Document, expectedRevision: number | undefined): void {
+		if (expectedRevision === undefined || expectedRevision === null) {
+			return;
+		}
+		const current = document.contentRevision ?? 1;
+		if (expectedRevision !== current) {
+			throw new ConflictException({
+				message: `Document content is at revision ${current}, not ${expectedRevision}`,
+				code: DOCS_CONTENT_CONFLICT,
+				currentUpdatedAt: document.updatedAt,
+				currentRevision: current
+			});
+		}
 	}
 
 	/**

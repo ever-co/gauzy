@@ -6,7 +6,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { RolePermissionModule } from '@gauzy/core';
+import { FeatureModule, RolePermissionModule } from '@gauzy/core';
 import { StockAlert } from './stock-alert.entity';
 import { StockAlertController } from './stock-alert.controller';
 import { StockAlertService } from './stock-alert.service';
@@ -16,7 +16,7 @@ import { StockAlertResolver } from '../graphql/stock-alert.resolver';
 
 @Module({
 	controllers: [StockAlertController],
-	imports: [TypeOrmModule.forFeature([StockAlert]), MikroOrmModule.forFeature([StockAlert]), RolePermissionModule],
+	imports: [TypeOrmModule.forFeature([StockAlert]), MikroOrmModule.forFeature([StockAlert]), RolePermissionModule, FeatureModule],
 	providers: [StockAlertService, TypeOrmStockAlertRepository, MikroOrmStockAlertRepository, StockAlertResolver],
 	exports: [StockAlertService]
 })

@@ -2,12 +2,15 @@ import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/co
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
 import {
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantPermissionGuard,
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { isQueryFlagSet } from './../inventory.query';
 import { StockTransferLine } from './stock-transfer-line.entity';
@@ -18,7 +21,8 @@ import { CreateStockTransferLineDTO, StockTransferLineQueryDTO  } from './dto';
  * The lines of a transfer, exposed so a caller can read and extend a draft.
  */
 @ApiTags('StockTransferLine')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_TRANSFER_VIEW as PermissionsEnum)
 @Controller('/stock-transfer-lines')
 export class StockTransferLineController {

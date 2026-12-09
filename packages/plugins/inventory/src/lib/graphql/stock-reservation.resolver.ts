@@ -26,6 +26,7 @@ import {
 	tenantScopedEventStream
 } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { StockReservationReferenceType, StockReservationStatus } from './../inventory.enums';
 import { StockReservation } from './../stock-reservation/stock-reservation.entity';
@@ -47,6 +48,7 @@ import { STOCK_LEVEL_VERSION_TARGET } from './../stock-level/stock-level.types';
 @Resolver('StockReservation')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 export class StockReservationResolver {
 	constructor(

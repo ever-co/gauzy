@@ -7,10 +7,12 @@ import { RolePermissionModule } from '../role-permission/role-permission.module'
 import { EmployeeNotificationSettingModule } from '../employee-notification-setting/employee-notification-setting.module';
 import { EmployeeNotificationService } from './employee-notification.service';
 import { EmployeeNotificationController } from './employee-notification.controller';
+import { BoardNotificationController } from './board-notification.controller';
 import { EmployeeNotificationResolver } from './employee-notification.resolver';
 import { EventHandlers } from './events/handlers';
 import { TypeOrmEmployeeNotificationRepository } from './repository/type-orm-employee-notification.repository';
 import { MikroOrmEmployeeNotificationRepository } from './repository/mikro-orm-employee-notification.repository';
+import { EmployeeNotificationDispatcher, NotificationDispatcher } from './notification-dispatcher';
 
 /**
  * The notification inbox.
@@ -30,15 +32,19 @@ import { MikroOrmEmployeeNotificationRepository } from './repository/mikro-orm-e
 		EmployeeNotificationSettingModule,
 		RolePermissionModule
 	],
-	controllers: [EmployeeNotificationController],
+	// The Boards app's routes, which take the tenant of the sign-in (see BoardNotificationController)
+	controllers: [EmployeeNotificationController, BoardNotificationController],
 	providers: [
 		EmployeeNotificationService,
 		// The GraphQL view of the same resource.
 		EmployeeNotificationResolver,
 		TypeOrmEmployeeNotificationRepository,
 		MikroOrmEmployeeNotificationRepository,
-		...EventHandlers
+		...EventHandlers,
+		// How features send a notice (NOTIFICATION_DISPATCHER when a plugin binds it, else employee notifications)
+		EmployeeNotificationDispatcher,
+		NotificationDispatcher
 	],
-	exports: [EmployeeNotificationService]
+	exports: [EmployeeNotificationService, EmployeeNotificationDispatcher, NotificationDispatcher]
 })
 export class EmployeeNotificationModule {}

@@ -1,0 +1,58 @@
+{
+	"name": "@gauzy/plugin-integration-jira-ui",
+	"version": "0.1.0",
+	"description": "Ever Gauzy UI plugin: Integrations > Jira (connect a Jira Cloud site with OAuth 2.0, map Jira projects to projects with a status map, import issues, runs, conflicts)",
+	"author": {
+		"name": "Ever Co. LTD",
+		"url": "https://github.com/ever-co"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/ever-co/gauzy",
+		"directory": "packages/plugins/integration-jira-ui"
+	},
+	"bugs": {
+		"url": "https://github.com/ever-co/gauzy/issues"
+	},
+	"homepage": "https://github.com/ever-co/gauzy/tree/develop/packages/plugins/integration-jira-ui",
+	"license": "AGPL-3.0",
+	"private": true,
+	"scripts": {
+		"lib:build": "yarn nx build plugin-integration-jira-ui --configuration=development",
+		"lib:build:prod": "yarn nx build plugin-integration-jira-ui --configuration=production",
+		"lib:watch": "yarn nx build plugin-integration-jira-ui --watch --configuration=development"
+	},
+	"peerDependencies": {
+		"@angular/common": "22.2.2",
+		"@angular/core": "22.2.2",
+		"@angular/router": "22.2.2"
+	},
+	"dependencies": {
+		"@angular/forms": "22.2.2",
+		"@gauzy/contracts": "^0.1.0",
+		"@gauzy/plugin-ui": "^0.1.0",
+		"@gauzy/ui-core": "^0.1.0",
+		"@nebular/theme": "^18.0.0",
+		"@ngx-translate/core": "^18.0.0",
+		"rxjs": "^7.8.2",
+		"tslib": "^2.8.1"
+	},
+	"devDependencies": {
+		"@types/jest": "30.0.0",
+		"@types/node": "^26.6.5",
+		"jest-preset-angular": "17.0.2"
+	},
+	"keywords": [
+		"gauzy",
+		"jira",
+		"integrations",
+		"ui",
+		"angular",
+		"plugin"
+	],
+	"engines": {
+		"node": ">=26",
+		"yarn": ">=1.22"
+	},
+	"sideEffects": false
+}

@@ -289,6 +289,16 @@ export class ProductVariant extends TenantOrganizationBaseEntity implements IPro
 	@JsonColumn<Record<string, unknown>>({ nullable: true })
 	metadata?: Record<string, unknown>;
 
+	/**
+	 * The fields of this variant that no longer follow its template, as a JSON list in a text column. Null on every
+	 * variant that predates it: no field of an existing variant inherits until the organization chooses it.
+	 */
+	@ApiPropertyOptional({ type: () => String, isArray: true })
+	@IsOptional()
+	@IsString({ each: true })
+	@JsonColumn<string[]>({ nullable: true, forceType: 'text' })
+	localFields?: string[];
+
 	/*
 	|--------------------------------------------------------------------------
 	| @OneToOne
