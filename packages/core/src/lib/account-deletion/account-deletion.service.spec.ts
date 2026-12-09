@@ -1,4 +1,4 @@
-// cspell:ignore elodie
+// cspell:ignore elodie josé
 jest.mock('@gauzy/config', () => ({
 	environment: {
 		demo: false,
