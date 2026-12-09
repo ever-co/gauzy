@@ -447,24 +447,18 @@ export async function deleteRowsAddressedTo(manager: EntityManager, tenantId: ID
 	}
 	const driver = manager.connection.driver;
 	const p = (n: number) => sqlPlaceholder(manager, n);
-	// SQL LOWER folds non-ASCII letters (`É@…`) on some databases only: not on SQLite, nor on Postgres under the C
-	// collation. An address with such letters is therefore matched here, the way the address itself was lowercased.
-	const matchInCode = /[^\x00-\x7f]/.test(address);
+	// The database only narrows the rows; which of them are the address is decided here, the way the address itself was
+	// lowercased. SQL LOWER folds non-ASCII letters (`É@…`) on some databases only (not on SQLite, nor on Postgres under
+	// the C collation), so an address with such letters reads all the workspace's rows. An ASCII address is narrowed with
+	// an equality, which MySQL's default collations make ignore accents: there `jose@…` equals `josé@…`, another person.
+	const narrowInSql = !/[^\x00-\x7f]/.test(address);
 	for (const table of ADDRESSED_ROW_TABLES) {
 		const target = { table, columns: ['id', 'tenantId', 'email'] };
-		if (!matchInCode) {
-			await queryUnlessSchemaLacks(
-				manager,
-				`DELETE FROM ${driver.escape(table)} WHERE ${driver.escape('tenantId')} = ${p(1)} AND LOWER(TRIM(${driver.escape('email')})) = ${p(2)}`,
-				[tenantId, address],
-				target
-			);
-			continue;
-		}
+		const sameAddress = narrowInSql ? ` AND LOWER(TRIM(${driver.escape('email')})) = ${p(2)}` : '';
 		const rows: Array<{ id: ID; email: string | null }> | null = await queryUnlessSchemaLacks(
 			manager,
-			`SELECT ${driver.escape('id')}, ${driver.escape('email')} FROM ${driver.escape(table)} WHERE ${driver.escape('tenantId')} = ${p(1)}`,
-			[tenantId],
+			`SELECT ${driver.escape('id')}, ${driver.escape('email')} FROM ${driver.escape(table)} WHERE ${driver.escape('tenantId')} = ${p(1)}${sameAddress}`,
+			narrowInSql ? [tenantId, address] : [tenantId],
 			target
 		);
 		const ids = (rows ?? [])

@@ -855,9 +855,12 @@ export class AccountDeletionService {
 	/**
 	 * The users with this address in every tenant, soft-deleted ones included, with their role and tenant.
 	 *
-	 * SQL LOWER folds non-ASCII letters (`É@…`) on some databases only: not on SQLite, nor on Postgres under the C
-	 * collation (as `deleteRowsAddressedTo` notes). An address with such letters is narrowed in SQL with the
-	 * patterns of {@link accountDeletionEmailPatterns}, then matched here, the way the address itself was lowercased.
+	 * The database only narrows the users; which of them have the address is decided here, the way the address itself
+	 * was lowercased, as `eraseAccount` checks it. SQL LOWER folds non-ASCII letters (`É@…`) on some databases only:
+	 * not on SQLite, nor on Postgres under the C collation (as `deleteRowsAddressedTo` notes), so an address with such
+	 * letters is narrowed with the patterns of {@link accountDeletionEmailPatterns}. An ASCII address is narrowed with
+	 * an equality, which MySQL's default collations make ignore accents: there `jose@…` equals `josé@…`, whose
+	 * workspace, role and organizations the preview would otherwise show to the holder of `jose@…`'s link.
 	 *
 	 * @param email The address, normalized (`normalizeAccountDeletionEmail`).
 	 */
@@ -868,20 +871,22 @@ export class AccountDeletionService {
 			.withDeleted()
 			.leftJoinAndSelect('user.role', 'role')
 			.leftJoinAndSelect('user.tenant', 'tenant');
+		let users: User[];
 		if (!/[^\x00-\x7f]/.test(email)) {
-			return await query.where('LOWER(TRIM(user.email)) = :email', { email }).orderBy('user.id', 'ASC').getMany();
+			users = await query.where('LOWER(TRIM(user.email)) = :email', { email }).orderBy('user.id', 'ASC').getMany();
+		} else {
+			const patterns = accountDeletionEmailPatterns(email);
+			if (!patterns.length) {
+				return [];
+			}
+			users = await query
+				.where(
+					`(${patterns.map((_, index) => `LOWER(TRIM(user.email)) LIKE :pattern${index} ESCAPE '!'`).join(' OR ')})`,
+					Object.fromEntries(patterns.map((pattern, index) => [`pattern${index}`, pattern]))
+				)
+				.orderBy('user.id', 'ASC')
+				.getMany();
 		}
-		const patterns = accountDeletionEmailPatterns(email);
-		if (!patterns.length) {
-			return [];
-		}
-		const users = await query
-			.where(
-				`(${patterns.map((_, index) => `LOWER(TRIM(user.email)) LIKE :pattern${index} ESCAPE '!'`).join(' OR ')})`,
-				Object.fromEntries(patterns.map((pattern, index) => [`pattern${index}`, pattern]))
-			)
-			.orderBy('user.id', 'ASC')
-			.getMany();
 		return users.filter((user) => normalizeAccountDeletionEmail(user.email) === email);
 	}
 

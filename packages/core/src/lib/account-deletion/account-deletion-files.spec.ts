@@ -186,6 +186,27 @@ describe('deleteRowsAddressedTo: the workspace a person leaves keeps no row addr
 		expect(await ids('email_sent')).toHaveLength(3);
 	});
 
+	// MySQL's default collations (`utf8mb4_0900_ai_ci`) ignore accents, so its equality takes `josé@…` for `jose@…`.
+	// Here SQLite's LOWER is replaced by one that drops accents too, which makes its equality behave the same way.
+	it("keeps another person's rows that a database ignoring accents takes for the address (MySQL)", async () => {
+		const sqlite = (dataSource.driver as any).databaseConnection;
+		sqlite.function('lower', { deterministic: true }, (value: string | null) =>
+			value === null ? null : value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+		);
+		await dataSource.query(
+			`INSERT INTO "invite" ("id", "tenantId", "email") VALUES
+				('jose', '${TENANT}', 'Jose@Example.test'),
+				('josé', '${TENANT}', 'josé@example.test')`
+		);
+		expect(
+			await dataSource.query(`SELECT "id" FROM "invite" WHERE LOWER("email") = 'jose@example.test' ORDER BY "id"`)
+		).toEqual([{ id: 'jose' }, { id: 'josé' }]);
+
+		await deleteRowsAddressedTo(dataSource.manager, TENANT, 'jose@example.test');
+
+		expect(await ids('invite')).toEqual(['invite-coworker', 'invite-mine', 'invite-other-workspace', 'josé']);
+	});
+
 	it('deletes nothing without a workspace or an address', async () => {
 		await deleteRowsAddressedTo(dataSource.manager, '', 'leaver@example.test');
 		await deleteRowsAddressedTo(dataSource.manager, TENANT, '  ');
