@@ -1,3 +1,4 @@
+// cspell:ignore josé
 import { EntityManager } from 'typeorm';
 import { FileStorageProvider, ID } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';

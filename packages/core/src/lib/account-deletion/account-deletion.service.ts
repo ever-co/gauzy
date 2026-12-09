@@ -1,3 +1,4 @@
+// cspell:ignore josé
 import {
 	ConflictException,
 	ForbiddenException,

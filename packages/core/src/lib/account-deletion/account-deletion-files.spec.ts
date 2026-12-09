@@ -1,3 +1,4 @@
+// cspell:ignore josé
 jest.mock('../core/context', () => ({ RequestContext: { currentRequest: () => null } }));
 /** The storage provider `deleteStoredFiles` deletes through, replaced by a case that is about it. */
 const mockStorageProvider: { deleteFile: jest.Mock; deleteFileOrFail: jest.Mock } = {
