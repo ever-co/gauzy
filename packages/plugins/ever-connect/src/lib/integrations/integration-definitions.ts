@@ -59,8 +59,14 @@ export const GAUZY_INTEGRATIONS: ReadonlyArray<GauzyIntegrationDefinition> = Obj
 	pin('billing_link', '0107fb9b931fa1d27104091bc1de04f6a2485252e9cdb65b84913560dbc927c8', false),
 	pin('webhooks', 'f96fa2e6fd604320f3649e8d9200b270927cc32ff9af6c78b2ca7b66e08c3bc7', false),
 	pin('managed_operations', '4c09674f3374371a30cb96298e1fda97277ba2ad13ca05accbe2362938a1db93', false),
-	pin('provider_access', '8f7f959b0ba746bd27f97426aad84e7e5bf7571293a40fc115d86af16dbce23a', false),
-	pin('marketplace_installs', '467cea708e8881aa2a03feaeb6dedf08a7960c2b583c3f321628f0aaf399b3e6', false)
+	// Scope version 2 (SDK 1.0.0-rc.10): the grant, the provider organization, its scope and expiry, and
+	// the invitee replace the provisional field list. No handler here yet: it reads "coming soon".
+	pin('provider_access', '9ada1fbba4da99a28c904904958c6f3f000dc3a7d70f94c224e7695ab8302007', false, false, 2),
+	pin('marketplace_installs', '467cea708e8881aa2a03feaeb6dedf08a7960c2b583c3f321628f0aaf399b3e6', false),
+	// Setting up a product from Ever Platform (SDK 1.0.0-rc.10). Not applicable to an installation on
+	// Ever Cloud or self-hosted (`availability`), so never offered here; listed so this list stays the
+	// SDK's keys for Gauzy.
+	pin('provisioning', 'd3ea986ddfb1d2ca20a6f5879ee76a76c7af632a083353314419aa867cf0a3b4', false, false, 2)
 ]);
 
 /** Gauzy's definition of `key`, or `null` when Gauzy does not offer it. */

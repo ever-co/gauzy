@@ -114,13 +114,13 @@ describe('the integration handler registry', () => {
 	});
 
 	it('the static table keeps provider_access and marketplace_installs, gated by handlers, at their pinned scope', () => {
-		for (const key of [
-			'provider_access',
-			'marketplace_installs',
-			'counterparty_lookup',
-			'counterparty_discoverable'
-		]) {
-			expect(gauzyIntegration(key)).toMatchObject({ available: false, scopeVersion: 1, instanceWide: false });
+		for (const [key, scopeVersion] of [
+			['provider_access', 2],
+			['marketplace_installs', 1],
+			['counterparty_lookup', 1],
+			['counterparty_discoverable', 1]
+		] as const) {
+			expect(gauzyIntegration(key)).toMatchObject({ available: false, scopeVersion, instanceWide: false });
 		}
 		expect(GAUZY_INTEGRATIONS.filter((definition) => definition.available).map((d) => d.key)).toEqual([
 			'instance_url',
