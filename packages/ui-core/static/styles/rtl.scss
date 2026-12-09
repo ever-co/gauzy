@@ -47,7 +47,8 @@ html[lang^='fa'] .md-drppicker {
 // component styles. Reset it throughout the UI so joined letters remain joined.
 html[lang^='fa'] body,
 html[lang^='fa'] body * {
-  letter-spacing: normal !important;
+  letter-spacing: 0 !important;
+  word-spacing: normal !important;
 }
 
 // Persian must use Vazirmatn throughout the complete UI, including shared
