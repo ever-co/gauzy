@@ -1,6 +1,6 @@
 # Ever Gauzy Platform
 
-<a href="https://trendshift.io/repositories/1775" target="_blank"><img src="https://trendshift.io/api/badge/repositories/1775" alt="ever-co%2Fever-gauzy | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a> <a href="https://trendshift.io/repositories/1775?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-1775" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/1775/daily?language=TypeScript" alt="ever-co%2Fever-gauzy | Trendshift" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/1775" target="_blank"><img src="https://trendshift.io/api/badge/repositories/1775" alt="ever-co%2Fgauzy | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a> <a href="https://trendshift.io/repositories/1775?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-1775" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/1775/daily?language=TypeScript" alt="ever-co%2Fgauzy | Trendshift" width="250" height="55"/></a>
 
 [uri_gauzy]: https://gauzy.co
 [uri_license]: https://www.gnu.org/licenses/agpl-3.0.html
@@ -8,14 +8,14 @@
 
 ![visitors](https://visitor-badge.laobi.icu/badge?page_id=ever-co.gauzy-platform)
 [![License: AGPL v3][uri_license_image]][uri_license]
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/ever-co/ever-gauzy)
-[![Gitpod Ready-to-Code](https://img.shields.io/badge/Gitpod-Ready--to--Code-blue?logo=gitpod)](https://gitpod.io/#https://github.com/ever-co/ever-gauzy)
-[![Open in GitHub Codespaces](https://img.shields.io/badge/GitHub%20Codespaces-Open-blue?logo=github)](https://codespaces.new/ever-co/ever-gauzy)
-[![Open in Dev Containers](https://img.shields.io/static/v1?label=Dev%20Containers&message=Open&color=blue&logo=visualstudiocode)](https://vscode.dev/redirect?url=vscode://ms-vscode-remote.remote-containers/cloneInVolume?url=https://github.com/ever-co/ever-gauzy)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/ever-co/gauzy)
+[![Gitpod Ready-to-Code](https://img.shields.io/badge/Gitpod-Ready--to--Code-blue?logo=gitpod)](https://gitpod.io/#https://github.com/ever-co/gauzy)
+[![Open in GitHub Codespaces](https://img.shields.io/badge/GitHub%20Codespaces-Open-blue?logo=github)](https://codespaces.new/ever-co/gauzy)
+[![Open in Dev Containers](https://img.shields.io/static/v1?label=Dev%20Containers&message=Open&color=blue&logo=visualstudiocode)](https://vscode.dev/redirect?url=vscode://ms-vscode-remote.remote-containers/cloneInVolume?url=https://github.com/ever-co/gauzy)
 
 ## 💡 What's New
-- 🔥🔥🔥 we just released [Ever Works](https://github.com/ever-works/ever-works) - An open agentic runtime that autonomously researches, ships, and maintains entire businesses, 24/7. Please grab it now from <https://github.com/ever-works/ever-works> and make it ⭐⭐⭐ on GitHub!
-- if you like Gauzy, you should also like [Ever Teams](https://github.com/ever-co/ever-teams) - Open Work & Productivity Platform. Please check <https://github.com/ever-co/ever-teams> and make it ⭐ on GitHub! It's built with a React (NextJs) / ReactNative (Expo) stack and connects to headless [Ever Gauzy Platform APIs](https://api.gauzy.co/docs).
+- 🔥🔥🔥 we just released [Ever Works](https://github.com/ever-co/works) - An open agentic runtime that autonomously researches, ships, and maintains entire businesses, 24/7. Please grab it now from <https://github.com/ever-co/works> and make it ⭐⭐⭐ on GitHub!
+- if you like Gauzy, you should also like [Ever Teams](https://github.com/ever-co/teams) - Open Work & Productivity Platform. Please check <https://github.com/ever-co/teams> and make it ⭐ on GitHub! It's built with a React (NextJs) / ReactNative (Expo) stack and connects to headless [Ever Gauzy Platform APIs](https://api.gauzy.co/docs).
 
 ## 🌟 What is it
 
@@ -80,7 +80,7 @@ A more detailed list of the features available in the platform:
 -   Multi-lingual
 -   Dark / Light / Corporate / Material and other Themes
 
-Read more [about Gauzy](https://github.com/ever-co/ever-gauzy/wiki/About-Gauzy) and [how to use it](https://github.com/ever-co/ever-gauzy/wiki/How-to-use-Gauzy) at your company, on-demand business, freelance business, agency, studio or in-house teams.
+Read more [about Gauzy](https://github.com/ever-co/gauzy/wiki/About-Gauzy) and [how to use it](https://github.com/ever-co/gauzy/wiki/How-to-use-Gauzy) at your company, on-demand business, freelance business, agency, studio or in-house teams.
 
 ## 🌼 Screenshots
 
@@ -107,7 +107,7 @@ Read more [about Gauzy](https://github.com/ever-co/ever-gauzy/wiki/About-Gauzy) 
 -   **<https://app.gauzy.co>** - SaaS (Important: it's currently in Alpha version/testing mode, please use it cautiously).
 -   **<https://demo.gauzy.co>** - Online Demo (see more info below).
 -   **<https://gauzy.co/downloads>** - Download Platform & Apps (see also more info below about available downloads).
--   **<https://docs.gauzy.co>** - Platform Documentation (WIP). See also our [Wiki](https://github.com/ever-co/ever-gauzy/wiki).
+-   **<https://docs.gauzy.co>** - Platform Documentation (WIP). See also our [Wiki](https://github.com/ever-co/gauzy/wiki).
 -   **<https://ever.co>** - get more information about our company products.
 
 ## 💻 Demo, Downloads, Testing and Production
@@ -128,8 +128,8 @@ You can download Gauzy Platform, Gauzy Server, or Desktop Apps (Windows/Mac/Linu
 
 In addition, all releases and pre-releases downloads are also available from the following pages:
 
--   [Platform Releases](https://github.com/ever-co/ever-gauzy/releases)
--   [Apps](https://github.com/ever-co/ever-gauzy/wiki/Gauzy-Desktop-Apps)
+-   [Platform Releases](https://github.com/ever-co/gauzy/releases)
+-   [Apps](https://github.com/ever-co/gauzy/wiki/Gauzy-Desktop-Apps)
 
 ### Production (SaaS)
 
@@ -163,7 +163,7 @@ More information about our Server & Desktop Apps:
 -   An installation set up before these random passwords keeps its existing ones (`admin` and `12345678`) and shows a warning at every start until you change them.
 -   Gauzy Desktop App's integrated server accepts connections from the same computer only. To serve other computers (for example the Desktop Timer apps of your team), use Gauzy Server: it accepts connections from the network unless you turn off "Allow other computers on the network to connect" in its settings.
 -   If you install Gauzy Server, it is possible to connect to it using a browser (by default on <http://localhost:4200>) or using Gauzy Desktop Apps (make sure to configure Desktop apps to connect to Gauzy API on <http://127.0.0.1:3000/api> because it's where Gauzy Server API runs by default).
--   You can read more information about our Desktop Apps on the [Desktop Apps Wiki Page](https://github.com/ever-co/ever-gauzy/wiki/Gauzy-Desktop-Apps) and our Server at the [Server Wiki Page](https://github.com/ever-co/ever-gauzy/wiki/Gauzy-Server).
+-   You can read more information about our Desktop Apps on the [Desktop Apps Wiki Page](https://github.com/ever-co/gauzy/wiki/Gauzy-Desktop-Apps) and our Server at the [Server Wiki Page](https://github.com/ever-co/gauzy/wiki/Gauzy-Server).
 
 ## 🧱 Technology Stack and Requirements
 
@@ -184,7 +184,7 @@ Note: thanks to TypeORM / MikroORM, Gauzy will support lots of DBs: SQLite (defa
 
 ## 📄 Documentation
 
-Please refer to our official [Platform Documentation](https://docs.gauzy.co) and our [Wiki](https://github.com/ever-co/ever-gauzy/wiki) (WIP).
+Please refer to our official [Platform Documentation](https://docs.gauzy.co) and our [Wiki](https://github.com/ever-co/gauzy/wiki) (WIP).
 
 ## 🚀 Quick Start
 
@@ -260,12 +260,12 @@ Together with Gauzy, the Docker Compose commands described above for Production 
 
 #### Required
 
--   Install [NodeJs](https://nodejs.org/en/download) version 26.x or later (the `engines` field in `package.json` requires `>=26`; the exact version used by the repo is pinned in [`.nvmrc`](https://github.com/ever-co/ever-gauzy/blob/develop/.nvmrc), so `nvm use` picks it up).
+-   Install [NodeJs](https://nodejs.org/en/download) version 26.x or later (the `engines` field in `package.json` requires `>=26`; the exact version used by the repo is pinned in [`.nvmrc`](https://github.com/ever-co/gauzy/blob/develop/.nvmrc), so `nvm use` picks it up).
 -   Install [Yarn](https://github.com/yarnpkg/yarn) v1.22.x (if you don't have it) with `npm i -g yarn`.
 -   Install NPM packages and Bootstrap solution using the command `yarn bootstrap`.
 -   If you will need to make code changes (and push to Git repo), please run `yarn prepare:husky`.
--   Adjust settings in the [`.env.local`](https://github.com/ever-co/ever-gauzy/blob/develop/.env.local) which is used in local runs.
--   Alternatively, you can copy [`.env.sample`](https://github.com/ever-co/ever-gauzy/blob/develop/.env.sample) to `.env` and change default settings there, e.g. database type, name, user, password, etc.
+-   Adjust settings in the [`.env.local`](https://github.com/ever-co/gauzy/blob/develop/.env.local) which is used in local runs.
+-   Alternatively, you can copy [`.env.sample`](https://github.com/ever-co/gauzy/blob/develop/.env.sample) to `.env` and change default settings there, e.g. database type, name, user, password, etc.
 -   Run both API and UI with a single command: `yarn start`.
 -   Open Gauzy UI on <http://localhost:4200> in your browser (API runs on <http://localhost:3000/api>).
 -   Login with email `admin@ever.co` and password: `admin` for Super Admin user.
@@ -283,7 +283,7 @@ Notes:
 
 The repository ships a [Dev Container](https://containers.dev) definition in [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json): Node 26 and Yarn 1.22, Docker (inside the container) and the GitHub CLI, with ports 3000 (API) and 4200 (web UI) forwarded.
 
--   Open the repository in [GitHub Codespaces](https://codespaces.new/ever-co/ever-gauzy) (pick a machine with at least 4 cores and 16 GB of memory), or in VS Code with the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension ("Dev Containers: Clone Repository in Container Volume" is the fastest on Windows and macOS).
+-   Open the repository in [GitHub Codespaces](https://codespaces.new/ever-co/gauzy) (pick a machine with at least 4 cores and 16 GB of memory), or in VS Code with the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension ("Dev Containers: Clone Repository in Container Volume" is the fastest on Windows and macOS).
 -   `yarn bootstrap` runs once when the container is created. Then run `yarn start` as described above (SQLite by default).
 -   In a codespace, terminals set `API_BASE_URL` to the forwarded API URL `https://<codespace>-3000.app.github.dev`, and `CLIENT_BASE_URL` and `ALLOWED_ORIGINS` to the forwarded web UI URL `https://<codespace>-4200.app.github.dev` ([`.devcontainer/codespaces-env.sh`](.devcontainer/codespaces-env.sh)). Values you set yourself win: in the shell, then in `.env.local`, then in `.env`. The API keeps whichever value is used over the localhost URLs of the tracked `.env.local` (the script lists them in `ENV_LOCAL_NO_OVERRIDE`). The web UI calls the API from your browser, which cannot reach a private forwarded port, so set port 3000 to **Public** in the Ports view (anyone with its URL can then reach that development API and its default seeded accounts: switch it back when you are done). In VS Code desktop you can instead keep the forwarded localhost ports: `export API_BASE_URL=http://localhost:3000 CLIENT_BASE_URL=http://localhost:4200 ALLOWED_ORIGINS=http://localhost:4200` before `yarn start`.
 -   To use PostgreSQL, Redis, MinIO and the other services instead, run `docker compose -f docker-compose.infra.yml up -d` inside the container and point `.env` / `.env.local` at them.
@@ -311,28 +311,28 @@ Breakpoints bind in `apps/api/src` and in the workspace packages (`packages/*/sr
 
 #### General information
 
--   See [Setup Gauzy for Client Server](https://github.com/ever-co/ever-gauzy/wiki/Setup-Gauzy-for-Client-Server) for more information about production setup on your servers.
+-   See [Setup Gauzy for Client Server](https://github.com/ever-co/gauzy/wiki/Setup-Gauzy-for-Client-Server) for more information about production setup on your servers.
 
 #### Kubernetes
 
--   We recommend deploying to Kubernetes (k8s), either manually (see below) or with our [Terraform Modules](https://github.com/ever-co/ever-gauzy-terraform) or [Ever Helm Charts](https://github.com/ever-co/ever-charts).
+-   We recommend deploying to Kubernetes (k8s), either manually (see below) or with our [Terraform Modules](https://github.com/ever-co/gauzy-terraform) or [Ever Helm Charts](https://github.com/ever-co/charts).
 
--   For more simple deployment scenarios with k8s, please see [Kubernetes configurations](https://github.com/ever-co/ever-gauzy/tree/develop/.deploy/k8s), which we are using to deploy Gauzy into [DigitalOcean k8s cluster](https://www.digitalocean.com/products/kubernetes).
+-   For more simple deployment scenarios with k8s, please see [Kubernetes configurations](https://github.com/ever-co/gauzy/tree/develop/.deploy/k8s), which we are using to deploy Gauzy into [DigitalOcean k8s cluster](https://www.digitalocean.com/products/kubernetes).
 
 #### DigitalOcean App Platform
 
-[![Deploy to DO](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/ever-co/ever-gauzy/tree/develop)
+[![Deploy to DO](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/ever-co/gauzy/tree/develop)
 
 -   The button above creates an App Platform app from [`.do/deploy.template.yaml`](.do/deploy.template.yaml): the prebuilt API, web app and worker images, an internal Redis and a development PostgreSQL database, served from one URL (`/api`, `/graphql`, `/public`, `/swg`, `/swg-json` and `/swg-yaml` go to the API, everything else to the web app). The worker and Redis deliver events (outbound webhooks, the search index, GraphQL subscriptions). Before you click "Create", fill in the secrets it asks for: `JWT_SECRET`, `JWT_REFRESH_TOKEN_SECRET`, `JWT_VERIFICATION_TOKEN_SECRET` and `EXPRESS_SESSION_SECRET` (e.g. from `openssl rand -hex 64`), and the three `DEMO_*_PASSWORD` values (e.g. from `openssl rand -hex 24`: the sign-in form takes at most 50 characters). The API refuses to start or to seed its first accounts without them (see "Production" above). The first start migrates and seeds the database, which takes a few minutes. Uploaded files live in the API container, which loses them on every redeploy, until you configure object storage (`FILE_PROVIDER`, e.g. DigitalOcean Spaces), and the development database is meant for trying Gauzy out: switch to a managed production database for real use.
--   For the most simple deployment scenarios (e.g. for yourself or your small organization), check our [DigitalOcean App Platform configurations](https://github.com/ever-co/ever-gauzy/tree/develop/.do) and corresponding [GitHub Action](https://github.com/ever-co/ever-gauzy/blob/develop/.github/workflows/deploy-do-app-platform-stage.yml).
+-   For the most simple deployment scenarios (e.g. for yourself or your small organization), check our [DigitalOcean App Platform configurations](https://github.com/ever-co/gauzy/tree/develop/.do) and corresponding [GitHub Action](https://github.com/ever-co/gauzy/blob/develop/.github/workflows/deploy-do-app-platform-stage.yml).
 
 #### Virtual Instances / Droplets (via SSH)
 
--   Another variant to deploy Gauzy is to use DigitalOcean Droplets or any other virtual instance (with Ubuntu OS) and deploy using SCP/SSH, for example, following [GitHub Action](https://github.com/ever-co/ever-gauzy/blob/develop/.github/workflows/deploy-do-droplet-demo.yml)
+-   Another variant to deploy Gauzy is to use DigitalOcean Droplets or any other virtual instance (with Ubuntu OS) and deploy using SCP/SSH, for example, following [GitHub Action](https://github.com/ever-co/gauzy/blob/develop/.github/workflows/deploy-do-droplet-demo.yml)
 
 #### Pulumi
 
--   In addition, check [Gauzy Pulumi](https://github.com/ever-co/ever-gauzy-pulumi) project (WIP), it makes complex Clouds deployments possible with a single command (`pulumi up`). Note: it currently supports AWS EKS (Kubernetes) for development and production with Application Load Balancers and AWS RDS Serverless PostgreSQL DB deployments. We also implemented deployments to ECS EC2 and Fargate Clusters in the same Pulumi project.
+-   In addition, check [Gauzy Pulumi](https://github.com/ever-co/gauzy-pulumi) project (WIP), it makes complex Clouds deployments possible with a single command (`pulumi up`). Note: it currently supports AWS EKS (Kubernetes) for development and production with Application Load Balancers and AWS RDS Serverless PostgreSQL DB deployments. We also implemented deployments to ECS EC2 and Fargate Clusters in the same Pulumi project.
 
 ### 🚗 Other self-hosting options
 
@@ -369,6 +369,10 @@ Deploy Ever Gauzy instantly with one click on [RepoCloud](https://repocloud.io/d
 [zopday-api]: https://zop.dev/zopday/app/deploy?image=ghcr.io/ever-co/gauzy-api:latest&port=3000&name=gauzy-api
 [zopday-webapp]: https://zop.dev/zopday/app/deploy?image=ghcr.io/ever-co/gauzy-webapp:latest&port=4200&name=gauzy-webapp
 
+#### Deploy on Simafri
+
+[Simafri](https://www.simafri.com) publishes a [step-by-step guide](https://www.simafri.com/en/guides/self-host-ever-gauzy/) to run Gauzy on its managed VPS, based on `docker-compose.caddy.yml`: the API, the worker and the web app with PostgreSQL and Redis, and Caddy serving `/api`, `/graphql`, `/public` and `/swg` from the same HTTPS address as the web app. The guide then covers the first sign-in, backups with `pg_dump` and updates. You keep full access to the server, while Simafri handles its system updates, monitoring and encrypted nightly backups.
+
 ## 💌 Contact Us
 
 <a href="https://cal.com/ever"><img src="https://cal.com/book-with-cal-dark.svg" alt="Book a call with Ever" /></a>
@@ -380,7 +384,7 @@ Deploy Ever Gauzy instantly with one click on [RepoCloud](https://repocloud.io/d
 -   [![Gitter](https://badges.gitter.im/JoinChat.svg)](https://gitter.im/ever-co/ever-gauzy?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
 -   [![Get help on Codementor](https://cdn.codementor.io/badges/get_help_github.svg)](https://www.codementor.io/evereq?utm_source=github&utm_medium=button&utm_term=evereq&utm_campaign=github)
 -   For business inquiries: <mailto:gauzy@ever.co>
--   Please report security vulnerabilities privately, with [GitHub private vulnerability reporting](https://github.com/ever-co/ever-gauzy/security/advisories/new) or to <mailto:security@ever.co> (see our [Security Policy](SECURITY.md))
+-   Please report security vulnerabilities privately, with [GitHub private vulnerability reporting](https://github.com/ever-co/gauzy/security/advisories/new) or to <mailto:security@ever.co> (see our [Security Policy](SECURITY.md))
 -   [Gauzy Platform @ Twitter](https://twitter.com/gauzyplatform)
 -   [Gauzy Platform @ Facebook](https://www.facebook.com/gauzyplatform)
 
@@ -392,17 +396,17 @@ See more details in the [LICENSES.md](LICENSES.md).
 
 In a production setup, all client-side to server-side (backend, APIs) communications should be encrypted using HTTPS/WSS/SSL (REST APIs, GraphQL endpoint, Socket.io WebSockets, etc.).
 
-If you discover any issue regarding security, please disclose the information responsibly and privately, not by creating a public GitHub issue: report it with [GitHub private vulnerability reporting](https://github.com/ever-co/ever-gauzy/security/advisories/new) or by sending an email to <mailto:security@ever.co>. See our [Security Policy](SECURITY.md) for what to include and what happens next.
+If you discover any issue regarding security, please disclose the information responsibly and privately, not by creating a public GitHub issue: report it with [GitHub private vulnerability reporting](https://github.com/ever-co/gauzy/security/advisories/new) or by sending an email to <mailto:security@ever.co>. See our [Security Policy](SECURITY.md) for what to include and what happens next.
 
 ## 🛡️ License
 
-We support the open-source community. If you're building awesome non-profit/open-source projects, we're happy to help and will provide (subject to [acceptance criteria](https://github.com/ever-co/ever-gauzy/wiki/Free-license-and-hosting-for-Non-profit-and-Open-Source-projects)) Ever Gauzy Enterprise edition license and free hosting option! Feel free to contact us at <mailto:ever@ever.co> to make a request. More details are explained in our [Wiki](https://github.com/ever-co/ever-gauzy/wiki/Free-license-and-hosting-for-Non-profit-and-Open-Source-projects).
+We support the open-source community. If you're building awesome non-profit/open-source projects, we're happy to help and will provide (subject to [acceptance criteria](https://github.com/ever-co/gauzy/wiki/Free-license-and-hosting-for-Non-profit-and-Open-Source-projects)) Ever Gauzy Enterprise edition license and free hosting option! Feel free to contact us at <mailto:ever@ever.co> to make a request. More details are explained in our [Wiki](https://github.com/ever-co/gauzy/wiki/Free-license-and-hosting-for-Non-profit-and-Open-Source-projects).
 
 This software is available under the following licenses:
 
--   [Ever® Gauzy™ Platform Community Edition](https://github.com/ever-co/ever-gauzy/blob/develop/LICENSES.md#ever-gauzy-platform-community-edition-license)
--   [Ever® Gauzy™ Platform Small Business](https://github.com/ever-co/ever-gauzy/blob/develop/LICENSES.md#ever-gauzy-platform-small-business-license)
--   [Ever® Gauzy™ Platform Enterprise](https://github.com/ever-co/ever-gauzy/blob/develop/LICENSES.md#ever-gauzy-platform-enterprise-license)
+-   [Ever® Gauzy™ Platform Community Edition](https://github.com/ever-co/gauzy/blob/develop/LICENSES.md#ever-gauzy-platform-community-edition-license)
+-   [Ever® Gauzy™ Platform Small Business](https://github.com/ever-co/gauzy/blob/develop/LICENSES.md#ever-gauzy-platform-small-business-license)
+-   [Ever® Gauzy™ Platform Enterprise](https://github.com/ever-co/gauzy/blob/develop/LICENSES.md#ever-gauzy-platform-enterprise-license)
 
 #### The default Ever® Gauzy™ Platform license, without a valid Ever® Gauzy™ Platform Enterprise or Ever® Gauzy™ Platform Small Business License agreement, is the Ever® Gauzy™ Platform Community Edition License
 
@@ -413,7 +417,7 @@ This software is available under the following licenses:
 ## ™️ Trademarks
 
 **Ever**® is a registered trademark of [Ever Co. LTD](https://ever.co).
-**Ever® Demand™**, **Ever® Gauzy™**, **Ever® Teams™**, **Ever® Rec™**, **Ever® Recu™**, **Ever® Cloc™**, **Ever® Works™** and **Ever® OpenSaaS™** are all trademarks of [Ever Co. LTD](https://ever.co).
+**Ever® Demand™**, **Ever® Gauzy™**, **Ever® Teams™**, **Ever® Rec™**, **Ever® Recu™**, **Ever® Works™** and **Ever® OpenSaaS™** are all trademarks of [Ever Co. LTD](https://ever.co).
 
 The trademarks may only be used with the written permission of Ever Co. LTD. and may not be used to promote or otherwise market competitive products or services.
 
@@ -427,10 +431,10 @@ All other brand and product names are trademarks, registered trademarks, or serv
 
 ## 💪 Thanks to our Contributors
 
-See our contributors list in [CONTRIBUTORS.md](https://github.com/ever-co/ever-gauzy/blob/develop/.github/CONTRIBUTORS.md).
-You can also view a full list of our [contributors tracked by Github](https://github.com/ever-co/ever-gauzy/graphs/contributors).
+See our contributors list in [CONTRIBUTORS.md](https://github.com/ever-co/gauzy/blob/develop/.github/CONTRIBUTORS.md).
+You can also view a full list of our [contributors tracked by Github](https://github.com/ever-co/gauzy/graphs/contributors).
 
-<img src="https://contributors-img.web.app/image?repo=ever-co/ever-gauzy" />
+<img src="https://contributors-img.web.app/image?repo=ever-co/gauzy" />
 
 ## 📊 Activity
 
@@ -438,7 +442,7 @@ You can also view a full list of our [contributors tracked by Github](https://gi
 
 ## ⭐ Star History
 
-[![Star History Chart](https://stats-github.ever.co/svg?repos=ever-co/ever-gauzy&type=Date)](https://stats-github.ever.co/#ever-co/ever-gauzy&Date)
+[![Star History Chart](https://stats-github.ever.co/svg?repos=ever-co/gauzy&type=Date)](https://stats-github.ever.co/#ever-co/gauzy&Date)
 
 ## 💪 Powered By
 
@@ -456,16 +460,16 @@ You can also view a full list of our [contributors tracked by Github](https://gi
 
 #### Copyright © 2019-present, Ever Co. LTD. All rights reserved
 
-[![Circle CI](https://circleci.com/gh/ever-co/ever-gauzy.svg?style=svg)](https://circleci.com/gh/ever-co/ever-gauzy)
-[![codecov](https://codecov.io/gh/ever-co/ever-gauzy/branch/master/graph/badge.svg)](https://codecov.io/gh/ever-co/ever-gauzy)
+[![Circle CI](https://circleci.com/gh/ever-co/gauzy.svg?style=svg)](https://circleci.com/gh/ever-co/gauzy)
+[![codecov](https://codecov.io/gh/ever-co/gauzy/branch/master/graph/badge.svg)](https://codecov.io/gh/ever-co/gauzy)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/8c46f9eb9df64aa9859dea4d572059ac)](https://www.codacy.com/gh/ever-co/ever-gauzy/dashboard?utm_source=github.com&utm_medium=referral&utm_content=ever-co/ever-gauzy&utm_campaign=Badge_Grade)
 [![DeepScan grade](https://deepscan.io/api/teams/3293/projects/16703/branches/363423/badge/grade.svg)](https://deepscan.io/dashboard#view=project&tid=3293&pid=16703&bid=363423)
-[![Known Vulnerabilities](https://snyk.io/test/github/ever-co/ever-gauzy/badge.svg)](https://snyk.io/test/github/ever-co/ever-gauzy)
+[![Known Vulnerabilities](https://snyk.io/test/github/ever-co/gauzy/badge.svg)](https://snyk.io/test/github/ever-co/gauzy)
 [![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fever-co%2Fever-gauzy.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2Fever-co%2Fgauzy?ref=badge_shield)
 [![Crowdin](https://badges.crowdin.net/e/1d2b3405d65a56ec116d0984fd579cc9/localized.svg)](https://ever.crowdin.com/gauzy)
-![CodeRabbit Pull Request Reviews](https://img.shields.io/coderabbit/prs/github/ever-co/ever-gauzy?utm_source=oss&utm_medium=github&utm_campaign=ever-co%2Fever-gauzy&labelColor=171717&color=FF570A&link=https%3A%2F%2Fcoderabbit.ai&label=CodeRabbit+Reviews)
+![CodeRabbit Pull Request Reviews](https://img.shields.io/coderabbit/prs/github/ever-co/gauzy?utm_source=oss&utm_medium=github&utm_campaign=ever-co%2Fgauzy&labelColor=171717&color=FF570A&link=https%3A%2F%2Fcoderabbit.ai&label=CodeRabbit+Reviews)
 
 ## 🔥 P.S
 
--   If you are interested in running an on-demand (delivery) or digital marketplace business, check open-source [Ever Demand Platform](https://github.com/ever-co/ever-demand)
+-   If you are interested in running an on-demand (delivery) or digital marketplace business, check open-source [Ever Demand Platform](https://github.com/ever-co/demand)
 -   [We are Hiring: remote TypeScript / NestJS / Angular developers](https://github.com/ever-co/jobs#available-positions)

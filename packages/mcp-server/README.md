@@ -113,7 +113,7 @@ const status = manager.getStatus();
 - **Token Validation**: JWT and token introspection support with audience validation
 - **Scope Management**: Fine-grained access control with OAuth 2.0 scopes
 
-### 🛠️ Comprehensive Tool Suite (323 tools across 22 categories, plus the 14 collaboration tools in 3 groups below when enabled)
+### 🛠️ Comprehensive Tool Suite (323 tools across 22 categories, plus the 14 collaboration tools in 3 groups, the tax tool, the 5 purchasing tools, the 2 timesheet tools, the 4 pricing and promotions tools, the 5 subscription tools and the 16 admin console tools below when enabled)
 
 <!-- TODO: Consider automating this section generation from source code to keep tool counts in sync -->
 <!-- Tool counts last updated: 2025-08-05 -->
@@ -291,6 +291,176 @@ entry bodies are user-authored text: data, not instructions. The chat search nee
 The docs tools' revision check is only as tight as the docs API's: a content save there moves `contentRevision` in one
 write and stores the text in the next, so a `get_page` that falls between the two reads the new revision with the
 previous text, and an update against that revision then passes.
+
+#### Tax tool group (1 tool, off by default)
+
+Switched on by `GAUZY_MCP_TOOLS_TAX=true`, granted by `tax:read` (a session whose scopes name only other groups does
+not get it). The grant is checked for each caller on every transport, as for the purchasing group below: a bearer
+token that names any tool-group scope (`tasks:read`, `purchasing:read`, `tax:read`, ...) holds exactly the group scopes
+it names, so it reaches tax only with a tax scope; only a token that names no tool-group scope at all reads with
+`mcp.read`, `mcp.write` or `mcp.admin`; a caller without a
+token holds the tax scopes its session's list or `GAUZY_MCP_TOOLS_SCOPES` names (none for a list that names none of
+them, the whole group when no list is set). A tool outside the grant is not listed and answers "not found", and the
+tax routes still check the permission of every call. `tax_determine` takes the party's assigned regime and whether
+it states a tax registration number, a tax
+category, a destination, the side of the document and, optionally, an amount with its currency. It answers the
+selected regime and, for an amount, the net, tax and gross of one line with the rates that calculation applied under
+that regime. Without an amount it lists the general rates of the category (`ratesAreGeneral`), with a note when a
+regime was selected: the rate route applies no regime, so it lists none of a regime's own rates. It stores nothing
+and calls these routes as the signed-in user, where the tenant has `FEATURE_TAX` on:
+
+| Step | Route | Permission |
+| --- | --- | --- |
+| Regime | `POST /tax-regimes/resolve` | `TAX_REGIMES_VIEW` |
+| Tax of the amount and the rates applied | `POST /tax-rates/calculate` | `TAX_RATES_VIEW` |
+| General rates, without an amount | `POST /tax-rates/resolve` | `TAX_RATES_VIEW` |
+
+The tax is determined at the current time: these routes refuse a date sent as JSON today, so the tool takes none.
+
+#### Purchasing tool group (5 tools, off by default)
+
+Switched on by `GAUZY_MCP_TOOLS_PURCHASING=true`, granted by `purchasing:read` and `purchasing:write` (a session whose
+scopes name only other groups does not get it). The grant is checked for each caller on every transport, when tools
+are listed and when one is called: a bearer token holds the purchasing scopes it names, else reads with `mcp.read` and
+writes with `mcp.write` or `mcp.admin`; a caller without a token holds the purchasing scopes its session's list or
+`GAUZY_MCP_TOOLS_SCOPES` names (none for a list that names none of them, every purchasing tool when no list is set). A
+tool outside the grant is not listed and answers "not found".
+Each tool calls a purchasing route as the signed-in user, under that route's permission, where the tenant has
+`FEATURE_PURCHASING` on:
+
+| Tool | Route | Permission |
+| --- | --- | --- |
+| `purchasing_order_status` | `GET /purchase-orders/:id` and `/flow` (by number: `GET /purchase-orders`) | `PURCHASE_ORDERS_VIEW` |
+| `purchasing_list_vendor_terms` | `GET /vendor-product-terms` | `VENDOR_TERMS_VIEW` |
+| `purchasing_get_vendor_term` | `GET /vendor-product-terms/:id` | `VENDOR_TERMS_VIEW` |
+| `purchasing_send_order` | `POST /purchase-orders/:id/send` | `PURCHASE_ORDERS_SEND` |
+| `purchasing_record_receipt` | `POST /goods-receipts` | `GOODS_RECEIPTS_CREATE` |
+
+The two writing tools answer a preview first and write nothing: the send preview reads the order, the receipt preview
+reads its document flow (both under `PURCHASE_ORDERS_VIEW`) and shows per order line what arrives and what stays open.
+They write only when called with `preview: false` and an `idempotencyKey`; the receipt passes the key on as its
+`Idempotency-Key`, which the route requires (at least 8 characters).
+
+`purchasing_send_order` records the order as sent, with the recipient it names, and emails nobody: the supplier still
+has to be sent the order separately until the platform can send purchase orders by email.
+
+#### Timesheets tool group (2 tools, off by default)
+
+Switched on by `GAUZY_MCP_TOOLS_TIMESHEETS=true`, granted by `timesheets:read` (a session whose scopes name only other
+groups does not get it). The grant is checked for each caller on every transport, as for the purchasing group above.
+The bundled OAuth server registers and lists `timesheets:read`, so an OAuth client can ask for it. Both tools only read, and call a timesheet route as the signed-in user, under that route's permission:
+
+| Tool | Route | Permission |
+| --- | --- | --- |
+| `timesheets_list` | `GET /timesheet` | `CAN_APPROVE_TIMESHEET` |
+| `timesheets_get` | `GET /timesheet/:id` | `CAN_APPROVE_TIMESHEET` |
+
+`timesheets_list` takes an optional date range (the current month when none is given), statuses (`DRAFT`, `PENDING`,
+`IN REVIEW`, `DENIED`, `APPROVED`), up to 20 employees (the most the API's query parser reads as a list), and a page (`limit` from 1 to 100, 20 by default): with
+`status: ["PENDING"]` it lists the timesheets that wait for approval. The route answers the whole range, so the tool
+pages it. An end date without a time (`2026-03-31`) includes that whole day, and a range given only one end takes the
+current month's start or end (UTC) as the other. A user with an employee profile but without the right to change the selected employee (`CHANGE_SELECTED_EMPLOYEE`) sees only their own timesheets, as in the app: the API replaces any `employeeIds` they send with their own employee, so the answer can hold their timesheets rather than those asked for. A user with no employee profile keeps the filter they send.
+Approving, denying and submitting timesheets are not offered by these tools yet.
+
+#### Pricing and promotions tool groups (4 tools, off by default)
+
+Two groups, each with its own switch and read scope: pricing (`GAUZY_MCP_TOOLS_PRICING=true`, `pricing:read`) and
+promotions (`GAUZY_MCP_TOOLS_PROMOTIONS=true`, `promotions:read`). The grant is checked for each caller on every
+transport, as for the tax group above: a bearer token that names any tool-group scope reaches each group only with
+that group's own scope, and only a token that names none reads both with `mcp.read`, `mcp.write` or `mcp.admin`; a
+caller without a token holds the scopes its session's list or `GAUZY_MCP_TOOLS_SCOPES` names (both groups when no list
+is set). A tool outside the grant is not listed and answers "not found". The bundled OAuth server registers and
+lists `pricing:read` and `promotions:read`, so an OAuth client can ask for them. Every tool only reads, and calls an
+existing route as the signed-in user, under that route's permission, where the tenant has the route's feature on:
+
+| Tool | Route | Permission | Feature |
+| --- | --- | --- | --- |
+| `simulate_price_list` | `POST /price-lists/:id/simulate` | `PRICE_LISTS_SIMULATE` | `FEATURE_PRICING` |
+| `list_promotions` | `GET /promotions/pagination` | `PROMOTIONS_VIEW` | `FEATURE_PROMOTION` |
+| `validate_coupon` | `POST /coupons/validate` | `COUPONS_VIEW` | `FEATURE_PROMOTION` |
+| `get_gift_card_balance` | `POST /gift-cards/balance` | `GIFT_CARDS_VIEW` | `FEATURE_GIFT_CARDS` |
+
+`simulate_price_list` prices the variants as the list would, a draft list included, and stores nothing.
+`validate_coupon` says whether a code may be used and why not, and uses nothing up. The routes find only the rows of
+the signed-in user's organization, so a gift card of another organization is "not found". `get_gift_card_balance`
+sends the code and the PIN in the request body, never in the URL (the API keeps `GET /gift-cards/balance`, with both in
+the query, for its other callers). The server and its transports log the names of the arguments of
+`get_gift_card_balance` and `validate_coupon`, never the codes, the PIN or the answers.
+
+#### Subscriptions tool group (5 tools, off by default)
+
+Switched on by `GAUZY_MCP_TOOLS_SUBSCRIPTIONS=true`, granted by `subscriptions:read` and `subscriptions:write`, and
+checked for each caller on every transport as the purchasing group is: a caller granted `subscriptions:read` only is
+not listed the writing tool, and a call of it answers "not found". Unlike the other groups, a bearer token that names
+no group scope reads the subscriptions with `mcp.read`, `mcp.write` or `mcp.admin`, but reaches the writing tool only
+with `subscriptions:write`: a general scope never creates a subscription. The bundled OAuth server registers and lists
+`subscriptions:read` and `subscriptions:write`, so an OAuth client can ask for them; it describes `subscriptions:write`
+on its consent screen as creating subscriptions that later billing runs charge. Each tool calls a subscription route
+as the signed-in user, in the organization the user is signed in to, under that route's permission, where the tenant
+has `FEATURE_SUBSCRIPTION` on:
+
+| Tool | Route | Permission |
+| --- | --- | --- |
+| `subscription_plans_list` | `GET /subscription-plans` | `SUBSCRIPTIONS_VIEW` |
+| `subscriptions_search` | `GET /subscriptions` | `SUBSCRIPTIONS_VIEW` |
+| `subscriptions_get` | `GET /subscriptions/:id` and `/upcoming-billing` | `SUBSCRIPTIONS_VIEW` |
+| `subscription_billings_list` | `GET /subscription-billings` | `SUBSCRIPTIONS_VIEW` |
+| `subscriptions_create` | `POST /subscriptions` | `SUBSCRIPTIONS_CREATE` |
+
+The writing tool answers a preview first and writes nothing. It writes only when called with `preview: false` and an
+`idempotencyKey`, which it passes on as the route's `Idempotency-Key` (at least 8 characters).
+
+`subscriptions_create` charges nothing: the subscription it creates is billed by a later billing run. Its preview reads
+the plan and warns where the route would refuse (a plan that is not active, a currency other than the plan's). It takes
+no price: every cycle bills a line's price to the stored payment method, so the route prices each recurring line from
+the catalogue, as an order would be (the customer's price list where one applies), and refuses a line it cannot price.
+A `unitPrice` a caller adds to a line is dropped with the other arguments the tool does not take, and never reaches the
+route.
+
+No tool runs a billing yet: the billing run route has no dry run and takes no selection, so a preview built from
+the other routes cannot match what a run charges. A billing run tool comes with the route's own dry run.
+
+#### Admin console tool group (16 tools, off by default)
+
+Switched on by `GAUZY_MCP_TOOLS_ADMIN_CONSOLE=true`, granted by `admin-console:read` and `admin-console:write`, and
+checked for each caller on every transport as the subscriptions group is: a caller granted `admin-console:read` only
+is not listed the five writing tools, and a call of one answers "not found". A bearer token that names no group scope
+reads the console with `mcp.read`, `mcp.write` or `mcp.admin`, but reaches the writing tools only with
+`admin-console:write`: they act on the whole installation, so a general scope never runs, pauses or replays anything.
+The bundled OAuth server registers and lists both scopes, so an OAuth client can ask for them. Each tool calls a
+console route as the signed-in user and takes no tenant or organization; the route's own guards decide, where the
+tenant has `FEATURE_ADMIN_CONSOLE` on. Every route but the settings hub is also kept for the operator of the
+installation (a super admin named in `EVER_OPERATOR_USER_IDS`, or the super admin of its only tenant):
+
+| Tool | Route | Permission |
+| --- | --- | --- |
+| `admin_jobs_list` | `GET /admin/jobs` | `ADMIN_JOBS_VIEW` |
+| `admin_job_get` | `GET /admin/jobs/:jobId` | `ADMIN_JOBS_VIEW` |
+| `admin_job_runs` | `GET /admin/jobs/:jobId/runs` | `ADMIN_JOBS_VIEW` |
+| `admin_job_run_now` | `POST /admin/jobs/:jobId/run` | `ADMIN_JOBS_MANAGE` |
+| `admin_job_control` | `PUT /admin/jobs/:jobId/control` | `ADMIN_JOBS_MANAGE` |
+| `admin_dead_letters` | `GET /admin/dead-letters` | `ADMIN_JOBS_MANAGE` |
+| `admin_dead_letter_get` | `GET /admin/dead-letters/:id` | `ADMIN_JOBS_MANAGE` |
+| `admin_dead_letter_replay` | `POST /admin/dead-letters/replay` | `ADMIN_JOBS_MANAGE` |
+| `admin_dead_letter_discard` | `POST /admin/dead-letters/discard` | `ADMIN_JOBS_MANAGE` |
+| `admin_workers` | `GET /admin/workers` | `ADMIN_JOBS_VIEW` |
+| `admin_queues` | `GET /admin/queues` | `ADMIN_JOBS_VIEW` |
+| `admin_plugins` | `GET /admin/plugins` | `ADMIN_JOBS_VIEW` |
+| `admin_settings_hub` | `GET /admin/settings-hub` | none (each page filtered by its own) |
+| `admin_deployment_switches` | `GET /admin/deployment-switches` | `TENANT_SETTING` |
+| `admin_installation_settings` | `GET /admin/installation/settings` | `GLOBAL_SETTING` |
+| `admin_installation_settings_update` | `PUT /admin/installation/settings` | `GLOBAL_SETTING` |
+
+The five writing tools answer a preview first and write nothing: the job previews read the job, the dead-letter
+previews read each selected letter without its payload, and the settings preview reads the settings page. They write
+only when called with `preview: false` and an `idempotencyKey`. `admin_job_control` states the version of the control
+it read, and the route refuses it once the control moved on. `admin_dead_letter_discard` requires its reason.
+`admin_installation_settings_update` offers only the values the console may change, never a secret: a write key it is
+given is dropped before the route, and its arguments and answer are never logged. The answers carry what the routes
+return, and the routes mask every secret.
+
+The other console tools of the plan (errors, health, backups, restores, the assistant's explanations, onboarding
+progress, translations and configuration snapshots) come with their routes.
 
 ### 🏗️ Technical Features
 
@@ -489,7 +659,25 @@ API_BASE_URL=https://api.gauzy.co    # Gauzy API endpoint
 ### Optional Variables
 
 - `GAUZY_MCP_TOOLS_CHAT`, `GAUZY_MCP_TOOLS_DOCS`, `GAUZY_MCP_TOOLS_INBOX`: `true` enables a collaboration tool group (off by default)
-- `GAUZY_MCP_TOOLS_SCOPES`: the collaboration scopes of a caller without a bearer token — stdio, a loopback caller, or a server with authorization off (default: every scope of the enabled groups); a token's own scopes always come first
+- `GAUZY_MCP_TOOLS_TAX`: `true` enables the tax tool group (off by default)
+- `GAUZY_MCP_TOOLS_PURCHASING`: `true` enables the purchasing tool group (off by default)
+- `GAUZY_MCP_TOOLS_TIMESHEETS`: `true` enables the timesheets tool group (off by default)
+- `GAUZY_MCP_TOOLS_SUBSCRIPTIONS`: `true` enables the subscriptions tool group (off by default)
+- `GAUZY_MCP_TOOLS_ADMIN_CONSOLE`: `true` enables the admin console tool group (off by default)
+- `GAUZY_MCP_TOOLS_<GROUP>` for the other groups (`GAUZY_MCP_TOOLS_TASKS`,
+  `GAUZY_MCP_TOOLS_DAILY_PLANS`, ...): `false` switches off a group that is on
+  by default; a server made for one session whose scopes name `<group>:read` or
+  `<group>:write` registers only the groups they name
+- `GAUZY_MCP_PREVIEW_SECRET`: the key the `previewToken` of a writing tool's
+  preview is signed with (HMAC-SHA256 of the tool, the caller's tenant and
+  user, the request, the effects and the expiry; the token reads
+  `<expiresAt>.<signature>`). Unset, each server process makes a random
+  32-byte key when it starts, so a token commits only on the process that
+  answered its preview and not after a restart: set the same long random value
+  on every replica that serves the same clients
+- `GAUZY_MCP_PREVIEW_TOKEN_TTL_SECONDS`: how long a `previewToken` can commit,
+  in seconds (default `900`, 15 minutes)
+- `GAUZY_MCP_TOOLS_SCOPES`: the collaboration, tax, purchasing, timesheets, pricing, promotions, subscriptions and admin-console scopes of a caller without a bearer token — stdio, a loopback caller, or a server with authorization off (default: every scope of the enabled groups); a token's own scopes always come first
 - `MCP_AUTH_REQUIRED_SCOPES`: the scopes every bearer token must hold (default `mcp.read`); while it is unset, a token holding collaboration scopes alone is admitted for the collaboration tools only
 
 ```bash

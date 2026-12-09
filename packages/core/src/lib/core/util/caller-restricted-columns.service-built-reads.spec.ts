@@ -303,6 +303,16 @@ describe('Service-built list reads and caller-restricted columns', () => {
 		}
 	});
 
+	it("refuses a caller filter on a share's token hash, sealed token or recipient hash", () => {
+		const share = entity('SharedEntity');
+
+		for (const column of ['tokenHash', 'tokenEncrypted', 'recipientEmailHash']) {
+			const read = { where: { [column]: 'a'.repeat(64) } };
+			request = { query: read };
+			expect(() => assertCallerColumnsAllowed(share, read)).toThrow(BadRequestException);
+		}
+	});
+
 	it("CONTROL: a share's own lookup by token, named by the route path and not the query, still runs", () => {
 		request = { query: {} };
 

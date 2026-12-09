@@ -20,6 +20,7 @@ import {
 	AbstractValidationPipe,
 	BaseQueryDTO,
 	CrudController,
+	FeatureFlagGuard,
 	Idempotent,
 	Permissions,
 	PermissionGuard,
@@ -30,8 +31,10 @@ import {
 	Versioned,
 	versionExpectationOf
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { Fulfillment } from './fulfillment.entity';
 import { FulfillmentService } from './fulfillment.service';
+import { FEATURE_FULFILLMENT } from '../fulfillment.features';
 import { FULFILLMENT_PERMISSIONS } from '../fulfillment.permissions';
 import { fulfillmentVersionOf } from '../fulfillment.types';
 import {
@@ -73,7 +76,8 @@ import {
  * it was based on, and a shipment that moved on in the meantime is refused rather than overwritten.
  */
 @ApiTags('Fulfillment')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_FULFILLMENT)
 @Permissions(FULFILLMENT_PERMISSIONS.FULFILLMENTS_VIEW)
 @Controller('/fulfillments')
 export class FulfillmentController extends CrudController<Fulfillment> {

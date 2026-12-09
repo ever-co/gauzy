@@ -25,6 +25,7 @@ import { ChatMessagePatch, ChatTeamDetails, ChatUiService } from '../../services
 import { clearDraft, ComposerSubmission, MessageComposerComponent } from '../message-composer/message-composer.component';
 import { MessageAction, MessageItemComponent } from '../message-item/message-item.component';
 import { PersonAvatarComponent } from '../person-avatar/person-avatar.component';
+import { ChatConfirm, deleteMessageConfirm } from '../../dialogs/chat-confirm-dialog.component';
 
 /** What the card is open with: a person (our direct conversation) or a team (its channel). */
 type DockTarget = { kind: 'person'; key: string; employeeId: string } | { kind: 'team'; key: string; team: ChatTeamDetails };
@@ -537,6 +538,7 @@ export class ChatDockComponent {
 	private readonly taskStore = inject(ChatTasksService);
 	private readonly createTaskFlow = inject(ChatCreateTaskFlow);
 	private readonly translate = inject(TranslateService);
+	private readonly confirm = inject(ChatConfirm);
 	private readonly locale = inject(LOCALE_ID);
 
 	/** The conversation's files read so far, for the pictures and files of the messages shown. */
@@ -1248,17 +1250,17 @@ export class ChatDockComponent {
 				this.editing.set(message);
 				return;
 			case 'delete':
-				if (typeof window !== 'undefined' && !window.confirm(this.translate.instant('CHAT.MESSAGE.DELETE_CONFIRM'))) return;
-				this.api
-					.remove(message.id)
-					.pipe(takeUntilDestroyed(this.destroyRef))
-					.subscribe({
-						next: () => {
-							// Only the fields the deletion changed: what a refresh brought meanwhile stays.
-							if (this.isCurrent(id)) this.replace({ id: message.id, body: '', deletedAt: new Date() });
-							this.api.notifyChanged();
-						},
-						error: (error) => this.fail(error)
+				// The dialog deletes it (and says why when it cannot): only a deletion that went through comes back here.
+				this.confirm
+					.ask(deleteMessageConfirm(message, this.dockPeople(), new Map(), () => this.api.remove(message.id)))
+					.pipe(
+						filter((confirmed) => confirmed),
+						takeUntilDestroyed(this.destroyRef)
+					)
+					.subscribe(() => {
+						// Only the fields the deletion changed: what a refresh brought meanwhile stays.
+						if (this.isCurrent(id)) this.replace({ id: message.id, body: '', deletedAt: new Date() });
+						this.api.notifyChanged();
 					});
 				return;
 			case 'replaced':

@@ -299,6 +299,10 @@ export enum TimeLogSourceEnum {
 	HUBSTAFF = 'HUBSTAFF',
 	UPWORK = 'UPWORK',
 	TEAMS = 'TEAMS',
+	/**
+	 * Time logs written by the old time tracker that is now Ever Teams. The value is stored in existing rows and
+	 * sent by API clients, so it is kept as is; screens show it with the `TIMESHEET.SOURCES.CLOC` label.
+	 */
 	CLOC = 'CLOC',
 	/** A timer embedded in another product through the Ever Teams kit (widget, script tag or iframe). */
 	EMBED = 'EMBED'

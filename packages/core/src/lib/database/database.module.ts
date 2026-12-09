@@ -67,7 +67,7 @@ const mikroOrmDriver = mikroOrmDriverMap[process.env.DB_TYPE] || TypeOrmCompatib
 				return dbConnectionOptions;
 			},
 			// `migrationsRun` runs the pending migrations inside `initialize()`; the migration-locking data
-			// source makes two processes booting against one Postgres database run them one after the other
+			// source makes two processes booting against one Postgres or MySQL database run them one after the other
 			// (see migration-run-lock.ts).
 			//
 			// On SQLite every transaction shares the data source's one query runner, so the queue installed

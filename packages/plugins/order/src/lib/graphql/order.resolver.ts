@@ -28,6 +28,7 @@ import { OrderLineService } from '../order-line/order-line.service';
 import { OrderShippingMethodService } from '../order-shipping-method/order-shipping-method.service';
 import { OrderTotalsService } from '../order-totals/order-totals.service';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import {
 	FULFILLMENT_STATUSES,
 	ORDER_PAYMENT_STATUSES,
@@ -74,10 +75,14 @@ import {
  * caller with nothing red anywhere. One statement on the class puts every field behind it, and a tenant
  * that switched the capability off is answered the refusal a disabled capability's routes answer with a
  * 404.
+ *
+ * `FEATURE_ORDER` stands beside it, the code every order route is gated on, so GraphQL never serves an
+ * order REST refuses. `requestOrderApproval` and `confirmOrder` read it alone, as their routes do.
  */
 @Resolver('Order')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 export class OrderResolver {
 	constructor(

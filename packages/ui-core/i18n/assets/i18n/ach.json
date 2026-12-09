@@ -182,7 +182,10 @@
 			"ESTIMATE": "crwdns11399:0crwdne11399:0",
 			"EVENT_TYPE": "crwdns11401:0crwdne11401:0",
 			"PRODUCT_TYPE_NO_DATA": "crwdns11481:0crwdne11481:0",
-			"TEAM_DASHBOARD": "crwdns11521:0crwdne11521:0"
+			"TEAM_DASHBOARD": "crwdns11521:0crwdne11521:0",
+			"GOAL_TEMPLATE": "You have not created any goal templates.",
+			"KPI_TEMPLATE": "You have not created any KPI templates.",
+			"ARCHIVED": "There are no archived records."
 		},
 		"TRANSACTION_TYPE": "crwdns7534:0crwdne7534:0",
 		"AMOUNT": "crwdns7536:0crwdne7536:0",
@@ -1215,6 +1218,59 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "Daily limit details",
+				"TITLE_WEEK": "Weekly limit details",
+				"VIEW": "View details",
+				"NO_LIMIT": "No limit set",
+				"OVER_LIMIT": "Over limit",
+				"USED": "Limit used",
+				"BY_DAY": "By day",
+				"DAYS_WORKED": "Days worked: {{ count }} of {{ total }}",
+				"BY_PROJECT": "By project",
+				"TOP_TASKS": "Top tasks",
+				"NO_TIME": "No time logged in this period.",
+				"UNAVAILABLE": "The breakdown could not be loaded.",
+				"FIGURES_UNAVAILABLE": "The figures above could not be read again after the change.",
+				"AVG_ACTIVITY": "Average activity",
+				"ENTRIES": "Time entries",
+				"BILLABLE": "Billable",
+				"DAILY_AVERAGE": "Daily average",
+				"WORKED_BETWEEN": "Worked between",
+				"TIME_SPLIT": "Time by type",
+				"TRACKED": "Tracked",
+				"MANUAL": "Manual",
+				"IDLE": "Idle",
+				"RESUMED": "Resumed",
+				"BY_CLIENT": "By client",
+				"ENTRY_COUNT": "Entries: {{ count }}",
+				"RUNNING": "Running",
+				"MORE_ENTRIES": "More entries: {{ count }}",
+				"PREVIOUS_DAY": "Previous day",
+				"NEXT_DAY": "Next day",
+				"PREVIOUS_WEEK": "Previous week",
+				"NEXT_WEEK": "Next week",
+				"PREVIOUS_EMPLOYEE": "Previous employee",
+				"NEXT_EMPLOYEE": "Next employee",
+				"TIMELINE": "Timeline",
+				"BREAKS_NOTE": "Breaks: {{ duration }}, not counted",
+				"BREAK": "Break",
+				"OVER_LIMIT_NOTE": "Over the limit by {{ over }} ({{ percent }}% of the limit)",
+				"VS_PREVIOUS_DAY": "{{ delta }} vs the day before",
+				"VS_PREVIOUS_WEEK": "{{ delta }} vs the week before",
+				"SAME_AS_PREVIOUS_DAY": "Same as the day before",
+				"SAME_AS_PREVIOUS_WEEK": "Same as the week before",
+				"LOW_ACTIVITY": "Low activity",
+				"OPEN_TIMESHEET": "Open timesheet",
+				"VIEW_SCREENSHOTS": "View screenshots",
+				"DOWNLOAD_PDF": "Download PDF",
+				"OPEN_ENTRY": "Open entry",
+				"TYPE": "Type",
+				"TASK": "Task",
+				"PRINTED_ON": "Printed on {{ date }}"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Open project {{ name }}",
@@ -2417,6 +2473,7 @@
 		"GOAL_SETTINGS": "crwdns7638:0crwdne7638:0",
 		"NO_DESCRIPTION": "crwdns4980:0crwdne4980:0",
 		"PROGRESS": "crwdns4982:0crwdne4982:0",
+		"CURRENT_TARGET": "Current / target",
 		"EXPECTED": "crwdns9554:0crwdne9554:0",
 		"UPDATES": "crwdns4984:0crwdne4984:0",
 		"UPDATE": "crwdns4986:0crwdne4986:0",
@@ -2448,6 +2505,8 @@
 		"GOAL_TEMPLATES": "crwdns9576:0crwdne9576:0",
 		"CREATE_NEW_MENU": "crwdns11247:0crwdne11247:0",
 		"CREATE_FROM_PRESET": "crwdns11249:0crwdne11249:0",
+		"SEARCH_PLACEHOLDER": "Search objectives and key results",
+		"NO_MATCHING_OBJECTIVES": "No objectives match your search.",
 		"SELECT_A_PRESET": "Select a Preset",
 		"ADDITIONAL_DETAILS": "Additional Details",
 		"OWNERSHIP": {
@@ -2474,7 +2533,28 @@
 			"DELETE_TIME_FRAME_CONFIRMATION": "crwdns8778:0crwdne8778:0",
 			"DELETE_KPI_TITLE": "crwdns8780:0crwdne8780:0",
 			"DELETE_KPI_CONFIRMATION": "crwdns8782:0crwdne8782:0",
-			"ANNUAL": "crwdns9578:0crwdne9578:0"
+			"ANNUAL": "crwdns9578:0crwdne9578:0",
+			"TEMPLATE": "Goal Template",
+			"KPI_TEMPLATE": "KPI Template",
+			"KPI_TEMPLATES": "KPI Templates",
+			"ADD_TEMPLATE": "Add Goal Template",
+			"EDIT_TEMPLATE": "Edit Goal Template",
+			"ADD_KPI_TEMPLATE": "Add KPI Template",
+			"EDIT_KPI_TEMPLATE": "Edit KPI Template",
+			"DELETE_TEMPLATE_TITLE": "Delete Goal Template",
+			"DELETE_TEMPLATE_CONFIRMATION": "Are you sure you want to delete this goal template and its key results? This can't be undone.",
+			"DELETE_KPI_TEMPLATE_TITLE": "Delete KPI Template",
+			"DELETE_KPI_TEMPLATE_CONFIRMATION": "Are you sure you want to delete this KPI template? This can't be undone.",
+			"ARCHIVE_KPI_TITLE": "Archive KPI",
+			"ARCHIVE_TEMPLATE_TITLE": "Archive Goal Template",
+			"ARCHIVE_KPI_TEMPLATE_TITLE": "Archive KPI Template",
+			"ARCHIVE_CONFIRMATION": "Are you sure you want to archive '{{ name }}'? You can restore it from the archived list.",
+			"NO_KPI_TEMPLATE_HINT": "Add a KPI template first, in the KPI Templates tab.",
+			"ARCHIVED": "Archived",
+			"GUIDE": {
+				"TITLE": "Objectives and key results",
+				"DESCRIPTION": "Measure each objective with key results and follow its progress on the Goals page."
+			}
 		},
 		"MESSAGE": {
 			"NO_KEY_RESULT": "crwdns7418:0crwdne7418:0",
@@ -2549,6 +2629,44 @@
 			"KPI_DESCRIPTION": "crwdns7660:0crwdne7660:0",
 			"KPI_METRIC": "crwdns7662:0crwdne7662:0",
 			"KPI_LEAD": "crwdns7664:0crwdne7664:0"
+		},
+		"TEMPLATE_CATEGORIES": {
+			"PRODUCT_MANAGEMENT": "Product Management",
+			"SALES": "Sales",
+			"HR": "HR",
+			"MARKETING": "Marketing"
+		},
+		"TEMPLATE_VIEW": {
+			"USE_TEMPLATE": "Use template",
+			"WITH_TARGET": "With a target value",
+			"RELATED": "More templates in this category",
+			"CREATES": "What it creates",
+			"CREATES_HINT": "You choose the owner and the deadline when you use the template.",
+			"BY_TYPE": "Key results by type"
+		},
+		"TIME_FRAME_VIEW": {
+			"TIME_ELAPSED": "Time elapsed",
+			"AHEAD": "{{ count }}% ahead of the expected pace",
+			"BEHIND": "{{ count }}% behind the expected pace",
+			"ON_PACE": "On the expected pace",
+			"COMPLETED": "Completed",
+			"IN_PROGRESS": "In progress",
+			"NOT_STARTED": "Not started",
+			"OBJECTIVES_BY_PROGRESS": "Objectives by progress",
+			"KEY_RESULTS_BY_STATUS": "Key results by status",
+			"VIEW_OBJECTIVES": "View objectives",
+			"NO_OBJECTIVES": "No objectives are due in this time frame yet.",
+			"LOAD_FAILED": "The objectives could not be loaded.",
+			"OTHERS": "Other time frames"
+		},
+		"KPI_VIEW": {
+			"TARGET_MET": "Target met",
+			"AWAY": "{{ value }} away from the target",
+			"MEASURES": "Key results measured by this KPI",
+			"MEASURES_NONE": "No key result is measured by this KPI yet.",
+			"LOAD_FAILED": "The key results could not be loaded.",
+			"OTHERS": "Other KPIs",
+			"OTHER_TEMPLATES": "Other KPI templates"
 		}
 	},
 	"KEY_RESULT_PAGE": {
@@ -2992,6 +3110,14 @@
 			"TEAMS_PAGE": {
 				"MANAGERS": "crwdns4764:0crwdne4764:0",
 				"MEMBERS": "crwdns4766:0crwdne4766:0",
+				"FORM": {
+					"DEFAULT_PROJECT": "Default project",
+					"DEFAULT_PROJECT_HINT": "Tracked time goes to this project when your organization requires a project and the task has none.",
+					"PUBLIC_HINT": "Anyone with the link can open the team's public page.",
+					"PRIVATE_HINT": "The team has no public page.",
+					"COLOR_INVALID": "Enter a color like #3E63DD",
+					"EMOJI_CHOOSE": "Choose an emoji"
+				},
 				"VIEW": {
 					"TABS": {
 						"DETAILS": "Details"
@@ -3417,6 +3543,9 @@
 				"OPERATIONS_CANCEL": "Cancel background operations; cancelling can undo work they already did.",
 				"EVENT_OUTBOX_RETRY": "Retry platform events whose delivery failed.",
 				"IDEMPOTENCY_KEYS_DELETE": "Delete idempotency keys, so that a request can run again.",
+				"OFFLINE_OPERATIONS_SYNC": "Send the work captured on a device while it was offline, so it is applied in the order it was captured.",
+				"OFFLINE_EXCEPTIONS_VIEW": "See the offline actions that could no longer apply, with the choices left for each.",
+				"OFFLINE_EXCEPTIONS_RESOLVE": "Pick one of the choices left for an offline action that could no longer apply.",
 				"UNITS_EDIT": "Create, edit and delete units of measure and their categories.",
 				"PAYMENT_TERMS_EDIT": "Create, edit and delete payment terms.",
 				"PRODUCTS_BULK_IMPORT": "Create or update many catalog products at once from a file.",
@@ -3609,6 +3738,9 @@
 			"EVENT_OUTBOX_RETRY": "Retry Event Outbox Messages",
 			"IDEMPOTENCY_KEYS_VIEW": "View Idempotency Keys",
 			"IDEMPOTENCY_KEYS_DELETE": "Delete Idempotency Keys",
+			"OFFLINE_OPERATIONS_SYNC": "Sync Offline Work",
+			"OFFLINE_EXCEPTIONS_VIEW": "View Offline Exceptions",
+			"OFFLINE_EXCEPTIONS_RESOLVE": "Resolve Offline Exceptions",
 			"WEBHOOKS_VIEW": "View Webhooks",
 			"WEBHOOKS_CREATE": "Create Webhooks",
 			"WEBHOOKS_EDIT": "Edit Webhooks",
@@ -4012,7 +4144,11 @@
 			"STATUS": "crwdns2421:0crwdne2421:0",
 			"JOB_POST_CONTENT": "crwdns2423:0crwdne2423:0",
 			"PROPOSAL_CONTENT": "crwdns2425:0crwdne2425:0",
-			"VIEW_JOB_POST": "crwdns10811:0crwdne10811:0"
+			"VIEW_JOB_POST": "crwdns10811:0crwdne10811:0",
+			"PROJECT_PROPOSAL": "Project Proposal",
+			"ACCEPTED_BY": "Accepted by",
+			"PREPARED_FOR": "Prepared for",
+			"PREPARED_BY": "Prepared by"
 		},
 		"EDIT_PROPOSAL": {
 			"EDIT_PROPOSAL": "crwdns2427:0crwdne2427:0",
@@ -5044,7 +5180,12 @@
 			"REC": "Screen capture and recording",
 			"TRADUORA": "Translation management for teams",
 			"DEMAND": "Commerce and on-demand marketplaces",
-			"TECH": "Engineers and operated agents for hire"
+			"TECH": "Engineers and operated agents for hire",
+			"ONE": "The open platform under Ever apps",
+			"NOW": "The open market for time",
+			"OPS": "Mission control for AI agents and teams",
+			"PAY": "Payments that stream by the second",
+			"FIRE": "Local AI, tuned to your machine"
 		},
 		"PLACEMENT_TITLE": "App Launcher",
 		"PLACEMENT_DESCRIPTION": "Where the shortcut to the other Ever apps sits. Applies to this browser only.",
@@ -5202,7 +5343,17 @@
 			"END_DATE": "Dwe kede mogo",
 			"SELECT_END_DATE": "Yera dwe kede mogo",
 			"DESCRIPTION": "Kweyo",
-			"IS_FAVORITE": "Fɛrɛbɔ"
+			"MANAGER": "Manager",
+			"ORGANIZATION_SPRINTS": "Organization Sprints",
+			"SELECT_SPRINTS": "Sprints",
+			"IS_FAVORITE": "Fɛrɛbɔ",
+			"ADD_MODULE": "Add Module",
+			"EDIT_MODULE": "Edit Module",
+			"MEMBERS": "Members",
+			"TASKS": "Tasks",
+			"DURATION": "Duration",
+			"DURATION_DAY": "1 day",
+			"DURATION_DAYS": "{{ count }} days"
 		}
 	},
 	"SETTINGS_FEATURES": {
@@ -5247,13 +5398,20 @@
 		"INVENTORY_LEDGER_AND_RESERVATIONS": "Inventory ledger and reservations",
 		"GRAPHQL": "GraphQL",
 		"WAREHOUSE_MANAGEMENT": "Warehouse management",
+		"STOCK_VALUATION": "Stock valuation",
 		"FULFILLMENT": "Fulfillment",
 		"RETURNS_CLAIMS_AND_EXCHANGES": "Returns, claims and exchanges",
 		"SUBSCRIPTIONS_AND_RECURRING_BILLING": "Subscriptions and recurring billing",
 		"PURCHASING": "Purchasing",
+		"ADMINISTRATION_CONSOLE": "Administration console",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Entitlements, activations and licence keys",
+		"REPORT_BUILDER": "Report builder",
 		"MARKETPLACE": "Marketplace",
+		"INTEGRATION_HUB": "Integration hub",
 		"GLOBAL_SEARCH": "Global search",
+		"BUSINESS_DOCUMENTS": "Business documents",
+		"ORGANIZATION_STRUCTURE": "Organization structure",
+		"ADVANCED_ACCESS_CONTROL": "Advanced access control",
 		"MULTI-CURRENCY_PRICING": "Multi-currency pricing",
 		"MULTI-REGION_PRICING": "Multi-region pricing",
 		"MULTI-LOCATION_ALLOCATION": "Multi-location allocation",
@@ -5271,6 +5429,11 @@
 		"SUBSCRIPTION_BILLING_RUN": "Subscription billing run",
 		"MARKETPLACE_PAYOUTS": "Marketplace payouts",
 		"SCHEDULED_SELLER_PAYOUTS": "Scheduled seller payouts",
+		"ITEM_MASTER": "Item master",
+		"PRICING_RULES": "Pricing rules",
+		"RECORD_ACCESS_RULES": "Record access rules",
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Directory sign-in and provisioning",
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Personal data requests and retention",
 		"DOCUMENTS": "Documents"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -5397,6 +5560,9 @@
 		"WAREHOUSE_MANAGEMENT": {
 			"ZONES_BINS_PICK_WAVES_PICK_LISTS_PACKING_AND_CARRIER_MANIFESTS.": "Zones, bins, pick waves, pick lists, packing and carrier manifests."
 		},
+		"STOCK_VALUATION": {
+			"VALUATION_LAYERS_COSTING_METHODS_LANDED_COST_STOCK_CLOSING_AND_INTEGRITY_CHECKS.": "Valuation layers, costing methods, landed cost, stock closing and integrity checks."
+		},
 		"FULFILLMENT": {
 			"SHIPPING_PROFILES_AND_OPTIONS_FULFILLMENTS_LABELS_AND_THE_PACKING_AND_MANIFEST_FLOW.": "Shipping profiles and options, fulfillments, labels and the packing and manifest flow."
 		},
@@ -5409,14 +5575,32 @@
 		"PURCHASING": {
 			"PURCHASE_ORDERS_VENDOR_TERMS_AND_GOODS_RECEIPTS.": "Purchase orders, vendor terms and goods receipts."
 		},
+		"ADMINISTRATION_CONSOLE": {
+			"SETUP_ONBOARDING_TRANSLATIONS_AND_BACKUPS_FOR_TENANTS_AND_JOBS_ERRORS_AND_HEALTH_FOR_THE_OPERATOR.": "Setup, onboarding, translations and backups for tenants, and jobs, errors and health for the operator."
+		},
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {
 			"ENTITLEMENTS_THEIR_ACTIVATIONS_AND_THE_KEYS_ISSUED_AGAINST_THEM.": "Entitlements, their activations and the keys issued against them."
+		},
+		"REPORT_BUILDER": {
+			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Report definitions over any dataset, report cards on dashboards, schedules and exports."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Sellers, offerings, commission, payouts and settlements."
 		},
+		"INTEGRATION_HUB": {
+			"WEBHOOK_SCREENS_EVENT_AND_API_CATALOGUES_INBOUND_ENDPOINTS_CONNECTED_ACCOUNTS_AND_THE_CALL_LOG.": "Webhook screens, event and API catalogues, inbound endpoints, connected accounts and the call log."
+		},
 		"GLOBAL_SEARCH": {
 			"THE_SEARCH_SUGGEST_AND_FACET_ENDPOINTS_AND_THE_INDEX_DEFINITIONS_THEY_READ.": "The search, suggest and facet endpoints and the index definitions they read."
+		},
+		"BUSINESS_DOCUMENTS": {
+			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Numbering series, document flow, change sets, recurrence and bulk runs for business documents."
+		},
+		"ORGANIZATION_STRUCTURE": {
+			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Company profiles, group trees, inherited defaults and records shared across organizations."
+		},
+		"ADVANCED_ACCESS_CONTROL": {
+			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Role bundles, access profiles, field rules, sharing, user types, sign-in and key policies and the audit trail."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "More than one currency on a channel: exchange-rate use, currency overrides and FX conversion."
@@ -5468,6 +5652,21 @@
 		},
 		"SCHEDULED_SELLER_PAYOUTS": {
 			"AUTOMATIC_PAYOUT_RUNS_ON_A_SELLER_PAYOUT_SCHEDULE.": "Automatic payout runs on a seller payout schedule."
+		},
+		"ITEM_MASTER": {
+			"ITEM_KINDS_BRANDS_INHERITED_DEFAULTS_BARCODES_ATTRIBUTES_AND_BUNDLES.": "Item kinds, brands, inherited defaults, barcodes, attributes and bundles."
+		},
+		"PRICING_RULES": {
+			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Pricing rules, list chains, price guards and the basket quote on selling and buying documents."
+		},
+		"RECORD_ACCESS_RULES": {
+			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Rules on which records of a type each audience reads and changes, and user restrictions."
+		},
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": {
+			"IDENTITY_PROVIDERS_OF_THE_TENANT_DIRECTORY_SYNC_AND_THE_PROVISIONING_OF_USERS_FROM_THEM.": "Identity providers of the tenant, directory sync and the provisioning of users from them."
+		},
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": {
+			"DATA_COPY_AND_ERASURE_REQUESTS_RETENTION_POLICIES_LEGAL_HOLDS_AND_DATA_RESIDENCY.": "Data copy and erasure requests, retention policies, legal holds and data residency."
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Central hub for company documents: uploads, wiki pages, review, and AI knowledge"
@@ -5865,7 +6064,16 @@
 			"MODULE_CREATED": "Module neno kibalo niber.",
 			"MODULE_UPDATED": "Module neno me kicari maber.",
 			"MODULE_SAVE_ERROR": "Kwero module ma neno opire.",
-			"PASSWORD_REQUIRED": "Iye nyig mato bedo muko."
+			"PASSWORD_REQUIRED": "Iye nyig mato bedo muko.",
+			"GOAL_TEMPLATE_CREATED": "Goal template '{{ name }}' was added",
+			"GOAL_TEMPLATE_UPDATED": "Goal template '{{ name }}' was changed",
+			"GOAL_TEMPLATE_DELETED": "Goal template '{{ name }}' was removed",
+			"KPI_TEMPLATE_CREATED": "KPI template '{{ name }}' was added",
+			"KPI_TEMPLATE_UPDATED": "KPI template '{{ name }}' was changed",
+			"KPI_TEMPLATE_DELETED": "KPI template '{{ name }}' was removed",
+			"GOAL_SETTING_ARCHIVED": "'{{ name }}' was archived",
+			"GOAL_SETTING_RESTORED": "'{{ name }}' was restored",
+			"GOAL_SETTING_IN_USE": "'{{ name }}' is measured by key results of: {{ users }}. Change those key results first."
 		}
 	},
 	"ACCEPT_INVITE": {
@@ -6407,6 +6615,7 @@
 			"email-estimate": "crwdns4544:0crwdne4544:0",
 			"email-invoice": "crwdns4546:0crwdne4546:0",
 			"invoice-reminder": "Invoice Reminder",
+			"order-confirmation": "Order Confirmation",
 			"invite-employee": "crwdns4548:0crwdne4548:0",
 			"invite-user": "crwdns4550:0crwdne4550:0",
 			"appointment-confirmation": "crwdns7812:0crwdne7812:0",
@@ -7156,10 +7365,22 @@
 		"MODULE_TASKS": "{{ count }} tasks"
 	},
 	"PROJECT_VIEW": {
+		"FULL_SCREEN": "Full screen",
+		"EXIT_FULL_SCREEN": "Exit full screen",
+		"MAKE_PUBLIC": "Make public",
+		"MAKE_PRIVATE": "Make private",
+		"MAKE_PUBLIC_CONFIRM": "Are you sure you want to make this project public?",
+		"MAKE_PUBLIC_HINT": "Everyone in the organization can see a public project, not only its members.",
+		"DELETE": {
+			"TITLE": "Delete project",
+			"WARNING": "The project is deleted for good, with its tasks, sprints, modules and expenses. Its tracked time is kept, without a project.",
+			"ACKNOWLEDGE": "I understand that this can't be undone"
+		},
 		"TABS": {
 			"OVERVIEW": "Overview",
 			"BOARD": "Board",
 			"ACTIVITY": "Activity",
+			"GOALS": "Goals",
 			"COMMENTS": "Comments",
 			"DOCUMENTS": "Documents"
 		},
@@ -7177,8 +7398,40 @@
 			"CLEAR": "Clear filters",
 			"RESULTS": "{{ shown }} of {{ total }} tasks"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "View",
+			"BOARD": "Board",
+			"LIST": "List"
+		},
+		"BOARD_LIST": {
+			"TASK": "Task",
+			"ASSIGNEES": "Assignees",
+			"PRIORITY": "Priority",
+			"STATUS": "Status",
+			"DUE": "Due date",
+			"TIME_WORKED": "Time worked",
+			"CREATED": "Created",
+			"UPDATED": "Updated",
+			"ACTIONS": "Actions",
+			"SELECT_ALL": "Select all",
+			"SELECT_TASK": "Select {{ title }}",
+			"SELECTION": "Selected tasks",
+			"SELECTED": "selected",
+			"SELECTED_ONE": "selected",
+			"CLEAR_SELECTION": "Clear selection",
+			"DELETE_COUNT": "{{ count }} tasks",
+			"DELETE_COUNT_ONE": "this task"
+		},
 		"ACTIVITY": "Activity",
 		"ACTIVITY_CAPTION": "Recent changes to the project and its tasks",
+		"GOALS_CAPTION": "Objectives with a key result on this project",
+		"NO_GOALS": "No objectives are linked to this project yet",
+		"OPEN_GOALS": "Open Goals",
+		"GOALS_LOAD_ERROR": "The goals could not be loaded.",
+		"GOAL_ROLLBACK_FAILED": "The key result could not be saved, and the objective “{{ name }}” could not be removed. Open Goals to finish or delete it.",
+		"GOAL_PROGRESS_NOT_SAVED": "The key result was saved, but the progress of “{{ name }}” could not be updated. Use the warning on its row to try again.",
+		"GOAL_PROGRESS_RETRY_FAILED": "The progress of “{{ name }}” still could not be updated.",
+		"GOAL_PROGRESS_PENDING": "Progress not updated. Try again",
 		"NO_ACTIVITY": "No activity yet",
 		"ACTIVITY_PARTIAL": "Some activity could not be loaded, so this list may be incomplete.",
 		"ACTIVITY_CREATED": "{{ actor }} created",

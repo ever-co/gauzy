@@ -28,6 +28,7 @@ import {
 import { KeyResultProgressChartComponent } from './keyresult-progress-chart/keyresult-progress-chart.component';
 import { EditObjectiveComponent } from './edit-objective/edit-objective.component';
 import { EditKeyResultsComponent } from './edit-keyresults/edit-keyresults.component';
+import { GoalLeadComponent } from './goal-lead/goal-lead.component';
 import { GoalDetailsComponent } from './goal-details/goal-details.component';
 import { KeyResultDetailsComponent } from './keyresult-details/keyresult-details.component';
 import { KeyResultUpdateComponent } from './keyresult-update/keyresult-update.component';
@@ -72,6 +73,7 @@ import { BaseChartDirective } from 'ng2-charts';
 		GoalTemplateSelectModule,
 		GoalLevelSelectModule,
 		TaskSelectModule,
+		GoalLeadComponent,
 		TranslatePipe,
 		NgxPermissionsModule,
 		EmployeeMultiSelectModule,

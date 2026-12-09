@@ -21,6 +21,7 @@ import {
 	resolveConnectionWindow
 } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { StockCountLine } from './../stock-count-line/stock-count-line.entity';
 import { StockCountLineService } from './../stock-count-line/stock-count-line.service';
@@ -39,6 +40,7 @@ import { StockCountLineService } from './../stock-count-line/stock-count-line.se
 @Resolver('StockCountLine')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 export class StockCountLineResolver {
 	constructor(

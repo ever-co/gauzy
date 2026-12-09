@@ -2,7 +2,14 @@ import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { Logger, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { EventBusModule, FeatureModule, RolePermissionModule, TenantSettingModule } from '@gauzy/core';
+import {
+	EMBEDDING_MODEL_SOURCE,
+	EMBEDDING_SERVICE_OPTIONS,
+	EventBusModule,
+	FeatureModule,
+	RolePermissionModule,
+	TenantSettingModule
+} from '@gauzy/core';
 import { SchedulerModule } from '@gauzy/scheduler';
 import { DocumentActivityLogSubscriber } from './activity/document-activity-log.subscriber';
 import { ChatCaptureSubscriber } from './capture/chat-capture.subscriber';
@@ -25,6 +32,7 @@ import { DocsAiService } from './knowledge/ai/docs-ai.service';
 import { DocsChatToolsService } from './knowledge/chat-tools/docs-chat-tools.service';
 import { DOCS_KNOWLEDGE_SEARCH_SERVICE } from './knowledge/chat-tools/docs-knowledge-search.types';
 import { DocumentClassifierService } from './knowledge/classification/document-classifier.service';
+import { DOCS_EMBEDDING_SERVICE_OPTIONS } from './knowledge/embedding/docs-embedding.options';
 import { EmbeddingService } from './knowledge/embedding/embedding.service';
 import { ExtractionProviders } from './knowledge/extraction';
 import { DocumentIndexService } from './knowledge/indexing/document-index.service';
@@ -131,6 +139,10 @@ const QUEUE_WORKER_ENABLED = isDocsQueueWorkerEnabled();
 		// pure producer.
 		...(QUEUE_WORKER_ENABLED ? [DocsProcessingWorker] : []),
 		DocsRecoveryService,
+		// The embedding service injects both as optional tokens: without them it would resolve no model, and
+		// every document would be indexed keyword-only without any error.
+		{ provide: EMBEDDING_MODEL_SOURCE, useExisting: DocsAiService },
+		{ provide: EMBEDDING_SERVICE_OPTIONS, useValue: DOCS_EMBEDDING_SERVICE_OPTIONS },
 		// Import of exported workspaces (`GAUZY_DOCS_IMPORT_ENABLED`): the request side, the `docs.import` runner the
 		// pipeline resolves by token, and its persistence / storage seam.
 		DocumentImportService,

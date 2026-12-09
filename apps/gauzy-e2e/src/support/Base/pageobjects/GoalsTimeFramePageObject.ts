@@ -9,7 +9,7 @@ export const GoalsTimeFramePage = {
 	saveTimeFrameButtonCss: 'nb-card-footer > button[status="success"]',
 	editButtonCss: '.gauzy-button-container button.action.primary',
 	deleteButtonCss: '.gauzy-button-container button.action:has(nb-icon[status="danger"])',
-	confirmDeleteButtonCss: 'nb-card-footer > button[status="success"]',
+	confirmDeleteButtonCss: 'ga-goal-delete-confirm nb-card-footer button[status="danger"]',
 	verifyTimeFrameCss: 'div.ng-star-inserted',
 	verifyEmptyTableCss: 'tr.ng-star-inserted > td',
 	toastrMessageCss: 'nb-toast.ng-trigger'

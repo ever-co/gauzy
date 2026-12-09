@@ -1,7 +1,15 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, firstValueFrom } from 'rxjs';
-import { ID, IPagination, IProposal, IProposalCreateInput, IProposalFindInput } from '@gauzy/contracts';
+import {
+	ID,
+	IPagination,
+	IProposal,
+	IProposalCreateInput,
+	IProposalFindInput,
+	IProposalNeighbours,
+	IProposalNeighboursFindInput
+} from '@gauzy/contracts';
 import { toParams } from '@gauzy/ui-core/common';
 import { API_PREFIX } from '@gauzy/ui-core/common';
 
@@ -22,6 +30,47 @@ export class ProposalsService {
 		return firstValueFrom(
 			this.http.get<IPagination<IProposal>>(`${API_PREFIX}/proposal`, {
 				params: toParams({ where, relations })
+			})
+		);
+	}
+
+	/**
+	 * Reads one page of proposals in a given order. The endpoint returns 10 rows unless `take` says
+	 * otherwise (at most 100), and `skip` is the page number, starting at 1.
+	 *
+	 * @param where - The conditions the proposals must match (organization and tenant at least).
+	 * @param options - The order, the page size (`take`), the page number (`skip`), and the fields to select.
+	 * @returns A promise that resolves to that page and the total number of matching proposals.
+	 */
+	getPage(
+		where: IProposalFindInput,
+		options: {
+			order?: Partial<Record<keyof IProposal, 'ASC' | 'DESC'>>;
+			take?: number;
+			skip?: number;
+			select?: Partial<Record<keyof IProposal, boolean>>;
+		} = {}
+	): Promise<IPagination<IProposal>> {
+		return firstValueFrom(
+			this.http.get<IPagination<IProposal>>(`${API_PREFIX}/proposal/pagination`, {
+				params: toParams({ where, ...options })
+			})
+		);
+	}
+
+	/**
+	 * Gets the proposals just before and just after one proposal in the proposals list: newest
+	 * `valueDate` first, then newest `createdAt`, then `id`. The server finds both in one request,
+	 * one query per side, and returns their ids and dates.
+	 *
+	 * @param id - The open proposal.
+	 * @param where - The employee selected in the header, if any: the list then shows only theirs.
+	 * @returns A promise that resolves to the previous and next proposal, each `null` at an end of the list.
+	 */
+	getNeighbours(id: ID, where: IProposalNeighboursFindInput = {}): Promise<IProposalNeighbours> {
+		return firstValueFrom(
+			this.http.get<IProposalNeighbours>(`${API_PREFIX}/proposal/${id}/neighbours`, {
+				params: toParams({ ...(where.employeeId ? { employeeId: where.employeeId } : {}) })
 			})
 		);
 	}

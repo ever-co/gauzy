@@ -162,7 +162,7 @@ Per plugin set, PostgreSQL, MySQL and SQLite branches written with the shared co
   `1791000021110-CreateCarrierTables` (presets, accounts, consignments, tracking events),
   `1791000021120-CreateTripTables` (drivers, vehicles, trips, stops, positions), `1791000021130-CreateProofAndInstallationTables`
   (proofs, installations, preferences), `1791000021150-EnableFulfillmentForActiveTenants`
-  (data: enable the `FEATURE_FULFILLMENT` toggle for tenants holding fulfilment, option or profile rows), email
+  (data: enable the `FEATURE_FULFILLMENT` toggle for every tenant, so existing tenants keep the routes), email
   templates `delivery-shipped`, `delivery-dispatched`, `delivery-arriving`, `delivery-delivered`, `delivery-exception`,
   `return-authorised` (seed, every locale). Permissions and default grants are plugin contributions; no migration is
   needed for them.

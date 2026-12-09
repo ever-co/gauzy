@@ -6,14 +6,14 @@
  * exported so every aggregate that changes stock injects it instead of writing a level row directly.
  */
 import { Module } from '@nestjs/common';
-import { EventBusModule, RolePermissionModule } from '@gauzy/core';
+import { EventBusModule, FeatureModule, RolePermissionModule } from '@gauzy/core';
 import { StockLevelController } from './stock-level.controller';
 import { StockLevelService } from './stock-level.service';
 import { StockLevelResolver } from '../graphql/stock-level.resolver';
 
 @Module({
 	controllers: [StockLevelController],
-	imports: [RolePermissionModule, EventBusModule],
+	imports: [RolePermissionModule, FeatureModule, EventBusModule],
 	providers: [StockLevelService, StockLevelResolver],
 	exports: [StockLevelService]
 })

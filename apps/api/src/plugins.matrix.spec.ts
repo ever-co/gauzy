@@ -24,11 +24,18 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-realtime' &&
 		name !== '@gauzy/plugin-chat' &&
 		name !== '@gauzy/plugin-task-automations' &&
+		name !== '@gauzy/plugin-report-builder' &&
+		name !== '@gauzy/plugin-integration-hub' &&
+		name !== '@gauzy/plugin-advanced-access' &&
 		name !== '@gauzy/plugin-email-provider-resend' &&
 		name !== '@gauzy/plugin-email-provider-postmark' &&
 		name !== '@gauzy/plugin-email-provider-mailgun' &&
 		name !== '@gauzy/plugin-email-provider-sendgrid' &&
-		name !== '@gauzy/plugin-email-provider-ses'
+		name !== '@gauzy/plugin-email-provider-ses' &&
+		name !== '@gauzy/plugin-business-documents' &&
+		name !== '@gauzy/plugin-inventory-valuation' &&
+		name !== '@gauzy/plugin-organization-structure' &&
+		name !== '@gauzy/plugin-admin-console'
 );
 
 class AuthZitadelPlugin {}
@@ -36,6 +43,7 @@ class AuthKeycloakPlugin {}
 class AuthOidcPlugin {}
 class EverStatsPlugin {}
 class EverConnectPlugin {}
+class EverConnectLicencePlugin {}
 class IntegrationEverWorksPlugin {}
 class IntegrationLinearPlugin {}
 class IntegrationJiraPlugin {}
@@ -46,6 +54,9 @@ class InboxPlugin {}
 class RealtimePlugin {}
 class ChatPlugin {}
 class TaskAutomationsPlugin {}
+class ReportBuilderPlugin {}
+class IntegrationHubPlugin {}
+class AdvancedAccessPlugin {}
 class EmailProviderSesPlugin {}
 class EmailProviderSendGridPlugin {}
 class EmailProviderMailgunPlugin {}
@@ -53,6 +64,10 @@ class EmailProviderPostmarkPlugin {}
 class InboxEmailPlugin {}
 class InboxDeliveryPlugin {}
 class EmailProviderResendPlugin {}
+class BusinessDocumentsPlugin {}
+class InventoryValuationPlugin {}
+class OrganizationStructurePlugin {}
+class AdminConsolePlugin {}
 
 /** A stand-in plugin class; `init()` mimics the configurable plugins. */
 function stubPluginClass() {
@@ -96,6 +111,7 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 			}));
 			jest.doMock('@gauzy/plugin-ever-connect', () => ({
 				EverConnectPlugin,
+				EverConnectLicencePlugin,
 				isEverConnectEnabled: jest.requireActual('../../../packages/plugins/ever-connect/src/lib/ever-connect-enabled').isEverConnectEnabled
 			}));
 			jest.doMock('@gauzy/plugin-integration-ever-works', () => ({
@@ -141,6 +157,21 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 				isTaskAutomationsEnabled: jest.requireActual('../../../packages/plugins/task-automations/src/lib/task-automations-enabled')
 					.isTaskAutomationsEnabled
 			}));
+			// The package's own list builder runs, over a stand-in of its plugin class.
+			jest.doMock('../../../packages/plugins/report-builder/src/lib/report-builder.plugin', () => ({ ReportBuilderPlugin }));
+			jest.doMock('@gauzy/plugin-report-builder', () =>
+				jest.requireActual('../../../packages/plugins/report-builder/src/lib/report-builder-plugins')
+			);
+			jest.doMock('@gauzy/plugin-integration-hub', () => ({
+				IntegrationHubPlugin,
+				isIntegrationHubEnabled: jest.requireActual('../../../packages/plugins/integration-hub/src/lib/integration-hub-enabled')
+					.isIntegrationHubEnabled
+			}));
+			jest.doMock('@gauzy/plugin-advanced-access', () => ({
+				AdvancedAccessPlugin,
+				isAdvancedAccessEnabled: jest.requireActual('../../../packages/plugins/advanced-access/src/lib/advanced-access-enabled')
+					.isAdvancedAccessEnabled
+			}));
 			// The Docs package also exports the switch of its live sessions, called while the list is built.
 			jest.doMock('@gauzy/plugin-docs', () => ({
 				DocsPlugin: stubPluginClass(),
@@ -167,6 +198,10 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 				EmailProviderSesPlugin,
 				isSesEnabled: jest.requireActual('../../../packages/plugins/email-provider-ses/src/lib/ses-enabled').isSesEnabled
 			}));
+			jest.doMock('@gauzy/plugin-business-documents', () => ({ BusinessDocumentsPlugin }));
+			jest.doMock('@gauzy/plugin-inventory-valuation', () => ({ InventoryValuationPlugin }));
+			jest.doMock('@gauzy/plugin-organization-structure', () => ({ OrganizationStructurePlugin }));
+			jest.doMock('@gauzy/plugin-admin-console', () => ({ AdminConsolePlugin }));
 			// eslint-disable-next-line @typescript-eslint/no-var-requires
 			plugins = require('./plugins').plugins;
 		});
@@ -276,6 +311,22 @@ describe('API plugin list: Ever Platform connection', () => {
 			const plugins = loadPlugins({ EVER_CONNECT_ENABLED: value });
 			expect(plugins.includes(EverConnectPlugin)).toBe(loaded);
 			expect(warn.mock.calls.filter(([message]) => String(message).includes('EVER_CONNECT_ENABLED'))).toHaveLength(lines);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	// The licence summary answers "not connected" where the connection is off: it is loaded with every value.
+	it.each([
+		['unset (the default)', undefined],
+		['false', 'false'],
+		['true', 'true'],
+		['yes', 'yes']
+	])('EVER_CONNECT_ENABLED %s: the licence summary is loaded, once', (_name, value) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins({ EVER_CONNECT_ENABLED: value });
+			expect(plugins.filter((plugin) => plugin === EverConnectLicencePlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}
@@ -451,6 +502,135 @@ describe('API plugin list: task automations', () => {
 			const plugins = loadPlugins({ GAUZY_TASK_AUTOMATIONS_ENABLED: value });
 			expect(plugins.includes(TaskAutomationsPlugin)).toBe(loaded);
 			expect(warn.mock.calls.filter(([message]) => String(message).includes('GAUZY_TASK_AUTOMATIONS_ENABLED'))).toHaveLength(lines);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: report builder', () => {
+	it.each([
+		['unset (the default)', undefined, false, 0],
+		['empty', '', false, 0],
+		['false', 'false', false, 0],
+		['true', 'true', true, 0],
+		['TRUE', 'TRUE', false, 1],
+		['1', '1', false, 1],
+		['yes', 'yes', false, 1]
+	])('GAUZY_REPORT_BUILDER_ENABLED %s: loaded %s, %i log line(s)', (_name, value, loaded, lines) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins({ GAUZY_REPORT_BUILDER_ENABLED: value });
+			expect(plugins.includes(ReportBuilderPlugin)).toBe(loaded);
+			expect(warn.mock.calls.filter(([message]) => String(message).includes('GAUZY_REPORT_BUILDER_ENABLED'))).toHaveLength(lines);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it('leaves the rest of the list as it is', () => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const off = loadPlugins({ GAUZY_REPORT_BUILDER_ENABLED: undefined });
+			const on = loadPlugins({ GAUZY_REPORT_BUILDER_ENABLED: 'true' });
+			expect(on.filter((plugin) => plugin !== ReportBuilderPlugin)).toHaveLength(off.length);
+			expect(on).toHaveLength(off.length + 1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: integration hub', () => {
+	it.each([
+		['unset (the default)', undefined, false, 0],
+		['empty', '', false, 0],
+		['false', 'false', false, 0],
+		['true', 'true', true, 0],
+		['TRUE', 'TRUE', false, 1],
+		['1', '1', false, 1]
+	])('GAUZY_INTEGRATION_HUB_ENABLED %s: loaded %s, %i log line(s)', (_name, value, loaded, lines) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins({ GAUZY_INTEGRATION_HUB_ENABLED: value });
+			expect(plugins.includes(IntegrationHubPlugin)).toBe(loaded);
+			expect(warn.mock.calls.filter(([message]) => String(message).includes('GAUZY_INTEGRATION_HUB_ENABLED'))).toHaveLength(lines);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it('adds itself and nothing else when switched on, and leaves the list as it is when off', () => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const off = loadPlugins({ GAUZY_INTEGRATION_HUB_ENABLED: undefined });
+			const on = loadPlugins({ GAUZY_INTEGRATION_HUB_ENABLED: 'true' });
+			expect(off.includes(IntegrationHubPlugin)).toBe(false);
+			expect(on.filter((plugin) => plugin === IntegrationHubPlugin)).toHaveLength(1);
+			expect(on).toHaveLength(off.length + 1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: advanced access', () => {
+	it.each([
+		['unset (the default)', undefined, false, 0],
+		['empty', '', false, 0],
+		['false', 'false', false, 0],
+		['true', 'true', true, 0],
+		['TRUE', 'TRUE', false, 1],
+		['1', '1', false, 1]
+	])('GAUZY_ADVANCED_ACCESS_ENABLED %s: loaded %s, %i log line(s)', (_name, value, loaded, lines) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins({ GAUZY_ADVANCED_ACCESS_ENABLED: value });
+			expect(plugins.includes(AdvancedAccessPlugin)).toBe(loaded);
+			expect(warn.mock.calls.filter(([message]) => String(message).includes('GAUZY_ADVANCED_ACCESS_ENABLED'))).toHaveLength(lines);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it('adds itself and nothing else when switched on, and leaves the list as it is when off', () => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const off = loadPlugins({ GAUZY_ADVANCED_ACCESS_ENABLED: undefined });
+			const on = loadPlugins({ GAUZY_ADVANCED_ACCESS_ENABLED: 'true' });
+			expect(off.includes(AdvancedAccessPlugin)).toBe(false);
+			expect(on.filter((plugin) => plugin === AdvancedAccessPlugin)).toHaveLength(1);
+			expect(on).toHaveLength(off.length + 1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: organization structure', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === OrganizationStructurePlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: administration console', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true', EVER_STATS_ENABLED: 'false' }]
+	])('is loaded once %s, with no switch of its own', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === AdminConsolePlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}
@@ -642,6 +822,29 @@ describe('API plugin list: Amazon SES email provider', () => {
 	it('comes after the Inbox email plugin', () => {
 		const plugins = loadPlugins({ GAUZY_INBOX_ENABLED: 'true', GAUZY_INBOX_EMAIL_ENABLED: 'true', EMAIL_PROVIDER_SES_ENABLED: 'true' });
 		expect(plugins.indexOf(EmailProviderSesPlugin)).toBeGreaterThan(plugins.indexOf(InboxEmailPlugin));
+	});
+});
+
+describe('API plugin list: business documents', () => {
+	it.each([
+		['with no switch set', {}],
+		['with every optional plugin switched off', { GAUZY_INBOX_ENABLED: 'false', GAUZY_REALTIME_ENABLED: 'false', GAUZY_TASK_AUTOMATIONS_ENABLED: 'false' }]
+	])('loads the plugin once %s: its routes are switched per tenant by FEATURE_BUSINESS_DOCUMENTS', (_name, env) => {
+		const plugins = loadPlugins(env);
+		expect(plugins.filter((plugin) => plugin === BusinessDocumentsPlugin)).toHaveLength(1);
+	});
+});
+
+describe('API plugin list: stock valuation', () => {
+	it.each([
+		['with no switch set', {}],
+		[
+			'with every optional plugin switched off',
+			{ GAUZY_INBOX_ENABLED: 'false', GAUZY_REALTIME_ENABLED: 'false', GAUZY_TASK_AUTOMATIONS_ENABLED: 'false' }
+		]
+	])('loads the plugin once %s: its layers are switched per tenant by FEATURE_INVENTORY_VALUATION', (_name, env) => {
+		const plugins = loadPlugins(env);
+		expect(plugins.filter((plugin) => plugin === InventoryValuationPlugin)).toHaveLength(1);
 	});
 });
 

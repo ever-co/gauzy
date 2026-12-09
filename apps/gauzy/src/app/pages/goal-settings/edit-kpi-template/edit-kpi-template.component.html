@@ -1,0 +1,161 @@
+<nb-card class="min-width-60vw">
+	<nb-card-header class="header">
+		<div class="title">
+			{{
+				(kpiTemplate ? 'GOALS_PAGE.SETTINGS.EDIT_KPI_TEMPLATE' : 'GOALS_PAGE.SETTINGS.ADD_KPI_TEMPLATE')
+					| translate
+			}}
+		</div>
+		<button
+			type="button"
+			class="cancel"
+			[disabled]="saving()"
+			[attr.aria-label]="'BUTTONS.CLOSE' | translate"
+			(click)="close()"
+		>
+			<i class="fas fa-times" aria-hidden="true"></i>
+		</button>
+	</nb-card-header>
+	<nb-card-body>
+		<div class="kpi-layout">
+			<!-- Inert while it is saved: a change made then would not be. -->
+			<form class="kpi-form" [formGroup]="form" [attr.inert]="saving() ? '' : null" (ngSubmit)="save()">
+				<div
+					class="field span-6"
+					(mouseenter)="helper.set('name')"
+					(focusin)="helper.set('name')"
+					(mouseleave)="helper.set('')"
+					(focusout)="helper.set('')"
+				>
+					<label for="kpi-template-name" class="label">{{ 'FORM.LABELS.NAME' | translate }}</label>
+					<input
+						type="text"
+						id="kpi-template-name"
+						nbInput
+						fullWidth
+						formControlName="name"
+						[placeholder]="'GOALS_PAGE.FORM.PLACEHOLDERS.KPI_NAME' | translate"
+					/>
+				</div>
+
+				<div
+					class="field span-6"
+					(mouseenter)="helper.set('description')"
+					(focusin)="helper.set('description')"
+					(mouseleave)="helper.set('')"
+					(focusout)="helper.set('')"
+				>
+					<label for="kpi-template-description" class="label">
+						{{ 'FORM.LABELS.DESCRIPTION_OPTIONAL' | translate }}
+					</label>
+					<textarea
+						id="kpi-template-description"
+						nbInput
+						fullWidth
+						formControlName="description"
+						[placeholder]="'GOALS_PAGE.FORM.PLACEHOLDERS.KPI_DESCRIPTION' | translate"
+					></textarea>
+				</div>
+
+				<div
+					class="field span-3"
+					(mouseenter)="helper.set('metric')"
+					(focusin)="helper.set('metric')"
+					(mouseleave)="helper.set('')"
+					(focusout)="helper.set('')"
+				>
+					<label for="kpi-template-metric" class="label">
+						{{ 'GOALS_PAGE.FORM.LABELS.KPI_METRIC' | translate }}
+					</label>
+					<nb-select id="kpi-template-metric" fullWidth formControlName="type">
+						@for (metric of kpiMetricEnum | keyvalue; track metric.key) {
+						<nb-option [value]="metric.value">
+							{{ 'GOALS_PAGE.KPI_METRIC.' + metric.key | translate }}
+						</nb-option>
+						}
+					</nb-select>
+				</div>
+
+				@if (hasUnit) {
+				<div class="field span-3">
+					<ga-goal-custom-unit-select
+						[parentFormGroup]="form"
+						[numberUnits]="numberUnits"
+					></ga-goal-custom-unit-select>
+				</div>
+				}
+
+				<div class="field span-2">
+					<label for="kpi-template-current" class="label">
+						{{ 'GOALS_PAGE.FORM.LABELS.CURRENT_VALUE' | translate }}
+					</label>
+					<input
+						type="number"
+						step="1"
+						id="kpi-template-current"
+						nbInput
+						fullWidth
+						formControlName="currentValue"
+						[placeholder]="'GOALS_PAGE.FORM.LABELS.CURRENT_VALUE' | translate"
+					/>
+				</div>
+
+				<div class="field span-2">
+					<label for="kpi-template-operator" class="label">
+						{{ 'GOALS_PAGE.FORM.LABELS.KPI_SHOULD_BE' | translate }}
+					</label>
+					<nb-select id="kpi-template-operator" fullWidth formControlName="operator">
+						@for (operator of kpiOperatorEnum | keyvalue; track operator.key) {
+						<nb-option [value]="operator.value">
+							{{ 'GOALS_PAGE.KPI_OPERATOR.' + operator.key | translate }}
+						</nb-option>
+						}
+					</nb-select>
+				</div>
+
+				<div class="field span-2">
+					<label for="kpi-template-target" class="label">
+						{{ 'KEY_RESULT_PAGE.FORM.LABELS.TARGET_VALUE' | translate }}
+					</label>
+					<input
+						type="number"
+						step="1"
+						id="kpi-template-target"
+						nbInput
+						fullWidth
+						formControlName="targetValue"
+						[placeholder]="'KEY_RESULT_PAGE.FORM.LABELS.TARGET_VALUE' | translate"
+					/>
+				</div>
+			</form>
+
+			<aside class="kpi-help" aria-live="polite" aria-atomic="true">
+				@if (helper() === 'name') {
+				<div [innerHTML]="'GOALS_PAGE.HELPER_TEXT.KPI_NAME' | translate"></div>
+				} @else if (helper() === 'description') {
+				<p>{{ 'GOALS_PAGE.HELPER_TEXT.KPI_DESCRIPTION' | translate }}</p>
+				} @else if (helper() === 'metric') {
+				<p>{{ 'GOALS_PAGE.HELPER_TEXT.KPI_METRIC' | translate }}</p>
+				} @else {
+				<div [innerHTML]="'GOALS_PAGE.HELPER_TEXT.KPI_GENERAL' | translate"></div>
+				}
+			</aside>
+		</div>
+	</nb-card-body>
+	<nb-card-footer class="footer">
+		<button type="button" nbButton ghost status="basic" size="small" [disabled]="saving()" (click)="close()">
+			{{ 'BUTTONS.CANCEL' | translate }}
+		</button>
+		<button
+			type="button"
+			class="save"
+			[disabled]="form.invalid || saving()"
+			nbButton
+			status="success"
+			size="small"
+			(click)="save()"
+		>
+			{{ 'BUTTONS.SAVE' | translate }}
+		</button>
+	</nb-card-footer>
+</nb-card>

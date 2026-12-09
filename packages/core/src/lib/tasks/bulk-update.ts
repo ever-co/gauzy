@@ -205,7 +205,7 @@ export interface IUpdateRecordChanges<T> {
 }
 
 /** Whether two record ids name the same record, none being one too (no record, or a cleared one). */
-function sameRecord(first: ID | null | undefined, second: ID | null | undefined): boolean {
+export function sameRecord(first: ID | null | undefined, second: ID | null | undefined): boolean {
 	if (!first || !second) return !first && !second;
 	return recordKey(first) === recordKey(second);
 }

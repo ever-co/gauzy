@@ -34,6 +34,7 @@ import { EmployeePlaceholderTransferService } from '../../../employee-placeholde
 import { UserOrganizationService } from '../../../user-organization/user-organization.services';
 import { assertEmployeeNotEnded, createInvitedEmployee } from '../../invited-employee';
 import { ExistingAccountSignInRequiredException } from '../../existing-account-sign-in-required';
+import { teamManagerColumnsOfInvite } from '../../invite-team-manager';
 import { RequestContext } from './../../../core/context';
 
 /**
@@ -498,6 +499,7 @@ export class InviteAcceptEmployeeHandler implements ICommandHandler<InviteAccept
 
 		// Update team members
 		if (invite.teams) {
+			const managerColumns = await teamManagerColumnsOfInvite(invite, this.inviteService);
 			await Promise.all(
 				invite.teams.map(async (team: IOrganizationTeam) => {
 					let members = team.members || [];
@@ -510,6 +512,7 @@ export class InviteAcceptEmployeeHandler implements ICommandHandler<InviteAccept
 					member.organizationId = employee.organizationId;
 					member.tenantId = employee.tenantId;
 					member.employee = employee;
+					Object.assign(member, managerColumns);
 
 					// Add member to team
 					members = [...members, member];

@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { HttpException, HttpStatus, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DeleteResult, FindOneOptions, UpdateResult } from 'typeorm';
 import {
 	ActionTypeEnum,
@@ -16,15 +16,34 @@ import { TaskLinkedIssue } from './task-linked-issue.entity';
 import { MikroOrmTaskLinkedIssueRepository } from './repository/mikro-orm-linked-issue.repository';
 import { TypeOrmTaskLinkedIssueRepository } from './repository/type-orm-linked-issue.repository';
 import { taskRelatedIssueRelationMap } from './task-linked-issue.helper';
+import {
+	assertWriteAllowed,
+	ITaskLinkCheck,
+	ITaskWriteGuard,
+	TASK_WRITE_GUARD,
+	WriteGuardRefusedException
+} from '../../time-tracking/time-tracking.ports';
 
 @Injectable()
 export class TaskLinkedIssueService extends TenantAwareCrudService<TaskLinkedIssue> {
 	constructor(
 		typeOrmTaskLinkedIssueRepository: TypeOrmTaskLinkedIssueRepository,
 		mikroOrmTaskLinkedIssueRepository: MikroOrmTaskLinkedIssueRepository,
-		private readonly activityLogService: ActivityLogService
+		private readonly activityLogService: ActivityLogService,
+		// Asked before a link between two tasks is written, when a feature binds it; unbound, nothing is asked.
+		@Optional() @Inject(TASK_WRITE_GUARD) private readonly writeGuard?: ITaskWriteGuard
 	) {
 		super(typeOrmTaskLinkedIssueRepository, mikroOrmTaskLinkedIssueRepository);
+	}
+
+	/**
+	 * Refuses the link when the bound guard refuses it (422 with its code).
+	 *
+	 * @param check - The link as it will be written, and the one stored for a change.
+	 */
+	private async assertLinkAllowed(check: ITaskLinkCheck): Promise<void> {
+		const verdict = await this.writeGuard?.beforeLink?.(check);
+		assertWriteAllowed(verdict);
 	}
 
 	/**
@@ -38,6 +57,9 @@ export class TaskLinkedIssueService extends TenantAwareCrudService<TaskLinkedIss
 	async create(entity: ITaskLinkedIssueCreateInput): Promise<ITaskLinkedIssue> {
 		const tenantId = RequestContext.currentTenantId() || entity.tenantId;
 		const { organizationId } = entity;
+
+		// A feature that rules on task dependencies may refuse the link, before it is written
+		await this.assertLinkAllowed({ link: { ...entity, tenantId }, previous: null });
 
 		try {
 			const taskLinkedIssue = await super.create({ ...entity, tenantId });
@@ -83,6 +105,10 @@ export class TaskLinkedIssueService extends TenantAwareCrudService<TaskLinkedIss
 				throw new NotFoundException('Task linked issue not found');
 			}
 
+			// A feature that rules on task dependencies may refuse the changed link, before it is written
+			const link = { ...existingTaskLinkedIssue, ...input, tenantId, id };
+			await this.assertLinkAllowed({ link, previous: existingTaskLinkedIssue });
+
 			const updatedTaskLinkedIssue = await super.create({ ...input, tenantId, id });
 
 			// Generate the activity log
@@ -103,6 +129,10 @@ export class TaskLinkedIssueService extends TenantAwareCrudService<TaskLinkedIss
 			// return the updated task linked issue
 			return updatedTaskLinkedIssue;
 		} catch (error) {
+			// A bound guard's refusal keeps its 422 and its code
+			if (error instanceof WriteGuardRefusedException) {
+				throw error;
+			}
 			// Handle errors and return an appropriate error response
 			throw new HttpException(`Failed to update task linked issue: ${error.message}`, HttpStatus.BAD_REQUEST);
 		}

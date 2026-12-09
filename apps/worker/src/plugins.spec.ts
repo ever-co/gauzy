@@ -10,6 +10,7 @@
  * same list against the real classes and their real module graphs.
  */
 jest.mock('@gauzy/plugin-docs', () => ({ DocsPlugin: class DocsPlugin {} }));
+jest.mock('@gauzy/plugin-admin-console', () => ({ AdminConsoleSchedulePlugin: class AdminConsoleSchedulePlugin {} }));
 // The Ever Works integration keeps its real switch (the function the list calls), with a stub class.
 jest.mock('@gauzy/plugin-integration-ever-works', () => ({
 	IntegrationEverWorksPlugin: class IntegrationEverWorksPlugin {},
@@ -66,6 +67,7 @@ jest.mock('@gauzy/plugin-order', () => {
 // `Reflect.defineMetadata` in the stubs above needs the polyfill before any of them is evaluated.
 import 'reflect-metadata';
 import { resolvePluginLoadOrder } from '@gauzy/plugin';
+import { AdminConsoleSchedulePlugin } from '@gauzy/plugin-admin-console';
 import { CartPlugin } from '@gauzy/plugin-cart';
 import { CatalogPlugin } from '@gauzy/plugin-catalog';
 import { DocsPlugin } from '@gauzy/plugin-docs';
@@ -134,6 +136,13 @@ describe('worker plugins', () => {
 		expect(() =>
 			resolvePluginLoadOrder([CatalogPlugin, PricingPlugin, InventoryPlugin, CartPlugin, OrderPlugin] as never)
 		).toThrow(/Plugin OrderPlugin requires TaxPlugin/);
+	});
+
+	it("hosts the administration console's worker half whatever the switches, as the API always loads the console", () => {
+		// This is the process whose scheduler runs the jobs: an operator's pause holds and a "run now" is taken only
+		// where the console's half is hosted, so a worker without it would leave every request pending.
+		expect(plugins).toContain(AdminConsoleSchedulePlugin);
+		expect(plugins.filter((plugin) => plugin === AdminConsoleSchedulePlugin)).toHaveLength(1);
 	});
 
 	it('lists each plugin once, so no queue is registered twice in one process', () => {

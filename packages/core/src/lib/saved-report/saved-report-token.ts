@@ -1,20 +1,16 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+	generateRandomToken,
+	hashRandomToken,
+	isRandomTokenShaped,
+	randomTokenHashesMatch
+} from '../core/util/hashed-token';
 
 /** What a report link's token starts with, so that a leaked one is recognisable in logs and by secret scanners. */
 export const SAVED_REPORT_TOKEN_PREFIX = 'gsr_';
 
-/** 256 bits from the CSPRNG: nothing to guess. */
-const SECRET_BYTES = 32;
-
-/** The length of those bytes in base64url, without padding. */
-const SECRET_LENGTH = 43;
-
-/** The whole shape of a token. */
-const TOKEN_SHAPE = new RegExp(`^${SAVED_REPORT_TOKEN_PREFIX}[A-Za-z0-9_-]{${SECRET_LENGTH}}$`);
-
 /** @returns A new plain token for a report link. */
 export function generateSavedReportToken(): string {
-	return `${SAVED_REPORT_TOKEN_PREFIX}${randomBytes(SECRET_BYTES).toString('base64url')}`;
+	return generateRandomToken(SAVED_REPORT_TOKEN_PREFIX);
 }
 
 /**
@@ -23,7 +19,7 @@ export function generateSavedReportToken(): string {
  * @param value What the link carried.
  */
 export function isWellFormedSavedReportToken(value: unknown): value is string {
-	return typeof value === 'string' && TOKEN_SHAPE.test(value);
+	return isRandomTokenShaped(value, SAVED_REPORT_TOKEN_PREFIX);
 }
 
 /**
@@ -34,7 +30,7 @@ export function isWellFormedSavedReportToken(value: unknown): value is string {
  * @returns The hex digest (64 characters).
  */
 export function hashSavedReportToken(token: string): string {
-	return createHash('sha256').update(token).digest('hex');
+	return hashRandomToken(token);
 }
 
 /**
@@ -44,13 +40,5 @@ export function hashSavedReportToken(token: string): string {
  * @param presented The digest of the token the link carried.
  */
 export function savedReportTokenHashesMatch(stored: string | null | undefined, presented: string): boolean {
-	if (!stored) {
-		return false;
-	}
-	const storedBytes = Buffer.from(stored, 'utf8');
-	const presentedBytes = Buffer.from(presented, 'utf8');
-	if (storedBytes.length !== presentedBytes.length) {
-		return false;
-	}
-	return timingSafeEqual(storedBytes, presentedBytes);
+	return randomTokenHashesMatch(stored, presented);
 }

@@ -66,7 +66,7 @@
   `packages/core/src/lib/auth/auth.controller.ts`, `packages/core/src/lib/public-share/invoice/public-invoice.controller.ts`.
   Test: `packages/core/src/lib/public-form-defence/public-form-defence.service.spec.ts`: each signal blocks; a stub
   caller gets the same verdicts with this plugin not loaded; the existing booking, team join, sign-up and
-  `public-share` routes answer exactly as before while their setting is off (spec AC-21).
+  `public-share` routes answer exactly as before while their setting is off (spec AC-21). (Defence, port and settings: PR #12231, 8b9ec30d46; the four existing routes read their switch once the organization level of the settings store, `organization-setup` T51, is merged; sign-up has no organization, so its switch is per tenant)
 
 ## Phase 2 — Services, endpoints, events
 

@@ -39,7 +39,7 @@
   `data-exchange.model.ts` types of T1, and the `record-type.model.ts` parts of T1 follow `custom-fields-and-forms` T1.
   Test: `packages/core/src/lib/plugin-contributions/plugin-data-exchange.registry.spec.ts` (duplicates refused, union
   of two plugins, inert with no contribution); `packages/core/src/lib/plugin-contributions/core-record-import.spec.ts`
-  (creator per type, permission refused, match keys).
+  (creator per type, permission refused, match keys). (Registry and helpers: PR #12224, a029d97e85; `core-record-import.ts` still open: its creators must validate each row with the bulk route DTO first.)
 - [ ] **T3** (parallel). `RECORD_DELETION_LISTENERS` hook in `packages/core/src/lib/core/entities/subscribers/`
   (`record-deletion-listeners.subscriber.ts`) after a
   registered type's soft removal. Test: unbound port changes nothing; bound listener receives type, ids and actor.

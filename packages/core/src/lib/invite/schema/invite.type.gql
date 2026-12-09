@@ -83,6 +83,8 @@ type Invite {
 	member's time to the person. Null for every other invitation, and once the member is gone.
 	"""
 	placeholderEmployeeId: ID
+	"Whether accepting makes the person a manager of the invitation's teams. False or null for every other invitation."
+	isTeamManager: Boolean
 	"The tenant the invitation belongs to, by identifier. Stamped by the delivered write."
 	tenantId: ID
 	"The organization the invitation is into, by identifier."
@@ -278,6 +280,11 @@ input CreateInvitesInput {
 	invitationExpirationPeriod: String
 	"The name to greet the invited people by. Omit to greet the address alone."
 	fullName: String
+	"""
+	Makes the invited people managers of the invitation's teams when they accept. Only a caller who may
+	make managers of each of those teams with their members' work states it. Omit to invite members.
+	"""
+	isTeamManager: Boolean
 	"""
 	The link the message points at instead of the platform's own acceptance page. When it is stated the
 	message carries this address with the invitation's own query parameters appended.

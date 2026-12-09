@@ -243,6 +243,19 @@ function isSensitiveQueryValue(value: string, isSensitive: IsSensitive, depth: n
 	return url !== undefined && redactPathAndQuery(url, isSensitive, undefined, depth + 1) !== url;
 }
 
+/**
+ * Whether a text must be hidden whatever it is named, by the rule the request log applies to a query value: it is or
+ * holds a JWT or an email address, it is JSON with a sensitive field, or it is a URL with something to redact in it.
+ * JSON that does not parse is hidden, since it cannot be checked.
+ *
+ * @param value - The text, decoded.
+ * @param isSensitive - Decides whether a field or parameter name is sensitive; see
+ * {@link createSensitiveParameterMatcher}.
+ */
+export function isSensitiveText(value: string, isSensitive: IsSensitive = createSensitiveParameterMatcher()): boolean {
+	return isSensitiveQueryValue(value, isSensitive, 0);
+}
+
 /** One `key=value` pair of a query string, with the value redacted when the key or the value is sensitive. */
 function redactQueryPair(pair: string, isSensitive: IsSensitive, depth: number): string {
 	const separator = pair.indexOf('=');

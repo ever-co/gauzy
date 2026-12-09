@@ -22,6 +22,7 @@ function build(options: {
 	existingAccount?: boolean;
 	employees?: EmployeeRow[];
 	members?: MemberRow[];
+	isTeamManager?: boolean;
 }) {
 	const invite = {
 		id: 'invite-1',
@@ -29,13 +30,15 @@ function build(options: {
 		tenantId: TENANT,
 		organizationId: ORGANIZATION,
 		actionDate: new Date('2026-11-21T00:00:00.000Z'),
-		teams: options.teams
+		teams: options.teams,
+		isTeamManager: options.isTeamManager
 	};
 	const inviteService = {
 		findOneByIdString: jest.fn(async () => invite),
 		claimInvite: jest.fn(async () => true),
 		releaseInvite: jest.fn(async () => undefined),
-		update: jest.fn(async () => undefined)
+		update: jest.fn(async () => undefined),
+		findTeamManagerRole: jest.fn(async () => ({ id: 'role-manager', name: 'MANAGER' }))
 	};
 	const organizationService = {
 		findOneByIdString: jest.fn(async () => ({ id: ORGANIZATION, tenantId: TENANT, invitesAllowed: true }))
@@ -259,5 +262,25 @@ describe('InviteAcceptUserHandler', () => {
 
 		expect(inviteService.releaseInvite).toHaveBeenCalledWith('invite-1');
 		expect(inviteService.update).not.toHaveBeenCalled();
+	});
+
+	it('makes the invitee of a manager invitation a manager of each team it names (ever-co/ever-teams#5739)', async () => {
+		const { accept, members, inviteService } = build({ teams: [PLATFORM, DESIGN], isTeamManager: true });
+
+		await accept();
+
+		expect(members).toEqual([
+			expect.objectContaining({ organizationTeamId: PLATFORM.id, isManager: true, roleId: 'role-manager' }),
+			expect.objectContaining({ organizationTeamId: DESIGN.id, isManager: true, roleId: 'role-manager' })
+		]);
+		expect(inviteService.findTeamManagerRole).toHaveBeenCalledWith(TENANT);
+	});
+
+	it('reads no role for an invitation that does not make a manager', async () => {
+		const { accept, inviteService } = build({ teams: [PLATFORM] });
+
+		await accept();
+
+		expect(inviteService.findTeamManagerRole).not.toHaveBeenCalled();
 	});
 });

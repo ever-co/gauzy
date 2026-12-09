@@ -82,7 +82,7 @@ export class OAuth2ClientManager {
 
 	// Default supported scopes for MCP
 	/** The scopes a client may register and request: the general ones, and the per-group collaboration ones. */
-	private readonly DEFAULT_SCOPES = ['mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write'];
+	private readonly DEFAULT_SCOPES = ['mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write', 'timesheets:read', 'tax:read', 'purchasing:read', 'purchasing:write', 'pricing:read', 'promotions:read', 'subscriptions:read', 'subscriptions:write', 'admin-console:read', 'admin-console:write'];
 	private readonly DEFAULT_GRANT_TYPES = ['authorization_code', 'refresh_token'];
 	private readonly DEFAULT_RESPONSE_TYPES = ['code'];
 

@@ -2,8 +2,8 @@ import {
 	RelationId,
 	JoinColumn
 } from 'typeorm';
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsString, IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
 import { IReport, IReportCategory, IReportOrganization } from '@gauzy/contracts';
 import { BaseEntity } from '../core/entities/internal';
 import { ReportCategory } from './report-category.entity';
@@ -47,6 +47,13 @@ export class Report extends BaseEntity implements IReport {
 	@IsString()
 	@MultiORMColumn({ default: false })
 	showInMenu?: boolean;
+
+	/** The feature code the row belongs to: listed only for tenants with that feature on. */
+	@ApiPropertyOptional({ type: () => String, maxLength: 64 })
+	@IsOptional()
+	@IsString()
+	@MultiORMColumn({ nullable: true, length: 64 })
+	featureKey?: string | null;
 
 	/** Additional virtual columns */
 	@VirtualMultiOrmColumn()

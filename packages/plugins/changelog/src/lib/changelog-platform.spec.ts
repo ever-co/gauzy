@@ -32,7 +32,7 @@ describe('changelog product keys', () => {
 		expect(toChangelogPlatformKey(42)).toBe(42);
 	});
 
-	it.each(['gauzy', 'ever-teams', 'ever-works', 'ever-platform', 'cloc1'])('accepts %s', (key) => {
+	it.each(['gauzy', 'ever-teams', 'ever-works', 'ever-platform', 'ever1'])('accepts %s', (key) => {
 		expect(isChangelogPlatformKey(key)).toBe(true);
 	});
 

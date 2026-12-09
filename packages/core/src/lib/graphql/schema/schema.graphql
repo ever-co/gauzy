@@ -11053,6 +11053,13 @@ type Mutation {
   brings it back). A credit line is money owed back and is never hard-deleted.
   """
   deleteOrderCreditLine(id: ID!): OrderDeleteResult!
+
+  """
+  Sends the confirmation of a confirmed, processing or completed order to its buyer again, always to the
+  order's own e-mail: the caller cannot name another address. Refused with ORDER_NOT_CONFIRMED for any other
+  order. Rate limited to 5 calls a minute. `sent` says whether the e-mail went.
+  """
+  sendOrderConfirmation(id: ID!, idempotencyKey: String): OrderConfirmationDelivery!
   createPaymentProvider(input: CreatePaymentProviderInput!): CreatePaymentProviderPayload!
   updatePaymentProvider(input: UpdatePaymentProviderInput!): UpdatePaymentProviderPayload!
   deletePaymentProvider(id: ID!): DeletePaymentProviderPayload!
@@ -26748,6 +26755,11 @@ type Invite {
   placeholderEmployeeId: ID
 
   """
+  Whether accepting makes the person a manager of the invitation's teams. False or null for every other invitation.
+  """
+  isTeamManager: Boolean
+
+  """
   The tenant the invitation belongs to, by identifier. Stamped by the delivered write.
   """
   tenantId: ID
@@ -26981,6 +26993,12 @@ input CreateInvitesInput {
   The name to greet the invited people by. Omit to greet the address alone.
   """
   fullName: String
+
+  """
+  Makes the invited people managers of the invitation's teams when they accept. Only a caller who may
+  make managers of each of those teams with their members' work states it. Omit to invite members.
+  """
+  isTeamManager: Boolean
 
   """
   The link the message points at instead of the platform's own acceptance page. When it is stated the
@@ -51024,6 +51042,20 @@ type OrderDeleteResult {
   Whether a row of the caller's was there to retire; a delete of one that was not answers false.
   """
   deleted: Boolean!
+}
+
+"""
+Whether the order confirmation e-mail was handed to the mail transport, to whom, and when it was not, why.
+"""
+type OrderConfirmationDelivery {
+  sent: Boolean!
+  recipient: String
+
+  """
+  Why it was not sent: NO_RECIPIENT (the order carries no address) or EMAIL_NOT_SENT (the mail transport
+  refused it, or the address is of a domain the platform never emails).
+  """
+  reason: String
 }
 
 enum PaymentCollectionStatus {

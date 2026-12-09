@@ -236,7 +236,10 @@
 			"TEAM_DASHBOARD": "Non hai nessuna squadra",
 			"PLUGIN": "Non hai installato alcun plugin.",
 			"PLUGIN_MARKETPLACE": "Questo plugin non è disponibile sul marketplace",
-			"LOADING": "Caricamento..."
+			"LOADING": "Caricamento...",
+			"GOAL_TEMPLATE": "Non hai creato nessun modello di obiettivo.",
+			"KPI_TEMPLATE": "Non hai creato nessun modello di KPI.",
+			"ARCHIVED": "Non ci sono elementi archiviati."
 		},
 		"QUEUE": "Coda",
 		"ATTEMPTS": "Tentativi",
@@ -1326,6 +1329,59 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "Dettagli del limite giornaliero",
+				"TITLE_WEEK": "Dettagli del limite settimanale",
+				"VIEW": "Visualizza dettagli",
+				"NO_LIMIT": "Nessun limite impostato",
+				"OVER_LIMIT": "Oltre il limite",
+				"USED": "Limite utilizzato",
+				"BY_DAY": "Per giorno",
+				"DAYS_WORKED": "Giorni lavorati: {{ count }} su {{ total }}",
+				"BY_PROJECT": "Per progetto",
+				"TOP_TASKS": "Attività principali",
+				"NO_TIME": "Nessun tempo registrato in questo periodo.",
+				"UNAVAILABLE": "Impossibile caricare il dettaglio.",
+				"FIGURES_UNAVAILABLE": "Non è stato possibile rileggere i totali dopo la modifica.",
+				"AVG_ACTIVITY": "Attività media",
+				"ENTRIES": "Voci di tempo",
+				"BILLABLE": "Fatturabile",
+				"DAILY_AVERAGE": "Media giornaliera",
+				"WORKED_BETWEEN": "Ha lavorato tra",
+				"TIME_SPLIT": "Tempo per tipo",
+				"TRACKED": "Tracciato",
+				"MANUAL": "Manuale",
+				"IDLE": "Inattivo",
+				"RESUMED": "Ripreso",
+				"BY_CLIENT": "Per cliente",
+				"ENTRY_COUNT": "Voci: {{ count }}",
+				"RUNNING": "In corso",
+				"MORE_ENTRIES": "Ulteriori voci: {{ count }}",
+				"PREVIOUS_DAY": "Giorno precedente",
+				"NEXT_DAY": "Giorno successivo",
+				"PREVIOUS_WEEK": "Settimana precedente",
+				"NEXT_WEEK": "Settimana successiva",
+				"PREVIOUS_EMPLOYEE": "Dipendente precedente",
+				"NEXT_EMPLOYEE": "Dipendente successivo",
+				"TIMELINE": "Cronologia",
+				"BREAKS_NOTE": "Pause: {{ duration }}, non conteggiate",
+				"BREAK": "Pausa",
+				"OVER_LIMIT_NOTE": "Oltre il limite di {{ over }} ({{ percent }}% del limite)",
+				"VS_PREVIOUS_DAY": "{{ delta }} rispetto al giorno prima",
+				"VS_PREVIOUS_WEEK": "{{ delta }} rispetto alla settimana prima",
+				"SAME_AS_PREVIOUS_DAY": "Come il giorno prima",
+				"SAME_AS_PREVIOUS_WEEK": "Come la settimana prima",
+				"LOW_ACTIVITY": "Attività bassa",
+				"OPEN_TIMESHEET": "Apri foglio ore",
+				"VIEW_SCREENSHOTS": "Visualizza screenshot",
+				"DOWNLOAD_PDF": "Scarica PDF",
+				"OPEN_ENTRY": "Apri voce",
+				"TYPE": "Tipo",
+				"TASK": "Attività",
+				"PRINTED_ON": "Stampato il {{ date }}"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Apri il progetto {{ name }}",
@@ -2534,6 +2590,7 @@
 		"GOAL_SETTINGS": "Impostazione degli obiettivi",
 		"NO_DESCRIPTION": "Nessuna descrizione",
 		"PROGRESS": "Progresso",
+		"CURRENT_TARGET": "Attuale / obiettivo",
 		"EXPECTED": "Previsto/Aspettato",
 		"UPDATES": "Aggiornamenti",
 		"UPDATE": "Aggiornamento",
@@ -2565,6 +2622,8 @@
 		"GOAL_TEMPLATES": "Modelli di obiettivi",
 		"CREATE_NEW_MENU": "Creare Nuovo",
 		"CREATE_FROM_PRESET": "Crea da preset",
+		"SEARCH_PLACEHOLDER": "Cerca obiettivi e risultati chiave",
+		"NO_MATCHING_OBJECTIVES": "Nessun obiettivo corrisponde alla ricerca.",
 		"SELECT_A_PRESET": "Seleziona un preset",
 		"ADDITIONAL_DETAILS": "Dettagli aggiuntivi",
 		"OWNERSHIP": {
@@ -2591,7 +2650,28 @@
 			"DELETE_TIME_FRAME_CONFIRMATION": "Sei sicuro di voler eliminare il Frame temporale?",
 			"DELETE_KPI_TITLE": "Elimina KPI",
 			"DELETE_KPI_CONFIRMATION": "Sei sicuro di voler eliminare l'indicatore chiave di performance (KPI)?",
-			"ANNUAL": "Annuale"
+			"ANNUAL": "Annuale",
+			"TEMPLATE": "Modello di obiettivo",
+			"KPI_TEMPLATE": "Modello di KPI",
+			"KPI_TEMPLATES": "Modelli di KPI",
+			"ADD_TEMPLATE": "Aggiungi modello di obiettivo",
+			"EDIT_TEMPLATE": "Modifica modello di obiettivo",
+			"ADD_KPI_TEMPLATE": "Aggiungi modello di KPI",
+			"EDIT_KPI_TEMPLATE": "Modifica modello di KPI",
+			"DELETE_TEMPLATE_TITLE": "Elimina modello di obiettivo",
+			"DELETE_TEMPLATE_CONFIRMATION": "Eliminare questo modello di obiettivo e i suoi risultati chiave? L'operazione non può essere annullata.",
+			"DELETE_KPI_TEMPLATE_TITLE": "Elimina modello di KPI",
+			"DELETE_KPI_TEMPLATE_CONFIRMATION": "Eliminare questo modello di KPI? L'operazione non può essere annullata.",
+			"ARCHIVE_KPI_TITLE": "Archivia KPI",
+			"ARCHIVE_TEMPLATE_TITLE": "Archivia modello di obiettivo",
+			"ARCHIVE_KPI_TEMPLATE_TITLE": "Archivia modello di KPI",
+			"ARCHIVE_CONFIRMATION": "Archiviare '{{ name }}'? Potrai ripristinarlo dall'elenco degli archiviati.",
+			"NO_KPI_TEMPLATE_HINT": "Aggiungi prima un modello di KPI nella scheda Modelli di KPI.",
+			"ARCHIVED": "Archiviati",
+			"GUIDE": {
+				"TITLE": "Obiettivi e risultati chiave",
+				"DESCRIPTION": "Misura ogni obiettivo con risultati chiave e seguine i progressi nella pagina degli obiettivi."
+			}
 		},
 		"MESSAGE": {
 			"NO_KEY_RESULT": "Nessun risultato chiave da visualizzare",
@@ -2665,6 +2745,44 @@
 			"KPI_DESCRIPTION": "Scrivi una breve descrizione per fornire un contesto ai tuoi KPI",
 			"KPI_METRIC": "Unità misurabile KPI",
 			"KPI_LEAD": "Persona responsabile dell'aggiornamento dei valori di questo KPI"
+		},
+		"TEMPLATE_CATEGORIES": {
+			"PRODUCT_MANAGEMENT": "Gestione del prodotto",
+			"SALES": "Vendite",
+			"HR": "Risorse umane",
+			"MARKETING": "Marketing"
+		},
+		"TEMPLATE_VIEW": {
+			"USE_TEMPLATE": "Usa modello",
+			"WITH_TARGET": "Con un valore obiettivo",
+			"RELATED": "Altri modelli in questa categoria",
+			"CREATES": "Cosa crea",
+			"CREATES_HINT": "Scegli il responsabile e la scadenza quando usi il modello.",
+			"BY_TYPE": "Risultati chiave per tipo"
+		},
+		"TIME_FRAME_VIEW": {
+			"TIME_ELAPSED": "Tempo trascorso",
+			"AHEAD": "{{ count }}% in anticipo sul ritmo previsto",
+			"BEHIND": "{{ count }}% in ritardo sul ritmo previsto",
+			"ON_PACE": "Al ritmo previsto",
+			"COMPLETED": "Completati",
+			"IN_PROGRESS": "In corso",
+			"NOT_STARTED": "Non iniziati",
+			"OBJECTIVES_BY_PROGRESS": "Obiettivi per progresso",
+			"KEY_RESULTS_BY_STATUS": "Risultati chiave per stato",
+			"VIEW_OBJECTIVES": "Vedi obiettivi",
+			"NO_OBJECTIVES": "Nessun obiettivo è ancora previsto in questo periodo.",
+			"LOAD_FAILED": "Impossibile caricare gli obiettivi.",
+			"OTHERS": "Altri periodi"
+		},
+		"KPI_VIEW": {
+			"TARGET_MET": "Obiettivo raggiunto",
+			"AWAY": "A {{ value }} dall'obiettivo",
+			"MEASURES": "Risultati chiave misurati da questo KPI",
+			"MEASURES_NONE": "Nessun risultato chiave è ancora misurato da questo KPI.",
+			"LOAD_FAILED": "Impossibile caricare i risultati chiave.",
+			"OTHERS": "Altri KPI",
+			"OTHER_TEMPLATES": "Altri modelli di KPI"
 		}
 	},
 	"KEY_RESULT_PAGE": {
@@ -3156,6 +3274,14 @@
 			"TEAMS_PAGE": {
 				"MANAGERS": "Manager",
 				"MEMBERS": "Membri",
+				"FORM": {
+					"DEFAULT_PROJECT": "Progetto predefinito",
+					"DEFAULT_PROJECT_HINT": "Il tempo registrato va a questo progetto quando l'organizzazione richiede un progetto e l'attività non ne ha uno.",
+					"PUBLIC_HINT": "Chiunque abbia il link può aprire la pagina pubblica del team.",
+					"PRIVATE_HINT": "Il team non ha una pagina pubblica.",
+					"COLOR_INVALID": "Inserisci un colore come #3E63DD",
+					"EMOJI_CHOOSE": "Scegli un'emoji"
+				},
 				"VIEW": {
 					"TABS": {
 						"DETAILS": "Dettagli"
@@ -3581,6 +3707,9 @@
 				"OPERATIONS_CANCEL": "Annulla le operazioni in background; l'annullamento può disfare il lavoro già svolto.",
 				"EVENT_OUTBOX_RETRY": "Riprova gli eventi della piattaforma la cui consegna è fallita.",
 				"IDEMPOTENCY_KEYS_DELETE": "Elimina le chiavi di idempotenza, così che una richiesta possa essere eseguita di nuovo.",
+				"OFFLINE_OPERATIONS_SYNC": "Inviare il lavoro registrato su un dispositivo offline, così che venga applicato nell'ordine in cui è stato registrato.",
+				"OFFLINE_EXCEPTIONS_VIEW": "Vedere le azioni offline che non è stato più possibile applicare, con le scelte rimaste per ciascuna.",
+				"OFFLINE_EXCEPTIONS_RESOLVE": "Scegliere una delle opzioni rimaste per un'azione offline che non è stato più possibile applicare.",
 				"UNITS_EDIT": "Crea, modifica ed elimina le unità di misura e le loro categorie.",
 				"PAYMENT_TERMS_EDIT": "Crea, modifica ed elimina i termini di pagamento.",
 				"PRODUCTS_BULK_IMPORT": "Crea o aggiorna molti prodotti del catalogo in una volta da un file.",
@@ -3843,6 +3972,9 @@
 			"EVENT_OUTBOX_RETRY": "Riprova i messaggi della coda di uscita degli eventi",
 			"IDEMPOTENCY_KEYS_VIEW": "Visualizza chiavi di idempotenza",
 			"IDEMPOTENCY_KEYS_DELETE": "Elimina chiavi di idempotenza",
+			"OFFLINE_OPERATIONS_SYNC": "Sincronizza lavoro offline",
+			"OFFLINE_EXCEPTIONS_VIEW": "Visualizza eccezioni offline",
+			"OFFLINE_EXCEPTIONS_RESOLVE": "Risolvi eccezioni offline",
 			"WEBHOOKS_VIEW": "Visualizza webhook",
 			"WEBHOOKS_CREATE": "Crea webhook",
 			"WEBHOOKS_EDIT": "Modifica webhook",
@@ -4182,7 +4314,11 @@
 			"STATUS": "Stato",
 			"JOB_POST_CONTENT": "Contenuto del post di lavoro",
 			"PROPOSAL_CONTENT": "Contenuto della proposta",
-			"VIEW_JOB_POST": "Visualizza l'annuncio di lavoro"
+			"VIEW_JOB_POST": "Visualizza l'annuncio di lavoro",
+			"PROJECT_PROPOSAL": "Proposta di progetto",
+			"ACCEPTED_BY": "Accettato da",
+			"PREPARED_FOR": "Preparato per",
+			"PREPARED_BY": "Preparato da"
 		},
 		"EDIT_PROPOSAL": {
 			"EDIT_PROPOSAL": "Modifica Proposta",
@@ -5274,7 +5410,12 @@
 			"REC": "Cattura e registrazione dello schermo",
 			"TRADUORA": "Gestione delle traduzioni per i team",
 			"DEMAND": "Commercio e marketplace on demand",
-			"TECH": "Ingegneri e agenti gestiti da ingaggiare"
+			"TECH": "Ingegneri e agenti gestiti da ingaggiare",
+			"ONE": "La piattaforma aperta alla base delle app Ever",
+			"NOW": "Il mercato aperto del tempo",
+			"OPS": "Centro di controllo per agenti IA e team",
+			"PAY": "Pagamenti che scorrono al secondo",
+			"FIRE": "IA locale, ottimizzata per la tua macchina"
 		},
 		"PLACEMENT_TITLE": "Avvio app",
 		"PLACEMENT_DESCRIPTION": "Dove si trova la scorciatoia per le altre app Ever. Vale solo per questo browser.",
@@ -5439,7 +5580,17 @@
 			"END_DATE": "Data di fine",
 			"SELECT_END_DATE": "Data di fine",
 			"DESCRIPTION": "Descrizione",
-			"IS_FAVORITE": "Preferito"
+			"MANAGER": "Responsabile",
+			"ORGANIZATION_SPRINTS": "Sprint dell’organizzazione",
+			"SELECT_SPRINTS": "Sprint",
+			"IS_FAVORITE": "Preferito",
+			"ADD_MODULE": "Aggiungi modulo",
+			"EDIT_MODULE": "Modifica modulo",
+			"MEMBERS": "Membri",
+			"TASKS": "Attività",
+			"DURATION": "Durata",
+			"DURATION_DAY": "1 giorno",
+			"DURATION_DAYS": "{{ count }} giorni"
 		}
 	},
 	"SETTINGS_FEATURES": {
@@ -5484,13 +5635,20 @@
 		"INVENTORY_LEDGER_AND_RESERVATIONS": "Registro di magazzino e prenotazioni",
 		"GRAPHQL": "GraphQL",
 		"WAREHOUSE_MANAGEMENT": "Gestione del magazzino",
+		"STOCK_VALUATION": "Valorizzazione delle scorte",
 		"FULFILLMENT": "Evasione degli ordini",
 		"RETURNS_CLAIMS_AND_EXCHANGES": "Resi, reclami e cambi merce",
 		"SUBSCRIPTIONS_AND_RECURRING_BILLING": "Abbonamenti e fatturazione ricorrente",
 		"PURCHASING": "Acquisti",
+		"ADMINISTRATION_CONSOLE": "Console di amministrazione",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Diritti di utilizzo, attivazioni e chiavi di licenza",
+		"REPORT_BUILDER": "Generatore di report",
 		"MARKETPLACE": "Marketplace",
+		"INTEGRATION_HUB": "Hub delle integrazioni",
 		"GLOBAL_SEARCH": "Ricerca globale",
+		"BUSINESS_DOCUMENTS": "Documenti commerciali",
+		"ORGANIZATION_STRUCTURE": "Struttura organizzativa",
+		"ADVANCED_ACCESS_CONTROL": "Controllo degli accessi avanzato",
 		"MULTI-CURRENCY_PRICING": "Prezzi multivaluta",
 		"MULTI-REGION_PRICING": "Prezzi multiregione",
 		"MULTI-LOCATION_ALLOCATION": "Allocazione multisede",
@@ -5508,6 +5666,11 @@
 		"SUBSCRIPTION_BILLING_RUN": "Ciclo di fatturazione degli abbonamenti",
 		"MARKETPLACE_PAYOUTS": "Pagamenti del marketplace",
 		"SCHEDULED_SELLER_PAYOUTS": "Pagamenti programmati ai venditori",
+		"ITEM_MASTER": "Anagrafica articoli",
+		"PRICING_RULES": "Regole di prezzo",
+		"RECORD_ACCESS_RULES": "Regole di accesso ai record",
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Accesso tramite directory e provisioning",
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Richieste sui dati personali e conservazione",
 		"DOCUMENTS": "Documenti"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -5634,6 +5797,9 @@
 		"WAREHOUSE_MANAGEMENT": {
 			"ZONES_BINS_PICK_WAVES_PICK_LISTS_PACKING_AND_CARRIER_MANIFESTS.": "Zone, ubicazioni, ondate di prelievo, liste di prelievo, imballaggio e manifesti del vettore."
 		},
+		"STOCK_VALUATION": {
+			"VALUATION_LAYERS_COSTING_METHODS_LANDED_COST_STOCK_CLOSING_AND_INTEGRITY_CHECKS.": "Strati di valorizzazione, metodi di costo, oneri accessori, chiusura delle scorte e controlli di integrità."
+		},
 		"FULFILLMENT": {
 			"SHIPPING_PROFILES_AND_OPTIONS_FULFILLMENTS_LABELS_AND_THE_PACKING_AND_MANIFEST_FLOW.": "Profili e opzioni di spedizione, evasioni, etichette e il flusso di imballaggio e manifesto."
 		},
@@ -5646,14 +5812,32 @@
 		"PURCHASING": {
 			"PURCHASE_ORDERS_VENDOR_TERMS_AND_GOODS_RECEIPTS.": "Ordini di acquisto, condizioni dei fornitori e ricevimenti merce."
 		},
+		"ADMINISTRATION_CONSOLE": {
+			"SETUP_ONBOARDING_TRANSLATIONS_AND_BACKUPS_FOR_TENANTS_AND_JOBS_ERRORS_AND_HEALTH_FOR_THE_OPERATOR.": "Configurazione, onboarding, traduzioni e backup per gli inquilini, e processi, errori e stato del sistema per l'operatore."
+		},
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {
 			"ENTITLEMENTS_THEIR_ACTIVATIONS_AND_THE_KEYS_ISSUED_AGAINST_THEM.": "Diritti di utilizzo, le loro attivazioni e le chiavi emesse per essi."
+		},
+		"REPORT_BUILDER": {
+			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Definizioni di report su qualsiasi set di dati, schede di report nelle dashboard, pianificazioni ed esportazioni."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Venditori, offerte, commissioni, pagamenti e liquidazioni."
 		},
+		"INTEGRATION_HUB": {
+			"WEBHOOK_SCREENS_EVENT_AND_API_CATALOGUES_INBOUND_ENDPOINTS_CONNECTED_ACCOUNTS_AND_THE_CALL_LOG.": "Schermate dei webhook, cataloghi di eventi e API, endpoint in ingresso, account collegati e registro delle chiamate."
+		},
 		"GLOBAL_SEARCH": {
 			"THE_SEARCH_SUGGEST_AND_FACET_ENDPOINTS_AND_THE_INDEX_DEFINITIONS_THEY_READ.": "Gli endpoint di ricerca, suggerimento e facet e le definizioni degli indici che leggono."
+		},
+		"BUSINESS_DOCUMENTS": {
+			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Serie di numerazione, flusso dei documenti, insiemi di modifiche, ricorrenza ed esecuzioni massive per i documenti commerciali."
+		},
+		"ORGANIZATION_STRUCTURE": {
+			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Profili aziendali, alberi di gruppo, valori predefiniti ereditati e record condivisi tra organizzazioni."
+		},
+		"ADVANCED_ACCESS_CONTROL": {
+			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Pacchetti di ruoli, profili di accesso, regole sui campi, condivisione, tipi di utente, criteri di accesso e delle chiavi e registro di controllo."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Più valute per canale: uso dei tassi di cambio, valute forzate e conversione valutaria."
@@ -5705,6 +5889,21 @@
 		},
 		"SCHEDULED_SELLER_PAYOUTS": {
 			"AUTOMATIC_PAYOUT_RUNS_ON_A_SELLER_PAYOUT_SCHEDULE.": "Esecuzioni automatiche dei pagamenti secondo il calendario dei pagamenti del venditore."
+		},
+		"ITEM_MASTER": {
+			"ITEM_KINDS_BRANDS_INHERITED_DEFAULTS_BARCODES_ATTRIBUTES_AND_BUNDLES.": "Tipi di articolo, marchi, valori predefiniti ereditati, codici a barre, attributi e confezioni."
+		},
+		"PRICING_RULES": {
+			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Regole di prezzo, catene di listini, controlli dei prezzi e il preventivo del carrello sui documenti di vendita e di acquisto."
+		},
+		"RECORD_ACCESS_RULES": {
+			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Regole su quali record di un tipo ogni pubblico legge e modifica, e restrizioni degli utenti."
+		},
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": {
+			"IDENTITY_PROVIDERS_OF_THE_TENANT_DIRECTORY_SYNC_AND_THE_PROVISIONING_OF_USERS_FROM_THEM.": "Provider di identità del tenant, sincronizzazione della directory e provisioning degli utenti da essi."
+		},
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": {
+			"DATA_COPY_AND_ERASURE_REQUESTS_RETENTION_POLICIES_LEGAL_HOLDS_AND_DATA_RESIDENCY.": "Richieste di copia e cancellazione dei dati, criteri di conservazione, blocchi legali e residenza dei dati."
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Hub centrale per i documenti aziendali: caricamenti, pagine wiki, revisione e conoscenza IA"
@@ -6106,7 +6305,16 @@
 			"MODULE_CREATED": "Modulo creato con successo!",
 			"MODULE_UPDATED": "Modulo aggiornato con successo!",
 			"MODULE_SAVE_ERROR": "Salvataggio del modulo non riuscito. Riprova.",
-			"PASSWORD_REQUIRED": "La password è obbligatoria."
+			"PASSWORD_REQUIRED": "La password è obbligatoria.",
+			"GOAL_TEMPLATE_CREATED": "Il modello di obiettivo '{{ name }}' è stato aggiunto",
+			"GOAL_TEMPLATE_UPDATED": "Il modello di obiettivo '{{ name }}' è stato modificato",
+			"GOAL_TEMPLATE_DELETED": "Il modello di obiettivo '{{ name }}' è stato rimosso",
+			"KPI_TEMPLATE_CREATED": "Il modello di KPI '{{ name }}' è stato aggiunto",
+			"KPI_TEMPLATE_UPDATED": "Il modello di KPI '{{ name }}' è stato modificato",
+			"KPI_TEMPLATE_DELETED": "Il modello di KPI '{{ name }}' è stato rimosso",
+			"GOAL_SETTING_ARCHIVED": "'{{ name }}' è stato archiviato",
+			"GOAL_SETTING_RESTORED": "'{{ name }}' è stato ripristinato",
+			"GOAL_SETTING_IN_USE": "'{{ name }}' è misurato da risultati chiave di: {{ users }}. Modifica prima quei risultati chiave."
 		}
 	},
 	"ACCEPT_INVITE": {
@@ -6854,7 +7062,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Estensione del browser",
 			"TEAMS": "Squadre",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (versione precedente)",
 			"EMBED": "Timer incorporato"
 		},
 		"LAST_WORKED": "Ultimo lavoro:",
@@ -7047,6 +7255,7 @@
 			"organization-team-join-request": "Richiesta di adesione al team organizzativo",
 			"payment-receipt": "Ricevuta di pagamento",
 			"invoice-reminder": "Promemoria fattura",
+			"order-confirmation": "Conferma d'ordine",
 			"reject-candidate": "Rifiuta Candidato"
 		},
 		"HTML_EDITOR": "Editor di HTML",
@@ -8158,10 +8367,22 @@
 		"MODULE_TASKS": "{{ count }} attività"
 	},
 	"PROJECT_VIEW": {
+		"FULL_SCREEN": "Schermo intero",
+		"EXIT_FULL_SCREEN": "Esci da schermo intero",
+		"MAKE_PUBLIC": "Rendi pubblico",
+		"MAKE_PRIVATE": "Rendi privato",
+		"MAKE_PUBLIC_CONFIRM": "Vuoi davvero rendere pubblico questo progetto?",
+		"MAKE_PUBLIC_HINT": "Chiunque nell'organizzazione può vedere un progetto pubblico, non solo i suoi membri.",
+		"DELETE": {
+			"TITLE": "Elimina progetto",
+			"WARNING": "Il progetto viene eliminato definitivamente, con le sue attività, sprint, moduli e spese. Il tempo registrato viene conservato, senza progetto.",
+			"ACKNOWLEDGE": "Capisco che questa operazione non può essere annullata"
+		},
 		"TABS": {
 			"OVERVIEW": "Panoramica",
 			"BOARD": "Bacheca",
 			"ACTIVITY": "Attività",
+			"GOALS": "Obiettivi",
 			"COMMENTS": "Commenti",
 			"DOCUMENTS": "Documenti"
 		},
@@ -8179,8 +8400,40 @@
 			"CLEAR": "Cancella filtri",
 			"RESULTS": "{{ shown }} di {{ total }} attività"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Vista",
+			"BOARD": "Bacheca",
+			"LIST": "Elenco"
+		},
+		"BOARD_LIST": {
+			"TASK": "Attività",
+			"ASSIGNEES": "Assegnatari",
+			"PRIORITY": "Priorità",
+			"STATUS": "Stato",
+			"DUE": "Scadenza",
+			"TIME_WORKED": "Tempo lavorato",
+			"CREATED": "Creata",
+			"UPDATED": "Aggiornata",
+			"ACTIONS": "Azioni",
+			"SELECT_ALL": "Seleziona tutto",
+			"SELECT_TASK": "Seleziona {{ title }}",
+			"SELECTION": "Attività selezionate",
+			"SELECTED": "selezionate",
+			"SELECTED_ONE": "selezionata",
+			"CLEAR_SELECTION": "Cancella selezione",
+			"DELETE_COUNT": "{{ count }} attività",
+			"DELETE_COUNT_ONE": "questa attività"
+		},
 		"ACTIVITY": "Attività",
 		"ACTIVITY_CAPTION": "Modifiche recenti al progetto e alle sue attività",
+		"GOALS_CAPTION": "Obiettivi con un risultato chiave su questo progetto",
+		"NO_GOALS": "Nessun obiettivo è ancora collegato a questo progetto",
+		"OPEN_GOALS": "Apri obiettivi",
+		"GOALS_LOAD_ERROR": "Non è stato possibile caricare gli obiettivi.",
+		"GOAL_ROLLBACK_FAILED": "Non è stato possibile salvare il risultato chiave né rimuovere l’obiettivo «{{ name }}». Apri gli obiettivi per completarlo o eliminarlo.",
+		"GOAL_PROGRESS_NOT_SAVED": "Il risultato chiave è stato salvato, ma non è stato possibile aggiornare l’avanzamento di «{{ name }}». Usa l’avviso nella sua riga per riprovare.",
+		"GOAL_PROGRESS_RETRY_FAILED": "Non è ancora stato possibile aggiornare l’avanzamento di «{{ name }}».",
+		"GOAL_PROGRESS_PENDING": "Avanzamento non aggiornato. Riprova",
 		"NO_ACTIVITY": "Ancora nessuna attività",
 		"ACTIVITY_PARTIAL": "Non è stato possibile caricare parte dell'attività: l'elenco potrebbe essere incompleto.",
 		"ACTIVITY_CREATED": "{{ actor }} ha creato",

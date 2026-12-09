@@ -16,6 +16,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -23,6 +24,8 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../catalog.permissions';
 import { PublicationStatus } from '../catalog.types';
 import { CreateProductChannelDTO, UpdateProductChannelDTO } from './dto';
@@ -37,7 +40,8 @@ import { ProductChannelService } from './product-channel.service';
  * lifecycle columns and its own read, so it is addressable on its own.
  */
 @ApiTags('ProductPublication')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(CatalogFeatures.CATALOG)
 @Permissions(catalogPermission(CATALOG_PERMISSION_VALUES.PRODUCTS_VIEW))
 @Controller('/product-channels')
 export class ProductChannelController extends CrudController<ProductChannel> {

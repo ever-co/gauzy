@@ -76,6 +76,7 @@ import {
 	TeamCardComponent,
 	TeamComponent,
 	TeamMemberComponent,
+	TeamMembersListComponent,
 	TeamProjectsListComponent,
 	TeamPersonCardComponent
 } from './team';
@@ -140,8 +141,8 @@ const COMPONENTS = [
 	TeamMemberComponent,
 	ChartComponent,
 	AllTeamComponent,
-	TeamProjectsListComponent,
-	TeamPersonCardComponent
+	TeamMembersListComponent,
+	TeamProjectsListComponent
 ];
 
 @NgModule({
@@ -176,6 +177,8 @@ const COMPONENTS = [
 		RecordViewModule,
 		TaskViewHeaderComponent,
 		ProjectQuickLookComponent,
+		// Teams: the members' hover card, shared with the Goals page.
+		TeamPersonCardComponent,
 		// Project management: the Recent activity panel.
 		RecentActivityComponent
 	],

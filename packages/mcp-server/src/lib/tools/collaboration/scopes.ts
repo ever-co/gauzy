@@ -1,18 +1,31 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { sessionManager } from '../../session/session-manager';
+import {
+	allowsToolGroup,
+	isToolGroupEnabled,
+	McpToolAccess,
+	McpToolGroup,
+	toolGroupScope,
+	toolGroupSwitch
+} from '../tool-groups';
 
 /** The collaboration tool groups: each enabled per deployment, each read and written under its own scope. */
 export type CollaborationGroup = 'chat' | 'docs' | 'inbox';
-export type CollaborationAccess = 'read' | 'write';
+export type CollaborationAccess = McpToolAccess;
 export type CollaborationScope = `${CollaborationGroup}:${CollaborationAccess}`;
 
 export const COLLABORATION_GROUPS: readonly CollaborationGroup[] = ['chat', 'docs', 'inbox'];
 
+/** The collaboration groups as tool groups: off by default, unlike the groups that existed before them. */
+export const COLLABORATION_TOOL_GROUPS: ReadonlyArray<McpToolGroup & { key: CollaborationGroup }> = Object.freeze(
+	COLLABORATION_GROUPS.map((key) => Object.freeze({ key, enabledByDefault: false }))
+);
+
 /** The switch of each group: exactly `true` enables it; unset, empty and anything else keep it off (the default). */
 export const COLLABORATION_GROUP_SWITCHES: Readonly<Record<CollaborationGroup, string>> = {
-	chat: 'GAUZY_MCP_TOOLS_CHAT',
-	docs: 'GAUZY_MCP_TOOLS_DOCS',
-	inbox: 'GAUZY_MCP_TOOLS_INBOX'
+	chat: toolGroupSwitch('chat'),
+	docs: toolGroupSwitch('docs'),
+	inbox: toolGroupSwitch('inbox')
 };
 
 /** The scopes a session holds when neither its token nor the deployment states them: every scope of the enabled groups. */
@@ -43,12 +56,13 @@ export function isCollaborationTool(name: unknown): boolean {
 
 /** The groups the deployment enables. */
 export function enabledCollaborationGroups(env: Record<string, string | undefined> = process.env): CollaborationGroup[] {
-	return COLLABORATION_GROUPS.filter((group) => env[COLLABORATION_GROUP_SWITCHES[group]] === 'true');
+	const enabled = COLLABORATION_TOOL_GROUPS.filter((group) => isToolGroupEnabled(group, env));
+	return enabled.map((group) => group.key);
 }
 
 /** Every scope of the groups: what a local, single-user server holds by default. */
 export function allScopesOf(groups: readonly CollaborationGroup[]): Set<string> {
-	return new Set(groups.flatMap((group) => [`${group}:read`, `${group}:write`]));
+	return new Set(groups.flatMap((group) => [toolGroupScope(group, 'read'), toolGroupScope(group, 'write')]));
 }
 
 /** A comma- or space-separated scope list, trimmed; nothing for an empty one. */
@@ -60,23 +74,39 @@ export function parseScopes(value: string | undefined | null): Set<string> | nul
 	return scopes.length ? new Set(scopes) : null;
 }
 
+/** The scopes recorded on a session's `metadata.oauthScopes`, when something recorded them there. */
+const recordedSessionScopes = (id: string): unknown => sessionManager.getSession(id)?.metadata?.['oauthScopes'];
+
 /**
- * The scopes of a caller without a bearer token (stdio, a loopback caller, a server with authorization off), in this
- * order: its session's `metadata.oauthScopes` when something recorded them there (no transport does: a caller with a
- * token is served under the token's own scopes, see {@link requestScopes}); else the deployment's
- * `GAUZY_MCP_TOOLS_SCOPES`; else every scope of the enabled groups — a local server speaks for its one signed-in user.
+ * The scope list a caller without a bearer token is configured with, in this order: its session's
+ * `metadata.oauthScopes` when something recorded them there (no transport does: a caller with a token is served under
+ * the token's own scopes, see {@link requestScopes}); else the deployment's `GAUZY_MCP_TOOLS_SCOPES`. Nothing when
+ * neither states a list.
  */
-export function collaborationScopesOf(
+export function configuredScopesOf(
 	sessionId: string | undefined,
 	env: Record<string, string | undefined> = process.env,
-	sessionScopes: (id: string) => unknown = (id) => sessionManager.getSession(id)?.metadata?.['oauthScopes']
-): Set<string> {
+	sessionScopes: (id: string) => unknown = recordedSessionScopes
+): Set<string> | null {
 	if (sessionId) {
 		const recorded = sessionScopes(sessionId);
 		const scopes = Array.isArray(recorded) ? new Set(recorded.map(String)) : parseScopes(typeof recorded === 'string' ? recorded : null);
 		if (scopes) return scopes;
 	}
-	return parseScopes(env[COLLABORATION_SCOPES_ENV]) ?? allScopesOf(enabledCollaborationGroups(env));
+	return parseScopes(env[COLLABORATION_SCOPES_ENV]);
+}
+
+/**
+ * The scopes of a caller without a bearer token (stdio, a loopback caller, a server with authorization off): the list
+ * it is configured with (see {@link configuredScopesOf}); else every scope of the enabled groups — a local server speaks
+ * for its one signed-in user.
+ */
+export function collaborationScopesOf(
+	sessionId: string | undefined,
+	env: Record<string, string | undefined> = process.env,
+	sessionScopes: (id: string) => unknown = recordedSessionScopes
+): Set<string> {
+	return configuredScopesOf(sessionId, env, sessionScopes) ?? allScopesOf(enabledCollaborationGroups(env));
 }
 
 /**
@@ -110,8 +140,7 @@ export function requestScopes(tokenScopes: unknown, sessionId?: string, env: Rec
 
 /** Whether the scopes allow an access to a group: a write scope allows reading too. */
 export function allows(scopes: ReadonlySet<string>, group: CollaborationGroup, access: CollaborationAccess): boolean {
-	if (scopes.has(`${group}:write`)) return true;
-	return access === 'read' && scopes.has(`${group}:read`);
+	return allowsToolGroup(scopes, group, access);
 }
 
 /** The tools a caller may see: every other tool, and the collaboration tools its scopes allow. */

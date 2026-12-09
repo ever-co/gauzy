@@ -235,7 +235,10 @@
 			"PRODUCT_TYPE_NO_DATA": "Вы не создали ни одного типа продукта.",
 			"TEAM_DASHBOARD": "У вас нет ни одной команды.",
 			"PLUGIN": "Вы не установили ни одного плагина.",
-			"PLUGIN_MARKETPLACE": "Этот плагин недоступен на рынке"
+			"PLUGIN_MARKETPLACE": "Этот плагин недоступен на рынке",
+			"GOAL_TEMPLATE": "Вы не создали ни одного шаблона цели.",
+			"KPI_TEMPLATE": "Вы не создали ни одного шаблона KPI.",
+			"ARCHIVED": "Архивных записей нет."
 		},
 		"QUEUE": "Очередь",
 		"ATTEMPTS": "Попытки",
@@ -1334,6 +1337,59 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "Подробности дневного лимита",
+				"TITLE_WEEK": "Подробности недельного лимита",
+				"VIEW": "Посмотреть подробности",
+				"NO_LIMIT": "Лимит не задан",
+				"OVER_LIMIT": "Сверх лимита",
+				"USED": "Использовано лимита",
+				"BY_DAY": "По дням",
+				"DAYS_WORKED": "Отработано дней: {{ count }} из {{ total }}",
+				"BY_PROJECT": "По проектам",
+				"TOP_TASKS": "Основные задачи",
+				"NO_TIME": "За этот период время не записано.",
+				"UNAVAILABLE": "Не удалось загрузить детализацию.",
+				"FIGURES_UNAVAILABLE": "Не удалось заново прочитать итоги после изменения.",
+				"AVG_ACTIVITY": "Средняя активность",
+				"ENTRIES": "Записи времени",
+				"BILLABLE": "Оплачиваемое",
+				"DAILY_AVERAGE": "В среднем за день",
+				"WORKED_BETWEEN": "Работа с — по",
+				"TIME_SPLIT": "Время по типу",
+				"TRACKED": "Отслежено",
+				"MANUAL": "Вручную",
+				"IDLE": "Простой",
+				"RESUMED": "Возобновлено",
+				"BY_CLIENT": "По клиентам",
+				"ENTRY_COUNT": "Записей: {{ count }}",
+				"RUNNING": "Идёт",
+				"MORE_ENTRIES": "И ещё записей: {{ count }}",
+				"PREVIOUS_DAY": "Предыдущий день",
+				"NEXT_DAY": "Следующий день",
+				"PREVIOUS_WEEK": "Предыдущая неделя",
+				"NEXT_WEEK": "Следующая неделя",
+				"PREVIOUS_EMPLOYEE": "Предыдущий сотрудник",
+				"NEXT_EMPLOYEE": "Следующий сотрудник",
+				"TIMELINE": "Хронология",
+				"BREAKS_NOTE": "Перерывы: {{ duration }}, не учитываются",
+				"BREAK": "Перерыв",
+				"OVER_LIMIT_NOTE": "Сверх лимита на {{ over }} ({{ percent }}% лимита)",
+				"VS_PREVIOUS_DAY": "{{ delta }} по сравнению с предыдущим днём",
+				"VS_PREVIOUS_WEEK": "{{ delta }} по сравнению с предыдущей неделей",
+				"SAME_AS_PREVIOUS_DAY": "Так же, как днём ранее",
+				"SAME_AS_PREVIOUS_WEEK": "Так же, как неделей ранее",
+				"LOW_ACTIVITY": "Низкая активность",
+				"OPEN_TIMESHEET": "Открыть табель",
+				"VIEW_SCREENSHOTS": "Посмотреть скриншоты",
+				"DOWNLOAD_PDF": "Скачать PDF",
+				"OPEN_ENTRY": "Открыть запись",
+				"TYPE": "Тип",
+				"TASK": "Задача",
+				"PRINTED_ON": "Напечатано {{ date }}"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Открыть проект {{ name }}",
@@ -2581,6 +2637,7 @@
 		"GOAL_SETTINGS": "Настройки целей",
 		"NO_DESCRIPTION": "Нет описания",
 		"PROGRESS": "Прогресс",
+		"CURRENT_TARGET": "Текущее / цель",
 		"EXPECTED": "Ожидается",
 		"UPDATES": "Обновления",
 		"UPDATE": "Обновить",
@@ -2612,6 +2669,8 @@
 		"GOAL_TEMPLATES": "Шаблоны целей",
 		"CREATE_NEW_MENU": "Создать новый",
 		"CREATE_FROM_PRESET": "Создать из пресета",
+		"SEARCH_PLACEHOLDER": "Поиск целей и ключевых результатов",
+		"NO_MATCHING_OBJECTIVES": "Нет целей, соответствующих поиску.",
 		"SELECT_A_PRESET": "Выберите пресет",
 		"ADDITIONAL_DETAILS": "Дополнительные сведения",
 		"OWNERSHIP": {
@@ -2638,7 +2697,28 @@
 			"DELETE_TIME_FRAME_CONFIRMATION": "Вы уверены, что хотите удалить рамки времени?",
 			"DELETE_KPI_TITLE": "Удалить KPI",
 			"DELETE_KPI_CONFIRMATION": "Вы уверены, что хотите удалить KPI?",
-			"ANNUAL": "Годовой"
+			"ANNUAL": "Годовой",
+			"TEMPLATE": "Шаблон цели",
+			"KPI_TEMPLATE": "Шаблон KPI",
+			"KPI_TEMPLATES": "Шаблоны KPI",
+			"ADD_TEMPLATE": "Добавить шаблон цели",
+			"EDIT_TEMPLATE": "Изменить шаблон цели",
+			"ADD_KPI_TEMPLATE": "Добавить шаблон KPI",
+			"EDIT_KPI_TEMPLATE": "Изменить шаблон KPI",
+			"DELETE_TEMPLATE_TITLE": "Удалить шаблон цели",
+			"DELETE_TEMPLATE_CONFIRMATION": "Вы уверены, что хотите удалить этот шаблон цели и его ключевые результаты? Это действие нельзя отменить.",
+			"DELETE_KPI_TEMPLATE_TITLE": "Удалить шаблон KPI",
+			"DELETE_KPI_TEMPLATE_CONFIRMATION": "Вы уверены, что хотите удалить этот шаблон KPI? Это действие нельзя отменить.",
+			"ARCHIVE_KPI_TITLE": "Архивировать KPI",
+			"ARCHIVE_TEMPLATE_TITLE": "Архивировать шаблон цели",
+			"ARCHIVE_KPI_TEMPLATE_TITLE": "Архивировать шаблон KPI",
+			"ARCHIVE_CONFIRMATION": "Вы уверены, что хотите архивировать '{{ name }}'? Восстановить можно из списка архивных записей.",
+			"NO_KPI_TEMPLATE_HINT": "Сначала добавьте шаблон KPI на вкладке «Шаблоны KPI».",
+			"ARCHIVED": "Архив",
+			"GUIDE": {
+				"TITLE": "Цели и ключевые результаты",
+				"DESCRIPTION": "Измеряйте каждую цель ключевыми результатами и следите за её прогрессом на странице целей."
+			}
 		},
 		"MESSAGE": {
 			"NO_KEY_RESULT": "Нет ключевых результатов для отображения.",
@@ -2712,6 +2792,44 @@
 			"KPI_DESCRIPTION": "Напишите краткое описание, чтобы дать контекст вашему KPI",
 			"KPI_METRIC": "Измеримый блок KPI",
 			"KPI_LEAD": "Лицо, ответственное за обновление значений этого КПП"
+		},
+		"TEMPLATE_CATEGORIES": {
+			"PRODUCT_MANAGEMENT": "Управление продуктом",
+			"SALES": "Продажи",
+			"HR": "Кадры",
+			"MARKETING": "Маркетинг"
+		},
+		"TEMPLATE_VIEW": {
+			"USE_TEMPLATE": "Использовать шаблон",
+			"WITH_TARGET": "С целевым значением",
+			"RELATED": "Другие шаблоны этой категории",
+			"CREATES": "Что создаёт шаблон",
+			"CREATES_HINT": "Ответственного и срок вы выбираете при использовании шаблона.",
+			"BY_TYPE": "Ключевые результаты по типам"
+		},
+		"TIME_FRAME_VIEW": {
+			"TIME_ELAPSED": "Прошло времени",
+			"AHEAD": "На {{ count }}% впереди ожидаемого темпа",
+			"BEHIND": "На {{ count }}% позади ожидаемого темпа",
+			"ON_PACE": "В ожидаемом темпе",
+			"COMPLETED": "Завершены",
+			"IN_PROGRESS": "В процессе",
+			"NOT_STARTED": "Не начаты",
+			"OBJECTIVES_BY_PROGRESS": "Цели по прогрессу",
+			"KEY_RESULTS_BY_STATUS": "Ключевые результаты по статусу",
+			"VIEW_OBJECTIVES": "Посмотреть цели",
+			"NO_OBJECTIVES": "На этот период пока нет целей.",
+			"LOAD_FAILED": "Не удалось загрузить цели.",
+			"OTHERS": "Другие периоды"
+		},
+		"KPI_VIEW": {
+			"TARGET_MET": "Цель достигнута",
+			"AWAY": "До цели: {{ value }}",
+			"MEASURES": "Ключевые результаты, измеряемые этим KPI",
+			"MEASURES_NONE": "Этим KPI пока не измеряется ни один ключевой результат.",
+			"LOAD_FAILED": "Не удалось загрузить ключевые результаты.",
+			"OTHERS": "Другие KPI",
+			"OTHER_TEMPLATES": "Другие шаблоны KPI"
 		}
 	},
 	"KEY_RESULT_PAGE": {
@@ -3189,6 +3307,14 @@
 			"TEAMS_PAGE": {
 				"MANAGERS": "Менеджеры",
 				"MEMBERS": "Члены Комитета",
+				"FORM": {
+					"DEFAULT_PROJECT": "Проект по умолчанию",
+					"DEFAULT_PROJECT_HINT": "Учтённое время относится к этому проекту, если организация требует указывать проект, а у задачи его нет.",
+					"PUBLIC_HINT": "Любой, у кого есть ссылка, может открыть публичную страницу команды.",
+					"PRIVATE_HINT": "У команды нет публичной страницы.",
+					"COLOR_INVALID": "Введите цвет, например #3E63DD",
+					"EMOJI_CHOOSE": "Выбрать эмодзи"
+				},
 				"VIEW": {
 					"TABS": {
 						"DETAILS": "Подробности"
@@ -3614,6 +3740,9 @@
 				"OPERATIONS_CANCEL": "Отмена фоновых операций; отмена может откатить уже выполненную ими работу.",
 				"EVENT_OUTBOX_RETRY": "Повторная отправка событий платформы, доставка которых не удалась.",
 				"IDEMPOTENCY_KEYS_DELETE": "Удаление ключей идемпотентности, чтобы запрос можно было выполнить снова.",
+				"OFFLINE_OPERATIONS_SYNC": "Отправка работы, записанной на устройстве без связи, чтобы она применялась в том порядке, в котором была записана.",
+				"OFFLINE_EXCEPTIONS_VIEW": "Просмотр офлайн-действий, которые больше нельзя применить, с оставшимися вариантами для каждого.",
+				"OFFLINE_EXCEPTIONS_RESOLVE": "Выбор одного из оставшихся вариантов для офлайн-действия, которое больше нельзя применить.",
 				"UNITS_EDIT": "Создание, изменение и удаление единиц измерения и их категорий.",
 				"PAYMENT_TERMS_EDIT": "Создание, изменение и удаление условий оплаты.",
 				"PRODUCTS_BULK_IMPORT": "Создание или обновление множества товаров каталога сразу из файла.",
@@ -3872,6 +4001,9 @@
 			"EVENT_OUTBOX_RETRY": "Повторная отправка сообщений исходящей очереди событий",
 			"IDEMPOTENCY_KEYS_VIEW": "Просмотр ключей идемпотентности",
 			"IDEMPOTENCY_KEYS_DELETE": "Удаление ключей идемпотентности",
+			"OFFLINE_OPERATIONS_SYNC": "Синхронизация офлайн-работы",
+			"OFFLINE_EXCEPTIONS_VIEW": "Просмотр офлайн-исключений",
+			"OFFLINE_EXCEPTIONS_RESOLVE": "Разрешение офлайн-исключений",
 			"WEBHOOKS_VIEW": "Просмотр вебхуков",
 			"WEBHOOKS_CREATE": "Создание вебхуков",
 			"WEBHOOKS_EDIT": "Редактирование вебхуков",
@@ -4215,7 +4347,11 @@
 			"STATUS": "Статус",
 			"JOB_POST_CONTENT": "Содержание объявления о работе",
 			"PROPOSAL_CONTENT": "Содержание предложения",
-			"VIEW_JOB_POST": "Просмотр объявления"
+			"VIEW_JOB_POST": "Просмотр объявления",
+			"PROJECT_PROPOSAL": "Проектное предложение",
+			"ACCEPTED_BY": "Принято",
+			"PREPARED_FOR": "Подготовлено для",
+			"PREPARED_BY": "Подготовлено"
 		},
 		"EDIT_PROPOSAL": {
 			"EDIT_PROPOSAL": "Редактировать предложение",
@@ -5305,7 +5441,12 @@
 			"REC": "Снимки и запись экрана",
 			"TRADUORA": "Управление переводами для команд",
 			"DEMAND": "Торговля и маркетплейсы по запросу",
-			"TECH": "Инженеры и управляемые агенты внаём"
+			"TECH": "Инженеры и управляемые агенты внаём",
+			"ONE": "Открытая платформа в основе приложений Ever",
+			"NOW": "Открытый рынок времени",
+			"OPS": "Центр управления ИИ-агентами и командами",
+			"PAY": "Платежи, которые идут посекундно",
+			"FIRE": "Локальный ИИ, настроенный под вашу машину"
 		},
 		"PLACEMENT_TITLE": "Панель приложений",
 		"PLACEMENT_DESCRIPTION": "Где находится ярлык для перехода к другим приложениям Ever. Действует только в этом браузере.",
@@ -5464,7 +5605,17 @@
 			"END_DATE": "Дата окончания",
 			"SELECT_END_DATE": "Дата окончания",
 			"DESCRIPTION": "Описание",
-			"IS_FAVORITE": "Избранное"
+			"MANAGER": "Руководитель",
+			"ORGANIZATION_SPRINTS": "Спринты организации",
+			"SELECT_SPRINTS": "Спринты",
+			"IS_FAVORITE": "Избранное",
+			"ADD_MODULE": "Добавить модуль",
+			"EDIT_MODULE": "Редактировать модуль",
+			"MEMBERS": "Участники",
+			"TASKS": "Задачи",
+			"DURATION": "Длительность",
+			"DURATION_DAY": "1 день",
+			"DURATION_DAYS": "{{ count }} дн."
 		}
 	},
 	"SETTINGS_FEATURES": {
@@ -5509,13 +5660,20 @@
 		"INVENTORY_LEDGER_AND_RESERVATIONS": "Складской учёт и резервирование",
 		"GRAPHQL": "GraphQL",
 		"WAREHOUSE_MANAGEMENT": "Управление складом",
+		"STOCK_VALUATION": "Оценка запасов",
 		"FULFILLMENT": "Выполнение заказов",
 		"RETURNS_CLAIMS_AND_EXCHANGES": "Возвраты, претензии и обмены",
 		"SUBSCRIPTIONS_AND_RECURRING_BILLING": "Подписки и регулярное выставление счетов",
 		"PURCHASING": "Закупки",
+		"ADMINISTRATION_CONSOLE": "Консоль администрирования",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Лицензионные права, активации и ключи",
+		"REPORT_BUILDER": "Конструктор отчётов",
 		"MARKETPLACE": "Маркетплейс",
+		"INTEGRATION_HUB": "Центр интеграций",
 		"GLOBAL_SEARCH": "Глобальный поиск",
+		"BUSINESS_DOCUMENTS": "Деловые документы",
+		"ORGANIZATION_STRUCTURE": "Структура организаций",
+		"ADVANCED_ACCESS_CONTROL": "Расширенный контроль доступа",
 		"MULTI-CURRENCY_PRICING": "Мультивалютные цены",
 		"MULTI-REGION_PRICING": "Цены по нескольким регионам",
 		"MULTI-LOCATION_ALLOCATION": "Распределение по нескольким складам",
@@ -5533,6 +5691,11 @@
 		"SUBSCRIPTION_BILLING_RUN": "Запуск выставления счетов по подпискам",
 		"MARKETPLACE_PAYOUTS": "Выплаты маркетплейса",
 		"SCHEDULED_SELLER_PAYOUTS": "Плановые выплаты продавцам",
+		"ITEM_MASTER": "Справочник товаров",
+		"PRICING_RULES": "Правила ценообразования",
+		"RECORD_ACCESS_RULES": "Правила доступа к записям",
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Вход через каталог и подготовка пользователей",
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Запросы персональных данных и хранение",
 		"DOCUMENTS": "Документы"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -5659,6 +5822,9 @@
 		"WAREHOUSE_MANAGEMENT": {
 			"ZONES_BINS_PICK_WAVES_PICK_LISTS_PACKING_AND_CARRIER_MANIFESTS.": "Зоны, ячейки, волны отбора, листы комплектации, упаковка и манифесты перевозчиков."
 		},
+		"STOCK_VALUATION": {
+			"VALUATION_LAYERS_COSTING_METHODS_LANDED_COST_STOCK_CLOSING_AND_INTEGRITY_CHECKS.": "Слои оценки, методы расчёта себестоимости, дополнительные затраты на приобретение, закрытие запасов и проверки целостности."
+		},
 		"FULFILLMENT": {
 			"SHIPPING_PROFILES_AND_OPTIONS_FULFILLMENTS_LABELS_AND_THE_PACKING_AND_MANIFEST_FLOW.": "Профили и варианты доставки, отгрузки, этикетки и процесс упаковки и формирования манифестов."
 		},
@@ -5671,14 +5837,32 @@
 		"PURCHASING": {
 			"PURCHASE_ORDERS_VENDOR_TERMS_AND_GOODS_RECEIPTS.": "Заказы поставщикам, условия поставщиков и поступления товаров."
 		},
+		"ADMINISTRATION_CONSOLE": {
+			"SETUP_ONBOARDING_TRANSLATIONS_AND_BACKUPS_FOR_TENANTS_AND_JOBS_ERRORS_AND_HEALTH_FOR_THE_OPERATOR.": "Настройка, ввод в работу, переводы и резервные копии для арендаторов, а также задания, ошибки и состояние системы для оператора."
+		},
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {
 			"ENTITLEMENTS_THEIR_ACTIVATIONS_AND_THE_KEYS_ISSUED_AGAINST_THEM.": "Лицензионные права, их активации и выданные для них ключи."
+		},
+		"REPORT_BUILDER": {
+			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Определения отчётов по любому набору данных, карточки отчётов на дашбордах, расписания и экспорт."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Продавцы, предложения, комиссии, выплаты и взаиморасчёты."
 		},
+		"INTEGRATION_HUB": {
+			"WEBHOOK_SCREENS_EVENT_AND_API_CATALOGUES_INBOUND_ENDPOINTS_CONNECTED_ACCOUNTS_AND_THE_CALL_LOG.": "Экраны вебхуков, каталоги событий и API, входящие конечные точки, подключённые аккаунты и журнал вызовов."
+		},
 		"GLOBAL_SEARCH": {
 			"THE_SEARCH_SUGGEST_AND_FACET_ENDPOINTS_AND_THE_INDEX_DEFINITIONS_THEY_READ.": "Эндпоинты поиска, подсказок и фасетов и определения индексов, которые они используют."
+		},
+		"BUSINESS_DOCUMENTS": {
+			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Серии нумерации, поток документов, наборы изменений, повторение и массовые запуски для деловых документов."
+		},
+		"ORGANIZATION_STRUCTURE": {
+			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Профили компаний, деревья групп, наследуемые значения по умолчанию и записи, общие для нескольких организаций."
+		},
+		"ADVANCED_ACCESS_CONTROL": {
+			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Пакеты ролей, профили доступа, правила полей, совместный доступ, типы пользователей, политики входа и ключей и журнал аудита."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Несколько валют в канале: использование курсов, переопределение валют и конвертация."
@@ -5730,6 +5914,21 @@
 		},
 		"SCHEDULED_SELLER_PAYOUTS": {
 			"AUTOMATIC_PAYOUT_RUNS_ON_A_SELLER_PAYOUT_SCHEDULE.": "Автоматические выплаты по графику выплат продавцу."
+		},
+		"ITEM_MASTER": {
+			"ITEM_KINDS_BRANDS_INHERITED_DEFAULTS_BARCODES_ATTRIBUTES_AND_BUNDLES.": "Виды товаров, бренды, наследуемые значения по умолчанию, штрихкоды, атрибуты и комплекты."
+		},
+		"PRICING_RULES": {
+			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Правила ценообразования, цепочки прайс-листов, контроль цен и расчёт корзины в документах продажи и закупки."
+		},
+		"RECORD_ACCESS_RULES": {
+			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Правила о том, какие записи типа каждая аудитория читает и изменяет, и ограничения пользователей."
+		},
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": {
+			"IDENTITY_PROVIDERS_OF_THE_TENANT_DIRECTORY_SYNC_AND_THE_PROVISIONING_OF_USERS_FROM_THEM.": "Поставщики удостоверений арендатора, синхронизация каталога и создание пользователей из них."
+		},
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": {
+			"DATA_COPY_AND_ERASURE_REQUESTS_RETENTION_POLICIES_LEGAL_HOLDS_AND_DATA_RESIDENCY.": "Запросы на копию и удаление данных, политики хранения, юридические блокировки и размещение данных."
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Единый центр документов компании: загрузки, вики-страницы, проверка и знания для ИИ"
@@ -6127,7 +6326,16 @@
 			"MODULE_CREATED": "Модуль успешно создан!",
 			"MODULE_UPDATED": "Модуль успешно обновлен!",
 			"MODULE_SAVE_ERROR": "Не удалось сохранить модуль. Попробуйте еще раз.",
-			"PASSWORD_REQUIRED": "Требуется пароль."
+			"PASSWORD_REQUIRED": "Требуется пароль.",
+			"GOAL_TEMPLATE_CREATED": "Шаблон цели '{{ name }}' добавлен",
+			"GOAL_TEMPLATE_UPDATED": "Шаблон цели '{{ name }}' изменён",
+			"GOAL_TEMPLATE_DELETED": "Шаблон цели '{{ name }}' удалён",
+			"KPI_TEMPLATE_CREATED": "Шаблон KPI '{{ name }}' добавлен",
+			"KPI_TEMPLATE_UPDATED": "Шаблон KPI '{{ name }}' изменён",
+			"KPI_TEMPLATE_DELETED": "Шаблон KPI '{{ name }}' удалён",
+			"GOAL_SETTING_ARCHIVED": "'{{ name }}' перемещён в архив",
+			"GOAL_SETTING_RESTORED": "'{{ name }}' восстановлен",
+			"GOAL_SETTING_IN_USE": "'{{ name }}' используется ключевыми результатами: {{ users }}. Сначала измените эти ключевые результаты."
 		}
 	},
 	"ACCEPT_INVITE": {
@@ -6875,7 +7083,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Browser Extension",
 			"TEAMS": "Команды",
-			"CLOC": "Клок",
+			"CLOC": "Ever Teams (старая версия)",
 			"EMBED": "Встроенный таймер"
 		},
 		"LAST_WORKED": "Последнее сработало:",
@@ -7065,6 +7273,7 @@
 			"organization-team-join-request": "Запрос на вступление в команду организации",
 			"payment-receipt": "Квитанция об оплате",
 			"invoice-reminder": "Напоминание о счёте",
+			"order-confirmation": "Подтверждение заказа",
 			"reject-candidate": "Отклонить кандидата"
 		},
 		"HTML_EDITOR": "HTML-редактор",
@@ -8174,10 +8383,22 @@
 		"MODULE_TASKS": "Задач: {{ count }}"
 	},
 	"PROJECT_VIEW": {
+		"FULL_SCREEN": "Полный экран",
+		"EXIT_FULL_SCREEN": "Выйти из полного экрана",
+		"MAKE_PUBLIC": "Сделать публичным",
+		"MAKE_PRIVATE": "Сделать приватным",
+		"MAKE_PUBLIC_CONFIRM": "Вы уверены, что хотите сделать этот проект публичным?",
+		"MAKE_PUBLIC_HINT": "Публичный проект видят все в организации, а не только его участники.",
+		"DELETE": {
+			"TITLE": "Удалить проект",
+			"WARNING": "Проект удаляется навсегда вместе с задачами, спринтами, модулями и расходами. Учтённое время сохраняется без проекта.",
+			"ACKNOWLEDGE": "Я понимаю, что это действие нельзя отменить"
+		},
 		"TABS": {
 			"OVERVIEW": "Обзор",
 			"BOARD": "Доска",
 			"ACTIVITY": "Активность",
+			"GOALS": "Цели",
 			"COMMENTS": "Комментарии",
 			"DOCUMENTS": "Документы"
 		},
@@ -8195,8 +8416,40 @@
 			"CLEAR": "Сбросить фильтры",
 			"RESULTS": "{{ shown }} из {{ total }} задач"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Вид",
+			"BOARD": "Доска",
+			"LIST": "Список"
+		},
+		"BOARD_LIST": {
+			"TASK": "Задача",
+			"ASSIGNEES": "Исполнители",
+			"PRIORITY": "Приоритет",
+			"STATUS": "Статус",
+			"DUE": "Срок",
+			"TIME_WORKED": "Отработанное время",
+			"CREATED": "Создана",
+			"UPDATED": "Обновлена",
+			"ACTIONS": "Действия",
+			"SELECT_ALL": "Выбрать все",
+			"SELECT_TASK": "Выбрать {{ title }}",
+			"SELECTION": "Выбранные задачи",
+			"SELECTED": "выбрано",
+			"SELECTED_ONE": "выбрана",
+			"CLEAR_SELECTION": "Снять выделение",
+			"DELETE_COUNT": "задачи ({{ count }})",
+			"DELETE_COUNT_ONE": "эту задачу"
+		},
 		"ACTIVITY": "Активность",
 		"ACTIVITY_CAPTION": "Последние изменения проекта и его задач",
+		"GOALS_CAPTION": "Цели с ключевым результатом по этому проекту",
+		"NO_GOALS": "С этим проектом пока не связаны цели",
+		"OPEN_GOALS": "Открыть цели",
+		"GOALS_LOAD_ERROR": "Не удалось загрузить цели.",
+		"GOAL_ROLLBACK_FAILED": "Не удалось сохранить ключевой результат и удалить цель «{{ name }}». Откройте цели, чтобы завершить или удалить её.",
+		"GOAL_PROGRESS_NOT_SAVED": "Ключевой результат сохранён, но прогресс цели «{{ name }}» обновить не удалось. Нажмите на предупреждение в её строке, чтобы повторить попытку.",
+		"GOAL_PROGRESS_RETRY_FAILED": "Прогресс цели «{{ name }}» по-прежнему не удалось обновить.",
+		"GOAL_PROGRESS_PENDING": "Прогресс не обновлён. Повторить",
 		"NO_ACTIVITY": "Пока нет активности",
 		"ACTIVITY_PARTIAL": "Не удалось загрузить часть активности, поэтому список может быть неполным.",
 		"ACTIVITY_CREATED": "{{ actor }} создал(а)",

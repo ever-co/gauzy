@@ -16,6 +16,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -23,13 +24,16 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../catalog.permissions';
 import { CreateCollectionDTO, UpdateCollectionDTO } from './dto';
 import { Collection } from './collection.entity';
 import { CollectionService } from './collection.service';
 
 @ApiTags('Collection')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(CatalogFeatures.CATALOG)
 @Permissions(catalogPermission(CATALOG_PERMISSION_VALUES.COLLECTIONS_VIEW))
 @Controller('/collections')
 export class CollectionController extends CrudController<Collection> {

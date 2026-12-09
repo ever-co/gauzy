@@ -182,7 +182,7 @@ export class ExpenseService extends TenantAwareCrudService<Expense> {
 	 * employee, project and category narrowing, and the same rule that a caller without
 	 * `CHANGE_SELECTED_EMPLOYEE` reads their own expenses only (and none when they have no employee record,
 	 * unless their role views the whole organization). What differs is the answer: the report nests
-	 * the rows by date, employee and project and the daily chart rounds each day to one decimal place, while
+	 * the rows by date, employee and project and the daily chart rounds each day to two decimal places, while
 	 * this sums them exactly — as decimal strings, never as binary floats — per currency, because adding two
 	 * currencies together produces a number that means nothing. The page the report reader accepts is not
 	 * applied: a total over a page is not a total.
@@ -305,7 +305,8 @@ export class ExpenseService extends TenantAwareCrudService<Expense> {
 				return {
 					date,
 					value: {
-						expense: sum.toFixed(1)
+						// To the cent: one decimal place dropped (or rounded away) the cents of every day's total.
+						expense: sum.toFixed(2)
 					}
 				};
 			})

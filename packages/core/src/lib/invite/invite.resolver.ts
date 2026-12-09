@@ -56,6 +56,7 @@ export interface ICreateInvitesInput {
 	appliedDate?: Date;
 	invitationExpirationPeriod?: string;
 	fullName?: string;
+	isTeamManager?: boolean;
 	callbackUrl?: string;
 	queryParams?: Record<string, string>;
 }

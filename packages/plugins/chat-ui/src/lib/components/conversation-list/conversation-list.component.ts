@@ -1,13 +1,16 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { NbIconModule, NbTooltipModule } from '@nebular/theme';
+import { NbIconModule, NbPopoverModule, NbToggleModule, NbTooltipModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChatConversationKindEnum, ChatNotifyLevelEnum, ChatVisibilityEnum, IChatCategory, IChatConversationWithState } from '@gauzy/contracts';
 import { sortCategories } from '../../chat-categories';
 import { CHAT_COLLAPSED_SECTIONS_KEY, CHAT_LINK, CHAT_THREADS_PATH, CHAT_UNREADS_PATH } from '../../chat-ui.constants';
 import { ChatPerson, conversationPerson, conversationTitle, groupShortTitle, hasMessages, isUnread, otherMemberCount } from '../../chat-ui.helpers';
 import { ChatPeople } from '../../services/chat-people.service';
+import { CHAT_TONES, ChatPreferencesService, isChatTone } from '../../services/chat-preferences.service';
+import type { ChatTone } from '../../services/chat-preferences.service';
+import { ChatSoundService } from '../../services/chat-sound.service';
 import { PersonAvatarComponent } from '../person-avatar/person-avatar.component';
 
 export type ChatListView = 'conversation' | 'unreads' | 'threads';
@@ -77,7 +80,7 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 	host: {
 		'(document:keydown)': 'onDocumentKey($event)'
 	},
-	imports: [NgTemplateOutlet, RouterLink, NbIconModule, NbTooltipModule, TranslatePipe, PersonAvatarComponent],
+	imports: [NgTemplateOutlet, RouterLink, NbIconModule, NbPopoverModule, NbToggleModule, NbTooltipModule, TranslatePipe, PersonAvatarComponent],
 	template: `
 		<div class="list" data-test="chat-list">
 			<header class="workspace">
@@ -88,7 +91,100 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 				<button type="button" class="icon-button" data-test="new-message" [nbTooltip]="'CHAT.LIST.NEW_MESSAGE' | translate" [attr.aria-label]="'CHAT.LIST.NEW_MESSAGE' | translate" (click)="newDirect.emit()">
 					<nb-icon icon="edit-2-outline"></nb-icon>
 				</button>
+				<button
+					type="button"
+					class="icon-button"
+					data-test="chat-preferences"
+					[nbPopover]="preferencesMenu"
+					nbPopoverTrigger="click"
+					nbPopoverPlacement="bottom-start"
+					[attr.title]="'CHAT.LIST.PREFERENCES.TITLE' | translate"
+					[attr.aria-label]="'CHAT.LIST.PREFERENCES.TITLE' | translate"
+					aria-haspopup="true"
+					[attr.aria-expanded]="preferencesOpen()"
+					(nbPopoverShowStateChange)="onPreferencesShown($event.isShown)"
+				>
+					<nb-icon icon="settings-2-outline"></nb-icon>
+				</button>
 			</header>
+
+			<ng-template #preferencesMenu>
+				<div class="preferences" data-test="chat-preferences-menu">
+					<div class="preferences-head">
+						<span class="preferences-title">{{ 'CHAT.LIST.PREFERENCES.TITLE' | translate }}</span>
+						<span class="preferences-note">{{ 'CHAT.LIST.PREFERENCES.NOTE' | translate }}</span>
+					</div>
+					<!-- Each line under a setting says what it does while on, and what is missed while off. -->
+					<nb-toggle class="preference" data-test="preference-sound" [checked]="preferences.sound()" (checkedChange)="preferences.set('sound', $event)">
+						<span class="preference-label">{{ 'CHAT.LIST.PREFERENCES.SOUND' | translate }}</span>
+						<span class="preference-hint">{{ (preferences.sound() ? 'CHAT.LIST.PREFERENCES.SOUND_ON' : 'CHAT.LIST.PREFERENCES.SOUND_OFF') | translate }}</span>
+					</nb-toggle>
+					<!-- Which sound plays. Its list opens inside this panel, not as an overlay: an overlay would count as a
+					     click outside and close the panel, and the browser's own list cannot take the app's look. -->
+					<div class="preference-tone" [class.off]="!preferences.sound()">
+						<span class="preference-tone-label" id="chat-tone-label">{{ 'CHAT.LIST.PREFERENCES.TONE' | translate }}</span>
+						<button
+							#toneTrigger
+							type="button"
+							class="tone-trigger"
+							data-test="preference-tone"
+							aria-haspopup="listbox"
+							aria-labelledby="chat-tone-label chat-tone-current"
+							aria-controls="chat-tone-list"
+							[attr.aria-expanded]="toneListOpen()"
+							(click)="toggleToneList(toneTrigger)"
+							(keydown)="onToneTriggerKey($event, toneTrigger)"
+						>
+							<span id="chat-tone-current">{{ toneKey(preferences.tone()) | translate }}</span>
+							<nb-icon class="tone-caret" [class.open]="toneListOpen()" icon="arrow-ios-downward-outline"></nb-icon>
+						</button>
+					</div>
+					@if (toneListOpen()) {
+						<div
+							class="tone-list"
+							id="chat-tone-list"
+							role="listbox"
+							aria-labelledby="chat-tone-label"
+							data-test="preference-tone-list"
+							(keydown)="onToneListKey($event, toneTrigger)"
+						>
+							@for (tone of tones; track tone) {
+								@let picked = tone === preferences.tone();
+								<!-- One stop for Tab, on the sound that has the focus (the picked one until the arrows move it);
+								     moving only focuses, picking (and playing) waits for Enter, Space or a click. -->
+								<button
+									type="button"
+									class="tone-option"
+									role="option"
+									[class.picked]="picked"
+									[attr.aria-selected]="picked"
+									[attr.tabindex]="tone === (focusedTone() ?? preferences.tone()) ? 0 : -1"
+									[attr.data-test]="'tone-' + tone"
+									(focus)="focusedTone.set(tone)"
+									(click)="pickTone(tone, toneTrigger)"
+								>
+									<span>{{ toneKey(tone) | translate }}</span>
+									@if (picked) {
+										<nb-icon icon="checkmark-outline"></nb-icon>
+									}
+								</button>
+							}
+						</div>
+					}
+					<nb-toggle class="preference" data-test="preference-flash" [checked]="preferences.flash()" (checkedChange)="preferences.set('flash', $event)">
+						<span class="preference-label">{{ 'CHAT.LIST.PREFERENCES.FLASH' | translate }}</span>
+						<span class="preference-hint">{{ (preferences.flash() ? 'CHAT.LIST.PREFERENCES.FLASH_ON' : 'CHAT.LIST.PREFERENCES.FLASH_OFF') | translate }}</span>
+					</nb-toggle>
+					<nb-toggle class="preference" data-test="preference-counts" [checked]="preferences.counts()" (checkedChange)="preferences.set('counts', $event)">
+						<span class="preference-label">{{ 'CHAT.LIST.PREFERENCES.COUNTS' | translate }}</span>
+						<span class="preference-hint">{{ (preferences.counts() ? 'CHAT.LIST.PREFERENCES.COUNTS_ON' : 'CHAT.LIST.PREFERENCES.COUNTS_OFF') | translate }}</span>
+					</nb-toggle>
+					<button type="button" class="preferences-test" data-test="preference-test-sound" (click)="sound.preview()">
+						<nb-icon icon="volume-up-outline"></nb-icon>
+						{{ 'CHAT.LIST.PREFERENCES.TEST_SOUND' | translate }}
+					</button>
+				</div>
+			</ng-template>
 
 			<label class="jump">
 				<nb-icon icon="search-outline"></nb-icon>
@@ -298,6 +394,199 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 			.icon-button:focus-visible {
 				background: var(--chat-hover, rgba(127, 127, 127, 0.12));
 				color: var(--chat-text, inherit);
+			}
+			/* The settings dropdown. It renders in the overlay, outside the page, so it reads the theme's own colours
+			   (the page's --chat-* ones are not defined there); the rows match the top bar's dropdowns. */
+			.preferences {
+				display: flex;
+				flex-direction: column;
+				box-sizing: border-box;
+				width: 280px;
+				max-width: calc(100vw - 32px);
+				padding: 0;
+			}
+			/* Every text of the panel starts on one edge, 16px in: the title, each setting (8px inset + 8px padding,
+			   so the hover tint stays inside the panel's corners) and the test sound. */
+			.preferences-head {
+				display: flex;
+				flex-direction: column;
+				gap: 2px;
+				padding: 12px 16px 8px;
+			}
+			.preferences-title {
+				font-size: 13px;
+				font-weight: 600;
+				line-height: 18px;
+				color: var(--gauzy-text-color-1);
+			}
+			.preferences-note {
+				font-size: 11px;
+				line-height: 14px;
+				color: var(--gauzy-text-color-2);
+			}
+			.preference {
+				display: block;
+				margin: 0 8px;
+				padding: 8px;
+				border-radius: calc(var(--border-radius) * 0.75);
+			}
+			.preference:hover {
+				background: var(--gauzy-hover-tint);
+			}
+			/* The name and its line on the left, the switch on the right, centred on the two lines. */
+			.preferences ::ng-deep nb-toggle.preference .toggle-label {
+				display: flex;
+				flex-direction: row-reverse;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				width: 100%;
+				margin: 0;
+				cursor: pointer;
+			}
+			.preferences ::ng-deep nb-toggle.preference .toggle {
+				flex: 0 0 auto;
+				margin: 0;
+			}
+			/* Nebular sets the text in from the switch; here the text leads the row, so that gap goes. */
+			.preferences ::ng-deep nb-toggle.preference .toggle-label .text {
+				display: flex;
+				flex: 1 1 auto;
+				flex-direction: column;
+				gap: 2px;
+				min-width: 0;
+				margin: 0;
+				padding: 0;
+			}
+			.preference-label {
+				font-size: 12px;
+				font-weight: 600;
+				line-height: 16px;
+				color: var(--gauzy-text-color-1);
+			}
+			.preference-hint {
+				font-size: 11px;
+				font-weight: 400;
+				line-height: 14px;
+				color: var(--gauzy-text-color-2);
+			}
+			/* Which sound plays: right under "Message sound", on the same edges as the rows. */
+			.preference-tone {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				margin: 0 8px 4px;
+				padding: 0 8px 8px;
+			}
+			/* While the sound is off the pick still holds (and still plays to try it), it only reads as resting. */
+			.preference-tone.off {
+				opacity: 0.6;
+			}
+			.preference-tone-label {
+				font-size: 12px;
+				line-height: 16px;
+				color: var(--gauzy-text-color-2);
+			}
+			/* The current sound, as a compact field: its name and a caret that turns while the list is open. */
+			.tone-trigger {
+				display: inline-flex;
+				flex: 0 0 auto;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				box-sizing: border-box;
+				width: 120px;
+				height: 28px;
+				padding: 0 6px 0 10px;
+				border: 1px solid var(--border-basic-color-3);
+				border-radius: calc(var(--border-radius) * 0.75);
+				background: var(--background-basic-color-1);
+				color: var(--gauzy-text-color-1);
+				font: inherit;
+				font-size: 12px;
+				cursor: pointer;
+				transition: border-color 0.12s ease;
+			}
+			.tone-trigger:hover,
+			.tone-trigger[aria-expanded='true'] {
+				border-color: var(--border-basic-color-4, var(--gauzy-text-color-2));
+			}
+			.tone-trigger:focus-visible,
+			.tone-option:focus-visible {
+				outline: 2px solid var(--color-primary-default);
+				outline-offset: -2px;
+			}
+			.tone-caret {
+				font-size: 14px;
+				color: var(--gauzy-text-color-2);
+				transition: transform 0.15s ease;
+			}
+			.tone-caret.open {
+				transform: rotate(180deg);
+			}
+			/* The sounds, inside the panel under the field, framed as one small group. */
+			.tone-list {
+				display: flex;
+				flex-direction: column;
+				margin: 0 16px 8px;
+				padding: 4px;
+				border: 1px solid var(--border-basic-color-3);
+				border-radius: calc(var(--border-radius) * 0.75);
+				background: var(--background-basic-color-1);
+			}
+			.tone-option {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				height: 28px;
+				padding: 0 8px;
+				border: 0;
+				border-radius: calc(var(--border-radius) * 0.5);
+				background: none;
+				color: var(--gauzy-text-color-1);
+				font: inherit;
+				font-size: 12px;
+				text-align: left;
+				cursor: pointer;
+			}
+			.tone-option:hover {
+				background: var(--gauzy-hover-tint);
+			}
+			.tone-option.picked {
+				font-weight: 600;
+			}
+			.tone-option nb-icon {
+				font-size: 14px;
+				color: var(--color-primary-default);
+			}
+			.preferences-test {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				margin: 8px 0 0;
+				padding: 10px 16px;
+				border: 0;
+				border-top: 1px solid var(--border-basic-color-3);
+				background: none;
+				color: var(--color-primary-default);
+				font: inherit;
+				font-size: 12px;
+				font-weight: 600;
+				text-align: left;
+				cursor: pointer;
+			}
+			.preferences-test nb-icon {
+				font-size: 14px;
+			}
+			.preferences-test:hover,
+			.preferences-test:focus-visible {
+				background: var(--gauzy-hover-tint);
+			}
+			/* The panel's bottom corners round the test sound's hover tint too. */
+			.preferences-test {
+				border-radius: 0 0 var(--border-radius) var(--border-radius);
 			}
 			.jump {
 				display: flex;
@@ -610,6 +899,108 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 })
 export class ConversationListComponent {
 	private readonly router = inject(Router);
+	/** The settings dropdown of the header (the gear): sound, flash and counts for new messages, and a test sound. */
+	protected readonly preferences = inject(ChatPreferencesService);
+	protected readonly sound = inject(ChatSoundService);
+	/**
+	 * Whether the dropdown is open. Its button has a plain `title` rather than `nbTooltip`: the tooltip and the popover
+	 * would share one overlay handler on the same element, and the tooltip's would take over, so a click opened nothing.
+	 */
+	protected readonly preferencesOpen = signal(false);
+	/** The sounds a new message can make, for the settings' picker. */
+	protected readonly tones = CHAT_TONES;
+
+	/** Whether the list of sounds is open in the settings panel. */
+	protected readonly toneListOpen = signal(false);
+	/**
+	 * The sound that has the keyboard focus in the open list, apart from the picked one: the list's one Tab stop moves
+	 * with it (roving tabindex), so Shift+Tab leaves the list from wherever the arrows went. Null while the list is shut.
+	 */
+	protected readonly focusedTone = signal<ChatTone | null>(null);
+
+	protected toneKey(tone: ChatTone): string {
+		return `CHAT.LIST.PREFERENCES.TONES.${tone.toUpperCase()}`;
+	}
+
+	/** Opens or folds the list of sounds; opened, the focus goes to the picked sound, as a list box asks. */
+	protected toggleToneList(trigger: HTMLElement): void {
+		const open = !this.toneListOpen();
+		this.toneListOpen.set(open);
+		if (open) this.focusPickedTone(trigger);
+		else this.focusedTone.set(null);
+	}
+
+	/** On the field: the arrows open the list (focus on the picked sound) as well as a click does. */
+	protected onToneTriggerKey(event: KeyboardEvent, trigger: HTMLElement): void {
+		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+		event.preventDefault();
+		if (!this.toneListOpen()) this.toneListOpen.set(true);
+		this.focusPickedTone(trigger);
+	}
+
+	/**
+	 * In the list: the arrows move between the sounds (round at the ends), Home and End go to the first and last, Escape
+	 * folds the list and gives the focus back to the field without closing the settings. Enter and Space pick, as on
+	 * any button.
+	 */
+	protected onToneListKey(event: KeyboardEvent, trigger: HTMLElement): void {
+		const options = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.tone-option'));
+		if (!options.length) return;
+		const index = options.indexOf(document.activeElement as HTMLElement);
+		let next: HTMLElement | undefined;
+		switch (event.key) {
+			case 'ArrowDown':
+				next = options[(index + 1) % options.length];
+				break;
+			case 'ArrowUp':
+				next = options[(index - 1 + options.length) % options.length];
+				break;
+			case 'Home':
+				next = options[0];
+				break;
+			case 'End':
+				next = options[options.length - 1];
+				break;
+			case 'Escape':
+				event.preventDefault();
+				event.stopPropagation();
+				this.toneListOpen.set(false);
+				this.focusedTone.set(null);
+				trigger.focus();
+				return;
+			default:
+				return;
+		}
+		event.preventDefault();
+		next?.focus();
+	}
+
+	/** Keeps the sound just picked, plays it once so the person hears what they chose, folds the list, and gives the focus back to the field. */
+	protected pickTone(tone: ChatTone, trigger?: HTMLElement): void {
+		if (!isChatTone(tone)) return;
+		this.preferences.setTone(tone);
+		this.sound.preview(tone);
+		this.toneListOpen.set(false);
+		this.focusedTone.set(null);
+		trigger?.focus();
+	}
+
+	/** Focuses the picked sound once the list is drawn (it is not there yet in the same turn as opening it). */
+	private focusPickedTone(trigger: HTMLElement): void {
+		setTimeout(() => {
+			const list = trigger.closest('.preferences')?.querySelector('.tone-list');
+			(list?.querySelector<HTMLElement>('.tone-option.picked') ?? list?.querySelector<HTMLElement>('.tone-option'))?.focus();
+		});
+	}
+
+	/** The settings panel opened or closed; it always opens with the list of sounds folded. */
+	protected onPreferencesShown(isShown: boolean): void {
+		this.preferencesOpen.set(isShown);
+		if (!isShown) {
+			this.toneListOpen.set(false);
+			this.focusedTone.set(null);
+		}
+	}
 
 	readonly conversations = input.required<readonly IChatConversationWithState[]>();
 	readonly categories = input<readonly IChatCategory[]>([]);

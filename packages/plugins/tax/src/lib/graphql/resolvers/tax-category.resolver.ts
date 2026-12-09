@@ -4,6 +4,7 @@ import { FindManyOptions, FindOptionsWhere, In } from 'typeorm';
 import { ID } from '@gauzy/contracts';
 import { FEATURE_GRAPHQL, FeatureFlagGuard, PermissionGuard, Permissions, TenantPermissionGuard } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { TaxFeatures } from '../../tax.features';
 import { TAX_PERMISSION_VALUES, taxPermission } from '../../tax.permissions';
 import { TaxCategory } from '../../tax-category/tax-category.entity';
 import { TaxCategoryService } from '../../tax-category/tax-category.service';
@@ -50,10 +51,14 @@ const TAX_CATEGORY_SORT_FIELDS: Record<TaxCategorySortField, string> = {
  * caller with nothing red anywhere. One statement on the class puts every field behind it, and a tenant
  * that switched the capability off is answered the refusal a disabled capability's routes answer with a
  * 404.
+ *
+ * The class also states `FEATURE_TAX`, the code its REST controller states, so a tenant whose tax feature
+ * is off is refused on both surfaces.
  */
 @Resolver('TaxCategory')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(TaxFeatures.TAX)
 @Permissions(taxPermission(TAX_PERMISSION_VALUES.TAX_CATEGORIES_VIEW))
 export class TaxCategoryResolver {
 	constructor(

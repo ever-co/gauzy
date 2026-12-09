@@ -22,15 +22,29 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/organization-structure.model.ts` (profile, tree, defaults, shares,
+- [x] **T1**. Contracts
+  `packages/contracts/src/lib/organization-structure.model.ts` (profile, tree,
+  defaults, shares,
   relationships, setup, data runs and handlers, overview, register) and the `ORGANIZATION_CHANGE_GUARDS` interface;
   export from `index.ts`. Test: contract compile spec.
-- [ ] **T2**. Plugin scaffold `packages/plugins/organization-structure` (package, project, tsconfig, jest, eslint,
+- [x] **T2**. Plugin scaffold `packages/plugins/organization-structure`
+  (package, project, tsconfig, jest, eslint,
   `organization-structure.plugin.ts`, module), feature contribution `FEATURE_ORGANIZATION_STRUCTURE` (default off),
   settings, `apps/api/src/plugins.ts` entry. Test: plugin list spec; flag off → routes `404`.
-- [ ] **T3**. Permissions `os/organization-structure.permissions.ts` (eleven keys with `defaultFor`; no migration).
+- [ ] **T3**. Permissions `os/organization-structure.permissions.ts` (eleven
+  keys with `defaultFor`; no migration).
   Test: grants per role on a new tenant and after the permission reload. Migration timestamps: `1791000071100` to `1791000071199` (`packages/plugins/organization-structure`); `1791000071200` to `1791000071299` (`packages/plugins/pricing`).
-- [ ] **T4**. Plugin migration set `os/database/migrations/` on the shared core migration helpers of `procurement` T4 (`@gauzy/core`), no copy in the plugin. Test: an empty migration run on SQLite.
+- [x] **T4**. Plugin migration set `os/database/migrations/` on the shared core
+  migration helpers of `procurement` T4 (`@gauzy/core`), no copy in the plugin.
+  Test: an empty migration run on SQLite.
+  T1, T2 and T4 done in PR #12266 (313bf430af), with the eleven keys of T3.
+  The change guard contract and the settings resolve options already live in
+  core (T51, #12225), so T1 does not redeclare them. T2 also lists
+  FEATURE_ORGANIZATION_STRUCTURE in the core feature catalogue with its labels
+  and seeds its row (1791000071190). The permission reload and API onboarding
+  read only PermissionsEnum, so T3's grants reach seeded tenants only. T3 stays
+  open: the grants of existing tenants and of tenants that sign up later are
+  still to come.
 - [ ] **T5**. Entities profile (no country column), group default, share, share member, share default, relationship +
   MikroORM repositories. Files: `os/profile/organization-profile.entity.ts`, `os/defaults/organization-group-default.entity.ts`,
   `os/sharing/organization-share.entity.ts`, `os/sharing/organization-share-member.entity.ts`,
@@ -50,7 +64,7 @@
   `PRICING_RATE_BOOK` port read by
   `ExchangeRateService.findRateAt`. Test: existing pricing specs unchanged; purpose preference spec; unbound port →
   today's lookup.
-- [ ] **T51**. Core guard slot: `ORGANIZATION_CHANGE_GUARDS` consulted by
+- [x] **T51**. Core guard slot: `ORGANIZATION_CHANGE_GUARDS` consulted by
   `packages/core/src/lib/organization/organization.service.ts` (update, with `afterUpdate(before, after)`) and
   `organization-deletion.ts` (soft delete, delete for good); unbound → unchanged. Core settings store: the organization
   level in `packages/core/src/lib/tenant/tenant-setting/tenant-setting.service.ts` (`resolve(names, { tenantId,
@@ -62,7 +76,7 @@
   `packages/core/src/lib/tenant/tenant-setting/setting-inheritance.ts`. Test:
   `packages/core/src/lib/tenant/tenant-setting/tenant-setting.resolve.spec.ts` and
   `packages/core/src/lib/organization/organization-change-guards.spec.ts`: core specs unchanged; guard refusal surfaces as `422`; resolution-order table spec on three dialects; a plugin setting declared
-  with scope `ORGANIZATION` resolves per organization.
+  with scope `ORGANIZATION` resolves per organization. (PR #12225, ff0a43fce3; changed 2026-11-29: the update guard is asked in `commands/handlers/organization.update.handler.ts`, which every update path dispatches, and the deletion guards in `OrganizationService.softRemove` and `delete`; `organization-deletion.ts` is unchanged)
 
 ## Phase 2 — Services, endpoints, events
 

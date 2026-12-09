@@ -7,6 +7,7 @@ import { BaseEntityEventTypeEnum } from '../../../event-bus/base-entity-event';
 import { RequestContext } from '../../../core/context';
 import { TaskService } from '../../task.service';
 import { TaskUpdateCommand } from '../task-update.command';
+import { WriteGuardRefusedException } from '../../../time-tracking/time-tracking.ports';
 
 @CommandHandler(TaskUpdateCommand)
 export class TaskUpdateHandler implements ICommandHandler<TaskUpdateCommand> {
@@ -51,6 +52,10 @@ export class TaskUpdateHandler implements ICommandHandler<TaskUpdateCommand> {
 
 			return updatedTask;
 		} catch (error) {
+			// A bound guard's refusal keeps its 422 and its code
+			if (error instanceof WriteGuardRefusedException) {
+				throw error;
+			}
 			this.logger.error(`Error while updating task: ${error.message}`, error.message);
 			throw new HttpException({ message: error?.message, error }, HttpStatus.BAD_REQUEST);
 		}

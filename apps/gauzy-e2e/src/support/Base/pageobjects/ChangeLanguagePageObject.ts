@@ -1,8 +1,8 @@
 export const ChangeLanguage = {
-	// Header settings gear ("Quick Settings" sidebar toggle). Registered LAST of the two
-	// `nb-action.toggle-layout` sidebar actions (changelog gift-outline, then settings
-	// settings-2-outline) in default-sidebars.ts, so `:last-of-type` targets the settings gear.
-	settingsButtonCss: 'nb-action.toggle-layout:last-of-type',
+	// Header settings gear ("Quick Settings" sidebar toggle), named by its own class in default-sidebars.ts.
+	// (`nb-action.toggle-layout:last-of-type` stopped matching once the light/dark toggle became the
+	// header's last nb-action, #12201.)
+	settingsButtonCss: 'nb-layout-header nb-action.settings-sidebar-action',
 	// The Quick Settings sidebar host — carries `collapsed` while hidden / `expanded` once open
 	// (settings_sidebar class in default-sidebars.ts). Used to detect open/closed state, because
 	// selecting a language auto-collapses the panel and it must be re-opened each round.

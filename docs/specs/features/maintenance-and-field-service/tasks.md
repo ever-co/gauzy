@@ -59,13 +59,13 @@
       the serial unit contract read; bindings in `apps/api/src/plugin-composition.ts`. Files:
       `packages/plugins/field-service/src/lib/ports/{field-service.ports.ts,fallbacks.ts,index.ts}`,
       `apps/api/src/plugin-composition.ts`. Test: `ports/fallbacks.spec.ts`: services run with every port unbound.
-- [ ] **T46**. Route planner package `packages/route-planner` (`@gauzy/route-planner`): the `RoutePlanner` contract,
+- [x] **T46**. Route planner package `packages/route-planner` (`@gauzy/route-planner`): the `RoutePlanner` contract,
       the planner registry, travel-time providers with the straight-line fallback, and the trip input and output
       types shared with delivery trips; no dependency on this plugin. Files:
       `packages/route-planner/{package.json,project.json,tsconfig.json,jest.config.ts,src/index.ts}`,
       `packages/route-planner/src/lib/{route-planner.contract.ts,route-planner.registry.ts,trip.types.ts,travel-time/travel-time.provider.ts,travel-time/straight-line.provider.ts}`,
       `tsconfig.json`. Test: `route-planner.registry.spec.ts`; `travel-time/straight-line.provider.spec.ts`:
-      straight-line fallback used when no provider is configured; `trip.types.spec.ts` type snapshot.
+      straight-line fallback used when no provider is configured; `trip.types.spec.ts` type snapshot. (PR #12230, e03393096b; changed 2026-11-29: a built-in nearest-neighbor planner and its stop rules in `src/lib/planner/` were added so a request is planned with nothing registered, plus the package's `tsconfig.lib.json`, `tsconfig.spec.json` and `eslint.config.cjs`)
 
 ## Phase 2 — Services, endpoints, events
 

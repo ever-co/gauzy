@@ -1,6 +1,7 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute } from '@angular/router';
+import { Component, OnDestroy, OnInit, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { HttpClient, HttpStatusCode } from '@angular/common/http';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NbDialogRef, NbDialogService } from '@nebular/theme';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { BehaviorSubject, combineLatest, firstValueFrom, timer } from 'rxjs';
 import { debounceTime, distinctUntilChanged, filter, map, tap } from 'rxjs/operators';
@@ -8,6 +9,7 @@ import { TranslateService } from '@ngx-translate/core';
 import * as moment from 'moment-timezone';
 import {
 	BaseEntityEnum,
+	CrudActionEnum,
 	IActivitiesStatistics,
 	ICountsStatistics,
 	IEmployee,
@@ -16,6 +18,7 @@ import {
 	IOrganizationProject,
 	IOrganizationTeam,
 	IOrganizationTeamEmployee,
+	IOrganizationTeamUpdateInput,
 	IPagination,
 	IProjectsStatistics,
 	ITask,
@@ -31,16 +34,26 @@ import {
 } from '@gauzy/contracts';
 import { API_PREFIX, toParams, toUtcOffset } from '@gauzy/ui-core/common';
 import {
+	EmployeesService,
 	OrganizationProjectsService,
 	OrganizationTeamsService,
+	OrganizationTeamStore,
 	Store,
 	TasksService,
 	TimesheetService,
-	TimesheetStatisticsService
+	TimesheetStatisticsService,
+	ToastrService
 } from '@gauzy/ui-core/core';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { PAGE_EXTENSION_SLOTS } from '@gauzy/plugin-ui';
-import { HashNumberPipe, IRecordViewSection, IRecordViewStatus, TimeZoneService } from '@gauzy/ui-core/shared';
+import {
+	ArchiveConfirmationComponent,
+	DeleteConfirmationComponent,
+	HashNumberPipe,
+	IRecordViewSection,
+	IRecordViewStatus,
+	TimeZoneService
+} from '@gauzy/ui-core/shared';
 import { IEmployeeHoursDay } from '../../employees/view-employee/employee-hours-chart/employee-hours-chart.component';
 import { AssigneePopoverKeyboard } from '../../employees/view-employee/assignee-popover-keyboard';
 import {
@@ -285,7 +298,7 @@ type TaskSummary = { open: number; todo: number; progress: number; blocked: numb
 	changeDetection: ChangeDetectionStrategy.Eager,
 	standalone: false
 })
-export class ViewTeamComponent extends TranslationBaseComponent implements OnInit {
+export class ViewTeamComponent extends TranslationBaseComponent implements OnInit, OnDestroy {
 	public readonly PermissionsEnum = PermissionsEnum;
 	public readonly BaseEntityEnum = BaseEntityEnum;
 	/** The header's actions slot: what plugins add beside the favorite toggle (the chat's "Team chat"). */
@@ -301,6 +314,18 @@ export class ViewTeamComponent extends TranslationBaseComponent implements OnIni
 		record: []
 	};
 	public tab: TeamViewTab = 'overview';
+
+	@ViewChild('editTemplate') private readonly _editTemplate: TemplateRef<unknown>;
+	/** An edit is being prepared or a change saved: the header's actions wait for it. */
+	public busy = false;
+	/** What the edit dialog works on: the team with its people split as the dialog takes them, and its choices. */
+	public editedTeam: IOrganizationTeam | null = null;
+	public employees: IEmployee[] = [];
+	public editProjects: IOrganizationProject[] = [];
+	private _editDialogRef: NbDialogRef<unknown> | null = null;
+	/** The organization's teams by name, to step through. */
+	private _teams: IOrganizationTeam[] = [];
+	private _teamsSequence = 0;
 
 	public readonly period$ = new BehaviorSubject<TeamViewPeriod>(TeamViewPeriod.THIS_WEEK);
 	public get period(): TeamViewPeriod {
@@ -379,7 +404,12 @@ export class ViewTeamComponent extends TranslationBaseComponent implements OnIni
 		private readonly _statisticsService: TimesheetStatisticsService,
 		private readonly _timesheetService: TimesheetService,
 		private readonly _tasksService: TasksService,
-		private readonly _projectsService: OrganizationProjectsService
+		private readonly _projectsService: OrganizationProjectsService,
+		private readonly _employeesService: EmployeesService,
+		private readonly _dialogService: NbDialogService,
+		private readonly _toastrService: ToastrService,
+		private readonly _router: Router,
+		private readonly _teamStore: OrganizationTeamStore
 	) {
 		super(translateService);
 	}
@@ -399,9 +429,13 @@ export class ViewTeamComponent extends TranslationBaseComponent implements OnIni
 		combineLatest([id$, organization$])
 			.pipe(
 				tap(([id, organization]) => {
+					const isOtherOrganization = this._organization?.id !== organization.id;
 					this._teamId = id;
 					this._organization = organization;
 					void this.loadTeam();
+					if (isOtherOrganization) {
+						void this.loadTeams();
+					}
 				}),
 				untilDestroyed(this)
 			)
@@ -435,23 +469,37 @@ export class ViewTeamComponent extends TranslationBaseComponent implements OnIni
 			.subscribe();
 	}
 
+	ngOnDestroy(): void {
+		// Replies still in flight are for a page that is gone.
+		this._loadSequence++;
+		this._teamsSequence++;
+		this.closeEditDialog();
+	}
+
 	/* ── Team ────────────────────────────────────────────────────────────── */
 
-	/** Loads (or reloads, after an error) the team the URL names. */
-	async loadTeam(): Promise<void> {
+	/**
+	 * Loads (or reloads, after an error) the team the URL names.
+	 *
+	 * @param keep Keep the team on screen while it is read again, after a change made here.
+	 */
+	async loadTeam(keep = false): Promise<void> {
 		const id = this._teamId;
 		const organization = this._organization;
 		if (!id || !organization) return;
 
 		const sequence = ++this._loadSequence;
-		// Nothing of the previous team stays on screen: not its open task, not its
-		// figures, and no reply still in flight for it may land afterwards.
-		this.closeTask();
-		this.closeProject();
-		this.resetPanels();
-		this.state = 'loading';
-		this.team = null;
-		this.members = [];
+		if (!keep) {
+			// Nothing of the previous team stays on screen: not its open task, not its
+			// figures, and no reply still in flight for it may land afterwards.
+			this.closeTask();
+			this.closeProject();
+			this.closeEditDialog();
+			this.resetPanels();
+			this.state = 'loading';
+			this.team = null;
+			this.members = [];
+		}
 
 		try {
 			const { team } = await this.fetchTeam(id, organization);
@@ -539,6 +587,224 @@ export class ViewTeamComponent extends TranslationBaseComponent implements OnIni
 			});
 		} catch {
 			// Keep the last known presence.
+		}
+	}
+
+	/* ── Actions ─────────────────────────────────────────────────────────── */
+
+	/** As on the list: the teams' own permission, or the one over the whole organization. */
+	get canEdit(): boolean {
+		return this._store.hasAnyPermission(PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TEAM_EDIT);
+	}
+
+	get canDelete(): boolean {
+		return this._store.hasAnyPermission(PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TEAM_DELETE);
+	}
+
+	get previousTeam(): IOrganizationTeam | null {
+		return this.teamBeside(-1);
+	}
+
+	get nextTeam(): IOrganizationTeam | null {
+		return this.teamBeside(1);
+	}
+
+	/** The team that many places from this one; none when this one is not listed. */
+	private teamBeside(step: number): IOrganizationTeam | null {
+		const index = this._teams.findIndex((team) => team.id === this.team?.id);
+		return index < 0 ? null : this._teams[index + step] ?? null;
+	}
+
+	/** Reads the organization's teams; without them there is nothing to step to. */
+	private async loadTeams(): Promise<void> {
+		const { id: organizationId, tenantId } = this._organization;
+		const sequence = ++this._teamsSequence;
+		let teams: IOrganizationTeam[] = [];
+		try {
+			const { items } = await this._teamsService.getAll([], { organizationId, tenantId });
+			teams = [...(items ?? [])].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+		} catch {
+			// The page reads without them.
+		}
+		if (sequence === this._teamsSequence) {
+			this._teams = teams;
+		}
+	}
+
+	/** Opens another team's page, in place of this one: Back leads out of the teams stepped through. */
+	openTeam(team: IOrganizationTeam | null): void {
+		if (team) {
+			void this._router.navigate(this.teamLink(team.id), { replaceUrl: true });
+		}
+	}
+
+	private teamLink(id: string): string[] {
+		return ['/pages/organization/teams/view', id];
+	}
+
+	/** Copies the page's address, to paste in a chat or a ticket. */
+	async copyLink(): Promise<void> {
+		if (!this.team) return;
+		const path = this._router.serializeUrl(this._router.createUrlTree(this.teamLink(this.team.id)));
+		const { origin, pathname, hash } = window.location;
+		// The app routes by the hash (`/#/pages/…`); the link keeps to it.
+		const url = hash.startsWith('#/') ? `${origin}${pathname}#${path}` : `${origin}${path}`;
+		try {
+			await navigator.clipboard.writeText(url);
+			this._toastrService.success('EXPENSE_VIEW.LINK_COPIED');
+		} catch (error) {
+			this._toastrService.danger(error);
+		}
+	}
+
+	/** Edits the team in the list's dialog. */
+	async editTeam(): Promise<void> {
+		const { team, members } = this;
+		const organization = this._organization;
+		if (!team || !organization || this.busy) return;
+
+		const sequence = this._loadSequence;
+		const scope = { organizationId: organization.id, tenantId: organization.tenantId };
+		const canReadProjects = this._store.hasAnyPermission(
+			PermissionsEnum.ALL_ORG_VIEW,
+			PermissionsEnum.ORG_PROJECT_VIEW
+		);
+		// A team's manager may edit it without reading the organization's employees.
+		const canReadEmployees = this._store.hasPermission(PermissionsEnum.ORG_EMPLOYEES_VIEW);
+		this.busy = true;
+		try {
+			const [employees, projects] = await Promise.all([
+				canReadEmployees ? firstValueFrom(this._employeesService.getAll(['user', 'tags'], scope)) : null,
+				canReadProjects ? this._projectsService.getAll([], scope) : null
+			]);
+			// Another team was opened meanwhile.
+			if (sequence !== this._loadSequence) return;
+
+			// The team's own people are always among the choices, whatever the list answers.
+			const employeeItems = employees?.items ?? [];
+			const employeeIds = new Set(employeeItems.map(({ id }) => id));
+			const teamEmployees = (team.members ?? [])
+				.map(({ employee }) => employee as IEmployee)
+				.filter((employee) => !!employee && !employeeIds.has(employee.id));
+			this.employees = [...employeeItems, ...teamEmployees];
+			// So are its projects: the dialog saves only those it is given.
+			const listed = projects?.items ?? [];
+			const listedIds = new Set(listed.map(({ id }) => id));
+			this.editProjects = [...listed, ...(team.projects ?? []).filter(({ id }) => !listedIds.has(id))];
+			// The dialog takes the people as employees, the managers apart.
+			const people = (isManager: boolean) =>
+				members
+					.filter((member) => member.isManager === isManager)
+					.map(({ id }) => ({ id })) as IOrganizationTeamEmployee[];
+			this.editedTeam = { ...team, managers: people(true), members: people(false) };
+			this._editDialogRef = this._dialogService.open(this._editTemplate, { closeOnBackdropClick: false });
+		} catch (error) {
+			this._toastrService.danger(error);
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	/** Saves the dialog's changes, then reads the team again. A failed save leaves the dialog open. */
+	async saveTeam(input: IOrganizationTeamUpdateInput): Promise<void> {
+		const team = this.editedTeam;
+		if (!team || this.busy) return;
+
+		const sequence = this._loadSequence;
+		this.busy = true;
+		try {
+			await this._teamsService.update(team.id, { ...input, id: team.id });
+			this._toastrService.success('NOTES.ORGANIZATIONS.EDIT_ORGANIZATIONS_TEAM.EDIT_EXISTING_TEAM', {
+				name: input.name
+			});
+			if (sequence !== this._loadSequence) return;
+			this.closeEditDialog();
+			void this.loadTeam(true);
+			void this.loadTeams();
+		} catch (error) {
+			this._toastrService.danger(error);
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	closeEditDialog(): void {
+		this._editDialogRef?.close();
+		this._editDialogRef = null;
+	}
+
+	/**
+	 * Archives the team, once confirmed as on the list, and goes back to it. The list offers it again with
+	 * "Include Archived", to unarchive it.
+	 */
+	async archiveTeam(): Promise<void> {
+		const { team } = this;
+		if (!team || this.busy) return;
+
+		const sequence = this._loadSequence;
+		const confirmed = await firstValueFrom(
+			this._dialogService.open(ArchiveConfirmationComponent, { context: { recordType: team.name } }).onClose
+		);
+		// The answer was about a team that is no longer on the page.
+		if (!confirmed || sequence !== this._loadSequence) return;
+
+		this.busy = true;
+		try {
+			const archived = await this._teamsService.archive(team.id);
+			// The team pickers drop it, as they drop a deleted team.
+			this._teamStore.organizationTeamAction = {
+				team: { ...team, ...archived },
+				action: CrudActionEnum.DELETED
+			};
+			this._toastrService.success('NOTES.ORGANIZATIONS.EDIT_ORGANIZATIONS_TEAM.ARCHIVE_TEAM', {
+				name: team.name
+			});
+			if (sequence === this._loadSequence) {
+				await this._router.navigateByUrl('/pages/organization/teams');
+			}
+		} catch (error) {
+			this._toastrService.danger(error);
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	/** Deletes the team, once confirmed as on the list, and goes back to it. */
+	async deleteTeam(): Promise<void> {
+		const { team } = this;
+		const organization = this._organization;
+		if (!team || !organization || this.busy) return;
+
+		const sequence = this._loadSequence;
+		const confirmed = await firstValueFrom(
+			this._dialogService.open(DeleteConfirmationComponent, { context: { recordType: 'Team' } }).onClose
+		);
+		// The answer was about a team that is no longer on the page.
+		if (!confirmed || sequence !== this._loadSequence) return;
+
+		this.busy = true;
+		try {
+			const response = await this._teamsService.delete(team.id, {
+				organizationId: organization.id,
+				tenantId: organization.tenantId
+			});
+			// A refusal may come back as the answer.
+			if (response && 'status' in response && response.status === HttpStatusCode.Forbidden) {
+				this._toastrService.error(response);
+				return;
+			}
+			// The team pickers drop it.
+			this._teamStore.organizationTeamAction = { team, action: CrudActionEnum.DELETED };
+			this._toastrService.success('NOTES.ORGANIZATIONS.EDIT_ORGANIZATIONS_TEAM.REMOVE_TEAM', {
+				name: team.name
+			});
+			if (sequence === this._loadSequence) {
+				await this._router.navigateByUrl('/pages/organization/teams');
+			}
+		} catch (error) {
+			this._toastrService.danger(error);
+		} finally {
+			this.busy = false;
 		}
 	}
 

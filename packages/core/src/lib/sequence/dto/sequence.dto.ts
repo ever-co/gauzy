@@ -218,6 +218,16 @@ export class SequenceFilterDTO {
 	readonly key?: string;
 
 	/**
+	 * Restrict to the series whose key starts with this text, for example every per-prefix counter of one
+	 * document series (`INVOICE@`).
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MinLength(1)
+	readonly keyPrefix?: string;
+
+	/**
 	 * Restrict to the series that belong to one channel.
 	 */
 	@ApiPropertyOptional({ type: () => String })
@@ -248,4 +258,19 @@ export class SequenceQueryDTO extends SequenceFilterDTO {
 	@ValidateNested()
 	@Type(() => SequenceFilterDTO)
 	readonly filter?: SequenceFilterDTO;
+}
+
+/**
+ * The body of `POST /sequences/:id/advance`: the value the next document is numbered with.
+ */
+export class AdvanceSequenceDTO {
+	/**
+	 * Above the series' current next value: a counter only moves forward, because a value at or below it may
+	 * already be printed on a document.
+	 */
+	@ApiProperty({ type: () => Number, minimum: 1 })
+	@Type(() => Number)
+	@IsInt()
+	@Min(1)
+	readonly nextValue: number;
 }

@@ -17,6 +17,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -24,6 +25,8 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../catalog.permissions';
 import { ProductRelationType } from '../catalog.types';
 import { CreateProductRelationDTO, UpdateProductRelationDTO } from './dto';
@@ -31,7 +34,8 @@ import { ProductRelation } from './product-relation.entity';
 import { ProductRelationService } from './product-relation.service';
 
 @ApiTags('ProductRelation')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(CatalogFeatures.CATALOG)
 @Permissions(catalogPermission(CATALOG_PERMISSION_VALUES.PRODUCTS_VIEW))
 @Controller('/product-relations')
 export class ProductRelationController extends CrudController<ProductRelation> {

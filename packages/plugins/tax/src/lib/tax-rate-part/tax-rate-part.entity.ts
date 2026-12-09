@@ -172,4 +172,30 @@ export class TaxRatePart extends TenantOrganizationBaseEntity {
 	@IsOptional()
 	@JsonColumn<Record<string, unknown>>({ nullable: true })
 	metadata?: Record<string, unknown>;
+
+	/**
+	 * The share of a purchase-side part's amount that may be deducted, as a percentage; the rest is non-recoverable
+	 * and goes to its own account. 100 by default: the whole amount is deductible.
+	 */
+	@ApiProperty({ type: () => Number, default: 100 })
+	@IsNumber()
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 9,
+		scale: 6,
+		default: 100,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	recoverablePercent: number;
+
+	/**
+	 * Which leg of a buyer-accounted tax the part is: the payable or the deductible one, which net to zero. Null for
+	 * every other part: a withholding at document time stays a part with a negative `factorPercent` and no leg.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MaxLength(24)
+	@MultiORMColumn({ type: 'varchar', length: 24, nullable: true })
+	legKind?: string;
 }

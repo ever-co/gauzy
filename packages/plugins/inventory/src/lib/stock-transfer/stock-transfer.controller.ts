@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, Headers, Param, Post, Query
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
 import {
+	FeatureFlagGuard,
 	Idempotent,
 	Permissions,
 	PermissionGuard,
@@ -10,6 +11,8 @@ import {
 	UseValidationPipe,
 	parseIfMatch
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { isQueryFlagSet } from './../inventory.query';
 import { StockTransfer } from './stock-transfer.entity';
@@ -32,7 +35,8 @@ import {
  * carries is refused when the document has moved past it.
  */
 @ApiTags('StockTransfer')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_TRANSFER_VIEW as PermissionsEnum)
 @Controller('/stock-transfers')
 export class StockTransferController {

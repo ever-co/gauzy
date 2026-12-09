@@ -2069,7 +2069,10 @@
 		"rebooked",
 		"rebooks",
 		"unlogged",
-		"preconfirm"
+		"preconfirm",
+		"accesstoken",
+		"apikey",
+		"newpassword"
 	],
 	"useGitignore": true,
 	"ignorePaths": [

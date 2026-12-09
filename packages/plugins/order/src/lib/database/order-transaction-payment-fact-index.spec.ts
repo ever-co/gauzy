@@ -130,10 +130,9 @@ describe('AddOrderTransactionPaymentFactUniqueIndex1791000000793 (Q7-W1b)', () =
 		);
 	});
 
-	it('runs after the cart unique-index tick, last of the set', () => {
-		expect(ALL_ORDER_MIGRATIONS[ALL_ORDER_MIGRATIONS.length - 1]).toBe(
-			AddOrderTransactionPaymentFactUniqueIndex1791000000793
-		);
+	it('runs after the cart unique-index tick, in its place in the set', () => {
+		// Counted from the start of the set, which later ticks only ever append to.
+		expect(ALL_ORDER_MIGRATIONS[7]).toBe(AddOrderTransactionPaymentFactUniqueIndex1791000000793);
 		expect(ALL_ORDER_MIGRATIONS.indexOf(AddOrderCartUniqueIndex1791000000782)).toBeLessThan(
 			ALL_ORDER_MIGRATIONS.indexOf(AddOrderTransactionPaymentFactUniqueIndex1791000000793)
 		);

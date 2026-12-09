@@ -1,4 +1,9 @@
-import { createSensitiveParameterMatcher, MAX_LOGGED_URL_LENGTH, redactRequestUrl } from './redact-request-url';
+import {
+	createSensitiveParameterMatcher,
+	isSensitiveText,
+	MAX_LOGGED_URL_LENGTH,
+	redactRequestUrl
+} from './redact-request-url';
 
 describe('createSensitiveParameterMatcher', () => {
 	const isSensitive = createSensitiveParameterMatcher();
@@ -49,6 +54,22 @@ describe('createSensitiveParameterMatcher', () => {
 		expect(withExtras('phoneNumber')).toBe(true);
 		expect(withExtras('token')).toBe(true);
 		expect(isSensitive('phoneNumber')).toBe(false);
+	});
+});
+
+describe('isSensitiveText', () => {
+	it('hides a text that is or holds a JWT or an email address, or is JSON or a URL with a secret in it', () => {
+		expect(isSensitiveText('marie@example.com')).toBe(true);
+		expect(isSensitiveText('Error: no mailbox for marie@example.com')).toBe(true);
+		expect(isSensitiveText('Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYXJpZSJ9.c2ln')).toBe(true);
+		expect(isSensitiveText('{"apiKey":"k-1"}')).toBe(true);
+		expect(isSensitiveText('https://hooks.acme.example/orders?token=abc123')).toBe(true);
+	});
+
+	it('keeps a text that holds none of them', () => {
+		expect(isSensitiveText('connect ECONNREFUSED 10.0.0.7:443')).toBe(false);
+		expect(isSensitiveText('https://hooks.acme.example/orders')).toBe(false);
+		expect(isSensitiveText('{"queue":"inbox"}')).toBe(false);
 	});
 });
 

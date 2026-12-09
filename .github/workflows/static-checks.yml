@@ -119,7 +119,7 @@ jobs:
       # `hashFiles()` in the key above evaluates at step runtime - configuring the registry first
       # would move the key and split the cache namespace by VIP reachability.
       - name: Configure Registry
-        uses: ever-co/ever-gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
+        uses: ever-co/gauzy/.github/actions/configure-registry@aa4ee19926fabcf820aa1294385a76aec6bdb548
         with:
           verdaccio-registry: ${{ vars.VERDACCIO_REGISTRY }}
           verdaccio-token: ${{ secrets.VERDACCIO_TOKEN }}
@@ -339,6 +339,21 @@ jobs:
       - name: Install the composition gate's packages
         if: always()
         run: npm install --no-save --no-package-lock --ignore-scripts --prefix "$RUNNER_TEMP/graphql-composition" typescript@5.9.3 graphql@16.12.0
+
+      # Every MCP tool calls a REST route the API serves and reaches no database: a new tool that fails it fails
+      # here, a tool that exists today is only reported. It reads the tool sources with the TypeScript compiler, so
+      # it borrows the composition gate's install through the same NODE_PATH. One suite per step, as above.
+      - name: Every MCP tool calls an existing route
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/graphql-composition/node_modules
+        run: node tools/scripts/mcp-tool-route-check.mjs
+
+      - name: The MCP tool route check reads every shape it must
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/graphql-composition/node_modules
+        run: node --test tools/scripts/mcp-tool-route-check.test.mjs
 
       - name: The GraphQL schema composes
         if: always()

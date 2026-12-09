@@ -6,10 +6,10 @@
 	"homepage": "https://gauzy.co",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy.git"
+		"url": "https://github.com/ever-co/gauzy.git"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"private": true,
 	"author": {
@@ -198,7 +198,7 @@
 		"karma-coverage-istanbul-reporter": "^3.0.3",
 		"karma-jasmine": "^5.1.0",
 		"karma-jasmine-html-reporter": "^2.3.0",
-		"terser": "^5.51.2",
+		"terser": "^5.51.4",
 		"terser-webpack-plugin": "^5.6.1",
 		"webpack": "5.111.1",
 		"webpack-cli": "7.2.3",

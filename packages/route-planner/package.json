@@ -1,0 +1,50 @@
+{
+	"name": "@gauzy/route-planner",
+	"version": "0.1.0",
+	"description": "Route planning for Ever Gauzy: the trip types, the route planner contract and its registry, and travel times from straight-line distance when no travel-time provider is registered.",
+	"author": {
+		"name": "Ever Co. LTD",
+		"url": "https://github.com/ever-co"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/ever-co/gauzy",
+		"directory": "packages/route-planner"
+	},
+	"bugs": {
+		"url": "https://github.com/ever-co/gauzy/issues"
+	},
+	"homepage": "https://github.com/ever-co/gauzy/tree/develop/packages/route-planner",
+	"license": "AGPL-3.0",
+	"private": true,
+	"type": "commonjs",
+	"main": "./src/index.js",
+	"typings": "./src/index.d.ts",
+	"scripts": {
+		"lib:build": "yarn nx build route-planner",
+		"lib:build:prod": "yarn nx build route-planner",
+		"lib:watch": "yarn nx build route-planner --watch"
+	},
+	"dependencies": {
+		"tslib": "^2.8.1"
+	},
+	"devDependencies": {
+		"@types/jest": "30.0.0",
+		"@types/node": "^26.6.5",
+		"typescript": "~6.0.3"
+	},
+	"keywords": [
+		"ever-gauzy",
+		"route-planning",
+		"routing",
+		"travel-time",
+		"dispatch",
+		"delivery",
+		"typescript"
+	],
+	"engines": {
+		"node": ">=26",
+		"yarn": ">=1.22"
+	},
+	"sideEffects": false
+}

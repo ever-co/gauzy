@@ -1,0 +1,370 @@
+// A card of the downloads page, at the size of a settings page: a soft outer ring around an inner
+// panel with a glow of the primary colour from its bottom edge, and a desktop computer drawn on a
+// dotted backdrop. Colours are theme tokens with a Nebular one as the fallback, as there.
+$border: var(--gauzy-border-default-color, var(--border-basic-color-3));
+$ring: inset 0 0 0 1px $border;
+$muted: var(--gauzy-text-color-2, var(--text-hint-color));
+$text: var(--gauzy-text-color-1, var(--text-basic-color));
+$surface: var(--gauzy-card-1, var(--card-background-color));
+$surface-2: var(--background-basic-color-2);
+$tint: color-mix(in srgb, #{$muted} 14%, transparent);
+$tint-strong: color-mix(in srgb, #{$muted} 24%, transparent);
+// The computer's body. Mixed with the card, not with nothing: the dotted backdrop must not show through it.
+$body: color-mix(in srgb, #{$muted} 34%, #{$surface-2});
+$body-dark: color-mix(in srgb, #{$muted} 48%, #{$surface-2});
+$primary: var(--color-primary-default);
+$on-primary: var(--text-control-color);
+// The fallback keeps the ring in the themes that define no shadow.
+$shadow: var(--gauzy-shadow, 0 0 transparent);
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// ── Card ────────────────────────────────────────────────────────────────
+.shell {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  padding: 0.375rem;
+  border-radius: calc(var(--border-radius, 0.5rem) * 2.5);
+  box-shadow: $ring;
+}
+
+.panel {
+  --pad-x: 1.25rem;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  padding: 1.25rem var(--pad-x) 0;
+  border-radius: calc(var(--border-radius, 0.5rem) * 1.75);
+  background:
+    radial-gradient(
+      90% 65% at 50% 100%,
+      color-mix(in srgb, #{$primary} 22%, transparent),
+      color-mix(in srgb, #{$primary} 6%, transparent) 55%,
+      transparent 80%
+    ),
+    $surface;
+  box-shadow: $ring;
+}
+
+.panel-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: $text;
+}
+
+.panel-description {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.125rem;
+  color: $muted;
+}
+
+// ── The desktop computer ────────────────────────────────────────────────
+.art {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  margin: 1rem calc(var(--pad-x) * -1) 0;
+  padding: 0.5rem var(--pad-x) 1rem;
+  background-image: radial-gradient(color-mix(in srgb, #{$muted} 30%, transparent) 1px, transparent 1px);
+  background-size: 1rem 1rem;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 25rem);
+}
+
+.monitor {
+  width: 100%;
+  padding: 0.5rem;
+  border-radius: 0.875rem;
+  background: $body;
+  box-shadow: $shadow;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 13.75rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: $surface-2;
+  color: $text;
+}
+
+.stand-neck {
+  width: 4rem;
+  height: 1.5rem;
+  background: $body-dark;
+}
+
+.stand-base {
+  width: 9rem;
+  height: 0.5rem;
+  border-radius: 0.5rem 0.5rem 0.125rem 0.125rem;
+  background: $body;
+}
+
+// ── On its screen ───────────────────────────────────────────────────────
+.browser-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid $border;
+}
+
+.dots {
+  display: flex;
+  gap: 0.25rem;
+
+  span {
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 50%;
+    background: $tint-strong;
+  }
+}
+
+.address {
+  flex: 1 1 auto;
+  height: 0.875rem;
+  border-radius: 999px;
+  background: $tint;
+}
+
+.app {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.app-nav {
+  display: flex;
+  flex: 0 0 24%;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.875rem 0.5rem;
+  border-inline-end: 1px solid $border;
+
+  .line {
+    flex: 0 0 auto;
+    margin-inline-start: 0.375rem;
+  }
+}
+
+.nav-active {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.375rem;
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, #{$primary} 14%, transparent);
+  color: $primary;
+
+  nb-icon {
+    flex: 0 0 auto;
+    font-size: 0.75rem;
+  }
+}
+
+.nav-label {
+  overflow: hidden;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app-main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// A line of text, as a bar.
+.line {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: $tint-strong;
+
+  &.is-strong {
+    background: color-mix(in srgb, #{$muted} 45%, transparent);
+  }
+}
+
+.objective {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid $border;
+}
+
+.tile {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: $primary;
+  color: $on-primary;
+
+  nb-icon {
+    font-size: 1rem;
+  }
+}
+
+.measure {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.measure-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.percent {
+  flex: 0 0 auto;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: $text;
+}
+
+.bar {
+  display: block;
+  height: 0.25rem;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: $tint;
+}
+
+// Fills grow one after another when the page opens (`--i` is the row).
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left;
+  animation: ga-guide-grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(0.2s + var(--i, 0) * 0.1s);
+
+  :host-context([dir='rtl']) & {
+    transform-origin: right;
+  }
+
+  &.is-primary {
+    background: $primary;
+  }
+
+  &.is-success {
+    background: var(--color-success-default);
+  }
+
+  &.is-info {
+    background: var(--color-info-default);
+  }
+
+  &.is-warning {
+    background: var(--color-warning-default);
+  }
+}
+
+.caption {
+  padding: 0.5rem 0.875rem 0.125rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1rem;
+  color: $muted;
+}
+
+.drawn-key-result {
+  padding: 0.1875rem 0.875rem 0.25rem;
+}
+
+// The "You" cursor, gliding once to the key results.
+.cursor {
+  position: absolute;
+  top: 7.25rem;
+  inset-inline-end: 22%;
+  display: flex;
+  align-items: flex-start;
+  animation: ga-guide-glide 0.9s 0.3s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.cursor-arrow {
+  flex: 0 0 auto;
+  width: 1.125rem;
+  height: 1.125rem;
+  overflow: visible;
+  fill: $primary;
+  stroke: $on-primary;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.cursor-label {
+  margin-top: 0.875rem;
+  margin-inline-start: -0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  background: $primary;
+  color: $on-primary;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1rem;
+  white-space: nowrap;
+  box-shadow: $shadow;
+}
+
+@keyframes ga-guide-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes ga-guide-glide {
+  from {
+    opacity: 0;
+    transform: translateY(3rem);
+  }
+}
+
+// Viewers who ask for less motion get the still picture.
+@media (prefers-reduced-motion: reduce) {
+  .fill,
+  .cursor {
+    animation: none;
+  }
+}

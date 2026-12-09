@@ -6,7 +6,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { RolePermissionModule } from '@gauzy/core';
+import { FeatureModule, RolePermissionModule } from '@gauzy/core';
 import { StockCountLine } from './stock-count-line.entity';
 import { StockCountLineController } from './stock-count-line.controller';
 import { StockCountLineService } from './stock-count-line.service';
@@ -16,7 +16,7 @@ import { StockCountLineResolver } from '../graphql/stock-count-line.resolver';
 
 @Module({
 	controllers: [StockCountLineController],
-	imports: [TypeOrmModule.forFeature([StockCountLine]), MikroOrmModule.forFeature([StockCountLine]), RolePermissionModule],
+	imports: [TypeOrmModule.forFeature([StockCountLine]), MikroOrmModule.forFeature([StockCountLine]), RolePermissionModule, FeatureModule],
 	providers: [StockCountLineService, TypeOrmStockCountLineRepository, MikroOrmStockCountLineRepository, StockCountLineResolver],
 	exports: [StockCountLineService]
 })

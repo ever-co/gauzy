@@ -85,9 +85,11 @@ async function seedAnEmptyDatabase(): Promise<Seeded> {
 describe('The users a seed creates in an empty database (#11859)', () => {
 	let seeded: Seeded;
 
+	// The seed builds a whole database. On a loaded CI node it took longer than 180 s (release #13's stage run), and
+	// the four tests below then failed without running.
 	beforeAll(async () => {
 		seeded = await seedAnEmptyDatabase();
-	}, 180_000);
+	}, 600_000);
 
 	it('creates the demo accounts: the super admin, the admin and the employee', () => {
 		expect(seeded.users.length).toBeGreaterThanOrEqual(3);

@@ -5,6 +5,7 @@ import {
 	AdjustmentModule,
 	ChannelModule,
 	EventOutboxModule,
+	FeatureModule,
 	GraphqlSubscriptionModule,
 	IdempotencyModule,
 	Product,
@@ -124,6 +125,8 @@ import { OrderInvoicingService } from './order-invoicing/order-invoicing.service
 	imports: [
 		// The controllers below are guarded, and the guard resolves the caller's permissions.
 		RolePermissionModule,
+		// `FeatureFlagGuard` is a provider of this module and reads the feature service; imports are not inherited.
+		FeatureModule,
 		TypeOrmModule.forFeature([...ALL_ORDER_ENTITIES, Product, ProductTranslation, ProductVariant]),
 		MikroOrmModule.forFeature([...ALL_ORDER_ENTITIES, Product, ProductTranslation, ProductVariant]),
 		AdjustmentModule,

@@ -1,3 +1,18 @@
+import type {
+	IAgentSkillDeclaration,
+	IAgentTemplateDeclaration,
+	IAssistantPurposeDeclaration,
+	IConnectorManifest,
+	IDashboardTemplateDeclaration,
+	IImportProfileDeclaration,
+	IInboundHandlerDeclaration,
+	IIntegrationEventTypeDeclaration,
+	IMergeParticipantDeclaration,
+	IMigrationToolkitDeclaration,
+	IReportDatasetDeclaration,
+	IReportDefinitionDeclaration
+} from '@gauzy/contracts';
+
 /**
  * Contribution contracts a plugin declares through the `@GauzyCorePlugin` decorator.
  *
@@ -150,6 +165,66 @@ export interface PluginMigrationContribution {
 }
 
 /**
+ * What a plugin declares to the report builder: the datasets it serves and the definitions and
+ * dashboard templates it ships.
+ *
+ * The declarations are data. The platform unions them at boot whether or not the report builder is
+ * loaded, so a plugin declares its reports without importing the report builder, and an
+ * installation without it lists them and does nothing else with them.
+ */
+export interface PluginReportContributions {
+	readonly datasets?: IReportDatasetDeclaration[];
+	readonly definitions?: IReportDefinitionDeclaration[];
+	readonly dashboardTemplates?: IDashboardTemplateDeclaration[];
+}
+
+/**
+ * What a plugin declares to the agents layer: the assistant purposes its features call and the
+ * agent templates and skills it ships.
+ *
+ * The declarations are data. The platform unions them at boot whether or not the agents plugin is
+ * loaded, so a domain plugin declares its purposes without importing the agents plugin, and an
+ * installation without it lists them and does nothing else with them.
+ */
+export interface PluginAiContributions {
+	readonly purposes?: IAssistantPurposeDeclaration[];
+	readonly agentTemplates?: IAgentTemplateDeclaration[];
+	readonly skills?: IAgentSkillDeclaration[];
+}
+
+/**
+ * What a plugin declares to the data exchange layer: the import profiles and migration toolkits it
+ * ships and the merge participants that repoint its own tables.
+ *
+ * The declarations are data. The platform unions them at boot whether or not the data exchange
+ * plugin is loaded, so a plugin declares its profiles without importing the data exchange plugin,
+ * and an installation without it lists them and does nothing else with them.
+ */
+export interface PluginDataExchangeContributions {
+	readonly importProfiles?: IImportProfileDeclaration[];
+	readonly migrationToolkits?: IMigrationToolkitDeclaration[];
+	readonly mergeParticipants?: IMergeParticipantDeclaration[];
+}
+
+/**
+ * The manifest of a connector a plugin ships, keyed by the `provider` of its integration row.
+ *
+ * The declarations are data, unioned at boot whether or not the integration hub is loaded: the
+ * connector catalogue lists them, and an installation without the hub does nothing else with them.
+ */
+export type PluginConnectorContribution = IConnectorManifest;
+
+/**
+ * An event a plugin publishes, keyed by its name, for the event catalogue.
+ */
+export type PluginEventTypeContribution = IIntegrationEventTypeDeclaration;
+
+/**
+ * A handler inbound endpoints can run, keyed by the handler key an endpoint stores.
+ */
+export type PluginInboundHandlerContribution = IInboundHandlerDeclaration;
+
+/**
  * Everything a plugin may contribute beyond its entities, subscribers and resolvers.
  */
 export interface PluginContributions {
@@ -157,6 +232,28 @@ export interface PluginContributions {
 	readonly permissions?: PluginPermissionContribution[];
 	readonly features?: PluginFeatureContribution[];
 	readonly settings?: PluginSettingContribution[];
+	readonly reports?: PluginReportContributions;
+	readonly ai?: PluginAiContributions;
+	readonly dataExchange?: PluginDataExchangeContributions;
+	readonly connectors?: PluginConnectorContribution[];
+	readonly eventTypes?: PluginEventTypeContribution[];
+	readonly inboundHandlers?: PluginInboundHandlerContribution[];
+}
+
+/**
+ * A contribution member as one plugin declared it.
+ */
+export interface PluginDeclaredContribution<T> {
+	/**
+	 * Class name of the declaring plugin. A registry that refuses a key two plugins declare names
+	 * both of them with it.
+	 */
+	readonly plugin: string;
+
+	/**
+	 * The member as the plugin declared it.
+	 */
+	readonly contribution: T;
 }
 
 /**

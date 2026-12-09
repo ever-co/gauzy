@@ -1,4 +1,5 @@
 import { resolvePluginLoadOrder } from '@gauzy/plugin';
+import { AdminConsoleSchedulePlugin } from '@gauzy/plugin-admin-console';
 import { CartPlugin } from '@gauzy/plugin-cart';
 import { CatalogPlugin } from '@gauzy/plugin-catalog';
 import { DocsPlugin } from '@gauzy/plugin-docs';
@@ -128,6 +129,17 @@ export const plugins = resolvePluginLoadOrder([
 	 * is unchanged, because it has no scheduler root at all.
 	 */
 	OrderPlugin,
+	/**
+	 * The administration console's worker half, hosted always, as the API always loads the console: this is the process
+	 * whose scheduler runs the jobs, so it is where an operator's pause has to hold and a "run now" has to be taken.
+	 * It attaches the scheduler's job gate, takes the pending run requests of the jobs registered here, writes this
+	 * worker's heartbeat and keeps the job summaries. It owns no queue, no route and no migration.
+	 *
+	 * While no tenant has the console on it reads and writes nothing but a once-a-minute check of whether one does, and
+	 * every job is scheduled and run as before; a heartbeat or summary that cannot be written is logged and tried again,
+	 * and never holds a job.
+	 */
+	AdminConsoleSchedulePlugin,
 	/**
 	 * The Ever Works integration — hosted here, behind its switch, for the sync schedules it owns (feed
 	 * poll, reconcile, dirty and orphan sweeps, the daily health check). A `@ScheduledJob` fires only in

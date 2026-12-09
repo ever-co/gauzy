@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DeleteResult, FindOptionsWhere } from 'typeorm';
 import { ID } from '@gauzy/contracts';
 import { TenantAwareCrudService } from './../core/crud';
@@ -7,6 +7,12 @@ import { isForeignKeyViolation } from './../core/errors';
 import { sanitizeRichHtml } from './../core/html-sanitizer';
 import { LegacyFindOneOptions } from './../core/utils';
 import { Organization } from './organization.entity';
+import {
+	ORGANIZATION_CHANGE_GUARDS,
+	OrganizationChangeGuards,
+	OrganizationDeletionKind,
+	refuseOrganizationDeletion
+} from './organization-change-guards';
 import { countOrganizationContents, IOrganizationCounts } from './organization-counts';
 import {
 	hideOrganization,
@@ -17,11 +23,24 @@ import {
 import { TypeOrmOrganizationRepository } from './repository/type-orm-organization.repository';
 import { MikroOrmOrganizationRepository } from './repository/mikro-orm-organization.repository';
 
+/**
+ * Whether a text is an id in one of the forms PostgreSQL's `uuid` type reads as the same id: with all, some or no
+ * hyphens, in either case, optionally in braces.
+ */
+function couldNameAnOrganization(id: string): boolean {
+	const unbraced = id.replace(/^{(.*)}$/, '$1');
+	// 32 hex digits, with at most one hyphen after any group of four: the forms PostgreSQL's uuid input accepts.
+	return /^(?:[0-9a-f]{4}-?){7}[0-9a-f]{4}$/i.test(unbraced);
+}
+
 @Injectable()
 export class OrganizationService extends TenantAwareCrudService<Organization> {
 	constructor(
 		readonly typeOrmOrganizationRepository: TypeOrmOrganizationRepository,
-		readonly mikroOrmOrganizationRepository: MikroOrmOrganizationRepository
+		readonly mikroOrmOrganizationRepository: MikroOrmOrganizationRepository,
+		@Optional()
+		@Inject(ORGANIZATION_CHANGE_GUARDS)
+		private readonly changeGuards?: OrganizationChangeGuards
 	) {
 		super(typeOrmOrganizationRepository, mikroOrmOrganizationRepository);
 	}
@@ -55,10 +74,12 @@ export class OrganizationService extends TenantAwareCrudService<Organization> {
 	 * @param id - The organization.
 	 * @returns The organization, with its `deletedAt`.
 	 * @throws NotFoundException when the tenant has no such live organization.
+	 * @throws UnprocessableEntityException (`ORGANIZATION_CHANGE_REFUSED`) when a bound change guard refuses it.
 	 * @throws ConflictException (`ORGANIZATION_LAST_OF_WORKSPACE`) when it is the workspace's last organization.
 	 */
 	public async softRemove(id: ID): Promise<Organization> {
 		const organization = await this.findOneByIdString(id);
+		await refuseOrganizationDeletion(this.changeGuards, async () => [organization], OrganizationDeletionKind.SOFT);
 		const deletedAt = new Date();
 
 		await this.typeOrmRepository.manager.transaction((manager) =>
@@ -97,12 +118,18 @@ export class OrganizationService extends TenantAwareCrudService<Organization> {
 	 * @param criteria - The organization, by id or criteria.
 	 * @param options - The base's options.
 	 * @returns The delete result.
+	 * @throws UnprocessableEntityException (`ORGANIZATION_CHANGE_REFUSED`) when a bound change guard refuses it.
 	 * @throws ConflictException (`ORGANIZATION_DELETE_REFUSED`) when the database refuses the delete.
 	 */
 	public async delete(
 		criteria: string | FindOptionsWhere<Organization>,
 		options?: LegacyFindOneOptions<Organization>
 	): Promise<DeleteResult> {
+		await refuseOrganizationDeletion(
+			this.changeGuards,
+			() => this.organizationsDeletedBy(criteria, options),
+			OrganizationDeletionKind.PERMANENT
+		);
 		try {
 			return await super.delete(criteria, options);
 		} catch (error) {
@@ -115,6 +142,33 @@ export class OrganizationService extends TenantAwareCrudService<Organization> {
 			}
 			throw error;
 		}
+	}
+
+	/**
+	 * The organizations of the caller's tenant a delete for good names, for the change guards.
+	 *
+	 * @param criteria - The organization, by id or criteria.
+	 * @param options - The delete's options.
+	 * @returns The organizations; none when the criteria selects nothing or the database cannot read it (an id that
+	 * is not a UUID), which the delete itself then answers as it always has.
+	 */
+	private async organizationsDeletedBy(
+		criteria: string | FindOptionsWhere<Organization>,
+		options?: LegacyFindOneOptions<Organization>
+	): Promise<Organization[]> {
+		const where = deletionCriteria(criteria, options);
+		if (Object.keys(where).length === 0) {
+			return [];
+		}
+		const id = (where as { id?: unknown }).id;
+		const isMalformedId = typeof id === 'string' && !couldNameAnOrganization(id);
+		if (isMalformedId) {
+			// An id no UUID form matches names no organization, so there is nothing for a guard to refuse: the delete
+			// answers it.
+			return [];
+		}
+		// Soft-deleted organizations included: a delete for good reaches them too.
+		return this.find({ where, withDeleted: true });
 	}
 
 	/**
@@ -133,4 +187,22 @@ export class OrganizationService extends TenantAwareCrudService<Organization> {
 			tenantId: organization.tenantId
 		});
 	}
+}
+
+/**
+ * The rows a delete for good names, merged as the CRUD base merges them: the criteria, then the options' conditions.
+ *
+ * @param criteria - The organization, by id or criteria.
+ * @param options - The delete's options.
+ * @returns The conditions.
+ */
+function deletionCriteria(
+	criteria: string | FindOptionsWhere<Organization>,
+	options?: LegacyFindOneOptions<Organization>
+): FindOptionsWhere<Organization> {
+	const conditions = (options?.where ?? {}) as FindOptionsWhere<Organization>;
+	if (typeof criteria === 'string') {
+		return { id: criteria, ...conditions };
+	}
+	return { ...criteria, ...conditions };
 }

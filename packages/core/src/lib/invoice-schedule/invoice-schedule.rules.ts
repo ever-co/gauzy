@@ -1,4 +1,13 @@
-import { IInvoiceSchedulePeriod, InvoiceScheduleFrequencyEnum } from '@gauzy/contracts';
+import {
+	IInvoiceSchedulePeriod,
+	InvoiceScheduleFrequencyEnum,
+	IRecurrenceRule,
+	RecurrenceFrequency
+} from '@gauzy/contracts';
+import { daysBetween, lastOccurrenceIndexOnOrBefore, recurrencePeriodAt } from '../recurrence/recurrence.rules';
+
+// Moved to the shared recurrence rules; kept here so existing imports keep working.
+export { addDaysToDay, addMonthsToDay, daysBetween, isRealDay } from '../recurrence/recurrence.rules';
 
 /**
  * The rules of a billing schedule's periods, on calendar days (`YYYY-MM-DD`) of the organization's time zone. A day is
@@ -24,75 +33,16 @@ export interface IRankedInvoiceSchedulePeriod extends IInvoiceSchedulePeriod {
 	index: number;
 }
 
-const DAY_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const DAYS_PER_WEEK = 7;
-
-/** The length in days of the periods of a frequency counted in days; null for a monthly one. */
-function periodDaysOf(frequency: InvoiceScheduleFrequencyEnum): number | null {
-	switch (frequency) {
+/** The shared recurrence the schedule's periods follow: one period starts on each occurrence. */
+function recurrenceOf(timeline: IInvoiceScheduleTimeline): IRecurrenceRule {
+	switch (timeline.frequency) {
 		case InvoiceScheduleFrequencyEnum.WEEKLY:
-			return DAYS_PER_WEEK;
+			return { frequency: RecurrenceFrequency.WEEKLY, startOn: timeline.startDay };
 		case InvoiceScheduleFrequencyEnum.BIWEEKLY:
-			return 2 * DAYS_PER_WEEK;
+			return { frequency: RecurrenceFrequency.WEEKLY, interval: 2, startOn: timeline.startDay };
 		default:
-			return null;
+			return { frequency: RecurrenceFrequency.MONTHLY, startOn: timeline.startDay };
 	}
-}
-
-/** The day key's midnight in UTC, in milliseconds; NaN for a text that is not a day key. */
-function utcOf(dayKey: string): number {
-	const match = DAY_KEY_PATTERN.exec(dayKey ?? '');
-	if (!match) {
-		return Number.NaN;
-	}
-	return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-}
-
-/** The day key of a UTC midnight. */
-function dayKeyOfUtc(utc: number): string {
-	return new Date(utc).toISOString().slice(0, 10);
-}
-
-/** Whether a text is a day that exists, `YYYY-MM-DD` (2026-02-30 is not one). */
-export function isRealDay(dayKey: unknown): dayKey is string {
-	if (typeof dayKey !== 'string') {
-		return false;
-	}
-	const utc = utcOf(dayKey);
-	return Number.isFinite(utc) && dayKeyOfUtc(utc) === dayKey;
-}
-
-/** The day `days` after a day (before it, for a negative count). */
-export function addDaysToDay(dayKey: string, days: number): string {
-	return dayKeyOfUtc(utcOf(dayKey) + days * MS_PER_DAY);
-}
-
-/** How many days the second day comes after the first (negative when it comes before). */
-export function daysBetween(fromDay: string, toDay: string): number {
-	return Math.round((utcOf(toDay) - utcOf(fromDay)) / MS_PER_DAY);
-}
-
-/**
- * The same day `months` months later, or the last day of that month when it has fewer days: 2026-01-31 plus one month
- * is 2026-02-28.
- */
-export function addMonthsToDay(dayKey: string, months: number): string {
-	const [year, month, day] = dayKey.split('-').map(Number);
-	const monthIndex = year * 12 + (month - 1) + months;
-	const targetYear = Math.floor(monthIndex / 12);
-	const targetMonth = monthIndex % 12;
-	const daysInTarget = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
-	return dayKeyOfUtc(Date.UTC(targetYear, targetMonth, Math.min(day, daysInTarget)));
-}
-
-/** The first day of the period of that rank. */
-function periodStartOf(timeline: IInvoiceScheduleTimeline, index: number): string {
-	const periodDays = periodDaysOf(timeline.frequency);
-	if (periodDays === null) {
-		return addMonthsToDay(timeline.startDay, index);
-	}
-	return addDaysToDay(timeline.startDay, index * periodDays);
 }
 
 /**
@@ -102,29 +52,15 @@ function periodStartOf(timeline: IInvoiceScheduleTimeline, index: number): strin
  * @param index The period's rank, 0 for the first.
  */
 export function periodAt(timeline: IInvoiceScheduleTimeline, index: number): IRankedInvoiceSchedulePeriod {
-	const startDay = periodStartOf(timeline, index);
-	const runDay = periodStartOf(timeline, index + 1);
-	return { index, startDay, endDay: addDaysToDay(runDay, -1), runDay };
+	return recurrencePeriodAt(recurrenceOf(timeline), index);
 }
 
 /**
- * The rank of the last period whose run day has come by `day`, or -1 when none has: the first period's run day is
- * still ahead.
+ * The rank of the last period whose run day has come by `day`, or a negative rank when none has: a period's run day
+ * is the start of the next one.
  */
 function lastRunRankBy(timeline: IInvoiceScheduleTimeline, day: string): number {
-	const periodDays = periodDaysOf(timeline.frequency);
-	if (periodDays !== null) {
-		const elapsedDays = daysBetween(timeline.startDay, day);
-		return Math.floor(elapsedDays / periodDays) - 1;
-	}
-	const [startYear, startMonth] = timeline.startDay.split('-').map(Number);
-	const [year, month] = day.split('-').map(Number);
-	// The month count, one lower when this month's run day is still ahead
-	let elapsedMonths = (year - startYear) * 12 + (month - startMonth);
-	if (addMonthsToDay(timeline.startDay, elapsedMonths) > day) {
-		elapsedMonths -= 1;
-	}
-	return elapsedMonths - 1;
+	return lastOccurrenceIndexOnOrBefore(recurrenceOf(timeline), day) - 1;
 }
 
 /**

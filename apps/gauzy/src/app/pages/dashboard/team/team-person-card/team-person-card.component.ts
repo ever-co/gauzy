@@ -1,10 +1,15 @@
 import { Component, Input, ChangeDetectionStrategy, inject } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { NbIconModule } from '@nebular/theme';
+import { TranslatePipe } from '@ngx-translate/core';
 import * as moment from 'moment-timezone';
 import { CHAT_DIRECT_WITH_PARAM, CHAT_LINK, ChatAvailabilityService } from '@gauzy/plugin-chat-ui';
+import { ImgDirective } from '@gauzy/ui-core/shared';
 import { ITeamPerson, activityTone, formatDuration, formatPercent } from '../team-dashboard.utils';
 
 /**
- * A member's hover card on the Teams dashboard.
+ * A member's hover card on the Teams dashboard, also shown for an objective's lead on the Goals page.
  *
  * Built on the team page's assignee card (`view-team` > Team tasks) — banner,
  * photo with presence, name, about, profile link — and adds what a team lead
@@ -18,7 +23,8 @@ import { ITeamPerson, activityTone, formatDuration, formatPercent } from '../tea
 	templateUrl: './team-person-card.component.html',
 	styleUrls: ['../../../employees/view-employee/view-employee.component.scss', './team-person-card.component.scss'],
 	changeDetection: ChangeDetectionStrategy.Eager,
-	standalone: false
+	standalone: true,
+	imports: [AsyncPipe, RouterLink, NbIconModule, TranslatePipe, ImgDirective]
 })
 export class TeamPersonCardComponent {
 	protected readonly formatDuration = formatDuration;

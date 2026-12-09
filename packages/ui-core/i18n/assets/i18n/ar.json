@@ -235,7 +235,10 @@
 			"TEAM_DASHBOARD": "ليس لديك أي فرق",
 			"PLUGIN": "لم تقم بتثبيت أي ملحق.",
 			"PLUGIN_MARKETPLACE": "هذا المكون الإضافي غير متوفر في السوق",
-			"LOADING": "جار التحميل"
+			"LOADING": "جار التحميل",
+			"GOAL_TEMPLATE": "لم تقم بإنشاء أي قالب هدف.",
+			"KPI_TEMPLATE": "لم تقم بإنشاء أي قالب مؤشر أداء (KPI).",
+			"ARCHIVED": "لا توجد سجلات مؤرشفة."
 		},
 		"QUEUE": "قائمة الانتظار",
 		"ATTEMPTS": "المحاولات",
@@ -1325,6 +1328,59 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "تفاصيل الحد اليومي",
+				"TITLE_WEEK": "تفاصيل الحد الأسبوعي",
+				"VIEW": "عرض التفاصيل",
+				"NO_LIMIT": "لم يتم تعيين حد",
+				"OVER_LIMIT": "تجاوز الحد",
+				"USED": "المستخدم من الحد",
+				"BY_DAY": "حسب اليوم",
+				"DAYS_WORKED": "أيام العمل: {{ count }} من {{ total }}",
+				"BY_PROJECT": "حسب المشروع",
+				"TOP_TASKS": "أبرز المهام",
+				"NO_TIME": "لم يتم تسجيل أي وقت في هذه الفترة.",
+				"UNAVAILABLE": "تعذر تحميل التفاصيل.",
+				"FIGURES_UNAVAILABLE": "تعذرت إعادة قراءة الإجماليات بعد التغيير.",
+				"AVG_ACTIVITY": "متوسط النشاط",
+				"ENTRIES": "إدخالات الوقت",
+				"BILLABLE": "قابل للفوترة",
+				"DAILY_AVERAGE": "المتوسط اليومي",
+				"WORKED_BETWEEN": "العمل بين",
+				"TIME_SPLIT": "الوقت حسب النوع",
+				"TRACKED": "مُتتبَّع",
+				"MANUAL": "يدوي",
+				"IDLE": "خامل",
+				"RESUMED": "مُستأنف",
+				"BY_CLIENT": "حسب العميل",
+				"ENTRY_COUNT": "الإدخالات: {{ count }}",
+				"RUNNING": "قيد التشغيل",
+				"MORE_ENTRIES": "إدخالات أخرى: {{ count }}",
+				"PREVIOUS_DAY": "اليوم السابق",
+				"NEXT_DAY": "اليوم التالي",
+				"PREVIOUS_WEEK": "الأسبوع السابق",
+				"NEXT_WEEK": "الأسبوع التالي",
+				"PREVIOUS_EMPLOYEE": "الموظف السابق",
+				"NEXT_EMPLOYEE": "الموظف التالي",
+				"TIMELINE": "الجدول الزمني",
+				"BREAKS_NOTE": "فترات الراحة: {{ duration }}، غير محتسبة",
+				"BREAK": "استراحة",
+				"OVER_LIMIT_NOTE": "تجاوز الحد بمقدار {{ over }} ({{ percent }}% من الحد)",
+				"VS_PREVIOUS_DAY": "{{ delta }} مقارنة باليوم السابق",
+				"VS_PREVIOUS_WEEK": "{{ delta }} مقارنة بالأسبوع السابق",
+				"SAME_AS_PREVIOUS_DAY": "مثل اليوم السابق",
+				"SAME_AS_PREVIOUS_WEEK": "مثل الأسبوع السابق",
+				"LOW_ACTIVITY": "نشاط منخفض",
+				"OPEN_TIMESHEET": "فتح الجدول الزمني",
+				"VIEW_SCREENSHOTS": "عرض لقطات الشاشة",
+				"DOWNLOAD_PDF": "تنزيل PDF",
+				"OPEN_ENTRY": "فتح الإدخال",
+				"TYPE": "النوع",
+				"TASK": "المهمة",
+				"PRINTED_ON": "طُبع في {{ date }}"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "فتح المشروع {{ name }}",
@@ -2533,6 +2589,7 @@
 		"GOAL_SETTINGS": "إعدادات الأهداف",
 		"NO_DESCRIPTION": "بدون وصف",
 		"PROGRESS": "تقدم",
+		"CURRENT_TARGET": "الحالي / المستهدف",
 		"EXPECTED": "متوقع",
 		"UPDATES": "التحديثات",
 		"UPDATE": "تحديث",
@@ -2564,6 +2621,8 @@
 		"GOAL_TEMPLATES": "قوالب الأهداف",
 		"CREATE_NEW_MENU": "إنشاء جديد",
 		"CREATE_FROM_PRESET": "إنشاء من الضبط المسبق",
+		"SEARCH_PLACEHOLDER": "ابحث في الأهداف والنتائج الرئيسية",
+		"NO_MATCHING_OBJECTIVES": "لا توجد أهداف تطابق بحثك.",
 		"SELECT_A_PRESET": "اختر ضبطًا مسبقًا",
 		"ADDITIONAL_DETAILS": "تفاصيل إضافية",
 		"OWNERSHIP": {
@@ -2590,7 +2649,28 @@
 			"DELETE_TIME_FRAME_CONFIRMATION": "هل أنت متأكد من رغبتك في حذف إطار الوقت؟",
 			"DELETE_KPI_TITLE": "حذف المؤشرات الأساسية للأداء (KPI)",
 			"DELETE_KPI_CONFIRMATION": "هل أنت متأكد أنك تريد حذف KPI؟",
-			"ANNUAL": "سنوي"
+			"ANNUAL": "سنوي",
+			"TEMPLATE": "قالب الهدف",
+			"KPI_TEMPLATE": "قالب مؤشر الأداء (KPI)",
+			"KPI_TEMPLATES": "قوالب مؤشرات الأداء (KPI)",
+			"ADD_TEMPLATE": "إضافة قالب هدف",
+			"EDIT_TEMPLATE": "تعديل قالب الهدف",
+			"ADD_KPI_TEMPLATE": "إضافة قالب مؤشر أداء (KPI)",
+			"EDIT_KPI_TEMPLATE": "تعديل قالب مؤشر الأداء (KPI)",
+			"DELETE_TEMPLATE_TITLE": "حذف قالب الهدف",
+			"DELETE_TEMPLATE_CONFIRMATION": "هل أنت متأكد أنك تريد حذف قالب الهدف هذا ونتائجه الرئيسية؟ لا يمكن التراجع عن هذا الإجراء.",
+			"DELETE_KPI_TEMPLATE_TITLE": "حذف قالب مؤشر الأداء (KPI)",
+			"DELETE_KPI_TEMPLATE_CONFIRMATION": "هل أنت متأكد أنك تريد حذف قالب مؤشر الأداء هذا؟ لا يمكن التراجع عن هذا الإجراء.",
+			"ARCHIVE_KPI_TITLE": "أرشفة مؤشر الأداء (KPI)",
+			"ARCHIVE_TEMPLATE_TITLE": "أرشفة قالب الهدف",
+			"ARCHIVE_KPI_TEMPLATE_TITLE": "أرشفة قالب مؤشر الأداء (KPI)",
+			"ARCHIVE_CONFIRMATION": "هل أنت متأكد أنك تريد أرشفة '{{ name }}'؟ يمكنك استعادته من قائمة العناصر المؤرشفة.",
+			"NO_KPI_TEMPLATE_HINT": "أضف أولاً قالب مؤشر أداء في تبويب قوالب مؤشرات الأداء (KPI).",
+			"ARCHIVED": "المؤرشفة",
+			"GUIDE": {
+				"TITLE": "الأهداف والنتائج الرئيسية",
+				"DESCRIPTION": "قِس كل هدف بنتائج رئيسية وتابع تقدّمه في صفحة الأهداف."
+			}
 		},
 		"MESSAGE": {
 			"NO_KEY_RESULT": "لا توجد نتائج مفتاحية لعرضها.",
@@ -2664,6 +2744,44 @@
 			"KPI_DESCRIPTION": "اكتب وصفًا قصيرًا لتوفير بعض السياق لمؤشر الأداء الرئيسي الخاص بك",
 			"KPI_METRIC": "وحدة قياس مؤشر الأداء الرئيسي",
 			"KPI_LEAD": "الشخص المسؤول عن تحديث قيم هذا المؤشر الأساسي للأداء"
+		},
+		"TEMPLATE_CATEGORIES": {
+			"PRODUCT_MANAGEMENT": "إدارة المنتج",
+			"SALES": "المبيعات",
+			"HR": "الموارد البشرية",
+			"MARKETING": "التسويق"
+		},
+		"TEMPLATE_VIEW": {
+			"USE_TEMPLATE": "استخدام القالب",
+			"WITH_TARGET": "بقيمة مستهدفة",
+			"RELATED": "قوالب أخرى في هذه الفئة",
+			"CREATES": "ما الذي ينشئه",
+			"CREATES_HINT": "تختار المالك والموعد النهائي عند استخدام القالب.",
+			"BY_TYPE": "النتائج الرئيسية حسب النوع"
+		},
+		"TIME_FRAME_VIEW": {
+			"TIME_ELAPSED": "الوقت المنقضي",
+			"AHEAD": "متقدم بنسبة {{ count }}% عن الوتيرة المتوقعة",
+			"BEHIND": "متأخر بنسبة {{ count }}% عن الوتيرة المتوقعة",
+			"ON_PACE": "وفق الوتيرة المتوقعة",
+			"COMPLETED": "مكتملة",
+			"IN_PROGRESS": "قيد التنفيذ",
+			"NOT_STARTED": "لم تبدأ",
+			"OBJECTIVES_BY_PROGRESS": "الأهداف حسب التقدم",
+			"KEY_RESULTS_BY_STATUS": "النتائج الرئيسية حسب الحالة",
+			"VIEW_OBJECTIVES": "عرض الأهداف",
+			"NO_OBJECTIVES": "لا توجد أهداف مستحقة في هذه الفترة بعد.",
+			"LOAD_FAILED": "تعذر تحميل الأهداف.",
+			"OTHERS": "فترات أخرى"
+		},
+		"KPI_VIEW": {
+			"TARGET_MET": "تم بلوغ الهدف",
+			"AWAY": "يتبقى {{ value }} لبلوغ الهدف",
+			"MEASURES": "النتائج الرئيسية المقاسة بهذا المؤشر",
+			"MEASURES_NONE": "لا توجد نتائج رئيسية مقاسة بهذا المؤشر بعد.",
+			"LOAD_FAILED": "تعذر تحميل النتائج الرئيسية.",
+			"OTHERS": "مؤشرات أداء أخرى",
+			"OTHER_TEMPLATES": "قوالب أخرى لمؤشرات الأداء (KPI)"
 		}
 	},
 	"KEY_RESULT_PAGE": {
@@ -3154,6 +3272,14 @@
 			"TEAMS_PAGE": {
 				"MANAGERS": "المديرين",
 				"MEMBERS": "أعضاء",
+				"FORM": {
+					"DEFAULT_PROJECT": "المشروع الافتراضي",
+					"DEFAULT_PROJECT_HINT": "يُضاف الوقت المسجل إلى هذا المشروع عندما تشترط مؤسستك وجود مشروع ولا يكون للمهمة مشروع.",
+					"PUBLIC_HINT": "يمكن لأي شخص لديه الرابط فتح الصفحة العامة للفريق.",
+					"PRIVATE_HINT": "ليس للفريق صفحة عامة.",
+					"COLOR_INVALID": "أدخل لونًا مثل ‎#3E63DD",
+					"EMOJI_CHOOSE": "اختر رمزًا تعبيريًا"
+				},
 				"VIEW": {
 					"TABS": {
 						"DETAILS": "التفاصيل"
@@ -3579,6 +3705,9 @@
 				"OPERATIONS_CANCEL": "إلغاء عمليات الخلفية؛ وقد يؤدي الإلغاء إلى التراجع عما أنجزته بالفعل.",
 				"EVENT_OUTBOX_RETRY": "إعادة محاولة تسليم أحداث المنصة التي فشل تسليمها.",
 				"IDEMPOTENCY_KEYS_DELETE": "حذف مفاتيح عدم التكرار حتى يمكن تنفيذ الطلب مرة أخرى.",
+				"OFFLINE_OPERATIONS_SYNC": "إرسال العمل المسجل على جهاز أثناء عدم الاتصال، ليُطبَّق بالترتيب الذي سُجِّل به.",
+				"OFFLINE_EXCEPTIONS_VIEW": "عرض الإجراءات المسجلة دون اتصال التي لم يعد بالإمكان تطبيقها، مع الخيارات المتبقية لكل منها.",
+				"OFFLINE_EXCEPTIONS_RESOLVE": "اختيار أحد الخيارات المتبقية لإجراء مسجل دون اتصال لم يعد بالإمكان تطبيقه.",
 				"UNITS_EDIT": "إنشاء وحدات القياس وفئاتها وتعديلها وحذفها.",
 				"PAYMENT_TERMS_EDIT": "إنشاء شروط الدفع وتعديلها وحذفها.",
 				"PRODUCTS_BULK_IMPORT": "إنشاء العديد من منتجات الكتالوج أو تحديثها دفعة واحدة من ملف.",
@@ -3828,6 +3957,9 @@
 			"EVENT_OUTBOX_RETRY": "إعادة محاولة رسائل صندوق صادر الأحداث",
 			"IDEMPOTENCY_KEYS_VIEW": "عرض مفاتيح عدم التكرار",
 			"IDEMPOTENCY_KEYS_DELETE": "حذف مفاتيح عدم التكرار",
+			"OFFLINE_OPERATIONS_SYNC": "مزامنة العمل دون اتصال",
+			"OFFLINE_EXCEPTIONS_VIEW": "عرض استثناءات العمل دون اتصال",
+			"OFFLINE_EXCEPTIONS_RESOLVE": "حل استثناءات العمل دون اتصال",
 			"WEBHOOKS_VIEW": "عرض خطافات الويب",
 			"WEBHOOKS_CREATE": "إنشاء خطافات الويب",
 			"WEBHOOKS_EDIT": "تعديل خطافات الويب",
@@ -4180,7 +4312,11 @@
 			"STATUS": "الحالة",
 			"JOB_POST_CONTENT": "محتوى إعلان الوظيفة",
 			"PROPOSAL_CONTENT": "محتوى الاقتراح",
-			"VIEW_JOB_POST": "عرض الوظيفة"
+			"VIEW_JOB_POST": "عرض الوظيفة",
+			"PROJECT_PROPOSAL": "عرض المشروع",
+			"ACCEPTED_BY": "تمت الموافقة من قبل",
+			"PREPARED_FOR": "مُعدّ لـ",
+			"PREPARED_BY": "أعدّه"
 		},
 		"EDIT_PROPOSAL": {
 			"EDIT_PROPOSAL": "تحرير الاقتراح",
@@ -5272,7 +5408,12 @@
 			"REC": "التقاط الشاشة وتسجيلها",
 			"TRADUORA": "إدارة الترجمة للفرق",
 			"DEMAND": "التجارة والأسواق عند الطلب",
-			"TECH": "مهندسون ووكلاء مُدارون للتوظيف"
+			"TECH": "مهندسون ووكلاء مُدارون للتوظيف",
+			"ONE": "المنصة المفتوحة التي تقوم عليها تطبيقات Ever",
+			"NOW": "السوق المفتوحة للوقت",
+			"OPS": "مركز التحكم في وكلاء الذكاء الاصطناعي والفرق",
+			"PAY": "مدفوعات تتدفق بالثانية",
+			"FIRE": "ذكاء اصطناعي محلي مضبوط لجهازك"
 		},
 		"PLACEMENT_TITLE": "مشغّل التطبيقات",
 		"PLACEMENT_DESCRIPTION": "مكان الاختصار إلى تطبيقات Ever الأخرى. ينطبق على هذا المتصفح فقط.",
@@ -5437,7 +5578,17 @@
 			"END_DATE": "تاريخ الانتهاء",
 			"SELECT_END_DATE": "تاريخ الانتهاء",
 			"DESCRIPTION": "الوصف",
-			"IS_FAVORITE": "مفضل"
+			"MANAGER": "المدير",
+			"ORGANIZATION_SPRINTS": "سباقات المؤسسة",
+			"SELECT_SPRINTS": "السباقات",
+			"IS_FAVORITE": "مفضل",
+			"ADD_MODULE": "إضافة وحدة",
+			"EDIT_MODULE": "تعديل الوحدة",
+			"MEMBERS": "الأعضاء",
+			"TASKS": "المهام",
+			"DURATION": "المدة",
+			"DURATION_DAY": "يوم واحد",
+			"DURATION_DAYS": "{{ count }} يوم"
 		}
 	},
 	"SETTINGS_FEATURES": {
@@ -5482,13 +5633,20 @@
 		"INVENTORY_LEDGER_AND_RESERVATIONS": "سجل المخزون والحجوزات",
 		"GRAPHQL": "GraphQL",
 		"WAREHOUSE_MANAGEMENT": "إدارة المستودعات",
+		"STOCK_VALUATION": "تقييم المخزون",
 		"FULFILLMENT": "تنفيذ الطلبات",
 		"RETURNS_CLAIMS_AND_EXCHANGES": "المرتجعات والمطالبات والاستبدالات",
 		"SUBSCRIPTIONS_AND_RECURRING_BILLING": "الاشتراكات والفوترة المتكررة",
 		"PURCHASING": "المشتريات",
+		"ADMINISTRATION_CONSOLE": "وحدة تحكم الإدارة",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "الاستحقاقات والتفعيلات ومفاتيح الترخيص",
+		"REPORT_BUILDER": "منشئ التقارير",
 		"MARKETPLACE": "السوق الإلكتروني",
+		"INTEGRATION_HUB": "مركز التكاملات",
 		"GLOBAL_SEARCH": "البحث الشامل",
+		"BUSINESS_DOCUMENTS": "المستندات التجارية",
+		"ORGANIZATION_STRUCTURE": "هيكل المؤسسة",
+		"ADVANCED_ACCESS_CONTROL": "التحكم المتقدم في الوصول",
 		"MULTI-CURRENCY_PRICING": "التسعير متعدد العملات",
 		"MULTI-REGION_PRICING": "التسعير متعدد المناطق",
 		"MULTI-LOCATION_ALLOCATION": "التخصيص متعدد المواقع",
@@ -5506,6 +5664,11 @@
 		"SUBSCRIPTION_BILLING_RUN": "دورة فوترة الاشتراكات",
 		"MARKETPLACE_PAYOUTS": "مدفوعات السوق الإلكتروني",
 		"SCHEDULED_SELLER_PAYOUTS": "مدفوعات البائعين المجدولة",
+		"ITEM_MASTER": "سجل الأصناف",
+		"PRICING_RULES": "قواعد التسعير",
+		"RECORD_ACCESS_RULES": "قواعد الوصول إلى السجلات",
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "تسجيل الدخول عبر الدليل والتزويد",
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "طلبات البيانات الشخصية والاحتفاظ",
 		"DOCUMENTS": "المستندات"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -5632,6 +5795,9 @@
 		"WAREHOUSE_MANAGEMENT": {
 			"ZONES_BINS_PICK_WAVES_PICK_LISTS_PACKING_AND_CARRIER_MANIFESTS.": "المناطق ومواقع التخزين وموجات الانتقاء وقوائم الانتقاء والتغليف وبيانات شحن الناقلين."
 		},
+		"STOCK_VALUATION": {
+			"VALUATION_LAYERS_COSTING_METHODS_LANDED_COST_STOCK_CLOSING_AND_INTEGRITY_CHECKS.": "طبقات التقييم وطرق احتساب التكلفة وتكاليف الشحن والاستيراد وإقفال المخزون وفحوصات السلامة."
+		},
 		"FULFILLMENT": {
 			"SHIPPING_PROFILES_AND_OPTIONS_FULFILLMENTS_LABELS_AND_THE_PACKING_AND_MANIFEST_FLOW.": "ملفات الشحن وخياراته وعمليات التنفيذ والملصقات وسير عمل التغليف وبيانات الشحن."
 		},
@@ -5644,14 +5810,32 @@
 		"PURCHASING": {
 			"PURCHASE_ORDERS_VENDOR_TERMS_AND_GOODS_RECEIPTS.": "أوامر الشراء وشروط الموردين وإيصالات استلام البضائع."
 		},
+		"ADMINISTRATION_CONSOLE": {
+			"SETUP_ONBOARDING_TRANSLATIONS_AND_BACKUPS_FOR_TENANTS_AND_JOBS_ERRORS_AND_HEALTH_FOR_THE_OPERATOR.": "الإعداد والتهيئة والترجمات والنسخ الاحتياطية للمستأجرين، والمهام والأخطاء وسلامة النظام للمشغّل."
+		},
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {
 			"ENTITLEMENTS_THEIR_ACTIVATIONS_AND_THE_KEYS_ISSUED_AGAINST_THEM.": "الاستحقاقات وتفعيلاتها والمفاتيح الصادرة لها."
+		},
+		"REPORT_BUILDER": {
+			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "تعريفات تقارير على أي مجموعة بيانات، وبطاقات تقارير على لوحات المعلومات، وجداول زمنية وتصدير."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "البائعون والعروض والعمولات والمدفوعات والتسويات."
 		},
+		"INTEGRATION_HUB": {
+			"WEBHOOK_SCREENS_EVENT_AND_API_CATALOGUES_INBOUND_ENDPOINTS_CONNECTED_ACCOUNTS_AND_THE_CALL_LOG.": "شاشات خطافات الويب، وفهارس الأحداث وواجهة البرمجة، ونقاط الاستقبال الواردة، والحسابات المتصلة، وسجل الطلبات."
+		},
 		"GLOBAL_SEARCH": {
 			"THE_SEARCH_SUGGEST_AND_FACET_ENDPOINTS_AND_THE_INDEX_DEFINITIONS_THEY_READ.": "نقاط نهاية البحث والاقتراحات والتصفية وتعريفات الفهارس التي تقرأ منها."
+		},
+		"BUSINESS_DOCUMENTS": {
+			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "سلاسل الترقيم وتدفق المستندات ومجموعات التغييرات والتكرار والتشغيل المجمّع للمستندات التجارية."
+		},
+		"ORGANIZATION_STRUCTURE": {
+			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "ملفات الشركات وأشجار المجموعات والقيم الافتراضية الموروثة والسجلات المشتركة بين المؤسسات."
+		},
+		"ADVANCED_ACCESS_CONTROL": {
+			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "حزم الأدوار، وملفات الوصول، وقواعد الحقول، والمشاركة، وأنواع المستخدمين، وسياسات تسجيل الدخول والمفاتيح، وسجل التدقيق."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "أكثر من عملة واحدة في القناة: استخدام أسعار الصرف وتجاوزات العملة وتحويل العملات."
@@ -5703,6 +5887,21 @@
 		},
 		"SCHEDULED_SELLER_PAYOUTS": {
 			"AUTOMATIC_PAYOUT_RUNS_ON_A_SELLER_PAYOUT_SCHEDULE.": "عمليات دفع تلقائية وفق جدول مدفوعات البائع."
+		},
+		"ITEM_MASTER": {
+			"ITEM_KINDS_BRANDS_INHERITED_DEFAULTS_BARCODES_ATTRIBUTES_AND_BUNDLES.": "أنواع الأصناف والعلامات التجارية والقيم الافتراضية الموروثة والرموز الشريطية والسمات والحزم."
+		},
+		"PRICING_RULES": {
+			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "قواعد التسعير وسلاسل قوائم الأسعار وضوابط الأسعار وتسعير السلة في مستندات البيع والشراء."
+		},
+		"RECORD_ACCESS_RULES": {
+			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "قواعد تحدد السجلات التي يقرؤها ويعدّلها كل جمهور من كل نوع، وقيود المستخدمين."
+		},
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": {
+			"IDENTITY_PROVIDERS_OF_THE_TENANT_DIRECTORY_SYNC_AND_THE_PROVISIONING_OF_USERS_FROM_THEM.": "موفرو الهوية الخاصون بالمستأجر، ومزامنة الدليل، وتزويد المستخدمين منهم."
+		},
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": {
+			"DATA_COPY_AND_ERASURE_REQUESTS_RETENTION_POLICIES_LEGAL_HOLDS_AND_DATA_RESIDENCY.": "طلبات نسخ البيانات ومحوها، وسياسات الاحتفاظ، والحجز القانوني، وإقامة البيانات."
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "مركز موحّد لمستندات الشركة: التحميلات وصفحات الويكي والمراجعة ومعرفة الذكاء الاصطناعي"
@@ -6104,7 +6303,16 @@
 			"MODULE_CREATED": "تم إنشاء الوحدة بنجاح!",
 			"MODULE_UPDATED": "تم تحديث الوحدة بنجاح!",
 			"MODULE_SAVE_ERROR": "فشل في حفظ الوحدة. حاول مرة أخرى.",
-			"PASSWORD_REQUIRED": "كلمة المرور مطلوبة."
+			"PASSWORD_REQUIRED": "كلمة المرور مطلوبة.",
+			"GOAL_TEMPLATE_CREATED": "تمت إضافة قالب الهدف '{{ name }}'",
+			"GOAL_TEMPLATE_UPDATED": "تم تغيير قالب الهدف '{{ name }}'",
+			"GOAL_TEMPLATE_DELETED": "تمت إزالة قالب الهدف '{{ name }}'",
+			"KPI_TEMPLATE_CREATED": "تمت إضافة قالب مؤشر الأداء '{{ name }}'",
+			"KPI_TEMPLATE_UPDATED": "تم تغيير قالب مؤشر الأداء '{{ name }}'",
+			"KPI_TEMPLATE_DELETED": "تمت إزالة قالب مؤشر الأداء '{{ name }}'",
+			"GOAL_SETTING_ARCHIVED": "تمت أرشفة '{{ name }}'",
+			"GOAL_SETTING_RESTORED": "تمت استعادة '{{ name }}'",
+			"GOAL_SETTING_IN_USE": "'{{ name }}' مستخدم في النتائج الرئيسية لـ: {{ users }}. غيّر تلك النتائج الرئيسية أولاً."
 		}
 	},
 	"ACCEPT_INVITE": {
@@ -6852,7 +7060,7 @@
 			"HUBSTAFF": "هب ستاف",
 			"BROWSER_EXTENSION": "امتداد المتصفح",
 			"TEAMS": "الفِرَق",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (الإصدار القديم)",
 			"EMBED": "مؤقت مضمّن"
 		},
 		"LAST_WORKED": "آخر عملت:",
@@ -7045,6 +7253,7 @@
 			"organization-team-join-request": "طلب انضمام فريق المنظمة",
 			"payment-receipt": "إيصال الدفع",
 			"invoice-reminder": "تذكير بالفاتورة",
+			"order-confirmation": "تأكيد الطلب",
 			"reject-candidate": "رفض المرشح"
 		},
 		"HTML_EDITOR": "محرر HTML",
@@ -8150,10 +8359,22 @@
 		"MODULE_TASKS": "{{ count }} مهام"
 	},
 	"PROJECT_VIEW": {
+		"FULL_SCREEN": "ملء الشاشة",
+		"EXIT_FULL_SCREEN": "الخروج من ملء الشاشة",
+		"MAKE_PUBLIC": "جعله عامًا",
+		"MAKE_PRIVATE": "جعله خاصًا",
+		"MAKE_PUBLIC_CONFIRM": "هل أنت متأكد من أنك تريد جعل هذا المشروع عامًا؟",
+		"MAKE_PUBLIC_HINT": "يمكن لكل من في المؤسسة رؤية المشروع العام، وليس أعضاءه فقط.",
+		"DELETE": {
+			"TITLE": "حذف المشروع",
+			"WARNING": "يُحذف المشروع نهائيًا مع مهامه وسباقاته ووحداته ومصروفاته. يُحتفظ بالوقت المسجل دون مشروع.",
+			"ACKNOWLEDGE": "أفهم أنه لا يمكن التراجع عن هذا الإجراء"
+		},
 		"TABS": {
 			"OVERVIEW": "نظرة عامة",
 			"BOARD": "اللوحة",
 			"ACTIVITY": "النشاط",
+			"GOALS": "الأهداف",
 			"COMMENTS": "التعليقات",
 			"DOCUMENTS": "المستندات"
 		},
@@ -8171,8 +8392,40 @@
 			"CLEAR": "مسح عوامل التصفية",
 			"RESULTS": "{{ shown }} من {{ total }} مهمة"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "العرض",
+			"BOARD": "لوحة",
+			"LIST": "قائمة"
+		},
+		"BOARD_LIST": {
+			"TASK": "المهمة",
+			"ASSIGNEES": "المكلّفون",
+			"PRIORITY": "الأولوية",
+			"STATUS": "الحالة",
+			"DUE": "تاريخ الاستحقاق",
+			"TIME_WORKED": "الوقت المستغرق",
+			"CREATED": "تاريخ الإنشاء",
+			"UPDATED": "آخر تحديث",
+			"ACTIONS": "الإجراءات",
+			"SELECT_ALL": "تحديد الكل",
+			"SELECT_TASK": "تحديد {{ title }}",
+			"SELECTION": "المهام المحددة",
+			"SELECTED": "محدد",
+			"SELECTED_ONE": "محدد",
+			"CLEAR_SELECTION": "إلغاء التحديد",
+			"DELETE_COUNT": "{{ count }} من المهام",
+			"DELETE_COUNT_ONE": "هذه المهمة"
+		},
 		"ACTIVITY": "النشاط",
 		"ACTIVITY_CAPTION": "أحدث التغييرات على المشروع ومهامه",
+		"GOALS_CAPTION": "أهداف لها نتيجة رئيسية في هذا المشروع",
+		"NO_GOALS": "لا توجد أهداف مرتبطة بهذا المشروع بعد",
+		"OPEN_GOALS": "فتح الأهداف",
+		"GOALS_LOAD_ERROR": "تعذّر تحميل الأهداف.",
+		"GOAL_ROLLBACK_FAILED": "تعذّر حفظ النتيجة الرئيسية، وتعذّرت إزالة الهدف “{{ name }}”. افتح الأهداف لإكماله أو حذفه.",
+		"GOAL_PROGRESS_NOT_SAVED": "تم حفظ النتيجة الرئيسية، لكن تعذّر تحديث تقدّم “{{ name }}”. استخدم التحذير في صفّه لإعادة المحاولة.",
+		"GOAL_PROGRESS_RETRY_FAILED": "ما زال يتعذّر تحديث تقدّم “{{ name }}”.",
+		"GOAL_PROGRESS_PENDING": "لم يُحدَّث التقدّم. أعد المحاولة",
 		"NO_ACTIVITY": "لا يوجد نشاط بعد",
 		"ACTIVITY_PARTIAL": "تعذر تحميل بعض النشاط، لذا قد تكون هذه القائمة غير مكتملة.",
 		"ACTIVITY_CREATED": "أنشأ {{ actor }}",

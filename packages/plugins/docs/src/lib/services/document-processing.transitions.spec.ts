@@ -16,6 +16,8 @@ jest.mock(
 	() => ({
 		// The real storage read helper (dependency-free), so the specs read what the providers really return.
 		...jest.requireActual('@gauzy/core/src/lib/core/file-storage/helpers/stored-file-content'),
+		// The real knowledge-embedding seam (dependency-free): the pipeline error classes moved there.
+		...jest.requireActual('@gauzy/core/src/lib/knowledge-embedding'),
 		FileStorage: class {
 			getProvider() {
 				return { getFile: async () => Buffer.alloc(0) };

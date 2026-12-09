@@ -25,7 +25,7 @@
 
 ## Phase 0 — Shared catalogue feature filter (before T5)
 
-- [ ] **T51**. Shared catalogue feature filter, one for every feature that adds rows to the core report catalogue
+- [x] **T51**. Shared catalogue feature filter, one for every feature that adds rows to the core report catalogue
   (safe from any feature): core migration
   `packages/core/src/lib/database/migrations/1791000037900-AddReportCategoryFeatureKey.ts` (nullable `featureKey`
   varchar(64) on `report_category` and on `report`, null for every existing row) and the filter in
@@ -40,25 +40,28 @@
   `packages/core/src/lib/database/report-category-feature-key-migration.spec.ts` on SQLite: up twice, existing rows keep
   a null key.
   Migration timestamps: `1791000037900` to `1791000037989` (`packages/core`; `1791000037990` to `1791000037999` hold
-  the plugin's seed of T5).
+  the plugin's seed of T5). (PR #12229, 5850e56693; changed 2026-11-29: the column checks use TypeORM's own `queryRunner.hasColumn`, as the core migrations of develop do, because the shared helpers of `procurement` T4 are not on develop yet)
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/report-builder.model.ts` (dataset, field, measure, dimension,
+- [x] **T1**. Contracts `packages/contracts/src/lib/report-builder.model.ts`
+  (dataset, field, measure, dimension,
   parameter, definition document, chart, card, dashboard template, run, result page, drill token, schedule, provider and
   port interfaces); export from `packages/contracts/src/index.ts`. Test: definition document schema validation spec.
-- [ ] **T2**. `PluginContributions.reports` (`datasets`, `definitions`, `dashboardTemplates`) in
+- [x] **T2**. `PluginContributions.reports` (`datasets`, `definitions`, `dashboardTemplates`) in
   `packages/plugin/src/lib/plugin-contributions.ts` and `PluginReportRegistry` in
   `packages/core/src/lib/plugin-contributions/plugin-report.registry.ts` beside the permission, feature and setting
   registries of `plugin-contribution.registry.ts`; helpers
   `registerReportDatasets`, `registerReportDefinitions`, `registerDashboardTemplates`; duplicate keys refused and
-  listed in the contributions report. Test: registry spec (duplicates, versions, lookup by catalogue slug).
-- [ ] **T3**. Plugin scaffold `packages/plugins/report-builder` (package, project, tsconfig, jest, eslint),
+  listed in the contributions report. Test: registry spec (duplicates, versions, lookup by catalogue slug). (PR #12224, 0f54948f18)
+- [x] **T3**. Plugin scaffold `packages/plugins/report-builder` (package,
+  project, tsconfig, jest, eslint),
   `rb/report-builder-enabled.ts` (exact `true`); `PluginContributions` on `@GauzyCorePlugin`:
   `rb/report-builder.features.ts` (`FEATURE_REPORT_BUILDER`), `rb/report-builder.permissions.ts` (with `defaultFor`),
   `rb/report-builder.settings.ts` (`reports.maxSchedulesPerUser`, 50); `apps/api/src/plugins.ts`,
   `apps/worker/src/plugins.ts`; `.env.sample`. Test: flag and contribution specs; plugin list specs.
-- [ ] **T4**. Entities `rb/entities/` (`report-definition.entity.ts`, `report-definition-version.entity.ts`,
+- [x] **T4**. Entities `rb/entities/` (`report-definition.entity.ts`,
+  `report-definition-version.entity.ts`,
   `report-measure.entity.ts`, `report-user-setting.entity.ts`, `report-run.entity.ts`, `report-snapshot.entity.ts`,
   `report-snapshot-row.entity.ts`, `report-schedule.entity.ts`, `report-schedule-run.entity.ts`,
   `report-delivery.entity.ts`, `report-dashboard-setting.entity.ts`, `report-dashboard-user-layout.entity.ts`,
@@ -66,12 +69,27 @@
   `1791000037110-CreateReportRunTables.ts`, `1791000037120-CreateReportSnapshotTables.ts`,
   `1791000037130-CreateReportScheduleTables.ts`, `1791000037140-CreateReportDashboardTables.ts` on the shared core
   migration helpers (`@gauzy/core`, `procurement` T4), no copy in the plugin. Test: migration specs on SQLite (up twice); mapping under both ORMs. Migration timestamps: `1791000037100` to `1791000037199` (`packages/plugins/report-builder`).
-- [ ] **T5**. Seed `rb/database/migrations/1791000037990-SeedPlatformReportCatalogue.ts` (timestamp after T51's
+  T1, T3 and T4 done in PR #12256 (4b6ad97e31). T1 extends the file #12224
+  created. T3 also lists FEATURE_REPORT_BUILDER in the core feature catalogue
+  with its labels and seeds its row (1791000037150); the worker does not host
+  the plugin yet: it joins with the schedule tasks, as the plugin has no queue
+  before them. T4 stores JSON as longtext on MySQL; its unique keys count a
+  missing organization as the nil UUID, so tenant-wide rows are unique too.
+- [x] **T5**. Seed
+  `rb/database/migrations/1791000037990-SeedPlatformReportCatalogue.ts`
+  (timestamp after T51's
   `1791000037900`, plan §3 Migrations) with its "Platform" category keyed `FEATURE_REPORT_BUILDER` in
   the shared catalogue feature filter (T51); default grants through `defaultFor` (no permission seed). Test: idempotent
   seed; on a fresh database with every migration pending the seed runs after `1791000037900`; grants present on a new tenant
   and after the permission reload; `REPORT_SCHEDULE_EXTERNAL` granted to no role; with the feature off the Reports page,
   menu and a new organization's report switches equal today's.
+  T5 done in PR #12291 (1791000037990 seeds the Platform category and the 11
+  FR-87 reports by fixed id and slug). The permission reload reads the core
+  defaults only, so 1791000037995 grants the plugin's defaults to existing
+  tenant roles; REPORT_SCHEDULE_EXTERNAL goes to no role. Not met, left to
+  core follow-ups: "grants present on a new tenant" holds only for tenants the
+  seed provisions (a tenant created by sign-up gets no plugin grants), and a
+  fresh install's default seed clears the catalogue after the migrations.
 
 ## Phase 2 — Services, endpoints, events
 

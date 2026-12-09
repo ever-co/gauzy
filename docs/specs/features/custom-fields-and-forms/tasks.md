@@ -27,17 +27,17 @@
 - [ ] **T1**. Contracts `packages/contracts/src/lib/record-type.model.ts`, `custom-field.model.ts` (enums, definitions,
   overrides, rules, layouts, actions, values, record types, access, templates, ports, error codes) and
   `formula.model.ts`; export from `packages/contracts/src/index.ts`. Test: contract compile spec.
-- [ ] **T2**. Core record type registry `packages/core/src/lib/record-type/` (`record-type.registry.ts` with
+- [x] **T2**. Core record type registry `packages/core/src/lib/record-type/` (`record-type.registry.ts` with
   `registerRecordTypes`, `RecordTypeRegistry`, `RECORD_TYPE_SOURCE` binding, the `recordType.<key>` setting family) and
   `core-record-types.ts` keyed by `BaseEntityEnum`, reading permissions from the comment parent access policies, standard
   fields from the query schemas and title and search fields from the search definitions; the validation of
   `packages/core/src/lib/core/entities/entity-type-base.entity.ts` accepts registered keys (FR-5). Test:
   `record-type.registry.spec.ts` (duplicate key refused, resolve with and without a source, an entry's permissions equal
-  its comment access policy's).
-- [ ] **T3** (parallel). Formula language `packages/utils/src/lib/formula/` (`tokenizer.ts`, `parser.ts`,
+  its comment access policy's). (PR #12240, 394bd0aa94; changed 2026-11-29: entries hold the ORM entity name, not the class, to avoid an import loop; Deal and TimeOffRequest wait for `BaseEntityEnum` values)
+- [x] **T3** (parallel). Formula language `packages/utils/src/lib/formula/` (`tokenizer.ts`, `parser.ts`,
   `type-checker.ts`, `evaluator.ts` with `BigInt` decimals, `functions.ts` catalogue, step budget) and the isomorphic
   condition evaluator `condition-evaluator.ts`. Test: unit specs per function and operator; conformance spec
-  `formula.conformance.spec.ts` replaying `packages/core/src/lib/rule/rule.evaluator.spec.ts` cases.
+  `formula.conformance.spec.ts` replaying `packages/core/src/lib/rule/rule.evaluator.spec.ts` cases. (PR #12234, e4452ac132; changed 2026-11-29: the `MATCHES` pattern safety analysis moved from `core/rule` to `packages/utils/src/lib/pattern-safety.ts` with core re-exports, so the browser screens patterns as the server does; the syntax tree and value types are in utils, which T1 reuses)
 - [ ] **T4**. Plugin scaffold `packages/plugins/custom-fields` (package, project, tsconfig, jest, eslint),
   `cf/custom-fields-enabled.ts` (exact `true`), path mapping, `.env.sample`; `cf/custom-fields.features.ts`
   (`FEATURE_CUSTOM_FIELDS`, `FEATURE_CUSTOM_RECORD_TYPES` default off); `cf/custom-fields.permissions.ts` (eight values
@@ -68,19 +68,24 @@
   `cf/custom-fields.plugin.ts` and `cf/custom-fields.module.ts` registering entities, migrations, permissions, features;
   `apps/api/src/plugins.ts` entry behind the flag; `CustomFieldsSchedulePlugin` (`cf/schedule/custom-fields-schedule.plugin.ts`)
   in `apps/worker/src/plugins.ts`. Test: plugin list specs of API and worker (absent when the flag is off).
-- [ ] **T62**. Dynamic-field hook in core `packages/core/src/lib/api/` (`registerDynamicQueryFields(prefix, resolver)` read
+- [x] **T62**. Dynamic-field hook in core `packages/core/src/lib/api/` (`registerDynamicQueryFields(prefix, resolver)` read
   by the filter parser, the sort parser and the query translator), no dependency on this plugin or its flag. Files:
   `packages/core/src/lib/api/dynamic-query-fields.ts`, `packages/core/src/lib/api/filter-parser.ts`,
   `packages/core/src/lib/api/sort-parser.ts`, `packages/core/src/lib/api/query-translator.ts`,
   `packages/core/src/lib/api/index.ts`. Test: `packages/core/src/lib/api/dynamic-query-fields.spec.ts`: unbound, `cf.`
-  is refused as unknown; existing query protocol specs unchanged.
-- [ ] **T63**. Question sets (FR-92), core library: contracts and the shared checks (definition checks,
+  is refused as unknown; existing query protocol specs unchanged. (PR #12240, 394bd0aa94)
+- [x] **T63**. Question sets (FR-92), core library: contracts and the shared
+  checks (definition checks,
   `validateAnswers` on the isomorphic evaluator of T3), independent of this plugin and its flag; the components are T70
   and the consumers T71. Files: `packages/contracts/src/lib/question-set.model.ts`,
   `packages/utils/src/lib/question-set/question-set-definition.ts`, `packages/utils/src/lib/question-set/validate-answers.ts`,
   `packages/utils/src/lib/question-set/index.ts`. Test: `packages/utils/src/lib/question-set/validate-answers.spec.ts`:
   the same answers get the same verdict in the browser and on the server; a hidden required question is not required;
   answers to an earlier version validate against that version.
+  Note (2026-11-29, #12286): built as written. Questions are typed by
+  QuestionType (16 values) until T1's CustomFieldType exists, which should carry
+  the same values; answers are { questionSetVersion, values }; sections also
+  take a visible-when formula (FR-20).
 - [ ] **T70**. Question set components (FR-92): `ngx-question-set-editor` and `ngx-question-set-form` over the library
   of T63, independent of this plugin and its flag. Files:
   `packages/ui-core/shared/src/lib/question-set/question-set-editor.component.ts`,

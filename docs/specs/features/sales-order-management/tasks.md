@@ -69,6 +69,10 @@
   unchanged answers with it on; `approve` confirms a placed order with `FEATURE_ORDER_APPROVALS` off; a tenant with
   orders and the toggle off is enabled by the migration; a tenant with no order and no toggle row creates its first
   order after the migrations; a tenant without orders whose toggle is stored off stays off.
+  Guard and both data steps in PR #12248 (710a023ac6); tenants holding carts
+  count as using orders. Still open: the `FEATURE_ORDER_APPROVALS` threshold
+  routing, since no such routing exists yet and FR-47 ties it to the approval
+  engine.
 - [ ] **T12**. Estimate answer routing: `quotation/estimate-answer.router.ts` implementing `ESTIMATE_ANSWER_ROUTER`;
   consulted by `packages/core/src/lib/public-share/invoice/commands/handlers/public-invoice-update.handler.ts` and the
   estimate status route before conversion. Test: handler spec — a quotation-owned estimate places the order and is never
@@ -81,6 +85,10 @@
   `database/migrations/1791000020190-SeedOrderConfirmationEmailTemplate.ts`,
   `packages/core/src/lib/core/seeds/data/default-email-templates/order-confirmation/en/html.mjml` (and `subject.hbs`,
   every locale). Test: service spec, e2e resend; a checkout order sends no email with the setting off.
+  Template, seed, sender and resend route (with its GraphQL twin) in PR #12257
+  (2ba02e30f1). Still open: the send on `order.confirmed` and the opt-out flags,
+  which need the Sales-app order source, the setting of T2 and the column of T5;
+  the channel variant and the attached PDF (T47).
 - [ ] **T14**. Quotation service (`quotation/order-quotation.service.ts`): create (blank, deal, copy, template), number
   from `SALES_DOCUMENTS` (fallback core sequence key `QUOTATION`), pure `quotation-snapshot.ts` (snapshot and
   fingerprint), send (revision via `ORDER_INVOICING`, supersede, the `shared_entity` link created or renewed), revise,

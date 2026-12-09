@@ -21,7 +21,7 @@ import { AiProviderWhisperCppPlugin } from '@gauzy/plugin-ai-provider-whisper-cp
 import { AiProviderOpenAiCompatiblePlugin } from '@gauzy/plugin-ai-provider-openai-compatible';
 import { ChangelogPlugin } from '@gauzy/plugin-changelog';
 import { DocsLivePlugin, DocsPlugin, isDocsLiveEnabled } from '@gauzy/plugin-docs';
-import { EverConnectPlugin, isEverConnectEnabled } from '@gauzy/plugin-ever-connect';
+import { EverConnectLicencePlugin, EverConnectPlugin, isEverConnectEnabled } from '@gauzy/plugin-ever-connect';
 import { EverStatsPlugin, isEverStatsEnabled } from '@gauzy/plugin-ever-stats';
 import { IntegrationAIPlugin } from '@gauzy/plugin-integration-ai';
 import { IntegrationGithubPlugin } from '@gauzy/plugin-integration-github';
@@ -50,6 +50,9 @@ import { isRealtimeEnabled, RealtimePlugin } from '@gauzy/plugin-realtime';
 
 import { ChatPlugin, isChatEnabled } from '@gauzy/plugin-chat';
 import { isTaskAutomationsEnabled, TaskAutomationsPlugin } from '@gauzy/plugin-task-automations';
+import { reportBuilderPlugins } from '@gauzy/plugin-report-builder';
+import { IntegrationHubPlugin, isIntegrationHubEnabled } from '@gauzy/plugin-integration-hub';
+import { AdvancedAccessPlugin, isAdvancedAccessEnabled } from '@gauzy/plugin-advanced-access';
 import { EmailProviderPostmarkPlugin, isPostmarkEnabled } from '@gauzy/plugin-email-provider-postmark';
 import { EmailProviderResendPlugin, isResendEnabled } from '@gauzy/plugin-email-provider-resend';
 import { EmailProviderMailgunPlugin, isMailgunEnabled } from '@gauzy/plugin-email-provider-mailgun';
@@ -70,6 +73,7 @@ import { PricingPlugin } from '@gauzy/plugin-pricing';
 import { TaxPlugin } from '@gauzy/plugin-tax';
 import { InventoryPlugin } from '@gauzy/plugin-inventory';
 import { WarehousePlugin } from '@gauzy/plugin-warehouse';
+import { InventoryValuationPlugin } from '@gauzy/plugin-inventory-valuation';
 import { CartPlugin } from '@gauzy/plugin-cart';
 import { OrderPlugin } from '@gauzy/plugin-order';
 import { PaymentPlugin } from '@gauzy/plugin-payment';
@@ -81,6 +85,9 @@ import { PurchasingPlugin } from '@gauzy/plugin-purchasing';
 import { EntitlementPlugin } from '@gauzy/plugin-entitlement';
 import { MarketplacePlugin } from '@gauzy/plugin-marketplace';
 import { SearchPlugin } from '@gauzy/plugin-search';
+import { BusinessDocumentsPlugin } from '@gauzy/plugin-business-documents';
+import { OrganizationStructurePlugin } from '@gauzy/plugin-organization-structure';
+import { AdminConsolePlugin } from '@gauzy/plugin-admin-console';
 
 import { SentryTracing as SentryPlugin } from './sentry';
 import { PosthogAnalytics as PosthogPlugin } from './posthog';
@@ -89,6 +96,28 @@ import { SoundshotPlugin } from '@gauzy/plugin-soundshot';
 import { PluginCompositionModule } from './plugin-composition';
 
 const { jitsu, sentry, posthog } = environment;
+
+/**
+ * The integration hub where `GAUZY_INTEGRATION_HUB_ENABLED` is exactly `true`, and nothing otherwise.
+ */
+function integrationHubPlugins(): Array<typeof IntegrationHubPlugin> {
+	const enabled = isIntegrationHubEnabled(process.env, (message) => console.warn(message));
+	if (!enabled) {
+		return [];
+	}
+	return [IntegrationHubPlugin];
+}
+
+/**
+ * Advanced access where `GAUZY_ADVANCED_ACCESS_ENABLED` is exactly `true`, and nothing otherwise.
+ */
+function advancedAccessPlugins(): Array<typeof AdvancedAccessPlugin> {
+	const enabled = isAdvancedAccessEnabled(process.env, (message) => console.warn(message));
+	if (!enabled) {
+		return [];
+	}
+	return [AdvancedAccessPlugin];
+}
 
 /**
  * An array of plugins to be included or used in the codebase.
@@ -121,6 +150,13 @@ export const plugins = [
 	// EVER_CONNECT_ENABLED=true; when off it is not loaded at all (no route, no timer, no outbound
 	// request). Any other value keeps it off and is logged once.
 	...(isEverConnectEnabled(process.env, (message) => console.warn(message)) ? [EverConnectPlugin] : []),
+
+	// The licence summary of a self-hosted installation (GET /api/ever-connect/licence-summary): what the web
+	// apps read to suggest, to owners and administrators only, connecting to Ever Platform and adding members.
+	// Always loaded, because an installation that never switched the connection on is the one it is for:
+	// there it answers "not connected". One read-only route: no table, no timer, no outbound request, and
+	// nothing reads it to refuse or limit anything.
+	EverConnectLicencePlugin,
 
 	// Ever Works integration (two-way sync of tasks, teams, goals, missions, ideas, agents, inbox and
 	// docs with an Ever Works tenant). Off unless EVER_WORKS_ENABLED=true; when off it is not loaded at
@@ -163,6 +199,25 @@ export const plugins = [
 	// runs the rules (it hosts the task services they write through); the worker only fires the due-date schedule.
 	// Any other value keeps it off and is logged once.
 	...(isTaskAutomationsEnabled(process.env, (message) => console.warn(message)) ? [TaskAutomationsPlugin] : []),
+
+	// Report builder (report definitions over registered datasets, report cards on dashboards, schedules and exports),
+	// not usable yet: this release ships its tables, feature row and permissions only. Off unless
+	// GAUZY_REPORT_BUILDER_ENABLED=true; when off it is not loaded at all, and any other value is logged once. An
+	// installation that never turned it on has none of its tables and role grants; turning it off again stops its
+	// routes only, and its tables and role grants stay until its migrations are reverted by hand.
+	...reportBuilderPlugins(process.env, (message) => console.warn(message)),
+
+	// Integration hub (event and API catalogues, webhook screens, inbound endpoints, connected accounts, shared sync
+	// records, the call log, storage targets and API limits). Off unless GAUZY_INTEGRATION_HUB_ENABLED=true; when off it
+	// is not loaded at all (no route, no table, no role grant). Loaded, its routes answer only tenants whose
+	// FEATURE_INTEGRATION_HUB toggle is on, off by default. Any other value keeps it off and is logged once.
+	...integrationHubPlugins(),
+
+	// Advanced access (role bundles, access profiles, field and record rules, sharing, user types, sign-in and key
+	// policies, elevation, the audit trail and personal data requests). Off unless GAUZY_ADVANCED_ACCESS_ENABLED=true;
+	// when off it is not loaded at all (no route, no table, no role grant). Loaded, its routes answer only tenants whose
+	// FEATURE_ADVANCED_ACCESS toggle is on, off by default. Any other value keeps it off and is logged once.
+	...advancedAccessPlugins(),
 
 	// Inbox email (mailboxes, the inbound pipeline, email provider accounts and the transport seam's provider
 	// transports; plan 04 §5). Only on top of the Inbox, and off unless GAUZY_INBOX_EMAIL_ENABLED=true as well; when
@@ -299,7 +354,7 @@ export const plugins = [
 	//
 	// The order below is the dependency order for a full installation:
 	//   catalog, pricing, tax        — the sellable thing, what it costs, what it is taxed
-	//   inventory, warehouse         — the stock ledger, then the inside of the building
+	//   inventory, warehouse, value  — the stock ledger, the inside of the building, what it is worth
 	//   cart, order, payment         — the cart, the order it becomes, the money that settles it
 	//   promotion, fulfillment       — what discounts an order, how it reaches the buyer
 	//   returns, subscription        — post-purchase flows, and the recurring ones
@@ -310,6 +365,10 @@ export const plugins = [
 	TaxPlugin,
 	InventoryPlugin,
 	WarehousePlugin,
+	// Stock valuation (a value layer on every movement of the stock ledger). Loaded everywhere and switched per
+	// tenant: with FEATURE_INVENTORY_VALUATION off it writes no layer, and inventory accepts and refuses exactly
+	// what it does without it.
+	InventoryValuationPlugin,
 	CartPlugin,
 	OrderPlugin,
 	PaymentPlugin,
@@ -321,6 +380,18 @@ export const plugins = [
 	EntitlementPlugin,
 	MarketplacePlugin,
 	SearchPlugin,
+
+	// Business documents (one numbering, lifecycle, links and history for every document type a feature
+	// registers). Loaded everywhere and switched per tenant: routes answer only for tenants whose
+	// FEATURE_BUSINESS_DOCUMENTS toggle is on, and owners keep their own numbering and statuses until then.
+	BusinessDocumentsPlugin,
+
+	// Organization structure (profiles, group trees, inherited defaults, shared records). Loaded on every
+	// installation; its routes answer only tenants whose FEATURE_ORGANIZATION_STRUCTURE toggle is on, off by default.
+	OrganizationStructurePlugin,
+	// Administration console (operator and tenant administrator pages). Loaded on every installation; its routes
+	// answer only tenants whose FEATURE_ADMIN_CONSOLE toggle is on, which is off by default.
+	AdminConsolePlugin,
 
 	// Not a plugin: this installation's composition point, and the one entry here that carries no
 	// plugin metadata. It declares no table, migration or route — it is what binds the capabilities

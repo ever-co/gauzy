@@ -4,9 +4,11 @@ import {
 	ConflictException,
 	ForbiddenException,
 	HttpException,
+	Inject,
 	Logger,
 	NotAcceptableException,
-	NotFoundException
+	NotFoundException,
+	Optional
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import {
@@ -142,6 +144,15 @@ import {
 	isBreak
 } from './break-rules';
 import { assertTimeLogUnchangedSince, timeLogExpectedUpdatedAtOf } from './time-log-precondition';
+import {
+	assertWriteAllowed,
+	ITimeLogCreateCheck,
+	ITimeLogDeleteCheck,
+	ITimeLogUpdateCheck,
+	ITimeLogWriteGuard,
+	TIME_LOG_WRITE_GUARD,
+	TimeLogUpdateKind
+} from '../time-tracking.ports';
 
 /** The code of the refusal of manual time over a timer that is still running (409). */
 export const RUNNING_TIMER_OVERLAP = 'RUNNING_TIMER_OVERLAP';
@@ -201,6 +212,18 @@ function splitPartChanges(input: ITimeLogSplitInput): TimeLogSplitPartChanges {
 	return changes;
 }
 
+/**
+ * Manual time as a write guard is asked about it: the fields it records, without the tag ids the body names (a time
+ * entry carries its tags as records).
+ *
+ * @param input - The body of the manual time route.
+ */
+function guardedFieldsOf(input: IManualTimeInput): Partial<ITimeLog> {
+	const fields: Omit<IManualTimeInput, 'tags'> = { ...input };
+	delete (fields as IManualTimeInput).tags;
+	return fields;
+}
+
 @Injectable()
 export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 	private readonly logger = new Logger(TimeLogService.name);
@@ -212,9 +235,41 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 		readonly typeOrmOrganizationProjectRepository: TypeOrmOrganizationProjectRepository,
 		readonly typeOrmOrganizationContactRepository: TypeOrmOrganizationContactRepository,
 		private readonly commandBus: CommandBus,
-		private readonly _managedEmployeeService: ManagedEmployeeService
+		private readonly _managedEmployeeService: ManagedEmployeeService,
+		// Asked before time is added, changed or deleted, when a feature binds it; unbound, nothing is asked.
+		@Optional() @Inject(TIME_LOG_WRITE_GUARD) private readonly writeGuard?: ITimeLogWriteGuard
 	) {
 		super(typeOrmTimeLogRepository, mikroOrmTimeLogRepository);
+	}
+
+	/**
+	 * Refuses time about to be added when the bound guard refuses it (422 with its code).
+	 *
+	 * @param check - The entry, as it will be written.
+	 */
+	private async assertCreateAllowed(check: ITimeLogCreateCheck): Promise<void> {
+		const verdict = await this.writeGuard?.beforeCreate?.(check);
+		assertWriteAllowed(verdict);
+	}
+
+	/**
+	 * Refuses a change of a stored entry when the bound guard refuses it (422 with its code).
+	 *
+	 * @param check - The entry as stored, and the change.
+	 */
+	private async assertUpdateAllowed(check: ITimeLogUpdateCheck): Promise<void> {
+		const verdict = await this.writeGuard?.beforeUpdate?.(check);
+		assertWriteAllowed(verdict);
+	}
+
+	/**
+	 * Refuses the deletion of stored entries when the bound guard refuses it (422 with its code).
+	 *
+	 * @param check - The entries.
+	 */
+	private async assertDeleteAllowed(check: ITimeLogDeleteCheck): Promise<void> {
+		const verdict = await this.writeGuard?.beforeDelete?.(check);
+		assertWriteAllowed(verdict);
 	}
 
 	/**
@@ -2551,6 +2606,16 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 				organizationId
 			});
 
+			// The entry as it is written, with the billable state it is written with
+			const written = { ...entry, organizationId, tags: tagsToLink(tags) };
+			if (projectBillable !== undefined) {
+				written.isBillable = projectBillable;
+			}
+			// A break is never billable
+			if (addsBreak) {
+				written.isBillable = false;
+			}
+
 			// Check for conflicts with existing time logs
 			const conflicts = await this.commandBus.execute(
 				new IGetConflictTimeLogCommand({
@@ -2587,6 +2652,10 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 				assertWorkOverlapsNoBreak(conflicts);
 			}
 
+			// A feature that rules on time entries may refuse it as it is written, once the platform's own overlap rules
+			// let it through and before any overlapped entry is cut
+			await this.assertCreateAllowed({ entry: { ...written, tenantId }, uploadedByTracker: isTrackerUpload });
+
 			const times: IDateRange = {
 				start: new Date(startedAt),
 				end: new Date(stoppedAt)
@@ -2604,14 +2673,6 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			// Create the new time log entry. The handler reads it back through this service, whose employee
 			// filter would not find a log written for a member the caller manages. Time added by a person is
 			// recorded in the entry's history; the time a tracker uploads is not, as the time its timer records.
-			const written = { ...entry, organizationId, tags: tagsToLink(tags) };
-			if (projectBillable !== undefined) {
-				written.isBillable = projectBillable;
-			}
-			// A break is never billable
-			if (addsBreak) {
-				written.isBillable = false;
-			}
 			let history: TimeLogHistoryOptions | undefined;
 			if (!isTrackerUpload) {
 				history = { reason: request.reason ?? null };
@@ -2680,6 +2741,8 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			const editsBreak = isBreak(timeLog);
 			if (editsBreak) {
 				assertBreaksAllowedIn(employee.organization);
+				// A break is never billable, whatever the edit says: written so, and judged so by a write guard
+				request.isBillable = false;
 			}
 
 			// The update keeps the log's timesheet and time slots, while the conflict cleanup below deletes
@@ -2747,10 +2810,17 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			// A break never cuts the entries it would overlap, and work never moves over a recorded break
 			if (editsBreak) {
 				assertBreakOverlapsNothing(conflicts);
-				request.isBillable = false;
 			} else {
 				assertWorkOverlapsNoBreak(conflicts);
 			}
+
+			// A feature that rules on time entries may refuse the edit, once the platform's own overlap rules let it
+			// through and before anything is cut or written
+			await this.assertUpdateAllowed({
+				timeLog,
+				changes: guardedFieldsOf(request),
+				kind: TimeLogUpdateKind.EDIT
+			});
 
 			const times: IDateRange = { start: new Date(startedAt), end: new Date(stoppedAt) };
 			const timeSlotsIds = timeSlotIdsReachedBy(times, conflicts);
@@ -2863,6 +2933,8 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			const { status, ...body } = refusal;
 			throw new HttpException({ statusCode: status, ...body }, status);
 		}
+		// A feature that rules on time entries may refuse the split, before anything is written
+		await this.assertUpdateAllowed({ timeLog, changes: secondPart, kind: TimeLogUpdateKind.SPLIT, splitAt });
 
 		const reason = (input.reason ?? '').trim();
 		let historyReason: string | null = null;
@@ -2979,6 +3051,8 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 
 		const tagIds = sentTagIds(input.tags) ?? [];
 		const tags = await timeLogTagsOf(manager, tagIds, { tenantId, organizationId: timeLog.organizationId });
+		// A feature that rules on time entries may refuse the change, before the tags are written
+		await this.assertUpdateAllowed({ timeLog, changes: { tags }, kind: TimeLogUpdateKind.TAGS });
 		await replaceTimeLogTags(
 			manager,
 			timeLog.id,
@@ -3068,6 +3142,9 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 				throw new NotAcceptableException('You do not have permission to delete time logs for these employees');
 			}
 		}
+
+		// A feature that rules on time entries may refuse the deletion, before anything is deleted
+		await this.assertDeleteAllowed({ timeLogs });
 
 		// Invoke the command bus to delete the time logs, recording what each one held in its history
 		return await this.commandBus.execute(new TimeLogDeleteCommand(timeLogs, forceDelete, {}));

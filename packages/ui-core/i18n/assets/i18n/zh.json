@@ -249,7 +249,10 @@
 			"TEAM_DASHBOARD": "你没有任何团队",
 			"PLUGIN": "您尚未安装任何插件。",
 			"PLUGIN_MARKETPLACE": "该插件在市场上不可用",
-			"HISTORY": "没有历史记录"
+			"HISTORY": "没有历史记录",
+			"GOAL_TEMPLATE": "你还没有创建任何目标模板。",
+			"KPI_TEMPLATE": "你还没有创建任何KPI模板。",
+			"ARCHIVED": "没有已归档的记录。"
 		},
 		"QUEUE": "队列",
 		"ATTEMPTS": "尝试次数",
@@ -1359,6 +1362,59 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "每日限额详情",
+				"TITLE_WEEK": "每周限额详情",
+				"VIEW": "查看详情",
+				"NO_LIMIT": "未设置限额",
+				"OVER_LIMIT": "超出限额",
+				"USED": "已用限额",
+				"BY_DAY": "按天",
+				"DAYS_WORKED": "已工作 {{ count }} / {{ total }} 天",
+				"BY_PROJECT": "按项目",
+				"TOP_TASKS": "主要任务",
+				"NO_TIME": "此期间没有记录时间。",
+				"UNAVAILABLE": "无法加载明细。",
+				"FIGURES_UNAVAILABLE": "更改后无法重新读取合计。",
+				"AVG_ACTIVITY": "平均活跃度",
+				"ENTRIES": "时间记录",
+				"BILLABLE": "可计费",
+				"DAILY_AVERAGE": "每日平均",
+				"WORKED_BETWEEN": "工作时段",
+				"TIME_SPLIT": "按类型分的时间",
+				"TRACKED": "已跟踪",
+				"MANUAL": "手动",
+				"IDLE": "空闲",
+				"RESUMED": "已恢复",
+				"BY_CLIENT": "按客户",
+				"ENTRY_COUNT": "记录数：{{ count }}",
+				"RUNNING": "进行中",
+				"MORE_ENTRIES": "以及另外 {{ count }} 条记录",
+				"PREVIOUS_DAY": "前一天",
+				"NEXT_DAY": "后一天",
+				"PREVIOUS_WEEK": "上一周",
+				"NEXT_WEEK": "下一周",
+				"PREVIOUS_EMPLOYEE": "上一位员工",
+				"NEXT_EMPLOYEE": "下一位员工",
+				"TIMELINE": "时间线",
+				"BREAKS_NOTE": "休息：{{ duration }}，不计入",
+				"BREAK": "休息",
+				"OVER_LIMIT_NOTE": "超出限额 {{ over }}（限额的 {{ percent }}%）",
+				"VS_PREVIOUS_DAY": "较前一天 {{ delta }}",
+				"VS_PREVIOUS_WEEK": "较上一周 {{ delta }}",
+				"SAME_AS_PREVIOUS_DAY": "与前一天相同",
+				"SAME_AS_PREVIOUS_WEEK": "与上一周相同",
+				"LOW_ACTIVITY": "活跃度低",
+				"OPEN_TIMESHEET": "打开工时表",
+				"VIEW_SCREENSHOTS": "查看截图",
+				"DOWNLOAD_PDF": "下载 PDF",
+				"OPEN_ENTRY": "打开记录",
+				"TYPE": "类型",
+				"TASK": "任务",
+				"PRINTED_ON": "打印于 {{ date }}"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "打开项目 {{ name }}",
@@ -3020,6 +3076,7 @@
 		"GOAL_SETTINGS": "目标设定",
 		"NO_DESCRIPTION": "没有描述",
 		"PROGRESS": "进展",
+		"CURRENT_TARGET": "当前 / 目标",
 		"EXPECTED": "预期的",
 		"UPDATES": "更新",
 		"UPDATE": "更新",
@@ -3051,6 +3108,8 @@
 		"GOAL_TEMPLATES": "目标模板",
 		"CREATE_NEW_MENU": "创建新的",
 		"CREATE_FROM_PRESET": "从预设创建",
+		"SEARCH_PLACEHOLDER": "搜索目标和关键结果",
+		"NO_MATCHING_OBJECTIVES": "没有与搜索匹配的目标。",
 		"SELECT_A_PRESET": "选择预设",
 		"ADDITIONAL_DETAILS": "其他详情",
 		"OWNERSHIP": {
@@ -3077,7 +3136,28 @@
 			"DELETE_TIME_FRAME_CONFIRMATION": "您确定要删除时间框架吗？",
 			"DELETE_KPI_TITLE": "删除KPI",
 			"DELETE_KPI_CONFIRMATION": "你确定要删除KPI吗？",
-			"ANNUAL": "年度"
+			"ANNUAL": "年度",
+			"TEMPLATE": "目标模板",
+			"KPI_TEMPLATE": "KPI模板",
+			"KPI_TEMPLATES": "KPI模板",
+			"ADD_TEMPLATE": "添加目标模板",
+			"EDIT_TEMPLATE": "编辑目标模板",
+			"ADD_KPI_TEMPLATE": "添加KPI模板",
+			"EDIT_KPI_TEMPLATE": "编辑KPI模板",
+			"DELETE_TEMPLATE_TITLE": "删除目标模板",
+			"DELETE_TEMPLATE_CONFIRMATION": "确定要删除此目标模板及其关键结果吗?此操作无法撤销。",
+			"DELETE_KPI_TEMPLATE_TITLE": "删除KPI模板",
+			"DELETE_KPI_TEMPLATE_CONFIRMATION": "确定要删除此KPI模板吗?此操作无法撤销。",
+			"ARCHIVE_KPI_TITLE": "归档 KPI",
+			"ARCHIVE_TEMPLATE_TITLE": "归档目标模板",
+			"ARCHIVE_KPI_TEMPLATE_TITLE": "归档 KPI 模板",
+			"ARCHIVE_CONFIRMATION": "确定要归档 '{{ name }}' 吗?您可以从已归档列表中恢复。",
+			"NO_KPI_TEMPLATE_HINT": "请先在“KPI模板”选项卡中添加KPI模板。",
+			"ARCHIVED": "已归档",
+			"GUIDE": {
+				"TITLE": "目标与关键结果",
+				"DESCRIPTION": "用关键结果衡量每个目标，并在目标页面跟踪其进度。"
+			}
 		},
 		"MESSAGE": {
 			"NO_KEY_RESULT": "没有要显示的关键结果。",
@@ -3151,6 +3231,44 @@
 			"KPI_DESCRIPTION": "写一个简短的描述来为您的关键绩效指标提供一些背景。",
 			"KPI_METRIC": "KPI可衡量单位",
 			"KPI_LEAD": "负责更新该关键绩效指标数值的人。"
+		},
+		"TEMPLATE_CATEGORIES": {
+			"PRODUCT_MANAGEMENT": "产品管理",
+			"SALES": "销售",
+			"HR": "人力资源",
+			"MARKETING": "市场营销"
+		},
+		"TEMPLATE_VIEW": {
+			"USE_TEMPLATE": "使用模板",
+			"WITH_TARGET": "有目标值",
+			"RELATED": "此类别中的更多模板",
+			"CREATES": "将创建的内容",
+			"CREATES_HINT": "使用模板时选择负责人和截止日期。",
+			"BY_TYPE": "按类型划分的关键结果"
+		},
+		"TIME_FRAME_VIEW": {
+			"TIME_ELAPSED": "已用时间",
+			"AHEAD": "比预期进度超前 {{ count }}%",
+			"BEHIND": "比预期进度落后 {{ count }}%",
+			"ON_PACE": "符合预期进度",
+			"COMPLETED": "已完成",
+			"IN_PROGRESS": "进行中",
+			"NOT_STARTED": "未开始",
+			"OBJECTIVES_BY_PROGRESS": "按进度划分的目标",
+			"KEY_RESULTS_BY_STATUS": "按状态划分的关键结果",
+			"VIEW_OBJECTIVES": "查看目标",
+			"NO_OBJECTIVES": "此时间段内还没有目标。",
+			"LOAD_FAILED": "无法加载目标。",
+			"OTHERS": "其他时间段"
+		},
+		"KPI_VIEW": {
+			"TARGET_MET": "已达到目标",
+			"AWAY": "与目标相差 {{ value }}",
+			"MEASURES": "由此 KPI 衡量的关键结果",
+			"MEASURES_NONE": "尚无由此 KPI 衡量的关键结果。",
+			"LOAD_FAILED": "无法加载关键结果。",
+			"OTHERS": "其他 KPI",
+			"OTHER_TEMPLATES": "其他 KPI 模板"
 		}
 	},
 	"KEY_RESULT_PAGE": {
@@ -3659,6 +3777,14 @@
 			"TEAMS_PAGE": {
 				"MANAGERS": "经理们",
 				"MEMBERS": "成员",
+				"FORM": {
+					"DEFAULT_PROJECT": "默认项目",
+					"DEFAULT_PROJECT_HINT": "当组织要求填写项目而任务没有项目时，记录的时间会归入此项目。",
+					"PUBLIC_HINT": "拥有链接的任何人都可以打开团队的公开页面。",
+					"PRIVATE_HINT": "该团队没有公开页面。",
+					"COLOR_INVALID": "请输入颜色，例如 #3E63DD",
+					"EMOJI_CHOOSE": "选择表情符号"
+				},
 				"VIEW": {
 					"TABS": {
 						"DETAILS": "详情"
@@ -4084,6 +4210,9 @@
 				"OPERATIONS_CANCEL": "取消后台操作；取消可能会撤销其已完成的工作。",
 				"EVENT_OUTBOX_RETRY": "重试投递失败的平台事件。",
 				"IDEMPOTENCY_KEYS_DELETE": "删除幂等键，使请求可以再次执行。",
+				"OFFLINE_OPERATIONS_SYNC": "发送设备离线时记录的工作，使其按记录顺序应用。",
+				"OFFLINE_EXCEPTIONS_VIEW": "查看已无法应用的离线操作，以及每个操作剩余的选项。",
+				"OFFLINE_EXCEPTIONS_RESOLVE": "为已无法应用的离线操作选择一个剩余选项。",
 				"UNITS_EDIT": "创建、编辑和删除计量单位及其分类。",
 				"PAYMENT_TERMS_EDIT": "创建、编辑和删除付款条件。",
 				"PRODUCTS_BULK_IMPORT": "通过文件一次性创建或更新多个目录产品。",
@@ -4370,6 +4499,9 @@
 			"EVENT_OUTBOX_RETRY": "重试事件发件箱消息",
 			"IDEMPOTENCY_KEYS_VIEW": "查看幂等键",
 			"IDEMPOTENCY_KEYS_DELETE": "删除幂等键",
+			"OFFLINE_OPERATIONS_SYNC": "同步离线工作",
+			"OFFLINE_EXCEPTIONS_VIEW": "查看离线异常",
+			"OFFLINE_EXCEPTIONS_RESOLVE": "处理离线异常",
 			"WEBHOOKS_VIEW": "查看 Webhook",
 			"WEBHOOKS_CREATE": "创建 Webhook",
 			"WEBHOOKS_EDIT": "编辑 Webhook",
@@ -4709,7 +4841,11 @@
 			"STATUS": "状态",
 			"JOB_POST_CONTENT": "职位发布内容",
 			"PROPOSAL_CONTENT": "建议内容",
-			"VIEW_JOB_POST": "查看工作岗位"
+			"VIEW_JOB_POST": "查看工作岗位",
+			"PROJECT_PROPOSAL": "项目提案",
+			"ACCEPTED_BY": "接受人",
+			"PREPARED_FOR": "提交对象",
+			"PREPARED_BY": "编制人"
 		},
 		"EDIT_PROPOSAL": {
 			"EDIT_PROPOSAL": "编辑提案",
@@ -5807,7 +5943,12 @@
 			"REC": "屏幕截图与录制",
 			"TRADUORA": "面向团队的翻译管理",
 			"DEMAND": "电商与按需交易平台",
-			"TECH": "可雇用的工程师与托管智能体"
+			"TECH": "可雇用的工程师与托管智能体",
+			"ONE": "Ever 应用背后的开放平台",
+			"NOW": "开放的时间市场",
+			"OPS": "AI 智能体与团队的任务控制中心",
+			"PAY": "按秒流动的支付",
+			"FIRE": "本地 AI，为你的机器调优"
 		},
 		"PLACEMENT_TITLE": "应用启动器",
 		"PLACEMENT_DESCRIPTION": "前往其他 Ever 应用的快捷入口所在的位置。仅适用于此浏览器。",
@@ -6005,7 +6146,14 @@
 			"SELECT_MANAGER": "负责人",
 			"ORGANIZATION_SPRINTS": "组织冲刺",
 			"SELECT_SPRINTS": "冲刺",
-			"IS_FAVORITE": "最爱"
+			"IS_FAVORITE": "最爱",
+			"ADD_MODULE": "添加模块",
+			"EDIT_MODULE": "编辑模块",
+			"MEMBERS": "成员",
+			"TASKS": "任务",
+			"DURATION": "时长",
+			"DURATION_DAY": "1 天",
+			"DURATION_DAYS": "{{ count }} 天"
 		}
 	},
 	"SETTINGS_FEATURES": {
@@ -6050,13 +6198,20 @@
 		"INVENTORY_LEDGER_AND_RESERVATIONS": "库存台账与预留",
 		"GRAPHQL": "GraphQL",
 		"WAREHOUSE_MANAGEMENT": "仓库管理",
+		"STOCK_VALUATION": "库存计价",
 		"FULFILLMENT": "履约",
 		"RETURNS_CLAIMS_AND_EXCHANGES": "退货、索赔与换货",
 		"SUBSCRIPTIONS_AND_RECURRING_BILLING": "订阅与周期性计费",
 		"PURCHASING": "采购",
+		"ADMINISTRATION_CONSOLE": "管理控制台",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "权益、激活与许可证密钥",
+		"REPORT_BUILDER": "报表构建器",
 		"MARKETPLACE": "多商户市场",
+		"INTEGRATION_HUB": "集成中心",
 		"GLOBAL_SEARCH": "全局搜索",
+		"BUSINESS_DOCUMENTS": "业务单据",
+		"ORGANIZATION_STRUCTURE": "组织结构",
+		"ADVANCED_ACCESS_CONTROL": "高级访问控制",
 		"MULTI-CURRENCY_PRICING": "多币种定价",
 		"MULTI-REGION_PRICING": "多区域定价",
 		"MULTI-LOCATION_ALLOCATION": "多地点分配",
@@ -6074,6 +6229,11 @@
 		"SUBSCRIPTION_BILLING_RUN": "订阅计费运行",
 		"MARKETPLACE_PAYOUTS": "市场付款",
 		"SCHEDULED_SELLER_PAYOUTS": "定时卖家付款",
+		"ITEM_MASTER": "物料主数据",
+		"PRICING_RULES": "定价规则",
+		"RECORD_ACCESS_RULES": "记录访问规则",
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "目录登录与预配",
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "个人数据请求与保留",
 		"DOCUMENTS": "文档"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -6200,6 +6360,9 @@
 		"WAREHOUSE_MANAGEMENT": {
 			"ZONES_BINS_PICK_WAVES_PICK_LISTS_PACKING_AND_CARRIER_MANIFESTS.": "库区、库位、拣货波次、拣货单、包装以及承运商舱单。"
 		},
+		"STOCK_VALUATION": {
+			"VALUATION_LAYERS_COSTING_METHODS_LANDED_COST_STOCK_CLOSING_AND_INTEGRITY_CHECKS.": "计价层、成本计算方法、到岸成本、库存结账和完整性检查。"
+		},
 		"FULFILLMENT": {
 			"SHIPPING_PROFILES_AND_OPTIONS_FULFILLMENTS_LABELS_AND_THE_PACKING_AND_MANIFEST_FLOW.": "配送方案与选项、履约单、标签以及包装和舱单流程。"
 		},
@@ -6212,14 +6375,32 @@
 		"PURCHASING": {
 			"PURCHASE_ORDERS_VENDOR_TERMS_AND_GOODS_RECEIPTS.": "采购订单、供应商条款和收货单。"
 		},
+		"ADMINISTRATION_CONSOLE": {
+			"SETUP_ONBOARDING_TRANSLATIONS_AND_BACKUPS_FOR_TENANTS_AND_JOBS_ERRORS_AND_HEALTH_FOR_THE_OPERATOR.": "为租户提供设置、入门引导、翻译和备份，为运维人员提供作业、错误和系统健康状况。"
+		},
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {
 			"ENTITLEMENTS_THEIR_ACTIVATIONS_AND_THE_KEYS_ISSUED_AGAINST_THEM.": "权益、其激活记录以及为其签发的密钥。"
+		},
+		"REPORT_BUILDER": {
+			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "基于任意数据集的报表定义、仪表板上的报表卡片、计划任务和导出。"
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "卖家、商品报价、佣金、付款和结算。"
 		},
+		"INTEGRATION_HUB": {
+			"WEBHOOK_SCREENS_EVENT_AND_API_CATALOGUES_INBOUND_ENDPOINTS_CONNECTED_ACCOUNTS_AND_THE_CALL_LOG.": "Webhook 界面、事件与 API 目录、入站端点、已连接账户和调用日志。"
+		},
 		"GLOBAL_SEARCH": {
 			"THE_SEARCH_SUGGEST_AND_FACET_ENDPOINTS_AND_THE_INDEX_DEFINITIONS_THEY_READ.": "搜索、建议和分面接口，以及它们读取的索引定义。"
+		},
+		"BUSINESS_DOCUMENTS": {
+			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "业务单据的编号序列、单据流、变更集、周期性和批量运行。"
+		},
+		"ORGANIZATION_STRUCTURE": {
+			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "公司资料、集团层级、继承的默认值以及在组织之间共享的记录。"
+		},
+		"ADVANCED_ACCESS_CONTROL": {
+			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "角色包、访问配置文件、字段规则、共享、用户类型、登录和密钥策略以及审计跟踪。"
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "一个渠道支持多种货币：使用汇率、货币覆盖和外汇换算。"
@@ -6271,6 +6452,21 @@
 		},
 		"SCHEDULED_SELLER_PAYOUTS": {
 			"AUTOMATIC_PAYOUT_RUNS_ON_A_SELLER_PAYOUT_SCHEDULE.": "按卖家付款计划自动执行付款。"
+		},
+		"ITEM_MASTER": {
+			"ITEM_KINDS_BRANDS_INHERITED_DEFAULTS_BARCODES_ATTRIBUTES_AND_BUNDLES.": "物料类型、品牌、继承的默认值、条形码、属性和组合。"
+		},
+		"PRICING_RULES": {
+			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "定价规则、价目表链、价格防护以及销售和采购单据上的购物篮报价。"
+		},
+		"RECORD_ACCESS_RULES": {
+			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "规定每个受众可读取和修改某类型中哪些记录的规则，以及用户限制。"
+		},
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": {
+			"IDENTITY_PROVIDERS_OF_THE_TENANT_DIRECTORY_SYNC_AND_THE_PROVISIONING_OF_USERS_FROM_THEM.": "租户的身份提供商、目录同步以及从中预配用户。"
+		},
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": {
+			"DATA_COPY_AND_ERASURE_REQUESTS_RETENTION_POLICIES_LEGAL_HOLDS_AND_DATA_RESIDENCY.": "数据副本和删除请求、保留策略、法律保留和数据驻留。"
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "公司文档中心：上传、Wiki 页面、审阅和 AI 知识"
@@ -6688,7 +6884,16 @@
 			"GOAL_CREATION_FAILED": "无法创建目标",
 			"KPI_CREATION_FAILED": "无法创建 KPI“{{ name }}”",
 			"MODULE_DELETED": "模块已移除",
-			"SETTINGS_UPDATE_ERROR": "更新设置时出错，请重试"
+			"SETTINGS_UPDATE_ERROR": "更新设置时出错，请重试",
+			"GOAL_TEMPLATE_CREATED": "目标模板'{{ name }}'已添加",
+			"GOAL_TEMPLATE_UPDATED": "目标模板'{{ name }}'已更改",
+			"GOAL_TEMPLATE_DELETED": "目标模板'{{ name }}'已删除",
+			"KPI_TEMPLATE_CREATED": "KPI模板'{{ name }}'已添加",
+			"KPI_TEMPLATE_UPDATED": "KPI模板'{{ name }}'已更改",
+			"KPI_TEMPLATE_DELETED": "KPI模板'{{ name }}'已删除",
+			"GOAL_SETTING_ARCHIVED": "'{{ name }}'已归档",
+			"GOAL_SETTING_RESTORED": "'{{ name }}'已恢复",
+			"GOAL_SETTING_IN_USE": "以下目标的关键结果正在使用'{{ name }}':{{ users }}。请先更改这些关键结果。"
 		}
 	},
 	"ACCEPT_INVITE": {
@@ -7468,7 +7673,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "浏览器插件",
 			"TEAMS": "团队",
-			"CLOC": "克洛克",
+			"CLOC": "Ever Teams（旧版）",
 			"EMBED": "嵌入式计时器"
 		},
 		"LAST_WORKED": "上一次工作：",
@@ -7661,6 +7866,7 @@
 			"organization-team-join-request": "组织团队加入请求",
 			"payment-receipt": "付款收据",
 			"invoice-reminder": "发票提醒",
+			"order-confirmation": "订单确认",
 			"reject-candidate": "拒绝候选人"
 		},
 		"HTML_EDITOR": "HTML编辑器",
@@ -9482,10 +9688,22 @@
 		"MODULE_TASKS": "{{ count }} 个任务"
 	},
 	"PROJECT_VIEW": {
+		"FULL_SCREEN": "全屏",
+		"EXIT_FULL_SCREEN": "退出全屏",
+		"MAKE_PUBLIC": "设为公开",
+		"MAKE_PRIVATE": "设为私有",
+		"MAKE_PUBLIC_CONFIRM": "确定要将此项目设为公开吗？",
+		"MAKE_PUBLIC_HINT": "组织中的所有人都可以看到公开项目，而不仅仅是项目成员。",
+		"DELETE": {
+			"TITLE": "删除项目",
+			"WARNING": "项目及其任务、冲刺、模块和支出将被永久删除。已记录的时间会保留，但不再归属任何项目。",
+			"ACKNOWLEDGE": "我明白此操作无法撤销"
+		},
 		"TABS": {
 			"OVERVIEW": "概览",
 			"BOARD": "看板",
 			"ACTIVITY": "动态",
+			"GOALS": "目标",
 			"COMMENTS": "评论",
 			"DOCUMENTS": "文档"
 		},
@@ -9503,8 +9721,40 @@
 			"CLEAR": "清除筛选",
 			"RESULTS": "{{ shown }} / {{ total }} 个任务"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "视图",
+			"BOARD": "看板",
+			"LIST": "列表"
+		},
+		"BOARD_LIST": {
+			"TASK": "任务",
+			"ASSIGNEES": "负责人",
+			"PRIORITY": "优先级",
+			"STATUS": "状态",
+			"DUE": "截止日期",
+			"TIME_WORKED": "已用时间",
+			"CREATED": "创建时间",
+			"UPDATED": "更新时间",
+			"ACTIONS": "操作",
+			"SELECT_ALL": "全选",
+			"SELECT_TASK": "选择 {{ title }}",
+			"SELECTION": "已选任务",
+			"SELECTED": "已选",
+			"SELECTED_ONE": "已选",
+			"CLEAR_SELECTION": "清除选择",
+			"DELETE_COUNT": "{{ count }} 个任务",
+			"DELETE_COUNT_ONE": "此任务"
+		},
 		"ACTIVITY": "动态",
 		"ACTIVITY_CAPTION": "项目及其任务的最新变更",
+		"GOALS_CAPTION": "在此项目中有关键结果的目标",
+		"NO_GOALS": "尚无与此项目关联的目标",
+		"OPEN_GOALS": "打开目标",
+		"GOALS_LOAD_ERROR": "无法加载目标。",
+		"GOAL_ROLLBACK_FAILED": "无法保存关键结果，也无法移除目标“{{ name }}”。请打开目标以完成或删除它。",
+		"GOAL_PROGRESS_NOT_SAVED": "关键结果已保存，但无法更新目标“{{ name }}”的进度。请使用其所在行的警告重试。",
+		"GOAL_PROGRESS_RETRY_FAILED": "仍无法更新目标“{{ name }}”的进度。",
+		"GOAL_PROGRESS_PENDING": "进度未更新。重试",
 		"NO_ACTIVITY": "暂无动态",
 		"ACTIVITY_PARTIAL": "部分动态无法加载，此列表可能不完整。",
 		"ACTIVITY_CREATED": "{{ actor }} 创建了",

@@ -10,6 +10,7 @@ import { TypeOrmEmployeeRepository } from '../../../employee/repository/type-orm
 import { TypeOrmOrganizationTeamEmployeeRepository } from '../../../organization-team-employee/repository/type-orm-organization-team-employee.repository';
 import { UserOrganizationService } from '../../../user-organization/user-organization.services';
 import { assertEmployeeNotEnded, createInvitedEmployee } from '../../invited-employee';
+import { teamManagerColumnsOfInvite } from '../../invite-team-manager';
 
 /**
  * Use this command for registering all non-employee users.
@@ -174,13 +175,15 @@ export class InviteAcceptUserHandler implements ICommandHandler<InviteAcceptUser
 		});
 		const joinedTeamIds = new Set(memberships.map(({ organizationTeamId }) => organizationTeamId));
 		const teamsToJoin = teams.filter(({ id }) => !joinedTeamIds.has(id));
+		const managerColumns = await teamManagerColumnsOfInvite(invite, this.inviteService);
 
 		const newMemberships = teamsToJoin.map(({ id: organizationTeamId }) =>
 			this.typeOrmOrganizationTeamEmployeeRepository.create({
 				employeeId: employee.id,
 				organizationTeamId,
 				organizationId: invite.organizationId,
-				tenantId: invite.tenantId
+				tenantId: invite.tenantId,
+				...managerColumns
 			})
 		);
 		await this.typeOrmOrganizationTeamEmployeeRepository.save(newMemberships);

@@ -2,7 +2,7 @@
 
 **Feature ID**: `inbox`
 **Plan**: `./plan.md`
-**Status**: `In Progress` — T1–T8 in ever-co/ever-gauzy#11682
+**Status**: `In Progress` — T1–T8 in ever-co/gauzy#11682
 **Last updated**: 2026-11-08
 
 ---

@@ -12,12 +12,14 @@
  * had no entry for (a route the walk did not record before) and repeats a link (same attribute and
  * URL) the base baseline already had for another route: no new Ever link can enter the baseline
  * this way, and no route walked before can gain one, except a signed-out page (`/auth/`, `/share/`,
- * `/legal/`) gaining a link the base recorded under `/`, where those pages were recorded before. Exit 0, 1 naming each entry
- * with a link the base did not have, 2 on a usage error.
+ * `/legal/`) gaining a link the base recorded under `/`, where those pages were recorded before. An
+ * entry an owner-approved link of ui-baseline-approved.json covers also passes (approved-links.mjs).
+ * Exit 0, 1 naming each entry with a link the base did not have, 2 on a usage error.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadApproved } from './approved-links.mjs';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), 'ui-baseline.json');
 
@@ -28,9 +30,10 @@ const show = (e) => `${e.route} ${e.attribute} ${e.url}`;
 /**
  * The entries added since `base` that this exception does not cover: on a route the base already
  * had entries for (a route walked before may never gain a link), or with a link the base did not
- * have anywhere. Answers those and the count of all added.
+ * have anywhere, unless an owner-approved link covers it (`isApproved`). Answers those and the count
+ * of all added.
  */
-export function newLinks(current, base) {
+export function newLinks(current, base, isApproved = () => false) {
 	const before = new Set((base.entries ?? []).map(key));
 	const links = new Set((base.entries ?? []).map(link));
 	const routes = new Set((base.entries ?? []).map((e) => e.route));
@@ -39,7 +42,9 @@ export function newLinks(current, base) {
 	const signedOut = new Set((base.entries ?? []).filter((e) => e.route === '/').map(link));
 	const isSignedOutPage = (route) => /^\/(auth|share|legal)\//.test(route);
 	const covered = (e) =>
-		(!routes.has(e.route) && links.has(link(e))) || (isSignedOutPage(e.route) && signedOut.has(link(e)));
+		(!routes.has(e.route) && links.has(link(e))) ||
+		(isSignedOutPage(e.route) && signedOut.has(link(e))) ||
+		isApproved(e);
 	const added = (current.entries ?? []).filter((e) => !before.has(key(e)));
 	return { added: added.length, unknown: added.filter((e) => !covered(e)) };
 }
@@ -53,9 +58,11 @@ export function main(argv) {
 	}
 	let base;
 	let current;
+	let isApproved;
 	try {
 		base = JSON.parse(readFileSync(resolve(baseFile), 'utf8'));
 		current = JSON.parse(readFileSync(FILE, 'utf8'));
+		isApproved = loadApproved();
 	} catch (error) {
 		process.stderr.write(`check-baseline-rewalk: ${error.message}\n`);
 		return 2;
@@ -64,17 +71,19 @@ export function main(argv) {
 		process.stderr.write('check-baseline-rewalk: base_commit changed; it is fixed once the baseline exists\n');
 		return 1;
 	}
-	const { added, unknown } = newLinks(current, base);
+	const { added, unknown } = newLinks(current, base, isApproved);
 	if (unknown.length) {
 		const list = unknown.map(show).join('\n  ');
 		process.stderr.write(
-			'check-baseline-rewalk: entries on a route the base baseline already had, or with a link it did not have (only routes it did not record may be added, for links it already excused):\n  ' +
+			'check-baseline-rewalk: entries on a route the base baseline already had, or with a link it did not have (only routes it did not record may be added, for links it already excused, and links ui-baseline-approved.json approves on their routes):\n  ' +
 				list +
 				'\n'
 		);
 		return 1;
 	}
-	process.stdout.write(`check-baseline-rewalk: ok (${added} entries added, each a link the baseline already had)\n`);
+	process.stdout.write(
+		`check-baseline-rewalk: ok (${added} entries added, each a link the baseline already had or the owner approved)\n`
+	);
 	return 0;
 }
 

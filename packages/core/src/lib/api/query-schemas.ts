@@ -31,9 +31,10 @@
  * export * from '../<resource>/<resource>.query-schema';
  * ```
  *
- * The list is empty today. A resource lands in it together with its controller, which is why the
- * generated GraphQL inputs are empty until the first resource declares a schema — the generator
- * has nothing to project yet, and inventing a placeholder declaration here would put a resource in
- * the API surface that no route serves.
+ * A resource lands in it together with its controller. Its routes keep answering as they did: a route
+ * reads the declaration only once it adopts the query protocol (`@ApiQuery()`). A resource whose
+ * GraphQL list declares its inputs by hand names that file (`graphqlInputsDeclaredIn`), and the
+ * generator projects nothing for it.
  */
-export {};
+export * from '../tasks/task.query-schema';
+export * from '../organization-contact/organization-contact.query-schema';

@@ -4,8 +4,8 @@
  * retries (three, signed afresh, the same interaction id), the reply applied at most once, and the client's
  * `Idempotency-Key` (one interaction and one callback per key, however often and however concurrently it is sent).
  *
- * `@gauzy/core` is doubled at the module boundary; its webhook signer and verifier, its `ApiException` and its
- * unique-violation reader are the real ones.
+ * `@gauzy/core` is doubled at the module boundary; its webhook signer and verifier, its secret box, its `ApiException`
+ * and its unique-violation reader are the real ones.
  */
 const mockCurrentUser = jest.fn();
 jest.mock('@gauzy/core', () => {
@@ -18,6 +18,7 @@ jest.mock('@gauzy/core', () => {
 	const decorator = () => () => undefined;
 	const explicit: Record<string, unknown> = {
 		__esModule: true,
+		...jest.requireActual('../../../../../core/src/lib/core/util/secret-box'),
 		MultiORMColumn: decorator,
 		MultiORMEntity: decorator,
 		ExportRedacted: decorator,

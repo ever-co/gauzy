@@ -723,7 +723,8 @@ export class ProjectQuickLookComponent implements OnChanges {
 			: null;
 		return {
 			status: projectStatusOf(project),
-			isPublic: project.public,
+			// Unset reads as public, as the server has it; not read yet, it is left out.
+			isPublic: project.public === undefined ? undefined : project.public !== false,
 			client: project.organizationContact?.name,
 			members: project.members ? project.members.filter((member) => !!member?.employee).length : null,
 			endDate: project.endDate ? moment(project.endDate).format('ll') : undefined,

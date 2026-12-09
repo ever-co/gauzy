@@ -53,6 +53,10 @@ When('I add a new goal', async () => {
 	await goalsPage.verifyGoalExists(goalName);
 });
 
+// The Goals page was redesigned (PR #12215) from an accordion with a selection-driven toolbar into a flat
+// list with per-row actions and a details column, so the steps below no longer "select" anything:
+// clickTableRow EXPANDS our objective (its chevron), a key-result row click OPENS the key result details,
+// Edit / Weight are the rows' own actions, and Delete is in the details column that the objective row opens.
 When('I add a key result to the goal', async () => {
 	await goalsPage.tableRowVisible();
 	await goalsPage.clickTableRow(0, goalName);
@@ -75,20 +79,18 @@ When('I add a key result to the goal', async () => {
 
 When('I add a new deadline to the key result', async () => {
 	await goalsPage.waitMessageToHide();
-	// Saving the key result reloaded the page (accordion collapsed, selection cleared). Re-expand
-	// the objective, then select the KEY-RESULT row so the toolbar exposes the key-result View
-	// (openKeyResultDetails) — the objective View only opens goal details, which has no deadline UI.
+	// Saving the key result re-read the list. Make sure our objective is expanded (idempotent: adding
+	// a key result already expands it), then click OUR key-result row, which opens the key result
+	// details (openKeyResultDetails) — the objective's details column has no deadline UI.
 	await goalsPage.clickTableRow(0, goalName);
 	await goalsPage.keyResultRowVisible(goalName);
 	await goalsPage.clickKeyResultRow(0, goalName);
-	await goalsPage.viewButtonVisible();
-	await goalsPage.clickViewButton(0);
 	await goalsPage.addNewDeadlineButtonVisible();
 	await goalsPage.clickAddDeadlineButton();
 	await goalsPage.updatedValueInputVisible();
 	await goalsPage.enterUpdatedValueData(1);
 	// Dialog-scoped: the update dialog is stacked on the details dialog, so the generic confirm/save
-	// selectors are ambiguous and were leaving both overlays open over the toolbar the next step needs.
+	// selectors are ambiguous and were leaving both overlays open over the list the next step needs.
 	await goalsPage.confirmUpdateKeyResultVisible();
 	await goalsPage.clickConfirmUpdateKeyResult();
 	await goalsPage.saveDeadlineButtonVisible();
@@ -97,14 +99,13 @@ When('I add a new deadline to the key result', async () => {
 
 When('I add a weight parameter to the key result', async () => {
 	await goalsPage.waitMessageToHide();
-	// Closing the key-result details reloaded the page (selection cleared). The Weight (%) toolbar
-	// button lives only in the key-result actions template, so re-expand the objective and select
-	// the key-result row before it becomes visible.
+	// Closing the key-result details re-read the list. Weight (%) is now an action on the key-result
+	// row itself, so make sure our objective is expanded and use OUR key result's action. Do NOT click
+	// the key-result row here: that opens the key result details, not the weight dialog.
 	await goalsPage.clickTableRow(0, goalName);
 	await goalsPage.keyResultRowVisible(goalName);
-	await goalsPage.clickKeyResultRow(0, goalName);
-	await goalsPage.weightTypeButtonVisible();
-	await goalsPage.clickWeightTypeButton(0);
+	await goalsPage.weightTypeButtonVisible(goalName);
+	await goalsPage.clickWeightTypeButton(0, goalName);
 	await goalsPage.weightParameterDropdownVisible();
 	await goalsPage.clickWeightParameterDropdown();
 	await goalsPage.selectWeightParameterFromDropdown(GoalsPageData.weightParameter);
@@ -114,11 +115,11 @@ When('I add a weight parameter to the key result', async () => {
 
 When('I edit the goal', async () => {
 	await goalsPage.waitMessageToHide();
-	// A key result is still selected from the weight step, so the toolbar shows the key-result
-	// actions. Force the OBJECTIVE actions template so Edit opens the objective (not the key result).
+	// Edit is OUR objective row's own action (the key-result rows' Edit edits the key result instead),
+	// so there is nothing to select first; just let the list settle after the weight save.
 	await goalsPage.ensureObjectiveSelected(0, goalName);
-	await goalsPage.editButtonVisible();
-	await goalsPage.clickEditButton(0);
+	await goalsPage.editButtonVisible(goalName);
+	await goalsPage.clickEditButton(0, goalName);
 	await goalsPage.ownerDropdownVisible();
 	await goalsPage.clickOwnerDropdown();
 	await goalsPage.selectOwnerFromDropdown(GoalsPageData.owner);
@@ -128,15 +129,16 @@ When('I edit the goal', async () => {
 
 When('I delete the goal', async () => {
 	await goalsPage.waitMessageToHide();
-	// Make sure the OBJECTIVE actions template is up so View opens goal details (which hosts the
-	// delete action), not the key-result details.
+	// "View" = a click on OUR objective's row, which opens its details in the column beside the list;
+	// Delete there opens the delete confirmation (ga-goal-delete-confirm), whose Delete is the danger
+	// button. The generic confirmButtonCss (a footer success button) does not exist on that dialog.
 	await goalsPage.ensureObjectiveSelected(0, goalName);
-	await goalsPage.viewButtonVisible();
-	await goalsPage.clickViewButton(0);
+	await goalsPage.viewButtonVisible(goalName);
+	await goalsPage.clickViewButton(0, goalName);
 	await goalsPage.deleteButtonVisible();
 	await goalsPage.clickDeleteButton();
-	await goalsPage.confirmButtonVisible();
-	await goalsPage.clickConfirmButton();
+	await goalsPage.deleteConfirmButtonVisible();
+	await goalsPage.clickDeleteConfirmButton();
 	await goalsPage.waitMessageToHide();
 	// Reload so the objectives grid re-queries after the delete. The old flow followed this with an
 	// UNCONDITIONAL CustomCommands.login — a Cypress-era assumption that a reload drops the session.

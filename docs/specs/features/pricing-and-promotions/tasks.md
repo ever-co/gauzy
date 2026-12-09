@@ -29,12 +29,14 @@
   from the plugins' `*.types.ts`; type tests. Files: `packages/contracts/src/lib/pricing.model.ts`,
   `packages/contracts/src/index.ts`, `pr/pricing.types.ts`, `pm/promotion.types.ts`. Test:
   `packages/contracts/src/lib/pricing.model.spec.ts` type tests. [2]
-- [ ] **T2**. Feature and permissions: `FEATURE_PRICING_RULES` in `pricing.features.ts`; `PRICING_GUARD_OVERRIDE`,
+- [x] **T2**. Feature and permissions: `FEATURE_PRICING_RULES` in
+  `pricing.features.ts`; `PRICING_GUARD_OVERRIDE`,
   `PRICING_SETTINGS_EDIT`, `PRICING_INSIGHTS_VIEW` as contributions with `defaultFor` in `pricing.permissions.ts`
   (existing tenants through the permission reload; no seed migration); specs. Files: `pr/pricing.features.ts`,
   `pr/pricing.permissions.ts`, `pr/pricing.plugin.ts`. Test: `pr/pricing.features.spec.ts` (default off, depends on
   `FEATURE_PRICING` and `FEATURE_PROMOTION`) and `pr/pricing.permissions.spec.ts`. [1] Migration timestamps: `1791000023100` to `1791000023199` (`packages/plugins/pricing`); `1791000023200` to `1791000023299` (`packages/plugins/promotion`).
-- [ ] **T3**. Migration `1791000023120-EnableUsedCommerceSubFeatures` (gift cards, tiers, foreign currency in use →
+- [x] **T3**. Migration `1791000023120-EnableUsedCommerceSubFeatures` (gift
+  cards, tiers, foreign currency in use →
   toggles on); SQLite and PostgreSQL tests with and without data. Files:
   `pr/database/migrations/{1791000023120-EnableUsedCommerceSubFeatures.ts,index.ts}`. Test:
   `pr/database/enable-used-commerce-sub-features.migration.spec.ts`. [1]
@@ -60,7 +62,8 @@
 
 ## Phase 2 — Services, endpoints, events
 
-- [ ] **T8**. Module guards: `@FeatureFlag(FEATURE_PRICING)` on pricing controllers and resolvers,
+- [x] **T8**. Module guards: `@FeatureFlag(FEATURE_PRICING)` on pricing
+  controllers and resolvers,
   `FEATURE_PROMOTION` on promotion, coupon, campaign controllers, `FEATURE_GIFT_CARDS` on gift-card controllers;
   tier and currency checks in `ProductPriceService` and `PriceListService`; `404`/`400` specs. Files:
   `pr/{price-list/price-list.controller.ts,product-price/product-price.controller.ts,price-preference/price-preference.controller.ts,exchange-rate/exchange-rate.controller.ts,graphql/resolvers/index.ts}`,
@@ -68,6 +71,12 @@
   `pm/{promotion/promotion.controller.ts,coupon/coupon.controller.ts,campaign/campaign.controller.ts,gift-card/gift-card.controller.ts,graphql/resolvers/index.ts}`.
   Test: `pr/pricing.module-gates.spec.ts` and `pm/promotion.module-gates.spec.ts` (`404` with the module off; `400`
   naming `FEATURE_PRICE_TIERS` or `FEATURE_MULTI_CURRENCY`). [1]
+  T2, T3 and T8 done in PR #12255 (45702e700b). T2 also lists
+  FEATURE_PRICING_RULES in the core feature catalogue with its labels and seeds
+  its row (1791000023105). T8 needed an A4 data step first (1791000023125, the
+  five codes on for tenants using them) and also gates the promotion action,
+  usage, campaign budget, budget usage and gift-card transaction routes (FR-1).
+  Per-group prices stay ungated (FR-1 names tier authoring only).
 - [ ] **T9**. Ports `PRICING_BASKET_CHAIN`, `PRICING_COST_BASIS`, `PRICING_PURCHASE_HISTORY`, `PRICING_SUPPLIER_TERMS`,
   `PRICING_ASSISTANT` in `pricing`; bindings in `apps/api/src/plugin-composition.ts`; unbound-port specs. Files:
   `pr/ports/{pricing.ports.ts,index.ts}`, `apps/api/src/plugin-composition.ts`. Test: `pr/ports/pricing.ports.spec.ts` with every port unbound. [2]
@@ -163,10 +172,16 @@
 
 ## Phase 4 — MCP, SDKs, integrations, docs
 
-- [ ] **T28**. MCP `packages/mcp-server/src/lib/tools/pricing.ts` (`simulate_price_list` over the existing
+- [x] **T28**. MCP `packages/mcp-server/src/lib/tools/pricing.ts`
+  (`simulate_price_list` over the existing
   `POST /price-lists/:id/simulate`) and `promotions.ts` (`list_promotions`, `validate_coupon`, `get_gift_card_balance`);
   registered. Files: `packages/mcp-server/src/lib/tools/{pricing.ts,promotions.ts,register-all-tools.ts}`. Test:
   `packages/mcp-server/src/lib/tools/pricing.spec.ts` and `promotions.spec.ts` schema tests. [1]
+  T28 done in PR #12298: groups pricing and promotions (GAUZY_MCP_TOOLS_PRICING,
+  GAUZY_MCP_TOOLS_PROMOTIONS; scopes pricing:read, promotions:read), off by
+  default. simulate_price_list answers the list's price per variant (live vs
+  draft is the later /pricing/compare); validate_coupon takes code and customer
+  (the route ignores cartId); list_promotions reads /promotions/pagination.
 - [ ] **T29**. OpenAPI regenerated; SDK regeneration noted. Files: `packages/core/src/lib/bootstrap/swagger.ts`. Test: OpenAPI diff is additive. [2]
 - [ ] **T30**. User docs (price lists, rules, slabs, coupons, guards) and the `docs/specs/README.md` row. Files: `docs/specs/README.md`. Test: docs build. [2]
 - [ ] **T42**. MCP `price_basket` over `/pricing/quote` of T16, gated by `FEATURE_PRICING_RULES` like its route.

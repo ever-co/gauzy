@@ -42,6 +42,37 @@
 
 			<div class="profile-actions">
 				<ngx-back-navigation class="back"></ngx-back-navigation>
+				<!-- The teams either side of this one, by name. -->
+				<div class="team-step">
+					<button
+						nbButton
+						ghost
+						size="tiny"
+						status="basic"
+						type="button"
+						[disabled]="!previousTeam"
+						[nbTooltip]="'BUTTONS.PREVIOUS' | translate"
+						nbTooltipPlacement="top"
+						[attr.aria-label]="'BUTTONS.PREVIOUS' | translate"
+						(click)="openTeam(previousTeam)"
+					>
+						<nb-icon icon="arrow-ios-back-outline"></nb-icon>
+					</button>
+					<button
+						nbButton
+						ghost
+						size="tiny"
+						status="basic"
+						type="button"
+						[disabled]="!nextTeam"
+						[nbTooltip]="'BUTTONS.NEXT' | translate"
+						nbTooltipPlacement="top"
+						[attr.aria-label]="'BUTTONS.NEXT' | translate"
+						(click)="openTeam(nextTeam)"
+					>
+						<nb-icon icon="arrow-ios-forward-outline"></nb-icon>
+					</button>
+				</div>
 				<ngx-favorite-toggle
 					[entityType]="BaseEntityEnum.OrganizationTeam"
 					[entityId]="team.id"
@@ -54,6 +85,70 @@
 				></ngx-favorite-toggle>
 				<!-- What plugins add on this team (the chat's "Team chat" icon); empty without them. -->
 				<ga-page-extension-slot [slotId]="teamActionsSlot"></ga-page-extension-slot>
+				<!-- The same buttons as a time frame's page: the actions on this team. -->
+				<div class="team-actions">
+					<button
+						nbButton
+						ghost
+						size="tiny"
+						status="basic"
+						type="button"
+						[nbTooltip]="'BUTTONS.COPY_LINK' | translate"
+						nbTooltipPlacement="top"
+						[attr.aria-label]="'BUTTONS.COPY_LINK' | translate"
+						(click)="copyLink()"
+					>
+						<nb-icon icon="link-2-outline"></nb-icon>
+					</button>
+					@if (canEdit) {
+					<button
+						nbButton
+						ghost
+						size="tiny"
+						status="basic"
+						type="button"
+						[disabled]="busy"
+						[nbTooltip]="'BUTTONS.ARCHIVE' | translate"
+						nbTooltipPlacement="top"
+						[attr.aria-label]="'BUTTONS.ARCHIVE' | translate"
+						(click)="archiveTeam()"
+					>
+						<nb-icon icon="archive-outline"></nb-icon>
+					</button>
+					}
+					@if (canDelete) {
+					<button
+						nbButton
+						ghost
+						size="tiny"
+						status="danger"
+						type="button"
+						[disabled]="busy"
+						[nbTooltip]="'BUTTONS.DELETE' | translate"
+						nbTooltipPlacement="top"
+						[attr.aria-label]="'BUTTONS.DELETE' | translate"
+						(click)="deleteTeam()"
+					>
+						<nb-icon icon="trash-2-outline"></nb-icon>
+					</button>
+					}
+					@if (canEdit) {
+					<button
+						nbButton
+						ghost
+						size="tiny"
+						status="basic"
+						type="button"
+						[disabled]="busy"
+						[nbTooltip]="'BUTTONS.EDIT' | translate"
+						nbTooltipPlacement="top"
+						[attr.aria-label]="'BUTTONS.EDIT' | translate"
+						(click)="editTeam()"
+					>
+						<nb-icon icon="edit-outline"></nb-icon>
+					</button>
+					}
+				</div>
 			</div>
 		</div>
 
@@ -1305,4 +1400,15 @@
 		<nb-icon icon="lock-outline" aria-hidden="true"></nb-icon>
 		<p>{{ 'EMPLOYEES_PAGE.VIEW.UNAVAILABLE' | translate }}</p>
 	</div>
+</ng-template>
+
+<!-- The list's own edit dialog. -->
+<ng-template #editTemplate>
+	<ga-teams-mutation
+		[employees]="employees"
+		[team]="editedTeam"
+		[projects]="editProjects"
+		(canceled)="closeEditDialog()"
+		(addOrEditTeam)="saveTeam($event)"
+	></ga-teams-mutation>
 </ng-template>

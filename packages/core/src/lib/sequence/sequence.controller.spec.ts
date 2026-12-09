@@ -47,8 +47,11 @@ import { BadRequestException, HttpException, NotFoundException } from '@nestjs/c
 import { PermissionsEnum, SequenceResetPolicy } from '@gauzy/contracts';
 import { PERMISSIONS_METADATA } from '@gauzy/constants';
 import { PermissionGuard, TenantPermissionGuard } from '../shared/guards';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { SequenceController } from './sequence.controller';
 import type { SequenceService } from './sequence.service';
+import { AdvanceSequenceDTO } from './dto';
 
 const ORGANIZATION = '00000000-0000-4000-8000-000000000002';
 const CHANNEL = '00000000-0000-4000-8000-000000000010';
@@ -80,6 +83,7 @@ function surfaces(overrides: Record<string, unknown> = {}) {
 		createSeries: jest.fn().mockResolvedValue(STORED),
 		updateSeries: jest.fn().mockResolvedValue(STORED),
 		resetSeries: jest.fn().mockResolvedValue({ ...STORED, nextValue: 1 }),
+		advanceSeries: jest.fn().mockResolvedValue({ ...STORED, nextValue: 500 }),
 		...overrides
 	};
 
@@ -111,6 +115,16 @@ describe('SequenceController — the routes (API specification §7.3)', () => {
 		await controller.findAll({ key: 'ORDER' });
 
 		expect(sequenceService.listSeries).toHaveBeenCalledWith({ key: 'ORDER' });
+	});
+
+	it('passes the start of a key through, in either spelling', async () => {
+		const { controller, sequenceService } = surfaces();
+
+		await controller.findAll({ keyPrefix: 'INVOICE@' });
+		await controller.findAll({ filter: { keyPrefix: 'CREDIT@' } });
+
+		expect(sequenceService.listSeries).toHaveBeenNthCalledWith(1, { keyPrefix: 'INVOICE@' });
+		expect(sequenceService.listSeries).toHaveBeenNthCalledWith(2, { keyPrefix: 'CREDIT@' });
 	});
 
 	it('leaves an absent member out of the narrowing rather than stating it as undefined', async () => {
@@ -171,6 +185,28 @@ describe('SequenceController — the routes (API specification §7.3)', () => {
 		// decision, not the caller's, so there is no body for a caller to state one in.
 		expect(sequenceService.resetSeries).toHaveBeenCalledWith(SEQUENCE);
 		expect(restarted.nextValue).toBe(1);
+	});
+
+	it('moves a series forward to the value the body states', async () => {
+		const { controller, sequenceService } = surfaces();
+
+		const moved = await controller.advance(SEQUENCE, { nextValue: 500 });
+
+		expect(sequenceService.advanceSeries).toHaveBeenCalledWith(SEQUENCE, 500);
+		expect(moved.nextValue).toBe(500);
+	});
+
+	it.each([[0], [-3], [1.5], ['ten']])('refuses %p as the next value of a series', async (nextValue) => {
+		const body = plainToInstance(AdvanceSequenceDTO, { nextValue });
+
+		expect(await validate(body)).not.toHaveLength(0);
+	});
+
+	it('accepts a whole number above zero as the next value', async () => {
+		const body = plainToInstance(AdvanceSequenceDTO, { nextValue: '500' });
+
+		expect(await validate(body)).toHaveLength(0);
+		expect(body.nextValue).toBe(500);
 	});
 });
 
@@ -247,7 +283,8 @@ describe('SequenceController — the guard stack and the permission every route 
 			['findById', PermissionsEnum.SEQUENCES_VIEW],
 			['create', PermissionsEnum.SEQUENCES_EDIT],
 			['update', PermissionsEnum.SEQUENCES_EDIT],
-			['reset', PermissionsEnum.SEQUENCES_EDIT]
+			['reset', PermissionsEnum.SEQUENCES_EDIT],
+			['advance', PermissionsEnum.SEQUENCES_EDIT]
 		];
 
 		for (const [route, permission] of expected) {
@@ -258,7 +295,7 @@ describe('SequenceController — the guard stack and the permission every route 
 	it('refuses every write to a caller who holds only the read permission', () => {
 		const proto = SequenceController.prototype;
 
-		for (const route of ['create', 'update', 'reset']) {
+		for (const route of ['create', 'update', 'reset', 'advance']) {
 			const stated = Reflect.getMetadata(PERMISSIONS_METADATA, proto[route]) ?? [];
 
 			expect(stated).not.toContain(PermissionsEnum.SEQUENCES_VIEW);
@@ -285,6 +322,7 @@ describe('SequenceController — the guard stack and the permission every route 
 		expect(source).toMatch(/@Post\('\/'\)\n\t@UseValidationPipe\(\{ transform: true, whitelist: true \}\)\n\tasync create\(/);
 		expect(source).toMatch(/@Put\('\/:id'\)/);
 		expect(source).toMatch(/@Post\('\/:id\/reset'\)/);
+		expect(source).toMatch(/@Post\('\/:id\/advance'\)/);
 	});
 
 	it('binds the edit body to the closed DTO, so a stated counter is refused rather than stripped', () => {
@@ -298,5 +336,8 @@ describe('SequenceController — the guard stack and the permission every route 
 			/@UseValidationPipe\(\{ transform: true, whitelist: true, forbidNonWhitelisted: true \}\)\n\tasync update\(/
 		);
 		expect(source).not.toMatch(/forbidNonWhitelisted: true \}\)\n\tasync create\(/);
+		expect(source).toMatch(
+			/@UseValidationPipe\(\{ transform: true, whitelist: true, forbidNonWhitelisted: true \}\)\n\tasync advance\(/
+		);
 	});
 });

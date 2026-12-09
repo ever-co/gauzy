@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { In } from 'typeorm';
-import { BaseEntityEnum, ID, PermissionsEnum } from '@gauzy/contracts';
+import { BaseEntityEnum, ID } from '@gauzy/contracts';
 import { CommentParentAccessPolicy, ICommentParent, ICommentParentAccessPolicy } from '../comment/parent-access';
+import { ORGANIZATION_CONTACT_COMMENT_PERMISSIONS } from './organization-contact-comment-access.permissions';
 import { OrganizationContactService } from './organization-contact.service';
 
 /**
@@ -16,8 +17,8 @@ import { OrganizationContactService } from './organization-contact.service';
 @Injectable()
 export class OrganizationContactCommentAccessPolicy implements ICommentParentAccessPolicy {
 	readonly entity = BaseEntityEnum.OrganizationContact;
-	readonly readPermissions = [PermissionsEnum.ORG_CONTACT_VIEW] as const;
-	readonly writePermissions = [PermissionsEnum.ORG_CONTACT_EDIT] as const;
+	readonly readPermissions = ORGANIZATION_CONTACT_COMMENT_PERMISSIONS.readPermissions;
+	readonly writePermissions = ORGANIZATION_CONTACT_COMMENT_PERMISSIONS.writePermissions;
 
 	constructor(private readonly organizationContactService: OrganizationContactService) {}
 

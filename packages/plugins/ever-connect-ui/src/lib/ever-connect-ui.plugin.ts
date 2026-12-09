@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import {
 	defineDeclarativePlugin,
+	PAGE_EXTENSION_SLOTS,
 	PageExtensionDefinition,
 	PluginRouteInput,
 	PluginUiDefinition
@@ -12,6 +13,8 @@ import { EVER_APPS_PLUGIN_OPTION } from '@gauzy/ui-core/common';
 import { NavMenuBuilderService } from '@gauzy/ui-core/core';
 import en from '../i18n/en.json';
 import { EVER_APP_CATALOG } from './ever-app-catalog';
+import { ConnectCardComponent } from './licence/connect-card.component';
+import { MembersNoticeComponent } from './licence/members-notice.component';
 import { EverPlatformMenuService } from './services/ever-platform-menu.service';
 
 /** Path of the page, relative to `/pages/integrations` (the `redirectUrl` of the integration). */
@@ -89,6 +92,34 @@ export const CHECK_ON_EVER_PLATFORM_EXTENSION: PageExtensionDefinition = {
 	wrapper: 'none'
 };
 
+/**
+ * The one licence suggestion of the admin area, a strip above the page: for the owners and
+ * administrators of a self-hosted installation with more members than its licence covers, or more than
+ * a licence includes and no licence. It renders nothing for anyone else and nothing on Ever's cloud, and
+ * it can be dismissed. No permission is asked for here: the component decides by role, and the API
+ * answers nobody else.
+ *
+ * The component is given as it is (not lazily): the slot is on every page, and a lazy one would show
+ * the slot's "Loading…" there for every person.
+ */
+export const MEMBERS_NOTICE_EXTENSION: PageExtensionDefinition = {
+	id: 'ever-connect-members-notice',
+	slotId: PAGE_EXTENSION_SLOTS.LAYOUT_NOTICES,
+	component: MembersNoticeComponent,
+	wrapper: 'none'
+};
+
+/**
+ * The optional "Connect to Ever Platform" card of the first-run page: "Connect" or "Not now", shown
+ * once. The form of the page never waits for it.
+ */
+export const CONNECT_CARD_EXTENSION: PageExtensionDefinition = {
+	id: 'ever-connect-connect-card',
+	slotId: PAGE_EXTENSION_SLOTS.ONBOARDING_TENANT,
+	component: ConnectCardComponent,
+	wrapper: 'none'
+};
+
 /** The core nav section the operator's entry goes under, and its id. */
 export const EVER_PLATFORM_NAV_SECTION_ID = 'settings';
 export const EVER_PLATFORM_NAV_ID = 'settings-ever-platform';
@@ -135,7 +166,7 @@ const declarative = defineDeclarativePlugin('ever-connect', {
 	location: 'integrations-sections',
 	options: { [EVER_APPS_PLUGIN_OPTION]: EVER_APP_CATALOG },
 	routes: [EVER_CONNECT_ROUTE, EVER_CONNECT_PROVISION_ROUTE],
-	extensions: [CHECK_ON_EVER_PLATFORM_EXTENSION],
+	extensions: [CHECK_ON_EVER_PLATFORM_EXTENSION, MEMBERS_NOTICE_EXTENSION, CONNECT_CARD_EXTENSION],
 	permissionKeys: [PermissionsEnum.INTEGRATION_VIEW],
 	translationNamespace: 'EVER_CONNECT',
 	translations: { en }
@@ -143,8 +174,10 @@ const declarative = defineDeclarativePlugin('ever-connect', {
 
 /**
  * Ever Platform UI plugin (`@gauzy/plugin-ever-connect-ui`): Integrations > Ever Platform, the
- * confirmation page of a workspace created from Ever, "Check on Ever Platform" on a contact, and
- * Settings > Ever Platform for the operator where the module is loaded. The pages ask the API first;
+ * confirmation page of a workspace created from Ever, "Check on Ever Platform" on a contact,
+ * Settings > Ever Platform for the operator where the module is loaded, and, on a self-hosted
+ * installation, the licence suggestions for its owners and administrators (the Licence section of the
+ * page, one dismissible notice, the optional card of the first-run page). The pages ask the API first;
  * where the Ever Platform module is not loaded (the default) they only say so, the contact page
  * shows no button and the settings menu has no entry. Its options carry the header app switcher's
  * catalog (`EVER_APP_CATALOG`), which the web app reads from the plugin list; without this plugin

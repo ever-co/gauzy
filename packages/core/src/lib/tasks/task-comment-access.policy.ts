@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { BaseEntityEnum, ID, PermissionsEnum } from '@gauzy/contracts';
+import { BaseEntityEnum, ID } from '@gauzy/contracts';
 import { CommentParentAccessPolicy, ICommentParent, ICommentParentReadersPolicy } from '../comment/parent-access';
+import { TASK_COMMENT_PERMISSIONS } from './task-comment-access.permissions';
 import { TaskService } from './task.service';
 
 /**
@@ -17,7 +18,7 @@ import { TaskService } from './task.service';
 export class TaskCommentAccessPolicy implements ICommentParentReadersPolicy {
 	readonly entity = BaseEntityEnum.Task;
 	readonly opensReadsOnly = true as const;
-	readonly readPermissions = [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW] as const;
+	readonly readPermissions = TASK_COMMENT_PERMISSIONS.readPermissions;
 
 	constructor(private readonly taskService: TaskService) {}
 

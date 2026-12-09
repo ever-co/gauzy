@@ -48,16 +48,33 @@ $hairline: 1px solid var(--gauzy-border-default-color);
   list-style: none;
 }
 
+.project-row + .project-row {
+  border-top: $hairline;
+}
+
 // Badge | name, people and bar | time.
-.project-row {
+.project-line {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 0.75rem;
   padding: 0.5rem 1rem;
+}
 
-  & + & {
-    border-top: $hairline;
+// The whole line opens the project.
+a.project-line {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    background-color: var(--gauzy-hover-tint);
+    text-decoration: none;
+  }
+
+  // Inside the line: the list scrolls, so an outline around it would be cut off.
+  &:focus-visible {
+    outline: 2px solid var(--gauzy-action-info-text);
+    outline-offset: -2px;
   }
 }
 

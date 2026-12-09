@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { InvoiceModule, RequestApprovalModule } from '@gauzy/core';
 import { OrderApprovalAdapter } from './order-approval/order-approval.adapter';
 import { OrderInvoicingAdapter } from './order-invoicing/order-invoicing.adapter';
+import { OrderConfirmationModule } from './order-confirmation/order-confirmation.module';
 
 /**
  * The order package's adapters onto the platform's own documents.
@@ -20,9 +21,12 @@ import { OrderInvoicingAdapter } from './order-invoicing/order-invoicing.adapter
  * `apps/api/src/plugin-composition.ts`; a process that does not leaves the ports unbound, and every verb
  * that needs one answers `ORDER_INVOICING_UNAVAILABLE` or `ORDER_APPROVAL_UNAVAILABLE` before writing
  * anything.
+ *
+ * The order confirmation email and its resend route ride here for the same reason: they are reached only where
+ * the routes are served.
  */
 @Module({
-	imports: [InvoiceModule, RequestApprovalModule],
+	imports: [InvoiceModule, RequestApprovalModule, OrderConfirmationModule],
 	providers: [OrderInvoicingAdapter, OrderApprovalAdapter],
 	exports: [OrderInvoicingAdapter, OrderApprovalAdapter]
 })

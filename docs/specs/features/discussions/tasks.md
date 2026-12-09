@@ -52,22 +52,23 @@
   and `core/database/migrations/1791000064394-AddMutedUntilToEntitySubscription.ts`
   (`core/entity-subscription/entity-subscription.entity.ts`). Test: grants as plan §9 for a new and an existing tenant;
   migrations up twice on SQLite.
-- [ ] **T42**. Core polls `packages/core/src/lib/poll/` (`poll.entity.ts`, `poll-option.entity.ts`, `poll-vote.entity.ts`,
+- [x] **T42**. Core polls `packages/core/src/lib/poll/` (`poll.entity.ts`, `poll-option.entity.ts`, `poll-vote.entity.ts`,
   `poll.service.ts`, `/api/polls` in `poll.controller.ts`, `@PollHostAccessPolicy()` in `poll-host-access.policy.ts`),
   migration `core/database/migrations/1791000064390-CreatePollTables.ts`, no dependency on this plugin or its flag
   (FR-25, FR-26). Files: `core/poll/poll.entity.ts`, `core/poll/poll-option.entity.ts`, `core/poll/poll-vote.entity.ts`,
   `core/poll/poll.service.ts`, `core/poll/poll.controller.ts`, `core/poll/poll-host-access.policy.ts`,
   `core/poll/poll.module.ts`, `core/database/migrations/1791000064390-CreatePollTables.ts`. Test:
   `core/poll/poll.service.spec.ts`: one vote per voter, change and withdraw, anonymous results hide voters, closed poll
-  refuses votes.
-- [ ] **T43**. Core custom emoji `packages/core/src/lib/reaction/custom-emoji/` (`custom-emoji.entity.ts`,
+  refuses votes. (PR #12239, 5ab740156b; changed 2026-11-29: `poll_vote.choiceIndex` and `poll.maxChoices`, `poll.resultsAfterClose` added so one person cannot store two answers on a single-answer poll and chat FR-74 needs no second migration; contracts `poll.model.ts` built here)
+- [x] **T43**. Core custom emoji `packages/core/src/lib/reaction/custom-emoji/` (`custom-emoji.entity.ts`,
   `custom-emoji.service.ts`, routes `/api/custom-emoji` in `custom-emoji.controller.ts`), migration
   `core/database/migrations/1791000064391-CreateCustomEmojiTable.ts`, no dependency on this plugin or its flag (FR-23).
   Files: `core/reaction/custom-emoji/custom-emoji.entity.ts`, `core/reaction/custom-emoji/custom-emoji.service.ts`,
   `core/reaction/custom-emoji/custom-emoji.controller.ts`, `core/reaction/reaction.module.ts`,
   `core/database/migrations/1791000064391-CreateCustomEmojiTable.ts`. Test:
   `core/reaction/custom-emoji/custom-emoji.service.spec.ts`: shortcode unique per organization; an archived emoji stays
-  on old reactions.
+  on old reactions. (changed 2026-11-29: the write routes take `DISCUSSIONS_MANAGE` only; `chat-messaging` T5 adds
+  `CHAT_MANAGE` when chat lands.) (PR #12239, 5ab740156b)
 - [ ] **T45**. Decision, receipt, summary and search feedback entities (`ds/entities/discussion-decision.entity.ts`,
   `discussion-receipt.entity.ts`, `discussion-summary.entity.ts`, `discussion-search-feedback.entity.ts`, with their
   repositories in `ds/entities/discussions.repositories.ts`) and migrations

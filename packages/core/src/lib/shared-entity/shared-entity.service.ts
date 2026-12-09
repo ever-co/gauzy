@@ -1,10 +1,20 @@
-import { BadRequestException, ForbiddenException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+    BadRequestException,
+    ForbiddenException,
+    HttpException,
+    Inject,
+    Injectable,
+    Logger,
+    NotFoundException,
+    Optional
+} from "@nestjs/common";
 import { InjectDataSource } from "@nestjs/typeorm";
-import { DataSource, DeleteResult, FindOneOptions, FindOptionsWhere, Repository, SaveOptions, UpdateResult } from "typeorm";
+import { DataSource, DeleteResult, FindOneOptions, FindOptionsWhere, IsNull, Repository, SaveOptions, UpdateResult } from "typeorm";
 
-import { BaseEntityEnum, ID, ISharedEntityCreateInput, IShareRule, PermissionsEnum } from "@gauzy/contracts";
+import { BaseEntityEnum, ID, IShareRule, PermissionsEnum } from "@gauzy/contracts";
 import { RequestContext } from "../core/context";
 import { TenantAwareCrudService } from "../core/crud";
+import { hashRandomToken } from "../core/util/hashed-token";
 import { MikroOrmSharedEntityRepository } from "./repository/mikro-orm-shared-entity.repository";
 import { TypeOrmSharedEntityRepository } from "./repository/type-orm-shared-entity.repository";
 import { SharedEntity } from "./shared-entity.entity";
@@ -16,7 +26,26 @@ import {
     generateSharedEntityToken
 } from "./shared-entity.helper";
 import { assertCallerMayShare, isWithinShareRules } from "./shared-entity.access";
+import {
+    asksForCode,
+    hashedLinkToken,
+    isHashedLinkToken,
+    isLinkOpen,
+    ISharedEntityLinkCreateInput,
+    ISharedEntityLinkOptions,
+    ISharedEntityLinkPolicy,
+    ISharedEntityLinkScope,
+    ISharedEntityLinkToken,
+    ISharedEntityLinkVisit,
+    linkOptionsOf,
+    plainLinkToken,
+    SHARED_ENTITY_LINK_MISS,
+    SHARED_ENTITY_LINK_POLICY,
+    withoutLinkColumns
+} from "./shared-entity.links";
 import { ManagedEmployeeService } from "../employee/managed-employee.service";
+
+const logger = new Logger('SharedEntityService');
 
 @Injectable()
 export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
@@ -24,7 +53,8 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
         @InjectDataSource() private readonly dataSource: DataSource,
         typeOrmSharedEntityRepository: TypeOrmSharedEntityRepository,
         mikroOrmSharedEntityRepository: MikroOrmSharedEntityRepository,
-        private readonly managedEmployeeService: ManagedEmployeeService
+        private readonly managedEmployeeService: ManagedEmployeeService,
+        @Optional() @Inject(SHARED_ENTITY_LINK_POLICY) private readonly linkPolicy?: ISharedEntityLinkPolicy
     ) {
         super(typeOrmSharedEntityRepository, mikroOrmSharedEntityRepository);
     }
@@ -36,7 +66,7 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
      * @returns A promise that resolves to the created shared entity.
      * @throws {BadRequestException} If an error occurs during the creation of the shared entity.
      */
-    async create(input: ISharedEntityCreateInput): Promise<SharedEntity> {
+    async create(input: ISharedEntityLinkCreateInput): Promise<SharedEntity> {
         try {
             // Extract the tenant/organization IDs from the request context, falling back to the input
             const tenantId = RequestContext.currentTenantId() || input.tenantId;
@@ -65,15 +95,24 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
                 this.managedEmployeeService
             );
 
+            const linkOptions = linkOptionsOf(input, new Date());
+            this.assertCodeCanBeChecked(linkOptions);
+
             // Generate a unique token for the shared entity
-            const token = generateSharedEntityToken();
+            const linkToken = await this.newLinkToken({
+                tenantId,
+                organizationId,
+                entity: input.entity,
+                entityId: input.entityId
+            });
 
             // Create and return the shared entity. Persist the SAME tenant/organization that the
             // ownership check above was scoped to, so the token-resolution path (which trusts the
             // stored scope) cannot be widened by a caller-supplied organizationId.
             return await super.create({
-                ...input,
-                token,
+                ...withoutLinkColumns(input),
+                ...linkToken,
+                ...linkOptions,
                 tenantId,
                 organizationId
             });
@@ -90,15 +129,14 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
      * Gets a shared entity by token.
      *
      * @param token - The token of the shared entity.
+     * @param code - The code the visitor gave, for a link that asks for one.
      * @returns The shared entity.
-     * @throws {NotFoundException} If the shared entity is not found.
+     * @throws {NotFoundException} If the shared entity is not found, or its link does not open.
      */
-    async getSharedEntityByToken(token: string): Promise<any>  {
+    async getSharedEntityByToken(token: string, code?: string): Promise<any>  {
         try {
-            // Get the shared entity by token
-            const sharedEntity = await this.findOneByOptions({
-                where: { token }
-            });
+            // Get the shared entity by token, if its link opens
+            const sharedEntity = await this.findOpenLink(token, code);
 
             if (!sharedEntity) {
                 throw new NotFoundException('Shared entity not found');
@@ -133,7 +171,7 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
 
             // Return the entity, dropping any joined row outside the share's own scope. The target
             // metadata is passed so each hop knows whether a `tenantId` is REQUIRED (fail closed).
-            return filterSharedEntity(
+            const shared = filterSharedEntity(
                 entity,
                 shareRules,
                 {
@@ -142,8 +180,184 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
                 },
                 repository.metadata
             );
+            await this.countView(sharedEntity);
+            return shared;
         } catch (error) {
             throw new NotFoundException(`Failed to get shared entity by token: ${error?.message || error}`);
+        }
+    }
+
+    /**
+     * The share whose link the token opens.
+     *
+     * A token of a link created while the access feature is on is looked up by its hash only; any other value is
+     * looked up as the token itself, among the links that have no hash, as every link was before. A revoked link,
+     * one past its expiry and one whose code the visitor did not give answer as a token that was never issued.
+     */
+    private async findOpenLink(token: string, code: string | undefined): Promise<SharedEntity> {
+        const link = await this.findLinkByToken(token);
+        const isOpen = isLinkOpen(link, new Date());
+        if (!isOpen) {
+            throw new NotFoundException(SHARED_ENTITY_LINK_MISS);
+        }
+        const codeAccepted = await this.isCodeAccepted(link, code);
+        if (!codeAccepted) {
+            throw new NotFoundException(SHARED_ENTITY_LINK_MISS);
+        }
+        return link;
+    }
+
+    private async findLinkByToken(token: string): Promise<SharedEntity> {
+        if (isHashedLinkToken(token)) {
+            const tokenHash = hashRandomToken(token);
+            return await this.findOneByOptions({ where: { tokenHash } });
+        }
+        return await this.findOneByOptions({ where: { token, tokenHash: IsNull() } });
+    }
+
+    /** Whether the visitor may open the link: always for a link without a code, else as the bound policy says. */
+    private async isCodeAccepted(link: SharedEntity, code: string | undefined): Promise<boolean> {
+        if (!asksForCode(link)) {
+            return true;
+        }
+        if (!this.linkPolicy?.acceptsCode) {
+            return false;
+        }
+        const visit = {
+            id: link.id,
+            tenantId: link.tenantId,
+            organizationId: link.organizationId,
+            entity: link.entity,
+            entityId: link.entityId
+        };
+        return await this.policyAcceptsCode(visit, code);
+    }
+
+    /**
+     * The bound policy's answer on a code. A check that fails counts as a wrong code: the visitor gets the answer of a
+     * token that was never issued. The log names the share only: the policy's error text may carry the code.
+     */
+    private async policyAcceptsCode(visit: ISharedEntityLinkVisit, code: string | undefined): Promise<boolean> {
+        try {
+            const accepted = await this.linkPolicy.acceptsCode(visit, code);
+            return accepted === true;
+        } catch {
+            logger.warn(`The code of shared entity ${visit.id} could not be checked.`);
+            return false;
+        }
+    }
+
+    /**
+     * Counts one opening of a link. A count that cannot be written does not keep the visitor from the record.
+     */
+    private async countView(link: SharedEntity): Promise<void> {
+        try {
+            await this.recordView(link.id, new Date());
+        } catch (error) {
+            logger.warn(`The view of shared entity ${link.id} was not counted: ${error?.message || error}`);
+        }
+    }
+
+    /**
+     * Writes the count and the time of the last view, and nothing else: the visitor is a stranger, so the row's
+     * `updatedAt` is kept and no listener stamps the row with whoever is signed in.
+     */
+    private async recordView(id: ID, viewedAt: Date): Promise<void> {
+        const viewCount = this.dataSource.driver.escape('viewCount');
+        const lastViewedAt = this.dataSource.driver.escape('lastViewedAt');
+        const updatedAt = this.dataSource.driver.escape('updatedAt');
+        // Two views can write in the other order than they happened: both are counted, and the later time is kept.
+        const latestViewedAt = `CASE WHEN ${lastViewedAt} IS NULL OR ${lastViewedAt} < :viewedAt THEN :viewedAt ELSE ${lastViewedAt} END`;
+        const storedViewedAt = this.storedValueOf('lastViewedAt', viewedAt);
+        await this.dataSource
+            .createQueryBuilder()
+            .update(SharedEntity)
+            .set({
+                viewCount: () => `COALESCE(${viewCount}, 0) + 1`,
+                lastViewedAt: () => latestViewedAt,
+                updatedAt: () => updatedAt
+            })
+            .setParameter('viewedAt', storedViewedAt)
+            .where({ id })
+            .callListeners(false)
+            .updateEntity(false)
+            .execute();
+    }
+
+    /** A value as the driver writes it into the column, so that it compares with what is stored (text on SQLite). */
+    private storedValueOf(property: string, value: Date): unknown {
+        const column = this.dataSource.getMetadata(SharedEntity).findColumnWithPropertyName(property);
+        return this.dataSource.driver.preparePersistentValue(value, column);
+    }
+
+    /**
+     * The token columns of a new link: a hashed token beside the kept token while the access feature is on for the
+     * link's tenant, else a token as every link had before.
+     */
+    private async newLinkToken(scope: ISharedEntityLinkScope): Promise<ISharedEntityLinkToken> {
+        const hashes = await this.hashesNewLinks(scope);
+        if (hashes) {
+            return hashedLinkToken();
+        }
+        return plainLinkToken(generateSharedEntityToken());
+    }
+
+    private async hashesNewLinks(scope: ISharedEntityLinkScope): Promise<boolean> {
+        if (!this.linkPolicy?.hashesNewLinks) {
+            return false;
+        }
+        const hashes = await this.linkPolicy.hashesNewLinks(scope);
+        return hashes === true;
+    }
+
+    /**
+     * Refuses a link that asks for a code where nothing can check one: it would never open.
+     *
+     * @throws BadRequestException when no bound policy checks codes.
+     */
+    private assertCodeCanBeChecked(options: ISharedEntityLinkOptions): void {
+        if (!options.requireCode) {
+            return;
+        }
+        if (this.linkPolicy?.acceptsCode) {
+            return;
+        }
+        throw new BadRequestException(
+            'This link cannot ask for a code: no code check is available here. Create it without a code.'
+        );
+    }
+
+    /**
+     * Revokes a link, if the caller manages it ({@link callerManages}): from then on its token answers as a token that
+     * was never issued. The share itself is kept, so its author still sees it. Revoking it again changes nothing.
+     *
+     * @param id - The share's id.
+     * @returns The share, without its token unless the caller manages it.
+     */
+    public async revoke(id: ID): Promise<SharedEntity> {
+        await this.assertCallerManages(id);
+        const share = await this.findOneByIdString(id);
+        const isRevoked = Boolean(share?.revokedAt);
+        if (!isRevoked) {
+            await this.revokeIfLive(id);
+        }
+        const revoked = await this.findOneByIdString(id);
+        return this.withTokenForManager(revoked);
+    }
+
+    /**
+     * Writes the revocation only on a row that is not revoked yet, so a revocation that commits in between keeps its own
+     * time. The base update reads the row by the same condition first: finding none means it was revoked meanwhile.
+     */
+    private async revokeIfLive(id: ID): Promise<void> {
+        const stillLive = { id, revokedAt: IsNull() } as FindOptionsWhere<SharedEntity>;
+        try {
+            await super.update(stillLive, { revokedAt: new Date() });
+        } catch (error) {
+            if (error instanceof NotFoundException) {
+                return;
+            }
+            throw error;
         }
     }
 
@@ -233,8 +447,10 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
             tenantId: _tenantId,
             organization: _organization,
             organizationId: _organizationId,
-            ...safeInput
+            ...editable
         } = (input ?? {}) as any;
+        // The link's state changes through its own routes (revocation) or not at all (the hash, the count).
+        const safeInput = withoutLinkColumns(editable);
         if (safeInput.shareRules !== undefined) {
             // The inherited signature accepts an object criterion too; resolving it through
             // `findOneByIdString` would build `{ id: <object> }` and silently match nothing, so the
@@ -333,8 +549,18 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
         if (!share || this.callerManages(share)) {
             return share;
         }
-        const { token: _token, ...withoutToken } = share;
+        // A plain copy loses the entity's serialization rules, so the hashes are dropped here as well
+        const {
+            token: _token,
+            tokenHash: _tokenHash,
+            tokenEncrypted: _tokenEncrypted,
+            recipientEmailHash: _recipientEmailHash,
+            ...withoutToken
+        } = share;
         void _token;
+        void _tokenHash;
+        void _tokenEncrypted;
+        void _recipientEmailHash;
         return withoutToken as SharedEntity;
     }
 

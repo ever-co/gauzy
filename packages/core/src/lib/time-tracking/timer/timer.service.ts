@@ -7,7 +7,9 @@ import {
 	ConflictException,
 	HttpException,
 	HttpStatus,
+	Inject,
 	NotAcceptableException,
+	Optional,
 	RequestTimeoutException,
 	UnprocessableEntityException
 } from '@nestjs/common';
@@ -131,6 +133,7 @@ import {
 	TimerTurnOptions,
 	TimerTurnStore
 } from './employee-timer-turn';
+import { assertWriteAllowed, ITimeLogWriteGuard, TIME_LOG_WRITE_GUARD } from '../time-tracking.ports';
 
 // Get the type of the Object-Relational Mapping (ORM) used in the application.
 const ormType: MultiORM = getORMType();
@@ -282,8 +285,20 @@ export class TimerService {
 		readonly mikroOrmEmployeeRepository: MikroOrmEmployeeRepository,
 		private readonly _employeeService: EmployeeService,
 		private readonly _commandBus: CommandBus,
-		private readonly _managedEmployeeService: ManagedEmployeeService
+		private readonly _managedEmployeeService: ManagedEmployeeService,
+		// Asked before a run starts, when a feature binds it; unbound, nothing is asked.
+		@Optional() @Inject(TIME_LOG_WRITE_GUARD) private readonly writeGuard?: ITimeLogWriteGuard
 	) {}
+
+	/**
+	 * Refuses a run about to start when the bound guard refuses it (422 with its code).
+	 *
+	 * @param run - The run, as the start writes it.
+	 */
+	private async assertStartAllowed(run: Partial<ITimeLog>): Promise<void> {
+		const verdict = await this.writeGuard?.beforeStart?.({ run });
+		assertWriteAllowed(verdict);
+	}
 
 	/**
 	 * Fetches an employee based on the provided query.
@@ -595,6 +610,30 @@ export class TimerService {
 		}
 		const billable = projectBillable ?? Boolean(isBillable);
 
+		// The run as this start writes it, which a feature that rules on time entries may refuse before anything is
+		// stopped or written
+		const run = {
+			organizationId,
+			tenantId,
+			employeeId,
+			startedAt,
+			stoppedAt: startedAt,
+			duration: 0,
+			source: source || TimeLogSourceEnum.WEB_TIMER,
+			logType: logType || TimeLogType.TRACKED,
+			projectId: projectIdToLog || null,
+			taskId: taskId || null,
+			organizationContactId: organizationContactId || null,
+			organizationTeamId: teamIdToLog || null,
+			description: description || null,
+			// A break is never billable
+			isBillable: billable && !startsBreak,
+			version: version || null,
+			isRunning: true,
+			tags: tagsToLog
+		};
+		await this.assertStartAllowed(run);
+
 		// In this process, no other start or stop of the employee comes between closing the runs going and creating
 		// this one (inEmployeeTurn)
 		return await this.inEmployeeTurn(employeeId, async (turn) => {
@@ -615,30 +654,7 @@ export class TimerService {
 			// close above left no other run going (`isOnlyRun`): when one still runs, nothing is written and the start is
 			// refused (ever-co/ever-gauzy#11826)
 			const timeLog = await this._commandBus.execute(
-				new TimeLogCreateCommand(
-					{
-						organizationId,
-						tenantId,
-						employeeId,
-						startedAt,
-						stoppedAt: startedAt,
-						duration: 0,
-						source: source || TimeLogSourceEnum.WEB_TIMER,
-						logType: logType || TimeLogType.TRACKED,
-						projectId: projectIdToLog || null,
-						taskId: taskId || null,
-						organizationContactId: organizationContactId || null,
-						organizationTeamId: teamIdToLog || null,
-						description: description || null,
-						// A break is never billable
-						isBillable: billable && !startsBreak,
-						version: version || null,
-						isRunning: true,
-						tags: tagsToLog
-					},
-					undefined,
-					{ isOnlyRun: true }
-				)
+				new TimeLogCreateCommand(run, undefined, { isOnlyRun: true })
 			);
 
 			// The next start or stop went on while this run was being written, and may have read the runs going before

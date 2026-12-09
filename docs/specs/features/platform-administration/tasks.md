@@ -19,17 +19,24 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts in `packages/contracts/src/lib/admin-console.model.ts` (interfaces, enums, contribution shapes,
+- [x] **T1**. Contracts in `packages/contracts/src/lib/admin-console.model.ts`
+  (interfaces, enums, contribution shapes,
       event payloads; export from `index.ts`). Test: type-level spec compiles against sample payloads.
-- [ ] **T2**. Plugin scaffold `packages/plugins/admin-console` (package, project, tsconfig, jest, eslint, path
+- [x] **T2**. Plugin scaffold `packages/plugins/admin-console` (package,
+  project, tsconfig, jest, eslint, path
       mapping), `admin-console.plugin.ts` declaring `PluginContributions`: `admin-console.features.ts`
       (`FEATURE_ADMIN_CONSOLE`, default off), `admin-console.permissions.ts` (fifteen keys with `defaultFor`),
       `admin-console.settings.ts` (`admin.telemetry.*`, `admin.backup.*`); registered in `apps/api/src/plugins.ts`.
       Test: plugin list spec; contributions in the catalogues; routes answer `404` with the feature off.
-- [ ] **T3**. Migration `packages/plugins/admin-console/src/lib/database/migrations/1791000029100-CreateAdminJobsAndErrorsTables.ts`
+- [x] **T3**. Migration
+  `packages/plugins/admin-console/src/lib/database/migrations/1791000029100-CreateAdminJobsAndErrorsTables.ts`
       on the shared core migration helpers of `procurement` T4 (`@gauzy/core`) (summary, control, run
       request, heartbeat, error group, occurrence) for PostgreSQL, MySQL and SQLite. Test: migration spec on SQLite; up
       twice is a no-op. Migration timestamps: `1791000029100` to `1791000029199` (`packages/plugins/admin-console`); `1791000029900` to `1791000029999` (`packages/core`).
+  T1 to T3 done in PR #12250 (239beca274). T2 also lists FEATURE_ADMIN_CONSOLE
+  in the core feature catalogue with its labels and seeds its row with disabled
+  toggles on existing installations (1791000029170). The usage meter types stay
+  with T5 (#12235).
 - [ ] **T4** (parallel). Migrations for health and backups (backup, restore, drill with `operationId`) + entities and
       MikroORM repositories. Files:
       `packages/plugins/admin-console/src/lib/database/migrations/1791000029110-CreateAdminHealthTables.ts`,
@@ -54,36 +61,70 @@
       `packages/core/src/lib/database/usage-counter-migration.spec.ts` (SQLite, up twice);
       `packages/core/src/lib/stats/usage-meter.service.spec.ts`: meter adds and reads per subject, metric and window;
       concurrent increments of a tenant-wide counter (no organization, no subject) end in one row holding their sum on
-      PostgreSQL, MySQL and SQLite.
+      PostgreSQL, MySQL and SQLite. (Core part: PR #12235, 9d1cb22246, with a global `usage-meter.module.ts` imported by `stats.module.ts`; the PostgreSQL and MySQL concurrency cases, which run when a test database URL is given, pass on PostgreSQL 18 and MySQL 8.0, contention across days and subjects included (a deadlocked add outside a transaction is run again); the three `admin-console` migrations follow T2 and T3)
 - [ ] **T6**. Default health thresholds seed; default grants through `defaultFor` on the permission contributions (no
       permission seed). Files: `packages/plugins/admin-console/src/lib/database/migrations/1791000029160-SeedAdminDefaultThresholds.ts`,
       `admin-console.permissions.ts`. Test: grants for the default roles on a new tenant and after the permission
       reload on an existing one; idempotent; the six default thresholds of spec FR-82 present.
-- [ ] **T7**. `InstallationOperatorGuard` in the plugin reusing `mayWriteGlobalSettings` /
+- [x] **T7**. `InstallationOperatorGuard` in the plugin reusing
+  `mayWriteGlobalSettings` /
       `isListedInstallationOperator` from `tenant-setting/global-setting-writer.ts`. Test: single-tenant super admin
       passes, multi-tenant without list refused, listed user passes.
-- [ ] **T8**. Scheduler seam: `SchedulerJobGate` interface and `attachJobGate()` in `packages/scheduler`
+- [x] **T8**. Scheduler seam: `SchedulerJobGate` interface and `attachJobGate()`
+  in `packages/scheduler`
       (`scheduler.service.ts`, `scheduler-job-runner.service.ts`), optional `triggerNow(jobId, { trigger,
       requestedBy })`; paused ticks recorded as skipped with reason. Test: runner specs with and without a gate; gate
       errors never break a run.
+  Done in PR #12261 (d4361f2fff). The runner has setJobGate and the service
+  attachJobGate, following setRunRecorder and attachRunRecorder. The ledger has
+  no paused status, so the worker writes a paused tick as SKIPPED_OVERLAP with
+  the reason paused until T10 maps it; the gate answers pause only (a schedule
+  override needs a timer re-arm no task names).
 
 ## Phase 2 — Services, endpoints, events
 
-- [ ] **T9**. Job summary and monitor services (`jobs/`): summary maintenance from `job_execution`, list, ledger
+- [x] **T9**. Job summary and monitor services (`jobs/`): summary maintenance
+  from `job_execution`, list, ledger
       reads, control (pause, override with schedule validation), run requests; controllers under `/admin/jobs`. Test:
       unit; `409` on live run and stale version.
-- [ ] **T10**. Worker wiring: `AdminConsoleSchedulePlugin` in `apps/worker/src/plugins.ts` with heartbeat, run-request
+  T7 and T9 done in PR #12290. The operator guard follows the global settings
+  rule. Existing tenants get the jobs keys from the grant step 1791000029180
+  (SUPER_ADMIN only): the permission reload reads the core defaults only, so
+  plan §9 and T6 need correcting. Versions are checked on the body's version,
+  since the core VersionGuard adds the caller's tenant to the UPDATE and cannot
+  write installation rows (T60 needs the same). Overrides are stored, not
+  applied yet; requestedBy has no ledger column (T10).
+- [x] **T10**. Worker wiring: `AdminConsoleSchedulePlugin` in
+  `apps/worker/src/plugins.ts` with heartbeat, run-request
       taker and gate adapter next to `scheduler-ledger.bootstrap.ts`. Test: worker plugin spec; run request taken once
       across two nodes.
-- [ ] **T11** (parallel). Workers and queues reads (`/admin/workers`, `/admin/queues`), lost-worker rule; outbox and
+  T10 done in PR #12294. The gate adapter lives in the plugin (it needs the
+  console services); the worker does nothing of the console until a live tenant
+  has FEATURE_ADMIN_CONSOLE on (checked once a minute). The operator of a manual
+  run stays on the request row (the plan changes no existing table). Still open:
+  applying a schedule override (no task re-arms a timer), heartbeat row cleanup,
+  and refusing requests no process holds (T11).
+- [x] **T11** (parallel). Workers and queues reads (`/admin/workers`,
+  `/admin/queues`), lost-worker rule; outbox and
       webhook backlog cards; plugins loaded per process (`/admin/plugins`, from the heartbeat). Files:
       `packages/plugins/admin-console/src/lib/workers/admin-workers.service.ts`, `workers/admin-workers.controller.ts`,
       `workers/admin-plugins.controller.ts`, `workers/backlog-cards.service.ts`. Test: unit with seeded heartbeats; a
       worker silent for 2 minutes is lost.
-- [ ] **T12**. Dead-letter routes over `JobDeadLetterService` (list, payload, replay selection, discard with reason).
+  T11 done in PR #12302: GET /admin/workers, /admin/queues (with the backlog
+  cards; the plan gives them no route of their own) and /admin/plugins, all with
+  ADMIN_JOBS_VIEW. Webhook deliveries live in core webhook_delivery and
+  webhook_subscription. Open: heartbeat cleanup, API process heartbeats and
+  worker queue counts (no task names them yet).
+- [x] **T12**. Dead-letter routes over `JobDeadLetterService` (list, payload,
+  replay selection, discard with reason).
       Files: `packages/plugins/admin-console/src/lib/dead-letters/admin-dead-letters.controller.ts`,
       `dead-letters/admin-dead-letters.service.ts`, `packages/core/src/lib/job-dead-letter/job-dead-letter.service.ts`.
       Test: replay once; discard requires reason.
+  T12 done in PR #12299. The routes read and write dead letters across tenants
+  through admin-dead-letter-store.service.ts, since JobDeadLetterService scopes
+  every read to the caller's tenant; an unreachable queue answers 503
+  SERVICE_UNAVAILABLE (the catalogue's code) instead of 422. Nothing records
+  dead letters yet.
 - [ ] **T13**. Error sink: `ERROR_OCCURRENCE_SINK` token in core, call from `api-exception.filter.ts` and
       `database-error.filter.ts` after the reply; plugin buffer, scrubber (secrets, tokens and bodies removed, stack cut
       at 4 KB), fingerprint, record and job links, flush job; job failures and dead letters as occurrences. Files:
@@ -115,10 +156,17 @@
       `invite.service.ts`) with a file of addresses, an access profile and a per-row result; add existing user,
       half-life reminders and expiry job over core `invite`. Test: mixed batch; existing callers of `/invite/emails`
       unchanged; reminder once.
-- [ ] **T20** (parallel). Sign-in facts (`user.lastLoginAt`, user type, invitation origin) added to the existing user
+- [ ] **T20** (parallel). Sign-in facts (`user.lastLoginAt`, user type,
+  invitation origin) added to the existing user
       list routes, and bulk actions delegating to access-control routes. Files:
       `packages/core/src/lib/user/user.controller.ts`, `packages/plugins/admin-console/src/lib/users/admin-user-facts.service.ts`,
       `users/admin-user-bulk.controller.ts`. Test: unit with fake ports; existing user list specs unchanged.
+  T20 partly done in PR #12307: sign-in facts on GET /user, /user/pagination and
+  /user-organization behind includeSignInFacts=true, ORG_USERS_VIEW and the
+  console feature. The bulk actions wait for the access-control user state
+  routes. The facts give invite.createdAt as the invitation date:
+  invite.actionDate holds the start or applied date given with the invite
+  (InviteService.createBulk), not when it was sent.
 - [ ] **T21**. Checklists: contributions, assignment, per-user and shared progress, auto-ticks from outbox events,
       reset. Files: `packages/plugins/admin-console/src/lib/checklists/admin-checklists.service.ts`,
       `checklists/admin-checklists.controller.ts`, `checklists/checklist-autotick.consumer.ts`,
@@ -143,12 +191,17 @@
 - [ ] **T25**. Session-start endpoint aggregating features, display settings, preferences, layers, counts and
       announcements. Files: `packages/plugins/admin-console/src/lib/session-start/session-start.service.ts`,
       `session-start/session-start.controller.ts`. Test: performance spec under 250 ms on seeded data.
-- [ ] **T26** (parallel). Settings hub registry, deployment switches route for the existing features page, installation
+- [x] **T26** (parallel). Settings hub registry, deployment switches route for
+  the existing features page, installation
       settings with sources (secrets masked). Files:
       `packages/plugins/admin-console/src/lib/settings-hub/settings-hub.registry.ts`,
       `settings-hub/settings-hub.controller.ts`, `installation/deployment-switches.controller.ts`,
       `installation/installation-settings.service.ts`, `installation/installation-settings.controller.ts`. Test: no
       secret value in any response.
+  T26 done in PR #12303. The deployment switches route is operator-only
+  (TENANT_SETTING plus the operator guard), installation settings use
+  GLOBAL_SETTING plus the operator guard; switch values read ON, OFF, UNSET or
+  UNRECOGNIZED, never raw. Core code-path switches (FR-41) need their own task.
 - [ ] **T27**. Translations: tenant languages, overrides with placeholder and markup checks, override map with ETag,
       export and import with preview, proposals. Files:
       `packages/plugins/admin-console/src/lib/translations/admin-languages.controller.ts`,
@@ -304,8 +357,15 @@
 
 ## Phase 4 — MCP, SDKs, integrations, docs
 
-- [ ] **T48**. MCP tools `packages/mcp-server/src/lib/tools/admin-console.ts` (plan §7) with `preview` defaults,
+- [x] **T48**. MCP tools `packages/mcp-server/src/lib/tools/admin-console.ts`
+  (plan §7) with `preview` defaults,
       registered in `register-all-tools.ts`. Test: input-schema spec; preview tools write nothing.
+  T48 done in PR #12305 over the routes merged so far (16 tools: jobs, dead
+  letters, workers, queues, plugins, settings hub, deployment switches,
+  installation settings). Writes need admin-console:write explicitly. Plan §7
+  needs rows for these tools; the console routes take no Idempotency-Key. Left
+  for later with their routes: errors, health, backups, restore, explain (T53),
+  onboarding, translations, configuration snapshots.
 - [ ] **T49**. OpenAPI document regenerated; SDK regeneration noted for release; webhook event catalogue entries. Files: `packages/core/src/lib/bootstrap/swagger.ts`. Test: OpenAPI diff is additive; the webhook catalogue lists the new events.
 - [ ] **T50**. User docs (docs site: operator guide, tenant administrator guide) and `docs/specs/README.md` index row. Test: docs build.
 
@@ -339,6 +399,18 @@
       `translations/admin-translations.controller.ts` (`/suggest`). Test: suggestions stay proposals; hidden without a
       provider.
 - [ ] **T57**. Trial period on a tenant with the flag on; spec status `Implemented`. Test: every acceptance criterion of `spec.md` §7 demonstrated on the trial tenant.
+- [x] **T63**. Core code-path switches in the deployment switches route (FR-41,
+  beside the plugin switches of T26):
+      task trash, user API tokens, the reminders, embed tokens, task views, notification fan-out and
+      `API_CALL_LOG_ENABLED`, each with its variable, how it is set (never the raw value) and whether this process
+      applies it, read through the same parse the core code uses. Files:
+      `packages/plugins/admin-console/src/lib/installation/deployment-switches.ts`,
+      `installation/deployment-switches.service.ts`. Test: `installation/deployment-switches.service.spec.ts`: each
+      core switch reads on exactly when its code path is on.
+  T63 done in PR #12306: nine core switches, each read by the core function its
+  code path asks (exported from core where it was not). The token and call log
+  readers accept more than true and false, so they never read as not understood;
+  with a queue the reminders also need the worker's own switch.
 
 ## Requirement Coverage
 
@@ -377,7 +449,7 @@ Every functional requirement of `spec.md` §3 and the tasks that implement it; e
 | FR-36–FR-38 | §3.5 Navigation, home and counts | T24 |
 | FR-39 | §3.5 Navigation, home and counts | T25 |
 | FR-40 | §3.6 Settings hub and installation configuration | T26, T44 |
-| FR-41 | §3.6 Settings hub and installation configuration | T26, T44 |
+| FR-41 | §3.6 Settings hub and installation configuration | T26, T44, T63 |
 | FR-42 | §3.6 Settings hub and installation configuration | T7, T26 |
 | FR-43 | §3.6 Settings hub and installation configuration | T26 |
 | FR-44 | §3.6 Settings hub and installation configuration | T41, T46 |

@@ -236,7 +236,10 @@
 			"TEAM_DASHBOARD": "Je hebt geen teams.",
 			"PLUGIN": "Je hebt geen enkele plugin geïnstalleerd.",
 			"PLUGIN_MARKETPLACE": "Deze plugin is niet beschikbaar op de marktplaats",
-			"LOADING": "Laden..."
+			"LOADING": "Laden...",
+			"GOAL_TEMPLATE": "U hebt geen doelsjablonen gemaakt.",
+			"KPI_TEMPLATE": "U hebt geen KPI-sjablonen gemaakt.",
+			"ARCHIVED": "Er zijn geen gearchiveerde items."
 		},
 		"QUEUE": "Wachtrij",
 		"ATTEMPTS": "Pogingen",
@@ -1326,6 +1329,59 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "Details daglimiet",
+				"TITLE_WEEK": "Details weeklimiet",
+				"VIEW": "Details bekijken",
+				"NO_LIMIT": "Geen limiet ingesteld",
+				"OVER_LIMIT": "Boven de limiet",
+				"USED": "Gebruikte limiet",
+				"BY_DAY": "Per dag",
+				"DAYS_WORKED": "Gewerkte dagen: {{ count }} van {{ total }}",
+				"BY_PROJECT": "Per project",
+				"TOP_TASKS": "Belangrijkste taken",
+				"NO_TIME": "Geen tijd geregistreerd in deze periode.",
+				"UNAVAILABLE": "De uitsplitsing kon niet worden geladen.",
+				"FIGURES_UNAVAILABLE": "De totalen konden na de wijziging niet opnieuw worden gelezen.",
+				"AVG_ACTIVITY": "Gemiddelde activiteit",
+				"ENTRIES": "Tijdregistraties",
+				"BILLABLE": "Factureerbaar",
+				"DAILY_AVERAGE": "Daggemiddelde",
+				"WORKED_BETWEEN": "Gewerkt tussen",
+				"TIME_SPLIT": "Tijd per type",
+				"TRACKED": "Bijgehouden",
+				"MANUAL": "Handmatig",
+				"IDLE": "Inactief",
+				"RESUMED": "Hervat",
+				"BY_CLIENT": "Per klant",
+				"ENTRY_COUNT": "Registraties: {{ count }}",
+				"RUNNING": "Loopt",
+				"MORE_ENTRIES": "Overige registraties: {{ count }}",
+				"PREVIOUS_DAY": "Vorige dag",
+				"NEXT_DAY": "Volgende dag",
+				"PREVIOUS_WEEK": "Vorige week",
+				"NEXT_WEEK": "Volgende week",
+				"PREVIOUS_EMPLOYEE": "Vorige medewerker",
+				"NEXT_EMPLOYEE": "Volgende medewerker",
+				"TIMELINE": "Tijdlijn",
+				"BREAKS_NOTE": "Pauzes: {{ duration }}, niet meegeteld",
+				"BREAK": "Pauze",
+				"OVER_LIMIT_NOTE": "{{ over }} boven de limiet ({{ percent }}% van de limiet)",
+				"VS_PREVIOUS_DAY": "{{ delta }} t.o.v. de dag ervoor",
+				"VS_PREVIOUS_WEEK": "{{ delta }} t.o.v. de week ervoor",
+				"SAME_AS_PREVIOUS_DAY": "Gelijk aan de dag ervoor",
+				"SAME_AS_PREVIOUS_WEEK": "Gelijk aan de week ervoor",
+				"LOW_ACTIVITY": "Lage activiteit",
+				"OPEN_TIMESHEET": "Urenstaat openen",
+				"VIEW_SCREENSHOTS": "Schermafbeeldingen bekijken",
+				"DOWNLOAD_PDF": "PDF downloaden",
+				"OPEN_ENTRY": "Registratie openen",
+				"TYPE": "Type",
+				"TASK": "Taak",
+				"PRINTED_ON": "Afgedrukt op {{ date }}"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Project {{ name }} openen",
@@ -2534,6 +2590,7 @@
 		"GOAL_SETTINGS": "Doelinstellingen",
 		"NO_DESCRIPTION": "Geen beschrijving.",
 		"PROGRESS": "Voortgang",
+		"CURRENT_TARGET": "Huidig / doel",
 		"EXPECTED": "Verwacht",
 		"UPDATES": "Updates",
 		"UPDATE": "Bijwerken",
@@ -2565,6 +2622,8 @@
 		"GOAL_TEMPLATES": "Doelsjablonen",
 		"CREATE_NEW_MENU": "Maak nieuw",
 		"CREATE_FROM_PRESET": "Maken vanuit voorinstelling",
+		"SEARCH_PLACEHOLDER": "Doelen en kernresultaten zoeken",
+		"NO_MATCHING_OBJECTIVES": "Geen doelen komen overeen met je zoekopdracht.",
 		"SELECT_A_PRESET": "Selecteer een voorinstelling",
 		"ADDITIONAL_DETAILS": "Aanvullende gegevens",
 		"OWNERSHIP": {
@@ -2586,12 +2645,33 @@
 			"ADD_KPI_TO_KEY_RESULT": "KPI toevoegen aan Key Result Type?",
 			"ADD_TASK_TO_KEY_RESULT": "Taak toevoegen aan Key Result Type?",
 			"GENERAL": "Algemeen",
-			"KPI": "KPI stands for Key Performance Indicator.",
+			"KPI": "KPI",
 			"DELETE_TIME_FRAME_TITLE": "Verwijder tijdskader",
 			"DELETE_TIME_FRAME_CONFIRMATION": "Weet je zeker dat je Tijdskader wilt verwijderen?",
 			"DELETE_KPI_TITLE": "KPI verwijderen",
 			"DELETE_KPI_CONFIRMATION": "Weet u zeker dat u de KPI wilt verwijderen?",
-			"ANNUAL": "Jaarlijks"
+			"ANNUAL": "Jaarlijks",
+			"TEMPLATE": "Doelsjabloon",
+			"KPI_TEMPLATE": "KPI-sjabloon",
+			"KPI_TEMPLATES": "KPI-sjablonen",
+			"ADD_TEMPLATE": "Doelsjabloon toevoegen",
+			"EDIT_TEMPLATE": "Doelsjabloon bewerken",
+			"ADD_KPI_TEMPLATE": "KPI-sjabloon toevoegen",
+			"EDIT_KPI_TEMPLATE": "KPI-sjabloon bewerken",
+			"DELETE_TEMPLATE_TITLE": "Doelsjabloon verwijderen",
+			"DELETE_TEMPLATE_CONFIRMATION": "Weet u zeker dat u dit doelsjabloon en de bijbehorende kernresultaten wilt verwijderen? Dit kan niet ongedaan worden gemaakt.",
+			"DELETE_KPI_TEMPLATE_TITLE": "KPI-sjabloon verwijderen",
+			"DELETE_KPI_TEMPLATE_CONFIRMATION": "Weet u zeker dat u dit KPI-sjabloon wilt verwijderen? Dit kan niet ongedaan worden gemaakt.",
+			"ARCHIVE_KPI_TITLE": "KPI archiveren",
+			"ARCHIVE_TEMPLATE_TITLE": "Doelsjabloon archiveren",
+			"ARCHIVE_KPI_TEMPLATE_TITLE": "KPI-sjabloon archiveren",
+			"ARCHIVE_CONFIRMATION": "Weet u zeker dat u '{{ name }}' wilt archiveren? U kunt dit herstellen vanuit de lijst met gearchiveerde items.",
+			"NO_KPI_TEMPLATE_HINT": "Voeg eerst een KPI-sjabloon toe op het tabblad KPI-sjablonen.",
+			"ARCHIVED": "Gearchiveerd",
+			"GUIDE": {
+				"TITLE": "Doelstellingen en belangrijkste resultaten",
+				"DESCRIPTION": "Meet elke doelstelling met belangrijkste resultaten en volg de voortgang op de doelenpagina."
+			}
 		},
 		"MESSAGE": {
 			"NO_KEY_RESULT": "Geen sleutelresultaten om weer te geven.",
@@ -2665,6 +2745,44 @@
 			"KPI_DESCRIPTION": "Schrijf een korte beschrijving om wat context te geven aan je KPI.",
 			"KPI_METRIC": "Meetbare KPI-eenheid",
 			"KPI_LEAD": "Persoon die verantwoordelijk is voor het bijwerken van de waarden van deze KPI"
+		},
+		"TEMPLATE_CATEGORIES": {
+			"PRODUCT_MANAGEMENT": "Productmanagement",
+			"SALES": "Verkoop",
+			"HR": "HR",
+			"MARKETING": "Marketing"
+		},
+		"TEMPLATE_VIEW": {
+			"USE_TEMPLATE": "Sjabloon gebruiken",
+			"WITH_TARGET": "Met een doelwaarde",
+			"RELATED": "Meer sjablonen in deze categorie",
+			"CREATES": "Wat het aanmaakt",
+			"CREATES_HINT": "U kiest de eigenaar en de deadline wanneer u het sjabloon gebruikt.",
+			"BY_TYPE": "Belangrijkste resultaten per type"
+		},
+		"TIME_FRAME_VIEW": {
+			"TIME_ELAPSED": "Verstreken tijd",
+			"AHEAD": "{{ count }}% voor op het verwachte tempo",
+			"BEHIND": "{{ count }}% achter op het verwachte tempo",
+			"ON_PACE": "Op het verwachte tempo",
+			"COMPLETED": "Voltooid",
+			"IN_PROGRESS": "In uitvoering",
+			"NOT_STARTED": "Niet gestart",
+			"OBJECTIVES_BY_PROGRESS": "Doelstellingen naar voortgang",
+			"KEY_RESULTS_BY_STATUS": "Belangrijkste resultaten naar status",
+			"VIEW_OBJECTIVES": "Doelstellingen bekijken",
+			"NO_OBJECTIVES": "Er zijn nog geen doelstellingen voor deze periode.",
+			"LOAD_FAILED": "De doelstellingen konden niet worden geladen.",
+			"OTHERS": "Andere perioden"
+		},
+		"KPI_VIEW": {
+			"TARGET_MET": "Doel bereikt",
+			"AWAY": "{{ value }} verwijderd van het doel",
+			"MEASURES": "Belangrijkste resultaten gemeten met deze KPI",
+			"MEASURES_NONE": "Er wordt nog geen belangrijkste resultaat met deze KPI gemeten.",
+			"LOAD_FAILED": "De belangrijkste resultaten konden niet worden geladen.",
+			"OTHERS": "Andere KPI's",
+			"OTHER_TEMPLATES": "Andere KPI-sjablonen"
 		}
 	},
 	"KEY_RESULT_PAGE": {
@@ -3156,6 +3274,14 @@
 			"TEAMS_PAGE": {
 				"MANAGERS": "Managers",
 				"MEMBERS": "Leden",
+				"FORM": {
+					"DEFAULT_PROJECT": "Standaardproject",
+					"DEFAULT_PROJECT_HINT": "Geregistreerde tijd gaat naar dit project wanneer uw organisatie een project vereist en de taak er geen heeft.",
+					"PUBLIC_HINT": "Iedereen met de link kan de openbare pagina van het team openen.",
+					"PRIVATE_HINT": "Het team heeft geen openbare pagina.",
+					"COLOR_INVALID": "Voer een kleur in zoals #3E63DD",
+					"EMOJI_CHOOSE": "Kies een emoji"
+				},
 				"VIEW": {
 					"TABS": {
 						"DETAILS": "Details"
@@ -3581,6 +3707,9 @@
 				"OPERATIONS_CANCEL": "Achtergrondbewerkingen annuleren; annuleren kan werk dat al is gedaan ongedaan maken.",
 				"EVENT_OUTBOX_RETRY": "Platformgebeurtenissen waarvan de bezorging is mislukt opnieuw proberen.",
 				"IDEMPOTENCY_KEYS_DELETE": "Idempotentiesleutels verwijderen, zodat een verzoek opnieuw kan worden uitgevoerd.",
+				"OFFLINE_OPERATIONS_SYNC": "Het werk dat offline op een apparaat is vastgelegd verzenden, zodat het wordt toegepast in de volgorde waarin het is vastgelegd.",
+				"OFFLINE_EXCEPTIONS_VIEW": "De offline acties bekijken die niet meer konden worden toegepast, met de keuzes die voor elk overblijven.",
+				"OFFLINE_EXCEPTIONS_RESOLVE": "Een van de overgebleven keuzes kiezen voor een offline actie die niet meer kon worden toegepast.",
 				"UNITS_EDIT": "Meeteenheden en hun categorieën aanmaken, bewerken en verwijderen.",
 				"PAYMENT_TERMS_EDIT": "Betalingsvoorwaarden aanmaken, bewerken en verwijderen.",
 				"PRODUCTS_BULK_IMPORT": "Veel catalogusproducten tegelijk vanuit een bestand aanmaken of bijwerken.",
@@ -3843,6 +3972,9 @@
 			"EVENT_OUTBOX_RETRY": "Berichten in de uitgaande gebeurteniswachtrij opnieuw proberen",
 			"IDEMPOTENCY_KEYS_VIEW": "Idempotentiesleutels bekijken",
 			"IDEMPOTENCY_KEYS_DELETE": "Idempotentiesleutels verwijderen",
+			"OFFLINE_OPERATIONS_SYNC": "Offline werk synchroniseren",
+			"OFFLINE_EXCEPTIONS_VIEW": "Offline uitzonderingen bekijken",
+			"OFFLINE_EXCEPTIONS_RESOLVE": "Offline uitzonderingen oplossen",
 			"WEBHOOKS_VIEW": "Webhooks bekijken",
 			"WEBHOOKS_CREATE": "Webhooks aanmaken",
 			"WEBHOOKS_EDIT": "Webhooks bewerken",
@@ -4182,7 +4314,11 @@
 			"STATUS": "Status",
 			"JOB_POST_CONTENT": "Vacature Inhoud",
 			"PROPOSAL_CONTENT": "Voorstelinhoud",
-			"VIEW_JOB_POST": "Bekijk vacature"
+			"VIEW_JOB_POST": "Bekijk vacature",
+			"PROJECT_PROPOSAL": "Projectvoorstel",
+			"ACCEPTED_BY": "Geaccepteerd door",
+			"PREPARED_FOR": "Opgesteld voor",
+			"PREPARED_BY": "Opgesteld door"
 		},
 		"EDIT_PROPOSAL": {
 			"EDIT_PROPOSAL": "Bewerk voorstel",
@@ -5274,7 +5410,12 @@
 			"REC": "Schermafbeeldingen en schermopnames",
 			"TRADUORA": "Vertaalbeheer voor teams",
 			"DEMAND": "Handel en on-demand marktplaatsen",
-			"TECH": "Engineers en beheerde agents te huur"
+			"TECH": "Engineers en beheerde agents te huur",
+			"ONE": "Het open platform onder de Ever-apps",
+			"NOW": "De open markt voor tijd",
+			"OPS": "Controlecentrum voor AI-agents en teams",
+			"PAY": "Betalingen die per seconde stromen",
+			"FIRE": "Lokale AI, afgestemd op uw machine"
 		},
 		"PLACEMENT_TITLE": "App-starter",
 		"PLACEMENT_DESCRIPTION": "Waar de snelkoppeling naar de andere Ever-apps staat. Geldt alleen voor deze browser.",
@@ -5439,7 +5580,17 @@
 			"END_DATE": "Einddatum",
 			"SELECT_END_DATE": "Einddatum",
 			"DESCRIPTION": "Beschrijving",
-			"IS_FAVORITE": "Favoriet"
+			"MANAGER": "Manager",
+			"ORGANIZATION_SPRINTS": "Organisatiesprints",
+			"SELECT_SPRINTS": "Sprints",
+			"IS_FAVORITE": "Favoriet",
+			"ADD_MODULE": "Module toevoegen",
+			"EDIT_MODULE": "Module bewerken",
+			"MEMBERS": "Leden",
+			"TASKS": "Taken",
+			"DURATION": "Duur",
+			"DURATION_DAY": "1 dag",
+			"DURATION_DAYS": "{{ count }} dagen"
 		}
 	},
 	"SETTINGS_FEATURES": {
@@ -5484,13 +5635,20 @@
 		"INVENTORY_LEDGER_AND_RESERVATIONS": "Voorraadgrootboek en reserveringen",
 		"GRAPHQL": "GraphQL",
 		"WAREHOUSE_MANAGEMENT": "Magazijnbeheer",
+		"STOCK_VALUATION": "Voorraadwaardering",
 		"FULFILLMENT": "Orderafhandeling",
 		"RETURNS_CLAIMS_AND_EXCHANGES": "Retouren, claims en omruilingen",
 		"SUBSCRIPTIONS_AND_RECURRING_BILLING": "Abonnementen en terugkerende facturering",
 		"PURCHASING": "Inkoop",
+		"ADMINISTRATION_CONSOLE": "Beheerconsole",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Gebruiksrechten, activeringen en licentiesleutels",
+		"REPORT_BUILDER": "Rapportbouwer",
 		"MARKETPLACE": "Marktplaats",
+		"INTEGRATION_HUB": "Integratiehub",
 		"GLOBAL_SEARCH": "Globaal zoeken",
+		"BUSINESS_DOCUMENTS": "Zakelijke documenten",
+		"ORGANIZATION_STRUCTURE": "Organisatiestructuur",
+		"ADVANCED_ACCESS_CONTROL": "Geavanceerd toegangsbeheer",
 		"MULTI-CURRENCY_PRICING": "Prijzen in meerdere valuta's",
 		"MULTI-REGION_PRICING": "Prijzen in meerdere regio's",
 		"MULTI-LOCATION_ALLOCATION": "Toewijzing over meerdere locaties",
@@ -5508,6 +5666,11 @@
 		"SUBSCRIPTION_BILLING_RUN": "Factureringsrun voor abonnementen",
 		"MARKETPLACE_PAYOUTS": "Uitbetalingen van de marktplaats",
 		"SCHEDULED_SELLER_PAYOUTS": "Geplande uitbetalingen aan verkopers",
+		"ITEM_MASTER": "Artikelstam",
+		"PRICING_RULES": "Prijsregels",
+		"RECORD_ACCESS_RULES": "Toegangsregels voor records",
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Aanmelden via directory en provisioning",
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Verzoeken over persoonsgegevens en bewaring",
 		"DOCUMENTS": "Documenten"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -5634,6 +5797,9 @@
 		"WAREHOUSE_MANAGEMENT": {
 			"ZONES_BINS_PICK_WAVES_PICK_LISTS_PACKING_AND_CARRIER_MANIFESTS.": "Zones, locaties, pickgolven, picklijsten, verpakking en vervoerdersmanifesten."
 		},
+		"STOCK_VALUATION": {
+			"VALUATION_LAYERS_COSTING_METHODS_LANDED_COST_STOCK_CLOSING_AND_INTEGRITY_CHECKS.": "Waarderingslagen, kostprijsmethoden, bijkomende inkoopkosten, voorraadafsluiting en integriteitscontroles."
+		},
 		"FULFILLMENT": {
 			"SHIPPING_PROFILES_AND_OPTIONS_FULFILLMENTS_LABELS_AND_THE_PACKING_AND_MANIFEST_FLOW.": "Verzendprofielen en -opties, orderafhandelingen, labels en de verpak- en manifeststroom."
 		},
@@ -5646,14 +5812,32 @@
 		"PURCHASING": {
 			"PURCHASE_ORDERS_VENDOR_TERMS_AND_GOODS_RECEIPTS.": "Inkooporders, leveranciersvoorwaarden en goederenontvangsten."
 		},
+		"ADMINISTRATION_CONSOLE": {
+			"SETUP_ONBOARDING_TRANSLATIONS_AND_BACKUPS_FOR_TENANTS_AND_JOBS_ERRORS_AND_HEALTH_FOR_THE_OPERATOR.": "Inrichting, onboarding, vertalingen en back-ups voor huurders, en taken, fouten en systeemstatus voor de beheerder."
+		},
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {
 			"ENTITLEMENTS_THEIR_ACTIVATIONS_AND_THE_KEYS_ISSUED_AGAINST_THEM.": "Gebruiksrechten, hun activeringen en de sleutels die ervoor zijn uitgegeven."
+		},
+		"REPORT_BUILDER": {
+			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Rapportdefinities over elke dataset, rapportkaarten op dashboards, planningen en exports."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Verkopers, aanbiedingen, commissies, uitbetalingen en afrekeningen."
 		},
+		"INTEGRATION_HUB": {
+			"WEBHOOK_SCREENS_EVENT_AND_API_CATALOGUES_INBOUND_ENDPOINTS_CONNECTED_ACCOUNTS_AND_THE_CALL_LOG.": "Webhookschermen, gebeurtenis- en API-catalogi, inkomende eindpunten, gekoppelde accounts en het aanroeplogboek."
+		},
 		"GLOBAL_SEARCH": {
 			"THE_SEARCH_SUGGEST_AND_FACET_ENDPOINTS_AND_THE_INDEX_DEFINITIONS_THEY_READ.": "De zoek-, suggestie- en facet-endpoints en de indexdefinities die ze lezen."
+		},
+		"BUSINESS_DOCUMENTS": {
+			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Nummerreeksen, documentstroom, wijzigingssets, herhaling en bulkuitvoeringen voor zakelijke documenten."
+		},
+		"ORGANIZATION_STRUCTURE": {
+			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Bedrijfsprofielen, groepsstructuren, overgenomen standaardwaarden en records die tussen organisaties worden gedeeld."
+		},
+		"ADVANCED_ACCESS_CONTROL": {
+			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Rolbundels, toegangsprofielen, veldregels, delen, gebruikerstypen, aanmeld- en sleutelbeleid en het auditlogboek."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Meer dan één valuta per kanaal: gebruik van wisselkoersen, valuta-overschrijvingen en valutaomrekening."
@@ -5705,6 +5889,21 @@
 		},
 		"SCHEDULED_SELLER_PAYOUTS": {
 			"AUTOMATIC_PAYOUT_RUNS_ON_A_SELLER_PAYOUT_SCHEDULE.": "Automatische uitbetalingsruns volgens een uitbetalingsschema voor verkopers."
+		},
+		"ITEM_MASTER": {
+			"ITEM_KINDS_BRANDS_INHERITED_DEFAULTS_BARCODES_ATTRIBUTES_AND_BUNDLES.": "Artikelsoorten, merken, overgenomen standaardwaarden, barcodes, kenmerken en bundels."
+		},
+		"PRICING_RULES": {
+			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Prijsregels, ketens van prijslijsten, prijscontroles en de offerte van een winkelmand op verkoop- en inkoopdocumenten."
+		},
+		"RECORD_ACCESS_RULES": {
+			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Regels over welke records van een type elke doelgroep leest en wijzigt, en gebruikersbeperkingen."
+		},
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": {
+			"IDENTITY_PROVIDERS_OF_THE_TENANT_DIRECTORY_SYNC_AND_THE_PROVISIONING_OF_USERS_FROM_THEM.": "Identiteitsproviders van de tenant, directorysynchronisatie en het aanmaken van gebruikers daaruit."
+		},
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": {
+			"DATA_COPY_AND_ERASURE_REQUESTS_RETENTION_POLICIES_LEGAL_HOLDS_AND_DATA_RESIDENCY.": "Verzoeken om een kopie en wissing van gegevens, bewaarbeleid, juridische bewaring en gegevenslocatie."
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Centrale plek voor bedrijfsdocumenten: uploads, wikipagina's, beoordeling en AI-kennis"
@@ -6106,7 +6305,16 @@
 			"MODULE_CREATED": "Module succesvol aangemaakt!",
 			"MODULE_UPDATED": "Module succesvol bijgewerkt!",
 			"MODULE_SAVE_ERROR": "Het opslaan van de module is mislukt. Probeer het opnieuw.",
-			"PASSWORD_REQUIRED": "Wachtwoord is vereist."
+			"PASSWORD_REQUIRED": "Wachtwoord is vereist.",
+			"GOAL_TEMPLATE_CREATED": "Doelsjabloon '{{ name }}' is toegevoegd",
+			"GOAL_TEMPLATE_UPDATED": "Doelsjabloon '{{ name }}' is gewijzigd",
+			"GOAL_TEMPLATE_DELETED": "Doelsjabloon '{{ name }}' is verwijderd",
+			"KPI_TEMPLATE_CREATED": "KPI-sjabloon '{{ name }}' is toegevoegd",
+			"KPI_TEMPLATE_UPDATED": "KPI-sjabloon '{{ name }}' is gewijzigd",
+			"KPI_TEMPLATE_DELETED": "KPI-sjabloon '{{ name }}' is verwijderd",
+			"GOAL_SETTING_ARCHIVED": "'{{ name }}' is gearchiveerd",
+			"GOAL_SETTING_RESTORED": "'{{ name }}' is hersteld",
+			"GOAL_SETTING_IN_USE": "'{{ name }}' wordt gemeten door kernresultaten van: {{ users }}. Wijzig eerst die kernresultaten."
 		}
 	},
 	"ACCEPT_INVITE": {
@@ -6854,7 +7062,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Browser-extensie",
 			"TEAMS": "Teams",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (oude versie)",
 			"EMBED": "Ingesloten timer"
 		},
 		"LAST_WORKED": "Laatst gewerkt:",
@@ -7047,6 +7255,7 @@
 			"organization-team-join-request": "Verzoek tot toetreding tot het organisatieteam",
 			"payment-receipt": "Betalingsbewijs",
 			"invoice-reminder": "Factuurherinnering",
+			"order-confirmation": "Orderbevestiging",
 			"reject-candidate": "Kandidaat Afwijzen"
 		},
 		"HTML_EDITOR": "HTML-editor",
@@ -8158,10 +8367,22 @@
 		"MODULE_TASKS": "{{ count }} taken"
 	},
 	"PROJECT_VIEW": {
+		"FULL_SCREEN": "Volledig scherm",
+		"EXIT_FULL_SCREEN": "Volledig scherm sluiten",
+		"MAKE_PUBLIC": "Openbaar maken",
+		"MAKE_PRIVATE": "Privé maken",
+		"MAKE_PUBLIC_CONFIRM": "Weet u zeker dat u dit project openbaar wilt maken?",
+		"MAKE_PUBLIC_HINT": "Iedereen in de organisatie kan een openbaar project zien, niet alleen de leden.",
+		"DELETE": {
+			"TITLE": "Project verwijderen",
+			"WARNING": "Het project wordt definitief verwijderd, met zijn taken, sprints, modules en uitgaven. De geregistreerde tijd blijft bewaard, zonder project.",
+			"ACKNOWLEDGE": "Ik begrijp dat dit niet ongedaan kan worden gemaakt"
+		},
 		"TABS": {
 			"OVERVIEW": "Overzicht",
 			"BOARD": "Bord",
 			"ACTIVITY": "Activiteit",
+			"GOALS": "Doelen",
 			"COMMENTS": "Opmerkingen",
 			"DOCUMENTS": "Documenten"
 		},
@@ -8179,8 +8400,40 @@
 			"CLEAR": "Filters wissen",
 			"RESULTS": "{{ shown }} van {{ total }} taken"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Weergave",
+			"BOARD": "Bord",
+			"LIST": "Lijst"
+		},
+		"BOARD_LIST": {
+			"TASK": "Taak",
+			"ASSIGNEES": "Toegewezen aan",
+			"PRIORITY": "Prioriteit",
+			"STATUS": "Status",
+			"DUE": "Vervaldatum",
+			"TIME_WORKED": "Gewerkte tijd",
+			"CREATED": "Aangemaakt",
+			"UPDATED": "Bijgewerkt",
+			"ACTIONS": "Acties",
+			"SELECT_ALL": "Alles selecteren",
+			"SELECT_TASK": "{{ title }} selecteren",
+			"SELECTION": "Geselecteerde taken",
+			"SELECTED": "geselecteerd",
+			"SELECTED_ONE": "geselecteerd",
+			"CLEAR_SELECTION": "Selectie wissen",
+			"DELETE_COUNT": "{{ count }} taken",
+			"DELETE_COUNT_ONE": "deze taak"
+		},
 		"ACTIVITY": "Activiteit",
 		"ACTIVITY_CAPTION": "Recente wijzigingen aan het project en zijn taken",
+		"GOALS_CAPTION": "Doelen met een kernresultaat in dit project",
+		"NO_GOALS": "Er zijn nog geen doelen aan dit project gekoppeld",
+		"OPEN_GOALS": "Doelen openen",
+		"GOALS_LOAD_ERROR": "De doelen konden niet worden geladen.",
+		"GOAL_ROLLBACK_FAILED": "Het kernresultaat kon niet worden opgeslagen en het doel ‘{{ name }}’ kon niet worden verwijderd. Open de doelen om het af te maken of te verwijderen.",
+		"GOAL_PROGRESS_NOT_SAVED": "Het kernresultaat is opgeslagen, maar de voortgang van ‘{{ name }}’ kon niet worden bijgewerkt. Gebruik de waarschuwing in de rij om het opnieuw te proberen.",
+		"GOAL_PROGRESS_RETRY_FAILED": "De voortgang van ‘{{ name }}’ kon nog steeds niet worden bijgewerkt.",
+		"GOAL_PROGRESS_PENDING": "Voortgang niet bijgewerkt. Opnieuw proberen",
 		"NO_ACTIVITY": "Nog geen activiteit",
 		"ACTIVITY_PARTIAL": "Een deel van de activiteit kon niet worden geladen, dus deze lijst is mogelijk onvolledig.",
 		"ACTIVITY_CREATED": "{{ actor }} heeft aangemaakt",

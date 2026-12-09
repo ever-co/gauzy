@@ -203,11 +203,14 @@ describe('working days of a time-off request', () => {
 				{ date: '2001-12-25', isRecurring: true },
 				{ date: '2001-01-01', isRecurring: true }
 			];
-			const startedAt = Date.now();
+			// CPU time, not wall time: on a loaded CI node the wall clock also counts the time this process waits
+			// for a CPU (release #13's stage run measured 2570 ms), while walking 365,000 days costs CPU either way.
+			const cpuBefore = process.cpuUsage();
 
 			const years = workingDaysByYear('2026-01-01', '3025-12-31', { timeZone: 'UTC', holidays });
 
-			expect(Date.now() - startedAt).toBeLessThan(1000);
+			const { user, system } = process.cpuUsage(cpuBefore);
+			expect((user + system) / 1000).toBeLessThan(1000);
 			expect(years).toHaveLength(1000);
 			expect(years[0]).toEqual({ year: 2026, days: 261 - 2 });
 			expect(years.every(({ days }) => days >= 258 && days <= 262)).toBe(true);

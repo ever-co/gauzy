@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_PREFIX } from '@gauzy/ui-core/common';
+import type { LicenceSummary } from '../licence/licence.logic';
 
 const BASE = `${API_PREFIX}/ever-connect`;
 
@@ -173,6 +174,15 @@ export class EverConnectUiService {
 	/** The menu probe: 404 where the module is not loaded or for anyone but the operator. */
 	probe(): Observable<EverConnectProbe> {
 		return this.http.get<EverConnectProbe>(`${BASE}/probe`);
+	}
+
+	/**
+	 * The licence summary of a self-hosted installation: its members, what its licence covers and what to
+	 * suggest. For owners and administrators (403 for other roles; 404 from an API that does not have it, or
+	 * to a tenant that does not run the installation). It is served whether or not the connection is switched on.
+	 */
+	licenceSummary(): Observable<LicenceSummary> {
+		return this.http.get<LicenceSummary>(`${BASE}/licence-summary`);
 	}
 
 	status(organizationId?: string | null): Observable<EverConnectStatus> {

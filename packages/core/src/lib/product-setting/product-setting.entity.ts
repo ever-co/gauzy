@@ -1,4 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsOptional } from 'class-validator';
 import { JoinColumn } from 'typeorm';
 import { IProductVariantSetting } from '@gauzy/contracts';
 import {
@@ -42,6 +43,85 @@ export class ProductVariantSetting extends TenantOrganizationBaseEntity implemen
 	@ApiPropertyOptional({ type: () => Boolean })
 	@MultiORMColumn({ default: false })
 	trackInventory: boolean;
+
+	/*
+	|--------------------------------------------------------------------------
+	| Item kinds, false on every variant that predates them
+	|--------------------------------------------------------------------------
+	*/
+
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isService?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isFixedAsset?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isCustomerProvided?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isSubcontracted?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	usedInManufacturing?: boolean;
+
+	/**
+	 * Delivered to the customer by the supplier.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isDropShip?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	allowsAlternatives?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isCommissionEligible?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isBundle?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isKit?: boolean;
+
+	/**
+	 * Set once the variant form wrote this variant's price on the default selling list: from then on that list
+	 * price, not the variant's price row, is the one the form edits while pricing is on.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	priceOnList?: boolean;
 
 	/*
 	|--------------------------------------------------------------------------

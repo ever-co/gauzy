@@ -155,10 +155,16 @@ export class InboxNotificationSweepService {
 			cursor = { at: notification.createdAt as Date, id };
 		}
 
-		await checkpoints.update(
-			{ id: INBOX_NOTIFICATION_SWEEP_CHECKPOINT },
-			{ ...(cursor ? { cursorAt: cursor.at, cursorId: cursor.id } : {}), heldId, heldAttempts, updatedAt: now }
-		);
+		// Without listeners: the checkpoint is a system row with no audit columns, and the core audit subscriber's
+		// before-update hook would add `updatedByUserId` to the SET list (EntityPropertyNotFoundError on every sweep
+		// that has work to file).
+		await checkpoints
+			.createQueryBuilder()
+			.update(InboxSweepCheckpoint)
+			.set({ ...(cursor ? { cursorAt: cursor.at, cursorId: cursor.id } : {}), heldId, heldAttempts, updatedAt: now })
+			.where({ id: INBOX_NOTIFICATION_SWEEP_CHECKPOINT })
+			.callListeners(false)
+			.execute();
 		if (report.filed || report.folded || report.skipped || report.held) {
 			this.logger.log(
 				`Inbox notification sweep: read ${report.read}, filed ${report.filed}, folded ${report.folded}, ${report.present} already in the Inbox, ${report.unaddressed} with no user, ${report.skipped} given up${report.held ? '; held at a notification to try again' : ''}`

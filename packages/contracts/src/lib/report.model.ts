@@ -11,12 +11,16 @@ export interface IReport extends IBaseEntityModel {
 	imageUrl?: string;
 	description?: string;
 	showInMenu?: boolean;
+	/** The feature code the report belongs to; listed only while that feature is on. None for the platform's own reports. */
+	featureKey?: string | null;
 	reportOrganizations?: IReportOrganization[];
 }
 
 export interface IReportCategory extends IBaseEntityModel {
 	name?: string;
 	iconClass?: string;
+	/** The feature code the category belongs to; listed only while that feature is on. None for the platform's own. */
+	featureKey?: string | null;
 	reports?: IReport[];
 }
 

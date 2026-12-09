@@ -129,6 +129,7 @@ jest.mock('@gauzy/config', () => ({
 }));
 
 import { NotFoundException } from '@nestjs/common';
+import { FindOperator } from 'typeorm';
 import {
 	Organization,
 	OrganizationVendor,
@@ -202,9 +203,10 @@ function repository(tables: ITables, tableName: keyof ITables) {
 				return true;
 			}
 
-			// A condition stated as a list is an `In`, which is how a set of ids is read.
-			if (Array.isArray(expected)) {
-				return expected.some((candidate) => same(row[field], candidate));
+			// A set of ids is read through `In` only: TypeORM binds a plain list to one placeholder, which
+			// PostgreSQL refuses for any list and SQLite and MySQL refuse once it holds two ids.
+			if (expected instanceof FindOperator && expected.type === 'in') {
+				return (expected.value as unknown[]).some((candidate) => same(row[field], candidate));
 			}
 
 			if (expected instanceof Date || row[field] instanceof Date) {

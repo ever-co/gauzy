@@ -11,7 +11,7 @@ const defaultCommandTimeout = 24_000;
 // normalise the language to English via the Quick Settings sidebar first.
 export const ensureEnglishLanguage = async () => {
 	const page = getPage();
-	const settingsBtn = 'nb-action.toggle-layout:last-of-type';
+	const settingsBtn = 'nb-layout-header nb-action.settings-sidebar-action';
 	const sidebar = 'nb-sidebar.settings-sidebar';
 	const languageButton = `${sidebar} nb-select > button.select-button`;
 	const optionCss = '.option-list nb-option';

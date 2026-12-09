@@ -10,10 +10,11 @@
 	[placeholder]="placeholder || 'TASKS_PAGE.TASK_SIZE' | translate"
 	bindLabel="name"
 >
+	<!-- A compact lozenge tinted with the size's colour, as the status select draws a status. -->
 	<ng-template let-index="index" let-item="item" ng-option-tmp>
-		<gauzy-task-badge-view [taskBadge]="item"></gauzy-task-badge-view>
+		<span class="task-lozenge" [style.--lozenge-color]="colorOf(item)">{{ labelOf(item) }}</span>
 	</ng-template>
 	<ng-template let-item="item" ng-label-tmp>
-		<gauzy-task-badge-view [taskBadge]="item"></gauzy-task-badge-view>
+		<span class="task-lozenge" [style.--lozenge-color]="colorOf(item)" [title]="labelOf(item)">{{ labelOf(item) }}</span>
 	</ng-template>
 </ng-select>

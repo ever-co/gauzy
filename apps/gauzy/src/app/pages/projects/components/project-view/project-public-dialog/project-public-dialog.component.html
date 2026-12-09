@@ -1,0 +1,38 @@
+<nb-card
+	class="confirm-dialog"
+	role="alertdialog"
+	aria-modal="true"
+	aria-labelledby="project-public-title"
+	aria-describedby="project-public-message"
+>
+	<nb-card-header class="dialog-header">
+		<div class="heading">
+			<span class="title-badge"><nb-icon icon="globe-outline" aria-hidden="true"></nb-icon></span>
+			<h5 class="dialog-title" id="project-public-title">{{ 'FORM.CONFIRM' | translate }}</h5>
+		</div>
+		<button
+			type="button"
+			class="close"
+			nbButton
+			ghost
+			size="small"
+			status="basic"
+			[attr.aria-label]="'BUTTONS.CLOSE' | translate"
+			(click)="close()"
+		>
+			<nb-icon icon="close-outline"></nb-icon>
+		</button>
+	</nb-card-header>
+	<nb-card-body class="dialog-body" id="project-public-message">
+		<p class="message">{{ 'PROJECT_VIEW.MAKE_PUBLIC_CONFIRM' | translate }} <strong>{{ name }}</strong></p>
+		<p class="message">{{ 'PROJECT_VIEW.MAKE_PUBLIC_HINT' | translate }}</p>
+	</nb-card-body>
+	<nb-card-footer class="dialog-footer">
+		<button type="button" nbButton ghost status="basic" size="small" (click)="close()">
+			{{ 'BUTTONS.CANCEL' | translate }}
+		</button>
+		<button type="button" nbButton status="danger" size="small" (click)="confirm()">
+			{{ 'BUTTONS.OK' | translate }}
+		</button>
+	</nb-card-footer>
+</nb-card>

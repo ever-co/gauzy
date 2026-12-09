@@ -621,4 +621,23 @@ describe('reading the series of the caller’s organization', () => {
 		// which the database would read as "the column is null" — a different question entirely.
 		expect(Object.keys(table.wheres[0])).not.toContain('channelId');
 	});
+
+	it('narrows the list to the series whose key starts with a prefix, read literally', async () => {
+		const { table, service } = seriesTable([
+			{ id: 'seq-1', key: 'INVOICE@INV-' },
+			{ id: 'seq-2', key: 'INVOICE@CR-' },
+			{ id: 'seq-3', key: 'INVOICES' },
+			{ id: 'seq-4', key: 'ORDER' },
+			{ id: 'seq-5', key: 'INV_DRAFT' },
+			{ id: 'seq-6', key: 'INVXDRAFT' }
+		]);
+
+		const perPrefix = await service.listSeries({ keyPrefix: 'INVOICE@' });
+		const underscore = await service.listSeries({ keyPrefix: 'INV_' });
+
+		expect(perPrefix.map((series) => series.id).sort()).toEqual(['seq-1', 'seq-2']);
+		expect(underscore.map((series) => series.id)).toEqual(['seq-5']);
+		// The prefix never reaches the condition: the scope does, and the match is made on the scoped rows.
+		expect(Object.keys(table.wheres[0])).not.toContain('keyPrefix');
+	});
 });

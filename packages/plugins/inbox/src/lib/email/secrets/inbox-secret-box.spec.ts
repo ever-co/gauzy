@@ -1,3 +1,7 @@
+// `@gauzy/core` is doubled at the module boundary (its barrel boots the whole application), as the inbox suite does;
+// its secret box is the real one.
+jest.mock('@gauzy/core', () => jest.requireActual('../../../../../../core/src/lib/core/util/secret-box'));
+
 import { InboxSecretBox, InboxSecretError } from './inbox-secret-box';
 
 const KEY = Buffer.alloc(32, 3).toString('base64');

@@ -1,6 +1,7 @@
 import { JoinColumn } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+	IsArray,
 	IsBoolean,
 	IsDate,
 	IsEnum,
@@ -20,10 +21,10 @@ import {
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
-	MultiORMOneToMany,
-	TenantOrganizationBaseEntity
+	MultiORMOneToMany
 } from '@gauzy/core';
 import { TaxCategory } from '../tax-category/tax-category.entity';
+import { TaxPackBaseEntity } from '../tax-pack-base';
 import { TaxAmountType, TaxDirection } from '../tax.types';
 import { TaxRatePart } from '../tax-rate-part/tax-rate-part.entity';
 import { TaxRegimeRate } from '../tax-regime-rate/tax-regime-rate.entity';
@@ -66,7 +67,7 @@ import { MikroOrmTaxRateRepository } from './repository/mikro-orm-tax-rate.repos
 @ColumnIndex('IDX_tax_rate_window', ['startsAt', 'endsAt'], { where: '"deletedAt" IS NULL' })
 @ColumnIndex('IDX_tax_rate_category', ['taxCategoryId'])
 @MultiORMEntity('tax_rate', { mikroOrmRepository: () => MikroOrmTaxRateRepository })
-export class TaxRate extends TenantOrganizationBaseEntity {
+export class TaxRate extends TaxPackBaseEntity {
 	/**
 	 * The category the rate belongs to. A rate never exists outside one, so the relation is mandatory.
 	 */
@@ -257,6 +258,100 @@ export class TaxRate extends TenantOrganizationBaseEntity {
 	@IsOptional()
 	@JsonColumn<Record<string, unknown>>({ nullable: true })
 	metadata?: Record<string, unknown>;
+
+	/**
+	 * What the rate is applied to: `NET`, the line's net after its discounts (the default); `RUNNING_TOTAL`, the net
+	 * and every earlier tax of the line; `PRIOR_TAX`, only the earlier taxes `basisRateCodes` names; `PER_UNIT`, a
+	 * fixed amount per unit of `perUnitMeasure`; `LUMP_SUM`, one amount per document spread by `distributionKey`.
+	 * Nothing reads it yet: the calculator still reads `isCompound` and `amountType`. The service writes it from
+	 * those two whenever a rate is created or either of them is written (`calculationBasisOf`), but a row written
+	 * any other way, or before that rule, may disagree with them, so it is re-derived for every row before anything
+	 * reads it (tax engine T14).
+	 */
+	@ApiProperty({ type: () => String, default: 'NET' })
+	@IsString()
+	@MaxLength(24)
+	@MultiORMColumn({ type: 'varchar', length: 24, default: 'NET' })
+	calculationBasis: string;
+
+	/**
+	 * The codes of the earlier rates of the line a `PRIOR_TAX` rate is applied to.
+	 */
+	@ApiPropertyOptional({ type: () => [String] })
+	@IsOptional()
+	@IsArray()
+	@IsString({ each: true })
+	@JsonColumn<string[]>({ nullable: true, forceType: 'text' })
+	basisRateCodes?: string[];
+
+	/**
+	 * What a `PER_UNIT` rate counts: the quantity, the weight or the volume.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MaxLength(16)
+	@MultiORMColumn({ type: 'varchar', length: 16, nullable: true })
+	perUnitMeasure?: string;
+
+	/**
+	 * How a `LUMP_SUM` rate is spread over the taxable lines: by net, quantity or weight, the last line taking the
+	 * remainder.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MaxLength(16)
+	@MultiORMColumn({ type: 'varchar', length: 16, nullable: true })
+	distributionKey?: string;
+
+	/**
+	 * Where the amount of a purchase-side rate goes: `PAYABLE`, with the document total (the default); `COST_ONLY`,
+	 * to the item's cost and never to the total; `PAYABLE_AND_COST`, both.
+	 */
+	@ApiProperty({ type: () => String, default: 'PAYABLE' })
+	@IsString()
+	@MaxLength(24)
+	@MultiORMColumn({ type: 'varchar', length: 24, default: 'PAYABLE' })
+	costTreatment: string;
+
+	/**
+	 * Why the rate's result is zero, for a zero rate: zero-rated, exempt, outside the scope, or accounted for by the
+	 * buyer. Each kind is reported on its own.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MaxLength(24)
+	@MultiORMColumn({ type: 'varchar', length: 24, nullable: true })
+	zeroKind?: string;
+
+	/**
+	 * The reason printed with a zero result.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MaxLength(64)
+	@MultiORMColumn({ type: 'varchar', length: 64, nullable: true })
+	zeroReasonCode?: string;
+
+	/**
+	 * A disabled rate is no longer a candidate, and stays readable on the documents taxed at it.
+	 */
+	@ApiProperty({ type: () => Boolean, default: true })
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: true })
+	isEnabled: boolean;
+
+	/**
+	 * The rate that took over from this one when it was superseded.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	supersededById?: ID;
 
 	/*
 	|--------------------------------------------------------------------------

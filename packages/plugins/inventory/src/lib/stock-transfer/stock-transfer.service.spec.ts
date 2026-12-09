@@ -104,6 +104,7 @@ jest.mock('@gauzy/core', () => {
 		},
 		PermissionGuard: class PermissionGuard {},
 		TenantPermissionGuard: class TenantPermissionGuard {},
+		FeatureFlagGuard: class FeatureFlagGuard {},
 		UUIDValidationPipe: class UUIDValidationPipe {},
 		UseValidationPipe: decorator,
 		// The two conventions the decorated routes carry. Both are decorator factories and nothing more:

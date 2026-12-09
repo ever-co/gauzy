@@ -27,6 +27,17 @@ const MIGRATION_FILE = /^(\d{13})-([A-Za-z][A-Za-z0-9]*)\.ts$/;
 /** The class a migration declares, which is the name TypeORM records as run and orders by. */
 const MIGRATION_CLASS = /export class (\w+)\s+implements\s+MigrationInterface/;
 
+/** The `name` a migration class sets, read from the class on so a module-level `name` before it is not taken. */
+const MIGRATION_NAME = /\bname\s*=\s*['"`]([^'"`]+)['"`]/;
+
+function classSourceOf(source: string): string {
+	const classStart = source.search(MIGRATION_CLASS);
+	if (classStart < 0) {
+		return source;
+	}
+	return source.slice(classStart);
+}
+
 /**
  * Migrations that shipped before this suite with a class name that does not repeat the file's name, keyed by
  * path. A shipped migration is immutable — installations have recorded its class name as run — so these are
@@ -179,7 +190,7 @@ describe('migration timestamps and names', () => {
 		const disagreements = migrations
 			.map((migration) => {
 				const expected = SHIPPED_NAME_DEVIATIONS[migration.file] ?? `${migration.base}${migration.timestamp}`;
-				const named = migration.source.match(/\bname\s*=\s*['"`]([^'"`]+)['"`]/)?.[1];
+				const named = classSourceOf(migration.source).match(MIGRATION_NAME)?.[1];
 
 				return migration.declared === expected && named === expected
 					? null

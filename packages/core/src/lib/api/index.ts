@@ -23,6 +23,18 @@ export * from './query-schemas';
 export * from './field-selection';
 export * from './filter-parser';
 export * from './sort-parser';
+/**
+ * The dynamic-field hook: a package binds a resolver to a prefix (`cf.<key>`), and the parsers and the translator
+ * hand it the fields of that prefix. Exported by name: the lookups the parsers use stay inside the layer.
+ */
+export { findDynamicQueryField, isDynamicQueryFieldKey, registerDynamicQueryFields } from './dynamic-query-fields';
+export type {
+	DynamicQueryCondition,
+	DynamicQueryField,
+	DynamicQueryFieldResolver,
+	DynamicQuerySort,
+	ResolvedDynamicQueryField
+} from './dynamic-query-fields';
 export * from './cursor';
 export * from './graphql-connection';
 export * from './query-parser';

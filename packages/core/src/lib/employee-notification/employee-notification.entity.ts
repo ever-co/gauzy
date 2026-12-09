@@ -2,7 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { EntityRepositoryType } from '@mikro-orm/core';
 import { JoinColumn, RelationId } from 'typeorm';
-import { IsBoolean, IsDateString, IsEnum, IsObject, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsDateString, IsEnum, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import {
 	ID,
 	IEmployeeNotification,
@@ -15,6 +15,13 @@ import { ColumnIndex, JsonColumn, MultiORMColumn, MultiORMEntity, MultiORMManyTo
 import { EmployeeNotificationTypeTransformer } from './employee-notification-type-transform';
 import { MikroOrmEmployeeNotificationRepository } from './repository/mikro-orm-employee-notification.repository';
 
+// The unread count of one person per category reads this index instead of every notification of the person.
+@ColumnIndex('IDX_employee_notification_receiver_category_read', [
+	'tenantId',
+	'receiverEmployeeId',
+	'category',
+	'isRead'
+])
 @MultiORMEntity('employee_notification', { mikroOrmRepository: () => MikroOrmEmployeeNotificationRepository })
 export class EmployeeNotification extends BasePerEntityType implements IEmployeeNotification {
 	[EntityRepositoryType]?: MikroOrmEmployeeNotificationRepository;
@@ -98,6 +105,18 @@ export class EmployeeNotification extends BasePerEntityType implements IEmployee
 	@IsObject()
 	@JsonColumn<IEmployeeNotificationMetadata>({ nullable: true })
 	metadata?: IEmployeeNotificationMetadata | null;
+
+	/**
+	 * The category a plugin declared for the notice (`registerNotificationCategories`), when it was sent under one.
+	 * Null for the platform's own kinds, whose category is their `type`, and for every notification filed before
+	 * the column existed.
+	 */
+	@ApiPropertyOptional({ type: () => String, nullable: true, maxLength: 64 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(64)
+	@MultiORMColumn({ type: 'varchar', length: 64, nullable: true })
+	category?: string | null;
 
 	/*
     |--------------------------------------------------------------------------

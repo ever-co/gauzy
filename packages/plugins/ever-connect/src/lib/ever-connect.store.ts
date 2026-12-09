@@ -216,6 +216,12 @@ export class EverConnectStore {
 		return toConnection(row as Row);
 	}
 
+	/** The connection row as it is stored, or `null` before anything created it: a read that never writes. */
+	async peekConnection(): Promise<ConnectionRecord | null> {
+		const row = await this.sql.one(CONNECTION, { id: CONNECTION_ROW_ID });
+		return row ? toConnection(row as Row) : null;
+	}
+
 	async updateConnection(values: Partial<Record<keyof ConnectionRecord, unknown>>, where: Row = {}): Promise<number> {
 		await this.connection();
 		return this.sql.update(CONNECTION, { ...values, updatedAt: this.now() }, { id: CONNECTION_ROW_ID, ...where });
@@ -783,5 +789,25 @@ export class EverConnectStore {
 			country = str(contact.rows[0]?.['country']);
 		}
 		return { taxId: str(rows[0]['taxId']), country };
+	}
+
+	/**
+	 * How many active employees a Gauzy organization has now: people (`kind = 'human'`; an agent employee is not
+	 * one), active (as `isActive` defaults, unset counts as active), not archived and not deleted. A count only: no
+	 * id, name or address is read.
+	 */
+	async activeEmployees(tenantId: string, organizationId: string): Promise<number> {
+		const q = (c: string) => this.sql.q(c);
+		const yes = this.sql.dialect === 'postgres' ? 'true' : '1';
+		// The id columns are compared as they are (no cast), so their indexes serve the count.
+		const { rows } = await this.sql.run(
+			`SELECT COUNT(*) AS ${q('n')} FROM ${q('employee')} e ` +
+				`WHERE e.${q('tenantId')} = ${this.sql.ph(1)} AND e.${q('organizationId')} = ${this.sql.ph(2)} ` +
+				`AND e.${q('deletedAt')} IS NULL AND (e.${q('isActive')} IS NULL OR e.${q('isActive')} = ${yes}) ` +
+				`AND (e.${q('isArchived')} IS NULL OR e.${q('isArchived')} <> ${yes}) ` +
+				`AND (e.${q('kind')} IS NULL OR e.${q('kind')} = ${this.sql.ph(3)})`,
+			[tenantId, organizationId, 'human']
+		);
+		return num(rows[0]?.['n']) ?? 0;
 	}
 }

@@ -23,6 +23,7 @@ import {
 	resolveConnectionWindow
 } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { StockAlert } from './../stock-alert/stock-alert.entity';
 import { StockAlertService } from './../stock-alert/stock-alert.service';
@@ -42,6 +43,7 @@ import { updateChanges } from './update-input';
 @Resolver('StockAlert')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 export class StockAlertResolver {
 	constructor(

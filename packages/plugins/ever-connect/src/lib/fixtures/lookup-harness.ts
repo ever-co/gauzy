@@ -37,6 +37,8 @@ export interface LookupHarness {
 	dataSource: DataSource;
 	clock: { t: number; now(): number };
 	platform: FakePlatform;
+	/** The services' way to the SDK client (`EverConnectPlatformService.getClient`), over `platform`. */
+	platformService: { getClient(): Promise<unknown> };
 	store: EverConnectStore;
 	audit: EverConnectAuditService;
 	signals: EverConnectSignals;
@@ -151,6 +153,7 @@ export async function lookupHarness(
 		dataSource,
 		clock,
 		platform,
+		platformService,
 		store,
 		audit,
 		signals,

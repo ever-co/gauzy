@@ -76,12 +76,14 @@ env:
   DATABASES: ${{ inputs.databases || 'both' }}
   RESULTS_DIR: ${{ github.workspace }}/upgrade-test-results
   NEW_MIGRATIONS: ${{ github.workspace }}/upgrade-test-results/new-migrations.tsv
-  # The gated plugins (the Ever Works integration, the Inbox, Inbox email, the email providers) load, and register their
-  # migrations, only when their switch is exactly `true`, so the upgrade boots above them never run those migrations.
+  # The gated plugins (the Ever Works integration, the Inbox, Inbox email, the email providers, advanced access, the
+  # report builder, the integration hub) load,
+  # and register their migrations, only when their switch is exactly `true`, so the upgrade boots above them never run
+  # those migrations.
   # With these set, upgrade-test.sh boots this branch once more on the same database with the switches on and adds
   # its checks as a "<db>-gated" column; the switches-off checks are unchanged. Empty (dispatched with
   # gated_plugins=false) = no such boot. A switch no plugin of this branch reads is harmless.
-  GATED_PLUGIN_FLAGS: ${{ (github.event_name != 'workflow_dispatch' || inputs.gated_plugins) && 'EVER_WORKS_ENABLED=true GAUZY_INBOX_ENABLED=true GAUZY_INBOX_EMAIL_ENABLED=true EMAIL_PROVIDER_RESEND_ENABLED=true EMAIL_PROVIDER_POSTMARK_ENABLED=true EMAIL_PROVIDER_MAILGUN_ENABLED=true EMAIL_PROVIDER_SENDGRID_ENABLED=true EMAIL_PROVIDER_SES_ENABLED=true' || '' }}
+  GATED_PLUGIN_FLAGS: ${{ (github.event_name != 'workflow_dispatch' || inputs.gated_plugins) && 'EVER_WORKS_ENABLED=true GAUZY_INBOX_ENABLED=true GAUZY_INBOX_EMAIL_ENABLED=true EMAIL_PROVIDER_RESEND_ENABLED=true EMAIL_PROVIDER_POSTMARK_ENABLED=true EMAIL_PROVIDER_MAILGUN_ENABLED=true EMAIL_PROVIDER_SENDGRID_ENABLED=true EMAIL_PROVIDER_SES_ENABLED=true GAUZY_ADVANCED_ACCESS_ENABLED=true GAUZY_REPORT_BUILDER_ENABLED=true GAUZY_INTEGRATION_HUB_ENABLED=true' || '' }}
   # Routes of those plugins the super admin reads after that boot (each must answer 200).
   GATED_SMOKE_PATHS: /api/integration/ever-works/status,/api/inbox/items/counts,/api/inbox/providers
 

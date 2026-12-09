@@ -7,10 +7,10 @@
 	"homepage": "https://gauzy.co",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy.git"
+		"url": "https://github.com/ever-co/gauzy.git"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"private": true,
 	"author": {
@@ -48,7 +48,7 @@
 		"publish": [
 			{
 				"provider": "github",
-				"repo": "ever-gauzy-desktop",
+				"repo": "gauzy-desktop",
 				"releaseType": "release"
 			}
 		],
@@ -164,11 +164,14 @@
 		"@gauzy/plugin-integration-ai": "file:../../../dist/packages/plugins/integration-ai",
 		"@gauzy/plugin-integration-github": "file:../../../dist/packages/plugins/integration-github",
 		"@gauzy/plugin-chat": "file:../../../dist/packages/plugins/chat",
+		"@gauzy/plugin-integration-hub": "file:../../../dist/packages/plugins/integration-hub",
+		"@gauzy/plugin-advanced-access": "file:../../../dist/packages/plugins/advanced-access",
 		"@gauzy/plugin-integration-linear": "file:../../../dist/packages/plugins/integration-linear",
 		"@gauzy/plugin-integration-asana": "file:../../../dist/packages/plugins/integration-asana",
 		"@gauzy/plugin-integration-trello": "file:../../../dist/packages/plugins/integration-trello",
 		"@gauzy/plugin-realtime": "file:../../../dist/packages/plugins/realtime",
 		"@gauzy/plugin-task-automations": "file:../../../dist/packages/plugins/task-automations",
+		"@gauzy/plugin-report-builder": "file:../../../dist/packages/plugins/report-builder",
 		"@gauzy/plugin-integration-hubstaff": "file:../../../dist/packages/plugins/integration-hubstaff",
 		"@gauzy/plugin-integration-jira": "file:../../../dist/packages/plugins/integration-jira",
 		"@gauzy/plugin-integration-make-com": "file:../../../dist/packages/plugins/integration-make-com",
@@ -224,6 +227,7 @@
 		"@gauzy/plugin-email-provider-ses": "file:../../../dist/packages/plugins/email-provider-ses",
 		"@gauzy/plugin-integration-plane": "file:../../../dist/packages/plugins/integration-plane",
 		"@gauzy/plugin-inventory": "file:../../../dist/packages/plugins/inventory",
+		"@gauzy/plugin-inventory-valuation": "file:../../../dist/packages/plugins/inventory-valuation",
 		"@gauzy/plugin-marketplace": "file:../../../dist/packages/plugins/marketplace",
 		"@gauzy/plugin-order": "file:../../../dist/packages/plugins/order",
 		"@gauzy/plugin-payment": "file:../../../dist/packages/plugins/payment",
@@ -236,6 +240,9 @@
 		"@gauzy/plugin-tax": "file:../../../dist/packages/plugins/tax",
 		"@gauzy/plugin-warehouse": "file:../../../dist/packages/plugins/warehouse",
 		"@gauzy/plugin-integration-asana": "file:../../../dist/packages/plugins/integration-asana",
+		"@gauzy/plugin-business-documents": "file:../../../dist/packages/plugins/business-documents",
+		"@gauzy/plugin-organization-structure": "file:../../../dist/packages/plugins/organization-structure",
+		"@gauzy/plugin-admin-console": "file:../../../dist/packages/plugins/admin-console",
 		"@gauzy/scheduler": "file:../../../dist/packages/scheduler",
 		"@gauzy/ui-config": "file:../../../dist/packages/ui-config",
 		"@gauzy/utils": "file:../../../dist/packages/utils",
@@ -291,11 +298,14 @@
 		"@gauzy/plugin-integration-ai": "file:../../../dist/packages/plugins/integration-ai",
 		"@gauzy/plugin-integration-github": "file:../../../dist/packages/plugins/integration-github",
 		"@gauzy/plugin-chat": "file:../../../dist/packages/plugins/chat",
+		"@gauzy/plugin-integration-hub": "file:../../../dist/packages/plugins/integration-hub",
+		"@gauzy/plugin-advanced-access": "file:../../../dist/packages/plugins/advanced-access",
 		"@gauzy/plugin-integration-linear": "file:../../../dist/packages/plugins/integration-linear",
 		"@gauzy/plugin-integration-asana": "file:../../../dist/packages/plugins/integration-asana",
 		"@gauzy/plugin-integration-trello": "file:../../../dist/packages/plugins/integration-trello",
 		"@gauzy/plugin-realtime": "file:../../../dist/packages/plugins/realtime",
 		"@gauzy/plugin-task-automations": "file:../../../dist/packages/plugins/task-automations",
+		"@gauzy/plugin-report-builder": "file:../../../dist/packages/plugins/report-builder",
 		"@gauzy/plugin-integration-hubstaff": "file:../../../dist/packages/plugins/integration-hubstaff",
 		"@gauzy/plugin-integration-jira": "file:../../../dist/packages/plugins/integration-jira",
 		"@gauzy/plugin-integration-make-com": "file:../../../dist/packages/plugins/integration-make-com",
@@ -319,6 +329,7 @@
 		"@gauzy/plugin-pricing": "file:../../../dist/packages/plugins/pricing",
 		"@gauzy/plugin-tax": "file:../../../dist/packages/plugins/tax",
 		"@gauzy/plugin-inventory": "file:../../../dist/packages/plugins/inventory",
+		"@gauzy/plugin-inventory-valuation": "file:../../../dist/packages/plugins/inventory-valuation",
 		"@gauzy/plugin-warehouse": "file:../../../dist/packages/plugins/warehouse",
 		"@gauzy/plugin-cart": "file:../../../dist/packages/plugins/cart",
 		"@gauzy/plugin-order": "file:../../../dist/packages/plugins/order",
@@ -364,6 +375,9 @@
 		"@gauzy/plugin-email-provider-ses": "file:../../../dist/packages/plugins/email-provider-ses",
 		"@gauzy/plugin-integration-plane": "file:../../../dist/packages/plugins/integration-plane",
 		"@gauzy/plugin-integration-asana": "file:../../../dist/packages/plugins/integration-asana",
+		"@gauzy/plugin-business-documents": "file:../../../dist/packages/plugins/business-documents",
+		"@gauzy/plugin-organization-structure": "file:../../../dist/packages/plugins/organization-structure",
+		"@gauzy/plugin-admin-console": "file:../../../dist/packages/plugins/admin-console",
 		"@gauzy/scheduler": "file:../../../dist/packages/scheduler",
 		"@gauzy/ui-config": "file:../../../dist/packages/ui-config",
 		"@gauzy/utils": "file:../../../dist/packages/utils",

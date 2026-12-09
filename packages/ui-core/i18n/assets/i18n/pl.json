@@ -235,7 +235,10 @@
 			"TEAM_DASHBOARD": "Nie masz żadnych zespołów",
 			"PLUGIN": "Nie zainstalowano żadnych wtyczek.",
 			"PLUGIN_MARKETPLACE": "Ta wtyczka nie jest dostępna na rynku",
-			"LOADING": "Ładuje..."
+			"LOADING": "Ładuje...",
+			"GOAL_TEMPLATE": "Nie utworzono żadnych szablonów celów.",
+			"KPI_TEMPLATE": "Nie utworzono żadnych szablonów KPI.",
+			"ARCHIVED": "Brak zarchiwizowanych pozycji."
 		},
 		"QUEUE": "Kolejka",
 		"ATTEMPTS": "Próby",
@@ -1325,6 +1328,59 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "Szczegóły limitu dziennego",
+				"TITLE_WEEK": "Szczegóły limitu tygodniowego",
+				"VIEW": "Zobacz szczegóły",
+				"NO_LIMIT": "Nie ustawiono limitu",
+				"OVER_LIMIT": "Powyżej limitu",
+				"USED": "Wykorzystany limit",
+				"BY_DAY": "Według dnia",
+				"DAYS_WORKED": "Przepracowane dni: {{ count }} z {{ total }}",
+				"BY_PROJECT": "Według projektu",
+				"TOP_TASKS": "Najważniejsze zadania",
+				"NO_TIME": "Brak zarejestrowanego czasu w tym okresie.",
+				"UNAVAILABLE": "Nie udało się wczytać zestawienia.",
+				"FIGURES_UNAVAILABLE": "Nie udało się ponownie odczytać sum po zmianie.",
+				"AVG_ACTIVITY": "Średnia aktywność",
+				"ENTRIES": "Wpisy czasu",
+				"BILLABLE": "Fakturowalne",
+				"DAILY_AVERAGE": "Średnia dzienna",
+				"WORKED_BETWEEN": "Praca w godzinach",
+				"TIME_SPLIT": "Czas według typu",
+				"TRACKED": "Śledzony",
+				"MANUAL": "Ręczny",
+				"IDLE": "Bezczynny",
+				"RESUMED": "Wznowiony",
+				"BY_CLIENT": "Według klienta",
+				"ENTRY_COUNT": "Wpisy: {{ count }}",
+				"RUNNING": "W toku",
+				"MORE_ENTRIES": "Pozostałe wpisy: {{ count }}",
+				"PREVIOUS_DAY": "Poprzedni dzień",
+				"NEXT_DAY": "Następny dzień",
+				"PREVIOUS_WEEK": "Poprzedni tydzień",
+				"NEXT_WEEK": "Następny tydzień",
+				"PREVIOUS_EMPLOYEE": "Poprzedni pracownik",
+				"NEXT_EMPLOYEE": "Następny pracownik",
+				"TIMELINE": "Oś czasu",
+				"BREAKS_NOTE": "Przerwy: {{ duration }}, nieliczone",
+				"BREAK": "Przerwa",
+				"OVER_LIMIT_NOTE": "Powyżej limitu o {{ over }} ({{ percent }}% limitu)",
+				"VS_PREVIOUS_DAY": "{{ delta }} w porównaniu z dniem poprzednim",
+				"VS_PREVIOUS_WEEK": "{{ delta }} w porównaniu z tygodniem poprzednim",
+				"SAME_AS_PREVIOUS_DAY": "Tak samo jak dzień wcześniej",
+				"SAME_AS_PREVIOUS_WEEK": "Tak samo jak tydzień wcześniej",
+				"LOW_ACTIVITY": "Niska aktywność",
+				"OPEN_TIMESHEET": "Otwórz grafik czasu pracy",
+				"VIEW_SCREENSHOTS": "Zobacz zrzuty ekranu",
+				"DOWNLOAD_PDF": "Pobierz PDF",
+				"OPEN_ENTRY": "Otwórz wpis",
+				"TYPE": "Typ",
+				"TASK": "Zadanie",
+				"PRINTED_ON": "Wydrukowano {{ date }}"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Otwórz projekt {{ name }}",
@@ -2533,6 +2589,7 @@
 		"GOAL_SETTINGS": "Ustawienia celów",
 		"NO_DESCRIPTION": "Brak opisu",
 		"PROGRESS": "Postęp",
+		"CURRENT_TARGET": "Obecnie / cel",
 		"EXPECTED": "Oczekiwany",
 		"UPDATES": "Aktualizacje",
 		"UPDATE": "Aktualizuj",
@@ -2564,6 +2621,8 @@
 		"GOAL_TEMPLATES": "Szablony celów",
 		"CREATE_NEW_MENU": "Utwórz nowe",
 		"CREATE_FROM_PRESET": "Utwórz z szablonu",
+		"SEARCH_PLACEHOLDER": "Szukaj celów i kluczowych rezultatów",
+		"NO_MATCHING_OBJECTIVES": "Żaden cel nie pasuje do wyszukiwania.",
 		"SELECT_A_PRESET": "Wybierz szablon",
 		"ADDITIONAL_DETAILS": "Dodatkowe szczegóły",
 		"OWNERSHIP": {
@@ -2590,7 +2649,28 @@
 			"DELETE_TIME_FRAME_CONFIRMATION": "Czy na pewno chcesz usunąć Ramy czasowe?",
 			"DELETE_KPI_TITLE": "Usuń wskaźnik KPI",
 			"DELETE_KPI_CONFIRMATION": "Czy na pewno chcesz usunąć KPI?",
-			"ANNUAL": "Roczny"
+			"ANNUAL": "Roczny",
+			"TEMPLATE": "Szablon celu",
+			"KPI_TEMPLATE": "Szablon KPI",
+			"KPI_TEMPLATES": "Szablony KPI",
+			"ADD_TEMPLATE": "Dodaj szablon celu",
+			"EDIT_TEMPLATE": "Edytuj szablon celu",
+			"ADD_KPI_TEMPLATE": "Dodaj szablon KPI",
+			"EDIT_KPI_TEMPLATE": "Edytuj szablon KPI",
+			"DELETE_TEMPLATE_TITLE": "Usuń szablon celu",
+			"DELETE_TEMPLATE_CONFIRMATION": "Czy na pewno chcesz usunąć ten szablon celu i jego kluczowe rezultaty? Tej operacji nie można cofnąć.",
+			"DELETE_KPI_TEMPLATE_TITLE": "Usuń szablon KPI",
+			"DELETE_KPI_TEMPLATE_CONFIRMATION": "Czy na pewno chcesz usunąć ten szablon KPI? Tej operacji nie można cofnąć.",
+			"ARCHIVE_KPI_TITLE": "Archiwizuj wskaźnik KPI",
+			"ARCHIVE_TEMPLATE_TITLE": "Archiwizuj szablon celu",
+			"ARCHIVE_KPI_TEMPLATE_TITLE": "Archiwizuj szablon KPI",
+			"ARCHIVE_CONFIRMATION": "Czy na pewno chcesz zarchiwizować '{{ name }}'? Możesz przywrócić ten element z listy zarchiwizowanych.",
+			"NO_KPI_TEMPLATE_HINT": "Najpierw dodaj szablon KPI na karcie Szablony KPI.",
+			"ARCHIVED": "Zarchiwizowane",
+			"GUIDE": {
+				"TITLE": "Cele i wyniki kluczowe",
+				"DESCRIPTION": "Mierz każdy cel wynikami kluczowymi i śledź jego postęp na stronie celów."
+			}
 		},
 		"MESSAGE": {
 			"NO_KEY_RESULT": "Brak wyników kluczowych do wyświetlenia",
@@ -2664,6 +2744,44 @@
 			"KPI_DESCRIPTION": "Napisz krótki opis, aby dostarczyć pewnego kontekstu dla Twojego KPI",
 			"KPI_METRIC": "Jednostka miary KPI",
 			"KPI_LEAD": "Osoba odpowiedzialna za aktualizację wartości tego KPI"
+		},
+		"TEMPLATE_CATEGORIES": {
+			"PRODUCT_MANAGEMENT": "Zarządzanie produktem",
+			"SALES": "Sprzedaż",
+			"HR": "HR",
+			"MARKETING": "Marketing"
+		},
+		"TEMPLATE_VIEW": {
+			"USE_TEMPLATE": "Użyj szablonu",
+			"WITH_TARGET": "Z wartością docelową",
+			"RELATED": "Więcej szablonów w tej kategorii",
+			"CREATES": "Co tworzy",
+			"CREATES_HINT": "Właściciela i termin wybierasz podczas używania szablonu.",
+			"BY_TYPE": "Wyniki kluczowe według typu"
+		},
+		"TIME_FRAME_VIEW": {
+			"TIME_ELAPSED": "Upływ czasu",
+			"AHEAD": "{{ count }}% przed oczekiwanym tempem",
+			"BEHIND": "{{ count }}% za oczekiwanym tempem",
+			"ON_PACE": "W oczekiwanym tempie",
+			"COMPLETED": "Ukończone",
+			"IN_PROGRESS": "W toku",
+			"NOT_STARTED": "Nierozpoczęte",
+			"OBJECTIVES_BY_PROGRESS": "Cele według postępu",
+			"KEY_RESULTS_BY_STATUS": "Wyniki kluczowe według statusu",
+			"VIEW_OBJECTIVES": "Zobacz cele",
+			"NO_OBJECTIVES": "W tym okresie nie ma jeszcze żadnych celów.",
+			"LOAD_FAILED": "Nie udało się wczytać celów.",
+			"OTHERS": "Inne okresy"
+		},
+		"KPI_VIEW": {
+			"TARGET_MET": "Cel osiągnięty",
+			"AWAY": "{{ value }} od celu",
+			"MEASURES": "Wyniki kluczowe mierzone tym KPI",
+			"MEASURES_NONE": "Żaden wynik kluczowy nie jest jeszcze mierzony tym KPI.",
+			"LOAD_FAILED": "Nie udało się wczytać wyników kluczowych.",
+			"OTHERS": "Inne KPI",
+			"OTHER_TEMPLATES": "Inne szablony KPI"
 		}
 	},
 	"KEY_RESULT_PAGE": {
@@ -3155,6 +3273,14 @@
 			"TEAMS_PAGE": {
 				"MANAGERS": "Menedżerowie",
 				"MEMBERS": "Członkowie",
+				"FORM": {
+					"DEFAULT_PROJECT": "Projekt domyślny",
+					"DEFAULT_PROJECT_HINT": "Zarejestrowany czas trafia do tego projektu, gdy organizacja wymaga projektu, a zadanie go nie ma.",
+					"PUBLIC_HINT": "Każdy, kto ma link, może otworzyć publiczną stronę zespołu.",
+					"PRIVATE_HINT": "Zespół nie ma publicznej strony.",
+					"COLOR_INVALID": "Wpisz kolor, np. #3E63DD",
+					"EMOJI_CHOOSE": "Wybierz emoji"
+				},
 				"VIEW": {
 					"TABS": {
 						"DETAILS": "Szczegóły"
@@ -3580,6 +3706,9 @@
 				"OPERATIONS_CANCEL": "Anuluj operacje w tle; anulowanie może cofnąć już wykonaną przez nie pracę.",
 				"EVENT_OUTBOX_RETRY": "Ponawiaj zdarzenia platformy, których dostarczenie się nie powiodło.",
 				"IDEMPOTENCY_KEYS_DELETE": "Usuwaj klucze idempotentności, aby żądanie mogło zostać wykonane ponownie.",
+				"OFFLINE_OPERATIONS_SYNC": "Wysyłaj pracę zarejestrowaną na urządzeniu offline, aby została zastosowana w kolejności, w jakiej ją zarejestrowano.",
+				"OFFLINE_EXCEPTIONS_VIEW": "Wyświetlaj czynności offline, których nie można już było zastosować, wraz z pozostałymi opcjami.",
+				"OFFLINE_EXCEPTIONS_RESOLVE": "Wybieraj jedną z pozostałych opcji dla czynności offline, której nie można już było zastosować.",
 				"UNITS_EDIT": "Twórz, edytuj i usuwaj jednostki miary i ich kategorie.",
 				"PAYMENT_TERMS_EDIT": "Twórz, edytuj i usuwaj warunki płatności.",
 				"PRODUCTS_BULK_IMPORT": "Twórz lub aktualizuj wiele produktów katalogu naraz z pliku.",
@@ -3842,6 +3971,9 @@
 			"EVENT_OUTBOX_RETRY": "Ponawianie wiadomości ze skrzynki nadawczej zdarzeń",
 			"IDEMPOTENCY_KEYS_VIEW": "Wyświetlanie kluczy idempotencji",
 			"IDEMPOTENCY_KEYS_DELETE": "Usuwanie kluczy idempotencji",
+			"OFFLINE_OPERATIONS_SYNC": "Synchronizacja pracy offline",
+			"OFFLINE_EXCEPTIONS_VIEW": "Wyświetlanie wyjątków offline",
+			"OFFLINE_EXCEPTIONS_RESOLVE": "Rozwiązywanie wyjątków offline",
 			"WEBHOOKS_VIEW": "Wyświetlanie webhooków",
 			"WEBHOOKS_CREATE": "Tworzenie webhooków",
 			"WEBHOOKS_EDIT": "Edycja webhooków",
@@ -4181,7 +4313,11 @@
 			"STATUS": "Stan",
 			"JOB_POST_CONTENT": "Treść ogłoszenia o pracę",
 			"PROPOSAL_CONTENT": "Zawartość propozycji",
-			"VIEW_JOB_POST": "Wyświetl ogłoszenie o pracę"
+			"VIEW_JOB_POST": "Wyświetl ogłoszenie o pracę",
+			"PROJECT_PROPOSAL": "Propozycja projektu",
+			"ACCEPTED_BY": "Zaakceptowane przez",
+			"PREPARED_FOR": "Przygotowano dla",
+			"PREPARED_BY": "Przygotowane przez"
 		},
 		"EDIT_PROPOSAL": {
 			"EDIT_PROPOSAL": "Edytuj propozycję",
@@ -5273,7 +5409,12 @@
 			"REC": "Zrzuty i nagrywanie ekranu",
 			"TRADUORA": "Zarządzanie tłumaczeniami dla zespołów",
 			"DEMAND": "Handel i platformy sprzedaży na żądanie",
-			"TECH": "Inżynierowie i agenci do wynajęcia"
+			"TECH": "Inżynierowie i agenci do wynajęcia",
+			"ONE": "Otwarta platforma pod aplikacjami Ever",
+			"NOW": "Otwarty rynek czasu",
+			"OPS": "Centrum sterowania agentami AI i zespołami",
+			"PAY": "Płatności płynące co sekundę",
+			"FIRE": "Lokalna AI dostrojona do Twojej maszyny"
 		},
 		"PLACEMENT_TITLE": "Launcher aplikacji",
 		"PLACEMENT_DESCRIPTION": "Gdzie znajduje się skrót do innych aplikacji Ever. Dotyczy tylko tej przeglądarki.",
@@ -5438,7 +5579,17 @@
 			"END_DATE": "Data zakończenia",
 			"SELECT_END_DATE": "Data zakończenia",
 			"DESCRIPTION": "Opis",
-			"IS_FAVORITE": "Ulubione"
+			"MANAGER": "Kierownik",
+			"ORGANIZATION_SPRINTS": "Sprinty organizacji",
+			"SELECT_SPRINTS": "Sprinty",
+			"IS_FAVORITE": "Ulubione",
+			"ADD_MODULE": "Dodaj moduł",
+			"EDIT_MODULE": "Edytuj moduł",
+			"MEMBERS": "Członkowie",
+			"TASKS": "Zadania",
+			"DURATION": "Czas trwania",
+			"DURATION_DAY": "1 dzień",
+			"DURATION_DAYS": "{{ count }} dni"
 		}
 	},
 	"SETTINGS_FEATURES": {
@@ -5483,13 +5634,20 @@
 		"INVENTORY_LEDGER_AND_RESERVATIONS": "Rejestr magazynowy i rezerwacje",
 		"GRAPHQL": "GraphQL",
 		"WAREHOUSE_MANAGEMENT": "Zarządzanie magazynem",
+		"STOCK_VALUATION": "Wycena zapasów",
 		"FULFILLMENT": "Realizacja zamówień",
 		"RETURNS_CLAIMS_AND_EXCHANGES": "Zwroty, reklamacje i wymiany",
 		"SUBSCRIPTIONS_AND_RECURRING_BILLING": "Subskrypcje i rozliczenia cykliczne",
 		"PURCHASING": "Zakupy",
+		"ADMINISTRATION_CONSOLE": "Konsola administracyjna",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Uprawnienia, aktywacje i klucze licencyjne",
+		"REPORT_BUILDER": "Kreator raportów",
 		"MARKETPLACE": "Marketplace",
+		"INTEGRATION_HUB": "Centrum integracji",
 		"GLOBAL_SEARCH": "Wyszukiwanie globalne",
+		"BUSINESS_DOCUMENTS": "Dokumenty biznesowe",
+		"ORGANIZATION_STRUCTURE": "Struktura organizacji",
+		"ADVANCED_ACCESS_CONTROL": "Zaawansowana kontrola dostępu",
 		"MULTI-CURRENCY_PRICING": "Ceny w wielu walutach",
 		"MULTI-REGION_PRICING": "Ceny w wielu regionach",
 		"MULTI-LOCATION_ALLOCATION": "Alokacja w wielu lokalizacjach",
@@ -5507,6 +5665,11 @@
 		"SUBSCRIPTION_BILLING_RUN": "Cykl rozliczeń subskrypcji",
 		"MARKETPLACE_PAYOUTS": "Wypłaty marketplace",
 		"SCHEDULED_SELLER_PAYOUTS": "Zaplanowane wypłaty dla sprzedawców",
+		"ITEM_MASTER": "Kartoteka towarów",
+		"PRICING_RULES": "Reguły cenowe",
+		"RECORD_ACCESS_RULES": "Reguły dostępu do rekordów",
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Logowanie przez katalog i aprowizacja",
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Wnioski o dane osobowe i retencja",
 		"DOCUMENTS": "Dokumenty"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -5633,6 +5796,9 @@
 		"WAREHOUSE_MANAGEMENT": {
 			"ZONES_BINS_PICK_WAVES_PICK_LISTS_PACKING_AND_CARRIER_MANIFESTS.": "Strefy, lokalizacje, fale kompletacji, listy kompletacyjne, pakowanie i manifesty przewoźników."
 		},
+		"STOCK_VALUATION": {
+			"VALUATION_LAYERS_COSTING_METHODS_LANDED_COST_STOCK_CLOSING_AND_INTEGRITY_CHECKS.": "Warstwy wyceny, metody kalkulacji kosztów, koszty nabycia, zamknięcie zapasów i kontrole spójności."
+		},
 		"FULFILLMENT": {
 			"SHIPPING_PROFILES_AND_OPTIONS_FULFILLMENTS_LABELS_AND_THE_PACKING_AND_MANIFEST_FLOW.": "Profile i opcje wysyłki, realizacje, etykiety oraz proces pakowania i manifestów."
 		},
@@ -5645,14 +5811,32 @@
 		"PURCHASING": {
 			"PURCHASE_ORDERS_VENDOR_TERMS_AND_GOODS_RECEIPTS.": "Zamówienia zakupu, warunki dostawców i przyjęcia towarów."
 		},
+		"ADMINISTRATION_CONSOLE": {
+			"SETUP_ONBOARDING_TRANSLATIONS_AND_BACKUPS_FOR_TENANTS_AND_JOBS_ERRORS_AND_HEALTH_FOR_THE_OPERATOR.": "Konfiguracja, wdrażanie, tłumaczenia i kopie zapasowe dla najemców oraz zadania, błędy i stan systemu dla operatora."
+		},
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {
 			"ENTITLEMENTS_THEIR_ACTIVATIONS_AND_THE_KEYS_ISSUED_AGAINST_THEM.": "Uprawnienia licencyjne, ich aktywacje i wydane dla nich klucze."
+		},
+		"REPORT_BUILDER": {
+			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Definicje raportów na dowolnym zbiorze danych, karty raportów na pulpitach, harmonogramy i eksporty."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Sprzedawcy, oferty, prowizje, wypłaty i rozliczenia."
 		},
+		"INTEGRATION_HUB": {
+			"WEBHOOK_SCREENS_EVENT_AND_API_CATALOGUES_INBOUND_ENDPOINTS_CONNECTED_ACCOUNTS_AND_THE_CALL_LOG.": "Ekrany webhooków, katalogi zdarzeń i API, punkty odbioru, połączone konta i dziennik wywołań."
+		},
 		"GLOBAL_SEARCH": {
 			"THE_SEARCH_SUGGEST_AND_FACET_ENDPOINTS_AND_THE_INDEX_DEFINITIONS_THEY_READ.": "Endpointy wyszukiwania, podpowiedzi i faset oraz definicje indeksów, z których korzystają."
+		},
+		"BUSINESS_DOCUMENTS": {
+			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Serie numeracji, przepływ dokumentów, zestawy zmian, cykliczność i przebiegi zbiorcze dla dokumentów biznesowych."
+		},
+		"ORGANIZATION_STRUCTURE": {
+			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Profile firm, drzewa grup, dziedziczone wartości domyślne i rekordy współdzielone między organizacjami."
+		},
+		"ADVANCED_ACCESS_CONTROL": {
+			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Pakiety ról, profile dostępu, reguły pól, udostępnianie, typy użytkowników, zasady logowania i kluczy oraz dziennik audytu."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Więcej niż jedna waluta w kanale: kursy walut, nadpisania walut i przewalutowanie."
@@ -5704,6 +5888,21 @@
 		},
 		"SCHEDULED_SELLER_PAYOUTS": {
 			"AUTOMATIC_PAYOUT_RUNS_ON_A_SELLER_PAYOUT_SCHEDULE.": "Automatyczne wypłaty zgodnie z harmonogramem wypłat sprzedawcy."
+		},
+		"ITEM_MASTER": {
+			"ITEM_KINDS_BRANDS_INHERITED_DEFAULTS_BARCODES_ATTRIBUTES_AND_BUNDLES.": "Rodzaje towarów, marki, dziedziczone wartości domyślne, kody kreskowe, atrybuty i zestawy."
+		},
+		"PRICING_RULES": {
+			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Reguły cenowe, łańcuchy cenników, kontrole cen i wycena koszyka w dokumentach sprzedaży i zakupu."
+		},
+		"RECORD_ACCESS_RULES": {
+			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Reguły określające, które rekordy danego typu każda grupa odbiorców odczytuje i zmienia, oraz ograniczenia użytkowników."
+		},
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": {
+			"IDENTITY_PROVIDERS_OF_THE_TENANT_DIRECTORY_SYNC_AND_THE_PROVISIONING_OF_USERS_FROM_THEM.": "Dostawcy tożsamości dzierżawcy, synchronizacja katalogu i aprowizacja użytkowników z nich."
+		},
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": {
+			"DATA_COPY_AND_ERASURE_REQUESTS_RETENTION_POLICIES_LEGAL_HOLDS_AND_DATA_RESIDENCY.": "Wnioski o kopię i usunięcie danych, zasady retencji, blokady prawne i lokalizacja danych."
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Centralne miejsce na dokumenty firmy: przesyłanie, strony wiki, przegląd i wiedza AI"
@@ -6105,7 +6304,16 @@
 			"MODULE_CREATED": "Moduł został pomyślnie utworzony!",
 			"MODULE_UPDATED": "Moduł został pomyślnie zaktualizowany!",
 			"MODULE_SAVE_ERROR": "Nie udało się zapisać modułu. Spróbuj ponownie.",
-			"PASSWORD_REQUIRED": "Hasło jest wymagane."
+			"PASSWORD_REQUIRED": "Hasło jest wymagane.",
+			"GOAL_TEMPLATE_CREATED": "Dodano szablon celu '{{ name }}'",
+			"GOAL_TEMPLATE_UPDATED": "Zmieniono szablon celu '{{ name }}'",
+			"GOAL_TEMPLATE_DELETED": "Usunięto szablon celu '{{ name }}'",
+			"KPI_TEMPLATE_CREATED": "Dodano szablon KPI '{{ name }}'",
+			"KPI_TEMPLATE_UPDATED": "Zmieniono szablon KPI '{{ name }}'",
+			"KPI_TEMPLATE_DELETED": "Usunięto szablon KPI '{{ name }}'",
+			"GOAL_SETTING_ARCHIVED": "Zarchiwizowano '{{ name }}'",
+			"GOAL_SETTING_RESTORED": "Przywrócono '{{ name }}'",
+			"GOAL_SETTING_IN_USE": "'{{ name }}' jest mierzony przez kluczowe rezultaty: {{ users }}. Najpierw zmień te kluczowe rezultaty."
 		}
 	},
 	"ACCEPT_INVITE": {
@@ -6853,7 +7061,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Rozszerzenie przeglądarki",
 			"TEAMS": "Zespoły",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (starsza wersja)",
 			"EMBED": "Osadzony timer"
 		},
 		"LAST_WORKED": "Ostatnia praca:",
@@ -7046,6 +7254,7 @@
 			"organization-team-join-request": "Wniosek o dołączenie do zespołu organizacji",
 			"payment-receipt": "Wysłać potwierdzenie płatności",
 			"invoice-reminder": "Przypomnienie o fakturze",
+			"order-confirmation": "Potwierdzenie zamówienia",
 			"reject-candidate": "Odrzuć Kandydata"
 		},
 		"HTML_EDITOR": "Edytor HTML",
@@ -8157,10 +8366,22 @@
 		"MODULE_TASKS": "{{ count }} zadań"
 	},
 	"PROJECT_VIEW": {
+		"FULL_SCREEN": "Pełny ekran",
+		"EXIT_FULL_SCREEN": "Zamknij pełny ekran",
+		"MAKE_PUBLIC": "Ustaw jako publiczny",
+		"MAKE_PRIVATE": "Ustaw jako prywatny",
+		"MAKE_PUBLIC_CONFIRM": "Czy na pewno chcesz ustawić ten projekt jako publiczny?",
+		"MAKE_PUBLIC_HINT": "Projekt publiczny widzą wszyscy w organizacji, nie tylko jego członkowie.",
+		"DELETE": {
+			"TITLE": "Usuń projekt",
+			"WARNING": "Projekt zostanie trwale usunięty wraz z zadaniami, sprintami, modułami i wydatkami. Zarejestrowany czas zostanie zachowany, bez projektu.",
+			"ACKNOWLEDGE": "Rozumiem, że tej operacji nie można cofnąć"
+		},
 		"TABS": {
 			"OVERVIEW": "Przegląd",
 			"BOARD": "Tablica",
 			"ACTIVITY": "Aktywność",
+			"GOALS": "Cele",
 			"COMMENTS": "Komentarze",
 			"DOCUMENTS": "Dokumenty"
 		},
@@ -8178,8 +8399,40 @@
 			"CLEAR": "Wyczyść filtry",
 			"RESULTS": "{{ shown }} z {{ total }} zadań"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "Widok",
+			"BOARD": "Tablica",
+			"LIST": "Lista"
+		},
+		"BOARD_LIST": {
+			"TASK": "Zadanie",
+			"ASSIGNEES": "Przypisani",
+			"PRIORITY": "Priorytet",
+			"STATUS": "Status",
+			"DUE": "Termin",
+			"TIME_WORKED": "Przepracowany czas",
+			"CREATED": "Utworzono",
+			"UPDATED": "Zaktualizowano",
+			"ACTIONS": "Akcje",
+			"SELECT_ALL": "Zaznacz wszystko",
+			"SELECT_TASK": "Zaznacz {{ title }}",
+			"SELECTION": "Zaznaczone zadania",
+			"SELECTED": "zaznaczono",
+			"SELECTED_ONE": "zaznaczono",
+			"CLEAR_SELECTION": "Wyczyść zaznaczenie",
+			"DELETE_COUNT": "zadania ({{ count }})",
+			"DELETE_COUNT_ONE": "to zadanie"
+		},
 		"ACTIVITY": "Aktywność",
 		"ACTIVITY_CAPTION": "Ostatnie zmiany w projekcie i jego zadaniach",
+		"GOALS_CAPTION": "Cele z kluczowym rezultatem w tym projekcie",
+		"NO_GOALS": "Z tym projektem nie są jeszcze powiązane żadne cele",
+		"OPEN_GOALS": "Otwórz cele",
+		"GOALS_LOAD_ERROR": "Nie udało się wczytać celów.",
+		"GOAL_ROLLBACK_FAILED": "Nie udało się zapisać kluczowego rezultatu ani usunąć celu „{{ name }}”. Otwórz cele, aby go dokończyć lub usunąć.",
+		"GOAL_PROGRESS_NOT_SAVED": "Kluczowy rezultat został zapisany, ale nie udało się zaktualizować postępu celu „{{ name }}”. Użyj ostrzeżenia w jego wierszu, aby spróbować ponownie.",
+		"GOAL_PROGRESS_RETRY_FAILED": "Nadal nie udało się zaktualizować postępu celu „{{ name }}”.",
+		"GOAL_PROGRESS_PENDING": "Postęp nie został zaktualizowany. Spróbuj ponownie",
 		"NO_ACTIVITY": "Brak aktywności",
 		"ACTIVITY_PARTIAL": "Nie udało się wczytać części aktywności, więc lista może być niepełna.",
 		"ACTIVITY_CREATED": "{{ actor }} utworzył(a)",

@@ -1,4 +1,4 @@
-import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import {
@@ -19,6 +19,12 @@ import {
 	recordAgentRestrictionAcknowledgement
 } from '../../../employee/agent-exit-logout-restriction';
 import { OrganizationService } from '../../organization.service';
+import {
+	notifyOrganizationUpdated,
+	ORGANIZATION_CHANGE_GUARDS,
+	OrganizationChangeGuards,
+	refuseOrganizationUpdate
+} from '../../organization-change-guards';
 import { linkedContact, organizationLocations, storedOrganizationLocation } from '../../organization-location';
 import {
 	logScreenshotCaptureAcknowledgement,
@@ -35,7 +41,10 @@ export class OrganizationUpdateHandler implements ICommandHandler<OrganizationUp
 		private readonly organizationService: OrganizationService,
 		private readonly activityLogService: ActivityLogService,
 		private readonly moduleRef: ModuleRef,
-		private readonly contactService: ContactService
+		private readonly contactService: ContactService,
+		@Optional()
+		@Inject(ORGANIZATION_CHANGE_GUARDS)
+		private readonly changeGuards?: OrganizationChangeGuards
 	) {}
 
 	/**
@@ -76,16 +85,16 @@ export class OrganizationUpdateHandler implements ICommandHandler<OrganizationUp
 		// region code, the time zone and the country of the contact the organization is linked to. Neither a top-level
 		// `country` nor the fields of a contact the request carries are stored by the save, so they move nothing.
 		// The exit/logout rule judges the location after the write only.
+		const storedWithContact: IOrganization = {
+			...organization,
+			contact: await linkedContact(organization, this.contactService)
+		};
 		const {
 			stored: previousLocation,
 			after: location,
 			requested,
 			unreadContactId
-		} = await organizationLocations(
-			{ ...organization, contact: await linkedContact(organization, this.contactService) },
-			changes,
-			this.contactService
-		);
+		} = await organizationLocations(storedWithContact, changes, this.contactService);
 		// Without the contact the save links, the location after the write is unknown: nothing is judged or saved.
 		if (unreadContactId) {
 			throw new NotFoundException(`Contact with ID ${unreadContactId} not found.`);
@@ -110,6 +119,10 @@ export class OrganizationUpdateHandler implements ICommandHandler<OrganizationUp
 			...requested
 		]);
 		input = changes;
+
+		// The rules other packages keep about organizations (`ORGANIZATION_CHANGE_GUARDS`) may refuse the change: asked
+		// after the request's own checks, before anything below is written.
+		await refuseOrganizationUpdate(this.changeGuards, storedWithContact, changes);
 
 		// Written and awaited before the save: no restriction without its recorded acknowledgement.
 		if (newRestrictions.length > 0) {
@@ -189,8 +202,14 @@ export class OrganizationUpdateHandler implements ICommandHandler<OrganizationUp
 			}
 		}
 
+		const updated = await this.organizationService.findOneByIdString(id);
+		await notifyOrganizationUpdated(this.changeGuards, storedWithContact, async () => ({
+			...updated,
+			contact: await linkedContact(updated, this.contactService)
+		}));
+
 		// Return the updated organization entity
-		return await this.organizationService.findOneByIdString(id);
+		return updated;
 	}
 
 	/**

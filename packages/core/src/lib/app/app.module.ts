@@ -135,6 +135,7 @@ import { PaymentModule } from '../payment/payment.module';
 import { PayrollRunModule } from '../payroll-run/payroll-run.module';
 import { StageModule } from '../pipeline-stage/pipeline-stage.module';
 import { PipelineModule } from '../pipeline/pipeline.module';
+import { PollModule } from '../poll/poll.module';
 import { PlaceholderImageModule } from '../placeholder-image/placeholder-image.module';
 import { ProductCategoryModule } from '../product-category/product-category.module';
 import { ProductVariantSettingModule } from '../product-setting/product-setting.module';
@@ -152,6 +153,7 @@ import { RequestApprovalModule } from '../request-approval/request-approval.modu
 import { ResourceLinkModule } from '../resource-link/resource-link.module';
 import { RolePermissionModule } from '../role-permission/role-permission.module';
 import { PluginContributionModule } from '../plugin-contributions/plugin-contribution.module';
+import { RecordTypeModule } from '../record-type/record-type.module';
 import { RuleModule } from '../rule/rule.module';
 import { SequenceModule } from '../sequence/sequence.module';
 import { SearchModule } from '../search/search.module';
@@ -184,6 +186,7 @@ import { EmailRetryInlineModule } from '../email-send/email-retry-inline';
 import { InvoiceScheduleMaintenanceModule } from '../invoice-schedule/invoice-schedule-maintenance.module';
 import { InvoiceScheduleInlineModule } from '../invoice-schedule/invoice-schedule-inline';
 import { OperationModule } from '../operation/operation.module';
+import { OfflineSyncModule } from '../offline-sync/offline-sync.module';
 import { WebhookModule } from '../webhook/webhook.module';
 import { MeasurementModule } from '../measurement/measurement.module';
 import { PaymentTermModule } from '../payment-term/payment-term.module';
@@ -536,6 +539,7 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 		RequestApprovalModule,
 		RolePermissionModule,
 		PluginContributionModule,
+		RecordTypeModule,
 		SequenceModule,
 		// Platform search. The index tables are core because the platform searches contacts,
 		// invoices, expenses, products, orders, projects, tasks, employees and documents alike —
@@ -552,6 +556,7 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 		IdempotencyModule,
 		EventOutboxModule,
 		OperationModule,
+		OfflineSyncModule,
 		WebhookModule,
 		// What a number means and when a document is settled. The measurement families are read by
 		// inventory, purchasing, projects and time tracking alike, a settlement term is read by the
@@ -641,6 +646,7 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 		GlobalFavoriteModule,
 		StatsModule,
 		ReactionModule,
+		PollModule,
 		CommentModule,
 		ActivityLogModule,
 		ApiCallLogModule,

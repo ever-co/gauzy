@@ -1,4 +1,5 @@
-import { IEmployee, ITimeSlot } from '@gauzy/contracts';
+import * as moment from 'moment';
+import { IEmployee, IOrganization, ITimeSlot } from '@gauzy/contracts';
 import { NbPopoverDirective, NbPosition } from '@nebular/theme';
 import { AVATAR_DEFAULT_SVG } from '@gauzy/ui-core/common';
 
@@ -43,6 +44,24 @@ export interface IProjectWorked {
 	isLinked: boolean;
 }
 
+/** One person of the listed teams, with their selected day across them — an "Active members" list line. */
+export interface IMemberWorked {
+	employeeId: string;
+	name: string;
+	/** The member's photo, or the default avatar when they have none. */
+	avatarUrl: string;
+	/** The team with the largest share of their day. */
+	teamName: string | null;
+	isWorking: boolean;
+	duration: number;
+	/** The whole day's activity; `null` when none was recorded. */
+	activity: number | null;
+	/** Bar length against the longest day of the list, 0..100. */
+	width: number;
+	/** Whether the user may open their profile. */
+	canViewProfile: boolean;
+}
+
 /** One task a member worked on during the selected day. */
 export interface ITaskRow {
 	key: string;
@@ -73,8 +92,8 @@ export interface ITeamPerson {
 	isManager: boolean;
 	/** The person's own time zone, for their local time; `null` when unset. */
 	timeZone: string | null;
-	/** Their selected day so far. */
-	day: ITeamPersonDay;
+	/** Their selected day so far; `null` while it is not read, which leaves it off the card. */
+	day: ITeamPersonDay | null;
 	canViewDetails: boolean;
 	canViewProfile: boolean;
 	/**
@@ -191,6 +210,21 @@ export function activityOf(slots: Pick<ITimeSlot, 'id' | 'overall' | 'duration'>
 	return Math.round(((overall * 100) / duration) * 100) / 100;
 }
 
+/** A day, in seconds. */
+const DAY = 86400;
+
+/** The organization's working day in seconds, past midnight or not; a whole day when its hours are not set. */
+export function workPeriodOf(
+	organization: Pick<IOrganization, 'defaultStartTime' | 'defaultEndTime'> | null | undefined
+): number {
+	// In UTC, where no clock change on the current day moves the hours.
+	const start = moment.utc(organization?.defaultStartTime, 'HH:mm');
+	const end = moment.utc(organization?.defaultEndTime, 'HH:mm');
+	const period = end.diff(start) / 1000;
+	// Unset hours leave no number. An end at or before the start is the next day's.
+	return Number.isNaN(period) ? DAY : period > 0 ? period : period + DAY;
+}
+
 /** Percentage of `value` within `total`, clamped to 0..100. */
 export function toPercentage(value: number, total: number): number {
 	if (!total || !Number.isFinite(total) || !Number.isFinite(value)) {
@@ -199,23 +233,22 @@ export function toPercentage(value: number, total: number): number {
 	return Math.min(Math.max((value / total) * 100, 0), 100);
 }
 
-/** What a "Projects worked" popover is given: the list, and how big it may grow. */
-export interface IProjectsPopoverContext {
-	projects: IProjectWorked[];
+/** What a tile's list popover is given: how big it may grow. Its rows are read by its template, as they change. */
+export interface IListPopoverSize {
 	maxHeight: number;
 	maxWidth: number;
 }
 
 /** The list's own caps; on a short screen it shrinks to the room it has (it scrolls inside either way). */
-const PROJECTS_LIST_MAX_HEIGHT = 352;
-const PROJECTS_LIST_MAX_WIDTH = 320;
+const LIST_MAX_HEIGHT = 352;
+const LIST_MAX_WIDTH = 320;
 /** Nebular's 15px popover offset, plus a little room from the screen's edge. */
 const POPOVER_GAP = 24;
 /** Room kept between the list and the screen's left edge. */
 const POPOVER_EDGE = 8;
 
 /**
- * Fits a tile's "Projects worked" popover to the screen just before it opens: below the
+ * Fits a tile's list popover ("Projects worked", "Active members") to the screen just before it opens: below the
  * button when the list fits there — or when below is the larger side — otherwise above,
  * with the list capped to the room on that side. Tiles wrap onto more rows on narrow
  * screens, so the button can sit anywhere on the screen. The list opens leftwards from the
@@ -230,21 +263,23 @@ const POPOVER_EDGE = 8;
  * listens on the document) opens the popover. A click that closes it changes nothing.
  * The `-start` positions, in Nebular's naming, line the popover's END edge up with the
  * button's, so it opens into the page from the tile's right-hand corner.
+ *
+ * The context holds the size alone, and the button binds none of its own: a binding renewed
+ * with the list would replace the size fitted here while the popover is open.
  */
-export function fitProjectsPopover(popover: NbPopoverDirective, trigger: EventTarget | null, projects: IProjectWorked[]): void {
+export function fitListPopover(popover: NbPopoverDirective, trigger: EventTarget | null): void {
 	if (popover.isShown || !(trigger instanceof HTMLElement)) {
 		return;
 	}
 	const rect = trigger.getBoundingClientRect();
 	const below = window.innerHeight - rect.bottom - POPOVER_GAP;
 	const above = rect.top - POPOVER_GAP;
-	const placeBelow = below >= PROJECTS_LIST_MAX_HEIGHT || below >= above;
+	const placeBelow = below >= LIST_MAX_HEIGHT || below >= above;
 	const room = placeBelow ? below : above;
 	popover.position = placeBelow ? NbPosition.BOTTOM_START : NbPosition.TOP_START;
 	popover.context = {
-		projects,
-		maxHeight: Math.max(Math.min(room, PROJECTS_LIST_MAX_HEIGHT), 0),
-		maxWidth: Math.max(Math.min(rect.right - POPOVER_EDGE, PROJECTS_LIST_MAX_WIDTH), 0)
-	} as IProjectsPopoverContext;
+		maxHeight: Math.max(Math.min(room, LIST_MAX_HEIGHT), 0),
+		maxWidth: Math.max(Math.min(rect.right - POPOVER_EDGE, LIST_MAX_WIDTH), 0)
+	} as IListPopoverSize;
 	popover.rebuild();
 }

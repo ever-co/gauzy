@@ -5,11 +5,17 @@
  * and the egress rule for interaction URLs (public https hosts only, every resolved address judged).
  *
  * `@gauzy/core` is doubled at the module boundary (its barrel boots the whole application); its webhook signer and
- * verifier are the real ones, loaded from their own file.
+ * verifier, its token helper and its secret box are the real ones, loaded from their own files.
  */
 jest.mock('@gauzy/core', () => {
 	const signature = jest.requireActual('../../../../../core/src/lib/webhook/webhook-signature');
-	return { __esModule: true, signWebhookPayload: signature.signWebhookPayload, verifyWebhookSignature: signature.verifyWebhookSignature };
+	return {
+		__esModule: true,
+		...jest.requireActual('../../../../../core/src/lib/core/util/hashed-token'),
+		...jest.requireActual('../../../../../core/src/lib/core/util/secret-box'),
+		signWebhookPayload: signature.signWebhookPayload,
+		verifyWebhookSignature: signature.verifyWebhookSignature
+	};
 });
 
 import { createServer, IncomingMessage, Server } from 'node:http';

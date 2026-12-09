@@ -25,7 +25,8 @@ export const AUDIT_ACTIONS = Object.freeze([
 	'person_link.report',
 	'person_request.answer',
 	'provision.accept',
-	'membership.sync'
+	'membership.sync',
+	'usage.report'
 ] as const);
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -64,7 +65,8 @@ export const AUDIT_DETAIL_KEYS = Object.freeze([
 	'held',
 	'restore',
 	'grant',
-	'voids'
+	'voids',
+	'period'
 ] as const);
 
 /** Who acted, without personal data. */

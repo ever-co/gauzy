@@ -4,6 +4,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -11,9 +12,11 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { OrderHistory } from './order-history.entity';
 import { OrderHistoryService } from './order-history.service';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import { CreateOrderHistoryDTO, UpdateOrderHistoryDTO } from './dto';
 
 /**
@@ -23,7 +26,8 @@ import { CreateOrderHistoryDTO, UpdateOrderHistoryDTO } from './dto';
  * rest of the platform uses. There is no second surface for this resource and no parallel controller.
  */
 @ApiTags('OrderHistory')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 @Controller('/order-history')
 export class OrderHistoryController extends CrudController<OrderHistory> {

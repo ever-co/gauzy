@@ -4,7 +4,9 @@
 
 Connects an Ever Gauzy installation to Ever Platform, links its organizations to Ever organizations, and keeps the state of each integration the organizations consent to in app.ever.co.
 
-**Off by default.** Unless `EVER_CONNECT_ENABLED=true`, the module is not part of the API at all: no route (`/api/ever-connect/*` answers 404), no timer, no HTTP client object, no request. Loaded but not connected, it sends nothing until the operator of the installation submits a connect code.
+**Off by default.** Unless `EVER_CONNECT_ENABLED=true`, the connection module is not part of the API at all: none of its routes (`/api/ever-connect/*` answers 404), no timer, no HTTP client object, no request. Loaded but not connected, it sends nothing until the operator of the installation submits a connect code.
+
+One route is always there, whatever the setting: the read-only [licence summary](#licence-and-members-suggestions-self-hosted-installations) of a self-hosted installation (`GET /api/ever-connect/licence-summary`). It reads this installation's database and sends nothing anywhere.
 
 The web part is [`@gauzy/plugin-ever-connect-ui`](../ever-connect-ui/README.md): **Integrations > Ever Platform**.
 
@@ -14,9 +16,11 @@ The web part is [`@gauzy/plugin-ever-connect-ui`](../ever-connect-ui/README.md):
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `EVER_CONNECT_ENABLED` unset, or anything but `true` | The module is not loaded. Nothing is sent, nothing is scheduled. Any value other than `true`/`false` is reported once in the log. |
 | `EVER_CONNECT_ENABLED=true`, not connected           | Loaded and idle: no request, no timer, until the operator connects (or `EVER_CONNECT_CODE` is set).                               |
+| The desktop apps (Gauzy Desktop with its integrated server, Gauzy Server, Gauzy API Server) | They set `EVER_CONNECT_ENABLED=true` for the API they run, unless `EVER_CONNECT_ENABLED` in their additional settings, or else in the environment the app was launched with, switches it off (`false`, `off`, `no`, `0`, `disabled`), so the setup wizard's "Connect after setup" leads to a working **Integrations > Ever Platform**. A blank setting counts as not set: the launch value applies, and with none (or a blank one) it is `true`. Any other value (not `true`, `on`, `yes`, `1`) is passed on as typed, so the first row applies: the module stays off and the log says once that the setting is not valid. Until someone connects, the row above applies: nothing is sent, unless `EVER_CONNECT_CODE` is set (see [Environment variables](#environment-variables)). |
 | Connected                                            | Only the requests listed below, each on its own trigger.                                                                          |
 | `EVER_APP_LAUNCHER_ENABLED` unset, or anything but `true` | The App Launcher's routes are not registered (404) and none of its reads is ever made, connected or not.                     |
 | `EVER_CONNECT_MEMBERSHIP_SYNC_ENABLED` unset, or anything but `true` | The membership sync's handler is not registered: membership events are acknowledged and nothing changes, and the members of linked organizations are never read. |
+| `EVER_CONNECT_USAGE_REPORTING_ENABLED` unset, or anything but `true` | The usage report's handler is not registered: usage reporting (`usage_reporting`) reads "coming soon", and no employee is counted or reported, whatever Ever Platform says. |
 
 ## Anonymous usage statistics
 
@@ -60,15 +64,19 @@ A spec checks this table against the outbound-call rows of the SDK's contracts p
 | 16  | `POST /v1/instances/me/disconnect`, `POST /v1/instances/me/keys`                                                     | the operator disconnects; the operator replaces the connection key                                                                         | nothing; the new public key and two proofs (signed with the old and the new key)    |
 | 18  | `PUT /v1/instances/me/public-url`, `DELETE /v1/instances/me/public-url`                                              | the operator reports or withdraws the installation's address, only while `instance_url` is enabled (consent in app.ever.co and the operator's accept) | the address the operator typed (`base_url`); never one read from this server's own host or settings |
 | 19  | `POST /v1/instances/me/person-links`, `DELETE /v1/instances/me/person-links/{ref}`                                  | a Gauzy user of a linked tenant links or unlinks an Ever ID while Sign in with Ever ID is enabled; the existing links once, when it starts | the Gauzy user id, the Ever ID issuer and subject, how the link was made, the tenant and organization ids, the tenant link, the tenant's name |
-| 20  | `POST /v1/instances/me/ack`                                                                                          | a person's deletion or export request arrives on the event feed                                                                           | the request's job id, the answer, a reason code or the link to this installation's own export |
+| 20  | `POST /v1/instances/me/ack`                                                                                          | a person's deletion or export request arrives on the event feed                                                                           | the request's job id, the answer, and only what that answer needs: a reason code (failed), the legal basis (retained_legal) or the link to this installation's own export (exported) |
 | 22  | `POST /v1/identity/resolve`                                                                                          | an Ever ID sign-in whose token carries none of Ever Platform's claims, while Sign in with Ever ID is enabled                               | the Ever ID issuer and subject                                                      |
 | 31  | `POST /v1/instances/me/integrations/{key}/accept`                                                                    | the operator accepts or declines an installation-wide integration                                                                          | the consent id, accepted or not                                                     |
 
-One more request, only with `EVER_CONNECT_PROVISION_ENABLED=true` (off by default, and not part of the table: the contract this release pins lists it for a later version of the API): `POST /v1/provision-intents/{jti}/complete` (row 26 of the contract). When: a workspace was created from Ever (`EVER_CONNECT_PROVISION_ENABLED=true`): right away, then again after 1 minute, longer each time, at most 4 hours apart, 8 attempts in all, until Ever Platform has it. What it carries: the request's id, this installation's id, the new tenant, organization and owner ids, the web app and API addresses.
+Two requests of these rows are never made: `PATCH /v1/instances/me/tenant-links/{link}` (row 5: it moves the link of a single-organization product to a new organization id; Gauzy links each organization on its own) and `DELETE /v1/instances/me/oidc-client` (row 14: disabling Sign in with Ever ID switches the client off on Ever Platform instead).
 
-One more, only with `EVER_CONNECT_MEMBERSHIP_SYNC_ENABLED=true` (not part of the table: the SDK this release pins has no method for it yet, so the plugin adds the operation, as the published contract describes it, to the SDK's operation table, and the call goes through the SDK's client like the others): `GET /v1/instances/me/tenant-links/{link}/memberships`. When: once after each start and after the feed answered `410 resync_required`, for each linked organization, every page of 100. What it carries: the link, the page size and the cursor of the previous page; it answers the members as the membership events name them (Ever ID issuer and subject, the Gauzy user when Ever Platform has a person link, the Ever role).
+One more request, only with `EVER_CONNECT_PROVISION_ENABLED=true` (off by default, and not part of the table: it is one of the contract's phase 3 rows): `POST /v1/provision-intents/{jti}/complete` (row 26 of the contract). When: a workspace was created from Ever (`EVER_CONNECT_PROVISION_ENABLED=true`): right away, then again after 1 minute, longer each time, at most 4 hours apart, 8 attempts in all, until Ever Platform has it. What it carries: the request's id, this installation's id, the new tenant, organization and owner ids, the web app and API addresses.
 
-Two more, only for an organization whose owner or administrator enabled them in app.ever.co (not part of the table either: the contract this release pins lists them for a later version of the API; see "Checking a contact on Ever Platform" and "Being found by your partners" below):
+One more, only with `EVER_CONNECT_MEMBERSHIP_SYNC_ENABLED=true` (off by default, and not part of the table; the call goes through the SDK's client like the others, with the operation as the published contract describes it): `GET /v1/instances/me/tenant-links/{link}/memberships` (row 38 of the contract). When: once after each start, after the feed answered `410 resync_required`, and, after a resync that failed, on a later read of the feed, no sooner than 30 seconds after the first failure (the wait doubling up to 15 minutes; with `EVER_CONNECT_FEED_MODE=interval` that read can come later; see "Missed changes" below), for each linked organization, page after page of 100, at most 1,000 pages a link (a longer list counts as a failed resync: nobody is removed for that link). What it carries: the link, the page size and the cursor of the previous page; it answers the members as the membership events name them (Ever ID issuer and subject, the Gauzy user when Ever Platform has a person link, the Ever role).
+
+One more, only with `EVER_CONNECT_USAGE_REPORTING_ENABLED=true` (off by default, and not part of the table): `POST /v1/instances/me/usage` (row 27 of the contract), for an organization whose link has usage reporting enabled. When: once when it is enabled, then once a day (with the heartbeat). What it carries: the meter `employees.reported`, the number of active employees of the linked organization and the day, with the organization's link (`Ever-Link-Id`); never a name, an e-mail address or an id of a person. See "Usage reporting" below.
+
+Two more, only for an organization whose owner or administrator enabled them in app.ever.co (not part of the table either: they are rows of the contract's phase 4, and the identifier upload is not served by version 1 of the Ever Platform API; see "Checking a contact on Ever Platform" and "Being found by your partners" below):
 
 - `GET /v1/lookup/salt` and `POST /v1/lookup` (row 13 of the contract), while the counterparty check is enabled. When: a person clicks **Check on Ever Platform** on a contact (or opens a contact, with the automatic check on); the salts at most once a day. What it carries: the salt version and at most 100 salted hashes, with the organization's link (`Ever-Link-Id`); never a value.
 - `PUT /v1/instances/me/tenant-links/{link}/identifiers` and `DELETE /v1/instances/me/tenant-links/{link}/identifiers` (row 12 of the contract), while discoverability is enabled. When: once when it is enabled, again when the organization's tax id changes and under a new salt version (checked at each heartbeat, with one salt read), and the removal when it is switched off. What it carries: the kind (`vat`), the salt version and the salted hash of the organization's tax id; never the tax id.
@@ -84,11 +92,12 @@ No request is made on sign-in or when a record changes, except the removal of th
 | Sign in with Ever ID (`ever_id_login`) | consent in app.ever.co, then the operator's accept; "coming soon" while Ever Platform says so    |
 | Check contacts on Ever Platform (`counterparty_lookup`) | consent in app.ever.co, for the organization; needs `features.lookup` in its entitlement |
 | Let your partners find you (`counterparty_discoverable`) | consent in app.ever.co only, for the organization; needs `features.discoverability` in its entitlement |
+| Usage reporting (`usage_reporting`)   | only with `EVER_CONNECT_USAGE_REPORTING_ENABLED=true` ("coming soon" otherwise): consent in app.ever.co (on Ever Cloud, the cloud terms), for the organization; needs `features.usage_reporting` in its entitlement |
 | Every other integration               | "coming soon": nothing of it moves, whatever Ever Platform says                                     |
 
 The definitions (what each one moves, why, how often, what Ever Platform keeps) are the Ever Platform SDK's, the same data app.ever.co shows on its consent screen; **Show scope** shows them read-only.
 
-An integration runs here only when this release has code for it: the three of the connection itself, and those a handler is registered for (the counterparty check and discoverability). Without one an integration reads "coming soon", whatever Ever Platform says: in this release, among others, granting a provider access (`provider_access`) and installs from apps.ever.co (`marketplace_installs`). Registering a handler is all it takes to make one available.
+An integration runs here only when this release has code for it: the three of the connection itself, and those a handler is registered for (the counterparty check and discoverability, and usage reporting with its switch on). Without one an integration reads "coming soon", whatever Ever Platform says: in this release, among others, granting a provider access (`provider_access`) and installs from apps.ever.co (`marketplace_installs`). Registering a handler is all it takes to make one available.
 
 ### Checking a contact on Ever Platform
 
@@ -110,6 +119,16 @@ An organization that wants partners who already know its tax id to find its Ever
 - The tax id and its hashes are never logged; the audit records the upload and its removal with ids and counts only. What is kept here is the salt versions of the last upload and whether a removal is pending (sealed, on the integration's row).
 
 `EVER_CONNECT_INTEGRATIONS_DENY=counterparty_lookup,counterparty_discoverable` (or the instance policy) switches both off for every organization of the installation at once: the button disappears and nothing more is sent.
+
+### Usage reporting
+
+Off unless `EVER_CONNECT_USAGE_REPORTING_ENABLED=true` (exactly), on an installation with `EVER_CONNECT_ENABLED=true`. Then, for each linked organization whose link has **Usage reporting** enabled on Ever Platform (an owner or administrator of the Ever organization consents in app.ever.co; on Ever Cloud it is part of the cloud terms) and whose entitlement includes `features.usage_reporting`:
+
+- **What is counted.** The organization's active employees: people (an agent employee is not one), active, not archived and not deleted. The count is made here; nothing else of the organization is read.
+- **What is sent.** `POST /v1/instances/me/usage` with one item, `{ "meter_key": "employees.reported", "quantity": <the count>, "period": "<YYYY-MM-DD>" }` (the day in UTC, five minutes back so a clock slightly ahead never names a day that has not started), and the organization's link in `Ever-Link-Id`. Ever Platform keeps the latest count of each month. The idempotency key names the link, the day and the count, so a report sent again (after a restart) is taken once.
+- **When.** Once when it is enabled, then once a day with the heartbeat, by the API process that holds the connection's lease. A report Ever Platform refuses (`422`) is not sent again that day; one it could not take (no answer, a server error, the integration not enabled there yet) is sent again at the next heartbeat. When it answers `429`, the day's pass stops there, and the links it left out go first at the next heartbeat.
+- **Switched off** (here, by the instance policy, by `EVER_CONNECT_INTEGRATIONS_DENY=usage_reporting`, or in app.ever.co), unlinked or disconnected: reports stop. What was sent before stays on Ever Platform for the time its consent screen states.
+- The audit records each report (`usage.report`) with the link id, the day, the count and whether it was taken; never a person.
 
 ### Switching off, disconnecting, revocation
 
@@ -159,7 +178,7 @@ When a person is added to an Ever organization linked to a Gauzy organization he
 
 - **Changes.** `created`: the user becomes a member of the organization (an inactive membership is made active again, else one is added) and gets the role. `role_changed`: the role, for an active member only. `removed`: an `ADMIN` the sync granted gives back the role before it, and the user's membership of the organization becomes inactive.
 - **Never:** deleting a user, a membership row or anything a person made; changing a `SUPER_ADMIN`; taking away an `ADMIN` given in Gauzy, or a role changed in Gauzy after the sync granted it (only the sync's own `ADMIN`, while the user still has it, is taken back; a role change the sync sees ends its grant for every organization). When the role the grant replaced was deleted meanwhile, the least-privileged role is given instead (`VIEWER`, else `EMPLOYEE`, else none). While another linked organization of the same tenant still holds the sync's current `ADMIN` grant, the `ADMIN` stays; the role given back is always the one that grant replaced (a grant made after the role was changed in Gauzy voids the earlier one).
-- **Missed changes (resync):** when the feed has to be resumed past changes it no longer keeps (`410 resync_required`, after a long time offline), and once after each start, the API process holding the lease reads the current members of each linked organization again (`GET /v1/instances/me/tenant-links/{link}/memberships`, 100 a page, every page; after a `410`, before the feed's position moves on, so a process that stops or loses the lease meanwhile leaves the resync to the next lease holder, which is answered `410` again; after a start, before the first read of the feed), checking it still holds the lease before each change, and applies them with the rules above, each right after the last change applied for the person (so the next event of the feed still applies after it, and an older one read again is skipped): someone the sync keeps as a member (its last change left them one) only gets the role, as `role_changed` does (made inactive in Gauzy, they are not made a member again); anyone else joins, as `created` does. Once a link's whole list was read, an active member the sync keeps whom the list no longer names is removed, as `removed` does; nobody else is (not a member who joined in Gauzy and was never named by Ever Platform, not a user with no Ever ID of that issuer here), and an empty list, or one with an entry that cannot be read, removes nobody. A resync that changes nothing writes no audit row; those that apply something say `source: resync` in their row. `404 module_disabled` (Ever Platform sends no membership changes) means there is nothing to make up for, said once in the log; any other failure stops the resync with a warning, and it is owed again: the process holding the lease runs it on a later read of the feed, after a wait that doubles from 30 seconds up to the feed's interval (the feed is read on meanwhile). The debt is kept on the connection row (`membershipResyncDueAt`), so a lease taken over by another process meanwhile still runs it once it is due. With the membership sync off, that column is neither read nor written. Logged by counts of outcome codes only.
+- **Missed changes (resync):** when the feed has to be resumed past changes it no longer keeps (`410 resync_required`, after a long time offline), and once after each start, the API process holding the lease reads the current members of each linked organization again (`GET /v1/instances/me/tenant-links/{link}/memberships`, 100 a page, every page up to 1,000 a link; after a `410`, before the feed's position moves on, so a process that stops or loses the lease meanwhile leaves the resync to the next lease holder, which is answered `410` again; after a start, before the first read of the feed), checking it still holds the lease before each change, and applies them with the rules above, each right after the last change applied for the person (so the next event of the feed still applies after it, and an older one read again is skipped): someone the sync keeps as a member (its last change left them one) only gets the role, as `role_changed` does (made inactive in Gauzy, they are not made a member again); anyone else joins, as `created` does. Once a link's whole list was read, an active member the sync keeps whom the list no longer names is removed, as `removed` does; nobody else is (not a member who joined in Gauzy and was never named by Ever Platform, not a user with no Ever ID of that issuer here), and an empty list, or one with an entry that cannot be read, removes nobody. A resync that changes nothing writes no audit row; those that apply something say `source: resync` in their row. `404 module_disabled` (Ever Platform sends no membership changes) means there is nothing to make up for, said once in the log; any other failure stops the resync with a warning, and it is owed again: the process holding the lease runs it on a later read of the feed, after a wait that doubles from 30 seconds up to the feed's interval (the feed is read on meanwhile). The debt is kept on the connection row (`membershipResyncDueAt`), so a lease taken over by another process meanwhile still runs it once it is due. With the membership sync off, that column is neither read nor written. Logged by counts of outcome codes only.
 - **Unlinking** an organization changes no role and no membership: what the sync applied stays as it is in Gauzy. From then on that organization's grant no longer keeps an `ADMIN` when another linked organization demotes or removes the person, and its events (a link that is no longer `linked`) change nothing.
 - **Repeats and order:** each applied event is one `membership.sync` audit row of the organization (ids, the Ever role, the roles before and after and the outcome), which is also how the sync remembers what it did: the same event again changes nothing, and an event older than the last one applied for that person and organization (by its time, then its id) is skipped; an event without its time is not applied. The change and its audit row are written in one transaction: a database failure rolls both back and fails the feed page, which is read again.
 
@@ -220,13 +239,71 @@ Tables `ever_connect_connection`, `ever_connect_link`, `ever_connect_integration
 - **After a disconnect** the connection row keeps its ids and times (status `disconnected`, no document, no key), the links stay as archived rows (`unlinked`, no document), and the integration states, the policy and the audit stay, for the operator.
 - **When a Gauzy organization or tenant is deleted**, its link is removed on Ever Platform (best effort) and here, and its rows are deleted from `ever_connect_link`, `ever_connect_integration`, `ever_connect_lookup_cache` and `ever_connect_audit`; the audit keeps one row of the installation saying a deleted organization's link was removed, without the organization's ids. The tables have no foreign keys, so this runs when Gauzy deletes the organization through its entities and, for any other deletion, before each heartbeat, each read of the event feed and each re-read of the states.
 
+## Licence and members suggestions (self-hosted installations)
+
+A self-hosted installation needs no account, no licence and no connection: every feature works, for any number of members. This part only **suggests**, to the people who run the installation, connecting to Ever Platform and buying members. It refuses, holds and limits nothing: there is no check where an employee, an agent, a user or an invite is created, no route answers differently above a number of members, and setup asks for no licence key. `licence-no-guard.spec.ts` pins that.
+
+### `GET /api/ever-connect/licence-summary`
+
+Always part of the API, also with `EVER_CONNECT_ENABLED` unset: it is a small module of its own (`EverConnectLicencePlugin`), and the connection module stays unloaded. It reads this installation's database only (the count, and the entitlement document already stored): **it makes no request, to Ever Platform or anywhere else**, writes nothing, and is answered with `Cache-Control: no-store`.
+
+- **Who**: the owners and administrators of the tenant (roles `SUPER_ADMIN` and `ADMIN`); everyone else gets 403. On an installation with more than one tenant only its operator gets it (404 for everyone else): a tenant there does not run the installation.
+- **Answer**:
+
+    ```json
+    {
+    	"selfHosted": true,
+    	"connectAvailable": true,
+    	"connected": true,
+    	"licence": { "ids": ["EVR-…"], "planCode": "…", "tier": "paid", "status": "valid" },
+    	"members": { "used": 27, "employees": 25, "agents": 2, "covered": 25 },
+    	"state": "over",
+    	"notice": { "kind": "over_licence", "members": 27, "covered": 25, "extra": 2 },
+    	"pricing": { "includedMembers": 25, "additionalMemberMonthlyUsd": 5 },
+    	"links": {
+    		"connect": "https://app.ever.co/connect/new?product=gauzy",
+    		"addMembers": "https://app.ever.co/o/<handle>/billing",
+    		"pricing": "https://gauzy.co/pricing"
+    	}
+    }
+    ```
+
+- **What is counted** (`members.used`): the active employees of the caller's tenant that are neither archived nor deleted, people (`employees`) and agents (`agents`, `employee.kind = 'agent'`) together, with one `COUNT` on `employee`. Inactive, archived and deleted records are not counted. Nothing else uses this number: payroll, the statistics and the usage report count as they did.
+- **What a licence covers** (`members.covered`): `limits.members` of the installation's verified entitlement document, when it is a whole number of 0 or more. `-1` (unlimited), no document, or a document that expired: `null`, and then the installation is never said to be over its licence.
+- **`connectAvailable`**: `true` where the connection module is loaded (`EVER_CONNECT_ENABLED=true`), so a connect code can be used on **Integrations > Ever Platform**.
+- **`state`**:
+    - `cloud`: Ever operates the installation (see below). Nothing is counted, nothing is read, nothing is shown.
+    - `not_connected`: no connection to Ever Platform, or the connection is switched off, or what is stored of it cannot be read (see `notice`).
+    - `no_licence`: connected, and the document names no licence (the free tier, or no document yet).
+    - `covered`: a licence, and the members are within what it covers, or what it covers is not known.
+    - `over`: a licence that covers fewer members than there are.
+- **`notice`**: the one suggestion the web app may show. `over_licence` when `state` is `over`; `no_licence` when there is no licence and there are more than 25 members (`LICENCE_INCLUDED_MEMBERS`, what a licence includes); otherwise `null`. `extra` is `members - covered`. When the stored connection cannot be read (its tables are missing), or a document is stored and cannot be read (the secret that protects it changed, or it is damaged), the answer is `not_connected` with `notice: null`: a licence may be in what could not be read, so the installation is never told it has none, and nothing is suggested on a guess.
+- **`links`**: where the buttons lead. `pricing` is the product's own page (`https://ever.team/pricing` when `EVER_STATS_SERVES` is exactly `teams`); `addMembers` carries the handle of the Ever organization the installation is connected to, which Ever Platform already has, and nothing else.
+
+Another web app of the same installation (Ever Teams) shows the same suggestions by reading this route with the person's own token: `state`, `notice`, `members`, `pricing` and `links` are all it needs, and any answer other than 200 means "show nothing".
+
+### Ever-operated installations never get a suggestion
+
+There the answer is `{ "selfHosted": false, "state": "cloud", "notice": null, … }` and the employees are not even counted. An installation is Ever-operated when either holds:
+
+1. its operator declared it: `EVER_INSTALL_SOURCE=cloud`;
+2. it answers on one of Ever's own domains (`gauzy.co`, `ever.team`, `ever.works`, `ever.co`, and their subdomains): the host of `API_BASE_URL` or `CLIENT_BASE_URL`, or of the request itself (`Host`, `X-Forwarded-Host`, `Origin`).
+
+The second is a safety net for an Ever deployment that does not declare its install source. It only ever hides the suggestions: it changes nothing else, and not the install source the installation reports. The web app applies the same rule before it asks (see its README), so on Ever's cloud the route is not even called.
+
+### What is shown, to whom, and what is sent
+
+- **Shown** by [`@gauzy/plugin-ever-connect-ui`](../ever-connect-ui/README.md), to owners and administrators only, never to a regular member: a Licence section on **Integrations > Ever Platform**, one notice that can be dismissed, and an optional "Connect to Ever Platform" card on the first-run page and in the desktop setup wizard ("Connect" or "Not now").
+- **Blocked**: nothing. No code reads the summary to decide anything.
+- **Sent**: nothing new. The summary is made from what the installation already has. While the installation is not connected, nothing about its members, its licence or these suggestions leaves it. Connecting sends what "What connecting sends" lists, as before. The buttons are plain links to app.ever.co or to the product's site, opened in a new tab.
+
 ## Environment variables
 
 | Variable                                               | Default               | Meaning                                                                                                                               |
 | ------------------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `EVER_CONNECT_ENABLED`                                 | unset (off)           | `true` loads the module                                                                                                               |
 | `EVER_PLATFORM_API_URL`                                | `https://api.ever.co` | Ever Platform's address (https; plain http only for a local or private address, with a warning). An address that cannot be used means nothing is sent |
-| `EVER_CONNECT_CODE`                                    | unset                 | a connect code used once at the first start; any answer uses it up, only a network failure is retried                                 |
+| `EVER_CONNECT_CODE`                                    | unset                 | a connect code used from the first start; tried again later only after a network failure or a refusal made here before the code is sent (`platform_url_unusable`, `key_material_missing`, `keys_unverifiable`); any other answer, `code_invalid` included, uses it up                                 |
 | `EVER_CONNECT_INTEGRATIONS_DENY`                       | unset                 | integration keys denied for every organization (comma separated, or `*`)                                                              |
 | `EVER_CONNECT_FEED_MODE`                               | `longpoll`            | `interval`: one read of the event feed every 15 minutes                                                                               |
 | `EVER_CONNECT_PROVISION_ENABLED`                       | unset (off)           | `true` (exactly) lets a person create a workspace from Ever (see "Creating a workspace from Ever"); otherwise its routes answer 404 |
@@ -246,4 +323,4 @@ Tables `ever_connect_connection`, `ever_connect_link`, `ever_connect_integration
 
 ## How to verify yourself
 
-Run the API with `EVER_CONNECT_ENABLED` unset and capture its traffic (for example `tcpdump -i any host api.ever.co`, or a Compose network with `internal: true`): there is none from this module, and `/api/ever-connect/status` answers 404. Set `EVER_CONNECT_ENABLED=true` without connecting: still none. After connecting, every request is one of the table above.
+Run the API with `EVER_CONNECT_ENABLED` unset and capture its traffic (for example `tcpdump -i any host api.ever.co`, or a Compose network with `internal: true`): there is none from this module, and `/api/ever-connect/status` answers 404. `/api/ever-connect/licence-summary` answers an owner or administrator in that state too, and asking for it causes no traffic either. Set `EVER_CONNECT_ENABLED=true` without connecting: still none. After connecting, every request is one of the table above.

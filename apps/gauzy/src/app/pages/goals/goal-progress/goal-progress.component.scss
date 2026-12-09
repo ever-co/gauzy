@@ -1,0 +1,61 @@
+$bar-height: 3px;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.goal-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.25rem;
+  align-items: center;
+  gap: 0.5rem;
+  // A bar as wide as a wide table's column says no more than this one.
+  max-width: 16rem;
+}
+
+.percent {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--gauzy-text-color-1, inherit);
+}
+
+.track {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.track ::ng-deep nb-progress-bar {
+  .progress-container {
+    height: $bar-height;
+    border-radius: 9999px;
+    background-color: var(--gauzy-hover-tint, rgba(126, 126, 143, 0.12));
+  }
+
+  .progress-value {
+    border-radius: 9999px;
+
+    // The bar is 5px tall; the percentage is already spelled out beside it.
+    span {
+      display: none;
+    }
+  }
+}
+
+// Where a steady pace would be by now: a hairline across the bar.
+.expected {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-inline-start: -1px;
+  border-radius: 1px;
+  background: var(--gauzy-text-color-1, var(--text-basic-color));
+}
+
+.none {
+  color: var(--gauzy-text-color-2, rgba(126, 126, 143, 1));
+}

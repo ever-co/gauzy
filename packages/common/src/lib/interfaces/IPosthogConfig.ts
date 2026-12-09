@@ -1,3 +1,6 @@
+/** The host product analytics events are sent to when neither the environment nor a setting names one. */
+export const DEFAULT_POSTHOG_HOST = 'https://app.posthog.com';
+
 /**
  * Represents a configuration object for PostHog server settings.
  */

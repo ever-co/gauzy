@@ -124,7 +124,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
           RELEASE_OWNER: 'ever-co'
-          RELEASE_REPO: 'ever-gauzy-mcp-server'
+          RELEASE_REPO: 'gauzy-mcp-server'
           RELEASE_TYPE: 'release'
         with:
           # The PAT the build jobs publish with; this job's own GITHUB_TOKEN is read-only.
@@ -302,9 +302,9 @@ jobs:
             console.log(script.servermcp(true))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_MCP_SERVER_APP_NAME: 'gauzy-mcp-server'
-          DESKTOP_MCP_SERVER_REPO_NAME: 'ever-gauzy-mcp-server'
+          DESKTOP_MCP_SERVER_REPO_NAME: 'gauzy-mcp-server'
           DESKTOP_MCP_SERVER_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_MCP_SERVER_APP_DESCRIPTION: 'Gauzy MCP Server'
@@ -613,9 +613,9 @@ jobs:
             console.log(script.servermcp(true))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_MCP_SERVER_APP_NAME: 'gauzy-mcp-server'
-          DESKTOP_MCP_SERVER_REPO_NAME: 'ever-gauzy-mcp-server'
+          DESKTOP_MCP_SERVER_REPO_NAME: 'gauzy-mcp-server'
           DESKTOP_MCP_SERVER_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_MCP_SERVER_APP_DESCRIPTION: 'Gauzy MCP Server'
@@ -844,9 +844,9 @@ jobs:
             console.log(script.servermcp(true))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_MCP_SERVER_APP_NAME: 'gauzy-mcp-server'
-          DESKTOP_MCP_SERVER_REPO_NAME: 'ever-gauzy-mcp-server'
+          DESKTOP_MCP_SERVER_REPO_NAME: 'gauzy-mcp-server'
           DESKTOP_MCP_SERVER_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_MCP_SERVER_APP_DESCRIPTION: 'Gauzy MCP Server'
@@ -929,7 +929,7 @@ jobs:
         with:
           token: ${{ secrets.GH_TOKEN }}
           owner: 'ever-co'
-          repo: 'ever-gauzy-mcp-server'
+          repo: 'gauzy-mcp-server'
           tag: ${{ needs.check-release-tag.outputs.tag }}
           app-package-json: 'apps/server-mcp/src/package.json'
 
@@ -1181,9 +1181,9 @@ jobs:
           AZURE_CODE_SIGNING_ACCOUNT: ${{ vars.AZURE_CODE_SIGNING_ACCOUNT || 'ever' }}
           AZURE_CODE_SIGNING_ENDPOINT: ${{ vars.AZURE_CODE_SIGNING_ENDPOINT || 'https://eus.codesigning.azure.net/' }}
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_MCP_SERVER_APP_NAME: 'gauzy-mcp-server'
-          DESKTOP_MCP_SERVER_REPO_NAME: 'ever-gauzy-mcp-server'
+          DESKTOP_MCP_SERVER_REPO_NAME: 'gauzy-mcp-server'
           DESKTOP_MCP_SERVER_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_MCP_SERVER_APP_DESCRIPTION: 'Gauzy MCP Server'
@@ -1544,9 +1544,9 @@ jobs:
           # WINDOWS_PUBLISHER_NAME the bump script emits no signer, so ARM64 builds
           # unsigned and succeeds; electron-updater verification stays off for it. x64 signs.
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_MCP_SERVER_APP_NAME: 'gauzy-mcp-server'
-          DESKTOP_MCP_SERVER_REPO_NAME: 'ever-gauzy-mcp-server'
+          DESKTOP_MCP_SERVER_REPO_NAME: 'gauzy-mcp-server'
           DESKTOP_MCP_SERVER_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_MCP_SERVER_APP_DESCRIPTION: 'Gauzy MCP Server'

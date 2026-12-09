@@ -405,6 +405,20 @@ export const ApiErrorCode = {
 	JOB_DEAD_LETTER_STATE_INVALID: 'JOB_DEAD_LETTER_STATE_INVALID',
 
 	/* ------------------------------------------------------------------ *
+	 * The administration console: the operator's installation routes and job controls
+	 * ------------------------------------------------------------------ */
+
+	/** A job's schedule override is neither a cron expression the scheduler can run nor `every:<ms>` in bounds. */
+	ADMIN_SCHEDULE_INVALID: 'ADMIN_SCHEDULE_INVALID',
+	/** An installation route was called by someone who does not operate the installation. */
+	ADMIN_OPERATOR_REQUIRED: 'ADMIN_OPERATOR_REQUIRED',
+	/**
+	 * An installation route was called where nobody operates the installation: more than one tenant and no
+	 * `EVER_OPERATOR_USER_IDS`. Nobody may act on its installation pages until that list names someone.
+	 */
+	ADMIN_OPERATOR_NOT_NAMED: 'ADMIN_OPERATOR_NOT_NAMED',
+
+	/* ------------------------------------------------------------------ *
 	 * Screen capture — the monitoring settings of an organization
 	 * ------------------------------------------------------------------ */
 
@@ -415,6 +429,52 @@ export const ApiErrorCode = {
 	 * `screenshotCaptureAcknowledgement` setting all three to `true`.
 	 */
 	SCREENSHOT_CAPTURE_ACKNOWLEDGEMENT_REQUIRED: 'SCREENSHOT_CAPTURE_ACKNOWLEDGEMENT_REQUIRED',
+
+	/* ------------------------------------------------------------------ *
+	 * Time tracking and tasks — a write a bound write guard refused (`time-tracking.ports.ts`), answered with
+	 * `422`. Only a feature that binds a guard returns them; an installation that binds none never does.
+	 * ------------------------------------------------------------------ */
+
+	/** A time entry of an approved, locked timesheet would be added, changed or deleted. */
+	TIMESHEET_LOCKED: 'TIMESHEET_LOCKED',
+	/** A holder of the approval permission approves their own timesheet where the organization refuses it. */
+	TIMESHEET_SELF_APPROVAL: 'TIMESHEET_SELF_APPROVAL',
+	/** Time would be tracked on a done or cancelled task where the organization refuses it. */
+	TASK_CLOSED_NO_TIME: 'TASK_CLOSED_NO_TIME',
+	/** A dependency between two tasks would close a cycle. */
+	TASK_DEPENDENCY_CYCLE: 'TASK_DEPENDENCY_CYCLE',
+	/** A task would move to a done status while a task it depends on is still open. */
+	TASK_PREDECESSOR_OPEN: 'TASK_PREDECESSOR_OPEN',
+	/** An open task would sit under a done parent where the organization refuses it. */
+	TASK_PARENT_DONE: 'TASK_PARENT_DONE',
+
+	/* ------------------------------------------------------------------ *
+	 * Task templates — a plan of tasks that cannot be turned into tasks
+	 * ------------------------------------------------------------------ */
+
+	/** The template is inactive or archived, so no task is created from it. Returned with `422`. */
+	TASK_TEMPLATE_INACTIVE: 'TASK_TEMPLATE_INACTIVE',
+	/**
+	 * The template's keys do not hold together: two tasks share a key, a parent or a dependency names a key the
+	 * template does not hold, a task depends on itself, or parents or dependencies form a cycle. `details` names the
+	 * keys, and the chain of a dependency cycle. Returned with `422`.
+	 */
+	TASK_TEMPLATE_INVALID: 'TASK_TEMPLATE_INVALID',
+
+	/* ------------------------------------------------------------------ *
+	 * Offline sync: the operations a device captured offline
+	 * ------------------------------------------------------------------ */
+
+	/** No feature of this installation registered the operation's kind; nothing was stored. */
+	OFFLINE_KIND_UNKNOWN: 'OFFLINE_KIND_UNKNOWN',
+	/** The client operation id already names another operation of the tenant; nothing was applied. */
+	OFFLINE_OPERATION_ID_REUSED: 'OFFLINE_OPERATION_ID_REUSED',
+	/** The feature that owns the kind answered a decision that cannot be stored; the operation is refused. */
+	OFFLINE_KIND_ANSWER_INVALID: 'OFFLINE_KIND_ANSWER_INVALID',
+	/** The resolution is not one of the exception's choices. `details.choices` lists them. */
+	OFFLINE_EXCEPTION_CHOICE_UNKNOWN: 'OFFLINE_EXCEPTION_CHOICE_UNKNOWN',
+	/** The exception was resolved, or is being resolved, with another choice. `details.resolution` names it. */
+	OFFLINE_EXCEPTION_RESOLVED: 'OFFLINE_EXCEPTION_RESOLVED',
 
 	/* ------------------------------------------------------------------ *
 	 * Platform — the floor every route falls back to

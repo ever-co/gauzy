@@ -6,10 +6,10 @@
 	"homepage": "https://gauzy.co",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy.git"
+		"url": "https://github.com/ever-co/gauzy.git"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"private": true,
 	"author": {
@@ -29,6 +29,7 @@
 		"@gauzy/core": "^0.1.0",
 		"@gauzy/plugin": "^0.1.0",
 		"@gauzy/scheduler": "^0.1.0",
+		"@gauzy/plugin-admin-console": "^0.1.0",
 		"@gauzy/plugin-cart": "^0.1.0",
 		"@gauzy/plugin-catalog": "^0.1.0",
 		"@gauzy/plugin-changelog": "^0.1.0",

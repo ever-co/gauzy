@@ -3,6 +3,7 @@ import { UseGuards } from '@nestjs/common';
 import { ID } from '@gauzy/contracts';
 import { connectionFromOffsetPage, deliverPayloadAsIs, FEATURE_GRAPHQL, IConnectionPageSelection, resolveConnectionWindow, EventBus, FeatureFlagGuard, GraphqlConnection, PermissionGuard, Permissions, TenantPermissionGuard, tenantScopedEventStream } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../../catalog.permissions';
 import { CollectionChannel } from '../../collection-channel/collection-channel.entity';
 import { CollectionChannelService } from '../../collection-channel/collection-channel.service';
@@ -73,10 +74,14 @@ export function toCollectionWrite(input: CollectionWriteInput | null | undefined
  * caller with nothing red anywhere. One statement on the class puts every field behind it, and a tenant
  * that switched the capability off is answered the refusal a disabled capability's routes answer with a
  * 404.
+ *
+ * `FEATURE_CATALOG` stands beside it on every catalogue resolver, the code every catalogue route is gated on,
+ * so GraphQL never serves what REST refuses.
  */
 @Resolver('Collection')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(CatalogFeatures.CATALOG)
 export class CollectionResolver {
 	/**
 	 * The channel rows each collection object was resolved with when no operation context is at hand, so

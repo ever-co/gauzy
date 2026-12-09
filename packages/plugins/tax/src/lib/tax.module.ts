@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { RolePermissionModule } from '@gauzy/core';
+import { FeatureModule, RolePermissionModule } from '@gauzy/core';
 import { resolvers } from './graphql/resolvers';
 import { TaxCategoryController } from './tax-category/tax-category.controller';
 import { TaxCategory } from './tax-category/tax-category.entity';
@@ -34,12 +34,15 @@ import { TypeOrmTaxRegimeRateRepository } from './tax-regime-rate/repository/typ
  * ORM at bootstrap; the repositories are the providers the services inject, one pair per entity. The
  * resolvers are provided here rather than by the host: a plugin's resolver may inject whatever its own
  * module imports, and the module is what supplies it, which is also why every service below is exported.
+ * `FeatureModule` is imported because `FeatureFlagGuard`, which the controllers carry, reads the feature
+ * service from this module.
  */
 @Module({
 	controllers: [TaxCategoryController, TaxRateController, TaxRegimeController],
 	imports: [
 		TypeOrmModule.forFeature([TaxCategory, TaxRate, TaxRatePart, TaxRegime, TaxRegimeRate]),
 		MikroOrmModule.forFeature([TaxCategory, TaxRate, TaxRatePart, TaxRegime, TaxRegimeRate]),
+		FeatureModule,
 		RolePermissionModule
 	],
 	providers: [

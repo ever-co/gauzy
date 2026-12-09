@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { PostHog } from 'posthog-node';
+import { DEFAULT_POSTHOG_HOST } from '@gauzy/common';
 import { RequestContext } from '@gauzy/core';
 import { PosthogModuleOptions } from './posthog.interfaces';
 import { POSTHOG_MODULE_OPTIONS } from './posthog.constants';
@@ -75,7 +76,7 @@ export class PosthogService implements OnModuleDestroy {
 	 */
 	private createClient(options: PosthogModuleOptions): PostHog {
 		return new PostHog(options.apiKey, {
-			host: options.apiHost || 'https://app.posthog.com',
+			host: options.apiHost || DEFAULT_POSTHOG_HOST,
 			enableExceptionAutocapture: options.enableErrorTracking,
 			flushAt: options.flushAt || 20,
 			flushInterval: options.flushInterval || 10000,

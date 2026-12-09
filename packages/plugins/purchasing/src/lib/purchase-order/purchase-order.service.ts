@@ -4,6 +4,7 @@ import { DatabaseTypeEnum } from '@gauzy/config';
 import { CurrencyCode, DecimalString, ID } from '@gauzy/contracts';
 import {
 	ApiErrorCode,
+	EventOutboxService,
 	OrganizationVendor,
 	RequestContext,
 	readAffectedRows,
@@ -22,6 +23,7 @@ import {
 	PurchaseOrderStatus
 } from '../purchasing.types';
 import { isAtLeastQuantity, sumQuantity, toQuantityUnits } from '../purchasing.quantity';
+import { purchaseOrderConfirmedEvent } from '../events/purchasing.events';
 import { PurchaseOrderLine } from '../purchase-order-line/purchase-order-line.entity';
 import { PurchaseOrderLineService } from '../purchase-order-line/purchase-order-line.service';
 import { PurchaseOrder } from './purchase-order.entity';
@@ -103,7 +105,9 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 		private readonly sequenceService: SequenceService,
 		@Optional()
 		@Inject(PURCHASING_APPROVAL)
-		private readonly approval?: IPurchaseApprovalPort
+		private readonly approval?: IPurchaseApprovalPort,
+		@Optional()
+		private readonly outbox?: EventOutboxService
 	) {
 		super(typeOrmPurchaseOrderRepository, mikroOrmPurchaseOrderRepository);
 	}
@@ -469,10 +473,7 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	 * @returns The header totals.
 	 */
 	private async totalsOn(manager: EntityManager, purchaseOrder: PurchaseOrder): Promise<Record<string, unknown>> {
-		const lines = (await manager.find(PurchaseOrderLine, {
-			where: { purchaseOrderId: purchaseOrder.id, ...this.writeScope } as never,
-			order: { createdAt: 'ASC' } as never
-		})) as PurchaseOrderLine[];
+		const lines = await this.linesOn(manager, purchaseOrder.id);
 
 		for (const line of lines) {
 			line.total = this.lineService.computeLineAmounts(
@@ -483,6 +484,18 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 		}
 
 		return { ...this.lineService.computeTotalsForLines(lines, purchaseOrder.currency, purchaseOrder.shippingTotal) };
+	}
+
+	/**
+	 * @param manager The open transaction.
+	 * @param purchaseOrderId The order.
+	 * @returns Its live lines as the transaction sees them, oldest first.
+	 */
+	private async linesOn(manager: EntityManager, purchaseOrderId: ID): Promise<PurchaseOrderLine[]> {
+		return (await manager.find(PurchaseOrderLine, {
+			where: { purchaseOrderId, ...this.writeScope } as never,
+			order: { createdAt: 'ASC' } as never
+		})) as PurchaseOrderLine[];
 	}
 
 	/*
@@ -625,6 +638,9 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	 * is answered by receiving what does arrive and closing the order short, which leaves the
 	 * difference visible instead of rewriting the commitment that was made.
 	 *
+	 * The confirmation and its `purchasing.purchase_order.confirmed` fact commit in one transaction, decided on the
+	 * order read under its row lock: an append that fails leaves the order `SENT`, so the same request confirms it again.
+	 *
 	 * @param id The order being acknowledged.
 	 * @param options The revised expected date and an operator note.
 	 * @returns The acknowledged order.
@@ -634,23 +650,50 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 		id: ID,
 		options: { expectedAt?: Date; note?: string; expectedVersion?: number } = {}
 	): Promise<PurchaseOrder> {
-		const purchaseOrder = await this.findOneScoped(id);
+		await this.typeOrmPurchaseOrderRepository.manager.transaction(async (manager: EntityManager) => {
+			const purchaseOrder = await this.lockOrder(manager, id);
 
-		this.assertVersion(purchaseOrder, options.expectedVersion);
-		this.assertStatus(purchaseOrder, [PurchaseOrderStatus.SENT], 'acknowledged');
+			this.assertVersion(purchaseOrder, options.expectedVersion);
+			this.assertStatus(purchaseOrder, [PurchaseOrderStatus.SENT], 'acknowledged');
 
-		await this.commitTransition(
-			purchaseOrder,
-			{
+			const confirmation = {
 				status: PurchaseOrderStatus.ACKNOWLEDGED,
 				acknowledgedAt: new Date(),
 				expectedAt: options.expectedAt ?? purchaseOrder.expectedAt,
 				note: options.note ?? purchaseOrder.note
-			},
-			options.expectedVersion
-		);
+			};
+			const version = await this.commitTransition(
+				purchaseOrder,
+				confirmation,
+				options.expectedVersion,
+				this.versionedWriterOn(manager)
+			);
+
+			await this.announceConfirmed(manager, Object.assign(purchaseOrder, confirmation, { version }));
+		});
 
 		return await this.findOneScoped(id);
+	}
+
+	/**
+	 * Appends `purchasing.purchase_order.confirmed` to the platform outbox, with the order's lines and what each still
+	 * waits for, on the confirmation's transaction.
+	 *
+	 * The lines are read while the transaction holds the order's row lock, which a delivery takes before it moves a
+	 * line, so the fact states the order as confirmed and never a delivery posted after it.
+	 *
+	 * @param manager The confirmation's transaction.
+	 * @param purchaseOrder The order as the confirmation left it.
+	 */
+	private async announceConfirmed(manager: EntityManager, purchaseOrder: PurchaseOrder): Promise<void> {
+		if (!this.outbox) {
+			return;
+		}
+
+		const lines = await this.linesOn(manager, purchaseOrder.id);
+		const event = purchaseOrderConfirmedEvent(purchaseOrder, lines);
+
+		await this.outbox.append(manager, event);
 	}
 
 	/**
@@ -830,19 +873,33 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 		const locked = new Map<ID, PurchaseOrder>();
 
 		for (const id of [...new Set(ids.map((one) => String(one)))].sort()) {
-			const purchaseOrder = (await manager.findOne(PurchaseOrder, {
-				where: { id, ...this.writeScope } as never,
-				...(this.takesRowLocks(manager) ? { lock: { mode: 'pessimistic_write' as const } } : {})
-			})) as PurchaseOrder | null;
-
-			if (!purchaseOrder) {
-				throw new NotFoundException(`PURCHASE_ORDER_NOT_FOUND: purchase order '${id}' could not be found.`);
-			}
+			const purchaseOrder = await this.lockOrder(manager, id);
 
 			locked.set(purchaseOrder.id, purchaseOrder);
 		}
 
 		return locked;
+	}
+
+	/**
+	 * Reads one order of the caller's on a transaction and holds its row until the transaction ends.
+	 *
+	 * @param manager The open transaction.
+	 * @param id The order.
+	 * @returns The order, read under its lock.
+	 * @throws NotFoundException when the order is not the caller's.
+	 */
+	private async lockOrder(manager: EntityManager, id: ID): Promise<PurchaseOrder> {
+		const purchaseOrder = (await manager.findOne(PurchaseOrder, {
+			where: { id, ...this.writeScope } as never,
+			...(this.takesRowLocks(manager) ? { lock: { mode: 'pessimistic_write' as const } } : {})
+		})) as PurchaseOrder | null;
+
+		if (!purchaseOrder) {
+			throw new NotFoundException(`PURCHASE_ORDER_NOT_FOUND: purchase order '${id}' could not be found.`);
+		}
+
+		return purchaseOrder;
 	}
 
 	/**
@@ -1368,6 +1425,7 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	 * @param purchaseOrder The order as it was read, which is the version the write is predicated on.
 	 * @param patch The columns to write, without a version.
 	 * @param expectedVersion The version the caller stated, when it stated one.
+	 * @param writer Where the statement goes: the base repository, or a caller's open transaction.
 	 * @returns The version the order now holds, for a second write in the same operation.
 	 * @throws ConflictException with `PURCHASE_ORDER_VERSION_CONFLICT` when the row moved on, and with
 	 * `PURCHASE_ORDER_NOT_FOUND` when it is gone.
@@ -1375,12 +1433,13 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	private async commitTransition(
 		purchaseOrder: Pick<IPurchaseOrder, 'id' | 'version'>,
 		patch: Record<string, unknown>,
-		expectedVersion?: number
+		expectedVersion?: number,
+		writer: Parameters<typeof commitVersionedUpdate>[0] = this.versionedWriter()
 	): Promise<number> {
 		const read = purchaseOrder.version ?? 1;
 
 		try {
-			const committed = await commitVersionedUpdate(this.versionedWriter(), {
+			const committed = await commitVersionedUpdate(writer, {
 				id: purchaseOrder.id,
 				// A caller that stated the version it read is measured against exactly that version; one
 				// that stated none is measured against the version this request read, which the wildcard

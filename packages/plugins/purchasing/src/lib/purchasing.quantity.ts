@@ -282,3 +282,27 @@ export function quantityWithTolerance(
 
 	return fromQuantityUnits(ordered + allowance);
 }
+
+/**
+ * What an order line is still waiting for: the ordered quantity less everything that arrived against it,
+ * good or damaged, floored at zero. A damaged unit was delivered and counts against the order exactly like a
+ * good one, and a line received past its quantity within its allowance waits for nothing.
+ *
+ * @param ordered The line's ordered quantity.
+ * @param received The good units received against it.
+ * @param damaged The damaged units received against it.
+ * @returns The open remainder, at the storage scale.
+ */
+export function openLineQuantity(
+	ordered: DecimalString | number | null | undefined,
+	received: DecimalString | number | null | undefined,
+	damaged: DecimalString | number | null | undefined
+): DecimalString {
+	const settled = sumQuantity([received, damaged]);
+
+	if (isGreaterThanQuantity(settled, ordered)) {
+		return fromQuantityUnits(ZERO);
+	}
+
+	return subtractQuantity(ordered, settled);
+}

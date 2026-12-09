@@ -30,13 +30,13 @@
   gate, state reader, events, errors) and `ApprovalPolicyTypesStringEnum.WORKFLOW` in
   `packages/contracts/src/lib/approval-policy.model.ts`; export from `packages/contracts/src/index.ts`. Test:
   contract compile spec; definition schema spec `packages/contracts/src/lib/workflow.model.spec.ts`.
-- [ ] **T2**. Router contract in `packages/contracts/src/lib/request-approval.model.ts` (`IRequestApprovalRouter`,
+- [x] **T2**. Router contract in `packages/contracts/src/lib/request-approval.model.ts` (`IRequestApprovalRouter`,
   `REQUEST_APPROVAL_ROUTER`) and its calls in `ra/request-approval.service.ts` (`answer`, admin and employee status
   updates), the time-off and equipment-sharing status handlers
   (`packages/core/src/lib/time-off-request/commands/handlers/time-off.status.handler.ts`,
   `packages/core/src/lib/equipment-sharing/commands/handlers/equipment-sharing.status.handler.ts`), plus
   `settleByWorkflow`. Test: every existing request-approval spec green unbound; router specs (handled, not handled,
-  settled outside) in `ra/request-approval.router.spec.ts`.
+  settled outside) in `ra/request-approval.router.spec.ts`. (PR #12237, 850fc56f58; changed 2026-11-29: `settleByWorkflow` takes an optional transaction manager, so a router finishing a workflow inside `route()` does not wait on its own row lock)
 - [ ] **T3**. Plugin scaffold `packages/plugins/workflows` (`package.json`, `project.json`, `tsconfig.json`,
   `jest.config.ts`, `eslint.config.cjs`, `src/index.ts`), `wf/workflows-enabled.ts` (exact `true`), path mapping in
   `tsconfig.base.json`, `.env.sample`; `wf/workflows.features.ts` (`FEATURE_WORKFLOWS`, default off);
@@ -67,7 +67,7 @@
   `wf/workflows.plugin.ts`, `wf/workflows.module.ts`; `apps/api/src/plugins.ts` entry behind the flag;
   `WorkflowsSchedulePlugin` (`wf/schedule/workflows-schedule.plugin.ts`) in `apps/worker/src/plugins.ts`. Test: plugin
   list specs of API and worker (absent when off).
-- [ ] **T53**. Core settler registry `ra/request-approval-settler.registry.ts` (`registerRequestApprovalSettler(type,
+- [x] **T53**. Core settler registry `ra/request-approval-settler.registry.ts` (`registerRequestApprovalSettler(type,
   settle)`, one settler per type), called by `RequestApprovalStatusHandler.settleLinkedDocument`
   (`ra/commands/handlers/request-approval.status.handler.ts`) on the answer's transaction for types other than time off
   and equipment sharing, and by `settleByWorkflow` (`ra/request-approval.service.ts`). Built after T2, which creates
@@ -78,7 +78,7 @@
   `ra/request-approval.service.ts`, `packages/core/src/index.ts` (exports `registerRequestApprovalSettler`). Test: existing
   request-approval suites green; `ra/request-approval-settler.registry.spec.ts`: a registered test type is settled once
   whether decided on the Approvals page, by a classic route or by a completed instance; a refused decision rolls back
-  with its settler; a duplicate registration fails at boot.
+  with its settler; a duplicate registration fails at boot. (PR #12237, 850fc56f58; time off and equipment sharing are registered through it with their settlement moved unchanged)
 
 ## Phase 2 — Services, endpoints, events
 

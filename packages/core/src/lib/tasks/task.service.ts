@@ -6,6 +6,7 @@ import {
 	ForbiddenException,
 	HttpStatus,
 	HttpException,
+	Inject,
 	NotFoundException,
 	Optional
 } from '@nestjs/common';
@@ -122,6 +123,7 @@ import {
 	recordIdsOf,
 	recordKey,
 	recordRefusalOf,
+	sameRecord,
 	withRecordNames
 } from './bulk-update';
 import { derivedProjectKey, keysOfProject, normalizeTaskKey, parseTaskReference } from './task-reference';
@@ -134,6 +136,12 @@ import { TypeOrmTaskRepository } from './repository/type-orm-task.repository';
 import { MikroOrmTaskRepository } from './repository/mikro-orm-task.repository';
 import { FavoriteService } from '../core/decorators';
 import { assertCallerColumnsAllowed } from '../core/util/caller-restricted-columns.helper';
+import {
+	assertWriteAllowed,
+	ITaskWriteGuard,
+	TASK_WRITE_GUARD,
+	WriteGuardRefusedException
+} from '../time-tracking/time-tracking.ports';
 
 function isLockedTimeLog(timeLog: ITimeLog): boolean {
 	const isApproved = timeLog.timesheet?.status === TimesheetStatus.APPROVED;
@@ -225,6 +233,22 @@ function isReferencedRowViolation(error: unknown): boolean {
  */
 const RECORDS_JUDGED = new WeakSet<object>();
 
+/**
+ * The parent a task write names, by its relation or by its id: null when the write takes the task out of its parent,
+ * undefined when it names none.
+ *
+ * @param input - The task write.
+ */
+function parentIdNamedBy(input: Partial<ITask>): ID | null | undefined {
+	if (input.parent !== undefined) {
+		return input.parent?.id ?? null;
+	}
+	if (input.parentId !== undefined) {
+		return input.parentId ?? null;
+	}
+	return undefined;
+}
+
 @FavoriteService(BaseEntityEnum.Task)
 @Injectable()
 export class TaskService extends TenantAwareCrudService<Task> {
@@ -244,9 +268,66 @@ export class TaskService extends TenantAwareCrudService<Task> {
 		 * The in-process domain event bus `TaskEvent` travels on (the one the create and update handlers
 		 * publish to). Optional so that a service built by hand in a test needs no stand-in for it.
 		 */
-		@Optional() private readonly _domainEventBus?: DomainEventBus
+		@Optional() private readonly _domainEventBus?: DomainEventBus,
+		// Asked before a task changes status or parent, when a feature binds it; unbound, nothing is asked.
+		@Optional() @Inject(TASK_WRITE_GUARD) private readonly writeGuard?: ITaskWriteGuard
 	) {
 		super(typeOrmTaskRepository, mikroOrmTaskRepository);
+	}
+
+	/**
+	 * Refuses moving the task to the status the write names when the bound guard refuses it (422 with its code). A
+	 * write that keeps the task's status asks nothing.
+	 *
+	 * @param task - The task as stored.
+	 * @param data - The update, its status records named.
+	 */
+	private async assertStatusChangeAllowed(task: Task, data: Partial<ITaskUpdateInput>): Promise<void> {
+		if (!this.writeGuard?.beforeStatusChange) {
+			return;
+		}
+		// The status record the update moves the task to, by its id or by its relation, as the update itself reads it
+		const namedRecordId = recordChangesOfUpdate(data, task).named.taskStatusId;
+		const namesStatusRecord = namedRecordId !== undefined;
+		const changesStatusRecord = namesStatusRecord && !sameRecord(namedRecordId, task.taskStatusId);
+		const changesStatus = data.status !== undefined && data.status !== task.status;
+		const keepsStatus = !changesStatus && !changesStatusRecord;
+		if (keepsStatus) {
+			return;
+		}
+		// A record the update clears is told as cleared, not as the one the task held
+		let taskStatusId = task.taskStatusId ?? null;
+		if (namesStatusRecord) {
+			taskStatusId = namedRecordId;
+		}
+		const verdict = await this.writeGuard.beforeStatusChange({ task, status: data.status ?? null, taskStatusId });
+		assertWriteAllowed(verdict);
+	}
+
+	/**
+	 * Refuses putting the task under the parent the write names, or out of its parent, when the bound guard refuses it
+	 * (422 with its code). A write that names no parent, or the one the task has, asks nothing.
+	 *
+	 * @param task - The task as stored; for a create, the task as it will be written.
+	 * @param data - The write.
+	 * @param storedParentId - The parent the task has; null for a create.
+	 */
+	private async assertParentChangeAllowed(
+		task: Partial<ITask>,
+		data: Partial<ITask>,
+		storedParentId: ID | null
+	): Promise<void> {
+		if (!this.writeGuard?.beforeParentChange) {
+			return;
+		}
+		const parentId = parentIdNamedBy(data);
+		const namesNoParent = parentId === undefined;
+		const keepsParent = parentId === storedParentId;
+		if (namesNoParent || keepsParent) {
+			return;
+		}
+		const verdict = await this.writeGuard.beforeParentChange({ task, parentId });
+		assertWriteAllowed(verdict);
 	}
 
 	/**
@@ -270,6 +351,8 @@ export class TaskService extends TenantAwareCrudService<Task> {
 		}
 		const tenantId = RequestContext.currentTenantId() ?? (entity as { tenantId?: ID }).tenantId;
 		const created = await this.withTaskRecords(entity as Partial<ITaskUpdateInput>, null, tenantId);
+		// A feature that rules on tasks may refuse the parent the new task is created under, before it is written
+		await this.assertParentChangeAllowed(created, created, null);
 		return await super.create(created as IPartialEntity<Task>);
 	}
 
@@ -319,6 +402,11 @@ export class TaskService extends TenantAwareCrudService<Task> {
 			const data = RECORDS_JUDGED.has(input)
 				? sent
 				: await this.withTaskRecords(sent, task, tenantId ?? task.tenantId);
+
+			// A feature that rules on tasks may refuse the status or the parent the update moves the task to, before
+			// anything is written
+			await this.assertStatusChangeAllowed(task, data);
+			await this.assertParentChangeAllowed(task, data, task.parentId ?? null);
 
 			const taskMembers = task.members;
 
@@ -516,6 +604,10 @@ export class TaskService extends TenantAwareCrudService<Task> {
 			// Return the updated Task
 			return updatedTask;
 		} catch (error) {
+			// A bound guard's refusal keeps its 422 and its code
+			if (error instanceof WriteGuardRefusedException) {
+				throw error;
+			}
 			console.error(`Error while updating task: ${error.message}`, error.message);
 			throw new HttpException({ message: error?.message, error }, HttpStatus.BAD_REQUEST);
 		}

@@ -120,7 +120,8 @@ export type MessageAction =
 					<ngx-chat-link-cards [body]="bodyHidden() ? '' : (message().body ?? '')"></ngx-chat-link-cards>
 				}
 
-				@if (message().taskReferences?.length) {
+				<!-- A deleted message keeps nothing of what it held: no task cards, as no attachments. -->
+				@if (message().taskReferences?.length && !message().deletedAt) {
 					<div class="cards">
 						@for (reference of message().taskReferences ?? []; track reference.taskId) {
 							<ngx-chat-task-card
@@ -128,7 +129,7 @@ export type MessageAction =
 								[taskId]="reference.taskId"
 								[summary]="tasks().get(reference.taskId)"
 								[people]="people()"
-								[editable]="!readOnly() && !message().deletedAt"
+								[editable]="!readOnly()"
 							></ngx-chat-task-card>
 						}
 					</div>

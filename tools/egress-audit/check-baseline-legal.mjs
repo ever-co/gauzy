@@ -30,6 +30,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addedEntries, check as harnessCheck } from '@ever-co/connect-tools/egress-audit/check-baseline-shrink';
 import { redactUrl } from '@ever-co/connect-tools/egress-audit/har';
+import { loadApproved } from './approved-links.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '..', '..');
@@ -162,9 +163,11 @@ export function covered(entry, hrefsOf) {
 /**
  * The verdict on a baseline (`current`) against the one at the base (`base`), given the harness's own
  * verdict on it (`harness`, from check-baseline-shrink's `check`) and the baseline's repository path
- * (`path`). `hrefsOf(document)` answers the links a vendored document writes.
+ * (`path`). `hrefsOf(document)` answers the links a vendored document writes. `isApproved(entry)`
+ * answers whether an owner-approved link of ui-baseline-approved.json covers an entry
+ * (approved-links.mjs), the other kind of entry that may be added.
  */
-export function legalVerdict({ harness, current, base, path, hrefsOf }) {
+export function legalVerdict({ harness, current, base, path, hrefsOf, isApproved = () => false }) {
 	if (harness.exit === 0) return { exit: 0, problems: [], added: 0 };
 	const growth = `${path} may only shrink; added since `;
 	const other = harness.problems.filter((p) => !p.startsWith(growth));
@@ -177,12 +180,12 @@ export function legalVerdict({ harness, current, base, path, hrefsOf }) {
 			]
 		};
 	const added = addedEntries(current, base);
-	const unknown = added.filter((e) => !covered(e, hrefsOf));
+	const unknown = added.filter((e) => !covered(e, hrefsOf) && !isApproved(e));
 	if (unknown.length || added.length === 0)
 		return {
 			exit: 1,
 			problems: [
-				'entries that are not a link the vendored legal document of their legal page writes (only those may be added):\n  ' +
+				'entries that are neither a link the vendored legal document of their legal page writes nor a link ui-baseline-approved.json approves on their route (only those may be added):\n  ' +
 					unknown.map(show).join('\n  ')
 			]
 		};
@@ -220,7 +223,8 @@ export function main(
 			hrefsOf: (d) => {
 				if (!documents.has(d)) documents.set(d, readDocument(d));
 				return documents.get(d);
-			}
+			},
+			isApproved: loadApproved()
 		});
 	} catch (error) {
 		io.err(`check-baseline-legal: ${error.message}`);
@@ -229,7 +233,7 @@ export function main(
 	for (const p of verdict.problems) io.err(`check-baseline-legal: ${p}`);
 	if (verdict.exit === 0)
 		io.log(
-			`check-baseline-legal: ok (${verdict.added} entries added, each a link the vendored legal document of its legal page writes)`
+			`check-baseline-legal: ok (${verdict.added} entries added, each a link the vendored legal document of its legal page writes or the owner approved)`
 		);
 	return verdict.exit;
 }

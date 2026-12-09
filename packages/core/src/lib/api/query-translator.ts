@@ -1,8 +1,11 @@
 import {
+	And,
 	Between,
 	Equal,
+	FindOperator,
 	ILike,
 	In,
+	InstanceChecker,
 	IsNull,
 	JsonContains,
 	LessThan,
@@ -16,6 +19,7 @@ import {
 	API_QUERY_LIMITS,
 	ApiQuery,
 	ApiQueryError,
+	DynamicQueryFieldRef,
 	FieldSelection,
 	FilterNode,
 	FilterOperator,
@@ -24,6 +28,7 @@ import {
 import type { CursorPayload } from './cursor';
 import type { ApiQuerySchema } from './query-schema';
 import { toSkip } from './query-parser';
+import { DynamicQueryFieldResolver, DynamicQuerySort, dynamicQueryFieldResolver } from './dynamic-query-fields';
 
 /**
  * The one place a query becomes storage options.
@@ -177,6 +182,178 @@ function prototypePathRefused(path: readonly string[]): ApiQueryError {
 	});
 }
 
+/** A condition node of the filter tree. */
+type FilterCondition = Extract<FilterNode, { kind: 'condition' }>;
+
+/**
+ * The parts of the TypeORM fragments dynamic-field resolvers wrote: their operators (plain values included, as the
+ * `Equal` operators they mean), their relation objects and their lists.
+ *
+ * A resolver keys its conditions on paths of its choosing (a semi-join keys them on the record's id), so two of them,
+ * or one of them and a declared field's condition, can meet on one path of one conjunction. Such a meeting keeps both
+ * conditions: operators and plain values are combined with `And`, relation objects are merged key by key into a new
+ * object, so the alternatives that share either one keep their own. Conditions of declared fields alone keep the merge
+ * they always had.
+ */
+const dynamicParts = new WeakSet<object>();
+
+/** The kinds of plain value a where clause compares a column with, which `Equal` carries as they are. */
+const COMPARABLE_KINDS = new Set(['string', 'number', 'boolean', 'bigint']);
+
+/** Whether a value is a relation object of a where clause: a plain object, not an operator, a list or a date. */
+function isRelationObject(value: unknown): value is Record<string, unknown> {
+	if (!value || typeof value !== 'object') {
+		return false;
+	}
+	if (InstanceChecker.isFindOperator(value)) {
+		return false;
+	}
+	if (Array.isArray(value)) {
+		return false;
+	}
+	return !(value instanceof Date);
+}
+
+/** Whether a value is a plain value a column is compared with, which `Equal` carries as it is. */
+function isComparableValue(value: unknown): boolean {
+	return COMPARABLE_KINDS.has(typeof value) || value instanceof Date;
+}
+
+/**
+ * One value of a resolver's TypeORM fragment as a dynamic part.
+ *
+ * A plain value becomes the `Equal` operator it means, so it can be noted as dynamic like an operator: a string or a
+ * number cannot be noted, and would otherwise be replaced by the next condition on its column. A relation object is
+ * copied with its values converted the same way. A list is noted as it is, so a condition meeting it is refused.
+ */
+function toDynamicPart(value: unknown, path: readonly string[]): unknown {
+	if (InstanceChecker.isFindOperator(value)) {
+		dynamicParts.add(value);
+		return value;
+	}
+	if (isRelationObject(value)) {
+		return toDynamicFragment(value, path);
+	}
+	if (isComparableValue(value)) {
+		const equal = Equal(value);
+		dynamicParts.add(equal);
+		return equal;
+	}
+	if (Array.isArray(value)) {
+		dynamicParts.add(value);
+	}
+	return value;
+}
+
+/** A resolver's TypeORM fragment, or a relation object of it, as a new object of dynamic parts. */
+function toDynamicFragment(fragment: Record<string, unknown>, path: readonly string[]): Record<string, unknown> {
+	const parts: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(fragment)) {
+		const keyPath = [...path, key];
+		if (key === '__proto__') {
+			throw prototypePathRefused(keyPath);
+		}
+		parts[key] = toDynamicPart(value, keyPath);
+	}
+	dynamicParts.add(parts);
+	return parts;
+}
+
+/** Whether a dynamic-field resolver wrote a value. */
+function isDynamicPart(value: unknown): boolean {
+	if (!value || typeof value !== 'object') {
+		return false;
+	}
+	return dynamicParts.has(value);
+}
+
+/** Whether a value lands on a key that already holds a condition, and a resolver wrote either of the two. */
+function isDynamicCollision(node: Record<string, unknown>, key: string, value: unknown): boolean {
+	if (!Object.prototype.hasOwnProperty.call(node, key)) {
+		return false;
+	}
+	return isDynamicPart(node[key]) || isDynamicPart(value);
+}
+
+/**
+ * The error two conditions on one path are refused with when they cannot both be kept: a list, or a relation object
+ * against an operator. Keeping one of them would widen the result, and the shape is the resolver's, not the caller's.
+ */
+function conflictingConditions(path: readonly string[]): Error {
+	return new Error(
+		`Two conditions on "${path.join('.')}" cannot be combined: a dynamic-field resolver wrote a shape that cannot be kept beside the other condition.`
+	);
+}
+
+/** A condition as an operator: an operator as it is, a plain value as equality with it. */
+function asOperator(value: unknown, path: readonly string[]): FindOperator<unknown> {
+	if (InstanceChecker.isFindOperator(value)) {
+		return value;
+	}
+	if (!isComparableValue(value)) {
+		throw conflictingConditions(path);
+	}
+	return Equal(value);
+}
+
+/**
+ * Two conditions that meet on one path, merged so that both hold.
+ *
+ * @throws Error when one of them is a list or another shape neither `And` nor a relation merge can keep.
+ */
+function mergeDynamicParts(existing: unknown, incoming: unknown, path: readonly string[]): unknown {
+	if (isRelationObject(existing) && isRelationObject(incoming)) {
+		return mergeDynamicRelations(existing, incoming, path);
+	}
+	const left = asOperator(existing, path);
+	const right = asOperator(incoming, path);
+	const combined = And(left, right);
+	dynamicParts.add(combined);
+	return combined;
+}
+
+/** Two relation objects merged key by key into a new one, leaving both as they were. */
+function mergeDynamicRelations(
+	existing: Record<string, unknown>,
+	incoming: Record<string, unknown>,
+	path: readonly string[]
+): Record<string, unknown> {
+	const merged: Record<string, unknown> = { ...existing };
+	for (const [key, value] of Object.entries(incoming)) {
+		const keyPath = [...path, key];
+		if (key === '__proto__') {
+			throw prototypePathRefused(keyPath);
+		}
+		if (Object.prototype.hasOwnProperty.call(merged, key)) {
+			merged[key] = mergeDynamicParts(merged[key], value, keyPath);
+			continue;
+		}
+		merged[key] = value;
+	}
+	dynamicParts.add(merged);
+	return merged;
+}
+
+/**
+ * The resolver of a dynamic field, for the translation of a filter condition or a sort key the parser marked as one.
+ *
+ * @param field The dynamic field.
+ * @param refusal The code a filter (`QUERY_UNKNOWN_FILTER_FIELD`) or a sort (`QUERY_SORT_NOT_ALLOWED`) is refused with.
+ * @throws ApiQueryError With `refusal` when the prefix has been unbound since the query was parsed: the field then
+ *   means nothing, and translating it as a declared path would query a column that does not exist.
+ */
+function resolverOf(
+	field: DynamicQueryFieldRef,
+	refusal: 'QUERY_UNKNOWN_FILTER_FIELD' | 'QUERY_SORT_NOT_ALLOWED'
+): DynamicQueryFieldResolver {
+	const resolver = dynamicQueryFieldResolver(field.prefix);
+	if (!resolver) {
+		const path = `${field.prefix}.${field.key}`;
+		throw new ApiQueryError(refusal, `"${path}" is not a field of "${field.resource}".`, { field: path });
+	}
+	return resolver;
+}
+
 /**
  * Assigns a value at a dotted path, creating the intermediate objects.
  *
@@ -198,6 +375,10 @@ function setPath(target: Record<string, unknown>, path: readonly string[], value
 	const last = path[path.length - 1];
 	if (last === '__proto__') {
 		throw prototypePathRefused(path);
+	}
+	if (isDynamicCollision(node, last, value)) {
+		node[last] = mergeDynamicParts(node[last], value, path);
+		return target;
 	}
 	const existing = node[last];
 	// Two conditions on the same relation share one relation object; two conditions on the same field
@@ -229,6 +410,19 @@ function disjunctionLimitExceeded(): ApiQueryError {
 }
 
 /**
+ * One condition as a TypeORM where clause: a declared field's operator at its path, or the fragment a dynamic field's
+ * resolver writes.
+ */
+function typeOrmConditionClause(node: FilterCondition, negate: boolean): Record<string, unknown> {
+	if (!node.dynamic) {
+		return setPath({}, node.path, typeOrmCondition(node.op, node.value, negate));
+	}
+	const resolver = resolverOf(node.dynamic, 'QUERY_UNKNOWN_FILTER_FIELD');
+	const fragment = resolver.toTypeOrmWhere({ field: node.dynamic, op: node.op, value: node.value, negate });
+	return toDynamicFragment(fragment, []);
+}
+
+/**
  * Distributes a filter into the list-of-conjunctions shape TypeORM reads as a disjunction.
  *
  * @param node The filter node.
@@ -238,7 +432,7 @@ function disjunctionLimitExceeded(): ApiQueryError {
  */
 function toTypeOrmAlternatives(node: FilterNode, negate: boolean): Array<Record<string, unknown>> {
 	if (node.kind === 'condition') {
-		return [setPath({}, node.path, typeOrmCondition(node.op, node.value, negate))];
+		return [typeOrmConditionClause(node, negate)];
 	}
 
 	// De Morgan: negating a group flips the connective and negates each member. This is the only
@@ -349,6 +543,18 @@ function mikroOrmCondition(op: FilterOperator, value: unknown, negate: boolean):
 }
 
 /**
+ * One condition as a MikroORM where clause: a declared field's operator at its path, or the fragment a dynamic field's
+ * resolver writes.
+ */
+function mikroOrmConditionClause(node: FilterCondition, negate: boolean): Record<string, unknown> {
+	if (!node.dynamic) {
+		return setPath({}, node.path, mikroOrmCondition(node.op, node.value, negate));
+	}
+	const resolver = resolverOf(node.dynamic, 'QUERY_UNKNOWN_FILTER_FIELD');
+	return resolver.toMikroOrmWhere({ field: node.dynamic, op: node.op, value: node.value, negate });
+}
+
+/**
  * Compiles a filter into the where clause MikroORM reads.
  *
  * The tree is passed through rather than distributed: that engine understands `$and` and `$or`
@@ -364,7 +570,7 @@ export function toMikroOrmWhere(filter?: FilterNode): Record<string, unknown> | 
 	}
 	const build = (node: FilterNode, negate: boolean): Record<string, unknown> | undefined => {
 		if (node.kind === 'condition') {
-			return setPath({}, node.path, mikroOrmCondition(node.op, node.value, negate));
+			return mikroOrmConditionClause(node, negate);
 		}
 		const flipped = negate !== (node.negated === true);
 		const sameKind = node.kind === 'and';
@@ -406,10 +612,30 @@ function toSelectObject(selection?: FieldSelection): Record<string, unknown> | u
 	return select;
 }
 
+/** How one engine spells a dynamic field's sort key: the fragment its resolver writes for that engine. */
+type DynamicOrderSpelling = (resolver: DynamicQueryFieldResolver, sort: DynamicQuerySort) => Record<string, unknown>;
+
+const TYPEORM_DYNAMIC_ORDER: DynamicOrderSpelling = (resolver, sort) => resolver.toTypeOrmOrder(sort);
+
+const MIKRO_ORM_DYNAMIC_ORDER: DynamicOrderSpelling = (resolver, sort) => resolver.toMikroOrmOrder(sort);
+
+/** Adds a dynamic field's sort key to the ordering, after the keys before it. */
+function addDynamicOrder(order: Record<string, unknown>, sort: DynamicQuerySort, spelling: DynamicOrderSpelling): void {
+	const resolver = resolverOf(sort.field, 'QUERY_SORT_NOT_ALLOWED');
+	const fragment = spelling(resolver, sort);
+	for (const [path, direction] of Object.entries(fragment)) {
+		setPath(order, [path], direction);
+	}
+}
+
 /** Builds the ordering object, nesting a relation path the way the engines expect it. */
-function toOrderObject(sort: readonly SortKey[]): Record<string, unknown> {
+function toOrderObject(sort: readonly SortKey[], spelling: DynamicOrderSpelling): Record<string, unknown> {
 	const order: Record<string, unknown> = {};
 	for (const key of sort) {
+		if (key.dynamic) {
+			addDynamicOrder(order, { field: key.dynamic, direction: key.direction }, spelling);
+			continue;
+		}
 		setPath(order, key.field.split('.').filter((segment) => segment.length > 0), key.direction);
 	}
 	return order;
@@ -427,7 +653,7 @@ export function toFindManyOptions(query: ApiQuery, schema?: ApiQuerySchema): Api
 	void schema;
 	return {
 		where: toWhereClause(query.filter),
-		order: toOrderObject(query.sort),
+		order: toOrderObject(query.sort, TYPEORM_DYNAMIC_ORDER),
 		select: toSelectObject(query.fields),
 		relations: toRelationsObject(query.expand),
 		skip: toSkip(query),
@@ -447,13 +673,29 @@ export function toMikroOrmFindOptions(query: ApiQuery, schema?: ApiQuerySchema):
 	void schema;
 	return {
 		where: toMikroOrmWhere(query.filter),
-		orderBy: toOrderObject(query.sort),
+		orderBy: toOrderObject(query.sort, MIKRO_ORM_DYNAMIC_ORDER),
 		populate: [...query.expand],
 		fields: query.fields ? [...query.fields.paths] : undefined,
 		offset: toSkip(query),
 		limit: query.page.limit,
 		withDeleted: query.withDeleted
 	};
+}
+
+/** The comparison that reads past a sort value: below it for a descending key, above it otherwise. */
+function operatorBeyond(key: SortKey): FilterOperator {
+	if (key.direction === 'DESC') {
+		return 'lt';
+	}
+	return 'gt';
+}
+
+/** A condition on a sort key's value; a dynamic field's key gives a condition its resolver translates. */
+function sortValueCondition(key: SortKey, op: FilterOperator, value: unknown): FilterNode {
+	if (!key.dynamic) {
+		return { kind: 'condition', path: [key.field], op, value };
+	}
+	return { kind: 'condition', path: [key.dynamic.prefix, key.dynamic.key], op, value, dynamic: key.dynamic };
 }
 
 /**
@@ -479,18 +721,8 @@ export function cursorToFilterNode(payload: CursorPayload, sort: readonly SortKe
 	}
 
 	const leading = sort[0];
-	const beyond: FilterNode = {
-		kind: 'condition',
-		path: [leading.field],
-		op: leading.direction === 'DESC' ? 'lt' : 'gt',
-		value: payload.sortValue
-	};
-	const sameValue: FilterNode = {
-		kind: 'condition',
-		path: [leading.field],
-		op: 'eq',
-		value: payload.sortValue
-	};
+	const beyond = sortValueCondition(leading, operatorBeyond(leading), payload.sortValue);
+	const sameValue = sortValueCondition(leading, 'eq', payload.sortValue);
 	const beyondId: FilterNode = { kind: 'condition', path: ['id'], op: 'gt', value: payload.id };
 
 	return { kind: 'or', children: [beyond, { kind: 'and', children: [sameValue, beyondId] }] };

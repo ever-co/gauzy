@@ -1,4 +1,4 @@
-import { IBasePerEntityType, ID, OmitFields } from './base-entity.model';
+import { IBasePerEntityType, IBasePerTenantAndOrganizationEntityModel, ID, OmitFields } from './base-entity.model';
 import { IEmployee } from './employee.model';
 
 /**
@@ -26,6 +26,22 @@ export interface IEmployeeNotification extends IBasePerEntityType {
 	 * `BoardShare` or a `BoardMention`. Null for every other kind.
 	 */
 	metadata?: IEmployeeNotificationMetadata | null;
+	/**
+	 * The category a plugin declared for the notice (`INotificationCategoryDeclaration.key`), when it was sent under
+	 * one. Null for the platform's own kinds, whose category is their `type`.
+	 */
+	category?: string | null;
+}
+
+/**
+ * The receipt of a notice a dedupe key sent to one employee (`INotificationDispatch.dedupeKey`). Its id is the id of
+ * the notification it files; it stays when that notification is deleted, so the key never sends the notice again.
+ */
+export interface IEmployeeNotificationReceipt extends IBasePerTenantAndOrganizationEntityModel {
+	/** When the notice was claimed for filing, or taken over: a claim left unfiled for a while is filed again. */
+	claimedAt: Date;
+	/** When its notification was filed; unset while it is not. */
+	filedAt?: Date | null;
 }
 
 /**

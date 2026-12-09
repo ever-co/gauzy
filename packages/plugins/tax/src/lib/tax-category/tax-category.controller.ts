@@ -5,6 +5,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -12,6 +13,8 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { TaxFeatures } from '../tax.features';
 import { TAX_PERMISSION_VALUES, taxPermission } from '../tax.permissions';
 import { TaxWriteInput } from '../tax.types';
 import { CreateTaxCategoryDTO, UpdateTaxCategoryDTO } from './dto';
@@ -31,7 +34,8 @@ import { TaxCategoryService } from './tax-category.service';
  * a tenant API key and is constrained by the permissions of the role that key is bound to.
  */
 @ApiTags('TaxCategory')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(TaxFeatures.TAX)
 @Permissions(taxPermission(TAX_PERMISSION_VALUES.TAX_CATEGORIES_VIEW))
 @Controller('/tax-categories')
 export class TaxCategoryController extends CrudController<TaxCategory> {

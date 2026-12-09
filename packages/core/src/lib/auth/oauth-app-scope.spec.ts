@@ -1,4 +1,4 @@
-import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
+import { ADVANCED_ACCESS_PERMISSIONS, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import {
 	buildOAuthAppTokenGrant,
 	isOAuthAppReadPermission,
@@ -111,6 +111,69 @@ describe('oauth-app-scope', () => {
 					['zap']
 				)
 			).toEqual([PermissionsEnum.ORG_TASK_VIEW, PermissionsEnum.ALL_ORG_VIEW]);
+		});
+	});
+
+	/**
+	 * The access management keys of the advanced access plugin stay with the user's own session, beside every key
+	 * reserved before them, and reserving them leaves what an app reaches as it was.
+	 */
+	describe('the advanced access keys', () => {
+		const ACCESS_KEYS = Object.values(ADVANCED_ACCESS_PERMISSIONS) as string[] as PermissionsEnum[];
+		const EVERY_SCOPE = ['zap', 'zap:write', 'authentication', 'profile', 'email'];
+		const RESERVED_BEFORE: PermissionsEnum[] = [
+			PermissionsEnum.CHANGE_ROLES_PERMISSIONS,
+			PermissionsEnum.SUPER_ADMIN_EDIT,
+			PermissionsEnum.TENANT_ADD_EXISTING_USER,
+			PermissionsEnum.TENANT_SETTING,
+			PermissionsEnum.GLOBAL_SETTING,
+			PermissionsEnum.TENANT_API_KEY_CREATE,
+			PermissionsEnum.TENANT_API_KEY_VIEW,
+			PermissionsEnum.TENANT_API_KEY_DELETE,
+			PermissionsEnum.OAUTH_CLIENT_VIEW,
+			PermissionsEnum.OAUTH_CLIENT_EDIT,
+			PermissionsEnum.ORG_USERS_EDIT,
+			PermissionsEnum.PROFILE_EDIT,
+			PermissionsEnum.ORG_INVITE_EDIT,
+			PermissionsEnum.CHANGE_SELECTED_ORGANIZATION,
+			PermissionsEnum.INBOX_VIEW,
+			PermissionsEnum.INBOX_MAILBOX_MANAGE,
+			PermissionsEnum.INBOX_MAILBOX_READ_ALL,
+			PermissionsEnum.VIEW_ALL_EMAILS,
+			PermissionsEnum.CUSTOM_SMTP_VIEW,
+			PermissionsEnum.CUSTOM_SMTP_EDIT,
+			PermissionsEnum.VIEW_ALL_EMAIL_TEMPLATES,
+			PermissionsEnum.ACCESS_DELETE_ACCOUNT,
+			PermissionsEnum.ACCESS_DELETE_ALL_DATA,
+			PermissionsEnum.IMPORT_ADD,
+			PermissionsEnum.EXPORT_ADD,
+			PermissionsEnum.MIGRATE_GAUZY_CLOUD
+		];
+
+		it('reserves the 24 keys beside every key reserved before them', () => {
+			expect(ACCESS_KEYS).toHaveLength(24);
+			expect(ACCESS_KEYS.filter((key) => !OAUTH_APP_RESERVED_PERMISSIONS.has(key))).toEqual([]);
+			expect(RESERVED_BEFORE.filter((key) => !OAUTH_APP_RESERVED_PERMISSIONS.has(key))).toEqual([]);
+			expect(OAUTH_APP_RESERVED_PERMISSIONS.size).toBe(RESERVED_BEFORE.length + ACCESS_KEYS.length);
+		});
+
+		it('lets no scope reach them, even when the role holds them', () => {
+			const roleWithAccessKeys = [PermissionsEnum.ORG_TASK_VIEW, ...ACCESS_KEYS, PermissionsEnum.ORG_TASK_EDIT];
+
+			expect(narrowPermissionsToOAuthAppScopes(ACCESS_KEYS, EVERY_SCOPE)).toEqual([]);
+			expect(narrowPermissionsToOAuthAppScopes(roleWithAccessKeys, EVERY_SCOPE)).toEqual([
+				PermissionsEnum.ORG_TASK_VIEW,
+				PermissionsEnum.ORG_TASK_EDIT
+			]);
+		});
+
+		it('leaves every platform permission an app reached before within its reach', () => {
+			const reachedBefore = (Object.values(PermissionsEnum) as PermissionsEnum[]).filter(
+				(permission) => !RESERVED_BEFORE.includes(permission)
+			);
+			const reachedNow = oauthAppPermissionsForScopes(EVERY_SCOPE);
+
+			expect([...reachedNow].sort()).toEqual([...new Set(reachedBefore)].sort());
 		});
 	});
 

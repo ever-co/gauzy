@@ -12,6 +12,7 @@ import { EmployeeNotificationResolver } from './employee-notification.resolver';
 import { EventHandlers } from './events/handlers';
 import { TypeOrmEmployeeNotificationRepository } from './repository/type-orm-employee-notification.repository';
 import { MikroOrmEmployeeNotificationRepository } from './repository/mikro-orm-employee-notification.repository';
+import { EmployeeNotificationDispatcher, NotificationDispatcher } from './notification-dispatcher';
 
 /**
  * The notification inbox.
@@ -39,8 +40,11 @@ import { MikroOrmEmployeeNotificationRepository } from './repository/mikro-orm-e
 		EmployeeNotificationResolver,
 		TypeOrmEmployeeNotificationRepository,
 		MikroOrmEmployeeNotificationRepository,
-		...EventHandlers
+		...EventHandlers,
+		// How features send a notice (NOTIFICATION_DISPATCHER when a plugin binds it, else employee notifications)
+		EmployeeNotificationDispatcher,
+		NotificationDispatcher
 	],
-	exports: [EmployeeNotificationService]
+	exports: [EmployeeNotificationService, EmployeeNotificationDispatcher, NotificationDispatcher]
 })
 export class EmployeeNotificationModule {}

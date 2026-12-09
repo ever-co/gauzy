@@ -1,12 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsOptional, IsString, IsUUID, Length, MinLength } from 'class-validator';
-import {
-	CurrencyCode,
-	DecimalString,
-	ITaxLine,
-	ID,
-	TaxLineOwnerType
-} from '@gauzy/contracts';
+import { IsBoolean, IsEnum, IsOptional, IsString, IsUUID, Length, MaxLength, MinLength } from 'class-validator';
+import { CurrencyCode, DecimalString, ITaxLine, ID, TaxLineOwnerType } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import { ColumnIndex, JsonColumn, MultiORMColumn, MultiORMEntity } from '../core/decorators/entity';
 import { ColumnNumericTransformerPipe } from '../shared/pipes';
@@ -27,7 +21,14 @@ import { MikroOrmTaxLineRepository } from './repository/mikro-orm-tax-line.repos
  * capability, and the ledger has to be usable by an installation that computes tax through an external
  * engine or from a legacy per-variant rate — which is exactly why the column is nullable and why
  * `providerKey` exists next to it.
+ *
+ * The document, organization-currency, recovery, account, override and trace columns are written by the tax
+ * capability's document tax; the tax capability's migrations add them, as they add the part and regime columns. A
+ * line that names no document (a cart or an order line) leaves them empty.
  */
+@ColumnIndex('IDX_tax_line_document', ['tenantId', 'organizationId', 'documentType', 'documentId'], {
+	where: '"documentId" IS NOT NULL'
+})
 @MultiORMEntity('tax_line', { mikroOrmRepository: () => MikroOrmTaxLineRepository })
 export class TaxLine extends TenantOrganizationBaseEntity implements ITaxLine {
 	/**
@@ -36,7 +37,7 @@ export class TaxLine extends TenantOrganizationBaseEntity implements ITaxLine {
 	@ApiProperty({ type: () => String, enum: TaxLineOwnerType })
 	@IsEnum(TaxLineOwnerType)
 	@ColumnIndex()
-	@MultiORMColumn({ type: 'varchar', length: 16, default: TaxLineOwnerType.CART_LINE })
+	@MultiORMColumn({ type: 'varchar', length: 24, default: TaxLineOwnerType.CART_LINE })
 	ownerType: TaxLineOwnerType;
 
 	/**
@@ -142,4 +143,162 @@ export class TaxLine extends TenantOrganizationBaseEntity implements ITaxLine {
 	@IsOptional()
 	@JsonColumn<Record<string, unknown>>({ nullable: true })
 	metadata?: Record<string, unknown>;
+
+	/**
+	 * The type the business document engine registered the owning document under, for example `invoice`.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MaxLength(48)
+	@MultiORMColumn({ type: 'varchar', length: 48, nullable: true })
+	documentType?: string;
+
+	/**
+	 * Id of the owning document. Polymorphic, like the owner, so it is a plain identifier.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	documentId?: ID;
+
+	/**
+	 * What the owner is on its document: a line or a charge.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MaxLength(16)
+	@MultiORMColumn({ type: 'varchar', length: 16, nullable: true })
+	lineKind?: string;
+
+	/**
+	 * Why a zero amount is zero: zero-rated, exempt, outside the scope, or accounted for by the buyer.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MaxLength(24)
+	@MultiORMColumn({ type: 'varchar', length: 24, nullable: true })
+	zeroKind?: string;
+
+	/**
+	 * The organization's currency, which the organization-currency amounts are stated in.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@Length(3, 3)
+	@MultiORMColumn({ type: 'varchar', length: 3, nullable: true })
+	organizationCurrency?: CurrencyCode;
+
+	/**
+	 * The base in the organization's currency.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 6,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	organizationBaseAmount?: DecimalString;
+
+	/**
+	 * The amount in the organization's currency.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 6,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	organizationAmount?: DecimalString;
+
+	/**
+	 * The share of a purchase-side amount that cannot be deducted.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 6,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	nonRecoverableAmount?: DecimalString;
+
+	/**
+	 * The share added to the item's cost for stock valuation, which never reaches the document total.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 6,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	costAmount?: DecimalString;
+
+	/**
+	 * The rate the organization-currency amounts were converted at.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 10,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	exchangeRate?: DecimalString;
+
+	/**
+	 * The ledger account the amount is posted to. No foreign key: the chart of accounts belongs to another
+	 * capability.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	ledgerAccountId?: ID;
+
+	/**
+	 * Whether a person corrected the line by hand, which stops its re-resolution.
+	 */
+	@ApiProperty({ type: () => Boolean, default: false })
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isManual: boolean;
+
+	/**
+	 * The user who corrected the line by hand.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	overriddenById?: ID;
+
+	/**
+	 * Why the line was corrected by hand.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MultiORMColumn({ type: 'text', nullable: true })
+	overrideReason?: string;
+
+	/**
+	 * The reasons behind the line (regime, category, rate and the rules evaluated), read back as "Why this tax?".
+	 */
+	@ApiPropertyOptional({ type: () => Object })
+	@IsOptional()
+	@JsonColumn<Record<string, unknown>>({ nullable: true, forceType: 'text' })
+	trace?: Record<string, unknown>;
 }

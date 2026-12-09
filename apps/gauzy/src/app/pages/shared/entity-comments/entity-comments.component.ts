@@ -174,6 +174,8 @@ export class EntityCommentsComponent implements OnChanges, OnDestroy {
 	@Input() canWrite = true;
 	/** A comment to show: marked, scrolled to, and its thread opened when it is a reply (an Inbox notification's link). */
 	@Input() highlightCommentId: ID | null = null;
+	/** Bumped by the host to read the comments again, keeping any draft. */
+	@Input() reloadKey = 0;
 	/**
 	 * Whether the comments show emoji reactions (the task page). They show only where the platform answers the
 	 * summary (`GET /api/reaction/comments`): an older platform keeps the comments as they were.
@@ -255,6 +257,9 @@ export class EntityCommentsComponent implements OnChanges, OnDestroy {
 			this.clearImages('comment');
 			this.clearImages('reply');
 			this.threads = loading([]);
+			void this.load();
+		} else if (changes['reloadKey']) {
+			// The host's refresh: the same comments, read again behind any draft.
 			void this.load();
 		} else if (changes['highlightCommentId']) {
 			this.reveal();

@@ -61,7 +61,7 @@
       no-op, the `hasColumn` guard skips a column already there, existing accounts read `EMAIL`, and on a fresh database
       with the Inbox email migrations pending the column follows `CreateInboxProviderAccountTable`;
       `inbox/database/inbox-push-subscription-mobile-devices.migration.spec.ts`: existing web subscriptions read
-      `WEB`.
+      `WEB`. (Shared part `1791000033400` with its entity column and spec: PR #12232, 708f86886b; the core migration `1791000033200` and the push columns `1791000033410` follow with this phase)
 - [ ] **T6** (parallel). Default grants through `defaultFor` on the permission contributions; no seed migration and no
       feature row insert. Files: `com/communications.permissions.ts`. Test: default-role snapshot on a new tenant and after the permission reload.
 

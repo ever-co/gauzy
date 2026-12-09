@@ -34,6 +34,15 @@
 		},
 		"test": {
 			"executor": "@nx/jest:jest",
+			"inputs": [
+				"default",
+				"^production",
+				"{workspaceRoot}/jest.preset.js",
+				"{workspaceRoot}/jest.resolver.js",
+				"{workspaceRoot}/jest.interop.js",
+				"{workspaceRoot}/jest.angular-defaults.ts",
+				"{workspaceRoot}/packages/core/src/lib/rule/rule.evaluator.spec.ts"
+			],
 			"outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
 			"options": {
 				"jestConfig": "packages/utils/jest.config.ts"

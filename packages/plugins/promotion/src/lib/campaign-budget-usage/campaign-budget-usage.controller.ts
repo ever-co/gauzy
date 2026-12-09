@@ -4,6 +4,7 @@ import { PermissionsEnum } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -11,10 +12,12 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { CampaignBudgetUsage } from './campaign-budget-usage.entity';
 import { CampaignBudgetUsageService } from './campaign-budget-usage.service';
 import { CreateCampaignBudgetUsageDTO, UpdateCampaignBudgetUsageDTO } from './dto';
 import { PromotionPermission } from '../promotion.permissions';
+import { PromotionFeatures } from '../promotion.features';
 
 /**
  * The campaign-budget-usage resource: what a budget split by attribute has spent per value.
@@ -30,9 +33,12 @@ import { PromotionPermission } from '../promotion.permissions';
  * reconciliation job and an operator correcting a drifted row use them — and they are granted the
  * promotion *edit* permission rather than the read one, because a figure written here changes what
  * the next reservation against that value is allowed to take.
+ *
+ * Every route answers `404` while `FEATURE_PROMOTION` is off for the tenant.
  */
 @ApiTags('CampaignBudgetUsage')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PromotionFeatures.PROMOTION)
 @Permissions(PromotionPermission.PROMOTIONS_VIEW as PermissionsEnum)
 @Controller('/campaign-budget-usages')
 export class CampaignBudgetUsageController extends CrudController<CampaignBudgetUsage> {

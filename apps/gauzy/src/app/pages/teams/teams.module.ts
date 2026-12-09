@@ -9,10 +9,13 @@ import {
 	NbSpinnerModule,
 	NbSelectModule,
 	NbBadgeModule,
+	NbCheckboxModule,
 	NbTooltipModule,
 	NbPopoverModule,
 	NbToggleModule
 } from '@nebular/theme';
+import { NgSelectModule } from '@ng-select/ng-select';
+import { ColorPickerComponent, ColorPickerDirective } from 'ngx-color-picker';
 import { NgxPermissionsModule } from 'ngx-permissions';
 import { TranslatePipe } from '@ngx-translate/core';
 import { OrganizationTeamsService } from '@gauzy/ui-core/core';
@@ -48,6 +51,10 @@ import { EmployeeHoursChartComponent } from '../employees/view-employee/employee
 		NbSpinnerModule,
 		NbSelectModule,
 		NbBadgeModule,
+		NbCheckboxModule,
+		NgSelectModule,
+		ColorPickerComponent,
+		ColorPickerDirective,
 		SharedModule,
 		CardGridModule,
 		FavoriteToggleModule,

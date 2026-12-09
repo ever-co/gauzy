@@ -94,6 +94,22 @@ export const readAllPages = async <T>(
 	}
 };
 
+/** The page after this one, or nothing when this one holds the last rows. */
+function nextPageOf(total: number, page: number, limit: number): number | null {
+	if (page * limit >= total) {
+		return null;
+	}
+	return page + 1;
+}
+
+/** What a list tool answers of one page of a list route: its rows and total, the page, and the page after it. */
+export function pageAnswerOf<T>(answer: { items?: T[]; total?: number } | undefined, page: number, limit: number) {
+	const items = answer?.items ?? [];
+	const total = answer?.total ?? items.length;
+	const nextPage = nextPageOf(total, page, limit);
+	return { items, total, page, limit, nextPage };
+}
+
 /** One page of rows the tool filtered itself, in the `{ items, total }` shape of the API lists. */
 export const pageOf = <T>(items: T[], page = 1, limit = 10) => ({
 	items: items.slice((page - 1) * limit, page * limit),

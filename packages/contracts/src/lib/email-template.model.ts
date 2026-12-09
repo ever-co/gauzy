@@ -47,6 +47,8 @@ export enum EmailTemplateEnum {
 	ESTIMATE_ANSWERED = 'estimate-answered',
 	/** To the client of an unpaid invoice: it is due soon, or overdue (the organization's payment reminders). */
 	INVOICE_REMINDER = 'invoice-reminder',
+	/** To the buyer of an order: the order is confirmed, with its lines and totals (one template for every order source). */
+	ORDER_CONFIRMATION = 'order-confirmation',
 	EMPLOYEE_JOIN = 'employee-join',
 	EMAIL_RESET = 'email-reset',
 	ORGANIZATION_TEAM_JOIN_REQUEST = 'organization-team-join-request',

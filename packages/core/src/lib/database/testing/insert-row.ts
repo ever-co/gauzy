@@ -21,17 +21,17 @@ export function placeholderFor(type: unknown): unknown {
 }
 
 /**
- * Inserts a row with the columns given and a placeholder in every other NOT NULL column without a default.
+ * A row with the columns given and a placeholder in every other NOT NULL column without a default.
  *
  * @param dataSource An initialized data source.
  * @param entity The entity of the row.
  * @param row The columns that matter to the test.
  */
-export async function insertRow(
+export function rowWithPlaceholders(
 	dataSource: DataSource,
 	entity: EntityTarget<ObjectLiteral>,
 	row: Record<string, unknown>
-): Promise<void> {
+): Record<string, unknown> {
 	const metadata = dataSource.getMetadata(entity);
 	const values: Record<string, unknown> = { ...row };
 	for (const column of metadata.columns) {
@@ -46,5 +46,21 @@ export async function insertRow(
 		if (column.propertyName in values || needsNoValue) continue;
 		values[column.propertyName] = placeholderFor(column.type);
 	}
+	return values;
+}
+
+/**
+ * Inserts a row with the columns given and a placeholder in every other NOT NULL column without a default.
+ *
+ * @param dataSource An initialized data source.
+ * @param entity The entity of the row.
+ * @param row The columns that matter to the test.
+ */
+export async function insertRow(
+	dataSource: DataSource,
+	entity: EntityTarget<ObjectLiteral>,
+	row: Record<string, unknown>
+): Promise<void> {
+	const values = rowWithPlaceholders(dataSource, entity, row);
 	await dataSource.createQueryBuilder().insert().into(entity).values(values).execute();
 }

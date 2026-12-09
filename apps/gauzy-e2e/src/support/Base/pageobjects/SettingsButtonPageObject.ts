@@ -1,6 +1,6 @@
 export const SettingsButton = {
-	// Opens the "Quick Settings" sidebar.
-	settingsButtonCss: 'nb-action.toggle-layout:last-of-type',
+	// Opens the "Quick Settings" sidebar; the class is set in default-sidebars.ts.
+	settingsButtonCss: 'nb-layout-header nb-action.settings-sidebar-action',
 	// The sidebar itself: carries `collapsed` when closed / `expanded` when open.
 	settingsSidebarCss: 'nb-sidebar.settings-sidebar',
 	// The two nb-select dropdowns inside Quick Settings, in DOM order:

@@ -4,6 +4,7 @@ import { PermissionsEnum } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -11,10 +12,12 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { CampaignBudget } from './campaign-budget.entity';
 import { CampaignBudgetService } from './campaign-budget.service';
 import { CreateCampaignBudgetDTO, UpdateCampaignBudgetDTO } from './dto';
 import { PromotionPermission } from '../promotion.permissions';
+import { PromotionFeatures } from '../promotion.features';
 
 /**
  * The campaign-budget resource.
@@ -27,9 +30,12 @@ import { PromotionPermission } from '../promotion.permissions';
  * consumes it through a single conditional statement and the reversion gives it back — so a hand
  * written value would be silently overwritten by the next reconciliation. Re-opening a budget is the
  * campaign's reset route, which is the one operation that means "forget what was spent".
+ *
+ * Every route answers `404` while `FEATURE_PROMOTION` is off for the tenant.
  */
 @ApiTags('CampaignBudget')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PromotionFeatures.PROMOTION)
 @Permissions(PromotionPermission.PROMOTIONS_VIEW as PermissionsEnum)
 @Controller('/campaign-budgets')
 export class CampaignBudgetController extends CrudController<CampaignBudget> {

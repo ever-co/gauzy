@@ -83,7 +83,7 @@ Delivery lane (G10): `GET/PUT /api/employee-notification-setting` already carrie
 
 ## 7. Phased Rollout
 
-1. PR 1 (ever-co/ever-gauzy#11682): bridge, mirror, fan-out (flag), done, state event, preferences shape.
+1. PR 1 (ever-co/gauzy#11682): bridge, mirror, fan-out (flag), done, state event, preferences shape.
 2. PR 2: Angular inbox-ui done tab + notification rendering; counts split.
 3. G10: email immediate/digest + web push honouring the preferences.
 

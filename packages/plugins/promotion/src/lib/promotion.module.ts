@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { EventBusModule, RolePermissionModule } from '@gauzy/core';
+import { EventBusModule, FeatureModule, RolePermissionModule } from '@gauzy/core';
 import { resolvers } from './graphql/resolvers';
 import { ALL_PROMOTION_ENTITIES } from './promotion.entities';
 import { Campaign } from './campaign/campaign.entity';
@@ -67,6 +67,8 @@ import { PromotionOrderUsageAdapter } from './promotion-order-usage/promotion-or
 	imports: [
 		// The controllers below are guarded, and the guard resolves the caller's permissions.
 		RolePermissionModule,
+		// The feature guard on the controllers is a provider of this module and reads the feature service.
+		FeatureModule,
 		TypeOrmModule.forFeature(ALL_PROMOTION_ENTITIES),
 		MikroOrmModule.forFeature(ALL_PROMOTION_ENTITIES),
 		EventBusModule,

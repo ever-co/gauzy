@@ -1,12 +1,12 @@
 import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { IOutboxWriteInput, ITimeLog } from '@gauzy/contracts';
-import { MultiORMEnum, getORMType } from '../../core/utils';
-import { locksRowsForChange } from './time-log-history.writer';
 import { EventOutboxService } from '../../event-outbox/event-outbox.service';
+import { endsTransaction } from '../../event-outbox/ends-transaction';
 import { declareStreamedEvents } from '../../graphql/subscriptions/plugin-subscription';
 import { SubscriptionCatalogue } from '../../graphql/subscriptions/subscription-catalogue';
 import { GraphqlSubscriptionConsumer } from '../../graphql/subscriptions/subscription-consumer';
+import { appendInTransactionOfItsOwn, appendsEventsWithinWrites } from '../time-tracking-events';
 
 /** A time entry that starts running: a timer start. */
 export const TIME_LOG_STARTED = 'time_log.started';
@@ -90,7 +90,7 @@ export class TimeLogFactsService implements OnModuleInit {
 	 * outbox are written through TypeORM, on a database that locks rows. Otherwise {@link record} appends them after.
 	 */
 	appendsWithinWrites(): boolean {
-		return getORMType() === MultiORMEnum.TypeORM && locksRowsForChange();
+		return appendsEventsWithinWrites();
 	}
 
 	/**
@@ -192,32 +192,11 @@ export class TimeLogFactsService implements OnModuleInit {
 	 * only, so the row is written through MikroORM), in a transaction of its own.
 	 */
 	private async append(input: IOutboxWriteInput): Promise<void> {
-		if (getORMType() === MultiORMEnum.MikroORM) {
-			const em = this.outbox.mikroOrmEventOutboxRepository?.getEntityManager?.();
-			if (em) {
-				await em.fork().transactional((transaction) => this.outbox.append(transaction as never, input));
-				return;
-			}
-		}
-		if (!this.dataSource) {
-			return;
-		}
-		await this.dataSource.manager.transaction((manager) => this.outbox.append(manager, input));
+		await appendInTransactionOfItsOwn(this.outbox, this.dataSource, [input]);
 	}
 }
 
-/**
- * Whether an error ended the whole transaction a savepoint was opened in, and not the savepoint alone: a MySQL
- * deadlock, on which InnoDB rolls the transaction back. Its write is then gone, and a statement after it would run, and commit,
- * outside any transaction: a fact appended there would tell of a write that never happened. On PostgreSQL a failed
- * statement, a deadlock included, rolls back to the savepoint, and the write's transaction goes on.
- */
-export function endsTransaction(error: unknown): boolean {
-	const failure = error as { code?: unknown; errno?: unknown; driverError?: { code?: unknown; errno?: unknown } };
-	const code = failure?.code ?? failure?.driverError?.code;
-	const errno = failure?.errno ?? failure?.driverError?.errno;
-	return code === 'ER_LOCK_DEADLOCK' || errno === 1213;
-}
+export { endsTransaction };
 
 /** The outbox row of one fact about a time entry. */
 function factInput(name: string, timeLog: Partial<ITimeLog>): IOutboxWriteInput {

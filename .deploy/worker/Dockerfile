@@ -22,7 +22,7 @@
 FROM node:26.12.1-alpine3.24 AS dependencies
 
 LABEL maintainer="ever@ever.co"
-LABEL org.opencontainers.image.source="https://github.com/ever-co/ever-gauzy"
+LABEL org.opencontainers.image.source="https://github.com/ever-co/gauzy"
 
 ENV CI=true
 
@@ -148,6 +148,7 @@ COPY --chown=node:node packages/plugins/inventory/package.json ./packages/plugin
 COPY --chown=node:node packages/plugins/cart/package.json ./packages/plugins/cart/
 COPY --chown=node:node packages/plugins/order/package.json ./packages/plugins/order/
 COPY --chown=node:node packages/plugins/subscription/package.json ./packages/plugins/subscription/
+COPY --chown=node:node packages/plugins/admin-console/package.json ./packages/plugins/admin-console/
 
 # We do not build Wakatime plugin here, because it is used in Desktop Apps for now
 # COPY --chown=node:node packages/plugins/integration-wakatime/package.json ./packages/plugins/integration-wakatime/
@@ -304,6 +305,7 @@ COPY --chown=node:node packages/plugins/inventory/package.json ./packages/plugin
 COPY --chown=node:node packages/plugins/cart/package.json ./packages/plugins/cart/
 COPY --chown=node:node packages/plugins/order/package.json ./packages/plugins/order/
 COPY --chown=node:node packages/plugins/subscription/package.json ./packages/plugins/subscription/
+COPY --chown=node:node packages/plugins/admin-console/package.json ./packages/plugins/admin-console/
 
 # We do not build here Wakatime plugin, because it used in Desktop Apps for now
 # COPY --chown=node:node packages/plugins/integration-wakatime/package.json ./packages/plugins/integration-wakatime/
@@ -544,7 +546,8 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     if [ -d /mnt/packages/plugins/inventory/node_modules ]; then cp -r /mnt/packages/plugins/inventory/node_modules ./node_modules/@gauzy/plugin-inventory/; fi && \
     if [ -d /mnt/packages/plugins/cart/node_modules ]; then cp -r /mnt/packages/plugins/cart/node_modules ./node_modules/@gauzy/plugin-cart/; fi && \
     if [ -d /mnt/packages/plugins/order/node_modules ]; then cp -r /mnt/packages/plugins/order/node_modules ./node_modules/@gauzy/plugin-order/; fi && \
-    if [ -d /mnt/packages/plugins/subscription/node_modules ]; then cp -r /mnt/packages/plugins/subscription/node_modules ./node_modules/@gauzy/plugin-subscription/; fi
+    if [ -d /mnt/packages/plugins/subscription/node_modules ]; then cp -r /mnt/packages/plugins/subscription/node_modules ./node_modules/@gauzy/plugin-subscription/; fi && \
+    if [ -d /mnt/packages/plugins/admin-console/node_modules ]; then cp -r /mnt/packages/plugins/admin-console/node_modules ./node_modules/@gauzy/plugin-admin-console/; fi
 
 RUN mkdir /import && chown node:node /import && touch ormlogs.log && chown node:node ormlogs.log && chown node:node wait && \
     chmod +x wait entrypoint.compose.sh entrypoint.prod.sh && chown -R node:node apps/

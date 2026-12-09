@@ -1,4 +1,21 @@
+import { FeatureEnum } from '@gauzy/contracts';
 import { PluginFeatureContribution, PluginSettingContribution } from '@gauzy/plugin';
+
+/**
+ * A feature code this plugin gates its endpoints with, as the platform feature enum.
+ *
+ * @param code The feature code.
+ * @returns The code, as the platform feature enum.
+ */
+function feature(code: string): FeatureEnum {
+	return code as unknown as FeatureEnum;
+}
+
+/** The codes `@FeatureFlag` reads on this plugin's controllers and resolvers. */
+export const OrderFeatures = {
+	/** Orders and every record an order holds: every order controller and resolver is gated on it. */
+	ORDER: feature('FEATURE_ORDER')
+} as const;
 
 /**
  * The feature flags this plugin declares.

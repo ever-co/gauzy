@@ -4,6 +4,7 @@ import { ID, PermissionsEnum } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -11,11 +12,13 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { Coupon } from './coupon.entity';
 import { CouponService } from './coupon.service';
 import { CreateCouponBatchDTO, CreateCouponDTO, UpdateCouponDTO } from './dto';
 import { ICoupon, ICouponBatchResult } from '../promotion.types';
 import { PromotionPermission } from '../promotion.permissions';
+import { PromotionFeatures } from '../promotion.features';
 
 /**
  * The coupon resource: the codes a customer types.
@@ -30,9 +33,12 @@ import { PromotionPermission } from '../promotion.permissions';
  * Validation never consumes anything. A redemption is taken by the checkout, under its own
  * conditional statement, so a code with one use left cannot be sold twice by two baskets that both
  * validated successfully.
+ *
+ * Every route answers `404` while `FEATURE_PROMOTION` is off for the tenant.
  */
 @ApiTags('Coupon')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PromotionFeatures.PROMOTION)
 @Permissions(PromotionPermission.COUPONS_VIEW as PermissionsEnum)
 @Controller('/coupons')
 export class CouponController extends CrudController<Coupon> {

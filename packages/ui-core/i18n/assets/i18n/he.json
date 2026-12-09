@@ -235,7 +235,10 @@
 			"TEAM_DASHBOARD": "אין לך שום צוותים.",
 			"PLUGIN": "לא התקנת שום תוסף.",
 			"PLUGIN_MARKETPLACE": "תוסף זה אינו זמין בשוק",
-			"HISTORY": "אין היסטוריה"
+			"HISTORY": "אין היסטוריה",
+			"GOAL_TEMPLATE": "לא יצרתם תבניות מטרה.",
+			"KPI_TEMPLATE": "לא יצרתם תבניות KPI.",
+			"ARCHIVED": "אין רשומות בארכיון."
 		},
 		"QUEUE": "תור",
 		"ATTEMPTS": "ניסיונות",
@@ -1330,6 +1333,59 @@
 		}
 	},
 	"REPORT_PAGE": {
+		"TIME_LIMIT": {
+			"DETAILS": {
+				"TITLE_DAY": "פרטי מגבלה יומית",
+				"TITLE_WEEK": "פרטי מגבלה שבועית",
+				"VIEW": "הצג פרטים",
+				"NO_LIMIT": "לא הוגדרה מגבלה",
+				"OVER_LIMIT": "מעל המגבלה",
+				"USED": "ניצול המגבלה",
+				"BY_DAY": "לפי יום",
+				"DAYS_WORKED": "ימי עבודה: {{ count }} מתוך {{ total }}",
+				"BY_PROJECT": "לפי פרויקט",
+				"TOP_TASKS": "משימות מובילות",
+				"NO_TIME": "לא נרשם זמן בתקופה זו.",
+				"UNAVAILABLE": "לא ניתן היה לטעון את הפירוט.",
+				"FIGURES_UNAVAILABLE": "לא ניתן היה לקרוא שוב את הסכומים לאחר השינוי.",
+				"AVG_ACTIVITY": "פעילות ממוצעת",
+				"ENTRIES": "רישומי זמן",
+				"BILLABLE": "לחיוב",
+				"DAILY_AVERAGE": "ממוצע יומי",
+				"WORKED_BETWEEN": "עבד בין",
+				"TIME_SPLIT": "זמן לפי סוג",
+				"TRACKED": "במעקב",
+				"MANUAL": "ידני",
+				"IDLE": "לא פעיל",
+				"RESUMED": "חודש",
+				"BY_CLIENT": "לפי לקוח",
+				"ENTRY_COUNT": "רישומים: {{ count }}",
+				"RUNNING": "פועל",
+				"MORE_ENTRIES": "רישומים נוספים: {{ count }}",
+				"PREVIOUS_DAY": "היום הקודם",
+				"NEXT_DAY": "היום הבא",
+				"PREVIOUS_WEEK": "השבוע הקודם",
+				"NEXT_WEEK": "השבוע הבא",
+				"PREVIOUS_EMPLOYEE": "העובד הקודם",
+				"NEXT_EMPLOYEE": "העובד הבא",
+				"TIMELINE": "ציר זמן",
+				"BREAKS_NOTE": "הפסקות: {{ duration }}, לא נספרות",
+				"BREAK": "הפסקה",
+				"OVER_LIMIT_NOTE": "מעל המגבלה ב-{{ over }} ({{ percent }}% מהמגבלה)",
+				"VS_PREVIOUS_DAY": "{{ delta }} לעומת היום הקודם",
+				"VS_PREVIOUS_WEEK": "{{ delta }} לעומת השבוע הקודם",
+				"SAME_AS_PREVIOUS_DAY": "כמו היום הקודם",
+				"SAME_AS_PREVIOUS_WEEK": "כמו השבוע הקודם",
+				"LOW_ACTIVITY": "פעילות נמוכה",
+				"OPEN_TIMESHEET": "פתח גיליון שעות",
+				"VIEW_SCREENSHOTS": "הצג צילומי מסך",
+				"DOWNLOAD_PDF": "הורד PDF",
+				"OPEN_ENTRY": "פתח רישום",
+				"TYPE": "סוג",
+				"TASK": "משימה",
+				"PRINTED_ON": "הודפס ב-{{ date }}"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Open project {{ name }}",
@@ -2574,6 +2630,7 @@
 		"GOAL_SETTINGS": "Goals Settings",
 		"NO_DESCRIPTION": "No Description",
 		"PROGRESS": "Progress",
+		"CURRENT_TARGET": "נוכחי / יעד",
 		"EXPECTED": "Expected",
 		"UPDATES": "Updates",
 		"UPDATE": "Update",
@@ -2605,6 +2662,8 @@
 		"GOAL_TEMPLATES": "Goal Templates",
 		"CREATE_NEW_MENU": "Create New",
 		"CREATE_FROM_PRESET": "Create from Preset",
+		"SEARCH_PLACEHOLDER": "חיפוש יעדים ותוצאות מפתח",
+		"NO_MATCHING_OBJECTIVES": "אין יעדים התואמים לחיפוש שלך.",
 		"SELECT_A_PRESET": "Select a Preset",
 		"ADDITIONAL_DETAILS": "Additional Details",
 		"OWNERSHIP": {
@@ -2631,7 +2690,28 @@
 			"DELETE_TIME_FRAME_CONFIRMATION": "Are you sure you want to delete Time Frame?",
 			"DELETE_KPI_TITLE": "Delete KPI",
 			"DELETE_KPI_CONFIRMATION": "Are you sure you want to delete KPI?",
-			"ANNUAL": "Annual"
+			"ANNUAL": "Annual",
+			"TEMPLATE": "תבנית מטרה",
+			"KPI_TEMPLATE": "תבנית KPI",
+			"KPI_TEMPLATES": "תבניות KPI",
+			"ADD_TEMPLATE": "הוספת תבנית מטרה",
+			"EDIT_TEMPLATE": "עריכת תבנית מטרה",
+			"ADD_KPI_TEMPLATE": "הוספת תבנית KPI",
+			"EDIT_KPI_TEMPLATE": "עריכת תבנית KPI",
+			"DELETE_TEMPLATE_TITLE": "מחיקת תבנית מטרה",
+			"DELETE_TEMPLATE_CONFIRMATION": "האם למחוק את תבנית המטרה ואת תוצאות המפתח שלה? לא ניתן לבטל פעולה זו.",
+			"DELETE_KPI_TEMPLATE_TITLE": "מחיקת תבנית KPI",
+			"DELETE_KPI_TEMPLATE_CONFIRMATION": "האם למחוק את תבנית ה-KPI? לא ניתן לבטל פעולה זו.",
+			"ARCHIVE_KPI_TITLE": "העברת KPI לארכיון",
+			"ARCHIVE_TEMPLATE_TITLE": "העברת תבנית מטרה לארכיון",
+			"ARCHIVE_KPI_TEMPLATE_TITLE": "העברת תבנית KPI לארכיון",
+			"ARCHIVE_CONFIRMATION": "להעביר את '{{ name }}' לארכיון? ניתן לשחזר מרשימת הפריטים שבארכיון.",
+			"NO_KPI_TEMPLATE_HINT": "הוסיפו תחילה תבנית KPI בלשונית תבניות KPI.",
+			"ARCHIVED": "בארכיון",
+			"GUIDE": {
+				"TITLE": "יעדים ותוצאות מפתח",
+				"DESCRIPTION": "מדדו כל יעד באמצעות תוצאות מפתח ועקבו אחר התקדמותו בדף היעדים."
+			}
 		},
 		"MESSAGE": {
 			"NO_KEY_RESULT": "No Key Results to display.",
@@ -2705,6 +2785,44 @@
 			"KPI_DESCRIPTION": "Write a short description to give some context to your KPI",
 			"KPI_METRIC": "KPI measurable unit",
 			"KPI_LEAD": "Person who is responsible for updating the values of this KPI"
+		},
+		"TEMPLATE_CATEGORIES": {
+			"PRODUCT_MANAGEMENT": "ניהול מוצר",
+			"SALES": "מכירות",
+			"HR": "משאבי אנוש",
+			"MARKETING": "שיווק"
+		},
+		"TEMPLATE_VIEW": {
+			"USE_TEMPLATE": "שימוש בתבנית",
+			"WITH_TARGET": "עם ערך יעד",
+			"RELATED": "תבניות נוספות בקטגוריה זו",
+			"CREATES": "מה התבנית יוצרת",
+			"CREATES_HINT": "בוחרים את האחראי ואת המועד האחרון בעת השימוש בתבנית.",
+			"BY_TYPE": "תוצאות מפתח לפי סוג"
+		},
+		"TIME_FRAME_VIEW": {
+			"TIME_ELAPSED": "זמן שחלף",
+			"AHEAD": "{{ count }}% לפני הקצב הצפוי",
+			"BEHIND": "{{ count }}% מאחורי הקצב הצפוי",
+			"ON_PACE": "בקצב הצפוי",
+			"COMPLETED": "הושלמו",
+			"IN_PROGRESS": "בתהליך",
+			"NOT_STARTED": "לא התחילו",
+			"OBJECTIVES_BY_PROGRESS": "יעדים לפי התקדמות",
+			"KEY_RESULTS_BY_STATUS": "תוצאות מפתח לפי סטטוס",
+			"VIEW_OBJECTIVES": "הצגת היעדים",
+			"NO_OBJECTIVES": "אין עדיין יעדים לתקופה זו.",
+			"LOAD_FAILED": "לא ניתן היה לטעון את היעדים.",
+			"OTHERS": "תקופות אחרות"
+		},
+		"KPI_VIEW": {
+			"TARGET_MET": "היעד הושג",
+			"AWAY": "{{ value }} מהיעד",
+			"MEASURES": "תוצאות מפתח הנמדדות במדד זה",
+			"MEASURES_NONE": "אין עדיין תוצאות מפתח הנמדדות במדד זה.",
+			"LOAD_FAILED": "לא ניתן היה לטעון את תוצאות המפתח.",
+			"OTHERS": "מדדים אחרים",
+			"OTHER_TEMPLATES": "תבניות KPI אחרות"
 		}
 	},
 	"KEY_RESULT_PAGE": {
@@ -3182,6 +3300,14 @@
 			"TEAMS_PAGE": {
 				"MANAGERS": "Managers",
 				"MEMBERS": "Members",
+				"FORM": {
+					"DEFAULT_PROJECT": "פרויקט ברירת מחדל",
+					"DEFAULT_PROJECT_HINT": "זמן שנרשם משויך לפרויקט זה כאשר הארגון דורש פרויקט ולמשימה אין פרויקט.",
+					"PUBLIC_HINT": "כל מי שיש לו את הקישור יכול לפתוח את הדף הציבורי של הצוות.",
+					"PRIVATE_HINT": "לצוות אין דף ציבורי.",
+					"COLOR_INVALID": "הזינו צבע כמו ‎#3E63DD",
+					"EMOJI_CHOOSE": "בחרו אמוג'י"
+				},
 				"VIEW": {
 					"TABS": {
 						"DETAILS": "פרטים"
@@ -3607,6 +3733,9 @@
 				"OPERATIONS_CANCEL": "ביטול פעולות רקע; הביטול עלול לבטל עבודה שכבר בוצעה.",
 				"EVENT_OUTBOX_RETRY": "ניסיון חוזר למסירת אירועי פלטפורמה שהמסירה שלהם נכשלה.",
 				"IDEMPOTENCY_KEYS_DELETE": "מחיקת מפתחות אידמפוטנטיות, כך שבקשה תוכל לרוץ שוב.",
+				"OFFLINE_OPERATIONS_SYNC": "שליחת העבודה שנרשמה במכשיר ללא חיבור, כך שתוחל לפי סדר הרישום.",
+				"OFFLINE_EXCEPTIONS_VIEW": "צפייה בפעולות לא מקוונות שכבר לא ניתן היה להחיל, עם האפשרויות שנותרו לכל אחת.",
+				"OFFLINE_EXCEPTIONS_RESOLVE": "בחירה באחת האפשרויות שנותרו לפעולה לא מקוונת שכבר לא ניתן היה להחיל.",
 				"UNITS_EDIT": "יצירה, עריכה ומחיקה של יחידות מידה והקטגוריות שלהן.",
 				"PAYMENT_TERMS_EDIT": "יצירה, עריכה ומחיקה של תנאי תשלום.",
 				"PRODUCTS_BULK_IMPORT": "יצירה או עדכון של מוצרי קטלוג רבים בבת אחת מקובץ.",
@@ -3866,6 +3995,9 @@
 			"EVENT_OUTBOX_RETRY": "ניסיון חוזר של הודעות בתיבת הדואר היוצא של אירועים",
 			"IDEMPOTENCY_KEYS_VIEW": "צפייה במפתחות אידמפוטנטיות",
 			"IDEMPOTENCY_KEYS_DELETE": "מחיקת מפתחות אידמפוטנטיות",
+			"OFFLINE_OPERATIONS_SYNC": "סנכרון עבודה לא מקוונת",
+			"OFFLINE_EXCEPTIONS_VIEW": "צפייה בחריגות לא מקוונות",
+			"OFFLINE_EXCEPTIONS_RESOLVE": "טיפול בחריגות לא מקוונות",
 			"WEBHOOKS_VIEW": "צפייה בוובהוקים",
 			"WEBHOOKS_CREATE": "יצירת וובהוקים",
 			"WEBHOOKS_EDIT": "עריכת וובהוקים",
@@ -4208,7 +4340,11 @@
 			"STATUS": "סטטוס",
 			"JOB_POST_CONTENT": "תוכן משרה",
 			"PROPOSAL_CONTENT": "תוכן הצעה",
-			"VIEW_JOB_POST": "צפה במשרה"
+			"VIEW_JOB_POST": "צפה במשרה",
+			"PROJECT_PROPOSAL": "הצעת פרויקט",
+			"ACCEPTED_BY": "התקבל על ידי",
+			"PREPARED_FOR": "הוכן עבור",
+			"PREPARED_BY": "הוכן על ידי"
 		},
 		"EDIT_PROPOSAL": {
 			"EDIT_PROPOSAL": "ערוך הצעה",
@@ -5298,7 +5434,12 @@
 			"REC": "צילום והקלטת מסך",
 			"TRADUORA": "ניהול תרגומים לצוותים",
 			"DEMAND": "מסחר ושווקים לפי דרישה",
-			"TECH": "מהנדסים וסוכנים מנוהלים להעסקה"
+			"TECH": "מהנדסים וסוכנים מנוהלים להעסקה",
+			"ONE": "הפלטפורמה הפתוחה שמתחת לאפליקציות של Ever",
+			"NOW": "השוק הפתוח לזמן",
+			"OPS": "מרכז בקרה לסוכני AI ולצוותים",
+			"PAY": "תשלומים שזורמים בכל שנייה",
+			"FIRE": "בינה מלאכותית מקומית, מכוונת למכונה שלך"
 		},
 		"PLACEMENT_TITLE": "מפעיל האפליקציות",
 		"PLACEMENT_DESCRIPTION": "היכן נמצא קיצור הדרך לאפליקציות Ever האחרות. חל על הדפדפן הזה בלבד.",
@@ -5457,7 +5598,17 @@
 			"END_DATE": "תאריך סיום",
 			"SELECT_END_DATE": "תאריך סיום",
 			"DESCRIPTION": "תיאור",
-			"IS_FAVORITE": "מועדף"
+			"MANAGER": "מנהל",
+			"ORGANIZATION_SPRINTS": "ספרינטים של הארגון",
+			"SELECT_SPRINTS": "ספרינטים",
+			"IS_FAVORITE": "מועדף",
+			"ADD_MODULE": "הוספת מודול",
+			"EDIT_MODULE": "עריכת מודול",
+			"MEMBERS": "חברים",
+			"TASKS": "משימות",
+			"DURATION": "משך",
+			"DURATION_DAY": "יום אחד",
+			"DURATION_DAYS": "{{ count }} ימים"
 		}
 	},
 	"SETTINGS_FEATURES": {
@@ -5502,13 +5653,20 @@
 		"INVENTORY_LEDGER_AND_RESERVATIONS": "יומן מלאי ושריונים",
 		"GRAPHQL": "GraphQL",
 		"WAREHOUSE_MANAGEMENT": "ניהול מחסן",
+		"STOCK_VALUATION": "הערכת מלאי",
 		"FULFILLMENT": "הכנה ומשלוח",
 		"RETURNS_CLAIMS_AND_EXCHANGES": "החזרות, תביעות והחלפות",
 		"SUBSCRIPTIONS_AND_RECURRING_BILLING": "מינויים וחיוב חוזר",
 		"PURCHASING": "רכש",
+		"ADMINISTRATION_CONSOLE": "מסוף ניהול",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "זכאויות, הפעלות ומפתחות רישיון",
+		"REPORT_BUILDER": "בונה דוחות",
 		"MARKETPLACE": "מרקטפלייס",
+		"INTEGRATION_HUB": "מרכז אינטגרציות",
 		"GLOBAL_SEARCH": "חיפוש גלובלי",
+		"BUSINESS_DOCUMENTS": "מסמכים עסקיים",
+		"ORGANIZATION_STRUCTURE": "מבנה הארגון",
+		"ADVANCED_ACCESS_CONTROL": "בקרת גישה מתקדמת",
 		"MULTI-CURRENCY_PRICING": "תמחור בריבוי מטבעות",
 		"MULTI-REGION_PRICING": "תמחור בריבוי אזורים",
 		"MULTI-LOCATION_ALLOCATION": "הקצאה בריבוי מיקומים",
@@ -5526,6 +5684,11 @@
 		"SUBSCRIPTION_BILLING_RUN": "הרצת חיוב מינויים",
 		"MARKETPLACE_PAYOUTS": "תשלומי מרקטפלייס",
 		"SCHEDULED_SELLER_PAYOUTS": "תשלומים מתוזמנים למוכרים",
+		"ITEM_MASTER": "קובץ פריטים",
+		"PRICING_RULES": "כללי תמחור",
+		"RECORD_ACCESS_RULES": "כללי גישה לרשומות",
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "כניסה דרך ספרייה והקצאה",
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "בקשות מידע אישי ושמירה",
 		"DOCUMENTS": "מסמכים"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -5652,6 +5815,9 @@
 		"WAREHOUSE_MANAGEMENT": {
 			"ZONES_BINS_PICK_WAVES_PICK_LISTS_PACKING_AND_CARRIER_MANIFESTS.": "אזורים, תאים, גלי ליקוט, רשימות ליקוט, אריזה ומניפסטים של מובילים."
 		},
+		"STOCK_VALUATION": {
+			"VALUATION_LAYERS_COSTING_METHODS_LANDED_COST_STOCK_CLOSING_AND_INTEGRITY_CHECKS.": "שכבות הערכה, שיטות תמחיר, עלויות נלוות לרכישה, סגירת מלאי ובדיקות תקינות."
+		},
 		"FULFILLMENT": {
 			"SHIPPING_PROFILES_AND_OPTIONS_FULFILLMENTS_LABELS_AND_THE_PACKING_AND_MANIFEST_FLOW.": "פרופילי משלוח ואפשרויות משלוח, משלוחי הזמנות, תוויות ותהליך האריזה והמניפסט."
 		},
@@ -5664,14 +5830,32 @@
 		"PURCHASING": {
 			"PURCHASE_ORDERS_VENDOR_TERMS_AND_GOODS_RECEIPTS.": "הזמנות רכש, תנאי ספקים וקבלות טובין."
 		},
+		"ADMINISTRATION_CONSOLE": {
+			"SETUP_ONBOARDING_TRANSLATIONS_AND_BACKUPS_FOR_TENANTS_AND_JOBS_ERRORS_AND_HEALTH_FOR_THE_OPERATOR.": "הגדרה, קליטה, תרגומים וגיבויים לדיירים, ומשימות, שגיאות ותקינות המערכת למפעיל."
+		},
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": {
 			"ENTITLEMENTS_THEIR_ACTIVATIONS_AND_THE_KEYS_ISSUED_AGAINST_THEM.": "זכאויות, ההפעלות שלהן והמפתחות שהונפקו עבורן."
+		},
+		"REPORT_BUILDER": {
+			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "הגדרות דוחות על כל מערך נתונים, כרטיסי דוחות בלוחות מחוונים, תזמונים וייצוא."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "מוכרים, הצעות, עמלות, תשלומים והתחשבנויות."
 		},
+		"INTEGRATION_HUB": {
+			"WEBHOOK_SCREENS_EVENT_AND_API_CATALOGUES_INBOUND_ENDPOINTS_CONNECTED_ACCOUNTS_AND_THE_CALL_LOG.": "מסכי Webhook, קטלוגי אירועים ו-API, נקודות קצה נכנסות, חשבונות מחוברים ויומן הקריאות."
+		},
 		"GLOBAL_SEARCH": {
 			"THE_SEARCH_SUGGEST_AND_FACET_ENDPOINTS_AND_THE_INDEX_DEFINITIONS_THEY_READ.": "נקודות הקצה של חיפוש, הצעות ופילוח, והגדרות האינדקס שהן קוראות."
+		},
+		"BUSINESS_DOCUMENTS": {
+			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "סדרות מספור, זרימת מסמכים, ערכות שינויים, חזרתיות והרצות מרוכזות למסמכים עסקיים."
+		},
+		"ORGANIZATION_STRUCTURE": {
+			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "פרופילי חברות, עצי קבוצות, ערכי ברירת מחדל בירושה ורשומות משותפות בין ארגונים."
+		},
+		"ADVANCED_ACCESS_CONTROL": {
+			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "חבילות תפקידים, פרופילי גישה, כללי שדות, שיתוף, סוגי משתמשים, מדיניות כניסה ומפתחות ויומן ביקורת."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "יותר ממטבע אחד בערוץ: שימוש בשערי חליפין, עקיפת מטבע והמרת מטבע."
@@ -5723,6 +5907,21 @@
 		},
 		"SCHEDULED_SELLER_PAYOUTS": {
 			"AUTOMATIC_PAYOUT_RUNS_ON_A_SELLER_PAYOUT_SCHEDULE.": "הרצות תשלום אוטומטיות לפי לוח התשלומים של המוכר."
+		},
+		"ITEM_MASTER": {
+			"ITEM_KINDS_BRANDS_INHERITED_DEFAULTS_BARCODES_ATTRIBUTES_AND_BUNDLES.": "סוגי פריטים, מותגים, ערכי ברירת מחדל בירושה, ברקודים, מאפיינים וחבילות."
+		},
+		"PRICING_RULES": {
+			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "כללי תמחור, שרשראות מחירונים, בקרות מחיר והצעת המחיר לסל במסמכי מכירה ורכש."
+		},
+		"RECORD_ACCESS_RULES": {
+			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "כללים לגבי הרשומות מכל סוג שכל קהל קורא ומשנה, והגבלות משתמשים."
+		},
+		"DIRECTORY_SIGN-IN_AND_PROVISIONING": {
+			"IDENTITY_PROVIDERS_OF_THE_TENANT_DIRECTORY_SYNC_AND_THE_PROVISIONING_OF_USERS_FROM_THEM.": "ספקי זהות של הדייר, סנכרון ספרייה והקצאת משתמשים מהם."
+		},
+		"PERSONAL_DATA_REQUESTS_AND_RETENTION": {
+			"DATA_COPY_AND_ERASURE_REQUESTS_RETENTION_POLICIES_LEGAL_HOLDS_AND_DATA_RESIDENCY.": "בקשות להעתקת נתונים ולמחיקתם, מדיניות שמירה, עיכובים משפטיים ומיקום נתונים."
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "מרכז למסמכי החברה: העלאות, דפי ויקי, סקירה וידע לבינה מלאכותית"
@@ -6120,7 +6319,16 @@
 			"MODULE_CREATED": "המודול נוצר בהצלחה!",
 			"MODULE_UPDATED": "המודול עודכן בהצלחה!",
 			"MODULE_SAVE_ERROR": "שמירת המודול נכשלה. אנא נסה שוב.",
-			"PASSWORD_REQUIRED": "נדרשת סיסמה."
+			"PASSWORD_REQUIRED": "נדרשת סיסמה.",
+			"GOAL_TEMPLATE_CREATED": "תבנית המטרה '{{ name }}' נוספה",
+			"GOAL_TEMPLATE_UPDATED": "תבנית המטרה '{{ name }}' שונתה",
+			"GOAL_TEMPLATE_DELETED": "תבנית המטרה '{{ name }}' הוסרה",
+			"KPI_TEMPLATE_CREATED": "תבנית ה-KPI '{{ name }}' נוספה",
+			"KPI_TEMPLATE_UPDATED": "תבנית ה-KPI '{{ name }}' שונתה",
+			"KPI_TEMPLATE_DELETED": "תבנית ה-KPI '{{ name }}' הוסרה",
+			"GOAL_SETTING_ARCHIVED": "'{{ name }}' הועבר לארכיון",
+			"GOAL_SETTING_RESTORED": "'{{ name }}' שוחזר",
+			"GOAL_SETTING_IN_USE": "'{{ name }}' נמדד על ידי תוצאות מפתח של: {{ users }}. שנו תחילה את תוצאות המפתח האלה."
 		}
 	},
 	"ACCEPT_INVITE": {
@@ -6867,7 +7075,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "הרחבת דפדפן",
 			"TEAMS": "קבוצות",
-			"CLOC": "קלוק",
+			"CLOC": "Ever Teams (גרסה ישנה)",
 			"EMBED": "טיימר מוטמע"
 		},
 		"LAST_WORKED": "עבד לאחרונה:",
@@ -7057,6 +7265,7 @@
 			"organization-team-join-request": "Organization team join request",
 			"payment-receipt": "קבלת תשלום",
 			"invoice-reminder": "תזכורת לחשבונית",
+			"order-confirmation": "אישור הזמנה",
 			"reject-candidate": "לדחות את המועמד"
 		},
 		"HTML_EDITOR": "HTML Editor",
@@ -8166,10 +8375,22 @@
 		"MODULE_TASKS": "{{ count }} משימות"
 	},
 	"PROJECT_VIEW": {
+		"FULL_SCREEN": "מסך מלא",
+		"EXIT_FULL_SCREEN": "יציאה ממסך מלא",
+		"MAKE_PUBLIC": "הפיכה לציבורי",
+		"MAKE_PRIVATE": "הפיכה לפרטי",
+		"MAKE_PUBLIC_CONFIRM": "האם אתה בטוח שברצונך להפוך פרויקט זה לציבורי?",
+		"MAKE_PUBLIC_HINT": "כל מי שבארגון יכול לראות פרויקט ציבורי, לא רק חבריו.",
+		"DELETE": {
+			"TITLE": "מחיקת הפרויקט",
+			"WARNING": "הפרויקט נמחק לצמיתות, יחד עם המשימות, הספרינטים, המודולים וההוצאות שלו. הזמן שנרשם נשמר, ללא פרויקט.",
+			"ACKNOWLEDGE": "ברור לי שלא ניתן לבטל פעולה זו"
+		},
 		"TABS": {
 			"OVERVIEW": "סקירה",
 			"BOARD": "לוח",
 			"ACTIVITY": "פעילות",
+			"GOALS": "יעדים",
 			"COMMENTS": "תגובות",
 			"DOCUMENTS": "מסמכים"
 		},
@@ -8187,8 +8408,40 @@
 			"CLEAR": "ניקוי מסננים",
 			"RESULTS": "{{ shown }} מתוך {{ total }} משימות"
 		},
+		"BOARD_VIEW": {
+			"LABEL": "תצוגה",
+			"BOARD": "לוח",
+			"LIST": "רשימה"
+		},
+		"BOARD_LIST": {
+			"TASK": "משימה",
+			"ASSIGNEES": "אחראים",
+			"PRIORITY": "עדיפות",
+			"STATUS": "סטטוס",
+			"DUE": "תאריך יעד",
+			"TIME_WORKED": "זמן עבודה",
+			"CREATED": "נוצרה",
+			"UPDATED": "עודכנה",
+			"ACTIONS": "פעולות",
+			"SELECT_ALL": "בחירת הכול",
+			"SELECT_TASK": "בחירת {{ title }}",
+			"SELECTION": "משימות שנבחרו",
+			"SELECTED": "נבחרו",
+			"SELECTED_ONE": "נבחרה",
+			"CLEAR_SELECTION": "ניקוי הבחירה",
+			"DELETE_COUNT": "{{ count }} משימות",
+			"DELETE_COUNT_ONE": "משימה זו"
+		},
 		"ACTIVITY": "פעילות",
 		"ACTIVITY_CAPTION": "שינויים אחרונים בפרויקט ובמשימותיו",
+		"GOALS_CAPTION": "יעדים עם תוצאת מפתח בפרויקט זה",
+		"NO_GOALS": "עדיין אין יעדים המקושרים לפרויקט זה",
+		"OPEN_GOALS": "פתח את היעדים",
+		"GOALS_LOAD_ERROR": "לא ניתן היה לטעון את היעדים.",
+		"GOAL_ROLLBACK_FAILED": "לא ניתן היה לשמור את תוצאת המפתח, ולא ניתן היה להסיר את היעד “{{ name }}”. פתח את היעדים כדי להשלים או למחוק אותו.",
+		"GOAL_PROGRESS_NOT_SAVED": "תוצאת המפתח נשמרה, אך לא ניתן היה לעדכן את ההתקדמות של “{{ name }}”. השתמש באזהרה בשורה שלו כדי לנסות שוב.",
+		"GOAL_PROGRESS_RETRY_FAILED": "עדיין לא ניתן לעדכן את ההתקדמות של “{{ name }}”.",
+		"GOAL_PROGRESS_PENDING": "ההתקדמות לא עודכנה. נסה שוב",
 		"NO_ACTIVITY": "אין עדיין פעילות",
 		"ACTIVITY_PARTIAL": "לא ניתן היה לטעון חלק מהפעילות, ולכן הרשימה עשויה להיות חלקית.",
 		"ACTIVITY_CREATED": "{{ actor }} יצר",

@@ -10,7 +10,7 @@
 **Created**: 2026-11-15
 **Last updated**: 2026-11-23
 **Owner**: platform maintainers
-**Feature flag**: `FEATURE_FULFILLMENT` and `FEATURE_RETURNS` (existing, default off; now read by every REST route too) and `FEATURE_DELIVERY_TRIPS` (new, default off)
+**Feature flag**: `FEATURE_FULFILLMENT` (existing, now default on and switched on for every existing tenant) and `FEATURE_RETURNS` (existing, default off), both now read by every REST route too, and `FEATURE_DELIVERY_TRIPS` (new, default off)
 
 ---
 
@@ -236,7 +236,7 @@ Advanced capabilities: **carrier adapters as plugins** with rate shopping across
 
 ## 8. Open Questions
 
-- Gating fulfilment REST routes by `FEATURE_FULFILLMENT`: default applied — the release enables the feature for tenants that already hold fulfilment data.
+- Gating fulfilment REST routes by `FEATURE_FULFILLMENT`: default applied — existing tenants keep the routes, following the owner rule that nothing is removed for existing tenants: the release switches the feature on for every tenant, with or without fulfilment data, and a new tenant gets it on by default.
 - Carrier adapters are separate marketplace plugins; this feature ships the manual and sandbox carriers only.
 - Route planning uses straight-line distances and average speed by default; a road-distance provider plugs into the route planner shared with field-service dispatch. Default applied.
 - Driver positions are kept 30 days (default) for trip performance; shorter retention is a setting.

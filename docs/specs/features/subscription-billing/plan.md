@@ -216,6 +216,7 @@ are `reminder` rows of `automation-and-notifications` for the owner, moved when 
 | --- | --- | --- |
 | `subscription_plans_list` / `subscription_plans_create` | filters / plan fields | plans |
 | `subscriptions_search` / `subscriptions_get` | filters / id | subscriptions; detail with timeline summary |
+| `subscription_billings_list` | subscription, status, page | billing cycles: period, amount, status, order raised, attempts, next retry |
 | `subscriptions_create` | party, plan, start, lines, terms | subscription |
 | `subscriptions_preview_change` | id, change | credit, charge, net, next invoice, recurring delta, token |
 | `subscriptions_apply_change` | id, change, token | change entry |

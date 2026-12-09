@@ -35,7 +35,8 @@
 			}
 		</span>
 
-		<!-- Their day so far -->
+		<!-- Their day so far, once read -->
+		@if (day) {
 		<div class="person-day">
 			<dl class="person-stats">
 				<div class="person-stat">
@@ -77,6 +78,7 @@
 			</div>
 			}
 		</div>
+		}
 
 		@if (person.bio) {
 		<p class="person-card-bio">{{ person.bio }}</p>

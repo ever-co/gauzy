@@ -12,7 +12,7 @@ import {
 } from '@gauzy/contracts';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import { IsEmail, IsEnum, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID } from 'class-validator';
 import { JoinColumn, JoinTable, RelationId } from 'typeorm';
 import {
 	Employee,
@@ -97,6 +97,16 @@ export class Invite extends TenantOrganizationBaseEntity implements IInvite {
 	@Exclude({ toPlainOnly: true })
 	@MultiORMColumn({ nullable: true })
 	code?: string;
+
+	/**
+	 * Whether accepting the invitation makes the person a manager of its teams, as making a member a manager of a team
+	 * does. False for every other invitation.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: Boolean, nullable: true, default: false })
+	isTeamManager?: boolean;
 
 	/**
 	 * Additional Virtual Columns

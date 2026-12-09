@@ -104,5 +104,5 @@
 		}
 	},
 	"phase": 2,
-	"every_trigger_exclude_rows": [2, 23, 25, 27, 30, 33, 35]
+	"every_trigger_exclude_rows": [2, 23, 25, 27, 30, 33, 35, 38]
 }

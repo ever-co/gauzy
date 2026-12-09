@@ -1,5 +1,6 @@
 import { API_QUERY_LIMITS, ApiQueryError, SortKey } from './query-ast';
 import type { ApiQuerySchema } from './query-schema';
+import { findDynamicSortField } from './dynamic-query-fields';
 
 /**
  * Ordering, parsed once for every surface.
@@ -86,6 +87,27 @@ function assertSortable(field: string, schema?: ApiQuerySchema): void {
 	}
 }
 
+/**
+ * A sort key the resource allows: declared by the resource, else a dynamic field a bound resolver lets
+ * it be sorted by, else checked against the allow-list as {@link assertSortable} always has.
+ *
+ * @param key The key the caller asked for.
+ * @param schema The resource's declaration, when it has one.
+ * @returns The key, carrying its dynamic field when it names one.
+ */
+function toAllowedSortKey(key: SortKey, schema?: ApiQuerySchema): SortKey {
+	const isDeclared = schema?.sortable?.includes(key.field) === true;
+	if (isDeclared) {
+		return key;
+	}
+	const dynamic = findDynamicSortField(key.field, schema);
+	if (dynamic) {
+		return { ...key, dynamic: dynamic.ref };
+	}
+	assertSortable(key.field, schema);
+	return key;
+}
+
 /** Refuses more keys than the protocol allows. */
 function assertSortKeyCount(count: number): void {
 	if (count > API_QUERY_LIMITS.sortKeys) {
@@ -142,10 +164,7 @@ export function parseSort(raw: unknown, schema?: ApiQuerySchema): SortKey[] {
 	}
 
 	assertSortKeyCount(keys.length);
-	for (const key of keys) {
-		assertSortable(key.field, schema);
-	}
-	return keys;
+	return keys.map((key) => toAllowedSortKey(key, schema));
 }
 
 /**

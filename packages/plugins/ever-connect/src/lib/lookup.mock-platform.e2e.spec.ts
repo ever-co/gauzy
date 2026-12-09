@@ -158,7 +158,7 @@ suite('the counterparty check and discoverability against the mock platform', ()
 		const faulted = fault?.(method, String(input));
 		if (faulted) return faulted;
 		// The identifier upload names its link in the path (the contract's only parameter, and all the
-		// SDK client sends for it), while the mock of connect-tools 1.0.0-rc.8 looks for the link of
+		// SDK client sends for it), while the mock of connect-tools (1.0.0-rc.8 and rc.9) looks for the link of
 		// every per-link integration in `Ever-Link-Id`. The header is added here, on the way to the
 		// mock only, so the rest of its checks (the body, the link, the consent) apply to the upload.
 		const identifiers = /\/v1\/instances\/me\/tenant-links\/([0-9A-HJKMNP-TV-Z]{26})\/identifiers$/.exec(

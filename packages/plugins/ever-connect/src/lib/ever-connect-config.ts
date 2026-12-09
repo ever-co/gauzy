@@ -187,7 +187,8 @@ function parseCode(raw: string | undefined): string | null {
 	return value ? value : null;
 }
 
-function parseServes(raw: string | undefined): Array<'gauzy' | 'teams'> {
+/** `EVER_STATS_SERVES`: the products this API serves (`gauzy` when it is unset or names anything else). */
+export function parseServes(raw: string | undefined): Array<'gauzy' | 'teams'> {
 	if (raw === undefined || raw.trim() === '') {
 		return ['gauzy'];
 	}

@@ -455,10 +455,24 @@ function orderFixture(
 
 	const lineService = new PurchaseOrderLineService(lineRepository as never, {} as never, termService);
 	const orderRepository = repository(tables, 'purchase_order');
+	const orderManager = managerFor();
+
+	// `acknowledge` confirms the order on a transaction of this manager, so the double runs the work on
+	// itself and writes the order with the same conditional update the repository applies.
+	Object.assign(orderManager, {
+		update: async (entity: unknown, criteria: any, partial: any) => {
+			if (entity !== PurchaseOrder) {
+				throw new Error('the in-memory double was handed an entity it does not know');
+			}
+
+			return orderRepository.update(criteria, partial);
+		},
+		transaction: async (work: (manager: unknown) => Promise<unknown>) => work(orderManager)
+	});
 
 	// The order service reads the supplier master through its own repository's manager, exactly as the
 	// platform's `assertVendorUsable` does.
-	Object.assign(orderRepository, { manager: managerFor() });
+	Object.assign(orderRepository, { manager: orderManager });
 
 	const sequenceCalls: string[] = [];
 	const sequenceService = {

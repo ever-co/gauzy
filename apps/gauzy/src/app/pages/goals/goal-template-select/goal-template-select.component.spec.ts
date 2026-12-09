@@ -1,4 +1,5 @@
 import { UntypedFormBuilder } from '@angular/forms';
+import { EMPTY } from 'rxjs';
 import { GoalLevelEnum, KeyResultTypeEnum } from '@gauzy/contracts';
 import { GoalTemplateSelectComponent } from './goal-template-select.component';
 
@@ -91,6 +92,23 @@ describe('GoalTemplateSelectComponent — create from preset (#4825)', () => {
 
 	const allValues = (value: unknown): unknown[] =>
 		value && typeof value === 'object' ? Object.values(value).flatMap(allValues) : [value];
+
+	it('starts at the level of the preset it was opened with, with the teams when one of them owns it', async () => {
+		const open = async (level?: GoalLevelEnum) => {
+			const { component } = build();
+			component.store.selectedOrganization$ = EMPTY;
+			component.preset = level && { ...preset(), level };
+			component.levelSelect = { getTeams: jest.fn() };
+			await component.ngOnInit();
+			component.ngAfterViewInit();
+			return { level: component.form.value.level, teams: component.levelSelect.getTeams.mock.calls.length };
+		};
+
+		expect(await open(GoalLevelEnum.TEAM)).toEqual({ level: GoalLevelEnum.TEAM, teams: 1 });
+		expect(await open(GoalLevelEnum.EMPLOYEE)).toEqual({ level: GoalLevelEnum.EMPLOYEE, teams: 0 });
+		// Opened without one, it keeps the level it had.
+		expect(await open()).toEqual({ level: GoalLevelEnum.ORGANIZATION, teams: 0 });
+	});
 
 	it('sends no template id with the goal, the KPI or the key results', async () => {
 		const { component, goalService, goalSettingsService, keyResultService } = build();

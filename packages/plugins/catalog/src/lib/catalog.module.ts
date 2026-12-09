@@ -1,7 +1,15 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { EventBusModule, Product, ProductTranslation, ProductVariant, ProductVariantSetting, RolePermissionModule } from '@gauzy/core';
+import {
+	EventBusModule,
+	FeatureModule,
+	Product,
+	ProductTranslation,
+	ProductVariant,
+	ProductVariantSetting,
+	RolePermissionModule
+} from '@gauzy/core';
 import { CatalogItemService } from './catalog-item/catalog-item.service';
 import { ProductVariantSaleService } from './product-variant-sale/product-variant-sale.service';
 import { Collection } from './collection/collection.entity';
@@ -78,6 +86,8 @@ import { TypeOrmTagProductVariantRepository } from './tag-product-variant/reposi
 	imports: [
 		// The controllers below are guarded, and the guard resolves the caller's permissions.
 		RolePermissionModule,
+		// The feature guard on the controllers reads the feature service.
+		FeatureModule,
 		TypeOrmModule.forFeature([
 			Collection,
 			CollectionProduct,

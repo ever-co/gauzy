@@ -473,6 +473,14 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// by its id, its plugin and installedById = the employee of the caller, and refuse any other
 	// (activate-plugin-command.handler.ts, deactivate-plugin-command.handler.ts)
 	'PluginActivationController.updateStatus',
+	// PollController: host-governed: who adds, votes on, closes and deletes the polls of a record is the host access
+	// policy of the record's type, which PollService applies to every call before it writes (403 when the policy
+	// refuses, 404 when the caller cannot read the record); a type without a policy carries no polls, so with no host
+	// registered every write is refused (poll.service.ts hostOrFail)
+	'PollController.close',
+	'PollController.create',
+	'PollController.delete',
+	'PollController.vote',
 	// ReactionController: user-owned: ReactionService pins the reacting employee to the caller and refuses to update or delete
 	// the reaction of another employee (reaction.service.ts:32, 98, 134)
 	'ReactionController.create',
@@ -481,10 +489,11 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'ReactionController.softRemove',
 	'ReactionController.update',
 	// SharedEntityController: author-owned: creating a share checks the caller may read what it shares
-	// (shared-entity.access.ts assertCallerMayShare), and the edit, removal, withdrawal and restoration of a share
-	// are refused to anyone but its author or an ALL_ORG_EDIT holder (shared-entity.service.ts assertCallerManages)
+	// (shared-entity.access.ts assertCallerMayShare), and the edit, removal, withdrawal, restoration and revocation of a
+	// share are refused to anyone but its author or an ALL_ORG_EDIT holder (shared-entity.service.ts assertCallerManages)
 	'SharedEntityController.create',
 	'SharedEntityController.delete',
+	'SharedEntityController.revoke',
 	'SharedEntityController.softRecover',
 	'SharedEntityController.softRemove',
 	'SharedEntityController.update',

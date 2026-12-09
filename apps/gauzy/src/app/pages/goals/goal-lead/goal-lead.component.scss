@@ -1,0 +1,17 @@
+:host {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.card-trigger {
+  display: inline-flex;
+  min-width: 0;
+  border-radius: 0.25rem;
+  cursor: default;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: 2px;
+  }
+}

@@ -1,0 +1,95 @@
+// The archive confirmation's look: title and close, the question, then the actions.
+.confirm-dialog {
+  width: 420px;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  background-color: var(--gauzy-card-1);
+  border: none;
+  border-radius: var(--border-radius);
+  box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color);
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--gauzy-border-default-color);
+
+  .heading {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .dialog-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.5rem;
+    color: var(--text-basic-color);
+  }
+
+  .close {
+    margin-inline-end: -0.5rem;
+    color: var(--text-hint-color);
+  }
+
+  // The dialog focuses this button on open; keep the ring for keyboard users only.
+  .close:focus:not(:focus-visible) {
+    box-shadow: none;
+    background-color: transparent;
+  }
+}
+
+.title-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--gauzy-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color);
+
+  nb-icon {
+    font-size: 1.125rem;
+    color: var(--color-warning-default);
+  }
+}
+
+.dialog-body {
+  padding: 1.25rem;
+  background-color: transparent;
+
+  .message {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--text-hint-color);
+    overflow-wrap: anywhere;
+
+    & + .message {
+      margin-top: 0.5rem;
+    }
+
+    strong {
+      font-weight: 500;
+      color: var(--text-basic-color);
+    }
+  }
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  background-color: transparent;
+  border-top: 1px solid var(--gauzy-border-default-color);
+
+  [nbButton] {
+    text-transform: none;
+  }
+}

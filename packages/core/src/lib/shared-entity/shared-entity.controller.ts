@@ -142,6 +142,19 @@ export class SharedEntityController extends CrudController<SharedEntity> {
         return await this.commandBus.execute(new SharedEntityUpdateCommand(id, entity));
     }
 
+    /**
+     * Revokes a share's link: from then on its token answers as one that was never issued. The share is kept, and
+     * only its author or an organization administrator may revoke it (see `SharedEntityService.callerManages`).
+     */
+    @ApiOperation({ summary: 'Revoke the link of a shared entity' })
+    @ApiResponse({ status: HttpStatus.OK, description: 'The link no longer opens', type: SharedEntity })
+    @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Record not found' })
+    @HttpCode(HttpStatus.OK)
+    @Put(':id/revoke')
+    async revoke(@Param('id', UUIDValidationPipe) id: ID): Promise<SharedEntity> {
+        return await this.sharedEntityService.revoke(id);
+    }
+
     @ApiOperation({
         summary: 'Delete a shared entity'
     })

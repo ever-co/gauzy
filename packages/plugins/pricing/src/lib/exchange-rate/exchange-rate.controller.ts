@@ -17,6 +17,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -24,7 +25,9 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { PRICING_PERMISSION_VALUES, pricingPermission } from '../pricing.permissions';
+import { PricingFeatures } from '../pricing.features';
 import { ExchangeRate } from './exchange-rate.entity';
 import { ExchangeRateService } from './exchange-rate.service';
 import { CreateExchangeRateDTO, UpdateExchangeRateDTO } from './dto';
@@ -37,9 +40,12 @@ import { CreateExchangeRateDTO, UpdateExchangeRateDTO } from './dto';
  * foreign-currency amount the tenant charges. There is no `/sync` route here — a provider sync is a
  * scheduled integration's job, and it writes through this service's own write path so that a synced
  * rate obeys exactly the rules a hand-entered one does.
+ *
+ * Every route answers `404` while `FEATURE_PRICING` is off for the tenant.
  */
 @ApiTags('ExchangeRate')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PricingFeatures.PRICING)
 @Permissions(pricingPermission(PRICING_PERMISSION_VALUES.EXCHANGE_RATES_VIEW))
 @Controller('/exchange-rates')
 export class ExchangeRateController extends CrudController<ExchangeRate> {

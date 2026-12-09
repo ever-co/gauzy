@@ -3,6 +3,7 @@ import { UseGuards } from '@nestjs/common';
 import { ID } from '@gauzy/contracts';
 import { connectionFromOffsetPage, FEATURE_GRAPHQL, IConnectionPageSelection, resolveConnectionWindow, FeatureFlagGuard, GraphqlConnection, PermissionGuard, Permissions, TenantPermissionGuard } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../../catalog.permissions';
 import { TagProductVariant } from '../../tag-product-variant/tag-product-variant.entity';
 import { TagProductVariantService } from '../../tag-product-variant/tag-product-variant.service';
@@ -27,6 +28,7 @@ import { TagProductVariantService } from '../../tag-product-variant/tag-product-
 @Resolver('TagProductVariant')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(CatalogFeatures.CATALOG)
 export class TagProductVariantResolver {
 	constructor(private readonly tagProductVariantService: TagProductVariantService) {}
 

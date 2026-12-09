@@ -16,12 +16,15 @@
 	</div>
 
 	@if (parentFormGroup.value.type === keyResultTypeEnum.TASK) {
+	<!-- With a locked project the dialog shows it already: the tasks are that project's. -->
+	@if (!lockedProjectId) {
 	<div class="kr-field kr-field-project">
 		<label class="label" for="project-selector">
 			{{ 'KEY_RESULT_PAGE.FORM.LABELS.SELECT_PROJECT' | translate }}
 		</label>
 		<ga-project-selector id="project-selector" formControlName="projectId"></ga-project-selector>
 	</div>
+	}
 	<div class="kr-field kr-field-task">
 		<label class="label" for="task-selector">
 			{{ 'KEY_RESULT_PAGE.FORM.LABELS.SELECT_TASK' | translate }}

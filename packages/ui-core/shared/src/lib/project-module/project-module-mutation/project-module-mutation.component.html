@@ -1,25 +1,33 @@
 <nb-card class="main">
   <nb-card-header class="d-flex flex-column">
     <div class="cancel">
-      <i class="fas fa-times" role="button" (click)="dialogRef.close()"></i>
+      <i class="fas fa-times" role="button" [attr.aria-label]="'BUTTONS.CLOSE' | translate" (click)="dialogRef.close()"></i>
     </div>
     <h5 class="title">
-      {{ (!createModule ? 'Edit Module' : 'Add Module') | translate }}
+      {{ (createModule ? 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.ADD_MODULE' : 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.EDIT_MODULE') | translate }}
+      <!-- The project the module belongs to. -->
+      @if (projectName) {
+        <span class="project-name">· {{ projectName }}</span>
+      }
     </h5>
   </nb-card-header>
   <nb-card-body class="body">
     <form [formGroup]="form">
-      <!-- Project Selection -->
+      <!-- Project and Status -->
       <div class="row">
         <div class="col-sm-6">
           <div class="form-group">
-            <label class="label">{{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.PROJECT' | translate }}</label>
+            <label class="label">
+              {{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.PROJECT' | translate }}
+              <span class="required-mark" aria-hidden="true">*</span>
+            </label>
             <ga-project-selector
               formControlName="projectId"
               [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_PROJECT' | translate"
               [skipGlobalChange]="true"
               [defaultSelected]="false"
               [showAllOption]="false"
+              (onChanged)="onProjectPicked($event)"
             ></ga-project-selector>
           </div>
         </div>
@@ -28,34 +36,134 @@
             <label class="label">{{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.STATUS' | translate }}</label>
             <nb-select formControlName="status" fullWidth>
               @for (status of projectModuleStatuses; track status) {
-                <nb-option [value]="status">
-                  {{ status }}
-                </nb-option>
+                <nb-option [value]="status">{{ statusLabelOf(status) }}</nb-option>
               }
             </nb-select>
           </div>
         </div>
       </div>
 
-      <!-- Participants -->
+      <!-- Name and Parent Module -->
       <div class="row">
-        <!-- Employee Multi-Select -->
-        <div class="col-sm-12">
+        <div class="col-sm-6">
           <div class="form-group">
+            <label class="label" for="moduleName">
+              {{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.NAME' | translate }}
+              <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="moduleName"
+              class="name-input"
+              formControlName="name"
+              type="text"
+              nbInput
+              aria-required="true"
+              [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.ENTER_NAME' | translate"
+            />
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="form-group">
+            <label class="label">{{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.PARENT_MODULE' | translate }}</label>
+            <nb-select
+              formControlName="parentId"
+              [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_PARENT' | translate"
+              fullWidth
+            >
+              @for (module of availableParentModules; track module.id) {
+                <nb-option [value]="module.id">{{ module.name }}</nb-option>
+              }
+            </nb-select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dates, and the duration they make -->
+      <div class="row">
+        <div class="col-sm-6">
+          <div class="form-group">
+            <label for="startDate" class="label">
+              {{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.START_DATE' | translate }}
+              <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              formControlName="startDate"
+              type="text"
+              nbInput
+              [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_START_DATE' | translate"
+              [nbDatepicker]="startDatePicker"
+              id="startDate"
+              fullWidth
+            />
+            <nb-datepicker #startDatePicker></nb-datepicker>
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="form-group">
+            <label for="endDate" class="label">
+              {{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.END_DATE' | translate }}
+              <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              formControlName="endDate"
+              type="text"
+              nbInput
+              [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_END_DATE' | translate"
+              [nbDatepicker]="endDatePicker"
+              [min]="form.get('startDate').value"
+              id="endDate"
+              fullWidth
+            />
+            <nb-datepicker #endDatePicker></nb-datepicker>
+          </div>
+        </div>
+        @if (durationDays !== null) {
+          <div class="col-sm-12">
+            <p class="duration">
+              <i class="far fa-clock" aria-hidden="true"></i>
+              {{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.DURATION' | translate }}:
+              {{
+                (durationDays === 1 ? 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.DURATION_DAY' : 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.DURATION_DAYS')
+                  | translate : { count: durationDays }
+              }}
+            </p>
+          </div>
+        }
+      </div>
+
+      <!-- Managers and Members -->
+      <div class="row">
+        <div class="col-sm-6">
+          <div class="form-group">
+            <label class="label">{{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.MANAGER' | translate }}</label>
             <ga-employee-multi-select
+              label=""
+              placeholder="FORM.PLACEHOLDERS.CHOOSE_EMPLOYEES"
+              [selectedEmployeeIds]="selectedManagerIds"
+              [allEmployees]="employees"
+              (selectedChange)="onManagersSelected($event)"
+            ></ga-employee-multi-select>
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="form-group">
+            <label class="label">{{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.MEMBERS' | translate }}</label>
+            <ga-employee-multi-select
+              label=""
+              placeholder="FORM.PLACEHOLDERS.CHOOSE_EMPLOYEES"
               [selectedEmployeeIds]="selectedEmployeeIds"
               [allEmployees]="employees"
               (selectedChange)="onMembersSelected($event)"
             ></ga-employee-multi-select>
           </div>
         </div>
+      </div>
 
-        <!-- Team Multi-Select -->
-        <div class="col-sm-12">
+      <!-- Teams and Sprints -->
+      <div class="row">
+        <div class="col-sm-6">
           <div class="form-group">
-            <label class="label">{{
-              'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_TEAMS' | translate
-            }}</label>
+            <label class="label">{{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_TEAMS' | translate }}</label>
             <nb-select
               formControlName="teams"
               multiple
@@ -63,171 +171,85 @@
               (selectedChange)="onTeamsSelected($event)"
               fullWidth
               [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.CHOOSE_TEAMS' | translate"
-              >
-              @for (team of teams; track team) {
+            >
+              @for (team of teams; track team.id) {
                 <nb-option [value]="team.id">{{ team.name }}</nb-option>
+              }
+            </nb-select>
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="form-group">
+            <label class="label">{{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.ORGANIZATION_SPRINTS' | translate }}</label>
+            <nb-select
+              formControlName="organizationSprints"
+              multiple
+              [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_SPRINTS' | translate"
+              fullWidth
+            >
+              @for (sprint of organizationSprints; track sprint.id) {
+                <nb-option [value]="sprint.id">{{ sprint.name }}</nb-option>
               }
             </nb-select>
           </div>
         </div>
       </div>
 
-      <!-- Module Details -->
+      <!-- Tasks -->
       <div class="row">
-        <div class="col-sm-6">
+        <div class="col-sm-12">
           <div class="form-group">
-            <label class="label">{{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.NAME' | translate }}</label>
-            <input
-              class="name-input"
-              formControlName="name"
-              type="text"
-              nbInput
-              [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.ENTER_NAME' | translate"
-              />
-            </div>
-          </div>
-          <div class="col-sm-6">
-            <div class="form-group">
-              <label class="label">{{
-                'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.PARENT_MODULE' | translate
-              }}</label>
-              <nb-select
-                formControlName="parentId"
-                [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_PARENT' | translate"
-                fullWidth
-                >
-                @for (module of availableParentModules; track module) {
-                  <nb-option [value]="module.id">
-                    {{ module.name }}
-                  </nb-option>
-                }
-              </nb-select>
-            </div>
+            <label class="label" for="moduleTasks">
+              {{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.TASKS' | translate }}
+              @if (organization?.requireTask) {
+                <span class="required-mark" aria-hidden="true">*</span>
+              }
+            </label>
+            <ga-task-selector
+              name="taskId"
+              labelForId="moduleTasks"
+              [projectId]="form.get('projectId').value"
+              formControlName="tasks"
+              [multiple]="true"
+              [required]="$safeNavigationMigration(organization?.requireTask)"
+            ></ga-task-selector>
           </div>
         </div>
+      </div>
 
-        <!-- Managers Selection -->
-        <div class="row">
-          <div class="col-sm-6">
-            <div class="form-group">
-              <label class="label">{{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.MANAGER' | translate }}</label>
+      <!-- Is Favorite Switch -->
+      <div class="row">
+        <div class="col-sm-12">
+          <nb-toggle formControlName="isFavorite" class="favorite-switch">
+            {{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.IS_FAVORITE' | translate }}
+          </nb-toggle>
+        </div>
+      </div>
 
-              <ga-employee-multi-select
-                [selectedEmployeeIds]="selectedManagerIds"
-                [allEmployees]="employees"
-                class="employees"
-                (selectedChange)="onManagersSelected($event)"
-              ></ga-employee-multi-select>
-            </div>
-          </div>
-
-          <!-- Organization Sprints -->
-          <div class="col-sm-6">
-            <div class="form-group">
-              <label class="label">{{
-                'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.ORGANIZATION_SPRINTS' | translate
-              }}</label>
-              <nb-select
-                formControlName="organizationSprints"
-                multiple
-                [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_SPRINTS' | translate"
-                fullWidth
-                >
-                @for (sprint of organizationSprints; track sprint) {
-                  <nb-option [value]="sprint.id">
-                    {{ sprint.name }}
-                  </nb-option>
-                }
-              </nb-select>
-            </div>
+      <!-- Description -->
+      <div class="row">
+        <div class="col-sm-12">
+          <div class="form-group">
+            <label class="label">{{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.DESCRIPTION' | translate }}</label>
+            <ga-rich-text-editor
+              class="description"
+              formControlName="description"
+              preset="standard"
+              outputFormat="html"
+              [placeholder]="'FORM.PLACEHOLDERS.DESCRIPTION' | translate"
+            ></ga-rich-text-editor>
           </div>
         </div>
-
-        <div class="row">
-          <div class="col-sm-12">
-            <div class="form-group">
-              <label>{{ 'TIMER_TRACKER.SELECT_TASK' | translate }}</label>
-              <ga-task-selector
-                name="taskId"
-                [projectId]="form.get('projectId').value"
-                formControlName="tasks"
-                [multiple]="true"
-                [required]="$safeNavigationMigration(organization?.requireTask)"
-              ></ga-task-selector>
-            </div>
-          </div>
-        </div>
-        <!-- Date and Description -->
-        <div class="row">
-          <div class="col-sm-6">
-            <div class="form-group">
-              <label for="startDate" class="label">{{
-                'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.START_DATE' | translate
-              }}</label>
-              <input
-                formControlName="startDate"
-                type="text"
-                nbInput
-                [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_START_DATE' | translate"
-                [nbDatepicker]="startDatePicker"
-                id="startDate"
-                fullWidth
-                />
-                <nb-datepicker #startDatePicker></nb-datepicker>
-              </div>
-            </div>
-            <div class="col-sm-6">
-              <div class="form-group">
-                <label for="endDate" class="label">{{
-                  'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.END_DATE' | translate
-                }}</label>
-                <input
-                  formControlName="endDate"
-                  type="text"
-                  nbInput
-                  [placeholder]="'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.SELECT_END_DATE' | translate"
-                  [nbDatepicker]="endDatePicker"
-                  id="endDate"
-                  [min]="form.get('startDate').value"
-                  fullWidth
-                  />
-                  <nb-datepicker #endDatePicker></nb-datepicker>
-                </div>
-              </div>
-            </div>
-
-            <!-- Is Favorite Switch -->
-            <div class="row">
-              <div class="col-sm-12">
-                <nb-toggle formControlName="isFavorite" class="favorite-switch">
-                  {{ 'PROJECT_MANAGEMENT_PAGE.PROJECT_MODULE.IS_FAVORITE' | translate }}
-                </nb-toggle>
-              </div>
-            </div>
-
-            <!-- Description -->
-            <div class="row">
-              <div class="col-sm-12">
-                <div class="form-group">
-                  <label class="label">{{ 'TASKS_PAGE.TASKS_DESCRIPTION' | translate }}</label>
-                  <ga-rich-text-editor
-                    class="description"
-                    formControlName="description"
-                    preset="standard"
-                    outputFormat="html"
-                    [placeholder]="'FORM.PLACEHOLDERS.DESCRIPTION' | translate"
-                  ></ga-rich-text-editor>
-                </div>
-              </div>
-            </div>
-          </form>
-        </nb-card-body>
-        <nb-card-footer class="text-left">
-          <button (click)="dialogRef.close()" status="basic" outline class="mr-3" nbButton>
-            {{ 'BUTTONS.CANCEL' | translate }}
-          </button>
-          <button (click)="onSave()" [disabled]="form.invalid" status="success" nbButton>
-            {{ 'BUTTONS.SAVE' | translate }}
-          </button>
-        </nb-card-footer>
-      </nb-card>
+      </div>
+    </form>
+  </nb-card-body>
+  <nb-card-footer class="text-left">
+    <button (click)="dialogRef.close()" status="basic" outline class="mr-3" nbButton>
+      {{ 'BUTTONS.CANCEL' | translate }}
+    </button>
+    <button (click)="onSave()" [disabled]="form.invalid" status="success" nbButton>
+      {{ 'BUTTONS.SAVE' | translate }}
+    </button>
+    <span class="required-note">{{ 'TASKS_PAGE.REQUIRED_FIELDS_NOTE' | translate }}</span>
+  </nb-card-footer>
+</nb-card>

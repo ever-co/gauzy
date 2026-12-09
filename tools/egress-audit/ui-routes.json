@@ -988,17 +988,27 @@
     },
     {
       "path": "/pages/goals/settings",
-      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:8",
+      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:13",
+      "source": "router"
+    },
+    {
+      "path": "/pages/goals/settings/kpi-template/:id",
+      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:36",
       "source": "router"
     },
     {
       "path": "/pages/goals/settings/kpi/:id",
-      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:10",
+      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:15",
+      "source": "router"
+    },
+    {
+      "path": "/pages/goals/settings/template/:id",
+      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:28",
       "source": "router"
     },
     {
       "path": "/pages/goals/settings/time-frame/:id",
-      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:15",
+      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:20",
       "source": "router"
     },
     {

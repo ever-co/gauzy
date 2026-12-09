@@ -6,6 +6,7 @@ import { RequestContext } from './../core/context';
 import { Report } from './report.entity';
 import { assertReportCatalogueAuthoringEnabled, REPORT_CATALOGUE_TEXT_MAX, ReportCategoryService } from './report-category.service';
 import { REPORT_SLUG_PATTERN } from './dto/report-authoring.dto';
+import { listReportsThrough, ReportFeatureFilter } from './report-feature-filter';
 import { MikroOrmReportRepository } from './repository/mikro-orm-report.repository';
 import { TypeOrmReportRepository } from './repository/type-orm-report.repository';
 
@@ -26,7 +27,8 @@ export class ReportService extends CrudService<Report> {
 	constructor(
 		readonly typeOrmReportRepository: TypeOrmReportRepository,
 		readonly mikroOrmReportRepository: MikroOrmReportRepository,
-		private readonly reportCategoryService: ReportCategoryService
+		private readonly reportCategoryService: ReportCategoryService,
+		private readonly reportFeatureFilter?: ReportFeatureFilter
 	) {
 		super(typeOrmReportRepository, mikroOrmReportRepository);
 	}
@@ -127,8 +129,9 @@ export class ReportService extends CrudService<Report> {
 					return s;
 				});
 
+				const listed = await listReportsThrough(this.reportFeatureFilter, reports as Report[]);
 				console.timeEnd(`ReportService.findAll took seconds`);
-				return { items: reports as Report[], total };
+				return { items: listed, total: total - (reports.length - listed.length) };
 			}
 			case MultiORMEnum.TypeORM:
 			default: {
@@ -160,8 +163,9 @@ export class ReportService extends CrudService<Report> {
 					return item;
 				});
 
+				const listed = await listReportsThrough(this.reportFeatureFilter, reports);
 				console.timeEnd(`ReportService.findAll took seconds`);
-				return { items: reports, total: total };
+				return { items: listed, total: total - (reports.length - listed.length) };
 			}
 		}
 	}
@@ -187,7 +191,8 @@ export class ReportService extends CrudService<Report> {
 						isArchived: false
 					}
 				} as any);
-				return items.map((e) => this.serialize(e)) as IReport[];
+				const serialized = items.map((e) => this.serialize(e)) as IReport[];
+				return listReportsThrough(this.reportFeatureFilter, serialized);
 			}
 			case MultiORMEnum.TypeORM:
 			default: {
@@ -205,7 +210,7 @@ export class ReportService extends CrudService<Report> {
 				qb.andWhere('ro.organizationId = :organizationId', { organizationId });
 				qb.andWhere('ro.tenantId = :tenantId', { tenantId });
 
-				return await qb.getMany();
+				return listReportsThrough(this.reportFeatureFilter, await qb.getMany());
 			}
 		}
 	}

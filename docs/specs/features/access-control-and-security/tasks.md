@@ -20,8 +20,35 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/advanced-access.model.ts` and `privacy.model.ts` (enums, entities, ports of plan §4.1), optional `access` part in `record-type.model.ts`; export from `index.ts`. Files: `packages/contracts/src/lib/advanced-access.model.ts`, `packages/contracts/src/lib/privacy.model.ts`, `packages/contracts/src/lib/record-type.model.ts` (created by `custom-fields-and-forms` T1), `packages/contracts/src/index.ts`. Test: `packages/contracts/src/lib/advanced-access.model.spec.ts`, a type-level spec of the port shapes.
-- [ ] **T2**. Plugin skeleton `packages/plugins/advanced-access` (`advanced-access.plugin.ts`, module, `advanced-access-enabled.ts` exact `true`); `advanced-access.features.ts` (four features), `advanced-access.permissions.ts` (24 permissions with `defaultFor`) and `advanced-access.settings.ts` declared as `PluginContributions` on `@GauzyCorePlugin` (as `packages/plugins/search/src/lib/search.plugin.ts` does); listed in `apps/api/src/plugins.ts`; new keys added to `OAUTH_APP_RESERVED_PERMISSIONS` in `auth/oauth-app-scope.ts`. Files: `packages/plugins/advanced-access/{package.json,project.json,jest.config.ts,tsconfig.json,src/index.ts}`, `packages/plugins/advanced-access/src/lib/{advanced-access.plugin.ts,advanced-access.module.ts,advanced-access-enabled.ts,advanced-access.features.ts,advanced-access.permissions.ts,advanced-access.settings.ts}`, `apps/api/src/plugins.ts`, `packages/core/src/lib/auth/oauth-app-scope.ts`. Test: `advanced-access-enabled.spec.ts` (flag parsing; plugin absent unless `true`), `advanced-access.plugin.spec.ts` (contributions in the catalogues), `packages/core/src/lib/auth/oauth-app-scope.spec.ts` (reserved keys unreachable by scopes).
+- [x] **T1**. Contracts `packages/contracts/src/lib/advanced-access.model.ts`
+  and `privacy.model.ts` (enums, entities, ports of plan §4.1), optional
+  `access` part in `record-type.model.ts`; export from `index.ts`. Files:
+  `packages/contracts/src/lib/advanced-access.model.ts`,
+  `packages/contracts/src/lib/privacy.model.ts`,
+  `packages/contracts/src/lib/record-type.model.ts` (created by
+  `custom-fields-and-forms` T1), `packages/contracts/src/index.ts`. Test:
+  `packages/contracts/src/lib/advanced-access.model.spec.ts`, a type-level spec
+  of the port shapes.
+- [x] **T2**. Plugin skeleton `packages/plugins/advanced-access`
+  (`advanced-access.plugin.ts`, module, `advanced-access-enabled.ts` exact
+  `true`); `advanced-access.features.ts` (four features),
+  `advanced-access.permissions.ts` (24 permissions with `defaultFor`) and
+  `advanced-access.settings.ts` declared as `PluginContributions` on
+  `@GauzyCorePlugin` (as `packages/plugins/search/src/lib/search.plugin.ts`
+  does); listed in `apps/api/src/plugins.ts`; new keys added to
+  `OAUTH_APP_RESERVED_PERMISSIONS` in `auth/oauth-app-scope.ts`. Files:
+  `packages/plugins/advanced-access/{package.json,project.json,jest.config.ts,tsconfig.json,src/index.ts}`,
+  `packages/plugins/advanced-access/src/lib/{advanced-access.plugin.ts,advanced-access.module.ts,advanced-access-enabled.ts,advanced-access.features.ts,advanced-access.permissions.ts,advanced-access.settings.ts}`,
+  `apps/api/src/plugins.ts`, `packages/core/src/lib/auth/oauth-app-scope.ts`.
+  Test: `advanced-access-enabled.spec.ts` (flag parsing; plugin absent unless
+  `true`), `advanced-access.plugin.spec.ts` (contributions in the catalogues),
+  `packages/core/src/lib/auth/oauth-app-scope.spec.ts` (reserved keys
+  unreachable by scopes).
+  Note (2026-11-29, #12284): T1 and T2 built. The permission reload reads core
+  defaults only, so existing tenants get these permissions from the grant step
+  that ships with the first route (T6 needs one); a feature row seed was added
+  as for every new plugin feature code. audit.access is a retention kind (plan
+  §3), not a setting; ANONYMISE is built as ANONYMIZE.
 - [ ] **T3**. Entities and MikroORM repositories for the grant, rule and sign-in tables; `RuleOwnerType` gains `ACCESS_FIELD_RULE` and `ACCESS_RECORD_RULE` (conditions as core `rule` rows). Files: `packages/plugins/advanced-access/src/lib/{user-state/access-user-state.entity.ts,role-bundle/access-role-bundle.entity.ts,bundle-assignment/access-bundle-assignment.entity.ts,profile/access-profile.entity.ts,custom-permission/access-custom-permission.entity.ts,page-gate/access-page-gate.entity.ts,field-rule/access-field-rule.entity.ts,record-rule/access-record-rule.entity.ts,user-restriction/access-user-restriction.entity.ts,record-share/access-record-share.entity.ts,sign-in-policy/access-sign-in-policy.entity.ts,passkey/access-passkey.entity.ts,trusted-device/access-trusted-device.entity.ts,password/access-password-history.entity.ts,identity-provider/access-identity-provider.entity.ts,scim/access-scim-token.entity.ts,one-time-code/access-one-time-code.entity.ts}`, each with `repository/type-orm-<name>.repository.ts` and `repository/mikro-orm-<name>.repository.ts` beside it, `packages/plugins/advanced-access/src/lib/advanced-access.entities.ts`, `packages/contracts/src/lib/rule.model.ts`. Test: `advanced-access.entities.spec.ts`, ORM parity on SQLite.
 - [ ] **T4** (parallel). Entities for credentials, audit, reviews, policy versions and privacy tables. Files: `packages/plugins/advanced-access/src/lib/{credential-policy/access-credential-policy.entity.ts,elevation/access-elevation.entity.ts,impersonation/access-impersonation.entity.ts,audit/access-audit-event.entity.ts,audit-seal/access-audit-seal.entity.ts,alert/access-alert.entity.ts,alert/access-behaviour-profile.entity.ts,review/access-review-campaign.entity.ts,review/access-review-item.entity.ts,policy-version/access-policy-version.entity.ts,privacy/request/privacy-request.entity.ts,privacy/request/privacy-request-step.entity.ts,privacy/retention/privacy-retention-policy.entity.ts,privacy/legal-hold/privacy-legal-hold.entity.ts,privacy/residency/privacy-residency-policy.entity.ts}`, each with its TypeORM and MikroORM repositories in `repository/` beside it, `packages/plugins/advanced-access/src/lib/advanced-access.entities.ts`. Test: `advanced-access.entities.spec.ts` (ORM parity on SQLite); `audit/access-audit-event.append-only.spec.ts` (append-only tables expose no update path).
 - [ ] **T5**. Migrations `1791000039100` to `1791000039150` on the shared core migration helpers (`@gauzy/core`, `procurement` T4), and core `1791000039900-ExtendSharedEntitySocialAccountAndApiCallLog` (nullable columns only; no existing row is changed: existing `shared_entity` rows keep their `token` and get no `tokenHash`); PostgreSQL, MySQL, SQLite; both ORMs. Files: `packages/plugins/advanced-access/src/lib/database/migrations/{1791000039100-CreateAccessGrantTables.ts,1791000039110-CreateAccessRuleTables.ts,1791000039120-CreateAccessSignInTables.ts,1791000039130-CreateAccessCredentialTables.ts,1791000039140-CreateAccessAuditTables.ts,1791000039150-CreatePrivacyTables.ts,index.ts}`, `packages/core/src/lib/database/migrations/1791000039900-ExtendSharedEntitySocialAccountAndApiCallLog.ts`. Test: `packages/plugins/advanced-access/src/lib/database/advanced-access.migration.spec.ts` and `packages/core/src/lib/database/extend-shared-entity-social-account-api-call-log-migration.spec.ts`: up twice is a no-op; no existing row changes; a second tenant-wide assignment of the same bundle and source (`scopeKey` `*`) and a second tenant-wide retention policy of the same kind (`organizationKey` `*`) are refused on every dialect; existing link tokens still resolve after the migration and are still shown to their author and managers; SQLite in CI. Shared core part, built first: the core migration `packages/core/src/lib/database/migrations/1791000039900-ExtendSharedEntitySocialAccountAndApiCallLog.ts` with its spec `packages/core/src/lib/database/extend-shared-entity-social-account-api-call-log-migration.spec.ts` needs no entity of this plugin and can be built and merged first, on its own; the six plugin migrations follow T2 to T4. Migration timestamps: `1791000039100` to `1791000039199` (`packages/plugins/advanced-access`); `1791000039900` to `1791000039999` (`packages/core`).
@@ -48,13 +75,21 @@
   `packages/core/src/lib/core/crud/` with its `ACCESS_SCOPE` kind applied by `TenantAwareCrudService` on reads and on
   update and delete lookups, and the `RecordAccessFilter` export (`RECORD_ACCESS_FILTER`). Files: `packages/core/src/lib/core/crud/{list-query-extension.ts,record-access-filter.ts,tenant-aware-crud.service.ts,index.ts}`. Test: `packages/core/src/lib/core/crud/list-query-extension.spec.ts`: extension unbound
   changes nothing; bound applies on `findAll`, `paginate`, `count`, `findOneBy*`, `update`, `delete`.
-- [ ] **T69**. Core web-view links on `shared_entity` (`packages/core/src/lib/shared-entity/shared-entity.service.ts`,
+- [x] **T69**. Core web-view links on `shared_entity`
+  (`packages/core/src/lib/shared-entity/shared-entity.service.ts`,
   `shared-entity.controller.ts`): for links created while the feature is on, a hashed token beside the kept token through
   the core helper of `automation-and-notifications` T58; links created before keep their token, get no hash and resolve
   by token as today; optional expiry, revocation, recipient code, view count; the public
   `GET /shared-entities/token/:token` checks them; links created before keep working. Files: `packages/core/src/lib/shared-entity/{shared-entity.entity.ts,shared-entity.service.ts,shared-entity.controller.ts,dto/}`. Test: `packages/core/src/lib/shared-entity/shared-entity.links.spec.ts`: a link created before the
   change still opens by its token, has no hash and is copied again by its author and managers; a hashed row resolves only by its token; a revoked link answers not found; a new link without
   expiry never expires.
+  Note (2026-11-29, #12282): T69 is built with the core part of T5. The core
+  migration is 1791000094200-ExtendSharedEntitySocialAccountAndApiCallLog
+  (1791000039900 sorts before the newest core migration on develop);
+  createdByUserId already exists on shared_entity, and token stays not nullable
+  until a link type needs it. New links are hashed only when the optional
+  SHARED_ENTITY_LINK_POLICY slot says so (bound by T20); the six advanced-access
+  migrations of T5 follow T2 to T4.
 - [ ] **T70**. Core privacy contracts: `RETENTION_SOURCES` (kinds with declared defaults) and the personal-data handler
   contract `registerPersonalDataHandlers` / `PERSONAL_DATA_HANDLERS` in `packages/contracts/src/lib/privacy.model.ts`
   and `packages/core/src/lib/privacy/`, no dependency on this plugin or its flag. Files: `packages/contracts/src/lib/privacy.model.ts`, `packages/core/src/lib/privacy/{retention-sources.ts,personal-data-handlers.ts,index.ts}`. Test: `packages/core/src/lib/privacy/privacy-contracts.spec.ts`: contract spec; a fake owner

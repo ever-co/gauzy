@@ -27,6 +27,7 @@ import { EquipmentSharing } from './equipment-sharing.entity';
 import { Employee, OrganizationTeam, RequestApproval } from './../core/entities/internal';
 import { RequestContext } from '../core/context';
 import { TenantAwareCrudService } from './../core/crud';
+import type { MultiOrmEntityManager } from '../core/entities/subscribers/entity-event-subscriber.types';
 import { isWithinOrganizationBoundary } from '../core/crud/organization-boundary';
 import { MultiORMEnum, parseSortOrder } from '../core/utils';
 import { TypeOrmEquipmentSharingRepository } from './repository/type-orm-equipment-sharing.repository';
@@ -1111,6 +1112,8 @@ export class EquipmentSharingService extends TenantAwareCrudService<EquipmentSha
 	 * @param id - The sharing.
 	 * @param status - The decision.
 	 * @param requestApprovalId - The sharing's request approval, as the caller's scoped read found it.
+	 * @param onDecided - Run on the decision's transaction once both statuses are written, handed the transaction's
+	 * ORM entity manager; what it writes commits with the decision, and what it throws refuses it.
 	 * @returns The sharing, as decided.
 	 * @throws ApiException 409 `ENTITY_VERSION_CONFLICT` when the sharing changed after it was read; nothing is
 	 * written then.
@@ -1121,7 +1124,12 @@ export class EquipmentSharingService extends TenantAwareCrudService<EquipmentSha
 	 * then.
 	 * @throws BadRequestException when another error occurs.
 	 */
-	async decideWithRequestApproval(id: ID, status: number, requestApprovalId: ID): Promise<EquipmentSharing> {
+	async decideWithRequestApproval(
+		id: ID,
+		status: number,
+		requestApprovalId: ID,
+		onDecided?: (manager: MultiOrmEntityManager) => Promise<void>
+	): Promise<EquipmentSharing> {
 		try {
 			const equipmentSharing = await this.findOneByIdString(id);
 			const tenantId = RequestContext.currentTenantId() ?? equipmentSharing.tenantId;
@@ -1137,7 +1145,7 @@ export class EquipmentSharingService extends TenantAwareCrudService<EquipmentSha
 			const decider = { userId: user?.id ?? null, employeeId: user?.employeeId ?? null };
 			const isTenantAdmin = RequestContext.hasRoles([RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN]);
 
-			const decided = await this.decisionTransaction(async (transaction) => {
+			const decided = await this.decisionTransaction(async (transaction, manager) => {
 				// The approval's lock first, the order the request approval's own answer route takes its locks in.
 				const approval = await transaction.lockRequestApproval(requestApprovalId, tenantId);
 				// Nobody decides a sharing they raised or that is for them (owner decision Q9): the user who raised its
@@ -1172,6 +1180,7 @@ export class EquipmentSharingService extends TenantAwareCrudService<EquipmentSha
 					throw new NotFoundException('Request Approval not found');
 				}
 				await transaction.writeRequestApprovalStatus(approval.id, tenantId, status);
+				await onDecided?.(manager);
 				return true;
 			});
 
@@ -1194,11 +1203,11 @@ export class EquipmentSharingService extends TenantAwareCrudService<EquipmentSha
 	 * that transaction's connection. A statement made through a repository instead would run on another pooled
 	 * connection, outside the transaction, and wait for the locks the transaction holds.
 	 *
-	 * @param work - The transaction body.
+	 * @param work - The transaction body, handed the statements and the transaction's own ORM entity manager.
 	 * @returns What the body answers.
 	 */
 	protected async decisionTransaction<R>(
-		work: (transaction: IEquipmentSharingDecisionTransaction) => Promise<R>
+		work: (transaction: IEquipmentSharingDecisionTransaction, manager: MultiOrmEntityManager) => Promise<R>
 	): Promise<R> {
 		// SQLite has no row locks (TypeORM refuses `setLock` there); its transactions are serialized instead.
 		const rowLock = isPostgres() || isMySQL();
@@ -1207,11 +1216,11 @@ export class EquipmentSharingService extends TenantAwareCrudService<EquipmentSha
 			case MultiORMEnum.MikroORM:
 				return await this.mikroOrmRepository
 					.getEntityManager()
-					.transactional(async (em) => await work(this.mikroOrmDecisionTransaction(em, rowLock)));
+					.transactional(async (em) => await work(this.mikroOrmDecisionTransaction(em, rowLock), em));
 			case MultiORMEnum.TypeORM:
 			default:
 				return await this.typeOrmRepository.manager.transaction(
-					async (manager) => await work(this.typeOrmDecisionTransaction(manager, rowLock))
+					async (manager) => await work(this.typeOrmDecisionTransaction(manager, rowLock), manager)
 				);
 		}
 	}

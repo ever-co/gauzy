@@ -9,6 +9,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { registerEmployeeTools } from './employees';
 import { registerAllMcpTools } from './register-all-tools';
+import { registerTaxTools } from './tax';
 import { createMcpServer } from '../mcp-server';
 
 /** Floor based on current production tool surface; bump if modules are removed intentionally. */
@@ -29,6 +30,48 @@ type ForRangeDateFields = {
 			};
 		};
 	};
+};
+
+type ReceiptSchema = {
+	required?: string[];
+	properties?: {
+		lines?: { items?: { required?: string[]; properties?: { quantity?: { pattern?: string } } } };
+	};
+};
+
+type CommerceSchema = {
+	required?: string[];
+	properties?: Record<string, { type?: string; format?: string; enum?: string[] }>;
+};
+
+type TaxDetermineSchema = {
+	required?: string[];
+	properties?: {
+		amount?: { type?: string; pattern?: string };
+		documentDirection?: { enum?: string[] };
+	};
+};
+
+type SubscriptionWriteSchema = {
+	required?: string[];
+	properties?: Record<string, { type?: string; format?: string; pattern?: string; default?: unknown }> & {
+		items?: { items?: { required?: string[] } };
+	};
+};
+
+type ConsoleSchema = {
+	required?: string[];
+	properties?: Record<
+		string,
+		{
+			format?: string;
+			maxLength?: number;
+			maxItems?: number;
+			enum?: string[];
+			default?: unknown;
+			items?: { format?: string };
+		}
+	>;
 };
 
 type JsonRpcResponse = {
@@ -165,6 +208,171 @@ describe('MCP tool input schemas JSON Schema conversion', () => {
 		expect(failures).toEqual([]);
 	});
 
+	it('converts the input schemas of the purchasing group once it is switched on', () => {
+		const switched = process.env.GAUZY_MCP_TOOLS_PURCHASING;
+		process.env.GAUZY_MCP_TOOLS_PURCHASING = 'true';
+		const { server, tools } = createCapturingServer();
+		try {
+			registerAllMcpTools(server);
+		} finally {
+			if (switched === undefined) {
+				delete process.env.GAUZY_MCP_TOOLS_PURCHASING;
+			} else {
+				process.env.GAUZY_MCP_TOOLS_PURCHASING = switched;
+			}
+		}
+		const purchasing = tools.filter((tool) => tool.name.startsWith('purchasing_'));
+		const schemaOf = (tool: CapturedTool) => z.toJSONSchema(tool.inputSchema ?? z.object({}), { io: 'input' });
+		const schemas = purchasing.map(schemaOf);
+		const receiptIndex = purchasing.findIndex((tool) => tool.name === 'purchasing_record_receipt');
+		const receipt = schemas[receiptIndex] as ReceiptSchema;
+
+		expect(purchasing.map((tool) => tool.name).sort()).toEqual([
+			'purchasing_get_vendor_term',
+			'purchasing_list_vendor_terms',
+			'purchasing_order_status',
+			'purchasing_record_receipt',
+			'purchasing_send_order'
+		]);
+		expect(receipt.required).toEqual(['purchaseOrderId', 'lines']);
+		expect(receipt.properties?.lines?.items?.required).toEqual(['purchaseOrderLineId', 'quantity']);
+		expect(receipt.properties?.lines?.items?.properties?.quantity?.pattern).toBeDefined();
+	});
+
+	it('converts the input schemas of the pricing and promotions groups once they are switched on', () => {
+		const saved = { ...process.env };
+		process.env.GAUZY_MCP_TOOLS_PRICING = 'true';
+		process.env.GAUZY_MCP_TOOLS_PROMOTIONS = 'true';
+		const { server, tools } = createCapturingServer();
+		try {
+			registerAllMcpTools(server);
+		} finally {
+			process.env = saved;
+		}
+		const names = ['get_gift_card_balance', 'list_promotions', 'simulate_price_list', 'validate_coupon'];
+		const commerce = tools.filter((tool) => names.includes(tool.name));
+		const schemaOf = (tool: CapturedTool) => z.toJSONSchema(tool.inputSchema ?? z.object({}), { io: 'input' });
+		const schemas = new Map(commerce.map((tool) => [tool.name, schemaOf(tool) as CommerceSchema]));
+		const simulation = schemas.get('simulate_price_list');
+
+		expect([...schemas.keys()].sort()).toEqual(names);
+		expect(simulation?.required).toEqual(['priceListId', 'variantIds', 'currency']);
+		expect(simulation?.properties?.quantity?.type).toBe('string');
+		expect(simulation?.properties?.date?.format).toBe('date-time');
+		expect(schemas.get('list_promotions')?.properties?.status?.enum).toEqual([
+			'DRAFT',
+			'ACTIVE',
+			'INACTIVE',
+			'EXPIRED'
+		]);
+		expect(schemas.get('validate_coupon')?.required).toEqual(['code']);
+		expect(schemas.get('get_gift_card_balance')?.required).toEqual(['code']);
+	});
+
+	it('converts the input schemas of the subscriptions group once it is switched on', () => {
+		const switched = process.env.GAUZY_MCP_TOOLS_SUBSCRIPTIONS;
+		process.env.GAUZY_MCP_TOOLS_SUBSCRIPTIONS = 'true';
+		const { server, tools } = createCapturingServer();
+		try {
+			registerAllMcpTools(server);
+		} finally {
+			if (switched === undefined) {
+				delete process.env.GAUZY_MCP_TOOLS_SUBSCRIPTIONS;
+			} else {
+				process.env.GAUZY_MCP_TOOLS_SUBSCRIPTIONS = switched;
+			}
+		}
+		const subscriptions = tools.filter((tool) => tool.name.startsWith('subscription'));
+		const schemaOf = (name: string) => {
+			const tool = subscriptions.find((candidate) => candidate.name === name);
+			return z.toJSONSchema(tool.inputSchema ?? z.object({}), { io: 'input' }) as SubscriptionWriteSchema;
+		};
+		const create = schemaOf('subscriptions_create');
+		const get = schemaOf('subscriptions_get');
+
+		expect(subscriptions.map((tool) => tool.name).sort()).toEqual([
+			'subscription_billings_list',
+			'subscription_plans_list',
+			'subscriptions_create',
+			'subscriptions_get',
+			'subscriptions_search'
+		]);
+		expect(create.required).toEqual(['planId', 'customerId']);
+		expect(create.properties?.planId?.format).toBe('uuid');
+		expect(create.properties?.quantity?.pattern).toBeDefined();
+		expect(create.properties?.items?.items?.required).toEqual(['variantId']);
+		expect(create.properties?.preview?.default).toBe(true);
+		expect(get.required).toEqual(['subscriptionId']);
+		expect(get.properties?.subscriptionId?.format).toBe('uuid');
+	});
+
+	it('converts the input schemas of the admin console group once it is switched on, without a tenant or a secret', () => {
+		const switched = process.env.GAUZY_MCP_TOOLS_ADMIN_CONSOLE;
+		process.env.GAUZY_MCP_TOOLS_ADMIN_CONSOLE = 'true';
+		const { server, tools } = createCapturingServer();
+		try {
+			registerAllMcpTools(server);
+		} finally {
+			if (switched === undefined) {
+				delete process.env.GAUZY_MCP_TOOLS_ADMIN_CONSOLE;
+			} else {
+				process.env.GAUZY_MCP_TOOLS_ADMIN_CONSOLE = switched;
+			}
+		}
+		const consoleTools = tools.filter((tool) => tool.name.startsWith('admin_'));
+		const schemaOf = (name: string) => {
+			const tool = consoleTools.find((candidate) => candidate.name === name);
+			return z.toJSONSchema(tool.inputSchema ?? z.object({}), { io: 'input' }) as ConsoleSchema;
+		};
+		const inputs = consoleTools.flatMap((tool) => Object.keys(schemaOf(tool.name).properties ?? {}));
+		const runs = schemaOf('admin_job_runs');
+		const control = schemaOf('admin_job_control');
+		const discard = schemaOf('admin_dead_letter_discard');
+		const settings = schemaOf('admin_installation_settings_update');
+
+		expect(consoleTools.map((tool) => tool.name).sort()).toEqual([
+			'admin_dead_letter_discard',
+			'admin_dead_letter_get',
+			'admin_dead_letter_replay',
+			'admin_dead_letters',
+			'admin_deployment_switches',
+			'admin_installation_settings',
+			'admin_installation_settings_update',
+			'admin_job_control',
+			'admin_job_get',
+			'admin_job_run_now',
+			'admin_job_runs',
+			'admin_jobs_list',
+			'admin_plugins',
+			'admin_queues',
+			'admin_settings_hub',
+			'admin_workers'
+		]);
+		expect(inputs).not.toContain('tenantId');
+		expect(inputs).not.toContain('organizationId');
+		expect(runs.required).toEqual(['jobId']);
+		expect(runs.properties?.jobId?.maxLength).toBe(128);
+		expect(runs.properties?.startedAfter?.format).toBe('date-time');
+		expect(runs.properties?.status?.enum).toContain('SKIPPED_PAUSED');
+		expect(control.required).toEqual(['jobId', 'reason', 'version']);
+		expect(control.properties?.preview?.default).toBe(true);
+		expect(discard.required).toEqual(['deadLetterIds', 'reason']);
+		expect(discard.properties?.deadLetterIds?.maxItems).toBe(100);
+		expect(discard.properties?.deadLetterIds?.items?.format).toBe('uuid');
+		expect(Object.keys(settings.properties ?? {}).sort()).toEqual([
+			'idempotencyKey',
+			'jitsuEnabled',
+			'jitsuHost',
+			'posthogEnabled',
+			'posthogFlushInterval',
+			'posthogHost',
+			'preview',
+			'previewToken',
+			'sentryEnabled'
+		]);
+		expect(settings.properties?.posthogHost?.format).toBe('uri');
+	});
+
 	it('converts get_working_employees_count forRange schema (ISO datetime, not Date)', () => {
 		const { server, tools } = createCapturingServer();
 		registerEmployeeTools(server);
@@ -185,6 +393,23 @@ describe('MCP tool input schemas JSON Schema conversion', () => {
 
 		const listTool = tools.find((t) => t.name === 'get_working_employees');
 		expect(listTool?.inputSchema!.safeParse(offsetRange).success).toBe(true);
+	});
+
+	it('converts the tax_determine schema: decimals as strings, the side of the document as an enum', () => {
+		const { server, tools } = createCapturingServer();
+		registerTaxTools(server);
+
+		const inputSchema = tools[0]?.inputSchema ?? z.never();
+		const schema = z.toJSONSchema(inputSchema, { io: 'input' }) as TaxDetermineSchema;
+
+		expect(tools.map((tool) => tool.name)).toEqual(['tax_determine']);
+		expect(schema.required ?? []).toEqual([]);
+		expect(schema.properties?.amount?.type).toBe('string');
+		expect(schema.properties?.amount?.pattern).toBeDefined();
+		expect(schema.properties?.documentDirection?.enum).toEqual(['SALE', 'PURCHASE']);
+		expect(inputSchema.safeParse({ amount: 100, currency: 'EUR' }).success).toBe(false);
+		expect(inputSchema.safeParse({ countryCode: 'DEU' }).success).toBe(false);
+		expect(inputSchema.safeParse({ amount: '100.00', currency: 'EUR', countryCode: 'DE' }).success).toBe(true);
 	});
 
 	it('lists tools through the production MCP initialize → tools/list protocol path', async () => {

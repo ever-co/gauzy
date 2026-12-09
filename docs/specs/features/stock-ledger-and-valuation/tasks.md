@@ -27,14 +27,21 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/stock-valuation.model.ts`, `landed-cost.model.ts`,
+- [x] **T1**. Contracts `packages/contracts/src/lib/stock-valuation.model.ts`,
+  `landed-cost.model.ts`,
   `stock-closing.model.ts`, `stock-integrity.model.ts`, `cycle-count.model.ts`; operation type names; exports in
   `packages/contracts/src/index.ts`. Test: contracts build.
-- [ ] **T2**. Plugin scaffold `packages/plugins/inventory-valuation` (`package.json`, `project.json`, `tsconfig.json`,
+- [x] **T2**. Plugin scaffold `packages/plugins/inventory-valuation`
+  (`package.json`, `project.json`, `tsconfig.json`,
   `jest.config.ts`, `eslint.config.cjs`), `iv/inventory-valuation.plugin.ts` (`dependsOn` inventory),
   `iv/inventory-valuation.module.ts`, `iv/inventory-valuation.features.ts` (`FEATURE_INVENTORY_VALUATION`, default off,
   depends on `FEATURE_INVENTORY`), path mapping in `tsconfig.base.json`, registration in `apps/api/src/plugins.ts` and
   the worker's plugin list `apps/worker/src/plugins.ts`. Test: plugin metadata spec.
+  T1 and T2 done in PR #12263 (d12d7821fa). The path mapping lives in the root
+  tsconfig.json (tsconfig.base.json has no paths). T2 also lists
+  FEATURE_INVENTORY_VALUATION in the core feature catalogue with its labels and
+  seeds its row (1791000086190); the worker hosts the plugin with its first
+  schedule, since the worker hosts only plugins that own a queue or schedule.
 - [ ] **T3**. Entities and MikroORM repositories for layers (`movementKey`), consumption, the remaining projection, key
   (value, unit cost and `recalculateFrom`; no quantity), policy, standard cost: `iv/stock-valuation-layer/stock-valuation-layer.entity.ts`,
   `iv/stock-layer-consumption/stock-layer-consumption.entity.ts`, `iv/stock-layer-remaining/stock-layer-remaining.entity.ts`, `iv/stock-valuation-key/stock-valuation-key.entity.ts`,

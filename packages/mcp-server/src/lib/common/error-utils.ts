@@ -89,6 +89,16 @@ export function sanitizeErrorMessage(error: unknown): string {
 	}
 }
 
+/** Makes an API call; a failure is answered with what was being done and the reason the API gave. */
+export async function explained<T>(action: string, call: () => Promise<T>): Promise<T> {
+	try {
+		return await call();
+	} catch (error) {
+		// No cause: the HTTP error holds the request headers (the token), which the transports log in full
+		throw new Error(`${action}: ${sanitizeErrorMessage(error)}`);
+	}
+}
+
 /**
  * Sanitize error or data for logging
  * Removes sensitive fields and truncates long values

@@ -17,6 +17,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -24,7 +25,9 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { PRICING_PERMISSION_VALUES, pricingPermission } from '../pricing.permissions';
+import { PricingFeatures } from '../pricing.features';
 import { IResolvedPrice } from '../pricing.types';
 import { ProductPrice } from './product-price.entity';
 import { ProductPriceService, IProductPriceBulkResult } from './product-price.service';
@@ -43,9 +46,12 @@ import {
  * administration group rather than with single-row editing. `POST /resolve` is the read that the
  * storefront and the cart both use — it names the context and receives the effective price, so a
  * caller never has to reproduce the resolution order to display a price.
+ *
+ * Every route answers `404` while `FEATURE_PRICING` is off for the tenant.
  */
 @ApiTags('ProductPrice')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PricingFeatures.PRICING)
 @Permissions(pricingPermission(PRICING_PERMISSION_VALUES.PRODUCT_PRICES_VIEW))
 @Controller('/product-prices')
 export class ProductPriceController extends CrudController<ProductPrice> {

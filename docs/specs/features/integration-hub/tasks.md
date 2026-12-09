@@ -22,7 +22,8 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/integration-hub.model.ts` and `integration-sync.model.ts` (enums,
+- [x] **T1**. Contracts `packages/contracts/src/lib/integration-hub.model.ts`
+  and `integration-sync.model.ts` (enums,
       interfaces, port tokens, event payloads), additive fields in `webhook.model.ts`, `integration.model.ts`, values
       `RuleOwnerType.WEBHOOK_SUBSCRIPTION` and `RuleScope.EVENT` in `rule.model.ts`, contribution kinds `connectors`,
       `eventTypes`, `inboundHandlers` in `packages/plugin/src/lib/plugin-contributions.ts`; export from
@@ -39,7 +40,8 @@
       `packages/plugins/integration-jira/src/lib/jira-webhook.verification.ts`.
       Test: schema accepts a sample manifest, refuses missing directions; state single use; Jira's existing specs pass
       against the lifted helpers.
-- [ ] **T3**. Plugin scaffold `packages/plugins/integration-hub` (`integration-hub.plugin.ts`, `.module.ts`,
+- [x] **T3**. Plugin scaffold `packages/plugins/integration-hub`
+  (`integration-hub.plugin.ts`, `.module.ts`,
       `integration-hub-enabled.ts` exact `true`, `.features.ts` with `FEATURE_INTEGRATION_HUB`, `.permissions.ts`,
       `.settings.ts`); listed in `apps/api/src/plugins.ts`; `.env.sample`. Test: flag spec; off → lists unchanged.
 - [ ] **T4**. Entities `hub/entities/` (plan §3.1: `integration-inbound-endpoint.entity.ts`,
@@ -60,13 +62,20 @@
       and the entities of `core/integration-sync/` (`integration-sync-mapping.entity.ts`,
       `integration-sync-value-map.entity.ts`, `integration-sync-issue.entity.ts`). Test: existing webhook and integration
       specs pass; both ORMs.
-- [ ] **T7** (parallel). Contributions instead of a seed: `FEATURE_INTEGRATION_HUB` (default off) in
+- [x] **T7** (parallel). Contributions instead of a seed:
+  `FEATURE_INTEGRATION_HUB` (default off) in
       `integration-hub.features.ts`, the nine keys with `defaultFor` in `integration-hub.permissions.ts`, retention, dead
       letters, API limits, `galleryOpensCatalogue`, `pauseFailingSyncs`, `stopOnOwnerDeactivation` and geocoding in
       `integration-hub.settings.ts`. Test: permission reload inserts missing grants only; feature starts disabled;
       settings read through the settings store; delivery retention and tenant API limits are empty and the two switches
       off by default; `stopOnOwnerDeactivation` is on for a new tenant and off for an existing one.
-- [ ] **T48**. Core record-change events, TypeORM (the MikroORM side is T57), with `RECORD_CHANGE_EVENTS_POLICY`:
+  T1, T3 and T7 done in PR #12275 (430c2f30c0). The hub event type is
+  IIntegrationEventType (contracts already have a calendar IEventType);
+  IConnectorManifest lives in contracts so @gauzy/plugin can name it, and T2
+  re-exports it with the JSON Schema. T7 also seeds the feature row with
+  disabled toggles (1791000034180) and stores stopOnOwnerDeactivation off for
+  existing tenants (1791000034190).
+- [x] **T48**. Core record-change events, TypeORM (the MikroORM side is T57), with `RECORD_CHANGE_EVENTS_POLICY`:
       `<record_type>.created` / `.updated` / `.deleted` for registered types without events of their own
       (`employee.created` / `.updated` and `organization_team_employee.created` / `.deleted` and
       `organization_project_employee.created` / `.deleted` among them), appended when the hub policy is bound for the
@@ -83,13 +92,13 @@
       `packages/core/src/lib/event-outbox/record-change-types.ts`, `packages/core/src/lib/event-outbox/index.ts`.
       Test: `packages/core/src/lib/event-outbox/record-change.subscriber.spec.ts`: employee, team membership, time-off,
       expense and candidate changes append one event each; no event when the policy is unbound and no consumer is
-      registered; a time log change appends no record-change event.
-- [ ] **T57**. Core record-change events, MikroORM: the same events and policy as T48 from a MikroORM subscriber
+      registered; a time log change appends no record-change event. (PR #12236, c72d012334; changed 2026-11-29: `event-outbox.module.ts` provides the subscriber; removals written by criteria, which is how team and project members are removed today, reach no subscriber and append no `.deleted` event yet)
+- [x] **T57**. Core record-change events, MikroORM: the same events and policy as T48 from a MikroORM subscriber
       registered beside it, so both ORMs append the same events (FR-14). Files:
       `packages/core/src/lib/event-outbox/record-change.mikro-orm.subscriber.ts`,
       `packages/core/src/lib/event-outbox/event-outbox.module.ts`. Test:
       `packages/core/src/lib/event-outbox/record-change.orm-parity.spec.ts`: the changes of T48's test append the same
-      events under MikroORM as under TypeORM; no event when the policy is unbound and no consumer is registered.
+      events under MikroORM as under TypeORM; no event when the policy is unbound and no consumer is registered. (PR #12236, c72d012334)
 
 ## Phase 2 — Surface what exists
 
