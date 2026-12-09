@@ -597,7 +597,10 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     cp -r /mnt/packages/plugins/marketplace/node_modules ./node_modules/@gauzy/plugin-marketplace/ && \
     cp -r /mnt/packages/plugins/search/node_modules ./node_modules/@gauzy/plugin-search/ && \
     if [ -d /mnt/packages/plugins/business-documents/node_modules ]; then cp -r /mnt/packages/plugins/business-documents/node_modules ./node_modules/@gauzy/plugin-business-documents/; fi && \
-    if [ -d /mnt/packages/plugins/admin-console/node_modules ]; then cp -r /mnt/packages/plugins/admin-console/node_modules ./node_modules/@gauzy/plugin-admin-console/; fi
+    if [ -d /mnt/packages/plugins/admin-console/node_modules ]; then cp -r /mnt/packages/plugins/admin-console/node_modules ./node_modules/@gauzy/plugin-admin-console/; fi && \
+    if [ -d /mnt/packages/plugins/integration-hub/node_modules ]; then cp -r /mnt/packages/plugins/integration-hub/node_modules ./node_modules/@gauzy/plugin-integration-hub/; fi && \
+    if [ -d /mnt/packages/plugins/advanced-access/node_modules ]; then cp -r /mnt/packages/plugins/advanced-access/node_modules ./node_modules/@gauzy/plugin-advanced-access/; fi && \
+    if [ -d /mnt/packages/plugins/organization-structure/node_modules ]; then cp -r /mnt/packages/plugins/organization-structure/node_modules ./node_modules/@gauzy/plugin-organization-structure/; fi
 
 RUN mkdir /import && chown node:node /import && touch ormlogs.log && chown node:node ormlogs.log && chown node:node wait && \
     chmod +x wait entrypoint.compose.sh entrypoint.prod.sh && chown -R node:node apps/
