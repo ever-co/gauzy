@@ -120,6 +120,15 @@ describe('AuthStrategy token refresh and credential replacement', () => {
 		expect(store.refreshToken).toBe('refresh-org-b');
 	});
 
+	it('keeps the refresh token the Gauzy window hands over as `refreshToken`', () => {
+		const { refresh_token, ...handover } = switchResponse('org-b');
+
+		strategy.storeAuthenticationData({ ...handover, refreshToken: refresh_token } as IAuthResponse);
+
+		expect(store.refreshToken).toBe('refresh-org-b');
+		expect(store.token).toBe(handover.token);
+	});
+
 	it('still reports a refused refresh when the credentials stayed the same', async () => {
 		authService.refreshToken.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
 

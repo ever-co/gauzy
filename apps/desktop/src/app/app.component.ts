@@ -46,6 +46,11 @@ export class AppComponent implements OnInit, AfterViewInit {
 					this._store.user = arg.user;
 					this._store.userId = arg.userId;
 					this._store.token = arg.token;
+					// The sign-in from the Gauzy window carries the refresh token as well: without it the timer
+					// cannot refresh the access token and signs the user out once it expires.
+					if (arg.refreshToken) {
+						this._store.refreshToken = arg.refreshToken;
+					}
 					this._store.organizationId = arg.organizationId;
 					this._store.tenantId = arg.tenantId;
 					if (arg.token && this._store.refreshToken) {

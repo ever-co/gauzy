@@ -384,8 +384,12 @@ export class AuthStrategy extends NbAuthStrategy {
 	 * Centralizes the token storage logic to ensure consistency
 	 * @param authResponse Authentication response containing user, token, and refresh_token
 	 */
-	public storeAuthenticationData(authResponse: IAuthResponse): void {
-		const { user, token, refresh_token } = authResponse;
+	public storeAuthenticationData(authResponse: IAuthResponse & { refreshToken?: string }): void {
+		const { user, token } = authResponse;
+		// The API answers with `refresh_token`; the Gauzy window hands its sign-in to the timer (`gauzy_auth_success`)
+		// as `refreshToken`. Reading only the first left the timer without a refresh token there, so the first expired
+		// access token signed the user out instead of being refreshed.
+		const refresh_token = authResponse.refresh_token ?? authResponse.refreshToken;
 
 		// Validate user has employee record
 		this.validateEmployeeUser(user);
