@@ -15,7 +15,9 @@ import { PublicStats } from './public-stats.types';
  * Gated like `GET /stats/global` on `FEATURE_OPEN_STATS` (off by default; an installation that does not
  * publish its figures answers 404), rate-limited by the global throttler like every public route plus a
  * per-address budget of its own, and answered from a one-hour cache (see `PublicStatsService`). Unlike
- * `/stats/global` it carries no amounts and no activity figures: counts of rows, and hours, only.
+ * `/stats/global` it carries no amounts and no figure of who was active when: counts of rows, and hours,
+ * only. `activities` and `timeSlots` are such counts (how many activity records and time slots exist), never
+ * what any of them holds.
  */
 @Public()
 @UseGuards(StatsGuard)
@@ -37,7 +39,7 @@ export class PublicStatsController {
 	 */
 	@ApiOperation({
 		summary:
-			'Aggregate counts of this installation: tenants, users, employees, teams, projects, screenshots and tracked hours. No per-tenant data.'
+			'Aggregate counts of this installation: tenants, users, employees, teams, projects, screenshots, activity records, time slots and tracked hours. No per-tenant data.'
 	})
 	@ApiResponse({ status: HttpStatus.OK, description: 'The counts.' })
 	@ApiResponse({
