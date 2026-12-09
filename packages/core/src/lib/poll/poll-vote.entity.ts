@@ -5,6 +5,7 @@ import { JoinColumn, RelationId } from 'typeorm';
 import { ID, IPoll, IPollOption, IPollVote } from '@gauzy/contracts';
 import { Poll, PollOption, TenantOrganizationBaseEntity } from '../core/entities/internal';
 import { ColumnIndex, MultiORMColumn, MultiORMEntity, MultiORMManyToOne } from '../core/decorators/entity';
+import { ExportRedacted } from '../export-import/export-redact.decorator';
 import { MikroOrmPollVoteRepository } from './repository/mikro-orm-poll-vote.repository';
 
 /**
@@ -32,6 +33,13 @@ export class PollVote extends TenantOrganizationBaseEntity implements IPollVote 
 	@MultiORMColumn({ type: 'uuid', nullable: true })
 	voterUserId?: ID | null;
 
+	/**
+	 * Blank in an export archive. On an anonymous poll it stands for the voter, and a deployment without a key of its
+	 * own hashes the voter without a key: whoever holds the archive and the user ids could tell who voted what. A blank
+	 * vote still counts; the archive only loses which person cast it, which an import into another installation (another
+	 * key) could not match anyway.
+	 */
+	@ExportRedacted({ blank: true })
 	@ApiPropertyOptional({ type: () => String })
 	@MultiORMColumn({ length: 64, nullable: true })
 	voterKeyHash?: string | null;

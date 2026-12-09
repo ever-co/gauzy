@@ -324,7 +324,15 @@ describe('export redaction of the real entity graph', () => {
 			'ChatWebhook.tokenHint':
 				'the last 4 characters of a 256-bit URL secret, kept so a manager can tell two webhooks apart: the sibling of UserApiToken.prefix, and the same tail maskSecret itself leaves on an exported token. The secret’s digest, `tokenHash`, is blanked',
 			'InboxPushSubscription.endpointHash':
-				'the SHA-256 of the push `endpoint`, which the same row carries in clear, so masking it hides nothing; it is only the NOT NULL unique key an endpoint is too long to be on (MySQL), which re-subscribing looks the row up by'
+				'the SHA-256 of the push `endpoint`, which the same row carries in clear, so masking it hides nothing; it is only the NOT NULL unique key an endpoint is too long to be on (MySQL), which re-subscribing looks the row up by',
+			'ApiCallLog.credentialRef':
+				'names which credential made a request (the id or prefix of a personal key, an application or an agent) for the per-credential request log, never its secret; it opens nothing, and the column says so',
+			'SharedEntity.tokenPrefix':
+				'the first 12 characters of a link token, `gzl_` and 8 of its 43 random characters (48 of 256 bits), kept so a list can tell links apart; the API returns it to the link’s owner, the sibling of UserApiToken.prefix and ChatWebhook.tokenHint',
+			'ReportRun.accessHash':
+				'a digest of the reader’s access context (organizations, employee visibility, scope values), the key the run cache and the run log group a reader’s runs by; it grants nothing and no route accepts it',
+			'ReportSnapshotRow.dimensionHash':
+				'a digest of the row’s dimension values, which the same row carries in clear (`dimensions`), so masking it hides nothing; it is the NOT NULL key a snapshot row is found by'
 		};
 
 		/** `refreshTokenTtl` -> ['refresh', 'token', 'ttl'] */
