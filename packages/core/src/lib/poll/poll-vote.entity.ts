@@ -37,8 +37,10 @@ export class PollVote extends TenantOrganizationBaseEntity implements IPollVote 
 	 * Blank in an export archive, should poll votes ever be exported: `RepositoriesService` registers no poll repository
 	 * today, so an archive has none. On an anonymous poll this column stands for the voter, and a deployment without a
 	 * key of its own hashes the voter without a key: whoever held the archive and the user ids could tell who voted
-	 * what. A blank vote still counts; the archive would only lose which person cast it, which an import into another
-	 * installation (another key) could not match anyway.
+	 * what. A blank vote still counts, but it no longer stands for anyone: a later ballot of the same voter (anonymous or
+	 * guest) cannot find it, so with `allowChange` off that repeat vote is counted too. An import into another
+	 * installation (another key) could not match the voter either. Whoever adds polls to the export weighs that against
+	 * the anonymity this protects.
 	 */
 	@ExportRedacted({ blank: true })
 	@ApiPropertyOptional({ type: () => String })
