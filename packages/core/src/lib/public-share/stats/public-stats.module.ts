@@ -3,6 +3,7 @@ import { EmployeeModule } from '../../employee/employee.module';
 import { OrganizationProjectModule } from '../../organization-project/organization-project.module';
 import { OrganizationTeamModule } from '../../organization-team/organization-team.module';
 import { TenantModule } from '../../tenant/tenant.module';
+import { ActivityModule } from '../../time-tracking/activity/activity.module';
 import { ScreenshotModule } from '../../time-tracking/screenshot/screenshot.module';
 import { TimeSlotModule } from '../../time-tracking/time-slot/time-slot.module';
 import { UserModule } from '../../user/user.module';
@@ -22,6 +23,7 @@ import { PublicStatsService } from './public-stats.service';
 		forwardRef(() => OrganizationTeamModule),
 		forwardRef(() => OrganizationProjectModule),
 		forwardRef(() => ScreenshotModule),
+		forwardRef(() => ActivityModule),
 		forwardRef(() => TimeSlotModule)
 	],
 	controllers: [PublicStatsController],
