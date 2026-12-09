@@ -242,6 +242,22 @@ describe('Ever Cloud confirmed sign-up (HTTP, against a mock OpenID Provider)', 
 				expect(back).toMatch(`${TEST_CLIENT_BASE_URL}/#/auth/ever-id?handoff=`);
 				expect(t.gauzyAuth.registered).toHaveLength(0);
 			});
+
+			it('signs in to the account another tab linked, even when the documents it accepted are outdated', async () => {
+				const republished = { ...accepted, sha256: 'c'.repeat(64) };
+				t.terms.required = [{ ...republished, url: '/legal/tos', title: 'Terms of Service' } as never];
+				// Explicit linking in another tab removes only its own link record: the waiting sign-up stays.
+				let waiting = '';
+				concurrentlyBeforeTheHold(async (pendingKey) => {
+					waiting = pendingKey;
+					const user = t.accounts.addUser({ email: 'buyer@example.test' });
+					await t.accounts.link([user], { issuer: t.issuer.issuer, subject: 'buyer' }, 'explicit');
+				});
+				const back = await signIn('buyer', { email: 'buyer@example.test' });
+				expect(back).toMatch(`${TEST_CLIENT_BASE_URL}/#/auth/ever-id?handoff=`);
+				expect(t.gauzyAuth.registered).toHaveLength(0);
+				expect(await t.store.get('pending-signup', waiting)).toBeFalsy();
+			});
 		});
 
 		it('requires every document Gauzy currently requires before creating anything', async () => {

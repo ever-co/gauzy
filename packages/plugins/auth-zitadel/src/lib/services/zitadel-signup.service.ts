@@ -373,8 +373,8 @@ export class ZitadelSignupService {
 	 *
 	 * - Gone: signs in to the account a concurrent sign-in linked, if any; otherwise `{}`, and the caller
 	 *   offers the confirmation page.
-	 * - Its documents outdated ({@link termsOutdated}): dropped and returned, so the caller offers the
-	 *   confirmation page again.
+	 * - Its documents outdated ({@link termsOutdated}): signs in to the account a concurrent explicit link
+	 *   connected, if any; otherwise dropped and returned, so the caller offers the confirmation page again.
 	 * - Otherwise: resumed with this record, so what a concurrent attempt wrote (a `userId`) is kept.
 	 */
 	private async resumeOrDrop(
@@ -393,6 +393,11 @@ export class ZitadelSignupService {
 			return { result: { type: 'workspaces', response } };
 		}
 		if (this.termsOutdated(pending)) {
+			// Linked in the meantime: explicit linking in another tab leaves this record in place, so sign in as
+			// `attempt` does. Only an identity that is still unlinked is offered the documents again.
+			if ((await this.accounts.findLinkedUsers(identity.issuer, identity.subject)).length) {
+				return { result: await this.attempt(pending, sid, hints) };
+			}
 			await this.store.delete('pending-signup', pendingKey);
 			this.logger.log(
 				'A confirmed Ever ID sign-up was offered again: the legal documents it accepted are no longer the ones required.'
