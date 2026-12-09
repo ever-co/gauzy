@@ -223,6 +223,68 @@ describe('deleteRowsAddressedTo: the workspace a person leaves keeps no row addr
 	});
 });
 
+describe('deleteRowsAddressedTo on MySQL', () => {
+	/** A MySQL manager whose tables all exist and whose SELECTs answer `rows`; it records every other statement. */
+	const mysql = (type: string, rows: Array<{ id: string; email: string | null }>) => {
+		const query = jest.fn(async (sql: string) => {
+			if (sql.includes('information_schema')) {
+				return ['invite', 'email_sent'].flatMap((t) => ['id', 'tenantId', 'email'].map((c) => ({ t, c })));
+			}
+			return sql.startsWith('SELECT') ? rows : [];
+		});
+		const manager = {
+			query,
+			connection: { driver: { options: { type }, escape: (name: string) => '`' + name + '`' } }
+		} as any;
+		const statements = () =>
+			query.mock.calls.filter(([sql]) => !String(sql).includes('information_schema')).map((call) => [...call]);
+		return { manager, statements };
+	};
+
+	// Under REPEATABLE READ a plain SELECT answers from the transaction's snapshot, which misses a row committed since
+	// its first read; the DELETE that took the rows before would still have reached it.
+	it.each(['mysql', 'mariadb'])(
+		'%s: reads the current rows (FOR UPDATE), then deletes only the address itself',
+		async (type) => {
+			const { manager, statements } = mysql(type, [
+				{ id: 'mine', email: ' Jose@Example.test' },
+				{ id: 'other', email: 'josé@example.test' },
+				{ id: 'none', email: null }
+			]);
+
+			await deleteRowsAddressedTo(manager, TENANT, 'jose@example.test');
+
+			expect(statements()).toEqual(
+				['invite', 'email_sent'].flatMap((table) => [
+					[
+						`SELECT \`id\`, \`email\` FROM \`${table}\` WHERE \`tenantId\` = ? AND LOWER(TRIM(\`email\`)) = ? FOR UPDATE`,
+						[TENANT, 'jose@example.test']
+					],
+					[`DELETE FROM \`${table}\` WHERE \`id\` IN (?)`, ['mine']]
+				])
+			);
+		}
+	);
+
+	it('locks nothing on Postgres, which reads the rows committed before each statement', async () => {
+		const query = jest.fn(async (sql: string) =>
+			sql.includes('information_schema')
+				? ['invite', 'email_sent'].flatMap((t) => ['id', 'tenantId', 'email'].map((c) => ({ t, c })))
+				: []
+		);
+		const manager = {
+			query,
+			connection: { driver: { options: { type: 'postgres' }, escape: (name: string) => `"${name}"` } }
+		} as any;
+
+		await deleteRowsAddressedTo(manager, TENANT, 'jose@example.test');
+
+		const selects = query.mock.calls.map(([sql]) => String(sql)).filter((sql) => sql.startsWith('SELECT "'));
+		expect(selects).toHaveLength(2);
+		expect(selects.every((sql) => !sql.includes('FOR UPDATE'))).toBe(true);
+	});
+});
+
 describe('deleteStoredFiles: a file is counted as removed only when the provider removed it', () => {
 	afterEach(() => jest.clearAllMocks());
 
