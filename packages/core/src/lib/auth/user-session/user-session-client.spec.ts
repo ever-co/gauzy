@@ -65,7 +65,7 @@ describe('describeSessionClient', () => {
 
 /**
  * Which app a session was opened from (ever-co/ever-gauzy#11983): the same API serves the desktop timer, Ever Gauzy,
- * Ever Teams, Cloc and Works, and two of them on one device look alike by their user agent alone.
+ * Ever Teams and Ever Works, and two of them on one device look alike by their user agent alone.
  */
 describe('the app of a session', () => {
 	const CHROME_UA =

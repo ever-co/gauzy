@@ -5180,7 +5180,12 @@
 			"REC": "Screen capture and recording",
 			"TRADUORA": "Translation management for teams",
 			"DEMAND": "Commerce and on-demand marketplaces",
-			"TECH": "Engineers and operated agents for hire"
+			"TECH": "Engineers and operated agents for hire",
+			"ONE": "The open platform under Ever apps",
+			"NOW": "The open market for time",
+			"OPS": "Mission control for AI agents and teams",
+			"PAY": "Payments that stream by the second",
+			"FIRE": "Local AI, tuned to your machine"
 		},
 		"PLACEMENT_TITLE": "App Launcher",
 		"PLACEMENT_DESCRIPTION": "Where the shortcut to the other Ever apps sits. Applies to this browser only.",

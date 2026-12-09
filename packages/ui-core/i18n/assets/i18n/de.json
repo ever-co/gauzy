@@ -5406,7 +5406,12 @@
 			"REC": "Screenshots und Bildschirmaufnahmen",
 			"TRADUORA": "Übersetzungsmanagement für Teams",
 			"DEMAND": "Handel und On-Demand-Marktplätze",
-			"TECH": "Ingenieure und betreute Agenten zur Miete"
+			"TECH": "Ingenieure und betreute Agenten zur Miete",
+			"ONE": "Die offene Plattform unter den Ever-Apps",
+			"NOW": "Der offene Markt für Zeit",
+			"OPS": "Leitstand für KI-Agenten und Teams",
+			"PAY": "Zahlungen, die sekundengenau fließen",
+			"FIRE": "Lokale KI, abgestimmt auf Ihren Rechner"
 		},
 		"PLACEMENT_TITLE": "App-Starter",
 		"PLACEMENT_DESCRIPTION": "Wo die Verknüpfung zu den anderen Ever-Apps sitzt. Gilt nur für diesen Browser.",
@@ -7053,7 +7058,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Browser-Erweiterung",
 			"TEAMS": "Teams",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (alte Version)",
 			"EMBED": "Eingebetteter Timer"
 		},
 		"LAST_WORKED": "Zuletzt gearbeitet:",

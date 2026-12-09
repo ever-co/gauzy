@@ -5943,7 +5943,12 @@
 			"REC": "屏幕截图与录制",
 			"TRADUORA": "面向团队的翻译管理",
 			"DEMAND": "电商与按需交易平台",
-			"TECH": "可雇用的工程师与托管智能体"
+			"TECH": "可雇用的工程师与托管智能体",
+			"ONE": "Ever 应用背后的开放平台",
+			"NOW": "开放的时间市场",
+			"OPS": "AI 智能体与团队的任务控制中心",
+			"PAY": "按秒流动的支付",
+			"FIRE": "本地 AI，为你的机器调优"
 		},
 		"PLACEMENT_TITLE": "应用启动器",
 		"PLACEMENT_DESCRIPTION": "前往其他 Ever 应用的快捷入口所在的位置。仅适用于此浏览器。",
@@ -7668,7 +7673,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "浏览器插件",
 			"TEAMS": "团队",
-			"CLOC": "克洛克",
+			"CLOC": "Ever Teams（旧版）",
 			"EMBED": "嵌入式计时器"
 		},
 		"LAST_WORKED": "上一次工作：",

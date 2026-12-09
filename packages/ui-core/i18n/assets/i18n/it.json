@@ -5410,7 +5410,12 @@
 			"REC": "Cattura e registrazione dello schermo",
 			"TRADUORA": "Gestione delle traduzioni per i team",
 			"DEMAND": "Commercio e marketplace on demand",
-			"TECH": "Ingegneri e agenti gestiti da ingaggiare"
+			"TECH": "Ingegneri e agenti gestiti da ingaggiare",
+			"ONE": "La piattaforma aperta alla base delle app Ever",
+			"NOW": "Il mercato aperto del tempo",
+			"OPS": "Centro di controllo per agenti IA e team",
+			"PAY": "Pagamenti che scorrono al secondo",
+			"FIRE": "IA locale, ottimizzata per la tua macchina"
 		},
 		"PLACEMENT_TITLE": "Avvio app",
 		"PLACEMENT_DESCRIPTION": "Dove si trova la scorciatoia per le altre app Ever. Vale solo per questo browser.",
@@ -7057,7 +7062,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Estensione del browser",
 			"TEAMS": "Squadre",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (versione precedente)",
 			"EMBED": "Timer incorporato"
 		},
 		"LAST_WORKED": "Ultimo lavoro:",

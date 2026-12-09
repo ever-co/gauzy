@@ -5409,7 +5409,12 @@
 			"REC": "Zrzuty i nagrywanie ekranu",
 			"TRADUORA": "Zarządzanie tłumaczeniami dla zespołów",
 			"DEMAND": "Handel i platformy sprzedaży na żądanie",
-			"TECH": "Inżynierowie i agenci do wynajęcia"
+			"TECH": "Inżynierowie i agenci do wynajęcia",
+			"ONE": "Otwarta platforma pod aplikacjami Ever",
+			"NOW": "Otwarty rynek czasu",
+			"OPS": "Centrum sterowania agentami AI i zespołami",
+			"PAY": "Płatności płynące co sekundę",
+			"FIRE": "Lokalna AI dostrojona do Twojej maszyny"
 		},
 		"PLACEMENT_TITLE": "Launcher aplikacji",
 		"PLACEMENT_DESCRIPTION": "Gdzie znajduje się skrót do innych aplikacji Ever. Dotyczy tylko tej przeglądarki.",
@@ -7056,7 +7061,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Rozszerzenie przeglądarki",
 			"TEAMS": "Zespoły",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (starsza wersja)",
 			"EMBED": "Osadzony timer"
 		},
 		"LAST_WORKED": "Ostatnia praca:",

@@ -115,7 +115,8 @@ log.info(`Sqlite DB path: ${sqlite3filename}`);
 
 // The environment the app was started with, before the integrated server's settings are written into
 // it: a seed password set there is the operator's, and the generated one never replaces it; an
-// EVER_CONNECT_ENABLED set there is the operator's too, read from here at each start of the server.
+// EVER_CONNECT_ENABLED set there is the operator's too, read from here at each start of the server
+// (after a relaunch, applyDesktopStatsEnv finds the operator's value recorded by the earlier process).
 const launchEnv: Record<string, string | undefined> = { ...process.env };
 
 try {

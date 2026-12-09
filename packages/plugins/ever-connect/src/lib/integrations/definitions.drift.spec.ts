@@ -77,6 +77,12 @@ describe('integration definitions', () => {
 		expect(offeredOn(gauzyIntegration('billing_link')!, false)).toBe(false);
 	});
 
+	it('provisioning is never offered on an installation, on Ever Cloud or self-hosted', () => {
+		expect(offeredOn(gauzyIntegration('provisioning')!, true)).toBe(false);
+		expect(offeredOn(gauzyIntegration('provisioning')!, false)).toBe(false);
+		expect(gauzyIntegration('provisioning')?.available).toBe(false);
+	});
+
 	/** The feature names of the pinned entitlement document (`ever.features`). */
 	const entitlementFeatures = (): string[] => {
 		const schema = SCHEMAS.entitlement as {
