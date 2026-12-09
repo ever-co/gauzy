@@ -17,6 +17,7 @@ import { ID, PermissionsEnum } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Idempotent,
 	Permissions,
 	PermissionGuard,
@@ -26,11 +27,13 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { OrderTransaction } from './order-transaction.entity';
 import { OrderTransactionService } from './order-transaction.service';
 import { OrderTotalsService } from '../order-totals/order-totals.service';
 import { OrderPaymentLedgerService } from '../order-payment/order-payment-ledger.service';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import { CreateOrderTransactionDTO, UpdateOrderTransactionDTO } from './dto';
 
 /**
@@ -40,7 +43,8 @@ import { CreateOrderTransactionDTO, UpdateOrderTransactionDTO } from './dto';
  * rest of the platform uses. There is no second surface for this resource and no parallel controller.
  */
 @ApiTags('OrderTransaction')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 @Controller('/order-transactions')
 export class OrderTransactionController extends CrudController<OrderTransaction> {

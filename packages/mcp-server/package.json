@@ -9,11 +9,11 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy",
+		"url": "https://github.com/ever-co/gauzy",
 		"directory": "packages/mcp-server"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"private": true,
 	"type": "commonjs",
@@ -41,7 +41,7 @@
 		"csrf-csrf": "4.0.3",
 		"axios": "^1.20.0",
 		"zod": "^4.6.7",
-		"ws": "^8.22.0",
+		"ws": "^8.23.1",
 		"tslib": "^2.8.1",
 		"jose": "^6.2.12",
 		"jsonwebtoken": "^9.0.3",
@@ -53,7 +53,7 @@
 		"helmet": "^8.3.0",
 		"escape-html": "^1.0.3",
 		"zod-to-json-schema": "^3.25.2",
-		"minimatch": "^10.2.6"
+		"minimatch": "^11.0.10"
 	},
 	"devDependencies": {
 		"@types/jest": "30.0.0",

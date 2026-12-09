@@ -37,74 +37,126 @@ export interface IDocsUploadDialogResult {
 @Component({
 	selector: 'gz-docs-classification-dialog',
 	template: `
-		<nb-card class="docs-dialog">
-			<nb-card-header>{{ 'DOCS.UPLOAD.DIALOG_TITLE' | translate }}</nb-card-header>
-			<nb-card-body>
-				<div class="docs-dialog-field">
-					<label class="label">{{ 'DOCS.UPLOAD.FILES' | translate : { count: files.length } }}</label>
+		<nb-card class="docs-upload-dialog">
+			<nb-card-header class="docs-upload-dialog-header">
+				<span class="docs-upload-dialog-title">{{ 'DOCS.UPLOAD.DIALOG_TITLE' | translate }}</span>
+				<button
+					nbButton
+					ghost
+					size="small"
+					class="docs-upload-dialog-close"
+					[attr.aria-label]="'DOCS.UPLOAD.CANCEL' | translate"
+					(click)="cancel()"
+				>
+					<nb-icon icon="close-outline"></nb-icon>
+				</button>
+			</nb-card-header>
+
+			<nb-card-body class="docs-upload-dialog-body">
+				<!-- Files -->
+				<section class="docs-upload-section">
+					<label class="docs-upload-label">{{ 'DOCS.UPLOAD.FILES' | translate: { count: files.length } }}</label>
 					<div class="docs-upload-files">
-						<div class="docs-upload-file" *ngFor="let file of files; trackBy: trackByFile">
-							<span class="docs-upload-file-name" [nbTooltip]="file.name">{{ file.name }}</span>
-							<span class="docs-upload-file-size">{{ humanize(file.size) }}</span>
-							<button
-								nbButton
-								ghost
-								size="tiny"
-								[attr.aria-label]="'DOCS.UPLOAD.REMOVE_FILE' | translate : { name: file.name }"
-								[nbTooltip]="'DOCS.UPLOAD.REMOVE_FILE' | translate : { name: file.name }"
-								(click)="removeFile(file)"
-							>
-								<nb-icon icon="close-outline" size="tiny"></nb-icon>
-							</button>
-						</div>
-						<div class="hint" *ngIf="!files.length">{{ 'DOCS.UPLOAD.NO_FILES' | translate }}</div>
+						@for (file of files; track trackByFile($index, file)) {
+							<div class="docs-upload-file">
+								<nb-icon class="docs-upload-file-icon" icon="file-outline"></nb-icon>
+								<span class="docs-upload-file-name" [nbTooltip]="file.name">{{ file.name }}</span>
+								<span class="docs-upload-file-size">{{ humanize(file.size) }}</span>
+								<button
+									nbButton
+									ghost
+									size="tiny"
+									class="docs-upload-file-remove"
+									[attr.aria-label]="'DOCS.UPLOAD.REMOVE_FILE' | translate: { name: file.name }"
+									[nbTooltip]="'DOCS.UPLOAD.REMOVE_FILE' | translate: { name: file.name }"
+									(click)="removeFile(file)"
+								>
+									<nb-icon icon="close-outline"></nb-icon>
+								</button>
+							</div>
+						}
+						@if (!files.length) {
+							<div class="docs-upload-files-empty">{{ 'DOCS.UPLOAD.NO_FILES' | translate }}</div>
+						}
 					</div>
-				</div>
-				<div class="docs-dialog-field">
-					<label class="label">{{ 'DOCS.UPLOAD.DESTINATION' | translate }}</label>
+				</section>
+
+				<!-- Destination -->
+				<section class="docs-upload-section">
+					<label class="docs-upload-label">{{ 'DOCS.UPLOAD.DESTINATION' | translate }}</label>
 					<gz-docs-folder-picker
 						[selectedId]="destinationId"
 						(selectedIdChange)="destinationId = $event"
 					></gz-docs-folder-picker>
-				</div>
-				<div class="docs-dialog-field">
-					<label class="label">{{ 'DOCS.UPLOAD.CATEGORIES' | translate }}</label>
-					<nb-select multiple fullWidth size="small" [(selected)]="categoryIds">
-						<nb-option *ngFor="let category of categories" [value]="category.id">{{ category.name }}</nb-option>
-					</nb-select>
-				</div>
-				<div class="docs-dialog-field">
-					<label class="label">{{ 'DOCS.UPLOAD.TAGS' | translate }}</label>
-					<ga-tags-color-input
-						[multiple]="true"
-						[isOrgLevel]="true"
-						[selectedTags]="tags"
-						(selectedTagsEvent)="tags = $event"
-					></ga-tags-color-input>
-				</div>
-				<div class="docs-dialog-field" *ngIf="aiEnabled">
-					<nb-toggle [(checked)]="classifyWithAi" labelPosition="end">
-						{{ 'DOCS.UPLOAD.AI_CLASSIFY_TOGGLE' | translate }}
-					</nb-toggle>
-					<div class="hint">{{ 'DOCS.UPLOAD.AI_CLASSIFY_HINT' | translate }}</div>
-				</div>
-				<div class="docs-dialog-field">
-					<nb-toggle [(checked)]="importToKnowledge" labelPosition="end">
-						{{ 'DOCS.UPLOAD.KNOWLEDGE_TOGGLE' | translate }}
-					</nb-toggle>
-					<div class="hint">{{ 'DOCS.UPLOAD.KNOWLEDGE_HINT' | translate }}</div>
-				</div>
-				<div class="docs-dialog-field">
-					<label class="label">{{ 'DOCS.UPLOAD.VISIBILITY' | translate }}</label>
-					<nb-select fullWidth size="small" [(selected)]="visibility">
-						<nb-option [value]="visibilityEnum.ORGANIZATION">{{ 'DOCS.VISIBILITY.ORGANIZATION' | translate }}</nb-option>
-						<nb-option [value]="visibilityEnum.PRIVATE">{{ 'DOCS.VISIBILITY.PRIVATE' | translate }}</nb-option>
-					</nb-select>
-				</div>
+				</section>
+
+				<!-- Classification: categories and visibility side by side, tags below -->
+				<section class="docs-upload-section docs-upload-grid">
+					<div class="docs-upload-field">
+						<label class="docs-upload-label">{{ 'DOCS.UPLOAD.CATEGORIES' | translate }}</label>
+						<nb-select
+							multiple
+							fullWidth
+							size="small"
+							[placeholder]="'DOCS.UPLOAD.CATEGORIES' | translate"
+							[(selected)]="categoryIds"
+						>
+							@for (category of categories; track category) {
+								<nb-option [value]="category.id">{{ category.name }}</nb-option>
+							}
+						</nb-select>
+					</div>
+					<div class="docs-upload-field">
+						<label class="docs-upload-label">{{ 'DOCS.UPLOAD.VISIBILITY' | translate }}</label>
+						<nb-select fullWidth size="small" [(selected)]="visibility">
+							<nb-option [value]="visibilityEnum.ORGANIZATION">{{
+								'DOCS.VISIBILITY.ORGANIZATION' | translate
+							}}</nb-option>
+							<nb-option [value]="visibilityEnum.PRIVATE">{{
+								'DOCS.VISIBILITY.PRIVATE' | translate
+							}}</nb-option>
+						</nb-select>
+					</div>
+					<div class="docs-upload-field docs-upload-field--wide">
+						<label class="docs-upload-label">{{ 'DOCS.UPLOAD.TAGS' | translate }}</label>
+						<!-- [label]="false": the label above already names the field; the
+						     selector drew a second "Tags" label of its own. -->
+						<ga-tags-color-input
+							class="docs-upload-tags"
+							[multiple]="true"
+							[isOrgLevel]="true"
+							[label]="false"
+							[selectedTags]="tags"
+							(selectedTagsEvent)="tags = $event"
+						></ga-tags-color-input>
+					</div>
+				</section>
+
+				<!-- Processing options -->
+				<section class="docs-upload-section">
+					<div class="docs-upload-options">
+						@if (aiEnabled) {
+							<div class="docs-upload-option">
+								<nb-toggle [(checked)]="classifyWithAi" labelPosition="end">
+									{{ 'DOCS.UPLOAD.AI_CLASSIFY_TOGGLE' | translate }}
+								</nb-toggle>
+								<div class="docs-upload-hint">{{ 'DOCS.UPLOAD.AI_CLASSIFY_HINT' | translate }}</div>
+							</div>
+						}
+						<div class="docs-upload-option">
+							<nb-toggle [(checked)]="importToKnowledge" labelPosition="end">
+								{{ 'DOCS.UPLOAD.KNOWLEDGE_TOGGLE' | translate }}
+							</nb-toggle>
+							<div class="docs-upload-hint">{{ 'DOCS.UPLOAD.KNOWLEDGE_HINT' | translate }}</div>
+						</div>
+					</div>
+				</section>
 			</nb-card-body>
-			<nb-card-footer class="docs-dialog-footer">
-				<button nbButton ghost (click)="cancel()">{{ 'DOCS.UPLOAD.CANCEL' | translate }}</button>
-				<button nbButton status="primary" [disabled]="!files.length" (click)="confirm()">
+
+			<nb-card-footer class="docs-upload-dialog-footer">
+				<button nbButton ghost size="small" (click)="cancel()">{{ 'DOCS.UPLOAD.CANCEL' | translate }}</button>
+				<button nbButton status="primary" size="small" [disabled]="!files.length" (click)="confirm()">
+					<nb-icon icon="upload-outline"></nb-icon>
 					{{ 'DOCS.UPLOAD.START' | translate }}
 				</button>
 			</nb-card-footer>
@@ -112,31 +164,88 @@ export interface IDocsUploadDialogResult {
 	`,
 	styles: [
 		`
-			.docs-dialog {
-				min-width: 24rem;
-				max-width: 32rem;
+			.docs-upload-dialog {
+				width: 36rem;
+				max-width: calc(100vw - 2rem);
+				margin: 0;
 			}
-			.docs-dialog-field {
-				margin-bottom: 1rem;
+
+			/* Header: title left, close right. */
+			.docs-upload-dialog-header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.75rem;
+				padding: 0.875rem 1.25rem;
 			}
-			.docs-dialog-field .label {
+			.docs-upload-dialog-title {
+				font-size: 1rem;
+				font-weight: 600;
+				line-height: 1.5rem;
+			}
+			.docs-upload-dialog-close {
+				width: 1.75rem;
+				height: 1.75rem;
+				padding: 0;
+			}
+			.docs-upload-dialog-close nb-icon {
+				margin: 0;
+			}
+
+			/* Body scrolls between a fixed header and footer. */
+			.docs-upload-dialog-body {
+				display: flex;
+				flex-direction: column;
+				gap: 1.25rem;
+				max-height: calc(100vh - 11rem);
+				padding: 1rem 1.25rem 1.25rem;
+				overflow-y: auto;
+			}
+
+			.docs-upload-section {
+				display: flex;
+				flex-direction: column;
+				gap: 0.375rem;
+				min-width: 0;
+			}
+			.docs-upload-label {
 				display: block;
-				margin-bottom: 0.25rem;
-			}
-			.docs-dialog-field .hint {
+				margin: 0;
 				font-size: 0.75rem;
+				font-weight: 600;
+				line-height: 1rem;
 				color: var(--text-hint-color);
 			}
+			.docs-upload-hint {
+				margin-top: 0.25rem;
+				padding-inline-start: 2.75rem;
+				font-size: 0.75rem;
+				line-height: 1rem;
+				color: var(--text-hint-color);
+			}
+
+			/* Files: a bordered list, one row per file. */
 			.docs-upload-files {
-				max-height: 12rem;
+				max-height: 10rem;
 				overflow-y: auto;
+				border: 1px solid var(--border-basic-color-4);
+				border-radius: calc(var(--border-radius, 0.5rem) * 0.75);
 			}
 			.docs-upload-file {
 				display: grid;
-				grid-template-columns: minmax(0, 1fr) auto auto;
+				grid-template-columns: auto minmax(0, 1fr) auto auto;
 				align-items: center;
 				gap: 0.5rem;
-				padding: 0.125rem 0;
+				min-height: 2.25rem;
+				padding: 0.25rem 0.375rem 0.25rem 0.75rem;
+				font-size: 0.8125rem;
+			}
+			.docs-upload-file + .docs-upload-file {
+				border-top: 1px solid var(--border-basic-color-4);
+			}
+			.docs-upload-file-icon {
+				font-size: 1rem;
+				color: var(--text-hint-color);
 			}
 			.docs-upload-file-name {
 				overflow: hidden;
@@ -146,11 +255,78 @@ export interface IDocsUploadDialogResult {
 			.docs-upload-file-size {
 				font-size: 0.75rem;
 				color: var(--text-hint-color);
+				font-variant-numeric: tabular-nums;
 			}
-			.docs-dialog-footer {
+			.docs-upload-file-remove {
+				width: 1.5rem;
+				height: 1.5rem;
+				padding: 0;
+			}
+			.docs-upload-file-remove nb-icon {
+				margin: 0;
+			}
+			.docs-upload-files-empty {
+				padding: 0.625rem 0.75rem;
+				font-size: 0.8125rem;
+				color: var(--text-hint-color);
+			}
+
+			/* Categories | Visibility, then Tags across both columns. */
+			.docs-upload-grid {
+				display: grid;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 1rem 0.75rem;
+			}
+			.docs-upload-field {
+				display: flex;
+				flex-direction: column;
+				gap: 0.375rem;
+				min-width: 0;
+			}
+			.docs-upload-field--wide {
+				grid-column: 1 / -1;
+			}
+
+			/* The shared tag selector draws a light ng-select by default; match the
+			   dialog's other inputs. */
+			.docs-upload-tags ::ng-deep .ng-select .ng-select-container {
+				min-height: 2rem;
+				border: 1px solid var(--input-basic-border-color, var(--border-basic-color-4)) !important;
+				border-radius: calc(var(--border-radius, 0.5rem) * 0.75) !important;
+				background-color: var(--input-basic-background-color, var(--background-basic-color-2)) !important;
+				color: var(--input-basic-text-color, var(--text-basic-color));
+				box-shadow: none !important;
+			}
+			.docs-upload-tags ::ng-deep .ng-select .ng-placeholder {
+				color: var(--input-basic-placeholder-text-color, var(--text-hint-color));
+			}
+
+			/* Options: the processing switches in one bordered group. */
+			.docs-upload-options {
+				border: 1px solid var(--border-basic-color-4);
+				border-radius: calc(var(--border-radius, 0.5rem) * 0.75);
+			}
+			.docs-upload-option {
+				padding: 0.75rem;
+			}
+			.docs-upload-option + .docs-upload-option {
+				border-top: 1px solid var(--border-basic-color-4);
+			}
+
+			.docs-upload-dialog-footer {
 				display: flex;
 				justify-content: flex-end;
 				gap: 0.5rem;
+				padding: 0.75rem 1.25rem;
+			}
+			.docs-upload-dialog-footer button nb-icon {
+				margin-inline-end: 0.25rem;
+			}
+
+			@media (max-width: 575px) {
+				.docs-upload-grid {
+					grid-template-columns: minmax(0, 1fr);
+				}
 			}
 		`
 	],

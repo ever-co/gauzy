@@ -28,6 +28,8 @@ import { ReportService } from './reports/all-report/report.service';
 		@if (!!menu && user) {
 			<ngx-one-column-layout>
 				<ga-main-nav-menu></ga-main-nav-menu>
+				<!-- Notices of plugins, above the page (PAGE_EXTENSION_SLOTS.LAYOUT_NOTICES); empty unless one has something to say. -->
+				<ga-page-extension-slot layoutNotices slotId="layout-notices"></ga-page-extension-slot>
 				<router-outlet></router-outlet>
 			</ngx-one-column-layout>
 		}

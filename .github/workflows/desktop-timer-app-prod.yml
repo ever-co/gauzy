@@ -124,7 +124,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
           RELEASE_OWNER: 'ever-co'
-          RELEASE_REPO: 'ever-gauzy-desktop-timer'
+          RELEASE_REPO: 'gauzy-desktop-timer'
           RELEASE_TYPE: 'release'
         with:
           # The PAT the build jobs publish with; this job's own GITHUB_TOKEN is read-only.
@@ -176,14 +176,19 @@ jobs:
   release-linux:
     needs: check-release-tag
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 300
+    # 720: on our ARC runners `yarn install` of the monorepo takes ~1 h 40 m alone and 3-4 h when the six app
+    # workflows install at once, and the builds slow down on busy build nodes (stage-apps dry run 3, 2026-11-27:
+    # server-api needed 7 h 23 m; server's three build passes ran longer). Our runners cost nothing per minute.
+    timeout-minutes: 720
 
     strategy:
       matrix:
-        # Flatpak (bwrap) and Snapcraft (snapd) cannot run inside the k8s ARC container
-        # runners - this packaging job needs a VM-class runner. Override with the
-        # RUNNER_LINUX_APPS_X64 org/repo variable to use a self-hosted VM.
-        os: ["${{ vars.RUNNER_LINUX_APPS_X64 || 'ubuntu-24.04' }}"]
+        # Our ARC runners (ever-co org variable RUNNER_LINUX_X64_8), as Ever Teams' desktop builds do: GitHub's
+        # own runners do not start for ever-co. An ARC runner is a container without snapd or a flatpak sandbox,
+        # so the snap and flatpak steps and targets are skipped there (see "Detect snapd and the flatpak sandbox")
+        # and deb, rpm, tar.gz and AppImage are still made. RUNNER_LINUX_APPS_X64 names a VM-class runner, where
+        # every target is made. A fork has neither variable, so there it runs on GitHub's runner as before.
+        os: ["${{ vars.RUNNER_LINUX_APPS_X64 || vars.RUNNER_LINUX_X64_8 || 'ubuntu-24.04' }}"]
 
     steps:
       - name: Check out Git repository
@@ -218,10 +223,36 @@ jobs:
       # them the rebuild dies on "X11/keysym.h: No such file or directory" (stage-apps 2026-10-23).
       # Same list as release-linux-arm64, whose identical rebuild passes; uiohook links X11, Xrandr,
       # Xtst and Xt.
+      # rpm: rpmbuild, which the rpm target needs. GitHub's runner images ship it; our ARC runner image does not.
       - name: Install system dependencies
-        run: 'sudo apt-get update && sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt install -y curl gnupg git libappindicator3-1 ca-certificates binutils icnsutils graphicsmagick libx11-dev libxtst-dev libxt-dev libxinerama-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev libxkbfile-dev libxrandr-dev flatpak flatpak-builder'
+        run: 'sudo apt-get update && sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt install -y curl gnupg git libappindicator3-1 ca-certificates binutils icnsutils graphicsmagick libx11-dev libxtst-dev libxt-dev libxinerama-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev libxkbfile-dev libxrandr-dev flatpak flatpak-builder rpm'
+
+      # snapd only exists on VM runners, and flatpak-builder's sandbox needs its own user and pid namespaces and a /proc mount,
+      # which a container runner (ARC, or in-cluster) does not allow. There the snap and flatpak steps and targets are skipped
+      # instead of failing the build, and deb, rpm, tar.gz and AppImage are still made. On a VM runner both stay on.
+      - name: Detect snapd and the flatpak sandbox
+        id: toolchain
+        shell: bash
+        env:
+          CI_IN_CLUSTER: ${{ vars.CI_IN_CLUSTER }}
+        run: |
+          # the client alone is not enough: `snap list` needs a running snapd
+          snapd=false; command -v snap >/dev/null 2>&1 && snap list >/dev/null 2>&1 && snapd=true
+          # try the sandbox itself: bwrap (it comes with the flatpak package) with its own user, pid and /proc
+          flatpak=false
+          if [ "$CI_IN_CLUSTER" != true ] && command -v bwrap >/dev/null 2>&1 \
+            && bwrap --unshare-user --unshare-pid --ro-bind / / --proc /proc --dev /dev true >/dev/null 2>&1; then
+            flatpak=true
+          fi
+          echo "snapd=$snapd" >> "$GITHUB_OUTPUT"
+          echo "flatpak=$flatpak" >> "$GITHUB_OUTPUT"
+          echo "snapd: $snapd, flatpak sandbox: $flatpak"
+          if [ "$snapd" != true ] || [ "$flatpak" != true ]; then
+            echo "::notice title=Linux targets::This runner cannot make every Linux package (snapd: $snapd, flatpak sandbox: $flatpak); those targets are skipped."
+          fi
 
       - name: Initialize Flatpak
+        if: ${{ steps.toolchain.outputs.flatpak == 'true' }}
         run: |
           export XDG_DATA_DIRS=$XDG_DATA_DIRS:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
@@ -231,6 +262,7 @@ jobs:
             org.electronjs.Electron2.BaseApp//24.08
 
       - name: Install Snapcraft
+        if: ${{ steps.toolchain.outputs.snapd == 'true' }}
         # Pin snapcraft 7.x: 8.0+ renamed the `snap` command to `pack`, but electron-builder's
         # app-builder still invokes `snapcraft snap` (ERR_ELECTRON_BUILDER_CANNOT_EXECUTE). 7.x keeps
         # the `snap` command and still supports the core22 base.
@@ -285,9 +317,9 @@ jobs:
             console.log(script.desktopTimer(true))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_TIMER_APP_NAME: 'gauzy-desktop-timer'
-          DESKTOP_TIMER_APP_REPO_NAME: 'ever-gauzy-desktop-timer'
+          DESKTOP_TIMER_APP_REPO_NAME: 'gauzy-desktop-timer'
           DESKTOP_TIMER_APP_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_TIMER_APP_DESCRIPTION: 'Gauzy Desktop Timer'
@@ -296,6 +328,36 @@ jobs:
       - name: Ensure dist directory exists
         shell: bash
         run: mkdir -p dist/packages
+
+      # Build only the Linux targets this runner can make (see "Detect snapd and the flatpak sandbox").
+      - name: Adapt Linux targets to the runner toolchain
+        shell: bash
+        env:
+          HAS_SNAP: ${{ steps.toolchain.outputs.snapd }}
+          HAS_FLATPAK: ${{ steps.toolchain.outputs.flatpak }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const file = "apps/desktop-timer/src/package.json";
+            const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+            const linux = pkg.build && pkg.build.linux;
+            if (!linux || !Array.isArray(linux.target)) {
+              console.log("linux.target is not a list; leaving it untouched");
+              process.exit(0);
+            }
+            const unavailable = [];
+            if (process.env.HAS_SNAP !== "true") unavailable.push("snap");
+            if (process.env.HAS_FLATPAK !== "true") unavailable.push("flatpak");
+            const name = (t) => (typeof t === "string" ? t : t && t.target);
+            const kept = linux.target.filter((t) => !unavailable.includes(name(t)));
+            if (kept.length !== linux.target.length) {
+              linux.target = kept;
+              fs.writeFileSync(file, JSON.stringify(pkg, null, 4));
+              console.log("Linux targets for this runner:", JSON.stringify(kept));
+            } else {
+              console.log("All configured Linux targets are buildable here:", JSON.stringify(kept));
+            }
+          '
 
       - name: Build Desktop Timer App
         # Snap Store channel: prod ('apps') releases to 'stable', stage ('stage-apps') to 'edge' (the
@@ -411,6 +473,10 @@ jobs:
             echo "Registry credential removed; .npmrc, .yarnrc and yarn.lock restored to HEAD."
           fi
   release-linux-arm64:
+    # On Actions this job needs an arm64 runner. With the repo variable LINUX_ARM64_IN_CLUSTER=true it runs in-cluster instead
+    # (ever-co/k8s-gitops apps/ci-builds, an emulated arm64 container), which sets CI_IN_CLUSTER=true for its own runs only.
+    # A fork has neither variable, so there it runs on Actions as before.
+    if: ${{ vars.LINUX_ARM64_IN_CLUSTER != 'true' || vars.CI_IN_CLUSTER == 'true' }}
     needs: check-release-tag
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
@@ -453,7 +519,24 @@ jobs:
           sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt install -y curl gnupg git libappindicator3-1 ca-certificates binutils icnsutils graphicsmagick libx11-dev libxtst-dev libxt-dev libxinerama-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev libxkbfile-dev libxrandr-dev ruby ruby-dev rubygems build-essential flatpak flatpak-builder
           sudo gem install --no-document fpm
 
+      # snapd only exists on VM runners, and flatpak-builder's sandbox needs a user namespace. In-cluster (CI_IN_CLUSTER) this job
+      # runs in an unprivileged arm64 container with neither: the snap and flatpak steps and targets are skipped there instead of failing
+      # the build, and deb, rpm, tar.gz and AppImage are still made. On GitHub's runners both stay on, so nothing changes there.
+      - name: Detect snapd and the flatpak sandbox
+        id: toolchain
+        shell: bash
+        env:
+          CI_IN_CLUSTER: ${{ vars.CI_IN_CLUSTER }}
+        run: |
+          # the client alone is not enough: `snap list` needs a running snapd
+          snapd=false; command -v snap >/dev/null 2>&1 && snap list >/dev/null 2>&1 && snapd=true
+          flatpak=true; [ "$CI_IN_CLUSTER" = true ] && flatpak=false
+          echo "snapd=$snapd" >> "$GITHUB_OUTPUT"
+          echo "flatpak=$flatpak" >> "$GITHUB_OUTPUT"
+          echo "snapd: $snapd, flatpak sandbox: $flatpak"
+
       - name: Initialize Flatpak
+        if: ${{ steps.toolchain.outputs.flatpak == 'true' }}
         run: |
           export XDG_DATA_DIRS=$XDG_DATA_DIRS:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
@@ -463,6 +546,7 @@ jobs:
             org.electronjs.Electron2.BaseApp//24.08
 
       - name: Install Snapcraft
+        if: ${{ steps.toolchain.outputs.snapd == 'true' }}
         # Pin snapcraft 7.x: 8.0+ renamed the `snap` command to `pack`, but electron-builder's
         # app-builder still invokes `snapcraft snap` (ERR_ELECTRON_BUILDER_CANNOT_EXECUTE). 7.x keeps
         # the `snap` command and still supports the core22 base.
@@ -477,6 +561,7 @@ jobs:
       # ZERO snap installs of its own, so the failing operation is never reached. This exact list was
       # proven on branch exp/arm64-snap-snapcraft-version (runs 35895302909, 35895798132, 35896229973).
       - name: Pre-install snapcraft build snaps (arm64)
+        if: ${{ steps.toolchain.outputs.snapd == 'true' }}
         run: sudo snap install core18 core20 core22 gtk-common-themes gnome-3-28-1804 gnome-42-2204
 
       # On arm64 electron-builder has no template snap, so it builds WITHOUT one: snapcraft pulls
@@ -486,6 +571,7 @@ jobs:
       # hits this: it uses the template snap and runs no apt). This shim, first on PATH, runs ONLY
       # snapcraft as root and then hands the files it wrote back to the runner user.
       - name: Run snapcraft as root (arm64 host-mode snap)
+        if: ${{ steps.toolchain.outputs.snapd == 'true' }}
         run: |
           shim_dir="$HOME/.local/snapcraft-root-shim"
           mkdir -p "$shim_dir"
@@ -500,6 +586,7 @@ jobs:
           echo "$shim_dir" >> "$GITHUB_PATH"
 
       - name: Install Multipass
+        if: ${{ steps.toolchain.outputs.snapd == 'true' }}
         run: 'sudo snap install multipass'
 
       - name: Use Python 3.11 for native rebuilds (Linux)
@@ -551,9 +638,9 @@ jobs:
             console.log(script.desktopTimer(true))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_TIMER_APP_NAME: 'gauzy-desktop-timer'
-          DESKTOP_TIMER_APP_REPO_NAME: 'ever-gauzy-desktop-timer'
+          DESKTOP_TIMER_APP_REPO_NAME: 'gauzy-desktop-timer'
           DESKTOP_TIMER_APP_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_TIMER_APP_DESCRIPTION: 'Gauzy Desktop Timer'
@@ -562,6 +649,36 @@ jobs:
       - name: Ensure dist directory exists
         shell: bash
         run: mkdir -p dist/packages
+
+      # Build only the Linux targets this runner can make (see "Detect snapd and the flatpak sandbox").
+      - name: Adapt Linux targets to the runner toolchain
+        shell: bash
+        env:
+          HAS_SNAP: ${{ steps.toolchain.outputs.snapd }}
+          HAS_FLATPAK: ${{ steps.toolchain.outputs.flatpak }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const file = "apps/desktop-timer/src/package.json";
+            const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+            const linux = pkg.build && pkg.build.linux;
+            if (!linux || !Array.isArray(linux.target)) {
+              console.log("linux.target is not a list; leaving it untouched");
+              process.exit(0);
+            }
+            const unavailable = [];
+            if (process.env.HAS_SNAP !== "true") unavailable.push("snap");
+            if (process.env.HAS_FLATPAK !== "true") unavailable.push("flatpak");
+            const name = (t) => (typeof t === "string" ? t : t && t.target);
+            const kept = linux.target.filter((t) => !unavailable.includes(name(t)));
+            if (kept.length !== linux.target.length) {
+              linux.target = kept;
+              fs.writeFileSync(file, JSON.stringify(pkg, null, 4));
+              console.log("Linux targets for this runner:", JSON.stringify(kept));
+            } else {
+              console.log("All configured Linux targets are buildable here:", JSON.stringify(kept));
+            }
+          '
 
       - name: Build Desktop Timer App
         # Snap Store channel: prod ('apps') releases to 'stable', stage ('stage-apps') to 'edge' (the
@@ -680,12 +797,16 @@ jobs:
           fi
   release-mac:
     needs: check-release-tag
+    # The macOS runner we used (Cirrus Labs) has lapsed. The repo variable SKIP_MACOS_BUILD=true skips this leg instead of
+    # leaving it queued for a day and then cancelled; RUNNER_MACOS names another macOS runner (a Mac of our own). A fork
+    # has neither variable, so nothing changes there.
+    if: ${{ vars.SKIP_MACOS_BUILD != 'true' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
 
     strategy:
       matrix:
-        os: [ghcr.io/cirruslabs/macos-runner:tahoe]
+        os: ["${{ vars.RUNNER_MACOS || 'ghcr.io/cirruslabs/macos-runner:tahoe' }}"]
 
     steps:
       - name: Check out Git repository
@@ -748,9 +869,9 @@ jobs:
             console.log(script.desktopTimer(true))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_TIMER_APP_NAME: 'gauzy-desktop-timer'
-          DESKTOP_TIMER_APP_REPO_NAME: 'ever-gauzy-desktop-timer'
+          DESKTOP_TIMER_APP_REPO_NAME: 'gauzy-desktop-timer'
           DESKTOP_TIMER_APP_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_TIMER_APP_DESCRIPTION: 'Gauzy Desktop Timer'
@@ -833,7 +954,7 @@ jobs:
         with:
           token: ${{ secrets.GH_TOKEN }}
           owner: 'ever-co'
-          repo: 'ever-gauzy-desktop-timer'
+          repo: 'gauzy-desktop-timer'
           tag: ${{ needs.check-release-tag.outputs.tag }}
           app-package-json: 'apps/desktop-timer/src/package.json'
 
@@ -937,7 +1058,13 @@ jobs:
 
     strategy:
       matrix:
-        os: [[self-hosted, Windows, X64]]
+        # Our own Windows machines through the ever-co org variable RUNNER_WINDOWS_X64
+        # (JSON label list, today ["self-hosted","Windows","X64"]: the same runners as before).
+        # Forks have no such variable and take the GitHub-hosted image instead of
+        # waiting forever for a runner they cannot reach (owner rule 2026-11-04).
+        # `include`, not a list axis: an axis would split the label array into one job per label.
+        include:
+          - os: ${{ vars.RUNNER_WINDOWS_X64 && fromJSON(vars.RUNNER_WINDOWS_X64) || 'windows-2022' }}
 
     steps:
       # `shell: bash` runs whichever bash.exe the runner SERVICE finds first on its PATH. On EVERDESK3
@@ -1079,9 +1206,9 @@ jobs:
           AZURE_CODE_SIGNING_ACCOUNT: ${{ vars.AZURE_CODE_SIGNING_ACCOUNT || 'ever' }}
           AZURE_CODE_SIGNING_ENDPOINT: ${{ vars.AZURE_CODE_SIGNING_ENDPOINT || 'https://eus.codesigning.azure.net/' }}
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_TIMER_APP_NAME: 'gauzy-desktop-timer'
-          DESKTOP_TIMER_APP_REPO_NAME: 'ever-gauzy-desktop-timer'
+          DESKTOP_TIMER_APP_REPO_NAME: 'gauzy-desktop-timer'
           DESKTOP_TIMER_APP_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_TIMER_APP_DESCRIPTION: 'Gauzy Desktop Timer'
@@ -1272,12 +1399,16 @@ jobs:
           fi
   release-windows-arm64:
     needs: check-release-tag
+    # GitHub's windows-11-arm runner does not start for ever-co, and our Windows PCs cannot build arm64 yet. The repo
+    # variable SKIP_WINDOWS_ARM64_BUILD=true skips this leg instead of failing it; RUNNER_WINDOWS_ARM64 names another
+    # runner. A fork has neither variable, so nothing changes there.
+    if: ${{ vars.SKIP_WINDOWS_ARM64_BUILD != 'true' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
 
     strategy:
       matrix:
-        os: [windows-11-arm]
+        os: ["${{ vars.RUNNER_WINDOWS_ARM64 || 'windows-11-arm' }}"]
 
     steps:
       - name: Check out Git repository
@@ -1442,9 +1573,9 @@ jobs:
           # WINDOWS_PUBLISHER_NAME the bump script emits no signer, so ARM64 builds
           # unsigned and succeeds; electron-updater verification stays off for it. x64 signs.
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_TIMER_APP_NAME: 'gauzy-desktop-timer'
-          DESKTOP_TIMER_APP_REPO_NAME: 'ever-gauzy-desktop-timer'
+          DESKTOP_TIMER_APP_REPO_NAME: 'gauzy-desktop-timer'
           DESKTOP_TIMER_APP_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_TIMER_APP_DESCRIPTION: 'Gauzy Desktop Timer'

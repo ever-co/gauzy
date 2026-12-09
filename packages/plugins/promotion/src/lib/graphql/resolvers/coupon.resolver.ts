@@ -13,6 +13,7 @@ import {
 } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
 import { PromotionPermission } from '../../promotion.permissions';
+import { PromotionFeatures } from '../../promotion.features';
 import { ICoupon, IPromotion, IPromotionUsage } from '../../promotion.types';
 import { CouponRedeemedEvent } from '../../events';
 import { CouponService } from '../../coupon/coupon.service';
@@ -74,10 +75,14 @@ const COUPON_SORT_COLUMNS: Readonly<Record<string, string>> = {
  * caller with nothing red anywhere. One statement on the class puts every field behind it, and a tenant
  * that switched the capability off is answered the refusal a disabled capability's routes answer with a
  * 404.
+ *
+ * `FEATURE_PROMOTION` stands beside it, the code the REST routes of the same records are gated on, so GraphQL
+ * never serves what REST refuses.
  */
 @Resolver('Coupon')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(PromotionFeatures.PROMOTION)
 @Permissions(PromotionPermission.COUPONS_VIEW as PermissionsEnum)
 export class CouponResolver {
 	constructor(

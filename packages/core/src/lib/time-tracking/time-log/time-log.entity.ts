@@ -1,10 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OnLoad } from '@mikro-orm/core';
-import { RelationId, JoinColumn, AfterLoad } from 'typeorm';
+import { RelationId, JoinColumn, JoinTable, AfterLoad } from 'typeorm';
+import { Exclude } from 'class-transformer';
 import { IsBoolean, IsDateString, IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
 import * as moment from 'moment';
 import {
 	ITimeLog,
+	ITimeLogStoredRates,
 	TimeLogType,
 	TimeLogSourceEnum,
 	ITimesheet,
@@ -14,14 +16,18 @@ import {
 	IOrganizationContact,
 	ITimeSlot,
 	IOrganizationTeam,
+	IInvoiceItem,
+	ITag,
 	ID
 } from '@gauzy/contracts';
 import { isBetterSqlite3, isMySQL } from '@gauzy/config';
 import {
 	Employee,
+	InvoiceItem,
 	OrganizationContact,
 	OrganizationProject,
 	OrganizationTeam,
+	Tag,
 	Task,
 	TenantOrganizationBaseEntity,
 	Timesheet,
@@ -35,6 +41,7 @@ import {
 	MultiORMManyToOne,
 	VirtualMultiOrmColumn
 } from '../../core/decorators/entity';
+import { billingRateColumn } from '../../shared/pipes/billing-rate.transform';
 import { MikroOrmTimeLogRepository } from './repository/mikro-orm-time-log.repository';
 
 /**
@@ -43,8 +50,15 @@ import { MikroOrmTimeLogRepository } from './repository/mikro-orm-time-log.repos
  */
 @ColumnIndex('IDX_time_log_tenant_org_employee_started', ['tenantId', 'organizationId', 'employeeId', 'startedAt'])
 @ColumnIndex('IDX_time_log_tenant_org_started', ['tenantId', 'organizationId', 'startedAt'])
+// One running timer run per employee (`AddTimeLogOneRunningTimerPerEmployee1791000018800`). The desktop's rows are left
+// out: it stores the time it uploads as running by design. MySQL has no filtered index: the migration indexes a virtual
+// generated `runningTimerKey` column there instead, which no entity declares.
+@ColumnIndex('UQ_time_log_running_timer_employee', ['employeeId'], {
+	unique: true,
+	where: `"isRunning" = true AND "deletedAt" IS NULL AND "source" <> 'DESKTOP'`
+})
 @MultiORMEntity('time_log', { mikroOrmRepository: () => MikroOrmTimeLogRepository })
-export class TimeLog extends TenantOrganizationBaseEntity implements ITimeLog {
+export class TimeLog extends TenantOrganizationBaseEntity implements ITimeLog, ITimeLogStoredRates {
 	@ApiProperty({ type: () => 'timestamptz' })
 	@IsDateString()
 	@ColumnIndex()
@@ -116,6 +130,71 @@ export class TimeLog extends TenantOrganizationBaseEntity implements ITimeLog {
 	@ColumnIndex()
 	@MultiORMColumn({ update: false, nullable: true })
 	version?: string;
+
+	/**
+	 * The log this one was cut from, when a split saved it as the part after the new range (see
+	 * `DeleteTimeSpanHandler`). Written in the same save as the part. While a part of a log still ends where the log
+	 * ends and starts inside it (a split whose cut and undo both failed), the log is not split again, on any API
+	 * process. Set by the API only: no request body names it.
+	 */
+	@ApiPropertyOptional({ type: () => String, readOnly: true })
+	@ColumnIndex()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	splitFromTimeLogId?: ID;
+
+	/*
+	|--------------------------------------------------------------------------
+	| The rates that price the log, recorded with it (see time-log-rates.ts)
+	|--------------------------------------------------------------------------
+	*/
+
+	/** The member's billing rate when the log was recorded. It prices the log's time while `ratesStored` is true. */
+	@ApiPropertyOptional({ type: () => Number, nullable: true, readOnly: true })
+	@MultiORMColumn(billingRateColumn())
+	billRateValue?: number | null;
+
+	/** The billing rate's currency. Empty, the organization's. */
+	@ApiPropertyOptional({ type: () => String, nullable: true, readOnly: true })
+	@MultiORMColumn({ nullable: true })
+	billRateCurrency?: string | null;
+
+	/**
+	 * Whether the log stores the rates that price it. Every log the API records does; a row written around it (a
+	 * restored archive) does not, and is priced at the current rates, as all time was before rates were stored.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, nullable: true, readOnly: true })
+	@MultiORMColumn({ nullable: true })
+	ratesStored?: boolean | null;
+
+	/** The member's pay rate when the log was recorded. Salary data: no generic read selects or serializes it. */
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ ...billingRateColumn(), select: false, hidden: true })
+	payRateValue?: number | null;
+
+	/** The pay rate's currency. Empty, the organization's. */
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ nullable: true, select: false, hidden: true })
+	payRateCurrency?: string | null;
+
+	/** The project's client rate when the log was recorded. Read by rate editors only, as on the project. */
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ ...billingRateColumn(), select: false, hidden: true })
+	projectBillRateValue?: number | null;
+
+	/** The member's client rate on the project when the log was recorded, over the project's. */
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ ...billingRateColumn(), select: false, hidden: true })
+	projectMemberBillRateValue?: number | null;
+
+	/** The currency of the project's client rate: the project's when it was stored, else the organization's. */
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ nullable: true, select: false, hidden: true })
+	projectBillRateCurrency?: string | null;
+
+	/** The currency of the member's client rate on the project, kept apart: each client rate changes on its own. */
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ nullable: true, select: false, hidden: true })
+	projectMemberBillRateCurrency?: string | null;
 
 	/** Additional virtual columns */
 	@VirtualMultiOrmColumn()
@@ -260,6 +339,27 @@ export class TimeLog extends TenantOrganizationBaseEntity implements ITimeLog {
 	@MultiORMColumn({ nullable: true, relationId: true })
 	organizationTeamId?: ID;
 
+	/**
+	 * The invoice line that bills this time. The link alone does not make the time invoiced: it is only while the
+	 * line and its invoice are live and the invoice is neither void nor a rejected estimate, so a void or deleted
+	 * invoice, or a rejected estimate, frees the time and the link stays as a record until another line bills it.
+	 * Deleting the line clears the link.
+	 */
+	@MultiORMManyToOne(() => InvoiceItem, {
+		nullable: true,
+		onDelete: 'SET NULL'
+	})
+	@JoinColumn()
+	invoiceItem?: IInvoiceItem;
+
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@RelationId((it: TimeLog) => it.invoiceItem)
+	@ColumnIndex()
+	@MultiORMColumn({ nullable: true, relationId: true })
+	invoiceItemId?: ID;
+
 	/*
 	|--------------------------------------------------------------------------
 	| @ManyToMany
@@ -276,6 +376,29 @@ export class TimeLog extends TenantOrganizationBaseEntity implements ITimeLog {
 		onDelete: 'CASCADE'
 	})
 	timeSlots?: ITimeSlot[];
+
+	/**
+	 * The tags the time is filed under: the kind of work, whatever the task (ever-co/ever-gauzy#12029). Tags of the
+	 * log's organization, or of its whole tenant; the writes check each one (see time-log-tags.ts). One-sided: the core
+	 * `Tag` entity gets no inverse property, so its own reads and counters are unchanged. Deleting a tag removes it from
+	 * every log; the logs stay.
+	 */
+	@MultiORMManyToMany(() => Tag, {
+		/** Database cascade action on update. */
+		onUpdate: 'CASCADE',
+		/** Database cascade action on delete. */
+		onDelete: 'CASCADE',
+		/** The time log owns the relation. */
+		owner: true,
+		/** Pivot table for many-to-many relationship. */
+		pivotTable: 'tag_time_log',
+		/** Column in pivot table referencing 'time_log' primary key. */
+		joinColumn: 'timeLogId',
+		/** Column in pivot table referencing 'tag' primary key. */
+		inverseJoinColumn: 'tagId'
+	})
+	@JoinTable({ name: 'tag_time_log' })
+	tags?: ITag[];
 
 	/*
 	|--------------------------------------------------------------------------

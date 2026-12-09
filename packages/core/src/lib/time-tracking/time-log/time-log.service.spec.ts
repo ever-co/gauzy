@@ -21,12 +21,13 @@ import {
 	executedFilters,
 	mockRequestContext,
 	nextMacrotask,
-	RecordingQueryBuilder
+	RecordingQueryBuilder, slotFiguresQueryBuilder
 } from '../testing/recording-query-builder';
 import { TypeOrmEmployeeRepository } from '../../employee/repository/type-orm-employee.repository';
 import { TypeOrmTimeLogRepository } from './repository/type-orm-time-log.repository';
 import { RequestContext } from '../../core/context';
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { LessThan, Not } from 'typeorm';
 import { TimeLogSourceEnum, TimeLogType } from '@gauzy/contracts';
 import {
 	DeleteTimeSpanCommand,
@@ -40,8 +41,12 @@ import { TimesheetFirstOrCreateCommand, TimesheetRecalculateCommand } from '../t
 import { TimeSlotBulkDeleteCommand } from '../time-slot/commands';
 import { TimeSlotBulkDeleteHandler } from '../time-slot/commands/handlers/time-slot-bulk-delete.handler';
 import { generateTimeSlots } from '../time-slot/utils';
+import { addQueryParameters, slotStartRanges } from '../testing/recording-query-builder';
+import { Organization } from '../../organization/organization.entity';
 import { TimeLog } from './time-log.entity';
-import { TimeLogService } from './time-log.service';
+import { RUNNING_TIMER_OVERLAP, TimeLogService } from './time-log.service';
+import { BREAK_OVERLAP, BREAK_TYPE_LOCKED, BREAKS_NOT_ALLOWED } from './break-rules';
+import { toSafeHttpException } from '../../core/interceptors/safe-http-exception';
 
 const TENANT_ID = '5a1c2f0e-6d3b-4c8a-9e2f-1b7d4a6c8e90';
 const ORGANIZATION_ID = '0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f';
@@ -124,9 +129,24 @@ describe('TimeLogService', () => {
 			const select = await run(['project']);
 			expect(select).not.toHaveProperty('timeSlots');
 		});
+
+		it("selects the project's colour with each log, so a calendar can tint an entry by its project", async () => {
+			const select = await run(['project']);
+			expect(select.project).toEqual(expect.objectContaining({ id: true, name: true, color: true }));
+		});
 	});
 
 	describe('report queries', () => {
+		// Every report loads its logs' slot figures through the entity manager's query builder (`loadTimeSlotFigures`)
+		beforeEach(() => {
+			Object.assign(service.typeOrmTimeLogRepository, {
+				manager: {
+					findOne: jest.fn().mockResolvedValue(null),
+					createQueryBuilder: () => slotFiguresQueryBuilder(() => builder.rows)
+				}
+			});
+		});
+
 		const request: IGetTimeLogReportInput = {
 			organizationId: ORGANIZATION_ID,
 			employeeIds: [TARGET_EMPLOYEE_ID],
@@ -266,12 +286,142 @@ describe('TimeLogService', () => {
 		});
 
 		/**
+		 * The Amounts Owed grid prints each amount in `employee.billRateCurrency`. The TypeORM read selected
+		 * the rate but not its currency, so every amount fell back to the currency pipe's default (USD) under
+		 * TypeORM, while MikroORM, which populates the whole employee, showed the employee's own currency.
+		 */
+		it('selects the bill rate currency with the rate for the owed-amount report', async () => {
+			actAs({ canChangeSelectedEmployee: true });
+			const setFindOptions = jest.spyOn(builder, 'setFindOptions');
+			builder.rows = [
+				{
+					id: '5d1c2b3a-4f5e-4d6c-8b7a-9e0f1a2b3c4d',
+					employeeId: TARGET_EMPLOYEE_ID,
+					startedAt: '2026-01-06T09:00:00.000Z',
+					stoppedAt: '2026-01-06T10:00:00.000Z',
+					duration: 3600,
+					employee: { id: TARGET_EMPLOYEE_ID, billRateValue: 40, billRateCurrency: 'EUR' }
+				}
+			];
+
+			const report = await service.getOwedAmountReport(request);
+
+			const [{ select }] = setFindOptions.mock.calls[0] as unknown as [{ select: Record<string, any> }];
+			expect(select.employee).toEqual(expect.objectContaining({ billRateValue: true, billRateCurrency: true }));
+			// The currency travels with the employee to the grid
+			expect(report[0].employees[0].employee).toEqual(expect.objectContaining({ billRateCurrency: 'EUR' }));
+		});
+
+		/**
 		 * `moment().tz(undefined)` returns undefined rather than a moment, so every report that groups
 		 * its rows by `.tz(timeZone).format(...)` answered 500 "Cannot read properties of undefined
 		 * (reading 'format')" for a request that named no time zone — but only once the organization had
 		 * time logs, because an empty result never runs the grouping. The filter specs above all run on
 		 * an empty result, which is why they never caught it.
 		 */
+		describe('breaks (#11920)', () => {
+			const breakExclusion = '"time_log"."logType" <> :breakType';
+			const listsEntries = ['getTimeLogs', 'getDailyReportCharts'];
+
+			it.each(reportMethods)(
+				'%s leaves breaks out when the request does not ask for them',
+				async (_name, run) => {
+					actAs({ canChangeSelectedEmployee: true });
+
+					await run(request);
+
+					const { conditions, parameters } = executedFilters(builder);
+					expect(conditions).toContain(breakExclusion);
+					expect(parameters).toEqual(expect.objectContaining({ breakType: TimeLogType.BREAK }));
+				}
+			);
+
+			it.each(reportMethods.filter(([name]) => listsEntries.includes(name)))(
+				'%s keeps breaks, which hold no time slot, with their type when asked (includeBreaks)',
+				async (_name, run) => {
+					actAs({ canChangeSelectedEmployee: true });
+
+					await run({ ...request, includeBreaks: true });
+
+					const { conditions } = executedFilters(builder);
+					expect(conditions).not.toContain(breakExclusion);
+					const slotOrBreak = (condition: string) =>
+						condition.includes('EXISTS') &&
+						condition.includes('OR "time_log"."logType" = :slotlessBreakType');
+					expect(conditions.some(slotOrBreak)).toBe(true);
+				}
+			);
+
+			it('keeps breaks in the entry list for a request that names their type, without includeBreaks', async () => {
+				actAs({ canChangeSelectedEmployee: true });
+
+				await service.getTimeLogs({ ...request, logType: [TimeLogType.BREAK] });
+
+				const { conditions } = executedFilters(builder);
+				const slotOrBreak = (condition: string) =>
+					condition.includes('OR "time_log"."logType" = :slotlessBreakType');
+				expect(conditions.some(slotOrBreak)).toBe(true);
+			});
+
+			it('leaves breaks out of a total even when the request names their type, so no amount prices one', async () => {
+				actAs({ canChangeSelectedEmployee: true });
+
+				await service.getOwedAmountReport({ ...request, logType: [TimeLogType.MANUAL, TimeLogType.BREAK] });
+
+				const { conditions } = executedFilters(builder);
+				expect(conditions).toContain(breakExclusion);
+				expect(conditions).toContain('"time_log"."logType" IN (:...logType)');
+			});
+
+			it('leaves breaks out of the MikroORM totals and keeps them in its entry list', async () => {
+				actAs({ canChangeSelectedEmployee: true });
+
+				const total = await (service as any).buildMikroOrmTimeLogWhere(request);
+				const list = await (service as any).buildMikroOrmTimeLogWhere(
+					{ ...request, includeBreaks: true },
+					{ listsEntries: true }
+				);
+
+				const named = await (service as any).buildMikroOrmTimeLogWhere({
+					...request,
+					logType: [TimeLogType.MANUAL, TimeLogType.BREAK]
+				});
+				expect(total.logType).toEqual({ $ne: TimeLogType.BREAK });
+				expect(named.logType).toEqual({ $in: [TimeLogType.MANUAL] });
+				expect(list.logType).toBeUndefined();
+			});
+
+			it('adds a BREAK figure to the daily chart only for a period that holds a break', async () => {
+				actAs({ canChangeSelectedEmployee: true });
+				const work = {
+					id: 'work',
+					logType: TimeLogType.TRACKED,
+					startedAt: new Date('2026-01-05T09:00:00.000Z'),
+					stoppedAt: new Date('2026-01-05T12:00:00.000Z'),
+					duration: 3 * 3600
+				};
+				const lunch = {
+					id: 'lunch',
+					logType: TimeLogType.BREAK,
+					startedAt: new Date('2026-01-05T12:00:00.000Z'),
+					stoppedAt: new Date('2026-01-05T13:00:00.000Z'),
+					duration: 3600
+				};
+
+				type ChartDay = { date: string; value: object };
+				const askingForBreaks = { ...request, includeBreaks: true };
+				builder.rows = [work, lunch];
+				const withBreak = (await service.getDailyReportCharts(askingForBreaks)) as ChartDay[];
+				builder.rows = [work];
+				const withoutBreak = (await service.getDailyReportCharts(askingForBreaks)) as ChartDay[];
+
+				const dayOf = (days: ChartDay[], date: string) => days.find((day) => day.date === date);
+				expect(dayOf(withBreak, '2026-01-05').value).toMatchObject({ TRACKED: 3, BREAK: 1 });
+				expect(dayOf(withBreak, '2026-01-06').value).toMatchObject({ TRACKED: 0, BREAK: 0 });
+				expect(withoutBreak.every((day) => !(TimeLogType.BREAK in day.value))).toBe(true);
+			});
+		});
+
 		describe('a request without a time zone', () => {
 			const LOG_STARTED_AT = '2026-01-06T22:00:00.000Z';
 
@@ -331,6 +481,388 @@ describe('TimeLogService', () => {
 				expect(report[0].dates[zoned]).not.toBe(0);
 			});
 		});
+
+		/**
+		 * The weekly report's Spent column (#4735): each employee's week priced at their bill rate, the way
+		 * the owed-amount report prices a day, and nothing at all for an employee without a rate.
+		 */
+		describe('weekly spent', () => {
+			const OTHER_EMPLOYEE_ID = '9c8b7a69-5847-4362-9150-4f3e2d1c0b9a';
+
+			const log = (employee: Record<string, unknown>, id: string, duration: number) => ({
+				id,
+				employeeId: employee.id,
+				startedAt: '2026-01-06T09:00:00.000Z',
+				stoppedAt: '2026-01-06T10:00:00.000Z',
+				duration,
+				employee,
+				timeSlots: [{ id: `${id}-slot`, overall: 300, duration: 600 }]
+			});
+
+			type WeeklyEntry = { employee: { id: string }; spent: number | null; currency: string | null };
+
+			beforeEach(() => {
+				actAs({ canChangeSelectedEmployee: true });
+			});
+
+			it('selects the bill rate and its currency with the employee', async () => {
+				const setFindOptions = jest.spyOn(builder, 'setFindOptions');
+
+				await service.getWeeklyReport(request);
+
+				const [{ select }] = setFindOptions.mock.calls[0] as unknown as [{ select: Record<string, any> }];
+				expect(select.employee).toEqual(
+					expect.objectContaining({ billRateValue: true, billRateCurrency: true })
+				);
+			});
+
+			/** Hands the TypeORM repository an entity manager, for the organization currency lookup. */
+			const organizationLookup = (organization: { currency?: string | null } | null) => {
+				const findOne = jest.fn().mockResolvedValue(organization);
+				Object.assign(service.typeOrmTimeLogRepository, {
+					manager: { findOne, createQueryBuilder: () => slotFiguresQueryBuilder(() => builder.rows) }
+				});
+				return findOne;
+			};
+
+			it('prices each employee week at their rate, and leaves an employee without a rate unpriced', async () => {
+				const findOrganization = organizationLookup({ currency: 'KWD' });
+				const billed = { id: TARGET_EMPLOYEE_ID, billRateValue: 40, billRateCurrency: 'EUR' };
+				const unbilled = { id: OTHER_EMPLOYEE_ID, billRateValue: null, billRateCurrency: 'USD' };
+				builder.rows = [
+					log(billed, 'f1a2b3c4-0000-4000-8000-000000000001', 5400),
+					log(billed, 'f1a2b3c4-0000-4000-8000-000000000002', 1800),
+					log(unbilled, 'f1a2b3c4-0000-4000-8000-000000000003', 3600)
+				];
+
+				const report = (await service.getWeeklyReport(request)) as WeeklyEntry[];
+
+				// Every rate states its currency, so the organization is not read
+				expect(findOrganization).not.toHaveBeenCalled();
+				const byEmployee = new Map(report.map((entry) => [entry.employee.id, entry]));
+
+				// 2 hours at 40
+				expect(byEmployee.get(TARGET_EMPLOYEE_ID)).toEqual(
+					expect.objectContaining({ spent: 80, currency: 'EUR' })
+				);
+				// No rate: no amount, and no currency for an amount that is not there
+				expect(byEmployee.get(OTHER_EMPLOYEE_ID)).toEqual(
+					expect.objectContaining({ spent: null, currency: null })
+				);
+			});
+
+			it("prices the week's total seconds once, in the rate's currency", async () => {
+				const yen = { id: TARGET_EMPLOYEE_ID, billRateValue: 1501, billRateCurrency: 'JPY' };
+				const cents = { id: OTHER_EMPLOYEE_ID, billRateValue: 20.15, billRateCurrency: 'EUR' };
+				builder.rows = [
+					log(yen, 'f1a2b3c4-0000-4000-8000-000000000005', 900),
+					log(yen, 'f1a2b3c4-0000-4000-8000-000000000006', 900),
+					log(cents, 'f1a2b3c4-0000-4000-8000-000000000007', 1200),
+					log(cents, 'f1a2b3c4-0000-4000-8000-000000000008', 600)
+				];
+
+				const report = (await service.getWeeklyReport(request)) as WeeklyEntry[];
+				const byEmployee = new Map(report.map((entry) => [entry.employee.id, entry]));
+
+				// Half an hour at 1,501 yen is 750.5, and yen has no minor unit; pricing each quarter hour
+				// first (375.25 → 375, twice) would answer 750
+				expect(byEmployee.get(TARGET_EMPLOYEE_ID)).toEqual(
+					expect.objectContaining({ spent: 751, currency: 'JPY' })
+				);
+				// Half an hour at 20.15 is exactly 10.075
+				expect(byEmployee.get(OTHER_EMPLOYEE_ID)).toEqual(
+					expect.objectContaining({ spent: 10.08, currency: 'EUR' })
+				);
+			});
+
+			it("prices a rate that states no currency in the organization's, as the page shows it", async () => {
+				const findOrganization = organizationLookup({ currency: 'KWD' });
+				const employee = { id: TARGET_EMPLOYEE_ID, billRateValue: 7.25, billRateCurrency: null };
+				builder.rows = [log(employee, 'f1a2b3c4-0000-4000-8000-000000000009', 1000)];
+
+				const report = (await service.getWeeklyReport(request)) as WeeklyEntry[];
+
+				// Read once, scoped to the caller's tenant
+				expect(findOrganization).toHaveBeenCalledTimes(1);
+				expect(findOrganization).toHaveBeenCalledWith(
+					Organization,
+					expect.objectContaining({ where: { id: ORGANIZATION_ID, tenantId: TENANT_ID } })
+				);
+				// 1,000 seconds at 7.25 is 2.01388…, to the dinar's three decimals rather than an assumed two
+				expect(report[0]).toEqual(expect.objectContaining({ spent: 2.014, currency: 'KWD' }));
+			});
+
+			it('keeps two decimals and no currency when the organization states none either', async () => {
+				organizationLookup({ currency: null });
+				const employee = { id: TARGET_EMPLOYEE_ID, billRateValue: 7.25, billRateCurrency: null };
+				builder.rows = [log(employee, 'f1a2b3c4-0000-4000-8000-00000000000a', 1000)];
+
+				const report = (await service.getWeeklyReport(request)) as WeeklyEntry[];
+
+				expect(report[0]).toEqual(expect.objectContaining({ spent: 2.01, currency: null }));
+			});
+
+			it('reads the rate the same way under MikroORM, where a numeric column may arrive as a string', async () => {
+				const employee = { id: TARGET_EMPLOYEE_ID, billRateValue: '12.50', billRateCurrency: 'USD' };
+				const find = jest.fn().mockResolvedValue([log(employee, 'f1a2b3c4-0000-4000-8000-000000000004', 4500)]);
+				// The MikroORM branch only needs its where-builder, the repository and the serializer; own
+				// properties shadow the prototype's `ormType` getter.
+				const self = Object.create(TimeLogService.prototype, {
+					ormType: { value: MultiORMEnum.MikroORM },
+					mikroOrmRepository: { value: { find } },
+					// The logs' tags are read through TypeORM under both ORMs; none is set here
+					typeOrmRepository: { value: { manager: { createQueryBuilder: () => slotFiguresQueryBuilder(() => []) } } },
+					buildMikroOrmTimeLogWhere: { value: jest.fn().mockResolvedValue({}) },
+					serialize: { value: (entity: unknown) => entity }
+				});
+
+				const report = (await TimeLogService.prototype.getWeeklyReport.call(self, request)) as WeeklyEntry[];
+
+				// The whole employee is populated, rate included
+				expect(find.mock.calls[0][1].populate).toEqual(expect.arrayContaining(['employee']));
+				// 1.25 hours at 12.50
+				expect(report[0]).toEqual(expect.objectContaining({ spent: 15.63, currency: 'USD' }));
+			});
+
+			it("falls back to the organization's currency under MikroORM too", async () => {
+				const employee = { id: TARGET_EMPLOYEE_ID, billRateValue: '1501', billRateCurrency: null };
+				const find = jest.fn().mockResolvedValue([log(employee, 'f1a2b3c4-0000-4000-8000-00000000000b', 1800)]);
+				const findOne = jest.fn().mockResolvedValue({ currency: 'JPY' });
+				const self = Object.create(TimeLogService.prototype, {
+					ormType: { value: MultiORMEnum.MikroORM },
+					mikroOrmRepository: { value: { find, getEntityManager: () => ({ findOne }) } },
+					// The pay rates are read through TypeORM under both ORMs; none is set here
+					typeOrmRepository: {
+						value: {
+							manager: {
+								find: jest.fn().mockResolvedValue([]),
+								createQueryBuilder: () => slotFiguresQueryBuilder(() => [])
+							}
+						}
+					},
+					buildMikroOrmTimeLogWhere: { value: jest.fn().mockResolvedValue({}) },
+					serialize: { value: (entity: unknown) => entity }
+				});
+
+				const report = (await TimeLogService.prototype.getWeeklyReport.call(self, request)) as WeeklyEntry[];
+
+				expect(findOne).toHaveBeenCalledWith(Organization, { id: ORGANIZATION_ID, tenantId: TENANT_ID });
+				// Half an hour at 1,501 yen is 750.5, and yen has no minor unit
+				expect(report[0]).toEqual(expect.objectContaining({ spent: 751, currency: 'JPY' }));
+			});
+		});
+
+		/**
+		 * The owed-amount report and its chart price an employee's day as the weekly report prices their week:
+		 * once, in exact decimals, to the decimals of the rate's currency. Both used to round a binary floating
+		 * point product themselves, to one decimal (1h 20m at 47.50 was 63.3), and two decimals still left half a
+		 * cent on the wrong side (half an hour at 20.15 was 10.07) and gave a yen rate sen nobody can pay.
+		 */
+		describe('owed amounts', () => {
+			const OTHER_EMPLOYEE_ID = '9c8b7a69-5847-4362-9150-4f3e2d1c0b9a';
+			const DAY = '2026-01-06';
+
+			const log = (employee: Record<string, unknown>, id: string, duration: number) => ({
+				id,
+				employeeId: employee.id,
+				startedAt: `${DAY}T09:00:00.000Z`,
+				stoppedAt: `${DAY}T10:00:00.000Z`,
+				duration,
+				employee
+			});
+
+			/** The day's lines in the report, and the same day's figure in the chart. */
+			const owedDay = async (target: TimeLogService = service) => {
+				const report = await target.getOwedAmountReport(request);
+				const chart = await target.getOwedAmountReportCharts(request);
+				return {
+					lines: report[0].employees,
+					value: chart.find(({ date }) => date === DAY)?.value
+				};
+			};
+
+			/** Hands the TypeORM repository an entity manager, for the organization currency lookup. */
+			const organizationLookup = (organization: { currency?: string | null } | null) => {
+				const findOne = jest.fn().mockResolvedValue(organization);
+				Object.assign(service.typeOrmTimeLogRepository, {
+					manager: { findOne, createQueryBuilder: () => slotFiguresQueryBuilder(() => builder.rows) }
+				});
+				return findOne;
+			};
+
+			beforeEach(() => {
+				actAs({ canChangeSelectedEmployee: true });
+			});
+
+			it.each<[string, number, number | string, string, number]>([
+				['keeps the cents of 1h 20m at 47.50', 4800, 47.5, 'USD', 63.33],
+				['rounds the half cent of 30 minutes at 20.15 up, as a person does by hand', 1800, 20.15, 'USD', 10.08],
+				['reads a rate a driver hands back as text', 1800, '20.15', 'USD', 10.08],
+				['gives a currency without a minor unit whole amounts', 1800, 1501, 'JPY', 751],
+				['gives a currency of thousandths its third decimal', 1000, 7.25, 'KWD', 2.014]
+			])(
+				'%s, in the report and in the chart',
+				async (_name, duration, billRateValue, billRateCurrency, expected) => {
+					const employee = { id: TARGET_EMPLOYEE_ID, billRateValue, billRateCurrency };
+					builder.rows = [log(employee, 'a1a2b3c4-0000-4000-8000-000000000001', duration)];
+
+					const { lines, value } = await owedDay();
+
+					expect(lines).toEqual([expect.objectContaining({ amount: expected, duration })]);
+					expect(value).toBe(expected);
+				}
+			);
+
+			it("prices the day's total seconds once, not log by log", async () => {
+				const employee = { id: TARGET_EMPLOYEE_ID, billRateValue: 1501, billRateCurrency: 'JPY' };
+				builder.rows = [
+					log(employee, 'a1a2b3c4-0000-4000-8000-000000000002', 900),
+					log(employee, 'a1a2b3c4-0000-4000-8000-000000000003', 900)
+				];
+
+				const { lines, value } = await owedDay();
+
+				// Each quarter hour alone is 375.25, which is 375, twice: 750
+				expect(lines[0].amount).toBe(751);
+				expect(value).toBe(751);
+			});
+
+			it('selects the currency with the rate for the chart, as the report does', async () => {
+				const setFindOptions = jest.spyOn(builder, 'setFindOptions');
+
+				await service.getOwedAmountReportCharts(request);
+
+				const [{ select }] = setFindOptions.mock.calls[0] as unknown as [{ select: Record<string, any> }];
+				expect(select.employee).toEqual(
+					expect.objectContaining({ billRateValue: true, billRateCurrency: true })
+				);
+			});
+
+			it("prices a rate that states no currency in the organization's, as the weekly report does", async () => {
+				const findOrganization = organizationLookup({ currency: 'JPY' });
+				const employee = { id: TARGET_EMPLOYEE_ID, billRateValue: 1501, billRateCurrency: null };
+				builder.rows = [log(employee, 'a1a2b3c4-0000-4000-8000-000000000004', 1800)];
+
+				const { lines, value } = await owedDay();
+
+				expect(lines[0].amount).toBe(751);
+				expect(value).toBe(751);
+				// Once per read, scoped to the caller's tenant
+				expect(findOrganization).toHaveBeenCalledTimes(2);
+				expect(findOrganization).toHaveBeenCalledWith(
+					Organization,
+					expect.objectContaining({ where: { id: ORGANIZATION_ID, tenantId: TENANT_ID } })
+				);
+			});
+
+			it('does not read the organization when every rate states its currency', async () => {
+				const findOrganization = organizationLookup({ currency: 'JPY' });
+				const employee = { id: TARGET_EMPLOYEE_ID, billRateValue: 20.15, billRateCurrency: 'EUR' };
+				builder.rows = [log(employee, 'a1a2b3c4-0000-4000-8000-000000000005', 1800)];
+
+				const { lines } = await owedDay();
+
+				expect(lines[0].amount).toBe(10.08);
+				expect(findOrganization).not.toHaveBeenCalled();
+			});
+
+			it('keeps owing nothing for an employee without a rate, as a number the grid and the schema accept', async () => {
+				const findOrganization = organizationLookup({ currency: 'JPY' });
+				const employee = { id: TARGET_EMPLOYEE_ID, billRateValue: null, billRateCurrency: null };
+				builder.rows = [log(employee, 'a1a2b3c4-0000-4000-8000-000000000006', 3600)];
+
+				const { lines, value } = await owedDay();
+
+				// `amount: Decimal!` in the schema, so a null here would fail the whole GraphQL answer
+				expect(lines).toEqual([expect.objectContaining({ amount: 0, duration: 3600 })]);
+				expect(value).toBe(0);
+				expect(findOrganization).not.toHaveBeenCalled();
+			});
+
+			it("adds the day's amounts exactly for the chart, with no binary noise in the total", async () => {
+				const first = { id: TARGET_EMPLOYEE_ID, billRateValue: 1.1, billRateCurrency: 'USD' };
+				const second = { id: OTHER_EMPLOYEE_ID, billRateValue: 2.2, billRateCurrency: 'USD' };
+				builder.rows = [
+					log(first, 'a1a2b3c4-0000-4000-8000-000000000007', 3600),
+					log(second, 'a1a2b3c4-0000-4000-8000-000000000008', 3600)
+				];
+
+				const { lines, value } = await owedDay();
+
+				expect(lines.map(({ amount }) => amount)).toEqual([1.1, 2.2]);
+				// 1.1 + 2.2 is 3.3000000000000003 in a double
+				expect(value).toBe(3.3);
+			});
+
+			it('prices the same under MikroORM, where a numeric column may arrive as a string', async () => {
+				const employee = { id: TARGET_EMPLOYEE_ID, billRateValue: '20.15', billRateCurrency: null };
+				const find = jest.fn().mockResolvedValue([log(employee, 'a1a2b3c4-0000-4000-8000-000000000009', 1800)]);
+				const findOne = jest.fn().mockResolvedValue({ currency: 'EUR' });
+				// The MikroORM branch only needs its where-builder, the repository and the serializer; own
+				// properties shadow the prototype's `ormType` getter.
+				const self = Object.create(TimeLogService.prototype, {
+					ormType: { value: MultiORMEnum.MikroORM },
+					mikroOrmRepository: { value: { find, getEntityManager: () => ({ findOne }) } },
+					// The pay rates are read through TypeORM under both ORMs; none is set here
+					typeOrmRepository: {
+						value: {
+							manager: {
+								find: jest.fn().mockResolvedValue([]),
+								createQueryBuilder: () => slotFiguresQueryBuilder(() => [])
+							}
+						}
+					},
+					buildMikroOrmTimeLogWhere: { value: jest.fn().mockResolvedValue({}) },
+					serialize: { value: (entity: unknown) => entity }
+				});
+
+				const { lines, value } = await owedDay(self);
+
+				// The whole employee is populated, currency included
+				expect(find.mock.calls[0][1].populate).toEqual(expect.arrayContaining(['employee']));
+				expect(lines[0].amount).toBe(10.08);
+				expect(value).toBe(10.08);
+			});
+		});
+
+		/**
+		 * A cost budget is an amount in the project's currency, so a client needs that currency to print the
+		 * report, and the colour to draw the project.
+		 */
+		describe('project budget report', () => {
+			it("selects each project's currency and colour, and answers them with the project", async () => {
+				actAs({ canChangeSelectedEmployee: true });
+				const projectBuilder = new RecordingQueryBuilder('organization_project');
+				projectBuilder.rows = [
+					{
+						id: '3f2e1d0c-9b8a-4765-8432-10fedcba9876',
+						name: 'Site',
+						budget: 100,
+						budgetType: 'cost',
+						currency: 'EUR',
+						color: '#3366ff',
+						timeLogs: [{ duration: 3600, employee: { billRateValue: 10 } }]
+					}
+				];
+				Object.assign(service.typeOrmOrganizationProjectRepository, {
+					createQueryBuilder: () => projectBuilder
+				});
+				const setFindOptions = jest.spyOn(projectBuilder, 'setFindOptions');
+
+				const report = await service.getProjectBudgetLimit(request);
+
+				const [{ select }] = setFindOptions.mock.calls[0] as unknown as [{ select: Record<string, any> }];
+				expect(select).toEqual(expect.objectContaining({ currency: true, color: true }));
+				expect(report).toEqual([
+					expect.objectContaining({
+						spent: 10,
+						project: expect.objectContaining({ currency: 'EUR', color: '#3366ff' })
+					})
+				]);
+				// The logs it was priced from stay out of the answer
+				expect(report[0].project).not.toHaveProperty('timeLogs');
+			});
+		});
 	});
 
 	/**
@@ -382,7 +914,12 @@ describe('TimeLogService', () => {
 						return { canManageEmployee: jest.fn().mockResolvedValue(true) };
 					}
 					if (token === TypeOrmTimeLogRepository) {
-						return { metadata: { tableName: 'time_log' }, createQueryBuilder: () => builder };
+						return {
+							metadata: { tableName: 'time_log' },
+							createQueryBuilder: () => builder,
+							// The employee's running timers (`findRunningTimersStartedBefore`): none unless a test says so
+							find: jest.fn().mockResolvedValue([])
+						};
 					}
 					return {};
 				})
@@ -498,6 +1035,404 @@ describe('TimeLogService', () => {
 
 			expect(commandsOfType(IGetConflictTimeLogCommand)[0].input).toMatchObject({
 				organizationId: EMPLOYEE_ORGANIZATION_ID
+			});
+		});
+
+		/**
+		 * #11823 — the overlap cleanup never cuts a running log, so manual time over a timer that is still running is
+		 * refused with a 409 before anything is trimmed or written. A stopped log in the range is cleared as before.
+		 */
+		describe('manual time over a running timer (#11823)', () => {
+			/** The employee's Ever Teams timer, running since 09:30 with three heartbeats so far. */
+			const runningLog = {
+				id: 'running',
+				employeeId: TARGET_EMPLOYEE_ID,
+				organizationId: EMPLOYEE_ORGANIZATION_ID,
+				source: TimeLogSourceEnum.TEAMS,
+				isRunning: true,
+				startedAt: new Date('2026-01-05T09:30:00.000Z'),
+				stoppedAt: new Date('2026-01-05T10:00:00.000Z'),
+				timeSlots: [{ id: 'running@09:30' }, { id: 'running@09:40' }, { id: 'running@09:50' }]
+			};
+			/** A log stopped at 09:10. */
+			const stoppedLog = {
+				id: 'stopped',
+				employeeId: TARGET_EMPLOYEE_ID,
+				organizationId: EMPLOYEE_ORGANIZATION_ID,
+				isRunning: false,
+				startedAt: new Date('2026-01-05T08:50:00.000Z'),
+				stoppedAt: new Date('2026-01-05T09:10:00.000Z'),
+				timeSlots: [{ id: 'stopped@08:50' }, { id: 'stopped@09:00' }]
+			};
+
+			let conflicts: unknown[];
+
+			beforeEach(() => {
+				execute.mockImplementation(async (command: unknown) =>
+					command instanceof IGetConflictTimeLogCommand ? conflicts : undefined
+				);
+				jest.spyOn(manualService, 'findOneByIdString').mockResolvedValue({
+					id: 'log-1',
+					employeeId: TARGET_EMPLOYEE_ID,
+					organizationId: EMPLOYEE_ORGANIZATION_ID
+				} as any);
+			});
+
+			it.each([
+				['adding', () => manualService.addManualTime({ ...request })],
+				['editing', () => manualService.updateManualTime('log-1', { ...request })]
+			])(
+				'refuses %s time over a running log with three slots with a 409, trimming and writing nothing',
+				async (_action, write) => {
+					conflicts = [stoppedLog, runningLog];
+
+					const refusal = await write().catch((thrown) => thrown);
+
+					expect(refusal).toBeInstanceOf(ConflictException);
+					expect((refusal as ConflictException).getResponse()).toMatchObject({ code: RUNNING_TIMER_OVERLAP });
+					expect(commandsOfType(DeleteTimeSpanCommand)).toEqual([]);
+					expect(commandsOfType(TimeLogCreateCommand)).toEqual([]);
+					expect(commandsOfType(TimeLogUpdateCommand)).toEqual([]);
+				}
+			);
+
+			it.each([
+				['adding', () => manualService.addManualTime({ ...request })],
+				['editing', () => manualService.updateManualTime('log-1', { ...request })]
+			])(
+				'names the running log in the 409 when %s time: its id, its start and its source',
+				async (_action, write) => {
+					conflicts = [stoppedLog, runningLog];
+
+					const refusal = (await write().catch((thrown) => thrown)) as ConflictException;
+
+					expect(refusal.getResponse()).toEqual({
+						message:
+							'A timer is running over this time range. Stop it first, or choose a range outside it.',
+						code: RUNNING_TIMER_OVERLAP,
+						runningTimeLog: {
+							id: 'running',
+							startedAt: '2026-01-05T09:30:00.000Z',
+							source: TimeLogSourceEnum.TEAMS
+						}
+					});
+				}
+			);
+
+			it('names the timer that started first when several run over the range', async () => {
+				const since0945 = {
+					...runningLog,
+					id: 'running-since-09:45',
+					startedAt: new Date('2026-01-05T09:45:00.000Z')
+				};
+				conflicts = [since0945, runningLog];
+
+				const refusal = (await manualService
+					.addManualTime({ ...request })
+					.catch((thrown) => thrown)) as ConflictException;
+
+				expect(refusal.getResponse()).toMatchObject({ runningTimeLog: { id: 'running' } });
+			});
+
+			it('still answers a 409 over a running log stored without a start, naming it without one', async () => {
+				conflicts = [{ ...runningLog, startedAt: null }];
+
+				const refusal = await manualService.addManualTime({ ...request }).catch((thrown) => thrown);
+
+				expect(refusal).toBeInstanceOf(ConflictException);
+				expect(refusal.getResponse()).toMatchObject({ runningTimeLog: { id: 'running', startedAt: null } });
+			});
+
+			it('keeps the start in the body the client gets, which every error body is copied into on its way out', async () => {
+				conflicts = [runningLog];
+
+				const refusal = (await manualService
+					.addManualTime({ ...request })
+					.catch((thrown) => thrown)) as ConflictException;
+				const sent = toSafeHttpException(refusal);
+
+				expect(sent.getStatus()).toBe(409);
+				expect(sent.getResponse()).toMatchObject({ runningTimeLog: { startedAt: '2026-01-05T09:30:00.000Z' } });
+			});
+
+			it('CONTROL: still clears a stopped log in the range, with one command for it, and records the time', async () => {
+				conflicts = [stoppedLog];
+
+				await manualService.addManualTime({ ...request });
+
+				expect(commandsOfType(DeleteTimeSpanCommand).map((command) => command.timeLog.id)).toEqual(['stopped']);
+				expect(commandsOfType(TimeLogCreateCommand)).toHaveLength(1);
+			});
+		});
+
+		describe('breaks added or edited by hand (#11920)', () => {
+			/** A stopped work entry of the employee, from 08:50 to 09:10. */
+			const workLog = {
+				id: 'work',
+				employeeId: TARGET_EMPLOYEE_ID,
+				organizationId: EMPLOYEE_ORGANIZATION_ID,
+				logType: TimeLogType.MANUAL,
+				isRunning: false,
+				startedAt: new Date('2026-01-05T08:50:00.000Z'),
+				stoppedAt: new Date('2026-01-05T09:10:00.000Z'),
+				timeSlots: [{ id: 'work@08:50' }, { id: 'work@09:00' }]
+			};
+			const breakRequest = { ...request, logType: TimeLogType.BREAK, isBillable: true } as IManualTimeInput;
+
+			let conflicts: unknown[];
+			let organization: Record<string, unknown>;
+			let storedLog: Record<string, unknown>;
+
+			beforeEach(() => {
+				conflicts = [];
+				organization = {
+					id: EMPLOYEE_ORGANIZATION_ID,
+					futureDateAllowed: true,
+					allowManualTime: true,
+					allowBreaks: true
+				};
+				storedLog = {
+					id: 'log-1',
+					employeeId: TARGET_EMPLOYEE_ID,
+					organizationId: EMPLOYEE_ORGANIZATION_ID,
+					logType: TimeLogType.BREAK
+				};
+				execute.mockImplementation(async (command: unknown) =>
+					command instanceof IGetConflictTimeLogCommand ? conflicts : undefined
+				);
+				jest.spyOn(manualService as any, 'findEmployeeInTenant').mockImplementation(async () => ({
+					id: TARGET_EMPLOYEE_ID,
+					organizationId: EMPLOYEE_ORGANIZATION_ID,
+					organization
+				}));
+				jest.spyOn(manualService, 'findOneByIdString').mockImplementation(async () => storedLog as any);
+			});
+
+			it('refuses a break where the organization does not allow breaks, and writes nothing', async () => {
+				organization.allowBreaks = false;
+
+				const refusal = await manualService.addManualTime({ ...breakRequest }).catch((thrown) => thrown);
+
+				expect(refusal).toBeInstanceOf(ForbiddenException);
+				expect((refusal as ForbiddenException).getResponse()).toMatchObject({ code: BREAKS_NOT_ALLOWED });
+				expect(commandsOfType(TimeLogCreateCommand)).toEqual([]);
+			});
+
+			it('refuses a break over a work entry with the overlap code, and cuts nothing', async () => {
+				conflicts = [workLog];
+
+				const refusal = await manualService.addManualTime({ ...breakRequest }).catch((thrown) => thrown);
+
+				expect(refusal).toBeInstanceOf(ConflictException);
+				expect((refusal as ConflictException).getResponse()).toMatchObject({ code: BREAK_OVERLAP });
+				expect(commandsOfType(DeleteTimeSpanCommand)).toEqual([]);
+				expect(commandsOfType(TimeLogCreateCommand)).toEqual([]);
+			});
+
+			it('adds a break over nothing, without the project the organization requires of work, never billable', async () => {
+				organization.requireProject = true;
+
+				await manualService.addManualTime({ ...breakRequest });
+
+				const [create] = commandsOfType(TimeLogCreateCommand);
+				expect(create.input).toMatchObject({ logType: TimeLogType.BREAK, isBillable: false });
+			});
+
+			it('refuses an edit that turns work into a break, or a break into work', async () => {
+				storedLog.logType = TimeLogType.MANUAL;
+				const intoBreak = await manualService
+					.updateManualTime('log-1', { ...breakRequest })
+					.catch((thrown) => thrown);
+				storedLog.logType = TimeLogType.BREAK;
+				const intoWork = await manualService
+					.updateManualTime('log-1', { ...request, logType: TimeLogType.MANUAL })
+					.catch((thrown) => thrown);
+
+				expect((intoBreak as ConflictException).getResponse()).toMatchObject({ code: BREAK_TYPE_LOCKED });
+				expect((intoWork as ConflictException).getResponse()).toMatchObject({ code: BREAK_TYPE_LOCKED });
+				expect(commandsOfType(TimeLogUpdateCommand)).toEqual([]);
+			});
+
+			it('refuses an edit that moves a break over a work entry, and keeps an edited break unbillable', async () => {
+				conflicts = [workLog];
+				const refusal = await manualService
+					.updateManualTime('log-1', { ...breakRequest })
+					.catch((thrown) => thrown);
+				expect((refusal as ConflictException).getResponse()).toMatchObject({ code: BREAK_OVERLAP });
+
+				conflicts = [];
+				await manualService.updateManualTime('log-1', { ...breakRequest });
+				const [update] = commandsOfType(TimeLogUpdateCommand);
+				expect(update.input).toMatchObject({ isBillable: false });
+			});
+
+			it('refuses work added over a recorded break, so the break is never cut or contradicted', async () => {
+				const recordedBreak = { ...workLog, id: 'break-1', logType: TimeLogType.BREAK, timeSlots: [] };
+				conflicts = [recordedBreak];
+
+				const refusal = await manualService.addManualTime({ ...request }).catch((thrown) => thrown);
+
+				expect(refusal).toBeInstanceOf(ConflictException);
+				expect((refusal as ConflictException).getResponse()).toMatchObject({ code: BREAK_OVERLAP });
+				expect(commandsOfType(DeleteTimeSpanCommand)).toEqual([]);
+				expect(commandsOfType(TimeLogCreateCommand)).toEqual([]);
+			});
+
+			it('refuses an edit that moves work over a recorded break', async () => {
+				storedLog.logType = TimeLogType.MANUAL;
+				conflicts = [{ ...workLog, id: 'break-1', logType: TimeLogType.BREAK, timeSlots: [] }];
+
+				const refusal = await manualService
+					.updateManualTime('log-1', { ...request, logType: TimeLogType.MANUAL })
+					.catch((thrown) => thrown);
+
+				expect((refusal as ConflictException).getResponse()).toMatchObject({ code: BREAK_OVERLAP });
+				expect(commandsOfType(TimeLogUpdateCommand)).toEqual([]);
+			});
+		});
+
+		/**
+		 * #11886 — the overlap lookup matches the stored range, which ends at a running log's last heartbeat (its start,
+		 * for a web timer), and on TypeORM needs time slots: it missed a running web timer, an Ever Teams run before its
+		 * first heartbeat and one whose last heartbeat is before the range. The employee's timers still running that
+		 * started before the range ends are refused too, a tracker's included, except for a tracker's own upload.
+		 */
+		describe('manual time over a running timer the overlap lookup misses (#11886)', () => {
+			const EIGHT = new Date('2026-01-05T08:00:00.000Z');
+
+			/** The employee's timer, running since 08:00, from `source`, with its last heartbeat at `lastHeartbeat`. */
+			const runningSince8 = (source: TimeLogSourceEnum, lastHeartbeat: Date = EIGHT) => ({
+				id: `running-${source}`,
+				employeeId: TARGET_EMPLOYEE_ID,
+				organizationId: EMPLOYEE_ORGANIZATION_ID,
+				source,
+				isRunning: true,
+				startedAt: EIGHT,
+				stoppedAt: lastHeartbeat
+			});
+
+			let find: jest.Mock;
+
+			beforeEach(() => {
+				find = (manualService.typeOrmTimeLogRepository as unknown as { find: jest.Mock }).find;
+				jest.spyOn(manualService, 'findOneByIdString').mockResolvedValue({
+					id: 'log-1',
+					employeeId: TARGET_EMPLOYEE_ID,
+					organizationId: EMPLOYEE_ORGANIZATION_ID
+				} as any);
+			});
+
+			describe.each([
+				['adding', () => manualService.addManualTime({ ...request })],
+				['editing', () => manualService.updateManualTime('log-1', { ...request })]
+			])('%s time from 09:00 to 10:00', (_action, write) => {
+				it.each([
+					['a web timer, which posts no time slots', runningSince8(TimeLogSourceEnum.WEB_TIMER)],
+					['an Ever Teams run before its first heartbeat', runningSince8(TimeLogSourceEnum.TEAMS)],
+					[
+						'an Ever Teams run whose last heartbeat was at 08:30',
+						runningSince8(TimeLogSourceEnum.TEAMS, new Date('2026-01-05T08:30:00.000Z'))
+					],
+					[
+						'a desktop run whose last time slot ended at 08:30',
+						runningSince8(TimeLogSourceEnum.DESKTOP, new Date('2026-01-05T08:30:00.000Z'))
+					]
+				])('is refused with a 409 over %s, trimming and writing nothing', async (_label, running) => {
+					find.mockResolvedValue([running]);
+
+					const refusal = await write().catch((thrown) => thrown);
+
+					expect(refusal).toBeInstanceOf(ConflictException);
+					expect((refusal as ConflictException).getResponse()).toMatchObject({ code: RUNNING_TIMER_OVERLAP });
+					expect(commandsOfType(DeleteTimeSpanCommand)).toEqual([]);
+					expect(commandsOfType(TimeLogCreateCommand)).toEqual([]);
+					expect(commandsOfType(TimeLogUpdateCommand)).toEqual([]);
+				});
+			});
+
+			it.each([
+				['web timer', TimeLogSourceEnum.WEB_TIMER],
+				['Ever Teams', TimeLogSourceEnum.TEAMS],
+				['desktop', TimeLogSourceEnum.DESKTOP]
+			])(
+				'names the %s run the lookup misses in the 409: its id, its start and its source',
+				async (_label, source) => {
+					find.mockResolvedValue([runningSince8(source)]);
+
+					const refusal = (await manualService
+						.addManualTime({ ...request })
+						.catch((thrown) => thrown)) as ConflictException;
+
+					expect(refusal.getResponse()).toMatchObject({
+						code: RUNNING_TIMER_OVERLAP,
+						runningTimeLog: { id: `running-${source}`, startedAt: EIGHT.toISOString(), source }
+					});
+				}
+			);
+
+			it.each([
+				['adding', () => manualService.addManualTime({ ...request })],
+				['editing', () => manualService.updateManualTime('log-1', { ...request })]
+			])(
+				'names the timer that started first when %s time over two, of which only the later reaches the range',
+				async (_action, write) => {
+					// A desktop run since 09:30 whose time slots the overlap lookup finds, and an Ever Teams run since 08:00
+					// last heard at 08:30, which only the lookup of the running timers finds
+					const since0930 = {
+						...runningSince8(TimeLogSourceEnum.DESKTOP, new Date('2026-01-05T09:50:00.000Z')),
+						id: 'running-since-09:30',
+						startedAt: new Date('2026-01-05T09:30:00.000Z'),
+						timeSlots: [{ id: 'since-09:30@09:30' }, { id: 'since-09:30@09:40' }]
+					};
+					const since0800 = runningSince8(TimeLogSourceEnum.TEAMS, new Date('2026-01-05T08:30:00.000Z'));
+					execute.mockImplementation(async (command: unknown) =>
+						command instanceof IGetConflictTimeLogCommand ? [since0930] : undefined
+					);
+					find.mockResolvedValue([since0930, since0800]);
+
+					const refusal = (await write().catch((thrown) => thrown)) as ConflictException;
+
+					expect(refusal.getResponse()).toMatchObject({
+						code: RUNNING_TIMER_OVERLAP,
+						runningTimeLog: { id: since0800.id, startedAt: EIGHT.toISOString() }
+					});
+				}
+			);
+
+			it("CONTROL: lets a tracker's upload through over a tracker's run, left open on the server while it was offline", async () => {
+				find.mockResolvedValue([
+					runningSince8(TimeLogSourceEnum.DESKTOP, new Date('2026-01-05T08:30:00.000Z'))
+				]);
+
+				await manualService.addManualTime({ ...request, uploadedByTracker: true });
+
+				expect(commandsOfType(TimeLogCreateCommand)).toHaveLength(1);
+			});
+
+			it('asks for the running logs of the employee, in their organization and tenant, started before the range ends', async () => {
+				await manualService.addManualTime({ ...request });
+
+				expect(find).toHaveBeenCalledWith({
+					where: {
+						employeeId: TARGET_EMPLOYEE_ID,
+						organizationId: EMPLOYEE_ORGANIZATION_ID,
+						tenantId: TENANT_ID,
+						isRunning: true,
+						startedAt: LessThan(request.stoppedAt)
+					}
+				});
+			});
+
+			it('leaves the edited log out of them', async () => {
+				await manualService.updateManualTime('log-1', { ...request });
+
+				expect(find).toHaveBeenCalledWith({
+					where: expect.objectContaining({
+						isRunning: true,
+						startedAt: LessThan(request.stoppedAt),
+						id: Not('log-1')
+					})
+				});
 			});
 		});
 
@@ -731,17 +1666,15 @@ describe('TimeLogService', () => {
 				const timeSlotRepository = {
 					createQueryBuilder: () => {
 						const params: Record<string, any> = {};
+						const addParameters = (condition: unknown, values?: Record<string, unknown>) => {
+							addQueryParameters(params, condition, values);
+							return builder;
+						};
 						const builder = {
 							alias: 'time_slot',
 							leftJoinAndSelect: () => builder,
-							where: (_sql: string, values: Record<string, unknown>) => (
-								Object.assign(params, values),
-								builder
-							),
-							andWhere: (_sql: string, values: Record<string, unknown>) => (
-								Object.assign(params, values),
-								builder
-							),
+							where: addParameters,
+							andWhere: addParameters,
 							getParameters: () => params,
 							// The join-row operations of `relation(TimeSlot, 'timeLogs').of(slot)`.
 							relation: () => ({
@@ -754,19 +1687,22 @@ describe('TimeLogService', () => {
 									}
 								})
 							}),
-							getMany: async () =>
-								slots.filter(
+							getMany: async () => {
+								const ranges = slotStartRanges(params);
+								return slots.filter(
 									(slot) =>
 										!slot.deletedAt &&
 										slot.organizationId === params.organizationId &&
 										slot.tenantId === params.tenantId &&
 										slot.employeeId === params.employeeId &&
-										(!params.startTimes ||
-											(params.startTimes as Date[]).some(
-												(time) => time.getTime() === slot.startedAt.getTime()
+										(!ranges ||
+											ranges.some(
+												({ from, to }) =>
+													slot.startedAt.getTime() >= from && slot.startedAt.getTime() < to
 											)) &&
 										(!params.timeSlotsIds || (params.timeSlotsIds as string[]).includes(slot.id))
-								)
+								);
+							}
 						};
 						return builder;
 					},
@@ -1092,6 +2028,53 @@ describe('TimeLogService', () => {
 		it('MikroORM: isEdited false and true still filter on editedAt', async () => {
 			expect(await buildMikroOrmWhere({ ...request, isEdited: false })).toHaveProperty('editedAt', null);
 			expect(await buildMikroOrmWhere({ ...request, isEdited: true })).toHaveProperty('editedAt', { $ne: null });
+		});
+	});
+
+	/**
+	 * Every log has a billable flag and no report read it: the amount owed counted non-billable time too. A report
+	 * that asks for billable logs only gets them; one that does not ask keeps every log, as all clients expect.
+	 */
+	describe('billableOnly filter', () => {
+		const request: IGetTimeLogReportInput = {
+			organizationId: ORGANIZATION_ID,
+			employeeIds: [TARGET_EMPLOYEE_ID],
+			startDate: '2026-01-05T00:00:00.000Z',
+			endDate: '2026-01-12T00:00:00.000Z',
+			timeZone: 'UTC'
+		};
+		const billableFilters = (conditions: string[]) =>
+			conditions.filter((condition) => condition.includes('isBillable'));
+		const buildMikroOrmWhere = (input: IGetTimeLogReportInput) =>
+			(service as unknown as { buildMikroOrmTimeLogWhere(i: IGetTimeLogReportInput): Promise<any> })
+				.buildMikroOrmTimeLogWhere(input);
+
+		beforeEach(() => {
+			mockRequestContext({
+				tenantId: TENANT_ID,
+				user: { id: USER_ID, employeeId: CURRENT_EMPLOYEE_ID },
+				canChangeSelectedEmployee: true
+			});
+		});
+
+		it('TypeORM: billableOnly keeps billable logs only', async () => {
+			await service.getOwedAmountReport({ ...request, billableOnly: true });
+
+			const executed = executedFilters(builder);
+			expect(billableFilters(executed.conditions)).toEqual(['"time_log"."isBillable" = :isBillable']);
+			expect(executed.parameters.isBillable).toBe(true);
+		});
+
+		it.each([undefined, false])('TypeORM: billableOnly %p applies no billable filter', async (value) => {
+			await service.getOwedAmountReport({ ...request, billableOnly: value });
+
+			expect(billableFilters(executedFilters(builder).conditions)).toEqual([]);
+		});
+
+		it('MikroORM: billableOnly keeps billable logs only, and its absence keeps every log', async () => {
+			expect(await buildMikroOrmWhere({ ...request, billableOnly: true })).toHaveProperty('isBillable', true);
+			expect(await buildMikroOrmWhere({ ...request, billableOnly: false })).not.toHaveProperty('isBillable');
+			expect(await buildMikroOrmWhere(request)).not.toHaveProperty('isBillable');
 		});
 	});
 });

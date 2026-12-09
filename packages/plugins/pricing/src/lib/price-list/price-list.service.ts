@@ -7,6 +7,7 @@ import { IPriceContext, IResolvedPrice, PriceListStatus } from '../pricing.types
 import { ProductPriceService } from '../product-price/product-price.service';
 import { confiningOrganizationId } from '../organization-boundary';
 import { assertOrganizationUnchanged, inCallerOrganization, statedOrganizations } from '../organization-scope';
+import { PricingAuthoringGate } from '../pricing-authoring-gate';
 import { PriceList } from './price-list.entity';
 import { TypeOrmPriceListRepository } from './repository/type-orm-price-list.repository';
 import { MikroOrmPriceListRepository } from './repository/mikro-orm-price-list.repository';
@@ -30,10 +31,15 @@ import { MikroOrmPriceListRepository } from './repository/mikro-orm-price-list.r
  */
 @Injectable()
 export class PriceListService extends TenantAwareCrudService<PriceList> {
+	/**
+	 * @param authoringGate Reads the currency code on a write. Always injected by the module; optional in the
+	 * signature only so suites that build the service by hand keep compiling, and then nothing is checked.
+	 */
 	constructor(
 		readonly typeOrmPriceListRepository: TypeOrmPriceListRepository,
 		readonly mikroOrmPriceListRepository: MikroOrmPriceListRepository,
-		private readonly productPriceService: ProductPriceService
+		private readonly productPriceService: ProductPriceService,
+		private readonly authoringGate?: PricingAuthoringGate
 	) {
 		super(typeOrmPriceListRepository, mikroOrmPriceListRepository);
 	}
@@ -71,7 +77,10 @@ export class PriceListService extends TenantAwareCrudService<PriceList> {
 	 * organization, or carries an empty window.
 	 */
 	public async createOne(entity: DeepPartial<PriceList>): Promise<PriceList> {
-		return await super.create(this.prepare(entity));
+		const prepared = this.prepare(entity);
+		await this.assertCurrencyAllowed(entity, prepared.organizationId as ID);
+
+		return await super.create(prepared);
 	}
 
 	/**
@@ -107,6 +116,7 @@ export class PriceListService extends TenantAwareCrudService<PriceList> {
 		// A list stays in the organization it was created in. `prepare` stamps the caller's organization,
 		// which on an update would move a list of another organization of the tenant into the caller's.
 		assertOrganizationUnchanged(entity, existing.organizationId, this.scope.organizationId, 'A price list');
+		await this.assertCurrencyAllowed(entity, existing.organizationId ?? this.scope.organizationId);
 
 		// Publishing through an update is the same decision as `activate`, and is refused for the same
 		// reason when the window it would publish has already closed.
@@ -196,6 +206,23 @@ export class PriceListService extends TenantAwareCrudService<PriceList> {
 		await this.findOneByIdString(id);
 
 		return options.force === true ? await this.delete(id) : await this.softDelete(id);
+	}
+
+	/**
+	 * @param written The list as the caller stated it.
+	 * @param organizationId The organization that owns the list, whose currency and code are read.
+	 * @throws BadRequestException naming `FEATURE_MULTI_CURRENCY` when the list states another currency than the
+	 * organization's and that code is off.
+	 */
+	private async assertCurrencyAllowed(written: DeepPartial<PriceList>, organizationId: ID): Promise<void> {
+		if (!this.authoringGate) {
+			return;
+		}
+		await this.authoringGate.assertCurrencyAllowed(
+			written,
+			organizationId,
+			this.typeOrmPriceListRepository.manager
+		);
 	}
 
 	/**

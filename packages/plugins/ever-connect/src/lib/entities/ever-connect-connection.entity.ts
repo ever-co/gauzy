@@ -41,6 +41,13 @@ export class EverConnectConnection {
 	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true })
 	publicUrl?: string | null;
 
+	/**
+	 * Until when Ever Platform's check of `publicUrl` is pending: `/.well-known/ever-connect` answers
+	 * only until then (added by the core `EverConnectIdentity` migration).
+	 */
+	@MultiORMColumn({ type: 'bigint', nullable: true })
+	publicUrlCheckUntil?: number | null;
+
 	/** `connected`, `pending_approval`, `revoked` or `disconnected`. */
 	@MultiORMColumn({ type: 'varchar', length: 24 })
 	status: string;
@@ -66,6 +73,13 @@ export class EverConnectConnection {
 
 	@MultiORMColumn({ type: 'varchar', length: 64, nullable: true })
 	feedCursor?: string | null;
+
+	/**
+	 * A membership resync that failed is owed again from this time (epoch milliseconds), by whichever process holds the
+	 * lease then; empty when none is owed (added by the core `EverConnectMembershipResyncDue` migration).
+	 */
+	@MultiORMColumn({ type: 'bigint', nullable: true })
+	membershipResyncDueAt?: number | null;
 
 	/** SHA-256 of the `EVER_CONNECT_CODE` value already used (it is never used twice). */
 	@MultiORMColumn({ type: 'varchar', length: 64, nullable: true })

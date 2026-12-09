@@ -16,6 +16,7 @@ import { FeatureFlag } from '@gauzy/common';
 import { FulfillmentStatusDetail } from '@gauzy/contracts';
 import { Fulfillment } from '../fulfillment/fulfillment.entity';
 import { FulfillmentService } from '../fulfillment/fulfillment.service';
+import { FEATURE_FULFILLMENT } from '../fulfillment.features';
 import { FULFILLMENT_PERMISSIONS } from '../fulfillment.permissions';
 import { FULFILLMENT_EVENTS } from '../fulfillment.types';
 import { FULFILLMENT_STREAMED_EVENTS } from '../fulfillment-streamed-events';
@@ -35,9 +36,8 @@ import { FULFILLMENT_STREAMED_EVENTS } from '../fulfillment-streamed-events';
  * returns. The read is scoped to the subscriber's tenant and organization explicitly, so a subscriber receives
  * exactly what `fulfillment(id:)` would answer it — or nothing.
  *
- * **The gates of the fulfilment queries**: the tenant and permission guards, the GraphQL feature and
- * `FULFILLMENTS_VIEW`. No code of the plugin's own stands beside `FEATURE_GRAPHQL`, for the reason
- * `FulfillmentResolver` states: the controllers serving the same resources state none.
+ * **The gates of the fulfilment queries**: the tenant and permission guards, the GraphQL feature,
+ * `FEATURE_FULFILLMENT` and `FULFILLMENTS_VIEW`.
  *
  * Handover 2026-10-13 §4.J (owner decision 8, "Add a gate + build backlog"): `fulfillmentCreated` was promised by
  * the design and served by nothing (§7.65 item 19); `fulfillmentChanged` is the typed field for the `fulfillment`
@@ -46,6 +46,7 @@ import { FULFILLMENT_STREAMED_EVENTS } from '../fulfillment-streamed-events';
 @Resolver()
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(FEATURE_FULFILLMENT)
 @Permissions(FULFILLMENT_PERMISSIONS.FULFILLMENTS_VIEW)
 export class FulfillmentSubscriptionResolver {
 	constructor(

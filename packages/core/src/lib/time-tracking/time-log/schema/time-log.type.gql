@@ -22,7 +22,7 @@
 # those reads does return, and each row behind them is complete in the domain that owns it.
 #
 # The two vocabularies a log carries — the log type (`TRACKED`, `MANUAL`, `IDLE`, `RESUMED`) and the
-# source (`BROWSER`, `DESKTOP`, `MOBILE`, `BROWSER_EXTENSION`, `HUBSTAFF`, `UPWORK`, `TEAMS`, `CLOC`)
+# source (`BROWSER`, `DESKTOP`, `MOBILE`, `BROWSER_EXTENSION`, `HUBSTAFF`, `UPWORK`, `TEAMS`, `CLOC`, `EMBED`)
 # — are carried as their values rather than declared as schema enums. The value sets belong to the
 # contracts package and are shared with the tracking routes, so declaring them here would claim a
 # vocabulary this domain does not own, and the next domain that needs the same values would collide
@@ -52,7 +52,7 @@ type TimeLog {
 	logType: String
 	"""
 	Where the time came from: `BROWSER`, `DESKTOP`, `MOBILE`, `BROWSER_EXTENSION`, `HUBSTAFF`,
-	`UPWORK`, `TEAMS` or `CLOC`, carried as its value for the same reason as `logType`.
+	`UPWORK`, `TEAMS`, `CLOC` or `EMBED`, carried as its value for the same reason as `logType`.
 	"""
 	source: String
 	"What was worked on, as the tracker or the person wrote it."
@@ -313,6 +313,8 @@ type TimeLogOwedAmountReportEmployee {
 	duration: Int!
 	"What the organization owes for it. Money."
 	amount: Decimal!
+	"The currency of `amount`. A day priced in several currencies has one line per currency, never one sum."
+	currency: String
 }
 
 """
@@ -326,13 +328,25 @@ type TimeLogOwedAmountReportEntry {
 }
 
 """
+An amount of money in one currency. Amounts in different currencies are never added together.
+"""
+type TimeLogCurrencyAmount {
+	"The currency the amount is in; null where neither the rate nor the organization states one."
+	currency: String
+	"The amount. Money."
+	amount: Decimal!
+}
+
+"""
 One day of the owed-amount chart: the whole day's total in one figure.
 """
 type TimeLogOwedAmountReportChartPoint {
 	"The day, as `YYYY-MM-DD` in the time zone the caller named."
 	date: String!
-	"What the organization owes for that day, over every employee. Money."
+	"What the organization owes for that day, over every employee, whatever their currencies. Money."
 	value: Decimal!
+	"The same day's total in each currency it is owed in."
+	valueByCurrency: [TimeLogCurrencyAmount!]!
 }
 
 """
@@ -374,7 +388,8 @@ One employee's week.
 
 `sum` is **in seconds** and is null where the range holds no log of that employee at all, which is the
 delivered answer rather than a fabricated zero. `activity` is a percentage of the tracked activity of
-the week over its tracked time.
+the week over its tracked time. `spent` is **money**: the week's summed duration priced at the
+employee's bill rate, as the owed-amount report prices a day, and null where the employee has no rate.
 """
 type TimeLogWeeklyReport {
 	"The employee the week belongs to. The engagement is read from the employee surface by this identifier."
@@ -385,6 +400,12 @@ type TimeLogWeeklyReport {
 	sum: Int
 	"The week's tracked activity, as a percentage."
 	activity: Float
+	"What the week's tracked time costs at the employee's bill rate, rounded once to the minor unit of `currency`. Money; null without a rate."
+	spent: Decimal
+	"The currency `spent` is in: the employee's bill rate currency, or the organization's where the rate states none. Null without an amount, or when the week is priced in several currencies."
+	currency: String
+	"What the week's tracked time costs in each currency its time logs are priced in; empty without any rate."
+	spentByCurrency: [TimeLogCurrencyAmount!]!
 }
 
 """
@@ -497,12 +518,24 @@ input CreateManualTimeLogInput {
 	taskId: ID
 	"The client to attribute the work to."
 	organizationContactId: ID
+	"""
+	The team to attribute the work to. An organization that requires a team refuses an entry without one, unless the
+	employee has exactly one active team in the organization, which the entry is then filed under. Inactive, archived
+	or deleted teams do not count.
+	"""
+	organizationTeamId: ID
 	"What was worked on."
 	description: String
 	"Why the interval is being recorded by hand."
 	reason: String
 	"Whether the interval is billed for."
 	isBillable: Boolean
+	"""
+	When true, an interval with a project (the one named, else its task's) is billable as that project is set, a project with
+	no setting counting as not billable; `isBillable` then applies only without a project. Left out, `isBillable`
+	decides as always.
+	"""
+	billableFromProject: Boolean
 }
 
 """

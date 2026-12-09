@@ -1,5 +1,7 @@
 import { AfterViewInit, ChangeDetectorRef, Component, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { NbDialogService } from '@nebular/theme';
+import * as moment from 'moment';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { filter, tap } from 'rxjs/operators';
 import { Observable, BehaviorSubject } from 'rxjs';
@@ -8,6 +10,11 @@ import { distinctUntilChange, isEmpty } from '@gauzy/ui-core/common';
 import { DateRangePickerBuilderService, Store, TimesheetFilterService, TimesheetService } from '@gauzy/ui-core/core';
 import { IGetTimeLimitReportInput, ITimeLogFilters } from '@gauzy/contracts';
 import { BaseSelectorFilterComponent, GauzyFiltersComponent, TimeZoneService } from '@gauzy/ui-core/shared';
+import {
+	ITimeLimitPeriod,
+	ITimeLimitRow,
+	TimeLimitDetailsComponent
+} from '../time-limit-details/time-limit-details.component';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -28,10 +35,25 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 	datePickerConfig$: Observable<any> = this.dateRangePickerBuilderService.datePickerConfig$;
 	payloads$: BehaviorSubject<ITimeLogFilters> = new BehaviorSubject(null);
 
+	/**
+	 * The report as last read: its rows with the request, range and time format that produced them. A line's details
+	 * open from it, so they never pair the rows on screen with newer filters whose read failed or is still running.
+	 */
+	private shown: {
+		request: IGetTimeLimitReportInput;
+		rangeStart: string | null;
+		rangeEnd: string | null;
+		timeFormat: ITimeLogFilters['timeFormat'];
+		periods: ITimeLimitPeriod[];
+	} | null = null;
+	/** The latest read started: an older one that answers later is dropped. */
+	private reportTicket = 0;
+
 	constructor(
 		private readonly cd: ChangeDetectorRef,
 		private readonly activatedRoute: ActivatedRoute,
 		private readonly timesheetService: TimesheetService,
+		private readonly dialogService: NbDialogService,
 		public readonly translateService: TranslateService,
 		protected readonly store: Store,
 		private readonly timesheetFilterService: TimesheetFilterService,
@@ -120,21 +142,77 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 			return;
 		}
 
+		// What this read is for, as it stands now: the rows it brings are kept with it
+		const ticket = ++this.reportTicket;
+		const request = this.payloads$.getValue() as IGetTimeLimitReportInput;
+		const rangeStart = this.request?.startDate ? moment(this.request.startDate).format('YYYY-MM-DD') : null;
+		const rangeEnd = this.request?.endDate ? moment(this.request.endDate).format('YYYY-MM-DD') : null;
+		const timeFormat = this.filters?.timeFormat;
+
 		// Set the loading flag to true
 		this.loading = true;
 
 		try {
-			// Get the current payloads from the observable
-			const payloads = this.payloads$.getValue();
-
 			// Fetch the time limit report data from the timesheetService
-			this.dailyData = await this.timesheetService.getTimeLimit(payloads);
+			const periods = await this.timesheetService.getTimeLimit(request);
+			// A newer read was started meanwhile: its rows, not these, are the report's
+			if (ticket !== this.reportTicket) {
+				return;
+			}
+			this.dailyData = periods;
+			this.shown = {
+				request,
+				rangeStart,
+				rangeEnd,
+				timeFormat,
+				periods: (periods || []) as unknown as ITimeLimitPeriod[]
+			};
 		} catch (error) {
-			// Log any errors during the process
-			console.error(`Error while retrieving ${this.title} time limit report`, error);
+			if (ticket === this.reportTicket) {
+				// The rows on screen stay, with the request that produced them
+				console.error(`Error while retrieving ${this.title} time limit report`, error);
+			}
 		} finally {
-			// Set the loading flag to false, regardless of success or failure
-			this.loading = false;
+			if (ticket === this.reportTicket) {
+				this.loading = false;
+			}
 		}
+	}
+
+	/**
+	 * Opens the details of one report line: the employee's limit for the period, and where the time went.
+	 *
+	 * @param date - The first day of the period the line covers.
+	 * @param row - The report line.
+	 */
+	openDetails(date: string, row: ITimeLimitRow): void {
+		// The rows on screen and the request that produced them
+		const shown = this.shown;
+		if (!row || !shown) {
+			return;
+		}
+
+		const dialog = this.dialogService.open(TimeLimitDetailsComponent, {
+			context: {
+				row,
+				date,
+				duration: this.duration,
+				request: shown.request,
+				rangeStart: shown.rangeStart,
+				rangeEnd: shown.rangeEnd,
+				timeFormat: shown.timeFormat,
+				periods: shown.periods
+			},
+			autoFocus: true
+		});
+		dialog.onClose
+			.pipe(
+				// An entry was changed from the dialog: the report's figures are out of date. Esc and the backdrop close
+				// it with no result, so the dialog's own flag is read too.
+				filter((changed: boolean) => !!changed || !!dialog.componentRef?.instance?.entryChanged),
+				tap(() => this.getTimeLimitReport()),
+				untilDestroyed(this)
+			)
+			.subscribe();
 	}
 }

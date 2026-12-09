@@ -19,6 +19,7 @@ import {
 	AbstractValidationPipe,
 	BaseQueryDTO,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -26,7 +27,9 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import { ILineInvoicePosition } from '../order.types';
 import { OrderLineInvoice } from './order-line-invoice.entity';
 import { OrderLineInvoiceService } from './order-line-invoice.service';
@@ -45,7 +48,8 @@ import { CreateOrderLineInvoiceDTO, UpdateOrderLineInvoiceDTO } from './dto';
  * nightly audit all ask.
  */
 @ApiTags('OrderLineInvoice')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 @Controller('/order-line-invoices')
 export class OrderLineInvoiceController extends CrudController<OrderLineInvoice> {

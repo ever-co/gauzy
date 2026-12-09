@@ -1,4 +1,4 @@
-import { IBasePerTenantAndOrganizationEntityModel, IBasePerTenantEntityModel } from './base-entity.model';
+import { IBasePerTenantAndOrganizationEntityModel, IBasePerTenantEntityModel, ID } from './base-entity.model';
 import { ITranslation, ITranslatable } from './translation.model';
 import { ITag } from './tag.model';
 import { IContact, IContactEntityInput } from './contact.model';
@@ -6,7 +6,47 @@ import { IInvoiceItem } from './invoice-item.model';
 import { CurrenciesEnum } from './currency.model';
 import { IImageAsset, IRelationalImageAsset } from './image-asset.model';
 
-export interface IProduct extends IBasePerTenantAndOrganizationEntityModel {
+/**
+ * What the variants of a template are based on: the values of its attributes, or one variant per manufacturer part.
+ */
+export enum ProductVariantBasis {
+	ATTRIBUTE = 'ATTRIBUTE',
+	MANUFACTURER = 'MANUFACTURER'
+}
+
+/**
+ * The item master columns of a product. All optional: a product saved before them, or by a client that sends none of
+ * them, reads and saves as before.
+ */
+export interface IProductItemMasterFields {
+	/** The brand of the catalog plugin; at most one per item. */
+	brandId?: ID;
+	/** From this instant the item is left out of the item search and code lookup of new documents. */
+	endOfLifeAt?: Date;
+	warrantyDays?: number;
+	shelfLifeDays?: number;
+	minOrderQuantity?: number;
+	orderMultiple?: number;
+	leadTimeDays?: number;
+	/** Days added to the purchase lead time as a safety margin. */
+	leadTimeBufferDays?: number;
+	maxDiscountPercent?: number;
+	overDeliveryAllowancePercent?: number;
+	overBillingAllowancePercent?: number;
+	deferredRevenueMonths?: number;
+	deferredExpenseMonths?: number;
+	/** The withholding category of the tax engine, whose set adds the constraint. */
+	withholdingCategoryId?: ID;
+	variantBasis?: ProductVariantBasis;
+	/** Marks a template: an item whose variants are what documents and stock use. */
+	hasVariants?: boolean;
+	/** The name folded for search and duplicate detection (case, accents and spacing removed). */
+	normalizedName?: string;
+	/** The description as plain text, for search and receipts. */
+	plainSummary?: string;
+}
+
+export interface IProduct extends IBasePerTenantAndOrganizationEntityModel, IProductItemMasterFields {
 	name: string;
 	description: string;
 	enabled: boolean;
@@ -23,7 +63,7 @@ export interface IProduct extends IBasePerTenantAndOrganizationEntityModel {
 	language?: string;
 }
 
-export interface IProductTranslatable extends ITranslatable<IProductTranslation> {
+export interface IProductTranslatable extends ITranslatable<IProductTranslation>, IProductItemMasterFields {
 	enabled: boolean;
 	code: string;
 	imageUrl: string;
@@ -172,6 +212,21 @@ export interface IProductVariantSetting extends IBasePerTenantAndOrganizationEnt
 	canBeRented: boolean;
 	isEquipment: boolean;
 	trackInventory: boolean;
+	isService?: boolean;
+	isFixedAsset?: boolean;
+	isCustomerProvided?: boolean;
+	isSubcontracted?: boolean;
+	usedInManufacturing?: boolean;
+	/** Delivered to the customer by the supplier. */
+	isDropShip?: boolean;
+	allowsAlternatives?: boolean;
+	isCommissionEligible?: boolean;
+	/** A sales bundle parent: the price is on its line, stock and delivery on its component lines. */
+	isBundle?: boolean;
+	/** An assembled kit: a stock item made of components that stock movements consume. */
+	isKit?: boolean;
+	/** Set once the variant form wrote this variant's price on the default selling list instead of its price row. */
+	priceOnList?: boolean;
 	productVariant: IProductVariant;
 }
 

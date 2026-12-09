@@ -9,11 +9,21 @@ import {
 	Query,
 	UseGuards,
 	Delete,
+	UseInterceptors,
 	ValidationPipe
 } from '@nestjs/common';
+import { HiddenProjectRows, HiddenProjectsInterceptor } from '../../organization-project/hidden-projects.interceptor';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { DeleteResult, FindOneOptions, UpdateResult } from 'typeorm';
-import { ITimeLog, PermissionsEnum, ID, IManualTimeInput } from '@gauzy/contracts';
+import {
+	IActivityLog,
+	ITimeLog,
+	ITimeLogSplitResult,
+	PermissionsEnum,
+	ID,
+	IManualTimeInput,
+	IPagination
+} from '@gauzy/contracts';
 import {
 	BulkExecutor,
 	BulkOperation,
@@ -36,20 +46,38 @@ import {
 	EmployeeTrackedDataGuard
 } from './../../shared/guards';
 import { UUIDValidationPipe, UseValidationPipe } from './../../shared/pipes';
-import { CreateManualTimeLogDTO, DeleteTimeLogDTO, UpdateManualTimeLogDTO } from './dto';
-import { GetTimeLogConflictQueryDTO, TimeLogLimitQueryDTO, TimeLogListQueryDTO, TimeLogQueryDTO } from './dto/query';
+import {
+	CreateManualTimeLogDTO,
+	DeleteTimeLogDTO,
+	SplitTimeLogDTO,
+	UpdateManualTimeLogDTO,
+	UpdateTimeLogTagsDTO
+} from './dto';
+import {
+	GetTimeLogConflictQueryDTO,
+	TimeLogBudgetQueryDTO,
+	TimeLogLimitQueryDTO,
+	TimeLogHistoryOrganizationQueryDTO,
+	TimeLogHistoryQueryDTO,
+	TimeLogDailyReportQueryDTO,
+	TimeLogListQueryDTO,
+	TimeLogQueryDTO
+} from './dto/query';
 import { TimeLogBodyTransformPipe } from './pipes';
 import { TimeLogConflictAccessGuard } from './guards/time-log-conflict-access.guard';
+import { TimeLogHistoryService } from './time-log-history.service';
 
 @ApiTags('TimeLog')
 @UseGuards(TenantBaseGuard, PermissionGuard)
 @Permissions(PermissionsEnum.TIME_TRACKER, PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ALL_ORG_VIEW)
+@UseInterceptors(HiddenProjectsInterceptor)
 @Controller('/timesheet/time-log')
 export class TimeLogController {
 	constructor(
 		private readonly _timeLogService: TimeLogService,
 		private readonly bulkExecutor: BulkExecutor,
-		private readonly organizationPermissionGuard: OrganizationPermissionGuard
+		private readonly organizationPermissionGuard: OrganizationPermissionGuard,
+		private readonly _timeLogHistoryService?: TimeLogHistoryService
 	) {}
 
 	/**
@@ -91,10 +119,14 @@ export class TimeLogController {
 		status: HttpStatus.NOT_FOUND,
 		description: 'No records found for the provided options'
 	})
+	@ApiResponse({
+		status: HttpStatus.FORBIDDEN,
+		description: 'withClientRates asked by a caller who may not read the client rates of every project asked'
+	})
 	@UseGuards(EmployeeTrackedDataGuard)
 	@Get('report/daily')
 	@UseValidationPipe({ whitelist: true, transform: true })
-	async getDailyReport(@Query() options: TimeLogQueryDTO): Promise<any | null> {
+	async getDailyReport(@Query() options: TimeLogDailyReportQueryDTO): Promise<any | null> {
 		return await this._timeLogService.getDailyReport(options);
 	}
 
@@ -218,9 +250,11 @@ export class TimeLogController {
 		description: 'Project budget limit not found.'
 	})
 	@UseGuards(EmployeeTrackedDataGuard)
+	// A hidden project keeps the time spent on it; its budget and what is left of it go with its name
+	@HiddenProjectRows({ withheldWithProject: ['budgetType', 'budget', 'remainingBudget', 'spentPercentage'] })
 	@Get('project-budget-limit')
 	@UseValidationPipe({ whitelist: true, transform: true })
-	async getProjectBudgetLimit(@Query() options: TimeLogQueryDTO) {
+	async getProjectBudgetLimit(@Query() options: TimeLogBudgetQueryDTO) {
 		return await this._timeLogService.getProjectBudgetLimit(options);
 	}
 
@@ -241,7 +275,7 @@ export class TimeLogController {
 	@UseGuards(EmployeeTrackedDataGuard)
 	@Get('client-budget-limit')
 	@UseValidationPipe({ whitelist: true, transform: true })
-	async clientBudgetLimit(@Query() options: TimeLogQueryDTO) {
+	async clientBudgetLimit(@Query() options: TimeLogBudgetQueryDTO) {
 		return await this._timeLogService.getClientBudgetLimit(options);
 	}
 
@@ -260,11 +294,52 @@ export class TimeLogController {
 		status: HttpStatus.BAD_REQUEST,
 		description: 'Invalid input. The response body may contain clues as to what went wrong.'
 	})
+	@ApiResponse({
+		status: HttpStatus.FORBIDDEN,
+		description: 'withClientRates asked by a caller who may not read the client rates of every project asked'
+	})
 	@UseGuards(EmployeeTrackedDataGuard)
 	@Get()
 	@UseValidationPipe({ whitelist: true, transform: true })
 	async getLogs(@Query() options: TimeLogListQueryDTO): Promise<ITimeLog[]> {
 		return await this._timeLogService.getTimeLogs(options);
+	}
+
+	/**
+	 * The changes people made to time entries over a period (added by hand, edited, status changed, deleted), newest
+	 * first, with the values before and after. Declared before `:id`, which would otherwise take `history` as an id.
+	 *
+	 * @param query The period, and optionally some members and some kinds of change.
+	 */
+	@ApiOperation({ summary: 'Changes made to time entries over a period, with the values before and after' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'A page of history rows (activity log rows of entity TimeLog)' })
+	@UseGuards(EmployeeTrackedDataGuard)
+	@Get('history')
+	@UseValidationPipe({ whitelist: true, transform: true })
+	async getHistory(@Query() query: TimeLogHistoryQueryDTO): Promise<IPagination<IActivityLog>> {
+		return await this._timeLogHistoryService.findPeriodHistory(query);
+	}
+
+	/**
+	 * The history of one time entry, newest first: each change with who made it, when, the values before and after,
+	 * and the reason given. Readable by the entry's owner, by people who manage them and by people who may see
+	 * everyone's time, in the entry's organization only.
+	 *
+	 * @param id The time entry.
+	 * @param query The organization the entry is read in, one of the caller's.
+	 */
+	@ApiOperation({ summary: 'The history of one time entry, newest first' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'The history rows of the entry' })
+	@ApiResponse({ status: HttpStatus.FORBIDDEN, description: "The caller may not read this member's time" })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'The organization has no such entry' })
+	@UseGuards(EmployeeTrackedDataGuard)
+	@Get(':id/history')
+	@UseValidationPipe({ whitelist: true, transform: true })
+	async getEntryHistory(
+		@Param('id', UUIDValidationPipe) id: ID,
+		@Query() query: TimeLogHistoryOrganizationQueryDTO
+	): Promise<IActivityLog[]> {
+		return await this._timeLogHistoryService.findEntryHistory(id, query.organizationId);
 	}
 
 	/**
@@ -292,11 +367,17 @@ export class TimeLogController {
 		status: HttpStatus.BAD_REQUEST,
 		description: 'Invalid input, The response body may contain clues as to what went wrong'
 	})
+	@ApiResponse({
+		status: HttpStatus.CONFLICT,
+		description:
+			'RUNNING_TIMER_OVERLAP: a timer is running over the range; `runningTimeLog` names it (id, startedAt, source)'
+	})
 	@Post()
 	@UseGuards(OrganizationPermissionGuard)
 	@Permissions(PermissionsEnum.ALLOW_MANUAL_TIME)
 	async addManualTime(
-		@Body(TimeLogBodyTransformPipe, new ValidationPipe({ transform: true, whitelist: true })) entity: CreateManualTimeLogDTO
+		@Body(TimeLogBodyTransformPipe, new ValidationPipe({ transform: true, whitelist: true }))
+		entity: CreateManualTimeLogDTO
 	): Promise<ITimeLog> {
 		return await this._timeLogService.addManualTime(entity);
 	}
@@ -319,7 +400,7 @@ export class TimeLogController {
 	 *    source for itself;
 	 * 3. the route's handler, `addManualTime`: the employee resolved in the caller's tenant, the refusal
 	 *    for an employee the caller may not record time for, the organization's future-date rule, and the
-	 *    removal of the time the interval overlaps.
+	 *    removal of the time the interval overlaps (an interval over a timer still running is refused, 409).
 	 *
 	 * The items are applied one after another, so an item's overlap is resolved against the intervals the
 	 * items before it recorded — exactly what the same intervals recorded one by one would leave.
@@ -394,15 +475,83 @@ export class TimeLogController {
 		status: HttpStatus.BAD_REQUEST,
 		description: 'Invalid input, The response body may contain clues as to what went wrong'
 	})
+	@ApiResponse({
+		status: HttpStatus.CONFLICT,
+		description:
+			'RUNNING_TIMER_OVERLAP: a timer is running over the range; `runningTimeLog` names it (id, startedAt, source). ' +
+			'TIME_LOG_CHANGED (code CONCURRENT_MODIFICATION): the entry changed since `expectedUpdatedAt`; the entry was ' +
+			'not saved, and `details.timeLog` is the entry as it is now. A read already stale is refused before the ' +
+			'other entries the new range overlaps are trimmed; an entry changed while they are being trimmed is refused ' +
+			'after, and the trims stand.'
+	})
 	@Put(':id')
 	@UseGuards(OrganizationPermissionGuard)
 	@Permissions(PermissionsEnum.ALLOW_MODIFY_TIME)
 	@OrganizationPolicyTarget(TimeLog)
 	async updateManualTime(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Body(TimeLogBodyTransformPipe, new ValidationPipe({ transform: true, whitelist: true })) entity: UpdateManualTimeLogDTO
+		@Body(TimeLogBodyTransformPipe, new ValidationPipe({ transform: true, whitelist: true }))
+		entity: UpdateManualTimeLogDTO
 	): Promise<ITimeLog> {
 		return await this._timeLogService.updateManualTime(id, entity);
+	}
+
+	/**
+	 * Splits a stopped time log in two at a moment of its range: the log ends there, and the rest becomes a second log
+	 * that may take another task, project, notes or billable state. Each time slot goes, with its screenshots and
+	 * activity, to the part holding its time. Under the update's permission and organization policy.
+	 *
+	 * @param id The time log to split.
+	 * @param entity Where to split it, and what its second part changes.
+	 * @returns Both parts.
+	 */
+	@ApiOperation({ summary: 'Split a time log in two at a moment of its range' })
+	@ApiResponse({ status: HttpStatus.CREATED, description: 'Both parts: the log, ending at the split, and the rest' })
+	@ApiResponse({
+		status: HttpStatus.BAD_REQUEST,
+		description:
+			'TIME_LOG_SPLIT_OUTSIDE, TIME_LOG_SPLIT_TOO_SHORT, TIME_LOG_SPLIT_OFF_BOUNDARY (with the nearest boundaries `before` and `after`), TIME_LOG_SPLIT_REASON_REQUIRED, TIME_LOG_SPLIT_REASON_TOO_LONG, TIME_LOG_SPLIT_BREAK_FIELDS'
+	})
+	@ApiResponse({
+		status: HttpStatus.FORBIDDEN,
+		description:
+			'An edit the caller may not make, or TIME_LOG_SPLIT_RUNNING, TIME_LOG_SPLIT_APPROVED, TIME_LOG_SPLIT_INVOICED'
+	})
+	@ApiResponse({ status: HttpStatus.CONFLICT, description: 'TIME_LOG_SPLIT_CHANGED: the entry changed meanwhile' })
+	@Post(':id/split')
+	@UseGuards(OrganizationPermissionGuard)
+	@Permissions(PermissionsEnum.ALLOW_MODIFY_TIME)
+	@OrganizationPolicyTarget(TimeLog)
+	async splitTimeLog(
+		@Param('id', UUIDValidationPipe) id: ID,
+		@Body(new ValidationPipe({ transform: true, whitelist: true })) entity: SplitTimeLogDTO
+	): Promise<ITimeLogSplitResult> {
+		return await this._timeLogService.splitTimeLog(id, entity);
+	}
+
+	/**
+	 * Files a time log under exactly these tags. Nothing else of the log changes, so a running timer's tags change
+	 * while it runs.
+	 *
+	 * @param id The time log.
+	 * @param entity The tags it carries from now on.
+	 * @returns The log, with its tags.
+	 */
+	@ApiOperation({ summary: "Change a time log's tags" })
+	@ApiResponse({ status: HttpStatus.OK, description: 'The time log, with the tags it carries now.' })
+	@ApiResponse({
+		status: HttpStatus.BAD_REQUEST,
+		description: 'TIME_LOG_TAG_NOT_FOUND: a tag of another organization or tenant; nothing was written.'
+	})
+	@Put(':id/tags')
+	@UseGuards(OrganizationPermissionGuard)
+	@Permissions(PermissionsEnum.ALLOW_MODIFY_TIME)
+	@OrganizationPolicyTarget(TimeLog)
+	async updateTimeLogTags(
+		@Param('id', UUIDValidationPipe) id: ID,
+		@Body(new ValidationPipe({ transform: true, whitelist: true })) entity: UpdateTimeLogTagsDTO
+	): Promise<ITimeLog> {
+		return await this._timeLogService.updateTimeLogTags(id, entity);
 	}
 
 	/**

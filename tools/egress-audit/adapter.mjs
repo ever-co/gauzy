@@ -11,7 +11,9 @@
 // - loaded_off: the Super Admin (the instance operator) switches the statistics off in Settings.
 // - every_trigger: every trigger of every call this release makes, against the mock platform
 //   (connect, link, entitlement refresh, a consent and the operator's accept, the statistics link,
-//   switching off, unlink, disconnect); the call log must be exactly the generated rows.
+//   Sign in with Ever ID's sign-in client, an Ever ID linked in Settings and a sign-in with it at the
+//   mock platform's Ever ID issuer, the answer to a person's deletion request, switching off, unlink,
+//   disconnect); the call log must be exactly the generated rows.
 // - connect_off_sign_in_on: the connection off and the Ever ID sign-in plugin on with an issuer on
 //   an Ever host: the plugin must not use it (no lookup, no request, no redirect to it).
 // - entitlement_ladder: entitlement documents dated so the stored one is in grace, then paused, one
@@ -106,6 +108,121 @@ const SIGN_IN_ON = {
 	ZITADEL_CLIENT_SECRET: 'egress-audit-not-a-secret'
 };
 
+/**
+ * every_trigger: Sign in with Ever ID on the connected installation.
+ *
+ * - `ZITADEL_CALLBACK_URL`: the Ever ID sign-in addresses the connection sends when it asks Ever
+ *   Platform for this installation's sign-in client (row 14). Ever Platform takes only exact https
+ *   addresses on one origin, and the audit's API answers on http://api:3000, so the callback is set
+ *   the way an operator behind a proxy sets it. Nothing looks that name up: the driver, as the
+ *   browser, opens the callback on the API's own address (see `throughApi`).
+ * - `ZITADEL_ENABLED`: the Ever ID sign-in plugin is loaded. It has no issuer or client of its own
+ *   (no `ZITADEL_ISSUERS`, `ZITADEL_CLIENT_ID` or `ZITADEL_CLIENT_SECRET`), so it uses the ones the
+ *   connection hands it once the sign-in client of row 14 is ready: the mock platform's Ever ID
+ *   issuer, `https://<subnet>.252:8443/idp`, and the client `inst-<installation>`.
+ * - `NODE_EXTRA_CA_CERTS`: that issuer is served over https under the mock platform's TEST CA, which
+ *   the harness puts beside the TEST root file. Only the API trusts it (and the driver, in its image);
+ *   the CA signs for local and private addresses only.
+ */
+const EVER_ID_CLIENT = {
+	ZITADEL_CALLBACK_URL: 'https://gauzy.example.com/api/auth/zitadel/callback',
+	ZITADEL_ENABLED: 'true',
+	NODE_EXTRA_CA_CERTS: '/ever-audit/mock-platform-ca.pem'
+};
+
+/** The Ever ID sign-in plugin's transaction cookie (state, nonce and PKCE verifier, from the start to the callback). */
+export const EVER_ID_TRANSACTION_COOKIE = 'ever_zitadel_txn';
+
+/**
+ * The address the driver opens for a redirect: the product's own callback, named on the public
+ * address of `ZITADEL_CALLBACK_URL`, on the API's address (same path and query); any other address
+ * as it is.
+ */
+export function throughApi(url, apiBaseUrl, publicOrigin = new URL(EVER_ID_CLIENT.ZITADEL_CALLBACK_URL).origin) {
+	const target = new URL(url);
+	if (target.origin !== publicOrigin) return target.href;
+	return new URL(`${target.pathname}${target.search}`, new URL(apiBaseUrl).origin).href;
+}
+
+/**
+ * A browser's cookie jar for the API after a response: the `name=value` of each `Set-Cookie`, a
+ * cookie cleared (an empty value, `Max-Age=0` or an `Expires` in the past) removed. Answers a new jar.
+ */
+export function carryCookies(jar, setCookies, now = Date.now()) {
+	const next = new Map(jar);
+	for (const header of setCookies ?? []) {
+		const [pair, ...attributes] = String(header).split(';');
+		const at = pair.indexOf('=');
+		if (at <= 0) continue;
+		const name = pair.slice(0, at).trim();
+		const value = pair.slice(at + 1).trim();
+		const attribute = (wanted) => {
+			const found = attributes.map((a) => a.trim()).find((a) => a.toLowerCase().startsWith(`${wanted}=`));
+			return found === undefined ? undefined : found.slice(wanted.length + 1).trim();
+		};
+		const maxAge = attribute('max-age');
+		const expires = attribute('expires');
+		const cleared =
+			!value ||
+			(maxAge !== undefined && Number(maxAge) <= 0) ||
+			(maxAge === undefined && expires !== undefined && Date.parse(expires) <= now);
+		if (cleared) next.delete(name);
+		else next.set(name, value);
+	}
+	return next;
+}
+
+/** The `Cookie` header of a jar (none when it is empty). */
+export const cookieHeader = (jar) => [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+
+/**
+ * A query parameter of a web app address, which routes in its fragment
+ * (`http://webapp:4200/#/pages/settings/connected-identities?linked=…`): `null` when absent.
+ */
+export function fragmentParam(location, name) {
+	const hash = new URL(location).hash;
+	const at = hash.indexOf('?');
+	return at < 0 ? null : new URLSearchParams(hash.slice(at + 1)).get(name);
+}
+
+/** Whether a redirect leads to a page of the web app (a route in the fragment), where a browser flow ends. */
+export const isWebAppRoute = (location) => new URL(location).hash.startsWith('#/');
+
+/**
+ * Follows a browser's redirects from `url` (each request with `redirect: 'manual'`) until one leads
+ * to a page of the web app, and answers that address. The API's cookies are carried from one
+ * request to the next, as a browser does, and sent to the API only; the issuer is opened at its own
+ * address and the product's callback on the API's (`throughApi`).
+ */
+export async function browse(ctx, url, maxHops = 6) {
+	const api = new URL(ctx.baseUrl).origin;
+	let jar = new Map();
+	let next = url;
+	const hops = [];
+	for (let hop = 0; hop < maxHops; hop++) {
+		const target = new URL(throughApi(next, ctx.baseUrl));
+		const toApi = target.origin === api;
+		const response = await ctx.fetch(target.href, {
+			redirect: 'manual',
+			headers: toApi && jar.size ? { cookie: cookieHeader(jar) } : {}
+		});
+		if (toApi) jar = carryCookies(jar, response.headers.getSetCookie?.() ?? []);
+		// The path only: the queries carry the flow's state and codes.
+		hops.push(`${target.origin}${target.pathname} ${response.status}`);
+		const location = response.headers.get('location');
+		if (response.status < 300 || response.status >= 400 || !location) {
+			throw new Error(`the browser flow stopped without a redirect: ${hops.join(' -> ')}`);
+		}
+		const resolved = new URL(location, target).href;
+		if (isWebAppRoute(resolved)) {
+			ctx.log(`adapter: browser flow: ${hops.join(' -> ')} -> the web app's ${routeOf(resolved)}`);
+			return resolved;
+		}
+		next = resolved;
+	}
+	throw new Error(`the browser flow did not reach the web app in ${maxHops} redirects: ${hops.join(' -> ')}`);
+}
+
 /** entitlement_ladder: the operator connects with the mock's code and the statistics stay off. */
 const LADDER = {
 	EVER_CONNECT_FEED_MODE: 'interval'
@@ -129,6 +246,19 @@ async function api(ctx, method, path, body) {
 		parsed = null;
 	}
 	return { status: response.status, body: parsed, location: response.headers.get('location') };
+}
+
+/**
+ * positive_lookup: the body of the operator's save of the organization's tax id, as the organization
+ * form sends it. PUT /api/organization/:id validates the whole organization (UpdateOrganizationDTO:
+ * the name and the currency are required) and writes only what the body carries, so the stored name
+ * and currency go with the new tax id. An organization read without them is a fault of the run.
+ */
+export function taxIdSave(organization, taxId) {
+	const { name, currency } = organization ?? {};
+	if (!name || !currency)
+		throw new Error(`the organization was read without its name and currency: ${JSON.stringify(organization)}`);
+	return { name, currency, taxId };
 }
 
 /** A control of the mock platform (`/__mock/<path>`): what app.ever.co or Ever would do. */
@@ -156,6 +286,31 @@ async function until(what, probe, seconds = 180) {
 		await sleep(2000);
 	}
 	throw new Error(`${what} did not happen within ${seconds} s (last: ${JSON.stringify(last)})`);
+}
+
+/**
+ * How long the browser leg's own page loads may take. The harness gives its visits ui_page_timeout_s (90 s).
+ * The signed-out pages and the sign-in page are the first loads of a cold browser, and Playwright's default
+ * of 30 s is too short for them on the in-cluster runners.
+ */
+const UI_PAGE_TIMEOUT_MS = 120_000;
+
+/**
+ * Waits until the web app serves its page. The harness waits only for the API's health, and the web app
+ * image rewrites its bundles with sed before nginx starts (about 2 minutes on a fast machine, 5 on the
+ * in-cluster runners), so the browser leg can start while the port still refuses connections.
+ */
+async function webAppServing(page, origin, ctx, seconds = 600) {
+	const started = Date.now();
+	await until(
+		'the web app serving its page',
+		async () => {
+			const response = await page.request.get(`${origin}/`, { timeout: 10_000, failOnStatusCode: false });
+			return response.ok() ? true : { error: `HTTP ${response.status()}` };
+		},
+		seconds
+	);
+	ctx.log(`adapter: the web app serves its page (after ${Math.round((Date.now() - started) / 1000)} s)`);
 }
 
 /** Signs in and waits until the installation is connected (EVER_CONNECT_CODE at boot); answers the context. */
@@ -273,10 +428,11 @@ export default {
 		loaded_off: { ...LOADED_OFF, ...RUN_SEED },
 		positive_stats: RUN_SEED,
 		positive_connect: RUN_SEED,
-		every_trigger: RUN_SEED,
+		every_trigger: { ...EVER_ID_CLIENT, ...RUN_SEED },
 		positive_managed: RUN_SEED,
 		connect_off_sign_in_on: { ...LOADED_BY_MISTAKE_WOULD_SHOW, ...SIGN_IN_ON, ...RUN_SEED },
-		entitlement_ladder: { ...LADDER, ...RUN_SEED }
+		entitlement_ladder: { ...LADDER, ...RUN_SEED },
+		positive_lookup: { ...LADDER, ...RUN_SEED }
 	},
 
 	/**
@@ -335,6 +491,148 @@ export default {
 			'the statistics link (row 11)',
 			async () => (await recordedRows(session)).includes(11) || null,
 			120
+		);
+
+		// Row 14: Sign in with Ever ID is consented for the installation in app.ever.co and waits for the
+		// operator, who accepts (row 31); the connection asks for this installation's sign-in client and
+		// reads it until it is ready. Ever Platform still offers ever_id_login as "coming soon"; the mock
+		// lets a consent enable it, so the calls of what comes next are audited now.
+		await mock(session, 'consent', {
+			instance_id: session.instanceId,
+			integration: 'ever_id_login',
+			operator_accept: 'pending'
+		});
+		await until('the Sign in with Ever ID consent waiting for the operator', async () => {
+			const status = await api(session, 'GET', `/api/ever-connect/status?organizationId=${org}`);
+			return (status.body?.pending_approvals ?? []).some((p) => p.key === 'ever_id_login') || null;
+		});
+		expect(
+			'operator accept (Sign in with Ever ID)',
+			await api(session, 'POST', '/api/ever-connect/integrations/ever_id_login/accept', { accepted: true }),
+			[200]
+		);
+		// Both requests of the row: the POST goes out with the accept, the GET from the identity worker
+		// (5 s later, on its next pass), and the disconnect below stops that worker.
+		await until(
+			'the sign-in client requested and read (row 14, POST and GET)',
+			async () => {
+				const methods = new Set(
+					(await mock(session, 'requests')).filter((entry) => entry.row === 14).map((entry) => entry.method)
+				);
+				return (methods.has('POST') && methods.has('GET')) || null;
+			},
+			120
+		);
+
+		// Row 18: "Installation address" (instance_url) is consented for the installation in app.ever.co
+		// and waits for the operator, who accepts (row 31); the operator reports the address they type,
+		// then withdraws it. The address is the audit's own made-up one: nothing fetches it.
+		await mock(session, 'consent', {
+			instance_id: session.instanceId,
+			integration: 'instance_url',
+			operator_accept: 'pending'
+		});
+		await until('the installation address consent waiting for the operator', async () => {
+			const status = await api(session, 'GET', `/api/ever-connect/status?organizationId=${org}`);
+			return (status.body?.pending_approvals ?? []).some((p) => p.key === 'instance_url') || null;
+		});
+		expect(
+			'operator accept (installation address)',
+			await api(session, 'POST', '/api/ever-connect/integrations/instance_url/accept', { accepted: true }),
+			[200]
+		);
+		expect(
+			'installation address reported',
+			await api(session, 'PUT', '/api/ever-connect/public-url', { url: 'https://gauzy.egress-audit.example' }),
+			[200]
+		);
+		expect('installation address withdrawn', await api(session, 'DELETE', '/api/ever-connect/public-url'), [200]);
+		await until(
+			'the installation address reported and withdrawn (row 18, PUT and DELETE)',
+			async () => {
+				const methods = new Set(
+					(await mock(session, 'requests')).filter((entry) => entry.row === 18).map((entry) => entry.method)
+				);
+				return (methods.has('PUT') && methods.has('DELETE')) || null;
+			},
+			120
+		);
+
+		// Row 20: a person's deletion request arrives on the event feed (row 7) and the installation
+		// answers it. No call depends on Sign in with Ever ID for this one.
+		await mock(session, 'person-request', { instance_id: session.instanceId, kind: 'deletion' });
+		await until(
+			"the answer to a person's request (row 20)",
+			async () => (await recordedRows(session)).includes(20) || null,
+			120
+		);
+
+		// Rows 19 and 22 follow a sign-in with Ever ID through this installation's own sign-in client
+		// (row 14). The Ever ID sign-in plugin takes that client and its issuer from the connection once
+		// the client is ready: the mock platform's issuer (https on its address, under its TEST CA),
+		// where the mock's configured person consents at once. The driver plays the browser.
+		const { ever_id: everId } = await mock(session, 'state');
+		if (!everId?.issuer)
+			throw new Error(
+				'the mock platform serves no Ever ID issuer (@ever-co/connect-tools 1.0.0-rc.9 or later does)'
+			);
+		await until(
+			"Sign in with Ever ID on, with the mock platform's issuer",
+			async () => {
+				const config = await api(session, 'GET', '/api/auth/zitadel/config');
+				return config.status === 200 && config.body?.enabled && config.body.issuer === everId.issuer
+					? config.body
+					: { error: `${config.status} ${JSON.stringify(config.body)}` };
+			},
+			60
+		);
+
+		// Row 19: the operator links their Ever ID in Settings (Connected identities): the API hands out a
+		// one-time start address; the browser opens it, signs in again at the issuer (a fresh login) and
+		// comes back through the callback to the confirmation, which the operator confirms. The connection
+		// reports the link (the tenant is linked to an Ever organization above).
+		const linkStart = expect(
+			'Ever ID link started',
+			await api(session, 'POST', '/api/auth/zitadel/link', {}),
+			[200]
+		);
+		if (typeof linkStart?.url !== 'string')
+			throw new Error(`the Ever ID link answered no start address: ${JSON.stringify(linkStart)}`);
+		const linkLanding = await browse(session, linkStart.url);
+		const linkKey = fragmentParam(linkLanding, 'linked');
+		if (!linkKey)
+			throw new Error(
+				`the Ever ID link landed on ${routeOf(linkLanding)} (error: ${fragmentParam(linkLanding, 'error')})`
+			);
+		expect(
+			'Ever ID link preview',
+			await api(session, 'POST', '/api/auth/zitadel/link/preview', { key: linkKey }),
+			[200]
+		);
+		expect(
+			'Ever ID link confirmed',
+			await api(session, 'POST', '/api/auth/zitadel/link/confirm', { key: linkKey, rows: [] }),
+			[200]
+		);
+		await until(
+			'the person link reported (row 19)',
+			async () => (await recordedRows(session)).includes(19) || null,
+			120
+		);
+
+		// Row 22: the person signs in with that Ever ID (signed out, from the sign-in page). The ID token
+		// carries none of the platform's claims, so the sign-in asks Ever Platform about the identity, then
+		// leads to the linked account's workspaces (a one-time hand-off key, not redeemed here).
+		const signInLanding = await browse(session, `${session.baseUrl}/api/auth/zitadel`);
+		if (routeOf(signInLanding) !== '#/auth/ever-id' || !fragmentParam(signInLanding, 'handoff')) {
+			const error = fragmentParam(signInLanding, 'error');
+			throw new Error(`the Ever ID sign-in landed on ${routeOf(signInLanding)} (error: ${error})`);
+		}
+		ctx.log("adapter: signed in with Ever ID: the linked account's workspaces");
+		await until(
+			'the identity resolved at sign-in (row 22)',
+			async () => (await recordedRows(session)).includes(22) || null,
+			60
 		);
 
 		// Row 10: switched off here, Ever Platform told.
@@ -475,6 +773,112 @@ export default {
 		ctx.log("adapter: the ladder followed every document and Gauzy's own routes answered the same at every step");
 	},
 
+	/**
+	 * positive_lookup: the counterparty check and discoverability against the mock platform. The
+	 * operator's organization links to an Ever organization (row 5); its owner enables both
+	 * integrations in app.ever.co (the mock's consent; the states are read, row 9); the operator
+	 * checks a contact (row 13: the salt, then the query, with hashes only), saves the organization's
+	 * tax id (row 12: the upload, hashes only) and switches discoverability off (row 12: the removal,
+	 * then row 10). The values typed are never in a call: the mock records rows, and the audit fails
+	 * on any call outside the allowed rows.
+	 */
+	async lookupAndDiscoverable(ctx) {
+		const session = await connected(ctx);
+		const org = session.organizationId;
+		const expect = (what, answer, statuses) => {
+			if (!statuses.includes(answer.status))
+				throw new Error(`${what} answered ${answer.status} ${JSON.stringify(answer.body)}`);
+			ctx.log(`adapter: ${what}: ${answer.status}`);
+			return answer.body;
+		};
+		const callsOf = async (row, method) =>
+			(await mock(session, 'requests')).filter(
+				(entry) => entry.row === row && (!method || entry.method === method)
+			);
+
+		// Row 5: the operator's organization links to an Ever organization with a link code.
+		expect(
+			'link',
+			await api(session, 'POST', `/api/ever-connect/links?organizationId=${org}`, { link_code: MOCK_LINK_CODE }),
+			[200, 201]
+		);
+
+		// Before any consent the check is refused and nothing is sent for it.
+		expect(
+			'check before the consent',
+			await api(session, 'POST', `/api/ever-connect/lookup?organizationId=${org}`, {
+				items: [{ kind: 'vat', value: 'BG 123 456 789' }]
+			}),
+			[403]
+		);
+		if ((await callsOf(13)).length) throw new Error('row 13 was called before the counterparty check was enabled');
+
+		// Row 9: the organization's owner enables both in app.ever.co; the page re-reads the states.
+		for (const integration of ['counterparty_lookup', 'counterparty_discoverable']) {
+			await mock(session, 'consent', { instance_id: session.instanceId, integration });
+		}
+		await until('both integrations enabled here', async () => {
+			const rows =
+				(await api(session, 'POST', `/api/ever-connect/integrations/refresh?organizationId=${org}`)).body ?? [];
+			const on = (key) => rows.some((row) => row.key === key && row.state === 'enabled');
+			return (on('counterparty_lookup') && on('counterparty_discoverable')) || null;
+		});
+
+		// Row 13: a contact is checked (the mock's discoverable organization has this VAT number).
+		const check = expect(
+			'check a contact',
+			await api(session, 'POST', `/api/ever-connect/lookup?organizationId=${org}`, {
+				items: [
+					{ kind: 'vat', value: 'BG 123 456 789' },
+					{ kind: 'email', value: 'billing@client.example' },
+					{ kind: 'vat', value: '123' }
+				]
+			}),
+			[200]
+		);
+		const statuses = (check?.items ?? []).map((item) => item.status);
+		if (
+			JSON.stringify(statuses) !== JSON.stringify(['match', 'none', 'cannot_be_checked']) ||
+			check.items[0].handle !== 'acme'
+		)
+			throw new Error(`the check answered ${JSON.stringify(check)}`);
+		if ((await callsOf(13, 'POST')).length !== 1)
+			throw new Error('the check did not query Ever Platform exactly once');
+
+		// Row 12: the organization's tax id is saved after the opt-in: its salted hash is uploaded.
+		const stored = expect('read the organization', await api(session, 'GET', `/api/organization/${org}`), [200]);
+		expect(
+			'save the tax id',
+			await api(session, 'PUT', `/api/organization/${org}`, taxIdSave(stored, 'DE 123 456 789')),
+			[200]
+		);
+		await until(
+			'the identifiers uploaded (row 12, PUT)',
+			async () => (await callsOf(12, 'PUT')).length > 0 || null,
+			120
+		);
+
+		// Rows 12 and 10: discoverability switched off here: the upload removed, Ever Platform told.
+		expect(
+			'switch discoverability off',
+			await api(
+				session,
+				'PUT',
+				`/api/ever-connect/integrations/counterparty_discoverable?organizationId=${org}`,
+				{
+					enabled: false
+				}
+			),
+			[200]
+		);
+		await until(
+			'the identifiers removed (row 12, DELETE)',
+			async () => (await callsOf(12, 'DELETE')).length > 0 || null,
+			120
+		);
+		ctx.log(`adapter: rows so far: ${[...new Set(await recordedRows(session))].sort((a, b) => a - b).join(', ')}`);
+	},
+
 	/** Ids for the browser's routes (the user, the organization, the employee): never a token. */
 	async createFixtures(ctx) {
 		const { user, token } = await apiLogin(ctx);
@@ -536,13 +940,14 @@ export default {
 	 */
 	async uiLogin(page, ctx) {
 		const origin = new URL(ctx.baseUrl).origin;
+		await webAppServing(page, origin, ctx);
 		for (const [index, route] of SIGNED_OUT_ROUTES.entries()) {
-			await page.goto(`${origin}/?signed-out=${index}#${route}`, { waitUntil: 'load' });
+			await page.goto(`${origin}/?signed-out=${index}#${route}`, { waitUntil: 'load', timeout: UI_PAGE_TIMEOUT_MS });
 			await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
 			await page.waitForTimeout(500);
 		}
 		ctx.log(`adapter: opened ${SIGNED_OUT_ROUTES.length} signed-out pages`);
-		await page.goto(`${ctx.baseUrl}/auth/login`);
+		await page.goto(`${ctx.baseUrl}/auth/login`, { timeout: UI_PAGE_TIMEOUT_MS });
 		try {
 			await page.fill('#input-email', SEED_EMAIL, { timeout: 120_000 });
 			await page.fill('#input-password', seedPassword(ctx));
@@ -576,6 +981,8 @@ export default {
 			pipelineId: UNKNOWN_ID,
 			dealId: UNKNOWN_ID,
 			integrationTenantId: UNKNOWN_ID,
+			// The Asana, Linear and Trello pages of one connection (/pages/integrations/<name>/:integrationId).
+			integrationId: UNKNOWN_ID,
 			organizationId: f.organizationId ?? UNKNOWN_ID,
 			'/pages/users/edit/:id': { id: f.userId ?? UNKNOWN_ID },
 			'/pages/users/edit/:id/location': { id: f.userId ?? UNKNOWN_ID },

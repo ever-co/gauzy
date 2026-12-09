@@ -1,10 +1,18 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { Logger } from '@nestjs/common';
+import { z } from 'zod';
 import { version } from './common/version';
-import { sanitizeErrorMessage } from './common/error-utils';
+import { sanitizeErrorMessage, sanitizeForLogging } from './common/error-utils';
+import { toolFailureForLog } from './common/tool-failure-log';
 import { TransportFactory, TransportResult } from './transports';
 import { sessionManager } from './session/session-manager';
 import { registerAllMcpTools } from './tools/register-all-tools';
+import { collaborationScopesOf, isCollaborationTool } from './tools/collaboration/scopes';
+import { restrictCollaborationTools } from './tools/collaboration';
+import { restrictGrantedTools, sessionToolGroupGrant } from './tools/tool-group-grants';
+import { hasPrivateArguments } from './tools/tool-metadata';
 
 const logger = new Logger('McpServer');
 
@@ -23,12 +31,26 @@ export interface ToolDescriptor {
 		definitions?: Record<string, unknown>;
 		[key: string]: unknown;
 	};
+	/** The hints the tool declares (read-only, destructive, idempotent, open world), when it declares them. */
+	annotations?: ToolAnnotations;
 }
 
 /**
  * Extended MCP Server with public tool access methods
  */
 export class ExtendedMcpServer extends McpServer {
+	/**
+	 * An SDK transport (stdio) lists and calls the tools itself, without the per-request scope checks of the HTTP and
+	 * WebSocket transports: the collaboration tools the deployment's fallback scopes (`GAUZY_MCP_TOOLS_SCOPES`, else
+	 * every scope of the enabled groups) do not allow are removed first, so its client sees no such tool. So are the
+	 * tools of the groups added since that those scopes do not grant: the writes of a group granted only for reading.
+	 */
+	override async connect(transport: Transport): Promise<void> {
+		restrictCollaborationTools(this, collaborationScopesOf(undefined));
+		restrictGrantedTools(this, sessionToolGroupGrant());
+		return super.connect(transport);
+	}
+
 	/**
 	 * Helper to detect Zod schemas more robustly
 	 */
@@ -41,6 +63,17 @@ export class ExtendedMcpServer extends McpServer {
 			typeof obj.parse === 'function' &&
 			typeof obj.safeParse === 'function'
 		);
+	}
+
+	/**
+	 * Zod 4 schemas carry `_zod`: the classic objects of `registerTool`, and the mini objects the SDK builds from the
+	 * shape given to `tool()`, which have no `_def`.
+	 */
+	private isZod4Schema(obj: unknown): obj is z.core.$ZodType {
+		if (typeof obj !== 'object' || obj === null) {
+			return false;
+		}
+		return '_zod' in obj;
 	}
 
 	/**
@@ -86,8 +119,17 @@ export class ExtendedMcpServer extends McpServer {
 
 					if (toolData.inputSchema) {
 						try {
-							// If it's a Zod schema, try to convert it to JSON schema using toJSON if available
-							if (this.isZodSchema(toolData.inputSchema)) {
+							if (this.isZod4Schema(toolData.inputSchema)) {
+								// The conversion the SDK's tools/list makes over stdio (draft-07, input side), so a tool
+								// lists the same parameters on every transport. zod-to-json-schema only reads Zod 3: it
+								// answers a Zod 4 object with an empty definition.
+								inputSchema = z.toJSONSchema(toolData.inputSchema, {
+									target: 'draft-7',
+									io: 'input'
+								}) as typeof inputSchema;
+								logger.debug(`Converted Zod 4 schema to JSON schema for tool: ${name}`);
+							} else if (this.isZodSchema(toolData.inputSchema)) {
+								// If it's a Zod schema, try to convert it to JSON schema using toJSON if available
 								let zodSchema = toolData.inputSchema;
 								// Try to use toJSON (Zod >=3.20.0) or zod-to-json-schema if available
 								if (typeof zodSchema.toJSON === 'function') {
@@ -135,7 +177,8 @@ export class ExtendedMcpServer extends McpServer {
 					toolsList.push({
 						name,
 						description: toolData.description || `Tool: ${name}`,
-						inputSchema
+						inputSchema,
+						...(toolData.annotations && { annotations: toolData.annotations })
 					});
 
 					logger.debug(`Added tool to list: ${name}`);
@@ -167,7 +210,13 @@ export class ExtendedMcpServer extends McpServer {
 				const SENSITIVE = /pass|secret|token|key|auth|credential/i;
 				return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, SENSITIVE.test(k) ? '***' : v]));
 			};
-			logger.debug(`Invoking tool: ${name} with args:`, mask(args as Record<string, unknown>));
+			// A collaboration tool carries people's messages and pages, a tool with private arguments a secret such as a
+			// gift card's PIN: its arguments and answer are never logged, only their names.
+			const privateContent = isCollaborationTool(name) || hasPrivateArguments(name);
+			logger.debug(
+				`Invoking tool: ${name} with args:`,
+				privateContent ? { keys: Object.keys(args || {}) } : mask(args as Record<string, unknown>)
+			);
 
 			// Access the MCP server's internal tool execution
 			const serverInternal = this as any;
@@ -217,11 +266,17 @@ export class ExtendedMcpServer extends McpServer {
 			} else {
 				result = await fn(extra);
 			}
-			logger.debug(`Tool ${name} executed successfully. Result:`, mask(result as Record<string, unknown>));
+			let loggedResult: unknown = '(not logged: private content)';
+			if (!privateContent) {
+				loggedResult = mask(result as Record<string, unknown>);
+			}
+			logger.debug(`Tool ${name} executed successfully. Result:`, loggedResult);
 
 			return result;
 		} catch (error) {
-			logger.error('Error invoking tool:', error);
+			// A tool that lets the HTTP client's error through would log its request headers, the person's token included;
+			// the error of a tool with private content is logged without its message, which can repeat a code or a PIN
+			logger.error('Error invoking tool:', toolFailureForLog(name, error));
 			throw error;
 		}
 	}
@@ -372,7 +427,7 @@ if (isMainModule()) {
 				await TransportFactory.shutdownTransport(currentTransport);
 				logger.log('Transport shutdown completed successfully');
 			} catch (error) {
-				logger.error('Error during shutdown:', error);
+				logger.error('Error during shutdown:', sanitizeForLogging(error));
 				hasShutdownErrors = true;
 			}
 		}

@@ -29,7 +29,13 @@ export enum TokenPurposeEnum {
 	ESTIMATE = 'estimate',
 	APPOINTMENT = 'appointment',
 	INVITE = 'invite',
-	TEAM_JOIN = 'team-join'
+	TEAM_JOIN = 'team-join',
+	/** Proves a right first factor of one user for a few minutes, until a two-factor code completes the sign-in. */
+	TWO_FACTOR_CHALLENGE = 'two-factor-challenge',
+	/** Carries the form and the time its public page was rendered, for the minimum fill time. */
+	PUBLIC_FORM_RENDER = 'public-form-render',
+	/** A proof-of-work challenge a public form asked a visitor to answer. */
+	PUBLIC_FORM_CHALLENGE = 'public-form-challenge'
 }
 
 export type PurposeTokenFailure = 'invalid' | 'expired' | 'purpose' | 'claims';

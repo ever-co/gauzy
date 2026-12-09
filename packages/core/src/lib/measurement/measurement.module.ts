@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { RolePermissionModule } from '../role-permission/role-permission.module';
 import { UnitCategory } from './unit-category.entity';
 import { Unit } from './unit.entity';
+import { UnitConversion } from './unit-conversion.entity';
 import { UnitCategoryController } from './unit-category.controller';
 import { UnitController } from './unit.controller';
 import { UnitCategoryService } from './unit-category.service';
@@ -19,6 +20,8 @@ import { TypeOrmUnitCategoryRepository } from './repository/type-orm-unit-catego
 import { MikroOrmUnitCategoryRepository } from './repository/mikro-orm-unit-category.repository';
 import { TypeOrmUnitRepository } from './repository/type-orm-unit.repository';
 import { MikroOrmUnitRepository } from './repository/mikro-orm-unit.repository';
+import { TypeOrmUnitConversionRepository } from './repository/type-orm-unit-conversion.repository';
+import { MikroOrmUnitConversionRepository } from './repository/mikro-orm-unit-conversion.repository';
 
 /**
  * The measurement families and the units inside them.
@@ -34,8 +37,8 @@ import { MikroOrmUnitRepository } from './repository/mikro-orm-unit.repository';
  */
 @Module({
 	imports: [
-		TypeOrmModule.forFeature([UnitCategory, Unit]),
-		MikroOrmModule.forFeature([UnitCategory, Unit]),
+		TypeOrmModule.forFeature([UnitCategory, Unit, UnitConversion]),
+		MikroOrmModule.forFeature([UnitCategory, Unit, UnitConversion]),
 		RolePermissionModule
 	],
 	controllers: [UnitCategoryController, UnitController],
@@ -48,6 +51,8 @@ import { MikroOrmUnitRepository } from './repository/mikro-orm-unit.repository';
 		MikroOrmUnitCategoryRepository,
 		TypeOrmUnitRepository,
 		MikroOrmUnitRepository,
+		TypeOrmUnitConversionRepository,
+		MikroOrmUnitConversionRepository,
 		{
 			provide: MEASUREMENT_AUDIT_CONNECTION,
 			useFactory: (dataSource?: DataSource, mikroOrm?: MikroORM) =>

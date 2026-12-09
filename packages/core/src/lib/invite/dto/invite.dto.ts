@@ -1,6 +1,6 @@
 import { InvitationExpirationEnum, InvitationTypeEnum } from '@gauzy/contracts';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, ArrayNotEmpty, IsOptional, ValidateIf, IsString } from 'class-validator';
+import { IsEnum, ArrayNotEmpty, IsOptional, ValidateIf, IsString, IsBoolean } from 'class-validator';
 import { TenantOrganizationBaseDTO } from './../../core/dto';
 
 /**
@@ -36,4 +36,9 @@ export class InviteDTO extends TenantOrganizationBaseDTO {
 
 	@ApiPropertyOptional({ type: () => String })
 	readonly callbackUrl: string;
+
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	readonly isTeamManager?: boolean;
 }

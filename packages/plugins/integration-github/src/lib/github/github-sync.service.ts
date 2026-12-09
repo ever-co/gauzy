@@ -19,7 +19,9 @@ import {
 	IOrganizationGithubRepository,
 	IIntegrationMap,
 	GithubRepositoryStatusEnum,
-	ID
+	ID,
+	hasGithubSyncLabel,
+	resolveGithubSyncLabel
 } from '@gauzy/contracts';
 import {
 	AutomationLabelSyncCommand,
@@ -33,6 +35,7 @@ import {
 } from '@gauzy/core';
 import { arrayToObject, isNotEmpty, sleep } from '@gauzy/utils';
 import { OctokitService } from '../probot/octokit.service';
+import { excludeGithubPullRequests } from './github-issue-filter';
 import { GithubRepositoryService } from './repository/github-repository.service';
 import { IntegrationSyncGithubRepositoryIssueCommand } from './repository/issue/commands';
 
@@ -225,7 +228,10 @@ export class GithubSyncService {
 			const { organizationId, repository } = input;
 
 			const tenantId = RequestContext.currentTenantId() || input.tenantId;
-			const issues: IGithubIssue[] = Array.isArray(input.issues) ? input.issues : [input.issues];
+			// The repository issues list also holds pull requests: they are not issues, so they are not synced as tasks.
+			const issues: IGithubIssue[] = excludeGithubPullRequests(
+				Array.isArray(input.issues) ? input.issues : [input.issues]
+			);
 
 			// Step 1: Retrieve integration settings tied to the specified organization
 			const { entitySettings } = await this._integrationTenantService.findOneByIdString(integrationId, {
@@ -592,6 +598,9 @@ export class GithubSyncService {
 	/**
 	 * Determines whether an issue should be synchronized based on project settings.
 	 *
+	 * A project that syncs only labelled issues matches them on its own label, or on the default one
+	 * when it has none (see `resolveGithubSyncLabel`).
+	 *
 	 * @param project - The project configuration.
 	 * @param issue - The GitHub issue to be synchronized.
 	 * @returns A boolean indicating whether the issue should be synchronized.
@@ -601,7 +610,7 @@ export class GithubSyncService {
 			return false;
 		}
 		if (project.isTasksAutoSyncOnLabel) {
-			return !!issue.labels.find((label) => label.name.trim() === project.syncTag.trim());
+			return hasGithubSyncLabel(issue.labels, resolveGithubSyncLabel(project.syncTag));
 		}
 		return true;
 	}
@@ -736,7 +745,7 @@ export class GithubSyncService {
 				});
 				if (Array.isArray(response.data) && response.data.length > 0) {
 					// Append the retrieved issues to the result array
-					issues.push(...response.data);
+					issues.push(...excludeGithubPullRequests<IGithubIssue>(response.data)); // pull requests are listed with the issues
 					// Check if there are more issues on the next page
 					hasMoreIssues = response.data.length === per_page;
 				} else {

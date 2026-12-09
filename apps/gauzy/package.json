@@ -6,10 +6,10 @@
 	"homepage": "https://gauzy.co",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy.git"
+		"url": "https://github.com/ever-co/gauzy.git"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"private": true,
 	"author": {
@@ -58,12 +58,19 @@
 		"@gauzy/plugin-dashboard-time-track-angular-ui": "^0.1.0",
 		"@gauzy/plugin-dashboard-time-track-react-ui": "^0.1.0",
 		"@gauzy/plugin-docs-ui": "^0.1.0",
+		"@gauzy/plugin-chat-ui": "^0.1.0",
+		"@gauzy/plugin-task-automations-ui": "^0.1.0",
+		"@gauzy/plugin-task-views-ui": "^0.1.0",
 		"@gauzy/plugin-inbox-ui": "^0.1.0",
 		"@gauzy/plugin-auth-zitadel-ui": "^0.1.0",
 		"@gauzy/plugin-ever-stats-ui": "^0.1.0",
 		"@gauzy/plugin-ever-connect-ui": "^0.1.0",
 		"@gauzy/plugin-integration-ever-async-ui": "^0.1.0",
 		"@gauzy/plugin-integration-ever-works-ui": "^0.1.0",
+		"@gauzy/plugin-integration-linear-ui": "^0.1.0",
+		"@gauzy/plugin-integration-asana-ui": "^0.1.0",
+		"@gauzy/plugin-integration-trello-ui": "^0.1.0",
+		"@gauzy/plugin-integration-jira-ui": "^0.1.0",
 		"@gauzy/plugin-job-employee-ui": "^0.1.0",
 		"@gauzy/plugin-jobs-ui": "^0.1.0",
 		"@gauzy/plugin-job-proposal-ui": "^0.1.0",
@@ -191,7 +198,7 @@
 		"karma-coverage-istanbul-reporter": "^3.0.3",
 		"karma-jasmine": "^5.1.0",
 		"karma-jasmine-html-reporter": "^2.3.0",
-		"terser": "^5.51.2",
+		"terser": "^5.51.4",
 		"terser-webpack-plugin": "^5.6.1",
 		"webpack": "5.111.1",
 		"webpack-cli": "7.2.3",

@@ -1,43 +1,147 @@
-<nb-card>
-	<nb-card-body class="receipt-image p-0">
-		<ngx-image-uploader
-			[folder]="'attach_receipts'"
-			(changeHoverState)="hoverState = $event"
-			(uploadedImageAsset)="updateImageAsset($event)"
-		></ngx-image-uploader>
-
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			xmlns:xlink="http://www.w3.org/1999/xlink"
-			width="68"
-			height="68"
-			viewBox="0 0 68 68"
-			[style.opacity]="hoverState ? '1' : '0.3'"
+<nb-card class="receipt-dialog">
+	<nb-card-header class="receipt-header">
+		<h5 class="title">{{ 'EXPENSE_VIEW.RECEIPT' | translate }}</h5>
+		<!-- Closing mid-upload would drop the file the upload is storing: the dialog waits for it. -->
+		<button
+			type="button"
+			class="close-button"
+			[attr.aria-label]="'BUTTONS.CLOSE' | translate"
+			[disabled]="uploading"
+			(click)="cancelReceipt()"
 		>
-			<defs>
-				<path
-					id="a"
-					d="M28.667 31.333a2 2 0 1 0-.002-4.001 2 2 0 0 0 .002 4.001m13.333 12H26.748l9.34-7.793c.328-.279.923-.277 1.244-.001l6.001 5.12V42c0 .736-.597 1.333-1.333 1.333M26 24.667h16c.736 0 1.333.597 1.333 1.333v11.152l-4.27-3.643c-1.32-1.122-3.386-1.122-4.694-.008l-9.702 8.096V26c0-.736.597-1.333 1.333-1.333M42 22H26c-2.205 0-4 1.795-4 4v16c0 2.205 1.795 4 4 4h16c2.205 0 4-1.795 4-4V26c0-2.205-1.795-4-4-4"
-				/>
-			</defs>
-			<g fill="none" fill-rule="evenodd">
-				<circle cx="34" cy="34" r="34" fill="#0091FF" opacity=".3" />
-				<circle cx="34" cy="34" r="26" fill="#0091FF" opacity=".9" />
-				<use fill="#FFF" fill-rule="nonzero" xlink:href="#a" />
-			</g>
-		</svg>
-
-		<div class="image-overlay" [style.opacity]="hoverState ? '0.2' : '0'"></div>
-
+			<i class="fas fa-times" aria-hidden="true"></i>
+		</button>
+	</nb-card-header>
+	<nb-card-body class="receipt-body">
+		<!--
+			The uploaders stay on the page while their file uploads: removing one mid-upload would drop the result
+			it reports, and the dialog would never leave "Uploading…". They are disabled instead.
+		-->
 		@if (imageUrl) {
-		<img [src]="imageUrl" alt="Receipt Image" (mouseenter)="hoverState = true" (mouseleave)="hoverState = false" />
+			<!-- The receipt itself; it opens at full size in a new tab. -->
+			<a
+				class="receipt-preview"
+				[class.receipt-preview--busy]="uploading"
+				[href]="imageUrl"
+				target="_blank"
+				rel="noopener noreferrer"
+				[attr.aria-label]="'EXPENSE_VIEW.OPEN_RECEIPT' | translate"
+			>
+				@if (!previewBroken) {
+					<!-- No referrer: a file host that refuses images embedded on other sites answers 403 to one. -->
+					<img
+						[src]="imageUrl"
+						[alt]="'EXPENSE_VIEW.RECEIPT' | translate"
+						referrerpolicy="no-referrer"
+						(error)="previewBroken = true"
+					/>
+				} @else {
+					<span class="receipt-file">
+						<nb-icon icon="file-outline" aria-hidden="true"></nb-icon>
+						<span class="receipt-file-name">{{ imageUrl }}</span>
+					</span>
+				}
+				@if (uploading) {
+					<span class="receipt-progress" role="status">
+						<span class="receipt-spinner" aria-hidden="true"></span>
+						<span class="receipt-zone-title">{{ 'EXPENSE_VIEW.RECEIPT_UPLOADING' | translate }}</span>
+					</span>
+				}
+			</a>
+		} @else {
+			<!-- Nothing attached: the whole zone opens the file picker. -->
+			<div class="receipt-zone" [class.receipt-zone--busy]="uploading">
+				@if (uploading) {
+					<span class="receipt-spinner" aria-hidden="true"></span>
+					<span class="receipt-zone-title" role="status">{{ 'EXPENSE_VIEW.RECEIPT_UPLOADING' | translate }}</span>
+				} @else {
+					<nb-icon class="receipt-zone-icon" icon="cloud-upload-outline" aria-hidden="true"></nb-icon>
+					<span class="receipt-zone-title">{{ 'EXPENSE_VIEW.RECEIPT_UPLOAD' | translate }}</span>
+					<span class="empty-hint">{{ 'EXPENSE_VIEW.RECEIPT_UPLOAD_HINT' | translate }}</span>
+				}
+				<ngx-image-uploader
+					[folder]="'attach_receipts'"
+					[accept]="accept"
+					[disabled]="uploading"
+					[styles]="pickerStyles"
+					[ariaLabel]="'EXPENSE_VIEW.RECEIPT_UPLOAD' | translate"
+					(uploadStarted)="onUploadStarted()"
+					(uploadedImageAsset)="updateImageAsset($event)"
+					(uploadImageAssetError)="handleUploadError($event)"
+				></ngx-image-uploader>
+			</div>
+		}
+
+		@if (error) {
+			<p class="receipt-error" role="alert">
+				<nb-icon icon="alert-circle-outline" aria-hidden="true"></nb-icon>
+				{{ error | translate }}
+			</p>
+		}
+
+		<!-- An attached receipt can be opened, replaced or taken off the expense. -->
+		@if (imageUrl) {
+			<div class="receipt-actions">
+				<a nbButton outline size="tiny" status="basic" [href]="imageUrl" target="_blank" rel="noopener noreferrer">
+					<nb-icon icon="external-link-outline" aria-hidden="true"></nb-icon>
+					{{ 'EXPENSE_VIEW.OPEN_RECEIPT' | translate }}
+				</a>
+				<!-- A real button look; the uploader's transparent file input on top takes the click. -->
+				<span class="receipt-replace" [class.receipt-replace--disabled]="uploading">
+					<button
+						nbButton
+						outline
+						size="tiny"
+						status="basic"
+						type="button"
+						tabindex="-1"
+						aria-hidden="true"
+						[disabled]="uploading"
+					>
+						<nb-icon icon="refresh-outline" aria-hidden="true"></nb-icon>
+						{{ 'EXPENSE_VIEW.RECEIPT_REPLACE' | translate }}
+					</button>
+					<ngx-image-uploader
+						[folder]="'attach_receipts'"
+						[accept]="accept"
+						[disabled]="uploading"
+						[styles]="pickerStyles"
+						[ariaLabel]="'EXPENSE_VIEW.RECEIPT_REPLACE' | translate"
+						(uploadStarted)="onUploadStarted()"
+						(uploadedImageAsset)="updateImageAsset($event)"
+						(uploadImageAssetError)="handleUploadError($event)"
+					></ngx-image-uploader>
+				</span>
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="danger"
+					type="button"
+					class="receipt-remove"
+					[disabled]="uploading"
+					(click)="removeReceipt()"
+				>
+					<nb-icon icon="trash-2-outline" aria-hidden="true"></nb-icon>
+					{{ 'BUTTONS.REMOVE' | translate }}
+				</button>
+			</div>
 		}
 	</nb-card-body>
-	<nb-card-footer class="text-left">
-		<button (click)="cancelReceipt()" status="basic" outline nbButton>
+	<nb-card-footer class="receipt-footer">
+		<button nbButton outline status="basic" size="small" type="button" [disabled]="uploading" (click)="cancelReceipt()">
 			{{ 'BUTTONS.CANCEL' | translate }}
 		</button>
-		<button [disabled]="disable" (click)="saveReceipt()" status="success" nbButton class="mr-3 ml-3">
+		<button
+			nbButton
+			status="primary"
+			size="small"
+			type="button"
+			class="save-button"
+			[disabled]="!changed || uploading"
+			(click)="saveReceipt()"
+		>
+			<nb-icon icon="save-outline" aria-hidden="true"></nb-icon>
 			{{ 'BUTTONS.SAVE' | translate }}
 		</button>
 	</nb-card-footer>

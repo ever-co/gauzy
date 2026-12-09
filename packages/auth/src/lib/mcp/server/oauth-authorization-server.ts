@@ -907,7 +907,7 @@ export class OAuth2AuthorizationServer {
 				`${this.config.baseUrl}${this.config.introspectionEndpoint}` : undefined,
 			userinfo_endpoint: this.config.userInfoEndpoint ?
 				`${this.config.baseUrl}${this.config.userInfoEndpoint}` : undefined,
-			scopes_supported: ['openid', 'profile', 'email', 'roles', 'mcp.read', 'mcp.write', 'mcp.admin'],
+			scopes_supported: ['openid', 'profile', 'email', 'roles', 'mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write', 'timesheets:read', 'tax:read', 'purchasing:read', 'purchasing:write', 'pricing:read', 'promotions:read', 'subscriptions:read', 'subscriptions:write', 'admin-console:read', 'admin-console:write'],
 			response_types_supported: ['code'],
 			grant_types_supported: ['authorization_code', 'refresh_token', 'client_credentials'],
 			code_challenge_methods_supported: ['S256', 'plain'],
@@ -1155,10 +1155,26 @@ export class OAuth2AuthorizationServer {
 						params.redirect_uri,
 						'invalid_request',
 						'PKCE (S256) is required for public clients',
+						undefined,
 						params.state,
 						params.client_id
 					);
 				}
+			}
+
+			// A request naming no scope the client is registered for is refused now, as its consent would be: the
+			// consent page would ask the user to allow nothing.
+			const requestedScopes = params.scope ? params.scope.split(' ') : ['mcp.read'];
+			if (!requestedScopes.some((scope) => client.scopes.includes(scope))) {
+				return this.errorHandler.handleOAuthRedirectError(
+					res,
+					params.redirect_uri,
+					'invalid_scope',
+					'No permitted scopes requested',
+					undefined,
+					params.state,
+					params.client_id
+				);
 			}
 
 			// Check if user is authenticated
@@ -1231,6 +1247,7 @@ export class OAuth2AuthorizationServer {
 					redirect_uri,
 					'access_denied',
 					'User not authenticated',
+					undefined,
 					state
 				);
 			}
@@ -1250,6 +1267,7 @@ export class OAuth2AuthorizationServer {
 					redirect_uri,
 					'access_denied',
 					'User denied authorization',
+					undefined,
 					state
 				);
 			}
@@ -1280,6 +1298,7 @@ export class OAuth2AuthorizationServer {
 					redirect_uri,
 					'invalid_scope',
 					'No permitted scopes requested',
+					undefined,
 					state,
 					client_id
 				);
@@ -2051,10 +2070,14 @@ export class OAuth2AuthorizationServer {
 	}
 
 	/**
-	 * Generate user consent form with CSRF token
+	 * Generate user consent form with CSRF token.
+	 *
+	 * The form lists only the requested scopes the client is registered for: those are what a consent grants, since
+	 * the consent submission keeps no other, so the page never asks the user to allow a scope the client will not get.
 	 */
 	private generateConsentForm(params: AuthorizeRequest, client: OAuth2Client, user?: AuthenticatedUser, csrfToken?: string): string {
-		const scopes = params.scope ? params.scope.split(' ') : ['mcp.read'];
+		const requested = params.scope ? params.scope.split(' ') : ['mcp.read'];
+		const scopes = requested.filter((scope) => client.scopes.includes(scope));
 		const scopeDescriptions = this.getScopeDescriptions();
 		return this.buildConsentFormHtml(params, client, user, scopes, scopeDescriptions, csrfToken);
 	}
@@ -2067,6 +2090,22 @@ export class OAuth2AuthorizationServer {
 			'mcp.read': 'Read access to your MCP data and tools',
 			'mcp.write': 'Write access to modify your MCP data',
 			'mcp.admin': 'Administrative access to manage your MCP resources',
+			'chat:read': 'Read your conversations and messages',
+			'chat:write': 'Post messages and mark conversations read in your name',
+			'docs:read': 'Read and search your pages',
+			'docs:write': 'Create pages and change their text in your name',
+			'inbox:read': 'Read your inbox and its counts',
+			'inbox:write': 'Change the state of your inbox entries',
+			'timesheets:read': 'Read the timesheets you may review',
+			'tax:read': 'Determine the taxes of a sale or a purchase',
+			'purchasing:read': 'Read purchase orders and vendor terms',
+			'purchasing:write': 'Send purchase orders and record receipts in your name',
+			'pricing:read': 'Simulate the prices of your price lists',
+			'promotions:read': 'Read promotions, validate coupons and check gift card balances',
+			'subscriptions:read': 'Read subscriptions, their plans and their billing cycles',
+			'subscriptions:write': 'Create subscriptions in your name, which later billing runs charge your customers for',
+			'admin-console:read': 'Read the jobs, dead letters, workers, queues and settings of the installation you operate',
+			'admin-console:write': 'Run, pause and reschedule jobs, replay or discard dead letters and change installation settings in your name',
 			'openid': 'Access to your identity information',
 			'profile': 'Access to your basic profile information',
 			'email': 'Access to your email address',
@@ -2289,6 +2328,7 @@ export class OAuth2AuthorizationServer {
 							req.body.redirect_uri,
 							'invalid_request',
 							'CSRF protection failed',
+							undefined,
 							req.body.state,
 							req.body.client_id
 						);

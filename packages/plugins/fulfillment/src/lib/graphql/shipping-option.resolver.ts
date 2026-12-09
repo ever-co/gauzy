@@ -18,6 +18,7 @@ import { IShippingEligibilityContext, ShippingOptionService } from '../shipping-
 import { ShippingProfile } from '../shipping-profile/shipping-profile.entity';
 import { ShippingProfileService } from '../shipping-profile/shipping-profile.service';
 import { ShippingProfileVariant } from '../shipping-profile-variant/shipping-profile-variant.entity';
+import { FEATURE_FULFILLMENT } from '../fulfillment.features';
 import { FULFILLMENT_PERMISSIONS } from '../fulfillment.permissions';
 import { IShippingOptionConnection, IShippingOptionEligibility, IShippingProfileConnection, IShippingRate } from './types';
 import { updateChanges, withoutRequestMembers } from './update-input';
@@ -43,14 +44,13 @@ import { updateChanges, withoutRequestMembers } from './update-input';
  * that switched the capability off is answered the refusal a disabled capability's routes answer with a
  * 404.
  *
- * No code of this plugin's own stands beside it, and that is deliberate: `FEATURE_FULFILLMENT` is
- * declared by the fulfilment catalogue but stated by none of the controllers serving the same resources,
- * and a code stated here and not there would refuse over GraphQL what REST serves. `FeatureFlagGuard`
- * now requires every code a class states, so the day the routes state it, this class states it with them.
+ * `FEATURE_FULFILLMENT` stands beside it, the code the controllers serving the same resources state, so
+ * GraphQL never serves what REST refuses. `FeatureFlagGuard` requires every code a class states.
  */
 @Resolver(() => ShippingOption)
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(FEATURE_FULFILLMENT)
 @Permissions(FULFILLMENT_PERMISSIONS.SHIPPING_OPTIONS_VIEW)
 export class ShippingOptionResolver {
 	constructor(

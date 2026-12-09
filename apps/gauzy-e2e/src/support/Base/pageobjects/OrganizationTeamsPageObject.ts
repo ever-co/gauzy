@@ -34,7 +34,7 @@ export const OrganizationTeamsPage = {
 	employeeMultiSelectCss: '.editable ga-employee-multi-select:has-text("Add or Remove Members") nb-select',
 	managerMultiSelectCss: '.editable ga-employee-multi-select:has-text("Add or Remove Managers") nb-select',
 	selectDropdownOptionCss: '.option-list nb-option',
-	saveButtonCss: 'button[status="success"]:has-text("Save")',
+	saveButtonCss: '.editable button[status="primary"]:has-text("Save")',
 	editButtonCss: 'button.action.primary',
 	deleteButtonCss: 'button.action:has(nb-icon[icon="trash-2-outline"])',
 	confirmDeleteButtonCss: 'nb-card-footer > button[status="danger"]',

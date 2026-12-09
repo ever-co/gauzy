@@ -1,13 +1,21 @@
-<div class="docs-stats-line" *ngIf="visible" role="group" [attr.aria-label]="'DOCS.STATS.ARIA' | translate">
-	<span class="docs-stat" *ngFor="let tile of tiles; trackBy: trackByLabel">
-		<span class="docs-stat-label">{{ tile.labelKey | translate }}</span>
-		<span
-			class="docs-stat-value"
-			[style.color]="tile.color || null"
-			[nbTooltip]="(tile.labelKey | translate) + ': ' + tile.value"
-			nbTooltipStatus="basic"
-			>{{ tile.value }}</span
-		>
-	</span>
-	<nb-icon *ngIf="loading" icon="loader-outline" class="docs-stats-spinner"></nb-icon>
-</div>
+<!-- Overview strip — same pattern as the employee page's facts strip: a muted
+     label over each figure, the cells divided by hairlines. -->
+@if (visible) {
+	<dl class="docs-facts" [attr.aria-label]="'DOCS.STATS.ARIA' | translate">
+		@for (tile of tiles; track trackByLabel($index, tile)) {
+			<div class="docs-fact">
+				<dt>{{ tile.labelKey | translate }}</dt>
+				<dd
+					[style.color]="tile.color || null"
+					[nbTooltip]="(tile.labelKey | translate) + ': ' + tile.value"
+					nbTooltipStatus="basic"
+				>
+					{{ tile.value }}
+				</dd>
+			</div>
+		}
+		@if (loading) {
+			<nb-icon icon="loader-outline" class="docs-stats-spinner"></nb-icon>
+		}
+	</dl>
+}

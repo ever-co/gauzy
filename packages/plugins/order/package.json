@@ -10,11 +10,11 @@
 	"license": "AGPL-3.0",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy",
+		"url": "https://github.com/ever-co/gauzy",
 		"directory": "packages/plugins/order"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"homepage": "https://ever.co",
 	"private": true,
@@ -47,6 +47,7 @@
 		"@nestjs/mapped-types": "^12.0.0",
 		"@nestjs/schedule": "^12.0.2",
 		"@nestjs/swagger": "^12.0.2",
+		"@nestjs/throttler": "^6.7.1",
 		"@nestjs/typeorm": "^12.0.2",
 		"chalk": "^4.1.0",
 		"class-validator": "^0.15.1",

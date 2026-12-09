@@ -16,6 +16,7 @@ import { FeatureFlag } from '@gauzy/common';
 import { OrderService } from '../order/order.service';
 import { ORDER_EVENTS } from '../order.types';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import { ORDER_STREAMED_EVENTS } from '../order-streamed-events';
 import { Order } from './types';
 
@@ -36,7 +37,7 @@ import { Order } from './types';
  * the subscriber's tenant, so a subscriber receives exactly what `order(id:)` would answer it — or nothing.
  *
  * **The same gates as the order queries**: the tenant and permission guards, the GraphQL feature
- * (`FEATURE_GRAPHQL`) and `ORDERS_VIEW` on the class and on each field.
+ * (`FEATURE_GRAPHQL`), the order feature (`FEATURE_ORDER`) and `ORDERS_VIEW` on the class and on each field.
  *
  * Handover 2026-10-13 §4.J (owner decision 8, "Add a gate + build backlog"): `checkoutCompleted` was promised by
  * the design and served by nothing (§7.65 item 19); `orderChanged` is the typed field for the `order` aggregate
@@ -45,6 +46,7 @@ import { Order } from './types';
 @Resolver()
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 export class OrderSubscriptionResolver {
 	constructor(

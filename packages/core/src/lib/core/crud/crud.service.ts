@@ -62,6 +62,7 @@ import {
 import { collapseRelationMirrors, stateRelationsFromMirrors } from './mikro-orm-scope-column.helper';
 import { withoutUnloadedReferences } from './mikro-orm-serialize.helper';
 import { assertSensitiveRelationsAllowed } from '../util/sensitive-relations.helper';
+import { assertCallerColumnsAllowed, CallerColumnCheckOptions } from '../util/caller-restricted-columns.helper';
 import { redactDatabaseError, safeErrorMessage, toClientSafeError } from '../errors/database-error';
 import {
 	ICountByOptions,
@@ -198,6 +199,18 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	}
 
 	/**
+	 * Refuses a read whose caller-supplied `where`, `order` or `select` names a credential column, or a rate
+	 * column without the right that sets rates (see `assertCallerColumnsAllowed`). Lookups a service builds
+	 * itself are not affected.
+	 *
+	 * @param read - The find options about to be issued.
+	 * @param options - Set `queryIsWhere` when the read takes a bare `where`.
+	 */
+	protected assertCallerColumnsPermitted(read?: unknown, options?: CallerColumnCheckOptions): void {
+		assertCallerColumnsAllowed(this.typeOrmRepository?.metadata, read, options);
+	}
+
+	/**
 	 * Count the number of entities based on the provided options.
 	 *
 	 * @param options - Options for counting entities.
@@ -205,6 +218,7 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	 */
 	public async count(options?: ICountOptions<T>): Promise<number> {
 		options = withDeletedAsStated(options);
+		this.assertCallerColumnsPermitted(options);
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM:
 				const { where, mikroOptions } = parseTypeORMFindToMikroOrm<T>(options as FindManyOptions);
@@ -225,6 +239,7 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	 * @returns
 	 */
 	public async countBy(options?: ICountByOptions<T>): Promise<number> {
+		this.assertCallerColumnsPermitted({ where: options }, { queryIsWhere: true });
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM:
 				const { where, mikroOptions } = parseTypeORMFindToMikroOrm<T>({ where: options } as FindManyOptions);
@@ -260,6 +275,7 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	public async findAll(options?: IFindManyOptions<T>): Promise<IPagination<T>> {
 		options = withDeletedAsStated(options);
 		this.assertRelationsPermitted(options);
+		this.assertCallerColumnsPermitted(options);
 
 		const emptyWindow = statesEmptyWindow(options);
 		const read = emptyWindow ? ({ ...options, take: 1 } as IFindManyOptions<T>) : options;
@@ -298,6 +314,7 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	public async find(options?: IFindManyOptions<T>): Promise<T[]> {
 		options = withDeletedAsStated(options);
 		this.assertRelationsPermitted(options);
+		this.assertCallerColumnsPermitted(options);
 
 		if (statesEmptyWindow(options)) {
 			return [];
@@ -327,6 +344,7 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	public async paginate(options?: IFindManyOptions<T>): Promise<IPagination<T>> {
 		options = withDeletedAsStated(options);
 		this.assertRelationsPermitted(options);
+		this.assertCallerColumnsPermitted(options);
 
 		try {
 			let total: number;
@@ -384,6 +402,7 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 		// Asserted outside the try: the catch below turns any throw into `{ success: false }`, which
 		// would swallow the ForbiddenException instead of refusing the read.
 		this.assertRelationsPermitted(options);
+		this.assertCallerColumnsPermitted(options);
 
 		try {
 			// A lookup "by id" with no id must not become a lookup for ANY row: TypeORM omits an
@@ -404,10 +423,8 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 				case MultiORMEnum.TypeORM:
 					options = options as FindOneOptions<T>;
 					record = await this.typeOrmRepository.findOneOrFail({
-						where: {
-							id,
-							...(options && options.where ? options.where : {})
-						},
+						// Every alternative of a list condition gets the id (see concatIdToWhere).
+						where: concatIdToWhere(id, options?.where as any) as FindOptionsWhere<T> | FindOptionsWhere<T>[],
 						...(options && options.select ? { select: parseFindOptionsSelect(options.select) } : {}),
 						...(options && options.relations
 							? { relations: parseFindOptionsRelations(options.relations) }
@@ -441,6 +458,7 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 		options = withDeletedAsStated(options);
 		// See findOneOrFailByIdString: the catch below would swallow the ForbiddenException.
 		this.assertRelationsPermitted(options);
+		this.assertCallerColumnsPermitted(options);
 
 		try {
 			let record: T;
@@ -485,6 +503,8 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	 * @returns Whether a record was found, and the record.
 	 */
 	public async findOneOrFailByWhereOptions(options: IFindWhereOptions<T>): Promise<ITryRequest<T>> {
+		this.assertCallerColumnsPermitted({ where: options });
+
 		try {
 			let record: T;
 			switch (this.ormType) {
@@ -528,6 +548,7 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	public async findOneByIdString(id: ID, options?: IFindOneOptions<T>): Promise<T> {
 		options = withDeletedAsStated(options);
 		this.assertRelationsPermitted(options);
+		this.assertCallerColumnsPermitted(options);
 
 		// See findOneOrFailByIdString: an empty id must fail closed, never match an arbitrary row.
 		if (!id) {
@@ -543,10 +564,8 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 			case MultiORMEnum.TypeORM:
 				options = options as FindOneOptions<T>;
 				record = await this.typeOrmRepository.findOne({
-					where: {
-						id,
-						...(options && options.where ? options.where : {})
-					},
+					// Every alternative of a list condition gets the id (see concatIdToWhere).
+					where: concatIdToWhere(id, options?.where as any) as FindOptionsWhere<T> | FindOptionsWhere<T>[],
 					...(options && options.select ? { select: parseFindOptionsSelect(options.select) } : {}),
 					...(options && options.relations
 						? { relations: parseFindOptionsRelations(options.relations) }
@@ -590,6 +609,7 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	public async findOneByOptions(options: IFindOneOptions<T>): Promise<T> {
 		options = withDeletedAsStated(options);
 		this.assertRelationsPermitted(options);
+		this.assertCallerColumnsPermitted(options);
 
 		let record: T;
 		switch (this.ormType) {
@@ -624,6 +644,8 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	 * @throws NotFoundException when no record matches.
 	 */
 	public async findOneByWhereOptions(options: IFindWhereOptions<T>): Promise<T> {
+		this.assertCallerColumnsPermitted({ where: options });
+
 		let record: T;
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM:
@@ -872,35 +894,44 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	 * Supports multiple ORM types, and throws if the ORM type is unsupported.
 	 *
 	 * @param criteria - Identifier or condition to delete specific record(s).
+	 * @param options - `withDeleted: true` deletes soft-deleted rows too. TypeORM's delete never filters them out;
+	 * MikroORM applies its soft-delete filter to a native delete as it does to a read, so the filter is lifted for the
+	 * statement.
 	 * @returns {Promise<DeleteResult>} - Result indicating the number of affected records.
+	 * @throws NotFoundException when the statement fails, with the driver's error as its `cause`.
 	 */
-	public async delete(criteria: string | number | FindOptionsWhere<T>): Promise<DeleteResult> {
+	public async delete(
+		criteria: string | number | FindOptionsWhere<T>,
+		options?: { withDeleted?: boolean }
+	): Promise<DeleteResult> {
 		// Outside the try: a malformed criteria is a 400 of its own, not a wrapped not-found.
 		assertCriteriaHasPredicate(criteria, 'delete');
 		try {
 			switch (this.ormType) {
-				case MultiORMEnum.MikroORM:
+				case MultiORMEnum.MikroORM: {
 					// Determine the appropriate filter for MikroORM based on the criteria type
-					let filter: MikroFilterQuery<T>;
-					if (typeof criteria === 'object') {
-						filter = criteria as MikroFilterQuery<T>;
-					} else {
-						filter = { id: criteria } as MikroFilterQuery<T>;
-					}
+					const filter: MikroFilterQuery<T> =
+						typeof criteria === 'object' ? (criteria as MikroFilterQuery<T>) : ({ id: criteria } as MikroFilterQuery<T>);
 
-					// Convert the filter to MikroORM-specific where and options
-					let { where, mikroOptions } = parseTypeORMFindToMikroOrm<T>({ where: filter } as FindManyOptions);
+					// Convert the filter to MikroORM-specific where and options (`withDeleted` lifts the soft-delete filter)
+					const { where, mikroOptions } = parseTypeORMFindToMikroOrm<T>({
+						where: filter,
+						withDeleted: options?.withDeleted === true
+					} as FindManyOptions);
 
 					// Execute delete operation with MikroORM
 					const affected = await this.mikroOrmRepository.nativeDelete(where, mikroOptions);
 					return { affected } as DeleteResult;
+				}
 				case MultiORMEnum.TypeORM:
 					return await this.typeOrmRepository.delete(criteria);
 				default:
 					throw new Error(`Not implemented for ${this.ormType}`);
 			}
 		} catch (error) {
-			throw new NotFoundException(`The record was not found`, safeErrorMessage(error));
+			// The answer stays a 404 with the redacted message; the driver's error goes along as `cause` (never into the
+			// response), so a caller can tell a refused delete — a row other rows still reference — from a missing one.
+			throw new NotFoundException(`The record was not found`, { cause: error, description: safeErrorMessage(error) });
 		}
 	}
 

@@ -1,4 +1,28 @@
+import { FeatureEnum } from '@gauzy/contracts';
 import { PluginFeatureContribution } from '@gauzy/plugin';
+
+/**
+ * Carries a feature code this plugin gates its endpoints with.
+ *
+ * @param code The feature code.
+ * @returns The code, in the shape the guard reads its metadata in.
+ */
+function feature(code: string): FeatureEnum {
+	return code as unknown as FeatureEnum;
+}
+
+/**
+ * The codes `@FeatureFlag` reads on this plugin's controllers and resolvers.
+ *
+ * Carts and orders reach the promotion engine and the usage ledgers in process, so neither code changes what
+ * they are discounted.
+ */
+export const PromotionFeatures = {
+	/** Promotions, their actions and usage, coupons, campaigns and their budgets. */
+	PROMOTION: feature('FEATURE_PROMOTION'),
+	/** Gift cards and their ledger. */
+	GIFT_CARDS: feature('FEATURE_GIFT_CARDS')
+} as const;
 
 /**
  * The feature flags this plugin contributes.

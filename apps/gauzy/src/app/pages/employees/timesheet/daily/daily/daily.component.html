@@ -132,8 +132,13 @@
 										</span>
 									</div>
 									<div class="col source-version">
+										<!-- The stored value CLOC is the old time tracker that is now Ever Teams: show its label, not the raw value. -->
 										<ngx-badge-label
-											[text]="$safeNavigationMigration(log?.source) | replace: '_' : ' ' | titlecase"
+											[text]="
+												log?.source === 'CLOC'
+													? ('TIMESHEET.SOURCES.CLOC' | translate)
+													: ($safeNavigationMigration(log?.source) | replace: '_' : ' ' | titlecase)
+											"
 											class="badge-item"
 										></ngx-badge-label>
 										@if (log?.version) {

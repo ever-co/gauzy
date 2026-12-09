@@ -32,6 +32,7 @@ describe('readEverConnectConfig', () => {
 			apiUrl: 'https://api.ever.co',
 			installSource: 'self-hosted',
 			cloud: false,
+			cloudOperatorUserIds: [],
 			feedMode: 'longpoll',
 			deny: [],
 			connectCode: null,
@@ -41,8 +42,58 @@ describe('readEverConnectConfig', () => {
 			returnUrl: null,
 			returnUnusable: false,
 			issuer: null,
-			localPlatform: false
+			localPlatform: false,
+			signIn: {
+				redirectUri: 'http://localhost:3000/api/auth/zitadel/callback',
+				logoutUri: 'http://localhost:3000/api/auth/zitadel/backchannel-logout'
+			},
+			provision: { enabled: false, appUrl: 'http://localhost:4200', apiUrl: 'http://localhost:3000' }
 		});
+	});
+
+	it('the Ever ID sign-in endpoints: from ZITADEL_CALLBACK_URL or API_BASE_URL, on one https origin', () => {
+		expect(readEverConnectConfig({ API_BASE_URL: 'https://gauzy.example.com/' }).signIn).toEqual({
+			redirectUri: 'https://gauzy.example.com/api/auth/zitadel/callback',
+			logoutUri: 'https://gauzy.example.com/api/auth/zitadel/backchannel-logout'
+		});
+		expect(
+			readEverConnectConfig({
+				API_BASE_URL: 'https://api.example.com',
+				ZITADEL_CALLBACK_URL: 'https://edge.example.com/api/auth/zitadel/callback'
+			}).signIn
+		).toEqual({
+			redirectUri: 'https://edge.example.com/api/auth/zitadel/callback',
+			logoutUri: 'https://edge.example.com/api/auth/zitadel/backchannel-logout'
+		});
+		// Not registrable: plain http on a network address, two origins, a query.
+		expect(readEverConnectConfig({ API_BASE_URL: 'http://10.0.0.5:3000' }).signIn).toBeNull();
+		expect(
+			readEverConnectConfig({
+				API_BASE_URL: 'https://api.example.com',
+				ZITADEL_CALLBACK_URL: 'https://edge.example.com/signin'
+			}).signIn
+		).toBeNull();
+		expect(
+			readEverConnectConfig({ ZITADEL_CALLBACK_URL: 'https://gauzy.example.com/api/auth/zitadel/callback?x=1' }).signIn
+		).toBeNull();
+	});
+
+	it('API_BASE_URL loses every trailing slash, and a long run of slashes is read in linear time (CodeQL js/polynomial-redos)', () => {
+		expect(readEverConnectConfig({ API_BASE_URL: ' https://gauzy.example.com/// ' }).signIn).toEqual({
+			redirectUri: 'https://gauzy.example.com/api/auth/zitadel/callback',
+			logoutUri: 'https://gauzy.example.com/api/auth/zitadel/backchannel-logout'
+		});
+		// The workspace provisioning reads the same value, also without its trailing slashes.
+		expect(readEverConnectConfig({ API_BASE_URL: 'https://gauzy.example.com/api///' }).provision.apiUrl).toBe(
+			'https://gauzy.example.com/api'
+		);
+		// `/\/+$/` took about 7.4 s on this value (quadratic: each slash restarts the run); one pass from the end takes
+		// well under a millisecond. The bound is loose on purpose, so a busy runner cannot fail it, and still far below 7 s.
+		const started = Date.now();
+		const config = readEverConnectConfig({ API_BASE_URL: `https://gauzy.example.com/${'/'.repeat(100_000)}x` });
+		expect(config.signIn).toBeNull();
+		expect(config.provision.apiUrl).toBe(`https://gauzy.example.com/${'/'.repeat(100_000)}x`);
+		expect(Date.now() - started).toBeLessThan(1_000);
 	});
 
 	it('cloud only from EVER_INSTALL_SOURCE=cloud, never from other signals', () => {
@@ -154,6 +205,32 @@ describe('readEverConnectConfig', () => {
 	it('the paired Teams web app: EVER_STATS_SERVES', () => {
 		expect(readEverConnectConfig({ EVER_STATS_SERVES: 'gauzy,teams' }).serves).toEqual(['gauzy', 'teams']);
 		expect(readEverConnectConfig({ EVER_STATS_SERVES: 'teams,other' }).serves).toEqual(['gauzy']);
+	});
+
+	it('the operators of Ever cloud: user ids only, read only with EVER_INSTALL_SOURCE=cloud', () => {
+		const id = '2f0d6a52-6a0f-4a8e-9d3c-4b7d9e1f0a11';
+		const other = '7c1e4a3b-0d2f-4e5a-8b9c-1a2b3c4d5e6f';
+		expect(
+			readEverConnectConfig({
+				EVER_INSTALL_SOURCE: 'cloud',
+				EVER_CONNECT_CLOUD_OPERATOR_USER_IDS: ` ${id.toUpperCase()} ,${other},${id}`
+			}).cloudOperatorUserIds
+		).toEqual([id, other]);
+		const warn = jest.fn();
+		expect(
+			readEverConnectConfig(
+				{ EVER_INSTALL_SOURCE: 'cloud', EVER_CONNECT_CLOUD_OPERATOR_USER_IDS: `${id},ops@acme.test` },
+				warn
+			).cloudOperatorUserIds
+		).toEqual([id]);
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(warn.mock.calls[0][0]).not.toContain('ops@acme.test');
+		const selfHosted = jest.fn();
+		expect(
+			readEverConnectConfig({ EVER_CONNECT_CLOUD_OPERATOR_USER_IDS: id }, selfHosted).cloudOperatorUserIds
+		).toEqual([]);
+		expect(selfHosted).toHaveBeenCalledTimes(1);
+		expect(readEverConnectConfig({ EVER_INSTALL_SOURCE: 'cloud' }).cloudOperatorUserIds).toEqual([]);
 	});
 
 	it('the connect code is kept as given (checked when it is used)', () => {

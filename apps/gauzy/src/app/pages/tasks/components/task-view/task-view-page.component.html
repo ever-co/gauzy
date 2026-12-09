@@ -1,363 +1,686 @@
 <!-- A task's own page, laid out as Jira's issue page: the work in the wide column, the facts in the side one. -->
-<ngx-record-view-page heading="TASKS_PAGE.HEADER" [backLink]="backLink" [state]="state" (retry)="load()">
+<ngx-record-view-page
+	heading="TASKS_PAGE.HEADER"
+	[backLink]="backLink"
+	[backLabel]="backLabel"
+	[state]="state"
+	(retry)="load()"
+>
 	@if (task) {
-		<ngx-favorite-toggle
-			recordPageActions
-			[entityType]="favoriteEntity"
-			[entityId]="task.id"
-			[entityName]="task.title"
-			size="small"
-			status="basic"
-			spacing="list"
-		></ngx-favorite-toggle>
+		<!-- The page's actions, on one line with its back button, as the project page's: the status, then Edit, the
+		     link and the star. On the Board the status sits with the filters instead. -->
+		<div recordPageActions class="task-page-actions">
+			@if (tab !== 'board') {
+				<ng-container *ngTemplateOutlet="statusMenu"></ng-container>
+			}
+			@if (canEdit) {
+				<button
+					nbButton
+					size="tiny"
+					status="primary"
+					type="button"
+					[attr.aria-label]="'TASKS_PAGE.EDIT_TASK' | translate"
+					(click)="edit()"
+				>
+					<nb-icon icon="edit-outline"></nb-icon>
+					<span class="task-page-edit-label">{{ 'TASKS_PAGE.EDIT_TASK' | translate }}</span>
+				</button>
+			}
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				type="button"
+				[nbTooltip]="'BUTTONS.COPY_LINK' | translate"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="'BUTTONS.COPY_LINK' | translate"
+				(click)="copyLink()"
+			>
+				<nb-icon icon="link-2-outline"></nb-icon>
+			</button>
+			<!-- Archive (Unarchive for an archived task opened by its link) and Delete, as the team page's quiet icons. -->
+			@if (canEdit) {
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="basic"
+					type="button"
+					[disabled]="archiving || deleting"
+					[nbTooltip]="(task.isArchived ? 'BUTTONS.UNARCHIVE' : 'BUTTONS.ARCHIVE') | translate"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="(task.isArchived ? 'BUTTONS.UNARCHIVE' : 'BUTTONS.ARCHIVE') | translate"
+					(click)="toggleArchived()"
+				>
+					<nb-icon icon="archive-outline"></nb-icon>
+				</button>
+			}
+			@if (canDelete) {
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="danger"
+					type="button"
+					[disabled]="archiving || deleting"
+					[nbTooltip]="'BUTTONS.DELETE' | translate"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="'BUTTONS.DELETE' | translate"
+					(click)="deleteTask()"
+				>
+					<nb-icon icon="trash-2-outline"></nb-icon>
+				</button>
+			}
+			<ngx-favorite-toggle
+				[entityType]="favoriteEntity"
+				[entityId]="task.id"
+				[entityName]="task.title"
+				size="tiny"
+				status="basic"
+				appearance="ghost"
+				spacing="list"
+			></ngx-favorite-toggle>
+			<!-- What plugins add to a task's page (the chat's "Send to chat"); each reads the task from the route. -->
+			<ga-page-extension-slot [slotId]="taskActionsSlot"></ga-page-extension-slot>
+		</div>
 	}
 	@if (task) {
 		<div class="project-view-top">
-			<!-- Where it sits, what it is, and what can be done with it. -->
+			<!-- Where it sits and what it is. -->
 			<div class="project-view-headline">
-				<div class="project-view-header task-page-header">
+				<div class="project-view-header">
 					<!-- The task's own header, as the drawers show it: project and key, the title, and — when there is no
-					     status menu beside it — the status. -->
+					     status menu — the status. -->
 					<ga-task-view-header
 						class="task-page-heading"
 						[task]="task"
 						[status]="canEdit && statuses.length ? null : status"
-						[large]="true"
+						[projectLink]="canViewProject && task.project ? ['/pages/organization/projects/view', task.project.id] : null"
 					></ga-task-view-header>
-
-					<div class="task-page-actions">
-						<!-- The status, as Jira's status button, for those who may edit; the header shows it to the others. -->
-						@if (canEdit && statuses.length) {
-							<!-- A status the menu does not list still shows its name, as the placeholder. -->
-							<nb-select
-								class="task-status-select"
-								size="small"
-								status="basic"
-								[selected]="currentStatusId"
-								[placeholder]="status?.text"
-								[disabled]="savingStatus"
-								[attr.aria-label]="'TASK_VIEW.CHANGE_STATUS' | translate"
-								(selectedChange)="changeStatus($event)"
-							>
-								<nb-select-label>
-									<span class="task-status-dot" [style.background-color]="currentStatus?.color" aria-hidden="true"></span>
-									{{ currentStatus?.name || status?.text }}
-								</nb-select-label>
-								@for (option of statuses; track option.id) {
-									<nb-option [value]="option.id">
-										<span class="task-status-dot" [style.background-color]="option.color" aria-hidden="true"></span>
-										{{ option.name }}
-									</nb-option>
-								}
-							</nb-select>
-						}
-						@if (canEdit) {
-							<button nbButton outline size="tiny" status="basic" type="button" (click)="edit()">
-								<nb-icon icon="edit-outline"></nb-icon>
-								{{ 'TASKS_PAGE.EDIT_TASK' | translate }}
-							</button>
-						}
-						<button
-							nbButton
-							ghost
-							size="tiny"
-							status="basic"
-							type="button"
-							[nbTooltip]="'BUTTONS.COPY_LINK' | translate"
-							nbTooltipPlacement="top"
-							[attr.aria-label]="'BUTTONS.COPY_LINK' | translate"
-							(click)="copyLink()"
-						>
-							<nb-icon icon="link-2-outline"></nb-icon>
-						</button>
-					</div>
 				</div>
 			</div>
 
-			<!-- The work: what it is, the time put into it day by day, what it breaks down into and what it is tied to. -->
-			<div class="project-view-col project-view-col--main">
-				<ngx-record-view
-					class="task-description"
-					[record]="task"
-					[sections]="mainSections"
-					[placeholder]="'SM_TABLE.NONE' | translate"
-				></ngx-record-view>
-
-				<!-- Hours per day, as Hubstaff charts them: tracked and manual, over the last fortnight. -->
-				<section class="panel project-view-panel" [nbSpinner]="hours.loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
-					<header class="panel-header">
-						<div class="panel-heading">
-							<h5 class="panel-title panel-title--icon">
-								<nb-icon icon="bar-chart-outline" aria-hidden="true"></nb-icon>
-								{{ 'TASK_VIEW.HOURS_PER_DAY' | translate }}
-							</h5>
-							<span class="panel-caption">{{ 'TASK_VIEW.LAST_DAYS' | translate : { count: hoursDays } }}</span>
-						</div>
-					</header>
-					<div class="panel-body project-chart-body">
-						@if (hours.failed) {
-							<ng-container *ngTemplateOutlet="unavailable"></ng-container>
-						} @else if (!hours.loading && !hoursTotal) {
-							<ng-container
-								*ngTemplateOutlet="empty; context: { $implicit: 'TASK_VIEW.NO_HOURS', icon: 'bar-chart-outline' }"
-							></ng-container>
-						} @else if (hours.value.length) {
-							<ngx-employee-hours-chart
-								[days]="hours.value"
-								[formatHours]="formatHours"
-								[trackedLabel]="'EMPLOYEES_PAGE.VIEW.TRACKED' | translate"
-								[manualLabel]="'EMPLOYEES_PAGE.VIEW.MANUAL' | translate"
-							></ngx-employee-hours-chart>
+			<!-- Tabs, as the project page's: the task itself, its subtasks as a board, what changed, its comments and
+			     its documents. -->
+			<div class="tab-row project-page-tabs task-page-tabs">
+				<div class="tabs" role="tablist" [attr.aria-label]="task.title">
+					@for (item of tabs; track item.id) {
+						@if (item.id !== 'documents' || canSeeDocuments) {
+						<button
+							type="button"
+							role="tab"
+							class="tab"
+							[id]="'task-view-tab-' + item.id"
+							[attr.aria-controls]="'task-view-pane-' + item.id"
+							[class.is-active]="tab === item.id"
+							[attr.aria-selected]="tab === item.id"
+							(click)="selectTab(item.id)"
+						>
+							<nb-icon [icon]="item.icon" aria-hidden="true"></nb-icon>
+							{{ item.label | translate }}
+							@if (item.id === 'board' && subtasks.length) {
+								<span class="title-count tab-count">{{ subtasks.length }}</span>
+							}
+							@if (item.id === 'comments' && commentCount) {
+								<span class="title-count tab-count">{{ commentCount }}</span>
+							}
+							@if (item.id === 'documents' && documentCount) {
+								<span class="title-count tab-count">{{ documentCount }}</span>
+							}
+						</button>
 						}
-					</div>
-				</section>
+					}
+				</div>
+			</div>
 
-				<!-- Subtasks, open ones first, with the share done. -->
-				<section class="panel project-view-panel">
-					<header class="panel-header">
-						<div class="panel-heading">
-							<h5 class="panel-title panel-title--icon">
-								<nb-icon icon="list-outline" aria-hidden="true"></nb-icon>
-								{{ 'TASK_VIEW.SUBTASKS' | translate }}
-								@if (subtasks.length) {
-									<span class="title-count">{{ subtasks.length }}</span>
-								}
-							</h5>
-							@if (subtaskCount; as count) {
-								<span class="panel-caption">{{
-									'TASK_VIEW.SUBTASKS_DONE' | translate : { done: count.done, total: count.total }
-								}}</span>
+			<!-- The Board loads when first opened, then stays loaded: a move still saving when the Overview opens
+			     still reaches its Subtasks panel. -->
+			@if (boardOpened) {
+				<div
+					class="project-page-pane task-page-wide"
+					role="tabpanel"
+					id="task-view-pane-board"
+					aria-labelledby="task-view-tab-board"
+					[hidden]="tab !== 'board'"
+				>
+					<!-- The task and its subtasks on one board, as Jira's. A card moved on it changes its task's status:
+					     the page reads the task again. -->
+					<ga-project-board
+						[parentId]="task.id"
+						[projectId]="task.projectId"
+						[organizationId]="organization?.id"
+						[tenantId]="organization?.tenantId"
+						[openTaskPage]="true"
+						emptyKey="TASK_VIEW.NO_SUBTASKS"
+						[reloadKey]="boardReloadKey"
+						[filterable]="true"
+						(taskMoved)="onBoardTaskMoved()"
+						(taskChanged)="onBoardTaskMoved()"
+					>
+						<ng-container *ngTemplateOutlet="statusMenu"></ng-container>
+					</ga-project-board>
+				</div>
+			}
+
+			<!-- Activity loads each time it is opened: what changed on the task and its subtasks, and its comments. -->
+			@if (tab === 'activity') {
+				<div
+					class="project-page-pane task-page-wide"
+					role="tabpanel"
+					id="task-view-pane-activity"
+					aria-labelledby="task-view-tab-activity"
+				>
+					<ga-project-activity
+						[taskId]="task.id"
+						[taskTitle]="task.title"
+						[projectId]="task.projectId"
+						[subtasks]="subtasks"
+						[organizationId]="organization?.id"
+						[tenantId]="organization?.tenantId"
+						[openTaskPage]="true"
+						[reloadKey]="activityReloadKey"
+					></ga-project-activity>
+				</div>
+			}
+
+			<!-- The Comments load when first opened, then stay loaded, keeping any draft. -->
+			@if (commentsOpened) {
+				<div
+					class="project-page-pane task-page-wide"
+					role="tabpanel"
+					id="task-view-pane-comments"
+					aria-labelledby="task-view-tab-comments"
+					[hidden]="tab !== 'comments'"
+				>
+					<ga-entity-comments
+						[entity]="commentEntity"
+						[entityId]="task.id"
+						[entityName]="task.title"
+						[organizationId]="organization?.id"
+						[tenantId]="organization?.tenantId"
+						[highlightCommentId]="highlightCommentId"
+						[reactions]="true"
+						(countChange)="onCommentCount($event)"
+					></ga-entity-comments>
+				</div>
+			}
+
+			<!-- The Documents load when first opened, then stay loaded, so an upload in flight finishes. -->
+			@if (documentsOpened) {
+				<div
+					class="project-page-pane task-page-wide"
+					role="tabpanel"
+					id="task-view-pane-documents"
+					aria-labelledby="task-view-tab-documents"
+					[hidden]="tab !== 'documents'"
+				>
+					<gz-document-links-panel
+						[entity]="documentEntity"
+						[entityId]="task.id"
+						[entityLabel]="task.title"
+						(countChanged)="onDocumentCount($event)"
+					></gz-document-links-panel>
+				</div>
+			}
+
+			<!-- The Overview loads when first opened, then stays loaded: a page opened on the Board reads none of its panels. -->
+			@if (overviewOpened) {
+				<!-- The work: what it is, the time put into it day by day, what it breaks down into and what it is tied to. -->
+				<div
+					class="project-view-col project-view-col--main"
+					role="tabpanel"
+					id="task-view-pane-overview"
+					aria-labelledby="task-view-tab-overview"
+					[hidden]="tab !== 'overview'"
+				>
+					<ngx-record-view
+						class="task-description"
+						[record]="task"
+						[sections]="mainSections"
+						[placeholder]="'SM_TABLE.NONE' | translate"
+					></ngx-record-view>
+
+					<!-- Hours per day, as Hubstaff charts them: tracked and manual, over the last fortnight. -->
+					<section class="panel project-view-panel" [nbSpinner]="hours.loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
+						<header class="panel-header">
+							<div class="panel-heading">
+								<h5 class="panel-title panel-title--icon">
+									<nb-icon icon="bar-chart-outline" aria-hidden="true"></nb-icon>
+									{{ 'TASK_VIEW.HOURS_PER_DAY' | translate }}
+								</h5>
+								<span class="panel-caption">{{ 'TASK_VIEW.LAST_DAYS' | translate : { count: hoursDays } }}</span>
+							</div>
+						</header>
+						<div class="panel-body project-chart-body">
+							@if (hours.failed) {
+								<ng-container *ngTemplateOutlet="unavailable"></ng-container>
+							} @else if (!hours.loading && !hoursTotal) {
+								<ng-container
+									*ngTemplateOutlet="empty; context: { $implicit: 'TASK_VIEW.NO_HOURS', icon: 'bar-chart-outline' }"
+								></ng-container>
+							} @else if (hours.value.length) {
+								<ngx-employee-hours-chart
+									[days]="hours.value"
+									[formatHours]="formatHours"
+									[trackedLabel]="'EMPLOYEES_PAGE.VIEW.TRACKED' | translate"
+									[manualLabel]="'EMPLOYEES_PAGE.VIEW.MANUAL' | translate"
+								></ngx-employee-hours-chart>
 							}
 						</div>
-						@if (subtaskCount; as count) {
-							<span
-								class="project-timeline-track task-subtasks-track"
-								[class.is-done]="count.done === count.total"
-								role="progressbar"
-								aria-valuemin="0"
-								aria-valuemax="100"
-								[attr.aria-valuenow]="count.percent | number : '1.0-0'"
-								[attr.aria-label]="'TASK_VIEW.SUBTASKS' | translate"
-								><span [style.width.%]="count.percent"></span
-							></span>
-						}
-					</header>
-					<div class="panel-body panel-body--flush">
-						@if (subtasks.length) {
-							<ul class="task-rows">
-								@for (subtask of subtasks; track subtask.id) {
-									<li>
-										<ng-container
-											*ngTemplateOutlet="taskRow; context: { $implicit: subtask, id: subtask.id }"
-										></ng-container>
-									</li>
-								}
-							</ul>
-						} @else {
-							<ng-container
-								*ngTemplateOutlet="empty; context: { $implicit: 'TASK_VIEW.NO_SUBTASKS', icon: 'list-outline' }"
-							></ng-container>
-						}
-					</div>
-				</section>
+					</section>
 
-				<!-- Linked issues, by relation, read from this task's side. -->
-				<section class="panel project-view-panel" [nbSpinner]="links.loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
-					<header class="panel-header">
-						<h5 class="panel-title panel-title--icon">
-							<nb-icon icon="link-2-outline" aria-hidden="true"></nb-icon>
-							{{ 'TASK_VIEW.LINKED_ISSUES' | translate }}
-						</h5>
-					</header>
-					<div class="panel-body panel-body--flush">
-						@if (links.failed) {
-							<ng-container *ngTemplateOutlet="unavailable"></ng-container>
-						} @else if (links.value.length) {
-							@for (group of links.value; track group.relation) {
-								<h6 class="task-link-group">{{ group.label | translate }}</h6>
-								<ul class="task-rows">
-									@for (row of group.rows; track row.id) {
-										<li>
-											<ng-container
-												*ngTemplateOutlet="taskRow; context: { $implicit: row, id: row.taskId }"
-											></ng-container>
+					<!-- Subtasks, open ones first, with the share done, and a button to add one in the task dialog. -->
+					<!-- A subtask has none of its own, so no panel: only one that already has some still lists them. -->
+					@if (!isSubtask || subtasks.length) {
+						<section class="panel project-view-panel">
+							<header class="panel-header panel-header--wrap">
+								<div class="panel-heading">
+									<h5 class="panel-title panel-title--icon">
+										<nb-icon icon="list-outline" aria-hidden="true"></nb-icon>
+										{{ 'TASK_VIEW.SUBTASKS' | translate }}
+										@if (subtasks.length) {
+											<span class="title-count">{{ subtasks.length }}</span>
+										}
+									</h5>
+									@if (subtaskCount; as count) {
+										<span class="panel-caption">{{
+											'TASK_VIEW.SUBTASKS_DONE' | translate : { done: count.done, total: count.total }
+										}}</span>
+									}
+								</div>
+								<div class="task-subtasks-actions">
+									@if (subtaskCount; as count) {
+										<span
+											class="project-timeline-track task-subtasks-track"
+											[class.is-done]="count.done === count.total"
+											role="progressbar"
+											aria-valuemin="0"
+											aria-valuemax="100"
+											[attr.aria-valuenow]="count.percent | number : '1.0-0'"
+											[attr.aria-label]="'TASK_VIEW.SUBTASKS' | translate"
+											><span [style.width.%]="count.percent"></span
+										></span>
+									}
+									@if (canAddSubtask) {
+										<button
+											nbButton
+											ghost
+											size="tiny"
+											status="basic"
+											type="button"
+											class="task-subtask-add"
+											aria-haspopup="dialog"
+											(click)="addSubtask()"
+										>
+											<nb-icon icon="plus-outline" aria-hidden="true"></nb-icon>
+											{{ 'TASK_VIEW.ADD_SUBTASK' | translate }}
+										</button>
+									}
+								</div>
+							</header>
+							<div class="panel-body panel-body--flush">
+								@if (subtasks.length) {
+									<ul class="task-rows">
+										@for (subtask of subtasks; track subtask.id) {
+											<li>
+												<ng-container
+													*ngTemplateOutlet="taskRow; context: { $implicit: subtask, id: subtask.id }"
+												></ng-container>
+											</li>
+										}
+									</ul>
+								} @else {
+									<ng-container
+										*ngTemplateOutlet="empty; context: { $implicit: 'TASK_VIEW.NO_SUBTASKS', icon: 'list-outline' }"
+									></ng-container>
+								}
+							</div>
+						</section>
+					}
+
+					<!-- Linked issues, by relation, read from this task's side. -->
+					<section class="panel project-view-panel" [nbSpinner]="links.loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
+						<header class="panel-header">
+							<h5 class="panel-title panel-title--icon">
+								<nb-icon icon="link-2-outline" aria-hidden="true"></nb-icon>
+								{{ 'TASK_VIEW.LINKED_ISSUES' | translate }}
+							</h5>
+						</header>
+						<div class="panel-body panel-body--flush">
+							@if (links.failed) {
+								<ng-container *ngTemplateOutlet="unavailable"></ng-container>
+							} @else if (links.value.length) {
+								@for (group of links.value; track group.relation) {
+									<h6 class="task-link-group">{{ group.label | translate }}</h6>
+									<ul class="task-rows">
+										@for (row of group.rows; track row.id) {
+											<li>
+												<ng-container
+													*ngTemplateOutlet="taskRow; context: { $implicit: row, id: row.taskId }"
+												></ng-container>
+											</li>
+										}
+									</ul>
+								}
+							} @else if (!links.loading) {
+								<ng-container
+									*ngTemplateOutlet="empty; context: { $implicit: 'TASK_VIEW.NO_LINKED_ISSUES', icon: 'link-2-outline' }"
+								></ng-container>
+							}
+						</div>
+					</section>
+				</div>
+
+				<!-- The facts: its details, its time — tracked and entry by entry — and its stamps. -->
+				<div class="project-view-col project-view-col--side" [hidden]="tab !== 'overview'">
+					<!-- The project the task belongs to, opening the project's own page for those who may view it. -->
+					<section class="panel project-view-panel">
+						<header class="panel-header">
+							<h5 class="panel-title panel-title--icon">
+								<nb-icon icon="folder-outline" aria-hidden="true"></nb-icon>
+								{{ 'TASK_VIEW.PROJECT' | translate }}
+							</h5>
+						</header>
+						<div class="panel-body panel-body--flush">
+							@if (task.project; as project) {
+								@if (canViewProject) {
+									<a class="task-project" [routerLink]="['/pages/organization/projects/view', project.id]">
+										<ng-container *ngTemplateOutlet="projectRow; context: { $implicit: project }"></ng-container>
+										<nb-icon
+											class="task-project-open"
+											icon="arrow-forward-outline"
+											[nbTooltip]="'TASK_VIEW.OPEN_PROJECT' | translate"
+											nbTooltipPlacement="top"
+											[attr.aria-label]="'TASK_VIEW.OPEN_PROJECT' | translate"
+										></nb-icon>
+									</a>
+								} @else {
+									<span class="task-project">
+										<ng-container *ngTemplateOutlet="projectRow; context: { $implicit: project }"></ng-container>
+									</span>
+								}
+							} @else {
+								<ng-container
+									*ngTemplateOutlet="empty; context: { $implicit: 'TASK_VIEW.NO_PROJECT', icon: 'folder-outline' }"
+								></ng-container>
+							}
+						</div>
+					</section>
+
+					<ngx-record-view [record]="task" [sections]="detailsSections" [placeholder]="'SM_TABLE.NONE' | translate"></ngx-record-view>
+
+					<!-- Time tracking, as Jira's: logged against the estimate, and what is left (or how far over). -->
+					<section class="panel project-view-panel" [nbSpinner]="tracking.loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
+						<header class="panel-header">
+							<h5 class="panel-title panel-title--icon">
+								<nb-icon icon="clock-outline" aria-hidden="true"></nb-icon>
+								{{ 'TASK_VIEW.TIME_TRACKING' | translate }}
+							</h5>
+						</header>
+						<div class="panel-body">
+							@if (tracking.failed) {
+								<ng-container *ngTemplateOutlet="unavailable"></ng-container>
+							} @else if (tracking.value; as time) {
+								<div class="task-tracking" [class.is-over]="!!time.over">
+									@if (time.fill !== null) {
+										<span
+											class="task-tracking-track"
+											role="progressbar"
+											aria-valuemin="0"
+											aria-valuemax="100"
+											[attr.aria-valuenow]="time.fill | number : '1.0-0'"
+											[attr.aria-label]="'TASK_VIEW.TIME_TRACKING' | translate"
+											><span [style.width.%]="time.fill"></span
+										></span>
+									}
+									<div class="task-tracking-figures">
+										<span>
+											<strong>{{ time.logged }}</strong>
+											{{ 'TASK_VIEW.LOGGED' | translate }}
+										</span>
+										@if (time.over) {
+											<span class="task-tracking-over">{{ 'TASK_VIEW.OVER_ESTIMATE' | translate : { value: time.over } }}</span>
+										} @else if (time.remaining) {
+											<span>
+												<strong>{{ time.remaining }}</strong>
+												{{ 'TASK_VIEW.REMAINING' | translate }}
+											</span>
+										}
+									</div>
+									<span class="task-tracking-estimate">
+										{{ ('TASKS_PAGE.ESTIMATE' | translate) + ': ' }}
+										{{ time.estimate || ('PROJECT_VIEW.TASK_NO_ESTIMATE' | translate) }}
+									</span>
+								</div>
+
+								<!-- Who worked most on the task: photo and name | bar | time over share. -->
+								@if (workers.length) {
+									<div class="project-task-workers task-workers">
+										<span class="project-task-workers-title">{{ 'PROJECT_VIEW.TASK_TOP_PEOPLE' | translate }}</span>
+										<ol class="project-task-workers-list">
+											@for (worker of workers; track worker.person.id) {
+												<li class="project-task-worker">
+													<a class="project-task-worker-person" [routerLink]="['/pages/employees/view', worker.person.id]">
+														<ng-container *ngTemplateOutlet="avatar; context: { $implicit: worker.person }"></ng-container>
+														<span class="project-task-worker-name" [nbTooltip]="worker.person.name" nbTooltipPlacement="top">{{
+															worker.person.name
+														}}</span>
+													</a>
+													<span class="project-task-progress-bar" aria-hidden="true"
+														><span [style.width.%]="worker.share"></span
+													></span>
+													<span class="project-task-progress-figures">
+														<span class="project-task-progress-time">{{ worker.worked }}</span>
+														<span class="project-task-progress-share">{{ worker.share }}%</span>
+													</span>
+												</li>
+											}
+										</ol>
+									</div>
+								}
+							}
+						</div>
+					</section>
+
+					<!-- The newest time entries, each with its activity, as Hubstaff lists them. -->
+					<section class="panel project-view-panel" [nbSpinner]="entries.loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
+						<header class="panel-header">
+							<div class="panel-heading">
+								<h5 class="panel-title panel-title--icon">
+									<nb-icon icon="clock-outline" aria-hidden="true"></nb-icon>
+									{{ 'TASK_VIEW.TIME_ENTRIES' | translate }}
+								</h5>
+								<span class="panel-caption">{{ 'TASK_VIEW.LAST_DAYS' | translate : { count: entriesDays } }}</span>
+							</div>
+						</header>
+						<div class="panel-body panel-body--flush">
+							@if (entries.failed) {
+								<ng-container *ngTemplateOutlet="unavailable"></ng-container>
+							} @else if (entries.value.length) {
+								<ul class="task-entries">
+									@for (entry of entries.value; track entry.id) {
+										<li class="task-entry">
+											@if (entry.person; as person) {
+												@if (entry.personLink) {
+													<a class="task-entry-avatar" [routerLink]="entry.personLink" [attr.aria-label]="person.name">
+														<ng-container *ngTemplateOutlet="avatar; context: { $implicit: person }"></ng-container>
+													</a>
+												} @else {
+													<span class="task-entry-avatar">
+														<ng-container *ngTemplateOutlet="avatar; context: { $implicit: person }"></ng-container>
+													</span>
+												}
+											}
+											<span class="task-entry-main">
+												<!-- The name opens the employee's profile, as the avatar does. -->
+												@if (entry.person && entry.personLink) {
+													<a class="task-entry-name" [routerLink]="entry.personLink">{{ entry.person.name }}</a>
+												} @else {
+													<span class="task-entry-name">{{ entry.person?.name || ('PROJECT_VIEW.SOMEONE' | translate) }}</span>
+												}
+												<span class="task-entry-when">{{ entry.date }} · {{ entry.range }}</span>
+											</span>
+											<span class="task-entry-figures">
+												<span class="task-entry-duration">{{ entry.duration }}</span>
+												@if (entry.running) {
+													<span class="task-entry-badge is-running">{{ 'TASK_VIEW.RUNNING' | translate }}</span>
+												} @else if (entry.manual) {
+													<span class="task-entry-badge">{{ 'EMPLOYEES_PAGE.VIEW.MANUAL' | translate }}</span>
+												} @else if (entry.activity !== null) {
+													<span
+														class="task-entry-activity"
+														[class.is-low]="entry.activity < 30"
+														[nbTooltip]="'TASK_VIEW.ACTIVITY_LEVEL' | translate"
+														nbTooltipPlacement="top"
+														>{{ entry.activity }}%</span
+													>
+												}
+											</span>
 										</li>
 									}
 								</ul>
+							} @else if (!entries.loading) {
+								<ng-container
+									*ngTemplateOutlet="empty; context: { $implicit: 'TASK_VIEW.NO_TIME_ENTRIES', icon: 'clock-outline' }"
+								></ng-container>
 							}
-						} @else if (!links.loading) {
-							<ng-container
-								*ngTemplateOutlet="empty; context: { $implicit: 'TASK_VIEW.NO_LINKED_ISSUES', icon: 'link-2-outline' }"
-							></ng-container>
-						}
-					</div>
-				</section>
-			</div>
-
-			<!-- The facts: its details, its time — tracked and entry by entry — and its stamps. -->
-			<div class="project-view-col project-view-col--side">
-				<ngx-record-view [record]="task" [sections]="detailsSections" [placeholder]="'SM_TABLE.NONE' | translate"></ngx-record-view>
-
-				<!-- Time tracking, as Jira's: logged against the estimate, and what is left (or how far over). -->
-				<section class="panel project-view-panel" [nbSpinner]="tracking.loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
-					<header class="panel-header">
-						<h5 class="panel-title panel-title--icon">
-							<nb-icon icon="clock-outline" aria-hidden="true"></nb-icon>
-							{{ 'TASK_VIEW.TIME_TRACKING' | translate }}
-						</h5>
-					</header>
-					<div class="panel-body">
-						@if (tracking.failed) {
-							<ng-container *ngTemplateOutlet="unavailable"></ng-container>
-						} @else if (tracking.value; as time) {
-							<div class="task-tracking" [class.is-over]="!!time.over">
-								@if (time.fill !== null) {
-									<span
-										class="task-tracking-track"
-										role="progressbar"
-										aria-valuemin="0"
-										aria-valuemax="100"
-										[attr.aria-valuenow]="time.fill | number : '1.0-0'"
-										[attr.aria-label]="'TASK_VIEW.TIME_TRACKING' | translate"
-										><span [style.width.%]="time.fill"></span
-									></span>
-								}
-								<div class="task-tracking-figures">
-									<span>
-										<strong>{{ time.logged }}</strong>
-										{{ 'TASK_VIEW.LOGGED' | translate }}
-									</span>
-									@if (time.over) {
-										<span class="task-tracking-over">{{ 'TASK_VIEW.OVER_ESTIMATE' | translate : { value: time.over } }}</span>
-									} @else if (time.remaining) {
-										<span>
-											<strong>{{ time.remaining }}</strong>
-											{{ 'TASK_VIEW.REMAINING' | translate }}
-										</span>
-									}
-								</div>
-								<span class="task-tracking-estimate">
-									{{ ('TASKS_PAGE.ESTIMATE' | translate) + ': ' }}
-									{{ time.estimate || ('PROJECT_VIEW.TASK_NO_ESTIMATE' | translate) }}
-								</span>
-							</div>
-
-							<!-- Who worked most on the task: photo and name | bar | time over share. -->
-							@if (workers.length) {
-								<div class="project-task-workers task-workers">
-									<span class="project-task-workers-title">{{ 'PROJECT_VIEW.TASK_TOP_PEOPLE' | translate }}</span>
-									<ol class="project-task-workers-list">
-										@for (worker of workers; track worker.person.id) {
-											<li class="project-task-worker">
-												<a class="project-task-worker-person" [routerLink]="['/pages/employees/view', worker.person.id]">
-													<ng-container *ngTemplateOutlet="avatar; context: { $implicit: worker.person }"></ng-container>
-													<span class="project-task-worker-name" [nbTooltip]="worker.person.name" nbTooltipPlacement="top">{{
-														worker.person.name
-													}}</span>
-												</a>
-												<span class="project-task-progress-bar" aria-hidden="true"
-													><span [style.width.%]="worker.share"></span
-												></span>
-												<span class="project-task-progress-figures">
-													<span class="project-task-progress-time">{{ worker.worked }}</span>
-													<span class="project-task-progress-share">{{ worker.share }}%</span>
-												</span>
-											</li>
-										}
-									</ol>
-								</div>
-							}
-						}
-					</div>
-				</section>
-
-				<!-- The newest time entries, each with its activity, as Hubstaff lists them. -->
-				<section class="panel project-view-panel" [nbSpinner]="entries.loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
-					<header class="panel-header">
-						<div class="panel-heading">
-							<h5 class="panel-title panel-title--icon">
-								<nb-icon icon="clock-outline" aria-hidden="true"></nb-icon>
-								{{ 'TASK_VIEW.TIME_ENTRIES' | translate }}
-							</h5>
-							<span class="panel-caption">{{ 'TASK_VIEW.LAST_DAYS' | translate : { count: entriesDays } }}</span>
 						</div>
-					</header>
-					<div class="panel-body panel-body--flush">
-						@if (entries.failed) {
-							<ng-container *ngTemplateOutlet="unavailable"></ng-container>
-						} @else if (entries.value.length) {
-							<ul class="task-entries">
-								@for (entry of entries.value; track entry.id) {
-									<li class="task-entry">
-										@if (entry.person; as person) {
-											@if (entry.personLink) {
-												<a class="task-entry-avatar" [routerLink]="entry.personLink" [attr.aria-label]="person.name">
-													<ng-container *ngTemplateOutlet="avatar; context: { $implicit: person }"></ng-container>
-												</a>
-											} @else {
-												<span class="task-entry-avatar">
-													<ng-container *ngTemplateOutlet="avatar; context: { $implicit: person }"></ng-container>
-												</span>
-											}
-										}
-										<span class="task-entry-main">
-											<!-- The name opens the employee's profile, as the avatar does. -->
-											@if (entry.person && entry.personLink) {
-												<a class="task-entry-name" [routerLink]="entry.personLink">{{ entry.person.name }}</a>
-											} @else {
-												<span class="task-entry-name">{{ entry.person?.name || ('PROJECT_VIEW.SOMEONE' | translate) }}</span>
-											}
-											<span class="task-entry-when">{{ entry.date }} · {{ entry.range }}</span>
-										</span>
-										<span class="task-entry-figures">
-											<span class="task-entry-duration">{{ entry.duration }}</span>
-											@if (entry.running) {
-												<span class="task-entry-badge is-running">{{ 'TASK_VIEW.RUNNING' | translate }}</span>
-											} @else if (entry.manual) {
-												<span class="task-entry-badge">{{ 'EMPLOYEES_PAGE.VIEW.MANUAL' | translate }}</span>
-											} @else if (entry.activity !== null) {
-												<span
-													class="task-entry-activity"
-													[class.is-low]="entry.activity < 30"
-													[nbTooltip]="'TASK_VIEW.ACTIVITY_LEVEL' | translate"
-													nbTooltipPlacement="top"
-													>{{ entry.activity }}%</span
-												>
-											}
-										</span>
-									</li>
-								}
-							</ul>
-						} @else if (!entries.loading) {
-							<ng-container
-								*ngTemplateOutlet="empty; context: { $implicit: 'TASK_VIEW.NO_TIME_ENTRIES', icon: 'clock-outline' }"
-							></ng-container>
-						}
-					</div>
-				</section>
+					</section>
 
-				<ngx-record-view [record]="task" [sections]="metaSections" [placeholder]="'SM_TABLE.NONE' | translate"></ngx-record-view>
-			</div>
+					<ngx-record-view [record]="task" [sections]="metaSections" [placeholder]="'SM_TABLE.NONE' | translate"></ngx-record-view>
+				</div>
+			}
 		</div>
 	}
 </ngx-record-view-page>
 
-<!-- A task row — check, key, title, status — opening the task's own page. -->
+<!-- The task's status, as Jira's status button, for those who may edit it; the header shows it to the others. A status
+     the menu does not list still shows its name, as the placeholder. -->
+<ng-template #statusMenu>
+	@if (canEdit && statuses.length) {
+		<nb-select
+			gaOptionsAtStart
+			class="task-status-select"
+			size="small"
+			status="basic"
+			[style.--status-color]="currentStatus?.color || status?.color"
+			[selected]="currentStatusId"
+			[placeholder]="status?.text"
+			[optionsWidth]="224"
+			[disabled]="savingStatus"
+			[attr.aria-label]="'TASK_VIEW.CHANGE_STATUS' | translate"
+			(selectedChange)="changeStatus($event)"
+		>
+			<nb-select-label>
+				<span class="task-status-tag">{{ currentStatus?.name || status?.text }}</span>
+			</nb-select-label>
+			@for (option of statuses; track option.id) {
+				<nb-option class="task-status-option" [style.--status-color]="option.color" [value]="option.id">
+					<span class="task-status-tag">{{ option.name }}</span>
+				</nb-option>
+			}
+		</nb-select>
+	}
+</ng-template>
+
+<!-- A task row: check, key, title, then a subtask's priority and assignees — the link to the task's own page, as Jira
+     lists child issues — and its status. The columns stay when empty, so the rows line up. A subtask's status is a menu
+     for those who may edit it, as the header's, so it sits beside the link and not in it: a choice opens no page. The
+     menu lists this task's project's statuses, so a subtask of another project keeps the plain tag. -->
 <ng-template #taskRow let-row let-id="id">
-	<a class="task-row" [class.is-done]="row.done" [routerLink]="taskLink(id)">
-		<nb-icon
-			class="task-row-check"
-			[icon]="row.done ? 'checkmark-circle-2' : 'radio-button-off-outline'"
-			aria-hidden="true"
-		></nb-icon>
-		@if (row.key) {
-			<span class="task-row-key">{{ row.key }}</span>
+	<div class="task-row" [class.is-done]="row.done">
+		<a class="task-row-link" [routerLink]="taskLink(id)">
+			<nb-icon
+				class="task-row-check"
+				[icon]="row.done ? 'checkmark-circle-2' : 'radio-button-off-outline'"
+				aria-hidden="true"
+			></nb-icon>
+			@if (row.key) {
+				<span class="task-row-key">{{ row.key }}</span>
+			}
+			<span class="task-row-title" [nbTooltip]="row.title" nbTooltipPlacement="top">{{ row.title }}</span>
+			@if (row.people) {
+				<span class="task-row-priority" [class]="row.priority ? 'tone-' + row.priority.tone : ''">
+					@if (row.priority; as priority) {
+						<nb-icon
+							role="img"
+							[icon]="priority.icon"
+							[nbTooltip]="priority.text"
+							nbTooltipPlacement="top"
+							[attr.aria-label]="priority.text"
+						></nb-icon>
+					}
+				</span>
+				<span
+					class="task-row-people"
+					role="img"
+					[nbTooltip]="peopleNames(row.people) || ('PROJECT_VIEW.BOARD_FILTER.UNASSIGNED' | translate)"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="peopleNames(row.people) || ('PROJECT_VIEW.BOARD_FILTER.UNASSIGNED' | translate)"
+				>
+					@for (person of row.people.slice(0, 3); track person.id) {
+						<ng-container *ngTemplateOutlet="avatar; context: { $implicit: person }"></ng-container>
+					} @empty {
+						<span class="project-task-worker-avatar task-row-unassigned">
+							<nb-icon icon="person-outline" aria-hidden="true"></nb-icon>
+						</span>
+					}
+					@if (row.people.length > 3) {
+						<span class="project-task-worker-avatar">+{{ row.people.length - 3 }}</span>
+					}
+				</span>
+			}
+		</a>
+		@if (row.people && row.sameProject && canEdit && statuses.length) {
+			@let statusLabel = statusName(menuStatusOf(row)?.name || row.status?.text);
+			<span class="task-row-status">
+				<nb-select
+					class="task-status-select"
+					size="small"
+					status="basic"
+					[style.--status-color]="menuStatusOf(row)?.color || row.status?.color"
+					[selected]="row.statusId"
+					[placeholder]="row.status?.text"
+					[optionsWidth]="224"
+					[disabled]="savingSubtasks.has(row.id)"
+					[attr.aria-label]="('TASK_VIEW.CHANGE_STATUS' | translate) + ': ' + row.title"
+					(selectedChange)="changeSubtaskStatus(row, $event)"
+				>
+					<nb-select-label>
+						<span class="task-status-tag" [nbTooltip]="statusLabel" nbTooltipPlacement="top">{{ statusLabel }}</span>
+					</nb-select-label>
+					@for (option of statuses; track option.id) {
+						<nb-option class="task-status-option" [style.--status-color]="option.color" [value]="option.id">
+							<span class="task-status-tag">{{ statusName(option.name) }}</span>
+						</nb-option>
+					}
+				</nb-select>
+			</span>
+		} @else if (row.status; as status) {
+			<span class="task-row-status">
+				<span
+					[class]="'task-status-tag tone-' + (status.tone || 'basic')"
+					[style.--status-color]="status.color"
+					[nbTooltip]="statusName(status.text)"
+					nbTooltipPlacement="top"
+					>{{ statusName(status.text) }}</span
+				>
+			</span>
 		}
-		<span class="task-row-title" [nbTooltip]="row.title" nbTooltipPlacement="top">{{ row.title }}</span>
-		@if (row.status; as status) {
-			<span [class]="'project-status tone-' + (status.tone || 'basic')">{{ status.text }}</span>
+	</div>
+</ng-template>
+
+<!-- A project's image (or a folder) and its name. -->
+<ng-template #projectRow let-project>
+	<span class="task-project-avatar" aria-hidden="true">
+		@if (project.imageUrl) {
+			<img [src]="project.imageUrl" alt="" />
+		} @else {
+			<nb-icon icon="folder-outline"></nb-icon>
 		}
-	</a>
+	</span>
+	<span class="task-project-name" [nbTooltip]="project.name" nbTooltipPlacement="top">{{ project.name }}</span>
 </ng-template>
 
 <ng-template #avatar let-person>

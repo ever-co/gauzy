@@ -1,10 +1,19 @@
 import {
 	ActivityLogModule,
 	DatabaseModule,
+	EmailRetryScheduleModule,
 	EventOutboxDispatchScheduleModule,
 	IdempotencyMaintenanceModule,
+	InvoiceReminderScheduleModule,
+	InvoiceScheduleScheduleModule,
+	isMeetingRemindersEnabled,
+	isTaskDueRemindersEnabled,
+	isTimerRemindersEnabled,
 	JobExecutionModule,
+	MeetingReminderScheduleModule,
 	MentionModule,
+	TaskDueReminderScheduleModule,
+	TimerReminderScheduleModule,
 	TokenModule,
 	WebhookMaintenanceModule
 } from '@gauzy/core';
@@ -82,6 +91,44 @@ import { WORKER_DEFAULT_QUEUE, WORKER_QUEUE_ENABLED, WORKER_SCHEDULER_ENABLED } 
 		...(WORKER_QUEUE_ENABLED
 			? [IdempotencyMaintenanceModule, EventOutboxDispatchScheduleModule, WebhookMaintenanceModule]
 			: []),
+		/**
+		 * The timer reminders' schedule (off unless `GAUZY_TIMER_REMINDERS_ENABLED=true`), and only the schedule, for
+		 * the outbox's reason: a reminder is a notification, and the listeners that file it in the Inbox and announce it
+		 * to the receiver's clients run in the API, which consumes the queue (`TimerReminderMaintenanceModule`).
+		 */
+		...(WORKER_QUEUE_ENABLED && isTimerRemindersEnabled(process.env, (message) => console.warn(message))
+			? [TimerReminderScheduleModule]
+			: []),
+		// The meeting reminders' schedule (off unless `GAUZY_MEETING_REMINDERS_ENABLED=true`), and only the schedule, for the
+		// timer reminders' reason: the API consumes it (`MeetingReminderMaintenanceModule`).
+		...(WORKER_QUEUE_ENABLED && isMeetingRemindersEnabled(process.env, (message) => console.warn(message))
+			? [MeetingReminderScheduleModule]
+			: []),
+		/**
+		 * The task due reminders' schedule (off unless `GAUZY_TASK_DUE_REMINDERS_ENABLED=true`), and only the schedule,
+		 * for the timer reminders' reason: the API consumes the queue (`TaskDueReminderMaintenanceModule`).
+		 */
+		...(WORKER_QUEUE_ENABLED && isTaskDueRemindersEnabled(process.env, (message) => console.warn(message))
+			? [TaskDueReminderScheduleModule]
+			: []),
+		/**
+		 * The payment reminders' hourly schedule, and only the schedule: the sweep runs in the API, which consumes the
+		 * queue (`InvoiceReminderMaintenanceModule`) and hosts the mail settings and the invoice rendering it uses. Each
+		 * organization turns the reminders on, so a sweep sends nothing until one does.
+		 */
+		...(WORKER_QUEUE_ENABLED ? [InvoiceReminderScheduleModule] : []),
+		/**
+		 * The five-minute schedule of the email retry sweep, and only the schedule: the sweep sends through the mail
+		 * settings and the provider transports the API hosts, so the API consumes the queue (`EmailRetryMaintenanceModule`).
+		 * The queue holds one sweep at a time, and the cap of retries per period is counted in the database for the
+		 * whole installation. `EMAIL_RETRY_ENABLED=false` makes every sweep a no-op.
+		 */
+		...(WORKER_QUEUE_ENABLED ? [EmailRetryScheduleModule] : []),
+		/**
+		 * The hourly schedule of the clients billed on a schedule, and only the schedule: the sweep runs in the API,
+		 * which consumes the queue (`InvoiceScheduleMaintenanceModule`) and saves, renders and sends the invoices.
+		 */
+		...(WORKER_QUEUE_ENABLED ? [InvoiceScheduleScheduleModule] : []),
 		/**
 		 * The ledger a scheduled pass is recorded in.
 		 *

@@ -4,6 +4,8 @@ import {
 	assertGeneratedInputParity,
 	assertOperatorProjectionSupported,
 	assertUniqueInputTypeNames,
+	buildFilterInput,
+	declaresGraphqlInputsByHand,
 	GeneratedInputFile,
 	GeneratedInputs,
 	GENERATED_INPUT_DIRECTORY,
@@ -36,7 +38,8 @@ export interface GenerateGraphqlInputsOptions {
 }
 
 /**
- * Generates the filter, sort and pagination fragments of every declared resource.
+ * Generates the filter, sort and pagination fragments of every declared resource, but a resource whose own SDL
+ * already declares its inputs by hand (`graphqlInputsDeclaredIn`).
  *
  * @param schemas The resource query schemas, as the registry collected them.
  * @param options The output directory and the page-size limits.
@@ -61,6 +64,11 @@ export function generateGraphqlInputs(
 
 	for (const schema of schemas) {
 		assertGeneratedInputParity(schema);
+		if (declaresGraphqlInputsByHand(schema)) {
+			// A field without a kind would be held to the guessed one, which the hand-written input may happen to match.
+			warnings.push(...buildFilterInput(schema).warnings);
+			continue;
+		}
 		const generated = generateResourceInputs(schema, limits, directory);
 		files.push(...generated.files);
 		warnings.push(...generated.warnings);

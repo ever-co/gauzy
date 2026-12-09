@@ -16,18 +16,23 @@ interface IPresetChip {
 	selector: 'gz-docs-preset-chips',
 	template: `
 		<div class="docs-presets" role="group">
-			<button
-				*ngFor="let chip of chips"
-				nbButton
-				size="tiny"
-				[status]="isActive(chip) ? 'primary' : 'basic'"
-				[appearance]="isActive(chip) ? 'filled' : 'outline'"
-				(click)="toggle(chip)"
-				[attr.aria-pressed]="isActive(chip)"
-			>
-				<span class="docs-preset-label">{{ chip.labelKey | translate }}</span>
-				<span class="docs-preset-count" *ngIf="counts">({{ counts[chip.countKey] }})</span>
-			</button>
+			@for (chip of chips; track chip) {
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					type="button"
+					class="docs-preset"
+					[class.active]="isActive(chip)"
+					(click)="toggle(chip)"
+					[attr.aria-pressed]="isActive(chip)"
+				>
+					<span class="docs-preset-label">{{ chip.labelKey | translate }}</span>
+					@if (counts) {
+						<span class="docs-preset-count">({{ counts[chip.countKey] }})</span>
+					}
+				</button>
+			}
 		</div>
 	`,
 	styles: [
@@ -36,27 +41,46 @@ interface IPresetChip {
 				display: block;
 				min-width: 0;
 			}
+			/* One segmented control: a bordered group, the active preset a quiet fill. */
 			.docs-presets {
-				display: flex;
-				gap: 0.375rem;
+				display: inline-flex;
 				flex-wrap: wrap;
+				gap: 0.125rem;
+				max-width: 100%;
+				padding: 0.125rem;
+				border: 1px solid var(--docs-hairline, rgba(126, 126, 143, 0.18));
+				border-radius: calc(var(--border-radius, 0.5rem) * 0.75);
 			}
-			.docs-presets button[nbButton] {
+			/* Nebular ghost buttons, restyled as segments of the group. Scoped to
+			   .docs-preset and !important only where the ghost theme sets the value. */
+			.docs-presets button.docs-preset[nbButton] {
 				display: inline-flex;
 				align-items: center;
 				justify-content: center;
 				gap: 0.25rem;
-				height: 1.5rem !important;
-				min-height: 1.5rem !important;
-				padding-inline: 0.375rem !important;
-				border-radius: var(--docs-radius, 0.375rem);
-				font-size: 0.6875rem !important;
+				height: 1.625rem !important;
+				min-height: 1.625rem !important;
+				max-width: 100%;
+				padding: 0 0.625rem !important;
+				border: 0 !important;
+				border-radius: calc(var(--border-radius, 0.5rem) / 2) !important;
+				background: transparent !important;
+				color: var(--docs-text-muted, var(--text-hint-color)) !important;
+				font-size: 0.75rem !important;
 				font-weight: 500;
 				line-height: 1;
+				text-transform: none;
 				white-space: nowrap;
-				max-width: 100%;
 				overflow: hidden;
 				text-overflow: ellipsis;
+			}
+			.docs-presets button.docs-preset[nbButton]:hover {
+				background: var(--docs-hover, rgba(126, 126, 143, 0.12)) !important;
+				color: var(--docs-text, var(--text-basic-color)) !important;
+			}
+			.docs-presets button.docs-preset[nbButton].active {
+				background: var(--docs-active, rgba(126, 126, 143, 0.2)) !important;
+				color: var(--docs-text, var(--text-basic-color)) !important;
 			}
 			.docs-preset-label {
 				overflow: hidden;

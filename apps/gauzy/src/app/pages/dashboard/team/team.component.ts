@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import * as moment from 'moment';
-import { combineLatest, debounceTime, tap } from 'rxjs';
+import { combineLatest, debounceTime, filter, merge, tap } from 'rxjs';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -9,6 +9,7 @@ import {
 	IOrganizationTeam,
 	ISelectedEmployee,
 	ITimeLog,
+	PermissionsEnum,
 	ReportGroupFilterEnum,
 	RolesEnum
 } from '@gauzy/contracts';
@@ -24,6 +25,7 @@ import {
 import { BaseSelectorFilterComponent, TimeZoneService } from '@gauzy/ui-core/shared';
 import {
 	IMemberRow,
+	IMemberWorked,
 	IProjectWorked,
 	IRankedMember,
 	ITeamPerson,
@@ -32,12 +34,13 @@ import {
 	activityOf,
 	activityTone,
 	avatarOf,
-	fitProjectsPopover,
+	fitListPopover,
 	formatDuration,
 	formatPercent,
 	initialsOf,
 	presenceOf,
-	toPercentage
+	toPercentage,
+	workPeriodOf
 } from './team-dashboard.utils';
 
 /** Lines of the "Top members today" ranking. */
@@ -71,7 +74,7 @@ export class TeamComponent extends BaseSelectorFilterComponent implements OnInit
 	public readonly formatPercent = formatPercent;
 	public readonly activityTone = activityTone;
 	/** Fits the "Projects worked" popover to the screen as it opens. */
-	protected readonly fitProjectsPopover = fitProjectsPopover;
+	protected readonly fitListPopover = fitListPopover;
 
 	private _logs: ITimeLog[] = [];
 	private _countsStatistics: any;
@@ -121,6 +124,8 @@ export class TeamComponent extends BaseSelectorFilterComponent implements OnInit
 	public topMembers: IRankedMember[] = [];
 	/** Every project worked on across the listed teams, for the overview's "Projects worked" list. */
 	public overviewProjects: IProjectWorked[] = [];
+	/** Everyone on the listed teams, for the overview's "Active members" list. */
+	public overviewMembers: IMemberWorked[] = [];
 	public projectCount = 0;
 	/** Sequence of the project-count requests: only the latest one may write `projectCount`. */
 	private _projectCountRequest = 0;
@@ -158,10 +163,7 @@ export class TeamComponent extends BaseSelectorFilterComponent implements OnInit
 	}
 
 	private get _period() {
-		const endWork = moment(this.organization.defaultEndTime, 'HH:mm');
-		const startWork = moment(this.organization.defaultStartTime, 'HH:mm');
-		const duration = endWork.diff(startWork) / 1000;
-		return isNaN(duration) ? 86400 : duration;
+		return workPeriodOf(this.organization);
 	}
 
 	ngOnDestroy(): void {
@@ -185,6 +187,14 @@ export class TeamComponent extends BaseSelectorFilterComponent implements OnInit
 					this._selectedOrganizationTeam = organizationTeam;
 				}),
 				tap(() => this.subject$.next(true)),
+				untilDestroyed(this)
+			)
+			.subscribe();
+		// Who may open the members' cards depends on the user and on their permissions, which load on their own
+		merge(this.store.user$, this.store.userRolePermissions$)
+			.pipe(
+				filter(() => this._todayTeamsWorkers.length > 0),
+				tap(() => this._buildRows()),
 				untilDestroyed(this)
 			)
 			.subscribe();
@@ -557,6 +567,8 @@ export class TeamComponent extends BaseSelectorFilterComponent implements OnInit
 			width: toPercentage(member.todayWorkDuration, top)
 		}));
 
+		this.overviewMembers = this._membersWorkedOf([...people.values()]);
+
 		this.overviewProjects = this._projectsOf(
 			this._todayTeamsWorkers.flatMap((team) => team.members),
 			this._todayTeamsWorkers.flatMap((team) => team.projects ?? [])
@@ -625,6 +637,32 @@ export class TeamComponent extends BaseSelectorFilterComponent implements OnInit
 		}));
 	}
 
+	/**
+	 * The organization's people — one entry each, their day added up across teams — as the "Active
+	 * members" list shows them: who tracked time first, longest first, then the rest by name.
+	 */
+	private _membersWorkedOf(people: any[]): IMemberWorked[] {
+		const nameOf = (member: any): string => member.employee?.user?.name || '';
+		const list = [...people].sort(
+			(a, b) =>
+				Number(!!b.isWorkingToday) - Number(!!a.isWorkingToday) ||
+				(b.todayWorkDuration || 0) - (a.todayWorkDuration || 0) ||
+				nameOf(a).localeCompare(nameOf(b))
+		);
+		const top = list[0]?.todayWorkDuration || 0;
+		return list.map((member) => ({
+			employeeId: member.employeeId,
+			name: nameOf(member),
+			avatarUrl: avatarOf(member.employee?.user?.image?.fullUrl || member.employee?.user?.imageUrl),
+			teamName: member.teamName || null,
+			isWorking: !!member.isWorkingToday,
+			duration: member.todayWorkDuration || 0,
+			activity: member.dayActivity ?? null,
+			width: toPercentage(member.todayWorkDuration || 0, top),
+			canViewProfile: this._canViewEveryone()
+		}));
+	}
+
 	private _buildMemberRows(): void {
 		this.memberRows = (this.selectedTeamId && this.membersByTeam[this.selectedTeamId]) || [];
 	}
@@ -647,8 +685,38 @@ export class TeamComponent extends BaseSelectorFilterComponent implements OnInit
 			teamName,
 			isManager: this._isManager(member),
 			timeZone: user?.timeZone || null,
-			day: this._dayOf(member, activity)
+			day: this._dayOf(member, activity),
+			canViewDetails: this._canViewDetailsOf(member.employeeId),
+			canViewProfile: this._canViewEveryone(),
+			canMessage: this._canMessage(member.employeeId)
 		};
+	}
+
+	/** Someone else, and the chat is mine to read and write in (the chat's own "Message" button asks the same). */
+	private _canMessage(employeeId: string): boolean {
+		const ownEmployeeId = this.store.user?.employee?.id ?? this.store.user?.employeeId;
+		return (
+			!!employeeId &&
+			employeeId !== ownEmployeeId &&
+			this.store.hasPermission(PermissionsEnum.CHAT_VIEW) &&
+			this.store.hasPermission(PermissionsEnum.CHAT_SEND)
+		);
+	}
+
+	/**
+	 * Whether the user may see every member's card and open their profile: the permission the profile page itself
+	 * requires (`/pages/employees/view/:id`), which only Admins and Super Admins hold by default.
+	 */
+	private _canViewEveryone(): boolean {
+		return this.store.hasPermission(PermissionsEnum.ORG_EMPLOYEES_VIEW);
+	}
+
+	private _canViewDetailsOf(employeeId: string): boolean {
+		if (this._canViewEveryone()) {
+			return true;
+		}
+		const ownEmployeeId = this.store.user?.employee?.id ?? this.store.user?.employeeId;
+		return !!ownEmployeeId && ownEmployeeId === employeeId;
 	}
 
 	private _dayOf(member: any, activity: number | null): ITeamPersonDay {

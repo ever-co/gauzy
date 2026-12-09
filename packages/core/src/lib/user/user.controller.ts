@@ -13,12 +13,23 @@ import {
 	Body,
 	Put,
 	Delete,
-	UsePipes
+	UsePipes,
+	Inject,
+	Optional
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { CommandBus } from '@nestjs/cqrs';
 import { DeleteResult, FindOptionsWhere, UpdateResult } from 'typeorm';
-import { ID, IPagination, IUser, IUserCreateInput, IUserUiPreferences, PermissionsEnum } from '@gauzy/contracts';
+import {
+	ID,
+	IPagination,
+	IUser,
+	IUserCreateInput,
+	IUserSignInFactsSource,
+	IUserUiPreferences,
+	PermissionsEnum,
+	USER_SIGN_IN_FACTS
+} from '@gauzy/contracts';
 import {
 	BulkExecutor,
 	BulkOperation,
@@ -46,8 +57,10 @@ import {
 	UpdateUserUiPreferencesDTO,
 	CreateUserDTO,
 	UpdateUserDTO,
-	FindMeQueryDTO
+	FindMeQueryDTO,
+	UserSignInFactsQueryDTO
 } from './dto';
+import { asksForSignInFacts, attachSignInFacts, withoutSignInFactsFlag } from './user-sign-in-facts';
 
 /** Allowlist of safe relations to prevent unauthorized data access */
 const ALLOWED_RELATIONS: string[] = ['role', 'tenant', 'employee', 'candidate', 'tags'];
@@ -60,7 +73,8 @@ export class UserController extends CrudController<User> {
 		private readonly _userService: UserService,
 		private readonly _factoryResetService: FactoryResetService,
 		private readonly _commandBus: CommandBus,
-		private readonly bulkExecutor: BulkExecutor
+		private readonly bulkExecutor: BulkExecutor,
+		@Optional() @Inject(USER_SIGN_IN_FACTS) private readonly signInFacts?: IUserSignInFactsSource
 	) {
 		super(_userService);
 	}
@@ -179,19 +193,24 @@ export class UserController extends CrudController<User> {
 	 * GET users for specific tenant using pagination
 	 *
 	 * @param options
+	 * @param query `includeSignInFacts=true` adds each user's sign-in facts; left out, the page is as before.
 	 * @returns
 	 */
 	@UseGuards(TenantPermissionGuard, PermissionGuard)
 	@Permissions(PermissionsEnum.ORG_USERS_VIEW)
 	@Get('/pagination')
-	async pagination(@Query() options: BaseQueryDTO<User>): Promise<IPagination<IUser>> {
-		return await this._userService.paginate(options);
+	async pagination(
+		@Query() options: BaseQueryDTO<User>,
+		@Query() query?: UserSignInFactsQueryDTO
+	): Promise<IPagination<IUser>> {
+		return await this.listUsers(options, query, (read) => this._userService.paginate(read));
 	}
 
 	/**
 	 * GET users for specific tenant
 	 *
 	 * @param options
+	 * @param query `includeSignInFacts=true` adds each user's sign-in facts; left out, the list is as before.
 	 * @returns
 	 */
 	@ApiOperation({ summary: 'Find all users.' })
@@ -207,8 +226,33 @@ export class UserController extends CrudController<User> {
 	@UseGuards(TenantPermissionGuard, PermissionGuard)
 	@Permissions(PermissionsEnum.ORG_USERS_VIEW)
 	@Get('/')
-	async findAll(@Query() options: BaseQueryDTO<User>): Promise<IPagination<IUser>> {
-		return await this._userService.findAll(options);
+	async findAll(
+		@Query() options: BaseQueryDTO<User>,
+		@Query() query?: UserSignInFactsQueryDTO
+	): Promise<IPagination<IUser>> {
+		return await this.listUsers(options, query, (read) => this._userService.findAll(read));
+	}
+
+	/**
+	 * Reads a list of users with the options of the request, adding each user's sign-in facts when it asks for them.
+	 * A request without the flag is read exactly as before: same options, nothing else read.
+	 *
+	 * @param options The list options of the request.
+	 * @param query The request's query, read for the facts flag.
+	 * @param read The list read of the route.
+	 * @returns The list, with the facts when they were asked for and answered.
+	 */
+	private async listUsers(
+		options: BaseQueryDTO<User>,
+		query: UserSignInFactsQueryDTO | undefined,
+		read: (options: BaseQueryDTO<User>) => Promise<IPagination<IUser>>
+	): Promise<IPagination<IUser>> {
+		if (!asksForSignInFacts(query)) {
+			return await read(options);
+		}
+		const page = await read(withoutSignInFactsFlag(options));
+		await attachSignInFacts(page.items, this.signInFacts);
+		return page;
 	}
 
 	/**

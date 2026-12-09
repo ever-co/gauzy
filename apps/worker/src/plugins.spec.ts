@@ -10,6 +10,7 @@
  * same list against the real classes and their real module graphs.
  */
 jest.mock('@gauzy/plugin-docs', () => ({ DocsPlugin: class DocsPlugin {} }));
+jest.mock('@gauzy/plugin-admin-console', () => ({ AdminConsoleSchedulePlugin: class AdminConsoleSchedulePlugin {} }));
 // The Ever Works integration keeps its real switch (the function the list calls), with a stub class.
 jest.mock('@gauzy/plugin-integration-ever-works', () => ({
 	IntegrationEverWorksPlugin: class IntegrationEverWorksPlugin {},
@@ -19,7 +20,25 @@ jest.mock('@gauzy/plugin-integration-ever-works', () => ({
 // The Inbox, likewise: its real switch, a stub class.
 jest.mock('@gauzy/plugin-inbox', () => ({
 	InboxPlugin: class InboxPlugin {},
-	isInboxEnabled: jest.requireActual('../../../packages/plugins/inbox/src/lib/inbox-enabled').isInboxEnabled
+	InboxDeliveryPlugin: class InboxDeliveryPlugin {},
+	InboxEmailPlugin: class InboxEmailPlugin {},
+	isInboxEnabled: jest.requireActual('../../../packages/plugins/inbox/src/lib/inbox-enabled').isInboxEnabled,
+	isInboxNotificationEmailEnabled: jest.requireActual('../../../packages/plugins/inbox/src/lib/inbox-enabled')
+		.isInboxNotificationEmailEnabled,
+	isInboxWebPushEnabled: jest.requireActual('../../../packages/plugins/inbox/src/lib/inbox-enabled').isInboxWebPushEnabled,
+	isInboxEmailEnabled: () => false
+}));
+// The email providers the delivery sends through: stubs with their switches off (the list reads them only with the delivery on).
+jest.mock('@gauzy/plugin-email-provider-resend', () => ({ EmailProviderResendPlugin: class EmailProviderResendPlugin {}, isResendEnabled: () => false }));
+jest.mock('@gauzy/plugin-email-provider-postmark', () => ({ EmailProviderPostmarkPlugin: class EmailProviderPostmarkPlugin {}, isPostmarkEnabled: () => false }));
+jest.mock('@gauzy/plugin-email-provider-mailgun', () => ({ EmailProviderMailgunPlugin: class EmailProviderMailgunPlugin {}, isMailgunEnabled: () => false }));
+jest.mock('@gauzy/plugin-email-provider-sendgrid', () => ({ EmailProviderSendGridPlugin: class EmailProviderSendGridPlugin {}, isSendGridEnabled: () => false }));
+jest.mock('@gauzy/plugin-email-provider-ses', () => ({ EmailProviderSesPlugin: class EmailProviderSesPlugin {}, isSesEnabled: () => false }));
+// Task automations: their real switch, a stub class (the worker hosts the schedule half only).
+jest.mock('@gauzy/plugin-task-automations', () => ({
+	TaskAutomationsSchedulePlugin: class TaskAutomationsSchedulePlugin {},
+	isTaskAutomationsEnabled: jest.requireActual('../../../packages/plugins/task-automations/src/lib/task-automations-enabled')
+		.isTaskAutomationsEnabled
 }));
 jest.mock('@gauzy/plugin-catalog', () => ({ CatalogPlugin: class CatalogPlugin {} }));
 jest.mock('@gauzy/plugin-pricing', () => ({ PricingPlugin: class PricingPlugin {} }));
@@ -48,6 +67,7 @@ jest.mock('@gauzy/plugin-order', () => {
 // `Reflect.defineMetadata` in the stubs above needs the polyfill before any of them is evaluated.
 import 'reflect-metadata';
 import { resolvePluginLoadOrder } from '@gauzy/plugin';
+import { AdminConsoleSchedulePlugin } from '@gauzy/plugin-admin-console';
 import { CartPlugin } from '@gauzy/plugin-cart';
 import { CatalogPlugin } from '@gauzy/plugin-catalog';
 import { DocsPlugin } from '@gauzy/plugin-docs';
@@ -118,6 +138,13 @@ describe('worker plugins', () => {
 		).toThrow(/Plugin OrderPlugin requires TaxPlugin/);
 	});
 
+	it("hosts the administration console's worker half whatever the switches, as the API always loads the console", () => {
+		// This is the process whose scheduler runs the jobs: an operator's pause holds and a "run now" is taken only
+		// where the console's half is hosted, so a worker without it would leave every request pending.
+		expect(plugins).toContain(AdminConsoleSchedulePlugin);
+		expect(plugins.filter((plugin) => plugin === AdminConsoleSchedulePlugin)).toHaveLength(1);
+	});
+
 	it('lists each plugin once, so no queue is registered twice in one process', () => {
 		// Control: registering a plugin twice starts its BullMQ workers twice, which is two consumers
 		// competing for the same jobs rather than one.
@@ -168,7 +195,8 @@ describe('worker plugins', () => {
 			expect(list.length).toBe(listWith(undefined).length + 1);
 		});
 	});
-	describe('the Inbox, hosted only with the Ever Works integration', () => {
+	// Hosted whenever it is on, for its own schedule (the recovery sweep of the notification filing), whatever else is.
+	describe('the Inbox, hosted whenever GAUZY_INBOX_ENABLED is exactly true', () => {
 		/** The list with both switches as stated (the module is evaluated afresh). */
 		function listWith(everWorks: string | undefined, inbox: string | undefined): unknown[] {
 			const saved = { EVER_WORKS_ENABLED: process.env['EVER_WORKS_ENABLED'], GAUZY_INBOX_ENABLED: process.env['GAUZY_INBOX_ENABLED'] };
@@ -195,12 +223,45 @@ describe('worker plugins', () => {
 
 		it.each([
 			['both off (the default)', undefined, undefined, false],
-			['the Inbox only', undefined, 'true', false],
+			['the Inbox only', undefined, 'true', true],
 			['Ever Works only', 'true', undefined, false],
 			['both on', 'true', 'true', true],
 			['Ever Works on, the Inbox TRUE', 'true', 'TRUE', false]
 		])('%s: hosted %s', (_name, everWorks, inbox, hosted) => {
 			expect(hasInbox(listWith(everWorks, inbox))).toBe(hosted);
+		});
+	});
+
+	describe('the task automations’ schedule, hosted only when GAUZY_TASK_AUTOMATIONS_ENABLED is exactly true', () => {
+		function listWith(value: string | undefined): unknown[] {
+			const saved = process.env['GAUZY_TASK_AUTOMATIONS_ENABLED'];
+			if (value === undefined) delete process.env['GAUZY_TASK_AUTOMATIONS_ENABLED'];
+			else process.env['GAUZY_TASK_AUTOMATIONS_ENABLED'] = value;
+			const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+			try {
+				let list: unknown[] = [];
+				jest.isolateModules(() => {
+					// eslint-disable-next-line @typescript-eslint/no-var-requires
+					list = require('./plugins').plugins;
+				});
+				return list;
+			} finally {
+				warn.mockRestore();
+				if (saved === undefined) delete process.env['GAUZY_TASK_AUTOMATIONS_ENABLED'];
+				else process.env['GAUZY_TASK_AUTOMATIONS_ENABLED'] = saved;
+			}
+		}
+
+		const hasSchedule = (list: unknown[]) =>
+			list.some((plugin) => (plugin as { name?: string })?.name === 'TaskAutomationsSchedulePlugin');
+
+		it.each([
+			['unset (the default)', undefined, false],
+			['false', 'false', false],
+			['true', 'true', true],
+			['TRUE', 'TRUE', false]
+		])('%s: hosted %s', (_name, value, hosted) => {
+			expect(hasSchedule(listWith(value))).toBe(hosted);
 		});
 	});
 });

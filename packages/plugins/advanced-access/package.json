@@ -1,0 +1,60 @@
+{
+	"name": "@gauzy/plugin-advanced-access",
+	"version": "0.1.0",
+	"description": "Ever Gauzy Platform Advanced Access Plugin: role bundles, access profiles, field and record rules, sharing, user types, sign-in and credential policies, elevation, the audit trail and personal data requests; off unless GAUZY_ADVANCED_ACCESS_ENABLED=true",
+	"author": {
+		"name": "Ever Co. LTD",
+		"url": "https://github.com/ever-co"
+	},
+	"license": "AGPL-3.0",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/ever-co/gauzy",
+		"directory": "packages/plugins/advanced-access"
+	},
+	"bugs": {
+		"url": "https://github.com/ever-co/gauzy/issues"
+	},
+	"homepage": "https://github.com/ever-co/gauzy/tree/develop/packages/plugins/advanced-access",
+	"private": true,
+	"type": "commonjs",
+	"main": "./src/index.js",
+	"typings": "./src/index.d.ts",
+	"scripts": {
+		"lib:build": "yarn nx build plugin-advanced-access",
+		"lib:build:prod": "yarn nx build plugin-advanced-access",
+		"lib:watch": "yarn nx build plugin-advanced-access --watch"
+	},
+	"peerDependencies": {
+		"@nestjs/common": "^12.0.0"
+	},
+	"dependencies": {
+		"@gauzy/contracts": "^0.1.0",
+		"@gauzy/core": "^0.1.0",
+		"@gauzy/plugin": "^0.1.0",
+		"tslib": "^2.8.1",
+		"typeorm": "^1.1.2"
+	},
+	"devDependencies": {
+		"@nestjs/testing": "^12.1.3",
+		"@types/jest": "30.0.0",
+		"@types/node": "^26.6.5",
+		"typescript": "~6.0.3"
+	},
+	"keywords": [
+		"access control",
+		"permissions",
+		"sign-in",
+		"audit",
+		"privacy",
+		"plugin",
+		"Ever Gauzy",
+		"NestJS",
+		"typescript"
+	],
+	"engines": {
+		"node": ">=26",
+		"yarn": ">=1.22"
+	},
+	"sideEffects": false
+}

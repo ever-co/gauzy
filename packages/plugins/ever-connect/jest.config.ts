@@ -14,5 +14,10 @@ module.exports = {
 		]
 	},
 	moduleFileExtensions: ['ts', 'js', 'json', 'html'],
+	// The `*.db.spec.ts` suites drop, migrate and create their tables in `beforeEach`, on SQLite and, in CI, on
+	// PostgreSQL and MySQL. On a loaded CI node that took longer than Jest's 5 s default for a hook, and the tests
+	// failed in setup without running (release #10's build-api run: membership-sync on MySQL, membership-resync on
+	// PostgreSQL; both pass locally). This is the default for every test and hook of this project.
+	testTimeout: 120_000,
 	coverageDirectory: '../../../coverage/packages/plugins/ever-connect'
 };

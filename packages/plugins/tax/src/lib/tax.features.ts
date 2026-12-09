@@ -1,4 +1,27 @@
+import { FeatureEnum } from '@gauzy/contracts';
 import { PluginFeatureContribution } from '@gauzy/plugin';
+
+/**
+ * The feature codes this plugin gates its endpoints with.
+ *
+ * @param code The feature code.
+ * @returns The code, as the platform feature enum.
+ */
+function feature(code: string): FeatureEnum {
+	return code as unknown as FeatureEnum;
+}
+
+/**
+ * Feature flags the tax domain uses.
+ *
+ * The module flag is read through `@FeatureFlag` on every controller and resolver this plugin registers.
+ * Carts, orders and subscriptions reach the tax services in process, so the flag never changes what they
+ * are charged.
+ */
+export const TaxFeatures = {
+	/** Tax categories, rates, rate parts and regimes. */
+	TAX: feature('FEATURE_TAX')
+} as const;
 
 /**
  * The feature flags the tax plugin contributes.

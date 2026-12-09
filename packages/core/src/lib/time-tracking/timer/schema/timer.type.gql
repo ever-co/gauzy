@@ -104,6 +104,12 @@ input TimerToggleInput {
 	logType: String
 	"Whether the recorded time is billable."
 	isBillable: Boolean
+	"""
+	When true, a run with a project (the one named, else its task's) is billable as that project is set, a project with
+	no setting counting as not billable; `isBillable` then applies only without a project. Left out, `isBillable`
+	decides as always.
+	"""
+	billableFromProject: Boolean
 	"What the log is about, in the caller's own words."
 	description: String
 	"The client version that opened the log, recorded as the log's version column."
@@ -133,4 +139,43 @@ input TimerToggleInput {
 	manualTimeSlot: Boolean
 	"The tags to file the log under, by the tag identifiers' text form."
 	tags: [String!]
+	"""
+	The member's current day, as `YYYY-MM-DD`. When the team requires a daily plan, an Ever Teams start
+	(`TEAMS`, `MOBILE`) needs a plan for that day. Ignored unless it is today somewhere.
+	"""
+	planDay: String
+	"""
+	The running time log a stop or a toggle is for, as the client last saw it. When another log is the
+	running one, the stop is refused and that log goes on. A start ignores it.
+	"""
+	timeLogId: ID
+}
+
+"""
+The body of `moveTimerStart`, as `PUT /timesheet/timer/started-at` binds it: the new start and the
+reason. The tenant, the organization and the log come from the caller: the write moves the caller's
+own running timer and no other.
+"""
+input TimerStartMoveInput {
+	"The new start of the running timer, earlier or later. Not later than now."
+	startedAt: DateTime!
+	"Why the tracked time changed. Required when the organization asks for a reason."
+	reason: String
+}
+
+"""
+What a caller states when it discards its running timer.
+
+Only what the delivered discard reads: the organization the route validates, and the running time log
+the discard is for. The tenant is stamped from the credential, as for the other three writes, and none
+of the start body's members is read by a discard.
+"""
+input TimerDiscardInput {
+	"The organization the running timer belongs to."
+	organizationId: ID
+	"""
+	The running time log the discard is for, as the client last saw it. When another log is the running
+	one, the discard is refused with 409 and that log goes on.
+	"""
+	timeLogId: ID
 }

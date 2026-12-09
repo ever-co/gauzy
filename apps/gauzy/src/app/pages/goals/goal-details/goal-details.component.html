@@ -1,3 +1,307 @@
+@if (embedded) {
+<!-- The Goals page's side column: the objective's header, its fields as label / value rows, its description and
+     key results, then its activity (comments and progress updates) with the comment box on top. -->
+<div class="panel">
+	<header class="panel-header">
+		<div class="panel-topline">
+			<span class="panel-context">
+				{{ levelTitle(goal.level) }}@if (goal.level && goal.deadline) {<span aria-hidden="true"> · </span>}{{
+					goal.deadline
+				}}
+			</span>
+			<div class="panel-actions">
+				<!-- Read-only (an archived project's page): no Edit or Delete. -->
+				@if (!readOnly) {
+				<button
+					type="button"
+					nbButton
+					ghost
+					size="tiny"
+					class="panel-action"
+					[nbTooltip]="'GOALS_PAGE.TOOLTIPS.EDIT' | translate"
+					[attr.aria-label]="'GOALS_PAGE.TOOLTIPS.EDIT' | translate"
+					(click)="editGoal.emit()"
+				>
+					<nb-icon icon="edit-outline"></nb-icon>
+				</button>
+				<button
+					type="button"
+					nbButton
+					ghost
+					size="tiny"
+					class="panel-action"
+					[nbTooltip]="'BUTTONS.DELETE' | translate"
+					[attr.aria-label]="'BUTTONS.DELETE' | translate"
+					(click)="deleteGoal()"
+				>
+					<nb-icon status="danger" icon="trash-2-outline"></nb-icon>
+				</button>
+				}
+				<button
+					type="button"
+					nbButton
+					ghost
+					size="tiny"
+					class="panel-action"
+					[nbTooltip]="'BUTTONS.CLOSE' | translate"
+					[attr.aria-label]="'BUTTONS.CLOSE' | translate"
+					(click)="closeDialog(false)"
+				>
+					<nb-icon icon="close-outline"></nb-icon>
+				</button>
+			</div>
+		</div>
+		<h2 class="panel-title">{{ goal.name }}</h2>
+	</header>
+
+	<div class="panel-body">
+		<section class="panel-section">
+			<h3 class="section-title">{{ 'FORM.LABELS.DETAILS' | translate }}</h3>
+			<dl class="fields">
+				<div class="field">
+					<dt>{{ 'GOALS_PAGE.FORM.LABELS.OWNER' | translate }}</dt>
+					<dd>
+						<!-- Opens the owner's page, for those who may see it; plain for others, who it would only turn away. -->
+						@if (ownerLink; as link) {
+						<a class="person-link" [routerLink]="link">
+							<ng-container
+								*ngTemplateOutlet="person; context: { name: ownerName, image: src }"
+							></ng-container>
+						</a>
+						} @else {
+						<ng-container
+							*ngTemplateOutlet="person; context: { name: ownerName, image: src }"
+						></ng-container>
+						}
+					</dd>
+				</div>
+				<div class="field">
+					<dt>{{ 'GOALS_PAGE.FORM.LABELS.LEAD' | translate }}</dt>
+					<dd>
+						@if (goal.lead) {
+						<ga-goal-lead [lead]="goal.lead">
+							<ng-container
+								*ngTemplateOutlet="
+									person;
+									context: {
+										name: goal.lead.user?.name || goal.lead.fullName,
+										image: goal.lead.user?.imageUrl
+									}
+								"
+							></ng-container>
+						</ga-goal-lead>
+						} @else {
+						<span class="none">—</span>
+						}
+					</dd>
+				</div>
+				<div class="field">
+					<dt>{{ 'GOALS_PAGE.FORM.LABELS.LEVEL' | translate }}</dt>
+					<dd>{{ levelTitle(goal.level) }}</dd>
+				</div>
+				<div class="field">
+					<dt>{{ 'GOALS_PAGE.SESSION' | translate }}</dt>
+					<dd>{{ goal.deadline }}</dd>
+				</div>
+				<div class="field">
+					<dt>{{ 'GOALS_PAGE.PROGRESS' | translate }}</dt>
+					<dd>
+						<span class="inline-progress" [nbTooltip]="'GOALS_PAGE.TOOLTIPS.PROGRESS' | translate">
+							<nb-progress-bar
+								class="row-bar"
+								[value]="goal.progress"
+								[status]="goal.progress < 50 ? 'warning' : goal.progress < 75 ? 'info' : 'success'"
+								size="tiny"
+							></nb-progress-bar>
+							<span class="inline-percent">{{ goal.progress }}%</span>
+						</span>
+					</dd>
+				</div>
+				@if (goal.alignedKeyResult) {
+				<div class="field">
+					<dt>{{ 'GOALS_PAGE.ALIGNMENTS' | translate }}</dt>
+					<dd>
+						<button
+							type="button"
+							class="text-link"
+							[nbTooltip]="'KEY_RESULT_PAGE.TOOLTIPS.DETAILS' | translate"
+							(click)="keyResultDetails(null, goal.alignedKeyResult)"
+						>
+							@if (goal.alignedKeyResult.goal?.name) {
+							<span class="muted">{{ goal.alignedKeyResult.goal.name }} ›</span>
+							}
+							{{ goal.alignedKeyResult.name }}
+						</button>
+						<!-- The aligned key result's progress, as the dialog's Alignments tab shows it. -->
+						<span class="inline-progress" [nbTooltip]="'GOALS_PAGE.TOOLTIPS.PROGRESS' | translate">
+							<nb-progress-bar
+								class="row-bar"
+								[value]="goal.alignedKeyResult.progress"
+								[status]="
+									goal.alignedKeyResult.progress < 50
+										? 'warning'
+										: goal.alignedKeyResult.progress < 75
+										? 'info'
+										: 'success'
+								"
+								size="tiny"
+							></nb-progress-bar>
+							<span class="inline-percent">{{ goal.alignedKeyResult.progress }}%</span>
+						</span>
+					</dd>
+				</div>
+				}
+			</dl>
+		</section>
+
+		<section class="panel-section">
+			<h3 class="section-title">{{ 'FORM.LABELS.DESCRIPTION' | translate }}</h3>
+			<!-- Trimmed: an objective created from a preset is saved with a description of one space. -->
+			<p class="panel-description" [class.empty]="!goal.description?.trim()">
+				{{ goal.description?.trim() ? goal.description : ('GOALS_PAGE.NO_DESCRIPTION' | translate) }}
+			</p>
+		</section>
+
+		<section class="panel-section">
+			<div class="section-head">
+				<h3 class="section-title">{{ 'GOALS_PAGE.KEY_RESULTS' | translate }}</h3>
+				@if (!readOnly) {
+				<button type="button" class="text-link" (click)="addKeyResult.emit()">
+					<nb-icon icon="plus-outline" aria-hidden="true"></nb-icon>
+					{{ 'GOALS_PAGE.ADD_NEW_KEY_RESULT' | translate }}
+				</button>
+				}
+			</div>
+			@if (!goal.keyResults?.length) {
+			<p class="empty-text">{{ 'GOALS_PAGE.MESSAGE.NO_KEY_RESULT' | translate }}</p>
+			} @else {
+			<ul class="kr-list">
+				@for (keyResult of goal.keyResults; track keyResult.id; let i = $index) {
+				<li>
+					<button
+						type="button"
+						class="kr-item"
+						[nbTooltip]="
+							'KEY_RESULT_PAGE.TOOLTIPS.PROGRESS'
+								| translate : { weight: calculateKeyResultWeight(keyResult.weight) }
+						"
+						(click)="keyResultDetails(i, keyResult)"
+					>
+						<span
+							class="status-dot"
+							[attr.data-status]="statusKey(keyResult.status)"
+							[attr.title]="'KEY_RESULT_PAGE.UPDATE.STATUS.' + statusKey(keyResult.status) | translate"
+						></span>
+						<span class="kr-name">{{ keyResult.name }}</span>
+						<span class="inline-progress kr-progress">
+							<nb-progress-bar
+								class="row-bar"
+								[value]="keyResult.progress"
+								[status]="
+									keyResult.progress < 50 ? 'warning' : keyResult.progress < 75 ? 'info' : 'success'
+								"
+								size="tiny"
+							></nb-progress-bar>
+							<span class="inline-percent">{{ keyResult.progress }}%</span>
+						</span>
+					</button>
+				</li>
+				}
+			</ul>
+			}
+		</section>
+
+		<section class="panel-section">
+			<h3 class="section-title">{{ 'PROJECT_VIEW.ACTIVITY' | translate }}</h3>
+			<!-- Tabs pattern: only the open tab is in the Tab sequence; the arrow keys (and Home / End) move between
+			     the tabs and open the one they reach. Each tab names the panel it controls. -->
+			<div class="activity-tabs" role="tablist" (keydown)="onActivityTabKeydown($event)">
+				<button
+					type="button"
+					role="tab"
+					class="activity-tab"
+					[id]="activityId + '-tab-comments'"
+					[attr.aria-controls]="activityId + '-panel-comments'"
+					[attr.aria-selected]="activityTab === 'comments'"
+					[attr.tabindex]="activityTab === 'comments' ? 0 : -1"
+					[class.active]="activityTab === 'comments'"
+					(click)="activityTab = 'comments'"
+				>
+					{{ 'GOALS_PAGE.COMMENTS' | translate }}
+					@if (comments.length) {
+					<span class="activity-count">{{ comments.length }}</span>
+					}
+				</button>
+				<button
+					type="button"
+					role="tab"
+					class="activity-tab"
+					[id]="activityId + '-tab-updates'"
+					[attr.aria-controls]="activityId + '-panel-updates'"
+					[attr.aria-selected]="activityTab === 'updates'"
+					[attr.tabindex]="activityTab === 'updates' ? 0 : -1"
+					[class.active]="activityTab === 'updates'"
+					(click)="activityTab = 'updates'"
+				>
+					{{ 'GOALS_PAGE.UPDATES' | translate }}
+				</button>
+			</div>
+
+			@if (activityTab === 'comments') {
+			<div
+				role="tabpanel"
+				[id]="activityId + '-panel-comments'"
+				[attr.aria-labelledby]="activityId + '-tab-comments'"
+			>
+			<div class="compose">
+				<textarea
+					id="goal-comment"
+					nbInput
+					fullWidth
+					[formControl]="commentControl"
+					[placeholder]="'BUTTONS.ADD_COMMENT' | translate"
+					[attr.aria-label]="'BUTTONS.ADD_COMMENT' | translate"
+					(keydown.control.enter)="addComment()"
+					(keydown.meta.enter)="addComment()"
+				></textarea>
+				@if (commentControl.value.trim()) {
+				<div class="compose-actions">
+					<button type="button" nbButton ghost status="basic" size="tiny" (click)="commentControl.reset()">
+						{{ 'BUTTONS.CANCEL' | translate }}
+					</button>
+					<button
+						type="button"
+						nbButton
+						status="primary"
+						size="tiny"
+						[disabled]="postingComment"
+						(click)="addComment()"
+					>
+						{{ 'BUTTONS.ADD_COMMENT' | translate }}
+					</button>
+				</div>
+				}
+			</div>
+			<div class="activity-list">
+				<ng-container *ngTemplateOutlet="commentThreads"></ng-container>
+			</div>
+			</div>
+			} @else {
+			<!-- Focusable itself: the updates list may hold nothing that takes focus. -->
+			<div
+				class="activity-list"
+				role="tabpanel"
+				tabindex="0"
+				[id]="activityId + '-panel-updates'"
+				[attr.aria-labelledby]="activityId + '-tab-updates'"
+			>
+				<ng-container *ngTemplateOutlet="updateList"></ng-container>
+			</div>
+			}
+		</section>
+	</div>
+</div>
+} @else {
 <nb-card class="details-dialog">
 	<!-- The objective's name with its actions on one row, then who owns it and for which time frame. -->
 	<nb-card-header class="header">
@@ -14,6 +318,7 @@
 				>
 					<i class="fas fa-times" aria-hidden="true"></i>
 				</button>
+				@if (!readOnly) {
 				<div class="button-container">
 					<button
 						type="button"
@@ -29,6 +334,7 @@
 						<nb-icon status="danger" icon="trash-2-outline"></nb-icon>
 					</button>
 				</div>
+				}
 			</div>
 		</div>
 		<div class="meta">
@@ -99,33 +405,7 @@
 				}
 			</nb-tab>
 			<nb-tab tabTitle="{{ 'GOALS_PAGE.UPDATES' | translate }}">
-				@if (updates.length == 0) {
-				<div class="empty-state">
-					{{ 'GOALS_PAGE.MESSAGE.NO_UPDATES' | translate }}
-				</div>
-				} @else {
-				<ul class="rows">
-					@for (update of updates; track update) {
-					<li class="update">
-						<div class="update-head">
-							<ngx-avatar [src]="src" [name]="ownerName"></ngx-avatar>
-							<span class="update-date">{{ update.createdAt | date }}</span>
-						</div>
-						<div class="update-body">
-							<span>
-								{{ 'GOALS_PAGE.UPDATE' | translate }}: <b>{{ update.update }}</b>
-							</span>
-							@if (update.status) {
-							<span class="update-status">{{ update.status }}</span>
-							}
-							<span>
-								{{ 'GOALS_PAGE.PROGRESS' | translate }}: <b>{{ update.progress }}%</b>
-							</span>
-						</div>
-					</li>
-					}
-				</ul>
-				}
+				<ng-container *ngTemplateOutlet="updateList"></ng-container>
 			</nb-tab>
 			<nb-tab tabTitle="{{ 'GOALS_PAGE.ALIGNMENTS' | translate }}">
 				@if (!goal.alignedKeyResult) {
@@ -198,201 +478,7 @@
 				[badgeText]="comments.length ? '' + comments.length : ''"
 				badgeStatus="basic"
 			>
-				@if (commentsLoadError) {
-				<!-- A failed read, told apart from an empty list and never showing a stale one. -->
-				<div class="empty-state load-error" role="alert">
-					<span>{{ 'GOALS_PAGE.COMMENT_THREAD.LOAD_ERROR' | translate }}</span>
-					<button
-						type="button"
-						nbButton
-						status="basic"
-						size="tiny"
-						[disabled]="loadingComments"
-						(click)="loadComments()"
-					>
-						{{ 'BUTTONS.RETRY' | translate }}
-					</button>
-				</div>
-				} @else if (comments.length == 0) {
-				<div class="empty-state">
-					{{ 'GOALS_PAGE.MESSAGE.NO_COMMENTS' | translate }}
-				</div>
-				} @else {
-				<!-- Each comment as a message — avatar, author, time, text — with its replies in a thread card
-				     hung off the avatar by an elbow line. Closed, the card sums the thread up (the comment, how
-				     many replies, the latest one); open, it lists the replies over a reply box. -->
-				<ul class="rows comment-list">
-					@for (thread of threads; track thread.comment.id) {
-					@let open = openThreadId === thread.comment.id;
-					@let latest = thread.replies[thread.replies.length - 1];
-					<li class="comment" [class.has-thread]="open || thread.replies.length">
-						<div class="comment-gutter">
-							<ng-container
-								*ngTemplateOutlet="avatar; context: { $implicit: thread.comment, size: 'lg' }"
-							></ng-container>
-							<span class="thread-stem" aria-hidden="true"></span>
-						</div>
-						<div class="comment-main">
-							<div class="comment-head">
-								<span class="comment-author">{{ authorName(thread.comment) }}</span>
-								<span class="comment-date">{{ thread.comment.createdAt | date : 'short' }}</span>
-							</div>
-							<p class="comment-text">{{ thread.comment.comment }}</p>
-							<!-- Reply on every comment, threaded or not: it opens the thread and puts the cursor in
-							     its reply box. Delete only where the server would allow it. -->
-							<div class="comment-actions">
-								<button type="button" class="comment-action" (click)="replyTo(thread)">
-									<nb-icon icon="corner-up-left-outline" aria-hidden="true"></nb-icon>
-									{{ 'GOALS_PAGE.COMMENT_THREAD.REPLY' | translate }}
-								</button>
-								<ng-container
-									*ngTemplateOutlet="deleteControl; context: { $implicit: thread.comment }"
-								></ng-container>
-							</div>
-						</div>
-						@if (open || thread.replies.length) {
-						<div class="thread">
-							<div class="thread-card" [class.open]="open">
-								<div class="thread-summary">
-									<span class="thread-title">{{ thread.comment.comment }}</span>
-									<button
-										type="button"
-										class="thread-toggle"
-										[attr.aria-expanded]="open"
-										(click)="toggleThread(thread)"
-									>
-										{{
-											(thread.replies.length == 1
-												? 'GOALS_PAGE.COMMENT_THREAD.ONE_MESSAGE'
-												: 'GOALS_PAGE.COMMENT_THREAD.MESSAGES'
-											) | translate : { count: thread.replies.length }
-										}}
-										<nb-icon
-											[icon]="open ? 'chevron-down-outline' : 'chevron-right-outline'"
-											aria-hidden="true"
-										></nb-icon>
-									</button>
-								</div>
-								@if (!open) {
-								<div class="thread-latest">
-									@if (latest) {
-									<span class="thread-latest-text">
-										<b>{{ authorName(latest) }}</b> {{ latest.comment }}
-									</span>
-									<span class="thread-age">{{ timeAgo(latest.createdAt) }}</span>
-									} @else {
-									<span class="thread-latest-text">
-										{{ 'GOALS_PAGE.COMMENT_THREAD.NO_MESSAGES' | translate }}
-									</span>
-									}
-								</div>
-								} @else {
-								@if (thread.replies.length) {
-								<ul class="replies">
-									@for (reply of thread.replies; track reply.id) {
-									<li class="reply">
-										<ng-container
-											*ngTemplateOutlet="avatar; context: { $implicit: reply, size: 'sm' }"
-										></ng-container>
-										<div class="comment-main">
-											<div class="comment-head">
-												<span class="comment-author">{{ authorName(reply) }}</span>
-												<span class="comment-date">{{ reply.createdAt | date : 'short' }}</span>
-											</div>
-											<p class="comment-text">{{ reply.comment }}</p>
-											@if (canDelete(reply)) {
-											<div class="comment-actions">
-												<ng-container
-													*ngTemplateOutlet="deleteControl; context: { $implicit: reply }"
-												></ng-container>
-											</div>
-											}
-										</div>
-									</li>
-									}
-								</ul>
-								} @else {
-								<div class="thread-latest">
-									<span class="thread-latest-text">
-										{{ 'GOALS_PAGE.COMMENT_THREAD.NO_MESSAGES' | translate }}
-									</span>
-								</div>
-								}
-								<div class="reply-row">
-									<textarea
-										nbInput
-										fullWidth
-										[id]="'reply-' + thread.comment.id"
-										[formControl]="replyControl"
-										[placeholder]="'GOALS_PAGE.COMMENT_THREAD.REPLY_PLACEHOLDER' | translate"
-										[attr.aria-label]="'GOALS_PAGE.COMMENT_THREAD.REPLY_PLACEHOLDER' | translate"
-										(keydown.control.enter)="addReply(thread)"
-										(keydown.meta.enter)="addReply(thread)"
-									></textarea>
-									<button
-										type="button"
-										nbButton
-										status="primary"
-										size="tiny"
-										[disabled]="!replyControl.value.trim() || postingReply"
-										(click)="addReply(thread)"
-									>
-										{{ 'GOALS_PAGE.COMMENT_THREAD.REPLY' | translate }}
-									</button>
-								</div>
-								}
-							</div>
-						</div>
-						}
-					</li>
-					}
-				</ul>
-				}
-				<!-- Delete as a bare trash icon; clicking it asks inline, in place of the icon, before deleting. -->
-				<ng-template #deleteControl let-comment>
-					@if (canDelete(comment)) {
-					@if (confirmingDeleteId === comment.id) {
-					<span class="delete-confirm" role="group">
-						<span class="delete-question">{{ 'GOALS_PAGE.COMMENT_THREAD.DELETE_CONFIRM' | translate }}</span>
-						<button
-							type="button"
-							class="comment-action"
-							[disabled]="deletingComment"
-							(click)="confirmingDeleteId = null"
-						>
-							{{ 'BUTTONS.CANCEL' | translate }}
-						</button>
-						<button
-							type="button"
-							class="comment-action danger confirm"
-							[disabled]="deletingComment"
-							(click)="deleteComment(comment)"
-						>
-							{{ 'BUTTONS.DELETE' | translate }}
-						</button>
-					</span>
-					} @else {
-					<button
-						type="button"
-						class="comment-action danger icon-only"
-						[nbTooltip]="'BUTTONS.DELETE' | translate"
-						[attr.aria-label]="'BUTTONS.DELETE' | translate"
-						(click)="confirmingDeleteId = comment.id"
-					>
-						<nb-icon icon="trash-2-outline" aria-hidden="true"></nb-icon>
-					</button>
-					}
-					}
-				</ng-template>
-				<ng-template #avatar let-comment let-size="size">
-					<span class="comment-avatar" [class.small]="size === 'sm'" aria-hidden="true">
-						@if (comment.employee?.user?.imageUrl) {
-						<img [src]="comment.employee.user.imageUrl" alt="" />
-						} @else {
-						{{ authorInitials(comment) }}
-						}
-					</span>
-				</ng-template>
+				<ng-container *ngTemplateOutlet="commentThreads"></ng-container>
 			</nb-tab>
 		</nb-tabset>
 	</nb-card-body>
@@ -424,3 +510,241 @@
 		</div>
 	</nb-card-footer>
 </nb-card>
+}
+
+<!-- A person (or team / organization) as a small round picture, or initials, and the name. -->
+<ng-template #person let-name="name" let-image="image">
+	<span class="person">
+		<span class="person-avatar" aria-hidden="true">
+			@if (image) {
+			<img [src]="image" alt="" />
+			} @else {
+			{{ initials(name) }}
+			}
+		</span>
+		<span class="person-name">{{ name }}</span>
+	</span>
+</ng-template>
+
+<!-- The progress updates filed on the objective's key results. -->
+<ng-template #updateList>
+	@if (updates.length == 0) {
+	<div class="empty-state">
+		{{ 'GOALS_PAGE.MESSAGE.NO_UPDATES' | translate }}
+	</div>
+	} @else {
+	<ul class="rows">
+		@for (update of updates; track update) {
+		<li class="update">
+			<div class="update-head">
+				<ngx-avatar [src]="src" [name]="ownerName"></ngx-avatar>
+				<span class="update-date">{{ update.createdAt | date }}</span>
+			</div>
+			<div class="update-body">
+				<span>
+					{{ 'GOALS_PAGE.UPDATE' | translate }}: <b>{{ update.update }}</b>
+				</span>
+				@if (update.status) {
+				<span class="update-status">{{ update.status }}</span>
+				}
+				<span>
+					{{ 'GOALS_PAGE.PROGRESS' | translate }}: <b>{{ update.progress }}%</b>
+				</span>
+			</div>
+		</li>
+		}
+	</ul>
+	}
+</ng-template>
+
+<!-- The objective's comments as threads, shared by the dialog's Comments tab and the side column's Activity. -->
+<ng-template #commentThreads>
+	@if (commentsLoadError) {
+	<!-- A failed read, told apart from an empty list and never showing a stale one. -->
+	<div class="empty-state load-error" role="alert">
+		<span>{{ 'GOALS_PAGE.COMMENT_THREAD.LOAD_ERROR' | translate }}</span>
+		<button type="button" nbButton status="basic" size="tiny" [disabled]="loadingComments" (click)="loadComments()">
+			{{ 'BUTTONS.RETRY' | translate }}
+		</button>
+	</div>
+	} @else if (comments.length == 0) {
+	<div class="empty-state">
+		{{ 'GOALS_PAGE.MESSAGE.NO_COMMENTS' | translate }}
+	</div>
+	} @else {
+	<!-- Each comment as a message — avatar, author, time, text — with its replies in a thread card
+	     hung off the avatar by an elbow line. Closed, the card sums the thread up (the comment, how
+	     many replies, the latest one); open, it lists the replies over a reply box. -->
+	<ul class="rows comment-list">
+		@for (thread of threads; track thread.comment.id) {
+		@let open = openThreadId === thread.comment.id;
+		@let latest = thread.replies[thread.replies.length - 1];
+		<li class="comment" [class.has-thread]="open || thread.replies.length">
+			<div class="comment-gutter">
+				<ng-container
+					*ngTemplateOutlet="avatar; context: { $implicit: thread.comment, size: 'lg' }"
+				></ng-container>
+				<span class="thread-stem" aria-hidden="true"></span>
+			</div>
+			<div class="comment-main">
+				<div class="comment-head">
+					<span class="comment-author">{{ authorName(thread.comment) }}</span>
+					<span class="comment-date">{{ thread.comment.createdAt | date : 'short' }}</span>
+				</div>
+				<p class="comment-text">{{ thread.comment.comment }}</p>
+				<!-- Reply on every comment, threaded or not: it opens the thread and puts the cursor in
+				     its reply box. Delete only where the server would allow it. -->
+				<div class="comment-actions">
+					<button type="button" class="comment-action" (click)="replyTo(thread)">
+						<nb-icon icon="corner-up-left-outline" aria-hidden="true"></nb-icon>
+						{{ 'GOALS_PAGE.COMMENT_THREAD.REPLY' | translate }}
+					</button>
+					<ng-container
+						*ngTemplateOutlet="deleteControl; context: { $implicit: thread.comment }"
+					></ng-container>
+				</div>
+			</div>
+			@if (open || thread.replies.length) {
+			<div class="thread">
+				<div class="thread-card" [class.open]="open">
+					<div class="thread-summary">
+						<span class="thread-title">{{ thread.comment.comment }}</span>
+						<button
+							type="button"
+							class="thread-toggle"
+							[attr.aria-expanded]="open"
+							(click)="toggleThread(thread)"
+						>
+							{{
+								(thread.replies.length == 1
+									? 'GOALS_PAGE.COMMENT_THREAD.ONE_MESSAGE'
+									: 'GOALS_PAGE.COMMENT_THREAD.MESSAGES'
+								) | translate : { count: thread.replies.length }
+							}}
+							<nb-icon
+								[icon]="open ? 'chevron-down-outline' : 'chevron-right-outline'"
+								aria-hidden="true"
+							></nb-icon>
+						</button>
+					</div>
+					@if (!open) {
+					<div class="thread-latest">
+						@if (latest) {
+						<span class="thread-latest-text">
+							<b>{{ authorName(latest) }}</b> {{ latest.comment }}
+						</span>
+						<span class="thread-age">{{ timeAgo(latest.createdAt) }}</span>
+						} @else {
+						<span class="thread-latest-text">
+							{{ 'GOALS_PAGE.COMMENT_THREAD.NO_MESSAGES' | translate }}
+						</span>
+						}
+					</div>
+					} @else {
+					@if (thread.replies.length) {
+					<ul class="replies">
+						@for (reply of thread.replies; track reply.id) {
+						<li class="reply">
+							<ng-container
+								*ngTemplateOutlet="avatar; context: { $implicit: reply, size: 'sm' }"
+							></ng-container>
+							<div class="comment-main">
+								<div class="comment-head">
+									<span class="comment-author">{{ authorName(reply) }}</span>
+									<span class="comment-date">{{ reply.createdAt | date : 'short' }}</span>
+								</div>
+								<p class="comment-text">{{ reply.comment }}</p>
+								@if (canDelete(reply)) {
+								<div class="comment-actions">
+									<ng-container
+										*ngTemplateOutlet="deleteControl; context: { $implicit: reply }"
+									></ng-container>
+								</div>
+								}
+							</div>
+						</li>
+						}
+					</ul>
+					} @else {
+					<div class="thread-latest">
+						<span class="thread-latest-text">
+							{{ 'GOALS_PAGE.COMMENT_THREAD.NO_MESSAGES' | translate }}
+						</span>
+					</div>
+					}
+					<div class="reply-row">
+						<textarea
+							nbInput
+							fullWidth
+							[id]="'reply-' + thread.comment.id"
+							[formControl]="replyControl"
+							[placeholder]="'GOALS_PAGE.COMMENT_THREAD.REPLY_PLACEHOLDER' | translate"
+							[attr.aria-label]="'GOALS_PAGE.COMMENT_THREAD.REPLY_PLACEHOLDER' | translate"
+							(keydown.control.enter)="addReply(thread)"
+							(keydown.meta.enter)="addReply(thread)"
+						></textarea>
+						<button
+							type="button"
+							nbButton
+							status="primary"
+							size="tiny"
+							[disabled]="!replyControl.value.trim() || postingReply"
+							(click)="addReply(thread)"
+						>
+							{{ 'GOALS_PAGE.COMMENT_THREAD.REPLY' | translate }}
+						</button>
+					</div>
+					}
+				</div>
+			</div>
+			}
+		</li>
+		}
+	</ul>
+	}
+	<!-- Delete as a bare trash icon; clicking it asks inline, in place of the icon, before deleting. -->
+	<ng-template #deleteControl let-comment>
+		@if (canDelete(comment)) {
+		@if (confirmingDeleteId === comment.id) {
+		<span class="delete-confirm" role="group">
+			<span class="delete-question">{{ 'GOALS_PAGE.COMMENT_THREAD.DELETE_CONFIRM' | translate }}</span>
+			<button
+				type="button"
+				class="comment-action"
+				[disabled]="deletingComment"
+				(click)="confirmingDeleteId = null"
+			>
+				{{ 'BUTTONS.CANCEL' | translate }}
+			</button>
+			<button
+				type="button"
+				class="comment-action danger confirm"
+				[disabled]="deletingComment"
+				(click)="deleteComment(comment)"
+			>
+				{{ 'BUTTONS.DELETE' | translate }}
+			</button>
+		</span>
+		} @else {
+		<button
+			type="button"
+			class="comment-action danger icon-only"
+			[nbTooltip]="'BUTTONS.DELETE' | translate"
+			[attr.aria-label]="'BUTTONS.DELETE' | translate"
+			(click)="confirmingDeleteId = comment.id"
+		>
+			<nb-icon icon="trash-2-outline" aria-hidden="true"></nb-icon>
+		</button>
+		}
+		}
+	</ng-template>
+	<ng-template #avatar let-comment let-size="size">
+		<span class="comment-avatar" [class.small]="size === 'sm'" aria-hidden="true">
+			@if (comment.employee?.user?.imageUrl) {
+			<img [src]="comment.employee.user.imageUrl" alt="" />
+			} @else {
+			{{ authorInitials(comment) }}
+			}
+		</span>
+	</ng-template>
+</ng-template>

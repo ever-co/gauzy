@@ -13,6 +13,7 @@ import {
 } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
 import { PromotionPermission } from '../../promotion.permissions';
+import { PromotionFeatures } from '../../promotion.features';
 import { IGiftCard, IGiftCardTransaction } from '../../promotion.types';
 import { GiftCardRedeemedEvent } from '../../events';
 import { CouponService, DEFAULT_COUPON_FORMAT } from '../../coupon/coupon.service';
@@ -78,10 +79,14 @@ const GIFT_CARD_SORT_COLUMNS: Readonly<Record<string, string>> = {
  * caller with nothing red anywhere. One statement on the class puts every field behind it, and a tenant
  * that switched the capability off is answered the refusal a disabled capability's routes answer with a
  * 404.
+ *
+ * `FEATURE_GIFT_CARDS` stands beside it, the code the REST routes of the same records are gated on, so GraphQL
+ * never serves what REST refuses.
  */
 @Resolver('GiftCard')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(PromotionFeatures.GIFT_CARDS)
 @Permissions(PromotionPermission.GIFT_CARDS_VIEW as PermissionsEnum)
 export class GiftCardResolver {
 	constructor(

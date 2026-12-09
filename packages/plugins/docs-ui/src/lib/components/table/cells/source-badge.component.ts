@@ -15,10 +15,12 @@ const SOURCE_ICONS: Record<DocumentSourceEnum, string> = {
 @Component({
 	selector: 'gz-docs-source-badge',
 	template: `
-		<span class="docs-source" *ngIf="source">
-			<nb-icon [icon]="icon" size="tiny"></nb-icon>
-			<span class="docs-source__label">{{ 'DOCS.SOURCE.' + source | translate }}</span>
-		</span>
+		@if (source) {
+			<span class="docs-source">
+				<nb-icon [icon]="icon" size="tiny"></nb-icon>
+				<span class="docs-source__label">{{ 'DOCS.SOURCE.' + source | translate }}</span>
+			</span>
+		}
 	`,
 	styles: [
 		`
@@ -28,7 +30,7 @@ const SOURCE_ICONS: Record<DocumentSourceEnum, string> = {
 				gap: 0.25rem;
 				max-width: 100%;
 				height: var(--gauzy-table-badge-height, 1.25rem);
-				font-size: var(--docs-meta-size, 0.75rem);
+				font-size: var(--docs-cell-font-size, 0.75rem);
 				line-height: 1;
 				color: var(--docs-text-muted, var(--text-hint-color));
 				white-space: nowrap;
@@ -60,6 +62,6 @@ export class SourceBadgeComponent {
 	}
 
 	get icon(): string {
-		return this.source ? SOURCE_ICONS[this.source] ?? 'file-outline' : 'file-outline';
+		return this.source ? (SOURCE_ICONS[this.source] ?? 'file-outline') : 'file-outline';
 	}
 }

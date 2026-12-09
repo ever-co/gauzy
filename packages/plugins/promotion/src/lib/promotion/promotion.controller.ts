@@ -17,6 +17,7 @@ import { PermissionsEnum } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -24,11 +25,13 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { Promotion } from './promotion.entity';
 import { IPromotionEvaluationContext, PromotionService } from './promotion.service';
 import { CreatePromotionDTO, DeactivatePromotionDTO, ReplacePromotionActionsDTO, UpdatePromotionDTO } from './dto';
 import { IPromotionAction, IPromotion } from '../promotion.types';
 import { PromotionPermission } from '../promotion.permissions';
+import { PromotionFeatures } from '../promotion.features';
 import { assertMayPublishOnCreate } from './promotion-publish';
 
 /**
@@ -50,9 +53,12 @@ import { assertMayPublishOnCreate } from './promotion-publish';
  *
  * The redemption ledger is readable here and never writable: `GET :id/usage` reports the rows the
  * checkout and the cancellation operations wrote, and no route on this controller creates one.
+ *
+ * Every route answers `404` while `FEATURE_PROMOTION` is off for the tenant.
  */
 @ApiTags('Promotion')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PromotionFeatures.PROMOTION)
 @Permissions(PromotionPermission.PROMOTIONS_VIEW as PermissionsEnum)
 @Controller('/promotions')
 export class PromotionController extends CrudController<Promotion> {

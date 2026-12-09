@@ -467,6 +467,85 @@ export interface IGoodsReceipt extends IBasePerTenantAndOrganizationEntityModel 
 
 /*
 |--------------------------------------------------------------------------
+| Document flow
+|--------------------------------------------------------------------------
+*/
+
+/** One line of a purchase order as its document flow shows it. */
+export interface IPurchaseOrderFlowLine {
+	purchaseOrderLineId: ID;
+	variantId: ID;
+	quantity: DecimalString;
+	receivedQuantity: DecimalString;
+	damagedQuantity: DecimalString;
+	billedQuantity: DecimalString;
+	/** What the line still waits for; zero once the order is cancelled or closed, because the rest is abandoned. */
+	openQuantity: DecimalString;
+}
+
+/** One receipt line written against a line of the order. */
+export interface IPurchaseOrderFlowReceiptLine {
+	goodsReceiptLineId: ID;
+	purchaseOrderLineId: ID;
+	quantity: DecimalString;
+	damagedQuantity: DecimalString;
+}
+
+/**
+ * A goods receipt that received against the order, anchored to it or consolidated over several orders. Only its lines
+ * against this order are listed.
+ */
+export interface IPurchaseOrderFlowReceipt {
+	goodsReceiptId: ID;
+	number: string;
+	status: GoodsReceiptStatus;
+	receivedAt: Date;
+	canceledAt?: Date;
+	warehouseId?: ID;
+	lines: IPurchaseOrderFlowReceiptLine[];
+}
+
+/** One bill line that names a line of the order. */
+export interface IPurchaseOrderFlowBillLine {
+	invoiceItemId: ID;
+	purchaseOrderLineId: ID;
+	quantity: DecimalString;
+}
+
+/** A supplier bill with at least one line naming a line of the order. Only its lines against this order are listed. */
+export interface IPurchaseOrderFlowBill {
+	invoiceId: ID;
+	invoiceNumber?: number;
+	status?: string;
+	invoiceDate?: Date;
+	currency?: string;
+	lines: IPurchaseOrderFlowBillLine[];
+}
+
+/**
+ * A purchase order and the documents downstream of it: the receipts that received against its lines and the bills that
+ * bill them. A bill is described only to a caller who may read invoices; otherwise it is counted in `hiddenBillCount`.
+ */
+export interface IPurchaseOrderFlow {
+	purchaseOrder: {
+		purchaseOrderId: ID;
+		number: string;
+		status: PurchaseOrderStatus;
+		vendorId?: ID;
+		warehouseId?: ID;
+		currency: CurrencyCode;
+		grandTotal: DecimalString;
+		orderedAt?: Date;
+		version: number;
+	};
+	lines: IPurchaseOrderFlowLine[];
+	receipts: IPurchaseOrderFlowReceipt[];
+	bills: IPurchaseOrderFlowBill[];
+	hiddenBillCount: number;
+}
+
+/*
+|--------------------------------------------------------------------------
 | Service inputs
 |--------------------------------------------------------------------------
 */

@@ -1,0 +1,323 @@
+<!-- A goal template's own page, laid out as the pipeline page: the actions beside the back button, the name and key
+     figures across the top, then the key results and related templates in the wide column, and what the template
+     creates and its record in the narrow one. -->
+<ngx-record-view-page heading="GOALS_PAGE.SETTINGS.TEMPLATE" [backLink]="backLink" [state]="state" (retry)="load()">
+	@if (record) {
+		<div recordPageActions class="gt-actions">
+			<!-- The templates either side of this one, in the list's order. -->
+			<div class="gt-step">
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="basic"
+					type="button"
+					[disabled]="!previous"
+					[nbTooltip]="('BUTTONS.PREVIOUS' | translate) + ' (K)'"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="'BUTTONS.PREVIOUS' | translate"
+					(click)="open(previous)"
+				>
+					<nb-icon icon="arrow-ios-back-outline"></nb-icon>
+				</button>
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="basic"
+					type="button"
+					[disabled]="!next"
+					[nbTooltip]="('BUTTONS.NEXT' | translate) + ' (J)'"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="'BUTTONS.NEXT' | translate"
+					(click)="open(next)"
+				>
+					<nb-icon icon="arrow-ios-forward-outline"></nb-icon>
+				</button>
+			</div>
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				type="button"
+				[nbTooltip]="('BUTTONS.COPY_LINK' | translate) + ' (C)'"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="'BUTTONS.COPY_LINK' | translate"
+				(click)="copyLink()"
+			>
+				<nb-icon icon="link-2-outline"></nb-icon>
+			</button>
+			@if (canEdit) {
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="basic"
+					type="button"
+					[disabled]="busy"
+					[nbTooltip]="'BUTTONS.ARCHIVE' | translate"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="'BUTTONS.ARCHIVE' | translate"
+					(click)="archive()"
+				>
+					<nb-icon icon="archive-outline"></nb-icon>
+				</button>
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="danger"
+					type="button"
+					[disabled]="busy"
+					[nbTooltip]="'BUTTONS.DELETE' | translate"
+					nbTooltipPlacement="top"
+					[attr.aria-label]="'BUTTONS.DELETE' | translate"
+					(click)="delete()"
+				>
+					<nb-icon icon="trash-2-outline"></nb-icon>
+				</button>
+				<button
+					nbButton
+					size="small"
+					status="basic"
+					class="gt-action gt-action-secondary"
+					type="button"
+					[disabled]="busy"
+					[nbTooltip]="('BUTTONS.EDIT' | translate) + ' (E)'"
+					nbTooltipPlacement="top"
+					(click)="edit()"
+				>
+					<nb-icon icon="edit-outline"></nb-icon>
+					<span>{{ 'BUTTONS.EDIT' | translate }}</span>
+				</button>
+				<button
+					nbButton
+					size="small"
+					status="primary"
+					class="gt-action gt-action-primary"
+					type="button"
+					[disabled]="busy"
+					(click)="use()"
+				>
+					<nb-icon icon="plus-outline"></nb-icon>
+					<span>{{ 'GOALS_PAGE.TEMPLATE_VIEW.USE_TEMPLATE' | translate }}</span>
+				</button>
+			}
+		</div>
+	}
+
+	@if (record) {
+		<div class="gt">
+			<h5 class="gt-name">{{ record.name }}</h5>
+
+			<!-- Key figures in one strip. -->
+			<dl class="gt-facts">
+				<div class="gt-fact">
+					<dt>{{ 'GOALS_PAGE.FORM.LABELS.LEVEL' | translate }}</dt>
+					<dd>{{ levelKey ? (levelKey | translate) : '—' }}</dd>
+				</div>
+				<div class="gt-fact">
+					<dt>{{ 'SM_TABLE.CATEGORY' | translate }}</dt>
+					<dd>{{ categoryKey ? (categoryKey | translate) : '—' }}</dd>
+				</div>
+				<div class="gt-fact">
+					<dt>{{ 'GOALS_PAGE.KEY_RESULTS' | translate }}</dt>
+					<dd>{{ keyResults.length }}</dd>
+				</div>
+				<div class="gt-fact">
+					<dt>{{ 'GOALS_PAGE.TEMPLATE_VIEW.WITH_TARGET' | translate }}</dt>
+					<dd>{{ measuredCount }}</dd>
+				</div>
+			</dl>
+
+			<div class="gt-columns">
+				<!-- What the objective is measured by, then the templates it sits with. -->
+				<div class="gt-col">
+					<section class="gt-panel">
+						<header class="gt-panel-header">
+							<h6 class="gt-panel-title">
+								<nb-icon icon="checkmark-circle-2-outline" aria-hidden="true"></nb-icon>
+								{{ 'GOALS_PAGE.KEY_RESULTS' | translate }}
+							</h6>
+						</header>
+						@if (keyResults.length) {
+							<div class="gt-table-scroll">
+								<table class="gt-table gt-table--key-results">
+									<thead>
+										<tr>
+											<th scope="col">{{ 'SM_TABLE.NAME' | translate }}</th>
+											<th scope="col">{{ 'KEY_RESULT_PAGE.FORM.LABELS.TYPE' | translate }}</th>
+											<th scope="col" class="is-number">
+												{{ 'KEY_RESULT_PAGE.FORM.LABELS.INITIAL_VALUE' | translate }}
+											</th>
+											<th scope="col" class="is-number">
+												{{ 'KEY_RESULT_PAGE.FORM.LABELS.TARGET_VALUE' | translate }}
+											</th>
+											<th scope="col">{{ 'KEY_RESULT_PAGE.FORM.LABELS.DEADLINE' | translate }}</th>
+										</tr>
+									</thead>
+									<tbody>
+										@for (keyResult of keyResults; track keyResult.id) {
+											<tr>
+												<td class="is-name">
+													{{ keyResult.name }}
+													@if (keyResult.kpi; as kpi) {
+														<span class="gt-subtext">
+															<a class="gt-link" [routerLink]="[backLink, 'kpi-template', kpi.id]">{{ kpi.name }}</a>
+															@if (kpi.operatorKey) {
+																· {{ kpi.operatorKey | translate }}
+															}
+														</span>
+													}
+												</td>
+												<td [attr.data-label]="'KEY_RESULT_PAGE.FORM.LABELS.TYPE' | translate">{{ keyResult.typeKey ? (keyResult.typeKey | translate) : '—' }}</td>
+												<td class="is-number" [attr.data-label]="'KEY_RESULT_PAGE.FORM.LABELS.INITIAL_VALUE' | translate">
+													@if (keyResult.from !== null) {
+														{{ keyResult.from }}
+													} @else {
+														<span class="gt-muted">—</span>
+													}
+												</td>
+												<td class="is-number is-target" [attr.data-label]="'KEY_RESULT_PAGE.FORM.LABELS.TARGET_VALUE' | translate">
+													@if (keyResult.to !== null) {
+														{{ keyResult.to }}
+													} @else {
+														<span class="gt-muted">—</span>
+													}
+												</td>
+												<td class="gt-muted" [attr.data-label]="'KEY_RESULT_PAGE.FORM.LABELS.DEADLINE' | translate">
+													{{ keyResult.deadlineKey ? (keyResult.deadlineKey | translate) : '—' }}
+												</td>
+											</tr>
+										}
+									</tbody>
+								</table>
+							</div>
+						} @else {
+							<div class="gt-empty">
+								<nb-icon icon="checkmark-circle-2-outline" aria-hidden="true"></nb-icon>
+								<span class="gt-empty-text">{{ 'GOALS_PAGE.MESSAGE.NO_KEY_RESULT' | translate }}</span>
+								@if (canEdit) {
+									<button
+										nbButton
+										size="small"
+										status="basic"
+										class="gt-action gt-action-secondary"
+										type="button"
+										[disabled]="busy"
+										(click)="edit()"
+									>
+										<nb-icon icon="plus-outline"></nb-icon>
+										<span>{{ 'KEY_RESULT_PAGE.ADD_KEY_RESULT' | translate }}</span>
+									</button>
+								}
+							</div>
+						}
+					</section>
+
+					@if (related.length) {
+						<section class="gt-panel">
+							<header class="gt-panel-header">
+								<h6 class="gt-panel-title">
+									<nb-icon icon="copy-outline" aria-hidden="true"></nb-icon>
+									{{ 'GOALS_PAGE.TEMPLATE_VIEW.RELATED' | translate }}
+									@if (relatedCount > related.length) {
+										<span class="gt-panel-caption">{{ related.length }} / {{ relatedCount }}</span>
+									}
+								</h6>
+							</header>
+							<div class="gt-table-scroll">
+								<table class="gt-table">
+									<thead>
+										<tr>
+											<th scope="col">{{ 'SM_TABLE.NAME' | translate }}</th>
+											<th scope="col">{{ 'GOALS_PAGE.FORM.LABELS.LEVEL' | translate }}</th>
+											<th scope="col" class="is-number">{{ 'GOALS_PAGE.KEY_RESULTS' | translate }}</th>
+										</tr>
+									</thead>
+									<tbody>
+										@for (item of related; track item.id) {
+											<tr>
+												<td class="is-name">
+													<a class="gt-link" [routerLink]="recordLink(item.id)">{{ item.name }}</a>
+												</td>
+												<td [attr.data-label]="'GOALS_PAGE.FORM.LABELS.LEVEL' | translate">{{ item.levelKey ? (item.levelKey | translate) : '—' }}</td>
+												<td class="is-number" [attr.data-label]="'GOALS_PAGE.KEY_RESULTS' | translate">{{ item.keyResults }}</td>
+											</tr>
+										}
+									</tbody>
+								</table>
+							</div>
+						</section>
+					}
+				</div>
+
+				<!-- What using it makes, what its key results are, and its record. -->
+				<div class="gt-col">
+					<section class="gt-panel">
+						<header class="gt-panel-header">
+							<h6 class="gt-panel-title">
+								<nb-icon icon="layers-outline" aria-hidden="true"></nb-icon>
+								{{ 'GOALS_PAGE.TEMPLATE_VIEW.CREATES' | translate }}
+							</h6>
+						</header>
+						<dl class="gt-details gt-details--counts">
+							<div class="gt-detail">
+								<dt>{{ 'GOALS_PAGE.FORM.LABELS.OBJECTIVE' | translate }}</dt>
+								<dd>1</dd>
+							</div>
+							<div class="gt-detail">
+								<dt>{{ 'GOALS_PAGE.KEY_RESULTS' | translate }}</dt>
+								<dd>{{ keyResults.length }}</dd>
+							</div>
+							<div class="gt-detail">
+								<dt>{{ 'GOALS_PAGE.SETTINGS.KPI' | translate }}</dt>
+								<dd>{{ kpiCount }}</dd>
+							</div>
+						</dl>
+						<p class="gt-note">{{ 'GOALS_PAGE.TEMPLATE_VIEW.CREATES_HINT' | translate }}</p>
+					</section>
+
+					@if (typeCounts.length) {
+						<section class="gt-panel">
+							<header class="gt-panel-header">
+								<h6 class="gt-panel-title">
+									<nb-icon icon="list-outline" aria-hidden="true"></nb-icon>
+									{{ 'GOALS_PAGE.TEMPLATE_VIEW.BY_TYPE' | translate }}
+								</h6>
+							</header>
+							<dl class="gt-details gt-details--counts">
+								@for (type of typeCounts; track type.typeKey) {
+									<div class="gt-detail">
+										<dt>{{ type.typeKey ? (type.typeKey | translate) : '—' }}</dt>
+										<dd>{{ type.count }}</dd>
+									</div>
+								}
+							</dl>
+						</section>
+					}
+
+					<section class="gt-panel">
+						<header class="gt-panel-header">
+							<h6 class="gt-panel-title">
+								<nb-icon icon="info-outline" aria-hidden="true"></nb-icon>
+								{{ 'PIPELINES_PAGE.DETAILS' | translate }}
+							</h6>
+						</header>
+						<dl class="gt-details">
+							<div class="gt-detail">
+								<dt>{{ 'SM_TABLE.CREATED_AT' | translate }}</dt>
+								<dd>{{ record.createdAt | dateTimeFormat }}</dd>
+							</div>
+							<div class="gt-detail">
+								<dt>{{ 'SM_TABLE.LAST_UPDATED' | translate }}</dt>
+								<dd>{{ record.updatedAt | dateTimeFormat }}</dd>
+							</div>
+						</dl>
+					</section>
+				</div>
+			</div>
+		</div>
+	}
+</ngx-record-view-page>

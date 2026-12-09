@@ -2,12 +2,14 @@ import { Controller, HttpStatus, Post, Body, Get, Query, UseGuards, Put, Param }
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { CommandBus } from '@nestjs/cqrs';
 import {
+	ID,
 	IProposal,
 	IPagination,
 	PermissionsEnum,
 	IPaginationParam,
 	IProposalCreateInput,
-	IProposalFindInput
+	IProposalFindInput,
+	IProposalNeighbours
 } from '@gauzy/contracts';
 import {
 	Permissions,
@@ -23,7 +25,7 @@ import {
 import { ProposalCreateCommand, ProposalUpdateCommand } from './commands';
 import { ProposalService } from './proposal.service';
 import { Proposal } from './proposal.entity';
-import { CreateProposalDTO, UpdateProposalDTO } from './dto';
+import { CreateProposalDTO, ProposalNeighboursQueryDTO, UpdateProposalDTO } from './dto';
 
 @ApiTags('Proposal')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
@@ -36,7 +38,10 @@ export class ProposalController extends CrudFactory<
 	IProposalCreateInput,
 	IProposalFindInput
 >(BaseQueryDTO, CreateProposalDTO, UpdateProposalDTO, CountQueryDTO) {
-	constructor(private readonly _proposalService: ProposalService, private readonly _commandBus: CommandBus) {
+	constructor(
+		private readonly _proposalService: ProposalService,
+		private readonly _commandBus: CommandBus
+	) {
 		super(_proposalService);
 	}
 
@@ -110,6 +115,34 @@ export class ProposalController extends CrudFactory<
 	@UseValidationPipe()
 	async findAll(@Query() options: BaseQueryDTO<Proposal>): Promise<IPagination<IProposal>> {
 		return await this._proposalService.findAll(options);
+	}
+
+	/**
+	 * Find the proposals just before and just after one proposal in the proposals list (newest
+	 * `valueDate` first, then newest `createdAt`, then `id`), for the details page's Previous and
+	 * Next buttons. Returns their ids and dates only.
+	 *
+	 * @param id The ID of the open proposal.
+	 * @param query The employee selected in the header, if any.
+	 * @returns The previous and next proposal, each `null` at the ends of the list.
+	 */
+	@ApiOperation({ summary: 'Find the previous and next proposal in the proposals list' })
+	@ApiResponse({
+		status: HttpStatus.OK,
+		description: 'The previous and next proposal (id and dates), each null at the ends of the list'
+	})
+	@ApiResponse({
+		status: HttpStatus.NOT_FOUND,
+		description: 'Proposal not found'
+	})
+	@Permissions(PermissionsEnum.ORG_PROPOSALS_VIEW)
+	@Get(':id/neighbours')
+	@UseValidationPipe({ transform: true, whitelist: true })
+	async findNeighbours(
+		@Param('id', UUIDValidationPipe) id: ID,
+		@Query() query: ProposalNeighboursQueryDTO
+	): Promise<IProposalNeighbours> {
+		return await this._proposalService.findNeighbours(id, query);
 	}
 
 	/**

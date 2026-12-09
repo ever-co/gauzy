@@ -25,6 +25,7 @@ import { EmployeeService } from '../../../employee/employee.service';
 import { MentionService } from '../../../mention/mention.service';
 import { ActivityLogService } from '../../../activity-log/activity-log.service';
 import { EmployeeNotificationService } from '../../../employee-notification/employee-notification.service';
+import { WriteGuardRefusedException } from '../../../time-tracking/time-tracking.ports';
 
 @CommandHandler(TaskCreateCommand)
 export class TaskCreateHandler implements ICommandHandler<TaskCreateCommand> {
@@ -175,6 +176,11 @@ export class TaskCreateHandler implements ICommandHandler<TaskCreateCommand> {
 								})
 							);
 
+							// The creator made this assignment: they stay subscribed, but are not notified of it
+							if (employee.id === user?.employeeId) {
+								return;
+							}
+
 							this.employeeNotificationService.publishNotificationEvent(
 								{
 									entity: BaseEntityEnum.Task,
@@ -212,6 +218,10 @@ export class TaskCreateHandler implements ICommandHandler<TaskCreateCommand> {
 
 			return task; // Return the created task
 		} catch (error) {
+			// A bound guard's refusal keeps its 422 and its code
+			if (error instanceof WriteGuardRefusedException) {
+				throw error;
+			}
 			// Handle errors during task creation
 			this.logger.error(`Error while creating task: ${error.message}`, error.message);
 			throw new HttpException({ message: error?.message, error }, HttpStatus.BAD_REQUEST);

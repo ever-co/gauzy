@@ -12,6 +12,7 @@ export interface ConnectionRecord {
 	ownerHandle: string | null;
 	apiUrl: string | null;
 	publicUrl: string | null;
+	publicUrlCheckUntil: number | null;
 	status: 'connected' | 'pending_approval' | 'revoked' | 'disconnected';
 	connectedAt: number | null;
 	connectedByUserId: string | null;
@@ -20,6 +21,8 @@ export interface ConnectionRecord {
 	leasedBy: string | null;
 	leaseUntil: number | null;
 	feedCursor: string | null;
+	/** A membership resync that failed is owed again from this time, by the lease holder then; null: none owed. */
+	membershipResyncDueAt: number | null;
 	envCodeConsumedHash: string | null;
 	envCodeAttempts: number;
 	envCodeNextAttemptAt: number | null;
@@ -72,6 +75,8 @@ export interface IntegrationRecord {
 	revokedAt: number | null;
 	revokeSource: string | null;
 	pendingRemoteRevoke: boolean;
+	/** The integration's configuration, sealed (Sign in with Ever ID: its sign-in client). */
+	configEncrypted: string | null;
 	updatedAt: number;
 }
 
@@ -98,6 +103,7 @@ function toConnection(row: Row): ConnectionRecord {
 		ownerHandle: str(row['ownerHandle']),
 		apiUrl: str(row['apiUrl']),
 		publicUrl: str(row['publicUrl']),
+		publicUrlCheckUntil: num(row['publicUrlCheckUntil']),
 		status: (str(row['status']) ?? 'disconnected') as ConnectionRecord['status'],
 		connectedAt: num(row['connectedAt']),
 		connectedByUserId: str(row['connectedByUserId']),
@@ -106,6 +112,7 @@ function toConnection(row: Row): ConnectionRecord {
 		leasedBy: str(row['leasedBy']),
 		leaseUntil: num(row['leaseUntil']),
 		feedCursor: str(row['feedCursor']),
+		membershipResyncDueAt: num(row['membershipResyncDueAt']),
 		envCodeConsumedHash: str(row['envCodeConsumedHash']),
 		envCodeAttempts: num(row['envCodeAttempts']) ?? 0,
 		envCodeNextAttemptAt: num(row['envCodeNextAttemptAt']),
@@ -160,6 +167,7 @@ function toIntegration(row: Row): IntegrationRecord {
 		revokedAt: num(row['revokedAt']),
 		revokeSource: str(row['revokeSource']),
 		pendingRemoteRevoke: flag(row['pendingRemoteRevoke']),
+		configEncrypted: str(row['configEncrypted']),
 		updatedAt: num(row['updatedAt']) ?? 0
 	};
 }
@@ -208,9 +216,60 @@ export class EverConnectStore {
 		return toConnection(row as Row);
 	}
 
+	/** The connection row as it is stored, or `null` before anything created it: a read that never writes. */
+	async peekConnection(): Promise<ConnectionRecord | null> {
+		const row = await this.sql.one(CONNECTION, { id: CONNECTION_ROW_ID });
+		return row ? toConnection(row as Row) : null;
+	}
+
 	async updateConnection(values: Partial<Record<keyof ConnectionRecord, unknown>>, where: Row = {}): Promise<number> {
 		await this.connection();
 		return this.sql.update(CONNECTION, { ...values, updatedAt: this.now() }, { id: CONNECTION_ROW_ID, ...where });
+	}
+
+	/**
+	 * Keeps the installation's reported address, in one statement, only while the connection is the one
+	 * it was sent for (`connected`, same Registry id) and `instance_url` is still enabled under the
+	 * consent it was sent under. Returns whether it was kept; when it was not, nothing changed.
+	 */
+	async setPublicUrlIfConsented(values: {
+		publicUrl: string;
+		publicUrlCheckUntil: number;
+		platformInstanceId: string;
+		consentId: string | null;
+	}): Promise<boolean> {
+		await this.connection();
+		const q = (c: string) => this.sql.q(c);
+		// Parameters in the order they appear (`?` on SQLite and MySQL, `$n` on Postgres).
+		const params: unknown[] = [];
+		const bind = (value: unknown) => {
+			params.push(value);
+			return this.sql.ph(params.length);
+		};
+		const sets = [
+			`${q('publicUrl')} = ${bind(values.publicUrl)}`,
+			`${q('publicUrlCheckUntil')} = ${bind(values.publicUrlCheckUntil)}`,
+			`${q('updatedAt')} = ${bind(this.now())}`
+		].join(', ');
+		const sameConnection = [
+			`${q('id')} = ${bind(CONNECTION_ROW_ID)}`,
+			`${q('status')} = ${bind('connected')}`,
+			`${q('platformInstanceId')} = ${bind(values.platformInstanceId)}`
+		].join(' AND ');
+		const sameConsent = [
+			`i.${q('scope')} = ${bind('instance')}`,
+			`i.${q('name')} = ${bind('instance_url')}`,
+			`i.${q('enabled')} = ${bind(true)}`,
+			values.consentId === null
+				? `i.${q('consentId')} IS NULL`
+				: `i.${q('consentId')} = ${bind(values.consentId)}`
+		].join(' AND ');
+		const { affected } = await this.sql.run(
+			`UPDATE ${q(CONNECTION)} SET ${sets} WHERE ${sameConnection} ` +
+				`AND EXISTS (SELECT 1 FROM ${q(INTEGRATION)} i WHERE ${sameConsent})`,
+			params
+		);
+		return affected !== 0;
 	}
 
 	/**
@@ -227,6 +286,24 @@ export class EverConnectStore {
 			[holder, at + durationMs, CONNECTION_ROW_ID, holder, at]
 		);
 		return affected === 1;
+	}
+
+	/**
+	 * Whether `holder` holds the lease now, read with `sql` (an open transaction's, to check it in the transaction
+	 * of a change). On Postgres and MySQL the connection row is locked until that transaction ends, so the lease cannot
+	 * pass to another process before the change commits.
+	 */
+	async holdsLease(holder: string, sql: EverConnectSql = this.sql): Promise<boolean> {
+		const q = (c: string) => sql.q(c);
+		const forUpdate = sql.dialect === 'sqlite' ? '' : ' FOR UPDATE';
+		const { rows } = await sql.run(
+			`SELECT ${q('leasedBy')} AS ${q('leasedBy')}, ${q('leaseUntil')} AS ${q('leaseUntil')} FROM ${q(CONNECTION)} ` +
+				`WHERE ${q('id')} = ${sql.ph(1)}${forUpdate}`,
+			[CONNECTION_ROW_ID]
+		);
+		const row = rows[0];
+		const until = row ? num(row['leaseUntil']) : null;
+		return !!row && row['leasedBy'] === holder && until !== null && until > this.now();
 	}
 
 	async releaseLease(holder: string): Promise<void> {
@@ -277,6 +354,36 @@ export class EverConnectStore {
 	async liveLinks(): Promise<LinkRecord[]> {
 		const rows = await this.sql.select(LINK, {}, { orderBy: [['createdAt', 'ASC']] });
 		return rows.map(toLink).filter((link) => link.status !== 'unlinked');
+	}
+
+	/**
+	 * The newest `limit` links that are not `unlinked` (only the Ever side the operator's Connection tab
+	 * lists) and how many there are: filtered, sorted and limited in the database, so the archived
+	 * links and the stored documents are never read.
+	 */
+	async latestLiveLinks(limit: number): Promise<{
+		total: number;
+		links: Array<Pick<LinkRecord, 'linkId' | 'everOrgId' | 'everHandle' | 'status' | 'createdAt'>>;
+	}> {
+		const q = (column: string) => this.sql.q(column);
+		const live = `${q('status')} <> ${this.sql.ph(1)}`;
+		const columns = ['linkId', 'everOrgId', 'everHandle', 'status', 'createdAt'].map(q).join(', ');
+		const order = `${q('createdAt')} DESC, ${q('id')} DESC`;
+		const total = await this.sql.run(`SELECT COUNT(*) AS ${q('n')} FROM ${q(LINK)} WHERE ${live}`, ['unlinked']);
+		const { rows } = await this.sql.run(
+			`SELECT ${columns} FROM ${q(LINK)} WHERE ${live} ORDER BY ${order} LIMIT ${Math.max(0, Math.floor(limit))}`,
+			['unlinked']
+		);
+		return {
+			total: num(total.rows[0]?.['n']) ?? 0,
+			links: rows.map((row) => ({
+				linkId: String(row['linkId']),
+				everOrgId: String(row['everOrgId']),
+				everHandle: str(row['everHandle']),
+				status: String(row['status']) as LinkRecord['status'],
+				createdAt: num(row['createdAt']) ?? 0
+			}))
+		};
 	}
 
 	/**
@@ -367,6 +474,45 @@ export class EverConnectStore {
 			await this.sql.update(INTEGRATION, { ...values, updatedAt: at }, { scope, name });
 		}
 		return (await this.integration(scope, name)) as IntegrationRecord;
+	}
+
+	/**
+	 * Replaces the sealed configuration of one integration, only when it is still `expected` (compare
+	 * and set): two API processes never overwrite each other's newer value. With `whileEnabled`, only
+	 * while the integration is enabled under that consent (a value made for a consent that ended
+	 * meanwhile is not stored). Returns whether it was written.
+	 */
+	async setIntegrationConfig(
+		scope: string,
+		name: string,
+		configEncrypted: string | null,
+		expected: string | null,
+		whileEnabled?: { consentId: string | null }
+	): Promise<boolean> {
+		await this.saveIntegration(scope, name, {});
+		const q = (c: string) => this.sql.q(c);
+		const params: unknown[] = [configEncrypted, this.now(), scope, name];
+		let condition = `${q('configEncrypted')} IS NULL`;
+		if (expected !== null) {
+			params.push(expected);
+			condition = `${q('configEncrypted')} = ${this.sql.ph(params.length)}`;
+		}
+		if (whileEnabled) {
+			params.push(true);
+			condition += ` AND ${q('enabled')} = ${this.sql.ph(params.length)}`;
+			if (whileEnabled.consentId === null) {
+				condition += ` AND ${q('consentId')} IS NULL`;
+			} else {
+				params.push(whileEnabled.consentId);
+				condition += ` AND ${q('consentId')} = ${this.sql.ph(params.length)}`;
+			}
+		}
+		const { affected } = await this.sql.run(
+			`UPDATE ${q(INTEGRATION)} SET ${q('configEncrypted')} = ${this.sql.ph(1)}, ${q('updatedAt')} = ${this.sql.ph(2)} ` +
+				`WHERE ${q('scope')} = ${this.sql.ph(3)} AND ${q('name')} = ${this.sql.ph(4)} AND ${condition}`,
+			params
+		);
+		return affected === 1;
 	}
 
 	// ── Policy ────────────────────────────────────────────────────────────────
@@ -515,5 +661,153 @@ export class EverConnectStore {
 	/** Soft-archives a link's `integration_tenant` row, as Gauzy archives a removed integration. */
 	async archiveLinkRecord(integrationTenantId: string): Promise<void> {
 		await this.sql.update('integration_tenant', { isActive: false, isArchived: true }, { id: integrationTenantId });
+	}
+
+	/** One setting of a link's `integration_tenant` row (`integration_setting`), or `null`. */
+	async linkSetting(integrationTenantId: string, settingsName: string): Promise<string | null> {
+		const row = await this.sql.one('integration_setting', { integrationId: integrationTenantId, settingsName });
+		return row ? str(row['settingsValue']) : null;
+	}
+
+	/** Writes one setting of a link's `integration_tenant` row (created on first write). */
+	async setLinkSetting(
+		owner: { tenantId: string; organizationId: string },
+		integrationTenantId: string,
+		settingsName: string,
+		settingsValue: string
+	): Promise<void> {
+		const changed = await this.sql.update(
+			'integration_setting',
+			{ settingsValue },
+			{ integrationId: integrationTenantId, settingsName }
+		);
+		if (changed === 0) {
+			await this.sql.insert('integration_setting', {
+				id: randomUUID(),
+				tenantId: owner.tenantId,
+				organizationId: owner.organizationId,
+				integrationId: integrationTenantId,
+				settingsName,
+				settingsValue,
+				isActive: true,
+				isArchived: false
+			});
+		}
+	}
+
+	// ── The counterparty check's cache (`ever_connect_lookup_cache`) ─────────────
+
+	/**
+	 * The answers kept for these hashes of one organization, still valid at `now`: `result` is the
+	 * match (JSON) or `null` for "none found".
+	 */
+	async lookupCacheRead(
+		organizationId: string,
+		saltVersion: number,
+		entries: Array<{ kind: string; hash: string }>,
+		now: number
+	): Promise<Map<string, string | null>> {
+		const found = new Map<string, string | null>();
+		const hashes = [...new Set(entries.map((entry) => entry.hash))];
+		if (!hashes.length) {
+			return found;
+		}
+		const wanted = new Set(entries.map(({ kind, hash }) => `${kind}:${hash}`));
+		const q = (c: string) => this.sql.q(c);
+		const marks = hashes.map((_, i) => this.sql.ph(i + 4)).join(', ');
+		const { rows } = await this.sql.run(
+			`SELECT ${q('kind')}, ${q('hash')}, ${q('result')}, ${q('expiresAt')} FROM ${q(LOOKUP_CACHE)} ` +
+				`WHERE ${q('organizationId')} = ${this.sql.ph(1)} AND ${q('saltVersion')} = ${this.sql.ph(2)} AND ${q('expiresAt')} > ${this.sql.ph(3)} AND ${q('hash')} IN (${marks})`,
+			[organizationId, String(saltVersion), now, ...hashes]
+		);
+		for (const row of rows) {
+			const slot = `${String(row['kind'])}:${String(row['hash'])}`;
+			if (wanted.has(slot)) {
+				found.set(slot, str(row['result']));
+			}
+		}
+		return found;
+	}
+
+	/** Keeps one answer for a hash of one organization until `expiresAt` (replacing an older one). */
+	async lookupCacheWrite(
+		owner: { tenantId: string; organizationId: string },
+		entry: { kind: string; hash: string; saltVersion: number; result: string | null; expiresAt: number }
+	): Promise<void> {
+		const key = { organizationId: owner.organizationId, kind: entry.kind, hash: entry.hash };
+		const values = { saltVersion: String(entry.saltVersion), result: entry.result, expiresAt: entry.expiresAt };
+		const inserted = await this.sql.insertIgnore(LOOKUP_CACHE, {
+			id: randomUUID(),
+			tenantId: owner.tenantId,
+			...key,
+			...values
+		});
+		if (!inserted) {
+			await this.sql.update(LOOKUP_CACHE, values, key);
+		}
+	}
+
+	/** Removes the answers of one organization: all of them, or only those expired at `expiredAt`. */
+	async purgeLookupCache(owner: { tenantId: string; organizationId: string }, expiredAt?: number): Promise<void> {
+		const q = (c: string) => this.sql.q(c);
+		const params: unknown[] = [owner.tenantId, owner.organizationId];
+		let where = `${q('tenantId')} = ${this.sql.ph(1)} AND ${q('organizationId')} = ${this.sql.ph(2)}`;
+		if (expiredAt !== undefined) {
+			params.push(expiredAt);
+			where += ` AND ${q('expiresAt')} <= ${this.sql.ph(3)}`;
+		}
+		await this.sql.run(`DELETE FROM ${q(LOOKUP_CACHE)} WHERE ${where}`, params);
+	}
+
+	// ── A Gauzy organization's own identifiers (read only) ──────────────────────
+
+	/**
+	 * The tax id of a Gauzy organization and the country of its address (`organization.taxId`,
+	 * `contact.country`), or `null` when it does not exist (or was deleted).
+	 */
+	async organizationIdentifiers(
+		tenantId: string,
+		organizationId: string
+	): Promise<{ taxId: string | null; country: string | null } | null> {
+		const q = (c: string) => this.sql.q(c);
+		const text = (expr: string) => (this.sql.dialect === 'postgres' ? `${expr}::text` : expr);
+		const { rows } = await this.sql.run(
+			`SELECT o.${q('taxId')} AS ${q('taxId')}, o.${q('contactId')} AS ${q('contactId')} FROM ${q('organization')} o ` +
+				`WHERE ${text(`o.${q('id')}`)} = ${this.sql.ph(1)} AND ${text(`o.${q('tenantId')}`)} = ${this.sql.ph(2)} AND o.${q('deletedAt')} IS NULL`,
+			[organizationId, tenantId]
+		);
+		if (!rows.length) {
+			return null;
+		}
+		const contactId = str(rows[0]['contactId']);
+		let country: string | null = null;
+		if (contactId) {
+			const contact = await this.sql.run(
+				`SELECT c.${q('country')} AS ${q('country')} FROM ${q('contact')} c WHERE ${text(`c.${q('id')}`)} = ${this.sql.ph(1)}`,
+				[contactId]
+			);
+			country = str(contact.rows[0]?.['country']);
+		}
+		return { taxId: str(rows[0]['taxId']), country };
+	}
+
+	/**
+	 * How many active employees a Gauzy organization has now: people (`kind = 'human'`; an agent employee is not
+	 * one), active (as `isActive` defaults, unset counts as active), not archived and not deleted. A count only: no
+	 * id, name or address is read.
+	 */
+	async activeEmployees(tenantId: string, organizationId: string): Promise<number> {
+		const q = (c: string) => this.sql.q(c);
+		const yes = this.sql.dialect === 'postgres' ? 'true' : '1';
+		// The id columns are compared as they are (no cast), so their indexes serve the count.
+		const { rows } = await this.sql.run(
+			`SELECT COUNT(*) AS ${q('n')} FROM ${q('employee')} e ` +
+				`WHERE e.${q('tenantId')} = ${this.sql.ph(1)} AND e.${q('organizationId')} = ${this.sql.ph(2)} ` +
+				`AND e.${q('deletedAt')} IS NULL AND (e.${q('isActive')} IS NULL OR e.${q('isActive')} = ${yes}) ` +
+				`AND (e.${q('isArchived')} IS NULL OR e.${q('isArchived')} <> ${yes}) ` +
+				`AND (e.${q('kind')} IS NULL OR e.${q('kind')} = ${this.sql.ph(3)})`,
+			[tenantId, organizationId, 'human']
+		);
+		return num(rows[0]?.['n']) ?? 0;
 	}
 }

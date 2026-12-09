@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { RelationId } from 'typeorm';
-import { DecimalString, ID, JsonData } from '@gauzy/contracts';
+import { DecimalString, ID, IUnit, JsonData } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import {
 	ColumnIndex,
@@ -34,7 +34,7 @@ import { MikroOrmUnitRepository } from './repository/mikro-orm-unit.repository';
  * resolves the question once at write rather than at every read.
  */
 @MultiORMEntity('unit', { mikroOrmRepository: () => MikroOrmUnitRepository })
-export class Unit extends TenantOrganizationBaseEntity {
+export class Unit extends TenantOrganizationBaseEntity implements IUnit {
 	/**
 	 * The family this unit belongs to. Conversion is defined only inside one family.
 	 */
@@ -134,6 +134,17 @@ export class Unit extends TenantOrganizationBaseEntity {
 	@IsBoolean()
 	@MultiORMColumn({ type: 'boolean', default: false })
 	isSystem: boolean;
+
+	/**
+	 * The international common code of the unit, as trading partners exchange it (`C62` for one piece, `KGM` for a
+	 * kilogram). Null on every unit that predates it.
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 8 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(8)
+	@MultiORMColumn({ type: 'varchar', length: 8, nullable: true })
+	commonCode?: string;
 
 	/**
 	 * Tenant extras.

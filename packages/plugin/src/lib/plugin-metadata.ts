@@ -43,6 +43,37 @@ export const PLUGIN_METADATA = {
 	SETTINGS: 'settings',
 
 	/**
+	 * Key representing the datasets, report definitions and dashboard templates the plugin declares.
+	 */
+	REPORTS: 'reports',
+
+	/**
+	 * Key representing the assistant purposes, agent templates and skills the plugin declares.
+	 */
+	AI: 'ai',
+
+	/**
+	 * Key representing the import profiles, migration toolkits and merge participants the plugin
+	 * declares.
+	 */
+	DATA_EXCHANGE: 'dataExchange',
+
+	/**
+	 * Key representing the connector manifests the plugin ships.
+	 */
+	CONNECTORS: 'connectors',
+
+	/**
+	 * Key representing the events the plugin publishes, for the event catalogue.
+	 */
+	EVENT_TYPES: 'eventTypes',
+
+	/**
+	 * Key representing the handlers inbound endpoints can run that the plugin declares.
+	 */
+	INBOUND_HANDLERS: 'inboundHandlers',
+
+	/**
 	 * Key representing the plugins this plugin requires to be loaded first.
 	 */
 	DEPENDS_ON: 'dependsOn',

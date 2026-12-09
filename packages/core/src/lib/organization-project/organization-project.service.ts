@@ -1,6 +1,25 @@
 import { EventBus } from '@nestjs/cqrs';
-import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { Brackets, FindOptionsWhere, ILike, In, IsNull, SelectQueryBuilder } from 'typeorm';
+import { holderOfProjectKey, takenProjectKeys, uniqueProjectKey } from '../tasks/task-reference';
+import {
+	BadRequestException,
+	HttpException,
+	HttpStatus,
+	Injectable,
+	ConflictException,
+	NotFoundException
+} from '@nestjs/common';
+import {
+	Brackets,
+	DeleteResult,
+	FindOptionsSelect,
+	FindOptionsWhere,
+	ILike,
+	In,
+	IsNull,
+	Not,
+	SaveOptions,
+	SelectQueryBuilder
+} from 'typeorm';
 import { EntityProperty, FilterQuery, raw } from '@mikro-orm/core';
 import {
 	ActionTypeEnum,
@@ -24,10 +43,11 @@ import { CustomEmbeddedFieldConfig } from '@gauzy/common';
 import { isNotEmpty } from '@gauzy/utils';
 import { RelationsQueryDTO } from '../shared/dto';
 import { BaseQueryDTO, TenantAwareCrudService } from '../core/crud';
+import { IFindOneOptions } from '../core/crud/icrud.service';
 import { archivedStates, withArchivedLinks, withArchivedScope } from '../core/crud/archived-scope';
 import { sanitizeRichHtml } from '../core/html-sanitizer';
 import { RequestContext } from '../core/context';
-import { MultiORMEnum, parseFindOptionsRelations } from '../core/utils';
+import { LegacyFindOneOptions, MultiORMEnum, parseFindOptionsRelations } from '../core/utils';
 import { OrganizationProjectEmployee } from '../core/entities/internal';
 import { FavoriteService } from '../core/decorators';
 import { prepareSQLQuery as p } from './../database/database.helper';
@@ -38,10 +58,23 @@ import { ActivityLogService } from '../activity-log/activity-log.service';
 import { EmployeeService } from '../employee/employee.service';
 import { EmployeeRecentVisitService } from '../employee-recent-visit/employee-recent-visit.service';
 import { OrganizationProject } from './organization-project.entity';
+import { OrganizationProjectChangedEvent } from './events/organization-project-changed.event';
+import {
+	IProjectChange,
+	projectArchiveChangeOf,
+	projectChangesOf,
+	projectMemberAddedEvents
+} from './project-notifications';
+import { actorDisplayName } from '../entity-subscription/fan-out/follower-fan-out.service';
 import { TypeOrmEmployeeRepository } from '../employee/repository/type-orm-employee.repository';
 import { TypeOrmOrganizationProjectRepository } from './repository/type-orm-organization-project.repository';
 import { MikroOrmOrganizationProjectRepository } from './repository/mikro-orm-organization-project.repository';
 import { TypeOrmOrganizationProjectEmployeeRepository } from './repository/type-orm-organization-project-employee.repository';
+import {
+	IProjectWithMemberships,
+	hiddenProjectIdsOf,
+	whereWithoutHiddenProjects
+} from './organization-project-visibility';
 
 /** A project or team membership, as a read answers it under either ORM. */
 type IMembership = { employeeId?: ID; employee?: { id?: ID } | ID };
@@ -55,6 +88,9 @@ function memberEmployeeId(member: IMembership): ID | undefined {
 	const employee = member?.employee;
 	return member?.employeeId ?? (typeof employee === 'string' ? employee : employee?.id);
 }
+
+/** How many times a create chooses its automatic task key again after a concurrent create took it. */
+const AUTOMATIC_KEY_ATTEMPTS = 5;
 
 @FavoriteService(BaseEntityEnum.OrganizationProject)
 @Injectable()
@@ -89,7 +125,22 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 		const currentRoleId = RequestContext.currentRoleId();
 
 		// Destructure the input data
-		const { tags = [], memberIds = [], managerIds = [], organizationId, ...entity } = input;
+		// The client rate is written through the project rate route only, which checks who may set it
+		const { tags = [], memberIds = [], managerIds = [], organizationId, billRateValue: _rate, ...entity } = input;
+		// A project created without a key gets the first letters of its name, unique in the organization (editable
+		// later); an explicit `taskKey: null` keeps it without one.
+		let automaticKey = false;
+		if (!('taskKey' in entity) || entity.taskKey === undefined) {
+			const proposed = await this.proposeTaskKey(entity.name, { tenantId, organizationId });
+			if (proposed) {
+				entity.taskKey = proposed;
+				automaticKey = true;
+			}
+		}
+		// The organization the project is created in, in either form the input may state it
+		const keyScope = organizationId ?? (input as { organization?: { id?: ID } }).organization?.id;
+		await this.prepareTaskKey(entity, { tenantId, organizationId: keyScope });
+		void _rate;
 
 		try {
 			// If the employee creates the project, default add as a manager
@@ -147,14 +198,27 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 				});
 			});
 
-			// Create the organization project with the prepared members
-			const project = await super.create({
-				...entity,
-				members,
-				tags,
-				organizationId,
-				tenantId
-			});
+			// Create the organization project with the prepared members. A key this create chose itself that a concurrent
+			// create took first is chosen again (a few times); a key the caller chose is refused as taken.
+			let project!: IOrganizationProject;
+			for (let attempt = 1; ; attempt += 1) {
+				try {
+					project = await super.create({
+						...entity,
+						members,
+						tags,
+						organizationId,
+						tenantId
+					});
+					break;
+				} catch (error) {
+					if (!automaticKey || attempt >= AUTOMATIC_KEY_ATTEMPTS || !isProjectKeyConflict(error)) throw error;
+					const lost = entity.taskKey;
+					const next = await this.proposeTaskKey(entity.name, { tenantId, organizationId }, [lost]);
+					entity.taskKey = next ?? null;
+					if (!next) automaticKey = false;
+				}
+			}
 
 			// Subscribe creator and assignees to the project
 			try {
@@ -179,6 +243,13 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 				console.error('Error subscribing creators and assignees to the project:', error);
 			}
 
+			// Tell the members they were added (not the creator, about themselves)
+			notifyAddedMembers(
+				this._eventBus,
+				{ id: project.id, name: project.name, organizationId, tenantId },
+				employees.map(({ id }) => id)
+			);
+
 			// Generate the activity log
 			this._activityLogService.logActivity<OrganizationProject>(
 				BaseEntityEnum.OrganizationProject,
@@ -195,6 +266,12 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 			return project;
 		} catch (error) {
 			// Handle errors and return an appropriate error response
+			if (error instanceof ConflictException) {
+				throw error;
+			}
+			if (isProjectKeyConflict(error)) {
+				throw new ConflictException('PROJECT_KEY_TAKEN: another project of the organization holds that key.');
+			}
 			throw new HttpException(`Failed to create organization project: ${error.message}`, HttpStatus.BAD_REQUEST);
 		}
 	}
@@ -215,13 +292,20 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 		// `members` is never saved from the input: the relation cascades, so a membership row stated in the body
 		// (`{ id, isManager: true }`) was written as given and raised the flag `updateOrganizationProjectMembers`
 		// gates. The members change through `memberIds` / `managerIds` alone.
-		const { memberIds, managerIds, organizationId, members: _members, ...entity } = input;
+		const { memberIds, managerIds, organizationId, members: _members, billRateValue: _rate, ...entity } = input;
 		void _members;
+		void _rate;
+		// A project kept private from the caller is not there for them, as for a read
+		await this.assertProjectVisible(id);
+		// A rate in the body is never saved here, so the activity log does not record it as changed either
+		const { billRateValue: _discardedRate, ...loggedInput } = input;
+		void _discardedRate;
 
 		const organizationProject = await super.findOneByIdString(id, {
 			where: { organizationId, tenantId },
 			relations: { image: true, members: true, organizationContact: true, tags: true, teams: true }
 		});
+		await this.prepareTaskKey(entity, { tenantId, organizationId, existing: organizationProject });
 
 		try {
 			// Retrieve members and managers IDs
@@ -242,7 +326,8 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 					tenantId,
 					projectMembers,
 					managerIds,
-					memberIds
+					memberIds,
+					organizationProject.name
 				);
 			}
 			// Update nested entity (Organization Project Members)
@@ -274,12 +359,38 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 				organizationId,
 				tenantId,
 				organizationProject,
-				input
+				loggedInput
+			);
+
+			// Tell the members when the project's state or dates changed, or when the body archived it or brought it
+			// back (as the archive routes tell them)
+			const requestedArchive = (entity as Record<string, unknown>)['isArchived'];
+			const archiveChange =
+				typeof requestedArchive === 'boolean'
+					? projectArchiveChangeOf(!!organizationProject.isArchived, requestedArchive)
+					: null;
+			this.publishProjectChanges(
+				{
+					id: organizationProjectId,
+					name: updatedProject.name ?? organizationProject.name,
+					organizationId,
+					tenantId
+				},
+				[
+					...projectChangesOf(organizationProject, entity as Record<string, unknown>),
+					...(archiveChange ? [archiveChange] : [])
+				]
 			);
 
 			return updatedProject;
 		} catch (error) {
 			// Handle errors and return an appropriate error response
+			if (error instanceof ConflictException) {
+				throw error;
+			}
+			if (isProjectKeyConflict(error)) {
+				throw new ConflictException('PROJECT_KEY_TAKEN: another project of the organization holds that key.');
+			}
 			throw new HttpException(`Failed to update organization project: ${error.message}`, HttpStatus.BAD_REQUEST);
 		}
 	}
@@ -293,6 +404,8 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 	 */
 	async findById(id: ID, options?: RelationsQueryDTO): Promise<OrganizationProject> {
 		try {
+			// A project kept private from the caller is answered as one that does not exist
+			await this.assertProjectVisible(id);
 			const organizationProject = await this.findOneByIdString(id, options);
 			await this.withoutFormerEmployees([organizationProject]);
 
@@ -339,6 +452,7 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 	 * @param employees - Array of employees to be assigned to the project
 	 * @param managerIds - Array of employee IDs to be assigned as managers
 	 * @param memberIds - Array of employee IDs to be assigned as members
+	 * @param projectName - The project's name, which tells the new members where they were added
 	 * @returns Promise<void>
 	 */
 	async updateOrganizationProjectMembers(
@@ -347,7 +461,8 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 		tenantId: ID,
 		employees: IEmployee[],
 		managerIds: ID[],
-		memberIds: ID[]
+		memberIds: ID[],
+		projectName?: string
 	): Promise<void> {
 		const membersToUpdate = new Set([...managerIds, ...memberIds].filter(Boolean));
 
@@ -462,6 +577,13 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 			} catch (error) {}
 
 			await this.typeOrmOrganizationProjectEmployeeRepository.save(newProjectMembers);
+
+			// Tell the new members they were added (not the editor, about themselves)
+			notifyAddedMembers(
+				this._eventBus,
+				{ id: organizationProjectId, name: projectName, organizationId, tenantId },
+				newMembers.map(({ id }) => id)
+			);
 		}
 	}
 
@@ -481,6 +603,8 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 		const { organizationId, organizationContactId, organizationTeamId, relations = [] } = input;
 		// The employee's projects that are not archived, unless the caller states `isArchived` (see archivedStates)
 		const isArchived = archivedStates(input?.isArchived);
+		// The private projects the caller may not see stay out, another employee's included (see hiddenProjectIds)
+		const hiddenProjectIds = await this.hiddenProjectIds();
 
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
@@ -495,6 +619,9 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 				}
 				if (isNotEmpty(organizationTeamId)) {
 					where.teams = { id: organizationTeamId };
+				}
+				if (hiddenProjectIds.length) {
+					where.id = { $nin: hiddenProjectIds };
 				}
 				const items = await this.mikroOrmRepository.find(where, {
 					populate: relations as any[]
@@ -539,6 +666,10 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 					query.andWhere(`project_team.id = :organizationTeamId`, { organizationTeamId });
 				}
 
+				if (hiddenProjectIds.length) {
+					query.andWhere(p(`"${query.alias}"."id" NOT IN (:...hiddenProjectIds)`), { hiddenProjectIds });
+				}
+
 				// Get the results
 				return this.withoutFormerEmployees(await query.getMany());
 			}
@@ -559,7 +690,11 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 
 		// Call the parent class's findAll method with the modified options, on the projects that are not archived
 		// unless the caller states `isArchived`
-		const result = await super.findAll({ ...options, where: withArchivedScope(options?.where) });
+		const hidden = await this.hiddenProjectIds();
+		const result = await super.findAll({
+			...options,
+			where: whereWithoutHiddenProjects(withArchivedScope(options?.where), hidden, this.ormType)
+		});
 		await this.withoutFormerEmployees(result.items);
 		return result;
 	}
@@ -584,7 +719,11 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 
 		// Call the parent class's paginate method with the modified options, on the projects that are not archived
 		// unless the caller states `isArchived` (the Projects page's "Include Archived" states both)
-		const result = await super.paginate({ ...options, where: withArchivedScope(options?.where) });
+		const hidden = await this.hiddenProjectIds();
+		const result = await super.paginate({
+			...options,
+			where: whereWithoutHiddenProjects(withArchivedScope(options?.where), hidden, this.ormType)
+		});
 		await this.withoutFormerEmployees(result.items);
 		return result;
 	}
@@ -597,7 +736,160 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 	 * @returns The number of projects.
 	 */
 	public async countBy(options?: FindOptionsWhere<OrganizationProject>): Promise<number> {
-		return super.countBy(withArchivedScope(options) as FindOptionsWhere<OrganizationProject>);
+		const hidden = await this.hiddenProjectIds();
+		return super.countBy(
+			whereWithoutHiddenProjects(
+				withArchivedScope(options),
+				hidden,
+				this.ormType
+			) as FindOptionsWhere<OrganizationProject>
+		);
+	}
+
+	/**
+	 * Deletes a project. One kept private from the caller is answered as one that does not exist.
+	 *
+	 * @param criteria - The project's id, or the conditions of the delete.
+	 * @param options - Further conditions.
+	 * @returns The result of the delete.
+	 */
+	public async delete(
+		criteria: string | FindOptionsWhere<OrganizationProject>,
+		options?: LegacyFindOneOptions<OrganizationProject>
+	): Promise<DeleteResult> {
+		if (typeof criteria === 'string') {
+			await this.assertProjectVisible(criteria);
+		}
+		return super.delete(criteria, options);
+	}
+
+	/**
+	 * Withdraws (soft-deletes) a project (`DELETE /organization-projects/:id/soft`, `softDeleteOrganizationProject`).
+	 * One kept private from the caller is answered as one that does not exist.
+	 *
+	 * @param id - The project.
+	 * @param options - Find options, passed to the base method unchanged.
+	 * @param saveOptions - Save options, passed to the base method unchanged.
+	 * @returns The withdrawn project.
+	 */
+	public async softRemove(
+		id: ID,
+		options?: IFindOneOptions<OrganizationProject>,
+		saveOptions?: SaveOptions
+	): Promise<OrganizationProject> {
+		await this.assertProjectVisible(id);
+		return super.softRemove(id, options, saveOptions);
+	}
+
+	/**
+	 * Restores a withdrawn project (`PUT /organization-projects/:id/recover`, `recoverOrganizationProject`). One kept
+	 * private from the caller is answered as one that does not exist; the check reads withdrawn projects too, since
+	 * the project to restore is one.
+	 *
+	 * @param id - The project.
+	 * @param options - Find options, passed to the base method unchanged.
+	 * @param saveOptions - Save options, passed to the base method unchanged.
+	 * @returns The restored project.
+	 */
+	public async softRecover(
+		id: ID,
+		options?: IFindOneOptions<OrganizationProject>,
+		saveOptions?: SaveOptions
+	): Promise<OrganizationProject> {
+		await this.assertProjectVisible(id, { withDeleted: true });
+		return super.softRecover(id, options, saveOptions);
+	}
+
+	/**
+	 * The projects the caller may not see.
+	 *
+	 * Where an organization keeps its private projects private (`enforcePrivateProjects`), a project stated private
+	 * (`public` false; unset reads as public) is kept to its members and managers and to those who hold
+	 * `ACCESS_PRIVATE_PROJECTS`. Nothing is hidden from a caller who holds it, nor in a request without a user (a job, a
+	 * public route), nor where no organization of the tenant has the setting on: the reads then run as they did before
+	 * the setting.
+	 *
+	 * @returns The ids of the projects to leave out of the caller's reads.
+	 */
+	async hiddenProjectIds(options: { withDeleted?: boolean } = {}): Promise<ID[]> {
+		const read = await this.readPrivateProjects({ withDeleted: options.withDeleted, withNames: false });
+		if (!read) {
+			return [];
+		}
+		return hiddenProjectIdsOf(read.privateProjects, read.employeeId);
+	}
+
+	/**
+	 * The projects the caller may not see (see {@link hiddenProjectIds}), each with its name: the records that name
+	 * one of them answer it as its id and `projectHidden`, and the history of a time entry, which quotes the name of
+	 * its project, is read without it. A withdrawn (soft-deleted) private project is among them: the history of its
+	 * entries still names it.
+	 *
+	 * @returns The hidden projects, by id, with their names; none where nothing is hidden.
+	 */
+	async hiddenProjects(): Promise<Map<ID, string>> {
+		const hidden = new Map<ID, string>();
+		const read = await this.readPrivateProjects({ withDeleted: true, withNames: true });
+		if (!read) {
+			return hidden;
+		}
+		const hiddenIds = new Set(hiddenProjectIdsOf(read.privateProjects, read.employeeId));
+		for (const project of read.privateProjects) {
+			if (hiddenIds.has(project.id)) {
+				hidden.set(project.id, project.name ?? '');
+			}
+		}
+		return hidden;
+	}
+
+	/**
+	 * The private projects of the organizations that keep them private, with their memberships, and the caller's
+	 * employee: what the visibility rule reads. None where nothing can be hidden from the caller: no user (a job, a
+	 * public route), no tenant, or `ACCESS_PRIVATE_PROJECTS` held.
+	 */
+	private async readPrivateProjects(options: {
+		withDeleted?: boolean;
+		withNames: boolean;
+	}): Promise<{ privateProjects: Array<IProjectWithMemberships & { name?: string }>; employeeId: ID | null } | null> {
+		const user = RequestContext.currentUser();
+		const tenantId = RequestContext.currentTenantId();
+		if (!user || !tenantId || RequestContext.hasPermission(PermissionsEnum.ACCESS_PRIVATE_PROJECTS)) {
+			return null;
+		}
+		// `currentEmployeeId()` answers null for a CHANGE_SELECTED_EMPLOYEE holder: their own employee is read off the
+		// user, so a manager who may act for others still sees the projects they belong to.
+		const employeeId = RequestContext.currentEmployeeId() ?? user.employeeId ?? null;
+		const where = { tenantId, public: false, organization: { enforcePrivateProjects: true } };
+
+		// Read through TypeORM under either ORM, as the task-key reads of this service are: a MikroORM membership
+		// leaves `employeeId` unset (the column is mapped through `employee`), and `serialize()` drops the unloaded
+		// `employee` reference, so a MikroORM read could not name any member and hid every private project from its
+		// own members. TypeORM answers the `employeeId` column itself.
+		const select: FindOptionsSelect<OrganizationProject> = { id: true, members: { id: true, employeeId: true } };
+		if (options.withNames) {
+			select.name = true;
+		}
+		const privateProjects = await this.typeOrmRepository.find({
+			select,
+			where: where as FindOptionsWhere<OrganizationProject>,
+			relations: { members: true },
+			// A withdrawn (soft-deleted) project is read too where the caller is about to restore it
+			...(options.withDeleted ? { withDeleted: true } : {})
+		});
+		return { privateProjects, employeeId };
+	}
+
+	/**
+	 * Refuses a project the caller may not see (see {@link hiddenProjectIds}) as one that does not exist.
+	 *
+	 * @param id - The project.
+	 * @param options - `withDeleted` reads withdrawn (soft-deleted) projects too, for a restore.
+	 * @throws NotFoundException when the project is kept private from the caller.
+	 */
+	private async assertProjectVisible(id: ID, options: { withDeleted?: boolean } = {}): Promise<void> {
+		if ((await this.hiddenProjectIds(options)).includes(id)) {
+			throw new NotFoundException('The requested record was not found');
+		}
 	}
 
 	/**
@@ -613,6 +905,7 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 	 * @returns The project, in its new state.
 	 */
 	async setArchived(id: ID, isArchived: boolean): Promise<IOrganizationProject> {
+		await this.assertProjectVisible(id);
 		const project = await this.findOneByIdString(id);
 		const { organizationId, tenantId } = project;
 
@@ -632,6 +925,13 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 			tenantId,
 			project,
 			{ isArchived }
+		);
+
+		// Tell the members the project was archived, or brought back
+		const archiveChange = projectArchiveChangeOf(!!project.isArchived, isArchived);
+		this.publishProjectChanges(
+			{ id: project.id, name: project.name, organizationId, tenantId },
+			archiveChange ? [archiveChange] : []
 		);
 
 		return updated;
@@ -855,6 +1155,9 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 						.quoteIdentifier('repositoryId');
 					where = { ...criteria, [raw((alias: string) => `${alias}.${column}`)]: { $ne: null } };
 				}
+				// The private projects the caller may not see stay out (see hiddenProjectIds): on the project alone, in
+				// the entity-level `$and`, beside the caller's own `where[id]` rather than over it
+				where = whereWithoutHiddenProjects(where, await this.hiddenProjectIds(), MultiORMEnum.MikroORM);
 
 				const [items, total] = await this.mikroOrmRepository.findAndCount(
 					where as FilterQuery<OrganizationProject>,
@@ -883,6 +1186,12 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 
 				// Add where conditions
 				this.addWhereConditions(query, options);
+
+				// The private projects the caller may not see stay out (see hiddenProjectIds)
+				const hiddenProjectIds = await this.hiddenProjectIds();
+				if (hiddenProjectIds.length) {
+					query.andWhere(p(`"${query.alias}"."id" NOT IN (:...hiddenProjectIds)`), { hiddenProjectIds });
+				}
 
 				// Execute the query and return the paginated result
 				const [items, total] = await query.getManyAndCount();
@@ -923,6 +1232,16 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 	 * @returns A Promise that resolves to `true` when the update is successful.
 	 */
 	async updateByEmployee(input: IOrganizationProjectEditByEmployeeInput): Promise<boolean> {
+		// A project kept private from the caller is not there for them: no membership of it is added or removed,
+		// or an editor could join a private project and then see it as its member (see hiddenProjectIds). A withdrawn
+		// (soft-deleted) one counts too: its memberships are kept for its restore, and are not the caller's to remove.
+		const listedProjectIds = [...(input?.addedProjectIds ?? []), ...(input?.removedProjectIds ?? [])];
+		if (listedProjectIds.length) {
+			const hidden = new Set(await this.hiddenProjectIds({ withDeleted: true }));
+			if (listedProjectIds.some((projectId) => hidden.has(projectId))) {
+				throw new NotFoundException('The requested record was not found');
+			}
+		}
 		try {
 			const tenantId = RequestContext.currentTenantId() ?? input.tenantId;
 			const { organizationId, addedProjectIds = [], removedProjectIds = [], member } = input;
@@ -970,6 +1289,16 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 
 				// Save updated projects
 				await this.saveMany(updatedProjectsToAdd);
+
+				// The member follows the projects they were added to, and is told of it, as when a project's own form adds them
+				for (const project of updatedProjectsToAdd) {
+					this.followProject(project.id, member.id, organizationId, tenantId);
+					notifyAddedMembers(
+						this._eventBus,
+						{ id: project.id, name: project.name, organizationId, tenantId },
+						[member.id]
+					);
+				}
 			}
 
 			// Handle removing projects
@@ -980,12 +1309,74 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 					organizationId,
 					tenantId
 				});
+
+				// The member no longer follows the projects they were taken off
+				await this.unfollowProjects(removedProjectIds, member.id, organizationId, tenantId);
 			}
 
 			return true;
 		} catch (error) {
 			console.log('Error while updating project by employee:', error);
 			throw new HttpException({ message: 'Error while updating project by employee' }, HttpStatus.BAD_REQUEST);
+		}
+	}
+
+	/**
+	 * Tells a project's members what changed in its state, its dates or its archiving, through its followers (when
+	 * follower notifications are on). Best effort, as above.
+	 *
+	 * @param project - The project, its organization and its tenant.
+	 * @param changes - What changed; nothing is published when nothing did.
+	 */
+	private publishProjectChanges(
+		project: { id: ID; name?: string | null; organizationId: ID; tenantId: ID },
+		changes: IProjectChange[]
+	): void {
+		if (!changes.length) {
+			return;
+		}
+		try {
+			this._eventBus.publish(new OrganizationProjectChangedEvent(project, changes));
+		} catch (error) {
+			console.error('Error publishing the changes of the project:', error);
+		}
+	}
+
+	/** Makes an employee a follower of a project they were added to. Best effort, as above. */
+	private followProject(projectId: ID, employeeId: ID, organizationId: ID, tenantId: ID): void {
+		try {
+			this._eventBus.publish(
+				new CreateEntitySubscriptionEvent({
+					entity: BaseEntityEnum.OrganizationProject,
+					entityId: projectId,
+					employeeId,
+					type: EntitySubscriptionTypeEnum.ASSIGNMENT,
+					organizationId,
+					tenantId
+				})
+			);
+		} catch (error) {
+			console.error('Error subscribing the member to the project:', error);
+		}
+	}
+
+	/** Ends an employee's following of the projects they were taken off. Best effort, as above. */
+	private async unfollowProjects(projectIds: ID[], employeeId: ID, organizationId: ID, tenantId: ID): Promise<void> {
+		try {
+			await Promise.all(
+				projectIds.map((projectId) =>
+					this._entitySubscriptionService.deleteForEmployee({
+						entity: BaseEntityEnum.OrganizationProject,
+						entityId: projectId,
+						employeeId,
+						type: EntitySubscriptionTypeEnum.ASSIGNMENT,
+						organizationId,
+						tenantId
+					})
+				)
+			);
+		} catch (error) {
+			console.error('Error unsubscribing the member from the projects:', error);
 		}
 	}
 
@@ -1037,5 +1428,149 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 				return !!project;
 			}
 		}
+	}
+
+	/** The key a new project of the organization is given: its name's first letters, unique among every key held there. */
+	private async proposeTaskKey(
+		name: string | null | undefined,
+		scope: { tenantId?: ID | null; organizationId?: ID | null },
+		alsoTaken: ReadonlyArray<string | null | undefined> = []
+	): Promise<string | null> {
+		if (!scope.tenantId || !scope.organizationId) return null;
+		try {
+			const projects = await this.typeOrmRepository.find({
+				where: { tenantId: scope.tenantId, organizationId: scope.organizationId },
+				select: { id: true, name: true, taskKey: true, taskKeyHistory: true },
+				withDeleted: true
+			});
+			// Nothing will key a project left without one here, so its alias is reserved too (it still answers to it).
+			const taken = takenProjectKeys(projects, { reserveKeylessAliases: true });
+			for (const key of alsoTaken) if (key) taken.add(String(key).toUpperCase());
+			return uniqueProjectKey(name, taken);
+		} catch {
+			// A key is optional: the project is created without one (a manager can set it) rather than not at all.
+			return null;
+		}
+	}
+
+	/**
+	 * Normalizes a task key on its way in and keeps the organization's keys unique: the key is upper-cased and
+	 * trimmed (`null` clears it), refused with 409 (`PROJECT_KEY_TAKEN`) when another project of the organization
+	 * answers to it (see {@link assertTaskKeyFree}), and a replaced key is kept in `taskKeyHistory` so old references
+	 * keep resolving. A body without a `taskKey` leaves both untouched; the history is never written from a body.
+	 */
+	private async prepareTaskKey(
+		entity: { taskKey?: string | null; taskKeyHistory?: string[] | null },
+		scope: {
+			tenantId: ID;
+			organizationId: ID;
+			existing?: { id?: ID; organizationId?: ID; taskKey?: string | null; taskKeyHistory?: string[] | null } | null;
+		}
+	): Promise<void> {
+		delete entity.taskKeyHistory;
+		if (!('taskKey' in entity)) {
+			return;
+		}
+		const key = entity.taskKey === null || entity.taskKey === undefined ? null : String(entity.taskKey).trim().toUpperCase();
+		entity.taskKey = key || null;
+		const previous = scope.existing?.taskKey ? String(scope.existing.taskKey).toUpperCase() : null;
+		// A body that sends the project's own key back (a client saving the whole project) changes nothing to check: the
+		// unique index keeps current keys apart, and a key the project held before this rule stays its own.
+		if (entity.taskKey && entity.taskKey !== previous) {
+			await this.assertTaskKeyFree(entity.taskKey, scope);
+		}
+		if (previous && previous !== entity.taskKey) {
+			const history = Array.isArray(scope.existing?.taskKeyHistory) ? scope.existing.taskKeyHistory : [];
+			entity.taskKeyHistory = [...new Set([...history.map((item) => String(item).toUpperCase()), previous])].filter(
+				(item) => item !== entity.taskKey
+			);
+		}
+	}
+
+	/**
+	 * Refuses with 409 (`PROJECT_KEY_TAKEN`) a key another project of the organization answers to: its key, a key it
+	 * held before (old references such as `API-42` keep resolving to it), or the key derived from its name (its tasks
+	 * keep answering to it). Giving such a key to a second project would make those references name two projects, and
+	 * `resolveReferences` would open whichever of them holds the number. Deleted projects count too: their keys stay
+	 * in the unique index, and a restored project answers to them again. The project being saved is left out, so it
+	 * may take back a key it held before.
+	 */
+	private async assertTaskKeyFree(
+		key: string,
+		scope: { tenantId: ID; organizationId: ID; existing?: { id?: ID; organizationId?: ID } | null }
+	): Promise<void> {
+		// The project's own organization (a stored project's, else the one the create names): a read without one would
+		// span every organization of the tenant and name another organization's project in the refusal.
+		const organizationId = scope.existing?.organizationId ?? scope.organizationId;
+		if (!scope.tenantId || !organizationId) {
+			throw new BadRequestException('PROJECT_KEY_SCOPE_REQUIRED: a project key is checked within the organization of the project; state it.');
+		}
+		const others = await this.typeOrmRepository.find({
+			where: {
+				tenantId: scope.tenantId,
+				organizationId,
+				...(scope.existing?.id ? { id: Not(scope.existing.id) } : {})
+			},
+			select: { id: true, name: true, taskKey: true, taskKeyHistory: true },
+			withDeleted: true
+		});
+		const holder = holderOfProjectKey(others, key);
+		if (!holder) {
+			return;
+		}
+		const name = holder.project.name;
+		switch (holder.hold) {
+			case 'current':
+				throw new ConflictException(`PROJECT_KEY_TAKEN: the key ${key} belongs to the project "${name}".`);
+			case 'former':
+				throw new ConflictException(
+					`PROJECT_KEY_TAKEN: the key ${key} was a key of the project "${name}", and its old references still resolve to it.`
+				);
+			default:
+				throw new ConflictException(
+					`PROJECT_KEY_TAKEN: the tasks of the project "${name}" answer to ${key}, the key derived from its name.`
+				);
+		}
+	}
+}
+
+/**
+ * Whether a save was refused by the unique index on the project key (two concurrent saves that both found the key
+ * free): Postgres `23505`, MySQL `ER_DUP_ENTRY`, SQLite's constraint error, each naming the index or the column.
+ */
+export function isProjectKeyConflict(error: unknown): boolean {
+	const candidate = error as { code?: string | number; message?: string; driverError?: { code?: string | number; message?: string } } | null;
+	const codes = [candidate?.code, candidate?.driverError?.code].map((code) => String(code ?? ''));
+	const message = `${candidate?.message ?? ''} ${candidate?.driverError?.message ?? ''}`;
+	const isUniqueViolation =
+		codes.includes('23505') || codes.includes('ER_DUP_ENTRY') || codes.includes('1062') || codes.some((code) => code.startsWith('SQLITE_CONSTRAINT'));
+	return isUniqueViolation && /UQ_organization_project_organization_task_key|taskKey/i.test(message);
+}
+
+/**
+ * Tells employees they were added to a project (an `Assignment` notification about it, as a task's new assignees are
+ * told), except the one who added them. Best effort: a notification that cannot be published never fails the change
+ * that was saved.
+ *
+ * @param eventBus - The bus the notifications travel on.
+ * @param project - The project, its organization and its tenant.
+ * @param employeeIds - The employees just added.
+ */
+function notifyAddedMembers(
+	eventBus: EventBus,
+	project: { id: ID; name?: string | null; organizationId: ID; tenantId: ID },
+	employeeIds: ID[]
+): void {
+	try {
+		const user = RequestContext.currentUser();
+		const actor = {
+			employeeId: RequestContext.currentEmployeeId() ?? user?.employeeId ?? null,
+			name: actorDisplayName(user)
+		};
+		for (const event of projectMemberAddedEvents(project, employeeIds, actor)) {
+			eventBus.publish(event);
+		}
+	} catch (error) {
+		console.error('Error notifying the members added to the project:', error);
 	}
 }

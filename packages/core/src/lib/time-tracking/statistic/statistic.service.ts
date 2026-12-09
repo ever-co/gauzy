@@ -50,6 +50,7 @@ import { prepareSQLQuery as p } from './../../database/database.helper';
 import { RequestContext } from '../../core/context';
 import { TimeLog, TimeSlot } from './../../core/entities/internal';
 import { MultiORMEnum, getDateRangeFormat, getORMType } from './../../core/utils';
+import { withoutDummyImageHost } from '../../placeholder-image/placeholder-image-url';
 import { UserService } from '../../user/user.service';
 import { TypeOrmTimeSlotRepository } from '../../time-tracking/time-slot/repository/type-orm-time-slot.repository';
 import { TypeOrmEmployeeRepository } from '../../employee/repository/type-orm-employee.repository';
@@ -59,6 +60,7 @@ import { TypeOrmTimeLogRepository } from '../time-log/repository/type-orm-time-l
 import { ManagedEmployeeService } from '../../employee/managed-employee.service';
 import { debugInDevelopment } from '../../logger';
 import { moment as timezoneMoment } from '../../core/moment-extend';
+import { withProjectIdKept } from '../../organization-project/hidden-projects';
 import {
 	buildProfileActivityDayBuckets,
 	buildProfileActivityResponse,
@@ -2342,10 +2344,9 @@ export class StatisticService {
 	/**
 	 * GET Tasks Statistics of several employees in one pass
 	 *
-	 * The entry of each employee holds what {@link getTasks} returns for `employeeIds: [employeeId]` with the
-	 * same organization, team and date range, employee scope included, read with a fixed number of queries.
-	 * A member the caller may read through the team, as its manager, gets their own tasks: scoped without the
-	 * team, a caller without CHANGE_SELECTED_EMPLOYEE got their own tasks under every member.
+	 * The entry of each employee holds that employee's own tasks with the same organization, team and date range,
+	 * read with a fixed number of queries, when the caller may read them (see {@link findReadableTeamMembers}),
+	 * and nothing otherwise. Another employee's time never fills it.
 	 *
 	 * @param request - The employees, their organization and team, and an optional date range
 	 * @returns The task statistics of each requested employee, keyed by employee id
@@ -2365,40 +2366,15 @@ export class StatisticService {
 			return new Map();
 		}
 
-		// The members the caller may read through the team, resolved once for all of them.
-		const readableInTeam = new Set(
-			organizationTeamId
-				? await this._managedEmployeeService.filterAccessibleEmployeeIds(employeeIds, [organizationTeamId])
-				: []
-		);
-
-		// The scope getTasks gives a request for one employee, resolved for each of them. A member already
-		// readable through the team needs no query.
-		const scopes = await Promise.all(
-			employeeIds.map(async (employeeId) =>
-				readableInTeam.has(employeeId)
-					? [employeeId]
-					: this._managedEmployeeService.filterAccessibleEmployeeIds([employeeId])
-			)
-		);
-
-		// A row counts for every requested employee whose scope holds the employee who logged it.
-		const requestedBy = new Map<ID, ID[]>();
-		employeeIds.forEach((employeeId, index) => {
-			for (const scopedEmployeeId of scopes[index]) {
-				requestedBy.set(scopedEmployeeId, [...(requestedBy.get(scopedEmployeeId) ?? []), employeeId]);
-			}
-		});
-		// No employee left in any scope: an empty employee filter would read the whole team for nothing.
-		if (!requestedBy.size) {
+		const readableEmployeeIds = await this.findReadableTeamMembers(employeeIds, organizationTeamId);
+		// No member left to read: an empty employee filter would read the whole team for nothing.
+		if (!isNotEmpty(readableEmployeeIds)) {
 			return new Map(employeeIds.map((employeeId) => [employeeId, []]));
 		}
-		const splitByRequestedEmployee = <T extends { employeeId?: ID }>(rows: T[]): Map<ID, T[]> => {
+		const splitByEmployee = <T extends { employeeId?: ID }>(rows: T[]): Map<ID, T[]> => {
 			const split = new Map<ID, T[]>(employeeIds.map((employeeId) => [employeeId, []]));
 			for (const row of rows) {
-				for (const employeeId of requestedBy.get(row.employeeId) ?? []) {
-					split.get(employeeId).push(row);
-				}
+				split.get(row.employeeId)?.push(row);
 			}
 			return split;
 		};
@@ -2414,7 +2390,7 @@ export class StatisticService {
 			tenantId,
 			organizationId,
 			organizationTeamId,
-			employeeIds: [...requestedBy.keys()],
+			employeeIds: readableEmployeeIds,
 			byEmployee: true
 		};
 
@@ -2424,8 +2400,8 @@ export class StatisticService {
 			this.getTaskDurationRows({ ...filters, start, end }, 'duration')
 		]);
 
-		const todayStatisticsByEmployee = splitByRequestedEmployee(todayStatistics);
-		const statisticsByEmployee = splitByRequestedEmployee(statistics);
+		const todayStatisticsByEmployee = splitByEmployee(todayStatistics);
+		const statisticsByEmployee = splitByEmployee(statistics);
 
 		return new Map(
 			employeeIds.map((employeeId) => [
@@ -2436,6 +2412,67 @@ export class StatisticService {
 				)
 			])
 		);
+	}
+
+	/**
+	 * The requested members whose own task time the caller may read in a team read: every one of them for a caller
+	 * who may read the whole team (see {@link mayReadWholeTeam}); otherwise those the caller may read through the
+	 * team as its manager, and those a one-employee {@link getTasks} request would read. That request falls back to
+	 * the caller's own employee for a member the caller may not pick, which gives that member nothing: the caller's
+	 * time is never another member's.
+	 *
+	 * @param employeeIds - The requested members, without duplicates
+	 * @param organizationTeamId - The team read
+	 * @returns The members whose own rows the read keeps
+	 */
+	private async findReadableTeamMembers(employeeIds: ID[], organizationTeamId?: ID): Promise<ID[]> {
+		const mayReadWholeTeam = await this.mayReadWholeTeam(organizationTeamId);
+		if (mayReadWholeTeam) {
+			return employeeIds;
+		}
+
+		// The members the caller may read through the team, resolved once for all of them.
+		const readableInTeam = new Set<ID>();
+		if (organizationTeamId) {
+			const teamScope = await this._managedEmployeeService.filterAccessibleEmployeeIds(employeeIds, [
+				organizationTeamId
+			]);
+			teamScope.forEach((employeeId) => readableInTeam.add(employeeId));
+		}
+
+		// A one-employee scope needs no query.
+		const isReadable = await Promise.all(
+			employeeIds.map(async (employeeId) => {
+				if (readableInTeam.has(employeeId)) {
+					return true;
+				}
+				const scope = await this._managedEmployeeService.filterAccessibleEmployeeIds([employeeId]);
+				return scope.includes(employeeId);
+			})
+		);
+
+		return employeeIds.filter((_, index) => isReadable[index]);
+	}
+
+	/**
+	 * Whether the caller may read each member's own task time in a team read: on the conditions under which
+	 * {@link getTasks} lets an employee read a whole team's task time ({@link canReadAllTeamMembers}), a member of
+	 * the team or a holder of ALL_ORG_VIEW. As there, a CHANGE_SELECTED_EMPLOYEE holder and a caller without an
+	 * employee are left to the usual employee filter.
+	 *
+	 * @param organizationTeamId - The team read
+	 * @returns true when every member's own rows may be read
+	 */
+	private async mayReadWholeTeam(organizationTeamId?: ID): Promise<boolean> {
+		const callerEmployeeId = RequestContext.currentUser()?.employeeId;
+		const hasEmployeeIdentity = Boolean(callerEmployeeId);
+		const canChangeSelectedEmployee = RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE);
+		const readsAsTeamEmployee = hasEmployeeIdentity && !canChangeSelectedEmployee;
+		if (!readsAsTeamEmployee) {
+			return false;
+		}
+
+		return await this.canReadAllTeamMembers(callerEmployeeId, organizationTeamId, []);
 	}
 
 	/**
@@ -2758,8 +2795,9 @@ export class StatisticService {
 					.distinct([
 						'time_log.id as id',
 						'time_log.startedAt as startedAt',
-						'time_log.duration as duration',
+						'time_log.stoppedAt as stoppedAt',
 						'time_log.employeeId as employeeId',
+						'time_log.projectId as projectId',
 						'user.firstName as user_firstName',
 						'user.lastName as user_lastName',
 						'user.imageUrl as user_imageUrl',
@@ -2788,15 +2826,21 @@ export class StatisticService {
 
 				const rows = await qb.orderBy('time_log.startedAt', 'DESC').limit(5);
 
+				// Raw rows skip the subscribers: a stored dummyimage.com image is replaced by the API's own placeholder here.
 				timeLogs = rows.map((row: any) => ({
 					id: row.id,
 					startedAt: row.startedAt,
-					duration: row.duration,
+					// No column holds a log's duration: the entity works it out when it loads, and this read loads
+					// none. Worked out as `TimeLog.afterEntityLoad` does, a running log counting up to now.
+					duration: moment.utc(row.stoppedAt || new Date()).diff(moment.utc(row.startedAt), 'seconds'),
 					user: {
 						name: `${row.user_firstName || ''} ${row.user_lastName || ''}`.trim(),
-						imageUrl: row.user_imageUrl
+						imageUrl: withoutDummyImageHost(row.user_imageUrl)
 					},
-					project: { name: row.project_name, imageUrl: row.project_imageUrl },
+					project: withProjectIdKept(
+						{ name: row.project_name, imageUrl: withoutDummyImageHost(row.project_imageUrl) },
+						row.projectId
+					),
 					employeeId: row.employee_id,
 					employee: { id: row.employee_id, kind: row.employee_kind }
 				}));
@@ -2873,7 +2917,7 @@ export class StatisticService {
 						startedAt: timeLog.startedAt,
 						duration: timeLog.duration,
 						user: { ...pick(timeLog.employee.user, ['name', 'imageUrl']) },
-						project: { ...pick(timeLog.project, ['name', 'imageUrl']) },
+						project: withProjectIdKept({ ...pick(timeLog.project, ['name', 'imageUrl']) }, timeLog.projectId),
 						employeeId: timeLog.employee.id,
 						employee: timeLog.employee
 					})

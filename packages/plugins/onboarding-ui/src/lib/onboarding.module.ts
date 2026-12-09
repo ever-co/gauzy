@@ -4,6 +4,7 @@ import { ROUTES, RouterModule } from '@angular/router';
 import { NbButtonModule, NbCardModule, NbIconModule, NbLayoutModule, NbSpinnerModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { NgxPermissionsModule } from 'ngx-permissions';
+import { PageExtensionSlotComponent } from '@gauzy/plugin-ui';
 import {
 	AuthService,
 	FeatureStoreService,
@@ -33,7 +34,8 @@ import { OnboardingCompleteComponent } from './components/onboarding-complete/on
 		ThemeSelectorModule,
 		ThemeSettingsModule,
 		OrganizationsStepFormModule,
-		EmailVerificationNoticeComponent
+		EmailVerificationNoticeComponent,
+		PageExtensionSlotComponent
 	],
 	exports: [RouterModule],
 	declarations: [OnboardingComponent, TenantOnboardingComponent, OnboardingCompleteComponent],

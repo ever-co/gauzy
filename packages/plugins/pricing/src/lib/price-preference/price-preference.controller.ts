@@ -17,6 +17,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -24,7 +25,9 @@ import {
 	UseValidationPipe,
 	UUIDValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { PRICING_PERMISSION_VALUES, pricingPermission } from '../pricing.permissions';
+import { PricingFeatures } from '../pricing.features';
 import { PricePreference } from './price-preference.entity';
 import { PricePreferenceService } from './price-preference.service';
 import { CreatePricePreferenceDTO, UpdatePricePreferenceDTO } from './dto';
@@ -35,9 +38,12 @@ import { CreatePricePreferenceDTO, UpdatePricePreferenceDTO } from './dto';
  * A preference is configuration rather than a resource with a lifecycle of its own, which is why it
  * is governed by the `PRODUCT_PRICES_*` permissions rather than by a pair of its own: the person who
  * prices a catalogue is the person who decides how its prices are presented.
+ *
+ * Every route answers `404` while `FEATURE_PRICING` is off for the tenant.
  */
 @ApiTags('PricePreference')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(PricingFeatures.PRICING)
 @Permissions(pricingPermission(PRICING_PERMISSION_VALUES.PRODUCT_PRICES_VIEW))
 @Controller('/price-preferences')
 export class PricePreferenceController extends CrudController<PricePreference> {

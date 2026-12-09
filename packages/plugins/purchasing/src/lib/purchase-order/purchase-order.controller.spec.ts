@@ -130,7 +130,8 @@ jest.mock('@gauzy/core/src/lib/idempotency/idempotency.service', () => ({
 	IdempotencyService: class IdempotencyService {}
 }));
 
-import { ExecutionContext } from '@nestjs/common';
+import { ExecutionContext, RequestMethod } from '@nestjs/common';
+import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { from, lastValueFrom } from 'rxjs';
 import { PERMISSIONS_METADATA } from '@gauzy/constants';
@@ -266,7 +267,7 @@ function resource() {
 	return {
 		service,
 		store,
-		controller: new PurchaseOrderController(service as never, {} as never),
+		controller: new PurchaseOrderController(service as never, {} as never, {} as never),
 		interceptor: new IdempotencyInterceptor(store as never, reflector)
 	};
 }
@@ -377,7 +378,7 @@ describe('receiving against an order — one booking per retry, and the version 
 		return {
 			receiptService,
 			store,
-			controller: new PurchaseOrderController({} as never, receiptService as never),
+			controller: new PurchaseOrderController({} as never, receiptService as never, {} as never),
 			resolver: new PurchaseOrderResolver({} as never, {} as never, receiptService as never),
 			interceptor: new IdempotencyInterceptor(store as never, reflector)
 		};
@@ -698,7 +699,7 @@ function mirrored() {
 	return {
 		orderService,
 		receiptService,
-		controller: new PurchaseOrderController(orderService as never, receiptService as never),
+		controller: new PurchaseOrderController(orderService as never, receiptService as never, {} as never),
 		resolver: new PurchaseOrderResolver(orderService as never, {} as never, receiptService as never)
 	};
 }
@@ -835,5 +836,48 @@ describe('the purchase-order mutations — the routes they mirror (doc 17 §3.1)
 		for (const entry of MIRRORED.filter(({ field }) => field !== 'receivePurchaseOrder')) {
 			expect(declarationOf(PurchaseOrderResolver, entry.field)).toBeUndefined();
 		}
+	});
+});
+
+describe('GET /purchase-orders/:id/flow — the document flow route', () => {
+	const flowHandler = PurchaseOrderController.prototype.flow;
+
+	it('is a read route of its own beside the detail route', () => {
+		expect(Reflect.getMetadata(PATH_METADATA, flowHandler)).toBe(':id/flow');
+		expect(Reflect.getMetadata(METHOD_METADATA, flowHandler)).toBe(RequestMethod.GET);
+		expect(Reflect.getMetadata(PATH_METADATA, PurchaseOrderController.prototype.findById)).toBe(':id');
+	});
+
+	it('demands the order view grant and sits behind the guards every order route sits behind', () => {
+		expect(Reflect.getMetadata(PERMISSIONS_METADATA, flowHandler)).toEqual(['PURCHASE_ORDERS_VIEW']);
+		expect(
+			Reflect.getMetadata(GUARDS_METADATA, PurchaseOrderController).map((guard: { name: string }) => guard.name)
+		).toEqual(['TenantPermissionGuard', 'PermissionGuard', 'FeatureFlagGuard']);
+		expect(Reflect.getMetadata(GUARDS_METADATA, flowHandler)).toBeUndefined();
+	});
+
+	it('declares no retry key, because it writes nothing', () => {
+		expect(Reflect.getMetadata(IDEMPOTENT_METADATA_KEY, flowHandler)).toBeUndefined();
+	});
+
+	it('answers with what the flow service reads, and touches neither the order nor the receipt service', async () => {
+		const flow = {
+			purchaseOrder: { purchaseOrderId: ORDER },
+			lines: [],
+			receipts: [],
+			bills: [],
+			hiddenBillCount: 0
+		};
+		const flowService = { flow: jest.fn().mockResolvedValue(flow) };
+		const orderService = {};
+		const receiptService = {};
+		const controller = new PurchaseOrderController(
+			orderService as never,
+			receiptService as never,
+			flowService as never
+		);
+
+		await expect(controller.flow(ORDER)).resolves.toBe(flow);
+		expect(flowService.flow).toHaveBeenCalledWith(ORDER);
 	});
 });

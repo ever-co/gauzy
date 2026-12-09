@@ -5,6 +5,7 @@ import { ID } from '@gauzy/contracts';
 import { FEATURE_GRAPHQL, FeatureFlagGuard, PermissionGuard, Permissions, TenantPermissionGuard } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
 import { PRICING_PERMISSION_VALUES, pricingPermission } from '../../pricing.permissions';
+import { PricingFeatures } from '../../pricing.features';
 import { PricePreference } from '../../price-preference/price-preference.entity';
 import { PricePreferenceService } from '../../price-preference/price-preference.service';
 import {
@@ -49,10 +50,14 @@ import { readConnection } from '../pagination';
  * caller with nothing red anywhere. One statement on the class puts every field behind it, and a tenant
  * that switched the capability off is answered the refusal a disabled capability's routes answer with a
  * 404.
+ *
+ * `FEATURE_PRICING` stands beside it, the code the REST routes of the same records are gated on, so GraphQL
+ * never serves what REST refuses.
  */
 @Resolver('PricePreference')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(PricingFeatures.PRICING)
 @Permissions(pricingPermission(PRICING_PERMISSION_VALUES.PRODUCT_PRICES_VIEW))
 export class PricePreferenceResolver {
 	constructor(private readonly pricePreferenceService: PricePreferenceService) {}

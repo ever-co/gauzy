@@ -20,8 +20,18 @@ export interface EverConnectConfig {
 	apiUrl: string | null;
 	/** Declared by `EVER_INSTALL_SOURCE`, never inferred. */
 	installSource: InstallSource;
-	/** `EVER_INSTALL_SOURCE=cloud`: Ever operates this installation; nobody here is its operator. */
+	/**
+	 * `EVER_INSTALL_SOURCE=cloud`: Ever operates this installation; no tenant's super admin is its
+	 * operator, only the users of `cloudOperatorUserIds`.
+	 */
 	cloud: boolean;
+	/**
+	 * `EVER_CONNECT_CLOUD_OPERATOR_USER_IDS`: on Ever's cloud only, the user ids (lower-cased) of the
+	 * super admins who manage the connection of the installation (its state, check again, replace key,
+	 * disconnect, connect again, the installation address). Empty by default and everywhere else: then
+	 * nobody on the cloud does, as before.
+	 */
+	cloudOperatorUserIds: string[];
 	/** `EVER_CONNECT_FEED_MODE`. */
 	feedMode: FeedMode;
 	/** `EVER_CONNECT_INTEGRATIONS_DENY`: integration keys denied for every organization (`*`: all). */
@@ -56,6 +66,21 @@ export interface EverConnectConfig {
 	 * (test keys) honoured, as the SDK honours them. A public address never is.
 	 */
 	localPlatform: boolean;
+	/**
+	 * The sign-in endpoints of this installation that Sign in with Ever ID registers with its sign-in
+	 * client: the Ever ID callback (`ZITADEL_CALLBACK_URL`, else `${API_BASE_URL}/api/auth/zitadel/callback`)
+	 * and the back-channel logout next to it. `null` when they cannot be registered: not https (plain
+	 * http only on `localhost`, `127.0.0.1` or `[::1]`), not on one origin, or with credentials, a
+	 * query or a fragment.
+	 */
+	signIn: { redirectUri: string; logoutUri: string } | null;
+	/**
+	 * Creating a workspace a person confirmed from Ever (`EVER_CONNECT_PROVISION_ENABLED`, off unless
+	 * exactly `true`; while off every route of it answers 404). `appUrl` and `apiUrl` are this
+	 * installation's web app and API (`CLIENT_BASE_URL`, `API_BASE_URL`), sent back to Ever Platform as
+	 * the new workspace's addresses.
+	 */
+	provision: { enabled: boolean; appUrl: string; apiUrl: string };
 }
 
 /** `localhost` (and `*.localhost`), `127.0.0.0/8` and `::1`. */
@@ -128,12 +153,42 @@ function parseDeny(raw: string | undefined, warn: Warn): string[] {
 	return [...new Set(keys)];
 }
 
+const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * `EVER_CONNECT_CLOUD_OPERATOR_USER_IDS`: user ids (UUIDs, comma separated), read only on Ever's cloud.
+ * Never an e-mail address: anyone can register an account with any address on the cloud. A value
+ * that is not a user id is ignored with one warning (which never repeats it); set on another
+ * installation, the list is ignored with one warning (its operator is `EVER_OPERATOR_USER_IDS`).
+ */
+function parseCloudOperators(raw: string | undefined, cloud: boolean, warn: Warn): string[] {
+	if (raw === undefined || raw.trim() === '') {
+		return [];
+	}
+	if (!cloud) {
+		warn(
+			'EVER_CONNECT_CLOUD_OPERATOR_USER_IDS is read only with EVER_INSTALL_SOURCE=cloud; it is ignored (the operator of this installation is set with EVER_OPERATOR_USER_IDS or EVER_OPERATOR_EMAILS).'
+		);
+		return [];
+	}
+	const parts = raw
+		.split(',')
+		.map((part) => part.trim().toLowerCase())
+		.filter((part) => part.length > 0);
+	const ids = parts.filter((part) => USER_ID.test(part));
+	if (ids.length !== parts.length) {
+		warn('EVER_CONNECT_CLOUD_OPERATOR_USER_IDS holds a value that is not a user id; it is ignored.');
+	}
+	return [...new Set(ids)];
+}
+
 function parseCode(raw: string | undefined): string | null {
 	const value = raw?.trim();
 	return value ? value : null;
 }
 
-function parseServes(raw: string | undefined): Array<'gauzy' | 'teams'> {
+/** `EVER_STATS_SERVES`: the products this API serves (`gauzy` when it is unset or names anything else). */
+export function parseServes(raw: string | undefined): Array<'gauzy' | 'teams'> {
 	if (raw === undefined || raw.trim() === '') {
 		return ['gauzy'];
 	}
@@ -179,6 +234,88 @@ function parseReturn(raw: string | undefined): { origin: string; url: string } |
 	return { origin: url.origin, url: `${base}/${CONSENT_RETURN_FRAGMENT}` };
 }
 
+/** The longest sign-in endpoint Ever Platform takes. */
+const MAX_URI_LENGTH = 2048;
+
+/** A URL without its trailing slashes, in one pass (`/\/+$/` is quadratic on a long run of slashes). */
+function withoutTrailingSlashes(value: string): string {
+	let end = value.length;
+	while (end > 0 && value.charCodeAt(end - 1) === 47) end--;
+	return value.slice(0, end);
+}
+
+/**
+ * The Ever ID sign-in endpoints of this API, as the sign-in plugin serves them (see
+ * {@link EverConnectConfig.signIn}).
+ */
+function parseSignIn(env: Env): EverConnectConfig['signIn'] {
+	const apiBase = withoutTrailingSlashes(env['API_BASE_URL']?.trim() || 'http://localhost:3000');
+	const redirectUri = env['ZITADEL_CALLBACK_URL']?.trim() || `${apiBase}/api/auth/zitadel/callback`;
+	const logoutUri = redirectUri.endsWith('/callback')
+		? `${redirectUri.slice(0, -'/callback'.length)}/backchannel-logout`
+		: `${apiBase}/api/auth/zitadel/backchannel-logout`;
+	const origins = [redirectUri, logoutUri].map((raw) => {
+		let url: URL;
+		try {
+			url = new URL(raw);
+		} catch {
+			return null;
+		}
+		const httpOk = url.protocol === 'http:' && HTTP_RETURN_HOSTS.has(url.hostname.toLowerCase());
+		const clean = !url.username && !url.password && !raw.includes('?') && !raw.includes('#') && !url.hostname.includes('*');
+		return (url.protocol === 'https:' || httpOk) && clean && raw.length <= MAX_URI_LENGTH ? url.origin : null;
+	});
+	return origins[0] && origins[0] === origins[1] ? { redirectUri, logoutUri } : null;
+}
+
+/**
+ * `EVER_CONNECT_PROVISION_ENABLED`: only the exact value `true` turns it on; unset, empty and `false`
+ * keep it off silently, anything else keeps it off with one warning that never repeats the value.
+ */
+export function isProvisionEnabled(env: Env, warn: Warn = () => undefined): boolean {
+	const raw = env['EVER_CONNECT_PROVISION_ENABLED'];
+	if (raw === undefined || raw === '' || raw === 'false') {
+		return false;
+	}
+	if (raw === 'true') {
+		return true;
+	}
+	warn('EVER_CONNECT_PROVISION_ENABLED is neither "true" nor "false"; creating workspaces from Ever stays off (the default).');
+	return false;
+}
+
+/**
+ * An address of this installation sent to Ever Platform (`CLIENT_BASE_URL`, `API_BASE_URL`): https (plain
+ * http only on a loopback address: the sign-in link it carries must not cross a network in clear), no
+ * credentials, query or fragment, without trailing slashes; `null` when it is not one.
+ */
+function baseUrlOf(raw: string | undefined, fallback: string): string | null {
+	let url: URL;
+	try {
+		url = new URL(raw?.trim() || fallback);
+	} catch {
+		return null;
+	}
+	const secure = url.protocol === 'https:' || (url.protocol === 'http:' && isLoopbackHost(url.hostname));
+	if (!secure || url.username || url.password || url.search || url.hash) {
+		return null;
+	}
+	return `${url.origin}${withoutTrailingSlashes(url.pathname)}`;
+}
+
+/** The settings of creating a workspace from Ever (off, with a warning, when an address is unusable). */
+function parseProvision(env: Env, warn: Warn): EverConnectConfig['provision'] {
+	const enabled = isProvisionEnabled(env, warn);
+	const appUrl = baseUrlOf(env['CLIENT_BASE_URL'], 'http://localhost:4200');
+	const apiUrl = baseUrlOf(env['API_BASE_URL'], 'http://localhost:3000');
+	if (enabled && (!appUrl || !apiUrl)) {
+		warn(
+			'CLIENT_BASE_URL and API_BASE_URL must be https addresses (plain http on a loopback address only) without credentials, a query or a fragment; creating workspaces from Ever stays off until they are.'
+		);
+	}
+	return { enabled: enabled && !!appUrl && !!apiUrl, appUrl: appUrl ?? '', apiUrl: apiUrl ?? '' };
+}
+
 /**
  * Reads the settings once. A malformed value falls back to its default with one `warn` line (which
  * never repeats the value), except an unusable Ever Platform address, which sends nothing.
@@ -198,6 +335,11 @@ export function readEverConnectConfig(env: Env = process.env, warn: Warn = () =>
 		apiUrl,
 		installSource,
 		cloud: installSource === 'cloud',
+		cloudOperatorUserIds: parseCloudOperators(
+			env['EVER_CONNECT_CLOUD_OPERATOR_USER_IDS'],
+			installSource === 'cloud',
+			warn
+		),
 		feedMode: parseFeedMode(env['EVER_CONNECT_FEED_MODE'], warn),
 		deny: parseDeny(env['EVER_CONNECT_INTEGRATIONS_DENY'], warn),
 		connectCode: parseCode(env['EVER_CONNECT_CODE']),
@@ -207,7 +349,9 @@ export function readEverConnectConfig(env: Env = process.env, warn: Warn = () =>
 		returnUrl: ret?.url ?? null,
 		returnUnusable: Boolean(env['CLIENT_BASE_URL']?.trim()) && !ret,
 		issuer: localPlatform ? issuer : null,
-		localPlatform
+		localPlatform,
+		signIn: parseSignIn(env),
+		provision: parseProvision(env, warn)
 	};
 }
 

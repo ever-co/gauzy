@@ -54,6 +54,14 @@ import { DatabaseTypeEnum } from '@gauzy/config';
  *   its commit was refused (`TransactionNotStartedError`): every later request waited out the timeout —
  *   one Gauzy comment wedged the API in the first local Gauzy ↔ Ever Works run. A claim that is ending
  *   therefore nests nothing: such a transaction takes a claim of its own and queues behind the commit;
+ * - **but what the commit itself runs before its `COMMIT` or `ROLLBACK` is still the transaction's.** TypeORM
+ *   runs the `beforeTransactionCommit` listeners from inside `commitTransaction`, in the transaction, so that
+ *   they can write in it: the record-change subscriber appends the changes a transaction queued there, each
+ *   through a savepoint. The outermost commit or rollback therefore runs in a context of its own, which holds
+ *   the connection and nests until the `COMMIT` or `ROLLBACK` is through. Taken for work left running, such a
+ *   savepoint queued behind the commit that was waiting for it: every write of a watched record (an employee,
+ *   once the search index consumes `employee.*`) hung for the whole wait timeout and committed without its
+ *   event;
  * - `EntityManager.transaction` — which `DataSource.transaction`, every repository's manager and every
  *   manager a query runner carries go through — runs its whole call in a context of its own. Two
  *   transactions opened in the same tick by the same caller therefore hold two claims, not one;
@@ -174,6 +182,13 @@ class ConnectionClaim {
 	 * carries the claim is not part of it (the work that opens it was left running, not awaited): it queues.
 	 */
 	ending = false;
+
+	/**
+	 * @param of For the context the holder's outermost commit or rollback runs in, the claim it ends. That
+	 * context holds the connection with it, nests until the `COMMIT` or `ROLLBACK` is through, and is never
+	 * queued as a claim of its own.
+	 */
+	constructor(readonly of?: ConnectionClaim) {}
 }
 
 /**
@@ -204,10 +219,10 @@ class ConnectionQueue {
 	 * Whether the claim is the one holding the connection.
 	 *
 	 * @param claim The claim, or nothing for a context that carries none.
-	 * @returns True only for the holder.
+	 * @returns True only for the holder, and for the context its outermost commit or rollback runs in.
 	 */
 	holds(claim: ConnectionClaim | undefined): boolean {
-		return !!claim && claim === this.holder;
+		return !!claim && (claim.of ?? claim) === this.holder;
 	}
 
 	/**
@@ -429,6 +444,15 @@ function guardRunner(runner: QueryRunner, state: IEmbeddedTransactionState): Que
 	const rollbackTransaction = runner.rollbackTransaction.bind(runner);
 	const query: (...args: unknown[]) => Promise<unknown> = runner.query.bind(runner);
 
+	/** The context the holder's outermost commit or rollback runs in, while it runs (see `ending` below). */
+	let closing: ConnectionClaim | undefined;
+
+	/** Whether the connection itself is inside a transaction, when the driver says (better-sqlite3 does). */
+	const connectionInTransaction = (): boolean | undefined => {
+		const inTransaction = target.driver?.databaseConnection?.inTransaction;
+		return typeof inTransaction === 'boolean' ? inTransaction : undefined;
+	};
+
 	// TypeORM writes the flag; everyone reads it through the owner rule. Only the context holding the
 	// connection — or anyone, while nothing holds it — sees the transaction that is open.
 	let active = target.isTransactionActive;
@@ -438,6 +462,14 @@ function guardRunner(runner: QueryRunner, state: IEmbeddedTransactionState): Que
 		get: (): boolean => active && (!queue.held || queue.holds(context.getStore())),
 		set: (value: boolean) => {
 			active = value;
+
+			// TypeORM clears it once the outermost `COMMIT` or `ROLLBACK` is through. What the commit or rollback
+			// runs from then on, its `after...` listeners, is no longer part of the transaction: it nests nothing.
+			// TypeORM also clears it when a savepoint's `beforeTransactionStart` listener fails, with the
+			// transaction still open: the commit's own writes then go on nesting, so the connection decides.
+			if (!value && closing && !connectionInTransaction()) {
+				closing.ending = true;
+			}
 		}
 	});
 
@@ -447,8 +479,7 @@ function guardRunner(runner: QueryRunner, state: IEmbeddedTransactionState): Que
 	 * its own, it still says a transaction is open, and would hand the next claim a savepoint of nothing.
 	 */
 	const releaseIfIdle = (): void => {
-		const connection = target.driver?.databaseConnection;
-		const inTransaction = typeof connection?.inTransaction === 'boolean' ? connection.inTransaction : active;
+		const inTransaction = connectionInTransaction() ?? active;
 
 		if (inTransaction) {
 			return;
@@ -470,7 +501,8 @@ function guardRunner(runner: QueryRunner, state: IEmbeddedTransactionState): Que
 
 		let claim = current;
 
-		if (!claim || claim.queued) {
+		// The context a commit runs in is that commit's claim's: a transaction it opens once it ends is new.
+		if (!claim || claim.queued || claim.of) {
 			claim = new ConnectionClaim();
 			context.enterWith(claim);
 		}
@@ -488,24 +520,32 @@ function guardRunner(runner: QueryRunner, state: IEmbeddedTransactionState): Que
 
 	const ending = (finish: () => Promise<void>) => async (): Promise<void> => {
 		// Read before TypeORM moves the depth: only the holder's outermost commit or rollback ends the claim.
+		// One called from inside the outermost one is not: the rollback a savepoint that failed to start asks
+		// for, from a `beforeTransactionCommit` listener, reads the outer transaction's depth.
 		const claim = context.getStore();
-		const outermost = queue.holds(claim) && target.transactionDepth <= 1;
+		const outermost = !closing && queue.holds(claim) && target.transactionDepth <= 1;
 
-		if (outermost && claim) {
-			// From here on, a transaction opened from a context carrying the claim queues behind this one.
-			claim.ending = true;
+		if (!outermost || !claim) {
+			return finish();
 		}
 
-		try {
-			await finish();
-		} finally {
-			if (outermost) {
-				releaseIfIdle();
+		// From here on, a transaction opened from a context carrying the claim queues behind this one. The
+		// commit itself runs in a context of its own: its `beforeTransactionCommit` listeners write in the
+		// transaction, through savepoints, until the `COMMIT` is through.
+		claim.ending = true;
+		const commit = new ConnectionClaim(claim.of ?? claim);
+		closing = commit;
 
-				// A commit that failed keeps the claim with its owner (its rollback releases it): it is theirs again.
-				if (claim && queue.holds(claim)) {
-					claim.ending = false;
-				}
+		try {
+			await context.run(commit, finish);
+		} finally {
+			commit.ending = true;
+			closing = undefined;
+			releaseIfIdle();
+
+			// A commit that failed keeps the claim with its owner (its rollback releases it): it is theirs again.
+			if (queue.holds(claim)) {
+				claim.ending = false;
 			}
 		}
 	};

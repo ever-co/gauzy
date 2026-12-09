@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/co
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
 import {
+	FeatureFlagGuard,
 	Idempotent,
 	Permissions,
 	PermissionGuard,
@@ -10,6 +11,8 @@ import {
 	UseValidationPipe,
 	Versioned
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { isQueryFlagSet } from './../inventory.query';
 import { StockCount } from './stock-count.entity';
@@ -21,7 +24,8 @@ import { STOCK_LEVEL_VERSION_TARGET } from './../stock-level/stock-level.types';
  * The physical-count resource: create a session, open it, record readings, close it.
  */
 @ApiTags('StockCount')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 @Controller('/stock-counts')
 export class StockCountController {

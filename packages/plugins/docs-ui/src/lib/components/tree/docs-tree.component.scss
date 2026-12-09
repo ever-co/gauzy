@@ -21,11 +21,15 @@
 	min-width: 0;
 }
 
+/* The shell's collapse toggle sits at the end of this first heading row. */
+.docs-tree > .docs-tree-section:first-child > .docs-tree-section-title {
+	padding-inline-end: 1.75rem;
+}
+
+/* Sentence case, muted — a plain section label rather than an uppercase eyebrow. */
 .docs-tree-section-title {
-	font-size: var(--docs-label-size, 0.625rem);
+	font-size: var(--docs-meta-size, 0.6875rem);
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.06em;
 	color: var(--docs-text-muted, var(--text-hint-color));
 	margin-bottom: 0.1875rem;
 	padding-inline: 0.375rem;
@@ -61,6 +65,24 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	/* A space's document count, pushed to the end of the row. */
+	.docs-tree-link-count {
+		margin-left: auto;
+		font-size: 0.75rem;
+		color: var(--docs-text-muted, var(--text-hint-color));
+	}
+
+	/* The space the tree is narrowed to. */
+	&.docs-tree-link--active {
+		background: var(--docs-hover, rgba(126, 126, 143, 0.12));
+		font-weight: 600;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		outline-offset: -2px;
 	}
 }
 
@@ -161,6 +183,14 @@
 }
 
 :host ::ng-deep {
+	/* The sidebar column is the only scroller — the tree grows to its content. */
+	tree-root,
+	tree-viewport {
+		display: block;
+		height: auto;
+		overflow: visible;
+	}
+
 	tree-node-content {
 		display: block;
 		min-width: 0;
@@ -238,4 +268,13 @@
 		border-radius: 1rem;
 		background: var(--color-primary-default);
 	}
+}
+
+/* A space row is a native button (Enter and Space select it), drawn as the links around it. */
+.docs-tree-space {
+	width: 100%;
+	border: 0;
+	background: none;
+	font: inherit;
+	text-align: left;
 }

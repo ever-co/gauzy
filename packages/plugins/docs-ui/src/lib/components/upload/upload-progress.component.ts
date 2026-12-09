@@ -8,53 +8,63 @@ import { UploadQueueItem } from '../../services/upload-queue.service';
 @Component({
 	selector: 'gz-docs-upload-progress',
 	template: `
-		<nb-card class="docs-upload-progress" *ngIf="items?.length" [attr.aria-label]="'DOCS.A11Y.UPLOAD_PROGRESS' | translate">
-			<nb-card-header class="docs-upload-header">
-				<span>{{ 'DOCS.UPLOAD.BUTTON' | translate }}</span>
-				<button nbButton ghost size="tiny" (click)="clearFinished.emit()">
-					{{ 'DOCS.UPLOAD.CLEAR_FINISHED' | translate }}
-				</button>
-			</nb-card-header>
-			<nb-card-body>
-				<div class="docs-upload-row" *ngFor="let item of items; trackBy: trackByKey">
-					<div class="docs-upload-meta">
-						<span class="docs-upload-name" [nbTooltip]="item.file.name">{{ item.file.name }}</span>
-						<span class="docs-upload-size">{{ humanize(item.file.size) }}</span>
-						<!-- Dedup notice (R-UPL-04) — advisory only, the upload still went through -->
-						<span class="docs-upload-duplicate" *ngIf="item.duplicateOfId">
-							<nb-icon icon="copy-outline" size="tiny"></nb-icon>
-							{{
-								item.duplicateOfName
-									? ('DOCS.UPLOAD.DUPLICATE_NOTICE' | translate : { name: item.duplicateOfName })
-									: ('DOCS.UPLOAD.DUPLICATE_NOTICE_UNKNOWN' | translate)
-							}}
-						</span>
-					</div>
-					<nb-progress-bar
-						*ngIf="item.state === 'uploading'"
-						[value]="item.progress"
-						status="primary"
-						size="tiny"
-					></nb-progress-bar>
-					<span class="docs-upload-state done" *ngIf="item.state === 'done'">
-						<nb-icon icon="checkmark-circle-2-outline" size="tiny"></nb-icon>
-						{{ 'DOCS.UPLOAD.PROGRESS_DONE' | translate }}
-					</span>
-					<span class="docs-upload-state error" *ngIf="item.state === 'error'" [nbTooltip]="item.error || ''">
-						<nb-icon icon="alert-triangle-outline" size="tiny"></nb-icon>
-						{{ 'DOCS.UPLOAD.PROGRESS_ERROR' | translate }}
-					</span>
-					<span class="docs-upload-actions">
-						<button *ngIf="item.state === 'error'" nbButton ghost size="tiny" (click)="retry.emit(item.key)">
-							{{ 'DOCS.UPLOAD.RETRY' | translate }}
-						</button>
-						<button nbButton ghost size="tiny" (click)="dismiss.emit(item.key)">
-							<nb-icon icon="close-outline" size="tiny"></nb-icon>
-						</button>
-					</span>
-				</div>
-			</nb-card-body>
-		</nb-card>
+		@if (items?.length) {
+			<nb-card class="docs-upload-progress" [attr.aria-label]="'DOCS.A11Y.UPLOAD_PROGRESS' | translate">
+				<nb-card-header class="docs-upload-header">
+					<span>{{ 'DOCS.UPLOAD.BUTTON' | translate }}</span>
+					<button nbButton ghost size="tiny" (click)="clearFinished.emit()">
+						{{ 'DOCS.UPLOAD.CLEAR_FINISHED' | translate }}
+					</button>
+				</nb-card-header>
+				<nb-card-body>
+					@for (item of items; track trackByKey($index, item)) {
+						<div class="docs-upload-row">
+							<div class="docs-upload-meta">
+								<span class="docs-upload-name" [nbTooltip]="item.file.name">{{ item.file.name }}</span>
+								<span class="docs-upload-size">{{ humanize(item.file.size) }}</span>
+								<!-- Dedup notice (R-UPL-04) — advisory only, the upload still went through -->
+								@if (item.duplicateOfId) {
+									<span class="docs-upload-duplicate">
+										<nb-icon icon="copy-outline" size="tiny"></nb-icon>
+										{{
+											item.duplicateOfName
+												? ('DOCS.UPLOAD.DUPLICATE_NOTICE'
+													| translate: { name: item.duplicateOfName })
+												: ('DOCS.UPLOAD.DUPLICATE_NOTICE_UNKNOWN' | translate)
+										}}
+									</span>
+								}
+							</div>
+							@if (item.state === 'uploading') {
+								<nb-progress-bar [value]="item.progress" status="primary" size="tiny"></nb-progress-bar>
+							}
+							@if (item.state === 'done') {
+								<span class="docs-upload-state done">
+									<nb-icon icon="checkmark-circle-2-outline" size="tiny"></nb-icon>
+									{{ 'DOCS.UPLOAD.PROGRESS_DONE' | translate }}
+								</span>
+							}
+							@if (item.state === 'error') {
+								<span class="docs-upload-state error" [nbTooltip]="item.error || ''">
+									<nb-icon icon="alert-triangle-outline" size="tiny"></nb-icon>
+									{{ 'DOCS.UPLOAD.PROGRESS_ERROR' | translate }}
+								</span>
+							}
+							<span class="docs-upload-actions">
+								@if (item.state === 'error') {
+									<button nbButton ghost size="tiny" (click)="retry.emit(item.key)">
+										{{ 'DOCS.UPLOAD.RETRY' | translate }}
+									</button>
+								}
+								<button nbButton ghost size="tiny" (click)="dismiss.emit(item.key)">
+									<nb-icon icon="close-outline" size="tiny"></nb-icon>
+								</button>
+							</span>
+						</div>
+					}
+				</nb-card-body>
+			</nb-card>
+		}
 	`,
 	styles: [
 		`
@@ -74,23 +84,33 @@ import { UploadQueueItem } from '../../services/upload-queue.service';
 				justify-content: space-between;
 				align-items: center;
 				gap: 0.5rem;
-				padding: 0.5rem 0.75rem;
-				font-size: var(--docs-label-size, 0.6875rem);
+				min-height: 2.5rem;
+				padding: 0.25rem 0.5rem 0.25rem 0.75rem !important;
+				border-bottom: 1px solid var(--docs-hairline, rgba(126, 126, 143, 0.18)) !important;
+				font-size: var(--docs-meta-size, 0.75rem);
 				font-weight: 600;
-				letter-spacing: 0.02em;
-				text-transform: uppercase;
-				color: var(--docs-text-muted, var(--text-hint-color));
+				line-height: 1rem;
+				color: var(--docs-text, var(--text-basic-color));
 			}
 			.docs-upload-progress nb-card-body {
-				padding: 0.25rem 0.75rem 0.5rem;
+				padding: 0 !important;
 			}
+			/* name + size | state (or progress bar) | actions — the state sits right
+			   beside its dismiss button rather than in a fixed column mid-row. */
 			.docs-upload-row {
 				display: grid;
-				grid-template-columns: minmax(0, 1fr) minmax(6rem, 12rem) auto;
+				grid-template-columns: minmax(0, 1fr) auto auto;
 				align-items: center;
 				gap: 0.75rem;
-				padding: 0.25rem 0;
+				min-height: 2.5rem;
+				padding: 0.25rem 0.5rem 0.25rem 0.75rem;
 				font-size: var(--docs-body-size, 0.8125rem);
+			}
+			.docs-upload-row + .docs-upload-row {
+				border-top: 1px solid var(--docs-hairline, rgba(126, 126, 143, 0.18));
+			}
+			.docs-upload-row nb-progress-bar {
+				width: 10rem;
 			}
 			.docs-upload-meta {
 				display: flex;
@@ -124,9 +144,13 @@ import { UploadQueueItem } from '../../services/upload-queue.service';
 			.docs-upload-state {
 				display: inline-flex;
 				align-items: center;
+				justify-self: end;
 				gap: 0.25rem;
 				font-size: var(--docs-meta-size, 0.75rem);
 				white-space: nowrap;
+			}
+			.docs-upload-state nb-icon {
+				font-size: 0.875rem;
 			}
 			.docs-upload-state.done {
 				color: var(--color-success-default);
@@ -169,6 +193,10 @@ import { UploadQueueItem } from '../../services/upload-queue.service';
 				.docs-upload-row .docs-upload-state {
 					grid-column: 1 / -1;
 					grid-row: 2;
+					justify-self: start;
+				}
+				.docs-upload-row nb-progress-bar {
+					width: 100%;
 				}
 			}
 		`

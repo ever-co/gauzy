@@ -18,6 +18,7 @@ import {
 	AbstractValidationPipe,
 	BaseQueryDTO,
 	CrudController,
+	FeatureFlagGuard,
 	Idempotent,
 	Permissions,
 	PermissionGuard,
@@ -26,8 +27,10 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { ShippingProfile } from './shipping-profile.entity';
 import { ShippingProfileService } from './shipping-profile.service';
+import { FEATURE_FULFILLMENT } from '../fulfillment.features';
 import { FULFILLMENT_PERMISSIONS } from '../fulfillment.permissions';
 import { CreateShippingProfileDTO, UpdateShippingProfileDTO } from './dto';
 
@@ -44,7 +47,8 @@ import { CreateShippingProfileDTO, UpdateShippingProfileDTO } from './dto';
  * — setting the same profile as the default twice leaves one default — and a key would add nothing.
  */
 @ApiTags('ShippingProfile')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_FULFILLMENT)
 @Permissions(FULFILLMENT_PERMISSIONS.SHIPPING_OPTIONS_VIEW)
 @Controller('/shipping-profiles')
 export class ShippingProfileController extends CrudController<ShippingProfile> {

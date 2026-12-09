@@ -438,6 +438,32 @@ describe('JobExecutionService — a skipped tick is a row, not silence', () => {
 		expect(skipped.metadata).toMatchObject({ skipped: true });
 	});
 
+	it('records a tick of a paused job as paused, the same row with its own status', async () => {
+		const { service } = world();
+
+		const skipped = await service.recordSkippedOverlap({
+			jobId: JOB,
+			reason: 'paused',
+			status: JobExecutionStatus.SKIPPED_PAUSED
+		});
+
+		expect(skipped.status).toBe(JobExecutionStatus.SKIPPED_PAUSED);
+		expect(skipped.nodeId ?? null).toBeNull();
+		expect(skipped.durationMs).toBe(0);
+		expect(skipped.lastError).toBe('paused');
+	});
+
+	it('records an overlap for any other stated status, so the skip write never records a run', async () => {
+		const { service } = world();
+
+		const skipped = await service.recordSkippedOverlap({
+			jobId: JOB,
+			status: JobExecutionStatus.SUCCEEDED as never
+		});
+
+		expect(skipped.status).toBe(JobExecutionStatus.SKIPPED_OVERLAP);
+	});
+
 	it('leaves the job’s live run untouched, because a skip is not a run', async () => {
 		const { service, run } = world([runRow('run-1')]);
 
@@ -533,6 +559,17 @@ describe('JobExecutionService — retention (schema chapter §25)', () => {
 
 		expect(await service.purgeExpiredRuns(30)).toBe(2);
 		expect(table.map((row) => row.id).sort()).toEqual(['run-old-live', 'run-recent']);
+	});
+
+	it('purges the skipped ticks of a paused job past the window, as it purges an overlap', async () => {
+		const old = new Date(Date.now() - 90 * 24 * 60 * 60 * 1_000);
+		const { service, table } = world([
+			runRow('run-old-overlap', { status: JobExecutionStatus.SKIPPED_OVERLAP, startedAt: old }),
+			runRow('run-old-paused', { status: JobExecutionStatus.SKIPPED_PAUSED, startedAt: old })
+		]);
+
+		expect(await service.purgeExpiredRuns(30)).toBe(2);
+		expect(table).toEqual([]);
 	});
 
 	it('never purges a live row by age, because the row is the evidence that a run was interrupted', async () => {

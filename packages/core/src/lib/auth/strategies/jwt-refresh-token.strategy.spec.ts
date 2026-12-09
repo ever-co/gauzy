@@ -24,7 +24,8 @@ describe('JwtRefreshTokenStrategy.validate', () => {
 	function build(user: any = { ...activeUser }) {
 		const userService = { findOneByIdString: jest.fn(async () => user) };
 		const refreshTokenService = {
-			verify: jest.fn(async () => ({ isValid: true, token: { userId: 'user-1' }, reason: null }))
+			verify: jest.fn(async () => ({ isValid: true, token: { userId: 'user-1' }, reason: null })),
+			isSessionSignedOut: jest.fn(async () => false)
 		};
 		const strategy = new JwtRefreshTokenStrategy(userService as any, refreshTokenService as any);
 		return { strategy, userService, refreshTokenService };
@@ -72,6 +73,82 @@ describe('JwtRefreshTokenStrategy.validate', () => {
 		const { err, user } = await run(strategy, { id: 'someone-else' });
 		expect(err).toBeInstanceOf(UnauthorizedException);
 		expect(user).toBeNull();
+	});
+
+	/**
+	 * A refresh keeps the organization its refresh token was minted for (ever-co/ever-gauzy#11827). The strategy reads
+	 * it from the token the token service has just verified, never from the request body, which the client writes.
+	 */
+	describe('the organization of the refresh token', () => {
+		const request = { body: { refresh_token: 'refresh-token', organizationId: 'organization-in-the-body' } } as any;
+
+		it('is recorded on the user from the verified token, not from the request body', async () => {
+			const { strategy, refreshTokenService } = build();
+			refreshTokenService.verify.mockResolvedValue({
+				isValid: true,
+				token: { userId: 'user-1', organizationId: 'organization-of-the-token' },
+				reason: null
+			} as any);
+
+			const user = await strategy.validate(request, { id: 'user-1' });
+
+			expect(user.refreshTokenOrganizationId).toBe('organization-of-the-token');
+		});
+
+		it.each([
+			['names none', { userId: 'user-1', organizationId: null }],
+			['was minted before organizations were in its payload', { userId: 'user-1' }]
+		])('is null when the refresh token %s', async (_label, token) => {
+			const { strategy, refreshTokenService } = build();
+			refreshTokenService.verify.mockResolvedValue({ isValid: true, token, reason: null } as any);
+
+			const user = await strategy.validate(request, { id: 'user-1' });
+
+			expect(user.refreshTokenOrganizationId).toBeNull();
+		});
+	});
+
+	/**
+	 * A session its user signed out never refreshes again (ever-co/ever-gauzy#11921), with a refresh token minted in it
+	 * after the sign-out too: the strategy reads the sign-out marker of the session the verified token names.
+	 */
+	describe('a signed-out session', () => {
+		const request = { body: { refresh_token: 'refresh-token' } } as any;
+		const inLaptopSession = { userId: 'user-1', sessionId: 'laptop', sessionStartedAt: '2026-11-14T08:00:00.000Z' };
+
+		it('refuses a refresh token of a session its user signed out', async () => {
+			const { strategy, refreshTokenService, userService } = build();
+			refreshTokenService.verify.mockResolvedValue({
+				isValid: true,
+				token: inLaptopSession,
+				reason: null
+			} as any);
+			refreshTokenService.isSessionSignedOut.mockResolvedValue(true);
+
+			await expect(strategy.validate(request, { id: 'user-1' })).rejects.toBeInstanceOf(UnauthorizedException);
+
+			expect(refreshTokenService.isSessionSignedOut).toHaveBeenCalledWith('user-1', 'laptop');
+			expect(userService.findOneByIdString).not.toHaveBeenCalled();
+		});
+
+		it('accepts a refresh token of a session still signed in', async () => {
+			const { strategy, refreshTokenService } = build();
+			refreshTokenService.verify.mockResolvedValue({
+				isValid: true,
+				token: inLaptopSession,
+				reason: null
+			} as any);
+
+			await expect(strategy.validate(request, { id: 'user-1' })).resolves.toMatchObject({ id: 'user-1' });
+		});
+
+		it('reads no marker for a refresh token minted before sessions were named', async () => {
+			const { strategy, refreshTokenService } = build();
+
+			await strategy.validate(request, { id: 'user-1' });
+
+			expect(refreshTokenService.isSessionSignedOut).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('passport contract', () => {

@@ -1,9 +1,84 @@
-// The page's own controls in the header: favorite star, the period's dates and the period switcher.
+// The tabs start right under the page's header.
+:host {
+  --record-page-body-padding-top: 0;
+}
+
+// The header, in the order it reads: back and the projects either side, the heading, then the page's own controls.
+// The projected parts are laid out as the header's own (`contents`), for the steps to sit beside the back button.
+// Where the page is narrow (the chat open beside it), the controls go under the heading.
+:host ::ng-deep .record-page-header {
+  flex-wrap: wrap;
+
+  // Under the header, to outweigh the shared page's own rules.
+  .record-page-actions {
+    display: contents;
+  }
+
+  .record-page-heading {
+    order: 1;
+    flex: 1 1 8rem;
+  }
+}
+
+.project-page-step {
+  display: inline-flex;
+}
+
+// The page's own controls: the period's dates and the period switcher, then the favorite star and the actions.
 .project-page-actions {
+  order: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
   gap: 0.5rem 0.75rem;
+}
+
+// The whole screen: over the header and the menus (1042 at most), under the task drawer (1043) and the popups, which
+// still open over the page.
+.is-full-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1042;
+  overflow: auto;
+  background-color: var(--gauzy-card-1, var(--card-background-color));
+
+  // No card on the screen: no edge around it, nor under it where it is shorter.
+  ::ng-deep nb-card.record-page {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none !important;
+  }
+}
+
+.is-turning {
+  animation: project-page-turn 0.8s linear infinite;
+}
+
+@keyframes project-page-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-turning {
+    animation: none;
+  }
+}
+
+// Quiet icons, as on a time frame's page.
+.project-page-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+// Set apart from the icon buttons after them.
+.project-page-add-task,
+.project-page-add-module {
+  margin-right: 0.25rem;
 }
 
 .project-page-range,
@@ -104,6 +179,22 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+// The task's header takes the row; Edit sits at its end, level with the breadcrumb.
+.project-task-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+
+  ga-task-view-header {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+.project-task-edit {
+  flex: none;
 }
 
 // Label | bar | time worked over share — one line, as the "Most worked tasks" rows.

@@ -46,6 +46,7 @@ export enum TimeLogSourceEnum {
 	HUBSTAFF = 'HUBSTAFF',
 	UPWORK = 'UPWORK',
 	TEAMS = 'TEAMS',
+	/** Time logs written by the old time tracker that is now Ever Teams; a stored API value, kept as is. */
 	CLOC = 'CLOC'
 }
 

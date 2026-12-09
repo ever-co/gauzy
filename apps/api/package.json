@@ -6,10 +6,10 @@
 	"homepage": "https://gauzy.co",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy.git"
+		"url": "https://github.com/ever-co/gauzy.git"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"private": true,
 	"author": {
@@ -48,6 +48,7 @@
 		"@gauzy/plugin-pricing": "^0.1.0",
 		"@gauzy/plugin-tax": "^0.1.0",
 		"@gauzy/plugin-inventory": "^0.1.0",
+		"@gauzy/plugin-inventory-valuation": "^0.1.0",
 		"@gauzy/plugin-warehouse": "^0.1.0",
 		"@gauzy/plugin-cart": "^0.1.0",
 		"@gauzy/plugin-order": "^0.1.0",
@@ -60,18 +61,31 @@
 		"@gauzy/plugin-entitlement": "^0.1.0",
 		"@gauzy/plugin-marketplace": "^0.1.0",
 		"@gauzy/plugin-search": "^0.1.0",
+		"@gauzy/plugin-business-documents": "^0.1.0",
+		"@gauzy/plugin-organization-structure": "^0.1.0",
+		"@gauzy/plugin-admin-console": "^0.1.0",
 		"@gauzy/plugin-changelog": "^0.1.0",
 		"@gauzy/plugin-docs": "^0.1.0",
 		"@gauzy/plugin-integration-activepieces": "^0.1.0",
 		"@gauzy/plugin-integration-ai": "^0.1.0",
 		"@gauzy/plugin-auth-keycloak": "^0.1.0",
+		"@gauzy/plugin-auth-oidc": "^0.1.0",
 		"@gauzy/plugin-auth-zitadel": "^0.1.0",
 		"@gauzy/plugin-ever-instance": "^0.1.0",
 		"@gauzy/plugin-ever-stats": "^0.1.0",
 		"@gauzy/plugin-ever-connect": "^0.1.0",
 		"@gauzy/plugin-integration-ever-async": "^0.1.0",
 		"@gauzy/plugin-integration-ever-works": "^0.1.0",
+		"@gauzy/plugin-integration-linear": "^0.1.0",
+		"@gauzy/plugin-integration-asana": "^0.1.0",
+		"@gauzy/plugin-integration-trello": "^0.1.0",
 		"@gauzy/plugin-inbox": "^0.1.0",
+		"@gauzy/plugin-realtime": "^0.1.0",
+		"@gauzy/plugin-task-automations": "^0.1.0",
+		"@gauzy/plugin-report-builder": "^0.1.0",
+		"@gauzy/plugin-chat": "^0.1.0",
+		"@gauzy/plugin-integration-hub": "^0.1.0",
+		"@gauzy/plugin-advanced-access": "^0.1.0",
 		"@gauzy/plugin-email-provider-resend": "^0.1.0",
 		"@gauzy/plugin-email-provider-postmark": "^0.1.0",
 		"@gauzy/plugin-email-provider-mailgun": "^0.1.0",

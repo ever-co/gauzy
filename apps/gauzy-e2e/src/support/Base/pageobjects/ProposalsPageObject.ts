@@ -13,7 +13,9 @@ export const ProposalsPage = {
 	proposalContentInputCss: '[formControlName="proposalContent"]',
 	addTagsDropdownCss: '#addTags',
 	tagsDropdownOption: 'div.ng-option',
-	saveProposalButtonCss: 'nb-card-footer > button[status="success"]',
+	// The register page keeps its footer Save; the redesigned edit page (#12199) has no footer and saves from
+	// its header (`.pe-actions`), so the selector names both. Only one of them exists on either page.
+	saveProposalButtonCss: 'nb-card-footer > button[status="success"], ngx-proposal-edit .pe-actions button.pe-action',
 	selectTableRowCss: 'table > tbody > tr.angular2-smart-row',
 	// "Job Title" column filter (custom InputFilterComponent -> setFilter({ field: 'jobPostContent' }),
 	// a server-side LIKE on the job post content). The default seed (job-proposal plugin,
@@ -32,14 +34,16 @@ export const ProposalsPage = {
 	// change — unlike a `:has-text("View")` qualifier, which this suite's language-switching scenarios
 	// would invalidate.
 	detailsButtonCss: '.gauzy-button-container button.action.secondary',
-	// On the proposal DETAILS page the Edit button lives in nb-card-header (NOT .gauzy-button-container),
-	// so the old .gauzy-button-container-scoped selector never matched there.
-	editProposalButtonCss: 'button.action.primary:has-text("Edit")',
+	// On the proposal DETAILS page the Edit button is in the record page header actions (`.pd-actions`, #12199),
+	// identified by its icon so a language switch cannot break it.
+	editProposalButtonCss: 'ngx-proposal-details .pd-actions button.pd-action:has(nb-icon[icon="edit-outline"])',
 	markAsStatusButtonCss: '.gauzy-button-container button.action.warning',
 	deleteProposalButtonCss: '.gauzy-button-container button.action:has(nb-icon[icon="trash-2-outline"])',
 	confirmDeleteButtonCss: 'nb-card-footer > button[status="danger"]',
 	confirmStatusButtonCss: 'nb-card-footer > button[status="success"]',
-	cardBodyCss: 'nb-card-footer.text-left',
+	// A neutral spot to click so the tags dropdown closes: the register page's footer, or the edit page's
+	// title (the redesigned edit page has no footer).
+	cardBodyCss: 'nb-card-footer.text-left, ngx-proposal-edit h4.pe-title',
 	backButtonCss: 'div.main > button[status="primary"]',
 	toastrMessageCss: 'nb-toast.ng-trigger',
 	verifyProposalCss: 'angular2-smart-table',

@@ -47,6 +47,7 @@ import { generateAlphaNumericCode, isEmpty, isNotEmpty } from '@gauzy/utils';
 import { BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
 import { RequestContext } from './../core/context';
 import { assertFirstPartyRequest } from '../auth/oauth-app-first-party';
+import { holdsProvenAddress } from '../auth/proven-address';
 import { runOutsideOrganizationBoundary } from './../core/crud/organization-boundary';
 import { signPurposeToken, TokenPurposeEnum, verifyPurposeToken } from '../auth/purpose-token';
 import {
@@ -83,11 +84,18 @@ import { MikroOrmEmployeeRepository } from '../employee/repository/mikro-orm-emp
 import { TypeOrmOrganizationTeamEmployeeRepository } from '../organization-team-employee/repository/type-orm-organization-team-employee.repository';
 import { MikroOrmOrganizationTeamEmployeeRepository } from '../organization-team-employee/repository/mikro-orm-organization-team-employee.repository';
 import { teamManagerMembershipWhere } from '../organization-team-employee/team-manager-membership';
+import {
+	CallerTeamMembership,
+	TeamManagerColumns,
+	teamManagerColumnsOfInvite,
+	teamsOutOfManagerReach
+} from './invite-team-manager';
 import { TypeOrmInviteRepository } from './repository/type-orm-invite.repository';
 import { MikroOrmInviteRepository } from './repository/mikro-orm-invite.repository';
 import { Invite } from './invite.entity';
 import { mayIssueInviteRole, withholdTokensNotIssuable } from './invite-role-issuer';
 import { InviteAcceptCommand } from './commands';
+import { UnconfirmedAddressException } from './unconfirmed-address';
 import { inviteClaimWhere, inviteRejectWhere, inviteReleaseWhere } from '../shared/single-use/claim-criteria';
 
 /**
@@ -162,6 +170,9 @@ const INVITE_INTO_UNMANAGED_TEAM = 'You can only invite people into the teams yo
 /** The refusal of a resend or a delete of an invitation that names a team the caller does not manage. */
 const HANDLE_INVITATION_OF_UNMANAGED_TEAM = 'You can only handle the invitations of the teams you manage.';
 
+/** The refusal of an invitation that makes its invitees managers of a team the caller may not make managers of. */
+const INVITE_MANAGER_OF_UNMANAGED_TEAM = 'You can only invite managers into the teams whose members you manage.';
+
 /** The pivot of `Invite.teams` as TypeORM maps it: its table, the name it is read under, and its two columns, quoted. */
 interface IInviteTeamsPivot {
 	table: string;
@@ -229,6 +240,16 @@ function carriesAcceptCredential(invite: IInvite): boolean {
 	const hasToken = isNotEmpty(invite.token);
 	const hasCode = isNotEmpty(invite.code);
 	return hasToken || hasCode;
+}
+
+/**
+ * Whether a listed invitation makes its invitee a team manager and still carries a credential that accepts it.
+ *
+ * @param invite - A listed invitation.
+ */
+function isManagerInviteWithCredential(invite: IInvite): boolean {
+	const makesTeamManager = invite.isTeamManager === true;
+	return makesTeamManager && carriesAcceptCredential(invite);
 }
 
 /**
@@ -325,8 +346,14 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 	 * Creates all invites. If an email Id already exists, this function will first delete
 	 * the existing invite and then create a new row with the email address.
 	 * @param emailInvites Emails Ids to send invite
+	 * @param placeholderEmployeeId The member without an account a claim hands over (ever-co/ever-gauzy#11913),
+	 * written with the invitations before their emails go. Never read from the request body.
 	 */
-	async createBulk(input: ICreateEmailInvitesInput, languageCode: LanguagesEnum): Promise<ICreateEmailInvitesOutput> {
+	async createBulk(
+		input: ICreateEmailInvitesInput,
+		languageCode: LanguagesEnum,
+		placeholderEmployeeId?: ID
+	): Promise<ICreateEmailInvitesOutput> {
 		// Issuing invitations stays with the user's own session: POST /invite/emails and `sendInvites` also admit
 		// ORG_TEAM_ADD, which a third-party app's write scope reaches, and an invitation to an address the app controls
 		// is an account it holds (owner decision Q12).
@@ -406,6 +433,12 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 
 		// Accepting adds the invitee to every team of the invitation, which only the managers of those teams decide.
 		await this.assertManagesEveryTeam(organizationTeams, INVITE_INTO_UNMANAGED_TEAM);
+
+		// An invitation of no team has no team to manage: it is sent as a plain one.
+		const isTeamManager = input.isTeamManager === true && isNotEmpty(organizationTeams);
+		if (isTeamManager) {
+			await this.assertMayInviteTeamManagers(organizationTeams);
+		}
 
 		// Invited Organization
 		const organization: IOrganization = await this.organizationService.findOneByIdString(organizationId);
@@ -494,10 +527,12 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 					actionDate: startedWorkOn ?? appliedDate,
 					code,
 					fullName,
+					isTeamManager,
 					projects,
 					teams: teamsToInvite,
 					departments,
-					organizationContacts
+					organizationContacts,
+					...(placeholderEmployeeId ? { placeholderEmployeeId } : {})
 				})
 			);
 		}
@@ -689,6 +724,16 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 				throw new ForbiddenException(HANDLE_INVITATION_OF_UNMANAGED_TEAM);
 			}
 			await this.assertManagesEveryTeam(teamsOfInvitation, HANDLE_INVITATION_OF_UNMANAGED_TEAM);
+		}
+
+		// A resend mints a new token for an invitation that makes its invitee a manager, so it takes a caller who may send it.
+		// Its deleted teams count too: a team restored before the invitee accepts takes the grant.
+		if (invite.isTeamManager) {
+			const teamsOfInvitation = await this.findTeamsOfInvitation(inviteId);
+			if (!teamsOfInvitation) {
+				throw new ForbiddenException(INVITE_MANAGER_OF_UNMANAGED_TEAM);
+			}
+			await this.assertMayInviteTeamManagers(teamsOfInvitation);
 		}
 
 		// Invited organization
@@ -1004,8 +1049,12 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 				? { email: Raw((alias) => `${alias} ${LIKE_OPERATOR} :email`, { email: `%${email}%` }) }
 				: {};
 
-			// Build role filter with array support (converts single value to array)
-			const roleFilter = isNotEmpty(role) ? { role: { name: In(Array.isArray(role) ? role : [role]) } } : {};
+			// Build role filter with array support (converts single value to array). The role names also come as
+			// where[role][name], which the Ever Teams apps have sent since before the filter took arrays
+			const roleNames = role?.name ?? role;
+			const roleFilter = isNotEmpty(roleNames)
+				? { role: { name: In(Array.isArray(roleNames) ? roleNames : [roleNames]) } }
+				: {};
 
 			// Build projects filter with defensive array handling
 			const projectIds = projects?.id ?? projects;
@@ -1116,10 +1165,36 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 				findRoles: (ids: ID[]) => this.roleService.find({ where: { id: In(ids) } })
 			});
 			await this.withholdCredentialsOfUnmanagedTeams(invites.items);
+			await this.withholdCredentialsOfManagerInvitesOutOfReach(invites.items);
 			return invites;
 		} catch (error) {
 			throw new BadRequestException(error);
 		}
+	}
+
+	/**
+	 * The accepted invitations of the given users that the invitation list (`GET /invite`, {@link findAllInvites})
+	 * shows the caller, oldest first: none without the list's permission, ORG_INVITE_VIEW, and, for a caller confined to
+	 * the teams they manage, those of their teams and of no team only. Scoped to the tenant and the caller's organization
+	 * as every read of this service. Read for the users page, which shows who invited a user; the rows never leave the
+	 * server as they are.
+	 *
+	 * Whole rows are read: on MikroORM `userId` and `invitedByUserId` mirror their relations (`persist: false`), which a
+	 * load fills only when it selects the row, never when it names them in its fields.
+	 *
+	 * @param userIds - The users, at least one.
+	 * @returns Their accepted invitations in the caller's reach.
+	 */
+	public async findAcceptedInvitationsInReach(userIds: ID[]): Promise<IInvite[]> {
+		if (isEmpty(userIds)) {
+			return [];
+		}
+		if (!RequestContext.hasPermission(PermissionsEnum.ORG_INVITE_VIEW)) {
+			return [];
+		}
+		const accepted: FindOptionsWhere<Invite> = { userId: In(userIds), status: InviteStatusEnum.ACCEPTED };
+		const where = await this.keepTeamsInReach([accepted]);
+		return await this.find({ where, order: { createdAt: 'ASC' } });
 	}
 
 	/**
@@ -1248,6 +1323,95 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 		if (isNotEmpty(teamsOutOfReach)) {
 			throw new ForbiddenException(refusal);
 		}
+	}
+
+	/**
+	 * Refuses an invitation that makes its invitees managers of a team the caller may not make managers of with their
+	 * members' work: accepting it gives what making a member a manager gives a caller who acts for the team's members.
+	 *
+	 * @param teams - The teams of the invitation.
+	 * @throws {ForbiddenException} When one of them is out of the caller's reach.
+	 */
+	private async assertMayInviteTeamManagers(teams: IOrganizationTeam[]): Promise<void> {
+		const teamsOutOfReach = await this.findTeamsOutOfManagerReach(teams);
+		if (isNotEmpty(teamsOutOfReach)) {
+			throw new ForbiddenException(INVITE_MANAGER_OF_UNMANAGED_TEAM);
+		}
+	}
+
+	/**
+	 * The teams among `teams` the caller may not make managers of with their members' work (`teamsOutOfManagerReach`).
+	 * Their own memberships of those teams are read only for a caller who does not act for every employee.
+	 *
+	 * @param teams - The teams to look at.
+	 */
+	private async findTeamsOutOfManagerReach<T extends Pick<IOrganizationTeam, 'id'>>(teams: T[]): Promise<T[]> {
+		const actsForEveryEmployee = RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE);
+		const employeeId = RequestContext.currentEmployeeId();
+		const teamIds = teams.map((team) => team.id);
+		let callerMemberships: CallerTeamMembership[] = [];
+		const readsMemberships = !actsForEveryEmployee && !!employeeId && isNotEmpty(teamIds);
+		if (readsMemberships) {
+			callerMemberships = await this.typeOrmOrganizationTeamEmployeeRepository.find({
+				where: { employeeId, tenantId: RequestContext.currentTenantId(), organizationTeamId: In(teamIds) }
+			});
+		}
+		return teamsOutOfManagerReach(teams, callerMemberships, employeeId, actsForEveryEmployee);
+	}
+
+	/**
+	 * Removes the accept-invite token and code from every listed invitation that makes its invitee a manager of a team
+	 * the caller may not make managers of. Whoever holds either one accepts the invitation with that grant, so the
+	 * register applies the check sending and resending apply; the invitation itself stays listed. The teams are read
+	 * apart from the register, soft-deleted ones included.
+	 *
+	 * @param invites - The invitations the register lists.
+	 */
+	private async withholdCredentialsOfManagerInvitesOutOfReach(invites: IInvite[]): Promise<void> {
+		const managerInvites = invites.filter(isManagerInviteWithCredential);
+		if (isEmpty(managerInvites)) {
+			return;
+		}
+
+		const inviteIds = managerInvites.map((invite) => invite.id);
+		const teamIdsByInvite = await this.findTeamIdsOfInvitations(inviteIds);
+		const namedTeamIds = [...new Set([...teamIdsByInvite.values()].flat())];
+		const namedTeams = namedTeamIds.map((id) => ({ id }));
+		const teamsOutOfReach = await this.findTeamsOutOfManagerReach(namedTeams);
+		const outOfReachIds = new Set(teamsOutOfReach.map((team) => team.id));
+		for (const invite of managerInvites) {
+			const teamIds = teamIdsByInvite.get(invite.id) ?? [];
+			const namesTeamOutOfReach = teamIds.some((teamId) => outOfReachIds.has(teamId));
+			if (namesTeamOutOfReach) {
+				delete invite.token;
+				delete invite.code;
+			}
+		}
+	}
+
+	/**
+	 * The MANAGER role of a tenant, which a manager membership carries, or null when the tenant has none. Read by the
+	 * tenant given, never the request's: the person accepting an invitation may be signed in to another tenant, or not
+	 * at all.
+	 *
+	 * @param tenantId - The invitation's tenant.
+	 */
+	async findTeamManagerRole(tenantId: ID): Promise<IRole | null> {
+		return await this.roleService.typeOrmRoleRepository.findOne({
+			where: { tenantId, name: RolesEnum.MANAGER }
+		});
+	}
+
+	/**
+	 * The columns the team memberships an accepted invitation creates take: the manager ones for an invitation that
+	 * makes its invitee a manager of its teams, none for any other.
+	 *
+	 * @param invite - The invitation being accepted.
+	 */
+	async findTeamManagerColumnsOf(
+		invite: Pick<IInvite, 'isTeamManager' | 'tenantId'>
+	): Promise<Partial<TeamManagerColumns>> {
+		return await teamManagerColumnsOfInvite(invite, this);
 	}
 
 	/**
@@ -1462,6 +1626,15 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 
 			const user = RequestContext.currentUser();
 
+			// The invitations are found by the caller's address. Those of another workspace are listed only to a caller
+			// who has proved they hold it (see holdsProvenAddress), as the workspaces that share it are: until then,
+			// the caller's own workspace is the only one, and a caller with none sees no invitation.
+			const ownWorkspaceOnly = !holdsProvenAddress(user);
+			if (ownWorkspaceOnly && !user.tenantId) {
+				return { items: [], total: 0 };
+			}
+			const scope = ownWorkspaceOnly ? { tenantId: user.tenantId } : {};
+
 			// Define common parameters for querying
 			const options: FindManyOptions<Invite> = {
 				select: {
@@ -1478,14 +1651,16 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 						status: InviteStatusEnum.INVITED,
 						expireDate: MoreThanOrEqual(new Date()),
 						isActive: true,
-						isArchived: false
+						isArchived: false,
+						...scope
 					},
 					{
 						email: user.email,
 						status: InviteStatusEnum.INVITED,
 						expireDate: IsNull(),
 						isActive: true,
-						isArchived: false
+						isArchived: false,
+						...scope
 					}
 				],
 				relations: { teams: true }
@@ -1527,6 +1702,13 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 		origin: string,
 		languageCode: LanguagesEnum
 	): Promise<IInvite> {
+		// The invitation is found by the caller's CURRENT address, which they may have typed into their own profile:
+		// only a caller who has proved they hold it answers it (see UnconfirmedAddressException). Checked before
+		// anything is read, so the 403 is not re-wrapped as a 400 below and says nothing about the invitation.
+		if (!holdsProvenAddress(RequestContext.currentUser())) {
+			throw new UnconfirmedAddressException();
+		}
+
 		try {
 			const user = RequestContext.currentUser();
 			const currentTenantId = RequestContext.currentTenantId();
@@ -1563,6 +1745,7 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 							organizationId: true,
 							invitedByUserId: true,
 							tenantId: true,
+							isTeamManager: true,
 							teams: {
 								id: true,
 								name: true
@@ -1674,6 +1857,7 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 						}
 						if (employee) {
 							const [team] = teams;
+							const managerColumns = await this.findTeamManagerColumnsOf(invitation);
 							/**
 							 * Add employee to invited team
 							 */
@@ -1684,6 +1868,7 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 										employeeId: employee.id,
 										organizationTeamId: team.id,
 										roleId: invitedTenantUser.roleId,
+										...managerColumns,
 										tenantId,
 										organizationId
 									} as any);
@@ -1696,6 +1881,7 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 										employeeId: employee.id,
 										organizationTeamId: team.id,
 										roleId: invitedTenantUser.roleId,
+										...managerColumns,
 										tenantId,
 										organizationId
 									});
@@ -1726,6 +1912,7 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 					try {
 						const [team] = teams;
 						const names = fullName?.split(' ');
+						const managerColumns = await this.findTeamManagerColumnsOf(invitation);
 						const newTenantUser = await this.createUser(
 							{
 								user: {
@@ -1740,7 +1927,8 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 								createdByUserId: invitedByUserId
 							},
 							team.id,
-							languageCode
+							languageCode,
+							managerColumns
 						);
 						await this.updateInviteStatus(inviteId, InviteStatusEnum.ACCEPTED, newTenantUser.id);
 					} catch (error) {
@@ -1781,12 +1969,15 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 	 * @param input The input data for user registration and integration configuration.
 	 * @param organizationTeamId The ID of the organization team to associate the user with.
 	 * @param languageCode The language code for localization.
+	 * @param managerColumns The columns that make the team membership a manager one, for an invitation that makes its
+	 *   invitee a manager of the team. None by default: the member holds the account's role on the team, as before.
 	 * @returns A promise that resolves to the created user.
 	 */
 	async createUser(
 		input: IUserRegistrationInput & Partial<IAppIntegrationConfig>,
 		organizationTeamId: ID,
-		languageCode: LanguagesEnum
+		languageCode: LanguagesEnum,
+		managerColumns: Partial<TeamManagerColumns> = {}
 	): Promise<IUser> {
 		// Creating an account (an accepted invitation or team join request) stays with the user's own session: a
 		// third-party app must not provision accounts (owner decision Q12).
@@ -1925,7 +2116,8 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 						organizationTeamId,
 						tenantId: user.tenantId,
 						organizationId: input.organizationId,
-						roleId: user.roleId
+						roleId: user.roleId,
+						...managerColumns
 					} as any);
 					await em.persistAndFlush(teamEmployee);
 					break;
@@ -1937,7 +2129,8 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 						organizationTeamId,
 						tenantId: user.tenantId,
 						organizationId: input.organizationId,
-						roleId: user.roleId
+						roleId: user.roleId,
+						...managerColumns
 					});
 					break;
 			}

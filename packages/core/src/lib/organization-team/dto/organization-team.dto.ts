@@ -12,7 +12,15 @@ export class OrganizationTeamDTO
 			TenantOrganizationBaseDTO,
 			IntersectionType(PartialType(RelationalTagDTO), MemberEntityBasedDTO)
 		),
-		PickType(OrganizationTeam, ['logo', 'prefix', 'imageId', 'shareProfileView', 'requirePlanToTrack'])
+		PickType(OrganizationTeam, [
+			'logo',
+			'prefix',
+			'imageId',
+			'shareProfileView',
+			'requirePlanToTrack',
+			'defaultProjectId',
+			'notificationDefaults'
+		])
 	)
 	implements Omit<IOrganizationTeam, 'name'>
 {

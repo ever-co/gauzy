@@ -20,6 +20,7 @@ import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { distinctUntilChange } from '@gauzy/ui-core/common';
 import { OrganizationSettingService, Store } from '@gauzy/ui-core/core';
 import { AttachReceiptComponent } from './attach-receipt/attach-receipt.component';
+import { PLACEHOLDER_RECEIPT, toActualReceipt } from './expense-receipt.utils';
 import { FormHelpers } from '../../forms/helpers';
 import { ALL_EMPLOYEES_SELECTED } from '../../selectors/employee/default-employee';
 
@@ -52,13 +53,19 @@ export class ExpensesMutationComponent extends TranslationBaseComponent implemen
 	expenseTypesEnum = ExpenseTypesEnum;
 	taxTypes = Object.values(TaxTypesEnum);
 	public statuses: string[] = [];
-	defaultImage = './assets/images/others/invoice-template.png';
+	/**
+	 * @deprecated A sample invoice, not a receipt: new expenses now start without one. Kept for code
+	 * that still reads it; expenses saved with it are read as having no receipt (`toActualReceipt`).
+	 */
+	defaultImage = PLACEHOLDER_RECEIPT;
 	calculatedValue = '0';
 	duplicate: boolean;
 	showNotes: boolean = false;
 	showWarning: boolean = false;
 	showTooltip: boolean = false;
 	showTaxesInput: boolean = false;
+	/** Whether the tax amount is already worked out on every change of the form. */
+	private calculatingTaxes = false;
 
 	public organization: IOrganization;
 	/*
@@ -82,7 +89,8 @@ export class ExpensesMutationComponent extends TranslationBaseComponent implemen
 			taxType: [TaxTypesEnum.PERCENTAGE],
 			taxLabel: [],
 			rateValue: [0],
-			receipt: [self.defaultImage],
+			// No receipt until one is uploaded (it used to start as a sample invoice image).
+			receipt: [null],
 			splitExpense: [false],
 			tags: [],
 			employee: [],
@@ -148,10 +156,8 @@ export class ExpensesMutationComponent extends TranslationBaseComponent implemen
 	 * @param contact
 	 */
 	selectedOrganizationContact(contact: IOrganizationContact) {
-		if (contact) {
-			this.form.get('organizationContactId').setValue(contact.id);
-			this.form.get('organizationContactId').updateValueAndValidity();
-		}
+		this.form.get('organizationContactId').setValue(contact?.id ?? null);
+		this.form.get('organizationContactId').updateValueAndValidity();
 	}
 
 	/**
@@ -189,11 +195,10 @@ export class ExpensesMutationComponent extends TranslationBaseComponent implemen
 		if (this.form.invalid) {
 			return;
 		}
-		this.dialogRef.close(
-			Object.assign(this.form.getRawValue(), {
-				splitExpense: this.showTooltip
-			})
-		);
+		// An edited expense keeps the split it was saved with: its employee selector is hidden but still mounted,
+		// and may report "All employees" as it initializes.
+		const splitExpense = this.expense && !this.duplicate ? !!this.expense.splitExpense : this.showTooltip;
+		this.dialogRef.close(Object.assign(this.form.getRawValue(), { splitExpense }));
 	}
 
 	showNotesInput() {
@@ -203,6 +208,17 @@ export class ExpensesMutationComponent extends TranslationBaseComponent implemen
 	includeTaxes() {
 		this.calculateTaxes();
 		return (this.showTaxesInput = !this.showTaxesInput);
+	}
+
+	/**
+	 * Takes the taxes out again: hides the tax fields and clears them, so the expense is saved
+	 * without a tax — and an edited expense loses the one it had.
+	 */
+	removeTaxes() {
+		this.form.patchValue({ taxLabel: null, taxType: TaxTypesEnum.PERCENTAGE, rateValue: 0 });
+		this.form.markAsDirty();
+		this.calculatedValue = '0';
+		this.showTaxesInput = false;
 	}
 
 	private _initializeForm() {
@@ -224,7 +240,7 @@ export class ExpensesMutationComponent extends TranslationBaseComponent implemen
 				taxType: this.expense.taxType,
 				taxLabel: this.expense.taxLabel,
 				rateValue: this.expense.rateValue,
-				receipt: this.expense.receipt,
+				receipt: toActualReceipt(this.expense.receipt),
 				splitExpense: this.expense.splitExpense,
 				tags: this.expense.tags,
 				status: this.expense.status,
@@ -240,6 +256,11 @@ export class ExpensesMutationComponent extends TranslationBaseComponent implemen
 	}
 
 	private calculateTaxes() {
+		// Including the taxes again after removing them must not add a second subscription.
+		if (this.calculatingTaxes) {
+			return;
+		}
+		this.calculatingTaxes = true;
 		this.form.valueChanges.pipe(untilDestroyed(this)).subscribe((val) => {
 			const amount = val.amount;
 			const rate = val.rateValue;
@@ -263,8 +284,9 @@ export class ExpensesMutationComponent extends TranslationBaseComponent implemen
 		});
 	}
 
+	/** Hides the warning: both the close button and its timeout call this, so it never toggles. */
 	closeWarning() {
-		this.showWarning = !this.showWarning;
+		this.showWarning = false;
 	}
 
 	attachReceipt() {
@@ -277,8 +299,8 @@ export class ExpensesMutationComponent extends TranslationBaseComponent implemen
 				closeOnEsc: false
 			})
 			.onClose.pipe(
-				tap((receipt) => {
-					this.form.get('receipt').setValue(receipt);
+				tap((receipt: string | null | undefined) => {
+					this.form.get('receipt').setValue(toActualReceipt(receipt));
 					this.form.get('receipt').updateValueAndValidity();
 				}),
 				untilDestroyed(this)

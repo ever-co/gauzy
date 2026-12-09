@@ -19,6 +19,11 @@ export class KeyresultTypeSelectComponent {
 	@Input() orgId: string;
 	@Input() KPIs: Array<IKPI>;
 	@Input() numberUnits: string[];
+	/**
+	 * The project the key result is on whatever its type, when the dialog is opened from that project's page: the
+	 * Task type then offers that project's tasks without a project picker, and no type change clears it.
+	 */
+	@Input() lockedProjectId: string | null = null;
 
 	keyResultTypeEnum = KeyResultTypeEnum;
 
@@ -30,7 +35,7 @@ export class KeyresultTypeSelectComponent {
 			this.parentFormGroup.controls['taskId'].setValidators([Validators.required]);
 		} else {
 			this.parentFormGroup.controls['projectId'].clearValidators();
-			this.parentFormGroup.patchValue({ projectId: undefined });
+			this.parentFormGroup.patchValue({ projectId: this.lockedProjectId ?? undefined });
 			this.parentFormGroup.controls['taskId'].clearValidators();
 			this.parentFormGroup.patchValue({ taskId: undefined });
 		}

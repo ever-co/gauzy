@@ -32,6 +32,7 @@
 				[showLabel]="false"
 				(favoriteToggled)="onFavoriteToggled($event)"
 			></ngx-favorite-toggle>
+			<ga-page-extension-slot slotId="contact-view-actions"></ga-page-extension-slot>
 		}
 	</nb-card-header>
 
@@ -237,7 +238,7 @@
 			</aside>
 
 			<section class="contact-main">
-				<nb-tabset>
+				<nb-tabset (changeTab)="onTabChange($event)">
 					<nb-tab [tabTitle]="'CONTACTS_PAGE.ADDRESS' | translate">
 						<div class="pane">
 							<!--
@@ -347,6 +348,31 @@
 							}
 						</div>
 					</nb-tab>
+
+					<!--
+						Notes on the contact (ever-co/ever-gauzy#1114), newest first. Created when the tab is
+						first opened, and kept afterwards. A tab's projected content is created with the page
+						whether the tab is open or not, hence the flag. Readers without ORG_CONTACT_EDIT see the
+						notes without the box.
+					-->
+					@if (canReadNotes) {
+						<nb-tab [tabTitle]="'CONTACTS_PAGE.NOTES' | translate" [tabId]="notesTabId">
+							<div class="pane">
+								@if (selectedContact && notesOpened) {
+									<ga-entity-comments
+										[entity]="documentEntity"
+										[entityId]="selectedContact.id"
+										[entityName]="selectedContact.name"
+										[organizationId]="selectedContact.organizationId"
+										[tenantId]="selectedContact.tenantId"
+										[newestFirst]="true"
+										[canWrite]="canWriteNotes"
+										[labels]="notesLabels"
+									></ga-entity-comments>
+								}
+							</div>
+						</nb-tab>
+					}
 
 					<!--
 						Record-side Documents panel (spec 00 §6.14 R-LNK-02). The panel gates

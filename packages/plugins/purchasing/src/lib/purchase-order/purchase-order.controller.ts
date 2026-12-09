@@ -32,6 +32,7 @@ import { FeatureFlag } from '@gauzy/common';
 import { parseIfMatch } from '../purchasing.http';
 import { PurchasingFeatures } from '../purchasing.features';
 import { PurchasingPermissions } from '../purchasing.permissions';
+import { IPurchaseOrderFlow } from '../purchasing.types';
 import { GoodsReceipt } from '../goods-receipt/goods-receipt.entity';
 import { GoodsReceiptService } from '../goods-receipt/goods-receipt.service';
 import {
@@ -45,6 +46,7 @@ import {
 	SendPurchaseOrderDTO
 } from './dto';
 import { PurchaseOrder } from './purchase-order.entity';
+import { PurchaseOrderFlowService } from './purchase-order-flow.service';
 import { PurchaseOrderService } from './purchase-order.service';
 
 /**
@@ -74,7 +76,8 @@ import { PurchaseOrderService } from './purchase-order.service';
 export class PurchaseOrderController extends CrudController<PurchaseOrder> {
 	constructor(
 		private readonly purchaseOrderService: PurchaseOrderService,
-		private readonly goodsReceiptService: GoodsReceiptService
+		private readonly goodsReceiptService: GoodsReceiptService,
+		private readonly purchaseOrderFlowService: PurchaseOrderFlowService
 	) {
 		super(purchaseOrderService);
 	}
@@ -292,6 +295,23 @@ export class PurchaseOrderController extends CrudController<PurchaseOrder> {
 			note: entity.note,
 			lines: entity.lines
 		} as any);
+	}
+
+	/**
+	 * Reads the document flow of a purchase order: each line with what arrived, what was billed and what it still
+	 * waits for, and the receipts and bills downstream of the lines. Read-only, under the order's view grant; a bill
+	 * is described only to a caller who may read invoices.
+	 *
+	 * @param id The order.
+	 * @returns The order's document flow.
+	 */
+	@ApiOperation({ summary: 'Read the document flow of a purchase order' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'The document flow was read.' })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'The purchase order does not exist.' })
+	@Permissions(PurchasingPermissions.PURCHASE_ORDERS_VIEW)
+	@Get(':id/flow')
+	async flow(@Param('id', UUIDValidationPipe) id: ID): Promise<IPurchaseOrderFlow> {
+		return await this.purchaseOrderFlowService.flow(id);
 	}
 
 	/**

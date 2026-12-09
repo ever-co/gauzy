@@ -4,6 +4,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -11,10 +12,12 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { OrderShippingMethod } from './order-shipping-method.entity';
 import { OrderShippingMethodService } from './order-shipping-method.service';
 import { OrderEditGuard } from '../order/order-edit.guard';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import { CreateOrderShippingMethodDTO, UpdateOrderShippingMethodDTO } from './dto';
 
 /**
@@ -24,7 +27,8 @@ import { CreateOrderShippingMethodDTO, UpdateOrderShippingMethodDTO } from './dt
  * rest of the platform uses. There is no second surface for this resource and no parallel controller.
  */
 @ApiTags('OrderShippingMethod')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 @Controller('/order-shipping-methods')
 export class OrderShippingMethodController extends CrudController<OrderShippingMethod> {

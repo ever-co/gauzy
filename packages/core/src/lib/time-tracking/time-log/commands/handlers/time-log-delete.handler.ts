@@ -1,21 +1,36 @@
+import { Logger, Optional } from '@nestjs/common';
 import { ICommandHandler, CommandBus, CommandHandler } from '@nestjs/cqrs';
-import { In, DeleteResult, UpdateResult } from 'typeorm';
+import { DataSource, DeleteResult, In, Repository, UpdateResult } from 'typeorm';
 import { pluck } from 'underscore';
 import { ID } from '@gauzy/contracts';
 import { TimesheetRecalculateCommand } from './../../../timesheet/commands/timesheet-recalculate.command';
 import { UpdateEmployeeTotalWorkedHoursCommand } from '../update-employee-total-worked-hours.command';
 import { TimeSlotBulkDeleteCommand } from './../../../time-slot/commands';
 import { TimeLogDeleteCommand } from '../time-log-delete.command';
+import { deletedChange } from '../../time-log-history';
+import {
+	historySubject,
+	lockedForChange,
+	recordTimeLogHistory,
+	TimeLogHistoryOptions
+} from '../../time-log-history.writer';
 import { TimeLog } from './../../time-log.entity';
 import { TypeOrmTimeLogRepository } from '../../repository/type-orm-time-log.repository';
 import { MikroOrmTimeLogRepository } from '../..//repository/mikro-orm-time-log.repository';
+import { TIME_LOG_DELETED, TimeLogFactsService } from '../../time-log-facts.service';
 
 @CommandHandler(TimeLogDeleteCommand)
 export class TimeLogDeleteHandler implements ICommandHandler<TimeLogDeleteCommand> {
+	private readonly logger = new Logger(TimeLogDeleteHandler.name);
+
 	constructor(
 		readonly typeOrmTimeLogRepository: TypeOrmTimeLogRepository,
 		readonly mikroOrmTimeLogRepository: MikroOrmTimeLogRepository,
-		private readonly _commandBus: CommandBus
+		private readonly _commandBus: CommandBus,
+		// Records the history of a change a person makes; a handler built without it writes as before.
+		@Optional() private readonly dataSource?: DataSource,
+		// Writes each entry's fact for the webhooks; a handler built without it deletes as before.
+		@Optional() private readonly facts?: TimeLogFactsService
 	) {}
 
 	/**
@@ -33,7 +48,7 @@ export class TimeLogDeleteHandler implements ICommandHandler<TimeLogDeleteComman
 	 * @returns A promise that resolves to a DeleteResult (for hard delete) or UpdateResult (for soft delete).
 	 */
 	public async execute(command: TimeLogDeleteCommand): Promise<DeleteResult | UpdateResult> {
-		const { ids, forceDelete = false } = command;
+		const { ids, forceDelete = false, history } = command;
 
 		// Step 1: Fetch time logs based on the provided IDs
 		const timeLogs = await this.fetchTimeLogs(ids);
@@ -42,7 +57,7 @@ export class TimeLogDeleteHandler implements ICommandHandler<TimeLogDeleteComman
 		await this.deleteTimeSlotsForLogs(timeLogs, forceDelete);
 
 		// Step 3: Perform soft delete or hard delete based on the `forceDelete` flag
-		const updateResult = await this.deleteTimeLogs(timeLogs, forceDelete);
+		const updateResult = await this.deleteTimeLogsWithHistory(timeLogs, forceDelete, history);
 
 		// Step 4: Recalculate timesheet and employee worked hours after deletion
 		await this.recalculateTimesheetAndEmployeeHours(timeLogs);
@@ -82,6 +97,13 @@ export class TimeLogDeleteHandler implements ICommandHandler<TimeLogDeleteComman
 		// Loop through each time log and delete its associated time slots
 		for await (const timeLog of timeLogs) {
 			const { employeeId, organizationId, timeSlots } = timeLog;
+
+			// Read with its slots and holding none: without ids, the bulk delete would read every slot of the employee
+			const holdsNoSlots = Array.isArray(timeSlots) && timeSlots.length === 0;
+			if (holdsNoSlots) {
+				continue;
+			}
+
 			const timeSlotsIds = pluck(timeSlots, 'id');
 
 			// Delete time slots sequentially
@@ -108,19 +130,129 @@ export class TimeLogDeleteHandler implements ICommandHandler<TimeLogDeleteComman
 	 * @param timeLogs - An array of time logs to be deleted or soft deleted.
 	 * @param forceDelete - A boolean flag indicating whether to force delete (hard delete) the time logs.
 	 *                      Defaults to `false`, meaning soft delete is performed by default.
+	 * @param repository - The repository to delete through: a transaction's, when the deletion is recorded.
 	 * @returns A promise that resolves to a DeleteResult (for hard delete) or UpdateResult (for soft delete).
 	 */
-	private async deleteTimeLogs(timeLogs: TimeLog[], forceDelete = false): Promise<DeleteResult | UpdateResult> {
+	private async deleteTimeLogs(
+		timeLogs: TimeLog[],
+		forceDelete = false,
+		repository: Repository<TimeLog> = this.typeOrmTimeLogRepository
+	): Promise<DeleteResult | UpdateResult> {
 		const logIds = timeLogs.map((log) => log.id); // Extract ids using map for simplicity
 		console.log('deleting time logs', logIds, forceDelete);
 
 		if (forceDelete) {
 			// Hard delete (permanent deletion)
-			return await this.typeOrmTimeLogRepository.delete({ id: In(logIds) });
+			return await repository.delete({ id: In(logIds) });
 		}
 
 		// Soft delete (mark records as deleted)
-		return await this.typeOrmTimeLogRepository.softDelete({ id: In(logIds) });
+		return await repository.softDelete({ id: In(logIds) });
+	}
+
+	/**
+	 * Deletes the time logs. Deleted by a person (`history` given), the entries and the history rows that keep what
+	 * each one held are written in one transaction, or neither is. Each entry's fact (for the webhooks) commits with
+	 * the deletion where the outbox can share its transaction, and is written right after it otherwise: after the
+	 * commit of the history's transaction, when there is one, so a deletion rolled back tells of nothing. Without
+	 * either, the deletion runs alone, as before.
+	 *
+	 * In a transaction, the entries are read under their rows' locks: a deletion of the same entries that went through
+	 * meanwhile is waited for, and what it took is neither recorded in the history nor told of a second time. That read
+	 * takes the locks the deletion takes anyway, and is part of it: one that fails (a deadlock, a lock timeout) fails
+	 * the deletion with nothing deleted, as the delete statement itself would. It is not made in a savepoint: on MySQL
+	 * a deadlock rolls back the whole transaction, savepoint included, and a deletion run after it would commit on its
+	 * own while the command fails, with the totals not recalculated.
+	 *
+	 * @param timeLogs - The time logs, as they were before the deletion.
+	 * @param forceDelete - Hard delete instead of soft delete.
+	 * @param history - Given by the route through which a person deletes entries.
+	 */
+	private async deleteTimeLogsWithHistory(
+		timeLogs: TimeLog[],
+		forceDelete: boolean,
+		history: TimeLogHistoryOptions | undefined
+	): Promise<DeleteResult | UpdateResult> {
+		const recordsHistory = Boolean(history) && Boolean(this.dataSource);
+		const appendsFactsWithin = Boolean(this.dataSource) && (this.facts?.appendsWithinWrites() ?? false);
+		const writesInTransaction = recordsHistory || appendsFactsWithin;
+		if (!writesInTransaction) {
+			return this.deleteThenRecordFacts(timeLogs, forceDelete);
+		}
+		const { result, deleted } = await this.dataSource.transaction(async (manager) => {
+			const repository = manager.getRepository(TimeLog);
+			const stored = await this.readStored(repository, timeLogs, true);
+			const result = await this.deleteTimeLogs(timeLogs, forceDelete, repository);
+			if (recordsHistory) {
+				const records = stored.map((timeLog) => ({
+					subject: historySubject(timeLog),
+					change: deletedChange(timeLog),
+					reason: history.reason
+				}));
+				await recordTimeLogHistory(manager, records);
+			}
+			if (appendsFactsWithin) {
+				for (const timeLog of stored) {
+					await this.facts.recordWithin(manager, TIME_LOG_DELETED, timeLog);
+				}
+			}
+			return { result, deleted: stored };
+		});
+		// The outbox could not share the history's transaction (SQLite, MikroORM): the facts follow its commit
+		if (!appendsFactsWithin) {
+			await this.recordFacts(deleted);
+		}
+		return result;
+	}
+
+	/**
+	 * Deletes the time logs alone, and writes each entry's fact right after, where the outbox cannot share the
+	 * deletion's transaction. A handler built without the facts deletes as before, and so does one that cannot read
+	 * the entries for their facts: the read only feeds the facts, which never fail a deletion.
+	 */
+	private async deleteThenRecordFacts(
+		timeLogs: TimeLog[],
+		forceDelete: boolean
+	): Promise<DeleteResult | UpdateResult> {
+		if (!this.facts) {
+			return this.deleteTimeLogs(timeLogs, forceDelete);
+		}
+		let deletedEntries: TimeLog[] = [];
+		try {
+			deletedEntries = await this.readStored(this.typeOrmTimeLogRepository, timeLogs);
+		} catch (error) {
+			this.logger.warn(
+				`The time_log.deleted facts were not written, as the entries could not be read: ${error?.message}`
+			);
+		}
+		const result = await this.deleteTimeLogs(timeLogs, forceDelete);
+		await this.recordFacts(deletedEntries);
+		return result;
+	}
+
+	/** Writes each deleted entry's fact right after its deletion (see `TimeLogFactsService.record`). */
+	private async recordFacts(deleted: TimeLog[]): Promise<void> {
+		if (!this.facts) {
+			return;
+		}
+		for (const timeLog of deleted) {
+			await this.facts.record(TIME_LOG_DELETED, timeLog);
+		}
+	}
+
+	/**
+	 * What each entry holds, read as stored through TypeORM: a log read through MikroORM arrives without its scalar ids
+	 * (tenant, employee, project), which the history and the facts keep.
+	 *
+	 * @param locked - Read under the rows' locks, in the deletion's transaction (where the database locks rows).
+	 */
+	private async readStored(repository: Repository<TimeLog>, timeLogs: TimeLog[], locked = false): Promise<TimeLog[]> {
+		const logIds = timeLogs.map((timeLog) => timeLog.id);
+		if (!locked) {
+			return repository.find({ where: { id: In(logIds) } });
+		}
+		// In one order, so that two deletions of overlapping entries take their locks alike
+		return repository.find({ where: { id: In(logIds) }, order: { id: 'ASC' }, ...lockedForChange() });
 	}
 
 	/**

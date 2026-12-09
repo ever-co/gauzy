@@ -1,0 +1,58 @@
+{
+	"name": "@gauzy/plugin-business-documents",
+	"version": "0.1.0",
+	"description": "Ever Gauzy Platform plugin for business documents: one numbering, lifecycle, links and change history for every document type a feature registers; off for every tenant until FEATURE_BUSINESS_DOCUMENTS is switched on",
+	"author": {
+		"name": "Ever Co. LTD",
+		"url": "https://github.com/ever-co"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/ever-co/gauzy",
+		"directory": "packages/plugins/business-documents"
+	},
+	"bugs": {
+		"url": "https://github.com/ever-co/gauzy/issues"
+	},
+	"homepage": "https://github.com/ever-co/gauzy/tree/develop/packages/plugins/business-documents",
+	"license": "AGPL-3.0",
+	"private": true,
+	"type": "commonjs",
+	"main": "./src/index.js",
+	"types": "./src/index.d.ts",
+	"scripts": {
+		"lib:build": "yarn nx build plugin-business-documents",
+		"lib:build:prod": "yarn nx build plugin-business-documents",
+		"lib:watch": "yarn nx build plugin-business-documents --watch"
+	},
+	"peerDependencies": {
+		"@nestjs/common": "^12.0.0"
+	},
+	"dependencies": {
+		"@gauzy/contracts": "^0.1.0",
+		"@gauzy/core": "^0.1.0",
+		"@gauzy/plugin": "^0.1.0",
+		"@nestjs/swagger": "^12.0.2",
+		"@nestjs/typeorm": "^12.0.2",
+		"class-validator": "^0.15.1",
+		"tslib": "^2.8.1",
+		"typeorm": "^1.1.2"
+	},
+	"devDependencies": {
+		"@types/jest": "30.0.0",
+		"@types/node": "^26.6.5",
+		"typescript": "~6.0.3"
+	},
+	"keywords": [
+		"gauzy",
+		"business documents",
+		"numbering",
+		"document flow",
+		"plugin"
+	],
+	"engines": {
+		"node": ">=26",
+		"yarn": ">=1.22"
+	},
+	"sideEffects": false
+}

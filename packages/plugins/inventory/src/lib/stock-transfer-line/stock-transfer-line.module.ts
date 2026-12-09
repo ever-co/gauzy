@@ -6,7 +6,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { RolePermissionModule } from '@gauzy/core';
+import { FeatureModule, RolePermissionModule } from '@gauzy/core';
 import { StockTransferLine } from './stock-transfer-line.entity';
 import { StockTransferLineController } from './stock-transfer-line.controller';
 import { StockTransferLineService } from './stock-transfer-line.service';
@@ -16,7 +16,7 @@ import { StockTransferLineResolver } from '../graphql/stock-transfer-line.resolv
 
 @Module({
 	controllers: [StockTransferLineController],
-	imports: [TypeOrmModule.forFeature([StockTransferLine]), MikroOrmModule.forFeature([StockTransferLine]), RolePermissionModule],
+	imports: [TypeOrmModule.forFeature([StockTransferLine]), MikroOrmModule.forFeature([StockTransferLine]), RolePermissionModule, FeatureModule],
 	providers: [StockTransferLineService, TypeOrmStockTransferLineRepository, MikroOrmStockTransferLineRepository, StockTransferLineResolver],
 	exports: [StockTransferLineService]
 })

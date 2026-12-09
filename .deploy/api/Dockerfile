@@ -22,7 +22,7 @@
 FROM node:26.12.1-alpine3.24 AS dependencies
 
 LABEL maintainer="ever@ever.co"
-LABEL org.opencontainers.image.source="https://github.com/ever-co/ever-gauzy"
+LABEL org.opencontainers.image.source="https://github.com/ever-co/gauzy"
 
 ENV CI=true
 
@@ -86,6 +86,9 @@ COPY --chown=node:node packages/plugins/integration-hubstaff/package.json ./pack
 COPY --chown=node:node packages/plugins/integration-upwork/package.json ./packages/plugins/integration-upwork/
 COPY --chown=node:node packages/plugins/integration-github/package.json ./packages/plugins/integration-github/
 COPY --chown=node:node packages/plugins/integration-jira/package.json ./packages/plugins/integration-jira/
+COPY --chown=node:node packages/plugins/integration-linear/package.json ./packages/plugins/integration-linear/
+COPY --chown=node:node packages/plugins/integration-asana/package.json ./packages/plugins/integration-asana/
+COPY --chown=node:node packages/plugins/integration-trello/package.json ./packages/plugins/integration-trello/
 COPY --chown=node:node packages/plugins/integration-make-com/package.json ./packages/plugins/integration-make-com/
 COPY --chown=node:node packages/plugins/integration-sim/package.json ./packages/plugins/integration-sim/
 COPY --chown=node:node packages/plugins/integration-plane/package.json ./packages/plugins/integration-plane/
@@ -98,6 +101,7 @@ COPY --chown=node:node packages/plugins/email-provider-mailgun/package.json ./pa
 COPY --chown=node:node packages/plugins/email-provider-sendgrid/package.json ./packages/plugins/email-provider-sendgrid/
 COPY --chown=node:node packages/plugins/email-provider-ses/package.json ./packages/plugins/email-provider-ses/
 COPY --chown=node:node packages/plugins/auth-keycloak/package.json ./packages/plugins/auth-keycloak/
+COPY --chown=node:node packages/plugins/auth-oidc/package.json ./packages/plugins/auth-oidc/
 COPY --chown=node:node packages/plugins/auth-zitadel/package.json ./packages/plugins/auth-zitadel/
 COPY --chown=node:node packages/plugins/ever-instance/package.json ./packages/plugins/ever-instance/
 COPY --chown=node:node packages/plugins/ever-stats/package.json ./packages/plugins/ever-stats/
@@ -110,11 +114,23 @@ COPY --chown=node:node packages/plugins/product-reviews/package.json ./packages/
 COPY --chown=node:node packages/plugins/videos/package.json ./packages/plugins/videos/
 COPY --chown=node:node packages/plugins/camshot/package.json ./packages/plugins/camshot/
 COPY --chown=node:node packages/plugins/knowledge-base/package.json ./packages/plugins/knowledge-base/
+COPY --chown=node:node packages/plugins/integration-asana/package.json ./packages/plugins/integration-asana/
+COPY --chown=node:node packages/plugins/chat/package.json ./packages/plugins/chat/
+COPY --chown=node:node packages/plugins/integration-linear/package.json ./packages/plugins/integration-linear/
+COPY --chown=node:node packages/plugins/integration-asana/package.json ./packages/plugins/integration-asana/
+COPY --chown=node:node packages/plugins/integration-trello/package.json ./packages/plugins/integration-trello/
+COPY --chown=node:node packages/plugins/realtime/package.json ./packages/plugins/realtime/
+COPY --chown=node:node packages/plugins/task-automations/package.json ./packages/plugins/task-automations/
+COPY --chown=node:node packages/plugins/report-builder/package.json ./packages/plugins/report-builder/
+COPY --chown=node:node packages/plugins/integration-hub/package.json ./packages/plugins/integration-hub/
+COPY --chown=node:node packages/plugins/advanced-access/package.json ./packages/plugins/advanced-access/
 COPY --chown=node:node packages/plugins/changelog/package.json ./packages/plugins/changelog/
+COPY --chown=node:node packages/plugins/chat/package.json ./packages/plugins/chat/
 COPY --chown=node:node packages/plugins/job-search/package.json ./packages/plugins/job-search/
 COPY --chown=node:node packages/plugins/job-proposal/package.json ./packages/plugins/job-proposal/
 COPY --chown=node:node packages/plugins/soundshot/package.json ./packages/plugins/soundshot/
 COPY --chown=node:node packages/plugins/registry/package.json ./packages/plugins/registry/
+COPY --chown=node:node packages/plugins/realtime/package.json ./packages/plugins/realtime/
 COPY --chown=node:node packages/plugins/ai-chat/package.json ./packages/plugins/ai-chat/
 COPY --chown=node:node packages/plugins/ai-provider-anthropic/package.json ./packages/plugins/ai-provider-anthropic/
 COPY --chown=node:node packages/plugins/ai-provider-openai/package.json ./packages/plugins/ai-provider-openai/
@@ -136,6 +152,7 @@ COPY --chown=node:node packages/plugins/catalog/package.json ./packages/plugins/
 COPY --chown=node:node packages/plugins/pricing/package.json ./packages/plugins/pricing/
 COPY --chown=node:node packages/plugins/tax/package.json ./packages/plugins/tax/
 COPY --chown=node:node packages/plugins/inventory/package.json ./packages/plugins/inventory/
+COPY --chown=node:node packages/plugins/inventory-valuation/package.json ./packages/plugins/inventory-valuation/
 COPY --chown=node:node packages/plugins/warehouse/package.json ./packages/plugins/warehouse/
 COPY --chown=node:node packages/plugins/cart/package.json ./packages/plugins/cart/
 COPY --chown=node:node packages/plugins/order/package.json ./packages/plugins/order/
@@ -148,6 +165,9 @@ COPY --chown=node:node packages/plugins/purchasing/package.json ./packages/plugi
 COPY --chown=node:node packages/plugins/entitlement/package.json ./packages/plugins/entitlement/
 COPY --chown=node:node packages/plugins/marketplace/package.json ./packages/plugins/marketplace/
 COPY --chown=node:node packages/plugins/search/package.json ./packages/plugins/search/
+COPY --chown=node:node packages/plugins/business-documents/package.json ./packages/plugins/business-documents/
+COPY --chown=node:node packages/plugins/organization-structure/package.json ./packages/plugins/organization-structure/
+COPY --chown=node:node packages/plugins/admin-console/package.json ./packages/plugins/admin-console/
 
 # We do not build Wakatime plugin here, because it is used in Desktop Apps for now
 # COPY --chown=node:node packages/plugins/integration-wakatime/package.json ./packages/plugins/integration-wakatime/
@@ -242,6 +262,9 @@ COPY --chown=node:node packages/plugins/integration-hubstaff/package.json ./pack
 COPY --chown=node:node packages/plugins/integration-upwork/package.json ./packages/plugins/integration-upwork/
 COPY --chown=node:node packages/plugins/integration-github/package.json ./packages/plugins/integration-github/
 COPY --chown=node:node packages/plugins/integration-jira/package.json ./packages/plugins/integration-jira/
+COPY --chown=node:node packages/plugins/integration-linear/package.json ./packages/plugins/integration-linear/
+COPY --chown=node:node packages/plugins/integration-asana/package.json ./packages/plugins/integration-asana/
+COPY --chown=node:node packages/plugins/integration-trello/package.json ./packages/plugins/integration-trello/
 COPY --chown=node:node packages/plugins/integration-make-com/package.json ./packages/plugins/integration-make-com/
 COPY --chown=node:node packages/plugins/integration-sim/package.json ./packages/plugins/integration-sim/
 COPY --chown=node:node packages/plugins/integration-plane/package.json ./packages/plugins/integration-plane/
@@ -254,6 +277,7 @@ COPY --chown=node:node packages/plugins/email-provider-mailgun/package.json ./pa
 COPY --chown=node:node packages/plugins/email-provider-sendgrid/package.json ./packages/plugins/email-provider-sendgrid/
 COPY --chown=node:node packages/plugins/email-provider-ses/package.json ./packages/plugins/email-provider-ses/
 COPY --chown=node:node packages/plugins/auth-keycloak/package.json ./packages/plugins/auth-keycloak/
+COPY --chown=node:node packages/plugins/auth-oidc/package.json ./packages/plugins/auth-oidc/
 COPY --chown=node:node packages/plugins/auth-zitadel/package.json ./packages/plugins/auth-zitadel/
 COPY --chown=node:node packages/plugins/ever-instance/package.json ./packages/plugins/ever-instance/
 COPY --chown=node:node packages/plugins/ever-stats/package.json ./packages/plugins/ever-stats/
@@ -266,11 +290,23 @@ COPY --chown=node:node packages/plugins/product-reviews/package.json ./packages/
 COPY --chown=node:node packages/plugins/videos/package.json ./packages/plugins/videos/
 COPY --chown=node:node packages/plugins/camshot/package.json ./packages/plugins/camshot/
 COPY --chown=node:node packages/plugins/knowledge-base/package.json ./packages/plugins/knowledge-base/
+COPY --chown=node:node packages/plugins/integration-asana/package.json ./packages/plugins/integration-asana/
+COPY --chown=node:node packages/plugins/chat/package.json ./packages/plugins/chat/
+COPY --chown=node:node packages/plugins/integration-linear/package.json ./packages/plugins/integration-linear/
+COPY --chown=node:node packages/plugins/integration-asana/package.json ./packages/plugins/integration-asana/
+COPY --chown=node:node packages/plugins/integration-trello/package.json ./packages/plugins/integration-trello/
+COPY --chown=node:node packages/plugins/realtime/package.json ./packages/plugins/realtime/
+COPY --chown=node:node packages/plugins/task-automations/package.json ./packages/plugins/task-automations/
+COPY --chown=node:node packages/plugins/report-builder/package.json ./packages/plugins/report-builder/
+COPY --chown=node:node packages/plugins/integration-hub/package.json ./packages/plugins/integration-hub/
+COPY --chown=node:node packages/plugins/advanced-access/package.json ./packages/plugins/advanced-access/
 COPY --chown=node:node packages/plugins/changelog/package.json ./packages/plugins/changelog/
+COPY --chown=node:node packages/plugins/chat/package.json ./packages/plugins/chat/
 COPY --chown=node:node packages/plugins/job-search/package.json ./packages/plugins/job-search/
 COPY --chown=node:node packages/plugins/job-proposal/package.json ./packages/plugins/job-proposal/
 COPY --chown=node:node packages/plugins/soundshot/package.json ./packages/plugins/soundshot/
 COPY --chown=node:node packages/plugins/registry/package.json ./packages/plugins/registry/
+COPY --chown=node:node packages/plugins/realtime/package.json ./packages/plugins/realtime/
 COPY --chown=node:node packages/plugins/ai-chat/package.json ./packages/plugins/ai-chat/
 COPY --chown=node:node packages/plugins/ai-provider-anthropic/package.json ./packages/plugins/ai-provider-anthropic/
 COPY --chown=node:node packages/plugins/ai-provider-openai/package.json ./packages/plugins/ai-provider-openai/
@@ -292,6 +328,7 @@ COPY --chown=node:node packages/plugins/catalog/package.json ./packages/plugins/
 COPY --chown=node:node packages/plugins/pricing/package.json ./packages/plugins/pricing/
 COPY --chown=node:node packages/plugins/tax/package.json ./packages/plugins/tax/
 COPY --chown=node:node packages/plugins/inventory/package.json ./packages/plugins/inventory/
+COPY --chown=node:node packages/plugins/inventory-valuation/package.json ./packages/plugins/inventory-valuation/
 COPY --chown=node:node packages/plugins/warehouse/package.json ./packages/plugins/warehouse/
 COPY --chown=node:node packages/plugins/cart/package.json ./packages/plugins/cart/
 COPY --chown=node:node packages/plugins/order/package.json ./packages/plugins/order/
@@ -304,6 +341,9 @@ COPY --chown=node:node packages/plugins/purchasing/package.json ./packages/plugi
 COPY --chown=node:node packages/plugins/entitlement/package.json ./packages/plugins/entitlement/
 COPY --chown=node:node packages/plugins/marketplace/package.json ./packages/plugins/marketplace/
 COPY --chown=node:node packages/plugins/search/package.json ./packages/plugins/search/
+COPY --chown=node:node packages/plugins/business-documents/package.json ./packages/plugins/business-documents/
+COPY --chown=node:node packages/plugins/organization-structure/package.json ./packages/plugins/organization-structure/
+COPY --chown=node:node packages/plugins/admin-console/package.json ./packages/plugins/admin-console/
 
 # We do not build here Wakatime plugin, because it used in Desktop Apps for now
 # COPY --chown=node:node packages/plugins/integration-wakatime/package.json ./packages/plugins/integration-wakatime/
@@ -480,11 +520,17 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     cp -r /mnt/packages/core/node_modules ./node_modules/@gauzy/core/ && \
     cp -r /mnt/packages/scheduler/node_modules ./node_modules/@gauzy/scheduler/ && \
     cp -r /mnt/packages/plugins/changelog/node_modules ./node_modules/@gauzy/plugin-changelog/ && \
+    if [ -d /mnt/packages/plugins/chat/node_modules ]; then cp -r /mnt/packages/plugins/chat/node_modules ./node_modules/@gauzy/plugin-chat/; fi && \
+    if [ -d /mnt/packages/plugins/task-automations/node_modules ]; then cp -r /mnt/packages/plugins/task-automations/node_modules ./node_modules/@gauzy/plugin-task-automations/; fi && \
+    if [ -d /mnt/packages/plugins/report-builder/node_modules ]; then cp -r /mnt/packages/plugins/report-builder/node_modules ./node_modules/@gauzy/plugin-report-builder/; fi && \
     cp -r /mnt/packages/plugins/integration-activepieces/node_modules ./node_modules/@gauzy/plugin-integration-activepieces/ && \
     cp -r /mnt/packages/plugins/integration-ai/node_modules ./node_modules/@gauzy/plugin-integration-ai/ && \
     cp -r /mnt/packages/plugins/integration-github/node_modules ./node_modules/@gauzy/plugin-integration-github/ && \
     cp -r /mnt/packages/plugins/integration-hubstaff/node_modules ./node_modules/@gauzy/plugin-integration-hubstaff/ && \
     cp -r /mnt/packages/plugins/integration-jira/node_modules ./node_modules/@gauzy/plugin-integration-jira/ && \
+    if [ -d /mnt/packages/plugins/integration-linear/node_modules ]; then cp -r /mnt/packages/plugins/integration-linear/node_modules ./node_modules/@gauzy/plugin-integration-linear/; fi && \
+    if [ -d /mnt/packages/plugins/integration-asana/node_modules ]; then cp -r /mnt/packages/plugins/integration-asana/node_modules ./node_modules/@gauzy/plugin-integration-asana/; fi && \
+    if [ -d /mnt/packages/plugins/integration-trello/node_modules ]; then cp -r /mnt/packages/plugins/integration-trello/node_modules ./node_modules/@gauzy/plugin-integration-trello/; fi && \
     cp -r /mnt/packages/plugins/integration-make-com/node_modules ./node_modules/@gauzy/plugin-integration-make-com/ && \
     cp -r /mnt/packages/plugins/integration-sim/node_modules ./node_modules/@gauzy/plugin-integration-sim/ && \
     cp -r /mnt/packages/plugins/integration-plane/node_modules ./node_modules/@gauzy/plugin-integration-plane/ && \
@@ -497,6 +543,7 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     if [ -d /mnt/packages/plugins/email-provider-sendgrid/node_modules ]; then cp -r /mnt/packages/plugins/email-provider-sendgrid/node_modules ./node_modules/@gauzy/plugin-email-provider-sendgrid/; fi && \
     if [ -d /mnt/packages/plugins/email-provider-ses/node_modules ]; then cp -r /mnt/packages/plugins/email-provider-ses/node_modules ./node_modules/@gauzy/plugin-email-provider-ses/; fi && \
     if [ -d /mnt/packages/plugins/auth-keycloak/node_modules ]; then cp -r /mnt/packages/plugins/auth-keycloak/node_modules ./node_modules/@gauzy/plugin-auth-keycloak/; fi && \
+    if [ -d /mnt/packages/plugins/auth-oidc/node_modules ]; then cp -r /mnt/packages/plugins/auth-oidc/node_modules ./node_modules/@gauzy/plugin-auth-oidc/; fi && \
     if [ -d /mnt/packages/plugins/auth-zitadel/node_modules ]; then cp -r /mnt/packages/plugins/auth-zitadel/node_modules ./node_modules/@gauzy/plugin-auth-zitadel/; fi && \
     if [ -d /mnt/packages/plugins/ever-instance/node_modules ]; then cp -r /mnt/packages/plugins/ever-instance/node_modules ./node_modules/@gauzy/plugin-ever-instance/; fi && \
     if [ -d /mnt/packages/plugins/ever-stats/node_modules ]; then cp -r /mnt/packages/plugins/ever-stats/node_modules ./node_modules/@gauzy/plugin-ever-stats/; fi && \
@@ -514,6 +561,7 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     cp -r /mnt/packages/plugins/videos/node_modules ./node_modules/@gauzy/plugin-videos/ && \
     cp -r /mnt/packages/plugins/soundshot/node_modules ./node_modules/@gauzy/plugin-soundshot/ && \
     cp -r /mnt/packages/plugins/registry/node_modules ./node_modules/@gauzy/plugin-registry/ && \
+    if [ -d /mnt/packages/plugins/realtime/node_modules ]; then cp -r /mnt/packages/plugins/realtime/node_modules ./node_modules/@gauzy/plugin-realtime/; fi && \
     cp -r /mnt/packages/plugins/ai-chat/node_modules ./node_modules/@gauzy/plugin-ai-chat/ && \
     cp -r /mnt/packages/plugins/ai-provider-anthropic/node_modules ./node_modules/@gauzy/plugin-ai-provider-anthropic/ && \
     cp -r /mnt/packages/plugins/ai-provider-openai/node_modules ./node_modules/@gauzy/plugin-ai-provider-openai/ && \
@@ -535,6 +583,7 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     cp -r /mnt/packages/plugins/pricing/node_modules ./node_modules/@gauzy/plugin-pricing/ && \
     cp -r /mnt/packages/plugins/tax/node_modules ./node_modules/@gauzy/plugin-tax/ && \
     cp -r /mnt/packages/plugins/inventory/node_modules ./node_modules/@gauzy/plugin-inventory/ && \
+    if [ -d /mnt/packages/plugins/inventory-valuation/node_modules ]; then cp -r /mnt/packages/plugins/inventory-valuation/node_modules ./node_modules/@gauzy/plugin-inventory-valuation/; fi && \
     cp -r /mnt/packages/plugins/warehouse/node_modules ./node_modules/@gauzy/plugin-warehouse/ && \
     cp -r /mnt/packages/plugins/cart/node_modules ./node_modules/@gauzy/plugin-cart/ && \
     cp -r /mnt/packages/plugins/order/node_modules ./node_modules/@gauzy/plugin-order/ && \
@@ -546,7 +595,9 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     cp -r /mnt/packages/plugins/purchasing/node_modules ./node_modules/@gauzy/plugin-purchasing/ && \
     cp -r /mnt/packages/plugins/entitlement/node_modules ./node_modules/@gauzy/plugin-entitlement/ && \
     cp -r /mnt/packages/plugins/marketplace/node_modules ./node_modules/@gauzy/plugin-marketplace/ && \
-    cp -r /mnt/packages/plugins/search/node_modules ./node_modules/@gauzy/plugin-search/
+    cp -r /mnt/packages/plugins/search/node_modules ./node_modules/@gauzy/plugin-search/ && \
+    if [ -d /mnt/packages/plugins/business-documents/node_modules ]; then cp -r /mnt/packages/plugins/business-documents/node_modules ./node_modules/@gauzy/plugin-business-documents/; fi && \
+    if [ -d /mnt/packages/plugins/admin-console/node_modules ]; then cp -r /mnt/packages/plugins/admin-console/node_modules ./node_modules/@gauzy/plugin-admin-console/; fi
 
 RUN mkdir /import && chown node:node /import && touch ormlogs.log && chown node:node ormlogs.log && chown node:node wait && \
     chmod +x wait entrypoint.compose.sh entrypoint.prod.sh && chown -R node:node apps/

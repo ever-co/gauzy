@@ -27,14 +27,15 @@ export enum JobTrigger {
  * Where one attempt of a scheduled job stands.
  *
  * The set is deliberately small and terminal-heavy: a run is `RUNNING` while it is being executed and
- * reaches exactly one of the other four, after which the row is a fact and is never rewritten. That
+ * reaches exactly one of the other five, after which the row is a fact and is never rewritten. That
  * is what makes the ledger answer "did it run, and what did it do" without a status history table —
  * one row per attempt, one status per row, and the attempt count says which attempt it was.
  *
  * `SKIPPED_OVERLAP` exists because "the job did not run" and "the job ran and did nothing" are
  * different facts. A tick that could not start, because the previous run of the same job is still in
  * flight or because another instance holds the job's lock, writes this row rather than nothing, so an
- * operator can tell a slow job from a stopped one.
+ * operator can tell a slow job from a stopped one. `SKIPPED_PAUSED` is the same kind of row for a tick
+ * that did not start because an operator paused the job, so a paused job is never read as a slow one.
  */
 export enum JobExecutionStatus {
 	/** The attempt is in flight. The only status a run can hold while `finishedAt` is null. */
@@ -46,8 +47,13 @@ export enum JobExecutionStatus {
 	/** The attempt was stopped by an operator or by a shutdown rather than by its own outcome. Terminal. */
 	CANCELLED = 'CANCELLED',
 	/** The tick could not start because another run of the same job held it. Terminal, and a row. */
-	SKIPPED_OVERLAP = 'SKIPPED_OVERLAP'
+	SKIPPED_OVERLAP = 'SKIPPED_OVERLAP',
+	/** The tick did not start because an operator paused the job. Terminal, and a row. */
+	SKIPPED_PAUSED = 'SKIPPED_PAUSED'
 }
+
+/** The statuses a tick that did not start is recorded with. */
+export type JobExecutionSkipStatus = JobExecutionStatus.SKIPPED_OVERLAP | JobExecutionStatus.SKIPPED_PAUSED;
 
 /**
  * The columns of one attempt of one scheduled job — the platform's single run ledger.
@@ -120,7 +126,7 @@ export interface IJobExecutionBeginInput extends IBasePerTenantAndOrganizationEn
  * caller reports — so the write that finishes a run cannot also leave it open.
  */
 export interface IJobExecutionFinishInput {
-	/** How the attempt ended: `SUCCEEDED`, `FAILED`, `CANCELLED` or `SKIPPED_OVERLAP`. */
+	/** How the attempt ended: `SUCCEEDED`, `FAILED`, `CANCELLED`, `SKIPPED_OVERLAP` or `SKIPPED_PAUSED`. */
 	status: JobExecutionStatus;
 	/** When it ended. Defaults to the moment the row is written. */
 	finishedAt?: Date;
@@ -151,6 +157,8 @@ export interface IJobExecutionSkipOverlapInput extends IBasePerTenantAndOrganiza
 	attemptCount?: number;
 	/** Why the tick was refused — the live run's id, or the lock that was held. */
 	reason?: string;
+	/** Which refusal it was: `SKIPPED_OVERLAP` (the default) while another run holds the job, `SKIPPED_PAUSED` for a paused job. */
+	status?: JobExecutionSkipStatus;
 	/** The job's own counters, when there is anything to say about the tick. */
 	metadata?: JsonData;
 }

@@ -7,7 +7,7 @@
  * release).
  *
  * `@gauzy/core` is doubled at the module boundary (its barrel boots the whole application); the webhook signature
- * helpers are the real ones.
+ * helpers and the secret box are the real ones.
  */
 const mockCaller: {
 	tenantId: string | null;
@@ -26,6 +26,7 @@ jest.mock('@gauzy/core', () => {
 	class FileStorage {}
 	return {
 		...jest.requireActual('../../../../../../core/src/lib/webhook/webhook-signature'),
+		...jest.requireActual('../../../../../../core/src/lib/core/util/secret-box'),
 		MultiORMColumn: decorator,
 		MultiORMEntity: decorator,
 		ExportRedacted: decorator,

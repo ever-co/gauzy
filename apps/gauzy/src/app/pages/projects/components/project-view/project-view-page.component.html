@@ -1,11 +1,45 @@
-<!-- A project's own page: the list's back button, a favorite star and the period, then tabs — Overview,
+<!-- A project's own page: the list's back button, the projects either side, the period and the actions, then tabs — Overview,
      Board, Activity and Comments — in the manner of Jira's project pages. -->
 <ngx-record-view-page
 	heading="SM_TABLE.PROJECT"
+	[class.is-full-screen]="isFullScreen"
 	[backLink]="backLink"
 	[state]="state"
 	(retry)="load()"
 >
+	<!-- The projects either side of this one, by name; the styles set them beside the back button. -->
+	@if (card) {
+	<div recordPageActions class="project-page-step">
+		<button
+			nbButton
+			ghost
+			size="tiny"
+			status="basic"
+			type="button"
+			[disabled]="!previousProject"
+			[nbTooltip]="'BUTTONS.PREVIOUS' | translate"
+			nbTooltipPlacement="top"
+			[attr.aria-label]="'BUTTONS.PREVIOUS' | translate"
+			(click)="openProject(previousProject)"
+		>
+			<nb-icon icon="arrow-ios-back-outline"></nb-icon>
+		</button>
+		<button
+			nbButton
+			ghost
+			size="tiny"
+			status="basic"
+			type="button"
+			[disabled]="!nextProject"
+			[nbTooltip]="'BUTTONS.NEXT' | translate"
+			nbTooltipPlacement="top"
+			[attr.aria-label]="'BUTTONS.NEXT' | translate"
+			(click)="openProject(nextProject)"
+		>
+			<nb-icon icon="arrow-ios-forward-outline"></nb-icon>
+		</button>
+	</div>
+	}
 	@if (card) {
 	<div recordPageActions class="project-page-actions">
 		@if (isArchived) {
@@ -14,14 +48,6 @@
 			{{ 'ORGANIZATIONS_PAGE.ARCHIVED' | translate }}
 		</span>
 		}
-		<ngx-favorite-toggle
-			[entityType]="'OrganizationProject'"
-			[entityId]="card.id"
-			[entityName]="card.name"
-			size="small"
-			status="basic"
-			spacing="list"
-		></ngx-favorite-toggle>
 		<!-- The period, on the tabs whose figures read over it. -->
 		@if (showsPeriod) {
 		<span class="project-page-range">
@@ -40,6 +66,169 @@
 			}
 		</nb-select>
 		}
+		<div class="project-page-buttons">
+			<!-- A new task of this project, in the task lists' dialog with the project filled in. -->
+			@if (canAddTask && !isArchived) {
+			<button
+				nbButton
+				size="tiny"
+				status="primary"
+				type="button"
+				class="project-page-add-task"
+				[disabled]="addingTask || busy"
+				(click)="addTask()"
+			>
+				<nb-icon icon="plus-outline"></nb-icon>
+				{{ 'TASKS_PAGE.CREATE_TASK' | translate }}
+			</button>
+			}
+			<!-- A new module of this project, in the dialog the project list's Add Module opens. -->
+			@if (canAddModule && !isArchived) {
+			<button
+				nbButton
+				size="tiny"
+				status="basic"
+				type="button"
+				class="project-page-add-module"
+				[disabled]="addingModule || busy"
+				(click)="addModule()"
+			>
+				<nb-icon icon="plus-circle-outline"></nb-icon>
+				{{ 'BUTTONS.ADD_MODULE' | translate }}
+			</button>
+			}
+			<ngx-favorite-toggle
+				[entityType]="'OrganizationProject'"
+				[entityId]="card.id"
+				[entityName]="card.name"
+				size="tiny"
+				status="basic"
+				appearance="ghost"
+				spacing="list"
+			></ngx-favorite-toggle>
+			@if (canEdit) {
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				type="button"
+				[disabled]="busy"
+				[nbTooltip]="(isPublic ? 'PROJECT_VIEW.MAKE_PRIVATE' : 'PROJECT_VIEW.MAKE_PUBLIC') | translate"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="(isPublic ? 'PROJECT_VIEW.MAKE_PRIVATE' : 'PROJECT_VIEW.MAKE_PUBLIC') | translate"
+				(click)="toggleVisibility()"
+			>
+				<nb-icon [icon]="isPublic ? 'globe-outline' : 'lock-outline'"></nb-icon>
+			</button>
+			}
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				type="button"
+				[nbTooltip]="'BUTTONS.COPY_LINK' | translate"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="'BUTTONS.COPY_LINK' | translate"
+				(click)="copyLink()"
+			>
+				<nb-icon icon="link-2-outline"></nb-icon>
+			</button>
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				type="button"
+				[disabled]="refreshing || busy"
+				[nbTooltip]="'BUTTONS.REFRESH' | translate"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="'BUTTONS.REFRESH' | translate"
+				(click)="refresh()"
+			>
+				<nb-icon icon="refresh-outline" [class.is-turning]="refreshing"></nb-icon>
+			</button>
+			<button
+				#fullScreenTooltip="nbTooltip"
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				type="button"
+				[nbTooltip]="(isFullScreen ? 'PROJECT_VIEW.EXIT_FULL_SCREEN' : 'PROJECT_VIEW.FULL_SCREEN') | translate"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="(isFullScreen ? 'PROJECT_VIEW.EXIT_FULL_SCREEN' : 'PROJECT_VIEW.FULL_SCREEN') | translate"
+				(click)="toggleFullScreen(); hideTooltip(fullScreenTooltip)"
+			>
+				<nb-icon [icon]="isFullScreen ? 'collapse-outline' : 'expand-outline'"></nb-icon>
+			</button>
+			@if (canEdit) {
+			@if (isArchived) {
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				type="button"
+				[disabled]="busy"
+				[nbTooltip]="'BUTTONS.UNARCHIVE' | translate"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="'BUTTONS.UNARCHIVE' | translate"
+				(click)="unarchive()"
+			>
+				<nb-icon icon="undo-outline"></nb-icon>
+			</button>
+			} @else {
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				type="button"
+				[disabled]="busy"
+				[nbTooltip]="'BUTTONS.ARCHIVE' | translate"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="'BUTTONS.ARCHIVE' | translate"
+				(click)="archive()"
+			>
+				<nb-icon icon="archive-outline"></nb-icon>
+			</button>
+			}
+			}
+			@if (canDelete) {
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="danger"
+				type="button"
+				[disabled]="busy"
+				[nbTooltip]="'BUTTONS.DELETE' | translate"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="'BUTTONS.DELETE' | translate"
+				(click)="delete()"
+			>
+				<nb-icon icon="trash-2-outline"></nb-icon>
+			</button>
+			}
+			@if (canEdit) {
+			<button
+				nbButton
+				ghost
+				size="tiny"
+				status="basic"
+				type="button"
+				[disabled]="busy"
+				[nbTooltip]="'BUTTONS.EDIT' | translate"
+				nbTooltipPlacement="top"
+				[attr.aria-label]="'BUTTONS.EDIT' | translate"
+				(click)="edit()"
+			>
+				<nb-icon icon="edit-outline"></nb-icon>
+			</button>
+			}
+		</div>
 	</div>
 	}
 	@if (card) {
@@ -47,6 +236,7 @@
 		<div class="tab-row project-page-tabs">
 			<div class="tabs" role="tablist" [attr.aria-label]="card.name">
 				@for (item of tabs; track item.id) {
+				@if (canOpenTab(item.id)) {
 				<button
 					type="button"
 					role="tab"
@@ -62,12 +252,17 @@
 					@if (item.id === 'comments' && commentCount) {
 					<span class="title-count tab-count">{{ commentCount }}</span>
 					}
+					@if (item.id === 'documents' && documentCount) {
+					<span class="title-count tab-count">{{ documentCount }}</span>
+					}
 				</button>
+				}
 				}
 			</div>
 		</div>
 
-		<!-- Overview stays loaded while another tab is open, so coming back to it does not reload it. -->
+		<!-- Overview loads when first opened, then stays loaded, so coming back to it does not reload it. -->
+		@if (overviewOpened) {
 		<div
 			class="project-page-pane"
 			role="tabpanel"
@@ -76,7 +271,6 @@
 			[hidden]="tab !== 'overview'"
 		>
 			<ngx-project-quick-look
-				#quickLook
 				mode="page"
 				[project]="card"
 				[organizationId]="organization?.id"
@@ -88,6 +282,7 @@
 				[tasksInDrawer]="true"
 			></ngx-project-quick-look>
 		</div>
+		}
 
 		<!-- The Board loads when first opened, then stays loaded: a move still saving when another tab opens
 		     still reaches the Overview. -->
@@ -99,13 +294,36 @@
 			aria-labelledby="project-view-tab-board"
 			[hidden]="tab !== 'board'"
 		>
-			<!-- A card moved on the board changes its task's status: the Overview's task panels read it again. -->
+			<!-- A card moved on the board changes its task's status: the Overview's task panels, once open, read it again. -->
 			<ga-project-board
 				[projectId]="card.id"
 				[organizationId]="organization?.id"
 				[tenantId]="organization?.tenantId"
-				(taskMoved)="quickLook.reloadTasks()"
+				[filterable]="true"
+				[reloadKey]="reloadKey"
+				(taskMoved)="quickLook?.reloadTasks()"
+				(taskChanged)="quickLook?.reloadTasks()"
 			></ga-project-board>
+		</div>
+		}
+
+		<!-- The Goals load when first opened, then stay loaded. -->
+		@if (goalsOpened) {
+		<div
+			class="project-page-pane"
+			role="tabpanel"
+			id="project-view-pane-goals"
+			aria-labelledby="project-view-tab-goals"
+			[hidden]="tab !== 'goals'"
+		>
+			<ga-project-goals
+				[project]="project"
+				[organizationId]="organization?.id"
+				[tenantId]="organization?.tenantId"
+				[organizationName]="organization?.name"
+				[archived]="isArchived"
+				[reloadKey]="reloadKey"
+			></ga-project-goals>
 		</div>
 		}
 
@@ -118,13 +336,33 @@
 			aria-labelledby="project-view-tab-comments"
 			[hidden]="tab !== 'comments'"
 		>
-			<ga-project-comments
-				[projectId]="card.id"
-				[projectName]="card.name"
+			<ga-entity-comments
+				[entity]="documentEntity"
+				[entityId]="card.id"
+				[entityName]="card.name"
 				[organizationId]="organization?.id"
 				[tenantId]="organization?.tenantId"
+				[reloadKey]="reloadKey"
 				(countChange)="onCommentCount($event)"
-			></ga-project-comments>
+			></ga-entity-comments>
+		</div>
+		}
+
+		<!-- The Documents load when first opened, then stay loaded, so an upload in flight finishes. -->
+		@if (documentsOpened) {
+		<div
+			class="project-page-pane"
+			role="tabpanel"
+			id="project-view-pane-documents"
+			aria-labelledby="project-view-tab-documents"
+			[hidden]="tab !== 'documents'"
+		>
+			<gz-document-links-panel
+				[entity]="documentEntity"
+				[entityId]="card.id"
+				[entityLabel]="card.name"
+				(countChanged)="onDocumentCount($event)"
+			></gz-document-links-panel>
 		</div>
 		}
 
@@ -137,6 +375,7 @@
 				[projectName]="card.name"
 				[organizationId]="organization?.id"
 				[tenantId]="organization?.tenantId"
+				[reloadKey]="reloadKey"
 			></ga-project-activity>
 		</div>
 		}
@@ -158,7 +397,26 @@
 	@if (viewedTask) {
 	<ngx-record-view [record]="viewedTask" [sections]="viewSections" [placeholder]="'SM_TABLE.NONE' | translate">
 		<div recordViewHeader class="project-task-head">
-			<ga-task-view-header [task]="viewedTask" [status]="viewStatus"></ga-task-view-header>
+			<!-- The task's header, with an Edit beside it that opens the task dialog, as the task's own page does. -->
+			<div class="project-task-title-row">
+				<ga-task-view-header [task]="viewedTask" [status]="viewStatus"></ga-task-view-header>
+				@if (canEditTask) {
+				<button
+					nbButton
+					ghost
+					size="tiny"
+					status="basic"
+					type="button"
+					class="project-task-edit"
+					[disabled]="editingTask"
+					[attr.aria-label]="'BUTTONS.EDIT' | translate"
+					(click)="editTask()"
+				>
+					<nb-icon icon="edit-outline"></nb-icon>
+					{{ 'BUTTONS.EDIT' | translate }}
+				</button>
+				}
+			</div>
 			<!-- Time worked against the estimate, as the "Most worked tasks" rows draw it: label, a thin bar, then
 			     the time worked over its share. Without an estimate, the share is of the project's tracked time.
 			     The bar always fills to the share. -->

@@ -3,6 +3,10 @@
  * This file serves as the single source of truth for tool definitions
  * and can be imported wherever tool information is needed.
  */
+import { TOOL_ROUTE_FAILURES } from './tool-route-availability';
+
+/** The existing tools whose routes the route check did not find, each with why. */
+export type ToolRouteFailures = typeof TOOL_ROUTE_FAILURES;
 
 export interface ToolRegistry {
 	[category: string]: string[];
@@ -104,6 +108,50 @@ export const TOOLS_REGISTRY: ToolRegistry = {
 		'invite_organization_contact'
 	],
 	timer: ['timer_status', 'start_timer', 'stop_timer'],
+	// The collaboration groups: registered only where enabled (GAUZY_MCP_TOOLS_CHAT / _DOCS / _INBOX) and scoped per session.
+	chat: ['list_chat_conversations', 'list_chat_messages', 'get_chat_thread', 'search_chat_messages', 'post_chat_message', 'mark_chat_conversation_read'],
+	docs: ['list_pages', 'get_page', 'search_pages', 'create_page', 'update_page_markdown'],
+	inbox: ['list_inbox_items', 'get_inbox_counts', 'set_inbox_item_state'],
+	// The purchasing group: registered only where enabled (GAUZY_MCP_TOOLS_PURCHASING=true).
+	purchasing: [
+		'purchasing_order_status',
+		'purchasing_list_vendor_terms',
+		'purchasing_get_vendor_term',
+		'purchasing_send_order',
+		'purchasing_record_receipt'
+	],
+	// The timesheets group: registered only where enabled (GAUZY_MCP_TOOLS_TIMESHEETS=true).
+	timesheets: ['timesheets_list', 'timesheets_get'],
+	// The pricing and promotions groups: registered only where enabled (GAUZY_MCP_TOOLS_PRICING / _PROMOTIONS=true).
+	pricing: ['simulate_price_list'],
+	promotions: ['list_promotions', 'validate_coupon', 'get_gift_card_balance'],
+	// The subscriptions group: registered only where enabled (GAUZY_MCP_TOOLS_SUBSCRIPTIONS=true).
+	subscriptions: [
+		'subscription_plans_list',
+		'subscriptions_search',
+		'subscriptions_get',
+		'subscription_billings_list',
+		'subscriptions_create'
+	],
+	// The administration console group: registered only where enabled (GAUZY_MCP_TOOLS_ADMIN_CONSOLE=true).
+	adminConsole: [
+		'admin_jobs_list',
+		'admin_job_get',
+		'admin_job_runs',
+		'admin_job_run_now',
+		'admin_job_control',
+		'admin_dead_letters',
+		'admin_dead_letter_get',
+		'admin_dead_letter_replay',
+		'admin_dead_letter_discard',
+		'admin_workers',
+		'admin_queues',
+		'admin_plugins',
+		'admin_settings_hub',
+		'admin_deployment_switches',
+		'admin_installation_settings',
+		'admin_installation_settings_update'
+	],
 	test: ['test_api_connection', 'get_server_info', 'test_mcp_capabilities']
 };
 
@@ -162,4 +210,35 @@ export const getToolCategory = (toolName: string): string | null => {
  */
 export const getAllTools = (): string[] => {
 	return Object.values(TOOLS_REGISTRY).flat();
+};
+
+/** Why the route check did not find the routes of an existing tool; nothing when it found them. */
+export const toolRouteFailures = (
+	toolName: string,
+	failures: ToolRouteFailures = TOOL_ROUTE_FAILURES
+): readonly string[] => {
+	if (!Object.prototype.hasOwnProperty.call(failures, toolName)) {
+		return [];
+	}
+	return failures[toolName];
+};
+
+/** Whether the route check found the routes a tool calls. */
+export const isToolRouteAvailable = (toolName: string, failures: ToolRouteFailures = TOOL_ROUTE_FAILURES): boolean => {
+	return toolRouteFailures(toolName, failures).length === 0;
+};
+
+/**
+ * Whether agents are offered a tool: every tool, except one whose routes the check did not find where the tenant
+ * turned `ai.mcp.hideFailingTools` on. MCP clients are offered every registered tool either way.
+ */
+export const isToolOfferedToAgents = (
+	toolName: string,
+	settings: { hideFailingTools: boolean },
+	failures: ToolRouteFailures = TOOL_ROUTE_FAILURES
+): boolean => {
+	if (!settings.hideFailingTools) {
+		return true;
+	}
+	return isToolRouteAvailable(toolName, failures);
 };

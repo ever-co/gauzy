@@ -771,6 +771,48 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/downloads",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/downloads",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/downloads",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/downloads",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/downloads",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "link to the company website (footer of every page)"
+		},
+		{
+			"route": "/downloads",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/downloads",
+			"attribute": "href",
+			"url": "https://gauzy.co/downloads",
+			"reason": "link to the Gauzy downloads page (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/legal/cookies",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1101,6 +1143,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/404",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/about",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/",
@@ -1179,6 +1227,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/accounting/expense-recurring",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting/expenses/categories",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1213,6 +1267,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/accounting/expenses/categories",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/accounting/expenses",
@@ -1251,6 +1311,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/accounting/expenses",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting/income",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1285,6 +1351,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/accounting/income",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/accounting/invoices/add",
@@ -1323,6 +1395,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/accounting/invoices/add",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting/invoices/edit/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1357,6 +1435,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/accounting/invoices/edit/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/accounting/invoices/estimates/add",
@@ -1395,6 +1479,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/accounting/invoices/estimates/add",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting/invoices/estimates/edit/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1429,6 +1519,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/accounting/invoices/estimates/edit/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/accounting/invoices/estimates/view/:id",
@@ -1467,6 +1563,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/accounting/invoices/estimates/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting/invoices/estimates",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1501,6 +1603,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/accounting/invoices/estimates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/accounting/invoices/payments/:id",
@@ -1539,6 +1647,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/accounting/invoices/payments/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting/invoices/received-estimates",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1573,6 +1687,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/accounting/invoices/received-estimates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/accounting/invoices/received-invoices",
@@ -1611,6 +1731,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/accounting/invoices/received-invoices",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting/invoices/recurring",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1645,6 +1771,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/accounting/invoices/recurring",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/accounting/invoices/view/:id",
@@ -1683,6 +1815,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/accounting/invoices/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting/invoices",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1717,6 +1855,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/accounting/invoices",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/accounting/payments",
@@ -1755,6 +1899,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/accounting/payments",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1789,6 +1939,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/accounting",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/auth/profile",
@@ -1827,6 +1983,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/auth/profile",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/candidates",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1861,6 +2023,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/candidates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/contacts/clients",
@@ -1899,6 +2067,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/contacts/clients",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/contacts/customers",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1933,6 +2107,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/contacts/customers",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/contacts/leads",
@@ -1971,6 +2151,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/contacts/leads",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/contacts/view/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2005,6 +2191,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/contacts/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/contacts/visitors",
@@ -2043,6 +2235,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/contacts/visitors",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/contacts",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2077,6 +2275,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/contacts",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/dashboard/accounting",
@@ -2115,6 +2319,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/dashboard/accounting",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/dashboard/custom/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2149,6 +2359,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/dashboard/custom/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/dashboard/dashboard-time-track",
@@ -2187,6 +2403,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/dashboard/dashboard-time-track",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/dashboard/hr",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2221,6 +2443,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/dashboard/hr",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/dashboard/project-management",
@@ -2259,6 +2487,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/dashboard/project-management",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/dashboard/switching",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2293,6 +2527,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/dashboard/switching",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/dashboard/teams",
@@ -2331,6 +2571,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/dashboard/teams",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/dashboard/time-tracking",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2367,6 +2613,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/dashboard/time-tracking",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/dashboard",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2403,6 +2655,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/dashboard",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/documents",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2439,6 +2697,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/documents",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/activity/apps",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2475,6 +2739,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/activity/apps",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/activity/screenshots",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2509,6 +2779,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/activity/screenshots",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/activity/time-activities",
@@ -2553,6 +2829,12 @@
 			"reason": "link to the Gauzy downloads page"
 		},
 		{
+			"route": "/pages/employees/activity/time-activities",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/activity/urls",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2589,6 +2871,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/activity/urls",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/activity/videos",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2623,6 +2911,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/activity/videos",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/activity",
@@ -2667,6 +2961,12 @@
 			"reason": "link to the Gauzy downloads page"
 		},
 		{
+			"route": "/pages/employees/activity",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/appointments/manage/:employeeId/:appointmentId",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2701,6 +3001,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/appointments/manage/:employeeId/:appointmentId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/appointments/manage/:employeeId",
@@ -2739,6 +3045,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/appointments/manage/:employeeId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/appointments",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2773,6 +3085,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/appointments",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/approvals",
@@ -2811,6 +3129,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/approvals",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/candidates/edit/:id/profile/account",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2845,6 +3169,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/candidates/edit/:id/profile/account",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/candidates/edit/:id/profile/documents",
@@ -2883,6 +3213,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/candidates/edit/:id/profile/documents",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/candidates/edit/:id/profile/employment",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2917,6 +3253,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/candidates/edit/:id/profile/employment",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/candidates/edit/:id/profile/experience",
@@ -2955,6 +3297,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/candidates/edit/:id/profile/experience",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/candidates/edit/:id/profile/feedbacks",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -2989,6 +3337,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/candidates/edit/:id/profile/feedbacks",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/candidates/edit/:id/profile/hiring",
@@ -3027,6 +3381,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/candidates/edit/:id/profile/hiring",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/candidates/edit/:id/profile/history",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3061,6 +3421,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/candidates/edit/:id/profile/history",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/candidates/edit/:id/profile/interview",
@@ -3099,6 +3465,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/candidates/edit/:id/profile/interview",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/candidates/edit/:id/profile/location",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3133,6 +3505,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/candidates/edit/:id/profile/location",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/candidates/edit/:id/profile/rates",
@@ -3171,6 +3549,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/candidates/edit/:id/profile/rates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/candidates/edit/:id/profile/tasks",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3205,6 +3589,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/candidates/edit/:id/profile/tasks",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/candidates/edit/:id/profile",
@@ -3243,6 +3633,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/candidates/edit/:id/profile",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/candidates/edit/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3277,6 +3673,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/candidates/edit/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/candidates/interviews/calendar",
@@ -3315,6 +3717,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/candidates/interviews/calendar",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/candidates/interviews/criterion",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3349,6 +3757,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/candidates/interviews/criterion",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/candidates/interviews/interview_panel",
@@ -3387,6 +3801,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/candidates/interviews/interview_panel",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/candidates/interviews",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3421,6 +3841,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/candidates/interviews",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/candidates/invites",
@@ -3459,6 +3885,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/candidates/invites",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/candidates/statistic",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3493,6 +3925,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/candidates/statistic",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/candidates",
@@ -3531,6 +3969,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/candidates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/edit/:id/account",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3565,6 +4009,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/edit/:id/account",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/edit/:id/contacts",
@@ -3603,6 +4053,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/edit/:id/contacts",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/edit/:id/documents",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3637,6 +4093,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/edit/:id/documents",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/edit/:id/employment",
@@ -3675,6 +4137,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/edit/:id/employment",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/edit/:id/hiring",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3709,6 +4177,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/edit/:id/hiring",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/edit/:id/location",
@@ -3747,6 +4221,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/edit/:id/location",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/edit/:id/networks",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3781,6 +4261,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/edit/:id/networks",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/edit/:id/projects",
@@ -3819,6 +4305,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/edit/:id/projects",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/edit/:id/rates",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3853,6 +4345,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/edit/:id/rates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/edit/:id/settings",
@@ -3891,6 +4389,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/edit/:id/settings",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/edit/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3925,6 +4429,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/edit/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/employee-level",
@@ -3963,6 +4473,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/employee-level",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/event-types",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -3997,6 +4513,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/event-types",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/invites",
@@ -4035,6 +4557,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/invites",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/positions",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4069,6 +4597,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/positions",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/recurring-expenses",
@@ -4107,6 +4641,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/recurring-expenses",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/schedules/date-specific-availability",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4141,6 +4681,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/schedules/date-specific-availability",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/schedules/recurring-availability",
@@ -4179,6 +4725,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/schedules/recurring-availability",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/schedules",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4213,6 +4765,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/schedules",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/time-off/settings",
@@ -4251,6 +4809,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/time-off/settings",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/time-off",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4285,6 +4849,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/time-off",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/timesheets/:id",
@@ -4323,6 +4893,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/timesheets/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/timesheets/approvals",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4357,6 +4933,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/timesheets/approvals",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/timesheets/calendar",
@@ -4395,6 +4977,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/timesheets/calendar",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/timesheets/daily",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4429,6 +5017,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/timesheets/daily",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/timesheets/weekly",
@@ -4467,6 +5061,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/timesheets/weekly",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/timesheets",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4501,6 +5101,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/employees/timesheets",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/view/:id",
@@ -4539,6 +5145,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4575,6 +5187,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/employees",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/goals/reports",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4611,6 +5229,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/goals/reports",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/goals/settings",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4647,6 +5271,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/goals/settings",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/goals",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4681,6 +5311,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/goals",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/help",
@@ -4761,6 +5397,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/integrations/activepieces",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/integrations/ever-async",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4795,6 +5437,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/integrations/ever-async",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/integrations/ever-connect/:integrationTenantId",
@@ -4833,6 +5481,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/integrations/ever-connect/:integrationTenantId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/integrations/ever-connect",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4867,6 +5521,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/integrations/ever-connect",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/integrations/gauzy-ai",
@@ -4905,6 +5565,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/integrations/gauzy-ai",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/integrations/github",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -4939,6 +5605,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/integrations/github",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/integrations/hubstaff",
@@ -4977,6 +5649,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/integrations/hubstaff",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/integrations/makecom",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5011,6 +5689,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/integrations/makecom",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/integrations/new",
@@ -5049,6 +5733,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/integrations/new",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/integrations/plane",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5083,6 +5773,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/integrations/plane",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/integrations/plugins",
@@ -5121,6 +5817,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/integrations/plugins",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/integrations/sim",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5155,6 +5857,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/integrations/sim",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/integrations/upwork",
@@ -5193,6 +5901,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/integrations/upwork",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/integrations/zapier",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5227,6 +5941,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/integrations/zapier",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/integrations",
@@ -5265,6 +5985,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/integrations",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/jobs/employee",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5301,6 +6027,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/jobs/employee",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/jobs/matching",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5337,6 +6069,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/jobs/matching",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/jobs/proposal-template",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5373,6 +6111,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/jobs/proposal-template",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/jobs/search",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5409,6 +6153,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/jobs/search",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/jobs",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5443,6 +6193,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/jobs",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/legal/cookies",
@@ -5491,6 +6247,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/privacy",
 			"reason": "link to a Gauzy legal page"
+		},
+		{
+			"route": "/pages/legal/cookies",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/legal/privacy",
@@ -5559,6 +6321,12 @@
 			"reason": "link to a Gauzy legal page"
 		},
 		{
+			"route": "/pages/legal/privacy",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/legal/terms",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5613,6 +6381,12 @@
 			"reason": "link to a Gauzy legal page"
 		},
 		{
+			"route": "/pages/legal/terms",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/legal",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5667,6 +6441,12 @@
 			"reason": "link to a Gauzy legal page"
 		},
 		{
+			"route": "/pages/legal",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/approval-policy",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5701,6 +6481,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/approval-policy",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/departments",
@@ -5739,6 +6525,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/departments",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/documents",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5773,6 +6565,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/documents",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/employment-types",
@@ -5811,6 +6609,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/employment-types",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/equipment-sharing-policy",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5845,6 +6649,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/equipment-sharing-policy",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/equipment-sharing",
@@ -5883,6 +6693,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/equipment-sharing",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/equipment",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5917,6 +6733,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/equipment",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/expense-recurring",
@@ -5955,6 +6777,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/expense-recurring",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/help-center",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -5989,6 +6817,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/help-center",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/inventory/:itemId/variants/:itemVariantId",
@@ -6027,6 +6861,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/inventory/:itemId/variants/:itemVariantId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/inventory/create",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6061,6 +6901,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/inventory/create",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/inventory/edit/:id",
@@ -6099,6 +6945,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/inventory/edit/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/inventory/merchants",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6133,6 +6985,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/inventory/merchants",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/inventory/product-categories",
@@ -6171,6 +7029,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/inventory/product-categories",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/inventory/product-types",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6205,6 +7069,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/inventory/product-types",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/inventory/view/:id",
@@ -6243,6 +7113,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/inventory/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/inventory/warehouses",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6277,6 +7153,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/inventory/warehouses",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/inventory",
@@ -6315,6 +7197,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/inventory",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/projects/:id/edit",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6349,6 +7237,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/projects/:id/edit",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/projects/create",
@@ -6387,6 +7281,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/projects/create",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/projects",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6421,6 +7321,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/projects",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/tags",
@@ -6459,6 +7365,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/tags",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/teams",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6493,6 +7405,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organization/teams",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/vendors",
@@ -6531,6 +7449,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organization/vendors",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organizations/edit/:id/location",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6565,6 +7489,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organizations/edit/:id/location",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organizations/edit/:id/main",
@@ -6603,6 +7533,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organizations/edit/:id/main",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organizations/edit/:id/settings",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6637,6 +7573,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organizations/edit/:id/settings",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organizations/edit/:id",
@@ -6675,6 +7617,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/organizations/edit/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organizations",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6709,6 +7657,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/organizations",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/playground",
@@ -6747,6 +7701,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/playground",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/projects",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6781,6 +7741,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/projects",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/reports/accounting",
@@ -6819,6 +7785,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/reports/accounting",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/reports/all",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6853,6 +7825,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/reports/all",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/reports/amounts-owed",
@@ -6891,6 +7869,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/reports/amounts-owed",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/reports/apps-urls",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6925,6 +7909,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/reports/apps-urls",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/reports/client-budgets",
@@ -6963,6 +7953,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/reports/client-budgets",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/reports/daily-limits",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6999,6 +7995,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/reports/daily-limits",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/reports/expense",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7035,6 +8037,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/reports/expense",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/reports/manual-time-edits",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7071,6 +8079,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/reports/manual-time-edits",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/reports/payments",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7107,6 +8121,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/reports/payments",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/reports/project-budgets",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7141,6 +8161,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/reports/project-budgets",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/reports/time-activity",
@@ -7185,6 +8211,12 @@
 			"reason": "link to the Gauzy downloads page"
 		},
 		{
+			"route": "/pages/reports/time-activity",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/reports/weekly-limits",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7219,6 +8251,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/reports/weekly-limits",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/reports/weekly",
@@ -7257,6 +8295,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/reports/weekly",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/reports",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7291,6 +8335,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/reports",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales/estimates",
@@ -7329,6 +8379,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/sales/estimates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/sales/invoices",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7363,6 +8419,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/sales/invoices",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales/payments",
@@ -7401,6 +8463,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/sales/payments",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/sales/pipelines/:pipelineId/deals/:dealId/edit",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7435,6 +8503,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/sales/pipelines/:pipelineId/deals/:dealId/edit",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales/pipelines/:pipelineId/deals/create",
@@ -7473,6 +8547,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/sales/pipelines/:pipelineId/deals/create",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/sales/pipelines/:pipelineId/deals",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7507,6 +8587,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/sales/pipelines/:pipelineId/deals",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales/pipelines",
@@ -7545,6 +8631,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/sales/pipelines",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/sales/proposals",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7579,6 +8671,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/sales/proposals",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales",
@@ -7617,6 +8715,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/sales",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/accounting-templates",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7651,6 +8755,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/accounting-templates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/ai",
@@ -7689,6 +8799,54 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/ai",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/settings/api-tokens",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/pages/settings/api-tokens",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/pages/settings/api-tokens",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/pages/settings/api-tokens",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/pages/settings/api-tokens",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "link to the company website (footer of every page)"
+		},
+		{
+			"route": "/pages/settings/api-tokens",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/api-tokens",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/billing",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7723,6 +8881,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/billing",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/connected-identities",
@@ -7761,6 +8925,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/connected-identities",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/custom-smtp/organization",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7795,6 +8965,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/custom-smtp/organization",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/custom-smtp/tenant",
@@ -7833,6 +9009,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/custom-smtp/tenant",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/custom-smtp",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7867,6 +9049,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/custom-smtp",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/danger-zone",
@@ -7905,6 +9093,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/danger-zone",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/documents-inbound",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -7939,6 +9133,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/documents-inbound",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/documents",
@@ -7977,6 +9177,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/documents",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/email-history",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8011,6 +9217,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/email-history",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/email-templates",
@@ -8049,6 +9261,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/email-templates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/features/organization",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8083,6 +9301,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/features/organization",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/features/tenant",
@@ -8121,6 +9345,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/features/tenant",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/features",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8155,6 +9385,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/features",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/file-storage",
@@ -8193,6 +9429,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/file-storage",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/general",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8227,6 +9469,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/general",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/import-export/export",
@@ -8265,6 +9513,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/import-export/export",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/import-export/external-redirect",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8299,6 +9553,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/import-export/external-redirect",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/import-export/import",
@@ -8337,6 +9597,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/import-export/import",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/import-export",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8371,6 +9637,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/import-export",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/monitoring",
@@ -8409,6 +9681,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/monitoring",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/oauth-clients",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8443,6 +9721,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/oauth-clients",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/roles-permissions",
@@ -8481,6 +9765,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/roles-permissions",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/sms-gateway",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8515,6 +9805,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/sms-gateway",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/settings/usage-statistics",
@@ -8553,6 +9849,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/settings/usage-statistics",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8587,6 +9889,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/tasks/dashboard",
@@ -8625,6 +9933,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/tasks/dashboard",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/tasks/me",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8659,6 +9973,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/tasks/me",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/tasks/settings/:id",
@@ -8697,6 +10017,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/tasks/settings/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/tasks/team",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8731,6 +10057,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/tasks/team",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/tasks",
@@ -8769,6 +10101,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/tasks",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/users/edit/:id/location",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8803,6 +10141,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/users/edit/:id/location",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/users/edit/:id/main",
@@ -8841,6 +10185,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/users/edit/:id/main",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/users/edit/:id/organizations",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8875,6 +10225,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/users/edit/:id/organizations",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/users/edit/:id/settings",
@@ -8913,6 +10269,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/users/edit/:id/settings",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/users/edit/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8949,6 +10311,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/users/edit/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/users/invites",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -8985,6 +10353,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/users/invites",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/users",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -9021,6 +10395,12 @@
 			"reason": "link to the Gauzy website (logo and footer of every page)"
 		},
 		{
+			"route": "/pages/users",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -9055,6 +10435,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/server-down",
@@ -9753,6 +11139,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/candidates/edit/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/candidates/edit/:id/profile",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -9787,6 +11179,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/candidates/edit/:id/profile",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/candidates/edit/:id/profile/account",
@@ -9825,6 +11223,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/candidates/edit/:id/profile/account",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/candidates/edit/:id/profile/documents",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -9859,6 +11263,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/candidates/edit/:id/profile/documents",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/candidates/edit/:id/profile/employment",
@@ -9897,6 +11307,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/candidates/edit/:id/profile/employment",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/candidates/edit/:id/profile/experience",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -9931,6 +11347,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/candidates/edit/:id/profile/experience",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/candidates/edit/:id/profile/feedbacks",
@@ -9969,6 +11391,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/candidates/edit/:id/profile/feedbacks",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/candidates/edit/:id/profile/hiring",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10003,6 +11431,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/candidates/edit/:id/profile/hiring",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/candidates/edit/:id/profile/history",
@@ -10041,6 +11475,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/candidates/edit/:id/profile/history",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/candidates/edit/:id/profile/interview",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10075,6 +11515,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/candidates/edit/:id/profile/interview",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/candidates/edit/:id/profile/location",
@@ -10113,6 +11559,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/candidates/edit/:id/profile/location",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/candidates/edit/:id/profile/rates",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10147,6 +11599,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/candidates/edit/:id/profile/rates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/candidates/edit/:id/profile/tasks",
@@ -10185,6 +11643,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/candidates/edit/:id/profile/tasks",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/candidates/interviews",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10219,6 +11683,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/candidates/interviews",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/candidates/interviews/calendar",
@@ -10257,6 +11727,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/candidates/interviews/calendar",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/candidates/interviews/criterion",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10291,6 +11767,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/candidates/interviews/criterion",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/candidates/interviews/interview_panel",
@@ -10329,6 +11811,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/candidates/interviews/interview_panel",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/candidates/invites",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10363,6 +11851,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/candidates/invites",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/candidates/statistic",
@@ -10401,6 +11895,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/candidates/statistic",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/sales/invoices/add",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10435,6 +11935,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/sales/invoices/add",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales/invoices/edit/:id",
@@ -10473,6 +11979,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/sales/invoices/edit/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/sales/invoices/estimates",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10507,6 +12019,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/sales/invoices/estimates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales/invoices/estimates/add",
@@ -10545,6 +12063,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/sales/invoices/estimates/add",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/sales/invoices/estimates/edit/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10579,6 +12103,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/sales/invoices/estimates/edit/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales/invoices/estimates/view/:id",
@@ -10617,6 +12147,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/sales/invoices/estimates/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/sales/invoices/payments/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10651,6 +12187,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/sales/invoices/payments/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales/invoices/received-estimates",
@@ -10689,6 +12231,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/sales/invoices/received-estimates",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/sales/invoices/received-invoices",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10723,6 +12271,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/sales/invoices/received-invoices",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales/invoices/recurring",
@@ -10761,6 +12315,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
 		},
 		{
+			"route": "/pages/sales/invoices/recurring",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/sales/invoices/view/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10795,6 +12355,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the route generator lists lazily loaded children under every parent"
+		},
+		{
+			"route": "/pages/sales/invoices/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/accounting/expense-recurring/view/:id",
@@ -10833,6 +12399,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
 		},
 		{
+			"route": "/pages/accounting/expense-recurring/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting/expenses/view/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10867,6 +12439,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/accounting/expenses/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/accounting/income/view/:id",
@@ -10905,6 +12483,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
 		},
 		{
+			"route": "/pages/accounting/income/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/accounting/payments/view/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -10939,6 +12523,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/accounting/payments/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/employees/approvals/view/:id",
@@ -10977,6 +12567,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
 		},
 		{
+			"route": "/pages/employees/approvals/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/employees/recurring-expenses/view/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11011,6 +12607,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/employees/recurring-expenses/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/goals/settings/kpi/:id",
@@ -11049,6 +12651,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
 		},
 		{
+			"route": "/pages/goals/settings/kpi/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/goals/settings/time-frame/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11083,6 +12691,96 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/time-frame/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/goals/settings/template/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/template/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/template/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/template/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/template/:id",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/template/:id",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/template/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/goals/settings/kpi-template/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/kpi-template/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/kpi-template/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/kpi-template/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/kpi-template/:id",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/kpi-template/:id",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/goals/settings/kpi-template/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/equipment/view/:id",
@@ -11121,6 +12819,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
 		},
 		{
+			"route": "/pages/organization/equipment/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/expense-recurring/view/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11155,6 +12859,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/organization/expense-recurring/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/organization/teams/view/:id",
@@ -11193,6 +12903,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
 		},
 		{
+			"route": "/pages/organization/teams/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/vendors/view/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11227,6 +12943,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/organization/vendors/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/sales/payments/view/:id",
@@ -11265,6 +12987,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
 		},
 		{
+			"route": "/pages/sales/payments/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/tasks/view/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11299,6 +13027,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a record-view route the walk opens since the route list was regenerated after #10254"
+		},
+		{
+			"route": "/pages/tasks/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/goals/initiatives",
@@ -11337,6 +13071,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since #10779 (Goals → Initiatives pages) added it to the route list"
 		},
 		{
+			"route": "/pages/goals/initiatives",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/goals/initiatives/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11371,6 +13111,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since #10779 (Goals → Initiatives pages) added it to the route list"
+		},
+		{
+			"route": "/pages/goals/initiatives/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/integrations/ever-works",
@@ -11409,6 +13155,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Ever Works integration pages (#10765) added it to the route list"
 		},
 		{
+			"route": "/pages/integrations/ever-works",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/integrations/ever-works/:integrationTenantId",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11443,6 +13195,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Ever Works integration pages (#10765) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/ever-works/:integrationTenantId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/pages/inbox",
@@ -11481,6 +13239,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Inbox UI plugin (#10802, /pages/inbox) added it to the route list"
 		},
 		{
+			"route": "/pages/inbox",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/inbox/mailbox",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11517,6 +13281,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Inbox UI plugin (#10893, My mailbox) added it to the route list"
 		},
 		{
+			"route": "/pages/inbox/mailbox",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/inbox-mailboxes",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11553,6 +13323,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Inbox UI plugin (#10893, Settings → Inbox → Mailboxes) added it to the route list"
 		},
 		{
+			"route": "/pages/settings/inbox-mailboxes",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/settings/inbox-providers",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11589,6 +13365,12 @@
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Inbox UI plugin (#10873, Settings → Inbox → Providers) added it to the route list"
 		},
 		{
+			"route": "/pages/settings/inbox-providers",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
 			"route": "/pages/organization/projects/view/:id",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -11623,6 +13405,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/",
 			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since #11163 (the project view page of #11118) added it to the route list"
+		},
+		{
+			"route": "/pages/organization/projects/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
 			"route": "/legal/dpia",
@@ -11743,6 +13531,600 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/subprocessors",
 			"reason": "link to a Gauzy legal page, written in the DPIA Support Pack vendored from @ever-co/legal 0.5.0 (packages/plugins/legal-ui/src/lib/content/dpia.en.generated.ts)"
+		},
+		{
+			"route": "/pages/legal/dpia",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/settings/whats-new",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/pages/settings/whats-new",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/pages/settings/whats-new",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/pages/settings/whats-new",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/pages/settings/whats-new",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "link to the company website (footer of every page)"
+		},
+		{
+			"route": "/pages/settings/whats-new",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/pages/settings/whats-new",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/integrations/asana",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, Integrations → Asana) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, Integrations → Asana) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, Integrations → Asana) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, Integrations → Asana) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, Integrations → Asana) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, Integrations → Asana) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/integrations/asana/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana/:integrationId",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana/:integrationId",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Asana integration (c3187dc24e, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/asana/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/integrations/linear",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, Integrations → Linear) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, Integrations → Linear) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, Integrations → Linear) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, Integrations → Linear) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, Integrations → Linear) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, Integrations → Linear) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/integrations/linear/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear/:integrationId",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear/:integrationId",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Linear integration (1ab85d975c, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/linear/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/integrations/trello",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, Integrations → Trello) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, Integrations → Trello) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, Integrations → Trello) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, Integrations → Trello) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, Integrations → Trello) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, Integrations → Trello) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/integrations/trello/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello/:integrationId",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello/:integrationId",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Trello integration UI (570f32ffe9, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/trello/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/tasks/trash",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task trash (1182c05665, Tasks → Trash) added it to the route list"
+		},
+		{
+			"route": "/pages/tasks/trash",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task trash (1182c05665, Tasks → Trash) added it to the route list"
+		},
+		{
+			"route": "/pages/tasks/trash",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task trash (1182c05665, Tasks → Trash) added it to the route list"
+		},
+		{
+			"route": "/pages/tasks/trash",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task trash (1182c05665, Tasks → Trash) added it to the route list"
+		},
+		{
+			"route": "/pages/tasks/trash",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task trash (1182c05665, Tasks → Trash) added it to the route list"
+		},
+		{
+			"route": "/pages/tasks/trash",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task trash (1182c05665, Tasks → Trash) added it to the route list"
+		},
+		{
+			"route": "/pages/tasks/trash",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/settings/automations",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task automations UI (eaffba35cb, Settings → Automations) added it to the route list"
+		},
+		{
+			"route": "/pages/settings/automations",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task automations UI (eaffba35cb, Settings → Automations) added it to the route list"
+		},
+		{
+			"route": "/pages/settings/automations",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task automations UI (eaffba35cb, Settings → Automations) added it to the route list"
+		},
+		{
+			"route": "/pages/settings/automations",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task automations UI (eaffba35cb, Settings → Automations) added it to the route list"
+		},
+		{
+			"route": "/pages/settings/automations",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task automations UI (eaffba35cb, Settings → Automations) added it to the route list"
+		},
+		{
+			"route": "/pages/settings/automations",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the task automations UI (eaffba35cb, Settings → Automations) added it to the route list"
+		},
+		{
+			"route": "/pages/settings/automations",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/integrations/jira",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, Integrations → Jira) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, Integrations → Jira) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, Integrations → Jira) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, Integrations → Jira) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, Integrations → Jira) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, Integrations → Jira) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/integrations/jira/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira/:integrationId",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira/:integrationId",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the Jira integration UI (#11865, dc3ae1bdad, the page of one connection) added it to the route list"
+		},
+		{
+			"route": "/pages/integrations/jira/:integrationId",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/favorites",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the sidebar favorites page (7594c680f0, #12105) added it to the route list"
+		},
+		{
+			"route": "/pages/favorites",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the sidebar favorites page (7594c680f0, #12105) added it to the route list"
+		},
+		{
+			"route": "/pages/favorites",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the sidebar favorites page (7594c680f0, #12105) added it to the route list"
+		},
+		{
+			"route": "/pages/favorites",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the sidebar favorites page (7594c680f0, #12105) added it to the route list"
+		},
+		{
+			"route": "/pages/favorites",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the sidebar favorites page (7594c680f0, #12105) added it to the route list"
+		},
+		{
+			"route": "/pages/favorites",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the sidebar favorites page (7594c680f0, #12105) added it to the route list"
+		},
+		{
+			"route": "/pages/favorites",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/sales/pipelines/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the pipeline view page (0603829afd, #12161) added it to the route list"
+		},
+		{
+			"route": "/pages/sales/pipelines/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the pipeline view page (0603829afd, #12161) added it to the route list"
+		},
+		{
+			"route": "/pages/sales/pipelines/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the pipeline view page (0603829afd, #12161) added it to the route list"
+		},
+		{
+			"route": "/pages/sales/pipelines/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the pipeline view page (0603829afd, #12161) added it to the route list"
+		},
+		{
+			"route": "/pages/sales/pipelines/view/:id",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the pipeline view page (0603829afd, #12161) added it to the route list"
+		},
+		{
+			"route": "/pages/sales/pipelines/view/:id",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the pipeline view page (0603829afd, #12161) added it to the route list"
+		},
+		{
+			"route": "/pages/sales/pipelines/view/:id",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/ai-chat",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the full-page AI chat (#12185) added it to the route list"
+		},
+		{
+			"route": "/pages/ai-chat",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the full-page AI chat (#12185) added it to the route list"
+		},
+		{
+			"route": "/pages/ai-chat",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the full-page AI chat (#12185) added it to the route list"
+		},
+		{
+			"route": "/pages/ai-chat",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the full-page AI chat (#12185) added it to the route list"
+		},
+		{
+			"route": "/pages/ai-chat",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the full-page AI chat (#12185) added it to the route list"
+		},
+		{
+			"route": "/pages/ai-chat",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "the same sidebar or footer link as on every other page, on a route the walk opens since the full-page AI chat (#12185) added it to the route list"
+		},
+		{
+			"route": "/pages/ai-chat",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/",
+			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		}
 	]
 }

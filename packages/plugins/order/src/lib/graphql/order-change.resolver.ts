@@ -24,6 +24,7 @@ import { OrderHistoryService } from './../order-history/order-history.service';
 import { OrderSummaryService } from './../order-summary/order-summary.service';
 import { OrderTransactionService } from './../order-transaction/order-transaction.service';
 import { ORDER_PERMISSIONS } from './../order.permissions';
+import { OrderFeatures } from './../order.features';
 import {
 	ORDER_CHANGE_ACTION_TYPES,
 	ORDER_CHANGE_STATUSES,
@@ -70,10 +71,14 @@ import {
  * caller with nothing red anywhere. One statement on the class puts every field behind it, and a tenant
  * that switched the capability off is answered the refusal a disabled capability's routes answer with a
  * 404.
+ *
+ * `FEATURE_ORDER` stands beside it, the code every order route is gated on, so GraphQL never serves an
+ * order REST refuses.
  */
 @Resolver('OrderChange')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 export class OrderChangeResolver {
 	constructor(

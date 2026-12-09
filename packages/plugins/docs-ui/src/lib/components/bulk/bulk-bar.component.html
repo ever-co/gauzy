@@ -1,28 +1,39 @@
-<ng-container *ngIf="count > 0">
+@if (count > 0) {
 	<!-- Decorative click-catcher: `Esc` (the component's document listener) is the
-	     keyboard equivalent, and the popover itself is reachable from the button
-	     that opened it — so the scrim is hidden from assistive tech rather than
-	     given a fake role. -->
-	<div class="docs-bulk-scrim" *ngIf="openPanel" aria-hidden="true" (click)="closePanel()" (keyup.escape)="closePanel()"></div>
-
-	<div class="docs-bulk" [nbSpinner]="busy" nbSpinnerStatus="primary" [attr.aria-label]="'DOCS.A11Y.SELECTION_STATUS' | translate">
-		<div class="docs-bulk-notice" *ngIf="overLimit" role="status">
-			<nb-icon icon="alert-circle-outline"></nb-icon>
-			<span>{{ 'DOCS.BULK.LIMIT_REACHED' | translate : { max: maxIds } }}</span>
-		</div>
-
+  keyboard equivalent, and the popover itself is reachable from the button
+  that opened it — so the scrim is hidden from assistive tech rather than
+  given a fake role. -->
+	@if (openPanel) {
+		<div class="docs-bulk-scrim" aria-hidden="true" (click)="closePanel()" (keyup.escape)="closePanel()"></div>
+	}
+	<div
+		class="docs-bulk"
+		[nbSpinner]="busy"
+		nbSpinnerStatus="primary"
+		[attr.aria-label]="'DOCS.A11Y.SELECTION_STATUS' | translate"
+	>
+		@if (overLimit) {
+			<div class="docs-bulk-notice" role="status">
+				<nb-icon icon="alert-circle-outline"></nb-icon>
+				<span>{{ 'DOCS.BULK.LIMIT_REACHED' | translate: { max: maxIds } }}</span>
+			</div>
+		}
 		<div class="docs-bulk-bar">
 			<div class="docs-bulk-count">
 				<nb-icon icon="checkmark-square-2-outline"></nb-icon>
-				<span>{{ 'DOCS.BULK.SELECTED' | translate : { count: count } }}</span>
+				<span>{{ 'DOCS.BULK.SELECTED' | translate: { count: count } }}</span>
 			</div>
-
 			<span class="docs-bulk-divider" aria-hidden="true"></span>
-
 			<div class="docs-bulk-actions">
-				<ng-container *ngIf="reviewMode; else manageActions">
+				@if (reviewMode) {
 					<ng-template [ngxPermissionsOnly]="docsPermissions.review">
-						<button nbButton size="small" status="success" [disabled]="busy" (click)="run('REVIEW_APPROVE')">
+						<button
+							nbButton
+							size="small"
+							status="success"
+							[disabled]="busy"
+							(click)="run('REVIEW_APPROVE')"
+						>
 							<nb-icon icon="checkmark-outline"></nb-icon>
 							{{ 'DOCS.BULK.APPROVE' | translate }}
 						</button>
@@ -39,15 +50,27 @@
 							{{ 'DOCS.BULK.REJECT' | translate }}
 						</button>
 					</ng-template>
-				</ng-container>
-
-				<ng-template #manageActions>
+				} @else {
 					<ng-template [ngxPermissionsOnly]="docsPermissions.manage">
-						<button nbButton ghost size="small" class="docs-bulk-action" [disabled]="busy" (click)="run('ARCHIVE')">
+						<button
+							nbButton
+							ghost
+							size="small"
+							class="docs-bulk-action"
+							[disabled]="busy"
+							(click)="run('ARCHIVE')"
+						>
 							<nb-icon icon="archive-outline"></nb-icon>
 							{{ 'DOCS.BULK.ARCHIVE' | translate }}
 						</button>
-						<button nbButton ghost size="small" class="docs-bulk-action" [disabled]="busy" (click)="run('UNARCHIVE')">
+						<button
+							nbButton
+							ghost
+							size="small"
+							class="docs-bulk-action"
+							[disabled]="busy"
+							(click)="run('UNARCHIVE')"
+						>
 							<nb-icon icon="undo-outline"></nb-icon>
 							{{ 'DOCS.BULK.RESTORE' | translate }}
 						</button>
@@ -64,10 +87,9 @@
 							[nbTooltip]="'DOCS.BULK.SET_CATEGORIES_HINT' | translate"
 							(click)="setCategories()"
 						>
-							<nb-icon icon="grid-outline"></nb-icon>
+							<nb-icon icon="layers-outline"></nb-icon>
 							{{ 'DOCS.BULK.CATEGORIES' | translate }}
 						</button>
-
 						<div class="docs-bulk-anchor">
 							<button
 								nbButton
@@ -84,40 +106,51 @@
 								{{ 'DOCS.BULK.SECTION_TAGS' | translate }}
 								<nb-icon class="docs-bulk-caret" icon="chevron-up-outline"></nb-icon>
 							</button>
-
-							<div
-								class="docs-bulk-popover docs-bulk-popover--tags"
-								*ngIf="openPanel === 'tags'"
-								role="dialog"
-								[attr.aria-label]="'DOCS.BULK.SECTION_TAGS' | translate"
-							>
-								<h6 class="docs-bulk-popover-title">{{ 'DOCS.BULK.SECTION_TAGS' | translate }}</h6>
-								<ga-tags-color-input
-									class="docs-bulk-tags-picker"
-									[multiple]="true"
-									[isOrgLevel]="true"
-									[label]="false"
-									[selectedTags]="tags"
-									(selectedTagsEvent)="tags = $event"
-								></ga-tags-color-input>
-								<div class="docs-bulk-popover-actions">
-									<button nbButton size="small" status="primary" [disabled]="busy || !hasTagSelection" (click)="addTags()">
-										{{ 'DOCS.BULK.TAGS_ADD' | translate }}
-									</button>
-									<button nbButton ghost size="small" [disabled]="busy || !hasTagSelection" (click)="removeTags()">
-										{{ 'DOCS.BULK.TAGS_REMOVE' | translate }}
-									</button>
+							@if (openPanel === 'tags') {
+								<div
+									class="docs-bulk-popover docs-bulk-popover--tags"
+									role="dialog"
+									[attr.aria-label]="'DOCS.BULK.SECTION_TAGS' | translate"
+								>
+									<h6 class="docs-bulk-popover-title">{{ 'DOCS.BULK.SECTION_TAGS' | translate }}</h6>
+									<ga-tags-color-input
+										class="docs-bulk-tags-picker"
+										[multiple]="true"
+										[isOrgLevel]="true"
+										[label]="false"
+										[selectedTags]="tags"
+										(selectedTagsEvent)="tags = $event"
+									></ga-tags-color-input>
+									<div class="docs-bulk-popover-actions">
+										<button
+											nbButton
+											size="small"
+											status="primary"
+											[disabled]="busy || !hasTagSelection"
+											(click)="addTags()"
+										>
+											{{ 'DOCS.BULK.TAGS_ADD' | translate }}
+										</button>
+										<button
+											nbButton
+											ghost
+											size="small"
+											[disabled]="busy || !hasTagSelection"
+											(click)="removeTags()"
+										>
+											{{ 'DOCS.BULK.TAGS_REMOVE' | translate }}
+										</button>
+									</div>
 								</div>
-							</div>
+							}
 						</div>
-
 						<ng-template [ngxPermissionsOnly]="docsPermissions.aiImport">
 							<div class="docs-bulk-anchor">
 								<button
 									nbButton
 									ghost
 									size="small"
-									class="docs-bulk-action"
+									class="docs-bulk-action docs-bulk-action--icon"
 									[class.docs-bulk-action--open]="openPanel === 'more'"
 									[disabled]="busy"
 									aria-haspopup="dialog"
@@ -128,36 +161,37 @@
 								>
 									<nb-icon icon="more-horizontal-outline"></nb-icon>
 								</button>
-
-								<div
-									class="docs-bulk-popover docs-bulk-popover--menu"
-									*ngIf="openPanel === 'more'"
-									role="dialog"
-									[attr.aria-label]="'DOCS.BULK.SECTION_KNOWLEDGE' | translate"
-								>
-									<h6 class="docs-bulk-popover-title">{{ 'DOCS.BULK.SECTION_KNOWLEDGE' | translate }}</h6>
-									<button
-										type="button"
-										class="docs-bulk-menu-item"
-										[disabled]="busy"
-										(click)="run('KNOWLEDGE_IMPORT')"
+								@if (openPanel === 'more') {
+									<div
+										class="docs-bulk-popover docs-bulk-popover--menu"
+										role="dialog"
+										[attr.aria-label]="'DOCS.BULK.SECTION_KNOWLEDGE' | translate"
 									>
-										<nb-icon icon="cloud-upload-outline"></nb-icon>
-										{{ 'DOCS.BULK.KNOWLEDGE_IMPORT' | translate }}
-									</button>
-									<button
-										type="button"
-										class="docs-bulk-menu-item"
-										[disabled]="busy"
-										(click)="run('KNOWLEDGE_EXCLUDE')"
-									>
-										<nb-icon icon="slash-outline"></nb-icon>
-										{{ 'DOCS.BULK.KNOWLEDGE_EXCLUDE' | translate }}
-									</button>
-								</div>
+										<h6 class="docs-bulk-popover-title">
+											{{ 'DOCS.BULK.SECTION_KNOWLEDGE' | translate }}
+										</h6>
+										<button
+											type="button"
+											class="docs-bulk-menu-item"
+											[disabled]="busy"
+											(click)="run('KNOWLEDGE_IMPORT')"
+										>
+											<nb-icon icon="cloud-upload-outline"></nb-icon>
+											{{ 'DOCS.BULK.KNOWLEDGE_IMPORT' | translate }}
+										</button>
+										<button
+											type="button"
+											class="docs-bulk-menu-item"
+											[disabled]="busy"
+											(click)="run('KNOWLEDGE_EXCLUDE')"
+										>
+											<nb-icon icon="slash-outline"></nb-icon>
+											{{ 'DOCS.BULK.KNOWLEDGE_EXCLUDE' | translate }}
+										</button>
+									</div>
+								}
 							</div>
 						</ng-template>
-
 						<ng-template [ngxPermissionsOnly]="docsPermissions.delete">
 							<span class="docs-bulk-divider" aria-hidden="true"></span>
 							<button
@@ -174,11 +208,9 @@
 							</button>
 						</ng-template>
 					</ng-template>
-				</ng-template>
+				}
 			</div>
-
 			<span class="docs-bulk-divider" aria-hidden="true"></span>
-
 			<button
 				nbButton
 				ghost
@@ -192,33 +224,38 @@
 			</button>
 		</div>
 	</div>
-</ng-container>
+}
 
-<div class="docs-bulk-errors" *ngIf="errors.length">
-	<button
-		class="docs-bulk-errors-head"
-		type="button"
-		[attr.aria-expanded]="errorsExpanded"
-		(click)="errorsExpanded = !errorsExpanded"
-	>
-		<nb-icon class="docs-bulk-errors-icon" icon="alert-triangle-outline"></nb-icon>
-		<span class="docs-bulk-errors-title">{{ 'DOCS.BULK.RESULT_ERRORS_TITLE' | translate }}</span>
-		<span class="docs-bulk-errors-count">{{ errors.length }}</span>
-		<nb-icon [icon]="errorsExpanded ? 'chevron-up-outline' : 'chevron-down-outline'"></nb-icon>
-	</button>
-
-	<div class="docs-bulk-errors-body" *ngIf="errorsExpanded">
-		<dl class="docs-bulk-error-list">
-			<ng-container *ngFor="let error of inlineErrors">
-				<dt><code>{{ error.id }}</code></dt>
-				<dd>{{ error.code }}</dd>
-			</ng-container>
-		</dl>
-		<div class="docs-bulk-popover-actions">
-			<button nbButton ghost size="small" (click)="copyReport()">
-				<nb-icon icon="clipboard-outline"></nb-icon>
-				{{ 'DOCS.BULK.COPY_REPORT' | translate }}
-			</button>
-		</div>
+@if (errors.length) {
+	<div class="docs-bulk-errors">
+		<button
+			class="docs-bulk-errors-head"
+			type="button"
+			[attr.aria-expanded]="errorsExpanded"
+			(click)="errorsExpanded = !errorsExpanded"
+		>
+			<nb-icon class="docs-bulk-errors-icon" icon="alert-triangle-outline"></nb-icon>
+			<span class="docs-bulk-errors-title">{{ 'DOCS.BULK.RESULT_ERRORS_TITLE' | translate }}</span>
+			<span class="docs-bulk-errors-count">{{ errors.length }}</span>
+			<nb-icon [icon]="errorsExpanded ? 'chevron-up-outline' : 'chevron-down-outline'"></nb-icon>
+		</button>
+		@if (errorsExpanded) {
+			<div class="docs-bulk-errors-body">
+				<dl class="docs-bulk-error-list">
+					@for (error of inlineErrors; track error) {
+						<dt>
+							<code>{{ error.id }}</code>
+						</dt>
+						<dd>{{ error.code }}</dd>
+					}
+				</dl>
+				<div class="docs-bulk-popover-actions">
+					<button nbButton ghost size="small" (click)="copyReport()">
+						<nb-icon icon="clipboard-outline"></nb-icon>
+						{{ 'DOCS.BULK.COPY_REPORT' | translate }}
+					</button>
+				</div>
+			</div>
+		}
 	</div>
-</div>
+}

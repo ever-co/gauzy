@@ -64,6 +64,10 @@ export interface IEmployee extends IBasePerTenantAndOrganizationEntityModel, ITa
 	payPeriod?: PayPeriodEnum;
 	billRateValue?: number;
 	billRateCurrency?: CurrenciesEnum;
+	/** What the employee is paid per hour. Salary data: only the employee and rate editors read it. */
+	payRateValue?: number | null;
+	/** The pay rate's currency; empty, the organization's. */
+	payRateCurrency?: CurrenciesEnum | null;
 	minimumBillingRate?: number;
 	reWeeklyLimit?: number;
 	organizationDepartments?: IOrganizationDepartment[];
@@ -119,6 +123,16 @@ export interface IEmployee extends IBasePerTenantAndOrganizationEntityModel, ITa
 	isDeleted?: boolean;
 	/** `human` for a person (every row created through the employee routes), `agent` for an agent employee. */
 	kind?: EmployeeKindEnum;
+	/**
+	 * True for a member without an account (a placeholder): counted in reports, timesheets, budgets and invoices like
+	 * any member, but it never signs in and never runs a timer. False for every member with an account.
+	 */
+	isPlaceholder?: boolean;
+	/**
+	 * The email given when a member without an account was created, if any: shown in member lists and used to invite
+	 * the person to claim their time. Never a login. Null for every member with an account (their email is the user's).
+	 */
+	placeholderEmail?: string | null;
 	/**	Agent Settings */
 	allowAgentAppExit?: boolean;
 	allowLogoutFromAgentApp?: boolean;
@@ -176,11 +190,28 @@ export interface IEmployeeFindInput extends ITaggable {
 	isAway?: boolean;
 }
 
+/** An employee's pay rate, read by the employee or by a rate editor. */
+export interface IEmployeePayRate {
+	employeeId: ID;
+	payRateValue: number | null;
+	payRateCurrency: CurrenciesEnum | null;
+	/** The currency the pay rate is in: its own, else the organization's. */
+	currency: string | null;
+}
+
 export interface IEmployeeUpdateInput extends IBasePerTenantAndOrganizationEntityModel, ITaggable {
 	payPeriod?: PayPeriodEnum;
 	billRateValue?: number;
 	minimumBillingRate?: number;
 	billRateCurrency?: CurrenciesEnum;
+	payRateValue?: number | null;
+	payRateCurrency?: CurrenciesEnum | null;
+	/**
+	 * The day a billing or pay rate this update changes prices tracked time from: the time logs started on or after it
+	 * take the new rate, except time a live invoice bills. Without it all the time already tracked takes it, unless the
+	 * organization's time logs keep their rates (`timeLogsKeepTheirRates`): then only the time logs recorded from now on.
+	 */
+	ratesApplyFrom?: Date | string;
 	reWeeklyLimit?: number;
 	organizationDepartment?: IOrganizationDepartment;
 	organizationPosition?: IOrganizationPosition;
@@ -224,6 +255,12 @@ export interface IEmployeeUpdateInput extends IBasePerTenantAndOrganizationEntit
 	isTrackingTime?: boolean;
 	// True mean active, false away
 	isAway?: boolean;
+	/**
+	 * The time tracking switch as the caller's screen showed it. When it is sent and the stored switch differs, someone
+	 * changed it since that screen was read: the save is refused with 409 `TRACKING_SWITCH_CHANGED` and writes nothing.
+	 * A request flag, never stored.
+	 */
+	expectedIsTrackingEnabled?: boolean;
 }
 
 export interface IEmployeeCreateInput extends IBasePerTenantAndOrganizationEntityMutationInput, ITaggable {
@@ -334,4 +371,15 @@ export interface IEmployeeUpdateProfileStatus extends IBasePerTenantAndOrganizat
 export interface IMemberEntityBased {
 	memberIds?: ID[]; // Members of the given entity
 	managerIds?: ID[]; // Managers of the given entity
+}
+
+/** An employee's request that an admin change their rate. The employee is the caller, never named in the body. */
+export interface IEmployeeRateChangeRequestInput extends IBasePerTenantAndOrganizationEntityModel {
+	billRateValue: number;
+	billRateCurrency?: CurrenciesEnum;
+	reason?: string;
+}
+
+export interface IEmployeeRateChangeRequestResult {
+	notified: number;
 }

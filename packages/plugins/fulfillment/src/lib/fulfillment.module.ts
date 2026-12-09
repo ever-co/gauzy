@@ -1,4 +1,4 @@
-import { EventOutboxModule, GraphqlSubscriptionModule, RolePermissionModule } from '@gauzy/core';
+import { EventOutboxModule, FeatureModule, GraphqlSubscriptionModule, RolePermissionModule } from '@gauzy/core';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
@@ -53,6 +53,8 @@ import { FulfillmentStreamedEvents } from './fulfillment-streamed-events';
 	imports: [
 		// The controllers below are guarded, and the guard resolves the caller's permissions.
 		RolePermissionModule,
+		// `FeatureFlagGuard`, which the guarded classes here carry, reads the feature service.
+		FeatureModule,
 		TypeOrmModule.forFeature(ALL_FULFILLMENT_ENTITIES),
 		MikroOrmModule.forFeature(ALL_FULFILLMENT_ENTITIES),
 		// Every `fulfillment.*` event is appended by the same call that commits the move it describes, so

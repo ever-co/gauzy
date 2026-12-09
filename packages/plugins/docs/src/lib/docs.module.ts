@@ -2,7 +2,14 @@ import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { Logger, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { EventBusModule, FeatureModule, RolePermissionModule, TenantSettingModule } from '@gauzy/core';
+import {
+	EMBEDDING_MODEL_SOURCE,
+	EMBEDDING_SERVICE_OPTIONS,
+	EventBusModule,
+	FeatureModule,
+	RolePermissionModule,
+	TenantSettingModule
+} from '@gauzy/core';
 import { SchedulerModule } from '@gauzy/scheduler';
 import { DocumentActivityLogSubscriber } from './activity/document-activity-log.subscriber';
 import { ChatCaptureSubscriber } from './capture/chat-capture.subscriber';
@@ -15,10 +22,17 @@ import { DOCS_INBOUND_ADDRESS_RESOLVER, DOCS_INBOUND_EMAIL_ADAPTER } from './cap
 import { CommandHandlers } from './commands/handlers';
 import { Controllers } from './controllers';
 import { ALL_DOC_ENTITIES } from './entities';
+import { DocumentImportRunner } from './import/document-import.runner';
+import { DocumentImportService } from './import/document-import.service';
+import { DocumentImportStore } from './import/document-import.store';
+import { ImportTenantStorage } from './import/import-tenant-storage';
+import { DOCS_IMPORT_RUNNER, DOCS_IMPORT_STORE } from './import/document-import.types';
+import { DocumentPdfService } from './pdf/document-pdf.service';
 import { DocsAiService } from './knowledge/ai/docs-ai.service';
 import { DocsChatToolsService } from './knowledge/chat-tools/docs-chat-tools.service';
 import { DOCS_KNOWLEDGE_SEARCH_SERVICE } from './knowledge/chat-tools/docs-knowledge-search.types';
 import { DocumentClassifierService } from './knowledge/classification/document-classifier.service';
+import { DOCS_EMBEDDING_SERVICE_OPTIONS } from './knowledge/embedding/docs-embedding.options';
 import { EmbeddingService } from './knowledge/embedding/embedding.service';
 import { ExtractionProviders } from './knowledge/extraction';
 import { DocumentIndexService } from './knowledge/indexing/document-index.service';
@@ -125,6 +139,21 @@ const QUEUE_WORKER_ENABLED = isDocsQueueWorkerEnabled();
 		// pure producer.
 		...(QUEUE_WORKER_ENABLED ? [DocsProcessingWorker] : []),
 		DocsRecoveryService,
+		// The embedding service injects both as optional tokens: without them it would resolve no model, and
+		// every document would be indexed keyword-only without any error.
+		{ provide: EMBEDDING_MODEL_SOURCE, useExisting: DocsAiService },
+		{ provide: EMBEDDING_SERVICE_OPTIONS, useValue: DOCS_EMBEDDING_SERVICE_OPTIONS },
+		// Import of exported workspaces (`GAUZY_DOCS_IMPORT_ENABLED`): the request side, the `docs.import` runner the
+		// pipeline resolves by token, and its persistence / storage seam.
+		DocumentImportService,
+		DocumentImportStore,
+		{ provide: DOCS_IMPORT_STORE, useExisting: DocumentImportStore },
+		// The tenant's own storage settings for the import's background reads and writes (no request carries them).
+		ImportTenantStorage,
+		DocumentImportRunner,
+		{ provide: DOCS_IMPORT_RUNNER, useExisting: DocumentImportRunner },
+		// PDF export of a page or a subtree (`GAUZY_DOCS_PDF_EXPORT_ENABLED`).
+		DocumentPdfService,
 		// Registers docs_search / docs_read with the AI chat engine's tool registry
 		// (no-op when @gauzy/plugin-ai-chat is absent or GAUZY_DOCS_AI_ENABLED is false).
 		DocsChatToolsService,
@@ -155,6 +184,8 @@ const QUEUE_WORKER_ENABLED = isDocsQueueWorkerEnabled();
 		DocsQueueService,
 		DocsPipelineService,
 		DocsRecoveryService,
+		DocumentImportService,
+		DocumentPdfService,
 		RetrievalLogService,
 		DOCS_RETRIEVAL_LOG,
 		InboundAddressService,

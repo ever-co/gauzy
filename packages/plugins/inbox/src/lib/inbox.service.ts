@@ -14,7 +14,6 @@ import { Brackets, DataSource, In, SelectQueryBuilder } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
 	ID,
-	IInboxItem,
 	IInboxItemCounts,
 	IInboxItemFindInput,
 	IInboxItemOption,
@@ -24,6 +23,8 @@ import {
 	IInboxItemUpsertResult,
 	IInboxItemWithState,
 	IInboxItemWriter,
+	IInboxRecipientActions,
+	IInboxRecipientStateField,
 	IInboxRecipientStateInput,
 	IInboxReplyInput,
 	IInboxSourceReplyResult,
@@ -39,6 +40,8 @@ import {
 import { RequestContext } from '@gauzy/core';
 import { InboxItem } from './entities/inbox-item.entity';
 import { InboxItemRecipient } from './entities/inbox-item-recipient.entity';
+import { InboxItemFeed } from './inbox-item-feed';
+import { parseJson, toInboxItem } from './inbox-item.mapper';
 import { InboxSourceHandlerRegistry } from './inbox-source-handler.registry';
 import { InboxRealtime } from './realtime/inbox-realtime';
 
@@ -49,6 +52,7 @@ type RecipientChange = {
 	isArchived?: boolean;
 	archivedAt?: Date | null;
 	snoozedUntil?: Date | null;
+	doneAt?: Date | null;
 };
 type RecipientUpdate = QueryDeepPartialEntity<InboxItemRecipient>;
 type ItemUpdate = QueryDeepPartialEntity<InboxItem>;
@@ -84,30 +88,12 @@ const UPDATABLE_FIELDS = [
 	'metadata'
 ] as const satisfies ReadonlyArray<keyof IInboxItemUpsertInput & keyof InboxItem>;
 
-/** Parses a JSON column; a malformed document reads as `null` rather than failing the whole page. */
-function parseJson<T>(value: string | null | undefined): T | null {
-	if (value === null || value === undefined || value === '') return null;
-	try {
-		return JSON.parse(value) as T;
-	} catch {
-		return null;
-	}
-}
-
 function toJson(value: unknown): string | null {
 	return value === null || value === undefined ? null : JSON.stringify(value);
 }
 
-/** The item as the API answers it (JSON columns parsed). */
-export function toInboxItem(row: InboxItem): IInboxItem {
-	return {
-		...(row as unknown as IInboxItem),
-		options: parseJson<IInboxItemOption[]>(row.options),
-		response: parseJson<IInboxItemResponse>(row.response),
-		metadata: parseJson<Record<string, unknown>>(row.metadata),
-		requireReason: !!row.requireReason
-	};
-}
+// The item as the API answers it (JSON columns parsed); kept exported from here for existing imports.
+export { toInboxItem };
 
 /**
  * Where a page starts: after an item (the last one of the previous page, by the list's order), or at an offset (the
@@ -158,14 +144,16 @@ function decodeCursor(cursor?: string): InboxCursor {
  * identity, recipients limited to users of the item's tenant.
  */
 @Injectable()
-export class InboxService implements IInboxItemWriter {
+export class InboxService implements IInboxItemWriter, IInboxRecipientActions {
 	private readonly logger = new Logger(InboxService.name);
 
 	constructor(
 		private readonly dataSource: DataSource,
 		private readonly registry: InboxSourceHandlerRegistry,
 		/** Streams `inbox_item.created` to the recipients (G-P3-6); absent in bare test wiring. */
-		@Optional() private readonly realtime?: InboxRealtime
+		@Optional() private readonly realtime?: InboxRealtime,
+		/** Tells the observers (`INBOX_ITEM_FEED`) about every write; absent in bare test wiring. */
+		@Optional() private readonly feed?: InboxItemFeed
 	) {}
 
 	// ---------------------------------------------------------------- reads
@@ -242,9 +230,11 @@ export class InboxService implements IInboxItemWriter {
 	 */
 	async counts(): Promise<IInboxItemCounts> {
 		const { tenantId, userId } = this.caller();
-		const [unread, decisionsOpen, mailboxes] = await Promise.all([
+		const [unread, decisionsOpen, emailUnread, mailboxes] = await Promise.all([
 			this.recipientItems(tenantId, userId, { tab: InboxTabEnum.ALL, unread: true }).getCount(),
 			this.recipientItems(tenantId, userId, { tab: InboxTabEnum.DECISIONS }).getCount(),
+			// Every unread email item, the ones of no mailbox included (a mirrored email of a source has none).
+			this.recipientItems(tenantId, userId, { tab: InboxTabEnum.EMAIL, unread: true }).getCount(),
 			this.recipientItems(tenantId, userId, { tab: InboxTabEnum.ALL, unread: true })
 				.select('item.mailboxId', 'mailboxId')
 				.addSelect('COUNT(*)', 'unread')
@@ -256,7 +246,7 @@ export class InboxService implements IInboxItemWriter {
 			.map((row) => ({ mailboxId: row.mailboxId, unread: Number(row.unread) || 0 }))
 			.filter((row) => !!row.mailboxId && row.unread > 0)
 			.sort((a, b) => String(a.mailboxId).localeCompare(String(b.mailboxId)));
-		return { unread, decisionsOpen, byMailbox };
+		return { unread, decisionsOpen, emailUnread, byMailbox };
 	}
 
 	/**
@@ -405,6 +395,8 @@ export class InboxService implements IInboxItemWriter {
 				.getRepository(InboxItemRecipient)
 				.update({ id: recipient.id }, { isRead: true, readAt: new Date() });
 		}
+		// The observers learn about the answer once it is recorded (best effort, never failing the reply).
+		await this.feed?.itemChanged({ ...item, status: InboxItemStatusEnum.ANSWERED } as InboxItem, 'answered');
 		return this.get(id);
 	}
 
@@ -439,8 +431,18 @@ export class InboxService implements IInboxItemWriter {
 			}
 			stated.snoozedUntil = change.snoozedUntil ?? null;
 		}
+		if (typeof input?.isDone === 'boolean') {
+			// Done is a triage state of its own (the item stays readable in the Done tab); doing an item also reads it.
+			change.doneAt = input.isDone ? (recipient.doneAt ?? now) : null;
+			if (input.isDone && !recipient.isRead && typeof input.isRead !== 'boolean') {
+				change.isRead = true;
+				change.readAt = now;
+				stated.isRead = true;
+			}
+			stated.isDone = input.isDone;
+		}
 		if (Object.keys(change).length === 0) {
-			throw new BadRequestException('State a change: isRead, isArchived or snoozedUntil.');
+			throw new BadRequestException('State a change: isRead, isArchived, snoozedUntil or isDone.');
 		}
 
 		await this.dataSource.getRepository(InboxItemRecipient).update({ id: recipient.id }, change as RecipientUpdate);
@@ -456,6 +458,15 @@ export class InboxService implements IInboxItemWriter {
 				);
 			}
 		}
+		await this.feed?.recipientChanged(item, recipient, Object.keys(stated) as IInboxRecipientStateField[]);
+		// The user's other clients: refetch the item and the counts (never fails the write).
+		await this.realtime?.recipientStateChanged({
+			tenantId,
+			organizationId: item.organizationId ?? null,
+			userId,
+			itemIds: [item.id as ID],
+			stated: Object.keys(stated)
+		});
 		return this.get(id);
 	}
 
@@ -478,7 +489,8 @@ export class InboxService implements IInboxItemWriter {
 			.select('recipient.id', 'recipientId')
 			.addSelect('item.id', 'itemId')
 			.addSelect('item.source', 'source')
-			.getRawMany<{ recipientId: ID; itemId: ID; source: string }>();
+			.addSelect('item.organizationId', 'organizationId')
+			.getRawMany<{ recipientId: ID; itemId: ID; source: string; organizationId: ID | null }>();
 		const ids = rows.map((row) => row.recipientId);
 
 		const repository = this.dataSource.getRepository(InboxItemRecipient);
@@ -491,6 +503,33 @@ export class InboxService implements IInboxItemWriter {
 		const mirrored = rows.filter((row) => !!this.registry.get(row.source)?.onStateChange);
 		if (mirrored.length) {
 			void this.mirrorReads(tenantId, userId, mirrored);
+		}
+		// The observers too, one item after the other in the background (best effort).
+		if (rows.length && this.feed?.observed) {
+			void this.feed.recipientsRead(
+				tenantId,
+				userId,
+				rows.map((row) => ({ recipientId: row.recipientId, itemId: row.itemId }))
+			);
+		}
+		// The user's other clients: one event per organization of the items read (an item's event is scoped to its
+		// own organization, as a single read's is; the bulk may span the caller's organizations and tenant-wide items).
+		const byOrganization = new Map<string, { organizationId: ID | null; itemIds: ID[] }>();
+		for (const row of rows) {
+			const organizationId = row.organizationId ?? null;
+			const key = String(organizationId ?? '');
+			const group = byOrganization.get(key) ?? { organizationId, itemIds: [] };
+			group.itemIds.push(row.itemId);
+			byOrganization.set(key, group);
+		}
+		for (const group of byOrganization.values()) {
+			void this.realtime?.recipientStateChanged({
+				tenantId,
+				organizationId: group.organizationId,
+				userId,
+				itemIds: group.itemIds,
+				stated: ['isRead']
+			});
 		}
 		return { updated: ids.length };
 	}
@@ -577,18 +616,24 @@ export class InboxService implements IInboxItemWriter {
 
 		/** The recipient rows this write inserted, also when a later one fails. */
 		const addedUserIds: ID[] = [];
+		/** The recipient rows a `replaceRecipients` write removed (the observers end their copies). */
+		const removedRows: Array<Pick<InboxItemRecipient, 'id' | 'userId'>> = [];
 		let written: { recipientUserIds: ID[]; skippedUserIds: ID[] };
 		try {
 			written = await this.writeRecipients(
 				item,
 				input.recipients ?? [],
 				input.replaceRecipients === true,
-				addedUserIds
+				addedUserIds,
+				removedRows
 			);
 		} catch (error) {
 			// The rows inserted before the failure stay; the source's retry finds them and adds only the rest, so they
-			// are announced now (#11091 review).
+			// are announced now (#11091 review). The observers are told in any case: the item write itself is stored (a
+			// re-delivery's new title, a recipient state reset), whatever its recipients did (best effort, as stored now).
 			if (addedUserIds.length) await this.realtime?.itemCreated(item, addedUserIds);
+			const current = await repository.findOne({ where: { id: item.id } }).catch(() => null);
+			await this.feed?.itemChanged(current ?? item, created ? 'created' : 'updated', removedRows);
 			throw error;
 		}
 		const { recipientUserIds, skippedUserIds } = written;
@@ -597,6 +642,8 @@ export class InboxService implements IInboxItemWriter {
 		// a re-delivery: a recipient the first delivery could not add (a failed write, a pairing made later) is told
 		// too, and one who already had the item is not told again (review F104).
 		if (addedUserIds.length) await this.realtime?.itemCreated(stored, addedUserIds);
+		// The observers (`INBOX_ITEM_FEED`): every write, also a re-delivery (best effort, never failing the write).
+		await this.feed?.itemChanged(stored, created ? 'created' : 'updated', removedRows);
 		return { item: toInboxItem(stored), created, recipientUserIds, skippedUserIds };
 	}
 
@@ -701,7 +748,9 @@ export class InboxService implements IInboxItemWriter {
 		recipients: IInboxItemUpsertInput['recipients'],
 		replace = false,
 		/** Filled with the recipient rows this write inserts (an overlapping delivery that inserts one reports it). */
-		added: ID[] = []
+		added: ID[] = [],
+		/** Filled with the recipient rows a replacing write removes. */
+		removedRows: Array<Pick<InboxItemRecipient, 'id' | 'userId'>> = []
 	): Promise<{ recipientUserIds: ID[]; skippedUserIds: ID[] }> {
 		const stated = new Map<ID, IInboxItemUpsertInput['recipients'][number]>();
 		for (const recipient of recipients) {
@@ -772,6 +821,10 @@ export class InboxService implements IInboxItemWriter {
 			replace && kept.size > 0 ? [...existing.keys()].filter((userId) => !kept.has(userId as ID)) : [];
 		if (removed.length > 0) {
 			await repository.delete({ inboxItemId: item.id, userId: In(removed) } as never);
+			for (const userId of removed) {
+				const row = existing.get(userId);
+				if (row) removedRows.push({ id: row.id, userId: row.userId });
+			}
 		}
 		return {
 			recipientUserIds: [
@@ -819,6 +872,17 @@ export class InboxService implements IInboxItemWriter {
 				})
 			);
 			query.andWhere('recipient.snoozedUntil > :now', { now: new Date() });
+			// A done item lives in the Done tab only, snoozed or not.
+			query.andWhere('recipient.doneAt IS NULL');
+		} else if (tab === InboxTabEnum.DONE) {
+			// Done and not archived: where a done item is found (and brought back).
+			query.andWhere(
+				new Brackets((where) => {
+					where.where('recipient.isArchived = :notArchived', { notArchived: false });
+					where.orWhere('recipient.isArchived IS NULL');
+				})
+			);
+			query.andWhere('recipient.doneAt IS NOT NULL');
 		} else {
 			query.andWhere(
 				new Brackets((where) => {
@@ -826,6 +890,8 @@ export class InboxService implements IInboxItemWriter {
 					where.orWhere('recipient.isArchived IS NULL');
 				})
 			);
+			// A done item leaves the open tabs (it is in the Done tab).
+			query.andWhere('recipient.doneAt IS NULL');
 			// A snoozed item comes back when its time has come.
 			query.andWhere(
 				new Brackets((where) => {
@@ -891,7 +957,9 @@ export class InboxService implements IInboxItemWriter {
 			readAt: row.readAt ?? null,
 			isArchived: !!row.isArchived,
 			archivedAt: row.archivedAt ?? undefined,
-			snoozedUntil: row.snoozedUntil ?? null
+			snoozedUntil: row.snoozedUntil ?? null,
+			isDone: !!row.doneAt,
+			doneAt: row.doneAt ?? null
 		};
 	}
 

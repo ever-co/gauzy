@@ -20,6 +20,24 @@ export const PAGE_EXTENSION_SLOTS = {
 	/** Integrations list items (e.g. integration tiles). */
 	INTEGRATIONS_LIST: 'integrations-list',
 
+	/**
+	 * Actions on a task's own page (`/pages/tasks/view/:id`), beside Edit and Copy link: small buttons. The task is
+	 * the one of the page's route (`ActivatedRoute` param `id`), which an extension component injects.
+	 */
+	TASK_VIEW_ACTIONS: 'task-view-actions',
+
+	/**
+	 * Actions on an employee's own page (`/pages/employees/view/:id`), beside Edit: small buttons. The employee is
+	 * the one of the page's route (`ActivatedRoute` param `id`), which an extension component injects.
+	 */
+	EMPLOYEE_VIEW_ACTIONS: 'employee-view-actions',
+
+	/**
+	 * Actions on a team's own page (`/pages/organization/teams/view/:id`), beside the favorite toggle: small buttons.
+	 * The team is the one of the page's route (`ActivatedRoute` param `id`), which an extension component injects.
+	 */
+	TEAM_VIEW_ACTIONS: 'team-view-actions',
+
 	/** Top-level page sections (alternative to page-sections routes). */
 	PAGE_SECTIONS: 'page-sections',
 
@@ -32,6 +50,19 @@ export const PAGE_EXTENSION_SLOTS = {
 
 	/** Sidebar footer. */
 	SIDEBAR_FOOTER: 'sidebar-footer',
+
+	/**
+	 * Notices of the signed-in layout: thin strips above the page, below the header. An extension here decides
+	 * itself whom it is for and renders nothing while it has nothing to say; register it with an eager
+	 * `component` (a lazy one shows "Loading…" on every page while it loads).
+	 */
+	LAYOUT_NOTICES: 'layout-notices',
+
+	/**
+	 * Optional cards of the first-run page (`/onboarding/tenant`), above its form. The form never waits for
+	 * them: an extension here only offers something the person may skip.
+	 */
+	ONBOARDING_TENANT: 'onboarding-tenant',
 
 	// ─── Tab pages (align with PageTabsetPageId from @gauzy/ui-core) ─
 	/** Dashboard tabs (tabset: dashboard-page). */

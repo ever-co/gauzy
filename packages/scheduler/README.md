@@ -175,6 +175,17 @@ export class SchedulerController {
 }
 ```
 
+`triggerNow(id, { trigger: 'MANUAL', requestedBy })` records the run as manual and names who asked; without the
+second argument the run is recorded as `SCHEDULED`, as before.
+
+## 6) Job gate (optional)
+
+A process that keeps operators' pauses attaches a `SchedulerJobGate` at boot with
+`schedulerService.attachJobGate(gate)`. The gate is asked once before each run starts (never for a retry); a paused
+job's run does not start and is recorded as a skipped tick with the reason `paused`. A gate that throws, rejects or
+does not answer within five seconds is logged and the job runs as if no gate were attached. Without a gate, every job
+runs exactly as before.
+
 ## ScheduledJob options
 
 - `name`: custom job id (default: `ProviderName.methodName`)

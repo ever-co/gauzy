@@ -1,0 +1,54 @@
+<section
+	class="projects-list"
+	role="dialog"
+	[style.max-height.px]="maxHeight"
+	[style.width.px]="maxWidth"
+	[attr.aria-label]="'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.MEMBERS' | translate"
+>
+	<header class="projects-list-header">
+		<span class="projects-list-title">{{ 'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.MEMBERS' | translate }}</span>
+		<span class="projects-list-count">{{ members.length }}</span>
+	</header>
+	@if (!members.length) {
+	<div class="projects-list-empty">
+		<nb-icon icon="people-outline" aria-hidden="true"></nb-icon>
+		<p>{{ 'CONTACTS_PAGE.NO_MEMBERS' | translate }}</p>
+	</div>
+	} @else {
+	<ul class="projects-list-rows">
+		@for (member of members; track member.employeeId) {
+		<li class="project-row" [class.is-idle]="!member.isWorking">
+			<!-- Opens the member's profile when it would open; plain text otherwise. -->
+			@if (member.canViewProfile) {
+			<a class="project-line" [routerLink]="['/pages/employees/view', member.employeeId]">
+				<ng-container [ngTemplateOutlet]="memberLine" [ngTemplateOutletContext]="{ $implicit: member }"></ng-container>
+			</a>
+			} @else {
+			<div class="project-line">
+				<ng-container [ngTemplateOutlet]="memberLine" [ngTemplateOutletContext]="{ $implicit: member }"></ng-container>
+			</div>
+			}
+		</li>
+		}
+	</ul>
+	}
+</section>
+
+<ng-template #memberLine let-member>
+	<span class="project-badge member-badge" aria-hidden="true">
+		<img type="user" [src]="member.avatarUrl" alt="" />
+	</span>
+	<span class="project-text">
+		<span class="project-name" [title]="member.name">{{ member.name }}</span>
+		<span class="project-meta">
+			@if (member.isWorking) {
+			<!-- No activity recorded is not 0%: the team alone. -->
+			{{ member.activity === null ? member.teamName : member.teamName + ' · ' + formatPercent(member.activity) }}
+			} @else {
+			{{ 'EMPLOYEES_PAGE.VIEW.NO_TIME' | translate }}
+			}
+		</span>
+		<span class="project-bar" aria-hidden="true"><span [style.width.%]="member.width"></span></span>
+	</span>
+	<span class="project-time">{{ formatDuration(member.duration) }}</span>
+</ng-template>

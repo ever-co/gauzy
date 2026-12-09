@@ -23,9 +23,16 @@ export * from './lib/order-invoicing/order-invoicing.service';
 export * from './lib/order-invoicing/order-invoicing.adapter';
 export * from './lib/order-approval/order-approval.adapter';
 export * from './lib/order-platform-adapters.module';
+// The order confirmation email, its resend route and its GraphQL mutation, which the module above hosts.
+export * from './lib/order-confirmation/order-confirmation.service';
+export * from './lib/order-confirmation/order-confirmation.controller';
+export * from './lib/order-confirmation/order-confirmation.resolver';
+export * from './lib/order-confirmation/order-confirmation.module';
+export * from './lib/order-confirmation/dto';
 
 export * from './lib/order/order.entity';
 export * from './lib/order/order.service';
+export * from './lib/order/order-state.reader';
 export * from './lib/order/order.controller';
 export * from './lib/order/repository/type-orm-order.repository';
 export * from './lib/order/repository/mikro-orm-order.repository';

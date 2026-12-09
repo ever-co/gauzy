@@ -237,7 +237,8 @@ export class PaymentService extends TenantAwareCrudService<Payment> {
 				return {
 					date,
 					value: {
-						payment: sum.toFixed(1)
+						// To the cent: one decimal place dropped (or rounded away) the cents of every day's total.
+						payment: sum.toFixed(2)
 					}
 				};
 			})

@@ -10,7 +10,8 @@ export const DEFAULT_SIDEBARS: { [id: string]: ISidebarConfig } = {
 			id: 'changelog_sidebar',
 			label: 'changelog sidebar',
 			icon: 'gift-outline',
-			class: 'toggle-layout'
+			// `toggle-layout` styles the header action; the second class names this action for tests.
+			class: 'toggle-layout changelog-sidebar-action'
 		}
 	},
 	settings_sidebar: {
@@ -20,7 +21,8 @@ export const DEFAULT_SIDEBARS: { [id: string]: ISidebarConfig } = {
 			id: 'settings_sidebar',
 			label: 'settings sidebar',
 			icon: 'settings-2-outline',
-			class: 'toggle-layout'
+			// `toggle-layout` styles the header action; the second class names this action for tests.
+			class: 'toggle-layout settings-sidebar-action'
 		}
 	}
 };

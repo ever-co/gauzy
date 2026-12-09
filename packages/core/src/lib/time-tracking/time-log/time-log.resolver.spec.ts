@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { ExecutionContext, NotFoundException } from '@nestjs/common';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
-import { buildSchema, printSchema } from 'graphql';
+import { buildSchema, graphql, printSchema } from 'graphql';
 import { PermissionsEnum, ReportGroupFilterEnum, TimeLogSourceEnum, TimeLogType } from '@gauzy/contracts';
 import { FEATURE_METADATA, PERMISSIONS_METADATA } from '@gauzy/constants';
 import { CursorCodec } from '../../api/cursor';
@@ -180,7 +180,9 @@ const WEEKLY_REPORT = [
 			'2026-03-02': 0
 		},
 		sum: 3600,
-		activity: 42.5
+		activity: 42.5,
+		spent: 40,
+		currency: 'EUR'
 	}
 ];
 
@@ -334,8 +336,7 @@ function ownedRootFields(operation: 'Query' | 'Mutation'): string[] {
 /** The arguments one root field declares, in the order a client states them. */
 function fieldArgs(operation: 'Query' | 'Mutation', field: string): string[] {
 	const root = schema.getType(operation) as
-		| { getFields(): Record<string, { args: readonly { name: string }[] }> }
-		| undefined;
+		{ getFields(): Record<string, { args: readonly { name: string }[] }> } | undefined;
 
 	return (root?.getFields()?.[field]?.args ?? []).map((argument) => argument.name);
 }
@@ -343,8 +344,7 @@ function fieldArgs(operation: 'Query' | 'Mutation', field: string): string[] {
 /** The type one root field answers with, as the schema states it. */
 function fieldType(operation: 'Query' | 'Mutation', field: string): string {
 	const root = schema.getType(operation) as
-		| { getFields(): Record<string, { type: { toString(): string } }> }
-		| undefined;
+		{ getFields(): Record<string, { type: { toString(): string } }> } | undefined;
 
 	return root?.getFields()?.[field]?.type.toString() ?? '';
 }
@@ -546,7 +546,8 @@ describe('TimeLogResolver — the SDL declares the capabilities the REST routes 
 			'last',
 			'before',
 			'limit',
-			'offset'
+			'offset',
+			'includeBreaks'
 		]);
 
 		// The node read takes one argument and the conflict read the five its own route binds.
@@ -575,6 +576,18 @@ describe('TimeLogResolver — the SDL declares the capabilities the REST routes 
 		expect(printed).toMatch(/addManualTime\(input: CreateManualTimeLogInput!\): TimeLog!\n/);
 		expect(printed).toMatch(/updateManualTime\(input: UpdateManualTimeLogInput!\): TimeLog!\n/);
 		expect(printed).toMatch(/deleteTimeLogs\(input: DeleteTimeLogsInput!\): Boolean!\n/);
+	});
+
+	it('lets a hand-recorded interval name its team, which an organization requiring a team needs', () => {
+		expect(inputBody('CreateManualTimeLogInput')).toMatch(/organizationTeamId: ID\n/);
+		// The edit route carries no team change here: an existing log keeps the team it was filed under.
+		expect(inputBody('UpdateManualTimeLogInput')).not.toMatch(/organizationTeamId/);
+	});
+
+	it('lets a hand-recorded interval ask to be billable as its project is set, as the create route does', () => {
+		expect(inputBody('CreateManualTimeLogInput')).toMatch(/^\s*billableFromProject: Boolean$/m);
+		// The edit route does not read it, so the edit input does not offer it.
+		expect(inputBody('UpdateManualTimeLogInput')).not.toMatch(/billableFromProject/);
 	});
 
 	it('declares the three write bodies, and never the members the delivered body stamps for itself', () => {
@@ -703,9 +716,7 @@ describe('TimeLogResolver — which members the surface exposes, and which it re
 		expect(entry).toMatch(/\blogs: \[TimeLogDailyReportEntry!\]!/);
 		expect(entry).toMatch(/\bemployeeLogs: \[TimeLogDailyReportGroup!\]!/);
 		expect(entry).toMatch(/\bprojectLogs: \[TimeLogDailyReportGroup!\]!/);
-		expect(typeBody('TimeLogDailyReportGroup')).toMatch(
-			/\btasks: \[TimeLogDailyReportTask!\]!/
-		);
+		expect(typeBody('TimeLogDailyReportGroup')).toMatch(/\btasks: \[TimeLogDailyReportTask!\]!/);
 	});
 
 	it('carries every money member as `Decimal` and never as `Float`', () => {
@@ -719,6 +730,8 @@ describe('TimeLogResolver — which members the surface exposes, and which it re
 		expect(typeBody('ClientBudgetLimit')).toMatch(/\bbudget: Decimal!/);
 		expect(typeBody('ClientBudgetLimit')).toMatch(/\bspent: Decimal!/);
 		expect(typeBody('ClientBudgetLimit')).toMatch(/\bremainingBudget: Decimal!/);
+		// Null where the employee has no bill rate to price the week at
+		expect(typeBody('TimeLogWeeklyReport')).toMatch(/\bspent: Decimal\b(?!!)/);
 
 		// The charts of the tracked hours are hours and not money, so they are `Float`, and no duration
 		// anywhere is an amount.
@@ -750,6 +763,18 @@ describe('TimeLogResolver — which members the surface exposes, and which it re
 });
 
 describe('TimeLogResolver — the connection contract', () => {
+	it('hands includeBreaks to the list read, as the REST list takes it (#11920)', async () => {
+		const { resolver, timeLogService } = surfaces();
+
+		await (resolver.timeLogs as (...args: unknown[]) => Promise<unknown>)(
+			ORGANIZATION,
+			...Array.from({ length: 14 }, () => undefined),
+			true
+		);
+
+		expect(timeLogService.getTimeLogs).toHaveBeenCalledWith(expect.objectContaining({ includeBreaks: true }));
+	});
+
 	it('answers the list with nodes, edges, a total and the boundary cursors', async () => {
 		const { resolver, timeLogService } = surfaces();
 
@@ -828,26 +853,14 @@ describe('TimeLogResolver — the connection contract', () => {
 	it('narrows by the fields the filter declares, and refuses the ones it does not', async () => {
 		const { resolver } = surfaces();
 
-		const byType = await resolver.timeLogs(
-			ORGANIZATION,
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			{ logType: { eq: TimeLogType.MANUAL } }
-		);
+		const byType = await resolver.timeLogs(ORGANIZATION, undefined, undefined, undefined, undefined, undefined, {
+			logType: { eq: TimeLogType.MANUAL }
+		});
 		expect(byType.nodes.map((node) => node.id)).toEqual([FIRST]);
 
-		const byEdited = await resolver.timeLogs(
-			ORGANIZATION,
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			{ isEdited: { eq: true } }
-		);
+		const byEdited = await resolver.timeLogs(ORGANIZATION, undefined, undefined, undefined, undefined, undefined, {
+			isEdited: { eq: true }
+		});
 		expect(byEdited.nodes.map((node) => node.id)).toEqual([SECOND]);
 
 		const byDuration = await resolver.timeLogs(
@@ -861,26 +874,14 @@ describe('TimeLogResolver — the connection contract', () => {
 		);
 		expect(byDuration.nodes.map((node) => node.id)).toEqual([FIRST]);
 
-		const byStart = await resolver.timeLogs(
-			ORGANIZATION,
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			{ startedAt: { lt: new Date('2026-03-01T10:00:00.000Z') } }
-		);
+		const byStart = await resolver.timeLogs(ORGANIZATION, undefined, undefined, undefined, undefined, undefined, {
+			startedAt: { lt: new Date('2026-03-01T10:00:00.000Z') }
+		});
 		expect(byStart.nodes.map((node) => node.id)).toEqual([FIRST]);
 
-		const byProject = await resolver.timeLogs(
-			ORGANIZATION,
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			{ projectId: { in: [PROJECT] } }
-		);
+		const byProject = await resolver.timeLogs(ORGANIZATION, undefined, undefined, undefined, undefined, undefined, {
+			projectId: { in: [PROJECT] }
+		});
 		expect(byProject.nodes.map((node) => node.id)).toEqual([FIRST]);
 
 		// A relation is not filterable, because the rows carry no relation to narrow by.
@@ -1025,7 +1026,18 @@ describe('TimeLogResolver — the connection contract', () => {
 		const { resolver } = surfaces();
 
 		const error = await resolver
-			.timeLogs(ORGANIZATION, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 500)
+			.timeLogs(
+				ORGANIZATION,
+				undefined,
+				undefined,
+				undefined,
+				undefined,
+				undefined,
+				undefined,
+				undefined,
+				undefined,
+				500
+			)
 			.catch((thrown) => thrown);
 
 		expect(isRefusal(error)).toBe(true);
@@ -1172,9 +1184,7 @@ describe('TimeLogResolver — one concept, two protocols, the same operations', 
 
 		// The delivered map is keyed by the four log types; the type states them as four members whose
 		// values are hours.
-		expect(answer).toEqual([
-			{ date: '2026-03-01', value: { tracked: 0.5, manual: 1, idle: 0, resumed: 0.2 } }
-		]);
+		expect(answer).toEqual([{ date: '2026-03-01', value: { tracked: 0.5, manual: 1, idle: 0, resumed: 0.2 } }]);
 	});
 
 	it('answers the owed amounts through the same service method its route calls, as money and seconds', async () => {
@@ -1277,6 +1287,9 @@ describe('TimeLogResolver — one concept, two protocols, the same operations', 
 		const [week] = answer;
 		expect(week.employeeId).toBe(EMPLOYEE);
 		expect(week.sum).toBe(3600);
+		// The week priced at the employee's bill rate travels as the route answers it
+		expect(week.spent).toBe(40);
+		expect(week.currency).toBe('EUR');
 		// Every day of the range is an entry, in the range's own order: the delivered map's bare zero
 		// is a day nothing was recorded on, and it is read as one.
 		expect(week.dates.map((day) => day.date)).toEqual(['2026-03-01', '2026-03-02']);
@@ -1288,12 +1301,7 @@ describe('TimeLogResolver — one concept, two protocols, the same operations', 
 			startedAt: ROWS[0].startedAt,
 			stoppedAt: ROWS[0].stoppedAt
 		});
-		expect(Object.keys(week.dates[0].logs[0]).sort()).toEqual([
-			'employeeId',
-			'id',
-			'startedAt',
-			'stoppedAt'
-		]);
+		expect(Object.keys(week.dates[0].logs[0]).sort()).toEqual(['employeeId', 'id', 'startedAt', 'stoppedAt']);
 	});
 
 	it('answers the time limits through the same service method its route calls, with the period passed through', async () => {
@@ -1346,8 +1354,8 @@ describe('TimeLogResolver — one concept, two protocols, the same operations', 
 		const startDate = new Date('2026-03-01T00:00:00.000Z');
 		const endDate = new Date('2026-03-02T00:00:00.000Z');
 
-		expect(await resolver.projectBudgetLimit(ORGANIZATION, startDate, endDate, [EMPLOYEE], [PROJECT])).toBe(
-			PROJECT_BUDGET
+		expect(await resolver.projectBudgetLimit(ORGANIZATION, startDate, endDate, [EMPLOYEE], [PROJECT])).toEqual(
+			PROJECT_BUDGET.map((row) => ({ ...row, projectId: PROJECT }))
 		);
 		expect(timeLogService.getProjectBudgetLimit).toHaveBeenCalledWith({
 			organizationId: ORGANIZATION,
@@ -1361,13 +1369,75 @@ describe('TimeLogResolver — one concept, two protocols, the same operations', 
 	it('answers the client budgets through the same service method its route calls', async () => {
 		const { resolver, timeLogService } = surfaces();
 
-		expect(await resolver.clientBudgetLimit(ORGANIZATION)).toBe(CLIENT_BUDGET);
+		expect(await resolver.clientBudgetLimit(ORGANIZATION)).toEqual(
+			CLIENT_BUDGET.map((row) => ({ ...row, organizationContactId: CLIENT }))
+		);
 		expect(timeLogService.getClientBudgetLimit).toHaveBeenCalledWith({
 			organizationId: ORGANIZATION,
 			startDate: undefined,
 			endDate: undefined,
 			employeeIds: undefined,
 			projectIds: undefined
+		});
+	});
+
+	// The service answers the REST shape: the project or client row itself, with no identifier beside it. The
+	// types declare `projectId: ID!` and `organizationContactId: ID!`, so an answer passed on as it was failed
+	// every selection of the field with "Cannot return null for non-nullable field".
+	it('answers each budget with the identifier its type declares, through the composed schema', async () => {
+		const { resolver } = surfaces();
+
+		const result = await graphql({
+			schema,
+			source: `query Budgets($organizationId: ID!) {
+				projectBudgetLimit(organizationId: $organizationId) {
+					projectId
+					budgetType
+					budget
+					spent
+					remainingBudget
+					spentPercentage
+				}
+				clientBudgetLimit(organizationId: $organizationId) {
+					organizationContactId
+					budgetType
+					budget
+					spent
+					remainingBudget
+					spentPercentage
+				}
+			}`,
+			variableValues: { organizationId: ORGANIZATION },
+			rootValue: {
+				projectBudgetLimit: ({ organizationId }: { organizationId: string }) =>
+					resolver.projectBudgetLimit(organizationId),
+				clientBudgetLimit: ({ organizationId }: { organizationId: string }) =>
+					resolver.clientBudgetLimit(organizationId)
+			}
+		});
+
+		expect(result.errors).toBeUndefined();
+		expect(result.data).toEqual({
+			projectBudgetLimit: [
+				{
+					projectId: PROJECT,
+					budgetType: 'hours',
+					budget: 100,
+					spent: 42.5,
+					remainingBudget: 57.5,
+					spentPercentage: 42.5
+				}
+			],
+			clientBudgetLimit: [
+				{
+					organizationContactId: CLIENT,
+					budgetType: 'cost',
+					budget: 5000,
+					spent: 1200.5,
+					remainingBudget: 3799.5,
+					spentPercentage: 24.01
+				}
+			]
 		});
 	});
 
@@ -1400,6 +1470,26 @@ describe('TimeLogResolver — one concept, two protocols, the same operations', 
 			logType: TimeLogType.MANUAL,
 			source: TimeLogSourceEnum.WEB_TIMER
 		});
+	});
+
+	it('hands an ask to be billable as the project is set on to the service, as the create route does', async () => {
+		const { resolver, timeLogService } = surfaces();
+		caller(true);
+		const startedAt = new Date('2026-03-01T09:00:00.000Z');
+		const stoppedAt = new Date('2026-03-01T10:00:00.000Z');
+
+		await resolver.addManualTime({
+			organizationId: ORGANIZATION,
+			employeeId: EMPLOYEE,
+			startedAt,
+			stoppedAt,
+			isBillable: false,
+			billableFromProject: true
+		});
+
+		expect(timeLogService.addManualTime).toHaveBeenCalledWith(
+			expect.objectContaining({ isBillable: false, billableFromProject: true })
+		);
 	});
 
 	it('keeps the employee a caller names and fills only a missing one with its own, which is the delivered pipe', async () => {
@@ -1488,9 +1578,7 @@ describe('TimeLogResolver — one concept, two protocols, the same operations', 
 
 		timeLogService.deleteTimeLogs.mockRejectedValueOnce(refusal);
 
-		await expect(resolver.deleteTimeLogs({ logIds: [FIRST], organizationId: ORGANIZATION })).rejects.toBe(
-			refusal
-		);
+		await expect(resolver.deleteTimeLogs({ logIds: [FIRST], organizationId: ORGANIZATION })).rejects.toBe(refusal);
 	});
 });
 
@@ -1530,9 +1618,7 @@ describe('TimeLogResolver — the guard stack and the permission are the route�
 		// resource's. A resolver that guessed the wrong one would refuse callers this controller serves.
 		expect(controllerGuards).toEqual(expect.arrayContaining([TenantBaseGuard, PermissionGuard]));
 		expect(controllerGuards).not.toContain(TenantPermissionGuard);
-		expect(resolverGuards).toEqual(
-			expect.arrayContaining([TenantBaseGuard, PermissionGuard, FeatureFlagGuard])
-		);
+		expect(resolverGuards).toEqual(expect.arrayContaining([TenantBaseGuard, PermissionGuard, FeatureFlagGuard]));
 		expect(resolverGuards).not.toContain(TenantPermissionGuard);
 
 		expect(Reflect.getMetadata(PERMISSIONS_METADATA, TimeLogResolver)).toEqual(

@@ -27,6 +27,7 @@ import { ExchangeRateService } from '../exchange-rate/exchange-rate.service';
 import { PricePreferenceService } from '../price-preference/price-preference.service';
 import { confiningOrganizationId } from '../organization-boundary';
 import { assertOrganizationUnchanged, inCallerOrganization, statedOrganizations } from '../organization-scope';
+import { IPricingAuthoring, PricingAuthoringGate } from '../pricing-authoring-gate';
 import { PriceList } from '../price-list/price-list.entity';
 import { ProductPrice } from './product-price.entity';
 import { TypeOrmProductPriceRepository } from './repository/type-orm-product-price.repository';
@@ -104,11 +105,16 @@ const MAX_BASE_LIST_DEPTH = 5;
  */
 @Injectable()
 export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
+	/**
+	 * @param authoringGate Reads the tier and currency codes on a write. Always injected by the module; optional
+	 * in the signature only so suites that build the service by hand keep compiling, and then nothing is checked.
+	 */
 	constructor(
 		readonly typeOrmProductPriceRepository: TypeOrmProductPriceRepository,
 		readonly mikroOrmProductPriceRepository: MikroOrmProductPriceRepository,
 		private readonly pricePreferenceService: PricePreferenceService,
-		private readonly exchangeRateService: ExchangeRateService
+		private readonly exchangeRateService: ExchangeRateService,
+		private readonly authoringGate?: PricingAuthoringGate
 	) {
 		super(typeOrmProductPriceRepository, mikroOrmProductPriceRepository);
 	}
@@ -158,6 +164,7 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 		options: { ignoreTierOf?: Set<string> } = {}
 	): Promise<ProductPrice> {
 		const prepared = this.prepare(entity);
+		await this.assertAuthoringAllowed(entity, prepared.organizationId as ID);
 		await this.assertListsAreLive(prepared);
 		await this.assertTierIsFree(prepared, options.ignoreTierOf);
 		this.assertMarginFloor(prepared);
@@ -179,6 +186,8 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 	 * @param id The price to update.
 	 * @param entity The fields to change.
 	 * @param options.ignoreTierOf Stored rows a batch rewrites, as for `createOne`.
+	 * @param options.stated What the caller sent, when `entity` also carries stored values: a batch row restates
+	 * the stored bounds it left out, and only a bound the caller sent needs `FEATURE_PRICE_TIERS`.
 	 * @returns The update result.
 	 * @throws BadRequestException when the row is not a valid price, when the change would overlap a
 	 * neighbouring band, or when it would fall below the margin floor.
@@ -186,13 +195,15 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 	public async updateOne(
 		id: ID,
 		entity: DeepPartial<ProductPrice>,
-		options: { ignoreTierOf?: Set<string> } = {}
+		options: { ignoreTierOf?: Set<string>; stated?: IPricingAuthoring } = {}
 	): Promise<UpdateResult | ProductPrice> {
 		const existing = await this.findOneByIdString(id);
 
 		assertOrganizationUnchanged(entity, existing.organizationId, this.scope.organizationId, 'A price');
 
 		const prepared = this.prepare(this.mergeWithStored(existing, entity));
+		const stated = options.stated ?? entity;
+		await this.assertAuthoringAllowed(stated, existing.organizationId ?? this.scope.organizationId);
 
 		// Only a list the caller names is checked: a row of a list deleted since stays editable — it no
 		// longer resolves anyway — and can be moved to a live list.
@@ -282,6 +293,24 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 		prepared: DeepPartial<ProductPrice>
 	): DeepPartial<ProductPrice> {
 		return Object.fromEntries(Object.keys(entity).map((field: keyof ProductPrice) => [field, prepared[field]]));
+	}
+
+	/**
+	 * @param written The price as the caller stated it.
+	 * @param organizationId The organization that owns the price, whose currency and codes are read.
+	 * @throws BadRequestException naming `FEATURE_PRICE_TIERS` or `FEATURE_MULTI_CURRENCY` when the price states a
+	 * quantity bound or another currency than the organization's and that code is off.
+	 */
+	private async assertAuthoringAllowed(written: IPricingAuthoring, organizationId: ID): Promise<void> {
+		if (!this.authoringGate) {
+			return;
+		}
+		await this.authoringGate.assertTiersAllowed(written, organizationId);
+		await this.authoringGate.assertCurrencyAllowed(
+			written,
+			organizationId,
+			this.typeOrmProductPriceRepository.manager
+		);
 	}
 
 	/**
@@ -395,6 +424,8 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 				const payload = this.toPricePayload(item, existing);
 
 				prepared.push(this.prepare(existing ? this.mergeWithStored(existing, payload) : payload));
+				// The item rather than the payload, which restates the stored bounds the item left out.
+				await this.assertAuthoringAllowed(item, existing?.organizationId ?? this.scope.organizationId);
 			} catch (error) {
 				throw new BadRequestException(
 					`PRICE_BULK_INVALID: row ${index} of the batch cannot be written — ${this.messageOf(error)}`
@@ -474,7 +505,7 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 		item: IProductPriceBulkItem,
 		ignoreTierOf?: Set<string>
 	): Promise<ProductPrice> {
-		await this.updateOne(existing.id, this.toPricePayload(item, existing), { ignoreTierOf });
+		await this.updateOne(existing.id, this.toPricePayload(item, existing), { ignoreTierOf, stated: item });
 
 		return await this.findOneByIdString(existing.id);
 	}

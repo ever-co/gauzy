@@ -9,8 +9,10 @@ dotenv.config({ quiet: true });
 
 import { FileStorageProviderEnum } from '@gauzy/contracts';
 import { IEnvironment, IGauzyFeatures } from './ienvironment';
+import { DEFAULT_JWT_REFRESH_TOKEN_EXPIRATION_TIME } from './token-lifetimes';
 import { isEnvFlagEnabled, isFeatureEnabled, parseNonNegativeInt, resolveAppLink } from './environment.helper';
 import { resolveSocialAuthClients } from './social-auth.helper';
+import { resolveAuthSwitches } from './auth-switches.helper';
 import { resolveSecret } from './secret-resolver';
 
 if (process.env.IS_ELECTRON && process.env.GAUZY_USER_PATH) {
@@ -54,7 +56,8 @@ export const environment: IEnvironment = {
 	get JWT_REFRESH_TOKEN_SECRET(): string {
 		return resolveSecret('JWT_REFRESH_TOKEN_SECRET');
 	},
-	JWT_REFRESH_TOKEN_EXPIRATION_TIME: parseInt(process.env.JWT_REFRESH_TOKEN_EXPIRATION_TIME) || 86400 * 7, // default JWT refresh token expire time (7 days)
+	JWT_REFRESH_TOKEN_EXPIRATION_TIME:
+		parseInt(process.env.JWT_REFRESH_TOKEN_EXPIRATION_TIME) || DEFAULT_JWT_REFRESH_TOKEN_EXPIRATION_TIME, // default JWT refresh token expire time (7 days)
 
 	/**
 	 * Email verification options
@@ -295,6 +298,7 @@ export const environment: IEnvironment = {
 	gauzyUserPath: process.env.GAUZY_USER_PATH,
 	gauzySeedPath: process.env.GAUZY_SEED_PATH,
 	allowSuperAdminRole: process.env.ALLOW_SUPER_ADMIN_ROLE === 'false' ? false : true,
+	authSwitches: resolveAuthSwitches(process.env, (message) => console.warn(message)),
 	reportCatalogueAuthoring: process.env.REPORT_CATALOGUE_AUTHORING_ENABLED === 'true',
 	electronResourcesPath: process.env.ELECTRON_RESOURCES_PATH,
 
@@ -406,6 +410,8 @@ export const gauzyToggleFeatures: IGauzyFeatures = {
 	FEATURE_ORGANIZATION_TEAM: isFeatureEnabled('FEATURE_ORGANIZATION_TEAM'),
 	FEATURE_ORGANIZATION_DOCUMENT: isFeatureEnabled('FEATURE_ORGANIZATION_DOCUMENT'),
 	FEATURE_DOCUMENTS: isFeatureEnabled('FEATURE_DOCUMENTS'),
+	// Chat is new behaviour: off unless FEATURE_CHAT=true (the other features default on).
+	FEATURE_CHAT: process.env['FEATURE_CHAT'] === 'true',
 	FEATURE_ORGANIZATION_EMPLOYMENT_TYPE: isFeatureEnabled('FEATURE_ORGANIZATION_EMPLOYMENT_TYPE'),
 	FEATURE_ORGANIZATION_RECURRING_EXPENSE: isFeatureEnabled('FEATURE_ORGANIZATION_RECURRING_EXPENSE'),
 	FEATURE_ORGANIZATION_HELP_CENTER: isFeatureEnabled('FEATURE_ORGANIZATION_HELP_CENTER'),

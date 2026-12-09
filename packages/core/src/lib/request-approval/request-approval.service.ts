@@ -1,5 +1,12 @@
-import { Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { LockMode, raw } from '@mikro-orm/core';
+import {
+	Injectable,
+	BadRequestException,
+	ConflictException,
+	Inject,
+	NotFoundException,
+	Optional
+} from '@nestjs/common';
+import { IsolationLevel, LockMode, raw } from '@mikro-orm/core';
 import type { Collection, EntityManager as MikroOrmEntityManager } from '@mikro-orm/core';
 import { Brackets, EntityManager, FindManyOptions, In } from 'typeorm';
 import { isUUID } from 'class-validator';
@@ -15,6 +22,8 @@ import {
 	IEmployee,
 	IRequestApprovalTeam,
 	ID,
+	IRequestApprovalActor,
+	REQUEST_APPROVAL_ROUTER,
 	RolesEnum,
 	StatusTypesEnum
 } from '@gauzy/contracts';
@@ -43,6 +52,15 @@ import { MikroOrmOrganizationTeamRepository } from '../organization-team/reposit
 import { TypeOrmOrganizationTeamEmployeeRepository } from '../organization-team-employee/repository/type-orm-organization-team-employee.repository';
 import { MikroOrmOrganizationTeamEmployeeRepository } from '../organization-team-employee/repository/mikro-orm-organization-team-employee.repository';
 import {
+	TimeOffBalanceDeductionService,
+	TimeOffBalanceLeave
+} from '../time-off-balance/time-off-balance-deduction.service';
+import {
+	ITimeOffBalanceLedger,
+	mikroOrmTimeOffBalanceLedger,
+	typeOrmTimeOffBalanceLedger
+} from '../time-off-balance/time-off-balance-ledger';
+import {
 	answerRequestApproval,
 	IEmployeeApproverSlot,
 	IRequestApprovalAnswerOutcome,
@@ -51,6 +69,10 @@ import {
 	ITeamApproverSlot,
 	RequestApprovalVerdict
 } from './request-approval-decision';
+import { CoreRequestApprovalRouter, notifyRequestApprovalSettledOutside } from './request-approval.router';
+import { requestOrganizationScope } from './linked-document.settlement';
+import { settleRequestApproval } from './request-approval-settler.registry';
+import type { MultiOrmEntityManager } from '../core/entities/subscribers/entity-event-subscriber.types';
 
 /** The two kinds of document a request approval moves when it is decided. */
 export type RequestApprovalLinkedDocumentKind = 'time-off' | 'equipment-sharing';
@@ -84,8 +106,8 @@ export interface IRequestApprovalAnswerTransaction {
 	lockRequest(id: ID, tenantId: ID): Promise<RequestApproval | null>;
 	/**
 	 * The request's approver slots, read after the lock, so they carry every answer committed before it was granted
-	 * (on PostgreSQL every statement reads what is committed; on MySQL the snapshot of a transaction's plain reads is
-	 * taken at its first one, which comes after the locking read).
+	 * (every statement of the answer reads what is committed when it runs: PostgreSQL's default, and the isolation the
+	 * answer sets on MySQL, see {@link RequestApprovalService.answer}).
 	 */
 	readSlots(
 		requestApprovalId: ID,
@@ -130,11 +152,11 @@ export interface IRequestApprovalAnswerTransaction {
 	/**
 	 * Reads the document a request is about, inside the tenant (withdrawn rows left out), or null.
 	 *
-	 * `locked` reads it under a row lock (`FOR UPDATE` on PostgreSQL and MySQL), which reads the version committed
-	 * now. A plain read on MySQL (REPEATABLE READ) answers from the transaction's snapshot, taken at its first plain
-	 * read: a change committed since, such as the time-off route deciding the leave, is not seen there.
+	 * `locked` reads it under a row lock (`FOR UPDATE` on PostgreSQL and MySQL), held until the transaction ends, so
+	 * nothing else, such as the time-off route deciding the leave, changes the row before the answer commits. A plain
+	 * read holds no lock.
 	 *
-	 * @param locked Read the row's current version under a row lock rather than the transaction's snapshot.
+	 * @param locked Read the row under a row lock.
 	 */
 	readLinkedDocument(
 		kind: RequestApprovalLinkedDocumentKind,
@@ -146,7 +168,14 @@ export interface IRequestApprovalAnswerTransaction {
 	 * Moves a time-off request that is still `REQUESTED` to the status given — a compare-and-set, so a leave its own
 	 * route decided in the meantime is not overwritten.
 	 *
+	 * A leave that moves takes its leave balance with it, on this transaction, through the service the time-off
+	 * route decides with (`TimeOffBalanceDeductionService`, ever-co/ever-gauzy#10183): approving it takes its working
+	 * days from its employees' balances, and a policy that requires sufficient balance refuses (400) an approval its
+	 * balances cannot cover, which rolls the whole answer back. A leave that does not move (decided through its own
+	 * route, which settled its balance then) moves no balance.
+	 *
 	 * @returns How many rows moved: 0 when the leave is no longer `REQUESTED` (or not there).
+	 * @throws BadRequestException when the leave's policy requires sufficient balance and its balances cannot cover it.
 	 */
 	moveTimeOff(id: ID, tenantId: ID, status: StatusTypesEnum): Promise<number>;
 	/** Writes an equipment sharing's status, inside the tenant. */
@@ -179,6 +208,20 @@ export interface IRequestApprovalSettlement {
 	outcome: IRequestApprovalAnswerOutcome;
 	/** The answer's transaction: the document is moved on it, in the same commit as the answer. */
 	transaction: IRequestApprovalAnswerTransaction;
+	/** The answer's transaction as its ORM entity manager, what a registered settler writes its record on. */
+	manager: MultiOrmEntityManager;
+	/** Who answered. */
+	actor: IRequestApprovalActor;
+}
+
+/** A workflow's decision on a request: see {@link RequestApprovalService.settleByWorkflow}. */
+interface IWorkflowDecision {
+	id: ID;
+	/** The current tenant, which the request is read in. */
+	tenantId: ID | null;
+	status: RequestApprovalVerdict;
+	/** The user whose decision completed the workflow. */
+	actor: IRequestApprovalActor;
 }
 
 /**
@@ -297,7 +340,13 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 		readonly typeOrmOrganizationTeamRepository: TypeOrmOrganizationTeamRepository,
 		readonly mikroOrmOrganizationTeamRepository: MikroOrmOrganizationTeamRepository,
 		readonly typeOrmOrganizationTeamEmployeeRepository?: TypeOrmOrganizationTeamEmployeeRepository,
-		readonly mikroOrmOrganizationTeamEmployeeRepository?: MikroOrmOrganizationTeamEmployeeRepository
+		readonly mikroOrmOrganizationTeamEmployeeRepository?: MikroOrmOrganizationTeamEmployeeRepository,
+		// Moves the leave balance of a time-off request an answer moves (see `moveTimeOff`).
+		readonly timeOffBalanceDeductionService?: TimeOffBalanceDeductionService,
+		// Asked before an answer is recorded (see `answer`); unbound, every request is answered as without it.
+		@Optional()
+		@Inject(REQUEST_APPROVAL_ROUTER)
+		readonly requestApprovalRouter?: CoreRequestApprovalRouter
 	) {
 		super(typeOrmRequestApprovalRepository, mikroOrmRequestApprovalRepository);
 	}
@@ -843,6 +892,9 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 	 * the same transaction, so an approver's answer committed in the meantime is not overwritten: the settle gets a
 	 * conflict instead, as it would have had it read the request a moment later.
 	 *
+	 * The request is decided outside its own answer, so a bound request-approval router is told so on the same
+	 * transaction, once the status is written.
+	 *
 	 * @param id The request.
 	 * @param status The decision.
 	 * @throws ConflictException when the request has already been decided.
@@ -855,7 +907,7 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 		});
 		const tenantId = RequestContext.currentTenantId() ?? requestApproval.tenantId;
 
-		return await this.answerTransaction(async (transaction) => {
+		return await this.answerTransaction(async (transaction, manager) => {
 			const locked = await transaction.lockRequest(requestApproval.id, tenantId);
 			// The organization boundary of the scoped read, again on the locked row (see `answer`).
 			if (!locked || !isWithinOrganizationBoundary(locked.organizationId)) {
@@ -869,6 +921,9 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 			await transaction.writeRequestStatus(requestApproval.id, tenantId, status);
 
 			requestApproval.status = status;
+			// The row as the lock read it, not the scoped read: an edit may have changed it in between.
+			locked.status = status;
+			await notifyRequestApprovalSettledOutside(this.requestApprovalRouter, locked, status, manager);
 			return requestApproval;
 		});
 	}
@@ -895,6 +950,8 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 	 *    slots after it, so the decision is made on every answer committed before this one; the locked row is held to
 	 *    the caller's organization boundary again, as the scoped read was, so a request moved to another organization
 	 *    in between is not found (the lock reads it by id and tenant only);
+	 *    when a request-approval router is bound (`REQUEST_APPROVAL_ROUTER`), it is asked then, on the transaction: an
+	 *    answer it handles is its own, and none of the steps below runs (see {@link routeAnswer});
 	 * 2. the caller answers as a tenant administrator, or as a designated approver — their own employee slot, or an
 	 *    approver team they are an active member of — and anybody else is refused; `min_count` is counted on the
 	 *    locked slots (see `request-approval-decision.ts` for the rules);
@@ -934,12 +991,18 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 		const employeeId = user?.employeeId ?? null;
 		const isTenantAdmin = RequestContext.hasRoles([RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN]);
 
-		return await this.answerTransaction(async (transaction) => {
+		return await this.answerTransaction(async (transaction, manager) => {
 			const requestApproval = await transaction.lockRequest(scoped.id, tenantId);
 			// The scoped read kept the caller inside their organization boundary, and the lock reads by id and tenant
 			// only: a request an administrator moved to another organization since then is not found either.
 			if (!requestApproval || !isWithinOrganizationBoundary(requestApproval.organizationId)) {
 				throw new NotFoundException('Request Approval not found');
+			}
+
+			const actor: IRequestApprovalActor = { userId: user?.id ?? null, employeeId, isTenantAdmin };
+			const routed = await this.routeAnswer(requestApproval, verdict, actor, manager);
+			if (routed) {
+				return routed;
 			}
 
 			const { employeeApprovals, teamApprovals } = await transaction.readSlots(requestApproval.id, tenantId);
@@ -973,7 +1036,7 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 			// The document first, so its own refusal (403, 409) is raised before the answer is written; the
 			// transaction rolls back whatever was written either way.
 			if (outcome.settles && settle) {
-				await settle({ requestApproval, outcome, transaction });
+				await settle({ requestApproval, outcome, transaction, manager, actor });
 			}
 
 			const employeeSlotIds = outcome.employeeSlots
@@ -995,6 +1058,146 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 
 			return requestApproval;
 		});
+	}
+
+	/**
+	 * Asks the bound request-approval router to take an answer, on the answer's transaction and under the request's
+	 * row lock.
+	 *
+	 * @param requestApproval The request, as the locked read found it.
+	 * @param verdict The answer.
+	 * @param actor Who answers.
+	 * @param manager The answer's transaction.
+	 * @returns The request as the router answers it when the router handled the answer; null when no router is bound
+	 * or it handed the answer back, and the answer is then recorded as without it.
+	 */
+	private async routeAnswer(
+		requestApproval: RequestApproval,
+		verdict: RequestApprovalVerdict,
+		actor: IRequestApprovalActor,
+		manager: MultiOrmEntityManager
+	): Promise<RequestApproval | null> {
+		if (!this.requestApprovalRouter) {
+			return null;
+		}
+		const routed = await this.requestApprovalRouter.route(requestApproval, verdict, actor, manager);
+		if (!routed?.handled) {
+			return null;
+		}
+		const answered = routed.request ?? requestApproval;
+		return answered as RequestApproval;
+	}
+
+	/**
+	 * Settles a request approval its workflow decided: the engine behind the request-approval router calls it when the
+	 * instance that governs the request completes.
+	 *
+	 * It runs the settlement of a settling answer, the settler registered for the request's type (the time-off request
+	 * or equipment sharing the request is about moves exactly as it does on an answer), in a system context: the
+	 * workflow authorized the decision, so nobody is held to the document's own approve/refuse gate, and the document
+	 * moves when it is in the request's own organization rather than inside a caller's organization boundary. The
+	 * request is read again under its row lock, the document moved and the request's status written on one
+	 * transaction, in the current tenant.
+	 *
+	 * A request that already carries the decision is answered as it is and nothing moves again, so a completion
+	 * delivered twice settles once.
+	 *
+	 * @param id The request.
+	 * @param status The decision.
+	 * @param decidedByUserId The user whose decision completed the workflow.
+	 * @param manager The open transaction to settle on (the router's, when an answer completes the workflow), of the
+	 * ORM the installation runs; omitted, the settlement runs in a transaction of its own.
+	 * @returns The request, as settled.
+	 * @throws NotFoundException when the request is not in the current tenant, or the document is not in the
+	 * request's organization.
+	 * @throws ConflictException when the request was decided the other way, or its leave was decided otherwise.
+	 */
+	async settleByWorkflow(
+		id: ID,
+		status: RequestApprovalVerdict,
+		decidedByUserId: ID | null,
+		manager?: MultiOrmEntityManager
+	): Promise<RequestApproval> {
+		const decision: IWorkflowDecision = {
+			id,
+			tenantId: RequestContext.currentTenantId(),
+			status,
+			actor: { userId: decidedByUserId ?? null }
+		};
+		const settle = (transaction: IRequestApprovalAnswerTransaction, transactionManager: MultiOrmEntityManager) =>
+			this.settleWorkflowDecision(transaction, transactionManager, decision);
+
+		if (manager) {
+			return await settle(this.answerTransactionOn(manager), manager);
+		}
+		return await this.answerTransaction(settle);
+	}
+
+	/**
+	 * The body of {@link settleByWorkflow}, on its transaction.
+	 *
+	 * @param transaction The settlement's statements.
+	 * @param manager The settlement's transaction.
+	 * @param decision The workflow's decision.
+	 */
+	private async settleWorkflowDecision(
+		transaction: IRequestApprovalAnswerTransaction,
+		manager: MultiOrmEntityManager,
+		{ id, tenantId, status, actor }: IWorkflowDecision
+	): Promise<RequestApproval> {
+		const requestApproval = await transaction.lockRequest(id, tenantId);
+		if (!requestApproval) {
+			throw new NotFoundException('Request Approval not found');
+		}
+		if (requestApproval.status === status) {
+			return requestApproval;
+		}
+		if (isDecidedRequestApprovalStatus(requestApproval.status)) {
+			throw new ConflictException('Request Approval is Conflict');
+		}
+
+		// The decision applied, as an answer hands it to the settler; the document first, so its own refusal (404,
+		// 409) is raised before the request is written.
+		requestApproval.status = status;
+		const isInScope = requestOrganizationScope(requestApproval);
+		await settleRequestApproval(requestApproval, status, actor, { manager, statements: transaction, isInScope });
+		await transaction.writeRequestStatus(requestApproval.id, tenantId, status);
+
+		return requestApproval;
+	}
+
+	/**
+	 * A request read again on a decision's open transaction (of the installation's ORM), in the current tenant: the
+	 * row as that decision locked and wrote it.
+	 *
+	 * @param id The request.
+	 * @param manager The decision's transaction.
+	 * @returns The request.
+	 * @throws NotFoundException when it is not there.
+	 */
+	async lockedRequestOn(id: ID, manager: MultiOrmEntityManager): Promise<RequestApproval> {
+		const tenantId = RequestContext.currentTenantId();
+		const locked = await this.answerTransactionOn(manager).lockRequest(id, tenantId);
+		if (!locked) {
+			throw new NotFoundException('Request Approval not found');
+		}
+		return locked;
+	}
+
+	/**
+	 * The answer's statements on a transaction the caller holds open, on the ORM the installation runs (the arms of
+	 * {@link answerTransaction}).
+	 *
+	 * @param manager The open transaction.
+	 */
+	protected answerTransactionOn(manager: MultiOrmEntityManager): IRequestApprovalAnswerTransaction {
+		// SQLite has no row locks (TypeORM refuses `setLock` there); its transactions are serialized instead.
+		const rowLock = isPostgres() || isMySQL();
+
+		if (this.ormType === MultiORMEnum.MikroORM) {
+			return this.mikroOrmAnswerTransaction(manager as MikroOrmEntityManager, rowLock);
+		}
+		return this.typeOrmAnswerTransaction(manager as EntityManager, rowLock);
 	}
 
 	/**
@@ -1038,25 +1241,37 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 	 * database gave up. On MikroORM the repositories resolve to the transaction's fork, but its identity map is a copy
 	 * of the request's context, so every read here goes to the table instead.
 	 *
-	 * @param work The transaction body.
+	 * @param work The transaction body, handed the statements and the transaction's own ORM entity manager (what the
+	 * request-approval router is handed).
 	 * @returns What the body answers.
 	 */
 	protected async answerTransaction<R>(
-		work: (transaction: IRequestApprovalAnswerTransaction) => Promise<R>
+		work: (transaction: IRequestApprovalAnswerTransaction, manager: MultiOrmEntityManager) => Promise<R>
 	): Promise<R> {
 		// SQLite has no row locks (TypeORM refuses `setLock` there); its transactions are serialized instead.
 		const rowLock = isPostgres() || isMySQL();
+		// MySQL's REPEATABLE READ answers every plain read from the snapshot of the transaction's first one, its slots,
+		// so a leave's charge, read after the leave's lock, would miss an edit of its employees committed in between
+		// (#11608 review). READ COMMITTED reads what is committed at each statement, as PostgreSQL does by default;
+		// SQLite takes no isolation level.
+		const readCommitted = isMySQL();
 
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM:
 				return await this.mikroOrmRepository
 					.getEntityManager()
-					.transactional(async (em) => await work(this.mikroOrmAnswerTransaction(em, rowLock)));
+					.transactional(
+						async (em) => await work(this.mikroOrmAnswerTransaction(em, rowLock), em),
+						readCommitted ? { isolationLevel: IsolationLevel.READ_COMMITTED } : undefined
+					);
 			case MultiORMEnum.TypeORM:
-			default:
-				return await this.typeOrmRepository.manager.transaction(
-					async (manager) => await work(this.typeOrmAnswerTransaction(manager, rowLock))
-				);
+			default: {
+				const body = async (manager: EntityManager) =>
+					await work(this.typeOrmAnswerTransaction(manager, rowLock), manager);
+				return readCommitted
+					? await this.typeOrmRepository.manager.transaction('READ COMMITTED', body)
+					: await this.typeOrmRepository.manager.transaction(body);
+			}
 		}
 	}
 
@@ -1142,7 +1357,16 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 					{ id, tenantId, status: StatusTypesEnum.REQUESTED },
 					{ status }
 				);
-				return result?.affected ?? 0;
+				const moved = result?.affected ?? 0;
+				if (moved > 0) {
+					// The leave as it stands now, on this transaction (its own row lock is held since the scope check).
+					const leave = await manager.findOne(TimeOffRequest, {
+						where: { id, tenantId },
+						loadEagerRelations: false
+					});
+					await this.settleMovedTimeOff(typeOrmTimeOffBalanceLedger(manager), leave, status);
+				}
+				return moved;
 			},
 			moveEquipmentSharing: async (id, tenantId, status) => {
 				await manager.update(EquipmentSharing, { id, tenantId }, { status });
@@ -1187,6 +1411,8 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 				// an approver of it.
 				locked.createdByUserId =
 					(row as any).createdByUserId ?? (row as any).createdByUser?.id ?? locked.createdByUserId;
+				// The policy the same way: the request-approval router finds the request's workflow by it.
+				locked.approvalPolicyId = row.approvalPolicyId ?? row.approvalPolicy?.id ?? locked.approvalPolicyId;
 				return locked;
 			},
 			readSlots: async (requestApprovalId, tenantId) => ({
@@ -1249,12 +1475,28 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 					await mikroOrmActiveTeamMemberIds(em, teamIdsOfDocument(row), tenantId)
 				);
 			},
-			moveTimeOff: async (id, tenantId, status) =>
-				await em.nativeUpdate(
+			moveTimeOff: async (id, tenantId, status) => {
+				const moved = await em.nativeUpdate(
 					TimeOffRequest,
 					{ id, tenantId, status: StatusTypesEnum.REQUESTED } as any,
 					this.mikroOrmRowOf(em, TimeOffRequest, { status }) as any
-				),
+				);
+				if (moved > 0) {
+					// The leave as it stands now, from the table, on this transaction.
+					const row = (await em.findOne(TimeOffRequest, { id, tenantId } as any, fromTable as any)) as any;
+					// The `persist: false` mirrors may be left unhydrated; the relations have their keys.
+					const leave = row
+						? {
+								...row,
+								tenantId: row.tenantId ?? row.tenant?.id ?? tenantId,
+								organizationId: row.organizationId ?? row.organization?.id,
+								policyId: row.policyId ?? row.policy?.id
+						  }
+						: null;
+					await this.settleMovedTimeOff(mikroOrmTimeOffBalanceLedger(em), leave, status);
+				}
+				return moved;
+			},
 			moveEquipmentSharing: async (id, tenantId, status) => {
 				await em.nativeUpdate(
 					EquipmentSharing,
@@ -1263,6 +1505,28 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 				);
 			}
 		};
+	}
+
+	/**
+	 * The leave-balance side of a time-off request an answer moved out of `REQUESTED` (see `moveTimeOff`), on the
+	 * answer's transaction: the same decision, through the same service, the time-off route makes, so both approval
+	 * paths check and take the same days (ever-co/ever-gauzy#10183, #11601 review).
+	 *
+	 * @param ledger The answer's transaction, as the balance side reads and writes it.
+	 * @param leave The leave as it stands after the move, or null when it is not there.
+	 * @param status The status the answer moved it to.
+	 * @throws BadRequestException when its policy requires sufficient balance and its balances cannot cover it.
+	 */
+	private async settleMovedTimeOff(
+		ledger: ITimeOffBalanceLedger,
+		leave: TimeOffBalanceLeave | null,
+		status: StatusTypesEnum
+	): Promise<void> {
+		if (!leave) {
+			return;
+		}
+		// The compare-and-set moved it from `REQUESTED`: that is the status the decision moves it FROM.
+		await this.timeOffBalanceDeductionService?.settle(ledger, { ...leave, status: StatusTypesEnum.REQUESTED }, status);
 	}
 
 	/**

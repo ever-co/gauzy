@@ -9,11 +9,11 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy",
+		"url": "https://github.com/ever-co/gauzy",
 		"directory": "packages/plugins/ever-connect"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"homepage": "https://ever.co",
 	"license": "AGPL-3.0",
@@ -31,21 +31,23 @@
 		"@nestjs/core": "^12.0.0"
 	},
 	"dependencies": {
-		"@ever-co/connect-contracts": "1.0.0-rc.7",
-		"@ever-co/connect-sdk": "1.0.0-rc.7",
+		"@ever-co/connect-contracts": "1.0.0-rc.10",
+		"@ever-co/connect-sdk": "1.0.0-rc.10",
 		"@gauzy/common": "^0.1.0",
 		"@gauzy/constants": "^0.1.0",
 		"@gauzy/contracts": "^0.1.0",
 		"@gauzy/core": "^0.1.0",
 		"@gauzy/plugin": "^0.1.0",
+		"@gauzy/plugin-auth-zitadel": "^0.1.0",
 		"@gauzy/plugin-ever-instance": "^0.1.0",
 		"@mikro-orm/core": "^6.6.17",
 		"@nestjs/swagger": "^12.0.2",
+		"@nestjs/throttler": "^6.7.1",
 		"tslib": "^2.8.1",
 		"typeorm": "^1.1.2"
 	},
 	"devDependencies": {
-		"@ever-co/connect-tools": "1.0.0-rc.7",
+		"@ever-co/connect-tools": "1.0.0-rc.10",
 		"@types/jest": "30.0.0",
 		"@types/node": "^26.6.5",
 		"typescript": "~6.0.3"

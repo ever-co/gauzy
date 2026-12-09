@@ -42,6 +42,8 @@ export interface SchedulerRunStart {
 	nodeId?: string;
 	/** When the attempt began. */
 	startedAt: Date;
+	/** Who asked for the run, when a caller started it and said who. */
+	requestedBy?: string;
 }
 
 /** How one attempt ended. */
@@ -60,7 +62,13 @@ export interface SchedulerRunOutcome {
 	metadata?: Record<string, unknown>;
 }
 
-/** A tick that could not start because another run of the same job holds it. */
+/**
+ * Why a tick could not start: another run of the same job holds it (`OVERLAP`), or an operator paused the job
+ * through the attached job gate (`PAUSED`).
+ */
+export type SchedulerRunSkipCause = 'OVERLAP' | 'PAUSED';
+
+/** A tick that could not start because another run of the same job holds it, or because the job is paused. */
 export interface SchedulerRunSkip {
 	/** The job whose tick was refused. */
 	jobId: string;
@@ -70,10 +78,14 @@ export interface SchedulerRunSkip {
 	trigger: SchedulerRunTrigger;
 	/** Which attempt was refused. */
 	attemptCount: number;
-	/** Why it was refused — the live run's id, or the lock that was held. */
+	/** Why it was refused: the live run's id, the lock that was held, or "paused". */
 	reason: string;
 	/** When the tick was observed and refused. */
 	observedAt: Date;
+	/** Which kind of refusal this was, so a ledger can tell a paused job from a slow one. */
+	cause?: SchedulerRunSkipCause;
+	/** Who asked for the refused run, when a caller started it and said who. */
+	requestedBy?: string;
 }
 
 /**
@@ -103,7 +115,7 @@ export interface SchedulerRunRecorder {
 	finishRun(handle: SchedulerRunHandle, outcome: SchedulerRunOutcome): Promise<void>;
 
 	/**
-	 * Records a tick that could not start.
+	 * Records a tick that could not start, an overlap or a paused job: `skip.cause` says which.
 	 *
 	 * @param skip The job whose tick was refused, and why.
 	 */

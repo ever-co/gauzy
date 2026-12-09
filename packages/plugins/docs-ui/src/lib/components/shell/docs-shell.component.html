@@ -1,41 +1,54 @@
 <div class="docs-shell">
-	<aside class="docs-tree-column" [class.collapsed]="treeCollapsed" [attr.aria-label]="'DOCS.A11Y.TREE_LABEL' | translate">
-		<div class="docs-tree-column-header">
-			<span class="docs-tree-column-title" *ngIf="!treeCollapsed" aria-hidden="true">
-				{{ 'DOCS.TREE.ALL_DOCUMENTS' | translate }}
-			</span>
+	@if (treeOpen) {
+		<div class="docs-tree-backdrop" aria-hidden="true" (click)="closeTree()"></div>
+	}
+
+	<!-- Folder drawer: slides in over the page from the left, opened by the folder
+	     button in each page's header (DocsTreeDrawerService). Kept rendered while
+	     closed (hidden with `visibility`) so the tree is loaded and opens instantly. -->
+	<aside
+		#treeDrawer
+		id="docs-tree-drawer"
+		class="docs-tree-drawer"
+		tabindex="-1"
+		[class.open]="treeOpen"
+		[attr.aria-label]="'DOCS.A11Y.TREE_LABEL' | translate"
+		(keydown)="onDrawerKeydown($event)"
+	>
+		<!-- Only the close button: the tree's own first heading ("All documents", a
+		     button back to the root) already names the drawer. -->
+		<div class="docs-tree-drawer-header">
 			<button
 				nbButton
 				ghost
 				size="tiny"
-				class="docs-tree-column-toggle"
-				(click)="toggleTree()"
-				[nbTooltip]="(treeCollapsed ? 'DOCS.TREE.EXPAND_SIDEBAR' : 'DOCS.TREE.COLLAPSE_SIDEBAR') | translate"
-				[attr.aria-label]="(treeCollapsed ? 'DOCS.TREE.EXPAND_SIDEBAR' : 'DOCS.TREE.COLLAPSE_SIDEBAR') | translate"
+				class="docs-tree-drawer-close"
+				(click)="closeTree()"
+				[nbTooltip]="'DOCS.TREE.HIDE_FOLDERS' | translate"
+				[attr.aria-label]="'DOCS.TREE.HIDE_FOLDERS' | translate"
 			>
-				<nb-icon [icon]="treeCollapsed ? 'chevron-right-outline' : 'chevron-left-outline'"></nb-icon>
+				<nb-icon icon="chevron-left-outline"></nb-icon>
 			</button>
 		</div>
-		<gz-docs-tree *ngIf="!treeCollapsed"></gz-docs-tree>
+		<gz-docs-tree (navigated)="closeTree(false)"></gz-docs-tree>
 	</aside>
 
-	<main class="docs-content">
+	<!-- tabindex="-1": focusable from code only — focus lands here after a pick in the drawer. -->
+	<main #content class="docs-content" tabindex="-1">
 		<router-outlet></router-outlet>
 	</main>
 
 	<!-- `<aside>` already exposes the implicit `complementary` role — no explicit role needed. -->
-	<aside
-		class="docs-detail-column"
-		*ngIf="detailId$ | async as detailId"
-		[attr.aria-label]="'DOCS.A11Y.DETAIL_PANEL_LABEL' | translate"
-	>
-		<gz-docs-detail-panel
-			[documentId]="detailId"
-			(closed)="onDetailClosed()"
-			(changed)="onDetailChanged($event)"
-			(deleted)="onDetailDeleted($event)"
-			(openEditor)="onOpenEditor($event)"
-			(openPreview)="onOpenPreview($event)"
-		></gz-docs-detail-panel>
-	</aside>
+	@if (detailId$ | async; as detailId) {
+		<aside class="docs-detail-column" [attr.aria-label]="'DOCS.A11Y.DETAIL_PANEL_LABEL' | translate">
+			<gz-docs-detail-panel
+				[documentId]="detailId"
+				(closed)="onDetailClosed()"
+				(changed)="onDetailChanged($event)"
+				(deleted)="onDetailDeleted($event)"
+				(openEditor)="onOpenEditor($event)"
+				(openPreview)="onOpenPreview($event)"
+			></gz-docs-detail-panel>
+		</aside>
+	}
 </div>

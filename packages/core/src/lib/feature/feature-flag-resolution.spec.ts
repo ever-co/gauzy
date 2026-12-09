@@ -368,6 +368,35 @@ describe('FeatureService.isFeatureEnabled', () => {
 	});
 });
 
+describe('FeatureService.isFeatureEnabledIn', () => {
+	afterEach(() => jest.restoreAllMocks());
+
+	it('answers from the toggles of the organization it is given, not the one selected on the request', async () => {
+		actingIn(TENANT, ORGANIZATION);
+		const service = createService(CATALOGUE, [
+			toggle(WAREHOUSE_FEATURE_ID, false),
+			toggle(WAREHOUSE_FEATURE_ID, true, OTHER_ORGANIZATION)
+		]);
+
+		await expect(service.isFeatureEnabled(WAREHOUSE)).resolves.toBe(false);
+		await expect(
+			service.isFeatureEnabledIn(WAREHOUSE, { tenantId: TENANT, organizationId: OTHER_ORGANIZATION })
+		).resolves.toBe(true);
+	});
+
+	it('answers the request scope exactly as isFeatureEnabled does', async () => {
+		actingIn(TENANT, ORGANIZATION);
+		const service = createService(CATALOGUE, [
+			toggle(ORDER_FEATURE_ID, true),
+			toggle(ORDER_FEATURE_ID, false, ORGANIZATION)
+		]);
+
+		await expect(
+			service.isFeatureEnabledIn(ORDER, { tenantId: TENANT, organizationId: ORGANIZATION })
+		).resolves.toBe(await service.isFeatureEnabled(ORDER));
+	});
+});
+
 describe('the six capabilities a seeded catalogue row left switched off', () => {
 	/** The codes whose REST surfaces answered 404 while their toggle rows said enabled. */
 	const CAPABILITY_CODES = [

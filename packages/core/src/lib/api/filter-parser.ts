@@ -1,10 +1,12 @@
 import {
 	API_QUERY_LIMITS,
 	ApiQueryError,
+	DynamicQueryFieldRef,
 	FilterNode,
 	FilterOperator
 } from './query-ast';
 import type { ApiQueryFieldKind, ApiQuerySchema } from './query-schema';
+import { findDynamicFilterField } from './dynamic-query-fields';
 
 /**
  * The filter grammar, in one pure function.
@@ -124,6 +126,44 @@ function assertFilterable(path: string, schema?: ApiQuerySchema): ApiQueryFieldK
 		});
 	}
 	return schema.kinds?.[path];
+}
+
+/** A filter field: its kind, and the dynamic field it names when it is one. */
+interface FilterField {
+	readonly kind: ApiQueryFieldKind | undefined;
+	readonly dynamic?: DynamicQueryFieldRef;
+}
+
+/**
+ * Reads a filter field: declared by the resource, else answered by a bound dynamic-field resolver, else
+ * checked against the allow-list as {@link assertFilterable} always has.
+ *
+ * @param path The dotted path the caller asked for.
+ * @param schema The resource's declaration, when it has one.
+ */
+function resolveFilterField(path: string, schema?: ApiQuerySchema): FilterField {
+	const isDeclared = schema?.filterable?.includes(path) === true;
+	if (isDeclared) {
+		return { kind: assertFilterable(path, schema) };
+	}
+	const dynamic = findDynamicFilterField(path, schema);
+	if (dynamic) {
+		return { kind: dynamic.field.kind, dynamic: dynamic.ref };
+	}
+	return { kind: assertFilterable(path, schema) };
+}
+
+/** One condition node; a dynamic field's condition carries the field, for the translator to hand to its resolver. */
+function conditionNode(
+	path: readonly string[],
+	op: FilterOperator,
+	value: unknown,
+	dynamic: DynamicQueryFieldRef | undefined
+): FilterNode {
+	if (!dynamic) {
+		return { kind: 'condition', path, op, value };
+	}
+	return { kind: 'condition', path, op, value, dynamic };
 }
 
 /** Checks the operator against the field's kind. */
@@ -335,16 +375,17 @@ function parseConditionObject(
 	segments: readonly string[],
 	path: string,
 	value: unknown,
-	kind: ApiQueryFieldKind | undefined
+	field: FilterField
 ): FilterNode[] {
 	const normalisedPath = path;
+	const { kind, dynamic } = field;
 
 	// A bare scalar, or an array, is the shorthand form: `filter[status]=DRAFT` and
 	// `filter[status][]=A&filter[status][]=B` both mean what a client would expect them to mean.
 	if (!isPlainObject(value)) {
 		const op: FilterOperator = Array.isArray(value) ? 'in' : 'eq';
 		assertOperatorAllowed(op, normalisedPath, kind);
-		return [{ kind: 'condition', path: segments, op, value: coerceValue(value, kind, normalisedPath, op) }];
+		return [conditionNode(segments, op, coerceValue(value, kind, normalisedPath, op), dynamic)];
 	}
 
 	const entries = Object.entries(value);
@@ -360,12 +401,7 @@ function parseConditionObject(
 		.filter(([, entry]) => entry !== null && entry !== undefined)
 		.map(([rawOperator, entry]) => {
 			const op = assertOperatorAllowed(rawOperator, normalisedPath, kind);
-			return {
-				kind: 'condition' as const,
-				path: segments,
-				op,
-				value: coerceValue(entry, kind, normalisedPath, op)
-			};
+			return conditionNode(segments, op, coerceValue(entry, kind, normalisedPath, op), dynamic);
 		});
 }
 
@@ -422,8 +458,8 @@ function parseFilterObject(raw: Record<string, unknown>, schema: ApiQuerySchema 
 		// whatever the resource declares — a schema cannot even name one — so reporting it as an
 		// unknown field would send the caller looking for a field name instead of a wrong query shape.
 		const segments = parsePath(key);
-		const kind = assertFilterable(key, schema);
-		conditions.push(...parseConditionObject(segments, key, raw[key], kind));
+		const field = resolveFilterField(key, schema);
+		conditions.push(...parseConditionObject(segments, key, raw[key], field));
 	}
 
 	if (conditions.length === 0) {

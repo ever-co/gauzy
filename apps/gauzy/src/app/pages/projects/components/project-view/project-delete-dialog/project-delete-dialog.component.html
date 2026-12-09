@@ -1,0 +1,76 @@
+<nb-card
+	class="dialog"
+	role="alertdialog"
+	aria-modal="true"
+	aria-labelledby="project-delete-title"
+	aria-describedby="project-delete-warning"
+>
+	<nb-card-header class="header">
+		<h5 class="title" id="project-delete-title">{{ 'PROJECT_VIEW.DELETE.TITLE' | translate }}</h5>
+		<button type="button" class="close" [attr.aria-label]="'BUTTONS.CLOSE' | translate" (click)="close()">
+			<nb-icon icon="close-outline" aria-hidden="true"></nb-icon>
+		</button>
+	</nb-card-header>
+
+	<nb-card-body class="body">
+		<div class="project">
+			<span class="logo">
+				@if (card?.imageUrl) {
+				<img [src]="card.imageUrl" alt="" />
+				} @else {
+				<span aria-hidden="true">{{ card?.initials }}</span>
+				}
+			</span>
+			<span class="name">{{ project.name }}</span>
+		</div>
+
+		<p class="warning" id="project-delete-warning">{{ 'PROJECT_VIEW.DELETE.WARNING' | translate }}</p>
+
+		@if (taskCount() !== null || memberCount() !== null) {
+		<dl class="facts">
+			@if (taskCount() !== null) {
+			<div>
+				<dt>{{ 'MENU.TASKS' | translate }}</dt>
+				<dd>{{ taskCount() }}</dd>
+			</div>
+			}
+			@if (memberCount() !== null) {
+			<div>
+				<dt>{{ 'ORGANIZATIONS_PAGE.EDIT.TEAMS_PAGE.MEMBERS' | translate }}</dt>
+				<dd>{{ memberCount() }}</dd>
+			</div>
+			}
+		</dl>
+		}
+
+		<div class="field">
+			<label class="label" for="project-delete-name">
+				{{ 'POP_UPS.TYPE_NAME_TO_CONFIRM' | translate }} <strong class="expected">{{ project.name }}</strong>
+			</label>
+			<input
+				id="project-delete-name"
+				nbInput
+				fullWidth
+				type="text"
+				autocomplete="off"
+				spellcheck="false"
+				[ngModel]="typedName()"
+				(ngModelChange)="typedName.set($event)"
+				(keydown.enter)="delete()"
+			/>
+		</div>
+
+		<nb-checkbox [checked]="acknowledged()" (checkedChange)="acknowledged.set($event)">
+			{{ 'PROJECT_VIEW.DELETE.ACKNOWLEDGE' | translate }}
+		</nb-checkbox>
+	</nb-card-body>
+
+	<nb-card-footer class="footer">
+		<button type="button" nbButton outline status="basic" size="small" (click)="close()">
+			{{ 'BUTTONS.CANCEL' | translate }}
+		</button>
+		<button type="button" nbButton status="danger" size="small" [disabled]="!canDelete" (click)="delete()">
+			{{ 'PROJECT_VIEW.DELETE.TITLE' | translate }}
+		</button>
+	</nb-card-footer>
+</nb-card>

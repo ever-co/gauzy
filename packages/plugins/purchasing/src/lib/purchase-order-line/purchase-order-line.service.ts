@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EntityManager, IsNull } from 'typeorm';
+import { EntityManager, In, IsNull } from 'typeorm';
 import { DatabaseTypeEnum } from '@gauzy/config';
 import { CurrencyCode, DecimalString, ID } from '@gauzy/contracts';
 import { Money, readAffectedRows, RequestContext } from '@gauzy/core';
@@ -321,10 +321,10 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 
 		const lines = await this.typeOrmPurchaseOrderLineRepository.find({
 			where: {
-				id: ids as any,
+				id: In(ids),
 				tenantId: RequestContext.currentTenantId(),
 				organizationId: RequestContext.currentOrganizationId()
-			} as any
+			}
 		});
 
 		return new Map(lines.map((line) => [line.id, line]));

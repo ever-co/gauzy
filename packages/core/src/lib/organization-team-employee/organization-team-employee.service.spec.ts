@@ -22,6 +22,31 @@ const insideBoundary = (tokenOrganizationId: string, statedOrganizationId?: stri
 };
 
 /**
+ * Stands in for the database answering the team manager check (`isTeamManager`). The check always names the caller,
+ * the tenant and the team: a call that dropped one of them is a bug, so the stand-in refuses it rather than match more
+ * rows.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const membershipMatches = (row: any, where: any): boolean => {
+	const namesScope = [where.employeeId, where.tenantId, where.organizationTeamId].every(
+		(value) => value !== undefined
+	);
+	if (!namesScope) {
+		throw new Error('A team manager check must name the employee, the tenant and the team');
+	}
+	const isEmployee = row.employeeId === where.employeeId;
+	const isTenant = row.tenantId === where.tenantId;
+	const isTeam = row.organizationTeamId === where.organizationTeamId;
+	const isOrganization = where.organizationId === undefined || row.organizationId === where.organizationId;
+	const hasRole = where.role === undefined || row.role?.name === where.role.name;
+	const hasFlag = where.isManager === undefined || row.isManager === where.isManager;
+	const isActiveEnough = !('isActive' in where) || row.isActive !== false;
+	const isNotArchived = !('isArchived' in where) || row.isArchived !== true;
+	const keepsStatus = isActiveEnough && isNotArchived;
+	return isEmployee && isTenant && isTeam && isOrganization && hasRole && hasFlag && keepsStatus;
+};
+
+/**
  * #9052 — removing a member from a team reported success but kept the member.
  *
  * A team manager with the default EMPLOYEE role lacks CHANGE_SELECTED_EMPLOYEE, so TenantAwareCrudService adds
@@ -43,7 +68,12 @@ describe('OrganizationTeamEmployeeService — a team manager removing another me
 			isManager: true
 		},
 		{ id: 'row-member', employeeId: 'member-employee', roleId: null, role: null, isManager: false }
-	].map((row) => ({ ...row, organizationTeamId: teamId, organizationId: manager.organizationId }));
+	].map((row) => ({
+		...row,
+		organizationTeamId: teamId,
+		organizationId: manager.organizationId,
+		tenantId: manager.tenantId
+	}));
 
 	/** Stands in for nestjs-cls, where the employee-filter bypass is stored per request. */
 	const requestStorage = new AsyncLocalStorage<Map<string, unknown>>();
@@ -51,9 +81,11 @@ describe('OrganizationTeamEmployeeService — a team manager removing another me
 
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	const matches = (row: any, where: any = {}) =>
+		(where.organizationTeamId === undefined || row.organizationTeamId === where.organizationTeamId) &&
 		(where.employeeId === undefined || row.employeeId === where.employeeId) &&
 		(where.id === undefined || (where.id?.value ?? [where.id]).includes(row.id)) &&
-		(where.role?.name === undefined || row.role?.name === where.role.name);
+		(where.role?.name === undefined || row.role?.name === where.role.name) &&
+		(where.isManager === undefined || row.isManager === where.isManager);
 
 	let restore: () => void;
 	let deleted: string[];
@@ -99,8 +131,13 @@ describe('OrganizationTeamEmployeeService — a team manager removing another me
 		});
 
 		service = new OrganizationTeamEmployeeService(
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			{ metadata: { tableName: 'organization_team_employee', hasColumnWithPropertyPath: () => true } } as any,
+			{
+				metadata: { tableName: 'organization_team_employee', hasColumnWithPropertyPath: () => true },
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
+				exists: async ({ where }: { where: any[] }) =>
+					where.some((condition) => rows.some((row) => membershipMatches(row, condition)))
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			} as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			{} as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -276,10 +313,104 @@ describe('OrganizationTeamEmployeeService — a team manager removing another me
 		]);
 	});
 
-	it('gives a new manager the role but not the flag when the caller lacks CHANGE_SELECTED_EMPLOYEE', async () => {
+	/** Runs `edit` while the caller's own row on this team holds the MANAGER role without the flag. */
+	const asUnflaggedManager = async <T>(edit: () => Promise<T>): Promise<T> => {
+		const managerRow = rows.find((row) => row.id === 'row-manager');
+		managerRow.isManager = false;
+
+		try {
+			return await edit();
+		} finally {
+			managerRow.isManager = true;
+		}
+	};
+
+	it('gives a new manager the flag when the caller is a manager flagged on this team', async () => {
+		// A flagged manager already acts for the team's members: a co-manager they name gets the same reach.
 		expect(await addNewManagerAndMember()).toEqual([
+			expect.objectContaining({ employeeId: 'new-manager', isManager: true, roleId: 'role-manager' }),
+			expect.objectContaining({ employeeId: 'new-member', isManager: false, roleId: null })
+		]);
+	});
+
+	it('gives a new manager the role but not the flag when the caller holds the role without the flag', async () => {
+		expect(await asUnflaggedManager(addNewManagerAndMember)).toEqual([
 			expect.objectContaining({ employeeId: 'new-manager', isManager: false, roleId: 'role-manager' }),
 			expect.objectContaining({ employeeId: 'new-member', isManager: false, roleId: null })
+		]);
+	});
+
+	it('promotes a plain member to the role only when the caller holds the role without the flag', async () => {
+		// The role alone must never hand on the right to act for the team's members, on promotion as on a new member
+		await asUnflaggedManager(() => editTeam(['manager-employee', 'member-employee'], []));
+
+		// The flag is not written at all, so a grant made meanwhile by a caller who may give it is not overwritten
+		expect(updated).toEqual([
+			{
+				id: expect.objectContaining({ id: 'row-member', tenantId: manager.tenantId }),
+				changes: { role: { id: 'role-manager' } }
+			}
+		]);
+	});
+
+	it('clears the flag of a flag-only manager a role-only caller leaves out of the managers', async () => {
+		// The member holds the flag without any role, as older rows can
+		const memberRow = rows.find((row) => row.id === 'row-member');
+		memberRow.isManager = true;
+
+		try {
+			await asUnflaggedManager(() => editTeam(['manager-employee'], ['member-employee']));
+		} finally {
+			memberRow.isManager = false;
+		}
+
+		expect(updated).toEqual([
+			{
+				id: expect.objectContaining({ id: 'row-member', tenantId: manager.tenantId }),
+				changes: { role: null, isManager: false }
+			}
+		]);
+	});
+
+	it('does not let a manager flagged only on another team flag managers on this one', async () => {
+		const otherTeamRow = {
+			id: 'row-manager-other-team',
+			employeeId: 'manager-employee',
+			roleId: 'role-manager',
+			role: { name: RolesEnum.MANAGER },
+			isManager: true,
+			organizationTeamId: 'team-2',
+			organizationId: manager.organizationId,
+			tenantId: manager.tenantId
+		};
+		rows.push(otherTeamRow);
+
+		try {
+			expect(await asUnflaggedManager(addNewManagerAndMember)).toEqual([
+				expect.objectContaining({ employeeId: 'new-manager', isManager: false, roleId: 'role-manager' }),
+				expect.objectContaining({ employeeId: 'new-member', isManager: false, roleId: null })
+			]);
+		} finally {
+			rows.splice(rows.indexOf(otherTeamRow), 1);
+		}
+	});
+
+	it("repairs a co-manager's missing flag when the caller is a manager flagged on this team", async () => {
+		// The member holds the MANAGER role from an older edit, without the flag
+		const memberRow = rows.find((row) => row.id === 'row-member');
+		Object.assign(memberRow, { roleId: 'role-manager', role: { id: 'role-manager', name: RolesEnum.MANAGER } });
+
+		try {
+			await editTeam(['manager-employee', 'member-employee'], []);
+		} finally {
+			Object.assign(memberRow, { roleId: null, role: null });
+		}
+
+		expect(updated).toEqual([
+			{
+				id: expect.objectContaining({ id: 'row-member', tenantId: manager.tenantId }),
+				changes: { role: { id: 'role-manager' }, isManager: true }
+			}
 		]);
 	});
 
@@ -289,6 +420,110 @@ describe('OrganizationTeamEmployeeService — a team manager removing another me
 
 		expect(deleted).toEqual(['row-member']);
 		expect(result).toMatchObject({ affected: 1 });
+	});
+
+	/**
+	 * #6569 — a member given a custom team role lost it on every edit of the team: each member the edit did not name
+	 * as a manager was written back with no role. Only a manager the edit leaves out loses their role now.
+	 */
+	describe('custom team roles (#6569)', () => {
+		const customRole = { id: 'role-reviewer', name: 'Reviewer' };
+
+		/** Runs `edit` with one more membership on the team, as the database would hold it. */
+		const withMember = async (row: Record<string, unknown>, edit: () => Promise<void>) => {
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			rows.push({ organizationTeamId: teamId, organizationId: manager.organizationId, ...row } as any);
+			try {
+				await edit();
+			} finally {
+				rows.pop();
+			}
+		};
+		const reviewer = { id: 'row-reviewer', employeeId: 'reviewer-employee', roleId: customRole.id, role: customRole };
+
+		it('keeps the custom role of a member the edit lists as a plain member, writing nothing', async () => {
+			await withMember({ ...reviewer, isManager: false }, () =>
+				editTeam(['manager-employee'], ['member-employee', 'reviewer-employee'])
+			);
+
+			expect(deleted).toEqual([]);
+			expect(updated).toEqual([]);
+		});
+
+		// Before #6569 the role was cleared and the flag with it, by any editor: keeping the role must not keep the
+		// manager access the edit takes away, even for a team manager without CHANGE_SELECTED_EMPLOYEE
+		it.each([
+			['a team manager without CHANGE_SELECTED_EMPLOYEE', () => undefined],
+			['a caller with CHANGE_SELECTED_EMPLOYEE', () => asCallerWithChangeSelectedEmployee()]
+		])('clears only the manager flag of a custom-role member left out of the managers, for %s', async (_, asCaller) => {
+			asCaller();
+
+			await withMember({ ...reviewer, isManager: true }, () =>
+				editTeam(['manager-employee'], ['member-employee', 'reviewer-employee'])
+			);
+
+			expect(updated).toEqual([
+				{
+					id: expect.objectContaining({ id: 'row-reviewer', tenantId: manager.tenantId }),
+					changes: { role: customRole, isManager: false }
+				}
+			]);
+		});
+
+		it('still gives the manager role to a custom-role member the edit names as a manager', async () => {
+			await withMember({ ...reviewer, isManager: false }, () =>
+				editTeam(['manager-employee', 'reviewer-employee'], ['member-employee'])
+			);
+
+			// As for any promotion: the flag is written together with the role (see the promotion test above)
+			expect(updated).toEqual([
+				{
+					id: expect.objectContaining({ id: 'row-reviewer', tenantId: manager.tenantId }),
+					changes: { role: { id: 'role-manager' }, isManager: true }
+				}
+			]);
+		});
+
+		it('still takes the manager role off a manager the edit lists as a plain member', async () => {
+			await editTeam([], ['manager-employee', 'member-employee']);
+
+			expect(updated).toEqual([
+				{
+					id: expect.objectContaining({ id: 'row-manager', tenantId: manager.tenantId }),
+					changes: { role: null, isManager: false }
+				}
+			]);
+		});
+
+		it.each([RolesEnum.ADMIN, RolesEnum.SUPER_ADMIN])(
+			'takes a %s team role off a member left out of the managers, since it makes them a manager',
+			async (name) => {
+				await withMember(
+					{
+						id: 'row-admin',
+						employeeId: 'admin-employee',
+						roleId: `role-${name}`,
+						role: { id: `role-${name}`, name },
+						isManager: false
+					},
+					() => editTeam(['manager-employee'], ['member-employee', 'admin-employee'])
+				);
+
+				expect(updated).toEqual([
+					{
+						id: expect.objectContaining({ id: 'row-admin', tenantId: manager.tenantId }),
+						changes: { role: null, isManager: false }
+					}
+				]);
+			}
+		);
+
+		it('writes nothing when the edit restates the team as it is', async () => {
+			await editTeam(['manager-employee'], ['member-employee']);
+
+			expect(updated).toEqual([]);
+			expect(deleted).toEqual([]);
+		});
 	});
 });
 
@@ -313,6 +548,9 @@ describe('OrganizationTeamEmployeeService — a team manager changing another me
 	const manager = asEmployee('manager-employee');
 	const member = asEmployee('member-employee');
 	const otherTeamManager = asEmployee('other-manager-employee');
+	const flaggedManager = asEmployee('flagged-manager-employee');
+	const inactiveFlaggedManager = asEmployee('inactive-flagged-manager-employee');
+	const archivedFlaggedManager = asEmployee('archived-flagged-manager-employee');
 
 	const rows = [
 		{
@@ -322,6 +560,29 @@ describe('OrganizationTeamEmployeeService — a team manager changing another me
 			role: { name: RolesEnum.MANAGER }
 		},
 		{ id: 'row-member', employeeId: 'member-employee', organizationTeamId: teamId, role: null },
+		{
+			id: 'row-flagged-manager',
+			employeeId: 'flagged-manager-employee',
+			organizationTeamId: teamId,
+			role: null,
+			isManager: true
+		},
+		{
+			id: 'row-inactive-flagged-manager',
+			employeeId: 'inactive-flagged-manager-employee',
+			organizationTeamId: teamId,
+			role: null,
+			isManager: true,
+			isActive: false
+		},
+		{
+			id: 'row-archived-flagged-manager',
+			employeeId: 'archived-flagged-manager-employee',
+			organizationTeamId: teamId,
+			role: null,
+			isManager: true,
+			isArchived: true
+		},
 		{
 			id: 'row-other-manager',
 			employeeId: 'other-manager-employee',
@@ -339,7 +600,8 @@ describe('OrganizationTeamEmployeeService — a team manager changing another me
 		(where.employeeId === undefined || row.employeeId === where.employeeId) &&
 		(where.organizationTeamId === undefined || row.organizationTeamId === where.organizationTeamId) &&
 		(where.id === undefined || row.id === where.id) &&
-		(where.role?.name === undefined || row.role?.name === where.role.name);
+		(where.role?.name === undefined || row.role?.name === where.role.name) &&
+		(where.isManager === undefined || row.isManager === where.isManager);
 
 	let restore: () => void = () => undefined;
 	let updated: { id: unknown; changes: Record<string, unknown> }[];
@@ -368,8 +630,13 @@ describe('OrganizationTeamEmployeeService — a team manager changing another me
 		});
 
 		service = new OrganizationTeamEmployeeService(
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			{ metadata: { tableName: 'organization_team_employee', hasColumnWithPropertyPath: () => true } } as any,
+			{
+				metadata: { tableName: 'organization_team_employee', hasColumnWithPropertyPath: () => true },
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
+				exists: async ({ where }: { where: any[] }) =>
+					where.some((condition) => rows.some((row) => membershipMatches(row, condition)))
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			} as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			{} as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -452,6 +719,34 @@ describe('OrganizationTeamEmployeeService — a team manager changing another me
 				]);
 			}
 		);
+
+		it("lets a member flagged as the team's manager, without the MANAGER role, switch another member's tracking", async () => {
+			await expect(
+				as(flaggedManager, () => service.update('row-member', { ...inTeam(teamId), isTrackingEnabled: false }))
+			).resolves.toBeDefined();
+
+			expect(updated).toEqual([
+				{
+					id: {
+						id: 'row-member',
+						tenantId: tenant.tenantId,
+						...inTeam(teamId),
+						...insideBoundary(tenant.organizationId, tenant.organizationId)
+					},
+					changes: { ...inTeam(teamId), isTrackingEnabled: false }
+				}
+			]);
+		});
+
+		it.each([
+			['inactive', () => inactiveFlaggedManager],
+			['archived', () => archivedFlaggedManager]
+		])('refuses a flagged member whose membership is %s', async (_, caller) => {
+			await expect(
+				as(caller(), () => service.update('row-member', { ...inTeam(teamId), isTrackingEnabled: false }))
+			).rejects.toThrow(ForbiddenException);
+			expect(updated).toEqual([]);
+		});
 
 		it('refuses a plain member changing another member', async () => {
 			await expect(

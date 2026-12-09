@@ -9,11 +9,11 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/ever-co/ever-gauzy",
+		"url": "https://github.com/ever-co/gauzy",
 		"directory": "packages/core"
 	},
 	"bugs": {
-		"url": "https://github.com/ever-co/ever-gauzy/issues"
+		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"homepage": "https://ever.co",
 	"license": "AGPL-3.0",
@@ -39,7 +39,7 @@
 		"@apollo/subgraph": "^2.15.1",
 		"@aws-sdk/client-s3": "3.1150.0",
 		"@aws-sdk/s3-request-presigner": "3.1150.0",
-		"@ever-co/legal": "^0.5.1",
+		"@ever-co/legal": "^0.8.0",
 		"@faker-js/faker": "^10.6.0",
 		"@fastify/swagger": "^9.9.2",
 		"@gauzy/auth": "^0.1.0",
@@ -148,6 +148,7 @@
 		"graphql-tools": "^9.0.38",
 		"handlebars": "^4.7.10",
 		"helmet": "^8.3.0",
+		"ioredis": "^6.0.0",
 		"jimp": "^1.6.1",
 		"jsonwebtoken": "^9.0.3",
 		"kafkajs": "^2.2.4",

@@ -4,6 +4,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
 	CrudController,
+	FeatureFlagGuard,
 	Permissions,
 	PermissionGuard,
 	TenantOrganizationBaseDTO,
@@ -11,10 +12,12 @@ import {
 	UUIDValidationPipe,
 	UseValidationPipe
 } from '@gauzy/core';
+import { FeatureFlag } from '@gauzy/common';
 import { OrderCreditLine } from './order-credit-line.entity';
 import { OrderCreditLineService } from './order-credit-line.service';
 import { OrderEditGuard } from '../order/order-edit.guard';
 import { ORDER_PERMISSIONS } from '../order.permissions';
+import { OrderFeatures } from '../order.features';
 import { CreateOrderCreditLineDTO, UpdateOrderCreditLineDTO } from './dto';
 
 /**
@@ -24,7 +27,8 @@ import { CreateOrderCreditLineDTO, UpdateOrderCreditLineDTO } from './dto';
  * rest of the platform uses. There is no second surface for this resource and no parallel controller.
  */
 @ApiTags('OrderCreditLine')
-@UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(OrderFeatures.ORDER)
 @Permissions(ORDER_PERMISSIONS.ORDERS_VIEW)
 @Controller('/order-credit-lines')
 export class OrderCreditLineController extends CrudController<OrderCreditLine> {

@@ -15,6 +15,7 @@ import {
 	IAuthResponse,
 	IChangePasswordRequest,
 	ID,
+	IEmployee,
 	ILastOrganization,
 	ILastTeam,
 	IOrganizationTeam,
@@ -26,6 +27,7 @@ import {
 	ISocialAccountLogin,
 	ITenant,
 	ITokenPair,
+	ITwoFactorVerifyInput,
 	IUser,
 	IUserCodeInput,
 	IUserEmailInput,
@@ -42,9 +44,11 @@ import {
 } from '@gauzy/contracts';
 import { buildQueryString, deepMerge, generateAlphaNumericCode, isNotEmpty } from '@gauzy/utils';
 import { wrap } from '@mikro-orm/core';
+import type { EntityManager as MikroOrmEntityManager } from '@mikro-orm/core';
 import { HttpService } from '@nestjs/axios';
 import {
 	BadRequestException,
+	ConflictException,
 	ForbiddenException,
 	Inject,
 	Injectable,
@@ -52,14 +56,15 @@ import {
 	Logger,
 	NotFoundException,
 	Optional,
+	ServiceUnavailableException,
 	UnauthorizedException
 } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { CommandBus } from '@nestjs/cqrs';
-import { JsonWebTokenError, JwtPayload } from 'jsonwebtoken';
+import { decode, JsonWebTokenError, JwtPayload } from 'jsonwebtoken';
 import * as moment from 'moment';
-import { DeepPartial, In, IsNull, MoreThanOrEqual, Not, SelectQueryBuilder } from 'typeorm';
+import { DataSource, DeepPartial, EntityManager, In, IsNull, MoreThanOrEqual, Not, SelectQueryBuilder } from 'typeorm';
 import { pick } from 'underscore';
 import { AccessTokenService } from '../access-token/access-token.service';
 import { accessTokenCarriesPermissions } from './access-token-claims';
@@ -77,10 +82,13 @@ import { MikroOrmUserRepository } from '../user/repository/mikro-orm-user.reposi
 import { TypeOrmUserRepository } from '../user/repository/type-orm-user.repository';
 import { UserService } from '../user/user.service';
 import { RequestContext } from './../core/context';
+import { DATABASE_UNAVAILABLE_MESSAGE, isDatabaseUnavailableError } from './../core/errors/database-unavailable';
+import { IAuthenticatedUser } from './../core/context/types';
 import { runOutsideOrganizationBoundary } from './../core/crud/organization-boundary';
 import { OrganizationTeam, Tenant, User } from './../core/entities/internal';
 import { Employee } from '../employee/employee.entity';
 import { freshTimestamp, getORMType, MultiORM, MultiORMEnum, parseTypeORMFindToMikroOrm } from './../core/utils';
+import { withoutDummyImageHost } from '../placeholder-image/placeholder-image-url';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { EmailService } from './../email-send/email.service';
 import { ImportRecordUpdateOrCreateCommand } from './../export-import/import-record';
@@ -91,9 +99,18 @@ import { TypeOrmPasswordResetRepository } from './../password-reset/repository/t
 import { MikroOrmPasswordResetRepository } from './../password-reset/repository/mikro-orm-password-reset.repository';
 import { RoleService } from './../role/role.service';
 import { isDeactivatedEmployee } from './deactivated-employee';
+import { isPlaceholderAccount } from './placeholder-account';
 import { EmailConfirmationService } from './email-confirmation.service';
-import { warnRejectedEmailLink, withAllowedEmailLinks } from './email-link-origin';
+import {
+	allowedEmailLink,
+	allowedEmailLinkOrigins,
+	emailLinkOrigin,
+	isAllowedEmailLink,
+	warnRejectedEmailLink,
+	withAllowedEmailLinks
+} from './email-link-origin';
 import { signupRequiresEmailVerification } from './signup-email-verification';
+import { canResetPasswordByEmail } from './auth-switches/admin-password-reset';
 import {
 	SOCIAL_SIGNIN_UNCONFIRMED_ACCOUNT_MESSAGE,
 	socialSigninRequiresVerifiedAccount
@@ -111,20 +128,57 @@ import {
 	TokenPurposeEnum,
 	verifyPurposeToken
 } from './purpose-token';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createClient } from 'redis';
 import { EVER_REDIS_CLIENT } from '../redis/redis.module';
 import { OAuthClientService } from './oauth-client/oauth-client.service';
 import { OAuthClient } from './oauth-client/oauth-client.entity';
+import { holdsProvenAddress } from './proven-address';
+import { EntitlementResult, StripeSubscriptionService } from '../shared/billing/stripe-subscription.service';
+import { paywallCheckoutUrl } from '../shared/guards/subscription-required.guard';
 import { TermsAcceptanceService } from '../terms-acceptance/terms-acceptance.service';
 import { passwordResetConsumeWhere } from '../shared/single-use/claim-criteria';
 import { LoginAttemptScope, LoginAttemptService } from './login-attempt.service';
 import { assertFirstPartyRequest } from './oauth-app-first-party';
 import {
+	IWorkspaceOpening,
+	unfinishedAccountWhere,
+	WORKSPACE_ADDRESS_UNPROVEN_MESSAGE,
+	WORKSPACE_OPENING_IN_PROGRESS_MESSAGE,
+	WORKSPACE_SUBSCRIPTION_REQUIRED_MESSAGE,
+	WorkspaceAccounts,
+	workspaceAccountFieldsOf
+} from './open-workspace';
+import {
 	buildOAuthAppTokenGrant,
 	narrowPermissionsToOAuthAppScopes,
 	narrowRolesToOAuthAppScopes
 } from './oauth-app-scope';
+import {
+	IUserSessionClaims,
+	keepSessionForRequest,
+	readSessionClaims,
+	sessionForMint,
+	sessionOfRefreshToken
+} from './user-session/user-session-claims';
+import { sessionSourceOf } from './user-session/user-session-client';
+import {
+	TwoFactorChallengeClaims,
+	TwoFactorRequiredException,
+	twoFactorRequiredFor,
+	verifyTwoFactorChallenge
+} from './two-factor/two-factor-challenge';
+import { UserTwoFactorService } from './two-factor/user-two-factor.service';
+
+/**
+ * A token could not be minted because the database was unreachable (a user, employee or sign-out marker read): a 503
+ * the client retries with the same token, as `JwtStrategy` answers, never a 401 that makes it sign in again.
+ */
+function throwIfDatabaseUnavailable(error: unknown): void {
+	if (isDatabaseUnavailableError(error)) {
+		throw new ServiceUnavailableException(DATABASE_UNAVAILABLE_MESSAGE, { cause: error });
+	}
+}
 
 @Injectable()
 export class AuthService extends SocialAuthService {
@@ -169,7 +223,11 @@ export class AuthService extends SocialAuthService {
 		private readonly mikroOrmPasswordResetRepository: MikroOrmPasswordResetRepository,
 		private readonly oauthClientService: OAuthClientService,
 		private readonly termsAcceptanceService: TermsAcceptanceService,
-		private readonly loginAttemptService: LoginAttemptService
+		private readonly loginAttemptService: LoginAttemptService,
+		// Whether a sign-in asks for a code: a session is issued only after it (ever-co/ever-gauzy#11916)
+		private readonly userTwoFactorService: UserTwoFactorService,
+		// The signup paywall, which opening a workspace honours too (inert unless billing is configured)
+		@Optional() private readonly stripeSubscriptionService?: StripeSubscriptionService
 	) {
 		super();
 	}
@@ -618,6 +676,18 @@ export class AuthService extends SocialAuthService {
 			// Select the most recently updated user (already sorted by updatedAt DESC)
 			const { user: selectedUser, employee } = userValidations[0];
 
+			// Two-factor authentication on: the password was right, and the session waits for a code
+			// (`POST /auth/two-factor/verify`), which issues it as a workspace sign-in for this user would.
+			if (await this.asksForTwoFactorCode(selectedUser.id)) {
+				await attempt.succeed();
+				throw twoFactorRequiredFor({
+					userId: selectedUser.id,
+					email: selectedUser.email,
+					tenantId: selectedUser.tenantId ?? null,
+					lastOrganizationId: employee?.organizationId
+				});
+			}
+
 			// Determine organization context for tokens. The stored organization counts only while the user is
 			// still a member of it; a stale one is replaced (see `resolveStoredOrganizationId`).
 			let organizationId = employee?.organizationId || (await this.resolveStoredOrganizationId(selectedUser));
@@ -650,15 +720,22 @@ export class AuthService extends SocialAuthService {
 			// Credentials were good: forget the streak that preceded them.
 			await attempt.succeed();
 
+			const twoFactorSetupRequired = await this.isTwoFactorSetupRequired(selectedUser, organizationId);
+
 			return {
 				user: new User({
 					...selectedUser,
 					...(employee && { employee })
 				}),
 				token: access_token,
-				refresh_token: refresh_token
+				refresh_token: refresh_token,
+				...(twoFactorSetupRequired && { twoFactorSetupRequired })
 			};
 		} catch (error) {
+			// The password was right and the session waits for a two-factor code: the answer says so.
+			if (error instanceof TwoFactorRequiredException) {
+				throw error;
+			}
 			// Log the error with a timestamp and the error message for debugging
 			this.logger.error(`Login failed at ${new Date().toISOString()}: ${error.message}`);
 			// Every rejection of the credentials themselves is raised above as UnauthorizedException, and
@@ -671,6 +748,133 @@ export class AuthService extends SocialAuthService {
 			}
 			throw new UnauthorizedException();
 		}
+	}
+
+	/**
+	 * Mints the token an embed credential is exchanged for (`embed/`): an ordinary access token, judged like every
+	 * sign-in's, for the member's user in the credential's organization, carrying the claims that hold it to the timer
+	 * (`EmbedSessionGuard`), living only until `expiresAt`, with no refresh token. A person's sign-in from an allowed
+	 * site mints the same token, with its site grant (`grantId`) in place of a credential.
+	 *
+	 * @returns The signed access token.
+	 */
+	public async issueEmbedSession(input: {
+		userId: ID;
+		tenantId: ID;
+		organizationId: ID;
+		credentialId: ID;
+		employeeId: ID;
+		origin?: string;
+		clientId?: ID | null;
+		grantId?: ID;
+		expiresAt: Date;
+	}): Promise<string> {
+		const { userId, tenantId, organizationId, credentialId, employeeId, origin, clientId, grantId, expiresAt } =
+			input;
+		return await this.getJwtAccessToken(
+			{ id: userId, tenantId },
+			organizationId,
+			{
+				embedCredentialId: credentialId,
+				embedEmployeeId: employeeId,
+				embedOrigin: origin,
+				embedClientId: clientId ?? undefined,
+				embedGrantId: grantId
+			},
+			expiresAt
+		);
+	}
+
+	/**
+	 * Mints the access token a personal API token is exchanged for (`auth/user-api-token`).
+	 *
+	 * It goes through `getJwtAccessToken` like every sign-in, so the token is an ordinary one, and it holds the API
+	 * token's owner to what a sign-in holds them to, every time: an account that is no longer active, archived or deleted
+	 * gets nothing, and neither does a deactivated employee. It carries the claim that marks an API token session, lives
+	 * only until `expiresAt`, and comes with no refresh token, so nothing about the user's own sessions changes.
+	 *
+	 * The organization is the one asked for when the user is an active member of it and was not ended there, else the
+	 * one the user works in (the rule a token refresh applies), else an organization where they are an active employee,
+	 * else their first active membership.
+	 *
+	 * @param input The owner of the API token, the API token's id, the organization asked for, and the expiry.
+	 * @returns The signed access token.
+	 * @throws UnauthorizedException when any of that does not hold.
+	 */
+	public async issueUserApiTokenSession(input: {
+		userId: ID;
+		tenantId: ID;
+		apiTokenId: ID;
+		organizationId?: ID;
+		expiresAt: Date;
+	}): Promise<string> {
+		const { userId, tenantId, apiTokenId, organizationId: requested, expiresAt } = input;
+
+		const where = { id: userId, tenantId, isActive: true, isArchived: false };
+		let user: User;
+		switch (this.ormType) {
+			case MultiORMEnum.MikroORM: {
+				const parsed = parseTypeORMFindToMikroOrm<User>({ where });
+				user = (await this.mikroOrmUserRepository.findOne(parsed.where, parsed.mikroOptions)) as User;
+				break;
+			}
+			case MultiORMEnum.TypeORM:
+				user = await this.typeOrmUserRepository.findOne({ where });
+				break;
+			default:
+				throw new Error(`Method not implemented for ORM type: ${this.ormType}`);
+		}
+		if (!user) {
+			throw new UnauthorizedException();
+		}
+
+		const options = {
+			where: { userId, tenantId },
+			select: { id: true, organizationId: true, isActive: true, isArchived: true }
+		};
+		let employees: Pick<Employee, 'organizationId' | 'isActive' | 'isArchived'>[];
+		switch (this.ormType) {
+			case MultiORMEnum.MikroORM: {
+				const { where: employeeWhere, mikroOptions } = parseTypeORMFindToMikroOrm<Employee>(options);
+				employees = (await this.mikroOrmEmployeeRepository.find(employeeWhere, mikroOptions)) as Employee[];
+				break;
+			}
+			case MultiORMEnum.TypeORM:
+				employees = await this.typeOrmEmployeeRepository.find(options);
+				break;
+			default:
+				throw new Error(`Method not implemented for ORM type: ${this.ormType}`);
+		}
+
+		const endedIn = (organizationId: ID): boolean =>
+			employees.some(
+				(employee) => employee.organizationId === organizationId && !(employee.isActive && !employee.isArchived)
+			);
+
+		let organizationId: ID | null | undefined;
+		if (requested) {
+			// The service's own check, not this class's: that one reads a failed lookup as "not a member", and a database
+			// that cannot be reached is a 503 here, so that a client keeps a good token.
+			if (endedIn(requested) || !(await this.userService.hasActiveOrganizationMembership(userId, requested, tenantId))) {
+				throw new UnauthorizedException();
+			}
+			organizationId = requested;
+		} else {
+			organizationId = await this.resolveStoredOrganizationId(user, tenantId);
+			if (!organizationId || endedIn(organizationId)) {
+				organizationId =
+					employees.find((employee) => employee.isActive && !employee.isArchived)?.organizationId ??
+					(await this.resolveDefaultOrganizationId(userId, tenantId));
+			}
+		}
+
+		// The rest of the judgement (the account and the deactivated employee) is the mint's own, as for every sign-in.
+		return await this.getJwtAccessToken(
+			{ id: userId, tenantId },
+			organizationId ?? undefined,
+			{ apiTokenId },
+			expiresAt
+		);
 	}
 
 	/**
@@ -776,6 +980,50 @@ export class AuthService extends SocialAuthService {
 	}
 
 	/**
+	 * The organization a token refresh scopes the new tokens to: the one the refresh token was minted for, so a refresh
+	 * keeps the client in the organization it works in.
+	 *
+	 * `POST /auth/switch-organization` stores the organization switched to on the user, for the whole account: it is
+	 * where the next sign-in starts. A refresh used to scope its tokens to that stored organization, so a switch made in
+	 * one client moved every other client of the account at its next refresh (ever-co/ever-gauzy#11827).
+	 *
+	 * The refresh token's organization counts only while the user is still an active, non-archived member of it (the
+	 * rule `switchOrganization` and `JwtStrategy` apply). A refresh token that names no organization (minted without
+	 * one, or before organizations were in its payload), or one the user is no longer a member of, falls back to the
+	 * stored organization, vetted as before (see `resolveStoredOrganizationId`). A membership lookup that fails keeps the
+	 * refresh token's organization, as it keeps a stored one: `JwtStrategy` judges the token on every request.
+	 *
+	 * @param user The user being refreshed, with the organization of the refresh token `JwtRefreshTokenStrategy`
+	 * verified (`refreshTokenOrganizationId`).
+	 * @returns The refresh token's organization while it is an active membership; otherwise what
+	 * `resolveStoredOrganizationId` returns.
+	 */
+	private async resolveRefreshOrganizationId(user: IAuthenticatedUser): Promise<ID | null> {
+		const organizationId = user.refreshTokenOrganizationId || null;
+
+		// A refresh token that names the stored organization, the common case, takes the path it always took: the stored
+		// organization is checked once, and replaced when stale.
+		if (!organizationId || organizationId === user.lastOrganizationId) {
+			return this.resolveStoredOrganizationId(user);
+		}
+
+		try {
+			if (await this.userService.hasActiveOrganizationMembership(user.id, organizationId, user.tenantId)) {
+				return organizationId;
+			}
+		} catch (error) {
+			this.logger.warn(`Could not check the refresh token organization of user ${user.id}: ${error?.message}`);
+			return organizationId;
+		}
+
+		this.logger.log(
+			`User ${user.id} is no longer a member of refresh token organization ${organizationId}; ` +
+				'using the stored organization instead'
+		);
+		return this.resolveStoredOrganizationId(user);
+	}
+
+	/**
 	 * Whether the user is a deactivated employee, who cannot sign in: they have employee records and none
 	 * of them is active and unarchived (see `isDeactivatedEmployee`). A user with no employee record, and
 	 * an employee still active in another organization, is not one.
@@ -791,27 +1039,35 @@ export class AuthService extends SocialAuthService {
 	 * @returns True when the user has employee records and all of them are inactive or archived.
 	 */
 	private async isDeactivatedEmployeeUser(userId: ID): Promise<boolean> {
+		return isDeactivatedEmployee(await this.findEmployeeRecordsOfUser(userId));
+	}
+
+	/**
+	 * Every employee record of a user, inactive and archived ones included, in every organization, with what the
+	 * sign-in rules judge: whether it is active, archived, or a member without an account. Read straight from the
+	 * repository for the reasons given on `isDeactivatedEmployeeUser`. A failed lookup throws.
+	 *
+	 * @param userId The user whose records are read.
+	 * @returns The records.
+	 */
+	private async findEmployeeRecordsOfUser(
+		userId: ID
+	): Promise<Pick<Employee, 'isActive' | 'isArchived' | 'isPlaceholder'>[]> {
 		const options = {
 			where: { userId },
-			select: { id: true, isActive: true, isArchived: true }
+			select: { id: true, isActive: true, isArchived: true, isPlaceholder: true }
 		};
-
-		let employees: Pick<Employee, 'isActive' | 'isArchived'>[];
 
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
 				const { where, mikroOptions } = parseTypeORMFindToMikroOrm<Employee>(options);
-				employees = (await this.mikroOrmEmployeeRepository.find(where, mikroOptions)) as Employee[];
-				break;
+				return (await this.mikroOrmEmployeeRepository.find(where, mikroOptions)) as Employee[];
 			}
 			case MultiORMEnum.TypeORM:
-				employees = await this.typeOrmEmployeeRepository.find(options);
-				break;
+				return await this.typeOrmEmployeeRepository.find(options);
 			default:
 				throw new Error(`ORM type not implemented: ${this.ormType}`);
 		}
-
-		return isDeactivatedEmployee(employees);
 	}
 
 	/**
@@ -1161,16 +1417,29 @@ export class AuthService extends SocialAuthService {
 		try {
 			const { email } = request;
 
-			// Fetch users with specific criteria
-			const users = await this.fetchUsers(email);
+			// Fetch users with specific criteria, keeping only the accounts whose password may be reset by e-mail:
+			// with ADMIN_PASSWORD_RESET=false, an Admin or Super Admin account gets no link.
+			const accounts = await this.fetchUsers(email);
+			const users = accounts.filter((user: IUser) => canResetPasswordByEmail(user));
 
-			// If no users found, silently succeed to prevent user enumeration
+			if (users.length < accounts.length) {
+				this.logger.log(
+					`Password reset link withheld from ${accounts.length - users.length} Admin/Super Admin ` +
+						`account(s): ADMIN_PASSWORD_RESET is false.`
+				);
+			}
+
+			// If no users found (or none may reset by e-mail), silently succeed to prevent user enumeration:
+			// the answer is the same as for an address that has no account.
 			if (users.length === 0) {
 				return true;
 			}
 
 			// Initialize an array to store reset links along with tenant and user information
 			const tenantUsersMap: { resetLink: string; tenant?: ITenant; user: IUser }[] = [];
+
+			// The page every link of this request opens
+			const baseURL = this.resetPasswordPage(request.appResetPasswordUrl);
 
 			// Iterate through users and generate reset links
 			for await (const user of users) {
@@ -1211,9 +1480,6 @@ export class AuthService extends SocialAuthService {
 							})
 						);
 
-						// Initialize Base URL
-						let baseURL = `${environment.clientBaseUrl}/#/auth/reset-password`;
-
 						// Generate the reset link using the helper function
 						const resetLink = this.generateResetLink(baseURL, token, email, tenantId);
 
@@ -1248,6 +1514,37 @@ export class AuthService extends SocialAuthService {
 	}
 
 	/**
+	 * The page the link of the password reset email opens.
+	 *
+	 * A client app may ask for its own page (`appResetPasswordUrl`), as it does for the sign-in code
+	 * email: that is how Ever Teams opens its own page. The link carries the reset token, so the page
+	 * is used only on an origin this deployment serves (see email-link-origin.ts). Anything else gets
+	 * the Gauzy app's page, and the answer to the caller does not change.
+	 *
+	 * @param requested The page the caller asked for, if any.
+	 * @returns The page to build the reset links on.
+	 */
+	private resetPasswordPage(requested: unknown): string {
+		const ownPage = `${environment.clientBaseUrl}/#/auth/reset-password`;
+		if (requested === undefined || requested === null || requested === '') {
+			return ownPage;
+		}
+
+		// The link carries a token that sets the account's password: only an origin the deployment lists, even where
+		// EMAIL_LINK_ALLOWED_ORIGINS=* switches the check off for the other emailed links.
+		const isListed = isAllowedEmailLink(requested, allowedEmailLinkOrigins());
+		const page = isListed ? allowedEmailLink(requested) : null;
+		if (!page) {
+			warnRejectedEmailLink(this.logger, 'the password reset email')(
+				'appResetPasswordUrl',
+				emailLinkOrigin(requested)
+			);
+			return ownPage;
+		}
+		return page;
+	}
+
+	/**
 	 * Generates a password reset link.
 	 *
 	 * @param baseURL The base URL for the reset password page.
@@ -1268,8 +1565,15 @@ export class AuthService extends SocialAuthService {
 		// Convert query params object to a string
 		const queryString = buildQueryString(params);
 
-		// Combine base URL with query params
-		return `${baseURL}?${queryString}`;
+		// A hash-routed page (`/#/auth/reset-password`, the Gauzy app's) reads its parameters from the route after
+		// `#`; any other page from its own query, which comes before a fragment it may carry.
+		const hashAt = baseURL.indexOf('#');
+		const fragment = hashAt === -1 ? '' : baseURL.slice(hashAt);
+		if (fragment.startsWith('#/') || fragment.startsWith('#!/')) {
+			return `${baseURL}${fragment.includes('?') ? '&' : '?'}${queryString}`;
+		}
+		const page = hashAt === -1 ? baseURL : baseURL.slice(0, hashAt);
+		return `${page}${page.includes('?') ? '&' : '?'}${queryString}${fragment}`;
 	}
 
 	/**
@@ -1372,14 +1676,23 @@ export class AuthService extends SocialAuthService {
 
 			const { id, tenantId } = decoded;
 
-			// Fetch the user by ID and tenant
+			// Fetch the user by ID and tenant, with the role the ADMIN_PASSWORD_RESET check below reads
 			const user = await this.userService.findOneByIdString(id, {
 				where: { tenantId },
-				relations: { tenant: true }
+				relations: { tenant: true, role: true }
 			});
 
 			if (!user) {
 				throw new NotFoundException('Password Reset Failed.');
+			}
+
+			// A link sent before the operator set ADMIN_PASSWORD_RESET=false, or to an account promoted since,
+			// must not work for an Admin or Super Admin either. Refused before the token is consumed; the caller
+			// sees the same generic failure as for any other refused token.
+			if (!canResetPasswordByEmail(user)) {
+				throw new ForbiddenException(
+					'Password reset by e-mail is disabled for Admin and Super Admin accounts (ADMIN_PASSWORD_RESET=false).'
+				);
 			}
 
 			// Claim the token BEFORE changing anything. The record was only read above, so up to
@@ -1491,7 +1804,8 @@ export class AuthService extends SocialAuthService {
 	 */
 	async register(
 		input: IUserRegistrationInput & Partial<IAppIntegrationConfig>,
-		languageCode: LanguagesEnum
+		languageCode: LanguagesEnum,
+		onSaved?: (user: User) => void
 	): Promise<User> {
 		let tenant = input.user.tenant;
 		const { organizationId } = input;
@@ -1606,6 +1920,7 @@ export class AuthService extends SocialAuthService {
 				});
 				await this.mikroOrmUserRepository.persistAndFlush(userEntity);
 				user = this.serialize(userEntity);
+				onSaved?.(user);
 
 				// 3. Create employee for specific user
 				if (featureAsEmployee) {
@@ -1639,6 +1954,7 @@ export class AuthService extends SocialAuthService {
 					...(awaitsEmailConfirmation ? { isActive: false } : {})
 				});
 				user = await this.typeOrmUserRepository.save(entity);
+				onSaved?.(user);
 
 				// 3. Create employee for specific user
 				if (featureAsEmployee) {
@@ -1882,11 +2198,17 @@ export class AuthService extends SocialAuthService {
 
 				if (users.length === 1) {
 					const [user] = users;
-					const token = await this.getJwtAccessToken(user);
-					return { success: true, authData: { jwt: token, userId: user.id } };
+					// An account with two-factor authentication on gets no session here: it goes through the workspace
+					// picker below, whose sign-in asks for its code.
+					const asksForCode = await this.asksForTwoFactorCode(user.id);
+					if (!asksForCode) {
+						const token = await this.getJwtAccessToken(user);
+						return { success: true, authData: { jwt: token, userId: user.id } };
+					}
 				}
 
-				// Several workspaces: the person picks one, exactly as after a password sign-in.
+				// Several workspaces, or one that asks for a code: the person picks one, exactly as after a password
+				// sign-in.
 				const code = await this.issueWorkspaceSigninCode(users);
 				return { success: true, authData: { jwt: null, userId: null, workspaces: { email: value, code } } };
 			}
@@ -1948,7 +2270,12 @@ export class AuthService extends SocialAuthService {
 	 * @returns A Promise that resolves to a JWT access token string.
 	 * @throws Throws an UnauthorizedException if the user is not found or if there is an issue in token generation.
 	 */
-	public async getJwtAccessToken(request: Partial<IUser>, organizationId?: ID, metadata?: IAccessTokenMetadata) {
+	public async getJwtAccessToken(
+		request: Partial<IUser>,
+		organizationId?: ID,
+		metadata?: IAccessTokenMetadata,
+		expiresAt?: Date
+	) {
 		const tenantId = request.tenantId || RequestContext.currentTenantId();
 		try {
 			// Validate that the request contains a user ID
@@ -2033,15 +2360,40 @@ export class AuthService extends SocialAuthService {
 					throw new Error(`Method not implemented for ORM type: ${this.ormType}`);
 			}
 
+			// The account of a member without an account (a placeholder) gets no access token either, whichever
+			// path asks for one. Its user has no email and no password, so no sign-in finds it; this is the guard
+			// behind that. The active record found above says it at no cost: no other member is ever filed for that
+			// user (EmployeeService.assertNotPlaceholderAccount).
+			if (employee?.isPlaceholder) {
+				this.logger.warn(`Access token refused: user ${user.id} stands behind a member without an account`);
+				throw new UnauthorizedException();
+			}
+
+			// An embed token acts for the one member the exchange resolved, active in the credential's organization.
+			// Should that member have been ended since, it is refused rather than minted for no member at all.
+			if (metadata?.embedEmployeeId && employee?.id !== metadata.embedEmployeeId) {
+				this.logger.warn(`Access token refused: embed member ${metadata.embedEmployeeId} is not active here`);
+				throw new UnauthorizedException();
+			}
+
 			// A deactivated employee (every employee record inactive or archived) gets no access token,
 			// whichever path asks for one: password login, workspace sign-in, token refresh, workspace or
 			// organization switch, provider sign-in, OAuth app code exchange. This is the one place they all
 			// mint through. The active record found above already proves the user is not one, so only a
 			// user without one (an admin, a viewer, or an employee active elsewhere) pays for the lookup.
-			if (!employee && (await this.isDeactivatedEmployeeUser(user.id))) {
-				this.logger.warn(`Access token refused: user ${user.id} is a deactivated employee`);
-				throw new UnauthorizedException();
+			if (!employee) {
+				const records = await this.findEmployeeRecordsOfUser(user.id);
+				if (isPlaceholderAccount(records)) {
+					this.logger.warn(`Access token refused: user ${user.id} stands behind a member without an account`);
+					throw new UnauthorizedException();
+				}
+				if (isDeactivatedEmployee(records)) {
+					this.logger.warn(`Access token refused: user ${user.id} is a deactivated employee`);
+					throw new UnauthorizedException();
+				}
 			}
+
+			const sessionClaims = await this.firstPartySessionClaims(userId, metadata);
 
 			// Create a payload for the JWT token
 			const payload: JwtPayload = {
@@ -2057,20 +2409,34 @@ export class AuthService extends SocialAuthService {
 					? {
 							permissions:
 								user.role?.rolePermissions?.filter((rp) => rp.enabled).map((rp) => rp.permission) ?? null
-					  }
+						}
 					: {}),
 				ipAddress: RequestContext.currentIp(),
 				userAgent: RequestContext.currentUserAgent(),
+				// Which app the request came from, for the sessions list (ever-co/ever-gauzy#11983)
+				...sessionSourceOf(RequestContext.currentRequest()?.headers),
+				...sessionClaims,
 				...(metadata?.clientId && { clientId: metadata.clientId }),
 				// Only the OAuth-app code exchange passes it: the client and scopes the user approved (oauth-app-scope.ts).
-				...(metadata?.oauthApp && { oauthApp: metadata.oauthApp })
+				...(metadata?.oauthApp && { oauthApp: metadata.oauthApp }),
+				// Only the API token exchange passes it: the API token behind this session (user-api-token-session.ts).
+				...(metadata?.apiTokenId && { apiTokenId: metadata.apiTokenId }),
+				// Only the embed exchange passes them: the credential and the member (embed/embed-session.ts).
+				...(metadata?.embedCredentialId && {
+					embedCredentialId: metadata.embedCredentialId,
+					embedEmployeeId: metadata.embedEmployeeId,
+					...(metadata.embedOrigin && { embedOrigin: metadata.embedOrigin }),
+					...(metadata.embedClientId && { embedClientId: metadata.embedClientId }),
+					...(metadata.embedGrantId && { embedGrantId: metadata.embedGrantId })
+				})
 			};
 
 			// Generate the JWT access token using the payload
-			return this.accessTokenService.generate(userId, payload);
+			return this.accessTokenService.generate(userId, payload, expiresAt);
 		} catch (error) {
 			// Log and rethrow any errors encountered during the process
 			this.logger.error('Error while generating JWT access token:', error?.message);
+			throwIfDatabaseUnavailable(error);
 			throw new UnauthorizedException();
 		}
 	}
@@ -2098,6 +2464,8 @@ export class AuthService extends SocialAuthService {
 				throw new Error('User ID or email is missing.');
 			}
 
+			const sessionClaims = await this.liveSessionClaims(user.id);
+
 			// Construct the JWT payload with organization context
 			const payload = {
 				id: user.id,
@@ -2107,12 +2475,15 @@ export class AuthService extends SocialAuthService {
 				role: user.role ? user.role.name : null,
 				ipAddress: RequestContext.currentIp(),
 				userAgent: RequestContext.currentUserAgent(),
+				...sessionSourceOf(RequestContext.currentRequest()?.headers),
+				...sessionClaims,
 				...(metadata?.clientId && { clientId: metadata.clientId })
 			};
 
 			return this.refreshTokenService.generate(user.id, payload);
 		} catch (error) {
 			this.logger.error('Error while generating JWT refresh token:', error?.message);
+			throwIfDatabaseUnavailable(error);
 			throw new UnauthorizedException('Unable to generate refresh token');
 		}
 	}
@@ -2142,6 +2513,8 @@ export class AuthService extends SocialAuthService {
 				throw new Error('User ID or email is missing.');
 			}
 
+			const sessionClaims = await this.liveSessionClaims(user.id);
+
 			// Construct the JWT payload with organization context
 			const payload = {
 				id: user.id,
@@ -2151,12 +2524,15 @@ export class AuthService extends SocialAuthService {
 				role: user.role ? user.role.name : null,
 				ipAddress: RequestContext.currentIp(),
 				userAgent: RequestContext.currentUserAgent(),
+				...sessionSourceOf(RequestContext.currentRequest()?.headers),
+				...sessionClaims,
 				...(metadata?.clientId && { clientId: metadata.clientId })
 			};
 
 			return this.refreshTokenService.rotate(token, payload);
 		} catch (error) {
 			this.logger.error('Error while rotating JWT refresh token:', error?.message);
+			throwIfDatabaseUnavailable(error);
 			throw new UnauthorizedException('Unable to rotate refresh token');
 		}
 	}
@@ -2181,10 +2557,9 @@ export class AuthService extends SocialAuthService {
 			// If no user is found, return null
 			if (!user) return null;
 
-			// The organization the user works in (`RequestContext.currentOrganizationId()` reads the same stored
-			// value), so the new access token keeps the organization context. It counts only while the user is
-			// still a member of it; a stale one is replaced (see `resolveStoredOrganizationId`).
-			const organizationId = await this.resolveStoredOrganizationId(user);
+			// The organization the refresh token was minted for while the user is still a member of it, so the client
+			// keeps the organization it works in; otherwise the stored one (see `resolveRefreshOrganizationId`).
+			const organizationId = await this.resolveRefreshOrganizationId(user);
 
 			// Get and return the JWT access token for the user with organization context
 			const [access_token, refresh_token] = await Promise.all([
@@ -2198,9 +2573,11 @@ export class AuthService extends SocialAuthService {
 			// Return both the new access token and refresh token
 			return { token: access_token, refresh_token };
 		} catch (error) {
-			// If the error is an UnauthorizedException or subclass, re-throw it so controllers return 401
+			// If the error is an UnauthorizedException or subclass, re-throw it so controllers return 401, and an
+			// unreachable database as the 503 a client retries with the same token
 			if (
 				error instanceof UnauthorizedException ||
+				error instanceof ServiceUnavailableException ||
 				(error && typeof error.status === 'number' && error.status === 401)
 			) {
 				throw error;
@@ -2212,7 +2589,8 @@ export class AuthService extends SocialAuthService {
 	}
 
 	/**
-	 * Rotates the JWT tokens for the current user.
+	 * Rotates the JWT tokens for the current user. The new tokens keep the organization of the refresh token (see
+	 * `resolveRefreshOrganizationId`).
 	 *
 	 * @param token - The current refresh token.
 	 * @param metadata - Optional metadata to include in the token payload.
@@ -2226,10 +2604,15 @@ export class AuthService extends SocialAuthService {
 			// If no user is found, return null
 			if (!user) return null;
 
-			// The organization the user works in (`RequestContext.currentOrganizationId()` reads the same stored
-			// value), so the new access token keeps the organization context. It counts only while the user is
-			// still a member of it; a stale one is replaced (see `resolveStoredOrganizationId`).
-			const organizationId = await this.resolveStoredOrganizationId(user);
+			// The organization the refresh token was minted for while the user is still a member of it, so the client
+			// keeps the organization it works in; otherwise the stored one (see `resolveRefreshOrganizationId`).
+			const organizationId = await this.resolveRefreshOrganizationId(user);
+
+			// The new tokens stay in the session of the refresh token they replace (already verified by the guard). A
+			// refresh token minted before sessions were named starts one here: a session no sign-out can have named yet.
+			const refreshPayload = decode(token);
+			const isNamedSession = readSessionClaims(refreshPayload) !== null;
+			keepSessionForRequest(user.id, sessionOfRefreshToken(refreshPayload), isNamedSession);
 
 			// Get and return the JWT access token for the user with organization context
 			// Generate the access token first (non-destructive). Only rotate the refresh token after
@@ -2244,9 +2627,11 @@ export class AuthService extends SocialAuthService {
 			// Return both the new access token and refresh token
 			return { token: access_token, refresh_token };
 		} catch (error) {
-			// If the error is an UnauthorizedException or subclass, re-throw it so controllers return 401
+			// If the error is an UnauthorizedException or subclass, re-throw it so controllers return 401, and an
+			// unreachable database as the 503 a client retries with the same token
 			if (
 				error instanceof UnauthorizedException ||
+				error instanceof ServiceUnavailableException ||
 				(error && typeof error.status === 'number' && error.status === 401)
 			) {
 				throw error;
@@ -2255,6 +2640,49 @@ export class AuthService extends SocialAuthService {
 			this.logger.error('Error while retrieving JWT access token from refresh token:', error?.message);
 			return null;
 		}
+	}
+
+	/**
+	 * The session claims of an access token: a sign-in's session for a first-party token, none for a token an API
+	 * token or a third-party application exchanged for, which are not sessions of the user (they have their own pages).
+	 *
+	 * @param userId The user the token is for.
+	 * @param metadata The metadata the token is minted with.
+	 * @returns The claims to write into the token.
+	 */
+	private async firstPartySessionClaims(
+		userId: ID,
+		metadata?: IAccessTokenMetadata
+	): Promise<Partial<IUserSessionClaims>> {
+		const isDelegated = !!metadata?.apiTokenId || !!metadata?.oauthApp || !!metadata?.embedCredentialId;
+		if (isDelegated) {
+			return {};
+		}
+		return this.liveSessionClaims(userId);
+	}
+
+	/**
+	 * The session claims of a token minted now for `userId` (see `sessionForMint`), refused for a session its user signed
+	 * out (ever-co/ever-gauzy#11921). A request authenticated just before the sign-out (an organization or workspace
+	 * switch, a refresh) still reaches this mint; reading the sign-out marker here keeps it from minting a token in the
+	 * signed-out session after the sign-out's last read of the session's tokens. A session this request starts is new,
+	 * and is not read.
+	 *
+	 * @param userId The user the token is for.
+	 * @returns The claims to write into the token.
+	 * @throws UnauthorizedException when the session was signed out.
+	 */
+	private async liveSessionClaims(userId: ID): Promise<IUserSessionClaims> {
+		const { claims, inherited } = sessionForMint(userId);
+		if (!inherited) {
+			return claims;
+		}
+		const isSignedOut = await this.accessTokenService.isSessionSignedOut(userId, claims.sessionId);
+		if (isSignedOut) {
+			this.logger.warn(`Token refused: session ${claims.sessionId} of user ${userId} was signed out`);
+			throw new UnauthorizedException();
+		}
+		return claims;
 	}
 
 	/**
@@ -2358,7 +2786,7 @@ export class AuthService extends SocialAuthService {
 					throw new Error(`ORM type not implemented: ${this.ormType}`);
 			}
 
-			// Do NOT log the magic code — sensitive credential
+			// Still do NOT log the magic code: only EmailService prints it, in local development or with PRINT_EMAIL_CODES
 			this.logger.debug(`Magic code sent for email: ${email}, expires at: ${codeExpireAt}`);
 
 			// If it's not a demo code, send the magic code to the user's email
@@ -2391,7 +2819,7 @@ export class AuthService extends SocialAuthService {
 					)}&code=${encodeURIComponent(magicCode)}`;
 				}
 
-				// Do NOT log the magic link — contains sensitive code
+				// Still do NOT log the magic link: only EmailService prints it, in local development or with PRINT_EMAIL_CODES
 				this.logger.debug(`Magic link generated for email: ${email}`);
 
 				// Send the magic code to the user's email
@@ -2549,102 +2977,232 @@ export class AuthService extends SocialAuthService {
 
 			// The magic code was already consumed by signinWorkspacesByMagicCode.
 			// The signed JWT is the proof of auth — verify identity and account status only.
-			const where = {
-				id: userId,
-				email: payload.email,
-				tenantId,
-				isActive: true,
-				isArchived: false
-			};
+			const { user, employee } = await this.findSigninAccount(userId, payload.email, tenantId);
 
-			// Look up the user with role relation
-			let user: User;
-
-			switch (this.ormType) {
-				case MultiORMEnum.MikroORM: {
-					const parsed = parseTypeORMFindToMikroOrm<User>({ where, relations: { role: true } });
-					user = (await this.mikroOrmUserRepository.findOneOrFail(parsed.where, parsed.mikroOptions)) as User;
-					break;
-				}
-				case MultiORMEnum.TypeORM: {
-					user = await this.typeOrmUserRepository.findOneOrFail({ where, relations: { role: true } });
-					break;
-				}
-				default:
-					throw new Error(`ORM type not implemented: ${this.ormType}`);
+			// Two-factor authentication on: the first factor is proven (this token), and the session waits for a code
+			// (`POST /auth/two-factor/verify`), which issues it here with the same organization and team.
+			if (await this.asksForTwoFactorCode(user.id)) {
+				throw twoFactorRequiredFor({
+					userId: user.id,
+					email: user.email,
+					tenantId: user.tenantId ?? null,
+					lastOrganizationId,
+					lastTeamId
+				});
 			}
 
-			// Retrieve the employee details associated with the user
-			const employee = await this.employeeService.findOneByUserId(user.id);
-
-			// Check if the employee is active and not archived
-			if (employee && (!employee.isActive || employee.isArchived)) {
-				throw new UnauthorizedException();
-			}
-
-			// Determine organization context for tokens. The REQUESTED organization is a
-			// client-supplied hint, not an entitlement: unlike the server-persisted fallbacks
-			// it must be backed by an active membership (the same criteria `switchOrganization`
-			// enforces) before it may scope the token — otherwise any workspace-token holder
-			// could mint a token claiming a sibling organization of the tenant. An unbacked
-			// hint (e.g. a stale client cache after the membership was revoked) falls back to
-			// the persisted values instead of failing the whole signin. The persisted organization is held to
-			// the same membership rule: a stale one is replaced (see `resolveStoredOrganizationId`).
-			const storedOrganizationId = user.lastOrganizationId || null;
-			const requested =
-				!!lastOrganizationId &&
-				(await this.hasActiveOrganizationMembership(user.id, lastOrganizationId, user.tenantId));
-			let organizationId: ID | null;
-			if (requested) {
-				organizationId = lastOrganizationId;
-			} else {
-				organizationId = (await this.resolveStoredOrganizationId(user)) ?? employee?.organizationId;
-			}
-
-			// Same backfill as `login()`: a non-employee user with no persisted preference gets
-			// their first active organization membership so the token carries a usable scope.
-			if (!organizationId) {
-				organizationId = await this.resolveDefaultOrganizationId(user.id, user.tenantId);
-			}
-
-			// The organization `setLastOrganizationAndTeam` below persists: the requested one, or the one resolved for
-			// a user with nothing stored. A stored organization is not written again: a valid one is already there,
-			// and a stale one was already replaced by `resolveStoredOrganizationId` with a write conditional on the
-			// stale value, which a second, unconditional write here would undo when another request switched the
-			// user's organization in the meantime.
-			const organizationToStore = requested || !storedOrganizationId ? organizationId : undefined;
-
-			// Generate access and refresh tokens concurrently
-			const [accessToken, refreshToken] = await Promise.all([
-				this.getJwtAccessToken(user, organizationId),
-				this.getJwtRefreshToken(user, organizationId)
-			]);
-
-			await Promise.all([
-				// Store refresh token and update login metadata concurrently
-				this.userService.setCurrentRefreshToken(refreshToken, user.id),
-				this.userService.setUserLastLoginTimestamp(user.id),
-
-				// Persist the resolved organization/team preference so the DB stays
-				// in sync with whatever value was embedded in the tokens above.
-				this.userService.setLastOrganizationAndTeam(user.id, organizationToStore, lastTeamId)
-			]);
-
-			return {
-				user: new User({
-					...user,
-					...(employee && { employee })
-				}),
-				token: accessToken,
-				refresh_token: refreshToken
-			};
+			return await this.issueWorkspaceSession(user, employee, { lastOrganizationId, lastTeamId });
 		} catch (error) {
+			if (error instanceof TwoFactorRequiredException) {
+				throw error;
+			}
 			if (error?.name === 'TokenExpiredError') {
 				throw new BadRequestException('JWT token has been expired.');
 			}
 			this.logger.error(`Error while signin workspace for specific tenant: ${error?.message}`);
 			throw new UnauthorizedException(error?.message);
 		}
+	}
+
+	/**
+	 * Completes a sign-in that waited for a two-factor code (ever-co/ever-gauzy#11916): the challenge the sign-in
+	 * answered proves its first factor, the code (or a recovery code) the second, and the session is issued as the
+	 * workspace sign-in issues it, with the organization and team the sign-in asked for.
+	 *
+	 * @param input The challenge and the code.
+	 * @returns The session.
+	 * @throws UnauthorizedException for a challenge that is not valid or too old, a wrong code, or an account that can
+	 * no longer sign in; HttpException 429 after too many wrong codes.
+	 */
+	async signinWithTwoFactorCode(input: ITwoFactorVerifyInput): Promise<IAuthResponse> {
+		const claims: TwoFactorChallengeClaims = verifyTwoFactorChallenge(input?.challenge);
+
+		await this.userTwoFactorService.verifySecondFactor(claims.userId, input);
+
+		try {
+			const { user, employee } = await this.findSigninAccount(claims.userId, claims.email, claims.tenantId);
+			return await this.issueWorkspaceSession(user, employee, {
+				lastOrganizationId: claims.lastOrganizationId,
+				lastTeamId: claims.lastTeamId
+			});
+		} catch (error) {
+			this.logger.error(`Error while completing a two-factor sign-in: ${error?.message}`);
+			throw new UnauthorizedException();
+		}
+	}
+
+	/**
+	 * The account a proven sign-in names, if it may still sign in: active, not archived, and not a deactivated employee.
+	 *
+	 * @param userId The user.
+	 * @param email The address the proof was issued for.
+	 * @param tenantId The tenant, null for a user not onboarded yet.
+	 * @throws UnauthorizedException for an employee that is no longer active; the lookup throws for no account.
+	 */
+	private async findSigninAccount(
+		userId: ID,
+		email: string,
+		tenantId: ID | null
+	): Promise<{ user: User; employee: IEmployee | null }> {
+		const where = {
+			id: userId,
+			email,
+			tenantId,
+			isActive: true,
+			isArchived: false
+		};
+
+		// Look up the user with role relation
+		let user: User;
+
+		switch (this.ormType) {
+			case MultiORMEnum.MikroORM: {
+				const parsed = parseTypeORMFindToMikroOrm<User>({ where, relations: { role: true } });
+				user = (await this.mikroOrmUserRepository.findOneOrFail(parsed.where, parsed.mikroOptions)) as User;
+				break;
+			}
+			case MultiORMEnum.TypeORM: {
+				user = await this.typeOrmUserRepository.findOneOrFail({ where, relations: { role: true } });
+				break;
+			}
+			default:
+				throw new Error(`ORM type not implemented: ${this.ormType}`);
+		}
+
+		// Retrieve the employee details associated with the user
+		const employee = await this.employeeService.findOneByUserId(user.id);
+
+		// Check if the employee is active and not archived
+		if (employee && (!employee.isActive || employee.isArchived)) {
+			throw new UnauthorizedException();
+		}
+
+		return { user, employee };
+	}
+
+	/**
+	 * Issues the session of a proven workspace sign-in: its organization, its tokens, and the organization and team it
+	 * persists as the user's last ones.
+	 *
+	 * @param user The account.
+	 * @param employee Its employee, when it is one.
+	 * @param scope The organization and team the sign-in asked for.
+	 */
+	private async issueWorkspaceSession(
+		user: User,
+		employee: IEmployee | null,
+		{ lastOrganizationId, lastTeamId }: ILastOrganization & ILastTeam
+	): Promise<IAuthResponse> {
+		// Determine organization context for tokens. The REQUESTED organization is a
+		// client-supplied hint, not an entitlement: unlike the server-persisted fallbacks
+		// it must be backed by an active membership (the same criteria `switchOrganization`
+		// enforces) before it may scope the token — otherwise any workspace-token holder
+		// could mint a token claiming a sibling organization of the tenant. An unbacked
+		// hint (e.g. a stale client cache after the membership was revoked) falls back to
+		// the persisted values instead of failing the whole signin. The persisted organization is held to
+		// the same membership rule: a stale one is replaced (see `resolveStoredOrganizationId`).
+		const storedOrganizationId = user.lastOrganizationId || null;
+		const requested =
+			!!lastOrganizationId &&
+			(await this.hasActiveOrganizationMembership(user.id, lastOrganizationId, user.tenantId));
+		let organizationId: ID | null;
+		if (requested) {
+			organizationId = lastOrganizationId;
+		} else {
+			organizationId = (await this.resolveStoredOrganizationId(user)) ?? employee?.organizationId;
+		}
+
+		// Same backfill as `login()`: a non-employee user with no persisted preference gets
+		// their first active organization membership so the token carries a usable scope.
+		if (!organizationId) {
+			organizationId = await this.resolveDefaultOrganizationId(user.id, user.tenantId);
+		}
+
+		// The organization `setLastOrganizationAndTeam` below persists: the requested one, or the one resolved for
+		// a user with nothing stored. A stored organization is not written again: a valid one is already there,
+		// and a stale one was already replaced by `resolveStoredOrganizationId` with a write conditional on the
+		// stale value, which a second, unconditional write here would undo when another request switched the
+		// user's organization in the meantime.
+		const organizationToStore = requested || !storedOrganizationId ? organizationId : undefined;
+
+		// Generate access and refresh tokens concurrently
+		const [accessToken, refreshToken] = await Promise.all([
+			this.getJwtAccessToken(user, organizationId),
+			this.getJwtRefreshToken(user, organizationId)
+		]);
+
+		await Promise.all([
+			// Store refresh token and update login metadata concurrently
+			this.userService.setCurrentRefreshToken(refreshToken, user.id),
+			this.userService.setUserLastLoginTimestamp(user.id),
+
+			// Persist the resolved organization/team preference so the DB stays
+			// in sync with whatever value was embedded in the tokens above.
+			this.userService.setLastOrganizationAndTeam(user.id, organizationToStore, lastTeamId)
+		]);
+
+		const twoFactorSetupRequired = await this.isTwoFactorSetupRequired(user, organizationId);
+
+		return {
+			user: new User({
+				...user,
+				...(employee && { employee })
+			}),
+			token: accessToken,
+			refresh_token: refreshToken,
+			...(twoFactorSetupRequired && { twoFactorSetupRequired })
+		};
+	}
+
+	/**
+	 * Whether a new session must tell its member to set up two-factor authentication: their organization requires it
+	 * and they have not turned it on. A hint for the client only, so a failed read answers false and never fails the
+	 * sign-in.
+	 *
+	 * @param user The member.
+	 * @param organizationId The organization of the session.
+	 */
+	private async isTwoFactorSetupRequired(user: IUser, organizationId: ID | null | undefined): Promise<boolean> {
+		if (!this.userTwoFactorService) {
+			return false;
+		}
+		try {
+			return await this.userTwoFactorService.isSetupRequired(user.id, organizationId, user.tenantId);
+		} catch (error) {
+			this.logger.warn(
+				`Could not read whether user ${user.id} must set up two-factor authentication: ${error?.message}`
+			);
+			return false;
+		}
+	}
+
+	/**
+	 * Whether the sign-ins of a user ask for a two-factor code. Public for the other paths that end with a session (an
+	 * invitation accepted by an existing account).
+	 *
+	 * Nest always injects the two-factor store (the constructor parameter is required, so the application does not
+	 * start without it). An instance built by hand without it, as the unit specs of the other sign-in rules build
+	 * this service, has no store: nobody it signs in has two-factor authentication on.
+	 *
+	 * @param userId The user.
+	 */
+	public async asksForTwoFactorCode(userId: ID): Promise<boolean> {
+		if (!this.userTwoFactorService) {
+			return false;
+		}
+		return await this.userTwoFactorService.isEnabled(userId);
+	}
+
+	/**
+	 * Which of these users have two-factor authentication on, in one read (see {@link asksForTwoFactorCode}).
+	 *
+	 * @param userIds The users.
+	 */
+	private async usersAskingForTwoFactorCode(userIds: ID[]): Promise<Set<ID>> {
+		if (!this.userTwoFactorService) {
+			return new Set();
+		}
+		return await this.userTwoFactorService.enabledAmong(userIds);
 	}
 
 	/**
@@ -2705,7 +3263,10 @@ export class AuthService extends SocialAuthService {
 					)
 					.where(`${alias}.tenantId`, tenantId)
 					.andWhere(`${alias}.isActive`, true)
-					.andWhere(`${alias}.isArchived`, false);
+					.andWhere(`${alias}.isArchived`, false)
+					// Raw knex skips MikroORM's soft-delete filter: a deleted team (one of a soft-deleted
+					// organization included) is left out here as the TypeORM query builder leaves it out.
+					.whereNull(`${alias}.deletedAt`);
 
 				// Sub Query: only assigned teams for specific organizations
 				const orgSubQuery = knex('user_organization')
@@ -2717,6 +3278,12 @@ export class AuthService extends SocialAuthService {
 					.distinct();
 
 				sq = sq.whereIn(`${alias}.organizationId`, orgSubQuery);
+
+				// Only teams of an organization that is not soft deleted, whatever the state of the team's own row
+				sq = sq.whereIn(
+					`${alias}.organizationId`,
+					knex('organization').select('organization.id').whereNull('organization.deletedAt')
+				);
 
 				// Sub Query: only assigned teams for a specific employee
 				const teamSubQuery = knex('organization_team_employee')
@@ -2775,6 +3342,16 @@ export class AuthService extends SocialAuthService {
 					return p(`"${query.alias}"."organizationId" IN ` + orgSubQuery(cb));
 				});
 
+				// Only teams of an organization that is not soft deleted, whatever the state of the team's own row
+				query.andWhere((cb: SelectQueryBuilder<OrganizationTeam>) => {
+					const liveOrganizations = cb
+						.subQuery()
+						.select(p('"organization"."id"'))
+						.from('organization', 'organization')
+						.where(p('"organization"."deletedAt" IS NULL'));
+					return p(`"${query.alias}"."organizationId" IN ` + liveOrganizations.getQuery());
+				});
+
 				// Sub Query to get only assigned teams for a specific employee for specific tenant
 				query.andWhere((cb: SelectQueryBuilder<OrganizationTeam>) => {
 					const subQuery = cb
@@ -2828,9 +3405,12 @@ export class AuthService extends SocialAuthService {
 		code: string;
 		includeTeams: boolean;
 	}): Promise<IUserSigninWorkspaceResponse> {
+		// The accounts whose sign-in will ask for a two-factor code, read once for the whole list
+		const askingForCode = await this.usersAskingForTwoFactorCode(users.map((user: IUser) => user.id));
+
 		// Build all workspace responses concurrently — each user is independent
 		const workspaces = await Promise.all(
-			users.map((user: IUser) => this.createWorkspace(user, code, includeTeams))
+			users.map((user: IUser) => this.createWorkspace(user, code, includeTeams, askingForCode.has(user.id)))
 		);
 
 		return {
@@ -2847,9 +3427,15 @@ export class AuthService extends SocialAuthService {
 	 * @param user The user object of type IUser.
 	 * @param code The code used for generating the user token.
 	 * @param includeTeams Flag indicating whether to include team information in the response.
+	 * @param asksForCode Whether signing in to this workspace asks for a two-factor code (said only when it does).
 	 * @returns A promise that resolves to the workspace response object of type IWorkspaceResponse.
 	 */
-	private async createWorkspace(user: IUser, code: string, includeTeams: boolean): Promise<IWorkspaceResponse> {
+	private async createWorkspace(
+		user: IUser,
+		code: string,
+		includeTeams: boolean,
+		asksForCode = false
+	): Promise<IWorkspaceResponse> {
 		const tenantId = user.tenant ? user.tenantId : null;
 		const employeeId = await this.employeeService.findEmployeeIdByUserId(user.id);
 
@@ -2857,11 +3443,18 @@ export class AuthService extends SocialAuthService {
 			user: this.createUserObject(user),
 			token: this.generateToken(user, code)
 		};
+		if (asksForCode) {
+			workspace.twoFactorRequired = true;
+		}
 
 		if (includeTeams) {
 			try {
 				const teams = await this.getTeamsForUser(tenantId, user.id, employeeId);
-				workspace['current_teams'] = teams;
+				// Raw rows skip the subscribers: a stored dummyimage.com logo is replaced by the API's own placeholder here.
+				workspace['current_teams'] = teams.map((team) => ({
+					...team,
+					team_logo: withoutDummyImageHost(team['team_logo'])
+				}));
 			} catch (error) {
 				this.logger.error(`Error while getting specific teams for specific tenant: ${error?.message}`);
 				// Optionally, you might want to handle the error more explicitly here.
@@ -2916,7 +3509,7 @@ export class AuthService extends SocialAuthService {
 	 * @returns Whether the caller's address is confirmed.
 	 */
 	private sharesProvenAddress(user: IUser): boolean {
-		return !!user?.emailVerifiedAt;
+		return holdsProvenAddress(user);
 	}
 
 	/**
@@ -3073,6 +3666,17 @@ export class AuthService extends SocialAuthService {
 					throw new Error(`Method not implemented for ORM type: ${this.ormType}`);
 			}
 
+			// The account of the other workspace has two-factor authentication on: its session waits for its code, as a
+			// sign-in into it would (`POST /auth/two-factor/verify` issues it).
+			if (await this.asksForTwoFactorCode(user.id)) {
+				throw twoFactorRequiredFor({
+					userId: user.id,
+					email: user.email,
+					tenantId: user.tenantId ?? null,
+					lastOrganizationId: employee?.organizationId
+				});
+			}
+
 			// Determine organization context for tokens. The stored organization counts only while the user is
 			// still a member of it in the target workspace; a stale one is replaced (see
 			// `resolveStoredOrganizationId`).
@@ -3120,6 +3724,11 @@ export class AuthService extends SocialAuthService {
 				refresh_token: refresh_token
 			};
 		} catch (error) {
+			// The other workspace's account asks for its two-factor code: the answer says so.
+			if (error instanceof TwoFactorRequiredException) {
+				throw error;
+			}
+
 			this.logger.error(`Error while switching workspace: ${error?.message}`);
 
 			// Re-throw known exceptions for better error handling in the frontend
@@ -3130,6 +3739,249 @@ export class AuthService extends SocialAuthService {
 			// For unexpected errors, return null to maintain backward compatibility
 			return null;
 		}
+	}
+
+	/**
+	 * Opens another workspace for the signed-in person (ever-co/ever-teams#5025), without signing them out of the one
+	 * they are in. Answers the account the workspace is created with, as a workspace sign-in token: the app exchanges it
+	 * at `/auth/signin.workspace`, then creates the tenant, the organization, the employee and the first team through
+	 * the routes a sign-up uses, and switches to it.
+	 *
+	 * The account is the caller's address in no tenant yet: active, its address proven like the caller's, and without
+	 * a password, so a password sign-in never lands on it before it has a workspace (it is reached by the workspace
+	 * switch, an e-mail code or a social sign-in). Only a caller whose address is proven may open one: only they reach
+	 * the other workspaces of that address (see sharesProvenAddress). An account an earlier attempt left without a
+	 * workspace is answered again rather than another one created, its address proven if it was not yet.
+	 *
+	 * The lookup, the insert and the proof run in one transaction holding the address's lock: two overlapping openings
+	 * (a retry sent before the first answer) never both create an account, and no account is kept without its proof.
+	 *
+	 * @throws ForbiddenException for a third-party application token or an API-token session, or an unproven address.
+	 * @throws UnauthorizedException without a signed-in user.
+	 * @throws ConflictException when another opening for the address keeps its lock (MySQL, after 10 seconds).
+	 * @throws ForbiddenException with `checkoutUrl` where the sign-up has a paywall and the address holds no entitlement.
+	 */
+	async openWorkspace(): Promise<IWorkspaceOpening> {
+		// The answer is a token that signs in as the new account
+		assertFirstPartyRequest('Opening a workspace');
+
+		const current = RequestContext.currentUser();
+		if (!current?.id) {
+			throw new UnauthorizedException();
+		}
+		// The caller's own record, for the address and its proof: the request's user may be a cached subset
+		const caller = await this.findActiveUser({
+			id: current.id,
+			tenantId: current.tenantId ?? RequestContext.currentTenantId()
+		});
+		if (!caller?.email) {
+			throw new UnauthorizedException();
+		}
+		if (!this.sharesProvenAddress(caller)) {
+			throw new ForbiddenException(WORKSPACE_ADDRESS_UNPROVEN_MESSAGE);
+		}
+		await this.assertWorkspaceEntitlement(caller.email);
+
+		const account = await this.withWorkspaceOpeningLock(caller.email, async (accounts) => {
+			const unfinished = await accounts.findUnfinished(caller.email);
+			if (!unfinished) {
+				return await accounts.create(caller);
+			}
+			// Left by an earlier attempt or another flow without its proof: the workspace set up on it would not reach
+			// the person's other workspaces (see sharesProvenAddress)
+			if (!unfinished.emailVerifiedAt) {
+				await accounts.proveAddress(unfinished, caller.emailVerifiedAt);
+			}
+			return unfinished;
+		});
+		return { email: account.email, token: this.generateToken(account, '') };
+	}
+
+	/** One active user matching `where`, the most recent first, read on the configured ORM. */
+	private async findActiveUser(where: Record<string, unknown>): Promise<User | null> {
+		const options = {
+			where: { ...where, isActive: true, isArchived: false },
+			order: { createdAt: 'DESC' as const }
+		};
+		switch (this.ormType) {
+			case MultiORMEnum.MikroORM: {
+				const parsed = parseTypeORMFindToMikroOrm<User>(options as never);
+				return ((await this.mikroOrmUserRepository.findOne(parsed.where, parsed.mikroOptions)) as User) ?? null;
+			}
+			case MultiORMEnum.TypeORM:
+				return (await this.typeOrmUserRepository.findOne(options as never)) ?? null;
+			default:
+				throw new Error(`Method not implemented for ORM type: ${this.ormType}`);
+		}
+	}
+
+	/**
+	 * Where the sign-up has a paywall (`isSignupPaywallEnabled`), refuses the opening to an address without an
+	 * entitlement to the product, with the sign-up's own answer (SubscriptionRequiredGuard): 403 and the checkout to buy
+	 * it. A new workspace is a new tenant, which is what the paywall is for. As for the sign-up, Stripe not answering
+	 * lets it through.
+	 *
+	 * @throws ForbiddenException with `checkoutUrl` when the address holds no entitlement.
+	 */
+	private async assertWorkspaceEntitlement(email: string): Promise<void> {
+		if (!this.stripeSubscriptionService?.isSignupPaywallEnabled()) {
+			return;
+		}
+		const entitlement = await this.stripeSubscriptionService.getEntitlement(email);
+		if (entitlement === EntitlementResult.NOT_ENTITLED) {
+			throw new ForbiddenException({
+				statusCode: 403,
+				message: WORKSPACE_SUBSCRIPTION_REQUIRED_MESSAGE,
+				checkoutUrl: paywallCheckoutUrl(email)
+			});
+		}
+	}
+
+	/** Openings of a workspace running in this process, by address: each waits for the one before it to settle. */
+	private static readonly workspaceOpenings = new Map<string, Promise<unknown>>();
+
+	/**
+	 * Runs `work` alone for the address, in one transaction, so that two overlapping openings never both create an
+	 * account and an account is never committed without its proven address:
+	 *
+	 * - in this process, the openings of one address run one after the other;
+	 * - Postgres: a transaction-scoped advisory lock on the address, which the other API pods wait for too;
+	 * - MySQL: a named lock (`GET_LOCK`) taken on the transaction's own connection before it starts, and released
+	 *   after it ends;
+	 * - SQLite and MikroORM: the process's own order (these setups run a single API process).
+	 *
+	 * The lock is named after a digest of the address, never the address itself.
+	 */
+	private async withWorkspaceOpeningLock<T>(
+		email: string,
+		work: (accounts: WorkspaceAccounts) => Promise<T>
+	): Promise<T> {
+		const key = email.trim().toLowerCase();
+		const previous = AuthService.workspaceOpenings.get(key) ?? Promise.resolve();
+		const run = previous.then(() => this.inWorkspaceOpeningTransaction(key, work));
+		const settled = run.catch(() => undefined);
+		AuthService.workspaceOpenings.set(key, settled);
+		try {
+			return await run;
+		} finally {
+			if (AuthService.workspaceOpenings.get(key) === settled) {
+				AuthService.workspaceOpenings.delete(key);
+			}
+		}
+	}
+
+	/** `work` in a transaction holding the address's database lock where the database has one. */
+	private async inWorkspaceOpeningTransaction<T>(
+		key: string,
+		work: (accounts: WorkspaceAccounts) => Promise<T>
+	): Promise<T> {
+		const lockName = `workspace-opening:${createHash('sha256').update(key).digest('hex').slice(0, 32)}`;
+		switch (this.ormType) {
+			case MultiORMEnum.MikroORM:
+				return await this.mikroOrmUserRepository
+					.getEntityManager()
+					.transactional(async (em) => await work(this.mikroOrmWorkspaceAccounts(em)));
+			case MultiORMEnum.TypeORM: {
+				const dataSource = this.typeOrmUserRepository.manager.dataSource;
+				const type = dataSource.options.type;
+				if (type === 'mysql') {
+					return await this.withMysqlNamedLock(dataSource, `gauzy:${lockName}`, (manager) =>
+						work(this.typeOrmWorkspaceAccounts(manager))
+					);
+				}
+				return await dataSource.transaction(async (manager) => {
+					if (type === 'postgres') {
+						await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [lockName]);
+					}
+					return await work(this.typeOrmWorkspaceAccounts(manager));
+				});
+			}
+			default:
+				throw new Error(`Method not implemented for ORM type: ${this.ormType}`);
+		}
+	}
+
+	/**
+	 * `work` in a transaction on a connection of its own holding the MySQL named lock `name`: taken before the
+	 * transaction starts, so that its snapshot sees what the previous holder committed, and released after it ends.
+	 *
+	 * @throws ConflictException when the lock is not free within 10 seconds.
+	 */
+	private async withMysqlNamedLock<T>(
+		dataSource: DataSource,
+		name: string,
+		work: (manager: EntityManager) => Promise<T>
+	): Promise<T> {
+		const runner = dataSource.createQueryRunner();
+		await runner.connect();
+		try {
+			const [row] = await runner.query('SELECT GET_LOCK(?, 10) AS `acquired`', [name]);
+			if (Number(row?.acquired) !== 1) {
+				throw new ConflictException(WORKSPACE_OPENING_IN_PROGRESS_MESSAGE);
+			}
+			try {
+				await runner.startTransaction();
+				try {
+					const result = await work(runner.manager);
+					await runner.commitTransaction();
+					return result;
+				} catch (error) {
+					await runner.rollbackTransaction();
+					throw error;
+				}
+			} finally {
+				await runner.query('SELECT RELEASE_LOCK(?)', [name]);
+			}
+		} finally {
+			await runner.release();
+		}
+	}
+
+	/** The address's accounts, on a TypeORM transaction's entity manager. */
+	private typeOrmWorkspaceAccounts(manager: EntityManager): WorkspaceAccounts {
+		const users = manager.getRepository<User>(this.typeOrmUserRepository.target);
+		const proveAddress = async (account: User, provenAt: Date) => {
+			await users.update({ id: account.id }, { emailVerifiedAt: provenAt });
+			account.emailVerifiedAt = provenAt;
+		};
+		return {
+			findUnfinished: async (email) =>
+				(await users.findOne({ where: unfinishedAccountWhere(email), order: { createdAt: 'DESC' } })) ?? null,
+			create: async (caller) => {
+				const account = await users.save(users.create(workspaceAccountFieldsOf(caller)));
+				await proveAddress(account, caller.emailVerifiedAt);
+				this.logger.log(`Workspace account opened for user ${caller.id}`);
+				return account;
+			},
+			proveAddress
+		};
+	}
+
+	/** The address's accounts, on a MikroORM transaction's entity manager. */
+	private mikroOrmWorkspaceAccounts(em: MikroOrmEntityManager): WorkspaceAccounts {
+		const proveAddress = async (account: User, provenAt: Date) => {
+			await em.nativeUpdate(User, { id: account.id } as never, { emailVerifiedAt: provenAt } as never);
+			account.emailVerifiedAt = provenAt;
+		};
+		return {
+			findUnfinished: async (email) => {
+				const { where, mikroOptions } = parseTypeORMFindToMikroOrm<User>({
+					where: unfinishedAccountWhere(email),
+					order: { createdAt: 'DESC' }
+				} as never);
+				const found = await em.findOne(User, where, mikroOptions as never);
+				return found ? (this.serialize(found) as User) : null;
+			},
+			create: async (caller) => {
+				const entity = em.create(User, workspaceAccountFieldsOf(caller) as never);
+				await em.persist(entity).flush();
+				const account = this.serialize(entity) as User;
+				await proveAddress(account, caller.emailVerifiedAt);
+				this.logger.log(`Workspace account opened for user ${caller.id}`);
+				return account;
+			},
+			proveAddress
+		};
 	}
 
 	/**

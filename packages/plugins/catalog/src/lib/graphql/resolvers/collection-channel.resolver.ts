@@ -3,6 +3,7 @@ import { UseGuards } from '@nestjs/common';
 import { ID } from '@gauzy/contracts';
 import { connectionFromOffsetPage, FEATURE_GRAPHQL, IConnectionPageSelection, resolveConnectionWindow, FeatureFlagGuard, GraphqlConnection, PermissionGuard, Permissions, TenantPermissionGuard } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
+import { CatalogFeatures } from '../../catalog.features';
 import { CATALOG_PERMISSION_VALUES, catalogPermission } from '../../catalog.permissions';
 import { PublicationStatus } from '../../catalog.types';
 import { CollectionChannel } from '../../collection-channel/collection-channel.entity';
@@ -27,6 +28,7 @@ import { CollectionChannelService } from '../../collection-channel/collection-ch
 @Resolver('CollectionChannel')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(CatalogFeatures.CATALOG)
 export class CollectionChannelResolver {
 	constructor(private readonly collectionChannelService: CollectionChannelService) {}
 

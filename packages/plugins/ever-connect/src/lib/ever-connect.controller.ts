@@ -8,17 +8,18 @@ import {
 	HttpCode,
 	HttpStatus,
 	Inject,
+	NotFoundException,
 	Param,
 	Post,
 	Put,
 	Query,
 	Req,
+	Res,
 	UseGuards
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { PermissionGuard, Permissions, TenantPermissionGuard } from '@gauzy/core';
-import { EverOperatorService } from '@gauzy/plugin-ever-instance';
 import { AuditRow, EverConnectAuditService } from './ever-connect-audit.service';
 import { EverConnectCleanupService } from './ever-connect-cleanup.service';
 import type { EverConnectConfig } from './ever-connect-config';
@@ -26,11 +27,14 @@ import { ConnectionSummary, EverConnectConnectionService } from './ever-connect-
 import { EVER_CONNECT_SETTINGS } from './ever-connect.constants';
 import { EntitlementSummary, EverConnectEntitlementService } from './ever-connect-entitlement.service';
 import { EverConnectIntegrationStateService, IntegrationView } from './ever-connect-integration-state.service';
-import { EverConnectLinkService, LinkView } from './ever-connect-link.service';
+import { EverConnectLinkService, InstallationLinks, LinkView } from './ever-connect-link.service';
+import { COUNTERPARTY_LOOKUP, EverConnectLookupService, LookupRateLimitedError } from './ever-connect-lookup.service';
+import { EverConnectOperatorService } from './ever-connect-operator.service';
 import { organizationScope } from './ever-connect-request';
 import type { RequestWithUser } from './ever-connect-request';
 import { EverConnectStore } from './ever-connect.store';
 import { EverConnectEnabledGuard } from './guards/ever-connect-operator.guard';
+import { LookupResponse, parseLookupOptions, parseLookupRequest } from './dto/lookup.dto';
 
 /** `GET /api/ever-connect/status`. */
 export interface EverConnectStatus {
@@ -39,11 +43,16 @@ export interface EverConnectStatus {
 	install_source: string;
 	/** `ever_cloud` when Ever operates this installation (`EVER_INSTALL_SOURCE=cloud`). */
 	managed_by: 'ever_cloud' | 'operator';
-	/** Whether the caller is the operator of this installation (sees the Connection tab). */
+	/**
+	 * Whether the caller is the operator of this installation's connection (sees the Connection tab):
+	 * on Ever's cloud, a super admin listed in `EVER_CONNECT_CLOUD_OPERATOR_USER_IDS`.
+	 */
 	operator: boolean;
 	connected: boolean;
 	/** The connection details: for the operator only. */
 	connection: ConnectionSummary | null;
+	/** The organizations of this installation linked to Ever organizations: for the operator only. */
+	installation_links: InstallationLinks | null;
 	/** This organization's link. */
 	link: LinkView | null;
 	/** Installation-wide integrations waiting for the operator's accept: for the operator only. */
@@ -70,9 +79,10 @@ export class EverConnectController {
 		private readonly entitlements: EverConnectEntitlementService,
 		private readonly audit: EverConnectAuditService,
 		private readonly store: EverConnectStore,
-		private readonly operator: EverOperatorService,
+		private readonly operator: EverConnectOperatorService,
 		private readonly cleanup: EverConnectCleanupService,
-		@Inject(EVER_CONNECT_SETTINGS) private readonly config: EverConnectConfig
+		@Inject(EVER_CONNECT_SETTINGS) private readonly config: EverConnectConfig,
+		private readonly lookup: EverConnectLookupService
 	) {}
 
 	@Get('status')
@@ -94,6 +104,7 @@ export class EverConnectController {
 			operator: isOperator,
 			connected: summary.status === 'connected',
 			connection: isOperator ? summary : null,
+			installation_links: isOperator ? await this.links.installationLinks() : null,
 			link: scope ? await this.links.current(scope.tenantId, scope.organizationId) : null,
 			pending_approvals: isOperator ? await this.states.pendingApprovals() : [],
 			in_product_consent: false
@@ -159,6 +170,58 @@ export class EverConnectController {
 		}
 		const scope = await organizationScope(request, organizationId, this.store, this.operator);
 		return this.states.setEnabled(key, body.enabled, scope);
+	}
+
+	/**
+	 * Checks a contact on Ever Platform: `{ "items": [{ "kind": "vat" | "registration" | "email",
+	 * "value", "country"? }] }` (at most 100). Only while `counterparty_lookup` is enabled for this
+	 * organization's link and its entitlement grants the feature (403 `integration_disabled` /
+	 * `entitlement_required` otherwise, before anything is sent). The values are hashed here and never
+	 * leave this installation, never logged and never stored; the answer names, per identifier, the
+	 * handle of an organization that chose to be discoverable, "none" or "cannot be checked". 429 with
+	 * `Retry-After` when the organization checked too often.
+	 */
+	@Post('lookup')
+	@HttpCode(HttpStatus.OK)
+	@Permissions(PermissionsEnum.INTEGRATION_VIEW)
+	@Header('Cache-Control', 'no-store')
+	async check(
+		@Req() request: RequestWithUser,
+		@Body() body: unknown,
+		@Res({ passthrough: true }) response: { setHeader(name: string, value: string): void },
+		@Query('organizationId') organizationId?: string
+	): Promise<LookupResponse> {
+		const scope = await organizationScope(request, organizationId, this.store, this.operator);
+		const { items } = parseLookupRequest(body);
+		try {
+			return await this.lookup.check(scope, items);
+		} catch (error) {
+			if (error instanceof LookupRateLimitedError) {
+				response.setHeader('Retry-After', String(error.retryAfterS));
+			}
+			throw error;
+		}
+	}
+
+	/**
+	 * The counterparty check's own settings for this organization: `{ "auto_check": true|false }`
+	 * (check a contact when it is opened; off by default). Any other integration: 404.
+	 */
+	@Put('integrations/:key/options')
+	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
+	@Header('Cache-Control', 'no-store')
+	async setOptions(
+		@Req() request: RequestWithUser,
+		@Param('key') key: string,
+		@Body() body: unknown,
+		@Query('organizationId') organizationId?: string
+	): Promise<{ auto_check: boolean }> {
+		if (key !== COUNTERPARTY_LOOKUP) {
+			throw new NotFoundException();
+		}
+		const scope = await organizationScope(request, organizationId, this.store, this.operator);
+		const { auto_check } = parseLookupOptions(body);
+		return this.lookup.setAutoCheck(scope, auto_check);
 	}
 
 	/** Links this organization with a link code from app.ever.co: `{ "link_code": "EVL-…" }`. */

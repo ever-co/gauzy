@@ -37,11 +37,28 @@ const coreDir = join(repoRoot, 'packages', 'core', 'src', 'lib');
  */
 const PLUGINS = {
 	catalog: [
+		'brand',
+		'brand_translation',
 		'collection',
 		'collection_channel',
 		'collection_closure',
 		'collection_product',
 		'collection_variant',
+		'item_attribute',
+		'item_attribute_translation',
+		'item_attribute_value',
+		'item_attribute_value_translation',
+		'item_barcode',
+		'item_bundle',
+		'item_bundle_component',
+		'item_code_alias',
+		'item_completeness',
+		'item_customer_code',
+		'item_default',
+		'item_manufacturer_part',
+		'item_translation_draft',
+		'item_variant_attribute',
+		'manufacturer',
 		'product_channel',
 		'product_relation',
 		'product_variant_channel',
@@ -453,9 +470,11 @@ for (const [plugin, tables] of Object.entries(PLUGINS)) {
 		const source = read(file);
 		const where = rel(file);
 		check(`${at}: ${where} is injectable`, source.includes('@Injectable') || source.includes('@MultiORMEntity'), where);
+		// `TranslatableBase` and `TranslationBase` are the platform's tenant-organization bases of a record with
+		// translations and of one translation of it, as the product tables use them.
 		check(
 			`${at}: ${where} extends a platform base entity`,
-			/TenantOrganizationBaseEntity|TenantBaseEntity|BaseEntity/.test(source),
+			/TenantOrganizationBaseEntity|TenantBaseEntity|BaseEntity|TranslatableBase|TranslationBase/.test(source),
 			'extends nothing this platform provides'
 		);
 		check(

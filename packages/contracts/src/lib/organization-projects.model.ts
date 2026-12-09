@@ -74,6 +74,8 @@ export interface IOrganizationProjectBase
 	closeTasksIn?: number;
 	defaultAssigneeId?: ID;
 	defaultAssignee?: IEmployee;
+	/** What the client is billed per hour of the project's time, in the project's currency, else the organization's. */
+	billRateValue?: number | null;
 }
 
 // Base interface with optional properties of organization project setting
@@ -87,6 +89,10 @@ export interface IOrganizationProjectSetting extends IBasePerTenantAndOrganizati
 }
 
 export interface IOrganizationProject extends IOrganizationProjectBase {
+	/** The key tasks are addressed by (`API` in `API-42`): upper-case letters and digits, unique within the organization. */
+	taskKey?: string | null;
+	/** The project's former keys, which keep resolving after a rename. */
+	taskKeyHistory?: string[] | null;
 	name: string; // Make sure these are required
 }
 
@@ -102,7 +108,9 @@ export interface IOrganizationProjectsFindInput
 	relations?: string[];
 }
 
-export interface IOrganizationProjectCreateInput extends IOrganizationProjectBase, IMemberEntityBased {}
+export interface IOrganizationProjectCreateInput extends IOrganizationProjectBase, IMemberEntityBased {
+	taskKey?: string | null;
+}
 
 export interface IOrganizationProjectUpdateInput extends IOrganizationProjectCreateInput {}
 
@@ -120,6 +128,43 @@ export interface IOrganizationProjectEmployee
 		IManagerAssignable {
 	organizationProject: IOrganizationProject;
 	organizationProjectId: ID;
+	/** What the client is billed per hour of this member's time on the project, over the project's client rate. */
+	billRateValue?: number | null;
+}
+
+/**
+ * A project's client rate, or a member's client rate on a project: a non-negative amount per hour, or `null` to clear
+ * it.
+ */
+export interface IOrganizationProjectRateUpdateInput extends IBasePerTenantAndOrganizationEntityModel {
+	billRateValue: number | null;
+	/**
+	 * The day the new rate prices tracked time from: the time logs started on or after it take the new rate, except time
+	 * a live invoice bills. Without it all the time already tracked takes it, unless the organization's time logs keep
+	 * their rates (`timeLogsKeepTheirRates`): then only the time logs recorded from now on take it.
+	 */
+	applyFrom?: Date | string;
+}
+
+/** How many time logs a rate change gave the new rate, when it named a day to apply it from. */
+export interface IRepricedTimeLogs {
+	repricedTimeLogs?: number;
+}
+
+export interface IOrganizationProjectMemberRate {
+	employeeId: ID;
+	billRateValue: number | null;
+}
+
+/**
+ * A project's client rate and its members' client rates on it, in the project's currency, else the organization's.
+ * They bill the client and do not change what members are paid.
+ */
+export interface IOrganizationProjectRates {
+	id: ID;
+	billRateValue: number | null;
+	currency: string | null;
+	members: IOrganizationProjectMemberRate[];
 }
 
 // Task List Type Enum

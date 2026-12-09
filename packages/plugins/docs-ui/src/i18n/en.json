@@ -42,7 +42,8 @@
 		"ORGANIZATION": "Organization",
 		"PRIVATE": "Private",
 		"LABEL": "Visibility",
-		"HINT": "Private documents are visible to you, admins and people you share them with"
+		"HINT": "Private documents are visible to you, admins and people you share them with",
+		"TEAM": "Team"
 	},
 	"REVIEW": {
 		"NONE": "Not reviewed",
@@ -90,8 +91,10 @@
 		"DELETE": "Delete",
 		"EXPAND": "Expand",
 		"COLLAPSE": "Collapse",
-		"COLLAPSE_SIDEBAR": "Collapse sidebar",
-		"EXPAND_SIDEBAR": "Expand sidebar"
+		"FOLDERS": "Folders",
+		"SHOW_FOLDERS": "Show folders",
+		"HIDE_FOLDERS": "Hide folders",
+		"SPACES": "Spaces"
 	},
 	"VIEWS": {
 		"TABLE": "Table",
@@ -154,7 +157,8 @@
 		"SEARCH_CONTENT_DISABLED": "Type at least {{ min }} characters to search content",
 		"OPEN_CALENDAR": "Open calendar",
 		"CLEAR_RANGE": "Clear date range",
-		"CLEAR_ALL": "Clear all"
+		"CLEAR_ALL": "Clear all",
+		"MORE_FILTERS": "Filters"
 	},
 	"STATS": {
 		"ARIA": "Document statistics",
@@ -263,7 +267,12 @@
 		"TOAST_UPDATED": "Comment updated",
 		"TOAST_DELETED": "Comment deleted",
 		"TOAST_RESOLVED": "Comment resolved",
-		"TOAST_REOPENED": "Comment reopened"
+		"TOAST_REOPENED": "Comment reopened",
+		"RANGE_COMMENTING_ON": "Commenting on",
+		"RANGE_CLEAR": "Comment on the whole block instead",
+		"RANGE_GO_TO": "Show this text in the page",
+		"RANGE_ON_BLOCK": "The text this was on changed: it stays on its block",
+		"RANGE_GONE": "The text this was on is no longer on the page"
 	},
 	"ACTIVITY": {
 		"EMPTY": "No activity yet",
@@ -320,6 +329,11 @@
 		"ATTACH_EXISTING": "Attach existing…",
 		"UPLOAD_NEW": "Upload new",
 		"UPLOAD_HINT": "Upload files or drop them here",
+		"PENDING_HINT": "Files are attached when you save",
+		"REMOVE_PENDING": "Remove file",
+		"GRID_VIEW": "Grid view",
+		"LIST_VIEW": "List view",
+		"PREVIEW_ERROR": "Couldn't load this image",
 		"DROP_HERE": "Drop files to attach them",
 		"UPLOADING": "Uploading {{ current }} of {{ total }}…",
 		"TOAST_ADDED_MANY": "{{ count }} documents attached",
@@ -352,7 +366,15 @@
 		"MARKDOWN_HINT": "Downloads this page as a .md file",
 		"PRINT": "Print / PDF",
 		"PRINT_HINT": "Opens the print dialog — choose \"Save as PDF\" there",
-		"NOTHING_TO_EXPORT": "There is nothing to export yet"
+		"NOTHING_TO_EXPORT": "There is nothing to export yet",
+		"PDF": "Export as PDF",
+		"PDF_WITH_SUB_PAGES": "Export as PDF with sub-pages",
+		"PDF_FAILED": "The PDF could not be created",
+		"PDF_UNSAVED": "The page has edits that are not saved yet, so nothing was exported. Try again once they are saved.",
+		"PDF_TOO_MANY_PAGES": "This page has too many sub-pages for one PDF",
+		"FOLDER_ZIP": "Export folder (zip)",
+		"ZIP_WITH_SUB_PAGES": "Export with sub-pages (zip)",
+		"ZIP_FAILED": "The zip could not be created"
 	},
 	"PREVIEW": {
 		"TITLE": "Preview",
@@ -482,7 +504,7 @@
 			"UNAVAILABLE": "This image is no longer available"
 		},
 		"COMMENT": {
-			"ADD": "Comment on this block",
+			"ADD": "Comment on the selected text",
 			"MARKER_ARIA": "Open the comments on this block",
 			"DETACHED": "The block this thread was anchored to was deleted"
 		},
@@ -497,6 +519,17 @@
 		},
 		"EMBED": {
 			"OPEN": "Open link"
+		},
+		"LIVE": {
+			"ON": "Live",
+			"CONNECTING": "Connecting to the live session…",
+			"OFF": "Not live: changes save automatically",
+			"EDITING": "{{ count }} editing",
+			"READ_ONLY": "Read-only",
+			"READ_ONLY_NO_ACCESS": "Read-only: you can view this page",
+			"READ_ONLY_LOCKED": "Read-only: the page is locked",
+			"READ_ONLY_FULL": "Read-only: the page has as many editors as it takes",
+			"READ_ONLY_SIZE": "Read-only: the page is at its size limit"
 		}
 	},
 	"DIALOGS": {
@@ -713,5 +746,82 @@
 		"UPLOAD_PROGRESS": "Upload progress",
 		"AUTOSAVE_STATUS": "Autosave status",
 		"SELECTION_STATUS": "Selection status"
+	},
+	"SPACE": {
+		"ORGANIZATION": "Organization",
+		"TEAM": "Team",
+		"PRIVATE": "Private",
+		"MOVE_ACTION": "Move to space…",
+		"MOVE_TITLE": "Move to another space",
+		"MOVE_SUBTREE": "Also move the pages under it",
+		"MOVE_CONFIRM": "Move",
+		"MOVED": "Page moved",
+		"MOVE_FAILED": "The page could not be moved. Only its owner (or a documents manager) can move it between spaces.",
+		"NONE": "No other space is available.",
+		"SAVE_FIRST": "The page has edits that are not saved yet. Try again once they are saved."
+	},
+	"FOLLOW": {
+		"FOLLOW": "Follow this page",
+		"UNFOLLOW": "Stop following this page",
+		"MUTE": "Mute this page",
+		"UNMUTE": "Unmute this page",
+		"FAILED": "The page could not be updated. Try again."
+	},
+	"IMPORT": {
+		"BUTTON": "Import",
+		"TITLE": "Import pages",
+		"INTRO": "Choose a zip exported from another workspace: a Markdown vault (folders of .md pages and their attachments) or an HTML export zip. Up to {{limit}}.",
+		"CHOOSE_FILE": "Choose a zip",
+		"NO_FILE": "No file chosen",
+		"TARGET": "Import into",
+		"UNDER": "Under \"{{name}}\"",
+		"START": "Start import",
+		"CLOSE": "Close",
+		"UPLOADING": "Uploading the zip…",
+		"PROGRESS": "{{done}} of {{total}} steps",
+		"BACKGROUND_HINT": "The import runs in the background: you can close this dialog, it goes on.",
+		"SUMMARY": "{{imported}} imported, {{skipped}} skipped, {{failed}} failed",
+		"UNRESOLVED": "{{count}} links point to pages the zip does not hold; their text was kept.",
+		"PAGES": "Imported pages",
+		"MORE": "and {{count}} more",
+		"NOT_IMPORTED": "Not imported",
+		"TRUNCATED": "The report lists the first items only; the counts above are complete.",
+		"TRACKING_ERROR": "The import's progress could not be read, so its outcome is not known here. Retry to read it again.",
+		"RETRY": "Retry",
+		"LAYOUT": {
+			"MARKDOWN_VAULT": "Read as a Markdown vault",
+			"HTML_EXPORT": "Read as an HTML export zip"
+		},
+		"PHASE": {
+			"QUEUED": "Waiting to start…",
+			"PLANNING": "Reading the zip…",
+			"TREE": "Creating folders, pages and files…",
+			"CONTENT": "Writing the pages…",
+			"DONE": "Done"
+		},
+		"REASON": {
+			"ENCRYPTED": "Encrypted in the zip",
+			"TOO_LARGE": "Too large",
+			"UNSUPPORTED_TYPE": "File type not accepted",
+			"QUOTA_EXCEEDED": "Storage quota reached",
+			"PARENT_MISSING": "Its folder could not be created",
+			"READ_FAILED": "Could not be read",
+			"CREATE_FAILED": "Could not be created",
+			"CONVERSION_FAILED": "Could not be converted",
+			"PLAIN_TEXT": "Imported as plain text",
+			"OTHER": "Not imported"
+		},
+		"ERROR": {
+			"FILE_REQUIRED": "Choose a zip file to import",
+			"TOO_LARGE": "The zip is larger than the import accepts ({{limit}})",
+			"NOT_A_ZIP": "This is not a zip file",
+			"TOO_MANY_ENTRIES": "The zip holds more files than the import accepts",
+			"UNSAFE_PATH": "The zip names a path outside itself and was refused",
+			"SYMLINK": "The zip holds a symbolic link and was refused",
+			"ZIP_BOMB": "The zip unpacks to far more than its size and was refused",
+			"NO_PAGES": "The zip holds no pages: it is not an exported workspace",
+			"STALLED": "The import stopped and could not be resumed",
+			"FAILED": "The import failed"
+		}
 	}
 }

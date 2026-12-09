@@ -19,11 +19,13 @@ import { Store } from '@gauzy/ui-core/core';
 import { TaskPrioritiesService } from '@gauzy/ui-core/core';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { ToastrService } from '@gauzy/ui-core/core';
+import { taskLozengeColorOf, taskLozengeLabelOf } from '../task-lozenge';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
 	selector: 'ga-task-priority-select',
 	templateUrl: './task-priority-select.component.html',
+	styleUrls: ['./task-priority-select.component.scss'],
 	providers: [
 		{
 			provide: NG_VALUE_ACCESSOR,
@@ -36,6 +38,9 @@ import { ToastrService } from '@gauzy/ui-core/core';
 })
 export class TaskPrioritySelectComponent extends TranslationBaseComponent implements AfterViewInit, OnInit, OnDestroy {
 	private subject$: Subject<boolean> = new Subject();
+	/** The colour and the name a priority's lozenge shows. */
+	readonly colorOf = taskLozengeColorOf;
+	readonly labelOf = taskLozengeLabelOf;
 	/**
 	 * Default global task priorities
 	 */

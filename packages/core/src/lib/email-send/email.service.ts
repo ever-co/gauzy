@@ -1,6 +1,6 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
-import { IsNull, MoreThanOrEqual } from 'typeorm';
+import { FindOptionsWhere, IsNull, MoreThanOrEqual, Not } from 'typeorm';
 import { IAppIntegrationConfig } from '@gauzy/common';
 import {
 	IInviteEmployeeModel,
@@ -26,14 +26,57 @@ import { environment as env } from '@gauzy/config';
 import { deepMerge } from '@gauzy/utils';
 import { allowedEmailBaseUrl, warnRejectedEmailLink, withAllowedEmailLinks } from '../auth/email-link-origin';
 import { RequestContext } from '../core/context';
+import { printEmailCodeInLocalDevelopment } from '../logger';
 import { EmailSendService } from './../email-send/email-send.service';
+import { readAffectedRows } from '../database/database.helper';
+import { isEmailOfBlockedDomain } from './email-blocked-domain';
 import { describeEmailSendError } from './email-send-error';
+import {
+	classifyEmailSendError,
+	EMAIL_RETRY_MAX_ATTEMPTS,
+	emailRetryDueAt,
+	emailRetryInFlightUntil,
+	emailSendErrorCode,
+	isEmailRetryEnabled,
+	isEmailRetryTemplate,
+	isReproducibleEmailMessage,
+	smtpTransportOf
+} from './email-retry.policy';
 import { Organization, EmailHistory } from './../core/entities/internal';
 import { TypeOrmEmailHistoryRepository } from './../email-history/repository/type-orm-email-history.repository';
 import { TypeOrmEmailTemplateRepository } from './../email-template/repository/type-orm-email-template.repository';
 import { TypeOrmOrganizationRepository } from './../organization/repository/type-orm-organization.repository';
+import { formatInvoiceDay } from '../invoice/invoice-date.util';
 
 const DISALLOW_EMAIL_SERVER_DOMAIN: string[] = ['@example.com'];
+
+/** One line of an order as its confirmation email lists it, each figure as the buyer's language writes it. */
+export interface IOrderConfirmationEmailLine {
+	title: string;
+	quantity: string;
+	amount: string;
+}
+
+/** What the order confirmation email says, each amount already written as the buyer's language writes it. */
+export interface IOrderConfirmationEmail {
+	languageCode: LanguagesEnum;
+	email: string;
+	/** The order's organization, whose mail settings the email goes through and whose name it is signed with. */
+	organizationId: ID;
+	tenantId: ID;
+	orderNumber: string;
+	placedAt?: Date | string | null;
+	customerName?: string | null;
+	currency: string;
+	lines: IOrderConfirmationEmailLine[];
+	subtotal: string;
+	/** Absent when the order carries no discount, which the template then leaves out. */
+	discount?: string | null;
+	/** Absent when the order carries no delivery charge, which the template then leaves out. */
+	shipping?: string | null;
+	tax: string;
+	total: string;
+}
 
 /**
  * Headers for emails that carry a sign-in or verification secret in a link.
@@ -49,6 +92,27 @@ const NO_LINK_TRACKING_HEADERS = {
 	'X-Mailgun-Track-Clicks': 'no',
 	'X-SMTPAPI': JSON.stringify({ filters: { clicktrack: { settings: { enable: 0 } } } })
 };
+
+/**
+ * What a send that failed before the server accepted it leaves for its automatic retry (see `email-retry.policy.ts`):
+ * the message exactly as it went to the transport, why it failed, and whose mail settings it went through.
+ */
+interface IEmailRetryDraft {
+	subject: string;
+	html: string;
+	/** `emailSendErrorCode` of the failure. */
+	errorCode: string;
+	/** The organization and tenant whose mail settings the send went through; the retry goes through the same. */
+	organizationId: ID | null;
+	tenantId: ID | null;
+}
+
+/** An `Email` instance as far as a retryable send uses it. */
+interface IRetryableEmailInstance {
+	send(options: unknown): Promise<any>;
+	/** email-templates' own rendering step, which `send` runs before it hands the message to the transport. */
+	renderAll?(template: string, locals?: unknown, message?: unknown): Promise<Record<string, unknown>>;
+}
 
 @Injectable()
 export class EmailService {
@@ -134,7 +198,7 @@ export class EmailService {
 			message: ''
 		};
 
-		const isEmailBlocked = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const isEmailBlocked = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 		if (!isEmailBlocked) {
 			try {
 				const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
@@ -165,6 +229,10 @@ export class EmailService {
 	 * @param token
 	 * @param originUrl
 	 * @param organization
+	 * @param publicToken The token of the invoice's public page, which the email of an invoice links to. An estimate's
+	 * email links to its accept and decline pages instead.
+	 * @returns Whether the email was handed to the mail transport: false for an address of a domain the platform never
+	 * emails, which is not sent.
 	 */
 	async emailInvoice(
 		languageCode: LanguagesEnum,
@@ -175,8 +243,9 @@ export class EmailService {
 		isEstimate: boolean,
 		token: any,
 		origin: string,
-		organization: IOrganization
-	) {
+		organization: IOrganization,
+		publicToken?: string | null
+	): Promise<boolean> {
 		const tenantId = RequestContext.currentTenantId();
 		const { id: organizationId } = organization;
 		const baseUrl = this.emailBaseUrl(origin);
@@ -198,7 +267,9 @@ export class EmailService {
 				locale: languageCode,
 				host: baseUrl,
 				acceptUrl: `${baseUrl}#/auth/estimate/?token=${token}&id=${invoiceId}&action=accept&email=${email}`,
-				rejectUrl: `${baseUrl}#/auth/estimate/?token=${token}&id=${invoiceId}&action=reject&email=${email}`
+				rejectUrl: `${baseUrl}#/auth/estimate/?token=${token}&id=${invoiceId}&action=reject&email=${email}`,
+				// The invoice's public page, the same route the payment reminders link to
+				invoiceUrl: !isEstimate && publicToken ? `${baseUrl}#/share/invoices/${invoiceId}/${publicToken}` : ''
 			}
 		};
 		const body = {
@@ -208,7 +279,7 @@ export class EmailService {
 			organization,
 			message: ''
 		};
-		const isEmailBlocked = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const isEmailBlocked = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 		if (!isEmailBlocked) {
 			try {
 				const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
@@ -224,6 +295,272 @@ export class EmailService {
 				await this.createEmailRecord(body);
 			}
 		}
+		return !isEmailBlocked;
+	}
+
+	/**
+	 * Tells the team member who created an estimate that the client accepted or declined it from the estimate email
+	 * (`estimate-answered`), with a link to the estimate, or to the draft invoice an acceptance turned it into where the
+	 * organization converts accepted estimates.
+	 *
+	 * The answer comes over a public link, so nothing is read from the request context: the tenant is the
+	 * organization's. A failure is logged and filed in the email history, never raised: the client's answer is saved
+	 * whether or not the email goes.
+	 *
+	 * @param input - The recipient, the organization and what the email says.
+	 */
+	async sendEstimateAnswered(input: {
+		languageCode: LanguagesEnum;
+		email: string;
+		user?: IUser;
+		organization: IOrganization;
+		invoiceId: ID;
+		invoiceNumber: number;
+		isAccepted: boolean;
+		/** Whether the acceptance turned the estimate into a draft invoice (the organization converts accepted estimates). */
+		isConverted?: boolean;
+		contactName?: string | null;
+		contactEmail?: string | null;
+		amount?: string | null;
+		currency?: string | null;
+	}): Promise<void> {
+		const { languageCode, email, user, organization, invoiceId, invoiceNumber, isAccepted } = input;
+		const { id: organizationId, tenantId, name: organizationName } = organization;
+		const host = this.emailBaseUrl();
+
+		const sendOptions = {
+			template: EmailTemplateEnum.ESTIMATE_ANSWERED,
+			message: {
+				to: email
+			},
+			locals: {
+				// The deployment's name, logo and links, which the layout's header and footer show
+				...env.appIntegrationConfig,
+				locale: languageCode,
+				host,
+				organizationId,
+				tenantId,
+				organizationName,
+				invoiceNumber,
+				isAccepted,
+				isConverted: Boolean(input.isConverted),
+				contactName: input.contactName ?? '',
+				contactEmail: input.contactEmail ?? '',
+				amount: input.amount ?? '',
+				currency: input.currency ?? '',
+				estimateUrl: `${host}#/pages/accounting/invoices/estimates/view/${invoiceId}`,
+				invoiceUrl: `${host}#/pages/accounting/invoices/view/${invoiceId}`
+			}
+		};
+
+		const body = {
+			templateName: sendOptions.template,
+			email,
+			languageCode,
+			organization,
+			user,
+			message: ''
+		};
+
+		const isEmailBlocked = isEmailOfBlockedDomain(email, DISALLOW_EMAIL_SERVER_DOMAIN);
+		if (isEmailBlocked) {
+			return;
+		}
+		try {
+			const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
+			const sendResult = await this.sendKeepingRetry(instance, sendOptions, body, { organizationId, tenantId });
+			body.message = sendResult.originalMessage;
+		} catch (error) {
+			this.logger.error(
+				`The answer to estimate ${invoiceNumber} could not be emailed: ${describeEmailSendError(error)}`
+			);
+		} finally {
+			await this.createEmailRecord(body);
+		}
+	}
+
+	/**
+	 * Reminds the client of an unpaid invoice that it is due soon, or overdue (`invoice-reminder`): to the address the
+	 * invoice was emailed to, in the language it was emailed in, with the invoice attached again as a PDF when one could
+	 * be generated, and a link to its public page when the organization shared one.
+	 *
+	 * Sent by the payment reminder sweep, so nothing is read from a request: the tenant is the organization's. Every
+	 * attempt is filed in the email history, which is where the organization sees its reminders. A failure is logged and
+	 * raised, so the sweep gives the reminder back and tries it again.
+	 *
+	 * @param input - The recipient, the organization and what the email says.
+	 * @returns Whether the email was handed to the mail transport: false for an address of a domain this platform never
+	 * emails, to which nothing is sent.
+	 */
+	async sendInvoiceReminder(input: {
+		languageCode: LanguagesEnum;
+		email: string;
+		organization: IOrganization;
+		invoiceId: ID;
+		invoiceNumber: number;
+		/** Past the due date, or before it. */
+		isOverdue: boolean;
+		/** The due date, as the organization writes a day. */
+		dueDate: string;
+		/** What is left to pay, as the language writes an amount. */
+		amountDue: string;
+		currency?: string | null;
+		contactName?: string | null;
+		/** The token of the invoice's public page, when the organization generated a link to it. */
+		publicToken?: string | null;
+		/** The invoice as a base64 PDF, when one could be generated. */
+		pdf?: string | null;
+	}): Promise<boolean> {
+		const { languageCode, email, organization, invoiceId, invoiceNumber, publicToken, pdf } = input;
+		const { id: organizationId, tenantId, name: organizationName } = organization;
+		const host = this.emailBaseUrl();
+
+		const sendOptions = {
+			template: EmailTemplateEnum.INVOICE_REMINDER,
+			message: {
+				to: email,
+				...(pdf
+					? { attachments: [{ filename: `Invoice-${invoiceNumber}.pdf`, content: pdf, encoding: 'base64' }] }
+					: {})
+			},
+			locals: {
+				// The deployment's name, logo and links, which the layout's header and footer show
+				...env.appIntegrationConfig,
+				locale: languageCode,
+				host,
+				organizationId,
+				tenantId,
+				organizationName,
+				invoiceNumber,
+				isOverdue: input.isOverdue,
+				dueDate: input.dueDate,
+				amountDue: input.amountDue,
+				currency: input.currency ?? '',
+				contactName: input.contactName ?? '',
+				// The invoice's public page, which the app serves at the link the organization generated
+				invoiceUrl: publicToken ? `${host}#/share/invoices/${invoiceId}/${publicToken}` : '',
+				isPdfAttached: Boolean(pdf)
+			}
+		};
+
+		const isEmailBlocked = isEmailOfBlockedDomain(email, DISALLOW_EMAIL_SERVER_DOMAIN);
+		if (isEmailBlocked) {
+			return false;
+		}
+
+		const body = {
+			templateName: sendOptions.template,
+			email,
+			languageCode,
+			organization,
+			message: ''
+		};
+		try {
+			const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
+			const sendResult = await instance.send(sendOptions);
+			body.message = sendResult.originalMessage;
+			return true;
+		} catch (error) {
+			this.logger.error(
+				`The payment reminder of invoice ${invoiceNumber} could not be emailed: ${describeEmailSendError(error)}`
+			);
+			throw error;
+		} finally {
+			await this.createEmailRecord(body);
+		}
+	}
+
+	/**
+	 * Confirms an order to its buyer (`order-confirmation`): the order number, the day it was placed, its lines and its
+	 * totals, through the organization's mail settings and in the buyer's language.
+	 *
+	 * Nothing is read from a request: the tenant and the organization are the order's, so the same call serves a user's
+	 * request and a pass without one. Every attempt is filed in the organization's email history. A failure is logged and
+	 * raised, so the caller can say the email did not go.
+	 *
+	 * @param input - The recipient, the order's organization and what the email says.
+	 * @returns Whether the email was handed to the mail transport: false for an address of a domain this platform never
+	 * emails, to which nothing is sent.
+	 * @throws NotFoundException when the tenant has no such organization.
+	 */
+	async sendOrderConfirmation(input: IOrderConfirmationEmail): Promise<boolean> {
+		const { languageCode, email, orderNumber } = input;
+
+		if (isEmailOfBlockedDomain(email, DISALLOW_EMAIL_SERVER_DOMAIN)) {
+			return false;
+		}
+
+		const organization = await this.typeOrmOrganizationRepository.findOneBy({
+			id: input.organizationId,
+			tenantId: input.tenantId
+		});
+		if (!organization) {
+			throw new NotFoundException(`The organization of order ${orderNumber} was not found.`);
+		}
+
+		const sendOptions = {
+			template: EmailTemplateEnum.ORDER_CONFIRMATION,
+			message: {
+				to: email
+			},
+			locals: this.orderConfirmationLocals(input, organization)
+		};
+		const body = {
+			templateName: sendOptions.template,
+			email,
+			languageCode,
+			organization,
+			message: ''
+		};
+		try {
+			const instance = await this.emailSendService.getEmailInstance({
+				organizationId: organization.id,
+				tenantId: organization.tenantId
+			});
+			const sendResult = await instance.send(sendOptions);
+			body.message = sendResult.originalMessage;
+			return true;
+		} catch (error) {
+			this.logger.error(
+				`The confirmation of order ${orderNumber} could not be emailed: ${describeEmailSendError(error)}`
+			);
+			throw error;
+		} finally {
+			await this.createEmailRecord(body);
+		}
+	}
+
+	/**
+	 * What the `order-confirmation` template reads. A value the order does not state is sent empty, and the template
+	 * leaves out its row.
+	 */
+	private orderConfirmationLocals(input: IOrderConfirmationEmail, organization: IOrganization) {
+		return {
+			// The deployment's name, logo and links, which the layout's header and footer show
+			...env.appIntegrationConfig,
+			locale: input.languageCode,
+			organizationId: organization.id,
+			tenantId: organization.tenantId,
+			organizationName: organization.name,
+			orderNumber: input.orderNumber,
+			placedOn: this.orderDayOf(input.placedAt, organization),
+			customerName: input.customerName ?? '',
+			currency: input.currency,
+			lines: input.lines,
+			subtotal: input.subtotal,
+			discount: input.discount ?? '',
+			shipping: input.shipping ?? '',
+			tax: input.tax,
+			total: input.total
+		};
+	}
+
+	/** The day an order was placed, as the organization writes a day; empty when the order does not say. */
+	private orderDayOf(placedAt: Date | string | null | undefined, organization: IOrganization): string {
+		if (!placedAt) {
+			return '';
+		}
+		return formatInvoiceDay(placedAt, organization);
 	}
 
 	/**
@@ -276,9 +613,15 @@ export class EmailService {
 			message: '',
 			organization
 		};
+		printEmailCodeInLocalDevelopment(
+			this.logger,
+			'Client invitation link',
+			primaryEmail,
+			sendOptions.locals.generatedUrl
+		);
 
 		// Check if the email domain is allowed.
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 
 		if (!match) {
 			try {
@@ -333,9 +676,10 @@ export class EmailService {
 			organization,
 			user: invitedByUser
 		};
+		printEmailCodeInLocalDevelopment(this.logger, 'Invitation link', email, registerUrl);
 
 		// Check if the email domain is allowed.
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 
 		if (!match) {
 			try {
@@ -389,9 +733,11 @@ export class EmailService {
 			organization,
 			user: invitedByUser
 		};
+		printEmailCodeInLocalDevelopment(this.logger, 'Team invitation code', email, inviteCode);
+		printEmailCodeInLocalDevelopment(this.logger, 'Team invitation link', email, inviteLink);
 
 		// Check if the email domain is disallowed.
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 
 		if (!match) {
 			try {
@@ -443,9 +789,10 @@ export class EmailService {
 			organization,
 			user: invitedByUser
 		};
+		printEmailCodeInLocalDevelopment(this.logger, 'Invitation link', email, registerUrl);
 
 		// Check if the email domain is disallowed.
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 
 		if (!match) {
 			try {
@@ -498,13 +845,13 @@ export class EmailService {
 		};
 
 		// Check if the email domain is disallowed.
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 
 		if (!match) {
 			try {
 				// Get the email instance and send the email.
 				const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
-				const send = await instance.send(sendOptions);
+				const send = await this.sendKeepingRetry(instance, sendOptions, body, { organizationId, tenantId });
 				body.message = send.originalMessage;
 			} catch (error) {
 				this.logger.error(`Invitation acceptance email could not be sent: ${describeEmailSendError(error)}`);
@@ -568,11 +915,11 @@ export class EmailService {
 				organization,
 				message: ''
 			};
-			const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+			const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 			if (!match) {
 				try {
 					const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
-					const send = await instance.send(sendOptions);
+					const send = await this.sendKeepingRetry(instance, sendOptions, body, { organizationId, tenantId });
 
 					body['message'] = send.originalMessage;
 				} catch (error) {
@@ -633,8 +980,10 @@ export class EmailService {
 				host: env.clientBaseUrl
 			}
 		};
+		printEmailCodeInLocalDevelopment(this.logger, 'Email verification code', email, verificationCode);
+		printEmailCodeInLocalDevelopment(this.logger, 'Email verification link', email, verificationLink);
 
-		if (DISALLOW_EMAIL_SERVER_DOMAIN.some((server) => email.includes(server))) {
+		if (isEmailOfBlockedDomain(email, DISALLOW_EMAIL_SERVER_DOMAIN)) {
 			this.logger.warn(`Verification email for user ${user.id} not sent: the recipient domain is blocked.`);
 			return false;
 		}
@@ -748,9 +1097,10 @@ export class EmailService {
 			languageCode,
 			message: ''
 		};
+		printEmailCodeInLocalDevelopment(this.logger, 'Password reset link', email, resetLink);
 
 		// Check if the email domain is disallowed
-		if (DISALLOW_EMAIL_SERVER_DOMAIN.some((server) => email.includes(server))) {
+		if (isEmailOfBlockedDomain(email, DISALLOW_EMAIL_SERVER_DOMAIN)) {
 			return;
 		}
 
@@ -812,9 +1162,13 @@ export class EmailService {
 			languageCode,
 			message: ''
 		};
+		for (const { tenantName, resetLink } of items) {
+			const label = `Password reset link (${tenantName})`;
+			printEmailCodeInLocalDevelopment(this.logger, label, email, resetLink);
+		}
 
 		// Return early if the email domain is disallowed
-		if (DISALLOW_EMAIL_SERVER_DOMAIN.some((server) => email.includes(server))) {
+		if (isEmailOfBlockedDomain(email, DISALLOW_EMAIL_SERVER_DOMAIN)) {
 			return;
 		}
 
@@ -867,7 +1221,7 @@ export class EmailService {
 			organization,
 			message: ''
 		};
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 		if (!match) {
 			try {
 				const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
@@ -917,7 +1271,7 @@ export class EmailService {
 			organization,
 			user: timesheet.employee.user
 		};
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 		if (!match) {
 			try {
 				const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
@@ -968,11 +1322,11 @@ export class EmailService {
 			organization,
 			user: timesheet.employee.user
 		};
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 		if (!match) {
 			try {
 				const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
-				const send = await instance.send(sendOptions);
+				const send = await this.sendKeepingRetry(instance, sendOptions, body, { organizationId, tenantId });
 
 				body['message'] = send.originalMessage;
 			} catch (error) {
@@ -1030,8 +1384,10 @@ export class EmailService {
 			languageCode: locale,
 			message: ''
 		};
+		printEmailCodeInLocalDevelopment(this.logger, 'Sign-in code', email, magicCode);
+		printEmailCodeInLocalDevelopment(this.logger, 'Sign-in link', email, magicLink);
 
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 
 		// Check if the email domain is disallowed
 		if (!match) {
@@ -1083,8 +1439,9 @@ export class EmailService {
 			user: user,
 			organization
 		};
+		printEmailCodeInLocalDevelopment(this.logger, 'Email change code', user.email, verificationCode);
 
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 		if (!match) {
 			try {
 				const { id: organizationId, tenantId } = organization;
@@ -1142,7 +1499,13 @@ export class EmailService {
 			message: '',
 			organization
 		};
-		const match = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		printEmailCodeInLocalDevelopment(
+			this.logger,
+			'Team join request code',
+			organizationTeamJoinRequest.email,
+			organizationTeamJoinRequest.code
+		);
+		const match = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 		if (!match) {
 			try {
 				const instance = await this.emailSendService.getInstance();
@@ -1199,7 +1562,7 @@ export class EmailService {
 			message: ''
 		};
 
-		const isEmailBlocked = !!DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => body.email.includes(server));
+		const isEmailBlocked = isEmailOfBlockedDomain(body.email, DISALLOW_EMAIL_SERVER_DOMAIN);
 		if (!isEmailBlocked) {
 			try {
 				const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
@@ -1258,9 +1621,42 @@ export class EmailService {
 		};
 
 		// Check if the recipient email is blocked based on domain restrictions.
-		const isEmailBlocked = DISALLOW_EMAIL_SERVER_DOMAIN.some((server) => sendOptions.message.to.includes(server));
+		const isEmailBlocked = isEmailOfBlockedDomain(sendOptions.message.to, DISALLOW_EMAIL_SERVER_DOMAIN);
 		if (isEmailBlocked) {
 			throw new BadRequestException(`Email address ${sendOptions.message.to} is blocked by domain restrictions.`);
+		}
+
+		// A resend by hand never goes while an automatic retry of the same email is going out: the sweep that claimed it
+		// holds no lock while it reads the mail settings and sends, and marks the row until it writes how that went
+		// (`email-retry.service.ts`).
+		const inFlightUntil = emailRetryInFlightUntil(emailHistory, new Date());
+		if (inFlightUntil) {
+			throw new ConflictException(
+				'An automatic retry of this email is going out; it can be re-sent by hand once it is over ' +
+					`(at the latest from ${inFlightUntil.toISOString()}).`
+			);
+		}
+
+		// A resend by hand takes the email out of the automatic retries before it goes, so the retry sweep can no
+		// longer claim it and send it as well; the save below then writes no stale retry time back either. The write
+		// holds only while no sweep has claimed the email since it was read (a claim moves `retryCount` on and clears
+		// `nextRetryAt`): a sweep that got there first sends it, and this resend does not.
+		if (emailHistory.nextRetryAt) {
+			const taken = await this.typeOrmEmailHistoryRepository.update(
+				{
+					id: emailHistory.id,
+					status: emailHistory.status ?? IsNull(),
+					retryCount: Number.isInteger(emailHistory.retryCount) ? emailHistory.retryCount : IsNull(),
+					nextRetryAt: Not(IsNull())
+				} as FindOptionsWhere<EmailHistory>,
+				{ nextRetryAt: null }
+			);
+			if (readAffectedRows(taken) !== 1) {
+				throw new ConflictException(
+					'An automatic retry of this email has just started; it can be re-sent by hand once it is over.'
+				);
+			}
+			emailHistory.nextRetryAt = null;
 		}
 
 		try {
@@ -1303,6 +1699,10 @@ export class EmailService {
 	 * Never throws. It runs in the senders' `finally` blocks, where an exception would replace the
 	 * send's own outcome - a delivered email reported as a 500, or the real send error hidden behind
 	 * a bookkeeping one.
+	 *
+	 * A failed send that left a `retry` (see {@link sendKeepingRetry}) is filed with the message it
+	 * rendered and its first automatic retry due ({@link scheduleRetry}); every other row is written
+	 * exactly as before.
 	 */
 	private async createEmailRecord(createEmailOptions: {
 		templateName: string;
@@ -1312,6 +1712,7 @@ export class EmailService {
 		organization?: IOrganization;
 		user?: IUser;
 		status?: EmailStatusEnum;
+		retry?: IEmailRetryDraft;
 	}): Promise<IEmailHistory | null> {
 		const { templateName: template, email, languageCode, message, organization, user } = createEmailOptions;
 		try {
@@ -1342,12 +1743,167 @@ export class EmailService {
 			if (user) {
 				emailEntity.user = user;
 			}
-			return await this.typeOrmEmailHistoryRepository.save(emailEntity);
+			const retry =
+				status === EmailStatusEnum.FAILED ? this.scheduleRetry(emailEntity, createEmailOptions.retry) : false;
+			const saved = await this.typeOrmEmailHistoryRepository.save(emailEntity);
+			if (retry) {
+				this.logger.warn(
+					`The "${template}" email ${saved.id} failed (${emailEntity.lastErrorCode}); automatic retry 1 of ${
+						EMAIL_RETRY_MAX_ATTEMPTS - 1
+					} is due at ${emailEntity.nextRetryAt.toISOString()}.`
+				);
+			}
+			return saved;
 		} catch (error) {
 			this.logger.error(
 				`Could not record the "${template}" email in email_sent: ${describeEmailSendError(error)}`
 			);
 			return null;
+		}
+	}
+
+	/**
+	 * Sets a failed email's first automatic retry on the row about to be filed, when its send left a retry
+	 * ({@link sendKeepingRetry}), retries are still on, and the row names the organization and tenant whose mail
+	 * settings the send went through: the retry goes through the row's, so a row that names others is not retried.
+	 *
+	 * The row then keeps the subject and the HTML the send rendered (a failed row keeps neither otherwise), with
+	 * `retryCount` 0, `nextRetryAt` the first backoff from now and `lastErrorCode` the failure's code.
+	 *
+	 * @param row The row about to be filed.
+	 * @param retry What the failed send left, if anything.
+	 * @returns Whether a retry was scheduled.
+	 */
+	private scheduleRetry(row: EmailHistory, retry: IEmailRetryDraft | undefined): boolean {
+		if (!retry || !isEmailRetryEnabled()) {
+			return false;
+		}
+		if (
+			(retry.tenantId ?? null) !== (row.tenantId ?? null) ||
+			(retry.organizationId ?? null) !== (row.organizationId ?? null)
+		) {
+			return false;
+		}
+		const now = new Date();
+		row.name = retry.subject;
+		row.content = retry.html;
+		row.retryCount = 0;
+		row.nextRetryAt = emailRetryDueAt(0, now);
+		row.lastErrorCode = retry.errorCode;
+		return !!row.nextRetryAt;
+	}
+
+	/**
+	 * Sends an email through `instance` exactly as `instance.send(sendOptions)` does, and when the send fails before
+	 * the server accepted the message, leaves on `body.retry` what its automatic retry needs (see
+	 * `email-retry.policy.ts`).
+	 *
+	 * Only for a template the retry may send (`EMAIL_RETRY_TEMPLATES`), while retries are on, on nodemailer's SMTP
+	 * transport; anything else is `instance.send(sendOptions)` and nothing more.
+	 *
+	 * The message kept is the one email-templates hands the transport, captured on its way there, so a retry sends
+	 * what this attempt rendered rather than a second rendering (the renderer reads the tenant's templates and checks
+	 * its mail server, either of which may answer differently by then). The capture is a wrapper set on this
+	 * instance's own configuration for the length of the call: it hands the message on unchanged and returns what the
+	 * transport returns, and the transport itself is never modified (`getEmailInstance` builds the instance and its
+	 * configuration for this one call). A send that goes through is therefore exactly what it was without it.
+	 *
+	 * The error is thrown on unchanged either way, so the sender logs and files it as it always did. What a retry
+	 * needs, and when a failure leaves none, is {@link retryDraftOf}'s.
+	 *
+	 * @param instance The `Email` instance `getEmailInstance` returned for this send.
+	 * @param sendOptions The template, the message (`to`) and the locals.
+	 * @param body The record the sender files in `finally`; gets `retry` when a retry is possible.
+	 * @param scope The organization and tenant `getEmailInstance` was asked for.
+	 * @returns What `instance.send` returned.
+	 */
+	private async sendKeepingRetry(
+		instance: IRetryableEmailInstance,
+		sendOptions: { template: string; message: Record<string, any>; locals?: Record<string, any> },
+		body: { retry?: IEmailRetryDraft; [field: string]: unknown },
+		scope: { organizationId?: ID | null; tenantId?: ID | null }
+	): Promise<any> {
+		const transport = smtpTransportOf(instance);
+		if (!transport || !isEmailRetryEnabled() || !isEmailRetryTemplate(sendOptions.template)) {
+			return instance.send(sendOptions);
+		}
+
+		// `smtpTransportOf` found the mailer at `config.transport`, so the configuration is there.
+		const config = (instance as unknown as { config: { transport: unknown } }).config;
+		const capture: { message?: Record<string, unknown> } = {};
+		config.transport = {
+			transporter: transport.transporter,
+			sendMail: (message: Record<string, unknown>) => {
+				capture.message = message;
+				return transport.sendMail(message);
+			}
+		};
+		try {
+			return await instance.send(sendOptions);
+		} catch (error) {
+			const retry = await this.retryDraftOf(instance, capture.message, error, scope);
+			if (retry) {
+				body.retry = retry;
+			}
+			throw error;
+		} finally {
+			config.transport = transport;
+		}
+	}
+
+	/**
+	 * What the automatic retry of a failed send needs, or nothing when there is to be none.
+	 *
+	 * None unless the failure came before the server accepted the message (`classifyEmailSendError`), the message
+	 * reached the transport (it was rendered), and a retry would send it as it was. The retry sends only what the row
+	 * keeps, the recipient, the subject and the HTML, through the row's mail settings, so:
+	 *
+	 * - the message may carry no other field (`isReproducibleEmailMessage`): no header, cc, bcc, reply-to, sender of
+	 *   its own or attachment, which the retry would drop;
+	 * - its text part must be the one email-templates derives from the HTML, which is what the retry's send makes: this
+	 *   instance's own `renderAll` is asked what it makes of the kept fields, and anything that differs (a text part a
+	 *   template rendered, a subject prefix) means no retry;
+	 * - the sender is the mail settings' own and is resolved again on the retry: the same unless the tenant changes its
+	 *   mail settings in between, and then the retry goes out as the settings in force say, as a resend by hand does.
+	 *
+	 * Never throws; a check that cannot be made answers no retry.
+	 */
+	private async retryDraftOf(
+		instance: IRetryableEmailInstance,
+		handedOver: Record<string, unknown> | undefined,
+		error: unknown,
+		scope: { organizationId?: ID | null; tenantId?: ID | null }
+	): Promise<IEmailRetryDraft | undefined> {
+		try {
+			const defaultFrom = (instance as { config?: { message?: { from?: unknown } } }).config?.message?.from;
+			// `isReproducibleEmailMessage` also answers no for a message that never reached the transport.
+			if (
+				!classifyEmailSendError(error).retry ||
+				!isReproducibleEmailMessage(handedOver, defaultFrom) ||
+				typeof instance.renderAll !== 'function'
+			) {
+				return undefined;
+			}
+			const { to, subject, html, text } = handedOver as {
+				to: string;
+				subject: string;
+				html: string;
+				text?: unknown;
+			};
+			const again = await instance.renderAll('', {}, { to, subject, html });
+			const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+			if (again?.subject !== subject || again?.html !== html || textOf(again?.text) !== textOf(text)) {
+				return undefined;
+			}
+			return {
+				subject,
+				html,
+				errorCode: emailSendErrorCode(error),
+				organizationId: scope.organizationId ?? null,
+				tenantId: scope.tenantId ?? null
+			};
+		} catch {
+			return undefined;
 		}
 	}
 
@@ -1413,6 +1969,7 @@ export class EmailService {
 		locale: LanguagesEnum;
 		integration: IAppIntegrationConfig;
 	}): Promise<void> {
+		printEmailCodeInLocalDevelopment(this.logger, 'Account deletion link', email, deletionLink);
 		await this.sendAccountDeletionEmail(EmailTemplateEnum.ACCOUNT_DELETION_REQUEST, email, {
 			locale,
 			email,
@@ -1474,7 +2031,7 @@ export class EmailService {
 		email: string,
 		locals: Record<string, unknown>
 	): Promise<void> {
-		if (DISALLOW_EMAIL_SERVER_DOMAIN.find((server) => email.includes(server))) {
+		if (isEmailOfBlockedDomain(email, DISALLOW_EMAIL_SERVER_DOMAIN)) {
 			return;
 		}
 		try {

@@ -1,0 +1,59 @@
+{
+	"name": "@gauzy/plugin-auth-oidc",
+	"version": "0.1.0",
+	"description": "Ever Gauzy Platform plugin that adds sign-in with any OpenID Connect provider (Authentik, Authelia, Zitadel, Casdoor, Ory Hydra, Keycloak and others)",
+	"author": {
+		"name": "Ever Co. LTD",
+		"url": "https://github.com/ever-co"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/ever-co/gauzy",
+		"directory": "packages/plugins/auth-oidc"
+	},
+	"bugs": {
+		"url": "https://github.com/ever-co/gauzy/issues"
+	},
+	"homepage": "https://github.com/ever-co/gauzy/tree/develop/packages/plugins/auth-oidc",
+	"license": "AGPL-3.0",
+	"private": true,
+	"type": "commonjs",
+	"main": "./src/index.js",
+	"types": "./src/index.d.ts",
+	"scripts": {
+		"lib:build": "yarn nx build plugin-auth-oidc",
+		"lib:build:prod": "yarn nx build plugin-auth-oidc",
+		"lib:watch": "yarn nx build plugin-auth-oidc --watch"
+	},
+	"peerDependencies": {
+		"@nestjs/common": "^12.0.0",
+		"@nestjs/core": "^12.0.0",
+		"express": "^5.3.0"
+	},
+	"dependencies": {
+		"@gauzy/auth": "^0.1.0",
+		"@gauzy/common": "^0.1.0",
+		"@gauzy/config": "^0.1.0",
+		"@gauzy/core": "^0.1.0",
+		"@gauzy/plugin": "^0.1.0",
+		"tslib": "^2.8.1"
+	},
+	"devDependencies": {
+		"@types/jest": "30.0.0",
+		"@types/node": "^26.6.5",
+		"typescript": "~6.0.3"
+	},
+	"keywords": [
+		"gauzy",
+		"oidc",
+		"openid-connect",
+		"sso",
+		"authentication",
+		"plugin"
+	],
+	"engines": {
+		"node": ">=26",
+		"yarn": ">=1.22"
+	},
+	"sideEffects": false
+}

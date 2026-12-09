@@ -126,23 +126,39 @@ describe('whitelisted update routes', () => {
 		const smuggled = { isRunning: true, timesheetId: 'foreign-timesheet', id: 'some-log', timeSlots: [{ id: 'slot' }] };
 
 		it.each([
-			['PUT', UpdateManualTimeLogDTO],
-			['POST', CreateManualTimeLogDTO]
-		])('%s keeps every field the edit modal sends and drops the rest', async (_method, dto) => {
+			// POST also carries `uploadedByTracker`, which the DTO derives from `source` itself (284d321a14): it is not a
+			// field the client chooses, so it is expected on top of what the modal sends.
+			['PUT', UpdateManualTimeLogDTO, []],
+			['POST', CreateManualTimeLogDTO, ['uploadedByTracker']]
+		])('%s keeps every field the edit modal sends and drops the rest', async (_method, dto, derived) => {
 			const result = await run({ transform: true, whitelist: true }, dto, { ...uiPayload(), ...smuggled });
 
-			expect(definedKeys(result)).toEqual(definedKeys(uiPayload()));
+			expect(definedKeys(result)).toEqual([...definedKeys(uiPayload()), ...derived].sort());
 			expect(result).toMatchObject({ description: 'work', reason: 'forgot the timer', isBillable: true });
+		});
+
+		it('derives uploadedByTracker from the source, whatever the client sends', async () => {
+			const result = await run({ transform: true, whitelist: true }, CreateManualTimeLogDTO, {
+				...uiPayload(),
+				uploadedByTracker: true
+			});
+
+			// A web-timer entry is never a tracker upload, even when the request claims it is
+			expect(result.uploadedByTracker).toBe(false);
 		});
 
 		it('keeps the timer config fields (tags, version) of the web timer', async () => {
 			const result = await run({ transform: true, whitelist: true }, CreateManualTimeLogDTO, {
 				...uiPayload(),
-				tags: ['tag-1'],
+				tags: ['a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'],
 				version: '1.0.0'
 			});
 
-			expect(result).toMatchObject({ tags: ['tag-1'], version: '1.0.0' });
+			expect(result).toMatchObject({ tags: ['a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'], version: '1.0.0' });
+			// Tags are tag ids since ever-co/ever-gauzy#12029: a tag name is refused rather than silently dropped
+			await expect(
+				run({ transform: true, whitelist: true }, CreateManualTimeLogDTO, { ...uiPayload(), tags: ['tag-1'] })
+			).rejects.toThrow();
 		});
 
 		it('CONTROL: the pre-fix pipe keeps the smuggled fields', async () => {

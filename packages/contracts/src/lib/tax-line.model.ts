@@ -14,7 +14,19 @@ export enum TaxLineOwnerType {
 	/** Tax breakdown of one order shipping method. */
 	ORDER_SHIPPING = 'ORDER_SHIPPING',
 	/** Tax reversal attributable to one return line. */
-	RETURN_LINE = 'RETURN_LINE'
+	RETURN_LINE = 'RETURN_LINE',
+	/** Tax breakdown of one line of an invoice, an estimate, a credit or debit note or a supplier bill. */
+	INVOICE_LINE = 'INVOICE_LINE',
+	/** Tax breakdown of one charge of a document: shipping, freight, handling, packaging, insurance or a fee. */
+	DOCUMENT_CHARGE = 'DOCUMENT_CHARGE',
+	/** Tax breakdown of one purchase order line. */
+	PURCHASE_ORDER_LINE = 'PURCHASE_ORDER_LINE',
+	/** Tax breakdown of one point-of-sale sale line. */
+	SALE_LINE = 'SALE_LINE',
+	/** Tax breakdown of one expense claim line. */
+	EXPENSE_LINE = 'EXPENSE_LINE',
+	/** Tax of one manual journal line on a tax account. */
+	JOURNAL_LINE = 'JOURNAL_LINE'
 }
 
 /**

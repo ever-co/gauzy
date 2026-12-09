@@ -62,6 +62,9 @@ export type Env = Readonly<{
 	// Platform logo url
 	PLATFORM_LOGO: string;
 
+	// The app switcher's address of each Ever app: `id=url` pairs separated by commas (empty: the catalog's)
+	EVER_APP_LINKS: string;
+
 	SENTRY_DSN: string;
 	SENTRY_TRACES_SAMPLE_RATE: string;
 
@@ -75,9 +78,10 @@ export type Env = Readonly<{
 
 	HUBSTAFF_REDIRECT_URL: string;
 
-	// Sign-in start URLs of the optional Ever ID and Keycloak sign-in plugins. Empty shows no button.
+	// Sign-in start URLs of the optional Ever ID, Keycloak and OpenID Connect sign-in plugins. Empty shows no button.
 	ZITADEL_AUTH_LINK: string;
 	KEYCLOAK_AUTH_LINK: string;
+	OIDC_AUTH_LINK: string;
 
 	DEFAULT_LATITUDE: number;
 	DEFAULT_LONGITUDE: number;
@@ -217,6 +221,7 @@ export const env: Env = cleanEnv(
 		API_BASE_URL: str({ default: 'http://localhost:3000' }),
 
 		PLATFORM_WEBSITE_URL: str({ default: 'https://gauzy.co' }),
+		EVER_APP_LINKS: str({ default: '' }),
 		PLATFORM_WEBSITE_DOWNLOAD_URL: str({
 			default: 'https://gauzy.co/downloads'
 		}),
@@ -251,6 +256,7 @@ export const env: Env = cleanEnv(
 
 		ZITADEL_AUTH_LINK: str({ default: '' }),
 		KEYCLOAK_AUTH_LINK: str({ default: '' }),
+		OIDC_AUTH_LINK: str({ default: '' }),
 
 		DEFAULT_LATITUDE: num({ default: 42.6459136 }),
 		DEFAULT_LONGITUDE: num({ default: 23.3332736 }),
@@ -333,7 +339,7 @@ export const env: Env = cleanEnv(
 			default: 'assets/images/logos/logo_Gauzy.svg'
 		}),
 		PROJECT_REPO: str({
-			default: 'https://github.com/ever-co/ever-gauzy.git'
+			default: 'https://github.com/ever-co/gauzy.git'
 		}),
 
 		DESKTOP_TIMER_APP_NAME: str({
@@ -346,7 +352,7 @@ export const env: Env = cleanEnv(
 			default: 'com.ever.gauzydesktoptimer'
 		}),
 		DESKTOP_TIMER_APP_REPO_NAME: str({
-			default: 'ever-gauzy-desktop-timer'
+			default: 'gauzy-desktop-timer'
 		}),
 		DESKTOP_TIMER_APP_REPO_OWNER: str({ default: 'ever-co' }),
 		DESKTOP_TIMER_APP_WELCOME_TITLE: str({ default: '' }),
@@ -363,7 +369,7 @@ export const env: Env = cleanEnv(
 			default: 'com.ever.gauzydesktop'
 		}),
 		DESKTOP_APP_REPO_NAME: str({
-			default: 'ever-gauzy-desktop'
+			default: 'gauzy-desktop'
 		}),
 		DESKTOP_APP_REPO_OWNER: str({ default: 'ever-co' }),
 		DESKTOP_APP_WELCOME_TITLE: str({ default: '' }),
@@ -380,7 +386,7 @@ export const env: Env = cleanEnv(
 			default: 'com.ever.gauzyserver'
 		}),
 		DESKTOP_SERVER_APP_REPO_NAME: str({
-			default: 'ever-gauzy-server'
+			default: 'gauzy-server'
 		}),
 		DESKTOP_SERVER_APP_REPO_OWNER: str({ default: 'ever-co' }),
 		DESKTOP_SERVER_APP_WELCOME_TITLE: str({ default: '' }),
@@ -403,7 +409,7 @@ export const env: Env = cleanEnv(
 			default: 'com.ever.gauzyapiserver'
 		}),
 		DESKTOP_API_SERVER_APP_REPO_NAME: str({
-			default: 'ever-gauzy-api-server'
+			default: 'gauzy-api-server'
 		}),
 		DESKTOP_API_SERVER_APP_REPO_OWNER: str({ default: 'ever-co' }),
 		DESKTOP_API_SERVER_APP_WELCOME_TITLE: str({ default: '' }),
@@ -419,7 +425,7 @@ export const env: Env = cleanEnv(
 			default: 'com.ever.gauzymcpserver'
 		}),
 		DESKTOP_MCP_SERVER_APP_REPO_NAME: str({
-			default: 'ever-gauzy-mcp-server'
+			default: 'gauzy-mcp-server'
 		}),
 		DESKTOP_MCP_SERVER_APP_REPO_OWNER: str({ default: 'ever-co' }),
 		DESKTOP_MCP_SERVER_APP_WELCOME_TITLE: str({ default: '' }),
@@ -437,7 +443,7 @@ export const env: Env = cleanEnv(
 			default: 'Gauzy Agent'
 		}),
 		AGENT_APP_REPO_NAME: str({
-			default: 'ever-gauzy-agent'
+			default: 'gauzy-agent'
 		}),
 		AGENT_APP_REPO_OWNER: str({
 			default: 'ever-co'

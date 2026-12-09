@@ -2,6 +2,7 @@
  * Public API Surface of @gauzy/core
  */
 export { bootstrap, registerPluginConfig } from './lib/bootstrap';
+export { GRAPHQL_MAX_BODY_BYTES_ENV, resolveGraphqlBodyLimit } from './lib/bootstrap/body-parsers';
 export * from './lib/core';
 export {
 	ALLOWED_ARCHIVE_EXTENSIONS,
@@ -35,6 +36,7 @@ export {
 	thumbnailFileName,
 	videoUploadFileFilter,
 	RENDERABLE_KEY_EXTENSIONS,
+	runWithTenantStorageSettings,
 	toSafeStorageExtension
 } from './lib/core/file-storage';
 export type { ReadStorageFileOptions, StorageFileReadFailure, StoredFileContent } from './lib/core/file-storage';
@@ -69,6 +71,9 @@ export {
 	toPositionalStatement
 } from './lib/database/database.helper';
 export type { IPositionalStatement } from './lib/database/database.helper';
+// The learn-more links of the What's New entries seeded for the other Ever products: deployment settings, not code.
+export { WHATS_NEW_LINK_SETTINGS, whatsNewLinkUrl } from './lib/database/whats-new-links';
+export type { WhatsNewLink } from './lib/database/whats-new-links';
 // The probes a migration needs to add a `CHECK` safely: a rule about a populated table is added on its
 // own tick, long after the file that created the table, and every package that adds one needs the same
 // four probes — the table, the columns the rule reads, the constraint's own absence, and the embedded
@@ -83,6 +88,32 @@ export type {
 	ICheckConstraintDefinition,
 	TCheckConstraintOutcome
 } from './lib/database/check-constraint.helper';
+// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects.
+export {
+	addColumnIfMissing,
+	addForeignKeyIfMissing,
+	createIndexIfMissing,
+	dropTableIfExists,
+	hasColumn,
+	hasConstraint,
+	hasIndex,
+	lockMigrations,
+	migrationDialect,
+	MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS,
+	quoteIdentifierFor,
+	sqliteForeignKeys,
+	sqliteTenantOrganizationForeignKeys,
+	tenantOrganizationBaseColumns,
+	tenantOrganizationBaseIndexes,
+	tenantOrganizationForeignKeys,
+	withMysqlNamedLock
+} from './lib/database/migration-helpers';
+export type {
+	MigrationColumnType,
+	MigrationDialect,
+	MigrationForeignKeySpec,
+	MigrationIndexSpec
+} from './lib/database/migration-helpers';
 export * from './lib/event-bus';
 export * from './lib/logger';
 export { EVER_REDIS_CLIENT, RedisModule } from './lib/redis';
@@ -95,12 +126,45 @@ export { PasswordHashModule, PasswordHashService } from './lib/password-hash';
 // platform mechanisms instead of re-implementing them.
 export { ActivityLogService } from './lib/activity-log/activity-log.service';
 export { MentionService } from './lib/mention/mention.service';
+// The in-process facts the real-time channel turns into change hints (`@gauzy/plugin-realtime`).
+export { CreateMentionEvent } from './lib/mention/events';
 // 🛑 `@Global()` means "available everywhere ONCE IMPORTED", not "always present". The API gets
 // both modules through core's own `AppModule`; a host that builds its own module graph —
 // `apps/worker`, which runs the plugin pipelines without core's HTTP `AppModule` — has to import
 // them itself or it fails DI at boot on the first plugin that injects either service.
 export { ActivityLogModule } from './lib/activity-log/activity-log.module';
+// The task change fact (field values before and after) the task automations plugin fires its rules on
+// (`@gauzy/plugin-task-automations`): `@nestjs/cqrs` dispatches on the class, so a plugin handler needs this one.
+export { ActivityLogEvent } from './lib/activity-log/events/activity-log.event';
 export { MentionModule } from './lib/mention/mention.module';
+// The notification facts other packages act on: the Inbox files created notifications as items and mirrors
+// their read state; the real-time channel turns them into addressed hints.
+export {
+	EmployeeCreateNotificationEvent,
+	EmployeeNotificationCreatedEvent,
+	EmployeeNotificationUpdatedEvent
+} from './lib/employee-notification/events';
+export type { IEmployeeNotificationStateChange } from './lib/employee-notification/events';
+// The categories a package sends notices under, declared at its bootstrap.
+export {
+	isPlatformNotificationKind,
+	notificationCategoryFilingOf,
+	registeredNotificationCategories,
+	registerNotificationCategories,
+	withdrawNotificationCategories
+} from './lib/employee-notification/notification-category.registry';
+export type { INotificationCategoryFiling } from './lib/employee-notification/notification-category.registry';
+// How a package sends a notice: it imports `EmployeeNotificationModule` and injects `NotificationDispatcher`. A plugin
+// that sends notices its own way has `NOTIFICATION_DISPATCHER` bound in `apps/api/src/plugin-composition.ts` (a
+// binding in the plugin's own module is not seen by the core) and files in-app entries through
+// `EmployeeNotificationDispatcher`.
+export { EmployeeNotificationModule } from './lib/employee-notification/employee-notification.module';
+export {
+	EmployeeNotificationDispatcher,
+	NOTIFICATION_DISPATCHER,
+	NotificationDispatcher
+} from './lib/employee-notification/notification-dispatcher';
+export { FollowerFanOutService, isNotificationFanOutEnabled } from './lib/entity-subscription/fan-out';
 // Same rationale as `MentionService` above, for the entity-subscription fan-out: the handler is
 // registered by core, but a plugin that wants an author subscribed to the entity they just created
 // (the pattern `CommentService` uses) needs the event CLASS to publish — `@nestjs/cqrs` dispatches
@@ -130,6 +194,12 @@ export { RolePermissionModule, RolePermissionService } from './lib/role-permissi
 // through the module that provides the service and the service itself.
 export { RequestApprovalModule } from './lib/request-approval/request-approval.module';
 export { RequestApprovalService } from './lib/request-approval/request-approval.service';
+// A package that files request approvals of its own type registers what a decision does to its record here.
+export { registerRequestApprovalSettler } from './lib/request-approval/request-approval-settler.registry';
+export type {
+	IRequestApprovalSettlerTransaction,
+	RequestApprovalSettler
+} from './lib/request-approval/request-approval-settler.registry';
 // The finance document is public API for the same reason: a package whose record is billed — an order
 // invoiced, an order quoted — issues the platform's own `invoice` row (and, for a quote, the estimate and the
 // estimate e-mail that rides it) rather than a parallel accounting table, and it can only do that through the
@@ -143,6 +213,15 @@ export { UserModule, UserService } from './lib/user';
 // The command that invites people through the platform's own invite flow (its e-mail, its role rules, its accept
 // path), for a package that invites someone it found elsewhere: the Ever Works integration's "invite to Gauzy".
 export { InviteBulkCreateCommand } from './lib/invite/commands/invite.bulk.create.command';
+// The invitations, read through their own tenant- and organization-scoped service by a package that shows who
+// invited a user: the administration console's sign-in facts of the users page.
+export { InviteModule } from './lib/invite/invite.module';
+export { InviteService } from './lib/invite/invite.service';
+// The commands that create an organization and a team through the platform's own paths (their seeding, their
+// admin memberships), for a package that creates a workspace a person confirmed elsewhere: the Ever ID sign-in
+// plugin's workspace provisioning. `@nestjs/cqrs` dispatches on the constructor, so a copy would reach no handler.
+export { OrganizationCreateCommand } from './lib/organization/commands/organization.create.command';
+export { OrganizationTeamCreateCommand } from './lib/organization-team/commands/organization-team.create.command';
 // The membership check a REST DTO makes through `@IsOrganizationBelongsToUser()`, for a package that resolves the
 // organization from a stored record rather than from the request (an integration ID, for instance).
 export { assertCurrentUserBelongsToOrganization } from './lib/user-organization/assert-organization-membership';
@@ -153,6 +232,29 @@ export {
 	OrganizationContactModule,
 	OrganizationContactService
 } from './lib/organization-contact';
+// The comment-access policy contract, for a package whose records carry comments that must follow the record's own
+// access rules: it declares a provider with `@CommentParentAccessPolicy()` implementing the interface, and the
+// comment API applies it (see `OrganizationContactCommentAccessPolicy`, which governs a contact's notes). The registry
+// is exported for a package that hands comment facts to subscribers (the real-time channel) and must apply the same
+// read rule at delivery.
+export * from './lib/comment/events';
+export {
+	CommentParentAccessPolicy,
+	CommentParentAccessService,
+	isSpellingOfRecordType
+} from './lib/comment/parent-access';
+export type { ICommentParent, ICommentParentAccessPolicy } from './lib/comment/parent-access';
+// The poll host contract, for a package whose records carry polls: it declares a provider with
+// `@PollHostAccessPolicy()` implementing the interface, and injects `CORE_POLLS` (`PollModule` is `@Global()`).
+export { PollModule } from './lib/poll/poll.module';
+export { PollService } from './lib/poll/poll.service';
+export { PollHostAccessPolicy } from './lib/poll/poll-host-access.policy';
+export type { IPollHost, IPollHostAccessPolicy, PollHostAction } from './lib/poll/poll-host-access.policy';
+export { PollEvent } from './lib/poll/poll.event';
+export type { IPollEventPoll, PollEventType } from './lib/poll/poll.event';
+// An organization's custom emoji, for a package whose picker or reactions show them (it imports `ReactionModule`).
+export { ReactionModule } from './lib/reaction/reaction.module';
+export { CustomEmojiService } from './lib/reaction/custom-emoji/custom-emoji.service';
 export {
 	OrganizationProjectCreateCommand,
 	OrganizationProjectModule,
@@ -173,6 +275,8 @@ export {
 	pickAgentProfileInput
 } from './lib/employee-agent-profile';
 export { AutomationTaskSyncCommand, TaskCreateCommand, TaskModule, TaskService, TaskUpdateCommand } from './lib/tasks';
+export { normalizeTaskKey, parseTaskReference, parseTaskReferences, TASK_REFERENCES_MAX } from './lib/tasks/task-reference';
+export { TaskLinkClosedEvent } from './lib/tasks/events/task-link-closed.event';
 
 export { IntegrationModule, IntegrationService } from './lib/integration';
 export {
@@ -206,9 +310,28 @@ export {
 	IntegrationSettingModule,
 	IntegrationSettingService
 } from './lib/integration-setting';
-export type { IIntegrationSyncCompletion } from './lib/integration-tenant';
+export type {
+	IIntegrationSyncCompletion,
+	IntegrationManagers,
+	SyncedFieldConflict,
+	SyncedFieldsMerge,
+	SyncedTaskField,
+	SyncedTaskFieldsInput,
+	SyncedTaskValues
+} from './lib/integration-tenant';
 export {
+	findIntegrationManagers,
+	INTEGRATION_MANAGER_PERMISSIONS,
+	INTEGRATION_MANAGERS_LIMIT,
 	INTEGRATION_TENANT_SYNCED,
+	mergeSyncedFields,
+	parseSyncedValues,
+	sameSyncedValue,
+	SYNCED_TASK_COLUMNS,
+	SYNCED_TASK_FIELDS,
+	syncedValuesOf,
+	taskPatchOf,
+	withoutKeptFields,
 	IntegrationTenantGetCommand,
 	IntegrationTenantModule,
 	IntegrationTenantService,
@@ -239,6 +362,77 @@ export { CommandHandlers } from './lib/time-tracking/timer/commands/handlers';
 export { QueryHandlers } from './lib/time-tracking/timer/queries/handlers';
 export { TimerModule } from './lib/time-tracking/timer/timer.module';
 export { TimerService } from './lib/time-tracking/timer/timer.service';
+// The time-tracking events an outbox consumer subscribes to: the time entry facts, and the timesheet status event.
+export {
+	TIME_LOG_AGGREGATE_TYPE,
+	TIME_LOG_CREATED,
+	TIME_LOG_DELETED,
+	TIME_LOG_STARTED,
+	TIME_LOG_STOPPED,
+	TIME_LOG_UPDATED
+} from './lib/time-tracking/time-log/time-log-facts.service';
+export {
+	TIMESHEET_AGGREGATE_TYPE,
+	TIMESHEET_STATUS_CHANGED,
+	TimesheetStatusTransition
+} from './lib/time-tracking/time-tracking-events';
+// The optional ports a feature binds to refuse a time entry, task or timesheet status write before it is written.
+export * from './lib/time-tracking/time-tracking.ports';
+// The reminders of a timer left running. The worker application fires their schedule, so it imports the schedule's
+// module by name (the API consumes it), behind the switch both processes read.
+export {
+	isTimerRemindersEnabled,
+	TimerReminderMaintenanceModule,
+	TimerReminderModule,
+	TimerReminderScheduleModule,
+	TimerReminderService
+} from './lib/time-tracking/timer-reminder';
+// The reminders of a meeting, on the same terms: the worker application fires their schedule.
+export {
+	isMeetingRemindersEnabled,
+	MeetingReminderMaintenanceModule,
+	MeetingReminderModule,
+	MeetingReminderScheduleModule,
+	MeetingReminderService
+} from './lib/employee-appointment/meeting-notifications';
+// The reminders of a task's due date to its assignees. The worker application fires their schedule, so it imports the
+// schedule's module by name (the API consumes it), behind the switch both processes read.
+export {
+	isTaskDueRemindersEnabled,
+	TaskDueReminderMaintenanceModule,
+	TaskDueReminderModule,
+	TaskDueReminderScheduleModule,
+	TaskDueReminderService
+} from './lib/tasks/due-reminder';
+// How the core reads the switches of its other code paths, for the administration console, which shows each switch
+// read by the same function its code path asks (the reminder and follower switches above are exported already).
+export { isTaskTrashEnabled } from './lib/tasks/task-trash-enabled';
+export { isTaskViewsEnabled } from './lib/tasks/task-views-enabled';
+export { isUserApiTokensEnabled, USER_API_TOKENS_ENV } from './lib/auth/user-api-token/user-api-token.utils';
+export { EMBED_TOKENS_ENV, isEmbedEnabled } from './lib/embed/embed.utils';
+export { resolveApiCallLogEnabled } from './lib/api-call-log/api-call-log.settings';
+// A team's defaults under its members' own notification preferences, which the Inbox delivery reads too.
+export {
+	teamNotificationDefaultsByEmployee,
+	teamNotificationDefaultsOf,
+	withTeamNotificationDefaults
+} from './lib/employee-notification-setting/team-notification-defaults';
+// The payment reminders to the clients of unpaid invoices. The worker application fires their schedule, so it imports
+// the schedule's module by name (the API consumes it).
+export {
+	InvoiceReminderMaintenanceModule,
+	InvoiceReminderModule,
+	InvoiceReminderScheduleModule,
+	InvoiceReminderService
+} from './lib/invoice/invoice-reminder';
+// The invoices of the clients billed on a schedule. The worker application fires the sweep's schedule, so it imports
+// the schedule's module by name (the API consumes it).
+export {
+	InvoiceScheduleMaintenanceModule,
+	InvoiceScheduleRunModule,
+	InvoiceScheduleRunService,
+	InvoiceScheduleScheduleModule
+} from './lib/invoice-schedule';
 
 export * from './lib/database/database.module';
 // Export-archive opt-out for plugin entities holding DERIVED data (extracted text, embeddings,
@@ -328,6 +522,12 @@ export {
  */
 export * from './lib/api';
 /**
+ * The record type registry: the one list of the kinds of record that fields, views, comments and links hang on.
+ * Exported because a plugin registers its own types there (`registerRecordTypes`) and a package that serves tenant
+ * types binds `RECORD_TYPE_SOURCE`.
+ */
+export * from './lib/record-type';
+/**
  * The kernel capabilities every domain builds on: exact money arithmetic, the generic rule engine,
  * the money-adjustment and tax ledgers, document numbering, the retry-safe request store, the
  * transactional outbox, the durable-operation runtime, outbound delivery, and platform search.
@@ -356,7 +556,13 @@ export * from './lib/rule';
 export * from './lib/adjustment';
 export * from './lib/tax-line';
 export * from './lib/sequence';
+export * from './lib/recurrence';
 export * from './lib/search';
+/**
+ * The knowledge-embedding seam lifted from the documents plugin, which still re-exports it from its old paths, so a
+ * second consumer embeds through the same pipeline instead of binding to that plugin.
+ */
+export * from './lib/knowledge-embedding';
 export * from './lib/event-outbox';
 /**
  * The subscription surface a package streams its events through.
@@ -370,6 +576,7 @@ export * from './lib/event-outbox';
  */
 export {
 	currentSubscriberScope,
+	currentSubscriberUserId,
 	declareStreamedEvents,
 	deliverPayloadAsIs,
 	observableToAsyncIterable,
@@ -381,22 +588,51 @@ export { GraphqlSubscriptionModule } from './lib/graphql/subscriptions/graphql-s
 export { GraphqlPubSub } from './lib/graphql/subscriptions/graphql-pubsub.service';
 export {
 	NON_SUBSCRIBABLE_EVENT_NAMES,
-	SubscriptionCatalogue
+	SubscriptionCatalogue,
+	isEventNameShaped,
+	matchesEventSelection
+} from './lib/graphql/subscriptions/subscription-catalogue';
+export type {
+	SubscriptionAudienceCheck,
+	SubscriptionAudienceEvent,
+	SubscriptionAudienceSubscriber
 } from './lib/graphql/subscriptions/subscription-catalogue';
 export { GraphqlSubscriptionConsumer } from './lib/graphql/subscriptions/subscription-consumer';
 export { GraphqlSubscriptionBusBridge } from './lib/graphql/subscriptions/subscription-bus-bridge';
 export type { SubscriptionEnvelope } from './lib/graphql/subscriptions/subscription-hub.service';
 export * from './lib/operation';
+export * from './lib/offline-sync';
 export * from './lib/webhook';
 export * from './lib/job-execution';
 export * from './lib/job-dead-letter';
 export * from './lib/auth/purpose-token';
+// The front ends a link may lead to, for a package that sends a person back to one: the payment plugin's checkout,
+// whose provider returns the client to the invoice's public page.
+export { allowedEmailLinkOrigins, isAllowedEmailLink } from './lib/auth/email-link-origin';
+export {
+	getPlaceholderImageUrl,
+	isDummyImageUrl,
+	replaceDummyImageUrl,
+	withoutDummyImageHost
+} from './lib/placeholder-image/placeholder-image-url';
 // The authentication module and service as DI tokens, for sign-in plugins that hand a verified
 // identity to Gauzy's own e-mail code, register path and social sign-in instead of re-implementing
 // them (the Keycloak and Ever ID sign-in plugins), and the terms acceptance module and service, so a
 // plugin's sign-up requires exactly the documents the register form requires.
 export { AuthModule } from './lib/auth/auth.module';
 export { AuthService } from './lib/auth/auth.service';
+// For a plugin's route that lets a holder keep access once a token is gone (linking a sign-in identity, for one).
+export { assertFirstPartyRequest } from './lib/auth/oauth-app-first-party';
+// The operator's registration switches as the API applies them (APP_USER_REGISTRATION,
+// ALLOW_TENANTS_REGISTRATION, ADMIN_PASSWORD_RESET), for a plugin that creates accounts or tenants of its own:
+// it asks the same policy, so it can never stay open on a server whose operator closed registration.
+export {
+	RegistrationPolicyService,
+	SelfRegistrationGuard,
+	SELF_REGISTRATION_DISABLED_MESSAGE,
+	TENANT_REGISTRATION_DISABLED_MESSAGE,
+	canResetPasswordByEmail
+} from './lib/auth/auth-switches';
 // The per-account login failure counter, for the MCP OAuth server (apps/mcp-auth), which checks Gauzy
 // passwords against the same database and must give a guesser no more attempts than the API's login does.
 export { LoginAttemptModule } from './lib/auth/login-attempt.module';
@@ -408,6 +644,10 @@ export { TermsAcceptanceService } from './lib/terms-acceptance/terms-acceptance.
 // which reads the same counters outside any request (instance-wide, never per tenant).
 export { StatsModule } from './lib/stats/stats.module';
 export { StatsService } from './lib/stats/stats.service';
+// The usage meter behind `USAGE_METER`: plugins inject the token, a process with its own module graph imports
+// the module.
+export { UsageMeterModule } from './lib/stats/usage-meter.module';
+export { UsageMeterService } from './lib/stats/usage-meter.service';
 // The email transport seam (plan 04 §5.5, G-P4-5): a provider plugin (Resend, Postmark, ...) registers a resolver
 // that supplies an API transport per tenant / organization, and the Inbox sends its replies and forwards through
 // `EmailSendService.sendMessage`. With no resolver registered every send takes the SMTP chain as before. Exported at
@@ -420,6 +660,11 @@ export type {
 	IOutboundEmailScope,
 	OutboundEmailAddress
 } from './lib/email-send/email-send.service';
+// The sender of a default template a plugin's feature sends (the order confirmation), and the seeding of that template
+// on an installation set up before it existed, from the plugin's own migration.
+export { EmailService } from './lib/email-send/email.service';
+export type { IOrderConfirmationEmail, IOrderConfirmationEmailLine } from './lib/email-send/email.service';
+export { EmailTemplateUtils } from './lib/email-template/utils';
 export { EmailTransportRegistry, getEmailTransportRegistry } from './lib/email-send/email-transport.registry';
 export type {
 	IEmailTransportRequest,
@@ -427,3 +672,31 @@ export type {
 	IEmailTransportResolver
 } from './lib/email-send/email-transport.registry';
 export { describeEmailSendError, redactEmailAddresses } from './lib/email-send/email-send-error';
+// The automatic retry of failed emails. The worker application fires its schedule, so it imports the schedule's module
+// by name (the API consumes it).
+export {
+	EmailRetryMaintenanceModule,
+	EmailRetryModule,
+	EmailRetryScheduleModule
+} from './lib/email-send/email-retry.module';
+export { EmailRetryInlineModule } from './lib/email-send/email-retry-inline';
+export { EmailRetryService } from './lib/email-send/email-retry.service';
+export type { IEmailRetrySweepReport } from './lib/email-send/email-retry.service';
+export { isEmailRetryEnabled } from './lib/email-send/email-retry.policy';
+// The task templates shared by project templates and by employee onboarding and separation. The module declares no
+// route; the features that own a kind of template expose their own.
+export * from './lib/task-template';
+
+// The shared defence of public forms, for the plugins whose public routes take submissions from visitors who are
+// not signed in (`PUBLIC_FORM_DEFENCE`). Nothing uses it unless a route asks it to.
+export * from './lib/public-form-defence';
+
+// The policy of the public links of shared entities (`SHARED_ENTITY_LINK_POLICY`), bound by the access feature: a
+// hash beside the token of the links created while it is on, and the code check of the links that ask for one.
+// Unbound, links are created and opened as before.
+export { SHARED_ENTITY_LINK_POLICY, SHARED_ENTITY_TOKEN_PREFIX } from './lib/shared-entity/shared-entity.links';
+export type {
+	ISharedEntityLinkPolicy,
+	ISharedEntityLinkScope,
+	ISharedEntityLinkVisit
+} from './lib/shared-entity/shared-entity.links';

@@ -10,12 +10,22 @@ import {
 	HttpCode,
 	Delete,
 	Param,
-	UseInterceptors
+	UseInterceptors,
+	Inject,
+	Optional
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { parseToBoolean } from '@gauzy/utils';
-import { IUserOrganization, IPagination, ID, PermissionsEnum } from '@gauzy/contracts';
+import {
+	IUserOrganization,
+	IPagination,
+	ID,
+	IUser,
+	IUserSignInFactsSource,
+	PermissionsEnum,
+	USER_SIGN_IN_FACTS
+} from '@gauzy/contracts';
 import { CrudController, BaseQueryDTO } from './../core/crud';
 import { UUIDValidationPipe, UseValidationPipe } from './../shared/pipes';
 import { Permissions } from './../shared/decorators';
@@ -27,6 +37,12 @@ import { CreateUserOrganizationDTO, FindMeUserOrganizationDTO, UpdateUserOrganiz
 import { SensitiveRelations } from '../core/decorators/sensitive-relations.decorator';
 import { SensitiveRelationsInterceptor } from '../core/interceptors/sensitive-relations.interceptor';
 import { ORGANIZATION_SENSITIVE_RELATIONS } from '../core/util/organization-sensitive-relations.config';
+import { asksForSignInFacts, attachSignInFacts, withoutSignInFactsFlag } from '../user/user-sign-in-facts';
+
+/** The users the memberships of a page carry, for those read with their `user` relation. */
+function usersOf(memberships: IUserOrganization[]): IUser[] {
+	return memberships.map((membership) => membership?.user).filter((user) => Boolean(user));
+}
 
 @ApiTags('UserOrganization')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
@@ -36,13 +52,17 @@ import { ORGANIZATION_SENSITIVE_RELATIONS } from '../core/util/organization-sens
 export class UserOrganizationController extends CrudController<UserOrganization> {
 	constructor(
 		private readonly userOrganizationService: UserOrganizationService,
-		private readonly commandBus: CommandBus
+		private readonly commandBus: CommandBus,
+		@Optional() @Inject(USER_SIGN_IN_FACTS) private readonly signInFacts?: IUserSignInFactsSource
 	) {
 		super(userOrganizationService);
 	}
 
 	/**
 	 * Find all UserOrganizations.
+	 *
+	 * `includeSignInFacts=true` adds the sign-in facts of each membership's user, for a caller holding
+	 * `ORG_USERS_VIEW`; without it the page is read and answered exactly as before.
 	 *
 	 * @param params - The pagination parameters.
 	 * @param query - Additional query parameters to filter results.
@@ -62,7 +82,16 @@ export class UserOrganizationController extends CrudController<UserOrganization>
 		@Query() params: BaseQueryDTO<UserOrganization>,
 		@Query() query: FindMeUserOrganizationDTO
 	): Promise<IPagination<IUserOrganization>> {
-		return await this.userOrganizationService.findUserOrganizations(params, parseToBoolean(query.includeEmployee));
+		const includeEmployee = parseToBoolean(query.includeEmployee);
+		if (!asksForSignInFacts(query)) {
+			return await this.userOrganizationService.findUserOrganizations(params, includeEmployee);
+		}
+		const page = await this.userOrganizationService.findUserOrganizations(
+			withoutSignInFactsFlag(params),
+			includeEmployee
+		);
+		await attachSignInFacts(usersOf(page.items), this.signInFacts);
+		return page;
 	}
 
 	/**

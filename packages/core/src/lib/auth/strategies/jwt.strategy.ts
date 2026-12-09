@@ -19,10 +19,18 @@ import {
 	readOAuthAppTokenGrant
 } from '../oauth-app-scope';
 import { isAccessTokenPayload, JWT_ALGORITHMS } from '../purpose-token';
+import { embedCredentialIdOf, narrowPermissionsToEmbedToken } from '../../embed/embed-session';
 import { EmployeeService } from '../../employee/employee.service';
 import { RoleAuthorizationService } from '../../role/role-authorization.service';
 import { UserOrganizationService } from '../../user-organization/user-organization.services';
+import { AccessTokenService } from '../../access-token/access-token.service';
+import { IToken, TokenStatus } from '../../token/interfaces';
+import { readSessionClaims } from '../user-session/user-session-claims';
+import { isSignedOutSessionToken } from '../user-session/user-session-revocation';
 import { AuthenticatedUserCache } from './authenticated-user-cache';
+
+/** How often a request records the use of its access token: the session list's last activity is this accurate. */
+export const ACCESS_TOKEN_USE_RESOLUTION_MS = 5 * 60 * 1000;
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
@@ -37,7 +45,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 		private readonly _employeeService: EmployeeService,
 		private readonly _userOrganizationService: UserOrganizationService,
 		private readonly _roleAuthorizationService: RoleAuthorizationService,
-		@Optional() authenticatedUsers?: AuthenticatedUserCache
+		@Optional() authenticatedUsers?: AuthenticatedUserCache,
+		// AuthModule always provides it (it imports AccessTokenModule); without it the signed-out-session check is skipped.
+		@Optional() private readonly _accessTokenService?: AccessTokenService
 	) {
 		super({
 			jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -115,6 +125,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 			return new UnauthorizedException('unauthorized');
 		}
 
+		// A session its user signed out from another session ends at its next request (ever-co/ever-gauzy#11921). Read
+		// on every request, outside the validated-context cache, which two sessions of one user share.
+		if (await this.isSignedOutSession(payload)) {
+			return new UnauthorizedException('unauthorized');
+		}
+
 		// The rest reads the database. A context validated moments ago for the same claims is reused, and
 		// concurrent requests with the same claims share one lookup (JWT_AUTHENTICATED_USER_TTL_MS; 0 judges every
 		// request afresh). Only a context that authenticated is reused: a refusal is never remembered.
@@ -124,9 +140,89 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 		);
 
 		// Applied to this request's own user, after the shared context is resolved: the cache is keyed by the claims
-		// above, which an OAuth-app token and a first-party token of the same user can share, so the context it keeps
-		// is never the narrowed one (each caller gets a copy).
-		return this.applyOAuthAppGrant(outcome, payload);
+		// above, which an OAuth-app or embed token and a first-party token of the same user can share, so the context
+		// it keeps is never the narrowed one (each caller gets a copy).
+		const granted = this.applyOAuthAppGrant(outcome, payload);
+		return this.applyEmbedGrant(granted, payload);
+	}
+
+	/**
+	 * Whether the access token belongs to a session its user signed out. Two indexed reads, made together: the
+	 * sign-out marker of the session the payload names (`token/shared/session-sign-out-marker.ts`), and the token's
+	 * stored record, named by the id it carries (`user-session-revocation.ts`). The marker refuses every token of the
+	 * session, one minted after the sign-out included, whatever its own record says. A token carrying neither claim
+	 * (minted before them) and a token the store does not hold are judged as before. An active token gets its use
+	 * recorded, at most every {@link ACCESS_TOKEN_USE_RESOLUTION_MS}, for the session list's last activity.
+	 *
+	 * @param payload - The verified access-token payload.
+	 * @returns True when the token's session was signed out.
+	 */
+	private async isSignedOutSession(payload: JwtPayload): Promise<boolean> {
+		if (!this._accessTokenService) {
+			return false;
+		}
+
+		const [isMarked, stored] = await Promise.all([this.isMarkedSession(payload), this.storedAccessToken(payload)]);
+		if (isMarked) {
+			return true;
+		}
+		if (!stored) {
+			return false;
+		}
+		if (isSignedOutSessionToken(stored)) {
+			return true;
+		}
+		this.recordUse(stored);
+		return false;
+	}
+
+	/**
+	 * @param payload - The verified access-token payload.
+	 * @returns Whether the session the token names carries a sign-out marker; false for a token naming no session.
+	 */
+	private async isMarkedSession(payload: JwtPayload): Promise<boolean> {
+		const session = readSessionClaims(payload);
+		const userId = payload.id;
+		const namesSession = !!session && typeof userId === 'string' && userId.length > 0;
+		if (!namesSession) {
+			return false;
+		}
+		return this._accessTokenService.isSessionSignedOut(userId, session.sessionId);
+	}
+
+	/**
+	 * @param payload - The verified access-token payload.
+	 * @returns The token's stored record; null for a token without a stored id, or one the store does not hold.
+	 */
+	private async storedAccessToken(payload: JwtPayload): Promise<IToken | null> {
+		const tokenId = payload['tokenId'];
+		const hasTokenId = typeof tokenId === 'string' && tokenId.length > 0;
+		if (!hasTokenId) {
+			return null;
+		}
+		return this._accessTokenService.findById(tokenId);
+	}
+
+	/**
+	 * Records a use of an active token when its last recorded use is older than {@link ACCESS_TOKEN_USE_RESOLUTION_MS}.
+	 * A revoked token (a logged-out one works until it expires) is not listed as a session and is never written: each
+	 * write moves its version, which a session sign-out revising its revocation compares and sets on. Not awaited: the
+	 * request never waits for it, and a failed write only leaves the last activity older.
+	 *
+	 * @param stored - The token's stored record.
+	 */
+	private recordUse(stored: IToken): void {
+		if (stored.status !== TokenStatus.ACTIVE) {
+			return;
+		}
+		const lastUse = new Date(stored.lastUsedAt ?? 0).getTime();
+		const isStale = Date.now() - lastUse >= ACCESS_TOKEN_USE_RESOLUTION_MS;
+		if (!isStale) {
+			return;
+		}
+		this._accessTokenService.touch(stored.id).catch((error) => {
+			this.logger.warn(`Could not record the use of access token ${stored.id}: ${error?.message}`);
+		});
 	}
 
 	/**
@@ -167,6 +263,39 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 		if (this.loggingEnabled) {
 			this.logger.debug(`OAuth-app token of client ${grant.clientId} held to scopes: ${grant.scopes.join(' ')}`);
 		}
+		return outcome;
+	}
+
+	/**
+	 * Holds a request authenticated by an embed token to `EMBED_TOKEN_PERMISSIONS` (`embed/embed-session.ts`), whatever
+	 * its member's role: the permissions pinned onto the user become the role's INTERSECTED with them, and the
+	 * credential is recorded on the user, so the permission guards narrow the permissions a route declares too. A token
+	 * without the embed claims is left exactly as it was.
+	 *
+	 * @param outcome The authenticated user (this request's own copy), or the refusal.
+	 * @param payload The verified access-token payload.
+	 * @returns The same outcome, narrowed for an embed token.
+	 */
+	private applyEmbedGrant(
+		outcome: IAuthenticatedUser | UnauthorizedException,
+		payload: JwtPayload
+	): IAuthenticatedUser | UnauthorizedException {
+		if (!outcome || outcome instanceof UnauthorizedException) {
+			return outcome;
+		}
+
+		const credentialId = embedCredentialIdOf(payload);
+		if (!credentialId) {
+			// Never inherited: a user object handed out again must not keep the credential of an earlier request.
+			if (outcome.embedCredentialId !== undefined) {
+				delete outcome.embedCredentialId;
+			}
+			return outcome;
+		}
+
+		outcome.embedCredentialId = credentialId;
+		// A new array: the role's permission list may be shared with the cached context and the role state cache.
+		outcome.permissions = narrowPermissionsToEmbedToken(outcome.permissions ?? []);
 		return outcome;
 	}
 

@@ -56,6 +56,17 @@ interface IInviteAssociations extends IRelationalUser, IRelationalRole {
 export interface IInvite extends IInviteBase, IInviteAssociations {
 	invitedByUser?: IUser;
 	invitedByUserId?: ID;
+	/**
+	 * The member without an account this invitation hands over: accepting it, with a new or an existing account,
+	 * moves that member's time, timesheets, assignments, teams and rates to the person, and removes the placeholder.
+	 * Null for every other invitation.
+	 */
+	placeholderEmployeeId?: ID | null;
+	/**
+	 * Whether accepting makes the person a manager of the invitation's teams, as making a member a manager of a team
+	 * does. False for every other invitation.
+	 */
+	isTeamManager?: boolean;
 }
 
 export interface IInviteAcceptInput extends IUserRegistrationInput {
@@ -87,6 +98,11 @@ export interface ICreateEmailInvitesInput extends IBasePerTenantAndOrganizationE
 	invitationExpirationPeriod?: number | string;
 	fullName?: string;
 	queryParams?: IInviteQueryParamMap;
+	/**
+	 * Makes the invitees managers of the invitation's teams when they accept. Only a caller who may make managers of
+	 * each of those teams with their members' work asks for it; without it the invitees join as members.
+	 */
+	isTeamManager?: boolean;
 	[x: string]: any;
 }
 

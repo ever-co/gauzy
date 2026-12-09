@@ -9,8 +9,10 @@ import {
 	NbDialogService,
 	NbIconModule,
 	NbInputModule,
+	NbProgressBarModule,
 	NbSelectModule,
-	NbSpinnerModule
+	NbSpinnerModule,
+	NbTooltipModule
 } from '@nebular/theme';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { BehaviorSubject, of } from 'rxjs';
@@ -28,6 +30,7 @@ import {
 	StrategicInitiativesService,
 	ToastrService
 } from '@gauzy/ui-core/core';
+import { GoalProgressComponent } from '../goal-progress/goal-progress.component';
 import { InitiativesComponent } from './initiatives.component';
 import { InitiativeMutationComponent } from './initiative-mutation/initiative-mutation.component';
 import { InitiativeDetailComponent } from './initiative-detail/initiative-detail.component';
@@ -65,7 +68,7 @@ describe('Strategic initiatives pages', () => {
 	};
 	let dialogRef: { close: jest.Mock };
 	let dialogService: { open: jest.Mock };
-	let store: { selectedOrganization$: BehaviorSubject<any>; selectedOrganization: any };
+	let store: { selectedOrganization$: BehaviorSubject<any>; selectedOrganization: any; hasPermission: jest.Mock };
 
 	beforeEach(async () => {
 		initiatives = {
@@ -78,7 +81,11 @@ describe('Strategic initiatives pages', () => {
 		};
 		dialogRef = { close: jest.fn() };
 		dialogService = { open: jest.fn(() => ({ onClose: of(null) })) };
-		store = { selectedOrganization$: new BehaviorSubject(ORGANIZATION), selectedOrganization: ORGANIZATION };
+		store = {
+			selectedOrganization$: new BehaviorSubject(ORGANIZATION),
+			selectedOrganization: ORGANIZATION,
+			hasPermission: jest.fn(() => true)
+		};
 
 		await TestBed.configureTestingModule({
 			declarations: [InitiativesComponent, InitiativeMutationComponent, InitiativeDetailComponent],
@@ -90,8 +97,11 @@ describe('Strategic initiatives pages', () => {
 				NbCardModule,
 				NbIconModule,
 				NbInputModule,
+				NbProgressBarModule,
 				NbSelectModule,
-				NbSpinnerModule
+				NbSpinnerModule,
+				NbTooltipModule,
+				GoalProgressComponent
 			],
 			providers: [
 				{ provide: Store, useValue: store },
@@ -115,7 +125,17 @@ describe('Strategic initiatives pages', () => {
 					useValue: {
 						getAllGoals: jest
 							.fn()
-							.mockResolvedValue({ items: [{ id: 'g-1', name: 'Ship v1', progress: 40 }] })
+							.mockResolvedValue({
+								items: [
+									{
+										id: 'g-1',
+										name: 'Ship v1',
+										progress: 40,
+										organizationStrategicInitiativeId: INITIATIVE.id
+									},
+									{ id: 'g-2', name: 'Unaligned', progress: 100 }
+								]
+							})
 					}
 				},
 				{ provide: ToastrService, useValue: { success: jest.fn() } },
@@ -154,7 +174,26 @@ describe('Strategic initiatives pages', () => {
 		const text: string = fixture.nativeElement.textContent;
 		expect(text).toContain('Let agents ship');
 		expect(text).toContain('Agents');
+		expect(text).toContain('Ada Steward');
+		// The progress of the goals aligned to it only.
+		expect(text).toContain('40%');
+		expect(fixture.componentInstance.goals(INITIATIVE)).toEqual({ count: 1, progress: 40 });
 		expect(fixture.componentInstance.signals(INITIATIVE)).toMatchObject({ confidenceLevel: 'high' });
+	});
+
+	it('tells goals that could not be read from none', async () => {
+		const goalService = TestBed.inject(GoalService) as any;
+		goalService.getAllGoals.mockRejectedValueOnce('down');
+		const fixture = TestBed.createComponent(InitiativesComponent);
+		await settle(fixture);
+
+		expect(fixture.componentInstance.goals(INITIATIVE)).toEqual({ count: null, progress: null });
+		expect(fixture.nativeElement.querySelector('td.col-goals').textContent).toBe('—');
+
+		goalService.getAllGoals.mockResolvedValueOnce({ items: [] });
+		await fixture.componentInstance.load();
+		await settle(fixture);
+		expect(fixture.nativeElement.querySelector('td.col-goals').textContent).toBe('0');
 	});
 
 	it('creates an initiative with its teams and signals', async () => {
@@ -282,6 +321,30 @@ describe('Strategic initiatives pages', () => {
 
 		const [, { context }] = dialogService.open.mock.calls[0];
 		expect(context.organization).toMatchObject({ id: ORGANIZATION.id, tenantId: ORGANIZATION.tenantId });
+	});
+
+	it('deletes the initiative from its detail page once the confirmation answers yes', async () => {
+		dialogService.open.mockReturnValue({ onClose: of('yes') });
+		const fixture = TestBed.createComponent(InitiativeDetailComponent);
+		await settle(fixture);
+
+		await fixture.componentInstance.delete();
+
+		expect(initiatives.delete).toHaveBeenCalledWith(INITIATIVE.id);
+		expect(TestBed.inject(ToastrService).success).toHaveBeenCalledWith('STRATEGIC_INITIATIVES.DELETED', {
+			name: INITIATIVE.title
+		});
+		expect(fixture.componentInstance.deleting).toBe(false);
+	});
+
+	it('deletes nothing when the confirmation is cancelled', async () => {
+		dialogService.open.mockReturnValue({ onClose: of('no') });
+		const fixture = TestBed.createComponent(InitiativeDetailComponent);
+		await settle(fixture);
+
+		await fixture.componentInstance.delete();
+
+		expect(initiatives.delete).not.toHaveBeenCalled();
 	});
 
 	it('reads a malformed signals document as no signals', () => {

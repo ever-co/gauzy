@@ -29,6 +29,7 @@ import {
 	ToastrService
 } from '@gauzy/ui-core/core';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
+import { moduleDurationDaysOf } from './module-duration';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -102,6 +103,38 @@ export class ProjectModuleMutationComponent extends TranslationBaseComponent imp
 		private readonly toastrService: ToastrService
 	) {
 		super(translateService);
+	}
+
+	/** The project last picked in the project selector, to name it in the header. */
+	private pickedProject: IOrganizationProject | null = null;
+
+	/**
+	 * The project the module will be saved under — the one the form holds — named in the dialog's header. Picking
+	 * another project renames it; none named when the form's project is not one the dialog knows the name of.
+	 */
+	get projectName(): string {
+		const projectId = this.form.get('projectId').value;
+		if (!projectId) return '';
+		const known = [this.pickedProject, this.project, this.projectModule?.project];
+		return known.find((project) => project?.id === projectId)?.name || '';
+	}
+
+	/** The project selector's pick, to keep the header on it. */
+	onProjectPicked(project: IOrganizationProject | null): void {
+		this.pickedProject = project?.id ? project : null;
+	}
+
+	/** A status as the menu names it: `in-progress` reads "In Progress". */
+	statusLabelOf(status: string): string {
+		return (status || '').replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+	}
+
+	/**
+	 * How many days the module runs, its first and last days counted; none until both dates are set, or when the end
+	 * comes before the start.
+	 */
+	get durationDays(): number | null {
+		return moduleDurationDaysOf(this.form.get('startDate').value, this.form.get('endDate').value);
 	}
 
 	/**

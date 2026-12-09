@@ -52,6 +52,15 @@ export interface ApiQuerySchema {
 
 	/** Set when the resource cannot be read without a channel scope. */
 	readonly requiresChannelScope?: boolean;
+
+	/**
+	 * The SDL file, from the workspace root, that already declares this resource's filter and sort inputs by hand.
+	 *
+	 * Set for a resource whose GraphQL list was written before its schema: generating `<Resource>Filter` again would
+	 * declare that type twice and stop the schema from composing. The generator emits nothing for such a resource, and
+	 * the contract gate holds the declared inputs to this schema's fields instead.
+	 */
+	readonly graphqlInputsDeclaredIn?: string;
 }
 
 /**

@@ -12,6 +12,7 @@ import { ReportResolver } from './report.resolver';
 import { ReportOrganization } from './report-organization.entity';
 import { CommandHandlers } from './commands/handlers';
 import { ReportOrganizationService } from './report-organization.service';
+import { ReportFeatureFilter } from './report-feature-filter';
 import { TypeOrmReportOrganizationRepository } from './repository/type-orm-report-organization.repository';
 import { MikroOrmReportOrganizationRepository } from './repository/mikro-orm-report-organization.repository';
 import { TypeOrmReportRepository } from './repository/type-orm-report.repository';
@@ -48,6 +49,7 @@ import { MikroOrmReportCategoryRepository } from './repository/mikro-orm-report-
 		ReportService,
 		ReportCategoryService,
 		ReportOrganizationService,
+		ReportFeatureFilter,
 		// The GraphQL view of the same resource: declared here because a resolver can only inject
 		// services its own module can reach, and this module is what reaches them.
 		ReportResolver,

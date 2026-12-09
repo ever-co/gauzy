@@ -1,11 +1,25 @@
 import { JoinColumn, JoinTable, RelationId } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, TransformFnParams } from 'class-transformer';
-import { IsBoolean, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import {
+	IsBoolean,
+	IsEnum,
+	IsIn,
+	IsInt,
+	IsNotEmpty,
+	IsNumber,
+	IsOptional,
+	IsString,
+	IsUUID,
+	Max,
+	Min,
+	ValidateIf
+} from 'class-validator';
 import {
 	DEFAULT_INVITE_EXPIRY_PERIOD,
 	DEFAULT_PROFIT_BASED_BONUS,
-	DEFAULT_STANDARD_WORK_HOURS_PER_DAY
+	DEFAULT_STANDARD_WORK_HOURS_PER_DAY,
+	DURATION_ROUNDING_INTERVALS
 } from '@gauzy/constants';
 import {
 	DefaultValueDateTypeEnum,
@@ -29,7 +43,9 @@ import {
 	IImageAsset,
 	ID,
 	BonusTypeEnum,
-	CurrenciesEnum
+	CurrenciesEnum,
+	DurationRoundingDirectionEnum,
+	IUser
 } from '@gauzy/contracts';
 import {
 	AccountingTemplate,
@@ -47,7 +63,8 @@ import {
 	ReportOrganization,
 	Skill,
 	Tag,
-	TenantBaseEntity
+	TenantBaseEntity,
+	User
 } from '../core/entities/internal';
 import {
 	ColumnIndex,
@@ -57,7 +74,9 @@ import {
 	MultiORMManyToOne,
 	MultiORMOneToMany
 } from './../core/decorators/entity';
+import { BILLING_RATE_MAX, billingRateColumn, toNullableBillingRate } from '../shared/pipes';
 import { MikroOrmOrganizationRepository } from './repository/mikro-orm-organization.repository';
+import { setsDurationRoundingRule } from './duration-rounding-rule';
 
 @MultiORMEntity('organization', { mikroOrmRepository: () => MikroOrmOrganizationRepository })
 export class Organization extends TenantBaseEntity implements IOrganization {
@@ -115,6 +134,26 @@ export class Organization extends TenantBaseEntity implements IOrganization {
 	@ColumnIndex()
 	@MultiORMColumn()
 	currency: string;
+
+	/**
+	 * The hourly rate billed for the time of a member who has no billing rate of their own: the last link of the price
+	 * chain (the member's client rate on the project, the project's client rate, the member's billing rate, then this).
+	 * Validated like a member's billing rate; null (the default) leaves such time without a price, as before.
+	 */
+	@ApiPropertyOptional({ type: () => Number, nullable: true })
+	@IsOptional()
+	@IsNumber()
+	@Max(BILLING_RATE_MAX)
+	@Transform(toNullableBillingRate)
+	@MultiORMColumn(billingRateColumn())
+	defaultBillRateValue?: number | null;
+
+	/** The currency of the default billing rate; null prices it in the organization's currency. */
+	@ApiPropertyOptional({ type: () => String, enum: CurrenciesEnum, nullable: true })
+	@IsOptional()
+	@IsEnum(CurrenciesEnum)
+	@MultiORMColumn({ nullable: true })
+	defaultBillRateCurrency?: CurrenciesEnum | null;
 
 	@MultiORMColumn({ nullable: true })
 	valueDate?: Date;
@@ -363,8 +402,122 @@ export class Organization extends TenantBaseEntity implements IOrganization {
 	@MultiORMColumn({ default: false })
 	requireClient?: boolean;
 
+	/**
+	 * Whether a new time entry must name a team. The server checks timer starts and time recorded by hand, not stops
+	 * or edits of existing logs. It fills the team for an employee in exactly one active team of the organization, and
+	 * otherwise refuses the entry. What the desktop timer and the agent start or upload is never refused.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ default: false })
+	requireTeam?: boolean;
+
+	/**
+	 * Whether only someone of a higher role may turn a person's time tracking on or off: an admin for anyone (another
+	 * admin and themselves included), a manager for the members of their teams, never for themselves or another
+	 * manager. Off by default, as it was before the setting: whoever may edit the employee or the membership may switch it.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ default: false })
+	restrictTrackingSwitchToHigherRoles?: boolean;
+
+	/**
+	 * Whether the API keeps a private project (`public` is false) to its members and managers and to those who hold
+	 * `ACCESS_PRIVATE_PROJECTS`: no project read lists it or answers it to anyone else, and they cannot edit it. A
+	 * project whose `public` is unset counts as public. Off by default, as it was before the setting: every project of
+	 * the organization is listed to whoever may view projects.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ default: false })
+	enforcePrivateProjects?: boolean;
+
+	/**
+	 * Whether the organization's time logs keep the rates they were recorded at. On, a rate change without a day
+	 * prices only the time recorded from then on, and a change with a day re-prices the time from that day. Off (empty)
+	 * by default, as before the setting: a rate change without a day prices all the time already tracked.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ nullable: true })
+	timeLogsKeepTheirRates?: boolean;
+
+	/**
+	 * Whether members are asked to turn on two-factor authentication: a sign-in of a member without it says so
+	 * (`twoFactorSetupRequired`), and the client takes them to the setup. Off by default, so that no member is asked
+	 * for a code an app they use cannot take yet.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ default: false })
+	requireTwoFactor?: boolean;
+
+	/**
+	 * Whether a member may discard their own running timer, which removes the run instead of keeping it. On by
+	 * default, and a null value counts as allowed.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: true })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ nullable: true, default: true })
+	allowDiscardTimer?: boolean;
+
+	/**
+	 * When set, a running timer may be discarded only within this many minutes of its start. No limit by default.
+	 */
+	@ApiPropertyOptional({ type: () => Number, minimum: 1, maximum: 1440 })
+	@IsOptional()
+	@IsInt()
+	@Min(1)
+	@Max(1440)
+	@MultiORMColumn({ nullable: true })
+	discardTimerWithinMinutes?: number;
+
+	/**
+	 * Whether members may record breaks: time logs of type BREAK, taken from the timer or added by hand, which never count
+	 * as worked, billable or invoiced time. Off when unset, as before the setting existed: a break is then refused.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ nullable: true, default: false })
+	allowBreaks?: boolean;
+
 	@MultiORMColumn({ default: 12 })
 	timeFormat?: 12 | 24;
+
+	/**
+	 * The interval, in minutes, a client rounds each duration to in the reports and exports it shows: one of
+	 * `DURATION_ROUNDING_INTERVALS`. The API stores the rule and rounds nothing itself. Null, the default, means no rounding.
+	 */
+	@ApiPropertyOptional({
+		type: () => Number,
+		enum: [...DURATION_ROUNDING_INTERVALS],
+		nullable: true,
+		description:
+			'Minutes a client rounds each duration to in reports and exports, set with a direction; null means no rounding'
+	})
+	@ValidateIf(setsDurationRoundingRule)
+	@IsIn(DURATION_ROUNDING_INTERVALS)
+	@MultiORMColumn({ nullable: true })
+	durationRoundingInterval?: number | null;
+
+	/** Which way a client rounds a duration to that interval: up, down or to the nearest. Null, the default, means none. */
+	@ApiPropertyOptional({
+		enum: DurationRoundingDirectionEnum,
+		nullable: true,
+		description: 'Which way a client rounds a duration to the interval, set with it; null means no rounding'
+	})
+	@ValidateIf(setsDurationRoundingRule)
+	@IsEnum(DurationRoundingDirectionEnum)
+	@MultiORMColumn({ nullable: true })
+	durationRoundingDirection?: DurationRoundingDirectionEnum | null;
 
 	@MultiORMColumn({ nullable: true })
 	separateInvoiceItemTaxAndDiscount?: boolean;
@@ -396,11 +549,44 @@ export class Organization extends TenantBaseEntity implements IOrganization {
 	@MultiORMColumn({ nullable: true })
 	daysUntilDue?: number;
 
+	/**
+	 * Whether the client of an unpaid invoice gets payment reminders by email: three days before the due date, then one,
+	 * seven and fourteen days after it, while the invoice is not fully paid. Off by default: nothing is emailed to a
+	 * client until the organization turns it on.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ default: false })
+	invoiceRemindersEnabled?: boolean;
+
 	@MultiORMColumn({ default: false })
 	isRemoveIdleTime?: boolean;
 
+	/**
+	 * Whether the desktop apps take screenshots for this organization's members.
+	 *
+	 * A new organization starts with it off (issue #9872, see `newOrganizationAllowsScreenshotCapture`), and
+	 * turning it on for an EEA/UK organization takes the admin's acknowledgement. The column default stays
+	 * `true` on purpose: changing it would not change existing rows, and every path that creates an
+	 * organization states the value (the create handler, the client-invite acceptance and the demo seeds).
+	 */
+	@ApiPropertyOptional({ type: () => Boolean })
+	@IsOptional()
+	@IsBoolean()
 	@MultiORMColumn({ default: true })
 	allowScreenshotCapture?: boolean;
+
+	/**
+	 * When screen capture was last turned on with the admin's acknowledgement (issue #9872).
+	 *
+	 * Written by the server in the same write that turns capture on, never from a request body. Kept when
+	 * capture is turned off: it is the record of the last acknowledgement, and turning capture on again asks
+	 * again and overwrites it. The activity log keeps every acknowledgement.
+	 */
+	@ApiPropertyOptional({ type: () => Date, readOnly: true })
+	@MultiORMColumn({ nullable: true })
+	screenshotCaptureAcknowledgedAt?: Date;
 
 	/** Upwork Organization ID */
 	@ApiPropertyOptional({ type: () => String })
@@ -607,6 +793,28 @@ export class Organization extends TenantBaseEntity implements IOrganization {
 	@ColumnIndex()
 	@MultiORMColumn({ nullable: true, relationId: true })
 	imageId?: ID;
+
+	/**
+	 * The user who last turned screen capture on with an acknowledgement (issue #9872).
+	 *
+	 * Releases rather than cascades: the acknowledgement is history, and the organization outlives the
+	 * admin's account (the activity log entry keeps the user's ID).
+	 */
+	@MultiORMManyToOne(() => User, {
+		/** Indicates if the relation column value can be nullable or not. */
+		nullable: true,
+
+		/** Database cascade action on delete. */
+		onDelete: 'SET NULL'
+	})
+	@JoinColumn()
+	screenshotCaptureAcknowledgedByUser?: IUser;
+
+	/** The user `screenshotCaptureAcknowledgedByUser` names. Written by the server only. */
+	@ApiPropertyOptional({ type: () => String, readOnly: true })
+	@RelationId((it: Organization) => it.screenshotCaptureAcknowledgedByUser)
+	@MultiORMColumn({ nullable: true, relationId: true })
+	screenshotCaptureAcknowledgedByUserId?: ID;
 
 	/*
 	|--------------------------------------------------------------------------

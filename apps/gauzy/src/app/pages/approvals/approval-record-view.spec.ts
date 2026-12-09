@@ -2,8 +2,6 @@ import { Injector } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { RequestApprovalStatusTypesEnum } from '@gauzy/contracts';
 import { RequestApprovalService } from '@gauzy/ui-core/core';
-import { GoalSettingsService } from '@gauzy/ui-core/core';
-import { TIME_FRAME_RECORD_VIEW } from '../goal-settings/goal-settings-record-view';
 import { APPROVAL_RECORD_VIEW, buildApprovalViewSections } from './approval-record-view';
 
 const ID = 'aaaaaaaa-1111-4111-8111-111111111111';
@@ -13,9 +11,9 @@ const SCOPE = {
 };
 
 /**
- * Review on #10606: the approval and time-frame pages translated their status badge once, in the loader,
+ * Review on #10606: the approval page translated its status badge once, in the loader,
  * so after a language change the labels switched but the status stayed in the previous language. The
- * loaders now keep the raw status and the badge is built with the sections, which the page rebuilds on
+ * loader now keeps the raw status and the badge is built with the sections, which the page rebuilds on
  * every language change.
  */
 describe('record pages translate their status badge with the sections', () => {
@@ -37,10 +35,6 @@ describe('record pages translate their status badge with the sections', () => {
 						items: [{ id: ID, name: 'Laptop', status: RequestApprovalStatusTypesEnum.APPROVED }]
 					})
 				}
-			],
-			[
-				GoalSettingsService,
-				{ getAllTimeFrames: async () => ({ items: [{ id: ID, name: 'Q4', status: 'Active' }] }) }
 			]
 		]);
 		injector = { get: (token: unknown) => services.get(token) } as Injector;
@@ -57,17 +51,6 @@ describe('record pages translate their status badge with the sections', () => {
 		expect(statusOf(APPROVAL_RECORD_VIEW.sections(record, injector)).value).toEqual(
 			expect.objectContaining({ text: 'fr:APPROVAL_REQUEST_PAGE.APPROVED' })
 		);
-	});
-
-	it('time frame: the loader keeps the raw status, the badge follows the current language', async () => {
-		const record = await TIME_FRAME_RECORD_VIEW.load(ID, injector, SCOPE);
-		expect(record.status).toBe('Active');
-
-		language = 'fr';
-		expect(statusOf(TIME_FRAME_RECORD_VIEW.sections(record, injector)).value).toEqual({
-			text: 'fr:PIPELINES_PAGE.ACTIVE',
-			class: 'success'
-		});
 	});
 
 	it('the drawer, whose rows carry the grid badge already, still reads it from the row', () => {

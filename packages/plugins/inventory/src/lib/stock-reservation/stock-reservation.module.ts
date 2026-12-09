@@ -6,7 +6,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { EventBusModule, RolePermissionModule } from '@gauzy/core';
+import { EventBusModule, FeatureModule, RolePermissionModule } from '@gauzy/core';
 import { StockLevelModule } from './../stock-level/stock-level.module';
 import { StockReservation } from './stock-reservation.entity';
 import { StockReservationController } from './stock-reservation.controller';
@@ -17,7 +17,7 @@ import { StockReservationResolver } from '../graphql/stock-reservation.resolver'
 
 @Module({
 	controllers: [StockReservationController],
-	imports: [TypeOrmModule.forFeature([StockReservation]), MikroOrmModule.forFeature([StockReservation]), RolePermissionModule, StockLevelModule, EventBusModule],
+	imports: [TypeOrmModule.forFeature([StockReservation]), MikroOrmModule.forFeature([StockReservation]), RolePermissionModule, FeatureModule, StockLevelModule, EventBusModule],
 	providers: [StockReservationService, TypeOrmStockReservationRepository, MikroOrmStockReservationRepository, StockReservationResolver],
 	exports: [StockReservationService]
 })

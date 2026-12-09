@@ -1,0 +1,192 @@
+<nb-card class="min-width-60vw template-dialog">
+	<nb-card-header class="header">
+		<div class="title">
+			{{ (goalTemplate ? 'GOALS_PAGE.SETTINGS.EDIT_TEMPLATE' : 'GOALS_PAGE.SETTINGS.ADD_TEMPLATE') | translate }}
+		</div>
+		<button
+			type="button"
+			class="cancel"
+			[disabled]="saving()"
+			[attr.aria-label]="'BUTTONS.CLOSE' | translate"
+			(click)="close()"
+		>
+			<i class="fas fa-times" aria-hidden="true"></i>
+		</button>
+	</nb-card-header>
+	<nb-card-body>
+		<!-- Inert while it is saved: the currency select of a key result takes no disabled state. -->
+		<form [formGroup]="form" [attr.inert]="saving() ? '' : null" (ngSubmit)="save()">
+			<div class="kpi-form">
+				<div class="field span-6">
+					<label for="template-name" class="label">{{ 'FORM.LABELS.NAME' | translate }}</label>
+					<input
+						type="text"
+						id="template-name"
+						nbInput
+						fullWidth
+						formControlName="name"
+						[placeholder]="'GOALS_PAGE.FORM.PLACEHOLDERS.NAME' | translate"
+					/>
+				</div>
+				<div class="field span-3">
+					<label for="template-level" class="label">{{ 'GOALS_PAGE.FORM.LABELS.LEVEL' | translate }}</label>
+					<nb-select id="template-level" fullWidth formControlName="level">
+						@for (level of goalLevelEnum | keyvalue; track level.key) {
+						<nb-option [value]="level.value">{{ 'GOALS_PAGE.LEVELS.' + level.key | translate }}</nb-option>
+						}
+					</nb-select>
+				</div>
+				<div class="field span-3">
+					<label for="template-category" class="label">{{ 'SM_TABLE.CATEGORY' | translate }}</label>
+					<nb-select
+						id="template-category"
+						fullWidth
+						formControlName="category"
+						[placeholder]="'SM_TABLE.CATEGORY' | translate"
+					>
+						@for (category of categoryEnum | keyvalue; track category.key) {
+						<nb-option [value]="category.value">
+							{{ 'GOALS_PAGE.TEMPLATE_CATEGORIES.' + category.key | translate }}
+						</nb-option>
+						}
+					</nb-select>
+				</div>
+			</div>
+
+			<section class="key-results" formArrayName="keyResults">
+				<div class="key-results-header">
+					<span class="key-results-title">{{ 'GOALS_PAGE.KEY_RESULTS' | translate }}</span>
+					<button
+						type="button"
+						class="add-key-result"
+						nbButton
+						ghost
+						status="primary"
+						size="small"
+						[disabled]="saving()"
+						(click)="addKeyResult()"
+					>
+						<nb-icon icon="plus-outline"></nb-icon>
+						{{ 'KEY_RESULT_PAGE.ADD_KEY_RESULT' | translate }}
+					</button>
+				</div>
+
+				@for (row of keyResultRows; track row; let index = $index) {
+				<div class="key-result" [formGroup]="row">
+					<div class="key-result-fields">
+						<div class="field wide">
+							<label [attr.for]="'key-result-name-' + index" class="label">
+								{{ 'FORM.LABELS.NAME' | translate }}
+							</label>
+							<input
+								type="text"
+								[id]="'key-result-name-' + index"
+								nbInput
+								fullWidth
+								formControlName="name"
+								[placeholder]="'KEY_RESULT_PAGE.FORM.PLACEHOLDERS.NAME' | translate"
+							/>
+						</div>
+						<div class="field">
+							<label class="label">{{ 'KEY_RESULT_PAGE.FORM.LABELS.KEY_RESULT_TYPE' | translate }}</label>
+							<nb-select class="key-result-type" fullWidth formControlName="type">
+								@for (type of typesOf(row); track type.key) {
+								<nb-option [value]="type.value">
+									{{ 'KEY_RESULT_PAGE.TYPE.' + type.key | translate }}
+								</nb-option>
+								}
+							</nb-select>
+						</div>
+						@if (hasUnit(row)) {
+						<div class="field">
+							<ga-goal-custom-unit-select
+								[parentFormGroup]="row"
+								[numberUnits]="numberUnits"
+							></ga-goal-custom-unit-select>
+						</div>
+						} @else if (isKpi(row)) {
+						<div class="field">
+							<label class="label">{{ 'GOALS_PAGE.SETTINGS.KPI_TEMPLATE' | translate }}</label>
+							<nb-select
+								class="key-result-kpi"
+								fullWidth
+								formControlName="kpiId"
+								[placeholder]="'GOALS_PAGE.SETTINGS.KPI_TEMPLATE' | translate"
+								(selectedChange)="onKpiSelected(row, $event)"
+							>
+								@for (kpi of kpiTemplates(); track kpi.id) {
+								<nb-option [value]="kpi.id">{{ kpi.name }}</nb-option>
+								}
+							</nb-select>
+							@if (kpiTemplates().length === 0) {
+							<p class="hint">{{ 'GOALS_PAGE.SETTINGS.NO_KPI_TEMPLATE_HINT' | translate }}</p>
+							}
+						</div>
+						}
+						@if (hasValues(row)) {
+						<div class="field">
+							<label [attr.for]="'key-result-initial-' + index" class="label">
+								{{ 'KEY_RESULT_PAGE.FORM.LABELS.INITIAL_VALUE' | translate }}
+							</label>
+							<input
+								type="number"
+								step="1"
+								[id]="'key-result-initial-' + index"
+								nbInput
+								fullWidth
+								formControlName="initialValue"
+							/>
+						</div>
+						<div class="field">
+							<label [attr.for]="'key-result-target-' + index" class="label">
+								{{ 'KEY_RESULT_PAGE.FORM.LABELS.TARGET_VALUE' | translate }}
+							</label>
+							<input
+								type="number"
+								step="1"
+								[id]="'key-result-target-' + index"
+								nbInput
+								fullWidth
+								formControlName="targetValue"
+							/>
+						</div>
+						}
+					</div>
+					<button
+						type="button"
+						class="remove-key-result"
+						nbButton
+						ghost
+						status="basic"
+						size="small"
+						[disabled]="saving()"
+						[attr.aria-label]="'BUTTONS.REMOVE' | translate"
+						[nbTooltip]="'BUTTONS.REMOVE' | translate"
+						(click)="removeKeyResult(index)"
+					>
+						<nb-icon status="danger" icon="trash-2-outline"></nb-icon>
+					</button>
+				</div>
+				} @empty {
+				<p class="hint">{{ 'GOALS_PAGE.MESSAGE.NO_KEY_RESULT' | translate }}</p>
+				}
+			</section>
+		</form>
+	</nb-card-body>
+	<nb-card-footer class="footer">
+		<button type="button" nbButton ghost status="basic" size="small" [disabled]="saving()" (click)="close()">
+			{{ 'BUTTONS.CANCEL' | translate }}
+		</button>
+		<button
+			type="button"
+			class="save"
+			[disabled]="form.invalid || saving()"
+			nbButton
+			status="success"
+			size="small"
+			(click)="save()"
+		>
+			{{ 'BUTTONS.SAVE' | translate }}
+		</button>
+	</nb-card-footer>
+</nb-card>

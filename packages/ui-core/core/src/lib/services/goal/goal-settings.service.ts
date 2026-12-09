@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
+	IBasePerTenantAndOrganizationEntityModel,
+	ID,
 	IGoalTimeFrame,
 	IKPI,
 	ISettingFindInput,
@@ -15,6 +17,7 @@ import { catchError } from 'rxjs/operators';
 import { firstValueFrom } from 'rxjs';
 import { API_PREFIX } from '@gauzy/ui-core/common';
 import { ToastrService } from '../notification';
+import { findArchivedRecords } from './archived-records';
 
 @Injectable({
 	providedIn: 'root'
@@ -74,7 +77,26 @@ export class GoalSettingsService {
 		return firstValueFrom(this._http.put<IKPI>(`${this.KPI_URL}/${id}`, kpiData));
 	}
 
+	/** Archives a KPI: it leaves the lists until {@link restoreKPI} brings it back. */
+	archiveKPI(id: ID): Promise<IKPI> {
+		return firstValueFrom(this._http.delete<IKPI>(`${this.KPI_URL}/${id}/soft`));
+	}
+
+	restoreKPI(id: ID): Promise<IKPI> {
+		return firstValueFrom(this._http.put<IKPI>(`${this.KPI_URL}/${id}/recover`, {}));
+	}
+
+	getArchivedKPIs(scope: IBasePerTenantAndOrganizationEntityModel): Promise<IKPI[]> {
+		return findArchivedRecords<IKPI>(this._http, this.KPI_URL, scope, ['lead']);
+	}
+
 	// General Goal Settings
+	createGeneralSettings(generalSettingData: Partial<IGoalGeneralSetting>): Promise<IGoalGeneralSetting> {
+		return firstValueFrom(
+			this._http.post<IGoalGeneralSetting>(`${this.GENERAL_SETTINGS_URL}`, generalSettingData)
+		);
+	}
+
 	getAllGeneralSettings(findInput?: ISettingFindInput): Promise<IGeneralSettingResponse> {
 		const data = JSON.stringify({ findInput });
 		return firstValueFrom(

@@ -97,7 +97,13 @@ jobs:
 
     strategy:
       matrix:
-        os: [[self-hosted, Windows, X64]]
+        # Our own Windows machines through the ever-co org variable RUNNER_WINDOWS_X64
+        # (JSON label list, today ["self-hosted","Windows","X64"]: the same runners as before).
+        # Forks have no such variable and take the GitHub-hosted image instead of
+        # waiting forever for a runner they cannot reach (owner rule 2026-11-04).
+        # `include`, not a list axis: an axis would split the label array into one job per label.
+        include:
+          - os: ${{ vars.RUNNER_WINDOWS_X64 && fromJSON(vars.RUNNER_WINDOWS_X64) || 'windows-2022' }}
 
     steps:
       # `shell: bash` runs whichever bash.exe the runner SERVICE finds first on its PATH. On EVERDESK3
@@ -234,10 +240,10 @@ jobs:
             console.log(script.desktopTimer(false))
         env:
           GAUZY_RELEASE_TAG: ${{ needs.check-release-tag.outputs.tag }}
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           DESKTOP_TIMER_APP_NAME: 'gauzy-desktop-timer'
           # Demo electron releases go to the same repo
-          DESKTOP_TIMER_APP_REPO_NAME: 'ever-gauzy'
+          DESKTOP_TIMER_APP_REPO_NAME: 'gauzy'
           DESKTOP_TIMER_APP_REPO_OWNER: 'ever-co'
           COMPANY_SITE_LINK: 'https://gauzy.co'
           DESKTOP_TIMER_APP_DESCRIPTION: 'Gauzy Desktop Timer'
@@ -310,10 +316,10 @@ jobs:
           # failures. Matches the e2e workflow's proven setting on the same box.
           NX_ISOLATE_PLUGINS: false
           NX_DAEMON: false
-          PROJECT_REPO: 'https://github.com/ever-co/ever-gauzy.git'
+          PROJECT_REPO: 'https://github.com/ever-co/gauzy.git'
           # Demo electron releases go to the same repo
           DESKTOP_TIMER_APP_REPO_OWNER: 'ever-co'          
-          DESKTOP_TIMER_APP_REPO_NAME: 'ever-gauzy'
+          DESKTOP_TIMER_APP_REPO_NAME: 'gauzy'
           DESKTOP_TIMER_APP_NAME: 'gauzy-desktop-timer'
           DESKTOP_TIMER_APP_DESCRIPTION: 'Gauzy Desktop Timer'
           DESKTOP_TIMER_APP_ID: 'com.ever.gauzydesktoptimer'

@@ -240,8 +240,7 @@ function rootFields(operation: 'Query' | 'Mutation'): string[] {
 /** The arguments one root field declares, in the order a client states them. */
 function fieldArgs(operation: 'Query' | 'Mutation', field: string): string[] {
 	const root = schema.getType(operation) as
-		| { getFields(): Record<string, { args: readonly { name: string }[] }> }
-		| undefined;
+		{ getFields(): Record<string, { args: readonly { name: string }[] }> } | undefined;
 
 	return (root?.getFields()?.[field]?.args ?? []).map((argument) => argument.name);
 }
@@ -279,7 +278,9 @@ function declaredRootFields(operation: 'Query' | 'Mutation'): string[] {
 function ownedRootFields(operation: 'Query' | 'Mutation'): string[] {
 	const declared = new Set(declaredRootFields(operation));
 
-	return rootFields(operation).filter((field) => declared.has(field)).sort();
+	return rootFields(operation)
+		.filter((field) => declared.has(field))
+		.sort();
 }
 
 /** The printed body of one object type, so a member it must not carry can be asserted absent. */
@@ -509,7 +510,7 @@ describe('InvoiceResolver — the SDL declares the capabilities the REST routes 
 			'before',
 			'limit',
 			'offset',
-			'withDeleted',
+			'withDeleted'
 		]);
 		expect(fieldArgs('Query', 'invoices')).not.toContain('relations');
 		// The count route binds its query string to the store's own `where`, which is a shape no schema
@@ -530,11 +531,11 @@ describe('InvoiceResolver — the SDL declares the capabilities the REST routes 
 		const WRITE_ARGS: ReadonlyArray<[string, string[]]> = [
 			['createInvoice', ['input']],
 			['updateInvoice', ['input']],
-			['updateInvoiceEstimate', ['id', 'isAccepted']],
+			['updateInvoiceEstimate', ['id', 'isAccepted', 'expectedUpdatedAt']],
 			['updateInvoiceAction', ['id', 'input']],
 			['sendInvoiceEmail', ['input']],
 			['generateInvoiceLink', ['id']],
-			['deleteInvoice', ['id']],
+			['deleteInvoice', ['id', 'expectedUpdatedAt']],
 			['softDeleteInvoice', ['id']],
 			['recoverInvoice', ['id']]
 		];
@@ -665,7 +666,18 @@ describe('InvoiceResolver — the connection contract', () => {
 		// answered only when the caller asks, and asking has to reach the read. An argument that was
 		// declared in the schema and never forwarded would pass every SDL assertion in this file while
 		// quietly refusing the caller the rows the delivered route hands them.
-		await resolver.invoices(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true);
+		await resolver.invoices(
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			true
+		);
 
 		expect(invoiceService.findAll).toHaveBeenCalledWith({ withDeleted: true });
 	});
@@ -769,6 +781,25 @@ describe('InvoiceResolver — the connection contract', () => {
 
 		expect(isRefusal(error)).toBe(true);
 		expect((error as Error).message).toContain('QUERY_UNKNOWN_FILTER_FIELD');
+	});
+
+	it('refuses a filter on the share token, which reads the invoice without signing in', async () => {
+		const { resolver } = surfaces();
+
+		const direct = await resolver.invoices({ token: { eq: 'a-token' } }).catch((thrown) => thrown);
+		const nested = await resolver.invoices({ or: [{ token: { like: 'a%' } }] }).catch((thrown) => thrown);
+
+		expect(direct).toBeInstanceOf(BadRequestException);
+		expect((direct as Error).message).toContain('QUERY_UNKNOWN_FILTER_FIELD');
+		expect(nested).toBeInstanceOf(BadRequestException);
+		expect((nested as Error).message).toContain('QUERY_UNKNOWN_FILTER_FIELD');
+	});
+
+	it('leaves the share token out of the filter input', () => {
+		const filterInput = printed.slice(printed.indexOf('input InvoiceFilter {'));
+		const filterBody = filterInput.slice(0, filterInput.indexOf('}'));
+
+		expect(filterBody).not.toMatch(/\btoken:/);
 	});
 
 	it('refuses both pagination styles at once rather than silently preferring one', async () => {
@@ -929,6 +960,8 @@ describe('InvoiceResolver — one concept, two protocols, the same operations', 
 		expect(command).toBeInstanceOf(InvoiceUpdateCommand);
 		// The route's body is exactly this one member, added to the identifier the path names.
 		expect(command.input).toEqual({ id: ESTIMATE, isAccepted: true });
+		// A status action, as on the route: it moves the estimate's `updatedAt` (ever-co/ever-teams#5382)
+		expect(command.options).toEqual({ isAction: true });
 	});
 
 	it('moves a document along through the command the action route dispatches', async () => {
@@ -943,6 +976,8 @@ describe('InvoiceResolver — one concept, two protocols, the same operations', 
 
 		const command = commandBus.execute.mock.calls[0][0];
 		expect(command).toBeInstanceOf(InvoiceUpdateCommand);
+		// A status action, as on the route: it moves the invoice's `updatedAt` (ever-co/ever-teams#5382)
+		expect(command.options).toEqual({ isAction: true });
 		// A step writes the members it names and leaves every other column as it is: nothing here fills
 		// in a member the caller did not state.
 		expect(command.input).toEqual({
@@ -1011,6 +1046,8 @@ describe('InvoiceResolver — one concept, two protocols, the same operations', 
 		const command = commandBus.execute.mock.calls[0][0];
 		expect(command).toBeInstanceOf(InvoiceDeleteCommand);
 		expect(command.invoiceId).toBe(INVOICE);
+		// No precondition stated: removed as it always was
+		expect(command.expectedUpdatedAt).toBeNull();
 	});
 
 	it('withdraws and recovers a document through the service methods the inherited routes call', async () => {
@@ -1031,6 +1068,104 @@ describe('InvoiceResolver — one concept, two protocols, the same operations', 
 		invoiceService.softRemove.mockRejectedValueOnce(refusal);
 
 		await expect(resolver.softDeleteInvoice(INVOICE)).rejects.toBe(refusal);
+	});
+});
+
+describe('InvoiceResolver — writes under the updatedAt the caller read (ever-co/ever-teams#5382)', () => {
+	const READ_AT = '2026-11-16T10:20:30.456Z';
+
+	/** The type one argument of one mutation declares, as the schema prints it. */
+	function argumentType(field: string, argument: string): string | undefined {
+		const root = schema.getType('Mutation') as {
+			getFields(): Record<string, { args: readonly { name: string; type: { toString(): string } }[] }>;
+		};
+		const declaredArgs = root.getFields()[field]?.args ?? [];
+		return declaredArgs.find((declared) => declared.name === argument)?.type.toString();
+	}
+
+	/** The type one member of one input declares, as the schema prints it. */
+	function inputMemberType(input: string, member: string): string | undefined {
+		const type = schema.getType(input) as { getFields(): Record<string, { type: { toString(): string } }> };
+		return type.getFields()[member]?.type.toString();
+	}
+
+	it('declares the precondition as an optional instant wherever its route takes one, and nowhere required', () => {
+		expect(inputMemberType('UpdateInvoiceInput', 'expectedUpdatedAt')).toBe('DateTime');
+		expect(inputMemberType('UpdateInvoiceActionInput', 'expectedUpdatedAt')).toBe('DateTime');
+		expect(argumentType('updateInvoiceEstimate', 'expectedUpdatedAt')).toBe('DateTime');
+		expect(argumentType('deleteInvoice', 'expectedUpdatedAt')).toBe('DateTime');
+		expect(argumentType('createInvoiceItemsInBulk', 'expectedUpdatedAt')).toBe('DateTime');
+	});
+
+	it('moves a document along only while it holds the updatedAt read', async () => {
+		const { resolver, commandBus } = surfaces();
+
+		await resolver.updateInvoiceAction(INVOICE, { status: 'VOID', expectedUpdatedAt: READ_AT });
+
+		const command = commandBus.execute.mock.calls[0][0];
+		expect(command).toBeInstanceOf(InvoiceUpdateCommand);
+		expect(command.options).toEqual({ isAction: true });
+		expect(command.input).toEqual({ id: INVOICE, status: 'VOID', expectedUpdatedAt: new Date(READ_AT) });
+	});
+
+	it('records the answer to an estimate only while it holds the updatedAt read', async () => {
+		const { resolver, commandBus } = surfaces();
+
+		await resolver.updateInvoiceEstimate(ESTIMATE, false, READ_AT);
+
+		const command = commandBus.execute.mock.calls[0][0];
+		expect(command.options).toEqual({ isAction: true });
+		expect(command.input).toEqual({ id: ESTIMATE, isAccepted: false, expectedUpdatedAt: new Date(READ_AT) });
+	});
+
+	it('edits a document only while it holds the updatedAt read, and never writes the precondition as a member', async () => {
+		const { resolver, commandBus } = surfaces();
+
+		await resolver.updateInvoice({
+			id: INVOICE,
+			invoiceNumber: '2',
+			invoiceDate: new Date('2026-03-05T00:00:00.000Z'),
+			dueDate: new Date('2026-04-04T00:00:00.000Z'),
+			status: 'DRAFT',
+			currency: 'USD',
+			expectedUpdatedAt: READ_AT
+		});
+
+		const command = commandBus.execute.mock.calls[0][0];
+		expect(command.input.expectedUpdatedAt).toEqual(new Date(READ_AT));
+		expect(command.input).toMatchObject({ id: INVOICE, status: 'DRAFT' });
+	});
+
+	it('removes a document only while it holds the updatedAt read', async () => {
+		const { resolver, commandBus } = surfaces();
+
+		expect(await resolver.deleteInvoice(INVOICE, READ_AT)).toBe(true);
+
+		const command = commandBus.execute.mock.calls[0][0];
+		expect(command).toBeInstanceOf(InvoiceDeleteCommand);
+		expect(command.expectedUpdatedAt).toEqual(new Date(READ_AT));
+	});
+
+	it('reads an instant sent as milliseconds since the epoch, which the DateTime scalar accepts, as that instant', async () => {
+		const { resolver, commandBus } = surfaces();
+
+		await resolver.deleteInvoice(INVOICE, new Date(READ_AT).getTime());
+
+		expect(commandBus.execute.mock.calls[0][0].expectedUpdatedAt).toEqual(new Date(READ_AT));
+	});
+
+	it.each([
+		['removal', (resolver: InvoiceResolver) => resolver.deleteInvoice(INVOICE, 'yesterday')],
+		[
+			'step',
+			(resolver: InvoiceResolver) => resolver.updateInvoiceAction(INVOICE, { expectedUpdatedAt: 'yesterday' })
+		],
+		['answer', (resolver: InvoiceResolver) => resolver.updateInvoiceEstimate(ESTIMATE, true, 'yesterday')]
+	])('refuses a %s whose precondition is no date and time, dispatching nothing', async (_label, write) => {
+		const { resolver, commandBus } = surfaces();
+
+		await expect(write(resolver)).rejects.toBeInstanceOf(BadRequestException);
+		expect(commandBus.execute).not.toHaveBeenCalled();
 	});
 });
 

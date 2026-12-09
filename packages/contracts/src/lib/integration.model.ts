@@ -6,6 +6,8 @@ import {
 } from './base-entity.model';
 import { ITag } from './tag.model';
 import { IIntegrationSetting } from './integration-setting.model';
+import { IIntegrationCapabilities } from './integration-hub.model';
+import { ISyncJobSettings } from './integration-sync.model';
 
 export interface IRelationIntegration {
 	integration?: IIntegration;
@@ -17,8 +19,9 @@ export interface IRelationalIntegrationTenant {
 	integrationId?: ID;
 }
 
+/** A connection's sync setting for one entity, which is also its sync job: the job columns stay empty until set. */
 export interface IIntegrationEntitySetting
-	extends IBasePerTenantAndOrganizationEntityModel, IRelationalIntegrationTenant {
+	extends IBasePerTenantAndOrganizationEntityModel, IRelationalIntegrationTenant, ISyncJobSettings {
 	entity: IntegrationEntity;
 	sync: boolean;
 	tiedEntities?: IIntegrationEntitySettingTied[];
@@ -34,6 +37,10 @@ export interface IIntegrationEntitySettingTied extends IBasePerTenantAndOrganiza
 export interface IIntegrationMap extends IBasePerTenantAndOrganizationEntityModel, IRelationalIntegrationTenant {
 	sourceId: string;
 	gauzyId: ID;
+	/** The values both sides last agreed on, by field: the baseline a two-way sync finds conflicts against. */
+	syncedFields?: Record<string, unknown> | null;
+	/** When they last agreed. */
+	syncedAt?: Date | null;
 }
 
 export interface IIntegrationViewModel {
@@ -81,6 +88,16 @@ export interface IIntegration extends IBaseEntityModel {
 	integrationTypes?: IIntegrationType[];
 	tags?: ITag[];
 	fullImgUrl?: string;
+	/** Whether the platform ships it or a plugin's connector declares it; empty on every existing row. */
+	source?: IntegrationSource | null;
+	/** What it can sync and how it signs in, from its connector's manifest. */
+	capabilities?: IIntegrationCapabilities | null;
+}
+
+/** Who provides an integration of the catalogue. */
+export enum IntegrationSource {
+	BUILT_IN = 'BUILT_IN',
+	PLUGIN = 'PLUGIN'
 }
 
 export interface IIntegrationType extends IBaseEntityModel {
@@ -150,6 +167,9 @@ export enum IntegrationEnum {
 	ACTIVE_PIECES = 'ActivePieces',
 	SIM = 'Sim',
 	PLANE = 'Plane',
+	LINEAR = 'Linear',
+	ASANA = 'Asana',
+	TRELLO = 'Trello',
 	EVER_ASYNC = 'Ever_Async',
 	EVER_CONNECT = 'Ever_Connect',
 	/** Ever Works: two-way sync of tasks, teams, goals, missions, ideas, docs, agents and inbox. */
@@ -182,6 +202,8 @@ export enum IntegrationEntity {
 	ORGANIZATION_TEAM = 'OrganizationTeam',
 	STRATEGIC_INITIATIVE = 'StrategicInitiative',
 	COMMENT = 'Comment',
+	/** A file or link of a task kept as a resource link (Asana, Trello, Linear attachments). */
+	ATTACHMENT = 'Attachment',
 	DOCUMENT = 'Document',
 	INBOX_ITEM = 'InboxItem',
 	AGENT = 'Agent'

@@ -1,4 +1,4 @@
-import { PermissionsEnum } from '@gauzy/contracts';
+import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { PluginPermissionContribution } from '@gauzy/plugin';
 
 /**
@@ -21,7 +21,45 @@ export const TAX_PERMISSION_VALUES = {
 	/** Read tax regimes, their rate membership and their matching criteria. */
 	TAX_REGIMES_VIEW: 'TAX_REGIMES_VIEW',
 	/** Create, update and delete tax regimes, and set which rates belong to each. */
-	TAX_REGIMES_EDIT: 'TAX_REGIMES_EDIT'
+	TAX_REGIMES_EDIT: 'TAX_REGIMES_EDIT',
+	/** Read the organization's tax settings: mode, address basis, rounding, tolerances and checks. */
+	TAX_SETTINGS_VIEW: 'TAX_SETTINGS_VIEW',
+	/** Change the organization's tax settings. */
+	TAX_SETTINGS_EDIT: 'TAX_SETTINGS_EDIT',
+	/** Read the tax overrides of products, variants and product categories. */
+	TAX_ITEM_OVERRIDES_VIEW: 'TAX_ITEM_OVERRIDES_VIEW',
+	/** Create, update and delete item tax overrides and their conditions. */
+	TAX_ITEM_OVERRIDES_EDIT: 'TAX_ITEM_OVERRIDES_EDIT',
+	/** Read which ledger account each kind of tax amount goes to. */
+	TAX_ACCOUNTS_VIEW: 'TAX_ACCOUNTS_VIEW',
+	/** Map ledger accounts and dimensions to tax amounts. */
+	TAX_ACCOUNTS_EDIT: 'TAX_ACCOUNTS_EDIT',
+	/** Override the computed tax of a draft, and re-tax drafts in bulk. */
+	TAX_DOCUMENT_OVERRIDE: 'TAX_DOCUMENT_OVERRIDE',
+	/** Read the tax registrations of the organization and its parties. */
+	TAX_REGISTRATIONS_VIEW: 'TAX_REGISTRATIONS_VIEW',
+	/** Create, update, delete and verify tax registrations. */
+	TAX_REGISTRATIONS_EDIT: 'TAX_REGISTRATIONS_EDIT',
+	/** Read the tax register, the tax reports, the reconciliation and the tax review. */
+	TAX_REPORTS_VIEW: 'TAX_REPORTS_VIEW',
+	/** Create and edit return layouts. */
+	TAX_REPORTS_EDIT: 'TAX_REPORTS_EDIT',
+	/** Read tax calendars and periods with their packs and returns. */
+	TAX_PERIODS_VIEW: 'TAX_PERIODS_VIEW',
+	/** Define tax calendars, and prepare, file and reopen tax periods. */
+	TAX_PERIODS_MANAGE: 'TAX_PERIODS_MANAGE',
+	/** Read withholding categories, their rates and their assignments. */
+	WITHHOLDING_CATEGORIES_VIEW: 'WITHHOLDING_CATEGORIES_VIEW',
+	/** Create, update and delete withholding categories, their rates and their assignments. */
+	WITHHOLDING_CATEGORIES_EDIT: 'WITHHOLDING_CATEGORIES_EDIT',
+	/** Record and update the reduced-rate certificates of parties. */
+	WITHHOLDING_CERTIFICATES_EDIT: 'WITHHOLDING_CERTIFICATES_EDIT',
+	/** Read withholding entries, and preview what a document or payment would withhold. */
+	WITHHOLDING_ENTRIES_VIEW: 'WITHHOLDING_ENTRIES_VIEW',
+	/** Force or waive withholding on a draft, and correct a recorded entry by an adjusting entry. */
+	WITHHOLDING_ENTRIES_ADJUST: 'WITHHOLDING_ENTRIES_ADJUST',
+	/** Build and pay withholding remittances, and issue withholding statements. */
+	WITHHOLDING_REMIT: 'WITHHOLDING_REMIT'
 } as const;
 
 /**
@@ -44,8 +82,21 @@ export function taxPermission(value: string): PermissionsEnum {
 	return value as PermissionsEnum;
 }
 
+const ADMINISTRATORS: string[] = [RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN];
+
+/**
+ * The administrators and the bookkeeping role, which holds the invoice, estimate, payment, expense and income
+ * permissions by default.
+ */
+const ACCOUNTANTS: string[] = [...ADMINISTRATORS, RolesEnum.DATA_ENTRY];
+
 /**
  * The permission catalogue the tax plugin contributes.
+ *
+ * `defaultFor` reaches only a tenant the seed creates: an existing tenant gets these values with the grant step of
+ * the first route that reads them. Overriding a computed tax, filing a period, adjusting a recorded withholding and
+ * remitting are keys of their own, so they can be given to a second person, and they sit with the settings and the
+ * account map under `ADMINISTRATION`.
  */
 export const TAX_PERMISSIONS: PluginPermissionContribution[] = [
 	{
@@ -83,5 +134,141 @@ export const TAX_PERMISSIONS: PluginPermissionContribution[] = [
 		label: 'Edit tax regimes',
 		group: 'ADMINISTRATION',
 		description: 'Create, update and delete tax regimes, and set which rates belong to each.'
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_SETTINGS_VIEW,
+		label: 'Read tax settings',
+		group: 'GENERAL',
+		description: 'Read the tax mode, address basis, rounding, tolerances and checks of the organization.',
+		defaultFor: ACCOUNTANTS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_SETTINGS_EDIT,
+		label: 'Edit tax settings',
+		group: 'ADMINISTRATION',
+		description: 'Change the tax mode, address basis, rounding, tolerances and checks of the organization.',
+		defaultFor: ADMINISTRATORS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_ITEM_OVERRIDES_VIEW,
+		label: 'Read item tax overrides',
+		group: 'GENERAL',
+		description: 'Read the tax overrides of products, variants and product categories.',
+		defaultFor: ACCOUNTANTS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_ITEM_OVERRIDES_EDIT,
+		label: 'Edit item tax overrides',
+		group: 'GENERAL',
+		description: 'Give a product, variant or product category another category, a specific rate or no tax.',
+		defaultFor: ADMINISTRATORS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_ACCOUNTS_VIEW,
+		label: 'Read tax accounts',
+		group: 'GENERAL',
+		description: 'Read which ledger account each kind of tax amount goes to.',
+		defaultFor: ACCOUNTANTS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_ACCOUNTS_EDIT,
+		label: 'Edit tax accounts',
+		group: 'ADMINISTRATION',
+		description:
+			'Map ledger accounts and dimensions to the tax amounts of the organization, categories, rates and parts.',
+		defaultFor: ADMINISTRATORS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_DOCUMENT_OVERRIDE,
+		label: 'Override document tax',
+		group: 'ADMINISTRATION',
+		description:
+			'Choose the regime of a draft, change the tax of its lines with a reason, and re-tax drafts in bulk.',
+		defaultFor: ADMINISTRATORS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_REGISTRATIONS_VIEW,
+		label: 'Read tax registrations',
+		group: 'GENERAL',
+		description: 'Read the tax numbers of the organization, its customers, suppliers and sellers.',
+		defaultFor: ACCOUNTANTS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_REGISTRATIONS_EDIT,
+		label: 'Edit tax registrations',
+		group: 'GENERAL',
+		description: 'Create, update and delete tax registrations, and verify them with an official register.',
+		defaultFor: ADMINISTRATORS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_REPORTS_VIEW,
+		label: 'Read tax reports',
+		group: 'GENERAL',
+		description: 'Read the tax register, the tax reports, the ledger reconciliation and the tax review.',
+		defaultFor: ACCOUNTANTS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_REPORTS_EDIT,
+		label: 'Edit return layouts',
+		group: 'GENERAL',
+		description: 'Create, clone and edit the layouts tax returns are computed with.',
+		defaultFor: ADMINISTRATORS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_PERIODS_VIEW,
+		label: 'Read tax periods',
+		group: 'GENERAL',
+		description: 'Read tax calendars and periods, with their packs and returns.',
+		defaultFor: ACCOUNTANTS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.TAX_PERIODS_MANAGE,
+		label: 'Manage tax periods',
+		group: 'ADMINISTRATION',
+		description: 'Define tax calendars, and prepare, file and reopen tax periods.',
+		defaultFor: ADMINISTRATORS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.WITHHOLDING_CATEGORIES_VIEW,
+		label: 'Read withholding categories',
+		group: 'GENERAL',
+		description: 'Read withholding categories, their rates and the parties and items they are assigned to.',
+		defaultFor: ACCOUNTANTS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.WITHHOLDING_CATEGORIES_EDIT,
+		label: 'Edit withholding categories',
+		group: 'GENERAL',
+		description: 'Create, update and delete withholding categories, their rates and their assignments.',
+		defaultFor: ADMINISTRATORS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.WITHHOLDING_CERTIFICATES_EDIT,
+		label: 'Edit withholding certificates',
+		group: 'GENERAL',
+		description: 'Record and update the reduced-rate certificates of parties.',
+		defaultFor: ADMINISTRATORS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.WITHHOLDING_ENTRIES_VIEW,
+		label: 'Read withholding entries',
+		group: 'GENERAL',
+		description: 'Read withholding entries, and preview what a document or payment would withhold.',
+		defaultFor: ACCOUNTANTS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.WITHHOLDING_ENTRIES_ADJUST,
+		label: 'Adjust withholding',
+		group: 'ADMINISTRATION',
+		description:
+			'Force or waive withholding on a draft with a reason, and correct a recorded entry by an adjusting entry.',
+		defaultFor: ADMINISTRATORS
+	},
+	{
+		value: TAX_PERMISSION_VALUES.WITHHOLDING_REMIT,
+		label: 'Remit withholding',
+		group: 'ADMINISTRATION',
+		description: 'Build and pay withholding remittances to the authorities, and issue withholding statements.',
+		defaultFor: ADMINISTRATORS
 	}
 ];

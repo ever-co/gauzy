@@ -101,6 +101,7 @@ jest.mock('@gauzy/core', () => {
 		RolePermissionModule: class RolePermissionModule {},
 		PermissionGuard: class PermissionGuard {},
 		TenantPermissionGuard: class TenantPermissionGuard {},
+		FeatureFlagGuard: class FeatureFlagGuard {},
 		UUIDValidationPipe: class UUIDValidationPipe {},
 		// The two decorators the controller carries. `Permissions` writes the same metadata the
 		// platform's own decorator writes, so the assertions below read what a guard reads.

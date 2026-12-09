@@ -4,6 +4,10 @@ import {
 	PluginPermissionRegistry,
 	PluginSettingRegistry
 } from './plugin-contribution.registry';
+import { PluginAiRegistry } from './plugin-ai.registry';
+import { PluginDataExchangeRegistry } from './plugin-data-exchange.registry';
+import { PluginIntegrationRegistry } from './plugin-integration.registry';
+import { PluginReportRegistry } from './plugin-report.registry';
 
 /**
  * Exposes the registries of what the loaded plugins contribute.
@@ -15,7 +19,23 @@ import {
  */
 @Global()
 @Module({
-	providers: [PluginPermissionRegistry, PluginFeatureRegistry, PluginSettingRegistry],
-	exports: [PluginPermissionRegistry, PluginFeatureRegistry, PluginSettingRegistry]
+	providers: [
+		PluginPermissionRegistry,
+		PluginFeatureRegistry,
+		PluginSettingRegistry,
+		PluginReportRegistry,
+		PluginAiRegistry,
+		PluginDataExchangeRegistry,
+		PluginIntegrationRegistry
+	],
+	exports: [
+		PluginPermissionRegistry,
+		PluginFeatureRegistry,
+		PluginSettingRegistry,
+		PluginReportRegistry,
+		PluginAiRegistry,
+		PluginDataExchangeRegistry,
+		PluginIntegrationRegistry
+	]
 })
 export class PluginContributionModule {}

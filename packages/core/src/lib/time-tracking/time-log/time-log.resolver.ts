@@ -38,12 +38,7 @@ import { bulkOptionsOf } from '../../api/bulk.decorator';
 import { RequestContext } from '../../core/context';
 import { Idempotent } from '../../idempotency/idempotent.decorator';
 import { OrganizationPolicyTarget, Permissions } from '../../shared/decorators';
-import {
-	FeatureFlagGuard,
-	OrganizationPermissionGuard,
-	PermissionGuard,
-	TenantBaseGuard
-} from '../../shared/guards';
+import { FeatureFlagGuard, OrganizationPermissionGuard, PermissionGuard, TenantBaseGuard } from '../../shared/guards';
 // Imported from its own module rather than through the `shared/guards` barrel, and the difference matters:
 // `@UseGuards(...)` is evaluated when this class is defined, the barrel reaches `core/index.ts`, which reaches
 // `core.module` and every domain module — so in some load orders the guard comes back `undefined` and Nest
@@ -79,9 +74,12 @@ export interface ICreateManualTimeLogInput {
 	projectId?: Id;
 	taskId?: Id;
 	organizationContactId?: Id;
+	organizationTeamId?: Id;
 	description?: string;
 	reason?: string;
 	isBillable?: boolean;
+	/** Billable as the interval's project is set (ever-co/ever-teams#5571); see `IManualTimeInput.billableFromProject`. */
+	billableFromProject?: boolean;
 }
 
 /**
@@ -89,9 +87,11 @@ export interface ICreateManualTimeLogInput {
  *
  * The same body as the create, with the row's own identifier beside it and without the two members
  * the create's body stamps for itself — the delivered update carries neither a log type nor a source,
- * so a caller cannot restate them here either.
+ * so a caller cannot restate them here either. An edit is not billed from its project either: the update
+ * route does not read `billableFromProject`.
  */
-export interface IUpdateManualTimeLogInput extends ICreateManualTimeLogInput {
+export interface IUpdateManualTimeLogInput
+	extends Omit<ICreateManualTimeLogInput, 'organizationTeamId' | 'billableFromProject'> {
 	id: Id;
 }
 
@@ -151,6 +151,7 @@ export interface ITimeLogOwedAmountReportEmployee {
 	employeeId?: Id;
 	duration: number;
 	amount: number;
+	currency?: string | null;
 }
 
 /** One day of the owed-amount report, as `TimeLogOwedAmountReportEntry` declares it. */
@@ -159,10 +160,17 @@ export interface ITimeLogOwedAmountReportEntry {
 	employees: ITimeLogOwedAmountReportEmployee[];
 }
 
+/** An amount in one currency, as `TimeLogCurrencyAmount` declares it. */
+export interface ITimeLogCurrencyAmount {
+	currency: string | null;
+	amount: number;
+}
+
 /** One day of the owed-amount chart, as `TimeLogOwedAmountReportChartPoint` declares it. */
 export interface ITimeLogOwedAmountReportChartPoint {
 	date: string;
 	value: number;
+	valueByCurrency?: ITimeLogCurrencyAmount[];
 }
 
 /**
@@ -191,6 +199,9 @@ export interface ITimeLogWeeklyReport {
 	dates: ITimeLogWeeklyReportDay[];
 	sum?: number;
 	activity?: number;
+	spent?: number | null;
+	currency?: string | null;
+	spentByCurrency?: ITimeLogCurrencyAmount[];
 }
 
 /**
@@ -406,7 +417,8 @@ export class TimeLogResolver {
 		@Args('last', { type: () => Int, nullable: true }) last?: number,
 		@Args('before', { type: () => String, nullable: true }) before?: string,
 		@Args('limit', { type: () => Int, nullable: true }) limit?: number,
-		@Args('offset', { type: () => Int, nullable: true }) offset?: number
+		@Args('offset', { type: () => Int, nullable: true }) offset?: number,
+		@Args('includeBreaks', { type: () => Boolean, nullable: true }) includeBreaks?: boolean
 	): Promise<GraphqlConnection<TimeLog>> {
 		// The delivered list read answers the rows themselves rather than a page envelope, on both
 		// stores, which is why there is no `items` to unwrap here.
@@ -416,7 +428,8 @@ export class TimeLogResolver {
 			endDate,
 			employeeIds,
 			teamIds,
-			activityLevel
+			activityLevel,
+			includeBreaks
 		} as IGetTimeLogReportInput);
 
 		return buildConnection<TimeLog>({
@@ -653,7 +666,8 @@ export class TimeLogResolver {
 			employees: (day.employees ?? []).map((line) => ({
 				employeeId: line.employee?.id,
 				duration: line.duration,
-				amount: line.amount
+				amount: line.amount,
+				currency: line.currency
 			}))
 		}));
 	}
@@ -703,7 +717,11 @@ export class TimeLogResolver {
 			})
 		);
 
-		return (answer ?? []).map((day: Record<string, any>) => ({ date: day.date, value: day.value }));
+		return (answer ?? []).map((day: Record<string, any>) => ({
+			date: day.date,
+			value: day.value,
+			valueByCurrency: day.valueByCurrency
+		}));
 	}
 
 	/**
@@ -757,7 +775,10 @@ export class TimeLogResolver {
 			employeeId: week.employee?.id,
 			dates: this.weekOf(week.dates),
 			sum: week.sum,
-			activity: week.activity
+			activity: week.activity,
+			spent: week.spent ?? null,
+			currency: week.currency ?? null,
+			spentByCurrency: week.spentByCurrency
 		}));
 	}
 
@@ -840,14 +861,17 @@ export class TimeLogResolver {
 		@Args('endDate', { type: () => Date, nullable: true }) endDate?: Date,
 		@Args('employeeIds', { type: () => [ID], nullable: true }) employeeIds?: Id[],
 		@Args('projectIds', { type: () => [ID], nullable: true }) projectIds?: Id[]
-	): Promise<IProjectBudgetLimitReport[]> {
-		return await this.timeLogService.getProjectBudgetLimit({
+	): Promise<Array<IProjectBudgetLimitReport & { projectId: Id }>> {
+		const budgets: IProjectBudgetLimitReport[] = await this.timeLogService.getProjectBudgetLimit({
 			organizationId,
 			startDate,
 			endDate,
 			employeeIds,
 			projectIds
 		} as IGetTimeLogReportInput);
+
+		// The service answers the route's shape, the project row itself; the type carries its identifier.
+		return budgets.map((budget) => ({ ...budget, projectId: budget.project?.id }));
 	}
 
 	/**
@@ -867,14 +891,17 @@ export class TimeLogResolver {
 		@Args('endDate', { type: () => Date, nullable: true }) endDate?: Date,
 		@Args('employeeIds', { type: () => [ID], nullable: true }) employeeIds?: Id[],
 		@Args('projectIds', { type: () => [ID], nullable: true }) projectIds?: Id[]
-	): Promise<IClientBudgetLimitReport[]> {
-		return await this.timeLogService.getClientBudgetLimit({
+	): Promise<Array<IClientBudgetLimitReport & { organizationContactId: Id }>> {
+		const budgets: IClientBudgetLimitReport[] = await this.timeLogService.getClientBudgetLimit({
 			organizationId,
 			startDate,
 			endDate,
 			employeeIds,
 			projectIds
 		} as IGetTimeLogReportInput);
+
+		// The service answers the route's shape, the client row itself; the type carries its identifier.
+		return budgets.map((budget) => ({ ...budget, organizationContactId: budget.organizationContact?.id }));
 	}
 
 	/**

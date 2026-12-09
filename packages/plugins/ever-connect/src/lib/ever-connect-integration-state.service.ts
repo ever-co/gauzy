@@ -10,14 +10,16 @@ import {
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { EverInstanceService } from '@gauzy/plugin-ever-instance';
-import { EverConnectAuditService } from './ever-connect-audit.service';
+import { ActorLabel, EverConnectAuditService } from './ever-connect-audit.service';
 import { deniedByEnv } from './ever-connect-config';
+import { EverConnectEntitlementService } from './ever-connect-entitlement.service';
 import type { EverConnectConfig } from './ever-connect-config';
 import {
 	EVER_CONNECT_CLOCK,
 	EVER_CONNECT_SETTINGS,
 	IntegrationLocalState,
-	RevokeSource
+	RevokeSource,
+	URL_CHECK_MAX_S
 } from './ever-connect.constants';
 import {
 	EverConnectPlatformService,
@@ -27,13 +29,18 @@ import {
 } from './ever-connect-platform.service';
 import { EverConnectSignals } from './ever-connect-signals';
 import { EverConnectStore, IntegrationRecord, LinkRecord } from './ever-connect.store';
+import { EVER_ID_LOGIN, EverIdLoginHandler, SignInClientStatus } from './handlers/ever-id-login.handler';
 import {
 	GAUZY_INTEGRATIONS,
 	gauzyIntegration,
 	GauzyIntegrationDefinition,
 	offeredOn,
+	requiredFeature,
 	sharedDefinition
 } from './integrations/integration-definitions';
+import { IntegrationHandlerRegistry } from './integrations/integration-handler.registry';
+import { MAX_PUBLIC_URL } from './public-address';
+import { PersonLinkReporter } from './reporters/person-link.reporter';
 import { CONSTANTS, IntegrationKey, ProblemError, signCompactJws } from './sdk';
 
 /** The platform's brief state of one integration. */
@@ -77,9 +84,35 @@ export interface IntegrationView {
 	revoked_at: string | null;
 	consent: { id: string; at: string | null; source: string | null } | null;
 	policy: 'allowed' | 'denied_by_env' | 'denied_by_policy';
+	/** The entitlement feature it needs (`features.<name>`), or `null`. */
+	requires_feature: string | null;
+	/**
+	 * Whether this organization's entitlement document grants that feature now (no request is made);
+	 * `null` for an integration that needs none, or one of the whole installation.
+	 */
+	feature_on: boolean | null;
+	/** The integration's own settings for this organization (the counterparty check: `auto_check`). */
+	options?: Record<string, unknown>;
+	/**
+	 * Sign in with Ever ID only: how far this installation's sign-in client got (`pending`, `ready`,
+	 * `failed`; `lost` or `unreadable`: enable it again in app.ever.co). Never the client itself.
+	 */
+	sign_in_client?: SignInClientStatus;
 }
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+/** The installation-wide integration that moves the installation's public address. */
+export const INSTANCE_URL = 'instance_url';
+
+/** The installation's address as the operator's Connection tab shows it. */
+export interface PublicUrlView {
+	/** `instance_url` is enabled: consented in app.ever.co and accepted here. */
+	enabled: boolean;
+	/** The address reported to Ever Platform (as it normalised it), or `null`. */
+	url: string | null;
+}
+
 const isoMs = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 
 /** A page asking to re-read the states reads them at most once in this time (per process). */
@@ -136,8 +169,10 @@ export function consentLinkAllowed(link: string, apiUrl: string | null): boolean
  * - The operator's policy (and `EVER_CONNECT_INTEGRATIONS_DENY`, which wins) denies an integration
  *   for every organization.
  *
- * In this release only `instance_url` and `stats_link` can be enabled; every other integration reads
- * "coming soon" whatever Ever Platform says, and nothing of it moves.
+ * In this release `instance_url`, `stats_link` and `ever_id_login` (Sign in with Ever ID, while Ever
+ * Platform offers it) can be enabled, and so can every integration a handler is registered for
+ * (`IntegrationHandlerRegistry`: the counterparty check and discoverability); every other
+ * integration reads "coming soon" whatever Ever Platform says, and nothing of it moves.
  */
 @Injectable()
 export class EverConnectIntegrationStateService {
@@ -149,6 +184,8 @@ export class EverConnectIntegrationStateService {
 	private syncing: Promise<void> | null = null;
 	/** When the states were last read (for coalescing reads from page views). */
 	private lastSyncAt: number | null = null;
+	/** The report or withdrawal of the address in progress in this process (see `oneAddressChangeAtATime`). */
+	private addressChanges: Promise<unknown> = Promise.resolve();
 
 	constructor(
 		private readonly platform: EverConnectPlatformService,
@@ -157,9 +194,21 @@ export class EverConnectIntegrationStateService {
 		private readonly signals: EverConnectSignals,
 		private readonly instance: EverInstanceService,
 		@Inject(EVER_CONNECT_SETTINGS) private readonly config: EverConnectConfig,
-		@Optional() @Inject(EVER_CONNECT_CLOCK) clock?: { now: () => number }
+		@Optional() @Inject(EVER_CONNECT_CLOCK) clock?: { now: () => number },
+		@Optional() private readonly everIdLogin?: EverIdLoginHandler,
+		@Optional() private readonly linkReporter?: PersonLinkReporter,
+		@Optional() private readonly handlers?: IntegrationHandlerRegistry,
+		@Optional() private readonly entitlements?: EverConnectEntitlementService
 	) {
 		this.now = clock?.now ?? (() => Date.now());
+	}
+
+	/**
+	 * Whether this installation can run `definition`: one of the integrations the connection itself
+	 * runs, or one a handler is registered for. Any other reads "coming soon".
+	 */
+	isAvailable(definition: GauzyIntegrationDefinition): boolean {
+		return definition.available || (this.handlers?.has(definition.key) ?? false);
 	}
 
 	/** The integrations Gauzy offers on this installation (never `stats_link` on Ever Cloud). */
@@ -239,7 +288,7 @@ export class EverConnectIntegrationStateService {
 		let state: IntegrationLocalState = 'available';
 		let revokeSource: RevokeSource | null = before?.revokeSource as RevokeSource | null;
 		let operatorAccept: string | null = before?.operatorAccept ?? null;
-		if (!definition.available) {
+		if (!this.isAvailable(definition)) {
 			state = 'coming_soon';
 		} else if (denied) {
 			state = 'denied_by_policy';
@@ -368,11 +417,18 @@ export class EverConnectIntegrationStateService {
 	/** Every integration offered, with this organization's state (installation-wide ones too). */
 	async list(context: IntegrationContext): Promise<IntegrationView[]> {
 		const link = await this.store.linkOf(context.tenantId, context.organizationId);
+		// The organization's features, from its stored document (no request is made).
+		const features =
+			link && this.entitlements
+				? (await this.entitlements.features(context.tenantId, context.organizationId)).features
+				: {};
 		const views: IntegrationView[] = [];
 		for (const definition of this.offered()) {
 			const scope = definition.instanceWide ? 'instance' : link?.linkId;
 			const row = scope ? await this.store.integration(scope, definition.key) : null;
-			views.push(await this.view(definition, row, Boolean(scope)));
+			views.push(
+				await this.view(definition, row, Boolean(scope), definition.instanceWide ? null : features, link)
+			);
 		}
 		return views;
 	}
@@ -380,12 +436,17 @@ export class EverConnectIntegrationStateService {
 	private async view(
 		definition: GauzyIntegrationDefinition,
 		row: IntegrationRecord | null,
-		scoped: boolean
+		scoped: boolean,
+		features: Record<string, boolean> | null = null,
+		link: LinkRecord | null = null
 	): Promise<IntegrationView> {
 		const shared = sharedDefinition(definition.key);
 		const denied = await this.deniedBy(definition.key);
+		const feature = requiredFeature(definition.key);
+		const handler = this.handlers?.get(definition.key) ?? null;
+		const options = handler?.options && link && this.isAvailable(definition) ? await handler.options(link) : null;
 		let state: IntegrationView['state'] = row?.state as IntegrationLocalState;
-		if (!definition.available) state = 'coming_soon';
+		if (!this.isAvailable(definition)) state = 'coming_soon';
 		else if (denied) state = 'denied_by_policy';
 		else if (!scoped) state = 'not_linked';
 		else if (!row) state = 'available';
@@ -414,7 +475,13 @@ export class EverConnectIntegrationStateService {
 			consent: row?.consentId
 				? { id: row.consentId, at: isoMs(row.consentedAt), source: row.consentSource }
 				: null,
-			policy: denied === 'env' ? 'denied_by_env' : denied === 'policy' ? 'denied_by_policy' : 'allowed'
+			policy: denied === 'env' ? 'denied_by_env' : denied === 'policy' ? 'denied_by_policy' : 'allowed',
+			requires_feature: feature,
+			feature_on: feature && features ? features[feature] === true : null,
+			...(options ? { options } : {}),
+			...(definition.key === EVER_ID_LOGIN && this.everIdLogin
+				? { sign_in_client: await this.everIdLogin.status() }
+				: {})
 		};
 	}
 
@@ -480,7 +547,7 @@ export class EverConnectIntegrationStateService {
 				message: 'The operator of this installation does not allow this integration.'
 			});
 		}
-		if (!definition.available) {
+		if (!this.isAvailable(definition)) {
 			throw new ConflictException({
 				statusCode: 409,
 				code: 'not_available',
@@ -812,6 +879,8 @@ export class EverConnectIntegrationStateService {
 				await this.onDisable(after);
 			}
 		}
+		// Sign in with Ever ID's client is forgotten whatever state its row was in.
+		await this.forgetSignInClient();
 	}
 
 	/** The integrations of one link off, here only (the link was removed). */
@@ -836,6 +905,19 @@ export class EverConnectIntegrationStateService {
 	 * rest of the heartbeat.
 	 */
 	async retryPending(): Promise<void> {
+		// What a handler could not finish (an identifier upload or its removal) goes first: Ever
+		// Platform takes it while the integration is still on there.
+		for (const handler of this.handlers?.all() ?? []) {
+			try {
+				await handler.retry?.();
+			} catch (error) {
+				if (isCredentialRevoked(error)) {
+					this.signals.revoked$.next();
+					return;
+				}
+				this.logger.warn(`The ${handler.key} integration could not finish its work (${errorCode(error)}).`);
+			}
+		}
 		for (const row of await this.store.integrations()) {
 			if (!row.pendingRemoteRevoke) continue;
 			await this.tellOff(row);
@@ -856,6 +938,11 @@ export class EverConnectIntegrationStateService {
 			if (row.name === 'stats_link' && !this.config.cloud) {
 				await this.linkStatistics();
 			}
+			if (row.name === EVER_ID_LOGIN) {
+				// This installation's sign-in client: asked for now, read until it is ready.
+				await this.everIdLogin?.enabled();
+			}
+			await this.handlers?.get(row.name)?.onEnable?.(row);
 		} catch (error) {
 			if (isCredentialRevoked(error)) {
 				this.signals.revoked$.next();
@@ -872,7 +959,29 @@ export class EverConnectIntegrationStateService {
 	private async onDisable(row: IntegrationRecord): Promise<void> {
 		this.retry.delete(`${row.scope}|${row.name}`);
 		if (row.name === 'instance_url') {
-			await this.store.updateConnection({ publicUrl: null });
+			await this.store.updateConnection({ publicUrl: null, publicUrlCheckUntil: null });
+		}
+		if (row.name === EVER_ID_LOGIN) {
+			await this.forgetSignInClient();
+		}
+		const handler = this.handlers?.get(row.name);
+		if (handler?.onDisable) {
+			try {
+				await handler.onDisable(row);
+			} catch (error) {
+				// Off it is, whatever the handler did.
+				this.logger.warn(`The ${row.name} integration could not be cleared here (${errorCode(error)}).`);
+			}
+		}
+	}
+
+	/** Sign in with Ever ID ended: its client is forgotten and no link report is sent any more. */
+	private async forgetSignInClient(): Promise<void> {
+		try {
+			await this.everIdLogin?.disabled();
+			await this.linkReporter?.stop();
+		} catch (error) {
+			this.logger.warn(`Sign in with Ever ID could not be cleared here (${errorCode(error)}).`);
 		}
 	}
 
@@ -915,29 +1024,147 @@ export class EverConnectIntegrationStateService {
 
 	// ── The installation's public address ─────────────────────────────────────
 
+	/** What the operator's Connection tab shows of the installation's address. */
+	async publicUrlView(): Promise<PublicUrlView> {
+		const [row, connection] = await Promise.all([
+			this.store.integration('instance', INSTANCE_URL),
+			this.store.connection()
+		]);
+		return { enabled: !!row?.enabled, url: row?.enabled ? connection.publicUrl : null };
+	}
+
 	/**
-	 * `PUT /ever-connect/public-url`: only once `instance_url` is enabled (consented in app.ever.co and
-	 * accepted by the operator); 409 before. Ever Platform does not take the address from an
-	 * installation yet, so nothing is sent: 503 until it does.
+	 * `PUT /ever-connect/public-url`: reports the public https address the operator typed
+	 * (`PUT /v1/instances/me/public-url`, row 18), never one read from this server's own host or
+	 * settings. Only once `instance_url` is enabled: consented in app.ever.co and accepted by the
+	 * operator here (409 `consent_required`), on a connected installation (409 `not_connected`). Ever
+	 * Platform answers the address normalised; that is what is kept, and `/.well-known/ever-connect`
+	 * then answers its signed statement for 10 minutes, for Ever Platform to check it. The audit
+	 * records that an address was reported, never the address.
 	 */
-	async setPublicUrl(url: string): Promise<never> {
-		const row = await this.store.integration('instance', 'instance_url');
+	async setPublicUrl(url: string, actor: { actorLabel: ActorLabel; userId: string | null }): Promise<PublicUrlView> {
+		return this.oneAddressChangeAtATime(() => this.reportPublicUrl(url, actor));
+	}
+
+	private async reportPublicUrl(
+		url: string,
+		actor: { actorLabel: ActorLabel; userId: string | null }
+	): Promise<PublicUrlView> {
+		const consent = await this.requireInstanceUrl();
+		const connection = await this.requireConnected();
+		let answer: { base_url?: unknown };
+		try {
+			answer = (await this.guard(async () =>
+				(await this.platform.getClient()).call('instancePutPublicUrl', {
+					body: { base_url: url },
+					idempotencyKey: sha256(`public-url|${connection.platformInstanceId}|${url}`)
+				})
+			)) as { base_url?: unknown };
+		} catch (error) {
+			throw this.publicUrlProblem(error);
+		}
+		// The contract answers the address as Ever Platform keeps it. Without a usable one, the address sent is
+		// kept: it was normalised the same way before it was sent (lower-case host, no default port).
+		const normalised = typeof answer?.base_url === 'string' ? answer.base_url : null;
+		const stored = normalised && normalised.length <= MAX_PUBLIC_URL ? normalised : url;
+		// Kept, in one statement, only for the connection it was sent for and only while the consent it was
+		// sent under still holds: a switch-off, a new consent or a disconnect while Ever Platform answered
+		// wins, and then nothing is written (so no address of another report is replaced or cleared).
+		const kept = await this.store.setPublicUrlIfConsented({
+			publicUrl: stored,
+			publicUrlCheckUntil: this.now() + URL_CHECK_MAX_S * 1000,
+			platformInstanceId: String(connection.platformInstanceId),
+			consentId: consent.consentId
+		});
+		if (!kept) {
+			throw new ConflictException({
+				statusCode: 409,
+				code: 'consent_changed',
+				message: '"Installation address" or the connection changed meanwhile; nothing is kept here.'
+			});
+		}
+		await this.audit.record({
+			action: 'integration.configure',
+			actorLabel: actor.actorLabel,
+			actorUserId: actor.userId,
+			integration: INSTANCE_URL,
+			details: { platform_instance_id: connection.platformInstanceId, status: 'reported' }
+		});
+		return { enabled: true, url: stored };
+	}
+
+	/**
+	 * `DELETE /ever-connect/public-url`: withdraws the reported address (`DELETE
+	 * /v1/instances/me/public-url`, row 18) while `instance_url` is enabled; when it is not, Ever
+	 * Platform already removed it and only the copy kept here is cleared. Audited without the address.
+	 */
+	async clearPublicUrl(actor: { actorLabel: ActorLabel; userId: string | null }): Promise<PublicUrlView> {
+		return this.oneAddressChangeAtATime(() => this.withdrawPublicUrl(actor));
+	}
+
+	private async withdrawPublicUrl(actor: { actorLabel: ActorLabel; userId: string | null }): Promise<PublicUrlView> {
+		const connection = await this.requireConnected();
+		const row = await this.store.integration('instance', INSTANCE_URL);
+		// The report this withdrawal is about (address and deadline): a newer one made meanwhile (another API
+		// process), even of the same address, is kept.
+		const withdrawn = { publicUrl: connection.publicUrl, publicUrlCheckUntil: connection.publicUrlCheckUntil };
+		let remote = false;
+		if (row?.enabled) {
+			try {
+				await this.guard(async () => (await this.platform.getClient()).call('instanceDeletePublicUrl'));
+				remote = true;
+			} catch (error) {
+				throw this.publicUrlProblem(error);
+			}
+		}
+		await this.store.updateConnection({ publicUrl: null, publicUrlCheckUntil: null }, withdrawn);
+		await this.audit.record({
+			action: 'integration.configure',
+			actorLabel: actor.actorLabel,
+			actorUserId: actor.userId,
+			integration: INSTANCE_URL,
+			details: { platform_instance_id: connection.platformInstanceId, status: 'withdrawn', remote }
+		});
+		return this.publicUrlView();
+	}
+
+	/**
+	 * Reports and withdrawals of the address run one at a time in this API process, in the order they
+	 * were asked, so an older one never lands after a newer one here; across processes the withdrawal
+	 * clears only the address it read (compare and set).
+	 */
+	private oneAddressChangeAtATime<T>(work: () => Promise<T>): Promise<T> {
+		const next = this.addressChanges.then(work, work);
+		this.addressChanges = next.catch(() => undefined);
+		return next;
+	}
+
+	/** 409 `consent_required` until `instance_url` is enabled (consent in app.ever.co, then the operator's accept). */
+	private async requireInstanceUrl(): Promise<IntegrationRecord> {
+		const row = await this.store.integration('instance', INSTANCE_URL);
 		if (!row?.enabled) {
 			throw new ConflictException({
 				statusCode: 409,
 				code: 'consent_required',
-				message: 'Enable "Installation address" in app.ever.co first.'
+				message: 'Enable "Installation address" in app.ever.co and accept it here first.'
 			});
 		}
-		void url;
-		throw new HttpException(
-			{
-				statusCode: 503,
-				code: 'not_available',
-				message: 'Ever Platform does not accept an installation address from here yet.'
-			},
-			HttpStatus.SERVICE_UNAVAILABLE
-		);
+		return row;
+	}
+
+	/**
+	 * Ever Platform's refusal of an address, by its code only: `403` (the integration is not enabled
+	 * there, or the installation waits for approval) is a 409; an address it does not take is a 422.
+	 */
+	private publicUrlProblem(error: unknown): unknown {
+		if (error instanceof ProblemError && error.status === 403) {
+			return new ConflictException({
+				statusCode: 409,
+				code: error.code,
+				message: 'Ever Platform does not take an installation address from this installation now.'
+			});
+		}
+		return this.problem(error);
 	}
 
 	// ── Helpers ───────────────────────────────────────────────────────────────

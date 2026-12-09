@@ -1,4 +1,4 @@
-import { getSeedAvatarFileName, isSelfResolvingImageUrl, shouldSeedAvatar } from './user-avatar';
+import { getSeedAvatarFileName, isAvatarRemoval, isSelfResolvingImageUrl, shouldSeedAvatar } from './user-avatar';
 
 /**
  * Seeded users and employees carry `imageUrl: 'assets/images/avatars/<file>'` — a path that only
@@ -13,7 +13,7 @@ import { getSeedAvatarFileName, isSelfResolvingImageUrl, shouldSeedAvatar } from
  */
 describe('getSeedAvatarFileName', () => {
 	it('returns the bare filename for a seeded avatar path', () => {
-		expect(getSeedAvatarFileName('assets/images/avatars/alish.jpg')).toBe('alish.jpg');
+		expect(getSeedAvatarFileName('assets/images/avatars/aiden.png')).toBe('aiden.png');
 	});
 
 	it('tolerates a leading slash', () => {
@@ -21,11 +21,11 @@ describe('getSeedAvatarFileName', () => {
 	});
 
 	it('trims surrounding whitespace', () => {
-		expect(getSeedAvatarFileName('  assets/images/avatars/ruslan.jpg  ')).toBe('ruslan.jpg');
+		expect(getSeedAvatarFileName('  assets/images/avatars/ronan.png  ')).toBe('ronan.png');
 	});
 
 	it('ignores an absolute URL, which is a real uploaded avatar', () => {
-		expect(getSeedAvatarFileName('https://cdn.ever.co/avatars/alish.jpg')).toBeUndefined();
+		expect(getSeedAvatarFileName('https://cdn.ever.co/avatars/aiden.png')).toBeUndefined();
 	});
 
 	it('ignores a dummy image URL', () => {
@@ -49,11 +49,11 @@ describe('getSeedAvatarFileName', () => {
 	});
 
 	it('refuses a nested path inside the seed directory', () => {
-		expect(getSeedAvatarFileName('assets/images/avatars/nested/alish.jpg')).toBeUndefined();
+		expect(getSeedAvatarFileName('assets/images/avatars/nested/aiden.png')).toBeUndefined();
 	});
 
 	it('refuses a backslash-separated nested path', () => {
-		expect(getSeedAvatarFileName('assets/images/avatars/nested\\alish.jpg')).toBeUndefined();
+		expect(getSeedAvatarFileName('assets/images/avatars/nested\\aiden.png')).toBeUndefined();
 	});
 });
 
@@ -91,7 +91,7 @@ describe('shouldSeedAvatar', () => {
 	});
 
 	it('backfills an existing user that still carries the legacy seed path', () => {
-		expect(shouldSeedAvatar({ imageUrl: 'assets/images/avatars/alish.jpg' })).toBe(true);
+		expect(shouldSeedAvatar({ imageUrl: 'assets/images/avatars/aiden.png' })).toBe(true);
 		expect(shouldSeedAvatar({ imageUrl: '/assets/images/avatars/avatar-default.svg' })).toBe(true);
 	});
 
@@ -119,11 +119,11 @@ describe('isSelfResolvingImageUrl', () => {
 		expect(isSelfResolvingImageUrl('http://localhost:3000/a.png')).toBe(true);
 		expect(isSelfResolvingImageUrl('data:image/svg+xml;base64,AAA=')).toBe(true);
 		expect(isSelfResolvingImageUrl('//cdn.example.com/a.jpg')).toBe(true);
-		expect(isSelfResolvingImageUrl('/assets/images/avatars/alish.jpg')).toBe(true);
+		expect(isSelfResolvingImageUrl('/assets/images/avatars/aiden.png')).toBe(true);
 	});
 
 	it('rejects a bare relative path, which is the value that 404s', () => {
-		expect(isSelfResolvingImageUrl('assets/images/avatars/alish.jpg')).toBe(false);
+		expect(isSelfResolvingImageUrl('assets/images/avatars/aiden.png')).toBe(false);
 		expect(isSelfResolvingImageUrl('assets/images/logos/ever-large.jpg')).toBe(false);
 	});
 
@@ -132,5 +132,43 @@ describe('isSelfResolvingImageUrl', () => {
 		expect(isSelfResolvingImageUrl('   ')).toBe(false);
 		expect(isSelfResolvingImageUrl(null)).toBe(false);
 		expect(isSelfResolvingImageUrl(undefined)).toBe(false);
+	});
+});
+
+/**
+ * Removing a photo from the profile page sends `imageId: null`. The user then gets the placeholder a
+ * user created without a photo has, so no client is left rendering an empty `imageUrl`.
+ */
+describe('isAvatarRemoval', () => {
+	it('is a removal when the image is detached and the picture URL is cleared', () => {
+		expect(isAvatarRemoval({ imageId: null, imageUrl: null })).toBe(true);
+		expect(isAvatarRemoval({ imageId: null, image: null, imageUrl: null })).toBe(true);
+		expect(isAvatarRemoval({ imageId: null, imageUrl: '' })).toBe(true);
+		expect(isAvatarRemoval({ imageId: null, imageUrl: '   ' })).toBe(true);
+	});
+
+	// The account form sends the current `imageId` on every save, which is `null` for a user whose picture
+	// is only a URL (a social provider's, or the placeholder). That save must leave the picture alone.
+	it('is not a removal when only the image id is null', () => {
+		expect(isAvatarRemoval({ imageId: null })).toBe(false);
+		expect(isAvatarRemoval({ imageId: null, image: null })).toBe(false);
+	});
+
+	it('is not a removal when the update leaves the image alone', () => {
+		expect(isAvatarRemoval({})).toBe(false);
+		expect(isAvatarRemoval({ imageUrl: null })).toBe(false);
+		expect(isAvatarRemoval(undefined)).toBe(false);
+		expect(isAvatarRemoval(null)).toBe(false);
+	});
+
+	it('is not a removal when a new image is attached', () => {
+		expect(isAvatarRemoval({ imageId: '00000000-0000-4000-8000-000000000001' })).toBe(false);
+		expect(isAvatarRemoval({ imageId: null, image: { id: '00000000-0000-4000-8000-000000000001' } })).toBe(
+			false
+		);
+	});
+
+	it('is not a removal when the update brings its own picture URL', () => {
+		expect(isAvatarRemoval({ imageId: null, imageUrl: 'https://cdn.example.com/a.jpg' })).toBe(false);
 	});
 });

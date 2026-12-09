@@ -22,6 +22,7 @@ import {
 } from '@gauzy/core';
 import { FeatureFlag } from '@gauzy/common';
 import { toDecimalWire } from './../inventory.decimal';
+import { FEATURE_INVENTORY } from './../inventory.features';
 import { InventoryPermission } from './../inventory.permissions';
 import { StockTransferLine } from './../stock-transfer-line/stock-transfer-line.entity';
 import { StockTransferLineService } from './../stock-transfer-line/stock-transfer-line.service';
@@ -40,6 +41,7 @@ import { StockTransferLineService } from './../stock-transfer-line/stock-transfe
 @Resolver('StockTransferLine')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
+@FeatureFlag(FEATURE_INVENTORY)
 @Permissions(InventoryPermission.STOCK_VIEW as PermissionsEnum)
 export class StockTransferLineResolver {
 	constructor(

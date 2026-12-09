@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Between, FindOptionsOrder, FindOptionsWhere, In, MoreThanOrEqual } from 'typeorm';
+import { Between, FindOptionsOrder, FindOptionsWhere, In } from 'typeorm';
 import {
 	ID,
 	IJobExecution,
@@ -8,6 +8,7 @@ import {
 	IJobExecutionFinishInput,
 	IJobExecutionSkipOverlapInput,
 	IPagination,
+	JobExecutionSkipStatus,
 	JobExecutionStatus,
 	JobTrigger
 } from '@gauzy/contracts';
@@ -15,6 +16,7 @@ import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { RequestContext } from '../core/context/request-context';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { JobExecution } from './job-execution.entity';
+import { JOB_EXECUTION_EPOCH, jobExecutionWhere, toJobExecutionInstant } from './job-execution.filter';
 import { TypeOrmJobExecutionRepository } from './repository/type-orm-job-execution.repository';
 import { MikroOrmJobExecutionRepository } from './repository/mikro-orm-job-execution.repository';
 
@@ -64,7 +66,8 @@ export class JobExecutionService extends TenantAwareCrudService<JobExecution> {
 		JobExecutionStatus.SUCCEEDED,
 		JobExecutionStatus.FAILED,
 		JobExecutionStatus.CANCELLED,
-		JobExecutionStatus.SKIPPED_OVERLAP
+		JobExecutionStatus.SKIPPED_OVERLAP,
+		JobExecutionStatus.SKIPPED_PAUSED
 	];
 
 	/**
@@ -89,7 +92,7 @@ export class JobExecutionService extends TenantAwareCrudService<JobExecution> {
 	public static readonly MAX_PAGE_SIZE = 500;
 
 	/** The oldest instant the retention window can start from, so a range is always expressible. */
-	private static readonly EPOCH = new Date(0);
+	private static readonly EPOCH = JOB_EXECUTION_EPOCH;
 
 	constructor(
 		readonly typeOrmJobExecutionRepository: TypeOrmJobExecutionRepository,
@@ -270,8 +273,11 @@ export class JobExecutionService extends TenantAwareCrudService<JobExecution> {
 	 * `beginRun` that silently wrote a skip row would make the refusal unobservable to the caller that
 	 * wanted to log it.
 	 *
+	 * A tick refused because an operator paused the job is the same row with `SKIPPED_PAUSED`, when the
+	 * caller states it; any other stated status records an overlap, since this write never records a run.
+	 *
 	 * @param input The job whose tick was skipped, and why.
-	 * @returns The stored run, `SKIPPED_OVERLAP`.
+	 * @returns The stored run, `SKIPPED_OVERLAP` or `SKIPPED_PAUSED`.
 	 * @throws BadRequestException `JOB_EXECUTION_STATE_INVALID` when the job id is missing.
 	 */
 	async recordSkippedOverlap(input: IJobExecutionSkipOverlapInput): Promise<IJobExecution> {
@@ -286,7 +292,7 @@ export class JobExecutionService extends TenantAwareCrudService<JobExecution> {
 			jobId,
 			jobName,
 			trigger: input?.trigger ?? JobTrigger.SCHEDULED,
-			status: JobExecutionStatus.SKIPPED_OVERLAP,
+			status: this.skipStatusOf(input?.status),
 			attemptCount: this.normalizeAttemptCount(input?.attemptCount),
 			startedAt: observedAt,
 			finishedAt: observedAt,
@@ -383,7 +389,7 @@ export class JobExecutionService extends TenantAwareCrudService<JobExecution> {
 		const runs: JobExecution[] = await this.find({
 			where: {
 				...this.scope,
-				...this.buildWhere({ ...filter, status: JobExecutionStatus.RUNNING })
+				...jobExecutionWhere({ ...filter, status: JobExecutionStatus.RUNNING })
 			},
 			order: { startedAt: 'ASC' } as FindOptionsOrder<JobExecution>,
 			take: this.normalizePageSize(filter?.limit)
@@ -443,7 +449,7 @@ export class JobExecutionService extends TenantAwareCrudService<JobExecution> {
 	 * @returns The page and the total the filter selects.
 	 */
 	async paginateRuns(filter: IJobExecutionFindInput = {}): Promise<IPagination<IJobExecution>> {
-		const where = { ...this.scope, ...this.buildWhere(filter) } as FindOptionsWhere<JobExecution>;
+		const where = { ...this.scope, ...jobExecutionWhere(filter) } as FindOptionsWhere<JobExecution>;
 		const take = this.normalizePageSize(filter?.limit);
 		const skip = this.normalizeOffset(filter?.offset);
 
@@ -470,7 +476,7 @@ export class JobExecutionService extends TenantAwareCrudService<JobExecution> {
 	 */
 	async countRuns(jobId: string, filter: IJobExecutionFindInput = {}): Promise<number> {
 		return this.count({
-			where: { ...this.scope, ...this.buildWhere({ ...filter, jobId: this.requireJobId(jobId) }) }
+			where: { ...this.scope, ...jobExecutionWhere({ ...filter, jobId: this.requireJobId(jobId) }) }
 		} as never);
 	}
 
@@ -518,51 +524,6 @@ export class JobExecutionService extends TenantAwareCrudService<JobExecution> {
 		const removed = await this.deleteMany(expired.map((run) => run.id));
 
 		return removed?.affected ?? 0;
-	}
-
-	/**
-	 * Builds the `where` a read narrows by, from a caller's filter.
-	 *
-	 * A window is expressed with `Between` and `MoreThanOrEqual` rather than with `LessThan`, and that
-	 * is not a style choice: the platform's TypeORM-to-MikroORM filter conversion understands a defined
-	 * set of operators, and `lessThan` is not one of them — it degrades to *no filter* with a warning,
-	 * which would turn "what failed in the last hour" into "everything that ever failed" on an
-	 * installation running the other mapper. Every operator used here is one both mappers honour.
-	 *
-	 * @param filter The caller's narrowing.
-	 * @returns The conditions to merge into a read.
-	 */
-	private buildWhere(filter: IJobExecutionFindInput = {}): FindOptionsWhere<JobExecution> {
-		const where: FindOptionsWhere<JobExecution> = {};
-
-		if (filter.jobId) {
-			where.jobId = filter.jobId;
-		}
-
-		if (filter.jobName) {
-			where.jobName = filter.jobName;
-		}
-
-		if (filter.status) {
-			where.status = filter.status;
-		}
-
-		if (filter.trigger) {
-			where.trigger = filter.trigger;
-		}
-
-		const after = this.toInstant(filter.startedAfter);
-		const before = this.toInstant(filter.startedBefore);
-
-		if (after && before) {
-			where.startedAt = Between(after, before);
-		} else if (after) {
-			where.startedAt = MoreThanOrEqual(after);
-		} else if (before) {
-			where.startedAt = Between(JobExecutionService.EPOCH, before);
-		}
-
-		return where;
 	}
 
 	/**
@@ -676,6 +637,20 @@ export class JobExecutionService extends TenantAwareCrudService<JobExecution> {
 	}
 
 	/**
+	 * The status a skipped tick is stored with.
+	 *
+	 * @param value The stated status.
+	 * @returns `SKIPPED_PAUSED` when stated, otherwise `SKIPPED_OVERLAP`.
+	 */
+	private skipStatusOf(value?: JobExecutionSkipStatus): JobExecutionSkipStatus {
+		if (value === JobExecutionStatus.SKIPPED_PAUSED) {
+			return JobExecutionStatus.SKIPPED_PAUSED;
+		}
+
+		return JobExecutionStatus.SKIPPED_OVERLAP;
+	}
+
+	/**
 	 * The attempt count a write carries: 1-based, and never zero.
 	 *
 	 * @param value The stated count.
@@ -713,13 +688,7 @@ export class JobExecutionService extends TenantAwareCrudService<JobExecution> {
 	 * @returns The instant, or undefined.
 	 */
 	private toInstant(value?: Date | string): Date | undefined {
-		if (value === undefined || value === null) {
-			return undefined;
-		}
-
-		const instant = value instanceof Date ? value : new Date(value);
-
-		return Number.isNaN(instant.getTime()) ? undefined : instant;
+		return toJobExecutionInstant(value);
 	}
 
 	/**

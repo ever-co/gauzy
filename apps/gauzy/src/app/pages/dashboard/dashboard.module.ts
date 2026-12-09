@@ -50,6 +50,7 @@ import { PageRouteRegistryService } from '@gauzy/ui-core/core';
 import { createDashboardRoutes } from './dashboard.routes';
 import { DashboardComponent } from './dashboard.component';
 import { DashboardSwitcherComponent } from './dashboard-switcher/dashboard-switcher.component';
+import { DashboardQuickLookComponent } from './dashboard-quick-look/dashboard-quick-look.component';
 import { CustomDashboardComponent } from './custom-dashboard/custom-dashboard.component';
 import { DashboardCanvasComponent } from './custom-dashboard/dashboard-canvas.component';
 import { WidgetPaletteComponent } from './custom-dashboard/widget-palette.component';
@@ -59,6 +60,7 @@ import { HumanResourcesComponent } from './human-resources/human-resources.compo
 import { AccountingComponent } from './accounting/accounting.component';
 import { ProjectManagementComponent } from './project-management/project-management.component';
 import { ProjectManagementDetailsComponent } from './project-management/project-management-details/project-management-details.component';
+import { RecentActivityComponent } from './project-management/recent-activity/recent-activity.component';
 import { ProjectQuickLookComponent } from '../projects/components/project-quick-look/project-quick-look.component';
 import { TaskViewHeaderComponent } from '../tasks/components/task-view/task-view-header.component';
 import {
@@ -74,6 +76,7 @@ import {
 	TeamCardComponent,
 	TeamComponent,
 	TeamMemberComponent,
+	TeamMembersListComponent,
 	TeamProjectsListComponent,
 	TeamPersonCardComponent
 } from './team';
@@ -116,6 +119,7 @@ const THIRD_PARTY_MODULES = [
 const COMPONENTS = [
 	DashboardComponent,
 	DashboardSwitcherComponent,
+	DashboardQuickLookComponent,
 	// Dashboard builder: canvas page, grid canvas, widget palette, tab strip
 	// and the per-widget settings dialog opened from a widget's kebab menu
 	CustomDashboardComponent,
@@ -137,8 +141,8 @@ const COMPONENTS = [
 	TeamMemberComponent,
 	ChartComponent,
 	AllTeamComponent,
-	TeamProjectsListComponent,
-	TeamPersonCardComponent
+	TeamMembersListComponent,
+	TeamProjectsListComponent
 ];
 
 @NgModule({
@@ -172,7 +176,11 @@ const COMPONENTS = [
 		// Project management quick looks: the same task and project drawers as the employee page.
 		RecordViewModule,
 		TaskViewHeaderComponent,
-		ProjectQuickLookComponent
+		ProjectQuickLookComponent,
+		// Teams: the members' hover card, shared with the Goals page.
+		TeamPersonCardComponent,
+		// Project management: the Recent activity panel.
+		RecentActivityComponent
 	],
 	declarations: [...COMPONENTS],
 	exports: [RouterModule],

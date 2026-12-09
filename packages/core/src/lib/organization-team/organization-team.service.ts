@@ -35,7 +35,7 @@ import {
 } from '@gauzy/contracts';
 import { isNotEmpty, parseToBoolean } from '@gauzy/utils';
 import { FavoriteService } from '../core/decorators';
-import { Employee, OrganizationTeamEmployee } from '../core/entities/internal';
+import { Employee, OrganizationProject, OrganizationTeamEmployee } from '../core/entities/internal';
 import {
 	MultiORMEnum,
 	enhanceWhereWithTenantId,
@@ -47,6 +47,7 @@ import { BaseQueryDTO, TenantAwareCrudService } from '../core/crud';
 import { withArchivedLinks, withArchivedScope } from '../core/crud/archived-scope';
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { RequestContext } from '../core/context';
+import { teamNotificationDefaultsOf } from '../employee-notification-setting/team-notification-defaults';
 import { RoleService } from '../role/role.service';
 import { UserService } from './../user/user.service';
 import { OrganizationTeamEmployeeService } from '../organization-team-employee/organization-team-employee.service';
@@ -54,6 +55,8 @@ import { TaskService } from './../tasks/task.service';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { TypeOrmEmployeeRepository } from '../employee/repository/type-orm-employee.repository';
 import { EmployeeService } from './../employee/employee.service';
+import { withoutAssignedComments } from '../comment/assigned-comments';
+import { defaultProjectToCheck, organizationIdAfterUpdate } from './team-default-project';
 import { TimerService } from '../time-tracking/timer/timer.service';
 import { StatisticService } from '../time-tracking/statistic';
 import { CreateEntitySubscriptionEvent } from '../entity-subscription/events';
@@ -62,6 +65,7 @@ import { OrganizationTeam } from './organization-team.entity';
 import { TypeOrmOrganizationTeamRepository } from './repository/type-orm-organization-team.repository';
 import { MikroOrmOrganizationTeamRepository } from './repository/mikro-orm-organization-team.repository';
 import { MikroOrmOrganizationTeamEmployeeRepository } from '../organization-team-employee/repository/mikro-orm-organization-team-employee.repository';
+import { assertCallerColumnsAllowed } from '../core/util/caller-restricted-columns.helper';
 
 /**
  * Whether a team membership is still in effect. Both flags are nullable, so a row stored without them counts
@@ -289,7 +293,7 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 	 */
 	async create(input: IOrganizationTeamCreateInput): Promise<IOrganizationTeam> {
 		const { tags = [], memberIds = [], managerIds = [], projects = [] } = input;
-		const { name, organizationId, prefix, profile_link, logo, imageId } = input;
+		const { name, organizationId, prefix, profile_link, logo, imageId, defaultProjectId } = input;
 
 		try {
 			const tenantId = RequestContext.currentTenantId();
@@ -308,6 +312,8 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 					managerIds.push(employeeId);
 				}
 			} catch (error) {}
+
+			await this.assertDefaultProjectInOrganization(defaultProjectId, organizationId, tenantId);
 
 			// Retrieves a collection of employees based on specified criteria.
 			const employees = await this.retrieveEmployees(memberIds, managerIds, organizationId, tenantId);
@@ -348,7 +354,12 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 				public: input.public,
 				logo,
 				imageId,
-				projects
+				projects,
+				defaultProjectId,
+				// The notification defaults keep their known keys with a valid value each, as on an update
+				...(input.notificationDefaults !== undefined
+					? { notificationDefaults: teamNotificationDefaultsOf(input.notificationDefaults) }
+					: {})
 			});
 
 			// Subscribe creator and assignees to the team
@@ -399,38 +410,39 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 		const memberIds = input.memberIds ?? [];
 		const managerIds = input.managerIds ?? [];
 
-		let organizationTeam = await super.findOneByIdString(id, {
+		const organizationTeam = await super.findOneByIdString(id, {
 			where: { organizationId, tenantId }
 		});
 
-		// Without CHANGE_SELECTED_EMPLOYEE the caller must be a MANAGER member of the team, which needs an
-		// employee identity. A caller without one is refused, as deleteTeam refuses it: skipping the check
-		// let any user holding ORG_TEAM_EDIT (the default EMPLOYEE role does) with no employee record
-		// rewrite any team of the tenant, its members and managers included.
+		// Without CHANGE_SELECTED_EMPLOYEE the caller must manage the team, which needs an employee identity. A
+		// caller without one is refused, as deleteTeam refuses it: skipping the check let any user holding
+		// ORG_TEAM_EDIT (the default EMPLOYEE role does) with no employee record rewrite any team of the tenant,
+		// its members and managers included.
 		if (!RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)) {
-			try {
-				const employeeId = RequestContext.currentEmployeeId();
-				if (!employeeId) {
-					throw new ForbiddenException();
-				}
-				organizationTeam = await super.findOneByIdString(id, {
-					where: {
-						organizationId,
-						tenantId,
-						members: {
-							employeeId,
-							tenantId,
-							organizationId,
-							role: { name: RolesEnum.MANAGER }
-						}
-					}
-				});
-			} catch (error) {
+			const isManager = await this.organizationTeamEmployeeService.isTeamManager(
+				RequestContext.currentEmployeeId(),
+				{ tenantId, organizationId, organizationTeamId: id }
+			);
+			if (!isManager) {
 				throw new ForbiddenException();
 			}
 		}
 
+		// The notification defaults keep their known keys with a valid value each; none left saves as none
+		if (input.notificationDefaults !== undefined) {
+			input = { ...input, notificationDefaults: teamNotificationDefaultsOf(input.notificationDefaults) };
+		}
+
 		try {
+			// Checked before any member change, so a refused edit changes nothing
+			const targetOrganizationId = organizationIdAfterUpdate(input, organizationTeam.organizationId);
+			const checkedDefaultProjectId = defaultProjectToCheck(input, organizationTeam, targetOrganizationId);
+			await this.assertDefaultProjectInOrganization(
+				checkedDefaultProjectId,
+				targetOrganizationId,
+				organizationTeam.tenantId
+			);
+
 			if (isNotEmpty(memberIds) || isNotEmpty(managerIds)) {
 				// Find the manager role
 				const role = await this.roleService.findOneByWhereOptions({
@@ -464,15 +476,41 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 				input = { ...input, projects: withArchivedLinks(input.projects, linked) };
 			}
 
-			// Update the organization team with the prepared members
+			// Update the organization team with the prepared members. The comments the team is assigned are never
+			// written here: a comment is assigned through the comment API, where its record's policy decides.
 			return await super.create({
-				...input,
+				...withoutAssignedComments(input),
 				organizationId,
 				tenantId,
 				id: organizationTeamId
 			});
 		} catch (error) {
 			throw new BadRequestException(error);
+		}
+	}
+
+	/**
+	 * Refuses a default project outside the team's organization: the team files its members' new tasks and time under
+	 * it, so a project of another organization would carry them there.
+	 */
+	private async assertDefaultProjectInOrganization(
+		defaultProjectId: ID | null | undefined,
+		organizationId: ID,
+		tenantId: ID
+	): Promise<void> {
+		if (!defaultProjectId) {
+			return;
+		}
+		const knowsTeamScope = Boolean(organizationId) && Boolean(tenantId);
+		if (!knowsTeamScope) {
+			throw new BadRequestException("The team's default project must be a project of its organization.");
+		}
+		const project = await this.typeOrmRepository.manager.findOne(OrganizationProject, {
+			where: { id: defaultProjectId, organizationId, tenantId },
+			select: { id: true }
+		});
+		if (!project) {
+			throw new BadRequestException("The team's default project must be a project of its organization.");
 		}
 	}
 
@@ -539,6 +577,9 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 	 * @throws UnauthorizedException if an unauthorized user attempts to access this information.
 	 */
 	public async findMyTeams(options: BaseQueryDTO<OrganizationTeam>): Promise<IPagination<OrganizationTeam>> {
+		// Checked before the catch below, which would answer a column refusal as a 401.
+		assertCallerColumnsAllowed(this.typeOrmRepository?.metadata, options);
+
 		try {
 			return await this.findAll(options);
 		} catch (error) {
@@ -584,6 +625,7 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 		// `relations` reaches the protected rows from any entity, not only from the ones whose
 		// controller mounts `SensitiveRelationsInterceptor`.
 		this.assertRelationsPermitted(options);
+		assertCallerColumnsAllowed(this.typeOrmRepository?.metadata, options);
 
 		// This read narrows the teams of a caller who may not act for every employee by setting `where.id`, which an
 		// OR list of `where` objects (`where[0][...]` in a query string) would not carry into its branches: the list
@@ -830,30 +872,21 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 			const { organizationId } = options;
 			const tenantId = RequestContext.currentTenantId() || options.tenantId;
 
-			// Without CHANGE_SELECTED_EMPLOYEE the caller must be a MANAGER member of the team — which
-			// requires an employee identity. Fail closed when there is none: an empty employeeId used to
-			// be dropped from the where, degrading the check to "the team has any manager".
+			// Without CHANGE_SELECTED_EMPLOYEE the caller must manage the team, which requires an employee
+			// identity: without one the check fails closed.
 			const canChangeSelectedEmployee = RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE);
-			const employeeId = RequestContext.currentEmployeeId();
-			if (!canChangeSelectedEmployee && !employeeId) {
-				throw new ForbiddenException('You do not have permission to delete this team.');
+			if (!canChangeSelectedEmployee) {
+				const isManager = await this.organizationTeamEmployeeService.isTeamManager(
+					RequestContext.currentEmployeeId(),
+					{ tenantId, organizationId, organizationTeamId: teamId }
+				);
+				if (!isManager) {
+					throw new ForbiddenException('You do not have permission to delete this team.');
+				}
 			}
 
 			const team = await this.findOneByIdString(teamId, {
-				where: {
-					tenantId,
-					organizationId,
-					...(!canChangeSelectedEmployee
-						? {
-								members: {
-									employeeId,
-									role: {
-										name: RolesEnum.MANAGER
-									}
-								}
-						  }
-						: {})
-				}
+				where: { tenantId, organizationId }
 			});
 
 			// Check if the team was found before attempting deletion
@@ -943,20 +976,28 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 			throw new ForbiddenException();
 		}
 
-		const deleted = withDeleted ? { withDeleted: true } : {};
-		try {
-			const { tenantId, organizationId } = await this.findOneByIdString(id, deleted);
-			await this.findOneByIdString(id, {
-				where: {
-					tenantId,
-					organizationId,
-					members: { employeeId, tenantId, organizationId, role: { name: RolesEnum.MANAGER } }
-				},
-				...deleted
-			});
-		} catch {
+		// A team that cannot be read is refused like one the caller does not manage
+		const isManager = await this.managesTeam(id, employeeId, withDeleted).catch(() => false);
+		if (!isManager) {
 			throw new ForbiddenException();
 		}
+	}
+
+	/**
+	 * Whether the employee manages the team, checked in the team's own tenant and organization.
+	 *
+	 * @param id - The team.
+	 * @param employeeId - The caller's employee.
+	 * @param withDeleted - Whether the team is read among soft-deleted rows (a restoration).
+	 */
+	private async managesTeam(id: ID, employeeId: ID, withDeleted: boolean): Promise<boolean> {
+		const deleted = withDeleted ? { withDeleted: true } : {};
+		const { tenantId, organizationId } = await this.findOneByIdString(id, deleted);
+		return await this.organizationTeamEmployeeService.isTeamManager(
+			employeeId,
+			{ tenantId, organizationId, organizationTeamId: id },
+			withDeleted
+		);
 	}
 
 	/**
@@ -1013,11 +1054,13 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 				await this.taskService.unassignEmployeeFromTeamTasks(employee.id, organizationTeamId);
 			}
 
-			// Delete the team employee record
-			return await this.organizationTeamEmployeeService.delete({
-				employeeId: employee.id,
-				roleId: IsNull()
-			});
+			// Delete the team employee records, and stop the timer the user still runs for one of these teams
+			return await this.organizationTeamEmployeeService.deleteMemberships(memberships, () =>
+				this.organizationTeamEmployeeService.delete({
+					employeeId: employee.id,
+					roleId: IsNull()
+				})
+			);
 		} catch (error) {
 			throw new ForbiddenException('You are not able to removed account where you are only the manager!');
 		}

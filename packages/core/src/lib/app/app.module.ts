@@ -70,6 +70,7 @@ import { EmployeeSettingModule } from '../employee-setting/employee-setting.modu
 import { EmployeeStatisticsModule } from '../employee-statistics/employee-statistics.module';
 import { EmployeeModule } from '../employee/employee.module';
 import { EmployeeAgentProfileModule } from '../employee-agent-profile/employee-agent-profile.module';
+import { EmployeePlaceholderModule } from '../employee-placeholder/employee-placeholder.module';
 import { EntitySubscriptionModule } from '../entity-subscription/entity-subscription.module';
 import { EquipmentSharingPolicyModule } from '../equipment-sharing-policy/equipment-sharing-policy.module';
 import { EquipmentSharingModule } from '../equipment-sharing/equipment-sharing.module';
@@ -134,6 +135,8 @@ import { PaymentModule } from '../payment/payment.module';
 import { PayrollRunModule } from '../payroll-run/payroll-run.module';
 import { StageModule } from '../pipeline-stage/pipeline-stage.module';
 import { PipelineModule } from '../pipeline/pipeline.module';
+import { PollModule } from '../poll/poll.module';
+import { PlaceholderImageModule } from '../placeholder-image/placeholder-image.module';
 import { ProductCategoryModule } from '../product-category/product-category.module';
 import { ProductVariantSettingModule } from '../product-setting/product-setting.module';
 import { ProductTypeModule } from '../product-type/product-type.module';
@@ -150,6 +153,7 @@ import { RequestApprovalModule } from '../request-approval/request-approval.modu
 import { ResourceLinkModule } from '../resource-link/resource-link.module';
 import { RolePermissionModule } from '../role-permission/role-permission.module';
 import { PluginContributionModule } from '../plugin-contributions/plugin-contribution.module';
+import { RecordTypeModule } from '../record-type/record-type.module';
 import { RuleModule } from '../rule/rule.module';
 import { SequenceModule } from '../sequence/sequence.module';
 import { SearchModule } from '../search/search.module';
@@ -157,10 +161,32 @@ import { IdempotencyModule } from '../idempotency/idempotency.module';
 import { IdempotencyMaintenanceModule } from '../idempotency/idempotency-maintenance.module';
 import { IdempotencyInterceptor } from '../idempotency/idempotency.interceptor';
 import { GraphqlOrganizationMembershipInterceptor } from '../graphql/graphql-organization-membership.interceptor';
+import { ReadableCommentsInterceptor } from '../comment/readable-comments.interceptor';
 import { EventOutboxModule } from '../event-outbox/event-outbox.module';
 import { EventOutboxMaintenanceModule } from '../event-outbox/event-outbox-maintenance.module';
+import {
+	EventOutboxInlineDispatchModule,
+	isEventOutboxInlineDispatchEnabled
+} from '../event-outbox/event-outbox-inline-dispatch';
+import { WebhookInlineRetryModule } from '../webhook/webhook-inline-retry';
 import { WebhookMaintenanceModule } from '../webhook/webhook-maintenance.module';
+import { TimerReminderMaintenanceModule } from '../time-tracking/timer-reminder/timer-reminder-maintenance.module';
+import { TimerReminderInlineModule } from '../time-tracking/timer-reminder/timer-reminder-inline';
+import { isTimerRemindersEnabled } from '../time-tracking/timer-reminder/timer-reminder-enabled';
+import { MeetingReminderMaintenanceModule } from '../employee-appointment/meeting-notifications/meeting-reminder-maintenance.module';
+import { MeetingReminderInlineModule } from '../employee-appointment/meeting-notifications/meeting-reminder-inline';
+import { isMeetingRemindersEnabled } from '../employee-appointment/meeting-notifications/meeting-reminder-enabled';
+import { TaskDueReminderMaintenanceModule } from '../tasks/due-reminder/task-due-reminder-maintenance.module';
+import { TaskDueReminderInlineModule } from '../tasks/due-reminder/task-due-reminder-inline';
+import { isTaskDueRemindersEnabled } from '../tasks/due-reminder/task-due-reminder-enabled';
+import { InvoiceReminderMaintenanceModule } from '../invoice/invoice-reminder/invoice-reminder-maintenance.module';
+import { InvoiceReminderInlineModule } from '../invoice/invoice-reminder/invoice-reminder-inline';
+import { EmailRetryMaintenanceModule } from '../email-send/email-retry.module';
+import { EmailRetryInlineModule } from '../email-send/email-retry-inline';
+import { InvoiceScheduleMaintenanceModule } from '../invoice-schedule/invoice-schedule-maintenance.module';
+import { InvoiceScheduleInlineModule } from '../invoice-schedule/invoice-schedule-inline';
 import { OperationModule } from '../operation/operation.module';
+import { OfflineSyncModule } from '../offline-sync/offline-sync.module';
 import { WebhookModule } from '../webhook/webhook.module';
 import { MeasurementModule } from '../measurement/measurement.module';
 import { PaymentTermModule } from '../payment-term/payment-term.module';
@@ -189,6 +215,10 @@ import { TaskVersionModule } from '../tasks/versions/version.module';
 import { TaskViewModule } from '../tasks/views/view.module';
 import { TaxLineModule } from '../tax-line/tax-line.module';
 import { OAuthClientModule } from '../auth/oauth-client/oauth-client.module';
+import { UserApiTokenModule } from '../auth/user-api-token/user-api-token.module';
+import { EmbedModule } from '../embed/embed.module';
+import { SavedReportModule } from '../saved-report/saved-report.module';
+import { InvoiceScheduleModule } from '../invoice-schedule/invoice-schedule.module';
 import { TenantApiKeyModule } from '../tenant-api-key/tenant-api-key.module';
 import { TenantSettingModule } from '../tenant/tenant-setting/tenant-setting.module';
 import { TenantModule } from '../tenant/tenant.module';
@@ -437,6 +467,7 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 			  ]
 			: []),
 		HealthModule,
+		PlaceholderImageModule,
 		CoreModule,
 		ValidatorModule,
 		AuthModule,
@@ -446,6 +477,7 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 		SocialAccountModule,
 		EmployeeModule,
 		EmployeeAgentProfileModule,
+		EmployeePlaceholderModule,
 		EmployeeRecurringExpenseModule,
 		EmployeeAwardModule,
 		CandidateModule,
@@ -507,6 +539,7 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 		RequestApprovalModule,
 		RolePermissionModule,
 		PluginContributionModule,
+		RecordTypeModule,
 		SequenceModule,
 		// Platform search. The index tables are core because the platform searches contacts,
 		// invoices, expenses, products, orders, projects, tasks, employees and documents alike —
@@ -523,6 +556,7 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 		IdempotencyModule,
 		EventOutboxModule,
 		OperationModule,
+		OfflineSyncModule,
 		WebhookModule,
 		// What a number means and when a document is settled. The measurement families are read by
 		// inventory, purchasing, projects and time tracking alike, a settlement term is read by the
@@ -612,6 +646,7 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 		GlobalFavoriteModule,
 		StatsModule,
 		ReactionModule,
+		PollModule,
 		CommentModule,
 		ActivityLogModule,
 		ApiCallLogModule,
@@ -625,6 +660,10 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 		EmployeeNotificationSettingModule,
 		TenantApiKeyModule,
 		OAuthClientModule,
+		UserApiTokenModule,
+		EmbedModule,
+		SavedReportModule,
+		InvoiceScheduleModule,
 		EmployeeRecentVisitModule,
 		SharedEntityModule,
 		BroadcastModule,
@@ -673,8 +712,8 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 					// same as the sweep's: without a queue root nothing hands appended events to their
 					// consumers, so GraphQL subscriptions, the search index and every outbound webhook go
 					// quiet while `event_outbox` grows. Appending still works and no writer sees an error —
-					// which is exactly why this is called out here rather than left to be discovered. A
-					// deployment that wants events delivered needs `REDIS_ENABLED` and a worker process.
+					// which is exactly why this is called out here rather than left to be discovered. The tick
+					// comes from the worker process; a commit that appended wakes this process's worker at once.
 					EventOutboxMaintenanceModule,
 					// The per-minute pass that re-attempts a delivery the ladder says is due. It is the
 					// second half of the outbound surface: the fan-out above makes the first attempt, and
@@ -684,7 +723,45 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 					// that event again.
 					WebhookMaintenanceModule
 			  ]
+			: // No queue: the API runs the dispatch worker itself, woken by each commit and on a short sweep, so a
+			  // single-container or dev setup delivers subscriptions, search updates and webhooks instead of
+			  // appending events nobody hands on. `EVENT_OUTBOX_INLINE_DISPATCH=false` turns it off.
+			  isEventOutboxInlineDispatchEnabled()
+			  ? // The outbox dispatch, and the retries of the webhook deliveries it makes (the queue's per-minute
+			    // `WebhookMaintenanceModule` job, asked by an in-process sweep instead).
+			    [EventOutboxInlineDispatchModule, WebhookInlineRetryModule]
+			  : []),
+		// The reminders of a timer left running (off unless GAUZY_TIMER_REMINDERS_ENABLED=true). With a queue, this
+		// process consumes the sweep the worker application schedules every minute: a reminder is a notification, and the
+		// listeners that file it in the Inbox and announce it to the receiver's clients live here. Without a queue, this
+		// process sweeps on its own, every minute.
+		...(isTimerRemindersEnabled(process.env, (message) => console.warn(message))
+			? [isSchedulerQueueRootEnabled() ? TimerReminderMaintenanceModule : TimerReminderInlineModule]
 			: []),
+		// The reminders before a meeting and when it is about to start (off unless GAUZY_MEETING_REMINDERS_ENABLED=true), on
+		// the timer reminders' terms: with a queue, this process consumes the sweep the worker application schedules every
+		// minute, where the notification's listeners live; without one, it sweeps on its own, every minute.
+		...(isMeetingRemindersEnabled(process.env, (message) => console.warn(message))
+			? [isSchedulerQueueRootEnabled() ? MeetingReminderMaintenanceModule : MeetingReminderInlineModule]
+			: []),
+		// The reminders of a task's due date to its assignees (off unless GAUZY_TASK_DUE_REMINDERS_ENABLED=true), run as
+		// the timer reminders are: with a queue, this process consumes the sweep the worker application schedules every
+		// five minutes; without a queue, it sweeps on its own, every five minutes.
+		...(isTaskDueRemindersEnabled(process.env, (message) => console.warn(message))
+			? [isSchedulerQueueRootEnabled() ? TaskDueReminderMaintenanceModule : TaskDueReminderInlineModule]
+			: []),
+		// The payment reminders to the clients of unpaid invoices, which each organization turns on (off by default).
+		// With a queue, this process consumes the sweep the worker application schedules every hour: the mail settings
+		// and the invoice rendering it uses live here. Without a queue, this process sweeps on its own, every hour.
+		isSchedulerQueueRootEnabled() ? InvoiceReminderMaintenanceModule : InvoiceReminderInlineModule,
+		// The automatic retry of an email whose send failed before the mail server accepted it (EMAIL_RETRY_ENABLED, on
+		// by default; see email-retry.policy.ts). With a queue, this process consumes the sweep the worker application
+		// schedules every five minutes: the mail settings and the transports provider plugins register live here. Without
+		// a queue, this process sweeps on its own, every five minutes.
+		isSchedulerQueueRootEnabled() ? EmailRetryMaintenanceModule : EmailRetryInlineModule,
+		// The invoices of the clients billed on a schedule (#11855): nothing runs for an organization without one. With a
+		// queue, this process consumes the hourly sweep the worker application schedules; without one, it sweeps itself.
+		isSchedulerQueueRootEnabled() ? InvoiceScheduleMaintenanceModule : InvoiceScheduleInlineModule,
 		//Token cleanup scheduler is disabled by default; enable when ready
 		TokenModule.forRoot({ enableScheduler: false }),
 		AccessTokenModule,
@@ -722,6 +799,13 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 		{
 			provide: APP_INTERCEPTOR,
 			useClass: IdempotencyInterceptor
+		},
+		// The comments an employee or a team is assigned (`assignedComments`) are answered by the rules of the comment
+		// API's own reads, through whichever route loads them. Inert on every request that does not name them.
+		// Registered last, so it filters the answer before the interceptors above record or serialize it.
+		{
+			provide: APP_INTERCEPTOR,
+			useClass: ReadableCommentsInterceptor
 		}
 	]
 })

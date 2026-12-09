@@ -12,13 +12,31 @@
 jest.mock('@gauzy/core', () => ({
 	ActivityLogModule: class ActivityLogModule {},
 	DatabaseModule: class DatabaseModule {},
+	EmailRetryScheduleModule: class EmailRetryScheduleModule {},
 	EventOutboxDispatchScheduleModule: class EventOutboxDispatchScheduleModule {},
 	EventOutboxMaintenanceModule: class EventOutboxMaintenanceModule {},
 	IdempotencyMaintenanceModule: class IdempotencyMaintenanceModule {},
+	InvoiceReminderMaintenanceModule: class InvoiceReminderMaintenanceModule {},
+	InvoiceReminderScheduleModule: class InvoiceReminderScheduleModule {},
+	InvoiceScheduleMaintenanceModule: class InvoiceScheduleMaintenanceModule {},
+	InvoiceScheduleScheduleModule: class InvoiceScheduleScheduleModule {},
 	JobExecutionModule: class JobExecutionModule {},
+	MeetingReminderMaintenanceModule: class MeetingReminderMaintenanceModule {},
+	MeetingReminderScheduleModule: class MeetingReminderScheduleModule {},
 	MentionModule: class MentionModule {},
+	TaskDueReminderMaintenanceModule: class TaskDueReminderMaintenanceModule {},
+	TaskDueReminderScheduleModule: class TaskDueReminderScheduleModule {},
+	TimerReminderMaintenanceModule: class TimerReminderMaintenanceModule {},
+	TimerReminderScheduleModule: class TimerReminderScheduleModule {},
 	WebhookMaintenanceModule: class WebhookMaintenanceModule {},
-	TokenModule: { forRoot: jest.fn(() => ({ module: class TokenModule {} })) }
+	TokenModule: { forRoot: jest.fn(() => ({ module: class TokenModule {} })) },
+	// The switch, read as the real one reads it, so a case states the environment it is about
+	isTimerRemindersEnabled: (env: Record<string, string | undefined>) =>
+		env['GAUZY_TIMER_REMINDERS_ENABLED'] === 'true',
+	isTaskDueRemindersEnabled: (env: Record<string, string | undefined>) =>
+		env['GAUZY_TASK_DUE_REMINDERS_ENABLED'] === 'true',
+	isMeetingRemindersEnabled: (env: Record<string, string | undefined>) =>
+		env['GAUZY_MEETING_REMINDERS_ENABLED'] === 'true'
 }));
 
 jest.mock('@gauzy/plugin', () => {
@@ -150,6 +168,151 @@ describe('worker AppModule', () => {
 
 			expect(order).toContain(core.EventOutboxDispatchScheduleModule);
 			expect(order).not.toContain(core.EventOutboxMaintenanceModule);
+		});
+	});
+
+	/**
+	 * The timer reminders follow the outbox's split: a reminder is a notification, and the listeners that file it in the
+	 * Inbox and announce it to the receiver's clients run in the API. This process fires the sweep's schedule and never
+	 * takes a sweep; nothing of it is registered while the reminders are switched off.
+	 */
+	it('fires the timer reminder schedule only when the reminders are on, and never hosts the sweep', async () => {
+		process.env.WORKER_QUEUE_ENABLED = 'true';
+
+		for (const [switched, expected] of [
+			['true', true],
+			[undefined, false]
+		] as const) {
+			if (switched === undefined) {
+				delete process.env.GAUZY_TIMER_REMINDERS_ENABLED;
+			} else {
+				process.env.GAUZY_TIMER_REMINDERS_ENABLED = switched;
+			}
+			await jest.isolateModulesAsync(async () => {
+				const { AppModule: Isolated } = await import('./app.module');
+				const core = await import('@gauzy/core');
+				const order: any[] = Reflect.getMetadata(MODULE_METADATA.IMPORTS, Isolated) ?? [];
+
+				// A control: the queue-gated modules are present, so an absence below is the switch's doing.
+				expect(order).toContain(core.IdempotencyMaintenanceModule);
+				expect(order.includes(core.TimerReminderScheduleModule)).toBe(expected);
+				expect(order).not.toContain(core.TimerReminderMaintenanceModule);
+			});
+		}
+		delete process.env.GAUZY_TIMER_REMINDERS_ENABLED;
+	});
+
+	/**
+	 * The task due reminders follow the timer reminders' split: this process fires the schedule and never takes a sweep,
+	 * and registers nothing of them while they are switched off.
+	 */
+	it('fires the task due reminder schedule only when the reminders are on, and never hosts the sweep', async () => {
+		process.env.WORKER_QUEUE_ENABLED = 'true';
+
+		for (const [switched, expected] of [
+			['true', true],
+			[undefined, false]
+		] as const) {
+			if (switched === undefined) {
+				delete process.env.GAUZY_TASK_DUE_REMINDERS_ENABLED;
+			} else {
+				process.env.GAUZY_TASK_DUE_REMINDERS_ENABLED = switched;
+			}
+			await jest.isolateModulesAsync(async () => {
+				const { AppModule: Isolated } = await import('./app.module');
+				const core = await import('@gauzy/core');
+				const order: any[] = Reflect.getMetadata(MODULE_METADATA.IMPORTS, Isolated) ?? [];
+
+				expect(order).toContain(core.IdempotencyMaintenanceModule);
+				expect(order.includes(core.TaskDueReminderScheduleModule)).toBe(expected);
+				expect(order).not.toContain(core.TaskDueReminderMaintenanceModule);
+			});
+		}
+		delete process.env.GAUZY_TASK_DUE_REMINDERS_ENABLED;
+	});
+
+	/**
+	 * The meeting reminders follow the timer reminders' split: this process fires the per-minute schedule and never takes a
+	 * sweep (the API hosts the listeners a reminder's notification reaches), and registers nothing of them while they are
+	 * switched off.
+	 */
+	it('fires the meeting reminder schedule only when the reminders are on, and never hosts the sweep', async () => {
+		process.env.WORKER_QUEUE_ENABLED = 'true';
+
+		for (const [switched, expected] of [
+			['true', true],
+			['false', false],
+			[undefined, false]
+		] as const) {
+			if (switched === undefined) {
+				delete process.env.GAUZY_MEETING_REMINDERS_ENABLED;
+			} else {
+				process.env.GAUZY_MEETING_REMINDERS_ENABLED = switched;
+			}
+			await jest.isolateModulesAsync(async () => {
+				const { AppModule: Isolated } = await import('./app.module');
+				const core = await import('@gauzy/core');
+				const order: any[] = Reflect.getMetadata(MODULE_METADATA.IMPORTS, Isolated) ?? [];
+
+				expect(order).toContain(core.IdempotencyMaintenanceModule);
+				expect(order.includes(core.MeetingReminderScheduleModule)).toBe(expected);
+				expect(order).not.toContain(core.MeetingReminderMaintenanceModule);
+			});
+		}
+		delete process.env.GAUZY_MEETING_REMINDERS_ENABLED;
+	});
+
+	/**
+	 * The payment reminders follow the timer reminders' split: the sweep sends emails through the mail settings and the
+	 * invoice rendering the API hosts, so this process fires the hourly schedule and never takes a sweep. There is no
+	 * installation switch: each organization turns the reminders on, and a sweep sends nothing until one does.
+	 */
+	it('fires the payment reminder schedule wherever a queue exists, and never hosts the sweep', async () => {
+		process.env.WORKER_QUEUE_ENABLED = 'true';
+
+		await jest.isolateModulesAsync(async () => {
+			const { AppModule: Isolated } = await import('./app.module');
+			const core = await import('@gauzy/core');
+			const order: any[] = Reflect.getMetadata(MODULE_METADATA.IMPORTS, Isolated) ?? [];
+
+			// A control: the queue-gated modules are present, and no switch but the queue's gates this schedule.
+			expect(order).toContain(core.IdempotencyMaintenanceModule);
+			expect(order).toContain(core.InvoiceReminderScheduleModule);
+			expect(order).not.toContain(core.InvoiceReminderMaintenanceModule);
+		});
+	});
+
+	/**
+	 * The email retries follow the payment reminders' split: the sweep sends through the mail settings and the provider
+	 * transports the API hosts, so this process fires the five-minute schedule and never takes a sweep.
+	 */
+	it('fires the email retry schedule wherever a queue exists, and never hosts the sweep', async () => {
+		process.env.WORKER_QUEUE_ENABLED = 'true';
+
+		await jest.isolateModulesAsync(async () => {
+			const { AppModule: Isolated } = await import('./app.module');
+			const core = await import('@gauzy/core');
+			const order: any[] = Reflect.getMetadata(MODULE_METADATA.IMPORTS, Isolated) ?? [];
+
+			expect(order).toContain(core.EmailRetryScheduleModule);
+			expect(order).not.toContain((core as any).EmailRetryMaintenanceModule);
+		});
+	});
+
+	/**
+	 * The invoices of the clients billed on a schedule follow the payment reminders: this process fires the hourly
+	 * schedule, and the API, which saves, renders and sends the invoices, takes the sweep.
+	 */
+	it('fires the hourly sweep of the invoice schedules wherever a queue exists, and never hosts the sweep', async () => {
+		process.env.WORKER_QUEUE_ENABLED = 'true';
+
+		await jest.isolateModulesAsync(async () => {
+			const { AppModule: Isolated } = await import('./app.module');
+			const core = await import('@gauzy/core');
+			const order: any[] = Reflect.getMetadata(MODULE_METADATA.IMPORTS, Isolated) ?? [];
+
+			expect(order).toContain(core.InvoiceScheduleScheduleModule);
+			expect(order).not.toContain(core.InvoiceScheduleMaintenanceModule);
 		});
 	});
 });
