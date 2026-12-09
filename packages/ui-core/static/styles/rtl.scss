@@ -43,6 +43,13 @@ html[lang^='fa'] .md-drppicker {
   font-family: 'Vazirmatn', Tahoma, sans-serif;
 }
 
+// Persian script must not inherit expanded tracking from Latin-oriented
+// component styles. Reset it throughout the UI so joined letters remain joined.
+html[lang^='fa'] body,
+html[lang^='fa'] body * {
+  letter-spacing: normal !important;
+}
+
 // Persian must use Vazirmatn throughout the complete UI, including shared
 // Nebular, Angular Material, form controls, tables, dialogs and third-party
 // component templates. Keep icon-font glyphs on their own font families.
