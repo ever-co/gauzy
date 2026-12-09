@@ -258,6 +258,32 @@ describe('Ever Cloud confirmed sign-up (HTTP, against a mock OpenID Provider)', 
 				expect(t.gauzyAuth.registered).toHaveLength(0);
 				expect(await t.store.get('pending-signup', waiting)).toBeFalsy();
 			});
+
+			it('never registers with outdated documents when that link is removed right after it was found', async () => {
+				const republished = { ...accepted, sha256: 'c'.repeat(64) };
+				t.terms.required = [{ ...republished, url: '/legal/tos', title: 'Terms of Service' } as never];
+				const identity = { issuer: t.issuer.issuer, subject: 'buyer' };
+				concurrentlyBeforeTheHold(async () => {
+					const user = t.accounts.addUser({ email: 'buyer@example.test' });
+					await t.accounts.link([user], identity, 'explicit');
+				});
+				// Unlinking takes no hold on the waiting sign-up: the other tab removes the link just after it was found.
+				const find = t.accounts.findLinkedUsers.bind(t.accounts);
+				let removed = false;
+				jest.spyOn(t.accounts, 'findLinkedUsers').mockImplementation(async (issuer: string, subject: string) => {
+					const found = await find(issuer, subject);
+					if (found.length && !removed) {
+						removed = true;
+						for (const link of t.accounts.links.filter((row) => row.issuer === issuer && row.subject === subject)) {
+							await t.accounts.removeLink(link);
+						}
+					}
+					return found;
+				});
+				await signIn('buyer', { email: 'buyer@example.test' });
+				expect(removed).toBe(true);
+				expect(t.gauzyAuth.registered).toHaveLength(0);
+			});
 		});
 
 		it('requires every document Gauzy currently requires before creating anything', async () => {

@@ -373,8 +373,8 @@ export class ZitadelSignupService {
 	 *
 	 * - Gone: signs in to the account a concurrent sign-in linked, if any; otherwise `{}`, and the caller
 	 *   offers the confirmation page.
-	 * - Its documents outdated ({@link termsOutdated}): signs in to the account a concurrent explicit link
-	 *   connected, if any; otherwise dropped and returned, so the caller offers the confirmation page again.
+	 * - Its documents outdated ({@link termsOutdated}): signs in to the account a concurrent sign-in linked, if
+	 *   any (never registers); otherwise dropped and returned, so the caller offers the confirmation page again.
 	 * - Otherwise: resumed with this record, so what a concurrent attempt wrote (a `userId`) is kept.
 	 */
 	private async resumeOrDrop(
@@ -393,10 +393,15 @@ export class ZitadelSignupService {
 			return { result: { type: 'workspaces', response } };
 		}
 		if (this.termsOutdated(pending)) {
-			// Linked in the meantime: explicit linking in another tab leaves this record in place, so sign in as
-			// `attempt` does. Only an identity that is still unlinked is offered the documents again.
-			if ((await this.accounts.findLinkedUsers(identity.issuer, identity.subject)).length) {
-				return { result: await this.attempt(pending, sid, hints) };
+			// Linked in the meantime (linking in another tab leaves this record in place): sign in to the
+			// accounts found here and nothing else. Not through `attempt`, whose own lookup could find the link
+			// removed meanwhile and go on to register with documents that are outdated. Only an identity that is
+			// still unlinked is offered the documents again.
+			const linked = await this.accounts.findLinkedUsers(identity.issuer, identity.subject);
+			if (linked.length) {
+				await this.store.delete('pending-signup', pendingKey);
+				const response = await this.workspaces.signIn(linked, identity, hints, sid);
+				return { result: { type: 'workspaces', response } };
 			}
 			await this.store.delete('pending-signup', pendingKey);
 			this.logger.log(
