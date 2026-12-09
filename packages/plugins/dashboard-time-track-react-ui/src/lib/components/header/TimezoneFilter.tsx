@@ -58,7 +58,7 @@ export function TimezoneFilter({ isTimezone = true, isTimeFormat = true }: Timez
 							{filter.timeFormatOptions.map((option) => (
 								<button type="button" key={option} className="gz-rtt-title" onClick={() => void pickFormat(option)}>
 									<i className="fas fa-check" style={{ visibility: filter.selectedTimeFormat === option ? 'visible' : 'hidden' }} />
-									<div>{option} hour</div>
+									<div>{option} {t('FORM.PLACEHOLDERS.HOURS')}</div>
 								</button>
 							))}
 						</div>
@@ -69,7 +69,7 @@ export function TimezoneFilter({ isTimezone = true, isTimeFormat = true }: Timez
 			<NbButton className="gz-rtt-popover-button" size="small" status="basic" aria-haspopup="dialog" aria-expanded={open}>
 				<div>
 					{isTimezone ? filter.timeZoneLabel : null}
-					{isTimeFormat ? ` / ${filter.selectedTimeFormat} hour` : null}
+					{isTimeFormat ? ` / ${filter.selectedTimeFormat} ${t('FORM.PLACEHOLDERS.HOURS')}` : null}
 				</div>
 				<NbIcon icon="more-vertical-outline" />
 			</NbButton>
