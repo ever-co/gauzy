@@ -11,35 +11,92 @@ import { pruneTypeOrmSkeletonMetadata } from './typeorm-skeleton-metadata';
 import { IMigrationOptions } from './migration-interface';
 import { MigrationUtils } from './migration-utils';
 import { MigrationLockingDataSource } from './migration-run-lock';
+import { logMigrationProgress } from './migration-progress';
+import { describePendingMigrations, listPendingMigrations } from './pending-migrations';
 import { isDatabaseType, isSqliteDB } from './../core/utils';
 
 /**
  * @description
  * Run pending database migrations. See [TypeORM migration docs](https://typeorm.io/#/migrations)
  *
+ * The one place a release applies its migrations when the API and the worker boot with
+ * `DB_MIGRATIONS_RUN=false`: `node migration.js migration:run`. It says what is pending, logs every migration
+ * as its `up()` starts and ends (with how long it took), and returns once all of them are applied, also when none
+ * was pending. On a failure it closes the connection and ends the process with status 1.
+ *
  * @param pluginConfig - Partial application plugin config
  */
 export async function runDatabaseMigrations(pluginConfig: Partial<ApplicationPluginConfig>): Promise<void> {
 	const config = await registerPluginConfig(pluginConfig);
 	const dataSource = await initializeDatabaseConnection(config);
+	let failed = false;
 
 	try {
+		const pending = await listPendingMigrations(dataSource);
+		if (isNotEmpty(pending)) {
+			console.log(chalk.blue(`Found ${describePendingMigrations(pending)}.`));
+		}
+		logMigrationProgress(dataSource);
+
 		const migrations = await dataSource.runMigrations({ transaction: 'each' });
 
 		if (isNotEmpty(migrations)) {
 			migrations.forEach((migration) => {
 				console.log(chalk.green(`Migration ${migration.name} has been run successfully!`));
 			});
+			console.log(chalk.green(`${migrations.length} migration(s) applied.`));
 		} else {
 			console.log(chalk.yellow(`There are no pending migrations to run.`));
 		}
 	} catch (error) {
+		failed = true;
 		console.error(chalk.black.bgRed('Error during migration run:'));
 		console.error(error);
-		process.exit(1);
 	} finally {
 		await shutdownDatabaseConnection(dataSource);
 	}
+
+	if (failed) {
+		// Ends the process at this line, with status 1: `process.exit` does not return, so no caller's
+		// `then` (the CLI ends a successful command with status 0 there) runs after a failed run.
+		process.exit(1);
+	}
+}
+
+/**
+ * @description
+ * Lists the migrations this build knows and the database has not recorded, without running any.
+ *
+ * @param pluginConfig - Partial application plugin config
+ * @returns The names of the pending migrations, oldest first
+ */
+export async function showPendingDatabaseMigrations(pluginConfig: Partial<ApplicationPluginConfig>): Promise<string[]> {
+	const config = await registerPluginConfig(pluginConfig);
+	const dataSource = await initializeDatabaseConnection(config);
+	let pending: string[] = [];
+	let failed = false;
+
+	try {
+		pending = await listPendingMigrations(dataSource);
+		if (isNotEmpty(pending)) {
+			console.log(chalk.yellow(`${pending.length} pending migration(s):`));
+			pending.forEach((name) => console.log(`  ${name}`));
+		} else {
+			console.log(chalk.green('There are no pending migrations.'));
+		}
+	} catch (error) {
+		failed = true;
+		console.error(chalk.black.bgRed('Error while listing the pending migrations:'));
+		console.error(error);
+	} finally {
+		await shutdownDatabaseConnection(dataSource);
+	}
+
+	if (failed) {
+		// As in runDatabaseMigrations: the process ends here with status 1, nothing after it runs.
+		process.exit(1);
+	}
+	return pending;
 }
 
 /**

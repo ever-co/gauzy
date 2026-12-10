@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { DataSource, Migration, MigrationExecutor, QueryRunner } from 'typeorm';
-import { DatabaseTypeEnum } from '@gauzy/config';
+import { DatabaseTypeEnum, migrationsStatementTimeoutMs } from '@gauzy/config';
 import { MYSQL_DRIVERS } from './migration-helpers';
 
 /**
@@ -9,6 +10,12 @@ import { MYSQL_DRIVERS } from './migration-helpers';
  * individual migrations take on their own timestamps (e.g. `1790000021000`).
  */
 export const MIGRATION_RUN_LOCK_KEYS: readonly [number, number] = [0x6761757a, 0x6d696772];
+
+/** How often a Postgres process that found the run lock taken asks for it again. */
+export const POSTGRES_MIGRATION_RUN_LOCK_POLL_MS = 1000;
+
+/** How often a Postgres process still waiting for the run lock says so. */
+export const POSTGRES_MIGRATION_RUN_LOCK_REPORT_MS = 60_000;
 
 /**
  * The start of the MySQL named lock held around a whole migration run. Named locks are server-wide, so the
@@ -43,15 +50,144 @@ export interface MigrationRunLock {
 	discardSession(queryRunner: QueryRunner): Promise<void>;
 }
 
-export const POSTGRES_MIGRATION_RUN_LOCK: MigrationRunLock = {
-	acquire: async (queryRunner) => {
-		await queryRunner.query('SELECT pg_advisory_lock($1, $2)', [...MIGRATION_RUN_LOCK_KEYS]);
-	},
-	release: async (queryRunner) => {
-		await queryRunner.query('SELECT pg_advisory_unlock($1, $2)', [...MIGRATION_RUN_LOCK_KEYS]);
-	},
-	discardSession: discardPostgresSession
-};
+/**
+ * What a run changes on the session that holds the lock, and how it takes that back before the session
+ * returns to the pool. A session whose `restore` fails is ended, never pooled.
+ */
+export interface MigrationRunSession {
+	prepare(queryRunner: QueryRunner): Promise<void>;
+	restore(queryRunner: QueryRunner): Promise<void>;
+}
+
+export const POSTGRES_SHOW_STATEMENT_TIMEOUT_SQL = 'SHOW statement_timeout';
+export const POSTGRES_SET_STATEMENT_TIMEOUT_SQL = `SELECT set_config('statement_timeout', $1, false)`;
+export const POSTGRES_RESET_STATEMENT_TIMEOUT_SQL = 'RESET statement_timeout';
+
+/** What the Postgres migration session can be given: tests silence it. */
+export interface PostgresMigrationRunSessionOptions {
+	/** The run's `statement_timeout` in milliseconds, 0 for none. */
+	readonly statementTimeoutMs: number;
+	readonly log?: (message: string) => void;
+}
+
+/**
+ * Gives the migrations their own `statement_timeout` (none, unless `DB_MIGRATIONS_STATEMENT_TIMEOUT` says
+ * otherwise) on the session that runs them, and gives the session its own back afterwards.
+ *
+ * A statement timeout protects the application from a runaway query. It comes with the session, from the
+ * role (`ALTER ROLE ... SET statement_timeout`), the database, the server or `DB_STATEMENT_TIMEOUT`, so the
+ * migrations ran under it too: on 2026-12-09 a role's 60 s limit cancelled `CREATE INDEX CONCURRENTLY` on a
+ * table of 21 million rows at every try, each one leaving an invalid index. Whoever runs the migrations, a
+ * build that long is their work, not a runaway query.
+ *
+ * Set for the session, not for a transaction: a concurrent index build runs outside any transaction. That
+ * needs a session of its own, as the run lock does (a direct connection, or a pooler in session mode).
+ */
+export function createPostgresMigrationRunSession(options: PostgresMigrationRunSessionOptions): MigrationRunSession {
+	const log = options.log ?? ((message: string) => console.log(message));
+	const wanted = String(options.statementTimeoutMs);
+
+	return {
+		prepare: async (queryRunner) => {
+			const [row] = await queryRunner.query(POSTGRES_SHOW_STATEMENT_TIMEOUT_SQL);
+			const before = String(row?.statement_timeout ?? '');
+			await queryRunner.query(POSTGRES_SET_STATEMENT_TIMEOUT_SQL, [wanted]);
+			// Postgres shows a limit with its unit (`1min`, `300ms`) and no limit as `0`.
+			const unchanged = before === wanted || before === `${wanted}ms`;
+			if (before && !unchanged) {
+				const now = options.statementTimeoutMs === 0 ? 'no limit' : `${wanted} ms`;
+				const session = before === '0' ? 'no limit' : before;
+				log(`The migrations run with a statement timeout of their own: ${now} (the session's: ${session}).`);
+			}
+		},
+		restore: async (queryRunner) => {
+			await queryRunner.query(POSTGRES_RESET_STATEMENT_TIMEOUT_SQL);
+		}
+	};
+}
+
+/** The session settings of a run against this database: only Postgres has any, and none with `keep`. */
+function migrationRunSessionFor(options: { readonly type?: string }): MigrationRunSession | undefined {
+	if (String(options.type) !== DatabaseTypeEnum.postgres) {
+		return undefined;
+	}
+	const statementTimeoutMs = migrationsStatementTimeoutMs();
+	return statementTimeoutMs === undefined ? undefined : createPostgresMigrationRunSession({ statementTimeoutMs });
+}
+
+/** One try for the run lock: answers at once, true when this session now holds it. */
+export const POSTGRES_TRY_LOCK_SQL = 'SELECT pg_try_advisory_lock($1, $2) AS "acquired"';
+export const POSTGRES_UNLOCK_SQL = 'SELECT pg_advisory_unlock($1, $2)';
+
+/** What the wait for the Postgres run lock can be given: tests shorten it and silence it. */
+export interface PostgresMigrationRunLockOptions {
+	/** Milliseconds between two tries. */
+	readonly pollMs?: number;
+	/** Milliseconds between two "still waiting" lines. */
+	readonly reportMs?: number;
+	readonly log?: (message: string) => void;
+}
+
+/**
+ * The Postgres run lock, taken by ASKING for it (`pg_try_advisory_lock`) every `pollMs` until it is free,
+ * never by waiting inside `pg_advisory_lock`.
+ *
+ * A session blocked inside `SELECT pg_advisory_lock(...)` is in the middle of a statement, so it holds a
+ * snapshot for as long as it waits. `CREATE INDEX CONCURRENTLY` waits for every transaction of the database
+ * whose snapshot is older than its own before each of its later phases. With the lock holder building such an
+ * index and a second process waiting for the lock, each waited for the other: Postgres reported a deadlock,
+ * failed the index build, the migration run failed, the waiting process took the lock and met the same
+ * deadlock against the first one, now retrying. Two booting API processes repeated that for 90 minutes on
+ * 2026-12-09, every round a full index build written to the WAL.
+ *
+ * Each try is one short statement that never blocks; between two tries the session is idle, in no
+ * transaction and with no snapshot, so the holder's index builds never wait for it.
+ */
+export function createPostgresMigrationRunLock(options: PostgresMigrationRunLockOptions = {}): MigrationRunLock {
+	const pollMs = options.pollMs ?? POSTGRES_MIGRATION_RUN_LOCK_POLL_MS;
+	const reportMs = options.reportMs ?? POSTGRES_MIGRATION_RUN_LOCK_REPORT_MS;
+	const log = options.log ?? ((message: string) => console.log(message));
+
+	return {
+		acquire: async (queryRunner) => {
+			const startedAt = Date.now();
+			let reportedAt: number | undefined;
+			for (;;) {
+				const [row] = await queryRunner.query(POSTGRES_TRY_LOCK_SQL, [...MIGRATION_RUN_LOCK_KEYS]);
+				if (isTrue(row?.acquired)) {
+					if (reportedAt !== undefined) {
+						log(`Migration run lock acquired after ${secondsSince(startedAt)} s.`);
+					}
+					return;
+				}
+				const now = Date.now();
+				if (reportedAt === undefined) {
+					log('Another process is running the database migrations: waiting for it to finish.');
+					reportedAt = now;
+				} else if (now - reportedAt >= reportMs) {
+					log(`Still waiting for the database migrations of another process (${secondsSince(startedAt)} s).`);
+					reportedAt = now;
+				}
+				await sleep(pollMs);
+			}
+		},
+		release: async (queryRunner) => {
+			await queryRunner.query(POSTGRES_UNLOCK_SQL, [...MIGRATION_RUN_LOCK_KEYS]);
+		},
+		discardSession: discardPostgresSession
+	};
+}
+
+export const POSTGRES_MIGRATION_RUN_LOCK: MigrationRunLock = createPostgresMigrationRunLock();
+
+/** A Postgres boolean as the driver hands it over (`true`), or as text (`t`, `true`). */
+function isTrue(value: unknown): boolean {
+	return value === true || value === 't' || value === 'true';
+}
+
+function secondsSince(startedAt: number): number {
+	return Math.round((Date.now() - startedAt) / 1000);
+}
 
 export const MYSQL_MIGRATION_RUN_LOCK: MigrationRunLock = {
 	acquire: acquireMySqlRunLock,
@@ -86,27 +222,34 @@ export function usesMigrationRunLock(options: { readonly type?: string }): boole
  * commits on its own, and the lock has to outlast all of them. Postgres and MySQL also release it when the
  * session ends, so a process that dies mid-run cannot leave the others waiting. If the explicit unlock
  * fails, the session is discarded rather than returned to the pool, where it would keep the lock.
+ *
+ * `session`, when given, is what the run changes on that connection (Postgres: its statement timeout). It is
+ * applied once the lock is held and taken back before the lock is released; a session that could not be put
+ * back as it was is discarded too.
  */
 export async function withMigrationRunLock<T>(
 	dataSource: Pick<DataSource, 'createQueryRunner'>,
 	run: (queryRunner: QueryRunner) => Promise<T>,
-	runLock: MigrationRunLock = POSTGRES_MIGRATION_RUN_LOCK
+	runLock: MigrationRunLock = POSTGRES_MIGRATION_RUN_LOCK,
+	session?: MigrationRunSession
 ): Promise<T> {
 	const queryRunner = dataSource.createQueryRunner();
-	let lockMayBeHeld = false;
+	// True while the session holds the lock or the run's settings: it must not go back to the pool like that.
+	let sessionIsTaken = false;
 	try {
 		await queryRunner.connect();
 		await runLock.acquire(queryRunner);
-		lockMayBeHeld = true;
+		sessionIsTaken = true;
 		try {
+			await session?.prepare(queryRunner);
 			return await run(queryRunner);
 		} finally {
 			// A failed unlock must not hide the run's own error; the session is discarded below instead.
-			const unlocked = await unlock(queryRunner, runLock);
-			lockMayBeHeld = !unlocked;
+			const givenBack = await unlock(queryRunner, runLock, session);
+			sessionIsTaken = !givenBack;
 		}
 	} finally {
-		if (lockMayBeHeld) {
+		if (sessionIsTaken) {
 			await runLock.discardSession(queryRunner);
 		} else {
 			await queryRunner.release();
@@ -114,12 +257,20 @@ export async function withMigrationRunLock<T>(
 	}
 }
 
-/** Releases the lock, after rolling back anything a failed migration left open; false if that failed. */
-async function unlock(queryRunner: QueryRunner, runLock: MigrationRunLock): Promise<boolean> {
+/**
+ * Rolls back anything a failed migration left open, takes the run's session settings back, then releases the
+ * lock; false if any of that failed.
+ */
+async function unlock(
+	queryRunner: QueryRunner,
+	runLock: MigrationRunLock,
+	session?: MigrationRunSession
+): Promise<boolean> {
 	try {
 		if (queryRunner.isTransactionActive) {
 			await queryRunner.rollbackTransaction();
 		}
+		await session?.restore(queryRunner);
 		await runLock.release(queryRunner);
 		return true;
 	} catch {
@@ -189,8 +340,8 @@ async function discardMySqlSession(queryRunner: QueryRunner): Promise<void> {
 /**
  * A `DataSource` whose migration runs are one-at-a-time across processes on Postgres and MySQL.
  *
- * The Gauzy API and the Teams API run the same image against one database, and both run the pending
- * migrations when they boot (`migrationsRun`). TypeORM reads the executed migrations, runs the missing
+ * The Gauzy API and the Teams API run the same image against one database, and unless `DB_MIGRATIONS_RUN=false`
+ * both run the pending migrations when they boot (`migrationsRun`). TypeORM reads the executed migrations, runs the missing
  * ones and records each — and nothing stopped the second process from reading that list before the
  * first had written to it. Each migration then ran twice (harmlessly: they are idempotent, and the
  * newer ones serialize their own statements with an advisory lock) and was RECORDED twice, two rows
@@ -220,7 +371,8 @@ export class MigrationLockingDataSource extends DataSource {
 				executor.fake = options?.fake ?? false;
 				return executor.executePendingMigrations();
 			},
-			runLock
+			runLock,
+			migrationRunSessionFor(this.options)
 		);
 	}
 }

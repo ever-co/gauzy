@@ -856,6 +856,23 @@ describe('API boot order: the settings files are read before the plugin list is 
 		expect(main).not.toMatch(/loadEnv\(\)/);
 	});
 
+	// The migration CLI builds the same plugin list as the API: the switches decide whose migrations it knows.
+	it('preload-env is the first import of migration.ts', () => {
+		const cli = readFileSync(join(__dirname, 'migration.ts'), 'utf8');
+		const firstImport = cli.split(/\r?\n/).find((line) => /^import\b/.test(line));
+		expect(firstImport).toBe("import './preload-env';");
+	});
+
+	// A deployment with DB_MIGRATIONS_RUN=false applies its migrations with `node migration.js migration:run`,
+	// so the built API (and the Docker image made from it) must hold migration.js beside main.js.
+	it('the API build compiles the migration CLI as a second entry point', () => {
+		const project = JSON.parse(readFileSync(join(__dirname, '..', 'project.json'), 'utf8'));
+		expect(project.targets.build.options.additionalEntryPoints).toContainEqual({
+			entryName: 'migration',
+			entryPath: 'apps/api/src/migration.ts'
+		});
+	});
+
 	/** Starts the API's env loading in a working directory holding `files`, then builds the plugin list. */
 	function bootIn(files: Record<string, string>): unknown[] {
 		const cwd = process.cwd();
