@@ -1,0 +1,478 @@
+<nb-card class="details" role="dialog" aria-labelledby="project-budget-details-title">
+	<!-- ── Header: which project, and over which range ───────────────────── -->
+	<nb-card-header class="details-header">
+		<div class="header-main">
+			<h5 class="details-title" id="project-budget-details-title">
+				{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.TITLE' | translate }}
+			</h5>
+			<div class="header-meta">
+				<span class="stepper">
+					<button
+						type="button"
+						class="step-button"
+						[disabled]="!hasPreviousProject"
+						[nbTooltip]="'REPORT_PAGE.PROJECT_BUDGET.DETAILS.PREVIOUS_PROJECT' | translate"
+						[attr.aria-label]="'REPORT_PAGE.PROJECT_BUDGET.DETAILS.PREVIOUS_PROJECT' | translate"
+						(click)="stepProject(-1)"
+					>
+						<nb-icon icon="chevron-left-outline"></nb-icon>
+					</button>
+					@if (row?.project) {
+						<span class="header-project">
+							<ga-project-column-view [project]="row.project"></ga-project-column-view>
+						</span>
+					} @else {
+						<span>{{ 'REPORT_PAGE.NO_PROJECT' | translate }}</span>
+					}
+					<button
+						type="button"
+						class="step-button"
+						[disabled]="!hasNextProject"
+						[nbTooltip]="'REPORT_PAGE.PROJECT_BUDGET.DETAILS.NEXT_PROJECT' | translate"
+						[attr.aria-label]="'REPORT_PAGE.PROJECT_BUDGET.DETAILS.NEXT_PROJECT' | translate"
+						(click)="stepProject(1)"
+					>
+						<nb-icon icon="chevron-right-outline"></nb-icon>
+					</button>
+				</span>
+				@if (rangeStart) {
+					<span class="meta-separator" aria-hidden="true"></span>
+					<span class="header-date">
+						{{ rangeStart | dateFormat }}
+						@if (isMultiDay) {
+							&ndash; {{ rangeEnd | dateFormat }}
+						}
+					</span>
+				}
+			</div>
+		</div>
+		<button type="button" class="icon-button" [attr.aria-label]="'BUTTONS.CLOSE' | translate" (click)="close()">
+			<nb-icon icon="close-outline"></nb-icon>
+		</button>
+	</nb-card-header>
+
+	<nb-card-body class="details-body">
+		<!-- ── Over the budget: said in words, before the figures ─────────── -->
+		@if (overBudget > 0) {
+			<p class="over-note" role="status">
+				<nb-icon icon="alert-triangle-outline" aria-hidden="true"></nb-icon>
+				{{
+					'REPORT_PAGE.PROJECT_BUDGET.DETAILS.OVER_BUDGET_NOTE'
+						| translate
+							: {
+									over: isCost
+										? (overBudget
+											| currency: organization?.currency : 'symbol'
+											| position: organization?.currencyPosition)
+										: (overBudget * 3600 | durationFormat),
+									percent: percentage
+								}
+				}}
+			</p>
+		}
+
+		<!-- ── The line in four figures, and how much of the budget it used ── -->
+		<section class="summary">
+			<div class="summary-cell">
+				<span class="summary-label">{{ 'REPORT_PAGE.BUDGET' | translate }}</span>
+				<span class="summary-value">
+					@if (budget > 0) {
+						<ng-container [ngTemplateOutlet]="amountEl" [ngTemplateOutletContext]="{ $implicit: budget }"></ng-container>
+					} @else {
+						<span class="muted">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.NO_BUDGET' | translate }}</span>
+					}
+				</span>
+				<span class="summary-compare">
+					{{
+						(isCost ? 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.BUDGET_COST' : 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.BUDGET_HOURS')
+							| translate
+					}}
+				</span>
+			</div>
+			<div class="summary-cell">
+				<span class="summary-label">{{ 'REPORT_PAGE.SPENT' | translate }}</span>
+				<span class="summary-value summary-value--hero">
+					<ng-container [ngTemplateOutlet]="amountEl" [ngTemplateOutletContext]="{ $implicit: spent }"></ng-container>
+				</span>
+				@if (isCost && !loading && !failed) {
+					<span class="summary-compare">
+						{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.TIME_LOGGED' | translate: { duration: (totalDuration | durationFormat) } }}
+					</span>
+				}
+			</div>
+			<div class="summary-cell">
+				@if (overBudget > 0) {
+					<span class="summary-label">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.OVER_BUDGET' | translate }}</span>
+					<span class="summary-value summary-value--over">
+						<ng-container [ngTemplateOutlet]="amountEl" [ngTemplateOutletContext]="{ $implicit: overBudget }"></ng-container>
+					</span>
+				} @else {
+					<span class="summary-label">{{ 'REPORT_PAGE.REMAINING' | translate }}</span>
+					<span class="summary-value">
+						<ng-container [ngTemplateOutlet]="amountEl" [ngTemplateOutletContext]="{ $implicit: remaining }"></ng-container>
+					</span>
+				}
+			</div>
+			<div class="summary-cell">
+				<span class="summary-label">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.USED' | translate }}</span>
+				<span class="summary-value">{{ percentage }}%</span>
+			</div>
+			<div class="summary-usage">
+				<span class="bar-track" role="img" [attr.aria-label]="percentage + '%'">
+					<span
+						class="bar-fill bar-fill--usage"
+						[class.bar-fill--over]="overBudget > 0"
+						[style.width.%]="widthOf(percentage, 100)"
+					></span>
+				</span>
+			</div>
+		</section>
+
+		@if (rowStale) {
+			<p class="panel-note row-note" role="status">
+				<nb-icon icon="alert-circle-outline" aria-hidden="true"></nb-icon>
+				<span>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.FIGURES_UNAVAILABLE' | translate }}</span>
+				<button type="button" nbButton ghost size="tiny" status="basic" (click)="retryRow()">
+					{{ 'BUTTONS.RETRY' | translate }}
+				</button>
+			</p>
+		}
+
+		<div class="breakdown" [nbSpinner]="loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
+			@if (failed) {
+				<p class="panel-note">
+					<nb-icon icon="alert-circle-outline" aria-hidden="true"></nb-icon>
+					{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.UNAVAILABLE' | translate }}
+				</p>
+			} @else {
+				<!-- ── A cost budget whose entries could not all be priced: time only, said in words ── -->
+				@if (costsUnavailable) {
+					<p class="panel-note costs-note" role="status">
+						<nb-icon icon="alert-circle-outline" aria-hidden="true"></nb-icon>
+						<span>{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.COSTS_UNAVAILABLE' | translate }}</span>
+						<button type="button" nbButton ghost size="tiny" status="basic" (click)="retryCosts()">
+							{{ 'BUTTONS.RETRY' | translate }}
+						</button>
+					</p>
+				}
+
+				<!-- ── The entries add up to less than Spent, the report's own count: said in words ── -->
+				@if (listsLessThanSpent) {
+					<p class="panel-note listed-note" role="status">
+						<nb-icon icon="info-outline" aria-hidden="true"></nb-icon>
+						<span>
+							{{
+								'REPORT_PAGE.PROJECT_BUDGET.DETAILS.LISTED_LESS_THAN_SPENT'
+									| translate
+										: {
+												listed: isCost
+													? (listedAmount
+														| currency: organization?.currency : 'symbol'
+														| position: organization?.currencyPosition)
+													: (listedAmount * 3600 | durationFormat),
+												spent: isCost
+													? (spent
+														| currency: organization?.currency : 'symbol'
+														| position: organization?.currencyPosition)
+													: (spent * 3600 | durationFormat)
+											}
+							}}
+						</span>
+					</p>
+				}
+
+				<!-- ── A second strip: who worked on it, and how ───────────── -->
+				<section class="summary summary--secondary">
+					<div class="summary-cell">
+						<span class="summary-label">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.MEMBERS' | translate }}</span>
+						<span class="summary-value">{{ members.length }}</span>
+					</div>
+					<div class="summary-cell">
+						<span class="summary-label">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.ENTRIES' | translate }}</span>
+						<span class="summary-value">{{ entryCount }}</span>
+					</div>
+					<div class="summary-cell">
+						<span class="summary-label">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.AVG_ACTIVITY' | translate }}</span>
+						<span class="summary-value">{{ activity !== null ? activity + '%' : '—' }}</span>
+					</div>
+					<div class="summary-cell">
+						<span class="summary-label">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.BILLABLE' | translate }}</span>
+						<span class="summary-value">
+							{{ billable | durationFormat }}
+							<span class="summary-share">{{ billableShare }}%</span>
+						</span>
+					</div>
+				</section>
+
+				<!-- ── By member ────────────────────────────────────────────── -->
+				<section class="panel">
+					<header class="panel-heading">
+						<h6 class="panel-title">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.BY_MEMBER' | translate }}</h6>
+						@if (showsCost && members.length) {
+							<span class="panel-caption">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.COST_NOTE' | translate }}</span>
+						}
+					</header>
+					@if (members.length) {
+						<ul class="bars">
+							@for (member of members; track member.id) {
+								<li class="bar-row bar-row--wide">
+									<span class="bar-label">
+										@if (member.employee) {
+											<ngx-avatar
+												class="report-table"
+												[src]="member.employee.user?.imageUrl"
+												[name]="memberName(member.employee)"
+												[id]="member.employee.id"
+												[employee]="member.employee"
+											></ngx-avatar>
+										} @else {
+											<span class="muted">{{ 'REPORT_PAGE.NO_EMPLOYEE' | translate }}</span>
+										}
+									</span>
+									<span class="bar-track">
+										<span class="bar-fill" [style.width.%]="member.share"></span>
+									</span>
+									<span class="bar-value" [attr.title]="showsCost ? (member.duration | durationFormat) : null">
+										@if (showsCost) {
+											<ng-container
+												[ngTemplateOutlet]="moneyEl"
+												[ngTemplateOutletContext]="{ $implicit: member.cost }"
+											></ng-container>
+										} @else {
+											{{ member.duration | durationFormat }}
+										}
+										<span class="bar-share">{{ member.share }}%</span>
+									</span>
+								</li>
+							}
+						</ul>
+					} @else if (!loading) {
+						<p class="panel-empty">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.NO_TIME' | translate }}</p>
+					}
+				</section>
+
+				<!-- ── Over time: by day, week or month across the range ───── -->
+				@if (periods.length > 1) {
+					<section class="panel">
+						<header class="panel-heading">
+							<h6 class="panel-title">{{ periodTitle | translate }}</h6>
+							@if (!loading && periodUnit === 'day') {
+								<span class="panel-caption">
+									{{
+										'REPORT_PAGE.TIME_LIMIT.DETAILS.DAYS_WORKED'
+											| translate: { count: periodsWorked, total: periods.length }
+									}}
+								</span>
+							}
+						</header>
+						<ul class="bars">
+							@for (period of periods; track period.start) {
+								<li
+									class="bar-row"
+									[class.bar-row--wide]="periodUnit !== 'day'"
+									[class.bar-row--empty]="!period.duration"
+								>
+									<span class="bar-label">
+										@if (periodUnit === 'day') {
+											{{ period.start | dateFormat }}
+										} @else {
+											{{ period.label }}
+										}
+									</span>
+									<span class="bar-track">
+										<span class="bar-fill" [style.width.%]="widthOf(measureOf(period), maxPeriod)"></span>
+									</span>
+									<span class="bar-value" [attr.title]="showsCost && period.duration ? (period.duration | durationFormat) : null">
+										@if (!period.duration) {
+											—
+										} @else if (showsCost) {
+											<ng-container
+												[ngTemplateOutlet]="moneyEl"
+												[ngTemplateOutletContext]="{ $implicit: period.cost }"
+											></ng-container>
+										} @else {
+											{{ period.duration | durationFormat }}
+										}
+									</span>
+								</li>
+							}
+						</ul>
+					</section>
+				}
+
+				<!-- ── Time by type ─────────────────────────────────────────── -->
+				@if (types.length) {
+					<section class="panel">
+						<header class="panel-heading">
+							<h6 class="panel-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.TIME_SPLIT' | translate }}</h6>
+						</header>
+						<ul class="bars">
+							@for (item of types; track item.type) {
+								<li class="bar-row">
+									<span class="bar-label type-label">
+										<span class="swatch swatch--{{ item.type | lowercase }}"></span>
+										{{ item.label | translate }}
+									</span>
+									<span class="bar-track">
+										<span class="bar-fill bar-fill--{{ item.type | lowercase }}" [style.width.%]="item.share"></span>
+									</span>
+									<span class="bar-value">
+										{{ item.duration | durationFormat }}
+										<span class="bar-share">{{ item.share }}%</span>
+									</span>
+								</li>
+							}
+						</ul>
+					</section>
+				}
+
+				<!-- ── Tasks, longest first ─────────────────────────────────── -->
+				@if (tasks.length) {
+					<section class="panel">
+						<header class="panel-heading">
+							<h6 class="panel-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.TOP_TASKS' | translate }}</h6>
+						</header>
+						<ul class="list">
+							@for (task of tasks; track task.id) {
+								<li class="list-row">
+									<span class="list-name">
+										@if (task.taskId) {
+											<a class="list-title entity-link" [routerLink]="taskLink(task.taskId)" (click)="close()">
+												{{ task.title }}
+											</a>
+										} @else {
+											<span class="list-title muted">{{ 'REPORT_PAGE.NO_TASK' | translate }}</span>
+										}
+										<span class="list-sub">
+											{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.ENTRY_COUNT' | translate: { count: task.entries } }}
+											@if (showsCost) {
+												&middot;
+												<ng-container
+													[ngTemplateOutlet]="moneyEl"
+													[ngTemplateOutletContext]="{ $implicit: task.cost }"
+												></ng-container>
+											}
+										</span>
+									</span>
+									<span class="list-value">{{ task.duration | durationFormat }}</span>
+								</li>
+							}
+						</ul>
+					</section>
+				}
+
+				<!-- ── The time entries themselves ──────────────────────────── -->
+				@if (entries.length) {
+					<section class="panel">
+						<header class="panel-heading">
+							<h6 class="panel-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.ENTRIES' | translate }}</h6>
+							<span class="panel-caption">{{ entryCount }}</span>
+						</header>
+						<ul class="list">
+							@for (log of entries; track log.id) {
+								<!-- A click anywhere on the row opens the entry; the keyboard and screen readers reach it by its
+								     own button, the entry's time, whose click comes up to the row. -->
+								<li class="list-row entry-row" (click)="openEntry(log)">
+									<button type="button" class="entry-time entry-open" [attr.aria-label]="entryLabel(log)">
+										@if (isMultiDay) {
+											<span class="entry-date">
+												{{ log.startedAt | utcToTimezone: timeZone | dateFormat }}
+											</span>
+										}
+										<span>
+											{{ log.startedAt | utcToTimezone: timeZone | timeFormat: timeFormat : false }}
+											&ndash;
+											@if (log.isRunning) {
+												{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.RUNNING' | translate }}
+											} @else {
+												{{ log.stoppedAt | utcToTimezone: timeZone | timeFormat: timeFormat : false }}
+											}
+										</span>
+									</button>
+									<span class="list-name">
+										@if (log.task?.id) {
+											<a
+												class="list-title entity-link"
+												[routerLink]="taskLink(log.task.id)"
+												(click)="$event.stopPropagation(); close()"
+											>
+												{{ log.task.title }}
+											</a>
+										} @else {
+											<span class="list-title muted">{{ 'REPORT_PAGE.NO_TASK' | translate }}</span>
+										}
+										<span class="list-sub">
+											{{ memberName(log.employee) || ('REPORT_PAGE.NO_EMPLOYEE' | translate) }}
+										</span>
+										@if (log.description) {
+											<span class="list-note" [title]="log.description">{{ log.description }}</span>
+										}
+									</span>
+									<span class="entry-type">
+										<span class="swatch swatch--{{ (log.logType || 'TRACKED') | lowercase }}"></span>
+										{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.' + (log.logType || 'TRACKED') | translate }}
+									</span>
+									<span
+										class="entry-activity"
+										[class.entry-activity--low]="activityOf(log) !== null && activityOf(log) < lowActivity"
+										[attr.title]="
+											activityOf(log) !== null && activityOf(log) < lowActivity
+												? ('REPORT_PAGE.TIME_LIMIT.DETAILS.LOW_ACTIVITY' | translate)
+												: ('REPORT_PAGE.ACTIVITY' | translate)
+										"
+									>
+										{{ activityOf(log) !== null ? activityOf(log) + '%' : '—' }}
+									</span>
+									<span class="list-value">{{ log.duration | durationFormat }}</span>
+								</li>
+							}
+						</ul>
+						@if (moreEntries > 0) {
+							<p class="panel-caption">
+								{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.MORE_ENTRIES' | translate: { count: moreEntries } }}
+							</p>
+						}
+					</section>
+				}
+			}
+		</div>
+	</nb-card-body>
+
+	<nb-card-footer class="details-footer">
+		<div class="footer-links">
+			@if (projectLink) {
+				<a class="footer-link" [routerLink]="projectLink" (click)="close()">
+					<nb-icon icon="briefcase-outline" aria-hidden="true"></nb-icon>
+					<span class="footer-link-text">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.OPEN_PROJECT' | translate }}</span>
+				</a>
+			}
+		</div>
+		<div class="footer-actions">
+			<button
+				nbButton
+				status="basic"
+				ghost
+				size="tiny"
+				class="pdf-button"
+				[disabled]="!exportReady"
+				(click)="downloadPdf()"
+			>
+				<nb-icon icon="file-text-outline"></nb-icon>
+				{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.DOWNLOAD_PDF' | translate }}
+			</button>
+		</div>
+	</nb-card-footer>
+</nb-card>
+
+<!-- A budget figure: hours as a duration, money in the organization's currency. -->
+<ng-template let-value #amountEl>
+	@if (isCost) {
+		<ng-container [ngTemplateOutlet]="moneyEl" [ngTemplateOutletContext]="{ $implicit: value }"></ng-container>
+	} @else {
+		{{ value * 3600 | durationFormat }}
+	}
+</ng-template>
+
+<ng-template let-value #moneyEl>
+	{{ value | currency: organization?.currency : 'symbol' | position: organization?.currencyPosition }}
+</ng-template>

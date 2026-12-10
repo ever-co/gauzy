@@ -140,11 +140,31 @@ export class ClientRatesQueryDTO {
 export class TimeLogDailyReportQueryDTO extends IntersectionType(TimeLogQueryDTO, ClientRatesQueryDTO) {}
 
 /**
+ * Asks the entry list for the time logs that hold no time slot as well. Offered on the entry list only; every other
+ * time log read drops it, so no report, total or statistic changes.
+ */
+export class SlotlessLogsQueryDTO {
+	@ApiPropertyOptional({
+		type: () => Boolean,
+		description:
+			'Also list the worked time logs that hold no time slot (imported or restored time, a timer that has not sent ' +
+			'its first slot), as the project and client budgets count them. With activityLevel, the list still keeps to ' +
+			'the logs with a slot in that range. Without it, the answer is unchanged.'
+	})
+	@IsOptional()
+	@Transform(({ value }: TransformFnParams) => parseToBoolean(value))
+	readonly includeSlotless?: boolean;
+}
+
+/**
  * Get time log list request DTO validation: the filters above plus an optional page (`take`, and
- * `skip` as a 1-based page number), and the client rates on request. Without `take` the whole list is returned, as
- * the timesheet and dashboard clients that sum it expect.
+ * `skip` as a 1-based page number), the client rates on request and the logs without a time slot on request. Without
+ * `take` the whole list is returned, as the timesheet and dashboard clients that sum it expect.
  */
 export class TimeLogListQueryDTO extends IntersectionType(
 	TimeLogQueryDTO,
-	IntersectionType(PickType(BaseQueryDTO, ['take', 'skip']), ClientRatesQueryDTO)
+	IntersectionType(
+		PickType(BaseQueryDTO, ['take', 'skip']),
+		IntersectionType(ClientRatesQueryDTO, SlotlessLogsQueryDTO)
+	)
 ) {}
