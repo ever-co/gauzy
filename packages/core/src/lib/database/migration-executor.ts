@@ -57,6 +57,8 @@ export async function runDatabaseMigrations(pluginConfig: Partial<ApplicationPlu
 	}
 
 	if (failed) {
+		// Ends the process at this line, with status 1: `process.exit` does not return, so no caller's
+		// `then` (the CLI ends a successful command with status 0 there) runs after a failed run.
 		process.exit(1);
 	}
 }
@@ -91,6 +93,7 @@ export async function showPendingDatabaseMigrations(pluginConfig: Partial<Applic
 	}
 
 	if (failed) {
+		// As in runDatabaseMigrations: the process ends here with status 1, nothing after it runs.
 		process.exit(1);
 	}
 	return pending;
