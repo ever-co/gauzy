@@ -70,6 +70,11 @@ Run the migrations from exactly one place per release, before the new processes 
 
 Rules that keep it safe:
 
+- **Give the migration run the API's whole environment, not only the database settings.**
+  It loads the same configuration as the API. A production build checks its secrets while
+  it loads (`JWT_SECRET`, `JWT_REFRESH_TOKEN_SECRET`, `JWT_VERIFICATION_TOKEN_SECRET`,
+  `EXPRESS_SESSION_SECRET`) and refuses to start without them, the migration CLI included.
+  On Kubernetes, give the Job the same `envFrom` as the API Deployment.
 - **Give the migration run every plugin switch that any process sharing the database
   turns on.** A plugin's migrations are known only to a process that loads the plugin, and
   plugins load by environment variable (`GAUZY_INBOX_ENABLED`, `ZITADEL_ENABLED`, …). A

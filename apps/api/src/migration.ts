@@ -20,8 +20,9 @@ import { pluginConfig } from './plugin.config';
  * the one place a release applies its migrations when the API and the worker boot with
  * `DB_MIGRATIONS_RUN=false`.
  *
- * It reads the same environment as the API: the database settings, and the plugin switches (the
- * `*_ENABLED` variables), which decide whose migrations it knows. Run it with every switch that any process
+ * It reads the same environment as the API: the database settings, the secrets a production build refuses
+ * to start without (JWT_SECRET and the like), and the plugin switches (the `*_ENABLED` variables), which
+ * decide whose migrations it knows. Run it with the API's environment, and with every switch that any process
  * sharing the database turns on.
  *
  * Exit status: 0 once the command has done its work (`migration:run`: every migration is applied, also when
