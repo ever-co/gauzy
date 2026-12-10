@@ -28,7 +28,7 @@ class SeedPermissions1790000021100 implements MigrationInterface {
 describe('logMigrationProgress', () => {
 	const queryRunner = {} as QueryRunner;
 
-	it('logs when a migration starts and when it is applied, and runs it with the same query runner', async () => {
+	it('logs when up() starts and when it finishes, and runs it with the same query runner', async () => {
 		const migration = new AddActivityIndex1790000021000();
 		const lines: string[] = [];
 		logMigrationProgress({ migrations: [migration] }, (line) => lines.push(line));
@@ -38,7 +38,7 @@ describe('logMigrationProgress', () => {
 		expect(migration.ranWith).toBe(queryRunner);
 		expect(lines).toHaveLength(2);
 		expect(lines[0]).toBe('[migration] AddActivityIndex1790000021000: started');
-		expect(lines[1]).toMatch(/^\[migration\] AddActivityIndex1790000021000: applied in \d+ ms$/);
+		expect(lines[1]).toMatch(/^\[migration\] AddActivityIndex1790000021000: up\(\) finished in \d+ ms$/);
 	});
 
 	it('logs a failed migration and passes its error on', async () => {

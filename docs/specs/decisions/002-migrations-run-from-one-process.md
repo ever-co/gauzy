@@ -44,9 +44,10 @@ deployment where several processes share one database:
     node migration.js migration:pending   # list what is pending, run nothing
     ```
 
-    `migration:run` says what is pending, logs each migration when it starts and when it is
-    applied (with its duration) and exits `0` once everything is applied, also when nothing
-    was pending. It exits `1` on a failure, and so does an unknown or missing command.
+    `migration:run` says what is pending, logs each migration when its `up()` starts and
+    when it finishes (with its duration), lists what it applied and exits `0` once everything
+    is applied, also when nothing was pending. It exits `1` on a failure, and so does an
+    unknown or missing command.
     `migration:pending` exits `2` when migrations are pending.
 
 4. **The Postgres run lock no longer waits inside a statement.** A process that finds the
@@ -72,9 +73,13 @@ Rules that keep it safe:
   plugins load by environment variable (`GAUZY_INBOX_ENABLED`, `ZITADEL_ENABLED`, …). A
   process that knows a migration the run did not apply waits at boot and names it in its
   log.
-- **A failed run changes nothing for the running release.** Each migration commits on its
-  own, so a failed run keeps what it applied; the new processes keep waiting and the old
-  ones keep serving. Fix the cause, run `migration:run` again.
+- **A failed run keeps the migrations it applied.** Each migration commits on its own, so
+  the migrations before the failing one stay in place. The new processes keep waiting and
+  the old ones keep serving, now against a partly migrated schema: check that the running
+  release works with it (it does when migrations are backward compatible). On MySQL a DDL
+  statement commits by itself, so the failing migration can also leave some of its own
+  statements applied: look at what it left before running it again. Fix the cause, then
+  run `migration:run` again.
 - **Rolling back the application** needs no migration step when the migrations are
   backward compatible: the older build has nothing pending and boots. `migration:revert`
   reverts the last migration only and is a manual, deliberate step.

@@ -138,19 +138,24 @@ describePostgres('migration run lock on a real Postgres', () => {
 	it('CONTROL: a process waiting inside pg_advisory_lock deadlocks the index the holder builds concurrently', async () => {
 		await holder.query('SELECT pg_advisory_lock($1, $2)', KEYS);
 		const waiting = outcome(waiter.query('SELECT pg_advisory_lock($1, $2)', KEYS));
-		await until(async () => (await runLock()).waiting === 1);
-		// Past the waiter's own deadlock check, which finds nothing yet: the holder is not waiting for anyone.
-		await sleep(deadlockTimeoutMs + 500);
+		let waited: { code?: string } | undefined;
+		try {
+			await until(async () => (await runLock()).waiting === 1);
+			// Past the waiter's own deadlock check, which finds nothing yet: the holder is not waiting for anyone.
+			await sleep(deadlockTimeoutMs + 500);
 
-		const build = await outcome(holder.query(`CREATE INDEX CONCURRENTLY "${INDEX}" ON "${TABLE}" ("value")`));
+			const build = await outcome(holder.query(`CREATE INDEX CONCURRENTLY "${INDEX}" ON "${TABLE}" ("value")`));
 
-		// The index build is the victim, and what it leaves is an index Postgres never uses.
-		expect(build?.code).toBe(DEADLOCK_DETECTED);
-		expect(await indexIsValid()).toBe(false);
-
-		await holder.query('SELECT pg_advisory_unlock($1, $2)', KEYS);
-		expect(await waiting).toBeUndefined();
-		await waiter.query('SELECT pg_advisory_unlock($1, $2)', KEYS);
+			// The index build is the victim, and what it leaves is an index Postgres never uses.
+			expect(build?.code).toBe(DEADLOCK_DETECTED);
+			expect(await indexIsValid()).toBe(false);
+		} finally {
+			// Whatever the assertions said, both sessions let the lock go: the next case uses them again.
+			await holder.query('SELECT pg_advisory_unlock($1, $2)', KEYS);
+			waited = await waiting;
+			await waiter.query('SELECT pg_advisory_unlock($1, $2)', KEYS);
+		}
+		expect(waited).toBeUndefined();
 	});
 
 	it('a process asking with pg_try_advisory_lock lets the holder build its index, then gets the lock', async () => {
@@ -159,28 +164,38 @@ describePostgres('migration run lock on a real Postgres', () => {
 		await lock.acquire(runnerOf(holder));
 
 		let acquired = false;
+		let holderHasReleased = false;
 		const waiting = lock.acquire(runnerOf(waiter)).then(() => {
 			acquired = true;
 		});
-		await until(() => messages.length > 0);
-		// As long as the CONTROL waited before its index build.
-		await sleep(deadlockTimeoutMs + 500);
+		try {
+			await until(() => messages.length > 0);
+			// As long as the CONTROL waited before its index build.
+			await sleep(deadlockTimeoutMs + 500);
 
-		// No statement of the waiter is open inside the database.
-		expect(await runLock()).toEqual({ held: 1, waiting: 0 });
+			// No statement of the waiter is open inside the database.
+			expect(await runLock()).toEqual({ held: 1, waiting: 0 });
 
-		const build = await outcome(holder.query(`CREATE INDEX CONCURRENTLY "${INDEX}" ON "${TABLE}" ("value")`));
+			const build = await outcome(holder.query(`CREATE INDEX CONCURRENTLY "${INDEX}" ON "${TABLE}" ("value")`));
 
-		expect(build).toBeUndefined();
-		expect(await indexIsValid()).toBe(true);
-		expect(acquired).toBe(false);
+			expect(build).toBeUndefined();
+			expect(await indexIsValid()).toBe(true);
+			expect(acquired).toBe(false);
 
-		await lock.release(runnerOf(holder));
-		await waiting;
+			await lock.release(runnerOf(holder));
+			holderHasReleased = true;
+			await waiting;
 
-		expect(acquired).toBe(true);
-		expect(await runLock()).toEqual({ held: 1, waiting: 0 });
-		await lock.release(runnerOf(waiter));
+			expect(acquired).toBe(true);
+			expect(await runLock()).toEqual({ held: 1, waiting: 0 });
+		} finally {
+			// Whatever the assertions said, both sessions let the lock go: the next case uses them again.
+			if (!holderHasReleased) {
+				await lock.release(runnerOf(holder));
+			}
+			await waiting.catch(() => undefined);
+			await lock.release(runnerOf(waiter));
+		}
 		expect(await runLock()).toEqual({ held: 0, waiting: 0 });
 	});
 
@@ -195,9 +210,17 @@ describePostgres('migration run lock on a real Postgres', () => {
 				migrationsTransactionMode: 'each'
 			});
 		const [first, second] = [process(), process()];
-		await Promise.all([first.initialize(), second.initialize()]);
 
 		try {
+			// Both connect before anything is checked, so a source that did connect is closed below even when
+			// the other one could not.
+			const connected = await Promise.allSettled([first.initialize(), second.initialize()]);
+			for (const result of connected) {
+				if (result.status === 'rejected') {
+					throw result.reason;
+				}
+			}
+
 			const [byFirst, bySecond] = await Promise.all([
 				first.runMigrations({ transaction: 'each' }),
 				second.runMigrations({ transaction: 'each' })
@@ -212,7 +235,9 @@ describePostgres('migration run lock on a real Postgres', () => {
 			expect(await runLock()).toEqual({ held: 0, waiting: 0 });
 		} finally {
 			jest.restoreAllMocks();
-			await Promise.all([first.destroy(), second.destroy()]);
+			await Promise.all(
+				[first, second].filter((source) => source.isInitialized).map((source) => source.destroy())
+			);
 		}
 	});
 });

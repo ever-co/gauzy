@@ -5,6 +5,10 @@ import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
  * took: a run of many migrations, some of them hours long, then shows where it is. TypeORM calls `up()` on
  * these same instances and only for the pending migrations, so nothing is logged for an applied one.
  *
+ * The closing line says that `up()` finished, not that the migration is applied: TypeORM records the migration
+ * and commits after `up()` returns, and either step can still fail. What was applied is what the run lists
+ * when it ends (`Migration <name> has been run successfully!`).
+ *
  * @param dataSource - An initialized data source
  * @param log - Where the lines go
  */
@@ -24,7 +28,7 @@ export function logMigrationProgress(
 				log(`[migration] ${name}: FAILED after ${Date.now() - startedAt} ms`);
 				throw error;
 			}
-			log(`[migration] ${name}: applied in ${Date.now() - startedAt} ms`);
+			log(`[migration] ${name}: up() finished in ${Date.now() - startedAt} ms`);
 		};
 	}
 }

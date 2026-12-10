@@ -21,7 +21,7 @@ import { isDatabaseType, isSqliteDB } from './../core/utils';
  *
  * The one place a release applies its migrations when the API and the worker boot with
  * `DB_MIGRATIONS_RUN=false`: `node migration.js migration:run`. It says what is pending, logs every migration
- * as it starts and as it ends (with how long it took), and returns once all of them are applied, also when none
+ * as its `up()` starts and ends (with how long it took), and returns once all of them are applied, also when none
  * was pending. On a failure it closes the connection and ends the process with status 1.
  *
  * @param pluginConfig - Partial application plugin config

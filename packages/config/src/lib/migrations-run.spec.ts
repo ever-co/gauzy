@@ -35,14 +35,17 @@ describe('DB_MIGRATIONS_RUN', () => {
 		it('reads the process environment by default', () => {
 			const before = process.env.DB_MIGRATIONS_RUN;
 			const synchronize = process.env.DB_SYNCHRONIZE;
+			const wait = process.env.DB_MIGRATIONS_WAIT;
 			try {
 				delete process.env.DB_SYNCHRONIZE;
+				delete process.env.DB_MIGRATIONS_WAIT;
 				process.env.DB_MIGRATIONS_RUN = 'false';
 				expect(runsMigrationsOnBoot()).toBe(false);
 				expect(waitsForMigrationsOnBoot()).toBe(true);
 			} finally {
 				restore('DB_MIGRATIONS_RUN', before);
 				restore('DB_SYNCHRONIZE', synchronize);
+				restore('DB_MIGRATIONS_WAIT', wait);
 			}
 		});
 	});
