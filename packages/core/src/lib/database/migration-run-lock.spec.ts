@@ -710,6 +710,19 @@ describe('migration run lock', () => {
 	});
 
 	describe('MigrationLockingDataSource.runMigrations', () => {
+		// Every case starts without the setting, whatever the environment of the test run holds.
+		const savedStatementTimeout = process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
+		beforeEach(() => {
+			delete process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
+		});
+		afterEach(() => {
+			if (savedStatementTimeout === undefined) {
+				delete process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
+			} else {
+				process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT = savedStatementTimeout;
+			}
+		});
+
 		/** The override, called on a stand-in data source (only the members it reads). */
 		const runMigrations = (dataSource: object, options?: Parameters<DataSource['runMigrations']>[0]) =>
 			MigrationLockingDataSource.prototype.runMigrations.call(dataSource as MigrationLockingDataSource, options);
@@ -761,15 +774,6 @@ describe('migration run lock', () => {
 		});
 
 		describe('DB_MIGRATIONS_STATEMENT_TIMEOUT on Postgres', () => {
-			const saved = process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
-			afterEach(() => {
-				if (saved === undefined) {
-					delete process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
-				} else {
-					process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT = saved;
-				}
-			});
-
 			const postgresDataSource = (createQueryRunner: () => QueryRunner) => ({
 				options: { type: 'postgres', migrationsTransactionMode: 'each' },
 				isInitialized: true,

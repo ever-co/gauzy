@@ -100,14 +100,17 @@ Rules that keep it safe:
   plugins load by environment variable (`GAUZY_INBOX_ENABLED`, `ZITADEL_ENABLED`, …). A
   process that knows a migration the run did not apply waits at boot and names it in its
   log.
-- **Connect the migration run straight to the database server**, or through a pooler in
-  session mode. The run lock and the run's statement timeout belong to one session; a
-  pooler in transaction mode hands the server connection to other clients between two
-  statements, and refuses a timeout sent when the connection opens (`DB_STATEMENT_TIMEOUT`).
-  An installation that migrates at boot through such a pooler should set
-  `DB_MIGRATIONS_STATEMENT_TIMEOUT=keep`, so no shared connection is left without its
-  limit. Name the run's sessions (`DB_APPLICATION_NAME=gauzy-migrate`), so they stand out
-  in `pg_stat_activity`.
+- **Whoever runs the migrations connects straight to the database server**, or through a
+  pooler in session mode: the dedicated run, and equally a process that migrates at boot.
+  The run lock and the run's statement timeout belong to one session. A pooler in
+  transaction mode hands the server connection to other clients between two statements:
+  the unlock can reach another connection and leave the lock on the first one, where
+  every later run waits for it, and the statement timeout can stay lifted on a connection
+  the application then uses. Such a pooler also refuses a timeout sent when the connection
+  opens (`DB_STATEMENT_TIMEOUT`). `DB_MIGRATIONS_STATEMENT_TIMEOUT=keep` avoids only the
+  second of these; it does not make migrating through a transaction-mode pooler safe.
+  Name the run's sessions (`DB_APPLICATION_NAME=gauzy-migrate`), so they stand out in
+  `pg_stat_activity`.
 - **While the run is in progress, no process on a build older than this decision should
   boot against the database.** Such a build does not know `DB_MIGRATIONS_RUN`: it migrates
   at boot and waits for the run lock inside `pg_advisory_lock`, and one process waiting
