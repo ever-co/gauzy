@@ -1417,6 +1417,7 @@
 				"ALL_MEMBERS": "Tutti i membri",
 				"CLEAR": "Cancella filtri",
 				"NO_MATCH": "Nessun progetto corrisponde a questi filtri.",
+				"MEMBERS_LOADING": "Caricamento dei membri…",
 				"MEMBERS_FAILED": "Impossibile caricare i membri."
 			}
 		},
