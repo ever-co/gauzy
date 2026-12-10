@@ -145,6 +145,42 @@
 					{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.UNAVAILABLE' | translate }}
 				</p>
 			} @else {
+				<!-- ── A cost budget whose entries could not all be priced: time only, said in words ── -->
+				@if (costsUnavailable) {
+					<p class="panel-note costs-note" role="status">
+						<nb-icon icon="alert-circle-outline" aria-hidden="true"></nb-icon>
+						<span>{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.COSTS_UNAVAILABLE' | translate }}</span>
+						<button type="button" nbButton ghost size="tiny" status="basic" (click)="retryCosts()">
+							{{ 'BUTTONS.RETRY' | translate }}
+						</button>
+					</p>
+				}
+
+				<!-- ── The entries add up to less than Spent, the report's own count: said in words ── -->
+				@if (listsLessThanSpent) {
+					<p class="panel-note listed-note" role="status">
+						<nb-icon icon="info-outline" aria-hidden="true"></nb-icon>
+						<span>
+							{{
+								'REPORT_PAGE.PROJECT_BUDGET.DETAILS.LISTED_LESS_THAN_SPENT'
+									| translate
+										: {
+												listed: isCost
+													? (listedAmount
+														| currency: organization?.currency : 'symbol'
+														| position: organization?.currencyPosition)
+													: (listedAmount * 3600 | durationFormat),
+												spent: isCost
+													? (spent
+														| currency: organization?.currency : 'symbol'
+														| position: organization?.currencyPosition)
+													: (spent * 3600 | durationFormat)
+											}
+							}}
+						</span>
+					</p>
+				}
+
 				<!-- ── A second strip: who worked on it, and how ───────────── -->
 				<section class="summary summary--secondary">
 					<div class="summary-cell">
@@ -172,7 +208,7 @@
 				<section class="panel">
 					<header class="panel-heading">
 						<h6 class="panel-title">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.BY_MEMBER' | translate }}</h6>
-						@if (isCost && members.length) {
+						@if (showsCost && members.length) {
 							<span class="panel-caption">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.COST_NOTE' | translate }}</span>
 						}
 					</header>
@@ -196,8 +232,8 @@
 									<span class="bar-track">
 										<span class="bar-fill" [style.width.%]="member.share"></span>
 									</span>
-									<span class="bar-value" [attr.title]="isCost ? (member.duration | durationFormat) : null">
-										@if (isCost) {
+									<span class="bar-value" [attr.title]="showsCost ? (member.duration | durationFormat) : null">
+										@if (showsCost) {
 											<ng-container
 												[ngTemplateOutlet]="moneyEl"
 												[ngTemplateOutletContext]="{ $implicit: member.cost }"
@@ -246,10 +282,10 @@
 									<span class="bar-track">
 										<span class="bar-fill" [style.width.%]="widthOf(measureOf(period), maxPeriod)"></span>
 									</span>
-									<span class="bar-value" [attr.title]="isCost && period.duration ? (period.duration | durationFormat) : null">
+									<span class="bar-value" [attr.title]="showsCost && period.duration ? (period.duration | durationFormat) : null">
 										@if (!period.duration) {
 											—
-										} @else if (isCost) {
+										} @else if (showsCost) {
 											<ng-container
 												[ngTemplateOutlet]="moneyEl"
 												[ngTemplateOutletContext]="{ $implicit: period.cost }"
@@ -309,7 +345,7 @@
 										}
 										<span class="list-sub">
 											{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.ENTRY_COUNT' | translate: { count: task.entries } }}
-											@if (isCost) {
+											@if (showsCost) {
 												&middot;
 												<ng-container
 													[ngTemplateOutlet]="moneyEl"

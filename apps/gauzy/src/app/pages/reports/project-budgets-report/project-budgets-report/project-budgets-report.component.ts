@@ -7,7 +7,6 @@ import { Observable, BehaviorSubject } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import {
 	IEmployee,
-	IGetTimeLogInput,
 	IGetTimeLogReportInput,
 	IProjectBudgetLimitReport,
 	ITimeLog,
@@ -24,6 +23,16 @@ import { ProjectBudgetDetailsComponent } from '../project-budget-details/project
 
 /** How much of its budget a project has used: past it, from 80% of it, under that, or no budget set. */
 export type BudgetUsageFilter = 'over' | 'near' | 'within' | 'none';
+
+/**
+ * The most projects one read of the members names. The API's query parser (qs, `arrayLimit` 20) reads a longer indexed
+ * list (`projectIds[0]` to `projectIds[20]`) as an object, which the request validation refuses: "projectIds must be an
+ * array" (400). A report of 21 projects or more therefore reads its members in several requests.
+ */
+export const MEMBERS_READ_PROJECTS = 20;
+
+/** What each member logged on each project: by project id, then by employee id. */
+type MemberTotals = Map<string, Map<string, { employee: IEmployee; duration: number }>>;
 
 /** The filters above the table, each with the value it holds. */
 export interface IBudgetFilterValues {
@@ -323,8 +332,15 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 	}
 
 	/**
-	 * Reads who logged time on the report's projects, for its Employees/Teams column: one read for every row, with
-	 * the filters the report itself applies (its team filter is not one of them) and breaks left out, as it does.
+	 * Reads who logged time on the report's projects, for its Employees/Teams column, with the filters the report
+	 * itself applies (its team filter is not one of them) and breaks left out, as it does. The logs that hold no time
+	 * slot are asked for too (`includeSlotless`): the budget counts them, so whoever logged only such time is in the
+	 * column and in the Member filter.
+	 *
+	 * The rows are read `MEMBERS_READ_PROJECTS` projects at a time, one request after the other: a longer list of ids is
+	 * refused by the API (see the constant), and each answer is bounded by its projects. Each answer is folded into the
+	 * members' totals and let go, so the page never holds every time log of the report. Nothing is shown until every
+	 * request has answered: half a column would read as projects nobody worked on.
 	 *
 	 * @param ticket - The report read these rows came from; a newer one drops this answer.
 	 * @param request - The request that produced the rows.
@@ -344,22 +360,30 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 		this.membersLoaded = false;
 
 		const { organizationId, tenantId, startDate, endDate, timeZone, employeeIds } = request;
-		const logsRequest: IGetTimeLogInput = {
+		const logsRequest: IGetTimeLogReportInput = {
 			organizationId,
 			tenantId,
 			startDate,
 			endDate,
 			timeZone,
 			...(employeeIds?.length ? { employeeIds } : {}),
-			projectIds
+			includeSlotless: true
 		};
 
 		try {
-			const logs = await this.timesheetService.getTimeLogs(logsRequest, ['employee.user']);
-			if (ticket !== this.reportTicket) {
-				return;
+			const totals: MemberTotals = new Map();
+			for (let from = 0; from < projectIds.length; from += MEMBERS_READ_PROJECTS) {
+				const logs = await this.timesheetService.getTimeLogs(
+					{ ...logsRequest, projectIds: projectIds.slice(from, from + MEMBERS_READ_PROJECTS) },
+					// Only what the column shows: the member and their name
+					['employee.user']
+				);
+				if (ticket !== this.reportTicket) {
+					return;
+				}
+				this.addMemberTotals(totals, logs || []);
 			}
-			this.membersByProject = this.groupMembers(logs || []);
+			this.membersByProject = this.rankMembers(totals);
 			this.memberOptions = this.listMembers(this.membersByProject);
 			this.applyFilters();
 		} catch (error) {
@@ -379,12 +403,12 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 	}
 
 	/**
-	 * Each project's members, the one who logged the most time first.
+	 * Adds the time of some of the report's logs to what each member logged on each project.
 	 *
-	 * @param logs - The time logs of the report's projects in the range.
+	 * @param totals - The members' totals so far.
+	 * @param logs - Time logs of the report's projects in the range.
 	 */
-	private groupMembers(logs: ITimeLog[]): Map<string, IEmployee[]> {
-		const totals = new Map<string, Map<string, { employee: IEmployee; duration: number }>>();
+	private addMemberTotals(totals: MemberTotals, logs: ITimeLog[]): void {
 		for (const log of logs) {
 			if (log.logType === TimeLogType.BREAK || !log.projectId || !log.employee?.id) {
 				continue;
@@ -395,7 +419,14 @@ export class ProjectBudgetsReportComponent extends BaseSelectorFilterComponent i
 			member.duration += log.duration || 0;
 			members.set(log.employee.id, member);
 		}
+	}
 
+	/**
+	 * Each project's members, the one who logged the most time first.
+	 *
+	 * @param totals - What each member logged on each project.
+	 */
+	private rankMembers(totals: MemberTotals): Map<string, IEmployee[]> {
 		const byProject = new Map<string, IEmployee[]>();
 		totals.forEach((members, projectId) => {
 			byProject.set(

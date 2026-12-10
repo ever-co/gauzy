@@ -1399,6 +1399,8 @@
 				"MEMBERS": "Membres",
 				"BY_MEMBER": "Par membre",
 				"COST_NOTE": "Au taux enregistré sur chaque entrée (le taux de facturation du membre pour une entrée qui n'en enregistre pas) ; si ce taux n'est pas défini, au taux par défaut de l'organisation",
+				"COSTS_UNAVAILABLE": "Les coûts ne sont pas affichés : le taux de facturation d'au moins un membre n'a pas pu être lu. La répartition indique le temps à la place.",
+				"LISTED_LESS_THAN_SPENT": "Les entrées listées ici totalisent {{ listed }}, soit moins que les {{ spent }} que le rapport de budget compte comme dépensés.",
 				"COST": "Coût",
 				"BY_WEEK": "Par semaine",
 				"BY_MONTH": "Par mois",

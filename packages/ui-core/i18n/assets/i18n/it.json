@@ -1398,6 +1398,8 @@
 				"MEMBERS": "Membri",
 				"BY_MEMBER": "Per membro",
 				"COST_NOTE": "Alla tariffa memorizzata in ogni voce (la tariffa di fatturazione del membro per una voce che non ne memorizza); se tale tariffa non è impostata, alla tariffa predefinita dell'organizzazione",
+				"COSTS_UNAVAILABLE": "I costi non sono mostrati: non è stato possibile leggere la tariffa di fatturazione di almeno un membro. Il dettaglio mostra invece il tempo.",
+				"LISTED_LESS_THAN_SPENT": "Le voci elencate qui ammontano a {{ listed }}, meno dei {{ spent }} che il report del budget conta come spesi.",
 				"COST": "Costo",
 				"BY_WEEK": "Per settimana",
 				"BY_MONTH": "Per mese",
