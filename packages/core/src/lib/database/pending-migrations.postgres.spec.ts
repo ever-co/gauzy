@@ -107,8 +107,17 @@ describePostgres('pending migrations on a real Postgres', () => {
 		return rows[0];
 	};
 
-	const until = async (condition: () => boolean | Promise<boolean>): Promise<void> => {
+	/** Returns once `condition` holds; fails after `deadlineMs`, or as soon as `condition` throws. */
+	const until = async (
+		what: string,
+		condition: () => boolean | Promise<boolean>,
+		deadlineMs = 20_000
+	): Promise<void> => {
+		const startedAt = Date.now();
 		while (!(await condition())) {
+			if (Date.now() - startedAt > deadlineMs) {
+				throw new Error(`Not within ${deadlineMs} ms: ${what}`);
+			}
 			await sleep(10);
 		}
 	};
@@ -154,18 +163,27 @@ describePostgres('pending migrations on a real Postgres', () => {
 		const messages: string[] = [];
 
 		let ended = false;
+		let failure: unknown;
 		const waiting = waitForAppliedMigrations(waitingProcess, {
 			pollMs: 5,
 			log: (message) => messages.push(message)
 		}).then(() => {
 			ended = true;
 		});
-		// Handled from the start: the wait may fail while the cleanup below closes its connection.
-		waiting.catch(() => undefined);
+		// Handled from the start: the wait may fail while the cleanup below closes its connection. A failure
+		// before that is the result of this case, reported by the next check instead of a timeout.
+		waiting.catch((error) => {
+			failure = error ?? new Error('The wait failed.');
+		});
 
 		try {
 			// Far more looks than the pool has connections: a look that kept its connection would stop the next.
-			await until(() => looks.mock.calls.length >= 25);
+			await until('25 looks for pending migrations', () => {
+				if (failure) {
+					throw failure;
+				}
+				return looks.mock.calls.length >= 25;
+			});
 			expect(ended).toBe(false);
 			expect(messages[0]).toContain(
 				'Waiting for 2 pending database migrations (CreateFirstTable1790000099100, CreateSecondTable1790000099200)'

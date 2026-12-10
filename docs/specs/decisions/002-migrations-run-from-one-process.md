@@ -76,10 +76,13 @@ Rules that keep it safe:
 - **A failed run keeps the migrations it applied.** Each migration commits on its own, so
   the migrations before the failing one stay in place. The new processes keep waiting and
   the old ones keep serving, now against a partly migrated schema: check that the running
-  release works with it (it does when migrations are backward compatible). On MySQL a DDL
-  statement commits by itself, so the failing migration can also leave some of its own
-  statements applied: look at what it left before running it again. Fix the cause, then
-  run `migration:run` again.
+  release works with it (it does when migrations are backward compatible). The failing
+  migration can also leave part of its own work behind: a migration that runs outside a
+  transaction (`transaction = false`: a concurrent index build, a fill committed in
+  batches) keeps what it committed on every database, for example an invalid index after
+  a failed `CREATE INDEX CONCURRENTLY`, and on MySQL every DDL statement commits by
+  itself. Look at what it left before running it again. Fix the cause, then run
+  `migration:run` again.
 - **Rolling back the application** needs no migration step when the migrations are
   backward compatible: the older build has nothing pending and boots. `migration:revert`
   reverts the last migration only and is a manual, deliberate step.
