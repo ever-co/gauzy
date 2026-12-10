@@ -19,11 +19,10 @@ import * as path from 'path';
  *
  * The MikroORM list never required a slot (only an activity range holds it to one), so the opt-in changes nothing there.
  *
- * The comparison with the budget stands on a project whose live logs are all worked logs of the range. Through TypeORM
- * the budget line adds every live log of a project it lists: the `timeLogs` relation it sums is joined apart from the
- * join its range, type and employee conditions filter, which only decide whether the project is listed. A break or a
- * log outside the range on that project would be in its spent time and not in any list of the range; they are on the
- * second project here, where the list's own bounds are shown.
+ * The comparison with the budget stands on a project whose live logs are all worked logs of the range; the break and
+ * the log outside the range are on the second project, where the list's own bounds are shown. The budget keeps to
+ * the range and to worked time through both ORMs as well (`time-log.service.budget-spent.dual-orm.spec.ts`): when
+ * this suite was written, the TypeORM budget line still added every live log of a project it listed.
  */
 const TIMEOUT = 15 * 60 * 1000;
 

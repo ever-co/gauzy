@@ -1389,11 +1389,8 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 				// Step 1: Create a query builder for the OrganizationProject entity
 				const query = this.typeOrmOrganizationProjectRepository.createQueryBuilder('organization_project');
 
-				// Inner join with related entities (employee, timeLogs)
-				query.innerJoin(`${query.alias}.timeLogs`, 'timeLogs');
-				query.innerJoin(`timeLogs.employee`, 'employee');
-
-				// Set find options for the query
+				// The project's columns the report answers. Set before the joins below: find options replace the
+				// selection, so a join selected before them would be joined and not loaded.
 				query.setFindOptions({
 					select: {
 						id: true,
@@ -1404,13 +1401,17 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 						membersCount: true,
 						currency: true,
 						color: true
-					},
-					relations: {
-						timeLogs: {
-							employee: true
-						}
 					}
 				});
+
+				// Its time logs with their employee: joined once, filtered by the conditions below, and selected, so
+				// the logs loaded, which Spent adds up, are exactly the logs the request selects. Asked for as a
+				// find-options relation (`relations: { timeLogs: ... }`), TypeORM joined the logs a second time, apart
+				// from this filtered join: the conditions only decided which projects are listed, and Spent covered
+				// every live log of each, whatever the range, the type or the employee.
+				query.innerJoinAndSelect(`${query.alias}.timeLogs`, 'timeLogs');
+				query.innerJoinAndSelect(`timeLogs.employee`, 'employee');
+
 				query.andWhere(
 					new Brackets((qb: WhereExpressionBuilder) => {
 						qb.andWhere(p(`"${query.alias}"."organizationId" =:organizationId`), {
@@ -1642,24 +1643,23 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 				// Step 1: Create a query builder for the OrganizationClient entity
 				const query = this.typeOrmOrganizationContactRepository.createQueryBuilder('organization_contact');
 
-				// Inner join with related entities (employee, timeLogs)
-				query.innerJoin(`${query.alias}.timeLogs`, 'timeLogs');
-				query.innerJoin(`timeLogs.employee`, 'employee');
-
-				// Set find options for the query
+				// The client's columns the report answers. Set before the joins below: find options replace the
+				// selection, so a join selected before them would be joined and not loaded.
 				query.setFindOptions({
 					select: {
 						id: true,
 						name: true,
 						budget: true,
 						budgetType: true
-					},
-					relations: {
-						timeLogs: {
-							employee: true
-						}
 					}
 				});
+
+				// Its time logs with their employee: joined once, filtered by the conditions below, and selected, so
+				// the logs loaded, which Spent adds up, are exactly the logs the request selects (see the project
+				// budget above: loaded as a find-options relation, they were every live log of each client listed).
+				query.innerJoinAndSelect(`${query.alias}.timeLogs`, 'timeLogs');
+				query.innerJoinAndSelect(`timeLogs.employee`, 'employee');
+
 				query.andWhere(
 					new Brackets((qb: WhereExpressionBuilder) => {
 						qb.andWhere(p(`"${query.alias}"."organizationId" =:organizationId`), { organizationId });
