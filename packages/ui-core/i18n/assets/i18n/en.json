@@ -1413,6 +1413,44 @@
 				"PRINTED_ON": "Printed on {{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "Project budget details",
+				"VIEW": "View details",
+				"PREVIOUS_PROJECT": "Previous project",
+				"NEXT_PROJECT": "Next project",
+				"NO_BUDGET": "No budget set",
+				"BUDGET_HOURS": "Hours budget",
+				"BUDGET_COST": "Cost budget",
+				"TIME_LOGGED": "{{ duration }} logged",
+				"OVER_BUDGET": "Over budget",
+				"OVER_BUDGET_NOTE": "Over the budget by {{ over }} ({{ percent }}% of the budget)",
+				"USED": "Budget used",
+				"MEMBERS": "Members",
+				"BY_MEMBER": "By member",
+				"COST_NOTE": "At the rate stored on each entry (the member's billing rate for an entry that stores none); where that rate is not set, the organization's default rate",
+				"COSTS_UNAVAILABLE": "Costs are not shown: the billing rate of at least one member could not be read. The breakdown shows time instead.",
+				"LISTED_LESS_THAN_SPENT": "The entries listed here add up to {{ listed }}, less than the {{ spent }} the budget report counts as spent.",
+				"COST": "Cost",
+				"BY_WEEK": "By week",
+				"BY_MONTH": "By month",
+				"NO_TIME": "No time logged on this project in this period.",
+				"OPEN_PROJECT": "Open project"
+			},
+			"FILTERS": {
+				"SEARCH": "Search projects",
+				"BUDGET_TYPE": "Budget type",
+				"ALL_TYPES": "All budget types",
+				"ANY_USAGE": "Any budget use",
+				"NEAR_LIMIT": "{{ percent }}–100% used",
+				"UNDER_LIMIT": "Under {{ percent }}% used",
+				"MEMBER": "Member",
+				"ALL_MEMBERS": "All members",
+				"CLEAR": "Clear filters",
+				"NO_MATCH": "No projects match these filters.",
+				"MEMBERS_FAILED": "The members could not be loaded."
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Open project {{ name }}",

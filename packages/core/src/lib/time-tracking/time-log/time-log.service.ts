@@ -164,6 +164,11 @@ export interface ITimeLogReadOptions {
 	 * for them (`includeBreaks`) or names their type. Every other read is a total of worked time.
 	 */
 	listsEntries?: boolean;
+	/**
+	 * The read also answers the worked time logs that hold no time slot. Only the entry list sets it, when the request
+	 * asks (`includeSlotless`): every other read keeps to the logs with a slot, so no report or total changes.
+	 */
+	listsSlotless?: boolean;
 }
 
 /** The body of a RUNNING_TIMER_OVERLAP refusal (409). */
@@ -285,7 +290,8 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 	 * Retrieves time logs based on the provided input.
 	 * @param request The input parameters for fetching time logs, with an optional page (`take`, and
 	 * `skip` as a 1-based page number). Without `take` every matching log is returned. With `withClientRates`, each
-	 * log also states the client rates it keeps, for a caller who may read them (see time-log-client-rates.ts).
+	 * log also states the client rates it keeps, for a caller who may read them (see time-log-client-rates.ts). With
+	 * `includeSlotless`, the logs that hold no time slot are listed too, as the budget reports count them.
 	 * @returns A Promise that resolves to an array of time logs.
 	 */
 	async getTimeLogs(request: IGetTimeLogReportInput & Pick<IPaginationParam, 'take' | 'skip'>): Promise<ITimeLog[]> {
@@ -408,7 +414,10 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 				});
 
 				// Apply filters to the query
-				await this.getFilterTimeLogQuery(query, request, { listsEntries: true });
+				await this.getFilterTimeLogQuery(query, request, {
+					listsEntries: true,
+					listsSlotless: request.includeSlotless === true
+				});
 
 				const timeLogs = await query.getMany();
 				if (readsTags) {
@@ -1914,11 +1923,29 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 		if (joinsTimeSlots) {
 			query.andWhere(p(`"timeSlots"."tenantId" = :tenantId`), { tenantId });
 			query.andWhere(p(`"timeSlots"."organizationId" = :organizationId`), { organizationId });
-		} else {
+		} else if (!this.listsLogsWithoutSlot(options, activityRange)) {
 			this.requireTimeSlot(query, { tenantId, organizationId, ...activityRange }, this.keepsBreaks(request, options));
 		}
 
 		return query;
+	}
+
+	/**
+	 * Whether a read answers the logs that hold no time slot as well: the entry list, when asked (`includeSlotless`).
+	 * The project and client budgets count such logs (imported or restored time, a timer that has not sent its first
+	 * slot), so a list that explains a budget has to hold them too. A request that names an activity range keeps to the
+	 * logs with a slot in that range: a log without slots has no activity to match it.
+	 *
+	 * @param options How the read lists its logs.
+	 * @param activityRange The activity range the request names, if any.
+	 */
+	private listsLogsWithoutSlot(
+		options: ITimeLogReadOptions,
+		activityRange: { start: number; end: number } | undefined
+	): boolean {
+		const asksForSlotless = options.listsSlotless === true;
+		const namesActivityRange = activityRange !== undefined;
+		return asksForSlotless && !namesActivityRange;
 	}
 
 	/**
