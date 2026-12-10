@@ -34,10 +34,13 @@ deployment where several processes share one database:
    holds every migration its build knows, then starts. It never serves from a schema older
    than its code, in whatever order the deployments and the migration run start. The wait
    is one short read every five seconds. Between two reads the process holds no
-   transaction and no snapshot, so it cannot block the migration run; its connection pool
-   stays open and can keep an idle connection. A build older than the database (a
-   rollback) has nothing pending and does not wait.
-   `DB_MIGRATIONS_WAIT=false` skips the wait.
+   transaction and no snapshot, so it does not hold up the index builds of the migration
+   run. Its connection pool stays open and can keep an idle connection, which counts
+   against the connection limit of the database or of a pooler in front of it: leave room
+   for the migration run, or connect the run straight to the primary. A build that knows
+   only migrations the database has already recorded does not wait; that is the usual
+   rollback, but a rollback build with a plugin migration the database never got waits
+   for it like any other build. `DB_MIGRATIONS_WAIT=false` skips the wait.
 3. **The migration CLI is compiled into the API build** as `migration.js` beside
    `main.js`, so the production image can run it:
 
@@ -74,7 +77,8 @@ Rules that keep it safe:
   It loads the same configuration as the API. A production build checks its secrets while
   it loads (`JWT_SECRET`, `JWT_REFRESH_TOKEN_SECRET`, `JWT_VERIFICATION_TOKEN_SECRET`,
   `EXPRESS_SESSION_SECRET`) and refuses to start without them, the migration CLI included.
-  On Kubernetes, give the Job the same `envFrom` as the API Deployment.
+  On Kubernetes, give the Job the environment of the API Deployment: the same `env`
+  entries and the same `envFrom` sources, with the secrets they refer to.
 - **Give the migration run every plugin switch that any process sharing the database
   turns on.** A plugin's migrations are known only to a process that loads the plugin, and
   plugins load by environment variable (`GAUZY_INBOX_ENABLED`, `ZITADEL_ENABLED`, …). A
