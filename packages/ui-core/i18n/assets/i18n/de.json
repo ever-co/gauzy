@@ -1417,6 +1417,7 @@
 				"ALL_MEMBERS": "Alle Mitglieder",
 				"CLEAR": "Filter zurücksetzen",
 				"NO_MATCH": "Keine Projekte entsprechen diesen Filtern.",
+				"MEMBERS_LOADING": "Die Mitglieder werden geladen…",
 				"MEMBERS_FAILED": "Die Mitglieder konnten nicht geladen werden."
 			}
 		},
