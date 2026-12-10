@@ -1415,6 +1415,44 @@
 				"PRINTED_ON": "打印于 {{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "项目预算详情",
+				"VIEW": "查看详情",
+				"PREVIOUS_PROJECT": "上一个项目",
+				"NEXT_PROJECT": "下一个项目",
+				"NO_BUDGET": "未设置预算",
+				"BUDGET_HOURS": "工时预算",
+				"BUDGET_COST": "成本预算",
+				"TIME_LOGGED": "已记录 {{ duration }}",
+				"OVER_BUDGET": "超出预算",
+				"OVER_BUDGET_NOTE": "超出预算 {{ over }}（预算的 {{ percent }}%）",
+				"USED": "预算已用",
+				"MEMBERS": "成员",
+				"BY_MEMBER": "按成员",
+				"COST_NOTE": "按每条记录保存的费率（未保存费率的记录按成员的计费费率）；该费率未设置时，按组织的默认费率",
+				"COSTS_UNAVAILABLE": "未显示成本：无法读取至少一名成员的计费费率。明细改为显示时间。",
+				"LISTED_LESS_THAN_SPENT": "此处列出的记录合计为 {{ listed }}，少于预算报告计为已用的 {{ spent }}。",
+				"COST": "成本",
+				"BY_WEEK": "按周",
+				"BY_MONTH": "按月",
+				"NO_TIME": "此期间该项目没有记录时间。",
+				"OPEN_PROJECT": "打开项目"
+			},
+			"FILTERS": {
+				"SEARCH": "搜索项目",
+				"BUDGET_TYPE": "预算类型",
+				"ALL_TYPES": "所有预算类型",
+				"ANY_USAGE": "任意预算使用",
+				"NEAR_LIMIT": "已使用 {{ percent }}%–100%",
+				"UNDER_LIMIT": "已使用不足 {{ percent }}%",
+				"MEMBER": "成员",
+				"ALL_MEMBERS": "所有成员",
+				"CLEAR": "清除筛选",
+				"NO_MATCH": "没有符合这些筛选条件的项目。",
+				"MEMBERS_FAILED": "无法加载成员。"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "打开项目 {{ name }}",

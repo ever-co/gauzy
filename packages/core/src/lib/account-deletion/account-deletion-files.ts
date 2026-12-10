@@ -1,8 +1,10 @@
+// cspell:ignore josé
 import { EntityManager } from 'typeorm';
 import { FileStorageProvider, ID } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { FileStorage } from '../core/file-storage';
 import { queryUnlessSchemaLacks, sqlPlaceholder } from '../user/user-authorship';
+import { normalizeAccountDeletionEmail } from './account-deletion-token';
 
 /**
  * A table whose rows own files in storage, with the columns that hold the storage keys.
@@ -433,42 +435,42 @@ export const ADDRESSED_ROW_TABLES: ReadonlyArray<string> = ['invite', 'email_sen
  * and the history of the emails sent to it ({@link ADDRESSED_ROW_TABLES}). Deleting the account removed the user, but
  * these rows kept the address in the workspace the person left (a deleted whole workspace takes them with it).
  *
- * Matched on the address case-insensitively, in the account's own workspace only: another workspace that invited or
- * emailed the same address keeps its own rows. A table or column the deployment's schema lacks is skipped.
+ * Matched on the address as {@link normalizeAccountDeletionEmail} spells it (the comparison the preview and
+ * `eraseAccount` make), in the account's own workspace only: another workspace that invited or emailed the same
+ * address keeps its own rows. A table or column the deployment's schema lacks is skipped.
  *
- * @param manager The transaction's entity manager.
+ * @param manager The entity manager of the deletion's transaction: the rows are read, then deleted by id, in it.
  * @param tenantId The account's workspace.
  * @param email The account's address.
  */
 export async function deleteRowsAddressedTo(manager: EntityManager, tenantId: ID, email: string): Promise<void> {
-	const address = (email || '').trim().toLowerCase();
+	const address = normalizeAccountDeletionEmail(email);
 	if (!tenantId || !address) {
 		return;
 	}
 	const driver = manager.connection.driver;
 	const p = (n: number) => sqlPlaceholder(manager, n);
-	// SQL LOWER folds non-ASCII letters (`É@…`) on some databases only: not on SQLite, nor on Postgres under the C
-	// collation. An address with such letters is therefore matched here, the way the address itself was lowercased.
-	const matchInCode = /[^\x00-\x7f]/.test(address);
+	// The database only narrows the rows; which of them are the address is decided here, the way the address itself was
+	// lowercased. SQL LOWER folds non-ASCII letters (`É@…`) on some databases only (not on SQLite, nor on Postgres under
+	// the C collation), so an address with such letters reads all the workspace's rows. An ASCII address is narrowed with
+	// an equality, which MySQL's default collations make ignore accents: there `jose@…` equals `josé@…`, another person.
+	const narrowInSql = !/[^\x00-\x7f]/.test(address);
+	// MySQL (REPEATABLE READ) answers a plain SELECT from the transaction's snapshot, taken at its first read: a row
+	// committed since then is missing from it, though a DELETE would still reach it. FOR UPDATE reads the current rows
+	// there, and locks them until the deletion commits. Postgres reads each statement's committed rows already.
+	const type = driver.options.type;
+	const currentRows = type === 'mysql' || type === 'mariadb' ? ' FOR UPDATE' : '';
 	for (const table of ADDRESSED_ROW_TABLES) {
 		const target = { table, columns: ['id', 'tenantId', 'email'] };
-		if (!matchInCode) {
-			await queryUnlessSchemaLacks(
-				manager,
-				`DELETE FROM ${driver.escape(table)} WHERE ${driver.escape('tenantId')} = ${p(1)} AND LOWER(TRIM(${driver.escape('email')})) = ${p(2)}`,
-				[tenantId, address],
-				target
-			);
-			continue;
-		}
+		const sameAddress = narrowInSql ? ` AND LOWER(TRIM(${driver.escape('email')})) = ${p(2)}` : '';
 		const rows: Array<{ id: ID; email: string | null }> | null = await queryUnlessSchemaLacks(
 			manager,
-			`SELECT ${driver.escape('id')}, ${driver.escape('email')} FROM ${driver.escape(table)} WHERE ${driver.escape('tenantId')} = ${p(1)}`,
-			[tenantId],
+			`SELECT ${driver.escape('id')}, ${driver.escape('email')} FROM ${driver.escape(table)} WHERE ${driver.escape('tenantId')} = ${p(1)}${sameAddress}${currentRows}`,
+			narrowInSql ? [tenantId, address] : [tenantId],
 			target
 		);
 		const ids = (rows ?? [])
-			.filter((row) => (row.email || '').trim().toLowerCase() === address)
+			.filter((row) => normalizeAccountDeletionEmail(row.email ?? '') === address)
 			.map((row) => row.id);
 		for (let offset = 0; offset < ids.length; offset += 500) {
 			const chunk = ids.slice(offset, offset + 500);

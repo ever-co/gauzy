@@ -1,3 +1,4 @@
+// cspell:ignore josé
 jest.mock('../core/context', () => ({ RequestContext: { currentRequest: () => null } }));
 /** The storage provider `deleteStoredFiles` deletes through, replaced by a case that is about it. */
 const mockStorageProvider: { deleteFile: jest.Mock; deleteFileOrFail: jest.Mock } = {
@@ -186,6 +187,27 @@ describe('deleteRowsAddressedTo: the workspace a person leaves keeps no row addr
 		expect(await ids('email_sent')).toHaveLength(3);
 	});
 
+	// MySQL's default collations (`utf8mb4_0900_ai_ci`) ignore accents, so its equality takes `josé@…` for `jose@…`.
+	// Here SQLite's LOWER is replaced by one that drops accents too, which makes its equality behave the same way.
+	it("keeps another person's rows that a database ignoring accents takes for the address (MySQL)", async () => {
+		const sqlite = (dataSource.driver as any).databaseConnection;
+		sqlite.function('lower', { deterministic: true }, (value: string | null) =>
+			value === null ? null : value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+		);
+		await dataSource.query(
+			`INSERT INTO "invite" ("id", "tenantId", "email") VALUES
+				('jose', '${TENANT}', 'Jose@Example.test'),
+				('josé', '${TENANT}', 'josé@example.test')`
+		);
+		expect(
+			await dataSource.query(`SELECT "id" FROM "invite" WHERE LOWER("email") = 'jose@example.test' ORDER BY "id"`)
+		).toEqual([{ id: 'jose' }, { id: 'josé' }]);
+
+		await deleteRowsAddressedTo(dataSource.manager, TENANT, 'jose@example.test');
+
+		expect(await ids('invite')).toEqual(['invite-coworker', 'invite-mine', 'invite-other-workspace', 'josé']);
+	});
+
 	it('deletes nothing without a workspace or an address', async () => {
 		await deleteRowsAddressedTo(dataSource.manager, '', 'leaver@example.test');
 		await deleteRowsAddressedTo(dataSource.manager, TENANT, '  ');
@@ -199,6 +221,68 @@ describe('deleteRowsAddressedTo: the workspace a person leaves keeps no row addr
 
 		await expect(deleteRowsAddressedTo(dataSource.manager, TENANT, 'leaver@example.test')).resolves.toBeUndefined();
 		expect(await ids('invite')).toEqual(['invite-coworker', 'invite-other-workspace']);
+	});
+});
+
+describe('deleteRowsAddressedTo on MySQL', () => {
+	/** A MySQL manager whose tables all exist and whose SELECTs answer `rows`; it records every other statement. */
+	const mysql = (type: string, rows: Array<{ id: string; email: string | null }>) => {
+		const query = jest.fn(async (sql: string) => {
+			if (sql.includes('information_schema')) {
+				return ['invite', 'email_sent'].flatMap((t) => ['id', 'tenantId', 'email'].map((c) => ({ t, c })));
+			}
+			return sql.startsWith('SELECT') ? rows : [];
+		});
+		const manager = {
+			query,
+			connection: { driver: { options: { type }, escape: (name: string) => '`' + name + '`' } }
+		} as any;
+		const statements = () =>
+			query.mock.calls.filter(([sql]) => !String(sql).includes('information_schema')).map((call) => [...call]);
+		return { manager, statements };
+	};
+
+	// Under REPEATABLE READ a plain SELECT answers from the transaction's snapshot, which misses a row committed since
+	// its first read; the DELETE that took the rows before would still have reached it.
+	it.each(['mysql', 'mariadb'])(
+		'%s: reads the current rows (FOR UPDATE), then deletes only the address itself',
+		async (type) => {
+			const { manager, statements } = mysql(type, [
+				{ id: 'mine', email: ' Jose@Example.test' },
+				{ id: 'other', email: 'josé@example.test' },
+				{ id: 'none', email: null }
+			]);
+
+			await deleteRowsAddressedTo(manager, TENANT, 'jose@example.test');
+
+			expect(statements()).toEqual(
+				['invite', 'email_sent'].flatMap((table) => [
+					[
+						`SELECT \`id\`, \`email\` FROM \`${table}\` WHERE \`tenantId\` = ? AND LOWER(TRIM(\`email\`)) = ? FOR UPDATE`,
+						[TENANT, 'jose@example.test']
+					],
+					[`DELETE FROM \`${table}\` WHERE \`id\` IN (?)`, ['mine']]
+				])
+			);
+		}
+	);
+
+	it('locks nothing on Postgres, which reads the rows committed before each statement', async () => {
+		const query = jest.fn(async (sql: string) =>
+			sql.includes('information_schema')
+				? ['invite', 'email_sent'].flatMap((t) => ['id', 'tenantId', 'email'].map((c) => ({ t, c })))
+				: []
+		);
+		const manager = {
+			query,
+			connection: { driver: { options: { type: 'postgres' }, escape: (name: string) => `"${name}"` } }
+		} as any;
+
+		await deleteRowsAddressedTo(manager, TENANT, 'jose@example.test');
+
+		const selects = query.mock.calls.map(([sql]) => String(sql)).filter((sql) => sql.startsWith('SELECT "'));
+		expect(selects).toHaveLength(2);
+		expect(selects.every((sql) => !sql.includes('FOR UPDATE'))).toBe(true);
 	});
 });
 
