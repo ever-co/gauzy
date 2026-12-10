@@ -56,12 +56,14 @@ export function runsMigrationsOnBoot(env: Environment = process.env): boolean {
  * migrations are switched off (`DB_MIGRATIONS_RUN=false`) and the wait is not (`DB_MIGRATIONS_WAIT=false`).
  *
  * Never under `DB_SYNCHRONIZE=true`: a synchronized schema records no migration, so the wait would never end.
+ *
+ * `DB_MIGRATIONS_WAIT` is read, and a wrong value in it refused, only where it decides something: a process
+ * that migrates itself does not stop on a variable it has no use for.
  */
 export function waitsForMigrationsOnBoot(env: Environment = process.env): boolean {
 	const run = readSwitch(DB_MIGRATIONS_RUN_ENV, env);
-	const wait = readSwitch(DB_MIGRATIONS_WAIT_ENV, env);
-	if (env.DB_SYNCHRONIZE === 'true') {
+	if (run !== false || env.DB_SYNCHRONIZE === 'true') {
 		return false;
 	}
-	return run === false && (wait ?? true);
+	return readSwitch(DB_MIGRATIONS_WAIT_ENV, env) ?? true;
 }

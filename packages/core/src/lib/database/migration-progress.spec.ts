@@ -41,6 +41,19 @@ describe('logMigrationProgress', () => {
 		expect(lines[1]).toMatch(/^\[migration\] AddActivityIndex1790000021000: up\(\) finished in \d+ ms$/);
 	});
 
+	it('reports each migration once when it is asked twice for the same data source', async () => {
+		const migration = new AddActivityIndex1790000021000();
+		const dataSource = { migrations: [migration] };
+		const lines: string[] = [];
+		logMigrationProgress(dataSource, (line) => lines.push(line));
+		logMigrationProgress(dataSource, (line) => lines.push(line));
+
+		await migration.up(queryRunner);
+
+		expect(lines).toHaveLength(2);
+		expect(lines[0]).toBe('[migration] AddActivityIndex1790000021000: started');
+	});
+
 	it('logs a failed migration and passes its error on', async () => {
 		const migration = new SeedPermissions1790000021100();
 		const lines: string[] = [];

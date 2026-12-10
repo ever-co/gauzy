@@ -1,5 +1,8 @@
 import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
 
+/** The migrations that already report their progress: a second call never wraps one twice. */
+const reporting = new WeakSet<MigrationInterface>();
+
 /**
  * Makes every migration of the data source say when its `up()` starts and when it ends, with the time it
  * took: a run of many migrations, some of them hours long, then shows where it is. TypeORM calls `up()` on
@@ -17,6 +20,10 @@ export function logMigrationProgress(
 	log: (message: string) => void = (message) => console.log(message)
 ): void {
 	for (const migration of dataSource.migrations) {
+		if (reporting.has(migration)) {
+			continue;
+		}
+		reporting.add(migration);
 		const up = migration.up;
 		const name = migration.name ?? migration.constructor.name;
 		migration.up = async function (this: MigrationInterface, queryRunner: QueryRunner): Promise<any> {

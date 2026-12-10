@@ -75,6 +75,21 @@ describe('DB_MIGRATIONS_RUN', () => {
 				'DB_MIGRATIONS_WAIT must be "true" or "false", got "nope".'
 			);
 		});
+
+		it('does not read DB_MIGRATIONS_WAIT where it decides nothing', () => {
+			// A process that migrates itself, or one under DB_SYNCHRONIZE=true, has no use for the variable.
+			expect(waitsForMigrationsOnBoot({ DB_MIGRATIONS_WAIT: 'nope' })).toBe(false);
+			expect(waitsForMigrationsOnBoot({ DB_MIGRATIONS_RUN: 'true', DB_MIGRATIONS_WAIT: 'nope' })).toBe(false);
+			expect(
+				waitsForMigrationsOnBoot({
+					DB_MIGRATIONS_RUN: 'false',
+					DB_SYNCHRONIZE: 'true',
+					DB_MIGRATIONS_WAIT: 'nope'
+				})
+			).toBe(false);
+			// DB_MIGRATIONS_RUN itself is always checked.
+			expect(() => waitsForMigrationsOnBoot({ DB_MIGRATIONS_RUN: 'nope' })).toThrow('DB_MIGRATIONS_RUN');
+		});
 	});
 });
 
