@@ -1,4 +1,9 @@
-import { runsMigrationsOnBoot, waitsForMigrationsOnBoot } from './migrations-run';
+import {
+	POSTGRES_MAX_STATEMENT_TIMEOUT_MS,
+	migrationsStatementTimeoutMs,
+	runsMigrationsOnBoot,
+	waitsForMigrationsOnBoot
+} from './migrations-run';
 
 describe('DB_MIGRATIONS_RUN', () => {
 	describe('runsMigrationsOnBoot', () => {
@@ -90,6 +95,46 @@ describe('DB_MIGRATIONS_RUN', () => {
 			// DB_MIGRATIONS_RUN itself is always checked.
 			expect(() => waitsForMigrationsOnBoot({ DB_MIGRATIONS_RUN: 'nope' })).toThrow('DB_MIGRATIONS_RUN');
 		});
+	});
+});
+
+describe('DB_MIGRATIONS_STATEMENT_TIMEOUT', () => {
+	it('gives the migrations no statement timeout when nothing is set', () => {
+		expect(migrationsStatementTimeoutMs({})).toBe(0);
+		expect(migrationsStatementTimeoutMs({ DB_MIGRATIONS_STATEMENT_TIMEOUT: '' })).toBe(0);
+		expect(migrationsStatementTimeoutMs({ DB_MIGRATIONS_STATEMENT_TIMEOUT: '  ' })).toBe(0);
+		expect(migrationsStatementTimeoutMs({ DB_MIGRATIONS_STATEMENT_TIMEOUT: '0' })).toBe(0);
+	});
+
+	it('reads a limit in milliseconds, up to the largest PostgreSQL accepts', () => {
+		expect(migrationsStatementTimeoutMs({ DB_MIGRATIONS_STATEMENT_TIMEOUT: '21600000' })).toBe(21_600_000);
+		expect(migrationsStatementTimeoutMs({ DB_MIGRATIONS_STATEMENT_TIMEOUT: ' 600 ' })).toBe(600);
+		expect(migrationsStatementTimeoutMs({ DB_MIGRATIONS_STATEMENT_TIMEOUT: '2147483647' })).toBe(
+			POSTGRES_MAX_STATEMENT_TIMEOUT_MS
+		);
+	});
+
+	it.each(['keep', 'KEEP', ' keep '])('leaves the session as it is with %p', (value) => {
+		expect(migrationsStatementTimeoutMs({ DB_MIGRATIONS_STATEMENT_TIMEOUT: value })).toBeUndefined();
+	});
+
+	it.each(['6h', '60s', '-1', '1.5', '1e3', 'none', 'off', 'false', '2147483648'])(
+		'refuses %p instead of guessing a limit',
+		(value) => {
+			expect(() => migrationsStatementTimeoutMs({ DB_MIGRATIONS_STATEMENT_TIMEOUT: value })).toThrow(
+				`DB_MIGRATIONS_STATEMENT_TIMEOUT must be a whole number of milliseconds from 0 (no limit) to 2147483647, or "keep", got "${value}".`
+			);
+		}
+	);
+
+	it('reads the process environment by default', () => {
+		const saved = process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
+		try {
+			process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT = '1200';
+			expect(migrationsStatementTimeoutMs()).toBe(1200);
+		} finally {
+			restore('DB_MIGRATIONS_STATEMENT_TIMEOUT', saved);
+		}
 	});
 });
 

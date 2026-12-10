@@ -60,6 +60,41 @@ class BuildIndexConcurrently1790000099000 implements MigrationInterface {
 	}
 }
 
+/** Postgres's SQLSTATE for a statement cancelled by `statement_timeout`. */
+const QUERY_CANCELED = '57014';
+
+/** The statement timeout the sessions of the timeout cases come with, as a role's or a server's default would be. */
+const SESSION_STATEMENT_TIMEOUT_MS = 300;
+/** How long their migrations take: well past that timeout. */
+const SECONDS_PAST_THE_TIMEOUT = 1;
+
+/** Outlasts its session's statement timeout outside a transaction, as a concurrent index build does. */
+class OutlastsTheTimeoutOutsideATransaction1790000099100 implements MigrationInterface {
+	name = 'OutlastsTheTimeoutOutsideATransaction1790000099100';
+	transaction = false;
+
+	async up(queryRunner: QueryRunner): Promise<void> {
+		await queryRunner.query('SELECT pg_sleep($1)', [SECONDS_PAST_THE_TIMEOUT]);
+	}
+
+	async down(): Promise<void> {
+		return undefined;
+	}
+}
+
+/** The same inside the transaction every other migration runs in. */
+class OutlastsTheTimeoutInATransaction1790000099200 implements MigrationInterface {
+	name = 'OutlastsTheTimeoutInATransaction1790000099200';
+
+	async up(queryRunner: QueryRunner): Promise<void> {
+		await queryRunner.query('SELECT pg_sleep($1)', [SECONDS_PAST_THE_TIMEOUT]);
+	}
+
+	async down(): Promise<void> {
+		return undefined;
+	}
+}
+
 jest.setTimeout(120_000);
 
 describePostgres('migration run lock on a real Postgres', () => {
@@ -239,5 +274,134 @@ describePostgres('migration run lock on a real Postgres', () => {
 				[first, second].filter((source) => source.isInitialized).map((source) => source.destroy())
 			);
 		}
+	});
+
+	describe('a session that comes with a statement timeout', () => {
+		const savedSetting = process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
+		const tables: string[] = [];
+
+		/**
+		 * One process whose only pooled session has a 300 ms statement timeout from its start, which is how a
+		 * limit set on the role, the database or the server reaches it too.
+		 */
+		const processWithTheTimeout = (migrationsTable: string) => {
+			tables.push(migrationsTable);
+			return new MigrationLockingDataSource({
+				type: 'postgres',
+				url: POSTGRES_URL,
+				migrations: [
+					OutlastsTheTimeoutOutsideATransaction1790000099100,
+					OutlastsTheTimeoutInATransaction1790000099200
+				],
+				migrationsTableName: migrationsTable,
+				migrationsTransactionMode: 'each',
+				extra: { max: 1, statement_timeout: SESSION_STATEMENT_TIMEOUT_MS }
+			});
+		};
+
+		const recorded = async (migrationsTable: string): Promise<string[]> => {
+			const { rows } = await observer.query(`SELECT "name" FROM "${migrationsTable}" ORDER BY "id"`);
+			return rows.map((row: { name: string }) => row.name);
+		};
+
+		beforeEach(() => {
+			jest.spyOn(console, 'log').mockImplementation(() => undefined);
+		});
+
+		afterEach(() => {
+			jest.restoreAllMocks();
+			if (savedSetting === undefined) {
+				delete process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
+			} else {
+				process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT = savedSetting;
+			}
+		});
+
+		afterAll(async () => {
+			for (const table of tables) {
+				await observer.query(`DROP TABLE IF EXISTS "${table}"`);
+			}
+		});
+
+		it('runs migrations that outlast it to the end, and has its timeout back when the run is over', async () => {
+			delete process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
+			const migrationsTable = `migrations_timeout_lifted_spec_${SUFFIX}`;
+			const source = processWithTheTimeout(migrationsTable);
+			try {
+				await source.initialize();
+				// The limit is real: the same statement the migrations run is cancelled outside a run.
+				const before = await outcome(source.query('SELECT pg_sleep($1)', [SECONDS_PAST_THE_TIMEOUT]));
+				expect(before?.code).toBe(QUERY_CANCELED);
+
+				const ran = await source.runMigrations({ transaction: 'each' });
+
+				expect(ran.map((migration) => migration.name)).toEqual([
+					'OutlastsTheTimeoutOutsideATransaction1790000099100',
+					'OutlastsTheTimeoutInATransaction1790000099200'
+				]);
+				expect(await recorded(migrationsTable)).toEqual(ran.map((migration) => migration.name));
+				// The pool has one session, so this is the one that ran the migrations.
+				expect(await source.query('SHOW statement_timeout')).toEqual([
+					{ statement_timeout: `${SESSION_STATEMENT_TIMEOUT_MS}ms` }
+				]);
+				const after = await outcome(source.query('SELECT pg_sleep($1)', [SECONDS_PAST_THE_TIMEOUT]));
+				expect(after?.code).toBe(QUERY_CANCELED);
+				expect(await runLock()).toEqual({ held: 0, waiting: 0 });
+			} finally {
+				if (source.isInitialized) {
+					await source.destroy();
+				}
+			}
+		});
+
+		it('CONTROL: with DB_MIGRATIONS_STATEMENT_TIMEOUT=keep the first of them is cancelled', async () => {
+			process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT = 'keep';
+			const migrationsTable = `migrations_timeout_kept_spec_${SUFFIX}`;
+			const source = processWithTheTimeout(migrationsTable);
+			try {
+				await source.initialize();
+
+				const run = await outcome(source.runMigrations({ transaction: 'each' }));
+
+				expect(run?.code).toBe(QUERY_CANCELED);
+				expect(await recorded(migrationsTable)).toEqual([]);
+				expect(await runLock()).toEqual({ held: 0, waiting: 0 });
+			} finally {
+				if (source.isInitialized) {
+					await source.destroy();
+				}
+			}
+		});
+
+		it('gives the migrations the limit DB_MIGRATIONS_STATEMENT_TIMEOUT names, when it names one', async () => {
+			// Shorter than the migrations, and not the session's own 300 ms: the run is cancelled by this one.
+			process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT = '600';
+			const migrationsTable = `migrations_timeout_named_spec_${SUFFIX}`;
+			const source = processWithTheTimeout(migrationsTable);
+			let shownDuringTheRun: string | undefined;
+			const up = jest
+				.spyOn(OutlastsTheTimeoutOutsideATransaction1790000099100.prototype, 'up')
+				.mockImplementation(async (queryRunner: QueryRunner) => {
+					const [row] = await queryRunner.query('SHOW statement_timeout');
+					shownDuringTheRun = row.statement_timeout;
+					await queryRunner.query('SELECT pg_sleep($1)', [SECONDS_PAST_THE_TIMEOUT]);
+				});
+			try {
+				await source.initialize();
+
+				const run = await outcome(source.runMigrations({ transaction: 'each' }));
+
+				expect(up).toHaveBeenCalled();
+				expect(shownDuringTheRun).toBe('600ms');
+				expect(run?.code).toBe(QUERY_CANCELED);
+				expect(await source.query('SHOW statement_timeout')).toEqual([
+					{ statement_timeout: `${SESSION_STATEMENT_TIMEOUT_MS}ms` }
+				]);
+			} finally {
+				if (source.isInitialized) {
+					await source.destroy();
+				}
+			}
+		});
 	});
 });

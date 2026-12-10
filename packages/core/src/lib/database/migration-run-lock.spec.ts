@@ -7,8 +7,10 @@ import {
 	MYSQL_MIGRATION_RUN_LOCK_PREFIX,
 	MYSQL_MIGRATION_RUN_LOCK_TIMEOUT_SECONDS,
 	MigrationLockingDataSource,
+	MigrationRunSession,
 	POSTGRES_MIGRATION_RUN_LOCK_POLL_MS,
 	createPostgresMigrationRunLock,
+	createPostgresMigrationRunSession,
 	mysqlMigrationRunLockName,
 	usesMigrationRunLock,
 	withMigrationRunLock
@@ -32,6 +34,9 @@ interface FakeRunLockStatements {
 
 const PG_LOCK_SQL = 'SELECT pg_try_advisory_lock($1, $2) AS "acquired"';
 const PG_UNLOCK_SQL = 'SELECT pg_advisory_unlock($1, $2)';
+const PG_SHOW_TIMEOUT_SQL = 'SHOW statement_timeout';
+const PG_SET_TIMEOUT_SQL = `SELECT set_config('statement_timeout', $1, false)`;
+const PG_RESET_TIMEOUT_SQL = 'RESET statement_timeout';
 const MYSQL_DATABASE_SQL = 'SELECT DATABASE() AS `database`';
 const MYSQL_LOCK_SQL = 'SELECT GET_LOCK(?, ?) AS `acquired`';
 const MYSQL_UNLOCK_SQL = 'SELECT RELEASE_LOCK(?)';
@@ -257,6 +262,158 @@ describe('migration run lock', () => {
 			).rejects.toThrow('migration failed');
 
 			expect(log.slice(-3)).toEqual(['rollback', PG_UNLOCK_SQL, 'release']);
+		});
+
+		describe('with settings of its own on the session', () => {
+			/** Session settings that only say when they are applied and taken back. */
+			const loggingSession = (log: string[]): MigrationRunSession => ({
+				prepare: async () => void log.push('prepare'),
+				restore: async () => void log.push('restore')
+			});
+
+			it('applies them once the lock is held, and takes them back before it lets the lock go', async () => {
+				const log: string[] = [];
+				const queryRunner = new FakePostgres().session(log);
+
+				await withMigrationRunLock(
+					{ createQueryRunner: () => queryRunner },
+					async () => void log.push('run'),
+					fastPostgresLock(),
+					loggingSession(log)
+				);
+
+				expect(log).toEqual(['connect', PG_LOCK_SQL, 'prepare', 'run', 'restore', PG_UNLOCK_SQL, 'release']);
+			});
+
+			it('takes them back when the run fails, after rolling back what the run left open', async () => {
+				const log: string[] = [];
+				const queryRunner = Object.assign(new FakePostgres().session(log), {
+					isTransactionActive: true,
+					rollbackTransaction: async () => void log.push('rollback')
+				});
+
+				await expect(
+					withMigrationRunLock(
+						{ createQueryRunner: () => queryRunner },
+						async () => {
+							throw new Error('migration failed');
+						},
+						fastPostgresLock(),
+						loggingSession(log)
+					)
+				).rejects.toThrow('migration failed');
+
+				expect(log.slice(-4)).toEqual(['rollback', 'restore', PG_UNLOCK_SQL, 'release']);
+			});
+
+			it('ends a session whose settings could not be taken back, instead of pooling it', async () => {
+				const log: string[] = [];
+				const discarded: Error[] = [];
+				const queryRunner = Object.assign(new FakePostgres().session(log), {
+					releasePostgresConnection: async (error: Error) => void discarded.push(error)
+				});
+
+				const result = await withMigrationRunLock(
+					{ createQueryRunner: () => queryRunner },
+					async () => 'done',
+					fastPostgresLock(),
+					{
+						prepare: async () => undefined,
+						restore: async () => {
+							throw new Error('connection lost');
+						}
+					}
+				);
+
+				// Pooled, the session would serve the application's queries with the migrations' timeout.
+				expect(result).toBe('done');
+				expect(discarded).toHaveLength(1);
+				expect(log).toEqual(['connect', PG_LOCK_SQL]);
+			});
+
+			it('does not run when they cannot be applied, and gives the lock back', async () => {
+				const log: string[] = [];
+				const queryRunner = new FakePostgres().session(log);
+				const run = jest.fn(async () => 'done');
+
+				await expect(
+					withMigrationRunLock({ createQueryRunner: () => queryRunner }, run, fastPostgresLock(), {
+						prepare: async () => {
+							throw new Error('permission denied');
+						},
+						restore: async () => void log.push('restore')
+					})
+				).rejects.toThrow('permission denied');
+
+				expect(run).not.toHaveBeenCalled();
+				expect(log).toEqual(['connect', PG_LOCK_SQL, 'restore', PG_UNLOCK_SQL, 'release']);
+			});
+		});
+
+		describe('the Postgres migration session', () => {
+			/** A session that shows `statementTimeout` as its own, and the statements it was sent. */
+			const sessionShowing = (statementTimeout: string) => {
+				const sent: Array<[string, unknown[] | undefined]> = [];
+				const queryRunner = {
+					query: async (sql: string, parameters?: unknown[]) => {
+						sent.push([sql, parameters]);
+						return sql === PG_SHOW_TIMEOUT_SQL ? [{ statement_timeout: statementTimeout }] : [];
+					}
+				} as unknown as QueryRunner;
+				return { queryRunner, sent };
+			};
+
+			it('lifts the statement timeout the session came with, says so, and gives it back afterwards', async () => {
+				const messages: string[] = [];
+				const { queryRunner, sent } = sessionShowing('1min');
+				const session = createPostgresMigrationRunSession({
+					statementTimeoutMs: 0,
+					log: (message) => messages.push(message)
+				});
+
+				await session.prepare(queryRunner);
+				await session.restore(queryRunner);
+
+				expect(sent).toEqual([
+					[PG_SHOW_TIMEOUT_SQL, undefined],
+					[PG_SET_TIMEOUT_SQL, ['0']],
+					[PG_RESET_TIMEOUT_SQL, undefined]
+				]);
+				expect(messages).toEqual([
+					"The migrations run with a statement timeout of their own: no limit (the session's: 1min)."
+				]);
+			});
+
+			it('gives the migrations the limit that was asked for', async () => {
+				const messages: string[] = [];
+				const { queryRunner, sent } = sessionShowing('0');
+				const session = createPostgresMigrationRunSession({
+					statementTimeoutMs: 21_600_000,
+					log: (message) => messages.push(message)
+				});
+
+				await session.prepare(queryRunner);
+
+				expect(sent[1]).toEqual([PG_SET_TIMEOUT_SQL, ['21600000']]);
+				expect(messages).toEqual([
+					"The migrations run with a statement timeout of their own: 21600000 ms (the session's: no limit)."
+				]);
+			});
+
+			it.each([
+				['0', 0],
+				['300ms', 300]
+			])('says nothing when the session already has that timeout (%s)', async (shown, statementTimeoutMs) => {
+				const messages: string[] = [];
+				const { queryRunner } = sessionShowing(shown);
+
+				await createPostgresMigrationRunSession({
+					statementTimeoutMs,
+					log: (message) => messages.push(message)
+				}).prepare(queryRunner);
+
+				expect(messages).toEqual([]);
+			});
 		});
 
 		it('records each migration once when two processes boot against one database at the same time', async () => {
@@ -590,7 +747,59 @@ describe('migration run lock', () => {
 
 			expect(plain).not.toHaveBeenCalled();
 			expect(seen).toEqual({ queryRunner, transaction: 'each', fake: false });
-			expect(log).toEqual(['connect', PG_LOCK_SQL, 'execute', PG_UNLOCK_SQL, 'release']);
+			// Between the lock and the migrations the session's statement timeout is lifted, and given back after.
+			expect(log).toEqual([
+				'connect',
+				PG_LOCK_SQL,
+				PG_SHOW_TIMEOUT_SQL,
+				PG_SET_TIMEOUT_SQL,
+				'execute',
+				PG_RESET_TIMEOUT_SQL,
+				PG_UNLOCK_SQL,
+				'release'
+			]);
+		});
+
+		describe('DB_MIGRATIONS_STATEMENT_TIMEOUT on Postgres', () => {
+			const saved = process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
+			afterEach(() => {
+				if (saved === undefined) {
+					delete process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT;
+				} else {
+					process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT = saved;
+				}
+			});
+
+			const postgresDataSource = (createQueryRunner: () => QueryRunner) => ({
+				options: { type: 'postgres', migrationsTransactionMode: 'each' },
+				isInitialized: true,
+				createQueryRunner,
+				driver: { options: {}, database: undefined, buildTableName: (name: string) => name }
+			});
+
+			it('leaves the session with its own timeout when the value is keep', async () => {
+				process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT = 'keep';
+				const log: string[] = [];
+				const queryRunner = new FakePostgres().session(log);
+				jest.spyOn(MigrationExecutor.prototype, 'executePendingMigrations').mockImplementation(async () => {
+					log.push('execute');
+					return [];
+				});
+
+				await runMigrations(postgresDataSource(() => queryRunner));
+
+				expect(log).toEqual(['connect', PG_LOCK_SQL, 'execute', PG_UNLOCK_SQL, 'release']);
+			});
+
+			it('refuses a value it cannot read before it takes a connection or the lock', async () => {
+				process.env.DB_MIGRATIONS_STATEMENT_TIMEOUT = '6h';
+				const createQueryRunner = jest.fn();
+
+				await expect(runMigrations(postgresDataSource(createQueryRunner))).rejects.toThrow(
+					'DB_MIGRATIONS_STATEMENT_TIMEOUT'
+				);
+				expect(createQueryRunner).not.toHaveBeenCalled();
+			});
 		});
 
 		describe('on MySQL', () => {

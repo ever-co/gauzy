@@ -22,6 +22,10 @@ deployment where several processes share one database:
 - **A migration runs inside a startup probe.** A long data migration runs in whichever pod
   holds the lock, and the orchestrator restarts that pod when its startup deadline passes
   (2026-09-22), in the middle of the migration.
+- **A migration runs under the application's statement timeout.** A limit meant to stop a
+  runaway query (set on the Postgres role, the database or the server, or with
+  `DB_STATEMENT_TIMEOUT`) also cancels an index build that takes longer, whichever process
+  runs it and however many run.
 
 ## Decision
 
@@ -60,6 +64,18 @@ deployment where several processes share one database:
    session is idle, in no transaction and with no snapshot, so it cannot block or deadlock
    the holder's concurrent index builds. MySQL (`GET_LOCK`) and SQLite (no lock) are
    unchanged. This also protects installations that keep migrating at boot.
+5. **On Postgres the migrations run without the statement timeout of their session.** A
+   `statement_timeout` set for the application's queries, on the role, the database, the
+   server or with `DB_STATEMENT_TIMEOUT`, used to apply to the migrations too. On
+   2026-12-09 a role's 60 s limit cancelled `CREATE INDEX CONCURRENTLY` on a table of 21
+   million rows at every try, each one leaving an invalid index behind; running the
+   migrations from one process does not change that. The run now sets the timeout of the
+   session that holds the run lock to `DB_MIGRATIONS_STATEMENT_TIMEOUT` (milliseconds,
+   default `0`: no limit), says so in its log when that differs from the session's own,
+   and resets it before the session returns to the pool; a session it cannot reset is
+   closed. `DB_MIGRATIONS_STATEMENT_TIMEOUT=keep` leaves the session as it is. Any other
+   value is refused when the run starts. This also holds for installations that keep
+   migrating at boot. `lock_timeout` is left alone.
 
 ## How to deploy with it
 
@@ -84,6 +100,22 @@ Rules that keep it safe:
   plugins load by environment variable (`GAUZY_INBOX_ENABLED`, `ZITADEL_ENABLED`, …). A
   process that knows a migration the run did not apply waits at boot and names it in its
   log.
+- **Connect the migration run straight to the database server**, or through a pooler in
+  session mode. The run lock and the run's statement timeout belong to one session; a
+  pooler in transaction mode hands the server connection to other clients between two
+  statements, and refuses a timeout sent when the connection opens (`DB_STATEMENT_TIMEOUT`).
+  An installation that migrates at boot through such a pooler should set
+  `DB_MIGRATIONS_STATEMENT_TIMEOUT=keep`, so no shared connection is left without its
+  limit. Name the run's sessions (`DB_APPLICATION_NAME=gauzy-migrate`), so they stand out
+  in `pg_stat_activity`.
+- **While the run is in progress, no process on a build older than this decision should
+  boot against the database.** Such a build does not know `DB_MIGRATIONS_RUN`: it migrates
+  at boot and waits for the run lock inside `pg_advisory_lock`, and one process waiting
+  there is enough to make a concurrent index build of the run fail once with "deadlock
+  detected" (the waiter then finds nothing pending and starts). This matters for the first
+  release that uses the dedicated run, while the old processes are still up, and for any
+  deployment on the same database that stays on an older image. If it happens, run the
+  migrations again: the old process is no longer waiting.
 - **A failed run keeps the migrations it applied.** Each migration commits on its own, so
   the migrations before the failing one stay in place. The new processes keep waiting and
   the old ones keep serving, now against a partly migrated schema: check that the running
@@ -100,7 +132,10 @@ Rules that keep it safe:
 
 ## Consequences
 
-- Nothing changes for an installation that sets neither variable.
+- For an installation that sets none of the variables, two things change, both on Postgres:
+  a process that waits for another one's migrations no longer blocks its index builds
+  (decision 4), and the migrations no longer run under the statement timeout of their
+  session (decision 5). Who migrates, and when, stays as it was.
 - A deployment that sets `DB_MIGRATIONS_RUN=false` must run `migration:run` once per
   release; otherwise its new processes wait at boot, saying what they wait for.
 - The API build has a second entry point (`apps/api/src/migration.ts`); the Docker image

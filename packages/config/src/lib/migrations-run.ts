@@ -17,6 +17,13 @@
  */
 export const DB_MIGRATIONS_RUN_ENV = 'DB_MIGRATIONS_RUN';
 export const DB_MIGRATIONS_WAIT_ENV = 'DB_MIGRATIONS_WAIT';
+export const DB_MIGRATIONS_STATEMENT_TIMEOUT_ENV = 'DB_MIGRATIONS_STATEMENT_TIMEOUT';
+
+/** The value of `DB_MIGRATIONS_STATEMENT_TIMEOUT` that leaves the session's own statement timeout in place. */
+export const DB_MIGRATIONS_STATEMENT_TIMEOUT_KEEP = 'keep';
+
+/** The largest `statement_timeout` PostgreSQL accepts, in milliseconds (about 24 days). */
+export const POSTGRES_MAX_STATEMENT_TIMEOUT_MS = 2_147_483_647;
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -66,4 +73,34 @@ export function waitsForMigrationsOnBoot(env: Environment = process.env): boolea
 		return false;
 	}
 	return readSwitch(DB_MIGRATIONS_WAIT_ENV, env) ?? true;
+}
+
+/**
+ * The PostgreSQL `statement_timeout`, in milliseconds, of the session that runs the migrations
+ * (`DB_MIGRATIONS_STATEMENT_TIMEOUT`). `0`, the default, is no limit; `undefined` (the value `keep`) leaves
+ * the session with whatever timeout it has.
+ *
+ * Why a run does not keep the session's timeout by default: a timeout set for the application's queries, on
+ * the role (`ALTER ROLE ... SET statement_timeout`), the database, the server or with `DB_STATEMENT_TIMEOUT`,
+ * also cancels a migration that builds an index on a large table. `CREATE INDEX CONCURRENTLY` cancelled that
+ * way leaves an invalid index behind, and the next run meets the same limit.
+ *
+ * Read when a migration run starts, so a process that runs none never stops on a wrong value in it.
+ */
+export function migrationsStatementTimeoutMs(env: Environment = process.env): number | undefined {
+	const value = env[DB_MIGRATIONS_STATEMENT_TIMEOUT_ENV]?.trim().toLowerCase();
+	if (!value) {
+		return 0;
+	}
+	if (value === DB_MIGRATIONS_STATEMENT_TIMEOUT_KEEP) {
+		return undefined;
+	}
+	const milliseconds = /^\d+$/.test(value) ? Number(value) : Number.NaN;
+	if (!(milliseconds <= POSTGRES_MAX_STATEMENT_TIMEOUT_MS)) {
+		throw new Error(
+			`${DB_MIGRATIONS_STATEMENT_TIMEOUT_ENV} must be a whole number of milliseconds from 0 (no limit) to ` +
+				`${POSTGRES_MAX_STATEMENT_TIMEOUT_MS}, or "${DB_MIGRATIONS_STATEMENT_TIMEOUT_KEEP}", got "${env[DB_MIGRATIONS_STATEMENT_TIMEOUT_ENV]}".`
+		);
+	}
+	return milliseconds;
 }
