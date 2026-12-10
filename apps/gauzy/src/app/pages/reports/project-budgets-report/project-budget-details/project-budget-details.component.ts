@@ -321,10 +321,13 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 
 	/**
 	 * Whether the entries listed add up to less than the line's Spent figure, so the dialog says so above the breakdown
-	 * (and in the PDF) rather than leave the reader to find it. Spent is the report's own count, and it can hold what the
-	 * list does not: the list keeps to the report's range, to worked time and to the members the caller may read, and
-	 * each read stands on its own. Never while either figure is being read, nor on a cost budget whose costs are left
-	 * out: there is no amount to compare then.
+	 * (and in the PDF) rather than leave the reader to find it. Spent is the report's own count of the same range,
+	 * worked time and employees the list is asked for, so the two differ only where the reads do: the list keeps to
+	 * the members the caller may read, which the report's count does not narrow to, and each read stands on its own
+	 * (an entry changed, or a timer still running, between the two). Spent no longer holds time outside the range,
+	 * breaks or the other members' time under an employee filter, as it did through TypeORM, so the notice is rare.
+	 * Never while either figure is being read, nor on a cost budget whose costs are left out: there is no amount to
+	 * compare then.
 	 */
 	get listsLessThanSpent(): boolean {
 		if (this.loading || this.failed || this.rowRefreshing || this.rowStale || this.costsUnavailable) {
