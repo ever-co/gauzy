@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { DataSource, Migration, MigrationExecutor, QueryRunner } from 'typeorm';
 import { DatabaseTypeEnum } from '@gauzy/config';
 import { MYSQL_DRIVERS } from './migration-helpers';
@@ -9,6 +10,12 @@ import { MYSQL_DRIVERS } from './migration-helpers';
  * individual migrations take on their own timestamps (e.g. `1790000021000`).
  */
 export const MIGRATION_RUN_LOCK_KEYS: readonly [number, number] = [0x6761757a, 0x6d696772];
+
+/** How often a Postgres process that found the run lock taken asks for it again. */
+export const POSTGRES_MIGRATION_RUN_LOCK_POLL_MS = 1000;
+
+/** How often a Postgres process still waiting for the run lock says so. */
+export const POSTGRES_MIGRATION_RUN_LOCK_REPORT_MS = 60_000;
 
 /**
  * The start of the MySQL named lock held around a whole migration run. Named locks are server-wide, so the
@@ -43,15 +50,79 @@ export interface MigrationRunLock {
 	discardSession(queryRunner: QueryRunner): Promise<void>;
 }
 
-export const POSTGRES_MIGRATION_RUN_LOCK: MigrationRunLock = {
-	acquire: async (queryRunner) => {
-		await queryRunner.query('SELECT pg_advisory_lock($1, $2)', [...MIGRATION_RUN_LOCK_KEYS]);
-	},
-	release: async (queryRunner) => {
-		await queryRunner.query('SELECT pg_advisory_unlock($1, $2)', [...MIGRATION_RUN_LOCK_KEYS]);
-	},
-	discardSession: discardPostgresSession
-};
+/** One try for the run lock: answers at once, true when this session now holds it. */
+export const POSTGRES_TRY_LOCK_SQL = 'SELECT pg_try_advisory_lock($1, $2) AS "acquired"';
+export const POSTGRES_UNLOCK_SQL = 'SELECT pg_advisory_unlock($1, $2)';
+
+/** What the wait for the Postgres run lock can be given: tests shorten it and silence it. */
+export interface PostgresMigrationRunLockOptions {
+	/** Milliseconds between two tries. */
+	readonly pollMs?: number;
+	/** Milliseconds between two "still waiting" lines. */
+	readonly reportMs?: number;
+	readonly log?: (message: string) => void;
+}
+
+/**
+ * The Postgres run lock, taken by ASKING for it (`pg_try_advisory_lock`) every `pollMs` until it is free,
+ * never by waiting inside `pg_advisory_lock`.
+ *
+ * A session blocked inside `SELECT pg_advisory_lock(...)` is in the middle of a statement, so it holds a
+ * snapshot for as long as it waits. `CREATE INDEX CONCURRENTLY` waits for every transaction of the database
+ * whose snapshot is older than its own before each of its later phases. With the lock holder building such an
+ * index and a second process waiting for the lock, each waited for the other: Postgres reported a deadlock,
+ * failed the index build, the migration run failed, the waiting process took the lock and met the same
+ * deadlock against the first one, now retrying. Two booting API processes repeated that for 90 minutes on
+ * 2026-12-09, every round a full index build written to the WAL.
+ *
+ * Each try is one short statement that never blocks; between two tries the session is idle, in no
+ * transaction and with no snapshot, so the holder's index builds never wait for it.
+ */
+export function createPostgresMigrationRunLock(options: PostgresMigrationRunLockOptions = {}): MigrationRunLock {
+	const pollMs = options.pollMs ?? POSTGRES_MIGRATION_RUN_LOCK_POLL_MS;
+	const reportMs = options.reportMs ?? POSTGRES_MIGRATION_RUN_LOCK_REPORT_MS;
+	const log = options.log ?? ((message: string) => console.log(message));
+
+	return {
+		acquire: async (queryRunner) => {
+			const startedAt = Date.now();
+			let reportedAt: number | undefined;
+			for (;;) {
+				const [row] = await queryRunner.query(POSTGRES_TRY_LOCK_SQL, [...MIGRATION_RUN_LOCK_KEYS]);
+				if (isTrue(row?.acquired)) {
+					if (reportedAt !== undefined) {
+						log(`Migration run lock acquired after ${secondsSince(startedAt)} s.`);
+					}
+					return;
+				}
+				const now = Date.now();
+				if (reportedAt === undefined) {
+					log('Another process is running the database migrations: waiting for it to finish.');
+					reportedAt = now;
+				} else if (now - reportedAt >= reportMs) {
+					log(`Still waiting for the database migrations of another process (${secondsSince(startedAt)} s).`);
+					reportedAt = now;
+				}
+				await sleep(pollMs);
+			}
+		},
+		release: async (queryRunner) => {
+			await queryRunner.query(POSTGRES_UNLOCK_SQL, [...MIGRATION_RUN_LOCK_KEYS]);
+		},
+		discardSession: discardPostgresSession
+	};
+}
+
+export const POSTGRES_MIGRATION_RUN_LOCK: MigrationRunLock = createPostgresMigrationRunLock();
+
+/** A Postgres boolean as the driver hands it over (`true`), or as text (`t`, `true`). */
+function isTrue(value: unknown): boolean {
+	return value === true || value === 't' || value === 'true';
+}
+
+function secondsSince(startedAt: number): number {
+	return Math.round((Date.now() - startedAt) / 1000);
+}
 
 export const MYSQL_MIGRATION_RUN_LOCK: MigrationRunLock = {
 	acquire: acquireMySqlRunLock,
@@ -189,8 +260,8 @@ async function discardMySqlSession(queryRunner: QueryRunner): Promise<void> {
 /**
  * A `DataSource` whose migration runs are one-at-a-time across processes on Postgres and MySQL.
  *
- * The Gauzy API and the Teams API run the same image against one database, and both run the pending
- * migrations when they boot (`migrationsRun`). TypeORM reads the executed migrations, runs the missing
+ * The Gauzy API and the Teams API run the same image against one database, and unless `DB_MIGRATIONS_RUN=false`
+ * both run the pending migrations when they boot (`migrationsRun`). TypeORM reads the executed migrations, runs the missing
  * ones and records each — and nothing stopped the second process from reading that list before the
  * first had written to it. Each migration then ran twice (harmlessly: they are idempotent, and the
  * newer ones serialize their own statements with an advisory lock) and was RECORDED twice, two rows

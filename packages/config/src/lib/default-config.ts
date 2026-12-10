@@ -7,6 +7,7 @@ import { DEFAULT_API_HOST, DEFAULT_API_PORT, DEFAULT_API_BASE_URL, DEFAULT_GRAPH
 import {} from '@gauzy/contracts';
 import { dbTypeOrmConnectionConfig, dbMikroOrmConnectionConfig, dbKnexConnectionConfig } from './database';
 import { resolveSecret } from './environments/secret-resolver';
+import { runsMigrationsOnBoot } from './migrations-run';
 
 process.cwd();
 
@@ -70,7 +71,7 @@ export const defaultConfiguration: ApplicationPluginConfig = {
 		retryAttempts: 5,
 		retryDelay: 1000,
 		migrationsTransactionMode: 'each', // Run migrations automatically in each transaction. i.e."all" | "none" | "each"
-		migrationsRun: process.env.DB_SYNCHRONIZE === 'true' ? false : true, // Run migrations automatically if we don't do DB_SYNCHRONIZE
+		migrationsRun: runsMigrationsOnBoot(), // Run the pending migrations at boot, unless DB_SYNCHRONIZE=true or DB_MIGRATIONS_RUN=false
 		...dbTypeOrmConnectionConfig
 	},
 	dbMikroOrmConnectionOptions: {

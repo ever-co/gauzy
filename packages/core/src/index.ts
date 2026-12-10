@@ -49,6 +49,7 @@ export {
 	prepareSQLQuery,
 	revertLastDatabaseMigration,
 	runDatabaseMigrations,
+	showPendingDatabaseMigrations,
 	// An app that builds its own TypeORM data source on SQLite needs the same transaction queue the
 	// platform's data source gets — see embedded-transaction-queue.ts.
 	createPlatformDataSource,

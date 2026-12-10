@@ -500,6 +500,14 @@ COPY --chown=node:node apps/api/src/assets/seed apps/api/public
 
 COPY --chown=node:node --from=build /srv/gauzy/dist/apps/api .
 
+# The build has two entry points: main.js (the API) and migration.js (the migration CLI, see
+# apps/api/src/migration.ts and additionalEntryPoints in apps/api/project.json). A deployment that sets
+# DB_MIGRATIONS_RUN=false applies its migrations with one run of this image per release:
+#     node migration.js migration:run
+# (in Kubernetes: a Job with `args: ["node", "migration.js", "migration:run"]`, the entrypoint only execs it).
+# Fail the build if either entry is missing rather than ship an image that cannot migrate.
+RUN test -f main.js && test -f migration.js
+
 # Assemble the runtime node_modules in a SINGLE layer, reading the source trees through
 # bind mounts so they are never duplicated into this image:
 #  1. merge the production node_modules from prod-dependencies with cp -rn (no-clobber:
@@ -646,4 +654,5 @@ EXPOSE ${API_PORT}
 
 ENTRYPOINT [ "./entrypoint.prod.sh" ]
 
+# The API. To run the pending migrations instead: `node migration.js migration:run` as the command.
 CMD [ "node", "main.js" ]
