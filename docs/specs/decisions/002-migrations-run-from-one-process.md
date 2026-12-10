@@ -33,8 +33,10 @@ deployment where several processes share one database:
 2. **A process started with `DB_MIGRATIONS_RUN=false` waits at boot** until the database
    holds every migration its build knows, then starts. It never serves from a schema older
    than its code, in whatever order the deployments and the migration run start. The wait
-   is one short read every five seconds; nothing stays open in between. A build older than
-   the database (a rollback) has nothing pending and does not wait.
+   is one short read every five seconds. Between two reads the process holds no
+   transaction and no snapshot, so it cannot block the migration run; its connection pool
+   stays open and can keep an idle connection. A build older than the database (a
+   rollback) has nothing pending and does not wait.
    `DB_MIGRATIONS_WAIT=false` skips the wait.
 3. **The migration CLI is compiled into the API build** as `migration.js` beside
    `main.js`, so the production image can run it:
