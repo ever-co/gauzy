@@ -22,6 +22,12 @@
 				"compiler": "swc",
 				"outputPath": "dist/apps/api",
 				"main": "apps/api/src/main.ts",
+				"additionalEntryPoints": [
+					{
+						"entryName": "migration",
+						"entryPath": "apps/api/src/migration.ts"
+					}
+				],
 				"showCircularDependencies": false,
 				"sourceMap": true,
 				"maxWorkers": 8,
