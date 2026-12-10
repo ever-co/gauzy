@@ -1398,6 +1398,8 @@
 				"MEMBERS": "Leden",
 				"BY_MEMBER": "Per lid",
 				"COST_NOTE": "Tegen het tarief dat bij elke registratie is opgeslagen (het factuurtarief van het lid voor een registratie zonder opgeslagen tarief); is dat tarief niet ingesteld, het standaardtarief van de organisatie",
+				"COSTS_UNAVAILABLE": "Kosten worden niet getoond: het factuurtarief van ten minste één lid kon niet worden gelezen. De uitsplitsing toont in plaats daarvan de tijd.",
+				"LISTED_LESS_THAN_SPENT": "De hier vermelde registraties komen uit op {{ listed }}, minder dan de {{ spent }} die het budgetrapport als besteed telt.",
 				"COST": "Kosten",
 				"BY_WEEK": "Per week",
 				"BY_MONTH": "Per maand",

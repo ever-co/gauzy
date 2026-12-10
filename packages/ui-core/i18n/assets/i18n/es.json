@@ -1400,6 +1400,8 @@
 				"MEMBERS": "Miembros",
 				"BY_MEMBER": "Por miembro",
 				"COST_NOTE": "A la tarifa guardada en cada registro (la tarifa de facturación del miembro si el registro no guarda ninguna); si esa tarifa no está definida, a la tarifa predeterminada de la organización",
+				"COSTS_UNAVAILABLE": "No se muestran los costos: no se pudo leer la tarifa de facturación de al menos un miembro. El desglose muestra el tiempo en su lugar.",
+				"LISTED_LESS_THAN_SPENT": "Los registros que se muestran aquí suman {{ listed }}, menos que los {{ spent }} que el informe de presupuesto cuenta como gastado.",
 				"COST": "Costo",
 				"BY_WEEK": "Por semana",
 				"BY_MONTH": "Por mes",

@@ -16,7 +16,6 @@ import { filter, tap } from 'rxjs/operators';
 import {
 	CurrencyPosition,
 	IEmployee,
-	IGetTimeLogInput,
 	IGetTimeLogReportInput,
 	IProjectBudgetLimitReport,
 	ITimeLog,
@@ -79,6 +78,9 @@ const MAX_ENTRIES = 15;
 /** Below this average activity a time entry is marked as low. */
 const LOW_ACTIVITY = 20;
 
+/** The report states Spent to two decimals: a smaller gap between it and what the entries add up to is rounding. */
+const SPENT_ROUNDING = 0.01;
+
 /** The types a worked period splits into, in the order the dialog lists them. */
 const TYPE_ORDER: { type: TimeLogType; label: string }[] = [
 	{ type: TimeLogType.TRACKED, label: 'REPORT_PAGE.TIME_LIMIT.DETAILS.TRACKED' },
@@ -117,10 +119,12 @@ export function budgetPeriodUnit(days: number): BudgetPeriodUnit {
  * range, and where that went - by member, over time, by type and task, entry by entry - and saves all of it as a PDF.
  *
  * The headline figures are the row's own, so the dialog never disagrees with the line it was opened from; the rest is
- * read from the project's time logs in the report's range, for the report's employees. A cost budget prices each log
- * as the report does: at the rate it stores, else its member's, else the organization's default billing rate. The
- * arrows step to the project before or after without closing. Closes with `true` when an entry was changed from here,
- * so the report can reload; a close by Esc or the backdrop has no result, so the report reads `entryChanged` too.
+ * read from the project's time logs in the report's range, for the report's employees: every worked log the budget
+ * counts, with or without time slots. A cost budget prices each log as the report does: at the rate it stores, else
+ * its member's, else the organization's default billing rate; when a rate that prices an entry could not be read, the
+ * breakdown shows no cost at all (`costsUnavailable`) rather than a cost at another rate. The arrows step to the
+ * project before or after without closing. Closes with `true` when an entry was changed from here, so the report can
+ * reload; a close by Esc or the backdrop has no result, so the report reads `entryChanged` too.
  */
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -178,6 +182,13 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 	public entryActivity = new Map<string, number>();
 	public loading = false;
 	public failed = false;
+	/**
+	 * On a cost budget, the billing rate that prices some entry could not be read (the members' read failed or was
+	 * refused, or left a member out): the breakdown then shows time only, says so, and the PDF carries no cost. The
+	 * headline figures are the report's own and stay. A cost at the organization's default rate, or at zero, in place of
+	 * a rate nobody read would be a wrong amount of money.
+	 */
+	public costsUnavailable = false;
 
 	/** An entry was changed from here: the report behind is out of date. */
 	private changed = false;
@@ -293,9 +304,33 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 		return !!this.rangeStart && this.rangeStart !== this.rangeEnd;
 	}
 
-	/** What the bars measure: the cost on a cost budget, the time on an hours budget. */
+	/** Whether the breakdown states costs: on a cost budget, once every entry's rate is known. */
+	get showsCost(): boolean {
+		return this.isCost && !this.costsUnavailable;
+	}
+
+	/** What the bars measure: the cost on a cost budget whose costs are known, the time otherwise. */
 	get measureTotal(): number {
-		return this.isCost ? this.totalCost : this.totalDuration;
+		return this.showsCost ? this.totalCost : this.totalDuration;
+	}
+
+	/** What the entries listed add up to, in the budget's unit: hours for an hours budget, money for a cost budget. */
+	get listedAmount(): number {
+		return this.isCost ? this.totalCost : this.totalDuration / 3600;
+	}
+
+	/**
+	 * Whether the entries listed add up to less than the line's Spent figure, so the dialog says so above the breakdown
+	 * (and in the PDF) rather than leave the reader to find it. Spent is the report's own count, and it can hold what the
+	 * list does not: the list keeps to the report's range, to worked time and to the members the caller may read, and
+	 * each read stands on its own. Never while either figure is being read, nor on a cost budget whose costs are left
+	 * out: there is no amount to compare then.
+	 */
+	get listsLessThanSpent(): boolean {
+		if (this.loading || this.failed || this.rowRefreshing || this.rowStale || this.costsUnavailable) {
+			return false;
+		}
+		return this.spent - this.listedAmount > SPENT_ROUNDING;
 	}
 
 	get billableShare(): number {
@@ -330,7 +365,7 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 
 	/** What a member, period or task weighs in the bars. */
 	measureOf(item: { duration: number; cost: number }): number {
-		return this.isCost ? item.cost : item.duration;
+		return this.showsCost ? item.cost : item.duration;
 	}
 
 	// ── Navigation ──────────────────────────────────────────────────────────
@@ -437,6 +472,12 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 		void this.refreshRow(this.row?.project?.id);
 	}
 
+	/** Reads the entries and the members' billing rates again, after the costs could not be worked out. */
+	retryCosts(): void {
+		this.memberRates = null;
+		this.load();
+	}
+
 	widthOf(value: number, of: number): number {
 		return of > 0 ? Math.min((value * 100) / of, 100) : 0;
 	}
@@ -465,14 +506,14 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 				: date(this.rangeStart)
 			: '';
 		const name = this.projectName || t('REPORT_PAGE.NO_PROJECT');
-		// A cost budget lists the cost of each line beside its time
-		const costColumn = this.isCost ? [{ label: b('COST'), numeric: true }] : [];
-		const costCell = (cost: number) => (this.isCost ? [this.formatMoney(cost)] : []);
+		// A cost budget lists the cost of each line beside its time, unless a rate that prices it could not be read
+		const costColumn = this.showsCost ? [{ label: b('COST'), numeric: true }] : [];
+		const costCell = (cost: number) => (this.showsCost ? [this.formatMoney(cost)] : []);
 
 		const tables: ITimeLimitPrintTable[] = [
 			{
 				title: b('BY_MEMBER'),
-				caption: this.isCost ? b('COST_NOTE') : null,
+				caption: this.showsCost ? b('COST_NOTE') : null,
 				columns: [
 					{ label: t('REPORT_PAGE.EMPLOYEE') },
 					{ label: t('REPORT_PAGE.DURATION'), numeric: true },
@@ -571,10 +612,15 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 			printedOn: d('PRINTED_ON', { date: moment().locale(this.locale).format('LL') }),
 			heading: `${b('TITLE')} · ${name}`,
 			period,
-			notes:
-				this.overBudget > 0
+			notes: [
+				...(this.overBudget > 0
 					? [b('OVER_BUDGET_NOTE', { over: amount(this.overBudget), percent: this.percentage })]
-					: [],
+					: []),
+				...(this.costsUnavailable ? [b('COSTS_UNAVAILABLE')] : []),
+				...(this.listsLessThanSpent
+					? [b('LISTED_LESS_THAN_SPENT', { listed: amount(this.listedAmount), spent: amount(this.spent) })]
+					: [])
+			],
 			figures: [
 				{
 					label: t('REPORT_PAGE.BUDGET'),
@@ -681,6 +727,7 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 		this.billable = 0;
 		this.activity = null;
 		this.entryActivity = new Map();
+		this.costsUnavailable = false;
 	}
 
 	/**
@@ -717,8 +764,9 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 	}
 
 	/**
-	 * Reads the project's time logs in the report's range - as the report counts them: its employees, no breaks -
-	 * with their slots' activity, and folds them into the dialog's figures and lists.
+	 * Reads the project's time logs in the report's range - as the report counts them: its employees, no breaks, and
+	 * the logs that hold no time slot too (`includeSlotless`), which the budget counts and the list leaves out unless
+	 * asked - with their slots' activity, and folds them into the dialog's figures and lists.
 	 */
 	private async loadBreakdown(): Promise<void> {
 		const projectId = this.row?.project?.id;
@@ -728,14 +776,15 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 
 		// The filters the report itself reads; its team filter is not one of them
 		const { organizationId, tenantId, startDate, endDate, timeZone, employeeIds } = this.request;
-		const request: IGetTimeLogInput = {
+		const request: IGetTimeLogReportInput = {
 			organizationId,
 			tenantId,
 			startDate,
 			endDate,
 			timeZone,
 			...(employeeIds?.length ? { employeeIds } : {}),
-			projectIds: [projectId]
+			projectIds: [projectId],
+			includeSlotless: true
 		};
 
 		const ticket = ++this.loadTicket;
@@ -761,6 +810,8 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 					return;
 				}
 			}
+			// Costs only when every entry's rate is known: never one at the default rate for a rate that was not read
+			this.costsUnavailable = this.isCost && !this.canPrice(logs);
 			this.buildBreakdown(logs);
 		} catch (error) {
 			if (ticket !== this.loadTicket) {
@@ -825,17 +876,35 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 	}
 
 	/** Whether a log is priced at its member's own rate, and the read left that rate out of the member it brought. */
+	private pricedAtMemberRate(log: ITimeLog): boolean {
+		return !storesRates(log) && log.employee?.billRateValue === undefined;
+	}
+
+	/** Whether a log is priced at its member's own rate, and the members' rates are not read yet. */
 	private needsMemberRates(logs: ITimeLog[]): boolean {
-		return (
-			!this.memberRates &&
-			logs.some((log) => !storesRates(log) && !!log.employee && log.employee.billRateValue === undefined)
+		return !this.memberRates && logs.some((log) => this.pricedAtMemberRate(log));
+	}
+
+	/**
+	 * Whether every worked log can be priced as the report prices it: none is priced at a member's rate that was not
+	 * read. The members' read may have failed or been refused (it needs a permission the report does not), or have left
+	 * a member out (it lists the active ones). That member's rate is then unknown, not absent: the report prices the
+	 * time at it, so the organization's default rate here would state another amount.
+	 */
+	private canPrice(logs: ITimeLog[]): boolean {
+		return logs.every(
+			(log) =>
+				log.logType === TimeLogType.BREAK ||
+				!this.pricedAtMemberRate(log) ||
+				!!this.memberRates?.has(log.employee?.id ?? log.employeeId)
 		);
 	}
 
 	/**
 	 * Reads the organization's members for their own billing rates, once: a load that needs them while the read is in
 	 * flight waits for the same read rather than starting another, so an older read can never replace a newer one's
-	 * rates. A member it does not return (no longer active, say) is priced at the organization's default rate.
+	 * rates. A member it does not return (no longer active, say) has no rate here: the costs are then left out
+	 * (`canPrice`).
 	 */
 	private loadMemberRates(): Promise<void> {
 		if (!this.memberRatesRead) {
@@ -846,7 +915,8 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 
 	/**
 	 * One read of the members' rates. A failed read publishes nothing: the rates read before stay, or, with none, the
-	 * next load reads them again.
+	 * costs are left out (`canPrice`) and the next load reads them again. It does not fail the load: the time, the
+	 * entries and the activity are still right without the rates.
 	 */
 	private async readMemberRates(): Promise<void> {
 		try {
@@ -854,8 +924,10 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 			const { items } = await firstValueFrom(this._employeesService.getAll([], { organizationId, tenantId }));
 			const rates = new Map<string, number>();
 			for (const employee of items || []) {
-				if (employee?.id && employee.billRateValue != null) {
-					rates.set(employee.id, Number(employee.billRateValue));
+				// A member returned with no rate (null, or the 0 a member nobody set a rate for is stored with) has none
+				// of their own, and is priced at the organization's default; one returned without the field is unknown
+				if (employee?.id && employee.billRateValue !== undefined) {
+					rates.set(employee.id, Number(employee.billRateValue) || 0);
 				}
 			}
 			this.memberRates = rates;
@@ -891,7 +963,7 @@ export class ProjectBudgetDetailsComponent implements OnInit {
 
 		for (const log of worked) {
 			const duration = Number(log.duration) || 0;
-			const cost = this.isCost ? this.costOf(log) : 0;
+			const cost = this.showsCost ? this.costOf(log) : 0;
 			totalDuration += duration;
 			totalCost += cost;
 

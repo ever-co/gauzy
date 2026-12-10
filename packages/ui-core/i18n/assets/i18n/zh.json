@@ -1431,6 +1431,8 @@
 				"MEMBERS": "成员",
 				"BY_MEMBER": "按成员",
 				"COST_NOTE": "按每条记录保存的费率（未保存费率的记录按成员的计费费率）；该费率未设置时，按组织的默认费率",
+				"COSTS_UNAVAILABLE": "未显示成本：无法读取至少一名成员的计费费率。明细改为显示时间。",
+				"LISTED_LESS_THAN_SPENT": "此处列出的记录合计为 {{ listed }}，少于预算报告计为已用的 {{ spent }}。",
 				"COST": "成本",
 				"BY_WEEK": "按周",
 				"BY_MONTH": "按月",

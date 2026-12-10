@@ -1398,6 +1398,8 @@
 				"MEMBERS": "Mitglieder",
 				"BY_MEMBER": "Nach Mitglied",
 				"COST_NOTE": "Zum im Eintrag gespeicherten Satz (bei einem Eintrag ohne gespeicherten Satz zum Abrechnungssatz des Mitglieds); ist dieser Satz nicht festgelegt, zum Standardsatz der Organisation",
+				"COSTS_UNAVAILABLE": "Kosten werden nicht angezeigt: Der Abrechnungssatz mindestens eines Mitglieds konnte nicht gelesen werden. Die Aufschlüsselung zeigt stattdessen die Zeit.",
+				"LISTED_LESS_THAN_SPENT": "Die hier aufgeführten Einträge ergeben {{ listed }} – weniger als die {{ spent }}, die der Budgetbericht als verbraucht zählt.",
 				"COST": "Kosten",
 				"BY_WEEK": "Nach Woche",
 				"BY_MONTH": "Nach Monat",
