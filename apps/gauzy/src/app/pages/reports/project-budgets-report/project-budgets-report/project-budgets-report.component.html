@@ -114,7 +114,9 @@
 			>
 				@if (projects?.length > 0) {
 					@if (visibleProjects.length === 0) {
-						<!-- A member filter waits for the members' read before it can say nobody matches, and cannot say
+						<!-- A member filter waits for the members' read before it can say nobody matches: until then it
+						     says the members are loading, rather than leave the report blank (the page's spinner stops
+						     with the budget read, and a long report reads its members in several requests). It cannot say
 						     anything when that read failed: it offers to read them again instead. -->
 						@if (memberFilter && membersFailed) {
 							<div class="no-match" role="status">
@@ -129,6 +131,10 @@
 								<button type="button" nbButton ghost size="small" status="primary" (click)="clearFilters()">
 									{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.CLEAR' | translate }}
 								</button>
+							</div>
+						} @else {
+							<div class="no-match members-loading" role="status">
+								<span>{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.MEMBERS_LOADING' | translate }}</span>
 							</div>
 						}
 					} @else {

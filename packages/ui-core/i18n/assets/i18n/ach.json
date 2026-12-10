@@ -1306,6 +1306,7 @@
 				"ALL_MEMBERS": "All members",
 				"CLEAR": "Clear filters",
 				"NO_MATCH": "No projects match these filters.",
+				"MEMBERS_LOADING": "Loading the members…",
 				"MEMBERS_FAILED": "The members could not be loaded."
 			}
 		},
