@@ -1418,6 +1418,7 @@
 				"ALL_MEMBERS": "Tous les membres",
 				"CLEAR": "Effacer les filtres",
 				"NO_MATCH": "Aucun projet ne correspond à ces filtres.",
+				"MEMBERS_LOADING": "Chargement des membres…",
 				"MEMBERS_FAILED": "Les membres n'ont pas pu être chargés."
 			}
 		},

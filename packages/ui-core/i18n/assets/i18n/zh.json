@@ -1450,6 +1450,7 @@
 				"ALL_MEMBERS": "所有成员",
 				"CLEAR": "清除筛选",
 				"NO_MATCH": "没有符合这些筛选条件的项目。",
+				"MEMBERS_LOADING": "正在加载成员…",
 				"MEMBERS_FAILED": "无法加载成员。"
 			}
 		},

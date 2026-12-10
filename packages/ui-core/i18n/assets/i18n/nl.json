@@ -1417,6 +1417,7 @@
 				"ALL_MEMBERS": "Alle leden",
 				"CLEAR": "Filters wissen",
 				"NO_MATCH": "Geen projecten komen overeen met deze filters.",
+				"MEMBERS_LOADING": "De leden worden geladen…",
 				"MEMBERS_FAILED": "De leden konden niet worden geladen."
 			}
 		},

@@ -1416,6 +1416,7 @@
 				"ALL_MEMBERS": "Wszyscy członkowie",
 				"CLEAR": "Wyczyść filtry",
 				"NO_MATCH": "Żaden projekt nie pasuje do tych filtrów.",
+				"MEMBERS_LOADING": "Wczytywanie członków…",
 				"MEMBERS_FAILED": "Nie udało się wczytać członków."
 			}
 		},
