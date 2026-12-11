@@ -28,7 +28,7 @@ export const INVENTORY_DATA_TABLES: readonly string[] = [
 ];
 
 /** The lock the inventory migrations take: advisory on PostgreSQL, named on MySQL (at most 64 characters there). */
-const INVENTORY_MIGRATIONS_LOCK = 'gauzy-inventory:migrations';
+export const INVENTORY_MIGRATIONS_LOCK = 'gauzy-inventory:migrations';
 
 /**
  * Switches `FEATURE_INVENTORY` on for every tenant holding inventory data, before the inventory routes read it.

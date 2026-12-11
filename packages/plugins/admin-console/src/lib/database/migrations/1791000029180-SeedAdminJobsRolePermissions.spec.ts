@@ -70,10 +70,13 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 			});
 			await dataSource.initialize();
 			await dataSource.query(
-				`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
+				`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
 			);
 			await dataSource.query(
-				`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
+				`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
+			);
+			await dataSource.query(
+				`CREATE UNIQUE INDEX "IDX_role_permission_unique" ON "role_permission" ("tenantId", "roleId", "permission")`
 			);
 			await dataSource.query(
 				`INSERT INTO "role" ("id", "tenantId", "name", "deletedAt") VALUES
@@ -103,7 +106,7 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 			]);
 		});
 
-		it('switches on a grant nobody decided, and leaves one an administrator switched off as it is', async () => {
+		it('leaves a switched-off grant as it is, whether or not a user is named on it', async () => {
 			await dataSource.query(
 				`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "updatedByUserId") VALUES
 					('undecided', '${ACME}', 'acme-super', '${JOBS_VIEW}', 0, NULL),
@@ -114,7 +117,7 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 
 			const rows = await grants();
 			expect(rows).toHaveLength(4);
-			expect(rows).toContainEqual({ roleId: 'acme-super', permission: JOBS_VIEW, enabled: 1 });
+			expect(rows).toContainEqual({ roleId: 'acme-super', permission: JOBS_VIEW, enabled: 0 });
 			expect(rows).toContainEqual({ roleId: 'globex-super', permission: JOBS_MANAGE, enabled: 0 });
 		});
 

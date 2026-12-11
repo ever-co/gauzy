@@ -17,6 +17,7 @@ import { EnableCatalogForActiveTenants1791000022140 } from './database/migration
 import { SeedItemMasterFeature1791000022150 } from './database/migrations/1791000022150-SeedItemMasterFeature';
 import { CreateItemCompletenessAndTranslationDraftTables1791000022160 } from './database/migrations/1791000022160-CreateItemCompletenessAndTranslationDraftTables';
 import { AddItemMasterForeignKeys1791000022910 } from './database/migrations/1791000022910-AddItemMasterForeignKeys';
+import { SeedCatalogRolePermissions1791000022915 } from './database/migrations/1791000022915-SeedCatalogRolePermissions';
 import { resolvers } from './graphql/resolvers';
 import { schemaExtensions } from './graphql/schema-extensions';
 import { ProductChannel } from './product-channel/product-channel.entity';
@@ -109,7 +110,8 @@ import { ItemTranslationDraft } from './item-translation-draft/item-translation-
 		EnableCatalogForActiveTenants1791000022140,
 		SeedItemMasterFeature1791000022150,
 		CreateItemCompletenessAndTranslationDraftTables1791000022160,
-		AddItemMasterForeignKeys1791000022910
+		AddItemMasterForeignKeys1791000022910,
+		SeedCatalogRolePermissions1791000022915
 	],
 	/**
 	 * The permissions this plugin contributes to the platform role model.
