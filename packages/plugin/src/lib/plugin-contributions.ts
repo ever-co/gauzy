@@ -91,8 +91,9 @@ export interface PluginPermissionContribution {
 	readonly description?: string;
 
 	/**
-	 * Roles that receive the permission when a tenant is provisioned from scratch. Existing tenants
-	 * are handled by the permission reload, which only ever inserts missing rows.
+	 * Roles that receive the permission when a tenant is provisioned from scratch. A tenant that already exists
+	 * gets them from the plugin's grant step, a migration calling the core `grantDefaultRolePermissions`: the
+	 * permission reload reads the platform's own defaults only.
 	 */
 	readonly defaultFor?: string[];
 }

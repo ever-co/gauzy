@@ -11,6 +11,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
+import { createRoleTables } from '@gauzy/core/src/lib/database/testing/role-grant-step';
 import { getMigrationsFromPlugins } from '@gauzy/plugin';
 import { BusinessDocumentsPlugin } from '../business-documents.plugin';
 import {
@@ -23,6 +24,7 @@ import { CreateBusinessDocumentNumberingTables1791000070110 } from './migrations
 import { CreateBusinessDocumentControlTables1791000070120 } from './migrations/1791000070120-CreateBusinessDocumentControlTables';
 import { CreateBusinessDocumentAutomationTables1791000070130 } from './migrations/1791000070130-CreateBusinessDocumentAutomationTables';
 import { SeedBusinessDocumentsFeature1791000070190 } from './migrations/1791000070190-SeedBusinessDocumentsFeature';
+import { SeedBusinessDocumentsRolePermissions1791000070195 } from './migrations/1791000070195-SeedBusinessDocumentsRolePermissions';
 import {
 	CREATE_FEATURE_ORGANIZATION_TABLE,
 	CREATE_FEATURE_TABLE,
@@ -31,13 +33,14 @@ import {
 
 jest.setTimeout(60_000);
 
-/** The set in run order: the tables first, then the flag row seed. */
+/** The set in run order: the tables first, then the flag row seed, then the grant step of the default permissions. */
 const SET = [
 	CreateBusinessDocumentIndexTables1791000070100,
 	CreateBusinessDocumentNumberingTables1791000070110,
 	CreateBusinessDocumentControlTables1791000070120,
 	CreateBusinessDocumentAutomationTables1791000070130,
-	SeedBusinessDocumentsFeature1791000070190
+	SeedBusinessDocumentsFeature1791000070190,
+	SeedBusinessDocumentsRolePermissions1791000070195
 ];
 
 /** The tables the set creates. */
@@ -98,6 +101,7 @@ describe('business documents migration set', () => {
 		await dataSource.query(`CREATE TABLE "organization" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar)`);
 		await dataSource.query(CREATE_FEATURE_TABLE);
 		await dataSource.query(CREATE_FEATURE_ORGANIZATION_TABLE);
+		await createRoleTables(dataSource);
 	});
 
 	afterEach(async () => {
