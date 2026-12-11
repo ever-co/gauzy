@@ -3,7 +3,16 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsNotEmpty, IsUUID } from 'class-validator';
 import { IChannel, IChannelRegion, ID, IRegion } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
-import { ColumnIndex, MultiORMColumn, MultiORMEntity, MultiORMManyToOne } from '../core/decorators/entity';
+import {
+	ColumnIndex,
+	DELETED_KEY,
+	LIVE_DEFAULT_KEY,
+	MigrationKeyColumns,
+	MultiORMColumn,
+	MultiORMEntity,
+	MultiORMManyToOne,
+	MultiORMPartialUniqueIndex
+} from '../core/decorators/entity';
 import { Channel } from '../channel/channel.entity';
 import { Region } from '../region/region.entity';
 import { MikroOrmChannelRegionRepository } from './repository/mikro-orm-channel-region.repository';
@@ -31,14 +40,16 @@ import { MikroOrmChannelRegionRepository } from './repository/mikro-orm-channel-
  * **`tenantId` and `organizationId` are inherited and nullable**, because a membership written by the
  * kernel's own seeding names only its two peers and their tenancy is theirs.
  */
-@ColumnIndex('UQ_channel_region', ['channelId', 'regionId'], {
-	unique: true,
-	where: '"deletedAt" IS NULL'
-})
-@ColumnIndex('UQ_channel_region_default', ['channelId'], {
-	unique: true,
-	where: '"isDefault" = true AND "deletedAt" IS NULL'
-})
+@MultiORMPartialUniqueIndex('UQ_channel_region', ['channelId', 'regionId'], '"deletedAt" IS NULL', [
+	'channelId',
+	'regionId',
+	'deletedKey'
+])
+@MultiORMPartialUniqueIndex('UQ_channel_region_default', ['channelId'], '"isDefault" = true AND "deletedAt" IS NULL', [
+	'channelId',
+	'isDefaultKey'
+])
+@MigrationKeyColumns(DELETED_KEY, LIVE_DEFAULT_KEY)
 @ColumnIndex('IDX_channel_region_region', ['regionId'])
 @MultiORMEntity('channel_region', { mikroOrmRepository: () => MikroOrmChannelRegionRepository })
 export class ChannelRegion extends TenantOrganizationBaseEntity implements IChannelRegion {

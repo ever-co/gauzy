@@ -1,6 +1,7 @@
 import { DataSource, MigrationExecutor, QueryRunner } from 'typeorm';
 import { MysqlQueryRunner } from 'typeorm/driver/mysql/MysqlQueryRunner';
 import type { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver';
+import { takeKeyColumnGenerations } from './generated-column-synchronization';
 import {
 	MIGRATION_RUN_LOCK_KEYS,
 	MYSQL_MIGRATION_RUN_LOCK,
@@ -893,6 +894,113 @@ describe('migration run lock', () => {
 			).rejects.toThrow('not connected');
 			expect(createQueryRunner).not.toHaveBeenCalled();
 			expect(plain).toHaveBeenCalled();
+		});
+	});
+
+	describe('MigrationLockingDataSource.synchronize', () => {
+		/** A stand-in Postgres data source whose database holds `UQ_channel_default` on an expression, and its log. */
+		const postgresStandIn = (isInitialized: boolean) => {
+			const log: string[] = [];
+			const index = { name: 'UQ_channel_default', synchronize: true };
+			const dataSource = {
+				options: { type: 'postgres' },
+				isInitialized,
+				entityMetadatas: [{ tableName: 'channel', indices: [index] }],
+				query: async () => {
+					log.push('read the indexes held on an expression');
+					return [{ table: 'channel', name: 'UQ_channel_default' }];
+				}
+			};
+			jest.spyOn(DataSource.prototype, 'synchronize').mockImplementation(async (drop?: boolean) => {
+				log.push(`synchronize, drop first: ${drop}, UQ_channel_default synchronized: ${index.synchronize}`);
+			});
+			return { dataSource: dataSource as unknown as MigrationLockingDataSource, log };
+		};
+
+		/** The override, called once on a new stand-in. */
+		const synchronize = async (isInitialized: boolean, dropBeforeSync?: boolean) => {
+			const { dataSource, log } = postgresStandIn(isInitialized);
+			await MigrationLockingDataSource.prototype.synchronize.call(dataSource, dropBeforeSync);
+			return log;
+		};
+
+		it('leaves the indexes held on an expression to the migrations before TypeORM synchronizes', async () => {
+			expect(await synchronize(true)).toEqual([
+				'read the indexes held on an expression',
+				'synchronize, drop first: false, UQ_channel_default synchronized: false'
+			]);
+		});
+
+		it('synchronizes those indexes again when a later synchronization drops the schema first', async () => {
+			const { dataSource, log } = postgresStandIn(true);
+
+			await MigrationLockingDataSource.prototype.synchronize.call(dataSource);
+			await MigrationLockingDataSource.prototype.synchronize.call(dataSource, true);
+
+			expect(log).toEqual([
+				'read the indexes held on an expression',
+				'synchronize, drop first: false, UQ_channel_default synchronized: false',
+				'synchronize, drop first: true, UQ_channel_default synchronized: true'
+			]);
+		});
+
+		it('reads nothing when the schema is dropped first, or when the data source is not connected', async () => {
+			expect([await synchronize(true, true), await synchronize(false)]).toEqual([
+				['synchronize, drop first: true, UQ_channel_default synchronized: true'],
+				['synchronize, drop first: false, UQ_channel_default synchronized: true']
+			]);
+		});
+
+		it('records on MySQL the expression of a generated column a migration created before TypeORM synchronizes', async () => {
+			const log: string[] = [];
+			const keyColumn = {
+				databaseName: 'deletedKey',
+				generatedType: 'STORED',
+				asExpression: 'IF(1, 1, 0)',
+				isSelect: false,
+				isInsert: false,
+				isUpdate: false
+			};
+			const dataSource = {
+				options: { type: 'mysql' },
+				isInitialized: true,
+				metadataTableName: 'typeorm_metadata',
+				entityMetadatas: [{ tableName: 'channel', indices: [], columns: [keyColumn] }],
+				query: async (sql: string, parameters: unknown[] = []) => {
+					const inserts = sql.startsWith('INSERT');
+					if (inserts) {
+						log.push(`record the expression of channel.deletedKey: ${parameters[4]}`);
+					}
+					const readsColumns = sql.includes('COLUMNS');
+					if (readsColumns) {
+						return [{ schema: 'gauzy_sync_example', table: 'channel', name: 'deletedKey' }];
+					}
+					const readsTables = sql.includes('TABLES');
+					if (readsTables) {
+						return [{ present: 1 }];
+					}
+					return [];
+				}
+			};
+			// As `buildMetadatas` leaves it: the key column without its generation.
+			takeKeyColumnGenerations(dataSource as unknown as DataSource);
+			jest.spyOn(DataSource.prototype, 'synchronize').mockImplementation(async (drop?: boolean) => {
+				log.push(
+					`synchronize, drop first: ${drop}, channel.deletedKey generated as: ${keyColumn.asExpression}`
+				);
+			});
+
+			await MigrationLockingDataSource.prototype.synchronize.call(
+				dataSource as unknown as MigrationLockingDataSource
+			);
+
+			expect({ log, generatedAfterwardsAs: keyColumn.asExpression }).toEqual({
+				log: [
+					'record the expression of channel.deletedKey: IF(1, 1, 0)',
+					'synchronize, drop first: false, channel.deletedKey generated as: IF(1, 1, 0)'
+				],
+				generatedAfterwardsAs: undefined
+			});
 		});
 	});
 });

@@ -26,11 +26,16 @@ import {
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	JsonColumn,
+	LIVE_DEFAULT_KEY,
+	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
-	MultiORMOneToMany
+	MultiORMOneToMany,
+	MultiORMPartialUniqueIndex,
+	ORGANIZATION_KEY
 } from '../core/decorators/entity';
 import { ChannelDomain } from '../channel-domain/channel-domain.entity';
 import { ChannelRegion } from '../channel-region/channel-region.entity';
@@ -66,14 +71,16 @@ import { MikroOrmChannelRepository } from './repository/mikro-orm-channel.reposi
  * reading a class that is still `undefined`; the property is typed by the interface instead, which is
  * also what a consumer sees.
  */
-@ColumnIndex('UQ_channel_org_code', ['organizationId', 'code'], {
-	unique: true,
-	where: '"deletedAt" IS NULL'
-})
-@ColumnIndex('UQ_channel_default', ['organizationId'], {
-	unique: true,
-	where: '"isDefault" = true AND "deletedAt" IS NULL'
-})
+@MultiORMPartialUniqueIndex('UQ_channel_org_code', ['organizationId', 'code'], '"deletedAt" IS NULL', [
+	'organizationKey',
+	'code',
+	'deletedKey'
+])
+@MultiORMPartialUniqueIndex('UQ_channel_default', ['organizationId'], '"isDefault" = true AND "deletedAt" IS NULL', [
+	'organizationKey',
+	'isDefaultKey'
+])
+@MigrationKeyColumns(DELETED_KEY, LIVE_DEFAULT_KEY, ORGANIZATION_KEY)
 @ColumnIndex('IDX_channel_org_status', ['organizationId', 'status'], {
 	where: '"deletedAt" IS NULL'
 })
@@ -83,7 +90,8 @@ import { MikroOrmChannelRepository } from './repository/mikro-orm-channel.reposi
 // `deletedKey` column that is `'0'` while the row is live and the row's own id once it is deleted —
 // and `UQ_channel_default` takes the form the schema chapter prescribes for a boolean guard, a stored
 // generated `isDefaultKey` that is `1` while the row is the live default and `NULL` otherwise. Both
-// generated columns exist on MySQL only and are declared by no entity; the migration creates them.
+// generated columns, and the `organizationKey` that folds a missing organization, exist on MySQL only:
+// the migration creates them, and `MigrationKeyColumns` declares them for schema synchronization.
 // `IDX_channel_org_status` is a lookup narrowing rather than a uniqueness rule, so MySQL gets it
 // without its predicate.
 @MultiORMEntity('channel', { mikroOrmRepository: () => MikroOrmChannelRepository })
