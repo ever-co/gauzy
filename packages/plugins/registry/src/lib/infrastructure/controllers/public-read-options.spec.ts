@@ -13,6 +13,7 @@ jest.mock('@gauzy/core', () => {
 		Permissions: decorator,
 		UseValidationPipe: decorator,
 		UUIDValidationPipe: class UUIDValidationPipe {},
+		ReservedKeyValidationPipe: jest.requireActual('@nestjs/common').ValidationPipe,
 		PermissionGuard: class PermissionGuard {},
 		TenantPermissionGuard: class TenantPermissionGuard {}
 	};

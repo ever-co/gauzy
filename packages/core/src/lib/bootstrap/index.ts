@@ -38,6 +38,7 @@ import * as chalk from 'chalk';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { graphqlEndpointPath, installBodyParsers } from './body-parsers';
+import { refuseReservedDataKeys } from './reserved-data-keys.middleware';
 import { IncomingMessage } from 'node:http';
 import { EntitySubscriberInterface } from 'typeorm';
 import { ApplicationPluginConfig } from '@gauzy/common';
@@ -181,9 +182,17 @@ export async function bootstrap(pluginConfig?: Partial<ApplicationPluginConfig>)
 	// body the same way Node does — i.e. not with a real mail provider.
 	//
 	// Cost is one Buffer reference per request; the buffer already exists, so nothing is copied.
-	const captureRawBody = (request: IncomingMessage & { rawBody?: Buffer }, _response: unknown, buffer: Buffer) => {
+	// The charset the parser read the bytes with goes beside them, so the reserved key check reads a form's field
+	// names as the parser read them.
+	const captureRawBody = (
+		request: IncomingMessage & { rawBody?: Buffer; rawBodyCharset?: string },
+		_response: unknown,
+		buffer: Buffer,
+		charset?: string
+	) => {
 		if (buffer?.length) {
 			request.rawBody = buffer;
+			request.rawBodyCharset = charset;
 		}
 	};
 	// 50 MB for every route, and a ceiling of its own for the GraphQL endpoint, whose body is parsed and validated
@@ -305,6 +314,10 @@ export async function bootstrap(pluginConfig?: Partial<ApplicationPluginConfig>)
     		crossOriginEmbedderPolicy: isProduction // strict in production, relaxed in dev/stage for Electron/desktop
 		})
 	);
+
+	// After CORS and helmet, so a browser can read the refusal: a `__proto__` key of a query string or a form, which
+	// the parsers drop without a word, is refused with a 400 naming it (see ./reserved-data-keys.middleware.ts).
+	app.use(refuseReservedDataKeys());
 
 	// Compress responses (gzip / Brotli, negotiated per request). Nothing did until now — the API's JSON bodies
 	// crossed the network as they were (`/role-permissions/me` ~164 KB). See ./response-compression.ts.

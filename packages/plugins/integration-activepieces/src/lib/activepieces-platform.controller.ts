@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put, Query, UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put, Query, UseGuards, UsePipes } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
 	IActivepiecesConnectionsListResponse,
@@ -9,7 +9,13 @@ import {
 	IActivepiecesProject,
 	PermissionsEnum
 } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
+import {
+	PermissionGuard,
+	Permissions,
+	TenantPermissionGuard,
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
 import { ActivepiecesOperatorGuard } from './activepieces-operator.guard';
 import { ActivepiecesPlatformService, IActivepiecesTenantProjectLink } from './activepieces-platform.service';
 import {
@@ -30,7 +36,7 @@ import {
 @ApiTags('ActivePieces Platform Integration (operator)')
 @ApiBearerAuth()
 @UseGuards(TenantPermissionGuard, PermissionGuard, ActivepiecesOperatorGuard)
-@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+@UsePipes(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 @Controller('/integration/activepieces/platform')
 export class ActivepiecesPlatformController {
 	constructor(private readonly platformService: ActivepiecesPlatformService) {}
