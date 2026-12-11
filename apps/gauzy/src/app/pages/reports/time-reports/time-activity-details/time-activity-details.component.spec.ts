@@ -96,7 +96,8 @@ describe('TimeActivityDetailsComponent', () => {
 		const [request, relations] = timesheet.getTimeLogs.mock.calls[0];
 		expect(request).toMatchObject({
 			startDate: '2026-11-02 00:00:00',
-			endDate: '2026-11-02 23:59:59',
+			// The next midnight: the API reads `startedAt < endDate`
+			endDate: '2026-11-03 00:00:00',
 			employeeIds: ['employee-1'],
 			projectIds: ['project-1'],
 			includeBreaks: true
@@ -238,8 +239,12 @@ describe('TimeActivityDetailsComponent', () => {
 			endDate: '2026-07-31 03:59:59'
 		} as IGetTimeLogReportInput;
 		// A summer day is UTC−4, even read in winter (UTC−5)
-		const bounds = (component as unknown as { apiBounds(date: string): unknown }).apiBounds('2026-07-15');
-		expect(bounds).toEqual({ startDate: '2026-07-15 04:00:00', endDate: '2026-07-16 03:59:59' });
+		const apiBounds = (date: string) =>
+			(component as unknown as { apiBounds(date: string): unknown }).apiBounds(date);
+		// It ends at the next midnight: the API reads `startedAt < endDate`, so the day's last second is in
+		expect(apiBounds('2026-07-15')).toEqual({ startDate: '2026-07-15 04:00:00', endDate: '2026-07-16 04:00:00' });
+		// The report's last day stays inside the report's own end
+		expect(apiBounds('2026-07-30')).toEqual({ startDate: '2026-07-30 04:00:00', endDate: '2026-07-31 03:59:59' });
 	});
 
 	it("gives an entry without a client of its own its project's client, as the report does", async () => {

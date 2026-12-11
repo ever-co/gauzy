@@ -597,13 +597,14 @@ export class TimeActivityDetailsComponent implements OnInit {
 
 	/**
 	 * The UTC bounds the API is asked for, for one local day, kept inside the report's own. The day's midnights are
-	 * read in the report's zone with that day's own offset, so a day across a DST change keeps its hours.
+	 * read in the report's zone with that day's own offset, so a day across a DST change keeps its hours. The day ends
+	 * at the next midnight: the API reads `startedAt < endDate`, so an entry started in the day's last second is in.
 	 */
 	private apiBounds(date: string, clamp = true): { startDate: string; endDate: string } {
 		const dayStart = moment.tz(date, 'YYYY-MM-DD', this.timeZone).startOf('day');
 		const nextDayStart = dayStart.clone().add(1, 'day');
 		let startDate = dayStart.clone().utc().format(API_DATE_FORMAT);
-		let endDate = nextDayStart.clone().subtract(1, 'second').utc().format(API_DATE_FORMAT);
+		let endDate = nextDayStart.clone().utc().format(API_DATE_FORMAT);
 		if (clamp && typeof this.request.startDate === 'string' && this.request.startDate > startDate) {
 			startDate = this.request.startDate;
 		}
