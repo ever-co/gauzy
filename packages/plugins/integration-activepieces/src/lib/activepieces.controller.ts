@@ -11,12 +11,17 @@ import {
 	HttpCode,
 	UseGuards,
 	UsePipes,
-	ValidationPipe,
 	Logger
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { PermissionsEnum } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
+import {
+	PermissionGuard,
+	Permissions,
+	TenantPermissionGuard,
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
 import { ActivepiecesService } from './activepieces.service';
 import {
 	CreateActivepiecesIntegrationDto,
@@ -58,7 +63,7 @@ export class ActivepiecesController {
 	})
 	@Post('/setup')
 	@Permissions(PermissionsEnum.INTEGRATION_ADD)
-	@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+	@UsePipes(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 	async setupIntegration(@Body() input: SetupActivepiecesIntegrationDto): Promise<{ integrationTenantId: string }> {
 		try {
 			return await this.activepiecesService.setupIntegration(
@@ -105,7 +110,7 @@ export class ActivepiecesController {
 	@ApiResponse({ status: 400, description: 'The mode is not available on this installation, or to this tenant' })
 	@Post('/connection-mode')
 	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
-	@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+	@UsePipes(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 	async setConnectionMode(@Body() input: SetActivepiecesConnectionModeDto): Promise<IActivepiecesConnectionModeStatus> {
 		try {
 			return await this.activepiecesService.setConnectionMode(input.mode, input.organizationId);
@@ -150,7 +155,7 @@ export class ActivepiecesController {
 	})
 	@Post('/connection')
 	@Permissions(PermissionsEnum.INTEGRATION_ADD)
-	@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+	@UsePipes(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 	async upsertConnection(@Body() input: CreateActivepiecesIntegrationDto): Promise<IActivepiecesConnection> {
 		try {
 			return await this.activepiecesService.upsertConnection(input);
@@ -174,7 +179,7 @@ export class ActivepiecesController {
 	@Get('/connections/:integrationId')
 	@ApiParam({ name: 'integrationId', description: 'Integration UUID' })
 	@Permissions(PermissionsEnum.INTEGRATION_VIEW)
-	@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+	@UsePipes(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 	async listConnections(
 		@Param('integrationId', UUIDValidationPipe) integrationId: string,
 		@Query() params: ActivepiecesConnectionsListQueryDto

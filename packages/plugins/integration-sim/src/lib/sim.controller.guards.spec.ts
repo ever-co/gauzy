@@ -9,14 +9,15 @@
 jest.mock('@gauzy/core', () => {
 	class TenantPermissionGuard {}
 	class PermissionGuard {}
-	const { SetMetadata } = jest.requireActual('@nestjs/common');
+	const { SetMetadata, ValidationPipe } = jest.requireActual('@nestjs/common');
 	const { PERMISSIONS_METADATA } = jest.requireActual('@gauzy/constants');
 
 	return {
 		TenantPermissionGuard,
 		PermissionGuard,
 		Permissions: (...permissions: string[]) => SetMetadata(PERMISSIONS_METADATA, permissions),
-		UUIDValidationPipe: class {}
+		UUIDValidationPipe: class {},
+		ReservedKeyValidationPipe: ValidationPipe
 	};
 });
 jest.mock('./sim.service', () => ({ SimService: class {} }));

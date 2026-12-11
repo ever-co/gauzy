@@ -13,7 +13,6 @@ import {
 	Put,
 	Query,
 	UseGuards,
-	ValidationPipe,
 	UseInterceptors
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
@@ -36,7 +35,13 @@ import { RequestContext } from './../core/context';
 import { TenantOrganizationBaseDTO } from './../core/dto';
 import { LanguageDecorator, Permissions } from './../shared/decorators';
 import { CountQueryDTO } from './../shared/dto';
-import { BulkBodyLoadTransformPipe, ParseJsonPipe, UUIDValidationPipe, UseValidationPipe } from './../shared/pipes';
+import {
+	BulkBodyLoadTransformPipe,
+	ParseJsonPipe,
+	UUIDValidationPipe,
+	UseValidationPipe,
+	ReservedKeyValidationPipe
+} from './../shared/pipes';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
 import { OrganizationBelongsToUserConstraint } from './../shared/validators/constraints/organization-belongs-to-user.constraint';
 import {
@@ -166,7 +171,8 @@ export class EmployeeController extends CrudController<Employee> {
 	})
 	@Post('/bulk')
 	async createBulk(
-		@Body(BulkBodyLoadTransformPipe, new ValidationPipe({ transform: true })) entity: EmployeeBulkInputDTO,
+		@Body(BulkBodyLoadTransformPipe, new ReservedKeyValidationPipe({ transform: true }))
+		entity: EmployeeBulkInputDTO,
 		@LanguageDecorator() themeLanguage: LanguagesEnum,
 		@I18nLang() languageCode: LanguagesEnum,
 		@Headers('origin') origin: string

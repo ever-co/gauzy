@@ -9,8 +9,7 @@ import {
 	Query,
 	UseGuards,
 	Delete,
-	UseInterceptors,
-	ValidationPipe
+	UseInterceptors
 } from '@nestjs/common';
 import { HiddenProjectRows, HiddenProjectsInterceptor } from '../../organization-project/hidden-projects.interceptor';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -45,7 +44,7 @@ import {
 	TenantBaseGuard,
 	EmployeeTrackedDataGuard
 } from './../../shared/guards';
-import { UUIDValidationPipe, UseValidationPipe } from './../../shared/pipes';
+import { UUIDValidationPipe, UseValidationPipe, ReservedKeyValidationPipe } from './../../shared/pipes';
 import {
 	CreateManualTimeLogDTO,
 	DeleteTimeLogDTO,
@@ -376,7 +375,7 @@ export class TimeLogController {
 	@UseGuards(OrganizationPermissionGuard)
 	@Permissions(PermissionsEnum.ALLOW_MANUAL_TIME)
 	async addManualTime(
-		@Body(TimeLogBodyTransformPipe, new ValidationPipe({ transform: true, whitelist: true }))
+		@Body(TimeLogBodyTransformPipe, new ReservedKeyValidationPipe({ transform: true, whitelist: true }))
 		entity: CreateManualTimeLogDTO
 	): Promise<ITimeLog> {
 		return await this._timeLogService.addManualTime(entity);
@@ -490,7 +489,7 @@ export class TimeLogController {
 	@OrganizationPolicyTarget(TimeLog)
 	async updateManualTime(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Body(TimeLogBodyTransformPipe, new ValidationPipe({ transform: true, whitelist: true }))
+		@Body(TimeLogBodyTransformPipe, new ReservedKeyValidationPipe({ transform: true, whitelist: true }))
 		entity: UpdateManualTimeLogDTO
 	): Promise<ITimeLog> {
 		return await this._timeLogService.updateManualTime(id, entity);
@@ -524,7 +523,7 @@ export class TimeLogController {
 	@OrganizationPolicyTarget(TimeLog)
 	async splitTimeLog(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Body(new ValidationPipe({ transform: true, whitelist: true })) entity: SplitTimeLogDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true, whitelist: true })) entity: SplitTimeLogDTO
 	): Promise<ITimeLogSplitResult> {
 		return await this._timeLogService.splitTimeLog(id, entity);
 	}
@@ -549,7 +548,7 @@ export class TimeLogController {
 	@OrganizationPolicyTarget(TimeLog)
 	async updateTimeLogTags(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Body(new ValidationPipe({ transform: true, whitelist: true })) entity: UpdateTimeLogTagsDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true, whitelist: true })) entity: UpdateTimeLogTagsDTO
 	): Promise<ITimeLog> {
 		return await this._timeLogService.updateTimeLogTags(id, entity);
 	}
