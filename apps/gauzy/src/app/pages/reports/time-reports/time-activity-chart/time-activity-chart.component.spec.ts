@@ -54,10 +54,13 @@ describe('TimeActivityChartComponent', () => {
 	};
 
 	/** The tooltip's footer for the day at this index. */
-	const footer = (component: TimeActivityChartComponent, dataIndex: number) =>
-		(component.options?.plugins?.tooltip?.callbacks?.footer as unknown as (items: unknown[]) => string)([
-			{ dataIndex }
-		]);
+	const footer = (component: TimeActivityChartComponent, dataIndex: number): string => {
+		const callback = component.options?.plugins?.tooltip?.callbacks?.footer;
+		if (typeof callback !== 'function') {
+			throw new Error('The chart has no tooltip footer');
+		}
+		return (callback as unknown as (items: unknown[]) => string)([{ dataIndex }]);
+	};
 
 	afterEach(() => {
 		TestBed.resetTestingModule();
