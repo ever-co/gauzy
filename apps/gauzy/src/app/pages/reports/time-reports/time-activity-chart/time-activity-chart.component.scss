@@ -214,6 +214,11 @@
 	height: 320px;
 }
 
+// The lines view lays its empty state over the plot, as the columns do.
+.chart-lines {
+	position: relative;
+}
+
 .chart-empty {
 	position: absolute;
 	inset: 0 0 2rem 2.5rem;

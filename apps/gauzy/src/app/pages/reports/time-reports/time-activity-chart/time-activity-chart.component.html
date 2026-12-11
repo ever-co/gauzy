@@ -113,6 +113,10 @@
 				[enableAnnotations]="true"
 				[lineChartLegend]="false"
 			></ngx-line-chart>
+			<!-- The same range, so the same empty state as the columns -->
+			@if (!loading && isEmpty) {
+				<p class="chart-empty">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.NO_TIME' | translate }}</p>
+			}
 		</div>
 	}
 </section>
