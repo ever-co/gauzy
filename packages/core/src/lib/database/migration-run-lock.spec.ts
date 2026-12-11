@@ -440,9 +440,20 @@ describe('migration run lock', () => {
 		});
 
 		describe('on Postgres', () => {
-			/** Resolves once `condition` holds, yielding to timers in between. */
-			const until = async (condition: () => boolean) => {
+			/**
+			 * Resolves once `condition` holds, yielding to timers in between; fails after `deadlineMs`.
+			 *
+			 * Without the deadline a condition that never holds was left to Jest's timeout, which only reports
+			 * the case as failed while this loop goes on looking. The waits below take a few timer ticks against
+			 * the fake database, so the default is far above them and well below the 5 s a case has here (Jest's
+			 * default): the case fails with what it waited for, not with a timeout.
+			 */
+			const until = async (what: string, condition: () => boolean, deadlineMs = 2_000): Promise<void> => {
+				const startedAt = Date.now();
 				while (!condition()) {
+					if (Date.now() - startedAt > deadlineMs) {
+						throw new Error(`Not within ${deadlineMs} ms: ${what}`);
+					}
 					await new Promise((resolve) => setTimeout(resolve, 1));
 				}
 			};
@@ -469,7 +480,7 @@ describe('migration run lock', () => {
 				const waiting = lock.acquire(database.session(waiterLog)).then(() => {
 					acquired = true;
 				});
-				await until(() => waiterLog.length >= 3);
+				await until('3 asks for the lock by the waiter', () => waiterLog.length >= 3);
 
 				// Refused three times and still not holding it; and nothing of the waiter is inside the database:
 				// a statement that waited there would hold a snapshot, which is what the holder's
@@ -490,7 +501,7 @@ describe('migration run lock', () => {
 				await MYSQL_MIGRATION_RUN_LOCK.acquire(holder);
 
 				const waiting = MYSQL_MIGRATION_RUN_LOCK.acquire(database.session());
-				await until(() => database.blockedStatements === 1);
+				await until('one lock statement blocked inside the database', () => database.blockedStatements === 1);
 
 				await MYSQL_MIGRATION_RUN_LOCK.release(holder);
 				await waiting;
@@ -506,7 +517,7 @@ describe('migration run lock', () => {
 				await lock.acquire(holder);
 
 				const waiting = lock.acquire(database.session(waiterLog));
-				await until(() => waiterLog.length >= 3);
+				await until('3 asks for the lock by the waiter', () => waiterLog.length >= 3);
 				await lock.release(holder);
 				await waiting;
 
