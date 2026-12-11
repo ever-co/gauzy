@@ -1384,7 +1384,13 @@
 				"TYPE": "סוג",
 				"TASK": "משימה",
 				"PRINTED_ON": "הודפס ב-{{ date }}"
-			}
+			},
+			"EXPAND_ALL": "הרחב הכול",
+			"COLLAPSE_ALL": "כווץ הכול",
+			"OVER_LIMIT_ONLY": "רק מעל המגבלה",
+			"GROUP_SUMMARY": "{{ spent }} מתוך {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} מעל המגבלה",
+			"NO_ONE_OVER_LIMIT": "אף אחד לא חרג מהמגבלה בתקופה זו."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {

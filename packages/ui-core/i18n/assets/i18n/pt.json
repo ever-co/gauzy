@@ -1411,7 +1411,13 @@
 				"TYPE": "Tipo",
 				"TASK": "Tarefa",
 				"PRINTED_ON": "Impresso em {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Expandir tudo",
+			"COLLAPSE_ALL": "Recolher tudo",
+			"OVER_LIMIT_ONLY": "Apenas acima do limite",
+			"GROUP_SUMMARY": "{{ spent }} de {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} acima do limite",
+			"NO_ONE_OVER_LIMIT": "Ninguém está acima do limite neste período."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
