@@ -1460,6 +1460,21 @@
 				"MEMBERS_FAILED": "无法加载成员。"
 			}
 		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "时间和活动详情"
+			},
+			"CHART": {
+				"TITLE": "每日时间",
+				"BUSIEST_DAY": "最忙的一天",
+				"DAYS_WORKED": "工作天数",
+				"DAYS_OVER": "超过 {{ hours }} 小时的天数",
+				"TOTAL": "合计",
+				"VIEW": "图表视图",
+				"VIEW_COLUMNS": "柱状",
+				"VIEW_LINES": "折线"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "打开项目 {{ name }}",

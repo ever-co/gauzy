@@ -2,10 +2,12 @@ import {
 	AfterViewInit,
 	ChangeDetectorRef,
 	Component,
+	EventEmitter,
 	inject,
 	Input,
 	OnDestroy,
 	OnInit,
+	Output,
 	ChangeDetectionStrategy
 } from '@angular/core';
 import { filter, tap } from 'rxjs/operators';
@@ -13,9 +15,13 @@ import { BehaviorSubject } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { pick } from 'underscore';
+import moment from 'moment';
 import {
+	IEmployee,
 	IGetTimeLogReportInput,
+	IOrganizationProject,
 	IReportDayData,
+	IReportDayTaskRow,
 	ITimeLogFilters,
 	ReportGroupByFilter,
 	ReportGroupFilterEnum
@@ -27,13 +33,45 @@ import { BaseSelectorFilterComponent, TimeZoneService } from '../../timesheet/ga
 import { buildReportExportFileName, ReportExportFormatEnum, ReportExportService } from '../export';
 import { buildDailyReportExportTable, DAILY_REPORT_EXPORT_NAME } from './daily-report-export';
 
+/** What inside a row has a click of its own, which the row leaves to it. */
+const DAILY_GRID_ROW_CONTROLS = 'a, button, input, select, textarea, [role="button"], ngx-avatar, ngx-contact-links';
+
+/** A time entry of the grid, with the request its rows answer: what a page needs to open the entry's details. */
+export interface IDailyGridEntryEvent {
+	/** The entry's day, `YYYY-MM-DD` in the zone the report was read in. */
+	date: string;
+	employee: IEmployee | null;
+	project: IOrganizationProject | null;
+	/** The row as the grid shows it. */
+	entry: IReportDayTaskRow;
+	/** The request the rows on screen answer. */
+	request: IGetTimeLogReportInput;
+	/** The first and last day of the report's date range (`YYYY-MM-DD`). */
+	rangeStart: string | null;
+	rangeEnd: string | null;
+	/** The report as the grid holds it, in the grouping `request.groupBy` names. */
+	logs: IReportDayData[];
+}
+
+/** The rows the grid shows, once the latest request has answered them, with that request. */
+export interface IDailyGridReportEvent {
+	/** The request the rows answer. */
+	request: IGetTimeLogReportInput;
+	/** The report as the grid holds it, in the grouping `request.groupBy` names. */
+	logs: IReportDayData[];
+}
+
 @UntilDestroy({ checkProperties: true })
 @Component({
 	selector: 'ga-daily-grid',
 	templateUrl: './daily-grid.component.html',
 	styleUrls: ['./daily-grid.component.scss'],
 	changeDetection: ChangeDetectionStrategy.Eager,
-	standalone: false
+	standalone: false,
+	host: {
+		// Lets the stylesheet tighten the trailing columns around the details button
+		'[class.has-details]': 'showDetails'
+	}
 })
 export class DailyGridComponent extends BaseSelectorFilterComponent implements OnInit, AfterViewInit, OnDestroy {
 	// This constant holds the URL for downloading content from the platform's website.
@@ -46,6 +84,21 @@ export class DailyGridComponent extends BaseSelectorFilterComponent implements O
 	ReportGroupFilterEnum = ReportGroupFilterEnum;
 
 	@Input() showGroupBy: boolean = true;
+
+	/** Whether each row ends with a button that opens the entry's details (`openDetails`). Off by default. */
+	@Input() showDetails: boolean = false;
+
+	/** Whether a row's project and to-do open their own pages when clicked. Off by default. */
+	@Input() linkItems: boolean = false;
+
+	/** A row's details button was pressed. */
+	@Output() openDetails = new EventEmitter<IDailyGridEntryEvent>();
+
+	/**
+	 * The latest request has answered: the rows the grid now shows, in exact seconds, for a page whose own figures
+	 * add them up. An older request that answers late, or a request that fails, emits nothing.
+	 */
+	@Output() reportLoaded = new EventEmitter<IDailyGridReportEvent>();
 
 	private readonly reportExportService = inject(ReportExportService);
 
@@ -184,6 +237,7 @@ export class DailyGridComponent extends BaseSelectorFilterComponent implements O
 			// Update dailyLogs with the newly fetched data
 			this.dailyLogs = newLogs;
 			this.loadedRequest = payloads;
+			this.reportLoaded.emit({ request: payloads, logs: newLogs });
 		} catch (error) {
 			// Only the latest request's failure is the report's; a superseded one no longer matters
 			if (this.reportRequests.isLatest(ticket)) {
@@ -227,6 +281,51 @@ export class DailyGridComponent extends BaseSelectorFilterComponent implements O
 			fileName: buildReportExportFileName(reportName, this.request?.startDate, this.request?.endDate),
 			format
 		});
+	}
+
+	/**
+	 * Opens the details of a row: only while the rows on screen answer the latest request, so the page never pairs
+	 * them with filters whose read is still running.
+	 */
+	open(date: string, employee: IEmployee | null, project: IOrganizationProject | null, entry: IReportDayTaskRow): void {
+		if (this.loading || !this.loadedRequest || !entry) {
+			return;
+		}
+		const day = (value: unknown) => (value ? moment(value as Date).format('YYYY-MM-DD') : null);
+		this.openDetails.emit({
+			date,
+			employee: employee ?? null,
+			project: project ?? null,
+			entry,
+			request: this.loadedRequest,
+			rangeStart: day(this.request?.startDate),
+			rangeEnd: day(this.request?.endDate),
+			logs: this.dailyLogs
+		});
+	}
+
+	/**
+	 * A click anywhere on a row opens its details too, as the eye button does; the row's own links and buttons (its
+	 * employee, client, project and to-do, the button itself) keep their click, and so does selecting the row's text.
+	 */
+	openFromRow(
+		event: MouseEvent,
+		date: string,
+		employee: IEmployee | null,
+		project: IOrganizationProject | null,
+		entry: IReportDayTaskRow
+	): void {
+		if (!this.showDetails) {
+			return;
+		}
+		const target = event.target as HTMLElement | null;
+		if (target?.closest?.(DAILY_GRID_ROW_CONTROLS)) {
+			return;
+		}
+		if (window.getSelection?.()?.toString()) {
+			return;
+		}
+		this.open(date, employee, project, entry);
 	}
 
 	public getStatus(value: number) {

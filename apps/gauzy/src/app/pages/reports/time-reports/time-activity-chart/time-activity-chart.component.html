@@ -1,0 +1,118 @@
+<section class="chart-card" [class.chart-card--loading]="loading" [attr.aria-busy]="loading">
+	<!-- ── What the chart shows, and the figures it adds up to ────────────── -->
+	<header class="chart-head">
+		<div class="chart-heading">
+			<div class="chart-title-row">
+				<h6 class="chart-title">{{ 'REPORT_PAGE.TIME_ACTIVITY.CHART.TITLE' | translate }}</h6>
+				<!-- Columns, or the report's earlier lines -->
+				<div class="view-switch" role="group" [attr.aria-label]="'REPORT_PAGE.TIME_ACTIVITY.CHART.VIEW' | translate">
+					<button
+						type="button"
+						class="view-option"
+						[class.view-option--active]="view === 'columns'"
+						[attr.aria-pressed]="view === 'columns'"
+						(click)="setView('columns')"
+					>
+						<nb-icon icon="bar-chart-outline" aria-hidden="true"></nb-icon>
+						{{ 'REPORT_PAGE.TIME_ACTIVITY.CHART.VIEW_COLUMNS' | translate }}
+					</button>
+					<button
+						type="button"
+						class="view-option"
+						[class.view-option--active]="view === 'lines'"
+						[attr.aria-pressed]="view === 'lines'"
+						(click)="setView('lines')"
+					>
+						<nb-icon icon="trending-up-outline" aria-hidden="true"></nb-icon>
+						{{ 'REPORT_PAGE.TIME_ACTIVITY.CHART.VIEW_LINES' | translate }}
+					</button>
+				</div>
+			</div>
+			<ul class="legend">
+				@for (item of shownLegend; track item.type) {
+					<li>
+						<!-- A filter: shows or hides the type in the chart and its figures -->
+						<button
+							type="button"
+							class="legend-item"
+							[class.legend-item--hidden]="isHidden(item.type)"
+							[attr.aria-pressed]="!isHidden(item.type)"
+							(click)="toggleType(item.type)"
+						>
+							<!-- The key mirrors the mark: a block for the columns, a short line for the lines -->
+							<span
+								class="legend-swatch"
+								[class.legend-swatch--line]="view === 'lines'"
+								[style.background-color]="item.color"
+								aria-hidden="true"
+							></span>
+							<span class="legend-label">{{ item.label }}</span>
+						</button>
+					</li>
+				}
+			</ul>
+		</div>
+
+		<!-- Added up from each day's exact seconds; a dash while those are not in, or while a series is filtered out -->
+		<dl class="facts">
+			<div class="fact">
+				<dt>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.DAILY_AVERAGE' | translate }}</dt>
+				<dd>{{ daysWorked ? formatHours(dailyAverage) : '—' }}</dd>
+			</div>
+			<div class="fact">
+				<dt>{{ 'REPORT_PAGE.TIME_ACTIVITY.CHART.BUSIEST_DAY' | translate }}</dt>
+				<dd>
+					@if (busiest) {
+						{{ formatHours(busiest.hours) }}
+						<span class="fact-sub">{{ dayLabel(busiest.date) }}</span>
+					} @else {
+						—
+					}
+				</dd>
+			</div>
+			<div class="fact">
+				<dt>{{ 'REPORT_PAGE.TIME_ACTIVITY.CHART.DAYS_WORKED' | translate }}</dt>
+				<dd>
+					@if (figuresShown) {
+						{{ daysWorked }}<span class="fact-sub">/ {{ days?.length || 0 }}</span>
+					} @else {
+						—
+					}
+				</dd>
+			</div>
+			<div class="fact">
+				<dt>{{ 'REPORT_PAGE.TIME_ACTIVITY.CHART.DAYS_OVER' | translate : { hours: standard } }}</dt>
+				<dd>{{ figuresShown ? daysOver : '—' }}</dd>
+			</div>
+		</dl>
+	</header>
+
+	@if (view === 'columns') {
+		<!-- ── The days, stacked by type ─────────────────────────────────── -->
+		<div class="chart-plot">
+			<canvas
+				baseChart
+				type="bar"
+				[data]="data"
+				[options]="options"
+				[plugins]="plugins"
+				[legend]="false"
+				role="img"
+				[attr.aria-label]="'REPORT_PAGE.TIME_ACTIVITY.CHART.TITLE' | translate"
+			></canvas>
+			@if (!loading && isEmpty) {
+				<p class="chart-empty">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.NO_TIME' | translate }}</p>
+			}
+		</div>
+	} @else {
+		<!-- ── The report's earlier chart, unchanged: a line per type ────── -->
+		<div class="chart-lines">
+			<ngx-line-chart
+				[data]="lineData"
+				[standardWorkHours]="standard"
+				[enableAnnotations]="true"
+				[lineChartLegend]="false"
+			></ngx-line-chart>
+		</div>
+	}
+</section>

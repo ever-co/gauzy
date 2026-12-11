@@ -1,27 +1,49 @@
 import { AfterViewInit, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { NbDialogService } from '@nebular/theme';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { filter, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService } from '@ngx-translate/core';
-import { pick, pluck } from 'underscore';
+import { omit, pick } from 'underscore';
 import { DateRangePickerBuilderService, Store, TimesheetFilterService, TimesheetService } from '@gauzy/ui-core/core';
 import {
 	IGetTimeLogReportInput,
 	ITimeLogFilters,
 	ReportGroupByFilter,
-	ReportGroupFilterEnum,
-	TimeLogType
+	ReportGroupFilterEnum
 } from '@gauzy/contracts';
 import { distinctUntilChange, isEmpty } from '@gauzy/ui-core/common';
 import {
 	BaseSelectorFilterComponent,
-	ChartUtil,
 	DailyGridComponent,
+	DailyStatisticsComponent,
 	GauzyFiltersComponent,
-	IChartData,
+	IDailyGridEntryEvent,
+	IDailyGridReportEvent,
 	ReportExportFormatEnum,
 	TimeZoneService
 } from '@gauzy/ui-core/shared';
+import { TimeActivityDetailsComponent } from '../time-activity-details/time-activity-details.component';
+import { timeActivityDays } from '../time-activity-details/time-activity-days';
+import {
+	ITimeActivityChartDay,
+	ITimeActivityDaySeconds,
+	secondsByDay
+} from '../time-activity-chart/time-activity-chart.component';
+
+/**
+ * What a report request reads, whatever grouping it is shown in: two requests of one scope answer the same time logs.
+ *
+ * @param request - The request, as the chart or the grid sent it.
+ */
+function reportScope(request: ITimeLogFilters | IGetTimeLogReportInput | null | undefined): string {
+	const scope = omit(request ?? {}, 'groupBy') as Record<string, unknown>;
+	return JSON.stringify(
+		Object.keys(scope)
+			.sort()
+			.map((key) => [key, scope[key]])
+	);
+}
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -34,19 +56,31 @@ import {
 export class TimeReportsComponent extends BaseSelectorFilterComponent implements OnInit, AfterViewInit, OnDestroy {
 	public filters: ITimeLogFilters;
 	public loading: boolean = false;
-	public charts: IChartData;
+	/** The hours logged each day of the range, by type, for the chart. */
+	public chartDays: ITimeActivityChartDay[] = [];
+	/**
+	 * Each day's time in exact seconds, added up from the grid's rows when they answer the range the chart shows: what
+	 * the chart's figures add up (its own values are rounded to 0.1 hour). `null` until both are in for one range.
+	 */
+	public chartSeconds: ITimeActivityDaySeconds | null = null;
+	/** The scope of the request the chart's days answer. */
+	private chartScope: string | null = null;
+	/** The grid's latest rows, added up by day, with the scope of the request they answer. */
+	private gridSeconds: { scope: string; seconds: ITimeActivityDaySeconds } | null = null;
 	public groupBy: ReportGroupByFilter = ReportGroupFilterEnum.date;
 	public datePickerConfig$: Observable<any> = this.dateRangePickerBuilderService.datePickerConfig$;
 	public payloads$: BehaviorSubject<ITimeLogFilters> = new BehaviorSubject(null);
 
 	@ViewChild(GauzyFiltersComponent) gauzyFiltersComponent: GauzyFiltersComponent;
 	@ViewChild(DailyGridComponent) dailyGrid: DailyGridComponent;
+	@ViewChild(DailyStatisticsComponent) dailyStatistics: DailyStatisticsComponent;
 
 	constructor(
 		private readonly timesheetService: TimesheetService,
 		private readonly cdr: ChangeDetectorRef,
 		public readonly translateService: TranslateService,
 		private readonly timesheetFilterService: TimesheetFilterService,
+		private readonly dialogService: NbDialogService,
 		protected readonly store: Store,
 		protected readonly dateRangePickerBuilderService: DateRangePickerBuilderService,
 		protected readonly timeZoneService: TimeZoneService
@@ -138,74 +172,90 @@ export class TimeReportsComponent extends BaseSelectorFilterComponent implements
 		this.payloads$.next(request);
 	}
 
+	/**
+	 * Reads the hours logged each day of the range, by the way they were logged, for the chart. While it reads, the
+	 * chart keeps its last figures, dimmed.
+	 */
 	async updateChart() {
 		// Check if organization or request is not available
 		if (!this.organization || isEmpty(this.request)) {
 			return;
 		}
 
-		// Set loading state to true
 		this.loading = true;
-
 		try {
-			// Fetch time and activity data
 			const payloads = this.payloads$.getValue();
-			const logs: any = await this.timesheetService.getDailyReportChart(payloads);
-
-			// Common options for chart datasets
-			const commonOptions = {
-				borderWidth: 2, // Width of the dataset border
-				pointRadius: 2, // Radius of the data points
-				pointHoverRadius: 4, // Radius of the data points on hover
-				pointHoverBorderWidth: 4, // Width of the border of data points on hover
-				tension: 0.4, // Tension of the spline curve connecting data points
-				fill: false // Whether to fill the area under the line or not
-			};
-
-			// Prepare datasets for different time log types
-			const datasets = [
-				{
-					label: TimeLogType.MANUAL,
-					data: logs.map((log: any) => log.value[TimeLogType.MANUAL]),
-					borderColor: ChartUtil.CHART_COLORS.red,
-					backgroundColor: ChartUtil.transparentize(ChartUtil.CHART_COLORS.red, 1),
-					...commonOptions
-				},
-				{
-					label: TimeLogType.TRACKED,
-					data: logs.map((log: any) => log.value[TimeLogType.TRACKED]),
-					borderColor: ChartUtil.CHART_COLORS.blue,
-					backgroundColor: ChartUtil.transparentize(ChartUtil.CHART_COLORS.blue, 1),
-					...commonOptions
-				},
-				{
-					label: TimeLogType.IDLE,
-					data: logs.map((log: any) => log.value[TimeLogType.IDLE]),
-					borderColor: ChartUtil.CHART_COLORS.yellow,
-					backgroundColor: ChartUtil.transparentize(ChartUtil.CHART_COLORS.yellow, 1),
-					...commonOptions
-				},
-				{
-					label: TimeLogType.RESUMED,
-					data: logs.map((log: any) => log.value[TimeLogType.RESUMED]),
-					borderColor: ChartUtil.CHART_COLORS.green,
-					backgroundColor: ChartUtil.transparentize(ChartUtil.CHART_COLORS.green, 1),
-					...commonOptions
-				}
-			];
-
-			// Update chart data
-			this.charts = {
-				labels: pluck(logs, 'date'),
-				datasets
-			};
+			this.chartDays = ((await this.timesheetService.getDailyReportChart(payloads)) ||
+				[]) as unknown as ITimeActivityChartDay[];
+			this.chartScope = reportScope(payloads);
+			this.pairChartSeconds();
 		} catch (error) {
-			// Handle errors
 			console.log('Error while retrieving time & activity charts data', error);
 		} finally {
-			// Update chart data
 			this.loading = false;
 		}
+	}
+
+	/**
+	 * Opens the details of a row: the employee's day the entry belongs to, read with the request the rows on screen
+	 * answer, with that entry marked.
+	 *
+	 * @param event - The row, with the report it was read from.
+	 */
+	openDetails(event: IDailyGridEntryEvent): void {
+		if (!event?.employee || !event.request) {
+			return;
+		}
+
+		const dialog = this.dialogService.open(TimeActivityDetailsComponent, {
+			context: {
+				employee: event.employee,
+				date: event.date,
+				entry: event.entry,
+				project: event.project,
+				request: event.request,
+				rangeStart: event.rangeStart,
+				rangeEnd: event.rangeEnd,
+				timeFormat: this.filters?.timeFormat,
+				days: timeActivityDays(event.logs, event.request.groupBy)
+			},
+			autoFocus: true
+		});
+		dialog.onClose
+			.pipe(
+				// An entry was changed from the dialog: the report's figures are out of date. Esc and the backdrop close
+				// it with no result, so the dialog's own flag is read too.
+				filter((changed: boolean) => !!changed || !!dialog.componentRef?.instance?.entryChanged),
+				tap(() => this.reload()),
+				untilDestroyed(this)
+			)
+			.subscribe();
+	}
+
+	/**
+	 * The grid's rows are in: each day's exact seconds, for the chart's figures when the rows answer the chart's range.
+	 *
+	 * @param event - The rows, with the request they answer.
+	 */
+	onReportLoaded({ request, logs }: IDailyGridReportEvent): void {
+		this.gridSeconds = { scope: reportScope(request), seconds: secondsByDay(logs, request?.groupBy) };
+		this.pairChartSeconds();
+	}
+
+	/** Hands the chart the grid's seconds only while they answer the range its days answer. */
+	private pairChartSeconds(): void {
+		const grid = this.gridSeconds;
+		this.chartSeconds = grid && grid.scope === this.chartScope ? grid.seconds : null;
+	}
+
+	/** Reads the whole report again: the figures, the chart and the rows. */
+	private reload(): void {
+		// The rows on screen no longer hold the changed entry's time: no figure is added up from them meanwhile
+		this.gridSeconds = null;
+		this.pairChartSeconds();
+		void this.dailyStatistics?.getCounts();
+		void this.updateChart();
+		void this.dailyGrid?.getLogs();
 	}
 
 	ngOnDestroy(): void {}

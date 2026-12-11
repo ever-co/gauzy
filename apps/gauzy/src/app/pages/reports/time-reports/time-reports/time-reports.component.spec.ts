@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { IOrganization, IReportDayData, ReportGroupFilterEnum } from '@gauzy/contracts';
+import { IGetTimeLogReportInput, IOrganization, IReportDayData, ReportGroupFilterEnum } from '@gauzy/contracts';
 import {
 	DateRangePickerBuilderService,
 	DEFAULT_DATE_PICKER_CONFIG,
@@ -180,6 +180,93 @@ describe('TimeReportsComponent', () => {
 
 			expect(component.dailyGrid.loading).toBe(true);
 			expect(button().disabled).toBe(true);
+		});
+	});
+
+	/**
+	 * The chart's values come rounded to 0.1 hour: its figures are added up from the grid's rows, in exact seconds, and
+	 * only while those rows answer the range the chart's days answer.
+	 */
+	describe('the chart’s exact seconds', () => {
+		/** The grid's report requests, each answered when the test says so. */
+		let reads: { payload: IGetTimeLogReportInput; resolve: (logs: IReportDayData[]) => void }[];
+
+		/** A day of 7h 32m 50s and one of a 2-minute entry, as the employee grouping answers them. */
+		const rows = [
+			{
+				employee: { id: 'e-1', fullName: 'Ada Lovelace' },
+				logs: [
+					{ date: '2026-10-01', projectLogs: [{ project: null, tasks: [{ duration: 27170 }] }] },
+					{ date: '2026-10-02', projectLogs: [{ project: null, tasks: [{ duration: 120 }] }] }
+				]
+			}
+		] as unknown as IReportDayData[];
+
+		beforeEach(() => {
+			reads = [];
+			jest.spyOn(TestBed.inject(TimesheetService), 'getDailyReport').mockImplementation(
+				(payload: IGetTimeLogReportInput) =>
+					new Promise<IReportDayData[]>((resolve) => reads.push({ payload, resolve }))
+			);
+			jest.spyOn(TestBed.inject(TimesheetService), 'getDailyReportChart').mockResolvedValue([
+				{ date: '2026-10-01', value: { TRACKED: 7.5 } },
+				{ date: '2026-10-02', value: { TRACKED: 0 } }
+			] as never);
+
+			// The grid reads October, in its employee grouping
+			component.dailyGrid.groupBy = ReportGroupFilterEnum.employee;
+			component.dailyGrid.organization = { id: 'org-1', tenantId: 'tenant-1' } as IOrganization;
+			component.dailyGrid.request = {
+				...component.dailyGrid.request,
+				startDate: new Date(2026, 9, 1),
+				endDate: new Date(2026, 9, 31, 23, 59, 59)
+			};
+			component.dailyGrid.subject$.next(true);
+			fixture.detectChanges();
+			// The page's own organization, which the chart reads with
+			component.organization = { id: 'org-1', tenantId: 'tenant-1' } as IOrganization;
+		});
+
+		/** The chart reads its days for this request, in the date grouping. */
+		const chartReads = async (request: IGetTimeLogReportInput) => {
+			component.payloads$.next({ ...request, groupBy: ReportGroupFilterEnum.date });
+			await flush();
+		};
+
+		/** The grid's latest request answers with these rows. */
+		const gridAnswers = async (logs: IReportDayData[]) => {
+			reads[reads.length - 1].resolve(logs);
+			await flush();
+		};
+
+		it('hands the chart the rows added up by day, whichever grouping the grid reads them in', async () => {
+			await chartReads(reads[0].payload);
+			expect(component.chartSeconds).toBeNull();
+
+			await gridAnswers(rows);
+			expect(component.chartSeconds).toEqual({ '2026-10-01': 27170, '2026-10-02': 120 });
+		});
+
+		it('hands it nothing while the rows answer another range than the chart’s days', async () => {
+			await gridAnswers(rows);
+			await chartReads({ ...reads[0].payload, startDate: '2026-11-01 00:00:00', endDate: '2026-11-30 23:59:59' });
+
+			expect(component.chartSeconds).toBeNull();
+		});
+
+		it('hands it nothing while the report is read again after an entry changed, then the new rows', async () => {
+			await chartReads(reads[0].payload);
+			await gridAnswers(rows);
+			expect(component.chartSeconds).not.toBeNull();
+
+			(component as unknown as { reload(): void }).reload();
+			expect(component.chartSeconds).toBeNull();
+
+			// The chart's days are in again; the rows, read again without the deleted entries, come last
+			await flush();
+			expect(component.chartSeconds).toBeNull();
+			await gridAnswers([]);
+			expect(component.chartSeconds).toEqual({});
 		});
 	});
 });

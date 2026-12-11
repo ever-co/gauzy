@@ -1429,6 +1429,21 @@
 				"MEMBERS_FAILED": "No se pudieron cargar los miembros."
 			}
 		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Detalles de tiempo y actividad"
+			},
+			"CHART": {
+				"TITLE": "Tiempo por día",
+				"BUSIEST_DAY": "Día con más trabajo",
+				"DAYS_WORKED": "Días trabajados",
+				"DAYS_OVER": "Días con más de {{ hours }} h",
+				"TOTAL": "Total",
+				"VIEW": "Vista del gráfico",
+				"VIEW_COLUMNS": "Columnas",
+				"VIEW_LINES": "Líneas"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Abrir el proyecto {{ name }}",
