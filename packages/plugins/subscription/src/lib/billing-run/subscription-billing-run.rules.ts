@@ -270,8 +270,9 @@ export function namedSubscriptionsOf(
 }
 
 /**
- * Refuses a list of subscriptions a run cannot take, as the route's body refuses it: an empty one would read as no list
- * and bill every due subscription, and a run looks each named subscription up one by one.
+ * Refuses a list of subscriptions a GraphQL run cannot take: an empty one would read as no list and bill every due
+ * subscription, and a run looks each named subscription up one by one. The route's body takes an empty list as no
+ * list, as it did before it declared the member; GraphQL never took the member, so refusing it removes nothing.
  *
  * @param subscriptionIds The subscriptions a caller named, when it named a list.
  * @throws BadRequestException `SUBSCRIPTION_BILLING_RUN_NAMED_INVALID` when it names none, or more than a run takes.

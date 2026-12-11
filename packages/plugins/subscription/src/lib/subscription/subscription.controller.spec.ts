@@ -386,6 +386,17 @@ describe('SubscriptionController — a billing run', () => {
 		expect(response.status).not.toHaveBeenCalled();
 	});
 
+	it('runs today’s pass for an empty list, which the body dropped before it declared one', async () => {
+		const { service, runs, controller, response } = routeOf();
+
+		const answer = await controller.billingRun({ limit: 25, subscriptionIds: [] }, RUN_KEY, response as never);
+
+		expect(answer).toBe(passed);
+		expect(service.runBilling).toHaveBeenCalledWith({ asOf: undefined, limit: 25, subscriptionId: undefined });
+		expect(runs.run).not.toHaveBeenCalled();
+		expect(runs.start).not.toHaveBeenCalled();
+	});
+
 	it('answers async: true with 202 and the run’s handle, under the caller’s key', async () => {
 		const { service, runs, controller, response } = routeOf();
 		const body = { async: true, planId: OTHER };
