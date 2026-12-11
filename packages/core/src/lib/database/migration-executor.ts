@@ -13,6 +13,7 @@ import { MigrationUtils } from './migration-utils';
 import { MigrationLockingDataSource } from './migration-run-lock';
 import { logMigrationProgress } from './migration-progress';
 import { describePendingMigrations, listPendingMigrations } from './pending-migrations';
+import { migrationStatements } from './generated-column-synchronization';
 import { isDatabaseType, isSqliteDB } from './../core/utils';
 
 /**
@@ -141,7 +142,7 @@ export async function generateMigration(
 	const directory = resolveMigrationDirectory(options, config);
 
 	try {
-		const sqlInMemory = await dataSource.driver.createSchemaBuilder().log();
+		const sqlInMemory = await migrationStatements(dataSource);
 		const upSqls: string[] = [];
 		const downSqls: string[] = [];
 
