@@ -5,10 +5,14 @@
 jest.mock('@gauzy/core', () => jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'));
 
 import { MigrationInterface, QueryRunner } from 'typeorm';
+import { databaseScopedMysqlLockName } from '@gauzy/core';
 import { SeedPricingRulesFeature1791000023105 } from './migrations/1791000023105-SeedPricingRulesFeature';
 import { EnableUsedCommerceSubFeatures1791000023120 } from './migrations/1791000023120-EnableUsedCommerceSubFeatures';
 import { EnablePricingAndPromotionForTenantsUsingThem1791000023125 } from './migrations/1791000023125-EnablePricingAndPromotionForTenantsUsingThem';
 import { PRICING_MIGRATIONS_LOCK } from './pricing-migration-sql';
+
+/** The pricing lock of `gauzy_acme`, the database the runner answers. */
+const LOCK = databaseScopedMysqlLockName(PRICING_MIGRATIONS_LOCK, 'gauzy_acme');
 
 /**
  * On MySQL the pricing data steps run under a named lock, from before they look for tenants without a toggle to
@@ -38,6 +42,9 @@ function recordingMysqlRunner(options: IRecordingOptions = {}) {
 			recorded.push({ sql, parameters });
 			if (options.refuses?.test(sql)) {
 				throw new Error('the database refused the statement');
+			}
+			if (sql.includes('DATABASE()')) {
+				return [{ database: 'gauzy_acme' }];
 			}
 			if (sql.includes('GET_LOCK')) {
 				return [{ acquired: options.acquired ?? 1 }];
@@ -75,12 +82,13 @@ describe.each(MIGRATIONS)('%s on MySQL', (_name, migration) => {
 
 		await migration().up(queryRunner);
 
-		const first = recorded[0];
+		const [databaseRead, first] = recorded;
 		const last = recorded[recorded.length - 1];
 		const writes = recorded.filter((statement) => /^(INSERT|UPDATE)/.test(statement.sql));
+		expect(databaseRead.sql).toBe('SELECT DATABASE() AS `database`');
 		expect(first.sql).toContain('GET_LOCK');
-		expect(first.parameters[0]).toBe(PRICING_MIGRATIONS_LOCK);
-		expect(last).toEqual({ sql: 'SELECT RELEASE_LOCK(?)', parameters: [PRICING_MIGRATIONS_LOCK] });
+		expect(first.parameters[0]).toBe(LOCK);
+		expect(last).toEqual({ sql: 'SELECT RELEASE_LOCK(?)', parameters: [LOCK] });
 		expect(writes.length).toBeGreaterThan(0);
 		expect(recorded.filter((statement) => statement.sql.includes('_LOCK('))).toHaveLength(2);
 	});
@@ -90,7 +98,7 @@ describe.each(MIGRATIONS)('%s on MySQL', (_name, migration) => {
 
 		await expect(migration().up(queryRunner)).rejects.toThrow('the database refused the statement');
 
-		expect(recorded[0].sql).toContain('GET_LOCK');
+		expect(recorded[1].sql).toContain('GET_LOCK');
 		expect(recorded[recorded.length - 1].sql).toBe('SELECT RELEASE_LOCK(?)');
 	});
 
@@ -99,6 +107,9 @@ describe.each(MIGRATIONS)('%s on MySQL', (_name, migration) => {
 
 		await expect(migration().up(queryRunner)).rejects.toThrow(/PRICING_MIGRATIONS_LOCKED/);
 
-		expect(recorded.map((statement) => statement.sql)).toEqual([expect.stringContaining('GET_LOCK')]);
+		expect(recorded.map((statement) => statement.sql)).toEqual([
+			'SELECT DATABASE() AS `database`',
+			expect.stringContaining('GET_LOCK')
+		]);
 	});
 });

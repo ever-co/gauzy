@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { MigrationDialect, quoteIdentifierFor } from '@gauzy/core';
+import { MigrationDialect, quoteIdentifierFor, readDatabaseScopedMysqlLockName } from '@gauzy/core';
 import { ORGANIZATION_STRUCTURE_FEATURE_ROW } from '../../organization-structure.features';
 import {
 	ORGANIZATION_STRUCTURE_MIGRATION_LOCK,
@@ -121,16 +121,15 @@ async function seedFeature(queryRunner: QueryRunner, sql: SeedStatements): Promi
  * session and is released on every exit path.
  */
 async function underMysqlNamedLock(queryRunner: QueryRunner, work: () => Promise<void>): Promise<void> {
-	const [row] = await queryRunner.query(`SELECT GET_LOCK(?, ${MYSQL_LOCK_WAIT_SECONDS}) AS \`acquired\``, [
-		ORGANIZATION_STRUCTURE_MIGRATION_LOCK
-	]);
+	const lockName = await readDatabaseScopedMysqlLockName(queryRunner, ORGANIZATION_STRUCTURE_MIGRATION_LOCK);
+	const [row] = await queryRunner.query(`SELECT GET_LOCK(?, ${MYSQL_LOCK_WAIT_SECONDS}) AS \`acquired\``, [lockName]);
 	if (Number(row?.acquired) !== 1) {
-		throw new Error(`Could not acquire the MySQL migration lock ${ORGANIZATION_STRUCTURE_MIGRATION_LOCK}.`);
+		throw new Error(`Could not acquire the MySQL migration lock ${lockName}.`);
 	}
 	try {
 		await work();
 	} finally {
-		await queryRunner.query(`SELECT RELEASE_LOCK(?)`, [ORGANIZATION_STRUCTURE_MIGRATION_LOCK]);
+		await queryRunner.query(`SELECT RELEASE_LOCK(?)`, [lockName]);
 	}
 }
 

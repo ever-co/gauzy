@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -6,6 +7,7 @@ import {
 	addColumnIfMissing,
 	addForeignKeyIfMissing,
 	createIndexIfMissing,
+	databaseScopedMysqlLockName,
 	dropTableIfExists,
 	hasColumn,
 	hasConstraint,
@@ -18,6 +20,7 @@ import {
 	tenantOrganizationBaseColumns,
 	tenantOrganizationBaseIndexes,
 	tenantOrganizationForeignKeys,
+	withDatabaseScopedMysqlLock,
 	withMysqlNamedLock,
 	MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS
 } from './migration-helpers';
@@ -165,6 +168,108 @@ describe('migration helpers', () => {
 			const { queryRunner, statements } = recordingRunner(type);
 
 			expect(await withMysqlNamedLock(queryRunner, 'gauzy-acme:migrations', async () => 'written')).toBe(
+				'written'
+			);
+			expect(statements).toEqual([]);
+		});
+	});
+
+	describe('databaseScopedMysqlLockName', () => {
+		const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+		it('names the lock after the key and a digest of the database', () => {
+			expect(databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_acme')).toBe(
+				`gauzy-acme:migrations:${sha256('gauzy_acme').slice(0, 40)}`
+			);
+		});
+
+		it('gives each database its own lock, and one database always the same', () => {
+			const acme = databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_acme');
+
+			expect(databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_globex')).not.toBe(acme);
+			expect(databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_acme')).toBe(acme);
+		});
+
+		it('cuts the digest so a long key still names a lock under 64 characters', () => {
+			const name = databaseScopedMysqlLockName('gauzy-organization-structure:migrations', 'gauzy_'.repeat(20));
+
+			expect(name).toBe(`gauzy-organization-structure:migrations:${sha256('gauzy_'.repeat(20)).slice(0, 23)}`);
+			expect(name.length).toBeLessThan(64);
+		});
+
+		it('refuses a key that leaves too little room for the digest', () => {
+			expect(() => databaseScopedMysqlLockName(`gauzy-${'a'.repeat(50)}:migrations`, 'gauzy_acme')).toThrow(
+				/too long/
+			);
+		});
+	});
+
+	describe('withDatabaseScopedMysqlLock', () => {
+		/** A MySQL runner on `database` that grants GET_LOCK and records every statement with its parameters. */
+		function mysqlRunner(database: string): { queryRunner: QueryRunner; statements: unknown[][] } {
+			const statements: unknown[][] = [];
+			const queryRunner = {
+				connection: { options: { type: 'mysql' } },
+				query: async (sql: string, parameters?: unknown[]) => {
+					statements.push([sql, parameters]);
+					if (sql.startsWith('SELECT DATABASE()')) {
+						return [{ database }];
+					}
+					if (sql.startsWith('SELECT GET_LOCK')) {
+						return [{ acquired: 1 }];
+					}
+					return [];
+				}
+			} as unknown as QueryRunner;
+			return { queryRunner, statements };
+		}
+
+		it("runs the work under the lock of the session's database, and answers what it answers", async () => {
+			const { queryRunner, statements } = mysqlRunner('gauzy_acme');
+			const name = databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_acme');
+
+			const answer = await withDatabaseScopedMysqlLock(queryRunner, 'gauzy-acme:migrations', async () => {
+				await queryRunner.query('INSERT INTO `acme` (`id`) VALUES (?)', ['a']);
+				return 'written';
+			});
+
+			expect(answer).toBe('written');
+			expect(statements).toEqual([
+				['SELECT DATABASE() AS `database`', undefined],
+				['SELECT GET_LOCK(?, ?) AS `acquired`', [name, MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS]],
+				['INSERT INTO `acme` (`id`) VALUES (?)', ['a']],
+				['SELECT RELEASE_LOCK(?)', [name]]
+			]);
+		});
+
+		it('takes another lock on another database of the same server', async () => {
+			const acme = mysqlRunner('gauzy_acme');
+			const globex = mysqlRunner('gauzy_globex');
+			const lockOf = (statements: unknown[][]) => statements[1][1];
+
+			await withDatabaseScopedMysqlLock(acme.queryRunner, 'gauzy-acme:migrations', async () => 'written');
+			await withDatabaseScopedMysqlLock(globex.queryRunner, 'gauzy-acme:migrations', async () => 'written');
+
+			expect(lockOf(globex.statements)).not.toEqual(lockOf(acme.statements));
+		});
+
+		it('releases the lock when the work fails, and keeps the work error', async () => {
+			const { queryRunner, statements } = mysqlRunner('gauzy_acme');
+			const name = databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_acme');
+			const failure = new Error('duplicate entry');
+
+			await expect(
+				withDatabaseScopedMysqlLock(queryRunner, 'gauzy-acme:migrations', async () => {
+					throw failure;
+				})
+			).rejects.toBe(failure);
+			expect(statements[statements.length - 1]).toEqual(['SELECT RELEASE_LOCK(?)', [name]]);
+		});
+
+		it.each(['postgres', 'better-sqlite3'])('runs the work at once on %s, with no statement', async (type) => {
+			const { queryRunner, statements } = recordingRunner(type);
+
+			expect(await withDatabaseScopedMysqlLock(queryRunner, 'gauzy-acme:migrations', async () => 'written')).toBe(
 				'written'
 			);
 			expect(statements).toEqual([]);

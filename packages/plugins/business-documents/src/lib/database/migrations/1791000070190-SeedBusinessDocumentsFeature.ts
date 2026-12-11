@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { MigrationDialect, quoteIdentifierFor, withMysqlNamedLock } from '@gauzy/core';
+import { MigrationDialect, quoteIdentifierFor, withDatabaseScopedMysqlLock } from '@gauzy/core';
 import {
 	BUSINESS_DOCUMENTS_MIGRATION_LOCK,
 	startBusinessDocumentsMigration
@@ -52,7 +52,7 @@ export class SeedBusinessDocumentsFeature1791000070190 implements MigrationInter
 		const dialect = await startBusinessDocumentsMigration(queryRunner);
 		// Two instances upgrading one MySQL database would both find no row and both insert one: `feature.code`
 		// has no unique index. PostgreSQL already waits on the set's lock, and SQLite has one writer.
-		await withMysqlNamedLock(queryRunner, BUSINESS_DOCUMENTS_MIGRATION_LOCK, async () => {
+		await withDatabaseScopedMysqlLock(queryRunner, BUSINESS_DOCUMENTS_MIGRATION_LOCK, async () => {
 			const featureId = await this.ensureRow(queryRunner, dialect);
 			await this.disableForTenantsWithoutToggle(queryRunner, dialect, featureId);
 		});

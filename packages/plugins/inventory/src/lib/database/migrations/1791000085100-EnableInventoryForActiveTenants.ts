@@ -1,7 +1,13 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { randomUUID } from 'node:crypto';
 import * as chalk from 'chalk';
-import { lockMigrations, MigrationDialect, migrationDialect, quoteIdentifierFor } from '@gauzy/core';
+import {
+	lockMigrations,
+	MigrationDialect,
+	migrationDialect,
+	quoteIdentifierFor,
+	readDatabaseScopedMysqlLockName
+} from '@gauzy/core';
 import { InventoryFeature } from '../../inventory.features';
 
 /**
@@ -84,16 +90,17 @@ export class EnableInventoryForActiveTenants1791000085100 implements MigrationIn
 
 /** Runs `work` holding the inventory migrations' MySQL named lock, released whether `work` succeeds or fails. */
 async function withMysqlNamedLock(queryRunner: QueryRunner, work: () => Promise<void>): Promise<void> {
-	const [row] = await queryRunner.query(`SELECT GET_LOCK(?, 120) AS \`acquired\``, [INVENTORY_MIGRATIONS_LOCK]);
+	const lockName = await readDatabaseScopedMysqlLockName(queryRunner, INVENTORY_MIGRATIONS_LOCK);
+	const [row] = await queryRunner.query(`SELECT GET_LOCK(?, 120) AS \`acquired\``, [lockName]);
 	const acquired = Number(row?.acquired) === 1;
 	if (!acquired) {
-		throw new Error(`Could not acquire the MySQL migration lock ${INVENTORY_MIGRATIONS_LOCK}.`);
+		throw new Error(`Could not acquire the MySQL migration lock ${lockName}.`);
 	}
 
 	try {
 		await work();
 	} finally {
-		await queryRunner.query(`SELECT RELEASE_LOCK(?)`, [INVENTORY_MIGRATIONS_LOCK]);
+		await queryRunner.query(`SELECT RELEASE_LOCK(?)`, [lockName]);
 	}
 }
 
