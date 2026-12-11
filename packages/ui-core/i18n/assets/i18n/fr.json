@@ -1428,6 +1428,21 @@
 				"MEMBERS_FAILED": "Les membres n'ont pas pu être chargés."
 			}
 		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Détails du temps et de l'activité"
+			},
+			"CHART": {
+				"TITLE": "Temps par jour",
+				"BUSIEST_DAY": "Jour le plus chargé",
+				"DAYS_WORKED": "Jours travaillés",
+				"DAYS_OVER": "Jours au-delà de {{ hours }} h",
+				"TOTAL": "Total",
+				"VIEW": "Vue du graphique",
+				"VIEW_COLUMNS": "Colonnes",
+				"VIEW_LINES": "Lignes"
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Ouvrir le projet {{ name }}",

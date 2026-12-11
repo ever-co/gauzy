@@ -53,6 +53,9 @@
 										[text]="(day?.activity || 0) + '%'"
 									></nb-badge>
 								</div>
+								@if (showDetails) {
+									<div class="responsive-table-row actions-column" aria-hidden="true"></div>
+								}
 							}
 							@case (ReportGroupFilterEnum.project) {
 								<div class="responsive-table-row employee-column">
@@ -74,6 +77,9 @@
 										[text]="(day?.activity || 0) + '%'"
 									></nb-badge>
 								</div>
+								@if (showDetails) {
+									<div class="responsive-table-row actions-column" aria-hidden="true"></div>
+								}
 							}
 							@case (ReportGroupFilterEnum.client) {
 								<div class="responsive-table-row employee-column">
@@ -95,6 +101,9 @@
 										[text]="(day?.activity || 0) + '%'"
 									></nb-badge>
 								</div>
+								@if (showDetails) {
+									<div class="responsive-table-row actions-column" aria-hidden="true"></div>
+								}
 							}
 							@default {
 								<div class="responsive-table-row employee-column">
@@ -118,6 +127,9 @@
 										[text]="(day?.activity || 0) + '%'"
 									></nb-badge>
 								</div>
+								@if (showDetails) {
+									<div class="responsive-table-row actions-column" aria-hidden="true"></div>
+								}
 							}
 						}
 					</nb-accordion-item-header>
@@ -172,7 +184,7 @@
 		@for (employeeLog of logs.employeeLogs; track employeeLog.employee?.id || $index) {
 			<div class="cart-body project-row">
 				@for (task of employeeLog.tasks; track task.id || $index) {
-					<div class="table-row">
+					<div class="table-row" (click)="openFromRow($event, day.date, employeeLog?.employee, logs?.project, task)">
 						<div class="table-inner-wrapper">
 							<div class="responsive-table-row employee-column">
 								<div class="responsive-table-header">
@@ -249,6 +261,30 @@
 									></nb-badge>
 								</div>
 							</div>
+							@if (showDetails) {
+								<div class="responsive-table-row actions-column">
+									<button
+										type="button"
+										nbButton
+										ghost
+										size="tiny"
+										status="basic"
+										class="view-button"
+										[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+										nbTooltipPlacement="top"
+										[attr.aria-label]="
+											('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+											': ' +
+											(employeeLog?.employee?.user?.name || '') +
+											', ' +
+											(day.date | dateFormat)
+										"
+										(click)="open(day.date, employeeLog?.employee, logs?.project, task)"
+									>
+										<nb-icon icon="eye-outline"></nb-icon>
+									</button>
+								</div>
+							}
 						</div>
 					</div>
 				}
@@ -262,7 +298,7 @@
 		@for (projectLog of day.projectLogs; track projectLog.project?.id || $index) {
 			<div class="cart-body project-row">
 				@for (task of projectLog.tasks; track task.id || $index) {
-					<div class="table-row">
+					<div class="table-row" (click)="openFromRow($event, day.date, employee?.employee, projectLog?.project, task)">
 						<div class="table-inner-wrapper">
 							<div class="responsive-table-row employee-column">
 								<div class="responsive-table-header">
@@ -335,6 +371,30 @@
 									></nb-badge>
 								</div>
 							</div>
+							@if (showDetails) {
+								<div class="responsive-table-row actions-column">
+									<button
+										type="button"
+										nbButton
+										ghost
+										size="tiny"
+										status="basic"
+										class="view-button"
+										[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+										nbTooltipPlacement="top"
+										[attr.aria-label]="
+											('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+											': ' +
+											(employee?.employee?.user?.name || '') +
+											', ' +
+											(day.date | dateFormat)
+										"
+										(click)="open(day.date, employee?.employee, projectLog?.project, task)"
+									>
+										<nb-icon icon="eye-outline"></nb-icon>
+									</button>
+								</div>
+							}
 						</div>
 					</div>
 				}
@@ -348,7 +408,7 @@
 		@for (employeeLog of day.employeeLogs; track employeeLog.employee?.id || $index) {
 			<div class="cart-body project-row">
 				@for (task of employeeLog.tasks; track task.id || $index) {
-					<div class="table-row">
+					<div class="table-row" (click)="openFromRow($event, day.date, employeeLog?.employee, project?.project, task)">
 						<div class="table-inner-wrapper">
 							<div class="responsive-table-row employee-column">
 								<div class="responsive-table-header">
@@ -423,6 +483,30 @@
 									></nb-badge>
 								</div>
 							</div>
+							@if (showDetails) {
+								<div class="responsive-table-row actions-column">
+									<button
+										type="button"
+										nbButton
+										ghost
+										size="tiny"
+										status="basic"
+										class="view-button"
+										[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+										nbTooltipPlacement="top"
+										[attr.aria-label]="
+											('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+											': ' +
+											(employeeLog?.employee?.user?.name || '') +
+											', ' +
+											(day.date | dateFormat)
+										"
+										(click)="open(day.date, employeeLog?.employee, project?.project, task)"
+									>
+										<nb-icon icon="eye-outline"></nb-icon>
+									</button>
+								</div>
+							}
 						</div>
 					</div>
 				}
@@ -437,7 +521,7 @@
 			@for (day of clientLogs.logs; track day.date || $index) {
 				@for (projectLog of day.projectLogs; track projectLog.project?.id || $index) {
 					@for (task of projectLog.tasks; track task.id || $index) {
-						<div class="table-row">
+						<div class="table-row" (click)="openFromRow($event, day.date, projectLog?.employee, clientLogs?.project, task)">
 							<div class="table-inner-wrapper">
 								<div class="responsive-table-row employee-column">
 									<div class="responsive-table-header">
@@ -516,6 +600,30 @@
 										></nb-badge>
 									</div>
 								</div>
+								@if (showDetails) {
+									<div class="responsive-table-row actions-column">
+										<button
+											type="button"
+											nbButton
+											ghost
+											size="tiny"
+											status="basic"
+											class="view-button"
+											[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+											nbTooltipPlacement="top"
+											[attr.aria-label]="
+												('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+												': ' +
+												(projectLog?.employee?.user?.name || '') +
+												', ' +
+												(day.date | dateFormat)
+											"
+											(click)="open(day.date, projectLog?.employee, clientLogs?.project, task)"
+										>
+											<nb-icon icon="eye-outline"></nb-icon>
+										</button>
+									</div>
+								}
 							</div>
 						</div>
 					}
@@ -526,11 +634,32 @@
 </ng-template>
 
 <ng-template let-project #projectEl>
-	<ga-project-column-view [project]="project"></ga-project-column-view>
+	@if (linkItems && project?.id) {
+		<!-- The project's own page; the click stays off a group header's toggle -->
+		<a
+			class="item-link"
+			[routerLink]="['/pages/organization/projects/view', project.id]"
+			(click)="$event.stopPropagation()"
+		>
+			<ga-project-column-view [project]="project"></ga-project-column-view>
+		</a>
+	} @else {
+		<ga-project-column-view [project]="project"></ga-project-column-view>
+	}
 </ng-template>
 
 <ng-template let-task #taskEl>
-	@if (task?.title) {
+	@if (task?.title && linkItems && task?.id) {
+		<!-- The to-do's own page -->
+		<a
+			class="item-link"
+			[routerLink]="['/pages/tasks/view', task.id]"
+			[nbTooltip]="$safeNavigationMigration(task?.title)"
+			(click)="$event.stopPropagation()"
+		>
+			{{ $safeNavigationMigration(task?.title) | truncate: 40 }}
+		</a>
+	} @else if (task?.title) {
 		<span [nbTooltip]="$safeNavigationMigration(task?.title)">
 			{{ $safeNavigationMigration(task?.title) | truncate: 40 }}
 		</span>
@@ -611,6 +740,9 @@
 			<div class="responsive-table-row activity-column day-col">
 				{{ 'REPORT_PAGE.ACTIVITY' | translate }}
 			</div>
+			@if (showDetails) {
+				<div class="responsive-table-row actions-column" aria-hidden="true"></div>
+			}
 		</div>
 	</div>
 </ng-template>

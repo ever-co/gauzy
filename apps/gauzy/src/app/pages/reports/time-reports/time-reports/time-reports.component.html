@@ -1,26 +1,23 @@
 <nb-card [nbSpinner]="loading" nbSpinnerStatus="primary" nbSpinnerSize="large" class="card-scroll">
   <nb-card-header>
-    <div class="row align-items-center">
-      <div class="col-auto">
-        <h4>
-          <ngx-header-title>
-            {{ 'REPORT_PAGE.TIME_AND_ACTIVITY_REPORT' | translate }}
-          </ngx-header-title>
-        </h4>
-      </div>
-      <div class="col-auto ml-auto">
-        <button
-          nbButton
-          status="basic"
-          size="small"
-          class="export-csv-button"
-          [disabled]="!canExport"
-          (click)="exportToCsv()"
-        >
-          <nb-icon icon="download-outline"></nb-icon>
-          {{ 'BUTTONS.EXPORT_TO_CSV' | translate }}
-        </button>
-      </div>
+    <div class="report-head-row">
+      <h4 class="report-head-title">
+        <ngx-header-title>
+          {{ 'REPORT_PAGE.TIME_AND_ACTIVITY_REPORT' | translate }}
+        </ngx-header-title>
+      </h4>
+      <button
+        nbButton
+        appearance="ghost"
+        status="basic"
+        size="tiny"
+        class="export-csv-button"
+        [disabled]="!canExport"
+        (click)="exportToCsv()"
+      >
+        <nb-icon icon="download-outline"></nb-icon>
+        {{ 'BUTTONS.EXPORT_TO_CSV' | translate }}
+      </button>
     </div>
     <div class="row">
       <div class="col-auto ml-auto">
@@ -41,16 +38,23 @@
         <nb-card>
           @if (organization) {
             <nb-card-body class="chart">
-              <ngx-line-chart
-                [data]="charts"
+              <ga-time-activity-chart
+                [days]="chartDays"
+                [daySeconds]="chartSeconds"
+                [loading]="loading"
                 [standardWorkHours]="$safeNavigationMigration(organization?.standardWorkHoursPerDay)"
-                [enableAnnotations]="true"
-              ></ngx-line-chart>
+              ></ga-time-activity-chart>
             </nb-card-body>
           }
         </nb-card>
       </div>
-      <ga-daily-grid [filters]="filters"></ga-daily-grid>
+      <ga-daily-grid
+        [filters]="filters"
+        [showDetails]="true"
+        [linkItems]="true"
+        (openDetails)="openDetails($event)"
+        (reportLoaded)="onReportLoaded($event)"
+      ></ga-daily-grid>
     </div>
   </nb-card-body>
 </nb-card>
