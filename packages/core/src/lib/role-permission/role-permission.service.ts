@@ -26,6 +26,7 @@ import { RolePermission } from './role-permission.entity';
 import { Role } from '../role/role.entity';
 import { RoleService } from './../role/role.service';
 import { DEFAULT_ROLE_PERMISSIONS } from './default-role-permissions';
+import { getProvisionedGrants, isBuiltInPermission } from './provisioned-role-grants';
 import { EMBED_TOKEN_PERMISSIONS } from '../embed/embed-session';
 import { MikroOrmRolePermissionRepository } from './repository/mikro-orm-role-permission.repository';
 import { TypeOrmRolePermissionRepository } from './repository/type-orm-role-permission.repository';
@@ -460,7 +461,8 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 	}
 
 	/**
-	 * Writes the default permission rows of every role of the given tenants.
+	 * Writes the default permission rows of every role of the given tenants. A role is granted what the seed grants it:
+	 * its platform defaults and each permission a loaded plugin declares for it with `defaultFor`.
 	 *
 	 * @param tenants - The tenants whose roles get their default permissions.
 	 * @param options.onlyMissing - Skip every (role, permission) pair the tenant already holds, soft-deleted rows
@@ -493,13 +495,14 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 				const permissions = Object.values(PermissionsEnum).filter((permission: PermissionsEnum) =>
 					environment.demo ? !deniedPermissions.includes(permission) : true
 				);
-				for await (const permission of permissions) {
+				const granted = getProvisionedGrants(role.name);
+				const pluginGrants = this.pluginOnlyGrants(granted);
+				for await (const permission of [...permissions, ...pluginGrants]) {
 					if (defaultPermissions && !held.has(`${role.id}:${permission}`)) {
-						const { defaultEnabledPermissions = [] } = defaultPermissions;
 						const rolePermission = new RolePermission();
 						rolePermission.roleId = role.id;
 						rolePermission.permission = permission;
-						rolePermission.enabled = defaultEnabledPermissions.includes(permission);
+						rolePermission.enabled = granted.has(permission);
 						rolePermission.tenant = tenant;
 						rolesPermissions.push(rolePermission);
 					}
@@ -519,6 +522,17 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 				break;
 		}
 		return rolesPermissions;
+	}
+
+	/**
+	 * The granted permissions only a plugin declares. Every platform permission gets a row for each role, on or off;
+	 * a plugin permission gets a row only for a role it is granted to, so the plugin's own grant step can still give
+	 * it to another role later by inserting the row that role lacks.
+	 *
+	 * @param granted - The permissions a role is granted.
+	 */
+	private pluginOnlyGrants(granted: ReadonlySet<string>): string[] {
+		return [...granted].filter((permission) => !isBuiltInPermission(permission));
 	}
 
 	/**
