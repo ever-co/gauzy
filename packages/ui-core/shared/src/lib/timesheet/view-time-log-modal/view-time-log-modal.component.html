@@ -1,151 +1,154 @@
-<nb-card>
-  <nb-card-header *ngxPermissionsOnly="[PermissionsEnum.CHANGE_SELECTED_EMPLOYEE]">
-    <span class="cancel">
-      <i class="fas fa-times" (click)="close()"></i>
-    </span>
-    <h5 class="title">
-      {{ 'TIMESHEET.VIEW_LOG' | translate }}
-    </h5>
-    <div class="row mt-5 avatar-log">
-      <div class="col-6">
-        <ngx-avatar
-          [id]="$safeNavigationMigration(timeLog?.employee?.id)"
-          [employee]="$safeNavigationMigration(timeLog?.employee)"
-          [name]="$safeNavigationMigration(timeLog?.employee?.user?.name)"
-          [src]="$safeNavigationMigration(timeLog?.employee?.user?.imageUrl)"
-          class="report-table"
-        ></ngx-avatar>
-      </div>
-      <div class="col-3 p-0">
-        <ngx-badge-label
-          [status]="TimeLogsLabel[timeLog?.logType].status"
-          [text]="TimeLogsLabel[timeLog?.logType].text"
-        ></ngx-badge-label>
-      </div>
+<nb-card class="log-card">
+  <nb-card-header class="log-header" *ngxPermissionsOnly="[PermissionsEnum.CHANGE_SELECTED_EMPLOYEE]">
+    <div class="header-top">
+      <h5 class="log-title">
+        {{ 'TIMESHEET.VIEW_LOG' | translate }}
+      </h5>
+      <button
+        type="button"
+        class="icon-button"
+        [attr.aria-label]="'BUTTONS.CLOSE' | translate"
+        (click)="close()"
+      >
+        <nb-icon icon="close-outline"></nb-icon>
+      </button>
     </div>
 
-    <div class="row date">
-      <div class="d-flex flex-column col-12">
-        <small>{{ $safeNavigationMigration(timeLog?.startedAt) | dateFormat }}</small>
-        <small class="duration">{{
+    <div class="log-who">
+      <ngx-avatar
+        [id]="$safeNavigationMigration(timeLog?.employee?.id)"
+        [employee]="$safeNavigationMigration(timeLog?.employee)"
+        [name]="$safeNavigationMigration(timeLog?.employee?.user?.name)"
+        [src]="$safeNavigationMigration(timeLog?.employee?.user?.imageUrl)"
+        class="report-table"
+      ></ngx-avatar>
+      <ngx-badge-label
+        class="log-type"
+        [status]="TimeLogsLabel[timeLog?.logType].status"
+        [text]="TimeLogsLabel[timeLog?.logType].text"
+      ></ngx-badge-label>
+    </div>
+
+    <div class="log-when">
+      <span class="log-date">{{ $safeNavigationMigration(timeLog?.startedAt) | dateFormat }}</span>
+      <span class="log-time">
+        {{
           ($safeNavigationMigration(timeLog?.startedAt) | utcToLocal | timeFormat : true) +
-          ' - ' +
+          ' – ' +
           (!timeLog?.isRunning
           ? ($safeNavigationMigration(timeLog?.stoppedAt) | utcToLocal | timeFormat : true)
-          : ('TIMESHEET.TILL_NOW' | translate)) +
-          ' (' +
-          ($safeNavigationMigration(timeLog?.duration) | durationFormat) +
-          ')'
-        }}</small>
-      </div>
+          : ('TIMESHEET.TILL_NOW' | translate))
+        }}
+        <span class="log-duration">{{ $safeNavigationMigration(timeLog?.duration) | durationFormat }}</span>
+      </span>
     </div>
-    <div class="row">
-      <div class="col-3 source-version">
-        <!-- The stored value CLOC is the old time tracker that is now Ever Teams: show its label, not the raw value. -->
+
+    <div class="log-badges">
+      <!-- The stored value CLOC is the old time tracker that is now Ever Teams: show its label, not the raw value. -->
+      <ngx-badge-label
+        [text]="
+          timeLog?.source === 'CLOC'
+            ? ('TIMESHEET.SOURCES.CLOC' | translate)
+            : ($safeNavigationMigration(timeLog?.source) | replace : '_' : ' ' | titlecase)
+        "
+        class="badge-item"
+      ></ngx-badge-label>
+      @if (timeLog?.version) {
         <ngx-badge-label
-          [text]="
-            timeLog?.source === 'CLOC'
-              ? ('TIMESHEET.SOURCES.CLOC' | translate)
-              : ($safeNavigationMigration(timeLog?.source) | replace : '_' : ' ' | titlecase)
-          "
+          [text]="$safeNavigationMigration(timeLog?.version)"
+          status="info"
           class="badge-item"
         ></ngx-badge-label>
-
-        @if (timeLog?.version) {
-          <ngx-badge-label
-            [text]="$safeNavigationMigration(timeLog?.version)"
-            status="info"
-            class="badge-item"
-          ></ngx-badge-label>
-        }
-      </div>
-    </div>
-  </nb-card-header>
-  <nb-card-body class="custom-scroll">
-    <div class="mt-3">
-      <div class="description">
-        <span class="subtitle"> {{ 'TIMESHEET.ORGANIZATION_CONTACT' | translate }} : </span>
-        <ngx-contact-links
-					[value]="
-						timeLog?.organizationContact
-							? $safeNavigationMigration(timeLog?.organizationContact)
-							: {
-									name: ('TIMESHEET.NO_ORGANIZATION_CONTACT' | translate)
-							  }
-					"
-      ></ngx-contact-links>
-    </div>
-  </div>
-  <div class="mt-3">
-    <div class="description">
-      <span class="subtitle">{{ 'TIMESHEET.PROJECT' | translate }} : </span>
-      {{ timeLog?.project ? '' : ('TIMESHEET.NO_PROJECT' | translate) }}
-      @if (timeLog?.project) {
-        <ngx-project [rowData]="timeLog"></ngx-project>
       }
     </div>
-  </div>
-  <div class="mt-3">
-    <div class="description">
-      <span class="subtitle">{{ 'TIMESHEET.TODO' | translate }} : </span>
-      <span class="value">{{ timeLog?.task ? timeLog?.task?.title : ('TIMESHEET.NO_TODO' | translate) }}</span>
-    </div>
-  </div>
-  @if (timeLog?.description) {
-    <div class="mt-3">
-      <div class="description">
-        <span class="subtitle">{{ 'TIMESHEET.NOTES' | translate }} : </span>
-        <span class="value">{{ timeLog?.description }}</span>
+  </nb-card-header>
+
+  <nb-card-body class="log-body custom-scroll">
+    <dl class="log-fields">
+      <div class="field">
+        <dt class="field-label">{{ 'TIMESHEET.ORGANIZATION_CONTACT' | translate }}</dt>
+        <dd class="field-value">
+          <ngx-contact-links
+            [value]="
+              timeLog?.organizationContact
+                ? $safeNavigationMigration(timeLog?.organizationContact)
+                : {
+                    name: ('TIMESHEET.NO_ORGANIZATION_CONTACT' | translate)
+                  }
+            "
+          ></ngx-contact-links>
+        </dd>
       </div>
-    </div>
-  }
-  @if (timeLog?.reason) {
-    <div class="mt-3">
-      <div class="description">
-        <span class="subtitle">{{ 'TIMESHEET.REASON' | translate }} : </span>
-        <span class="value">{{ timeLog?.reason }}</span>
+      <div class="field">
+        <dt class="field-label">{{ 'TIMESHEET.PROJECT' | translate }}</dt>
+        <dd class="field-value">
+          @if (timeLog?.project) {
+            <ngx-project [rowData]="timeLog"></ngx-project>
+          } @else {
+            <span class="muted">{{ 'TIMESHEET.NO_PROJECT' | translate }}</span>
+          }
+        </dd>
       </div>
+      <div class="field">
+        <dt class="field-label">{{ 'TIMESHEET.TODO' | translate }}</dt>
+        <dd class="field-value" [class.muted]="!timeLog?.task">
+          {{ timeLog?.task ? timeLog?.task?.title : ('TIMESHEET.NO_TODO' | translate) }}
+        </dd>
+      </div>
+      @if (timeLog?.description) {
+        <div class="field">
+          <dt class="field-label">{{ 'TIMESHEET.NOTES' | translate }}</dt>
+          <dd class="field-value">{{ timeLog?.description }}</dd>
+        </div>
+      }
+      @if (timeLog?.reason) {
+        <div class="field">
+          <dt class="field-label">{{ 'TIMESHEET.REASON' | translate }}</dt>
+          <dd class="field-value">{{ timeLog?.reason }}</dd>
+        </div>
+      }
+    </dl>
+  </nb-card-body>
+
+  <nb-card-footer class="log-footer">
+    @if (timeLog?.isRunning) {
+      <nb-alert status="warning" [size]="'tiny'">
+        {{ 'TIMESHEET.RUNNING_TIMER_WARNING' | translate }}
+      </nb-alert>
+    }
+    <div class="actions">
+      <ng-template [ngxPermissionsOnly]="PermissionsEnum.ALLOW_MODIFY_TIME">
+        <ng-template ngxTimeTrackingAuthorized [permission]="PermissionsEnum.ALLOW_MODIFY_TIME">
+          <button
+            [disabled]="timeLog.isRunning"
+            size="small"
+            class="action"
+            nbButton
+            status="basic"
+            (click)="openDialog()"
+          >
+            <nb-icon icon="edit-outline"></nb-icon>
+            {{ 'TIMESHEET.EDIT' | translate }}
+          </button>
+        </ng-template>
+      </ng-template>
+      <ng-template [ngxPermissionsOnly]="PermissionsEnum.ALLOW_DELETE_TIME">
+        <ng-template ngxTimeTrackingAuthorized [permission]="PermissionsEnum.ALLOW_DELETE_TIME">
+          <button
+            [disabled]="timeLog.isRunning"
+            size="small"
+            class="action action-delete"
+            nbButton
+            status="basic"
+            ngxConfirmDialog
+            [message]="'TIMESHEET.DELETE_TIMELOG' | translate"
+            [attr.aria-label]="'BUTTONS.DELETE' | translate"
+            (confirm)="onDeleteConfirm()"
+          >
+            <nb-icon status="danger" icon="trash-2-outline"></nb-icon>
+          </button>
+        </ng-template>
+      </ng-template>
     </div>
-  }
-</nb-card-body>
-<nb-card-footer class="d-flex justify-content-end flex-column">
-  @if (timeLog?.isRunning) {
-    <nb-alert status="warning" [size]="'tiny'">
-      {{ 'TIMESHEET.RUNNING_TIMER_WARNING' | translate }}
-    </nb-alert>
-  }
-  <div class="actions">
-    <ng-template [ngxPermissionsOnly]="PermissionsEnum.ALLOW_MODIFY_TIME">
-      <ng-template ngxTimeTrackingAuthorized [permission]="PermissionsEnum.ALLOW_MODIFY_TIME">
-        <button
-          [disabled]="timeLog.isRunning"
-          size="small"
-          class="mr-2 action primary"
-          nbButton
-          status="basic"
-          (click)="openDialog()"
-          >
-          <nb-icon icon="edit"></nb-icon>
-          {{ 'TIMESHEET.EDIT' | translate }}
-        </button>
-      </ng-template>
-    </ng-template>
-    <ng-template [ngxPermissionsOnly]="PermissionsEnum.ALLOW_DELETE_TIME">
-      <ng-template ngxTimeTrackingAuthorized [permission]="PermissionsEnum.ALLOW_DELETE_TIME">
-        <button
-          [disabled]="timeLog.isRunning"
-          size="small"
-          class="mr-2 action"
-          nbButton
-          status="basic"
-          ngxConfirmDialog
-          [message]="'TIMESHEET.DELETE_TIMELOG' | translate"
-          (confirm)="onDeleteConfirm()"
-          >
-          <nb-icon status="danger" icon="trash-2-outline"></nb-icon>
-        </button>
-      </ng-template>
-    </ng-template>
-  </div>
-</nb-card-footer>
+  </nb-card-footer>
 </nb-card>

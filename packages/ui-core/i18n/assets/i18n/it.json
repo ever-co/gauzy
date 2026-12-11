@@ -1380,7 +1380,13 @@
 				"TYPE": "Tipo",
 				"TASK": "Attività",
 				"PRINTED_ON": "Stampato il {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Espandi tutto",
+			"COLLAPSE_ALL": "Comprimi tutto",
+			"OVER_LIMIT_ONLY": "Solo oltre il limite",
+			"GROUP_SUMMARY": "{{ spent }} di {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} oltre il limite",
+			"NO_ONE_OVER_LIMIT": "Nessuno ha superato il limite in questo periodo."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
