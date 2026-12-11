@@ -13,7 +13,8 @@ export const ERROR_FLUSH_MS = 5_000;
 export const ERROR_USAGE_CHECK_MS = 60_000;
 
 /**
- * Writes the sink's buffer to the error log, in every process that binds the sink.
+ * Writes the sink's buffer to the error log, in every process that binds the sink and whose deployment switched
+ * capture on (`GAUZY_ADMIN_ERROR_CAPTURE_ENABLED=true`); elsewhere it never runs.
  *
  * Nothing is written while no tenant uses the console: whether one does is read at boot and once a minute, and the
  * sink takes no server error until one does. Occurrences that wait while the last read said none does (failed runs the
@@ -39,8 +40,14 @@ export class AdminErrorFlush implements OnApplicationBootstrap, OnModuleDestroy 
 		this.pass = new RepeatingPass('error log flush', ERROR_FLUSH_MS, () => this.flush());
 	}
 
-	/** Reads whether a tenant uses the console now, then writes every five seconds. */
+	/**
+	 * Reads whether a tenant uses the console now, then writes every five seconds; never starts where the deployment
+	 * did not switch capture on, so that process reads and writes nothing for the error log.
+	 */
 	onApplicationBootstrap(): void {
+		if (!this.sink.isCapturing()) {
+			return;
+		}
 		this.pass.start();
 		void this.pass.runOnce();
 	}
@@ -51,6 +58,9 @@ export class AdminErrorFlush implements OnApplicationBootstrap, OnModuleDestroy 
 
 	/** One pass: whether a tenant uses the console when it is due, then the buffer written, or dropped while none does. */
 	async flush(): Promise<void> {
+		if (!this.sink.isCapturing()) {
+			return;
+		}
 		const inUse = await this.readUsageWhenDue();
 		this.sink.takeHttpErrors(inUse);
 		if (this.sink.size() === 0) {

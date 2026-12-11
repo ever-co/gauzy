@@ -19,6 +19,7 @@ import {
 	JobTrigger
 } from '@gauzy/contracts';
 import { AdminDeadLetterStoreService } from '../dead-letters/admin-dead-letter-store.service';
+import { ADMIN_ERROR_CAPTURE_ENV } from '../errors/admin-error-capture-switch';
 import { ErrorOccurrenceSink } from '../errors/error-occurrence.sink';
 import { AdminJobLedgerService } from '../jobs/admin-job-ledger.service';
 import {
@@ -137,6 +138,7 @@ class LetterReads {
 }
 
 describe('AdminFailureImporter', () => {
+	const capture = process.env[ADMIN_ERROR_CAPTURE_ENV];
 	let ledger: LedgerReads;
 	let letters: LetterReads;
 	let sink: ErrorOccurrenceSink;
@@ -146,6 +148,7 @@ describe('AdminFailureImporter', () => {
 
 	beforeEach(() => {
 		jest.spyOn(Date, 'now').mockReturnValue(START);
+		process.env[ADMIN_ERROR_CAPTURE_ENV] = 'true';
 		ledger = new LedgerReads();
 		letters = new LetterReads();
 		sink = new ErrorOccurrenceSink();
@@ -156,7 +159,33 @@ describe('AdminFailureImporter', () => {
 		);
 	});
 
-	afterEach(() => jest.restoreAllMocks());
+	afterEach(() => {
+		if (capture === undefined) {
+			delete process.env[ADMIN_ERROR_CAPTURE_ENV];
+		} else {
+			process.env[ADMIN_ERROR_CAPTURE_ENV] = capture;
+		}
+		jest.restoreAllMocks();
+	});
+
+	it('reads and hands in nothing while the deployment has not switched capture on', async () => {
+		delete process.env[ADMIN_ERROR_CAPTURE_ENV];
+		const offSink = new ErrorOccurrenceSink();
+		const off = new AdminFailureImporter(
+			ledger as unknown as AdminJobLedgerService,
+			letters as unknown as AdminDeadLetterStoreService,
+			offSink
+		);
+		ledger.attempts.set(REMINDERS, [attempt('run-1', JobExecutionStatus.FAILED, after(10))]);
+		letters.letters = [letter('letter-1', after(5))];
+
+		off.noteRunOver(REMINDERS);
+		await off.importFailures();
+
+		expect(ledger.reads).toEqual([]);
+		expect(letters.asked).toEqual([]);
+		expect(offSink.size()).toBe(0);
+	});
 
 	it('hands in each failed attempt of a job whose run is over once, oldest first', async () => {
 		ledger.attempts.set(REMINDERS, [

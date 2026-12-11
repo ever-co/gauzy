@@ -12,11 +12,20 @@ jest.mock('@gauzy/core', () => ({
 
 import { HttpException, InternalServerErrorException } from '@nestjs/common';
 import { IHttpErrorOccurrence, REDACTED_VALUE } from '@gauzy/core';
-import { maskSecrets, scrubError, scrubRequest, scrubStackText, STACK_MAX_LENGTH, stackOf } from './error-scrubber';
+import {
+	MASKED_TEXT_MAX_LENGTH,
+	maskSecrets,
+	scrubError,
+	scrubRequest,
+	scrubStackText,
+	STACK_MAX_LENGTH,
+	stackOf
+} from './error-scrubber';
 
 const INVOICE_ID = '4c1b7d1e-1f7a-4f60-9a51-1c7d2d6b8a01';
 const ORGANIZATION_ID = '9d0f3c55-2b1e-4c4e-8f3a-6a7b8c9d0e1f';
 /** Built at run time, so no source line holds a whole signed token. */
+// cspell:disable-next-line
 const JWT = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiJtYXJpZSJ9', 'c2lnbmF0dXJlLXZhbHVl'].join('.');
 /** Built at run time, so no source line holds a literal shaped like a provider key. */
 const API_KEY = ['sk', 'live', '4f9a8b7c6d5e4f3a2b1c0d9e'].join('_');
@@ -52,6 +61,7 @@ function driverFailure() {
 describe('maskSecrets', () => {
 	it.each([
 		['a JSON Web Token', `token ${JWT} expired`, JWT],
+		['a JSON Web Token in brackets', `refused (${JWT})`, JWT],
 		['an email address', 'no user marie@example.com', 'marie@example.com'],
 		['an API key', `key ${API_KEY} refused`, API_KEY],
 		['a bearer credential', 'Authorization: Bearer abcdef123456', 'abcdef123456'],
@@ -132,6 +142,16 @@ describe('scrubError', () => {
 
 		expect(scrubbed.message).not.toContain(API_KEY);
 		expect(scrubbed.message).not.toContain('marie@example.com');
+	});
+
+	it('masks the first 4 KB of a long message only, without the word the cut falls in', () => {
+		const padding = 'x'.repeat(MASKED_TEXT_MAX_LENGTH - 'connect postgres://gauzy:hid'.length - 1);
+		const error = new Error(`${padding} connect postgres://gauzy:hidden-word@db refused ${'eyJ'.repeat(27_000)}`);
+
+		const scrubbed = scrubError(error);
+
+		expect(scrubbed.message).toBe(`${padding} connect`);
+		expect(scrubbed.frames.join('').length).toBeLessThanOrEqual(MASKED_TEXT_MAX_LENGTH);
 	});
 
 	it('names a value thrown that is no error', () => {

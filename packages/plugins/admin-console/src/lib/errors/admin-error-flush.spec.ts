@@ -19,6 +19,7 @@ import {
 	mikroOrmOutsideRequest
 } from '@gauzy/core/src/lib/core/testing/mikro-orm-outside-request';
 import { AdminConsoleUsage } from '../schedule/admin-console-usage';
+import { ADMIN_ERROR_CAPTURE_ENV } from './admin-error-capture-switch';
 import { AdminErrorFlush, ERROR_USAGE_CHECK_MS } from './admin-error-flush';
 import { AdminErrorLogWriter } from './admin-error-log.writer';
 import { IAdminErrorOccurrenceDraft } from './admin-errors.types';
@@ -92,6 +93,7 @@ class RecordedWrites {
 }
 
 describe('AdminErrorFlush', () => {
+	const capture = process.env[ADMIN_ERROR_CAPTURE_ENV];
 	let now: number;
 	let sink: ErrorOccurrenceSink;
 	let usage: UsageReads;
@@ -104,13 +106,37 @@ describe('AdminErrorFlush', () => {
 		now = Date.parse('2026-12-07T09:00:00.000Z');
 		jest.spyOn(Date, 'now').mockImplementation(() => now);
 		jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		process.env[ADMIN_ERROR_CAPTURE_ENV] = 'true';
 		sink = new ErrorOccurrenceSink();
 		usage = new UsageReads();
 		writes = new RecordedWrites();
 	});
 
 	afterEach(() => {
+		if (capture === undefined) {
+			delete process.env[ADMIN_ERROR_CAPTURE_ENV];
+		} else {
+			process.env[ADMIN_ERROR_CAPTURE_ENV] = capture;
+		}
 		jest.restoreAllMocks();
+	});
+
+	it('never runs, reads or writes while the deployment has not switched capture on, a tenant using the console', async () => {
+		delete process.env[ADMIN_ERROR_CAPTURE_ENV];
+		sink = new ErrorOccurrenceSink();
+		usage.answerFromNowOn(true);
+		const flush = flushOf();
+
+		flush.onApplicationBootstrap();
+		await flush.flush();
+		sink.recordHttpError(serverError());
+		sink.take(() => draftOf(serverError()));
+		await flush.flush();
+		await flush.onModuleDestroy();
+
+		expect(usage.reads).toBe(0);
+		expect(sink.size()).toBe(0);
+		expect(writes.batches).toEqual([]);
 	});
 
 	it('takes and writes nothing while no tenant uses the console', async () => {

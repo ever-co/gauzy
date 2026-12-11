@@ -1,6 +1,7 @@
 /**
  * The sink the global filters hand each server error to: it keeps a scrubbed, fingerprinted occurrence in a bounded
- * buffer, drops and counts what comes while the buffer is full, and never throws into the filter.
+ * buffer, drops and counts what comes while the buffer is full, and never throws into the filter. It takes nothing
+ * unless the deployment switched capture on, and masks a bounded prefix of a long message or frame only.
  *
  * `@gauzy/core` is the request log's redaction and the database error rules the scrubber reads by: its barrel boots
  * the whole application.
@@ -13,7 +14,10 @@ jest.mock('@gauzy/core', () => ({
 import { HttpException, Logger } from '@nestjs/common';
 import { AdminErrorKind } from '@gauzy/contracts';
 import { IHttpErrorOccurrence } from '@gauzy/core';
+import * as deadLetterMask from '../dead-letters/dead-letter-mask';
+import { ADMIN_ERROR_CAPTURE_ENV } from './admin-error-capture-switch';
 import { ERROR_BUFFER_CAPACITY, ErrorOccurrenceSink } from './error-occurrence.sink';
+import { MASKED_TEXT_MAX_LENGTH } from './error-scrubber';
 
 const ACME_TENANT = '11111111-1111-4111-8111-111111111111';
 const ACME_ORGANIZATION = '22222222-2222-4222-8222-222222222222';
@@ -55,11 +59,22 @@ function takingSink(): ErrorOccurrenceSink {
 	return sink;
 }
 
+/** Sets a variable of the process, or removes it for `undefined`. */
+function setEnv(name: string, value: string | undefined): void {
+	if (value === undefined) {
+		delete process.env[name];
+	} else {
+		process.env[name] = value;
+	}
+}
+
 describe('ErrorOccurrenceSink', () => {
 	const release = process.env['GAUZY_APP_VERSION'];
+	const capture = process.env[ADMIN_ERROR_CAPTURE_ENV];
 
 	beforeEach(() => {
 		process.env['GAUZY_APP_VERSION'] = '98.4.0';
+		process.env[ADMIN_ERROR_CAPTURE_ENV] = 'true';
 		jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 	});
 
@@ -69,6 +84,7 @@ describe('ErrorOccurrenceSink', () => {
 		} else {
 			process.env['GAUZY_APP_VERSION'] = release;
 		}
+		setEnv(ADMIN_ERROR_CAPTURE_ENV, capture);
 		jest.restoreAllMocks();
 	});
 
@@ -176,5 +192,63 @@ describe('ErrorOccurrenceSink', () => {
 		).not.toThrow();
 		expect(sink.size()).toBe(0);
 		expect(sink.dropped()).toBe(2);
+	});
+
+	it('masks no more than the first 4 KB of an 80 KB message or frame, cut before a word', () => {
+		const masked = jest.spyOn(deadLetterMask, 'maskDeadLetterText');
+		const messageStart = 'eyJ'.repeat(1_300);
+		const message = `${messageStart} ${'eyJ'.repeat(26_000)}`;
+		const frameStart = `at handler ${'a.'.repeat(1_900)}`;
+		const error = new HttpException(message, 500);
+		error.stack = [
+			`HttpException: ${message}`,
+			`    ${frameStart} ${'a.'.repeat(40_000)}`,
+			...Array.from({ length: 30 }, () => `    at ${'a.'.repeat(2_000)}`)
+		].join('\n');
+		const sink = takingSink();
+
+		sink.recordHttpError(invoiceFailure({ error }));
+
+		const texts = masked.mock.calls.map(([text]) => String(text));
+		expect(message.length).toBeGreaterThan(80_000);
+		expect(texts).toContain(messageStart);
+		expect(texts).toContain(frameStart);
+		expect(Math.max(...texts.map((text) => text.length))).toBeLessThanOrEqual(MASKED_TEXT_MAX_LENGTH);
+		const frameText = texts.filter((text) => text.startsWith('at')).join('');
+		expect(frameText.length).toBeLessThanOrEqual(MASKED_TEXT_MAX_LENGTH);
+		expect(sink.size()).toBe(1);
+	});
+
+	describe('while the deployment has not switched capture on', () => {
+		it.each([
+			['unset', undefined],
+			['empty', ''],
+			['false', 'false']
+		])('takes nothing, %s, even while a tenant uses the console', (_name, value) => {
+			setEnv(ADMIN_ERROR_CAPTURE_ENV, value);
+			const sink = takingSink();
+			const draft = jest.fn();
+
+			sink.recordHttpError(invoiceFailure());
+			sink.take(draft);
+
+			expect(sink.isCapturing()).toBe(false);
+			expect(draft).not.toHaveBeenCalled();
+			expect(sink.size()).toBe(0);
+			expect(sink.dropped()).toBe(0);
+			expect(Logger.prototype.warn).not.toHaveBeenCalled();
+		});
+
+		it('takes nothing for a value it does not understand, and says so once without the value', () => {
+			process.env[ADMIN_ERROR_CAPTURE_ENV] = 'yes-7f3a';
+			const sink = takingSink();
+
+			sink.recordHttpError(invoiceFailure());
+
+			expect(sink.size()).toBe(0);
+			expect(Logger.prototype.warn).toHaveBeenCalledTimes(1);
+			expect(Logger.prototype.warn).toHaveBeenCalledWith(expect.stringContaining(ADMIN_ERROR_CAPTURE_ENV));
+			expect(Logger.prototype.warn).not.toHaveBeenCalledWith(expect.stringContaining('yes-7f3a'));
+		});
 	});
 });

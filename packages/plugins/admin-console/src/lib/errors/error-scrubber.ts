@@ -13,6 +13,15 @@ import { maskDeadLetterText } from '../dead-letters/dead-letter-mask';
 /** The first 4 KB of a stack are kept. */
 export const STACK_MAX_LENGTH = 4096;
 
+/**
+ * The longest message or frame the masking reads, and the most frame text it reads of one stack. The masking runs on
+ * the request's own turn and some of its patterns slow down faster than the text grows, so a longer text is cut first.
+ */
+export const MASKED_TEXT_MAX_LENGTH = 4096;
+
+/** A whitespace character. */
+const SPACE = /\s/;
+
 /** The longest error type, method, path, record type and record id the occurrence and group columns hold. */
 const ERROR_TYPE_LENGTH = 128;
 const METHOD_LENGTH = 16;
@@ -31,8 +40,11 @@ const STACK_HEAD = /^([A-Za-z_$][\w$.]{0,127}): ([\s\S]*)$/;
 /** How the name of an error type ends: `TokenExpiredError`, `UnauthorizedException`. */
 const ERROR_TYPE_ENDING = /(?:Error|Exception)$/;
 
-/** A JSON Web Token, wherever it stands in a text. */
-const JWT = /eyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/g;
+/**
+ * A JSON Web Token, wherever it stands in a text. It starts only where a run of token characters starts, so a long run
+ * of `eyJ` is read once rather than again from each of them.
+ */
+const JWT = /(?<![\w-])eyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/g;
 
 /**
  * An email address, wherever it stands in a text. It starts only where a run of its local part's characters starts, so
@@ -107,6 +119,21 @@ function bounded(value: string, length: number): string {
 	return value.slice(0, length);
 }
 
+/**
+ * The text the masking may read: the text, or its first `length` characters without the word the cut falls in, since
+ * a secret cut short (`postgres://user:pa`) no longer reads as one and would be kept as it is.
+ */
+function maskableTextOf(text: string, length = MASKED_TEXT_MAX_LENGTH): string {
+	if (text.length <= length) {
+		return text;
+	}
+	let end = length;
+	while (end > 0 && !SPACE.test(text[end])) {
+		end -= 1;
+	}
+	return text.slice(0, end);
+}
+
 function isError(value: unknown): value is Error {
 	return value instanceof Error;
 }
@@ -167,16 +194,32 @@ function describedMessageOf(error: unknown, source: unknown): string {
 	if (payload !== undefined) {
 		return describeDatabaseError(payload);
 	}
-	const message = rawMessageOf(source);
+	const message = maskableTextOf(rawMessageOf(source));
 	return safeMessageForDatabaseText(message) ?? message;
 }
 
+/**
+ * The frames of a stack, masked: each cut before the masking reads it, and none past the first 4 KB of frame text,
+ * which is more than a stored stack shows. So the masking reads a few KB however long the stack.
+ */
 function framesOfStack(stack: string | undefined): string[] {
 	if (!stack) {
 		return [];
 	}
-	const frames = stack.split('\n').filter((line) => FRAME_LINE.test(line));
-	return frames.map((frame) => maskSecrets(frame.trim()));
+	const frames: string[] = [];
+	let unread = MASKED_TEXT_MAX_LENGTH;
+	for (const line of stack.split('\n')) {
+		if (!FRAME_LINE.test(line)) {
+			continue;
+		}
+		const frame = maskableTextOf(line.trim(), unread);
+		if (frame === '') {
+			break;
+		}
+		unread -= frame.length;
+		frames.push(maskSecrets(frame));
+	}
+	return frames;
 }
 
 /**
@@ -235,7 +278,8 @@ function typeAndMessageOf(head: string): [errorType: string, message: string] {
  */
 export function scrubStackText(text: string | null | undefined): IScrubbedError {
 	const stack = String(text ?? '');
-	const [errorType, rawMessage] = typeAndMessageOf(headOf(stack.split('\n')));
+	const [errorType, head] = typeAndMessageOf(headOf(stack.split('\n')));
+	const rawMessage = maskableTextOf(head);
 	const message = safeMessageForDatabaseText(rawMessage) ?? rawMessage;
 	return { errorType, message: maskSecrets(message), frames: framesOfStack(stack) };
 }
