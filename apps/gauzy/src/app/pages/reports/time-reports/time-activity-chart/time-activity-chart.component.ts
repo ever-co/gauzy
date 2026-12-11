@@ -16,9 +16,9 @@ import AnnotationPlugin from 'chartjs-plugin-annotation';
 import moment from 'moment';
 import { merge } from 'rxjs';
 import { tap } from 'rxjs/operators';
-import { TimeLogType } from '@gauzy/contracts';
+import { IReportDayData, ReportGroupByFilter, ReportGroupFilterEnum, TimeLogType } from '@gauzy/contracts';
 import { DEFAULT_STANDARD_WORK_HOURS_PER_DAY } from '@gauzy/constants';
-import { ChartUtil, IChartData } from '@gauzy/ui-core/shared';
+import { ChartUtil, flattenDailyReport, IChartData } from '@gauzy/ui-core/shared';
 
 /** How the chart draws the days: stacked columns, or the report's earlier lines. */
 export type TimeActivityChartView = 'columns' | 'lines';
@@ -61,11 +61,39 @@ export function formatHours(hours: number): string {
 	return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`;
 }
 
+/** Each day's time, `YYYY-MM-DD` to seconds, every way of logging together. */
+export type ITimeActivityDaySeconds = Record<string, number>;
+
+/**
+ * Each day's time in seconds, added up from the report's rows (the time entries the grid lists, each in exact
+ * seconds), whatever grouping they were read in.
+ *
+ * @param logs - The report as the grid holds it.
+ * @param groupBy - The grouping it was read in.
+ */
+export function secondsByDay(
+	logs: ReadonlyArray<IReportDayData> | null | undefined,
+	groupBy: ReportGroupByFilter | undefined
+): ITimeActivityDaySeconds {
+	const seconds: ITimeActivityDaySeconds = {};
+	for (const { date, duration } of flattenDailyReport(logs, groupBy ?? ReportGroupFilterEnum.date)) {
+		if (date) {
+			seconds[date] = (seconds[date] ?? 0) + duration;
+		}
+	}
+	return seconds;
+}
+
 /**
  * The Time & Activity report's chart: the hours logged each day, stacked by the way they were logged (tracked,
- * manual, idle, resumed), against the organization's standard work hours. Its header names the series with their
- * totals for the range, and gives the daily average, the busiest day, the days worked and the days over the
- * standard hours. Every day's figures are in its tooltip, and the time entries in the table under the chart.
+ * manual, idle, resumed), against the organization's standard work hours. Its header names the series, and gives
+ * the daily average, the busiest day, the days worked and the days over the standard hours. Every day's figures are
+ * in its tooltip, and the time entries in the table under the chart.
+ *
+ * The API rounds the chart's values to 0.1 hour (a day of 7h 32m 50s arrives as 7.5, one of 2 minutes as 0), so no
+ * figure is added up from them: the header's figures and each day's total are added up from the report's rows, in
+ * exact seconds (`daySeconds`). Those rows do not say how their time was logged, so the header has no total per
+ * series, and while the legend filters a series out it shows no figures.
  */
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -87,16 +115,26 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 	@Input() loading = false;
 	/** The organization's standard work hours per day: the reference line. */
 	@Input() standardWorkHours: number | null = DEFAULT_STANDARD_WORK_HOURS_PER_DAY;
+	/**
+	 * Each day's time in exact seconds, from the report's own rows for the range the chart shows (see `secondsByDay`):
+	 * what the figures add up. `null` while those rows are not in: the figures are not shown.
+	 */
+	@Input() daySeconds: ITimeActivityDaySeconds | null = null;
 
 	public data: ChartData<'bar'> = { labels: [], datasets: [] };
 	public options: ChartConfiguration<'bar'>['options'] = {};
 	public readonly plugins: Plugin<'bar'>[];
 
-	/** Each series with its colour and its total for the range, for the legend. */
-	public legend: { type: TimeLogType; label: string; color: string; total: number }[] = [];
-	/** Each day's total hours. */
-	private totals: number[] = [];
+	/** Each series with its colour, for the legend. */
+	public legend: { type: TimeLogType; label: string; color: string }[] = [];
+	/** Each day's time in exact seconds, every series together; empty while `daySeconds` is not in. */
+	private seconds: number[] = [];
 
+	/**
+	 * Whether the figures are shown: the days' exact seconds are in, and the legend filters no series out (the rows
+	 * they are added up from do not say how their time was logged, so a series cannot be taken out of them).
+	 */
+	public figuresShown = false;
 	public dailyAverage = 0;
 	public daysWorked = 0;
 	public daysOver = 0;
@@ -106,11 +144,11 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 	public view: TimeActivityChartView = TimeActivityChartComponent.storedView();
 	/** The days as the earlier line chart drew them, for the lines view. */
 	public lineData: IChartData = { labels: [], datasets: [] };
-	/** The lines view's legend: each line's type, colour and total, in the order the lines are drawn. */
-	public lineLegend: { type: TimeLogType; label: string; color: string; total: number }[] = [];
+	/** The lines view's legend: each line's type and colour, in the order the lines are drawn. */
+	public lineLegend: { type: TimeLogType; label: string; color: string }[] = [];
 
 	/** The legend of the view shown. */
-	get shownLegend(): { type: TimeLogType; label: string; color: string; total: number }[] {
+	get shownLegend(): { type: TimeLogType; label: string; color: string }[] {
 		return this.view === 'lines' ? this.lineLegend : this.legend;
 	}
 
@@ -122,8 +160,8 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 	}
 
 	/**
-	 * The legend as a filter: hides a type from the chart, in either view, and from the figures, or shows it again.
-	 * The last type shown stays, so the chart is never left blank.
+	 * The legend as a filter: hides a type from the chart, in either view, or shows it again. While a type is hidden
+	 * the figures are not shown (see `figuresShown`). The last type shown stays, so the chart is never left blank.
 	 */
 	toggleType(type: TimeLogType): void {
 		if (!this.hiddenTypes.has(type) && this.hiddenTypes.size >= SERIES.length - 1) {
@@ -185,8 +223,9 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 		return Number(this.standardWorkHours) || DEFAULT_STANDARD_WORK_HOURS_PER_DAY;
 	}
 
+	/** No time logged in the range: told by the exact seconds only, never by values the API rounded to 0. */
 	get isEmpty(): boolean {
-		return !this.totals.some((total) => total > 0);
+		return !!this.daySeconds && !this.seconds.some((seconds) => seconds > 0);
 	}
 
 	/** A day as the header names it. */
@@ -213,28 +252,28 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 		};
 		const t = (key: string, params?: Record<string, unknown>) => this._translate.instant(key, params);
 
-		// Each series' hours day by day, read once and reused below
+		// Each series' hours day by day, read once and reused below: what the columns draw, rounded to 0.1 hour
 		const series = SERIES.map(({ type }) => days.map((day) => Number(day.value?.[type]) || 0));
-		// Each day's total, of the types the legend leaves shown: the figures follow the filter
-		const shown = SERIES.map((_, index) => index).filter((index) => !this.hiddenTypes.has(SERIES[index].type));
-		this.totals = days.map((_, day) => shown.reduce((sum, index) => sum + series[index][day], 0));
 
 		this.legend = SERIES.map(({ label, color }, index) => ({
 			type: SERIES[index].type,
 			label: t(label),
-			color: read(color, '#3b82f6'),
-			total: series[index].reduce((sum, value) => sum + value, 0)
+			color: read(color, '#3b82f6')
 		}));
 
-		// The figures of the header
-		const worked = this.totals.filter((total) => total > 0);
+		// The figures of the header, from each day's exact seconds; none while a series is filtered out
+		const daySeconds = this.daySeconds;
+		this.seconds = daySeconds ? days.map((day) => Number(daySeconds[day.date]) || 0) : [];
+		this.figuresShown = !!daySeconds && this.hiddenTypes.size === 0;
+		const counted = this.figuresShown ? this.seconds : [];
+		const worked = counted.filter((seconds) => seconds > 0);
+		const workedSeconds = worked.reduce((sum, seconds) => sum + seconds, 0);
 		this.daysWorked = worked.length;
-		this.dailyAverage = worked.length ? worked.reduce((sum, total) => sum + total, 0) / worked.length : 0;
-		// Compared to the minute, so a sum's float noise (6.9 + 0.2 + 0.2 + 0.2) never tips an exact day over
-		const minutes = (hours: number) => Math.round(hours * 60);
-		this.daysOver = this.totals.filter((total) => minutes(total) > minutes(this.standard)).length;
-		const top = this.totals.reduce((best, total, index) => (total > (this.totals[best] ?? 0) ? index : best), -1);
-		this.busiest = top >= 0 && this.totals[top] > 0 ? { date: days[top].date, hours: this.totals[top] } : null;
+		this.dailyAverage = worked.length ? workedSeconds / worked.length / 3600 : 0;
+		const standardSeconds = Math.round(this.standard * 3600);
+		this.daysOver = counted.filter((seconds) => seconds > standardSeconds).length;
+		const top = counted.reduce((best, seconds, index) => (seconds > (counted[best] ?? 0) ? index : best), -1);
+		this.busiest = top >= 0 && counted[top] > 0 ? { date: days[top].date, hours: counted[top] / 3600 } : null;
 
 		// The top segment of each day's stack takes the rounded end; the others meet it square, a surface gap apart
 		const topSeries = days.map((_, day) => {
@@ -307,9 +346,10 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 							backgroundColor: this.legend[item.datasetIndex]?.color,
 							borderWidth: 2
 						}),
+						// The day's exact total, when the figures are shown: never a sum of the rounded values above it
 						footer: (items: TooltipItem<'bar'>[]) =>
-							items.length
-								? `${formatHours(this.totals[items[0].dataIndex] ?? 0)}   ${t(
+							items.length && this.figuresShown
+								? `${formatHours((this.seconds[items[0].dataIndex] ?? 0) / 3600)}   ${t(
 										'REPORT_PAGE.TIME_ACTIVITY.CHART.TOTAL'
 									)}`
 								: ''
@@ -396,8 +436,7 @@ export class TimeActivityChartComponent implements OnInit, OnChanges {
 		this.lineLegend = lines.map(([type, color]) => ({
 			type,
 			label: this.legend.find((item) => item.type === type)?.label ?? type,
-			color,
-			total: this.legend.find((item) => item.type === type)?.total ?? 0
+			color
 		}));
 		return {
 			labels: days.map((day) => day.date),

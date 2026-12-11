@@ -274,6 +274,28 @@ describe('DailyGridComponent', () => {
 			}
 		});
 
+		it('hands over the rows of the latest request only, with that request, and nothing when it fails', async () => {
+			const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+			try {
+				const loaded = jest.fn();
+				component.reportLoaded.subscribe(loaded);
+				selectOrganization();
+				component.groupBy = ReportGroupFilterEnum.employee;
+
+				// The older request answers last: its rows are not the grid's
+				await answer(1, byEmployee('Newer'));
+				await answer(0, byDate('Older'));
+				expect(loaded).toHaveBeenCalledTimes(1);
+				expect(loaded).toHaveBeenCalledWith({ request: requests[1].payload, logs: byEmployee('Newer') });
+
+				component.groupBy = ReportGroupFilterEnum.date;
+				await fail(2, new Error('timeout'));
+				expect(loaded).toHaveBeenCalledTimes(1);
+			} finally {
+				consoleError.mockRestore();
+			}
+		});
+
 		it('keeps its rows exportable when the filters are set again to the same values', async () => {
 			selectOrganization();
 			await answer(0, byDate('Build'));

@@ -4,7 +4,7 @@ import { BehaviorSubject, Observable } from 'rxjs';
 import { filter, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService } from '@ngx-translate/core';
-import { pick } from 'underscore';
+import { omit, pick } from 'underscore';
 import { DateRangePickerBuilderService, Store, TimesheetFilterService, TimesheetService } from '@gauzy/ui-core/core';
 import {
 	IGetTimeLogReportInput,
@@ -19,12 +19,31 @@ import {
 	DailyStatisticsComponent,
 	GauzyFiltersComponent,
 	IDailyGridEntryEvent,
+	IDailyGridReportEvent,
 	ReportExportFormatEnum,
 	TimeZoneService
 } from '@gauzy/ui-core/shared';
 import { TimeActivityDetailsComponent } from '../time-activity-details/time-activity-details.component';
 import { timeActivityDays } from '../time-activity-details/time-activity-days';
-import { ITimeActivityChartDay } from '../time-activity-chart/time-activity-chart.component';
+import {
+	ITimeActivityChartDay,
+	ITimeActivityDaySeconds,
+	secondsByDay
+} from '../time-activity-chart/time-activity-chart.component';
+
+/**
+ * What a report request reads, whatever grouping it is shown in: two requests of one scope answer the same time logs.
+ *
+ * @param request - The request, as the chart or the grid sent it.
+ */
+function reportScope(request: ITimeLogFilters | IGetTimeLogReportInput | null | undefined): string {
+	const scope = omit(request ?? {}, 'groupBy') as Record<string, unknown>;
+	return JSON.stringify(
+		Object.keys(scope)
+			.sort()
+			.map((key) => [key, scope[key]])
+	);
+}
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -39,6 +58,15 @@ export class TimeReportsComponent extends BaseSelectorFilterComponent implements
 	public loading: boolean = false;
 	/** The hours logged each day of the range, by type, for the chart. */
 	public chartDays: ITimeActivityChartDay[] = [];
+	/**
+	 * Each day's time in exact seconds, added up from the grid's rows when they answer the range the chart shows: what
+	 * the chart's figures add up (its own values are rounded to 0.1 hour). `null` until both are in for one range.
+	 */
+	public chartSeconds: ITimeActivityDaySeconds | null = null;
+	/** The scope of the request the chart's days answer. */
+	private chartScope: string | null = null;
+	/** The grid's latest rows, added up by day, with the scope of the request they answer. */
+	private gridSeconds: { scope: string; seconds: ITimeActivityDaySeconds } | null = null;
 	public groupBy: ReportGroupByFilter = ReportGroupFilterEnum.date;
 	public datePickerConfig$: Observable<any> = this.dateRangePickerBuilderService.datePickerConfig$;
 	public payloads$: BehaviorSubject<ITimeLogFilters> = new BehaviorSubject(null);
@@ -159,6 +187,8 @@ export class TimeReportsComponent extends BaseSelectorFilterComponent implements
 			const payloads = this.payloads$.getValue();
 			this.chartDays = ((await this.timesheetService.getDailyReportChart(payloads)) ||
 				[]) as unknown as ITimeActivityChartDay[];
+			this.chartScope = reportScope(payloads);
+			this.pairChartSeconds();
 		} catch (error) {
 			console.log('Error while retrieving time & activity charts data', error);
 		} finally {
@@ -202,8 +232,27 @@ export class TimeReportsComponent extends BaseSelectorFilterComponent implements
 			.subscribe();
 	}
 
+	/**
+	 * The grid's rows are in: each day's exact seconds, for the chart's figures when the rows answer the chart's range.
+	 *
+	 * @param event - The rows, with the request they answer.
+	 */
+	onReportLoaded({ request, logs }: IDailyGridReportEvent): void {
+		this.gridSeconds = { scope: reportScope(request), seconds: secondsByDay(logs, request?.groupBy) };
+		this.pairChartSeconds();
+	}
+
+	/** Hands the chart the grid's seconds only while they answer the range its days answer. */
+	private pairChartSeconds(): void {
+		const grid = this.gridSeconds;
+		this.chartSeconds = grid && grid.scope === this.chartScope ? grid.seconds : null;
+	}
+
 	/** Reads the whole report again: the figures, the chart and the rows. */
 	private reload(): void {
+		// The rows on screen no longer hold the changed entry's time: no figure is added up from them meanwhile
+		this.gridSeconds = null;
+		this.pairChartSeconds();
 		void this.dailyStatistics?.getCounts();
 		void this.updateChart();
 		void this.dailyGrid?.getLogs();

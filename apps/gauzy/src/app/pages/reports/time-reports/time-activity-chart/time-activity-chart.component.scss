@@ -156,12 +156,6 @@
 	color: var(--gauzy-chart-label, var(--gauzy-text-color-2));
 }
 
-.legend-total {
-	font-weight: 600;
-	font-variant-numeric: tabular-nums;
-	color: var(--gauzy-text-color-1);
-}
-
 // Four figures, set apart by hairlines.
 .facts {
 	display: flex;

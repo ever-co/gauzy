@@ -53,6 +53,14 @@ export interface IDailyGridEntryEvent {
 	logs: IReportDayData[];
 }
 
+/** The rows the grid shows, once the latest request has answered them, with that request. */
+export interface IDailyGridReportEvent {
+	/** The request the rows answer. */
+	request: IGetTimeLogReportInput;
+	/** The report as the grid holds it, in the grouping `request.groupBy` names. */
+	logs: IReportDayData[];
+}
+
 @UntilDestroy({ checkProperties: true })
 @Component({
 	selector: 'ga-daily-grid',
@@ -85,6 +93,12 @@ export class DailyGridComponent extends BaseSelectorFilterComponent implements O
 
 	/** A row's details button was pressed. */
 	@Output() openDetails = new EventEmitter<IDailyGridEntryEvent>();
+
+	/**
+	 * The latest request has answered: the rows the grid now shows, in exact seconds, for a page whose own figures
+	 * add them up. An older request that answers late, or a request that fails, emits nothing.
+	 */
+	@Output() reportLoaded = new EventEmitter<IDailyGridReportEvent>();
 
 	private readonly reportExportService = inject(ReportExportService);
 
@@ -223,6 +237,7 @@ export class DailyGridComponent extends BaseSelectorFilterComponent implements O
 			// Update dailyLogs with the newly fetched data
 			this.dailyLogs = newLogs;
 			this.loadedRequest = payloads;
+			this.reportLoaded.emit({ request: payloads, logs: newLogs });
 		} catch (error) {
 			// Only the latest request's failure is the report's; a superseded one no longer matters
 			if (this.reportRequests.isLatest(ticket)) {

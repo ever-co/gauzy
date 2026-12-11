@@ -47,13 +47,13 @@
 								aria-hidden="true"
 							></span>
 							<span class="legend-label">{{ item.label }}</span>
-							<span class="legend-total">{{ formatHours(item.total) }}</span>
 						</button>
 					</li>
 				}
 			</ul>
 		</div>
 
+		<!-- Added up from each day's exact seconds; a dash while those are not in, or while a series is filtered out -->
 		<dl class="facts">
 			<div class="fact">
 				<dt>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.DAILY_AVERAGE' | translate }}</dt>
@@ -73,12 +73,16 @@
 			<div class="fact">
 				<dt>{{ 'REPORT_PAGE.TIME_ACTIVITY.CHART.DAYS_WORKED' | translate }}</dt>
 				<dd>
-					{{ daysWorked }}<span class="fact-sub">/ {{ days?.length || 0 }}</span>
+					@if (figuresShown) {
+						{{ daysWorked }}<span class="fact-sub">/ {{ days?.length || 0 }}</span>
+					} @else {
+						—
+					}
 				</dd>
 			</div>
 			<div class="fact">
 				<dt>{{ 'REPORT_PAGE.TIME_ACTIVITY.CHART.DAYS_OVER' | translate : { hours: standard } }}</dt>
-				<dd>{{ daysOver }}</dd>
+				<dd>{{ figuresShown ? daysOver : '—' }}</dd>
 			</div>
 		</dl>
 	</header>

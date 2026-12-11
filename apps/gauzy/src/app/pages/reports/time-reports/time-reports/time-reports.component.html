@@ -40,6 +40,7 @@
             <nb-card-body class="chart">
               <ga-time-activity-chart
                 [days]="chartDays"
+                [daySeconds]="chartSeconds"
                 [loading]="loading"
                 [standardWorkHours]="$safeNavigationMigration(organization?.standardWorkHoursPerDay)"
               ></ga-time-activity-chart>
@@ -47,7 +48,13 @@
           }
         </nb-card>
       </div>
-      <ga-daily-grid [filters]="filters" [showDetails]="true" [linkItems]="true" (openDetails)="openDetails($event)"></ga-daily-grid>
+      <ga-daily-grid
+        [filters]="filters"
+        [showDetails]="true"
+        [linkItems]="true"
+        (openDetails)="openDetails($event)"
+        (reportLoaded)="onReportLoaded($event)"
+      ></ga-daily-grid>
     </div>
   </nb-card-body>
 </nb-card>
