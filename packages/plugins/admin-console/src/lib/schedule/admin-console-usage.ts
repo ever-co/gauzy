@@ -29,6 +29,11 @@ export class AdminConsoleUsage {
 		return this.on;
 	}
 
+	/** Whether the last read failed, so the answer is that of an earlier read, or off before any succeeded. */
+	lastReadFailed(): boolean {
+		return this.failing;
+	}
+
 	/** Reads whether a tenant uses the console. Never rejects: a failed read answers as the last one that succeeded. */
 	async refresh(): Promise<boolean> {
 		try {

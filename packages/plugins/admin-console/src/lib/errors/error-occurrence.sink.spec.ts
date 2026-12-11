@@ -1,0 +1,180 @@
+/**
+ * The sink the global filters hand each server error to: it keeps a scrubbed, fingerprinted occurrence in a bounded
+ * buffer, drops and counts what comes while the buffer is full, and never throws into the filter.
+ *
+ * `@gauzy/core` is the request log's redaction and the database error rules the scrubber reads by: its barrel boots
+ * the whole application.
+ */
+jest.mock('@gauzy/core', () => ({
+	...jest.requireActual('@gauzy/core/src/lib/logger/http-request-logger/redact-request-url'),
+	...jest.requireActual('@gauzy/core/src/lib/core/errors/database-error')
+}));
+
+import { HttpException, Logger } from '@nestjs/common';
+import { AdminErrorKind } from '@gauzy/contracts';
+import { IHttpErrorOccurrence } from '@gauzy/core';
+import { ERROR_BUFFER_CAPACITY, ErrorOccurrenceSink } from './error-occurrence.sink';
+
+const ACME_TENANT = '11111111-1111-4111-8111-111111111111';
+const ACME_ORGANIZATION = '22222222-2222-4222-8222-222222222222';
+const MARIE = '33333333-3333-4333-8333-333333333333';
+const INVOICE_ID = '4c1b7d1e-1f7a-4f60-9a51-1c7d2d6b8a01';
+/** Built at run time, so no source line holds a literal shaped like a provider token. */
+const CARD_TOKEN = ['tok', 'live', '9a8b7c6d5e4f3a2b1c0d'].join('_');
+
+/** The same failure, thrown at the same place, about the given invoice and recipient. */
+function sendingFailed(invoiceId: string, recipient: string): HttpException {
+	return new HttpException(`Invoice ${invoiceId} could not be sent to ${recipient}`, 500);
+}
+
+function invoiceFailure(
+	facts: Partial<IHttpErrorOccurrence> = {},
+	invoiceId = INVOICE_ID,
+	recipient = 'marie@example.com'
+): IHttpErrorOccurrence {
+	return {
+		occurredAt: new Date('2026-12-07T09:00:00.000Z'),
+		httpStatus: 500,
+		error: sendingFailed(invoiceId, recipient),
+		method: 'POST',
+		route: '/api/invoices/:id/send',
+		path: `/api/invoices/${INVOICE_ID}/send`,
+		params: { id: INVOICE_ID },
+		traceId: 'f3a1c2d4e5b60718293a4b5c6d7e8f90',
+		tenantId: ACME_TENANT,
+		organizationId: ACME_ORGANIZATION,
+		userId: MARIE,
+		...facts
+	};
+}
+
+/** The sink of a process where a tenant uses the console. */
+function takingSink(): ErrorOccurrenceSink {
+	const sink = new ErrorOccurrenceSink();
+	sink.takeHttpErrors(true);
+	return sink;
+}
+
+describe('ErrorOccurrenceSink', () => {
+	const release = process.env['GAUZY_APP_VERSION'];
+
+	beforeEach(() => {
+		process.env['GAUZY_APP_VERSION'] = '98.4.0';
+		jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+	});
+
+	afterEach(() => {
+		if (release === undefined) {
+			delete process.env['GAUZY_APP_VERSION'];
+		} else {
+			process.env['GAUZY_APP_VERSION'] = release;
+		}
+		jest.restoreAllMocks();
+	});
+
+	it('keeps a server error as an occurrence of its group, with its tenant, organization, user and record', () => {
+		const sink = takingSink();
+
+		sink.recordHttpError(invoiceFailure());
+
+		const [draft] = sink.drain();
+		expect(draft.group).toEqual({
+			fingerprint: expect.stringMatching(/^[\da-f]{64}$/),
+			kind: AdminErrorKind.HTTP,
+			errorType: 'HttpException',
+			message: 'Invoice {id} could not be sent to [REDACTED]',
+			routeOrJob: 'POST /api/invoices/:id/send'
+		});
+		expect(draft.occurrence).toEqual({
+			occurredAt: new Date('2026-12-07T09:00:00.000Z'),
+			traceId: 'f3a1c2d4e5b60718293a4b5c6d7e8f90',
+			tenantId: ACME_TENANT,
+			organizationId: ACME_ORGANIZATION,
+			userId: MARIE,
+			httpStatus: 500,
+			method: 'POST',
+			path: '/api/invoices/:id/send',
+			recordType: 'invoices',
+			recordId: INVOICE_ID,
+			jobExecutionId: null,
+			deadLetterId: null,
+			release: '98.4.0',
+			stack: expect.stringMatching(/^HttpException: Invoice \{id\} could not be sent to \[REDACTED\]\n {4}at /)
+		});
+	});
+
+	it('stores nothing the client sent that is no id: no email, token, quoted value or query', () => {
+		const sink = takingSink();
+		const error = new HttpException(`Payment "Acme card" refused for token=${CARD_TOKEN}`, 502);
+
+		sink.recordHttpError(invoiceFailure({ error }));
+
+		const stored = JSON.stringify(sink.drain());
+		expect(stored).not.toContain('marie@example.com');
+		expect(stored).not.toContain('Acme card');
+		expect(stored).not.toContain(CARD_TOKEN);
+	});
+
+	it('gives two failures of the same kind the same group, whatever record they were about', () => {
+		const sink = takingSink();
+		const otherInvoice = '7e2a9c10-3b4d-4e5f-8a6b-0c1d2e3f4a5b';
+
+		sink.recordHttpError(invoiceFailure());
+		sink.recordHttpError(invoiceFailure({ params: { id: otherInvoice } }, otherInvoice, 'lea@example.com'));
+
+		const [first, second] = sink.drain();
+		expect(second.group.fingerprint).toBe(first.group.fingerprint);
+		expect(second.occurrence.recordId).toBe(otherInvoice);
+	});
+
+	it('holds at most its capacity, and drops and counts what comes while it is full', () => {
+		const sink = takingSink();
+
+		for (let index = 0; index < ERROR_BUFFER_CAPACITY + 3; index++) {
+			sink.recordHttpError(invoiceFailure());
+		}
+
+		expect(sink.size()).toBe(ERROR_BUFFER_CAPACITY);
+		expect(sink.dropped()).toBe(3);
+		expect(Logger.prototype.warn).toHaveBeenCalledTimes(1);
+	});
+
+	it('takes again once a flush emptied it', () => {
+		const sink = takingSink();
+		sink.recordHttpError(invoiceFailure());
+
+		expect(sink.drain()).toHaveLength(1);
+		expect(sink.size()).toBe(0);
+
+		sink.recordHttpError(invoiceFailure());
+		expect(sink.size()).toBe(1);
+	});
+
+	it('takes no server error while no tenant uses the console, and takes them again once one does', () => {
+		const sink = new ErrorOccurrenceSink();
+
+		sink.recordHttpError(invoiceFailure());
+		expect(sink.size()).toBe(0);
+		expect(sink.dropped()).toBe(0);
+
+		sink.takeHttpErrors(true);
+		sink.recordHttpError(invoiceFailure());
+		sink.takeHttpErrors(false);
+		sink.recordHttpError(invoiceFailure());
+		expect(sink.size()).toBe(1);
+	});
+
+	it('never throws, and counts an error it cannot take as dropped', () => {
+		const sink = takingSink();
+		const unreadable = invoiceFailure({ params: null as unknown as Record<string, string> });
+
+		expect(() => sink.recordHttpError(unreadable)).not.toThrow();
+		expect(() =>
+			sink.take(() => {
+				throw new Error('cannot scrub');
+			})
+		).not.toThrow();
+		expect(sink.size()).toBe(0);
+		expect(sink.dropped()).toBe(2);
+	});
+});

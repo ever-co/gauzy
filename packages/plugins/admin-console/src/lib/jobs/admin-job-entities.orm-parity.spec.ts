@@ -1,14 +1,16 @@
 /**
- * The job summary, control, run request and worker heartbeat entities map, on both ORMs, exactly the columns the
- * jobs and errors migration creates, with the same nullability.
+ * The job summary, control, run request, worker heartbeat, error group and error occurrence entities map, on both
+ * ORMs, exactly the columns the jobs and errors migration creates, with the same nullability.
  *
  * The kernel barrel boots the whole application graph; the entities read only the entity graph, the decorators, the
- * version column and the MikroORM repository base, and the migration only the migration helpers.
+ * version column, the numeric column transformer and the MikroORM repository base, and the migration only the
+ * migration helpers.
  */
 jest.mock('@gauzy/core', () => ({
 	...jest.requireActual('@gauzy/core/src/lib/core/entities/internal'),
 	...jest.requireActual('@gauzy/core/src/lib/core/decorators/entity'),
 	...jest.requireActual('@gauzy/core/src/lib/concurrency/versioned-column.decorator'),
+	...jest.requireActual('@gauzy/core/src/lib/shared/pipes/column-numeric-transformer.pipe'),
 	...jest.requireActual('@gauzy/core/src/lib/core/repository/mikro-orm-base-entity.repository'),
 	...jest.requireActual('@gauzy/core/src/lib/database/migration-helpers')
 }));
@@ -18,7 +20,13 @@ import * as os from 'os';
 import * as path from 'path';
 import { DataSource, getMetadataArgsStorage } from 'typeorm';
 
-type EntityName = 'AdminJobSummary' | 'AdminJobControl' | 'AdminJobRunRequest' | 'AdminWorkerHeartbeat';
+type EntityName =
+	| 'AdminJobSummary'
+	| 'AdminJobControl'
+	| 'AdminJobRunRequest'
+	| 'AdminWorkerHeartbeat'
+	| 'AdminErrorGroup'
+	| 'AdminErrorOccurrence';
 type EntityClass = abstract new (...args: never[]) => unknown;
 
 /** The two members of MikroORM's `MetadataStorage` this spec reads. */
@@ -39,7 +47,9 @@ const ENTITIES: Record<EntityName, { file: string; table: string }> = {
 	AdminJobSummary: { file: './admin-job-summary.entity', table: 'admin_job_summary' },
 	AdminJobControl: { file: './admin-job-control.entity', table: 'admin_job_control' },
 	AdminJobRunRequest: { file: './admin-job-run-request.entity', table: 'admin_job_run_request' },
-	AdminWorkerHeartbeat: { file: '../workers/admin-worker-heartbeat.entity', table: 'admin_worker_heartbeat' }
+	AdminWorkerHeartbeat: { file: '../workers/admin-worker-heartbeat.entity', table: 'admin_worker_heartbeat' },
+	AdminErrorGroup: { file: '../errors/admin-error-group.entity', table: 'admin_error_group' },
+	AdminErrorOccurrence: { file: '../errors/admin-error-occurrence.entity', table: 'admin_error_occurrence' }
 };
 
 const NAMES = Object.keys(ENTITIES) as EntityName[];
@@ -90,7 +100,7 @@ function mikroOrmColumnsOf(entity: EntityClass, storage: IMikroOrmStorage): Colu
 	return sorted(properties.map(([name, property]) => [name, property.nullable === true]));
 }
 
-describe('job entities against the jobs and errors tables', () => {
+describe('job, worker and error entities against the jobs and errors tables', () => {
 	let dataSource: DataSource;
 	let dbPath: string;
 	let typeOrm: ILoadedEntities;

@@ -176,6 +176,19 @@ describe('AdminConsoleUsage on SQLite', () => {
 		await expect(usage().tenantIdsUsingConsole()).resolves.toEqual([]);
 	});
 
+	it('says whether its answer comes from a read that failed', async () => {
+		jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		const reader = usage();
+		jest.spyOn(dataSource, 'query').mockRejectedValueOnce(new Error('connection refused'));
+
+		await reader.refresh();
+		const failedFirst = reader.lastReadFailed();
+		await reader.refresh();
+
+		expect(failedFirst).toBe(true);
+		expect(reader.lastReadFailed()).toBe(false);
+	});
+
 	it('answers off when the first read fails, before any read succeeded', async () => {
 		jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 		await toggle(ACME, CONSOLE, true);
