@@ -112,6 +112,8 @@ export const DEFAULT_DB_POOL_MIN = 0;
  *   PostgreSQL's own default, i.e. none): server-side limits that stop one runaway query, lock wait or
  *   abandoned transaction from holding pool connections forever. Opt-in, because a transaction-mode
  *   PgBouncer refuses them as startup parameters, and because a long report may legitimately need more.
+ *   The migrations do not run under DB_STATEMENT_TIMEOUT: their session gets DB_MIGRATIONS_STATEMENT_TIMEOUT
+ *   (default: no limit) for the run, see `migrationsStatementTimeoutMs`.
  */
 export function postgresConnectionExtras(env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
 	const extras: Record<string, unknown> = {};
