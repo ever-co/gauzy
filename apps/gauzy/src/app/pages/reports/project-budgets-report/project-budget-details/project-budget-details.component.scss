@@ -1,0 +1,42 @@
+// What the Project Budgets details dialog adds to the Weekly / Daily Limits
+// details sheet it shares (listed first in the component's `styleUrls`).
+
+// The project chip between the arrows: one line, the name. Its second line is
+// the member count, which the "Members" figure below already states for the
+// range the report covers.
+.header-project {
+	min-width: 0;
+	overflow: hidden;
+
+	::ng-deep ga-project-column-view {
+		.single-project-template {
+			padding-top: 0;
+		}
+
+		// The header's own 12px, in the title's colour; the logo at 20px.
+		.logo-wrapper {
+			min-width: 20px;
+			min-height: 20px;
+			width: 20px;
+			height: 20px;
+		}
+
+		.main-header {
+			font-size: 12px;
+			font-weight: 500;
+			line-height: 16px;
+			color: var(--gauzy-text-color-1);
+		}
+
+		.employees-count {
+			display: none;
+		}
+	}
+}
+
+// A member's avatar and name in a bar row, cut to the label's width.
+.bar-label ::ng-deep ngx-avatar {
+	display: block;
+	min-width: 0;
+	max-width: 100%;
+}

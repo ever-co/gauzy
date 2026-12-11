@@ -18,10 +18,10 @@ import {
 } from './public-stats.service';
 
 /**
- * `GET /public/stats` is public and counts over the whole database, the screenshot table among them. The
- * figures move slowly: one computation per `PUBLIC_STATS_TTL_MS` window serves every caller, concurrent
- * callers share the computation in flight, and once the window has passed the previous figures are
- * answered at once while the recount runs behind the request.
+ * `GET /public/stats` is public and counts over the whole database, the screenshot, activity and time-slot
+ * tables among them. The figures move slowly: one computation per `PUBLIC_STATS_TTL_MS` window serves every
+ * caller, concurrent callers share the computation in flight, and once the window has passed the previous
+ * figures are answered at once while the recount runs behind the request.
  */
 describe('resolvePublicStatsTtlMs', () => {
 	it.each([
@@ -100,6 +100,8 @@ describe('PublicStatsService.getPublicStats', () => {
 			teams: jest.fn(async () => 4),
 			projects: jest.fn(async () => 5),
 			screenshots: jest.fn(async () => 1000),
+			activities: jest.fn(async () => 50_000),
+			timeSlots: jest.fn(async () => 8000),
 			/** The TypeORM sum: a Postgres driver answers a bigint sum as a string. */
 			typeOrmSum: jest.fn(async (): Promise<{ total: string | number | null } | undefined> => ({
 				total: '7200'
@@ -122,6 +124,8 @@ describe('PublicStatsService.getPublicStats', () => {
 			{ count: counts.teams } as any,
 			{ count: counts.projects } as any,
 			{ count: counts.screenshots } as any,
+			{ count: counts.activities } as any,
+			{ count: counts.timeSlots } as any,
 			typeOrmTimeSlotRepository as any,
 			mikroOrmTimeSlotRepository as any
 		);
@@ -136,6 +140,8 @@ describe('PublicStatsService.getPublicStats', () => {
 		teams: 4,
 		projects: 5,
 		screenshots: 1000,
+		activities: 50_000,
+		timeSlots: 8000,
 		hoursTracked: 2,
 		computedAt: expect.any(String)
 	};
@@ -156,7 +162,15 @@ describe('PublicStatsService.getPublicStats', () => {
 			where: { createdAt: MoreThan(new Date(now - PUBLIC_STATS_NEW_TENANT_WINDOW_DAYS * 24 * 60 * 60 * 1000)) }
 		});
 		expect(counts.employees).toHaveBeenCalledWith({ where: { kind: EmployeeKindEnum.HUMAN } });
-		for (const count of [counts.users, counts.agentUsers, counts.teams, counts.projects, counts.screenshots]) {
+		for (const count of [
+			counts.users,
+			counts.agentUsers,
+			counts.teams,
+			counts.projects,
+			counts.screenshots,
+			counts.activities,
+			counts.timeSlots
+		]) {
 			expect(count).toHaveBeenCalledWith();
 		}
 	});
@@ -166,6 +180,83 @@ describe('PublicStatsService.getPublicStats', () => {
 		counts.users.mockResolvedValueOnce(1);
 		counts.agentUsers.mockResolvedValueOnce(5);
 		expect((await service.getPublicStats()).users).toBe(0);
+	});
+
+	/**
+	 * The tracked activity: how many activity records (app and URL use) and how many time slots the
+	 * installation holds. Each is the count its own service answers, asked the way the screenshots are, so the
+	 * tenant, soft-delete and archive rules are the ones of every other count here.
+	 */
+	describe('tracked activity', () => {
+		it('answers the activity records and the time slots as the counts their services give', async () => {
+			const { service, counts } = build();
+			counts.activities.mockResolvedValueOnce(123_456_789);
+			counts.timeSlots.mockResolvedValueOnce(9_876_543);
+
+			const stats = await service.getPublicStats();
+
+			expect(stats.activities).toBe(123_456_789);
+			expect(stats.timeSlots).toBe(9_876_543);
+			// No condition of the route's own: the whole table, minus what the service itself leaves out
+			expect(counts.activities).toHaveBeenCalledTimes(1);
+			expect(counts.activities).toHaveBeenCalledWith();
+			expect(counts.timeSlots).toHaveBeenCalledTimes(1);
+			expect(counts.timeSlots).toHaveBeenCalledWith();
+		});
+
+		it('counts the time slots apart from the sum of their durations', async () => {
+			const { service, counts, typeOrmQuery } = build();
+			counts.typeOrmSum.mockResolvedValueOnce({ total: '0' });
+
+			const stats = await service.getPublicStats();
+
+			// Slots with no tracked seconds are still slots: the count does not follow the sum
+			expect(stats.timeSlots).toBe(8000);
+			expect(stats.hoursTracked).toBe(0);
+			// The sum stays the one statement the query builder runs: the count goes through the service
+			expect(typeOrmQuery.getRawOne).toHaveBeenCalledTimes(1);
+		});
+
+		it('counts through the services under MikroORM too', async () => {
+			process.env.DB_ORM = MultiORMEnum.MikroORM;
+			const { service, counts, knex } = build();
+
+			const stats = await service.getPublicStats();
+
+			expect(stats.activities).toBe(50_000);
+			expect(stats.timeSlots).toBe(8000);
+			expect(counts.activities).toHaveBeenCalledWith();
+			expect(counts.timeSlots).toHaveBeenCalledWith();
+			// knex runs the duration sum and nothing else
+			expect(knex).toHaveBeenCalledTimes(1);
+		});
+
+		it.each([
+			['the activity records', 'activities'],
+			['the time slots', 'timeSlots']
+		] as const)('fails the whole answer when %s cannot be counted', async (_label, figure) => {
+			const { service, counts } = build();
+			counts[figure].mockRejectedValueOnce(new Error('canceling statement due to statement timeout'));
+
+			// No partial answer and no zero in place of the figure: the caller keeps its previous numbers
+			await expect(service.getPublicStats()).rejects.toThrow(/Failed to retrieve the public statistics/);
+			await expect(service.getPublicStats()).resolves.toEqual(expected);
+		});
+
+		it('narrows both to the caller for a signed-in caller, and never shares those figures', async () => {
+			const { service, counts } = build();
+			const caller = jest
+				.spyOn(RequestContext, 'currentUser')
+				.mockReturnValue({ id: 'u1', tenantId: 'tenant-a' } as any);
+			counts.activities.mockResolvedValueOnce(7);
+			counts.timeSlots.mockResolvedValueOnce(3);
+			const own = await service.getPublicStats();
+			expect([own.activities, own.timeSlots]).toEqual([7, 3]);
+
+			caller.mockReturnValue(null);
+			const shared = await service.getPublicStats();
+			expect([shared.activities, shared.timeSlots]).toEqual([50_000, 8000]);
+		});
 	});
 
 	describe('tracked hours', () => {

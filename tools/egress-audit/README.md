@@ -91,22 +91,37 @@ that ends on it faults the run.
 | `loaded_off` | both modules loaded: statistics on by configuration and switched off by the operator in Settings, connection on and not connected | yes | no call at all, in both legs |
 | `positive_stats` | statistics on, `EVER_STATS_API_URL` = the mock platform | yes | reports accepted (`202`), no call but the statistics report; the browser's settings page asks the API for the statistics status |
 | control | `positive_stats` with the mock platform left out | yes | must **fail** (exit 1): a green run is not a blind one |
-| `every_trigger` | both modules on against the mock platform; the adapter fires every trigger of every call (connect with `EVER_CONNECT_CODE`, link, entitlement refresh unchanged and new, a consent and the operator's accept, the statistics link, Sign in with Ever ID consented and accepted so the connection asks for its sign-in client, the installation address consented, accepted, reported and withdrawn, a person's deletion request on the event feed and its answer, switching off, unlink, disconnect; the report goes out by itself) | no | the calls made are **exactly** the Gauzy rows of the contract this release makes, row for row; the rows it does not make (`every_trigger_exclude_rows`, kept equal to the "not made" table of [the list of outbound calls](../ever-platform/outbound-calls.md) by a check) are never called |
+| `every_trigger` | both modules on against the mock platform; the adapter fires every trigger of every call (connect with `EVER_CONNECT_CODE`, link, entitlement refresh unchanged and new, a consent and the operator's accept, the statistics link, Sign in with Ever ID consented and accepted so the connection asks for its sign-in client, an Ever ID linked in Settings and a sign-in with it at the mock platform's Ever ID issuer, the installation address consented, accepted, reported and withdrawn, a person's deletion request on the event feed and its answer, switching off, unlink, disconnect; the report goes out by itself) | no | the calls made are **exactly** the Gauzy rows of the contract this release makes, row for row; the rows it does not make (`every_trigger_exclude_rows`, kept equal to the "not made" table of [the list of outbound calls](../ever-platform/outbound-calls.md) by a check) are never called |
 | `connect_off_sign_in_on` | connection off, statistics off, the Ever ID sign-in plugin on (`ZITADEL_ENABLED=true`) with an issuer on an Ever host | yes | the plugin leaves the issuer unused on a self-hosted installation: no Ever host looked up or requested, no redirect to it, `/api/ever-stats/*` 404 |
 | `entitlement_ladder` | connection on against the mock platform; the mock's clock moves so its documents are issued 600 s in the future, 8 days ago (a 7-day document: expired a day ago), 38 days ago (expired 31 days ago), 200 s ahead | no | the future one is refused and the stored one kept; the others are stored and the ladder reads `grace`, `paused` (every feature off), `valid`; Gauzy's own routes (health, sign-in, the user, the organization, projects, invoices, time logs, contacts) answer the same at every step; only the connection's documented calls |
 | `positive_lookup` | connection on against the mock platform; the operator's organization links, its owner enables the counterparty check and discoverability (the mock's consent); the adapter checks a contact (a VAT number of the mock's discoverable organization, an e-mail, a value that cannot be checked), saves the organization's tax id and switches discoverability off | no | the check is refused before the consent with no call; then the only calls beyond the connection's own are the salt and the query (row 13) and the identifier upload and its removal (row 12), with salted hashes only. The mock platform of `@ever-co/connect-tools` 1.0.0-rc.8 refuses the upload and its removal (`422`: it looks for their link in the `Ever-Link-Id` header, while the contract names it in the path only), so the run checks that both calls are made, not what they answer |
 | control | `positive_lookup` with the mock platform left out | no | must **fail** (exit 1) |
 | static-bundle | the web app image's built files | - | no Ever host the baseline's `bundle` list does not have |
 
-`every_trigger` cannot yet fire rows 19 (person links) and 22 (identity resolution) of the
-connection. Both need a person who signed in with Ever ID through the installation's own sign-in
-client, and the mock platform of `@ever-co/connect-tools` 1.0.0-rc.8 serves no Ever ID issuer to sign
-in at: no discovery, authorization, token or key endpoints, and its issuer's name
-(`https://mock-platform.test`) does not resolve on the sealed networks, so a sign-in attempt would
-itself be a lookup outside the compose services. The module makes both rows (its README's request
-table and the list of outbound calls name them), so they are not in `every_trigger_exclude_rows`,
-and the run reports each as required but never called until the mock platform can serve that
-sign-in or the audit gets a way to name rows it cannot fire.
+`every_trigger` fires rows 19 (person links) and 22 (identity resolution) of the connection with a
+sign-in through the installation's own sign-in client. The mock platform serves the Ever ID issuer
+that client names (`@ever-co/connect-tools` 1.0.0-rc.9 or later): `https://<subnet>.252:8443/idp`,
+at its own address on the sealed network (no name to look up), over https under the mock's TEST CA,
+which the harness puts beside the TEST root file (`/ever-audit/mock-platform-ca.pem`; it signs for
+local and private addresses only). The mode loads the Ever ID sign-in plugin (`ZITADEL_ENABLED=true`)
+with no issuer or client of its own, so it uses the ones the connection hands it once the client of
+row 14 is ready, and the API trusts that CA (`NODE_EXTRA_CA_CERTS`). The adapter then plays the
+browser, following each redirect itself and carrying the plugin's transaction cookie
+(`ever_zitadel_txn`); the callback, named on the public address of `ZITADEL_CALLBACK_URL`, is opened
+on the API's own address:
+
+1. row 19: the operator starts an Ever ID link in Settings (`POST /api/auth/zitadel/link`), the
+   browser opens its start address, signs in again at the issuer (where the mock's configured
+   person consents at once) and comes back through the callback with a confirmation key; the operator
+   previews and confirms the link (`POST /api/auth/zitadel/link/preview`, then `/link/confirm`), and
+   the connection reports it (`POST /v1/instances/me/person-links`, for the tenant linked above);
+2. row 22: the same person signs in with Ever ID (`GET /api/auth/zitadel`, the issuer, the
+   callback). The mock's ID token carries none of the platform's `urn:ever:*` claims, so the sign-in
+   asks Ever Platform about the identity (`POST /v1/identity/resolve`) before it leads to the linked
+   account's workspaces.
+
+The sign-in's own requests to the issuer (discovery, authorization, token, keys) are not in the
+mock's call record: they have no row.
 
 ## Running it
 

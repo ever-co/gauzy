@@ -116,6 +116,7 @@ Statuses: `Draft` → `In Review` → `Approved` → `Implemented` → `Retrospe
 | ADR | Decision |
 | --- | -------- |
 | [`decisions/001-collaboration-api-lives-in-plugins.md`](decisions/001-collaboration-api-lives-in-plugins.md) | New collaboration capabilities ship as plugins with one API consumed by every client |
+| [`decisions/002-migrations-run-from-one-process.md`](decisions/002-migrations-run-from-one-process.md) | Database migrations can run from one dedicated process per release (`DB_MIGRATIONS_RUN=false`, `node migration.js migration:run`); the Postgres migration run lock no longer waits inside a statement |
 
 ## Scaffolding a new feature
 

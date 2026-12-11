@@ -6,7 +6,8 @@ import {
 	dbTypeOrmConnectionConfig,
 	dbMikroOrmConnectionConfig,
 	environment,
-	dbKnexConnectionConfig
+	dbKnexConnectionConfig,
+	runsMigrationsOnBoot
 } from '@gauzy/config';
 import { SentryService } from '@gauzy/plugin-sentry';
 import { PosthogService } from '@gauzy/plugin-posthog';
@@ -57,6 +58,7 @@ if (__dirname.startsWith('/srv/gauzy')) {
 console.log('Plugin Config -> assetPath: ' + assetPath);
 console.log('Plugin Config -> assetPublicPath: ' + assetPublicPath);
 console.log('DB Synchronize: ' + process.env.DB_SYNCHRONIZE);
+console.log('DB Migrations Run (at boot): ' + runsMigrationsOnBoot());
 
 /**
  * Application plugin configuration for production environment.
@@ -78,7 +80,7 @@ export const pluginConfig: ApplicationPluginConfig = {
 		retryAttempts: 100,
 		retryDelay: 3000,
 		migrationsTransactionMode: 'each', // Run migrations automatically in each transaction. i.e."all" | "none" | "each"
-		migrationsRun: process.env.DB_SYNCHRONIZE === 'true' ? false : true, // Run migrations automatically if we don't do DB_SYNCHRONIZE
+		migrationsRun: runsMigrationsOnBoot(), // Run the pending migrations at boot, unless DB_SYNCHRONIZE=true or DB_MIGRATIONS_RUN=false
 		...dbTypeOrmConnectionConfig
 	},
 	dbMikroOrmConnectionOptions: {

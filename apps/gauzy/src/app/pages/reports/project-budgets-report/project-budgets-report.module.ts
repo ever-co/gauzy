@@ -1,5 +1,14 @@
 import { NgModule } from '@angular/core';
-import { NbIconModule, NbSpinnerModule, NbCardModule, NbSelectModule } from '@nebular/theme';
+import {
+	NbButtonModule,
+	NbCardModule,
+	NbDialogModule,
+	NbIconModule,
+	NbInputModule,
+	NbSelectModule,
+	NbSpinnerModule,
+	NbTooltipModule
+} from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
 	GauzyFiltersModule,
@@ -7,26 +16,35 @@ import {
 	NoDataMessageModule,
 	ProgressStatusModule,
 	ProjectColumnViewModule,
-	SharedModule
+	SharedModule,
+	TableComponentsModule,
+	ViewTimeLogModalModule
 } from '@gauzy/ui-core/shared';
 import { ProjectBudgetsReportRoutingModule } from './project-budgets-report-routing.module';
 import { ProjectBudgetsReportComponent } from './project-budgets-report/project-budgets-report.component';
+import { ProjectBudgetDetailsComponent } from './project-budget-details/project-budget-details.component';
 
 @NgModule({
-	declarations: [ProjectBudgetsReportComponent],
+	declarations: [ProjectBudgetsReportComponent, ProjectBudgetDetailsComponent],
 	imports: [
 		ProjectBudgetsReportRoutingModule,
 		SharedModule,
 		TranslatePipe,
+		NbButtonModule,
 		NbIconModule,
+		NbInputModule,
 		NbSpinnerModule,
 		NbCardModule,
+		NbDialogModule.forChild(),
 		NbSelectModule,
+		NbTooltipModule,
 		LineChartModule,
 		ProgressStatusModule,
 		GauzyFiltersModule,
 		ProjectColumnViewModule,
-		NoDataMessageModule
+		NoDataMessageModule,
+		TableComponentsModule,
+		ViewTimeLogModalModule
 	]
 })
 export class ProjectBudgetsReportModule {}

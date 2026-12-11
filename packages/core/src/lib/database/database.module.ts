@@ -4,11 +4,18 @@ import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { MySqlDriver } from '@mikro-orm/mysql';
 import { KnexModule } from 'nest-knexjs';
-import { ConfigModule, ConfigService, DatabaseTypeEnum, TypeOrmCompatibleBetterSqliteDriver } from '@gauzy/config';
+import {
+	ConfigModule,
+	ConfigService,
+	DatabaseTypeEnum,
+	TypeOrmCompatibleBetterSqliteDriver,
+	waitsForMigrationsOnBoot
+} from '@gauzy/config';
 import { ConnectionEntityManager } from './connection-entity-manager';
 import { SqlitePlannerStatisticsService } from './sqlite-planner-statistics.service';
 import { serializeEmbeddedTransactions } from './embedded-transaction-queue';
 import { MigrationLockingDataSource } from './migration-run-lock';
+import { initializeOnceMigrationsAreApplied } from './pending-migrations';
 import { pruneTypeOrmSkeletonMetadata } from './typeorm-skeleton-metadata';
 import { applyTypeOrmReadPathPatches } from './typeorm-read-path.patches';
 import { mikroOrmOptionsForActiveOrm } from './mikro-orm-options';
@@ -70,6 +77,11 @@ const mikroOrmDriver = mikroOrmDriverMap[process.env.DB_TYPE] || TypeOrmCompatib
 			// source makes two processes booting against one Postgres or MySQL database run them one after the other
 			// (see migration-run-lock.ts).
 			//
+			// With `DB_MIGRATIONS_RUN=false` this process runs none: one dedicated run applies them
+			// (`node migration.js migration:run`), and this process connects and then waits until the database
+			// holds every migration its build knows, so it never serves from a schema older than its code
+			// (see pending-migrations.ts; `DB_MIGRATIONS_WAIT=false` skips the wait).
+			//
 			// On SQLite every transaction shares the data source's one query runner, so the queue installed
 			// on it runs them one at a time; any other dialect keeps the data source as built. See
 			// embedded-transaction-queue.ts.
@@ -81,7 +93,11 @@ const mikroOrmDriver = mikroOrmDriverMap[process.env.DB_TYPE] || TypeOrmCompatib
 			// reading anything. See typeorm-skeleton-metadata.ts.
 			dataSourceFactory: async (options) => {
 				pruneTypeOrmSkeletonMetadata();
-				return serializeEmbeddedTransactions(new MigrationLockingDataSource(options));
+				const dataSource = serializeEmbeddedTransactions(new MigrationLockingDataSource(options));
+				if (waitsForMigrationsOnBoot()) {
+					await initializeOnceMigrationsAreApplied(dataSource);
+				}
+				return dataSource;
 			},
 			imports: [ConfigModule],
 			inject: [ConfigService]

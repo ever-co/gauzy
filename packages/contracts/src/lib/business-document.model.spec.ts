@@ -191,7 +191,10 @@ describe('business document totals', () => {
 	};
 
 	it('answers totals without a version from the pure call, and the snapshot adds the frozen version', async () => {
-		const totals: IBusinessDocumentEngine['totals'] = async () => SUMMARY;
+		const totals: IBusinessDocumentEngine['totals'] = async (input) => {
+			expect(input.currency).toBe('EUR');
+			return SUMMARY;
+		};
 		const summary = await totals({
 			documentType: 'acme_order',
 			organizationId: 'organization-1',

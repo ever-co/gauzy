@@ -19,7 +19,86 @@
 						[hasLogTypeFilter]="false"
 						[saveFilters]="$safeNavigationMigration((datePickerConfig$ | async)?.isSaveDatePicker)"
 						(filtersChange)="filtersChange($event)"
-					></ngx-gauzy-filters>
+					>
+						<!-- This page's own filters, on the bar's line before Time Zone. The report's read takes none of
+						     them, so they sort through the rows it brought. -->
+						<div class="col-auto single-filter-wrapper search-filter">
+							<span class="filter-search">
+								<nb-icon icon="search-outline"></nb-icon>
+								<input
+									nbInput
+									fieldSize="small"
+									type="text"
+									[placeholder]="'REPORT_PAGE.PROJECT_BUDGET.FILTERS.SEARCH' | translate"
+									[attr.aria-label]="'REPORT_PAGE.PROJECT_BUDGET.FILTERS.SEARCH' | translate"
+									[ngModel]="search"
+									(ngModelChange)="setFilter('search', $event)"
+								/>
+							</span>
+						</div>
+						<div class="col-auto single-filter-wrapper select-filter">
+							<nb-select
+								size="small"
+								optionsListClass="nb-options gauzy-filters-options"
+								[placeholder]="'REPORT_PAGE.PROJECT_BUDGET.FILTERS.ALL_TYPES' | translate"
+								[attr.aria-label]="'REPORT_PAGE.PROJECT_BUDGET.FILTERS.BUDGET_TYPE' | translate"
+								[selected]="budgetTypeFilter"
+								(selectedChange)="setFilter('budgetTypeFilter', $event)"
+							>
+								<nb-option [value]="null">{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.ALL_TYPES' | translate }}</nb-option>
+								<nb-option [value]="OrganizationProjectBudgetTypeEnum.HOURS">
+									{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.BUDGET_HOURS' | translate }}
+								</nb-option>
+								<nb-option [value]="OrganizationProjectBudgetTypeEnum.COST">
+									{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.BUDGET_COST' | translate }}
+								</nb-option>
+							</nb-select>
+						</div>
+						<div class="col-auto single-filter-wrapper select-filter">
+							<nb-select
+								size="small"
+								optionsListClass="nb-options gauzy-filters-options"
+								[placeholder]="'REPORT_PAGE.PROJECT_BUDGET.FILTERS.ANY_USAGE' | translate"
+								[attr.aria-label]="'REPORT_PAGE.PROJECT_BUDGET.DETAILS.USED' | translate"
+								[selected]="usageFilter"
+								(selectedChange)="setFilter('usageFilter', $event)"
+							>
+								<nb-option [value]="null">{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.ANY_USAGE' | translate }}</nb-option>
+								<nb-option value="over">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.OVER_BUDGET' | translate }}</nb-option>
+								<nb-option value="near">
+									{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.NEAR_LIMIT' | translate: { percent: nearLimit } }}
+								</nb-option>
+								<nb-option value="within">
+									{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.UNDER_LIMIT' | translate: { percent: nearLimit } }}
+								</nb-option>
+								<nb-option value="none">{{ 'REPORT_PAGE.PROJECT_BUDGET.DETAILS.NO_BUDGET' | translate }}</nb-option>
+							</nb-select>
+						</div>
+						<div class="col-auto single-filter-wrapper select-filter">
+							<nb-select
+								size="small"
+								optionsListClass="nb-options gauzy-filters-options"
+								[placeholder]="'REPORT_PAGE.PROJECT_BUDGET.FILTERS.ALL_MEMBERS' | translate"
+								[attr.aria-label]="'REPORT_PAGE.PROJECT_BUDGET.FILTERS.MEMBER' | translate"
+								[disabled]="!memberOptions.length && !memberFilter"
+								[selected]="memberFilter"
+								(selectedChange)="setFilter('memberFilter', $event)"
+							>
+								<nb-option [value]="null">{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.ALL_MEMBERS' | translate }}</nb-option>
+								@for (member of memberOptions; track member.id) {
+									<nb-option [value]="member.id">{{ memberName(member) }}</nb-option>
+								}
+							</nb-select>
+						</div>
+						@if (hasFilters) {
+							<div gaFilterActions class="col-auto single-filter-wrapper reset-action">
+								<button type="button" class="reset-button" (click)="clearFilters()">
+									<nb-icon icon="refresh-outline"></nb-icon>
+									<span>{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.CLEAR' | translate }}</span>
+								</button>
+							</div>
+						}
+					</ngx-gauzy-filters>
 				</div>
 			</div>
 		</div>
@@ -34,162 +113,239 @@
 				[class.not-found]="!projects?.length"
 			>
 				@if (projects?.length > 0) {
-					<nb-card class="card">
-						<nb-card-body class="budget-container">
-							<!--
-								`font-weight-bold align-items-center` used to sit on the wrapper. Both were
-								redundant with the stylesheet — `.table-inner-wrapper` already centres its
-								items — and the bootstrap utility carries `!important`, which pinned the
-								column labels at 700 and made the 600 they are set in unreachable from SCSS.
-							-->
-							<div class="columns-header">
-								<div class="table-inner-wrapper">
-									<div class="responsive-table-row project-column">
-										{{ 'REPORT_PAGE.PROJECT' | translate }}
-									</div>
-									<div class="responsive-table-row employees-column">
-										{{ 'REPORT_PAGE.EMPLOYEES/TEAMS' | translate }}
-									</div>
-									<div class="responsive-table-row spent-column">
-										{{ 'REPORT_PAGE.SPENT' | translate }}
-									</div>
-									<div class="responsive-table-row remaining-column">
-										{{ 'REPORT_PAGE.REMAINING' | translate }}
-									</div>
-									<!--
-										The label is wrapped so it can be given the same width as the amount
-										it heads. This column holds two things - an amount and then a bar -
-										and an unwrapped label sat at the far left of the whole column,
-										about 110px to the left of the figures underneath it.
-									-->
-									<div class="responsive-table-row budget-column">
-										<span class="budget-heading">{{ 'REPORT_PAGE.BUDGET' | translate }}</span>
+					@if (visibleProjects.length === 0) {
+						<!-- A member filter waits for the members' read before it can say nobody matches: until then it
+						     says the members are loading, rather than leave the report blank (the page's spinner stops
+						     with the budget read, and a long report reads its members in several requests). It cannot say
+						     anything when that read failed: it offers to read them again instead. -->
+						@if (memberFilter && membersFailed) {
+							<div class="no-match" role="status">
+								<span>{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.MEMBERS_FAILED' | translate }}</span>
+								<button type="button" nbButton ghost size="small" status="primary" (click)="retryMembers()">
+									{{ 'BUTTONS.RETRY' | translate }}
+								</button>
+							</div>
+						} @else if (membersLoaded || !memberFilter) {
+							<div class="no-match">
+								<span>{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.NO_MATCH' | translate }}</span>
+								<button type="button" nbButton ghost size="small" status="primary" (click)="clearFilters()">
+									{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.CLEAR' | translate }}
+								</button>
+							</div>
+						} @else {
+							<div class="no-match members-loading" role="status">
+								<span>{{ 'REPORT_PAGE.PROJECT_BUDGET.FILTERS.MEMBERS_LOADING' | translate }}</span>
+							</div>
+						}
+					} @else {
+						<nb-card class="card">
+							<nb-card-body class="budget-container">
+								<!--
+									`font-weight-bold align-items-center` used to sit on the wrapper. Both were
+									redundant with the stylesheet — `.table-inner-wrapper` already centres its
+									items — and the bootstrap utility carries `!important`, which pinned the
+									column labels at 700 and made the 600 they are set in unreachable from SCSS.
+								-->
+								<div class="columns-header">
+									<div class="table-inner-wrapper">
+										<div class="responsive-table-row project-column">
+											{{ 'REPORT_PAGE.PROJECT' | translate }}
+										</div>
+										<div class="responsive-table-row employees-column">
+											{{ 'REPORT_PAGE.EMPLOYEES/TEAMS' | translate }}
+										</div>
+										<div class="responsive-table-row spent-column">
+											{{ 'REPORT_PAGE.SPENT' | translate }}
+										</div>
+										<div class="responsive-table-row remaining-column">
+											{{ 'REPORT_PAGE.REMAINING' | translate }}
+										</div>
+										<!--
+											The label is wrapped so it can be given the same width as the amount
+											it heads. This column holds two things - an amount and then a bar -
+											and an unwrapped label sat at the far left of the whole column,
+											about 110px to the left of the figures underneath it.
+										-->
+										<div class="responsive-table-row budget-column">
+											<span class="budget-heading">{{ 'REPORT_PAGE.BUDGET' | translate }}</span>
+										</div>
+										<div class="responsive-table-row actions-column" aria-hidden="true"></div>
 									</div>
 								</div>
-							</div>
-							@for (project of projects; track project.project?.id || i; let i = $index) {
-								<div class="cart-body project-row">
-									<div class="table-row">
-										<div class="table-inner-wrapper">
-											<div class="responsive-table-row project-column">
-												<div class="responsive-table-header">
-													{{ 'REPORT_PAGE.PROJECT' | translate }}
-												</div>
-												<div class="responsive-table-content day-col project-cell">
-													<ng-container
-														[ngTemplateOutlet]="projectEl"
-														[ngTemplateOutletContext]="{ $implicit: $safeNavigationMigration(project?.project) }"
-													>
-													</ng-container>
-												</div>
-											</div>
-											<div class="responsive-table-row employees-column">
-												<div
-													class="responsive-table-header employees-header"
-													title="Employees/Teams"
-												>
-													{{ 'REPORT_PAGE.EMPLOYEES/TEAMS' | translate }}
-												</div>
-												<!-- Was the literal string "No data yet....". The same template already renders an
-													 em dash for a budget type it has no figure for; this column has no data at
-													 all yet, so it says so the same way rather than in prose with four dots. -->
-													<div class="responsive-table-content day-col">—</div>
-											</div>
-											<div class="responsive-table-row spent-column">
-												<div class="responsive-table-header">
-													{{ 'REPORT_PAGE.SPENT' | translate }}
-												</div>
-												<div class="responsive-table-content day-col">
-													@switch (project.budgetType) {
-														@case (OrganizationProjectBudgetTypeEnum.HOURS) {
-															<span>
-																{{ $safeNavigationMigration(project?.spent) * 3600 | durationFormat }}
-																{{ 'REPORT_PAGE.HOURS' | translate }}
-															</span>
-														}
-														@case (OrganizationProjectBudgetTypeEnum.COST) {
-															<span>
-																{{
-																	$safeNavigationMigration(project?.spent)
-																		| currency: $safeNavigationMigration(organization?.currency) : 'symbol'
-																		| position: $safeNavigationMigration(organization?.currencyPosition)
-																}}
-															</span>
-														}
-														@default {
-															<span> — </span>
-														}
-													}
-												</div>
-											</div>
-											<div class="responsive-table-row remaining-column">
-												<div class="responsive-table-header">
-													{{ 'REPORT_PAGE.REMAINING' | translate }}
-												</div>
-												<div class="responsive-table-content day-col">
-													@switch (project.budgetType) {
-														@case (OrganizationProjectBudgetTypeEnum.HOURS) {
-															<span>
-																{{ project.remainingBudget * 3600 | durationFormat }}
-																{{ 'REPORT_PAGE.HOURS' | translate }}
-															</span>
-														}
-														@case (OrganizationProjectBudgetTypeEnum.COST) {
-															<span>
-																{{
-																	project.remainingBudget
-																		| currency: $safeNavigationMigration(organization?.currency)
-																		| position: $safeNavigationMigration(organization?.currencyPosition)
-																}}
-															</span>
-														}
-														@default {
-															<span> — </span>
-														}
-													}
-												</div>
-											</div>
-											<div class="responsive-table-row budget-column">
-												<div class="responsive-table-header">
-													{{ 'REPORT_PAGE.BUDGET' | translate }}
-												</div>
-												<div class="responsive-table-content day-col budget-row">
-													@switch (project.budgetType) {
-														@case (OrganizationProjectBudgetTypeEnum.HOURS) {
-															<span class="currency-span">
-																{{ $safeNavigationMigration(project?.budget) * 3600 | durationFormat }}
-																{{ 'REPORT_PAGE.HOURS' | translate }}
-															</span>
-														}
-														@case (OrganizationProjectBudgetTypeEnum.COST) {
-															<span class="currency-span">
-																{{
-																	project.budget
-																		| currency: $safeNavigationMigration(organization?.currency) : 'symbol'
-																		| position: $safeNavigationMigration(organization?.currencyPosition)
-																}}
-															</span>
-														}
-														@default {
-															<span> — </span>
-														}
-													}
-													<div class="progress-wrapper">
-														<ngx-progress-status
-															class="report-progress"
-															[percentage]="$safeNavigationMigration(project?.spentPercentage)"
-															defaultStatus="success"
-														>
-														</ngx-progress-status>
+								@for (project of visibleProjects; track project.project?.id || i; let i = $index) {
+									<!-- A click anywhere on the row opens the project's details; the keyboard and screen readers
+									     reach them by the row's own button at its end. -->
+									<div class="cart-body project-row">
+										<div class="table-row" [class.table-row--link]="!!project?.project" (click)="openDetails(project)">
+											<div class="table-inner-wrapper">
+												<div class="responsive-table-row project-column">
+													<div class="responsive-table-header">
+														{{ 'REPORT_PAGE.PROJECT' | translate }}
 													</div>
+													<div class="responsive-table-content day-col project-cell">
+														<ng-container
+															[ngTemplateOutlet]="projectEl"
+															[ngTemplateOutletContext]="{ $implicit: $safeNavigationMigration(project?.project) }"
+														>
+														</ng-container>
+													</div>
+												</div>
+												<div class="responsive-table-row employees-column">
+													<div
+														class="responsive-table-header employees-header"
+														title="Employees/Teams"
+													>
+														{{ 'REPORT_PAGE.EMPLOYEES/TEAMS' | translate }}
+													</div>
+													<!-- Who logged time on the project in the range, most time first: the first with
+														 their name, the next three as avatars, the rest as +N. An em dash once the
+														 read has answered with nobody, or failed; blank while it is running. -->
+													<div class="responsive-table-content day-col members-cell">
+														@if (membersOf(project).length) {
+															<ngx-people-list
+																[people]="membersOf(project)"
+																[maxNames]="1"
+																[maxAvatars]="3"
+															></ngx-people-list>
+														} @else if (membersFailed) {
+															<button
+																type="button"
+																nbButton
+																ghost
+																size="tiny"
+																status="basic"
+																class="members-retry"
+																[nbTooltip]="
+																	('REPORT_PAGE.PROJECT_BUDGET.FILTERS.MEMBERS_FAILED' | translate) +
+																	' ' +
+																	('BUTTONS.RETRY' | translate)
+																"
+																[attr.aria-label]="'BUTTONS.RETRY' | translate"
+																(click)="$event.stopPropagation(); retryMembers()"
+															>
+																<nb-icon icon="refresh-outline"></nb-icon>
+															</button>
+														} @else if (membersLoaded) {
+															<span class="no-members">—</span>
+														}
+													</div>
+												</div>
+												<div class="responsive-table-row spent-column">
+													<div class="responsive-table-header">
+														{{ 'REPORT_PAGE.SPENT' | translate }}
+													</div>
+													<div class="responsive-table-content day-col">
+														@switch (project.budgetType) {
+															@case (OrganizationProjectBudgetTypeEnum.HOURS) {
+																<span>
+																	{{ $safeNavigationMigration(project?.spent) * 3600 | durationFormat }}
+																	{{ 'REPORT_PAGE.HOURS' | translate }}
+																</span>
+															}
+															@case (OrganizationProjectBudgetTypeEnum.COST) {
+																<span>
+																	{{
+																		$safeNavigationMigration(project?.spent)
+																			| currency: $safeNavigationMigration(organization?.currency) : 'symbol'
+																			| position: $safeNavigationMigration(organization?.currencyPosition)
+																	}}
+																</span>
+															}
+															@default {
+																<span> — </span>
+															}
+														}
+													</div>
+												</div>
+												<div class="responsive-table-row remaining-column">
+													<div class="responsive-table-header">
+														{{ 'REPORT_PAGE.REMAINING' | translate }}
+													</div>
+													<div class="responsive-table-content day-col">
+														@switch (project.budgetType) {
+															@case (OrganizationProjectBudgetTypeEnum.HOURS) {
+																<span>
+																	{{ project.remainingBudget * 3600 | durationFormat }}
+																	{{ 'REPORT_PAGE.HOURS' | translate }}
+																</span>
+															}
+															@case (OrganizationProjectBudgetTypeEnum.COST) {
+																<span>
+																	{{
+																		project.remainingBudget
+																			| currency: $safeNavigationMigration(organization?.currency)
+																			| position: $safeNavigationMigration(organization?.currencyPosition)
+																	}}
+																</span>
+															}
+															@default {
+																<span> — </span>
+															}
+														}
+													</div>
+												</div>
+												<div class="responsive-table-row budget-column">
+													<div class="responsive-table-header">
+														{{ 'REPORT_PAGE.BUDGET' | translate }}
+													</div>
+													<div class="responsive-table-content day-col budget-row">
+														@switch (project.budgetType) {
+															@case (OrganizationProjectBudgetTypeEnum.HOURS) {
+																<span class="currency-span">
+																	{{ $safeNavigationMigration(project?.budget) * 3600 | durationFormat }}
+																	{{ 'REPORT_PAGE.HOURS' | translate }}
+																</span>
+															}
+															@case (OrganizationProjectBudgetTypeEnum.COST) {
+																<span class="currency-span">
+																	{{
+																		project.budget
+																			| currency: $safeNavigationMigration(organization?.currency) : 'symbol'
+																			| position: $safeNavigationMigration(organization?.currencyPosition)
+																	}}
+																</span>
+															}
+															@default {
+																<span> — </span>
+															}
+														}
+														<div class="progress-wrapper">
+															<ngx-progress-status
+																class="report-progress"
+																[percentage]="$safeNavigationMigration(project?.spentPercentage)"
+																defaultStatus="success"
+															>
+															</ngx-progress-status>
+														</div>
+													</div>
+												</div>
+												<div class="responsive-table-row actions-column">
+													@if (project?.project) {
+														<button
+															type="button"
+															nbButton
+															ghost
+															size="tiny"
+															status="basic"
+															class="view-button"
+															[nbTooltip]="'REPORT_PAGE.PROJECT_BUDGET.DETAILS.VIEW' | translate"
+															nbTooltipPlacement="top"
+															[attr.aria-label]="
+																('REPORT_PAGE.PROJECT_BUDGET.DETAILS.VIEW' | translate) + ': ' + project.project.name
+															"
+															(click)="$event.stopPropagation(); openDetails(project)"
+														>
+															<nb-icon icon="eye-outline"></nb-icon>
+														</button>
+													}
 												</div>
 											</div>
 										</div>
 									</div>
-								</div>
-							}
-						</nb-card-body>
-					</nb-card>
+								}
+							</nb-card-body>
+						</nb-card>
+					}
 				} @else {
 					<ngx-no-data-message
 						[loading]="loading"
@@ -203,9 +359,14 @@
 
 <ng-template let-project #projectEl>
 	@if (project) {
-		<span>
+		<!-- The project opens its own page; the rest of the row still opens its budget details. -->
+		<a
+			class="project-link"
+			[routerLink]="['/pages/organization/projects/view', project.id]"
+			(click)="$event.stopPropagation()"
+		>
 			<ga-project-column-view [project]="project"></ga-project-column-view>
-		</span>
+		</a>
 	} @else {
 		<span>{{ 'REPORT_PAGE.NO_PROJECT' | translate }}</span>
 	}

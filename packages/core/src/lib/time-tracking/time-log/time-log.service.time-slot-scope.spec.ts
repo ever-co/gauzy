@@ -102,6 +102,63 @@ describe('TimeLogService — the time-slot scope of a query', () => {
 		});
 	});
 
+	/**
+	 * The project and client budgets count the worked logs that hold no slot (imported or restored time, a timer that
+	 * has not sent its first slot); the entry list left them out, so the details of a budget listed less than its total
+	 * (ever-co/gauzy#12400). The list answers them on request only: without `includeSlotless` its query is the one above.
+	 */
+	describe('getTimeLogs with includeSlotless', () => {
+		/** The filters of one list read, on a query builder of its own. */
+		const filtersOf = async (input: IGetTimeLogReportInput) => {
+			builder = new RecordingQueryBuilder('time_log');
+			await service.getTimeLogs(input);
+			return executedFilters(builder);
+		};
+
+		it('requires no slot when asked, and changes no other condition of the list', async () => {
+			const asBefore = await filtersOf(request);
+			const slotless = await filtersOf({ ...request, includeSlotless: true });
+
+			expect(slotScope(asBefore.conditions)).toHaveLength(1);
+			expect(slotScope(slotless.conditions)).toEqual([]);
+			expect(slotless.conditions).toEqual(
+				asBefore.conditions.filter((condition) => !condition.startsWith('EXISTS'))
+			);
+			const { slotTenantId, slotOrganizationId, ...otherParameters } = asBefore.parameters;
+			expect(slotTenantId).toBe(TENANT_ID);
+			expect(slotOrganizationId).toBe(ORGANIZATION_ID);
+			expect(slotless.parameters).toEqual(otherParameters);
+			// Breaks stay out, as in every list that does not ask for them
+			expect(slotless.conditions).toContain('"time_log"."logType" <> :breakType');
+		});
+
+		it.each([[undefined], [false], [null], ['true'], [1]])(
+			'answers as it always did unless the request holds the boolean true (%p)',
+			async (includeSlotless) => {
+				const asBefore = await filtersOf(request);
+				const answered = await filtersOf({ ...request, includeSlotless: includeSlotless as boolean });
+
+				expect(answered.conditions).toEqual(asBefore.conditions);
+				expect(answered.parameters).toEqual(asBefore.parameters);
+			}
+		);
+
+		it('keeps to the logs with a slot in the activity range when the request names one', async () => {
+			const asBefore = await filtersOf({ ...request, activityLevel: { start: 10, end: 50 } });
+			const slotless = await filtersOf({
+				...request,
+				includeSlotless: true,
+				activityLevel: { start: 10, end: 50 }
+			});
+
+			expect(slotScope(slotless.conditions)).toEqual([
+				expect.stringContaining('AND "slot"."overall" BETWEEN :slotActivityStart AND :slotActivityEnd)')
+			]);
+			expect(slotless.conditions).toEqual(asBefore.conditions);
+			expect(slotless.parameters).toEqual(asBefore.parameters);
+		});
+	});
+
 	describe('the report queries', () => {
 		it.each([
 			['weekly', (s: TimeLogService, r: IGetTimeLogReportInput) => s.getWeeklyReport(r)],
@@ -120,6 +177,28 @@ describe('TimeLogService — the time-slot scope of a query', () => {
 			]);
 			expect(parameters).toEqual(expect.objectContaining({ slotActivityStart: 60, slotActivityEnd: 300 }));
 			expect(conditions).not.toContain('"timeSlots"."overall" BETWEEN :start AND :end');
+		});
+
+		it.each([
+			['weekly', (s: TimeLogService, r: IGetTimeLogReportInput) => s.getWeeklyReport(r)],
+			['daily', (s: TimeLogService, r: IGetTimeLogReportInput) => s.getDailyReport(r)],
+			['daily chart', (s: TimeLogService, r: IGetTimeLogReportInput) => s.getDailyReportCharts(r)],
+			['owed amount', (s: TimeLogService, r: IGetTimeLogReportInput) => s.getOwedAmountReport(r)],
+			['owed amount chart', (s: TimeLogService, r: IGetTimeLogReportInput) => s.getOwedAmountReportCharts(r)],
+			['time limit', (s: TimeLogService, r: IGetTimeLogReportInput) => s.getTimeLimit(r as any)]
+		])('%s: keeps requiring a slot when the request carries includeSlotless', async (_name, run) => {
+			await run(service, request);
+			const asBefore = executedFilters(builder);
+
+			builder = new RecordingQueryBuilder('time_log');
+			await run(service, { ...request, includeSlotless: true });
+			const withFlag = executedFilters(builder);
+
+			expect(slotScope(withFlag.conditions)).toEqual([
+				'EXISTS (SELECT 1 FROM time_slot_time_logs slotLog INNER JOIN time_slot slot ON "slot"."id" = "slotLog"."timeSlotId" WHERE "slotLog"."timeLogId" = "time_log"."id" AND "slot"."deletedAt" IS NULL AND "slot"."tenantId" = :slotTenantId AND "slot"."organizationId" = :slotOrganizationId)'
+			]);
+			expect(withFlag.conditions).toEqual(asBefore.conditions);
+			expect(withFlag.parameters).toEqual(asBefore.parameters);
 		});
 
 		it('a query that does join the slots keeps its conditions on that join', async () => {

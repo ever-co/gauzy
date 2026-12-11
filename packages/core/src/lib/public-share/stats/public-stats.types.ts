@@ -18,6 +18,10 @@ export interface PublicStats {
 	projects: number;
 	/** Time-tracker screenshots. */
 	screenshots: number;
+	/** Activity records: the rows of app and URL use the time tracker reported (`activity`). */
+	activities: number;
+	/** Time slots: the windows of tracked time the time tracker reported (`time_slot`). */
+	timeSlots: number;
 	/** Tracked time: the sum of every time slot's duration, in whole hours, rounded down. */
 	hoursTracked: number;
 	/** When these figures were computed (ISO 8601). */

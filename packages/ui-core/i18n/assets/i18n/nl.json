@@ -1382,6 +1382,45 @@
 				"PRINTED_ON": "Afgedrukt op {{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "Details projectbudget",
+				"VIEW": "Details bekijken",
+				"PREVIOUS_PROJECT": "Vorig project",
+				"NEXT_PROJECT": "Volgend project",
+				"NO_BUDGET": "Geen budget ingesteld",
+				"BUDGET_HOURS": "Urenbudget",
+				"BUDGET_COST": "Kostenbudget",
+				"TIME_LOGGED": "{{ duration }} geregistreerd",
+				"OVER_BUDGET": "Budget overschreden",
+				"OVER_BUDGET_NOTE": "{{ over }} boven het budget ({{ percent }}% van het budget)",
+				"USED": "Budget gebruikt",
+				"MEMBERS": "Leden",
+				"BY_MEMBER": "Per lid",
+				"COST_NOTE": "Tegen het tarief dat bij elke registratie is opgeslagen (het factuurtarief van het lid voor een registratie zonder opgeslagen tarief); is dat tarief niet ingesteld, het standaardtarief van de organisatie",
+				"COSTS_UNAVAILABLE": "Kosten worden niet getoond: het factuurtarief van ten minste één lid kon niet worden gelezen. De uitsplitsing toont in plaats daarvan de tijd.",
+				"LISTED_LESS_THAN_SPENT": "De hier vermelde registraties komen uit op {{ listed }}, minder dan de {{ spent }} die het budgetrapport als besteed telt.",
+				"COST": "Kosten",
+				"BY_WEEK": "Per week",
+				"BY_MONTH": "Per maand",
+				"NO_TIME": "Geen tijd geregistreerd op dit project in deze periode.",
+				"OPEN_PROJECT": "Project openen"
+			},
+			"FILTERS": {
+				"SEARCH": "Projecten zoeken",
+				"BUDGET_TYPE": "Budgettype",
+				"ALL_TYPES": "Alle budgettypen",
+				"ANY_USAGE": "Elk budgetgebruik",
+				"NEAR_LIMIT": "{{ percent }}–100% gebruikt",
+				"UNDER_LIMIT": "Minder dan {{ percent }}% gebruikt",
+				"MEMBER": "Lid",
+				"ALL_MEMBERS": "Alle leden",
+				"CLEAR": "Filters wissen",
+				"NO_MATCH": "Geen projecten komen overeen met deze filters.",
+				"MEMBERS_LOADING": "De leden worden geladen…",
+				"MEMBERS_FAILED": "De leden konden niet worden geladen."
+			}
+		},
 		"TIME_ACTIVITY": {
 			"DETAILS": {
 				"TITLE": "Details van tijd en activiteit"
@@ -5425,7 +5464,12 @@
 			"REC": "Schermafbeeldingen en schermopnames",
 			"TRADUORA": "Vertaalbeheer voor teams",
 			"DEMAND": "Handel en on-demand marktplaatsen",
-			"TECH": "Engineers en beheerde agents te huur"
+			"TECH": "Engineers en beheerde agents te huur",
+			"ONE": "Het open platform onder de Ever-apps",
+			"NOW": "De open markt voor tijd",
+			"OPS": "Controlecentrum voor AI-agents en teams",
+			"PAY": "Betalingen die per seconde stromen",
+			"FIRE": "Lokale AI, afgestemd op uw machine"
 		},
 		"PLACEMENT_TITLE": "App-starter",
 		"PLACEMENT_DESCRIPTION": "Waar de snelkoppeling naar de andere Ever-apps staat. Geldt alleen voor deze browser.",
@@ -7072,7 +7116,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Browser-extensie",
 			"TEAMS": "Teams",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (oude versie)",
 			"EMBED": "Ingesloten timer"
 		},
 		"LAST_WORKED": "Laatst gewerkt:",

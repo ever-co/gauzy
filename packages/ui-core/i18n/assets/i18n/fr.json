@@ -1383,6 +1383,45 @@
 				"PRINTED_ON": "Imprimé le {{ date }}"
 			}
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "Détails du budget du projet",
+				"VIEW": "Voir les détails",
+				"PREVIOUS_PROJECT": "Projet précédent",
+				"NEXT_PROJECT": "Projet suivant",
+				"NO_BUDGET": "Aucun budget défini",
+				"BUDGET_HOURS": "Budget en heures",
+				"BUDGET_COST": "Budget en coût",
+				"TIME_LOGGED": "{{ duration }} enregistrées",
+				"OVER_BUDGET": "Budget dépassé",
+				"OVER_BUDGET_NOTE": "Au-dessus du budget de {{ over }} ({{ percent }} % du budget)",
+				"USED": "Budget utilisé",
+				"MEMBERS": "Membres",
+				"BY_MEMBER": "Par membre",
+				"COST_NOTE": "Au taux enregistré sur chaque entrée (le taux de facturation du membre pour une entrée qui n'en enregistre pas) ; si ce taux n'est pas défini, au taux par défaut de l'organisation",
+				"COSTS_UNAVAILABLE": "Les coûts ne sont pas affichés : le taux de facturation d'au moins un membre n'a pas pu être lu. La répartition indique le temps à la place.",
+				"LISTED_LESS_THAN_SPENT": "Les entrées listées ici totalisent {{ listed }}, soit moins que les {{ spent }} que le rapport de budget compte comme dépensés.",
+				"COST": "Coût",
+				"BY_WEEK": "Par semaine",
+				"BY_MONTH": "Par mois",
+				"NO_TIME": "Aucun temps enregistré sur ce projet pour cette période.",
+				"OPEN_PROJECT": "Ouvrir le projet"
+			},
+			"FILTERS": {
+				"SEARCH": "Rechercher des projets",
+				"BUDGET_TYPE": "Type de budget",
+				"ALL_TYPES": "Tous les types de budget",
+				"ANY_USAGE": "Toute utilisation du budget",
+				"NEAR_LIMIT": "{{ percent }}–100 % utilisé",
+				"UNDER_LIMIT": "Moins de {{ percent }} % utilisé",
+				"MEMBER": "Membre",
+				"ALL_MEMBERS": "Tous les membres",
+				"CLEAR": "Effacer les filtres",
+				"NO_MATCH": "Aucun projet ne correspond à ces filtres.",
+				"MEMBERS_LOADING": "Chargement des membres…",
+				"MEMBERS_FAILED": "Les membres n'ont pas pu être chargés."
+			}
+		},
 		"TIME_ACTIVITY": {
 			"DETAILS": {
 				"TITLE": "Détails du temps et de l'activité"
@@ -5426,7 +5465,12 @@
 			"REC": "Capture et enregistrement d'écran",
 			"TRADUORA": "Gestion des traductions pour les équipes",
 			"DEMAND": "Commerce et marketplaces à la demande",
-			"TECH": "Ingénieurs et agents opérés à engager"
+			"TECH": "Ingénieurs et agents opérés à engager",
+			"ONE": "La plateforme ouverte sous les apps Ever",
+			"NOW": "Le marché ouvert du temps",
+			"OPS": "Le centre de contrôle des agents IA et des équipes",
+			"PAY": "Des paiements qui s’écoulent à la seconde",
+			"FIRE": "L’IA locale, réglée pour votre machine"
 		},
 		"PLACEMENT_TITLE": "Lanceur d'applications",
 		"PLACEMENT_DESCRIPTION": "L'emplacement du raccourci vers les autres applications Ever. S'applique à ce navigateur uniquement.",
@@ -7070,7 +7114,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Extension de navigateur",
 			"TEAMS": "Équipes",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (ancienne version)",
 			"EMBED": "Minuteur intégré"
 		},
 		"LAST_WORKED": "Dernière fois travaillé :",

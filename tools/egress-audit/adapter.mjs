@@ -11,9 +11,9 @@
 // - loaded_off: the Super Admin (the instance operator) switches the statistics off in Settings.
 // - every_trigger: every trigger of every call this release makes, against the mock platform
 //   (connect, link, entitlement refresh, a consent and the operator's accept, the statistics link,
-//   Sign in with Ever ID's sign-in client, the answer to a person's deletion request, switching off,
-//   unlink, disconnect); the call log must be exactly the generated rows. Rows 19 and 22 need an
-//   Ever ID sign-in the mock platform cannot serve yet (see triggerAll).
+//   Sign in with Ever ID's sign-in client, an Ever ID linked in Settings and a sign-in with it at the
+//   mock platform's Ever ID issuer, the answer to a person's deletion request, switching off, unlink,
+//   disconnect); the call log must be exactly the generated rows.
 // - connect_off_sign_in_on: the connection off and the Ever ID sign-in plugin on with an issuer on
 //   an Ever host: the plugin must not use it (no lookup, no request, no redirect to it).
 // - entitlement_ladder: entitlement documents dated so the stored one is in grace, then paused, one
@@ -109,15 +109,119 @@ const SIGN_IN_ON = {
 };
 
 /**
- * every_trigger: the Ever ID sign-in addresses the connection sends when it asks Ever Platform for
- * this installation's sign-in client (row 14). Ever Platform takes only exact https addresses on one
- * origin, and the audit's API answers on http://api:3000, so the callback is set the way an operator
- * behind a proxy sets it (`ZITADEL_CALLBACK_URL`). It is only data in the request: nothing looks it
- * up, and the Ever ID sign-in plugin stays off (`ZITADEL_ENABLED` unset).
+ * every_trigger: Sign in with Ever ID on the connected installation.
+ *
+ * - `ZITADEL_CALLBACK_URL`: the Ever ID sign-in addresses the connection sends when it asks Ever
+ *   Platform for this installation's sign-in client (row 14). Ever Platform takes only exact https
+ *   addresses on one origin, and the audit's API answers on http://api:3000, so the callback is set
+ *   the way an operator behind a proxy sets it. Nothing looks that name up: the driver, as the
+ *   browser, opens the callback on the API's own address (see `throughApi`).
+ * - `ZITADEL_ENABLED`: the Ever ID sign-in plugin is loaded. It has no issuer or client of its own
+ *   (no `ZITADEL_ISSUERS`, `ZITADEL_CLIENT_ID` or `ZITADEL_CLIENT_SECRET`), so it uses the ones the
+ *   connection hands it once the sign-in client of row 14 is ready: the mock platform's Ever ID
+ *   issuer, `https://<subnet>.252:8443/idp`, and the client `inst-<installation>`.
+ * - `NODE_EXTRA_CA_CERTS`: that issuer is served over https under the mock platform's TEST CA, which
+ *   the harness puts beside the TEST root file. Only the API trusts it (and the driver, in its image);
+ *   the CA signs for local and private addresses only.
  */
 const EVER_ID_CLIENT = {
-	ZITADEL_CALLBACK_URL: 'https://gauzy.example.com/api/auth/zitadel/callback'
+	ZITADEL_CALLBACK_URL: 'https://gauzy.example.com/api/auth/zitadel/callback',
+	ZITADEL_ENABLED: 'true',
+	NODE_EXTRA_CA_CERTS: '/ever-audit/mock-platform-ca.pem'
 };
+
+/** The Ever ID sign-in plugin's transaction cookie (state, nonce and PKCE verifier, from the start to the callback). */
+export const EVER_ID_TRANSACTION_COOKIE = 'ever_zitadel_txn';
+
+/**
+ * The address the driver opens for a redirect: the product's own callback, named on the public
+ * address of `ZITADEL_CALLBACK_URL`, on the API's address (same path and query); any other address
+ * as it is.
+ */
+export function throughApi(url, apiBaseUrl, publicOrigin = new URL(EVER_ID_CLIENT.ZITADEL_CALLBACK_URL).origin) {
+	const target = new URL(url);
+	if (target.origin !== publicOrigin) return target.href;
+	return new URL(`${target.pathname}${target.search}`, new URL(apiBaseUrl).origin).href;
+}
+
+/**
+ * A browser's cookie jar for the API after a response: the `name=value` of each `Set-Cookie`, a
+ * cookie cleared (an empty value, `Max-Age=0` or an `Expires` in the past) removed. Answers a new jar.
+ */
+export function carryCookies(jar, setCookies, now = Date.now()) {
+	const next = new Map(jar);
+	for (const header of setCookies ?? []) {
+		const [pair, ...attributes] = String(header).split(';');
+		const at = pair.indexOf('=');
+		if (at <= 0) continue;
+		const name = pair.slice(0, at).trim();
+		const value = pair.slice(at + 1).trim();
+		const attribute = (wanted) => {
+			const found = attributes.map((a) => a.trim()).find((a) => a.toLowerCase().startsWith(`${wanted}=`));
+			return found === undefined ? undefined : found.slice(wanted.length + 1).trim();
+		};
+		const maxAge = attribute('max-age');
+		const expires = attribute('expires');
+		const cleared =
+			!value ||
+			(maxAge !== undefined && Number(maxAge) <= 0) ||
+			(maxAge === undefined && expires !== undefined && Date.parse(expires) <= now);
+		if (cleared) next.delete(name);
+		else next.set(name, value);
+	}
+	return next;
+}
+
+/** The `Cookie` header of a jar (none when it is empty). */
+export const cookieHeader = (jar) => [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+
+/**
+ * A query parameter of a web app address, which routes in its fragment
+ * (`http://webapp:4200/#/pages/settings/connected-identities?linked=…`): `null` when absent.
+ */
+export function fragmentParam(location, name) {
+	const hash = new URL(location).hash;
+	const at = hash.indexOf('?');
+	return at < 0 ? null : new URLSearchParams(hash.slice(at + 1)).get(name);
+}
+
+/** Whether a redirect leads to a page of the web app (a route in the fragment), where a browser flow ends. */
+export const isWebAppRoute = (location) => new URL(location).hash.startsWith('#/');
+
+/**
+ * Follows a browser's redirects from `url` (each request with `redirect: 'manual'`) until one leads
+ * to a page of the web app, and answers that address. The API's cookies are carried from one
+ * request to the next, as a browser does, and sent to the API only; the issuer is opened at its own
+ * address and the product's callback on the API's (`throughApi`).
+ */
+export async function browse(ctx, url, maxHops = 6) {
+	const api = new URL(ctx.baseUrl).origin;
+	let jar = new Map();
+	let next = url;
+	const hops = [];
+	for (let hop = 0; hop < maxHops; hop++) {
+		const target = new URL(throughApi(next, ctx.baseUrl));
+		const toApi = target.origin === api;
+		const response = await ctx.fetch(target.href, {
+			redirect: 'manual',
+			headers: toApi && jar.size ? { cookie: cookieHeader(jar) } : {}
+		});
+		if (toApi) jar = carryCookies(jar, response.headers.getSetCookie?.() ?? []);
+		// The path only: the queries carry the flow's state and codes.
+		hops.push(`${target.origin}${target.pathname} ${response.status}`);
+		const location = response.headers.get('location');
+		if (response.status < 300 || response.status >= 400 || !location) {
+			throw new Error(`the browser flow stopped without a redirect: ${hops.join(' -> ')}`);
+		}
+		const resolved = new URL(location, target).href;
+		if (isWebAppRoute(resolved)) {
+			ctx.log(`adapter: browser flow: ${hops.join(' -> ')} -> the web app's ${routeOf(resolved)}`);
+			return resolved;
+		}
+		next = resolved;
+	}
+	throw new Error(`the browser flow did not reach the web app in ${maxHops} redirects: ${hops.join(' -> ')}`);
+}
 
 /** entitlement_ladder: the operator connects with the mock's code and the statistics stay off. */
 const LADDER = {
@@ -463,11 +567,73 @@ export default {
 			120
 		);
 
-		// Rows 19 and 22 are not triggered here: both need a person who signed in with Ever ID through
-		// this installation's sign-in client (a link reported, an identity resolved at sign-in), and
-		// the mock platform serves no Ever ID issuer to sign in at (no discovery, authorization, token or
-		// key endpoints, and its issuer's name does not resolve on the sealed network). Until it does,
-		// this run reports both as required but never called (see README.md, "Modes").
+		// Rows 19 and 22 follow a sign-in with Ever ID through this installation's own sign-in client
+		// (row 14). The Ever ID sign-in plugin takes that client and its issuer from the connection once
+		// the client is ready: the mock platform's issuer (https on its address, under its TEST CA),
+		// where the mock's configured person consents at once. The driver plays the browser.
+		const { ever_id: everId } = await mock(session, 'state');
+		if (!everId?.issuer)
+			throw new Error(
+				'the mock platform serves no Ever ID issuer (@ever-co/connect-tools 1.0.0-rc.9 or later does)'
+			);
+		await until(
+			"Sign in with Ever ID on, with the mock platform's issuer",
+			async () => {
+				const config = await api(session, 'GET', '/api/auth/zitadel/config');
+				return config.status === 200 && config.body?.enabled && config.body.issuer === everId.issuer
+					? config.body
+					: { error: `${config.status} ${JSON.stringify(config.body)}` };
+			},
+			60
+		);
+
+		// Row 19: the operator links their Ever ID in Settings (Connected identities): the API hands out a
+		// one-time start address; the browser opens it, signs in again at the issuer (a fresh login) and
+		// comes back through the callback to the confirmation, which the operator confirms. The connection
+		// reports the link (the tenant is linked to an Ever organization above).
+		const linkStart = expect(
+			'Ever ID link started',
+			await api(session, 'POST', '/api/auth/zitadel/link', {}),
+			[200]
+		);
+		if (typeof linkStart?.url !== 'string')
+			throw new Error(`the Ever ID link answered no start address: ${JSON.stringify(linkStart)}`);
+		const linkLanding = await browse(session, linkStart.url);
+		const linkKey = fragmentParam(linkLanding, 'linked');
+		if (!linkKey)
+			throw new Error(
+				`the Ever ID link landed on ${routeOf(linkLanding)} (error: ${fragmentParam(linkLanding, 'error')})`
+			);
+		expect(
+			'Ever ID link preview',
+			await api(session, 'POST', '/api/auth/zitadel/link/preview', { key: linkKey }),
+			[200]
+		);
+		expect(
+			'Ever ID link confirmed',
+			await api(session, 'POST', '/api/auth/zitadel/link/confirm', { key: linkKey, rows: [] }),
+			[200]
+		);
+		await until(
+			'the person link reported (row 19)',
+			async () => (await recordedRows(session)).includes(19) || null,
+			120
+		);
+
+		// Row 22: the person signs in with that Ever ID (signed out, from the sign-in page). The ID token
+		// carries none of the platform's claims, so the sign-in asks Ever Platform about the identity, then
+		// leads to the linked account's workspaces (a one-time hand-off key, not redeemed here).
+		const signInLanding = await browse(session, `${session.baseUrl}/api/auth/zitadel`);
+		if (routeOf(signInLanding) !== '#/auth/ever-id' || !fragmentParam(signInLanding, 'handoff')) {
+			const error = fragmentParam(signInLanding, 'error');
+			throw new Error(`the Ever ID sign-in landed on ${routeOf(signInLanding)} (error: ${error})`);
+		}
+		ctx.log("adapter: signed in with Ever ID: the linked account's workspaces");
+		await until(
+			'the identity resolved at sign-in (row 22)',
+			async () => (await recordedRows(session)).includes(22) || null,
+			60
+		);
 
 		// Row 10: switched off here, Ever Platform told.
 		expect(
