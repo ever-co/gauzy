@@ -91,8 +91,8 @@ function surfaces(answer: unknown) {
 
 	return {
 		service,
-		controller: new SubscriptionController(service as never),
-		resolver: new SubscriptionResolver(service as never, {} as never, {} as never)
+		controller: new SubscriptionController(service as never, {} as never),
+		resolver: new SubscriptionResolver(service as never, {} as never, {} as never, {} as never)
 	};
 }
 
@@ -148,8 +148,8 @@ describe('upcomingSubscriptionBilling and GET /subscriptions/:id/upcoming-billin
 	it('let a refusal through on both surfaces rather than answering it as no billing', async () => {
 		const refusal = new Error('The subscription was not found.');
 		const service = { previewNextBilling: jest.fn().mockRejectedValue(refusal) };
-		const controller = new SubscriptionController(service as never);
-		const resolver = new SubscriptionResolver(service as never, {} as never, {} as never);
+		const controller = new SubscriptionController(service as never, {} as never);
+		const resolver = new SubscriptionResolver(service as never, {} as never, {} as never, {} as never);
 
 		await expect(controller.upcomingBilling(SUBSCRIPTION)).rejects.toBe(refusal);
 		await expect(resolver.upcomingSubscriptionBilling(SUBSCRIPTION)).rejects.toBe(refusal);
