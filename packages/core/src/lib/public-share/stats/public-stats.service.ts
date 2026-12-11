@@ -111,7 +111,8 @@ export class PublicStatsService {
 	 * @returns The counts.
 	 */
 	async getPublicStats(): Promise<PublicStats> {
-		// A request carrying a user narrows the tenant-aware counts to its tenant: such figures are that
+		// A request carrying a user narrows the tenant-aware counts to its tenant (the services read the
+		// tenant from the request themselves; nothing is passed to them here): such figures are that
 		// caller's own and are never cached, so they are never shared with anyone else.
 		if (this.ttlMs <= 0 || RequestContext.currentUser()) {
 			return this.computePublicStats();

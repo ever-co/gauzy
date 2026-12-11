@@ -250,7 +250,13 @@ describe('PublicStatsService.getPublicStats', () => {
 			await expect(service.getPublicStats()).resolves.toEqual(expected);
 		});
 
-		it('narrows them to the caller for a signed-in caller, and never shares those figures', async () => {
+		/**
+		 * The services narrow their own counts to the tenant of a signed-in caller (`TenantAwareCrudService`
+		 * reads it from the request), so nothing is passed to them for it. What the route owes such a caller
+		 * is what is checked here: its figures are counted for it alone, never stored, and never answered to
+		 * anyone else.
+		 */
+		it('counts afresh for a signed-in caller, and never shares those figures', async () => {
 			const { service, counts } = build();
 			const caller = jest
 				.spyOn(RequestContext, 'currentUser')
@@ -263,6 +269,12 @@ describe('PublicStatsService.getPublicStats', () => {
 			caller.mockReturnValue(null);
 			const shared = await service.getPublicStats();
 			expect([shared.organizations, shared.tasks]).toEqual([9, 60]);
+			// Counted again for the next caller, not answered from the signed-in caller's figures
+			for (const count of [counts.organizations, counts.tasks, counts.timeLogs, counts.timesheets]) {
+				expect(count).toHaveBeenCalledTimes(2);
+				expect(count).toHaveBeenNthCalledWith(1);
+				expect(count).toHaveBeenNthCalledWith(2);
+			}
 		});
 	});
 
@@ -327,7 +339,8 @@ describe('PublicStatsService.getPublicStats', () => {
 			await expect(service.getPublicStats()).resolves.toEqual(expected);
 		});
 
-		it('narrows both to the caller for a signed-in caller, and never shares those figures', async () => {
+		// The narrowing itself is the services' own (see the note on the same case above)
+		it('counts both afresh for a signed-in caller, and never shares those figures', async () => {
 			const { service, counts } = build();
 			const caller = jest
 				.spyOn(RequestContext, 'currentUser')
