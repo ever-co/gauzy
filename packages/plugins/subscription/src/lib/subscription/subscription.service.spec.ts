@@ -205,6 +205,7 @@ import {
 import { ApiErrorCode, ApiException, IVersionExpectation, RequestContext } from '@gauzy/core';
 import {
 	SubscriptionBillingPeriod,
+	SubscriptionBillingRunDecision,
 	SubscriptionBillingStatus,
 	SubscriptionStatus
 } from '../subscription.types';
@@ -8507,5 +8508,380 @@ describe('SubscriptionService — the ids a subscription names (subscription.ref
 			paymentAccountHolderId: 'payment_account_holder',
 			paymentMethodTokenId: 'payment_method_token'
 		});
+	});
+});
+
+describe('SubscriptionService — what a billing run does with one subscription, read without writing', () => {
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	const MAY = new Date('2026-05-01T00:00:00.000Z');
+	const APRIL_NEXT_YEAR = new Date('2027-04-01T00:00:00.000Z');
+
+	/** Everything a run's preview could have written, so "it wrote nothing" is a comparison rather than a hope. */
+	const everythingWritten = (fixture: ReturnType<typeof subscriptionFixture>) =>
+		JSON.stringify({
+			tables: fixture.tables,
+			events: fixture.events,
+			orderCalls: fixture.orderCalls,
+			adjustments: fixture.adjustments,
+			commits: fixture.commits,
+			keys: [...fixture.idempotencyService.records.entries()]
+		});
+
+	const explain = async (fixture: ReturnType<typeof subscriptionFixture>, asOf: Date, id: string = SUBSCRIPTION) =>
+		fixture.service.explainCycleAt(await fixture.service.findOneScoped(id), asOf);
+
+	it('bills a due cycle for what the cycle then bills, and writes nothing', async () => {
+		const fixture = subscriptionFixture();
+		const before = everythingWritten(fixture);
+
+		const line = await explain(fixture, APRIL);
+
+		expect(line).toEqual({
+			subscriptionId: SUBSCRIPTION,
+			customerId: CUSTOMER,
+			decision: SubscriptionBillingRunDecision.BILL,
+			planId: PLAN,
+			amount: '120.000000',
+			currency: 'USD',
+			periodStart: APRIL,
+			periodEnd: monthAfter(APRIL),
+			billingDate: APRIL
+		});
+		expect(everythingWritten(fixture)).toBe(before);
+
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL });
+
+		expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.PAID, amount: line.amount });
+	});
+
+	it('bills the scheduled plan when the change scheduled for the period is settled first', async () => {
+		const fixture = subscriptionFixture({
+			plans: [
+				planRow(PLAN),
+				planRow(BETTER_PLAN, { discountPercentage: '0.1', billingPeriod: SubscriptionBillingPeriod.YEARLY })
+			],
+			prices: { [VARIANT]: '120.00', [BETTER_VARIANT]: '300.00' }
+		});
+
+		await fixture.service.changePlan(SUBSCRIPTION, { planId: BETTER_PLAN, quantity: '2', effective: 'NEXT_PERIOD' });
+		const before = everythingWritten(fixture);
+
+		const line = await explain(fixture, APRIL);
+
+		expect(line).toMatchObject({
+			decision: SubscriptionBillingRunDecision.BILL,
+			planId: BETTER_PLAN,
+			planChange: { planId: BETTER_PLAN, applies: true },
+			amount: '540.000000',
+			periodStart: APRIL,
+			periodEnd: APRIL_NEXT_YEAR
+		});
+		expect(everythingWritten(fixture)).toBe(before);
+		// Previewing it did not settle it: the change is still scheduled, on the plan the subscription is leaving.
+		expect(fixture.subscription(SUBSCRIPTION)).toMatchObject({ planId: PLAN });
+
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL });
+
+		expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.PAID, amount: line.amount });
+		expect(fixture.subscription(SUBSCRIPTION)?.planId).toBe(BETTER_PLAN);
+	});
+
+	it('bills the plan the subscription is on, naming the refusal, when the scheduled plan was deactivated', async () => {
+		const fixture = subscriptionFixture({ prices: { [VARIANT]: '120.00', [BETTER_VARIANT]: '300.00' } });
+
+		await fixture.service.changePlan(SUBSCRIPTION, { planId: BETTER_PLAN, effective: 'NEXT_PERIOD' });
+		Object.assign(fixture.tables.subscription_plan.find((row) => row.id === BETTER_PLAN) as Row, { isActive: false });
+
+		const line = await explain(fixture, APRIL);
+
+		expect(line).toMatchObject({
+			decision: SubscriptionBillingRunDecision.BILL,
+			planId: PLAN,
+			amount: '120.000000',
+			planChange: { planId: BETTER_PLAN, applies: false, refusal: expect.stringMatching(/SUBSCRIPTION_PLAN_INACTIVE/) }
+		});
+	});
+
+	it('holds a subscription whose calendar waits on an open invoice, which the due scan reports as held', async () => {
+		const fixture = subscriptionFixture({ orders: { paid: false } });
+
+		await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL });
+
+		const later = monthAfter(APRIL);
+
+		expect(await explain(fixture, later)).toMatchObject({
+			decision: SubscriptionBillingRunDecision.HOLD,
+			reason: 'SUBSCRIPTION_INVOICE_OPEN',
+			periodStart: APRIL
+		});
+
+		const { due, held } = await fixture.service.findDueForRun(later);
+
+		expect(due).toEqual([]);
+		expect(held.map((subscription) => subscription.id)).toEqual([SUBSCRIPTION]);
+		// The pass's own scan is unchanged: it leaves the subscription out.
+		expect(await fixture.service.findDue(later)).toEqual([]);
+	});
+
+	it('checks each row the pass reads once, and keeps no more held subscriptions than a run reports', async () => {
+		const ids = ['subscription-a', 'subscription-b', 'subscription-c'];
+		const fixture = subscriptionFixture({
+			orders: { paid: false },
+			subscriptions: ids.map((id) => subscriptionRow(id)),
+			items: ids.map((id, index) => itemRow(`item-${index}`, { subscriptionId: id }))
+		});
+
+		for (const id of ids) {
+			await fixture.service.billCycle(id, { asOf: APRIL });
+		}
+
+		const read = fixture.service.heldByOpenInvoice.bind(fixture.service);
+		let checks = 0;
+
+		jest.spyOn(fixture.service, 'heldByOpenInvoice').mockImplementation(async (subscriptions) => {
+			const held = await read(subscriptions);
+			const has = held.has.bind(held);
+
+			held.has = (id: string) => {
+				checks++;
+
+				return has(id);
+			};
+
+			return held;
+		});
+
+		const later = monthAfter(APRIL);
+
+		// The pass reports no held subscription, so it keeps none: each row it reads is checked once, as it always was.
+		expect(await fixture.service.findDue(later)).toEqual([]);
+		expect(checks).toBe(ids.length);
+
+		const { due, held } = await fixture.service.findDueForRun(later, 1);
+
+		expect(due).toEqual([]);
+		expect(held.map((subscription) => subscription.id)).toEqual(['subscription-a']);
+	});
+
+	it('holds a paused subscription until its pause ends, then resumes and bills it; an indefinite pause is skipped', async () => {
+		const fixture = subscriptionFixture({
+			subscriptions: [
+				subscriptionRow(SUBSCRIPTION, { status: SubscriptionStatus.PAUSED, pausedUntil: MAY }),
+				subscriptionRow('paused-for-good', { status: SubscriptionStatus.PAUSED })
+			],
+			items: [itemRow('item-1'), itemRow('item-2', { subscriptionId: 'paused-for-good' })]
+		});
+		const before = everythingWritten(fixture);
+
+		expect(await explain(fixture, MID_MARCH)).toMatchObject({
+			decision: SubscriptionBillingRunDecision.HOLD,
+			reason: 'SUBSCRIPTION_PAUSED',
+			billingDate: MAY
+		});
+		expect(await explain(fixture, MAY)).toMatchObject({
+			decision: SubscriptionBillingRunDecision.BILL,
+			resumes: true,
+			amount: '120.000000',
+			periodStart: MAY,
+			periodEnd: monthAfter(MAY)
+		});
+		expect(await explain(fixture, MAY, 'paused-for-good')).toMatchObject({
+			decision: SubscriptionBillingRunDecision.SKIP,
+			reason: 'SUBSCRIPTION_PAUSED'
+		});
+		expect(everythingWritten(fixture)).toBe(before);
+		expect(fixture.subscription(SUBSCRIPTION)?.status).toBe(SubscriptionStatus.PAUSED);
+
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: MAY });
+
+		expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.PAID, amount: '120.000000' });
+		expect(new Date(outcome.periodStart as Date)).toEqual(MAY);
+	});
+
+	it('resumes a subscription whose pause ran out, and neither previews nor bills a period that starts after the run’s instant', async () => {
+		const periodEnd = new Date('2026-04-10T00:00:00.000Z');
+		const fixture = subscriptionFixture({
+			subscriptions: [
+				subscriptionRow(SUBSCRIPTION, {
+					status: SubscriptionStatus.PAUSED,
+					pausedUntil: APRIL,
+					currentPeriodStart: new Date('2026-03-10T00:00:00.000Z'),
+					currentPeriodEnd: periodEnd,
+					nextBillingAt: periodEnd
+				})
+			]
+		});
+
+		expect(await explain(fixture, APRIL)).toMatchObject({
+			decision: SubscriptionBillingRunDecision.SKIP,
+			reason: 'SUBSCRIPTION_NOT_DUE',
+			resumes: true,
+			periodStart: periodEnd,
+			billingDate: periodEnd
+		});
+
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL, dueOnly: true });
+
+		expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.PENDING, replayed: false, periodStart: periodEnd });
+		expect(outcome.billingId).toBeUndefined();
+		expect(fixture.orderCalls).toEqual([]);
+		expect(fixture.subscription(SUBSCRIPTION)).toMatchObject({ status: SubscriptionStatus.ACTIVE });
+	});
+
+	it.each([
+		['cancelled', { status: SubscriptionStatus.CANCELED }, SubscriptionBillingRunDecision.SKIP, 'SUBSCRIPTION_ENDED'],
+		['expired', { status: SubscriptionStatus.EXPIRED }, SubscriptionBillingRunDecision.SKIP, 'SUBSCRIPTION_ENDED'],
+		[
+			'cancelled at the end of a period that has ended',
+			{ metadata: { cancelAtPeriodEnd: true } },
+			SubscriptionBillingRunDecision.CANCEL,
+			'SUBSCRIPTION_CANCELED_AT_PERIOD_END'
+		],
+		[
+			'at its plan’s cycle ceiling',
+			{ billingCycleCount: 3, planMaxBillingCycles: 3 },
+			SubscriptionBillingRunDecision.EXPIRE,
+			'MAX_BILLING_CYCLES_REACHED'
+		]
+	])('reads a subscription %s as the cycle acts on it', async (_case, overrides, decision, reason) => {
+		const { planMaxBillingCycles, ...row } = overrides as Row;
+		const fixture = subscriptionFixture({
+			plans: [planRow(PLAN, { maxBillingCycles: planMaxBillingCycles ?? null }), planRow(BETTER_PLAN)],
+			subscriptions: [subscriptionRow(SUBSCRIPTION, row)]
+		});
+
+		expect(await explain(fixture, APRIL)).toMatchObject({ decision, reason });
+		expect(fixture.orderCalls).toEqual([]);
+	});
+
+	it('skips a settled period and fails a subscription without recurring lines', async () => {
+		const settled = subscriptionFixture({
+			billings: [
+				{
+					id: 'cycle-settled',
+					tenantId: TENANT,
+					organizationId: ORG,
+					subscriptionId: SUBSCRIPTION,
+					periodStart: new Date(APRIL),
+					periodEnd: monthAfter(APRIL),
+					amount: '120.000000',
+					currency: 'USD',
+					status: SubscriptionBillingStatus.PAID,
+					orderId: 'order-earlier',
+					paidAt: new Date(APRIL),
+					attemptCount: 1
+				}
+			]
+		});
+
+		expect(await explain(settled, APRIL)).toMatchObject({
+			decision: SubscriptionBillingRunDecision.SKIP,
+			reason: 'SUBSCRIPTION_PERIOD_SETTLED'
+		});
+
+		const bare = subscriptionFixture({ items: [] });
+
+		expect(await explain(bare, APRIL)).toMatchObject({
+			decision: SubscriptionBillingRunDecision.FAIL,
+			reason: 'SUBSCRIPTION_ITEMS_REQUIRED'
+		});
+	});
+
+	it('holds a failed charge until the dunning schedule’s next attempt', async () => {
+		const fixture = subscriptionFixture({
+			orders: () => {
+				throw new Error('SUBSCRIPTION_CHARGE_DECLINED: the card was declined');
+			}
+		});
+
+		await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL });
+
+		const retryAt = new Date(fixture.cycle(APRIL)?.nextRetryAt as Date);
+
+		expect(await explain(fixture, APRIL)).toMatchObject({
+			decision: SubscriptionBillingRunDecision.HOLD,
+			reason: 'SUBSCRIPTION_RETRY_PENDING',
+			billingDate: retryAt
+		});
+		expect(await explain(fixture, retryAt)).toMatchObject({ decision: SubscriptionBillingRunDecision.BILL });
+	});
+
+	it('bills what an attempt whose outcome was never recorded froze, which the pass that takes it over resends', async () => {
+		const fixture = subscriptionFixture();
+
+		// The order is raised, and the write recording its payment fails before it lands.
+		jest.spyOn(fixture.billingService, 'markPaid').mockRejectedValueOnce(new Error('the database went away'));
+		await expect(fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL })).rejects.toThrow('the database went away');
+
+		// The line's quantity changes, and the period key's lease runs out so the next pass takes the attempt over.
+		Object.assign(fixture.items()[0], { quantity: '2.000000' });
+		fixture.idempotencyService.advanceBy(3 * 60 * 1000);
+		const before = everythingWritten(fixture);
+
+		const line = await explain(fixture, APRIL);
+
+		expect(line).toMatchObject({
+			decision: SubscriptionBillingRunDecision.BILL,
+			planId: PLAN,
+			amount: '120.000000',
+			currency: 'USD',
+			periodStart: APRIL,
+			periodEnd: monthAfter(APRIL)
+		});
+		expect(everythingWritten(fixture)).toBe(before);
+
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL });
+
+		expect(fixture.orderCalls[1]).toEqual(fixture.orderCalls[0]);
+		expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.PAID, amount: line.amount });
+	});
+
+	it('bills no cycle due after the run’s instant when another pass moved the calendar after the run chose it', async () => {
+		const fixture = subscriptionFixture();
+
+		// The run chose the April cycle; another pass bills it first, which moves the calendar to May.
+		await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL });
+
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL, dueOnly: true });
+
+		expect(outcome).toMatchObject({
+			status: SubscriptionBillingStatus.PENDING,
+			replayed: false,
+			periodStart: MAY,
+			message: expect.stringMatching(/^SUBSCRIPTION_NOT_DUE:/)
+		});
+		expect(outcome.billingId).toBeUndefined();
+		expect(fixture.orderCalls).toHaveLength(1);
+		expect(fixture.cycle(MAY)).toBeUndefined();
+	});
+
+	it('narrows the due scan to one plan or one customer, and scans as before without a filter', async () => {
+		const otherCustomer = '00000000-0000-4000-8000-000000000031';
+		const fixture = subscriptionFixture({
+			subscriptions: [
+				subscriptionRow(SUBSCRIPTION),
+				subscriptionRow('on-the-better-plan', { planId: BETTER_PLAN }),
+				subscriptionRow('of-another-customer', { customerId: otherCustomer })
+			]
+		});
+		const ids = (subscriptions: Subscription[]) => subscriptions.map((subscription) => subscription.id).sort();
+
+		expect(ids((await fixture.service.findDueForRun(APRIL)).due)).toEqual(ids(await fixture.service.findDue(APRIL)));
+		expect(ids((await fixture.service.findDueForRun(APRIL)).due)).toHaveLength(3);
+		expect(ids((await fixture.service.findDueForRun(APRIL, 200, { planId: BETTER_PLAN })).due)).toEqual([
+			'on-the-better-plan'
+		]);
+		expect(ids((await fixture.service.findDueForRun(APRIL, 200, { customerId: otherCustomer })).due)).toEqual([
+			'of-another-customer'
+		]);
+		expect(
+			ids((await fixture.service.findDueForRun(APRIL, 200, { planId: BETTER_PLAN, customerId: otherCustomer })).due)
+		).toEqual([]);
 	});
 });

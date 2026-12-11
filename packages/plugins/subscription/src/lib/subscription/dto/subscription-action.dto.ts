@@ -1,7 +1,21 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsDate, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+	ArrayMaxSize,
+	ArrayNotEmpty,
+	IsArray,
+	IsBoolean,
+	IsDate,
+	IsEnum,
+	IsNotEmpty,
+	IsOptional,
+	IsString,
+	IsUUID,
+	MaxLength
+} from 'class-validator';
 import { ID } from '@gauzy/contracts';
+import { SUBSCRIPTION_BILLING_RUN_MAX_NAMED } from '../../billing-run/subscription-billing-run.rules';
+import { toSentInstant } from '../../subscription.instant';
 
 /**
  * A pause: for how long, and why.
@@ -12,6 +26,7 @@ import { ID } from '@gauzy/contracts';
 export class PauseSubscriptionDTO {
 	@ApiPropertyOptional({ type: () => 'timestamptz', description: 'When the subscription resumes itself.' })
 	@IsOptional()
+	@Transform(toSentInstant)
 	@IsDate()
 	readonly until?: Date;
 
@@ -96,6 +111,10 @@ export class BillSubscriptionDTO {
 
 /**
  * A billing run, narrowed to one subscription or run across every due one.
+ *
+ * With only `asOf`, `limit` and `subscriptionId`, the route runs the pass it has always run and answers as it always
+ * has. A list of subscriptions, a plan, a customer or `async` records the run as a core `SUBSCRIPTION_BILLING_RUN`
+ * operation instead, one live run per organization; `preview` answers what that run would do, writing nothing.
  */
 export class RunSubscriptionBillingDTO {
 	@ApiPropertyOptional({ type: () => String, description: 'Bill only this subscription.' })
@@ -112,4 +131,43 @@ export class RunSubscriptionBillingDTO {
 	@Type(() => Date)
 	@IsDate()
 	readonly asOf?: Date;
+
+	@ApiPropertyOptional({
+		type: () => [String],
+		minItems: 1,
+		maxItems: SUBSCRIPTION_BILLING_RUN_MAX_NAMED,
+		description: 'Bill exactly these subscriptions, for example the ones a preview listed, and none that fell due since.'
+	})
+	@IsOptional()
+	@IsArray()
+	@ArrayNotEmpty()
+	@ArrayMaxSize(SUBSCRIPTION_BILLING_RUN_MAX_NAMED)
+	@IsUUID('all', { each: true })
+	readonly subscriptionIds?: ID[];
+
+	@ApiPropertyOptional({ type: () => String, description: 'Bill only subscriptions on this plan.' })
+	@IsOptional()
+	@IsUUID()
+	readonly planId?: ID;
+
+	@ApiPropertyOptional({ type: () => String, description: 'Bill only subscriptions of this customer.' })
+	@IsOptional()
+	@IsUUID()
+	readonly customerId?: ID;
+
+	@ApiPropertyOptional({
+		type: () => Boolean,
+		description: 'Answer what the run would bill, per subscription and per currency, writing nothing.'
+	})
+	@IsOptional()
+	@IsBoolean()
+	readonly preview?: boolean;
+
+	@ApiPropertyOptional({
+		type: () => Boolean,
+		description: 'Start the run and answer 202 with its operation; its progress and result are read from /operations/:id.'
+	})
+	@IsOptional()
+	@IsBoolean()
+	readonly async?: boolean;
 }

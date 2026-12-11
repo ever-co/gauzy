@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsDate, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { toSentInstant } from '../../subscription.instant';
 
 /**
  * Recording that a cycle's money arrived.
@@ -10,6 +12,7 @@ import { IsDate, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-valid
 export class PaySubscriptionBillingDTO {
 	@ApiPropertyOptional({ type: () => 'timestamptz' })
 	@IsOptional()
+	@Transform(toSentInstant)
 	@IsDate()
 	readonly paidAt?: Date;
 
