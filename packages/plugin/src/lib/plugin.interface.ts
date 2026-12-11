@@ -148,6 +148,17 @@ export interface IOnPluginSeedable {
 	 * @returns A void or a Promise representing the completion of the operation.
 	 */
 	onPluginRandomSeed?(): void | Promise<void>;
+
+	/**
+	 * Invoked by each seed that rebuilds the platform's report catalogue, right after the rebuild and before the
+	 * seeded organizations get their report switches. The rebuild clears the catalogue, the rows plugin migrations
+	 * filed into it included, so a plugin that files catalogue rows files them again here, skipping any row that is
+	 * present.
+	 *
+	 * @param dataSource The TypeORM data source the seed writes through; the seed always hands it.
+	 * @returns A void or a Promise representing the completion of the operation.
+	 */
+	onPluginReportCatalogueSeed?(dataSource?: unknown): void | Promise<void>;
 }
 
 /**

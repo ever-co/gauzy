@@ -14,6 +14,7 @@ import * as path from 'path';
 import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
 import { REPORT_SLUG_PATTERN } from '@gauzy/core/src/lib/reports/dto/report-authoring.dto';
 import { PLATFORM_CATALOGUE_REPORTS, PLATFORM_REPORT_CATEGORY } from '../../report-builder.catalogue';
+import { refilePlatformReportCatalogue } from '../platform-report-catalogue';
 import { REPORT_BUILDER_MIGRATIONS } from '../report-builder-migrations';
 import { reportBuilderMysqlLockName } from '../report-builder-mysql-lock';
 import { SeedPlatformReportCatalogue1791000037990 } from './1791000037990-SeedPlatformReportCatalogue';
@@ -95,6 +96,43 @@ function recordingRunner(type: 'postgres' | 'mysql', options: { acquired?: numbe
 		}
 	} as unknown as QueryRunner;
 	return { queryRunner, statements };
+}
+
+/**
+ * A PostgreSQL or MySQL data source whose one runner records, in order, each statement and each transaction step, and
+ * fails the first statement that starts with `failingStatement`.
+ */
+function recordingDataSource(type: 'postgres' | 'mysql', failingStatement?: string) {
+	const { queryRunner } = recordingRunner(type);
+	const steps: string[] = [];
+	let isTransactionActive = false;
+	const transactionStep = (step: string, isActiveAfter: boolean) =>
+		jest.fn(async () => {
+			steps.push(step);
+			isTransactionActive = isActiveAfter;
+		});
+	const runner = {
+		connection: queryRunner.connection,
+		get isTransactionActive() {
+			return isTransactionActive;
+		},
+		startTransaction: transactionStep('START TRANSACTION', true),
+		commitTransaction: transactionStep('COMMIT', false),
+		rollbackTransaction: transactionStep('ROLLBACK', false),
+		release: jest.fn(async () => {
+			steps.push('RELEASE RUNNER');
+		}),
+		query: async (sql: string, parameters?: unknown[]) => {
+			steps.push(sql);
+			const fails = failingStatement !== undefined && sql.startsWith(failingStatement);
+			if (fails) {
+				throw new Error('connection reset');
+			}
+			return queryRunner.query(sql, parameters);
+		}
+	};
+	const dataSource = { createQueryRunner: () => runner } as unknown as DataSource;
+	return { dataSource, steps };
 }
 
 describe('SeedPlatformReportCatalogue1791000037990', () => {
@@ -268,6 +306,65 @@ describe('SeedPlatformReportCatalogue1791000037990', () => {
 			]);
 			expect(await dataSource.query(`SELECT "id" FROM "report_category" WHERE "id" = ?`, [PLATFORM])).toEqual([]);
 		});
+
+		describe('after a seed rebuilt the catalogue from the platform’s own list', () => {
+			/** What the fresh-install seed leaves: today's catalogue, every row a migration filed gone. */
+			const rebuildTodaysCatalogue = async () => {
+				await runAll(dataSource, [
+					`DELETE FROM "report_organization"`,
+					`DELETE FROM "report"`,
+					`DELETE FROM "report_category"`,
+					...TODAYS_CATALOGUE
+				]);
+			};
+
+			it('files the rows the migration files, under the feature code', async () => {
+				await migration().up(queryRunner);
+				const filed = await catalogue();
+				await rebuildTodaysCatalogue();
+				const rebuilt = await catalogue();
+
+				await refilePlatformReportCatalogue(dataSource);
+
+				expect(rebuilt.categories.map((row: { id: string }) => row.id)).not.toContain(PLATFORM);
+				expect(await catalogue()).toEqual(filed);
+				expect(
+					await dataSource.query(`SELECT "featureKey" FROM "report_category" WHERE "id" = ?`, [PLATFORM])
+				).toEqual([{ featureKey: 'FEATURE_REPORT_BUILDER' }]);
+			});
+
+			it('writes nothing when it files them a second time', async () => {
+				await rebuildTodaysCatalogue();
+				await refilePlatformReportCatalogue(dataSource);
+				const once = await catalogue();
+				const query = jest.spyOn(dataSource.createQueryRunner(), 'query');
+
+				await refilePlatformReportCatalogue(dataSource);
+
+				const writes = query.mock.calls.filter(([sql]) => /^(INSERT|UPDATE|DELETE)/.test(String(sql)));
+				expect(query).toHaveBeenCalled();
+				expect(writes).toEqual([]);
+				expect(await catalogue()).toEqual(once);
+			});
+
+			it('writes nothing and keeps the catalogue when a write fails', async () => {
+				await rebuildTodaysCatalogue();
+				const before = await catalogue();
+				const runner = dataSource.createQueryRunner();
+				const query = runner.query.bind(runner);
+				jest.spyOn(runner, 'query').mockImplementation(async (sql, parameters) => {
+					if (sql.startsWith('INSERT INTO "report"')) {
+						throw new Error('disk I/O error');
+					}
+					return query(sql, parameters);
+				});
+
+				await expect(refilePlatformReportCatalogue(dataSource)).rejects.toThrow('disk I/O error');
+
+				expect(runner.isTransactionActive).toBe(false);
+				expect(await catalogue()).toEqual(before);
+			});
+		});
 	});
 
 	describe('on a fresh SQLite database with every migration pending', () => {
@@ -339,6 +436,26 @@ describe('SeedPlatformReportCatalogue1791000037990', () => {
 			expect(inserts.slice(1).map((statement) => statement.parameters[2])).toEqual(SLUGS);
 			expect(statements.some((statement) => statement.sql.includes('GET_LOCK'))).toBe(false);
 		});
+
+		it('files them for a seed in a transaction opened before the lock, committed, or rolled back on a failure', async () => {
+			const opening = ['START TRANSACTION', 'SELECT pg_advisory_xact_lock(hashtext($1))'];
+			const filed = recordingDataSource('postgres');
+
+			await refilePlatformReportCatalogue(filed.dataSource);
+
+			expect(filed.steps.slice(0, 2)).toEqual(opening);
+			expect(filed.steps.filter((step) => step.startsWith('INSERT'))).toHaveLength(12);
+			expect(filed.steps.slice(-2)).toEqual(['COMMIT', 'RELEASE RUNNER']);
+			expect(filed.steps).not.toContain('ROLLBACK');
+
+			const failed = recordingDataSource('postgres', 'INSERT INTO "report" (');
+
+			await expect(refilePlatformReportCatalogue(failed.dataSource)).rejects.toThrow('connection reset');
+
+			expect(failed.steps.slice(0, 2)).toEqual(opening);
+			expect(failed.steps.slice(-2)).toEqual(['ROLLBACK', 'RELEASE RUNNER']);
+			expect(failed.steps).not.toContain('COMMIT');
+		});
 	});
 
 	describe('on MySQL', () => {
@@ -393,6 +510,30 @@ describe('SeedPlatformReportCatalogue1791000037990', () => {
 			]);
 			expect(deletes.every((statement) => statement.index > getLock)).toBe(true);
 			expect(sql[sql.length - 1]).toBe('SELECT RELEASE_LOCK(?)');
+		});
+
+		it('files them for a seed in a transaction opened before the named lock, committed, or rolled back on a failure', async () => {
+			const opening = [
+				'START TRANSACTION',
+				'SELECT DATABASE() AS `database`',
+				'SELECT GET_LOCK(?, ?) AS `acquired`'
+			];
+			const filed = recordingDataSource('mysql');
+
+			await refilePlatformReportCatalogue(filed.dataSource);
+
+			expect(filed.steps.slice(0, 3)).toEqual(opening);
+			expect(filed.steps.filter((step) => step.startsWith('INSERT'))).toHaveLength(12);
+			expect(filed.steps.slice(-3)).toEqual(['SELECT RELEASE_LOCK(?)', 'COMMIT', 'RELEASE RUNNER']);
+			expect(filed.steps).not.toContain('ROLLBACK');
+
+			const failed = recordingDataSource('mysql', 'INSERT INTO `report` (');
+
+			await expect(refilePlatformReportCatalogue(failed.dataSource)).rejects.toThrow('connection reset');
+
+			expect(failed.steps.slice(0, 3)).toEqual(opening);
+			expect(failed.steps.slice(-3)).toEqual(['SELECT RELEASE_LOCK(?)', 'ROLLBACK', 'RELEASE RUNNER']);
+			expect(failed.steps).not.toContain('COMMIT');
 		});
 	});
 });
