@@ -5,7 +5,7 @@
  */
 import '../core/entities/internal';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { RolesEnum } from '@gauzy/contracts';
+import { InvitationTypeEnum, RolesEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { InviteService } from './invite.service';
 
@@ -141,6 +141,20 @@ describe('InviteService.createBulk role (GHSA-x4mv-fhwj-g3rp)', () => {
 		expect(named.placeholderEmployeeId).toBeUndefined();
 	});
 
+	it('records the type an invitation is sent as, so that its reminder is the same email', async () => {
+		const [user] = await invitesOf(build('role-admin').service, {
+			roleId: 'role-employee',
+			inviteType: InvitationTypeEnum.USER
+		});
+		const [employee] = await invitesOf(build('role-admin').service, {
+			roleId: 'role-employee',
+			inviteType: InvitationTypeEnum.EMPLOYEE
+		});
+
+		expect(user.inviteType).toBe(InvitationTypeEnum.USER);
+		expect(employee.inviteType).toBe(InvitationTypeEnum.EMPLOYEE);
+	});
+
 	it('a manager still invites an employee with the role it asked for', async () => {
 		const { service } = build('role-manager');
 
@@ -247,5 +261,20 @@ describe('InviteService.createBulk role (GHSA-x4mv-fhwj-g3rp)', () => {
 		const [invite] = await invitesOf(service, {});
 
 		expect(invite.roleId).toBe('role-employee');
+	});
+
+	it('checks a bulk invitation without writing one, with the same refusals', async () => {
+		const body = { emailIds: ['marie@example.com'], organizationId: ORGANIZATION, tenantId: TENANT };
+
+		const { service: manager } = build('role-manager');
+		await expect(manager.assertMayInvite({ ...body, roleId: 'role-admin' } as any)).rejects.toBeInstanceOf(
+			ForbiddenException
+		);
+		jest.restoreAllMocks();
+
+		const { service: admin } = build('role-admin');
+		await expect(admin.assertMayInvite({ ...body, roleId: 'role-employee' } as any)).resolves.toBeUndefined();
+		expect(admin.saveMany).not.toHaveBeenCalled();
+		expect(admin.findAll).not.toHaveBeenCalled();
 	});
 });

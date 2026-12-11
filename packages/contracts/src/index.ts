@@ -121,6 +121,7 @@ export * from './lib/integration-setting.model';
 export * from './lib/integration-sync.model';
 export * from './lib/integration.model';
 export * from './lib/invite.model';
+export * from './lib/invite-access-profile.model';
 export * from './lib/invoice-estimate-history.model';
 export * from './lib/invoice-item.model';
 export * from './lib/invoice-schedule.model';

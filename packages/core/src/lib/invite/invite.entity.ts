@@ -1,6 +1,7 @@
 import {
 	IEmployee,
 	IInvite,
+	InvitationTypeEnum,
 	InviteStatusEnum,
 	IOrganizationDepartment,
 	IOrganizationContact,
@@ -107,6 +108,34 @@ export class Invite extends TenantOrganizationBaseEntity implements IInvite {
 	@IsBoolean()
 	@MultiORMColumn({ type: Boolean, nullable: true, default: false })
 	isTeamManager?: boolean;
+
+	/**
+	 * When the reminder of the invitation was sent, at the half of its life. Null until then, and for an invitation
+	 * that never lapses.
+	 */
+	@ApiPropertyOptional({ type: () => Date })
+	@IsOptional()
+	@MultiORMColumn({ nullable: true })
+	reminderSentAt?: Date;
+
+	/**
+	 * When a server claimed the reminder it is sending, so that no other server sends it too. Null once the reminder is
+	 * recorded as sent or its send failed; a claim older than the lease was left by a server that stopped, and a later
+	 * pass takes it over.
+	 */
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ nullable: true })
+	reminderClaimedAt?: Date;
+
+	/**
+	 * The type the invitation was sent as, which picks its email and its reminder's: user, employee, candidate or team.
+	 * Null for an invitation sent before the type was recorded.
+	 */
+	@ApiPropertyOptional({ type: () => String, enum: InvitationTypeEnum })
+	@IsOptional()
+	@IsEnum(InvitationTypeEnum)
+	@MultiORMColumn({ type: 'varchar', nullable: true })
+	inviteType?: InvitationTypeEnum;
 
 	/**
 	 * Additional Virtual Columns
