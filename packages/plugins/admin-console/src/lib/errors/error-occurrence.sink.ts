@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AdminErrorKind } from '@gauzy/contracts';
 import { IErrorOccurrenceSink, IHttpErrorOccurrence } from '@gauzy/core';
 import { releaseOf } from '../common/process-release';
+import { isAdminErrorCaptureEnabled } from './admin-error-capture-switch';
 import { IAdminErrorOccurrenceDraft } from './admin-errors.types';
 import { errorOccurrenceDraftOf } from './error-occurrence-draft';
 import { IScrubbedRequest, scrubError, scrubRequest } from './error-scrubber';
@@ -50,6 +51,9 @@ function httpErrorDraftOf(occurrence: IHttpErrorOccurrence, release: string | nu
  * The error log's sink, bound to `ERROR_OCCURRENCE_SINK`: the global filters hand it each server error once the reply
  * is written, and the worker's half hands it each failed run and dead letter.
  *
+ * Unless the deployment sets `GAUZY_ADMIN_ERROR_CAPTURE_ENABLED=true`, read once at boot, it takes nothing at all,
+ * whatever the tenants' toggles say: one tenant's toggle must not start writes of every tenant's errors.
+ *
  * While no tenant uses the console, as the flush last read it, a server error is not even looked at. Otherwise taking
  * it is all the sink does on the request's turn: it scrubs the error and the request facts, fingerprints the error and
  * adds it to an in-memory buffer, and never reads or writes the database. The buffer holds
@@ -61,16 +65,22 @@ function httpErrorDraftOf(occurrence: IHttpErrorOccurrence, release: string | nu
 export class ErrorOccurrenceSink implements IErrorOccurrenceSink {
 	private readonly logger = new Logger(ErrorOccurrenceSink.name);
 	private readonly release = releaseOf(process.env);
+	private readonly capturing = isAdminErrorCaptureEnabled(process.env, (message) => this.logger.warn(message));
 	private buffer: IAdminErrorOccurrenceDraft[] = [];
 	private droppedCount = 0;
 	private takingHttpErrors = false;
 
 	/** Takes a server error the filters answered, while a tenant uses the console. Never throws. */
 	recordHttpError(occurrence: IHttpErrorOccurrence): void {
-		if (!this.takingHttpErrors) {
+		if (!this.capturing || !this.takingHttpErrors) {
 			return;
 		}
 		this.take(() => httpErrorDraftOf(occurrence, this.release));
+	}
+
+	/** Whether the deployment switched capture on: without it, nothing is taken, read or written. */
+	isCapturing(): boolean {
+		return this.capturing;
 	}
 
 	/** Whether the server errors are taken: whether a tenant uses the console, as the flush last read it. */
@@ -84,6 +94,9 @@ export class ErrorOccurrenceSink implements IErrorOccurrenceSink {
 	 * @param draft Builds the occurrence; not called while the buffer is full.
 	 */
 	take(draft: () => IAdminErrorOccurrenceDraft): void {
+		if (!this.capturing) {
+			return;
+		}
 		if (this.buffer.length >= ERROR_BUFFER_CAPACITY) {
 			this.noteDrop();
 			return;

@@ -92,10 +92,14 @@ export class AdminFailureImporter {
 
 	/**
 	 * Hands in the failed attempts of the jobs whose run is over, then the dead letters filed since the last pass.
+	 * Reads nothing where the deployment did not switch capture on: the sink would take none of it.
 	 *
 	 * @throws Error when a read fails: a job not read stays noted, and the dead letters are read on the next pass.
 	 */
 	async importFailures(): Promise<void> {
+		if (!this.sink.isCapturing()) {
+			return;
+		}
 		await this.importFailedRuns();
 		await this.importDeadLetters();
 	}
