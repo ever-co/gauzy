@@ -4,6 +4,45 @@
 	padding-bottom: 0 !important;
 }
 
+// The figures above the chart, on this report only: compact cards with a
+// hairline border instead of a shadow, an 18px figure over a 12px label, and a
+// bar the card's full width, at every screen size. Set here rather than in the
+// shared component, which the Screenshots, Time & Activities and Weekly pages
+// show in its own look; the host selector outweighs its encapsulated rules.
+:host ::ng-deep ga-daily-statistics {
+	nb-card {
+		border: 1px solid var(--gauzy-border-default-color);
+		border-radius: var(--border-radius);
+		box-shadow: none;
+	}
+
+	nb-card-body {
+		padding: 0.625rem 0.875rem;
+	}
+
+	// The figure: one step down from the theme's display heading.
+	.h1 {
+		margin: 0.125rem 0 0.5rem;
+		font-size: 18px;
+		font-weight: 600;
+		line-height: 24px;
+		letter-spacing: -0.01em;
+		color: var(--gauzy-text-color-1);
+	}
+
+	// The bar runs the card's full width, so it ends at the same padding it starts from.
+	.progress-container {
+		width: 100%;
+	}
+
+	// The label above the figure.
+	p {
+		margin: 0;
+		font-size: 12px;
+		letter-spacing: inherit;
+	}
+}
+
 // The grid's client chip and project, on this report: the chip stays inside its
 // column (it ran into the project beside it), with an even inset, and the
 // project sits level with it. Classes are doubled to outweigh the components'

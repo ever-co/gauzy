@@ -11,31 +11,13 @@
   column-gap: 1rem;
 }
 
-// A compact card: a hairline border instead of a shadow, and a tighter body.
 nb-card {
   background-color: nb-theme(gauzy-card-1);
-  border: 1px solid var(--gauzy-border-default-color);
-  border-radius: var(--border-radius);
-  box-shadow: none;
+  box-shadow: 0px 6px 20px rgba(0, 0, 0, 0.05);
 }
 
-nb-card-body {
-  padding: 0.625rem 0.875rem;
-}
-
-// The figure: one step down from the theme's display heading.
-.h1 {
-  margin: 0.125rem 0 0.5rem;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 24px;
-  letter-spacing: -0.01em;
-  color: var(--gauzy-text-color-1);
-}
-
-// The bar runs the card's full width, so it ends at the same padding it starts from.
 .progress-container {
-  width: 100%;
+  width: 71%;
 }
 
 @include respond(xl) {
@@ -52,11 +34,19 @@ nb-card-body {
   }
 }
 
-// The label above the figure.
+@include respond(sm) {
+  .progress-container {
+    width: 100%;
+  }
+  .h1 {
+    font-size: nb-theme(text-heading-1-font-size);
+  }
+}
+
 p {
-  margin: 0;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 400;
   line-height: 16px;
+  letter-spacing: -0.009em;
   color: var(--gauzy-text-color-2);
 }
