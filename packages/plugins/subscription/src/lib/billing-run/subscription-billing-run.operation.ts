@@ -7,10 +7,19 @@ import {
 } from '../subscription.types';
 
 /**
- * How long a run may take, and how long the process driving it holds it: a run bills one subscription after another,
- * each through the order path, so one step can outlast the platform's default lease of a minute.
+ * How long the process driving a run holds it: a run bills one subscription after another, each through the order
+ * path, so one step can outlast the platform's default lease of a minute.
  */
-export const SUBSCRIPTION_BILLING_RUN_DEADLINE_MS = 60 * 60 * 1000;
+export const SUBSCRIPTION_BILLING_RUN_LEASE_MS = 60 * 60 * 1000;
+
+/**
+ * How long a run may take. The runtime fixes the deadline when the run opens and refuses any step that would start
+ * after it, so a bill step that ended past it would leave customers charged and the report refused, which no retry
+ * mends. A run is as long as its `limit`, which nothing caps, so no deadline fits every run: this one is a day, far
+ * beyond what a run of a few hundred subscriptions takes, and the bill step stops taking subscriptions a lease before
+ * it, so the report it hands over always starts in time.
+ */
+export const SUBSCRIPTION_BILLING_RUN_DEADLINE_MS = 24 * 60 * 60 * 1000;
 
 /** The steps of a run, in the order they run. */
 export enum SubscriptionBillingRunStep {
@@ -28,6 +37,12 @@ export interface ISubscriptionBillingRunInput {
 	subscriptionIds?: ID[];
 	planId?: ID;
 	customerId?: ID;
+	/**
+	 * The tenant and the organization the run was opened in, the only scope its steps run in. A run opened before they
+	 * were recorded has neither, and its steps refuse it.
+	 */
+	tenantId?: ID;
+	organizationId?: ID;
 }
 
 /** What the select step chose. */

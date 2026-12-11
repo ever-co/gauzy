@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
 	ArrayMaxSize,
-	ArrayNotEmpty,
 	IsArray,
 	IsBoolean,
 	IsDate,
@@ -134,13 +133,14 @@ export class RunSubscriptionBillingDTO {
 
 	@ApiPropertyOptional({
 		type: () => [String],
-		minItems: 1,
 		maxItems: SUBSCRIPTION_BILLING_RUN_MAX_NAMED,
-		description: 'Bill exactly these subscriptions, for example the ones a preview listed, and none that fell due since.'
+		description:
+			'Bill exactly these subscriptions, for example the ones a preview listed, and none that fell due since. An empty list is read as no list.'
 	})
 	@IsOptional()
 	@IsArray()
-	@ArrayNotEmpty()
+	// An empty list is taken as no list: before the member was declared the body dropped it, so `[]` ran the pass the
+	// route has always run, and it still does.
 	@ArrayMaxSize(SUBSCRIPTION_BILLING_RUN_MAX_NAMED)
 	@IsUUID('all', { each: true })
 	readonly subscriptionIds?: ID[];

@@ -48,8 +48,11 @@ describe('RunSubscriptionBillingDTO', () => {
 		).resolves.toEqual([]);
 	});
 
-	it('refuses an empty list, a list over 200 and an id that is not one', async () => {
-		await expect(refusedMembersOf({ subscriptionIds: [] })).resolves.toEqual(['subscriptionIds']);
+	it('takes an empty list as no list, as the body took it before it declared the member', async () => {
+		await expect(refusedMembersOf({ subscriptionIds: [] })).resolves.toEqual([]);
+	});
+
+	it('refuses a list over 200 and an id that is not one', async () => {
 		await expect(refusedMembersOf({ subscriptionIds: subscriptionIdsOf(201) })).resolves.toEqual(['subscriptionIds']);
 		await expect(refusedMembersOf({ subscriptionIds: [SUBSCRIPTION, 'acme'] })).resolves.toEqual(['subscriptionIds']);
 	});

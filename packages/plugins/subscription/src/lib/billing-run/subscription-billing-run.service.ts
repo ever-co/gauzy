@@ -1,6 +1,7 @@
 import {
 	BadRequestException,
 	ConflictException,
+	ForbiddenException,
 	Injectable,
 	InternalServerErrorException,
 	Logger,
@@ -36,7 +37,7 @@ import {
 	ISubscriptionBillingRunInput,
 	ISubscriptionBillingRunSelection,
 	ISubscriptionBillingRunStepInput,
-	SUBSCRIPTION_BILLING_RUN_DEADLINE_MS,
+	SUBSCRIPTION_BILLING_RUN_LEASE_MS,
 	SubscriptionBillingRunStep,
 	subscriptionBillingRunDefinition
 } from './subscription-billing-run.operation';
@@ -57,6 +58,19 @@ import {
 
 /** The event a run appends once it has billed what it took: its counts and its failures. */
 export const SUBSCRIPTION_BILLING_RUN_COMPLETED = 'subscription.billing-run-completed';
+
+/**
+ * A step refused to a caller outside its run's scope. It is not retryable: no attempt in that caller's scope may run
+ * the step, so the runtime fails it at once.
+ */
+export class SubscriptionBillingRunScopeError extends ForbiddenException {
+	readonly retryable = false;
+
+	constructor(readonly code: string, message: string) {
+		super(`${code}: ${message}`);
+		this.name = 'SubscriptionBillingRunScopeError';
+	}
+}
 
 /** The subscriptions a run takes, and the ones it reports without billing. */
 interface ISubscriptionBillingRunChoice {
@@ -82,7 +96,7 @@ export interface ISubscriptionBillingRunStartOptions {
  * and the same dunning. Before it bills, it refuses a subscription that starts, or whose cycle is due, after the
  * run's instant (FR-59), and it reports the subscriptions whose calendar waits on an open invoice as held. A preview
  * reads the same choice and prices each cycle as `billCycle` would (`SubscriptionService.explainCycleAt`), writing
- * nothing.
+ * nothing. Each step runs only in the tenant and organization the run was opened in (`scopeOf`).
  */
 @Injectable()
 export class SubscriptionBillingRunService implements OnModuleInit {
@@ -172,7 +186,7 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	): Promise<ISubscriptionBillingRunOutcome> {
 		const operation = await this.open(request, options);
 		const executed = await this.operationService.execute(operation.id as ID, {
-			leaseMs: SUBSCRIPTION_BILLING_RUN_DEADLINE_MS
+			leaseMs: SUBSCRIPTION_BILLING_RUN_LEASE_MS
 		});
 
 		return await this.outcomeOf(executed.operation);
@@ -186,9 +200,10 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	 * @returns The operation this request opened, or the one its key opened before.
 	 */
 	private async open(request: ISubscriptionBillingRunRequest, options: ISubscriptionBillingRunStartOptions): Promise<Operation> {
+		const tenantId = RequestContext.currentTenantId();
 		const organizationId = RequestContext.currentOrganizationId();
 
-		if (!organizationId) {
+		if (!tenantId || !organizationId) {
 			throw new BadRequestException(
 				'SUBSCRIPTION_BILLING_RUN_ORGANIZATION_REQUIRED: a run recorded as an operation bills one organization; state the organization.'
 			);
@@ -198,7 +213,7 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 		const idempotencyKey = billingRunKeyOf(options.idempotencyKey);
 		const { operation, created } = await this.operationService.start({
 			type: SUBSCRIPTION_BILLING_RUN_OPERATION,
-			input: { ...this.inputOf(request, asOf) },
+			input: { ...this.inputOf(request, asOf, { tenantId, organizationId }) },
 			aggregateType: SUBSCRIPTION_BILLING_RUN_AGGREGATE,
 			aggregateId: organizationId,
 			idempotencyKey
@@ -217,10 +232,19 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	/**
 	 * @param request The run's filters.
 	 * @param asOf The instant it bills at.
+	 * @param scope The tenant and organization it is opened in, the only ones its steps run in.
 	 * @returns What its operation records, every member a JSON value.
 	 */
-	private inputOf(request: ISubscriptionBillingRunRequest, asOf: Date): ISubscriptionBillingRunInput {
-		const input: ISubscriptionBillingRunInput = { asOf: asOf.toISOString(), limit: billingRunLimitOf(request.limit) };
+	private inputOf(
+		request: ISubscriptionBillingRunRequest,
+		asOf: Date,
+		scope: { tenantId: ID; organizationId: ID }
+	): ISubscriptionBillingRunInput {
+		const input: ISubscriptionBillingRunInput = {
+			asOf: asOf.toISOString(),
+			limit: billingRunLimitOf(request.limit),
+			...scope
+		};
 		const named = namedSubscriptionsOf(request);
 
 		if (named.length) {
@@ -246,7 +270,7 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	 */
 	private async drive(operationId: ID): Promise<void> {
 		try {
-			await this.operationService.execute(operationId, { leaseMs: SUBSCRIPTION_BILLING_RUN_DEADLINE_MS });
+			await this.operationService.execute(operationId, { leaseMs: SUBSCRIPTION_BILLING_RUN_LEASE_MS });
 		} catch (error) {
 			this.logger.error(`Billing run ${operationId} stopped: ${(error as Error)?.message ?? error}`);
 		}
@@ -297,6 +321,8 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	 * a plan reserved, as the pass does.
 	 */
 	private async selectStep(input: ISubscriptionBillingRunStepInput): Promise<ISubscriptionBillingRunSelection> {
+		this.scopeOf(input);
+
 		const request = this.requestOf(input);
 		const named = namedSubscriptionsOf(request);
 
@@ -316,17 +342,27 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	/**
 	 * The bill step: each subscription the select step took, billed through `billCycle`, one failure never stopping
 	 * the others. A cycle the run wrote is stamped with the run. A cancellation asked of the run stops it between two
-	 * subscriptions.
+	 * subscriptions, and so does its deadline drawing near: the ones left stay due for a later run.
 	 */
 	private async billStep(
 		input: ISubscriptionBillingRunStepInput,
 		context: IOperationStepContext
 	): Promise<ISubscriptionBillingRunBilled> {
+		this.scopeOf(input);
+
 		const asOf = new Date(input.asOf);
+		const taken = input.outputs.select?.subscriptionIds ?? [];
 		const outcomes: ISubscriptionBillingOutcome[] = [];
 
-		for (const subscriptionId of input.outputs.select?.subscriptionIds ?? []) {
+		for (const subscriptionId of taken) {
 			if (await context.cancelRequested()) {
+				break;
+			}
+
+			if (this.nearsDeadline(context)) {
+				this.logger.warn(
+					`Billing run ${context.operationId} stopped near its deadline with ${taken.length - outcomes.length} of its subscriptions unbilled; a later run bills them.`
+				);
 				break;
 			}
 
@@ -334,6 +370,22 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 		}
 
 		return { outcomes };
+	}
+
+	/**
+	 * The runtime refuses a step once the run's deadline has passed, so a bill step must end before it or the run is
+	 * left unreported. Billing one subscription takes far less than the lease the run holds, so a step that takes no
+	 * subscription within a lease of the deadline always ends before it.
+	 *
+	 * @param context The bill step's context.
+	 * @returns True once the deadline is less than a lease away.
+	 */
+	private nearsDeadline(context: IOperationStepContext): boolean {
+		if (!context.deadlineAt) {
+			return false;
+		}
+
+		return Date.now() >= new Date(context.deadlineAt).getTime() - SUBSCRIPTION_BILLING_RUN_LEASE_MS;
 	}
 
 	/**
@@ -382,6 +434,7 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 		input: ISubscriptionBillingRunStepInput,
 		context: IOperationStepContext
 	): Promise<ISubscriptionBillingRunResult> {
+		const { tenantId, organizationId } = this.scopeOf(input);
 		const outputs = await this.recordedOutputsOf(input, context.operationId);
 		const selection = outputs.select;
 		const result = billingRunResultOf(
@@ -395,11 +448,46 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 			aggregateType: SUBSCRIPTION_BILLING_RUN_OPERATION,
 			aggregateId: context.operationId,
 			data: { operationId: context.operationId, ...result },
-			tenantId: RequestContext.currentTenantId(),
-			organizationId: RequestContext.currentOrganizationId()
+			tenantId,
+			organizationId
 		} as Parameters<EventOutboxService['append']>[1]);
 
 		return result;
+	}
+
+	/**
+	 * The scope a run was opened in, refused to any other. Every read and write a step makes, down to the order path
+	 * `billCycle` takes, is scoped by the caller's request, and core's retry and resume find a run by its tenant alone:
+	 * a step driven from another organization, or from none, would bill that organization's due subscriptions, or every
+	 * organization's, under this run. Running only when the caller's scope is the run's own is what keeps every one of
+	 * those reads inside it; a run opened before it recorded its scope fails rather than take the caller's.
+	 *
+	 * @param input What the run's operation recorded.
+	 * @returns The run's tenant and organization.
+	 * @throws SubscriptionBillingRunScopeError `SUBSCRIPTION_BILLING_RUN_SCOPE_UNRECORDED` when the run recorded no
+	 * scope, `SUBSCRIPTION_BILLING_RUN_SCOPE_MISMATCH` when the caller's tenant or organization is not the run's.
+	 */
+	private scopeOf(input: ISubscriptionBillingRunInput): { tenantId: ID; organizationId: ID } {
+		const { tenantId, organizationId } = input;
+
+		if (!tenantId || !organizationId) {
+			throw new SubscriptionBillingRunScopeError(
+				'SUBSCRIPTION_BILLING_RUN_SCOPE_UNRECORDED',
+				'this run was opened before a run recorded its organization, so it cannot tell whose subscriptions it bills; start a new run.'
+			);
+		}
+
+		const sameTenant = RequestContext.currentTenantId() === tenantId;
+		const sameOrganization = RequestContext.currentOrganizationId() === organizationId;
+
+		if (!sameTenant || !sameOrganization) {
+			throw new SubscriptionBillingRunScopeError(
+				'SUBSCRIPTION_BILLING_RUN_SCOPE_MISMATCH',
+				'a run bills only the organization it was opened in; retry or resume it from that organization.'
+			);
+		}
+
+		return { tenantId, organizationId };
 	}
 
 	/**
