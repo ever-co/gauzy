@@ -113,7 +113,10 @@ export class PublicStatsService {
 	async getPublicStats(): Promise<PublicStats> {
 		// A request carrying a user narrows the tenant-aware counts to its tenant (the services read the
 		// tenant from the request themselves; nothing is passed to them here): such figures are that
-		// caller's own and are never cached, so they are never shared with anyone else.
+		// caller's own and are never cached, so they are never shared with anyone else. `GET /public/stats`
+		// itself never carries one: the route is `@Public()`, authentication does not run for it even when
+		// a token is sent, and every caller is answered the installation's counts, which is the route's
+		// contract. This guard is for any other caller of the service.
 		if (this.ttlMs <= 0 || RequestContext.currentUser()) {
 			return this.computePublicStats();
 		}
