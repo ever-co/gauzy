@@ -24,6 +24,18 @@ const JOBS_VIEW = 'ADMIN_JOBS_VIEW';
 const JOBS_MANAGE = 'ADMIN_JOBS_MANAGE';
 const MARIE = '6f1c2a40-0000-4000-8000-000000000001';
 
+/** The two rows the super admin of Acme receives, written in one statement: id, tenant, role and key each. */
+const BOTH_GRANTS_OF_ACME_SUPER_ADMIN = [
+	expect.any(String),
+	ACME,
+	'acme-super',
+	JOBS_VIEW,
+	expect.any(String),
+	ACME,
+	'acme-super',
+	JOBS_MANAGE
+];
+
 interface IGrant {
 	roleId: string;
 	permission: string;
@@ -158,7 +170,8 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 			expect(parameters[getLock][0]).toBe(lockName);
 			expect(parameters[releaseLock]).toEqual([lockName]);
 			expect(releaseLock).toBe(statements.length - 1);
-			expect(inserts).toHaveLength(2);
+			expect(inserts).toHaveLength(1);
+			expect(parameters[inserts[0].index]).toEqual(BOTH_GRANTS_OF_ACME_SUPER_ADMIN);
 			expect(inserts.every((statement) => statement.index > getLock && statement.index < releaseLock)).toBe(true);
 		});
 
@@ -191,7 +204,11 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 			expect(statements[0]).toBe('SELECT pg_advisory_xact_lock(hashtext($1))');
 			expect(parameters[0]).toEqual(['gauzy-admin-console:migrations']);
 			expect(statements.some((sql) => sql.includes('GET_LOCK'))).toBe(false);
-			expect(statements.filter((sql) => sql.startsWith('INSERT INTO "role_permission"'))).toHaveLength(2);
+			const inserts = statements
+				.map((sql, index) => ({ sql, index }))
+				.filter((statement) => statement.sql.startsWith('INSERT INTO "role_permission"'));
+			expect(inserts).toHaveLength(1);
+			expect(parameters[inserts[0].index]).toEqual(BOTH_GRANTS_OF_ACME_SUPER_ADMIN);
 		});
 	});
 });

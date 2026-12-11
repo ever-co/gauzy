@@ -89,12 +89,15 @@ export type {
 	ICheckConstraintDefinition,
 	TCheckConstraintOutcome
 } from './lib/database/check-constraint.helper';
-// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects.
+// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects, and the step that
+// gives the roles of existing tenants a plugin's default permissions.
 export {
 	addColumnIfMissing,
 	addForeignKeyIfMissing,
 	createIndexIfMissing,
+	databaseScopedMysqlLockName,
 	dropTableIfExists,
+	grantRolePermissions,
 	hasColumn,
 	hasConstraint,
 	hasIndex,
@@ -102,18 +105,22 @@ export {
 	migrationDialect,
 	MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS,
 	quoteIdentifierFor,
+	readDatabaseScopedMysqlLockName,
+	roleGrantsOf,
 	sqliteForeignKeys,
 	sqliteTenantOrganizationForeignKeys,
 	tenantOrganizationBaseColumns,
 	tenantOrganizationBaseIndexes,
 	tenantOrganizationForeignKeys,
+	withDatabaseScopedMysqlLock,
 	withMysqlNamedLock
 } from './lib/database/migration-helpers';
 export type {
 	MigrationColumnType,
 	MigrationDialect,
 	MigrationForeignKeySpec,
-	MigrationIndexSpec
+	MigrationIndexSpec,
+	RoleGrants
 } from './lib/database/migration-helpers';
 export * from './lib/event-bus';
 export * from './lib/logger';
