@@ -480,16 +480,19 @@ describe('migration run lock', () => {
 				const waiting = lock.acquire(database.session(waiterLog)).then(() => {
 					acquired = true;
 				});
-				await until('3 asks for the lock by the waiter', () => waiterLog.length >= 3);
+				try {
+					await until('3 asks for the lock by the waiter', () => waiterLog.length >= 3);
 
-				// Refused three times and still not holding it; and nothing of the waiter is inside the database:
-				// a statement that waited there would hold a snapshot, which is what the holder's
-				// CREATE INDEX CONCURRENTLY deadlocked against.
-				expect(acquired).toBe(false);
-				expect(database.blockedStatements).toBe(0);
-
-				await lock.release(holder);
-				await waiting;
+					// Refused three times and still not holding it; and nothing of the waiter is inside the database:
+					// a statement that waited there would hold a snapshot, which is what the holder's
+					// CREATE INDEX CONCURRENTLY deadlocked against.
+					expect(acquired).toBe(false);
+					expect(database.blockedStatements).toBe(0);
+				} finally {
+					// Also when the wait above ran out: left alone, the waiter asks every millisecond for good.
+					await lock.release(holder);
+					await waiting;
+				}
 
 				expect(acquired).toBe(true);
 				expect(new Set(waiterLog)).toEqual(new Set([PG_LOCK_SQL]));
@@ -501,10 +504,15 @@ describe('migration run lock', () => {
 				await MYSQL_MIGRATION_RUN_LOCK.acquire(holder);
 
 				const waiting = MYSQL_MIGRATION_RUN_LOCK.acquire(database.session());
-				await until('one lock statement blocked inside the database', () => database.blockedStatements === 1);
-
-				await MYSQL_MIGRATION_RUN_LOCK.release(holder);
-				await waiting;
+				try {
+					await until(
+						'one lock statement blocked inside the database',
+						() => database.blockedStatements === 1
+					);
+				} finally {
+					await MYSQL_MIGRATION_RUN_LOCK.release(holder);
+					await waiting;
+				}
 				expect(database.blockedStatements).toBe(0);
 			});
 
@@ -517,9 +525,13 @@ describe('migration run lock', () => {
 				await lock.acquire(holder);
 
 				const waiting = lock.acquire(database.session(waiterLog));
-				await until('3 asks for the lock by the waiter', () => waiterLog.length >= 3);
-				await lock.release(holder);
-				await waiting;
+				try {
+					await until('3 asks for the lock by the waiter', () => waiterLog.length >= 3);
+				} finally {
+					// Also when the wait above ran out: the waiter would go on asking, and reporting, for good.
+					await lock.release(holder);
+					await waiting;
+				}
 
 				expect(messages[0]).toBe(
 					'Another process is running the database migrations: waiting for it to finish.'
