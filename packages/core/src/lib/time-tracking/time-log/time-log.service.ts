@@ -131,7 +131,10 @@ import {
 } from '../../invoice-item/invoice-item-billed-time';
 import {
 	IManualTimeEntry,
+	TaskProjectMismatch,
+	assertEditKeepsTaskInProject,
 	assertRequiredContext,
+	projectIdAgreeingWithTask,
 	projectIdForEntry,
 	teamIdForEntry
 } from './organization-tracking-requirements';
@@ -2501,7 +2504,26 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 		const takesTaskProject = false;
 
 		const organizationTeamId = await teamIdForEntry(manager, trackedEmployee, sent, requirements);
-		const teamContext = { ...sent, organizationTeamId };
+		const isTrackerUpload = uploadedByTracker === true;
+		// A project and a task of another project (GARD): time a tracker uploads is filed under the task's project, so
+		// none is lost; an entry a person fills in is refused, for them to fix the pair
+		let onMismatch = TaskProjectMismatch.REFUSE;
+		if (isTrackerUpload) {
+			onMismatch = TaskProjectMismatch.CORRECT;
+		}
+		const agreedProjectId = await projectIdAgreeingWithTask(
+			manager,
+			trackedEmployee,
+			sent,
+			onMismatch,
+			(correction) =>
+				this.logger.warn(
+					`Time uploaded by the tracker of employee ${employee.id} named project ` +
+						`${correction.sentProjectId} and task ${correction.taskId} of project ` +
+						`${correction.taskProjectId}: filed under the task's project.`
+				)
+		);
+		const teamContext = { ...sent, organizationTeamId, projectId: agreedProjectId };
 		const projectId = await projectIdForEntry(
 			manager,
 			trackedEmployee,
@@ -2510,7 +2532,6 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			takesTaskProject
 		);
 		const entry = { ...teamContext, projectId };
-		const isTrackerUpload = uploadedByTracker === true;
 		// A break is not work: the fields work must name (team, project, task) are not asked of it
 		const checksWorkFields = !isTrackerUpload && !isBreak(sent);
 		if (checksWorkFields) {
@@ -2775,6 +2796,19 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			if (String(timeLog.employeeId) !== String(employeeId)) {
 				await this.assertMovableToAnotherEmployee(id);
 			}
+
+			// An edit that leaves the entry with a project and a task of another project is refused before anything is
+			// cut or written; an entry stored with that pair keeps it while only its time is edited (GARD)
+			const editedContext = {
+				projectId: request.projectId === undefined ? timeLog.projectId : request.projectId,
+				taskId: request.taskId === undefined ? timeLog.taskId : request.taskId
+			};
+			await assertEditKeepsTaskInProject(
+				this.typeOrmRepository.manager,
+				{ employeeId, organizationId: timeLog.organizationId, tenantId },
+				timeLog,
+				editedContext
+			);
 
 			// The tags the update files the entry under, checked before anything is cut or written: left out, the entry
 			// keeps its own (ever-co/ever-gauzy#12029)

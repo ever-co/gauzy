@@ -66,10 +66,17 @@ describe('TimerService.startTimer filing the log under the task project', () => 
 		}
 	);
 
-	it('keeps the project a start names', async () => {
+	it('keeps the project a start names, when it is the one of the task', async () => {
+		await service.startTimer({ source: TimeLogSourceEnum.TEAMS, taskId: 'task-1', projectId: 'project-of-task' });
+
+		expect(loggedProjectId()).toBe('project-of-task');
+	});
+
+	it('keeps the project a start names for a task without a project', async () => {
+		findTask.mockResolvedValue({ id: 'task-1', projectId: null });
+
 		await service.startTimer({ source: TimeLogSourceEnum.TEAMS, taskId: 'task-1', projectId: 'project-named' });
 
-		expect(findTask).not.toHaveBeenCalled();
 		expect(loggedProjectId()).toBe('project-named');
 	});
 

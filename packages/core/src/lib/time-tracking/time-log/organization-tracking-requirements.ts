@@ -20,6 +20,27 @@ export interface ITrackedContext {
 	taskId?: ID | null;
 }
 
+/** The code of the refusal of a time entry whose task belongs to another project than the one it names. */
+export const TASK_PROJECT_MISMATCH = 'TASK_PROJECT_MISMATCH';
+
+/**
+ * What happens to a time entry that names a project and a task of another project (GARD):
+ * - `CORRECT`: the entry is filed under the task's project. For timers and tracker uploads, whose time must not be
+ *   lost to a refusal the employee may never see.
+ * - `REFUSE`: the entry is refused with a 400. For entries a person fills in a form, who can fix the pair at once.
+ */
+export enum TaskProjectMismatch {
+	CORRECT = 'correct',
+	REFUSE = 'refuse'
+}
+
+/** A project named by an entry and replaced by the project of the entry's task. */
+export interface ITaskProjectCorrection {
+	taskId: ID;
+	sentProjectId: ID;
+	taskProjectId: ID;
+}
+
 /** A manual time entry, and whether a tracker uploaded it (see `CreateManualTimeLogDTO.uploadedByTracker`). */
 export type IManualTimeEntry = IManualTimeInput & { uploadedByTracker?: boolean };
 
@@ -106,6 +127,82 @@ export async function projectIdForEntry(
 		return null;
 	}
 	return await defaultProjectIdOfTeam(manager, employee, organizationTeamId);
+}
+
+/**
+ * The project of a time entry that names both a project and a task, held to the task's own project (GARD): a client
+ * that keeps a task selected after its project changed would otherwise file time under a project the task is not in.
+ * An entry without a project or without a task, a task without a project and a task that is not found in the
+ * employee's organization are left as sent.
+ *
+ * @param manager Reads the task.
+ * @param employee The employee the entry is for; the task is read in their organization.
+ * @param context The entry as sent.
+ * @param onMismatch Whether a project other than the task's is replaced by the task's or refused.
+ * @param onCorrected Told of the replacement, when one is made.
+ * @returns The project the entry is filed under.
+ * @throws BadRequestException with the code TASK_PROJECT_MISMATCH, when `onMismatch` refuses.
+ */
+export async function projectIdAgreeingWithTask(
+	manager: EntityManager,
+	employee: ITrackedEmployee,
+	context: ITrackedContext,
+	onMismatch: TaskProjectMismatch,
+	onCorrected?: (correction: ITaskProjectCorrection) => void
+): Promise<ID | null | undefined> {
+	const { projectId, taskId } = context;
+	if (!projectId || !taskId) {
+		return projectId;
+	}
+	const taskProjectId = await projectIdOfTask(manager, employee, taskId);
+	const agrees = !taskProjectId || String(taskProjectId) === String(projectId);
+	if (agrees) {
+		return projectId;
+	}
+	if (onMismatch === TaskProjectMismatch.REFUSE) {
+		throw taskProjectMismatchRefusal(projectId, taskId, taskProjectId);
+	}
+	onCorrected?.({ taskId, sentProjectId: projectId, taskProjectId });
+	return taskProjectId;
+}
+
+/**
+ * Refuses an edit that leaves a time entry with a project and a task of another project, unless the entry was stored
+ * with that very pair: an entry recorded before this rule can still have its time edited.
+ *
+ * @param manager Reads the task.
+ * @param employee The employee the entry is for.
+ * @param stored The entry as stored.
+ * @param edited The entry as the edit leaves it.
+ * @throws BadRequestException with the code TASK_PROJECT_MISMATCH.
+ */
+export async function assertEditKeepsTaskInProject(
+	manager: EntityManager,
+	employee: ITrackedEmployee,
+	stored: ITrackedContext,
+	edited: ITrackedContext
+): Promise<void> {
+	const keepsProject = String(stored.projectId ?? '') === String(edited.projectId ?? '');
+	const keepsTask = String(stored.taskId ?? '') === String(edited.taskId ?? '');
+	if (keepsProject && keepsTask) {
+		return;
+	}
+	await projectIdAgreeingWithTask(manager, employee, edited, TaskProjectMismatch.REFUSE);
+}
+
+/** The refusal of an entry whose task belongs to another project, in Polish and in English. */
+function taskProjectMismatchRefusal(projectId: ID, taskId: ID, taskProjectId: ID): BadRequestException {
+	const message =
+		'Zadanie należy do innego projektu niż wybrany. Wybierz projekt tego zadania albo inne zadanie i zapisz ponownie. ' +
+		'/ The task belongs to another project than the one selected. Pick the project of the task, or another task, and save again.';
+	return new BadRequestException({
+		message,
+		code: TASK_PROJECT_MISMATCH,
+		fields: ['projectId', 'taskId'],
+		projectId,
+		taskId,
+		taskProjectId
+	});
 }
 
 /**

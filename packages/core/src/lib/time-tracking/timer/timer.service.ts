@@ -86,7 +86,9 @@ import {
 import { TimesheetFirstOrCreateCommand, TimesheetRecalculateCommand } from '../timesheet/commands';
 import { generateTimeSlots } from '../time-slot/utils';
 import {
+	TaskProjectMismatch,
 	assertRequiredContext,
+	projectIdAgreeingWithTask,
 	projectIdForEntry,
 	teamIdForEntry
 } from '../time-log/organization-tracking-requirements';
@@ -583,7 +585,22 @@ export class TimerService {
 		});
 
 		const takesTaskProject = PROJECT_FROM_TASK_SOURCES.includes(source);
-		const startContext = { taskId, organizationTeamId: teamIdToLog, projectId: request.projectId };
+		// A start that names a project and a task of another project is filed under the task's project, never refused:
+		// the timer must start, or the employee's time is lost (GARD)
+		const sentContext = { taskId, organizationTeamId: teamIdToLog, projectId: request.projectId };
+		const agreedProjectId = await projectIdAgreeingWithTask(
+			manager,
+			trackedEmployee,
+			sentContext,
+			TaskProjectMismatch.CORRECT,
+			(correction) =>
+				this.logger.warn(
+					`Timer start of employee ${employeeId} (${source ?? 'no source'}) named project ` +
+						`${correction.sentProjectId} and task ${correction.taskId} of project ` +
+						`${correction.taskProjectId}: filed under the task's project.`
+				)
+		);
+		const startContext = { ...sentContext, projectId: agreedProjectId };
 		const projectIdToLog = await projectIdForEntry(
 			manager,
 			trackedEmployee,
