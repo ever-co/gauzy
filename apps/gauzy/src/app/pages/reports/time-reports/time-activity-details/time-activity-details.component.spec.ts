@@ -49,8 +49,15 @@ describe('TimeActivityDetailsComponent', () => {
 		previous: ITimeLog[] = []
 	) => {
 		const dialogRef = { close: jest.fn() };
-		const entryDialog = new Subject<unknown>();
-		const dialogService = { open: jest.fn(() => ({ onClose: entryDialog.asObservable() })) };
+		// Each entry dialog opened closes on its own stream, as a real one does
+		const entryDialogs: Subject<unknown>[] = [];
+		const dialogService = {
+			open: jest.fn(() => {
+				const closed = new Subject<unknown>();
+				entryDialogs.push(closed);
+				return { onClose: closed.asObservable() };
+			})
+		};
 		// The day's read asks for relations; the day before's asks for none
 		const timesheet = {
 			getTimeLogs: jest.fn(async (_request: IGetTimeLogReportInput, relations: string[]) =>
@@ -84,7 +91,7 @@ describe('TimeActivityDetailsComponent', () => {
 			groupBy: ReportGroupFilterEnum.date
 		} as IGetTimeLogReportInput;
 		component.ngOnInit();
-		return { component, dialogRef, entryDialog, timesheet };
+		return { component, dialogRef, entryDialogs, timesheet };
 	};
 
 	afterEach(() => TestBed.resetTestingModule());
@@ -205,17 +212,22 @@ describe('TimeActivityDetailsComponent', () => {
 	});
 
 	it('tells the report an entry changed, however the dialog is closed', async () => {
-		const { component, dialogRef, entryDialog, timesheet } = build([log('a', '2026-11-02T09:00:00.000Z', 3600)]);
+		const { component, dialogRef, entryDialogs, timesheet } = build([log('a', '2026-11-02T09:00:00.000Z', 3600)]);
 		await settle();
 		expect(component.entryChanged).toBe(false);
 
+		// Dismissed without a change
 		component.openEntry(component.entries[0]);
-		entryDialog.next(null);
+		entryDialogs[0].next(null);
+		entryDialogs[0].complete();
 		expect(component.entryChanged).toBe(false);
 
+		// Opened again, and saved from that second dialog
+		component.openEntry(component.entries[0]);
+		expect(entryDialogs).toHaveLength(2);
 		const markForCheck = TestBed.inject(ChangeDetectorRef).markForCheck as jest.Mock;
 		markForCheck.mockClear();
-		entryDialog.next({ id: 'a' });
+		entryDialogs[1].next({ id: 'a' });
 		// The reload shows at once: no PDF of the day being read again
 		expect(component.loading).toBe(true);
 		expect(component.exportReady).toBe(false);
@@ -227,6 +239,42 @@ describe('TimeActivityDetailsComponent', () => {
 
 		component.close();
 		expect(dialogRef.close).toHaveBeenCalledWith(true);
+	});
+
+	it('makes the PDF only once the day before has answered, and without the comparison when it fails', async () => {
+		const day = [log('a', '2026-11-04T09:00:00.000Z', 3600)];
+		const { component, timesheet } = build(day);
+		await settle();
+		expect(component.exportReady).toBe(true);
+
+		// The day before is read last
+		let answerPrevious: (logs: ITimeLog[]) => void = () => undefined;
+		timesheet.getTimeLogs.mockImplementation((_request: IGetTimeLogReportInput, relations: string[]) =>
+			relations.length ? Promise.resolve(day) : new Promise<ITimeLog[]>((resolve) => (answerPrevious = resolve))
+		);
+		component.stepDay(1);
+		await settle();
+		expect(component.loading).toBe(false);
+		expect(component.exportReady).toBe(false);
+
+		answerPrevious([log('b', '2026-11-03T09:00:00.000Z', 1800)]);
+		await settle();
+		expect(component.previousSpent).toBe(1800);
+		expect(component.exportReady).toBe(true);
+
+		// The day before cannot be read: the PDF is made without the comparison
+		const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+		try {
+			timesheet.getTimeLogs.mockImplementation((_request: IGetTimeLogReportInput, relations: string[]) =>
+				relations.length ? Promise.resolve(day) : Promise.reject(new Error('timeout'))
+			);
+			component.stepDay(-1);
+			await settle();
+			expect(component.previousSpent).toBeNull();
+			expect(component.exportReady).toBe(true);
+		} finally {
+			consoleError.mockRestore();
+		}
 	});
 
 	it("bounds a day by its own offset in the report's zone, whatever today's is", async () => {

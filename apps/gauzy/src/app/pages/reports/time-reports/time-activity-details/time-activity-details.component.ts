@@ -190,15 +190,20 @@ export class TimeActivityDetailsComponent implements OnInit {
 	private loadTicket = 0;
 	/** An entry is open in its own dialog on top of this one: the arrow keys are its, not ours. */
 	private entryOpen = false;
+	/** The day before is being read: the PDF waits for its comparison. */
+	private previousLoading = false;
 
 	/** Whether an entry was changed from here, however the dialog is closed. */
 	get entryChanged(): boolean {
 		return this.changed;
 	}
 
-	/** Whether the PDF can be made: the day's entries are in. */
+	/**
+	 * Whether the PDF can be made: the day's entries are in, and the read of the day before has answered (when it
+	 * fails, the PDF is made without the comparison, as the dialog shows none).
+	 */
 	get exportReady(): boolean {
-		return !this.loading && !this.failed;
+		return !this.loading && !this.failed && !this.previousLoading;
 	}
 
 	ngOnInit(): void {
@@ -675,6 +680,7 @@ export class TimeActivityDetailsComponent implements OnInit {
 			return;
 		}
 		const ticket = this.loadTicket;
+		this.previousLoading = true;
 		try {
 			const logs = await this._timesheetService.getTimeLogs(this.dayRequest(this.dayAway(-1), false), []);
 			if (ticket !== this.loadTicket) {
@@ -686,6 +692,10 @@ export class TimeActivityDetailsComponent implements OnInit {
 		} catch (error) {
 			console.error('Error while loading the day before of the time and activity details', error);
 		} finally {
+			// A newer read of the day before is under way: it, not this one, ends the wait
+			if (ticket === this.loadTicket) {
+				this.previousLoading = false;
+			}
 			this._cd.markForCheck();
 		}
 	}
