@@ -263,12 +263,14 @@ describe('PublicStatsService.getPublicStats', () => {
 				.mockReturnValue({ id: 'u1', tenantId: 'tenant-a' } as any);
 			counts.organizations.mockResolvedValueOnce(1);
 			counts.tasks.mockResolvedValueOnce(2);
+			counts.timeLogs.mockResolvedValueOnce(3);
+			counts.timesheets.mockResolvedValueOnce(4);
 			const own = await service.getPublicStats();
-			expect([own.organizations, own.tasks]).toEqual([1, 2]);
+			expect([own.organizations, own.tasks, own.timeLogs, own.timesheets]).toEqual([1, 2, 3, 4]);
 
 			caller.mockReturnValue(null);
 			const shared = await service.getPublicStats();
-			expect([shared.organizations, shared.tasks]).toEqual([9, 60]);
+			expect([shared.organizations, shared.tasks, shared.timeLogs, shared.timesheets]).toEqual([9, 60, 900, 40]);
 			// Counted again for the next caller, not answered from the signed-in caller's figures
 			for (const count of [counts.organizations, counts.tasks, counts.timeLogs, counts.timesheets]) {
 				expect(count).toHaveBeenCalledTimes(2);

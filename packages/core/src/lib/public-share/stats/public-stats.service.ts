@@ -70,10 +70,10 @@ export function publicStatsCacheControl(ttlMs: number): string {
  * and nothing else (see {@link PublicStats}).
  *
  * The route is public and the statements run over the whole database (the screenshot, activity and time-slot
- * tables each hold millions of rows on a busy installation), so one computation per window
- * (`PUBLIC_STATS_TTL_MS`, one hour by default) serves every caller, concurrent callers share the computation
- * in flight, and once the window has passed the previous figures are answered at once while the recount runs
- * behind the request: the counts move slowly, and no visitor waits on a table scan.
+ * tables each hold millions of rows on a busy installation, the time-log table hundreds of thousands), so one
+ * computation per window (`PUBLIC_STATS_TTL_MS`, one hour by default) serves every caller, concurrent callers
+ * share the computation in flight, and once the window has passed the previous figures are answered at once
+ * while the recount runs behind the request: the counts move slowly, and no visitor waits on a table scan.
  */
 @Injectable()
 export class PublicStatsService {
