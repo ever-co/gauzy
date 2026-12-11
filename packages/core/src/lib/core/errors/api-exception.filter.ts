@@ -7,6 +7,7 @@ import { toApiErrorBody } from './api-error-body';
 import { ApiException } from './api-exception';
 import { describeDatabaseError, isDatabaseErrorPayload } from './database-error';
 import { DatabaseErrorFilter } from './database-error.filter';
+import { ErrorOccurrenceReporter } from './error-occurrence-reporter';
 import { isHttpHost } from './execution-host';
 
 /**
@@ -45,11 +46,16 @@ export class ApiExceptionFilter extends BaseExceptionFilter {
 	 * @param applicationRef - The HTTP adapter. It must be supplied: `BaseExceptionFilter` resolves
 	 * it through optional injection, which does not run for an instance constructed outside DI,
 	 * and without it the reply cannot be written at all.
+	 * @param occurrences - Where a server error goes once its reply is written; nowhere when left out. The delegate
+	 * reports the errors it answers, so each error is reported once, by the filter that wrote its reply.
 	 */
-	constructor(applicationRef?: HttpServer) {
+	constructor(
+		applicationRef?: HttpServer,
+		private readonly occurrences: ErrorOccurrenceReporter = new ErrorOccurrenceReporter()
+	) {
 		super(applicationRef);
 		// The delegate needs the adapter for its own `super.catch(...)` call.
-		this.database = new DatabaseErrorFilter(applicationRef);
+		this.database = new DatabaseErrorFilter(applicationRef, occurrences);
 	}
 
 	/**
@@ -70,6 +76,7 @@ export class ApiExceptionFilter extends BaseExceptionFilter {
 
 		if (exception instanceof ApiException) {
 			this.writeEnvelope(exception, host);
+			this.occurrences.report(exception, host);
 			return;
 		}
 
@@ -82,6 +89,7 @@ export class ApiExceptionFilter extends BaseExceptionFilter {
 					new ApiException(exception.getStatus(), ApiErrorCode.INTERNAL_ERROR, describeDatabaseError(driver)),
 					host
 				);
+				this.occurrences.report(exception, host);
 				return;
 			}
 
@@ -93,7 +101,9 @@ export class ApiExceptionFilter extends BaseExceptionFilter {
 		// metatype here, and the response interceptor has already normalised anything else. It is
 		// kept, rather than assumed, because the decorator is the only thing making it unreachable
 		// and a widened decorator must not quietly turn a 5xx into an unhandled error.
-		super.catch(toSafeHttpException(exception), host);
+		const answered = toSafeHttpException(exception);
+		super.catch(answered, host);
+		this.occurrences.report(answered, host, exception);
 	}
 
 	/**

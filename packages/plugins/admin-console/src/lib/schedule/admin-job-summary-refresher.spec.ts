@@ -108,6 +108,49 @@ describe('AdminJobSummaryRefresher', () => {
 		expect(summaryTable.rows).toEqual([expect.objectContaining({ jobId: OUTBOX, runs14d: 1 })]);
 	});
 
+	it('tells its listeners a job whose run is over, and not one whose run is still going', async () => {
+		let finish: () => void = () => undefined;
+		const inFlight = new Promise<void>((resolve) => {
+			finish = resolve;
+		});
+		const { refresher, scheduler } = refresherOver([
+			scheduledJob(OUTBOX),
+			scheduledJob(REMINDERS, () => inFlight, { cron: undefined, intervalMs: 3_600_000 })
+		]);
+		const over: string[] = [];
+		refresher.onRunOver((jobId) => over.push(jobId));
+		refresher.noteRun(OUTBOX);
+		refresher.noteRun(REMINDERS);
+		await scheduler.triggerNow(OUTBOX);
+		const reminders = scheduler.triggerNow(REMINDERS);
+
+		await refresher.refreshRan();
+		expect(over).toEqual([OUTBOX]);
+
+		finish();
+		await reminders;
+		await refresher.refreshRan();
+		expect(over).toEqual([OUTBOX, REMINDERS]);
+	});
+
+	it('tells its listeners a run is over when the summary could not be written, and goes on whatever a listener throws', async () => {
+		const { refresher, scheduler, summaryTable, summaries } = refresherOver();
+		jest.spyOn(summaries, 'refresh').mockRejectedValueOnce(new Error('connection refused'));
+		const over: string[] = [];
+		refresher.onRunOver(() => {
+			throw new Error('listener failed');
+		});
+		refresher.onRunOver((jobId) => over.push(jobId));
+		refresher.noteRun(OUTBOX);
+		await scheduler.triggerNow(OUTBOX);
+
+		await expect(refresher.refreshRan()).rejects.toThrow('"outbox-dispatch" (connection refused)');
+		await refresher.refreshRan();
+
+		expect(over).toEqual([OUTBOX, OUTBOX]);
+		expect(summaryTable.rows).toEqual([expect.objectContaining({ jobId: OUTBOX, runs14d: 1 })]);
+	});
+
 	it('rebuilds every job this process registers and every job summarized before', async () => {
 		const { refresher, summaryTable } = refresherOver();
 		summaryTable.seed({

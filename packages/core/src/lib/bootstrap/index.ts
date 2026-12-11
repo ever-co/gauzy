@@ -52,7 +52,12 @@ import {
 	orderPluginMigrations
 } from '@gauzy/plugin';
 import { MultiORMEnum, getORMType } from '../core/utils';
-import { ApiExceptionFilter, DatabaseErrorFilter } from '../core/errors';
+import {
+	ApiExceptionFilter,
+	DatabaseErrorFilter,
+	ErrorOccurrenceReporter,
+	resolveErrorOccurrenceSink
+} from '../core/errors';
 import { RequestContextMiddleware } from '../core/context';
 import { coreEntities } from '../core/entities';
 import { coreSubscribers } from '../core/entities/subscribers';
@@ -414,7 +419,11 @@ export async function bootstrap(pluginConfig?: Partial<ApplicationPluginConfig>)
 	// The adapter MUST be passed: BaseExceptionFilter resolves it through @Optional() @Inject(),
 	// which only runs under DI. Constructed with `new`, it would have none, and super.catch() would
 	// throw while handling every ordinary HttpException.
-	app.useGlobalFilters(new DatabaseErrorFilter(app.getHttpAdapter()));
+	//
+	// Both filters hand each server error to the sink a plugin bound to ERROR_OCCURRENCE_SINK once its reply is
+	// written; with none bound they hand nothing over.
+	const errorOccurrences = new ErrorOccurrenceReporter(resolveErrorOccurrenceSink(app));
+	app.useGlobalFilters(new DatabaseErrorFilter(app.getHttpAdapter(), errorOccurrences));
 
 	// The error envelope. It is registered SECOND on purpose, and that order is load-bearing:
 	// Nest reverses the global filter list before it selects the first match
@@ -427,7 +436,7 @@ export async function bootstrap(pluginConfig?: Partial<ApplicationPluginConfig>)
 	// The database filter's line above is NOT removed and must not be: it is the net that keeps
 	// database internals out of responses if this filter is ever reverted, and the envelope filter
 	// delegates to that same filter's own `catch` for every exception it does not own.
-	app.useGlobalFilters(new ApiExceptionFilter(app.getHttpAdapter()));
+	app.useGlobalFilters(new ApiExceptionFilter(app.getHttpAdapter(), errorOccurrences));
 
 	// Get the AppService
 	const appService = app.select(AppModule).get(AppService);

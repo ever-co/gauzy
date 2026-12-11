@@ -3,21 +3,10 @@ import { getConfig } from '@gauzy/config';
 import { AdminProcessKind, IAdminHeartbeatPlugin } from '@gauzy/contracts';
 import { SchedulerService } from '@gauzy/scheduler';
 import { pluginClassName } from '../common/plugin-class-name';
+import { releaseOf } from '../common/process-release';
 import { AdminWorkerHeartbeatService } from '../workers/admin-worker-heartbeat.service';
 import { ADMIN_CONSOLE_NODE_ID } from './admin-console-node';
 import { toHeartbeatJob } from './scheduled-jobs';
-
-/** The longest release the heartbeat's `release` column holds. */
-const RELEASE_LENGTH = 40;
-
-/** The release this process runs, as the deployment states it, or none. */
-function releaseOf(env: NodeJS.ProcessEnv): string | null {
-	const release = env['GAUZY_APP_VERSION']?.trim();
-	if (!release) {
-		return null;
-	}
-	return release.slice(0, RELEASE_LENGTH);
-}
 
 /** The plugins this process loaded, by class name. */
 function loadedPlugins(): IAdminHeartbeatPlugin[] {
