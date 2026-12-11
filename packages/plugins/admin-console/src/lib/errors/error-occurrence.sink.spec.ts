@@ -13,7 +13,9 @@ jest.mock('@gauzy/core', () => ({
 import { HttpException, Logger } from '@nestjs/common';
 import { AdminErrorKind } from '@gauzy/contracts';
 import { IHttpErrorOccurrence } from '@gauzy/core';
+import * as deadLetterMask from '../dead-letters/dead-letter-mask';
 import { ERROR_BUFFER_CAPACITY, ErrorOccurrenceSink } from './error-occurrence.sink';
+import { MASKED_TEXT_MAX_LENGTH } from './error-scrubber';
 
 const ACME_TENANT = '11111111-1111-4111-8111-111111111111';
 const ACME_ORGANIZATION = '22222222-2222-4222-8222-222222222222';
@@ -176,5 +178,30 @@ describe('ErrorOccurrenceSink', () => {
 		).not.toThrow();
 		expect(sink.size()).toBe(0);
 		expect(sink.dropped()).toBe(2);
+	});
+
+	it('masks no more than the first 4 KB of an 80 KB message or frame, cut before a word', () => {
+		const masked = jest.spyOn(deadLetterMask, 'maskDeadLetterText');
+		const messageStart = 'eyJ'.repeat(1_300);
+		const message = `${messageStart} ${'eyJ'.repeat(26_000)}`;
+		const frameStart = `at handler ${'a.'.repeat(1_900)}`;
+		const error = new HttpException(message, 500);
+		error.stack = [
+			`HttpException: ${message}`,
+			`    ${frameStart} ${'a.'.repeat(40_000)}`,
+			...Array.from({ length: 30 }, () => `    at ${'a.'.repeat(2_000)}`)
+		].join('\n');
+		const sink = takingSink();
+
+		sink.recordHttpError(invoiceFailure({ error }));
+
+		const texts = masked.mock.calls.map(([text]) => String(text));
+		expect(message.length).toBeGreaterThan(80_000);
+		expect(texts).toContain(messageStart);
+		expect(texts).toContain(frameStart);
+		expect(Math.max(...texts.map((text) => text.length))).toBeLessThanOrEqual(MASKED_TEXT_MAX_LENGTH);
+		const frameText = texts.filter((text) => text.startsWith('at')).join('');
+		expect(frameText.length).toBeLessThanOrEqual(MASKED_TEXT_MAX_LENGTH);
+		expect(sink.size()).toBe(1);
 	});
 });
