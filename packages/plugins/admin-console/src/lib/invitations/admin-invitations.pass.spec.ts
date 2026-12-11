@@ -11,6 +11,7 @@ import {
 	mikroOrmOutsideRequest
 } from '@gauzy/core/src/lib/core/testing/mikro-orm-outside-request';
 import { AdminConsoleFeatures } from '../admin-console.features';
+import { ADMIN_INVITE_FOLLOW_UP_ENV } from './admin-invitations-switch';
 import {
 	ADMIN_INVITATIONS_FIRST_PASS_MS,
 	ADMIN_INVITATIONS_PASS_MS,
@@ -46,15 +47,69 @@ function build(options: { tenants?: string[]; consoleOff?: string[] } = {}, orm?
 }
 
 describe('AdminInvitationsPass', () => {
+	const followUp = process.env[ADMIN_INVITE_FOLLOW_UP_ENV];
+
 	beforeEach(() => {
 		for (const level of ['log', 'warn', 'debug'] as const) {
 			jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined);
 		}
+		process.env[ADMIN_INVITE_FOLLOW_UP_ENV] = 'true';
 	});
 
 	afterEach(() => {
+		if (followUp === undefined) {
+			delete process.env[ADMIN_INVITE_FOLLOW_UP_ENV];
+		} else {
+			process.env[ADMIN_INVITE_FOLLOW_UP_ENV] = followUp;
+		}
 		jest.useRealTimers();
 		jest.restoreAllMocks();
+	});
+
+	describe('while the deployment has not switched the follow-up on', () => {
+		it.each([
+			['unset', undefined],
+			['empty', ''],
+			['false', 'false'],
+			['not understood', 'yes']
+		])('reminds and expires nothing, %s, even for a tenant using the console', async (_name, value) => {
+			if (value === undefined) {
+				delete process.env[ADMIN_INVITE_FOLLOW_UP_ENV];
+			} else {
+				process.env[ADMIN_INVITE_FOLLOW_UP_ENV] = value;
+			}
+			const { pass, usage, invitations } = build({ tenants: ['tenant-acme'] });
+
+			await pass.followUp(NOW);
+
+			expect(usage.tenantIdsUsingConsole).not.toHaveBeenCalled();
+			expect(invitations.expireLapsed).not.toHaveBeenCalled();
+			expect(invitations.remindAtHalfLife).not.toHaveBeenCalled();
+		});
+
+		it('starts no pass at boot', async () => {
+			delete process.env[ADMIN_INVITE_FOLLOW_UP_ENV];
+			jest.useFakeTimers();
+			const { pass, usage } = build({ tenants: ['tenant-acme'] });
+
+			pass.onApplicationBootstrap();
+			await jest.advanceTimersByTimeAsync(ADMIN_INVITATIONS_FIRST_PASS_MS + ADMIN_INVITATIONS_PASS_MS);
+			await pass.onModuleDestroy();
+
+			expect(usage.tenantIdsUsingConsole).not.toHaveBeenCalled();
+		});
+
+		it('says once that a value it does not understand keeps it off, without the value', () => {
+			process.env[ADMIN_INVITE_FOLLOW_UP_ENV] = 'planted-switch-value-7f3a';
+
+			build();
+
+			expect(Logger.prototype.warn).toHaveBeenCalledTimes(1);
+			expect(Logger.prototype.warn).toHaveBeenCalledWith(expect.stringContaining(ADMIN_INVITE_FOLLOW_UP_ENV));
+			expect(Logger.prototype.warn).not.toHaveBeenCalledWith(
+				expect.stringContaining('planted-switch-value-7f3a')
+			);
+		});
 	});
 
 	it('reads nothing more while no tenant uses the console', async () => {
