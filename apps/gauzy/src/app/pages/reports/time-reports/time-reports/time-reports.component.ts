@@ -12,7 +12,7 @@ import {
 	ReportGroupByFilter,
 	ReportGroupFilterEnum
 } from '@gauzy/contracts';
-import { distinctUntilChange, isEmpty } from '@gauzy/ui-core/common';
+import { distinctUntilChange, isEmpty, LatestRequest } from '@gauzy/ui-core/common';
 import {
 	BaseSelectorFilterComponent,
 	DailyGridComponent,
@@ -67,6 +67,8 @@ export class TimeReportsComponent extends BaseSelectorFilterComponent implements
 	private chartScope: string | null = null;
 	/** The grid's latest rows, added up by day, with the scope of the request they answer. */
 	private gridSeconds: { scope: string; seconds: ITimeActivityDaySeconds } | null = null;
+	/** Keeps the chart's reads in order: only the latest started applies its answer. */
+	private readonly chartRequests = new LatestRequest();
 	public groupBy: ReportGroupByFilter = ReportGroupFilterEnum.date;
 	public datePickerConfig$: Observable<any> = this.dateRangePickerBuilderService.datePickerConfig$;
 	public payloads$: BehaviorSubject<ITimeLogFilters> = new BehaviorSubject(null);
@@ -174,7 +176,8 @@ export class TimeReportsComponent extends BaseSelectorFilterComponent implements
 
 	/**
 	 * Reads the hours logged each day of the range, by the way they were logged, for the chart. While it reads, the
-	 * chart keeps its last figures, dimmed.
+	 * chart keeps its last figures, dimmed. Reads can overlap: only the latest started applies its answer, so an older
+	 * one that answers last never replaces the newer days, nor takes their exact figures away.
 	 */
 	async updateChart() {
 		// Check if organization or request is not available
@@ -183,16 +186,25 @@ export class TimeReportsComponent extends BaseSelectorFilterComponent implements
 		}
 
 		this.loading = true;
+		const ticket = this.chartRequests.start();
 		try {
 			const payloads = this.payloads$.getValue();
-			this.chartDays = ((await this.timesheetService.getDailyReportChart(payloads)) ||
+			const days = ((await this.timesheetService.getDailyReportChart(payloads)) ||
 				[]) as unknown as ITimeActivityChartDay[];
+			if (!this.chartRequests.isLatest(ticket)) {
+				return;
+			}
+			this.chartDays = days;
 			this.chartScope = reportScope(payloads);
 			this.pairChartSeconds();
 		} catch (error) {
-			console.log('Error while retrieving time & activity charts data', error);
+			if (this.chartRequests.isLatest(ticket)) {
+				console.log('Error while retrieving time & activity charts data', error);
+			}
 		} finally {
-			this.loading = false;
+			if (this.chartRequests.isLatest(ticket)) {
+				this.loading = false;
+			}
 		}
 	}
 

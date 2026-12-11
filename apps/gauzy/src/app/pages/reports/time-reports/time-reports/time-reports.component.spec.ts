@@ -227,9 +227,15 @@ describe('TimeReportsComponent', () => {
 			component.organization = { id: 'org-1', tenantId: 'tenant-1' } as IOrganization;
 		});
 
+		/** The chart's request for this one's range, in the date grouping. */
+		const chartPayload = (request: IGetTimeLogReportInput): IGetTimeLogReportInput => ({
+			...request,
+			groupBy: ReportGroupFilterEnum.date
+		});
+
 		/** The chart reads its days for this request, in the date grouping. */
 		const chartReads = async (request: IGetTimeLogReportInput) => {
-			component.payloads$.next({ ...request, groupBy: ReportGroupFilterEnum.date });
+			component.payloads$.next(chartPayload(request));
 			await flush();
 		};
 
@@ -267,6 +273,38 @@ describe('TimeReportsComponent', () => {
 			expect(component.chartSeconds).toBeNull();
 			await gridAnswers([]);
 			expect(component.chartSeconds).toEqual({});
+		});
+
+		it('keeps the newer range’s days and figures when an older chart read answers last', async () => {
+			const answers: ((days: unknown) => void)[] = [];
+			jest.spyOn(TestBed.inject(TimesheetService), 'getDailyReportChart').mockImplementation(
+				() => new Promise((resolve) => answers.push(resolve)) as never
+			);
+			const october = reads[0].payload;
+			const november = { ...october, startDate: '2026-11-01 00:00:00', endDate: '2026-11-30 23:59:59' };
+			const novemberDays = [{ date: '2026-11-02', value: { TRACKED: 7.5 } }];
+			component.payloads$.next(chartPayload(october));
+			component.payloads$.next(chartPayload(november));
+			component.onReportLoaded({
+				request: november,
+				logs: [
+					{
+						employee: { id: 'e-1' },
+						logs: [{ date: '2026-11-02', projectLogs: [{ tasks: [{ duration: 27170 }] }] }]
+					}
+				] as unknown as IReportDayData[]
+			});
+
+			answers[1](novemberDays);
+			await flush();
+			expect(component.chartSeconds).toEqual({ '2026-11-02': 27170 });
+
+			// October's read answers last: it is not the chart's any more
+			answers[0]([{ date: '2026-10-01', value: { TRACKED: 7.5 } }]);
+			await flush();
+			expect(component.chartDays).toEqual(novemberDays);
+			expect(component.chartSeconds).toEqual({ '2026-11-02': 27170 });
+			expect(component.loading).toBe(false);
 		});
 	});
 });
