@@ -31,6 +31,7 @@ import {
 	SubscriptionBillingStatus,
 	SubscriptionStatus
 } from '../subscription.types';
+import { SUBSCRIPTION_BILLING_RUN_DEADLINE_MS, SUBSCRIPTION_BILLING_RUN_LEASE_MS } from './subscription-billing-run.operation';
 import { SUBSCRIPTION_BILLING_RUN_COMPLETED, SubscriptionBillingRunService } from './subscription-billing-run.service';
 
 const TENANT = '00000000-0000-4000-8000-000000000001';
@@ -62,7 +63,8 @@ const subscriptionRow = (id: string, overrides: Row = {}): Row => ({
 /**
  * The operation runtime, reduced to what a run uses: one live operation per aggregate, a key that answers with the
  * operation it opened, and an execution that runs the registered steps in order, each reading the outputs of the
- * steps before it, the last step's output becoming the result.
+ * steps before it, the last step's output becoming the result. As the platform's runtime does, it fixes the deadline
+ * when the operation opens and refuses a step that would start after it.
  */
 function operationRuntime(registry: OperationRegistry) {
 	const operations: Row[] = [];
@@ -88,7 +90,7 @@ function operationRuntime(registry: OperationRegistry) {
 				return { operation: live, created: false };
 			}
 
-			registry.require(input.type);
+			const definition = registry.require(input.type);
 
 			const operation = {
 				id: `operation-${++sequence}`,
@@ -97,7 +99,8 @@ function operationRuntime(registry: OperationRegistry) {
 				input: input.input,
 				idempotencyKey: input.idempotencyKey,
 				aggregateType: input.aggregateType,
-				aggregateId: input.aggregateId
+				aggregateId: input.aggregateId,
+				deadlineAt: new Date(Date.now() + (definition.defaultDeadlineMs ?? 15 * 60 * 1000))
 			};
 
 			operations.push(operation);
@@ -118,9 +121,18 @@ function operationRuntime(registry: OperationRegistry) {
 			const done: Row[] = [];
 
 			for (const step of [...definition.steps].sort((left, right) => left.order - right.order)) {
-				const context = { operationId, stepName: step.name, cancelRequested: async () => false } as never;
+				const context = {
+					operationId,
+					stepName: step.name,
+					deadlineAt: operation.deadlineAt,
+					cancelRequested: async () => false
+				} as never;
 
 				try {
+					if (Date.now() >= operation.deadlineAt.getTime()) {
+						throw new Error('DEADLINE_EXCEEDED: The operation passed its deadline and was not continued.');
+					}
+
 					const produced = (await step.invoke(JSON.parse(JSON.stringify({ ...operation.input, outputs })), context)) as Row | undefined;
 
 					outputs[step.name] = JSON.parse(JSON.stringify(produced?.output ?? {}));
@@ -274,7 +286,7 @@ describe('SubscriptionBillingRunService', () => {
 				aggregateType: 'organization',
 				aggregateId: ORG,
 				status: OperationStatus.COMPLETED,
-				input: { asOf: NOW.toISOString(), limit: 200, planId: PLAN }
+				input: { asOf: NOW.toISOString(), limit: 200, planId: PLAN, tenantId: TENANT, organizationId: ORG }
 			});
 		});
 
@@ -380,6 +392,135 @@ describe('SubscriptionBillingRunService', () => {
 			});
 			expect(fixture.subscriptionService.billCycle).toHaveBeenCalledTimes(1);
 		});
+
+		it('stops billing a lease before its deadline, so the report still starts in time and the run is reported', async () => {
+			const fixture = runFixture({ subscriptions: [subscriptionRow('subscription-1'), subscriptionRow('subscription-2')] });
+			const opened = Date.now();
+			const clock = jest.spyOn(Date, 'now').mockReturnValue(opened);
+
+			// The first cycle takes the run to half a lease before its deadline: the next one could end past it.
+			fixture.subscriptionService.billCycle.mockImplementationOnce(async (id: string) => {
+				clock.mockReturnValue(opened + SUBSCRIPTION_BILLING_RUN_DEADLINE_MS - SUBSCRIPTION_BILLING_RUN_LEASE_MS / 2);
+
+				return {
+					subscriptionId: id,
+					billingId: `cycle-of-${id}`,
+					status: SubscriptionBillingStatus.PAID,
+					replayed: false,
+					amount: '120.000000',
+					currency: 'USD'
+				};
+			});
+
+			try {
+				const outcome = await fixture.service.run({ planId: PLAN }, { now: NOW });
+
+				expect(fixture.subscriptionService.billCycle).toHaveBeenCalledTimes(1);
+				expect(outcome).toMatchObject({ examined: 1, billed: 1, operationId: 'operation-1' });
+				expect(fixture.operations.operations[0].status).toBe(OperationStatus.COMPLETED);
+				expect(fixture.outbox.append).toHaveBeenCalledTimes(1);
+			} finally {
+				clock.mockRestore();
+			}
+		});
+	});
+
+	describe('re-driven from outside the scope it was opened in', () => {
+		const OTHER_TENANT = '00000000-0000-4000-8000-000000000003';
+		const OTHER_ORG = '00000000-0000-4000-8000-000000000004';
+
+		/**
+		 * Opens a run of Acme's organization that stops before its first step, as one whose process died does, and
+		 * answers its row, for whoever retries or resumes it.
+		 */
+		async function stalledRun(fixture: ReturnType<typeof runFixture>): Promise<Row> {
+			fixture.operations.execute.mockImplementationOnce(async (operationId: string) => ({
+				operation: fixture.operations.operations.find((operation) => operation.id === operationId) as Row,
+				executedSteps: [],
+				finished: false
+			}));
+
+			await fixture.service.start({}, { now: NOW });
+
+			return fixture.operations.operations[0];
+		}
+
+		/** Makes the caller one whose request resolved this tenant and organization. */
+		function callerIn(tenantId: string | null, organizationId: string | null): void {
+			(RequestContext.currentTenantId as jest.Mock).mockReturnValue(tenantId);
+			(RequestContext.currentOrganizationId as jest.Mock).mockReturnValue(organizationId);
+		}
+
+		/** @param fixture The run's fixture. Nothing was read, billed, stamped or appended. */
+		function expectNothingBilled(fixture: ReturnType<typeof runFixture>): void {
+			expect(fixture.subscriptionService.recoverAbandonedChanges).not.toHaveBeenCalled();
+			expect(fixture.subscriptionService.findDueForRun).not.toHaveBeenCalled();
+			expect(fixture.subscriptionService.findOneScoped).not.toHaveBeenCalled();
+			expect(fixture.subscriptionService.billCycle).not.toHaveBeenCalled();
+			expect(fixture.billingService.recordRunOf).not.toHaveBeenCalled();
+			expect(fixture.outbox.append).not.toHaveBeenCalled();
+		}
+
+		it.each([
+			['another organization of its tenant', TENANT, OTHER_ORG],
+			['no organization', TENANT, null],
+			['another tenant', OTHER_TENANT, ORG]
+		])('bills nothing when a caller in %s retries it, and fails it', async (_case, tenantId, organizationId) => {
+			const fixture = runFixture({ subscriptions: [subscriptionRow('subscription-1'), subscriptionRow('subscription-2')] });
+			const stalled = await stalledRun(fixture);
+
+			callerIn(tenantId, organizationId);
+
+			const { operation } = await fixture.operations.execute(stalled.id);
+
+			expect(operation).toMatchObject({
+				status: OperationStatus.COMPENSATED,
+				lastError: expect.stringMatching(/^SUBSCRIPTION_BILLING_RUN_SCOPE_MISMATCH:/)
+			});
+			expectNothingBilled(fixture);
+		});
+
+		it.each(['select', 'bill', 'report'])(
+			'refuses its %s step to a caller of another organization, before it reads or writes anything, and not for a retry',
+			async (name) => {
+				const fixture = runFixture();
+				const stalled = await stalledRun(fixture);
+				const step = fixture.registry
+					.require(SUBSCRIPTION_BILLING_RUN_OPERATION)
+					.steps.find((candidate) => candidate.name === name);
+				const outputs = { select: { subscriptionIds: ['subscription-1'], held: [], refusals: [] }, bill: { outcomes: [] } };
+
+				callerIn(TENANT, OTHER_ORG);
+
+				await expect(
+					step?.invoke({ ...stalled.input, outputs }, { operationId: stalled.id, cancelRequested: async () => false } as never)
+				).rejects.toMatchObject({ code: 'SUBSCRIPTION_BILLING_RUN_SCOPE_MISMATCH', retryable: false });
+				expectNothingBilled(fixture);
+			}
+		);
+
+		it('fails a run opened before runs recorded their scope, rather than bill in the caller’s', async () => {
+			const fixture = runFixture();
+			const stalled = await stalledRun(fixture);
+
+			delete stalled.input.tenantId;
+			delete stalled.input.organizationId;
+
+			const { operation } = await fixture.operations.execute(stalled.id);
+
+			expect(operation.lastError).toMatch(/^SUBSCRIPTION_BILLING_RUN_SCOPE_UNRECORDED:/);
+			expectNothingBilled(fixture);
+		});
+
+		it('bills as it always has when a caller of its own organization retries it', async () => {
+			const fixture = runFixture();
+			const stalled = await stalledRun(fixture);
+
+			const { operation } = await fixture.operations.execute(stalled.id);
+
+			expect(operation).toMatchObject({ status: OperationStatus.COMPLETED, result: { output: { billed: 1 } } });
+			expect(fixture.outbox.append.mock.calls[0][1]).toMatchObject({ tenantId: TENANT, organizationId: ORG });
+		});
 	});
 
 	describe('started in the background', () => {
@@ -418,10 +559,13 @@ describe('SubscriptionBillingRunService', () => {
 			expect(fixture.operations.operations).toHaveLength(1);
 		});
 
-		it('is refused without an organization, before anything is started', async () => {
+		it.each([
+			['an organization', RequestContext.currentOrganizationId],
+			['a tenant', RequestContext.currentTenantId]
+		])('is refused without %s, before anything is started', async (_case, current) => {
 			const fixture = runFixture();
 
-			(RequestContext.currentOrganizationId as jest.Mock).mockReturnValue(undefined);
+			(current as jest.Mock).mockReturnValue(undefined);
 
 			await expect(fixture.service.start({ planId: PLAN }, { now: NOW })).rejects.toThrow(
 				/^SUBSCRIPTION_BILLING_RUN_ORGANIZATION_REQUIRED:/
