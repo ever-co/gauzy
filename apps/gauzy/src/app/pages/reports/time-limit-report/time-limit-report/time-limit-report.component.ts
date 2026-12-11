@@ -292,7 +292,11 @@ export class TimeLimitReportComponent extends BaseSelectorFilterComponent implem
 				date: period.date,
 				endDate: this.periodEnd(period.date),
 				total: lines.length,
-				spent: lines.reduce((sum, line) => sum + (Number(line.row.duration) || 0), 0),
+				// "Spent of limit" compares like with like: time spent by people who have a limit, against those limits.
+				spent: lines.reduce(
+					(sum, line) => sum + ((Number(line.row.limit) || 0) > 0 ? Number(line.row.duration) || 0 : 0),
+					0
+				),
 				limit: lines.reduce((sum, line) => sum + (Number(line.row.limit) || 0), 0),
 				overCount: lines.filter((line) => line.overtime > 0).length,
 				lines: this.sortLines(shown)

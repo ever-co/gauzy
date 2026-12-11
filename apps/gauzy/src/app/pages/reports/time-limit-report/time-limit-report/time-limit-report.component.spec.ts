@@ -147,7 +147,8 @@ describe('TimeLimitReportComponent', () => {
 			await readSections();
 			const [section] = component.sections;
 			expect(section.total).toBe(5);
-			expect(section.spent).toBe(3600 + 5760 + 7920 + 28800 + 5750);
+			// Dee has no limit, so her 28800 seconds stay out of "spent of limit".
+			expect(section.spent).toBe(3600 + 5760 + 7920 + 5750);
 			expect(section.limit).toBe(7200 * 4);
 			expect(section.overCount).toBe(1);
 		});
