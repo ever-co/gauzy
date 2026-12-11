@@ -19,7 +19,7 @@
  * module makes in this release.
  *
  * The page is published at https://docs.gauzy.co/ever-platform/outbound-calls/ from
- * ever-co/ever-gauzy-docs (website/docs/ever-platform/outbound-calls.md): after a --write that
+ * ever-co/gauzy-docs (website/docs/ever-platform/outbound-calls.md): after a --write that
  * changes the tables, copy them there too.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -52,6 +52,19 @@ const cell = (text) =>
 /** The endpoints of a row an installation can call against a contract v1 deployment. */
 const servedEndpoints = (row) => row.endpoints.filter((e) => e.status !== 'not_in_v1');
 
+const endpointName = (e) => `${e.method} ${e.path}`;
+
+/**
+ * The served endpoints of a row this release does not call, though it makes the row, with why: a later contract can
+ * add an endpoint to a row Gauzy makes (`outbound-calls.config.json` `gauzy_rows.<row>.not_called`, keyed by
+ * `METHOD path`).
+ */
+const notCalledOf = (row, config) => config.gauzy_rows?.[String(row.row)]?.not_called ?? {};
+
+/** The served endpoints of a row this release calls. */
+const calledEndpoints = (row, config = CONFIG) =>
+	servedEndpoints(row).filter((e) => !Object.hasOwn(notCalledOf(row, config), endpointName(e)));
+
 /** The rows each module makes, in row order, with the module name. */
 export function usedRows(rows, config = CONFIG) {
 	const out = [];
@@ -67,8 +80,8 @@ export function usedRows(rows, config = CONFIG) {
 
 /**
  * The rows of the contract for the product (up to its phase) this release does not make, with why. A row Gauzy makes
- * only behind a switch that is off by default, outside the table of calls (the contract this release pins lists it
- * for a later version of the API), says so in `outbound-calls.config.json` `gauzy_rows.<row>.not_made`.
+ * only behind a switch that is off by default, outside the table of calls, says so in `outbound-calls.config.json`
+ * `gauzy_rows.<row>.not_made`.
  */
 export function notMade(rows, config = CONFIG) {
 	const used = new Set(Object.values(config.modules).flat());
@@ -90,7 +103,7 @@ export function renderUsed(rows, config = CONFIG) {
 		'| --- | --- | --- | --- | --- | --- | --- |'
 	];
 	for (const { module, row } of usedRows(rows, config)) {
-		const requests = servedEndpoints(row)
+		const requests = calledEndpoints(row, config)
 			.map((e) => `\`${e.method} ${e.path}\``)
 			.join(', ');
 		// Where Gauzy's schedule differs from the contract's description of the row, Gauzy's wins
@@ -106,6 +119,9 @@ export function renderUsed(rows, config = CONFIG) {
 export function renderNotMade(rows, config = CONFIG) {
 	const lines = ['| # | Calls | Why Gauzy does not make them |', '| --- | --- | --- |'];
 	for (const { row, why } of notMade(rows, config)) lines.push(`| ${row.row} | ${cell(row.title)} | ${why} |`);
+	for (const { row } of usedRows(rows, config))
+		for (const [endpoint, why] of Object.entries(notCalledOf(row, config)))
+			lines.push(`| ${row.row} | ${cell(row.title)}: \`${endpoint}\` | ${cell(why)} |`);
 	return lines.join('\n');
 }
 
@@ -175,11 +191,12 @@ export function check({ rows, version }, config = CONFIG) {
 				`${readme}: its request table lists rows ${got.join(', ') || 'none'}, the module makes ${expected.join(', ')}`
 			);
 		for (const { row, requests } of table) {
-			const endpoints = servedEndpoints(rows.find((r) => r.row === row) ?? { endpoints: [] }).map(
-				(e) => `${e.method} ${e.path}`
-			);
+			const contractRow = rows.find((r) => r.row === row) ?? { row, endpoints: [] };
+			const endpoints = calledEndpoints(contractRow, config).map(endpointName);
 			for (const request of requests)
-				if (!endpoints.includes(request))
+				if (Object.hasOwn(notCalledOf(contractRow, config), request))
+					problems.push(`${readme}: row ${row} names ${request}, which the module does not call`);
+				else if (!endpoints.includes(request))
 					problems.push(`${readme}: row ${row} names ${request}, which is not one of its row's`);
 			for (const endpoint of endpoints)
 				if (!requests.includes(endpoint))
@@ -190,8 +207,21 @@ export function check({ rows, version }, config = CONFIG) {
 	for (const [module, readme] of Object.entries(config.readme_mentions ?? {})) {
 		const text = readFileSync(join(REPO_ROOT, readme), 'utf8');
 		for (const n of config.modules[module])
-			for (const e of servedEndpoints(rows.find((r) => r.row === n)))
+			for (const e of calledEndpoints(
+				rows.find((r) => r.row === n),
+				config
+			))
 				if (!text.includes(e.path)) problems.push(`${readme}: does not name ${e.method} ${e.path} (row ${n})`);
+	}
+
+	for (const [n, own] of Object.entries(config.gauzy_rows ?? {})) {
+		const contractRow = rows.find((r) => r.row === Number(n));
+		const served = contractRow ? servedEndpoints(contractRow).map(endpointName) : [];
+		for (const endpoint of Object.keys(own.not_called ?? {}))
+			if (!served.includes(endpoint))
+				problems.push(
+					`tools/ever-platform/outbound-calls.config.json: row ${n} lists ${endpoint} as not called, which is not one of its row's`
+				);
 	}
 
 	const audit = readJson('tools/egress-audit/egress-audit.config.json');

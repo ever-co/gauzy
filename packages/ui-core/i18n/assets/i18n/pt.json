@@ -1419,6 +1419,45 @@
 			"OVER_LIMIT_COUNT": "{{ count }} acima do limite",
 			"NO_ONE_OVER_LIMIT": "Ninguém está acima do limite neste período."
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "Detalhes do orçamento do projeto",
+				"VIEW": "Ver detalhes",
+				"PREVIOUS_PROJECT": "Projeto anterior",
+				"NEXT_PROJECT": "Próximo projeto",
+				"NO_BUDGET": "Nenhum orçamento definido",
+				"BUDGET_HOURS": "Orçamento em horas",
+				"BUDGET_COST": "Orçamento em custo",
+				"TIME_LOGGED": "{{ duration }} registradas",
+				"OVER_BUDGET": "Acima do orçamento",
+				"OVER_BUDGET_NOTE": "Acima do orçamento em {{ over }} ({{ percent }}% do orçamento)",
+				"USED": "Orçamento usado",
+				"MEMBERS": "Membros",
+				"BY_MEMBER": "Por membro",
+				"COST_NOTE": "À taxa guardada em cada registro (a taxa de faturamento do membro para um registro que não guarda nenhuma); quando essa taxa não está definida, à taxa padrão da organização",
+				"COSTS_UNAVAILABLE": "Os custos não são exibidos: não foi possível ler a taxa de faturamento de pelo menos um membro. O detalhamento mostra o tempo no lugar.",
+				"LISTED_LESS_THAN_SPENT": "Os registros listados aqui somam {{ listed }}, menos que os {{ spent }} que o relatório de orçamento conta como gasto.",
+				"COST": "Custo",
+				"BY_WEEK": "Por semana",
+				"BY_MONTH": "Por mês",
+				"NO_TIME": "Nenhum tempo registrado neste projeto neste período.",
+				"OPEN_PROJECT": "Abrir projeto"
+			},
+			"FILTERS": {
+				"SEARCH": "Pesquisar projetos",
+				"BUDGET_TYPE": "Tipo de orçamento",
+				"ALL_TYPES": "Todos os tipos de orçamento",
+				"ANY_USAGE": "Qualquer uso do orçamento",
+				"NEAR_LIMIT": "{{ percent }}–100% usado",
+				"UNDER_LIMIT": "Menos de {{ percent }}% usado",
+				"MEMBER": "Membro",
+				"ALL_MEMBERS": "Todos os membros",
+				"CLEAR": "Limpar filtros",
+				"NO_MATCH": "Nenhum projeto corresponde a estes filtros.",
+				"MEMBERS_LOADING": "Carregando os membros…",
+				"MEMBERS_FAILED": "Não foi possível carregar os membros."
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Abrir o projeto {{ name }}",
@@ -5946,7 +5985,12 @@
 			"REC": "Captura e gravação de tela",
 			"TRADUORA": "Gestão de traduções para equipes",
 			"DEMAND": "Comércio e marketplaces sob demanda",
-			"TECH": "Contrate engenheiros e agentes operados"
+			"TECH": "Contrate engenheiros e agentes operados",
+			"ONE": "A plataforma aberta por trás dos aplicativos Ever",
+			"NOW": "O mercado aberto do tempo",
+			"OPS": "Centro de controle para agentes de IA e equipes",
+			"PAY": "Pagamentos que fluem por segundo",
+			"FIRE": "IA local, ajustada à sua máquina"
 		},
 		"PLACEMENT_TITLE": "Inicializador de aplicativos",
 		"PLACEMENT_DESCRIPTION": "Onde fica o atalho para os outros aplicativos Ever. Vale apenas para este navegador.",
@@ -7671,7 +7715,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Extensão de navegador",
 			"TEAMS": "Equipes",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (versão antiga)",
 			"EMBED": "Cronômetro incorporado"
 		},
 		"LAST_WORKED": "Último trabalho:",

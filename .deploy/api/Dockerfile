@@ -114,23 +114,17 @@ COPY --chown=node:node packages/plugins/product-reviews/package.json ./packages/
 COPY --chown=node:node packages/plugins/videos/package.json ./packages/plugins/videos/
 COPY --chown=node:node packages/plugins/camshot/package.json ./packages/plugins/camshot/
 COPY --chown=node:node packages/plugins/knowledge-base/package.json ./packages/plugins/knowledge-base/
-COPY --chown=node:node packages/plugins/integration-asana/package.json ./packages/plugins/integration-asana/
 COPY --chown=node:node packages/plugins/chat/package.json ./packages/plugins/chat/
-COPY --chown=node:node packages/plugins/integration-linear/package.json ./packages/plugins/integration-linear/
-COPY --chown=node:node packages/plugins/integration-asana/package.json ./packages/plugins/integration-asana/
-COPY --chown=node:node packages/plugins/integration-trello/package.json ./packages/plugins/integration-trello/
 COPY --chown=node:node packages/plugins/realtime/package.json ./packages/plugins/realtime/
 COPY --chown=node:node packages/plugins/task-automations/package.json ./packages/plugins/task-automations/
 COPY --chown=node:node packages/plugins/report-builder/package.json ./packages/plugins/report-builder/
 COPY --chown=node:node packages/plugins/integration-hub/package.json ./packages/plugins/integration-hub/
 COPY --chown=node:node packages/plugins/advanced-access/package.json ./packages/plugins/advanced-access/
 COPY --chown=node:node packages/plugins/changelog/package.json ./packages/plugins/changelog/
-COPY --chown=node:node packages/plugins/chat/package.json ./packages/plugins/chat/
 COPY --chown=node:node packages/plugins/job-search/package.json ./packages/plugins/job-search/
 COPY --chown=node:node packages/plugins/job-proposal/package.json ./packages/plugins/job-proposal/
 COPY --chown=node:node packages/plugins/soundshot/package.json ./packages/plugins/soundshot/
 COPY --chown=node:node packages/plugins/registry/package.json ./packages/plugins/registry/
-COPY --chown=node:node packages/plugins/realtime/package.json ./packages/plugins/realtime/
 COPY --chown=node:node packages/plugins/ai-chat/package.json ./packages/plugins/ai-chat/
 COPY --chown=node:node packages/plugins/ai-provider-anthropic/package.json ./packages/plugins/ai-provider-anthropic/
 COPY --chown=node:node packages/plugins/ai-provider-openai/package.json ./packages/plugins/ai-provider-openai/
@@ -290,23 +284,17 @@ COPY --chown=node:node packages/plugins/product-reviews/package.json ./packages/
 COPY --chown=node:node packages/plugins/videos/package.json ./packages/plugins/videos/
 COPY --chown=node:node packages/plugins/camshot/package.json ./packages/plugins/camshot/
 COPY --chown=node:node packages/plugins/knowledge-base/package.json ./packages/plugins/knowledge-base/
-COPY --chown=node:node packages/plugins/integration-asana/package.json ./packages/plugins/integration-asana/
 COPY --chown=node:node packages/plugins/chat/package.json ./packages/plugins/chat/
-COPY --chown=node:node packages/plugins/integration-linear/package.json ./packages/plugins/integration-linear/
-COPY --chown=node:node packages/plugins/integration-asana/package.json ./packages/plugins/integration-asana/
-COPY --chown=node:node packages/plugins/integration-trello/package.json ./packages/plugins/integration-trello/
 COPY --chown=node:node packages/plugins/realtime/package.json ./packages/plugins/realtime/
 COPY --chown=node:node packages/plugins/task-automations/package.json ./packages/plugins/task-automations/
 COPY --chown=node:node packages/plugins/report-builder/package.json ./packages/plugins/report-builder/
 COPY --chown=node:node packages/plugins/integration-hub/package.json ./packages/plugins/integration-hub/
 COPY --chown=node:node packages/plugins/advanced-access/package.json ./packages/plugins/advanced-access/
 COPY --chown=node:node packages/plugins/changelog/package.json ./packages/plugins/changelog/
-COPY --chown=node:node packages/plugins/chat/package.json ./packages/plugins/chat/
 COPY --chown=node:node packages/plugins/job-search/package.json ./packages/plugins/job-search/
 COPY --chown=node:node packages/plugins/job-proposal/package.json ./packages/plugins/job-proposal/
 COPY --chown=node:node packages/plugins/soundshot/package.json ./packages/plugins/soundshot/
 COPY --chown=node:node packages/plugins/registry/package.json ./packages/plugins/registry/
-COPY --chown=node:node packages/plugins/realtime/package.json ./packages/plugins/realtime/
 COPY --chown=node:node packages/plugins/ai-chat/package.json ./packages/plugins/ai-chat/
 COPY --chown=node:node packages/plugins/ai-provider-anthropic/package.json ./packages/plugins/ai-provider-anthropic/
 COPY --chown=node:node packages/plugins/ai-provider-openai/package.json ./packages/plugins/ai-provider-openai/
@@ -500,6 +488,14 @@ COPY --chown=node:node apps/api/src/assets/seed apps/api/public
 
 COPY --chown=node:node --from=build /srv/gauzy/dist/apps/api .
 
+# The build has two entry points: main.js (the API) and migration.js (the migration CLI, see
+# apps/api/src/migration.ts and additionalEntryPoints in apps/api/project.json). A deployment that sets
+# DB_MIGRATIONS_RUN=false applies its migrations with one run of this image per release:
+#     node migration.js migration:run
+# (in Kubernetes: a Job with `args: ["node", "migration.js", "migration:run"]`, the entrypoint only execs it).
+# Fail the build if either entry is missing rather than ship an image that cannot migrate.
+RUN test -f main.js && test -f migration.js
+
 # Assemble the runtime node_modules in a SINGLE layer, reading the source trees through
 # bind mounts so they are never duplicated into this image:
 #  1. merge the production node_modules from prod-dependencies with cp -rn (no-clobber:
@@ -597,7 +593,10 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     cp -r /mnt/packages/plugins/marketplace/node_modules ./node_modules/@gauzy/plugin-marketplace/ && \
     cp -r /mnt/packages/plugins/search/node_modules ./node_modules/@gauzy/plugin-search/ && \
     if [ -d /mnt/packages/plugins/business-documents/node_modules ]; then cp -r /mnt/packages/plugins/business-documents/node_modules ./node_modules/@gauzy/plugin-business-documents/; fi && \
-    if [ -d /mnt/packages/plugins/admin-console/node_modules ]; then cp -r /mnt/packages/plugins/admin-console/node_modules ./node_modules/@gauzy/plugin-admin-console/; fi
+    if [ -d /mnt/packages/plugins/admin-console/node_modules ]; then cp -r /mnt/packages/plugins/admin-console/node_modules ./node_modules/@gauzy/plugin-admin-console/; fi && \
+    if [ -d /mnt/packages/plugins/integration-hub/node_modules ]; then cp -r /mnt/packages/plugins/integration-hub/node_modules ./node_modules/@gauzy/plugin-integration-hub/; fi && \
+    if [ -d /mnt/packages/plugins/advanced-access/node_modules ]; then cp -r /mnt/packages/plugins/advanced-access/node_modules ./node_modules/@gauzy/plugin-advanced-access/; fi && \
+    if [ -d /mnt/packages/plugins/organization-structure/node_modules ]; then cp -r /mnt/packages/plugins/organization-structure/node_modules ./node_modules/@gauzy/plugin-organization-structure/; fi
 
 RUN mkdir /import && chown node:node /import && touch ormlogs.log && chown node:node ormlogs.log && chown node:node wait && \
     chmod +x wait entrypoint.compose.sh entrypoint.prod.sh && chown -R node:node apps/
@@ -643,4 +642,5 @@ EXPOSE ${API_PORT}
 
 ENTRYPOINT [ "./entrypoint.prod.sh" ]
 
+# The API. To run the pending migrations instead: `node migration.js migration:run` as the command.
 CMD [ "node", "main.js" ]

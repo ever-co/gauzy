@@ -8,9 +8,11 @@ import { EmployeeService } from '../../employee/employee.service';
 import { OrganizationProjectService } from '../../organization-project/organization-project.service';
 import { OrganizationTeamService } from '../../organization-team/organization-team.service';
 import { TenantService } from '../../tenant/tenant.service';
+import { ActivityService } from '../../time-tracking/activity/activity.service';
 import { ScreenshotService } from '../../time-tracking/screenshot/screenshot.service';
 import { MikroOrmTimeSlotRepository } from '../../time-tracking/time-slot/repository/mikro-orm-time-slot.repository';
 import { TypeOrmTimeSlotRepository } from '../../time-tracking/time-slot/repository/type-orm-time-slot.repository';
+import { TimeSlotService } from '../../time-tracking/time-slot/time-slot.service';
 import { UserService } from '../../user/user.service';
 import { PublicStats } from './public-stats.types';
 
@@ -59,14 +61,14 @@ export function publicStatsCacheControl(ttlMs: number): string {
 }
 
 /**
- * The counts behind `GET /public/stats`: the installation's tenants, people, teams, projects, screenshots and
- * tracked hours, as whole numbers and nothing else (see {@link PublicStats}).
+ * The counts behind `GET /public/stats`: the installation's tenants, people, teams, projects, screenshots,
+ * activity records, time slots and tracked hours, as whole numbers and nothing else (see {@link PublicStats}).
  *
- * The route is public and the statements run over the whole database (the screenshot table alone holds
- * millions of rows on a busy installation), so one computation per window (`PUBLIC_STATS_TTL_MS`, one hour
- * by default) serves every caller, concurrent callers share the computation in flight, and once the window
- * has passed the previous figures are answered at once while the recount runs behind the request: the
- * counts move slowly, and no visitor waits on a table scan.
+ * The route is public and the statements run over the whole database (the screenshot, activity and time-slot
+ * tables each hold millions of rows on a busy installation), so one computation per window
+ * (`PUBLIC_STATS_TTL_MS`, one hour by default) serves every caller, concurrent callers share the computation
+ * in flight, and once the window has passed the previous figures are answered at once while the recount runs
+ * behind the request: the counts move slowly, and no visitor waits on a table scan.
  */
 @Injectable()
 export class PublicStatsService {
@@ -83,6 +85,8 @@ export class PublicStatsService {
 		readonly _organizationTeamService: OrganizationTeamService,
 		readonly _organizationProjectService: OrganizationProjectService,
 		readonly _screenshotService: ScreenshotService,
+		readonly _activityService: ActivityService,
+		readonly _timeSlotService: TimeSlotService,
 		readonly _typeOrmTimeSlotRepository: TypeOrmTimeSlotRepository,
 		readonly _mikroOrmTimeSlotRepository: MikroOrmTimeSlotRepository
 	) {}
@@ -156,6 +160,8 @@ export class PublicStatsService {
 				teams,
 				projects,
 				screenshots,
+				activities,
+				timeSlots,
 				hoursTracked
 			] = await Promise.all([
 				this._tenantService.count(),
@@ -167,6 +173,9 @@ export class PublicStatsService {
 				this._organizationTeamService.count(),
 				this._organizationProjectService.count(),
 				this._screenshotService.count(),
+				// Counted the way the screenshots are: every live row of the table, whatever its tenant
+				this._activityService.count(),
+				this._timeSlotService.count(),
 				this.getTrackedHours()
 			]);
 
@@ -178,6 +187,8 @@ export class PublicStatsService {
 				teams,
 				projects,
 				screenshots,
+				activities,
+				timeSlots,
 				hoursTracked,
 				computedAt: computedAt.toISOString()
 			};

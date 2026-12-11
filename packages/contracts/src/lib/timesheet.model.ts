@@ -299,6 +299,10 @@ export enum TimeLogSourceEnum {
 	HUBSTAFF = 'HUBSTAFF',
 	UPWORK = 'UPWORK',
 	TEAMS = 'TEAMS',
+	/**
+	 * Time logs written by the old time tracker that is now Ever Teams. The value is stored in existing rows and
+	 * sent by API clients, so it is kept as is; screens show it with the `TIMESHEET.SOURCES.CLOC` label.
+	 */
 	CLOC = 'CLOC',
 	/** A timer embedded in another product through the Ever Teams kit (widget, script tag or iframe). */
 	EMBED = 'EMBED'
@@ -580,6 +584,13 @@ export interface IGetTimeLogReportInput extends IGetTimeLogInput {
 	notInvoiced?: boolean;
 	/** Keep breaks (time logs of type BREAK) in a read that lists entries. Totals never count breaks. */
 	includeBreaks?: boolean;
+	/**
+	 * On the entry list (`GET /timesheet/time-log`) only: also list the worked time logs that hold no time slot
+	 * (imported or restored time, a timer that has not sent its first slot), which the list leaves out by default while
+	 * the project and client budgets count them. With `activityLevel` the list still keeps to the logs with a slot in
+	 * that range. Every other read drops it, and without it the list answers as it always did.
+	 */
+	includeSlotless?: boolean;
 	/**
 	 * Answer the client rates each log keeps (the entry list and the daily report only), for a caller who may read the
 	 * client rates of every project asked: an admin, or a manager of each project named in `projectIds`. Anyone else

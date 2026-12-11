@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/ever-co/ever-gauzy/security/advisories/new
+    url: https://github.com/ever-co/gauzy/security/advisories/new
     about: Please report security vulnerabilities privately, here or by email (address in SECURITY.md), never in a public issue.
   - name: Documentation
     url: https://docs.gauzy.co

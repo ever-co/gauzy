@@ -1,4 +1,4 @@
-// cspell:ignore elodie
+// cspell:ignore elodie josé
 jest.mock('@gauzy/config', () => ({
 	environment: {
 		demo: false,
@@ -140,8 +140,23 @@ describe('AccountDeletionService', () => {
 			const rows = [{ id: 'u1', email: 'Ada@Example.com' }];
 			const { manager, recorded } = recording(rows);
 
-			await expect((service as any).findUsersByEmail(manager, 'ada@example.com')).resolves.toBe(rows);
+			await expect((service as any).findUsersByEmail(manager, 'ada@example.com')).resolves.toEqual(rows);
 			expect(recorded).toEqual({ sql: 'LOWER(TRIM(user.email)) = :email', params: { email: 'ada@example.com' } });
+		});
+
+		// MySQL's default collations (`utf8mb4_0900_ai_ci`) ignore accents: the equality also hands back `josé@…`, another
+		// person, whose workspace, role and organizations the preview of `jose@…`'s link would show.
+		it('keeps only the address itself among what SQL hands back for an ASCII address', async () => {
+			const { service } = setup();
+			const { manager } = recording([
+				{ id: 'u1', email: ' Jose@Example.com ' },
+				{ id: 'u2', email: 'josé@example.com' },
+				{ id: 'u3', email: 'JOSÉ@EXAMPLE.COM' }
+			]);
+
+			const users = await (service as any).findUsersByEmail(manager, 'jose@example.com');
+
+			expect(users.map(({ id }: { id: string }) => id)).toEqual(['u1']);
 		});
 
 		// SQLite's LOWER leaves `É` as it is (so does Postgres under the C collation), while the address was

@@ -1387,6 +1387,45 @@
 			"OVER_LIMIT_COUNT": "{{ count }} powyżej limitu",
 			"NO_ONE_OVER_LIMIT": "W tym okresie nikt nie przekroczył limitu."
 		},
+		"PROJECT_BUDGET": {
+			"DETAILS": {
+				"TITLE": "Szczegóły budżetu projektu",
+				"VIEW": "Zobacz szczegóły",
+				"PREVIOUS_PROJECT": "Poprzedni projekt",
+				"NEXT_PROJECT": "Następny projekt",
+				"NO_BUDGET": "Nie ustawiono budżetu",
+				"BUDGET_HOURS": "Budżet godzinowy",
+				"BUDGET_COST": "Budżet kosztowy",
+				"TIME_LOGGED": "Zarejestrowano {{ duration }}",
+				"OVER_BUDGET": "Przekroczono budżet",
+				"OVER_BUDGET_NOTE": "Budżet przekroczony o {{ over }} ({{ percent }}% budżetu)",
+				"USED": "Wykorzystany budżet",
+				"MEMBERS": "Członkowie",
+				"BY_MEMBER": "Według członka",
+				"COST_NOTE": "Według stawki zapisanej we wpisie (stawki rozliczeniowej członka dla wpisu bez zapisanej stawki); gdy ta stawka nie jest ustawiona – według domyślnej stawki organizacji",
+				"COSTS_UNAVAILABLE": "Koszty nie są wyświetlane: nie udało się odczytać stawki rozliczeniowej co najmniej jednego członka. Zestawienie pokazuje zamiast nich czas.",
+				"LISTED_LESS_THAN_SPENT": "Wpisy wymienione tutaj dają łącznie {{ listed }}, czyli mniej niż {{ spent }}, które raport budżetu liczy jako wykorzystane.",
+				"COST": "Koszt",
+				"BY_WEEK": "Według tygodnia",
+				"BY_MONTH": "Według miesiąca",
+				"NO_TIME": "W tym okresie nie zarejestrowano czasu w tym projekcie.",
+				"OPEN_PROJECT": "Otwórz projekt"
+			},
+			"FILTERS": {
+				"SEARCH": "Szukaj projektów",
+				"BUDGET_TYPE": "Typ budżetu",
+				"ALL_TYPES": "Wszystkie typy budżetu",
+				"ANY_USAGE": "Dowolne wykorzystanie budżetu",
+				"NEAR_LIMIT": "Wykorzystano {{ percent }}–100%",
+				"UNDER_LIMIT": "Wykorzystano poniżej {{ percent }}%",
+				"MEMBER": "Członek",
+				"ALL_MEMBERS": "Wszyscy członkowie",
+				"CLEAR": "Wyczyść filtry",
+				"NO_MATCH": "Żaden projekt nie pasuje do tych filtrów.",
+				"MEMBERS_LOADING": "Wczytywanie członków…",
+				"MEMBERS_FAILED": "Nie udało się wczytać członków."
+			}
+		},
 		"MANUAL_TIME": {
 			"DETAILS": {
 				"OPEN_PROJECT": "Otwórz projekt {{ name }}",
@@ -5415,7 +5454,12 @@
 			"REC": "Zrzuty i nagrywanie ekranu",
 			"TRADUORA": "Zarządzanie tłumaczeniami dla zespołów",
 			"DEMAND": "Handel i platformy sprzedaży na żądanie",
-			"TECH": "Inżynierowie i agenci do wynajęcia"
+			"TECH": "Inżynierowie i agenci do wynajęcia",
+			"ONE": "Otwarta platforma pod aplikacjami Ever",
+			"NOW": "Otwarty rynek czasu",
+			"OPS": "Centrum sterowania agentami AI i zespołami",
+			"PAY": "Płatności płynące co sekundę",
+			"FIRE": "Lokalna AI dostrojona do Twojej maszyny"
 		},
 		"PLACEMENT_TITLE": "Launcher aplikacji",
 		"PLACEMENT_DESCRIPTION": "Gdzie znajduje się skrót do innych aplikacji Ever. Dotyczy tylko tej przeglądarki.",
@@ -7062,7 +7106,7 @@
 			"HUBSTAFF": "HubStaff",
 			"BROWSER_EXTENSION": "Rozszerzenie przeglądarki",
 			"TEAMS": "Zespoły",
-			"CLOC": "Cloc",
+			"CLOC": "Ever Teams (starsza wersja)",
 			"EMBED": "Osadzony timer"
 		},
 		"LAST_WORKED": "Ostatnia praca:",

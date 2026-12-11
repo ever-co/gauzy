@@ -117,7 +117,8 @@
                   </div>
                   <div role="cell">
                     @if (log?.source) {
-                      <span class="chip">{{ log.source | replace: '_' : ' ' | titlecase }}</span>
+                      <!-- The stored value CLOC is the old time tracker that is now Ever Teams: show its label, not the raw value. -->
+                      <span class="chip">{{ log.source === 'CLOC' ? ('TIMESHEET.SOURCES.CLOC' | translate) : (log.source | replace: '_' : ' ' | titlecase) }}</span>
                     }
                   </div>
                   <div role="cell" class="time-span">

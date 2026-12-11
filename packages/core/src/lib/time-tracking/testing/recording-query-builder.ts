@@ -41,6 +41,11 @@ export class RecordingQueryBuilder {
 		return this;
 	}
 
+	/** A join whose rows are also selected; recorded as the join it is. */
+	innerJoinAndSelect(target?: unknown, alias?: string): this {
+		return this.innerJoin(target, alias);
+	}
+
 	setFindOptions(): this {
 		return this;
 	}

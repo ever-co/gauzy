@@ -29,6 +29,8 @@ describe('PublicStatsController', () => {
 		teams: 2033,
 		projects: 2404,
 		screenshots: 1909960,
+		activities: 48211507,
+		timeSlots: 1241770,
 		hoursTracked: 183349,
 		computedAt: '2026-11-03T21:00:00.000Z'
 	};
