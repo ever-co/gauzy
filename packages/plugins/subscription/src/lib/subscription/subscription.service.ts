@@ -617,6 +617,16 @@ const UNUSABLE_INSTRUMENT_CODES: ReadonlyArray<string> = [
 ];
 
 /**
+ * What a cycle fails with where the order capability is not registered: the run records it as the cycle's failed
+ * attempt, and the run's preview states it for the same cycle.
+ */
+const ORDER_GATEWAY_UNAVAILABLE: Readonly<{ code: string; message: string }> = {
+	code: 'SUBSCRIPTION_ORDER_GATEWAY_UNAVAILABLE',
+	message:
+		'The order capability is not registered, so a cycle cannot raise the order it bills; the cycle is recorded as failed rather than marked paid.'
+};
+
+/**
  * The subscription lifecycle and the recurring billing run.
  *
  * Four rules make this service what it is, and each of them exists because the alternative is a
@@ -2121,8 +2131,11 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 * expires it. The period is the one the cycle opens: a settled one is skipped, or held while its invoice is open and
 	 * holds the calendar; a subscription without recurring lines fails as `executeCycle` refuses it; a charge that failed
 	 * is held until the dunning schedule's next attempt; an attempt whose outcome was never recorded bills what it froze.
-	 * Anything else is billed, priced by `priceCycle` on the plan and
-	 * lines the period opens on once the change scheduled for it is settled, as the upcoming-billing preview prices it.
+	 * Anything else is priced by `priceCycle` on the plan and lines the period opens on once the change scheduled for it
+	 * is settled, as the upcoming-billing preview prices it, and billed. A cycle the run could not charge fails instead,
+	 * with the code the run records for it (`chargeRefusalOf`): no order capability, or, for an attempt the run makes
+	 * anew, no payer that may be charged, asked after the pricing as the run asks it. A line to bill says the run reaches
+	 * the order path, not that the provider accepts the charge.
 	 *
 	 * @param subscription The subscription, as read.
 	 * @param asOf The instant the run bills at.
@@ -2240,18 +2253,34 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 
 		if (resent) {
 			// The pass resends that attempt's request as it was frozen (`executeCycle`), whatever the lines say now.
-			return {
+			const frozen = {
 				...cycle,
-				planId: subscription.planId,
-				amount: resent.request.amount,
-				currency: resent.request.currency,
 				periodStart: resent.request.periodStart,
 				periodEnd: resent.request.periodEnd
+			};
+			const unraised = await this.chargeRefusalOf(subscription, true);
+
+			if (unraised) {
+				return this.unchargedLineOf(frozen, unraised);
+			}
+
+			return {
+				...frozen,
+				planId: subscription.planId,
+				amount: resent.request.amount,
+				currency: resent.request.currency
 			};
 		}
 
 		const { opensOn, periodEnd, scheduled } = await this.openingOf(subscription, plan, items, period);
 		const { net } = priceCycle({ ...opensOn, currency: subscription.currency });
+		// The run prices the cycle before it asks who pays (`executeCycle`), so a cycle that cannot be priced fails as that.
+		const uncharged = await this.chargeRefusalOf(subscription, false);
+
+		if (uncharged) {
+			return this.unchargedLineOf({ ...cycle, periodEnd }, uncharged);
+		}
+
 		const billed: ISubscriptionBillingRunLine = {
 			...cycle,
 			planId: opensOn.plan.id,
@@ -2269,6 +2298,54 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		}
 
 		return billed;
+	}
+
+	/**
+	 * Why a run could not charge a cycle it would otherwise bill, read without charging or writing anything: the
+	 * refusals `raiseCycleOrder` records as the cycle's failed attempt before it calls the order path, in its order.
+	 * Without the order capability no cycle raises its order. An attempt whose outcome was never recorded is resent as
+	 * it was frozen, payer included, so the payer is asked about only for an attempt the run makes anew: a subscription
+	 * that remembers no payment method, or whose remembered payer may not be charged, fails with the code the run
+	 * records (`resolvePayer`, which reads and never writes) and enters dunning. A charge the provider declines is not
+	 * foreseen here: only the run makes it.
+	 *
+	 * @param subscription The subscription, as read.
+	 * @param resends True when the run resends an attempt it froze instead of making one.
+	 * @returns The refusal's code and message, or null when the run reaches the order path.
+	 */
+	private async chargeRefusalOf(
+		subscription: Subscription,
+		resends: boolean
+	): Promise<{ code: string; message: string } | null> {
+		if (!this.orderGateway) {
+			return { ...ORDER_GATEWAY_UNAVAILABLE };
+		}
+
+		if (resends) {
+			return null;
+		}
+
+		const payer = await this.resolvePayer(subscription);
+
+		return payer.refusal ?? null;
+	}
+
+	/**
+	 * @param cycle The cycle's line, with the period the run opens.
+	 * @param refusal Why the run could not charge it (`chargeRefusalOf`).
+	 * @returns The line of a cycle the run fails: the run writes the cycle, records the refusal as its failed attempt and
+	 * moves the dunning on; the preview only says so, with no amount, since none is billed.
+	 */
+	private unchargedLineOf(
+		cycle: ISubscriptionBillingRunLine,
+		refusal: { code: string; message: string }
+	): ISubscriptionBillingRunLine {
+		return {
+			...cycle,
+			decision: SubscriptionBillingRunDecision.FAIL,
+			reason: refusal.code,
+			message: refusal.message
+		};
 	}
 
 	/**
@@ -3194,14 +3271,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		chargeClaim: string
 	): Promise<{ failure?: { code: string; message: string }; bookkeeping: ICycleBookkeeping }> {
 		if (!this.orderGateway) {
-			return {
-				failure: {
-					code: 'SUBSCRIPTION_ORDER_GATEWAY_UNAVAILABLE',
-					message:
-						'The order capability is not registered, so a cycle cannot raise the order it bills; the cycle is recorded as failed rather than marked paid.'
-				},
-				bookkeeping
-			};
+			return { failure: { ...ORDER_GATEWAY_UNAVAILABLE }, bookkeeping };
 		}
 
 		// One key per attempt, not per period. The per-period key is what the cycle's idempotency claim

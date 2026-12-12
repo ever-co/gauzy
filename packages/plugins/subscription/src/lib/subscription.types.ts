@@ -621,7 +621,10 @@ export enum SubscriptionBillingRunDecision {
 	SKIP = 'SKIP',
 	/** Refuses it: it starts, or its cycle is due, after the run's instant. */
 	REFUSE = 'REFUSE',
-	/** Cannot price its cycle; the run records the failure and the next run tries again. */
+	/**
+	 * Cannot bill its cycle: it cannot be priced, or it cannot be charged (no order capability, no payment method
+	 * remembered, a payer that may not be charged). The run records the failure and a later run tries again.
+	 */
 	FAIL = 'FAIL'
 }
 

@@ -742,5 +742,28 @@ describe('SubscriptionBillingRunService', () => {
 				['plan-gone', SubscriptionBillingRunDecision.FAIL, 'SUBSCRIPTION_BILL_FAILED']
 			]);
 		});
+
+		it('lists a cycle the run could not charge as a failed line with its code, outside the totals', async () => {
+			const uncharged = {
+				decision: SubscriptionBillingRunDecision.FAIL,
+				reason: 'SUBSCRIPTION_PAYMENT_METHOD_MISSING',
+				message: 'No payment instrument is remembered for this subscription, so the cycle cannot be charged.'
+			};
+			const fixture = runFixture({
+				subscriptions: [subscriptionRow('subscription-1'), subscriptionRow('no-payer')],
+				explain: async (subscription) =>
+					subscription.id === 'no-payer'
+						? { subscriptionId: subscription.id, ...uncharged }
+						: { subscriptionId: subscription.id, decision: SubscriptionBillingRunDecision.BILL, amount: '120', currency: 'USD' }
+			});
+
+			const preview = await fixture.service.preview({}, NOW);
+
+			expect(preview.examined).toBe(2);
+			expect(preview.lines[1]).toEqual({ subscriptionId: 'no-payer', ...uncharged });
+			expect(preview.totals).toEqual([{ currency: 'USD', amount: '120.000000', cycles: 1 }]);
+			expect(fixture.subscriptionService.billCycle).not.toHaveBeenCalled();
+			expect(fixture.operations.start).not.toHaveBeenCalled();
+		});
 	});
 });

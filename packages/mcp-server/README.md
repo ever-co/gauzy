@@ -406,7 +406,7 @@ under that route's permission, where the tenant has `FEATURE_SUBSCRIPTION` on:
 | `subscriptions_get` | `GET /subscriptions/:id` and `/upcoming-billing` | `SUBSCRIPTIONS_VIEW` |
 | `subscription_billings_list` | `GET /subscription-billings` | `SUBSCRIPTIONS_VIEW` |
 | `subscriptions_create` | `POST /subscriptions` | `SUBSCRIPTIONS_CREATE` |
-| `subscriptions_billing_run` | `POST /subscriptions/billing-run` | `SUBSCRIPTIONS_BILL` |
+| `subscriptions_billing_run` | `POST /subscriptions/billing-run` and `/billing-run/preview` | `SUBSCRIPTIONS_BILL` |
 
 The writing tools answer a preview first and write nothing. They write only when called with `preview: false` and an
 `idempotencyKey`, which they pass on as the route's `Idempotency-Key` (at least 8 characters).
@@ -418,25 +418,35 @@ the catalogue, as an order would be (the customer's price list where one applies
 A `unitPrice` a caller adds to a line is dropped with the other arguments the tool does not take, and never reaches the
 route.
 
-`subscriptions_billing_run` is built on the route's own preview and computes nothing itself. Its preview sends one
-`POST /subscriptions/billing-run` with `preview: true`, always, and answers what the route answers: per subscription
-what the run would do (bill, with the plan, amount and period; or cancel, expire, hold, skip, refuse or fail, with a
-reason), the totals per currency and the `asOf` it was read at. The route writes nothing for it. The caller is told to
-show the preview to the person and wait for their agreement before a real run.
+`subscriptions_billing_run` is built on the API's own preview and computes nothing itself. Its preview sends one
+`POST /subscriptions/billing-run/preview`, a route that only previews, and answers what the route answers: per
+subscription what the run would do (bill, with the plan, amount and period; or cancel, expire, hold, skip, refuse or
+fail, with a reason), the totals per currency and the `asOf` it was read at. The route writes nothing for it. The caller
+is told to show the preview to the person and wait for their agreement before a real run.
 
-Before every preview and every run, the tool checks that the route has its preview: an API released before it drops
-the `preview` field and bills every due subscription instead. The check is
-`POST /subscriptions/billing-run` with `{ subscriptionId: <a new random uuid>, asOf: "1970-01-01T00:00:00.000Z",
-preview: true }` and no key. A route with the preview answers it `200` with `preview: true` and the made-up
-subscription refused by name, and writes nothing. Every version of the route before the preview takes `subscriptionId`
-but not `preview`: it looks that one subscription up and answers `404` before billing anything (its first version
-refuses the instant with `400` first), so the check bills nothing on any version. Only a `200` whose body says
-`preview: true` lets the tool go on. Any other status, any other body or no answer (a refused caller and an API that
-cannot be reached included) makes the tool refuse with a fixed message that the API does not have the preview and that
-nothing was billed, and send nothing else. The check is made before every preview and every run and its answer is never
-remembered, a positive one included: an API can be rolled back under a running MCP server, and the route it rolls back
-to would bill every due subscription on the next preview. A preview whose answer is not a preview is still answered as
-an error.
+The preview has a route of its own because of mixed versions: an API released before the run route's `preview` field
+drops the field and bills every due subscription instead. No API serves `POST /subscriptions/billing-run/preview` unless
+it has the route that only previews: an older one has no route for the path and answers `404`, which the tool reports
+as an API without the preview route (or with `FEATURE_SUBSCRIPTION` off), with nothing billed. The route refuses
+`preview: false` and `async: true` with `400`, so nothing sent to it can run. A preview whose answer is not a preview is
+still answered as an error.
+
+The preview checks the payer as the run does. A subscription that remembers no payment method, or whose remembered payer
+may not be charged, is a `FAIL` line with the code the run would record (for example
+`SUBSCRIPTION_PAYMENT_METHOD_MISSING`), left out of the totals; the tool warns that a run naming it bills nothing for it,
+records the failed attempt and moves its dunning schedule on. The preview does not ask the payment provider, so a cycle
+it lists to bill can still be declined when run, and the tool says so whenever a line is to be billed.
+
+Before every run, the tool also checks that the API has the preview-only route. The check is
+`POST /subscriptions/billing-run/preview` with `{ subscriptionId: <a new random uuid>, asOf: "1970-01-01T00:00:00.000Z",
+preview: true }` and no key. An API with the route answers it `200` with `preview: true` and the made-up subscription
+refused by name, and writes nothing; an API without it answers `404`, so the check bills nothing on any version. Only a
+`200` whose body says `preview: true` lets the run go out. Any other status, any other body or no answer (a refused
+caller and an API that cannot be reached included) makes the tool refuse with a fixed message that the API did not
+confirm the route and that nothing was billed, and send no run: an API without the route can be one from before a run
+took a list of subscriptions, which would bill only the first of them, outside a recorded run. The answer is never
+remembered, a positive one included: an API can be rolled back under a running MCP server. A preview needs no check
+before it, since the route it is read from is the proof.
 
 A real run must name the subscriptions it bills (`subscriptionIds`, at most 200, for example those of the preview's
 lines), optionally narrowed by `planId` and `customerId`, and should pass the preview's `asOf`. The route then records
