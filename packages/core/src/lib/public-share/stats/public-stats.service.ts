@@ -5,14 +5,18 @@ import { EmployeeKindEnum } from '@gauzy/contracts';
 import { RequestContext } from '../../core/context';
 import { MultiORMEnum, getORMType } from '../../core/utils';
 import { EmployeeService } from '../../employee/employee.service';
+import { OrganizationService } from '../../organization/organization.service';
 import { OrganizationProjectService } from '../../organization-project/organization-project.service';
 import { OrganizationTeamService } from '../../organization-team/organization-team.service';
+import { TaskService } from '../../tasks/task.service';
 import { TenantService } from '../../tenant/tenant.service';
 import { ActivityService } from '../../time-tracking/activity/activity.service';
 import { ScreenshotService } from '../../time-tracking/screenshot/screenshot.service';
+import { TimeLogService } from '../../time-tracking/time-log/time-log.service';
 import { MikroOrmTimeSlotRepository } from '../../time-tracking/time-slot/repository/mikro-orm-time-slot.repository';
 import { TypeOrmTimeSlotRepository } from '../../time-tracking/time-slot/repository/type-orm-time-slot.repository';
 import { TimeSlotService } from '../../time-tracking/time-slot/time-slot.service';
+import { TimeSheetService } from '../../time-tracking/timesheet/timesheet.service';
 import { UserService } from '../../user/user.service';
 import { PublicStats } from './public-stats.types';
 
@@ -61,14 +65,15 @@ export function publicStatsCacheControl(ttlMs: number): string {
 }
 
 /**
- * The counts behind `GET /public/stats`: the installation's tenants, people, teams, projects, screenshots,
- * activity records, time slots and tracked hours, as whole numbers and nothing else (see {@link PublicStats}).
+ * The counts behind `GET /public/stats`: the installation's tenants, organizations, people, teams, projects,
+ * tasks, screenshots, activity records, time slots, time logs, timesheets and tracked hours, as whole numbers
+ * and nothing else (see {@link PublicStats}).
  *
  * The route is public and the statements run over the whole database (the screenshot, activity and time-slot
- * tables each hold millions of rows on a busy installation), so one computation per window
- * (`PUBLIC_STATS_TTL_MS`, one hour by default) serves every caller, concurrent callers share the computation
- * in flight, and once the window has passed the previous figures are answered at once while the recount runs
- * behind the request: the counts move slowly, and no visitor waits on a table scan.
+ * tables each hold millions of rows on a busy installation, the time-log table hundreds of thousands), so one
+ * computation per window (`PUBLIC_STATS_TTL_MS`, one hour by default) serves every caller, concurrent callers
+ * share the computation in flight, and once the window has passed the previous figures are answered at once
+ * while the recount runs behind the request: the counts move slowly, and no visitor waits on a table scan.
  */
 @Injectable()
 export class PublicStatsService {
@@ -82,11 +87,15 @@ export class PublicStatsService {
 		readonly _tenantService: TenantService,
 		readonly _userService: UserService,
 		readonly _employeeService: EmployeeService,
+		readonly _organizationService: OrganizationService,
 		readonly _organizationTeamService: OrganizationTeamService,
 		readonly _organizationProjectService: OrganizationProjectService,
+		readonly _taskService: TaskService,
 		readonly _screenshotService: ScreenshotService,
 		readonly _activityService: ActivityService,
 		readonly _timeSlotService: TimeSlotService,
+		readonly _timeLogService: TimeLogService,
+		readonly _timeSheetService: TimeSheetService,
 		readonly _typeOrmTimeSlotRepository: TypeOrmTimeSlotRepository,
 		readonly _mikroOrmTimeSlotRepository: MikroOrmTimeSlotRepository
 	) {}
@@ -102,8 +111,12 @@ export class PublicStatsService {
 	 * @returns The counts.
 	 */
 	async getPublicStats(): Promise<PublicStats> {
-		// A request carrying a user narrows the tenant-aware counts to its tenant: such figures are that
-		// caller's own and are never cached, so they are never shared with anyone else.
+		// A request carrying a user narrows the tenant-aware counts to its tenant (the services read the
+		// tenant from the request themselves; nothing is passed to them here): such figures are that
+		// caller's own and are never cached, so they are never shared with anyone else. `GET /public/stats`
+		// itself never carries one: the route is `@Public()`, authentication does not run for it even when
+		// a token is sent, and every caller is answered the installation's counts, which is the route's
+		// contract. This guard is for any other caller of the service.
 		if (this.ttlMs <= 0 || RequestContext.currentUser()) {
 			return this.computePublicStats();
 		}
@@ -157,11 +170,15 @@ export class PublicStatsService {
 				users,
 				agentUsers,
 				employees,
+				organizations,
 				teams,
 				projects,
+				tasks,
 				screenshots,
 				activities,
 				timeSlots,
+				timeLogs,
+				timesheets,
 				hoursTracked
 			] = await Promise.all([
 				this._tenantService.count(),
@@ -170,12 +187,17 @@ export class PublicStatsService {
 				this._userService.countAgentUsers(),
 				// People, not agent employees (the count `GET /stats/global` publishes too)
 				this._employeeService.count({ where: { kind: EmployeeKindEnum.HUMAN } }),
+				this._organizationService.count(),
 				this._organizationTeamService.count(),
 				this._organizationProjectService.count(),
+				this._taskService.count(),
 				this._screenshotService.count(),
 				// Counted the way the screenshots are: every live row of the table, whatever its tenant
 				this._activityService.count(),
 				this._timeSlotService.count(),
+				// The entries of time themselves and the timesheets kept of them, counted the same way
+				this._timeLogService.count(),
+				this._timeSheetService.count(),
 				this.getTrackedHours()
 			]);
 
@@ -184,11 +206,15 @@ export class PublicStatsService {
 				tenantsLast90Days,
 				users: Math.max(0, users - agentUsers),
 				employees,
+				organizations,
 				teams,
 				projects,
+				tasks,
 				screenshots,
 				activities,
 				timeSlots,
+				timeLogs,
+				timesheets,
 				hoursTracked,
 				computedAt: computedAt.toISOString()
 			};
