@@ -421,24 +421,37 @@ route.
 `subscriptions_billing_run` is built on the route's own preview and computes nothing itself. Its preview sends one
 `POST /subscriptions/billing-run` with `preview: true`, always, and answers what the route answers: per subscription
 what the run would do (bill, with the plan, amount and period; or cancel, expire, hold, skip, refuse or fail, with a
-reason), the totals per currency and the `asOf` it was read at. The route writes nothing for it. An answer that is not a
-preview (an API older than the route's preview drops the field and bills instead) is answered as an error. The caller
-is told to show the preview to the person and wait for their agreement before a real run.
+reason), the totals per currency and the `asOf` it was read at. The route writes nothing for it. The caller is told to
+show the preview to the person and wait for their agreement before a real run.
+
+Before its first preview or run on an API, the tool checks that the route has its preview: an API released before it
+drops the `preview` field and bills every due subscription instead. The check is
+`POST /subscriptions/billing-run` with `{ subscriptionId: <a new random uuid>, asOf: "1970-01-01T00:00:00.000Z",
+preview: true }` and no key. A route with the preview answers it `200` with `preview: true` and the made-up
+subscription refused by name, and writes nothing. Every version of the route before the preview takes `subscriptionId`
+but not `preview`: it looks that one subscription up and answers `404` before billing anything (its first version
+refuses the instant with `400` first), so the check bills nothing on any version. Only a `200` whose body says
+`preview: true` lets the tool go on. Any other status, any other body or no answer (a refused caller and an API that
+cannot be reached included) makes the tool refuse with a fixed message that the API does not have the preview and that
+nothing was billed, and send nothing else. A positive check is kept for the API base URL and tenant for the life of the
+MCP server process; a negative one never is, so the next call checks again. A preview whose answer is not a preview is
+still answered as an error, and makes the next call check again.
 
 A real run must name the subscriptions it bills (`subscriptionIds`, at most 200, for example those of the preview's
 lines), optionally narrowed by `planId` and `customerId`, and should pass the preview's `asOf`. The route then records
-it as an operation under the `Idempotency-Key`, one live run per organization (a second one is refused with 409). The
-tool never sends `async`, `limit` or the single `subscriptionId`, and refuses a run that names no subscriptions before
-anything is sent: without a list the route runs its old unrecorded pass over everything due, so "bill everything due" is
-a preview, then a run of the subscriptions it listed. The `idempotencyKey` is required, not generated: the same key sent
-again after a timeout or a lost answer finds the run it started instead of starting another, which a key made up per
-call cannot do. A `previewToken` commits only with a stated `asOf`, since a preview as of now changes at every call.
+it as an operation under the `Idempotency-Key`, one live run per organization (a second one is refused with 409). Apart
+from the check, the tool never sends `async`, `limit` or the single `subscriptionId`, and it refuses a run that names
+no subscriptions before anything is sent: without a list the route runs its old unrecorded pass over everything due, so
+"bill everything due" is a preview, then a run of the subscriptions it listed. The `idempotencyKey` is required, not
+generated: the same key sent again after a timeout or a lost answer finds the run it started instead of starting
+another, which a key made up per call cannot do. A `previewToken` commits only with a stated `asOf`, since a preview as
+of now changes at every call.
 
 The route passes on the text of each cycle that failed, a database or payment provider error included. The tool keeps
 the run's counts, each subscription's outcome and the code, replaces that text with a sentence of its own (in a run's
-`results` and in the `FAIL` lines of a preview), and logs the original, sanitized, in the MCP server's log. The preview
-does not check the payer: a due subscription with no payment method, or one that can no longer be charged, is previewed
-as billed and fails when the run charges it, and the preview warns of this whenever it shows a cycle to bill.
+`results` and in the `FAIL` lines of a preview), and logs the original, sanitized, in the MCP server's log.
+
+The preview does not check that a payer can be charged, so a cycle it lists to bill can still fail when it is run.
 
 #### Admin console tool group (16 tools, off by default)
 
