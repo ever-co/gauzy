@@ -199,7 +199,7 @@ describe('subscriptions_billing_run', () => {
 	let outcome: Record<string, unknown>;
 	let checkAnswer: (subscriptionId: unknown) => Promise<RouteAnswer>;
 	let previewAnswer: () => Promise<unknown>;
-	let runAnswer: () => Promise<unknown>;
+	let runAnswer: (config?: AxiosRequestConfig) => Promise<unknown>;
 	let run: ReturnType<typeof marieRun>;
 	let post: jest.SpyInstance;
 	let warn: jest.SpyInstance;
@@ -242,7 +242,7 @@ describe('subscriptions_billing_run', () => {
 				if ((body as { preview?: unknown } | null)?.preview === true) {
 					return (await previewAnswer()) as never;
 				}
-				return (await runAnswer()) as never;
+				return (await runAnswer(config)) as never;
 			});
 		otherCalls = [
 			jest.spyOn(apiClient, 'get').mockImplementation(unexpectedCall),
@@ -300,6 +300,7 @@ describe('subscriptions_billing_run', () => {
 			expect(tool.description).toContain('idempotencyKey, which is required');
 			expect(tool.description).toContain('the tool checks that the route has its preview');
 			expect(tool.description).toContain('does not check that a payer can be charged');
+			expect(tool.description).toContain('A previewToken guards the first attempt of a run');
 		});
 
 		it('declares a domain preview over the billing run route, under SUBSCRIPTIONS_BILL', () => {
@@ -927,6 +928,55 @@ describe('subscriptions_billing_run', () => {
 			expect(answer.isError).toBe(true);
 			expect(answer.content[0].text).toContain('the effects changed since the preview');
 			expect(sentBodies().every((body) => body.preview === true)).toBe(true);
+		});
+
+		it('after a run billed and its answer was lost, refuses its token saying how to recover, and the same key without it answers the recorded run', async () => {
+			const { previewToken } = parsed(await call(selection));
+			// The route as it keeps runs: a key's first run bills, after which its preview shows the cycles no longer
+			// due, and the same key again answers the run recorded under it.
+			const recorded = new Map<unknown, Record<string, unknown>>();
+			runAnswer = async (config) => {
+				const key = (config?.headers as Record<string, unknown> | undefined)?.['Idempotency-Key'];
+				const first = recorded.get(key);
+				if (first) {
+					return first;
+				}
+				recorded.set(key, acmeOutcome());
+				preview = {
+					...acmePreview(),
+					totals: [],
+					lines: [MONTHLY, RESUMED].map((subscriptionId) => ({
+						subscriptionId,
+						decision: 'REFUSE',
+						reason: 'SUBSCRIPTION_NOT_DUE',
+						message: `SUBSCRIPTION_NOT_DUE: the cycle is due on 2027-01-01T00:00:00.000Z, after the run's date ${AS_OF}.`
+					}))
+				};
+				throw Object.assign(new Error('timeout of 30000ms exceeded'), { code: 'ECONNABORTED' });
+			};
+			const runs = () => sent().filter(([, body]) => (body as { preview?: unknown }).preview !== true);
+
+			const lost = await call({ ...run, previewToken });
+			const retried = await call({ ...run, previewToken });
+			const runsBeforeRecovery = runs().length;
+			const recovered = await call(run);
+
+			expect(lost.isError).toBe(true);
+			expect(lost.content[0].text).toContain('Could not run the billing');
+			expect(retried.isError).toBe(true);
+			expect(retried.content[0].text).toContain('the effects changed since the preview');
+			expect(retried.content[0].text).toContain(
+				'repeat the call with the same idempotencyKey and no previewToken. The route answers with the run it ' +
+					'recorded if there is one, and otherwise runs the named subscriptionIds.'
+			);
+			expect(runsBeforeRecovery).toBe(1);
+			expect(recovered.isError).toBeFalsy();
+			expect(parsed(recovered)).toEqual({ preview: false, committed: true, result: acmeOutcome() });
+			expect(runs().map(([, , config]) => config)).toEqual([
+				{ headers: { 'Idempotency-Key': run.idempotencyKey } },
+				{ headers: { 'Idempotency-Key': run.idempotencyKey } }
+			]);
+			expect(recorded.size).toBe(1);
 		});
 
 		it('refuses a token without a stated asOf before anything is sent, since a preview as of now never repeats', async () => {

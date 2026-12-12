@@ -452,6 +452,15 @@ generated: the same key sent again after a timeout or a lost answer finds the ru
 another, which a key made up per call cannot do. A `previewToken` commits only with a stated `asOf`, since a preview as
 of now changes at every call.
 
+A `previewToken` guards the first attempt of a run only. It commits while the preview read again still shows the same,
+and a run that billed changes that preview (its cycles are no longer due), so after a lost answer the same call with
+the token is refused. The refusal says how to recover: repeat the call with the same `idempotencyKey` and no
+`previewToken`; the route answers with the run it recorded under that key if there is one, and otherwise runs the named
+`subscriptionIds`. The tool makes no read-only lookup of the recorded run first: the operations list
+(`GET /operations?idempotencyKey=`) needs `OPERATIONS_VIEW`, which `SUBSCRIPTIONS_BILL` does not imply, and reads the
+whole tenant, while the route records a run under the organization the user last signed in to. Only the route's own
+replay answers exactly the run the key recorded.
+
 The route passes on the text of each cycle that failed, a database or payment provider error included. The tool keeps
 the run's counts, each subscription's outcome and the code, and replaces that text with a sentence of its own (in a
 run's `results` and in the `FAIL` lines of a preview). The text is not logged either, since it can hold a password or a

@@ -91,6 +91,18 @@ const TOKEN_NEEDS_INSTANT =
 	'A previewToken commits only a run previewed and committed as of the same stated asOf: a preview as of now shows ' +
 	'another instant at every call. Preview with asOf (for example the asOf a preview answered), then commit with the ' +
 	'same arguments, or commit without the previewToken. Nothing was billed.';
+/**
+ * What a run refused for its previewToken advises. The token guards a run's first attempt: once that run billed, the
+ * preview read again shows its cycles no longer due, so the same call with the token is refused after a lost answer.
+ * The same key without the token reaches the route, which answers the run it recorded under that key. No read-only
+ * lookup of that run is made first: the operations list needs OPERATIONS_VIEW, which SUBSCRIPTIONS_BILL does not
+ * imply, and reads the whole tenant, while the route records a run under the organization the user last signed in to.
+ */
+const STALE_TOKEN_ADVICE =
+	'If an earlier call with this idempotencyKey may have reached the API (its answer was lost or timed out), its run ' +
+	'may be what changed the preview: repeat the call with the same idempotencyKey and no previewToken. The route ' +
+	'answers with the run it recorded if there is one, and otherwise runs the named subscriptionIds. If no earlier ' +
+	'call with this key can have reached the API, preview again and show the new preview to the person.';
 const NOT_A_PREVIEW =
 	"The billing run route answered no preview. An API older than the route's preview ignores the preview field and " +
 	'bills every due subscription instead: read the billing cycles (subscription_billings_list) before calling again.';
@@ -811,8 +823,10 @@ function registerBillingRunTool(server: McpServer): void {
 			'characters): called again after a timeout or a lost answer, the same key answers the run it started ' +
 			'instead of starting another, so keep it for the retries of one run and take a new one for the next run. ' +
 			"The answer gives the run's counts, each subscription's outcome and refusal, and its operationId; the text " +
-			'of a failed cycle is replaced by its code and a sentence of the tool. A previewToken commits only while a ' +
-			'preview with the same arguments, asOf stated, still shows the same. Before every preview and every run, ' +
+			'of a failed cycle is replaced by its code and a sentence of the tool. A previewToken guards the first ' +
+			'attempt of a run: it commits only while a preview with the same arguments, asOf stated, still shows the ' +
+			'same, and a run that billed changes it, so retry a run whose answer was lost with the same ' +
+			'idempotencyKey and no previewToken. Before every preview and every run, ' +
 			'the tool checks that the route has its preview (a preview of a made-up subscription as of 1970, which ' +
 			'bills nothing on any version of the route) and never remembers the answer, since an API can be rolled ' +
 			'back under a running MCP server; unless the route answers it with a preview, the tool refuses and sends ' +
@@ -857,7 +871,8 @@ function registerBillingRunTool(server: McpServer): void {
 		},
 		annotations: TOOL_HINTS.destructive,
 		preview: (args) => explained('Could not preview the billing run', () => previewBillingRun(args)),
-		commit: (args, context) => explained('Could not run the billing', () => runBilling(args, context))
+		commit: (args, context) => explained('Could not run the billing', () => runBilling(args, context)),
+		staleTokenAdvice: STALE_TOKEN_ADVICE
 	});
 }
 
