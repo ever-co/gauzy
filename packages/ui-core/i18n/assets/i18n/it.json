@@ -7748,6 +7748,13 @@
 		"REMEMBER_ME_TITLE": "Ricordami",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Non hai un account?",
 		"FORGOT_PASSWORD_TITLE": "Password dimenticata?",
+		"SHOW_PASSWORD": "Mostra password",
+		"HIDE_PASSWORD": "Nascondi password",
+		"CAPS_LOCK_ON": "Il blocco maiuscole è attivo",
+		"ALERTS": {
+			"ERROR_TITLE": "Ops!",
+			"SUCCESS_TITLE": "Evviva!"
+		},
 		"OR_SIGN_IN_WITH": "O accedi con",
 		"SIGN_IN_WITH_EVER_ID": "Accedi con Ever ID",
 		"LOGIN_WITH_EVER_ID": "Accedi con {{ everId }}",

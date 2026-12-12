@@ -7746,6 +7746,13 @@
 		"REMEMBER_ME_TITLE": "تذكرني",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "ليس لديك حساب؟",
 		"FORGOT_PASSWORD_TITLE": "هل نسيت كلمة المرور؟",
+		"SHOW_PASSWORD": "إظهار كلمة المرور",
+		"HIDE_PASSWORD": "إخفاء كلمة المرور",
+		"CAPS_LOCK_ON": "مفتاح Caps Lock مفعّل",
+		"ALERTS": {
+			"ERROR_TITLE": "عذرًا!",
+			"SUCCESS_TITLE": "رائع!"
+		},
 		"OR_SIGN_IN_WITH": "أو قم بتسجيل الدخول بـ",
 		"SIGN_IN_WITH_EVER_ID": "تسجيل الدخول باستخدام Ever ID",
 		"LOGIN_WITH_EVER_ID": "تسجيل الدخول باستخدام {{ everId }}",
