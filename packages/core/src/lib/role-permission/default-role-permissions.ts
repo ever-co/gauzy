@@ -76,6 +76,12 @@ export const DEFAULT_ROLE_PERMISSIONS = [
 			PermissionsEnum.TIME_OFF_EDIT,
 			PermissionsEnum.TIME_OFF_DELETE,
 			/** Time Off Permissions End */
+			/** Time Off Policy Permissions Start */
+			PermissionsEnum.TIME_OFF_POLICY_ADD,
+			PermissionsEnum.TIME_OFF_POLICY_VIEW,
+			PermissionsEnum.TIME_OFF_POLICY_EDIT,
+			PermissionsEnum.TIME_OFF_POLICY_DELETE,
+			/** Time Off Policy Permissions End */
 			PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 			PermissionsEnum.CHANGE_SELECTED_CANDIDATE,
 			PermissionsEnum.CHANGE_SELECTED_ORGANIZATION,
@@ -464,8 +470,7 @@ export const DEFAULT_ROLE_PERMISSIONS = [
 			PermissionsEnum.SELLER_SETTLEMENTS_VIEW,
 			PermissionsEnum.SELLER_SETTLEMENTS_EDIT,
 			PermissionsEnum.SEARCH_INDEX_DEFINITIONS_VIEW,
-			PermissionsEnum.SEARCH_INDEX_DEFINITIONS_EDIT
-,
+			PermissionsEnum.SEARCH_INDEX_DEFINITIONS_EDIT,
 			/** Platform: channels, regions, rules, numbering, operations, outbox, idempotency */
 			PermissionsEnum.PROVIDERS_VIEW
 			/** Commerce Permissions End */
@@ -546,6 +551,12 @@ export const DEFAULT_ROLE_PERMISSIONS = [
 			PermissionsEnum.TIME_OFF_EDIT,
 			PermissionsEnum.TIME_OFF_DELETE,
 			/** Time Off Permissions End */
+			/** Time Off Policy Permissions Start */
+			PermissionsEnum.TIME_OFF_POLICY_ADD,
+			PermissionsEnum.TIME_OFF_POLICY_VIEW,
+			PermissionsEnum.TIME_OFF_POLICY_EDIT,
+			PermissionsEnum.TIME_OFF_POLICY_DELETE,
+			/** Time Off Policy Permissions End */
 			PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 			PermissionsEnum.CHANGE_SELECTED_CANDIDATE,
 			PermissionsEnum.CHANGE_SELECTED_ORGANIZATION,
@@ -909,10 +920,46 @@ export const DEFAULT_ROLE_PERMISSIONS = [
 			PermissionsEnum.SELLER_SETTLEMENTS_VIEW,
 			PermissionsEnum.SELLER_SETTLEMENTS_EDIT,
 			PermissionsEnum.SEARCH_INDEX_DEFINITIONS_VIEW,
-			PermissionsEnum.SEARCH_INDEX_DEFINITIONS_EDIT
-,
+			PermissionsEnum.SEARCH_INDEX_DEFINITIONS_EDIT,
 			/** Platform: channels, regions, rules, numbering, operations, outbox, idempotency */
-			PermissionsEnum.PROVIDERS_VIEW
+			PermissionsEnum.PROVIDERS_VIEW,
+			/**
+			 * The commerce half of the Administration group (`PermissionGroups.ADMINISTRATION`). ADMIN holds every
+			 * Administration permission, as it already did the group's other half (tenant settings, API keys, OAuth
+			 * clients, roles and permissions, delete-all-data); only SUPER_ADMIN_EDIT and GLOBAL_SETTING stay with
+			 * SUPER_ADMIN. Existing tenants keep their rows: a super admin turns these on in the role editor.
+			 */
+			PermissionsEnum.CHANNELS_CREATE,
+			PermissionsEnum.CHANNELS_EDIT,
+			PermissionsEnum.CHANNELS_DELETE,
+			PermissionsEnum.REGIONS_CREATE,
+			PermissionsEnum.REGIONS_EDIT,
+			PermissionsEnum.REGIONS_DELETE,
+			PermissionsEnum.RULES_EDIT,
+			PermissionsEnum.SEQUENCES_EDIT,
+			PermissionsEnum.OPERATIONS_CANCEL,
+			PermissionsEnum.EVENT_OUTBOX_RETRY,
+			PermissionsEnum.IDEMPOTENCY_KEYS_DELETE,
+			PermissionsEnum.UNITS_EDIT,
+			PermissionsEnum.PAYMENT_TERMS_EDIT,
+			PermissionsEnum.PRODUCTS_BULK_IMPORT,
+			PermissionsEnum.PRODUCT_PRICES_BULK_EDIT,
+			PermissionsEnum.EXCHANGE_RATES_EDIT,
+			PermissionsEnum.TAX_REGIMES_EDIT,
+			PermissionsEnum.CONTACT_CREDENTIALS_MANAGE,
+			PermissionsEnum.CONTACT_CREDITS_EDIT,
+			PermissionsEnum.CONTACT_TAX_IDENTITY_EDIT,
+			PermissionsEnum.STOCK_RECONCILE,
+			PermissionsEnum.PAYMENT_PROVIDERS_CREATE,
+			PermissionsEnum.PAYMENT_PROVIDERS_EDIT,
+			PermissionsEnum.PAYMENT_PROVIDERS_DELETE,
+			PermissionsEnum.PAYMENT_SESSIONS_CAPTURE,
+			PermissionsEnum.REFUNDS_APPROVE,
+			PermissionsEnum.PAYMENT_ACCOUNT_HOLDERS_EDIT,
+			PermissionsEnum.PAYMENT_METHOD_TOKENS_CHARGE,
+			PermissionsEnum.SELLER_PAYOUTS_APPROVE,
+			PermissionsEnum.SEARCH_REINDEX,
+			PermissionsEnum.WEBHOOKS_DELETE
 			/** Commerce Permissions End */
 		]
 	},
@@ -993,6 +1040,13 @@ export const DEFAULT_ROLE_PERMISSIONS = [
 			/** Chat Permissions End */
 			/** Time Off Permissions Start */
 			PermissionsEnum.TIME_OFF_VIEW,
+			/**
+			 * Request one's own time off: `POST /time-off-request` needs TIME_OFF_ADD and files the request for the
+			 * caller only, and the request form lists the organization's policies (`GET /time-off-policy`). Approving,
+			 * editing and the policies themselves stay with administrators.
+			 */
+			PermissionsEnum.TIME_OFF_ADD,
+			PermissionsEnum.TIME_OFF_POLICY_VIEW,
 			/** Time Off Permissions End */
 			PermissionsEnum.ORG_INVITE_VIEW,
 			PermissionsEnum.ORG_INVITE_EDIT,
@@ -1114,14 +1168,126 @@ export const DEFAULT_ROLE_PERMISSIONS = [
 	},
 	{
 		role: RolesEnum.CANDIDATE,
-		defaultEnabledPermissions: [
-			PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ,
-			PermissionsEnum.PLUGIN_VIEW
-		]
+		defaultEnabledPermissions: [PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ, PermissionsEnum.PLUGIN_VIEW]
 	},
 	{
 		role: RolesEnum.MANAGER,
 		defaultEnabledPermissions: [
+			/**
+			 * Everything an EMPLOYEE holds by default. A manager is an employee who also manages people and work; before
+			 * this the role held only the grants below, so a new tenant's manager could not see tasks, projects or
+			 * teams, nor track time. Existing tenants keep their rows.
+			 */
+			PermissionsEnum.ADMIN_DASHBOARD_VIEW,
+			PermissionsEnum.PROJECT_MANAGEMENT_DASHBOARD,
+			PermissionsEnum.TIME_TRACKING_DASHBOARD,
+			PermissionsEnum.HUMAN_RESOURCE_DASHBOARD,
+			PermissionsEnum.ORG_PROPOSALS_VIEW,
+			PermissionsEnum.ORG_PROPOSALS_EDIT,
+			PermissionsEnum.ORG_PROPOSAL_TEMPLATES_VIEW,
+			PermissionsEnum.ORG_PROPOSAL_TEMPLATES_EDIT,
+			PermissionsEnum.SELECT_EMPLOYEE,
+			PermissionsEnum.AI_CHAT_ACCESS,
+			PermissionsEnum.TIME_OFF_VIEW,
+			PermissionsEnum.TIME_OFF_ADD,
+			PermissionsEnum.TIME_OFF_POLICY_VIEW,
+			PermissionsEnum.ORG_INVITE_VIEW,
+			PermissionsEnum.ORG_INVITE_EDIT,
+			PermissionsEnum.EQUIPMENT_SHARING_POLICY_VIEW,
+			PermissionsEnum.APPROVAL_POLICY_EDIT,
+			PermissionsEnum.APPROVAL_POLICY_VIEW,
+			PermissionsEnum.REQUEST_APPROVAL_EDIT,
+			PermissionsEnum.REQUEST_APPROVAL_VIEW,
+			PermissionsEnum.ORG_TASK_ADD,
+			PermissionsEnum.ORG_TASK_VIEW,
+			PermissionsEnum.ORG_TASK_EDIT,
+			PermissionsEnum.ORG_MEMBERS_VIEW,
+			PermissionsEnum.ORG_CANDIDATES_TASK_EDIT,
+			PermissionsEnum.EVENT_TYPES_VIEW,
+			PermissionsEnum.TIME_TRACKER,
+			PermissionsEnum.INVOICES_VIEW,
+			PermissionsEnum.INVOICES_EDIT,
+			PermissionsEnum.ESTIMATES_VIEW,
+			PermissionsEnum.ESTIMATES_EDIT,
+			PermissionsEnum.ORG_CONTACT_VIEW,
+			PermissionsEnum.ORG_PROJECT_ADD,
+			PermissionsEnum.ORG_PROJECT_VIEW,
+			PermissionsEnum.DAILY_PLAN_CREATE,
+			PermissionsEnum.DAILY_PLAN_READ,
+			PermissionsEnum.DAILY_PLAN_UPDATE,
+			PermissionsEnum.DAILY_PLAN_DELETE,
+			PermissionsEnum.PROJECT_MODULE_CREATE,
+			PermissionsEnum.PROJECT_MODULE_READ,
+			PermissionsEnum.PROJECT_MODULE_UPDATE,
+			PermissionsEnum.PROJECT_MODULE_DELETE,
+			PermissionsEnum.DASHBOARD_CREATE,
+			PermissionsEnum.DASHBOARD_READ,
+			PermissionsEnum.DASHBOARD_UPDATE,
+			PermissionsEnum.DASHBOARD_DELETE,
+			PermissionsEnum.ORG_TEAM_ADD,
+			PermissionsEnum.ORG_TEAM_VIEW,
+			PermissionsEnum.ORG_TEAM_EDIT,
+			PermissionsEnum.ORG_TEAM_DELETE,
+			PermissionsEnum.ORG_TEAM_EDIT_ACTIVE_TASK,
+			PermissionsEnum.ORG_TEAM_REMOVE_ACCOUNT_AS_MEMBER,
+			PermissionsEnum.ORG_TEAM_JOIN_REQUEST_VIEW,
+			PermissionsEnum.ORG_TAGS_ADD,
+			PermissionsEnum.ORG_TAGS_VIEW,
+			PermissionsEnum.ORG_TAGS_EDIT,
+			PermissionsEnum.ORG_TAGS_DELETE,
+			PermissionsEnum.ORG_TAG_TYPES_ADD,
+			PermissionsEnum.ORG_TAG_TYPES_VIEW,
+			PermissionsEnum.ORG_TAG_TYPES_EDIT,
+			PermissionsEnum.ORG_TAG_TYPES_DELETE,
+			PermissionsEnum.EMPLOYEE_EXPENSES_VIEW,
+			PermissionsEnum.EMPLOYEE_EXPENSES_EDIT,
+			PermissionsEnum.INVENTORY_GALLERY_ADD,
+			PermissionsEnum.INVENTORY_GALLERY_VIEW,
+			PermissionsEnum.INVENTORY_GALLERY_EDIT,
+			PermissionsEnum.INVENTORY_GALLERY_DELETE,
+			PermissionsEnum.MEDIA_GALLERY_ADD,
+			PermissionsEnum.MEDIA_GALLERY_VIEW,
+			PermissionsEnum.MEDIA_GALLERY_EDIT,
+			PermissionsEnum.MEDIA_GALLERY_DELETE,
+			PermissionsEnum.ORG_INVENTORY_VIEW,
+			PermissionsEnum.ORG_EQUIPMENT_VIEW,
+			PermissionsEnum.ORG_EQUIPMENT_SHARING_VIEW,
+			PermissionsEnum.EQUIPMENT_MAKE_REQUEST,
+			PermissionsEnum.ORG_PRODUCT_TYPES_VIEW,
+			PermissionsEnum.ORG_PRODUCT_CATEGORIES_VIEW,
+			PermissionsEnum.ACCESS_DELETE_ACCOUNT,
+			PermissionsEnum.PROFILE_EDIT,
+			PermissionsEnum.ALLOW_DELETE_TIME,
+			PermissionsEnum.ALLOW_MODIFY_TIME,
+			PermissionsEnum.ALLOW_MANUAL_TIME,
+			PermissionsEnum.DELETE_SCREENSHOTS,
+			PermissionsEnum.ORG_MEMBER_LAST_LOG_VIEW,
+			PermissionsEnum.BROADCAST_CREATE,
+			PermissionsEnum.BROADCAST_READ,
+			PermissionsEnum.BROADCAST_UPDATE,
+			PermissionsEnum.BROADCAST_DELETE,
+			/**
+			 * Managing the organization's people and work: the team dashboard, the employee list, other employees'
+			 * timesheets and their approval, team join requests, projects (private ones included), sprints, task
+			 * removal, clients and equipment requests. Nothing financial and nothing administrative.
+			 */
+			PermissionsEnum.TEAM_DASHBOARD,
+			PermissionsEnum.ORG_EMPLOYEES_VIEW,
+			PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
+			PermissionsEnum.CAN_APPROVE_TIMESHEET,
+			PermissionsEnum.TIMESHEET_EDIT_TIME,
+			PermissionsEnum.ORG_TEAM_JOIN_REQUEST_EDIT,
+			PermissionsEnum.ORG_TASK_DELETE,
+			PermissionsEnum.ACCESS_PRIVATE_PROJECTS,
+			PermissionsEnum.ORG_PROJECT_EDIT,
+			PermissionsEnum.ORG_PROJECT_DELETE,
+			PermissionsEnum.ORG_SPRINT_ADD,
+			PermissionsEnum.ORG_SPRINT_VIEW,
+			PermissionsEnum.ORG_SPRINT_EDIT,
+			PermissionsEnum.ORG_SPRINT_DELETE,
+			PermissionsEnum.ORG_CONTACT_ADD,
+			PermissionsEnum.ORG_CONTACT_EDIT,
+			PermissionsEnum.EQUIPMENT_APPROVE_REQUEST,
 			/** Organization Strategic Initiative Permissions Start */
 			PermissionsEnum.ORG_STRATEGIC_INITIATIVE_CREATE,
 			PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ,
