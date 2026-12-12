@@ -87,6 +87,37 @@ describe('DesktopTokenSyncService', () => {
 		});
 	});
 
+	it('keeps the pair another request of this window stored during its refresh, and says it holds one', async () => {
+		const sync = create({ isElectron: true, ipcRenderer } as never);
+		ipcRenderer.invoke.mockImplementation(async (channel: string) =>
+			channel === DesktopAuthTokenChannel.BEFORE_REFRESH ? { tokens: null, refresh: true } : undefined
+		);
+		const refresh = jest.fn(async () => {
+			// The refresh after a 401 of another request lands first
+			store.token = 'access-interceptor';
+			store.refresh_token = 'refresh-interceptor';
+			return { token: 'access-3', refresh_token: 'refresh-3' };
+		});
+
+		await expect(sync.refreshStoredTokens(refresh)).resolves.toBe(true);
+		expect(store).toEqual({ token: 'access-interceptor', refresh_token: 'refresh-interceptor' });
+	});
+
+	it('says it holds no pair when the pair was cleared during its refresh', async () => {
+		const sync = create({ isElectron: true, ipcRenderer } as never);
+		ipcRenderer.invoke.mockImplementation(async (channel: string) =>
+			channel === DesktopAuthTokenChannel.BEFORE_REFRESH ? { tokens: null, refresh: true } : undefined
+		);
+		const refresh = jest.fn(async () => {
+			store.token = null;
+			store.refresh_token = null;
+			return { token: 'access-3', refresh_token: 'refresh-3' };
+		});
+
+		await expect(sync.refreshStoredTokens(refresh)).resolves.toBe(false);
+		expect(store).toEqual({ token: null, refresh_token: null });
+	});
+
 	it.each([
 		['outside Electron', { isElectron: false, ipcRenderer }],
 		['without the ElectronService (the web app)', null]

@@ -80,7 +80,12 @@ export class DesktopTokenSyncService {
 			return false;
 		}
 		const tokens = await this.refresh(held, refresh);
-		if (!tokens?.token || !tokens.refresh_token || this.store.refresh_token !== held) {
+		if (this.store.refresh_token !== held) {
+			// Another request of this window stored a pair meanwhile (its refresh after a 401): that pair stays, and
+			// this window holds another pair now
+			return !!this.store.token && !!this.store.refresh_token;
+		}
+		if (!tokens?.token || !tokens.refresh_token) {
 			return false;
 		}
 		this.store.token = tokens.token;
