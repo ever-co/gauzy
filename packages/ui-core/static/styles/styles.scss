@@ -66,4 +66,19 @@
   // Last, so the shadcn container/item split wins over the older overlay rules
   // above (and over the `::ng-deep` leaks coming from component stylesheets).
   @include gauzy-overlay-menus();
+
+  // Browser autofill paints inputs light blue with black text, whatever the
+  // theme. In dark mode the password eye icon (nb-form-field suffix, outside
+  // the <input>) keeps its light theme color and vanishes on that background.
+  // Keep autofilled inputs on the theme colors instead.
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 1000px nb-theme(input-basic-background-color) inset !important;
+    box-shadow: 0 0 0 1000px nb-theme(input-basic-background-color) inset !important;
+    -webkit-text-fill-color: nb-theme(input-basic-text-color) !important;
+    caret-color: nb-theme(input-basic-text-color);
+    transition: background-color 9999s ease-in-out 0s;
+  }
 }
