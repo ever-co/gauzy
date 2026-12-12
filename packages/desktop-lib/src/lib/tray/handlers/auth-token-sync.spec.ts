@@ -43,18 +43,27 @@ const pair = (age: number, expiresIn = 3600, claims: Record<string, unknown> = {
 const contents = (id: number) => {
 	const listeners: Record<string, () => void> = {};
 	let destroyed = false;
+	const listen = (name: string, listener: () => void) => (listeners[name] = listener);
 	return {
 		id,
 		isDestroyed: jest.fn(() => destroyed),
 		send: jest.fn(),
-		once: jest.fn((name: string, listener: () => void) => (listeners[name] = listener)),
+		once: jest.fn(listen),
+		on: jest.fn(listen),
 		removeListener: jest.fn((name: string) => delete listeners[name]),
 		destroy() {
 			destroyed = true;
 			listeners['destroyed']?.();
+		},
+		/** The window loads another page (a reload) */
+		navigate() {
+			listeners['did-navigate']?.();
 		}
 	};
 };
+
+/** The answer of a turn to refresh, whatever its number */
+const turnToRefresh = (tokens: unknown = null) => ({ tokens, refresh: true, turn: expect.any(Number) });
 
 describe('AuthTokenSync', () => {
 	let auth: Record<string, any>;
@@ -164,17 +173,22 @@ describe('AuthTokenSync', () => {
 	});
 
 	describe('a refresh', () => {
+		/** Asks for the turn to refresh with the refresh token kept now */
+		const askTurn = (sender: ReturnType<typeof contents>, refreshToken: string = auth.refreshToken) =>
+			invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(sender), { refreshToken });
+
+		/** Lets the waiting handlers run */
+		const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 		it('gives the turn when nothing newer is kept', async () => {
-			expect(
-				await invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(timer), { refreshToken: auth.refreshToken })
-			).toEqual({ tokens: null, refresh: true });
+			expect(await askTurn(timer)).toEqual(turnToRefresh());
 		});
 
 		it('keeps the pair the window got and tells the other windows, without a token', async () => {
-			await invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(timer), { refreshToken: auth.refreshToken });
+			const { turn } = await askTurn(timer);
 			const refreshed = pair(0);
 
-			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), refreshed);
+			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { ...refreshed, turn });
 
 			expect(store.updateAuthSetting).toHaveBeenCalledWith(refreshed);
 			expect(gauzy.send).toHaveBeenCalledWith(DesktopAuthTokenChannel.CHANGED);
@@ -184,32 +198,73 @@ describe('AuthTokenSync', () => {
 
 		it('lets the other window take over that pair when both refresh at once: it waits, then does not refresh', async () => {
 			const held = auth.refreshToken;
-			expect(await invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(timer), { refreshToken: held })).toEqual({
-				tokens: null,
-				refresh: true
-			});
+			const { turn } = await askTurn(timer, held);
 
 			let gauzyTurn: unknown;
-			const waiting = invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(gauzy), { refreshToken: held }).then(
-				(turn: unknown) => (gauzyTurn = turn)
-			);
-			await Promise.resolve();
+			const waiting = askTurn(gauzy, held).then((answer: unknown) => (gauzyTurn = answer));
+			await flush();
 			expect(gauzyTurn).toBeUndefined();
 
 			const refreshed = pair(0);
-			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), refreshed);
+			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { ...refreshed, turn });
 			await waiting;
 
 			expect(gauzyTurn).toEqual({ tokens: refreshed, refresh: false });
+		});
+
+		it('queues a second refresh of the same window (its own and the one after a 401) behind the first', async () => {
+			const held = auth.refreshToken;
+			const { turn } = await askTurn(timer, held);
+
+			let second: unknown;
+			const waiting = askTurn(timer, held).then((answer: unknown) => (second = answer));
+			await flush();
+			expect(second).toBeUndefined();
+
+			const refreshed = pair(0);
+			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { ...refreshed, turn });
+			await waiting;
+
+			// It takes over the pair the first one got instead of presenting the refresh token that pair replaced
+			expect(second).toEqual({ tokens: refreshed, refresh: false });
+		});
+
+		it('ends only the turn a report names: a late report of an earlier turn does not end the next one', async () => {
+			const first = await askTurn(timer);
+			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { turn: first.turn });
+			const second = await askTurn(timer);
+			expect(second.turn).not.toBe(first.turn);
+
+			let gauzyTurn: unknown;
+			const waiting = askTurn(gauzy).then((answer: unknown) => (gauzyTurn = answer));
+			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { turn: first.turn });
+			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), {});
+			await flush();
+			expect(gauzyTurn).toBeUndefined();
+
+			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { turn: second.turn });
+			await waiting;
+			expect(gauzyTurn).toEqual(turnToRefresh());
+		});
+
+		it('does not let another window end a turn', async () => {
+			const { turn } = await askTurn(timer);
+
+			let settingsTurn: unknown;
+			const waiting = askTurn(settings).then((answer: unknown) => (settingsTurn = answer));
+			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(gauzy), { turn });
+			await flush();
+			expect(settingsTurn).toBeUndefined();
+
+			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { turn });
+			await waiting;
 		});
 
 		it('gives the turn with the kept pair when its access token is about to expire', async () => {
 			const kept = pair(60, 60);
 			auth = { ...auth, ...kept };
 
-			expect(
-				await invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(gauzy), { refreshToken: pair(600).refreshToken })
-			).toEqual({ tokens: kept, refresh: true });
+			expect(await askTurn(gauzy, pair(600).refreshToken)).toEqual(turnToRefresh(kept));
 		});
 
 		it('gives no turn after a failed refresh when nothing newer is kept', async () => {
@@ -221,38 +276,43 @@ describe('AuthTokenSync', () => {
 			).toEqual({ tokens: null, refresh: false });
 
 			// No turn was taken: the timer is not kept waiting
-			expect(
-				await invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(timer), { refreshToken: auth.refreshToken })
-			).toEqual({ tokens: null, refresh: true });
+			expect(await askTurn(timer)).toEqual(turnToRefresh());
 		});
 
 		it('ends the turn of a failed refresh without keeping anything', async () => {
-			await invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(timer), { refreshToken: auth.refreshToken });
-			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), {});
+			const { turn } = await askTurn(timer);
+			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { turn });
 
 			expect(store.updateAuthSetting).not.toHaveBeenCalled();
-			expect(
-				await invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(gauzy), { refreshToken: auth.refreshToken })
-			).toEqual({ tokens: null, refresh: true });
+			expect(await askTurn(gauzy)).toEqual(turnToRefresh());
 		});
 
 		it('ends the turn of a window closed in its turn', async () => {
-			await invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(timer), { refreshToken: auth.refreshToken });
-			const waiting = invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(gauzy), { refreshToken: auth.refreshToken });
+			await askTurn(timer);
+			const waiting = askTurn(gauzy);
 
 			timer.destroy();
 
-			await expect(waiting).resolves.toEqual({ tokens: null, refresh: true });
+			await expect(waiting).resolves.toEqual(turnToRefresh());
+		});
+
+		it('ends the turn of a window that loads another page in its turn (its refresh can no longer report)', async () => {
+			await askTurn(timer);
+			const waiting = askTurn(timer);
+
+			timer.navigate();
+
+			await expect(waiting).resolves.toEqual(turnToRefresh());
 		});
 
 		it('ends a turn that is never ended after a while', async () => {
 			jest.useFakeTimers();
-			await invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(timer), { refreshToken: auth.refreshToken });
-			const waiting = invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(gauzy), { refreshToken: auth.refreshToken });
+			await askTurn(timer);
+			const waiting = askTurn(gauzy);
 
 			jest.advanceTimersByTime(REFRESH_TURN_TIMEOUT_MS);
 
-			await expect(waiting).resolves.toEqual({ tokens: null, refresh: true });
+			await expect(waiting).resolves.toEqual(turnToRefresh());
 		});
 
 		it.each([

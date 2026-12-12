@@ -120,11 +120,11 @@ export enum DesktopSoundSettingsChannel {
  */
 export enum DesktopAuthTokenChannel {
 	/**
-	 * `invoke`, before a refresh, with an {@link IDesktopAuthTokenRequest}. Waits while another window refreshes, then
-	 * answers with an {@link IDesktopAuthTokenTurn}.
+	 * `invoke`, before a refresh, with an {@link IDesktopAuthTokenRequest}. Waits while a refresh runs (of another
+	 * window, or another one of the same window), then answers with an {@link IDesktopAuthTokenTurn}.
 	 */
 	BEFORE_REFRESH = 'AUTH_TOKENS_BEFORE_REFRESH',
-	/** `invoke`, after the refresh of a turn: with the new {@link IDesktopAuthTokens}, or with nothing when it failed. */
+	/** `invoke`, after the refresh of a turn, with an {@link IDesktopAuthTokenReport}: it ends that turn only. */
 	AFTER_REFRESH = 'AUTH_TOKENS_AFTER_REFRESH',
 	/** `invoke` with an {@link IDesktopAuthTokenRequest}: answers with a newer pair of the same session, or `null`. */
 	NEWER = 'AUTH_TOKENS_NEWER',
@@ -152,9 +152,17 @@ export interface IDesktopAuthTokenTurn {
 	tokens: IDesktopAuthTokens | null;
 	/**
 	 * Whether the window refreshes now, with the refresh token of `tokens` when given, else with its own. It holds the
-	 * turn until it sends {@link DesktopAuthTokenChannel.AFTER_REFRESH}; another window asking meanwhile waits.
+	 * turn until it sends {@link DesktopAuthTokenChannel.AFTER_REFRESH}; another refresh asked for meanwhile waits.
 	 */
 	refresh: boolean;
+	/** Which turn this is, given with `refresh`: sent back with {@link DesktopAuthTokenChannel.AFTER_REFRESH}. */
+	turn?: number;
+}
+
+/** What a window sends with {@link DesktopAuthTokenChannel.AFTER_REFRESH}: the pair it got, none when it failed. */
+export interface IDesktopAuthTokenReport extends Partial<IDesktopAuthTokens> {
+	/** The turn the refresh ran in ({@link IDesktopAuthTokenTurn.turn}). */
+	turn?: number;
 }
 
 export type TLogLevel = 'info' | 'warn' | 'error' | 'all';

@@ -1,5 +1,6 @@
 import {
 	DesktopAuthTokenChannel,
+	IDesktopAuthTokenReport,
 	IDesktopAuthTokenRequest,
 	IDesktopAuthTokens,
 	IDesktopAuthTokenTurn
@@ -93,12 +94,15 @@ export function hasTimeLeft(token: string, now = Date.now()): boolean {
 
 /** The window refreshing now. */
 interface IRefreshTurn {
+	/** Which turn this is: only the report of this turn ends it. */
+	id: number;
 	holder: WebContents;
 	holderId: number;
 	released: Promise<void>;
 	release: () => void;
 	timer: ReturnType<typeof setTimeout>;
-	onDestroyed: () => void;
+	/** Ends the turn when its window closes or loads another page: its refresh can no longer report. */
+	onGone: () => void;
 }
 
 /**
@@ -108,7 +112,8 @@ interface IRefreshTurn {
  * refresh token each time it is used (answering a replaced one again for a few seconds only). Without this, the window
  * that did not refresh held a refresh token the API refuses, and its session ended at its next refresh.
  *
- * - A window refreshes in its turn only: another one asking meanwhile waits, then takes over the pair the first one got.
+ * - A window refreshes in its turn only: another refresh asked for meanwhile (by another window, or by the same one, as
+ *   the timer's own refresh and the one after a refused request can overlap) waits, then takes over the pair it got.
  * - The pair a window got is kept in the auth store the main process keeps the sign-in in (`auth.token`,
  *   `auth.refreshToken`), so it survives a restart, and the other windows are told to take it over.
  * - A window is only ever given a pair of its own sign-in issued after the one it holds, and none after a logout.
@@ -117,6 +122,7 @@ interface IRefreshTurn {
  */
 export class AuthTokenSync {
 	private turn: IRefreshTurn | null = null;
+	private turnsGiven = 0;
 
 	constructor(private readonly store: IConfigStore, private readonly windowService: IWindowService) {}
 
@@ -125,9 +131,9 @@ export class AuthTokenSync {
 		ipcMain.handle(DesktopAuthTokenChannel.BEFORE_REFRESH, (event, request: IDesktopAuthTokenRequest) =>
 			this.isOwnWindow(event) ? this.beforeRefresh(event.sender, request) : null
 		);
-		ipcMain.handle(DesktopAuthTokenChannel.AFTER_REFRESH, (event, tokens: Partial<IDesktopAuthTokens>) => {
+		ipcMain.handle(DesktopAuthTokenChannel.AFTER_REFRESH, (event, report: IDesktopAuthTokenReport) => {
 			if (this.isOwnWindow(event)) {
-				this.afterRefresh(event.sender, tokens);
+				this.afterRefresh(event.sender, report);
 			}
 		});
 		ipcMain.handle(DesktopAuthTokenChannel.NEWER, (event, request: IDesktopAuthTokenRequest) =>
@@ -168,10 +174,12 @@ export class AuthTokenSync {
 		}
 	}
 
-	/** Waits for the turn, then hands over a newer pair or gives the turn to refresh. */
+	/**
+	 * Waits while a refresh runs, the window's own ones included, then hands over a newer pair or gives the turn to
+	 * refresh.
+	 */
 	private async beforeRefresh(sender: WebContents, request: IDesktopAuthTokenRequest): Promise<IDesktopAuthTokenTurn> {
-		const senderId = sender.id;
-		while (this.turn && this.turn.holderId !== senderId) {
+		while (this.turn) {
 			await this.turn.released;
 		}
 
@@ -182,16 +190,17 @@ export class AuthTokenSync {
 		if (!newer && request?.onlyIfNewer) {
 			return { tokens: null, refresh: false };
 		}
-		this.takeTurn(sender);
-		return { tokens: newer, refresh: true };
+		return { tokens: newer, refresh: true, turn: this.takeTurn(sender) };
 	}
 
-	/** Ends the turn of `sender`, and keeps the pair it got and tells the other windows. */
-	private afterRefresh(sender: WebContents, tokens: Partial<IDesktopAuthTokens>): void {
-		this.releaseTurn(sender.id);
+	/** Ends the turn the report names, and keeps the pair it got and tells the other windows. */
+	private afterRefresh(sender: WebContents, report: IDesktopAuthTokenReport): void {
+		if (typeof report?.turn === 'number') {
+			this.releaseTurn(sender.id, report.turn);
+		}
 
-		const token = tokens?.token;
-		const refreshToken = tokens?.refreshToken;
+		const token = report?.token;
+		const refreshToken = report?.refreshToken;
 		const got = readTokenClaims(refreshToken);
 		if (!got || !readTokenClaims(token)) {
 			// A failed refresh: it only ends the turn
@@ -228,29 +237,34 @@ export class AuthTokenSync {
 		return { token: auth.token, refreshToken: auth.refreshToken };
 	}
 
-	private takeTurn(sender: WebContents): void {
+	/** @returns The new turn's id. */
+	private takeTurn(sender: WebContents): number {
 		this.releaseTurn();
+		const id = ++this.turnsGiven;
 		const holderId = sender.id;
 		let release: () => void = () => undefined;
 		const released = new Promise<void>((resolve) => (release = resolve));
-		const timer = setTimeout(() => this.releaseTurn(holderId), REFRESH_TURN_TIMEOUT_MS);
-		// A window closed or crashed in its turn gives it up at once
-		const onDestroyed = () => this.releaseTurn(holderId);
-		this.turn = { holder: sender, holderId, released, release, timer, onDestroyed };
-		sender.once('destroyed', onDestroyed);
+		const timer = setTimeout(() => this.releaseTurn(holderId, id), REFRESH_TURN_TIMEOUT_MS);
+		// A window closed, crashed or reloaded in its turn gives it up at once
+		const onGone = () => this.releaseTurn(holderId, id);
+		this.turn = { id, holder: sender, holderId, released, release, timer, onGone };
+		sender.once('destroyed', onGone);
+		sender.on('did-navigate', onGone);
+		return id;
 	}
 
-	/** Ends the turn, of `holderId` only when given. */
-	private releaseTurn(holderId?: number): void {
+	/** Ends the turn: only the one of `holderId` and `id` when given. */
+	private releaseTurn(holderId?: number, id?: number): void {
 		const turn = this.turn;
-		if (!turn || (holderId !== undefined && turn.holderId !== holderId)) {
+		if (!turn || (holderId !== undefined && turn.holderId !== holderId) || (id !== undefined && turn.id !== id)) {
 			return;
 		}
 		this.turn = null;
 		clearTimeout(turn.timer);
 		try {
 			if (!turn.holder.isDestroyed()) {
-				turn.holder.removeListener('destroyed', turn.onDestroyed);
+				turn.holder.removeListener('destroyed', turn.onGone);
+				turn.holder.removeListener('did-navigate', turn.onGone);
 			}
 		} catch {
 			// Gone already

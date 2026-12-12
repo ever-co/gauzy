@@ -1,5 +1,6 @@
 import {
 	DesktopAuthTokenChannel,
+	IDesktopAuthTokenReport,
 	IDesktopAuthTokenRequest,
 	IDesktopAuthTokens,
 	IDesktopAuthTokenTurn
@@ -91,12 +92,14 @@ async function useTurn<T extends IRefreshedTokens | null>(
 	}
 
 	const presented = turn.tokens?.refreshToken ?? refreshToken;
+	// Ends this turn only, not a later one of this window
+	const report: IDesktopAuthTokenReport = typeof turn.turn === 'number' ? { turn: turn.turn } : {};
 	let refreshed: T;
 	try {
 		refreshed = await refresh(presented);
 	} catch (error) {
 		// Ends the turn, then asks whether another window replaced the refused refresh token meanwhile
-		await tell(ipc, DesktopAuthTokenChannel.AFTER_REFRESH, {});
+		await tell(ipc, DesktopAuthTokenChannel.AFTER_REFRESH, report);
 		const retry = mayRetry ? await askForTurn(ipc, { refreshToken: presented, onlyIfNewer: true }) : null;
 		if (retry?.tokens) {
 			return useTurn(ipc, retry, presented, refresh, false);
@@ -104,11 +107,11 @@ async function useTurn<T extends IRefreshedTokens | null>(
 		throw error;
 	}
 
-	const tokens: IDesktopAuthTokens | Record<string, never> =
-		refreshed?.token && refreshed?.refresh_token
-			? { token: refreshed.token, refreshToken: refreshed.refresh_token }
-			: {};
-	await tell(ipc, DesktopAuthTokenChannel.AFTER_REFRESH, tokens);
+	if (refreshed?.token && refreshed?.refresh_token) {
+		report.token = refreshed.token;
+		report.refreshToken = refreshed.refresh_token;
+	}
+	await tell(ipc, DesktopAuthTokenChannel.AFTER_REFRESH, report);
 	return refreshed;
 }
 
@@ -147,5 +150,10 @@ function isTokens(value: unknown): value is IDesktopAuthTokens {
 
 function isTurn(value: unknown): value is IDesktopAuthTokenTurn {
 	const turn = value as IDesktopAuthTokenTurn;
-	return !!turn && typeof turn.refresh === 'boolean' && (turn.tokens === null || isTokens(turn.tokens));
+	return (
+		!!turn &&
+		typeof turn.refresh === 'boolean' &&
+		(turn.tokens === null || isTokens(turn.tokens)) &&
+		(turn.turn === undefined || typeof turn.turn === 'number')
+	);
 }

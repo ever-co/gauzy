@@ -77,6 +77,25 @@ describe('desktop auth tokens', () => {
 			});
 		});
 
+		it('names its turn when it reports, so a report ends that turn only and not a later one of the window', async () => {
+			const ipc = ipcAnswering({
+				[DesktopAuthTokenChannel.BEFORE_REFRESH]: () => ({ tokens: null, refresh: true, turn: 7 }),
+				[DesktopAuthTokenChannel.AFTER_REFRESH]: () => undefined
+			});
+
+			await refreshTokensThroughDesktop(ipc, 'refresh-0', async () => ({ token: 'access-1', refresh_token: 'refresh-1' }));
+			await expect(
+				refreshTokensThroughDesktop(ipc, 'refresh-1', async () => {
+					throw new Error('401');
+				})
+			).rejects.toThrow('401');
+
+			expect(ipc.invoke.mock.calls.filter(([channel]) => channel === DesktopAuthTokenChannel.AFTER_REFRESH)).toEqual([
+				[DesktopAuthTokenChannel.AFTER_REFRESH, { turn: 7, token: 'access-1', refreshToken: 'refresh-1' }],
+				[DesktopAuthTokenChannel.AFTER_REFRESH, { turn: 7 }]
+			]);
+		});
+
 		it('refreshes with the newer refresh token the main process keeps when its access token is about to expire', async () => {
 			const ipc = ipcAnswering({
 				[DesktopAuthTokenChannel.BEFORE_REFRESH]: () => ({ tokens: newer, refresh: true }),
