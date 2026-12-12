@@ -479,12 +479,11 @@ run's `results` and in the `FAIL` lines of a preview). The text is not logged ei
 payer's address that no sanitizing pattern knows: the MCP server's log gets the subscription id, the code and the
 length of the text withheld. A run's operation keeps the text (`GET /operations/:id`, under `OPERATIONS_VIEW`).
 
-The preview does not check that a payer can be charged, so a cycle it lists to bill can still fail when it is run.
-
-What remains is an API that changes version between the check and the next request, during a rolling deploy or with
-old and new instances behind one load balancer: then a preview that names no subscriptions (by plan, by customer or
-everything due) can still reach a route without the preview, which bills every due subscription. Switch the
-`subscriptions:write` tools on (grant that scope) only where every API instance has the billing run preview.
+A preview can bill nothing on any API version: it is only ever sent to the route that only previews. What remains is
+a run that reaches another API version than the one that answered its check, during a rolling deploy or with old and
+new instances behind one load balancer. An instance from before a run took a list of subscriptions then bills only the
+first subscription the run names, outside a recorded run, and never one the run did not name. Switch the
+`subscriptions:write` tools on (grant that scope) only where every API instance has the preview-only route.
 
 #### Admin console tool group (16 tools, off by default)
 
