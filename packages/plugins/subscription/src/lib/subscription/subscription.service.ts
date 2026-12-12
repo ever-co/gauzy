@@ -2255,6 +2255,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			// The pass resends that attempt's request as it was frozen (`executeCycle`), whatever the lines say now.
 			const frozen = {
 				...cycle,
+				planId: subscription.planId,
 				periodStart: resent.request.periodStart,
 				periodEnd: resent.request.periodEnd
 			};
@@ -2264,40 +2265,31 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 				return this.unchargedLineOf(frozen, unraised);
 			}
 
-			return {
-				...frozen,
-				planId: subscription.planId,
-				amount: resent.request.amount,
-				currency: resent.request.currency
-			};
+			return { ...frozen, amount: resent.request.amount, currency: resent.request.currency };
 		}
 
 		const { opensOn, periodEnd, scheduled } = await this.openingOf(subscription, plan, items, period);
 		const { net } = priceCycle({ ...opensOn, currency: subscription.currency });
-		// The run prices the cycle before it asks who pays (`executeCycle`), so a cycle that cannot be priced fails as that.
-		const uncharged = await this.chargeRefusalOf(subscription, false);
-
-		if (uncharged) {
-			return this.unchargedLineOf({ ...cycle, periodEnd }, uncharged);
-		}
-
-		const billed: ISubscriptionBillingRunLine = {
-			...cycle,
-			planId: opensOn.plan.id,
-			amount: net.toStorageString(),
-			currency: subscription.currency,
-			periodEnd
-		};
+		const opened: ISubscriptionBillingRunLine = { ...cycle, planId: opensOn.plan.id, periodEnd };
 
 		if (scheduled) {
-			billed.planChange = {
+			opened.planChange = {
 				planId: scheduled.change.planId,
 				applies: !scheduled.refused,
 				refusal: scheduled.refused
 			};
 		}
 
-		return billed;
+		// The run settles the change scheduled for the period and prices the cycle before it asks who pays
+		// (`executeCycle`). So a cycle that cannot be priced fails as that, and a cycle that cannot be charged still says
+		// which plan its period opens on and which change the run settles on the way.
+		const uncharged = await this.chargeRefusalOf(subscription, false);
+
+		if (uncharged) {
+			return this.unchargedLineOf(opened, uncharged);
+		}
+
+		return { ...opened, amount: net.toStorageString(), currency: subscription.currency };
 	}
 
 	/**
@@ -2331,10 +2323,11 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	}
 
 	/**
-	 * @param cycle The cycle's line, with the period the run opens.
+	 * @param cycle The cycle's line, with the period the run opens, the plan it opens on and the change scheduled for it.
 	 * @param refusal Why the run could not charge it (`chargeRefusalOf`).
-	 * @returns The line of a cycle the run fails: the run writes the cycle, records the refusal as its failed attempt and
-	 * moves the dunning on; the preview only says so, with no amount, since none is billed.
+	 * @returns The line of a cycle the run fails: the run settles the change scheduled for the period, writes the cycle,
+	 * records the refusal as its failed attempt and moves the dunning on; the preview only says so, with no amount,
+	 * since none is billed.
 	 */
 	private unchargedLineOf(
 		cycle: ISubscriptionBillingRunLine,

@@ -591,6 +591,8 @@ describe('subscriptions_billing_run', () => {
 				decision: 'FAIL',
 				reason: 'SUBSCRIPTION_PAYMENT_METHOD_MISSING',
 				message: 'No payment instrument is remembered for this subscription, so the cycle cannot be charged.',
+				planId: PLAN,
+				planChange: { planId: PLAN, applies: true },
 				periodStart: AS_OF,
 				periodEnd: '2027-01-01T00:00:00.000Z',
 				billingDate: AS_OF
@@ -618,6 +620,7 @@ describe('subscriptions_billing_run', () => {
 				expect.stringContaining('A line with decision FAIL is not billed')
 			]);
 			expect(both.warnings[1]).toContain('records the failed attempt');
+			expect(both.warnings[1]).toContain('still settles a plan change scheduled for the period');
 
 			preview = { ...acmePreview(), examined: 1, totals: [], lines: [unpaid] };
 

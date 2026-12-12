@@ -8863,6 +8863,7 @@ describe('SubscriptionService — what a billing run does with one subscription,
 				decision: SubscriptionBillingRunDecision.FAIL,
 				reason: 'SUBSCRIPTION_PAYMENT_METHOD_MISSING',
 				message: 'No payment instrument is remembered for this subscription, so the cycle cannot be charged.',
+				planId: PLAN,
 				periodStart: APRIL,
 				periodEnd: monthAfter(APRIL),
 				billingDate: APRIL
@@ -9002,7 +9003,7 @@ describe('SubscriptionService — what a billing run does with one subscription,
 			});
 		});
 
-		it('fails the cycle on the period the scheduled plan opens, which is the cycle the run then writes', async () => {
+		it('fails the cycle on the plan and the period the scheduled change opens, which the run settles before the charge fails', async () => {
 			const fixture = subscriptionFixture({
 				plans: [
 					planRow(PLAN),
@@ -9020,15 +9021,47 @@ describe('SubscriptionService — what a billing run does with one subscription,
 			expect(line).toMatchObject({
 				decision: SubscriptionBillingRunDecision.FAIL,
 				reason: 'SUBSCRIPTION_PAYMENT_METHOD_MISSING',
+				planId: BETTER_PLAN,
+				planChange: { planId: BETTER_PLAN, applies: true },
 				periodStart: APRIL,
 				periodEnd: APRIL_NEXT_YEAR
 			});
+			expect(line.amount).toBeUndefined();
 			expect(everythingWritten(fixture)).toBe(before);
+			// Previewing it settled nothing: the subscription is still on the plan it is leaving.
+			expect(fixture.subscription(SUBSCRIPTION)).toMatchObject({ planId: PLAN });
 
 			const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL });
 
 			expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.FAILED, errorCode: line.reason });
 			expect(new Date(outcome.periodEnd as Date)).toEqual(APRIL_NEXT_YEAR);
+			// The run moved the subscription to the scheduled plan though its charge failed, which is what the line said.
+			expect(fixture.subscription(SUBSCRIPTION)?.planId).toBe(BETTER_PLAN);
+			expect(fixture.orderCalls).toEqual([]);
+		});
+
+		it('names the scheduled change the run refuses on the line of a cycle it cannot charge, on the plan it stays on', async () => {
+			const fixture = subscriptionFixture({ prices: { [VARIANT]: '120.00', [BETTER_VARIANT]: '300.00' } });
+
+			await fixture.service.changePlan(SUBSCRIPTION, { planId: BETTER_PLAN, effective: 'NEXT_PERIOD' });
+			Object.assign(fixture.tables.subscription_plan.find((row) => row.id === BETTER_PLAN) as Row, { isActive: false });
+			Object.assign(fixture.subscription(SUBSCRIPTION) as Row, NO_PAYER);
+
+			const line = await explain(fixture, APRIL);
+
+			expect(line).toMatchObject({
+				decision: SubscriptionBillingRunDecision.FAIL,
+				reason: 'SUBSCRIPTION_PAYMENT_METHOD_MISSING',
+				planId: PLAN,
+				planChange: { planId: BETTER_PLAN, applies: false, refusal: expect.stringMatching(/SUBSCRIPTION_PLAN_INACTIVE/) },
+				periodEnd: monthAfter(APRIL)
+			});
+			expect(line.amount).toBeUndefined();
+
+			const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: APRIL });
+
+			expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.FAILED, errorCode: line.reason });
+			expect(fixture.subscription(SUBSCRIPTION)?.planId).toBe(PLAN);
 		});
 
 		it('fails a cycle that cannot be priced as that, before the payer is asked, as the run does', async () => {
@@ -9232,6 +9265,7 @@ describe('SubscriptionBillingRunService — a preview over the real subscription
 			decision: SubscriptionBillingRunDecision.FAIL,
 			reason: 'SUBSCRIPTION_PAYMENT_METHOD_MISSING',
 			message: 'No payment instrument is remembered for this subscription, so the cycle cannot be charged.',
+			planId: PLAN,
 			periodStart: APRIL,
 			periodEnd: monthAfter(APRIL),
 			billingDate: APRIL

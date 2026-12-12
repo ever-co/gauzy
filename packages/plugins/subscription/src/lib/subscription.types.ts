@@ -646,9 +646,15 @@ export interface ISubscriptionBillingRunLine {
 	/** A stable code for a decision other than `BILL`. */
 	reason?: string;
 	message?: string;
-	/** The plan the cycle bills: the scheduled plan when a change scheduled for the period applies first. */
+	/**
+	 * The plan the cycle bills: the scheduled plan when a change scheduled for the period applies first. A cycle that
+	 * fails because it cannot be charged states it too: the run opens the period on that plan before the charge fails.
+	 */
 	planId?: ID;
-	/** The plan change the cycle settles first, when one is scheduled for its period. */
+	/**
+	 * The plan change the cycle settles first, when one is scheduled for its period. The run settles it whether or not
+	 * the charge then goes through, so a cycle that fails because it cannot be charged states it as well.
+	 */
 	planChange?: ISubscriptionBillingRunPlanChange;
 	/** True when the cycle first resumes a subscription whose pause has run out. */
 	resumes?: boolean;

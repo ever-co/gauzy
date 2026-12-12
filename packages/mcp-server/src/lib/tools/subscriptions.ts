@@ -126,8 +126,9 @@ const CHARGE_NOT_ASKED =
 	'provider declines fails its cycle when the run makes it.';
 const FAILING_LINES =
 	'A line with decision FAIL is not billed: a run that names its subscription bills nothing for it and, for a ' +
-	'payment failure (no payment method, a payer that may not be charged), records the failed attempt and moves the ' +
-	"subscription's dunning schedule on. Leave it out of subscriptionIds unless that is wanted.";
+	'payment failure (no payment method, a payer that may not be charged), records the failed attempt, moves the ' +
+	"subscription's dunning schedule on and still settles a plan change scheduled for the period (the line's " +
+	'planChange). Leave it out of subscriptionIds unless that is wanted.';
 
 /**
  * The instant the capability check asks the preview route at: one no subscription is due by, so the check lists

@@ -433,9 +433,11 @@ still answered as an error.
 
 The preview checks the payer as the run does. A subscription that remembers no payment method, or whose remembered payer
 may not be charged, is a `FAIL` line with the code the run would record (for example
-`SUBSCRIPTION_PAYMENT_METHOD_MISSING`), left out of the totals; the tool warns that a run naming it bills nothing for it,
-records the failed attempt and moves its dunning schedule on. The preview does not ask the payment provider, so a cycle
-it lists to bill can still be declined when run, and the tool says so whenever a line is to be billed.
+`SUBSCRIPTION_PAYMENT_METHOD_MISSING`), left out of the totals. The line keeps the plan the period opens on and the
+plan change scheduled for it (`planChange`), since the run settles that change before the charge fails. The tool warns
+that a run naming such a line bills nothing for it, records the failed attempt, moves its dunning schedule on and still
+settles that plan change. The preview does not ask the payment provider, so a cycle it lists to bill can still be
+declined when run, and the tool says so whenever a line is to be billed.
 
 Before every run, the tool also checks that the API has the preview-only route. The check is
 `POST /subscriptions/billing-run/preview` with `{ subscriptionId: <a new random uuid>, asOf: "1970-01-01T00:00:00.000Z",
