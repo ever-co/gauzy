@@ -3,7 +3,6 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { apiClient } from '../common/api-client';
-import { authManager } from '../common/auth-manager';
 import { explained, sanitizeErrorMessage, sanitizeForLogging } from '../common/error-utils';
 import {
 	registerReadTool,
@@ -107,12 +106,6 @@ const RUN_PREVIEW_UNCONFIRMED =
 	'did not confirm it, so the tool sends it no preview and no run: a route without one ignores the preview field ' +
 	'and bills every due subscription. The check reads the same when the API cannot be reached or refuses the caller; ' +
 	'the MCP server logged its reason. Nothing was billed.';
-
-/**
- * The APIs (base URL and tenant) whose billing run route answered the capability check with its preview. Only a
- * positive answer is kept, for the life of the process; a negative one is asked again at the next call.
- */
-const runPreviewApis = new Set<string>();
 
 interface PageArgs extends ToolArgs {
 	page?: number;
@@ -432,12 +425,16 @@ function createSubscription(args: CreateSubscriptionArgs, { idempotencyKey }: Wr
 }
 
 /**
- * The selection of `POST /subscriptions/billing-run`: the fields of its DTO the call states. Never `subscriptionId` or
- * `limit`, which a recorded run does not need and which, without a list, the route answers with its unrecorded pass;
- * never `async`, which answers before the run ends.
+ * The selection of `POST /subscriptions/billing-run`: the fields of its DTO the call states, and, when it names
+ * subscriptions, the first of them again as `subscriptionId`. The route with the list counts each named subscription
+ * once, so the selection, the run's mode and what its operation records are the same; a route from before the list
+ * drops `subscriptionIds` and then bills that one subscription, which the caller named, instead of every due one. A
+ * call that names none sends no `subscriptionId`. Never `limit`, which a recorded run does not need, and never `async`,
+ * which answers before the run ends.
  */
 function runSelectionOf({ asOf, subscriptionIds, planId, customerId }: BillingRunArgs) {
-	return { asOf, subscriptionIds, planId, customerId };
+	const subscriptionId = subscriptionIds?.length ? subscriptionIds[0] : undefined;
+	return { asOf, subscriptionId, subscriptionIds, planId, customerId };
 }
 
 /** A code the route states, or the unforeseen failure's when what it states is not a code. */
@@ -546,12 +543,6 @@ function refuseUnfitRun(args: BillingRunCall, idempotencyKey: string): string {
 	return key;
 }
 
-/** The API a call goes to: the base URL of the MCP server's API and the caller's tenant. */
-function runPreviewApiOf(): string {
-	const { tenantId } = authManager.getDefaultParams();
-	return [apiClient.getBaseUrl(), tenantId ?? ''].join('\u0000');
-}
-
 /**
  * The capability check: a preview of one subscription no organization has (a new random id), as of 1970, with no key.
  * A route with the preview answers it `200` with `preview: true` and writes nothing. Every earlier version of the route
@@ -563,15 +554,12 @@ function runPreviewCheckBody() {
 }
 
 /**
- * Refuses, before any preview or run is sent, an API whose billing run route has not confirmed its preview: only a
- * `200` whose body says `preview: true` confirms it. Any other status, any other body or no answer refuses, and nothing
- * else is sent. A confirmation is kept for the API and tenant for the life of the process; a refusal never is.
+ * Refuses, before every preview and every run is sent, an API whose billing run route does not confirm its preview:
+ * only a `200` whose body says `preview: true` confirms it. Any other status, any other body or no answer refuses, and
+ * nothing else is sent. No answer is remembered, a confirmation included: an API can be rolled back under a running MCP
+ * server, and the route it rolls back to would bill every due subscription on the next preview.
  */
 async function refuseApiWithoutRunPreview(): Promise<void> {
-	const api = runPreviewApiOf();
-	if (runPreviewApis.has(api)) {
-		return;
-	}
 	let answer: unknown;
 	try {
 		answer = await apiClient.post<unknown>(BILLING_RUN_PATH, runPreviewCheckBody(), {
@@ -586,12 +574,11 @@ async function refuseApiWithoutRunPreview(): Promise<void> {
 		logger.warn(`${BILLING_RUN_TOOL}: the check of the route's preview was answered without preview: true`);
 		throw new Error(RUN_PREVIEW_UNCONFIRMED);
 	}
-	runPreviewApis.add(api);
 }
 
 /**
  * The route's own preview of the run: one `POST` that always carries `preview: true`, which the route answers with what
- * the run would do and writes nothing for, sent only once the route has confirmed its preview. A commit checking its
+ * the run would do and writes nothing for, sent only right after the route confirmed its preview. A commit checking its
  * token reads the preview again through here, so it refuses an unfit commit first, before anything is sent.
  */
 async function previewBillingRun(args: BillingRunCall): Promise<WritePreview> {
@@ -602,8 +589,6 @@ async function previewBillingRun(args: BillingRunCall): Promise<WritePreview> {
 	const body = { ...runSelectionOf(args), preview: true };
 	const answer = await apiClient.post<unknown>(BILLING_RUN_PATH, body);
 	if (!isRunPreview(answer)) {
-		// The API changed since its check (a rollback, say): the next call checks it again.
-		runPreviewApis.delete(runPreviewApiOf());
 		throw new Error(NOT_A_PREVIEW);
 	}
 	return { effects: withShownEntries(answer, 'lines', shownLineOf), warnings: runWarningsOf(args, answer) };
@@ -611,8 +596,9 @@ async function previewBillingRun(args: BillingRunCall): Promise<WritePreview> {
 
 /**
  * The run, recorded by the route as an operation under the caller's key: the selection always names its subscriptions,
- * which is what makes the route record it rather than run its unrecorded pass. It is sent only to a route that has
- * confirmed its preview, so never to one that would drop those fields and run that pass.
+ * which is what makes the route record it rather than run its unrecorded pass. It is sent only right after the route
+ * confirmed its preview, so not to one that would drop the list and run that pass; a route from before the list that
+ * answers it anyway (an API changed between the check and the run) bills only the first named subscription.
  */
 async function runBilling(args: BillingRunCall, { idempotencyKey }: WriteCommitContext): Promise<unknown> {
 	const key = refuseUnfitRun(args, idempotencyKey);
@@ -816,10 +802,11 @@ function registerBillingRunTool(server: McpServer): void {
 			'instead of starting another, so keep it for the retries of one run and take a new one for the next run. ' +
 			"The answer gives the run's counts, each subscription's outcome and refusal, and its operationId; the text " +
 			'of a failed cycle is replaced by its code and a sentence of the tool. A previewToken commits only while a ' +
-			'preview with the same arguments, asOf stated, still shows the same. Before its first preview or run on an ' +
-			'API, the tool checks that the route has its preview (a preview of a made-up subscription as of 1970, which ' +
-			'bills nothing on any version of the route); unless the route answers it with a preview, the tool refuses ' +
-			'and sends nothing else, since a route without one would bill every due subscription. The preview does not ' +
+			'preview with the same arguments, asOf stated, still shows the same. Before every preview and every run, ' +
+			'the tool checks that the route has its preview (a preview of a made-up subscription as of 1970, which ' +
+			'bills nothing on any version of the route) and never remembers the answer, since an API can be rolled ' +
+			'back under a running MCP server; unless the route answers it with a preview, the tool refuses and sends ' +
+			'nothing else, since a route without one would bill every due subscription. The preview does not ' +
 			'check that a payer can be charged, so a cycle it lists to bill can still fail when run. Calls POST ' +
 			'/subscriptions/billing-run (its preview with preview: true) under SUBSCRIPTIONS_BILL, where ' +
 			'FEATURE_SUBSCRIPTION is on.',
