@@ -19,6 +19,8 @@ export interface IWindowService {
 	hide(window: RegisteredWindow): void;
 	webContents(window: BrowserWindow): Electron.WebContents;
 	getOne(window: RegisteredWindow): BrowserWindow | undefined;
+	/** The web contents of every window registered with the window manager: the app's own windows. */
+	getAllWebContents(): Electron.WebContents[];
 }
 
 export interface ITranslationService {

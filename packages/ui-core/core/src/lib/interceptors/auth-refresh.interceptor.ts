@@ -14,6 +14,7 @@ import { catchError, concatWith, ignoreElements, take, switchMap, finalize } fro
 import { environment } from '@gauzy/ui-config';
 import { API_PREFIX } from '@gauzy/ui-core/common';
 import { AuthService } from '../services/auth/auth.service';
+import { DesktopTokenSyncService } from '../services/auth/desktop-token-sync.service';
 import { Store } from '../services/store/store.service';
 import { isAuthUrl, LOGIN_URL, loginReturnUrl } from '../auth/login-return-url';
 
@@ -26,6 +27,7 @@ export class AuthRefreshInterceptor implements HttpInterceptor {
 	private readonly authService = inject(AuthService);
 	private readonly store = inject(Store);
 	private readonly router = inject(Router);
+	private readonly desktopTokenSync = inject(DesktopTokenSyncService);
 
 	private refreshTokenInProgress = false;
 	private refreshTokenSubject: ReplaySubject<string> = new ReplaySubject<string>(1);
@@ -187,6 +189,12 @@ export class AuthRefreshInterceptor implements HttpInterceptor {
 
 		if (!refresh_token) {
 			return throwError(() => new Error('No refresh token available'));
+		}
+
+		// The Gauzy window of the desktop app holds the same refresh token as the timer window: it refreshes in its
+		// turn, or takes over the pair the timer got (see `DesktopTokenSyncService`). Never in a browser.
+		if (this.desktopTokenSync.isEnabled) {
+			return from(this.desktopTokenSync.refresh(refresh_token, (token) => this.authService.refreshToken(token)));
 		}
 
 		return from(this.authService.refreshToken(refresh_token));
