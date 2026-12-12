@@ -70,8 +70,15 @@ function warningsOf(amount: number): string[] {
 }
 
 /** A new writing tool over an in-memory account: its preview reads the balance, its commit adds to it. */
-function registerDepositTool(server: McpServer, name: string, ledger: Ledger, failures = { left: 0 }) {
+function registerDepositTool(
+	server: McpServer,
+	name: string,
+	ledger: Ledger,
+	failures = { left: 0 },
+	staleTokenAdvice?: string
+) {
 	registerWriteTool<{ amount: number }>(server, {
+		...(staleTokenAdvice === undefined ? {} : { staleTokenAdvice }),
 		name,
 		description: 'Adds an amount to the Acme account.',
 		schema: { amount: z.number().int().positive().describe('The amount, for example 25') },
@@ -201,6 +208,35 @@ describe('a new writing tool', () => {
 
 		expect(answer.isError).toBe(true);
 		expect(answer.content[0].text).toContain('the effects changed since the preview');
+		expect(answer.content[0].text).toContain('nothing was written. Preview again.');
+		expect(ledger.commits).toEqual([]);
+	});
+
+	it("refuses a stale token with the tool's own advice when it states one", async () => {
+		const advising = new McpServer({ name: 'conventions-spec', version: '0.0.0' }, { capabilities: { tools: {} } });
+		const advisingName = uniqueName('create_acme_deposit');
+		const advice =
+			'If an earlier call with this idempotencyKey may have reached the API, repeat it without the token.';
+		registerDepositTool(advising, advisingName, ledger, { left: 0 }, advice);
+		const advisingClient = await connectedClient(advising);
+		const { previewToken } = parsed(await call(advisingClient, advisingName, { amount: 25 }));
+		ledger.balance = 60;
+
+		const answer = await call(advisingClient, advisingName, {
+			amount: 25,
+			preview: false,
+			idempotencyKey: 'deposit-advice-1',
+			previewToken
+		});
+		await advisingClient.close();
+		await advising.close();
+
+		expect(answer.isError).toBe(true);
+		expect(answer.content[0].text).toContain(
+			`${advisingName}: the effects changed since the preview, or its previewToken was made for another caller ` +
+				`or request, nothing was written. ${advice}`
+		);
+		expect(answer.content[0].text).not.toContain('Preview again.');
 		expect(ledger.commits).toEqual([]);
 	});
 

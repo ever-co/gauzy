@@ -75,8 +75,8 @@ export const OPT_IN_TOOL_GROUP_KEYS = [
 export type OptInToolGroupKey = (typeof OPT_IN_TOOL_GROUP_KEYS)[number];
 
 /**
- * The groups added since whose writes are granted only by their own write scope: the subscription writes start what
- * bills a customer, the console writes act on the whole installation for its operator.
+ * The groups added since whose writes are granted only by their own write scope: the subscription writes bill a
+ * customer or start what bills one, the console writes act on the whole installation for its operator.
  */
 const GROUPS_WHOSE_WRITES_NEED_THEIR_SCOPE: ReadonlySet<OptInToolGroupKey> = new Set([
 	'subscriptions',

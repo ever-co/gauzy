@@ -227,7 +227,7 @@ const SUBSCRIPTION_READS = [
 	'subscriptions_get',
 	'subscriptions_search'
 ];
-const SUBSCRIPTION_TOOLS = [...SUBSCRIPTION_READS, 'subscriptions_create'].sort();
+const SUBSCRIPTION_TOOLS = [...SUBSCRIPTION_READS, 'subscriptions_billing_run', 'subscriptions_create'].sort();
 const isSubscriptionToolName = (name: string) => SUBSCRIPTION_TOOLS.includes(name);
 
 /** The tools of the administration console group, sorted as `toolNames` answers them. */

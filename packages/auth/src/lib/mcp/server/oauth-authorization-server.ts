@@ -2103,7 +2103,7 @@ export class OAuth2AuthorizationServer {
 			'pricing:read': 'Simulate the prices of your price lists',
 			'promotions:read': 'Read promotions, validate coupons and check gift card balances',
 			'subscriptions:read': 'Read subscriptions, their plans and their billing cycles',
-			'subscriptions:write': 'Create subscriptions in your name, which later billing runs charge your customers for',
+			'subscriptions:write': 'Create subscriptions and run billing, which charges your customers, in your name',
 			'admin-console:read': 'Read the jobs, dead letters, workers, queues and settings of the installation you operate',
 			'admin-console:write': 'Run, pause and reschedule jobs, replay or discard dead letters and change installation settings in your name',
 			'openid': 'Access to your identity information',

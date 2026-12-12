@@ -1,8 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { apiClient } from '../common/api-client';
-import { explained, sanitizeErrorMessage } from '../common/error-utils';
-import { registerReadTool, registerWriteTool, WriteCommitContext, WritePreview } from './tool-conventions';
+import { explained, sanitizeErrorMessage, sanitizeForLogging } from '../common/error-utils';
+import {
+	registerReadTool,
+	registerWriteTool,
+	WriteCommitContext,
+	WriteConventionArgs,
+	WritePreview
+} from './tool-conventions';
 import { ToolArgs } from './tool-helper';
 import { TOOL_HINTS } from './tool-hints';
 import { McpToolRoute } from './tool-metadata';
@@ -11,6 +19,11 @@ import { buildListQuery, pageAnswerOf, validateOrganizationContext } from './uti
 const PLANS_PATH = '/api/subscription-plans';
 const SUBSCRIPTIONS_PATH = '/api/subscriptions';
 const BILLINGS_PATH = '/api/subscription-billings';
+const BILLING_RUN_PATH = '/api/subscriptions/billing-run';
+
+const BILLING_RUN_TOOL = 'subscriptions_billing_run';
+
+const logger = new Logger('SubscriptionTools');
 
 /** What every subscription tool declares: its group and the feature code its routes are gated by. */
 const SUBSCRIPTIONS = { group: 'subscriptions', feature: 'FEATURE_SUBSCRIPTION' };
@@ -22,6 +35,7 @@ const SUBSCRIPTION: McpToolRoute = { method: 'GET', path: '/api/subscriptions/:i
 const SUBSCRIPTION_LIST: McpToolRoute = { method: 'GET', path: '/api/subscriptions' };
 const UPCOMING_BILLING: McpToolRoute = { method: 'GET', path: '/api/subscriptions/:id/upcoming-billing' };
 const BILLING_LIST: McpToolRoute = { method: 'GET', path: '/api/subscription-billings' };
+const BILLING_RUN: McpToolRoute = { method: 'POST', path: '/api/subscriptions/billing-run' };
 
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -37,6 +51,76 @@ const EXACT_DECIMAL = /^\d{1,14}(?:\.\d{1,6})?$/;
 
 /** A route that honours an `Idempotency-Key` refuses one shorter than this. */
 const SHORTEST_IDEMPOTENCY_KEY = 8;
+
+/** How many subscriptions one billing run names at most: the route's own ceiling. */
+const MOST_NAMED_SUBSCRIPTIONS = 200;
+
+/** A code as the billing run route states one, such as `SUBSCRIPTION_PAYMENT_METHOD_MISSING`. */
+const ERROR_CODE = /^[A-Z][A-Z0-9_]{2,99}$/;
+
+/**
+ * The code the billing run route gives a cycle that threw an error naming no code of its own: one it did not foresee,
+ * whose raw text (a database or driver error, say) it puts in its answer as it is.
+ */
+const UNFORESEEN_FAILURE_CODE = 'SUBSCRIPTION_BILL_FAILED';
+
+/** What the tool answers in place of the route's text of a cycle that failed: the text never reaches the caller. */
+const RUN_FAILURE_SENTENCES = {
+	unforeseen:
+		'The run could not bill this subscription, on an error the route did not foresee. Its text is left out of this ' +
+		"answer and of the MCP server's log; the run's operation keeps it.",
+	coded: "The run could not bill this subscription; errorCode says why. The route's own text is left out of this answer."
+};
+const PREVIEW_FAILURE_SENTENCES = {
+	unforeseen:
+		'The cycle of this subscription could not be read, on an error the route did not foresee. Its text is left out ' +
+		"of this answer and of the MCP server's log.",
+	coded: "The run would fail this cycle; reason says why. The route's own text is left out of this answer."
+};
+/** A subscription id as the route states it, the only form of it the log takes. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const SELECTION_REQUIRED =
+	'A run names the subscriptions it bills: pass subscriptionIds, for example those the lines of a preview list ' +
+	`(at most ${MOST_NAMED_SUBSCRIPTIONS}). The tool never sends the route's unrecorded pass over every due ` +
+	'subscription. Nothing was billed.';
+const RUN_KEY_TOO_SHORT =
+	`The billing run route takes an idempotencyKey of at least ${SHORTEST_IDEMPOTENCY_KEY} characters, spaces at ` +
+	'either end not counted. Nothing was billed.';
+const TOKEN_NEEDS_INSTANT =
+	'A previewToken commits only a run previewed and committed as of the same stated asOf: a preview as of now shows ' +
+	'another instant at every call. Preview with asOf (for example the asOf a preview answered), then commit with the ' +
+	'same arguments, or commit without the previewToken. Nothing was billed.';
+/**
+ * What a run refused for its previewToken advises. The token guards a run's first attempt: once that run billed, the
+ * preview read again shows its cycles no longer due, so the same call with the token is refused after a lost answer.
+ * The same key without the token reaches the route, which answers the run it recorded under that key. No read-only
+ * lookup of that run is made first: the operations list needs OPERATIONS_VIEW, which SUBSCRIPTIONS_BILL does not
+ * imply, and reads the whole tenant, while the route records a run under the organization the user last signed in to.
+ */
+const STALE_TOKEN_ADVICE =
+	'If an earlier call with this idempotencyKey may have reached the API (its answer was lost or timed out), its run ' +
+	'may be what changed the preview: repeat the call with the same idempotencyKey and no previewToken. The route ' +
+	'answers with the run it recorded if there is one, and otherwise runs the named subscriptionIds. If no earlier ' +
+	'call with this key can have reached the API, preview again and show the new preview to the person.';
+const NOT_A_PREVIEW =
+	"The billing run route answered no preview. An API older than the route's preview ignores the preview field and " +
+	'bills every due subscription instead: read the billing cycles (subscription_billings_list) before calling again.';
+const PAYER_NOT_CHECKED =
+	'The preview does not check the payer: a subscription that remembers no payment method, or one that can no longer ' +
+	'be charged, fails its cycle when the run charges it (for example SUBSCRIPTION_PAYMENT_METHOD_MISSING) instead of ' +
+	'being billed.';
+
+/**
+ * The instant the capability check asks the route's preview at: one no subscription is due by, so even a route that
+ * took the check for a run would find nothing to bill.
+ */
+const RUN_PREVIEW_CHECK_INSTANT = '1970-01-01T00:00:00.000Z';
+const RUN_PREVIEW_UNCONFIRMED =
+	"This API does not have the billing run route's preview (POST /subscriptions/billing-run with preview: true), or " +
+	'did not confirm it, so the tool sends it no preview and no run: a route without one ignores the preview field ' +
+	'and bills every due subscription. The check reads the same when the API cannot be reached or refuses the caller; ' +
+	'the MCP server logged its reason. Nothing was billed.';
 
 interface PageArgs extends ToolArgs {
 	page?: number;
@@ -71,6 +155,26 @@ interface SubscriptionLineArgs {
 	variantId: string;
 	quantity?: string;
 	position?: number;
+}
+
+/** Which subscriptions a billing run takes, and the instant it bills at: the selection of the route's DTO. */
+interface BillingRunArgs extends ToolArgs {
+	asOf?: string;
+	subscriptionIds?: string[];
+	planId?: string;
+	customerId?: string;
+}
+
+/** A call of the billing run tool, with the arguments the write conventions add. */
+type BillingRunCall = BillingRunArgs & WriteConventionArgs;
+
+/** One subscription in the route's preview of a run, or in its answer, as far as the tool reads it. */
+interface RunEntry {
+	subscriptionId?: unknown;
+	decision?: unknown;
+	reason?: unknown;
+	errorCode?: unknown;
+	message?: unknown;
 }
 
 interface CreateSubscriptionArgs extends ToolArgs {
@@ -335,6 +439,197 @@ function createSubscription(args: CreateSubscriptionArgs, { idempotencyKey }: Wr
 	return apiClient.post(SUBSCRIPTIONS_PATH, body, { headers });
 }
 
+/**
+ * The selection of `POST /subscriptions/billing-run`: the fields of its DTO the call states, and, when it names
+ * subscriptions, the first of them again as `subscriptionId`. The route with the list counts each named subscription
+ * once, so the selection, the run's mode and what its operation records are the same; a route from before the list
+ * drops `subscriptionIds` and then bills that one subscription, which the caller named, instead of every due one. A
+ * call that names none sends no `subscriptionId`. Never `limit`, which a recorded run does not need, and never `async`,
+ * which answers before the run ends.
+ */
+function runSelectionOf({ asOf, subscriptionIds, planId, customerId }: BillingRunArgs) {
+	const subscriptionId = subscriptionIds?.length ? subscriptionIds[0] : undefined;
+	return { asOf, subscriptionId, subscriptionIds, planId, customerId };
+}
+
+/** A code the route states, or the unforeseen failure's when what it states is not a code. */
+function failureCodeOf(code: unknown): string {
+	if (typeof code === 'string' && ERROR_CODE.test(code)) {
+		return code;
+	}
+	return UNFORESEEN_FAILURE_CODE;
+}
+
+/**
+ * One failed subscription as the tool answers it: the answer gets the code and a sentence of the tool's own, whatever
+ * the route's text holds (a driver error, a payment provider's reason). That text reaches neither the answer nor the
+ * MCP server's log, since it can hold a password or a payer's address that no sanitizing pattern knows: the log gets
+ * the subscription id when it is a uuid, the code as the answer gives it and the length of the text withheld.
+ */
+function withheldFailureOf(
+	entry: RunEntry,
+	codeField: 'errorCode' | 'reason',
+	sentences: { unforeseen: string; coded: string }
+): RunEntry {
+	const code = failureCodeOf(entry[codeField]);
+	const subscriptionId =
+		typeof entry.subscriptionId === 'string' && UUID.test(entry.subscriptionId)
+			? entry.subscriptionId
+			: 'not named';
+	const statedCode = code === entry[codeField] ? '' : ' (the route stated no code)';
+	const withheld = typeof entry.message === 'string' ? entry.message.length : 0;
+	logger.warn(
+		`${BILLING_RUN_TOOL}: subscription ${subscriptionId} failed with ${code}${statedCode}; its text ` +
+			`(${withheld} characters) is withheld from this log and from the answer`
+	);
+	const unforeseen = code === UNFORESEEN_FAILURE_CODE;
+	return { ...entry, [codeField]: code, message: unforeseen ? sentences.unforeseen : sentences.coded };
+}
+
+function hasCode(value: unknown): boolean {
+	return value !== undefined && value !== null && value !== '';
+}
+
+/** A line of the route's preview as the tool shows it: a line the run would fail has its text withheld. */
+function shownLineOf(line: unknown): unknown {
+	const entry = line as RunEntry | null;
+	if (entry?.decision !== 'FAIL') {
+		return line;
+	}
+	return withheldFailureOf(entry, 'reason', PREVIEW_FAILURE_SENTENCES);
+}
+
+/** A subscription's outcome in a run's answer as the tool shows it: one that failed has its text withheld. */
+function shownResultOf(result: unknown): unknown {
+	const entry = result as RunEntry | null;
+	if (!hasCode(entry?.errorCode)) {
+		return result;
+	}
+	return withheldFailureOf(entry as RunEntry, 'errorCode', RUN_FAILURE_SENTENCES);
+}
+
+/** The route's answer with each listed entry as the tool shows it. */
+function withShownEntries(answer: unknown, field: 'lines' | 'results', shown: (entry: unknown) => unknown): unknown {
+	const entries = (answer as Record<string, unknown> | null)?.[field];
+	if (!Array.isArray(entries)) {
+		return answer;
+	}
+	return { ...(answer as object), [field]: entries.map(shown) };
+}
+
+/** Whether the route answered a preview: an API that predates it answers a run instead, the preview field dropped. */
+function isRunPreview(answer: unknown): boolean {
+	const preview = answer as { preview?: unknown; lines?: unknown } | null;
+	return preview?.preview === true && Array.isArray(preview.lines);
+}
+
+function hasLineToBill(answer: unknown): boolean {
+	const lines = (answer as { lines: RunEntry[] }).lines;
+	return lines.some((line) => line?.decision === 'BILL');
+}
+
+/** What the route's preview leaves for the caller to know before a run. */
+function runWarningsOf(args: BillingRunArgs, answer: unknown): string[] {
+	const warnings: string[] = [];
+	if (!args.asOf) {
+		const asOf = String((answer as { asOf?: unknown }).asOf);
+		warnings.push(
+			`Previewed as of ${asOf}. A run as of a later instant bills what is due then, and a resumed subscription's ` +
+				`period starts at the run's own instant: run with asOf ${asOf} and the subscriptionIds of these lines ` +
+				'to bill what this preview shows.'
+		);
+	}
+	if (hasLineToBill(answer)) {
+		warnings.push(PAYER_NOT_CHECKED);
+	}
+	return warnings;
+}
+
+/**
+ * Refuses a commit the tool would not send: one naming no subscriptions (the route would run its unrecorded pass over
+ * every due one), one whose key the route would not record, and one whose token cannot match.
+ *
+ * @returns The key the route receives: the caller's, trimmed as the route trims it.
+ */
+function refuseUnfitRun(args: BillingRunCall, idempotencyKey: string): string {
+	if (!args.subscriptionIds?.length) {
+		throw new Error(SELECTION_REQUIRED);
+	}
+	const key = idempotencyKey.trim();
+	if (key.length < SHORTEST_IDEMPOTENCY_KEY) {
+		throw new Error(RUN_KEY_TOO_SHORT);
+	}
+	if (args.previewToken && !args.asOf) {
+		throw new Error(TOKEN_NEEDS_INSTANT);
+	}
+	return key;
+}
+
+/**
+ * The capability check: a preview of one subscription no organization has (a new random id), as of 1970, with no key.
+ * A route with the preview answers it `200` with `preview: true` and writes nothing. Every earlier version of the route
+ * takes `subscriptionId` and `asOf` but not `preview`: it looks that one subscription up and answers `404` before
+ * billing anything (or refuses the instant with `400`), and never runs its pass over the due subscriptions.
+ */
+function runPreviewCheckBody() {
+	return { subscriptionId: randomUUID(), asOf: RUN_PREVIEW_CHECK_INSTANT, preview: true };
+}
+
+/**
+ * Refuses, before every preview and every run is sent, an API whose billing run route does not confirm its preview:
+ * only a `200` whose body says `preview: true` confirms it. Any other status, any other body or no answer refuses, and
+ * nothing else is sent. No answer is remembered, a confirmation included: an API can be rolled back under a running MCP
+ * server, and the route it rolls back to would bill every due subscription on the next preview.
+ */
+async function refuseApiWithoutRunPreview(): Promise<void> {
+	let answer: unknown;
+	try {
+		answer = await apiClient.post<unknown>(BILLING_RUN_PATH, runPreviewCheckBody(), {
+			validateStatus: (status) => status === 200
+		});
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : error;
+		logger.warn(`${BILLING_RUN_TOOL}: the check of the route's preview failed: ${sanitizeForLogging(reason)}`);
+		throw new Error(RUN_PREVIEW_UNCONFIRMED);
+	}
+	if ((answer as { preview?: unknown } | null)?.preview !== true) {
+		logger.warn(`${BILLING_RUN_TOOL}: the check of the route's preview was answered without preview: true`);
+		throw new Error(RUN_PREVIEW_UNCONFIRMED);
+	}
+}
+
+/**
+ * The route's own preview of the run: one `POST` that always carries `preview: true`, which the route answers with what
+ * the run would do and writes nothing for, sent only right after the route confirmed its preview. A commit checking its
+ * token reads the preview again through here, so it refuses an unfit commit first, before anything is sent.
+ */
+async function previewBillingRun(args: BillingRunCall): Promise<WritePreview> {
+	if (args.preview === false) {
+		refuseUnfitRun(args, args.idempotencyKey ?? '');
+	}
+	await refuseApiWithoutRunPreview();
+	const body = { ...runSelectionOf(args), preview: true };
+	const answer = await apiClient.post<unknown>(BILLING_RUN_PATH, body);
+	if (!isRunPreview(answer)) {
+		throw new Error(NOT_A_PREVIEW);
+	}
+	return { effects: withShownEntries(answer, 'lines', shownLineOf), warnings: runWarningsOf(args, answer) };
+}
+
+/**
+ * The run, recorded by the route as an operation under the caller's key: the selection always names its subscriptions,
+ * which is what makes the route record it rather than run its unrecorded pass. It is sent only right after the route
+ * confirmed its preview, so not to one that would drop the list and run that pass; a route from before the list that
+ * answers it anyway (an API changed between the check and the run) bills only the first named subscription.
+ */
+async function runBilling(args: BillingRunCall, { idempotencyKey }: WriteCommitContext): Promise<unknown> {
+	const key = refuseUnfitRun(args, idempotencyKey);
+	await refuseApiWithoutRunPreview();
+	const headers = { 'Idempotency-Key': key };
+	const answer = await apiClient.post<unknown>(BILLING_RUN_PATH, runSelectionOf(args), { headers });
+	return withShownEntries(answer, 'results', shownResultOf);
+}
+
 /** An input the subscription routes take as an exact decimal string. */
 function exactDecimal(description: string) {
 	return z.string().regex(EXACT_DECIMAL, 'An exact decimal, for example "2" or "19.99"').describe(description);
@@ -510,6 +805,77 @@ function registerCreateSubscriptionTool(server: McpServer): void {
 	});
 }
 
+function registerBillingRunTool(server: McpServer): void {
+	registerWriteTool<BillingRunCall>(server, {
+		name: BILLING_RUN_TOOL,
+		description:
+			'Bills the due cycles of subscriptions of the organization the user is signed in to. Without preview: false ' +
+			"it answers the route's own preview and bills nothing: per subscription what the run would do (BILL with " +
+			'plan, amount, currency and period; CANCEL, EXPIRE, HOLD, SKIP, REFUSE or FAIL with a reason), the totals ' +
+			'per currency and the asOf it was read at, for the due subscriptions (at most 200, oldest first) narrowed ' +
+			'by planId and customerId, or for exactly the subscriptionIds named. Show that preview to the person and ' +
+			'wait for their agreement before calling with preview: false. A real run bills exactly the subscriptionIds ' +
+			"it names (at most 200, for example those of the preview's lines), and is refused without them, so it never " +
+			'bills a subscription nobody was shown; pass the asOf the preview answered to bill what it showed (now when ' +
+			'omitted). Each cycle it bills raises its order and charges the payment method the subscription remembers. ' +
+			'The route records the run as an operation, one live run per organization (refused with 409 while another ' +
+			'runs), under the idempotencyKey, which is required and passed on as its Idempotency-Key (at least 8 ' +
+			'characters): called again after a timeout or a lost answer, the same key answers the run it started ' +
+			'instead of starting another, so keep it for the retries of one run and take a new one for the next run. ' +
+			"The answer gives the run's counts, each subscription's outcome and refusal, and its operationId; the text " +
+			'of a failed cycle is replaced by its code and a sentence of the tool. A previewToken guards the first ' +
+			'attempt of a run: it commits only while a preview with the same arguments, asOf stated, still shows the ' +
+			'same, and a run that billed changes it, so retry a run whose answer was lost with the same ' +
+			'idempotencyKey and no previewToken. Before every preview and every run, ' +
+			'the tool checks that the route has its preview (a preview of a made-up subscription as of 1970, which ' +
+			'bills nothing on any version of the route) and never remembers the answer, since an API can be rolled ' +
+			'back under a running MCP server; unless the route answers it with a preview, the tool refuses and sends ' +
+			'nothing else, since a route without one would bill every due subscription. The preview does not ' +
+			'check that a payer can be charged, so a cycle it lists to bill can still fail when run. Calls POST ' +
+			'/subscriptions/billing-run (its preview with preview: true) under SUBSCRIPTIONS_BILL, where ' +
+			'FEATURE_SUBSCRIPTION is on.',
+		schema: {
+			asOf: z
+				.string()
+				.datetime({ offset: true })
+				.optional()
+				.describe(
+					'The instant the run bills at, not later than now, for example the asOf a preview answered; now ' +
+						'when omitted'
+				),
+			subscriptionIds: z
+				.array(z.string().uuid())
+				.min(1)
+				.max(MOST_NAMED_SUBSCRIPTIONS)
+				.optional()
+				.describe(
+					'Exactly these subscriptions, at most 200, for example those the lines of a preview list; required ' +
+						'with preview: false. A preview without them takes the due subscriptions'
+				),
+			planId: z
+				.string()
+				.uuid()
+				.optional()
+				.describe('Only subscriptions on this plan, for example an id subscription_plans_list answers'),
+			customerId: z
+				.string()
+				.uuid()
+				.optional()
+				.describe('Only subscriptions of this customer (organization contact)')
+		},
+		metadata: {
+			...SUBSCRIPTIONS,
+			permissions: ['SUBSCRIPTIONS_BILL'],
+			route: BILLING_RUN,
+			derivedEffects: true
+		},
+		annotations: TOOL_HINTS.destructive,
+		preview: (args) => explained('Could not preview the billing run', () => previewBillingRun(args)),
+		commit: (args, context) => explained('Could not run the billing', () => runBilling(args, context)),
+		staleTokenAdvice: STALE_TOKEN_ADVICE
+	});
+}
+
 /**
  * The subscription tools, over the subscription routes: each call runs as the signed-in user, in the organization
  * the user is signed in to, under the route's own permission and feature code. The writing tools answer a preview
@@ -521,4 +887,5 @@ export function registerSubscriptionTools(server: McpServer): void {
 	registerSubscriptionGetTool(server);
 	registerBillingListTool(server);
 	registerCreateSubscriptionTool(server);
+	registerBillingRunTool(server);
 }
