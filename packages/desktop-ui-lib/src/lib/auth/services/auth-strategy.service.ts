@@ -13,6 +13,17 @@ import { ElectronService } from '../../electron/services';
 import { Store, TimeTrackerDateManager } from '../../services';
 import { AuthService } from './auth.service';
 
+/**
+ * The claims of a JWT. Its parts are base64url, which `atob` refuses as soon as they hold a `-` or `_` (a claim such as
+ * the user agent can bring them in): they are made base64 first.
+ *
+ * @throws When `token` is not a JWT.
+ */
+function decodeJwtPayload(token: string): any {
+	const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+	return JSON.parse(atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '=')));
+}
+
 @Injectable()
 export class AuthStrategy extends NbAuthStrategy {
 	private static config = {
@@ -413,9 +424,8 @@ export class AuthStrategy extends NbAuthStrategy {
 	 */
 	public setTokenExpiry(token: string): void {
 		try {
-			// Decode JWT to get expiry claim (its parts are base64url, which `atob` reads once made base64)
-			const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-			const payload = JSON.parse(atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '=')));
+			// Decode JWT to get expiry claim
+			const payload = decodeJwtPayload(token);
 			if (payload.exp) {
 				// exp is in seconds, convert to milliseconds
 				const expiryTime = payload.exp * 1000;
@@ -505,7 +515,7 @@ export class AuthStrategy extends NbAuthStrategy {
 
 		// Try to decode and validate the payload
 		try {
-			const payload = JSON.parse(atob(parts[1]));
+			const payload = decodeJwtPayload(token);
 
 			// Validate required JWT claims
 			if (!payload.exp) {

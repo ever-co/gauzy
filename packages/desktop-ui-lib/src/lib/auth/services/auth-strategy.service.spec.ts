@@ -21,6 +21,22 @@ describe('AuthStrategy token refresh and credential replacement', () => {
 
 	const refreshed = (subject: string) => ({ token: jwt(subject), refresh_token: `refresh-${subject}` });
 
+	/**
+	 * A JWT as the API signs it: base64url, whose payload here holds `-` or `_` (as a user-agent claim can), which
+	 * `atob` alone refuses.
+	 */
+	const base64urlJwt = (subject: string): string => {
+		const base64url = (value: object) =>
+			btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+		const payload = base64url({
+			sub: subject,
+			userAgent: 'Desktop/1.0 (x>y) ???>>>',
+			exp: Math.floor(Date.now() / 1000) + 3600
+		});
+		expect(payload).toMatch(/[-_]/);
+		return [base64url({ alg: 'HS256', typ: 'JWT' }), payload, 'signature'].join('.');
+	};
+
 	const switchResponse = (organizationId: string): IAuthResponse =>
 		({
 			token: jwt(organizationId),
@@ -138,6 +154,17 @@ describe('AuthStrategy token refresh and credential replacement', () => {
 		expect(store.refreshToken).toBe('refresh-org-a');
 	});
 
+	it('stores a refreshed access token whose payload is base64url', async () => {
+		const token = base64urlJwt('org-a-2');
+		authService.refreshToken.mockReturnValue(of({ token, refresh_token: 'refresh-org-a-2' }));
+
+		const result: NbAuthResult = await firstValueFrom(strategy.refreshToken());
+
+		expect(result.isSuccess()).toBe(true);
+		expect(store.token).toBe(token);
+		expect(store.refreshToken).toBe('refresh-org-a-2');
+	});
+
 	/**
 	 * The timer window holds the same refresh token as the Gauzy window, and the API replaces it at each refresh: the
 	 * windows refresh one at a time through the main process, and a window takes over the pair another one got.
@@ -182,6 +209,15 @@ describe('AuthStrategy token refresh and credential replacement', () => {
 			expect(store.refreshToken).toBe('refresh-org-a-2');
 			expect(store.tokenExpiresAt).toEqual(expect.any(Number));
 			expect(authService.refreshToken).not.toHaveBeenCalled();
+		});
+
+		it('takes over a pair whose access token payload is base64url', async () => {
+			const token = base64urlJwt('org-a-2');
+			mainAnswers(null, null, { token, refreshToken: 'refresh-org-a-2' });
+
+			await expect(strategy.adoptNewerDesktopTokens()).resolves.toBe(true);
+			expect(store.token).toBe(token);
+			expect(store.refreshToken).toBe('refresh-org-a-2');
 		});
 
 		it('keeps its pair when the main process hands over something that is not a token', async () => {
