@@ -453,8 +453,10 @@ another, which a key made up per call cannot do. A `previewToken` commits only w
 of now changes at every call.
 
 The route passes on the text of each cycle that failed, a database or payment provider error included. The tool keeps
-the run's counts, each subscription's outcome and the code, replaces that text with a sentence of its own (in a run's
-`results` and in the `FAIL` lines of a preview), and logs the original, sanitized, in the MCP server's log.
+the run's counts, each subscription's outcome and the code, and replaces that text with a sentence of its own (in a
+run's `results` and in the `FAIL` lines of a preview). The text is not logged either, since it can hold a password or a
+payer's address that no sanitizing pattern knows: the MCP server's log gets the subscription id, the code and the
+length of the text withheld. A run's operation keeps the text (`GET /operations/:id`, under `OPERATIONS_VIEW`).
 
 The preview does not check that a payer can be charged, so a cycle it lists to bill can still fail when it is run.
 

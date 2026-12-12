@@ -575,8 +575,8 @@ describe('subscriptions_billing_run', () => {
 				decision: 'FAIL',
 				reason: 'SUBSCRIPTION_BILL_FAILED',
 				message:
-					'The cycle of this subscription could not be read, on an error the route did not foresee. The MCP ' +
-					'server logged its reason.'
+					'The cycle of this subscription could not be read, on an error the route did not foresee. Its text ' +
+					"is left out of this answer and of the MCP server's log."
 			});
 			expect(lines[1]).toEqual({
 				subscriptionId: RESUMED,
@@ -591,6 +591,9 @@ describe('subscriptions_billing_run', () => {
 			expect(warn).toHaveBeenCalledWith(
 				expect.stringContaining(`subscription ${MONTHLY} failed with SUBSCRIPTION_BILL_FAILED`)
 			);
+			for (const secret of ['hunter2', '10.0.0.5', 'QueryFailedError']) {
+				expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+			}
 		});
 
 		it('refuses an answer that is not a preview, even right after the check', async () => {
@@ -736,8 +739,8 @@ describe('subscriptions_billing_run', () => {
 					replayed: false,
 					errorCode: 'SUBSCRIPTION_BILL_FAILED',
 					message:
-						'The run could not bill this subscription, on an error the route did not foresee. The MCP server ' +
-						'logged its reason.'
+						'The run could not bill this subscription, on an error the route did not foresee. Its text is left ' +
+						"out of this answer and of the MCP server's log; the run's operation keeps it."
 				},
 				{
 					subscriptionId: INVOICED,
@@ -757,6 +760,66 @@ describe('subscriptions_billing_run', () => {
 			expect(warn).toHaveBeenCalledWith(
 				expect.stringContaining(`subscription ${INVOICED} failed with SUBSCRIPTION_CHARGE_DECLINED`)
 			);
+		});
+
+		it('logs the subscription, the code and the length of the text withheld, never the text', async () => {
+			outcome = {
+				...acmeOutcome(),
+				billed: 0,
+				failed: 3,
+				results: [
+					{
+						subscriptionId: RESUMED,
+						status: 'FAILED',
+						replayed: false,
+						errorCode: 'SUBSCRIPTION_BILL_FAILED',
+						message: DRIVER_ERROR
+					},
+					{
+						subscriptionId: INVOICED,
+						status: 'FAILED',
+						replayed: false,
+						errorCode: 'SUBSCRIPTION_CHARGE_DECLINED',
+						message: PROVIDER_TEXT
+					},
+					{
+						subscriptionId: 'marie@acme.example',
+						status: 'FAILED',
+						replayed: false,
+						errorCode: 'password=hunter2',
+						message: PROVIDER_TEXT
+					}
+				]
+			};
+
+			await call({ ...run, subscriptionIds: [MONTHLY, RESUMED, INVOICED] });
+
+			const withheld = (length: number) =>
+				`its text (${length} characters) is withheld from this log and from the answer`;
+			expect(warn.mock.calls).toEqual([
+				[
+					`subscriptions_billing_run: subscription ${RESUMED} failed with SUBSCRIPTION_BILL_FAILED; ` +
+						withheld(DRIVER_ERROR.length)
+				],
+				[
+					`subscriptions_billing_run: subscription ${INVOICED} failed with SUBSCRIPTION_CHARGE_DECLINED; ` +
+						withheld(PROVIDER_TEXT.length)
+				],
+				[
+					'subscriptions_billing_run: subscription not named failed with SUBSCRIPTION_BILL_FAILED (the route ' +
+						`stated no code); ${withheld(PROVIDER_TEXT.length)}`
+				]
+			]);
+			for (const secret of [
+				'hunter2',
+				'10.0.0.5',
+				'QueryFailedError',
+				'marie@acme.example',
+				'4242',
+				'risk score'
+			]) {
+				expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+			}
 		});
 
 		it('answers a code that is not one as the unforeseen failure, so no text passes as a code', async () => {

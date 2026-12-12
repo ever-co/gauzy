@@ -67,15 +67,18 @@ const UNFORESEEN_FAILURE_CODE = 'SUBSCRIPTION_BILL_FAILED';
 /** What the tool answers in place of the route's text of a cycle that failed: the text never reaches the caller. */
 const RUN_FAILURE_SENTENCES = {
 	unforeseen:
-		'The run could not bill this subscription, on an error the route did not foresee. The MCP server logged its reason.',
+		'The run could not bill this subscription, on an error the route did not foresee. Its text is left out of this ' +
+		"answer and of the MCP server's log; the run's operation keeps it.",
 	coded: "The run could not bill this subscription; errorCode says why. The route's own text is left out of this answer."
 };
 const PREVIEW_FAILURE_SENTENCES = {
 	unforeseen:
-		'The cycle of this subscription could not be read, on an error the route did not foresee. The MCP server logged ' +
-		'its reason.',
+		'The cycle of this subscription could not be read, on an error the route did not foresee. Its text is left out ' +
+		"of this answer and of the MCP server's log.",
 	coded: "The run would fail this cycle; reason says why. The route's own text is left out of this answer."
 };
+/** A subscription id as the route states it, the only form of it the log takes. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SELECTION_REQUIRED =
 	'A run names the subscriptions it bills: pass subscriptionIds, for example those the lines of a preview list ' +
@@ -446,9 +449,10 @@ function failureCodeOf(code: unknown): string {
 }
 
 /**
- * One failed subscription as the tool answers it: the route's text goes to the MCP server's log only (sanitized), and
- * the answer gets the code and a sentence of the tool's own, whatever the text holds (a driver error, a payment
- * provider's reason).
+ * One failed subscription as the tool answers it: the answer gets the code and a sentence of the tool's own, whatever
+ * the route's text holds (a driver error, a payment provider's reason). That text reaches neither the answer nor the
+ * MCP server's log, since it can hold a password or a payer's address that no sanitizing pattern knows: the log gets
+ * the subscription id when it is a uuid, the code as the answer gives it and the length of the text withheld.
  */
 function withheldFailureOf(
 	entry: RunEntry,
@@ -456,9 +460,15 @@ function withheldFailureOf(
 	sentences: { unforeseen: string; coded: string }
 ): RunEntry {
 	const code = failureCodeOf(entry[codeField]);
+	const subscriptionId =
+		typeof entry.subscriptionId === 'string' && UUID.test(entry.subscriptionId)
+			? entry.subscriptionId
+			: 'not named';
+	const statedCode = code === entry[codeField] ? '' : ' (the route stated no code)';
+	const withheld = typeof entry.message === 'string' ? entry.message.length : 0;
 	logger.warn(
-		`${BILLING_RUN_TOOL}: subscription ${sanitizeForLogging(entry.subscriptionId)} failed with ` +
-			`${sanitizeForLogging(entry[codeField])}: ${sanitizeForLogging(entry.message)}`
+		`${BILLING_RUN_TOOL}: subscription ${subscriptionId} failed with ${code}${statedCode}; its text ` +
+			`(${withheld} characters) is withheld from this log and from the answer`
 	);
 	const unforeseen = code === UNFORESEEN_FAILURE_CODE;
 	return { ...entry, [codeField]: code, message: unforeseen ? sentences.unforeseen : sentences.coded };
