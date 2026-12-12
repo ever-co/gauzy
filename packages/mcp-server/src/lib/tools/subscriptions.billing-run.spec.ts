@@ -1,9 +1,11 @@
 /**
- * `subscriptions_billing_run` is a thin tool over `POST /subscriptions/billing-run`. Called without `preview: false` it
- * sends one request that always carries `preview: true`, which the route answers with its own preview and writes
- * nothing for. A real run names the subscriptions it bills and sends the caller's key as its `Idempotency-Key`, which
- * makes the route record it as an operation; a call that would reach the route's unrecorded pass is refused before it
- * is sent. The text of a cycle that failed never reaches the caller: its code and a sentence of the tool's own do.
+ * `subscriptions_billing_run` is a thin tool over `POST /subscriptions/billing-run`. Before its first preview or run on
+ * an API it checks that the route has its preview, with a request no version of the route bills anything for, and
+ * refuses unless the route answers it `200` with a preview. Called without `preview: false` it then sends one request
+ * that always carries `preview: true`, which the route answers with its own preview and writes nothing for. A real run
+ * names the subscriptions it bills and sends the caller's key as its `Idempotency-Key`, which makes the route record it
+ * as an operation; a call that would reach the route's unrecorded pass is refused before it is sent. The text of a
+ * cycle that failed never reaches the caller: its code and a sentence of the tool's own do.
  *
  * Env for mcp-server module load is set in `src/test-setup.ts`.
  */
@@ -11,6 +13,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Logger } from '@nestjs/common';
+import { AxiosRequestConfig } from 'axios';
 import { apiClient } from '../common/api-client';
 import { authManager } from '../common/auth-manager';
 import { registerSubscriptionTools } from './subscriptions';
@@ -29,6 +32,11 @@ const OPERATION = '00000000-0000-4000-8000-000000000090';
 const RUN_PATH = '/api/subscriptions/billing-run';
 const AS_OF = '2026-12-01T00:00:00.000Z';
 
+/** The instant the capability check previews at: one no subscription is due by. */
+const CHECK_INSTANT = '1970-01-01T00:00:00.000Z';
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const NO_RUN_PREVIEW = "This API does not have the billing run route's preview";
+
 /** What a cycle threw as the route passes it on: text no caller should read. */
 const DRIVER_ERROR =
 	'QueryFailedError: duplicate key value violates unique constraint "subscription_billing_pkey" ' +
@@ -36,6 +44,12 @@ const DRIVER_ERROR =
 const PROVIDER_TEXT = 'Card 4242 of marie@acme.example was declined by the issuer (risk score 97)';
 
 type CallAnswer = { isError?: boolean; content: Array<{ type: string; text: string }> };
+
+/** An answer of the route as the HTTP client receives it, before it decides whether the status is accepted. */
+interface RouteAnswer {
+	status: number;
+	data: unknown;
+}
 
 const parsed = (answer: CallAnswer) => JSON.parse(answer.content[0].text);
 
@@ -99,8 +113,35 @@ function acmeOutcome(): Record<string, unknown> {
 	};
 }
 
+/** How the route with its preview answers the check: `200`, the made-up subscription refused by name. */
+function previewOfCheck(subscriptionId: unknown): RouteAnswer {
+	return {
+		status: 200,
+		data: {
+			preview: true,
+			asOf: CHECK_INSTANT,
+			examined: 1,
+			totals: [],
+			lines: [
+				{
+					subscriptionId,
+					decision: 'REFUSE',
+					reason: 'SUBSCRIPTION_NOT_FOUND',
+					message: 'SUBSCRIPTION_NOT_FOUND: the subscription is not one of this organization.'
+				}
+			]
+		}
+	};
+}
+
+/** How the route before its preview answers the check: it looks the one subscription up and does not find it. */
+const legacyNotFound: RouteAnswer = {
+	status: 404,
+	data: { statusCode: 404, message: 'The subscription was not found.' }
+};
+
 /** A refusal as the HTTP client throws it: the request it sent, with the caller's token, and the API's answer. */
-function refusalOf(status: number, message: string): Error {
+function refusalOf(status: number, message: unknown): Error {
 	return Object.assign(new Error(`Request failed with status code ${status}`), {
 		config: { headers: { Authorization: 'Bearer marie-secret-token' } },
 		response: { status, data: { message } }
@@ -109,6 +150,9 @@ function refusalOf(status: number, message: string): Error {
 
 /** A call no spec expects: refused, so it never reaches the HTTP client while the spec reports the call. */
 const unexpectedCall = () => Promise.reject(new Error('An unexpected call reached the API client'));
+
+/** Whether a request is the capability check: the only one the tool sends with a single `subscriptionId`. */
+const isCheck = (body: unknown) => (body as { subscriptionId?: unknown } | null)?.subscriptionId !== undefined;
 
 /** What a spec opened before its setup ended: nothing, the server, or the server and its client. */
 interface Opened {
@@ -146,12 +190,24 @@ function marieRun() {
 	};
 }
 
+/** How many tenants the specs have signed in to: the check is remembered per tenant, so each spec takes its own. */
+let tenants = 0;
+
+function newTenant(): string {
+	tenants += 1;
+	return `00000000-0000-4000-8000-${String(100000000000 + tenants)}`;
+}
+
 describe('subscriptions_billing_run', () => {
 	let server: McpServer;
 	let client: Client;
 	let opened: Opened;
+	let tenant: string;
 	let preview: Record<string, unknown>;
 	let outcome: Record<string, unknown>;
+	let checkAnswer: (subscriptionId: unknown) => Promise<RouteAnswer>;
+	let previewAnswer: () => Promise<unknown>;
+	let runAnswer: () => Promise<unknown>;
 	let run: ReturnType<typeof marieRun>;
 	let post: jest.SpyInstance;
 	let warn: jest.SpyInstance;
@@ -160,23 +216,44 @@ describe('subscriptions_billing_run', () => {
 	const call = async (args: Record<string, unknown>) =>
 		(await client.callTool({ name: 'subscriptions_billing_run', arguments: args })) as CallAnswer;
 
-	/** The bodies the tool sent, as JSON carries them. */
-	const sentBodies = () => post.mock.calls.map(([, body]) => JSON.parse(JSON.stringify(body)));
+	/** The capability checks the tool sent. */
+	const checks = () => post.mock.calls.filter(([, body]) => isCheck(body));
+	/** The previews and runs the tool sent, the checks left out. */
+	const sent = () => post.mock.calls.filter(([, body]) => !isCheck(body));
+	/** Their bodies, as JSON carries them. */
+	const sentBodies = () => sent().map(([, body]) => JSON.parse(JSON.stringify(body)));
 
 	beforeEach(async () => {
-		jest.spyOn(authManager, 'getDefaultParams').mockReturnValue({ tenantId: TENANT, organizationId: ORGANIZATION });
+		tenant = newTenant();
+		jest.spyOn(authManager, 'getDefaultParams').mockImplementation(() => ({
+			tenantId: tenant,
+			organizationId: ORGANIZATION
+		}));
 		jest.spyOn(authManager, 'getUserId').mockReturnValue('marie');
 		warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 		preview = acmePreview();
 		outcome = acmeOutcome();
+		checkAnswer = async (subscriptionId) => previewOfCheck(subscriptionId);
+		previewAnswer = async () => preview;
+		runAnswer = async () => outcome;
 		run = marieRun();
-		post = jest.spyOn(apiClient, 'post').mockImplementation(async (_path: string, body: unknown) => {
-			const asked = body as { preview?: unknown } | undefined;
-			if (asked?.preview === true) {
-				return preview as never;
-			}
-			return outcome as never;
-		});
+		post = jest
+			.spyOn(apiClient, 'post')
+			.mockImplementation(async (_path: string, body: unknown, config?: AxiosRequestConfig) => {
+				if (isCheck(body)) {
+					// As the HTTP client decides: the request's own rule for the status, or any 2xx.
+					const answer = await checkAnswer((body as { subscriptionId: unknown }).subscriptionId);
+					const accepts = config?.validateStatus ?? ((status: number) => status >= 200 && status < 300);
+					if (!accepts(answer.status)) {
+						throw refusalOf(answer.status, (answer.data as { message?: unknown } | null)?.message);
+					}
+					return answer.data as never;
+				}
+				if ((body as { preview?: unknown } | null)?.preview === true) {
+					return (await previewAnswer()) as never;
+				}
+				return (await runAnswer()) as never;
+			});
 		otherCalls = [
 			jest.spyOn(apiClient, 'get').mockImplementation(unexpectedCall),
 			jest.spyOn(apiClient, 'put').mockImplementation(unexpectedCall),
@@ -231,6 +308,8 @@ describe('subscriptions_billing_run', () => {
 			expect(tool.annotations).toEqual(TOOL_HINTS.destructive);
 			expect(tool.description).toContain('Show that preview to the person');
 			expect(tool.description).toContain('idempotencyKey, which is required');
+			expect(tool.description).toContain('the tool checks that the route has its preview');
+			expect(tool.description).toContain('does not check that a payer can be charged');
 		});
 
 		it('declares a domain preview over the billing run route, under SUBSCRIPTIONS_BILL', () => {
@@ -260,13 +339,144 @@ describe('subscriptions_billing_run', () => {
 		});
 	});
 
+	describe('the check that the route has its preview', () => {
+		it('previews a made-up subscription as of 1970 with no key, accepting only a 200, then sends the one preview', async () => {
+			const answer = await call({ planId: PLAN });
+
+			expect(answer.isError).toBeFalsy();
+			expect(post).toHaveBeenCalledTimes(2);
+			const [path, body, config] = post.mock.calls[0];
+			expect(path).toBe(RUN_PATH);
+			expect(Object.keys(body).sort()).toEqual(['asOf', 'preview', 'subscriptionId']);
+			expect(body).toMatchObject({ asOf: CHECK_INSTANT, preview: true });
+			expect(body.subscriptionId).toMatch(UUID_V4);
+			expect([MONTHLY, RESUMED, INVOICED]).not.toContain(body.subscriptionId);
+			expect(config.headers).toBeUndefined();
+			expect([200, 201, 202, 204, 404].map((status) => config.validateStatus(status))).toEqual([
+				true,
+				false,
+				false,
+				false,
+				false
+			]);
+			expect(sentBodies()).toEqual([{ planId: PLAN, preview: true }]);
+			expect(post.mock.calls[1][1]).toEqual({ planId: PLAN, preview: true });
+		});
+
+		it('takes a new subscription id for every check, and checks again for another tenant', async () => {
+			await call({});
+			tenant = newTenant();
+			await call({});
+
+			const [first, second] = checks().map(([, body]) => body.subscriptionId);
+			expect(checks()).toHaveLength(2);
+			expect(first).toMatch(UUID_V4);
+			expect(second).toMatch(UUID_V4);
+			expect(second).not.toBe(first);
+			expect(sent()).toHaveLength(2);
+		});
+
+		it.each([
+			['a 404, as every route before the preview answers it', legacyNotFound],
+			[
+				'a 400, as the first route answers its instant',
+				{ status: 400, data: { message: ['asOf must be a Date'] } }
+			],
+			[
+				'a 201 with a pass, as a route without the preview answers a POST',
+				{
+					status: 201,
+					data: { examined: 0, billed: 0, failed: 0, skipped: 0, results: [] }
+				}
+			],
+			[
+				'a 200 without preview',
+				{ status: 200, data: { examined: 0, billed: 0, failed: 0, skipped: 0, results: [] } }
+			],
+			['a 201 that says preview: true', { status: 201, data: { preview: true, lines: [] } }],
+			['a 200 whose preview is not true', { status: 200, data: { preview: 'true', lines: [] } }],
+			['a 403', { status: 403, data: { message: 'Forbidden resource' } }]
+		])('refuses a preview when the check gets %s, and sends nothing else', async (_case, answer: RouteAnswer) => {
+			checkAnswer = async () => answer;
+
+			const refused = await call({ asOf: AS_OF });
+
+			expect(refused.isError).toBe(true);
+			expect(refused.content[0].text).toContain('Could not preview the billing run');
+			expect(refused.content[0].text).toContain(NO_RUN_PREVIEW);
+			expect(refused.content[0].text).toContain('Nothing was billed.');
+			expect(refused.content[0].text).not.toContain('marie-secret-token');
+			expect(post).toHaveBeenCalledTimes(1);
+			expect(checks()).toHaveLength(1);
+		});
+
+		it('refuses when the check gets no answer, and sends nothing else', async () => {
+			checkAnswer = () => Promise.reject(new Error('connect ECONNREFUSED 10.0.0.5:3000'));
+
+			const refused = await call({});
+
+			expect(refused.isError).toBe(true);
+			expect(refused.content[0].text).toContain(NO_RUN_PREVIEW);
+			expect(refused.content[0].text).not.toContain('10.0.0.5');
+			expect(post).toHaveBeenCalledTimes(1);
+			expect(warn).toHaveBeenCalledWith(expect.stringContaining("the check of the route's preview failed"));
+		});
+
+		it('checks before a real run no preview came before, and sends the run only after a 200 preview', async () => {
+			const answer = await call(run);
+
+			expect(answer.isError).toBeFalsy();
+			expect(post).toHaveBeenCalledTimes(2);
+			expect(isCheck(post.mock.calls[0][1])).toBe(true);
+			expect(post.mock.calls[1][1]).toEqual({ subscriptionIds: [MONTHLY, RESUMED], asOf: AS_OF });
+			expect(post.mock.calls[1][2]).toEqual({ headers: { 'Idempotency-Key': run.idempotencyKey } });
+		});
+
+		it('refuses a real run on an API without the preview after the check, and sends no run', async () => {
+			checkAnswer = async () => legacyNotFound;
+
+			const refused = await call(run);
+
+			expect(refused.isError).toBe(true);
+			expect(refused.content[0].text).toContain('Could not run the billing');
+			expect(refused.content[0].text).toContain(NO_RUN_PREVIEW);
+			expect(post).toHaveBeenCalledTimes(1);
+			expect(post.mock.calls[0][2].headers).toBeUndefined();
+		});
+
+		it('checks once per process for an API and tenant: the previews and runs after it send no check', async () => {
+			await call({});
+			await call({ asOf: AS_OF, subscriptionIds: [MONTHLY, RESUMED] });
+			await call(run);
+
+			expect(checks()).toHaveLength(1);
+			expect(isCheck(post.mock.calls[0][1])).toBe(true);
+			expect(sent()).toHaveLength(3);
+		});
+
+		it('never remembers a refusal: the call after it checks again', async () => {
+			const answers = [legacyNotFound];
+			checkAnswer = async (subscriptionId) => answers.shift() ?? previewOfCheck(subscriptionId);
+
+			const refused = await call({});
+			const answered = await call({});
+
+			expect(refused.isError).toBe(true);
+			expect(answered.isError).toBeFalsy();
+			expect(checks()).toHaveLength(2);
+			expect(sent()).toHaveLength(1);
+		});
+	});
+
 	describe('its preview, the default', () => {
 		it("answers the route's own preview from one POST that carries preview: true, and writes nothing else", async () => {
 			const answer = await call({ planId: PLAN, customerId: CUSTOMER });
 
 			expect(answer.isError).toBeFalsy();
-			expect(post).toHaveBeenCalledTimes(1);
-			const [path, body, config] = post.mock.calls[0];
+			expect(post).toHaveBeenCalledTimes(2);
+			expect(checks()).toHaveLength(1);
+			expect(sent()).toHaveLength(1);
+			const [path, body, config] = sent()[0];
 			expect(path).toBe(RUN_PATH);
 			expect(JSON.parse(JSON.stringify(body))).toEqual({ planId: PLAN, customerId: CUSTOMER, preview: true });
 			expect(config).toBeUndefined();
@@ -294,7 +504,8 @@ describe('subscriptions_billing_run', () => {
 				{ subscriptionIds: [MONTHLY], asOf: AS_OF, preview: true },
 				{ subscriptionIds: [MONTHLY], preview: true }
 			]);
-			expect(post.mock.calls.every(([, , config]) => config === undefined)).toBe(true);
+			expect(sent().every(([, , config]) => config === undefined)).toBe(true);
+			expect(checks().map(([, body]) => body.subscriptionId)).not.toContain(MONTHLY);
 		});
 
 		it('previews every due subscription when the call names none, still as a preview', async () => {
@@ -363,21 +574,25 @@ describe('subscriptions_billing_run', () => {
 			);
 		});
 
-		it('refuses an answer that is not a preview, which an API older than the route preview sends', async () => {
+		it('refuses an answer that is not a preview even after the check, and checks again at the next call', async () => {
 			preview = { examined: 1, billed: 1, failed: 0, skipped: 0, results: [] };
 
 			const answer = await call({});
+			preview = acmePreview();
+			await call({});
 
 			expect(answer.isError).toBe(true);
 			expect(answer.content[0].text).toContain('Could not preview the billing run');
 			expect(answer.content[0].text).toContain('answered no preview');
 			expect(answer.content[0].text).not.toContain('previewToken');
+			expect(checks()).toHaveLength(2);
 		});
 
 		it("answers a refusal of the route with the API's reason only, never the request or its token", async () => {
-			post.mockRejectedValueOnce(
-				refusalOf(400, 'SUBSCRIPTION_BILLING_RUN_FUTURE_DATE: a run bills as of a moment that has come.')
-			);
+			previewAnswer = () =>
+				Promise.reject(
+					refusalOf(400, 'SUBSCRIPTION_BILLING_RUN_FUTURE_DATE: a run bills as of a moment that has come.')
+				);
 
 			const answer = await call({ asOf: '2027-01-01T00:00:00.000Z' });
 
@@ -394,8 +609,8 @@ describe('subscriptions_billing_run', () => {
 
 			expect(answer.isError).toBeFalsy();
 			expect(parsed(answer)).toEqual({ preview: false, committed: true, result: acmeOutcome() });
-			expect(post).toHaveBeenCalledTimes(1);
-			const [path, body, config] = post.mock.calls[0];
+			expect(sent()).toHaveLength(1);
+			const [path, body, config] = sent()[0];
 			expect(path).toBe(RUN_PATH);
 			expect(JSON.parse(JSON.stringify(body))).toEqual({
 				subscriptionIds: [MONTHLY, RESUMED],
@@ -444,7 +659,7 @@ describe('subscriptions_billing_run', () => {
 		it('sends the key trimmed, as the route reads it', async () => {
 			await call({ ...run, idempotencyKey: `  ${run.idempotencyKey}  ` });
 
-			expect(post.mock.calls[0][2]).toEqual({ headers: { 'Idempotency-Key': run.idempotencyKey } });
+			expect(sent()[0][2]).toEqual({ headers: { 'Idempotency-Key': run.idempotencyKey } });
 		});
 
 		it('answers a repeated key with the first result, running once', async () => {
@@ -452,7 +667,7 @@ describe('subscriptions_billing_run', () => {
 			const again = await call(run);
 
 			expect(parsed(again)).toEqual(parsed(first));
-			expect(post).toHaveBeenCalledTimes(1);
+			expect(sent()).toHaveLength(1);
 		});
 
 		it('withholds the text of each failed cycle, keeping its code, the counts and the operation', async () => {
@@ -536,12 +751,19 @@ describe('subscriptions_billing_run', () => {
 		});
 
 		it('maps the refusal of a second live run (409) as the other tools map errors, and lets the same key try again', async () => {
-			post.mockRejectedValueOnce(
+			const refusals = [
 				refusalOf(
 					409,
 					`SUBSCRIPTION_BILLING_RUN_IN_PROGRESS: run ${OPERATION} of this organization has not finished; start another once it has.`
 				)
-			);
+			];
+			runAnswer = async () => {
+				const refusal = refusals.shift();
+				if (refusal) {
+					throw refusal;
+				}
+				return outcome;
+			};
 
 			const refused = await call(run);
 			const retried = await call(run);
@@ -551,8 +773,7 @@ describe('subscriptions_billing_run', () => {
 			expect(refused.content[0].text).toContain('SUBSCRIPTION_BILLING_RUN_IN_PROGRESS');
 			expect(refused.content[0].text).not.toContain('marie-secret-token');
 			expect(retried.isError).toBeFalsy();
-			expect(post).toHaveBeenCalledTimes(2);
-			expect(post.mock.calls.map(([, , config]) => config)).toEqual([
+			expect(sent().map(([, , config]) => config)).toEqual([
 				{ headers: { 'Idempotency-Key': run.idempotencyKey } },
 				{ headers: { 'Idempotency-Key': run.idempotencyKey } }
 			]);
@@ -562,7 +783,7 @@ describe('subscriptions_billing_run', () => {
 			[403, 'Forbidden resource'],
 			[400, 'SUBSCRIPTION_BILLING_RUN_KEY_INVALID: an Idempotency-Key is 8 to 255 characters long.']
 		])('maps a %s of the route with its reason', async (status, reason) => {
-			post.mockRejectedValueOnce(refusalOf(status, reason));
+			runAnswer = () => Promise.reject(refusalOf(status, reason));
 
 			const answer = await call(run);
 
@@ -584,6 +805,7 @@ describe('subscriptions_billing_run', () => {
 
 			expect(answer.isError).toBeFalsy();
 			expect(sentBodies()).toEqual([{ ...selection, preview: true }, { ...selection, preview: true }, selection]);
+			expect(checks()).toHaveLength(1);
 		});
 
 		it('refuses the run once the preview changed, and bills nothing', async () => {
@@ -608,7 +830,8 @@ describe('subscriptions_billing_run', () => {
 			expect(answer.content[0].text).toContain(
 				'A previewToken commits only a run previewed and committed as of the same stated asOf'
 			);
-			expect(post).toHaveBeenCalledTimes(1);
+			expect(sent()).toHaveLength(1);
+			expect(checks()).toHaveLength(1);
 		});
 
 		it('refuses a token on a run that names no subscriptions before anything is sent', async () => {
@@ -623,7 +846,8 @@ describe('subscriptions_billing_run', () => {
 
 			expect(answer.isError).toBe(true);
 			expect(answer.content[0].text).toContain('A run names the subscriptions it bills');
-			expect(post).toHaveBeenCalledTimes(1);
+			expect(sent()).toHaveLength(1);
+			expect(checks()).toHaveLength(1);
 		});
 	});
 });

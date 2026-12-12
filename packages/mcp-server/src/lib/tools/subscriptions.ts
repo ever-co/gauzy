@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { apiClient } from '../common/api-client';
+import { authManager } from '../common/auth-manager';
 import { explained, sanitizeErrorMessage, sanitizeForLogging } from '../common/error-utils';
 import {
 	registerReadTool,
@@ -94,6 +96,23 @@ const PAYER_NOT_CHECKED =
 	'The preview does not check the payer: a subscription that remembers no payment method, or one that can no longer ' +
 	'be charged, fails its cycle when the run charges it (for example SUBSCRIPTION_PAYMENT_METHOD_MISSING) instead of ' +
 	'being billed.';
+
+/**
+ * The instant the capability check asks the route's preview at: one no subscription is due by, so even a route that
+ * took the check for a run would find nothing to bill.
+ */
+const RUN_PREVIEW_CHECK_INSTANT = '1970-01-01T00:00:00.000Z';
+const RUN_PREVIEW_UNCONFIRMED =
+	"This API does not have the billing run route's preview (POST /subscriptions/billing-run with preview: true), or " +
+	'did not confirm it, so the tool sends it no preview and no run: a route without one ignores the preview field ' +
+	'and bills every due subscription. The check reads the same when the API cannot be reached or refuses the caller; ' +
+	'the MCP server logged its reason. Nothing was billed.';
+
+/**
+ * The APIs (base URL and tenant) whose billing run route answered the capability check with its preview. Only a
+ * positive answer is kept, for the life of the process; a negative one is asked again at the next call.
+ */
+const runPreviewApis = new Set<string>();
 
 interface PageArgs extends ToolArgs {
 	page?: number;
@@ -527,18 +546,64 @@ function refuseUnfitRun(args: BillingRunCall, idempotencyKey: string): string {
 	return key;
 }
 
+/** The API a call goes to: the base URL of the MCP server's API and the caller's tenant. */
+function runPreviewApiOf(): string {
+	const { tenantId } = authManager.getDefaultParams();
+	return [apiClient.getBaseUrl(), tenantId ?? ''].join('\u0000');
+}
+
+/**
+ * The capability check: a preview of one subscription no organization has (a new random id), as of 1970, with no key.
+ * A route with the preview answers it `200` with `preview: true` and writes nothing. Every earlier version of the route
+ * takes `subscriptionId` and `asOf` but not `preview`: it looks that one subscription up and answers `404` before
+ * billing anything (or refuses the instant with `400`), and never runs its pass over the due subscriptions.
+ */
+function runPreviewCheckBody() {
+	return { subscriptionId: randomUUID(), asOf: RUN_PREVIEW_CHECK_INSTANT, preview: true };
+}
+
+/**
+ * Refuses, before any preview or run is sent, an API whose billing run route has not confirmed its preview: only a
+ * `200` whose body says `preview: true` confirms it. Any other status, any other body or no answer refuses, and nothing
+ * else is sent. A confirmation is kept for the API and tenant for the life of the process; a refusal never is.
+ */
+async function refuseApiWithoutRunPreview(): Promise<void> {
+	const api = runPreviewApiOf();
+	if (runPreviewApis.has(api)) {
+		return;
+	}
+	let answer: unknown;
+	try {
+		answer = await apiClient.post<unknown>(BILLING_RUN_PATH, runPreviewCheckBody(), {
+			validateStatus: (status) => status === 200
+		});
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : error;
+		logger.warn(`${BILLING_RUN_TOOL}: the check of the route's preview failed: ${sanitizeForLogging(reason)}`);
+		throw new Error(RUN_PREVIEW_UNCONFIRMED);
+	}
+	if ((answer as { preview?: unknown } | null)?.preview !== true) {
+		logger.warn(`${BILLING_RUN_TOOL}: the check of the route's preview was answered without preview: true`);
+		throw new Error(RUN_PREVIEW_UNCONFIRMED);
+	}
+	runPreviewApis.add(api);
+}
+
 /**
  * The route's own preview of the run: one `POST` that always carries `preview: true`, which the route answers with what
- * the run would do and writes nothing for. A commit checking its token reads the preview again through here, so it
- * refuses an unfit commit first, before anything is sent.
+ * the run would do and writes nothing for, sent only once the route has confirmed its preview. A commit checking its
+ * token reads the preview again through here, so it refuses an unfit commit first, before anything is sent.
  */
 async function previewBillingRun(args: BillingRunCall): Promise<WritePreview> {
 	if (args.preview === false) {
 		refuseUnfitRun(args, args.idempotencyKey ?? '');
 	}
+	await refuseApiWithoutRunPreview();
 	const body = { ...runSelectionOf(args), preview: true };
 	const answer = await apiClient.post<unknown>(BILLING_RUN_PATH, body);
 	if (!isRunPreview(answer)) {
+		// The API changed since its check (a rollback, say): the next call checks it again.
+		runPreviewApis.delete(runPreviewApiOf());
 		throw new Error(NOT_A_PREVIEW);
 	}
 	return { effects: withShownEntries(answer, 'lines', shownLineOf), warnings: runWarningsOf(args, answer) };
@@ -546,10 +611,12 @@ async function previewBillingRun(args: BillingRunCall): Promise<WritePreview> {
 
 /**
  * The run, recorded by the route as an operation under the caller's key: the selection always names its subscriptions,
- * which is what makes the route record it rather than run its unrecorded pass.
+ * which is what makes the route record it rather than run its unrecorded pass. It is sent only to a route that has
+ * confirmed its preview, so never to one that would drop those fields and run that pass.
  */
 async function runBilling(args: BillingRunCall, { idempotencyKey }: WriteCommitContext): Promise<unknown> {
 	const key = refuseUnfitRun(args, idempotencyKey);
+	await refuseApiWithoutRunPreview();
 	const headers = { 'Idempotency-Key': key };
 	const answer = await apiClient.post<unknown>(BILLING_RUN_PATH, runSelectionOf(args), { headers });
 	return withShownEntries(answer, 'results', shownResultOf);
@@ -749,8 +816,13 @@ function registerBillingRunTool(server: McpServer): void {
 			'instead of starting another, so keep it for the retries of one run and take a new one for the next run. ' +
 			"The answer gives the run's counts, each subscription's outcome and refusal, and its operationId; the text " +
 			'of a failed cycle is replaced by its code and a sentence of the tool. A previewToken commits only while a ' +
-			'preview with the same arguments, asOf stated, still shows the same. Calls POST /subscriptions/billing-run ' +
-			'(its preview with preview: true) under SUBSCRIPTIONS_BILL, where FEATURE_SUBSCRIPTION is on.',
+			'preview with the same arguments, asOf stated, still shows the same. Before its first preview or run on an ' +
+			'API, the tool checks that the route has its preview (a preview of a made-up subscription as of 1970, which ' +
+			'bills nothing on any version of the route); unless the route answers it with a preview, the tool refuses ' +
+			'and sends nothing else, since a route without one would bill every due subscription. The preview does not ' +
+			'check that a payer can be charged, so a cycle it lists to bill can still fail when run. Calls POST ' +
+			'/subscriptions/billing-run (its preview with preview: true) under SUBSCRIPTIONS_BILL, where ' +
+			'FEATURE_SUBSCRIPTION is on.',
 		schema: {
 			asOf: z
 				.string()
