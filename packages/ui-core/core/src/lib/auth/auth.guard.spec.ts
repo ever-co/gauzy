@@ -84,7 +84,8 @@ describe('AuthGuard — a session that is not, or no longer, signed in', () => {
 
 /**
  * The Gauzy window of the desktop app shares its sign-in with the timer window, and signing out here signs the timer out
- * too: before it does, it takes over the newer pair the timer refreshed to, or refreshes its own in its turn.
+ * too: before it does, it refreshes in its turn, where the main process hands it the newer pair the timer refreshed to
+ * when that pair's access token is still good, and has it refresh (with that newer refresh token) otherwise.
  */
 describe('AuthGuard — the Gauzy window of the desktop app', () => {
 	const route = { queryParamMap: { get: () => null } } as never;
@@ -109,12 +110,10 @@ describe('AuthGuard — the Gauzy window of the desktop app', () => {
 		return { subject, router, authService, authStrategy, electron };
 	}
 
-	const sync = (adopted: boolean | Error, refreshed: boolean | Error = false) => ({
+	/** A `DesktopTokenSyncService` whose refresh in turn ends with `refreshed` (or throws it) */
+	const sync = (refreshed: boolean | Error) => ({
 		isEnabled: true,
-		adoptNewerTokens: jest.fn(async () => {
-			if (adopted instanceof Error) throw adopted;
-			return adopted;
-		}),
+		adoptNewerTokens: jest.fn(async () => true),
 		refreshStoredTokens: jest.fn(async (refresh: (token: string) => Promise<unknown>) => {
 			if (refreshed instanceof Error) throw refreshed;
 			await refresh('refresh-1');
@@ -122,34 +121,33 @@ describe('AuthGuard — the Gauzy window of the desktop app', () => {
 		})
 	});
 
-	it('takes over the newer pair the timer refreshed to and stays signed in, the timer too', async () => {
+	it('refreshes in its turn and stays signed in, the timer too', async () => {
 		const tokens = sync(true);
-		const { subject, router, electron, authStrategy } = guard([false, true], tokens);
+		const { subject, router, electron, authStrategy, authService } = guard([false, true], tokens);
 
 		await expect(subject.canActivate(route, state)).resolves.toBe(true);
 
-		expect(tokens.refreshStoredTokens).not.toHaveBeenCalled();
+		expect(tokens.refreshStoredTokens).toHaveBeenCalledTimes(1);
+		expect(authService.refreshToken).toHaveBeenCalledWith('refresh-1');
 		expect(electron.ipcRenderer.send).not.toHaveBeenCalledWith('logout');
 		expect(authStrategy.logout).not.toHaveBeenCalled();
 		expect(router.navigate).not.toHaveBeenCalled();
 	});
 
-	it('refreshes its own pair in its turn when there is no newer one (an access token expired while closed)', async () => {
-		const tokens = sync(false, true);
-		const { subject, router, authService } = guard([false, true], tokens);
+	it('never takes a newer pair over without the turn, whose access token may have expired too', async () => {
+		const tokens = sync(true);
+		const { subject } = guard([false, true], tokens);
 
-		await expect(subject.canActivate(route, state)).resolves.toBe(true);
+		await subject.canActivate(route, state);
 
-		expect(authService.refreshToken).toHaveBeenCalledWith('refresh-1');
-		expect(router.navigate).not.toHaveBeenCalled();
+		expect(tokens.adoptNewerTokens).not.toHaveBeenCalled();
 	});
 
 	it.each([
-		['the refresh is refused', sync(false, new Error('401'))],
-		['the main process cannot be asked', sync(new Error('ipc'))],
-		['nothing changes', sync(false, false)]
+		['the refresh is refused', () => sync(new Error('401'))],
+		['nothing changes', () => sync(false)]
 	])('signs out as before when %s', async (_, tokens) => {
-		const { subject, router, electron } = guard([false, false], tokens);
+		const { subject, router, electron } = guard([false, false], tokens());
 
 		await expect(subject.canActivate(route, state)).resolves.toBe(false);
 
@@ -157,7 +155,7 @@ describe('AuthGuard — the Gauzy window of the desktop app', () => {
 		expect(router.navigate).toHaveBeenCalledWith(['/auth/login'], { queryParams: { returnUrl: '/pages/dashboard' } });
 	});
 
-	it('signs out as before when the session is still refused with the newer pair', async () => {
+	it('signs out as before when the session is still refused with the pair it got', async () => {
 		const { subject, router } = guard([false, false], sync(true));
 
 		await expect(subject.canActivate(route, state)).resolves.toBe(false);
@@ -170,6 +168,7 @@ describe('AuthGuard — the Gauzy window of the desktop app', () => {
 
 		await expect(subject.canActivate(route, state)).resolves.toBe(false);
 
+		expect(tokens.refreshStoredTokens).not.toHaveBeenCalled();
 		expect(tokens.adoptNewerTokens).not.toHaveBeenCalled();
 		expect(authService.isAuthenticated).toHaveBeenCalledTimes(1);
 	});

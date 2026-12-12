@@ -64,8 +64,10 @@ export class AuthGuard {
 	}
 
 	/**
-	 * Takes over the newer pair of this session another window of the desktop app got, or else refreshes the pair this
-	 * window holds (see `DesktopTokenSyncService`).
+	 * Refreshes the pair this window holds in its turn (see `DesktopTokenSyncService`). The main process decides there
+	 * whether this window takes over the newer pair another window got (when its access token is still good) or
+	 * refreshes, with that newer refresh token when there is one: taking a newer pair over without that check could
+	 * install an access token that expired too.
 	 *
 	 * @returns Whether this window holds another pair now; false in a browser, and when the refresh is refused.
 	 */
@@ -75,10 +77,7 @@ export class AuthGuard {
 			return false;
 		}
 		try {
-			return (
-				(await sync.adoptNewerTokens()) ||
-				(await sync.refreshStoredTokens((refreshToken) => this._authService.refreshToken(refreshToken)))
-			);
+			return await sync.refreshStoredTokens((refreshToken) => this._authService.refreshToken(refreshToken));
 		} catch {
 			return false;
 		}

@@ -87,6 +87,20 @@ describe('DesktopTokenSyncService', () => {
 		});
 	});
 
+	it('refreshes with the newer refresh token when the access token of the newer pair has expired too', async () => {
+		const sync = create({ isElectron: true, ipcRenderer } as never);
+		// The main process hands a newer pair over only while its access token is good; else it gives the turn with it
+		ipcRenderer.invoke.mockImplementation(async (channel: string) =>
+			channel === DesktopAuthTokenChannel.BEFORE_REFRESH ? { tokens: newer, refresh: true, turn: 3 } : undefined
+		);
+		const refresh = jest.fn(async () => ({ token: 'access-3', refresh_token: 'refresh-3' }));
+
+		await expect(sync.refreshStoredTokens(refresh)).resolves.toBe(true);
+
+		expect(refresh).toHaveBeenCalledWith('refresh-2');
+		expect(store).toEqual({ token: 'access-3', refresh_token: 'refresh-3' });
+	});
+
 	it('keeps the pair another request of this window stored during its refresh, and says it holds one', async () => {
 		const sync = create({ isElectron: true, ipcRenderer } as never);
 		ipcRenderer.invoke.mockImplementation(async (channel: string) =>
