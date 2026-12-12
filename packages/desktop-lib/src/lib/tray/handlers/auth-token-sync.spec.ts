@@ -21,7 +21,7 @@ jest.mock(
 );
 
 import { DesktopAuthTokenChannel } from '@gauzy/contracts';
-import { AuthTokenSync, readTokenClaims, REFRESH_TURN_TIMEOUT_MS } from './auth-token-sync';
+import { AuthTokenSync, isNewerRefreshToken, readTokenClaims, REFRESH_TURN_TIMEOUT_MS } from './auth-token-sync';
 
 /** A JWT with these claims; the signature is never checked here. */
 const jwt = (claims: Record<string, unknown>) =>
@@ -38,6 +38,15 @@ const session = { id: 'user-1', tenantId: 'tenant-1', organizationId: 'org-1', s
 const pair = (age: number, expiresIn = 3600, claims: Record<string, unknown> = {}) => ({
 	token: jwt({ ...session, ...claims, iat: now() - age, exp: now() + expiresIn, kind: 'access' }),
 	refreshToken: jwt({ ...session, ...claims, iat: now() - age, exp: now() + 7 * 86400 })
+});
+
+/**
+ * The pair a refresh at second `iat` gave: `tokenId` tells apart the pairs of one second, as in the API's tokens. Its
+ * access token expires in `expiresIn` seconds.
+ */
+const rotation = (iat: number, tokenId: string, expiresIn = 3600) => ({
+	token: jwt({ ...session, tokenId, iat, exp: now() + expiresIn, kind: 'access' }),
+	refreshToken: jwt({ ...session, tokenId, iat, exp: now() + 7 * 86400 })
 });
 
 const contents = (id: number) => {
@@ -333,6 +342,120 @@ describe('AuthTokenSync', () => {
 			await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), pair(0));
 
 			expect(store.updateAuthSetting).not.toHaveBeenCalled();
+		});
+
+		describe('two refreshes within one second (their pairs have the same `iat`)', () => {
+			const second = now() - 60;
+			const first = rotation(second, 'token-1');
+			const next = rotation(second, 'token-2');
+
+			/** The window refreshes in its turn with `held`, and reports `got` */
+			const refresh = async (sender: ReturnType<typeof contents>, held: string, got: object) => {
+				const { turn } = await askTurn(sender, held);
+				await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(sender), { ...got, turn });
+			};
+			const newerThan = (held: string) =>
+				invoke(DesktopAuthTokenChannel.NEWER, from(gauzy), { refreshToken: held });
+
+			beforeEach(() => {
+				auth = { ...auth, ...first };
+			});
+
+			it('gives a window holding the first pair the second one', async () => {
+				await refresh(timer, first.refreshToken, next);
+
+				expect(store.updateAuthSetting).toHaveBeenCalledWith(next);
+				expect(await newerThan(first.refreshToken)).toEqual(next);
+				expect(await askTurn(gauzy, first.refreshToken)).toEqual({ tokens: next, refresh: false });
+				expect(sync.upgradeHandover({ ...first })).toEqual(next);
+			});
+
+			it('follows the pair a turn hands over, and several refreshes', async () => {
+				// The stored access token is about to expire: the window is given the stored pair and refreshes with it
+				const expiring = rotation(second, 'token-1', 60);
+				const older = pair(600);
+				const last = rotation(second, 'token-3');
+				auth = { ...auth, ...expiring };
+
+				const handed = await askTurn(gauzy, older.refreshToken);
+				expect(handed).toEqual(turnToRefresh(expiring));
+				await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(gauzy), { ...next, turn: handed.turn });
+				await refresh(timer, next.refreshToken, last);
+
+				expect(auth.refreshToken).toBe(last.refreshToken);
+				for (const held of [expiring, next, older]) {
+					expect(await newerThan(held.refreshToken)).toEqual(last);
+				}
+			});
+
+			it('does not let a late or a foreign report of that second put an older pair back', async () => {
+				const stale = rotation(second, 'token-0');
+				const unknown = rotation(second, 'token-9');
+				const { turn } = await askTurn(timer, first.refreshToken);
+				await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { ...next, turn });
+				store.updateAuthSetting.mockClear();
+
+				// A late report of the turn that ended, and a report naming no turn
+				await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { ...stale, turn });
+				await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(gauzy), stale);
+				// A turn that refreshed with a refresh token of that second the stored one is not known to replace
+				await refresh(settings, unknown.refreshToken, stale);
+
+				expect(store.updateAuthSetting).not.toHaveBeenCalled();
+				expect(auth.refreshToken).toBe(next.refreshToken);
+				// Nor is the stored pair given for such a refresh token: it may be the newer one
+				expect(await newerThan(unknown.refreshToken)).toBeNull();
+			});
+
+			it('forgets which refresh tokens the stored one replaced after a logout', async () => {
+				await refresh(timer, first.refreshToken, next);
+
+				auth.isLogout = true;
+				expect(await newerThan(first.refreshToken)).toBeNull();
+
+				// The same pair is signed in again (as the timer's start-up check does)
+				auth.isLogout = false;
+				expect(await newerThan(first.refreshToken)).toBeNull();
+			});
+
+			it('forgets them when a pair no refresh here made is stored (a sign-in)', async () => {
+				await refresh(timer, first.refreshToken, next);
+
+				auth = { ...auth, ...rotation(second, 'token-5') };
+				expect(await newerThan(first.refreshToken)).toBeNull();
+				expect(await newerThan(next.refreshToken)).toBeNull();
+
+				// Even once the pair they belonged to is stored again
+				auth = { ...auth, ...next };
+				expect(await newerThan(first.refreshToken)).toBeNull();
+			});
+
+			it('changes nothing for pairs of different seconds', async () => {
+				// A report naming no turn keeps the pair of a later second, as before
+				const later = rotation(second + 1, 'token-7');
+				await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), later);
+				expect(store.updateAuthSetting).toHaveBeenCalledWith(later);
+
+				// A window holding a pair of an earlier second is given it, whatever it holds
+				expect(await newerThan(first.refreshToken)).toEqual(later);
+				expect(await newerThan(pair(600).refreshToken)).toEqual(later);
+
+				// A pair of an earlier second is not kept, even from a turn that refreshed with the stored one
+				await refresh(timer, later.refreshToken, rotation(second, 'token-8'));
+				expect(auth.refreshToken).toBe(later.refreshToken);
+			});
+
+			it('orders refresh tokens of one second only by the one known to have been replaced', () => {
+				const later = rotation(second + 1, 'token-7');
+				const otherSession = jwt({ ...session, sessionId: 'session-2', tokenId: 'token-6', iat: second });
+
+				expect(isNewerRefreshToken(next.refreshToken, first.refreshToken)).toBe(false);
+				expect(isNewerRefreshToken(next.refreshToken, first.refreshToken, true)).toBe(true);
+				expect(isNewerRefreshToken(next.refreshToken, next.refreshToken, true)).toBe(false);
+				expect(isNewerRefreshToken(otherSession, first.refreshToken, true)).toBe(false);
+				expect(isNewerRefreshToken(later.refreshToken, first.refreshToken)).toBe(true);
+				expect(isNewerRefreshToken(first.refreshToken, later.refreshToken, true)).toBe(false);
+			});
 		});
 	});
 

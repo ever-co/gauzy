@@ -5,6 +5,7 @@ import {
 	IDesktopAuthTokens,
 	IDesktopAuthTokenTurn
 } from '@gauzy/contracts';
+import { createHash } from 'node:crypto';
 import { ipcMain, IpcMainInvokeEvent, WebContents } from 'electron';
 import { IConfigStore, IWindowService } from '../interfaces';
 
@@ -16,6 +17,9 @@ export const REFRESH_TURN_TIMEOUT_MS = 90 * 1000;
 
 /** An access token with less time left is refreshed, not handed over: the timer refreshes 5 minutes before expiry. */
 export const MIN_ACCESS_TOKEN_TIME_LEFT_MS = 5 * 60 * 1000;
+
+/** How many refresh tokens replaced by the stored one are remembered (see `AuthTokenSync`). */
+const MAX_PREDECESSORS = 16;
 
 /** What a token tells about the session it belongs to, read without checking its signature. */
 export interface IAuthTokenClaims {
@@ -79,11 +83,25 @@ export function isSameSession(a: IAuthTokenClaims, b: IAuthTokenClaims): boolean
 	);
 }
 
-/** Whether `candidate` is a refresh token of the same sign-in issued after `held`. */
-export function isNewerRefreshToken(candidate: string, held: string): boolean {
+/**
+ * Whether `candidate` is a refresh token of the same sign-in issued after `held`.
+ *
+ * `iat` counts seconds, so two refreshes within one second give refresh tokens with the same `iat`. An equal `iat`
+ * alone orders nothing: `candidate` is newer then only when `heldWasReplaced` (`held` is known to be one that
+ * `candidate` replaced).
+ */
+export function isNewerRefreshToken(candidate: string, held: string, heldWasReplaced = false): boolean {
 	const a = readTokenClaims(candidate);
 	const b = readTokenClaims(held);
-	return !!a && !!b && a.issuedAt !== null && b.issuedAt !== null && isSameSession(a, b) && a.issuedAt > b.issuedAt;
+	if (!a || !b || a.issuedAt === null || b.issuedAt === null || candidate === held || !isSameSession(a, b)) {
+		return false;
+	}
+	return a.issuedAt > b.issuedAt || (a.issuedAt === b.issuedAt && heldWasReplaced);
+}
+
+/** A token's SHA-256 digest: what is remembered of a refresh token, never the token itself. */
+function digest(token: string): string {
+	return createHash('sha256').update(token).digest('base64');
 }
 
 /** Whether an access token has more than {@link MIN_ACCESS_TOKEN_TIME_LEFT_MS} left. */
@@ -103,6 +121,16 @@ interface IRefreshTurn {
 	timer: ReturnType<typeof setTimeout>;
 	/** Ends the turn when its window closes or loads another page: its refresh can no longer report. */
 	onGone: () => void;
+	/** The digest of the refresh token the window refreshes with in this turn: the pair it reports replaced it. */
+	presented: string | null;
+}
+
+/** The refresh tokens the stored one replaced, as far as this run of the app saw. */
+interface ILineage {
+	/** The digest of the stored refresh token these belong to. */
+	of: string;
+	/** Their digests, the latest last. */
+	predecessors: string[];
 }
 
 /**
@@ -117,12 +145,20 @@ interface IRefreshTurn {
  * - The pair a window got is kept in the auth store the main process keeps the sign-in in (`auth.token`,
  *   `auth.refreshToken`), so it survives a restart, and the other windows are told to take it over.
  * - A window is only ever given a pair of its own sign-in issued after the one it holds, and none after a logout.
+ * - Two refreshes within one second give pairs with the same `iat`. The turns tell them apart: a pair a turn got
+ *   replaced the refresh token that turn refreshed with. So a pair of the same second as the stored one is only kept
+ *   when its turn refreshed with the stored refresh token (a late report, or a turn that used another refresh token,
+ *   could bring an older pair back), and the refresh tokens the stored one replaced are remembered (their digests,
+ *   in memory only), so a window holding one of them is given the stored pair. That memory belongs to the stored
+ *   pair: it is forgotten when a logout is seen and when another pair is stored (a sign-in). After a restart it is
+ *   empty, and the pairs a window holds are told from the stored one by their `iat` alone, as without it.
  *
  * Only the app's own windows are answered. No token is logged.
  */
 export class AuthTokenSync {
 	private turn: IRefreshTurn | null = null;
 	private turnsGiven = 0;
+	private lineage: ILineage | null = null;
 
 	constructor(private readonly store: IConfigStore, private readonly windowService: IWindowService) {}
 
@@ -190,14 +226,18 @@ export class AuthTokenSync {
 		if (!newer && request?.onlyIfNewer) {
 			return { tokens: null, refresh: false };
 		}
-		return { tokens: newer, refresh: true, turn: this.takeTurn(sender) };
+		// The window refreshes with the newer pair handed over, or else with its own
+		const presented = newer?.refreshToken ?? request?.refreshToken;
+		return {
+			tokens: newer,
+			refresh: true,
+			turn: this.takeTurn(sender, typeof presented === 'string' ? digest(presented) : null)
+		};
 	}
 
 	/** Ends the turn the report names, and keeps the pair it got and tells the other windows. */
 	private afterRefresh(sender: WebContents, report: IDesktopAuthTokenReport): void {
-		if (typeof report?.turn === 'number') {
-			this.releaseTurn(sender.id, report.turn);
-		}
+		const ended = typeof report?.turn === 'number' ? this.releaseTurn(sender.id, report.turn) : null;
 
 		const token = report?.token;
 		const refreshToken = report?.refreshToken;
@@ -208,6 +248,7 @@ export class AuthTokenSync {
 		}
 
 		const auth = this.store.get('auth');
+		const predecessors = this.predecessorsOf(auth);
 		const kept = auth && !auth.isLogout ? readTokenClaims(auth.refreshToken) : null;
 		// Only the pair of the sign-in kept here, and never an older one: after a logout, or for another sign-in (the
 		// window switched organization), nothing is kept or handed over
@@ -217,7 +258,16 @@ export class AuthTokenSync {
 		if (got.issuedAt === null || kept.issuedAt === null || got.issuedAt < kept.issuedAt) {
 			return;
 		}
+		// Of the same second, only the pair of a turn that refreshed with the stored refresh token, so it replaced that
+		// one: a late report, or one of a turn that refreshed with another refresh token, could bring an older one back
+		const stored = digest(auth.refreshToken);
+		if (got.issuedAt === kept.issuedAt && ended?.presented !== stored) {
+			return;
+		}
 
+		const replaced = ended?.presented && ended.presented !== stored ? [stored, ended.presented] : [stored];
+		const remembered = [...predecessors.filter((one) => !replaced.includes(one)), ...replaced];
+		this.lineage = { of: digest(refreshToken), predecessors: remembered.slice(-MAX_PREDECESSORS) };
 		this.store.updateAuthSetting({ token, refreshToken });
 		this.notifyWindows(sender);
 	}
@@ -228,17 +278,38 @@ export class AuthTokenSync {
 			return null;
 		}
 		const auth = this.store.get('auth');
+		const predecessors = this.predecessorsOf(auth);
 		if (!auth || auth.isLogout || typeof auth.token !== 'string' || typeof auth.refreshToken !== 'string') {
 			return null;
 		}
-		if (auth.refreshToken === refreshToken || !isNewerRefreshToken(auth.refreshToken, refreshToken)) {
+		const replaced = predecessors.length > 0 && predecessors.includes(digest(refreshToken));
+		if (!isNewerRefreshToken(auth.refreshToken, refreshToken, replaced)) {
 			return null;
 		}
 		return { token: auth.token, refreshToken: auth.refreshToken };
 	}
 
-	/** @returns The new turn's id. */
-	private takeTurn(sender: WebContents): number {
+	/**
+	 * The digests of the refresh tokens the stored one replaced. Forgets them after a logout, and once another pair was
+	 * stored than the one they belong to (a sign-in).
+	 */
+	private predecessorsOf(auth: { isLogout?: boolean; refreshToken?: unknown } | null | undefined): string[] {
+		if (!this.lineage) {
+			return [];
+		}
+		const stored = auth && !auth.isLogout && typeof auth.refreshToken === 'string' ? auth.refreshToken : null;
+		if (!stored || digest(stored) !== this.lineage.of) {
+			this.lineage = null;
+			return [];
+		}
+		return this.lineage.predecessors;
+	}
+
+	/**
+	 * @param presented The digest of the refresh token the window refreshes with.
+	 * @returns The new turn's id.
+	 */
+	private takeTurn(sender: WebContents, presented: string | null): number {
 		this.releaseTurn();
 		const id = ++this.turnsGiven;
 		const holderId = sender.id;
@@ -247,17 +318,21 @@ export class AuthTokenSync {
 		const timer = setTimeout(() => this.releaseTurn(holderId, id), REFRESH_TURN_TIMEOUT_MS);
 		// A window closed, crashed or reloaded in its turn gives it up at once
 		const onGone = () => this.releaseTurn(holderId, id);
-		this.turn = { id, holder: sender, holderId, released, release, timer, onGone };
+		this.turn = { id, holder: sender, holderId, released, release, timer, onGone, presented };
 		sender.once('destroyed', onGone);
 		sender.on('did-navigate', onGone);
 		return id;
 	}
 
-	/** Ends the turn: only the one of `holderId` and `id` when given. */
-	private releaseTurn(holderId?: number, id?: number): void {
+	/**
+	 * Ends the turn: only the one of `holderId` and `id` when given.
+	 *
+	 * @returns The turn ended, or null when it was not that one.
+	 */
+	private releaseTurn(holderId?: number, id?: number): IRefreshTurn | null {
 		const turn = this.turn;
 		if (!turn || (holderId !== undefined && turn.holderId !== holderId) || (id !== undefined && turn.id !== id)) {
-			return;
+			return null;
 		}
 		this.turn = null;
 		clearTimeout(turn.timer);
@@ -270,6 +345,7 @@ export class AuthTokenSync {
 			// Gone already
 		}
 		turn.release();
+		return turn;
 	}
 
 	/**
