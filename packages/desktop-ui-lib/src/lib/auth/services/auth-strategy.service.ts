@@ -418,7 +418,7 @@ export class AuthStrategy extends NbAuthStrategy {
 	}
 
 	/**
-	 * Extracts expiry time from JWT token or sets default expiry (1 hour)
+	 * Extracts expiry time from JWT token, or sets a default expiry (1 hour) when it has none that can be read.
 	 * Public method to be reused across login components
 	 * @param token JWT token
 	 */
@@ -426,17 +426,11 @@ export class AuthStrategy extends NbAuthStrategy {
 		try {
 			// Decode JWT to get expiry claim
 			const payload = decodeJwtPayload(token);
-			if (payload.exp) {
-				// exp is in seconds, convert to milliseconds
-				const expiryTime = payload.exp * 1000;
-
-				// Validate that expiry is in the future
-				if (expiryTime > Date.now()) {
-					this.store.tokenExpiresAt = expiryTime;
-					return;
-				} else {
-					console.warn('Token expiry is in the past, using default 1 hour');
-				}
+			if (typeof payload.exp === 'number' && Number.isFinite(payload.exp)) {
+				// exp is in seconds, convert to milliseconds. An expiry already passed is kept as well (a token handed
+				// over late): the token is then refreshed at the next check, where a default would put that off an hour.
+				this.store.tokenExpiresAt = payload.exp * 1000;
+				return;
 			} else {
 				console.warn('Token has no exp claim, using default 1 hour');
 			}

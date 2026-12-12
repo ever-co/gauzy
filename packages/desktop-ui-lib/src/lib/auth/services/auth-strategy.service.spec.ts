@@ -154,6 +154,40 @@ describe('AuthStrategy token refresh and credential replacement', () => {
 		expect(store.refreshToken).toBe('refresh-org-a');
 	});
 
+	describe('the expiry of an access token', () => {
+		const tokenExpiring = (exp: unknown) =>
+			[btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' })), btoa(JSON.stringify({ sub: 'user-1', exp })), 's'].join('.');
+
+		it('is kept when it has passed already (a token handed over late), so the refresh runs at the next check', () => {
+			const exp = Math.floor(Date.now() / 1000) - 120;
+
+			strategy.setTokenExpiry(tokenExpiring(exp));
+
+			expect(store.tokenExpiresAt).toBe(exp * 1000);
+		});
+
+		it('is read from the token when it lies ahead', () => {
+			const exp = Math.floor(Date.now() / 1000) + 3600;
+
+			strategy.setTokenExpiry(tokenExpiring(exp));
+
+			expect(store.tokenExpiresAt).toBe(exp * 1000);
+		});
+
+		it.each([
+			['a token without an expiry', () => tokenExpiring(undefined)],
+			['an expiry that is not a number', () => tokenExpiring('soon')],
+			['what is not a JWT', () => 'not-a-jwt']
+		])('defaults to an hour ahead for %s', (_, token) => {
+			const before = Date.now();
+
+			strategy.setTokenExpiry(token());
+
+			expect(store.tokenExpiresAt).toBeGreaterThanOrEqual(before + 60 * 60 * 1000);
+			expect(store.tokenExpiresAt).toBeLessThanOrEqual(Date.now() + 60 * 60 * 1000);
+		});
+	});
+
 	it('stores a refreshed access token whose payload is base64url', async () => {
 		const token = base64urlJwt('org-a-2');
 		authService.refreshToken.mockReturnValue(of({ token, refresh_token: 'refresh-org-a-2' }));
