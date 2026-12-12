@@ -47,7 +47,7 @@ const NO_PREVIEW_ROUTE = 'This API does not serve the route that only previews a
 
 /** What a cycle threw as the route passes it on: text no caller should read. */
 const DRIVER_ERROR =
-	'QueryFailedError: duplicate key value violates unique constraint "subscription_billing_pkey" ' +
+	'QueryFailedError: duplicate key value violates unique constraint "subscription_billing_cycle_key" ' +
 	'(host=10.0.0.5 user=gauzy password=hunter2)';
 const PROVIDER_TEXT = 'Card 4242 of marie@acme.example was declined by the issuer (risk score 97)';
 
