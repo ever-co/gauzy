@@ -64,6 +64,7 @@ import {
 	EmployeeListQueryDTO
 } from './dto';
 import { withoutOwnPayRateWrite, withoutPayRateCriteria, withoutPayRateKeys } from './pay-rate';
+import { withoutMoneyCriteria, withoutMoneyKeys, withoutOthersMoney, withoutOthersMoneyIn } from './employee-money';
 import { RespondsWithPayRate } from '../core/interceptors/employee-pay-rate-scrub';
 import { SensitiveRelations } from '../core/decorators/sensitive-relations.decorator';
 import { SensitiveRelationsInterceptor } from '../core/interceptors/sensitive-relations.interceptor';
@@ -91,6 +92,9 @@ export class EmployeeController extends CrudController<Employee> {
 	 * This endpoint fetches all working employees using a command pattern. The query parameter 'data'
 	 * is parsed using a custom `ParseJsonPipe`, allowing clients to provide structured input.
 	 *
+	 * Every caller who may pick an employee reads this list, so it answers money fields only as
+	 * `withoutOthersMoney` allows: the caller's own, or every employee's to a caller who sees them all.
+	 *
 	 * @param data - The JSON-formatted query data, parsed by `ParseJsonPipe`.
 	 * @returns A promise resolving to a paginated list of working employees.
 	 */
@@ -113,7 +117,10 @@ export class EmployeeController extends CrudController<Employee> {
 	async findAllWorkingEmployees(@Query('data', ParseJsonPipe) data: any): Promise<IPagination<IEmployee>> {
 		const { findInput } = data;
 		await this.assertOrganizationMembership(findInput?.organizationId);
-		return await this._commandBus.execute(new WorkingEmployeeGetCommand(findInput));
+		const working: IPagination<IEmployee> = await this._commandBus.execute(
+			new WorkingEmployeeGetCommand(findInput)
+		);
+		return withoutOthersMoneyIn(working);
 	}
 
 	/**
@@ -209,8 +216,9 @@ export class EmployeeController extends CrudController<Employee> {
 	@Get('/count')
 	@UseValidationPipe()
 	async getCount(@Query() options: CountQueryDTO<Employee>): Promise<number> {
-		// The count's query keys are its filter: a count by pay rate would tell the rate
-		const criteria = withoutPayRateKeys(options) as CountQueryDTO<Employee>;
+		// The count's query keys are its filter: a count by pay rate, or by a money field the caller does not see,
+		// would tell the value
+		const criteria = withoutMoneyKeys(withoutPayRateKeys(options)) as CountQueryDTO<Employee>;
 		// The headcount is people: agent employees (`kind = 'agent'`) are not counted.
 		return await this._employeeService.countBy({ ...criteria, kind: EmployeeKindEnum.HUMAN });
 	}
@@ -220,6 +228,7 @@ export class EmployeeController extends CrudController<Employee> {
 	 *
 	 * This endpoint retrieves employees by pagination within a specific tenant.
 	 * It uses query parameters to manage pagination and filtering options.
+	 * Money fields are answered, filtered and sorted by only as `employee-money.ts` allows.
 	 *
 	 * @param params Pagination and filtering parameters.
 	 * @returns A promise resolving to a paginated list of employees.
@@ -241,7 +250,8 @@ export class EmployeeController extends CrudController<Employee> {
 	@Get('/pagination')
 	@UseValidationPipe({ transform: true })
 	async pagination(@Query() params: BaseQueryDTO<Employee>): Promise<IPagination<IEmployee>> {
-		return await this._employeeService.pagination(withoutPayRateCriteria(params));
+		const page = await this._employeeService.pagination(withoutMoneyCriteria(withoutPayRateCriteria(params)));
+		return withoutOthersMoneyIn(page);
 	}
 
 	/**
@@ -329,6 +339,7 @@ export class EmployeeController extends CrudController<Employee> {
 	 *
 	 * This endpoint retrieves all employees within a specific tenant with pagination and filtering options.
 	 * It applies additional constraints to ensure only active, non-archived employees are retrieved.
+	 * Money fields are answered, filtered and sorted by only as `employee-money.ts` allows.
 	 *
 	 * @param options Pagination and filtering parameters.
 	 * @returns A promise resolving to a paginated list of employees.
@@ -353,7 +364,7 @@ export class EmployeeController extends CrudController<Employee> {
 		// `kind` narrows the list to people or to agents (`GET /employee?kind=agent`); absent, the list is
 		// unchanged. It is a column condition, not a find option, so it is taken out of the options.
 		const { kind, ...requestedOptions } = options;
-		const findOptions = withoutPayRateCriteria(requestedOptions);
+		const findOptions = withoutMoneyCriteria(withoutPayRateCriteria(requestedOptions));
 
 		// Enforce that only active, non-archived users are retrieved
 		const where = {
@@ -362,7 +373,7 @@ export class EmployeeController extends CrudController<Employee> {
 			user: { isActive: true, isArchived: false }
 		};
 
-		return await this._employeeService.findAll({ ...findOptions, where });
+		return withoutOthersMoneyIn(await this._employeeService.findAll({ ...findOptions, where }));
 	}
 
 	/**
@@ -410,7 +421,7 @@ export class EmployeeController extends CrudController<Employee> {
 			withDeleted: true
 		};
 
-		return await this._commandBus.execute(new EmployeeGetCommand(searchCriteria));
+		return withoutOthersMoney(await this._commandBus.execute(new EmployeeGetCommand(searchCriteria)));
 	}
 
 	/**

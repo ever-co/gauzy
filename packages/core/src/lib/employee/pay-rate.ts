@@ -122,22 +122,27 @@ interface EmployeeQueryOptions {
 	order?: unknown;
 }
 
-/** The criteria without any pay rate key at their own level, each branch of an either-or included. */
-export function withoutPayRateKeys(criteria: unknown): unknown {
+/** The criteria without any of the given keys at their own level, each branch of an either-or included. */
+export function withoutCriteriaKeys(criteria: unknown, keys: ReadonlyArray<string>): unknown {
 	const isObject = typeof criteria === 'object' && criteria !== null;
 	if (!isObject) {
 		return criteria;
 	}
 	if (Array.isArray(criteria)) {
 		// A `select` may be a list of property names (`?select[]=payRateValue`)
-		const isPayRateKey = (item: unknown) => typeof item === 'string' && EMPLOYEE_PAY_RATE_KEYS.includes(item);
-		return criteria.filter((item) => !isPayRateKey(item)).map((item) => withoutPayRateKeys(item));
+		const isListedKey = (item: unknown) => typeof item === 'string' && keys.includes(item);
+		return criteria.filter((item) => !isListedKey(item)).map((item) => withoutCriteriaKeys(item, keys));
 	}
 	const kept = { ...(criteria as Record<string, unknown>) };
-	for (const key of EMPLOYEE_PAY_RATE_KEYS) {
+	for (const key of keys) {
 		delete kept[key];
 	}
 	return kept;
+}
+
+/** The criteria without any pay rate key at their own level, each branch of an either-or included. */
+export function withoutPayRateKeys(criteria: unknown): unknown {
+	return withoutCriteriaKeys(criteria, EMPLOYEE_PAY_RATE_KEYS);
 }
 
 /**

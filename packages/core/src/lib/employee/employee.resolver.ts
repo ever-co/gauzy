@@ -35,6 +35,7 @@ import {
 	WorkingEmployeeGetCommand
 } from './commands';
 import { deleteRemovedRows } from '../graphql/delete-answer';
+import { withoutOthersMoney, withoutOthersMoneyIn } from './employee-money';
 import { requireOrganization } from '../graphql/organization-required';
 
 /** The members `EmployeeUserInput` declares in the schema. */
@@ -383,10 +384,13 @@ export class EmployeeResolver {
 		// `withDeleted` is the read's, not the connection's: the service hands these options to the base
 		// read, which is what lifts the soft-delete filter, and the rows are read before the connection
 		// ever sees them. It asks for retired *engagements*; the account criterion above still applies.
-		const { items }: IPagination<IEmployee> = await this.employeeService.findAll({
-			where: { user: { isActive: true, isArchived: false } },
-			...(withDeleted ? { withDeleted: true } : {})
-		});
+		// Money fields are left out before the connection filters and sorts, as on the route (`employee-money.ts`)
+		const { items }: IPagination<IEmployee> = withoutOthersMoneyIn(
+			await this.employeeService.findAll({
+				where: { user: { isActive: true, isArchived: false } },
+				...(withDeleted ? { withDeleted: true } : {})
+			})
+		);
 
 		return buildConnection<Employee>({
 			rows: (items ?? []) as Employee[],
@@ -421,11 +425,13 @@ export class EmployeeResolver {
 		}
 
 		try {
-			return await this.commandBus.execute(
-				new EmployeeGetCommand({
-					where: { ...(maySelectAny ? { id } : { id: ownEmployeeId }) },
-					withDeleted: true
-				})
+			return withoutOthersMoney(
+				await this.commandBus.execute(
+					new EmployeeGetCommand({
+						where: { ...(maySelectAny ? { id } : { id: ownEmployeeId }) },
+						withDeleted: true
+					})
+				)
 			);
 		} catch (error) {
 			if (error instanceof NotFoundException) {
@@ -477,8 +483,11 @@ export class EmployeeResolver {
 		@Args('limit', { type: () => Int, nullable: true }) limit?: number,
 		@Args('offset', { type: () => Int, nullable: true }) offset?: number
 	): Promise<GraphqlConnection<Employee>> {
-		const { items }: IPagination<IEmployee> = await this.commandBus.execute(
-			new WorkingEmployeeGetCommand({ organizationId, forRange: this.rangeOf(startDate, endDate) })
+		// Money fields are left out before the connection filters and sorts, as on the route (`employee-money.ts`)
+		const { items }: IPagination<IEmployee> = withoutOthersMoneyIn(
+			await this.commandBus.execute(
+				new WorkingEmployeeGetCommand({ organizationId, forRange: this.rangeOf(startDate, endDate) })
+			)
 		);
 
 		return buildConnection<Employee>({

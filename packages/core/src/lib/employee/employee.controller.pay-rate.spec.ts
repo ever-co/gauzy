@@ -36,7 +36,11 @@ describe('EmployeeController and the pay rate', () => {
 			{} as never,
 			{} as never
 		);
+		// The caller sees every employee's money fields (employee.money-fields.spec.ts): only the pay rate goes
+		jest.spyOn(RequestContext, 'hasAnyPermission').mockReturnValue(true);
 	});
+
+	afterEach(() => jest.restoreAllMocks());
 
 	const payRateQuery = {
 		select: { id: true, payRateValue: true, payRateCurrency: true },
