@@ -70,13 +70,20 @@
   // Browser autofill paints inputs light blue with black text, whatever the
   // theme. In dark mode the password eye icon (nb-form-field suffix, outside
   // the <input>) keeps its light theme color and vanishes on that background.
-  // Keep autofilled inputs on the theme colors instead.
+  // Keep auto-filled inputs on the theme colors instead. The material themes
+  // give inputs a transparent background, so a second, opaque layer (the card
+  // surface) sits under the input color: it covers the browser's autofill
+  // paint in every theme.
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,
   input:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 1000px nb-theme(input-basic-background-color) inset !important;
-    box-shadow: 0 0 0 1000px nb-theme(input-basic-background-color) inset !important;
+    -webkit-box-shadow:
+      inset 0 0 0 1000px nb-theme(input-basic-background-color),
+      inset 0 0 0 1000px nb-theme(background-basic-color-1) !important;
+    box-shadow:
+      inset 0 0 0 1000px nb-theme(input-basic-background-color),
+      inset 0 0 0 1000px nb-theme(background-basic-color-1) !important;
     -webkit-text-fill-color: nb-theme(input-basic-text-color) !important;
     caret-color: nb-theme(input-basic-text-color);
     transition: background-color 9999s ease-in-out 0s;
