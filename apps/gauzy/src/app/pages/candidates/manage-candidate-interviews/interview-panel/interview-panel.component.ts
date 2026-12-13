@@ -8,7 +8,8 @@ import {
 	ICandidateFeedback,
 	ICandidateInterviewers,
 	ComponentLayoutStyleEnum,
-	IOrganization
+	IOrganization,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import { tap, debounceTime } from 'rxjs/operators';
 import { Router } from '@angular/router';
@@ -200,9 +201,14 @@ export class InterviewPanelComponent extends PaginationFilterBaseComponent imple
 		try {
 			this.loading = true;
 			const { activePage, itemsPerPage } = this.getPagination();
-			const res = await this.candidateFeedbacksService.getAll(['interviewer'], { organizationId, tenantId });
-			if (res) {
-				this.allFeedbacks = res.items;
+			// The panel's verdicts are read with ORG_CANDIDATES_VIEW. Interviewers and data-entry users manage
+			// interviews without it, and the list of interviews must not fail for them.
+			this.allFeedbacks = [];
+			if (this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)) {
+				const res = await this.candidateFeedbacksService.getAll(['interviewer'], { organizationId, tenantId });
+				if (res) {
+					this.allFeedbacks = res.items;
+				}
 			}
 
 			const { items } = await firstValueFrom(

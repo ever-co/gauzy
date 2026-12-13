@@ -12,7 +12,8 @@ import {
 	ComponentLayoutStyleEnum,
 	IEmployee,
 	ICandidateFeedback,
-	IOrganization
+	IOrganization,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import { LocalDataSource, Cell } from 'angular2-smart-table';
 import {
@@ -242,10 +243,10 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 			const { tenantId } = this.store.user;
 			const { id: organizationId } = this.selectedOrganization;
 
-			const { items: allFeedbacks = [] } = await this.candidateFeedbacksService.getAll(['interviewer'], {
-				organizationId,
-				tenantId
-			});
+			// The panel's verdicts are read with ORG_CANDIDATES_VIEW; without it the interviews still load.
+			const { items: allFeedbacks = [] } = this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
+				? await this.candidateFeedbacksService.getAll(['interviewer'], { organizationId, tenantId })
+				: { items: [] };
 			this.allFeedbacks = allFeedbacks;
 
 			const { items } = await firstValueFrom(
