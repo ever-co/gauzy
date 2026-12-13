@@ -48,7 +48,8 @@ function build({
 	passwordOk = true,
 	codeOk = true,
 	revokedAccess = [] as any[],
-	signedOutSessions = [] as string[]
+	signedOutSessions = [] as string[],
+	extraAccessTokens = [] as ReturnType<typeof token>[]
 } = {}) {
 	const refreshTokens = [
 		token('r-web', 'REFRESH_TOKEN_TYPE', inSession('web')),
@@ -57,7 +58,8 @@ function build({
 	const accessTokens = [
 		token('a-web', 'ACCESS_TOKEN_TYPE', inSession('web')),
 		token('a-laptop', 'ACCESS_TOKEN_TYPE', inSession('laptop')),
-		token('a-api', 'ACCESS_TOKEN_TYPE', { apiTokenId: 'api-token-1' })
+		token('a-api', 'ACCESS_TOKEN_TYPE', { apiTokenId: 'api-token-1' }),
+		...extraAccessTokens
 	];
 	const revoked: string[] = [];
 	/** The sign-out markers written and the tokens revoked, in order. */
@@ -499,6 +501,18 @@ describe('UserSessionService.signOutAllSessionsOf (password reset)', () => {
 		// Each session is marked before its tokens are revoked, so a token minted meanwhile is refused too.
 		expect(events.indexOf('mark web')).toBeLessThan(events.indexOf('revoke r-web'));
 		expect(events.indexOf('mark laptop')).toBeLessThan(events.indexOf('revoke r-laptop'));
+	});
+
+	it("leaves an embedded timer's token alone: it rests on its site's credential, not on a sign-in", async () => {
+		const embedToken = token('a-embed', 'ACCESS_TOKEN_TYPE', {
+			embedCredentialId: 'credential-1',
+			embedEmployeeId: 'employee-1'
+		});
+		const { service, revoked } = build({ extraAccessTokens: [embedToken] });
+
+		await service.signOutAllSessionsOf(MARIE);
+
+		expect([...revoked].sort()).toEqual(['a-laptop', 'a-web', 'r-laptop', 'r-web']);
 	});
 
 	it('reads nothing of the request: the reset link is not a session', async () => {
