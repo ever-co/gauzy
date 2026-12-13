@@ -9,7 +9,7 @@ import {
 } from '@gauzy/contracts';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Observable, Subject } from 'rxjs';
-import { filter, map, tap } from 'rxjs/operators';
+import { distinctUntilChanged, filter, map, skip, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { distinctUntilChange, isNotEmpty } from '@gauzy/ui-core/common';
 import { Store } from '@gauzy/ui-core/core';
@@ -101,6 +101,16 @@ export class ContactSelectorComponent implements AfterViewInit, OnInit, OnDestro
 				distinctUntilChange(),
 				filter((organization: IOrganization) => !!organization),
 				tap((organization: IOrganization) => (this.organization = organization)),
+				tap(() => this.subject$.next(true)),
+				untilDestroyed(this)
+			)
+			.subscribe();
+		// The permissions can arrive after the organization: a change of ORG_CONTACT_VIEW loads the contacts again.
+		this.store.userRolePermissions$
+			.pipe(
+				map(() => this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)),
+				distinctUntilChanged(),
+				skip(1),
 				tap(() => this.subject$.next(true)),
 				untilDestroyed(this)
 			)

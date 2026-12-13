@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, Input, input, forwardRef, EventEmitter, Output, ChangeDetectionStrategy } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { map, Observable, Subject } from 'rxjs';
-import { debounceTime, filter, tap } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, filter, skip, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService } from '@ngx-translate/core';
 import { ContactType, IOrganization, IOrganizationContact, PermissionsEnum } from '@gauzy/contracts';
@@ -128,6 +128,16 @@ export class ContactSelectComponent extends TranslationBaseComponent implements 
 			.pipe(
 				filter((organization: IOrganization) => !!organization),
 				tap((organization) => (this.organization = organization)),
+				tap(() => this.subject$.next(true)),
+				untilDestroyed(this)
+			)
+			.subscribe();
+		// The permissions can arrive after the organization: a change of ORG_CONTACT_VIEW loads the contacts again.
+		this.store.userRolePermissions$
+			.pipe(
+				map(() => this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)),
+				distinctUntilChanged(),
+				skip(1),
 				tap(() => this.subject$.next(true)),
 				untilDestroyed(this)
 			)

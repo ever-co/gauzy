@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, EventEmitter, Input, OnInit, Output, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, UntypedFormBuilder, FormControl, UntypedFormGroup, Validators } from '@angular/forms';
 import { EMPTY, firstValueFrom, of, switchMap } from 'rxjs';
-import { catchError, debounceTime, filter, finalize, tap } from 'rxjs/operators';
+import { catchError, debounceTime, distinctUntilChanged, filter, finalize, map, skip, tap } from 'rxjs/operators';
 import { NbDialogService } from '@nebular/theme';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService } from '@ngx-translate/core';
@@ -313,6 +313,16 @@ export class ProjectMutationComponent extends TranslationBaseComponent implement
 				tap(() => this._syncProject()),
 				tap(() => this._getOrganizationContacts()),
 				tap(() => this._getOrganizationTeams()),
+				untilDestroyed(this)
+			)
+			.subscribe();
+		// The permissions can arrive after the organization: a change of ORG_CONTACT_VIEW loads the contacts again.
+		this._store.userRolePermissions$
+			.pipe(
+				map(() => this._store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)),
+				distinctUntilChanged(),
+				skip(1),
+				tap(() => this._getOrganizationContacts()),
 				untilDestroyed(this)
 			)
 			.subscribe();

@@ -1,4 +1,4 @@
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { IOrganization, IOrganizationContact, PermissionsEnum } from '@gauzy/contracts';
@@ -24,6 +24,22 @@ function storeGranting(...granted: PermissionsEnum[]) {
 		hasAnyPermission: jest.fn((...permissions: PermissionsEnum[]) => permissions.some((p) => granted.includes(p)))
 	};
 }
+
+/** A store whose permissions arrive after the organization, as on a page loaded afresh. */
+function storeWithLatePermissions() {
+	const granted: PermissionsEnum[] = [];
+	const permissions$ = new BehaviorSubject<unknown[]>([]);
+	const store = { ...storeGranting(), userRolePermissions$: permissions$.asObservable() };
+	store.hasPermission.mockImplementation((permission: PermissionsEnum) => granted.includes(permission));
+	const grant = (permission: PermissionsEnum) => {
+		granted.push(permission);
+		permissions$.next([{ permission, enabled: true }]);
+	};
+	return { store, grant };
+}
+
+/** Lets the loads the subscriptions started finish. */
+const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function contactService() {
 	return {
@@ -69,6 +85,20 @@ describe('ContactSelectorComponent (time screens, tasks) — reads the contacts 
 			organizationId: 'org-1',
 			tenantId: 'tenant-1'
 		});
+	});
+
+	it('loads the contacts when the permissions arrive after the organization', async () => {
+		const { store, grant } = storeWithLatePermissions();
+		const { component, service } = selector(store);
+
+		component.ngAfterViewInit();
+		await settle();
+		expect(service.getAll).not.toHaveBeenCalled();
+
+		grant(PermissionsEnum.ORG_CONTACT_VIEW);
+		await settle();
+		expect(service.getAll).toHaveBeenCalledTimes(1);
+		expect(component.contacts).toEqual(CONTACTS);
 	});
 
 	it('shows no contacts when the API refuses the read', async () => {
@@ -117,6 +147,21 @@ describe('ContactSelectComponent (invoices, payments, expenses, income) — read
 		await component.getContacts();
 
 		expect(service.getAll).toHaveBeenCalledWith([], { organizationId: 'org-1', tenantId: 'tenant-1' });
+		expect(component.contacts).toEqual(CONTACTS);
+	});
+
+	it('loads the contacts when the permissions arrive after the organization', async () => {
+		const { store, grant } = storeWithLatePermissions();
+		const { component, service } = select(store);
+
+		component.ngOnInit();
+		await settle(150);
+		expect(service.getAll).not.toHaveBeenCalled();
+
+		grant(PermissionsEnum.ORG_CONTACT_VIEW);
+		// The picker waits 100 ms before it reads, so that a burst of changes makes one request.
+		await settle(150);
+		expect(service.getAll).toHaveBeenCalledTimes(1);
 		expect(component.contacts).toEqual(CONTACTS);
 	});
 

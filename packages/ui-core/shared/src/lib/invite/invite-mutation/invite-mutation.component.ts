@@ -11,7 +11,7 @@ import {
 } from '@gauzy/contracts';
 import { NbDialogRef } from '@nebular/theme';
 import { TranslateService } from '@ngx-translate/core';
-import { filter, tap } from 'rxjs/operators';
+import { distinctUntilChanged, filter, map, skip, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import {
@@ -73,6 +73,17 @@ export class InviteMutationComponent extends TranslationBaseComponent implements
 				filter((organization: IOrganization) => !!organization),
 				tap((organization: IOrganization) => (this.organization = organization)),
 				tap(() => this.loadOrganizationData()),
+				untilDestroyed(this)
+			)
+			.subscribe();
+		// The permissions can arrive after the organization: a change of ORG_CONTACT_VIEW loads the contacts again.
+		this.store.userRolePermissions$
+			.pipe(
+				map(() => this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)),
+				distinctUntilChanged(),
+				skip(1),
+				filter(() => !!this.organization),
+				tap(() => this.loadOrganizationContacts().catch((error) => this.toastrService.danger(error))),
 				untilDestroyed(this)
 			)
 			.subscribe();
