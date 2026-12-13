@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { defer, Observable, of, throwError } from 'rxjs';
+import { defer, firstValueFrom, Observable, of, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { SKIP_FORBIDDEN_NOTIFICATION } from '../interceptors/skip-forbidden-notification.token';
 import { TimeTrackerService } from './time-tracker.service';
@@ -14,7 +14,11 @@ describe('TimeTrackerService, the client lists of a role that may not read conta
 	const request = jest.fn<Observable<unknown>, []>();
 	const http = { get: jest.fn(() => defer(() => request())) };
 	let cached: unknown;
-	const cache = { getValue: jest.fn(() => cached), setValue: jest.fn((value) => (cached = value)) };
+	const cache = {
+		getValue: jest.fn(() => cached),
+		setValue: jest.fn((value) => (cached = value)),
+		clear: jest.fn(() => (cached = null))
+	};
 	let permissions: { permission: string; enabled: boolean }[];
 	let service: TimeTrackerService;
 
@@ -78,18 +82,32 @@ describe('TimeTrackerService, the client lists of a role that may not read conta
 			expect(request).toHaveBeenCalledTimes(1);
 		});
 
+		it('gives the cache’s own copy no error either, so nothing reports the refusal', async () => {
+			request.mockReturnValue(failWith(403));
+
+			await read();
+
+			// The cache stores the answer it was given (in local storage too) by reading it like any other subscriber.
+			await expect(firstValueFrom(cache.setValue.mock.calls[0][0])).resolves.toEqual(empty);
+		});
+
 		it('does not keep a refusal: the next read asks again', async () => {
 			request.mockReturnValueOnce(failWith(403)).mockReturnValueOnce(of(answer));
 
 			await expect(read()).resolves.toEqual(empty);
+			// The cache is cleared once the refused answer has gone out to its subscribers.
+			await new Promise((resolve) => setTimeout(resolve));
+			expect(cache.clear).toHaveBeenCalled();
 			await expect(read()).resolves.toEqual(answer);
 			expect(request).toHaveBeenCalledTimes(2);
 		});
 
-		it('still fails on any other error', async () => {
+		it('still fails on any other error, and keeps the cache', async () => {
 			request.mockReturnValue(failWith(500));
 
 			await expect(read()).rejects.toMatchObject({ status: 500 });
+			await new Promise((resolve) => setTimeout(resolve));
+			expect(cache.clear).not.toHaveBeenCalled();
 		});
 
 		it('still fails on a 403 that is not the API answering (a proxy)', async () => {

@@ -154,8 +154,12 @@ export class CandidateInterviewFeedbackComponent extends TranslationBaseComponen
 			this.form.get('technologies').value.every((el: number) => el) &&
 			this.form.get('personalQualities').value.every((el: number) => el)
 		) {
+			// The verdict is filed in steps: an empty row, its ratings, then its content and interviewer. A later step can
+			// be refused (the interviewer's seat was taken, which a user without ORG_CANDIDATES_VIEW cannot see), and the
+			// empty row must not stay behind then.
+			let feedback: ICandidateFeedback = null;
 			try {
-				const feedback = await this.candidateFeedbacksService.create({
+				feedback = await this.candidateFeedbacksService.create({
 					...this.emptyFeedback,
 					candidateId: this.candidateId,
 					interviewId: this.interviewId,
@@ -186,6 +190,14 @@ export class CandidateInterviewFeedbackComponent extends TranslationBaseComponen
 				this.dialogRef.close(updated);
 				this.form.reset();
 			} catch (error) {
+				if (feedback?.id) {
+					// Its ratings go with it.
+					await this.candidateFeedbacksService
+						.delete(feedback.id, this.interviewId)
+						.catch((cleanupError) =>
+							console.log('Error while removing an unfinished feedback', cleanupError)
+						);
+				}
 				this.toastrService.danger('NOTES.CANDIDATE.EXPERIENCE.ERROR', 'TOASTR.TITLE.ERROR', {
 					error: error.error ? error.error.message : error.message
 				});

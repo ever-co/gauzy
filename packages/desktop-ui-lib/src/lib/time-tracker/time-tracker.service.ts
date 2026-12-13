@@ -25,7 +25,7 @@ import {
 } from '@gauzy/contracts';
 import { toParams } from '@gauzy/ui-core/common';
 import * as moment from 'moment';
-import { firstValueFrom, Observable, throwError } from 'rxjs';
+import { firstValueFrom, Observable, of, throwError } from 'rxjs';
 import { catchError, map, shareReplay, tap } from 'rxjs/operators';
 import { API_PREFIX } from '../constants';
 import { LoggerService } from '../electron/services';
@@ -432,18 +432,19 @@ export class TimeTrackerService {
 	}
 
 	/**
-	 * Reads a client list, taking the API's 403 for an empty one. A refused read is not cached: `shareReplay` starts it
-	 * again for the next caller, so a permission granted since is picked up.
+	 * Takes the API's own 403 on a client list for the empty list, for the caller and for the client cache's copy alike
+	 * (the cache also stores the answer in local storage), so no subscriber gets an error for it. Any other error still
+	 * fails. A refused read is not kept: once the answer has gone out to them, the client cache is cleared, so the next
+	 * read asks again and picks up a permission granted since.
 	 */
-	private async _readClients<T>(clients$: Observable<T>, empty: T): Promise<T> {
-		try {
-			return await firstValueFrom(clients$);
-		} catch (error) {
-			if (isApiForbidden(error)) {
-				return empty;
+	private _emptyOnRefusal<T>(empty: T) {
+		return catchError<T, Observable<T>>((error: unknown) => {
+			if (!isApiForbidden(error)) {
+				return throwError(() => error);
 			}
-			throw error;
-		}
+			setTimeout(() => this._clientCacheService.clear());
+			return of(empty);
+		});
 	}
 
 	async getClient(values): Promise<IOrganizationContact[]> {
@@ -462,11 +463,12 @@ export class TimeTrackerService {
 				})
 				.pipe(
 					map((response: any) => response),
+					this._emptyOnRefusal<IOrganizationContact[]>([]),
 					shareReplay(1)
 				);
 			this._clientCacheService.setValue(clients$, params);
 		}
-		return this._readClients(clients$ as Observable<IOrganizationContact[]>, []);
+		return firstValueFrom(clients$) as Promise<IOrganizationContact[]>;
 	}
 
 	async getPaginatedClients(values): Promise<IPagination<IOrganizationContact>> {
@@ -481,10 +483,10 @@ export class TimeTrackerService {
 					params,
 					context: forbiddenIsEmpty()
 				})
-				.pipe(shareReplay(1));
+				.pipe(this._emptyOnRefusal<IPagination<IOrganizationContact>>({ items: [], total: 0 }), shareReplay(1));
 			this._clientCacheService.setValue(clients$, params);
 		}
-		return this._readClients(clients$ as Observable<IPagination<IOrganizationContact>>, { items: [], total: 0 });
+		return firstValueFrom(clients$) as Promise<IPagination<IOrganizationContact>>;
 	}
 
 	getUserDetail() {

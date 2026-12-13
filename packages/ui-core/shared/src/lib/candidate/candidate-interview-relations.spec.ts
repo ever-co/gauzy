@@ -25,6 +25,15 @@ describe('candidateInterviewRelations', () => {
 		]);
 	});
 
+	it('leaves out the other paths the API refuses: a candidate’s verdicts and a criterion rating’s verdict', () => {
+		expect(
+			candidateInterviewRelations(
+				['candidate.feedbacks', 'technologies.criterionsRatings.feedback', 'technologies.criterionsRatings'],
+				false
+			)
+		).toEqual(['technologies.criterionsRatings']);
+	});
+
 	it('leaves a relation that only starts with the same letters alone', () => {
 		expect(candidateInterviewRelations(['feedbacksArchive', 'candidate'], false)).toEqual([
 			'feedbacksArchive',

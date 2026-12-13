@@ -111,7 +111,7 @@ describe('ProjectMutationComponent — the contacts it read go when the permissi
 			form: { get: () => ({ value: chosen }) }
 		});
 		const load = () => (component as any)._getOrganizationContacts() as Promise<void>;
-		const choose = (contact: { id: string }) => (chosen = contact);
+		const choose = (contact: { id: string } | null) => (chosen = contact);
 		return { component, store, load, choose };
 	}
 
@@ -134,6 +134,22 @@ describe('ProjectMutationComponent — the contacts it read go when the permissi
 		await load();
 
 		expect(ids(component)).toEqual(['given-1', 'own-1', 'read-2']);
+	});
+
+	it('drops a contact kept for the form once it is no longer chosen, after a grant and a second withdrawal', async () => {
+		const { component, store, load, choose } = dialog({ getAll: listOf(READ) });
+		await load();
+		choose({ id: 'read-2' });
+		store.hasPermission.mockReturnValue(false);
+		await load();
+
+		store.hasPermission.mockReturnValue(true);
+		await load();
+		choose(null);
+		store.hasPermission.mockReturnValue(false);
+		await load();
+
+		expect(ids(component)).toEqual(['given-1', 'own-1']);
 	});
 
 	it('drops them when the API refuses a later read', async () => {

@@ -4,10 +4,16 @@ import { ICandidateInterview } from '@gauzy/contracts';
 export const CANDIDATE_INTERVIEW_VERDICTS_RELATION = 'feedbacks';
 
 /**
- * The relations to load interviews with: the ones asked for, less the panel's verdicts (`feedbacks`, and any path
- * through them) for a user who may not read verdicts. The API refuses that relation without ORG_CANDIDATES_VIEW, and
- * the roles that run interviews (ORG_CANDIDATES_INTERVIEW_EDIT) do not hold it by default, so asking for it would
- * fail their whole interview list.
+ * The relation names that load verdicts on the way: an interview's or a candidate's `feedbacks`, and a criterion
+ * rating's `feedback`. The API asks for ORG_CANDIDATES_VIEW on each of them.
+ */
+const VERDICT_RELATION_SEGMENTS: ReadonlySet<string> = new Set([CANDIDATE_INTERVIEW_VERDICTS_RELATION, 'feedback']);
+
+/**
+ * The relations to load interviews with: the ones asked for, less every path that loads the panel's verdicts
+ * (`feedbacks`, `candidate.feedbacks`, `technologies.criterionsRatings.feedback`, …) for a user who may not read
+ * verdicts. The API refuses those relations without ORG_CANDIDATES_VIEW, and the roles that run interviews
+ * (ORG_CANDIDATES_INTERVIEW_EDIT) do not hold it by default, so asking for one would fail their whole interview list.
  *
  * @param relations The relations the screen loads interviews with.
  * @param canReadVerdicts Whether the user holds ORG_CANDIDATES_VIEW.
@@ -18,9 +24,7 @@ export function candidateInterviewRelations(relations: string[], canReadVerdicts
 		return relations;
 	}
 	return relations.filter(
-		(relation) =>
-			relation !== CANDIDATE_INTERVIEW_VERDICTS_RELATION &&
-			!relation.startsWith(`${CANDIDATE_INTERVIEW_VERDICTS_RELATION}.`)
+		(relation) => !relation.split('.').some((segment) => VERDICT_RELATION_SEGMENTS.has(segment))
 	);
 }
 

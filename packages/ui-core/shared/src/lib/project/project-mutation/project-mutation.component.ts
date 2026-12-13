@@ -415,7 +415,7 @@ export class ProjectMutationComponent extends TranslationBaseComponent implement
 
 	/**
 	 * Removes the contacts {@link _getOrganizationContacts} added from the picker, except the project's own and the one
-	 * chosen in the form.
+	 * chosen in the form. Those two stay marked as read, so a later withdrawal removes them once they are neither.
 	 */
 	private _dropReadContacts() {
 		if (!this._readContactIds.size) {
@@ -424,10 +424,13 @@ export class ProjectMutationComponent extends TranslationBaseComponent implement
 		const kept = new Set(
 			[this.project?.organizationContact?.id, this.form?.get('organizationContact')?.value?.id].filter(Boolean)
 		);
-		this.organizationContacts = this.organizationContacts.filter(
-			(contact) => !this._readContactIds.has(contact?.id) || kept.has(contact.id)
-		);
-		this._readContactIds.clear();
+		this.organizationContacts = this.organizationContacts.filter((contact) => {
+			if (!this._readContactIds.has(contact?.id) || kept.has(contact.id)) {
+				return true;
+			}
+			this._readContactIds.delete(contact.id);
+			return false;
+		});
 	}
 
 	/**
