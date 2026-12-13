@@ -66,6 +66,9 @@ const notFoundIsAnAnswer = (): HttpContext => new HttpContext().set(SKIP_NOT_FOU
 /** For a list the member's role may not read: the API's 403 is an empty list, with no generic error toast. */
 const forbiddenIsEmpty = (): HttpContext => new HttpContext().set(SKIP_FORBIDDEN_NOTIFICATION, true);
 
+/** The empty client lists given for the API's 403, so the read that gets one knows to drop the client cache. */
+const refusedClientAnswers = new WeakSet<object>();
+
 @Injectable({
 	providedIn: 'root'
 })
@@ -433,18 +436,31 @@ export class TimeTrackerService {
 
 	/**
 	 * Takes the API's own 403 on a client list for the empty list, for the caller and for the client cache's copy alike
-	 * (the cache also stores the answer in local storage), so no subscriber gets an error for it. Any other error still
-	 * fails. A refused read is not kept: once the answer has gone out to them, the client cache is cleared, so the next
-	 * read asks again and picks up a permission granted since.
+	 * (the cache also stores the answer in local storage by reading it), so no subscriber gets an error for it. Any
+	 * other error still fails.
 	 */
-	private _emptyOnRefusal<T>(empty: T) {
+	private _emptyOnRefusal<T extends object>(empty: () => T) {
 		return catchError<T, Observable<T>>((error: unknown) => {
 			if (!isApiForbidden(error)) {
 				return throwError(() => error);
 			}
-			setTimeout(() => this._clientCacheService.clear());
-			return of(empty);
+			const answer = empty();
+			refusedClientAnswers.add(answer);
+			return of(answer);
 		});
+	}
+
+	/**
+	 * Reads a client list. A refused read is not kept: the client cache is cleared before the caller gets the empty
+	 * list, so a read right after asks the API again and picks up a permission granted since. The cache subscribed
+	 * first, so it has stored the refused answer by then, and the clearing removes that copy too.
+	 */
+	private async _readClients<T extends object>(clients$: Observable<T>): Promise<T> {
+		const answer = await firstValueFrom(clients$);
+		if (refusedClientAnswers.has(answer)) {
+			this._clientCacheService.clear();
+		}
+		return answer;
 	}
 
 	async getClient(values): Promise<IOrganizationContact[]> {
@@ -463,12 +479,12 @@ export class TimeTrackerService {
 				})
 				.pipe(
 					map((response: any) => response),
-					this._emptyOnRefusal<IOrganizationContact[]>([]),
+					this._emptyOnRefusal<IOrganizationContact[]>(() => []),
 					shareReplay(1)
 				);
 			this._clientCacheService.setValue(clients$, params);
 		}
-		return firstValueFrom(clients$) as Promise<IOrganizationContact[]>;
+		return this._readClients(clients$ as Observable<IOrganizationContact[]>);
 	}
 
 	async getPaginatedClients(values): Promise<IPagination<IOrganizationContact>> {
@@ -483,10 +499,13 @@ export class TimeTrackerService {
 					params,
 					context: forbiddenIsEmpty()
 				})
-				.pipe(this._emptyOnRefusal<IPagination<IOrganizationContact>>({ items: [], total: 0 }), shareReplay(1));
+				.pipe(
+					this._emptyOnRefusal<IPagination<IOrganizationContact>>(() => ({ items: [], total: 0 })),
+					shareReplay(1)
+				);
 			this._clientCacheService.setValue(clients$, params);
 		}
-		return firstValueFrom(clients$) as Promise<IPagination<IOrganizationContact>>;
+		return this._readClients(clients$ as Observable<IPagination<IOrganizationContact>>);
 	}
 
 	getUserDetail() {

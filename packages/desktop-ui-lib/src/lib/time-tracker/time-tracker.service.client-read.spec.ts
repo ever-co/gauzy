@@ -95,8 +95,7 @@ describe('TimeTrackerService, the client lists of a role that may not read conta
 			request.mockReturnValueOnce(failWith(403)).mockReturnValueOnce(of(answer));
 
 			await expect(read()).resolves.toEqual(empty);
-			// The cache is cleared once the refused answer has gone out to its subscribers.
-			await new Promise((resolve) => setTimeout(resolve));
+			// Cleared before the refused read resolved, with no timer: a read right after asks again.
 			expect(cache.clear).toHaveBeenCalled();
 			await expect(read()).resolves.toEqual(answer);
 			expect(request).toHaveBeenCalledTimes(2);
@@ -106,7 +105,6 @@ describe('TimeTrackerService, the client lists of a role that may not read conta
 			request.mockReturnValue(failWith(500));
 
 			await expect(read()).rejects.toMatchObject({ status: 500 });
-			await new Promise((resolve) => setTimeout(resolve));
 			expect(cache.clear).not.toHaveBeenCalled();
 		});
 

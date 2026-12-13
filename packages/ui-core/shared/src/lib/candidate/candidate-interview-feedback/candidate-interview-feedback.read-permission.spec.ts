@@ -93,16 +93,17 @@ describe('CandidateInterviewFeedbackComponent — a refused verdict leaves no em
 		};
 		const dialogRef = { close: jest.fn() };
 		const toastr = { success: jest.fn(), danger: jest.fn() };
+		const candidates = {
+			setCandidateAsRejected: jest.fn().mockResolvedValue(undefined),
+			setCandidateAsHired: jest.fn().mockResolvedValue(undefined),
+			setCandidateAsApplied: jest.fn().mockResolvedValue(undefined)
+		};
 		const component = new CandidateInterviewFeedbackComponent(
 			dialogRef as any,
 			{} as any,
 			toastr as any,
 			{ instant: jest.fn((key: string) => key) } as any,
-			{
-				setCandidateAsRejected: jest.fn(),
-				setCandidateAsHired: jest.fn(),
-				setCandidateAsApplied: jest.fn()
-			} as any,
+			candidates as any,
 			feedbacks as any,
 			{ createBulk: jest.fn() } as any,
 			{ selectedOrganization: ORGANIZATION, hasPermission: jest.fn(() => false) } as any
@@ -121,9 +122,11 @@ describe('CandidateInterviewFeedbackComponent — a refused verdict leaves no em
 			technologiesList: [],
 			personalQualitiesList: [],
 			feedbackInterviewer: { id: 'seat-1', employeeId: 'employee-1' },
+			// The candidate's status after the verdict is set from the panel's size.
+			currentInterview: { employees: [{ id: 'employee-1' }, { id: 'employee-2' }] },
 			form: { valid: true, get: (key: string) => ({ value: values[key] }), reset: jest.fn() }
 		});
-		return { component, feedbacks, dialogRef, toastr };
+		return { component, feedbacks, dialogRef, toastr, candidates };
 	}
 
 	it('removes the empty row when the API refuses the interviewer', async () => {
@@ -147,11 +150,15 @@ describe('CandidateInterviewFeedbackComponent — a refused verdict leaves no em
 	});
 
 	it('keeps the verdict when every step goes through', async () => {
-		const { component, feedbacks, dialogRef } = filing(jest.fn().mockResolvedValue({ id: 'feedback-1' }));
+		const { component, feedbacks, dialogRef, candidates } = filing(
+			jest.fn().mockResolvedValue({ id: 'feedback-1' })
+		);
 
 		await component.createFeedback();
 
 		expect(feedbacks.delete).not.toHaveBeenCalled();
 		expect(dialogRef.close).toHaveBeenCalledWith({ id: 'feedback-1' });
+		// One hire vote of a panel of two: the candidate stays applied.
+		expect(candidates.setCandidateAsApplied).toHaveBeenCalledWith('candidate-1');
 	});
 });
