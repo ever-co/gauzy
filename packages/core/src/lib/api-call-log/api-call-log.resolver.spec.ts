@@ -30,8 +30,9 @@ import { ApiCallLogResolver } from './api-call-log.resolver';
  *   platform's own cursor codec behind it;
  * - the list reaches the same `findAllLogs` call the route makes, and the removal reaches the same
  *   `delete` / `softDelete` branch the route's flag selects;
- * - **the guard chain and the permission pair are the controller's**, stated on the class there and on
- *   both fields here;
+ * - **the guard chain and the permissions are the controller's**: the read pair, stated on the class
+ *   there and on the list field here, and the delete permission, stated on the removal route there and
+ *   on the removal field here;
  * - the capabilities the routes do not serve — a count, a single row — are not declared at all.
  */
 
