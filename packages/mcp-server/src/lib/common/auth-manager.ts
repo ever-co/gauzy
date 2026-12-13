@@ -55,6 +55,13 @@ const createAuthState = (): IAuthState => ({
 	pendingRefresh: null
 });
 
+/** A login or a refresh in flight */
+interface IPendingAuth {
+	/** Settles when it ends, whatever its outcome */
+	settled: Promise<unknown>;
+	isRefresh: boolean;
+}
+
 /** What {@link AuthManager.ensureValidTokenOnceSettled} answers */
 export interface ISettledToken {
 	/** No login or refresh was in flight any more when the wait ended */
@@ -621,35 +628,54 @@ export class AuthManager {
 	 * it has ended: the request then leaves with the token that gives. Without the wait, a request issued while the
 	 * server was still signing in at start left unsigned and the API answered 401.
 	 *
-	 * The wait is bounded: a sign-in that hangs holds a request for `timeoutMs` at most.
+	 * The wait is bounded: a sign-in or a refresh that hangs holds a request for `timeoutMs` at most, the refresh the
+	 * request starts itself included. A request that waited for a refresh takes what it gave: when it failed, the
+	 * requests held for it do not each try it again in turn.
 	 *
 	 * @param timeoutMs How long to wait for what is in flight.
 	 * @returns Whether it ended in that time, and whether the caller has a token to send. When it did not end, the
-	 * token is the one the caller has now, if still valid, and no refresh is started.
+	 * token is the one the caller has now, if still valid, and what is in flight goes on.
 	 */
 	public async ensureValidTokenOnceSettled(timeoutMs: number): Promise<ISettledToken> {
 		const deadline = Date.now() + timeoutMs;
+		let hasWaitedForRefresh = false;
 
 		for (;;) {
 			const pending = this.pendingAuth();
 			if (!pending) {
+				if (hasWaitedForRefresh) {
+					return { hasSettled: true, hasValidToken: this.isAuthenticated() };
+				}
 				// Nothing is in flight at this very moment, and ensureValidToken starts the refresh it needs before it
 				// yields: a request issued in the same turn finds that refresh here and waits for it
-				return { hasSettled: true, hasValidToken: await this.ensureValidToken() };
+				const tokenCheck = this.ensureValidToken();
+				if (await settlesWithin(tokenCheck, deadline - Date.now())) {
+					return { hasSettled: true, hasValidToken: await tokenCheck };
+				}
+				return { hasSettled: false, hasValidToken: this.isAuthenticated() };
 			}
 
 			const remaining = deadline - Date.now();
-			if (remaining <= 0 || !(await settlesWithin(pending, remaining))) {
+			if (remaining <= 0 || !(await settlesWithin(pending.settled, remaining))) {
 				return { hasSettled: false, hasValidToken: this.isAuthenticated() };
 			}
+			hasWaitedForRefresh = hasWaitedForRefresh || pending.isRefresh;
 		}
 	}
 
 	/**
 	 * The login or the refresh in flight whose token the current caller's next request would carry, if any
 	 */
-	private pendingAuth(): Promise<unknown> | null {
-		const inFlight = (state: IAuthState | undefined) => state?.pendingLogin ?? state?.pendingRefresh ?? null;
+	private pendingAuth(): IPendingAuth | null {
+		const inFlight = (state: IAuthState | undefined): IPendingAuth | null => {
+			if (state?.pendingLogin) {
+				return { settled: state.pendingLogin, isRefresh: false };
+			}
+			if (state?.pendingRefresh) {
+				return { settled: state.pendingRefresh, isRefresh: true };
+			}
+			return null;
+		};
 
 		const authKey = getAuthKey();
 		if (authKey === undefined) {

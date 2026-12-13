@@ -115,7 +115,7 @@ const tokensSentTo = (url: string) => callsTo(url).map((request) => request.auth
  * The API: a test answers the routes of a sign-in; every other route answers as the API does, 401 to a request that
  * carries no token
  */
-function serve(routes: { login?: FakeRoute; exchange?: FakeRoute; refresh?: FakeRoute }) {
+function serve(routes: { login?: FakeRoute; exchange?: FakeRoute; refresh?: FakeRoute; other?: FakeRoute }) {
 	mockServer = (request) => {
 		if (request.url === '/api/auth/login' && routes.login) {
 			return routes.login(request);
@@ -128,6 +128,9 @@ function serve(routes: { login?: FakeRoute; exchange?: FakeRoute; refresh?: Fake
 		}
 		if (request.url === '/api/user/me') {
 			return { status: 200, data: USER };
+		}
+		if (routes.other) {
+			return routes.other(request);
 		}
 		return request.authorization ? { status: 200, data: RUNNING } : UNAUTHORIZED;
 	};
@@ -313,9 +316,29 @@ describe('GauzyApiClient: a request issued while a sign-in or a token refresh is
 			expect(callsTo('/api/auth/refresh-token')).toHaveLength(1);
 			expect(tokensSentTo(TIMER_STATUS)).toEqual(Array(3).fill(`Bearer ${refreshed}`));
 		});
+
+		it('does not have the requests that waited for a refresh that failed each try it again in turn', async () => {
+			const expiring = accessToken('expiring', 5);
+			const refresh = heldAnswer();
+			serve({
+				login: () => signedIn(expiring),
+				refresh: () => refresh.reply,
+				// A route that asks for no token: no 401 follows, and with it no refresh of the 401 handler
+				other: () => ({ status: 200, data: RUNNING })
+			});
+			const { apiClient } = await startServerSignedIn();
+
+			const requests = [1, 2, 3].map(() => outcomeOf(apiClient.get(TIMER_STATUS)));
+			await turns();
+			refresh.give(UNAUTHORIZED);
+
+			expect(await Promise.all(requests)).toEqual([RUNNING, RUNNING, RUNNING]);
+			expect(callsTo('/api/auth/refresh-token')).toHaveLength(1);
+			expect(tokensSentTo(TIMER_STATUS)).toEqual([undefined, undefined, undefined]);
+		});
 	});
 
-	describe('a sign-in that does not end', () => {
+	describe('a sign-in or a refresh that does not end', () => {
 		it('sends the request after the time a request may take, and says the sign-in was still in flight', async () => {
 			mockEnvironment.apiTimeout = 60;
 			const signIn = heldAnswer();
@@ -331,6 +354,25 @@ describe('GauzyApiClient: a request issued while a sign-in or a token refresh is
 			expect(tokensSentTo(TIMER_STATUS)).toEqual([undefined]);
 
 			signIn.give(signedIn(accessToken('operator')));
+			await turns();
+		});
+
+		it('holds a request no longer for the refresh it starts itself', async () => {
+			mockEnvironment.apiTimeout = 60;
+			const refresh = heldAnswer();
+			serve({ login: () => signedIn(accessToken('expiring', 5)), refresh: () => refresh.reply });
+			const { apiClient } = await startServerSignedIn();
+			const issuedAt = Date.now();
+
+			const failure = (await outcomeOf(apiClient.get<never>(TIMER_STATUS))) as AxiosError;
+
+			expect(Date.now() - issuedAt).toBeGreaterThanOrEqual(50);
+			expect(failure.response?.status).toBe(401);
+			expect(failure.message).toContain('still in progress after 60 ms');
+			expect(callsTo('/api/auth/refresh-token')).toHaveLength(1);
+			expect(tokensSentTo(TIMER_STATUS)).toEqual([undefined]);
+
+			refresh.give(UNAUTHORIZED);
 			await turns();
 		});
 	});
