@@ -19,15 +19,17 @@ import {
 	ITaskUpdateInput,
 	ITimeLog,
 	ITimeSlot,
+	PermissionsEnum,
 	TimeLogSourceEnum,
 	TimeLogType
 } from '@gauzy/contracts';
 import { toParams } from '@gauzy/ui-core/common';
 import * as moment from 'moment';
-import { firstValueFrom, throwError } from 'rxjs';
+import { firstValueFrom, Observable, throwError } from 'rxjs';
 import { catchError, map, shareReplay, tap } from 'rxjs/operators';
 import { API_PREFIX } from '../constants';
 import { LoggerService } from '../electron/services';
+import { isApiForbidden, SKIP_FORBIDDEN_NOTIFICATION } from '../interceptors/skip-forbidden-notification.token';
 import { isApiNotFound, SKIP_NOT_FOUND_NOTIFICATION } from '../interceptors/skip-not-found-notification.token';
 import {
 	ClientCacheService,
@@ -60,6 +62,9 @@ export interface IImageCreatePayload {
 
 /** For a lookup whose caller takes a 404 for "deleted": no generic error toast for it (other errors still show one). */
 const notFoundIsAnAnswer = (): HttpContext => new HttpContext().set(SKIP_NOT_FOUND_NOTIFICATION, true);
+
+/** For a list the member's role may not read: the API's 403 is an empty list, with no generic error toast. */
+const forbiddenIsEmpty = (): HttpContext => new HttpContext().set(SKIP_FORBIDDEN_NOTIFICATION, true);
 
 @Injectable({
 	providedIn: 'root'
@@ -413,7 +418,38 @@ export class TimeTrackerService {
 		return firstValueFrom(projects$) as Promise<IPagination<IOrganizationProject>>;
 	}
 
-	async getClient(values) {
+	/**
+	 * Whether the member may read the organization's clients (ORG_CONTACT_VIEW). A role may track time without it, and
+	 * the timer then shows no client rather than an error. Until the role's permissions are known the API is asked, and
+	 * its refusal is read as no client too.
+	 */
+	private _mayReadClients(): boolean {
+		const permissions = this._store.userRolePermissions;
+		if (!permissions?.length) {
+			return true;
+		}
+		return this._store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW);
+	}
+
+	/**
+	 * Reads a client list, taking the API's 403 for an empty one. A refused read is not cached: `shareReplay` starts it
+	 * again for the next caller, so a permission granted since is picked up.
+	 */
+	private async _readClients<T>(clients$: Observable<T>, empty: T): Promise<T> {
+		try {
+			return await firstValueFrom(clients$);
+		} catch (error) {
+			if (isApiForbidden(error)) {
+				return empty;
+			}
+			throw error;
+		}
+	}
+
+	async getClient(values): Promise<IOrganizationContact[]> {
+		if (!this._mayReadClients()) {
+			return [];
+		}
 		const params = {
 			organizationId: values.organizationId
 		};
@@ -421,7 +457,8 @@ export class TimeTrackerService {
 		if (!clients$) {
 			clients$ = this.http
 				.get(`${API_PREFIX}/organization-contact/employee/${values.employeeId}`, {
-					params
+					params,
+					context: forbiddenIsEmpty()
 				})
 				.pipe(
 					map((response: any) => response),
@@ -429,21 +466,25 @@ export class TimeTrackerService {
 				);
 			this._clientCacheService.setValue(clients$, params);
 		}
-		return firstValueFrom(clients$) as Promise<IOrganizationContact[]>;
+		return this._readClients(clients$ as Observable<IOrganizationContact[]>, []);
 	}
 
-	async getPaginatedClients(values) {
+	async getPaginatedClients(values): Promise<IPagination<IOrganizationContact>> {
+		if (!this._mayReadClients()) {
+			return { items: [], total: 0 };
+		}
 		const params = toParams(values);
 		let clients$ = this._clientCacheService.getValue(params);
 		if (!clients$) {
 			clients$ = this.http
 				.get<IPagination<IOrganizationContact>>(`${API_PREFIX}/organization-contact/pagination`, {
-					params
+					params,
+					context: forbiddenIsEmpty()
 				})
 				.pipe(shareReplay(1));
 			this._clientCacheService.setValue(clients$, params);
 		}
-		return firstValueFrom(clients$) as Promise<IPagination<IOrganizationContact>>;
+		return this._readClients(clients$ as Observable<IPagination<IOrganizationContact>>, { items: [], total: 0 });
 	}
 
 	getUserDetail() {
