@@ -1267,13 +1267,19 @@ export const DEFAULT_ROLE_PERMISSIONS = [
 			PermissionsEnum.BROADCAST_UPDATE,
 			PermissionsEnum.BROADCAST_DELETE,
 			/**
-			 * Managing the organization's people and work: the team dashboard, the employee list, other employees'
-			 * timesheets and their approval, team join requests, projects (private ones included), sprints, task
-			 * removal, clients and equipment requests. Nothing financial and nothing administrative.
+			 * Managing the organization's people and work: the team dashboard, the employee list, timesheet approval,
+			 * team join requests, projects (private ones included), sprints, task removal, clients and equipment
+			 * requests. Nothing financial and nothing administrative.
+			 *
+			 * Not CHANGE_SELECTED_EMPLOYEE: it turns the grants above that read one's own money into every employee's.
+			 * With it, ADMIN_DASHBOARD_VIEW answers every employee's income, expenses, bonus and profit and the
+			 * organization's totals (`/employee-statistics`), EMPLOYEE_EXPENSES_VIEW every employee's recurring
+			 * expenses, TIME_TRACKER the amounts owed to everyone, and the project client rates open to it
+			 * (`managesEveryProjectRate`). A manager reaches the members of the teams and projects they manage through
+			 * `isManager` (`ManagedEmployeeService`), as an employee who manages a team does.
 			 */
 			PermissionsEnum.TEAM_DASHBOARD,
 			PermissionsEnum.ORG_EMPLOYEES_VIEW,
-			PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 			PermissionsEnum.CAN_APPROVE_TIMESHEET,
 			PermissionsEnum.TIMESHEET_EDIT_TIME,
 			PermissionsEnum.ORG_TEAM_JOIN_REQUEST_EDIT,

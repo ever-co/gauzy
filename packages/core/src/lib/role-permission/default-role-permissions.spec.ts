@@ -93,6 +93,25 @@ describe('DEFAULT_ROLE_PERMISSIONS', () => {
 		}
 	});
 
+	it('lets only a role that holds the company money act for every employee', () => {
+		// CHANGE_SELECTED_EMPLOYEE turns every grant that reads one's own figures into a read of everyone's: the
+		// dashboard grants answer every employee's income, expenses, bonus and profit (`/employee-statistics`), and
+		// EMPLOYEE_EXPENSES_VIEW every employee's recurring expenses. MANAGER holds those grants as an employee does.
+		const companyMoney = [
+			PermissionsEnum.ORG_INCOMES_VIEW,
+			PermissionsEnum.ORG_EXPENSES_VIEW,
+			PermissionsEnum.ACCOUNTING_DASHBOARD
+		];
+		const actingForEveryone = DEFAULT_ROLE_PERMISSIONS.filter(({ defaultEnabledPermissions }) =>
+			defaultEnabledPermissions.includes(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)
+		);
+
+		expect(actingForEveryone.map(({ role }) => role)).toEqual([RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN]);
+		for (const { defaultEnabledPermissions } of actingForEveryone) {
+			expect(companyMoney.filter((permission) => !defaultEnabledPermissions.includes(permission))).toEqual([]);
+		}
+	});
+
 	it.each([RolesEnum.EMPLOYEE, RolesEnum.MANAGER])(
 		'keeps company money, pay, sent emails, credentials and administration away from %s',
 		(role) => {
