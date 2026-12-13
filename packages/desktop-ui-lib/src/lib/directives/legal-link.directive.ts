@@ -36,4 +36,13 @@ export class LegalLinkDirective {
 		event.preventDefault();
 		await shell.openExternal(this.url);
 	}
+
+	// A middle click sends no `click`: left alone, a desktop app loads the website in a window of its own
+	@HostListener('auxclick', ['$event'])
+	async openOnMiddleClick(event: MouseEvent): Promise<void> {
+		const isMiddleButton = event.button === 1;
+		if (isMiddleButton) {
+			await this.open(event);
+		}
+	}
 }
