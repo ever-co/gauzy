@@ -29,7 +29,9 @@ import { ComponentEnum, distinctUntilChange, isNotEmpty } from '@gauzy/ui-core/c
 import {
 	CandidateInterviewFeedbackComponent,
 	CandidateInterviewMutationComponent,
+	candidateInterviewRelations,
 	DeleteInterviewComponent,
+	hasOpenPanelSeat,
 	PaginationFilterBaseComponent
 } from '@gauzy/ui-core/shared';
 import { InterviewActionsTableComponent } from '../../../manage-candidate-interviews/interview-panel/table-components/actions/actions.component';
@@ -257,9 +259,13 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 			);
 			this.employeeList = items;
 
+			// The interviews' verdicts come with ORG_CANDIDATES_VIEW only, as the verdicts above do.
 			const interviews = await firstValueFrom(
 				this.candidateInterviewService.getAll(
-					['feedbacks', 'interviewers', 'technologies', 'personalQualities', 'candidate'],
+					candidateInterviewRelations(
+						['feedbacks', 'interviewers', 'technologies', 'personalQualities', 'candidate'],
+						this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
+					),
 					{ candidateId: this.candidateId, organizationId, tenantId }
 				)
 			);
@@ -331,7 +337,7 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 
 	async addInterviewFeedback(id: string) {
 		const currentInterview = this.interviewList.find((item) => item.id === id);
-		if (currentInterview.feedbacks.length !== currentInterview.interviewers.length) {
+		if (hasOpenPanelSeat(currentInterview)) {
 			const dialog = this.dialogService.open(CandidateInterviewFeedbackComponent, {
 				context: {
 					currentInterview: currentInterview,

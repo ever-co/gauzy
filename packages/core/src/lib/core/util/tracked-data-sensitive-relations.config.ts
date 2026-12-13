@@ -46,6 +46,18 @@ export const TRACKED_DATA_SENSITIVE_RELATIONS: Readonly<Record<string, Sensitive
 	// under the grant `/invoice-item` itself states, whoever may read the log.
 	TimeLog: {
 		invoiceItem: PermissionsEnum.INVOICES_VIEW
+	},
+	// The panel's verdicts on a candidate are read with ORG_CANDIDATES_VIEW (`/candidate-feedbacks`), so are the
+	// relations that load them from an interview, a candidate or a criterion's rating: the interview routes are open to
+	// the roles that run interviews (ORG_CANDIDATES_INTERVIEW_EDIT), which do not read verdicts by default.
+	CandidateInterview: {
+		feedbacks: PermissionsEnum.ORG_CANDIDATES_VIEW
+	},
+	Candidate: {
+		feedbacks: PermissionsEnum.ORG_CANDIDATES_VIEW
+	},
+	CandidateCriterionsRating: {
+		feedback: PermissionsEnum.ORG_CANDIDATES_VIEW
 	}
 };
 

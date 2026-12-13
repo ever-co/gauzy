@@ -75,3 +75,90 @@ describe('CandidateInterviewFeedbackComponent — reads the verdicts only with O
 		expect(component.disabledIds).toEqual([]);
 	});
 });
+
+/**
+ * A verdict is filed in steps: an empty row, its ratings, then its content and interviewer. A user without
+ * ORG_CANDIDATES_VIEW cannot see which interviewers have filed one, so the last step can be refused (the seat is
+ * taken). The empty row must not stay behind.
+ */
+describe('CandidateInterviewFeedbackComponent — a refused verdict leaves no empty row', () => {
+	beforeEach(() => jest.spyOn(console, 'log').mockImplementation(() => undefined));
+	afterEach(() => jest.restoreAllMocks());
+
+	function filing(update: jest.Mock) {
+		const feedbacks = {
+			create: jest.fn().mockResolvedValue({ id: 'feedback-1' }),
+			update,
+			delete: jest.fn().mockResolvedValue(undefined)
+		};
+		const dialogRef = { close: jest.fn() };
+		const toastr = { success: jest.fn(), danger: jest.fn() };
+		const candidates = {
+			setCandidateAsRejected: jest.fn().mockResolvedValue(undefined),
+			setCandidateAsHired: jest.fn().mockResolvedValue(undefined),
+			setCandidateAsApplied: jest.fn().mockResolvedValue(undefined)
+		};
+		const component = new CandidateInterviewFeedbackComponent(
+			dialogRef as any,
+			{} as any,
+			toastr as any,
+			{ instant: jest.fn((key: string) => key) } as any,
+			candidates as any,
+			feedbacks as any,
+			{ createBulk: jest.fn() } as any,
+			{ selectedOrganization: ORGANIZATION, hasPermission: jest.fn(() => false) } as any
+		);
+		const values: Record<string, unknown> = {
+			description: 'Fine',
+			rating: 4,
+			technologies: [],
+			personalQualities: []
+		};
+		Object.assign(component, {
+			organization: ORGANIZATION,
+			candidateId: 'candidate-1',
+			interviewId: INTERVIEW,
+			status: CandidateStatusEnum.HIRED,
+			technologiesList: [],
+			personalQualitiesList: [],
+			feedbackInterviewer: { id: 'seat-1', employeeId: 'employee-1' },
+			// The candidate's status after the verdict is set from the panel's size.
+			currentInterview: { employees: [{ id: 'employee-1' }, { id: 'employee-2' }] },
+			form: { valid: true, get: (key: string) => ({ value: values[key] }), reset: jest.fn() }
+		});
+		return { component, feedbacks, dialogRef, toastr, candidates };
+	}
+
+	it('removes the empty row when the API refuses the interviewer', async () => {
+		const taken = new HttpErrorResponse({ status: 400, error: { message: 'The seat is taken' } });
+		const { component, feedbacks, dialogRef, toastr } = filing(jest.fn().mockRejectedValue(taken));
+
+		await component.createFeedback();
+
+		expect(feedbacks.delete).toHaveBeenCalledWith('feedback-1', INTERVIEW);
+		expect(dialogRef.close).not.toHaveBeenCalled();
+		expect(toastr.danger).toHaveBeenCalled();
+	});
+
+	it('still reports the refusal when the row cannot be removed either', async () => {
+		const { component, feedbacks, toastr } = filing(jest.fn().mockRejectedValue(new Error('refused')));
+		feedbacks.delete.mockRejectedValue(new Error('also refused'));
+
+		await expect(component.createFeedback()).resolves.toBeUndefined();
+
+		expect(toastr.danger).toHaveBeenCalled();
+	});
+
+	it('keeps the verdict when every step goes through', async () => {
+		const { component, feedbacks, dialogRef, candidates } = filing(
+			jest.fn().mockResolvedValue({ id: 'feedback-1' })
+		);
+
+		await component.createFeedback();
+
+		expect(feedbacks.delete).not.toHaveBeenCalled();
+		expect(dialogRef.close).toHaveBeenCalledWith({ id: 'feedback-1' });
+		// One hire vote of a panel of two: the candidate stays applied.
+		expect(candidates.setCandidateAsApplied).toHaveBeenCalledWith('candidate-1');
+	});
+});

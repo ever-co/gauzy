@@ -164,7 +164,8 @@ export class ContactSelectComponent extends TranslationBaseComponent implements 
 				organizationId,
 				tenantId
 			});
-			this.contacts = items;
+			// The permission can be withdrawn while the read is out: its answer then does not refill the picker.
+			this.contacts = this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW) ? items : [];
 		} catch (error) {
 			// A refusal (the permission was withdrawn since the page loaded) leaves the picker empty, as above.
 			this.contacts = [];

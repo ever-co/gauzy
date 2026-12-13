@@ -1,4 +1,5 @@
 import { Component, Input, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { HttpStatusCode } from '@angular/common/http';
 import {
 	InvitationTypeEnum,
 	IInvite,
@@ -113,7 +114,8 @@ export class InviteMutationComponent extends TranslationBaseComponent implements
 
 	/**
 	 * Loads the contacts an invitation can name. Reading them takes ORG_CONTACT_VIEW: without it the list stays empty
-	 * and no request is made, so the departments and teams after it still load.
+	 * and no request is made, so the departments and teams after it still load. The API's refusal (the permission was
+	 * withdrawn since the role was loaded) leaves the list empty the same way; any other error still fails the load.
 	 */
 	async loadOrganizationContacts() {
 		if (!this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
@@ -123,8 +125,15 @@ export class InviteMutationComponent extends TranslationBaseComponent implements
 		const { tenantId } = this.store.user;
 		const { id: organizationId } = this.organization;
 
-		const { items = [] } = await this.organizationContactService.getAll([], { organizationId, tenantId });
-		this.organizationContacts = items;
+		try {
+			const { items = [] } = await this.organizationContactService.getAll([], { organizationId, tenantId });
+			this.organizationContacts = this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW) ? items : [];
+		} catch (error) {
+			if ((error as { status?: number })?.status !== HttpStatusCode.Forbidden) {
+				throw error;
+			}
+			this.organizationContacts = [];
+		}
 	}
 
 	async loadDepartments() {

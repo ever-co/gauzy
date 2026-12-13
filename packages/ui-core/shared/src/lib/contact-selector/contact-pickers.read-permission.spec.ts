@@ -173,4 +173,19 @@ describe('ContactSelectComponent (invoices, payments, expenses, income) — read
 		await expect(component.getContacts()).resolves.toBeUndefined();
 		expect(component.contacts).toEqual([]);
 	});
+	it('does not refill the picker with a read answered after the permission was withdrawn', async () => {
+		const store = storeGranting(PermissionsEnum.ORG_CONTACT_VIEW);
+		const service = contactService();
+		service.getAll.mockImplementation(async () => {
+			// The role is reloaded without the permission while the read is out.
+			store.hasPermission.mockReturnValue(false);
+			return { items: CONTACTS, total: CONTACTS.length };
+		});
+		const { component } = select(store, service);
+
+		await component.getContacts();
+
+		expect(service.getAll).toHaveBeenCalledTimes(1);
+		expect(component.contacts).toEqual([]);
+	});
 });
