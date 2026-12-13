@@ -286,10 +286,11 @@ export class ZapierController {
 	@Get('/token/:integrationId')
 	async getZapierToken(@Param('integrationId') integrationId: string) {
 		try {
-			return await this.zapierService.getZapierToken(integrationId);
+			// Checks that the caller belongs to the integration's organization before it reads the token setting.
+			return await this.zapierService.getZapierTokenForCurrentUser(integrationId);
 		} catch (error) {
 			this.logger.error(`Failed to get Zapier token for integration ID ${integrationId}`, error);
-			if (error instanceof NotFoundException) {
+			if (error instanceof NotFoundException || error instanceof ForbiddenException) {
 				throw error;
 			}
 			throw new InternalServerErrorException('Failed to get Zapier token');
