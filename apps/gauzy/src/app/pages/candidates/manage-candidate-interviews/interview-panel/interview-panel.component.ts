@@ -33,7 +33,9 @@ import {
 	ArchiveConfirmationComponent,
 	CandidateInterviewFeedbackComponent,
 	CandidateInterviewMutationComponent,
+	candidateInterviewRelations,
 	DeleteInterviewComponent,
+	hasOpenPanelSeat,
 	IPaginationBase,
 	PaginationFilterBaseComponent,
 	PictureNameTagsComponent
@@ -219,9 +221,14 @@ export class InterviewPanelComponent extends PaginationFilterBaseComponent imple
 			);
 			this.employeeList = items;
 
+			// The interviews' verdicts come with ORG_CANDIDATES_VIEW only, as the verdicts above do: the API refuses the
+			// relation without it.
 			const interviews = await firstValueFrom(
 				this.candidateInterviewService.getAll(
-					['feedbacks', 'interviewers', 'technologies', 'personalQualities', 'candidate'],
+					candidateInterviewRelations(
+						['feedbacks', 'interviewers', 'technologies', 'personalQualities', 'candidate'],
+						this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
+					),
 					{ organizationId, tenantId }
 				)
 			);
@@ -467,7 +474,7 @@ export class InterviewPanelComponent extends PaginationFilterBaseComponent imple
 		if (!this.isPastInterview(interview)) {
 			this.toastrService.warning('CANDIDATES_PAGE.MANAGE_INTERVIEWS.FEEDBACK_PROHIBIT');
 		} else {
-			if (interview.feedbacks.length !== interview.interviewers.length) {
+			if (hasOpenPanelSeat(interview)) {
 				const dialog = this.dialogService.open(CandidateInterviewFeedbackComponent, {
 					context: {
 						currentInterview: interview,
