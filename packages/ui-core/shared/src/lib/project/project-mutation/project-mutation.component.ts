@@ -357,16 +357,26 @@ export class ProjectMutationComponent extends TranslationBaseComponent implement
 		}
 	}
 
+	/**
+	 * Loads the organization's contacts for the contact picker. Reading them takes ORG_CONTACT_VIEW: without it the
+	 * picker keeps the contacts it was given (none, or the project's own) and no request is made.
+	 */
 	private async _getOrganizationContacts() {
-		if (!this.organization) {
+		if (!this.organization || !this._store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
 			return;
 		}
 		const { id: organizationId, tenantId } = this.organization;
 
-		const { items } = await this._organizationContactService.getAll([], {
-			organizationId,
-			tenantId
-		});
+		let items: IOrganizationContact[] = [];
+		try {
+			({ items = [] } = await this._organizationContactService.getAll([], {
+				organizationId,
+				tenantId
+			}));
+		} catch (error) {
+			// A refusal (the permission was withdrawn since the page loaded) leaves the picker as it was.
+			console.log('Error while retrieving organization contacts', error);
+		}
 		items.forEach((i) => {
 			this.organizationContacts = uniq(
 				[...this.organizationContacts, { name: i.name, organizationContactId: i.id, id: i.id }],

@@ -4,7 +4,8 @@ import {
 	IEmployee,
 	IOrganization,
 	IOrganizationContact,
-	ORGANIZATION_CONTACT_CREATE_PERMISSIONS
+	ORGANIZATION_CONTACT_CREATE_PERMISSIONS,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Observable, Subject } from 'rxjs';
@@ -106,8 +107,16 @@ export class ContactSelectorComponent implements AfterViewInit, OnInit, OnDestro
 			.subscribe();
 	}
 
+	/**
+	 * Loads the organization's contacts, or the employee's. Reading them takes ORG_CONTACT_VIEW: without it the list
+	 * stays empty and no request is made, so the picker shows no options instead of failing.
+	 */
 	async getContacts() {
 		if (!this.organization) {
+			return;
+		}
+		if (!this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
+			this.contacts = [];
 			return;
 		}
 		try {
@@ -128,6 +137,8 @@ export class ContactSelectorComponent implements AfterViewInit, OnInit, OnDestro
 				this.contacts = items;
 			}
 		} catch (error) {
+			// A refusal (the permission was withdrawn since the page loaded) leaves the picker empty, as above.
+			this.contacts = [];
 			console.log('Error while retrieving organization contacts', error);
 		}
 	}

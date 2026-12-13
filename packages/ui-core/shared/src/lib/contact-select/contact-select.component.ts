@@ -137,15 +137,29 @@ export class ContactSelectComponent extends TranslationBaseComponent implements 
 		);
 	}
 
+	/**
+	 * Loads the organization's contacts. Reading them takes ORG_CONTACT_VIEW: without it the list stays empty and no
+	 * request is made, so the picker shows no options instead of failing.
+	 */
 	async getContacts() {
+		if (!this.organization || !this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
+			this.contacts = [];
+			return;
+		}
 		const { tenantId } = this.store.user;
 		const { id: organizationId } = this.organization;
 
-		const { items = [] } = await this.organizationContactService.getAll([], {
-			organizationId,
-			tenantId
-		});
-		this.contacts = items;
+		try {
+			const { items = [] } = await this.organizationContactService.getAll([], {
+				organizationId,
+				tenantId
+			});
+			this.contacts = items;
+		} catch (error) {
+			// A refusal (the permission was withdrawn since the page loaded) leaves the picker empty, as above.
+			this.contacts = [];
+			console.log('Error while retrieving organization contacts', error);
+		}
 	}
 
 	writeValue(value: IOrganizationContact) {

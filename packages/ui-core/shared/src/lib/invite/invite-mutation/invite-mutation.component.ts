@@ -6,7 +6,8 @@ import {
 	IOrganizationContact,
 	IOrganizationDepartment,
 	IOrganization,
-	IOrganizationTeam
+	IOrganizationTeam,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import { NbDialogRef } from '@nebular/theme';
 import { TranslateService } from '@ngx-translate/core';
@@ -99,7 +100,15 @@ export class InviteMutationComponent extends TranslationBaseComponent implements
 		this.organizationProjects = items;
 	}
 
+	/**
+	 * Loads the contacts an invitation can name. Reading them takes ORG_CONTACT_VIEW: without it the list stays empty
+	 * and no request is made, so the departments and teams after it still load.
+	 */
 	async loadOrganizationContacts() {
+		if (!this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
+			this.organizationContacts = [];
+			return;
+		}
 		const { tenantId } = this.store.user;
 		const { id: organizationId } = this.organization;
 
