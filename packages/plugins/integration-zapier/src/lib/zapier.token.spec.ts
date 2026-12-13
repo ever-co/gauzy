@@ -67,7 +67,13 @@ describe('GET /integration/zapier/token/:integrationId — the organization of t
 		integrationTenants.findOneByOptions.mockResolvedValue(null);
 
 		await expect(controller.getZapierToken(INTEGRATION_ID)).rejects.toBeInstanceOf(NotFoundException);
+		expect(integrationSettings.findOneByWhereOptions).not.toHaveBeenCalled();
+	});
+
+	it('answers a malformed integration id as not found, without looking it up', async () => {
 		await expect(controller.getZapierToken('not-a-uuid')).rejects.toBeInstanceOf(NotFoundException);
+
+		expect(integrationTenants.findOneByOptions).not.toHaveBeenCalled();
 		expect(integrationSettings.findOneByWhereOptions).not.toHaveBeenCalled();
 	});
 
