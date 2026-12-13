@@ -10,7 +10,8 @@ import {
 	ICandidateTechnologies,
 	ICandidatePersonalQualities,
 	ICandidateInterview,
-	IOrganization
+	IOrganization,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import {
 	CandidateCriterionsRatingService,
@@ -97,13 +98,28 @@ export class CandidateInterviewFeedbackComponent extends TranslationBaseComponen
 		return res;
 	}
 
+	/**
+	 * Reads the verdicts already filed for this candidate, to disable the interviewers who have filed one.
+	 *
+	 * The verdicts are read with ORG_CANDIDATES_VIEW. Without it, or when the read is refused, the dialog opens with
+	 * no interviewer disabled instead of failing.
+	 */
 	private async loadFeedbacks() {
+		if (!this.organization || !this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)) {
+			return;
+		}
 		const { id: organizationId, tenantId } = this.organization;
-		const result = await this.candidateFeedbacksService.getAll(['interviewer'], {
-			candidateId: this.candidateId,
-			organizationId,
-			tenantId
-		});
+		let result: { items: ICandidateFeedback[] };
+		try {
+			result = await this.candidateFeedbacksService.getAll(['interviewer'], {
+				candidateId: this.candidateId,
+				organizationId,
+				tenantId
+			});
+		} catch (error) {
+			console.log('Error while loading candidate feedbacks', error);
+			return;
+		}
 		if (result) {
 			for (const feedback of result.items) {
 				if (feedback.interviewId === this.interviewId && feedback.interviewer) {
