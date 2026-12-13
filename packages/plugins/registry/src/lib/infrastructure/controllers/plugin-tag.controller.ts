@@ -20,6 +20,13 @@ import {
 	UpdatePluginTagDTO
 } from '../../shared/dto/plugin-tag.dto';
 import { IPluginTag, IPluginTagBulkCreateResponse } from '../../shared/models/plugin-tag.model';
+import {
+	allowedOrder,
+	allowedRelations,
+	publicPage,
+	publicPluginTagFilter,
+	PUBLIC_PLUGIN_TAG_RELATIONS
+} from './public-read-options';
 
 /**
  * PluginTag Relationship Controller
@@ -85,10 +92,14 @@ export class PluginTagController {
 		@Query(new ReservedKeyValidationPipe({ transform: true })) filter: FindPluginTagDTO,
 		@Query('aggregate') aggregate?: string
 	): Promise<IPagination<PluginTag>> {
+		// A public read: filters on the DTO's ids only, the plugin and the tag of each row and nothing under them, a
+		// sort order on those, and a page; never `select` or `withDeleted` (see public-read-options.ts)
+		const where = publicPluginTagFilter(filter);
+
 		// For count aggregation, users should use GET /plugin-tags?aggregate=count which internally calls the count method
 		if (aggregate === 'count') {
 			// Return count data in IPagination format for consistency
-			const count = await this.pluginTagService.count({ where: filter });
+			const count = await this.pluginTagService.count({ where });
 			return {
 				items: [],
 				total: count
@@ -96,8 +107,10 @@ export class PluginTagController {
 		}
 
 		return this.pluginTagService.findAll({
-			...options,
-			where: filter
+			...publicPage(options),
+			relations: allowedRelations(options?.relations, PUBLIC_PLUGIN_TAG_RELATIONS),
+			order: allowedOrder(options?.order, PUBLIC_PLUGIN_TAG_RELATIONS),
+			where
 		});
 	}
 
