@@ -7,9 +7,9 @@ import '../core/entities/internal';
 import { UserService } from './user.service';
 
 /**
- * A password reset asks `changePassword` to clear the refresh token stored at the last sign-in, in the same write as
- * the new hash, so no session opened before the reset can refresh after it; a rehash at sign-in, which keeps the
- * password, does not.
+ * A password reset asks `changePassword` to clear the refresh-token hash kept on the user row, in the same write as
+ * the new hash (the reset revokes the refresh tokens themselves through `RefreshTokenService.revokeAll`); a rehash
+ * at sign-in, which keeps the password, does not.
  */
 describe('UserService.changePassword — sessions', () => {
 	const service = () => {
@@ -18,7 +18,7 @@ describe('UserService.changePassword — sessions', () => {
 		return { users, update };
 	};
 
-	it('clears the stored refresh token with the new hash when asked to end the sessions', async () => {
+	it('clears the refresh-token hash on the row with the new hash when asked to end the sessions', async () => {
 		const { users, update } = service();
 
 		await users.changePassword('user-1', 'new-hash', { endSessions: true });

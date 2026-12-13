@@ -1704,10 +1704,16 @@ export class AuthService extends SocialAuthService {
 				throw new BadRequestException('Password Reset Failed: Token has already been used.');
 			}
 
-			// Hash the new password using PasswordHashService and update it for the user. The reset also clears the
-			// stored refresh token, so no session opened before the reset can refresh after it.
+			// Hash the new password using PasswordHashService and update it for the user (clearing the refresh-token
+			// hash kept on the user row as well).
 			const hash = await this.passwordHashService.hash(password);
 			await this.userService.changePassword(user.id, hash, { endSessions: true });
+
+			// Then revoke every refresh token the user holds: `POST /auth/refresh-token` checks the token store, so
+			// this is what keeps a session opened before the reset from refreshing after it. Done after the new hash,
+			// so a sign-in with the old password just before it is revoked too. A failure here fails the reset (the
+			// user asks for a new link) rather than leaving the earlier sessions running unnoticed.
+			await this.refreshTokenService.revokeAll(user.id, 'Password reset');
 
 			// Sweep up any other password-reset records for this user. The consumed record is already
 			// gone; this only clears leftovers, so a failure here is not worth failing the reset over.

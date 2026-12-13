@@ -55,6 +55,7 @@ function buildService(users: any[] = []): ResetRoutes {
 		findOneByIdString: jest.fn(async (id: string) => users.find((user) => user.id === id) ?? null),
 		changePassword: jest.fn(async () => undefined)
 	};
+	service.refreshTokenService = { revokeAll: jest.fn(async () => 0) };
 	return service;
 }
 
@@ -144,6 +145,7 @@ describe('AuthService.resetPassword — ADMIN_PASSWORD_RESET', () => {
 		expect(service.userService.changePassword).toHaveBeenCalledWith('admin-1', '$2b$10$new-hash', {
 			endSessions: true
 		});
+		expect(service.refreshTokenService.revokeAll).toHaveBeenCalledWith('admin-1', 'Password reset');
 		expect(service.userService.findOneByIdString).toHaveBeenCalledWith('admin-1', {
 			where: { tenantId: TENANT_A },
 			relations: { tenant: true, role: true }
@@ -162,6 +164,7 @@ describe('AuthService.resetPassword — ADMIN_PASSWORD_RESET', () => {
 			).rejects.toThrow(new BadRequestException('Password Reset Failed.'));
 
 			expect(service.userService.changePassword).not.toHaveBeenCalled();
+			expect(service.refreshTokenService.revokeAll).not.toHaveBeenCalled();
 			expect(service.typeOrmPasswordResetRepository.delete).not.toHaveBeenCalled();
 		}
 	);
@@ -178,5 +181,6 @@ describe('AuthService.resetPassword — ADMIN_PASSWORD_RESET', () => {
 		expect(service.userService.changePassword).toHaveBeenCalledWith('employee-1', '$2b$10$new-hash', {
 			endSessions: true
 		});
+		expect(service.refreshTokenService.revokeAll).toHaveBeenCalledWith('employee-1', 'Password reset');
 	});
 });

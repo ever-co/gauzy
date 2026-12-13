@@ -591,8 +591,9 @@ export class UserService extends TenantAwareCrudService<User> {
 	 *
 	 * @param id - The ID of the user whose password is to be changed.
 	 * @param hash - The new hashed password to set for the user.
-	 * @param options.endSessions - Also clear the stored refresh token, in the same write, so that no session opened
-	 * before the change can refresh (a password reset). Left off when the same password is only rehashed at sign-in.
+	 * @param options.endSessions - Also clear the refresh-token hash kept on the user row, in the same write (a
+	 * password reset, which also revokes the user's refresh tokens through `RefreshTokenService.revokeAll`). Left off
+	 * when the same password is only rehashed at sign-in.
 	 * @returns A promise resolving to the updated user entity.
 	 * @throws ForbiddenException if the operation fails.
 	 */
@@ -602,7 +603,7 @@ export class UserService extends TenantAwareCrudService<User> {
 		{ endSessions = false }: { endSessions?: boolean } = {}
 	): Promise<UpdateResult | User> {
 		try {
-			// Update the password hash for the user (and end its sessions' refresh when asked)
+			// Update the password hash for the user (and clear the refresh-token hash kept on the row when asked)
 			return await this.update(id as string, endSessions ? { hash, refreshToken: null } : { hash });
 		} catch (error) {
 			// Throw a ForbiddenException if any error occurs
