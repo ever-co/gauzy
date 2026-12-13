@@ -141,7 +141,9 @@ describe('AuthService.resetPassword — ADMIN_PASSWORD_RESET', () => {
 			service.resetPassword({ token: resetTokenFor(admin), password: 'new-password' } as any)
 		).resolves.toBe(true);
 
-		expect(service.userService.changePassword).toHaveBeenCalledWith('admin-1', '$2b$10$new-hash');
+		expect(service.userService.changePassword).toHaveBeenCalledWith('admin-1', '$2b$10$new-hash', {
+			endSessions: true
+		});
 		expect(service.userService.findOneByIdString).toHaveBeenCalledWith('admin-1', {
 			where: { tenantId: TENANT_A },
 			relations: { tenant: true, role: true }
@@ -173,6 +175,8 @@ describe('AuthService.resetPassword — ADMIN_PASSWORD_RESET', () => {
 			service.resetPassword({ token: resetTokenFor(employee), password: 'new-password' } as any)
 		).resolves.toBe(true);
 
-		expect(service.userService.changePassword).toHaveBeenCalledWith('employee-1', '$2b$10$new-hash');
+		expect(service.userService.changePassword).toHaveBeenCalledWith('employee-1', '$2b$10$new-hash', {
+			endSessions: true
+		});
 	});
 });
