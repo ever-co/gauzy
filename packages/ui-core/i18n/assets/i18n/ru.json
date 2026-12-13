@@ -7765,6 +7765,13 @@
 		"REMEMBER_ME_TITLE": "Запомнить меня",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "У вас нет учетной записи?",
 		"FORGOT_PASSWORD_TITLE": "Забыли пароль?",
+		"SHOW_PASSWORD": "Показать пароль",
+		"HIDE_PASSWORD": "Скрыть пароль",
+		"CAPS_LOCK_ON": "Включён Caps Lock",
+		"ALERTS": {
+			"ERROR_TITLE": "Упс!",
+			"SUCCESS_TITLE": "Ура!"
+		},
 		"OR_SIGN_IN_WITH": "Или войдите с",
 		"SIGN_IN_WITH_EVER_ID": "Войти через Ever ID",
 		"LOGIN_WITH_EVER_ID": "Войти через {{ everId }}",

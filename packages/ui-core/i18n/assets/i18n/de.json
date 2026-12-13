@@ -7744,6 +7744,13 @@
 		"REMEMBER_ME_TITLE": "Erinnere dich an mich.",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Hast du kein Konto?",
 		"FORGOT_PASSWORD_TITLE": "Passwort vergessen?",
+		"SHOW_PASSWORD": "Passwort anzeigen",
+		"HIDE_PASSWORD": "Passwort verbergen",
+		"CAPS_LOCK_ON": "Feststelltaste ist aktiviert",
+		"ALERTS": {
+			"ERROR_TITLE": "Hoppla!",
+			"SUCCESS_TITLE": "Super!"
+		},
 		"OR_SIGN_IN_WITH": "Oder mit anmelden",
 		"SIGN_IN_WITH_EVER_ID": "Mit Ever ID anmelden",
 		"LOGIN_WITH_EVER_ID": "Mit {{ everId }} anmelden",
