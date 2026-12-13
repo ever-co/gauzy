@@ -267,6 +267,13 @@ describe('CandidateInterviewCriteriaService keeps a candidate to their own inter
 			expect(listed(await service().findAll({ where: { id: own } }))).toEqual([own]);
 		});
 
+		it('reads an empty list of conditions as no condition: her own rows only', async () => {
+			asAlice();
+			expect(mine(listed(await service().findAll({ where: [] })))).toEqual([own]);
+			expect(mine((await service().find({ where: [] })).map(({ id }: Row) => id))).toEqual([own]);
+			expect(mine(listed(await service().paginate({ where: [], take: 100 })))).toEqual([own]);
+		});
+
 		it('joins no relation for her, so the panel’s ratings and the interview stay out of the answer', async () => {
 			asAlice();
 			const [row] = (
@@ -312,6 +319,22 @@ describe('CandidateInterviewCriteriaService keeps a candidate to their own inter
 
 			const created = await service().create({ name: 'hers', interviewId: ALICE_INTERVIEW, organizationId: ORG });
 			expect((await stored(table, created.id)).interviewId).toBe(ALICE_INTERVIEW);
+		});
+
+		it('refuses a row or a change that carries ratings, which are the panel’s', async () => {
+			asAlice();
+			await expect(
+				service().create({
+					name: 'rated',
+					interviewId: ALICE_INTERVIEW,
+					organizationId: ORG,
+					criterionsRatings: [{ rating: 5 }]
+				})
+			).rejects.toMatchObject({ status: 403 });
+			await expect(service().update(own, { criterionsRatings: [] })).rejects.toMatchObject({ status: 403 });
+			expect(
+				Number((await dataSource.query(`SELECT COUNT(*) AS "n" FROM "${table}" WHERE "name" = 'rated'`))[0].n)
+			).toBe(0);
 		});
 
 		it('refuses to change another interview’s row, or to move her own onto it', async () => {

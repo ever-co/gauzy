@@ -27,7 +27,7 @@ const CANDIDATE_READ_OPTIONS = ['where', 'order', 'skip', 'take', 'withDeleted']
  * - reads answer those rows alone, with no relations joined (a criterion's ratings and its interview's feedback are
  *   the panel's, not the candidate's), and a filter on a relation is dropped;
  * - a row of another interview, or of none, is answered as a row that does not exist;
- * - a write must name one of their interviews, and may not name the id of a row that is not theirs.
+ * - a write must name one of their interviews, and may not name the id of a row that is not theirs, nor carry ratings.
  *
  * Both services extend this class, so the REST routes, the GraphQL fields and the bulk commands share the one check.
  */
@@ -196,6 +196,7 @@ export abstract class CandidateInterviewCriteriaService<
 		// The row must be one of theirs, and the patch may not move it to an interview that is not.
 		const criteria =
 			typeof id === 'string' ? (await this.findOneByIdString(id)).id : await this.candidateCriteria(id);
+		assertNoRatings(partialEntity);
 		await this.assertOwnInterviewReferences(partialEntity, false);
 		return super.update(criteria, partialEntity);
 	}
@@ -294,7 +295,11 @@ export abstract class CandidateInterviewCriteriaService<
 			);
 			return { ...kept, interviewId: ownInterviewCondition(kept.interviewId, own) };
 		};
-		return (Array.isArray(where) ? where.map(scope) : scope(where)) as W;
+		// An empty list of conditions is no condition at all to the base service: it gets the scope of none stated.
+		if (Array.isArray(where) && where.length) {
+			return where.map(scope) as W;
+		}
+		return scope(Array.isArray(where) ? undefined : where) as W;
 	}
 
 	/**
@@ -319,6 +324,7 @@ export abstract class CandidateInterviewCriteriaService<
 	 */
 	private async assertCandidateWrites(entities: IPartialEntity<T>[]): Promise<void> {
 		for (const entity of entities) {
+			assertNoRatings(entity);
 			await this.assertOwnInterviewReferences(entity, true);
 		}
 		// An id makes the write an upsert of that row, so it must already be theirs.
@@ -359,6 +365,18 @@ export abstract class CandidateInterviewCriteriaService<
 		if (!references.length || references.some((id) => typeof id !== 'string' || !own.includes(id))) {
 			throw new ForbiddenException('A candidate may only write the criteria of their own interviews.');
 		}
+	}
+}
+
+/**
+ * Refuses a candidate's write that carries ratings: a criterion's ratings are the panel's, and saving the row would
+ * write the ratings it names through the relation's cascade, which no check here reaches.
+ *
+ * @param entity The row or patch.
+ */
+function assertNoRatings(entity: object): void {
+	if ((entity as { criterionsRatings?: unknown }).criterionsRatings !== undefined) {
+		throw new ForbiddenException('A candidate may not write the ratings of a criterion.');
 	}
 }
 
