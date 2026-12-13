@@ -346,7 +346,7 @@ Deploy Ever Gauzy instantly with one click on [RepoCloud](https://repocloud.io/d
 
 #### Deploy on Easypanel
 
-[Easypanel](https://easypanel.io) is a self-hosted Docker deployment platform, and Ever Gauzy has a one-click deployment template there:
+Install Ever Gauzy from its template on [Easypanel](https://easypanel.io), a control panel for Docker apps that you run on your own server:
 
 [![Deploy on Easypanel][easypanel-btn]][easypanel-deploy]
 
