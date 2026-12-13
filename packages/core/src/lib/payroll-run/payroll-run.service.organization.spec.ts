@@ -68,6 +68,10 @@ describe('PayrollRunService — the organization boundary', () => {
 		jest.spyOn(RequestContext, 'hasRoles').mockReturnValue(false);
 		// The store holds no organizations or memberships: answer the two lookups of the boundary here.
 		jest.spyOn(store.runs.manager, 'count').mockImplementation((async (entity: unknown, options: any) => {
+			// Both lookups must be scoped to the caller's tenant: a row of another tenant never counts.
+			if (options?.where?.tenantId !== TENANT) {
+				return 0;
+			}
 			const organizationId = options?.where?.organizationId ?? options?.where?.id;
 			if (entity === UserOrganization) {
 				return options?.where?.userId === USER && memberships.includes(organizationId) ? 1 : 0;
