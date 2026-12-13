@@ -4,6 +4,8 @@ import '../core/entities/internal';
 
 import { lastValueFrom, of } from 'rxjs';
 import { instanceToPlain } from 'class-transformer';
+import { EntitySchema, MikroORM, wrap } from '@mikro-orm/core';
+import { BetterSqliteDriver } from '@mikro-orm/better-sqlite';
 import { TransformInterceptor } from '../core/interceptors/transform.interceptor';
 import { scrubIntegrationSettingSecret } from '../core/interceptors/integration-setting-secret-scrub';
 import { IntegrationSetting } from './integration-setting.entity';
@@ -18,11 +20,12 @@ import { nonSecretSettingKeys } from './integration-setting.utils';
  * value stays readable only when its name is on `nonSecretSettingKeys`), the whole value but a short tail.
  *
  * That masking reaches the client through class-transformer, which only works on a real entity. Under
- * `DB_ORM=mikro-orm`, `CrudService.serialize()` answers `wrap(entity).toJSON()`, a plain row with the stored value
- * beside the masked copy, so the response walk masks every serialized setting as well.
+ * `DB_ORM=mikro-orm`, `CrudService.serialize()` answers `wrap(entity).toJSON()`, a plain row that carries the stored
+ * value, so the response walk masks every serialized setting as well.
  *
  * These tests run the same steps a request runs: the subscriber's `afterEntityLoad`, then the global
- * `TransformInterceptor` (`instanceToPlain` and the response walk).
+ * `TransformInterceptor` (`instanceToPlain` and the response walk). The last block runs MikroORM's own serializer on
+ * an in-memory store, so a change in what it answers is caught too.
  */
 
 /** The names the integration plugins store credentials under. */
@@ -82,6 +85,26 @@ async function loaded(settingsName: string, settingsValue: string): Promise<Inte
 async function plainRow(settingsName: string, settingsValue: string): Promise<Record<string, unknown>> {
 	return { ...(await loaded(settingsName, settingsValue)) };
 }
+
+/**
+ * The integration setting columns as MikroORM maps them (`settingsValue` is not `hidden` there), for a store that
+ * runs MikroORM's own serializer: in-memory better-sqlite3, as the other MikroORM specs use.
+ */
+class MikroOrmSetting {
+	id!: string;
+	settingsName!: string;
+	settingsValue!: string;
+}
+
+const MikroOrmSettingSchema = new EntitySchema<MikroOrmSetting>({
+	class: MikroOrmSetting,
+	tableName: 'spec_integration_setting',
+	properties: {
+		id: { type: 'string', primary: true },
+		settingsName: { type: 'string' },
+		settingsValue: { type: 'string' }
+	}
+});
 
 describe('integration setting serialization', () => {
 	describe('a loaded entity (TypeORM)', () => {
@@ -164,6 +187,66 @@ describe('integration setting serialization', () => {
 		it('leaves objects that are not settings untouched', async () => {
 			const body = await respond({ name: 'GitHub', value: secretNo(5), settings: [] });
 			expect(body).toEqual({ name: 'GitHub', value: secretNo(5), settings: [] });
+		});
+	});
+
+	describe("a row MikroORM's own serializer answers (wrap(entity).toJSON())", () => {
+		let orm: MikroORM;
+
+		beforeAll(async () => {
+			orm = await MikroORM.init({
+				driver: BetterSqliteDriver,
+				dbName: ':memory:',
+				entities: [MikroOrmSettingSchema],
+				allowGlobalContext: true,
+				discovery: { warnWhenNoEntities: false }
+			});
+			await orm.getSchemaGenerator().createSchema();
+			const em = orm.em.fork();
+			CREDENTIAL_NAMES.forEach((settingsName, i) =>
+				em.create(MikroOrmSetting, { id: `setting-${i}`, settingsName, settingsValue: secretNo(i) })
+			);
+			nonSecretSettingKeys.forEach((settingsName, i) =>
+				em.create(MikroOrmSetting, { id: `public-${i}`, settingsName, settingsValue: 'true' })
+			);
+			await em.flush();
+		});
+
+		afterAll(async () => {
+			await orm?.close(true);
+		});
+
+		/** Every stored setting, loaded, seen by the subscriber, and serialized as `CrudService.serialize()` does. */
+		async function serializedRows(): Promise<Record<string, unknown>[]> {
+			const rows = await orm.em.fork().find(MikroOrmSetting, {});
+			for (const row of rows) {
+				await new IntegrationSettingSubscriber().afterEntityLoad(row as unknown as IntegrationSetting);
+			}
+			return rows.map((row) => wrap(row).toJSON() as Record<string, unknown>);
+		}
+
+		it('CONTROL: the serializer itself answers the stored credential', async () => {
+			const serialized = await serializedRows();
+			const accessToken = serialized.find((row) => row.settingsName === 'access_token');
+
+			expect(accessToken?.settingsValue).toBe(secretNo(CREDENTIAL_NAMES.indexOf('access_token')));
+		});
+
+		it('never answers a stored credential once the response walk has run', async () => {
+			const body = await respond({ items: [{ id: 'integration-1', settings: await serializedRows() }] });
+			const answered = new Map<string, Record<string, unknown>>(
+				body.items[0].settings.map((row: Record<string, unknown>) => [row.settingsName, row])
+			);
+
+			CREDENTIAL_NAMES.forEach((name, i) => {
+				expect(answered.has(name)).toBe(true);
+				expect(showsBody(secretNo(i), answered.get(name)?.settingsValue)).toBe(false);
+				expect(answered.get(name)).not.toHaveProperty('wrapSecretValue');
+			});
+			nonSecretSettingKeys.forEach((name) => {
+				expect(answered.get(name)?.settingsValue).toBe('true');
+			});
+			expect(JSON.stringify(body)).not.toContain('zzzz');
 		});
 	});
 });
