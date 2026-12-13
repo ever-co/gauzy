@@ -72,8 +72,9 @@ function isSessionToken(token: IToken): boolean {
 /**
  * The signed-in user's sessions: each sign-in on one device or app, until it is signed out or expires.
  *
- * **Every read and write here is the caller's own.** The tokens read are the signed-in user's, and a session id only
- * ever names one of them, so nobody lists or signs out another user's sessions.
+ * **Every read and write here is the caller's own**, but for {@link signOutAllSessionsOf}, which the password reset
+ * calls for the user it reset. The tokens read are the signed-in user's, and a session id only ever names one of
+ * them, so nobody lists or signs out another user's sessions.
  *
  * **Only a person in their own session manages sessions.** `assertFirstPartyRequest` refuses a third-party OAuth-app
  * token and a session that came from a personal API token, whose tokens are not sessions and are never signed out here.
@@ -174,6 +175,19 @@ export class UserSessionService {
 
 		this.logger.log(`User ${userId} signed out ${otherSessions.length} other session(s)`);
 		return { signedOut: otherSessions.length };
+	}
+
+	/**
+	 * Signs out every session of a user, wherever it was opened: their access and refresh tokens, as
+	 * {@link signOutOthers} does, with no session kept. Not a route: `AuthService.resetPassword` calls it for the user
+	 * whose password it just reset (the reset link is not a session), so that no session opened before the reset
+	 * carries on. An API token's or an application's tokens are not sessions and stay as they are.
+	 *
+	 * @param userId The user.
+	 * @throws ConflictException when a session kept renewing its tokens through every pass (see {@link signOutTokens}).
+	 */
+	async signOutAllSessionsOf(userId: ID): Promise<void> {
+		await this.signOutTokens(userId, () => true, null, new Set<string>());
 	}
 
 	/**

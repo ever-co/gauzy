@@ -7,14 +7,13 @@ import '../core/entities/internal';
 import { BadRequestException } from '@nestjs/common';
 import { RolesEnum } from '@gauzy/contracts';
 import { MultiORMEnum } from '../core/utils';
-import { RefreshTokenService } from '../refresh-token/refresh-token.service';
 import { AuthService } from './auth.service';
 import { signPurposeToken, TokenPurposeEnum } from './purpose-token';
 
 /**
- * `POST /auth/refresh-token` accepts a refresh token only while its record in the token store is active. A password
- * reset therefore revokes every refresh token of the user, after the new hash is written, so that no session opened
- * before the reset can refresh after it.
+ * A password reset signs out every session of the user (`UserSessionService.signOutAllSessionsOf`: each session's
+ * sign-out marker, then its access and refresh tokens revoked), after the new hash is written, so that no session
+ * opened before the reset carries on.
  */
 
 const USER = {
@@ -40,7 +39,7 @@ function buildService(): ResetRoute {
 		findOneByIdString: jest.fn(async (id: string) => (id === USER.id ? USER : null)),
 		changePassword: jest.fn(async () => undefined)
 	};
-	service.refreshTokenService = { revokeAll: jest.fn(async () => 2) };
+	service.userSessionService = { signOutAllSessionsOf: jest.fn(async () => undefined) };
 	return service;
 }
 
@@ -56,40 +55,25 @@ const resetRequest = () =>
 
 afterEach(() => jest.restoreAllMocks());
 
-describe('AuthService.resetPassword — refresh tokens', () => {
-	it('revokes every refresh token of the user, after writing the new hash', async () => {
+describe('AuthService.resetPassword — sessions', () => {
+	it('signs out every session of the user, after writing the new hash', async () => {
 		const service = buildService();
 
 		await expect(service.resetPassword(resetRequest())).resolves.toBe(true);
 
-		expect(service.refreshTokenService.revokeAll).toHaveBeenCalledTimes(1);
-		expect(service.refreshTokenService.revokeAll).toHaveBeenCalledWith(USER.id, 'Password reset');
+		expect(service.userSessionService.signOutAllSessionsOf).toHaveBeenCalledTimes(1);
+		expect(service.userSessionService.signOutAllSessionsOf).toHaveBeenCalledWith(USER.id);
 		const [hashWrite] = service.userService.changePassword.mock.invocationCallOrder;
-		const [revocation] = service.refreshTokenService.revokeAll.mock.invocationCallOrder;
-		expect(hashWrite).toBeLessThan(revocation);
+		const [signOut] = service.userSessionService.signOutAllSessionsOf.mock.invocationCallOrder;
+		expect(hashWrite).toBeLessThan(signOut);
 	});
 
-	it('answers the reset as failed when the refresh tokens cannot be revoked', async () => {
+	it('answers the reset as failed when the sessions cannot be signed out', async () => {
 		const service = buildService();
-		service.refreshTokenService.revokeAll.mockRejectedValueOnce(new Error('token store unavailable'));
+		service.userSessionService.signOutAllSessionsOf.mockRejectedValueOnce(new Error('token store unavailable'));
 
 		await expect(service.resetPassword(resetRequest())).rejects.toThrow(
 			new BadRequestException('Password Reset Failed.')
-		);
-	});
-});
-
-describe('RefreshTokenService.revokeAll', () => {
-	it('revokes the user’s active refresh tokens through the refresh-token store', async () => {
-		const refreshTokens: any = Object.create(RefreshTokenService.prototype);
-		refreshTokens.tokenService = { revokeAllUserTokens: jest.fn(async () => 3) };
-
-		await expect(refreshTokens.revokeAll(USER.id, 'Password reset')).resolves.toBe(3);
-
-		expect(refreshTokens.tokenService.revokeAllUserTokens).toHaveBeenCalledWith(
-			USER.id,
-			undefined,
-			'Password reset'
 		);
 	});
 });

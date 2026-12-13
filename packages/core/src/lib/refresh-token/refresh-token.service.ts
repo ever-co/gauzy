@@ -55,19 +55,6 @@ export class RefreshTokenService {
 		});
 	}
 
-	/**
-	 * Revokes every active refresh token of a user, so that none of their sessions can refresh any more (a password
-	 * reset).
-	 *
-	 * @param userId The user.
-	 * @param reason Why, stored on each revoked token.
-	 * @param revokedById Who revoked them; left empty when nobody is signed in (the reset link).
-	 * @returns How many tokens were revoked.
-	 */
-	public async revokeAll(userId: string, reason?: string, revokedById?: string): Promise<number> {
-		return this.tokenService.revokeAllUserTokens(userId, revokedById, reason);
-	}
-
 	public getUserId(): string {
 		return this.currentUserProvider.getCurrentUserId();
 	}

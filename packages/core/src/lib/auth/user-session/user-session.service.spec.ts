@@ -487,3 +487,29 @@ describe('UserSessionService.signOut', () => {
 		await expect(service.signOut('somebody-else')).rejects.toThrow(NotFoundException);
 	});
 });
+
+describe('UserSessionService.signOutAllSessionsOf (password reset)', () => {
+	it('signs out every session of the user, none kept, and leaves the API token alone', async () => {
+		const { service, revoked, events } = build();
+
+		await service.signOutAllSessionsOf(MARIE);
+
+		expect([...revoked].sort()).toEqual(['a-laptop', 'a-web', 'r-laptop', 'r-web']);
+		expect(events.filter((event) => event.startsWith('mark')).sort()).toEqual(['mark laptop', 'mark web']);
+		// Each session is marked before its tokens are revoked, so a token minted meanwhile is refused too.
+		expect(events.indexOf('mark web')).toBeLessThan(events.indexOf('revoke r-web'));
+		expect(events.indexOf('mark laptop')).toBeLessThan(events.indexOf('revoke r-laptop'));
+	});
+
+	it('reads nothing of the request: the reset link is not a session', async () => {
+		const { service, revoked } = build();
+		const currentUserId = jest.spyOn(RequestContext, 'currentUserId');
+		const currentToken = jest.spyOn(RequestContext, 'currentToken');
+
+		await service.signOutAllSessionsOf(MARIE);
+
+		expect(revoked).toHaveLength(4);
+		expect(currentUserId).not.toHaveBeenCalled();
+		expect(currentToken).not.toHaveBeenCalled();
+	});
+});

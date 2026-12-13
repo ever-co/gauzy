@@ -8,7 +8,7 @@ import { UserService } from './user.service';
 
 /**
  * A password reset asks `changePassword` to clear the refresh-token hash kept on the user row, in the same write as
- * the new hash (the reset revokes the refresh tokens themselves through `RefreshTokenService.revokeAll`); a rehash
+ * the new hash (the reset also signs out every session through `UserSessionService.signOutAllSessionsOf`); a rehash
  * at sign-in, which keeps the password, does not.
  */
 describe('UserService.changePassword — sessions', () => {
