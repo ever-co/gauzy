@@ -9,8 +9,7 @@ import { assertCallerMayShare } from './shared-entity.access';
 
 /**
  * A share link is read without signing in, so its author must be allowed to read what it publishes. The types below
- * need the permission their own `GET /:id` route requires, checked on the shared record as for tasks, teams and
- * projects.
+ * need a permission their own read routes require, checked on the shared record as for tasks, teams and projects.
  */
 describe('assertCallerMayShare — types whose read route needs a permission', () => {
 	let permissions: Set<PermissionsEnum>;
@@ -58,6 +57,14 @@ describe('assertCallerMayShare — types whose read route needs a permission', (
 			await expect(share(type)).resolves.toBeUndefined();
 		}
 	});
+
+	it.each([PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.DAILY_PLAN_UPDATE])(
+		'shares a DailyPlan with %s, which its inherited `GET /:id` route takes',
+		async (permission) => {
+			permissions.add(permission);
+			await expect(share('DailyPlan')).resolves.toBeUndefined();
+		}
+	);
 
 	it('CONTROL: a type whose read routes are open to every member still needs nothing', async () => {
 		await expect(share('Equipment')).resolves.toBeUndefined();
