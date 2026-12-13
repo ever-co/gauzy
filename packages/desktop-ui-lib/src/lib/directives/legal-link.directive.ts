@@ -1,16 +1,17 @@
 import { Directive, HostBinding, HostListener, Input, inject } from '@angular/core';
-import { GAUZY_ENV } from '../constants';
+import { environment } from '@gauzy/ui-config';
 import { ElectronService } from '../electron/services';
 
 export type LegalPage = 'terms' | 'privacy';
 
 /**
- * Links to the Terms of Service or the Privacy Policy this build is configured with, and opens them in the
- * user's browser, as the About window does: a desktop window must not load a website itself.
+ * Links to the Terms of Service or the Privacy Policy this build is configured with.
+ *
+ * The web marketplace renders the same forms as the desktop apps. A browser follows the link by itself; a desktop
+ * window must not load a website, so there the page opens in the user's browser, as from the About window.
  */
 @Directive({ selector: 'a[gauzyLegalLink]' })
 export class LegalLinkDirective {
-	private readonly _environment = inject(GAUZY_ENV);
 	private readonly _electronService = inject(ElectronService);
 
 	@Input({ required: true }) gauzyLegalLink!: LegalPage;
@@ -18,16 +19,21 @@ export class LegalLinkDirective {
 	@HostBinding('href')
 	get url(): string {
 		if (this.gauzyLegalLink === 'privacy') {
-			return this._environment.PLATFORM_PRIVACY_URL;
+			return environment.PLATFORM_PRIVACY_URL;
 		}
-		return this._environment.PLATFORM_TOS_URL;
+		return environment.PLATFORM_TOS_URL;
 	}
 
 	@HostListener('click', ['$event'])
 	async open(event: Event): Promise<void> {
 		// The link stands inside a checkbox label: reading the page must not tick the box
-		event.preventDefault();
 		event.stopPropagation();
-		await this._electronService.shell.openExternal(this.url);
+
+		const { shell } = this._electronService;
+		if (!shell) {
+			return;
+		}
+		event.preventDefault();
+		await shell.openExternal(this.url);
 	}
 }
