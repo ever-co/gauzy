@@ -1150,6 +1150,12 @@ export const DEFAULT_ROLE_PERMISSIONS = [
 			 * `GrantChangeSelectedOrganizationPermission1791000000861`.
 			 */
 			PermissionsEnum.CHANGE_SELECTED_ORGANIZATION,
+			/**
+			 * Reading the organization's contacts: the contact list, one contact and an employee's contacts take it, as
+			 * the contact page and count always did, so the contact pickers of the project, invoice and time screens
+			 * need it. Existing tenants get the same from `GrantManagerOrganizationContactViewPermission1791000094400`.
+			 */
+			PermissionsEnum.ORG_CONTACT_VIEW,
 			/** Inbox Permissions Start */
 			PermissionsEnum.INBOX_VIEW,
 			PermissionsEnum.REALTIME_SUBSCRIBE,

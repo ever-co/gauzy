@@ -6,11 +6,12 @@ import {
 	IOrganizationContact,
 	IOrganizationDepartment,
 	IOrganization,
-	IOrganizationTeam
+	IOrganizationTeam,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import { NbDialogRef } from '@nebular/theme';
 import { TranslateService } from '@ngx-translate/core';
-import { filter, tap } from 'rxjs/operators';
+import { distinctUntilChanged, filter, map, skip, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import {
@@ -75,6 +76,17 @@ export class InviteMutationComponent extends TranslationBaseComponent implements
 				untilDestroyed(this)
 			)
 			.subscribe();
+		// The permissions can arrive after the organization: a change of ORG_CONTACT_VIEW loads the contacts again.
+		this.store.userRolePermissions$
+			.pipe(
+				map(() => this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)),
+				distinctUntilChanged(),
+				skip(1),
+				filter(() => !!this.organization),
+				tap(() => this.loadOrganizationContacts().catch((error) => this.toastrService.danger(error))),
+				untilDestroyed(this)
+			)
+			.subscribe();
 	}
 
 	async loadOrganizationData() {
@@ -99,7 +111,15 @@ export class InviteMutationComponent extends TranslationBaseComponent implements
 		this.organizationProjects = items;
 	}
 
+	/**
+	 * Loads the contacts an invitation can name. Reading them takes ORG_CONTACT_VIEW: without it the list stays empty
+	 * and no request is made, so the departments and teams after it still load.
+	 */
 	async loadOrganizationContacts() {
+		if (!this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
+			this.organizationContacts = [];
+			return;
+		}
 		const { tenantId } = this.store.user;
 		const { id: organizationId } = this.organization;
 
