@@ -23,6 +23,7 @@ import { TenantAwareCrudService } from './../core/crud';
 import { Employee } from './../core/entities/internal';
 import { PayrollItem } from './../payroll-item/payroll-item.entity';
 import { TypeOrmPayrollItemRepository } from './../payroll-item/repository/type-orm-payroll-item.repository';
+import { assertCurrentUserBelongsToOrganization } from './../user-organization/assert-organization-membership';
 import { PayrollRun } from './payroll-run.entity';
 import { MikroOrmPayrollRunRepository } from './repository/mikro-orm-payroll-run.repository';
 import { TypeOrmPayrollRunRepository } from './repository/type-orm-payroll-run.repository';
@@ -54,6 +55,9 @@ const OPEN_STATUSES: PayrollRunStatusEnum[] = [
  *  1. Every lookup is scoped by `tenantId` AND `organizationId`. A payroll run holds what people
  *     are paid; a lookup by id alone would let any authenticated user of any tenant read or move
  *     another company's payroll.
+ *     The `organizationId` of the single-run routes is a bare query argument that no DTO validates,
+ *     so {@link findOneRun} and {@link getStatistics} check that the caller may reach it: a tenant
+ *     admin reaches every organization, anyone else only the organization of their token.
  *  2. Totals are never accepted from a caller. They are recomputed from the run's items, in
  *     integer cents, at the moment the run is processed. Summing `0.1 + 0.2` in binary floating
  *     point does not give `0.3`, and payroll is the last place to discover that.
@@ -145,6 +149,8 @@ export class PayrollRunService extends TenantAwareCrudService<PayrollRun> {
 	 * @returns the run
 	 */
 	async findOneRun(id: ID, organizationId: ID): Promise<PayrollRun> {
+		await this.assertOrganizationReachable(organizationId);
+
 		const run = await this.typeOrmRepository.findOne({
 			where: { id, tenantId: RequestContext.currentTenantId(), organizationId } as FindOptionsWhere<PayrollRun>,
 			relations: { items: true }
@@ -538,6 +544,8 @@ export class PayrollRunService extends TenantAwareCrudService<PayrollRun> {
 	 * @returns one set of totals per currency
 	 */
 	async getStatistics(organizationId: ID): Promise<IPayrollStatistics[]> {
+		await this.assertOrganizationReachable(organizationId);
+
 		const tenantId = RequestContext.currentTenantId();
 		const runs = await this.typeOrmRepository.find({
 			where: { tenantId, organizationId, status: PayrollRunStatusEnum.PAID } as FindOptionsWhere<PayrollRun>,
@@ -632,6 +640,18 @@ export class PayrollRunService extends TenantAwareCrudService<PayrollRun> {
 		}
 
 		return changes;
+	}
+
+	/**
+	 * Refuses an organization the caller may not reach: every route that reads or changes one run, and the
+	 * statistics, name their organization as a bare query argument, which no `@IsOrganizationBelongsToUser()`
+	 * DTO rule checks, so the service applies the organization boundary itself.
+	 *
+	 * @param organizationId the organization the caller named
+	 * @throws ForbiddenException when the caller may not reach it
+	 */
+	protected async assertOrganizationReachable(organizationId: ID): Promise<void> {
+		await assertCurrentUserBelongsToOrganization(this.typeOrmRepository.manager, organizationId);
 	}
 
 	/**
