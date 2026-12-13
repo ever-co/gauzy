@@ -71,29 +71,31 @@ export class NgxAuthComponent extends NbAuthComponent implements OnInit {
 	 */
 	goBack() {
 		// Access query parameters from the snapshot.
-		const returnUrl = this._route.snapshot.queryParamMap.get('returnUrl');
+		const returnUrl = appReturnPath(this._route.snapshot.queryParamMap.get('returnUrl'));
 
 		if (returnUrl) {
-			if (this.isExternalUrl(returnUrl)) {
-				// If it's an external URL, navigate to it using window.location.href.
-				window.location.href = returnUrl;
-			} else {
-				// If it's an Angular app URL, navigate within the Angular application.
-				this._router.navigate([returnUrl], { replaceUrl: true });
-			}
+			// A page of this application, with its query string: navigate within the Angular application.
+			this._router.navigateByUrl(returnUrl, { replaceUrl: true });
 		} else {
-			// Handle the case when returnUrl is not provided.
-			// You can navigate to a default route or display an error message.
+			// Handle the case when returnUrl is not provided, or is not a page of this application.
 			console.error('No return URL provided.');
 		}
 	}
+}
 
-	/**
-	 * Check if a URL is external (not part of the Angular app).
-	 */
-	isExternalUrl(url: string): boolean {
-		const location = window.location;
-		const currentOrigin = location.origin;
-		return !url.startsWith(currentOrigin);
+/**
+ * The page "Back" may return to: a path of this application only.
+ *
+ * `returnUrl` comes from the link the sign-in page was opened with, so it is followed only when it is a path of this
+ * application, inside the router; another site or any other scheme counts as no return URL.
+ *
+ * @param returnUrl The `returnUrl` query parameter.
+ * @returns The path, or `null` when it is missing or not a path of this application (`https://…`, `//host`,
+ * `javascript:…`).
+ */
+export function appReturnPath(returnUrl: string | null | undefined): string | null {
+	if (typeof returnUrl !== 'string') {
+		return null;
 	}
+	return returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/\\') ? returnUrl : null;
 }
