@@ -16,6 +16,7 @@ import {
 } from '../subscription.types';
 import {
 	assertBillingRunNamedList,
+	assertBillingRunPreviewOnly,
 	billingRunInstantOf,
 	billingRunKeyOf,
 	billingRunLimitOf,
@@ -348,6 +349,27 @@ describe('assertBillingRunNamedList', () => {
 		expect(() => assertBillingRunNamedList([])).toThrow(/^SUBSCRIPTION_BILLING_RUN_NAMED_INVALID:/);
 		expect(() => assertBillingRunNamedList(Array.from({ length: 201 }, () => SUBSCRIPTION))).toThrow(
 			BadRequestException
+		);
+	});
+});
+
+describe('assertBillingRunPreviewOnly', () => {
+	it('takes a selection, with or without preview: true', () => {
+		expect(() => assertBillingRunPreviewOnly({})).not.toThrow();
+		expect(() => assertBillingRunPreviewOnly({ preview: true })).not.toThrow();
+		expect(() => assertBillingRunPreviewOnly({ preview: undefined, async: false })).not.toThrow();
+	});
+
+	it('refuses a body that asks for a run, which the route that only previews never starts', () => {
+		expect(() => assertBillingRunPreviewOnly({ preview: false })).toThrow(/^SUBSCRIPTION_BILLING_RUN_PREVIEW_ONLY:/);
+		expect(() => assertBillingRunPreviewOnly({ preview: false })).toThrow(BadRequestException);
+	});
+
+	it('refuses a body that asks for an operation, with the code the run route refuses a preview with async with', () => {
+		expect(() => assertBillingRunPreviewOnly({ async: true })).toThrow(/^SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC:/);
+		expect(() => assertBillingRunPreviewOnly({ preview: true, async: true })).toThrow(BadRequestException);
+		expect(() => assertBillingRunPreviewOnly({ preview: false, async: true })).toThrow(
+			/^SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC:/
 		);
 	});
 });

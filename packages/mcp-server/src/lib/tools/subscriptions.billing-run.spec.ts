@@ -1,12 +1,14 @@
 /**
- * `subscriptions_billing_run` is a thin tool over `POST /subscriptions/billing-run`. Before every preview and every run
- * it checks that the route has its preview, with a request no version of the route bills anything for, and refuses
- * unless the route answers it `200` with a preview; it never remembers the answer. Called without `preview: false` it
- * then sends one request that always carries `preview: true`, which the route answers with its own preview and writes
- * nothing for. A real run names the subscriptions it bills (the first again as `subscriptionId`, so a route from before
- * the list bills only that one) and sends the caller's key as its `Idempotency-Key`, which makes the route record it as
- * an operation; a call that would reach the route's unrecorded pass is refused before it is sent. The text of a cycle
- * that failed never reaches the caller: its code and a sentence of the tool's own do.
+ * `subscriptions_billing_run` is a thin tool over `POST /subscriptions/billing-run` and its preview-only twin,
+ * `POST /subscriptions/billing-run/preview`. Called without `preview: false` it sends one request to the route that
+ * only previews, which answers what the run would do and writes nothing; an API from before that route has no route for
+ * the path and answers `404`, so no preview can bill on any version, and no preview is ever sent to the run route.
+ * Before every run the tool checks that the API has the preview-only route, with a request that bills nothing anywhere,
+ * and sends the run only after a `200` with a preview; it never remembers the answer. A real run names the
+ * subscriptions it bills (the first again as `subscriptionId`, so a route from before the list bills only that one) and
+ * sends the caller's key as its `Idempotency-Key`, which makes the route record it as an operation; a call that would
+ * reach the route's unrecorded pass is refused before it is sent. The text of a cycle that failed never reaches the
+ * caller: its code and a sentence of the tool's own do.
  *
  * Env for mcp-server module load is set in `src/test-setup.ts`.
  */
@@ -31,12 +33,17 @@ const CUSTOMER = '00000000-0000-4000-8000-000000000030';
 const OPERATION = '00000000-0000-4000-8000-000000000090';
 
 const RUN_PATH = '/api/subscriptions/billing-run';
+/** The route that only previews: an API from before it has no route for this path. */
+const PREVIEW_PATH = '/api/subscriptions/billing-run/preview';
 const AS_OF = '2026-12-01T00:00:00.000Z';
 
 /** The instant the capability check previews at: one no subscription is due by. */
 const CHECK_INSTANT = '1970-01-01T00:00:00.000Z';
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const NO_RUN_PREVIEW = "This API does not have the billing run route's preview";
+/** What a run is refused with when the check before it is not answered with a preview. */
+const ROUTE_UNCONFIRMED = 'This API did not confirm the route that only previews a billing run';
+/** What a preview is refused with on an API that has no route for it. */
+const NO_PREVIEW_ROUTE = 'This API does not serve the route that only previews a billing run';
 
 /** What a cycle threw as the route passes it on: text no caller should read. */
 const DRIVER_ERROR =
@@ -114,7 +121,7 @@ function acmeOutcome(): Record<string, unknown> {
 	};
 }
 
-/** How the route with its preview answers the check: `200`, the made-up subscription refused by name. */
+/** How the route that only previews answers the check: `200`, the made-up subscription refused by name. */
 function previewOfCheck(subscriptionId: unknown): RouteAnswer {
 	return {
 		status: 200,
@@ -135,10 +142,11 @@ function previewOfCheck(subscriptionId: unknown): RouteAnswer {
 	};
 }
 
-/** How the route before its preview answers the check: it looks the one subscription up and does not find it. */
+/** How an API from before the preview-only route answers its path: no route serves it, whatever the body says. */
+const NO_SUCH_ROUTE = 'Cannot POST /api/subscriptions/billing-run/preview';
 const legacyNotFound: RouteAnswer = {
 	status: 404,
-	data: { statusCode: 404, message: 'The subscription was not found.' }
+	data: { statusCode: 404, message: NO_SUCH_ROUTE }
 };
 
 /** A refusal as the HTTP client throws it: the request it sent, with the caller's token, and the API's answer. */
@@ -154,6 +162,9 @@ const unexpectedCall = () => Promise.reject(new Error('An unexpected call reache
 
 /** Whether a request is the capability check: the only one the tool sends as of 1970. */
 const isCheck = (body: unknown) => (body as { asOf?: unknown } | null)?.asOf === CHECK_INSTANT;
+
+/** Whether a request's body asks for a preview. */
+const asksPreview = (body: unknown) => (body as { preview?: unknown } | null)?.preview === true;
 
 /** What a spec opened before its setup ended: nothing, the server, or the server and its client. */
 interface Opened {
@@ -216,6 +227,8 @@ describe('subscriptions_billing_run', () => {
 	const sentBodies = () => sent().map(([, body]) => JSON.parse(JSON.stringify(body)));
 	/** Which requests were checks, in the order the tool sent them. */
 	const checkOrder = () => post.mock.calls.map(([, body]) => isCheck(body));
+	/** The route each request went to, in the order the tool sent them. */
+	const paths = () => post.mock.calls.map(([path]) => path);
 
 	beforeEach(async () => {
 		jest.spyOn(authManager, 'getDefaultParams').mockReturnValue({ tenantId: TENANT, organizationId: ORGANIZATION });
@@ -229,7 +242,15 @@ describe('subscriptions_billing_run', () => {
 		run = marieRun();
 		post = jest
 			.spyOn(apiClient, 'post')
-			.mockImplementation(async (_path: string, body: unknown, config?: AxiosRequestConfig) => {
+			.mockImplementation(async (path: string, body: unknown, config?: AxiosRequestConfig) => {
+				// The API as it routes: the preview-only route answers a preview and the run route runs, whatever the body
+				// says. A preview sent to the run route would be answered as a run, which is what the tool must never do.
+				if (path === RUN_PATH) {
+					return (await runAnswer(config)) as never;
+				}
+				if (path !== PREVIEW_PATH) {
+					return unexpectedCall() as never;
+				}
 				if (isCheck(body)) {
 					// As the HTTP client decides: the request's own rule for the status, or any 2xx.
 					const answer = await checkAnswer((body as { subscriptionId: unknown }).subscriptionId);
@@ -239,10 +260,7 @@ describe('subscriptions_billing_run', () => {
 					}
 					return answer.data as never;
 				}
-				if ((body as { preview?: unknown } | null)?.preview === true) {
-					return (await previewAnswer()) as never;
-				}
-				return (await runAnswer(config)) as never;
+				return (await previewAnswer()) as never;
 			});
 		otherCalls = [
 			jest.spyOn(apiClient, 'get').mockImplementation(unexpectedCall),
@@ -265,6 +283,13 @@ describe('subscriptions_billing_run', () => {
 		try {
 			for (const other of otherCalls) {
 				expect(other).not.toHaveBeenCalled();
+			}
+			// Whatever a spec did: nothing that asks for a preview reached the route that runs, every request to that
+			// route carried a key, and nothing but previews went to the route that only previews.
+			for (const [path, body, config] of post.mock.calls) {
+				expect([RUN_PATH, PREVIEW_PATH]).toContain(path);
+				expect(asksPreview(body)).toBe(path === PREVIEW_PATH);
+				expect(typeof config?.headers?.['Idempotency-Key']).toBe(path === RUN_PATH ? 'string' : 'undefined');
 			}
 		} finally {
 			await closeOpened(opened);
@@ -298,17 +323,21 @@ describe('subscriptions_billing_run', () => {
 			expect(tool.annotations).toEqual(TOOL_HINTS.destructive);
 			expect(tool.description).toContain('Show that preview to the person');
 			expect(tool.description).toContain('idempotencyKey, which is required');
-			expect(tool.description).toContain('the tool checks that the route has its preview');
-			expect(tool.description).toContain('does not check that a payer can be charged');
+			expect(tool.description).toContain('The preview is read from a route that only previews');
+			expect(tool.description).toContain('POST /subscriptions/billing-run/preview');
+			expect(tool.description).toContain('Before every run the tool also checks that route');
+			expect(tool.description).toContain('as a FAIL line with the code the run would record');
+			expect(tool.description).toContain('it does not ask the payment provider');
 			expect(tool.description).toContain('A previewToken guards the first attempt of a run');
 		});
 
-		it('declares a domain preview over the billing run route, under SUBSCRIPTIONS_BILL', () => {
+		it('declares a domain preview read from the preview-only route, over the billing run route, under SUBSCRIPTIONS_BILL', () => {
 			expect(declaredToolMetadata('subscriptions_billing_run')).toEqual({
 				group: 'subscriptions',
 				feature: 'FEATURE_SUBSCRIPTION',
 				permissions: ['SUBSCRIPTIONS_BILL'],
 				route: { method: 'POST', path: RUN_PATH },
+				reads: [{ method: 'POST', path: PREVIEW_PATH }],
 				writes: true,
 				preview: 'domain',
 				derivedEffects: true,
@@ -330,14 +359,14 @@ describe('subscriptions_billing_run', () => {
 		});
 	});
 
-	describe('the check that the route has its preview', () => {
-		it('previews a made-up subscription as of 1970 with no key, accepting only a 200, then sends the one preview', async () => {
-			const answer = await call({ planId: PLAN });
+	describe('the check before a run that the API has the route that only previews', () => {
+		it('previews a made-up subscription as of 1970 on that route with no key, accepting only a 200, then sends the run', async () => {
+			const answer = await call(run);
 
 			expect(answer.isError).toBeFalsy();
 			expect(post).toHaveBeenCalledTimes(2);
 			const [path, body, config] = post.mock.calls[0];
-			expect(path).toBe(RUN_PATH);
+			expect(path).toBe(PREVIEW_PATH);
 			expect(Object.keys(body).sort()).toEqual(['asOf', 'preview', 'subscriptionId']);
 			expect(body).toMatchObject({ asOf: CHECK_INSTANT, preview: true });
 			expect(body.subscriptionId).toMatch(UUID_V4);
@@ -350,13 +379,18 @@ describe('subscriptions_billing_run', () => {
 				false,
 				false
 			]);
-			expect(sentBodies()).toEqual([{ planId: PLAN, preview: true }]);
-			expect(post.mock.calls[1][1]).toEqual({ planId: PLAN, preview: true });
+			expect(paths()).toEqual([PREVIEW_PATH, RUN_PATH]);
+			expect(post.mock.calls[1][1]).toEqual({
+				subscriptionId: MONTHLY,
+				subscriptionIds: [MONTHLY, RESUMED],
+				asOf: AS_OF
+			});
+			expect(post.mock.calls[1][2]).toEqual({ headers: { 'Idempotency-Key': run.idempotencyKey } });
 		});
 
 		it('takes a new subscription id for every check', async () => {
-			await call({});
-			await call({});
+			await call(run);
+			await call(marieRun());
 
 			const [first, second] = checks().map(([, body]) => body.subscriptionId);
 			expect(checks()).toHaveLength(2);
@@ -367,13 +401,10 @@ describe('subscriptions_billing_run', () => {
 		});
 
 		it.each([
-			['a 404, as every route before the preview answers it', legacyNotFound],
+			['a 404, as every API from before the route answers its path', legacyNotFound],
+			['a 400', { status: 400, data: { message: ['asOf must be a Date'] } }],
 			[
-				'a 400, as the first route answers its instant',
-				{ status: 400, data: { message: ['asOf must be a Date'] } }
-			],
-			[
-				'a 201 with a pass, as a route without the preview answers a POST',
+				'a 201 with a pass',
 				{
 					status: 201,
 					data: { examined: 0, billed: 0, failed: 0, skipped: 0, results: [] }
@@ -386,85 +417,63 @@ describe('subscriptions_billing_run', () => {
 			['a 201 that says preview: true', { status: 201, data: { preview: true, lines: [] } }],
 			['a 200 whose preview is not true', { status: 200, data: { preview: 'true', lines: [] } }],
 			['a 403', { status: 403, data: { message: 'Forbidden resource' } }]
-		])('refuses a preview when the check gets %s, and sends nothing else', async (_case, answer: RouteAnswer) => {
+		])('refuses a run when the check gets %s, and sends no run', async (_case, answer: RouteAnswer) => {
 			checkAnswer = async () => answer;
-
-			const refused = await call({ asOf: AS_OF });
-
-			expect(refused.isError).toBe(true);
-			expect(refused.content[0].text).toContain('Could not preview the billing run');
-			expect(refused.content[0].text).toContain(NO_RUN_PREVIEW);
-			expect(refused.content[0].text).toContain('Nothing was billed.');
-			expect(refused.content[0].text).not.toContain('marie-secret-token');
-			expect(post).toHaveBeenCalledTimes(1);
-			expect(checks()).toHaveLength(1);
-		});
-
-		it('refuses when the check gets no answer, and sends nothing else', async () => {
-			checkAnswer = () => Promise.reject(new Error('connect ECONNREFUSED 10.0.0.5:3000'));
-
-			const refused = await call({});
-
-			expect(refused.isError).toBe(true);
-			expect(refused.content[0].text).toContain(NO_RUN_PREVIEW);
-			expect(refused.content[0].text).not.toContain('10.0.0.5');
-			expect(post).toHaveBeenCalledTimes(1);
-			expect(warn).toHaveBeenCalledWith(expect.stringContaining("the check of the route's preview failed"));
-		});
-
-		it('checks before a real run, and sends the run only after a 200 preview', async () => {
-			const answer = await call(run);
-
-			expect(answer.isError).toBeFalsy();
-			expect(checkOrder()).toEqual([true, false]);
-			expect(post.mock.calls[1][1]).toEqual({
-				subscriptionId: MONTHLY,
-				subscriptionIds: [MONTHLY, RESUMED],
-				asOf: AS_OF
-			});
-			expect(post.mock.calls[1][2]).toEqual({ headers: { 'Idempotency-Key': run.idempotencyKey } });
-		});
-
-		it('refuses a real run on an API without the preview after the check, and sends no run', async () => {
-			checkAnswer = async () => legacyNotFound;
 
 			const refused = await call(run);
 
 			expect(refused.isError).toBe(true);
 			expect(refused.content[0].text).toContain('Could not run the billing');
-			expect(refused.content[0].text).toContain(NO_RUN_PREVIEW);
-			expect(post).toHaveBeenCalledTimes(1);
+			expect(refused.content[0].text).toContain(ROUTE_UNCONFIRMED);
+			expect(refused.content[0].text).toContain('Nothing was billed.');
+			expect(refused.content[0].text).not.toContain('marie-secret-token');
+			expect(paths()).toEqual([PREVIEW_PATH]);
+			expect(checks()).toHaveLength(1);
 			expect(post.mock.calls[0][2].headers).toBeUndefined();
 		});
 
-		it('checks before every preview and every run, remembering no confirmation', async () => {
+		it('refuses a run when the check gets no answer, and sends no run', async () => {
+			checkAnswer = () => Promise.reject(new Error('connect ECONNREFUSED 10.0.0.5:3000'));
+
+			const refused = await call(run);
+
+			expect(refused.isError).toBe(true);
+			expect(refused.content[0].text).toContain(ROUTE_UNCONFIRMED);
+			expect(refused.content[0].text).not.toContain('10.0.0.5');
+			expect(paths()).toEqual([PREVIEW_PATH]);
+			expect(warn).toHaveBeenCalledWith(expect.stringContaining('the check of the preview route failed'));
+		});
+
+		it('checks before every run and before no preview, remembering no confirmation', async () => {
 			await call({});
 			await call({ asOf: AS_OF, subscriptionIds: [MONTHLY, RESUMED] });
 			await call(run);
+			await call(marieRun());
 
-			expect(checkOrder()).toEqual([true, false, true, false, true, false]);
-			expect(sent().map(([, body]) => body.preview === true)).toEqual([true, true, false]);
+			expect(checkOrder()).toEqual([false, false, true, false, true, false]);
+			expect(paths()).toEqual([PREVIEW_PATH, PREVIEW_PATH, PREVIEW_PATH, RUN_PATH, PREVIEW_PATH, RUN_PATH]);
 		});
 
-		it('refuses the next preview once a confirmed API answers the check without its preview', async () => {
+		it('refuses the next run once a confirmed API answers the check without the route', async () => {
 			const answers = [previewOfCheck(MONTHLY), legacyNotFound];
 			checkAnswer = async () => answers.shift() ?? legacyNotFound;
 
-			const answered = await call({ asOf: AS_OF });
-			const refused = await call({ asOf: AS_OF });
+			const answered = await call(run);
+			const refused = await call(marieRun());
 
 			expect(answered.isError).toBeFalsy();
 			expect(refused.isError).toBe(true);
-			expect(refused.content[0].text).toContain(NO_RUN_PREVIEW);
+			expect(refused.content[0].text).toContain(ROUTE_UNCONFIRMED);
 			expect(checkOrder()).toEqual([true, false, true]);
+			expect(paths()).toEqual([PREVIEW_PATH, RUN_PATH, PREVIEW_PATH]);
 		});
 
 		it('never remembers a refusal: the call after it checks again', async () => {
 			const answers = [legacyNotFound];
 			checkAnswer = async (subscriptionId) => answers.shift() ?? previewOfCheck(subscriptionId);
 
-			const refused = await call({});
-			const answered = await call({});
+			const refused = await call(run);
+			const answered = await call(run);
 
 			expect(refused.isError).toBe(true);
 			expect(answered.isError).toBeFalsy();
@@ -474,24 +483,51 @@ describe('subscriptions_billing_run', () => {
 	});
 
 	describe('its preview, the default', () => {
-		it("answers the route's own preview from one POST that carries preview: true, and writes nothing else", async () => {
+		it('answers the preview of the route that only previews from one POST, with no check before it, and writes nothing else', async () => {
 			const answer = await call({ planId: PLAN, customerId: CUSTOMER });
 
 			expect(answer.isError).toBeFalsy();
-			expect(post).toHaveBeenCalledTimes(2);
-			expect(checks()).toHaveLength(1);
-			expect(sent()).toHaveLength(1);
-			const [path, body, config] = sent()[0];
-			expect(path).toBe(RUN_PATH);
+			expect(post).toHaveBeenCalledTimes(1);
+			expect(checks()).toHaveLength(0);
+			const [path, body, config] = post.mock.calls[0];
+			expect(path).toBe(PREVIEW_PATH);
 			expect(JSON.parse(JSON.stringify(body))).toEqual({ planId: PLAN, customerId: CUSTOMER, preview: true });
 			expect(sentBodies()[0]).not.toHaveProperty('subscriptionId');
 			expect(config).toBeUndefined();
 			expect(parsed(answer)).toEqual({
 				preview: true,
 				effects: acmePreview(),
-				warnings: [expect.stringContaining(`Previewed as of ${AS_OF}`), expect.stringContaining('payer')],
+				warnings: [
+					expect.stringContaining(`Previewed as of ${AS_OF}`),
+					expect.stringContaining('It does not ask the payment provider')
+				],
 				previewToken: expect.any(String)
 			});
+		});
+
+		it('never sends a preview to the route that runs, whatever the call states', async () => {
+			await call({});
+			await call({ preview: true, planId: PLAN });
+			await call({ subscriptionIds: [MONTHLY, RESUMED], asOf: AS_OF });
+			await call({ preview: true, subscriptionIds: [MONTHLY], asOf: AS_OF, async: true, limit: 5 });
+
+			expect(paths()).toEqual([PREVIEW_PATH, PREVIEW_PATH, PREVIEW_PATH, PREVIEW_PATH]);
+			expect(post.mock.calls.every(([, , config]) => config === undefined)).toBe(true);
+		});
+
+		it('refuses a preview on an API from before the route (404), saying nothing was billed, and asks no other route', async () => {
+			previewAnswer = () => Promise.reject(refusalOf(404, NO_SUCH_ROUTE));
+
+			const answer = await call({ planId: PLAN });
+
+			expect(answer.isError).toBe(true);
+			expect(answer.content[0].text).toContain('Could not preview the billing run');
+			expect(answer.content[0].text).toContain(NO_PREVIEW_ROUTE);
+			expect(answer.content[0].text).toContain('FEATURE_SUBSCRIPTION is off');
+			expect(answer.content[0].text).toContain('Nothing was billed.');
+			expect(answer.content[0].text).not.toContain('marie-secret-token');
+			expect(answer.content[0].text).not.toContain('previewToken');
+			expect(paths()).toEqual([PREVIEW_PATH]);
 		});
 
 		it('sends preview: true whether the caller states it or not, and never async, a limit or the subscriptionId it states', async () => {
@@ -511,8 +547,7 @@ describe('subscriptions_billing_run', () => {
 				{ subscriptionId: MONTHLY, subscriptionIds: [MONTHLY], preview: true }
 			]);
 			expect(sent().every(([, , config]) => config === undefined)).toBe(true);
-			expect(checks().map(([, body]) => body.subscriptionId)).not.toContain(MONTHLY);
-			expect(checks().map(([, body]) => body.subscriptionId)).not.toContain(RESUMED);
+			expect(checks()).toHaveLength(0);
 		});
 
 		it('sends the first named subscription again as subscriptionId with a named preview', async () => {
@@ -534,7 +569,7 @@ describe('subscriptions_billing_run', () => {
 			expect(sentBodies()[0]).not.toHaveProperty('subscriptionId');
 		});
 
-		it('says to run with the asOf it was read at only when the call stated none, and warns of the payer only for a cycle billed', async () => {
+		it('says to run with the asOf it was read at only when the call stated none, and warns of the provider only for a cycle billed', async () => {
 			preview = { ...acmePreview(), lines: [(acmePreview().lines as unknown[])[2]], totals: [] };
 
 			const stated = parsed(await call({ asOf: AS_OF }));
@@ -546,6 +581,52 @@ describe('subscriptions_billing_run', () => {
 					"subscription's period starts at the run's own instant: run with asOf " +
 					`${AS_OF} and the subscriptionIds of these lines to bill what this preview shows.`
 			]);
+		});
+
+		it('shows a subscription without a payment method as the line the route fails, with its code, and warns what a run of it does', async () => {
+			const [billed] = acmePreview().lines as unknown[];
+			const unpaid = {
+				subscriptionId: RESUMED,
+				customerId: CUSTOMER,
+				decision: 'FAIL',
+				reason: 'SUBSCRIPTION_PAYMENT_METHOD_MISSING',
+				message: 'No payment instrument is remembered for this subscription, so the cycle cannot be charged.',
+				planId: PLAN,
+				planChange: { planId: PLAN, applies: true },
+				periodStart: AS_OF,
+				periodEnd: '2027-01-01T00:00:00.000Z',
+				billingDate: AS_OF
+			};
+			preview = {
+				...acmePreview(),
+				examined: 2,
+				totals: [{ currency: 'EUR', amount: '120.000000', cycles: 1 }],
+				lines: [billed, unpaid]
+			};
+
+			const both = parsed(await call({ asOf: AS_OF }));
+
+			expect(both.effects.totals).toEqual([{ currency: 'EUR', amount: '120.000000', cycles: 1 }]);
+			expect(both.effects.lines).toEqual([
+				billed,
+				{
+					...unpaid,
+					message:
+						"The run would fail this cycle; reason says why. The route's own text is left out of this answer."
+				}
+			]);
+			expect(both.warnings).toEqual([
+				expect.stringContaining('It does not ask the payment provider'),
+				expect.stringContaining('A line with decision FAIL is not billed')
+			]);
+			expect(both.warnings[1]).toContain('records the failed attempt');
+			expect(both.warnings[1]).toContain('still settles a plan change scheduled for the period');
+
+			preview = { ...acmePreview(), examined: 1, totals: [], lines: [unpaid] };
+
+			const failing = parsed(await call({ asOf: AS_OF }));
+
+			expect(failing.warnings).toEqual([expect.stringContaining('A line with decision FAIL is not billed')]);
 		});
 
 		it('withholds the text of a line the run would fail, keeping its code, and keeps the text of the other lines', async () => {
@@ -597,16 +678,16 @@ describe('subscriptions_billing_run', () => {
 			}
 		});
 
-		it('refuses an answer that is not a preview, even right after the check', async () => {
+		it('refuses an answer that is not a preview, and sends no run', async () => {
 			preview = { examined: 1, billed: 1, failed: 0, skipped: 0, results: [] };
 
 			const answer = await call({});
 
 			expect(answer.isError).toBe(true);
 			expect(answer.content[0].text).toContain('Could not preview the billing run');
-			expect(answer.content[0].text).toContain('answered no preview');
+			expect(answer.content[0].text).toContain('answered something that is no preview');
 			expect(answer.content[0].text).not.toContain('previewToken');
-			expect(checkOrder()).toEqual([true, false]);
+			expect(paths()).toEqual([PREVIEW_PATH]);
 		});
 
 		it("answers a refusal of the route with the API's reason only, never the request or its token", async () => {
@@ -620,6 +701,7 @@ describe('subscriptions_billing_run', () => {
 			expect(answer.isError).toBe(true);
 			expect(answer.content[0].text).toContain('Could not preview the billing run');
 			expect(answer.content[0].text).toContain('SUBSCRIPTION_BILLING_RUN_FUTURE_DATE');
+			expect(answer.content[0].text).not.toContain(NO_PREVIEW_ROUTE);
 			expect(answer.content[0].text).not.toContain('marie-secret-token');
 		});
 	});
@@ -890,7 +972,7 @@ describe('subscriptions_billing_run', () => {
 	describe('a real run committed with its previewToken', () => {
 		const selection = { subscriptionIds: [MONTHLY, RESUMED], asOf: AS_OF };
 
-		it('checks before its preview and before its run, reads the preview again, then runs', async () => {
+		it('reads the preview again from the route that only previews, checks before its run, then runs', async () => {
 			const { previewToken } = parsed(await call(selection));
 
 			const answer = await call({ ...run, previewToken });
@@ -902,20 +984,21 @@ describe('subscriptions_billing_run', () => {
 				{ ...sentSelection, preview: true },
 				sentSelection
 			]);
-			// The preview call, then the commit: a check before the preview it reads again and another before the run.
-			expect(checkOrder()).toEqual([true, false, true, false, true, false]);
+			// The preview call, then the commit: the preview it reads again, the check before the run, the run.
+			expect(checkOrder()).toEqual([false, false, true, false]);
+			expect(paths()).toEqual([PREVIEW_PATH, PREVIEW_PATH, PREVIEW_PATH, RUN_PATH]);
 		});
 
 		it('sends no run when the check before it fails, after the preview it read again matched', async () => {
 			const { previewToken } = parsed(await call(selection));
-			const answers = [previewOfCheck(MONTHLY), legacyNotFound];
-			checkAnswer = async () => answers.shift() ?? legacyNotFound;
+			checkAnswer = async () => legacyNotFound;
 
 			const answer = await call({ ...run, previewToken });
 
 			expect(answer.isError).toBe(true);
-			expect(answer.content[0].text).toContain(NO_RUN_PREVIEW);
-			expect(checkOrder()).toEqual([true, false, true, false, true]);
+			expect(answer.content[0].text).toContain(ROUTE_UNCONFIRMED);
+			expect(checkOrder()).toEqual([false, false, true]);
+			expect(paths()).toEqual([PREVIEW_PATH, PREVIEW_PATH, PREVIEW_PATH]);
 			expect(sentBodies().every((body) => body.preview === true)).toBe(true);
 		});
 
@@ -991,7 +1074,7 @@ describe('subscriptions_billing_run', () => {
 				'A previewToken commits only a run previewed and committed as of the same stated asOf'
 			);
 			expect(sent()).toHaveLength(1);
-			expect(checks()).toHaveLength(1);
+			expect(checks()).toHaveLength(0);
 		});
 
 		it('refuses a token on a run that names no subscriptions before anything is sent', async () => {
@@ -1007,7 +1090,7 @@ describe('subscriptions_billing_run', () => {
 			expect(answer.isError).toBe(true);
 			expect(answer.content[0].text).toContain('A run names the subscriptions it bills');
 			expect(sent()).toHaveLength(1);
-			expect(checks()).toHaveLength(1);
+			expect(checks()).toHaveLength(0);
 		});
 	});
 });

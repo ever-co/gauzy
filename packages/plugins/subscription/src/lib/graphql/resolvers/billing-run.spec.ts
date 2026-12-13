@@ -1,14 +1,20 @@
 /**
- * `runSubscriptionBilling` and `subscriptionBillingRunPreview`, beside their REST twin `POST /subscriptions/billing-run`.
+ * `runSubscriptionBilling` and `subscriptionBillingRunPreview`, beside their REST twins `POST /subscriptions/billing-run`
+ * and `POST /subscriptions/billing-run/preview`.
  *
  * The mutation's input and payload only gain members, every one optional: the input it has always taken runs the pass
  * it has always run and answers as it always has, while a list of subscriptions, a plan or a customer records the run
- * as an operation, as the route does. The preview is a read of what that run would do, under the run's grant.
+ * as an operation, as the route does. The preview is a read of what that run would do, under the run's grant; over
+ * REST it has a route of its own that can only preview, which an API from before the preview answers `404`.
  *
- * Nothing is doubled here but the services: the resolver and the document are the real ones.
+ * Nothing is doubled here but the services: the controller, the resolver and the document are the real ones.
  */
 
-import { PERMISSIONS_METADATA } from '@gauzy/constants';
+import { HTTP_CODE_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { RequestMethod } from '@nestjs/common';
+import { featureFlagsOf } from '@gauzy/common';
+import { FEATURE_METADATA, PERMISSIONS_METADATA } from '@gauzy/constants';
+import { IDEMPOTENT_METADATA_KEY, VERSIONED_METADATA_KEY } from '@gauzy/core';
 import {
 	FieldDefinitionNode,
 	InputObjectTypeDefinitionNode,
@@ -16,7 +22,9 @@ import {
 	ObjectTypeExtensionNode,
 	TypeNode
 } from 'graphql';
+import { SubscriptionFeatures } from '../../subscription.features';
 import { SubscriptionPermissions } from '../../subscription.permissions';
+import { SubscriptionController } from '../../subscription/subscription.controller';
 import { schemaExtensions } from '../schema-extensions';
 import { SubscriptionResolver } from './subscription.resolver';
 
@@ -212,5 +220,97 @@ describe('subscriptionBillingRunPreview', () => {
 			/^SUBSCRIPTION_BILLING_RUN_NAMED_INVALID:/
 		);
 		expect(runs.preview).not.toHaveBeenCalled();
+	});
+});
+
+describe('POST /subscriptions/billing-run/preview — the route that only previews', () => {
+	const route = SubscriptionController.prototype.billingRunPreview;
+	const runRoute = SubscriptionController.prototype.billingRun;
+
+	/** The names of the guards a handler runs under: its class's chain, then any it states itself. */
+	const guardNamesOf = (handler: object): string[] =>
+		[
+			...(Reflect.getMetadata('__guards__', SubscriptionController) ?? []),
+			...(Reflect.getMetadata('__guards__', handler) ?? [])
+		].map((guard: Function) => guard.name);
+
+	/** The feature codes a handler is gated by: its own when it states any, else its class's. */
+	const featuresOf = (handler: object): string[] =>
+		featureFlagsOf(
+			Reflect.getMetadata(FEATURE_METADATA, handler) ??
+				Reflect.getMetadata(FEATURE_METADATA, SubscriptionController)
+		);
+
+	it('is a POST of its own under the run route, which an API without it cannot match', () => {
+		expect(Reflect.getMetadata(PATH_METADATA, SubscriptionController)).toBe('/subscriptions');
+		expect(Reflect.getMetadata(PATH_METADATA, route)).toBe('billing-run/preview');
+		expect(Reflect.getMetadata(METHOD_METADATA, route)).toBe(RequestMethod.POST);
+		expect(Reflect.getMetadata(PATH_METADATA, runRoute)).toBe('billing-run');
+
+		// No other POST of the controller matches the path: each takes one segment, or an id and a fixed word that is
+		// not `preview`. So `POST /subscriptions/billing-run/preview` reaches this handler or, before it existed, none.
+		const posts = Object.getOwnPropertyNames(SubscriptionController.prototype)
+			.map((name) => (SubscriptionController.prototype as unknown as Record<string, object>)[name])
+			.filter((handler) => typeof handler === 'function' && handler !== route)
+			.filter((handler) => Reflect.getMetadata(METHOD_METADATA, handler) === RequestMethod.POST)
+			.map((handler) => String(Reflect.getMetadata(PATH_METADATA, handler)));
+
+		expect(posts).toContain('billing-run');
+		expect(posts.filter((path) => path.split('/').length === 2 && path.endsWith('/preview'))).toEqual([]);
+	});
+
+	it('answers 200, as the run route answers its preview', () => {
+		expect(Reflect.getMetadata(HTTP_CODE_METADATA, route)).toBe(200);
+	});
+
+	it('runs under the grant the run needs, the grant of the run route and of the GraphQL preview', () => {
+		const grant = Reflect.getMetadata(PERMISSIONS_METADATA, route);
+
+		expect(grant).toEqual([SubscriptionPermissions.SUBSCRIPTIONS_BILL]);
+		expect(grant).toEqual(Reflect.getMetadata(PERMISSIONS_METADATA, runRoute));
+		expect(grant).toEqual(
+			Reflect.getMetadata(
+				PERMISSIONS_METADATA,
+				(SubscriptionResolver.prototype as unknown as Record<string, object>)['subscriptionBillingRunPreview']
+			)
+		);
+		// Not the class's read grant: the preview lists what each subscription would be charged.
+		expect(Reflect.getMetadata(PERMISSIONS_METADATA, SubscriptionController)).toEqual([
+			SubscriptionPermissions.SUBSCRIPTIONS_VIEW
+		]);
+	});
+
+	it('runs in the caller’s tenant, under the run route’s guards and feature code, and states none of its own', () => {
+		expect(guardNamesOf(route)).toEqual(['TenantPermissionGuard', 'PermissionGuard', 'FeatureFlagGuard']);
+		expect(guardNamesOf(route)).toEqual(guardNamesOf(runRoute));
+		expect(Reflect.getMetadata('__guards__', route)).toBeUndefined();
+		expect(featuresOf(route)).toEqual([SubscriptionFeatures.SUBSCRIPTION]);
+		expect(featuresOf(route)).toEqual(featuresOf(runRoute));
+	});
+
+	it('claims no retry key and no version: it records nothing a retry or a stale read could repeat', () => {
+		expect(Reflect.getMetadata(IDEMPOTENT_METADATA_KEY, route)).toBeUndefined();
+		expect(Reflect.getMetadata(VERSIONED_METADATA_KEY, route)).toBeUndefined();
+	});
+
+	it('reaches the preview the GraphQL field reaches, with the same selection, and nothing that bills', async () => {
+		const service = { runBilling: jest.fn(async () => PASSED) };
+		const runs = {
+			preview: jest.fn(async () => ({ preview: true, examined: 0, totals: [], lines: [] })),
+			start: jest.fn(),
+			run: jest.fn()
+		};
+		const controller = new SubscriptionController(service as never, runs as never);
+		const resolver = new SubscriptionResolver(service as never, {} as never, {} as never, runs as never);
+		const selection = { subscriptionIds: [SUBSCRIPTION, OTHER], planId: OTHER };
+
+		const overRest = await controller.billingRunPreview(selection);
+		const overGraphql = await resolver.subscriptionBillingRunPreview(selection);
+
+		expect(overRest).toEqual(overGraphql);
+		expect(runs.preview.mock.calls).toEqual([[selection], [selection]]);
+		expect(runs.run).not.toHaveBeenCalled();
+		expect(runs.start).not.toHaveBeenCalled();
+		expect(service.runBilling).not.toHaveBeenCalled();
 	});
 });

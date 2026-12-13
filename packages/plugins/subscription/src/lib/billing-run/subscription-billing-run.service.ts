@@ -128,6 +128,8 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	/**
 	 * What a run would do, written nowhere: the subscriptions it takes, each with the decision `billCycle` takes for it
 	 * and, for a cycle it bills, the plan, the period and the amount; the held and refused ones; the totals per currency.
+	 * A cycle the run could not charge (no payment method remembered, a payer that may not be charged) is a line that
+	 * fails with the run's own code, and is left out of the totals.
 	 *
 	 * @param request The run's filters and instant.
 	 * @param now The moment the preview is asked for.

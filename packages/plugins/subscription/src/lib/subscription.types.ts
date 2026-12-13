@@ -621,7 +621,10 @@ export enum SubscriptionBillingRunDecision {
 	SKIP = 'SKIP',
 	/** Refuses it: it starts, or its cycle is due, after the run's instant. */
 	REFUSE = 'REFUSE',
-	/** Cannot price its cycle; the run records the failure and the next run tries again. */
+	/**
+	 * Cannot bill its cycle: it cannot be priced, or it cannot be charged (no order capability, no payment method
+	 * remembered, a payer that may not be charged). The run records the failure and a later run tries again.
+	 */
 	FAIL = 'FAIL'
 }
 
@@ -643,9 +646,15 @@ export interface ISubscriptionBillingRunLine {
 	/** A stable code for a decision other than `BILL`. */
 	reason?: string;
 	message?: string;
-	/** The plan the cycle bills: the scheduled plan when a change scheduled for the period applies first. */
+	/**
+	 * The plan the cycle bills: the scheduled plan when a change scheduled for the period applies first. A cycle that
+	 * fails because it cannot be charged states it too: the run opens the period on that plan before the charge fails.
+	 */
 	planId?: ID;
-	/** The plan change the cycle settles first, when one is scheduled for its period. */
+	/**
+	 * The plan change the cycle settles first, when one is scheduled for its period. The run settles it whether or not
+	 * the charge then goes through, so a cycle that fails because it cannot be charged states it as well.
+	 */
 	planChange?: ISubscriptionBillingRunPlanChange;
 	/** True when the cycle first resumes a subscription whose pause has run out. */
 	resumes?: boolean;

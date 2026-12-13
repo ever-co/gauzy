@@ -463,3 +463,26 @@ export function billingRunModeOf(ask: ISubscriptionBillingRunAsk): SubscriptionB
 
 	return SubscriptionBillingRunMode.PASS;
 }
+
+/**
+ * Refuses, on the route that only previews (`POST /subscriptions/billing-run/preview`), a body that asks for something
+ * else: `async` asks for a run's operation, `preview: false` for the run itself. That route reaches nothing that
+ * bills, so it would preview either way; it says so instead of answering a preview to a caller that asked for a run.
+ *
+ * @param ask What the caller asked of the run.
+ * @throws BadRequestException `SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC` when an operation is asked,
+ * `SUBSCRIPTION_BILLING_RUN_PREVIEW_ONLY` when a run is.
+ */
+export function assertBillingRunPreviewOnly(ask: Pick<ISubscriptionBillingRunAsk, 'preview' | 'async'>): void {
+	if (ask.async === true) {
+		throw new BadRequestException(
+			'SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC: a preview answers at once and starts no operation; send it without async.'
+		);
+	}
+
+	if (ask.preview === false) {
+		throw new BadRequestException(
+			'SUBSCRIPTION_BILLING_RUN_PREVIEW_ONLY: this route only previews a run and bills nothing; a run is sent to POST /subscriptions/billing-run.'
+		);
+	}
+}

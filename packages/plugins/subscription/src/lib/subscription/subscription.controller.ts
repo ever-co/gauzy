@@ -60,7 +60,7 @@ import {
 	ISubscriptionUpcomingBilling,
 	SubscriptionBillingRunMode
 } from '../subscription.types';
-import { billingRunModeOf } from '../billing-run/subscription-billing-run.rules';
+import { assertBillingRunPreviewOnly, billingRunModeOf } from '../billing-run/subscription-billing-run.rules';
 import { SubscriptionBillingRunService } from '../billing-run/subscription-billing-run.service';
 import { Subscription } from './subscription.entity';
 import { SubscriptionService } from './subscription.service';
@@ -516,7 +516,8 @@ export class SubscriptionController extends CrudController<Subscription> {
 	 * run per organization, and answers what it did with the run's operation, its held and its refused
 	 * subscriptions. `preview` answers `200` with what the run would do, writing nothing; `async` answers `202` with
 	 * the run's handle and lets it go on. A recorded run retried under the same `Idempotency-Key` answers with the
-	 * run its first attempt started.
+	 * run its first attempt started. A caller that must never start a run by accident previews through
+	 * `POST /subscriptions/billing-run/preview` instead, which an API without the preview answers `404`.
 	 *
 	 * @param entity The instant to run against, how many subscriptions one pass may take, which subscriptions, and
 	 * how the run answers.
@@ -593,6 +594,38 @@ export class SubscriptionController extends CrudController<Subscription> {
 		response?.status(HttpStatus.ACCEPTED);
 
 		return located.accepted;
+	}
+
+	/**
+	 * Previews a billing run, writing nothing: the route that can only preview.
+	 *
+	 * `POST /subscriptions/billing-run` previews when its body says `preview: true`, and an API from before that member
+	 * drops it and runs the pass instead. A caller that cannot know which API answers (a rolling deploy, a rollback)
+	 * therefore asks here: an API without this route answers `404`, and this handler reaches the preview and nothing
+	 * else, whatever the body says. It answers what the run route's preview answers for the same selection, under the
+	 * same grant, guards and feature code, in the caller's tenant and organization. A body that asks for a run
+	 * (`preview: false`) or for an operation (`async`) is refused rather than previewed.
+	 *
+	 * @param entity The run's selection and instant: the body of the run route.
+	 * @returns What the run would do: its lines, held and refused subscriptions and totals per currency.
+	 * @throws BadRequestException `SUBSCRIPTION_BILLING_RUN_PREVIEW_ONLY` or `SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC`
+	 * when the body asks for a run or an operation, `SUBSCRIPTION_BILLING_RUN_FUTURE_DATE` when the instant is later
+	 * than now.
+	 */
+	@ApiOperation({ summary: 'Preview the subscription billing run, billing and writing nothing' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'What the run would do. Nothing was billed or written.' })
+	@ApiResponse({
+		status: HttpStatus.BAD_REQUEST,
+		description: 'The body asks for a run (preview: false) or an operation (async), or the instant is later than now.'
+	})
+	@Permissions(SubscriptionPermissions.SUBSCRIPTIONS_BILL)
+	@HttpCode(HttpStatus.OK)
+	@Post('billing-run/preview')
+	@UseValidationPipe({ transform: true, whitelist: true })
+	async billingRunPreview(@Body() entity: RunSubscriptionBillingDTO): Promise<ISubscriptionBillingRunPreview> {
+		assertBillingRunPreviewOnly(entity);
+
+		return await this.billingRunService.preview(entity);
 	}
 
 	/**
