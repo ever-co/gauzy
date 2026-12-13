@@ -439,16 +439,14 @@ describe('ApiCallLogResolver — the guard stack and the permission are the cont
 		);
 
 		expect(stated).toEqual(expected);
-		// Neither route states a permission of its own, so both run under the class's pair — the read
-		// permission alone would be narrower than the routes and the pair is what they carry.
+		// The list runs under the class's pair. The removal states the delete permission of its own: a role
+		// that may only read the log (ALL_ORG_VIEW or API_CALL_LOG_READ) must not delete it, soft or hard.
 		expect(permissionOfField('apiCallLogs')).toEqual([
 			PermissionsEnum.ALL_ORG_VIEW,
 			PermissionsEnum.API_CALL_LOG_READ
 		]);
-		expect(permissionOfField('deleteApiCallLog')).toEqual([
-			PermissionsEnum.ALL_ORG_VIEW,
-			PermissionsEnum.API_CALL_LOG_READ
-		]);
+		expect(permissionOfField('deleteApiCallLog')).toEqual([PermissionsEnum.API_CALL_LOG_DELETE]);
+		expect(permissionOfRoute(ApiCallLogController, 'deleteById')).toEqual([PermissionsEnum.API_CALL_LOG_DELETE]);
 	});
 });
 

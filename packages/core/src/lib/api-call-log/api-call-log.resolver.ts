@@ -179,7 +179,7 @@ export class ApiCallLogResolver {
 	 * it was going to look anyway.
 	 */
 	@Mutation('deleteApiCallLog')
-	@Permissions(PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.API_CALL_LOG_READ)
+	@Permissions(PermissionsEnum.API_CALL_LOG_DELETE)
 	async deleteApiCallLog(
 		@Args('id', { type: () => ID }) id: Id,
 		@Args('forceDelete', { type: () => Boolean, nullable: true }) forceDelete?: boolean
