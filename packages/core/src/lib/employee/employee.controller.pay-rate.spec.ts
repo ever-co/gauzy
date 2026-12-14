@@ -36,7 +36,11 @@ describe('EmployeeController and the pay rate', () => {
 			{} as never,
 			{} as never
 		);
+		// The caller sees every employee's money fields (employee.money-fields.spec.ts): only the pay rate goes
+		jest.spyOn(RequestContext, 'hasAnyPermission').mockReturnValue(true);
 	});
+
+	afterEach(() => jest.restoreAllMocks());
 
 	const payRateQuery = {
 		select: { id: true, payRateValue: true, payRateCurrency: true },
@@ -74,6 +78,21 @@ describe('EmployeeController and the pay rate', () => {
 		} as never);
 
 		expect(countBy).toHaveBeenCalledWith({ organizationId: 'organization-1', kind: 'human' });
+	});
+
+	it('drops the pay rate at any depth of the criteria: under a logical operator, a negation and a relation', async () => {
+		await controller.getCount({
+			organizationId: 'organization-1',
+			$or: [{ payRateValue: 30 }, { isAway: true }],
+			$not: { payRateCurrency: 'USD' },
+			user: { employee: { payRateValue: 30 } }
+		} as never);
+
+		expect(countBy).toHaveBeenCalledWith({
+			organizationId: 'organization-1',
+			$or: [{ isAway: true }],
+			kind: 'human'
+		});
 	});
 
 	describe('a save of one’s own record', () => {
