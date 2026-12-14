@@ -8429,6 +8429,13 @@
 		"REMEMBER_ME_TITLE": "Lembrar de mim",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Não tem uma conta?",
 		"FORGOT_PASSWORD_TITLE": "Esqueceu a senha?",
+		"SHOW_PASSWORD": "Mostrar senha",
+		"HIDE_PASSWORD": "Ocultar senha",
+		"CAPS_LOCK_ON": "Caps Lock está ativado",
+		"ALERTS": {
+			"ERROR_TITLE": "Ops!",
+			"SUCCESS_TITLE": "Oba!"
+		},
 		"OR_SIGN_IN_WITH": "Ou entre com",
 		"SIGN_IN_WITH_EVER_ID": "Entrar com Ever ID",
 		"LOGIN_WITH_EVER_ID": "Entrar com {{ everId }}",

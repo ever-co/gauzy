@@ -109,8 +109,15 @@ export class AuthStrategy extends NbAuthStrategy {
 	rememberMe(data?: any) {
 		const rememberMe = !!data.rememberMe;
 		if (rememberMe) {
-			this.cookieService.set('email', data.email?.trim());
-			this.cookieService.set('rememberMe', 'true');
+			// Not sent cross-site, HTTPS-only when served over HTTPS, and kept for
+			// 30 days instead of ending with the browser session.
+			const options = {
+				expires: 30,
+				sameSite: 'Strict' as const,
+				secure: typeof window !== 'undefined' && window.location?.protocol === 'https:'
+			};
+			this.cookieService.set('email', data.email?.trim(), options);
+			this.cookieService.set('rememberMe', 'true', options);
 		} else {
 			this.cookieService.delete('rememberMe');
 			this.cookieService.delete('email');

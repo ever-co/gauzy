@@ -7792,6 +7792,13 @@
 		"REMEMBER_ME_TITLE": "Запомни ме",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Нямате акаунт?",
 		"FORGOT_PASSWORD_TITLE": "Забравена парола?",
+		"SHOW_PASSWORD": "Покажи паролата",
+		"HIDE_PASSWORD": "Скрий паролата",
+		"CAPS_LOCK_ON": "Caps Lock е включен",
+		"ALERTS": {
+			"ERROR_TITLE": "Опа!",
+			"SUCCESS_TITLE": "Ура!"
+		},
 		"OR_SIGN_IN_WITH": "Или влезте с",
 		"SIGN_IN_WITH_EVER_ID": "Вход с Ever ID",
 		"LOGIN_WITH_EVER_ID": "Вход с {{ everId }}",

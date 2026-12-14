@@ -133,8 +133,8 @@ describe('employee statistics — every read states its dashboard pair behind Pe
 		}
 	});
 
-	it('keeps every read open to the default administrators and employees, so an employee still reads their own figures', async () => {
-		for (const role of [RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.EMPLOYEE]) {
+	it('keeps every read open to the default administrators, employees and managers, so an employee still reads their own figures', async () => {
+		for (const role of [RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.EMPLOYEE, RolesEnum.MANAGER]) {
 			for (const { route } of ROUTES) {
 				await expect(decide(EmployeeStatisticsController, route, defaultsOf(role))).resolves.toBe(true);
 			}
@@ -142,13 +142,7 @@ describe('employee statistics — every read states its dashboard pair behind Pe
 	});
 
 	it('closes every read to the default roles the dashboard tabs are not shown to', async () => {
-		for (const role of [
-			RolesEnum.VIEWER,
-			RolesEnum.CANDIDATE,
-			RolesEnum.INTERVIEWER,
-			RolesEnum.DATA_ENTRY,
-			RolesEnum.MANAGER
-		]) {
+		for (const role of [RolesEnum.VIEWER, RolesEnum.CANDIDATE, RolesEnum.INTERVIEWER, RolesEnum.DATA_ENTRY]) {
 			for (const { route } of ROUTES) {
 				await expect(decide(EmployeeStatisticsController, route, defaultsOf(role))).resolves.toBe(false);
 			}

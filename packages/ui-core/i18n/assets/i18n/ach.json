@@ -7084,6 +7084,13 @@
 		"REMEMBER_ME_TITLE": "crwdns10829:0crwdne10829:0",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "crwdns10831:0crwdne10831:0",
 		"FORGOT_PASSWORD_TITLE": "crwdns10833:0crwdne10833:0",
+		"SHOW_PASSWORD": "Show password",
+		"HIDE_PASSWORD": "Hide password",
+		"CAPS_LOCK_ON": "Caps Lock is on",
+		"ALERTS": {
+			"ERROR_TITLE": "Oh snap!",
+			"SUCCESS_TITLE": "Hooray!"
+		},
 		"LABELS": {
 			"EMAIL": "crwdns10835:0crwdne10835:0",
 			"PASSWORD": "crwdns10837:0crwdne10837:0"

@@ -8432,6 +8432,13 @@
 		"REMEMBER_ME_TITLE": "记住我",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "没有账号吗？",
 		"FORGOT_PASSWORD_TITLE": "忘记密码？",
+		"SHOW_PASSWORD": "显示密码",
+		"HIDE_PASSWORD": "隐藏密码",
+		"CAPS_LOCK_ON": "大写锁定已开启",
+		"ALERTS": {
+			"ERROR_TITLE": "糟糕！",
+			"SUCCESS_TITLE": "太好了！"
+		},
 		"OR_SIGN_IN_WITH": "或用以下方式登录",
 		"SIGN_IN_WITH_EVER_ID": "使用 Ever ID 登录",
 		"LOGIN_WITH_EVER_ID": "使用 {{ everId }} 登录",
