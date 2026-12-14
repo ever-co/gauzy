@@ -152,6 +152,8 @@ const COLLEAGUES = ['caller-employee', '00000000-0000-4000-8000-0000000000e1'];
  */
 function caller(maySelectAny: boolean, ownEmployeeId: string | null): void {
 	jest.spyOn(RequestContext, 'hasPermission').mockReturnValue(maySelectAny);
+	// A caller who may change the selected employee also reads every employee's money fields (employee-money.ts)
+	jest.spyOn(RequestContext, 'hasAnyPermission').mockReturnValue(maySelectAny);
 	jest.spyOn(RequestContext, 'currentEmployeeId').mockReturnValue(ownEmployeeId);
 }
 
@@ -686,6 +688,8 @@ describe('EmployeeResolver — the connection contract', () => {
 
 	it('narrows by the fields the filter declares, and refuses the ones it does not', async () => {
 		const { resolver } = surfaces();
+		// The caller sees every employee's money fields (employee.money-fields.spec.ts), so rates filter
+		jest.spyOn(RequestContext, 'hasAnyPermission').mockReturnValue(true);
 
 		const byLevel = await resolver.employees({ employeeLevel: { eq: 'Senior' } });
 		expect(byLevel.nodes.map((node) => node.id)).toEqual([FIRST]);
