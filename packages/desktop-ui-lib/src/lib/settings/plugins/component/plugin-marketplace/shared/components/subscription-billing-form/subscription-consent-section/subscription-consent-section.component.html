@@ -22,11 +22,9 @@
 				<nb-checkbox formControlName="acceptTerms" aria-required="true">
 					<div class="checkbox-content">
 						I agree to the
-						<a href="#" target="_blank" (click)="$event.stopPropagation()" rel="noopener"
-							>Terms of Service</a
-						>
+						<a gauzyLegalLink="terms" target="_blank" rel="noopener">Terms of Service</a>
 						and
-						<a href="#" target="_blank" (click)="$event.stopPropagation()" rel="noopener">Privacy Policy</a>
+						<a gauzyLegalLink="privacy" target="_blank" rel="noopener">Privacy Policy</a>
 					</div>
 				</nb-checkbox>
 				@if (hasError('acceptTerms', 'required')) {
