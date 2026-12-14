@@ -690,12 +690,14 @@
 				{{ 'BUTTONS.ADD_MODULE' | translate }}
 			</button>
 		}
+		<!-- GARD-WYŁ: sprinty prowadzi się w Zadania → Sprint (Nowy sprint, Edytuj, Usuń); stąd ich formularz się nie otwierał
 		@if (project && isSprintMode) {
 			<button type="button" nbButton ghost status="basic" size="small" (click)="openTasksSettings()">
 				<nb-icon icon="flash-outline"></nb-icon>
 				{{ 'BUTTONS.MANAGE_SPRINTS' | translate }}
 			</button>
 		}
+		-->
 		<span class="spacer"></span>
 		<button type="button" nbButton ghost status="basic" size="small" (click)="navigateToCancelProject()">
 			{{ 'BUTTONS.CANCEL' | translate }}

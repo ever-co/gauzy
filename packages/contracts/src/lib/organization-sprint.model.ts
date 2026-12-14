@@ -70,6 +70,33 @@ export type OrganizationSprintRollOverTarget = 'next' | 'backlog' | ID;
 
 export interface IOrganizationSprintCompleteInput extends IBasePerTenantAndOrganizationEntityModel {
 	moveTo?: OrganizationSprintRollOverTarget;
+	/**
+	 * [GARD] The sprint that starts as this one ends, with `moveTo: 'next'`: created with these values in the same
+	 * project, and the unfinished tasks go to it. Refused while the project has another sprint not completed.
+	 */
+	next?: IOrganizationSprintNextInput;
+}
+
+/** [GARD] The new sprint a completion starts. */
+export interface IOrganizationSprintNextInput {
+	name: string;
+	startDate: Date | string;
+	endDate: Date | string;
+	goal?: string | null;
+}
+
+/** [GARD] A sprint's tasks and hours, as the sprint board's head shows them. */
+export interface IOrganizationSprintSummary {
+	/** Every task in the sprint. */
+	taskCount: number;
+	/** The finished ones (done, completed or cancelled): they stay in the sprint when it is completed. */
+	finishedCount: number;
+	/** The unfinished ones: they go on to the next sprint. */
+	unfinishedCount: number;
+	/** The tasks' estimates, in seconds. */
+	estimateSeconds: number;
+	/** The time logged on the sprint's tasks within its dates, in seconds. */
+	workedSeconds: number;
 }
 
 export interface IOrganizationSprintCompleteResult {

@@ -88,3 +88,47 @@
   gap: 0.5rem;
   margin: 0;
 }
+
+// [GARD] The new sprint: its button with what it closes beneath.
+.new-sprint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.125rem;
+}
+
+.new-sprint-hint {
+  font-size: 0.6875rem;
+  color: var(--text-hint-color);
+  white-space: nowrap;
+}
+
+// [GARD] The sprint's figures above the board.
+.sprint-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--border-basic-color-3);
+  border-radius: 0.5rem;
+  background: var(--background-basic-color-1);
+  font-size: 0.8125rem;
+
+  .fact {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .fact-label {
+    color: var(--text-hint-color);
+    font-size: 0.75rem;
+  }
+
+  .fact-value {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
