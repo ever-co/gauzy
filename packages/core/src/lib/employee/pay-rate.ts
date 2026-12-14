@@ -1,4 +1,4 @@
-import { EntityManager, FindOptionsWhere, In } from 'typeorm';
+import { EntityManager, FindOperator, FindOptionsWhere, In } from 'typeorm';
 import { CurrenciesEnum, ID, IEmployeeUpdateInput, PermissionsEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { EMPLOYEE_PAY_RATE_KEYS } from '../core/interceptors/employee-pay-rate-scrub';
@@ -122,25 +122,85 @@ interface EmployeeQueryOptions {
 	order?: unknown;
 }
 
-/** The criteria without any of the given keys at their own level, each branch of an either-or included. */
-export function withoutCriteriaKeys(criteria: unknown, keys: ReadonlyArray<string>): unknown {
-	const isObject = typeof criteria === 'object' && criteria !== null;
+/** Whether a criteria value is a condition or a group of them to walk, rather than a value to compare with. */
+function isCriteriaNode(value: unknown): value is object {
+	const isObject = typeof value === 'object' && value !== null;
 	if (!isObject) {
-		return criteria;
+		return false;
 	}
-	if (Array.isArray(criteria)) {
-		// A `select` may be a list of property names (`?select[]=payRateValue`)
-		const isListedKey = (item: unknown) => typeof item === 'string' && keys.includes(item);
-		return criteria.filter((item) => !isListedKey(item)).map((item) => withoutCriteriaKeys(item, keys));
+	const isValue = value instanceof Date || value instanceof FindOperator || Buffer.isBuffer(value);
+	return !isValue;
+}
+
+/** Whether a criteria key names one of the keys, by itself or as the last step of a path (`employee.billRateValue`). */
+function isListedKey(key: unknown, keys: ReadonlyArray<string>): boolean {
+	if (typeof key !== 'string') {
+		return false;
 	}
-	const kept = { ...(criteria as Record<string, unknown>) };
-	for (const key of keys) {
-		delete kept[key];
+	return keys.some((listed) => key === listed || key.endsWith(`.${listed}`));
+}
+
+/**
+ * One criteria node without the given keys, its groups walked. `walked` holds the answer for each node already
+ * reached, so a node reached twice is answered the same, and a cycle ends.
+ */
+function walkCriteria(node: unknown, keys: ReadonlyArray<string>, walked: Map<object, unknown>): unknown {
+	if (!isCriteriaNode(node)) {
+		return node;
+	}
+	if (walked.has(node)) {
+		return walked.get(node);
+	}
+	if (Array.isArray(node)) {
+		// Each branch of an either-or (`where[0]…`, `$or`, `$and`), kept in place
+		const branches: unknown[] = [];
+		walked.set(node, branches);
+		for (const item of node) {
+			branches.push(walkCriteria(item, keys, walked));
+		}
+		return branches;
+	}
+	const kept: Record<string, unknown> = { ...(node as Record<string, unknown>) };
+	walked.set(node, kept);
+	for (const key of Object.keys(kept)) {
+		if (isListedKey(key, keys)) {
+			delete kept[key];
+			continue;
+		}
+		const value = kept[key];
+		const answer = walkCriteria(value, keys, walked);
+		// A group left with no condition (`$not`, a relation) is dropped rather than kept empty
+		const emptied =
+			isCriteriaNode(answer) &&
+			!Array.isArray(answer) &&
+			Object.keys(answer).length === 0 &&
+			Object.keys(value as object).length > 0;
+		if (emptied) {
+			delete kept[key];
+		} else {
+			kept[key] = answer;
+		}
 	}
 	return kept;
 }
 
-/** The criteria without any pay rate key at their own level, each branch of an either-or included. */
+/**
+ * The criteria without any of the given keys, at any depth: in each branch of an either-or (a list of conditions,
+ * `$or`, `$and`), under a negation (`$not`), under a relation, and as the last step of a property path. A `select`
+ * may be a list of property names (`?select[]=payRateValue`), whose listed names are left out too.
+ */
+export function withoutCriteriaKeys(criteria: unknown, keys: ReadonlyArray<string>): unknown {
+	if (Array.isArray(criteria)) {
+		return walkCriteria(
+			criteria.filter((item) => !isListedKey(item, keys)),
+			keys,
+			new Map()
+		);
+	}
+	return walkCriteria(criteria, keys, new Map());
+}
+
+/** The criteria without any pay rate key, at any depth (see {@link withoutCriteriaKeys}). */
 export function withoutPayRateKeys(criteria: unknown): unknown {
 	return withoutCriteriaKeys(criteria, EMPLOYEE_PAY_RATE_KEYS);
 }

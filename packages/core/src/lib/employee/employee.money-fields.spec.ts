@@ -7,8 +7,9 @@ import '../core/entities/internal';
 import { ID, IPagination, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { DEFAULT_ROLE_PERMISSIONS } from '../role-permission/default-role-permissions';
+import { TimeLog } from '../time-tracking/time-log/time-log.entity';
 import { WorkingEmployeeGetCommand } from './commands';
-import { EMPLOYEE_MONEY_KEYS } from './employee-money';
+import { EMPLOYEE_MONEY_KEYS, withoutMoneyConnectionCriteria } from './employee-money';
 import { EmployeeController } from './employee.controller';
 import { Employee } from './employee.entity';
 import { EmployeeResolver } from './employee.resolver';
@@ -57,6 +58,31 @@ function record(id: ID, name: string, shape: Shape): object {
 	return shape === 'entity' ? Object.assign(new Employee(), fields) : fields;
 }
 
+/**
+ * The caller's own record as a read with relations answers it: a team that also lists a coworker, a time log (whose
+ * rate is its own) of that coworker, and the record's user pointing back at the record.
+ */
+function withRelations(shape: Shape): any {
+	const own = record(OWN, 'own', shape) as any;
+	const coworker = record(COWORKER, 'coworker', shape);
+	const log = { id: 'log-1', billRateValue: 95, billRateCurrency: 'EUR', employee: coworker };
+	own.teams = [
+		{
+			id: 'membership-1',
+			organizationTeam: {
+				id: 'team-1',
+				members: [
+					{ id: 'membership-1', employee: own },
+					{ id: 'membership-2', employee: coworker }
+				]
+			}
+		}
+	];
+	own.timeLogs = [shape === 'entity' ? Object.assign(new TimeLog(), log) : log];
+	own.user = { ...own.user, employee: own };
+	return own;
+}
+
 function page(shape: Shape = 'entity'): IPagination<any> {
 	return { items: [record(OWN, 'own', shape), record(COWORKER, 'coworker', shape)], total: 2 };
 }
@@ -97,6 +123,7 @@ function surfaces(shape: Shape = 'entity') {
 	const membership = { checkOrganizationExistence: jest.fn(async () => true), defaultMessage: () => '' };
 	return {
 		employeeService,
+		commandBus,
 		controller: new EmployeeController(
 			employeeService as never,
 			commandBus as never,
@@ -246,14 +273,204 @@ describe.each(OWN_ONLY)('a caller with the defaults of %s', (_name, role, added)
 		expect(employeeService.countBy).toHaveBeenCalledWith({ organizationId: ORGANIZATION, kind: 'human' });
 	});
 
-	it('filters the GraphQL working list on what the caller sees, not on a coworker’s amount', async () => {
+	it('neither filters nor sorts the GraphQL lists by money fields, at any depth of the filter', async () => {
+		const { resolver } = surfaces();
+		const filter = {
+			averageIncome: { gt: '6000' },
+			or: [{ billRateValue: { gte: '100' } }],
+			and: [{ minimumBillingRate: { gt: '100' } }],
+			not: { averageBonus: { isNull: false } }
+		};
+
+		const working = await resolver.workingEmployees(ORGANIZATION, undefined, undefined, filter as never, [
+			{ field: 'billRateValue', direction: 'DESC' }
+		]);
+		// The employee list sorts by no money field, and refuses one as before
+		const list = await resolver.employees(filter as never);
+
+		for (const connection of [working, list]) {
+			expect(connection.nodes.map((node: any) => node.id).sort()).toEqual([OWN, COWORKER]);
+		}
+	});
+
+	it('drops the money fields a GraphQL connection declares, and leaves the others for it to refuse', () => {
+		const fields = {
+			filterable: { id: 'ID', averageIncome: 'NUMBER', billRateValue: 'NUMBER' },
+			sortable: ['createdAt', 'billRateValue']
+		};
+
+		const { filter, sort } = withoutMoneyConnectionCriteria(
+			{
+				id: { eq: OWN },
+				averageIncome: { gt: '0' },
+				or: [{ billRateValue: { gt: '1' } }, { id: { eq: COWORKER } }],
+				not: { averageIncome: { isNull: true } },
+				averageBonus: { gt: '0' }
+			} as never,
+			[
+				{ field: 'billRateValue', direction: 'DESC' },
+				{ field: 'averageIncome', direction: 'ASC' },
+				{ field: 'createdAt', direction: 'ASC' }
+			] as never,
+			fields
+		);
+
+		expect(filter).toEqual({ id: { eq: OWN }, or: [{}, { id: { eq: COWORKER } }], averageBonus: { gt: '0' } });
+		expect(sort).toEqual([
+			{ field: 'averageIncome', direction: 'ASC' },
+			{ field: 'createdAt', direction: 'ASC' }
+		]);
+	});
+
+	it('still filters the GraphQL lists by the other fields', async () => {
 		const { resolver } = surfaces();
 
 		const connection = await resolver.workingEmployees(ORGANIZATION, undefined, undefined, {
-			averageIncome: { gt: '0' }
+			averageIncome: { gt: '0' },
+			id: { eq: COWORKER }
 		} as never);
 
-		expect(connection.nodes.map((node: any) => node.id)).toEqual([OWN]);
+		expect(connection.nodes.map((node: any) => node.id)).toEqual([COWORKER]);
+	});
+
+	it('drops the money fields at any depth of a list filter and sort, each branch of an either-or included', async () => {
+		const { controller, employeeService } = surfaces();
+		const nested = { organizationTeam: { members: { employee: { averageIncome: 5000 } } } };
+		const where = [{ billRateValue: 80 }, { isActive: true, teams: nested }];
+		const order = {
+			user: { firstName: 'ASC' },
+			teams: { organizationTeam: { members: { employee: { averageIncome: 'DESC' } } } }
+		};
+
+		await controller.pagination({ where, order } as never);
+
+		const [options] = employeeService.pagination.mock.calls[0] as any[];
+		expect(options.where).toEqual([{}, { isActive: true }]);
+		expect(options.order).toEqual({ user: { firstName: 'ASC' } });
+	});
+
+	it('drops the money fields under every logical operator of a MikroORM filter', async () => {
+		const { controller, employeeService } = surfaces();
+		const where = {
+			isActive: true,
+			$or: [{ billRateValue: 80 }, { isAway: false }],
+			$and: [{ averageIncome: { $gt: 4000 } }],
+			$not: { averageBonus: 300 },
+			$nor: [{ minimumBillingRate: 60 }]
+		};
+
+		await controller.findAll({ where } as never);
+
+		const [options] = employeeService.findAll.mock.calls[0] as any[];
+		expect(options.where).toEqual({
+			isActive: true,
+			$or: [{}, { isAway: false }],
+			$and: [{}],
+			$nor: [{}],
+			user: { isActive: true, isArchived: false }
+		});
+	});
+
+	it.each([
+		['a TypeORM filter', { organizationId: ORGANIZATION, user: { employee: { billRateValue: 80 } } }, {}],
+		[
+			'a property path',
+			{ organizationId: ORGANIZATION, 'teams.organizationTeam.members.employee.averageIncome': 1 },
+			{}
+		],
+		[
+			'a MikroORM filter',
+			{
+				organizationId: ORGANIZATION,
+				$or: [{ billRateValue: 80 }],
+				$and: [{ averageIncome: { $gt: 4000 } }],
+				$not: { averageBonus: 300 }
+			},
+			{ $or: [{}], $and: [{}] }
+		]
+	])('drops the money fields at any depth of the count criteria, from %s', async (_shape, criteria, kept) => {
+		const { controller, employeeService } = surfaces();
+
+		await controller.getCount(criteria as never);
+
+		expect(employeeService.countBy).toHaveBeenCalledWith({ organizationId: ORGANIZATION, ...kept, kind: 'human' });
+	});
+
+	it.each([
+		['an object of columns', { averageIncome: true }, { averageIncome: true, id: true }],
+		['a list of column names', ['averageIncome'], ['averageIncome', 'id']]
+	])('reads the id with a select given as %s, so their own row keeps its figures', async (_form, select, read) => {
+		const { controller, employeeService } = surfaces();
+		employeeService.findAll.mockResolvedValue({
+			items: [
+				{ id: OWN, averageIncome: 5000 },
+				{ id: COWORKER, averageIncome: 4000 }
+			],
+			total: 2
+		});
+
+		const { items } = await controller.findAll({ select } as never);
+
+		const [options] = employeeService.findAll.mock.calls[0] as any[];
+		expect(options.select).toEqual(read);
+		expect(byId(items, OWN)).toEqual({ id: OWN, averageIncome: 5000 });
+		expect(byId(items, COWORKER)).toEqual({ id: COWORKER });
+	});
+
+	it.each([
+		[
+			'an object of columns',
+			{ averageIncome: true, teams: { organizationTeam: { members: { employee: { averageBonus: true } } } } },
+			{ averageIncome: true, id: true }
+		],
+		[
+			'a list of column names',
+			['averageIncome', 'teams.organizationTeam.members.employee.averageBonus'],
+			['averageIncome', 'id']
+		]
+	])('selects no related record’s money field with a select given as %s', async (_form, select, read) => {
+		const { controller, employeeService } = surfaces();
+
+		await controller.findAll({ select } as never);
+
+		const [options] = employeeService.findAll.mock.calls[0] as any[];
+		expect(options.select).toEqual(read);
+	});
+
+	it.each<Shape>(['entity', 'plain'])(
+		'leaves out a coworker’s money fields nested in the relations of their own record (%s)',
+		async (shape) => {
+			const { controller, employeeService } = surfaces();
+			const read = withRelations(shape);
+			employeeService.findAll.mockResolvedValue({ items: [read], total: 1 });
+
+			const { items } = await controller.findAll({
+				relations: ['teams.organizationTeam.members.employee', 'timeLogs.employee']
+			} as never);
+
+			const [answer] = items as any[];
+			const [mine, theirs] = answer.teams[0].organizationTeam.members.map((member: any) => member.employee);
+			expect(answer).toEqual(expect.objectContaining(MONEY));
+			expect(mine).toBe(answer);
+			expectNoMoney(theirs);
+			expect(theirs).toEqual(expect.objectContaining({ id: COWORKER, short_description: 'Engineer' }));
+			// A time log's rate is its own, not an employee's money field
+			expect(answer.timeLogs[0]).toEqual(expect.objectContaining({ billRateValue: 95, billRateCurrency: 'EUR' }));
+			expect(answer.timeLogs[0].employee).toBe(theirs);
+			expect(answer.user.employee).toBe(answer);
+			// The record read is left as it is
+			expect(read.teams[0].organizationTeam.members[1].employee).toEqual(expect.objectContaining(MONEY));
+		}
+	);
+
+	it('leaves out a coworker’s money fields nested in their own record from GET /employee/:id', async () => {
+		const { controller, commandBus } = surfaces();
+		commandBus.execute.mockResolvedValueOnce(withRelations('entity'));
+
+		const answer: any = await controller.findById(OWN, { relations: ['teams'] } as never);
+
+		expect(answer).toEqual(expect.objectContaining(MONEY));
+		expectNoMoney(answer.teams[0].organizationTeam.members[1].employee);
 	});
 
 	it('answers their own record, money fields included, to GET /employee/:id and GraphQL employee', async () => {
@@ -287,6 +504,29 @@ describe.each(EVERYONE)('a caller with the defaults of %s', (_name, role, added)
 		for (const answer of [rest, graph]) {
 			expect(answer).toEqual(expect.objectContaining({ id: COWORKER, ...MONEY }));
 		}
+	});
+
+	it('answers the money fields nested in the relations too', async () => {
+		const { controller, employeeService } = surfaces();
+		employeeService.findAll.mockResolvedValue({ items: [withRelations('entity')], total: 1 });
+
+		const { items } = await controller.findAll({} as never);
+
+		const [answer] = items as any[];
+		expect(answer.teams[0].organizationTeam.members[1].employee).toEqual(expect.objectContaining(MONEY));
+	});
+
+	it('filters the GraphQL lists by money fields, and leaves a select as stated', async () => {
+		const { controller, resolver, employeeService } = surfaces();
+
+		const connection = await resolver.workingEmployees(ORGANIZATION, undefined, undefined, {
+			averageIncome: { gt: '6000' }
+		} as never);
+		await controller.findAll({ select: { averageIncome: true } } as never);
+
+		expect(connection.nodes).toEqual([]);
+		const [options] = employeeService.findAll.mock.calls[0] as any[];
+		expect(options.select).toEqual({ averageIncome: true });
 	});
 
 	it('keeps the money fields in the filter, the sort and the count', async () => {

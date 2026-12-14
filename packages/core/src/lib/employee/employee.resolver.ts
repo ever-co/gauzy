@@ -35,7 +35,7 @@ import {
 	WorkingEmployeeGetCommand
 } from './commands';
 import { deleteRemovedRows } from '../graphql/delete-answer';
-import { withoutOthersMoney, withoutOthersMoneyIn } from './employee-money';
+import { withoutMoneyConnectionCriteria, withoutOthersMoney, withoutOthersMoneyIn } from './employee-money';
 import { requireOrganization } from '../graphql/organization-required';
 
 /** The members `EmployeeUserInput` declares in the schema. */
@@ -392,12 +392,18 @@ export class EmployeeResolver {
 			})
 		);
 
+		// Nor does the filter or the sort read them (`employee-money.ts`): rows would be narrowed or ordered by them
+		const criteria = withoutMoneyConnectionCriteria(filter, sort, {
+			filterable: EMPLOYEE_FILTERABLE,
+			sortable: EMPLOYEE_SORTABLE
+		});
+
 		return buildConnection<Employee>({
 			rows: (items ?? []) as Employee[],
 			filterable: EMPLOYEE_FILTERABLE,
 			sortable: EMPLOYEE_SORTABLE,
 			defaultSort: EMPLOYEE_DEFAULT_SORT,
-			request: { filter, sort, page, first, after, last, before, limit, offset }
+			request: { ...criteria, page, first, after, last, before, limit, offset }
 		});
 	}
 
@@ -490,12 +496,18 @@ export class EmployeeResolver {
 			)
 		);
 
+		// Nor does the filter or the sort read them (`employee-money.ts`): rows would be narrowed or ordered by them
+		const criteria = withoutMoneyConnectionCriteria(filter, sort, {
+			filterable: WORKING_EMPLOYEE_FILTERABLE,
+			sortable: WORKING_EMPLOYEE_SORTABLE
+		});
+
 		return buildConnection<Employee>({
 			rows: (items ?? []) as Employee[],
 			filterable: WORKING_EMPLOYEE_FILTERABLE,
 			sortable: WORKING_EMPLOYEE_SORTABLE,
 			defaultSort: EMPLOYEE_DEFAULT_SORT,
-			request: { filter, sort, page, first, after, last, before, limit, offset }
+			request: { ...criteria, page, first, after, last, before, limit, offset }
 		});
 	}
 
