@@ -293,6 +293,29 @@ describe.each(OWN_ONLY)('a caller with the defaults of %s', (_name, role, added)
 		}
 	});
 
+	it.each([
+		['negated', { not: { or: [{ averageIncome: { gt: '6000' } }] } }, [OWN, COWORKER]],
+		['beside another condition', { or: [{ averageIncome: { gt: '0' } }, { id: { eq: OWN } }] }, [OWN]]
+	])('reads an either-or as if its money branch were not stated: %s', async (_case, filter, expected) => {
+		const { resolver } = surfaces();
+
+		const working = await resolver.workingEmployees(ORGANIZATION, undefined, undefined, filter as never);
+		const list = await resolver.employees(filter as never);
+
+		for (const connection of [working, list]) {
+			expect(connection.nodes.map((node: any) => node.id).sort()).toEqual(expected);
+		}
+	});
+
+	it('keeps one alternative at least in a list of them, since the read adds the tenant to each', async () => {
+		const { controller, employeeService } = surfaces();
+
+		await controller.pagination({ where: [{ billRateValue: 80 }] } as never);
+
+		const [options] = employeeService.pagination.mock.calls[0] as any[];
+		expect(options.where).toEqual([{}]);
+	});
+
 	it('drops the money fields a GraphQL connection declares, and leaves the others for it to refuse', () => {
 		const fields = {
 			filterable: { id: 'ID', averageIncome: 'NUMBER', billRateValue: 'NUMBER' },
@@ -315,7 +338,7 @@ describe.each(OWN_ONLY)('a caller with the defaults of %s', (_name, role, added)
 			fields
 		);
 
-		expect(filter).toEqual({ id: { eq: OWN }, or: [{}, { id: { eq: COWORKER } }], averageBonus: { gt: '0' } });
+		expect(filter).toEqual({ id: { eq: OWN }, or: [{ id: { eq: COWORKER } }], averageBonus: { gt: '0' } });
 		expect(sort).toEqual([
 			{ field: 'averageIncome', direction: 'ASC' },
 			{ field: 'createdAt', direction: 'ASC' }
@@ -345,7 +368,7 @@ describe.each(OWN_ONLY)('a caller with the defaults of %s', (_name, role, added)
 		await controller.pagination({ where, order } as never);
 
 		const [options] = employeeService.pagination.mock.calls[0] as any[];
-		expect(options.where).toEqual([{}, { isActive: true }]);
+		expect(options.where).toEqual([{ isActive: true }]);
 		expect(options.order).toEqual({ user: { firstName: 'ASC' } });
 	});
 
@@ -364,9 +387,7 @@ describe.each(OWN_ONLY)('a caller with the defaults of %s', (_name, role, added)
 		const [options] = employeeService.findAll.mock.calls[0] as any[];
 		expect(options.where).toEqual({
 			isActive: true,
-			$or: [{}, { isAway: false }],
-			$and: [{}],
-			$nor: [{}],
+			$or: [{ isAway: false }],
 			user: { isActive: true, isArchived: false }
 		});
 	});
@@ -386,7 +407,7 @@ describe.each(OWN_ONLY)('a caller with the defaults of %s', (_name, role, added)
 				$and: [{ averageIncome: { $gt: 4000 } }],
 				$not: { averageBonus: 300 }
 			},
-			{ $or: [{}], $and: [{}] }
+			{}
 		]
 	])('drops the money fields at any depth of the count criteria, from %s', async (_shape, criteria, kept) => {
 		const { controller, employeeService } = surfaces();

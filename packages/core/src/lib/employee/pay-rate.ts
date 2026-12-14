@@ -140,6 +140,14 @@ function isListedKey(key: unknown, keys: ReadonlyArray<string>): boolean {
 	return keys.some((listed) => key === listed || key.endsWith(`.${listed}`));
 }
 
+/** Whether a condition, or a group of them, had content before the keys were taken out and has none after. */
+function isEmptied(before: unknown, after: unknown): boolean {
+	if (!isCriteriaNode(before) || !isCriteriaNode(after)) {
+		return false;
+	}
+	return Object.keys(before).length > 0 && Object.keys(after).length === 0;
+}
+
 /**
  * One criteria node without the given keys, its groups walked. `walked` holds the answer for each node already
  * reached, so a node reached twice is answered the same, and a cycle ends.
@@ -152,11 +160,15 @@ function walkCriteria(node: unknown, keys: ReadonlyArray<string>, walked: Map<ob
 		return walked.get(node);
 	}
 	if (Array.isArray(node)) {
-		// Each branch of an either-or (`where[0]…`, `$or`, `$and`), kept in place
+		// Each branch of an either-or (`where[0]…`, `$or`, `$and`)
 		const branches: unknown[] = [];
 		walked.set(node, branches);
 		for (const item of node) {
-			branches.push(walkCriteria(item, keys, walked));
+			const branch = walkCriteria(item, keys, walked);
+			// A branch left with no condition matches every row: an `or` would return them all, a `not` or a `$nor` none
+			if (!isEmptied(item, branch)) {
+				branches.push(branch);
+			}
 		}
 		return branches;
 	}
@@ -169,13 +181,8 @@ function walkCriteria(node: unknown, keys: ReadonlyArray<string>, walked: Map<ob
 		}
 		const value = kept[key];
 		const answer = walkCriteria(value, keys, walked);
-		// A group left with no condition (`$not`, a relation) is dropped rather than kept empty
-		const emptied =
-			isCriteriaNode(answer) &&
-			!Array.isArray(answer) &&
-			Object.keys(answer).length === 0 &&
-			Object.keys(value as object).length > 0;
-		if (emptied) {
+		// A group left with no condition (`$not`, `$or`, a relation) is dropped rather than kept empty
+		if (isEmptied(value, answer)) {
 			delete kept[key];
 		} else {
 			kept[key] = answer;
@@ -190,14 +197,16 @@ function walkCriteria(node: unknown, keys: ReadonlyArray<string>, walked: Map<ob
  * may be a list of property names (`?select[]=payRateValue`), whose listed names are left out too.
  */
 export function withoutCriteriaKeys(criteria: unknown, keys: ReadonlyArray<string>): unknown {
-	if (Array.isArray(criteria)) {
-		return walkCriteria(
-			criteria.filter((item) => !isListedKey(item, keys)),
-			keys,
-			new Map()
-		);
+	if (!Array.isArray(criteria)) {
+		return walkCriteria(criteria, keys, new Map());
 	}
-	return walkCriteria(criteria, keys, new Map());
+	const alternatives = criteria.filter((item) => !isListedKey(item, keys));
+	const answer = walkCriteria(alternatives, keys, new Map());
+	if (isEmptied(alternatives, answer)) {
+		// The read adds the caller's tenant to each alternative, so the list never goes out with none
+		return alternatives.map(() => ({}));
+	}
+	return answer;
 }
 
 /** The criteria without any pay rate key, at any depth (see {@link withoutCriteriaKeys}). */

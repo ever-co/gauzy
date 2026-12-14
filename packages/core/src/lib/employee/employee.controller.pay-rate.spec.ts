@@ -90,7 +90,7 @@ describe('EmployeeController and the pay rate', () => {
 
 		expect(countBy).toHaveBeenCalledWith({
 			organizationId: 'organization-1',
-			$or: [{}, { isAway: true }],
+			$or: [{ isAway: true }],
 			kind: 'human'
 		});
 	});
