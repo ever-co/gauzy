@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { combineLatest, firstValueFrom, Observable, Subject } from 'rxjs';
+import { combineLatest, firstValueFrom, fromEvent, merge, Observable, Subject, timer } from 'rxjs';
 import { debounceTime, filter, first, tap } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
 import { Cell } from 'angular2-smart-table';
@@ -58,6 +58,9 @@ import { TaskListSource } from './task-list.source';
 
 /** The largest page the API serves: its `take` is at most 100. */
 const MAX_PAGE_SIZE = 100;
+
+/** [GARD] How often My Tasks reads its tasks again by itself. */
+const MY_TASKS_REFRESH_MS = 60_000;
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -471,6 +474,26 @@ export class TaskComponent extends PaginationFilterBaseComponent implements OnIn
 				filter(() => this.dataLayoutStyle === ComponentLayoutStyleEnum.CARDS_GRID),
 				tap(() => this.refreshPagination()),
 				tap(() => (this._tasks = [])),
+				untilDestroyed(this)
+			)
+			.subscribe();
+		this._refreshMyTasksByItself();
+	}
+
+	/**
+	 * [GARD] My Tasks keeps itself up to date: every minute, and when the browser tab is shown again, the tasks on
+	 * screen are read again in place (the page, the selection and the open drawer stay), so a task someone else assigns
+	 * shows without reloading the page. Nothing is read while the tab is hidden or a read is still under way.
+	 */
+	private _refreshMyTasksByItself(): void {
+		if (!this.isMyTasksPage()) {
+			return;
+		}
+		const shown = fromEvent(document, 'visibilitychange').pipe(filter(() => document.visibilityState === 'visible'));
+		merge(timer(MY_TASKS_REFRESH_MS, MY_TASKS_REFRESH_MS), shown)
+			.pipe(
+				filter(() => document.visibilityState === 'visible' && !this.loading && !!this.smartTableSource),
+				tap(() => void this._reloadShownTasks()),
 				untilDestroyed(this)
 			)
 			.subscribe();

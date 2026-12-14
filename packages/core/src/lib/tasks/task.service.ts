@@ -1567,6 +1567,15 @@ export class TaskService extends TenantAwareCrudService<Task> {
 	 * @param filters - Optional filters for advanced task filtering.
 	 * @returns
 	 */
+	/**
+	 * [GARD] The order of an employee's tasks (My Tasks): the one the caller asks for, or the newest task first. The id
+	 * comes last, so tasks made in the same instant (an import) keep one order from page to page.
+	 */
+	private employeeTasksOrder(order?: BaseQueryDTO<Task>['order']): Record<string, any> {
+		const asked = order && typeof order === 'object' && Object.keys(order).length ? { ...(order as object) } : null;
+		return { ...(asked ?? { createdAt: 'DESC' }), id: 'ASC' };
+	}
+
 	async getEmployeeTasks(options: BaseQueryDTO<Task> & IAdvancedTaskFiltering) {
 		// Builds its own query, so the check in the CRUD read methods never runs: assert the
 		// sensitive-relation table on the client-supplied relations before anything is loaded.
@@ -1608,6 +1617,7 @@ export class TaskService extends TenantAwareCrudService<Task> {
 
 					const [items, total] = await this.mikroOrmRepository.findAndCount(mikroWhere, {
 						...(options.relations ? { populate: Object.keys(options.relations) as any[] } : {}),
+						orderBy: this.employeeTasksOrder(options.order) as any,
 						...('skip' in options
 							? {
 									offset: (options.take || 10) * (options.skip - 1),
@@ -1633,26 +1643,17 @@ export class TaskService extends TenantAwareCrudService<Task> {
 
 					const query = this.typeOrmRepository.createQueryBuilder(this.tableName);
 					query.innerJoin(`${query.alias}.members`, 'members');
-					/**
-					 * If find options
-					 */
-					if (isNotEmpty(options)) {
-						if ('skip' in options) {
-							query.setFindOptions({
-								skip: (options.take || 10) * (options.skip - 1),
-								take: options.take || 10
-							});
-						}
-						query.setFindOptions({
-							...(options.relations ? { relations: parseFindOptionsRelations(options.relations) } : {})
-						});
-					}
-
-					// Apply advanced filters
-					if (filters) {
-						const advancedWhere = this.buildAdvancedWhereCondition(filters, where);
-						query.setFindOptions({ where: advancedWhere });
-					}
+					// [GARD] One call: `setFindOptions` replaces the options set before it, so the page, the relations
+					// and the advanced filters set one after another kept only the last of them. The order is the
+					// caller's, or the newest task first.
+					query.setFindOptions({
+						...('skip' in options
+							? { skip: (options.take || 10) * (options.skip - 1), take: options.take || 10 }
+							: {}),
+						...(options.relations ? { relations: parseFindOptionsRelations(options.relations) } : {}),
+						...(filters ? { where: this.buildAdvancedWhereCondition(filters, where) } : {}),
+						order: this.employeeTasksOrder(options.order)
+					});
 
 					query.andWhere((qb: SelectQueryBuilder<Task>) => {
 						const subQuery = qb.subQuery();
