@@ -253,6 +253,23 @@ describe('GauzyApiClient: a request issued while a sign-in or a token refresh is
 			expect(tokensSentTo(TIMER_STATUS)).toEqual([undefined]);
 		});
 
+		it('takes the password out of a reason that quotes it', async () => {
+			// An API that repeats the password it refuses
+			serve({
+				login: () => ({
+					status: 401,
+					data: { statusCode: 401, message: `No account for ${OPERATOR.email} with ${OPERATOR.password}` }
+				})
+			});
+			const { apiClient, authManager } = await startServerSignedIn();
+
+			const failure = (await outcomeOf(apiClient.get<never>(TIMER_STATUS))) as AxiosError;
+
+			expect(failure.message).toContain(`No account for ${OPERATOR.email} with [REDACTED]`);
+			expect(failure.message).not.toContain(OPERATOR.password);
+			expect(authManager.getSignInError()).not.toContain(OPERATOR.password);
+		});
+
 		it('gives the same reason to a request issued after it failed', async () => {
 			serve({ login: () => ({ status: 0, networkError: 'socket hang up' }) });
 			const { apiClient } = await startServerSignedIn();

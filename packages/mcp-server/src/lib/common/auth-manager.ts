@@ -72,10 +72,14 @@ export interface ISettledToken {
 
 /**
  * Why the sign-in with the configured email and password gave no session, for the requests it leaves without a
- * token. Never quotes the password.
+ * token. Never quotes the password: neither the HTTP client's message nor the API's reason holds the request, and
+ * should an answer repeat the password all the same, it is taken out.
  */
-const describeConfiguredLoginFailure = (reason: string): string =>
-	`The MCP server is not signed in to the Gauzy API: the sign-in with GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD failed (${reason})`;
+const describeConfiguredLoginFailure = (reason: string): string => {
+	const password = environment.auth.password;
+	const quotable = password ? reason.split(password).join('[REDACTED]') : reason;
+	return `The MCP server is not signed in to the Gauzy API: the sign-in with GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD failed (${quotable})`;
+};
 
 /**
  * Waits for a login or a refresh in flight, for `timeoutMs` at most.
