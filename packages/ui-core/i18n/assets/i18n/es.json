@@ -7750,6 +7750,13 @@
 		"REMEMBER_ME_TITLE": "Recuérdame",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "¿No tienes una cuenta?",
 		"FORGOT_PASSWORD_TITLE": "¿Olvidaste tu contraseña?",
+		"SHOW_PASSWORD": "Mostrar contraseña",
+		"HIDE_PASSWORD": "Ocultar contraseña",
+		"CAPS_LOCK_ON": "Bloq Mayús está activado",
+		"ALERTS": {
+			"ERROR_TITLE": "¡Vaya!",
+			"SUCCESS_TITLE": "¡Genial!"
+		},
 		"OR_SIGN_IN_WITH": "O inicie sesión con",
 		"SIGN_IN_WITH_EVER_ID": "Iniciar sesión con Ever ID",
 		"LOGIN_WITH_EVER_ID": "Iniciar sesión con {{ everId }}",

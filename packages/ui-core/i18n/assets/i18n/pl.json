@@ -7747,6 +7747,13 @@
 		"REMEMBER_ME_TITLE": "Zapamiętaj mnie",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Nie masz konta?",
 		"FORGOT_PASSWORD_TITLE": "Zapomniałeś hasła?",
+		"SHOW_PASSWORD": "Pokaż hasło",
+		"HIDE_PASSWORD": "Ukryj hasło",
+		"CAPS_LOCK_ON": "Caps Lock jest włączony",
+		"ALERTS": {
+			"ERROR_TITLE": "Ups!",
+			"SUCCESS_TITLE": "Hura!"
+		},
 		"OR_SIGN_IN_WITH": "Albo zaloguj się korzystając z",
 		"SIGN_IN_WITH_EVER_ID": "Zaloguj się przez Ever ID",
 		"LOGIN_WITH_EVER_ID": "Zaloguj się przez {{ everId }}",

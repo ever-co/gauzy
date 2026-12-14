@@ -7757,6 +7757,13 @@
 		"REMEMBER_ME_TITLE": "Remember me",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Don't have an account?",
 		"FORGOT_PASSWORD_TITLE": "Forgot Password?",
+		"SHOW_PASSWORD": "הצג סיסמה",
+		"HIDE_PASSWORD": "הסתר סיסמה",
+		"CAPS_LOCK_ON": "Caps Lock פעיל",
+		"ALERTS": {
+			"ERROR_TITLE": "אופס!",
+			"SUCCESS_TITLE": "הידד!"
+		},
 		"OR_SIGN_IN_WITH": "או להתחבר עם",
 		"SIGN_IN_WITH_EVER_ID": "התחברות עם Ever ID",
 		"LOGIN_WITH_EVER_ID": "התחברות עם {{ everId }}",

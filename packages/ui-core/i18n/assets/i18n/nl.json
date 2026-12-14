@@ -7748,6 +7748,13 @@
 		"REMEMBER_ME_TITLE": "Onthoud mij",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Heeft u geen account?",
 		"FORGOT_PASSWORD_TITLE": "Wachtwoord vergeten?",
+		"SHOW_PASSWORD": "Wachtwoord tonen",
+		"HIDE_PASSWORD": "Wachtwoord verbergen",
+		"CAPS_LOCK_ON": "Caps Lock staat aan",
+		"ALERTS": {
+			"ERROR_TITLE": "Oeps!",
+			"SUCCESS_TITLE": "Hoera!"
+		},
 		"OR_SIGN_IN_WITH": "Of meld je aan met",
 		"SIGN_IN_WITH_EVER_ID": "Inloggen met Ever ID",
 		"LOGIN_WITH_EVER_ID": "Inloggen met {{ everId }}",
