@@ -41,6 +41,8 @@ interface IAuthState {
 	isLoginInProgress: boolean;
 	isRefreshInProgress: boolean;
 	isLogoutInProgress: boolean;
+	/** Settles when the login in flight ends, whatever its outcome */
+	pendingLogin: Promise<void> | null;
 	pendingRefresh: Promise<boolean> | null;
 }
 
@@ -49,8 +51,52 @@ const createAuthState = (): IAuthState => ({
 	isLoginInProgress: false,
 	isRefreshInProgress: false,
 	isLogoutInProgress: false,
+	pendingLogin: null,
 	pendingRefresh: null
 });
+
+/** A login or a refresh in flight */
+interface IPendingAuth {
+	/** Settles when it ends, whatever its outcome */
+	settled: Promise<unknown>;
+	isRefresh: boolean;
+}
+
+/** What {@link AuthManager.ensureValidTokenOnceSettled} answers */
+export interface ISettledToken {
+	/** No login or refresh was in flight any more when the wait ended */
+	hasSettled: boolean;
+	/** The caller has an access token to send */
+	hasValidToken: boolean;
+}
+
+/**
+ * Why the sign-in with the configured email and password gave no session, for the requests it leaves without a
+ * token. Never quotes the password: neither the HTTP client's message nor the API's reason holds the request, and
+ * should an answer repeat the password all the same, it is taken out.
+ */
+const describeConfiguredLoginFailure = (reason: string): string => {
+	const password = environment.auth.password;
+	const quotable = password ? reason.split(password).join('[REDACTED]') : reason;
+	return `The MCP server is not signed in to the Gauzy API: the sign-in with GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD failed (${quotable})`;
+};
+
+/**
+ * Waits for a login or a refresh in flight, for `timeoutMs` at most.
+ *
+ * @returns Whether it settled in that time. A rejection settles it too.
+ */
+const settlesWithin = (pending: Promise<unknown>, timeoutMs: number): Promise<boolean> =>
+	new Promise<boolean>((resolve) => {
+		const timer = setTimeout(() => resolve(false), timeoutMs);
+		// The wait alone does not keep the process running
+		timer.unref?.();
+		const settle = () => {
+			clearTimeout(timer);
+			resolve(true);
+		};
+		pending.then(settle, settle);
+	});
 
 export class AuthManager {
 	private static instance: AuthManager;
@@ -66,6 +112,8 @@ export class AuthManager {
 	private apiTokenError: string | null = null;
 	// The API refused GAUZY_API_TOKEN: it is not sent again before the server restarts with a new one
 	private isApiTokenRefused = false;
+	// Why the last sign-in with the configured email and password gave no session, until one is tried again
+	private configuredLoginError: string | null = null;
 
 	private constructor() {}
 
@@ -179,6 +227,13 @@ export class AuthManager {
 		if (authKey !== undefined && !this.keyedStates.has(authKey)) {
 			this.pendingStates.set(authKey, state);
 		}
+		// Requests issued meanwhile wait for this login to end (see ensureValidTokenOnceSettled)
+		let endLogin: () => void = () => undefined;
+		state.pendingLogin = new Promise<void>((resolve) => {
+			endLogin = resolve;
+		});
+		// The sign-in with the configured email and password: a failure is kept for the requests it leaves unsigned
+		let isConfiguredPasswordLogin = false;
 
 		try {
 			const useConfigured = this.mayUseConfiguredLogin();
@@ -204,6 +259,11 @@ export class AuthManager {
 
 			if (environment.debug) {
 				logger.log(`🔑 Attempting login for: ${credentials.email}`);
+			}
+
+			isConfiguredPasswordLogin = namesNoCredentials && useConfigured;
+			if (isConfiguredPasswordLogin) {
+				this.configuredLoginError = null;
 			}
 
 			// Use the correct Gauzy API endpoint
@@ -240,17 +300,27 @@ export class AuthManager {
 			if (environment.debug) {
 				logger.warn('❌ Login failed - invalid response format');
 			}
+			if (isConfiguredPasswordLogin) {
+				this.configuredLoginError = describeConfiguredLoginFailure(
+					'the Gauzy API answered without an access token and a refresh token'
+				);
+			}
 			return false;
 		} catch (error) {
 			if (environment.debug) {
 				logger.error('❌ Login failed:', sanitizeForLogging(error));
 			}
+			if (isConfiguredPasswordLogin) {
+				this.configuredLoginError = describeConfiguredLoginFailure(sanitizeErrorMessage(error));
+			}
 			return false;
 		} finally {
 			state.isLoginInProgress = false;
+			state.pendingLogin = null;
 			if (authKey !== undefined && this.pendingStates.get(authKey) === state) {
 				this.pendingStates.delete(authKey);
 			}
+			endLogin();
 		}
 	}
 
@@ -558,6 +628,77 @@ export class AuthManager {
 	}
 
 	/**
+	 * Whether the current caller has a valid token for its next request, once the login or the refresh in flight for
+	 * it has ended: the request then leaves with the token that gives. Without the wait, a request issued while the
+	 * server was still signing in at start left unsigned and the API answered 401.
+	 *
+	 * The wait is bounded: a sign-in or a refresh that hangs holds a request for `timeoutMs` at most, the refresh the
+	 * request starts itself included. A request that waited for a refresh takes what it gave: when it failed, the
+	 * requests held for it do not each try it again in turn.
+	 *
+	 * @param timeoutMs How long to wait for what is in flight.
+	 * @returns Whether it ended in that time, and whether the caller has a token to send. When it did not end, the
+	 * token is the one the caller has now, if still valid, and what is in flight goes on.
+	 */
+	public async ensureValidTokenOnceSettled(timeoutMs: number): Promise<ISettledToken> {
+		const deadline = Date.now() + timeoutMs;
+		let hasWaitedForRefresh = false;
+
+		for (;;) {
+			const pending = this.pendingAuth();
+			if (!pending) {
+				if (hasWaitedForRefresh) {
+					return { hasSettled: true, hasValidToken: this.isAuthenticated() };
+				}
+				// Nothing is in flight at this very moment, and ensureValidToken starts the refresh it needs before it
+				// yields: a request issued in the same turn finds that refresh here and waits for it
+				const tokenCheck = this.ensureValidToken();
+				if (await settlesWithin(tokenCheck, deadline - Date.now())) {
+					return { hasSettled: true, hasValidToken: await tokenCheck };
+				}
+				return { hasSettled: false, hasValidToken: this.isAuthenticated() };
+			}
+
+			const remaining = deadline - Date.now();
+			if (remaining <= 0 || !(await settlesWithin(pending.settled, remaining))) {
+				return { hasSettled: false, hasValidToken: this.isAuthenticated() };
+			}
+			hasWaitedForRefresh = hasWaitedForRefresh || pending.isRefresh;
+		}
+	}
+
+	/**
+	 * The login or the refresh in flight whose token the current caller's next request would carry, if any
+	 */
+	private pendingAuth(): IPendingAuth | null {
+		const inFlight = (state: IAuthState | undefined): IPendingAuth | null => {
+			if (state?.pendingLogin) {
+				return { settled: state.pendingLogin, isRefresh: false };
+			}
+			if (state?.pendingRefresh) {
+				return { settled: state.pendingRefresh, isRefresh: true };
+			}
+			return null;
+		};
+
+		const authKey = getAuthKey();
+		if (authKey === undefined) {
+			return inFlight(this.processState);
+		}
+
+		// A keyed caller's own login: a first one is kept apart until it gives a session
+		const ownState = this.keyedStates.get(authKey);
+		const ownPending = inFlight(ownState) ?? inFlight(this.pendingStates.get(authKey));
+		if (ownPending || ownState) {
+			return ownPending;
+		}
+
+		// With no login of its own, a caller on this machine acts as the GAUZY_AUTO_LOGIN account (see resolveState),
+		// which may still be signing in. A caller from elsewhere never gets that account, and does not wait for it.
+		return mayShareAutoLogin() ? inFlight(this.processState) : null;
+	}
+
+	/**
 	 * Whether a login can get a new access token: with its refresh token, or by exchanging GAUZY_API_TOKEN again
 	 * while the API has not refused it
 	 */
@@ -610,6 +751,8 @@ export class AuthManager {
 			this.clearTokenData(authKey);
 			if (authKey === undefined) {
 				this.hasInitialized = false; // Allow re-initialization after logout
+				// Signed out on purpose: a later 401 is not explained by a sign-in that failed before
+				this.configuredLoginError = null;
 			}
 			if (ownState) {
 				ownState.isLogoutInProgress = false;
@@ -660,6 +803,26 @@ export class AuthManager {
 			return null;
 		}
 		return this.apiTokenError;
+	}
+
+	/**
+	 * Why the configured sign-in (GAUZY_API_TOKEN, or the GAUZY_AUTO_LOGIN email and password) gave no session, for a
+	 * caller that acts with it: stdio, or a caller on this machine that never had a login of its own. Null for every
+	 * other caller, and once the caller is signed in.
+	 */
+	public getSignInError(): string | null {
+		const apiTokenError = this.getApiTokenError();
+		if (apiTokenError) {
+			return apiTokenError;
+		}
+
+		const authKey = getAuthKey();
+		const actsWithConfiguredLogin =
+			authKey === undefined || (!this.keyedStates.has(authKey) && mayShareAutoLogin());
+		if (!actsWithConfiguredLogin || this.currentTokenData()) {
+			return null;
+		}
+		return this.configuredLoginError;
 	}
 
 	/**
