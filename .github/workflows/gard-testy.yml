@@ -1,0 +1,81 @@
+# GARD: testy forka MapMakeronline/gauzy dla wydań gard/release-*.
+# Jedyny workflow tej gałęzi: workflowy Ever Co. (budowa, publikacja, wdrożenia na ich infrastrukturę)
+# są tu usunięte. Budowa obrazów i wdrożenie na serwer biura zostają ręczne (robi je Mestwin).
+#
+# Zimna instalacja zależności bez mirrora npm Ever Co. trwa 1,5–4 h; potem node_modules jest
+# w cache (~3 GB, jeden plik), a kolejne uruchomienia instalują w kilka minut.
+name: GARD – testy
+
+on:
+  pull_request:
+    branches: ['gard/release-*']
+  push:
+    branches: ['gard/release-*']
+  workflow_dispatch:
+
+concurrency:
+  group: gard-testy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NX_NO_CLOUD: true
+  NODE_MODULES_ARCHIVE: node-modules.tar.zst
+  NODE_OPTIONS: --max-old-space-size=8192
+
+jobs:
+  testy:
+    name: Testy (API sprintów i zadań, widoki zadań)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Przywróć node_modules z cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.NODE_MODULES_ARCHIVE }}
+          key: ${{ runner.os }}-${{ runner.arch }}-gard-node-modules-${{ hashFiles('yarn.lock', 'package.json', 'patches/**', '.scripts/postinstall.js') }}
+
+      - name: Rozpakuj node_modules
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: .github/scripts/restore-node-modules.sh
+
+      - name: Zainstaluj zależności
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          yarn install --network-timeout 1000000 --frozen-lockfile --ignore-scripts
+          yarn postinstall.manual
+
+      - name: Spakuj node_modules
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: .github/scripts/archive-node-modules.sh
+
+      - name: Zapisz node_modules w cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ env.NODE_MODULES_ARCHIVE }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Konfiguracja środowiska (pliki environment)
+        run: yarn config:dev
+
+      - name: Kontrola typów API (core)
+        run: node node_modules/typescript/bin/tsc -p packages/core/tsconfig.lib.json --noEmit
+
+      - name: Testy API – sprinty i zadania
+        run: >-
+          node --experimental-vm-modules node_modules/jest/bin/jest.js -c packages/core/jest.config.ts --runInBand
+          packages/core/src/lib/organization-sprint packages/core/src/lib/tasks
+
+      - name: Testy widoków zadań (sprint, tablica, listy)
+        run: node node_modules/jest/bin/jest.js -c packages/plugins/task-views-ui/jest.config.ts --runInBand
