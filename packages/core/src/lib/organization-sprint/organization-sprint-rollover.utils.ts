@@ -1,4 +1,4 @@
-import { IOrganizationSprint, ITask, TaskStatusEnum } from '@gauzy/contracts';
+import { ID, IOrganizationSprint, ITask, TaskStatusEnum } from '@gauzy/contracts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -71,4 +71,45 @@ export function pickNextSprint<T extends Pick<IOrganizationSprint, 'id' | 'start
 	const startOf = (sprint: T) => (sprint.startDate ? new Date(sprint.startDate).getTime() : Number.MAX_SAFE_INTEGER);
 	candidates.sort((a, b) => startOf(a) - startOf(b));
 	return candidates[0] ?? null;
+}
+
+/**
+ * [GARD] Whether a sprint is still open: not completed, by its status or, as the old "Complete sprint" button left
+ * it, by `isActive` off.
+ */
+export function isSprintOpen(sprint: Pick<IOrganizationSprint, 'status' | 'isActive'>): boolean {
+	return sprint.status !== 'completed' && sprint.isActive !== false;
+}
+
+/**
+ * [GARD] One sprint runs at a time: the project's open sprint, other than `except`, that keeps a new one from
+ * starting; null when there is none.
+ */
+export function blockingOpenSprint<T extends Pick<IOrganizationSprint, 'id' | 'status' | 'isActive'>>(
+	sprints: readonly T[],
+	except?: ID | null
+): T | null {
+	return sprints.find((sprint) => sprint.id !== except && isSprintOpen(sprint)) ?? null;
+}
+
+/**
+ * [GARD] The seconds of the time entries that fall within the sprint's dates (an entry crossing an edge counts only
+ * its part inside; a running entry counts up to `now`). Without dates every entry counts whole.
+ */
+export function workedSecondsWithin(
+	logs: ReadonlyArray<{ startedAt?: Date | string | null; stoppedAt?: Date | string | null }>,
+	startDate?: Date | string | null,
+	endDate?: Date | string | null,
+	now: Date = new Date()
+): number {
+	const from = startDate ? new Date(startDate).getTime() : Number.NEGATIVE_INFINITY;
+	const to = endDate ? new Date(endDate).getTime() : Number.POSITIVE_INFINITY;
+	let total = 0;
+	for (const log of logs) {
+		if (!log.startedAt) continue;
+		const start = Math.max(new Date(log.startedAt).getTime(), from);
+		const stop = Math.min(log.stoppedAt ? new Date(log.stoppedAt).getTime() : now.getTime(), to);
+		if (Number.isFinite(start) && Number.isFinite(stop) && stop > start) total += stop - start;
+	}
+	return Math.round(total / 1000);
 }

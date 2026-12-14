@@ -1,5 +1,13 @@
 import { ITaskStatus, OrganizationSprintStatusEnum, TaskStatusEnum } from '@gauzy/contracts';
-import { isTaskFinished, nextSprintDates, nextSprintName, pickNextSprint } from './organization-sprint-rollover.utils';
+import {
+	blockingOpenSprint,
+	isSprintOpen,
+	isTaskFinished,
+	nextSprintDates,
+	nextSprintName,
+	pickNextSprint,
+	workedSecondsWithin
+} from './organization-sprint-rollover.utils';
 
 describe('sprint roll-over', () => {
 	describe('isTaskFinished', () => {
@@ -88,5 +96,46 @@ describe('sprint roll-over', () => {
 		it('finds none when there is no later sprint', () => {
 			expect(pickNextSprint(current, [{ id: 's49', startDate: new Date('2026-11-17') }])).toBeNull();
 		});
+	});
+});
+
+describe('[GARD] one sprint at a time', () => {
+	const sprint = (id: string, status: OrganizationSprintStatusEnum, isActive = true) => ({ id, status, isActive });
+
+	it('counts a sprint open unless completed by status or switched off', () => {
+		expect(isSprintOpen(sprint('a', OrganizationSprintStatusEnum.ACTIVE))).toBe(true);
+		expect(isSprintOpen(sprint('a', OrganizationSprintStatusEnum.UPCOMING))).toBe(true);
+		expect(isSprintOpen(sprint('a', OrganizationSprintStatusEnum.COMPLETED))).toBe(false);
+		expect(isSprintOpen(sprint('a', OrganizationSprintStatusEnum.UPCOMING, false))).toBe(false);
+	});
+
+	it('finds the open sprint that blocks a new one, leaving out the one being completed', () => {
+		const sprints = [
+			sprint('done', OrganizationSprintStatusEnum.COMPLETED),
+			sprint('old', OrganizationSprintStatusEnum.UPCOMING, false),
+			sprint('current', OrganizationSprintStatusEnum.ACTIVE)
+		];
+		expect(blockingOpenSprint(sprints)?.id).toBe('current');
+		expect(blockingOpenSprint(sprints, 'current')).toBeNull();
+	});
+});
+
+describe('[GARD] worked seconds within the sprint', () => {
+	const start = '2026-12-14T00:00:00.000Z';
+	const end = '2026-12-18T23:59:59.999Z';
+
+	it('adds the entries inside the dates and clips the ones crossing an edge', () => {
+		const logs = [
+			{ startedAt: '2026-12-15T08:00:00Z', stoppedAt: '2026-12-15T10:00:00Z' }, // 2 h
+			{ startedAt: '2026-12-13T23:00:00Z', stoppedAt: '2026-12-14T01:00:00Z' }, // 1 h inside
+			{ startedAt: '2026-12-20T08:00:00Z', stoppedAt: '2026-12-20T09:00:00Z' } // after the sprint
+		];
+		expect(workedSecondsWithin(logs, start, end)).toBe(3 * 3600);
+	});
+
+	it('counts a running entry up to now, and every entry when the sprint has no dates', () => {
+		const now = new Date('2026-12-16T10:00:00Z');
+		expect(workedSecondsWithin([{ startedAt: '2026-12-16T09:30:00Z', stoppedAt: null }], start, end, now)).toBe(1800);
+		expect(workedSecondsWithin([{ startedAt: '2020-01-01T00:00:00Z', stoppedAt: '2020-01-01T01:00:00Z' }])).toBe(3600);
 	});
 });

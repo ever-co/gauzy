@@ -1,7 +1,18 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, Validate, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
+import {
+	IsDateString,
+	IsNotEmpty,
+	IsOptional,
+	IsString,
+	MaxLength,
+	Validate,
+	ValidateNested,
+	ValidatorConstraint,
+	ValidatorConstraintInterface
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { isUUID } from 'class-validator';
-import { IOrganizationSprintCompleteInput, OrganizationSprintRollOverTarget } from '@gauzy/contracts';
+import { IOrganizationSprintCompleteInput, IOrganizationSprintNextInput, OrganizationSprintRollOverTarget } from '@gauzy/contracts';
 import { TenantOrganizationBaseDTO } from '../../core/dto';
 
 /** `next`, `backlog` or a sprint id. */
@@ -16,6 +27,29 @@ class RollOverTargetConstraint implements ValidatorConstraintInterface {
 	}
 }
 
+/** [GARD] The sprint a completion starts. */
+export class NextOrganizationSprintDTO implements IOrganizationSprintNextInput {
+	@ApiPropertyOptional({ type: () => String })
+	@IsString()
+	@IsNotEmpty()
+	@MaxLength(255)
+	readonly name: string;
+
+	@ApiPropertyOptional({ type: () => String, format: 'date-time' })
+	@IsDateString()
+	readonly startDate: string;
+
+	@ApiPropertyOptional({ type: () => String, format: 'date-time' })
+	@IsDateString()
+	readonly endDate: string;
+
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsString()
+	@MaxLength(2000)
+	readonly goal?: string | null;
+}
+
 /**
  * Completing a sprint: where its unfinished tasks go.
  */
@@ -28,4 +62,13 @@ export class CompleteOrganizationSprintDTO extends TenantOrganizationBaseDTO imp
 	@IsString()
 	@Validate(RollOverTargetConstraint)
 	readonly moveTo?: OrganizationSprintRollOverTarget;
+
+	@ApiPropertyOptional({
+		type: () => NextOrganizationSprintDTO,
+		description: '[GARD] With moveTo "next": the sprint to start, created with these values'
+	})
+	@IsOptional()
+	@ValidateNested()
+	@Type(() => NextOrganizationSprintDTO)
+	readonly next?: NextOrganizationSprintDTO;
 }

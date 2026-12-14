@@ -20,6 +20,7 @@ import {
 	ID,
 	IOrganizationSprint,
 	IOrganizationSprintCompleteResult,
+	IOrganizationSprintSummary,
 	IPagination,
 	PermissionsEnum
 } from '@gauzy/contracts';
@@ -148,6 +149,19 @@ export class OrganizationSprintController extends CrudController<OrganizationSpr
 		@Body() input: CompleteOrganizationSprintDTO
 	): Promise<IOrganizationSprintCompleteResult> {
 		return await this.organizationSprintService.complete(id, input);
+	}
+
+	/**
+	 * [GARD] The sprint's tasks and hours, for the sprint board's head.
+	 */
+	@ApiOperation({ summary: "A sprint's tasks (finished and not), estimates and logged hours" })
+	@Permissions(PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_SPRINT_VIEW)
+	@Get('/:id/summary')
+	async summary(
+		@Param('id', UUIDValidationPipe) id: ID,
+		@Query('organizationId', UUIDValidationPipe) organizationId: ID
+	): Promise<IOrganizationSprintSummary> {
+		return await this.organizationSprintService.summary(id, organizationId);
 	}
 
 	@Permissions(PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_SPRINT_DELETE)

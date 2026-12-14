@@ -14,11 +14,30 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { NbButtonModule, NbCardModule, NbIconModule, NbSelectModule, NbSpinnerModule, NbTooltipModule } from '@nebular/theme';
+import {
+	NbButtonModule,
+	NbCardModule,
+	NbContextMenuModule,
+	NbDialogService,
+	NbIconModule,
+	NbMenuItem,
+	NbMenuService,
+	NbSelectModule,
+	NbSpinnerModule,
+	NbTooltipModule
+} from '@nebular/theme';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { combineLatest, firstValueFrom, Observable, of } from 'rxjs';
 import { distinctUntilChanged, filter, map, switchMap } from 'rxjs/operators';
-import { ID, IOrganizationSprint, IPagination, ITask, PermissionsEnum } from '@gauzy/contracts';
+import {
+	ID,
+	IOrganizationSprint,
+	IOrganizationSprintCompleteResult,
+	IOrganizationSprintSummary,
+	IPagination,
+	ITask,
+	PermissionsEnum
+} from '@gauzy/contracts';
 import { API_PREFIX } from '@gauzy/ui-core/common';
 import { Store, ToastrService } from '@gauzy/ui-core/core';
 import { TASK_PAGE_LINK, TASK_SELECTION_LIMIT, TASK_VIEWS_RELATIONS } from '../../task-views-ui.constants';
@@ -38,6 +57,13 @@ import { EMPTY_OPTIONS, TaskViewsOptionsService } from '../../services/task-view
 import { BoardComponent } from '../board/board.component';
 import { browserStorage } from '../../models/last-view';
 import { readSprintBoardHidden, writeSprintBoardHidden } from '../../models/sprint-board-columns';
+import { hoursOf, planNextSprint, SprintPlan, sprintToClose } from '../../models/sprint-plan';
+import { SprintDialogComponent, SprintDialogResult } from '../sprint-dialog/sprint-dialog.component';
+import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
+
+/** [GARD] The tag of the sprint's ⋯ menu, so its clicks are told from other menus'. */
+const SPRINT_MENU_TAG = 'task-views-sprint-menu';
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A page of the sprint's tasks (the platform's maximum for the tasks' pagination). */
 const SPRINT_PAGE = 100;
@@ -54,6 +80,7 @@ const SPRINT_PAGE = 100;
 		FormsModule,
 		NbButtonModule,
 		NbCardModule,
+		NbContextMenuModule,
 		NbIconModule,
 		NbSelectModule,
 		NbSpinnerModule,
@@ -77,6 +104,8 @@ export class SprintBoardPageComponent implements OnInit {
 	private readonly destroyRef = inject(DestroyRef);
 	private readonly translate = inject(TranslateService);
 	private readonly host = inject(ElementRef<HTMLElement>);
+	private readonly dialogs = inject(NbDialogService);
+	private readonly menus = inject(NbMenuService);
 	/** The language, so the names of the columns follow a change of it. */
 	private readonly language = this.translate.currentLang;
 
@@ -91,6 +120,9 @@ export class SprintBoardPageComponent implements OnInit {
 	protected readonly failed = signal(false);
 	protected readonly busy = signal(false);
 	private readonly options = signal(EMPTY_OPTIONS);
+	/** [GARD] The shown sprint's tasks and hours, for the head; null while read or when it could not be. */
+	protected readonly summary = signal<IOrganizationSprintSummary | null>(null);
+	protected readonly menuTag = SPRINT_MENU_TAG;
 	/** The read the board waits for: an older one that answers late is dropped. */
 	private read = 0;
 
@@ -105,6 +137,37 @@ export class SprintBoardPageComponent implements OnInit {
 		} catch {
 			return false;
 		}
+	});
+
+	/** [GARD] Who starts, edits and deletes sprints: the organization's editors and the sprint editors. */
+	protected readonly canManage = computed(() => {
+		this.rolePermissions();
+		try {
+			return this.store.hasAnyPermission(PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_SPRINT_EDIT);
+		} catch {
+			return false;
+		}
+	});
+	/** [GARD] The open sprint a new one completes first: one sprint runs at a time. */
+	protected readonly toClose = computed(() => sprintToClose(this.sprints()));
+	/** [GARD] The sprint's ⋯ menu. */
+	protected readonly menuItems = computed<NbMenuItem[]>(() => {
+		this.language();
+		return [
+			{ title: this.translate.instant('TASK_VIEWS.SPRINT.EDIT'), data: 'edit', icon: 'edit-outline' },
+			{ title: this.translate.instant('TASK_VIEWS.SPRINT.DELETE'), data: 'delete', icon: 'trash-2-outline' }
+		];
+	});
+	/** [GARD] The head's figures: the sprint's hours, and how many of its tasks fall to each person on it. */
+	protected readonly hours = computed(() => {
+		const summary = this.summary();
+		return summary ? { planned: hoursOf(summary.estimateSeconds), worked: hoursOf(summary.workedSeconds) } : null;
+	});
+	protected readonly perPerson = computed(() => {
+		const people = this.people();
+		if (!people.length) return null;
+		const total = people.reduce((sum, person) => sum + person.count, 0);
+		return String(Math.round((total / people.length) * 10) / 10).replace('.', ',');
 	});
 
 	/** The organization's statuses, named in the reader's language where the board knows the status. */
@@ -220,6 +283,13 @@ export class SprintBoardPageComponent implements OnInit {
 		scope$
 			.pipe(switchMap((scope) => this.optionsService.options(scope)))
 			.subscribe((options) => this.options.set(options));
+		this.menus
+			.onItemClick()
+			.pipe(
+				filter(({ tag }) => tag === SPRINT_MENU_TAG),
+				takeUntilDestroyed(this.destroyRef)
+			)
+			.subscribe(({ item }) => (item.data === 'edit' ? void this.editSprint() : void this.deleteSprint()));
 	}
 
 	/** Hides the columns given, at once, and keeps them for the next visit. */
@@ -229,7 +299,7 @@ export class SprintBoardPageComponent implements OnInit {
 	}
 
 	/** The organization's sprints with dates, and the board of the one running today. */
-	protected async loadSprints(): Promise<void> {
+	protected async loadSprints(pickId?: ID | null): Promise<void> {
 		const scope = this.scope();
 		if (!scope) return;
 		this.loading.set(true);
@@ -244,7 +314,8 @@ export class SprintBoardPageComponent implements OnInit {
 			);
 			const sprints = datedSprints(Array.isArray(answer) ? answer : (answer?.items ?? []));
 			this.sprints.set(sprints);
-			this.sprintId.set((currentSprint(sprints)?.id as ID) ?? null);
+			const picked = pickId && sprints.some((sprint) => sprint.id === pickId) ? pickId : null;
+			this.sprintId.set(picked ?? (currentSprint(sprints)?.id as ID) ?? null);
 			await this.loadTasks();
 		} catch {
 			this.failed.set(true);
@@ -297,12 +368,178 @@ export class SprintBoardPageComponent implements OnInit {
 			if (read === this.read) {
 				this.tasks.set(tasks);
 				this.fitSoon();
+				void this.loadSummary(sprintId, read);
 			}
 		} catch {
 			if (read === this.read) this.failed.set(true);
 		} finally {
 			if (read === this.read) this.loading.set(false);
 		}
+	}
+
+	/** [GARD] A sprint's tasks and hours, from the API. */
+	private async readSummary(sprintId: ID): Promise<IOrganizationSprintSummary> {
+		const scope = this.scope()!;
+		const params = new HttpParams().set('organizationId', scope.organizationId);
+		return await firstValueFrom(
+			this.http.get<IOrganizationSprintSummary>(`${API_PREFIX}/organization-sprint/${sprintId}/summary`, { params })
+		);
+	}
+
+	/** [GARD] The head's figures for the sprint shown, unless another read has taken over. */
+	private async loadSummary(sprintId: ID, read: number): Promise<void> {
+		this.summary.set(null);
+		try {
+			const summary = await this.readSummary(sprintId);
+			if (read === this.read) this.summary.set(summary);
+		} catch {
+			// The head shows the board's own counts without the hours.
+		}
+	}
+
+	/** [GARD] The sprint's values as the API takes them. */
+	private sprintBody(plan: SprintPlan) {
+		return {
+			name: plan.name,
+			goal: plan.goal || null,
+			startDate: plan.startDate.toISOString(),
+			endDate: plan.endDate.toISOString(),
+			length: Math.max(1, Math.round((plan.endDate.getTime() - plan.startDate.getTime()) / DAY_MS))
+		};
+	}
+
+	/**
+	 * [GARD] A new sprint. One runs at a time: the open sprint is completed first, its unfinished tasks going on to
+	 * the new one (the API does both in one go). The very first sprint is kept in the project picked for it.
+	 */
+	protected async newSprint(): Promise<void> {
+		const scope = this.scope();
+		if (!scope || this.busy() || !this.canManage()) return;
+		const closing = this.toClose();
+		const previous = closing ?? this.sprints()[this.sprints().length - 1] ?? null;
+		const projectId = previous?.projectId ?? null;
+		this.busy.set(true);
+		const summary = closing ? await this.readSummary(closing.id as ID).catch(() => null) : null;
+		this.busy.set(false);
+		const result: SprintDialogResult = await firstValueFrom(
+			this.dialogs.open(SprintDialogComponent, {
+				context: {
+					mode: 'new',
+					initial: planNextSprint(previous),
+					closingName: closing?.name ?? null,
+					summary,
+					projects: projectId ? [] : this.options().project
+				}
+			}).onClose
+		);
+		if (!result) return;
+		this.busy.set(true);
+		try {
+			let newId: ID | null = null;
+			if (closing) {
+				const answer = await firstValueFrom(
+					this.http.post<IOrganizationSprintCompleteResult>(
+						`${API_PREFIX}/organization-sprint/${closing.id}/complete`,
+						{
+							...scope,
+							moveTo: 'next',
+							next: {
+								name: result.name,
+								goal: result.goal || null,
+								startDate: result.startDate.toISOString(),
+								endDate: result.endDate.toISOString()
+							}
+						}
+					)
+				);
+				newId = (answer?.toSprint?.id as ID) ?? null;
+			} else {
+				const created = await firstValueFrom(
+					this.http.post<IOrganizationSprint>(`${API_PREFIX}/organization-sprint`, {
+						...scope,
+						...this.sprintBody(result),
+						projectId: projectId ?? result.projectId,
+						status: 'active'
+					})
+				);
+				newId = (created?.id as ID) ?? null;
+			}
+			this.toastr.success('TASK_VIEWS.SPRINT.STARTED', { name: result.name });
+			this.api.notify('tasks');
+			await this.loadSprints(newId);
+		} catch (error) {
+			this.toastr.danger(this.serverMessage(error) ?? 'TASK_VIEWS.SPRINT.SAVE_FAILED');
+		} finally {
+			this.busy.set(false);
+		}
+	}
+
+	/** [GARD] The name, days and goal of the sprint shown. */
+	protected async editSprint(): Promise<void> {
+		const scope = this.scope();
+		const sprint = this.sprint();
+		if (!scope || !sprint || this.busy() || !this.canManage()) return;
+		const result: SprintDialogResult = await firstValueFrom(
+			this.dialogs.open(SprintDialogComponent, {
+				context: {
+					mode: 'edit',
+					initial: {
+						name: sprint.name,
+						startDate: new Date(sprint.startDate!),
+						endDate: new Date(sprint.endDate!),
+						goal: sprint.goal ?? ''
+					}
+				}
+			}).onClose
+		);
+		if (!result) return;
+		this.busy.set(true);
+		try {
+			await firstValueFrom(
+				this.http.put(`${API_PREFIX}/organization-sprint/${sprint.id}`, { ...scope, ...this.sprintBody(result) })
+			);
+			this.toastr.success('TASK_VIEWS.SPRINT.SAVED', { name: result.name });
+			await this.loadSprints(sprint.id as ID);
+		} catch (error) {
+			this.toastr.danger(this.serverMessage(error) ?? 'TASK_VIEWS.SPRINT.SAVE_FAILED');
+		} finally {
+			this.busy.set(false);
+		}
+	}
+
+	/** [GARD] Deletes the sprint shown; its tasks stay, out of any sprint (the database unlinks them). */
+	protected async deleteSprint(): Promise<void> {
+		const sprint = this.sprint();
+		if (!sprint || this.busy() || !this.canManage()) return;
+		const confirmed = await firstValueFrom(
+			this.dialogs.open(ConfirmDialogComponent, {
+				context: {
+					messageKey: 'TASK_VIEWS.SPRINT.DELETE_CONFIRM',
+					params: { name: sprint.name, count: this.tasks().length },
+					confirmKey: 'TASK_VIEWS.SPRINT.DELETE'
+				}
+			}).onClose
+		);
+		if (!confirmed) return;
+		this.busy.set(true);
+		try {
+			await firstValueFrom(this.http.delete(`${API_PREFIX}/organization-sprint/${sprint.id}`));
+			this.toastr.success('TASK_VIEWS.SPRINT.DELETED', { name: sprint.name });
+			this.api.notify('tasks');
+			await this.loadSprints();
+		} catch (error) {
+			this.toastr.danger(this.serverMessage(error) ?? 'TASK_VIEWS.SPRINT.DELETE_FAILED');
+		} finally {
+			this.busy.set(false);
+		}
+	}
+
+	/** The refusal the API gives when another sprint is still open, as a message of the page; else null. */
+	private serverMessage(error: unknown): string | null {
+		const message = (error as { error?: { message?: unknown } })?.error?.message;
+		return typeof message === 'string' && message.includes('one sprint runs at a time')
+			? 'TASK_VIEWS.SPRINT.ONE_AT_A_TIME'
+			: null;
 	}
 
 	/**

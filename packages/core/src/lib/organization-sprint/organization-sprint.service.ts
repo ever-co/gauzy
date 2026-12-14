@@ -10,6 +10,7 @@ import {
 	IOrganizationSprintCompleteInput,
 	IOrganizationSprintCompleteResult,
 	IOrganizationSprintCreateInput,
+	IOrganizationSprintSummary,
 	IOrganizationSprintUpdateInput,
 	OrganizationSprintStatusEnum,
 	RolesEnum,
@@ -19,8 +20,15 @@ import {
 import { isNotEmpty } from '@gauzy/utils';
 import { TenantAwareCrudService } from './../core/crud';
 import { RequestContext } from '../core/context';
-import { OrganizationSprintEmployee, OrganizationSprintTaskHistory, Task } from '../core/entities/internal';
-import { isTaskFinished, nextSprintDates, nextSprintName, pickNextSprint } from './organization-sprint-rollover.utils';
+import { OrganizationSprintEmployee, OrganizationSprintTaskHistory, Task, TimeLog } from '../core/entities/internal';
+import {
+	blockingOpenSprint,
+	isTaskFinished,
+	nextSprintDates,
+	nextSprintName,
+	pickNextSprint,
+	workedSecondsWithin
+} from './organization-sprint-rollover.utils';
 import { FavoriteService } from '../core/decorators';
 // import { prepareSQLQuery as p } from './../database/database.helper';
 import { CreateEntitySubscriptionEvent } from '../entity-subscription/events';
@@ -66,6 +74,17 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 
 		// Destructure the input data
 		const { memberIds = [], managerIds = [], organizationId, ...entity } = input;
+
+		// [GARD] One sprint runs at a time: a new one starts only by completing the open one (`complete` with `next`).
+		if (entity.projectId) {
+			const projectSprints = await this.typeOrmRepository.find({
+				where: { tenantId, organizationId, projectId: entity.projectId }
+			});
+			const open = blockingOpenSprint(projectSprints);
+			if (open) {
+				throw new BadRequestException(`Complete the sprint "${open.name}" first: one sprint runs at a time.`);
+			}
+		}
 
 		try {
 			// If the current employee creates the sprint, default add him as a manager
@@ -247,11 +266,19 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 	async complete(id: ID, input: IOrganizationSprintCompleteInput): Promise<IOrganizationSprintCompleteResult> {
 		const tenantId = RequestContext.currentTenantId() || input.tenantId;
 		const userId = RequestContext.currentUserId();
-		const { organizationId, moveTo = 'next' } = input;
+		const { organizationId, moveTo = 'next', next } = input;
 
 		const sprint = await super.findOneByIdString(id, { where: { organizationId, tenantId } });
 		if (sprint.status === OrganizationSprintStatusEnum.COMPLETED) {
 			throw new BadRequestException('The sprint is already completed.');
+		}
+		if (next && moveTo !== 'next') {
+			throw new BadRequestException('A new sprint is started only with moveTo "next".');
+		}
+		const nextStart = next ? new Date(next.startDate) : null;
+		const nextEnd = next ? new Date(next.endDate) : null;
+		if (next && (!next.name?.trim() || isNaN(nextStart.getTime()) || isNaN(nextEnd.getTime()) || nextEnd < nextStart)) {
+			throw new BadRequestException('The new sprint needs a name, and an end date not before its start date.');
 		}
 
 		return await this.typeOrmRepository.manager.transaction(async (manager) => {
@@ -261,7 +288,32 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 			// The target sprint, when the tasks do not go to the backlog.
 			let toSprint: OrganizationSprint | null = null;
 			let createdNextSprint = false;
-			if (moveTo === 'next') {
+			if (moveTo === 'next' && next) {
+				// [GARD] The new sprint starts as this one ends, the only open one of the project.
+				const projectSprints = await sprintRepository.find({
+					where: { tenantId, organizationId, projectId: sprint.projectId }
+				});
+				const open = blockingOpenSprint(projectSprints, sprint.id);
+				if (open) {
+					throw new BadRequestException(`Complete the sprint "${open.name}" first: one sprint runs at a time.`);
+				}
+				const dayMs = 24 * 60 * 60 * 1000;
+				toSprint = await sprintRepository.save(
+					sprintRepository.create({
+						name: next.name.trim(),
+						goal: next.goal?.trim() || null,
+						projectId: sprint.projectId,
+						dayStart: sprint.dayStart,
+						status: OrganizationSprintStatusEnum.UPCOMING,
+						startDate: nextStart,
+						endDate: nextEnd,
+						length: Math.max(1, Math.round((nextEnd.getTime() - nextStart.getTime()) / dayMs)),
+						organizationId,
+						tenantId
+					})
+				);
+				createdNextSprint = true;
+			} else if (moveTo === 'next') {
 				const projectSprints = await sprintRepository.find({
 					where: { tenantId, organizationId, projectId: sprint.projectId }
 				});
@@ -349,6 +401,46 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 
 			return { sprint: completed, toSprint: target, createdNextSprint, movedTaskIds };
 		});
+	}
+
+	/**
+	 * [GARD] The sprint's tasks and hours for the sprint board's head: how many tasks, finished and not (as completing
+	 * the sprint counts them), their estimates, and the time logged on them within the sprint's dates.
+	 *
+	 * @param id - The sprint.
+	 * @param organizationId - Its organization.
+	 */
+	async summary(id: ID, organizationId: ID): Promise<IOrganizationSprintSummary> {
+		const tenantId = RequestContext.currentTenantId();
+		const sprint = await super.findOneByIdString(id, { where: { organizationId, tenantId } });
+		const manager = this.typeOrmRepository.manager;
+
+		const tasks = await manager.getRepository(Task).find({
+			where: { tenantId, organizationId, organizationSprintId: sprint.id },
+			relations: { taskStatus: true }
+		});
+		const finishedCount = tasks.filter((task) => isTaskFinished(task)).length;
+		const estimateSeconds = tasks.reduce((sum, task) => sum + (Number(task.estimate) || 0), 0);
+
+		// The time logged on the sprint's tasks, a slice of ids at a time.
+		const ids = tasks.map((task) => task.id);
+		const logs: Array<Pick<TimeLog, 'startedAt' | 'stoppedAt'>> = [];
+		for (let at = 0; at < ids.length; at += 500) {
+			logs.push(
+				...(await manager.getRepository(TimeLog).find({
+					select: { startedAt: true, stoppedAt: true },
+					where: { tenantId, organizationId, taskId: In(ids.slice(at, at + 500)) }
+				}))
+			);
+		}
+
+		return {
+			taskCount: tasks.length,
+			finishedCount,
+			unfinishedCount: tasks.length - finishedCount,
+			estimateSeconds,
+			workedSeconds: workedSecondsWithin(logs, sprint.startDate, sprint.endDate)
+		};
 	}
 
 	/**

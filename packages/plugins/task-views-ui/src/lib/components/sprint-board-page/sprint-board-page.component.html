@@ -59,8 +59,85 @@
 				>
 					<nb-icon icon="refresh-outline"></nb-icon>
 				</button>
+				@if (canManage() && sprint()) {
+					<button
+						nbButton
+						size="small"
+						status="basic"
+						type="button"
+						data-test="sprint-menu"
+						[attr.aria-label]="'TASK_VIEWS.SPRINT.MORE' | translate"
+						[nbTooltip]="'TASK_VIEWS.SPRINT.MORE' | translate"
+						[nbContextMenu]="menuItems()"
+						[nbContextMenuTag]="menuTag"
+						nbContextMenuTrigger="click"
+						[disabled]="busy()"
+					>
+						<nb-icon icon="more-horizontal-outline"></nb-icon>
+					</button>
+				}
+				@if (canManage()) {
+					<div class="new-sprint">
+						<button
+							nbButton
+							size="small"
+							status="primary"
+							type="button"
+							data-test="sprint-new"
+							[disabled]="busy() || loading()"
+							(click)="newSprint()"
+						>
+							<nb-icon icon="plus-outline"></nb-icon>
+							{{ 'TASK_VIEWS.SPRINT.NEW' | translate }}
+						</button>
+						@if (toClose(); as closing) {
+							<span class="new-sprint-hint">{{
+								'TASK_VIEWS.SPRINT.NEW_HINT' | translate: { name: closing.name }
+							}}</span>
+						}
+					</div>
+				}
 			</div>
 		</div>
+
+		@if (sprint(); as shown) {
+			<div class="sprint-facts" data-test="sprint-facts">
+				<div class="fact">
+					<span class="fact-label">{{ 'TASK_VIEWS.SPRINT.PERIOD' | translate }}</span>
+					<span class="fact-value">{{ dates() || '—' }}</span>
+				</div>
+				<div class="fact goal">
+					<span class="fact-label">{{ 'TASK_VIEWS.SPRINT.GOAL' | translate }}</span>
+					<span class="fact-value" [title]="shown.goal || ''">{{ shown.goal || '—' }}</span>
+				</div>
+				<div class="fact">
+					<span class="fact-label">{{ 'TASK_VIEWS.SPRINT.TASKS' | translate }}</span>
+					<span class="fact-value">
+						@if (summary(); as figures) {
+							{{ 'TASK_VIEWS.SPRINT.TASKS_VALUE' | translate: { count: figures.taskCount, finished: figures.finishedCount } }}
+						} @else {
+							{{ tasks().length }}
+						}
+					</span>
+				</div>
+				<div class="fact">
+					<span class="fact-label">{{ 'TASK_VIEWS.SPRINT.HOURS' | translate }}</span>
+					<span class="fact-value">
+						@if (hours(); as h) {
+							{{ 'TASK_VIEWS.SPRINT.HOURS_VALUE' | translate: { planned: h.planned, worked: h.worked } }}
+						} @else {
+							…
+						}
+					</span>
+				</div>
+				<div class="fact">
+					<span class="fact-label">{{ 'TASK_VIEWS.SPRINT.PER_PERSON' | translate }}</span>
+					<span class="fact-value">{{
+						perPerson() ? ('TASK_VIEWS.SPRINT.PER_PERSON_VALUE' | translate: { count: perPerson() }) : '—'
+					}}</span>
+				</div>
+			</div>
+		}
 
 		<nb-card class="view" [nbSpinner]="loading() || busy()" nbSpinnerStatus="primary">
 			<nb-card-body>
