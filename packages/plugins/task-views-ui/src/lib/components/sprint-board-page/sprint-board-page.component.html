@@ -16,6 +16,26 @@
 				<span class="count">{{ 'TASK_VIEWS.VIEW.COUNT' | translate: { count: shownTasks().length } }}</span>
 			</div>
 			<div class="switcher-end">
+				@if (projects().length) {
+					<!-- [GARD] The sprint holds tasks of every project: one project or several can be picked; none shows all. -->
+					<nb-select
+						class="project-select"
+						size="small"
+						multiple
+						data-test="sprint-project-select"
+						[placeholder]="'TASK_VIEWS.SPRINT.ALL_PROJECTS' | translate"
+						[attr.aria-label]="'TASK_VIEWS.SPRINT.PROJECT_FILTER' | translate"
+						[selected]="shownProjectIds()"
+						(selectedChange)="pickProjects($event)"
+					>
+						@for (project of projects(); track project.id) {
+							<nb-option [value]="project.id">
+								{{ project.id === noProject ? ('TASK_VIEWS.SPRINT.NO_PROJECT' | translate) : project.name }}
+								({{ project.count }})
+							</nb-option>
+						}
+					</nb-select>
+				}
 				@if (people().length) {
 					<nb-select
 						class="employee-select"

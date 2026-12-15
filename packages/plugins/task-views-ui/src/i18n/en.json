@@ -10,7 +10,7 @@
 		"NOT_CURRENT": "Not the current sprint",
 		"TODAY": "Current sprint",
 		"REFRESH": "Refresh",
-		"NONE": "The organization has no sprint with dates.",
+		"NONE": "The organization has no sprint yet. Start the first one with “New sprint”.",
 		"MOVE_REFUSED": "The task's status was not changed.",
 		"MOVE_FAILED": "The task's status could not be changed.",
 		"STATUS": {
@@ -26,6 +26,9 @@
 			"custom": "Custom"
 		},
 		"EVERYONE": "Everyone",
+		"ALL_PROJECTS": "All projects",
+		"NO_PROJECT": "No project",
+		"PROJECT_FILTER": "Projects shown on the board",
 		"COLUMN": {
 			"unassigned": "Unassigned",
 			"assigned": "Assigned",
@@ -45,8 +48,7 @@
 		"FINISHED": "Finished",
 		"CARRIED": "Moving on",
 		"WORKED": "Worked",
-		"CLOSING_HINT": "Unfinished tasks move to the new sprint with the same people, status and hours. Finished ones stay in {{name}} as history.",
-		"PROJECT": "Project of the sprints",
+		"CLOSING_HINT": "Unfinished tasks of every project move to the new sprint with the same people, status, hours and project. Finished ones stay in {{name}} as history.",
 		"FROM": "From",
 		"TO": "To",
 		"GOAL": "Sprint goal",
