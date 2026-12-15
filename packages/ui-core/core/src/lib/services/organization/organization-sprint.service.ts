@@ -19,9 +19,13 @@ export class SprintService extends TranslationBaseComponent {
 		super(translateService);
 	}
 
-	getAllSprints(findInput: IGetSprintsOptions = {}): Observable<any> {
+	/**
+	 * @param findInput Which sprints, e.g. a project's.
+	 * @param relations What to load with each sprint: by default its tasks; `[]` for the sprints alone.
+	 */
+	getAllSprints(findInput: IGetSprintsOptions = {}, relations: string[] = ['tasks']): Observable<any> {
 		const data = JSON.stringify({
-			relations: ['tasks'],
+			relations,
 			findInput
 		});
 		return this._http
