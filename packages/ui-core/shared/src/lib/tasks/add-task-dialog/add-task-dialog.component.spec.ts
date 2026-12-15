@@ -23,6 +23,7 @@ import {
 } from '@gauzy/ui-core/core';
 import { ProjectSelectorComponent } from '../../selectors/project/project/project.component';
 import { ContactSelectorComponent } from '../../contact-selector/contact-selector.component';
+import { NO_SPRINT, SprintSelectComponent } from '../sprint-select/sprint-select.component';
 describe('AddTaskDialogComponent', () => {
 	let component: AddTaskDialogComponent;
 	let fixture: ComponentFixture<AddTaskDialogComponent>;
@@ -303,36 +304,36 @@ describe('AddTaskDialogComponent', () => {
 	});
 
 	/*
-	 * A new task can go straight into a running or upcoming sprint of its project, as open. A sprint belongs to one
-	 * project, so the field waits for a project, and a sprint of another project does not stay picked.
+	 * [GARD] Sprints belong to the organization: the Sprint field lists its running and upcoming sprints whatever the
+	 * task's project, also with none. A new task opens in the current sprint; "no sprint" saves it in none. A task
+	 * keeps its own project, so its time is still counted for that project.
 	 */
-	describe('sprint of a new task', () => {
+	describe('sprint of a task', () => {
 		const DAY = 24 * 60 * 60 * 1000;
 		const at = (days: number) => new Date(Date.now() + days * DAY);
 		const website = { id: 'project-1', name: 'Website' } as IOrganizationProject;
 		const shop = { id: 'project-2', name: 'Shop' } as IOrganizationProject;
-		const sprint = (id: string, projectId: string, from: number, to: number, extra = {}) =>
-			({ id, name: id, projectId, startDate: at(from), endDate: at(to), ...extra }) as IOrganizationSprint;
-		const sprints: Record<string, IOrganizationSprint[]> = {
-			'project-1': [
-				sprint('Next', 'project-1', 7, 14),
-				sprint('Ended', 'project-1', -21, -7),
-				sprint('Now', 'project-1', -3, 4),
-				sprint('Closed early', 'project-1', -3, 4, { status: 'completed' })
-			],
-			'project-2': [sprint('Shop now', 'project-2', -1, 6)]
-		};
+		const sprint = (id: string, from: number, to: number, extra = {}) =>
+			({ id, name: id, projectId: null, startDate: at(from), endDate: at(to), ...extra }) as IOrganizationSprint;
+		/** The organization's sprints, none of them in a project. */
+		let organizationSprints: IOrganizationSprint[];
 		const statusOf = (name: string) => ({ id: `status-${name}`, name, value: name.toLowerCase() }) as ITaskStatus;
 		let store: Store;
 		let getAllSprints: jest.SpyInstance;
 
 		beforeEach(() => {
+			organizationSprints = [
+				sprint('Next', 7, 14),
+				sprint('Ended', -21, -7),
+				sprint('Now', -3, 4),
+				sprint('Closed early', -3, 4, { status: 'completed' })
+			];
 			jest.spyOn(TestBed.inject(OrganizationProjectModuleService), 'getAllModulesByProjectId').mockReturnValue(
 				of({ items: [], total: 0 })
 			);
 			getAllSprints = jest
 				.spyOn(TestBed.inject(SprintService), 'getAllSprints')
-				.mockImplementation(({ projectId }) => of({ items: sprints[projectId] ?? [], total: 0 }));
+				.mockImplementation(() => of({ items: organizationSprints, total: organizationSprints.length }));
 			store = TestBed.inject(Store);
 			store.user = { id: 'user-1', tenantId: 'tenant-1' } as IUser;
 			store.selectedOrganization = { id: 'organization-1', tenantId: 'tenant-1' } as IOrganization;
@@ -348,115 +349,182 @@ describe('AddTaskDialogComponent', () => {
 			dialog.componentInstance.task = task;
 			dialog.detectChanges();
 			await dialog.whenStable();
+			dialog.detectChanges();
 			return dialog;
 		};
-		const pickProject = async (dialog: ComponentFixture<AddTaskDialogComponent>, project: IOrganizationProject) => {
-			dialog.componentInstance.form.get('projectId').setValue(project.id);
+		const pickProject = async (dialog: ComponentFixture<AddTaskDialogComponent>, project: IOrganizationProject | null) => {
+			dialog.componentInstance.form.get('projectId').setValue(project?.id ?? null);
 			dialog.detectChanges();
 			await dialog.whenStable();
 		};
-
-		it('waits for a project: no sprint can be picked without one', async () => {
-			const { componentInstance: dialog } = await open();
-
-			expect(dialog.form.get('organizationSprintId').disabled).toBe(true);
-			expect(dialog.availableSprints).toEqual([]);
-			expect(dialog.form.value.organizationSprintId).toBeUndefined();
-		});
-
-		it("offers the project's running and upcoming sprints, the running one first, alone", async () => {
-			const fixture = await open();
-			await pickProject(fixture, website);
-			const dialog = fixture.componentInstance;
-
-			expect(dialog.form.get('organizationSprintId').enabled).toBe(true);
-			expect(dialog.availableSprints.map((it) => it.name)).toEqual(['Now', 'Next']);
-			// The sprints alone: their tasks are not needed for a list of names.
-			expect(getAllSprints).toHaveBeenLastCalledWith(
-				{ projectId: 'project-1', organizationId: 'organization-1', tenantId: 'tenant-1' },
-				[]
-			);
-		});
-
-		it('saves the task in the picked sprint, as open', async () => {
-			const fixture = await open();
-			await pickProject(fixture, website);
-			const dialog = fixture.componentInstance;
-			dialog.statusSelect.statuses$.next([statusOf('Open'), statusOf('In progress')]);
-			dialog.form.get('taskStatus').setValue(statusOf('In progress'));
-
-			dialog.form.get('organizationSprintId').setValue('Now');
-
-			expect(dialog.form.get('taskStatus').value).toEqual(statusOf('Open'));
-			dialog.form.get('title').setValue('Checkout flow');
-			dialog.onSave();
-			expect(dialog.form.value).toEqual(expect.objectContaining({ organizationSprintId: 'Now', status: 'Open' }));
-		});
-
-		it('clears the sprint with its ×, so the task is saved in none', async () => {
-			const fixture = await open();
-			await pickProject(fixture, website);
-			const dialog = fixture.componentInstance;
-			dialog.form.get('organizationSprintId').setValue('Now');
-			fixture.detectChanges();
-
-			const field = fixture.debugElement.query(By.css('ng-select[formcontrolname="organizationSprintId"]'));
-			field.nativeElement.querySelector('.ng-clear-wrapper').click();
-			fixture.detectChanges();
-
-			expect(dialog.form.get('organizationSprintId').value).toBeNull();
-			expect(dialog.form.get('organizationSprintId').enabled).toBe(true);
-		});
-
-		it('clears a sprint of the project left behind, and lists the new project\'s sprints', async () => {
-			const fixture = await open();
-			await pickProject(fixture, website);
-			const dialog = fixture.componentInstance;
-			dialog.form.get('organizationSprintId').setValue('Now');
-
-			await pickProject(fixture, shop);
-
-			expect(dialog.form.get('organizationSprintId').value).toBeNull();
-			expect(dialog.availableSprints.map((it) => it.name)).toEqual(['Shop now']);
-		});
-
-		it('keeps the sprint when the same project is set again', async () => {
-			const fixture = await open();
-			await pickProject(fixture, website);
-			const dialog = fixture.componentInstance;
-			dialog.form.get('organizationSprintId').setValue('Now');
-
-			await pickProject(fixture, website);
-
-			expect(dialog.form.get('organizationSprintId').value).toBe('Now');
-		});
-
-		it('clears the sprint once the project is cleared, and shuts the field', async () => {
-			const fixture = await open();
-			await pickProject(fixture, website);
-			const dialog = fixture.componentInstance;
-			dialog.form.get('organizationSprintId').setValue('Now');
-
-			dialog.form.get('projectId').setValue(null);
-			await fixture.whenStable();
-
-			expect(dialog.form.get('organizationSprintId').disabled).toBe(true);
-			expect(dialog.form.value.organizationSprintId).toBeUndefined();
-		});
-
-		it('is not offered on a task being edited, which keeps its sprint', async () => {
-			const fixture = await open({
+		const field = (dialog: ComponentFixture<AddTaskDialogComponent>): SprintSelectComponent =>
+			dialog.debugElement.query(By.directive(SprintSelectComponent)).componentInstance;
+		/** The person picks an entry of the list. */
+		const pickSprint = (dialog: ComponentFixture<AddTaskDialogComponent>, id: string) =>
+			dialog.debugElement
+				.query(By.css('ga-sprint-select ng-select'))
+				.triggerEventHandler('ngModelChange', id);
+		const existing = (extra: Partial<ITask> = {}) =>
+			({
 				id: 'task-1',
 				title: 'Checkout flow',
 				status: TaskStatusEnum.OPEN,
 				project: website,
-				organizationSprintId: 'Now',
 				members: [],
-				teams: []
-			} as ITask);
+				teams: [],
+				...extra
+			}) as ITask;
 
-			expect(fixture.debugElement.query(By.css('ng-select[formcontrolname="organizationSprintId"]'))).toBeNull();
-			expect(fixture.componentInstance.form.value.organizationSprintId).toBeUndefined();
+		it('is open without a project, listing the running and upcoming sprints of the organization', async () => {
+			const fixture = await open();
+			const dialog = fixture.componentInstance;
+
+			expect(dialog.form.get('projectId').value).toBeFalsy();
+			expect(dialog.form.get('organizationSprintId').enabled).toBe(true);
+			expect(field(fixture).sprints().map((it) => it.name)).toEqual(['Now', 'Next']);
+			// The organization's sprints alone: no project in the question, and no tasks with them.
+			expect(getAllSprints).toHaveBeenCalledWith({ organizationId: 'organization-1', tenantId: 'tenant-1' }, []);
+			expect(fixture.nativeElement.textContent).not.toContain('SELECT_PROJECT_FIRST');
+		});
+
+		it('puts a new task in the current sprint when the field is left alone', async () => {
+			const fixture = await open();
+			const dialog = fixture.componentInstance;
+			await pickProject(fixture, website);
+			dialog.form.get('title').setValue('Checkout flow');
+
+			dialog.onSave();
+
+			expect(dialog.form.value).toEqual(
+				expect.objectContaining({ organizationSprintId: 'Now', projectId: 'project-1' })
+			);
+		});
+
+		it('saves the task in no sprint when "no sprint" is picked', async () => {
+			const fixture = await open();
+			const dialog = fixture.componentInstance;
+
+			pickSprint(fixture, NO_SPRINT);
+			dialog.form.get('title').setValue('Checkout flow');
+			dialog.onSave();
+
+			expect(dialog.form.value).toHaveProperty('organizationSprintId', null);
+		});
+
+		it('opens on "no sprint" when no sprint runs today', async () => {
+			organizationSprints = [sprint('Next', 7, 14), sprint('Ended', -21, -7)];
+
+			const fixture = await open();
+
+			expect(fixture.componentInstance.form.get('organizationSprintId').value).toBeNull();
+			expect(field(fixture).sprints().map((it) => it.name)).toEqual(['Next']);
+		});
+
+		it('keeps the sprint and the list when the project changes, or is cleared', async () => {
+			const fixture = await open();
+			const dialog = fixture.componentInstance;
+			// The sprints were read as the dialog opened (the suite's own dialog, opened before, read them too).
+			const readsOnOpening = getAllSprints.mock.calls.length;
+			await pickProject(fixture, website);
+			pickSprint(fixture, 'Next');
+
+			await pickProject(fixture, shop);
+
+			expect(dialog.form.get('organizationSprintId').value).toBe('Next');
+			expect(field(fixture).sprints().map((it) => it.name)).toEqual(['Now', 'Next']);
+
+			await pickProject(fixture, null);
+
+			expect(dialog.form.get('organizationSprintId').value).toBe('Next');
+			expect(dialog.form.get('organizationSprintId').enabled).toBe(true);
+			// Read once for the organization, not again for each project.
+			expect(getAllSprints).toHaveBeenCalledTimes(readsOnOpening);
+		});
+
+		it('sets a new task put in a sprint by hand to open', async () => {
+			const fixture = await open();
+			const dialog = fixture.componentInstance;
+			dialog.statusSelect.statuses$.next([statusOf('Open'), statusOf('In progress')]);
+			dialog.form.get('taskStatus').setValue(statusOf('In progress'));
+
+			pickSprint(fixture, 'Next');
+
+			expect(dialog.form.get('taskStatus').value).toEqual(statusOf('Open'));
+			dialog.form.get('title').setValue('Checkout flow');
+			dialog.onSave();
+			expect(dialog.form.value).toEqual(expect.objectContaining({ organizationSprintId: 'Next', status: 'Open' }));
+		});
+
+		it('leaves the status the opener gave when the task only opens in the current sprint', async () => {
+			const fixture = await open({ status: 'In progress', taskStatus: statusOf('In progress') } as ITask);
+			const dialog = fixture.componentInstance;
+			dialog.statusSelect.statuses$.next([statusOf('Open'), statusOf('In progress')]);
+
+			expect(dialog.form.get('organizationSprintId').value).toBe('Now');
+			expect(dialog.form.get('taskStatus').value).toEqual(statusOf('In progress'));
+		});
+
+		it('shows the sprint of a task being edited, and moves it to another without touching its project', async () => {
+			const fixture = await open(existing({ organizationSprintId: 'Now' }));
+			const dialog = fixture.componentInstance;
+
+			expect(dialog.form.get('organizationSprintId').value).toBe('Now');
+
+			pickSprint(fixture, 'Next');
+			dialog.onSave();
+
+			expect(dialog.form.value).toEqual(
+				expect.objectContaining({ organizationSprintId: 'Next', projectId: 'project-1' })
+			);
+		});
+
+		it('puts a task of any project that had no sprint into one', async () => {
+			const fixture = await open(existing({ project: shop }));
+			const dialog = fixture.componentInstance;
+
+			// An edit does not open in the current sprint by itself.
+			expect(dialog.form.get('organizationSprintId').value).toBeNull();
+
+			pickSprint(fixture, 'Now');
+			dialog.onSave();
+
+			expect(dialog.form.value).toEqual(
+				expect.objectContaining({ organizationSprintId: 'Now', projectId: 'project-2' })
+			);
+		});
+
+		it('takes an edited task out of its sprint with "no sprint"', async () => {
+			const fixture = await open(existing({ organizationSprintId: 'Now' }));
+			const dialog = fixture.componentInstance;
+
+			pickSprint(fixture, NO_SPRINT);
+			dialog.onSave();
+
+			expect(dialog.form.value).toHaveProperty('organizationSprintId', null);
+		});
+
+		it('does not state the sprint of an edited task whose sprint was left alone', async () => {
+			const fixture = await open(existing({ organizationSprintId: 'Now' }));
+			const dialog = fixture.componentInstance;
+			dialog.form.get('title').setValue('Checkout flow, renamed');
+
+			dialog.onSave();
+
+			expect(dialog.form.value).not.toHaveProperty('organizationSprintId');
+		});
+
+		it('names the ended sprint an edited task is still in', async () => {
+			const fixture = await open(existing({ organizationSprintId: 'Ended' }));
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('ga-sprint-select').textContent).toContain('Ended');
+		});
+
+		it('names the field with its label, for screen readers', async () => {
+			const fixture = await open();
+
+			expect(fixture.nativeElement.querySelector('ga-sprint-select input').id).toBe('add-task-sprint');
+			expect(fixture.nativeElement.querySelector('label[for="add-task-sprint"]')).toBeTruthy();
 		});
 	});
 

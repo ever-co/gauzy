@@ -327,10 +327,3 @@ $hover-tint: var(--gauzy-hover-tint, rgba(126, 126, 143, 0.12));
     padding-top: 0;
   }
 }
-
-// The sprint list opens on the page's body, outside the dialog.
-::ng-deep .ng-dropdown-panel .sprint-dates {
-  margin-inline-start: 0.5rem;
-  opacity: 0.6;
-  font-size: 0.85em;
-}

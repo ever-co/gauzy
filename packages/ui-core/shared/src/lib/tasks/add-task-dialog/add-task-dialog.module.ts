@@ -26,6 +26,7 @@ import { ProjectSelectModule } from '../../selectors';
 import { TaskSelectModule } from '../task-select/task-select.module';
 import { ContactSelectorModule } from '../../contact-selector/contact-selector.module';
 import { HashNumberPipe } from '../../pipes/hash-number.pipe';
+import { SprintSelectComponent } from '../sprint-select/sprint-select.component';
 
 @NgModule({
 	imports: [
@@ -53,7 +54,8 @@ import { HashNumberPipe } from '../../pipes/hash-number.pipe';
 		TaskNumberFieldModule,
 		TaskSelectModule,
 		ContactSelectorModule,
-		HashNumberPipe
+		HashNumberPipe,
+		SprintSelectComponent
 	],
 	declarations: [AddTaskDialogComponent],
 	exports: [AddTaskDialogComponent]
