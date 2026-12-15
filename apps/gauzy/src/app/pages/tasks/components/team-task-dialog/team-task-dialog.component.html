@@ -46,6 +46,21 @@
           </div>
         </div>
       </div>
+      <!-- [GARD] Sprints are the organization's: the same list for every project. A new task opens in the current
+           sprint; "no sprint" saves it in none. -->
+      <div class="row">
+        <div class="col-sm-12">
+          <div class="form-group">
+            <label class="label" for="team-task-sprint">{{ 'TASKS_PAGE.SPRINT' | translate }}</label>
+            <ga-sprint-select
+              formControlName="organizationSprintId"
+              labelForId="team-task-sprint"
+              [defaultToCurrent]="!isEditing"
+              [current]="selectedTask?.organizationSprint"
+            ></ga-sprint-select>
+          </div>
+        </div>
+      </div>
       <div class="row">
         <div class="col-sm-12">
           <div class="form-group">
