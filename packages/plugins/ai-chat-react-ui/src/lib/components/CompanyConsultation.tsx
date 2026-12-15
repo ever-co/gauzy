@@ -4,9 +4,11 @@ import type { Store } from '@gauzy/ui-core/core';
 import type { ChatTranslate } from '../use-chat-translate';
 import { chatTheme } from '../chat-theme';
 import { CompanyConsultationAdmin } from './CompanyConsultationAdmin';
+import { readConsultation } from './CompanyConsultationStream';
 
 interface Props {
 	store: Store;
+	conversationId: string;
 	baseUrl: string;
 	headers: () => Record<string, string>;
 	t: ChatTranslate;
@@ -26,7 +28,8 @@ export function CompanyConsultation(props: Props) {
 		},
 		[store]
 	);
-	const identity = () => JSON.stringify([store.tenantId, store.organizationId, store.user?.id ?? store.userId]);
+	const identity = () =>
+		JSON.stringify([store.tenantId, store.organizationId, store.user?.id ?? store.userId, props.conversationId]);
 	const scope = useSyncExternalStore(subscribe, identity, () => '');
 	if (!scope || !store.organizationId || !store.tenantId || !(store.user?.id ?? store.userId)) return null;
 	return (
@@ -41,6 +44,7 @@ export function CompanyConsultation(props: Props) {
 
 function ScopedQuestion({
 	baseUrl,
+	conversationId,
 	headers,
 	t,
 	organizationId,
@@ -102,16 +106,19 @@ function ScopedQuestion({
 		setFailed(false);
 		setResult(null);
 		try {
-			const response = await fetch(endpoint, {
-				method: 'POST',
-				headers: { ...headers(), 'Content-Type': 'application/json' },
-				body: JSON.stringify({ question: draft.trim(), requestId: crypto.randomUUID() }),
-				signal: controller.signal,
-				redirect: 'error',
-				cache: 'no-store'
-			});
-			if (!response.ok) throw new Error();
-			const data: ICompanyConsultation = await response.json();
+			const requestId = crypto.randomUUID();
+			const response = await fetch(
+				baseUrl + '/api/ai-chat/conversations/' + encodeURIComponent(conversationId) + '/consultations' + query,
+				{
+					method: 'POST',
+					headers: { ...headers(), 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+					body: JSON.stringify({ question: draft.trim(), requestId }),
+					signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+					redirect: 'error',
+					cache: 'no-store'
+				}
+			);
+			const data = await readConsultation(response, requestId);
 			if (!controller.signal.aborted && current()) {
 				setResult(data);
 				setDraft('');

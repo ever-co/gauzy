@@ -31,8 +31,22 @@ approval. Replace the mount atomically on withdrawal, scope changes or credentia
 
 Both routes require `?organizationId=` and the signed-in member's usual access.
 `GET /api/ever-connect/company-consultation` checks local availability only.
-`POST /api/ever-connect/company-consultation` accepts a `question` up to 4,000 characters
-and a UUID `requestId`. Only the active local membership ID and the ask scope go to the
+`POST /api/ai-chat/conversations/{conversationId}/consultations` accepts a `question` up to
+4,000 characters and a fresh UUID `requestId`. Send the authenticated member's matching
+`Tenant-Id` and `Organization-Id` headers. The conversation UUID comes from the active
+Gauzy chat. A new conversation can use a fresh UUID before its first ordinary message.
+An existing conversation must belong to this user, tenant and organization.
+
+The chat tool registry keeps explicit consultations separate from model-selected calls.
+The response is a single transient `data-consultation` event on a `text/event-stream`
+response. Its `id` matches the request. Its `data` contains only `answer` and structured
+`evidence`. Show the result only after the terminal `[DONE]` marker. Discard interrupted
+streams and clear results on identity, organization or conversation change. Never import
+a browser transcript, replay this event as a chat message or retry through another provider.
+Requests with `Last-Event-ID` are refused. Each process rejects reused request IDs from the
+same user and organization for five minutes.
+
+Only the active local membership ID and the ask scope go to the
 Platform grant endpoint. Only the explicit question goes to the approved Company SI run endpoint.
 No browser credentials, chat turns, files, attachments or page contents are forwarded. The
 server reads the run on the same origin for up to eight seconds. Only the approved answer and

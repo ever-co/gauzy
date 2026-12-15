@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { ForbiddenException } from '@nestjs/common';
 import { RequestContext } from '@gauzy/core';
+import { AiChatToolRegistry } from '@gauzy/plugin-ai-chat';
 import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import type { EverConnectStore } from '../ever-connect.store';
 import type { EverConnectOperatorService } from '../ever-connect-operator.service';
@@ -51,13 +52,15 @@ function setup() {
 		consultationTitle: jest.fn(async () => 'Public guide')
 	};
 	const operator = { isOperator: async () => false };
-	const send = jest.fn(async () => Response.json({ accepted: true }));
+	const send = jest.fn(async (_url: string, _init: RequestInit) => Response.json({ accepted: true }));
 	const controller = new ConsultationController(
 		store as unknown as EverConnectStore,
 		operator as unknown as EverConnectOperatorService,
 		{ file: __filename, allowLoopback: false, profiles: true, evidence: true },
-		send as unknown as typeof fetch
+		send as unknown as typeof fetch,
+		{ EVER_CONNECT_ENABLED: 'true', GAUZY_SI_CHAT_ENABLED: 'true' }
 	);
+	controller.onModuleInit();
 	const req = (role: RolesEnum = RolesEnum.ADMIN, headers: Record<string, string> = {}) =>
 		({
 			user: { id: 'local', tenantId: 'tenant', role: { name: role } },
@@ -68,7 +71,94 @@ function setup() {
 
 describe('organization consultation access', () => {
 	afterEach(() => {
+		AiChatToolRegistry.clear();
 		jest.restoreAllMocks();
+	});
+
+	it('registers only an explicit tool and rechecks the approved member and grant before releasing a result', async () => {
+		const { controller, store, send } = setup();
+		const tool = AiChatToolRegistry.resolveConsultation()!;
+		expect((await AiChatToolRegistry.resolveAll({})).tools).toEqual({});
+		const run = '44444444-4444-4444-8444-444444444444';
+		send.mockResolvedValueOnce(
+			Response.json({
+				token: 'signed.test.grant',
+				api_url: row.apiOrigin,
+				expires_at: Math.floor(Date.now() / 1000) + 240
+			})
+		)
+			.mockResolvedValueOnce(Response.json({ run }, { status: 202 }))
+			.mockResolvedValueOnce(
+				Response.json({
+					run,
+					status: 'completed',
+					answer: 'Public guide',
+					evidence: [{ source: 'gauzy', record_id: 'one', observed_at: 20 }]
+				})
+			);
+		const turn = {
+			tenantId: row.tenantId,
+			organizationId: org,
+			userId: 'local',
+			conversationId: foreign,
+			requestId: run,
+			question: 'Explicit question',
+			signal: AbortSignal.timeout(3000),
+			checkAccess: jest.fn(async () => {})
+		};
+		expect(await tool(turn)).toEqual({
+			answer: 'Public guide',
+			evidence: [{ source: 'gauzy', recordId: 'one', observedAt: 20 }]
+		});
+		expect(turn.checkAccess).toHaveBeenCalledTimes(4);
+		expect(store.consultationMember).toHaveBeenCalledTimes(4);
+		expect(JSON.parse(String(send.mock.calls[0][1].body))).toEqual({
+			person: { local: { member_id: 'membership' } },
+			scopes: ['si:ask']
+		});
+		expect(JSON.parse(String(send.mock.calls[1][1].body))).toEqual({ input: 'Explicit question' });
+		await expect(tool(turn)).rejects.toMatchObject({ status: 429 });
+		expect(send).toHaveBeenCalledTimes(3);
+		controller.onModuleDestroy();
+		expect(AiChatToolRegistry.resolveConsultation()).toBeUndefined();
+	});
+
+	it('discards the protected answer when the source list narrows before delivery', async () => {
+		const { send } = setup();
+		const run = '44444444-4444-4444-8444-444444444444';
+		send.mockResolvedValueOnce(
+			Response.json({
+				token: 'signed.test.grant',
+				api_url: row.apiOrigin,
+				expires_at: Math.floor(Date.now() / 1000) + 240
+			})
+		)
+			.mockResolvedValueOnce(Response.json({ run }, { status: 202 }))
+			.mockImplementationOnce(async () => {
+				(readFile as jest.Mock).mockResolvedValue(
+					Buffer.from(JSON.stringify([{ ...row, sources: ['other'] }]))
+				);
+				return Response.json({
+					run,
+					status: 'completed',
+					answer: 'do-not-release',
+					evidence: [{ source: 'gauzy', record_id: 'one', observed_at: 20 }]
+				});
+			});
+		const tool = AiChatToolRegistry.resolveConsultation()!;
+		await expect(
+			tool({
+				tenantId: row.tenantId,
+				organizationId: org,
+				userId: 'local',
+				conversationId: foreign,
+				requestId: run,
+				question: 'Explicit question',
+				signal: AbortSignal.timeout(3000),
+				checkAccess: async () => {}
+			})
+		).rejects.toMatchObject({ status: 503 });
+		expect(send).toHaveBeenCalledTimes(3);
 	});
 	it('keeps administration hidden for ordinary members and checks both current permissions', async () => {
 		const access = jest.spyOn(RequestContext, 'hasPermissions').mockReturnValue(false);

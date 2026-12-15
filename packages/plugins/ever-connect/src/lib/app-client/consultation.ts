@@ -371,7 +371,9 @@ export async function consult(
 	question: string,
 	requestId: string,
 	send: typeof fetch | undefined,
-	signal: AbortSignal
+	signal: AbortSignal,
+	conversationId?: string,
+	cancelGrant: Refresh = refresh
 ): Promise<ICompanyConsultation> {
 	const grant = await refresh();
 	const transport = send ?? globalThis.fetch;
@@ -417,7 +419,19 @@ export async function consult(
 	check(typeof exp === 'number' && Number.isSafeInteger(exp) && exp > now() && exp <= now() + 300);
 	await unchanged();
 	const key = createHash('sha256')
-		.update(JSON.stringify([grant.instanceId, grant.linkId, grant.memberId, requestId]))
+		.update(
+			JSON.stringify([
+				grant.instanceId,
+				grant.tenantId,
+				grant.organizationId,
+				grant.linkId,
+				grant.memberId,
+				grant.sources,
+				grant.consentRef,
+				conversationId,
+				requestId
+			])
+		)
 		.digest('hex');
 	const runs = grant.apiOrigin + '/v1/app-clients/runs';
 	const started = await invoke(runs, token, 202, { input: question }, key);
@@ -442,7 +456,7 @@ export async function consult(
 	} finally {
 		if (signal.aborted && exp > now()) {
 			// A browser disconnect must never reuse its aborted signal for cancellation.
-			void refresh()
+			void cancelGrant()
 				.then(async (current) => {
 					if (JSON.stringify(current) !== JSON.stringify(grant) || exp <= now()) return;
 					const stopped = await transport(url + '/stop', {

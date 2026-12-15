@@ -9,6 +9,8 @@ import {
 	HttpCode,
 	Inject,
 	NotFoundException,
+	OnModuleDestroy,
+	OnModuleInit,
 	Optional,
 	Post,
 	Put,
@@ -27,7 +29,6 @@ import {
 	IsIn,
 	IsInt,
 	IsString,
-	IsUUID,
 	Length,
 	Matches,
 	Min
@@ -35,7 +36,8 @@ import {
 import type { Request } from 'express';
 import { type ICompanyConsultation, type ICompanyProfileSelection, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { PermissionGuard, Permissions, RequestContext, RoleGuard, Roles, TenantPermissionGuard } from '@gauzy/core';
-import { EVER_CONNECT_FETCH } from '../ever-connect.constants';
+import type { IAiChatConsultationTurn } from '@gauzy/plugin-ai-chat';
+import { EVER_CONNECT_ENV, EVER_CONNECT_FETCH } from '../ever-connect.constants';
 import { EverConnectOperatorService } from '../ever-connect-operator.service';
 import { organizationScope, type OrganizationScope, type RequestWithUser } from '../ever-connect-request';
 import { EverConnectStore } from '../ever-connect.store';
@@ -94,30 +96,40 @@ function isAdmin(req: RequestWithUser) {
 	);
 }
 
-class ConsultationDto {
-	@ApiProperty({ maxLength: 4000 })
-	@IsString()
-	@Length(1, 4000)
-	question: string;
-
-	@ApiProperty({ format: 'uuid' })
-	@IsUUID()
-	requestId: string;
-}
-
 @ApiTags('Ever Platform')
 @ApiBearerAuth()
 @UseGuards(EverConnectEnabledGuard, TenantPermissionGuard, PermissionGuard)
 @Permissions(PermissionsEnum.AI_CHAT_ACCESS)
 @Controller('/ever-connect/company-consultation')
-export class ConsultationController {
+export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 	private readonly active = new Set<string>();
+	private readonly used = new Map<string, number>();
+	private unregister?: () => void;
 	constructor(
 		private readonly store: EverConnectStore,
 		private readonly operator: EverConnectOperatorService,
 		@Inject(CONSULTATION_SETTINGS) private readonly settings: ConsultationSettings,
-		@Optional() @Inject(EVER_CONNECT_FETCH) private readonly send?: typeof fetch
+		@Optional() @Inject(EVER_CONNECT_FETCH) private readonly send?: typeof fetch,
+		@Optional() @Inject(EVER_CONNECT_ENV) private readonly env: Record<string, string | undefined> = process.env
 	) {}
+
+	onModuleInit(): void {
+		// Deployments without the optional chat engine must still load the connection plugin.
+		let chat: typeof import('@gauzy/plugin-ai-chat');
+		try {
+			// eslint-disable-next-line @typescript-eslint/no-var-requires
+			chat = require('@gauzy/plugin-ai-chat');
+		} catch {
+			return;
+		}
+		this.unregister = chat.AiChatToolRegistry?.registerConsultation?.((turn) => this.ask(turn));
+	}
+
+	onModuleDestroy(): void {
+		this.unregister?.();
+		this.unregister = undefined;
+		this.used.clear();
+	}
 
 	private async scope(req: RequestWithUser & Request, organizationId?: string) {
 		const scope = await organizationScope(req, organizationId, this.store, this.operator);
@@ -129,7 +141,7 @@ export class ConsultationController {
 		return scope;
 	}
 
-	private async grant(scope: OrganizationScope) {
+	private async grant(scope: Pick<OrganizationScope, 'userId' | 'tenantId' | 'organizationId'>) {
 		const { tenantId, organizationId, userId } = scope;
 		const [connection, link, memberId] = await Promise.all([
 			this.store.connection(),
@@ -164,6 +176,7 @@ export class ConsultationController {
 	})
 	async available(@Req() req: RequestWithUser & Request, @Query('organizationId') organizationId?: string) {
 		const scope = await this.scope(req, organizationId);
+		if (!this.unregister) return { available: false };
 		try {
 			const grant = await this.grant(scope);
 			return {
@@ -264,48 +277,43 @@ export class ConsultationController {
 		return this.manage(req, organizationId, (refresh) => approvedTitle(refresh, this.readTitle, this.send, change));
 	}
 
-	@Post()
-	@HttpCode(200)
-	@Header('Cache-Control', 'no-store')
-	@ApiOperation({ summary: 'Ask one question and return the approved answer with its evidence' })
-	@ApiBody({ type: ConsultationDto })
-	async ask(
-		@Req() req: RequestWithUser & Request,
-		@Query('organizationId') organizationId: string,
-		@Body() body: ConsultationDto
-	): Promise<ICompanyConsultation> {
-		const scope = await this.scope(req, organizationId);
-		if (
-			!body ||
-			Object.keys(body).some((key) => !['question', 'requestId'].includes(key)) ||
-			typeof body.question !== 'string' ||
-			!body.question.trim() ||
-			body.question.length > 4000 ||
-			typeof body.requestId !== 'string' ||
-			!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(body.requestId)
-		) {
-			throw new BadRequestException();
-		}
-		const closed = new AbortController();
-		const key = JSON.stringify([scope.tenantId, scope.organizationId, scope.userId]);
-		if (this.active.has(key) || this.active.size >= 32) throw new HttpException('consultation_busy', 429);
+	private async ask(turn: IAiChatConsultationTurn): Promise<ICompanyConsultation> {
+		const key = JSON.stringify([turn.tenantId, turn.organizationId, turn.userId]);
+		const replay = JSON.stringify([key, turn.requestId]);
+		const time = Date.now();
+		for (const [id, expiry] of this.used) if (expiry <= time) this.used.delete(id);
+		if (this.used.has(replay) || this.used.size >= 4096 || this.active.has(key) || this.active.size >= 32)
+			throw new HttpException('consultation_busy', 429);
 		this.active.add(key);
-		const abort = () => closed.abort();
-		req.res?.once('close', abort);
+		this.used.set(replay, time + 300000);
+		const grant = async () => {
+			if (
+				!this.unregister ||
+				this.env.EVER_CONNECT_ENABLED !== 'true' ||
+				this.env.GAUZY_SI_CHAT_ENABLED !== 'true' ||
+				this.env.GAUZY_AI_CHAT_ENABLED?.trim().toLowerCase() === 'false'
+			)
+				throw new NotFoundException();
+			return this.grant(turn);
+		};
 		try {
 			return await consult(
-				() => this.grant(scope),
-				body.question.trim(),
-				body.requestId,
+				async () => {
+					await turn.checkAccess();
+					return grant();
+				},
+				turn.question,
+				turn.requestId,
 				this.send,
-				AbortSignal.any([closed.signal, AbortSignal.timeout(8000)])
+				turn.signal,
+				turn.conversationId,
+				grant
 			);
 		} catch {
 			// Do not return or log upstream errors, questions, credentials or evidence.
 			throw new ServiceUnavailableException('company_consultation_unavailable');
 		} finally {
 			this.active.delete(key);
-			req.res?.off('close', abort);
 		}
 	}
 }

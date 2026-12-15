@@ -14,11 +14,11 @@ const listeners=new Set();
 const stream={subscribe(fn){listeners.add(fn);return{unsubscribe(){listeners.delete(fn)}}}};
 const state={tenantId:'tenant1',organizationId:'orgA',userId:'member',selectedOrganization$:stream,user$:stream};
 window.change=(organizationId,userId)=>{Object.assign(state,{organizationId,userId});for(const notify of listeners)notify()};
-const headers=()=>({'X-Local':state.userId});
+const headers=()=>({'X-Local':state.userId,'Organization-Id':state.organizationId,'Tenant-Id':state.tenantId});
 const root=createRoot(document.getElementById('root'));
-window.render=(on)=>root.render(<main style={{width:'100%',maxWidth:420,padding:12,boxSizing:'border-box',fontFamily:'Arial',color:'#293241',fontSize:14}}>
+window.render=(on,conversationId='11111111-1111-4111-8111-111111111111')=>root.render(<main style={{width:'100%',maxWidth:420,padding:12,boxSizing:'border-box',fontFamily:'Arial',color:'#293241',fontSize:14}}>
 	<div style={{padding:16}}>Ever SI</div>
-	{on && <CompanyConsultation store={state} headers={headers} baseUrl="https://gauzy.test" t={(_,label)=>label}/>}
+	{on && <CompanyConsultation store={state} headers={headers} baseUrl="https://gauzy.test" conversationId={conversationId} t={(_,label)=>label}/>}
 	<div style={{margin:12,border:'1px solid #dfe3e9',borderRadius:12,padding:18}}>Type a message…</div>
 </main>);
 window.render(false);
@@ -86,18 +86,25 @@ window.render(false);
 					}
 				});
 			}
-			const reply =
-				req.method() === 'POST'
-					? {
-							answer: 'The approved catalog says amber.',
-							evidence: [{ source: 'Catalog', recordId: 'item-42', observedAt: 1736899200 }]
-						}
-					: {
-							available: url.searchParams.get('organizationId') === 'orgA',
-							profiles: admin,
-							evidence: admin
-						};
-			return route.fulfill({ json: reply });
+			if (req.method() === 'POST') {
+				const { requestId, question } = req.postDataJSON();
+				const part = {
+					type: 'data-consultation',
+					id: requestId,
+					transient: true,
+					data: {
+						answer: 'The approved catalog says amber.',
+						evidence: [{ source: 'Catalog', recordId: 'item-42', observedAt: 1736899200 }]
+					}
+				};
+				return route.fulfill({
+					contentType: 'text/event-stream; charset=utf-8',
+					body: 'data: ' + JSON.stringify(part) + '\n\n' + (question === 'Fail' ? '' : 'data: [DONE]\n\n')
+				});
+			}
+			return route.fulfill({
+				json: { available: url.searchParams.get('organizationId') === 'orgA', profiles: admin, evidence: admin }
+			});
 		});
 		const capture = async (name) => {
 			if (process.env.SCREENSHOT_DIR)
@@ -116,16 +123,34 @@ window.render(false);
 		await button('Ask Company SI').click();
 		await p.getByText('item-42').waitFor();
 		assert.equal(calls.length, 2);
+		assert.equal(
+			calls[1].url(),
+			'https://gauzy.test/api/ai-chat/conversations/11111111-1111-4111-8111-111111111111/consultations?organizationId=orgA'
+		);
+		assert.equal(calls[1].headers()['organization-id'], 'orgA');
+		assert.equal(calls[1].headers()['tenant-id'], 'tenant1');
 		assert.deepEqual(Object.keys(calls[1].postDataJSON()).sort(), ['question', 'requestId']);
 		await capture('after');
 		await p.setViewportSize({ width: 320, height: 460 });
 		await capture('narrow');
 		assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 320);
-		await p.evaluate(() => window.change('orgA', 'admin'));
+		await p.evaluate(() => window.render(true, '22222222-2222-4222-8222-222222222222'));
 		await p.getByText('item-42').waitFor({ state: 'hidden' });
 		await button('Ask Company SI').click();
+		await p.getByRole('textbox').fill('Fail');
+		await button('Ask Company SI').click();
+		await p.getByText('Company SI is unavailable').waitFor();
+		assert.equal(await p.getByText('item-42').count(), 0);
+		assert.equal(calls.length, 4);
+		assert.equal(
+			calls.at(-1).url(),
+			'https://gauzy.test/api/ai-chat/conversations/22222222-2222-4222-8222-222222222222/consultations?organizationId=orgA'
+		);
+		await p.evaluate(() => window.change('orgA', 'admin'));
+		await p.getByText('Company SI is unavailable').waitFor({ state: 'hidden' });
+		await button('Ask Company SI').click();
 		await button('Company profiles').waitFor();
-		assert.equal(calls.length, 3);
+		assert.equal(calls.length, 5);
 		await button('Company profiles').click();
 		await p.getByLabel('company-guide').check();
 		await button('Save profiles').click();

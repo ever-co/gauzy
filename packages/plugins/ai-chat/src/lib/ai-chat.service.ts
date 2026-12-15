@@ -26,6 +26,7 @@ import { createDeferredDataPartWriter } from './tools/data-parts';
 import { AiChatToolRegistry } from './tools/tool-registry';
 import { AiProviderCredentialService } from './credentials/ai-provider-credential.service';
 import { AiChatConversationService } from './conversations/ai-chat-conversation.service';
+import { containsConsultation } from './conversations/consultation-turn';
 import {
 	buildKeyRejectedEnvelope,
 	buildRateLimitEnvelope,
@@ -113,7 +114,7 @@ export class AiChatService {
 		if (isAiChatGloballyDisabled()) {
 			throw new ServiceUnavailableException(GLOBALLY_DISABLED_MESSAGE);
 		}
-		if (!Array.isArray(args.messages) || args.messages.length === 0) {
+		if (!Array.isArray(args.messages) || args.messages.length === 0 || containsConsultation(args.messages)) {
 			throw new BadRequestException('messages must be a non-empty array of UI messages.');
 		}
 
@@ -382,7 +383,9 @@ export class AiChatService {
 
 		return {
 			enabled: !globallyDisabled && configured.length > 0,
-			...(companyConsultation && !globallyDisabled ? { companyConsultation: true } : {}),
+			...(companyConsultation && !globallyDisabled && AiChatToolRegistry.resolveConsultation()
+				? { companyConsultation: true }
+				: {}),
 			...(disabledReason ? { disabledReason } : {}),
 			providers,
 			...(defaults ?? {}),

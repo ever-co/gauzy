@@ -1566,7 +1566,7 @@ export function AiChatPanel() {
 				)}
 
 				{availability.companyConsultation && (
-					<CompanyConsultation store={store} t={t} headers={authHeaders} baseUrl={environment.API_BASE_URL} />
+					<CompanyConsultation store={store} t={t} headers={authHeaders} baseUrl={environment.API_BASE_URL} conversationId={activeConversationId} />
 				)}
 				<ChatInput
 					value={input}
