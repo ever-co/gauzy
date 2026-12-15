@@ -260,8 +260,8 @@ export class TaskViewsPageComponent implements OnInit {
 	/** The filter the counts were made with: which sprints a view grouped by sprint shows without tasks in them. */
 	private readonly countedFilter = signal<ITaskViewFilterGroup | null>(null);
 	/**
-	 * The counts as the groups and columns show them. Grouped by sprint, the running and upcoming sprints of the
-	 * view's projects are there even when none of the tasks found is in them: a filter on a person hides no sprint.
+	 * The counts as the groups and columns show them. Grouped by sprint, the organization's running and upcoming
+	 * sprints are there even when none of the tasks found is in them: a filter on a person or a project hides no sprint.
 	 */
 	protected readonly shownCounts = computed(() => {
 		const counts = this.counts();

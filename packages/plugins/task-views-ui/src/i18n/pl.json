@@ -359,7 +359,7 @@
 		"NOT_CURRENT": "To nie jest bieżący sprint",
 		"TODAY": "Bieżący sprint",
 		"REFRESH": "Odśwież",
-		"NONE": "Organizacja nie ma sprintu z datami.",
+		"NONE": "Organizacja nie ma jeszcze sprintu. Pierwszy zakłada się przyciskiem „Nowy sprint”.",
 		"MOVE_REFUSED": "Status zadania nie został zmieniony.",
 		"MOVE_FAILED": "Nie udało się zmienić statusu zadania.",
 		"STATUS": {
@@ -375,6 +375,9 @@
 			"custom": "Inne"
 		},
 		"EVERYONE": "Wszyscy pracownicy",
+		"ALL_PROJECTS": "Wszystkie projekty",
+		"NO_PROJECT": "Bez projektu",
+		"PROJECT_FILTER": "Projekty pokazane na tablicy",
 		"COLUMN": {
 			"unassigned": "Nie przypisane",
 			"assigned": "Przypisane",
@@ -394,8 +397,7 @@
 		"FINISHED": "Ukończone",
 		"CARRIED": "Przechodzą dalej",
 		"WORKED": "Przepracowane",
-		"CLOSING_HINT": "Nieukończone zadania przejdą do nowego sprintu z tymi samymi osobami, statusem i godzinami. Ukończone zostają w {{name}} jako historia.",
-		"PROJECT": "Projekt sprintów",
+		"CLOSING_HINT": "Nieukończone zadania ze wszystkich projektów przejdą do nowego sprintu z tymi samymi osobami, statusem, godzinami i projektem. Ukończone zostają w {{name}} jako historia.",
 		"FROM": "Od",
 		"TO": "Do",
 		"GOAL": "Cel sprintu",

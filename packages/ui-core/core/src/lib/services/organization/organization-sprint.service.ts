@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { ITask, IOrganizationSprint, IGetSprintsOptions } from '@gauzy/contracts';
+import { ID, ITask, IOrganizationSprint, IGetSprintsOptions, IPagination } from '@gauzy/contracts';
 import { tap, catchError } from 'rxjs/operators';
 import { firstValueFrom } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
@@ -33,6 +33,22 @@ export class SprintService extends TranslationBaseComponent {
 				params: { data }
 			})
 			.pipe(catchError((error) => this.errorHandler(error)));
+	}
+
+	/**
+	 * [GARD] The organization's sprints alone (sprints belong to the organization, not to a project), for a default
+	 * that must not get in the way: when they cannot be read the answer is none, and nothing is announced.
+	 */
+	async getOrganizationSprints(organizationId: ID, tenantId?: ID): Promise<IOrganizationSprint[]> {
+		const data = JSON.stringify({ relations: [], findInput: { organizationId, ...(tenantId ? { tenantId } : {}) } });
+		try {
+			const answer = await firstValueFrom(
+				this._http.get<IPagination<IOrganizationSprint>>(this.API_URL, { params: { data } })
+			);
+			return answer?.items ?? [];
+		} catch {
+			return [];
+		}
 	}
 
 	getById(id: string) {

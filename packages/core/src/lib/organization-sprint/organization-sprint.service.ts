@@ -73,17 +73,15 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 		const currentRoleId = RequestContext.currentRoleId();
 
 		// Destructure the input data
-		const { memberIds = [], managerIds = [], organizationId, ...entity } = input;
+		// [GARD] A sprint belongs to the organization: a project (or project row) a client still sends is not kept.
+		const { memberIds = [], managerIds = [], organizationId, projectId: _projectId, project: _project, ...entity } = input;
 
-		// [GARD] One sprint runs at a time: a new one starts only by completing the open one (`complete` with `next`).
-		if (entity.projectId) {
-			const projectSprints = await this.typeOrmRepository.find({
-				where: { tenantId, organizationId, projectId: entity.projectId }
-			});
-			const open = blockingOpenSprint(projectSprints);
-			if (open) {
-				throw new BadRequestException(`Complete the sprint "${open.name}" first: one sprint runs at a time.`);
-			}
+		// [GARD] One sprint runs at a time in the organization, whatever the projects of its tasks: a new one starts
+		// only by completing the open one (`complete` with `next`).
+		const organizationSprints = await this.typeOrmRepository.find({ where: { tenantId, organizationId } });
+		const open = blockingOpenSprint(organizationSprints);
+		if (open) {
+			throw new BadRequestException(`Complete the sprint "${open.name}" first: one sprint runs at a time.`);
 		}
 
 		try {
@@ -136,6 +134,7 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 			// Create the organization sprint with the prepared members.
 			const sprint = await super.create({
 				...entity,
+				projectId: null,
 				members,
 				organizationId,
 				tenantId
@@ -194,14 +193,15 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 		const tenantId = RequestContext.currentTenantId() || input.tenantId;
 
 		// Destructure the input data
-		const { memberIds = [], managerIds = [], organizationId, projectId } = input;
+		// [GARD] A sprint belongs to the organization: the project a client still sends neither finds the sprint nor
+		// is saved on it. A sprint made before, inside a project, keeps that project until it is deleted.
+		const { projectId: _projectId, project: _project, ...changes } = input;
+		const { memberIds = [], managerIds = [], organizationId } = changes;
 
 		try {
 			// Search for existing Organization Sprint
-			// projectId is optional in the update body (PartialType makes it nullable): only filter on it
-			// when the client sent one — sprint.projectId is NOT NULL, so a null (now IS NULL) would never match.
 			const organizationSprint = await super.findOneByIdString(id, {
-				where: { organizationId, tenantId, ...(projectId ? { projectId } : {}) },
+				where: { organizationId, tenantId },
 				relations: { project: true, members: true, modules: true }
 			});
 
@@ -226,7 +226,7 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 			// into it) saved nothing while the request still succeeded.
 			const { id: organizationSprintId } = organizationSprint;
 			const updatedSprint = await super.create({
-				...input,
+				...changes,
 				organizationId,
 				tenantId,
 				id: organizationSprintId
@@ -257,8 +257,8 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 
 	/**
 	 * Completes a sprint the way Hubstaff Tasks does: the sprint is marked completed and its unfinished tasks
-	 * move on, to the project's next sprint (created from this one's length when there is none), to the
-	 * backlog, or to a sprint the caller names. Each move into a sprint is written to the sprint task history.
+	 * move on, to the organization's next sprint (created from this one's length when there is none), to the
+	 * backlog, or to a sprint the caller names. [GARD] The tasks of every project move: a sprint is the organization's. Each move into a sprint is written to the sprint task history.
 	 *
 	 * @param id - The sprint to complete.
 	 * @param input - The organization and where the unfinished tasks go (`next` by default).
@@ -289,11 +289,9 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 			let toSprint: OrganizationSprint | null = null;
 			let createdNextSprint = false;
 			if (moveTo === 'next' && next) {
-				// [GARD] The new sprint starts as this one ends, the only open one of the project.
-				const projectSprints = await sprintRepository.find({
-					where: { tenantId, organizationId, projectId: sprint.projectId }
-				});
-				const open = blockingOpenSprint(projectSprints, sprint.id);
+				// [GARD] The new sprint starts as this one ends, the only open one of the organization.
+				const organizationSprints = await sprintRepository.find({ where: { tenantId, organizationId } });
+				const open = blockingOpenSprint(organizationSprints, sprint.id);
 				if (open) {
 					throw new BadRequestException(`Complete the sprint "${open.name}" first: one sprint runs at a time.`);
 				}
@@ -302,7 +300,8 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 					sprintRepository.create({
 						name: next.name.trim(),
 						goal: next.goal?.trim() || null,
-						projectId: sprint.projectId,
+						// [GARD] No project, also when the sprint completed was made inside one.
+						projectId: null,
 						dayStart: sprint.dayStart,
 						status: OrganizationSprintStatusEnum.UPCOMING,
 						startDate: nextStart,
@@ -314,17 +313,16 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 				);
 				createdNextSprint = true;
 			} else if (moveTo === 'next') {
-				const projectSprints = await sprintRepository.find({
-					where: { tenantId, organizationId, projectId: sprint.projectId }
-				});
-				toSprint = pickNextSprint(sprint, projectSprints);
+				// [GARD] The organization's next sprint, whatever project the older sprints were made in.
+				const organizationSprints = await sprintRepository.find({ where: { tenantId, organizationId } });
+				toSprint = pickNextSprint(sprint, organizationSprints);
 				if (!toSprint) {
 					const dates = nextSprintDates(sprint);
 					toSprint = await sprintRepository.save(
 						sprintRepository.create({
 							name: nextSprintName(sprint.name),
 							goal: null,
-							projectId: sprint.projectId,
+							projectId: null,
 							dayStart: sprint.dayStart,
 							status: OrganizationSprintStatusEnum.UPCOMING,
 							...dates,
@@ -335,15 +333,13 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 					createdNextSprint = true;
 				}
 			} else if (moveTo !== 'backlog') {
-				toSprint = await sprintRepository.findOne({
-					where: { id: moveTo, tenantId, organizationId, projectId: sprint.projectId }
-				});
+				toSprint = await sprintRepository.findOne({ where: { id: moveTo, tenantId, organizationId } });
 				if (!toSprint || toSprint.id === sprint.id) {
-					throw new BadRequestException('The tasks can only go to another sprint of the same project.');
+					throw new BadRequestException('The tasks can only go to another sprint of the organization.');
 				}
 			}
 
-			// The sprint's unfinished tasks.
+			// The sprint's unfinished tasks, of every project: they are found by their sprint alone.
 			const tasks = await taskRepository.find({
 				where: { tenantId, organizationId, organizationSprintId: sprint.id },
 				relations: { taskStatus: true }
@@ -405,7 +401,8 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 
 	/**
 	 * [GARD] The sprint's tasks and hours for the sprint board's head: how many tasks, finished and not (as completing
-	 * the sprint counts them), their estimates, and the time logged on them within the sprint's dates.
+	 * the sprint counts them), their estimates, and the time logged on them within the sprint's dates. The tasks of
+	 * every project count: they are found by their sprint alone, and each keeps its own project.
 	 *
 	 * @param id - The sprint.
 	 * @param organizationId - Its organization.

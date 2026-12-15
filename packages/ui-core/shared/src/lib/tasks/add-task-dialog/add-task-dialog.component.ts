@@ -14,7 +14,6 @@ import {
 	IOrganization,
 	IOrganizationProject,
 	IOrganizationProjectModule,
-	IOrganizationSprint,
 	IOrganizationTeam,
 	ISelectedEmployee,
 	ITag,
@@ -26,12 +25,12 @@ import {
 	EmployeesService,
 	OrganizationProjectModuleService,
 	OrganizationTeamsService,
-	SprintService,
 	Store,
 	TasksService
 } from '@gauzy/ui-core/core';
 import { TaskStatusSelectComponent } from '../task-status-select/task-status-select.component';
-import { isListOpen, isProjectOfClient, openSprints } from './add-task-dialog.utils';
+import { isListOpen, isProjectOfClient } from './add-task-dialog.utils';
+import { statesSprint } from '../sprint-select/sprint-select.utils';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -54,8 +53,6 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 	selectedModules: string[] = [];
 	selectedTask: ITask;
 	availableModules: IOrganizationProjectModule[] = [];
-	/** The running and upcoming sprints of the task's project, offered for a new task. */
-	availableSprints: IOrganizationSprint[] = [];
 	organization: IOrganization;
 	@Input() createTask = false;
 	/**
@@ -89,7 +86,6 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 		private readonly tasksService: TasksService,
 		private readonly organizationTeamsService: OrganizationTeamsService,
 		private organizationProjectModuleService: OrganizationProjectModuleService,
-		private readonly sprintService: SprintService,
 		@Inject(DOCUMENT) private readonly document: Document
 	) {
 		super(translateService);
@@ -102,8 +98,8 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 			project: [],
 			projectId: [],
 			parentId: [],
-			// A sprint belongs to a project: there is none to pick until the task has a project.
-			organizationSprintId: [{ value: null, disabled: true }],
+			// [GARD] A sprint belongs to the organization: it can be picked whatever the project, also with none.
+			organizationSprintId: [null],
 			status: [TaskStatusEnum.OPEN, Validators.required],
 			priority: [],
 			size: [],
@@ -171,15 +167,7 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 		this.form
 			.get('projectId')
 			.valueChanges.pipe(untilDestroyed(this))
-			.subscribe(() => {
-				this.loadAvailableModules();
-				this.onProjectChangedForSprint();
-			});
-
-		this.form
-			.get('organizationSprintId')
-			.valueChanges.pipe(untilDestroyed(this))
-			.subscribe((sprintId: ID | null) => this.onSprintSelected(sprintId));
+			.subscribe(() => this.loadAvailableModules());
 
 		const storeOrganization$ = this.store.selectedOrganization$;
 		const storeEmployee$ = this.store.selectedEmployee$;
@@ -193,7 +181,6 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 				tap(() => this.loadTeams()),
 				tap(() => this.loadAvailableModules()),
 				tap(() => this.initializeForm()),
-				tap(() => this.onProjectChangedForSprint()),
 
 				untilDestroyed(this)
 			)
@@ -286,34 +273,17 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 		this.form.patchValue({ project: null, projectId: null, modules: [] });
 	}
 
-	/**
-	 * Keeps the sprint in step with the project: a sprint belongs to one project, so one picked for another project
-	 * is cleared (the task would land on that project's sprint board), and the list is read again for the new one.
-	 * Without a project the field stays shut. A task being edited keeps its sprint: the field is for a new task.
-	 */
-	private onProjectChangedForSprint(): void {
-		if (this.isEditing) return;
-		const projectId: ID | null = this.form.get('projectId')?.value ?? null;
-		const sprintControl = this.form.get('organizationSprintId');
-		const picked = this.availableSprints.find((sprint) => sprint.id === sprintControl.value);
-		if (sprintControl.value && picked?.projectId !== projectId) {
-			sprintControl.setValue(null);
-		}
-		if (projectId) {
-			sprintControl.enable({ emitEvent: false });
-		} else {
-			this.availableSprints = [];
-			sprintControl.setValue(null, { emitEvent: false });
-			sprintControl.disable({ emitEvent: false });
-		}
-		this.loadAvailableSprints();
+	/** The sprint the task being edited is in, as the dialog opened on it. */
+	private get originalSprintId(): ID | null {
+		return this.selectedTask?.organizationSprintId ?? this.selectedTask?.organizationSprint?.id ?? null;
 	}
 
 	/**
-	 * A task put in a sprint starts there as open, in the board's open column: the status is set to the
-	 * organization's open one, and can still be changed before saving. Clearing the sprint leaves the status.
+	 * A new task put in a sprint by hand starts there as open, in the board's open column: the status is set to the
+	 * organization's open one, and can still be changed before saving. Picking no sprint leaves the status, and so
+	 * does the current sprint a new task opens in by itself.
 	 *
-	 * @param sprintId The sprint picked, or `null` once it is cleared.
+	 * @param sprintId The sprint picked in the list, or `null` for none.
 	 */
 	onSprintSelected(sprintId: ID | null): void {
 		if (!sprintId || this.isEditing) return;
@@ -324,27 +294,6 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 		if (open && this.form.get('taskStatus').value?.id !== open.id) {
 			this.form.get('taskStatus').setValue(open);
 		}
-	}
-
-	/**
-	 * Loads the running and upcoming sprints of the task's project. An answer for a project no longer selected is
-	 * dropped, as with the modules.
-	 */
-	private async loadAvailableSprints(): Promise<void> {
-		const projectId = this.form.get('projectId')?.value;
-		if (!this.organization || !projectId || this.isEditing) return;
-		const { tenantId } = this.store.user;
-		const { id: organizationId } = this.organization;
-		let items: IOrganizationSprint[] = [];
-		try {
-			({ items = [] } = await firstValueFrom(
-				this.sprintService.getAllSprints({ projectId, organizationId, tenantId }, [])
-			));
-		} catch {
-			// The service has told the person already; the field stays empty, and the task can be saved without it.
-		}
-		if (this.form.get('projectId')?.value !== projectId) return;
-		this.availableSprints = openSprints(items);
 	}
 
 	initializeForm() {
@@ -398,6 +347,11 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 				taskSize,
 				taskPriority
 			});
+			// [GARD] A task being edited shows the sprint it is in, and can be moved to another or to none without
+			// touching its project. A new task prefilled by the opener (a copy, a subtask) starts in the current sprint.
+			if (this.isEditing) {
+				this.form.get('organizationSprintId').setValue(this.originalSprintId, { emitEvent: false });
+			}
 		}
 	}
 
@@ -427,6 +381,12 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 			const { estimateDays, estimateHours, estimateMinutes } = this.form.value;
 
 			const estimate = estimateDays * 24 * 60 * 60 + estimateHours * 60 * 60 + estimateMinutes * 60;
+
+			// [GARD] An edit that left the sprint alone does not state it, so the answer cannot move the task.
+			const sprintControl = this.form.get('organizationSprintId');
+			if (!statesSprint(this.isEditing, this.originalSprintId, sprintControl.value)) {
+				sprintControl.disable({ emitEvent: false });
+			}
 
 			estimate ? (this.form.value.estimate = estimate) : (this.form.value.estimate = null);
 

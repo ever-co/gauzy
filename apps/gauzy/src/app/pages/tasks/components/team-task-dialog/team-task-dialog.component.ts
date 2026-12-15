@@ -1,6 +1,7 @@
 import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import {
 	BaseEntityEnum,
+	ID,
 	IEmployee,
 	IOrganizationProject,
 	IOrganizationProjectModule,
@@ -24,6 +25,7 @@ import {
 	Store,
 	ToastrService
 } from '@gauzy/ui-core/core';
+import { statesSprint } from '@gauzy/ui-core/shared';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 
 const initialTaskValue = {
@@ -91,6 +93,8 @@ export class TeamTaskDialogComponent extends TranslationBaseComponent implements
 			title: [null, Validators.required],
 			project: [],
 			projectId: [],
+			// [GARD] The organization's sprint the task is in, whatever its project.
+			organizationSprintId: [null],
 			modules: [],
 			status: [TaskStatusEnum.OPEN],
 			priority: [],
@@ -180,6 +184,23 @@ export class TeamTaskDialogComponent extends TranslationBaseComponent implements
 			taskPriority
 		});
 		this.tags = this.form.get('tags').value || [];
+		// [GARD] A task being edited shows the sprint it is in; a new one opens in the current sprint.
+		if (this.isEditing) {
+			this.form.get('organizationSprintId').setValue(this.originalSprintId, { emitEvent: false });
+		}
+	}
+
+	/**
+	 * Whether the dialog opened on a task that exists. A copy made on this page opens the same way, so it too leaves
+	 * the sprint unstated unless one is picked.
+	 */
+	get isEditing(): boolean {
+		return !!this.selectedTask?.id;
+	}
+
+	/** The sprint the task being edited is in, as the dialog opened on it. */
+	private get originalSprintId(): ID | null {
+		return this.selectedTask?.organizationSprintId ?? this.selectedTask?.organizationSprint?.id ?? null;
 	}
 
 	addNewProject = (name: string): Promise<IOrganizationProject> => {
@@ -220,6 +241,11 @@ export class TeamTaskDialogComponent extends TranslationBaseComponent implements
 			this.form.get('status').setValue(this.form.get('taskStatus').value?.name);
 			this.form.get('priority').setValue(this.form.get('taskPriority').value?.name);
 			this.form.get('size').setValue(this.form.get('taskSize').value?.name);
+			// [GARD] An edit that left the sprint alone does not state it, so the answer cannot move the task.
+			const sprintControl = this.form.get('organizationSprintId');
+			if (!statesSprint(this.isEditing, this.originalSprintId, sprintControl.value)) {
+				sprintControl.disable({ emitEvent: false });
+			}
 			this.dialogRef.close(this.form.value);
 		}
 	}

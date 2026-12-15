@@ -234,14 +234,16 @@ export class ProjectMutationComponent extends TranslationBaseComponent implement
 	}
 
 	/**
-	 * The tabs on offer: Sprints only for a saved sprint-mode project, Integrations and
+	 * The tabs on offer: Sprints never ([GARD], see below), Integrations and
 	 * Automation only with a GitHub integration, Modules only for a saved project.
 	 */
 	public get tabs(): IProjectFormTab[] {
 		return ProjectMutationComponent.TABS.filter(({ id }) => {
 			switch (id) {
 				case 'sprints':
-					return this.isSprintMode && !!this.project;
+					// [GARD] Sprints belong to the organization, not to a project: they are started, edited and deleted
+					// on Tasks → Sprint, so a project offers no Sprints tab (upstream: `isSprintMode && !!this.project`).
+					return false;
 				case 'integrations':
 				case 'automation':
 					return !!this.integration;

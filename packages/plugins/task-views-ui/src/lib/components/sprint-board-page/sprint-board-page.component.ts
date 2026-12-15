@@ -57,6 +57,7 @@ import { EMPTY_OPTIONS, TaskViewsOptionsService } from '../../services/task-view
 import { BoardComponent } from '../board/board.component';
 import { browserStorage } from '../../models/last-view';
 import { readSprintBoardHidden, writeSprintBoardHidden } from '../../models/sprint-board-columns';
+import { NO_PROJECT, pickedProjects, projectsOfTasks, tasksOfProjects } from '../../models/sprint-board-projects';
 import { hoursOf, planNextSprint, SprintPlan, sprintToClose } from '../../models/sprint-plan';
 import { SprintDialogComponent, SprintDialogResult } from '../sprint-dialog/sprint-dialog.component';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
@@ -72,6 +73,9 @@ const SPRINT_PAGE = 100;
  * Tasks → Sprint: the board of the sprint running today, its tasks in the columns of the organization's statuses.
  * The sprint is found from its dates (its status is set by hand), and another sprint can be picked above the board.
  * A card dragged to another column sets the task's status; the title of a card opens the task.
+ *
+ * [GARD] A sprint belongs to the organization: the board shows its tasks of every project, each card naming the
+ * task's project, and the project filter beside the sprint keeps the board to one project or to several.
  */
 @Component({
 	selector: 'ngx-task-views-sprint-board-page',
@@ -186,6 +190,13 @@ export class SprintBoardPageComponent implements OnInit {
 	});
 	/** The employee picked beside the sprint (null: everyone). Kept when another sprint is picked. */
 	protected readonly employeeId = signal<string | null>(null);
+	/** [GARD] The projects picked beside the sprint (none: every project, the default). Kept when another sprint is picked. */
+	protected readonly projectIds = signal<string[]>([]);
+	protected readonly noProject = NO_PROJECT;
+	/** [GARD] The projects with a task in the sprint, by name, with how many tasks each has in it. */
+	protected readonly projects = computed(() => projectsOfTasks(this.tasks()));
+	/** [GARD] The picked projects this sprint has tasks in: what the filter shows as picked, and filters by. */
+	protected readonly shownProjectIds = computed(() => pickedProjects(this.projectIds(), this.projects()));
 	/** The people with a task in the sprint, by name, with how many tasks each has in it. */
 	protected readonly people = computed(() => {
 		const names = new Map(this.options().assignees.map((person) => [String(person.id), person.label]));
@@ -206,12 +217,16 @@ export class SprintBoardPageComponent implements OnInit {
 			}))
 			.sort((a, b) => a.name.localeCompare(b.name, 'pl'));
 	});
-	/** The tasks the board shows: the sprint's, of the picked employee only when one is picked. */
+	/**
+	 * The tasks the board shows: the sprint's, of the picked projects only when some are picked ([GARD]), and of the
+	 * picked employee only when one is picked.
+	 */
 	protected readonly shownTasks = computed(() => {
 		const employee = this.employeeId();
+		const ofProjects = tasksOfProjects(this.tasks(), this.shownProjectIds());
 		const mine = employee
-			? this.tasks().filter((task) => (task.members ?? []).some((m) => String(m.id) === employee))
-			: this.tasks();
+			? ofProjects.filter((task) => (task.members ?? []).some((m) => String(m.id) === employee))
+			: ofProjects;
 		// The picked person first on each card of a shared task, so the card reads as theirs.
 		const shown = employee
 			? mine.map((task) => ({
@@ -254,6 +269,11 @@ export class SprintBoardPageComponent implements OnInit {
 			if (member) return member;
 		}
 		return null;
+	}
+
+	/** [GARD] The projects picked beside the sprint (an empty pick shows every project). */
+	protected pickProjects(ids: string[] | null): void {
+		this.projectIds.set((ids ?? []).filter(Boolean).map(String));
 	}
 
 	/** Another employee picked beside the sprint ('' for everyone). */
@@ -409,15 +429,15 @@ export class SprintBoardPageComponent implements OnInit {
 	}
 
 	/**
-	 * [GARD] A new sprint. One runs at a time: the open sprint is completed first, its unfinished tasks going on to
-	 * the new one (the API does both in one go). The very first sprint is kept in the project picked for it.
+	 * [GARD] A new sprint, for the whole organization: it has no project. One runs at a time: the open sprint is
+	 * completed first, its unfinished tasks of every project going on to the new one (the API does both in one go).
+	 * With no sprint at all (the first one), it is simply started.
 	 */
 	protected async newSprint(): Promise<void> {
 		const scope = this.scope();
 		if (!scope || this.busy() || !this.canManage()) return;
 		const closing = this.toClose();
 		const previous = closing ?? this.sprints()[this.sprints().length - 1] ?? null;
-		const projectId = previous?.projectId ?? null;
 		this.busy.set(true);
 		const summary = closing ? await this.readSummary(closing.id as ID).catch(() => null) : null;
 		this.busy.set(false);
@@ -427,8 +447,7 @@ export class SprintBoardPageComponent implements OnInit {
 					mode: 'new',
 					initial: planNextSprint(previous),
 					closingName: closing?.name ?? null,
-					summary,
-					projects: projectId ? [] : this.options().project
+					summary
 				}
 			}).onClose
 		);
@@ -458,7 +477,6 @@ export class SprintBoardPageComponent implements OnInit {
 					this.http.post<IOrganizationSprint>(`${API_PREFIX}/organization-sprint`, {
 						...scope,
 						...this.sprintBody(result),
-						projectId: projectId ?? result.projectId,
 						status: 'active'
 					})
 				);

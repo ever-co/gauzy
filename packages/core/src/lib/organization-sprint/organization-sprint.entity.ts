@@ -1,6 +1,6 @@
 import { JoinColumn } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDate, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsDate, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID } from 'class-validator';
 import { Type } from 'class-transformer';
 import { isMySQL, isPostgres } from '@gauzy/config';
 import {
@@ -94,8 +94,12 @@ export class OrganizationSprint extends TenantOrganizationBaseEntity implements 
 
 	/**
 	 * OrganizationProject Relationship
+	 *
+	 * [GARD] A sprint belongs to the organization, not to a project: it holds tasks of any project, and each task
+	 * keeps its own project. The column stays for the sprints made before (and for upstream merges), is nullable
+	 * (migration `AlterOrganizationSprintProjectNullable1791000095700`), and is always empty on a sprint the API saves.
 	 */
-	@ApiProperty({ type: () => OrganizationProject })
+	@ApiPropertyOptional({ type: () => OrganizationProject })
 	@MultiORMManyToOne(() => OrganizationProject, (it) => it.organizationSprints, {
 		/** Indicates if the relation column value can be nullable or not. */
 		nullable: true,
@@ -104,13 +108,13 @@ export class OrganizationSprint extends TenantOrganizationBaseEntity implements 
 		onDelete: 'CASCADE'
 	})
 	@JoinColumn()
-	project: OrganizationProject;
+	project?: OrganizationProject;
 
-	@ApiProperty({ type: () => String })
-	@IsString()
-	@IsNotEmpty()
-	@MultiORMColumn({ relationId: true })
-	projectId: ID;
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ nullable: true, relationId: true })
+	projectId?: ID | null;
 
 	/*
 	|--------------------------------------------------------------------------

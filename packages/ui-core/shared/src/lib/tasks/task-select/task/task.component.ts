@@ -13,7 +13,8 @@ import { filter, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { IOrganization, ITask, PermissionsEnum, TaskStatusEnum } from '@gauzy/contracts';
 import { distinctUntilChange } from '@gauzy/ui-core/common';
-import { AuthService, Store, TasksService, ToastrService } from '@gauzy/ui-core/core';
+import { AuthService, SprintService, Store, TasksService, ToastrService } from '@gauzy/ui-core/core';
+import { runningSprint } from '../../sprint-select/sprint-select.utils';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -127,7 +128,8 @@ export class TaskSelectorComponent implements OnInit, OnDestroy, ControlValueAcc
 		private readonly tasksService: TasksService,
 		private readonly toastrService: ToastrService,
 		private readonly store: Store,
-		private readonly authService: AuthService
+		private readonly authService: AuthService,
+		private readonly sprintService: SprintService
 	) {}
 
 	onChange: any = () => {};
@@ -195,6 +197,10 @@ export class TaskSelectorComponent implements OnInit, OnDestroy, ControlValueAcc
 				id: this.employeeId || employeeId
 			};
 
+			// [GARD] A task added here by its title alone goes into the organization's current sprint (the one whose
+			// days include today), as a task made in the task form does by default; with none running, into no sprint.
+			const sprint = runningSprint(await this.sprintService.getOrganizationSprints(organizationId, tenantId));
+
 			// Create the task
 			const task = await firstValueFrom(
 				this.tasksService.createTask({
@@ -203,7 +209,8 @@ export class TaskSelectorComponent implements OnInit, OnDestroy, ControlValueAcc
 					tenantId,
 					status: TaskStatusEnum.IN_PROGRESS,
 					...(member.id && { members: [member] }),
-					...(this.projectId && { projectId: this.projectId })
+					...(this.projectId && { projectId: this.projectId }),
+					...(sprint && { organizationSprintId: sprint.id })
 				})
 			);
 

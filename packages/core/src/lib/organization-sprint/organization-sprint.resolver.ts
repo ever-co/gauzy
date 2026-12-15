@@ -29,7 +29,8 @@ import { deleteRemovedRows } from '../graphql/delete-answer';
 /** The members `CreateOrganizationSprintInput` declares in the schema. */
 export interface ICreateOrganizationSprintInput {
 	organizationId: Id;
-	projectId: Id;
+	/** [GARD] Optional and not kept: a sprint belongs to the organization, not to a project. */
+	projectId?: Id;
 	name: string;
 	goal?: string;
 	length: number;

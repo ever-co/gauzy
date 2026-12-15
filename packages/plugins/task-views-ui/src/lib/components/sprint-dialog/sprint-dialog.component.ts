@@ -1,22 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, Input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NbButtonModule, NbCardModule, NbDialogRef, NbInputModule, NbSelectModule } from '@nebular/theme';
+import { NbButtonModule, NbCardModule, NbDialogRef, NbInputModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { ID, IOrganizationSprintSummary } from '@gauzy/contracts';
+import { IOrganizationSprintSummary } from '@gauzy/contracts';
 import { fromDateInput, hoursOf, SprintPlan, toDateInput } from '../../models/sprint-plan';
-import { TaskViewOption } from '../../services/task-views-options.service';
 
-/** What the dialog answers: the sprint's values (and its project, for the very first sprint), or nothing. */
-export type SprintDialogResult = (SprintPlan & { projectId?: ID | null }) | null | undefined;
+/** What the dialog answers: the sprint's values, or nothing. [GARD] No project: a sprint is the organization's. */
+export type SprintDialogResult = SprintPlan | null | undefined;
 
 /**
- * [GARD] Tasks → Sprint: a new sprint, which first completes the one running (its unfinished tasks go on to the new
- * one), or the name, days and goal of a sprint. Answers the values; the page saves them.
+ * [GARD] Tasks → Sprint: a new sprint of the organization, which first completes the one running (its unfinished tasks
+ * of every project go on to the new one), or the name, days and goal of a sprint. It asks for no project, and works
+ * with no sprint yet (the first one). Answers the values; the page saves them.
  */
 @Component({
 	selector: 'ngx-task-views-sprint-dialog',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [FormsModule, NbButtonModule, NbCardModule, NbInputModule, NbSelectModule, TranslatePipe],
+	imports: [FormsModule, NbButtonModule, NbCardModule, NbInputModule, TranslatePipe],
 	template: `
 		<nb-card class="sprint-dialog" data-test="sprint-dialog">
 			<nb-card-header>
@@ -48,22 +48,6 @@ export type SprintDialogResult = (SprintPlan & { projectId?: ID | null }) | null
 					</section>
 				}
 				<form (ngSubmit)="submit()" id="task-views-sprint-form">
-					@if (projects.length) {
-						<label class="field">
-							<span class="label">{{ 'TASK_VIEWS.SPRINT.PROJECT' | translate }}</span>
-							<nb-select
-								fullWidth
-								name="project"
-								[placeholder]="'TASK_VIEWS.DIALOG.CHOOSE_PROJECT' | translate"
-								[selected]="projectId()"
-								(selectedChange)="projectId.set($event)"
-							>
-								@for (project of projects; track project.id) {
-									<nb-option [value]="project.id">{{ project.label }}</nb-option>
-								}
-							</nb-select>
-						</label>
-					}
 					<label class="field">
 						<span class="label">{{ 'TASK_VIEWS.DIALOG.NAME' | translate }}</span>
 						<input
@@ -224,14 +208,11 @@ export class SprintDialogComponent implements OnInit {
 	/** The sprint a new one completes, by name; none for the very first sprint. */
 	@Input() closingName: string | null = null;
 	@Input() summary: IOrganizationSprintSummary | null = null;
-	/** The projects to keep the very first sprint in; none when the sprint's project is known. */
-	@Input() projects: TaskViewOption[] = [];
 
 	protected readonly name = signal('');
 	protected readonly start = signal('');
 	protected readonly end = signal('');
 	protected readonly goal = signal('');
-	protected readonly projectId = signal<ID | null>(null);
 	protected readonly submitted = signal(false);
 
 	protected readonly worked = computed(() => hoursOf(this.summary?.workedSeconds ?? 0));
@@ -242,7 +223,6 @@ export class SprintDialogComponent implements OnInit {
 		if (!this.name().trim()) return 'TASK_VIEWS.DIALOG.NAME_REQUIRED';
 		if (!start || !end) return 'TASK_VIEWS.SPRINT.DATES_REQUIRED';
 		if (end < start) return 'TASK_VIEWS.SPRINT.DATES_ORDER';
-		if (this.projects.length && !this.projectId()) return 'TASK_VIEWS.DIALOG.SCOPE_REQUIRED';
 		return null;
 	});
 
@@ -260,8 +240,7 @@ export class SprintDialogComponent implements OnInit {
 			name: this.name().trim(),
 			startDate: fromDateInput(this.start())!,
 			endDate: fromDateInput(this.end(), true)!,
-			goal: this.goal().trim(),
-			projectId: this.projectId()
+			goal: this.goal().trim()
 		} satisfies SprintDialogResult);
 	}
 

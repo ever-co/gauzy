@@ -135,7 +135,7 @@ export class OrganizationSprintController extends CrudController<OrganizationSpr
 
 	/**
 	 * Completes a sprint and moves its unfinished tasks on: to the next sprint (created from this one's length
-	 * when there is none), to the backlog, or to a named sprint of the same project.
+	 * when there is none), to the backlog, or to a named sprint of the organization.
 	 */
 	@ApiOperation({ summary: 'Complete a sprint and roll its unfinished tasks over' })
 	@ApiResponse({ status: HttpStatus.OK, description: 'The sprint is completed and its unfinished tasks moved.' })

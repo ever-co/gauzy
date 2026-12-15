@@ -17,8 +17,7 @@ export interface TaskViewOption {
 	order?: number | null;
 	color?: string | null;
 	imageUrl?: string | null;
-	/** A sprint's project and dates, and whether it was marked completed: which sprints a view always shows. */
-	projectId?: ID | null;
+	/** A sprint's dates, and whether it was marked completed: which sprints a view always shows. */
 	startDate?: string | Date | null;
 	endDate?: string | Date | null;
 	completed?: boolean;
@@ -224,7 +223,6 @@ export class TaskViewsOptionsService {
 					.map((record) => ({
 						id: record.id as ID,
 						label: String(record.name ?? ''),
-						projectId: record.projectId ?? null,
 						startDate: record.startDate ?? null,
 						endDate: record.endDate ?? null,
 						completed: record.status === 'completed'

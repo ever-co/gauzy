@@ -27,7 +27,8 @@
 # list read is handed the `relations` its `data` query parameter carries and the one-row read is handed
 # the query string its route binds; this surface states none on either, which is what a REST caller that
 # names none is served. `projectId` is therefore the project a sprint is filed under, and the project
-# row is read from the project surface. The sprint's members and its tasks are not carried at all, and
+# row is read from the project surface. [GARD] In this fork a sprint belongs to the organization and holds
+# tasks of any project, so `projectId` is null on every sprint made here (it stays on sprints made before). The sprint's members and its tasks are not carried at all, and
 # the reason is that neither is a column of this row: the members are rows of the sprint-membership
 # pivot, which the delivered reads join only when a caller names them, and a task names its sprint with
 # `Task.organizationSprintId` rather than the sprint naming the task. A member here for either would be
@@ -216,7 +217,11 @@ facts a caller files a sprint with.
 """
 input CreateOrganizationSprintInput {
 	organizationId: ID!
-	projectId: ID!
+	"""
+	[GARD] Not kept: a sprint belongs to the organization and holds tasks of any project, so the delivered write
+	saves every sprint without a project. The member stays, optional, for callers written before that.
+	"""
+	projectId: ID
 	name: String!
 	goal: String
 	"The length of the sprint's window **in days**. The delivered body requires it; the column defaults to seven."

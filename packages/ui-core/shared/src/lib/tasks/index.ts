@@ -6,6 +6,8 @@ export * from './task-number/task-number-field.component';
 export * from './task-number/task-number-field.module';
 export * from './task-priority-select/task-priority-select.component';
 export * from './task-priority-select/task-priority-select.module';
+export * from './sprint-select/sprint-select.component';
+export * from './sprint-select/sprint-select.utils';
 export * from './task-select/task/task.component';
 export * from './task-select/task-select.module';
 export * from './task-size-select/task-size-select.component';

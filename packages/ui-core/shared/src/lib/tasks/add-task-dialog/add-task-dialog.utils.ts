@@ -1,4 +1,4 @@
-import { ID, IOrganizationProject, IOrganizationSprint, OrganizationSprintStatusEnum } from '@gauzy/contracts';
+import { ID, IOrganizationProject } from '@gauzy/contracts';
 
 /**
  * Whether `project` may stay selected once the dialog's project list is narrowed to the client
@@ -21,34 +21,9 @@ export function isProjectOfClient(
 	return (project.organizationContactId ?? project.organizationContact?.id) === organizationContactId;
 }
 
-/** A sprint as the Add task dialog lists it. */
-export type ListedSprint = Pick<IOrganizationSprint, 'id' | 'name' | 'status' | 'startDate' | 'endDate'>;
-
-const timeOf = (value: Date | string | null | undefined): number | null => {
-	if (!value) return null;
-	const at = new Date(value).getTime();
-	return Number.isNaN(at) ? null : at;
-};
-
-/**
- * The sprints a new task can be put in: the running and the upcoming ones, earliest first.
- *
- * Their dates decide it, as on the sprint board, since a sprint's status is set by hand and is often empty: a sprint
- * that has ended is left out, and so is one marked completed. A sprint without an end date has not ended.
- *
- * @param sprints The project's sprints.
- * @param now The moment to judge by, in milliseconds.
- * @returns The sprints to offer, the one that began first at the top.
- */
-export function openSprints<T extends ListedSprint>(sprints: readonly T[], now = Date.now()): T[] {
-	return sprints
-		.filter((sprint) => sprint.status !== OrganizationSprintStatusEnum.COMPLETED)
-		.filter((sprint) => {
-			const end = timeOf(sprint.endDate);
-			return end === null || end >= now;
-		})
-		.sort((a, b) => (timeOf(a.startDate) ?? 0) - (timeOf(b.startDate) ?? 0));
-}
+// [GARD] The sprints a task form offers are the organization's: see `../sprint-select/sprint-select.utils`.
+export { openSprints } from '../sprint-select/sprint-select.utils';
+export type { ListedSprint } from '../sprint-select/sprint-select.utils';
 
 /**
  * The lists that open over the dialog: ng-select's panel (sprint, project, parent task, status...), nb-select's
