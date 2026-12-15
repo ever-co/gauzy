@@ -61,6 +61,7 @@ import { NO_PROJECT, pickedProjects, projectsOfTasks, tasksOfProjects } from '..
 import { hoursOf, planNextSprint, SprintPlan, sprintToClose } from '../../models/sprint-plan';
 import { SprintDialogComponent, SprintDialogResult } from '../sprint-dialog/sprint-dialog.component';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
+import { SprintAddTasksDialogComponent } from '../sprint-add-tasks/sprint-add-tasks-dialog.component';
 
 /** [GARD] The tag of the sprint's ⋯ menu, so its clicks are told from other menus'. */
 const SPRINT_MENU_TAG = 'task-views-sprint-menu';
@@ -487,6 +488,40 @@ export class SprintBoardPageComponent implements OnInit {
 			await this.loadSprints(newId);
 		} catch (error) {
 			this.toastr.danger(this.serverMessage(error) ?? 'TASK_VIEWS.SPRINT.SAVE_FAILED');
+		} finally {
+			this.busy.set(false);
+		}
+	}
+
+	/**
+	 * [GARD] „Dodaj istniejące zadania”: tasks of any project of the organization, picked in a dialog, are moved into
+	 * the sprint shown (out of the sprint they were in, if any), in one bulk request.
+	 */
+	protected async addExisting(): Promise<void> {
+		const scope = this.scope();
+		const sprint = this.sprint();
+		if (!scope || !sprint || this.busy() || !this.canEdit()) return;
+		const ids: ID[] | null = await firstValueFrom(
+			this.dialogs.open(SprintAddTasksDialogComponent, {
+				context: { scope, sprintId: sprint.id as ID, sprintName: sprint.name ?? '' }
+			}).onClose
+		);
+		if (!ids?.length) return;
+		const built = bulkRequest(ids, { organizationSprintId: sprint.id as ID }, scope, TASK_SELECTION_LIMIT);
+		if ('refusal' in built) {
+			this.toastr.warning('TASK_VIEWS.SPRINT.ADD_FAILED');
+			return;
+		}
+		this.busy.set(true);
+		try {
+			const outcome = await firstValueFrom(this.api.bulkUpdate(built.request));
+			const summary = summarizeOutcome(outcome);
+			if (summary.applied) this.toastr.success('TASK_VIEWS.SPRINT.ADDED', { count: summary.applied, name: sprint.name });
+			if (summary.refused) this.toastr.warning('TASK_VIEWS.SPRINT.ADD_REFUSED', { count: summary.refused });
+			this.api.notify('tasks');
+			await this.loadTasks();
+		} catch {
+			this.toastr.danger('TASK_VIEWS.SPRINT.ADD_FAILED');
 		} finally {
 			this.busy.set(false);
 		}

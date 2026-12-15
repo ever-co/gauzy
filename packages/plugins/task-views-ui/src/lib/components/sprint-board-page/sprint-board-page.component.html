@@ -79,6 +79,20 @@
 				>
 					<nb-icon icon="refresh-outline"></nb-icon>
 				</button>
+				@if (canEdit() && sprint()) {
+					<button
+						nbButton
+						size="small"
+						status="basic"
+						type="button"
+						data-test="sprint-add-existing"
+						[disabled]="busy() || loading()"
+						(click)="addExisting()"
+					>
+						<nb-icon icon="plus-square-outline"></nb-icon>
+						{{ 'TASK_VIEWS.SPRINT.ADD_EXISTING' | translate }}
+					</button>
+				}
 				@if (canManage() && sprint()) {
 					<button
 						nbButton
