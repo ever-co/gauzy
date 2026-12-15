@@ -1,11 +1,10 @@
 import { ID, ITaskViewFilterGroup, ITaskViewGroupCount } from '@gauzy/contracts';
 import { isFilterGroup } from './filter-tree';
 
-/** A sprint as the views read it: its name, its project, its dates and whether it was marked completed. */
+/** A sprint as the views read it: its name, its dates and whether it was marked completed. */
 export interface SprintOption {
 	id: ID;
 	label: string;
-	projectId?: ID | null;
 	startDate?: string | Date | null;
 	endDate?: string | Date | null;
 	completed?: boolean;
@@ -17,23 +16,6 @@ const timeOf = (value: string | Date | null | undefined): number | null => {
 	return Number.isNaN(at) ? null : at;
 };
 
-/**
- * The projects a filter keeps the tasks to, or `null` when it keeps every project: the "project is any of" conditions
- * the whole filter must meet (the top group's when it joins with "and", or its only condition). A project condition
- * in an "or", or under a nested group, does not narrow the view as a whole, so it narrows nothing here.
- */
-export function projectsOfFilter(tree: ITaskViewFilterGroup | null | undefined): ID[] | null {
-	if (!tree || !tree.conditions?.length) return null;
-	if (tree.op === 'or' && tree.conditions.length > 1) return null;
-	let projects: ID[] | null = null;
-	for (const node of tree.conditions) {
-		if (isFilterGroup(node) || node.field !== 'project' || node.operator !== 'in' || !node.values?.length) continue;
-		const values = node.values.map(String) as ID[];
-		projects = projects ? projects.filter((id) => values.includes(id)) : values;
-	}
-	return projects;
-}
-
 /** Whether the filter names sprints anywhere: then the person asked for those sprints, and no other is added. */
 export function filtersSprint(tree: ITaskViewFilterGroup | null | undefined): boolean {
 	const visit = (group: ITaskViewFilterGroup): boolean =>
@@ -42,11 +24,12 @@ export function filtersSprint(tree: ITaskViewFilterGroup | null | undefined): bo
 }
 
 /**
- * The sprints a view grouped by sprint shows even with none of its tasks in them: the running and upcoming sprints
- * of the projects the filter keeps (of every project when it keeps them all). A filter on a person (or a status...)
- * so hides no sprint the team works in; an ended sprint shows only with tasks in it, so the past does not fill the
- * view. Their dates decide, as on the sprint board (a sprint's status is set by hand); one marked completed is left
- * out, and one without an end date has not ended. None when the filter names sprints itself.
+ * The sprints a view grouped by sprint shows even with none of its tasks in them: the organization's running and
+ * upcoming sprints. [GARD] A sprint belongs to the organization and holds tasks of any project, so a filter on a
+ * project hides no sprint, as a filter on a person (or a status...) hides none the team works in. An ended sprint
+ * shows only with tasks in it, so the past does not fill the view. Their dates decide, as on the sprint board (a
+ * sprint's status is set by hand); one marked completed is left out, and one without an end date has not ended. None
+ * when the filter names sprints itself.
  *
  * @param sprints The organization's sprints.
  * @param tree The filter the tasks were counted with.
@@ -58,10 +41,8 @@ export function standingSprints(
 	now = Date.now()
 ): SprintOption[] {
 	if (filtersSprint(tree)) return [];
-	const projects = projectsOfFilter(tree);
 	return sprints.filter((sprint) => {
 		if (sprint.completed) return false;
-		if (projects && !(sprint.projectId && projects.includes(sprint.projectId))) return false;
 		const end = timeOf(sprint.endDate);
 		return end === null || end >= now;
 	});
