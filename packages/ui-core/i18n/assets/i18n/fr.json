@@ -5486,6 +5486,12 @@
 		"NOT_SAVED": "Ce navigateur n'a pas enregistré ce choix, il reste actif jusqu'au rechargement de la page."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Interroger Company SI",
+		"COMPANY_CLOSE": "Fermer et effacer",
+		"COMPANY_SCOPE": "Seule cette question est envoyée à Company SI",
+		"COMPANY_WAIT": "Vérification des sources…",
+		"COMPANY_UNAVAILABLE": "Company SI est indisponible",
+		"COMPANY_EMPTY": "Aucune source autorisée trouvée",
 		"TITLE": "Ever SI",
 		"OPEN": "Ouvrir Ever SI",
 		"CLOSE": "Fermer Ever SI",

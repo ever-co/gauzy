@@ -5481,6 +5481,12 @@
 		"NOT_SAVED": "Dieser Browser hat die Auswahl nicht gespeichert, sie gilt bis zum Neuladen der Seite."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Company SI fragen",
+		"COMPANY_CLOSE": "Schließen und leeren",
+		"COMPANY_SCOPE": "Nur diese Frage wird an Company SI gesendet",
+		"COMPANY_WAIT": "Quellen werden geprüft…",
+		"COMPANY_UNAVAILABLE": "Company SI ist nicht verfügbar",
+		"COMPANY_EMPTY": "Keine freigegebenen Belege gefunden",
 		"TITLE": "Ever SI",
 		"OPEN": "Ever SI öffnen",
 		"CLOSE": "Ever SI schließen",

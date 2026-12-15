@@ -6018,6 +6018,12 @@
 		"NOT_SAVED": "此浏览器未能保存该选择，它在页面重新加载前有效。"
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "询问 Company SI",
+		"COMPANY_CLOSE": "关闭并清除",
+		"COMPANY_SCOPE": "仅将此问题发送给 Company SI",
+		"COMPANY_WAIT": "正在核查来源…",
+		"COMPANY_UNAVAILABLE": "Company SI 暂不可用",
+		"COMPANY_EMPTY": "未找到获准使用的依据",
 		"TITLE": "Ever SI",
 		"ATTACH_SOON": "附加文件或文件夹（即将推出）",
 		"LIBRARY_SOON": "从文件库中选择（即将推出）",

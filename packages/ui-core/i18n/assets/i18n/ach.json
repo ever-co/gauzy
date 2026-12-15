@@ -5255,6 +5255,12 @@
 		"NOT_SAVED": "This browser did not keep the choice, so it lasts until the page reloads."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Ask Company SI",
+		"COMPANY_CLOSE": "Close and clear",
+		"COMPANY_SCOPE": "Only this question is sent to Company SI",
+		"COMPANY_WAIT": "Checking sources…",
+		"COMPANY_UNAVAILABLE": "Company SI is unavailable",
+		"COMPANY_EMPTY": "No approved evidence found",
 		"TITLE": "Ever SI",
 		"OPEN": "Yab Ever SI",
 		"CLOSE": "Lor Ever SI",

@@ -5509,6 +5509,12 @@
 		"NOT_SAVED": "הדפדפן לא שמר את הבחירה, ולכן היא תקפה עד לטעינה מחדש של הדף."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "שאלה ל־Company SI",
+		"COMPANY_CLOSE": "סגירה וניקוי",
+		"COMPANY_SCOPE": "רק השאלה הזו תישלח ל־Company SI",
+		"COMPANY_WAIT": "בדיקת מקורות…",
+		"COMPANY_UNAVAILABLE": "שירות Company SI אינו זמין",
+		"COMPANY_EMPTY": "לא נמצאו מקורות מאושרים",
 		"TITLE": "Ever SI",
 		"OPEN": "פתיחת Ever SI",
 		"CLOSE": "סגירת Ever SI",

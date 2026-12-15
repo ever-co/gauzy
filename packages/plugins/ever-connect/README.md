@@ -10,6 +10,36 @@ One route is always there, whatever the setting: the read-only [licence summary]
 
 The web part is [`@gauzy/plugin-ever-connect-ui`](../ever-connect-ui/README.md): **Integrations > Ever Platform**.
 
+## Optional Company SI consultation
+
+The chat panel can offer a separate **Ask Company SI** question for an approved organization.
+The answer and its record references are transient. Closing the panel clears them, changing
+organizations resets the panel, and the answer clears after one minute. A missing grant or failed
+consultation leaves the regular chat available. Nothing is written to chat history or the ordinary
+model context by this control.
+
+The feature is off by default. It requires the existing Ever Connect and AI chat gates, the
+`AI_CHAT_ACCESS` permission, `GAUZY_SI_CHAT_ENABLED=true` and an absolute
+`GAUZY_SI_CHAT_BINDINGS_FILE` path to a private, read-only operator mount. The mount is a JSON
+array of explicitly approved bindings. An empty array grants no access. Each entry names the
+current `tenantId`, `organizationId`, `instanceId`, `linkId`, `consentRef`, allowed `sources`
+(a nonempty array of source identifiers) and `expiresAt` in Unix seconds. It contains two
+exact HTTPS origins, `platformOrigin` and `apiOrigin`, and one separate service `credential`
+issued only for that link. HTTP on loopback is limited to tests and development. Never put this
+file in source control or expose it to browsers. Bindings must reflect the organization's current
+approval. Replace the mount atomically on withdrawal, scope changes or credential rotation.
+
+Both routes require `?organizationId=` and the signed-in member's usual access.
+`GET /api/ever-connect/company-consultation` checks local availability only.
+`POST /api/ever-connect/company-consultation` accepts a `question` up to 4,000 characters
+and a UUID `requestId`. Only the active local membership ID and the ask scope go to the
+Platform grant endpoint. Only the explicit question goes to the approved Company SI run endpoint.
+No browser credentials, chat turns, files, attachments or page contents are forwarded. The
+server reads the run on the same origin for up to eight seconds. Only the approved answer and
+structured evidence are returned. The deployment must enforce its own request and spending
+limits on these optional endpoints. On timeout or disconnect the server requests a stop for
+the observed run if the same grant still applies. Delivery of that cancellation is best effort.
+
 ## When nothing is sent
 
 | Setting                                              | Effect                                                                                                                            |

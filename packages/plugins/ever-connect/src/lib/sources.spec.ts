@@ -7,10 +7,11 @@ import { join } from 'node:path';
  * - the install source is declared, never guessed: no source reads a payment key, the demo switch,
  *   a cloud provider variable, the container path, the desktop switch or the hostname;
  * - every request goes through the SDK's client: no other HTTP client, no `fetch(` and no socket
- *   module in the plugin's own code. One file is the named exception: the App Launcher's reads
+ *   module in the plugin's own code. The named exceptions are the App Launcher's reads
  *   (`launcher/launcher-reads.ts`), two Ever Platform reads the operation table of the pinned SDK
  *   release does not carry yet, and Ever Works' public catalog, made under the SDK transport's rules
- *   and only to their fixed paths (checked below). It moves to the SDK client once the SDK has them.
+ *   and only to their fixed paths (checked below), plus the optional consultation transport while
+ *   the pinned SDK lacks its dedicated grant operation. Both are pinned to specific paths below.
  */
 const INFERENCES = [
 	'STRIPE_SECRET_KEY',
@@ -34,8 +35,9 @@ const CLIENTS: Array<[string, RegExp]> = [
 	['node:http(s)/net/tls/dgram', /from\s+['"](node:)?(https?|net|tls|dgram|http2)['"]/]
 ];
 
-/** The App Launcher's reads: the one file of the plugin that sends requests itself (see above). */
+/** These transports are the only exceptions to the pinned SDK (see above). */
 const LAUNCHER_READS = join('ever-connect', 'src', 'lib', 'launcher', 'launcher-reads.ts');
+const CONSULTATION = join('ever-connect', 'src', 'lib', 'app-client', 'consultation.ts');
 
 export function sources(root: string): Array<{ path: string; text: string }> {
 	const out: Array<{ path: string; text: string }> = [];
@@ -77,9 +79,21 @@ describe('ever-connect sources', () => {
 		expect(inferences(files)).toEqual([]);
 	});
 
-	it('call Ever Platform only through the SDK client (the API plugin), but for the App Launcher reads', () => {
+	it('calls Ever Platform through the SDK except for the two fixed transports', () => {
 		const api = files.filter(({ path }) => path.includes(join('plugins', 'ever-connect', 'src')));
-		expect(clients(api.filter(({ path }) => !path.endsWith(LAUNCHER_READS)))).toEqual([]);
+		expect(
+			clients(api.filter(({ path }) => !path.endsWith(LAUNCHER_READS) && !path.endsWith(CONSULTATION)))
+		).toEqual([]);
+	});
+
+	it('limits consultation egress to the grant and run APIs', () => {
+		const source = files.find(({ path }) => path.endsWith(CONSULTATION))!;
+		expect(clients([source])).toEqual([`${source.path}: globalThis.fetch`]);
+		expect(source.text.match(/\/(?:api|v1)\/[^'"`\s]*/g)?.sort()).toEqual([
+			'/v1/app-clients/runs',
+			'/v1/instances/me/tenant-links/'
+		]);
+		expect(source.text).toContain("redirect: 'error'");
 	});
 
 	it('the App Launcher reads use one fetch of their own, and only their three fixed paths', () => {

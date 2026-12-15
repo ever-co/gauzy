@@ -5485,6 +5485,12 @@
 		"NOT_SAVED": "Deze browser heeft de keuze niet bewaard, dus ze geldt tot de pagina opnieuw wordt geladen."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Vraag het aan Company SI",
+		"COMPANY_CLOSE": "Sluiten en wissen",
+		"COMPANY_SCOPE": "Alleen deze vraag wordt naar Company SI gestuurd",
+		"COMPANY_WAIT": "Bronnen controleren…",
+		"COMPANY_UNAVAILABLE": "Company SI is niet beschikbaar",
+		"COMPANY_EMPTY": "Geen goedgekeurde bronnen gevonden",
 		"TITLE": "Ever SI",
 		"OPEN": "Ever SI openen",
 		"CLOSE": "Ever SI sluiten",

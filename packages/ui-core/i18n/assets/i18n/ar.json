@@ -5483,6 +5483,12 @@
 		"NOT_SAVED": "لم يحفظ هذا المتصفح الاختيار، لذا يسري حتى إعادة تحميل الصفحة."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "اسأل Company SI",
+		"COMPANY_CLOSE": "إغلاق ومسح",
+		"COMPANY_SCOPE": "سيُرسل هذا السؤال فقط إلى Company SI",
+		"COMPANY_WAIT": "جارٍ التحقق من المصادر…",
+		"COMPANY_UNAVAILABLE": "خدمة Company SI غير متاحة",
+		"COMPANY_EMPTY": "لم يتم العثور على مصادر معتمدة",
 		"TITLE": "Ever SI",
 		"OPEN": "فتح Ever SI",
 		"CLOSE": "إغلاق Ever SI",

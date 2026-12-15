@@ -5484,6 +5484,12 @@
 		"NOT_SAVED": "Ta przeglądarka nie zapisała wyboru, więc obowiązuje on do ponownego wczytania strony."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Zapytaj Company SI",
+		"COMPANY_CLOSE": "Zamknij i wyczyść",
+		"COMPANY_SCOPE": "Tylko to pytanie zostanie wysłane do Company SI",
+		"COMPANY_WAIT": "Sprawdzanie źródeł…",
+		"COMPANY_UNAVAILABLE": "Usługa Company SI jest niedostępna",
+		"COMPANY_EMPTY": "Nie znaleziono zatwierdzonych źródeł",
 		"TITLE": "Ever SI",
 		"OPEN": "Otwórz Ever SI",
 		"CLOSE": "Zamknij Ever SI",

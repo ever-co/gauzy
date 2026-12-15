@@ -33,6 +33,8 @@ import { ChatMessageList } from './ChatMessageList';
 import type { MessageFeedback } from './MessageActions';
 import { ChatInput, DictationError } from './ChatInput';
 import { ChatWelcome } from './ChatWelcome';
+import { CompanyConsultation } from './CompanyConsultation';
+import { AiChatAvailabilityService } from '../ai-chat-availability.service';
 import { ChatHistoryPanel, type IChatHistoryItem } from './ChatHistoryPanel';
 import { ChatHistoryDropdown } from './ChatHistoryDropdown';
 import { DocsAttachPicker } from './DocsAttachPicker';
@@ -111,6 +113,7 @@ export function AiChatPanel() {
 	const store = useMemo(() => injector.get(Store), [injector]);
 	const chatSidebar = useMemo(() => injector.get(ChatSidebarService), [injector]);
 	const t = useChatTranslate(injector);
+	const availability = useAngularSignal(injector, injector.get(AiChatAvailabilityService).status);
 
 	const authHeaders = useCallback(
 		(): Record<string, string> => ({
@@ -1562,6 +1565,9 @@ export function AiChatPanel() {
 					</div>
 				)}
 
+				{availability.companyConsultation && (
+					<CompanyConsultation store={store} t={t} headers={authHeaders} baseUrl={environment.API_BASE_URL} />
+				)}
 				<ChatInput
 					value={input}
 					isBusy={isBusy}

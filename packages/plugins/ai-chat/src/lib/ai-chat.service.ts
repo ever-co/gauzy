@@ -62,6 +62,11 @@ export const isAiChatGloballyDisabled = (): boolean =>
 /** Message of the 503 every provider-reaching route answers while the master switch is off. */
 const GLOBALLY_DISABLED_MESSAGE = 'AI chat is disabled on this server (GAUZY_AI_CHAT_ENABLED=false).';
 
+const companyConsultation =
+	process.env.GAUZY_SI_CHAT_ENABLED === 'true' &&
+	process.env.EVER_CONNECT_ENABLED === 'true' &&
+	Boolean(process.env.GAUZY_SI_CHAT_BINDINGS_FILE);
+
 export interface IStreamChatArgs {
 	/** UI messages from the `useChat` client. */
 	messages: UIMessage[];
@@ -377,6 +382,7 @@ export class AiChatService {
 
 		return {
 			enabled: !globallyDisabled && configured.length > 0,
+			...(companyConsultation && !globallyDisabled ? { companyConsultation: true } : {}),
 			...(disabledReason ? { disabledReason } : {}),
 			providers,
 			...(defaults ?? {}),

@@ -5,7 +5,13 @@ import { ClsModule, ClsService } from 'nestjs-cls';
 import * as request from 'supertest';
 import { DataSource } from 'typeorm';
 import { PERMISSIONS_METADATA } from '@gauzy/constants';
-import { PermissionGuard, RequestContext, RequestContextMiddleware, RolePermissionModule, TenantPermissionGuard } from '@gauzy/core';
+import {
+	PermissionGuard,
+	RequestContext,
+	RequestContextMiddleware,
+	RolePermissionModule,
+	TenantPermissionGuard
+} from '@gauzy/core';
 import { EVER_INSTANCE_ENV } from '@gauzy/plugin-ever-instance';
 import { EVER_CONNECT_FETCH } from './ever-connect.constants';
 import { EverConnectModule } from './ever-connect.module';
@@ -208,6 +214,26 @@ describe.each(TEST_TARGETS)('Ever Platform routes on $name', (target) => {
 			managed_by: 'operator',
 			in_product_consent: false
 		});
+		expect(calls).toEqual([]);
+	});
+
+	it('does not register consultation routes by default', async () => {
+		app = await start({});
+		expect((await call('get', '/api/ever-connect/company-consultation', 'employee')).status).toBe(404);
+		expect(calls).toEqual([]);
+	});
+
+	it('checks chat permission, organization membership and active link before a consultation', async () => {
+		app = await start({ GAUZY_SI_CHAT_ENABLED: 'true', GAUZY_SI_CHAT_BINDINGS_FILE: __filename });
+		users['asker'] = { ...users['employee'], permissions: ['AI_CHAT_ACCESS'] };
+		const path = '/api/ever-connect/company-consultation?organizationId=';
+		expect((await call('get', path + acme.organizationId, 'employee')).status).toBe(403);
+		expect((await call('get', path + zephyr.organizationId, 'asker')).status).toBe(403);
+		expect(
+			(await call('get', path + acme.organizationId, 'asker').set('Organization-Id', zephyr.organizationId))
+				.status
+		).toBe(403);
+		expect((await call('get', path + acme.organizationId, 'asker')).body).toEqual({ available: false });
 		expect(calls).toEqual([]);
 	});
 

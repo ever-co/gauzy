@@ -5487,6 +5487,12 @@
 		"NOT_SAVED": "Este navegador no guardó la elección, así que dura hasta que se recargue la página."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Preguntar a Company SI",
+		"COMPANY_CLOSE": "Cerrar y borrar",
+		"COMPANY_SCOPE": "Solo se envía esta pregunta a Company SI",
+		"COMPANY_WAIT": "Consultando fuentes…",
+		"COMPANY_UNAVAILABLE": "Company SI no está disponible",
+		"COMPANY_EMPTY": "No se encontraron fuentes autorizadas",
 		"TITLE": "Ever SI",
 		"OPEN": "Abrir Ever SI",
 		"CLOSE": "Cerrar Ever SI",

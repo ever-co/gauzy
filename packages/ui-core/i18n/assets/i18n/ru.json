@@ -5516,6 +5516,12 @@
 		"NOT_SAVED": "Браузер не сохранил выбор, поэтому он действует до перезагрузки страницы."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Спросить Company SI",
+		"COMPANY_CLOSE": "Закрыть и очистить",
+		"COMPANY_SCOPE": "В Company SI отправляется только этот вопрос",
+		"COMPANY_WAIT": "Проверка источников…",
+		"COMPANY_UNAVAILABLE": "Сервис Company SI недоступен",
+		"COMPANY_EMPTY": "Разрешённых источников не найдено",
 		"TITLE": "Ever SI",
 		"OPEN": "Открыть Ever SI",
 		"CLOSE": "Закрыть Ever SI",
