@@ -9,3 +9,51 @@ Run `nx build plugin-integration-ai` to build the library.
 ## Running unit tests
 
 Run `nx test plugin-integration-ai` to execute the unit tests via [Jest](https://jestjs.io).
+
+## Optional protected self-review
+
+This separate API lets an employee request a proposal draft, a screening answer, a skills comparison, or a description of a newly supplied image. It is disabled by default. It requires a compatible Gauzy AI protected-analysis endpoint. The original integration, its API key, automatic screenshot events and standard chat do not enable these routes. The review inbox cannot update an application, employee, time log or screenshot.
+
+### Operator setup
+
+Keep both services off until the following are ready.
+
+1. Use a single Gauzy API replica for this pilot. It keeps at most 128 entries in memory, with at most three per employee over the two-minute grant lifetime. A restart loses the inbox and denies pending callbacks. Route each callback to the issuing replica. No background replay occurs.
+2. Generate **separate Ed25519 key pairs** for Gauzy and Gauzy AI. Provide the local private key as unpadded base64url PKCS#8 DER in `GAUZY_ANALYSIS_SIGNING_KEY` and the peer public key as unpadded base64url SPKI DER in `GAUZY_ANALYSIS_PEER_KEY`. Supply secrets through your secret manager. On each side, pin `GAUZY_ANALYSIS_PEER_ORIGIN` to the other service's exact HTTPS origin without a trailing slash. Scope network access to this pair. Do not send session cookies, API keys, forwarded origins or user credentials on callbacks.
+3. On both services, set `GAUZY_ANALYSIS_RULES` to a JSON array with one record per approved identity. The example is expired. Replace the sample IDs with the authorized tenant, organization, user and employee IDs. Use a short Unix-seconds expiry, explicitly select purposes, and increase the revision on any change. An image additionally requires `"images":true`, approval of the `image` purpose and a vision-capable deployment at the peer.
+4. Configure the peer's deployment and dispatch method. Exclude both routes, authorization headers and bodies from proxy and application capture. Enable `GAUZY_ANALYSIS_ENABLED=true` on both services. To withdraw approval, disable the feature or remove the rule and restart the services. Rotate both keys on suspected exposure.
+
+```json
+[
+  {
+    "tenant": "tenant-id",
+    "org": "organization-id",
+    "actor": "user-id",
+    "employee": "employee-id",
+    "revision": 1,
+    "expires": 1700000000,
+    "purposes": ["proposal", "screening", "score"]
+  }
+]
+```
+
+### Employee requests
+
+Use the usual authenticated Gauzy bearer session and current organization for `POST /api/integration/ai/analysis/jobs`. Only the employee's own active organization membership can authorize the request. Confirm that the proposed input is approved for the configured processing destination. Do not include personal contact information or confidential material.
+
+```json
+{"employee":"employee-id","purpose":"proposal","confirm":true,"brief":"Design an accessible onboarding form."}
+```
+
+| Purpose | Current role permission | Submitted data | Review output |
+| --- | --- | --- | --- |
+| `proposal` | `ORG_JOB_SEARCH` | `brief` | `draft` |
+| `screening` | `ORG_JOB_SEARCH` | `brief`, `question` | `answer` |
+| `score` | `ORG_JOB_MATCHING_VIEW` | `brief` | `score` from 0 to 100 and `reason` |
+| `image` | `TIME_TRACKER` and explicit image approval | `image` only | `description` |
+
+Text requests require active job search. They include the employee's current short profile (up to 200 characters), a brief of up to 2,400 characters, and the optional screening question of up to 500 characters. Images use canonical base64 PNG without a data URL prefix, at most 64,000 characters, 1,024 pixels per side, 8-bit RGB or RGBA, non-interlaced, without ancillary chunks. The route has no access to stored screenshots.
+
+Submission returns `{job,state}`. Read `GET /api/integration/ai/analysis/jobs/{job}` with the same user and organization before the grant expires. Only a verified `returned` job has a `result`. Render all returned strings as plain text for human review. Never use an output to take employment, financial or desktop actions. Expired and unauthorized jobs are unavailable. A failed worker may leave a pending status until expiry.
+
+The worker receives a signed grant containing a random job and sample reference, a digest, the allowed field names and a purpose-specific prompt revision. Input can be read once at `POST /api/integration/ai/analysis/read`. The peer returns a typed result at `POST /api/integration/ai/analysis/return`. Each call needs an Ed25519 `X-Analysis-Proof` bound to the action, job, grant digest, JSON body digest and issuance time. Keep service clocks synchronized. Authorization queries current tenant, organization, membership, employee, role and permission records on submission, read, return and review. A detected transfer, removal, permission change or profile change invalidates delivery.
