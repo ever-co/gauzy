@@ -41,6 +41,18 @@ describe('AddTaskDialogComponent', () => {
 		expect(component.headingKey).toBe('TASKS_PAGE.CREATE_TASK');
 	});
 
+	/*
+	 * An organization's "require task" asks for a task when tracking time; it says nothing about a task's parent,
+	 * so a task is created without one even then.
+	 */
+	it('never requires a parent, even where the organization requires a task to track time', () => {
+		component.organization = { id: 'organization-1', requireTask: true } as IOrganization;
+		fixture.detectChanges();
+
+		expect(component.form.get('parentId').valid).toBe(true);
+		expect(fixture.nativeElement.querySelector('label[for="parentTask"] .required-mark')).toBeNull();
+	});
+
 	describe('a parent fixed by the opener', () => {
 		const PARENT = { id: 'parent-1', title: 'The parent' } as ITask;
 		let store: Store;

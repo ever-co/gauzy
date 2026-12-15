@@ -195,16 +195,12 @@
           <div class="field">
             <label for="parentTask" class="label">
               {{ 'TASKS_PAGE.PARENT_TASK' | translate }}
-              @if (organization?.requireTask) {
-                <span class="required-mark" aria-hidden="true">*</span>
-              }
             </label>
             <ga-task-selector
               name="parentId"
               labelForId="parentTask"
               [projectId]="getControlValue('projectId')"
               formControlName="parentId"
-              [required]="$safeNavigationMigration(organization?.requireTask)"
             ></ga-task-selector>
           </div>
           <div class="field">
