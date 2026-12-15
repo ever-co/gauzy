@@ -174,7 +174,9 @@ export class TaskOverviewService {
 							name: task.organizationSprint.name,
 							startDate: task.organizationSprint.startDate ?? null,
 							endDate: task.organizationSprint.endDate ?? null,
-							projectName: task.organizationSprint.projectId === task.projectId ? task.project?.name ?? null : null
+							// [GARD] A sprint is the organization's, with tasks of any project: it has no project to name.
+							// The task's own project is in `project` above.
+							projectName: null
 					  }
 					: null
 			};

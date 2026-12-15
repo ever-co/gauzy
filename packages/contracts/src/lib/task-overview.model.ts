@@ -62,7 +62,7 @@ export interface ITaskOverviewSprint {
 	name: string;
 	startDate?: Date | string | null;
 	endDate?: Date | string | null;
-	/** The sprint's project, to tell apart sprints of the same name. */
+	/** [GARD] Always null: a sprint belongs to the organization, not to a project (upstream: the sprint's project). */
 	projectName?: string | null;
 }
 

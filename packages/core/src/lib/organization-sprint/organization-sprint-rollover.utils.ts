@@ -52,7 +52,7 @@ export function nextSprintDates(
 }
 
 /**
- * The project's sprint that follows `current`: not completed (by status or, as the old button left it, by
+ * The organization's sprint that follows `current`: not completed (by status or, as the old button left it, by
  * `isActive` off), starting after `current` starts (or, when
  * dates are missing, any other not-completed sprint), the earliest first.
  */
@@ -82,8 +82,8 @@ export function isSprintOpen(sprint: Pick<IOrganizationSprint, 'status' | 'isAct
 }
 
 /**
- * [GARD] One sprint runs at a time: the project's open sprint, other than `except`, that keeps a new one from
- * starting; null when there is none.
+ * [GARD] One sprint runs at a time in the organization (it holds the tasks of every project): the open sprint among
+ * `sprints`, other than `except`, that keeps a new one from starting; null when there is none.
  */
 export function blockingOpenSprint<T extends Pick<IOrganizationSprint, 'id' | 'status' | 'isActive'>>(
 	sprints: readonly T[],
