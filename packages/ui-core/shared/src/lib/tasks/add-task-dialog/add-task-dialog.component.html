@@ -192,19 +192,45 @@
               }
             </nb-select>
           </div>
+          @if (!isEditing) {
+            <div class="field">
+              <!-- A new task goes straight into a running or upcoming sprint of its project, as open. × clears it. -->
+              <label for="add-task-sprint" class="label">{{ 'TASKS_PAGE.SPRINT' | translate }}</label>
+              <ng-select
+                formControlName="organizationSprintId"
+                labelForId="add-task-sprint"
+                [items]="availableSprints"
+                bindValue="id"
+                bindLabel="name"
+                [clearable]="true"
+                [searchable]="true"
+                appendTo="body"
+                [placeholder]="
+                  (getControlValue('projectId') ? 'TASKS_PAGE.SELECT_SPRINT' : 'TASKS_PAGE.SELECT_PROJECT_FIRST')
+                    | translate
+                "
+                [notFoundText]="'TASKS_PAGE.NO_OPEN_SPRINTS' | translate"
+              >
+                <ng-template ng-option-tmp let-sprint="item">
+                  {{ sprint.name }}
+                  @if (sprint.startDate && sprint.endDate) {
+                    <span class="sprint-dates">
+                      {{ sprint.startDate | date: 'dd.MM' }} – {{ sprint.endDate | date: 'dd.MM' }}
+                    </span>
+                  }
+                </ng-template>
+              </ng-select>
+            </div>
+          }
           <div class="field">
             <label for="parentTask" class="label">
               {{ 'TASKS_PAGE.PARENT_TASK' | translate }}
-              @if (organization?.requireTask) {
-                <span class="required-mark" aria-hidden="true">*</span>
-              }
             </label>
             <ga-task-selector
               name="parentId"
               labelForId="parentTask"
               [projectId]="getControlValue('projectId')"
               formControlName="parentId"
-              [required]="$safeNavigationMigration(organization?.requireTask)"
             ></ga-task-selector>
           </div>
           <div class="field">

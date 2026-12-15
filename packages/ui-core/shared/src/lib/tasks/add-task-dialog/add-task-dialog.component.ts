@@ -1,9 +1,10 @@
-import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Inject, Input, OnInit, ChangeDetectionStrategy, ViewChild } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { FormControl, UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
-import { NbDialogRef } from '@nebular/theme';
+import { NbDatepickerComponent, NbDialogRef } from '@nebular/theme';
 import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, fromEvent } from 'rxjs';
 import { filter, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { distinctUntilChange } from '@gauzy/ui-core/common';
@@ -13,6 +14,7 @@ import {
 	IOrganization,
 	IOrganizationProject,
 	IOrganizationProjectModule,
+	IOrganizationSprint,
 	IOrganizationTeam,
 	ISelectedEmployee,
 	ITag,
@@ -24,10 +26,12 @@ import {
 	EmployeesService,
 	OrganizationProjectModuleService,
 	OrganizationTeamsService,
+	SprintService,
 	Store,
 	TasksService
 } from '@gauzy/ui-core/core';
-import { isProjectOfClient } from './add-task-dialog.utils';
+import { TaskStatusSelectComponent } from '../task-status-select/task-status-select.component';
+import { isListOpen, isProjectOfClient, openSprints } from './add-task-dialog.utils';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -50,6 +54,8 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 	selectedModules: string[] = [];
 	selectedTask: ITask;
 	availableModules: IOrganizationProjectModule[] = [];
+	/** The running and upcoming sprints of the task's project, offered for a new task. */
+	availableSprints: IOrganizationSprint[] = [];
 	organization: IOrganization;
 	@Input() createTask = false;
 	/**
@@ -61,6 +67,12 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 	 * Payment Mutation Form
 	 */
 	public form: UntypedFormGroup = AddTaskDialogComponent.buildForm(this.fb);
+
+	/** The status picker, whose statuses give the open one a task put in a sprint takes. */
+	@ViewChild(TaskStatusSelectComponent) statusSelect?: TaskStatusSelectComponent;
+
+	/** The due date's calendar, which Escape closes: it does not close itself on it, as the other lists do. */
+	@ViewChild('taskDueDatePicker') dueDatePicker?: NbDatepickerComponent<Date>;
 
 	/**
 	 * Optional client the project list is narrowed to; empty lists every project, as before.
@@ -76,7 +88,9 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 		private readonly employeesService: EmployeesService,
 		private readonly tasksService: TasksService,
 		private readonly organizationTeamsService: OrganizationTeamsService,
-		private organizationProjectModuleService: OrganizationProjectModuleService
+		private organizationProjectModuleService: OrganizationProjectModuleService,
+		private readonly sprintService: SprintService,
+		@Inject(DOCUMENT) private readonly document: Document
 	) {
 		super(translateService);
 	}
@@ -88,6 +102,8 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 			project: [],
 			projectId: [],
 			parentId: [],
+			// A sprint belongs to a project: there is none to pick until the task has a project.
+			organizationSprintId: [{ value: null, disabled: true }],
 			status: [TaskStatusEnum.OPEN, Validators.required],
 			priority: [],
 			size: [],
@@ -143,6 +159,8 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 	}
 
 	ngOnInit() {
+		this.keepEscapeForOpenList();
+
 		if (this.parentLocked) {
 			this.form.get('parentId').disable();
 		}
@@ -153,7 +171,15 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 		this.form
 			.get('projectId')
 			.valueChanges.pipe(untilDestroyed(this))
-			.subscribe(() => this.loadAvailableModules());
+			.subscribe(() => {
+				this.loadAvailableModules();
+				this.onProjectChangedForSprint();
+			});
+
+		this.form
+			.get('organizationSprintId')
+			.valueChanges.pipe(untilDestroyed(this))
+			.subscribe((sprintId: ID | null) => this.onSprintSelected(sprintId));
 
 		const storeOrganization$ = this.store.selectedOrganization$;
 		const storeEmployee$ = this.store.selectedEmployee$;
@@ -167,6 +193,7 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 				tap(() => this.loadTeams()),
 				tap(() => this.loadAvailableModules()),
 				tap(() => this.initializeForm()),
+				tap(() => this.onProjectChangedForSprint()),
 
 				untilDestroyed(this)
 			)
@@ -204,6 +231,40 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 	}
 
 	/**
+	 * Escape pressed in an open list (sprint, project, module, due date...) closes that list only. The dialog closes
+	 * on Escape's keyup heard on the document, while a list closes on its keydown: so whether a list was open is read
+	 * on the keydown, before it closes, and that keyup is stopped on the window, before the document hears it. The
+	 * lists close themselves, except the due date's calendar, which is closed here.
+	 */
+	private keepEscapeForOpenList(): void {
+		const view = this.document.defaultView;
+		if (!view) return;
+		let listWasOpen = false;
+		fromEvent<KeyboardEvent>(this.document, 'keydown', { capture: true })
+			.pipe(
+				filter((event) => event.key === 'Escape'),
+				untilDestroyed(this)
+			)
+			.subscribe(() => {
+				listWasOpen = isListOpen(this.document);
+				if (this.dueDatePicker?.isShown) {
+					this.dueDatePicker.hide();
+				}
+			});
+		fromEvent<KeyboardEvent>(view, 'keyup', { capture: true })
+			.pipe(
+				filter((event) => event.key === 'Escape'),
+				untilDestroyed(this)
+			)
+			.subscribe((event) => {
+				if (listWasOpen) {
+					event.stopPropagation();
+				}
+				listWasOpen = false;
+			});
+	}
+
+	/**
 	 * Clears the selected project when it does not belong to the client the project list is now narrowed to.
 	 *
 	 * @param organizationContactId The picked client, or `null` once it is cleared.
@@ -223,6 +284,67 @@ export class AddTaskDialogComponent extends TranslationBaseComponent implements 
 		this.selectedModules = [];
 		this.availableModules = [];
 		this.form.patchValue({ project: null, projectId: null, modules: [] });
+	}
+
+	/**
+	 * Keeps the sprint in step with the project: a sprint belongs to one project, so one picked for another project
+	 * is cleared (the task would land on that project's sprint board), and the list is read again for the new one.
+	 * Without a project the field stays shut. A task being edited keeps its sprint: the field is for a new task.
+	 */
+	private onProjectChangedForSprint(): void {
+		if (this.isEditing) return;
+		const projectId: ID | null = this.form.get('projectId')?.value ?? null;
+		const sprintControl = this.form.get('organizationSprintId');
+		const picked = this.availableSprints.find((sprint) => sprint.id === sprintControl.value);
+		if (sprintControl.value && picked?.projectId !== projectId) {
+			sprintControl.setValue(null);
+		}
+		if (projectId) {
+			sprintControl.enable({ emitEvent: false });
+		} else {
+			this.availableSprints = [];
+			sprintControl.setValue(null, { emitEvent: false });
+			sprintControl.disable({ emitEvent: false });
+		}
+		this.loadAvailableSprints();
+	}
+
+	/**
+	 * A task put in a sprint starts there as open, in the board's open column: the status is set to the
+	 * organization's open one, and can still be changed before saving. Clearing the sprint leaves the status.
+	 *
+	 * @param sprintId The sprint picked, or `null` once it is cleared.
+	 */
+	onSprintSelected(sprintId: ID | null): void {
+		if (!sprintId || this.isEditing) return;
+		const statuses = this.statusSelect?.statuses$.value ?? [];
+		const open = statuses.find(
+			(status) => status.value === 'open' || status.name?.toLowerCase() === TaskStatusEnum.OPEN.toLowerCase()
+		);
+		if (open && this.form.get('taskStatus').value?.id !== open.id) {
+			this.form.get('taskStatus').setValue(open);
+		}
+	}
+
+	/**
+	 * Loads the running and upcoming sprints of the task's project. An answer for a project no longer selected is
+	 * dropped, as with the modules.
+	 */
+	private async loadAvailableSprints(): Promise<void> {
+		const projectId = this.form.get('projectId')?.value;
+		if (!this.organization || !projectId || this.isEditing) return;
+		const { tenantId } = this.store.user;
+		const { id: organizationId } = this.organization;
+		let items: IOrganizationSprint[] = [];
+		try {
+			({ items = [] } = await firstValueFrom(
+				this.sprintService.getAllSprints({ projectId, organizationId, tenantId }, [])
+			));
+		} catch {
+			// The service has told the person already; the field stays empty, and the task can be saved without it.
+		}
+		if (this.form.get('projectId')?.value !== projectId) return;
+		this.availableSprints = openSprints(items);
 	}
 
 	initializeForm() {

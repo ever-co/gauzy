@@ -77,6 +77,7 @@ import {
 } from '../../models/bulk-undo';
 import { isMove, moveItem, orderAfterDrop } from '../../models/manual-order';
 import { appendRows, groupRows, nextFocus, visibleOrder } from '../../models/row-groups';
+import { standingSprints, withStandingSprints } from '../../models/standing-sprints';
 import {
 	EMPTY_SELECTION,
 	retainSelection,
@@ -256,6 +257,17 @@ export class TaskViewsPageComponent implements OnInit {
 	protected readonly total = signal(0);
 	protected readonly nextCursor = signal<string | null>(null);
 	protected readonly counts = signal<ITaskViewGroupCount[] | null>(null);
+	/** The filter the counts were made with: which sprints a view grouped by sprint shows without tasks in them. */
+	private readonly countedFilter = signal<ITaskViewFilterGroup | null>(null);
+	/**
+	 * The counts as the groups and columns show them. Grouped by sprint, the running and upcoming sprints of the
+	 * view's projects are there even when none of the tasks found is in them: a filter on a person hides no sprint.
+	 */
+	protected readonly shownCounts = computed(() => {
+		const counts = this.counts();
+		if (!counts || this.countedBy() !== 'sprint') return counts;
+		return withStandingSprints(counts, standingSprints(this.options().sprint, this.countedFilter()));
+	});
 	protected readonly countedBy = signal<TaskViewGroupBy>('none');
 	protected readonly invalid = signal<Map<string, ITaskViewInvalidFilter[]>>(new Map());
 	protected readonly loading = signal(false);
@@ -302,7 +314,7 @@ export class TaskViewsPageComponent implements OnInit {
 	protected readonly boardHidden = computed(() => hiddenColumnsOf(this.draft(), this.boardField()));
 	protected readonly boardRecords = computed(() => this.options()[GROUPING_OPTIONS[this.boardField()]] ?? []);
 	/** The platform's counts per column, once the tasks read were counted by the board's field. */
-	protected readonly boardCounts = computed(() => (this.countedBy() === this.boardField() ? this.counts() : null));
+	protected readonly boardCounts = computed(() => (this.countedBy() === this.boardField() ? this.shownCounts() : null));
 	/** A board whose cards stay where they are: a task has several assignees, teams and labels. */
 	protected readonly boardReadOnly = computed(() => this.isBoard() && !isBoardMovable(this.boardField()));
 	protected readonly savedDefinition = computed(() => definitionOf(this.savedView()));
@@ -326,7 +338,7 @@ export class TaskViewsPageComponent implements OnInit {
 		groupRows(
 			this.items(),
 			this.isSaved() ? this.countedBy() : 'none',
-			this.isSaved() ? this.counts() : null,
+			this.isSaved() ? this.shownCounts() : null,
 			(key) => this.groupLabel(key)
 		)
 	);
@@ -719,6 +731,7 @@ export class TaskViewsPageComponent implements OnInit {
 		}
 		if (replace) {
 			this.counts.set(page.groups ?? null);
+			this.countedFilter.set(this.lastSent?.tree ?? null);
 			this.countedBy.set(page.groupBy ?? 'none');
 			this.invalid.set(invalidByPath(page.invalid ?? [], this.lastSent));
 			const focused = this.focusedId();
