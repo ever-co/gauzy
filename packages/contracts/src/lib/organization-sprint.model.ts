@@ -22,8 +22,9 @@ export interface IOrganizationSprintBase extends IBasePerTenantAndOrganizationEn
 	status?: OrganizationSprintStatusEnum;
 	dayStart?: number; // Enum ((Sunday-Saturday) => (0-7))
 	sprintProgress?: JsonData; // Stores the current state and metrics of the sprint's progress
+	/** [GARD] Empty: a sprint belongs to the organization and holds tasks of any project. Kept for older sprints. */
 	project?: IOrganizationProject;
-	projectId?: ID;
+	projectId?: ID | null;
 	tasks?: ITask[];
 	members?: IOrganizationSprintEmployee[];
 	modules?: IOrganizationProjectModule[];
@@ -35,8 +36,6 @@ export interface IOrganizationSprintBase extends IBasePerTenantAndOrganizationEn
 export interface IOrganizationSprint extends IOrganizationSprintBase {
 	name: string;
 	length: number;
-	project: IOrganizationProject;
-	projectId: ID;
 }
 
 export interface IOrganizationSprintCreateInput extends IOrganizationSprintBase, IMemberEntityBased {}
@@ -62,17 +61,18 @@ export interface IOrganizationSprintUpdateInput extends IOrganizationSprintCreat
 
 /**
  * Where the unfinished tasks of a sprint go when it is completed, as in Hubstaff Tasks:
- * - `next`: the project's next sprint, created from this one's length when there is none;
+ * - `next`: the organization's next sprint, created from this one's length when there is none;
  * - `backlog`: out of any sprint;
- * - a sprint id: that sprint of the same project.
+ * - a sprint id: that sprint of the organization.
  */
 export type OrganizationSprintRollOverTarget = 'next' | 'backlog' | ID;
 
 export interface IOrganizationSprintCompleteInput extends IBasePerTenantAndOrganizationEntityModel {
 	moveTo?: OrganizationSprintRollOverTarget;
 	/**
-	 * [GARD] The sprint that starts as this one ends, with `moveTo: 'next'`: created with these values in the same
-	 * project, and the unfinished tasks go to it. Refused while the project has another sprint not completed.
+	 * [GARD] The sprint that starts as this one ends, with `moveTo: 'next'`: created with these values for the
+	 * organization (no project), and the unfinished tasks of every project go to it. Refused while the organization
+	 * has another sprint not completed.
 	 */
 	next?: IOrganizationSprintNextInput;
 }

@@ -353,7 +353,8 @@ describe('OrganizationSprintResolver — the SDL declares the capabilities the R
 		const body = inputBody('CreateOrganizationSprintInput');
 
 		expect(body).toMatch(/organizationId: ID!/);
-		expect(body).toMatch(/projectId: ID!/);
+		// [GARD] A sprint belongs to the organization: the project is optional, and the write does not keep it.
+		expect(body).toMatch(/^\s*projectId: ID$/m);
 		expect(body).toMatch(/name: String!/);
 		// The delivered body states no optional validator behind these three, so the columns' own
 		// defaults are not what a caller that leaves them out is answered with.
