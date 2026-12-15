@@ -17,6 +17,11 @@ export interface TaskViewOption {
 	order?: number | null;
 	color?: string | null;
 	imageUrl?: string | null;
+	/** A sprint's project and dates, and whether it was marked completed: which sprints a view always shows. */
+	projectId?: ID | null;
+	startDate?: string | Date | null;
+	endDate?: string | Date | null;
+	completed?: boolean;
 }
 
 /** The records of an organization the editor and the toolbar pick from, by the field that names them. */
@@ -69,6 +74,10 @@ type Named = {
 	color?: string | null;
 	imageUrl?: string | null;
 	fullName?: string | null;
+	projectId?: ID | null;
+	startDate?: string | null;
+	endDate?: string | null;
+	status?: string | null;
 	user?: {
 		name?: string | null;
 		firstName?: string | null;
@@ -212,7 +221,14 @@ export class TaskViewsOptionsService {
 					.sort(byLabel),
 				sprint: lists.sprint
 					.filter((record) => !!record.id)
-					.map((record) => ({ id: record.id as ID, label: String(record.name ?? '') }))
+					.map((record) => ({
+						id: record.id as ID,
+						label: String(record.name ?? ''),
+						projectId: record.projectId ?? null,
+						startDate: record.startDate ?? null,
+						endDate: record.endDate ?? null,
+						completed: record.status === 'completed'
+					}))
 					.sort(byLabel)
 			}))
 		);
