@@ -1,0 +1,111 @@
+import { readFile } from 'node:fs/promises';
+import { ForbiddenException } from '@nestjs/common';
+import { RequestContext } from '@gauzy/core';
+import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
+import type { EverConnectStore } from '../ever-connect.store';
+import type { EverConnectOperatorService } from '../ever-connect-operator.service';
+import { ConsultationController } from './consultation.controller';
+
+jest.mock('node:fs/promises', () => ({ ...jest.requireActual('node:fs/promises'), readFile: jest.fn() }));
+jest.mock('../ever-connect.store', () => ({ EverConnectStore: class {} }));
+jest.mock('../ever-connect-operator.service', () => ({ EverConnectOperatorService: class {} }));
+
+const org = '11111111-1111-4111-8111-111111111111';
+const foreign = '22222222-2222-4222-8222-222222222222';
+const consent = { org: 'platform-org', expiresAt: Math.floor(Date.now() / 1000) + 240, consentRef: 'approval' };
+const row = {
+	tenantId: 'tenant',
+	organizationId: org,
+	linkId: 'current',
+	instanceId: 'installation',
+	credential: 'c'.repeat(40),
+	apiOrigin: 'https://company.example',
+	platformOrigin: 'https://issuer.example',
+	consentRef: 'member',
+	expiresAt: consent.expiresAt,
+	sources: ['gauzy'],
+	administration: { ...consent, credential: 'a'.repeat(40) },
+	evidence: {
+		...consent,
+		credential: 'e'.repeat(40),
+		roles: ['viewer'],
+		articleId: '33333333-3333-4333-8333-333333333333'
+	}
+};
+function setup() {
+	(readFile as jest.Mock).mockResolvedValue(Buffer.from(JSON.stringify([row])));
+	const store = {
+		isMember: jest.fn(
+			async (tenant: string, organization: string, user: string) =>
+				tenant === 'tenant' && organization === org && user === 'local'
+		),
+		connection: async () => ({ status: 'connected', platformInstanceId: 'installation' }),
+		linkOf: async () => ({
+			tenantId: 'tenant',
+			organizationId: org,
+			everOrgId: 'platform-org',
+			status: 'linked',
+			linkId: 'current'
+		}),
+		consultationMember: jest.fn(async (): Promise<string | null> => 'membership'),
+		consultationTitle: jest.fn(async () => 'Public guide')
+	};
+	const operator = { isOperator: async () => false };
+	const send = jest.fn(async () => Response.json({ accepted: true }));
+	const controller = new ConsultationController(
+		store as unknown as EverConnectStore,
+		operator as unknown as EverConnectOperatorService,
+		{ file: __filename, allowLoopback: false, profiles: true, evidence: true },
+		send as unknown as typeof fetch
+	);
+	const req = (role: RolesEnum = RolesEnum.ADMIN, headers: Record<string, string> = {}) =>
+		({
+			user: { id: 'local', tenantId: 'tenant', role: { name: role } },
+			headers
+		}) as unknown as Parameters<ConsultationController['available']>[0];
+	return { controller, store, send, req };
+}
+
+describe('organization consultation access', () => {
+	afterEach(() => {
+		jest.restoreAllMocks();
+	});
+	it('keeps administration hidden for ordinary members and checks both current permissions', async () => {
+		const access = jest.spyOn(RequestContext, 'hasPermissions').mockReturnValue(false);
+		const { controller, req, send } = setup();
+		expect(await controller.available(req(RolesEnum.EMPLOYEE), org)).toEqual({ available: true });
+		expect(await controller.available(req(), org)).toEqual({ available: true });
+		await expect(controller.profiles(req(), org)).rejects.toBeInstanceOf(ForbiddenException);
+		expect(access).toHaveBeenCalledWith([PermissionsEnum.AI_CHAT_ACCESS, PermissionsEnum.INTEGRATION_EDIT]);
+		access.mockReturnValue(true);
+		expect(await controller.available(req(), org)).toEqual({ available: true, profiles: true, evidence: true });
+		await expect(controller.title(req(RolesEnum.EMPLOYEE), org)).rejects.toBeInstanceOf(ForbiddenException);
+		expect(send).not.toHaveBeenCalled();
+	});
+	it('blocks foreign organizations and mismatched headers before accessing the approved article or any service', async () => {
+		jest.spyOn(RequestContext, 'hasPermissions').mockReturnValue(true);
+		const { controller, req, store, send } = setup();
+		await expect(controller.profiles(req(), foreign)).rejects.toBeInstanceOf(ForbiddenException);
+		await expect(controller.title(req(RolesEnum.ADMIN, { 'tenant-id': 'other' }), org)).rejects.toBeInstanceOf(
+			ForbiddenException
+		);
+		await expect(
+			controller.title(req(RolesEnum.ADMIN, { 'organization-id': foreign }), org)
+		).rejects.toBeInstanceOf(ForbiddenException);
+		expect(store.consultationTitle).not.toHaveBeenCalled();
+		expect(send).not.toHaveBeenCalled();
+	});
+	it('takes the article id from the mount and refuses to publish a preview after membership ends', async () => {
+		jest.spyOn(RequestContext, 'hasPermissions').mockReturnValue(true);
+		const { controller, req, store, send } = setup();
+		const data = await controller.title(req(), org);
+		expect(data).toMatchObject({ title: 'Public guide', roles: ['viewer'] });
+		expect(store.consultationTitle).toHaveBeenCalledWith('tenant', org, row.evidence.articleId);
+		if (!('approval' in data)) throw new Error();
+		store.consultationMember.mockResolvedValue(null);
+		await expect(
+			controller.updateTitle(req(), org, { action: 'publish', approval: data.approval })
+		).rejects.toThrow();
+		expect(send).not.toHaveBeenCalled();
+	});
+});

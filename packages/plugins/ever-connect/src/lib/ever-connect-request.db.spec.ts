@@ -223,6 +223,24 @@ describe.each(TEST_TARGETS)('Ever Platform routes on $name', (target) => {
 		expect(calls).toEqual([]);
 	});
 
+	it('denies administration to ordinary members, integration editors without an admin role and foreign organizations', async () => {
+		app = await start({
+			GAUZY_SI_CHAT_ENABLED: 'true',
+			GAUZY_SI_PROFILES_ENABLED: 'true',
+			GAUZY_SI_EVIDENCE_ENABLED: 'true',
+			GAUZY_SI_CHAT_BINDINGS_FILE: __filename
+		});
+		for (const resource of ['profiles', 'title']) {
+			const path = '/api/ever-connect/company-consultation/' + resource + '?organizationId=';
+			users['chat-admin'] = { ...users['operator'], permissions: [...ALL, 'AI_CHAT_ACCESS'] };
+			expect((await call('get', path + acme.organizationId, 'employee')).status).toBe(403);
+			expect((await call('get', path + acme.organizationId, 'editor')).status).toBe(403);
+			expect((await call('get', path + acme.organizationId, 'operator')).status).toBe(403);
+			expect((await call('get', path + zephyr.organizationId, 'chat-admin')).status).toBe(403);
+		}
+		expect(calls).toEqual([]);
+	});
+
 	it('checks chat permission, organization membership and active link before a consultation', async () => {
 		app = await start({ GAUZY_SI_CHAT_ENABLED: 'true', GAUZY_SI_CHAT_BINDINGS_FILE: __filename });
 		users['asker'] = { ...users['employee'], permissions: ['AI_CHAT_ACCESS'] };

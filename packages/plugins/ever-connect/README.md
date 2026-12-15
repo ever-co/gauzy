@@ -40,6 +40,52 @@ structured evidence are returned. The deployment must enforce its own request an
 limits on these optional endpoints. On timeout or disconnect the server requests a stop for
 the observed run if the same grant still applies. Delivery of that cancellation is best effort.
 
+### Optional administrator controls
+
+These controls require a current organization membership, the Admin or Super Admin role,
+and both `AI_CHAT_ACCESS` and `INTEGRATION_EDIT` on their API routes.
+Each control is off by default. Opening chat makes no external administrator request.
+An administrator explicitly opens **Company profiles** or **Review Help Center title**.
+
+To opt in, add the relevant nested object to an approved binding in the private mount.
+Both objects require their own `org` matching the linked Platform organization, `consentRef`,
+short-lived `expiresAt` in Unix seconds and dedicated `credential`. Never reuse a credential
+across bindings, operations or the instance connection. The browser receives no service secrets.
+
+| Switch | Binding object | Authority |
+| --- | --- | --- |
+| `GAUZY_SI_PROFILES_ENABLED=true` | `administration` | A Platform administrator grant restricted to this organization |
+| `GAUZY_SI_EVIDENCE_ENABLED=true` | `evidence` | A Company SI feed grant restricted to this company and the `gauzy` source with kind `help-center-title` |
+
+Under the consultation route, `GET profiles` reads approved company profiles and whether
+this Gauzy link is enabled. `PUT profiles` accepts only `revision`, `policy`, `enabled` and
+`profiles`. The server derives the remote organization and link, reads the current selection
+and preserves unrelated applications and personal profiles. Disconnecting removes only this
+Gauzy link. A stale selection returns 409 and requires another review. The only external
+profile destination is `GET/PUT /v1/inference/organizations/{org}` on the approved Platform origin.
+
+For title sharing, allow `gauzy` in `sources` and set `evidence.articleId` to one approved article
+UUID and `evidence.roles` to a nonempty list of approved Company SI role IDs. The Help Center
+plugin and its tables must be available. `GET title` previews the title and audience locally.
+Only active, published, top-level articles and categories in this organization qualify.
+Employee-only, project-linked, archived and removed articles are excluded. Review the text
+for sensitive information before approving it. Article bodies, author details and attachments
+are excluded.
+
+`POST title` accepts only the preview's one-minute `approval` and an `action` of `publish`
+or `withdraw`. The server rechecks the approved article and audience, then sends one revision
+to `POST /v1/ingest/deliveries` on the approved Company SI origin. The title expires within
+five minutes. Review and publish again after edits. To remove an earlier revision, preview
+again and choose **Withdraw title**, including after the article was deleted or made private.
+This sends an explicit null replacement. Withdrawal is manual. Remove the operator grant
+after withdrawal. If it has already expired, let the last revision expire or revoke it at
+the receiving service. There is no background synchronization.
+
+Run the isolated, synthetic browser check with `node packages/plugins/ai-chat-react-ui/verification/company-consultation.cjs`
+from the repository root with Playwright Chromium available. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`
+to use an installed browser. The script intercepts all requests. Set `SCREENSHOT_DIR` to an
+existing directory for optional captures.
+
 ## When nothing is sent
 
 | Setting                                              | Effect                                                                                                                            |

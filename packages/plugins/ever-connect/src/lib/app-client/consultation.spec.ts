@@ -1,15 +1,27 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { consult, consultationSettings, currentGrant, type ConsultationGrant } from './consultation';
+import { DatabaseSync } from 'node:sqlite';
+import {
+	approvedTitle,
+	companyProfiles,
+	consult,
+	consultationSettings,
+	currentGrant,
+	DeniedApproval,
+	StaleApproval,
+	type ConsultationGrant
+} from './consultation';
+import { publishedTitle } from './public-title';
 
 jest.mock('node:fs/promises', () => ({ readFile: jest.fn() }));
 
-const settings = { file: resolve('test-bindings'), allowLoopback: false };
+const settings = { file: resolve('test-bindings'), allowLoopback: false, profiles: false, evidence: false };
 const scope = {
 	tenantId: 'tenantA',
 	organizationId: 'orgA',
 	memberId: 'membershipA',
 	linkId: 'linkA',
+	everOrgId: 'companyA',
 	instanceId: 'instanceA'
 };
 const now = () => Math.floor(Date.now() / 1000);
@@ -167,5 +179,250 @@ describe('company consultation', () => {
 			consult(async () => grant(), 'Question', run, send as unknown as typeof fetch, AbortSignal.abort())
 		).rejects.toThrow();
 		expect(send).not.toHaveBeenCalled();
+	});
+});
+
+const adminGrant = (): ConsultationGrant => {
+	const permission = {
+		org: 'companyA',
+		credential: 'a'.repeat(40),
+		consentRef: 'admin-consent',
+		expiresAt: now() + 120
+	};
+	return {
+		...grant(),
+		sources: ['gauzy'],
+		administration: permission,
+		evidence: {
+			...permission,
+			credential: 'b'.repeat(40),
+			consentRef: 'source-consent',
+			roles: ['editor'],
+			articleId: run
+		}
+	};
+};
+const admin = adminGrant();
+const refresh = async () => admin;
+const work = { scope: 'work:memberA', profile: 'work' };
+const product = { scope: 'company:companyA', profile: 'product' };
+const catalog = {
+	policy: 'a'.repeat(64),
+	revision: 5,
+	available: { profiles: [work, product], links: ['other', 'linkA'] },
+	selected: { profiles: [work], links: ['other'] }
+};
+const change = { revision: 5, policy: catalog.policy, enabled: true, profiles: ['product'] };
+function transport(...replies: unknown[]) {
+	let index = 0;
+	const mock = jest.fn(async (_url: string, _init: RequestInit) => {
+		const reply = replies[index++];
+		return reply instanceof Response ? reply : Response.json(reply);
+	});
+	return { mock, send: mock as unknown as typeof fetch };
+}
+describe('administrator approvals', () => {
+	it('requires separate opt-ins, current grants and credentials dedicated to this organization and operation', async () => {
+		const mounted = (row: ConsultationGrant) =>
+			(readFile as jest.Mock).mockResolvedValue(Buffer.from(JSON.stringify([row])));
+		mounted(admin);
+		expect((await currentGrant(settings, scope)).administration).toBeUndefined();
+		expect((await currentGrant(settings, scope)).evidence).toBeUndefined();
+		const on = { ...settings, profiles: true, evidence: true };
+		expect((await currentGrant(on, scope)).evidence?.roles).toEqual(['editor']);
+		for (const invalid of [{ org: 'other' }, { credential: admin.evidence!.credential }, { expiresAt: 0 }]) {
+			mounted({ ...admin, administration: { ...admin.administration!, ...invalid } });
+			expect((await currentGrant(on, scope)).administration).toBeUndefined();
+		}
+		mounted({ ...admin, evidence: { ...admin.evidence!, roles: [] } });
+		expect((await currentGrant(on, scope)).evidence).toBeUndefined();
+		const { send, mock } = transport();
+		await expect(companyProfiles(async () => grant(), send)).rejects.toThrow();
+		await expect(
+			approvedTitle(
+				async () => grant(),
+				async () => null,
+				send
+			)
+		).rejects.toThrow();
+		expect(mock).not.toHaveBeenCalled();
+	});
+
+	it('projects only company controls and preserves Work profiles and unrelated application links on update and disconnect', async () => {
+		const selected = { profiles: [work, product], links: ['other', 'linkA'] };
+		const connected = { ...catalog, revision: 6, selected };
+		const detached = { ...connected, revision: 7, selected: { ...selected, links: ['other'] } };
+		const { mock, send } = transport(catalog, catalog, connected, connected, detached);
+		expect(await companyProfiles(refresh, send)).toEqual({
+			...change,
+			enabled: false,
+			profiles: [],
+			available: ['product']
+		});
+		const view = await companyProfiles(refresh, send, change);
+		expect(view).toEqual({ ...change, revision: 6, available: ['product'] });
+		await companyProfiles(refresh, send, { ...change, revision: 6, enabled: false, profiles: [] });
+		const calls = mock.mock.calls;
+		expect(calls.map(([, init]) => init.method)).toEqual(['GET', 'GET', 'PUT', 'GET', 'PUT']);
+		for (const [url, init] of calls) {
+			expect(url).toBe('https://issuer.example/v1/inference/organizations/companyA');
+			expect(init.headers).toMatchObject({ Authorization: 'Bearer ' + admin.administration!.credential });
+			expect(init.redirect).toEqual('error');
+		}
+		expect(JSON.parse(String(calls[2][1].body))).toEqual({ policy: catalog.policy, revision: 5, selected });
+		expect(JSON.parse(String(calls[4][1].body))).toEqual({
+			policy: catalog.policy,
+			revision: 6,
+			selected: detached.selected
+		});
+	});
+
+	it('rejects stale input, foreign selections, changed authority and concurrent writes without retry', async () => {
+		for (const edit of [
+			{ revision: 3 },
+			{ policy: 'b'.repeat(64) },
+			{ profiles: ['work'] },
+			{ profiles: ['other'] },
+			{ profiles: ['product', 'product'] }
+		]) {
+			const { mock, send } = transport(catalog);
+			await expect(companyProfiles(refresh, send, { ...change, ...edit })).rejects.toThrow();
+			expect(mock).toHaveBeenCalledTimes(1);
+		}
+		const foreign = transport(catalog);
+		await expect(companyProfiles(refresh, foreign.send, { ...change, profiles: ['work'] })).rejects.toBeInstanceOf(
+			DeniedApproval
+		);
+		const denied = transport(new Response(null, { status: 403 }));
+		await expect(companyProfiles(refresh, denied.send)).rejects.toBeInstanceOf(DeniedApproval);
+		const conflict = transport(catalog, new Response(null, { status: 409 }));
+		await expect(companyProfiles(refresh, conflict.send, change)).rejects.toBeInstanceOf(StaleApproval);
+		expect(conflict.mock).toHaveBeenCalledTimes(2);
+		let n = 0;
+		const revoked = transport(catalog);
+		await expect(
+			companyProfiles(async () => (++n < 4 ? admin : { ...admin, linkId: 'other' }), revoked.send, change)
+		).rejects.toThrow();
+		expect(revoked.mock).toHaveBeenCalledTimes(1);
+	});
+
+	it('requires fresh review of the exact source, title, member and audience before any delivery', async () => {
+		const { mock, send } = transport();
+		const preview = await approvedTitle(refresh, async () => 'Public guide', send);
+		if (!('approval' in preview)) throw new Error();
+		const edit = { action: 'publish' as const, approval: preview.approval };
+		for (const row of [
+			{ ...admin, organizationId: 'foreign' },
+			{ ...admin, memberId: 'other' },
+			{ ...admin, evidence: { ...admin.evidence!, roles: ['other'] } }
+		]) {
+			await expect(
+				approvedTitle(
+					async () => row,
+					async () => 'Public guide',
+					send,
+					edit
+				)
+			).rejects.toBeInstanceOf(StaleApproval);
+		}
+		for (const title of ['Changed guide', null, 'secret token', 'https://invalid', 'a@example.org', '<img>']) {
+			await expect(approvedTitle(refresh, async () => title, send, edit)).rejects.toThrow();
+		}
+		await expect(
+			approvedTitle(refresh, async () => 'Public guide', send, { ...edit, approval: '1.bad' })
+		).rejects.toBeInstanceOf(StaleApproval);
+		expect(mock).not.toHaveBeenCalled();
+	});
+
+	it('sends only reviewed titles and higher revision replacements and tombstones from the source grant', async () => {
+		const { mock, send } = transport(...Array(3).fill({ accepted: true }));
+		const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now());
+		try {
+			for (const title of ['Public guide', 'Updated guide', null]) {
+				clock.mockReturnValue(Date.now() + 1);
+				const read = async () => title;
+				const preview = await approvedTitle(refresh, read, send);
+				if (!('approval' in preview)) throw new Error();
+				expect(preview.title).toBe(title);
+				const action = title ? 'publish' : 'withdraw';
+				if (!title)
+					await expect(
+						approvedTitle(refresh, read, send, { action: 'publish', approval: preview.approval })
+					).rejects.toThrow();
+				await approvedTitle(refresh, read, send, { action, approval: preview.approval });
+			}
+			const bodies = mock.mock.calls.map(([url, init]) => {
+				expect(url).toBe('https://company.example/v1/ingest/deliveries');
+				expect(init.headers).toMatchObject({ Authorization: 'Bearer ' + admin.evidence!.credential });
+				const body = JSON.parse(String(init.body));
+				expect(body).toEqual({
+					source: 'gauzy',
+					kind: 'help-center-title',
+					record_id: run,
+					roles: ['editor'],
+					revision: expect.any(Number),
+					observed_at: expect.any(Number),
+					expires_at: admin.evidence!.expiresAt,
+					text: body.text
+				});
+				return body;
+			});
+			expect(bodies.map((b) => b.text)).toEqual(['Public guide', 'Updated guide', null]);
+			expect(bodies[2].revision).toBeGreaterThan(bodies[1].revision);
+			expect(bodies[1].revision).toBeGreaterThan(bodies[0].revision);
+		} finally {
+			clock.mockRestore();
+		}
+	});
+});
+
+describe('public title projection', () => {
+	it('queries one published title and excludes foreign, private, nested, project, draft, archived and removed rows', async () => {
+		const db = new DatabaseSync(':memory:');
+		const sql = {
+			dialect: 'sqlite',
+			q: (column: string) => '"' + column + '"',
+			ph: () => '?',
+			run: async (query: string, params: string[]) => ({ rows: db.prepare(query).all(...params) })
+		};
+		const read = (tenant = 'tenant', org = 'org', id = 'item') => publishedTitle(sql, tenant, org, id);
+		try {
+			const common =
+				'id TEXT, tenantId TEXT, organizationId TEXT, parentId TEXT, deletedAt TEXT, isActive INTEGER, isArchived INTEGER';
+			db.exec('CREATE TABLE knowledge_base (' + common + ', privacy TEXT)');
+			db.exec(
+				'CREATE TABLE knowledge_base_article (' +
+					common +
+					', categoryId TEXT, name TEXT, privacy INTEGER, draft INTEGER)'
+			);
+			db.exec('CREATE TABLE knowledge_base_article_project (knowledgeBaseArticleId TEXT)');
+			db.exec("INSERT INTO knowledge_base VALUES ('cat','tenant','org',NULL,NULL,1,0,'eye-outline')");
+			db.exec(
+				"INSERT INTO knowledge_base_article VALUES ('item','tenant','org',NULL,NULL,1,0,'cat','Public title',0,0)"
+			);
+			expect(await read()).toBe('Public title');
+			expect(await read('other')).toBeNull();
+			expect(await read('tenant', 'other')).toBeNull();
+			expect(await read('tenant', 'org', "' OR 1=1")).toBeNull();
+			for (const statement of [
+				"UPDATE knowledge_base SET privacy='eye-off-outline'",
+				"UPDATE knowledge_base SET organizationId='other'",
+				'UPDATE knowledge_base SET isActive=0',
+				"UPDATE knowledge_base SET parentId='other'",
+				'UPDATE knowledge_base_article SET privacy=1',
+				'UPDATE knowledge_base_article SET draft=1',
+				"UPDATE knowledge_base_article SET parentId='other'",
+				'UPDATE knowledge_base_article SET isArchived=1',
+				"UPDATE knowledge_base_article SET deletedAt='yesterday'",
+				"INSERT INTO knowledge_base_article_project VALUES ('item')"
+			]) {
+				db.exec('SAVEPOINT mutation');
+				db.exec(statement);
+				expect(await read()).toBeNull();
+				db.exec('ROLLBACK TO mutation; RELEASE mutation');
+			}
+		} finally {
+			db.close();
+		}
 	});
 });

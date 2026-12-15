@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { CONNECTION_ROW_ID, EVER_CONNECT_CLOCK, LINK_INTEGRATION_NAME } from './ever-connect.constants';
 import { EverConnectSql, flag, num, Row, str } from './ever-connect-sql';
+import { publishedTitle } from './app-client/public-title';
 
 /** The connection row as the plugin reads it. */
 export interface ConnectionRecord {
@@ -598,6 +599,10 @@ export class EverConnectStore {
 	}
 
 	// ── Who may act for an organization ─────────────────────────────────────────
+
+	consultationTitle(tenantId: string, organizationId: string, articleId: string): Promise<string | null> {
+		return publishedTitle(this.sql, tenantId, organizationId, articleId);
+	}
 
 	/** Return only an unambiguous active membership, never a user id or a caller-provided identity. */
 	async consultationMember(tenantId: string, organizationId: string, userId: string): Promise<string | null> {

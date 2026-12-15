@@ -1,13 +1,20 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import type { ICompanyConsultation } from '@gauzy/contracts';
+import type {
+	ICompanyConsultation,
+	ICompanyProfileSelection,
+	ICompanyProfiles,
+	ICompanyTitlePreview
+} from '@gauzy/contracts';
 
 type Env = Record<string, string | undefined>;
 export interface ConsultationSettings {
 	file: string;
 	allowLoopback: boolean;
+	profiles?: boolean;
+	evidence?: boolean;
 }
 
 export interface ConsultationScope {
@@ -16,6 +23,19 @@ export interface ConsultationScope {
 	instanceId: string;
 	linkId: string;
 	memberId: string;
+	everOrgId: string;
+}
+
+interface Approval {
+	org: string;
+	credential: string;
+	consentRef: string;
+	expiresAt: number;
+}
+
+interface TitleApproval extends Approval {
+	articleId: string;
+	roles: string[];
 }
 
 export interface ConsultationGrant extends ConsultationScope {
@@ -25,6 +45,8 @@ export interface ConsultationGrant extends ConsultationScope {
 	consentRef: string;
 	sources: string[];
 	expiresAt: number;
+	administration?: Approval;
+	evidence?: TitleApproval;
 }
 
 export function consultationSettings(env: Env): ConsultationSettings | null {
@@ -37,7 +59,12 @@ export function consultationSettings(env: Env): ConsultationSettings | null {
 		!isAbsolute(file)
 	)
 		return null;
-	return { file, allowLoopback: env.NODE_ENV === 'test' || env.NODE_ENV === 'development' };
+	return {
+		file,
+		allowLoopback: env.NODE_ENV === 'test' || env.NODE_ENV === 'development',
+		profiles: env.GAUZY_SI_PROFILES_ENABLED === 'true',
+		evidence: env.GAUZY_SI_EVIDENCE_ENABLED === 'true'
+	};
 }
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$/;
@@ -79,14 +106,229 @@ export async function currentGrant(
 	check(typeof row.consentRef === 'string' && ID.test(row.consentRef));
 	check(origin(row.platformOrigin, settings.allowLoopback) && origin(row.apiOrigin, settings.allowLoopback));
 	check(typeof row.credential === 'string' && /^[\x21-\x7e]{32,4096}$/.test(row.credential));
-	check(!rows.some((other) => other !== row && other.credential === row.credential));
+	const credentials = rows.flatMap((r) => [r.credential, r.administration?.credential, r.evidence?.credential]);
+	const unique = (value: string) => credentials.filter((c) => c === value).length === 1;
+	check(unique(row.credential));
 	check(
 		Array.isArray(row.sources) &&
 			row.sources.length > 0 &&
 			row.sources.every((s) => typeof s === 'string' && ID.test(s))
 	);
 	check(Number.isSafeInteger(row.expiresAt) && row.expiresAt > now());
-	return { ...row, ...scope };
+	const valid = (approval?: Approval) =>
+		approval?.org === scope.everOrgId &&
+		typeof approval.credential === 'string' &&
+		/^[\x21-\x7e]{32,4096}$/.test(approval.credential) &&
+		unique(approval.credential) &&
+		typeof approval.consentRef === 'string' &&
+		ID.test(approval.consentRef) &&
+		Number.isSafeInteger(approval.expiresAt) &&
+		approval.expiresAt > now();
+	const administration = settings.profiles && valid(row.administration) ? row.administration : undefined;
+	const feed = row.evidence;
+	const evidence =
+		settings.evidence &&
+		feed &&
+		valid(feed) &&
+		row.sources.includes('gauzy') &&
+		typeof feed.articleId === 'string' &&
+		RUN.test(feed.articleId) &&
+		Array.isArray(feed.roles) &&
+		feed.roles.length > 0 &&
+		feed.roles.length <= 64 &&
+		feed.roles.every((r) => typeof r === 'string' && ID.test(r))
+			? feed
+			: undefined;
+	return { ...row, ...scope, administration, evidence };
+}
+
+type Refresh = () => Promise<ConsultationGrant>;
+
+export class StaleApproval extends Error {}
+export class DeniedApproval extends Error {}
+
+/** Keep all authenticated egress in this transport. Each operation has its own credential and fixed destination. */
+async function manage(
+	refresh: Refresh,
+	grant: ConsultationGrant,
+	send: typeof fetch | undefined,
+	signal: AbortSignal,
+	operation: 'profiles' | 'evidence',
+	body?: unknown
+) {
+	check(JSON.stringify(await refresh()) === JSON.stringify(grant));
+	const profiles = operation === 'profiles';
+	const approval = profiles ? grant.administration : grant.evidence;
+	check(approval && approval.org === grant.everOrgId && approval.expiresAt > now() && grant.expiresAt > now());
+	signal.throwIfAborted();
+	const url = profiles
+		? grant.platformOrigin + '/v1/inference/organizations/' + encodeURIComponent(grant.everOrgId)
+		: grant.apiOrigin + '/v1/ingest/deliveries';
+	const transport = send ?? globalThis.fetch;
+	const response = await transport(url, {
+		method: profiles ? (body ? 'PUT' : 'GET') : 'POST',
+		signal,
+		redirect: 'error',
+		credentials: 'omit',
+		cache: 'no-store',
+		headers: { Authorization: 'Bearer ' + approval.credential, 'Content-Type': 'application/json' },
+		...(body ? { body: JSON.stringify(body) } : {})
+	});
+	if (response.status === 409) {
+		await response.body?.cancel();
+		throw new StaleApproval();
+	}
+	if (response.status === 403) {
+		await response.body?.cancel();
+		throw new DeniedApproval();
+	}
+	const data = await json(response, 200);
+	check(JSON.stringify(await refresh()) === JSON.stringify(grant));
+	return data;
+}
+
+interface Selection {
+	links: string[];
+	profiles: { scope: string; profile: string }[];
+}
+
+function selection(value: unknown): Selection {
+	const data = value as Selection;
+	check(data && Array.isArray(data.links) && Array.isArray(data.profiles));
+	check(data.links.every((link) => typeof link === 'string' && ID.test(link)));
+	const profiles = data.profiles.map(({ scope, profile }) => {
+		check(
+			typeof scope === 'string' &&
+				scope.length > 0 &&
+				scope.length <= 200 &&
+				typeof profile === 'string' &&
+				ID.test(profile)
+		);
+		return { scope, profile };
+	});
+	return { profiles, links: data.links };
+}
+
+function catalog(data: Record<string, unknown>, grant: ConsultationGrant) {
+	const { revision, policy } = data;
+	check(data.org === undefined || data.org === grant.everOrgId);
+	check(typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 0);
+	check(typeof policy === 'string' && /^[a-f0-9]{64}$/.test(policy));
+	const available = selection(data.available);
+	const selected = selection(data.selected);
+	const scope = 'company:' + grant.everOrgId;
+	check(available.links.includes(grant.linkId));
+	check(
+		selected.links.every((link) => available.links.includes(link)) &&
+			selected.profiles.every((p) =>
+				available.profiles.some((a) => a.scope === p.scope && a.profile === p.profile)
+			)
+	);
+	const company = (s: Selection) => s.profiles.filter((p) => p.scope === scope).map((p) => p.profile);
+	return {
+		selected,
+		scope,
+		view: {
+			revision,
+			policy,
+			enabled: selected.links.includes(grant.linkId),
+			available: company(available),
+			profiles: company(selected)
+		}
+	};
+}
+
+/** Compare-and-swap against a fresh server selection. Never accept link IDs or scopes from the browser. */
+export async function companyProfiles(
+	refresh: Refresh,
+	send: typeof fetch | undefined,
+	change?: ICompanyProfileSelection
+): Promise<ICompanyProfiles> {
+	const grant = await refresh();
+	const signal = AbortSignal.timeout(8000);
+	const { view, selected, scope } = catalog(await manage(refresh, grant, send, signal, 'profiles'), grant);
+	if (!change) return view;
+	if (change.revision !== view.revision || change.policy !== view.policy) throw new StaleApproval();
+	check(
+		typeof change.enabled === 'boolean' &&
+			Array.isArray(change.profiles) &&
+			new Set(change.profiles).size === change.profiles.length
+	);
+	if (!change.profiles.every((p) => view.available.includes(p))) throw new DeniedApproval();
+	selected.links = selected.links.filter((link) => link !== grant.linkId);
+	if (change.enabled) {
+		selected.links.push(grant.linkId);
+		selected.profiles = selected.profiles
+			.filter((p) => p.scope !== scope)
+			.concat(change.profiles.map((profile) => ({ scope, profile })));
+	}
+	const result = await manage(refresh, grant, send, signal, 'profiles', {
+		revision: view.revision,
+		policy: view.policy,
+		selected
+	});
+	const next = catalog(result, grant).view;
+	check(next.revision > view.revision && next.policy === view.policy && next.enabled === change.enabled);
+	return next;
+}
+
+type ReadTitle = (grant: ConsultationGrant, articleId: string) => Promise<string | null>;
+
+async function titlePreview(
+	grant: ConsultationGrant,
+	read: ReadTitle,
+	revision: number
+): Promise<ICompanyTitlePreview> {
+	const feed = grant.evidence;
+	check(feed);
+	const raw = await read(grant, feed.articleId);
+	const title =
+		raw &&
+		raw.trim() === raw &&
+		raw.length <= 160 &&
+		/^[\p{L}\p{M}\p{N} ()?!,.'’–-]+$/u.test(raw) &&
+		!/(?:https?|www\.|bearer|password|credential|secret|token|api[ -]?key|[a-z\d]{24})/i.test(raw)
+			? raw
+			: null;
+	const digest = createHmac('sha256', feed.credential)
+		.update(JSON.stringify([grant, revision, title]))
+		.digest('hex');
+	return { title, roles: feed.roles, approval: String(revision) + '.' + digest };
+}
+
+/** Publish only an exact, freshly approved title. A withdrawal needs no surviving article row. */
+export async function approvedTitle(
+	refresh: Refresh,
+	read: ReadTitle,
+	send: typeof fetch | undefined,
+	change?: { action: 'publish' | 'withdraw'; approval: string }
+): Promise<ICompanyTitlePreview | { accepted: true }> {
+	const grant = await refresh();
+	const feed = grant.evidence;
+	check(feed);
+	const revision = change ? Number(change.approval.split('.')[0]) : Date.now();
+	if (!Number.isSafeInteger(revision) || revision > Date.now() || Date.now() - revision > 60000)
+		throw new StaleApproval();
+	const preview = await titlePreview(grant, read, revision);
+	if (!change) {
+		check(JSON.stringify(await refresh()) === JSON.stringify(grant));
+		return preview;
+	}
+	if (change.approval !== preview.approval) throw new StaleApproval();
+	check(change.action === 'withdraw' || (change.action === 'publish' && preview.title));
+	const observed = now();
+	const result = await manage(refresh, grant, send, AbortSignal.timeout(8000), 'evidence', {
+		source: 'gauzy',
+		kind: 'help-center-title',
+		record_id: feed.articleId,
+		revision,
+		observed_at: observed,
+		expires_at: Math.min(grant.expiresAt, feed.expiresAt, observed + 300),
+		roles: feed.roles,
+		text: change.action === 'withdraw' ? null : preview.title
+	});
+	check(result.accepted === true);
+	return { accepted: true };
 }
 
 async function json(response: Response, expected: number): Promise<Record<string, unknown>> {

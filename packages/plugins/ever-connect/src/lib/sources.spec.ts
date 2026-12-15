@@ -86,11 +86,13 @@ describe('ever-connect sources', () => {
 		).toEqual([]);
 	});
 
-	it('limits consultation egress to the grant and run APIs', () => {
+	it('limits consultation egress to the grant, run, profile and delivery APIs', () => {
 		const source = files.find(({ path }) => path.endsWith(CONSULTATION))!;
 		expect(clients([source])).toEqual([`${source.path}: globalThis.fetch`]);
 		expect(source.text.match(/\/(?:api|v1)\/[^'"`\s]*/g)?.sort()).toEqual([
 			'/v1/app-clients/runs',
+			'/v1/inference/organizations/',
+			'/v1/ingest/deliveries',
 			'/v1/instances/me/tenant-links/'
 		]);
 		expect(source.text).toContain("redirect: 'error'");

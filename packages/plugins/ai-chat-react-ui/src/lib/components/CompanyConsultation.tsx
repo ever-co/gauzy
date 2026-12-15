@@ -3,6 +3,7 @@ import type { ICompanyConsultation } from '@gauzy/contracts';
 import type { Store } from '@gauzy/ui-core/core';
 import type { ChatTranslate } from '../use-chat-translate';
 import { chatTheme } from '../chat-theme';
+import { CompanyConsultationAdmin } from './CompanyConsultationAdmin';
 
 interface Props {
 	store: Store;
@@ -45,9 +46,11 @@ function ScopedQuestion({
 	organizationId,
 	current
 }: Props & { organizationId: string; current: () => boolean }) {
-	const endpoint =
-		baseUrl + '/api/ever-connect/company-consultation?organizationId=' + encodeURIComponent(organizationId);
+	const path = baseUrl + '/api/ever-connect/company-consultation';
+	const query = '?organizationId=' + encodeURIComponent(organizationId);
+	const endpoint = path + query;
 	const [enabled, setEnabled] = useState(false);
+	const [controls, setControls] = useState({ profiles: false, evidence: false });
 	const [expanded, setExpanded] = useState(false);
 	const [draft, setDraft] = useState('');
 	const [pending, setPending] = useState(false);
@@ -60,7 +63,10 @@ function ScopedQuestion({
 		void fetch(endpoint, { headers: headers(), signal: probe.signal, redirect: 'error', cache: 'no-store' })
 			.then((response) => (response.ok ? response.json() : null))
 			.then((data) => {
-				if (!probe.signal.aborted) setEnabled(data?.available === true);
+				if (!probe.signal.aborted) {
+					setEnabled(data?.available === true);
+					setControls({ profiles: data?.profiles === true, evidence: data?.evidence === true });
+				}
 			})
 			.catch(() => {
 				/* Keep ordinary chat available. */
@@ -205,6 +211,16 @@ function ScopedQuestion({
 						{result && <CompanyAnswer result={result} t={t} />}
 					</div>
 				</form>
+			)}
+			{expanded && (controls.profiles || controls.evidence) && (
+				<CompanyConsultationAdmin
+					{...controls}
+					path={path}
+					query={query}
+					headers={headers}
+					t={t}
+					current={current}
+				/>
 			)}
 		</section>
 	);

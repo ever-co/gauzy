@@ -2,6 +2,7 @@ import {
 	BadRequestException,
 	Body,
 	Controller,
+	ConflictException,
 	ForbiddenException,
 	Get,
 	Header,
@@ -10,6 +11,7 @@ import {
 	NotFoundException,
 	Optional,
 	Post,
+	Put,
 	Query,
 	Req,
 	ServiceUnavailableException,
@@ -17,18 +19,80 @@ import {
 	HttpException
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsString, IsUUID, Length } from 'class-validator';
+import {
+	ArrayMaxSize,
+	ArrayUnique,
+	IsArray,
+	IsBoolean,
+	IsIn,
+	IsInt,
+	IsString,
+	IsUUID,
+	Length,
+	Matches,
+	Min
+} from 'class-validator';
 import type { Request } from 'express';
-import { type ICompanyConsultation, PermissionsEnum } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, TenantPermissionGuard } from '@gauzy/core';
+import { type ICompanyConsultation, type ICompanyProfileSelection, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
+import { PermissionGuard, Permissions, RequestContext, RoleGuard, Roles, TenantPermissionGuard } from '@gauzy/core';
 import { EVER_CONNECT_FETCH } from '../ever-connect.constants';
 import { EverConnectOperatorService } from '../ever-connect-operator.service';
 import { organizationScope, type OrganizationScope, type RequestWithUser } from '../ever-connect-request';
 import { EverConnectStore } from '../ever-connect.store';
-import { EverConnectEnabledGuard } from '../guards/ever-connect-operator.guard';
-import { consult, currentGrant, type ConsultationSettings } from './consultation';
+import { EverConnectEnabledGuard, roleNameOf } from '../guards/ever-connect-operator.guard';
+import {
+	approvedTitle,
+	companyProfiles,
+	consult,
+	currentGrant,
+	DeniedApproval,
+	StaleApproval,
+	type ConsultationGrant,
+	type ConsultationSettings
+} from './consultation';
 
 export const CONSULTATION_SETTINGS = Symbol('CONSULTATION_SETTINGS');
+
+class SelectionDto implements ICompanyProfileSelection {
+	@ApiProperty()
+	@IsInt()
+	@Min(0)
+	revision: number;
+
+	@ApiProperty()
+	@Matches(/^[a-f0-9]{64}$/)
+	policy: string;
+
+	@ApiProperty()
+	@IsBoolean()
+	enabled: boolean;
+
+	@ApiProperty({ type: [String] })
+	@IsArray()
+	@ArrayMaxSize(128)
+	@ArrayUnique()
+	@IsString({ each: true })
+	@Length(1, 160, { each: true })
+	profiles: string[];
+}
+
+class TitleDto {
+	@ApiProperty({ enum: ['publish', 'withdraw'] })
+	@IsIn(['publish', 'withdraw'])
+	action: 'publish' | 'withdraw';
+
+	@ApiProperty()
+	@Matches(/^\d{13}\.[a-f0-9]{64}$/)
+	approval: string;
+}
+
+function isAdmin(req: RequestWithUser) {
+	const role = roleNameOf(req.user);
+	return (
+		(role === RolesEnum.ADMIN || role === RolesEnum.SUPER_ADMIN) &&
+		RequestContext.hasPermissions([PermissionsEnum.AI_CHAT_ACCESS, PermissionsEnum.INTEGRATION_EDIT])
+	);
+}
 
 class ConsultationDto {
 	@ApiProperty({ maxLength: 4000 })
@@ -88,7 +152,8 @@ export class ConsultationController {
 			organizationId,
 			memberId,
 			instanceId: connection.platformInstanceId,
-			linkId: link.linkId
+			linkId: link.linkId,
+			everOrgId: link.everOrgId
 		});
 	}
 
@@ -100,11 +165,103 @@ export class ConsultationController {
 	async available(@Req() req: RequestWithUser & Request, @Query('organizationId') organizationId?: string) {
 		const scope = await this.scope(req, organizationId);
 		try {
-			await this.grant(scope);
-			return { available: true };
+			const grant = await this.grant(scope);
+			return {
+				available: true,
+				...(isAdmin(req) && grant.administration ? { profiles: true } : {}),
+				...(isAdmin(req) && grant.evidence ? { evidence: true } : {})
+			};
 		} catch {
 			return { available: false };
 		}
+	}
+
+	private async manage<T>(
+		req: RequestWithUser & Request,
+		organizationId: string,
+		operation: (refresh: () => Promise<ConsultationGrant>) => Promise<T>
+	) {
+		if (!isAdmin(req)) throw new ForbiddenException();
+		const scope = await this.scope(req, organizationId);
+		try {
+			return await operation(() => this.grant(scope));
+		} catch (error) {
+			if (error instanceof DeniedApproval) throw new ForbiddenException();
+			if (error instanceof StaleApproval) throw new ConflictException('company_approval_changed');
+			throw new ServiceUnavailableException('company_consultation_unavailable');
+		}
+	}
+
+	@Get('profiles')
+	@UseGuards(RoleGuard)
+	@Roles(RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN)
+	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
+	@Header('Cache-Control', 'no-store')
+	@ApiOperation({ summary: 'List approved company profiles and the current application selection' })
+	profiles(@Req() req: RequestWithUser & Request, @Query('organizationId') organizationId: string) {
+		return this.manage(req, organizationId, (refresh) => companyProfiles(refresh, this.send));
+	}
+
+	@Put('profiles')
+	@UseGuards(RoleGuard)
+	@Roles(RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN)
+	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
+	@Header('Cache-Control', 'no-store')
+	@ApiBody({ type: SelectionDto })
+	@ApiOperation({ summary: 'Change company profiles or disconnect this application' })
+	selectProfiles(
+		@Req() req: RequestWithUser & Request,
+		@Query('organizationId') organizationId: string,
+		@Body() change: SelectionDto
+	) {
+		if (
+			!change ||
+			Object.keys(change).some((k) => !['policy', 'revision', 'profiles', 'enabled'].includes(k)) ||
+			typeof change.enabled !== 'boolean' ||
+			!Number.isSafeInteger(change.revision) ||
+			typeof change.policy !== 'string' ||
+			!Array.isArray(change.profiles) ||
+			change.profiles.length > 128
+		)
+			throw new BadRequestException();
+		return this.manage(req, organizationId, (refresh) => companyProfiles(refresh, this.send, change));
+	}
+
+	private readonly readTitle = (grant: ConsultationGrant, articleId: string) =>
+		this.store.consultationTitle(grant.tenantId, grant.organizationId, articleId);
+
+	@Get('title')
+	@UseGuards(RoleGuard)
+	@Roles(RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN)
+	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
+	@Header('Cache-Control', 'no-store')
+	@ApiOperation({ summary: 'Preview the approved public Help Center title and its audience locally' })
+	title(@Req() req: RequestWithUser & Request, @Query('organizationId') organizationId: string) {
+		return this.manage(req, organizationId, (refresh) => approvedTitle(refresh, this.readTitle, this.send));
+	}
+
+	@Post('title')
+	@HttpCode(200)
+	@UseGuards(RoleGuard)
+	@Roles(RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN)
+	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
+	@Header('Cache-Control', 'no-store')
+	@ApiBody({ type: TitleDto })
+	@ApiOperation({ summary: 'Share or withdraw the exact previewed title' })
+	updateTitle(
+		@Req() req: RequestWithUser & Request,
+		@Query('organizationId') organizationId: string,
+		@Body() change: TitleDto
+	) {
+		if (
+			!change ||
+			Object.keys(change).some((k) => !['action', 'approval'].includes(k)) ||
+			!['publish', 'withdraw'].includes(change.action) ||
+			typeof change.approval !== 'string' ||
+			!/^\d{13}\.[a-f0-9]{64}$/.test(change.approval)
+		)
+			throw new BadRequestException();
+		return this.manage(req, organizationId, (refresh) => approvedTitle(refresh, this.readTitle, this.send, change));
 	}
 
 	@Post()
