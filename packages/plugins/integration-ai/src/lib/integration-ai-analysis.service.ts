@@ -24,14 +24,12 @@ export class IntegrationAIAnalysisService {
 	 */
 	async analyzeAndSaveScreenshot(event: ScreenshotEvent) {
 		const { entity, data, file } = event;
-		const user = RequestContext.currentUser();
 
 		// Analyze image using Gauzy AI service
 		await this.analyzeImage(entity, data, file, async (result: ImageAnalysisResult['data']['analysis']) => {
 			try {
 				if (result) {
 					const [analysis] = result;
-					console.log(`Screenshot Analyze Response: %s`, analysis);
 
 					const isWorkRelated = analysis.work;
 					const description = analysis.description || '';
@@ -44,8 +42,8 @@ export class IntegrationAIAnalysisService {
 						apps
 					});
 				}
-			} catch (error) {
-				console.log(`Image Analysis Failed. AI Integration Tenant For Employee: (${user.name})`, error);
+			} catch {
+				console.warn('Could not save an image analysis.');
 			}
 		});
 	}
@@ -78,7 +76,6 @@ export class IntegrationAIAnalysisService {
 			// Check if integration exists
 			if (!!integration) {
 				try {
-					console.log('Screenshot/Image Analyze Starting. AI Integration Tenant: %s', integration);
 					const integrationId = integration['id'];
 
 					// Check if employee performance analysis sync is enabled
@@ -92,7 +89,7 @@ export class IntegrationAIAnalysisService {
 					const [analysis] = await this._gauzyAIService.analyzeImage(data, file);
 
 					if (!analysis.success) {
-						console.log('Screenshot/Image Analyze Failed. AI Integration Tenant: %s', integration);
+						console.warn('Image analysis failed.');
 					}
 
 					if (analysis.success && callback) {
@@ -101,16 +98,15 @@ export class IntegrationAIAnalysisService {
 					}
 
 					return analysis;
-				} catch (error) {
-					console.log('Error while getting Integration for Gauzy AI', error.message);
+				} catch {
+					console.warn('Image analysis integration unavailable.');
 					return null;
 				}
 			}
 
 			return null;
-		} catch (error) {
-			// If needed, consider throwing or handling the error appropriately.
-			console.error('Failed to get AI Integration for provided options: %s', error?.message);
+		} catch {
+			console.warn('Image analysis integration unavailable.');
 		}
 	}
 }
