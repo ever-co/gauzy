@@ -561,7 +561,11 @@ export async function consult(
 				200,
 				{ person: { local: { member_id: grant.memberId } }, scopes: ['si:ask'] }
 			);
-	check(result && typeof result === 'object' && !Array.isArray(result) && Object.keys(result).length === 3);
+	if (result === null || typeof result !== 'object' || Array.isArray(result)) {
+		throw new Error('company_consultation_unavailable');
+	}
+	const keys = Object.keys(result);
+	check(keys.length === 3 && ['api_url', 'expires_at', 'token'].every((name) => keys.includes(name)));
 	const issued = result as Record<string, unknown>;
 	const token = issued.token;
 	const exp = issued.expires_at;

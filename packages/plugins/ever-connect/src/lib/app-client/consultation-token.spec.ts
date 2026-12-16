@@ -65,6 +65,10 @@ it('never changes transport on a missing operation, untrusted reply or issuer fa
 	for (const issue of [
 		undefined,
 		jest.fn().mockRejectedValue(new Error('private upstream text')),
+		jest.fn().mockResolvedValue(null),
+		jest.fn().mockResolvedValue(undefined),
+		jest.fn().mockResolvedValue([]),
+		jest.fn().mockResolvedValue(Object.assign(Object.create(token), { a: 1, b: 2, c: 3 })),
 		jest.fn().mockResolvedValue({ ...token, scopes: ['other'] }),
 		jest.fn().mockResolvedValue({ ...token, expires_at: now })
 	]) {
