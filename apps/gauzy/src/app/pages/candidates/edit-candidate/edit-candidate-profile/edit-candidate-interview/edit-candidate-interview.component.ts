@@ -336,7 +336,10 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	}
 
 	async addInterviewFeedback(id: string) {
-		const currentInterview = this.interviewList.find((item) => item.id === id);
+		const currentInterview = this.interviewList?.find((item) => item.id === id);
+		if (!currentInterview) {
+			return;
+		}
 		if (hasOpenPanelSeat(currentInterview)) {
 			const dialog = this.dialogService.open(CandidateInterviewFeedbackComponent, {
 				context: {
