@@ -612,15 +612,29 @@ export class EverConnectStore {
 	}
 
 	/** Return only an unambiguous active membership, never a user id or a caller-provided identity. */
-	async consultationMember(tenantId: string, organizationId: string, userId: string): Promise<string | null> {
+	consultationMember(tenantId: string, organizationId: string, userId: string): Promise<string | null> {
+		return this.activeConsultationMember(tenantId, organizationId, 'userId', userId);
+	}
+
+	/** Recheck the approving membership without storing a user id in the queue. */
+	async consultationMembershipActive(tenantId: string, organizationId: string, memberId: string): Promise<boolean> {
+		return (await this.activeConsultationMember(tenantId, organizationId, 'id', memberId)) === memberId;
+	}
+
+	private async activeConsultationMember(
+		tenantId: string,
+		organizationId: string,
+		field: 'userId' | 'id',
+		value: string
+	): Promise<string | null> {
 		const q = (column: string) => this.sql.q(column);
 		const pg = this.sql.dialect === 'postgres';
 		const { rows } = await this.sql.run(
 			`SELECT ${q('id')} FROM ${q('user_organization')} WHERE ${q('tenantId')} = ${this.sql.ph(1)} ` +
-				`AND ${q('organizationId')} = ${this.sql.ph(2)} AND ${q('userId')} = ${this.sql.ph(3)} ` +
+				`AND ${q('organizationId')} = ${this.sql.ph(2)} AND ${q(field)} = ${this.sql.ph(3)} ` +
 				`AND ${q('deletedAt')} IS NULL AND (${q('isActive')} IS NULL OR ${q('isActive')} = ${pg ? 'true' : '1'}) ` +
 				`AND (${q('isArchived')} IS NULL OR ${q('isArchived')} = ${pg ? 'false' : '0'}) LIMIT 2`,
-			[tenantId, organizationId, userId]
+			[tenantId, organizationId, value]
 		);
 		return rows.length === 1 ? str(rows[0]['id']) : null;
 	}

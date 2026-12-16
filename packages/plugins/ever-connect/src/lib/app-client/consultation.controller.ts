@@ -8,6 +8,7 @@ import {
 	Header,
 	HttpCode,
 	Inject,
+	Logger,
 	NotFoundException,
 	OnModuleDestroy,
 	OnModuleInit,
@@ -50,8 +51,11 @@ import {
 	DeniedApproval,
 	StaleApproval,
 	type ConsultationGrant,
-	type ConsultationSettings
+	type ConsultationSettings,
+	type TitleSource,
+	type ReadTitle
 } from './consultation';
+import { TitleWatch } from './title-watch';
 
 export const CONSULTATION_SETTINGS = Symbol('CONSULTATION_SETTINGS');
 
@@ -124,6 +128,8 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 	private readonly active = new Set<string>();
 	private readonly used = new Map<string, number>();
 	private unregister?: () => void;
+	private watch?: TitleWatch;
+	private lastWatchWarning = 0;
 	constructor(
 		private readonly store: EverConnectStore,
 		private readonly operator: EverConnectOperatorService,
@@ -133,6 +139,25 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 	) {}
 
 	onModuleInit(): void {
+		if (this.settings?.watchTitles && (this.settings.evidence || this.settings.documents)) {
+			this.watch = new TitleWatch({
+				store: this.store.sql,
+				grant: ({ tenantId, organizationId, memberId }) => this.linkedGrant(tenantId, organizationId, memberId),
+				member: ({ tenantId, organizationId, memberId }) =>
+					this.store.consultationMembershipActive(tenantId, organizationId, memberId),
+				title: (source) => this.readTitle(source),
+				send: this.send,
+				onFailure: () => {
+					if (Date.now() - this.lastWatchWarning < 60000) return;
+					this.lastWatchWarning = Date.now();
+					Logger.warn(
+						'A Company SI title could not be rechecked or withdrawn. Check grants, storage and connectivity.',
+						ConsultationController.name
+					);
+				}
+			});
+			this.watch.start();
+		}
 		// Deployments without the optional chat engine must still load the connection plugin.
 		let chat: typeof import('@gauzy/plugin-ai-chat');
 		try {
@@ -145,6 +170,7 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 	}
 
 	onModuleDestroy(): void {
+		this.watch?.stop();
 		this.unregister?.();
 		this.unregister = undefined;
 		this.used.clear();
@@ -162,10 +188,15 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 
 	private async grant(scope: Pick<OrganizationScope, 'userId' | 'tenantId' | 'organizationId'>) {
 		const { tenantId, organizationId, userId } = scope;
-		const [connection, link, memberId] = await Promise.all([
+		const memberId = await this.store.consultationMember(tenantId, organizationId, userId);
+		if (!memberId) throw new NotFoundException();
+		return this.linkedGrant(tenantId, organizationId, memberId);
+	}
+
+	private async linkedGrant(tenantId: string, organizationId: string, memberId: string) {
+		const [connection, link] = await Promise.all([
 			this.store.connection(),
-			this.store.linkOf(tenantId, organizationId),
-			this.store.consultationMember(tenantId, organizationId, userId)
+			this.store.linkOf(tenantId, organizationId)
 		]);
 		if (
 			!memberId ||
@@ -260,12 +291,26 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 		return this.manage(req, organizationId, (refresh) => companyProfiles(refresh, this.send, change));
 	}
 
+	private readTitle(source: TitleSource): ReadTitle {
+		return (grant, id) =>
+			source === 'documents'
+				? this.store.consultationDocumentTitle(
+						grant.tenantId,
+						grant.organizationId,
+						id,
+						grant.documents!.contentRevision
+					)
+				: this.store.consultationTitle(grant.tenantId, grant.organizationId, id);
+	}
+
 	private reviewTitle(
 		req: RequestWithUser & Request,
 		organizationId: string,
 		source: 'documents' | 'evidence',
 		change?: TitleDto
 	) {
+		if (this.settings.watchTitles && !this.watch && change?.action === 'publish')
+			throw new ServiceUnavailableException('company_consultation_unavailable');
 		if (!canReview(source)) return Promise.reject(new ForbiddenException());
 		return this.manage(req, organizationId, (refresh) =>
 			approvedTitle(
@@ -273,18 +318,11 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 					if (!isAdmin(req) || !canReview(source)) throw new DeniedApproval();
 					return refresh();
 				},
-				(grant, id) =>
-					source === 'documents'
-						? this.store.consultationDocumentTitle(
-								grant.tenantId,
-								grant.organizationId,
-								id,
-								grant.documents!.contentRevision
-							)
-						: this.store.consultationTitle(grant.tenantId, grant.organizationId, id),
+				this.readTitle(source),
 				this.send,
 				change,
-				source
+				source,
+				this.watch?.register
 			)
 		);
 	}

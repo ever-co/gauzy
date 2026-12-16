@@ -33,9 +33,15 @@ const row = {
 		articleId: '33333333-3333-4333-8333-333333333333'
 	}
 };
-function setup() {
+function setup(watchTitles = false) {
 	(readFile as jest.Mock).mockResolvedValue(Buffer.from(JSON.stringify([row])));
 	const store = {
+		sql: {
+			q: (key: string) => key,
+			ph: () => '?',
+			run: jest.fn(async () => ({ rows: [] })),
+			insertIgnore: jest.fn(async (_table: string, _values: unknown) => true)
+		},
 		isMember: jest.fn(
 			async (tenant: string, organization: string, user: string) =>
 				tenant === 'tenant' && organization === org && user === 'local'
@@ -57,7 +63,7 @@ function setup() {
 	const controller = new ConsultationController(
 		store as unknown as EverConnectStore,
 		operator as unknown as EverConnectOperatorService,
-		{ file: __filename, allowLoopback: false, profiles: true, evidence: true, documents: true },
+		{ file: __filename, allowLoopback: false, profiles: true, evidence: true, documents: true, watchTitles },
 		send as unknown as typeof fetch,
 		{ EVER_CONNECT_ENABLED: 'true', GAUZY_SI_CHAT_ENABLED: 'true' }
 	);
@@ -185,6 +191,33 @@ describe('organization consultation access', () => {
 		).rejects.toBeInstanceOf(ForbiddenException);
 		expect(store.consultationTitle).not.toHaveBeenCalled();
 		expect(send).not.toHaveBeenCalled();
+	});
+	it.each([false, true])('registers obligations only while title monitoring is enabled (%s)', async (enabled) => {
+		jest.spyOn(RequestContext, 'hasPermissions').mockReturnValue(true);
+		const { controller, req, store, send } = setup(enabled);
+		try {
+			const preview = await controller.title(req(), org);
+			if (!('approval' in preview)) throw new Error();
+			await controller.updateTitle(req(), org, { action: 'publish', approval: preview.approval });
+			expect(store.sql.insertIgnore).toHaveBeenCalledTimes(enabled ? 1 : 0);
+			if (enabled) {
+				expect(store.sql.insertIgnore).toHaveBeenCalledWith(
+					'ever_connect_title_watch',
+					expect.objectContaining({
+						memberId: 'membership',
+						organizationId: org,
+						source: 'evidence',
+						state: 'watch'
+					})
+				);
+				expect(store.sql.insertIgnore.mock.invocationCallOrder[0]).toBeLessThan(
+					send.mock.invocationCallOrder[0]
+				);
+			}
+			expect(send).toHaveBeenCalledTimes(1);
+		} finally {
+			controller.onModuleDestroy();
+		}
 	});
 	it('takes the article id from the mount and refuses to publish a preview after membership ends', async () => {
 		jest.spyOn(RequestContext, 'hasPermissions').mockReturnValue(true);

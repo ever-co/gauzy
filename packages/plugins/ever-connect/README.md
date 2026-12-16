@@ -114,9 +114,33 @@ source, the approved title and audience, then sends one revision
 to `POST /v1/ingest/deliveries` on the approved Company SI origin. The title expires within
 five minutes. Review and publish again after edits. To remove an earlier revision, preview
 again and choose **Withdraw title**, including after the record was deleted or made private.
-This sends an explicit null replacement. Withdrawal is manual. Remove the operator grant
-after withdrawal. If it has already expired, let the last revision expire or revoke it at
-the receiving service. There is no background synchronization.
+This sends an explicit null replacement. Remove the operator grant after withdrawal.
+If it has already expired, let the last revision expire or revoke it at the receiving service.
+
+### Automatically withdraw a restricted title
+
+Apply the additive `EverConnectTitleWatch1791000094500` migration first. Set
+`GAUZY_SI_TITLE_WITHDRAWALS_ENABLED=true` on all API replicas alongside the existing
+connection, consultation and relevant title switches. Without it, withdrawal stays manual.
+Only newly approved publications are monitored. Publishing fails if the obligation cannot be saved.
+The queue stores local identifiers, timestamps, state and verification hashes. It contains no title,
+usable approval, service credential or destination address.
+
+Every five seconds each process can claim up to 32 due checks, four at a time. A restarted
+process can reclaim a stalled check after 15 seconds. The worker rechecks the approving membership
+and exactly the same title selector as the preview. If the member leaves, the title changes,
+the page becomes restricted or the selector cannot verify access, the worker sends a null
+replacement under the same approved feed grant. It cannot publish a title. It uses only the next
+integer after the original revision so a late withdrawal cannot supersede a newer approval.
+An uncertain withdrawal retries the same request until the original expiry. Reopening the
+page or restoring membership never republishes it.
+
+This is periodic checking. Queue load, outages, a changed binding or a revoked credential can delay
+or prevent withdrawal. The receiving service still enforces the original expiry of at most five
+minutes. Before changing the link, record, audience, destination or grant, withdraw manually
+and verify the receipt. After a generic recheck warning, verify the migration, link, grant
+and service availability. If access must end immediately, revoke it at the receiving service.
+Turning the switch off stops further checks. It does not recall a delivered response.
 
 Run the isolated, synthetic browser check with `node packages/plugins/ai-chat-react-ui/verification/company-consultation.cjs`
 from the repository root with Playwright Chromium available. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`

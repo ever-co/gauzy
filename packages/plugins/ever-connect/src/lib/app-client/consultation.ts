@@ -16,6 +16,7 @@ export interface ConsultationSettings {
 	profiles?: boolean;
 	evidence?: boolean;
 	documents?: boolean;
+	watchTitles?: boolean;
 }
 
 export interface ConsultationScope {
@@ -45,7 +46,7 @@ interface DocumentApproval extends Approval {
 	roles: string[];
 }
 
-type TitleSource = 'evidence' | 'documents';
+export type TitleSource = 'evidence' | 'documents';
 
 export interface ConsultationGrant extends ConsultationScope {
 	platformOrigin: string;
@@ -74,7 +75,8 @@ export function consultationSettings(env: Env): ConsultationSettings | null {
 		allowLoopback: env.NODE_ENV === 'test' || env.NODE_ENV === 'development',
 		profiles: env.GAUZY_SI_PROFILES_ENABLED === 'true',
 		evidence: env.GAUZY_SI_EVIDENCE_ENABLED === 'true',
-		documents: env.GAUZY_SI_DOCS_ENABLED === 'true'
+		documents: env.GAUZY_SI_DOCS_ENABLED === 'true',
+		...(env.GAUZY_SI_TITLE_WITHDRAWALS_ENABLED === 'true' ? { watchTitles: true } : {})
 	};
 }
 
@@ -318,9 +320,9 @@ export async function companyProfiles(
 	return next;
 }
 
-type ReadTitle = (grant: ConsultationGrant, recordId: string) => Promise<string | null>;
+export type ReadTitle = (grant: ConsultationGrant, recordId: string) => Promise<string | null>;
 
-async function titlePreview(
+export async function titlePreview(
 	grant: ConsultationGrant,
 	read: ReadTitle,
 	revision: number,
@@ -362,13 +364,66 @@ async function titlePreview(
 	return { title, roles: feed.roles, approval: String(revision) + '.' + digest };
 }
 
+export type RegisterTitle = (
+	grant: ConsultationGrant,
+	source: TitleSource,
+	approval: string,
+	observedAt: number,
+	expiresAt: number
+) => Promise<void>;
+
+function delivery(
+	grant: ConsultationGrant,
+	source: TitleSource,
+	revision: number,
+	observedAt: number,
+	expiresAt: number,
+	text: string | null
+) {
+	const feed = grant[source];
+	check(feed);
+	return {
+		source: 'gauzy',
+		kind: source === 'documents' ? 'docs-title' : 'help-center-title',
+		record_id: source === 'documents' ? 'doc-' + grant.documents!.documentId : grant.evidence!.articleId,
+		revision,
+		observed_at: observedAt,
+		expires_at: expiresAt,
+		roles: feed.roles,
+		text
+	};
+}
+
+/** The next integer is the only tombstone that cannot supersede a later approval. */
+export async function retractTitle(
+	refresh: Refresh,
+	grant: ConsultationGrant,
+	source: TitleSource,
+	revision: number,
+	observedAt: number,
+	expiresAt: number,
+	send: typeof fetch | undefined,
+	signal: AbortSignal
+): Promise<void> {
+	const result = await manage(
+		refresh,
+		grant,
+		send,
+		signal,
+		source,
+		delivery(grant, source, revision + 1, observedAt, expiresAt, null)
+	);
+	check(result.accepted === true);
+}
+
 /** Publish only an exact, freshly approved title. A withdrawal needs no surviving article row. */
 export async function approvedTitle(
 	refresh: Refresh,
 	read: ReadTitle,
 	send: typeof fetch | undefined,
 	change?: { action: 'publish' | 'withdraw'; approval: string },
-	source: TitleSource = 'evidence'
+	source: TitleSource = 'evidence',
+	register?: RegisterTitle
 ): Promise<ICompanyTitlePreview | { accepted: true }> {
 	const grant = await refresh();
 	const feed = grant[source];
@@ -384,23 +439,23 @@ export async function approvedTitle(
 	if (change.approval !== preview.approval) throw new StaleApproval();
 	check(change.action === 'withdraw' || (change.action === 'publish' && preview.title));
 	const observed = now();
+	const expiresAt = Math.min(grant.expiresAt, feed.expiresAt, observed + 300);
+	let registered = false;
 	const result = await manage(
 		refresh,
 		grant,
 		send,
 		AbortSignal.timeout(8000),
 		source,
-		{
-			source: 'gauzy',
-			kind: source === 'documents' ? 'docs-title' : 'help-center-title',
-			record_id: source === 'documents' ? 'doc-' + grant.documents!.documentId : grant.evidence!.articleId,
-			revision,
-			observed_at: observed,
-			expires_at: Math.min(grant.expiresAt, feed.expiresAt, observed + 300),
-			roles: feed.roles,
-			text: change.action === 'withdraw' ? null : preview.title
-		},
+		delivery(grant, source, revision, observed, expiresAt, change.action === 'withdraw' ? null : preview.title),
 		async () => {
+			// Only register after the current reviewer and grant have been checked. Persist before
+			// HTTP so an uncertain delivery still gets rechecked. Never create a second obligation on retry.
+			if (change.action === 'publish' && register && !registered) {
+				await register(grant, source, preview.approval, observed, expiresAt);
+				registered = true;
+				check(JSON.stringify(await refresh()) === JSON.stringify(grant));
+			}
 			// The link and membership refresh can take time. A page may have become private during it.
 			if (
 				change.action === 'publish' &&
