@@ -26,9 +26,9 @@ import { NavMenuSectionItem } from './nav-builder-types';
  * Pełne drzewo menu z opisami: C:\Users\Bartosz\Mostek\notatki\2026-12-16_gauzy_web_zakladki.md
  */
 export const GARD_SIDEBAR_ALLOWED_IDS: readonly string[] | null = [
-	'tasks', // Zadania (grupa): Moje zadania, Zadania zespołu, Sprint
+	'tasks', // Zadania (grupa): Moje zadania, Sprint
 	'tasks-my-tasks', // Zadania → Moje zadania
-	'tasks-team', // Zadania → Zadania zespołu
+	// 'tasks-team', // Zadania → Zadania zespołu — 16.12 schowane (Mestwin: „zostaw tylko moje zadania”)
 	'tasks-sprint', // Zadania → Sprint (tablica bieżącego sprintu, /pages/task-sprint)
 	'organization-projects', // Projekty (bez grupy „Organizacja” stoją na górnym poziomie menu)
 	// 16.12 schowane (jedna firma i jeden zespół na obszar): strona /pages/organization/overview dalej działa adresem
