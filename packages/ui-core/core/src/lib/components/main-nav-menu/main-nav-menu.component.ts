@@ -5,6 +5,7 @@ import { Observable, catchError, map } from 'rxjs';
 import { BaseNavMenuComponent } from '../base-nav-menu/base-nav-menu.component';
 import { SidebarMenuComponent } from '../sidebar-menu/sidebar-menu.component';
 import { NavMenuCategory, NavMenuSectionItem } from '../../services/nav-builder/nav-builder-types';
+import { applyGardSidebarAllowlist } from '../../services/nav-builder/gard-sidebar-allowlist';
 
 @UntilDestroy()
 @Component({
@@ -43,9 +44,11 @@ export class MainNavMenuComponent extends BaseNavMenuComponent implements OnInit
 	 * @returns An array of navigation menu section items that match the specified menu category.
 	 */
 	private filterSectionsByCategory(sections: NavMenuSectionItem[]): NavMenuSectionItem[] {
-		return this.mapMenuSections(sections ?? []).filter((section) =>
+		const inCategory = this.mapMenuSections(sections ?? []).filter((section) =>
 			this.menuCategory() ? section?.menuCategory === this.menuCategory() : !section?.menuCategory
 		);
+		// GARD: only the entries listed in gard-sidebar-allowlist.ts are shown (pages and routes stay).
+		return applyGardSidebarAllowlist(inCategory);
 	}
 
 	override ngOnDestroy(): void {
