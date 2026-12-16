@@ -144,6 +144,38 @@ describe('review-only analysis delegation', () => {
 		return broker.review(owner, job);
 	};
 
+	it('lists only live unclaimed versions for the signed-in employee without disclosing samples or results', async () => {
+		await expect(broker.inbox(owner, 'staff')).rejects.toThrow();
+		process.env.GAUZY_REVIEW_HANDOFF_ENABLED = 'true';
+		const { target } = await finished();
+		const mine = () => broker.inbox(owner, 'staff');
+		expect(await mine()).toEqual({ reviews: [{ purpose: 'proposal', expiresAt: grant.exp, target }] });
+		for (const change of [{ org: 'other' }, { actor: 'someone' }, { tenant: 'elsewhere' }]) {
+			expect(await broker.inbox({ ...owner, ...change }, 'staff')).toEqual({ reviews: [] });
+		}
+		expect(await broker.inbox(owner, 'other')).toEqual({ reviews: [] });
+		await broker.approveReview(owner, job, { target, confirm: true });
+		expect(await mine()).toEqual({ reviews: [] });
+		await finished();
+		version = 'moved';
+		expect(await mine()).toEqual({ reviews: [] });
+		await expect(broker.review(owner, job)).rejects.toThrow();
+	});
+	it('never lists pending or expired reviews and honors the disabled switch', async () => {
+		process.env.GAUZY_REVIEW_HANDOFF_ENABLED = 'true';
+		await broker.submit(owner, input);
+		expect(await broker.inbox(owner, 'staff')).toEqual({ reviews: [] });
+		await finished();
+		const clock = jest.spyOn(Date, 'now').mockReturnValue(grant.exp * 1000);
+		try {
+			expect(await broker.inbox(owner, 'staff')).toEqual({ reviews: [] });
+		} finally {
+			clock.mockRestore();
+		}
+		process.env.GAUZY_ANALYSIS_ENABLED = 'false';
+		await expect(broker.inbox(owner, 'staff')).rejects.toThrow();
+	});
+
 	it('rejects invalid envelopes and a fabricated ticket before owner approval', async () => {
 		for (const value of [null, undefined, 'brief', []]) {
 			await expect(broker.submit(owner, value)).rejects.toThrow('Analysis unavailable');

@@ -242,6 +242,43 @@ export class AnalysisBroker {
 		return target;
 	}
 
+	/** The employee's live, unclaimed review versions. No prompt or result is included. */
+	async inbox(principal: Principal, employee: string) {
+		const enabled = () =>
+			process.env.GAUZY_ANALYSIS_ENABLED === 'true' && process.env.GAUZY_REVIEW_HANDOFF_ENABLED === 'true';
+		requireValid(enabled() && isId(employee));
+		const mine = [...this.jobs.values()].filter(
+			({ grant, state, handoff }) =>
+				state === 'returned' &&
+				!handoff &&
+				grant.tenant === principal.tenant &&
+				grant.org === principal.org &&
+				grant.actor === principal.actor &&
+				grant.employee === employee
+		);
+		// At most three active jobs per employee. An inaccessible result must not hide a different authorized one.
+		const permitted = await Promise.all(
+			mine.map(async (row) => {
+				try {
+					await this.authorize(row);
+					return row;
+				} catch {
+					return undefined;
+				}
+			})
+		);
+		requireValid(enabled());
+		return {
+			reviews: permitted
+				.flatMap((row) => {
+					if (!row || row.state !== 'returned' || row.handoff || row.grant.exp <= timestamp()) return [];
+					const { purpose, exp } = row.grant;
+					return [{ purpose, expiresAt: exp, target: this.target(row) }];
+				})
+				.reverse()
+		};
+	}
+
 	async review(principal: Principal, id: string) {
 		const row = this.owned(principal, id);
 		await this.authorize(row);

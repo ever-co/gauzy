@@ -14,7 +14,7 @@ import { Public } from '@gauzy/common';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { PermissionGuard, Permissions, RequestContext, TenantPermissionGuard } from '@gauzy/core';
 import { AnalysisBroker } from './analysis-broker';
-import { isId, requireValid } from './analysis-wire';
+import { isId, only, requireValid } from './analysis-wire';
 
 function principal(auth?: string) {
 	const tenant = RequestContext.currentTenantId();
@@ -44,6 +44,19 @@ export class AnalysisController {
 	async submit(@Headers('authorization') auth: string, @Body() input: unknown) {
 		try {
 			return await this.broker.submit(principal(auth), input);
+		} catch {
+			throw new NotFoundException();
+		}
+	}
+
+	@Post('inbox')
+	@HttpCode(200)
+	@Header('Cache-Control', 'private, no-store')
+	async inbox(@Headers('authorization') auth: string, @Body() input: unknown) {
+		try {
+			only(input, ['employee']);
+			requireValid(isId(input.employee));
+			return await this.broker.inbox(principal(auth), input.employee);
 		} catch {
 			throw new NotFoundException();
 		}

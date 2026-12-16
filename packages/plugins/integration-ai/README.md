@@ -79,3 +79,17 @@ The existing single-replica restriction also applies to the handoff.
 Keep tickets and credentials out of URLs, logs, local storage and model prompts.
 Loss, expiry, an uncertain response or a restart requires fresh review. A handoff
 cannot apply for a job, execute a desktop command or authorize a personnel decision.
+
+### Employee inbox
+
+With both switches enabled, the authenticated employee can send `{"employee":"employee-id"}`
+to `POST /api/integration/ai/analysis/inbox`. The ID must match their current employee record.
+The server takes the tenant, organization and user from the active session. It checks access
+to each matching returned result again. The private, non-cacheable response lists at most
+three unclaimed reviews, newest first. Each entry contains only `purpose`, `expiresAt` and
+the exact `target`. It includes no uploaded samples, job brief, profile or generated text.
+
+A review disappears from this index when a handoff is issued. An empty index does not
+grant access. Use the existing authenticated read to preview the current version and
+the separate confirmation route to open it. An expired or revoked job cannot be read.
+No client can extend the lifetime by keeping the page open.
