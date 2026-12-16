@@ -25,6 +25,7 @@ describe('review-only analysis delegation', () => {
 		process.env = {
 			...env,
 			GAUZY_ANALYSIS_ENABLED: 'true',
+			GAUZY_REVIEW_HANDOFF_ENABLED: 'false',
 			GAUZY_ANALYSIS_PEER_ORIGIN: 'https://ai.example',
 			GAUZY_ANALYSIS_RULES: JSON.stringify([
 				{
@@ -120,5 +121,64 @@ describe('review-only analysis delegation', () => {
 		for (let i = 0; i < 3; i++) await broker.submit(owner, input);
 		await expect(broker.submit(owner, input)).rejects.toThrow();
 		expect(global.fetch).toHaveBeenCalledTimes(3);
+	});
+
+	const finished = async () => {
+		await broker.submit(owner, input);
+		await broker.read(proof('read', read()), read());
+		await broker.write(proof('return', returned()), returned());
+		return broker.review(owner, job);
+	};
+
+	it('keeps handoff off by default and rejects a suggestion without explicit owner approval', async () => {
+		expect(await finished()).not.toHaveProperty('target');
+		await expect(broker.approveReview(owner, job, { confirm: true, target: {} })).rejects.toThrow();
+		process.env.GAUZY_REVIEW_HANDOFF_ENABLED = 'true';
+		const { target } = await broker.review(owner, job);
+		await expect(broker.approveReview(owner, job, { target, confirm: false })).rejects.toThrow();
+		await expect(broker.approveReview(owner, job, { target, confirm: true, command: 'apply' })).rejects.toThrow();
+		await expect(broker.openReview(owner, job, returned())).rejects.toThrow();
+	});
+	it('binds a one-use review to the owner, current object and returned result', async () => {
+		process.env.GAUZY_REVIEW_HANDOFF_ENABLED = 'true';
+		const { target } = await finished();
+		const issue = () => broker.approveReview(owner, job, { confirm: true, target });
+		await expect(
+			broker.approveReview(owner, job, { confirm: true, target: { ...target, version: '0'.repeat(64) } })
+		).rejects.toThrow();
+		const [ticket, race] = await Promise.allSettled([issue(), issue()]);
+		expect(race.status).toBe('rejected');
+		if (ticket.status !== 'fulfilled') throw new Error();
+		const receipt = ticket.value;
+		expect(JSON.stringify(receipt)).not.toContain('For review');
+		expect(receipt.expiresAt).toBeLessThanOrEqual(timestamp() + 30);
+		for (const change of [{ org: 'elsewhere' }, { actor: 'other' }, { tenant: 'b' }]) {
+			await expect(broker.openReview({ ...owner, ...change }, job, receipt)).rejects.toThrow();
+		}
+		await expect(broker.openReview(owner, job, { ...receipt, nonce: 'X'.repeat(43) })).rejects.toThrow();
+		await expect(
+			broker.openReview(owner, job, { ...receipt, target: { ...target, revision: 99 } })
+		).rejects.toThrow();
+		const open = () => broker.openReview(owner, job, receipt);
+		const attempts = await Promise.allSettled([open(), open()]);
+		expect(attempts.filter((x) => x.status === 'fulfilled')).toEqual([
+			{ status: 'fulfilled', value: { opened: true, target, expiresAt: receipt.expiresAt } }
+		]);
+		await expect(open()).rejects.toThrow();
+		await expect(issue()).rejects.toThrow();
+	});
+	it.each(['expired', 'transfer', 'rule'] as const)('rejects a stale handoff after %s', async (change) => {
+		process.env.GAUZY_REVIEW_HANDOFF_ENABLED = 'true';
+		const { target } = await finished();
+		const receipt = await broker.approveReview(owner, job, { confirm: true, target });
+		const clock = jest.spyOn(Date, 'now');
+		try {
+			if (change === 'expired') clock.mockReturnValue(receipt.expiresAt * 1000);
+			if (change === 'transfer') version = 'other membership';
+			if (change === 'rule') process.env.GAUZY_REVIEW_HANDOFF_ENABLED = 'false';
+			await expect(broker.openReview(owner, job, receipt)).rejects.toThrow();
+		} finally {
+			clock.mockRestore();
+		}
 	});
 });

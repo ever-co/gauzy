@@ -58,6 +58,27 @@ export class AnalysisController {
 			throw new NotFoundException();
 		}
 	}
+	@Post('jobs/:job/review-approvals')
+	@HttpCode(200)
+	@Header('Cache-Control', 'no-store')
+	async approveReview(@Headers('authorization') auth: string, @Param('job') job: string, @Body() input: unknown) {
+		try {
+			return await this.broker.approveReview(principal(auth), job, input);
+		} catch {
+			throw new NotFoundException();
+		}
+	}
+
+	@Post('jobs/:job/open-review')
+	@HttpCode(200)
+	@Header('Cache-Control', 'no-store')
+	async openReview(@Headers('authorization') auth: string, @Param('job') job: string, @Body() input: unknown) {
+		try {
+			return await this.broker.openReview(principal(auth), job, input);
+		} catch {
+			throw new NotFoundException();
+		}
+	}
 }
 
 function proof(headers: Record<string, unknown>) {

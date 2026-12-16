@@ -57,3 +57,25 @@ Text requests require active job search. They include the employee's current sho
 Submission returns `{job,state}`. Read `GET /api/integration/ai/analysis/jobs/{job}` with the same user and organization before the grant expires. Only a verified `returned` job has a `result`. Render all returned strings as plain text for human review. Never use an output to take employment, financial or desktop actions. Expired and unauthorized jobs are unavailable. A failed worker may leave a pending status until expiry.
 
 The worker receives a signed grant containing a random job and sample reference, a digest, the allowed field names and a purpose-specific prompt revision. Input can be read once at `POST /api/integration/ai/analysis/read`. The peer returns a typed result at `POST /api/integration/ai/analysis/return`. Each call needs an Ed25519 `X-Analysis-Proof` bound to the action, job, grant digest, JSON body digest and issuance time. Keep service clocks synchronized. Authorization queries current tenant, organization, membership, employee, role and permission records on submission, read, return and review. A detected transfer, removal, permission change or profile change invalidates delivery.
+
+### One-use review handoff
+
+The employee can authorize a client to open the exact result already displayed in their
+private inbox. This additional control is off by default. It requires the protected
+self-review route, the same signed-in employee session and `GAUZY_REVIEW_HANDOFF_ENABLED=true`.
+The existing single-replica restriction also applies to the handoff.
+
+1. Read the returned job. When enabled the response includes a `target` with the owner,
+   resource, policy revision and a digest of the result bound to this job and access version.
+2. After an explicit employee confirmation, send `{ "target": <unchanged target>, "confirm": true }`
+   to `POST /api/integration/ai/analysis/jobs/{job}/review-approvals`. Only one approval
+   is issued per job. It expires in at most 30 seconds and never outlives the job.
+3. Pass the reply in memory to the trusted client. It redeems the ticket once at
+   `POST /api/integration/ai/analysis/jobs/{job}/open-review` with the owner's bearer token.
+   The server consumes it before waiting on a fresh permission check. The response
+   identifies the view to open. Fetch any displayed result through the regular authenticated
+   inbox and verify its version again.
+
+Keep tickets and credentials out of URLs, logs, local storage and model prompts.
+Loss, expiry, an uncertain response or a restart requires fresh review. A handoff
+cannot apply for a job, execute a desktop command or authorize a personnel decision.

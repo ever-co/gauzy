@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
 	assertImage,
 	assertText,
@@ -34,6 +34,7 @@ type Job = {
 	state: 'queued' | 'reading' | 'running' | 'returning' | 'returned' | 'denied';
 	fields?: Record<string, string>;
 	result?: Outcome;
+	handoff?: { hash: string; expiresAt: number; spent: boolean };
 };
 
 function inputs(body: Record<string, unknown>, purpose: Purpose, profile?: string): Record<string, string> {
@@ -65,6 +66,7 @@ export class AnalysisBroker {
 		row.state = 'denied';
 		delete row.fields;
 		delete row.result;
+		delete row.handoff;
 	}
 
 	private async authorize(row: Job) {
@@ -205,7 +207,7 @@ export class AnalysisBroker {
 		}
 	}
 
-	async review(principal: Principal, id: string) {
+	private owned(principal: Principal, id: string) {
 		const row = this.jobs.get(id);
 		requireValid(
 			row &&
@@ -213,7 +215,81 @@ export class AnalysisBroker {
 				principal.org === row.grant.org &&
 				principal.actor === row.grant.actor
 		);
+		return row;
+	}
+
+	private target(row: Job) {
+		requireValid(row.state === 'returned' && row.result && process.env.GAUZY_REVIEW_HANDOFF_ENABLED === 'true');
+		const { tenant, org, actor, employee, job, resource, revision } = row.grant;
+		return {
+			action: 'open-review' as const,
+			tenant,
+			org,
+			actor,
+			employee,
+			job,
+			resource,
+			revision,
+			version: sha([row.proof, row.version, row.result])
+		};
+	}
+
+	private matchTarget(row: Job, value: unknown) {
+		const target = this.target(row);
+		only(value, Object.keys(target));
+		requireValid(Object.entries(target).every(([key, v]) => value[key] === v));
+		return target;
+	}
+
+	async review(principal: Principal, id: string) {
+		const row = this.owned(principal, id);
 		await this.authorize(row);
-		return { job: id, state: row.state, ...(row.state === 'returned' ? { result: row.result } : {}) };
+		return {
+			job: id,
+			state: row.state,
+			...(row.state === 'returned' ? { result: row.result } : {}),
+			...(row.state === 'returned' && process.env.GAUZY_REVIEW_HANDOFF_ENABLED === 'true'
+				? { target: this.target(row) }
+				: {})
+		};
+	}
+
+	/** The employee confirms the exact version already displayed in their private inbox. */
+	async approveReview(principal: Principal, id: string, input: unknown) {
+		only(input, ['target', 'confirm']);
+		requireValid(input.confirm === true);
+		const row = this.owned(principal, id);
+		this.matchTarget(row, input.target);
+		await this.authorize(row);
+		const target = this.matchTarget(row, input.target);
+		// Issue once, including under concurrent requests. A lost handoff is never retried.
+		requireValid(!row.handoff);
+		const nonce = randomBytes(32).toString('base64url');
+		const expiresAt = Math.min(timestamp() + 30, row.grant.exp);
+		requireValid(expiresAt > timestamp());
+		row.handoff = { hash: sha(nonce), expiresAt, spent: false };
+		return { target, nonce, expiresAt };
+	}
+
+	/** Only an authenticated owner can spend the ticket. This returns no generated content or command. */
+	async openReview(principal: Principal, id: string, input: unknown) {
+		only(input, ['target', 'nonce', 'expiresAt']);
+		const row = this.owned(principal, id);
+		this.matchTarget(row, input.target);
+		const ticket = row.handoff;
+		requireValid(
+			ticket &&
+				!ticket.spent &&
+				ticket.expiresAt === input.expiresAt &&
+				timestamp() < ticket.expiresAt &&
+				typeof input.nonce === 'string' &&
+				/^[a-zA-Z0-9_-]{43}$/.test(input.nonce) &&
+				sha(input.nonce) === ticket.hash
+		);
+		ticket.spent = true;
+		await this.authorize(row);
+		const target = this.matchTarget(row, input.target);
+		requireValid(timestamp() < ticket.expiresAt);
+		return { target, expiresAt: ticket.expiresAt, opened: true as const };
 	}
 }
