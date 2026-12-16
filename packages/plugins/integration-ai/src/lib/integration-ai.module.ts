@@ -1,6 +1,9 @@
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { IntegrationModule, IntegrationTenantModule, PluginCommonModule, RolePermissionModule } from '@gauzy/core';
+import { AnalysisController, AnalysisCallbackController } from './analysis/analysis.controller';
+import { AnalysisBroker } from './analysis/analysis-broker';
+import { AnalysisAccess } from './analysis/analysis-access.service';
 import { GauzyAIModule } from './gauzy-ai.module';
 import { IntegrationAIController } from './integration-ai.controller';
 import { IntegrationAIService } from './integration-ai.service';
@@ -9,7 +12,7 @@ import { IntegrationAIEventSubscriber } from './integration-ai-event.subscriber'
 import { IntegrationAIAnalysisService } from './integration-ai-analysis.service';
 
 @Module({
-	controllers: [IntegrationAIController],
+	controllers: [IntegrationAIController, AnalysisController, AnalysisCallbackController],
 	imports: [
 		RolePermissionModule,
 		IntegrationTenantModule,
@@ -19,6 +22,12 @@ import { IntegrationAIAnalysisService } from './integration-ai-analysis.service'
 		CqrsModule
 	],
 	providers: [
+		AnalysisAccess,
+		{
+			provide: AnalysisBroker,
+			useFactory: (access: AnalysisAccess) => new AnalysisBroker(access),
+			inject: [AnalysisAccess]
+		},
 		IntegrationAIService,
 		IntegrationAIAnalysisService,
 		IntegrationAIMiddleware,

@@ -48,6 +48,8 @@ export type {
 	AiChatDataPartWriter,
 	AiChatToolFactory,
 	IAiChatDataPart,
+	IAiChatConsultationTurn,
+	AiChatConsultationTool,
 	IAiChatToolContext,
 	IAiChatToolContribution
 } from './lib/tools/tool-registry';

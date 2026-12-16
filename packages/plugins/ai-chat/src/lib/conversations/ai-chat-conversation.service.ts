@@ -4,6 +4,7 @@ import { TenantAwareCrudService } from '@gauzy/core';
 import { AiChatConversation } from './ai-chat-conversation.entity';
 import { MikroOrmAiChatConversationRepository } from './repositories/mikro-orm-ai-chat-conversation.repository';
 import { TypeOrmAiChatConversationRepository } from './repositories/type-orm-ai-chat-conversation.repository';
+import { containsConsultation, runConsultation, type ConsultationInput } from './consultation-turn';
 
 /** Canonical UUID shape (any version) — used to validate caller-provided conversation ids. */
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,6 +45,17 @@ export class AiChatConversationService extends TenantAwareCrudService<AiChatConv
 		public readonly mikroOrmAiChatConversationRepository: MikroOrmAiChatConversationRepository
 	) {
 		super(typeOrmAiChatConversationRepository, mikroOrmAiChatConversationRepository);
+	}
+
+	/** Check only ownership, never select the transcript or create history for a protected lookup. */
+	consult(input: ConsultationInput) {
+		const { conversationId: id, tenantId, organizationId, userId } = input;
+		const repository = this.typeOrmAiChatConversationRepository;
+		return runConsultation(input, async () => {
+			if (await repository.exists({ where: { id, tenantId, organizationId, userId } })) return 'owned';
+			// A foreign, deleted or unscoped id must never be treated as an unsaved conversation.
+			return (await repository.exists({ where: { id }, withDeleted: true })) ? 'denied' : 'new';
+		});
 	}
 
 	/**
@@ -140,6 +152,7 @@ export class AiChatConversationService extends TenantAwareCrudService<AiChatConv
 			throw new BadRequestException('A user id and tenant id are required to save a conversation.');
 		}
 
+		if (Array.isArray(input.messages) && containsConsultation(input.messages)) throw new BadRequestException();
 		const serialized = JSON.stringify(Array.isArray(input.messages) ? input.messages : []);
 		const providedTitle = input.title?.trim().slice(0, TITLE_MAX_LENGTH) || undefined;
 		const conversationId =

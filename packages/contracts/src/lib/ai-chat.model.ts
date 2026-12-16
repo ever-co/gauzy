@@ -245,6 +245,8 @@ export interface IAiChatProvider {
  * returned by `GET /api/ai-chat/config`.
  */
 export interface IAiChatConfig {
+	/** Allows a local availability check. A current organization grant is still required. */
+	companyConsultation?: boolean;
 	/** Whether AI chat is enabled and at least one provider is configured. */
 	enabled: boolean;
 	/**

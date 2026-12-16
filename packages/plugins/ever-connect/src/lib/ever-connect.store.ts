@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { CONNECTION_ROW_ID, EVER_CONNECT_CLOCK, LINK_INTEGRATION_NAME } from './ever-connect.constants';
 import { EverConnectSql, flag, num, Row, str } from './ever-connect-sql';
+import { reviewedDocumentTitle } from './app-client/document-title';
+import { publishedTitle } from './app-client/public-title';
 
 /** The connection row as the plugin reads it. */
 export interface ConnectionRecord {
@@ -429,9 +431,11 @@ export class EverConnectStore {
 		return changed !== 0;
 	}
 
-		/** Removes a link row that was never completed (its Gauzy record could not be written). */
+	/** Removes a link row that was never completed (its Gauzy record could not be written). */
 	async deleteLink(linkId: string): Promise<void> {
-		await this.sql.run(`DELETE FROM ${this.sql.q(LINK)} WHERE ${this.sql.q('linkId')} = ${this.sql.ph(1)}`, [linkId]);
+		await this.sql.run(`DELETE FROM ${this.sql.q(LINK)} WHERE ${this.sql.q('linkId')} = ${this.sql.ph(1)}`, [
+			linkId
+		]);
 	}
 
 	// ── Integrations ──────────────────────────────────────────────────────────
@@ -598,6 +602,42 @@ export class EverConnectStore {
 	}
 
 	// ── Who may act for an organization ─────────────────────────────────────────
+
+	consultationDocumentTitle(tenantId: string, organizationId: string, documentId: string, revision: number) {
+		return reviewedDocumentTitle(this.sql, tenantId, organizationId, documentId, revision);
+	}
+
+	consultationTitle(tenantId: string, organizationId: string, articleId: string): Promise<string | null> {
+		return publishedTitle(this.sql, tenantId, organizationId, articleId);
+	}
+
+	/** Return only an unambiguous active membership, never a user id or a caller-provided identity. */
+	consultationMember(tenantId: string, organizationId: string, userId: string): Promise<string | null> {
+		return this.activeConsultationMember(tenantId, organizationId, 'userId', userId);
+	}
+
+	/** Recheck the approving membership without storing a user id in the queue. */
+	async consultationMembershipActive(tenantId: string, organizationId: string, memberId: string): Promise<boolean> {
+		return (await this.activeConsultationMember(tenantId, organizationId, 'id', memberId)) === memberId;
+	}
+
+	private async activeConsultationMember(
+		tenantId: string,
+		organizationId: string,
+		field: 'userId' | 'id',
+		value: string
+	): Promise<string | null> {
+		const q = (column: string) => this.sql.q(column);
+		const pg = this.sql.dialect === 'postgres';
+		const { rows } = await this.sql.run(
+			`SELECT ${q('id')} FROM ${q('user_organization')} WHERE ${q('tenantId')} = ${this.sql.ph(1)} ` +
+				`AND ${q('organizationId')} = ${this.sql.ph(2)} AND ${q(field)} = ${this.sql.ph(3)} ` +
+				`AND ${q('deletedAt')} IS NULL AND (${q('isActive')} IS NULL OR ${q('isActive')} = ${pg ? 'true' : '1'}) ` +
+				`AND (${q('isArchived')} IS NULL OR ${q('isArchived')} = ${pg ? 'false' : '0'}) LIMIT 2`,
+			[tenantId, organizationId, value]
+		);
+		return rows.length === 1 ? str(rows[0]['id']) : null;
+	}
 
 	/** Whether `userId` is an active member of the organization (`user_organization`), in its tenant. */
 	async isMember(tenantId: string, organizationId: string, userId: string): Promise<boolean> {

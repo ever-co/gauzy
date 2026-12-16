@@ -1,8 +1,40 @@
-import { Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, UseGuards } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+	BadRequestException,
+	Body,
+	Controller,
+	Delete,
+	Get,
+	HttpCode,
+	HttpException,
+	HttpStatus,
+	NotFoundException,
+	Param,
+	Post,
+	Query,
+	Req,
+	Res,
+	ServiceUnavailableException,
+	UseGuards
+} from '@nestjs/common';
+import { ApiBody, ApiOperation, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { IsString, IsUUID, Length } from 'class-validator';
+import type { Request, Response } from 'express';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { PermissionGuard, Permissions, RequestContext, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
 import { AiChatConversationService } from './ai-chat-conversation.service';
+import { consultationStream, parseQuestion } from './consultation-turn';
+import { AiChatToolRegistry } from '../tools/tool-registry';
+
+class ConsultationDto {
+	@ApiProperty({ maxLength: 4000 })
+	@IsString()
+	@Length(1, 4000)
+	question: string;
+
+	@ApiProperty({ format: 'uuid' })
+	@IsUUID()
+	requestId: string;
+}
 
 /**
  * Per-user AI chat conversation history endpoints.
@@ -18,6 +50,74 @@ import { AiChatConversationService } from './ai-chat-conversation.service';
 @Controller('/ai-chat/conversations')
 export class AiChatConversationController {
 	constructor(private readonly aiChatConversationService: AiChatConversationService) {}
+
+	/** A single authorized conversation tool turn, deliberately separate from model messages and history. */
+	@ApiOperation({ summary: 'Consult an approved company source for this conversation' })
+	@ApiBody({ type: ConsultationDto })
+	@ApiResponse({ status: 200, description: 'One transient UI message part, followed by stream completion.' })
+	@Post('/:id/consultations')
+	async consult(
+		@Param('id', UUIDValidationPipe) conversationId: string,
+		@Query('organizationId') organizationId: string,
+		@Req() request: Request,
+		@Res() response: Response,
+		@Body() body: ConsultationDto
+	): Promise<void> {
+		if (!AiChatToolRegistry.resolveConsultation()) throw new NotFoundException();
+		if (request.headers['last-event-id'] !== undefined || typeof organizationId !== 'string')
+			throw new BadRequestException();
+		const input = parseQuestion(body);
+		const userId = RequestContext.currentUserId();
+		const tenantId = RequestContext.currentTenantId();
+		// Pin the caller at entry. The tool repeats this check across awaits, including before releasing a result.
+		// currentOrganizationId is the optional last selection. The tool checks live membership for the requested org.
+		const authorize = () => {
+			const organization = RequestContext.currentOrganizationId();
+			return (
+				process.env.GAUZY_AI_CHAT_ENABLED?.trim().toLowerCase() !== 'false' &&
+				process.env.GAUZY_SI_CHAT_ENABLED === 'true' &&
+				process.env.EVER_CONNECT_ENABLED === 'true' &&
+				RequestContext.hasPermission(PermissionsEnum.AI_CHAT_ACCESS) &&
+				userId === RequestContext.currentUserId() &&
+				tenantId === RequestContext.currentTenantId() &&
+				request.headers['tenant-id'] === tenantId &&
+				request.headers['organization-id'] === organizationId &&
+				(organization == null || organization === organizationId)
+			);
+		};
+		const closed = new AbortController();
+		const abort = () => closed.abort();
+		response.once('close', abort);
+		try {
+			const signal = AbortSignal.any([closed.signal, AbortSignal.timeout(8000)]);
+			const result = await this.aiChatConversationService.consult({
+				...input,
+				userId,
+				tenantId,
+				organizationId,
+				conversationId,
+				authorize,
+				signal
+			});
+			if (signal.aborted || response.destroyed || !authorize()) throw new ServiceUnavailableException();
+			response
+				.status(200)
+				.set({
+					'Content-Type': 'text/event-stream; charset=utf-8',
+					'Cache-Control': 'private, no-store, no-transform',
+					'X-Accel-Buffering': 'no',
+					'x-vercel-ai-ui-message-stream': 'v1'
+				})
+				.end(consultationStream(input.requestId, result));
+		} catch (error) {
+			if (closed.signal.aborted) return;
+			if (error instanceof HttpException && [400, 403, 404, 429].includes(error.getStatus()))
+				throw new HttpException('consultation_unavailable', error.getStatus());
+			throw new ServiceUnavailableException('consultation_unavailable');
+		} finally {
+			response.off('close', abort);
+		}
+	}
 
 	/**
 	 * List the current user's conversations (newest first). Transcripts are
@@ -46,7 +146,9 @@ export class AiChatConversationController {
 	@ApiResponse({ status: HttpStatus.OK, description: 'Conversation retrieved successfully.' })
 	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Record not found' })
 	@Get('/:id')
-	async findById(@Param('id', UUIDValidationPipe) id: ID): Promise<{ id: string; title: string; messages: unknown[] }> {
+	async findById(
+		@Param('id', UUIDValidationPipe) id: ID
+	): Promise<{ id: string; title: string; messages: unknown[] }> {
 		const conversation = await this.aiChatConversationService.getForUser(
 			id,
 			RequestContext.currentUserId(),

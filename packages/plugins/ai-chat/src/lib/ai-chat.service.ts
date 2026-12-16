@@ -26,6 +26,7 @@ import { createDeferredDataPartWriter } from './tools/data-parts';
 import { AiChatToolRegistry } from './tools/tool-registry';
 import { AiProviderCredentialService } from './credentials/ai-provider-credential.service';
 import { AiChatConversationService } from './conversations/ai-chat-conversation.service';
+import { containsConsultation } from './conversations/consultation-turn';
 import {
 	buildKeyRejectedEnvelope,
 	buildRateLimitEnvelope,
@@ -61,6 +62,11 @@ export const isAiChatGloballyDisabled = (): boolean =>
 
 /** Message of the 503 every provider-reaching route answers while the master switch is off. */
 const GLOBALLY_DISABLED_MESSAGE = 'AI chat is disabled on this server (GAUZY_AI_CHAT_ENABLED=false).';
+
+const companyConsultation =
+	process.env.GAUZY_SI_CHAT_ENABLED === 'true' &&
+	process.env.EVER_CONNECT_ENABLED === 'true' &&
+	Boolean(process.env.GAUZY_SI_CHAT_BINDINGS_FILE);
 
 export interface IStreamChatArgs {
 	/** UI messages from the `useChat` client. */
@@ -108,7 +114,7 @@ export class AiChatService {
 		if (isAiChatGloballyDisabled()) {
 			throw new ServiceUnavailableException(GLOBALLY_DISABLED_MESSAGE);
 		}
-		if (!Array.isArray(args.messages) || args.messages.length === 0) {
+		if (!Array.isArray(args.messages) || args.messages.length === 0 || containsConsultation(args.messages)) {
 			throw new BadRequestException('messages must be a non-empty array of UI messages.');
 		}
 
@@ -377,6 +383,9 @@ export class AiChatService {
 
 		return {
 			enabled: !globallyDisabled && configured.length > 0,
+			...(companyConsultation && !globallyDisabled && AiChatToolRegistry.resolveConsultation()
+				? { companyConsultation: true }
+				: {}),
 			...(disabledReason ? { disabledReason } : {}),
 			providers,
 			...(defaults ?? {}),
