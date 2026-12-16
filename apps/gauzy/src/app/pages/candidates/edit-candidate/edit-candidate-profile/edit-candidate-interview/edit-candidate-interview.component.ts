@@ -461,9 +461,10 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 
 	ngOnDestroy() {}
 
-	selectInterview(interview: any) {
-		const selected = !this.loading && interview?.isSelected && this.interviewList?.find((item) => item.id === interview.data?.id);
-		this.selectedInterview = selected || null;
+	selectInterview(interview: { isSelected: boolean; data: ICandidateInterview }) {
+		const id = !this.loading && interview?.isSelected ? interview.data?.id : undefined;
+		const selected = id ? this.interviewList?.find((item) => item.id === id) : undefined;
+		this.selectedInterview = selected ?? null;
 		this.disabled = !selected;
 	}
 }
