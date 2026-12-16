@@ -58,8 +58,19 @@ import { BoardComponent } from '../board/board.component';
 import { browserStorage } from '../../models/last-view';
 import { readSprintBoardHidden, writeSprintBoardHidden } from '../../models/sprint-board-columns';
 import { NO_PROJECT, pickedProjects, projectsOfTasks, tasksOfProjects } from '../../models/sprint-board-projects';
-import { hoursOf, planNextSprint, SprintPlan, sprintToClose } from '../../models/sprint-plan';
-import { SprintDialogComponent, SprintDialogResult } from '../sprint-dialog/sprint-dialog.component';
+import {
+	canEditPlan,
+	estimateHoursByPerson,
+	formatHours,
+	hoursOf,
+	PlannedHours,
+	plannedHoursOf,
+	planNextSprint,
+	planTotals,
+	SprintPlan,
+	sprintToClose
+} from '../../models/sprint-plan';
+import { SprintDialogComponent, SprintDialogResult, SprintPlanPerson } from '../sprint-dialog/sprint-dialog.component';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 
 /** [GARD] The tag of the sprint's ⋯ menu, so its clicks are told from other menus'. */
@@ -117,6 +128,8 @@ export class SprintBoardPageComponent implements OnInit {
 	/** The columns the person hides on this tab, kept in the browser (the tab has no saved view). */
 	protected readonly hiddenColumns = signal<string[]>([]);
 	private columnsScope: { userId?: string | null; organizationId?: string | null } = {};
+	/** [GARD] The signed-in user: the planned hours are the sprint creator's to change. */
+	protected readonly userId = signal<string | null>(null);
 	protected readonly sprints = signal<IOrganizationSprint[]>([]);
 	protected readonly sprintId = signal<ID | null>(null);
 	protected readonly tasks = signal<ITask[]>([]);
@@ -166,6 +179,57 @@ export class SprintBoardPageComponent implements OnInit {
 	protected readonly hours = computed(() => {
 		const summary = this.summary();
 		return summary ? { planned: hoursOf(summary.estimateSeconds), worked: hoursOf(summary.workedSeconds) } : null;
+	});
+	/** [GARD] Whether the user may change the shown sprint's planned hours (its creator; see `canEditPlan`). */
+	protected readonly canEditPlan = computed(() => canEditPlan(this.sprint(), this.userId(), this.canManage()));
+	/**
+	 * [GARD] The head's "Planned" fact: with a person picked, their planned hours against the hours they worked in the
+	 * sprint and the hours of their tasks in it; with everyone, the plan's total and how many people it covers.
+	 */
+	protected readonly planFact = computed(() => {
+		this.language();
+		const plan = this.sprint()?.plannedHours ?? null;
+		const employee = this.employeeId();
+		if (employee) {
+			const planned = plannedHoursOf(plan, employee);
+			const seconds = this.summary()?.workedSecondsByEmployee?.[employee];
+			const worked = (seconds ?? 0) / 3600;
+			const inTasks = estimateHoursByPerson(this.tasks()).get(employee) ?? 0;
+			const over = inTasks > planned + 0.05;
+			const name = this.people().find((person) => person.id === employee)?.name ?? '';
+			return {
+				label: this.translate.instant('TASK_VIEWS.SPRINT.PLANNED_FOR', { name }),
+				value: planned
+					? this.translate.instant('TASK_VIEWS.SPRINT.PLANNED_VALUE', {
+							planned: formatHours(planned),
+							worked: seconds === undefined && !this.summary() ? '…' : formatHours(worked)
+						})
+					: this.translate.instant('TASK_VIEWS.SPRINT.PLANNED_NONE'),
+				percent: planned ? Math.min(100, Math.round((worked / planned) * 100)) : null,
+				overWorked: !!planned && worked > planned,
+				note: planned
+					? this.translate.instant(over ? 'TASK_VIEWS.SPRINT.PLANNED_OVER' : 'TASK_VIEWS.SPRINT.PLANNED_FREE', {
+							inTasks: formatHours(inTasks),
+							free: formatHours(planned - inTasks)
+						})
+					: this.translate.instant('TASK_VIEWS.SPRINT.PLANNED_IN_TASKS', { inTasks: formatHours(inTasks) }),
+				over: !!planned && over
+			};
+		}
+		const totals = planTotals(plan);
+		return {
+			label: this.translate.instant('TASK_VIEWS.SPRINT.PLANNED'),
+			value: totals.people
+				? this.translate.instant('TASK_VIEWS.SPRINT.PLANNED_TOTAL', {
+						hours: formatHours(totals.hours),
+						count: totals.people
+					})
+				: '—',
+			percent: null,
+			overWorked: false,
+			note: this.translate.instant(totals.people ? 'TASK_VIEWS.SPRINT.PLANNED_PICK' : 'TASK_VIEWS.SPRINT.PLANNED_EMPTY'),
+			over: false
+		};
 	});
 	protected readonly perPerson = computed(() => {
 		const people = this.people();
@@ -297,6 +361,7 @@ export class SprintBoardPageComponent implements OnInit {
 		scope$.subscribe((scope) => {
 			this.scope.set({ organizationId: scope.organizationId, ...(scope.tenantId ? { tenantId: scope.tenantId } : {}) });
 			this.columnsScope = { userId: scope.userId, organizationId: scope.organizationId };
+			this.userId.set(scope.userId ? String(scope.userId) : null);
 			this.hiddenColumns.set(readSprintBoardHidden(browserStorage(), this.columnsScope));
 			void this.loadSprints();
 		});
@@ -418,8 +483,9 @@ export class SprintBoardPageComponent implements OnInit {
 	}
 
 	/** [GARD] The sprint's values as the API takes them. */
-	private sprintBody(plan: SprintPlan) {
+	private sprintBody(plan: SprintPlan & { plannedHours?: PlannedHours | null }) {
 		return {
+			...(plan.plannedHours !== undefined ? { plannedHours: plan.plannedHours } : {}),
 			name: plan.name,
 			goal: plan.goal || null,
 			startDate: plan.startDate.toISOString(),
@@ -441,13 +507,21 @@ export class SprintBoardPageComponent implements OnInit {
 		this.busy.set(true);
 		const summary = closing ? await this.readSummary(closing.id as ID).catch(() => null) : null;
 		this.busy.set(false);
+		// [GARD] The plan starts from the closing sprint's, against the tasks that go on to the new one (known when the
+		// board shows the closing sprint, as it does unless another one was picked).
+		const carried =
+			closing && String(closing.id) === String(this.sprintId())
+				? this.tasks().filter((task) => sprintColumnOf(task, this.options().status) !== 'completed')
+				: [];
 		const result: SprintDialogResult = await firstValueFrom(
 			this.dialogs.open(SprintDialogComponent, {
 				context: {
 					mode: 'new',
 					initial: planNextSprint(previous),
 					closingName: closing?.name ?? null,
-					summary
+					summary,
+					people: this.planPeople(carried, closing?.plannedHours ?? null),
+					plan: closing?.plannedHours ?? null
 				}
 			}).onClose
 		);
@@ -466,7 +540,8 @@ export class SprintBoardPageComponent implements OnInit {
 								name: result.name,
 								goal: result.goal || null,
 								startDate: result.startDate.toISOString(),
-								endDate: result.endDate.toISOString()
+								endDate: result.endDate.toISOString(),
+								plannedHours: result.plannedHours ?? null
 							}
 						}
 					)
@@ -520,6 +595,66 @@ export class SprintBoardPageComponent implements OnInit {
 			await this.loadSprints(sprint.id as ID);
 		} catch (error) {
 			this.toastr.danger(this.serverMessage(error) ?? 'TASK_VIEWS.SPRINT.SAVE_FAILED');
+		} finally {
+			this.busy.set(false);
+		}
+	}
+
+	/**
+	 * [GARD] The people the plan lists: the organization's employees, by name, with the hours of their tasks among
+	 * those given. Someone planned before who is no longer listed (gone from the organization) keeps a row.
+	 */
+	private planPeople(tasks: readonly ITask[], plan: PlannedHours | null): SprintPlanPerson[] {
+		const inTasks = estimateHoursByPerson(tasks);
+		const names = new Map(this.options().assignees.map((person) => [String(person.id), person.label]));
+		for (const person of this.people()) if (!names.has(person.id)) names.set(person.id, person.name);
+		for (const id of Object.keys(plan ?? {})) if (!names.has(id)) names.set(id, this.memberName(id));
+		return [...names.entries()]
+			.map(([id, name]) => ({ id, name, inTasks: inTasks.get(id) ?? 0 }))
+			.sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+	}
+
+	/** A person of the sprint's tasks by name, or their id when no task names them. */
+	private memberName(id: string): string {
+		const user = this.memberOf(id)?.user;
+		return [user?.firstName ?? '', user?.lastName ?? ''].join(' ').trim() || id;
+	}
+
+	/** [GARD] The planned hours of the sprint shown, changed by its creator. */
+	protected async editPlan(): Promise<void> {
+		const scope = this.scope();
+		const sprint = this.sprint();
+		if (!scope || !sprint || this.busy() || !this.canEditPlan()) return;
+		const plan = sprint.plannedHours ?? null;
+		const result: SprintDialogResult = await firstValueFrom(
+			this.dialogs.open(SprintDialogComponent, {
+				context: {
+					mode: 'plan',
+					initial: {
+						name: sprint.name,
+						startDate: new Date(sprint.startDate!),
+						endDate: new Date(sprint.endDate!),
+						goal: sprint.goal ?? ''
+					},
+					people: this.planPeople(this.tasks(), plan),
+					plan
+				}
+			}).onClose
+		);
+		if (!result) return;
+		this.busy.set(true);
+		try {
+			await firstValueFrom(
+				this.http.put(`${API_PREFIX}/organization-sprint/${sprint.id}`, {
+					...scope,
+					plannedHours: result.plannedHours ?? null
+				})
+			);
+			this.toastr.success('TASK_VIEWS.SPRINT.PLAN_SAVED', { name: sprint.name });
+			await this.loadSprints(sprint.id as ID);
+		} catch (error) {
+			const status = (error as { status?: number })?.status;
+			this.toastr.danger(status === 403 ? 'TASK_VIEWS.SPRINT.PLAN_FORBIDDEN' : 'TASK_VIEWS.SPRINT.SAVE_FAILED');
 		} finally {
 			this.busy.set(false);
 		}

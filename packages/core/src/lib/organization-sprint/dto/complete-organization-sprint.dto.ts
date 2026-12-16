@@ -12,8 +12,14 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { isUUID } from 'class-validator';
-import { IOrganizationSprintCompleteInput, IOrganizationSprintNextInput, OrganizationSprintRollOverTarget } from '@gauzy/contracts';
+import {
+	IOrganizationSprintCompleteInput,
+	IOrganizationSprintNextInput,
+	IOrganizationSprintPlannedHours,
+	OrganizationSprintRollOverTarget
+} from '@gauzy/contracts';
 import { TenantOrganizationBaseDTO } from '../../core/dto';
+import { IsPlannedHours } from '../planned-hours.validator';
 
 /** `next`, `backlog` or a sprint id. */
 @ValidatorConstraint({ name: 'rollOverTarget', async: false })
@@ -48,6 +54,11 @@ export class NextOrganizationSprintDTO implements IOrganizationSprintNextInput {
 	@IsString()
 	@MaxLength(2000)
 	readonly goal?: string | null;
+
+	@ApiPropertyOptional({ type: () => Object, description: 'The hours each person is planned to work: employee id → hours' })
+	@IsOptional()
+	@IsPlannedHours()
+	readonly plannedHours?: IOrganizationSprintPlannedHours | null;
 }
 
 /**

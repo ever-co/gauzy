@@ -156,6 +156,32 @@
 						perPerson() ? ('TASK_VIEWS.SPRINT.PER_PERSON_VALUE' | translate: { count: perPerson() }) : '—'
 					}}</span>
 				</div>
+				<!-- [GARD] The people's planned hours: one person's against their work when one is picked above. -->
+				@if (planFact(); as plan) {
+					<div class="fact plan-fact" data-test="sprint-planned">
+						<span class="fact-head">
+							<span class="fact-label" [title]="plan.label">{{ plan.label }}</span>
+							@if (canEditPlan()) {
+								<button
+									type="button"
+									class="fact-action"
+									data-test="sprint-plan-edit"
+									[disabled]="busy() || loading()"
+									(click)="editPlan()"
+								>
+									{{ 'TASK_VIEWS.SPRINT.PLAN_EDIT' | translate }}
+								</button>
+							}
+						</span>
+						<span class="fact-value" [title]="plan.value">{{ plan.value }}</span>
+						@if (plan.percent !== null) {
+							<span class="plan-bar" role="presentation">
+								<span class="plan-bar-fill" [class.over]="plan.overWorked" [style.width.%]="plan.percent"></span>
+							</span>
+						}
+						<span class="fact-note" [class.over]="plan.over" [title]="plan.note">{{ plan.note }}</span>
+					</div>
+				}
 			</div>
 		}
 

@@ -137,4 +137,75 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  // [GARD] The people's planned hours.
+  .plan-fact {
+    grid-column: span 2;
+    min-width: 12rem;
+  }
+
+  .fact-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+
+    .fact-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .fact-action {
+    font: inherit;
+    font-size: 0.75rem;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--text-primary-color);
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover:not(:disabled) {
+      text-decoration: underline;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+  }
+
+  .plan-bar {
+    display: block;
+    height: 4px;
+    margin: 0.25rem 0 0.125rem;
+    border-radius: 2px;
+    background: var(--background-basic-color-3);
+    overflow: hidden;
+  }
+
+  .plan-bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--color-primary-default);
+
+    &.over {
+      background: var(--color-danger-default);
+    }
+  }
+
+  .fact-note {
+    font-size: 0.75rem;
+    color: var(--text-hint-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &.over {
+      color: var(--color-danger-default);
+    }
+  }
 }
