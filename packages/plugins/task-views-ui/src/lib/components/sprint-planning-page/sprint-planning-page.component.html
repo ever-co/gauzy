@@ -192,8 +192,8 @@
 	</nb-card>
 
 	@if (toast(); as shown) {
-		<nb-card class="toast" role="status" data-test="planning-toast" [accent]="shown.warn ? 'warning' : 'primary'">
-			<nb-card-body class="toast-body">
+		<nb-card class="plan-toast" role="status" data-test="planning-toast" [accent]="shown.warn ? 'warning' : 'primary'">
+			<nb-card-body class="plan-toast-body">
 				<span>{{ shown.message }}</span>
 				@if (shown.undo) {
 					<button nbButton size="small" ghost status="primary" type="button" data-test="planning-toast-undo" (click)="undo()">
