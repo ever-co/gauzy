@@ -8,7 +8,8 @@ import { OrganizationSprintService } from './organization-sprint.service';
 
 /**
  * [GARD] A sprint belongs to the organization: it holds tasks of any project, each task keeping its own project. No
- * sprint is saved inside a project, one sprint runs at a time in the whole organization, and completing a sprint or
+ * sprint is saved inside a project, one sprint is active at a time in the whole organization (the next ones planned
+ * ahead in their own days), and completing a sprint or
  * summing it up reaches its tasks by the sprint alone, whatever their projects.
  */
 describe('[GARD] organization-wide sprints', () => {
@@ -101,17 +102,132 @@ describe('[GARD] organization-wide sprints', () => {
 			expect(repository.find).toHaveBeenCalledWith({ where: scope });
 		});
 
-		it('is refused while a sprint made in any project is still open', async () => {
+		it('is refused as a second active sprint while a sprint made in any project is running', async () => {
 			repository.find.mockResolvedValue([
 				{ id: 'sprint-51', name: 'Sprint 51 bis', projectId: 'project-other', status: 'active', isActive: true }
 			]);
 
-			await expect(service.create(input)).rejects.toThrow('Complete the sprint "Sprint 51 bis" first');
+			await expect(service.create(input)).rejects.toThrow('The sprint "Sprint 51 bis" is running');
 			expect(create).not.toHaveBeenCalled();
+		});
+
+		describe('planning the next sprint while one runs', () => {
+			const running = {
+				id: 'sprint-51',
+				name: 'Sprint 51',
+				status: 'active',
+				isActive: true,
+				startDate: new Date('2026-12-14T00:00:00Z'),
+				endDate: new Date('2026-12-18T23:59:59Z')
+			};
+			const planned = {
+				name: 'Sprint 52',
+				status: OrganizationSprintStatusEnum.UPCOMING,
+				startDate: new Date('2026-12-21T00:00:00Z'),
+				endDate: new Date('2026-12-25T23:59:59Z'),
+				...scope
+			};
+
+			beforeEach(() => repository.find.mockResolvedValue([running]));
+
+			it('creates an upcoming sprint in the days after the running one', async () => {
+				const sprint = await service.create(planned);
+
+				expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Sprint 52', status: 'upcoming' }));
+				expect(sprint).toMatchObject({ id: 'sprint-new' });
+			});
+
+			it('creates the one after that too, beside a sprint planned already', async () => {
+				repository.find.mockResolvedValue([running, { id: 'sprint-52', ...planned }]);
+
+				await service.create({
+					...planned,
+					name: 'Sprint 53',
+					startDate: new Date('2026-12-28T00:00:00Z'),
+					endDate: new Date('2027-01-01T23:59:59Z')
+				});
+
+				expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Sprint 53' }));
+			});
+
+			it('refuses a sprint whose days overlap an open sprint, naming it and its days', async () => {
+				await expect(
+					service.create({ ...planned, startDate: new Date('2026-12-18T00:00:00Z') })
+				).rejects.toThrow('The sprint overlaps the sprint "Sprint 51" (2026-12-14 – 2026-12-18)');
+				expect(create).not.toHaveBeenCalled();
+			});
+
+			it('refuses a sprint without dates beside an open one', async () => {
+				await expect(
+					service.create({ ...planned, startDate: undefined, endDate: undefined })
+				).rejects.toThrow('need dates');
+			});
+
+			it('does not count a completed sprint, nor one switched off', async () => {
+				repository.find.mockResolvedValue([
+					{ ...running, status: 'completed' },
+					{ ...running, id: 'sprint-50', status: 'upcoming', isActive: false }
+				]);
+
+				await service.create({ ...planned, startDate: running.startDate });
+
+				expect(create).toHaveBeenCalled();
+			});
 		});
 	});
 
 	describe('update', () => {
+		const stored = {
+			id: 'sprint-52',
+			name: 'Sprint 52',
+			projectId: null,
+			status: 'upcoming',
+			isActive: true,
+			startDate: new Date('2026-12-21T00:00:00Z'),
+			endDate: new Date('2026-12-25T23:59:59Z')
+		};
+		const running = {
+			id: 'sprint-51',
+			name: 'Sprint 51',
+			status: 'active',
+			isActive: true,
+			startDate: new Date('2026-12-14T00:00:00Z'),
+			endDate: new Date('2026-12-18T23:59:59Z')
+		};
+
+		it('refuses moving a planned sprint onto the days of the running one', async () => {
+			jest.spyOn(CrudService.prototype, 'findOneByIdString').mockResolvedValue(stored as never);
+			repository.find.mockResolvedValue([running, stored]);
+
+			await expect(
+				service.update('sprint-52', { organizationId: fixture.organizationId, startDate: new Date('2026-12-17T00:00:00Z') })
+			).rejects.toThrow('overlaps the sprint "Sprint 51"');
+			expect(create).not.toHaveBeenCalled();
+		});
+
+		it('refuses making a planned sprint active while another one is', async () => {
+			jest.spyOn(CrudService.prototype, 'findOneByIdString').mockResolvedValue(stored as never);
+			repository.find.mockResolvedValue([running, stored]);
+
+			await expect(
+				service.update('sprint-52', { organizationId: fixture.organizationId, status: OrganizationSprintStatusEnum.ACTIVE })
+			).rejects.toThrow('only one sprint is active at a time');
+		});
+
+		it('checks nothing when the update resends the same status and dates (a task moved in)', async () => {
+			jest.spyOn(CrudService.prototype, 'findOneByIdString').mockResolvedValue(stored as never);
+
+			await service.update('sprint-52', {
+				organizationId: fixture.organizationId,
+				status: OrganizationSprintStatusEnum.UPCOMING,
+				startDate: new Date(stored.startDate),
+				endDate: new Date(stored.endDate)
+			});
+
+			expect(repository.find).not.toHaveBeenCalled();
+			expect(create).toHaveBeenCalled();
+		});
+
 		it('finds the sprint by the organization alone and does not move it into a project', async () => {
 			const find = jest
 				.spyOn(CrudService.prototype, 'findOneByIdString')
@@ -170,14 +286,22 @@ describe('[GARD] organization-wide sprints', () => {
 			expect(taskRepository.update.mock.calls[0][1]).toEqual({ organizationSprintId: 'sprint-new' });
 		});
 
-		it('looks for another open sprint in the whole organization', async () => {
+		it('refuses a new next sprint overlapping a sprint planned already, looked for in the whole organization', async () => {
 			sprintRepository.find.mockResolvedValue([
 				closing,
-				{ id: 'sprint-x', name: 'Sprint X', projectId: 'project-geodezja', status: 'active', isActive: true }
+				{
+					id: 'sprint-x',
+					name: 'Sprint X',
+					projectId: 'project-geodezja',
+					status: 'upcoming',
+					isActive: true,
+					startDate: new Date('2026-12-24T00:00:00Z'),
+					endDate: new Date('2026-12-31T23:59:59Z')
+				}
 			]);
 
 			await expect(service.complete('sprint-51', { ...scope, moveTo: 'next', next })).rejects.toThrow(
-				'Complete the sprint "Sprint X" first'
+				'overlaps the sprint "Sprint X"'
 			);
 			expect(sprintRepository.find).toHaveBeenCalledWith({ where: scope });
 		});

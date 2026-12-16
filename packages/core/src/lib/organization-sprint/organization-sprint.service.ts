@@ -22,11 +22,12 @@ import { TenantAwareCrudService } from './../core/crud';
 import { RequestContext } from '../core/context';
 import { OrganizationSprintEmployee, OrganizationSprintTaskHistory, Task, TimeLog } from '../core/entities/internal';
 import {
-	blockingOpenSprint,
 	isTaskFinished,
 	nextSprintDates,
 	nextSprintName,
 	pickNextSprint,
+	sprintConflict,
+	sprintConflictMessage,
 	workedSecondsWithin
 } from './organization-sprint-rollover.utils';
 import { FavoriteService } from '../core/decorators';
@@ -76,12 +77,12 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 		// [GARD] A sprint belongs to the organization: a project (or project row) a client still sends is not kept.
 		const { memberIds = [], managerIds = [], organizationId, projectId: _projectId, project: _project, ...entity } = input;
 
-		// [GARD] One sprint runs at a time in the organization, whatever the projects of its tasks: a new one starts
-		// only by completing the open one (`complete` with `next`).
+		// [GARD] The organization's sprints follow one another, whatever the projects of their tasks: one runs (active)
+		// and the next ones may be planned ahead (upcoming), each in its own days, not overlapping an open sprint.
 		const organizationSprints = await this.typeOrmRepository.find({ where: { tenantId, organizationId } });
-		const open = blockingOpenSprint(organizationSprints);
-		if (open) {
-			throw new BadRequestException(`Complete the sprint "${open.name}" first: one sprint runs at a time.`);
+		const conflict = sprintConflict(organizationSprints, entity);
+		if (conflict) {
+			throw new BadRequestException(sprintConflictMessage(conflict));
 		}
 
 		try {
@@ -205,6 +206,10 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 				relations: { project: true, members: true, modules: true }
 			});
 
+			// [GARD] A sprint made active, or moved to other days, keeps to the rule of `create`: one active sprint, and
+			// no open sprints overlapping. Only a change is checked, so an update that resends the same values passes.
+			await this.checkSprintMove(organizationSprint, changes, organizationId, tenantId);
+
 			// Retrieve members and managers IDs
 			if (isNotEmpty(memberIds) || isNotEmpty(managerIds)) {
 				// Combine memberIds and managerIds into a single array
@@ -256,6 +261,40 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 	}
 
 	/**
+	 * [GARD] Refuses an update that makes the sprint active while another one is, or moves its days onto an open
+	 * sprint's. Nothing is checked when neither its status turns active nor its dates change.
+	 */
+	private async checkSprintMove(
+		stored: OrganizationSprint,
+		changes: Partial<IOrganizationSprintUpdateInput>,
+		organizationId: ID,
+		tenantId: ID
+	): Promise<void> {
+		const sameDay = (a: Date | string | null | undefined, b: Date | string | null | undefined) =>
+			(a ? new Date(a).getTime() : null) === (b ? new Date(b).getTime() : null);
+		const activating =
+			changes.status === OrganizationSprintStatusEnum.ACTIVE && stored.status !== OrganizationSprintStatusEnum.ACTIVE;
+		const moving =
+			('startDate' in changes && !sameDay(changes.startDate, stored.startDate)) ||
+			('endDate' in changes && !sameDay(changes.endDate, stored.endDate));
+		const completing = changes.status === OrganizationSprintStatusEnum.COMPLETED || changes.isActive === false;
+		if ((!activating && !moving) || completing) return;
+		const organizationSprints = await this.typeOrmRepository.find({ where: { tenantId, organizationId } });
+		const conflict = sprintConflict(
+			organizationSprints,
+			{
+				status: changes.status ?? stored.status,
+				startDate: 'startDate' in changes ? changes.startDate : stored.startDate,
+				endDate: 'endDate' in changes ? changes.endDate : stored.endDate
+			},
+			stored.id
+		);
+		if (conflict) {
+			throw new BadRequestException(sprintConflictMessage(conflict));
+		}
+	}
+
+	/**
 	 * Completes a sprint the way Hubstaff Tasks does: the sprint is marked completed and its unfinished tasks
 	 * move on, to the organization's next sprint (created from this one's length when there is none), to the
 	 * backlog, or to a sprint the caller names. [GARD] The tasks of every project move: a sprint is the organization's. Each move into a sprint is written to the sprint task history.
@@ -289,11 +328,15 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 			let toSprint: OrganizationSprint | null = null;
 			let createdNextSprint = false;
 			if (moveTo === 'next' && next) {
-				// [GARD] The new sprint starts as this one ends, the only open one of the organization.
+				// [GARD] The new sprint starts as this one ends; it may not overlap a sprint planned ahead already.
 				const organizationSprints = await sprintRepository.find({ where: { tenantId, organizationId } });
-				const open = blockingOpenSprint(organizationSprints, sprint.id);
-				if (open) {
-					throw new BadRequestException(`Complete the sprint "${open.name}" first: one sprint runs at a time.`);
+				const conflict = sprintConflict(
+					organizationSprints,
+					{ status: OrganizationSprintStatusEnum.UPCOMING, startDate: nextStart, endDate: nextEnd },
+					sprint.id
+				);
+				if (conflict) {
+					throw new BadRequestException(sprintConflictMessage(conflict));
 				}
 				const dayMs = 24 * 60 * 60 * 1000;
 				toSprint = await sprintRepository.save(
