@@ -21,6 +21,11 @@ export const TASK_SPRINT_PATH = 'task-sprint';
 export const TASK_SPRINT_LINK = `/pages/${TASK_SPRINT_PATH}`;
 export const TASK_SPRINT_NAV_ID = 'tasks-sprint';
 
+/** [GARD] Tasks → Moje zadania: the sprint board of one person's tasks (/pages/task-my), above Sprint. */
+export const TASK_MY_PATH = 'task-my';
+export const TASK_MY_LINK = `/pages/${TASK_MY_PATH}`;
+export const TASK_MY_NAV_ID = 'tasks-my-board';
+
 /** Settings → Keyboard shortcuts (`settings-sections`). */
 export const KEYBOARD_SETTINGS_PATH = 'keyboard-shortcuts';
 export const KEYBOARD_SETTINGS_LINK = `/pages/settings/${KEYBOARD_SETTINGS_PATH}`;

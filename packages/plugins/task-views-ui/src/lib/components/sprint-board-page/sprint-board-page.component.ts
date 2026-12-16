@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
 	NbButtonModule,
 	NbCardModule,
@@ -47,7 +47,6 @@ import {
 	currentSprint,
 	datedSprints,
 	SPRINT_COLUMN_STATUS,
-	SPRINT_COLUMNS,
 	SprintColumn,
 	sprintColumnOf
 } from '../../models/current-sprint';
@@ -56,7 +55,21 @@ import { TaskViewsAvailabilityService } from '../../services/task-views-availabi
 import { EMPTY_OPTIONS, TaskViewsOptionsService } from '../../services/task-views-options.service';
 import { BoardComponent } from '../board/board.component';
 import { browserStorage } from '../../models/last-view';
-import { readSprintBoardHidden, writeSprintBoardHidden } from '../../models/sprint-board-columns';
+import { readSprintBoardHidden, SprintBoardColumnsScope, writeSprintBoardHidden } from '../../models/sprint-board-columns';
+import {
+	ALL_SPRINTS,
+	boardColumnOf,
+	boardColumns,
+	EVERYONE,
+	initialFilters,
+	KnownPerson,
+	PERSON_TASKS_MAX,
+	personOptions,
+	TaskBoardMode,
+	tasksOfPerson,
+	taskSource
+} from '../../models/task-board-filters';
+import { personName } from '../../services/task-views-options.service';
 import { NO_PROJECT, pickedProjects, projectsOfTasks, tasksOfProjects } from '../../models/sprint-board-projects';
 import { hoursOf, planNextSprint, SprintPlan, sprintToClose } from '../../models/sprint-plan';
 import { SprintDialogComponent, SprintDialogResult } from '../sprint-dialog/sprint-dialog.component';
@@ -77,6 +90,10 @@ const SPRINT_PAGE = 100;
  *
  * [GARD] A sprint belongs to the organization: the board shows its tasks of every project, each card naming the
  * task's project, and the project filter beside the sprint keeps the board to one project or to several.
+ *
+ * [GARD] The same page is Tasks → Moje zadania (route data `boardMode: 'mine'`): the same board and filters, opened on
+ * the reader's tasks of the current sprint, with "every sprint" among the sprints and no "Nie przypisane" column; the
+ * sprint's own actions (new sprint, edit, add tasks, figures) stay on Sprint.
  */
 @Component({
 	selector: 'ngx-task-views-sprint-board-page',
@@ -111,13 +128,27 @@ export class SprintBoardPageComponent implements OnInit {
 	private readonly host = inject(ElementRef<HTMLElement>);
 	private readonly dialogs = inject(NbDialogService);
 	private readonly menus = inject(NbMenuService);
+	private readonly route = inject(ActivatedRoute);
+
+	/** [GARD] Sprint (the sprint's tasks of everyone) or Moje zadania (one person's tasks), from the route. */
+	protected readonly mode: TaskBoardMode = this.route.snapshot?.data?.['boardMode'] === 'mine' ? 'mine' : 'sprint';
+	protected readonly allSprintsValue = ALL_SPRINTS;
+	protected readonly everyoneValue = EVERYONE;
+	/** [GARD] The signed-in person's employee (null for a user who is no employee). */
+	protected readonly meId = signal<string | null>(null);
+	/** [GARD] No sprint filter: every task of the person picked (Moje zadania only). */
+	protected readonly allSprints = signal(false);
+	/** [GARD] The person's tasks were more than the board reads at once. */
+	protected readonly truncated = signal<number | null>(null);
+	/** [GARD] The organization's people the reader may list (for the person filter). */
+	private readonly members = signal<KnownPerson[]>([]);
 	/** The language, so the names of the columns follow a change of it. */
 	private readonly language = this.translate.currentLang;
 
 	protected readonly scope = signal<TaskViewsScope | null>(null);
 	/** The columns the person hides on this tab, kept in the browser (the tab has no saved view). */
 	protected readonly hiddenColumns = signal<string[]>([]);
-	private columnsScope: { userId?: string | null; organizationId?: string | null } = {};
+	private columnsScope: SprintBoardColumnsScope = {};
 	protected readonly sprints = signal<IOrganizationSprint[]>([]);
 	protected readonly sprintId = signal<ID | null>(null);
 	protected readonly tasks = signal<ITask[]>([]);
@@ -169,9 +200,9 @@ export class SprintBoardPageComponent implements OnInit {
 		return summary ? { planned: hoursOf(summary.estimateSeconds), worked: hoursOf(summary.workedSeconds) } : null;
 	});
 	protected readonly perPerson = computed(() => {
-		const people = this.people();
+		const people = this.busyPeople();
 		if (!people.length) return null;
-		const total = people.reduce((sum, person) => sum + person.count, 0);
+		const total = people.reduce((sum, person) => sum + (person.count ?? 0), 0);
 		return String(Math.round((total / people.length) * 10) / 10).replace('.', ',');
 	});
 
@@ -184,7 +215,11 @@ export class SprintBoardPageComponent implements OnInit {
 			return named && named !== key ? { ...status, label: named } : status;
 		});
 	});
-	protected readonly sprint = computed(() => this.sprints().find((s) => s.id === this.sprintId()) ?? null);
+	protected readonly sprint = computed(() =>
+		this.allSprints() ? null : (this.sprints().find((s) => s.id === this.sprintId()) ?? null)
+	);
+	/** [GARD] Where the tasks are read from, for the filters set. */
+	protected readonly source = computed(() => taskSource(this.sprintId(), this.allSprints(), this.employeeId()));
 	protected readonly isCurrent = computed(() => {
 		const sprint = this.sprint();
 		return !!sprint && sprint.id === currentSprint(this.sprints())?.id;
@@ -198,26 +233,19 @@ export class SprintBoardPageComponent implements OnInit {
 	protected readonly projects = computed(() => projectsOfTasks(this.tasks()));
 	/** [GARD] The picked projects this sprint has tasks in: what the filter shows as picked, and filters by. */
 	protected readonly shownProjectIds = computed(() => pickedProjects(this.projectIds(), this.projects()));
-	/** The people with a task in the sprint, by name, with how many tasks each has in it. */
+	/**
+	 * [GARD] The people of the person filter: the reader first, then the organization's people and anyone on a task
+	 * read, by name; with how many of the sprint's tasks are theirs when a sprint is read.
+	 */
 	protected readonly people = computed(() => {
-		const names = new Map(this.options().assignees.map((person) => [String(person.id), person.label]));
-		const counted = new Map<string, number>();
-		for (const task of this.tasks())
-			for (const member of task.members ?? []) {
-				const id = String(member.id);
-				counted.set(id, (counted.get(id) ?? 0) + 1);
-			}
-		return [...counted.entries()]
-			.map(([id, count]) => ({
-				id,
-				count,
-				name:
-					names.get(id) ??
-					[(this.memberOf(id)?.user?.firstName ?? ''), (this.memberOf(id)?.user?.lastName ?? '')].join(' ').trim() ??
-					id
-			}))
-			.sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+		const known = [
+			...this.options().assignees.map((person) => ({ id: String(person.id), label: person.label })),
+			...this.members()
+		];
+		return personOptions(known, this.tasks(), this.meId(), this.source().kind === 'sprint');
 	});
+	/** [GARD] The people with a task in the sprint (the head's „per person” figure). */
+	private readonly busyPeople = computed(() => this.people().filter((person) => (person.count ?? 0) > 0));
 	/**
 	 * The tasks the board shows: the sprint's, of the picked projects only when some are picked ([GARD]), and of the
 	 * picked employee only when one is picked.
@@ -225,9 +253,7 @@ export class SprintBoardPageComponent implements OnInit {
 	protected readonly shownTasks = computed(() => {
 		const employee = this.employeeId();
 		const ofProjects = tasksOfProjects(this.tasks(), this.shownProjectIds());
-		const mine = employee
-			? ofProjects.filter((task) => (task.members ?? []).some((m) => String(m.id) === employee))
-			: ofProjects;
+		const mine = tasksOfPerson(ofProjects, employee);
 		// The picked person first on each card of a shared task, so the card reads as theirs.
 		const shown = employee
 			? mine.map((task) => ({
@@ -245,7 +271,7 @@ export class SprintBoardPageComponent implements OnInit {
 	/** The board's own columns (the office's workflow), named in the reader's language. */
 	protected readonly columns = computed(() => {
 		this.language();
-		return SPRINT_COLUMNS.map((key, order) => ({
+		return boardColumns(this.mode).map((key, order) => ({
 			id: key as ID,
 			label: this.translate.instant(`TASK_VIEWS.SPRINT.COLUMN.${key}`),
 			value: key,
@@ -253,33 +279,41 @@ export class SprintBoardPageComponent implements OnInit {
 			color: null
 		}));
 	});
+	/** [GARD] The marker of the cards for AI review: which tasks Claude, the Scrum Master, can take. */
+	protected readonly aiMarker = computed(() => {
+		this.language();
+		return {
+			column: 'ai-review',
+			label: this.translate.instant('TASK_VIEWS.MY.AI_MARK'),
+			title: this.translate.instant('TASK_VIEWS.MY.AI_MARK_TITLE')
+		};
+	});
 	/** Each task under its column: the board files it by the column's key, in place of its status. */
 	protected readonly boardTasks = computed(() => {
 		const statuses = this.options().status;
 		return this.shownTasks().map(
 			(task) => {
-				const column = sprintColumnOf(task, statuses);
+				const column = boardColumnOf(sprintColumnOf(task, statuses), this.mode);
 				return { ...task, taskStatusId: column, taskStatus: undefined, status: column } as unknown as ITask;
 			}
 		);
 	});
-
-	private memberOf(id: string) {
-		for (const task of this.tasks()) {
-			const member = (task.members ?? []).find((m) => String(m.id) === id);
-			if (member) return member;
-		}
-		return null;
-	}
 
 	/** [GARD] The projects picked beside the sprint (an empty pick shows every project). */
 	protected pickProjects(ids: string[] | null): void {
 		this.projectIds.set((ids ?? []).filter(Boolean).map(String));
 	}
 
-	/** Another employee picked beside the sprint ('' for everyone). */
+	/** Another person picked beside the sprint (`EVERYONE` for everyone); with no sprint filter, their tasks are read. */
 	protected pickEmployee(id: string | null): void {
-		this.employeeId.set(id || null);
+		this.employeeId.set(id && id !== EVERYONE ? id : null);
+		if (this.allSprints()) void this.loadTasks();
+	}
+
+	/** [GARD] A person as the filter names them: the reader as „Ja”. */
+	protected personLabel(person: { name: string; me: boolean }): string {
+		const me = this.translate.instant('TASK_VIEWS.MY.ME');
+		return person.me ? (person.name ? `${me} (${person.name})` : me) : person.name;
 	}
 	protected readonly dates = computed(() => {
 		const sprint = this.sprint();
@@ -297,9 +331,20 @@ export class SprintBoardPageComponent implements OnInit {
 		);
 		scope$.subscribe((scope) => {
 			this.scope.set({ organizationId: scope.organizationId, ...(scope.tenantId ? { tenantId: scope.tenantId } : {}) });
-			this.columnsScope = { userId: scope.userId, organizationId: scope.organizationId };
+			this.columnsScope = { userId: scope.userId, organizationId: scope.organizationId, board: this.mode };
+			const me = this.myEmployeeId();
+			this.meId.set(me);
+			const filters = initialFilters(
+				this.mode,
+				(this.route.snapshot?.queryParams ?? {}) as Record<string, string>,
+				me
+			);
+			this.employeeId.set(filters.employeeId);
+			this.allSprints.set(filters.allSprints);
+			this.projectIds.set(filters.projectIds);
+			void this.loadMembers();
 			this.hiddenColumns.set(readSprintBoardHidden(browserStorage(), this.columnsScope));
-			void this.loadSprints();
+			void this.loadSprints(filters.sprintId as ID | null);
 		});
 		scope$
 			.pipe(switchMap((scope) => this.optionsService.options(scope)))
@@ -311,6 +356,41 @@ export class SprintBoardPageComponent implements OnInit {
 				takeUntilDestroyed(this.destroyRef)
 			)
 			.subscribe(({ item }) => (item.data === 'edit' ? void this.editSprint() : void this.deleteSprint()));
+	}
+
+	/** [GARD] The signed-in user's employee, as the store has the user. */
+	private myEmployeeId(): string | null {
+		try {
+			const user = this.store.user as { employee?: { id?: string } | null; employeeId?: string | null } | null;
+			const id = user?.employee?.id ?? user?.employeeId ?? null;
+			return id ? String(id) : null;
+		} catch {
+			return null;
+		}
+	}
+
+	/**
+	 * [GARD] The organization's people for the person filter, by the list every employee may read (an organization
+	 * viewer gets everyone, an employee the people of their teams and projects); without it, the filter offers the
+	 * people of the tasks read.
+	 */
+	private async loadMembers(): Promise<void> {
+		const scope = this.scope();
+		if (!scope) return;
+		try {
+			let params = new HttpParams().set('organizationId', scope.organizationId);
+			if (scope.tenantId) params = params.set('tenantId', scope.tenantId);
+			const answer = await firstValueFrom(
+				this.http.get<IPagination<Parameters<typeof personName>[0]>>(`${API_PREFIX}/employee/members`, { params })
+			);
+			this.members.set(
+				(answer?.items ?? [])
+					.filter((person) => !!person.id)
+					.map((person) => ({ id: String(person.id), label: personName(person) || String(person.id) }))
+			);
+		} catch {
+			this.members.set([]);
+		}
 	}
 
 	/** Hides the columns given, at once, and keeps them for the next visit. */
@@ -344,9 +424,15 @@ export class SprintBoardPageComponent implements OnInit {
 		}
 	}
 
-	/** Another sprint picked above the board. */
-	protected pick(id: ID): void {
-		this.sprintId.set(id);
+	/** Another sprint picked above the board ([GARD] or, on Moje zadania, every sprint). */
+	protected pick(id: ID | string): void {
+		if (id === ALL_SPRINTS) {
+			if (this.mode !== 'mine') return;
+			this.allSprints.set(true);
+		} else {
+			this.allSprints.set(false);
+			this.sprintId.set(id as ID);
+		}
 		void this.loadTasks();
 	}
 
@@ -354,15 +440,24 @@ export class SprintBoardPageComponent implements OnInit {
 	protected today(): void {
 		const sprint = currentSprint(this.sprints());
 		if (sprint) this.pick(sprint.id as ID);
+		else if (this.allSprints()) {
+			this.allSprints.set(false);
+			void this.loadTasks();
+		}
 	}
 
-	/** Every task of the sprint, page after page. */
+	/**
+	 * Every task of the sprint, page after page; [GARD] with no sprint filter, every task of the person picked (at
+	 * most {@link PERSON_TASKS_MAX}).
+	 */
 	protected async loadTasks(): Promise<void> {
 		const scope = this.scope();
-		const sprintId = this.sprintId();
+		const source = this.source();
 		const read = ++this.read;
-		if (!scope || !sprintId) {
+		this.truncated.set(null);
+		if (!scope || source.kind === 'none') {
 			this.tasks.set([]);
+			this.summary.set(null);
 			this.loading.set(false);
 			return;
 		}
@@ -370,13 +465,17 @@ export class SprintBoardPageComponent implements OnInit {
 		this.failed.set(false);
 		try {
 			const tasks: ITask[] = [];
+			let total = 0;
 			// The tasks' pagination counts its pages from 1 (`skip` is the page, not a row offset).
 			for (let page = 1; ; page++) {
 				let params = new HttpParams()
 					.set('where[organizationId]', scope.organizationId)
-					.set('where[organizationSprintId]', sprintId)
 					.set('take', SPRINT_PAGE)
 					.set('skip', page);
+				params =
+					source.kind === 'sprint'
+						? params.set('where[organizationSprintId]', source.sprintId)
+						: params.append('filters[members][]', source.employeeId);
 				if (scope.tenantId) params = params.set('where[tenantId]', scope.tenantId);
 				for (const relation of TASK_VIEWS_RELATIONS) params = params.append('relations[]', relation);
 				const answer = await firstValueFrom(
@@ -384,12 +483,15 @@ export class SprintBoardPageComponent implements OnInit {
 				);
 				const items = answer?.items ?? [];
 				tasks.push(...items);
-				if (!items.length || tasks.length >= (answer?.total ?? 0)) break;
+				total = answer?.total ?? 0;
+				if (!items.length || tasks.length >= total) break;
+				if (source.kind === 'person' && tasks.length >= PERSON_TASKS_MAX) break;
 			}
 			if (read === this.read) {
 				this.tasks.set(tasks);
+				if (source.kind === 'person' && total > tasks.length) this.truncated.set(total);
 				this.fitSoon();
-				void this.loadSummary(sprintId, read);
+				if (source.kind === 'sprint' && this.mode === 'sprint') void this.loadSummary(source.sprintId as ID, read);
 			}
 		} catch {
 			if (read === this.read) this.failed.set(true);

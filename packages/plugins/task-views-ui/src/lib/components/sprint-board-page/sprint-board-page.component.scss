@@ -88,6 +88,13 @@
   }
 }
 
+// [GARD] The person's tasks were more than the board reads at once.
+.truncated {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  color: var(--text-hint-color);
+}
+
 .state {
   display: flex;
   align-items: center;

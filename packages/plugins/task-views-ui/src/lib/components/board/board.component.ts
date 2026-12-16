@@ -107,6 +107,8 @@ export class BoardComponent {
 	readonly editable = input(false);
 	/** The ids of the columns the view hides (for the board's field); their cards are not shown either. */
 	readonly hidden = input<string[]>([]);
+	/** [GARD] The column whose cards carry a small marker (the sprint board's "Do sprawdzenia AI"), with its words. */
+	readonly marker = input<{ column: string; label: string; title: string } | null>(null);
 
 	readonly opened = output<ID>();
 	readonly moved = output<BoardMove>();
@@ -209,6 +211,7 @@ export class BoardComponent {
 		const worked = this.worked();
 		const field = board.field;
 		const records = this.records();
+		const marker = this.marker();
 		const props: TaskBoardProps = {
 			columns: this.allColumns().filter((column) => !hidden.has(column.id)),
 			cards: board.cards.filter((card) => !hidden.has(card.column)).map(({ task, ...card }) => ({
@@ -216,7 +219,8 @@ export class BoardComponent {
 				due: task.dueDate ? formatDate(dueDateShown(task.dueDate), 'd.MM.y', this.locale) : null,
 				overdue: isOverdue(task),
 				estimate: Number(task.estimate) > 0 ? Number(task.estimate) : null,
-				worked: worked.get(String(task.id)) ?? null
+				worked: worked.get(String(task.id)) ?? null,
+				marker: marker && card.column === marker.column ? { label: marker.label, title: marker.title } : null
 			})),
 			editable: this.editable() && board.movable,
 			canDrop: (column) => !!moveChanges(field, column, records),

@@ -24,6 +24,7 @@ import {
 	KEYBOARD_SETTINGS_NAV_ID,
 	SETTINGS_NAV_SECTION_ID,
 	TASK_VIEW_ACTIONS_SLOT,
+	TASK_MY_NAV_ID,
 	TASK_SPRINT_NAV_ID,
 	TASK_VIEWS_NAV_ID,
 	TASK_VIEWS_NAV_SECTION_ID
@@ -32,12 +33,14 @@ import {
 	KEYBOARD_SETTINGS_ROUTE,
 	lastViewRedirect,
 	registerTaskViewsEntryPoints,
+	TASK_MY_PAGE_ROUTE,
 	TASK_REFERENCE_EXTENSION,
 	TASK_VIEWS_CHILD_ROUTES,
 	TASK_VIEWS_PAGE_ROUTE,
 	TaskViewsUiPlugin
 } from './task-views-ui.plugin';
 import en from '../i18n/en.json';
+import pl from '../i18n/pl.json';
 
 function injectorWith(available$: Subject<boolean>) {
 	const nav = { addNavMenuItems: jest.fn() };
@@ -66,6 +69,10 @@ describe('TaskViewsUiPlugin', () => {
 		// The entry lands on the view opened last (my tasks when none is remembered).
 		expect(TASK_VIEWS_CHILD_ROUTES[0].redirectTo).toBe(lastViewRedirect);
 		expect(KEYBOARD_SETTINGS_ROUTE).toMatchObject({ location: 'settings-sections', path: 'keyboard-shortcuts' });
+		// [GARD] Moje zadania: the sprint board in its "mine" mode, for the same readers as the views.
+		expect(TASK_MY_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'task-my' });
+		expect(TASK_MY_PAGE_ROUTE.data?.['boardMode']).toBe('mine');
+		expect(TASK_MY_PAGE_ROUTE.data?.['permissions']).toEqual(TASK_VIEWS_PAGE_ROUTE.data?.['permissions']);
 		expect(TaskViewsUiPlugin.extensions).toEqual([TASK_REFERENCE_EXTENSION]);
 		expect(TASK_VIEW_ACTIONS_SLOT).toBe(PAGE_EXTENSION_SLOTS.TASK_VIEW_ACTIONS);
 	});
@@ -102,7 +109,11 @@ describe('TaskViewsUiPlugin', () => {
 		registerTaskViewsEntryPoints(injector);
 		available$.next(true);
 		expect(nav.addNavMenuItems).toHaveBeenCalledWith(
-			[expect.objectContaining({ id: TASK_VIEWS_NAV_ID }), expect.objectContaining({ id: TASK_SPRINT_NAV_ID })],
+			[
+				expect.objectContaining({ id: TASK_VIEWS_NAV_ID }),
+				expect.objectContaining({ id: TASK_MY_NAV_ID }),
+				expect.objectContaining({ id: TASK_SPRINT_NAV_ID })
+			],
 			TASK_VIEWS_NAV_SECTION_ID
 		);
 		expect(nav.addNavMenuItems).toHaveBeenCalledWith(
@@ -132,6 +143,19 @@ describe('TaskViewsUiPlugin', () => {
 		expect(Object.keys(handlers).sort()).toEqual([...globals].sort());
 		handlers['goMine']();
 		expect(router.navigateByUrl).toHaveBeenCalledWith(GO_TO_LINKS['goMine']);
+	});
+
+	it('[GARD] has every English text in Polish too', () => {
+		const missing: string[] = [];
+		const walk = (a: Record<string, unknown>, b: Record<string, unknown> | undefined, path: string) => {
+			for (const [key, value] of Object.entries(a)) {
+				const other = b?.[key];
+				if (value && typeof value === 'object') walk(value as never, other as never, `${path}${key}.`);
+				else if (typeof other !== 'string' || !other) missing.push(`${path}${key}`);
+			}
+		};
+		walk(en as never, pl as never, '');
+		expect(missing).toEqual([]);
 	});
 
 	it('names every command and context in English', () => {

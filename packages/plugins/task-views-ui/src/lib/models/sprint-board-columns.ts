@@ -6,10 +6,14 @@ const PREFIX = 'gauzy_sprint_board_hidden_columns';
 export interface SprintBoardColumnsScope {
 	userId?: string | null;
 	organizationId?: string | null;
+	/** [GARD] The board: Sprint (the default, its key as before) or Moje zadania, each keeping its own columns. */
+	board?: 'sprint' | 'mine';
 }
 
 export function sprintBoardColumnsKey(scope: SprintBoardColumnsScope): string | null {
-	return scope.userId && scope.organizationId ? `${PREFIX}_${scope.userId}_${scope.organizationId}` : null;
+	if (!scope.userId || !scope.organizationId) return null;
+	const key = `${PREFIX}_${scope.userId}_${scope.organizationId}`;
+	return scope.board === 'mine' ? `${key}_mine` : key;
 }
 
 /**

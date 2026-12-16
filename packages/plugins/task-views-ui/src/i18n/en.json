@@ -402,5 +402,18 @@
 			"taskLabels": "Add or remove labels",
 			"taskDueDate": "Set the due date"
 		}
+	},
+	"MY": {
+		"MENU": "My tasks",
+		"TITLE": "My tasks",
+		"ME": "Me",
+		"PERSON_FILTER": "Whose tasks",
+		"SPRINT_FILTER": "Sprint",
+		"ALL_MINE": "All my tasks",
+		"ALL_PERSON": "All tasks of the person",
+		"PICK_PERSON": "Pick a person to see all their tasks — or pick a sprint.",
+		"TRUNCATED": "Showing {{shown}} of {{total}} tasks — pick a sprint or a project to narrow it.",
+		"AI_MARK": "AI",
+		"AI_MARK_TITLE": "For AI review"
 	}
 }

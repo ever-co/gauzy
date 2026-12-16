@@ -14,6 +14,9 @@ import {
 	KEYBOARD_SETTINGS_NAV_ID,
 	KEYBOARD_SETTINGS_PATH,
 	SETTINGS_NAV_SECTION_ID,
+	TASK_MY_LINK,
+	TASK_MY_NAV_ID,
+	TASK_MY_PATH,
 	TASK_REFERENCE_EXTENSION_ID,
 	TASK_SPRINT_LINK,
 	TASK_SPRINT_NAV_ID,
@@ -94,6 +97,19 @@ export const TASK_SPRINT_PAGE_ROUTE: PluginRouteInput = {
 	data: TASK_VIEWS_PAGE_ROUTE.data
 };
 
+/**
+ * [GARD] `/pages/task-my`: Moje zadania, the same sprint board opened on the reader's tasks of the current sprint (the
+ * page reads `boardMode` from the route).
+ */
+export const TASK_MY_PAGE_ROUTE: PluginRouteInput = {
+	location: 'page-sections',
+	path: TASK_MY_PATH,
+	loadComponent: () =>
+		import('./components/sprint-board-page/sprint-board-page.component').then((m) => m.SprintBoardPageComponent),
+	canActivate: [PermissionsGuard],
+	data: { ...TASK_VIEWS_PAGE_ROUTE.data, boardMode: 'mine' }
+};
+
 /** Settings → Keyboard shortcuts (`/pages/settings/keyboard-shortcuts`), every signed-in user's own. */
 export const KEYBOARD_SETTINGS_ROUTE: PluginRouteInput = {
 	location: 'settings-sections',
@@ -150,6 +166,19 @@ export const TASK_SPRINT_NAV_ITEM = {
 	}
 };
 
+/** [GARD] The Tasks → Moje zadania entry (the board), above Sprint. */
+export const TASK_MY_NAV_ITEM = {
+	id: TASK_MY_NAV_ID,
+	title: 'My tasks',
+	icon: 'fas fa-user-check',
+	link: TASK_MY_LINK,
+	pathMatch: 'prefix' as const,
+	data: {
+		translationKey: 'TASK_VIEWS.MY.MENU',
+		permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW]
+	}
+};
+
 /** The Settings → Keyboard shortcuts entry. */
 export const KEYBOARD_SETTINGS_NAV_ITEM = {
 	id: KEYBOARD_SETTINGS_NAV_ID,
@@ -182,6 +211,7 @@ export function registerTaskViewsEntryPoints(injector: Injector): Subscription {
 			nav.addNavMenuItems(
 				[
 					{ ...TASK_VIEWS_NAV_ITEM, data: { ...TASK_VIEWS_NAV_ITEM.data, hide } },
+					{ ...TASK_MY_NAV_ITEM, data: { ...TASK_MY_NAV_ITEM.data, hide } },
 					{ ...TASK_SPRINT_NAV_ITEM, data: { ...TASK_SPRINT_NAV_ITEM.data, hide } }
 				] as never,
 				TASK_VIEWS_NAV_SECTION_ID
@@ -206,7 +236,7 @@ export function registerTaskViewsEntryPoints(injector: Injector): Subscription {
 const declarative = defineDeclarativePlugin('task-views', {
 	version: '0.1.0',
 	location: TASK_VIEWS_SECTIONS_LOCATION,
-	routes: [TASK_VIEWS_PAGE_ROUTE, TASK_SPRINT_PAGE_ROUTE, KEYBOARD_SETTINGS_ROUTE],
+	routes: [TASK_VIEWS_PAGE_ROUTE, TASK_SPRINT_PAGE_ROUTE, TASK_MY_PAGE_ROUTE, KEYBOARD_SETTINGS_ROUTE],
 	extensions: [TASK_REFERENCE_EXTENSION],
 	permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW],
 	translationNamespace: 'TASK_VIEWS',

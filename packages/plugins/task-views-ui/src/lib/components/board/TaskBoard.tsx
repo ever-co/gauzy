@@ -25,6 +25,8 @@ export interface TaskBoardCard {
 	estimate: number | null;
 	/** The time logged on the task, in seconds (null while unknown). */
 	worked: number | null;
+	/** [GARD] A small marker on the card (the tasks for AI review), or none. */
+	marker?: { label: string; title: string } | null;
 }
 
 export interface TaskBoardColumn {
@@ -72,6 +74,17 @@ const PEOPLE_SHOWN = 3;
 const styles: Record<string, CSSProperties> = {
 	head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0 },
 	reference: { fontSize: '0.75rem', color: 'var(--text-hint-color)', whiteSpace: 'nowrap' },
+	marker: {
+		fontSize: '0.625rem',
+		fontWeight: 700,
+		letterSpacing: '0.04em',
+		padding: '1px 5px',
+		borderRadius: 4,
+		background: 'var(--color-info-transparent-default, rgba(0, 149, 255, 0.12))',
+		color: 'var(--color-info-default, #0095ff)',
+		whiteSpace: 'nowrap',
+		flexShrink: 0
+	},
 	project: {
 		fontSize: '0.6875rem',
 		padding: '1px 6px',
@@ -229,9 +242,14 @@ export const TaskBoard: FC<TaskBoardProps> = ({ columns, cards, editable, canDro
 				const open = () => latest.current.onOpen(task.taskId);
 				return (
 					<>
-						{(task.reference || task.project) && (
+						{(task.reference || task.project || task.marker) && (
 							<div style={styles.head}>
 								<span style={styles.reference}>{task.reference}</span>
+								{task.marker && (
+									<span style={styles.marker} title={task.marker.title} data-test="board-card-marker">
+										{task.marker.label}
+									</span>
+								)}
 								{task.project && (
 									<span style={styles.project} title={task.project}>
 										{task.project}

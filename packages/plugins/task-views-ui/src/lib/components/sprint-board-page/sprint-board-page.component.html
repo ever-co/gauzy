@@ -3,12 +3,19 @@
 		<nb-card-body></nb-card-body>
 	</nb-card>
 } @else {
-	<div class="sprint-page" data-test="sprint-board-page">
+	<div class="sprint-page" data-test="sprint-board-page" [attr.data-mode]="mode">
 		<div class="page-head">
 			<div class="view-title">
-				<h4 data-test="sprint-title">{{ sprint()?.name || ('TASK_VIEWS.SPRINT.TITLE' | translate) }}</h4>
-				@if (dates()) {
-					<span class="badge" data-test="sprint-dates">{{ dates() }}</span>
+				@if (mode === 'mine') {
+					<h4 data-test="sprint-title">{{ 'TASK_VIEWS.MY.TITLE' | translate }}</h4>
+					@if (sprint(); as shown) {
+						<span class="badge" data-test="sprint-dates">{{ dates() ? shown.name + ' · ' + dates() : shown.name }}</span>
+					}
+				} @else {
+					<h4 data-test="sprint-title">{{ sprint()?.name || ('TASK_VIEWS.SPRINT.TITLE' | translate) }}</h4>
+					@if (dates()) {
+						<span class="badge" data-test="sprint-dates">{{ dates() }}</span>
+					}
 				}
 				@if (sprint() && !isCurrent()) {
 					<span class="unsaved">{{ 'TASK_VIEWS.SPRINT.NOT_CURRENT' | translate }}</span>
@@ -16,54 +23,62 @@
 				<span class="count">{{ 'TASK_VIEWS.VIEW.COUNT' | translate: { count: shownTasks().length } }}</span>
 			</div>
 			<div class="switcher-end">
-				@if (projects().length) {
-					<!-- [GARD] The sprint holds tasks of every project: one project or several can be picked; none shows all. -->
-					<nb-select
-						class="project-select"
-						size="small"
-						multiple
-						data-test="sprint-project-select"
-						[placeholder]="'TASK_VIEWS.SPRINT.ALL_PROJECTS' | translate"
-						[attr.aria-label]="'TASK_VIEWS.SPRINT.PROJECT_FILTER' | translate"
-						[selected]="shownProjectIds()"
-						(selectedChange)="pickProjects($event)"
-					>
-						@for (project of projects(); track project.id) {
-							<nb-option [value]="project.id">
-								{{ project.id === noProject ? ('TASK_VIEWS.SPRINT.NO_PROJECT' | translate) : project.name }}
-								({{ project.count }})
-							</nb-option>
-						}
-					</nb-select>
-				}
-				@if (people().length) {
-					<nb-select
-						class="employee-select"
-						size="small"
-						data-test="sprint-employee-select"
-						[selected]="employeeId() ?? ''"
-						(selectedChange)="pickEmployee($event)"
-					>
-						<nb-option value="">{{ 'TASK_VIEWS.SPRINT.EVERYONE' | translate }}</nb-option>
-						@for (person of people(); track person.id) {
-							<nb-option [value]="person.id">{{ person.name }} ({{ person.count }})</nb-option>
-						}
-					</nb-select>
-				}
-				@if (sprints().length > 1) {
+				<!-- [GARD] The sprint holds tasks of every project: one project or several can be picked; none shows all. -->
+				<nb-select
+					class="project-select"
+					size="small"
+					multiple
+					data-test="sprint-project-select"
+					[placeholder]="'TASK_VIEWS.SPRINT.ALL_PROJECTS' | translate"
+					[attr.aria-label]="'TASK_VIEWS.SPRINT.PROJECT_FILTER' | translate"
+					[selected]="shownProjectIds()"
+					(selectedChange)="pickProjects($event)"
+				>
+					@for (project of projects(); track project.id) {
+						<nb-option [value]="project.id">
+							{{ project.id === noProject ? ('TASK_VIEWS.SPRINT.NO_PROJECT' | translate) : project.name }}
+							({{ project.count }})
+						</nb-option>
+					}
+				</nb-select>
+				<!-- [GARD] Who: the reader („Ja”), anyone of the organization, or everyone. -->
+				<nb-select
+					class="employee-select"
+					size="small"
+					data-test="sprint-employee-select"
+					[attr.aria-label]="'TASK_VIEWS.MY.PERSON_FILTER' | translate"
+					[selected]="employeeId() ?? everyoneValue"
+					(selectedChange)="pickEmployee($event)"
+				>
+					<nb-option [value]="everyoneValue">{{ 'TASK_VIEWS.SPRINT.EVERYONE' | translate }}</nb-option>
+					@for (person of people(); track person.id) {
+						<nb-option [value]="person.id">
+							{{ person.count === null ? personLabel(person) : personLabel(person) + ' (' + person.count + ')' }}
+						</nb-option>
+					}
+				</nb-select>
+				<!-- [GARD] Which sprint: sprints belong to the organization; Moje zadania can also show every sprint. -->
+				@if (sprints().length > 1 || mode === 'mine') {
 					<nb-select
 						class="sprint-select"
 						size="small"
 						data-test="sprint-select"
-						[selected]="sprintId()"
+						[attr.aria-label]="'TASK_VIEWS.MY.SPRINT_FILTER' | translate"
+						[selected]="allSprints() ? allSprintsValue : sprintId()"
 						(selectedChange)="pick($event)"
 					>
 						@for (item of sprints(); track item.id) {
 							<nb-option [value]="item.id">{{ item.name }}</nb-option>
 						}
+						@if (mode === 'mine') {
+							<nb-option [value]="allSprintsValue">{{
+								(employeeId() && employeeId() === meId() ? 'TASK_VIEWS.MY.ALL_MINE' : 'TASK_VIEWS.MY.ALL_PERSON')
+									| translate
+							}}</nb-option>
+						}
 					</nb-select>
 				}
-				@if (sprint() && !isCurrent()) {
+				@if ((sprint() && !isCurrent()) || (allSprints() && sprints().length)) {
 					<button nbButton size="small" status="basic" type="button" (click)="today()">
 						{{ 'TASK_VIEWS.SPRINT.TODAY' | translate }}
 					</button>
@@ -79,7 +94,7 @@
 				>
 					<nb-icon icon="refresh-outline"></nb-icon>
 				</button>
-				@if (canEdit() && sprint()) {
+				@if (mode === 'sprint' && canEdit() && sprint()) {
 					<button
 						nbButton
 						size="small"
@@ -93,7 +108,7 @@
 						{{ 'TASK_VIEWS.SPRINT.ADD_EXISTING' | translate }}
 					</button>
 				}
-				@if (canManage() && sprint()) {
+				@if (mode === 'sprint' && canManage() && sprint()) {
 					<button
 						nbButton
 						size="small"
@@ -110,7 +125,7 @@
 						<nb-icon icon="more-horizontal-outline"></nb-icon>
 					</button>
 				}
-				@if (canManage()) {
+				@if (mode === 'sprint' && canManage()) {
 					<div class="new-sprint">
 						<button
 							nbButton
@@ -134,7 +149,7 @@
 			</div>
 		</div>
 
-		@if (sprint(); as shown) {
+		@if (mode === 'sprint' && sprint(); as shown) {
 			<div class="sprint-facts" data-test="sprint-facts">
 				<div class="fact">
 					<span class="fact-label">{{ 'TASK_VIEWS.SPRINT.PERIOD' | translate }}</span>
@@ -182,9 +197,19 @@
 							{{ 'TASK_VIEWS.RETRY' | translate }}
 						</button>
 					</p>
-				} @else if (!loading() && !sprint()) {
-					<p class="state" data-test="sprint-none">{{ 'TASK_VIEWS.SPRINT.NONE' | translate }}</p>
+				} @else if (!loading() && source().kind === 'none') {
+					<p class="state" data-test="sprint-none">
+						{{
+							(source().kind === 'none' && allSprints() ? 'TASK_VIEWS.MY.PICK_PERSON' : 'TASK_VIEWS.SPRINT.NONE')
+								| translate
+						}}
+					</p>
 				} @else {
+					@if (truncated(); as total) {
+						<p class="truncated" data-test="board-truncated">
+							{{ 'TASK_VIEWS.MY.TRUNCATED' | translate: { shown: tasks().length, total: total } }}
+						</p>
+					}
 					@defer (on immediate) {
 						<ngx-task-views-board
 							class="fill"
@@ -193,6 +218,7 @@
 							[records]="columns()"
 							[editable]="canEdit()"
 							[hidden]="hiddenColumns()"
+							[marker]="aiMarker()"
 							(opened)="openTask($event)"
 							(moved)="moveCard($event)"
 							(hiddenChange)="setHiddenColumns($event)"
