@@ -944,6 +944,26 @@ describe('driving an operation forwards', () => {
 		expect(operations.rows[0].state?.variables).not.toHaveProperty('done');
 	});
 
+	it('leaves the running step with its new owner when a checkpoint loses the lease', async () => {
+		const { service, registry, operations, steps, define } = runtime();
+		const step: IOperationStepDefinition = {
+			...define(['charge']).steps[0],
+			async invoke(_input, context) {
+				operations.rows[0].lockedBy = 'replacement';
+				context.variables.done = ['stale'];
+				await context.checkpointVariables!();
+			}
+		};
+		registry.register(TYPE, { steps: [step] });
+		const { operation } = await service.start({ type: TYPE, input: { cartId: CART } });
+		await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'RUNNING' });
+		expect(operations.rows[0].state.variables).not.toHaveProperty('done');
+		expect(steps.rows[0].status).toBe('RUNNING');
+	});
+
 	it('gives a step its input explicitly: the request, the shared variables and the earlier outputs', async () => {
 		const { service, registry, trace, define } = runtime();
 

@@ -7224,7 +7224,12 @@ describe('SubscriptionService — previewing the next billing', () => {
 		// The pause outlasts the period already paid for, so the next period starts when the pause ends.
 		expect(preview).toMatchObject({ amount: '120.000000', periodStart: MAY, periodEnd: monthAfter(MAY), nextBillingAt: MAY });
 
-		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: preview?.nextBillingAt });
+		const periodStart = await fixture.service.billingRunPeriodStart(fixture.subscription(SUBSCRIPTION) as Subscription, MAY);
+		expect(periodStart).toEqual(MAY);
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, {
+			asOf: preview?.nextBillingAt,
+			run: { operationId: 'paused-run', periodStart }
+		});
 
 		expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.PAID, amount: preview?.amount });
 		expect(new Date(outcome.periodStart as Date)).toEqual(MAY);

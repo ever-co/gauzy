@@ -1345,7 +1345,8 @@ export class OperationService extends CrudService<Operation> {
 	): Promise<{ operation: Operation; failure?: IOperationError }> {
 		const retry = definition.retry;
 		const maxAttempts = Math.max(1, retry?.maxAttempts ?? 1);
-		const variables = asRecord(operation.state?.variables);
+		// Step-local mutations must not leak into a managed row before an accepted checkpoint or completion.
+		const variables = structuredClone(asRecord(operation.state?.variables));
 
 		let attempt = step.attemptCount ?? 0;
 		let current = operation;
@@ -1391,6 +1392,11 @@ export class OperationService extends CrudService<Operation> {
 
 				return { operation: await this.recordStepSuccess(current, step, variables) };
 			} catch (error) {
+				// A replacement worker owns the running step. Never overwrite its progress or begin
+				// compensation from an attempt that lost the lease while saving a checkpoint.
+				if (error instanceof OperationLeaseLostError) {
+					throw error;
+				}
 				failure = toOperationError(error, step.name);
 
 				if (failure.retryable === false || attempt >= maxAttempts) {
@@ -1787,6 +1793,7 @@ export class OperationService extends CrudService<Operation> {
 		variables: Record<string, unknown>
 	): IOperationStepContext {
 		const operationId = operation.id as ID;
+		const checkpointOwner = operation.lockedBy;
 		// The answer the check starts from, and the moment it was read. The operation this attempt was
 		// handed was read from the row when the attempt renewed its lease, so it is a fresh start.
 		let cancelSnapshot = operation.state?.cancelRequested === true;
@@ -1805,14 +1812,14 @@ export class OperationService extends CrudService<Operation> {
 			checkpointVariables: async () => {
 				await this.mergeOperation(operation, (row) => {
 					if (
-						!operation.lockedBy ||
-						row.lockedBy !== operation.lockedBy ||
+						!checkpointOwner ||
+						row.lockedBy !== checkpointOwner ||
 						row.status !== OperationStatus.RUNNING ||
 						!row.leaseExpiresAt ||
 						new Date(row.leaseExpiresAt).getTime() <= Date.now() ||
 						(row.state?.cursor ?? 0) >= step.order
 					) {
-						throw new OperationLeaseLostError(operationId, operation.lockedBy ?? '', row.lockedBy ?? '');
+						throw new OperationLeaseLostError(operationId, checkpointOwner ?? '', row.lockedBy ?? '');
 					}
 					return { state: { ...row.state, variables: structuredClone(variables) } };
 				});
