@@ -80,6 +80,21 @@ describe('review-only analysis delegation', () => {
 		version = 'transferred';
 		await expect(broker.review(owner, job)).rejects.toThrow();
 	});
+	it('keeps a completed result when the post-receipt lookup fails temporarily', async () => {
+		const load = jest.fn(async () => ({ version, profile: 'Test skills' }));
+		broker = new AnalysisBroker({ load });
+		const peer = global.fetch;
+		global.fetch = async (url, options) => {
+			await peer(url, options);
+			await broker.read(proof('read', read()), read());
+			await broker.write(proof('return', returned()), returned());
+			load.mockRejectedValueOnce(new Error('database busy'));
+			return Response.json({ job, state: 'returned' });
+		};
+		await expect(broker.submit(owner, input)).rejects.toThrow('Analysis unavailable');
+		await expect(broker.review(owner, job)).resolves.toEqual({ ...returned(), state: 'returned' });
+	});
+
 	it('preserves a returned review on a failed lookup but permanently denies verified loss of access', async () => {
 		const load = jest.fn<ReturnType<import('./analysis-broker').LiveAccess['load']>, []>(async () => ({
 			version,

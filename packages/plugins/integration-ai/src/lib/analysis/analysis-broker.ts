@@ -157,12 +157,14 @@ export class AnalysisBroker {
 						receipt.state === 'running' ||
 						(receipt.state === 'returned' && row.state === 'returned'))
 			);
-			await this.authorize(row);
-			return { job, state: row.state };
 		} catch {
 			this.deny(row);
 			throw new Error('Analysis unavailable');
 		}
+		// The peer may have already returned the review. Only authorize can distinguish
+		// an unavailable access store from a verified denial at this point.
+		await this.authorize(row);
+		return { job, state: row.state };
 	}
 
 	private check(action: 'read' | 'return', token: unknown, body: unknown) {
