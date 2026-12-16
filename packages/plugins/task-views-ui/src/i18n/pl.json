@@ -458,7 +458,7 @@
 		"SHOW_MORE": "Pokaż kolejne {{count}}",
 		"NEXT_SPRINT": "Następny sprint",
 		"NEXT_HINT": "Załóż kolejny sprint, żeby planować dalej.",
-		"NEXT_BLOCKED": "Serwer pozwala dziś na jeden otwarty sprint naraz — następny można założyć dopiero po zakończeniu bieżącego (zakładka Sprint).",
+		"NEXT_BLOCKED": "Kolejny tydzień nachodzi na dni otwartego sprintu — popraw daty sprintów w zakładce Sprint.",
 		"NEW_SPRINT": "+ Nowy sprint",
 		"CURRENT": "bieżący",
 		"WORKDAYS": "{{count}} dni rob.",
@@ -481,6 +481,8 @@
 		"FAILED": "Nie udało się zapisać zmiany.",
 		"NO_RIGHT": "Nie masz prawa zmieniać zadań.",
 		"SPRINT_CREATED": "Utworzono {{name}}.",
-		"CLOSE": "Zamknij"
+		"CLOSE": "Zamknij",
+		"OVERLAP": "Te dni nachodzą na sprint {{name}} ({{dates}}) — wybierz dni po jego końcu.",
+		"SERVER_ONE_AT_A_TIME": "Serwer jeszcze nie pozwala planować kolejnego sprintu, zanim skończy się bieżący — potrzebna jest aktualizacja serwera (API)."
 	}
 }

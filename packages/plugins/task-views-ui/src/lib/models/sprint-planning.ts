@@ -1,6 +1,6 @@
 import { ITask } from '@gauzy/contracts';
 import { currentSprint, datedSprints } from './current-sprint';
-import { isOpenSprint, PlannableSprint } from './sprint-plan';
+import { isOpenSprint, nextSprintWeek, PlannableSprint } from './sprint-plan';
 
 /**
  * [GARD] Tasks → Planowane zadania: the tasks out of any sprint (the backlog, „Nieprzypisane”) beside the sprints still
@@ -47,9 +47,65 @@ export function planningSprints<T extends PlannableSprint>(sprints: readonly T[]
 	return { current: running, columns: open };
 }
 
-/** Whether a new sprint may be started: the platform keeps one open sprint at a time in the organization. */
-export function canStartSprint(sprints: readonly PlannableSprint[]): boolean {
-	return !sprints.some(isOpenSprint);
+const at = (value: string | Date | null | undefined): number | null => {
+	if (!value) return null;
+	const time = new Date(value).getTime();
+	return Number.isNaN(time) ? null : time;
+};
+
+/**
+ * The sprint a new one is planned after: the open sprint ending last (the running one, or the last one planned
+ * ahead); with none open, the last sprint of all. Null when there is no sprint.
+ */
+export function sprintToFollow<T extends PlannableSprint>(sprints: readonly T[]): T | null {
+	const byEnd = (list: readonly T[]) =>
+		[...list].filter((sprint) => at(sprint.endDate) !== null).sort((a, b) => at(a.endDate)! - at(b.endDate)!);
+	const open = byEnd(sprints.filter(isOpenSprint));
+	if (open.length) return open[open.length - 1];
+	const all = byEnd(sprints);
+	return all[all.length - 1] ?? null;
+}
+
+/**
+ * The open sprint whose days the given ones overlap (both ends counted), as the server refuses it; an open sprint
+ * without dates overlaps everything. Null when the days are free.
+ */
+export function overlappingSprint<T extends PlannableSprint>(
+	sprints: readonly T[],
+	days: { startDate: Date | string; endDate: Date | string }
+): T | null {
+	const start = at(days.startDate);
+	const end = at(days.endDate);
+	return (
+		sprints.filter(isOpenSprint).find((sprint) => {
+			const otherStart = at(sprint.startDate);
+			const otherEnd = at(sprint.endDate);
+			if (start === null || end === null || otherStart === null || otherEnd === null) return true;
+			return start <= otherEnd && otherStart <= end;
+		}) ?? null
+	);
+}
+
+/**
+ * Whether a new sprint may be planned: one sprint runs at a time, and the next ones are planned ahead in their own
+ * days. The new sprint takes the working week after {@link sprintToFollow}, so it may be planned when that week
+ * overlaps no open sprint.
+ */
+export function canStartSprint(sprints: readonly PlannableSprint[], today = new Date()): boolean {
+	return !overlappingSprint(sprints, nextSprintWeek(sprintToFollow(sprints), today));
+}
+
+/**
+ * The status a new sprint is saved with: active when its days have begun and no other sprint is active (only one
+ * runs at a time), else upcoming — planned ahead.
+ */
+export function newSprintStatus(
+	sprints: readonly PlannableSprint[],
+	startDate: Date,
+	now = Date.now()
+): 'active' | 'upcoming' {
+	const running = sprints.some((sprint) => isOpenSprint(sprint) && sprint.status === 'active');
+	return startDate.getTime() <= now && !running ? 'active' : 'upcoming';
 }
 
 /** Whether the backlog may be read further than its first page: only for one project or some words searched. */

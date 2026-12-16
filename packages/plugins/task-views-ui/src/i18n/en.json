@@ -428,7 +428,7 @@
 		"SHOW_MORE": "Show {{count}} more",
 		"NEXT_SPRINT": "Next sprint",
 		"NEXT_HINT": "Start the next sprint to plan further.",
-		"NEXT_BLOCKED": "The server keeps one open sprint at a time — the next one can be started once the current one is completed (Sprint tab).",
+		"NEXT_BLOCKED": "The next week overlaps an open sprint — correct the sprints' dates in the Sprint tab.",
 		"NEW_SPRINT": "+ New sprint",
 		"CURRENT": "current",
 		"WORKDAYS": "{{count}} working days",
@@ -451,6 +451,8 @@
 		"FAILED": "The change could not be saved.",
 		"NO_RIGHT": "You may not change tasks.",
 		"SPRINT_CREATED": "{{name}} created.",
-		"CLOSE": "Close"
+		"CLOSE": "Close",
+		"OVERLAP": "These days overlap the sprint {{name}} ({{dates}}) — pick days after it ends.",
+		"SERVER_ONE_AT_A_TIME": "The server does not yet allow planning the next sprint before the current one ends — the server (API) needs an update."
 	}
 }

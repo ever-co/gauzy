@@ -5,6 +5,9 @@ import {
 	backlogNarrowed,
 	canShowMore,
 	canStartSprint,
+	newSprintStatus,
+	overlappingSprint,
+	sprintToFollow,
 	estimateHours,
 	filterPlanningTasks,
 	hoursText,
@@ -63,8 +66,44 @@ describe('sprint planning', () => {
 	it('starts a new sprint only when none is open (one sprint at a time)', () => {
 		expect(canStartSprint([])).toBe(true);
 		expect(canStartSprint([{ id: 'a', status: 'completed' }])).toBe(true);
+		// An open sprint without dates cannot be planned around.
 		expect(canStartSprint([{ id: 'a', status: 'active' }])).toBe(false);
 		expect(canStartSprint([{ id: 'a', status: 'upcoming' }])).toBe(false);
+	});
+
+	describe('planning the next sprint while one runs', () => {
+		const today = new Date(2026, 11, 17, 10);
+		const running = sprint('1', '2026-12-16T00:00:00', '2026-12-18T23:59:59', { status: 'active', isActive: true });
+		const planned = sprint('2', '2026-12-21T00:00:00', '2026-12-25T23:59:59', { status: 'upcoming', isActive: true });
+		const done = sprint('0', '2026-12-07T00:00:00', '2026-12-11T23:59:59', { status: 'completed' });
+
+		it('may plan the next sprint while the current one is open', () => {
+			expect(canStartSprint([done, running], today)).toBe(true);
+			expect(canStartSprint([done, running, planned], today)).toBe(true);
+		});
+
+		it('plans after the open sprint ending last, else after the last sprint', () => {
+			expect(sprintToFollow([done, running])?.id).toBe('1');
+			expect(sprintToFollow([done, planned, running])?.id).toBe('2');
+			expect(sprintToFollow([done])?.id).toBe('0');
+			expect(sprintToFollow([])).toBeNull();
+		});
+
+		it('finds the open sprint whose days the new ones overlap, both ends counted', () => {
+			const week = (start: string, end: string) => ({ startDate: new Date(start), endDate: new Date(end) });
+			expect(overlappingSprint([done, running], week('2026-12-21T00:00:00', '2026-12-25T23:59:59'))).toBeNull();
+			expect(overlappingSprint([done, running], week('2026-12-18T12:00:00', '2026-12-22T23:59:59'))?.id).toBe('1');
+			// A completed sprint's days are free.
+			expect(overlappingSprint([done], week('2026-12-07T00:00:00', '2026-12-11T23:59:59'))).toBeNull();
+		});
+
+		it('saves the new sprint active only when it has begun and none other is active', () => {
+			const now = today.getTime();
+			expect(newSprintStatus([running], new Date(2026, 11, 21), now)).toBe('upcoming');
+			expect(newSprintStatus([running], new Date(2026, 11, 17), now)).toBe('upcoming');
+			expect(newSprintStatus([done], new Date(2026, 11, 17), now)).toBe('active');
+			expect(newSprintStatus([], new Date(2026, 11, 21), now)).toBe('upcoming');
+		});
 	});
 
 	describe('the backlog', () => {

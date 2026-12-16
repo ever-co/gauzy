@@ -56,6 +56,9 @@ import {
 	backlogNarrowed,
 	canShowMore,
 	canStartSprint,
+	newSprintStatus,
+	overlappingSprint,
+	sprintToFollow,
 	filterPlanningTasks,
 	hoursText,
 	isAiPerson,
@@ -712,26 +715,33 @@ export class SprintPlanningPageComponent implements OnInit {
 	}
 
 	/**
-	 * A new sprint of the organization, the week after the last one. The platform keeps one open sprint at a time,
-	 * so it is offered only when none is open (otherwise the button says why).
+	 * A new sprint of the organization, the working week after the open sprint ending last: one sprint runs at a
+	 * time and the next ones are planned ahead in their own days, so it is offered while a sprint is open, unless
+	 * that week overlaps an open sprint (then the button says why). Days the dialog changes onto an open sprint are
+	 * refused here, before the server would.
 	 */
 	protected async newSprint(): Promise<void> {
 		const scope = this.scope();
 		if (!scope || this.busy() || !this.canManage() || !this.canStart()) return;
-		const last = this.sprints()[this.sprints().length - 1] ?? null;
+		const sprints = this.sprints();
 		const result: SprintDialogResult = await firstValueFrom(
 			this.dialogs.open(SprintDialogComponent, {
-				context: { mode: 'new', initial: planNextSprint(last), closingName: null, summary: null }
+				context: { mode: 'new', initial: planNextSprint(sprintToFollow(sprints)), closingName: null, summary: null }
 			}).onClose
 		);
 		if (!result) return;
+		const overlap = overlappingSprint(sprints, result);
+		if (overlap) {
+			this.toastr.danger('TASK_VIEWS.PLAN.OVERLAP', undefined, { name: overlap.name ?? '', dates: this.dates(overlap) });
+			return;
+		}
 		this.busy.set(true);
 		try {
 			await firstValueFrom(
 				this.http.post<IOrganizationSprint>(`${API_PREFIX}/organization-sprint`, {
 					...scope,
 					...this.sprintBody(result),
-					status: result.startDate.getTime() <= Date.now() ? 'active' : 'upcoming'
+					status: newSprintStatus(sprints, result.startDate)
 				})
 			);
 			this.showToast(this.translate.instant('TASK_VIEWS.PLAN.SPRINT_CREATED', { name: result.name }), false);
@@ -739,10 +749,13 @@ export class SprintPlanningPageComponent implements OnInit {
 			await this.loadAll();
 		} catch (error) {
 			const text = (error as { error?: { message?: unknown } })?.error?.message;
+			const message = typeof text === 'string' ? text : '';
 			this.toastr.danger(
-				typeof text === 'string' && text.includes('one sprint runs at a time')
-					? 'TASK_VIEWS.SPRINT.ONE_AT_A_TIME'
-					: 'TASK_VIEWS.SPRINT.SAVE_FAILED'
+				message.includes('one sprint runs at a time')
+					? 'TASK_VIEWS.PLAN.SERVER_ONE_AT_A_TIME'
+					: message.includes('overlaps') || message.includes('need dates') || message.includes('only one sprint is active')
+						? message
+						: 'TASK_VIEWS.SPRINT.SAVE_FAILED'
 			);
 		} finally {
 			this.busy.set(false);
