@@ -54,6 +54,16 @@ structured evidence are returned. The deployment must enforce its own request an
 limits on these optional endpoints. On timeout or disconnect the server requests a stop for
 the observed run if the same grant still applies. Delivery of that cancellation is best effort.
 
+### Optional SDK issuance for consultations
+
+Only set `GAUZY_SI_SDK_TOKENS_ENABLED=true` after verifying that the installed Ever Connect SDK
+includes `instances.tenantLinks.siAppToken`. With it enabled, the server uses the mapped member
+and approved grant for one `si:ask` request. An unavailable or incompatible SDK refuses the
+consultation. With the switch off, the existing direct transport remains in use. Both paths
+expect only the exact service origin, signed app credential and its Unix expiry in seconds.
+The app refuses expired credentials and lifetimes above five minutes. It checks expiry again
+after the member and organization checks. Do not copy credentials into browser or chat state.
+
 ### Optional administrator controls
 
 These controls require a current organization membership, the Admin or Super Admin role,

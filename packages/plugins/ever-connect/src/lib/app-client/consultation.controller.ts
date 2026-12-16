@@ -38,7 +38,7 @@ import type { Request } from 'express';
 import { type ICompanyConsultation, type ICompanyProfileSelection, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { PermissionGuard, Permissions, RequestContext, RoleGuard, Roles, TenantPermissionGuard } from '@gauzy/core';
 import type { IAiChatConsultationTurn } from '@gauzy/plugin-ai-chat';
-import { EVER_CONNECT_ENV, EVER_CONNECT_FETCH } from '../ever-connect.constants';
+import { EVER_CONNECT_ENV, EVER_CONNECT_FETCH, EVER_CONNECT_SETTINGS } from '../ever-connect.constants';
 import { EverConnectOperatorService } from '../ever-connect-operator.service';
 import { organizationScope, type OrganizationScope, type RequestWithUser } from '../ever-connect-request';
 import { EverConnectStore } from '../ever-connect.store';
@@ -135,7 +135,8 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 		private readonly operator: EverConnectOperatorService,
 		@Inject(CONSULTATION_SETTINGS) private readonly settings: ConsultationSettings,
 		@Optional() @Inject(EVER_CONNECT_FETCH) private readonly send?: typeof fetch,
-		@Optional() @Inject(EVER_CONNECT_ENV) private readonly env: Record<string, string | undefined> = process.env
+		@Optional() @Inject(EVER_CONNECT_ENV) private readonly env: Record<string, string | undefined> = process.env,
+		@Optional() @Inject(EVER_CONNECT_SETTINGS) private readonly platform?: { version: string }
 	) {}
 
 	onModuleInit(): void {
@@ -411,7 +412,10 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 				this.send,
 				turn.signal,
 				turn.conversationId,
-				grant
+				grant,
+				this.settings.sdkTokens
+					? (await import('./consultation-token')).sdkIssuer(this.platform?.version ?? '0.0.0')
+					: undefined
 			);
 		} catch {
 			// Do not return or log upstream errors, questions, credentials or evidence.

@@ -17,6 +17,7 @@ export interface ConsultationSettings {
 	evidence?: boolean;
 	documents?: boolean;
 	watchTitles?: boolean;
+	sdkTokens?: boolean;
 }
 
 export interface ConsultationScope {
@@ -76,6 +77,7 @@ export function consultationSettings(env: Env): ConsultationSettings | null {
 		profiles: env.GAUZY_SI_PROFILES_ENABLED === 'true',
 		evidence: env.GAUZY_SI_EVIDENCE_ENABLED === 'true',
 		documents: env.GAUZY_SI_DOCS_ENABLED === 'true',
+		...(env.GAUZY_SI_SDK_TOKENS_ENABLED === 'true' ? { sdkTokens: true } : {}),
 		...(env.GAUZY_SI_TITLE_WITHDRAWALS_ENABLED === 'true' ? { watchTitles: true } : {})
 	};
 }
@@ -503,6 +505,12 @@ function project(data: Record<string, unknown>, grant: ConsultationGrant): IComp
 	return { answer: data.answer, evidence };
 }
 
+export type ConsultationIssuer = (
+	grant: ConsultationGrant,
+	transport: typeof fetch,
+	signal: AbortSignal
+) => Promise<unknown>;
+
 /** A one-shot, explicit consultation. No tool loop, stored transcript or provider fallback. */
 export async function consult(
 	refresh: () => Promise<ConsultationGrant>,
@@ -511,7 +519,8 @@ export async function consult(
 	send: typeof fetch | undefined,
 	signal: AbortSignal,
 	conversationId?: string,
-	cancelGrant: Refresh = refresh
+	cancelGrant: Refresh = refresh,
+	issue?: ConsultationIssuer
 ): Promise<ICompanyConsultation> {
 	const grant = await refresh();
 	const transport = send ?? globalThis.fetch;
@@ -540,12 +549,20 @@ export async function consult(
 		);
 	};
 	check(typeof question === 'string' && question.trim() && question.length <= 4000 && ID.test(requestId));
-	const issued = await invoke(
-		grant.platformOrigin + '/v1/instances/me/tenant-links/' + encodeURIComponent(grant.linkId) + '/si-app-tokens',
-		grant.credential,
-		200,
-		{ person: { local: { member_id: grant.memberId } }, scopes: ['si:ask'] }
-	);
+	signal.throwIfAborted();
+	const result = issue
+		? await issue(grant, transport, signal)
+		: await invoke(
+				grant.platformOrigin +
+					'/v1/instances/me/tenant-links/' +
+					encodeURIComponent(grant.linkId) +
+					'/si-app-tokens',
+				grant.credential,
+				200,
+				{ person: { local: { member_id: grant.memberId } }, scopes: ['si:ask'] }
+			);
+	check(result && typeof result === 'object' && !Array.isArray(result) && Object.keys(result).length === 3);
+	const issued = result as Record<string, unknown>;
 	const token = issued.token;
 	const exp = issued.expires_at;
 	check(
@@ -556,6 +573,7 @@ export async function consult(
 	);
 	check(typeof exp === 'number' && Number.isSafeInteger(exp) && exp > now() && exp <= now() + 300);
 	await unchanged();
+	check(exp > now());
 	const key = createHash('sha256')
 		.update(
 			JSON.stringify([
