@@ -39,7 +39,8 @@ const WORKED_FROM = '2000-01-01T00:00:00.000Z';
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [ReactHostDirective, TranslatePipe],
 	template: `
-		<div class="board-toolbar">
+		<div class="board-toolbar" [class.board-toolbar--outside]="!columnsButton()">
+			@if (columnsButton()) {
 			<button
 				type="button"
 				class="board-columns-toggle"
@@ -54,6 +55,7 @@ const WORKED_FROM = '2000-01-01T00:00:00.000Z';
 						: ('TASK_VIEWS.BOARD.COLUMNS' | translate)
 				}}
 			</button>
+			}
 			@if (columnsOpen()) {
 				<div
 					id="board-columns-menu"
@@ -109,6 +111,11 @@ export class BoardComponent {
 	readonly hidden = input<string[]>([]);
 	/** [GARD] The column whose cards carry a small marker (the sprint board's "Do sprawdzenia AI"), with its words. */
 	readonly marker = input<{ column: string; label: string; title: string } | null>(null);
+	/**
+	 * [GARD] Whether the board draws its own Columns button above the columns. The sprint boards put that button in
+	 * their page header instead (calling {@link toggleColumns}) so the columns start right under it.
+	 */
+	readonly columnsButton = input(true);
 
 	readonly opened = output<ID>();
 	readonly moved = output<BoardMove>();
@@ -116,7 +123,12 @@ export class BoardComponent {
 	readonly hiddenChange = output<string[]>();
 
 	/** Whether the Columns menu is open. */
-	protected readonly columnsOpen = signal(false);
+	readonly columnsOpen = signal(false);
+
+	/** [GARD] Opens or closes the Columns menu, for a page that shows the Columns button itself. */
+	toggleColumns(): void {
+		this.columnsOpen.set(!this.columnsOpen());
+	}
 
 	protected readonly component = TaskBoard as never;
 	/** The language, so the words of the board follow a change of it. */
@@ -184,7 +196,7 @@ export class BoardComponent {
 		return new Set(this.hidden().filter((id) => ids.has(id)));
 	});
 
-	protected readonly hiddenCount = computed(() => this.hiddenSet().size);
+	readonly hiddenCount = computed(() => this.hiddenSet().size);
 	protected readonly shownColumnCount = computed(() => this.board().columns.length - this.hiddenSet().size);
 
 	protected isHidden(id: string): boolean {

@@ -9,7 +9,8 @@ import {
 	inject,
 	LOCALE_ID,
 	OnInit,
-	signal
+	signal,
+	viewChild
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -151,6 +152,10 @@ export class SprintBoardPageComponent implements OnInit {
 	private columnsScope: SprintBoardColumnsScope = {};
 	protected readonly sprints = signal<IOrganizationSprint[]>([]);
 	protected readonly sprintId = signal<ID | null>(null);
+	/** [GARD] Whether the organization's sprints were read once: the sprint select is drawn only then. */
+	protected readonly sprintsRead = signal(false);
+	/** [GARD] The board, whose Columns menu the header's Columns button opens. */
+	protected readonly board = viewChild(BoardComponent);
 	protected readonly tasks = signal<ITask[]>([]);
 	protected readonly loading = signal(false);
 	protected readonly failed = signal(false);
@@ -415,6 +420,7 @@ export class SprintBoardPageComponent implements OnInit {
 			);
 			const sprints = datedSprints(Array.isArray(answer) ? answer : (answer?.items ?? []));
 			this.sprints.set(sprints);
+			this.sprintsRead.set(true);
 			const picked = pickId && sprints.some((sprint) => sprint.id === pickId) ? pickId : null;
 			this.sprintId.set(picked ?? (currentSprint(sprints)?.id as ID) ?? null);
 			await this.loadTasks();

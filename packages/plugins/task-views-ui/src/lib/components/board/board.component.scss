@@ -103,6 +103,11 @@ ngx-task-views-board {
 		display: flex;
 		justify-content: flex-end;
 		margin-bottom: 0.5rem;
+
+		// [GARD] The Columns button is in the page header: the toolbar only anchors the menu, at no height.
+		&.board-toolbar--outside {
+			margin-bottom: 0;
+		}
 	}
 
 	.board-columns-toggle {
