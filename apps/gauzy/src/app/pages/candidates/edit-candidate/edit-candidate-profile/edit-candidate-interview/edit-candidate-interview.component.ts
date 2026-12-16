@@ -361,7 +361,10 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	}
 
 	async editInterview(id: string) {
-		const currentInterview = this.interviewList.find((item) => item.id === id);
+		const currentInterview = this.interviewList?.find((item) => item.id === id);
+		if (!currentInterview) {
+			return;
+		}
 		const dialog = this.dialogService.open(CandidateInterviewMutationComponent, {
 			context: {
 				headerTitle: this.getTranslation('CANDIDATES_PAGE.EDIT_CANDIDATE.INTERVIEW.EDIT_INTERVIEW'),
@@ -410,7 +413,10 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	}
 
 	async removeInterview(id: string) {
-		const currentInterview = this.interviewList.find((item) => item.id === id);
+		const currentInterview = this.interviewList?.find((item) => item.id === id);
+		if (!currentInterview) {
+			return;
+		}
 		const dialog = this.dialogService.open(DeleteInterviewComponent, {
 			context: {
 				interview: currentInterview

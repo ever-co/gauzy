@@ -1,5 +1,7 @@
 # @gauzy/plugin-integration-ai
 
+<!-- cspell:words SPKI RGBA PLTE -->
+
 This library was generated with [Nx](https://nx.dev). It contains the AI
 Integration Plugin for the Gauzy platform.
 
@@ -30,9 +32,9 @@ Keep both services off until the following are ready.
    lifetime. A restart loses the inbox and denies pending callbacks. Route each
    callback to the issuing replica. No background replay occurs.
 2. Generate **separate Ed25519 key pairs** for Gauzy and Gauzy AI. Provide the
-   local private key as unpadded base64url PKCS#8 DER in
-   `GAUZY_ANALYSIS_SIGNING_KEY` and the peer public key as unpadded base64url
-   SPKI DER in `GAUZY_ANALYSIS_PEER_KEY`. Supply secrets through your secret
+   local private key as base64url PKCS#8 DER without padding in
+   `GAUZY_ANALYSIS_SIGNING_KEY` and the peer public key as base64url
+   SPKI DER without padding in `GAUZY_ANALYSIS_PEER_KEY`. Supply secrets through your secret
    manager. On each side, pin `GAUZY_ANALYSIS_PEER_ORIGIN` to the other
    service's exact HTTPS origin without a trailing slash. Scope network access
    to this pair. Do not send session cookies, API keys, forwarded origins or
