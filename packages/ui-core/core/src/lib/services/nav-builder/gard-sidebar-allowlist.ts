@@ -26,18 +26,19 @@ import { NavMenuSectionItem } from './nav-builder-types';
  * Pełne drzewo menu z opisami: C:\Users\Bartosz\Mostek\notatki\2026-12-16_gauzy_web_zakladki.md
  */
 export const GARD_SIDEBAR_ALLOWED_IDS: readonly string[] | null = [
+	'tasks', // Zadania (grupa): Moje zadania, Zadania zespołu, Sprint
+	'tasks-my-tasks', // Zadania → Moje zadania
+	'tasks-team', // Zadania → Zadania zespołu
 	'tasks-sprint', // Zadania → Sprint (tablica bieżącego sprintu, /pages/task-sprint)
-	'organization-gard', // Organizacja (GARD): organizacja → zespoły → członkowie i zadania; projekty z członkami (/pages/organization/overview)
+	'organization-projects', // Projekty (bez grupy „Organizacja” stoją na górnym poziomie menu)
+	// 16.12 schowane (jedna firma i jeden zespół na obszar): strona /pages/organization/overview dalej działa adresem
+	// 'organization-gard', // Organizacja (GARD): organizacja → zespoły → członkowie i zadania; projekty z członkami (/pages/organization/overview)
 
 	// --- kolejne do odsłonięcia (proponowana kolejność, patrz notatka) ---
-	// 'tasks', //                   Zadania (grupa) — po dopisaniu Sprint wraca pod „Zadania”
-	// 'tasks-team', //              Zadania → Zadania zespołu
-	// 'tasks-my-tasks', //          Zadania → Moje zadania
 	// 'tasks-views', //             Zadania → Widoki
 	// 'tasks-overview', //          Zadania → Przegląd zadań
 	// 'tasks-dashboard', //         Zadania → Pulpit zadań
 	// 'organization', //            Organizacja (grupa)
-	// 'organization-projects', //   Organizacja → Projekty
 	// 'organization-teams', //      Organizacja → Zespoły
 	// 'employees', //               Pracownicy (grupa)
 	// 'employees-timesheets', //    Pracownicy → Karty czasu pracy
