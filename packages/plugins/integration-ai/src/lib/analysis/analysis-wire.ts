@@ -135,8 +135,18 @@ export function validateResult(purpose: Purpose, data: unknown): asserts data is
 
 export function currentPolicy(scope: Scope, purpose: Purpose): Policy {
 	requireValid(process.env.GAUZY_ANALYSIS_ENABLED === 'true');
-	const rules: Policy[] = JSON.parse(process.env.GAUZY_ANALYSIS_RULES || 'null');
-	requireValid(Array.isArray(rules) && [scope.tenant, scope.org, scope.employee, scope.actor].every(isId));
+	let rules: Policy[];
+	try {
+		rules = JSON.parse(process.env.GAUZY_ANALYSIS_RULES || 'null');
+	} catch {
+		// SyntaxError messages can include fragments of the operator's policy.
+		throw new Error('Analysis unavailable');
+	}
+	requireValid(
+		Array.isArray(rules) &&
+			rules.every((value) => value !== null && typeof value === 'object' && !Array.isArray(value)) &&
+			[scope.tenant, scope.org, scope.employee, scope.actor].every(isId)
+	);
 	const matches = rules.filter(
 		(rule) =>
 			rule.tenant === scope.tenant &&

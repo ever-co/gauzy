@@ -117,6 +117,20 @@ describe('review-only analysis delegation', () => {
 		await expect(broker.submit(owner, input)).rejects.toThrow();
 		expect(global.fetch).not.toHaveBeenCalled();
 	});
+	it('hides malformed policy input and does not contact the peer', async () => {
+		for (const value of ['[sensitive-policy-fragment', '[null]', 'null']) {
+			process.env.GAUZY_ANALYSIS_RULES = value;
+			await expect(broker.submit(owner, input)).rejects.toThrow(/^Analysis unavailable$/);
+		}
+		expect(global.fetch).not.toHaveBeenCalled();
+	});
+
+	it('counts failed peer requests against the same per-employee limit', async () => {
+		jest.mocked(global.fetch).mockRejectedValue(new Error('offline'));
+		for (let i = 0; i < 4; i++) await expect(broker.submit(owner, input)).rejects.toThrow('Analysis unavailable');
+		expect(global.fetch).toHaveBeenCalledTimes(3);
+	});
+
 	it('bounds per-employee work, including jobs still waiting for a worker', async () => {
 		for (let i = 0; i < 3; i++) await broker.submit(owner, input);
 		await expect(broker.submit(owner, input)).rejects.toThrow();
@@ -129,6 +143,18 @@ describe('review-only analysis delegation', () => {
 		await broker.write(proof('return', returned()), returned());
 		return broker.review(owner, job);
 	};
+
+	it('rejects invalid envelopes and a fabricated ticket before owner approval', async () => {
+		for (const value of [null, undefined, 'brief', []]) {
+			await expect(broker.submit(owner, value)).rejects.toThrow('Analysis unavailable');
+		}
+		expect(global.fetch).not.toHaveBeenCalled();
+		process.env.GAUZY_REVIEW_HANDOFF_ENABLED = 'true';
+		const { target } = await finished();
+		await expect(
+			broker.openReview(owner, job, { target, nonce: 'X'.repeat(43), expiresAt: timestamp() + 20 })
+		).rejects.toThrow('Analysis unavailable');
+	});
 
 	it('keeps handoff off by default and rejects a suggestion without explicit owner approval', async () => {
 		expect(await finished()).not.toHaveProperty('target');

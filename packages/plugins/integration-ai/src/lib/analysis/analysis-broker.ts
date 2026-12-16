@@ -87,8 +87,9 @@ export class AnalysisBroker {
 	}
 
 	async submit(principal: Principal, input: unknown) {
+		if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Analysis unavailable');
 		const body = input as Record<string, unknown>;
-		requireValid(body && isPurpose(body.purpose) && isId(body.employee));
+		requireValid(isPurpose(body.purpose) && isId(body.employee));
 		const { employee, purpose } = body;
 		const scope = { tenant: principal.tenant, org: principal.org, actor: principal.actor, employee };
 		const policy = currentPolicy(scope, purpose);
@@ -277,9 +278,9 @@ export class AnalysisBroker {
 		const row = this.owned(principal, id);
 		this.matchTarget(row, input.target);
 		const ticket = row.handoff;
+		if (!ticket) throw new Error('Analysis unavailable');
 		requireValid(
-			ticket &&
-				!ticket.spent &&
+			!ticket.spent &&
 				ticket.expiresAt === input.expiresAt &&
 				timestamp() < ticket.expiresAt &&
 				typeof input.nonce === 'string' &&
