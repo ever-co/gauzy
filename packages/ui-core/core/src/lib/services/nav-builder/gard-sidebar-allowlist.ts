@@ -26,7 +26,8 @@ import { NavMenuSectionItem } from './nav-builder-types';
  * Pełne drzewo menu z opisami: C:\Users\Bartosz\Mostek\notatki\2026-12-16_gauzy_web_zakladki.md
  */
 export const GARD_SIDEBAR_ALLOWED_IDS: readonly string[] | null = [
-	'tasks', // Zadania (grupa): Moje zadania, Sprint
+	'tasks', // Zadania (grupa): Planowane zadania, Moje zadania, Sprint
+	'tasks-planning', // Zadania → Planowane zadania (nieprzypisane + sprinty, przeciąganie zadań i osób; /pages/task-planning) — 17.12
 	'tasks-my-board', // Zadania → Moje zadania (tablica jak w Sprincie: osoba, projekt, sprint; /pages/task-my)
 	// 'tasks-my-tasks', // Zadania → Moje zadania (stara tabela Gauzy /pages/tasks/me) — 16.12 zastąpiona tablicą
 	// 'tasks-team', // Zadania → Zadania zespołu — 16.12 schowane (Mestwin: „zostaw tylko moje zadania”)

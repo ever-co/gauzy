@@ -17,6 +17,9 @@ import {
 	TASK_MY_LINK,
 	TASK_MY_NAV_ID,
 	TASK_MY_PATH,
+	TASK_PLAN_LINK,
+	TASK_PLAN_NAV_ID,
+	TASK_PLAN_PATH,
 	TASK_REFERENCE_EXTENSION_ID,
 	TASK_SPRINT_LINK,
 	TASK_SPRINT_NAV_ID,
@@ -110,6 +113,21 @@ export const TASK_MY_PAGE_ROUTE: PluginRouteInput = {
 	data: { ...TASK_VIEWS_PAGE_ROUTE.data, boardMode: 'mine' }
 };
 
+/**
+ * [GARD] `/pages/task-planning`: Planowane zadania, the tasks out of any sprint beside the open sprints, for a task to
+ * be dragged into a sprint and a person onto a task.
+ */
+export const TASK_PLAN_PAGE_ROUTE: PluginRouteInput = {
+	location: 'page-sections',
+	path: TASK_PLAN_PATH,
+	loadComponent: () =>
+		import('./components/sprint-planning-page/sprint-planning-page.component').then(
+			(m) => m.SprintPlanningPageComponent
+		),
+	canActivate: [PermissionsGuard],
+	data: TASK_VIEWS_PAGE_ROUTE.data
+};
+
 /** Settings → Keyboard shortcuts (`/pages/settings/keyboard-shortcuts`), every signed-in user's own. */
 export const KEYBOARD_SETTINGS_ROUTE: PluginRouteInput = {
 	location: 'settings-sections',
@@ -166,6 +184,19 @@ export const TASK_SPRINT_NAV_ITEM = {
 	}
 };
 
+/** [GARD] The Tasks → Planowane zadania entry, above Moje zadania. */
+export const TASK_PLAN_NAV_ITEM = {
+	id: TASK_PLAN_NAV_ID,
+	title: 'Planned tasks',
+	icon: 'fas fa-tasks',
+	link: TASK_PLAN_LINK,
+	pathMatch: 'prefix' as const,
+	data: {
+		translationKey: 'TASK_VIEWS.PLAN.MENU',
+		permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW]
+	}
+};
+
 /** [GARD] The Tasks → Moje zadania entry (the board), above Sprint. */
 export const TASK_MY_NAV_ITEM = {
 	id: TASK_MY_NAV_ID,
@@ -211,6 +242,7 @@ export function registerTaskViewsEntryPoints(injector: Injector): Subscription {
 			nav.addNavMenuItems(
 				[
 					{ ...TASK_VIEWS_NAV_ITEM, data: { ...TASK_VIEWS_NAV_ITEM.data, hide } },
+					{ ...TASK_PLAN_NAV_ITEM, data: { ...TASK_PLAN_NAV_ITEM.data, hide } },
 					{ ...TASK_MY_NAV_ITEM, data: { ...TASK_MY_NAV_ITEM.data, hide } },
 					{ ...TASK_SPRINT_NAV_ITEM, data: { ...TASK_SPRINT_NAV_ITEM.data, hide } }
 				] as never,
@@ -236,7 +268,13 @@ export function registerTaskViewsEntryPoints(injector: Injector): Subscription {
 const declarative = defineDeclarativePlugin('task-views', {
 	version: '0.1.0',
 	location: TASK_VIEWS_SECTIONS_LOCATION,
-	routes: [TASK_VIEWS_PAGE_ROUTE, TASK_SPRINT_PAGE_ROUTE, TASK_MY_PAGE_ROUTE, KEYBOARD_SETTINGS_ROUTE],
+	routes: [
+		TASK_VIEWS_PAGE_ROUTE,
+		TASK_SPRINT_PAGE_ROUTE,
+		TASK_MY_PAGE_ROUTE,
+		TASK_PLAN_PAGE_ROUTE,
+		KEYBOARD_SETTINGS_ROUTE
+	],
 	extensions: [TASK_REFERENCE_EXTENSION],
 	permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW],
 	translationNamespace: 'TASK_VIEWS',

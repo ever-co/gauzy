@@ -1,0 +1,209 @@
+@if (scope() === null) {
+	<nb-card class="checking" [nbSpinner]="true" nbSpinnerSize="large" nbSpinnerStatus="primary">
+		<nb-card-body></nb-card-body>
+	</nb-card>
+} @else {
+	<!--
+		[GARD] One card, as the Sprint tab: the header holds the title, the filters and the actions, then the team strip;
+		the body is the board (Nieprzypisane, the open sprints, the place of the next sprint), which takes the rest.
+	-->
+	<nb-card class="planning-page" data-test="planning-page" [nbSpinner]="loading() || busy()" nbSpinnerStatus="primary">
+		<nb-card-header class="page-head">
+			<div class="head-row">
+				<div class="view-title">
+					<h4 data-test="planning-title">{{ 'TASK_VIEWS.PLAN.TITLE' | translate }}</h4>
+					@if (planning().current; as current) {
+						<span class="badge" data-test="planning-current">{{ current.name }} · {{ dates(current) }}</span>
+					}
+				</div>
+				<div class="tools">
+					<div class="filters">
+						<nb-select
+							class="project-select"
+							size="small"
+							data-test="planning-project-select"
+							[attr.aria-label]="'TASK_VIEWS.PLAN.PROJECT' | translate"
+							[selected]="projectId() ?? allValue"
+							(selectedChange)="pickProject($event)"
+						>
+							<nb-option [value]="allValue">{{ 'TASK_VIEWS.SPRINT.ALL_PROJECTS' | translate }}</nb-option>
+							@for (project of projects(); track project.id) {
+								<nb-option [value]="project.id">{{ project.label }}</nb-option>
+							}
+						</nb-select>
+						<nb-select
+							class="employee-select"
+							size="small"
+							data-test="planning-employee-select"
+							[attr.aria-label]="'TASK_VIEWS.MY.PERSON_FILTER' | translate"
+							[selected]="employeeId() ?? allValue"
+							(selectedChange)="pickEmployee($event)"
+						>
+							<nb-option [value]="allValue">{{ 'TASK_VIEWS.SPRINT.EVERYONE' | translate }}</nb-option>
+							@for (person of people(); track person.id) {
+								<nb-option [value]="person.id">{{ person.name }}</nb-option>
+							}
+						</nb-select>
+						<input
+							nbInput
+							fieldSize="small"
+							type="search"
+							class="search"
+							data-test="planning-search"
+							[placeholder]="'TASK_VIEWS.PLAN.SEARCH' | translate"
+							[attr.aria-label]="'TASK_VIEWS.PLAN.SEARCH' | translate"
+							[ngModel]="term()"
+							(ngModelChange)="search($event)"
+						/>
+					</div>
+					<div class="actions">
+						<button
+							nbButton
+							size="small"
+							ghost
+							type="button"
+							[nbTooltip]="'TASK_VIEWS.SPRINT.REFRESH' | translate"
+							[attr.aria-label]="'TASK_VIEWS.SPRINT.REFRESH' | translate"
+							[disabled]="loading()"
+							(click)="loadAll()"
+						>
+							<nb-icon icon="refresh-outline"></nb-icon>
+						</button>
+						<button
+							nbButton
+							size="small"
+							status="basic"
+							type="button"
+							data-test="planning-undo"
+							[disabled]="!undoCount() || busy()"
+							(click)="undo()"
+						>
+							<nb-icon icon="undo-outline"></nb-icon>
+							{{ 'TASK_VIEWS.BULK.UNDO' | translate }}
+						</button>
+						@if (canManage()) {
+							<button
+								nbButton
+								size="small"
+								status="primary"
+								type="button"
+								data-test="planning-new-sprint"
+								[nbTooltip]="(canStart() ? '' : 'TASK_VIEWS.PLAN.NEXT_BLOCKED') | translate"
+								[nbTooltipDisabled]="canStart()"
+								[disabled]="busy() || loading() || !canStart()"
+								(click)="newSprint()"
+							>
+								<nb-icon icon="plus-outline"></nb-icon>
+								{{ 'TASK_VIEWS.SPRINT.NEW' | translate }}
+							</button>
+						}
+					</div>
+				</div>
+			</div>
+
+			<!-- [GARD] The team: drag a person onto a card to put them on the task; click to see only their tasks. -->
+			<div class="team" data-test="planning-team">
+				<div class="team-head caption">
+					<span class="subtitle-2">{{ 'TASK_VIEWS.PLAN.TEAM' | translate }}</span>
+					<span class="text-hint">{{ 'TASK_VIEWS.PLAN.TEAM_HINT' | translate }}</span>
+					@if (planning().columns.length) {
+						<span class="load-pick">
+							<span class="text-hint">{{ 'TASK_VIEWS.PLAN.LOAD_IN' | translate }}</span>
+							@for (list of [planning().columns]; track list) {
+								<nb-select
+									size="tiny"
+									data-test="planning-load-sprint"
+									[selected]="loadSprint()?.id"
+									(selectedChange)="pickLoadSprint($event)"
+								>
+									@for (sprint of list; track sprint.id) {
+										<nb-option [value]="sprint.id">{{ sprint.name }}</nb-option>
+									}
+								</nb-select>
+							}
+						</span>
+					}
+				</div>
+				<div class="strip">
+					@for (person of people(); track person.id) {
+						@let load = loads().get(person.id);
+						<div
+							class="person"
+							role="button"
+							tabindex="0"
+							draggable="true"
+							data-test="planning-person"
+							[attr.data-person]="person.id"
+							[class.picked]="employeeId() === person.id"
+							[class.ai]="person.ai"
+							[attr.aria-pressed]="employeeId() === person.id"
+							[title]="person.name"
+							(dragstart)="dragPerson($event, person)"
+							(click)="togglePerson(person.id)"
+							(keydown.enter)="togglePerson(person.id)"
+						>
+							<nb-user
+								size="small"
+								[name]="person.name"
+								[picture]="person.imageUrl ?? ''"
+								[title]="load?.text ?? ''"
+								[showInitials]="true"
+							></nb-user>
+							<nb-progress-bar
+								size="tiny"
+								[value]="load?.percent ?? 0"
+								[status]="load?.over ? 'danger' : person.ai ? 'info' : 'primary'"
+							></nb-progress-bar>
+						</div>
+					}
+				</div>
+			</div>
+		</nb-card-header>
+
+		<nb-card-body class="view">
+			@if (failed()) {
+				<p class="state">
+					{{ 'TASK_VIEWS.ERROR' | translate }}
+					<button nbButton size="tiny" status="primary" type="button" (click)="loadAll()">
+						{{ 'TASK_VIEWS.RETRY' | translate }}
+					</button>
+				</p>
+			} @else {
+				@defer (on immediate) {
+					<ngx-task-views-board
+						class="planning"
+						[columnsButton]="false"
+						[tasks]="boardTasks()"
+						field="sprint"
+						[records]="sprintRecords()"
+						[editable]="canEdit()"
+						[fixedColumns]="columns()"
+						[columnClass]="columnClass()"
+						[columnInfo]="columnInfo()"
+						[personDrop]="canEdit()"
+						(opened)="openTask($event)"
+						(moved)="moveCard($event)"
+						(personDropped)="assign($event)"
+						(columnAction)="columnAction($event)"
+					></ngx-task-views-board>
+				}
+			}
+		</nb-card-body>
+	</nb-card>
+
+	@if (toast(); as shown) {
+		<nb-card class="toast" role="status" data-test="planning-toast" [accent]="shown.warn ? 'warning' : 'primary'">
+			<nb-card-body class="toast-body">
+				<span>{{ shown.message }}</span>
+				@if (shown.undo) {
+					<button nbButton size="small" ghost status="primary" type="button" data-test="planning-toast-undo" (click)="undo()">
+						{{ 'TASK_VIEWS.BULK.UNDO' | translate }}
+					</button>
+				}
+				<button nbButton size="tiny" ghost type="button" [attr.aria-label]="'TASK_VIEWS.PLAN.CLOSE' | translate" (click)="closeToast()">
+					<nb-icon icon="close-outline"></nb-icon>
+				</button>
+			</nb-card-body>
+		</nb-card>
+	}
+}

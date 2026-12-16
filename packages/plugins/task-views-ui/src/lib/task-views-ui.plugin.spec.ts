@@ -25,6 +25,7 @@ import {
 	SETTINGS_NAV_SECTION_ID,
 	TASK_VIEW_ACTIONS_SLOT,
 	TASK_MY_NAV_ID,
+	TASK_PLAN_NAV_ID,
 	TASK_SPRINT_NAV_ID,
 	TASK_VIEWS_NAV_ID,
 	TASK_VIEWS_NAV_SECTION_ID
@@ -34,6 +35,7 @@ import {
 	lastViewRedirect,
 	registerTaskViewsEntryPoints,
 	TASK_MY_PAGE_ROUTE,
+	TASK_PLAN_PAGE_ROUTE,
 	TASK_REFERENCE_EXTENSION,
 	TASK_VIEWS_CHILD_ROUTES,
 	TASK_VIEWS_PAGE_ROUTE,
@@ -73,6 +75,9 @@ describe('TaskViewsUiPlugin', () => {
 		expect(TASK_MY_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'task-my' });
 		expect(TASK_MY_PAGE_ROUTE.data?.['boardMode']).toBe('mine');
 		expect(TASK_MY_PAGE_ROUTE.data?.['permissions']).toEqual(TASK_VIEWS_PAGE_ROUTE.data?.['permissions']);
+		// [GARD] Planowane zadania: its own page, for the same readers as the views.
+		expect(TASK_PLAN_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'task-planning' });
+		expect(TASK_PLAN_PAGE_ROUTE.data?.['permissions']).toEqual(TASK_VIEWS_PAGE_ROUTE.data?.['permissions']);
 		expect(TaskViewsUiPlugin.extensions).toEqual([TASK_REFERENCE_EXTENSION]);
 		expect(TASK_VIEW_ACTIONS_SLOT).toBe(PAGE_EXTENSION_SLOTS.TASK_VIEW_ACTIONS);
 	});
@@ -111,6 +116,7 @@ describe('TaskViewsUiPlugin', () => {
 		expect(nav.addNavMenuItems).toHaveBeenCalledWith(
 			[
 				expect.objectContaining({ id: TASK_VIEWS_NAV_ID }),
+				expect.objectContaining({ id: TASK_PLAN_NAV_ID }),
 				expect.objectContaining({ id: TASK_MY_NAV_ID }),
 				expect.objectContaining({ id: TASK_SPRINT_NAV_ID })
 			],
