@@ -84,6 +84,14 @@ credential to each source and kind. Never grant a title producer a company-wide 
 Set `roles` on each enabled binding to a nonempty list of approved Company SI role IDs.
 Only one title and audience can be open for review at a time.
 
+A title delivery can retry once when the receiver explicitly refuses a future observation
+before writing it. This requires HTTP 422, `future_observation` and a `Retry-After` of one to three
+seconds. Gauzy adds two seconds for clock adjustments, stays within the original eight-second
+timeout, checks the grant and approval again and reads
+the current title before republishing the same bytes. It never advances the expiry or backdates
+the observation. Keep the two hosts synchronized. Check the recipient ledger after an uncertain
+delivery before taking further action.
+
 **Help Center** requires `ORG_HELP_CENTER_EDIT`. Set `evidence.articleId` to one approved article
 UUID. The Help Center
 plugin and its tables must be available. `GET title` previews the title and audience locally.

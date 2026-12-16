@@ -183,26 +183,41 @@ async function manage(
 	body?: unknown,
 	beforeSend?: () => Promise<void>
 ) {
-	check(JSON.stringify(await refresh()) === JSON.stringify(grant));
-	if (beforeSend) await beforeSend();
 	const profiles = operation === 'profiles';
 	const approval = operation === 'profiles' ? grant.administration : grant[operation];
 	if (!approval) throw new Error('company_consultation_unavailable');
-	check(approval.org === grant.everOrgId && approval.expiresAt > now() && grant.expiresAt > now());
-	signal.throwIfAborted();
 	const url = profiles
 		? grant.platformOrigin + '/v1/inference/organizations/' + encodeURIComponent(grant.everOrgId)
 		: grant.apiOrigin + '/v1/ingest/deliveries';
 	const transport = send ?? globalThis.fetch;
-	const response = await transport(url, {
-		method: profiles ? (body ? 'PUT' : 'GET') : 'POST',
-		signal,
-		redirect: 'error',
-		credentials: 'omit',
-		cache: 'no-store',
-		headers: { Authorization: 'Bearer ' + approval.credential, 'Content-Type': 'application/json' },
-		...(body ? { body: JSON.stringify(body) } : {})
-	});
+	const payload = body ? JSON.stringify(body) : undefined;
+	const submit = async () => {
+		check(JSON.stringify(await refresh()) === JSON.stringify(grant));
+		if (beforeSend) await beforeSend();
+		check(approval.org === grant.everOrgId && approval.expiresAt > now() && grant.expiresAt > now());
+		signal.throwIfAborted();
+		return transport(url, {
+			method: profiles ? (body ? 'PUT' : 'GET') : 'POST',
+			signal,
+			redirect: 'error',
+			credentials: 'omit',
+			cache: 'no-store',
+			headers: { Authorization: 'Bearer ' + approval.credential, 'Content-Type': 'application/json' },
+			...(payload ? { body: payload } : {})
+		});
+	};
+	let response = await submit();
+	if (!profiles && response.status === 422) {
+		// Only an explicit pre-write clock refusal allows a single retry. Reuse the same
+		// bytes, grant and deadline, and re-read the source before the second attempt.
+		const seconds = response.headers.get('retry-after');
+		const reason = await json(response, 422);
+		check(reason.code === 'future_observation' && (seconds === '1' || seconds === '2' || seconds === '3'));
+		// Retry-After is a minimum. Leave two seconds for clock corrections during
+		// the wait, still bounded by the original eight-second signal.
+		await wait((Number(seconds) + 2) * 1000, undefined, { signal });
+		response = await submit();
+	}
 	if (response.status === 409) {
 		await response.body?.cancel();
 		throw new StaleApproval();

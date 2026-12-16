@@ -328,6 +328,59 @@ describe('administrator approvals', () => {
 		expect(revoked.mock).toHaveBeenCalledTimes(1);
 	});
 
+	it('rechecks the grant and title before retrying identical bytes on a bounded clock refusal', async () => {
+		const refusal = () =>
+			Response.json({ code: 'future_observation' }, { status: 422, headers: { 'retry-after': '1' } });
+		const read = jest.fn(async () => 'Public guide');
+		const preview = await approvedTitle(refresh, read, undefined);
+		if (!('approval' in preview)) throw new Error();
+		const change = { action: 'publish' as const, approval: preview.approval };
+		const retry = transport(refusal(), { accepted: true });
+		const different = transport(refusal(), { accepted: true });
+		const twice = transport(refusal(), refusal(), { accepted: true });
+		const edited = jest
+			.fn(async () => 'Private title')
+			.mockResolvedValueOnce('Public guide')
+			.mockResolvedValueOnce('Public guide');
+		let calls = 0;
+		const lost = transport(refusal(), { accepted: true });
+		const moved = async () => (++calls <= 2 ? admin : { ...admin, linkId: 'other' });
+		await Promise.all([
+			expect(approvedTitle(refresh, read, retry.send, change)).resolves.toEqual({ accepted: true }),
+			expect(approvedTitle(refresh, edited, different.send, change)).rejects.toBeInstanceOf(StaleApproval),
+			expect(approvedTitle(refresh, read, twice.send, change)).rejects.toThrow(),
+			expect(approvedTitle(moved, read, lost.send, change)).rejects.toThrow()
+		]);
+		expect(retry.mock).toHaveBeenCalledTimes(2);
+		expect(retry.mock.mock.calls[0][1].body).toBe(retry.mock.mock.calls[1][1].body);
+		expect(retry.mock.mock.calls[0][1].signal).toBe(retry.mock.mock.calls[1][1].signal);
+		expect(different.mock).toHaveBeenCalledTimes(1);
+		expect(lost.mock).toHaveBeenCalledTimes(1);
+		expect(twice.mock).toHaveBeenCalledTimes(2);
+	});
+
+	it('rejects invalid time hints, ordinary input errors and profile retries', async () => {
+		const read = async () => 'Public guide';
+		const preview = await approvedTitle(refresh, read, undefined);
+		if (!('approval' in preview)) throw new Error();
+		for (const [seconds, code] of [
+			['1', 'invalid'],
+			['01', 'future_observation'],
+			['4', 'future_observation']
+		]) {
+			const denied = transport(Response.json({ code }, { status: 422, headers: { 'retry-after': seconds } }));
+			await expect(
+				approvedTitle(refresh, read, denied.send, { action: 'publish', approval: preview.approval })
+			).rejects.toThrow();
+			expect(denied.mock).toHaveBeenCalledTimes(1);
+		}
+		const profile = transport(
+			Response.json({ code: 'future_observation' }, { status: 422, headers: { 'retry-after': '1' } })
+		);
+		await expect(companyProfiles(refresh, profile.send)).rejects.toThrow();
+		expect(profile.mock).toHaveBeenCalledTimes(1);
+	});
+
 	it('requires fresh review of the exact source, title, member and audience before any delivery', async () => {
 		const { mock, send } = transport();
 		const preview = await approvedTitle(refresh, async () => 'Public guide', send);
