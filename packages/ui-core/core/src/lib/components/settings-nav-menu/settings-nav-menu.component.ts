@@ -5,7 +5,6 @@ import { Observable, map } from 'rxjs';
 import { BaseNavMenuComponent } from '../base-nav-menu/base-nav-menu.component';
 import { SidebarMenuComponent } from '../sidebar-menu/sidebar-menu.component';
 import { NavMenuSectionItem } from '../../services/nav-builder/nav-builder-types';
-import { applyGardSidebarAllowlist } from '../../services/nav-builder/gard-sidebar-allowlist';
 
 @UntilDestroy()
 @Component({
@@ -25,10 +24,10 @@ export class SettingsNavMenuComponent extends BaseNavMenuComponent implements On
 		// Subscribe to the menuConfig$ observable provided by _navMenuBuilderService
 		this.settingsMenuConfig$ = this._navMenuBuilderService.menuConfig$.pipe(
 			map((sections: NavMenuSectionItem[]) =>
-				// GARD: only the entries listed in gard-sidebar-allowlist.ts are shown (the settings page keeps its own list).
-				applyGardSidebarAllowlist(
-					this.mapMenuSections(sections ?? []).filter((section) => section.menuCategory === 'settings')
-				)
+				// GARD: the sidebar allowlist (gard-sidebar-allowlist.ts) is NOT applied here: this menu (workspace
+				// switcher: invite people, users, import/export, organizations, apps, settings) stays complete.
+				this.mapMenuSections(sections ?? [])
+					.filter((section) => section.menuCategory === 'settings')
 					// Render each settings section as a plain link (no inline accordion):
 					// the full settings menu now lives on the /pages/settings page itself.
 					.map((section) => ({ ...section, children: undefined }))

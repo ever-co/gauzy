@@ -47,8 +47,9 @@ export class MainNavMenuComponent extends BaseNavMenuComponent implements OnInit
 		const inCategory = this.mapMenuSections(sections ?? []).filter((section) =>
 			this.menuCategory() ? section?.menuCategory === this.menuCategory() : !section?.menuCategory
 		);
-		// GARD: only the entries listed in gard-sidebar-allowlist.ts are shown (pages and routes stay).
-		return applyGardSidebarAllowlist(inCategory);
+		// GARD: only the entries listed in gard-sidebar-allowlist.ts are shown in the sidebar (pages and routes
+		// stay). The workspace switcher menu (category 'workspace': invite people, users, ...) stays complete.
+		return this.menuCategory() === 'workspace' ? inCategory : applyGardSidebarAllowlist(inCategory);
 	}
 
 	override ngOnDestroy(): void {
