@@ -199,6 +199,8 @@ export function AiChatPanel() {
 	// bridge is required.
 	const dockSide = useAngularSignal(injector, chatSidebar.position);
 	const isMaximized = useAngularSignal(injector, chatSidebar.maximized);
+	const isExpanded = useAngularSignal(injector, chatSidebar.expanded);
+	const isFullPage = useAngularSignal(injector, chatSidebar.fullPageOpen);
 	// True in the detached window (`/ai-chat/window`): there is no sidebar to
 	// dock, maximize, resize or collapse there, so those controls are dropped.
 	const isDetachedView = useAngularSignal(injector, chatSidebar.detachedView);
@@ -1565,7 +1567,8 @@ export function AiChatPanel() {
 					</div>
 				)}
 
-				{availability.companyConsultation && (
+				{/* Unmount on dock close so the consultation aborts and drops its transient answer. */}
+				{availability.companyConsultation && (isExpanded || isFullPage || isDetachedView) && (
 					<CompanyConsultation store={store} t={t} headers={authHeaders} baseUrl={environment.API_BASE_URL} conversationId={activeConversationId} />
 				)}
 				<ChatInput
