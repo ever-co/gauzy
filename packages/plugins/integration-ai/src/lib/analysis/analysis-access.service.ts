@@ -11,7 +11,7 @@ import {
 	UserOrganization
 } from '@gauzy/core';
 import type { LiveAccess } from './analysis-broker';
-import { type Purpose, requireValid, type Scope, sha } from './analysis-wire';
+import { type Purpose, type Scope, sha } from './analysis-wire';
 
 export const PURPOSE_PERMISSION = {
 	proposal: PermissionsEnum.ORG_JOB_SEARCH,
@@ -57,6 +57,8 @@ export class AnalysisAccess implements LiveAccess {
 				permission: PURPOSE_PERMISSION[purpose],
 				active: true
 			});
+		const dialect = this.manager.rawConnection.options.type;
+		const coarse = dialect === 'sqlite' || dialect === 'better-sqlite3';
 		for (const alias of ['staff', 'account', 'company', 'person', 'membership', 'assigned', 'accessRule']) {
 			query
 				.andWhere(
@@ -70,11 +72,14 @@ export class AnalysisAccess implements LiveAccess {
 				)
 				.addSelect(alias + '.id', alias + '_id')
 				.addSelect(alias + '.updatedAt', alias + '_version');
+			// SQLite writes CURRENT_TIMESTAMP at second precision. A grant must never start
+			// in a tick in which any of its access rows could still change to the same timestamp.
+			if (coarse) query.andWhere("strftime('%s', " + alias + ".updatedAt) < strftime('%s', 'now')");
 		}
 		if (purpose !== 'image')
 			query.andWhere('staff.isJobSearchActive = :active').addSelect('staff.short_description', 'profile');
 		const rows = await query.limit(2).getRawMany<Record<string, string>>();
-		requireValid(rows.length === 1);
+		if (rows.length !== 1) return null;
 		return { profile: rows[0].profile, version: sha(rows[0]) };
 	}
 }

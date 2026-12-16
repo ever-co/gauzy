@@ -158,6 +158,28 @@ describe('company consultation', () => {
 		await expect(ask(fake(token, { run }, answer), refresh)).rejects.toThrow();
 	});
 
+	it('releases the slot when the access refresh after acceptance stalls', async () => {
+		const controller = new AbortController();
+		const send = fake(token, { run }, { status: 'stopped' });
+		const refresh = async () => {
+			if (send.mock.calls.length < 2) return initialGrant;
+			queueMicrotask(() => controller.abort(new Error('deadline')));
+			return new Promise<ConsultationGrant>(() => {});
+		};
+		await expect(
+			consult(
+				refresh,
+				'Question',
+				run,
+				send as unknown as typeof fetch,
+				controller.signal,
+				undefined,
+				async () => initialGrant
+			)
+		).rejects.toThrow('deadline');
+		expect(send.mock.calls[2][0]).toBe(initialGrant.apiOrigin + '/v1/app-clients/runs/' + run + '/stop');
+	});
+
 	it('stops only the observed run when the caller disconnects during a read', async () => {
 		const abort = new AbortController();
 		const send = fake(token, { run });

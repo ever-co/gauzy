@@ -20,16 +20,26 @@ export function CompanyConsultation(props: Props) {
 	const subscribe = useCallback(
 		(notify: () => void) => {
 			const org = store.selectedOrganization$.subscribe(notify);
+			const persisted = store.organizationId$.subscribe(notify);
 			const user = store.user$.subscribe(notify);
 			return () => {
 				org.unsubscribe();
+				persisted.unsubscribe();
 				user.unsubscribe();
 			};
 		},
 		[store]
 	);
-	const identity = () =>
-		JSON.stringify([store.tenantId, store.organizationId, store.user?.id ?? store.userId, props.conversationId]);
+	const identity = () => {
+		// The selected and persisted organizations are written separately. Hide either side of a switch.
+		if (!store.organizationId || store.selectedOrganization?.id !== store.organizationId) return '';
+		return JSON.stringify([
+			store.tenantId,
+			store.organizationId,
+			store.user?.id ?? store.userId,
+			props.conversationId
+		]);
+	};
 	const scope = useSyncExternalStore(subscribe, identity, () => '');
 	if (!scope || !store.organizationId || !store.tenantId || !(store.user?.id ?? store.userId)) return null;
 	return (

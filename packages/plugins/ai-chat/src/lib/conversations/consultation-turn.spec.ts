@@ -173,6 +173,20 @@ describe('explicit conversation tool', () => {
 		expect(res.end).not.toHaveBeenCalled();
 	});
 
+	it('rechecks the tool after the last asynchronous ownership lookup', async () => {
+		const { call, repository, tool, res } = setup();
+		const unregister = AiChatToolRegistry.registerConsultation(tool);
+		tool.mockImplementationOnce(async () => {
+			repository.exists.mockImplementationOnce(async () => {
+				unregister();
+				return true;
+			});
+			return { ...result, internal: 'hidden' };
+		});
+		await expect(call()).rejects.toMatchObject({ status: 403 });
+		expect(res.end).not.toHaveBeenCalled();
+	});
+
 	it('discards a late reply on teardown or client disconnect', async () => {
 		const { call, tool, res } = setup();
 		const unregister = AiChatToolRegistry.registerConsultation(tool);

@@ -65,7 +65,8 @@ Keep both services off until the following are ready.
 
 ### Employee requests
 
-Use the usual authenticated Gauzy bearer session and current organization for
+Send the Gauzy bearer token, matching tenant-id and organization-id headers
+on every employee request, including submission, polling and handoff. Start at
 `POST /api/integration/ai/analysis/jobs`. Only the employee's own active
 organization membership can authorize the request. Confirm that the proposed
 input is approved for the configured processing destination. Do not include
@@ -87,12 +88,24 @@ personal contact information or confidential material.
 | `score` | `ORG_JOB_MATCHING_VIEW` | `brief` | `score` (0–100), `reason` |
 | `image` | `TIME_TRACKER` + image approval | `image` only | `description` |
 
-Text requests require active job search. They include the employee's current
-short profile (up to 200 characters), a brief of up to 2,400 characters, and the
-optional screening question of up to 500 characters. Images use canonical base64
+Text requests require active job search, a nonempty stored profile of up to
+200 characters and a nonempty brief of up to 2,400 characters. Only screening
+requires a question. It must contain 1 to 500 characters. Blank fields, email
+addresses, web links, bearer credentials, key headers, image data URLs and
+control characters other than tabs and line breaks are rejected. Check the
+stored profile as well as submitted fields if the API returns 404.
+
+Images use canonical base64
 PNG without a data URL prefix, at most 64,000 characters, 1,024 pixels per side,
-8-bit RGB or RGBA, non-interlaced, without ancillary chunks. The route has no
+8-bit RGB or RGBA, non-interlaced. Only IHDR, IDAT and IEND chunks are
+accepted. Omit palettes (PLTE) and all ancillary chunks. The route has no
 access to stored screenshots.
+
+Access checks conservatively invalidate a two-minute grant on any edit to
+an authorization row, including organization metadata. Submit again after
+such an edit. On SQLite, wait until the second after a change before
+submitting. A temporary lookup error hides a returned review until the next
+successful check or expiry.
 
 Submission returns `{job,state}`. Read
 `GET /api/integration/ai/analysis/jobs/{job}` with the same user and
@@ -136,10 +149,9 @@ The existing single-replica restriction also applies to the handoff.
    `POST /api/integration/ai/analysis/jobs/{job}/open-review` with the owner's
    bearer token.
    The server consumes it before waiting on a fresh permission check. The
-   response
-   identifies the view to open. Fetch any displayed result through the regular
-   authenticated
-   inbox and verify its version again.
+   response identifies the view to open. Fetch the result through
+   GET /api/integration/ai/analysis/jobs/{job} and verify its version again.
+   The inbox lists only unclaimed review metadata.
 
 Keep tickets and credentials out of URLs, logs, local storage and model prompts.
 Loss, expiry, an uncertain response or a restart requires fresh review. A

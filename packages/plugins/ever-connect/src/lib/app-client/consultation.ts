@@ -511,6 +511,22 @@ export type ConsultationIssuer = (
 	signal: AbortSignal
 ) => Promise<unknown>;
 
+// The store may have no native cancellation hook. Release the consultation slot even if
+// a late lookup never settles. Neither a late resolution nor a rejection can resume the turn.
+async function withinDeadline(refresh: Refresh, signal: AbortSignal) {
+	signal.throwIfAborted();
+	let abort: () => void;
+	const cancelled = new Promise<never>((_, reject) => {
+		abort = () => reject(signal.reason);
+		signal.addEventListener('abort', abort, { once: true });
+	});
+	try {
+		return await Promise.race([refresh(), cancelled]);
+	} finally {
+		signal.removeEventListener('abort', abort!);
+	}
+}
+
 /** A one-shot, explicit consultation. No tool loop, stored transcript or provider fallback. */
 export async function consult(
 	refresh: () => Promise<ConsultationGrant>,
@@ -522,10 +538,10 @@ export async function consult(
 	cancelGrant: Refresh = refresh,
 	issue?: ConsultationIssuer
 ): Promise<ICompanyConsultation> {
-	const grant = await refresh();
+	const grant = await withinDeadline(refresh, signal);
 	const transport = send ?? globalThis.fetch;
 	const unchanged = async () => {
-		const current = await refresh();
+		const current = await withinDeadline(refresh, signal);
 		check(JSON.stringify(current) === JSON.stringify(grant));
 		signal.throwIfAborted();
 	};

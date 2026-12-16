@@ -24,7 +24,7 @@ import {
 
 export type Principal = Omit<Scope, 'employee'>;
 export interface LiveAccess {
-	load(scope: Scope, purpose: Purpose): Promise<{ profile?: string; version: string }>;
+	load(scope: Scope, purpose: Purpose): Promise<{ profile?: string; version: string } | null>;
 }
 type Job = {
 	grant: Grant;
@@ -71,11 +71,19 @@ export class AnalysisBroker {
 
 	private async authorize(row: Job) {
 		const { grant } = row;
+		// A failed lookup grants no access. Keep already returned reviews retryable until expiry.
+		let live: Awaited<ReturnType<LiveAccess['load']>>;
 		try {
-			const live = await this.access.load(grant, grant.purpose);
+			live = await this.access.load(grant, grant.purpose);
+		} catch {
+			if (row.state !== 'returned' || timestamp() >= grant.exp) this.deny(row);
+			throw new Error('Analysis unavailable');
+		}
+		try {
 			requireValid(
 				this.jobs.get(grant.job) === row &&
 					timestamp() < grant.exp &&
+					live !== null &&
 					row.version === live.version &&
 					row.policy === sha(currentPolicy(grant, grant.purpose)) &&
 					row.state !== 'denied'
@@ -95,6 +103,7 @@ export class AnalysisBroker {
 		const policy = currentPolicy(scope, purpose);
 		const origin = destination(process.env.GAUZY_ANALYSIS_PEER_ORIGIN);
 		const live = await this.access.load(scope, purpose);
+		requireValid(live);
 		const fields = inputs(body, purpose, live.profile);
 		const iat = timestamp();
 		const exp = Math.min(iat + 120, policy.expires);

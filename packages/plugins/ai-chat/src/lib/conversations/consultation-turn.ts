@@ -45,6 +45,7 @@ export async function runConsultation(
 		turn.signal.throwIfAborted();
 		if (!authorize() || AiChatToolRegistry.resolveConsultation() !== tool) throw new ForbiddenException();
 		const state = await ownership();
+		if (!authorize() || AiChatToolRegistry.resolveConsultation() !== tool) throw new ForbiddenException();
 		if (state === 'denied' || (saved && state !== 'owned')) throw new NotFoundException();
 		saved = state === 'owned';
 		turn.signal.throwIfAborted();

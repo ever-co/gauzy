@@ -80,6 +80,23 @@ describe('review-only analysis delegation', () => {
 		version = 'transferred';
 		await expect(broker.review(owner, job)).rejects.toThrow();
 	});
+	it('preserves a returned review on a failed lookup but permanently denies verified loss of access', async () => {
+		const load = jest.fn<ReturnType<import('./analysis-broker').LiveAccess['load']>, []>(async () => ({
+			version,
+			profile: 'Test skills'
+		}));
+		broker = new AnalysisBroker({ load });
+		await broker.submit(owner, input);
+		await broker.read(proof('read', read()), read());
+		await broker.write(proof('return', returned()), returned());
+		load.mockRejectedValueOnce(new Error('database busy'));
+		await expect(broker.review(owner, job)).rejects.toThrow('Analysis unavailable');
+		await expect(broker.review(owner, job)).resolves.toEqual({ ...returned(), state: 'returned' });
+		load.mockResolvedValueOnce(null);
+		await expect(broker.review(owner, job)).rejects.toThrow();
+		await expect(broker.review(owner, job)).rejects.toThrow();
+	});
+
 	it('rejects a transfer in the queue, even after the employee returns', async () => {
 		await broker.submit(owner, input);
 		version = 'transferred';
@@ -117,6 +134,21 @@ describe('review-only analysis delegation', () => {
 		await expect(broker.submit(owner, input)).rejects.toThrow();
 		expect(global.fetch).not.toHaveBeenCalled();
 	});
+	it('requires explicit image approval for a valid one-pixel RGB PNG', async () => {
+		const request = {
+			employee: 'staff',
+			purpose: 'image',
+			confirm: true,
+			image: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'
+		};
+		await expect(broker.submit(owner, request)).rejects.toThrow();
+		expect(global.fetch).not.toHaveBeenCalled();
+		const rules = JSON.parse(process.env.GAUZY_ANALYSIS_RULES!);
+		rules[0].images = true;
+		process.env.GAUZY_ANALYSIS_RULES = JSON.stringify(rules);
+		await expect(broker.submit(owner, request)).resolves.toMatchObject({ state: 'queued' });
+	});
+
 	it('hides malformed policy input and does not contact the peer', async () => {
 		for (const value of ['[sensitive-policy-fragment', '[null]', 'null']) {
 			process.env.GAUZY_ANALYSIS_RULES = value;
