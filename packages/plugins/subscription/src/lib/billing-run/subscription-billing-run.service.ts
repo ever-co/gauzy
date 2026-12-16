@@ -30,7 +30,6 @@ import {
 } from '../subscription.types';
 import { Subscription } from '../subscription/subscription.entity';
 import { SubscriptionService } from '../subscription/subscription.service';
-import { SubscriptionBillingService } from '../subscription-billing/subscription-billing.service';
 import { TypeOrmSubscriptionBillingRepository } from '../subscription-billing/repository/type-orm-subscription-billing.repository';
 import {
 	ISubscriptionBillingRunBilled,
@@ -104,7 +103,6 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 
 	constructor(
 		private readonly subscriptionService: SubscriptionService,
-		private readonly billingService: SubscriptionBillingService,
 		private readonly operationService: OperationService,
 		private readonly operationRegistry: OperationRegistry,
 		private readonly outbox: EventOutboxService,
@@ -334,21 +332,20 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 
 		const choice = await this.choose(request, new Date(input.asOf));
 
-		return {
-			subscriptionIds: choice.taken.map((subscription) => subscription.id as ID),
-			periodStarts: await this.selectedPeriods(choice.taken, new Date(input.asOf)),
-			held: choice.held,
-			refusals: choice.refusals
-		};
-	}
-
-	private async selectedPeriods(taken: Subscription[], asOf: Date): Promise<string[]> {
-		const starts: string[] = [];
-		for (const subscription of taken) {
-			const start = await this.subscriptionService.billingRunPeriodStart(subscription, asOf);
-			starts.push(start.toISOString());
+		const subscriptionIds: ID[] = [];
+		const periodStarts: string[] = [];
+		const selectionFailures: ISubscriptionBillingOutcome[] = [];
+		for (const subscription of choice.taken) {
+			try {
+				const start = await this.subscriptionService.billingRunPeriodStart(subscription, new Date(input.asOf));
+				periodStarts.push(start.toISOString());
+				subscriptionIds.push(subscription.id as ID);
+			} catch (error) {
+				selectionFailures.push(failedBillingOutcomeOf(subscription.id as ID, error));
+			}
 		}
-		return starts;
+
+		return { subscriptionIds, periodStarts, selectionFailures, held: choice.held, refusals: choice.refusals };
 	}
 
 	/**
@@ -363,7 +360,7 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 		this.scopeOf(input);
 
 		const asOf = new Date(input.asOf);
-		const selection = input.outputs.select;
+		const selection = input.outputs.select ?? (await this.recordedOutputsOf(input, context.operationId)).select;
 		const taken = selection?.subscriptionIds ?? [];
 		const periods = selection?.periodStarts;
 		if (!periods || periods.length !== taken.length || !context.checkpointVariables) {
@@ -398,7 +395,7 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 
 		// Completing the step stores its final output and clears the interim copy together.
 		delete context.variables.billingOutcomes;
-		return { outcomes };
+		return { outcomes: [...(selection?.selectionFailures ?? []), ...outcomes] };
 	}
 
 	/**
@@ -425,38 +422,16 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	 * @returns What its cycle did.
 	 */
 	private async billOne(subscriptionId: ID, asOf: Date, operationId: ID, periodStart: Date): Promise<ISubscriptionBillingOutcome> {
-		let outcome: ISubscriptionBillingOutcome;
-
 		try {
-			outcome = await this.subscriptionService.billCycle(subscriptionId, {
+			// The guarded settlement writes the operation ID with the outcome. A separate
+			// stamp could be lost on a crash or overwrite a later run's attribution.
+			return await this.subscriptionService.billCycle(subscriptionId, {
 				asOf,
 				dueOnly: true,
 				run: { operationId, periodStart }
 			});
 		} catch (error) {
 			return failedBillingOutcomeOf(subscriptionId, error);
-		}
-
-		const wroteCycle = !!outcome.billingId && !outcome.replayed;
-
-		if (wroteCycle) {
-			await this.stamp(outcome.billingId as ID, operationId);
-		}
-
-		return outcome;
-	}
-
-	/**
-	 * Records the run on a cycle it billed. The cycle is billed whether or not the record is written, so a failure to
-	 * write it is logged rather than failing the run.
-	 */
-	private async stamp(billingId: ID, operationId: ID): Promise<void> {
-		try {
-			await this.billingService.recordRunOf(billingId, operationId);
-		} catch (error) {
-			this.logger.warn(
-				`Billing run ${operationId}: cycle ${billingId} was billed, its run could not be recorded: ${(error as Error)?.message ?? error}`
-			);
 		}
 	}
 

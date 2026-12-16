@@ -232,12 +232,16 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 		}
 	}
 
+	private interviewLoad = 0;
+
 	private async loadInterview() {
+		const load = ++this.interviewLoad;
 		this.clearSelection();
 		this.interviewList = [];
 		this.tableInterviewList = [];
 		this.allInterviews = [];
 		if (!this.selectedOrganization) {
+			this.loading = false;
 			return;
 		}
 		this.loading = true;
@@ -250,6 +254,7 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 			const { items: allFeedbacks = [] } = this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
 				? await this.candidateFeedbacksService.getAll(['interviewer'], { organizationId, tenantId })
 				: { items: [] };
+			if (load !== this.interviewLoad) return;
 			this.allFeedbacks = allFeedbacks;
 
 			const { items } = await firstValueFrom(
@@ -258,6 +263,7 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 					tenantId
 				})
 			);
+			if (load !== this.interviewLoad) return;
 			this.employeeList = items;
 
 			// The interviews' verdicts come with ORG_CANDIDATES_VIEW only, as the verdicts above do.
@@ -271,6 +277,7 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 				)
 			);
 
+			if (load !== this.interviewLoad) return;
 			if (interviews) {
 				this.interviewList = interviews.items;
 				this.allInterviews = interviews.items;
@@ -329,6 +336,7 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 				totalItems: this.sourceSmartTable.count()
 			});
 		} catch (error) {
+			if (load !== this.interviewLoad) return;
 			this.clearSelection();
 			this.interviewList = [];
 			this.tableInterviewList = [];
@@ -336,7 +344,7 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 			console.error('Error while retrieving candidate interviews', error);
 			this.toastrService.danger(error);
 		} finally {
-			this.loading = false;
+			if (load === this.interviewLoad) this.loading = false;
 		}
 	}
 
@@ -459,7 +467,9 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 			.subscribe();
 	}
 
-	ngOnDestroy() {}
+	ngOnDestroy() {
+		this.interviewLoad++;
+	}
 
 	selectInterview(interview: { isSelected: boolean; data: ICandidateInterview }) {
 		const id = !this.loading && interview?.isSelected ? interview.data?.id : undefined;

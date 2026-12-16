@@ -928,8 +928,12 @@ describe('driving an operation forwards', () => {
 		const step: IOperationStepDefinition = {
 			...definition.steps[0],
 			async invoke(_input, context) {
+				const row = operations.rows[0];
+				const expiry = new Date(Date.now() + 5000);
+				row.leaseExpiresAt = expiry;
 				context.variables.done = ['first'];
 				await context.checkpointVariables!();
+				expect(new Date(operations.rows[0].leaseExpiresAt as Date).getTime()).toBeGreaterThan(expiry.getTime());
 				snapshot = structuredClone(operations.rows[0].state as Row);
 				delete context.variables.done;
 				return { output: { billed: 1 } };

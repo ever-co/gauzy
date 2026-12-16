@@ -2882,7 +2882,12 @@ describe('SubscriptionService — a change from the next period takes hold when 
 		const resumed = await fixture.service.billCycle(SUBSCRIPTION, options);
 
 		expect(first).toMatchObject({ amount: '120.000000', periodStart: MARCH });
-		expect(resumed).toMatchObject({ billingId: first.billingId, periodStart: MARCH, amount: first.amount });
+		expect(resumed).toMatchObject({ billingId: first.billingId, periodStart: MARCH, amount: first.amount, replayed: false });
+		const other = await fixture.service.billCycle(SUBSCRIPTION, {
+			...options,
+			run: { ...options.run, operationId: 'other' }
+		});
+		expect(other).toMatchObject({ billingId: first.billingId, amount: first.amount, replayed: true });
 		expect(fixture.orderCalls).toHaveLength(1);
 		expect(fixture.subscription(SUBSCRIPTION)?.nextBillingAt).toEqual(APRIL);
 	});
@@ -9180,7 +9185,6 @@ describe('SubscriptionBillingRunService — a preview over the real subscription
 		const runtime = { start: reached, execute: reached, findSteps: reached, register: reached, append: reached, manager: {} };
 		const runs = new SubscriptionBillingRunService(
 			fixture.service,
-			fixture.billingService,
 			runtime as never,
 			runtime as never,
 			runtime as never,

@@ -1934,14 +1934,14 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			if (charged && this.leftUnfinished(charged)) {
 				return await this.finishCycle(subscription.id, charged.id, await this.owedBookkeepingOf(charged), {
 					expectation: spend(),
-					replayed: true
+					replayed: !run || charged.operationId !== run.operationId
 				});
 			}
 
 			return {
 				...(claim.response?.body as unknown as ISubscriptionBillingOutcome),
 				subscriptionId: subscription.id,
-				replayed: true
+				replayed: !run || charged?.operationId !== run.operationId
 			};
 		}
 
@@ -1961,7 +1961,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			});
 		}
 
-		const outcome = await this.executeCycle(subscription, plan, period, now, options.manual === true, spend());
+		const outcome = await this.executeCycle(subscription, plan, period, now, options.manual === true, spend(), run?.operationId);
 
 		if (RAISED_CYCLE_STATUSES.includes(outcome.status)) {
 			// Only a settled cycle completes its key. A failed cycle leaves the claim in progress so the
@@ -2976,7 +2976,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		period: ISubscriptionPeriod,
 		now: Date,
 		manual: boolean,
-		expectation: IVersionExpectation = ANY_VERSION
+		expectation: IVersionExpectation = ANY_VERSION,
+		operationId?: ID
 	): Promise<ISubscriptionBillingOutcome> {
 		let items = await this.itemService.findForSubscription(subscription.id);
 
@@ -2998,11 +2999,11 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 				// done from the row, charging nothing.
 				return await this.finishCycle(subscription.id, existing.id, await this.owedBookkeepingOf(existing), {
 					expectation,
-					replayed: true
+					replayed: !operationId || existing.operationId !== operationId
 				});
 			}
 
-			return this.raisedCycleOutcome(subscription, existing);
+			return { ...this.raisedCycleOutcome(subscription, existing), replayed: !operationId || existing.operationId !== operationId };
 		}
 
 		if (existing?.nextRetryAt && !manual && new Date(existing.nextRetryAt).getTime() > now.getTime()) {
@@ -3140,7 +3141,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 				credit,
 				discount,
 				bookkeeping,
-				claim.token
+				claim.token,
+				operationId
 			);
 			const failure = raised.failure;
 
@@ -3186,7 +3188,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			}
 
 			if (failure) {
-				return await this.recordFailure(subscription, billing, failure, now, spend(), claim.token);
+				return await this.recordFailure(subscription, billing, failure, now, spend(), claim.token, operationId);
 			}
 
 			// The bookkeeping the order was raised with is handed over as well as recorded on the row: a cycle an operator
@@ -3300,7 +3302,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		credit: Money | null,
 		discount: Money,
 		bookkeeping: ICycleBookkeeping,
-		chargeClaim: string
+		chargeClaim: string,
+		operationId?: ID
 	): Promise<{ failure?: { code: string; message: string }; bookkeeping: ICycleBookkeeping }> {
 		if (!this.orderGateway) {
 			return { failure: { ...ORDER_GATEWAY_UNAVAILABLE }, bookkeeping };
@@ -3408,6 +3411,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 					orderId: result.orderId,
 					attemptCount: billing.attemptCount ?? 0,
 					chargeClaim,
+					operationId,
 					bookkeeping: frozen.bookkeeping
 				});
 			} else {
@@ -3420,7 +3424,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 					frozen.request.amount,
 					{ activation: this.convertsTrial(subscription, plan), calendar: true },
 					chargeClaim,
-					frozen.bookkeeping
+					frozen.bookkeeping,
+					operationId
 				);
 			}
 		} catch (error) {
@@ -3475,7 +3480,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		failure: { code: string; message: string },
 		now: Date,
 		expectation: IVersionExpectation = ANY_VERSION,
-		chargeClaim?: string
+		chargeClaim?: string,
+		operationId?: ID
 	): Promise<ISubscriptionBillingOutcome> {
 		const attempts = (billing.attemptCount ?? 0) + 1;
 		const exhausted = isDunningExhausted(attempts);
@@ -3486,6 +3492,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			attemptCount: attempts,
 			error,
 			nextRetryAt: retryAt,
+			operationId,
 			chargeClaim
 		});
 

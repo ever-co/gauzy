@@ -1362,7 +1362,7 @@ export class OperationService extends CrudService<Operation> {
 			try {
 				current = await this.renewLease(current, ownerId, leaseMs);
 
-				const context = this.createStepContext(current, step, attempt, variables);
+				const context = this.createStepContext(current, step, attempt, variables, leaseMs);
 				const input = await this.resolveStepInput(current, step);
 				const result = await this.runWithTimeout(
 					Promise.resolve(definition.invoke(input, context)),
@@ -1474,7 +1474,7 @@ export class OperationService extends CrudService<Operation> {
 			try {
 				await this.renewLease(operation, ownerId, leaseMs);
 
-				const context = this.createStepContext(operation, step, attempt, variables);
+				const context = this.createStepContext(operation, step, attempt, variables, leaseMs);
 
 				await this.runWithTimeout(
 					Promise.resolve(definition.compensate!(step.compensationData, context)),
@@ -1790,7 +1790,8 @@ export class OperationService extends CrudService<Operation> {
 		operation: Operation,
 		step: OperationStep,
 		attempt: number,
-		variables: Record<string, unknown>
+		variables: Record<string, unknown>,
+		leaseMs: number
 	): IOperationStepContext {
 		const operationId = operation.id as ID;
 		const checkpointOwner = operation.lockedBy;
@@ -1821,7 +1822,10 @@ export class OperationService extends CrudService<Operation> {
 					) {
 						throw new OperationLeaseLostError(operationId, checkpointOwner ?? '', row.lockedBy ?? '');
 					}
-					return { state: { ...row.state, variables: structuredClone(variables) } };
+					return {
+						...this.leaseOf(checkpointOwner, leaseMs),
+						state: { ...row.state, variables: structuredClone(variables) }
+					};
 				});
 			},
 			variables,
