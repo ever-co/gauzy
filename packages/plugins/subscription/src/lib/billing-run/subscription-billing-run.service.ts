@@ -336,9 +336,19 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 
 		return {
 			subscriptionIds: choice.taken.map((subscription) => subscription.id as ID),
+			periodStarts: await this.selectedPeriods(choice.taken, new Date(input.asOf)),
 			held: choice.held,
 			refusals: choice.refusals
 		};
+	}
+
+	private async selectedPeriods(taken: Subscription[], asOf: Date): Promise<string[]> {
+		const starts: string[] = [];
+		for (const subscription of taken) {
+			const start = await this.subscriptionService.billingRunPeriodStart(subscription, asOf);
+			starts.push(start.toISOString());
+		}
+		return starts;
 	}
 
 	/**
@@ -353,10 +363,18 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 		this.scopeOf(input);
 
 		const asOf = new Date(input.asOf);
-		const taken = input.outputs.select?.subscriptionIds ?? [];
-		const outcomes: ISubscriptionBillingOutcome[] = [];
+		const selection = input.outputs.select;
+		const taken = selection?.subscriptionIds ?? [];
+		const periods = selection?.periodStarts;
+		if (!periods || periods.length !== taken.length || !context.checkpointVariables) {
+			throw new ConflictException('SUBSCRIPTION_BILLING_RUN_UNPINNED: start a new run to select the periods.');
+		}
 
-		for (const subscriptionId of taken) {
+		const outcomes = (context.variables.billingOutcomes ?? []) as ISubscriptionBillingOutcome[];
+		if (outcomes.length > taken.length || outcomes.some((row, i) => row.subscriptionId !== taken[i])) {
+			throw new ConflictException('SUBSCRIPTION_BILLING_RUN_CHECKPOINT_MISMATCH');
+		}
+		for (let i = outcomes.length; i < taken.length; i++) {
 			if (await context.cancelRequested()) {
 				break;
 			}
@@ -368,9 +386,18 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 				break;
 			}
 
-			outcomes.push(await this.billOne(subscriptionId, asOf, context.operationId));
+			const periodStart = new Date(periods[i]);
+			if (!Number.isFinite(periodStart.getTime())) {
+				throw new ConflictException('SUBSCRIPTION_BILLING_RUN_INVALID_PERIOD');
+			}
+			const outcome = await this.billOne(taken[i], asOf, context.operationId, periodStart);
+			outcomes.push(outcome);
+			context.variables.billingOutcomes = outcomes;
+			await context.checkpointVariables();
 		}
 
+		// Completing the step stores its final output and clears the interim copy together.
+		delete context.variables.billingOutcomes;
 		return { outcomes };
 	}
 
@@ -394,13 +421,18 @@ export class SubscriptionBillingRunService implements OnModuleInit {
 	 * @param subscriptionId The subscription.
 	 * @param asOf The instant the run bills at.
 	 * @param operationId The run.
+	 * @param periodStart The exact cycle the selection recorded.
 	 * @returns What its cycle did.
 	 */
-	private async billOne(subscriptionId: ID, asOf: Date, operationId: ID): Promise<ISubscriptionBillingOutcome> {
+	private async billOne(subscriptionId: ID, asOf: Date, operationId: ID, periodStart: Date): Promise<ISubscriptionBillingOutcome> {
 		let outcome: ISubscriptionBillingOutcome;
 
 		try {
-			outcome = await this.subscriptionService.billCycle(subscriptionId, { asOf, dueOnly: true });
+			outcome = await this.subscriptionService.billCycle(subscriptionId, {
+				asOf,
+				dueOnly: true,
+				run: { operationId, periodStart }
+			});
 		} catch (error) {
 			return failedBillingOutcomeOf(subscriptionId, error);
 		}

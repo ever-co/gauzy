@@ -1745,6 +1745,37 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	|--------------------------------------------------------------------------
 	*/
 
+	/** Read the same start the preview and bill paths use, including a due pause's resume. */
+	public async billingRunPeriodStart(subscription: Subscription, asOf: Date): Promise<Date> {
+		let calendar: ICycleCalendar = subscription;
+		if (subscription.status === SubscriptionStatus.PAUSED) {
+			const plan = await this.planService.findOneScoped(subscription.planId);
+			calendar = await this.resumedCalendarAt(subscription, asOf, this.planService.cadenceOf(plan));
+		}
+		return new Date(calendar.nextBillingAt ?? calendar.currentPeriodEnd ?? asOf);
+	}
+
+	/** A crash can separate a committed charge from the step's checkpoint. Never claim the successor cycle. */
+	private async previousRunCycle(
+		subscription: Subscription,
+		run: { operationId: ID; periodStart: Date }
+	): Promise<ISubscriptionBillingOutcome> {
+		const original = await this.billingService.findByPeriod(subscription.id, run.periodStart);
+		if (original) {
+			return {
+				...this.raisedCycleOutcome(subscription, original),
+				replayed: original.operationId !== run.operationId,
+				nextRetryAt: original.nextRetryAt ?? undefined
+			};
+		}
+		return this.outcome(subscription, {
+			status: SubscriptionBillingStatus.PENDING,
+			replayed: true,
+			periodStart: run.periodStart,
+			message: 'The selected period is no longer current. This run cannot bill another period.'
+		});
+	}
+
 	/**
 	 * Bills one cycle for one subscription.
 	 *
@@ -1765,11 +1796,15 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 */
 	public async billCycle(
 		id: ID,
-		options: { asOf?: Date; manual?: boolean; dueOnly?: boolean } = {},
+		options: { asOf?: Date; manual?: boolean; dueOnly?: boolean; run?: { operationId: ID; periodStart: Date } } = {},
 		expectation: IVersionExpectation = ANY_VERSION
 	): Promise<ISubscriptionBillingOutcome> {
 		const now = options.asOf ?? new Date();
 		let subscription = await this.findOneScoped(id);
+		const run = options.run;
+		if (run && (await this.billingRunPeriodStart(subscription, now)).getTime() !== run.periodStart.getTime()) {
+			return this.previousRunCycle(subscription, run);
+		}
 
 		// Every subscription write this cycle makes is predicated through this reader, so exactly one of
 		// them — whichever runs first — carries the version the caller stated.
@@ -1859,6 +1894,10 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		}
 
 		const period = nextCyclePeriod(subscription, cadence, now);
+		// Resume and cancellation races above can replace the original subscription snapshot.
+		if (run && period.start.getTime() !== run.periodStart.getTime()) {
+			return this.previousRunCycle(subscription, run);
+		}
 
 		if (options.dueOnly) {
 			// The run chose the subscription by the cycle due at its instant. Another pass may have billed that cycle since,

@@ -124,6 +124,8 @@ function operationRuntime(registry: OperationRegistry) {
 				const context = {
 					operationId,
 					stepName: step.name,
+					variables: {},
+					checkpointVariables: async () => undefined,
 					deadlineAt: operation.deadlineAt,
 					cancelRequested: async () => false
 				} as never;
@@ -191,6 +193,7 @@ function runFixture(
 				new Set(rows.map((row) => String(row.id)).filter((id) => (options.invoiceOpen ?? []).includes(id)))
 		),
 		recoverAbandonedChanges: jest.fn(async () => undefined),
+		billingRunPeriodStart: jest.fn(async (row: Row) => new Date(row.nextBillingAt)),
 		billCycle: jest.fn(
 			options.bill ??
 				(async (id: string) => ({
@@ -288,6 +291,42 @@ describe('SubscriptionBillingRunService', () => {
 				status: OperationStatus.COMPLETED,
 				input: { asOf: NOW.toISOString(), limit: 200, planId: PLAN, tenantId: TENANT, organizationId: ORG }
 			});
+		});
+
+		it('resumes only the remaining selected periods and keeps the first result after a process stop', async () => {
+			const fixture = runFixture({ subscriptions: [subscriptionRow('a'), subscriptionRow('b')] });
+			const steps = fixture.registry.require(SUBSCRIPTION_BILLING_RUN_OPERATION).steps;
+			const input = { tenantId: TENANT, organizationId: ORG, asOf: DECEMBER_1.toISOString(), outputs: {} };
+			const selected = (await steps[0].invoke(input, {} as never)) as Row;
+			const saved = JSON.stringify({ ...input, outputs: { select: selected.output } });
+			let checkpoint: Row = {};
+			const context = {
+				operationId: 'run',
+				variables: {},
+				cancelRequested: async () => false,
+				checkpointVariables: async () => {
+					checkpoint = JSON.parse(JSON.stringify(context.variables));
+					throw new Error('process stopped after saving');
+				}
+			};
+			await expect(steps[1].invoke(JSON.parse(saved), context as never)).rejects.toThrow('process stopped');
+			const resumed = { ...context, variables: checkpoint, checkpointVariables: async () => undefined };
+			const result = (await steps[1].invoke(JSON.parse(saved), resumed as never)) as Row;
+
+			expect(result.output.outcomes.map((item: Row) => item.subscriptionId)).toEqual(['a', 'b']);
+			expect(fixture.subscriptionService.billCycle.mock.calls).toEqual(
+				['a', 'b'].map((id) => [id, { asOf: DECEMBER_1, dueOnly: true, run: { operationId: 'run', periodStart: NOVEMBER_26 } }])
+			);
+		});
+
+		it('refuses to infer periods for an old selection that recorded only subscription IDs', async () => {
+			const fixture = runFixture();
+			const step = fixture.registry.require(SUBSCRIPTION_BILLING_RUN_OPERATION).steps[1];
+			const input = { tenantId: TENANT, organizationId: ORG, asOf: NOW.toISOString(), outputs: { select: { subscriptionIds: ['a'] } } };
+			await expect(step.invoke(input, { checkpointVariables: async () => undefined } as never)).rejects.toThrow(
+				'SUBSCRIPTION_BILLING_RUN_UNPINNED'
+			);
+			expect(fixture.subscriptionService.billCycle).not.toHaveBeenCalled();
 		});
 
 		it('goes on past a subscription that cannot be billed, and lists the failure with its reason', async () => {
@@ -613,8 +652,8 @@ describe('SubscriptionBillingRunService', () => {
 			expect(fixture.subscriptionService.recoverAbandonedChanges).not.toHaveBeenCalled();
 			// The row written after the run's instant is due at it, and today's pass bills it: its `createdAt` is not a start.
 			expect(fixture.subscriptionService.billCycle.mock.calls).toEqual([
-				['due-today', { asOf: NOVEMBER_26, dueOnly: true }],
-				['written-after-the-run', { asOf: NOVEMBER_26, dueOnly: true }]
+				['due-today', { asOf: NOVEMBER_26, dueOnly: true, run: { operationId: 'operation-1', periodStart: NOVEMBER_26 } }],
+				['written-after-the-run', { asOf: NOVEMBER_26, dueOnly: true, run: { operationId: 'operation-1', periodStart: NOVEMBER_26 } }]
 			]);
 			expect(outcome).toMatchObject({ examined: 5, billed: 2, refused: 3 });
 			expect(outcome.refusals?.map((line) => [line.subscriptionId, line.reason])).toEqual([

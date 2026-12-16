@@ -1802,6 +1802,21 @@ export class OperationService extends CrudService<Operation> {
 			// The configured ORM's manager, and the ORM it belongs to: see `IOperationStepManager`.
 			...this.stepManager(),
 			logger: this.stepLogger(operationId, step.name, attempt),
+			checkpointVariables: async () => {
+				await this.mergeOperation(operation, (row) => {
+					if (
+						!operation.lockedBy ||
+						row.lockedBy !== operation.lockedBy ||
+						row.status !== OperationStatus.RUNNING ||
+						!row.leaseExpiresAt ||
+						new Date(row.leaseExpiresAt).getTime() <= Date.now() ||
+						(row.state?.cursor ?? 0) >= step.order
+					) {
+						throw new OperationLeaseLostError(operationId, operation.lockedBy ?? '', row.lockedBy ?? '');
+					}
+					return { state: { ...row.state, variables: structuredClone(variables) } };
+				});
+			},
 			variables,
 			deadlineAt: operation.deadlineAt ? new Date(operation.deadlineAt) : undefined,
 			// 🛑 **Read from the store, not from the object the step started with.** `cancel()` writes

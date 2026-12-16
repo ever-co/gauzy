@@ -2872,6 +2872,21 @@ describe('SubscriptionService — a change from the next period takes hold when 
 		});
 	});
 
+	it('reconstructs the selected cycle after a crash even when the following month is also due', async () => {
+		const fixture = subscriptionFixture({
+			subscriptions: [subscriptionRow(SUBSCRIPTION, { nextBillingAt: new Date(MARCH) })],
+			prices: { [VARIANT]: '120.00' }
+		});
+		const options = { asOf: APRIL, dueOnly: true, run: { operationId: 'run', periodStart: MARCH } };
+		const first = await fixture.service.billCycle(SUBSCRIPTION, options);
+		const resumed = await fixture.service.billCycle(SUBSCRIPTION, options);
+
+		expect(first).toMatchObject({ amount: '120.000000', periodStart: MARCH });
+		expect(resumed).toMatchObject({ billingId: first.billingId, periodStart: MARCH, amount: first.amount });
+		expect(fixture.orderCalls).toHaveLength(1);
+		expect(fixture.subscription(SUBSCRIPTION)?.nextBillingAt).toEqual(APRIL);
+	});
+
 	it('bills the period it was scheduled in on the old plan, and takes hold at the next one', async () => {
 		// The opening period is not billed yet (`nextBillingAt` is its start): a change from the next period does not
 		// reach back into it.

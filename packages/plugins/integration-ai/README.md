@@ -34,7 +34,7 @@ Keep both services off until the following are ready.
 2. Generate **separate Ed25519 key pairs** for Gauzy and Gauzy AI. Provide the
    local private key as base64url PKCS#8 DER without padding in
    `GAUZY_ANALYSIS_SIGNING_KEY` and the peer public key as base64url
-   SPKI DER without padding in `GAUZY_ANALYSIS_PEER_KEY`. Supply secrets through your secret
+   SPKI DER without padding in `GAUZY_ANALYSIS_PEER_KEY`. Use a secret
    manager. On each side, pin `GAUZY_ANALYSIS_PEER_ORIGIN` to the other
    service's exact HTTPS origin without a trailing slash. Scope network access
    to this pair. Do not send session cookies, API keys, forwarded origins or

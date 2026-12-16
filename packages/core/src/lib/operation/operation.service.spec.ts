@@ -921,6 +921,29 @@ describe('driving an operation forwards', () => {
 		expect(observed).toEqual(['COMPLETED']);
 	});
 
+	it('saves long-step variables without marking the step complete or advancing the cursor', async () => {
+		const { service, registry, operations, define } = runtime();
+		const definition = define(['charge']);
+		let snapshot: Row | undefined;
+		const step: IOperationStepDefinition = {
+			...definition.steps[0],
+			async invoke(_input, context) {
+				context.variables.done = ['first'];
+				await context.checkpointVariables!();
+				snapshot = structuredClone(operations.rows[0].state as Row);
+				delete context.variables.done;
+				return { output: { billed: 1 } };
+			}
+		};
+		registry.register(TYPE, { ...definition, steps: [step] });
+		const { operation } = await service.start({ type: TYPE, input: { cartId: CART } });
+		await service.execute(operation.id as string);
+
+		expect(snapshot).toMatchObject({ cursor: 0, variables: { done: ['first'] } });
+		expect(operations.rows[0].state).toMatchObject({ cursor: 1, variables: {} });
+		expect(operations.rows[0].state?.variables).not.toHaveProperty('done');
+	});
+
 	it('gives a step its input explicitly: the request, the shared variables and the earlier outputs', async () => {
 		const { service, registry, trace, define } = runtime();
 
