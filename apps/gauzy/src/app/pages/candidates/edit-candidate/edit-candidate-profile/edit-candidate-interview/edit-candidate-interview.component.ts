@@ -69,10 +69,7 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	allInterviews: ICandidateInterview[];
 	allFeedbacks: ICandidateFeedback[];
 	disabled: boolean = true;
-	selectedInterview = {
-		data: null,
-		isSelected: false
-	};
+	selectedInterview: ICandidateInterview | null = null;
 
 	constructor(
 		private readonly dialogService: NbDialogService,
@@ -236,6 +233,10 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	}
 
 	private async loadInterview() {
+		this.clearSelection();
+		this.interviewList = [];
+		this.tableInterviewList = [];
+		this.allInterviews = [];
 		if (!this.selectedOrganization) {
 			return;
 		}
@@ -328,6 +329,10 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 				totalItems: this.sourceSmartTable.count()
 			});
 		} catch (error) {
+			this.clearSelection();
+			this.interviewList = [];
+			this.tableInterviewList = [];
+			this.allInterviews = [];
 			console.error('Error while retrieving candidate interviews', error);
 			this.toastrService.danger(error);
 		} finally {
@@ -335,8 +340,22 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 		}
 	}
 
+	private clearSelection(): void {
+		this.disabled = true;
+		this.selectedInterview = null;
+	}
+
+	private currentInterview(id: string): ICandidateInterview | undefined {
+		const interview = !this.loading && id ? this.interviewList?.find((item) => item.id === id) : undefined;
+		if (!interview) {
+			this.clearSelection();
+			this.toastrService.warning('CANDIDATES_PAGE.STATISTIC.SELECT_INTERVIEW');
+		}
+		return interview;
+	}
+
 	async addInterviewFeedback(id: string) {
-		const currentInterview = this.interviewList?.find((item) => item.id === id);
+		const currentInterview = this.currentInterview(id);
 		if (!currentInterview) {
 			return;
 		}
@@ -361,7 +380,7 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	}
 
 	async editInterview(id: string) {
-		const currentInterview = this.interviewList?.find((item) => item.id === id);
+		const currentInterview = this.currentInterview(id);
 		if (!currentInterview) {
 			return;
 		}
@@ -413,7 +432,7 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	}
 
 	async removeInterview(id: string) {
-		const currentInterview = this.interviewList?.find((item) => item.id === id);
+		const currentInterview = this.currentInterview(id);
 		if (!currentInterview) {
 			return;
 		}
@@ -443,7 +462,8 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	ngOnDestroy() {}
 
 	selectInterview(interview: any) {
-		this.disabled = !interview.isSelected;
-		this.selectedInterview = interview.data;
+		const selected = !this.loading && interview?.isSelected && this.interviewList?.find((item) => item.id === interview.data?.id);
+		this.selectedInterview = selected || null;
+		this.disabled = !selected;
 	}
 }
