@@ -69,16 +69,20 @@ export class AiChatConversationController {
 		const input = parseQuestion(body);
 		const userId = RequestContext.currentUserId();
 		const tenantId = RequestContext.currentTenantId();
+		// Pin the caller at entry. The tool repeats this check across awaits, including before releasing a result.
+		// currentOrganizationId is the optional last selection. The tool checks live membership for the requested org.
 		const authorize = () => {
 			const organization = RequestContext.currentOrganizationId();
 			return (
 				process.env.GAUZY_AI_CHAT_ENABLED?.trim().toLowerCase() !== 'false' &&
+				process.env.GAUZY_SI_CHAT_ENABLED === 'true' &&
+				process.env.EVER_CONNECT_ENABLED === 'true' &&
 				RequestContext.hasPermission(PermissionsEnum.AI_CHAT_ACCESS) &&
 				userId === RequestContext.currentUserId() &&
 				tenantId === RequestContext.currentTenantId() &&
 				request.headers['tenant-id'] === tenantId &&
 				request.headers['organization-id'] === organizationId &&
-				(!organization || organization === organizationId)
+				(organization == null || organization === organizationId)
 			);
 		};
 		const closed = new AbortController();

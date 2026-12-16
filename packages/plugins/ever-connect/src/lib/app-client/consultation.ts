@@ -187,7 +187,8 @@ async function manage(
 	if (beforeSend) await beforeSend();
 	const profiles = operation === 'profiles';
 	const approval = operation === 'profiles' ? grant.administration : grant[operation];
-	check(approval && approval.org === grant.everOrgId && approval.expiresAt > now() && grant.expiresAt > now());
+	if (!approval) throw new Error('company_consultation_unavailable');
+	check(approval.org === grant.everOrgId && approval.expiresAt > now() && grant.expiresAt > now());
 	signal.throwIfAborted();
 	const url = profiles
 		? grant.platformOrigin + '/v1/inference/organizations/' + encodeURIComponent(grant.everOrgId)
@@ -221,8 +222,10 @@ interface Selection {
 }
 
 function selection(value: unknown): Selection {
+	if (!value || typeof value !== 'object' || Array.isArray(value))
+		throw new Error('company_consultation_unavailable');
 	const data = value as Selection;
-	check(data && Array.isArray(data.links) && Array.isArray(data.profiles));
+	check(Array.isArray(data.links) && Array.isArray(data.profiles));
 	check(data.links.every((link) => typeof link === 'string' && ID.test(link)));
 	const profiles = data.profiles.map(({ scope, profile }) => {
 		check(

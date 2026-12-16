@@ -41,17 +41,21 @@ function setup() {
 }
 
 describe('explicit conversation tool', () => {
-	const previous = process.env.GAUZY_AI_CHAT_ENABLED;
+	const previous = process.env;
 	beforeEach(() => {
-		process.env.GAUZY_AI_CHAT_ENABLED = 'true';
+		process.env = {
+			...previous,
+			GAUZY_AI_CHAT_ENABLED: 'true',
+			GAUZY_SI_CHAT_ENABLED: 'true',
+			EVER_CONNECT_ENABLED: 'true'
+		};
 		jest.spyOn(RequestContext, 'currentUserId').mockReturnValue('user');
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant');
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(org);
 		jest.spyOn(RequestContext, 'hasPermission').mockReturnValue(true);
 	});
 	afterEach(() => {
-		if (previous === undefined) delete process.env.GAUZY_AI_CHAT_ENABLED;
-		else process.env.GAUZY_AI_CHAT_ENABLED = previous;
+		process.env = previous;
 		AiChatToolRegistry.clear();
 		jest.restoreAllMocks();
 	});
@@ -137,6 +141,33 @@ describe('explicit conversation tool', () => {
 		tool.mockImplementationOnce(async () => {
 			jest.spyOn(RequestContext, 'hasPermission').mockReturnValue(false);
 			return { ...result, internal: 'secret' };
+		});
+		await expect(call()).rejects.toMatchObject({ status: 403 });
+		expect(res.end).not.toHaveBeenCalled();
+	});
+
+	it.each(['GAUZY_SI_CHAT_ENABLED', 'EVER_CONNECT_ENABLED'])(
+		'discards an in-flight reply when %s is disabled',
+		async (flag) => {
+			const { call, tool, res } = setup();
+			AiChatToolRegistry.registerConsultation(tool);
+			tool.mockImplementationOnce(async () => {
+				process.env[flag] = 'false';
+				return { ...result, internal: 'hidden' };
+			});
+			await expect(call()).rejects.toMatchObject({ status: 403 });
+			await expect(call()).rejects.toMatchObject({ status: 403 });
+			expect(tool).toHaveBeenCalledTimes(1);
+			expect(res.end).not.toHaveBeenCalled();
+		}
+	);
+
+	it('rejects a changed caller between approval and release', async () => {
+		const { call, tool, res } = setup();
+		AiChatToolRegistry.registerConsultation(tool);
+		tool.mockImplementationOnce(async () => {
+			jest.spyOn(RequestContext, 'currentUserId').mockReturnValue('different');
+			return { ...result, internal: 'hidden' };
 		});
 		await expect(call()).rejects.toMatchObject({ status: 403 });
 		expect(res.end).not.toHaveBeenCalled();

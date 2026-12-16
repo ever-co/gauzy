@@ -284,6 +284,21 @@ describe('administrator approvals', () => {
 		});
 	});
 
+	it('refuses missing approval before dispatch and missing catalog selections before any write', async () => {
+		const denied = transport(catalog);
+		await expect(
+			companyProfiles(async () => ({ ...admin, administration: undefined }), denied.send)
+		).rejects.toThrow('company_consultation_unavailable');
+		expect(denied.mock).not.toHaveBeenCalled();
+		for (const missing of [{ available: null }, { selected: null }, { selected: [] }]) {
+			const invalid = transport({ ...catalog, ...missing });
+			await expect(companyProfiles(refresh, invalid.send, change)).rejects.toThrow(
+				'company_consultation_unavailable'
+			);
+			expect(invalid.mock).toHaveBeenCalledTimes(1);
+		}
+	});
+
 	it('rejects stale input, foreign selections, changed authority and concurrent writes without retry', async () => {
 		for (const edit of [
 			{ revision: 3 },
