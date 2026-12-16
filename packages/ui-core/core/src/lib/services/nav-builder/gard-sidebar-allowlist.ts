@@ -27,6 +27,7 @@ import { NavMenuSectionItem } from './nav-builder-types';
  */
 export const GARD_SIDEBAR_ALLOWED_IDS: readonly string[] | null = [
 	'tasks-sprint', // Zadania → Sprint (tablica bieżącego sprintu, /pages/task-sprint)
+	'organization-gard', // Organizacja (GARD): organizacja → zespoły → członkowie i zadania; projekty z członkami (/pages/organization/overview)
 
 	// --- kolejne do odsłonięcia (proponowana kolejność, patrz notatka) ---
 	// 'tasks', //                   Zadania (grupa) — po dopisaniu Sprint wraca pod „Zadania”

@@ -1,0 +1,151 @@
+// [GARD] Organizacja: Nebular cards and buttons, the theme's own colours only.
+:host {
+  display: block;
+}
+
+.org-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+nb-card {
+  margin-bottom: 0;
+}
+
+h5,
+h6 {
+  margin: 0;
+}
+
+h6 {
+  margin: 0.75rem 0 0.5rem;
+}
+
+.org-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hint {
+  margin: 0.75rem 0 0;
+}
+
+.note,
+.empty {
+  margin: 0.5rem 0 0;
+  color: var(--text-hint-color);
+  font-size: 0.8125rem;
+}
+
+.loading {
+  min-height: 8rem;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) 2fr;
+  gap: 1rem;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.team-button {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  text-transform: none;
+
+  .team-name {
+    text-align: left;
+  }
+
+  .count {
+    opacity: 0.8;
+    font-weight: normal;
+  }
+}
+
+.people,
+.tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.people li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0;
+}
+
+.tasks li {
+  display: flex;
+  flex-direction: column;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--border-basic-color-3);
+
+  .ref {
+    color: var(--text-hint-color);
+    margin-right: 0.25rem;
+  }
+
+  .meta {
+    font-size: 0.75rem;
+    color: var(--text-hint-color);
+  }
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 0.375rem;
+  margin-right: 0.25rem;
+  border-radius: 0.25rem;
+  font-size: 0.6875rem;
+  background: var(--background-basic-color-3);
+  color: var(--text-basic-color);
+}
+
+.tasks-loading {
+  min-height: 4rem;
+}
+
+.more {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+table.projects {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    text-align: left;
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--border-basic-color-3);
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--text-hint-color);
+    font-weight: 600;
+    font-size: 0.8125rem;
+  }
+
+  tr.missing td {
+    background: var(--color-warning-transparent-default);
+  }
+
+  .warn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+}

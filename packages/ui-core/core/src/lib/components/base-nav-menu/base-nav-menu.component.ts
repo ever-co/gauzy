@@ -700,6 +700,18 @@ export class BaseNavMenuComponent extends TranslationBaseComponent implements On
 				},
 				items: [
 					{
+						// [GARD] Organizacja: one page for organization → teams → people and tasks, projects with people.
+						id: 'organization-gard',
+						title: 'Organizacja',
+						icon: 'fas fa-sitemap',
+						link: `/pages/organization/overview`,
+						data: {
+							translationKey: 'Organizacja',
+							noTranslate: true,
+							permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TEAM_VIEW]
+						}
+					},
+					{
 						id: 'organization-equipment',
 						title: 'Equipment',
 						icon: 'fas fa-border-all',
