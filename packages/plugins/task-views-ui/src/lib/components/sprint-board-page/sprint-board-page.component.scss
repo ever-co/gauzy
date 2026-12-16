@@ -66,15 +66,12 @@
   margin-left: auto;
 }
 
+// As wide as their label (up to Nebular's own select max-width), never narrower than a short name.
 .project-select,
 .employee-select,
 .sprint-select {
-  flex: 0 1 11rem;
-  min-width: 8rem;
-}
-
-.sprint-select {
-  flex-basis: 13rem;
+  flex: 0 0 auto;
+  min-width: 9rem;
 }
 
 // The sprint's figures: one thin line under the title.

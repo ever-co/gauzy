@@ -247,7 +247,23 @@ export class SprintBoardPageComponent implements OnInit {
 			...this.options().assignees.map((person) => ({ id: String(person.id), label: person.label })),
 			...this.members()
 		];
-		return personOptions(known, this.tasks(), this.meId(), this.source().kind === 'sprint');
+		const source = this.source();
+		const people = personOptions(known, this.tasks(), this.meId(), source.kind === 'sprint');
+		if (source.kind !== 'person') return people;
+		// [GARD] Every sprint: the tasks read are the picked person's alone, so theirs is the only count known.
+		const own = this.truncated() ?? this.tasks().length;
+		return people.map((person) => (person.id === source.employeeId ? { ...person, count: own } : person));
+	});
+	/**
+	 * [GARD] The picked person as the select names them. nb-select reads an option's text only when it is picked, so a
+	 * count that changes afterwards (another sprint, the tasks read again) is shown through `nb-select-label`.
+	 */
+	protected readonly pickedPersonLabel = computed(() => {
+		const id = this.employeeId();
+		const person = id ? this.people().find((candidate) => candidate.id === id) : null;
+		if (!person) return this.translate.instant('TASK_VIEWS.SPRINT.EVERYONE');
+		const name = this.personLabel(person);
+		return person.count === null ? name : `${name} (${person.count})`;
 	});
 	/** [GARD] The people with a task in the sprint (the head's „per person” figure). */
 	private readonly busyPeople = computed(() => this.people().filter((person) => (person.count ?? 0) > 0));

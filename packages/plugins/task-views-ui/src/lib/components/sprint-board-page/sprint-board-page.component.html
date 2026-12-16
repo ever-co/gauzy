@@ -63,6 +63,7 @@
 							[selected]="employeeId() ?? everyoneValue"
 							(selectedChange)="pickEmployee($event)"
 						>
+							<nb-select-label>{{ pickedPersonLabel() }}</nb-select-label>
 							<nb-option [value]="everyoneValue">{{ 'TASK_VIEWS.SPRINT.EVERYONE' | translate }}</nb-option>
 							@for (person of people(); track person.id) {
 								<nb-option [value]="person.id">
@@ -86,6 +87,13 @@
 									[selected]="allSprints() ? allSprintsValue : sprintId()"
 									(selectedChange)="pick($event)"
 								>
+									<!-- [GARD] "Every task of the person" names the person picked, so its words follow that pick. -->
+									<nb-select-label>{{
+										allSprints()
+											? ((employeeId() && employeeId() === meId() ? 'TASK_VIEWS.MY.ALL_MINE' : 'TASK_VIEWS.MY.ALL_PERSON')
+												| translate)
+											: sprint()?.name
+									}}</nb-select-label>
 									@for (item of list; track item.id) {
 										<nb-option [value]="item.id">{{ item.name }}</nb-option>
 									}
