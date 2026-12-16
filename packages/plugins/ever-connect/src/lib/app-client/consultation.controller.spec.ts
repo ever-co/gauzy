@@ -49,6 +49,7 @@ function setup() {
 			linkId: 'current'
 		}),
 		consultationMember: jest.fn(async (): Promise<string | null> => 'membership'),
+		consultationDocumentTitle: jest.fn(async (): Promise<string | null> => 'Employee handbook'),
 		consultationTitle: jest.fn(async () => 'Public guide')
 	};
 	const operator = { isOperator: async () => false };
@@ -56,7 +57,7 @@ function setup() {
 	const controller = new ConsultationController(
 		store as unknown as EverConnectStore,
 		operator as unknown as EverConnectOperatorService,
-		{ file: __filename, allowLoopback: false, profiles: true, evidence: true },
+		{ file: __filename, allowLoopback: false, profiles: true, evidence: true, documents: true },
 		send as unknown as typeof fetch,
 		{ EVER_CONNECT_ENABLED: 'true', GAUZY_SI_CHAT_ENABLED: 'true' }
 	);
@@ -197,5 +198,40 @@ describe('organization consultation access', () => {
 			controller.updateTitle(req(), org, { action: 'publish', approval: data.approval })
 		).rejects.toThrow();
 		expect(send).not.toHaveBeenCalled();
+	});
+	it('requires Docs read and manage independently of the Help Center permission', async () => {
+		const allowed = jest
+			.spyOn(RequestContext, 'hasPermissions')
+			.mockImplementation((permissions) => !permissions.includes(PermissionsEnum.DOCS_MANAGE));
+		const { controller, store, send, req } = setup();
+		const documents = {
+			...consent,
+			documentId: row.evidence.articleId,
+			credential: 'd'.repeat(40),
+			contentRevision: 7,
+			roles: ['editor']
+		};
+		(readFile as jest.Mock).mockResolvedValue(Buffer.from(JSON.stringify([{ ...row, documents }])));
+		expect(await controller.available(req(), org)).not.toHaveProperty('documents');
+		await expect(controller.documentTitle(req(), org)).rejects.toBeInstanceOf(ForbiddenException);
+		expect(store.consultationDocumentTitle).not.toHaveBeenCalled();
+		allowed.mockImplementation((permissions) => !permissions.includes(PermissionsEnum.ORG_HELP_CENTER_EDIT));
+		expect(await controller.available(req(), org)).toEqual({ available: true, profiles: true, documents: true });
+		await expect(controller.title(req(), org)).rejects.toBeInstanceOf(ForbiddenException);
+		const preview = await controller.documentTitle(req(), org);
+		if (!('approval' in preview)) throw new Error();
+		expect(store.consultationDocumentTitle).toHaveBeenCalledWith('tenant', org, documents.documentId, 7);
+		allowed.mockReturnValue(false);
+		await expect(
+			controller.updateDocumentTitle(req(), org, { action: 'publish', approval: preview.approval })
+		).rejects.toBeInstanceOf(ForbiddenException);
+		expect(send).not.toHaveBeenCalled();
+		allowed.mockReturnValue(true);
+		await controller.updateDocumentTitle(req(), org, { action: 'publish', approval: preview.approval });
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(String(send.mock.calls[0][1].body))).toMatchObject({
+			kind: 'docs-title',
+			text: 'Employee handbook'
+		});
 	});
 });

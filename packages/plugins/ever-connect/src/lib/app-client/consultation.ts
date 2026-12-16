@@ -15,6 +15,7 @@ export interface ConsultationSettings {
 	allowLoopback: boolean;
 	profiles?: boolean;
 	evidence?: boolean;
+	documents?: boolean;
 }
 
 export interface ConsultationScope {
@@ -38,6 +39,14 @@ interface TitleApproval extends Approval {
 	roles: string[];
 }
 
+interface DocumentApproval extends Approval {
+	documentId: string;
+	contentRevision: number;
+	roles: string[];
+}
+
+type TitleSource = 'evidence' | 'documents';
+
 export interface ConsultationGrant extends ConsultationScope {
 	platformOrigin: string;
 	apiOrigin: string;
@@ -47,6 +56,7 @@ export interface ConsultationGrant extends ConsultationScope {
 	expiresAt: number;
 	administration?: Approval;
 	evidence?: TitleApproval;
+	documents?: DocumentApproval;
 }
 
 export function consultationSettings(env: Env): ConsultationSettings | null {
@@ -63,7 +73,8 @@ export function consultationSettings(env: Env): ConsultationSettings | null {
 		file,
 		allowLoopback: env.NODE_ENV === 'test' || env.NODE_ENV === 'development',
 		profiles: env.GAUZY_SI_PROFILES_ENABLED === 'true',
-		evidence: env.GAUZY_SI_EVIDENCE_ENABLED === 'true'
+		evidence: env.GAUZY_SI_EVIDENCE_ENABLED === 'true',
+		documents: env.GAUZY_SI_DOCS_ENABLED === 'true'
 	};
 }
 
@@ -106,7 +117,12 @@ export async function currentGrant(
 	check(typeof row.consentRef === 'string' && ID.test(row.consentRef));
 	check(origin(row.platformOrigin, settings.allowLoopback) && origin(row.apiOrigin, settings.allowLoopback));
 	check(typeof row.credential === 'string' && /^[\x21-\x7e]{32,4096}$/.test(row.credential));
-	const credentials = rows.flatMap((r) => [r.credential, r.administration?.credential, r.evidence?.credential]);
+	const credentials = rows.flatMap((r) => [
+		r.credential,
+		r.administration?.credential,
+		r.evidence?.credential,
+		r.documents?.credential
+	]);
 	const unique = (value: string) => credentials.filter((c) => c === value).length === 1;
 	check(unique(row.credential));
 	check(
@@ -125,21 +141,31 @@ export async function currentGrant(
 		Number.isSafeInteger(approval.expiresAt) &&
 		approval.expiresAt > now();
 	const administration = settings.profiles && valid(row.administration) ? row.administration : undefined;
-	const feed = row.evidence;
-	const evidence =
-		settings.evidence &&
-		feed &&
+	const allowed = (feed: TitleApproval | DocumentApproval) =>
 		valid(feed) &&
 		row.sources.includes('gauzy') &&
-		typeof feed.articleId === 'string' &&
-		RUN.test(feed.articleId) &&
 		Array.isArray(feed.roles) &&
 		feed.roles.length > 0 &&
 		feed.roles.length <= 64 &&
-		feed.roles.every((r) => typeof r === 'string' && ID.test(r))
-			? feed
+		new Set(feed.roles).size === feed.roles.length &&
+		feed.roles.every((r) => typeof r === 'string' && ID.test(r));
+	const help = row.evidence;
+	const doc = row.documents;
+	const evidence =
+		settings.evidence && help && allowed(help) && typeof help.articleId === 'string' && RUN.test(help.articleId)
+			? help
 			: undefined;
-	return { ...row, ...scope, administration, evidence };
+	const documents =
+		settings.documents &&
+		doc &&
+		allowed(doc) &&
+		typeof doc.documentId === 'string' &&
+		RUN.test(doc.documentId) &&
+		Number.isSafeInteger(doc.contentRevision) &&
+		doc.contentRevision > 0
+			? doc
+			: undefined;
+	return { ...row, ...scope, administration, evidence, documents };
 }
 
 type Refresh = () => Promise<ConsultationGrant>;
@@ -153,12 +179,14 @@ async function manage(
 	grant: ConsultationGrant,
 	send: typeof fetch | undefined,
 	signal: AbortSignal,
-	operation: 'profiles' | 'evidence',
-	body?: unknown
+	operation: 'profiles' | TitleSource,
+	body?: unknown,
+	beforeSend?: () => Promise<void>
 ) {
 	check(JSON.stringify(await refresh()) === JSON.stringify(grant));
+	if (beforeSend) await beforeSend();
 	const profiles = operation === 'profiles';
-	const approval = profiles ? grant.administration : grant.evidence;
+	const approval = operation === 'profiles' ? grant.administration : grant[operation];
 	check(approval && approval.org === grant.everOrgId && approval.expiresAt > now() && grant.expiresAt > now());
 	signal.throwIfAborted();
 	const url = profiles
@@ -272,16 +300,17 @@ export async function companyProfiles(
 	return next;
 }
 
-type ReadTitle = (grant: ConsultationGrant, articleId: string) => Promise<string | null>;
+type ReadTitle = (grant: ConsultationGrant, recordId: string) => Promise<string | null>;
 
 async function titlePreview(
 	grant: ConsultationGrant,
 	read: ReadTitle,
-	revision: number
+	revision: number,
+	source: TitleSource
 ): Promise<ICompanyTitlePreview> {
-	const feed = grant.evidence;
+	const feed = grant[source];
 	check(feed);
-	const raw = await read(grant, feed.articleId);
+	const raw = await read(grant, source === 'documents' ? grant.documents!.documentId : grant.evidence!.articleId);
 	const title =
 		raw &&
 		raw.trim() === raw &&
@@ -291,7 +320,26 @@ async function titlePreview(
 			? raw
 			: null;
 	const digest = createHmac('sha256', feed.credential)
-		.update(JSON.stringify([grant, revision, title]))
+		.update(
+			JSON.stringify([
+				source,
+				grant.tenantId,
+				grant.organizationId,
+				grant.everOrgId,
+				grant.memberId,
+				grant.linkId,
+				grant.instanceId,
+				grant.apiOrigin,
+				grant.platformOrigin,
+				grant.credential,
+				grant.sources,
+				grant.consentRef,
+				grant.expiresAt,
+				feed,
+				revision,
+				title
+			])
+		)
 		.digest('hex');
 	return { title, roles: feed.roles, approval: String(revision) + '.' + digest };
 }
@@ -301,15 +349,16 @@ export async function approvedTitle(
 	refresh: Refresh,
 	read: ReadTitle,
 	send: typeof fetch | undefined,
-	change?: { action: 'publish' | 'withdraw'; approval: string }
+	change?: { action: 'publish' | 'withdraw'; approval: string },
+	source: TitleSource = 'evidence'
 ): Promise<ICompanyTitlePreview | { accepted: true }> {
 	const grant = await refresh();
-	const feed = grant.evidence;
+	const feed = grant[source];
 	check(feed);
 	const revision = change ? Number(change.approval.split('.')[0]) : Date.now();
 	if (!Number.isSafeInteger(revision) || revision > Date.now() || Date.now() - revision > 60000)
 		throw new StaleApproval();
-	const preview = await titlePreview(grant, read, revision);
+	const preview = await titlePreview(grant, read, revision, source);
 	if (!change) {
 		check(JSON.stringify(await refresh()) === JSON.stringify(grant));
 		return preview;
@@ -317,16 +366,32 @@ export async function approvedTitle(
 	if (change.approval !== preview.approval) throw new StaleApproval();
 	check(change.action === 'withdraw' || (change.action === 'publish' && preview.title));
 	const observed = now();
-	const result = await manage(refresh, grant, send, AbortSignal.timeout(8000), 'evidence', {
-		source: 'gauzy',
-		kind: 'help-center-title',
-		record_id: feed.articleId,
-		revision,
-		observed_at: observed,
-		expires_at: Math.min(grant.expiresAt, feed.expiresAt, observed + 300),
-		roles: feed.roles,
-		text: change.action === 'withdraw' ? null : preview.title
-	});
+	const result = await manage(
+		refresh,
+		grant,
+		send,
+		AbortSignal.timeout(8000),
+		source,
+		{
+			source: 'gauzy',
+			kind: source === 'documents' ? 'docs-title' : 'help-center-title',
+			record_id: source === 'documents' ? 'doc-' + grant.documents!.documentId : grant.evidence!.articleId,
+			revision,
+			observed_at: observed,
+			expires_at: Math.min(grant.expiresAt, feed.expiresAt, observed + 300),
+			roles: feed.roles,
+			text: change.action === 'withdraw' ? null : preview.title
+		},
+		async () => {
+			// The link and membership refresh can take time. A page may have become private during it.
+			if (
+				change.action === 'publish' &&
+				(await titlePreview(grant, read, revision, source)).approval !== change.approval
+			)
+				throw new StaleApproval();
+			if (Date.now() - revision > 60000 || Date.now() < revision) throw new StaleApproval();
+		}
+	);
 	check(result.accepted === true);
 	return { accepted: true };
 }

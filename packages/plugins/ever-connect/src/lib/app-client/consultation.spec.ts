@@ -11,11 +11,18 @@ import {
 	StaleApproval,
 	type ConsultationGrant
 } from './consultation';
+import { reviewedDocumentTitle } from './document-title';
 import { publishedTitle } from './public-title';
 
 jest.mock('node:fs/promises', () => ({ readFile: jest.fn() }));
 
-const settings = { file: resolve('test-bindings'), allowLoopback: false, profiles: false, evidence: false };
+const settings = {
+	file: resolve('test-bindings'),
+	allowLoopback: false,
+	profiles: false,
+	evidence: false,
+	documents: false
+};
 const scope = {
 	tenantId: 'tenantA',
 	organizationId: 'orgA',
@@ -423,6 +430,161 @@ describe('public title projection', () => {
 			}
 		} finally {
 			db.close();
+		}
+	});
+});
+
+describe('independent Docs approvals', () => {
+	const documents = {
+		org: 'companyA',
+		documentId: run,
+		contentRevision: 7,
+		credential: 'd'.repeat(40),
+		consentRef: 'docs-approval',
+		expiresAt: now() + 120,
+		roles: ['editor']
+	};
+	it('never infers Docs access from Help Center consent, or vice versa', async () => {
+		const enable = { ...settings, documents: true, evidence: true };
+		const read = async (delta: object, opts = enable) => {
+			(readFile as jest.Mock).mockResolvedValue(Buffer.from(JSON.stringify([{ ...admin, documents, ...delta }])));
+			return currentGrant(opts, scope);
+		};
+		expect((await read({}, { ...enable, documents: false })).documents).toBeUndefined();
+		expect((await read({}, { ...enable, evidence: false })).evidence).toBeUndefined();
+		expect((await read({}, { ...enable, evidence: false })).documents).toEqual(documents);
+		for (const invalid of [
+			{ org: 'other' },
+			{ contentRevision: 0 },
+			{ contentRevision: 1.5 },
+			{ documentId: 'bad' },
+			{ expiresAt: 0 },
+			{ roles: [] },
+			{ roles: ['editor', 'editor'] }
+		]) {
+			const result = await read({ documents: { ...documents, ...invalid } });
+			expect(result.documents).toBeUndefined();
+			expect(result.evidence).toEqual(admin.evidence);
+		}
+		const duplicate = await read({ documents: { ...documents, credential: admin.evidence!.credential } });
+		expect(duplicate.documents).toBeUndefined();
+		expect(duplicate.evidence).toBeUndefined();
+	});
+
+	it('selects only the name of the approved revision and refuses restricted or linked pages', async () => {
+		const db = new DatabaseSync(':memory:');
+		const sql = {
+			dialect: 'sqlite',
+			q: (name: string) => '"' + name + '"',
+			ph: () => '?',
+			run: async (query: string, params: string[]) => ({ rows: db.prepare(query).all(...params) })
+		};
+		const read = (tenant = 'tenant', org = 'org', id = 'item', revision = 7) =>
+			reviewedDocumentTitle(sql, tenant, org, id, revision);
+		try {
+			db.exec(`CREATE TABLE document (tenantId TEXT, organizationId TEXT, id TEXT, name TEXT, contentRevision INTEGER,
+                kind TEXT, source TEXT, visibility TEXT, status TEXT, reviewStatus TEXT, knowledgeStatus TEXT, reviewedAt TEXT,
+                isActive INTEGER, isArchived INTEGER, searchable INTEGER, deletedAt TEXT, parentId TEXT, organizationTeamId TEXT,
+                storageKey TEXT, storageProvider TEXT, externalSource TEXT, externalId TEXT, contentHtml TEXT);
+                CREATE TABLE document_link(documentId TEXT);
+                CREATE TABLE document_share(documentId TEXT);
+                CREATE TABLE document_version(documentId TEXT, name TEXT);
+                INSERT INTO document_version VALUES ('item','Hidden revision');
+                INSERT INTO document VALUES ('tenant','org','item','Time policy',7,'PAGE','EDITOR','ORGANIZATION','READY',
+                'APPROVED','INDEXED','2026-01-01',1,0,1,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'Employee attachment');`);
+			expect(await read()).toBe('Time policy');
+			expect(await read('other')).toBeNull();
+			expect(await read('tenant', 'other')).toBeNull();
+			expect(await read('tenant', 'org', 'other')).toBeNull();
+			expect(await read('tenant', 'org', 'item', 6)).toBeNull();
+			for (const clause of [
+				"kind='FILE'",
+				"source='IMPORT'",
+				"source='CHAT'",
+				"visibility='PRIVATE'",
+				"visibility='TEAM'",
+				"status='FAILED'",
+				"knowledgeStatus='EXCLUDED'",
+				"reviewStatus='PENDING'",
+				'reviewedAt=NULL',
+				'searchable=0',
+				'isArchived=1',
+				'isActive=0',
+				"parentId='nested'",
+				"organizationTeamId='team'",
+				"deletedAt='today'",
+				"storageKey='file'",
+				"storageProvider='LOCAL'",
+				"externalId='employee'",
+				"externalSource='upload'"
+			]) {
+				db.exec('SAVEPOINT doccase');
+				db.exec('UPDATE document SET ' + clause);
+				expect(await read()).toBeNull();
+				db.exec('ROLLBACK TO doccase; RELEASE doccase');
+			}
+			for (const table of ['document_share', 'document_link']) {
+				db.exec('SAVEPOINT linkcase');
+				db.exec('INSERT INTO ' + table + " VALUES ('item')");
+				expect(await read()).toBeNull();
+				db.exec('ROLLBACK TO linkcase; RELEASE linkcase');
+			}
+		} finally {
+			db.close();
+		}
+	});
+
+	it('binds the document approval to its revision, source and audience and uses only its own grant', async () => {
+		const { mock, send } = transport({ accepted: true }, { accepted: true });
+		const grant = { ...admin, documents };
+		const refreshDoc = async () => grant;
+		const read = async () => 'Time policy';
+		const preview = await approvedTitle(refreshDoc, read, send, undefined, 'documents');
+		if (!('approval' in preview)) throw new Error();
+		const change = { action: 'publish' as const, approval: preview.approval };
+		await expect(approvedTitle(refreshDoc, read, send, change, 'evidence')).rejects.toBeInstanceOf(StaleApproval);
+		await expect(
+			approvedTitle(
+				async () => ({ ...grant, documents: { ...documents, contentRevision: 8 } }),
+				read,
+				send,
+				change,
+				'documents'
+			)
+		).rejects.toBeInstanceOf(StaleApproval);
+		await expect(approvedTitle(refreshDoc, async () => null, send, change, 'documents')).rejects.toBeInstanceOf(
+			StaleApproval
+		);
+		let reads = 0;
+		const restrictedDuringRefresh = async () => (++reads === 1 ? 'Time policy' : null);
+		await expect(
+			approvedTitle(refreshDoc, restrictedDuringRefresh, send, change, 'documents')
+		).rejects.toBeInstanceOf(StaleApproval);
+		expect(reads).toBe(2);
+		expect(mock).not.toHaveBeenCalled();
+		await approvedTitle(refreshDoc, read, send, change, 'documents');
+		const withdrawn = await approvedTitle(refreshDoc, async () => null, send, undefined, 'documents');
+		if (!('approval' in withdrawn)) throw new Error();
+		await approvedTitle(
+			refreshDoc,
+			async () => null,
+			send,
+			{ action: 'withdraw', approval: withdrawn.approval },
+			'documents'
+		);
+		for (const [i, [url, init]] of mock.mock.calls.entries()) {
+			expect(url).toBe(grant.apiOrigin + '/v1/ingest/deliveries');
+			expect(init.headers).toMatchObject({ Authorization: 'Bearer ' + documents.credential });
+			expect(JSON.parse(String(init.body))).toEqual({
+				source: 'gauzy',
+				kind: 'docs-title',
+				record_id: 'doc-' + run,
+				roles: ['editor'],
+				revision: expect.any(Number),
+				observed_at: expect.any(Number),
+				expires_at: expect.any(Number),
+				text: i === 0 ? 'Time policy' : null
+			});
 		}
 	});
 });

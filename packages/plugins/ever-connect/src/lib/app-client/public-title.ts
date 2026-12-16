@@ -1,5 +1,5 @@
 /** Read only the title of a published, unrestricted, top-level article and category in this organization. */
-interface TitleQuery {
+export interface TitleQuery {
 	dialect: string;
 	q(column: string): string;
 	ph(position: number): string;

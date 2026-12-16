@@ -56,7 +56,8 @@ window.render(false);
 			const admin = req.headers()['x-local'] === 'admin';
 			const profile = url.pathname.endsWith('/profiles');
 			const title = url.pathname.endsWith('/title');
-			if (profile || title) {
+			const docs = url.pathname.endsWith('/document-title');
+			if (profile || title || docs) {
 				if (!admin || url.searchParams.get('organizationId') !== 'orgA') return route.fulfill({ status: 403 });
 				if (profile) {
 					if (req.method() === 'PUT' && conflict) {
@@ -72,6 +73,14 @@ window.render(false);
 							profiles: [],
 							...req.postDataJSON()
 						}
+					});
+				}
+				if (docs) {
+					return route.fulfill({
+						json:
+							req.method() === 'POST'
+								? { accepted: true }
+								: { approval: 'docs-preview', roles: ['docs-reviewers'], title: 'Time tracking policy' }
 					});
 				}
 				if (req.method() === 'POST') {
@@ -103,7 +112,12 @@ window.render(false);
 				});
 			}
 			return route.fulfill({
-				json: { available: url.searchParams.get('organizationId') === 'orgA', profiles: admin, evidence: admin }
+				json: {
+					available: url.searchParams.get('organizationId') === 'orgA',
+					profiles: admin,
+					evidence: admin,
+					documents: admin
+				}
 			});
 		});
 		const capture = async (name) => {
@@ -119,6 +133,7 @@ window.render(false);
 		await p.evaluate(() => window.render(true));
 		await button('Ask Company SI').press('Enter');
 		assert.equal(await button('Company profiles').count(), 0);
+		assert.equal(await button('Review Docs title').count(), 0);
 		await p.getByRole('textbox').fill('Which color?');
 		await button('Ask Company SI').click();
 		await p.getByText('item-42').waitFor();
@@ -174,6 +189,40 @@ window.render(false);
 		await button('Save profiles').click();
 		await button('Review Help Center title').click();
 		await p.getByText('Public guide').waitFor();
+		await button('Review Docs title').click();
+		await p.getByText('Time tracking policy').waitFor();
+		assert.equal(await p.getByText('Public guide').count(), 0);
+		assert.equal(await button('Share title for up to 5 minutes').count(), 1);
+		assert.equal(await p.getByText('docs-reviewers').count(), 1);
+		assert.equal(await button('Review Help Center title').getAttribute('aria-expanded'), 'false');
+		assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 320);
+		if (process.env.SCREENSHOT_DIR) {
+			await p.setViewportSize({ width: 320, height: 1400 });
+			await p.locator('main').screenshot({ path: path.join(process.env.SCREENSHOT_DIR, 'docs.png') });
+			await p.setViewportSize({ width: 900, height: 1600 });
+			await p.evaluate(() => {
+				document.documentElement.dir = 'rtl';
+				document.documentElement.lang = 'he';
+			});
+			await button('Withdraw title').scrollIntoViewIfNeeded();
+			await p.locator('main').screenshot({ path: path.join(process.env.SCREENSHOT_DIR, 'docs-rtl.png') });
+			await p.evaluate(() => {
+				document.documentElement.dir = 'ltr';
+				document.documentElement.lang = 'en';
+			});
+			await p.setViewportSize({ width: 320, height: 460 });
+		}
+		await button('Share title for up to 5 minutes').click();
+		await p.getByText('Saved').waitFor();
+		assert.ok(new URL(calls.at(-1).url()).pathname.endsWith('/document-title'));
+		assert.deepEqual(calls.at(-1).postDataJSON(), { action: 'publish', approval: 'docs-preview' });
+		await button('Review Docs title').click();
+		await button('Withdraw title').click();
+		await p.getByText('Saved').waitFor();
+		assert.ok(new URL(calls.at(-1).url()).pathname.endsWith('/document-title'));
+		assert.deepEqual(calls.at(-1).postDataJSON(), { action: 'withdraw', approval: 'docs-preview' });
+		await button('Review Help Center title').click();
+		await p.getByText('Public guide').waitFor();
 		assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 320);
 		if (process.env.SCREENSHOT_DIR) {
 			await p.setViewportSize({ width: 320, height: 1600 });
@@ -181,6 +230,7 @@ window.render(false);
 			await p.setViewportSize({ width: 320, height: 460 });
 		}
 		await button('Share title for up to 5 minutes').click();
+		await p.getByText('Saved').waitFor();
 		await p.getByText('Public guide').waitFor({ state: 'hidden' });
 		assert.deepEqual(calls.at(-1).postDataJSON(), { action: 'publish', approval: 'preview' });
 		await button('Review Help Center title').click();
@@ -195,7 +245,7 @@ window.render(false);
 		assert.equal(await p.getByLabel('company-guide').count(), 0);
 		assert.deepEqual(errors, []);
 		console.log(
-			'PASS disabled, membership, ask, profile conflict, connection, title approval, withdrawal, narrow viewport and scope switch.'
+			'PASS disabled, membership, ask, profile conflict, connection, Docs and Help Center approval, withdrawal, narrow viewport and scope switch.'
 		);
 	} finally {
 		await browser.close();

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { CONNECTION_ROW_ID, EVER_CONNECT_CLOCK, LINK_INTEGRATION_NAME } from './ever-connect.constants';
 import { EverConnectSql, flag, num, Row, str } from './ever-connect-sql';
+import { reviewedDocumentTitle } from './app-client/document-title';
 import { publishedTitle } from './app-client/public-title';
 
 /** The connection row as the plugin reads it. */
@@ -430,9 +431,11 @@ export class EverConnectStore {
 		return changed !== 0;
 	}
 
-		/** Removes a link row that was never completed (its Gauzy record could not be written). */
+	/** Removes a link row that was never completed (its Gauzy record could not be written). */
 	async deleteLink(linkId: string): Promise<void> {
-		await this.sql.run(`DELETE FROM ${this.sql.q(LINK)} WHERE ${this.sql.q('linkId')} = ${this.sql.ph(1)}`, [linkId]);
+		await this.sql.run(`DELETE FROM ${this.sql.q(LINK)} WHERE ${this.sql.q('linkId')} = ${this.sql.ph(1)}`, [
+			linkId
+		]);
 	}
 
 	// ── Integrations ──────────────────────────────────────────────────────────
@@ -599,6 +602,10 @@ export class EverConnectStore {
 	}
 
 	// ── Who may act for an organization ─────────────────────────────────────────
+
+	consultationDocumentTitle(tenantId: string, organizationId: string, documentId: string, revision: number) {
+		return reviewedDocumentTitle(this.sql, tenantId, organizationId, documentId, revision);
+	}
 
 	consultationTitle(tenantId: string, organizationId: string, articleId: string): Promise<string | null> {
 		return publishedTitle(this.sql, tenantId, organizationId, articleId);

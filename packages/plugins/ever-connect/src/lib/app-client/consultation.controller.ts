@@ -96,6 +96,25 @@ function isAdmin(req: RequestWithUser) {
 	);
 }
 
+function canReview(source: 'documents' | 'evidence') {
+	return RequestContext.hasPermissions(
+		source === 'documents'
+			? [PermissionsEnum.DOCS_READ, PermissionsEnum.DOCS_MANAGE]
+			: [PermissionsEnum.ORG_HELP_CENTER_EDIT]
+	);
+}
+
+function validateTitleChange(change: TitleDto) {
+	if (
+		!change ||
+		Object.keys(change).some((k) => !['action', 'approval'].includes(k)) ||
+		!['publish', 'withdraw'].includes(change.action) ||
+		typeof change.approval !== 'string' ||
+		!/^\d{13}\.[a-f0-9]{64}$/.test(change.approval)
+	)
+		throw new BadRequestException();
+}
+
 @ApiTags('Ever Platform')
 @ApiBearerAuth()
 @UseGuards(EverConnectEnabledGuard, TenantPermissionGuard, PermissionGuard)
@@ -182,7 +201,8 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 			return {
 				available: true,
 				...(isAdmin(req) && grant.administration ? { profiles: true } : {}),
-				...(isAdmin(req) && grant.evidence ? { evidence: true } : {})
+				...(isAdmin(req) && grant.evidence && canReview('evidence') ? { evidence: true } : {}),
+				...(isAdmin(req) && grant.documents && canReview('documents') ? { documents: true } : {})
 			};
 		} catch {
 			return { available: false };
@@ -240,8 +260,34 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 		return this.manage(req, organizationId, (refresh) => companyProfiles(refresh, this.send, change));
 	}
 
-	private readonly readTitle = (grant: ConsultationGrant, articleId: string) =>
-		this.store.consultationTitle(grant.tenantId, grant.organizationId, articleId);
+	private reviewTitle(
+		req: RequestWithUser & Request,
+		organizationId: string,
+		source: 'documents' | 'evidence',
+		change?: TitleDto
+	) {
+		if (!canReview(source)) return Promise.reject(new ForbiddenException());
+		return this.manage(req, organizationId, (refresh) =>
+			approvedTitle(
+				async () => {
+					if (!isAdmin(req) || !canReview(source)) throw new DeniedApproval();
+					return refresh();
+				},
+				(grant, id) =>
+					source === 'documents'
+						? this.store.consultationDocumentTitle(
+								grant.tenantId,
+								grant.organizationId,
+								id,
+								grant.documents!.contentRevision
+							)
+						: this.store.consultationTitle(grant.tenantId, grant.organizationId, id),
+				this.send,
+				change,
+				source
+			)
+		);
+	}
 
 	@Get('title')
 	@UseGuards(RoleGuard)
@@ -250,7 +296,7 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 	@Header('Cache-Control', 'no-store')
 	@ApiOperation({ summary: 'Preview the approved public Help Center title and its audience locally' })
 	title(@Req() req: RequestWithUser & Request, @Query('organizationId') organizationId: string) {
-		return this.manage(req, organizationId, (refresh) => approvedTitle(refresh, this.readTitle, this.send));
+		return this.reviewTitle(req, organizationId, 'evidence');
 	}
 
 	@Post('title')
@@ -266,15 +312,35 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 		@Query('organizationId') organizationId: string,
 		@Body() change: TitleDto
 	) {
-		if (
-			!change ||
-			Object.keys(change).some((k) => !['action', 'approval'].includes(k)) ||
-			!['publish', 'withdraw'].includes(change.action) ||
-			typeof change.approval !== 'string' ||
-			!/^\d{13}\.[a-f0-9]{64}$/.test(change.approval)
-		)
-			throw new BadRequestException();
-		return this.manage(req, organizationId, (refresh) => approvedTitle(refresh, this.readTitle, this.send, change));
+		validateTitleChange(change);
+		return this.reviewTitle(req, organizationId, 'evidence', change);
+	}
+
+	@Get('document-title')
+	@UseGuards(RoleGuard)
+	@Roles(RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN)
+	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
+	@Header('Cache-Control', 'no-store')
+	@ApiOperation({ summary: 'Preview the approved organization Docs title and audience locally' })
+	documentTitle(@Req() req: RequestWithUser & Request, @Query('organizationId') organizationId: string) {
+		return this.reviewTitle(req, organizationId, 'documents');
+	}
+
+	@Post('document-title')
+	@HttpCode(200)
+	@UseGuards(RoleGuard)
+	@Roles(RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN)
+	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
+	@Header('Cache-Control', 'no-store')
+	@ApiBody({ type: TitleDto })
+	@ApiOperation({ summary: 'Share or withdraw the reviewed organization Docs title' })
+	updateDocumentTitle(
+		@Req() req: RequestWithUser & Request,
+		@Query('organizationId') organizationId: string,
+		@Body() change: TitleDto
+	) {
+		validateTitleChange(change);
+		return this.reviewTitle(req, organizationId, 'documents', change);
 	}
 
 	private async ask(turn: IAiChatConsultationTurn): Promise<ICompanyConsultation> {

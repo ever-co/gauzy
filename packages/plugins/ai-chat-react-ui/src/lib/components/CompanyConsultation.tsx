@@ -54,7 +54,7 @@ function ScopedQuestion({
 	const query = '?organizationId=' + encodeURIComponent(organizationId);
 	const endpoint = path + query;
 	const [enabled, setEnabled] = useState(false);
-	const [controls, setControls] = useState({ profiles: false, evidence: false });
+	const [controls, setControls] = useState({ profiles: false, evidence: false, documents: false });
 	const [expanded, setExpanded] = useState(false);
 	const [draft, setDraft] = useState('');
 	const [pending, setPending] = useState(false);
@@ -69,7 +69,11 @@ function ScopedQuestion({
 			.then((data) => {
 				if (!probe.signal.aborted) {
 					setEnabled(data?.available === true);
-					setControls({ profiles: data?.profiles === true, evidence: data?.evidence === true });
+					setControls({
+						profiles: data?.profiles === true,
+						evidence: data?.evidence === true,
+						documents: data?.documents === true
+					});
 				}
 			})
 			.catch(() => {
@@ -219,7 +223,7 @@ function ScopedQuestion({
 					</div>
 				</form>
 			)}
-			{expanded && (controls.profiles || controls.evidence) && (
+			{expanded && (controls.profiles || controls.evidence || controls.documents) && (
 				<CompanyConsultationAdmin
 					{...controls}
 					path={path}

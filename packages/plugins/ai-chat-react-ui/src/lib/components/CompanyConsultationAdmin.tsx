@@ -3,9 +3,13 @@ import type { ICompanyProfiles, ICompanyTitlePreview } from '@gauzy/contracts';
 import type { ChatTranslate } from '../use-chat-translate';
 import { chatTheme } from '../chat-theme';
 
+type TitleResource = 'title' | 'document-title';
+type Preview = ICompanyTitlePreview & { resource: TitleResource };
+
 interface Props {
 	profiles: boolean;
 	evidence: boolean;
+	documents: boolean;
 	path: string;
 	query: string;
 	headers: () => Record<string, string>;
@@ -24,9 +28,9 @@ const buttonStyle = {
 };
 const layout = { display: 'grid', gap: 8, minWidth: 0 };
 
-export function CompanyConsultationAdmin({ profiles, evidence, path, query, headers, t, current }: Props) {
+export function CompanyConsultationAdmin({ profiles, evidence, documents, path, query, headers, t, current }: Props) {
 	const [catalog, setCatalog] = useState<ICompanyProfiles | null>(null);
-	const [preview, setPreview] = useState<ICompanyTitlePreview | null>(null);
+	const [preview, setPreview] = useState<Preview | null>(null);
 	const [pending, setPending] = useState(false);
 	const [status, setStatus] = useState('');
 	const request = useRef<AbortController | null>(null);
@@ -37,18 +41,19 @@ export function CompanyConsultationAdmin({ profiles, evidence, path, query, head
 		return () => clearTimeout(timer);
 	}, [preview]);
 
-	async function load(resource: 'profiles' | 'title', change?: unknown) {
+	async function load(resource: 'profiles' | TitleResource, change?: unknown) {
 		if (!current() || request.current) return;
 		const controller = new AbortController();
 		request.current = controller;
 		setPending(true);
+		if (resource !== 'profiles') setPreview(null);
 		setStatus('');
 		try {
 			const response = await fetch(path + '/' + resource + query, {
 				method: change ? (resource === 'profiles' ? 'PUT' : 'POST') : 'GET',
 				headers: { ...headers(), 'Content-Type': 'application/json' },
 				...(change ? { body: JSON.stringify(change) } : {}),
-				signal: controller.signal,
+				signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
 				cache: 'no-store',
 				redirect: 'error'
 			});
@@ -63,7 +68,7 @@ export function CompanyConsultationAdmin({ profiles, evidence, path, query, head
 			const data = await response.json();
 			if (controller.signal.aborted || !current()) return;
 			if (resource === 'profiles') setCatalog(data);
-			else setPreview(change ? null : data);
+			else setPreview(change ? null : { ...data, resource });
 			if (change) setStatus(t('AI_ASSISTANT.COMPANY_SAVED', 'Saved'));
 		} catch {
 			if (!controller.signal.aborted && current())
@@ -74,6 +79,53 @@ export function CompanyConsultationAdmin({ profiles, evidence, path, query, head
 				setPending(false);
 			}
 		}
+	}
+
+	function review(resource: TitleResource, label: string) {
+		const selected = preview?.resource === resource ? preview : null;
+		return (
+			<div style={layout}>
+				<button
+					type="button"
+					style={buttonStyle}
+					disabled={pending}
+					aria-expanded={!!selected}
+					onClick={() => (selected ? setPreview(null) : void load(resource))}
+				>
+					{label}
+				</button>
+				{selected && (
+					<div role="group" aria-label={label} style={{ ...layout, paddingInline: 8, paddingBlockEnd: 4 }}>
+						{selected.title && (
+							<strong dir="auto" style={{ fontWeight: 600 }}>
+								{selected.title}
+							</strong>
+						)}
+						<div>
+							{t('AI_ASSISTANT.COMPANY_AUDIENCE', 'Audience')} · <bdi>{selected.roles.join(', ')}</bdi>
+						</div>
+						{selected.title && (
+							<button
+								type="button"
+								disabled={pending}
+								style={buttonStyle}
+								onClick={() => void load(resource, { action: 'publish', approval: selected.approval })}
+							>
+								{t('AI_ASSISTANT.COMPANY_PUBLISH', 'Share title for up to 5 minutes')}
+							</button>
+						)}
+						<button
+							type="button"
+							disabled={pending}
+							style={buttonStyle}
+							onClick={() => void load(resource, { action: 'withdraw', approval: selected.approval })}
+						>
+							{t('AI_ASSISTANT.COMPANY_WITHDRAW', 'Withdraw title')}
+						</button>
+					</div>
+				)}
+			</div>
+		);
 	}
 
 	return (
@@ -135,43 +187,8 @@ export function CompanyConsultationAdmin({ profiles, evidence, path, query, head
 					</button>
 				</fieldset>
 			)}
-			{evidence && (
-				<button
-					type="button"
-					style={buttonStyle}
-					disabled={pending}
-					aria-expanded={!!preview}
-					onClick={() => (preview ? setPreview(null) : void load('title'))}
-				>
-					{t('AI_ASSISTANT.COMPANY_PREVIEW', 'Review Help Center title')}
-				</button>
-			)}
-			{preview && (
-				<div style={layout}>
-					{preview.title && <strong dir="auto">{preview.title}</strong>}
-					<div>
-						{t('AI_ASSISTANT.COMPANY_AUDIENCE', 'Audience')} · <bdi>{preview.roles.join(', ')}</bdi>
-					</div>
-					{preview.title && (
-						<button
-							type="button"
-							disabled={pending}
-							style={buttonStyle}
-							onClick={() => void load('title', { action: 'publish', approval: preview.approval })}
-						>
-							{t('AI_ASSISTANT.COMPANY_PUBLISH', 'Share title for up to 5 minutes')}
-						</button>
-					)}
-					<button
-						type="button"
-						disabled={pending}
-						style={buttonStyle}
-						onClick={() => void load('title', { action: 'withdraw', approval: preview.approval })}
-					>
-						{t('AI_ASSISTANT.COMPANY_WITHDRAW', 'Withdraw title')}
-					</button>
-				</div>
-			)}
+			{evidence && review('title', t('AI_ASSISTANT.COMPANY_PREVIEW', 'Review Help Center title'))}
+			{documents && review('document-title', t('AI_ASSISTANT.COMPANY_DOCS_PREVIEW', 'Review Docs title'))}
 			<div role="status" aria-live="polite">
 				{status}
 			</div>
