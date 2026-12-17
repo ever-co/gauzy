@@ -67,9 +67,14 @@ export class DropDealClientUniqueConstraint1791000094600 implements MigrationInt
 	 */
 	public async down(queryRunner: QueryRunner): Promise<void> {
 		console.log(chalk.yellow(`${this.name} reverting changes!`));
+		const dialect = migrationDialect(queryRunner);
+		if (dialect === 'postgres') {
+			// Before the check too: it reads `deal`, so it can wait for a lock as well.
+			await this.postgresLimitLockWait(queryRunner);
+		}
 		await this.assertOneDealPerClient(queryRunner);
 
-		switch (migrationDialect(queryRunner)) {
+		switch (dialect) {
 			case 'sqlite':
 				await queryRunner.query(`DROP INDEX IF EXISTS "${this.index.name}"`);
 				await this.sqliteRebuildDeal(queryRunner, (definition) => {
@@ -82,7 +87,6 @@ export class DropDealClientUniqueConstraint1791000094600 implements MigrationInt
 				});
 				break;
 			case 'postgres':
-				await this.postgresLimitLockWait(queryRunner);
 				if (!(await this.postgresClientUniqueKeys(queryRunner)).length) {
 					await queryRunner.query(
 						`ALTER TABLE "deal" ADD CONSTRAINT "${this.uniqueKey}" UNIQUE ("clientId")`

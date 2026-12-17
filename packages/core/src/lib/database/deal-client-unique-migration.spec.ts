@@ -250,6 +250,17 @@ describe('DropDealClientUniqueConstraint on PostgreSQL and MySQL, by its stateme
 		expect(statements).toEqual(down);
 	});
 
+	it('limits the lock wait on PostgreSQL before it reads deal, in both directions', async () => {
+		for (const direction of ['up', 'down'] as const) {
+			const { queryRunner } = scriptedRunner('postgres', { unique: [UNIQUE_KEY], plain: [] });
+			const query = jest.spyOn(queryRunner, 'query');
+
+			await migration[direction](queryRunner);
+
+			expect(query.mock.calls[0][0]).toMatch(/lock_timeout/);
+		}
+	});
+
 	it('finishes on MySQL a run that stopped after it created the plain index', async () => {
 		const { queryRunner, statements } = scriptedRunner('mysql', { unique: [UNIQUE_KEY], plain: [INDEX] });
 
