@@ -324,4 +324,17 @@ describe('the rows of SVAR Gantt', () => {
 		expect(sprintOfWeek(sprints, new Date(2026, 11, 14))?.name).toBe('Sprint 51');
 		expect(sprintOfWeek(sprints, new Date(2026, 11, 21))).toBeNull();
 	});
+
+	it('names the week by the picked sprint when sprints overlap', () => {
+		const sprints = [
+			{ id: 's-studenci', name: 'Sprint 1 – Studenci', startDate: '2026-12-15', endDate: '2026-12-23' },
+			{ id: 's-short', name: 'sprint 1 16-18.12', startDate: '2026-12-16', endDate: '2026-12-18' }
+		];
+		const week = new Date(2026, 11, 14);
+		expect(sprintOfWeek(sprints, week)?.name).toBe('Sprint 1 – Studenci');
+		expect(sprintOfWeek(sprints, week, ['s-short'])?.name).toBe('sprint 1 16-18.12');
+		expect(sprintOfWeek(sprints, week, ['s-studenci'])?.name).toBe('Sprint 1 – Studenci');
+		// A picked sprint outside the week does not name it.
+		expect(sprintOfWeek(sprints, new Date(2026, 11, 21), ['s-short'])?.name).toBe('Sprint 1 – Studenci');
+	});
 });

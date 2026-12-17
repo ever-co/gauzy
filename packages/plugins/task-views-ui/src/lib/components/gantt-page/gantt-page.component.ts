@@ -335,9 +335,12 @@ export class GanttPageComponent implements OnInit {
 		return classes.filter(Boolean).join(' ');
 	};
 
-	/** The header's week: the sprint that has it (its name and days), else the ISO week. */
-	private readonly weekLabel = (weekStart: Date, compact: boolean): string => {
-		const sprint = sprintOfWeek(this.sprints(), weekStart);
+	/**
+	 * The header's week: the sprint that has it (its name and days; of overlapping sprints, the picked one), else the
+	 * ISO week. A new function for each pick of sprints, so the chart draws its header again.
+	 */
+	private readonly weekLabelFor = (picked: readonly string[]) => (weekStart: Date, compact: boolean): string => {
+		const sprint = sprintOfWeek(this.sprints(), weekStart, picked);
 		if (sprint) {
 			const name = sprint.name ?? '';
 			if (compact) return name.replace(/^Sprint\s+/i, 'S');
@@ -362,7 +365,7 @@ export class GanttPageComponent implements OnInit {
 			editable: this.canEdit(),
 			polish: String(this.language() || 'pl').startsWith('pl'),
 			taskColumn: this.translate.instant('TASK_VIEWS.GANTT.TASK_COLUMN'),
-			weekLabel: this.weekLabel,
+			weekLabel: this.weekLabelFor(this.sprintIds()),
 			monthLabel: this.monthLabel,
 			dayLabel: this.dayLabel,
 			dayClass: this.dayClass,

@@ -566,23 +566,32 @@ export function daysOfBar(start: Date, end: Date): { startDay: number; dueDay: n
 	return { startDay, dueDay };
 }
 
-/** The sprint whose days fall in the week starting at `weekStart` (Monday), for the header's sprint row. */
-export function sprintOfWeek<T extends { startDate?: StoredDate; endDate?: StoredDate }>(
+/**
+ * The sprint whose days fall in the week starting at `weekStart` (Monday), for the header's sprint row: the one with
+ * most of the week's days. When sprints overlap, a sprint the reader picked (`preferredIds`) wins over one not picked,
+ * so the header names the sprint shown below, not a longer one around it.
+ */
+export function sprintOfWeek<T extends { id?: unknown; startDate?: StoredDate; endDate?: StoredDate }>(
 	sprints: readonly T[],
-	weekStart: Date
+	weekStart: Date,
+	preferredIds: readonly string[] = []
 ): T | null {
 	const from = dayNumberOf(weekStart);
 	const to = from + 6;
+	const preferred = new Set(preferredIds.map(String));
 	let best: T | null = null;
-	let bestOverlap = 0;
+	let bestRank = 0;
 	for (const sprint of sprints) {
 		const start = dayOfStoredDate(sprint.startDate);
 		const end = dayOfStoredDate(sprint.endDate);
 		if (start === null || end === null) continue;
 		const overlap = Math.min(end, to) - Math.max(start, from) + 1;
-		if (overlap > bestOverlap) {
+		if (overlap <= 0) continue;
+		// A picked sprint ranks above any other (a week has at most 7 days of overlap).
+		const rank = overlap + (sprint.id != null && preferred.has(String(sprint.id)) ? 8 : 0);
+		if (rank > bestRank) {
 			best = sprint;
-			bestOverlap = overlap;
+			bestRank = rank;
 		}
 	}
 	return best;
