@@ -33,8 +33,11 @@ export interface GanttChartProps {
 
 const NO_LINKS: never[] = [];
 
-/** The width of the tasks' titles on the left. */
-const GRID_WIDTH = 300;
+/**
+ * The width of the tasks' titles on the left: narrow, the chart takes the rest. SVAR shows the titles alone (no bars)
+ * once its own width is 650px or less (its "compact mode"); `.gz-gantt` keeps a min-width above that (see the SCSS).
+ */
+const GRID_WIDTH = 280;
 
 /** How wide a day is, and the header's lines, per zoom. */
 const ZOOM: Record<GanttZoom, { cellWidth: number; rows: Array<'month' | 'week' | 'day'> }> = {

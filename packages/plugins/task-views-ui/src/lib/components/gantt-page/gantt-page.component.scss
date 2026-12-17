@@ -147,11 +147,19 @@ ngx-task-views-gantt-page {
   // The chart takes the rest of the window: the page itself does not scroll, the chart does.
   .gantt-host {
     height: max(26rem, calc(100vh - 15rem));
+    // A narrow window scrolls the chart sideways rather than squeeze it (see .gz-gantt's min-width).
+    overflow-x: auto;
   }
 
   .gantt-host > .wx-willow-theme,
   .gz-gantt {
     height: 100%;
+  }
+
+  // SVAR's own breakpoint: at 650px or less it drops the bars and shows the task titles on the whole width
+  // ("compact mode"). Kept above it, the ~950px window shows the titles (280px) and the bars beside them.
+  .gz-gantt {
+    min-width: 41.5rem;
   }
 
   // The colours of the bars: the columns of the Sprint board.
