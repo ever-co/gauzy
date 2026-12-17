@@ -41,6 +41,8 @@ const CHANGE_KEYS: readonly (keyof ITaskBulkChanges)[] = [
 	'setMemberIds',
 	'projectId',
 	'organizationSprintId',
+	// [GARD] The Gantt chart moves a bar's start with its due date (the bulk route takes and gives back both).
+	'startDate',
 	'dueDate',
 	'isArchived'
 ];

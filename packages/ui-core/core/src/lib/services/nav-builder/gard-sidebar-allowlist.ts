@@ -26,12 +26,13 @@ import { NavMenuSectionItem } from './nav-builder-types';
  * Pełne drzewo menu z opisami: C:\Users\Bartosz\Mostek\notatki\2026-12-16_gauzy_web_zakladki.md
  */
 export const GARD_SIDEBAR_ALLOWED_IDS: readonly string[] | null = [
-	'tasks', // Zadania (grupa): Planowane zadania, Moje zadania, Sprint
+	'tasks', // Zadania (grupa): Planowane zadania, Moje zadania, Sprint, Harmonogram (Gantt)
 	'tasks-planning', // Zadania → Planowane zadania (nieprzypisane + sprinty, przeciąganie zadań i osób; /pages/task-planning) — 17.12
 	'tasks-my-board', // Zadania → Moje zadania (tablica jak w Sprincie: osoba, projekt, sprint; /pages/task-my)
 	// 'tasks-my-tasks', // Zadania → Moje zadania (stara tabela Gauzy /pages/tasks/me) — 16.12 zastąpiona tablicą
 	// 'tasks-team', // Zadania → Zadania zespołu — 16.12 schowane (Mestwin: „zostaw tylko moje zadania”)
 	'tasks-sprint', // Zadania → Sprint (tablica bieżącego sprintu, /pages/task-sprint)
+	'tasks-gantt', // Zadania → Harmonogram (Gantt): zadania sprintów jako paski na kalendarzu (/pages/task-gantt) — 17.12
 	'organization-projects', // Projekty (bez grupy „Organizacja” stoją na górnym poziomie menu)
 	// 16.12 schowane (jedna firma i jeden zespół na obszar): strona /pages/organization/overview dalej działa adresem
 	// 'organization-gard', // Organizacja (GARD): organizacja → zespoły → członkowie i zadania; projekty z członkami (/pages/organization/overview)

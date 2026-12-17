@@ -1,0 +1,416 @@
+@use 'gauzy/_gauzy-table-hub' as ga-hub;
+
+// [GARD] Harmonogram (Gantt): one Gauzy card — the header as the Sprint tab's (title, filters, the view's buttons, one
+// thin line of the legend) and SVAR Gantt as its body. The chart is drawn by React, outside Angular's scoped styles,
+// so every rule is under the host's tag. Colours come from the Nebular theme in use; only the layout is set here.
+ngx-task-views-gantt-page {
+  display: block;
+
+  .gantt-page {
+    margin: 0;
+  }
+
+  .page-head {
+    @include ga-hub.page-header-buttons();
+
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding-block: 0.625rem;
+  }
+
+  .head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+
+  .view-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    white-space: nowrap;
+
+    h4 {
+      margin: 0;
+    }
+  }
+
+  .tools {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .filters {
+    display: contents;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  // Two buttons that read as one switch (Projekty | Osoby, Dni | Tygodnie | Miesiące).
+  .toggle {
+    display: inline-flex;
+
+    button[nbButton] {
+      border-radius: 0;
+    }
+
+    button[nbButton]:first-child {
+      border-start-start-radius: var(--border-radius);
+      border-end-start-radius: var(--border-radius);
+    }
+
+    button[nbButton]:last-child {
+      border-start-end-radius: var(--border-radius);
+      border-end-end-radius: var(--border-radius);
+    }
+  }
+
+  .project-select,
+  .employee-select,
+  .sprint-select {
+    flex: 0 0 auto;
+    min-width: 9rem;
+  }
+
+  .sprint-select {
+    min-width: 14rem;
+  }
+
+  // The legend: one thin line under the title.
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem 1rem;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    white-space: nowrap;
+  }
+
+  .swatch {
+    display: inline-block;
+    width: 0.875rem;
+    height: 0.5rem;
+    border-radius: 2px;
+    background: var(--color-basic-500);
+
+    &.overdue {
+      background: transparent;
+      box-shadow: inset 0 0 0 2px var(--color-danger-default);
+    }
+
+    &.from-sprint {
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--color-primary-default) 0 3px,
+        var(--color-primary-transparent-300, var(--color-primary-transparent-200)) 3px 6px
+      );
+    }
+  }
+
+  .drag-hint {
+    margin-left: auto;
+  }
+
+  .view {
+    min-width: 0;
+    padding: 0.5rem;
+  }
+
+  .truncated {
+    margin: 0 0 0.5rem;
+  }
+
+  .state {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+  }
+
+  // The chart takes the rest of the window: the page itself does not scroll, the chart does.
+  .gantt-host {
+    height: max(26rem, calc(100vh - 15rem));
+  }
+
+  .gantt-host > .wx-willow-theme,
+  .gz-gantt {
+    height: 100%;
+  }
+
+  // The colours of the bars: the columns of the Sprint board.
+  [data-tone='basic'],
+  .gz-tone-basic {
+    --gz-bar: var(--color-basic-600);
+    --gz-bar-font: var(--text-control-color, #fff);
+  }
+
+  [data-tone='info'],
+  .gz-tone-info {
+    --gz-bar: var(--color-info-default);
+    --gz-bar-font: var(--text-control-color, #fff);
+  }
+
+  [data-tone='primary'],
+  .gz-tone-primary {
+    --gz-bar: var(--color-primary-default);
+    --gz-bar-font: var(--text-control-color, #fff);
+  }
+
+  [data-tone='warning'],
+  .gz-tone-warning {
+    --gz-bar: var(--color-warning-default);
+    --gz-bar-font: var(--text-control-color, #fff);
+  }
+
+  [data-tone='success'],
+  .gz-tone-success {
+    --gz-bar: var(--color-success-default);
+    --gz-bar-font: var(--text-control-color, #fff);
+  }
+
+  .swatch[data-tone] {
+    background: var(--gz-bar);
+  }
+
+  // SVAR's variables under its Willow theme, from the Nebular theme in use; the page's font (Willow's own would be
+  // fetched from SVAR's CDN: only SVAR Gantt's and Grid's own stylesheets are loaded).
+  .wx-willow-theme {
+    font-family: var(--wx-font-family);
+    font-size: var(--wx-font-size);
+    line-height: var(--wx-line-height);
+    color: var(--wx-color-font);
+
+    --wx-font-family: var(--font-family-primary, sans-serif);
+    --wx-font-size: 0.8125rem;
+    --wx-font-size-sm: 0.75rem;
+    --wx-line-height: 1.25rem;
+    --wx-line-height-sm: 1rem;
+    --wx-font-weight: 400;
+    --wx-font-weight-md: 600;
+    --wx-icon-size: 1rem;
+    --wx-color-font: var(--text-basic-color);
+    --wx-color-font-alt: var(--text-hint-color);
+    --wx-color-primary: var(--color-primary-default);
+    --wx-background: var(--background-basic-color-1);
+    --wx-background-alt: var(--background-basic-color-2);
+    --wx-background-hover: var(--background-basic-color-3);
+    --wx-gantt-border-color: var(--border-basic-color-3);
+    --wx-gantt-border: 1px solid var(--border-basic-color-3);
+    --wx-gantt-select-color: var(--color-primary-transparent-100);
+    --wx-gantt-icon-color: var(--text-hint-color);
+    --wx-gantt-bar-border-radius: 0.25rem;
+    --wx-gantt-task-color: transparent;
+    --wx-gantt-task-fill-color: transparent;
+    --wx-gantt-task-border-color: transparent;
+    --wx-gantt-summary-color: var(--color-basic-500);
+    --wx-gantt-summary-fill-color: var(--color-basic-500);
+    --wx-gantt-summary-border-color: var(--color-basic-500);
+    --wx-gantt-summary-font-color: var(--text-basic-color);
+    --wx-gantt-holiday-background: var(--background-basic-color-2);
+    --wx-gantt-holiday-color: var(--text-hint-color);
+    --wx-grid-header-font-color: var(--text-hint-color);
+    --wx-grid-header-text-transform: none;
+    --wx-grid-body-font-color: var(--text-basic-color);
+    --wx-timescale-font-color: var(--text-hint-color);
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+  }
+
+  // A task's bar: the colour of its status, its title inside it.
+  .wx-bar.wx-task {
+    border: none;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .gz-gantt-bar {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 0.375rem;
+    overflow: hidden;
+    border-radius: var(--wx-gantt-bar-border-radius);
+    background: var(--gz-bar, var(--color-primary-default));
+    color: var(--gz-bar-font, #fff);
+    font-size: 0.75rem;
+    text-align: left;
+
+    &.gz-from-sprint {
+      // A date taken from the sprint, not the task's own: the bar is striped.
+      background: repeating-linear-gradient(-45deg, var(--gz-bar) 0 6px, color-mix(in srgb, var(--gz-bar) 70%, transparent) 6px 12px);
+    }
+
+    &.gz-overdue {
+      box-shadow: inset 0 0 0 2px var(--color-danger-default);
+    }
+
+    &.gz-invalid {
+      outline: 2px dashed var(--color-danger-default);
+    }
+
+    &.gz-gantt-summary {
+      background: var(--color-basic-500);
+      opacity: 0.55;
+    }
+  }
+
+  .gz-gantt-bar__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // Read only but for the days: no links, no progress handle.
+  .wx-link,
+  .wx-progress-marker,
+  .wx-progress-wrapper {
+    display: none !important;
+  }
+
+  .wx-bar.wx-summary {
+    cursor: default;
+  }
+
+  // A row with no dates („Brak dat”): SVAR leaves its bar without a place; nothing is drawn.
+  .wx-bar:not([style*='left']) {
+    display: none;
+  }
+
+  .gz-gantt--editable .wx-bar.wx-task {
+    cursor: grab;
+  }
+
+  // The groups in the grid: their names in bold.
+  .gz-gantt-group {
+    font-weight: 600;
+  }
+
+  .gz-gantt-title,
+  .gz-gantt-group {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // SVAR's fold arrows are a font of its core stylesheet (not loaded): drawn here.
+  .wx-toggle-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    &::before {
+      content: '';
+      display: block;
+      width: 0.375rem;
+      height: 0.375rem;
+      border-right: 1.5px solid currentColor;
+      border-bottom: 1.5px solid currentColor;
+      transform: rotate(45deg);
+    }
+
+    &.wxi-menu-right::before,
+    &.wxi-angle-right::before {
+      transform: rotate(-45deg);
+    }
+  }
+
+  // The sprints, day by day (SVAR's `highlightTime`): alternate shades, the picked sprints stronger, a line where
+  // each begins; weekends paler; today a red-tinted column with a line on its left.
+  .gz-sprint-even {
+    background-color: var(--color-primary-transparent-100);
+  }
+
+  .gz-sprint-odd {
+    background-color: var(--color-info-transparent-100);
+  }
+
+  .gz-sprint-focus.gz-sprint-even {
+    background-color: var(--color-primary-transparent-200);
+  }
+
+  .gz-sprint-focus.gz-sprint-odd {
+    background-color: var(--color-info-transparent-200);
+  }
+
+  .gz-sprint-first {
+    box-shadow: inset 1px 0 0 var(--color-primary-transparent-500, var(--color-primary-default));
+  }
+
+  .gz-weekend {
+    background-color: var(--background-basic-color-3);
+  }
+
+  .gz-today {
+    background-color: var(--color-danger-transparent-100);
+    box-shadow: inset 2px 0 0 var(--color-danger-default);
+  }
+
+  // After a change of dates: what changed, Undo, and close — as the Views page draws it.
+  .undo-bar {
+    --button-small-text-font-size: 0.75rem;
+    --button-small-icon-size: 0.875rem;
+
+    position: fixed;
+    left: 50%;
+    bottom: 4rem;
+    z-index: 1000;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: calc(100vw - 2rem);
+    padding: 0.3125rem 0.375rem 0.3125rem 0.75rem;
+    border-radius: var(--border-radius);
+    background: var(--background-basic-color-1);
+    color: var(--text-basic-color);
+    box-shadow:
+      inset 0 0 0 1px var(--gauzy-overlay-border-color, var(--border-basic-color-3)),
+      var(--gauzy-overlay-shadow, 0 4px 12px -2px rgba(0, 0, 0, 0.14), 0 2px 6px -2px rgba(0, 0, 0, 0.08));
+    font-size: 0.75rem;
+    line-height: 1rem;
+
+    .undo-icon {
+      color: var(--color-success-default);
+    }
+
+    .undo-text {
+      min-width: 0;
+      padding-inline: 0.25rem 0.375rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .undo-divider {
+      width: 1px;
+      height: 0.875rem;
+      background: var(--gauzy-overlay-border-color, var(--border-basic-color-3));
+    }
+
+    .undo-action[nbButton] {
+      color: var(--color-primary-default);
+    }
+  }
+}

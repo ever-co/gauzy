@@ -31,6 +31,11 @@ export const TASK_PLAN_PATH = 'task-planning';
 export const TASK_PLAN_LINK = `/pages/${TASK_PLAN_PATH}`;
 export const TASK_PLAN_NAV_ID = 'tasks-planning';
 
+/** [GARD] Tasks → Harmonogram (Gantt): the sprints' tasks as bars on a calendar (/pages/task-gantt), below Sprint. */
+export const TASK_GANTT_PATH = 'task-gantt';
+export const TASK_GANTT_LINK = `/pages/${TASK_GANTT_PATH}`;
+export const TASK_GANTT_NAV_ID = 'tasks-gantt';
+
 /** Settings → Keyboard shortcuts (`settings-sections`). */
 export const KEYBOARD_SETTINGS_PATH = 'keyboard-shortcuts';
 export const KEYBOARD_SETTINGS_LINK = `/pages/settings/${KEYBOARD_SETTINGS_PATH}`;
