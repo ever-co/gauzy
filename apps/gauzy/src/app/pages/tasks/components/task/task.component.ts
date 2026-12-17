@@ -364,6 +364,8 @@ export class TaskComponent extends PaginationFilterBaseComponent implements OnIn
 						this.getTranslation('TASKS_PAGE.TASK_TEAMS'),
 					type: 'custom',
 					isFilterable: false,
+					// [GARD] Built in the browser (members and teams): the API cannot sort by it.
+					isSortable: false,
 					renderComponent: EmployeesMergedTeamsComponent,
 					componentInitFunction: (instance: EmployeesMergedTeamsComponent, cell: Cell) => {
 						instance.value = cell.getRawValue();
@@ -377,6 +379,8 @@ export class TaskComponent extends PaginationFilterBaseComponent implements OnIn
 					title: this.getTranslation('TASKS_PAGE.TASK_ASSIGNED_TO'),
 					type: 'custom',
 					isFilterable: false,
+					// [GARD] Built in the browser (team names): the API cannot sort by it.
+					isSortable: false,
 					renderComponent: AssignedToComponent,
 					componentInitFunction: (instance: AssignedToComponent, cell: Cell) => {
 						instance.value = cell.getValue();
@@ -390,6 +394,8 @@ export class TaskComponent extends PaginationFilterBaseComponent implements OnIn
 					title: this.getTranslation('TASKS_PAGE.TASK_ASSIGNED_TO'),
 					type: 'custom',
 					width: '12%',
+					// [GARD] Built in the browser (team names): the API cannot sort by it.
+					isSortable: false,
 					renderComponent: AssignedToComponent,
 					componentInitFunction: (instance: AssignedToComponent, cell: Cell) => {
 						instance.value = cell.getValue();
