@@ -76,9 +76,10 @@
         </nb-action>
       }
 
+      <!-- [GARD] The organization switch stays in the header at every width: the narrow-window panel opened under the sidebar. -->
       @if (showOrganizationsSelector && selectorsVisibility?.organization) {
         <nb-action
-          class="show-large-up organization-selector-container"
+          class="organization-selector-container"
           >
           <ga-organization-selector
             dropdownClass="header-entity-select"
