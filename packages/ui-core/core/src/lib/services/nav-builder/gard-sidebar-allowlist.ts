@@ -33,6 +33,7 @@ export const GARD_SIDEBAR_ALLOWED_IDS: readonly string[] | null = [
 	// 'tasks-team', // Zadania → Zadania zespołu — 16.12 schowane (Mestwin: „zostaw tylko moje zadania”)
 	'tasks-sprint', // Zadania → Sprint (tablica bieżącego sprintu, /pages/task-sprint)
 	'tasks-gantt', // Zadania → Harmonogram (Gantt): zadania sprintów jako paski na kalendarzu (/pages/task-gantt) — 17.12
+	'time-ledger', // Ewidencja czasu (karta czasu, oś dnia, raporty; kwoty w zł tylko kierownik; /pages/time-ledger) — 17.12
 	'organization-projects', // Projekty (bez grupy „Organizacja” stoją na górnym poziomie menu)
 	// 16.12 schowane (jedna firma i jeden zespół na obszar): strona /pages/organization/overview dalej działa adresem
 	// 'organization-gard', // Organizacja (GARD): organizacja → zespoły → członkowie i zadania; projekty z członkami (/pages/organization/overview)

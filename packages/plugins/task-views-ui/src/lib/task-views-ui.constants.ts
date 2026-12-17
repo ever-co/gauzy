@@ -36,6 +36,15 @@ export const TASK_GANTT_PATH = 'task-gantt';
 export const TASK_GANTT_LINK = `/pages/${TASK_GANTT_PATH}`;
 export const TASK_GANTT_NAV_ID = 'tasks-gantt';
 
+/**
+ * [GARD] Ewidencja czasu: the time sheet, the day axis and the reports of the time logged (/pages/time-ledger), a
+ * top-level entry of the sidebar right after Zadania (before the core section {@link TIME_LEDGER_NAV_BEFORE}).
+ */
+export const TIME_LEDGER_PATH = 'time-ledger';
+export const TIME_LEDGER_LINK = `/pages/${TIME_LEDGER_PATH}`;
+export const TIME_LEDGER_NAV_ID = 'time-ledger';
+export const TIME_LEDGER_NAV_BEFORE = 'employees';
+
 /** Settings → Keyboard shortcuts (`settings-sections`). */
 export const KEYBOARD_SETTINGS_PATH = 'keyboard-shortcuts';
 export const KEYBOARD_SETTINGS_LINK = `/pages/settings/${KEYBOARD_SETTINGS_PATH}`;
