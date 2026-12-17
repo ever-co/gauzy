@@ -123,7 +123,12 @@ export class DropDealClientUniqueConstraint1791000094600 implements MigrationInt
 
 		const dealsByClient = new Map<string, string[]>();
 		for (const { id, clientId } of deals) {
-			dealsByClient.set(clientId, [...(dealsByClient.get(clientId) ?? []), id]);
+			const ids = dealsByClient.get(clientId);
+			if (ids) {
+				ids.push(id);
+			} else {
+				dealsByClient.set(clientId, [id]);
+			}
 		}
 		const list = [...dealsByClient].map(([clientId, ids]) => `${clientId} (deals ${ids.join(', ')})`).join('; ');
 		throw new Error(
