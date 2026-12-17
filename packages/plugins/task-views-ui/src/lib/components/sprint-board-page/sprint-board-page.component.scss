@@ -89,6 +89,58 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  // [GARD] The people's planned hours: a short bar and a note in the same line.
+  .plan-fact {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .plan-bar {
+    display: inline-block;
+    width: 4rem;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--background-basic-color-3);
+    overflow: hidden;
+  }
+
+  .plan-bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--color-primary-default);
+
+    &.over {
+      background: var(--color-danger-default);
+    }
+  }
+
+  .plan-note {
+    color: var(--text-hint-color);
+
+    &.over {
+      color: var(--color-danger-default);
+    }
+  }
+
+  .fact-action {
+    font: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--text-primary-color);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      text-decoration: underline;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+  }
 }
 
 // The board is the rest of the card: no inset around it.

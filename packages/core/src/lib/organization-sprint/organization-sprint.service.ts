@@ -1,5 +1,5 @@
 import { EventBus } from '@nestjs/cqrs';
-import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { In } from 'typeorm';
 import {
 	BaseEntityEnum,
@@ -43,6 +43,7 @@ import { TypeOrmOrganizationSprintRepository } from './repository/type-orm-organ
 import { TypeOrmOrganizationSprintEmployeeRepository } from './repository/type-orm-organization-sprint-employee.repository';
 import { MikroOrmOrganizationSprintRepository } from './repository/mikro-orm-organization-sprint.repository';
 import { MikroOrmOrganizationSprintEmployeeRepository } from './repository/mikro-orm-organization-sprint-employee.repository';
+import { normalizePlannedHours } from './planned-hours.validator';
 
 @FavoriteService(BaseEntityEnum.OrganizationSprint)
 @Injectable()
@@ -76,6 +77,8 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 		// Destructure the input data
 		// [GARD] A sprint belongs to the organization: a project (or project row) a client still sends is not kept.
 		const { memberIds = [], managerIds = [], organizationId, projectId: _projectId, project: _project, ...entity } = input;
+		// [GARD] The planned hours are kept rounded, without the people planned for none.
+		if (entity.plannedHours !== undefined) entity.plannedHours = normalizePlannedHours(entity.plannedHours);
 
 		// [GARD] The organization's sprints follow one another, whatever the projects of their tasks: one runs (active)
 		// and the next ones may be planned ahead (upcoming), each in its own days, not overlapping an open sprint.
@@ -198,6 +201,16 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 		// is saved on it. A sprint made before, inside a project, keeps that project until it is deleted.
 		const { projectId: _projectId, project: _project, ...changes } = input;
 		const { memberIds = [], managerIds = [], organizationId } = changes;
+
+		// [GARD] The planned hours of the people are the sprint creator's to change (a sprint made before its creator was
+		// recorded: anyone who may edit sprints). Checked before the update, so the refusal is not turned into a 400.
+		if (changes.plannedHours !== undefined) {
+			const { createdByUserId } = await super.findOneByIdString(id, { where: { organizationId, tenantId } });
+			if (createdByUserId && createdByUserId !== RequestContext.currentUserId()) {
+				throw new ForbiddenException('Only the person who created the sprint can change its planned hours.');
+			}
+			changes.plannedHours = normalizePlannedHours(changes.plannedHours);
+		}
 
 		try {
 			// Search for existing Organization Sprint
@@ -343,6 +356,7 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 					sprintRepository.create({
 						name: next.name.trim(),
 						goal: next.goal?.trim() || null,
+						plannedHours: normalizePlannedHours(next.plannedHours),
 						// [GARD] No project, also when the sprint completed was made inside one.
 						projectId: null,
 						dayStart: sprint.dayStart,
@@ -464,14 +478,26 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 
 		// The time logged on the sprint's tasks, a slice of ids at a time.
 		const ids = tasks.map((task) => task.id);
-		const logs: Array<Pick<TimeLog, 'startedAt' | 'stoppedAt'>> = [];
+		const logs: Array<Pick<TimeLog, 'startedAt' | 'stoppedAt' | 'employeeId'>> = [];
 		for (let at = 0; at < ids.length; at += 500) {
 			logs.push(
 				...(await manager.getRepository(TimeLog).find({
-					select: { startedAt: true, stoppedAt: true },
+					select: { startedAt: true, stoppedAt: true, employeeId: true },
 					where: { tenantId, organizationId, taskId: In(ids.slice(at, at + 500)) }
 				}))
 			);
+		}
+
+		// [GARD] The same time, per person: what the sprint board sets against each one's planned hours.
+		const logsByEmployee = new Map<string, typeof logs>();
+		for (const log of logs) {
+			if (!log.employeeId) continue;
+			const key = String(log.employeeId);
+			logsByEmployee.set(key, [...(logsByEmployee.get(key) ?? []), log]);
+		}
+		const workedSecondsByEmployee: Record<string, number> = {};
+		for (const [employeeId, own] of logsByEmployee) {
+			workedSecondsByEmployee[employeeId] = workedSecondsWithin(own, sprint.startDate, sprint.endDate);
 		}
 
 		return {
@@ -479,7 +505,8 @@ export class OrganizationSprintService extends TenantAwareCrudService<Organizati
 			finishedCount,
 			unfinishedCount: tasks.length - finishedCount,
 			estimateSeconds,
-			workedSeconds: workedSecondsWithin(logs, sprint.startDate, sprint.endDate)
+			workedSeconds: workedSecondsWithin(logs, sprint.startDate, sprint.endDate),
+			workedSecondsByEmployee
 		};
 	}
 

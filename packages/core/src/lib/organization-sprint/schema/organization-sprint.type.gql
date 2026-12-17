@@ -75,6 +75,7 @@ type OrganizationSprint {
 	from the task rows, which is why it is carried whole.
 	"""
 	sprintProgress: JSON
+	plannedHours: JSON
 	"""
 	The project the sprint is filed under, by identifier. The project row itself is a row of the
 	project domain, the delivered reads do not join it, and the identifier is what this row carries —
@@ -237,6 +238,7 @@ input CreateOrganizationSprintInput {
 	dayStart: Int
 	"The progress document, as the caller states it."
 	sprintProgress: JSON
+	plannedHours: JSON
 	"The employees the sprint is worked by, by identifier."
 	memberIds: [ID!]
 	"The employees who manage the sprint, by identifier. A manager is a member as well."
@@ -274,6 +276,7 @@ input UpdateOrganizationSprintInput {
 	"Which day the sprint's own week starts on: 1 is Sunday through 7 is Saturday."
 	dayStart: Int
 	sprintProgress: JSON
+	plannedHours: JSON
 	"The employees the sprint is worked by, by identifier. Stating any member replaces the set."
 	memberIds: [ID!]
 	"The employees who manage the sprint, by identifier. A manager is a member as well."

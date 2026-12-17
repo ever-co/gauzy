@@ -7,6 +7,9 @@ import { IRelationalRole } from './role.model';
 import { IUser } from './user.model';
 import { IManagerAssignable } from './common.model';
 
+/** [GARD] A sprint's planned hours: employee id → hours (a number, 0 or more). */
+export type IOrganizationSprintPlannedHours = Record<string, number>;
+
 // Base interface with optional properties
 export interface IRelationalOrganizationSprint {
 	organizationSprint?: IOrganizationSprint;
@@ -22,6 +25,8 @@ export interface IOrganizationSprintBase extends IBasePerTenantAndOrganizationEn
 	status?: OrganizationSprintStatusEnum;
 	dayStart?: number; // Enum ((Sunday-Saturday) => (0-7))
 	sprintProgress?: JsonData; // Stores the current state and metrics of the sprint's progress
+	/** [GARD] The hours each person is planned to work in the sprint, by employee id. Edited by the sprint's creator. */
+	plannedHours?: IOrganizationSprintPlannedHours | null;
 	/** [GARD] Empty: a sprint belongs to the organization and holds tasks of any project. Kept for older sprints. */
 	project?: IOrganizationProject;
 	projectId?: ID | null;
@@ -83,6 +88,8 @@ export interface IOrganizationSprintNextInput {
 	startDate: Date | string;
 	endDate: Date | string;
 	goal?: string | null;
+	/** The hours each person is planned to work in the new sprint, by employee id. */
+	plannedHours?: IOrganizationSprintPlannedHours | null;
 }
 
 /** [GARD] A sprint's tasks and hours, as the sprint board's head shows them. */
@@ -97,6 +104,8 @@ export interface IOrganizationSprintSummary {
 	estimateSeconds: number;
 	/** The time logged on the sprint's tasks within its dates, in seconds. */
 	workedSeconds: number;
+	/** [GARD] The same time per person: employee id → seconds. */
+	workedSecondsByEmployee?: Record<string, number>;
 }
 
 export interface IOrganizationSprintCompleteResult {

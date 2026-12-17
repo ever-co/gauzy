@@ -8,6 +8,7 @@ import {
 	IOrganizationProjectModule,
 	IOrganizationSprint,
 	IOrganizationSprintEmployee,
+	IOrganizationSprintPlannedHours,
 	IOrganizationSprintTask,
 	IOrganizationSprintTaskHistory,
 	JsonData,
@@ -27,6 +28,7 @@ import {
 } from '../core/entities/internal';
 import {
 	ColumnIndex,
+	JsonbColumn,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToMany,
@@ -34,6 +36,7 @@ import {
 	MultiORMOneToMany
 } from './../core/decorators/entity';
 import { MikroOrmOrganizationSprintRepository } from './repository/mikro-orm-organization-sprint.repository';
+import { IsPlannedHours } from './planned-hours.validator';
 
 @MultiORMEntity('organization_sprint', { mikroOrmRepository: () => MikroOrmOrganizationSprintRepository })
 export class OrganizationSprint extends TenantOrganizationBaseEntity implements IOrganizationSprint {
@@ -85,6 +88,16 @@ export class OrganizationSprint extends TenantOrganizationBaseEntity implements 
 	@IsOptional()
 	@MultiORMColumn({ type: isPostgres() ? 'jsonb' : isMySQL() ? 'json' : 'text', nullable: true })
 	sprintProgress?: JsonData;
+
+	/**
+	 * [GARD] The hours each person is planned to work in the sprint: employee id → hours. Set when the sprint is
+	 * started and changed by the person who created it (see `OrganizationSprintUpdateHandler`).
+	 */
+	@ApiPropertyOptional({ type: () => Object, example: { '4b1c5a46-0c5e-4f0e-9a2f-3c7d1e2b9a10': 16 } })
+	@IsOptional()
+	@IsPlannedHours()
+	@JsonbColumn<IOrganizationSprintPlannedHours>({ nullable: true })
+	plannedHours?: IOrganizationSprintPlannedHours | null;
 
 	/*
 	|--------------------------------------------------------------------------
