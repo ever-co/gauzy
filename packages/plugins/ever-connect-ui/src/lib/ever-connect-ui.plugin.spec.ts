@@ -49,8 +49,10 @@ describe('EverConnectUiPlugin menu entry', () => {
 			expect(extension.loadComponent).toBeUndefined();
 			// No permission decides it: the components decide by role, and the API answers nobody else.
 			expect(extension.permissions).toBeUndefined();
-			expect(EverConnectUiPlugin.extensions).toContain(extension);
 		}
+		expect(EverConnectUiPlugin.extensions).toContain(CONNECT_CARD_EXTENSION);
+		// GARD: the licence strip is not shown on this installation.
+		expect(EverConnectUiPlugin.extensions).not.toContain(MEMBERS_NOTICE_EXTENSION);
 	});
 
 	it('adds the entry once the probe answered, pointing at the Ever Platform page, and only once', () => {

@@ -21,6 +21,42 @@ export const TASK_SPRINT_PATH = 'task-sprint';
 export const TASK_SPRINT_LINK = `/pages/${TASK_SPRINT_PATH}`;
 export const TASK_SPRINT_NAV_ID = 'tasks-sprint';
 
+/** [GARD] Tasks → Moje zadania: the sprint board of one person's tasks (/pages/task-my), above Sprint. */
+export const TASK_MY_PATH = 'task-my';
+export const TASK_MY_LINK = `/pages/${TASK_MY_PATH}`;
+export const TASK_MY_NAV_ID = 'tasks-my-board';
+
+/** [GARD] Tasks → Planowane zadania: the backlog beside the sprints, for planning (/pages/task-planning), above Moje zadania. */
+export const TASK_PLAN_PATH = 'task-planning';
+export const TASK_PLAN_LINK = `/pages/${TASK_PLAN_PATH}`;
+export const TASK_PLAN_NAV_ID = 'tasks-planning';
+
+/** [GARD] Tasks → Harmonogram (Gantt): the sprints' tasks as bars on a calendar (/pages/task-gantt), below Sprint. */
+export const TASK_GANTT_PATH = 'task-gantt';
+export const TASK_GANTT_LINK = `/pages/${TASK_GANTT_PATH}`;
+export const TASK_GANTT_NAV_ID = 'tasks-gantt';
+
+/**
+ * [GARD] Ewidencja czasu: the time sheet, the day axis and the reports of the time logged (/pages/time-ledger), a
+ * top-level entry of the sidebar right after Zadania (before the core section {@link TIME_LEDGER_NAV_BEFORE}).
+ */
+export const TIME_LEDGER_PATH = 'time-ledger';
+export const TIME_LEDGER_LINK = `/pages/${TIME_LEDGER_PATH}`;
+export const TIME_LEDGER_NAV_ID = 'time-ledger';
+export const TIME_LEDGER_NAV_BEFORE = 'employees';
+
+/**
+ * [GARD] Projekty: the office's portfolio of projects as cards, a list and a time axis (/pages/projects-portfolio), a
+ * top-level entry of the sidebar right after Ewidencja czasu. It takes the place of Gauzy's own table of projects in
+ * the sidebar; that table stays at /pages/organization/projects.
+ */
+export const PROJECTS_PORTFOLIO_PATH = 'projects-portfolio';
+export const PROJECTS_PORTFOLIO_LINK = `/pages/${PROJECTS_PORTFOLIO_PATH}`;
+export const PROJECTS_PORTFOLIO_NAV_ID = 'projects-portfolio';
+export const PROJECTS_PORTFOLIO_NAV_BEFORE = 'employees';
+/** Gauzy's own table of projects (kept, reachable from the page). */
+export const PROJECTS_STOCK_LINK = '/pages/organization/projects';
+
 /** Settings → Keyboard shortcuts (`settings-sections`). */
 export const KEYBOARD_SETTINGS_PATH = 'keyboard-shortcuts';
 export const KEYBOARD_SETTINGS_LINK = `/pages/settings/${KEYBOARD_SETTINGS_PATH}`;

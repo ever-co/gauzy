@@ -1,0 +1,878 @@
+<!--
+	[GARD] Ewidencja czasu: one Gauzy card. The header holds the title, the period and the filters, then the figures;
+	the body holds the tabs (Karta czasu, Oś dnia, Raporty, Wnioski) beside the alerts and who works now.
+	Every amount sits inside @if (access().money): a reader without it gets no zł anywhere.
+-->
+<nb-card class="ledger-page" data-test="time-ledger-page" [nbSpinner]="loading()" nbSpinnerStatus="primary">
+	<nb-card-header class="page-head">
+		<div class="head-row">
+			<div class="view-title">
+				<h4>{{ 'TASK_VIEWS.LEDGER.TITLE' | translate }}</h4>
+				<span class="badge" data-test="ledger-period-label">{{ periodLabel() }}</span>
+				@if (organizationName()) {
+					<span class="text-hint caption">{{ organizationName() }}</span>
+				}
+				@if (!access().team) {
+					<span class="text-hint caption">· {{ 'TASK_VIEWS.LEDGER.ONLY_MINE' | translate }}</span>
+				}
+			</div>
+			<div class="tools">
+				<div class="filters">
+					<div class="seg" role="group" [attr.aria-label]="'TASK_VIEWS.LEDGER.PERIOD' | translate">
+						@for (kind of periods; track kind) {
+							<button
+								nbButton
+								size="small"
+								type="button"
+								[status]="period() === kind ? 'primary' : 'basic'"
+								[attr.data-test]="'ledger-period-' + kind"
+								[disabled]="kind === 'sprint' && !sprints().length"
+								(click)="pickPeriod(kind)"
+							>
+								{{ 'TASK_VIEWS.LEDGER.PERIODS.' + kind | translate }}
+							</button>
+						}
+					</div>
+					<div class="nav">
+						<button
+							nbButton
+							size="small"
+							ghost
+							type="button"
+							[attr.aria-label]="'TASK_VIEWS.LEDGER.PREV' | translate"
+							(click)="shift(-1)"
+						>
+							<nb-icon icon="chevron-left-outline"></nb-icon>
+						</button>
+						<button
+							nbButton
+							size="small"
+							ghost
+							type="button"
+							[attr.aria-label]="'TASK_VIEWS.LEDGER.NEXT' | translate"
+							(click)="shift(1)"
+						>
+							<nb-icon icon="chevron-right-outline"></nb-icon>
+						</button>
+					</div>
+					@if (period() === 'custom') {
+						<input
+							nbInput
+							fieldSize="small"
+							type="date"
+							class="date"
+							[attr.aria-label]="'TASK_VIEWS.LEDGER.FROM' | translate"
+							[value]="custom().from"
+							(change)="setCustom('from', $any($event.target).value)"
+						/>
+						<input
+							nbInput
+							fieldSize="small"
+							type="date"
+							class="date"
+							[attr.aria-label]="'TASK_VIEWS.LEDGER.TO' | translate"
+							[value]="custom().to"
+							(change)="setCustom('to', $any($event.target).value)"
+						/>
+					}
+					<nb-select
+						class="filter-select"
+						size="small"
+						data-test="ledger-project"
+						[attr.aria-label]="'TASK_VIEWS.LEDGER.PROJECT' | translate"
+						[selected]="projectId() ?? ALL"
+						(selectedChange)="pickProject($event)"
+					>
+						<nb-option [value]="ALL">{{ 'TASK_VIEWS.LEDGER.ALL_PROJECTS' | translate }}</nb-option>
+						@for (project of projectOptions(); track project.id) {
+							<nb-option [value]="project.id">{{ project.name }}</nb-option>
+						}
+					</nb-select>
+					@if (access().team) {
+						<nb-select
+							class="filter-select"
+							size="small"
+							data-test="ledger-person"
+							[attr.aria-label]="'TASK_VIEWS.LEDGER.PERSON' | translate"
+							[selected]="employeeId() ?? ALL"
+							(selectedChange)="pickPerson($event)"
+						>
+							<nb-option [value]="ALL">{{ 'TASK_VIEWS.LEDGER.ALL_PEOPLE' | translate }}</nb-option>
+							@for (person of people(); track person.id) {
+								<nb-option [value]="person.id">{{ person.name }}</nb-option>
+							}
+						</nb-select>
+					}
+					@if (sprints().length) {
+						@for (list of [sprints()]; track list) {
+							<nb-select
+								class="filter-select"
+								size="small"
+								data-test="ledger-sprint"
+								[attr.aria-label]="'TASK_VIEWS.LEDGER.SPRINT' | translate"
+								[selected]="sprintId()"
+								(selectedChange)="pickSprint($event)"
+							>
+								@for (item of list; track item.id) {
+									<nb-option [value]="item.id">{{ item.name }}</nb-option>
+								}
+							</nb-select>
+						}
+					}
+				</div>
+				<div class="actions">
+					@if (projectId() || employeeId()) {
+						<button nbButton size="small" ghost type="button" (click)="clearFilters()">
+							{{ 'TASK_VIEWS.LEDGER.CLEAR' | translate }}
+						</button>
+					}
+					<button
+						nbButton
+						size="small"
+						ghost
+						type="button"
+						[nbTooltip]="'TASK_VIEWS.SPRINT.REFRESH' | translate"
+						[attr.aria-label]="'TASK_VIEWS.SPRINT.REFRESH' | translate"
+						(click)="refresh()"
+					>
+						<nb-icon icon="refresh-outline"></nb-icon>
+					</button>
+					<button nbButton size="small" status="basic" type="button" data-test="ledger-csv" (click)="exportCsv()">
+						<nb-icon icon="download-outline"></nb-icon>
+						{{ 'TASK_VIEWS.LEDGER.CSV' | translate }}
+					</button>
+					<button
+						nbButton
+						size="small"
+						status="basic"
+						type="button"
+						disabled
+						[nbTooltip]="'TASK_VIEWS.LEDGER.SOON' | translate"
+					>
+						{{ 'TASK_VIEWS.LEDGER.PDF' | translate }}
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<!-- The figures of the period, as small tiles. -->
+		<div class="kpis" data-test="ledger-kpis">
+			<div class="kpi">
+				<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.KPI.WORKED' | translate }}</span>
+				<b>{{ fm(kpis().minutes) }} h</b>
+				<span class="caption text-hint">{{
+					'TASK_VIEWS.LEDGER.KPI.WORKED_SUB' | translate: { people: kpis().people, days: kpis().days }
+				}}</span>
+			</div>
+			<div class="kpi">
+				<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.KPI.ACTIVITY' | translate }}</span>
+				<b>{{ kpis().activity === null ? '—' : kpis().activity + ' %' }}</b>
+				@if (kpis().activity !== null) {
+					<div class="bar"><i [style.width.%]="kpis().activity" [class.warn]="kpis().activity! < 35"></i></div>
+				}
+			</div>
+			<div class="kpi">
+				<span class="caption text-hint">{{
+					'TASK_VIEWS.LEDGER.KPI.SPRINT' | translate: { name: sprint()?.name || ('TASK_VIEWS.LEDGER.SPRINT' | translate) }
+				}}</span>
+				@if (summary(); as s) {
+					<b>{{ fm(s.workedSeconds / 60) }} / {{ fm(s.estimateSeconds / 60) }} h</b>
+					<div class="bar">
+						<i [style.width.%]="s.estimateSeconds ? (s.workedSeconds / s.estimateSeconds) * 100 : 0"></i>
+					</div>
+				} @else {
+					<b>—</b>
+				}
+				<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.KPI.SPRINT_SUB' | translate }}</span>
+			</div>
+			<div class="kpi">
+				<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.KPI.OVERTIME' | translate }}</span>
+				<b [class.text-warning]="kpis().overtime > 0">{{ fm(kpis().overtime) }} h</b>
+				<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.KPI.OVERTIME_SUB' | translate }}</span>
+			</div>
+			<div class="kpi">
+				<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.KPI.TASKED' | translate }}</span>
+				<b>{{ kpis().taskedPercent }} %</b>
+				<span class="caption text-hint">{{
+					'TASK_VIEWS.LEDGER.KPI.TASKED_SUB' | translate: { time: fm(kpis().untasked) }
+				}}</span>
+			</div>
+			<div class="kpi">
+				<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.KPI.MANUAL' | translate }}</span>
+				<b>{{ fm(kpis().manual) }} h</b>
+				<span class="caption text-hint">{{
+					'TASK_VIEWS.LEDGER.KPI.MANUAL_SUB' | translate: { count: kpis().manualCount }
+				}}</span>
+			</div>
+			@if (access().money) {
+				<div class="kpi money" data-test="ledger-kpi-cost">
+					<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.KPI.COST' | translate }}</span>
+					<b>{{ money(kpis().cost) }}</b>
+					<span class="lock caption"
+						><nb-icon icon="lock-outline"></nb-icon>{{ 'TASK_VIEWS.LEDGER.MANAGER_ONLY' | translate }}</span
+					>
+				</div>
+			}
+		</div>
+	</nb-card-header>
+
+	<nb-card-body class="view">
+		@if (failed()) {
+			<p class="state">
+				{{ 'TASK_VIEWS.LEDGER.ERROR' | translate }}
+				<button nbButton size="tiny" status="primary" type="button" (click)="refresh()">
+					{{ 'TASK_VIEWS.RETRY' | translate }}
+				</button>
+			</p>
+		}
+		<div class="lay">
+			<nb-tabset class="tabs" (changeTab)="pickTab($event?.tabId)">
+				<!-- ======================================================== Karta czasu -->
+				<nb-tab tabId="sheet" [tabTitle]="'TASK_VIEWS.LEDGER.TABS.SHEET' | translate" [active]="tab() === 'sheet'">
+					@if (tab() === 'sheet') {
+						@if (!single()) {
+							<p class="hint caption text-hint">{{ 'TASK_VIEWS.LEDGER.SHEET_HINT' | translate }}</p>
+							<div class="scroll">
+								<table class="ts" data-test="ledger-sheet">
+									<thead>
+										<tr>
+											<th class="who-col">{{ 'TASK_VIEWS.LEDGER.PERSON' | translate }}</th>
+											@for (d of dayHeads(); track d.key) {
+												<th class="c" [class.we]="d.weekend" [class.tdy]="d.today">
+													{{ d.dow }}<br />{{ d.date }}
+												</th>
+											}
+											<th class="sum">{{ 'TASK_VIEWS.LEDGER.TOTAL' | translate }}</th>
+											@if (access().money) {
+												<th class="sum">{{ 'TASK_VIEWS.LEDGER.COST' | translate }}</th>
+											}
+											@if (access().approve && oneWeek()) {
+												<th>{{ 'TASK_VIEWS.LEDGER.WEEK_STATUS' | translate }}</th>
+											}
+										</tr>
+									</thead>
+									<tbody>
+										@for (row of grid().rows; track row.person.id) {
+											<tr>
+												<td class="who-col">
+													<span class="who">
+														<span class="av" [style.background]="colorOf(row.person.id)">{{
+															initialsOf(row.person.name)
+														}}</span>
+														<span class="name">{{ row.person.name }}</span>
+													</span>
+												</td>
+												@for (cell of row.cells; track $index) {
+													@let d = dayHeads()[$index];
+													<td
+														class="c"
+														[class.we]="d.weekend"
+														[class.tdy]="d.today"
+														[class.fut]="d.future"
+														[class.ot]="cell > norm"
+														[class.zero]="!cell && !d.weekend && !d.future"
+														[attr.title]="d.future ? null : ('TASK_VIEWS.LEDGER.OPEN_DAY' | translate)"
+														(click)="openDay(row.person.id, d.key)"
+													>
+														@if (!d.future) {
+															{{ cell ? fm(cell) : d.weekend ? '' : '–' }}
+														}
+													</td>
+												}
+												<td class="sum">{{ fm(row.total) }}</td>
+												@if (access().money) {
+													<td class="sum money-cell">{{ money(row.cost) }}</td>
+												}
+												@if (access().approve && oneWeek()) {
+													<td class="status">
+														@if (sheetOf().get(row.person.id); as sheet) {
+															<span class="chip" [attr.data-status]="sheet.status">{{
+																statusKey(sheet.status) | translate
+															}}</span>
+															@if (sheet.status !== 'APPROVED') {
+																<button
+																	nbButton
+																	size="tiny"
+																	status="primary"
+																	type="button"
+																	(click)="decide(row.person.id, true)"
+																>
+																	{{ 'TASK_VIEWS.LEDGER.APPROVE' | translate }}
+																</button>
+															}
+															@if (sheet.status !== 'DENIED') {
+																<button
+																	nbButton
+																	size="tiny"
+																	ghost
+																	type="button"
+																	(click)="decide(row.person.id, false)"
+																>
+																	{{ 'TASK_VIEWS.LEDGER.DENY' | translate }}
+																</button>
+															}
+														} @else {
+															<span class="caption text-hint">—</span>
+														}
+													</td>
+												}
+											</tr>
+										} @empty {
+											<tr>
+												<td class="empty" [attr.colspan]="dayHeads().length + 2">
+													{{ 'TASK_VIEWS.LEDGER.EMPTY' | translate }}
+												</td>
+											</tr>
+										}
+									</tbody>
+									<tfoot>
+										<tr>
+											<td>{{ 'TASK_VIEWS.LEDGER.SUM' | translate }}</td>
+											@for (total of grid().dayTotals; track $index) {
+												<td class="c" [class.we]="dayHeads()[$index].weekend">{{ total ? fm(total) : '' }}</td>
+											}
+											<td class="sum">{{ fm(grid().total) }}</td>
+											@if (access().money) {
+												<td class="sum money-cell">{{ money(grid().cost) }}</td>
+											}
+											@if (access().approve && oneWeek()) {
+												<td></td>
+											}
+										</tr>
+									</tfoot>
+								</table>
+							</div>
+						} @else {
+							<!-- One person: project and task × days. -->
+							<p class="hint caption text-hint">
+								<b>{{ shownPeople()[0]?.name }}</b> · {{ 'TASK_VIEWS.LEDGER.ONE_PERSON_HINT' | translate }}
+								@if (access().money && shownPeople()[0]?.rate) {
+									· {{ 'TASK_VIEWS.LEDGER.RATE' | translate }}: {{ money(shownPeople()[0].rate) }}/h
+									<span class="lock"
+										><nb-icon icon="lock-outline"></nb-icon>{{ 'TASK_VIEWS.LEDGER.MANAGER_ONLY' | translate }}</span
+									>
+								}
+							</p>
+							@if (taskGrid().rows.length) {
+								<div class="scroll">
+									<table class="ts" data-test="ledger-task-sheet">
+										<thead>
+											<tr>
+												<th class="who-col">{{ 'TASK_VIEWS.LEDGER.PROJECT_TASK' | translate }}</th>
+												@for (d of dayHeads(); track d.key) {
+													<th class="c" [class.we]="d.weekend" [class.tdy]="d.today">
+														{{ d.dow }}<br />{{ d.date }}
+													</th>
+												}
+												<th class="sum">{{ 'TASK_VIEWS.LEDGER.TOTAL' | translate }}</th>
+												@if (access().money) {
+													<th class="sum">{{ 'TASK_VIEWS.LEDGER.COST' | translate }}</th>
+												}
+											</tr>
+										</thead>
+										<tbody>
+											@for (row of taskGrid().rows; track row.projectId + '|' + row.taskId) {
+												<tr>
+													<td class="who-col">
+														<span class="dot" [style.background]="colorOf(row.projectId)"></span>
+														<b>{{ row.projectName || ('TASK_VIEWS.LEDGER.NO_PROJECT' | translate) }}</b>
+														<br />
+														@if (row.taskTitle) {
+															<span class="caption text-hint">{{ row.taskTitle }}</span>
+														} @else {
+															<span class="caption text-warning">{{ 'TASK_VIEWS.LEDGER.NO_TASK' | translate }}</span>
+														}
+													</td>
+													@for (cell of row.cells; track $index) {
+														@let d = dayHeads()[$index];
+														<td
+															class="c"
+															[class.we]="d.weekend"
+															[class.tdy]="d.today"
+															[class.fut]="d.future"
+															(click)="cell && openDay(shownPeople()[0].id, d.key)"
+														>
+															{{ cell ? fm(cell) : '' }}
+														</td>
+													}
+													<td class="sum">{{ fm(row.total) }}</td>
+													@if (access().money) {
+														<td class="sum money-cell">{{ money(row.cost) }}</td>
+													}
+												</tr>
+											}
+										</tbody>
+										<tfoot>
+											<tr>
+												<td>{{ 'TASK_VIEWS.LEDGER.SUM' | translate }}</td>
+												@for (total of taskGrid().dayTotals; track $index) {
+													<td class="c" [class.we]="dayHeads()[$index].weekend">{{ total ? fm(total) : '' }}</td>
+												}
+												<td class="sum">{{ fm(taskGrid().total) }}</td>
+												@if (access().money) {
+													<td class="sum money-cell">{{ money(taskGrid().cost) }}</td>
+												}
+											</tr>
+										</tfoot>
+									</table>
+								</div>
+							} @else {
+								<p class="empty">{{ 'TASK_VIEWS.LEDGER.EMPTY' | translate }}</p>
+							}
+						}
+					}
+				</nb-tab>
+
+				<!-- ======================================================== Oś dnia -->
+				<nb-tab tabId="day" [tabTitle]="'TASK_VIEWS.LEDGER.TABS.DAY' | translate" [active]="tab() === 'day'">
+					@if (tab() === 'day') {
+						<div class="day" [nbSpinner]="dayLoading()" nbSpinnerStatus="primary">
+							<div class="day-tools">
+								@if (access().team) {
+									<nb-select
+										class="filter-select"
+										size="small"
+										[attr.aria-label]="'TASK_VIEWS.LEDGER.PERSON' | translate"
+										[selected]="dayPersonId()"
+										(selectedChange)="pickDayPerson($event)"
+									>
+										@for (person of dayPeople(); track person.id) {
+											<nb-option [value]="person.id">{{ person.name }}</nb-option>
+										}
+									</nb-select>
+								}
+								@for (list of [dayOptions()]; track list) {
+									<nb-select
+										class="filter-select"
+										size="small"
+										[attr.aria-label]="'TASK_VIEWS.LEDGER.DAY' | translate"
+										[selected]="dayKey()"
+										(selectedChange)="pickDay($event)"
+									>
+										@for (day of list; track day) {
+											<nb-option [value]="day"
+												>{{ dayLabel(day) }}{{ day === today() ? (' ' + ('TASK_VIEWS.LEDGER.TODAY' | translate)) : '' }}</nb-option
+											>
+										}
+									</nb-select>
+								}
+								<span class="caption text-hint">{{ nameOf(dayPersonId() ?? '') }}</span>
+							</div>
+							@if (timeline().blocks.length) {
+								@let t = timeline();
+								<div class="sum4">
+									<div>
+										<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.DAY_TOTAL' | translate }}</span>
+										<b>{{ fm(t.total) }} h</b>
+									</div>
+									<div>
+										<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.KPI.ACTIVITY' | translate }}</span>
+										<b>{{ t.activityAverage === null ? '—' : t.activityAverage + ' %' }}</b>
+									</div>
+									<div>
+										<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.BREAKS' | translate }}</span>
+										<b>{{ fm(t.breaks) }} h</b>
+									</div>
+									<div>
+										<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.KPI.MANUAL' | translate }}</span>
+										<b>{{ fm(t.manual) }} h</b>
+									</div>
+									<div>
+										<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.FIRST_LAST' | translate }}</span>
+										<b>{{ clock(t.first ?? 0) }}–{{ clock(t.last ?? 0) }}</b>
+									</div>
+								</div>
+								<div class="tl" data-test="ledger-day-axis">
+									<div class="tlh">
+										@for (tick of axisTicks(); track tick.at) {
+											<span [style.left.%]="tick.at">{{ tick.label }}</span>
+										}
+									</div>
+									<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.ENTRIES' | translate }}</span>
+									<div class="trk">
+										@for (tick of axisTicks(); track tick.at) {
+											<i class="grid-l" [style.left.%]="tick.at"></i>
+										}
+										@for (gap of t.gaps; track gap.from) {
+											<div
+												class="gap"
+												[style.left.%]="x(gap.from)"
+												[style.width.%]="w(gap.to - gap.from)"
+												[attr.title]="('TASK_VIEWS.LEDGER.GAP' | translate) + ' ' + fm(gap.to - gap.from)"
+											></div>
+										}
+										@for (block of t.blocks; track block.entry.id) {
+											<div
+												class="blk"
+												[class.man]="block.entry.manual"
+												[class.live]="block.entry.running"
+												[style.left.%]="x(block.from)"
+												[style.width.%]="w(block.to - block.from)"
+												[style.background]="colorOf(block.entry.projectId)"
+												[attr.title]="
+													clock(block.from) +
+													'–' +
+													clock(block.to) +
+													' · ' +
+													(block.entry.projectName || '—') +
+													' · ' +
+													(block.entry.taskTitle || ('TASK_VIEWS.LEDGER.NO_TASK' | translate))
+												"
+											>
+												{{ block.to - block.from >= 50 ? block.entry.projectName : '' }}
+											</div>
+										}
+									</div>
+									<span class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.ACTIVITY_AXIS' | translate }}</span>
+									<div class="trk act">
+										@for (tick of axisTicks(); track tick.at) {
+											<i class="grid-l" [style.left.%]="tick.at"></i>
+										}
+										@for (slot of t.activity; track slot.from) {
+											<i
+												class="ab"
+												[style.left.%]="x(slot.from)"
+												[style.width.%]="w(slot.to - slot.from)"
+												[style.height.%]="slot.percent < 2 ? 2 : slot.percent"
+												[style.background]="activityColor(slot.percent)"
+												[attr.title]="clock(slot.from) + ' · ' + slot.percent + ' %'"
+											></i>
+										}
+									</div>
+								</div>
+								<div class="scroll">
+									<table class="list">
+										<thead>
+											<tr>
+												<th>{{ 'TASK_VIEWS.LEDGER.FROM_TO' | translate }}</th>
+												<th>{{ 'TASK_VIEWS.LEDGER.TIME' | translate }}</th>
+												<th>{{ 'TASK_VIEWS.LEDGER.PROJECT' | translate }}</th>
+												<th>{{ 'TASK_VIEWS.LEDGER.TASK' | translate }}</th>
+												<th>{{ 'TASK_VIEWS.LEDGER.KPI.ACTIVITY' | translate }}</th>
+												<th>{{ 'TASK_VIEWS.LEDGER.SOURCE_COL' | translate }}</th>
+											</tr>
+										</thead>
+										<tbody>
+											@for (block of t.blocks; track block.entry.id) {
+												<tr>
+													<td>
+														{{ clock(block.from) }}–{{
+															block.entry.running ? ('TASK_VIEWS.LEDGER.NOW' | translate) : clock(block.to)
+														}}
+													</td>
+													<td>{{ fm(block.entry.minutes) }}</td>
+													<td>
+														<span class="dot" [style.background]="colorOf(block.entry.projectId)"></span
+														>{{ block.entry.projectName || '—' }}
+													</td>
+													<td>
+														@if (block.entry.taskTitle) {
+															{{ block.entry.taskTitle }}
+														} @else {
+															<span class="text-warning">{{ 'TASK_VIEWS.LEDGER.NO_TASK' | translate }}</span>
+														}
+													</td>
+													<td>{{ block.entry.activity === null ? '—' : block.entry.activity + ' %' }}</td>
+													<td>
+														<span class="chip" [class.pending]="block.entry.manual">{{
+															sourceKey(block.entry) | translate
+														}}</span>
+													</td>
+												</tr>
+											}
+										</tbody>
+									</table>
+								</div>
+							} @else if (!dayLoading()) {
+								<p class="empty">
+									{{ 'TASK_VIEWS.LEDGER.DAY_EMPTY' | translate: { name: nameOf(dayPersonId() ?? ''), day: dayLabel(dayKey()) } }}
+								</p>
+							}
+							<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.SCREENSHOTS_NOTE' | translate }}</p>
+						</div>
+					}
+				</nb-tab>
+
+				<!-- ======================================================== Raporty -->
+				<nb-tab tabId="reports" [tabTitle]="'TASK_VIEWS.LEDGER.TABS.REPORTS' | translate" [active]="tab() === 'reports'">
+					@if (tab() === 'reports') {
+						<div class="rep" data-test="ledger-reports">
+							@if (access().money) {
+								<section class="rcard money" data-test="ledger-contracts">
+									<div class="rhead">
+										<h6>{{ 'TASK_VIEWS.LEDGER.R.CONTRACTS' | translate }}</h6>
+										<span class="lock caption"
+											><nb-icon icon="lock-outline"></nb-icon>{{ 'TASK_VIEWS.LEDGER.MANAGER_ONLY' | translate }}</span
+										>
+									</div>
+									@for (row of budgets().contracts; track row.id) {
+										<div class="contract">
+											<div class="mt">
+												<b><span class="dot" [style.background]="colorOf(row.id)"></span>{{ row.name }}</b>
+												<span>{{ 'TASK_VIEWS.LEDGER.R.CONTRACT' | translate }} {{ money(row.budget) }}</span>
+											</div>
+											<div class="bar big">
+												<i [style.width.%]="row.percent > 100 ? 100 : row.percent" [class.bad]="row.percent > 100"></i>
+											</div>
+											<div class="mt caption">
+												<span class="text-hint"
+													>{{ 'TASK_VIEWS.LEDGER.R.LABOUR' | translate }} {{ money(row.spent) }} ({{ row.percent }} %)</span
+												>
+												<b [class.neg]="(row.margin ?? 0) < 0" [class.pos]="(row.margin ?? 0) >= 0"
+													>{{ 'TASK_VIEWS.LEDGER.R.MARGIN' | translate }} {{ money(row.margin) }}</b
+												>
+											</div>
+										</div>
+									} @empty {
+										<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.R.NO_CONTRACTS' | translate }}</p>
+									}
+									<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.R.CONTRACTS_HINT' | translate }}</p>
+								</section>
+								<section class="rcard money">
+									<div class="rhead">
+										<h6>{{ 'TASK_VIEWS.LEDGER.R.COST_PERSON' | translate }}</h6>
+										<span class="lock caption"
+											><nb-icon icon="lock-outline"></nb-icon>{{ 'TASK_VIEWS.LEDGER.MANAGER_ONLY' | translate }}</span
+										>
+									</div>
+									@for (bar of costByPerson(); track bar.id) {
+										<div class="hb">
+											<span class="n" [title]="bar.name"
+												>{{ bar.name }}{{ bar.rate ? ' · ' + money(bar.rate) + '/h' : '' }}</span
+											>
+											<div class="bar"><i [style.width.%]="bar.width"></i></div>
+											<span class="v">{{ money(bar.cost) }}</span>
+										</div>
+									} @empty {
+										<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.R.NO_RATES' | translate }}</p>
+									}
+									<p class="caption text-hint">
+										{{ 'TASK_VIEWS.LEDGER.R.COST_HINT' | translate: { total: money(kpis().cost) } }}
+									</p>
+								</section>
+								<section class="rcard money">
+									<div class="rhead">
+										<h6>{{ 'TASK_VIEWS.LEDGER.R.COST_PROJECT' | translate }}</h6>
+										<span class="lock caption"
+											><nb-icon icon="lock-outline"></nb-icon>{{ 'TASK_VIEWS.LEDGER.MANAGER_ONLY' | translate }}</span
+										>
+									</div>
+									@for (bar of byProject(); track bar.id) {
+										<div class="hb">
+											<span class="n" [title]="bar.name"
+												><span class="dot" [style.background]="bar.color"></span
+												>{{ bar.name || ('TASK_VIEWS.LEDGER.NO_PROJECT' | translate) }}</span
+											>
+											<span class="caption text-hint">{{ fm(bar.minutes) }} h</span>
+											<span class="v">{{ money(bar.cost) }}</span>
+										</div>
+									}
+								</section>
+								<section class="rcard money">
+									<div class="rhead">
+										<h6>{{ 'TASK_VIEWS.LEDGER.R.COST_SPRINT' | translate }}</h6>
+										<span class="lock caption"
+											><nb-icon icon="lock-outline"></nb-icon>{{ 'TASK_VIEWS.LEDGER.MANAGER_ONLY' | translate }}</span
+										>
+									</div>
+									@for (row of sprintReport(); track row.id) {
+										<div class="hb">
+											<span class="n">{{ row.name }}</span>
+											<div class="bar"><i [style.width.%]="((row.cost ?? 0) / sprintCostMax()) * 100"></i></div>
+											<span class="v">{{ money(row.cost) }}</span>
+										</div>
+									} @empty {
+										<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.R.NO_SPRINTS' | translate }}</p>
+									}
+								</section>
+							}
+
+							<section class="rcard">
+								<h6>{{ 'TASK_VIEWS.LEDGER.R.BY_PROJECT' | translate }}</h6>
+								@for (bar of byProject(); track bar.id) {
+									<div class="hb">
+										<span class="n" [title]="bar.name"
+											><span class="dot" [style.background]="bar.color"></span
+											>{{ bar.name || ('TASK_VIEWS.LEDGER.NO_PROJECT' | translate) }}</span
+										>
+										<div class="bar"><i [style.width.%]="bar.width" [style.background]="bar.color"></i></div>
+										<span class="v">{{ fm(bar.minutes) }}</span>
+									</div>
+								} @empty {
+									<p class="empty">{{ 'TASK_VIEWS.LEDGER.EMPTY' | translate }}</p>
+								}
+								<p class="caption text-hint">
+									{{ 'TASK_VIEWS.LEDGER.R.TOTAL_IN' | translate: { time: fm(kpis().minutes), period: periodLabel() } }}
+								</p>
+							</section>
+
+							@if (access().team) {
+								<section class="rcard">
+									<h6>{{ 'TASK_VIEWS.LEDGER.R.BY_PERSON' | translate }}</h6>
+									@for (bar of byPerson(); track bar.id) {
+										<div class="hb">
+											<span class="n" [title]="bar.name">{{ bar.name }}</span>
+											<div class="bar">
+												@for (part of bar.parts; track part.id) {
+													<i
+														[style.width.%]="part.width"
+														[style.background]="part.color"
+														[attr.title]="(part.name || '—') + ' ' + fm(part.minutes)"
+													></i>
+												}
+											</div>
+											<span class="v">{{ fm(bar.minutes) }}</span>
+										</div>
+									} @empty {
+										<p class="empty">{{ 'TASK_VIEWS.LEDGER.EMPTY' | translate }}</p>
+									}
+								</section>
+							}
+
+							@if (access().team) {
+								<section class="rcard">
+									<h6>{{ 'TASK_VIEWS.LEDGER.R.BUDGET_HOURS' | translate }}</h6>
+									@for (row of budgets().hours; track row.id) {
+										<div class="hb">
+											<span class="n" [title]="row.name"
+												><span class="dot" [style.background]="colorOf(row.id)"></span>{{ row.name }}</span
+											>
+											<div class="bar">
+												<i
+													[style.width.%]="row.percent > 100 ? 100 : row.percent"
+													[class.bad]="row.percent > 100"
+													[class.warn]="row.percent > 85 && row.percent <= 100"
+												></i>
+											</div>
+											<span class="v" [class.neg]="row.percent > 100">{{ row.percent }} %</span>
+										</div>
+										<div class="caption text-hint right">
+											{{ 'TASK_VIEWS.LEDGER.R.OF_HOURS' | translate: { spent: row.spent, budget: row.budget } }}
+										</div>
+									} @empty {
+										<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.R.NO_BUDGETS' | translate }}</p>
+									}
+									<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.R.BUDGET_HINT' | translate }}</p>
+								</section>
+							}
+
+							<section class="rcard">
+								<h6>{{ 'TASK_VIEWS.LEDGER.R.SPRINTS' | translate }}</h6>
+								@for (row of sprintReport(); track row.id) {
+									<div class="hb">
+										<span class="n">{{ row.name }}</span>
+										<div class="bar plan">
+											<i [style.width.%]="(row.worked / sprintReportMax()) * 100"></i>
+											<span class="mk" [style.left.%]="(row.planned / sprintReportMax()) * 100"></span>
+										</div>
+										<span class="v">{{ fm(row.worked) }}/{{ fm(row.planned) }}</span>
+									</div>
+								} @empty {
+									<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.R.NO_SPRINTS' | translate }}</p>
+								}
+								<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.R.SPRINTS_HINT' | translate }}</p>
+							</section>
+
+							<section class="rcard">
+								<h6>{{ 'TASK_VIEWS.LEDGER.R.BILLABLE' | translate }}</h6>
+								<div class="split">
+									<div>
+										<div class="big primary">{{ fm(billable().minutes) }} h</div>
+										<span class="caption text-hint">{{
+											'TASK_VIEWS.LEDGER.R.BILLABLE_SUB' | translate: { share: billable().share }
+										}}</span>
+									</div>
+									<div>
+										<div class="big">{{ fm(billable().other) }} h</div>
+										<span class="caption text-hint">{{
+											'TASK_VIEWS.LEDGER.R.INTERNAL_SUB' | translate: { share: 100 - billable().share }
+										}}</span>
+									</div>
+								</div>
+								<div class="bar big">
+									<i [style.width.%]="billable().share"></i><i class="grey" [style.width.%]="100 - billable().share"></i>
+								</div>
+							</section>
+						</div>
+					}
+				</nb-tab>
+
+				<!-- ======================================================== Wnioski i korekty -->
+				<nb-tab
+					tabId="requests"
+					[tabTitle]="'TASK_VIEWS.LEDGER.TABS.REQUESTS' | translate"
+					[active]="tab() === 'requests'"
+					[badgeText]="'TASK_VIEWS.LEDGER.SOON' | translate"
+					badgeStatus="basic"
+				>
+					@if (tab() === 'requests') {
+						<div class="soon" data-test="ledger-requests">
+							<h6>{{ 'TASK_VIEWS.LEDGER.SOON_TITLE' | translate }}</h6>
+							<p>{{ 'TASK_VIEWS.LEDGER.SOON_REQUESTS' | translate }}</p>
+							<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.SOON_REQUESTS_HINT' | translate }}</p>
+						</div>
+					}
+				</nb-tab>
+			</nb-tabset>
+
+			<!-- ======================================================== beside the tabs -->
+			<aside class="side">
+				@if (access().team) {
+					<section class="scard" data-test="ledger-alerts">
+						<div class="rhead">
+							<h6>{{ 'TASK_VIEWS.LEDGER.ALERTS' | translate }}</h6>
+							@if (alerts().length) {
+								<span class="count">{{ alerts().length }}</span>
+							}
+						</div>
+						@for (alert of alerts(); track alert.kind + alert.employeeId + (alert.days[0] ?? '')) {
+							<div class="al" [class.hi]="alert.severity === 'high'" [class.mid]="alert.severity === 'medium'">
+								<b>{{ 'TASK_VIEWS.LEDGER.ALERT.' + alert.kind + '.TITLE' | translate: { name: alert.name } }}</b>
+								<p class="caption text-hint">
+									{{
+										'TASK_VIEWS.LEDGER.ALERT.' + alert.kind + '.TEXT'
+											| translate
+												: {
+														days: daysLabel(alert.days),
+														time: fm(alert.minutes ?? 0),
+														percent: alert.percent ?? 0
+													}
+									}}
+								</p>
+								<div>
+									<button nbButton size="tiny" status="basic" type="button" (click)="showAlert(alert)">
+										{{ 'TASK_VIEWS.LEDGER.SHOW_DAY' | translate }}
+									</button>
+								</div>
+							</div>
+						} @empty {
+							<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.NO_ALERTS' | translate }}</p>
+						}
+						<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.ALERTS_SOON' | translate }}</p>
+					</section>
+				}
+				<section class="scard" data-test="ledger-live">
+					<h6>{{ 'TASK_VIEWS.LEDGER.LIVE' | translate }}</h6>
+					@for (row of live(); track row.entry.id) {
+						<div class="lv">
+							<span class="av" [style.background]="colorOf(row.entry.projectId)">{{ initialsOf(row.name) }}</span>
+							<div class="lv-text">
+								<b>{{ row.name }}</b>
+								<small class="text-hint"
+									><span class="pulse"></span>{{ row.entry.projectName || '—' }} ·
+									{{ row.entry.taskTitle || ('TASK_VIEWS.LEDGER.NO_TASK' | translate) }}</small
+								>
+							</div>
+							<span class="t">{{ row.since }}</span>
+						</div>
+					} @empty {
+						<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.NOBODY' | translate }}</p>
+					}
+					@if (idle()) {
+						<p class="caption text-hint">{{ 'TASK_VIEWS.LEDGER.IDLE' | translate: { names: idle() } }}</p>
+					}
+				</section>
+			</aside>
+		</div>
+	</nb-card-body>
+</nb-card>

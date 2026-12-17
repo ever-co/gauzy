@@ -13,7 +13,20 @@ import {
 	KEYBOARD_SETTINGS_LINK,
 	KEYBOARD_SETTINGS_NAV_ID,
 	KEYBOARD_SETTINGS_PATH,
+	PROJECTS_PORTFOLIO_LINK,
+	PROJECTS_PORTFOLIO_NAV_BEFORE,
+	PROJECTS_PORTFOLIO_NAV_ID,
+	PROJECTS_PORTFOLIO_PATH,
 	SETTINGS_NAV_SECTION_ID,
+	TASK_GANTT_LINK,
+	TASK_GANTT_NAV_ID,
+	TASK_GANTT_PATH,
+	TASK_MY_LINK,
+	TASK_MY_NAV_ID,
+	TASK_MY_PATH,
+	TASK_PLAN_LINK,
+	TASK_PLAN_NAV_ID,
+	TASK_PLAN_PATH,
 	TASK_REFERENCE_EXTENSION_ID,
 	TASK_SPRINT_LINK,
 	TASK_SPRINT_NAV_ID,
@@ -24,7 +37,11 @@ import {
 	TASK_VIEWS_NAV_ID,
 	TASK_VIEWS_NAV_SECTION_ID,
 	TASK_VIEWS_PATH,
-	TASK_VIEWS_SECTIONS_LOCATION
+	TASK_VIEWS_SECTIONS_LOCATION,
+	TIME_LEDGER_LINK,
+	TIME_LEDGER_NAV_BEFORE,
+	TIME_LEDGER_NAV_ID,
+	TIME_LEDGER_PATH
 } from './task-views-ui.constants';
 import { registerGlobalShortcuts } from './keyboard/global-shortcuts';
 import { browserStorage, DEFAULT_VIEW, readLastView, viewPath } from './models/last-view';
@@ -94,6 +111,98 @@ export const TASK_SPRINT_PAGE_ROUTE: PluginRouteInput = {
 	data: TASK_VIEWS_PAGE_ROUTE.data
 };
 
+/**
+ * [GARD] `/pages/task-my`: Moje zadania, the same sprint board opened on the reader's tasks of the current sprint (the
+ * page reads `boardMode` from the route).
+ */
+export const TASK_MY_PAGE_ROUTE: PluginRouteInput = {
+	location: 'page-sections',
+	path: TASK_MY_PATH,
+	loadComponent: () =>
+		import('./components/sprint-board-page/sprint-board-page.component').then((m) => m.SprintBoardPageComponent),
+	canActivate: [PermissionsGuard],
+	data: { ...TASK_VIEWS_PAGE_ROUTE.data, boardMode: 'mine' }
+};
+
+/**
+ * [GARD] `/pages/task-planning`: Planowane zadania, the tasks out of any sprint beside the open sprints, for a task to
+ * be dragged into a sprint and a person onto a task.
+ */
+export const TASK_PLAN_PAGE_ROUTE: PluginRouteInput = {
+	location: 'page-sections',
+	path: TASK_PLAN_PATH,
+	loadComponent: () =>
+		import('./components/sprint-planning-page/sprint-planning-page.component').then(
+			(m) => m.SprintPlanningPageComponent
+		),
+	canActivate: [PermissionsGuard],
+	data: TASK_VIEWS_PAGE_ROUTE.data
+};
+
+/**
+ * [GARD] `/pages/task-gantt`: Harmonogram (Gantt), the tasks of the sprints (or projects) picked as bars on a calendar,
+ * grouped by project or by person, with the sprints shaded behind them.
+ */
+export const TASK_GANTT_PAGE_ROUTE: PluginRouteInput = {
+	location: 'page-sections',
+	path: TASK_GANTT_PATH,
+	loadComponent: () => import('./components/gantt-page/gantt-page.component').then((m) => m.GanttPageComponent),
+	canActivate: [PermissionsGuard],
+	data: TASK_VIEWS_PAGE_ROUTE.data
+};
+
+/**
+ * [GARD] `/pages/time-ledger`: Ewidencja czasu, for anyone who tracks time or views the organization. What each reader
+ * sees inside (their own hours, everyone's, amounts) follows their permissions (see `ledgerAccess`).
+ */
+export const TIME_LEDGER_PAGE_ROUTE: PluginRouteInput = {
+	location: 'page-sections',
+	path: TIME_LEDGER_PATH,
+	loadComponent: () =>
+		import('./components/time-ledger-page/time-ledger-page.component').then((m) => m.TimeLedgerPageComponent),
+	canActivate: [PermissionsGuard],
+	data: {
+		permissions: {
+			only: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.TIME_TRACKER],
+			redirectTo: '/pages/dashboard'
+		},
+		selectors: {
+			project: false,
+			team: false,
+			employee: false,
+			date: false,
+			organization: true
+		}
+	}
+};
+
+/**
+ * [GARD] `/pages/projects-portfolio`: Projekty, the portfolio of the organization's projects (cards, list, time axis)
+ * with their tasks and hours, for anyone who may see the projects. Amounts follow `ledgerAccess` (managers only).
+ */
+export const PROJECTS_PORTFOLIO_PAGE_ROUTE: PluginRouteInput = {
+	location: 'page-sections',
+	path: PROJECTS_PORTFOLIO_PATH,
+	loadComponent: () =>
+		import('./components/projects-portfolio-page/projects-portfolio-page.component').then(
+			(m) => m.ProjectsPortfolioPageComponent
+		),
+	canActivate: [PermissionsGuard],
+	data: {
+		permissions: {
+			only: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_PROJECT_VIEW],
+			redirectTo: '/pages/dashboard'
+		},
+		selectors: {
+			project: false,
+			team: false,
+			employee: false,
+			date: false,
+			organization: true
+		}
+	}
+};
+
 /** Settings → Keyboard shortcuts (`/pages/settings/keyboard-shortcuts`), every signed-in user's own. */
 export const KEYBOARD_SETTINGS_ROUTE: PluginRouteInput = {
 	location: 'settings-sections',
@@ -150,6 +259,86 @@ export const TASK_SPRINT_NAV_ITEM = {
 	}
 };
 
+/** [GARD] The Tasks → Planowane zadania entry, above Moje zadania. */
+export const TASK_PLAN_NAV_ITEM = {
+	id: TASK_PLAN_NAV_ID,
+	title: 'Planned tasks',
+	icon: 'fas fa-tasks',
+	link: TASK_PLAN_LINK,
+	pathMatch: 'prefix' as const,
+	data: {
+		translationKey: 'TASK_VIEWS.PLAN.MENU',
+		permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW]
+	}
+};
+
+/** [GARD] The Tasks → Moje zadania entry (the board), above Sprint. */
+export const TASK_MY_NAV_ITEM = {
+	id: TASK_MY_NAV_ID,
+	title: 'My tasks',
+	icon: 'fas fa-user-check',
+	link: TASK_MY_LINK,
+	pathMatch: 'prefix' as const,
+	data: {
+		translationKey: 'TASK_VIEWS.MY.MENU',
+		permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW]
+	}
+};
+
+/** [GARD] The Tasks → Harmonogram (Gantt) entry, below Sprint. */
+export const TASK_GANTT_NAV_ITEM = {
+	id: TASK_GANTT_NAV_ID,
+	title: 'Gantt',
+	icon: 'fas fa-stream',
+	link: TASK_GANTT_LINK,
+	pathMatch: 'prefix' as const,
+	data: {
+		translationKey: 'TASK_VIEWS.GANTT.MENU',
+		permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW]
+	}
+};
+
+/** [GARD] Ewidencja czasu: a top-level entry of the sidebar, right after Zadania. */
+export const TIME_LEDGER_NAV_ITEM = {
+	id: TIME_LEDGER_NAV_ID,
+	title: 'Time ledger',
+	icon: 'fas fa-business-time',
+	link: TIME_LEDGER_LINK,
+	pathMatch: 'prefix' as const,
+	data: {
+		translationKey: 'TASK_VIEWS.LEDGER.MENU',
+		permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.TIME_TRACKER]
+	}
+};
+
+/** [GARD] Projekty: a top-level entry of the sidebar, right after Ewidencja czasu (in place of Gauzy's table). */
+export const PROJECTS_PORTFOLIO_NAV_ITEM = {
+	id: PROJECTS_PORTFOLIO_NAV_ID,
+	title: 'Projects',
+	icon: 'fas fa-book',
+	link: PROJECTS_PORTFOLIO_LINK,
+	pathMatch: 'prefix' as const,
+	data: {
+		translationKey: 'TASK_VIEWS.PROJECTS.MENU',
+		permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_PROJECT_VIEW]
+	}
+};
+
+/** [GARD] Adds Projekty to the sidebar (after Ewidencja czasu: both go before the same core section, in this order). */
+export function registerProjectsPortfolioEntry(injector: Injector): void {
+	injector
+		.get(NavMenuBuilderService)
+		.addNavMenuSection(PROJECTS_PORTFOLIO_NAV_ITEM as never, PROJECTS_PORTFOLIO_NAV_BEFORE);
+}
+
+/**
+ * [GARD] Adds Ewidencja czasu to the sidebar. It reads Gauzy's own time logs, so unlike the task views it does not wait
+ * for the task views extensions of the API.
+ */
+export function registerTimeLedgerEntry(injector: Injector): void {
+	injector.get(NavMenuBuilderService).addNavMenuSection(TIME_LEDGER_NAV_ITEM as never, TIME_LEDGER_NAV_BEFORE);
+}
+
 /** The Settings → Keyboard shortcuts entry. */
 export const KEYBOARD_SETTINGS_NAV_ITEM = {
 	id: KEYBOARD_SETTINGS_NAV_ID,
@@ -182,7 +371,10 @@ export function registerTaskViewsEntryPoints(injector: Injector): Subscription {
 			nav.addNavMenuItems(
 				[
 					{ ...TASK_VIEWS_NAV_ITEM, data: { ...TASK_VIEWS_NAV_ITEM.data, hide } },
-					{ ...TASK_SPRINT_NAV_ITEM, data: { ...TASK_SPRINT_NAV_ITEM.data, hide } }
+					{ ...TASK_PLAN_NAV_ITEM, data: { ...TASK_PLAN_NAV_ITEM.data, hide } },
+					{ ...TASK_MY_NAV_ITEM, data: { ...TASK_MY_NAV_ITEM.data, hide } },
+					{ ...TASK_SPRINT_NAV_ITEM, data: { ...TASK_SPRINT_NAV_ITEM.data, hide } },
+					{ ...TASK_GANTT_NAV_ITEM, data: { ...TASK_GANTT_NAV_ITEM.data, hide } }
 				] as never,
 				TASK_VIEWS_NAV_SECTION_ID
 			);
@@ -206,7 +398,16 @@ export function registerTaskViewsEntryPoints(injector: Injector): Subscription {
 const declarative = defineDeclarativePlugin('task-views', {
 	version: '0.1.0',
 	location: TASK_VIEWS_SECTIONS_LOCATION,
-	routes: [TASK_VIEWS_PAGE_ROUTE, TASK_SPRINT_PAGE_ROUTE, KEYBOARD_SETTINGS_ROUTE],
+	routes: [
+		TASK_VIEWS_PAGE_ROUTE,
+		TASK_SPRINT_PAGE_ROUTE,
+		TASK_MY_PAGE_ROUTE,
+		TASK_PLAN_PAGE_ROUTE,
+		TASK_GANTT_PAGE_ROUTE,
+		TIME_LEDGER_PAGE_ROUTE,
+		PROJECTS_PORTFOLIO_PAGE_ROUTE,
+		KEYBOARD_SETTINGS_ROUTE
+	],
 	extensions: [TASK_REFERENCE_EXTENSION],
 	permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW],
 	translationNamespace: 'TASK_VIEWS',
@@ -225,5 +426,7 @@ export const TaskViewsUiPlugin: PluginUiDefinition = {
 	bootstrap: (injector: Injector) => {
 		declarative.bootstrap?.(injector);
 		registerTaskViewsEntryPoints(injector);
+		registerTimeLedgerEntry(injector);
+		registerProjectsPortfolioEntry(injector);
 	}
 };

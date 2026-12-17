@@ -10923,10 +10923,20 @@
   resolved "https://registry.yarnpkg.com/@standard-schema/spec/-/spec-1.1.0.tgz#a79b55dbaf8604812f52d140b2c9ab41bc150bb8"
   integrity sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==
 
+"@svar-ui/comments-locales@2.6.1":
+  version "2.6.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/comments-locales/-/comments-locales-2.6.1.tgz#16e72a16ce9262dccdad652964c200377ad8ee1e"
+  integrity sha512-jouLSwt0rPp2818bHftsb37aU8ERsyBney8XVUHhnWrsIaGJy/0TSOCw6YqN3cae6SQBd6KBO+P1+hBcDEsmUg==
+
 "@svar-ui/core-locales@2.6.1":
   version "2.6.1"
   resolved "https://registry.yarnpkg.com/@svar-ui/core-locales/-/core-locales-2.6.1.tgz#a7c8cacb6a2b22d7a1faf0cd28dfbd0d6eddce28"
   integrity sha512-18xu7qn8Bxwi2EHguVV3Xya5kS+A+6Gnuo2wl55dofp9y948iZ5z7HIRh1+Mj1BgzbdVt6+B04JOCDMLJXyjtg==
+
+"@svar-ui/editor-locales@2.6.1":
+  version "2.6.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/editor-locales/-/editor-locales-2.6.1.tgz#04fce752b43d107a335432bd3734b2901dbc8f66"
+  integrity sha512-HFEB43W+AEUjoBh3ZsrlLFFTVh8WYPVpZeOiCfptS5hS0qC8pEnqaXtreM6TM1g3W5VHHOR+sXsWkIxAoeKVvg==
 
 "@svar-ui/editor-locales@2.7.0":
   version "2.7.0"
@@ -10951,6 +10961,58 @@
   resolved "https://registry.yarnpkg.com/@svar-ui/export-popup-locales/-/export-popup-locales-2.7.0.tgz#092a892aa047b0ef35e23ba6a8fc9c4129816c12"
   integrity sha512-CUokajZ877pofMGz2TqQDkRPTPCRYMpGn3nJL3i2NaHbSLKD2Kf7r160odxuOqTI1FJGS3b4TJlHyf71lokVGQ==
 
+"@svar-ui/filter-locales@2.6.1":
+  version "2.6.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/filter-locales/-/filter-locales-2.6.1.tgz#163863841150d52ab3f7efc076d3de5ead19708d"
+  integrity sha512-m963r4TnZxiZ6XzfJYvSmiYcmgSgKhkzpOVcUP25AviWle1oPulyv4Qe28Rak3JaAOFAHQAf0EucoaSMJzvK6A==
+
+"@svar-ui/filter-store@2.6.1":
+  version "2.6.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/filter-store/-/filter-store-2.6.1.tgz#e3a9c40c2fee3f74b9d8b30797b8131b374e43b0"
+  integrity sha512-2UHeXuNYN56MokBhB48EJ7KvKDVAJbRP2nIbE6t7lbsnWhRsBGxPc4jjUQn/9K+MTGkxrzPrOfeoH8L4p3Hy5g==
+  dependencies:
+    "@svar-ui/lib-state" "1.9.6"
+
+"@svar-ui/gantt-data-provider@2.7.2":
+  version "2.7.2"
+  resolved "https://registry.yarnpkg.com/@svar-ui/gantt-data-provider/-/gantt-data-provider-2.7.2.tgz#270f5f833e4477e8a5b095abf81e6d9762e28b7d"
+  integrity sha512-4j+fWq0y7+qfBcu0R5YS13M1u9fKJiH9YQt/81fRRFcRu12Rvpi/HDXeOVpE/APvsM8NoHJdd5kKK6f59qmE+w==
+  dependencies:
+    "@svar-ui/lib-data-provider" "1.7.1"
+
+"@svar-ui/gantt-locales@2.7.2":
+  version "2.7.2"
+  resolved "https://registry.yarnpkg.com/@svar-ui/gantt-locales/-/gantt-locales-2.7.2.tgz#8640f02f1803ca9a8de13da8457bd7fad18d4277"
+  integrity sha512-yEihUiPx9dgr0FLfAoNpgS6QcVjYLqdW2TbyilZ0UaA3YLORly9lbmCI0PPnAALa73ws0qUy2AYaL1nTq0T4/w==
+
+"@svar-ui/gantt-store@2.7.2":
+  version "2.7.2"
+  resolved "https://registry.yarnpkg.com/@svar-ui/gantt-store/-/gantt-store-2.7.2.tgz#3157dac8c4652fd6ed8a4db50f0422fe9cf4feeb"
+  integrity sha512-krax1GzUWBOTcMVTaaqYlMuJ5lNBkzA6VIhNCnHq+0kFnHg52Hx+D0MQnMkSOUyFA2w0SoiYvUYuAGiQx4eA9A==
+  dependencies:
+    "@svar-ui/lib-state" "1.9.7"
+    date-fns "3.6.0"
+
+"@svar-ui/grid-data-provider@2.7.3":
+  version "2.7.3"
+  resolved "https://registry.yarnpkg.com/@svar-ui/grid-data-provider/-/grid-data-provider-2.7.3.tgz#1b216bb11cdf2d32d28567b4a12be8ac9dce492d"
+  integrity sha512-MFobgoczW6wBPjKq8fTORlJEEn2f6jHKWH1h3pC6qmcKr8GRA+TaRaFPVcI2iD5pOc+h/JZxuKE6L+x99S2Uwg==
+  dependencies:
+    "@svar-ui/lib-data-provider" "1.7.2"
+
+"@svar-ui/grid-locales@2.7.3":
+  version "2.7.3"
+  resolved "https://registry.yarnpkg.com/@svar-ui/grid-locales/-/grid-locales-2.7.3.tgz#79615d40fa4100ae2b801d80dd47cad9cc4e7a79"
+  integrity sha512-bgB2TfSKjY7mYeTzJjCyOoPco7boz+SQ0xFFsnRp849QN5sJoJEtOl/xnzbR58bLdxq57ne5Z708ozxXDT36lQ==
+
+"@svar-ui/grid-store@2.7.3":
+  version "2.7.3"
+  resolved "https://registry.yarnpkg.com/@svar-ui/grid-store/-/grid-store-2.7.3.tgz#a4e81ee6e2ad63eca1e9aa2588cd7321459e46d5"
+  integrity sha512-YVmLnFLq7P3ACAos0EiMYHLQbnmjaukmUaMoraTG8vhFsI5BwVaeSFdeC9MQIjbIMlxn/uMA0eEXmZuSxHk2hA==
+  dependencies:
+    "@svar-ui/lib-dom" "0.12.1"
+    "@svar-ui/lib-state" "1.9.6"
+
 "@svar-ui/kanban-locales@2.7.0":
   version "2.7.0"
   resolved "https://registry.yarnpkg.com/@svar-ui/kanban-locales/-/kanban-locales-2.7.0.tgz#cf2dd495c6ec069cc1faeac6b2cd50867a21d580"
@@ -10968,6 +11030,32 @@
   dependencies:
     "@svar-ui/lib-dom" "0.14.0"
     "@svar-ui/lib-state" "1.9.7"
+
+"@svar-ui/lib-data-provider@1.7.1":
+  version "1.7.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/lib-data-provider/-/lib-data-provider-1.7.1.tgz#a539cefb564b834403e086357f4071a7dbb9523e"
+  integrity sha512-5Bi9ywngcMTKpGtan0s7q8ivd84Bp0ZnRP+5bLZg6oiRB7YMyN5D5X+apc3CWDAnG4zZn3en4YwS2qc/aHIIuQ==
+  dependencies:
+    "@svar-ui/lib-state" "1.9.6"
+
+"@svar-ui/lib-data-provider@1.7.2":
+  version "1.7.2"
+  resolved "https://registry.yarnpkg.com/@svar-ui/lib-data-provider/-/lib-data-provider-1.7.2.tgz#e17163e333977f43673419122b18289a5d309eac"
+  integrity sha512-Od93Iiy0vBwVzgJm25WdizH3d4Xlli/HAA2kqoUj1pzeZ2SWBeFzvE59iihQz8NuIlfAtQJ6MMe168458T+2lQ==
+  dependencies:
+    "@svar-ui/lib-state" "1.9.6"
+
+"@svar-ui/lib-data-provider@1.7.3":
+  version "1.7.3"
+  resolved "https://registry.yarnpkg.com/@svar-ui/lib-data-provider/-/lib-data-provider-1.7.3.tgz#a616866493ea1c3dccba858d1f1b84a0007ad030"
+  integrity sha512-+UAM1VybQco5N52iv6rVcDwOJ5G1qE+V+nvaoBHx41H05w4TZTFJL+UnRy99NDLrVbLoCWhoH3L8vyNmZVjTvw==
+  dependencies:
+    "@svar-ui/lib-state" "1.9.6"
+
+"@svar-ui/lib-dom@0.12.1":
+  version "0.12.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/lib-dom/-/lib-dom-0.12.1.tgz#22cf166b4ba3d12454001877c30080c6df535b8c"
+  integrity sha512-srvDleQqR6stBBDijCgzDHMFTTffI6sv3XCpNPKmurrnE83L1MDNqezqg6j3+0dUVPd4AAEGOez2DvK6byblTQ==
 
 "@svar-ui/lib-dom@0.14.0":
   version "0.14.0"
@@ -10991,6 +11079,13 @@
   dependencies:
     "@svar-ui/lib-dom" "^0.11.1"
 
+"@svar-ui/lib-react@1.3.0":
+  version "1.3.0"
+  resolved "https://registry.yarnpkg.com/@svar-ui/lib-react/-/lib-react-1.3.0.tgz#7d42c04546189a33948e51e46a7c6db62677dc41"
+  integrity sha512-jVcREYAMAXOhZB/lbMmLteGKIZoUW3rzmoXCMcFLGcHIGUH7AjFrKOAG/SJvgV0grcG9XyuRTG3jp++6NIGtuw==
+  dependencies:
+    "@svar-ui/lib-dom" "^0.12.1"
+
 "@svar-ui/lib-react@1.3.1":
   version "1.3.1"
   resolved "https://registry.yarnpkg.com/@svar-ui/lib-react/-/lib-react-1.3.1.tgz#fc2676f543965b24f11e298037468aee4d3e2503"
@@ -10998,10 +11093,28 @@
   dependencies:
     "@svar-ui/lib-dom" "^0.12.1"
 
+"@svar-ui/lib-state@1.9.6":
+  version "1.9.6"
+  resolved "https://registry.yarnpkg.com/@svar-ui/lib-state/-/lib-state-1.9.6.tgz#b2359f2a212565eaa72d6a15fc4d27aadd42a070"
+  integrity sha512-twoHa8wZvzdxtES68s6Wnp4Xi1WivScNaFFK6sJ6WDgqVYOzJw0ZhVVrdwHQgieLITTKl/DYh/U3nuqtMetKYw==
+
 "@svar-ui/lib-state@1.9.7":
   version "1.9.7"
   resolved "https://registry.yarnpkg.com/@svar-ui/lib-state/-/lib-state-1.9.7.tgz#4f60647d3f4b8a56e4c41436db33a08fb0e0485c"
   integrity sha512-nxRdk+54m1RJjGT2yDH7NjxAM5KECxA39kdTZezEIj1ixykyefssB9BrgxKy2jIseYxJMtd6lPZvQ3SZXuvn2g==
+
+"@svar-ui/react-comments@2.6.1":
+  version "2.6.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/react-comments/-/react-comments-2.6.1.tgz#9dec98c1abc0649ebaa20b62712af394234ef436"
+  integrity sha512-bdO8DHIZ/qpQNXeZzNuU2cbUsiyen+bc2/sS9h7PLzCSeeGmKwAyHeTyO06WvsVxUgQSBAfp2Eom+xFNDaQcXw==
+  dependencies:
+    "@svar-ui/comments-locales" "2.6.1"
+    "@svar-ui/core-locales" "2.6.1"
+    "@svar-ui/lib-data-provider" "1.7.3"
+    "@svar-ui/lib-dom" "0.14.0"
+    "@svar-ui/lib-state" "1.9.7"
+    "@svar-ui/react-core" "2.6.1"
+    "@svar-ui/react-menu" "2.6.1"
 
 "@svar-ui/react-core@2.6.1":
   version "2.6.1"
@@ -11011,6 +11124,19 @@
     "@svar-ui/core-locales" "2.6.1"
     "@svar-ui/lib-dom" "0.14.0"
     "@svar-ui/lib-react" "1.2.2"
+
+"@svar-ui/react-editor@2.6.1":
+  version "2.6.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/react-editor/-/react-editor-2.6.1.tgz#2df6e92f5b6d48547955772d2f10af6f181ae893"
+  integrity sha512-r/POft5rvYx43DGHHuC3yKJKani0i+jqKbWFH+j5IWUhWjnkEqdpcToehGzoXob7gyl7VuzGMQQFu8DzUcyNrw==
+  dependencies:
+    "@svar-ui/editor-locales" "2.6.1"
+    "@svar-ui/lib-dom" "0.14.0"
+    "@svar-ui/lib-state" "1.9.7"
+    "@svar-ui/react-comments" "2.6.1"
+    "@svar-ui/react-core" "2.6.1"
+    "@svar-ui/react-tasklist" "2.6.1"
+    "@svar-ui/react-toolbar" "2.6.1"
 
 "@svar-ui/react-editor@2.7.0":
   version "2.7.0"
@@ -11046,6 +11172,58 @@
     "@svar-ui/lib-react" "1.3.1"
     "@svar-ui/react-core" "2.6.1"
 
+"@svar-ui/react-filter@2.6.1":
+  version "2.6.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/react-filter/-/react-filter-2.6.1.tgz#818d85f728b76f1f02a23dc291efb639afae3616"
+  integrity sha512-GBwReaJUa7Qb7EZTJroxjzm7NIGsAEFuDoTrmJqwkcmwFB+WBukQa/2Z0mf5Ya4t4/ldt1sfOzNWlbFhMo8FTA==
+  dependencies:
+    "@svar-ui/filter-locales" "2.6.1"
+    "@svar-ui/filter-store" "2.6.1"
+    "@svar-ui/lib-dom" "0.14.0"
+    "@svar-ui/lib-react" "1.3.0"
+    "@svar-ui/lib-state" "1.9.7"
+    "@svar-ui/react-core" "2.6.1"
+    "@svar-ui/react-menu" "2.6.1"
+
+"@svar-ui/react-gantt@2.7.3":
+  version "2.7.3"
+  resolved "https://registry.yarnpkg.com/@svar-ui/react-gantt/-/react-gantt-2.7.3.tgz#9895e929fe35a80be17fc05b452edaa4325a2585"
+  integrity sha512-1kLEXrfJ3fkXp5NCvMHIpsjdEphy0EC5ce2nphs8GOFlsiSp6nRau+GY0Go6ivGDPdcchPkZ8a0Q1iKk3HtyRA==
+  dependencies:
+    "@svar-ui/core-locales" "2.6.1"
+    "@svar-ui/gantt-data-provider" "2.7.2"
+    "@svar-ui/gantt-locales" "2.7.2"
+    "@svar-ui/gantt-store" "2.7.2"
+    "@svar-ui/grid-store" "2.7.3"
+    "@svar-ui/lib-dom" "0.14.0"
+    "@svar-ui/lib-react" "1.3.0"
+    "@svar-ui/lib-state" "1.9.7"
+    "@svar-ui/react-comments" "2.6.1"
+    "@svar-ui/react-core" "2.6.1"
+    "@svar-ui/react-editor" "2.6.1"
+    "@svar-ui/react-filter" "2.6.1"
+    "@svar-ui/react-grid" "2.7.4"
+    "@svar-ui/react-menu" "2.6.1"
+    "@svar-ui/react-tasklist" "2.6.1"
+    "@svar-ui/react-toolbar" "2.6.1"
+    date-fns "3.6.0"
+
+"@svar-ui/react-grid@2.7.4":
+  version "2.7.4"
+  resolved "https://registry.yarnpkg.com/@svar-ui/react-grid/-/react-grid-2.7.4.tgz#be0d6efe6dc6ad107341ce3a531a099ed7e6eac7"
+  integrity sha512-m3AbGuQNeEnniDcyBesEOg+IirwW5NasJQCfJd7jIFhUyfQ79w+crSnLbinEVS59/OKGrqkmxnLDcDwEKbu4rg==
+  dependencies:
+    "@svar-ui/grid-data-provider" "2.7.3"
+    "@svar-ui/grid-locales" "2.7.3"
+    "@svar-ui/grid-store" "2.7.3"
+    "@svar-ui/lib-dom" "0.14.0"
+    "@svar-ui/lib-react" "1.3.0"
+    "@svar-ui/lib-state" "1.9.7"
+    "@svar-ui/react-core" "2.6.1"
+    "@svar-ui/react-editor" "2.6.1"
+    "@svar-ui/react-filter" "2.6.1"
+    "@svar-ui/react-menu" "2.6.1"
+
 "@svar-ui/react-kanban@2.7.0":
   version "2.7.0"
   resolved "https://registry.yarnpkg.com/@svar-ui/react-kanban/-/react-kanban-2.7.0.tgz#78f3f70bdc5f3c8cca9dce458eb93bb0e7332248"
@@ -11075,6 +11253,17 @@
     "@svar-ui/lib-dom" "0.14.0"
     "@svar-ui/react-core" "2.6.1"
 
+"@svar-ui/react-tasklist@2.6.1":
+  version "2.6.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/react-tasklist/-/react-tasklist-2.6.1.tgz#e7e6a5b6f8a45963b8845a5e91c44b0d9e141e92"
+  integrity sha512-U06UHYwL1J6XXMLsHrTvs/wWUXEm3ZC+Ca1hC5Ns0vvnscdE6cSRPqC1Xl2JGKu/cem0sHimEVi7SW4Q2NWczw==
+  dependencies:
+    "@svar-ui/lib-data-provider" "1.7.3"
+    "@svar-ui/lib-dom" "0.14.0"
+    "@svar-ui/lib-state" "1.9.7"
+    "@svar-ui/react-core" "2.6.1"
+    "@svar-ui/tasklist-locales" "2.6.1"
+
 "@svar-ui/react-toolbar@2.6.1":
   version "2.6.1"
   resolved "https://registry.yarnpkg.com/@svar-ui/react-toolbar/-/react-toolbar-2.6.1.tgz#7c9907c299da65bcfd359a12577085367c65e78c"
@@ -11083,6 +11272,11 @@
     "@svar-ui/core-locales" "2.6.1"
     "@svar-ui/lib-dom" "0.14.0"
     "@svar-ui/react-core" "2.6.1"
+
+"@svar-ui/tasklist-locales@2.6.1":
+  version "2.6.1"
+  resolved "https://registry.yarnpkg.com/@svar-ui/tasklist-locales/-/tasklist-locales-2.6.1.tgz#090929946ced33f31aceada3186c58f9b8648012"
+  integrity sha512-ewGvdmALpEJR3CpzlNX8aDL2JPmeyF1EweRBoI0jQmp7bIpYDIlpTWStmGwDEwQ5SgvUTJylFyIj6baPf2RBlw==
 
 "@swc-node/core@1.15.0":
   version "1.15.0"
@@ -17564,6 +17758,11 @@ date-easter@^1.0.3:
   version "1.0.3"
   resolved "https://registry.yarnpkg.com/date-easter/-/date-easter-1.0.3.tgz#b7e01f2d2b7cabd9451f8dd09377f76b8de46442"
   integrity sha512-aOViyIgpM4W0OWUiLqivznwTtuMlD/rdUWhc5IatYnplhPiWrLv75cnifaKYhmQwUBLAMWLNG4/9mlLIbXoGBQ==
+
+"date-fns@3.6.0":
+  version "3.6.0"
+  resolved "https://registry.yarnpkg.com/date-fns/-/date-fns-3.6.0.tgz#f20ca4fe94f8b754951b24240676e8618c0206bf"
+  integrity sha512-fRHTG8g/Gif+kSh50gaGEdToemgfj74aRX3swtiouboip5JDLAyDE9F11nHMIcvOaXeOC6D7SpNhi7uFyB7Uww==
 
 date-fns@^4.4.0:
   version "4.4.0"

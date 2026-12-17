@@ -24,6 +24,8 @@ export class SettingsNavMenuComponent extends BaseNavMenuComponent implements On
 		// Subscribe to the menuConfig$ observable provided by _navMenuBuilderService
 		this.settingsMenuConfig$ = this._navMenuBuilderService.menuConfig$.pipe(
 			map((sections: NavMenuSectionItem[]) =>
+				// GARD: the sidebar allowlist (gard-sidebar-allowlist.ts) is NOT applied here: this menu (workspace
+				// switcher: invite people, users, import/export, organizations, apps, settings) stays complete.
 				this.mapMenuSections(sections ?? [])
 					.filter((section) => section.menuCategory === 'settings')
 					// Render each settings section as a plain link (no inline accordion):

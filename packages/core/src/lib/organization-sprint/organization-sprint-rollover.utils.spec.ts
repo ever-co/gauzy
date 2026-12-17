@@ -1,11 +1,12 @@
 import { ITaskStatus, OrganizationSprintStatusEnum, TaskStatusEnum } from '@gauzy/contracts';
 import {
-	blockingOpenSprint,
 	isSprintOpen,
 	isTaskFinished,
 	nextSprintDates,
 	nextSprintName,
 	pickNextSprint,
+	sprintConflict,
+	sprintConflictMessage,
 	workedSecondsWithin
 } from './organization-sprint-rollover.utils';
 
@@ -99,7 +100,7 @@ describe('sprint roll-over', () => {
 	});
 });
 
-describe('[GARD] one sprint at a time', () => {
+describe('[GARD] one active sprint, the next ones planned ahead', () => {
 	const sprint = (id: string, status: OrganizationSprintStatusEnum, isActive = true) => ({ id, status, isActive });
 
 	it('counts a sprint open unless completed by status or switched off', () => {
@@ -109,14 +110,57 @@ describe('[GARD] one sprint at a time', () => {
 		expect(isSprintOpen(sprint('a', OrganizationSprintStatusEnum.UPCOMING, false))).toBe(false);
 	});
 
-	it('finds the open sprint that blocks a new one, leaving out the one being completed', () => {
+	const dated = (id: string, status: OrganizationSprintStatusEnum, start: string, end: string, isActive = true) => ({
+		id,
+		name: `Sprint ${id}`,
+		status,
+		isActive,
+		startDate: new Date(start),
+		endDate: new Date(end)
+	});
+	const running = dated('51', OrganizationSprintStatusEnum.ACTIVE, '2026-12-14T00:00:00Z', '2026-12-18T23:59:59Z');
+	const week = (start: string, end: string, status = OrganizationSprintStatusEnum.UPCOMING) => ({
+		status,
+		startDate: new Date(start),
+		endDate: new Date(end)
+	});
+
+	it('lets the next sprint be planned in the days after the running one', () => {
+		expect(sprintConflict([running], week('2026-12-21T00:00:00Z', '2026-12-25T23:59:59Z'))).toBeNull();
+	});
+
+	it('refuses days overlapping an open sprint, both ends counted', () => {
+		const conflict = sprintConflict([running], week('2026-12-18T23:59:59Z', '2026-12-25T23:59:59Z'));
+		expect(conflict).toEqual({ kind: 'overlap', sprint: running });
+		expect(sprintConflictMessage(conflict!)).toBe(
+			'The sprint overlaps the sprint "Sprint 51" (2026-12-14 – 2026-12-18): plan it for the days after "Sprint 51" ends.'
+		);
+	});
+
+	it('refuses a second active sprint, even in other days', () => {
+		const conflict = sprintConflict(
+			[running],
+			week('2026-12-21T00:00:00Z', '2026-12-25T23:59:59Z', OrganizationSprintStatusEnum.ACTIVE)
+		);
+		expect(conflict?.kind).toBe('active');
+	});
+
+	it('refuses when it or an open sprint has no dates', () => {
+		expect(sprintConflict([running], { status: OrganizationSprintStatusEnum.UPCOMING })?.kind).toBe('undated');
+		expect(
+			sprintConflict([sprint('x', OrganizationSprintStatusEnum.UPCOMING)], week('2026-12-21', '2026-12-25'))?.kind
+		).toBe('undated');
+	});
+
+	it('leaves out completed sprints, switched-off ones and the sprint itself', () => {
 		const sprints = [
-			sprint('done', OrganizationSprintStatusEnum.COMPLETED),
-			sprint('old', OrganizationSprintStatusEnum.UPCOMING, false),
-			sprint('current', OrganizationSprintStatusEnum.ACTIVE)
+			{ ...running, id: 'done', status: OrganizationSprintStatusEnum.COMPLETED },
+			{ ...running, id: 'old', isActive: false },
+			running
 		];
-		expect(blockingOpenSprint(sprints)?.id).toBe('current');
-		expect(blockingOpenSprint(sprints, 'current')).toBeNull();
+		const sameDays = week('2026-12-14T00:00:00Z', '2026-12-18T23:59:59Z', OrganizationSprintStatusEnum.ACTIVE);
+		expect(sprintConflict(sprints, sameDays, '51')).toBeNull();
+		expect(sprintConflict([], sameDays)).toBeNull();
 	});
 });
 

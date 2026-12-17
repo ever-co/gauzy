@@ -20,7 +20,7 @@ import { TimesheetStatisticsService } from '@gauzy/ui-core/core';
 import { ReactHostDirective } from '@gauzy/ui-react';
 import { BoardField, BoardMove, boardOf, BoardRecord, moveChanges } from '../../models/board';
 import { isOverdue } from '../task-list/task-list.component';
-import { TaskBoard, TaskBoardProps } from './TaskBoard';
+import { TaskBoard, TaskBoardColumn, TaskBoardColumnInfo, TaskBoardProps } from './TaskBoard';
 
 /** How many tasks one read of the logged time asks for. */
 const WORKED_PART = 200;
@@ -39,7 +39,8 @@ const WORKED_FROM = '2000-01-01T00:00:00.000Z';
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [ReactHostDirective, TranslatePipe],
 	template: `
-		<div class="board-toolbar">
+		<div class="board-toolbar" [class.board-toolbar--outside]="!columnsButton()">
+			@if (columnsButton()) {
 			<button
 				type="button"
 				class="board-columns-toggle"
@@ -54,6 +55,7 @@ const WORKED_FROM = '2000-01-01T00:00:00.000Z';
 						: ('TASK_VIEWS.BOARD.COLUMNS' | translate)
 				}}
 			</button>
+			}
 			@if (columnsOpen()) {
 				<div
 					id="board-columns-menu"
@@ -107,6 +109,29 @@ export class BoardComponent {
 	readonly editable = input(false);
 	/** The ids of the columns the view hides (for the board's field); their cards are not shown either. */
 	readonly hidden = input<string[]>([]);
+	/** [GARD] The column whose cards carry a small marker (the sprint board's "Do sprawdzenia AI"), with its words. */
+	readonly marker = input<{ column: string; label: string; title: string } | null>(null);
+	/**
+	 * [GARD] Whether the board draws its own Columns button above the columns. The sprint boards put that button in
+	 * their page header instead (calling {@link toggleColumns}) so the columns start right under it.
+	 */
+	readonly columnsButton = input(true);
+	/**
+	 * [GARD] The columns of the board, in this order, in place of the ones the field and its records make (Planowane
+	 * zadania: the backlog first, then the sprints); a card of no column given is not shown.
+	 */
+	readonly fixedColumns = input<TaskBoardColumn[] | null>(null);
+	/** [GARD] The class of a column from its id and its number of cards (a narrow empty sprint). */
+	readonly columnClass = input<((columnId: string, cardCount: number) => string) | null>(null);
+	/** [GARD] What each column shows above its cards. */
+	readonly columnInfo = input<Record<string, TaskBoardColumnInfo> | null>(null);
+	/** [GARD] Whether a person of the team strip may be dropped on a card (the person joins the task). */
+	readonly personDrop = input(false);
+
+	/** [GARD] The button of a column's info was clicked (its column's id). */
+	readonly columnAction = output<string>();
+	/** [GARD] A person was dropped on a card. */
+	readonly personDropped = output<{ taskId: ID; personId: string }>();
 
 	readonly opened = output<ID>();
 	readonly moved = output<BoardMove>();
@@ -114,7 +139,12 @@ export class BoardComponent {
 	readonly hiddenChange = output<string[]>();
 
 	/** Whether the Columns menu is open. */
-	protected readonly columnsOpen = signal(false);
+	readonly columnsOpen = signal(false);
+
+	/** [GARD] Opens or closes the Columns menu, for a page that shows the Columns button itself. */
+	toggleColumns(): void {
+		this.columnsOpen.set(!this.columnsOpen());
+	}
 
 	protected readonly component = TaskBoard as never;
 	/** The language, so the words of the board follow a change of it. */
@@ -182,7 +212,7 @@ export class BoardComponent {
 		return new Set(this.hidden().filter((id) => ids.has(id)));
 	});
 
-	protected readonly hiddenCount = computed(() => this.hiddenSet().size);
+	readonly hiddenCount = computed(() => this.hiddenSet().size);
 	protected readonly shownColumnCount = computed(() => this.board().columns.length - this.hiddenSet().size);
 
 	protected isHidden(id: string): boolean {
@@ -209,14 +239,19 @@ export class BoardComponent {
 		const worked = this.worked();
 		const field = board.field;
 		const records = this.records();
+		const marker = this.marker();
+		const fixed = this.fixedColumns();
+		const shownColumns = fixed ?? this.allColumns().filter((column) => !hidden.has(column.id));
+		const shownIds = new Set(shownColumns.map((column) => column.id));
 		const props: TaskBoardProps = {
-			columns: this.allColumns().filter((column) => !hidden.has(column.id)),
-			cards: board.cards.filter((card) => !hidden.has(card.column)).map(({ task, ...card }) => ({
+			columns: shownColumns,
+			cards: board.cards.filter((card) => shownIds.has(card.column)).map(({ task, ...card }) => ({
 				...card,
 				due: task.dueDate ? formatDate(dueDateShown(task.dueDate), 'd.MM.y', this.locale) : null,
 				overdue: isOverdue(task),
 				estimate: Number(task.estimate) > 0 ? Number(task.estimate) : null,
-				worked: worked.get(String(task.id)) ?? null
+				worked: worked.get(String(task.id)) ?? null,
+				marker: marker && card.column === marker.column ? { label: marker.label, title: marker.title } : null
 			})),
 			editable: this.editable() && board.movable,
 			canDrop: (column) => !!moveChanges(field, column, records),
@@ -230,7 +265,13 @@ export class BoardComponent {
 				estimate: this.translate.instant('TASK_VIEWS.BOARD.ESTIMATE')
 			},
 			// One decimal when not whole: `5,5 h` (in the app's locale, as the due dates).
-			hours: (seconds) => `${formatNumber(Math.round((seconds / 3600) * 10) / 10, this.locale, '1.0-1')} h`
+			hours: (seconds) => `${formatNumber(Math.round((seconds / 3600) * 10) / 10, this.locale, '1.0-1')} h`,
+			columnClass: this.columnClass(),
+			columnInfo: this.columnInfo(),
+			onColumnAction: (columnId) => this.zone.run(() => this.columnAction.emit(columnId)),
+			onPersonDrop: this.personDrop()
+				? (taskId, personId) => this.zone.run(() => this.personDropped.emit({ taskId, personId }))
+				: null
 		};
 		return props as unknown as Record<string, unknown>;
 	});

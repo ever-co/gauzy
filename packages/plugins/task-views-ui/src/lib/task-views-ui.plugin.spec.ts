@@ -24,20 +24,35 @@ import {
 	KEYBOARD_SETTINGS_NAV_ID,
 	SETTINGS_NAV_SECTION_ID,
 	TASK_VIEW_ACTIONS_SLOT,
+	TASK_GANTT_NAV_ID,
+	TASK_MY_NAV_ID,
+	TASK_PLAN_NAV_ID,
 	TASK_SPRINT_NAV_ID,
 	TASK_VIEWS_NAV_ID,
-	TASK_VIEWS_NAV_SECTION_ID
+	TASK_VIEWS_NAV_SECTION_ID,
+	TIME_LEDGER_NAV_ID,
+	PROJECTS_PORTFOLIO_NAV_ID
 } from './task-views-ui.constants';
 import {
 	KEYBOARD_SETTINGS_ROUTE,
 	lastViewRedirect,
 	registerTaskViewsEntryPoints,
+	TASK_GANTT_PAGE_ROUTE,
+	TASK_MY_PAGE_ROUTE,
+	TASK_PLAN_PAGE_ROUTE,
 	TASK_REFERENCE_EXTENSION,
 	TASK_VIEWS_CHILD_ROUTES,
 	TASK_VIEWS_PAGE_ROUTE,
-	TaskViewsUiPlugin
+	TaskViewsUiPlugin,
+	registerTimeLedgerEntry,
+	registerProjectsPortfolioEntry,
+	PROJECTS_PORTFOLIO_NAV_ITEM,
+	PROJECTS_PORTFOLIO_PAGE_ROUTE,
+	TIME_LEDGER_NAV_ITEM,
+	TIME_LEDGER_PAGE_ROUTE
 } from './task-views-ui.plugin';
 import en from '../i18n/en.json';
+import pl from '../i18n/pl.json';
 
 function injectorWith(available$: Subject<boolean>) {
 	const nav = { addNavMenuItems: jest.fn() };
@@ -66,6 +81,16 @@ describe('TaskViewsUiPlugin', () => {
 		// The entry lands on the view opened last (my tasks when none is remembered).
 		expect(TASK_VIEWS_CHILD_ROUTES[0].redirectTo).toBe(lastViewRedirect);
 		expect(KEYBOARD_SETTINGS_ROUTE).toMatchObject({ location: 'settings-sections', path: 'keyboard-shortcuts' });
+		// [GARD] Moje zadania: the sprint board in its "mine" mode, for the same readers as the views.
+		expect(TASK_MY_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'task-my' });
+		expect(TASK_MY_PAGE_ROUTE.data?.['boardMode']).toBe('mine');
+		expect(TASK_MY_PAGE_ROUTE.data?.['permissions']).toEqual(TASK_VIEWS_PAGE_ROUTE.data?.['permissions']);
+		// [GARD] Planowane zadania: its own page, for the same readers as the views.
+		expect(TASK_PLAN_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'task-planning' });
+		expect(TASK_PLAN_PAGE_ROUTE.data?.['permissions']).toEqual(TASK_VIEWS_PAGE_ROUTE.data?.['permissions']);
+		// [GARD] Harmonogram (Gantt): its own page, for the same readers as the views.
+		expect(TASK_GANTT_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'task-gantt' });
+		expect(TASK_GANTT_PAGE_ROUTE.data?.['permissions']).toEqual(TASK_VIEWS_PAGE_ROUTE.data?.['permissions']);
 		expect(TaskViewsUiPlugin.extensions).toEqual([TASK_REFERENCE_EXTENSION]);
 		expect(TASK_VIEW_ACTIONS_SLOT).toBe(PAGE_EXTENSION_SLOTS.TASK_VIEW_ACTIONS);
 	});
@@ -87,6 +112,38 @@ describe('TaskViewsUiPlugin', () => {
 		localStorage.clear();
 	});
 
+	it('[GARD] serves Ewidencja czasu to time trackers and org viewers, a top-level entry right after Zadania', () => {
+		expect(TIME_LEDGER_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'time-ledger' });
+		expect((TIME_LEDGER_PAGE_ROUTE.data?.['permissions'] as { only: PermissionsEnum[] }).only).toEqual([
+			PermissionsEnum.ALL_ORG_VIEW,
+			PermissionsEnum.TIME_TRACKER
+		]);
+		expect(TaskViewsUiPlugin.routes).toContain(TIME_LEDGER_PAGE_ROUTE);
+		const addNavMenuSection = jest.fn();
+		registerTimeLedgerEntry({ get: () => ({ addNavMenuSection }) } as never);
+		expect(addNavMenuSection).toHaveBeenCalledWith(TIME_LEDGER_NAV_ITEM, 'employees');
+		expect(TIME_LEDGER_NAV_ITEM).toMatchObject({ id: TIME_LEDGER_NAV_ID, link: '/pages/time-ledger' });
+		expect((pl as { LEDGER: { MENU: string } }).LEDGER.MENU).toBe('Ewidencja czasu');
+	});
+
+	it('[GARD] serves Projekty to project viewers, a top-level entry after Ewidencja czasu', () => {
+		expect(PROJECTS_PORTFOLIO_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'projects-portfolio' });
+		expect((PROJECTS_PORTFOLIO_PAGE_ROUTE.data?.['permissions'] as { only: PermissionsEnum[] }).only).toEqual([
+			PermissionsEnum.ALL_ORG_VIEW,
+			PermissionsEnum.ORG_PROJECT_VIEW
+		]);
+		expect(TaskViewsUiPlugin.routes).toContain(PROJECTS_PORTFOLIO_PAGE_ROUTE);
+		const addNavMenuSection = jest.fn();
+		registerProjectsPortfolioEntry({ get: () => ({ addNavMenuSection }) } as never);
+		expect(addNavMenuSection).toHaveBeenCalledWith(PROJECTS_PORTFOLIO_NAV_ITEM, 'employees');
+		expect(PROJECTS_PORTFOLIO_NAV_ITEM).toMatchObject({
+			id: PROJECTS_PORTFOLIO_NAV_ID,
+			link: '/pages/projects-portfolio'
+		});
+		expect((pl as { PROJECTS: { MENU: string } }).PROJECTS.MENU).toBe('Projekty');
+		expect((en as { PROJECTS: { MENU: string } }).PROJECTS.MENU).toBe('Projects');
+	});
+
 	it('shows nothing and listens to no key until the API serves the task views', () => {
 		const available$ = new Subject<boolean>();
 		const { injector, nav, registry } = injectorWith(available$);
@@ -102,7 +159,13 @@ describe('TaskViewsUiPlugin', () => {
 		registerTaskViewsEntryPoints(injector);
 		available$.next(true);
 		expect(nav.addNavMenuItems).toHaveBeenCalledWith(
-			[expect.objectContaining({ id: TASK_VIEWS_NAV_ID }), expect.objectContaining({ id: TASK_SPRINT_NAV_ID })],
+			[
+				expect.objectContaining({ id: TASK_VIEWS_NAV_ID }),
+				expect.objectContaining({ id: TASK_PLAN_NAV_ID }),
+				expect.objectContaining({ id: TASK_MY_NAV_ID }),
+				expect.objectContaining({ id: TASK_SPRINT_NAV_ID }),
+				expect.objectContaining({ id: TASK_GANTT_NAV_ID })
+			],
 			TASK_VIEWS_NAV_SECTION_ID
 		);
 		expect(nav.addNavMenuItems).toHaveBeenCalledWith(
@@ -132,6 +195,19 @@ describe('TaskViewsUiPlugin', () => {
 		expect(Object.keys(handlers).sort()).toEqual([...globals].sort());
 		handlers['goMine']();
 		expect(router.navigateByUrl).toHaveBeenCalledWith(GO_TO_LINKS['goMine']);
+	});
+
+	it('[GARD] has every English text in Polish too', () => {
+		const missing: string[] = [];
+		const walk = (a: Record<string, unknown>, b: Record<string, unknown> | undefined, path: string) => {
+			for (const [key, value] of Object.entries(a)) {
+				const other = b?.[key];
+				if (value && typeof value === 'object') walk(value as never, other as never, `${path}${key}.`);
+				else if (typeof other !== 'string' || !other) missing.push(`${path}${key}`);
+			}
+		};
+		walk(en as never, pl as never, '');
+		expect(missing).toEqual([]);
 	});
 
 	it('names every command and context in English', () => {

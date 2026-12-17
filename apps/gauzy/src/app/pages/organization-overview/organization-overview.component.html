@@ -1,0 +1,202 @@
+<div class="org-page" data-test="gard-organization-overview">
+	<!-- 1. Organizacja -->
+	<nb-card>
+		<nb-card-header>
+			<h5>1. Wybierz organizację</h5>
+		</nb-card-header>
+		<nb-card-body>
+			<div class="org-buttons">
+				@for (org of organizations(); track org.id) {
+					<button
+						nbButton
+						size="small"
+						[status]="org.id === organization()?.id ? 'primary' : 'basic'"
+						[nbSpinner]="switching() === org.id"
+						[disabled]="!!switching()"
+						(click)="pickOrganization(org)"
+						data-test="org-button"
+					>
+						{{ org.name }}
+					</button>
+				}
+			</div>
+			@if (organizations().length < 2) {
+				<nb-alert status="warning" class="hint" data-test="one-org-warning">
+					<div>
+						Twoje konto należy tylko do {{ organizations().length }} organizacji — dlatego w nagłówku nie ma
+						przełącznika i nie da się przejść do innej firmy.
+						Żeby to zmienić, administrator dodaje Twoje konto do drugiej organizacji:
+						<a [routerLink]="['/pages/users/edit', userId(), 'organizations']">Użytkownicy → Twoje konto → Organizacje</a>
+						→ „Dodaj organizację”.
+					</div>
+				</nb-alert>
+			}
+			<p class="note">Przycisk przełącza całą aplikację na wybraną organizację (tak samo jak lista w nagłówku).</p>
+		</nb-card-body>
+	</nb-card>
+
+	@if (loading()) {
+		<nb-card [nbSpinner]="true" nbSpinnerSize="large" nbSpinnerStatus="primary" class="loading">
+			<nb-card-body></nb-card-body>
+		</nb-card>
+	} @else if (failed()) {
+		<nb-alert status="danger">Nie udało się wczytać danych organizacji. Odśwież stronę (F5).</nb-alert>
+	} @else if (organization()) {
+		<!-- Ostrzeżenia -->
+		@if (withoutTeam().length) {
+			<nb-alert status="warning" data-test="people-without-team">
+				<div>
+					<strong>Osoby bez zespołu ({{ withoutTeam().length }}):</strong> {{ names(withoutTeam()) }}.
+					<br />
+					Taka osoba w Timerze nie wybierze zadania (błąd 403). Dodaj ją do zespołu:
+					<a routerLink="/pages/organization/teams">Zespoły</a> → zespół → Edytuj → Członkowie.
+				</div>
+			</nb-alert>
+		}
+		@if (projectsWithoutPeople().length) {
+			<nb-alert status="warning" data-test="projects-without-people">
+				<div>
+					<strong>Projekty bez członków ({{ projectsWithoutPeople().length }}):</strong>
+					@for (project of projectsWithoutPeople(); track project.id; let last = $last) {
+						<a [routerLink]="['/pages/organization/projects', project.id, 'edit']">{{ project.name }}</a>{{ last ? '.' : ', ' }}
+					}
+					<br />
+					Timer nie pokaże takiego projektu nikomu, a czas trafi „bez projektu”. Otwórz projekt → Edytuj → Członkowie.
+				</div>
+			</nb-alert>
+		}
+
+		<!-- 2-3. Zespoły → członkowie i zadania -->
+		<div class="columns">
+			<nb-card class="teams">
+				<nb-card-header>
+					<h5>2. Zespoły ({{ teams().length }})</h5>
+				</nb-card-header>
+				<nb-card-body>
+					@for (team of teams(); track team.id) {
+						<button
+							nbButton
+							fullWidth
+							size="small"
+							class="team-button"
+							[status]="team.id === selectedTeamId() ? 'primary' : 'basic'"
+							(click)="pickTeam(team)"
+							data-test="team-button"
+						>
+							<span class="team-name">{{ team.name }}</span>
+							<span class="count">{{ team.people.length }} os.</span>
+						</button>
+					} @empty {
+						<p class="empty">Ta organizacja nie ma jeszcze zespołów.</p>
+					}
+					<a class="more" routerLink="/pages/organization/teams">Zarządzaj zespołami (dodaj, edytuj członków) →</a>
+				</nb-card-body>
+			</nb-card>
+
+			<nb-card class="team-detail">
+				<nb-card-header>
+					<h5>3. {{ selectedTeam()?.name || 'Zespół' }}</h5>
+				</nb-card-header>
+				<nb-card-body>
+					@if (selectedTeam(); as team) {
+						<h6>Członkowie ({{ team.people.length }})</h6>
+						@if (team.people.length) {
+							<ul class="people">
+								@for (person of team.people; track person.employeeId) {
+									<li>
+										<nb-icon icon="person-outline"></nb-icon>
+										{{ person.name }}
+										@if (person.manager) {
+											<span class="badge">kierownik</span>
+										}
+									</li>
+								}
+							</ul>
+						} @else {
+							<nb-alert status="warning">Zespół nie ma członków.</nb-alert>
+						}
+
+						<h6>Zadania zespołu ({{ tasks().length }})</h6>
+						@if (tasksLoading()) {
+							<div class="tasks-loading" [nbSpinner]="true" nbSpinnerStatus="primary"></div>
+						} @else if (tasksFailed()) {
+							<nb-alert status="danger">Nie udało się wczytać zadań zespołu.</nb-alert>
+						} @else {
+							<ul class="tasks">
+								@for (task of tasks(); track task.id) {
+									<li>
+										<a [routerLink]="['/pages/tasks/view', task.id]" class="task-title">
+											@if (task.prefix && task.number) {
+												<span class="ref">{{ task.prefix }}-{{ task.number }}</span>
+											}
+											{{ task.title }}
+										</a>
+										<span class="meta">
+											@if (task.status) {
+												<span class="badge">{{ task.status }}</span>
+											}
+											@if (task.project?.name) {
+												{{ task.project.name }} ·
+											}
+											{{ taskPeople(task) || 'nikt nie przypisany' }}
+										</span>
+									</li>
+								} @empty {
+									<p class="empty">Zespół nie ma przypisanych zadań.</p>
+								}
+							</ul>
+						}
+						<a class="more" [routerLink]="['/pages/organization/teams/view', team.id]">Pełny widok zespołu →</a>
+					} @else {
+						<p class="empty">Kliknij zespół po lewej.</p>
+					}
+				</nb-card-body>
+			</nb-card>
+		</div>
+
+		<!-- 4. Projekty -->
+		<nb-card>
+			<nb-card-header>
+				<h5>4. Projekty ({{ projects().length }})</h5>
+			</nb-card-header>
+			<nb-card-body>
+				<table class="projects">
+					<thead>
+						<tr>
+							<th>Projekt</th>
+							<th>Członkowie projektu</th>
+							<th>Zespoły</th>
+						</tr>
+					</thead>
+					<tbody>
+						@for (project of projects(); track project.id) {
+							<tr [class.missing]="!project.people.length" data-test="project-row">
+								<td>
+									<a [routerLink]="['/pages/organization/projects', project.id, 'edit']">{{ project.name }}</a>
+								</td>
+								<td>
+									@if (project.people.length) {
+										@for (person of project.people; track person.employeeId; let last = $last) {
+											{{ person.name }}@if (person.manager) { <span class="badge">kierownik</span> }{{ last ? '' : ', ' }}
+										}
+									} @else {
+										<span class="warn">
+											<nb-icon icon="alert-triangle-outline" status="warning"></nb-icon>
+											brak członków — Timer nie pokaże tego projektu
+										</span>
+									}
+								</td>
+								<td>{{ project.teams.join(', ') || '—' }}</td>
+							</tr>
+						} @empty {
+							<tr>
+								<td colspan="3" class="empty">Ta organizacja nie ma projektów.</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+				<a class="more" routerLink="/pages/organization/projects">Zarządzaj projektami →</a>
+			</nb-card-body>
+		</nb-card>
+	}
+</div>

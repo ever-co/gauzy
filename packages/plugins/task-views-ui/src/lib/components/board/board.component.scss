@@ -96,6 +96,32 @@ ngx-task-views-board {
   }
 }
 
+// [GARD] Planowane zadania: the backlog and the current sprint share the width; a later sprint with no task yet (and
+// the place of the next sprint) stays narrow, and widens once a task is dropped in it.
+ngx-task-views-board.planning {
+  .wx-column {
+    flex: 1 1 0;
+    min-width: 17rem;
+    transition: flex-basis 0.15s ease, min-width 0.15s ease;
+  }
+
+  .wx-column.gz-plan-narrow {
+    flex: 0 0 11rem;
+    min-width: 11rem;
+  }
+
+  .wx-column.gz-plan-backlog {
+    flex-grow: 1.2;
+  }
+
+  // A person of the team strip held over a card: the card that takes them.
+  .gz-person-over {
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: 1px;
+    border-radius: var(--wx-radius-major);
+  }
+}
+
 // The Columns menu above the board: which columns the view shows, as Hubstaff hides a list it does not need.
 ngx-task-views-board {
 	.board-toolbar {
@@ -103,6 +129,11 @@ ngx-task-views-board {
 		display: flex;
 		justify-content: flex-end;
 		margin-bottom: 0.5rem;
+
+		// [GARD] The Columns button is in the page header: the toolbar only anchors the menu, at no height.
+		&.board-toolbar--outside {
+			margin-bottom: 0;
+		}
 	}
 
 	.board-columns-toggle {

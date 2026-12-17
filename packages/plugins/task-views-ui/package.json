@@ -38,6 +38,8 @@
 		"@gauzy/ui-react": "^0.1.0",
 		"@nebular/theme": "^18.0.0",
 		"@ngx-translate/core": "^18.0.0",
+		"@svar-ui/react-core": "2.6.1",
+		"@svar-ui/react-gantt": "2.7.3",
 		"@svar-ui/react-kanban": "2.7.0",
 		"rxjs": "^7.8.2",
 		"tslib": "^2.8.1"

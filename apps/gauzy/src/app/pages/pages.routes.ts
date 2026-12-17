@@ -402,6 +402,15 @@ function getOrganizationRoutes(_pageRouteRegistryService: PageRouteRegistryServi
 			path: 'organization',
 			children: [
 				{
+					// [GARD] Organizacja: organization → teams → people and tasks, projects with their people (read only).
+					path: 'overview',
+					loadComponent: () =>
+						import('./organization-overview/organization-overview.component').then(
+							(m) => m.OrganizationOverviewComponent
+						),
+					data: { selectors: { ...orgSelectors, organization: true } }
+				},
+				{
 					path: 'equipment',
 					loadChildren: () => import('./equipment/equipment.module').then((m) => m.EquipmentModule),
 					data: { selectors: orgSelectors }

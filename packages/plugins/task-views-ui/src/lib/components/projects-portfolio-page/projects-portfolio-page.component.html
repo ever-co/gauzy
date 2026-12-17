@@ -1,0 +1,628 @@
+<!--
+	[GARD] Projekty: one Gauzy card like Ewidencja czasu. The header holds the title, the views, the filters and the
+	figures; the body holds the cards, the list or the time axis. A click on a project opens its panel on the right.
+	Every amount sits inside @if (access().money): a reader without it gets no zł anywhere.
+-->
+<nb-card class="portfolio-page" data-test="projects-portfolio-page" [nbSpinner]="loading()" nbSpinnerStatus="primary">
+	<nb-card-header class="page-head">
+		<div class="head-row">
+			<div class="view-title">
+				<h4>{{ 'TASK_VIEWS.PROJECTS.TITLE' | translate }}</h4>
+				@if (organizationName()) {
+					<span class="text-hint caption">{{ organizationName() }}</span>
+				}
+				@if (sprintNames()) {
+					<span class="badge caption" data-test="projects-sprint">{{ sprintNames() }}</span>
+				}
+				@if (!access().team) {
+					<span class="text-hint caption">· {{ 'TASK_VIEWS.PROJECTS.ONLY_MINE' | translate }}</span>
+				}
+			</div>
+			<div class="actions">
+				<div class="seg" role="group" [attr.aria-label]="'TASK_VIEWS.PROJECTS.VIEW' | translate">
+					@for (v of views; track v) {
+						<button
+							nbButton
+							size="small"
+							type="button"
+							[status]="view() === v ? 'primary' : 'basic'"
+							[attr.data-test]="'projects-view-' + v"
+							(click)="pickView(v)"
+						>
+							{{ 'TASK_VIEWS.PROJECTS.VIEWS.' + v | translate }}
+						</button>
+					}
+				</div>
+				<button
+					nbButton
+					size="small"
+					ghost
+					type="button"
+					[nbTooltip]="'TASK_VIEWS.SPRINT.REFRESH' | translate"
+					[attr.aria-label]="'TASK_VIEWS.SPRINT.REFRESH' | translate"
+					(click)="refresh()"
+				>
+					<nb-icon icon="refresh-outline"></nb-icon>
+				</button>
+				<button
+					nbButton
+					size="small"
+					ghost
+					type="button"
+					data-test="projects-stock"
+					[nbTooltip]="'TASK_VIEWS.PROJECTS.STOCK_HINT' | translate"
+					(click)="openStock()"
+				>
+					<nb-icon icon="list-outline"></nb-icon>
+					{{ 'TASK_VIEWS.PROJECTS.STOCK' | translate }}
+				</button>
+			</div>
+		</div>
+
+		<div class="filters">
+			<input
+				nbInput
+				fieldSize="small"
+				type="search"
+				class="search"
+				data-test="projects-search"
+				[placeholder]="'TASK_VIEWS.PROJECTS.SEARCH' | translate"
+				[attr.aria-label]="'TASK_VIEWS.PROJECTS.SEARCH' | translate"
+				[ngModel]="term()"
+				(ngModelChange)="term.set($event)"
+			/>
+			<nb-select
+				class="filter-select"
+				size="small"
+				data-test="projects-kind"
+				[attr.aria-label]="'TASK_VIEWS.PROJECTS.KIND' | translate"
+				[selected]="kind() ?? ALL"
+				(selectedChange)="pick('kind', $event)"
+			>
+				<nb-option [value]="ALL">{{ 'TASK_VIEWS.PROJECTS.ALL_KINDS' | translate }}</nb-option>
+				@for (k of kinds; track k) {
+					<nb-option [value]="k">{{ 'TASK_VIEWS.PROJECTS.KINDS.' + k | translate }}</nb-option>
+				}
+			</nb-select>
+			<nb-select
+				class="filter-select"
+				size="small"
+				data-test="projects-client"
+				[attr.aria-label]="'TASK_VIEWS.PROJECTS.CLIENT' | translate"
+				[selected]="clientId() ?? ALL"
+				(selectedChange)="pick('client', $event)"
+			>
+				<nb-option [value]="ALL">{{ 'TASK_VIEWS.PROJECTS.ALL_CLIENTS' | translate }}</nb-option>
+				@for (c of options().clients; track c.id) {
+					<nb-option [value]="c.id">{{ c.name }}</nb-option>
+				}
+			</nb-select>
+			<nb-select
+				class="filter-select"
+				size="small"
+				data-test="projects-person"
+				[attr.aria-label]="'TASK_VIEWS.PROJECTS.PERSON' | translate"
+				[selected]="personId() ?? ALL"
+				(selectedChange)="pick('person', $event)"
+			>
+				<nb-option [value]="ALL">{{ 'TASK_VIEWS.PROJECTS.ALL_PEOPLE' | translate }}</nb-option>
+				@for (p of options().people; track p.id) {
+					<nb-option [value]="p.id"
+						>{{ p.name }}{{ p.manager ? ' · ' + ('TASK_VIEWS.PROJECTS.MANAGER' | translate) : '' }}</nb-option
+					>
+				}
+			</nb-select>
+			<nb-select
+				class="filter-select"
+				size="small"
+				data-test="projects-state"
+				[attr.aria-label]="'TASK_VIEWS.PROJECTS.STATE' | translate"
+				[selected]="state() ?? ALL"
+				(selectedChange)="pick('state', $event)"
+			>
+				<nb-option [value]="ALL">{{ 'TASK_VIEWS.PROJECTS.ALL_STATES' | translate }}</nb-option>
+				@for (s of states; track s) {
+					<nb-option [value]="s">{{ 'TASK_VIEWS.PROJECTS.STATES.' + s | translate }}</nb-option>
+				}
+			</nb-select>
+			<nb-checkbox
+				class="closed"
+				data-test="projects-closed"
+				[checked]="showClosed()"
+				(checkedChange)="showClosed.set($event)"
+				>{{ 'TASK_VIEWS.PROJECTS.SHOW_CLOSED' | translate }}</nb-checkbox
+			>
+			@if (filtered()) {
+				<button nbButton size="small" ghost type="button" (click)="clearFilters()">
+					{{ 'TASK_VIEWS.LEDGER.CLEAR' | translate }}
+				</button>
+			}
+		</div>
+
+		<!-- The figures of the projects shown, as small tiles. -->
+		<div class="kpis" data-test="projects-kpis">
+			<div class="kpi">
+				<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.KPI.ACTIVE' | translate }}</span>
+				<b>{{ kpis().active }}</b>
+				<span class="caption text-hint">{{
+					'TASK_VIEWS.PROJECTS.KPI.ACTIVE_SUB' | translate: { client: kpis().client, internal: kpis().internal }
+				}}</span>
+			</div>
+			<div class="kpi" [class.alert]="kpis().overdue > 0">
+				<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.KPI.OVERDUE' | translate }}</span>
+				<b [class.text-danger]="kpis().overdue > 0">{{ kpis().overdue }}</b>
+				<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.KPI.OVERDUE_SUB' | translate }}</span>
+			</div>
+			<div class="kpi">
+				<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.KPI.MONTH' | translate }}</span>
+				<b>{{ fm(kpis().monthMinutes) }} h</b>
+				<span class="caption text-hint">{{
+					(access().team ? 'TASK_VIEWS.PROJECTS.KPI.MONTH_SUB' : 'TASK_VIEWS.PROJECTS.KPI.MONTH_MINE') | translate
+				}}</span>
+			</div>
+			<div class="kpi">
+				<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.KPI.OPEN' | translate }}</span>
+				<b>{{ kpis().open }}</b>
+				<span class="caption text-hint">{{
+					'TASK_VIEWS.PROJECTS.KPI.OPEN_SUB' | translate: { count: kpis().inSprint }
+				}}</span>
+			</div>
+			@if (access().money) {
+				<div class="kpi money" data-test="projects-kpi-value">
+					<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.KPI.VALUE' | translate }}</span>
+					<b>{{ kpis().valued ? money(kpis().value) : '—' }}</b>
+					<span class="caption text-hint">{{
+						kpis().valued
+							? ('TASK_VIEWS.PROJECTS.KPI.VALUE_SUB' | translate: { count: kpis().valued, cost: money(kpis().cost) })
+							: ('TASK_VIEWS.PROJECTS.KPI.VALUE_NONE' | translate)
+					}}</span>
+					<span class="lock caption"
+						><nb-icon icon="lock-outline"></nb-icon>{{ 'TASK_VIEWS.LEDGER.MANAGER_ONLY' | translate }}</span
+					>
+				</div>
+			}
+		</div>
+	</nb-card-header>
+
+	<nb-card-body class="view">
+		@if (failed()) {
+			<p class="state">
+				{{ 'TASK_VIEWS.PROJECTS.ERROR' | translate }}
+				<button nbButton size="tiny" status="primary" type="button" (click)="refresh()">
+					{{ 'TASK_VIEWS.RETRY' | translate }}
+				</button>
+			</p>
+		}
+		@if (tasksCut()) {
+			<p class="hint caption text-hint">{{ 'TASK_VIEWS.PROJECTS.TASKS_CUT' | translate }}</p>
+		}
+
+		@if (!shown().length && !loading()) {
+			<p class="state text-hint" data-test="projects-empty">
+				{{ (portfolio().length ? 'TASK_VIEWS.PROJECTS.EMPTY_FILTERED' : 'TASK_VIEWS.PROJECTS.EMPTY') | translate }}
+			</p>
+		} @else {
+			@switch (view()) {
+				@case ('cards') {
+					<!-- ===================================================== Karty -->
+					<div class="grid" data-test="projects-cards">
+						@for (p of cards(); track p.id) {
+							<article
+								class="card"
+								tabindex="0"
+								role="button"
+								[class.closed]="p.closed"
+								[class.on]="selectedId() === p.id"
+								[attr.data-test]="'project-card'"
+								[style.border-left-color]="colorOf(p.id)"
+								(click)="open(p)"
+								(keydown.enter)="open(p)"
+							>
+								<div class="ch">
+									<div class="name">
+										<h6>{{ p.name }}</h6>
+										<span class="caption text-hint">{{
+											p.client?.name || ('TASK_VIEWS.PROJECTS.NO_CLIENT' | translate)
+										}}</span>
+									</div>
+									<span class="kind" [attr.data-kind]="p.kind">{{
+										'TASK_VIEWS.PROJECTS.KINDS_SHORT.' + p.kind | translate
+									}}</span>
+								</div>
+								<div class="r2">
+									<div class="caption">
+										@if (p.end) {
+											<span class="text-hint">{{ 'TASK_VIEWS.PROJECTS.END' | translate }}: </span>
+											<b [class.text-danger]="urgent(p)">{{ date(p.end) }}</b>
+											@if (p.daysLeft !== null) {
+												<br /><span [class.text-danger]="urgent(p)" [class.text-hint]="!urgent(p)">{{ left(p.daysLeft) }}</span>
+											}
+										} @else {
+											<span class="text-hint">{{ 'TASK_VIEWS.PROJECTS.NO_END' | translate }}</span>
+										}
+									</div>
+									<span class="st" [attr.data-tone]="stateTone(p)">{{
+										(p.overdue ? 'TASK_VIEWS.PROJECTS.OVERDUE' : 'TASK_VIEWS.PROJECTS.STATES.' + p.state) | translate
+									}}</span>
+								</div>
+								<div class="meter">
+									<div class="l caption">
+										<span class="text-hint">{{ 'TASK_VIEWS.PROJECTS.HOURS' | translate }}</span>
+										<span>
+											<b>{{ fm(p.minutes) }}</b>
+											@if (p.hourBudget) {
+												/ {{ p.hourBudget }} h
+											} @else {
+												h
+											}
+											<span class="text-hint"> · {{ 'TASK_VIEWS.PROJECTS.THIS_MONTH' | translate }} {{ fm(p.monthMinutes) }}</span>
+										</span>
+									</div>
+									@if (budgetUse(p) !== null) {
+										<div class="bar">
+											<i [style.width.%]="budgetUse(p)! > 100 ? 100 : budgetUse(p)" [class.bad]="budgetUse(p)! > 100"></i>
+										</div>
+									}
+								</div>
+								@if (access().money && p.money?.value) {
+									<div class="money-row caption">
+										<span>{{ 'TASK_VIEWS.PROJECTS.CONTRACT' | translate }} <b>{{ money(p.money!.value, p.money!.currency) }}</b></span>
+										<span
+											>{{ 'TASK_VIEWS.PROJECTS.MARGIN' | translate }}
+											<b [class.text-danger]="(p.money!.margin ?? 0) < 0">{{
+												money(p.money!.margin, p.money!.currency)
+											}}</b></span
+										>
+									</div>
+								}
+								<div class="foot">
+									<div class="avs">
+										@for (m of p.team.slice(0, 5); track m.id) {
+											<span
+												class="av"
+												[class.mg]="m.manager"
+												[style.background]="m.imageUrl ? 'transparent' : null"
+												[nbTooltip]="m.name + (m.manager ? ' · ' + ('TASK_VIEWS.PROJECTS.MANAGER' | translate) : '')"
+											>
+												@if (m.imageUrl) {
+													<img [src]="m.imageUrl" alt="" />
+												} @else {
+													{{ initialsOf(m.name) }}
+												}
+											</span>
+										}
+										@if (p.team.length > 5) {
+											<span class="av more">+{{ p.team.length - 5 }}</span>
+										}
+									</div>
+									<div class="tk caption">
+										<span><b>{{ p.open }}</b> {{ 'TASK_VIEWS.PROJECTS.OPEN_SHORT' | translate }}</span>
+										<span>· <b>{{ p.inSprint }}</b> {{ 'TASK_VIEWS.PROJECTS.IN_SPRINT_SHORT' | translate }}</span>
+									</div>
+								</div>
+							</article>
+						}
+					</div>
+				}
+
+				@case ('list') {
+					<!-- ===================================================== Lista -->
+					<div class="scroll">
+						<table class="list" data-test="projects-list">
+							<thead>
+								<tr>
+									@for (c of columns(); track c.key) {
+										<th
+											tabindex="0"
+											[class.num]="c.num"
+											[class.on]="sort().key === c.key"
+											[attr.aria-sort]="
+												sort().key === c.key ? (sort().direction === 1 ? 'ascending' : 'descending') : null
+											"
+											(click)="sortBy(c.key)"
+											(keydown.enter)="sortBy(c.key)"
+										>
+											{{ 'TASK_VIEWS.PROJECTS.' + c.label | translate }}
+											@if (sort().key === c.key) {
+												<nb-icon [icon]="sort().direction === 1 ? 'arrow-up-outline' : 'arrow-down-outline'"></nb-icon>
+											}
+										</th>
+									}
+								</tr>
+							</thead>
+							<tbody>
+								@for (p of rows(); track p.id) {
+									<tr tabindex="0" [class.closed]="p.closed" [class.on]="selectedId() === p.id" (click)="open(p)" (keydown.enter)="open(p)">
+										<td>
+											<span class="dot" [style.background]="colorOf(p.id)"></span><b>{{ p.name }}</b>
+										</td>
+										<td>
+											<span class="kind" [attr.data-kind]="p.kind">{{
+												'TASK_VIEWS.PROJECTS.KINDS_SHORT.' + p.kind | translate
+											}}</span>
+										</td>
+										<td>{{ p.client?.name || '—' }}</td>
+										<td>{{ p.managers[0]?.name || '—' }}</td>
+										<td [class.text-danger]="urgent(p)">
+											{{ date(p.end) }}
+											@if (p.daysLeft !== null) {
+												<br /><span class="caption" [class.text-hint]="!urgent(p)">{{ left(p.daysLeft) }}</span>
+											}
+										</td>
+										<td class="num">
+											{{ fm(p.minutes) }}{{ p.hourBudget ? ' / ' + p.hourBudget : '' }} h
+											@if (budgetUse(p) !== null) {
+												<div class="bar">
+													<i [style.width.%]="budgetUse(p)! > 100 ? 100 : budgetUse(p)" [class.bad]="budgetUse(p)! > 100"></i>
+												</div>
+											}
+										</td>
+										<td class="num">
+											{{ p.open }}
+											<span class="caption text-hint">· {{ p.inSprint }} {{ 'TASK_VIEWS.PROJECTS.IN_SPRINT_SHORT' | translate }}</span>
+										</td>
+										<td>
+											<span class="st" [attr.data-tone]="stateTone(p)">{{
+												(p.overdue ? 'TASK_VIEWS.PROJECTS.OVERDUE' : 'TASK_VIEWS.PROJECTS.STATES.' + p.state) | translate
+											}}</span>
+										</td>
+										@if (access().money) {
+											<td class="num">
+												@if (p.money?.value) {
+													{{ money(p.money!.value, p.money!.currency) }}<br />
+													<span class="caption" [class.text-danger]="(p.money!.margin ?? 0) < 0">{{
+														money(p.money!.margin, p.money!.currency)
+													}}</span>
+												} @else {
+													—
+												}
+											</td>
+										}
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+
+				@case ('timeline') {
+					<!-- ===================================================== Oś czasu -->
+					@if (timeline(); as t) {
+						<div class="tl-legend caption text-hint">
+							<span><i class="sw bar-open"></i>{{ 'TASK_VIEWS.PROJECTS.TL_ACTIVE' | translate }}</span>
+							<span><i class="sw bar-late"></i>{{ 'TASK_VIEWS.PROJECTS.TL_LATE' | translate }}</span>
+							<span><i class="sw bar-closed"></i>{{ 'TASK_VIEWS.PROJECTS.TL_CLOSED' | translate }}</span>
+							<span><i class="sw today"></i>{{ 'TASK_VIEWS.PROJECTS.TODAY' | translate }} {{ date(dayOf(now())) }}</span>
+						</div>
+						<div class="scroll">
+							<div class="tl" data-test="projects-timeline">
+								<div class="tlr head">
+									<div class="nm"></div>
+									<div class="trk">
+										@for (tick of t.ticks; track tick.at) {
+											<span class="tick" [style.left.%]="tick.at"
+												><span class="caption text-hint">{{ monthName(tick.month) }} {{ tick.year }}</span></span
+											>
+										}
+										@if (t.today !== null) {
+											<i class="today-line" [style.left.%]="t.today"></i>
+										}
+									</div>
+								</div>
+								@for (row of t.rows; track row.project.id) {
+									<div class="tlr">
+										<button type="button" class="nm" (click)="open(row.project)">
+											<b>{{ row.project.name }}</b>
+											<span class="caption text-hint">{{ date(row.project.start) }} – {{ date(row.project.end) }}</span>
+										</button>
+										<div class="trk">
+											@for (tick of t.ticks; track tick.at) {
+												<i class="grid-line" [style.left.%]="tick.at"></i>
+											}
+											<i
+												class="span"
+												role="button"
+												tabindex="0"
+												[class.late]="row.project.overdue"
+												[class.closed]="row.project.closed"
+												[class.open-start]="row.openStart"
+												[class.open-end]="row.openEnd"
+												[style.left.%]="row.left"
+												[style.width.%]="row.width"
+												[style.background]="row.project.closed || row.project.overdue ? null : colorOf(row.project.id)"
+												[nbTooltip]="row.project.name + ': ' + date(row.project.start) + ' – ' + date(row.project.end)"
+												(click)="open(row.project)"
+												(keydown.enter)="open(row.project)"
+											></i>
+											@if (t.today !== null) {
+												<i class="today-line" [style.left.%]="t.today"></i>
+											}
+										</div>
+									</div>
+								}
+							</div>
+						</div>
+						@if (t.undated.length) {
+							<p class="hint caption text-hint">
+								{{ 'TASK_VIEWS.PROJECTS.UNDATED' | translate: { count: t.undated.length } }}
+								@for (p of t.undated; track p.id; let last = $last) {
+									<a href="" (click)="$event.preventDefault(); open(p)">{{ p.name }}</a>{{ last ? '' : ', ' }}
+								}
+							</p>
+						}
+					} @else {
+						<p class="state text-hint">{{ 'TASK_VIEWS.PROJECTS.NO_DATES' | translate }}</p>
+					}
+				}
+			}
+		}
+		<p class="hint caption text-hint foot-note">
+			{{ 'TASK_VIEWS.PROJECTS.HOURS_SINCE' | translate: { date: date(hoursSince() || null) } }}
+		</p>
+	</nb-card-body>
+</nb-card>
+
+<!-- ============================================================ the project's panel -->
+@if (selected(); as p) {
+	<div class="ov" (click)="close()"></div>
+	<aside class="drawer" data-test="project-panel" role="dialog" [attr.aria-label]="p.name">
+		<nb-card class="drawer-card">
+			<nb-card-header class="drawer-head">
+				<div class="name">
+					<h5>{{ p.name }}</h5>
+					<span class="caption text-hint">{{ p.client?.name || ('TASK_VIEWS.PROJECTS.NO_CLIENT' | translate) }}</span>
+					<div class="badges">
+						<span class="kind" [attr.data-kind]="p.kind">{{ 'TASK_VIEWS.PROJECTS.KINDS.' + p.kind | translate }}</span>
+						<span class="st" [attr.data-tone]="stateTone(p)">{{
+							(p.overdue ? 'TASK_VIEWS.PROJECTS.OVERDUE' : 'TASK_VIEWS.PROJECTS.STATES.' + p.state) | translate
+						}}</span>
+						@for (tag of p.tags; track tag.id) {
+							<span class="tag" [style.border-color]="tag.color">{{ tag.name }}</span>
+						}
+					</div>
+				</div>
+				<button
+					nbButton
+					ghost
+					size="small"
+					type="button"
+					data-test="project-panel-close"
+					[attr.aria-label]="'TASK_VIEWS.PROJECTS.CLOSE' | translate"
+					(click)="close()"
+				>
+					<nb-icon icon="close-outline"></nb-icon>
+				</button>
+			</nb-card-header>
+			<nb-card-body class="drawer-body">
+				<!-- Przegląd -->
+				<section class="sec">
+					<h6 class="subtitle">{{ 'TASK_VIEWS.PROJECTS.OVERVIEW' | translate }}</h6>
+					<div class="facts">
+						<div>
+							<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.MANAGER_OF' | translate }}</span>
+							<b>{{ p.managers.length ? p.managers.map(nameOf).join(', ') : '—' }}</b>
+						</div>
+						<div>
+							<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.PERIOD' | translate }}</span>
+							<b>{{ p.start || p.end ? date(p.start) + ' – ' + date(p.end) : ('TASK_VIEWS.PROJECTS.NO_DATES_SHORT' | translate) }}</b>
+						</div>
+						<div>
+							<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.END' | translate }}</span>
+							<b [class.text-danger]="urgent(p)">{{ p.end ? date(p.end) : '—' }}{{ p.daysLeft !== null ? ' (' + left(p.daysLeft) + ')' : '' }}</b>
+						</div>
+						<div>
+							<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.HOURS' | translate }}</span>
+							<b
+								>{{ fm(p.minutes) }}{{ p.hourBudget ? ' / ' + p.hourBudget : '' }} h{{
+									budgetUse(p) !== null ? ' (' + budgetUse(p) + ' %)' : ''
+								}}</b
+							>
+						</div>
+						<div>
+							<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.THIS_MONTH' | translate }}</span>
+							<b>{{ fm(p.monthMinutes) }} h</b>
+						</div>
+						<div>
+							<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.TEAM_SIZE' | translate }}</span>
+							<b>{{ p.team.length }}</b>
+						</div>
+					</div>
+				</section>
+
+				<!-- Etapy procedury: not kept by Gauzy -->
+				@if (p.kind !== 'internal') {
+					<section class="sec">
+						<h6 class="subtitle">
+							{{ 'TASK_VIEWS.PROJECTS.STAGES' | translate }}
+							<span class="soon caption">{{ 'TASK_VIEWS.LEDGER.SOON' | translate }}</span>
+						</h6>
+						<p class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.STAGES_SOON' | translate }}</p>
+					</section>
+				}
+
+				<!-- Zadania -->
+				<section class="sec">
+					<h6 class="subtitle">{{ 'TASK_VIEWS.PROJECTS.TASKS' | translate }}</h6>
+					<div class="kb">
+						@for (b of buckets; track b) {
+							<div [attr.data-bucket]="b">
+								<b>{{ p.tasks[b] }}</b><span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.BUCKETS.' + b | translate }}</span>
+							</div>
+						}
+					</div>
+					<p class="caption">
+						<b>{{ p.inSprint }}</b>
+						{{ 'TASK_VIEWS.PROJECTS.IN_SPRINT' | translate: { sprint: sprintNames() || '—' } }}
+					</p>
+					<div class="btns">
+						<button nbButton size="small" status="primary" type="button" data-test="project-open-plan" (click)="openIn('plan', p)">
+							<nb-icon icon="external-link-outline"></nb-icon>{{ 'TASK_VIEWS.PROJECTS.OPEN_PLAN' | translate }}
+						</button>
+						<button nbButton size="small" status="basic" type="button" (click)="openIn('gantt', p)">
+							{{ 'TASK_VIEWS.GANTT.MENU' | translate }}
+						</button>
+					</div>
+				</section>
+
+				<!-- Zespół i godziny -->
+				<section class="sec">
+					<h6 class="subtitle">{{ 'TASK_VIEWS.PROJECTS.TEAM' | translate }}</h6>
+					@if (p.hours.length) {
+						@for (row of p.hours; track row.id) {
+							<div class="prow">
+								<span class="av" [class.mg]="row.manager">{{ initialsOf(row.name) }}</span>
+								<div class="who">
+									<span
+										>{{ row.name
+										}}@if (row.manager) {
+											<span class="caption text-hint"> · {{ 'TASK_VIEWS.PROJECTS.MANAGER' | translate }}</span>
+										}</span
+									>
+									<div class="bar"><i [style.width.%]="(row.minutes / selectedMax()) * 100"></i></div>
+								</div>
+								<b class="num">{{ fm(row.minutes) }} h</b>
+							</div>
+						}
+					} @else {
+						<p class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.NO_TEAM' | translate }}</p>
+					}
+					@if (!access().team) {
+						<p class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.ONLY_MINE_HOURS' | translate }}</p>
+					}
+				</section>
+
+				<!-- Finanse -->
+				<section class="sec" data-test="project-money">
+					<h6 class="subtitle">
+						{{ 'TASK_VIEWS.PROJECTS.MONEY' | translate }}
+						<span class="lock caption"><nb-icon icon="lock-outline"></nb-icon>{{ 'TASK_VIEWS.LEDGER.MANAGER_ONLY' | translate }}</span>
+					</h6>
+					@if (access().money && p.money; as m) {
+						<div class="facts">
+							<div>
+								<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.CONTRACT' | translate }}</span>
+								<b>{{ m.value ? money(m.value, m.currency) : '—' }}</b>
+							</div>
+							<div>
+								<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.COST' | translate }}</span>
+								<b>{{ money(m.cost, m.currency) }}</b>
+							</div>
+							<div>
+								<span class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.MARGIN' | translate }}</span>
+								<b [class.text-danger]="(m.margin ?? 0) < 0">{{ m.margin === null ? '—' : money(m.margin, m.currency) }}</b>
+							</div>
+						</div>
+						@if (m.used !== null) {
+							<div class="bar big"><i [style.width.%]="m.used > 100 ? 100 : m.used" [class.bad]="m.used > 100"></i></div>
+							<p class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.USED' | translate: { used: m.used } }}</p>
+						} @else {
+							<p class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.NO_VALUE' | translate }}</p>
+						}
+					} @else {
+						<p class="caption text-hint">{{ 'TASK_VIEWS.PROJECTS.MONEY_LOCKED' | translate }}</p>
+					}
+				</section>
+			</nb-card-body>
+		</nb-card>
+	</aside>
+}
