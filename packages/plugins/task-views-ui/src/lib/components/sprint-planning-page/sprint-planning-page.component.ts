@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
 	NbButtonModule,
 	NbCardModule,
@@ -135,6 +135,7 @@ export class SprintPlanningPageComponent implements OnInit {
 	private readonly availability = inject(TaskViewsAvailabilityService);
 	private readonly store = inject(Store);
 	private readonly router = inject(Router);
+	private readonly route = inject(ActivatedRoute, { optional: true });
 	private readonly toastr = inject(ToastrService);
 	private readonly locale = inject(LOCALE_ID);
 	private readonly destroyRef = inject(DestroyRef);
@@ -365,6 +366,9 @@ export class SprintPlanningPageComponent implements OnInit {
 	});
 
 	ngOnInit(): void {
+		// [GARD] `?project=<id>` (Projekty → „Otwórz w Planowanych zadaniach”): the board opens on that project.
+		const project = this.route?.snapshot?.queryParamMap?.get('project');
+		if (project) this.projectId.set(project);
 		const scope$ = combineLatest([this.availability.available$, this.availability.scope$]).pipe(
 			filter(([available, scope]) => available && !!scope),
 			map(([, scope]) => scope!),

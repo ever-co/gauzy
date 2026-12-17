@@ -13,6 +13,10 @@ import {
 	KEYBOARD_SETTINGS_LINK,
 	KEYBOARD_SETTINGS_NAV_ID,
 	KEYBOARD_SETTINGS_PATH,
+	PROJECTS_PORTFOLIO_LINK,
+	PROJECTS_PORTFOLIO_NAV_BEFORE,
+	PROJECTS_PORTFOLIO_NAV_ID,
+	PROJECTS_PORTFOLIO_PATH,
 	SETTINGS_NAV_SECTION_ID,
 	TASK_GANTT_LINK,
 	TASK_GANTT_NAV_ID,
@@ -172,6 +176,33 @@ export const TIME_LEDGER_PAGE_ROUTE: PluginRouteInput = {
 	}
 };
 
+/**
+ * [GARD] `/pages/projects-portfolio`: Projekty, the portfolio of the organization's projects (cards, list, time axis)
+ * with their tasks and hours, for anyone who may see the projects. Amounts follow `ledgerAccess` (managers only).
+ */
+export const PROJECTS_PORTFOLIO_PAGE_ROUTE: PluginRouteInput = {
+	location: 'page-sections',
+	path: PROJECTS_PORTFOLIO_PATH,
+	loadComponent: () =>
+		import('./components/projects-portfolio-page/projects-portfolio-page.component').then(
+			(m) => m.ProjectsPortfolioPageComponent
+		),
+	canActivate: [PermissionsGuard],
+	data: {
+		permissions: {
+			only: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_PROJECT_VIEW],
+			redirectTo: '/pages/dashboard'
+		},
+		selectors: {
+			project: false,
+			team: false,
+			employee: false,
+			date: false,
+			organization: true
+		}
+	}
+};
+
 /** Settings → Keyboard shortcuts (`/pages/settings/keyboard-shortcuts`), every signed-in user's own. */
 export const KEYBOARD_SETTINGS_ROUTE: PluginRouteInput = {
 	location: 'settings-sections',
@@ -280,6 +311,26 @@ export const TIME_LEDGER_NAV_ITEM = {
 	}
 };
 
+/** [GARD] Projekty: a top-level entry of the sidebar, right after Ewidencja czasu (in place of Gauzy's table). */
+export const PROJECTS_PORTFOLIO_NAV_ITEM = {
+	id: PROJECTS_PORTFOLIO_NAV_ID,
+	title: 'Projects',
+	icon: 'fas fa-book',
+	link: PROJECTS_PORTFOLIO_LINK,
+	pathMatch: 'prefix' as const,
+	data: {
+		translationKey: 'TASK_VIEWS.PROJECTS.MENU',
+		permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_PROJECT_VIEW]
+	}
+};
+
+/** [GARD] Adds Projekty to the sidebar (after Ewidencja czasu: both go before the same core section, in this order). */
+export function registerProjectsPortfolioEntry(injector: Injector): void {
+	injector
+		.get(NavMenuBuilderService)
+		.addNavMenuSection(PROJECTS_PORTFOLIO_NAV_ITEM as never, PROJECTS_PORTFOLIO_NAV_BEFORE);
+}
+
 /**
  * [GARD] Adds Ewidencja czasu to the sidebar. It reads Gauzy's own time logs, so unlike the task views it does not wait
  * for the task views extensions of the API.
@@ -354,6 +405,7 @@ const declarative = defineDeclarativePlugin('task-views', {
 		TASK_PLAN_PAGE_ROUTE,
 		TASK_GANTT_PAGE_ROUTE,
 		TIME_LEDGER_PAGE_ROUTE,
+		PROJECTS_PORTFOLIO_PAGE_ROUTE,
 		KEYBOARD_SETTINGS_ROUTE
 	],
 	extensions: [TASK_REFERENCE_EXTENSION],
@@ -375,5 +427,6 @@ export const TaskViewsUiPlugin: PluginUiDefinition = {
 		declarative.bootstrap?.(injector);
 		registerTaskViewsEntryPoints(injector);
 		registerTimeLedgerEntry(injector);
+		registerProjectsPortfolioEntry(injector);
 	}
 };

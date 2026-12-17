@@ -45,6 +45,18 @@ export const TIME_LEDGER_LINK = `/pages/${TIME_LEDGER_PATH}`;
 export const TIME_LEDGER_NAV_ID = 'time-ledger';
 export const TIME_LEDGER_NAV_BEFORE = 'employees';
 
+/**
+ * [GARD] Projekty: the office's portfolio of projects as cards, a list and a time axis (/pages/projects-portfolio), a
+ * top-level entry of the sidebar right after Ewidencja czasu. It takes the place of Gauzy's own table of projects in
+ * the sidebar; that table stays at /pages/organization/projects.
+ */
+export const PROJECTS_PORTFOLIO_PATH = 'projects-portfolio';
+export const PROJECTS_PORTFOLIO_LINK = `/pages/${PROJECTS_PORTFOLIO_PATH}`;
+export const PROJECTS_PORTFOLIO_NAV_ID = 'projects-portfolio';
+export const PROJECTS_PORTFOLIO_NAV_BEFORE = 'employees';
+/** Gauzy's own table of projects (kept, reachable from the page). */
+export const PROJECTS_STOCK_LINK = '/pages/organization/projects';
+
 /** Settings → Keyboard shortcuts (`settings-sections`). */
 export const KEYBOARD_SETTINGS_PATH = 'keyboard-shortcuts';
 export const KEYBOARD_SETTINGS_LINK = `/pages/settings/${KEYBOARD_SETTINGS_PATH}`;

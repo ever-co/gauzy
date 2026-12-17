@@ -30,7 +30,8 @@ import {
 	TASK_SPRINT_NAV_ID,
 	TASK_VIEWS_NAV_ID,
 	TASK_VIEWS_NAV_SECTION_ID,
-	TIME_LEDGER_NAV_ID
+	TIME_LEDGER_NAV_ID,
+	PROJECTS_PORTFOLIO_NAV_ID
 } from './task-views-ui.constants';
 import {
 	KEYBOARD_SETTINGS_ROUTE,
@@ -44,6 +45,9 @@ import {
 	TASK_VIEWS_PAGE_ROUTE,
 	TaskViewsUiPlugin,
 	registerTimeLedgerEntry,
+	registerProjectsPortfolioEntry,
+	PROJECTS_PORTFOLIO_NAV_ITEM,
+	PROJECTS_PORTFOLIO_PAGE_ROUTE,
 	TIME_LEDGER_NAV_ITEM,
 	TIME_LEDGER_PAGE_ROUTE
 } from './task-views-ui.plugin';
@@ -120,6 +124,24 @@ describe('TaskViewsUiPlugin', () => {
 		expect(addNavMenuSection).toHaveBeenCalledWith(TIME_LEDGER_NAV_ITEM, 'employees');
 		expect(TIME_LEDGER_NAV_ITEM).toMatchObject({ id: TIME_LEDGER_NAV_ID, link: '/pages/time-ledger' });
 		expect((pl as { LEDGER: { MENU: string } }).LEDGER.MENU).toBe('Ewidencja czasu');
+	});
+
+	it('[GARD] serves Projekty to project viewers, a top-level entry after Ewidencja czasu', () => {
+		expect(PROJECTS_PORTFOLIO_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'projects-portfolio' });
+		expect((PROJECTS_PORTFOLIO_PAGE_ROUTE.data?.['permissions'] as { only: PermissionsEnum[] }).only).toEqual([
+			PermissionsEnum.ALL_ORG_VIEW,
+			PermissionsEnum.ORG_PROJECT_VIEW
+		]);
+		expect(TaskViewsUiPlugin.routes).toContain(PROJECTS_PORTFOLIO_PAGE_ROUTE);
+		const addNavMenuSection = jest.fn();
+		registerProjectsPortfolioEntry({ get: () => ({ addNavMenuSection }) } as never);
+		expect(addNavMenuSection).toHaveBeenCalledWith(PROJECTS_PORTFOLIO_NAV_ITEM, 'employees');
+		expect(PROJECTS_PORTFOLIO_NAV_ITEM).toMatchObject({
+			id: PROJECTS_PORTFOLIO_NAV_ID,
+			link: '/pages/projects-portfolio'
+		});
+		expect((pl as { PROJECTS: { MENU: string } }).PROJECTS.MENU).toBe('Projekty');
+		expect((en as { PROJECTS: { MENU: string } }).PROJECTS.MENU).toBe('Projects');
 	});
 
 	it('shows nothing and listens to no key until the API serves the task views', () => {
