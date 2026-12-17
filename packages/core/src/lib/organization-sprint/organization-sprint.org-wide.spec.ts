@@ -367,7 +367,9 @@ describe('[GARD] organization-wide sprints', () => {
 				finishedCount: 1,
 				unfinishedCount: 2,
 				estimateSeconds: 5400,
-				workedSeconds: 9000
+				workedSeconds: 9000,
+				// [GARD] The logs here carry no employee: nobody to split the time between.
+				workedSecondsByEmployee: {}
 			});
 		});
 	});
