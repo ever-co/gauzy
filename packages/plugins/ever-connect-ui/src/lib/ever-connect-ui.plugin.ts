@@ -166,7 +166,9 @@ const declarative = defineDeclarativePlugin('ever-connect', {
 	location: 'integrations-sections',
 	options: { [EVER_APPS_PLUGIN_OPTION]: EVER_APP_CATALOG },
 	routes: [EVER_CONNECT_ROUTE, EVER_CONNECT_PROVISION_ROUTE],
-	extensions: [CHECK_ON_EVER_PLATFORM_EXTENSION, MEMBERS_NOTICE_EXTENSION, CONNECT_CARD_EXTENSION],
+	// GARD: the members/licence strip (MEMBERS_NOTICE_EXTENSION) is not registered — the installation runs
+	// under AGPL and the English strip confused the office; the definition stays for a later opt-in.
+	extensions: [CHECK_ON_EVER_PLATFORM_EXTENSION, CONNECT_CARD_EXTENSION],
 	permissionKeys: [PermissionsEnum.INTEGRATION_VIEW],
 	translationNamespace: 'EVER_CONNECT',
 	translations: { en }
