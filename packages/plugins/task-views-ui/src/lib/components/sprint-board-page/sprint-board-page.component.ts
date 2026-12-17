@@ -779,6 +779,15 @@ export class SprintBoardPageComponent implements OnInit {
 		return [user?.firstName ?? '', user?.lastName ?? ''].join(' ').trim() || id;
 	}
 
+	/** A member of the sprint's tasks by employee id. */
+	private memberOf(id: string) {
+		for (const task of this.tasks()) {
+			const member = (task.members ?? []).find((m) => String(m.id) === id);
+			if (member) return member;
+		}
+		return null;
+	}
+
 	/** [GARD] The planned hours of the sprint shown, changed by its creator. */
 	protected async editPlan(): Promise<void> {
 		const scope = this.scope();
