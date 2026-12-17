@@ -100,3 +100,89 @@ export function fromDateInput(value: string, endOfDay = false): Date | null {
 export function hoursOf(seconds: number): string {
 	return String(Math.round(((seconds || 0) / 3600) * 10) / 10).replace('.', ',');
 }
+
+/** [GARD] A sprint's planned hours: employee id → hours. */
+export type PlannedHours = Record<string, number>;
+
+/** A task as the planned hours read it: its estimate (seconds) and the people on it. */
+export interface EstimatedTask {
+	estimate?: number | string | null;
+	members?: ReadonlyArray<{ id?: unknown }> | null;
+}
+
+/** Hours rounded to two decimals. */
+export function roundHours(hours: number): number {
+	return Math.round((hours || 0) * 100) / 100;
+}
+
+/** Hours (a number) with a decimal comma, to at most two decimals, so a quarter hour shows as such ("12,25"). */
+export function formatHours(hours: number): string {
+	return String(roundHours(hours)).replace('.', ',');
+}
+
+/**
+ * [GARD] The hours of each person's tasks, by employee id: a task's estimate shared evenly by the people on it (a task
+ * of two people counts half to each), so the people's hours add up to the tasks'. Tasks with no one on them count to
+ * nobody.
+ */
+export function estimateHoursByPerson(tasks: readonly EstimatedTask[]): Map<string, number> {
+	const hours = new Map<string, number>();
+	for (const task of tasks) {
+		const people = (task.members ?? []).map((member) => String(member?.id ?? '')).filter(Boolean);
+		const seconds = Number(task.estimate) || 0;
+		if (!people.length || seconds <= 0) continue;
+		const share = seconds / 3600 / people.length;
+		for (const id of people) hours.set(id, (hours.get(id) ?? 0) + share);
+	}
+	return hours;
+}
+
+/** [GARD] The hours a person is planned for (0 when none). */
+export function plannedHoursOf(plan: PlannedHours | null | undefined, employeeId: string): number {
+	const hours = Number(plan?.[employeeId]);
+	return Number.isFinite(hours) && hours > 0 ? hours : 0;
+}
+
+/** [GARD] Everyone's planned hours together, and how many people have any. */
+export function planTotals(plan: PlannedHours | null | undefined): { hours: number; people: number } {
+	const values = Object.values(plan ?? {}).filter((hours) => Number.isFinite(hours) && hours > 0);
+	return { hours: values.reduce((sum, hours) => sum + hours, 0), people: values.length };
+}
+
+/**
+ * [GARD] The planned hours as the dialog's fields hold them (text, a comma or a dot for decimals) made into what is
+ * saved: numbers rounded to a quarter of an hour, without the empty fields and zeros. `null` when nobody is planned.
+ * A field that is not a number 0 to 1000 makes the whole answer `undefined` (the dialog refuses it).
+ */
+export function planFromFields(fields: Readonly<Record<string, string>>): PlannedHours | null | undefined {
+	const plan: PlannedHours = {};
+	for (const [employeeId, text] of Object.entries(fields)) {
+		const value = String(text ?? '').trim().replace(',', '.');
+		if (!value) continue;
+		const hours = Number(value);
+		if (!Number.isFinite(hours) || hours < 0 || hours > 1000) return undefined;
+		const rounded = Math.round(hours * 4) / 4;
+		if (rounded > 0) plan[employeeId] = rounded;
+	}
+	return Object.keys(plan).length ? plan : null;
+}
+
+/** [GARD] A saved plan as the dialog's fields show it ("12,5", "" for none). */
+export function fieldsFromPlan(plan: PlannedHours | null | undefined, employeeIds: readonly string[]): Record<string, string> {
+	return Object.fromEntries(
+		employeeIds.map((id) => [id, plannedHoursOf(plan, id) ? formatHours(plannedHoursOf(plan, id)) : ''])
+	);
+}
+
+/**
+ * [GARD] Whether the user may change a sprint's planned hours: the person who created the sprint, when they may manage
+ * sprints; for a sprint made before its creator was recorded, anyone who may manage sprints. The API checks the same.
+ */
+export function canEditPlan(
+	sprint: { createdByUserId?: string | null } | null | undefined,
+	userId: string | null | undefined,
+	canManage: boolean
+): boolean {
+	if (!sprint || !canManage) return false;
+	return !sprint.createdByUserId || (!!userId && String(sprint.createdByUserId) === String(userId));
+}
