@@ -28,7 +28,8 @@ import {
 	TASK_PLAN_NAV_ID,
 	TASK_SPRINT_NAV_ID,
 	TASK_VIEWS_NAV_ID,
-	TASK_VIEWS_NAV_SECTION_ID
+	TASK_VIEWS_NAV_SECTION_ID,
+	TIME_LEDGER_NAV_ID
 } from './task-views-ui.constants';
 import {
 	KEYBOARD_SETTINGS_ROUTE,
@@ -39,7 +40,10 @@ import {
 	TASK_REFERENCE_EXTENSION,
 	TASK_VIEWS_CHILD_ROUTES,
 	TASK_VIEWS_PAGE_ROUTE,
-	TaskViewsUiPlugin
+	TaskViewsUiPlugin,
+	registerTimeLedgerEntry,
+	TIME_LEDGER_NAV_ITEM,
+	TIME_LEDGER_PAGE_ROUTE
 } from './task-views-ui.plugin';
 import en from '../i18n/en.json';
 import pl from '../i18n/pl.json';
@@ -97,6 +101,20 @@ describe('TaskViewsUiPlugin', () => {
 		expect(land({ userId: 'u1', organizationId: 'org' })).toBe(VIEW);
 		expect(land({ user: { id: 'u2' }, selectedOrganization: { id: 'org' } })).toBe('built-in/mine');
 		localStorage.clear();
+	});
+
+	it('[GARD] serves Ewidencja czasu to time trackers and org viewers, a top-level entry right after Zadania', () => {
+		expect(TIME_LEDGER_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'time-ledger' });
+		expect((TIME_LEDGER_PAGE_ROUTE.data?.['permissions'] as { only: PermissionsEnum[] }).only).toEqual([
+			PermissionsEnum.ALL_ORG_VIEW,
+			PermissionsEnum.TIME_TRACKER
+		]);
+		expect(TaskViewsUiPlugin.routes).toContain(TIME_LEDGER_PAGE_ROUTE);
+		const addNavMenuSection = jest.fn();
+		registerTimeLedgerEntry({ get: () => ({ addNavMenuSection }) } as never);
+		expect(addNavMenuSection).toHaveBeenCalledWith(TIME_LEDGER_NAV_ITEM, 'employees');
+		expect(TIME_LEDGER_NAV_ITEM).toMatchObject({ id: TIME_LEDGER_NAV_ID, link: '/pages/time-ledger' });
+		expect((pl as { LEDGER: { MENU: string } }).LEDGER.MENU).toBe('Ewidencja czasu');
 	});
 
 	it('shows nothing and listens to no key until the API serves the task views', () => {

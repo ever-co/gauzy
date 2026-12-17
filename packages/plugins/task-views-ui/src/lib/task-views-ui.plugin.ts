@@ -30,7 +30,11 @@ import {
 	TASK_VIEWS_NAV_ID,
 	TASK_VIEWS_NAV_SECTION_ID,
 	TASK_VIEWS_PATH,
-	TASK_VIEWS_SECTIONS_LOCATION
+	TASK_VIEWS_SECTIONS_LOCATION,
+	TIME_LEDGER_LINK,
+	TIME_LEDGER_NAV_BEFORE,
+	TIME_LEDGER_NAV_ID,
+	TIME_LEDGER_PATH
 } from './task-views-ui.constants';
 import { registerGlobalShortcuts } from './keyboard/global-shortcuts';
 import { browserStorage, DEFAULT_VIEW, readLastView, viewPath } from './models/last-view';
@@ -128,6 +132,31 @@ export const TASK_PLAN_PAGE_ROUTE: PluginRouteInput = {
 	data: TASK_VIEWS_PAGE_ROUTE.data
 };
 
+/**
+ * [GARD] `/pages/time-ledger`: Ewidencja czasu, for anyone who tracks time or views the organization. What each reader
+ * sees inside (their own hours, everyone's, amounts) follows their permissions (see `ledgerAccess`).
+ */
+export const TIME_LEDGER_PAGE_ROUTE: PluginRouteInput = {
+	location: 'page-sections',
+	path: TIME_LEDGER_PATH,
+	loadComponent: () =>
+		import('./components/time-ledger-page/time-ledger-page.component').then((m) => m.TimeLedgerPageComponent),
+	canActivate: [PermissionsGuard],
+	data: {
+		permissions: {
+			only: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.TIME_TRACKER],
+			redirectTo: '/pages/dashboard'
+		},
+		selectors: {
+			project: false,
+			team: false,
+			employee: false,
+			date: false,
+			organization: true
+		}
+	}
+};
+
 /** Settings → Keyboard shortcuts (`/pages/settings/keyboard-shortcuts`), every signed-in user's own. */
 export const KEYBOARD_SETTINGS_ROUTE: PluginRouteInput = {
 	location: 'settings-sections',
@@ -210,6 +239,27 @@ export const TASK_MY_NAV_ITEM = {
 	}
 };
 
+/** [GARD] Ewidencja czasu: a top-level entry of the sidebar, right after Zadania. */
+export const TIME_LEDGER_NAV_ITEM = {
+	id: TIME_LEDGER_NAV_ID,
+	title: 'Time ledger',
+	icon: 'fas fa-business-time',
+	link: TIME_LEDGER_LINK,
+	pathMatch: 'prefix' as const,
+	data: {
+		translationKey: 'TASK_VIEWS.LEDGER.MENU',
+		permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.TIME_TRACKER]
+	}
+};
+
+/**
+ * [GARD] Adds Ewidencja czasu to the sidebar. It reads Gauzy's own time logs, so unlike the task views it does not wait
+ * for the task views extensions of the API.
+ */
+export function registerTimeLedgerEntry(injector: Injector): void {
+	injector.get(NavMenuBuilderService).addNavMenuSection(TIME_LEDGER_NAV_ITEM as never, TIME_LEDGER_NAV_BEFORE);
+}
+
 /** The Settings → Keyboard shortcuts entry. */
 export const KEYBOARD_SETTINGS_NAV_ITEM = {
 	id: KEYBOARD_SETTINGS_NAV_ID,
@@ -273,6 +323,7 @@ const declarative = defineDeclarativePlugin('task-views', {
 		TASK_SPRINT_PAGE_ROUTE,
 		TASK_MY_PAGE_ROUTE,
 		TASK_PLAN_PAGE_ROUTE,
+		TIME_LEDGER_PAGE_ROUTE,
 		KEYBOARD_SETTINGS_ROUTE
 	],
 	extensions: [TASK_REFERENCE_EXTENSION],
@@ -293,5 +344,6 @@ export const TaskViewsUiPlugin: PluginUiDefinition = {
 	bootstrap: (injector: Injector) => {
 		declarative.bootstrap?.(injector);
 		registerTaskViewsEntryPoints(injector);
+		registerTimeLedgerEntry(injector);
 	}
 };
