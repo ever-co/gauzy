@@ -57,6 +57,8 @@
 					"node_modules/@ng-select/ng-select/themes/default.theme.css",
 					"node_modules/streamdown/styles.css",
 					"node_modules/@svar-ui/react-kanban/dist/index.css",
+					"node_modules/@svar-ui/react-grid/dist/index.css",
+					"node_modules/@svar-ui/react-gantt/dist/index.css",
 					"node_modules/katex/dist/katex.min.css"
 				],
 				"scripts": ["node_modules/chart.js/dist/chart.umd.min.js"],
@@ -249,6 +251,8 @@
 					"node_modules/@ng-select/ng-select/themes/default.theme.css",
 					"node_modules/streamdown/styles.css",
 					"node_modules/@svar-ui/react-kanban/dist/index.css",
+					"node_modules/@svar-ui/react-grid/dist/index.css",
+					"node_modules/@svar-ui/react-gantt/dist/index.css",
 					"node_modules/katex/dist/katex.min.css"
 				],
 				"scripts": ["node_modules/chart.js/dist/chart.umd.min.js"],
@@ -368,6 +372,8 @@
 					"node_modules/@ng-select/ng-select/themes/default.theme.css",
 					"node_modules/streamdown/styles.css",
 					"node_modules/@svar-ui/react-kanban/dist/index.css",
+					"node_modules/@svar-ui/react-grid/dist/index.css",
+					"node_modules/@svar-ui/react-gantt/dist/index.css",
 					"node_modules/katex/dist/katex.min.css"
 				],
 				"scripts": ["node_modules/chart.js/dist/chart.umd.min.js"],

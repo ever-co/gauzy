@@ -24,6 +24,7 @@ import {
 	KEYBOARD_SETTINGS_NAV_ID,
 	SETTINGS_NAV_SECTION_ID,
 	TASK_VIEW_ACTIONS_SLOT,
+	TASK_GANTT_NAV_ID,
 	TASK_MY_NAV_ID,
 	TASK_PLAN_NAV_ID,
 	TASK_SPRINT_NAV_ID,
@@ -34,6 +35,7 @@ import {
 	KEYBOARD_SETTINGS_ROUTE,
 	lastViewRedirect,
 	registerTaskViewsEntryPoints,
+	TASK_GANTT_PAGE_ROUTE,
 	TASK_MY_PAGE_ROUTE,
 	TASK_PLAN_PAGE_ROUTE,
 	TASK_REFERENCE_EXTENSION,
@@ -78,6 +80,9 @@ describe('TaskViewsUiPlugin', () => {
 		// [GARD] Planowane zadania: its own page, for the same readers as the views.
 		expect(TASK_PLAN_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'task-planning' });
 		expect(TASK_PLAN_PAGE_ROUTE.data?.['permissions']).toEqual(TASK_VIEWS_PAGE_ROUTE.data?.['permissions']);
+		// [GARD] Harmonogram (Gantt): its own page, for the same readers as the views.
+		expect(TASK_GANTT_PAGE_ROUTE).toMatchObject({ location: 'page-sections', path: 'task-gantt' });
+		expect(TASK_GANTT_PAGE_ROUTE.data?.['permissions']).toEqual(TASK_VIEWS_PAGE_ROUTE.data?.['permissions']);
 		expect(TaskViewsUiPlugin.extensions).toEqual([TASK_REFERENCE_EXTENSION]);
 		expect(TASK_VIEW_ACTIONS_SLOT).toBe(PAGE_EXTENSION_SLOTS.TASK_VIEW_ACTIONS);
 	});
@@ -118,7 +123,8 @@ describe('TaskViewsUiPlugin', () => {
 				expect.objectContaining({ id: TASK_VIEWS_NAV_ID }),
 				expect.objectContaining({ id: TASK_PLAN_NAV_ID }),
 				expect.objectContaining({ id: TASK_MY_NAV_ID }),
-				expect.objectContaining({ id: TASK_SPRINT_NAV_ID })
+				expect.objectContaining({ id: TASK_SPRINT_NAV_ID }),
+				expect.objectContaining({ id: TASK_GANTT_NAV_ID })
 			],
 			TASK_VIEWS_NAV_SECTION_ID
 		);

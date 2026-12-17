@@ -1,0 +1,215 @@
+@if (scope() === null) {
+	<nb-card class="checking" [nbSpinner]="true" nbSpinnerSize="large" nbSpinnerStatus="primary">
+		<nb-card-body></nb-card-body>
+	</nb-card>
+} @else {
+	<!-- [GARD] One card, as the Sprint tab: the header holds the title, the filters and the view's buttons; the body is the chart. -->
+	<nb-card class="gantt-page" data-test="gantt-page" [nbSpinner]="loading() || busy()" nbSpinnerStatus="primary">
+		<nb-card-header class="page-head">
+			<div class="head-row">
+				<div class="view-title">
+					<h4 data-test="gantt-title">{{ 'TASK_VIEWS.GANTT.TITLE' | translate }}</h4>
+					<span class="text-hint caption">{{ 'TASK_VIEWS.VIEW.COUNT' | translate: { count: shownTasks().length } }}</span>
+				</div>
+				<div class="tools">
+					<div class="filters">
+						<!-- Which sprints: the current one by default, up to six at once; none picked → the projects picked, in every sprint. -->
+						@if (sprintsRead()) {
+							@for (list of [sprintsNewestFirst()]; track list) {
+								<nb-select
+									class="sprint-select"
+									size="small"
+									multiple
+									data-test="gantt-sprint-select"
+									[attr.aria-label]="'TASK_VIEWS.GANTT.SPRINT_FILTER' | translate"
+									[placeholder]="'TASK_VIEWS.GANTT.NO_SPRINT' | translate"
+									[selected]="sprintIds()"
+									(selectedChange)="pickSprints($event)"
+								>
+									<nb-select-label>{{ sprintLabel() }}</nb-select-label>
+									@for (item of list; track item.id) {
+										<nb-option [value]="item.id">{{ item.name }}</nb-option>
+									}
+								</nb-select>
+							}
+						}
+						<nb-select
+							class="project-select"
+							size="small"
+							multiple
+							data-test="gantt-project-select"
+							[placeholder]="'TASK_VIEWS.SPRINT.ALL_PROJECTS' | translate"
+							[attr.aria-label]="'TASK_VIEWS.GANTT.PROJECT_FILTER' | translate"
+							[selected]="projectIds()"
+							(selectedChange)="pickProjects($event)"
+						>
+							@for (project of projects(); track project.id) {
+								<nb-option [value]="project.id">
+									{{ project.id === noProject ? ('TASK_VIEWS.SPRINT.NO_PROJECT' | translate) : project.name }}
+									@if (project.count !== null) {
+										({{ project.count }})
+									}
+								</nb-option>
+							}
+						</nb-select>
+						<nb-select
+							class="employee-select"
+							size="small"
+							data-test="gantt-employee-select"
+							[attr.aria-label]="'TASK_VIEWS.MY.PERSON_FILTER' | translate"
+							[selected]="employeeId() ?? everyoneValue"
+							(selectedChange)="pickEmployee($event)"
+						>
+							<nb-select-label>{{ pickedPersonLabel() }}</nb-select-label>
+							<nb-option [value]="everyoneValue">{{ 'TASK_VIEWS.SPRINT.EVERYONE' | translate }}</nb-option>
+							@for (person of people(); track person.id) {
+								<nb-option [value]="person.id">{{ personLabel(person) }}</nb-option>
+							}
+						</nb-select>
+						@if (current() && !isOnCurrent()) {
+							<button nbButton size="small" status="basic" type="button" (click)="currentSprint()">
+								{{ 'TASK_VIEWS.SPRINT.TODAY' | translate }}
+							</button>
+						}
+					</div>
+					<div class="actions">
+						<div class="toggle" role="group" [attr.aria-label]="'TASK_VIEWS.GANTT.GROUP_BY' | translate">
+							<button
+								nbButton
+								size="small"
+								type="button"
+								data-test="gantt-group-project"
+								[status]="groupBy() === 'project' ? 'primary' : 'basic'"
+								[attr.aria-pressed]="groupBy() === 'project'"
+								(click)="setGroupBy('project')"
+							>
+								{{ 'TASK_VIEWS.GANTT.BY_PROJECT' | translate }}
+							</button>
+							<button
+								nbButton
+								size="small"
+								type="button"
+								data-test="gantt-group-person"
+								[status]="groupBy() === 'person' ? 'primary' : 'basic'"
+								[attr.aria-pressed]="groupBy() === 'person'"
+								(click)="setGroupBy('person')"
+							>
+								{{ 'TASK_VIEWS.GANTT.BY_PERSON' | translate }}
+							</button>
+						</div>
+						<div class="toggle" role="group" [attr.aria-label]="'TASK_VIEWS.GANTT.ZOOM' | translate">
+							@for (step of ['day', 'week', 'month']; track step) {
+								<button
+									nbButton
+									size="small"
+									type="button"
+									[attr.data-test]="'gantt-zoom-' + step"
+									[status]="zoom() === step ? 'primary' : 'basic'"
+									[attr.aria-pressed]="zoom() === step"
+									(click)="setZoom($any(step))"
+								>
+									{{ 'TASK_VIEWS.GANTT.ZOOM_' + step.toUpperCase() | translate }}
+								</button>
+							}
+						</div>
+						<button nbButton size="small" status="basic" type="button" data-test="gantt-today" (click)="goToday()">
+							<nb-icon icon="calendar-outline"></nb-icon>
+							{{ 'TASK_VIEWS.GANTT.TODAY' | translate }}
+						</button>
+						<button
+							nbButton
+							size="small"
+							ghost
+							type="button"
+							[nbTooltip]="(folded() ? 'TASK_VIEWS.GANTT.EXPAND_ALL' : 'TASK_VIEWS.GANTT.COLLAPSE_ALL') | translate"
+							[attr.aria-label]="(folded() ? 'TASK_VIEWS.GANTT.EXPAND_ALL' : 'TASK_VIEWS.GANTT.COLLAPSE_ALL') | translate"
+							(click)="toggleAll()"
+						>
+							<nb-icon [icon]="folded() ? 'expand-outline' : 'collapse-outline'"></nb-icon>
+						</button>
+						<button
+							nbButton
+							size="small"
+							ghost
+							type="button"
+							[nbTooltip]="'TASK_VIEWS.SPRINT.REFRESH' | translate"
+							[attr.aria-label]="'TASK_VIEWS.SPRINT.REFRESH' | translate"
+							[disabled]="loading()"
+							(click)="loadTasks()"
+						>
+							<nb-icon icon="refresh-outline"></nb-icon>
+						</button>
+					</div>
+				</div>
+			</div>
+			<!-- One thin line: the colours of the bars, and what is drawn from the sprint or not drawn at all. -->
+			<div class="facts caption" data-test="gantt-facts">
+				@for (item of legend(); track item.tone) {
+					<span class="legend-item"><span class="swatch" [attr.data-tone]="item.tone"></span>{{ item.label }}</span>
+				}
+				<span class="legend-item"><span class="swatch overdue"></span>{{ 'TASK_VIEWS.TIMELINE.OVERDUE' | translate }}</span>
+				@if (layout().sprintDatedCount) {
+					<span class="legend-item">
+						<span class="swatch from-sprint"></span>
+						{{ 'TASK_VIEWS.GANTT.FROM_SPRINT_COUNT' | translate: { count: layout().sprintDatedCount } }}
+					</span>
+				}
+				@if (layout().undatedIds.length) {
+					<span class="text-hint">{{ 'TASK_VIEWS.GANTT.UNDATED_COUNT' | translate: { count: layout().undatedIds.length } }}</span>
+				}
+				@if (canEdit()) {
+					<span class="text-hint drag-hint">{{ 'TASK_VIEWS.GANTT.DRAG_HINT' | translate }}</span>
+				}
+			</div>
+		</nb-card-header>
+
+		<nb-card-body class="view">
+			@if (failed()) {
+				<p class="state">
+					{{ 'TASK_VIEWS.ERROR' | translate }}
+					<button nbButton size="tiny" status="primary" type="button" (click)="loadSprints()">
+						{{ 'TASK_VIEWS.RETRY' | translate }}
+					</button>
+				</p>
+			} @else if (!loading() && source().kind === 'none') {
+				<p class="state" data-test="gantt-pick">{{ 'TASK_VIEWS.GANTT.PICK' | translate }}</p>
+			} @else if (!loading() && !treeTasks().length) {
+				<p class="state" data-test="gantt-empty">{{ 'TASK_VIEWS.GANTT.EMPTY' | translate }}</p>
+			} @else {
+				@if (truncated(); as total) {
+					<p class="truncated caption text-hint">
+						{{ 'TASK_VIEWS.GANTT.TRUNCATED' | translate: { shown: tasks().length, total: total } }}
+					</p>
+				}
+				<!-- SVAR React Gantt (MIT): the groups and their tasks on the left, the bars on the calendar on the right. -->
+				<div class="gantt-host" [gaReactHost]="chart" [props]="chartProps()"></div>
+			}
+		</nb-card-body>
+	</nb-card>
+
+	@if (undo(); as pending) {
+		<div class="undo-bar" role="status" aria-live="polite" data-test="gantt-undo">
+			<nb-icon class="undo-icon" icon="checkmark-circle-2-outline" aria-hidden="true"></nb-icon>
+			<span class="undo-text">{{ pending.message }}</span>
+			@if (pending.request) {
+				<span class="undo-divider" aria-hidden="true"></span>
+				<button nbButton size="small" ghost type="button" class="undo-action" [disabled]="busy()" (click)="undoLast()">
+					<nb-icon icon="undo-outline"></nb-icon>
+					{{ 'TASK_VIEWS.BULK.UNDO' | translate }}
+				</button>
+			}
+			<span class="undo-divider" aria-hidden="true"></span>
+			<button
+				nbButton
+				size="small"
+				ghost
+				type="button"
+				class="undo-close"
+				[attr.aria-label]="'TASK_VIEWS.DIALOG.CLOSE' | translate"
+				(click)="clearUndo()"
+			>
+				<nb-icon icon="close-outline"></nb-icon>
+			</button>
+		</div>
+	}
+}

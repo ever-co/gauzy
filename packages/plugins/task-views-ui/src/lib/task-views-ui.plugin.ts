@@ -14,6 +14,9 @@ import {
 	KEYBOARD_SETTINGS_NAV_ID,
 	KEYBOARD_SETTINGS_PATH,
 	SETTINGS_NAV_SECTION_ID,
+	TASK_GANTT_LINK,
+	TASK_GANTT_NAV_ID,
+	TASK_GANTT_PATH,
 	TASK_MY_LINK,
 	TASK_MY_NAV_ID,
 	TASK_MY_PATH,
@@ -128,6 +131,18 @@ export const TASK_PLAN_PAGE_ROUTE: PluginRouteInput = {
 	data: TASK_VIEWS_PAGE_ROUTE.data
 };
 
+/**
+ * [GARD] `/pages/task-gantt`: Harmonogram (Gantt), the tasks of the sprints (or projects) picked as bars on a calendar,
+ * grouped by project or by person, with the sprints shaded behind them.
+ */
+export const TASK_GANTT_PAGE_ROUTE: PluginRouteInput = {
+	location: 'page-sections',
+	path: TASK_GANTT_PATH,
+	loadComponent: () => import('./components/gantt-page/gantt-page.component').then((m) => m.GanttPageComponent),
+	canActivate: [PermissionsGuard],
+	data: TASK_VIEWS_PAGE_ROUTE.data
+};
+
 /** Settings → Keyboard shortcuts (`/pages/settings/keyboard-shortcuts`), every signed-in user's own. */
 export const KEYBOARD_SETTINGS_ROUTE: PluginRouteInput = {
 	location: 'settings-sections',
@@ -210,6 +225,19 @@ export const TASK_MY_NAV_ITEM = {
 	}
 };
 
+/** [GARD] The Tasks → Harmonogram (Gantt) entry, below Sprint. */
+export const TASK_GANTT_NAV_ITEM = {
+	id: TASK_GANTT_NAV_ID,
+	title: 'Gantt',
+	icon: 'fas fa-stream',
+	link: TASK_GANTT_LINK,
+	pathMatch: 'prefix' as const,
+	data: {
+		translationKey: 'TASK_VIEWS.GANTT.MENU',
+		permissionKeys: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW]
+	}
+};
+
 /** The Settings → Keyboard shortcuts entry. */
 export const KEYBOARD_SETTINGS_NAV_ITEM = {
 	id: KEYBOARD_SETTINGS_NAV_ID,
@@ -244,7 +272,8 @@ export function registerTaskViewsEntryPoints(injector: Injector): Subscription {
 					{ ...TASK_VIEWS_NAV_ITEM, data: { ...TASK_VIEWS_NAV_ITEM.data, hide } },
 					{ ...TASK_PLAN_NAV_ITEM, data: { ...TASK_PLAN_NAV_ITEM.data, hide } },
 					{ ...TASK_MY_NAV_ITEM, data: { ...TASK_MY_NAV_ITEM.data, hide } },
-					{ ...TASK_SPRINT_NAV_ITEM, data: { ...TASK_SPRINT_NAV_ITEM.data, hide } }
+					{ ...TASK_SPRINT_NAV_ITEM, data: { ...TASK_SPRINT_NAV_ITEM.data, hide } },
+					{ ...TASK_GANTT_NAV_ITEM, data: { ...TASK_GANTT_NAV_ITEM.data, hide } }
 				] as never,
 				TASK_VIEWS_NAV_SECTION_ID
 			);
@@ -273,6 +302,7 @@ const declarative = defineDeclarativePlugin('task-views', {
 		TASK_SPRINT_PAGE_ROUTE,
 		TASK_MY_PAGE_ROUTE,
 		TASK_PLAN_PAGE_ROUTE,
+		TASK_GANTT_PAGE_ROUTE,
 		KEYBOARD_SETTINGS_ROUTE
 	],
 	extensions: [TASK_REFERENCE_EXTENSION],
