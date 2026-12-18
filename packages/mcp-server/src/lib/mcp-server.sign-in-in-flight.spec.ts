@@ -323,7 +323,7 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 
 			const call = callTimerStatus(server);
 			const hasAnswered = answered(call);
-			// A timer given such a delay fires after a millisecond
+			// Without a cap on its delay, the timer of the wait would fire after a millisecond
 			await new Promise((resolve) => setTimeout(resolve, 25));
 			await turns();
 			expect(hasAnswered()).toBe(false);
