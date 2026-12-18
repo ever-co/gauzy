@@ -8,6 +8,7 @@ import { AiProviderAnthropicPlugin } from '@gauzy/plugin-ai-provider-anthropic';
 import { AiProviderOpenAiPlugin } from '@gauzy/plugin-ai-provider-openai';
 import { AiProviderOpenRouterPlugin } from '@gauzy/plugin-ai-provider-openrouter';
 import { AiProviderVercelGatewayPlugin } from '@gauzy/plugin-ai-provider-vercel-gateway';
+import { AiProviderAimlapiPlugin } from '@gauzy/plugin-ai-provider-aimlapi';
 import { AiProviderGauzyAiPlugin } from '@gauzy/plugin-ai-provider-gauzy-ai';
 import { AiProviderGeminiPlugin } from '@gauzy/plugin-ai-provider-gemini';
 import { AiProviderGrokPlugin } from '@gauzy/plugin-ai-provider-grok';
@@ -277,6 +278,7 @@ export const plugins = [
 	AiProviderOpenAiPlugin,
 	AiProviderOpenRouterPlugin,
 	AiProviderVercelGatewayPlugin,
+	AiProviderAimlapiPlugin,
 	// Gauzy AI provider is registered but chat is not routed through it yet (see plugin README).
 	AiProviderGauzyAiPlugin,
 	AiProviderGeminiPlugin,

@@ -110,6 +110,7 @@
 		"@gauzy/plugin-soundshot": "^0.1.0",
 		"@gauzy/plugin-registry": "^0.1.0",
 		"@gauzy/plugin-ai-chat": "^0.1.0",
+		"@gauzy/plugin-ai-provider-aimlapi": "^0.1.0",
 		"@gauzy/plugin-ai-provider-anthropic": "^0.1.0",
 		"@gauzy/plugin-ai-provider-deepgram": "^0.1.0",
 		"@gauzy/plugin-ai-provider-elevenlabs": "^0.1.0",

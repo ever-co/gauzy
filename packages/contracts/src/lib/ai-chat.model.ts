@@ -13,6 +13,8 @@ export enum AiProviderEnum {
 	OPENAI = 'openai',
 	OPENROUTER = 'openrouter',
 	VERCEL_GATEWAY = 'vercel-gateway',
+	/** AI/ML API — OpenAI-compatible gateway to chat models from many vendors. */
+	AIMLAPI = 'aimlapi',
 	GAUZY_AI = 'gauzy-ai',
 	GEMINI = 'gemini',
 	GROK = 'grok',

@@ -17,9 +17,9 @@
  *   except OpenAI: that icon was dropped in v16, so it comes from v15.0.0.
  *   simple-icons ships no `xai`/`grok` slug, so Grok (xAI) reuses the `x` mark.
  *   `mistralai`, `deepgram` and `elevenlabs` come from the same v16.27.1 set.
- * - `groq`, `speaches`, `localai`, `whisper-cpp` and `openai-compatible` have
- *   no mark in simple-icons, so they get generic glyphs drawn for this page
- *   (a bolt, a microphone, a server, a waveform and a plug). These are
+ * - `aimlapi`, `groq`, `speaches`, `localai`, `whisper-cpp` and `openai-compatible`
+ *   have no mark in simple-icons, so they get generic glyphs drawn for this page
+ *   (a node graph, a bolt, a microphone, a server, a waveform and a plug). These are
  *   descriptive pictograms, not the projects' own logos.
  * - `gauzy-ai` is this repository's own logo — the very artwork the Integrations
  *   page renders (apps/api/src/assets/seed/integrations/gauzy-ai.svg). It is
@@ -97,6 +97,15 @@ export const PROVIDER_LOGOS: Readonly<Record<string, IProviderLogo>> = {
 	'vercel-gateway': {
 		viewBox: '0 0 24 24',
 		paths: ['m12 1.608 12 20.784H0Z']
+	},
+
+	// AI/ML API — generic glyph (a node graph: one key routed to many models).
+	aimlapi: {
+		viewBox: '0 0 24 24',
+		paths: [
+			'M12 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM5 16a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm14 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z',
+			'm11 7.7 2 0-.1 4.1 4.3 4.6-1.5 1.4-3.7-4-3.7 4-1.5-1.4 4.3-4.6Z'
+		]
 	},
 
 	// Anthropic — monochrome by design (brand hex #191919).

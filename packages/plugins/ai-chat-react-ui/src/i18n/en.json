@@ -119,7 +119,7 @@
 			"VIA_ENV": "Managed via server environment",
 			"UPDATED": "Updated {{date}}",
 			"EMPTY_TITLE": "No AI providers yet",
-			"EMPTY_PROVIDERS": "Gauzy AI · OpenRouter · Vercel AI Gateway · Anthropic · OpenAI · Gemini · Grok · Groq · Mistral · LocalAI · OpenAI-compatible — voice: Deepgram · ElevenLabs · Speaches · whisper.cpp"
+			"EMPTY_PROVIDERS": "Gauzy AI · OpenRouter · Vercel AI Gateway · AI/ML API · Anthropic · OpenAI · Gemini · Grok · Groq · Mistral · LocalAI · OpenAI-compatible — voice: Deepgram · ElevenLabs · Speaches · whisper.cpp"
 		},
 		"CATALOG": {
 			"FILTER_ALL": "All",

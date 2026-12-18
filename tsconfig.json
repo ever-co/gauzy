@@ -28,6 +28,7 @@
 			"@gauzy/plugin-ai-provider-vercel-gateway": [
 				"./packages/plugins/ai-provider-vercel-gateway/src/index.ts"
 			],
+			"@gauzy/plugin-ai-provider-aimlapi": ["./packages/plugins/ai-provider-aimlapi/src/index.ts"],
 			"@gauzy/plugin-ai-provider-gauzy-ai": ["./packages/plugins/ai-provider-gauzy-ai/src/index.ts"],
 			"@gauzy/plugin-ai-provider-gemini": ["./packages/plugins/ai-provider-gemini/src/index.ts"],
 			"@gauzy/plugin-ai-provider-grok": ["./packages/plugins/ai-provider-grok/src/index.ts"],
