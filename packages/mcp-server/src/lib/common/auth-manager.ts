@@ -668,6 +668,33 @@ export class AuthManager {
 	}
 
 	/**
+	 * Waits for the sign-in in flight whose session the current caller acts with, if any. A tool reads the tenant and
+	 * the organization of that session before it sends anything: called while the server was still signing in at
+	 * start, it found none and answered that nobody was logged in.
+	 *
+	 * A token refresh is not waited for here: it leaves the tenant and the organization as they are, and the request
+	 * the tool then makes waits for it (see {@link ensureValidTokenOnceSettled}).
+	 *
+	 * @param timeoutMs How long to wait at most. A sign-in that hangs goes on after that.
+	 * @returns Whether no sign-in was in flight any more when the wait ended.
+	 */
+	public async whenSignInSettled(timeoutMs: number): Promise<boolean> {
+		const deadline = Date.now() + timeoutMs;
+
+		for (;;) {
+			const pending = this.pendingAuth();
+			if (!pending || pending.isRefresh) {
+				return true;
+			}
+
+			const remaining = deadline - Date.now();
+			if (remaining <= 0 || !(await settlesWithin(pending.settled, remaining))) {
+				return false;
+			}
+		}
+	}
+
+	/**
 	 * The login or the refresh in flight whose token the current caller's next request would carry, if any
 	 */
 	private pendingAuth(): IPendingAuth | null {

@@ -1,0 +1,428 @@
+import type { Client as SdkClient } from '@modelcontextprotocol/sdk/client/index.js';
+import type { GauzyApiClient } from './common/api-client';
+import type { runWithAuthKey as RunWithAuthKey } from './common/auth-context';
+import type { AuthManager } from './common/auth-manager';
+import type { ExtendedMcpServer } from './mcp-server';
+
+/**
+ * The server signs in as it starts (GAUZY_AUTO_LOGIN) and does not wait for the answer. Most tools read the tenant and
+ * the organization of the signed-in user before they send anything: called meanwhile, such a tool found none and
+ * answered "Organization ID not available. Please ensure you are logged in", though the same call a few seconds later
+ * worked. A tool now waits for the sign-in in flight before it runs, for as long as a request may take.
+ */
+
+// Every test starts a server of its own with every tool of the package, and the first one compiles them
+jest.setTimeout(120000);
+
+const API_TOKEN = `gzp_${'A1b2-C3d4_'.repeat(4)}xyz`;
+const OPERATOR = { email: 'operator@example.com', password: 'operator-password' };
+const LINA = { email: 'lina@example.com', password: 'lina-password' };
+
+const mockEnvironment = {
+	production: false,
+	envName: 'test',
+	nodeEnv: 'test',
+	mcpAppName: 'Gauzy MCP Server',
+	appId: 'co.gauzy.mcp-server',
+	baseUrl: 'http://api.test',
+	apiTimeout: 1000,
+	debug: false,
+	auth: { autoLogin: true, email: OPERATOR.email, password: OPERATOR.password, apiToken: '' }
+};
+jest.mock('./environments/environment', () => ({ environment: mockEnvironment }));
+
+// What a tool writes to the log when it fails is not what these tests read
+jest.mock('@nestjs/common', () => {
+	class SilentLogger {
+		log = () => undefined;
+		warn = () => undefined;
+		error = () => undefined;
+		debug = () => undefined;
+	}
+	return { ...jest.requireActual('@nestjs/common'), Logger: SilentLogger };
+});
+
+interface IFakeRequest {
+	method: string;
+	url: string;
+	authorization?: string;
+	params?: Record<string, unknown>;
+	body?: Record<string, unknown>;
+}
+
+interface IFakeReply {
+	status: number;
+	data?: unknown;
+}
+
+type FakeRoute = (request: IFakeRequest) => IFakeReply | Promise<IFakeReply>;
+
+/** The API the server talks to in a test: each test answers its requests, when it chooses to */
+let mockServer: FakeRoute;
+const mockRequests: IFakeRequest[] = [];
+
+/** Takes the place of axios' HTTP adapter: nothing leaves the process */
+async function mockAdapter(config: any) {
+	const { AxiosError } = jest.requireActual('axios');
+	const request: IFakeRequest = {
+		method: String(config.method).toUpperCase(),
+		url: config.url,
+		authorization: config.headers?.Authorization,
+		params: config.params,
+		body: config.data ? JSON.parse(config.data) : undefined
+	};
+	mockRequests.push(request);
+	const reply = await mockServer(request);
+	const response = { data: reply.data, status: reply.status, statusText: '', headers: {}, config, request: {} };
+	if (reply.status >= 400) {
+		throw new AxiosError(
+			`Request failed with status code ${reply.status}`,
+			'ERR_BAD_REQUEST',
+			config,
+			{},
+			response
+		);
+	}
+	return response;
+}
+
+jest.mock('axios', () => {
+	const actual = jest.requireActual('axios');
+	const create = (config: Record<string, unknown>) => actual.default.create({ ...config, adapter: mockAdapter });
+	return { ...actual, __esModule: true, default: { ...actual.default, create } };
+});
+
+/** An access token the server reads an expiry from, an hour ahead; its subject names whose it is */
+const accessToken = (name: string) =>
+	[
+		Buffer.from(JSON.stringify({ alg: 'none' })).toString('base64url'),
+		Buffer.from(JSON.stringify({ sub: name, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url'),
+		'signature'
+	].join('.');
+
+const TIMER_STATUS = '/api/timesheet/timer/status';
+const OPERATOR_SCOPE = { tenantId: 'tenant-1', organizationId: 'organization-1' };
+const LINA_SCOPE = { tenantId: 'tenant-2', organizationId: 'organization-2' };
+const UNAUTHORIZED: IFakeReply = { status: 401, data: { statusCode: 401, message: 'Unauthorized' } };
+const RUNNING = { running: false };
+/** What a tool that reads the tenant and the organization first answers when its caller has no session */
+const NO_ORGANIZATION = 'Organization ID not available';
+
+/** What `POST /api/auth/login` answers to credentials it accepts */
+const signedIn = (token: string): IFakeReply => ({
+	status: 200,
+	data: { token, refresh_token: 'refresh-1', user: { id: `user-of-${token}` } }
+});
+
+/** Whose access token a request carries */
+const subjectOf = (request: IFakeRequest): string | undefined => {
+	const payload = request.authorization?.split('.')[1];
+	return payload ? JSON.parse(Buffer.from(payload, 'base64url').toString()).sub : undefined;
+};
+
+/** What `GET /api/user/me` answers: the tenant and the organization of whoever the token is */
+const me = (request: IFakeRequest): IFakeReply => {
+	const scope = subjectOf(request) === 'lina' ? LINA_SCOPE : OPERATOR_SCOPE;
+	return {
+		status: 200,
+		data: { id: 'user-1', tenantId: scope.tenantId, employee: { organizationId: scope.organizationId } }
+	};
+};
+
+const callsTo = (url: string) => mockRequests.filter((request) => request.url === url);
+
+/**
+ * The API: a test answers the routes of a sign-in; every other route answers as the API does, 401 to a request that
+ * carries no token
+ */
+function serve(routes: { login?: FakeRoute; exchange?: FakeRoute }) {
+	mockServer = (request) => {
+		if (request.url === '/api/auth/login' && routes.login) {
+			return routes.login(request);
+		}
+		if (request.url === '/api/auth/api-token/exchange' && routes.exchange) {
+			return routes.exchange(request);
+		}
+		if (request.url === '/api/user/me') {
+			return me(request);
+		}
+		return request.authorization ? { status: 200, data: RUNNING } : UNAUTHORIZED;
+	};
+}
+
+/** An answer the API gives only when the test lets it */
+function heldAnswer() {
+	let give!: (reply: IFakeReply) => void;
+	const reply = new Promise<IFakeReply>((resolve) => (give = resolve));
+	return { reply, give };
+}
+
+/** Lets everything that can run now run: a tool that waits for nothing has answered by then */
+async function turns(): Promise<void> {
+	for (let turn = 0; turn < 20; turn++) {
+		await new Promise((resolve) => setImmediate(resolve));
+	}
+}
+
+interface IStartedServer {
+	server: ExtendedMcpServer;
+	apiClient: GauzyApiClient;
+	authManager: AuthManager;
+	runWithAuthKey: typeof RunWithAuthKey;
+}
+
+/** Starts the server as a deployment does: it signs in at once, and this does not wait for the answer */
+function startServer(): IStartedServer {
+	let started: IStartedServer;
+	jest.isolateModules(() => {
+		started = {
+			apiClient: require('./common/api-client').apiClient,
+			authManager: require('./common/auth-manager').authManager,
+			runWithAuthKey: require('./common/auth-context').runWithAuthKey,
+			server: require('./mcp-server').createMcpServer().server
+		};
+	});
+	return started;
+}
+
+/** Starts the server and waits for the sign-in it starts with to end */
+async function startServerSignedIn(): Promise<IStartedServer> {
+	const started = startServer();
+	while (started.authManager.getAuthStatus().isLoginInProgress) {
+		await new Promise((resolve) => setImmediate(resolve));
+	}
+	return started;
+}
+
+/** What a tool answered, read the same way whichever transport called it: its text, or why it failed */
+interface IToolOutcome {
+	text: string;
+	hasFailed: boolean;
+}
+
+interface IToolAnswer {
+	content?: { type: string; text?: string }[];
+	isError?: boolean;
+}
+
+const textOf = (answer: IToolAnswer) => (answer.content ?? []).map((part) => part.text ?? '').join('\n');
+
+/** Calls `timer_status` as the HTTP and WebSocket transports do */
+const callTimerStatus = (server: ExtendedMcpServer): Promise<IToolOutcome> =>
+	server.invokeTool('timer_status', {}).then(
+		(answer) => ({ text: textOf(answer as IToolAnswer), hasFailed: false }),
+		(error: Error) => ({ text: error.message, hasFailed: true })
+	);
+
+/** Whether the call has an answer yet, however it ends */
+function answered(call: Promise<unknown>): () => boolean {
+	let hasAnswered = false;
+	void call.then(
+		() => (hasAnswered = true),
+		() => (hasAnswered = true)
+	);
+	return () => hasAnswered;
+}
+
+describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
+	beforeEach(() => {
+		mockEnvironment.apiTimeout = 1000;
+		mockEnvironment.auth = { autoLogin: true, email: OPERATOR.email, password: OPERATOR.password, apiToken: '' };
+		mockRequests.length = 0;
+	});
+
+	describe('a tool that reads the organization before it sends anything', () => {
+		it('is held for the sign-in the server starts with, and then acts for its tenant and organization', async () => {
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server } = startServer();
+
+			const call = callTimerStatus(server);
+			const hasAnswered = answered(call);
+			await turns();
+			expect(hasAnswered()).toBe(false);
+
+			const token = accessToken('operator');
+			signIn.give(signedIn(token));
+
+			expect(await call).toEqual({ text: JSON.stringify(RUNNING, null, 2), hasFailed: false });
+			expect(callsTo(TIMER_STATUS).map((request) => request.params)).toEqual([OPERATOR_SCOPE]);
+			expect(callsTo(TIMER_STATUS).map((request) => request.authorization)).toEqual([`Bearer ${token}`]);
+		});
+
+		it('is held the same way over an SDK transport, as stdio is', async () => {
+			const { Client } = jest.requireActual('@modelcontextprotocol/sdk/client/index.js');
+			const { InMemoryTransport } = jest.requireActual('@modelcontextprotocol/sdk/inMemory.js');
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server } = startServer();
+			const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+			const client: SdkClient = new Client({ name: 'sign-in-spec-client', version: '0.0.0' });
+			await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+			try {
+				const call = client.callTool({ name: 'timer_status', arguments: {} });
+				const hasAnswered = answered(call);
+				await turns();
+				expect(hasAnswered()).toBe(false);
+
+				signIn.give(signedIn(accessToken('operator')));
+				const answer = (await call) as IToolAnswer;
+
+				expect(answer.isError).toBeFalsy();
+				expect(textOf(answer)).toBe(JSON.stringify(RUNNING, null, 2));
+				expect(callsTo(TIMER_STATUS).map((request) => request.params)).toEqual([OPERATOR_SCOPE]);
+			} finally {
+				await client.close();
+				await server.close();
+			}
+		});
+
+		it('is held the same way for a sign-in with GAUZY_API_TOKEN', async () => {
+			mockEnvironment.auth = { autoLogin: true, email: '', password: '', apiToken: API_TOKEN };
+			const exchange = heldAnswer();
+			serve({ exchange: () => exchange.reply });
+			const { server } = startServer();
+
+			const call = callTimerStatus(server);
+			const hasAnswered = answered(call);
+			await turns();
+			expect(hasAnswered()).toBe(false);
+
+			exchange.give({ status: 200, data: { token: accessToken('exchanged') } });
+
+			expect(await call).toEqual({ text: JSON.stringify(RUNNING, null, 2), hasFailed: false });
+			expect(callsTo(TIMER_STATUS).map((request) => request.params)).toEqual([OPERATOR_SCOPE]);
+		});
+
+		it('CONTROL: answers at once when the server is signed in', async () => {
+			serve({ login: () => signedIn(accessToken('operator')) });
+			const { server } = await startServerSignedIn();
+
+			expect(await callTimerStatus(server)).toEqual({ text: JSON.stringify(RUNNING, null, 2), hasFailed: false });
+			expect(callsTo(TIMER_STATUS).map((request) => request.params)).toEqual([OPERATOR_SCOPE]);
+		});
+	});
+
+	describe('a sign-in that gives no session', () => {
+		it('holds the tool until the sign-in has failed, and then answers as without a session', async () => {
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server } = startServer();
+
+			const call = callTimerStatus(server);
+			const hasAnswered = answered(call);
+			await turns();
+			expect(hasAnswered()).toBe(false);
+
+			signIn.give(UNAUTHORIZED);
+			const outcome = await call;
+
+			expect(outcome.hasFailed).toBe(true);
+			expect(outcome.text).toContain(NO_ORGANIZATION);
+			expect(callsTo(TIMER_STATUS)).toHaveLength(0);
+		});
+
+		it('holds the tool no longer than a request may take when the sign-in does not end', async () => {
+			mockEnvironment.apiTimeout = 60;
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server } = startServer();
+			const calledAt = Date.now();
+
+			const outcome = await callTimerStatus(server);
+
+			expect(Date.now() - calledAt).toBeGreaterThanOrEqual(50);
+			expect(outcome.hasFailed).toBe(true);
+			expect(outcome.text).toContain(NO_ORGANIZATION);
+
+			signIn.give(UNAUTHORIZED);
+			await turns();
+		});
+	});
+
+	describe('over HTTP and WebSocket', () => {
+		it('holds a caller on this machine without a login of its own, which acts as the auto-login account', async () => {
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server, runWithAuthKey } = startServer();
+
+			const call = runWithAuthKey('session-local', () => callTimerStatus(server), { sharesAutoLogin: true });
+			const hasAnswered = answered(call);
+			await turns();
+			expect(hasAnswered()).toBe(false);
+
+			signIn.give(signedIn(accessToken('operator')));
+
+			expect(await call).toEqual({ text: JSON.stringify(RUNNING, null, 2), hasFailed: false });
+			expect(callsTo(TIMER_STATUS).map((request) => request.params)).toEqual([OPERATOR_SCOPE]);
+		});
+
+		it('CONTROL: does not hold a caller from elsewhere, which never acts as that account', async () => {
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server, runWithAuthKey } = startServer();
+
+			const outcome = await runWithAuthKey('session-remote', () => callTimerStatus(server), {
+				sharesAutoLogin: false
+			});
+
+			expect(outcome.hasFailed).toBe(true);
+			expect(outcome.text).toContain(NO_ORGANIZATION);
+			expect(callsTo(TIMER_STATUS)).toHaveLength(0);
+
+			signIn.give(UNAUTHORIZED);
+			await turns();
+		});
+
+		it("holds a session for its own sign-in in flight, and then acts for that login's organization", async () => {
+			const linaSignIn = heldAnswer();
+			serve({
+				login: (request) =>
+					request.body?.email === LINA.email ? linaSignIn.reply : signedIn(accessToken('operator'))
+			});
+			const { server, apiClient, runWithAuthKey } = await startServerSignedIn();
+
+			const call = runWithAuthKey(
+				'session-lina',
+				() => {
+					void apiClient.login(LINA.email, LINA.password);
+					return callTimerStatus(server);
+				},
+				{ sharesAutoLogin: true }
+			);
+			const hasAnswered = answered(call);
+			await turns();
+			expect(hasAnswered()).toBe(false);
+
+			linaSignIn.give(signedIn(accessToken('lina')));
+
+			expect(await call).toEqual({ text: JSON.stringify(RUNNING, null, 2), hasFailed: false });
+			expect(callsTo(TIMER_STATUS).map((request) => request.params)).toEqual([LINA_SCOPE]);
+		});
+
+		it('CONTROL: does not hold a session with a login of its own for the sign-in of the auto-login account', async () => {
+			const operatorSignIn = heldAnswer();
+			serve({
+				login: (request) =>
+					request.body?.email === LINA.email ? signedIn(accessToken('lina')) : operatorSignIn.reply
+			});
+			const { server, apiClient, runWithAuthKey } = startServer();
+
+			const outcome = await runWithAuthKey(
+				'session-lina',
+				async () => {
+					await apiClient.login(LINA.email, LINA.password);
+					return callTimerStatus(server);
+				},
+				{ sharesAutoLogin: true }
+			);
+
+			expect(outcome).toEqual({ text: JSON.stringify(RUNNING, null, 2), hasFailed: false });
+			expect(callsTo(TIMER_STATUS).map((request) => request.params)).toEqual([LINA_SCOPE]);
+
+			operatorSignIn.give(signedIn(accessToken('operator')));
+			await turns();
+		});
+	});
+});
