@@ -81,6 +81,9 @@ const describeConfiguredLoginFailure = (reason: string): string => {
 	return `The MCP server is not signed in to the Gauzy API: the sign-in with GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD failed (${quotable})`;
 };
 
+/** The longest delay a timer counts: given a longer one, it fires at once */
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
+
 /**
  * Waits for a login or a refresh in flight, for `timeoutMs` at most.
  *
@@ -88,7 +91,8 @@ const describeConfiguredLoginFailure = (reason: string): string => {
  */
 const settlesWithin = (pending: Promise<unknown>, timeoutMs: number): Promise<boolean> =>
 	new Promise<boolean>((resolve) => {
-		const timer = setTimeout(() => resolve(false), timeoutMs);
+		// An API_TIMEOUT beyond what a timer counts would end the wait at once
+		const timer = setTimeout(() => resolve(false), Math.min(timeoutMs, MAX_TIMER_DELAY_MS));
 		// The wait alone does not keep the process running
 		timer.unref?.();
 		const settle = () => {

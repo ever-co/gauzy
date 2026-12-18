@@ -185,13 +185,33 @@ function startServer(): IStartedServer {
 	return started;
 }
 
+/** Waits for the sign-in in flight to end, whatever it gives */
+async function signInEnded(authManager: AuthManager): Promise<void> {
+	while (authManager.getAuthStatus().isLoginInProgress) {
+		await new Promise((resolve) => setImmediate(resolve));
+	}
+}
+
 /** Starts the server and waits for the sign-in it starts with to end */
 async function startServerSignedIn(): Promise<IStartedServer> {
 	const started = startServer();
-	while (started.authManager.getAuthStatus().isLoginInProgress) {
-		await new Promise((resolve) => setImmediate(resolve));
-	}
+	await signInEnded(started.authManager);
 	return started;
+}
+
+/** Connects an SDK client to the server over an SDK transport, the way a stdio client reaches it */
+async function overSdkTransport(server: ExtendedMcpServer, use: (client: SdkClient) => Promise<void>): Promise<void> {
+	const { Client } = jest.requireActual('@modelcontextprotocol/sdk/client/index.js');
+	const { InMemoryTransport } = jest.requireActual('@modelcontextprotocol/sdk/inMemory.js');
+	const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+	const client: SdkClient = new Client({ name: 'sign-in-spec-client', version: '0.0.0' });
+	await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+	try {
+		await use(client);
+	} finally {
+		await client.close();
+		await server.close();
+	}
 }
 
 /** What a tool answered, read the same way whichever transport called it: its text, or why it failed */
@@ -251,16 +271,11 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 		});
 
 		it('is held the same way over an SDK transport, as stdio is', async () => {
-			const { Client } = jest.requireActual('@modelcontextprotocol/sdk/client/index.js');
-			const { InMemoryTransport } = jest.requireActual('@modelcontextprotocol/sdk/inMemory.js');
 			const signIn = heldAnswer();
 			serve({ login: () => signIn.reply });
 			const { server } = startServer();
-			const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-			const client: SdkClient = new Client({ name: 'sign-in-spec-client', version: '0.0.0' });
-			await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
-			try {
+			await overSdkTransport(server, async (client) => {
 				const call = client.callTool({ name: 'timer_status', arguments: {} });
 				const hasAnswered = answered(call);
 				await turns();
@@ -272,10 +287,50 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 				expect(answer.isError).toBeFalsy();
 				expect(textOf(answer)).toBe(JSON.stringify(RUNNING, null, 2));
 				expect(callsTo(TIMER_STATUS).map((request) => request.params)).toEqual([OPERATOR_SCOPE]);
-			} finally {
-				await client.close();
-				await server.close();
-			}
+			});
+		});
+
+		it('does not run once the sign-in has ended when its client cancelled the call meanwhile', async () => {
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server, authManager } = startServer();
+
+			await overSdkTransport(server, async (client) => {
+				const cancel = new AbortController();
+				const call = client.callTool({ name: 'timer_status', arguments: {} }, undefined, {
+					signal: cancel.signal
+				});
+				const hasAnswered = answered(call);
+				await turns();
+				expect(hasAnswered()).toBe(false);
+
+				// The client gives up on the call and tells the server so
+				cancel.abort();
+				await turns();
+				signIn.give(signedIn(accessToken('operator')));
+				await signInEnded(authManager);
+				await turns();
+
+				expect(callsTo(TIMER_STATUS)).toHaveLength(0);
+			});
+		});
+
+		it('is held when a request may take longer than a timer counts', async () => {
+			mockEnvironment.apiTimeout = 2 ** 32;
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server } = startServer();
+
+			const call = callTimerStatus(server);
+			const hasAnswered = answered(call);
+			// A timer given such a delay fires after a millisecond
+			await new Promise((resolve) => setTimeout(resolve, 25));
+			await turns();
+			expect(hasAnswered()).toBe(false);
+
+			signIn.give(signedIn(accessToken('operator')));
+
+			expect(await call).toEqual({ text: JSON.stringify(RUNNING, null, 2), hasFailed: false });
 		});
 
 		it('is held the same way for a sign-in with GAUZY_API_TOKEN', async () => {

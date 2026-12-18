@@ -12,6 +12,12 @@ interface IRegisteredToolFunctions {
 	callback?: unknown;
 }
 
+/** What the SDK hands a tool about the call itself */
+interface IToolCallExtra {
+	/** Aborted when the client cancels the call */
+	signal?: AbortSignal;
+}
+
 /** A tool waits for the sign-in for as long as the request it then makes may take */
 const signInWaitMs = (): number => {
 	const timeout = Number(environment.apiTimeout);
@@ -27,6 +33,7 @@ const signInWaitMs = (): number => {
  * "Organization ID not available. Please ensure you are logged in", and the same call a few seconds later worked.
  *
  * The wait is bounded, and a tool then runs whatever the sign-in gave: without a session it answers as it does today.
+ * A call cancelled during the wait does not run.
  * Both ways a tool is called go through the function wrapped here: the SDK's own handler (stdio) and
  * `ExtendedMcpServer.invokeTool` (HTTP, WebSocket).
  */
@@ -42,6 +49,14 @@ export function holdToolsForSignIn(server: McpServer): void {
 
 		tool[key] = async function (this: unknown, ...args: unknown[]): Promise<unknown> {
 			await authManager.whenSignInSettled(signInWaitMs());
+
+			// A call its client cancelled during the wait does not run: nobody reads its answer any more, and it
+			// may write. The SDK gives the call's signal last, after the arguments when the tool takes any.
+			const extra = args[args.length - 1] as IToolCallExtra | undefined;
+			if (extra?.signal?.aborted) {
+				throw new Error('The tool call was cancelled while the server was signing in');
+			}
+
 			return run.apply(this, args);
 		};
 	}
