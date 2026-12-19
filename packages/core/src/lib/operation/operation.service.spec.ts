@@ -968,6 +968,70 @@ describe('driving an operation forwards', () => {
 		expect(steps.rows[0].status).toBe('RUNNING');
 	});
 
+	it('lets a first step at order 0 checkpoint, and refuses its checkpoint once it has completed', async () => {
+		const { service, registry, operations, define } = runtime();
+		const [first, second] = define(['reserve', 'charge']).steps;
+		let snapshot: Row | undefined;
+		let staleCheckpoint: (() => Promise<void>) | undefined;
+		let staleError: unknown;
+
+		registry.register(TYPE, {
+			steps: [
+				{
+					...first,
+					order: 0,
+					async invoke(_input, context) {
+						context.variables.done = ['first'];
+						await context.checkpointVariables!();
+						snapshot = structuredClone(operations.rows[0].state as Row);
+						staleCheckpoint = context.checkpointVariables;
+						return { output: {} };
+					}
+				},
+				{
+					...second,
+					order: 1,
+					async invoke(_input, context) {
+						// An attempt of the completed order-0 step that is still running somewhere must not write.
+						context.variables.done = ['stale'];
+						staleError = await staleCheckpoint!().catch((error: unknown) => error);
+						delete context.variables.done;
+						return { output: {} };
+					}
+				}
+			]
+		});
+		const { operation } = await service.start({ type: TYPE, input: { cartId: CART } });
+		await service.execute(operation.id as string);
+
+		expect(snapshot).toMatchObject({ cursor: 0, variables: { done: ['first'] } });
+		expect(staleError).toMatchObject({ code: 'OPERATION_LEASE_LOST' });
+		expect(operations.rows[0].status).toBe('COMPLETED');
+	});
+
+	it('hands a compensator no checkpoint, so compensation never fails on one', async () => {
+		const { service, registry, define } = runtime();
+		const definition = define(['reserve', 'charge'], { failsAt: 'charge' });
+		let offered: unknown = 'not called';
+
+		registry.register(TYPE, {
+			steps: [
+				{
+					...definition.steps[0],
+					async compensate(_data, context) {
+						offered = context.checkpointVariables;
+					}
+				},
+				definition.steps[1]
+			]
+		});
+		const { operation } = await service.start({ type: TYPE, input: {} });
+		const result = await service.execute(operation.id as string);
+
+		expect(offered).toBeUndefined();
+		expect(result.operation.status).toBe('COMPENSATED');
+	});
+
 	it('gives a step its input explicitly: the request, the shared variables and the earlier outputs', async () => {
 		const { service, registry, trace, define } = runtime();
 

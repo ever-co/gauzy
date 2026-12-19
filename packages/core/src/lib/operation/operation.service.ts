@@ -1474,7 +1474,13 @@ export class OperationService extends CrudService<Operation> {
 			try {
 				await this.renewLease(operation, ownerId, leaseMs);
 
-				const context = this.createStepContext(operation, step, attempt, variables, leaseMs);
+				// A compensator gets no checkpoint: the operation is COMPENSATING, not RUNNING, so every checkpoint
+				// would fail as a lost lease and mark the step COMPENSATION_FAILED. A compensator re-runs from the
+				// start on retry, as the contract says.
+				const context: IOperationStepContext = {
+					...this.createStepContext(operation, step, attempt, variables, leaseMs),
+					checkpointVariables: undefined
+				};
 
 				await this.runWithTimeout(
 					Promise.resolve(definition.compensate!(step.compensationData, context)),
@@ -1818,7 +1824,11 @@ export class OperationService extends CrudService<Operation> {
 						row.status !== OperationStatus.RUNNING ||
 						!row.leaseExpiresAt ||
 						new Date(row.leaseExpiresAt).getTime() <= Date.now() ||
-						(row.state?.cursor ?? 0) >= step.order
+						// This step already completed (its output is recorded in the same write as the cursor), or a
+						// later one did. Not `cursor >= order`: a new operation's cursor is 0 before any step has
+						// completed, which read as "the step at order 0 is done" and refused that step's checkpoints.
+						Object.prototype.hasOwnProperty.call(asRecord(row.state?.stepOutputs), step.name) ||
+						(row.state?.cursor ?? 0) > step.order
 					) {
 						throw new OperationLeaseLostError(operationId, checkpointOwner ?? '', row.lockedBy ?? '');
 					}
