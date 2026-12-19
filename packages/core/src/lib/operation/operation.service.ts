@@ -1345,8 +1345,6 @@ export class OperationService extends CrudService<Operation> {
 	): Promise<{ operation: Operation; failure?: IOperationError }> {
 		const retry = definition.retry;
 		const maxAttempts = Math.max(1, retry?.maxAttempts ?? 1);
-		// Step-local mutations must not leak into a managed row before an accepted checkpoint or completion.
-		const variables = structuredClone(asRecord(operation.state?.variables));
 
 		let attempt = step.attemptCount ?? 0;
 		let current = operation;
@@ -1361,6 +1359,11 @@ export class OperationService extends CrudService<Operation> {
 
 			try {
 				current = await this.renewLease(current, ownerId, leaseMs);
+
+				// A copy per attempt, from the row as it stands: step-local changes reach the row only through
+				// an accepted checkpoint or the completion, so what an attempt changed before it threw or
+				// timed out is dropped, while what it checkpointed is where the next attempt starts.
+				const variables = structuredClone(asRecord(current.state?.variables));
 
 				// This invocation's own marker: once it has returned, thrown or timed out, a checkpoint it
 				// still makes is refused, while the next invocation of the same step gets a fresh one.

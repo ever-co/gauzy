@@ -1111,6 +1111,44 @@ describe('driving an operation forwards', () => {
 		expect(trace.keys[0]).toBe(`${operation.id}:charge`);
 	});
 
+	it('starts each attempt from the stored variables, so a failed attempt keeps only what it checkpointed', async () => {
+		const { service, registry, operations } = runtime();
+		let attempts = 0;
+
+		registry.register(TYPE, {
+			steps: [
+				{
+					name: 'charge',
+					order: 0,
+					retry: { maxAttempts: 2, baseMs: 0 },
+					async invoke(_input, context) {
+						attempts += 1;
+
+						if (attempts === 1) {
+							context.variables.kept = true;
+							await context.checkpointVariables!();
+							// Set after the checkpoint, by an attempt that then fails: never stored.
+							context.variables.leaked = true;
+							throw new Error('the provider timed out');
+						}
+
+						// The second attempt starts from what the first one checkpointed, and nothing else.
+						expect(context.variables).toEqual({ kept: true });
+						context.variables.charged = true;
+						return {};
+					}
+				}
+			]
+		});
+
+		const { operation } = await service.start({ type: TYPE, input: {} });
+		const result = await service.execute(operation.id as string);
+
+		expect(attempts).toBe(2);
+		expect(result.operation.status).toBe('COMPLETED');
+		expect((operations.rows[0].state as Row).variables).toEqual({ kept: true, charged: true });
+	});
+
 	it('reports the current state instead of executing when another worker holds the lease', async () => {
 		const { service, registry, trace, define } = runtime();
 
