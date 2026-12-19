@@ -1362,13 +1362,22 @@ export class OperationService extends CrudService<Operation> {
 			try {
 				current = await this.renewLease(current, ownerId, leaseMs);
 
-				const context = this.createStepContext(current, step, attempt, variables, leaseMs);
+				// This invocation's own marker: once it has returned, thrown or timed out, a checkpoint it
+				// still makes is refused, while the next invocation of the same step gets a fresh one.
+				const invocation = { settled: false };
+				const context = this.createStepContext(current, step, attempt, variables, leaseMs, invocation);
 				const input = await this.resolveStepInput(current, step);
-				const result = await this.runWithTimeout(
-					Promise.resolve(definition.invoke(input, context)),
-					definition.timeoutMs,
-					step.name
-				);
+				let result: unknown;
+
+				try {
+					result = await this.runWithTimeout(
+						Promise.resolve(definition.invoke(input, context)),
+						definition.timeoutMs,
+						step.name
+					);
+				} finally {
+					invocation.settled = true;
+				}
 
 				// A step that returned nothing performed its effect without producing output, which is
 				// not a failure: the empty result stands in for it and the columns take their defaults.
@@ -1790,6 +1799,8 @@ export class OperationService extends CrudService<Operation> {
 	 * @param step The step.
 	 * @param attempt The 1-based attempt.
 	 * @param variables The shared variables.
+	 * @param invocation The invocation's marker: `settled` once the invocation has returned, thrown or
+	 *   timed out, after which its checkpoints are refused.
 	 * @returns The context.
 	 */
 	private createStepContext(
@@ -1797,7 +1808,8 @@ export class OperationService extends CrudService<Operation> {
 		step: OperationStep,
 		attempt: number,
 		variables: Record<string, unknown>,
-		leaseMs: number
+		leaseMs: number,
+		invocation: { readonly settled: boolean } = { settled: false }
 	): IOperationStepContext {
 		const operationId = operation.id as ID;
 		const checkpointOwner = operation.lockedBy;
@@ -1824,11 +1836,12 @@ export class OperationService extends CrudService<Operation> {
 						row.status !== OperationStatus.RUNNING ||
 						!row.leaseExpiresAt ||
 						new Date(row.leaseExpiresAt).getTime() <= Date.now() ||
-						// This step already completed (its output is recorded in the same write as the cursor), or a
-						// later one did. Not `cursor >= order`: a new operation's cursor is 0 before any step has
-						// completed, which read as "the step at order 0 is done" and refused that step's checkpoints.
-						Object.prototype.hasOwnProperty.call(asRecord(row.state?.stepOutputs), step.name) ||
-						(row.state?.cursor ?? 0) > step.order
+						// The invocation that owns this context has returned, thrown or timed out: a callback it
+						// left running must not write over the steps after it. Not the cursor or the recorded
+						// outputs: a new operation's cursor is 0 before any step has completed, and a step that
+						// compensation undid keeps both when `retry` runs it again, so either one refused the
+						// checkpoints of an invocation that is the live one.
+						invocation.settled
 					) {
 						throw new OperationLeaseLostError(operationId, checkpointOwner ?? '', row.lockedBy ?? '');
 					}

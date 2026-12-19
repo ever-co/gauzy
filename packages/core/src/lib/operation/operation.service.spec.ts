@@ -1496,6 +1496,56 @@ describe('retrying an operation that failed', () => {
 		expect(retried.operation.status).toBe('COMPLETED');
 	});
 
+	it('lets a step that compensation undid checkpoint again when the retry runs it', async () => {
+		const { service, registry, operations, trace } = runtime();
+		let charges = 0;
+
+		registry.register(TYPE, {
+			steps: [
+				{
+					name: 'reserve',
+					order: 0,
+					async invoke(_input, context) {
+						trace.invoked.push('reserve');
+						// The first pass recorded this step's output and cursor, and compensation keeps both.
+						context.variables.reserved = ((context.variables.reserved as number | undefined) ?? 0) + 1;
+						await context.checkpointVariables!();
+						return { compensationData: { reservationId: 'R1' } };
+					},
+					compensate: async () => {
+						trace.compensated.push('reserve');
+					}
+				},
+				{
+					name: 'charge',
+					order: 1,
+					invoke: async () => {
+						trace.invoked.push('charge');
+						charges += 1;
+
+						if (charges === 1) {
+							throw new Error('the card was declined');
+						}
+
+						return {};
+					}
+				}
+			]
+		});
+
+		const { operation } = await service.start({ type: TYPE, input: {} });
+		const failed = await service.execute(operation.id as string);
+
+		expect(failed.operation.status).toBe('COMPENSATED');
+		expect(trace.compensated).toEqual(['reserve']);
+
+		const retried = await service.retry(operation.id as string);
+
+		expect(trace.invoked).toEqual(['reserve', 'charge', 'reserve', 'charge']);
+		expect(retried.operation.status).toBe('COMPLETED');
+		expect(operations.rows[0].status).toBe('COMPLETED');
+	});
+
 	it('hands an operation whose compensation gave up back to the compensation walk', async () => {
 		const { service, registry, trace, steps } = runtime();
 		let compensatorWorks = false;
