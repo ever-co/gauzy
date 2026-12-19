@@ -35,14 +35,29 @@ import {
 } from './../../core/entities/internal';
 import {
 	ColumnIndex,
+	MigrationKeyColumn,
+	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToMany,
 	MultiORMManyToOne,
+	MultiORMPartialUniqueIndex,
 	VirtualMultiOrmColumn
 } from '../../core/decorators/entity';
 import { billingRateColumn } from '../../shared/pipes/billing-rate.transform';
 import { MikroOrmTimeLogRepository } from './repository/mikro-orm-time-log.repository';
+
+/**
+ * The employee while the row is a live running timer the desktop did not upload, and NULL otherwise. Virtual: `time_log`
+ * is the largest table, and a stored column would rewrite every row.
+ */
+const RUNNING_TIMER_KEY: MigrationKeyColumn = {
+	name: 'runningTimerKey',
+	type: 'varchar',
+	length: 36,
+	expression: "IF(`isRunning` = 1 AND `deletedAt` IS NULL AND `source` <> 'DESKTOP', `employeeId`, NULL)",
+	storage: 'VIRTUAL'
+};
 
 /**
  * The organization-wide statistics filter on no employee, hence the second index.
@@ -52,11 +67,14 @@ import { MikroOrmTimeLogRepository } from './repository/mikro-orm-time-log.repos
 @ColumnIndex('IDX_time_log_tenant_org_started', ['tenantId', 'organizationId', 'startedAt'])
 // One running timer run per employee (`AddTimeLogOneRunningTimerPerEmployee1791000018800`). The desktop's rows are left
 // out: it stores the time it uploads as running by design. MySQL has no filtered index: the migration indexes a virtual
-// generated `runningTimerKey` column there instead, which no entity declares.
-@ColumnIndex('UQ_time_log_running_timer_employee', ['employeeId'], {
-	unique: true,
-	where: `"isRunning" = true AND "deletedAt" IS NULL AND "source" <> 'DESKTOP'`
-})
+// generated `runningTimerKey` column there instead, which `MigrationKeyColumns` declares for schema synchronization.
+@MultiORMPartialUniqueIndex(
+	'UQ_time_log_running_timer_employee',
+	['employeeId'],
+	`"isRunning" = true AND "deletedAt" IS NULL AND "source" <> 'DESKTOP'`,
+	['runningTimerKey']
+)
+@MigrationKeyColumns(RUNNING_TIMER_KEY)
 @MultiORMEntity('time_log', { mikroOrmRepository: () => MikroOrmTimeLogRepository })
 export class TimeLog extends TenantOrganizationBaseEntity implements ITimeLog, ITimeLogStoredRates {
 	@ApiProperty({ type: () => 'timestamptz' })

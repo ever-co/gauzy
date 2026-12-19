@@ -127,6 +127,8 @@ export class OrganizationContactController extends CrudController<OrganizationCo
 	/**
 	 * GET all organization contacts by Employee
 	 *
+	 * Takes ORG_CONTACT_VIEW, as the list, the page and the count do: it answers the same contact records.
+	 *
 	 * @param id
 	 * @param data
 	 * @returns
@@ -143,6 +145,12 @@ export class OrganizationContactController extends CrudController<OrganizationCo
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
 	})
+	@ApiResponse({
+		status: HttpStatus.FORBIDDEN,
+		description: 'The caller does not hold ORG_CONTACT_VIEW'
+	})
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CONTACT_VIEW)
 	@Get('/employee/:employeeId')
 	async findByEmployee(
 		@Param('employeeId', UUIDValidationPipe) employeeId: IEmployee['id'],
@@ -181,6 +189,9 @@ export class OrganizationContactController extends CrudController<OrganizationCo
 	/**
 	 * GET all organization contacts
 	 *
+	 * Takes ORG_CONTACT_VIEW, as `/pagination` and `/count` do: the contact book (e-mails, phones, budgets) is for
+	 * the roles that hold it. Choosing a contact to assign to an employee has its own narrow read (`/assignable`).
+	 *
 	 * @param data
 	 * @returns
 	 */
@@ -196,6 +207,12 @@ export class OrganizationContactController extends CrudController<OrganizationCo
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
 	})
+	@ApiResponse({
+		status: HttpStatus.FORBIDDEN,
+		description: 'The caller does not hold ORG_CONTACT_VIEW'
+	})
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CONTACT_VIEW)
 	@Get('/')
 	async findAll(@Query('data', ParseJsonPipe) data: any): Promise<IPagination<IOrganizationContact>> {
 		return this.organizationContactService.findAllOrganizationContacts(data);
@@ -203,6 +220,8 @@ export class OrganizationContactController extends CrudController<OrganizationCo
 
 	/**
 	 * GET organization contacts by id
+	 *
+	 * Takes ORG_CONTACT_VIEW, as the list does.
 	 *
 	 * @param id
 	 * @param data
@@ -220,6 +239,12 @@ export class OrganizationContactController extends CrudController<OrganizationCo
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
 	})
+	@ApiResponse({
+		status: HttpStatus.FORBIDDEN,
+		description: 'The caller does not hold ORG_CONTACT_VIEW'
+	})
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CONTACT_VIEW)
 	@Get('/:id')
 	async findById(
 		@Param('id', UUIDValidationPipe) id: string,

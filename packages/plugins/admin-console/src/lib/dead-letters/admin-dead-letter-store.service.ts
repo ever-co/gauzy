@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { FindOptionsOrder, In } from 'typeorm';
+import { FindOptionsOrder, FindOptionsWhere, In, MoreThanOrEqual, Not } from 'typeorm';
 import { DeadLetterStatus, ID, IPagination } from '@gauzy/contracts';
 import {
 	CrudService,
@@ -17,6 +17,7 @@ import { oneRowWritten } from '../common/one-row-written';
 import { IAdminDeadLettersFilter } from './admin-dead-letters.types';
 
 const NEWEST_FAILURE_FIRST = { failedAt: 'DESC', id: 'ASC' } as FindOptionsOrder<JobDeadLetter>;
+const OLDEST_FAILURE_FIRST = { failedAt: 'ASC', id: 'ASC' } as FindOptionsOrder<JobDeadLetter>;
 
 /** A page size inside the store's own bounds. */
 function pageSizeOf(limit?: number): number {
@@ -72,6 +73,26 @@ export class AdminDeadLetterStoreService extends CrudService<JobDeadLetter> {
 		});
 		const total = await this.count({ where });
 		return { items, total };
+	}
+
+	/**
+	 * The dead letters of every tenant whose job failed at or after the instant, oldest failure first, whatever an
+	 * operator did with them since. Every status is stated, so the read goes through the status and failure index.
+	 *
+	 * @param since The earliest failure read.
+	 * @param limit How many letters to read.
+	 * @param passedIds Letters to leave out: those already read, so that a page of letters that all failed at one
+	 * instant is followed by the next ones.
+	 */
+	async listFailedSince(since: Date, limit: number, passedIds: ID[] = []): Promise<JobDeadLetter[]> {
+		const where: FindOptionsWhere<JobDeadLetter> = {
+			status: In(Object.values(DeadLetterStatus)),
+			failedAt: MoreThanOrEqual(since)
+		};
+		if (passedIds.length > 0) {
+			where.id = Not(In(passedIds));
+		}
+		return this.find({ where, order: OLDEST_FAILURE_FIRST, take: limit });
 	}
 
 	/** The dead letters the ids name; an id no row has is absent. */

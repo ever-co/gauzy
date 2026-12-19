@@ -4,11 +4,12 @@ import {
 	IEmployee,
 	IOrganization,
 	IOrganizationContact,
-	ORGANIZATION_CONTACT_CREATE_PERMISSIONS
+	ORGANIZATION_CONTACT_CREATE_PERMISSIONS,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Observable, Subject } from 'rxjs';
-import { filter, map, tap } from 'rxjs/operators';
+import { distinctUntilChanged, filter, map, skip, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { distinctUntilChange, isNotEmpty } from '@gauzy/ui-core/common';
 import { Store } from '@gauzy/ui-core/core';
@@ -104,10 +105,28 @@ export class ContactSelectorComponent implements AfterViewInit, OnInit, OnDestro
 				untilDestroyed(this)
 			)
 			.subscribe();
+		// The permissions can arrive after the organization: a change of ORG_CONTACT_VIEW loads the contacts again.
+		this.store.userRolePermissions$
+			.pipe(
+				map(() => this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)),
+				distinctUntilChanged(),
+				skip(1),
+				tap(() => this.subject$.next(true)),
+				untilDestroyed(this)
+			)
+			.subscribe();
 	}
 
+	/**
+	 * Loads the organization's contacts, or the employee's. Reading them takes ORG_CONTACT_VIEW: without it the list
+	 * stays empty and no request is made, so the picker shows no options instead of failing.
+	 */
 	async getContacts() {
 		if (!this.organization) {
+			return;
+		}
+		if (!this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
+			this.contacts = [];
 			return;
 		}
 		try {
@@ -128,6 +147,8 @@ export class ContactSelectorComponent implements AfterViewInit, OnInit, OnDestro
 				this.contacts = items;
 			}
 		} catch (error) {
+			// A refusal (the permission was withdrawn since the page loaded) leaves the picker empty, as above.
+			this.contacts = [];
 			console.log('Error while retrieving organization contacts', error);
 		}
 	}

@@ -1407,7 +1407,13 @@
 				"TYPE": "Тип",
 				"TASK": "Задача",
 				"PRINTED_ON": "Отпечатано на {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Разгъни всички",
+			"COLLAPSE_ALL": "Свий всички",
+			"OVER_LIMIT_ONLY": "Само над лимита",
+			"GROUP_SUMMARY": "{{ spent }} от {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} над лимита",
+			"NO_ONE_OVER_LIMIT": "Никой не е над лимита за този период."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1446,6 +1452,21 @@
 				"NO_MATCH": "Няма проекти, отговарящи на тези филтри.",
 				"MEMBERS_LOADING": "Членовете се зареждат…",
 				"MEMBERS_FAILED": "Членовете не можаха да бъдат заредени."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Подробности за време и активност"
+			},
+			"CHART": {
+				"TITLE": "Време по дни",
+				"BUSIEST_DAY": "Най-натоварен ден",
+				"DAYS_WORKED": "Работни дни",
+				"DAYS_OVER": "Дни над {{ hours }} ч",
+				"TOTAL": "Общо",
+				"VIEW": "Изглед на диаграмата",
+				"VIEW_COLUMNS": "Колони",
+				"VIEW_LINES": "Линии"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5521,6 +5542,23 @@
 		"NOT_SAVED": "Браузърът не запази избора, затова той важи до презареждане на страницата."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Попитайте Company SI",
+		"COMPANY_CLOSE": "Затваряне и изчистване",
+		"COMPANY_SCOPE": "Само този въпрос се изпраща до Company SI",
+		"COMPANY_WAIT": "Проверка на източниците…",
+		"COMPANY_UNAVAILABLE": "Company SI не е достъпна",
+		"COMPANY_EMPTY": "Няма одобрени източници",
+		"COMPANY_PROFILES": "Фирмени профили",
+		"COMPANY_CONNECT": "Свързване на Gauzy",
+		"COMPANY_SAVE": "Запазване на профилите",
+		"COMPANY_DISCONNECT": "Изключване само на Gauzy",
+		"COMPANY_PREVIEW": "Преглед на заглавието от помощния център",
+		"COMPANY_DOCS_PREVIEW": "Преглед на заглавието на документа",
+		"COMPANY_AUDIENCE": "Аудитория",
+		"COMPANY_PUBLISH": "Споделяне на заглавието за до 5 минути",
+		"COMPANY_WITHDRAW": "Оттегляне на заглавието",
+		"COMPANY_STALE": "Настройките са променени. Проверете ги отново.",
+		"COMPANY_SAVED": "Запазено",
 		"TITLE": "Ever SI",
 		"OPEN": "Отваряне на Ever SI",
 		"CLOSE": "Затваряне на Ever SI",
@@ -7771,6 +7809,13 @@
 		"REMEMBER_ME_TITLE": "Запомни ме",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Нямате акаунт?",
 		"FORGOT_PASSWORD_TITLE": "Забравена парола?",
+		"SHOW_PASSWORD": "Покажи паролата",
+		"HIDE_PASSWORD": "Скрий паролата",
+		"CAPS_LOCK_ON": "Caps Lock е включен",
+		"ALERTS": {
+			"ERROR_TITLE": "Опа!",
+			"SUCCESS_TITLE": "Ура!"
+		},
 		"OR_SIGN_IN_WITH": "Или влезте с",
 		"SIGN_IN_WITH_EVER_ID": "Вход с Ever ID",
 		"LOGIN_WITH_EVER_ID": "Вход с {{ everId }}",

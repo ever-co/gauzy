@@ -53,6 +53,8 @@ export class ApiCallLogController {
 		status: 500,
 		description: 'Internal server error.'
 	})
+	// Deleting needs the delete permission: the class's pair is for reading the log.
+	@Permissions(PermissionsEnum.API_CALL_LOG_DELETE)
 	@Delete('/:id')
 	@UseValidationPipe()
 	async deleteById(@Param('id') id: ID, @Query() filters: DeleteApiCallLogDTO): Promise<DeleteResult | ApiCallLog> {

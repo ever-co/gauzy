@@ -23,6 +23,7 @@ import {
 	CreatePricingTables1791000000120,
 	EnablePricingAndPromotionForTenantsUsingThem1791000023125,
 	EnableUsedCommerceSubFeatures1791000023120,
+	SeedPricingRolePermissions1791000023130,
 	SeedPricingRulesFeature1791000023105
 } from './database/migrations';
 
@@ -105,7 +106,8 @@ const PRICING_UNIT_REFERENCES: IUnitReference[] = [
 	 * range this package's earlier files happen to occupy. The sixth gives an existing installation the
 	 * catalogue row of `FEATURE_PRICING_RULES`; the seventh switches gift cards, price tiers and foreign
 	 * currencies on for the tenants that use them, before anything reads those codes; the eighth does the
-	 * same for the pricing and promotion modules, and gives every live tenant without a toggle an enabled one.
+	 * same for the pricing and promotion modules, and gives every live tenant without a toggle an enabled one; the
+	 * ninth gives the roles of every existing tenant the pricing permissions a new tenant's roles get.
 	 */
 	migrations: [
 		CreatePricingTables1791000000120,
@@ -115,7 +117,8 @@ const PRICING_UNIT_REFERENCES: IUnitReference[] = [
 		AddProductPriceSellerColumn1791000000652,
 		SeedPricingRulesFeature1791000023105,
 		EnableUsedCommerceSubFeatures1791000023120,
-		EnablePricingAndPromotionForTenantsUsingThem1791000023125
+		EnablePricingAndPromotionForTenantsUsingThem1791000023125,
+		SeedPricingRolePermissions1791000023130
 	],
 	/**
 	 * The pricing capabilities a role may be granted.

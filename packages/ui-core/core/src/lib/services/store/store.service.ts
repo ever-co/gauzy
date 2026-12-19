@@ -153,6 +153,7 @@ export class Store {
 	featureToggles$ = this.appQuery.select((state) => state.featureToggles);
 	featureOrganizations$ = this.appQuery.select((state) => state.featureOrganizations);
 	featureTenant$ = this.appQuery.select((state) => state.featureTenant);
+	organizationId$ = this.persistQuery.select((state) => state.organizationId);
 	preferredLanguage$ = this.persistQuery.select((state) => state.preferredLanguage);
 	preferredComponentLayout$ = this.persistQuery.select((state) => state.preferredComponentLayout);
 	componentLayoutMap$ = this.persistQuery

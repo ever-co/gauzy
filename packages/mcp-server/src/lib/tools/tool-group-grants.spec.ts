@@ -318,6 +318,7 @@ describe('the grant of the subscriptions group', () => {
 			{ name: 'subscriptions_get' },
 			{ name: 'subscription_plans_list' },
 			{ name: 'subscriptions_create' },
+			{ name: 'subscriptions_billing_run' },
 			{ name: 'create_task' }
 		];
 
@@ -329,6 +330,9 @@ describe('the grant of the subscriptions group', () => {
 		expect(() => refuseToolNotGranted('subscriptions_create', reads)).toThrow(
 			"Tool 'subscriptions_create' not found"
 		);
+		expect(() => refuseToolNotGranted('subscriptions_billing_run', reads)).toThrow(
+			"Tool 'subscriptions_billing_run' not found"
+		);
 		expect(() => refuseToolNotGranted('subscriptions_get', reads)).not.toThrow();
 	});
 
@@ -336,6 +340,7 @@ describe('the grant of the subscriptions group', () => {
 		const writes = tokenToolGroupGrant(['subscriptions:write']);
 
 		expect(grantsTool('subscriptions_create', writes)).toBe(true);
+		expect(grantsTool('subscriptions_billing_run', writes)).toBe(true);
 	});
 
 	it('gives a bearer token that names no group scope the subscription reads, never its writes', () => {
@@ -345,8 +350,12 @@ describe('the grant of the subscriptions group', () => {
 		expect(grantsTool('subscriptions_get', tokenToolGroupGrant(['mcp.write']))).toBe(true);
 		expect(grantsTool('subscriptions_create', tokenToolGroupGrant(['mcp.write']))).toBe(false);
 		expect(grantsTool('subscriptions_create', tokenToolGroupGrant(['mcp.admin']))).toBe(false);
+		expect(grantsTool('subscriptions_billing_run', tokenToolGroupGrant(['mcp.write']))).toBe(false);
 		expect(() => refuseToolNotGranted('subscriptions_create', tokenToolGroupGrant(['mcp.admin']))).toThrow(
 			"Tool 'subscriptions_create' not found"
+		);
+		expect(() => refuseToolNotGranted('subscriptions_billing_run', tokenToolGroupGrant(['mcp.admin']))).toThrow(
+			"Tool 'subscriptions_billing_run' not found"
 		);
 	});
 

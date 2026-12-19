@@ -102,10 +102,10 @@ describe('SeedReportBuilderRolePermissions1791000037995', () => {
 			});
 			await dataSource.initialize();
 			await dataSource.query(
-				`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
+				`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
 			);
 			await dataSource.query(
-				`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
+				`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
 			);
 			await dataSource.query(
 				`CREATE UNIQUE INDEX "IDX_role_permission_unique" ON "role_permission" ("tenantId", "roleId", "permission")`
@@ -134,7 +134,7 @@ describe('SeedReportBuilderRolePermissions1791000037995', () => {
 			expect((await grants()).some((row) => row.permission === EXTERNAL)).toBe(false);
 		});
 
-		it('switches on a grant nobody decided, and leaves one an administrator decided as it is', async () => {
+		it('leaves every grant a tenant holds as it is, whether or not a user is named on it', async () => {
 			await dataSource.query(
 				`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "updatedByUserId", "deletedAt") VALUES
 					('undecided', 'acme', 'acme-EMPLOYEE', '${VIEW}', 0, NULL, NULL),
@@ -146,7 +146,7 @@ describe('SeedReportBuilderRolePermissions1791000037995', () => {
 			await migration().up(queryRunner);
 
 			const rows = await grants();
-			expect(rows).toContainEqual({ roleId: 'acme-EMPLOYEE', permission: VIEW, enabled: 1 });
+			expect(rows).toContainEqual({ roleId: 'acme-EMPLOYEE', permission: VIEW, enabled: 0 });
 			expect(rows).toContainEqual({ roleId: 'acme-MANAGER', permission: EXPORT, enabled: 0 });
 			expect(rows).toContainEqual({ roleId: 'globex-VIEWER', permission: VIEW, enabled: 0 });
 			expect(rows).toContainEqual({ roleId: 'acme-ADMIN', permission: EXTERNAL, enabled: 1 });
@@ -248,7 +248,7 @@ describe('SeedReportBuilderRolePermissions1791000037995', () => {
 			expect(releaseLock).toBe(sql.length - 1);
 			const inserts = statements.filter((statement) => statement.sql.startsWith('INSERT'));
 			expect(inserts.map((statement) => statement.sql)).toEqual([
-				'INSERT INTO `role_permission` (`id`, `tenantId`, `roleId`, `permission`, `enabled`) VALUES (?, ?, ?, ?, 1)'
+				'INSERT INTO `role_permission` (`id`, `tenantId`, `roleId`, `permission`, `enabled`) VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE `id` = `id`'
 			]);
 			expect(inserts[0].parameters.slice(1)).toEqual(['acme', 'acme-VIEWER', VIEW]);
 			expect(sql.indexOf(inserts[0].sql)).toBeGreaterThan(getLock);
@@ -276,7 +276,7 @@ describe('SeedReportBuilderRolePermissions1791000037995', () => {
 			});
 			expect(statements.some((statement) => statement.sql.includes('GET_LOCK'))).toBe(false);
 			expect(statements.filter((statement) => statement.sql.startsWith('INSERT')).map((s) => s.sql)).toEqual([
-				'INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled") VALUES ($1, $2, $3, $4, true)'
+				'INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled") VALUES ($1, $2, $3, $4, true) ON CONFLICT ("tenantId", "roleId", "permission") DO NOTHING'
 			]);
 		});
 	});

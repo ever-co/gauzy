@@ -69,10 +69,8 @@ export async function createGauzyWindow(
 
 	// Additional configuration for preloadPath
 	if (preloadPath) {
-		attachTitlebarToWindow(gauzyWindow, {
-			minWidth: mainWindowSettings.width,
-			minHeight: mainWindowSettings.height,
-		});
+		// The window opens at the full work area, but its minimum must stay smaller, or it can never be resized down.
+		attachTitlebarToWindow(gauzyWindow, getMainWindowMinimumSize());
 		gauzyWindow.webContents.send('adjust_view');
 	}
 
@@ -80,6 +78,22 @@ export async function createGauzyWindow(
 
 	// Return the created window
 	return gauzyWindow;
+}
+
+/** Smallest size the Gauzy window can be resized to; the dashboard layout stays usable down to this. */
+const MAIN_WINDOW_MIN_WIDTH = 1024;
+const MAIN_WINDOW_MIN_HEIGHT = 640;
+
+/**
+ * Returns the minimum size of the Gauzy window, capped to the primary display's work area
+ * so the window still fits on screens smaller than the minimum.
+ */
+export function getMainWindowMinimumSize(): { minWidth: number; minHeight: number } {
+	const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+	return {
+		minWidth: Math.min(MAIN_WINDOW_MIN_WIDTH, width),
+		minHeight: Math.min(MAIN_WINDOW_MIN_HEIGHT, height)
+	};
 }
 
 /**

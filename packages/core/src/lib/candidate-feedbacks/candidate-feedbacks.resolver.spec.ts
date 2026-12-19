@@ -31,9 +31,9 @@ import { FeedbackDeleteCommand, FeedbackUpdateCommand } from './commands';
  *
  * - every one of those capabilities is a root field of the one composed schema, and the list is a
  *   connection with the platform's own cursor codec behind it;
- * - **the guard chain is the controller's and it is the shortest in this domain**: the tenant guard on
- *   the class and nothing else, which means most fields state no permission at all, and the four whose
- *   routes state the permission guard and the feedback edit permission state exactly those;
+ * - **the guard chain is the controller's, field by field**: the tenant guard on the class, and on each
+ *   field the permission guard and the permission its route states — ORG_CANDIDATES_VIEW on the reads,
+ *   the feedback edit permission on the writes;
  * - the delivered list method is the route's own, read with the route's own defaults;
  * - the two removals are two fields, because they leave the platform in two different states.
  */
@@ -205,9 +205,7 @@ function handlersOf(controller: typeof CandidateFeedbacksController): Record<str
  *
  * This is the rule the guards themselves apply — the reflector's `getAllAndOverride` over
  * `[handler, class]` — restated here, so the resolver is held to the controller's own metadata rather
- * than to a second copy of the same list written out in this file. For this resource the answer is
- * `undefined` on most routes, which is a statement and not a gap: the controller states no permission
- * there, and neither may the field.
+ * than to a second copy of the same list written out in this file.
  */
 function permissionOfRoute(controller: typeof CandidateFeedbacksController, handler: string): unknown {
 	return (
@@ -542,7 +540,7 @@ describe('CandidateFeedbacksResolver — the guard stack and the permission are 
 		expect(permissionOfField(field)).toEqual(permissionOfRoute(CandidateFeedbacksController, route));
 	});
 
-	it('states the feedback edit permission on the fields whose routes state it, and nothing elsewhere', () => {
+	it('states the feedback edit permission on the write fields and ORG_CANDIDATES_VIEW on the reads', () => {
 		// The removal and the retire-and-restore pair joined the three writes: the controller overrides the
 		// inherited routes to state the feedback edit grant (GHSA-v79w-54p2-wmh5), and the fields state the same.
 		for (const field of [
@@ -556,19 +554,23 @@ describe('CandidateFeedbacksResolver — the guard stack and the permission are 
 			expect(permissionOfField(field)).toEqual([PermissionsEnum.ORG_CANDIDATES_FEEDBACK_EDIT]);
 		}
 
-		// The interview-scoped read states the permission guard and no permission — the delivered
-		// decorator is commented out in the controller — so the field states none either: the guard's
-		// own rule is that an absent list authorizes.
-		expect(
-			Reflect.getMetadata(PERMISSIONS_METADATA, handlersOf(CandidateFeedbacksController)['findByInterviewId'])
-		).toBeUndefined();
-		expect(permissionOfField('candidateFeedbacks')).toBeUndefined();
-		expect(permissionOfField('candidateFeedback')).toBeUndefined();
-		expect(permissionOfField('candidateFeedbackCount')).toBeUndefined();
+		// A verdict is read with the permission the candidates are read with, on every read route — the
+		// interview-scoped one folded into the list included — and on the fields that mirror them.
+		for (const route of ['findByInterviewId', 'findAll', 'pagination', 'findById', 'getCount']) {
+			expect(Reflect.getMetadata(PERMISSIONS_METADATA, handlersOf(CandidateFeedbacksController)[route])).toEqual([
+				PermissionsEnum.ORG_CANDIDATES_VIEW
+			]);
+		}
+		expect(permissionOfField('candidateFeedbacks')).toEqual([PermissionsEnum.ORG_CANDIDATES_VIEW]);
+		expect(permissionOfField('candidateFeedback')).toEqual([PermissionsEnum.ORG_CANDIDATES_VIEW]);
+		expect(permissionOfField('candidateFeedbackCount')).toEqual([PermissionsEnum.ORG_CANDIDATES_VIEW]);
 	});
 
-	it('restates the permission guard only on the fields whose routes carry it', () => {
+	it('restates the permission guard on every field, as every route carries it', () => {
 		const withPermissionGuard = [
+			'candidateFeedbacks',
+			'candidateFeedback',
+			'candidateFeedbackCount',
 			'createCandidateFeedback',
 			'updateCandidateFeedback',
 			'deleteCandidateFeedback',
@@ -577,7 +579,7 @@ describe('CandidateFeedbacksResolver — the guard stack and the permission are 
 			'recoverCandidateFeedback'
 		];
 
-		for (const route of ['delete', 'softRemove', 'softRecover']) {
+		for (const route of ['findAll', 'pagination', 'findById', 'getCount', 'delete', 'softRemove', 'softRecover']) {
 			expect(Reflect.getMetadata('__guards__', handlersOf(CandidateFeedbacksController)[route])).toEqual([
 				PermissionGuard
 			]);
@@ -585,10 +587,6 @@ describe('CandidateFeedbacksResolver — the guard stack and the permission are 
 
 		for (const field of withPermissionGuard) {
 			expect(guardsOfField(field)).toContain(PermissionGuard);
-		}
-
-		for (const field of ['candidateFeedbacks', 'candidateFeedback', 'candidateFeedbackCount']) {
-			expect(guardsOfField(field)).not.toContain(PermissionGuard);
 		}
 	});
 });

@@ -26,6 +26,10 @@ export class CandidateFeedbacksController extends CrudController<CandidateFeedba
 	/**
 	 * GET feedback by interview id
 	 *
+	 * The panel's verdicts on a candidate (the interviewer's notes, ratings and hire or reject status) are read with
+	 * ORG_CANDIDATES_VIEW, as the candidates themselves are, on every read of this controller. Filing and editing
+	 * one keep ORG_CANDIDATES_FEEDBACK_EDIT.
+	 *
 	 * @param interviewId
 	 * @returns
 	 */
@@ -41,9 +45,9 @@ export class CandidateFeedbacksController extends CrudController<CandidateFeedba
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
 	})
+	@ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'The caller does not hold ORG_CANDIDATES_VIEW' })
 	@UseGuards(PermissionGuard)
-	// TO DO
-	// @Permissions(PermissionsEnum.ORG_CANDIDATES_FEEDBACK_EDIT) TO DO
+	@Permissions(PermissionsEnum.ORG_CANDIDATES_VIEW)
 	@Get('interview/:interviewId')
 	async findByInterviewId(
 		@Param('interviewId', UUIDValidationPipe) interviewId: string
@@ -79,6 +83,9 @@ export class CandidateFeedbacksController extends CrudController<CandidateFeedba
 		status: HttpStatus.OK,
 		description: 'Found candidates feedback count'
 	})
+	@ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'The caller does not hold ORG_CANDIDATES_VIEW' })
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CANDIDATES_VIEW)
 	@Get('count')
 	async getCount(@Query() options: FindOptionsWhere<CandidateFeedback>): Promise<number> {
 		return await this.candidateFeedbacksService.countBy(options);
@@ -100,6 +107,9 @@ export class CandidateFeedbacksController extends CrudController<CandidateFeedba
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
 	})
+	@ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'The caller does not hold ORG_CANDIDATES_VIEW' })
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CANDIDATES_VIEW)
 	@Get('pagination')
 	@UseValidationPipe({ transform: true })
 	async pagination(@Query() filter: BaseQueryDTO<CandidateFeedback>): Promise<IPagination<ICandidateFeedback>> {
@@ -124,6 +134,9 @@ export class CandidateFeedbacksController extends CrudController<CandidateFeedba
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
 	})
+	@ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'The caller does not hold ORG_CANDIDATES_VIEW' })
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CANDIDATES_VIEW)
 	@Get()
 	async findAll(@Query('data', ParseJsonPipe) data: any): Promise<IPagination<ICandidateFeedback>> {
 		const { relations = [], findInput = null } = data;
@@ -151,6 +164,9 @@ export class CandidateFeedbacksController extends CrudController<CandidateFeedba
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
 	})
+	@ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'The caller does not hold ORG_CANDIDATES_VIEW' })
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CANDIDATES_VIEW)
 	@Get(':id')
 	async findById(@Param('id', UUIDValidationPipe) id: string): Promise<ICandidateFeedback> {
 		return this.candidateFeedbacksService.findOneByIdString(id);

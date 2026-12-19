@@ -1,8 +1,8 @@
 /**
  * The parts of `@gauzy/core` the console's job services use, for their specs, whose barrel would boot the whole
  * application graph: the kernel's own CRUD base, error catalogue, version increment, ledger and dead-letter rules,
- * bulk result, stand-ins for the entity decorators, and the ledger's and the dead-letter store's bounds as their
- * services state them.
+ * bulk result, ORM switch, numeric column transformer, stand-ins for the entity decorators, and the ledger's and the
+ * dead-letter store's bounds as their services state them.
  *
  * Used as `jest.mock('@gauzy/core', () => jest.requireActual('../testing/job-services-core').jobServicesCore())`.
  */
@@ -21,6 +21,10 @@ export function jobServicesCore(): Record<string, unknown> {
 		MikroOrmBaseEntityRepository: jest.requireActual(
 			'@gauzy/core/src/lib/core/repository/mikro-orm-base-entity.repository'
 		).MikroOrmBaseEntityRepository,
+		MultiORMEnum: jest.requireActual('@gauzy/core/src/lib/core/utils').MultiORMEnum,
+		ColumnNumericTransformerPipe: jest.requireActual(
+			'@gauzy/core/src/lib/shared/pipes/column-numeric-transformer.pipe'
+		).ColumnNumericTransformerPipe,
 		bumpVersion: jest.requireActual('@gauzy/core/src/lib/concurrency/version.util').bumpVersion,
 		runInMikroOrmContext: jest.requireActual('@gauzy/core/src/lib/core/context/mikro-orm-context')
 			.runInMikroOrmContext,

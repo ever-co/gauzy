@@ -1,4 +1,6 @@
-import { GauzyCorePlugin as Plugin, IOnPluginBootstrap, IOnPluginDestroy } from '@gauzy/plugin';
+import { DataSource } from 'typeorm';
+import { GauzyCorePlugin as Plugin, IOnPluginBootstrap, IOnPluginDestroy, IOnPluginSeedable } from '@gauzy/plugin';
+import { refilePlatformReportCatalogue } from './database/platform-report-catalogue';
 import { REPORT_BUILDER_MIGRATIONS } from './database/report-builder-migrations';
 import { REPORT_BUILDER_ENTITIES } from './entities';
 import { REPORT_BUILDER_FEATURE_CONTRIBUTIONS } from './report-builder.features';
@@ -24,12 +26,20 @@ import { REPORT_BUILDER_SETTING_CONTRIBUTIONS } from './report-builder.settings'
 	settings: REPORT_BUILDER_SETTING_CONTRIBUTIONS,
 	dependsOn: []
 })
-export class ReportBuilderPlugin implements IOnPluginBootstrap, IOnPluginDestroy {
+export class ReportBuilderPlugin implements IOnPluginBootstrap, IOnPluginDestroy, IOnPluginSeedable {
 	onPluginBootstrap(): void {
 		console.log('ReportBuilderPlugin is being bootstrapped...');
 	}
 
 	onPluginDestroy(): void {
 		console.log('ReportBuilderPlugin is being destroyed...');
+	}
+
+	/**
+	 * A fresh installation is seeded after the migrations ran, and the seed rebuilds the report catalogue from the
+	 * platform's own list: the "Platform" category and its reports are filed again, as the plugin's migration filed them.
+	 */
+	async onPluginReportCatalogueSeed(dataSource: DataSource): Promise<void> {
+		await refilePlatformReportCatalogue(dataSource);
 	}
 }

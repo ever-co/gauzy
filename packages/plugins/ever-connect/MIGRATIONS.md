@@ -11,8 +11,9 @@ Plugins cannot carry their own migrations yet, so the tables of this plugin are 
 | `1791000003500-EverConnectIdentity.ts`            | `ever_connect_person_link_report`, `ever_connect_person_request` and their indexes; the column `ever_connect_connection.publicUrlCheckUntil`                           | This plugin (Sign in with Ever ID and a person's requests). `down` drops the two tables and the column.                                          |
 | `1791000003950-EverConnectProvision.ts`           | `ever_connect_provision_intent`, `ever_connect_provision_result` and their indexes                                                                                     | This plugin (creating a workspace from Ever). `down` drops the two tables.                                                                       |
 | `1791000019900-EverConnectMembershipResyncDue.ts` | the column `ever_connect_connection.membershipResyncDueAt`                                                                                                             | This plugin (a membership resync that failed stays owed across a lease takeover). One nullable column, added only when missing; `down` drops it. |
+| `1791000094500-EverConnectTitleWatch.ts` | `ever_connect_title_watch` and its due-time index | Optional Company SI title withdrawals. Apply before enabling the monitor. |
 
-It is hand-written for Postgres, MySQL and SQLite, uses `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` (MySQL: the indexes are part of the table), so running `up` twice is harmless, creates new empty tables only (no foreign key, no change to an existing table, no statement per tenant or per row), and takes a transaction-scoped advisory lock on Postgres so two API processes booting together run it one after the other. `down` drops the six tables. It runs whether or not the plugin is loaded; the tables stay empty when it is not.
+It is hand-written for Postgres, MySQL and SQLite, uses `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` (MySQL: the indexes are part of the table), so running `up` twice is harmless, creates new empty tables only (no foreign key, no change to an existing table, no statement per tenant or per row), and takes a transaction-scoped advisory lock on Postgres so two API processes booting together run it one after the other. The `down` method of `1790000021200-EverConnect.ts` drops its six tables. The separate `1791000094500-EverConnectTitleWatch.ts` migration drops only `ever_connect_title_watch` on `down`. It runs whether or not the plugin is loaded; the tables stay empty when it is not.
 
 Values are checked by the plugin, not by `CHECK` constraints, so a later state needs no table rebuild. Times are epoch milliseconds (`bigint`).
 
@@ -59,3 +60,13 @@ One row per idempotency key of a workspace creation (`idempotencyKey`, primary k
 ## `ever_connect_lookup_cache`
 
 The counterparty check's answers ("Check on Ever Platform" on a contact), per organization: `tenantId`, `organizationId`, `kind` (`vat`, `registration`, `email`), `hash` (the salted hash, never a value), `saltVersion`, `result` (the handle and features of a match as JSON; empty for "none found"), `expiresAt` (a match for a day, "none found" for an hour; expired rows are removed at the organization's next check); unique on (`organizationId`, `kind`, `hash`). Emptied for an organization when the integration is switched off.
+
+## `ever_connect_title_watch`
+
+Each approved publication under the monitoring switch registers one expiring obligation before
+sending. The primary key authenticates the binding, revision and proof. The row contains the
+tenant, organization and membership identifiers, source selector, hashed preview, revision,
+observation and expiry in seconds, next due time in milliseconds and state (`watch`, `retract`
+or `done`). The worker prunes expired queue metadata while enabled. The table is excluded from
+exports. It stores no article or page text, usable approval, URL or bearer. Leave the migration
+in place when disabling the feature. Dropping this table would lose pending withdrawals.

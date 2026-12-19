@@ -1382,7 +1382,13 @@
 				"TYPE": "Tipo",
 				"TASK": "Tarea",
 				"PRINTED_ON": "Impreso el {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Expandir todo",
+			"COLLAPSE_ALL": "Contraer todo",
+			"OVER_LIMIT_ONLY": "Solo por encima del límite",
+			"GROUP_SUMMARY": "{{ spent }} de {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} por encima del límite",
+			"NO_ONE_OVER_LIMIT": "Nadie supera el límite en este periodo."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1421,6 +1427,21 @@
 				"NO_MATCH": "Ningún proyecto coincide con estos filtros.",
 				"MEMBERS_LOADING": "Cargando los miembros…",
 				"MEMBERS_FAILED": "No se pudieron cargar los miembros."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Detalles de tiempo y actividad"
+			},
+			"CHART": {
+				"TITLE": "Tiempo por día",
+				"BUSIEST_DAY": "Día con más trabajo",
+				"DAYS_WORKED": "Días trabajados",
+				"DAYS_OVER": "Días con más de {{ hours }} h",
+				"TOTAL": "Total",
+				"VIEW": "Vista del gráfico",
+				"VIEW_COLUMNS": "Columnas",
+				"VIEW_LINES": "Líneas"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5466,6 +5487,23 @@
 		"NOT_SAVED": "Este navegador no guardó la elección, así que dura hasta que se recargue la página."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Preguntar a Company SI",
+		"COMPANY_CLOSE": "Cerrar y borrar",
+		"COMPANY_SCOPE": "Solo se envía esta pregunta a Company SI",
+		"COMPANY_WAIT": "Consultando fuentes…",
+		"COMPANY_UNAVAILABLE": "Company SI no está disponible",
+		"COMPANY_EMPTY": "No se encontraron fuentes autorizadas",
+		"COMPANY_PROFILES": "Perfiles de la empresa",
+		"COMPANY_CONNECT": "Conectar Gauzy",
+		"COMPANY_SAVE": "Guardar perfiles",
+		"COMPANY_DISCONNECT": "Desconectar solo Gauzy",
+		"COMPANY_PREVIEW": "Revisar el título del centro de ayuda",
+		"COMPANY_DOCS_PREVIEW": "Revisar el título del documento",
+		"COMPANY_AUDIENCE": "Destinatarios",
+		"COMPANY_PUBLISH": "Compartir el título hasta 5 minutos",
+		"COMPANY_WITHDRAW": "Retirar el título",
+		"COMPANY_STALE": "La configuración ha cambiado. Revísala de nuevo.",
+		"COMPANY_SAVED": "Guardado",
 		"TITLE": "Ever SI",
 		"OPEN": "Abrir Ever SI",
 		"CLOSE": "Cerrar Ever SI",
@@ -7729,6 +7767,13 @@
 		"REMEMBER_ME_TITLE": "Recuérdame",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "¿No tienes una cuenta?",
 		"FORGOT_PASSWORD_TITLE": "¿Olvidaste tu contraseña?",
+		"SHOW_PASSWORD": "Mostrar contraseña",
+		"HIDE_PASSWORD": "Ocultar contraseña",
+		"CAPS_LOCK_ON": "Bloq Mayús está activado",
+		"ALERTS": {
+			"ERROR_TITLE": "¡Vaya!",
+			"SUCCESS_TITLE": "¡Genial!"
+		},
 		"OR_SIGN_IN_WITH": "O inicie sesión con",
 		"SIGN_IN_WITH_EVER_ID": "Iniciar sesión con Ever ID",
 		"LOGIN_WITH_EVER_ID": "Iniciar sesión con {{ everId }}",

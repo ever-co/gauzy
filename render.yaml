@@ -72,7 +72,7 @@ services:
           - key: CLIENT_BASE_URL
             value: https://ever-gauzy-webapp.onrender.com
           - key: GOOGLE_MAPS_API_KEY
-            value: AIzaSyCJmnKzgTSq5Pc93HXar5bZrdmANTwtSIo
+            sync: false
           - key: GOOGLE_PLACE_AUTOCOMPLETE
             value: true
           - key: DEFAULT_LATITUDE

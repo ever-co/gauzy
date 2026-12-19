@@ -162,6 +162,7 @@ import {
 	sessionOfRefreshToken
 } from './user-session/user-session-claims';
 import { sessionSourceOf } from './user-session/user-session-client';
+import { UserSessionService } from './user-session/user-session.service';
 import {
 	TwoFactorChallengeClaims,
 	TwoFactorRequiredException,
@@ -226,6 +227,8 @@ export class AuthService extends SocialAuthService {
 		private readonly loginAttemptService: LoginAttemptService,
 		// Whether a sign-in asks for a code: a session is issued only after it (ever-co/ever-gauzy#11916)
 		private readonly userTwoFactorService: UserTwoFactorService,
+		// Signs every session of a user out when their password is reset
+		private readonly userSessionService: UserSessionService,
 		// The signup paywall, which opening a workspace honours too (inert unless billing is configured)
 		@Optional() private readonly stripeSubscriptionService?: StripeSubscriptionService
 	) {
@@ -1704,9 +1707,17 @@ export class AuthService extends SocialAuthService {
 				throw new BadRequestException('Password Reset Failed: Token has already been used.');
 			}
 
-			// Hash the new password using PasswordHashService and update it for the user
+			// Hash the new password using PasswordHashService and update it for the user (clearing the refresh-token
+			// hash kept on the user row as well).
 			const hash = await this.passwordHashService.hash(password);
-			await this.userService.changePassword(user.id, hash);
+			await this.userService.changePassword(user.id, hash, { endSessions: true });
+
+			// Then sign out every session of the user, as "sign out the other sessions" does: each session's sign-out
+			// marker, then its access and refresh tokens revoked, so that no session opened before the reset carries on,
+			// neither by refreshing, nor by minting a new pair (switching organization), nor with an access token it
+			// holds. Done after the new hash, so a sign-in with the old password just before it is signed out too. A
+			// failure here fails the reset (the user asks for a new link) rather than leaving earlier sessions running.
+			await this.userSessionService.signOutAllSessionsOf(user.id);
 
 			// Sweep up any other password-reset records for this user. The consumed record is already
 			// gone; this only clears leftovers, so a failure here is not worth failing the reset over.

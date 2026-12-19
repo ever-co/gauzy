@@ -24,9 +24,15 @@ const setSessionTenant = (config: InternalAxiosRequestConfig): void => {
 	}
 };
 
-/** A request sent again after its 401 had GAUZY_API_TOKEN exchanged again */
-interface IApiTokenRetryConfig extends InternalAxiosRequestConfig {
+/** How long a request waits for a sign-in or a token refresh in flight when it has no time limit of its own */
+const DEFAULT_AUTH_WAIT_MS = 30000;
+
+/** What the client keeps on a request about the login it was sent with */
+interface IAuthRequestConfig extends InternalAxiosRequestConfig {
+	/** Sent again after its 401 had GAUZY_API_TOKEN exchanged again */
 	isRetryAfterApiTokenExchange?: boolean;
+	/** Sent while a sign-in or a token refresh was still in flight after this long a wait, in milliseconds */
+	authStillPendingAfterMs?: number;
 }
 
 export class GauzyApiClient {
@@ -50,7 +56,7 @@ export class GauzyApiClient {
 		authManager.setApiClient(this);
 
 		// Add request interceptor to include auth token and handle authentication
-		this.client.interceptors.request.use(async (config) => {
+		this.client.interceptors.request.use(async (config: IAuthRequestConfig) => {
 			// Skip if Authorization header already set by caller
 			if (config.headers.Authorization) {
 				return config;
@@ -60,21 +66,17 @@ export class GauzyApiClient {
 			const isAuthEndpoint = config.url?.includes('/api/auth/') || config.url?.includes('/auth/');
 
 			if (!isAuthEndpoint) {
-				const authStatus = authManager.getAuthStatus();
+				// A sign-in or a token refresh in flight ends first, so that the request leaves with the token it gives:
+				// the server signs in as it starts, and a tool called at once had no token yet. A sign-in's own requests
+				// never come here: they go to auth endpoints or name their token.
+				const waitMs = this.getAuthWaitTimeout(config);
+				const { hasSettled, hasValidToken } = await authManager.ensureValidTokenOnceSettled(waitMs);
+				if (!hasSettled) {
+					// Still in flight after the wait: the request leaves with the current token, if any
+					config.authStillPendingAfterMs = waitMs;
+				}
 
-				if (!authStatus.isLoginInProgress && !authStatus.isRefreshInProgress) {
-					// Only ensure valid token for non-auth endpoints when not already authenticating
-					const hasValidToken = await authManager.ensureValidToken();
-
-					if (hasValidToken) {
-						const token = authManager.getAccessToken();
-						if (token) {
-							config.headers.Authorization = `Bearer ${token}`;
-							setSessionTenant(config);
-						}
-					}
-				} else {
-					// If login/refresh is in progress, just add the current token if available
+				if (hasValidToken) {
 					const token = authManager.getAccessToken();
 					if (token) {
 						config.headers.Authorization = `Bearer ${token}`;
@@ -107,7 +109,7 @@ export class GauzyApiClient {
 					!error.config?.url?.includes('/api/auth/') &&
 					!error.config?.url?.includes('/auth/')
 				) {
-					const config = error.config as IApiTokenRetryConfig | undefined;
+					const config = error.config as IAuthRequestConfig | undefined;
 					// A login from GAUZY_API_TOKEN is exchanged again once per request: the answer to the retry stands
 					if (config?.isRetryAfterApiTokenExchange) {
 						return Promise.reject(error);
@@ -130,7 +132,7 @@ export class GauzyApiClient {
 						}
 					}
 
-					this.explainApiTokenFailure(error);
+					this.explainSignInFailure(error, config);
 				}
 
 				return Promise.reject(error);
@@ -168,13 +170,28 @@ export class GauzyApiClient {
 	}
 
 	/**
-	 * A request refused because GAUZY_API_TOKEN gives no session says why, in place of a bare 401: the tool that made
-	 * it answers with that message
+	 * How long a request waits for a sign-in or a token refresh in flight: as long as it may wait for its own answer
 	 */
-	private explainApiTokenFailure(error: AxiosError): void {
-		const apiTokenError = authManager.getApiTokenError();
-		if (apiTokenError) {
-			error.message = apiTokenError;
+	private getAuthWaitTimeout(config: InternalAxiosRequestConfig): number {
+		const timeout = Number(config.timeout);
+		return timeout > 0 ? timeout : DEFAULT_AUTH_WAIT_MS;
+	}
+
+	/**
+	 * A request refused because the configured sign-in (GAUZY_API_TOKEN, or the GAUZY_AUTO_LOGIN email and password)
+	 * gave no session, or had not ended when the request left, says why, in place of a bare 401: the tool that made it
+	 * answers with that message
+	 */
+	private explainSignInFailure(error: AxiosError, config?: IAuthRequestConfig): void {
+		const signInError = authManager.getSignInError();
+		if (signInError) {
+			error.message = signInError;
+			return;
+		}
+		if (config?.authStillPendingAfterMs) {
+			error.message =
+				`Signing in to the Gauzy API, or renewing the session, was still in progress after ` +
+				`${config.authStillPendingAfterMs} ms, so the request was sent as it was. Try again in a moment.`;
 		}
 	}
 

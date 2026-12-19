@@ -4,13 +4,27 @@ import { JsonData } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	JsonColumn,
+	MigrationFoldedUniqueIndex,
+	MigrationKeyColumn,
+	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
-	MultiORMOneToMany
+	MultiORMOneToMany,
+	ORGANIZATION_KEY
 } from '../core/decorators/entity';
 import { PaymentTermLine } from './payment-term-line.entity';
 import { MikroOrmPaymentTermRepository } from './repository/mikro-orm-payment-term.repository';
+
+/** `'1'` for the default term and NULL otherwise: NULL key parts never collide. */
+const DEFAULT_KEY: MigrationKeyColumn = {
+	name: 'isDefaultKey',
+	type: 'varchar',
+	length: 1,
+	expression: "IF(`isDefault`, '1', NULL)",
+	storage: 'STORED'
+};
 
 /**
  * The schedule a document is settled against.
@@ -31,6 +45,18 @@ import { MikroOrmPaymentTermRepository } from './repository/mikro-orm-payment-te
  * own basis date is a stronger guarantee than a window — a window would be a second, weaker answer to
  * "which term applied" — and a second state machine would need its own reconciler.
  */
+@MigrationFoldedUniqueIndex('UQ_payment_term_org_code', ['organizationId', 'code'], '"deletedAt" IS NULL', [
+	'organizationKey',
+	'code',
+	'deletedKey'
+])
+@MigrationFoldedUniqueIndex(
+	'UQ_payment_term_default',
+	['organizationId'],
+	'"isDefault" = true AND "deletedAt" IS NULL',
+	['organizationKey', 'isDefaultKey', 'deletedKey']
+)
+@MigrationKeyColumns(DELETED_KEY, DEFAULT_KEY, ORGANIZATION_KEY)
 @MultiORMEntity('payment_term', { mikroOrmRepository: () => MikroOrmPaymentTermRepository })
 export class PaymentTerm extends TenantOrganizationBaseEntity {
 	/**

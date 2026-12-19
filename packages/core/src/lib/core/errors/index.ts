@@ -5,5 +5,7 @@ export * from './api-exception.filter';
 export * from './database-error';
 export * from './database-error.filter';
 export * from './database-unavailable';
+export * from './error-occurrence-reporter';
+export * from './error-occurrence-sink';
 export * from './foreign-key-violation';
 export * from './unique-violation';

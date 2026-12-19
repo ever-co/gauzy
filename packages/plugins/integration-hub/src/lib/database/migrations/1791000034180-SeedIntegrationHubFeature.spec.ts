@@ -10,6 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
+import { databaseScopedMysqlLockName } from '@gauzy/core';
 import { INTEGRATION_HUB_FEATURE_ROW } from '../../integration-hub.features';
 import { SeedIntegrationHubFeature1791000034180 } from './1791000034180-SeedIntegrationHubFeature';
 
@@ -19,6 +20,8 @@ const { COMMERCE_CATALOGUE } = jest.requireActual<Catalogue>('@gauzy/core/src/li
 
 const CODE = 'FEATURE_INTEGRATION_HUB';
 const LOCK = 'gauzy-integration-hub:migrations';
+/** The MySQL lock of `gauzy_acme`, the database the recording runner answers. */
+const MYSQL_LOCK = databaseScopedMysqlLockName(LOCK, 'gauzy_acme');
 
 interface IRecorded {
 	sql: string;
@@ -59,6 +62,9 @@ function recordingRunner(type: 'postgres' | 'mysql', script: IRunnerScript) {
 	const answers = [...script.found];
 	const query = async (sql: string, parameters: unknown[] = []) => {
 		statements.push({ sql, parameters });
+		if (sql.startsWith('SELECT DATABASE()')) {
+			return [{ database: 'gauzy_acme' }];
+		}
 		if (sql.startsWith('SELECT GET_LOCK')) {
 			return [{ acquired: script.acquired ?? 1 }];
 		}
@@ -296,8 +302,12 @@ describe('SeedIntegrationHubFeature1791000034180', () => {
 
 			await migration().up(queryRunner);
 
-			expect(statements[0]).toEqual({ sql: 'SELECT GET_LOCK(?, 120) AS `acquired`', parameters: [LOCK] });
-			expect(statements[statements.length - 1]).toEqual({ sql: 'SELECT RELEASE_LOCK(?)', parameters: [LOCK] });
+			expect(statements[0]).toEqual({ sql: 'SELECT DATABASE() AS `database`', parameters: [] });
+			expect(statements[1]).toEqual({ sql: 'SELECT GET_LOCK(?, 120) AS `acquired`', parameters: [MYSQL_LOCK] });
+			expect(statements[statements.length - 1]).toEqual({
+				sql: 'SELECT RELEASE_LOCK(?)',
+				parameters: [MYSQL_LOCK]
+			});
 			expect(inserts(statements).map((statement) => statement.sql)).toEqual([
 				'INSERT INTO `feature` (`id`, `name`, `code`, `description`, `image`, `link`, `status`, `icon`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
 				'INSERT INTO `feature_organization` (`id`, `tenantId`, `featureId`, `isEnabled`) VALUES (?, ?, ?, 0)'
@@ -314,8 +324,11 @@ describe('SeedIntegrationHubFeature1791000034180', () => {
 
 			await expect(migration().up(queryRunner)).rejects.toThrow('disk full');
 
-			expect(statements[0].sql).toBe('SELECT GET_LOCK(?, 120) AS `acquired`');
-			expect(statements[statements.length - 1]).toEqual({ sql: 'SELECT RELEASE_LOCK(?)', parameters: [LOCK] });
+			expect(statements[1].sql).toBe('SELECT GET_LOCK(?, 120) AS `acquired`');
+			expect(statements[statements.length - 1]).toEqual({
+				sql: 'SELECT RELEASE_LOCK(?)',
+				parameters: [MYSQL_LOCK]
+			});
 		});
 
 		it('writes nothing when the named lock cannot be taken', async () => {
@@ -326,10 +339,13 @@ describe('SeedIntegrationHubFeature1791000034180', () => {
 			});
 
 			await expect(migration().up(queryRunner)).rejects.toThrow(
-				'Could not acquire the MySQL migration lock gauzy-integration-hub:migrations.'
+				`Could not acquire the MySQL migration lock ${MYSQL_LOCK}.`
 			);
 
-			expect(statements.map((statement) => statement.sql)).toEqual(['SELECT GET_LOCK(?, 120) AS `acquired`']);
+			expect(statements.map((statement) => statement.sql)).toEqual([
+				'SELECT DATABASE() AS `database`',
+				'SELECT GET_LOCK(?, 120) AS `acquired`'
+			]);
 		});
 	});
 });

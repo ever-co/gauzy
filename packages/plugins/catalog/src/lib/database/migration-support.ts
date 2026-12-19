@@ -1,6 +1,6 @@
 import { QueryRunner } from 'typeorm';
 import { randomUUID } from 'node:crypto';
-import { quoteIdentifierFor } from '@gauzy/core';
+import { quoteIdentifierFor, readDatabaseScopedMysqlLockName } from '@gauzy/core';
 
 /** The lock the catalog data migrations take: the PostgreSQL advisory lock and the MySQL named lock. */
 export const CATALOG_MIGRATION_LOCK = 'gauzy-catalog:migrations';
@@ -99,15 +99,16 @@ export async function insertTenantWideToggle(
  * belongs to the session and is released in `finally`, also when `work` fails.
  */
 export async function withMysqlNamedLock(queryRunner: QueryRunner, work: () => Promise<void>): Promise<void> {
-	const [row] = await queryRunner.query('SELECT GET_LOCK(?, 120) AS `acquired`', [CATALOG_MIGRATION_LOCK]);
+	const lockName = await readDatabaseScopedMysqlLockName(queryRunner, CATALOG_MIGRATION_LOCK);
+	const [row] = await queryRunner.query('SELECT GET_LOCK(?, 120) AS `acquired`', [lockName]);
 	const acquired = Number(row?.acquired) === 1;
 	if (!acquired) {
-		throw new Error(`Could not acquire the MySQL migration lock ${CATALOG_MIGRATION_LOCK}.`);
+		throw new Error(`Could not acquire the MySQL migration lock ${lockName}.`);
 	}
 
 	try {
 		await work();
 	} finally {
-		await queryRunner.query('SELECT RELEASE_LOCK(?)', [CATALOG_MIGRATION_LOCK]);
+		await queryRunner.query('SELECT RELEASE_LOCK(?)', [lockName]);
 	}
 }

@@ -117,6 +117,34 @@ describe('AdminJobLedgerService', () => {
 		});
 	});
 
+	describe('listFailedAttemptsSince', () => {
+		const failed = (id: string, startedAt: Date, finishedAt: Date, overrides: Partial<IJobExecution> = {}) =>
+			run({ id, startedAt, finishedAt, status: FAILED, ...overrides });
+		const attempts = () =>
+			ledgerOver(
+				failed('before', minutesAgo(40), minutesAgo(30)),
+				failed('read', minutesAgo(25), minutesAgo(20)),
+				failed('retry', minutesAgo(21), minutesAgo(20), { trigger: RETRY, attemptCount: 2 }),
+				failed('other-tenant', minutesAgo(50), minutesAgo(15), { tenantId: 'globex' }),
+				failed('started-days-before', minutesAgo(3 * 24 * 60), minutesAgo(12)),
+				run({ id: 'succeeded', startedAt: minutesAgo(11), finishedAt: minutesAgo(10), status: SUCCEEDED }),
+				failed('other-job', minutesAgo(6), minutesAgo(5), { jobId: OTHER_JOB }),
+				failed('latest', minutesAgo(2), minutesAgo(1))
+			);
+
+		it("reads the job's failed attempts that ended since the instant, first ended first, past those already read", async () => {
+			const read = await attempts().service.listFailedAttemptsSince(JOB, minutesAgo(20), 10, ['read']);
+
+			expect(read.map((attempt) => attempt.id)).toEqual(['retry', 'other-tenant', 'latest']);
+		});
+
+		it('reads at most the number of attempts asked for, the first ended ones', async () => {
+			const read = await attempts().service.listFailedAttemptsSince(JOB, minutesAgo(60), 2);
+
+			expect(read.map((attempt) => attempt.id)).toEqual(['before', 'read']);
+		});
+	});
+
 	describe('history reads', () => {
 		const history = () =>
 			ledgerOver(

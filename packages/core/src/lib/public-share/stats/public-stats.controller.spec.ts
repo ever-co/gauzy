@@ -26,11 +26,15 @@ describe('PublicStatsController', () => {
 		tenantsLast90Days: 660,
 		users: 5103,
 		employees: 3858,
+		organizations: 3792,
 		teams: 2033,
 		projects: 2404,
+		tasks: 4733,
 		screenshots: 1909960,
 		activities: 48211507,
 		timeSlots: 1241770,
+		timeLogs: 148373,
+		timesheets: 8070,
 		hoursTracked: 183349,
 		computedAt: '2026-11-03T21:00:00.000Z'
 	};

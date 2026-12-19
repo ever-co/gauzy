@@ -7,7 +7,6 @@ import {
 	Post,
 	Body,
 	Param,
-	ValidationPipe,
 	Delete,
 	HttpCode,
 	Put,
@@ -24,7 +23,8 @@ import {
 	BulkBodyLoadTransformPipe,
 	ParseJsonPipe,
 	UUIDValidationPipe,
-	AbstractValidationPipe
+	AbstractValidationPipe,
+	ReservedKeyValidationPipe
 } from './../shared/pipes';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
 import { Permissions } from './../shared/decorators';
@@ -173,7 +173,8 @@ export class InvoiceItemController extends CrudController<InvoiceItem> {
 	@Post('/bulk/:invoiceId')
 	async createBulk(
 		@Param('invoiceId', UUIDValidationPipe) invoiceId: string,
-		@Body(BulkBodyLoadTransformPipe, new ValidationPipe({ transform: true })) input: InvoiceItemBulkInputDTO,
+		@Body(BulkBodyLoadTransformPipe, new ReservedKeyValidationPipe({ transform: true }))
+		input: InvoiceItemBulkInputDTO,
 		@Query('expectedUpdatedAt') expectedUpdatedAt?: unknown
 	): Promise<any> {
 		const expected = expectedUpdatedAtOf(expectedUpdatedAt);

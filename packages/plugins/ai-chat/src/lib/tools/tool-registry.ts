@@ -1,5 +1,20 @@
 import { Logger } from '@nestjs/common';
 import type { Tool } from 'ai';
+import type { ICompanyConsultation } from '@gauzy/contracts';
+
+/** Entered only by an explicitly submitted conversation request. Never passed to a model factory. */
+export interface IAiChatConsultationTurn {
+	tenantId: string;
+	organizationId: string;
+	userId: string;
+	conversationId: string;
+	requestId: string;
+	question: string;
+	signal: AbortSignal;
+	checkAccess(): Promise<void>;
+}
+
+export type AiChatConsultationTool = (turn: IAiChatConsultationTurn) => Promise<ICompanyConsultation>;
 
 /**
  * One custom data part a contribution can push onto the UI message stream.
@@ -100,6 +115,24 @@ export type AiChatToolFactory = (
 export class AiChatToolRegistry {
 	private static readonly logger = new Logger('AiChatToolRegistry');
 	private static readonly factories = new Map<string, AiChatToolFactory>();
+	private static consultation?: AiChatConsultationTool;
+
+	/**
+	 * An explicit, read-only tool with a transient result. Ordinary resolveAll() callers, including
+	 * model-suggested tool calls and resumed approvals, cannot enumerate or invoke this tool.
+	 * A second registration must not replace the authority serving an existing conversation.
+	 */
+	static registerConsultation(tool: AiChatConsultationTool): () => void {
+		if (this.consultation) throw new Error('A consultation tool is already registered.');
+		this.consultation = tool;
+		return () => {
+			if (this.consultation === tool) this.consultation = undefined;
+		};
+	}
+
+	static resolveConsultation(): AiChatConsultationTool | undefined {
+		return this.consultation;
+	}
 
 	/** Register (or replace) a tool factory under a stable contribution id (e.g. 'docs'). */
 	static register(id: string, factory: AiChatToolFactory): void {
@@ -122,6 +155,7 @@ export class AiChatToolRegistry {
 
 	static clear(): void {
 		this.factories.clear();
+		this.consultation = undefined;
 	}
 
 	/**

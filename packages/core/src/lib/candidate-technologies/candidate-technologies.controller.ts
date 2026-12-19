@@ -2,7 +2,7 @@ import { Controller, UseGuards, Post, Body, Delete, Param, Get, Put, Query, Http
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CommandBus } from '@nestjs/cqrs';
 import { RolesEnum, ICandidateTechnologies, IPagination, ID } from '@gauzy/contracts';
-import { CrudController } from './../core/crud';
+import { BaseQueryDTO, CrudController } from './../core/crud';
 import { RoleGuard, TenantPermissionGuard } from './../shared/guards';
 import { Roles } from './../shared/decorators';
 import { ParseJsonPipe, UUIDValidationPipe, AbstractValidationPipe } from './../shared/pipes';
@@ -14,6 +14,7 @@ import {
 	CandidateTechnologiesBulkUpdateCommand
 } from './commands';
 import { TenantOrganizationBaseDTO } from '../core/dto';
+import { FindOptionsWhere } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
 @ApiTags('CandidateTechnology')
@@ -88,6 +89,47 @@ export class CandidateTechnologiesController extends CrudController<CandidateTec
 	}
 
 	/**
+	 * Counts the technologies.
+	 *
+	 * Overrides the inherited `CrudController.getCount()` route only to state the roles every other route of this
+	 * controller states: the base declares it with none. A
+	 * candidate counts the rows of their own interviews (`CandidateInterviewCriteriaService`).
+	 *
+	 * @param options The conditions to count by.
+	 * @returns The number of rows.
+	 */
+	@ApiOperation({ summary: 'Get total record count' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Total record count retrieved successfully' })
+	@UseGuards(RoleGuard)
+	@Roles(RolesEnum.CANDIDATE, RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN)
+	@Get('count')
+	async getCount(@Query() options?: FindOptionsWhere<CandidateTechnologies>): Promise<number | void> {
+		return await super.getCount(options);
+	}
+
+	/**
+	 * Pages through the technologies.
+	 *
+	 * Overrides the inherited `CrudController.pagination()` route only to state the roles every other route of this
+	 * controller states: the base declares it with none. A candidate
+	 * reads the rows of their own interviews (`CandidateInterviewCriteriaService`).
+	 *
+	 * @param filter The page and its conditions.
+	 * @returns One page of rows.
+	 */
+	@ApiOperation({ summary: 'Get paginated records' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Records retrieved successfully' })
+	@UseGuards(RoleGuard)
+	@Roles(RolesEnum.CANDIDATE, RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN)
+	@Get('pagination')
+	async pagination(
+		@Query() filter?: BaseQueryDTO<CandidateTechnologies>,
+		...options: any[]
+	): Promise<IPagination<CandidateTechnologies> | undefined> {
+		return await super.pagination(filter, ...options);
+	}
+
+	/**
 	 * GET all candidate technologies
 	 *
 	 * @param data
@@ -112,6 +154,26 @@ export class CandidateTechnologiesController extends CrudController<CandidateTec
 			where: findInput,
 			relations
 		});
+	}
+
+	/**
+	 * Reads one candidate technology.
+	 *
+	 * Overrides the inherited `CrudController.findById()` route only to state the roles every other route of this
+	 * controller states: the base declares it with none. A
+	 * candidate reads a row of their own interviews only; any other is answered as not found.
+	 *
+	 * @param id The row's id.
+	 * @returns The row.
+	 */
+	@ApiOperation({ summary: 'Find record by ID' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Record retrieved successfully' })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Record not found' })
+	@UseGuards(RoleGuard)
+	@Roles(RolesEnum.CANDIDATE, RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN)
+	@Get(':id')
+	async findById(@Param('id', UUIDValidationPipe) id: ID, ...options: any[]): Promise<CandidateTechnologies> {
+		return await super.findById(id, ...options);
 	}
 
 	/**

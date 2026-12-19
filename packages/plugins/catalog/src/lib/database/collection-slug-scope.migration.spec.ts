@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DataSource, MigrationInterface } from 'typeorm';
+import { createRoleTables } from '@gauzy/core/src/lib/database/testing/role-grant-step';
 
 /**
  * R5-06: the uniqueness of a collection's slug, against the catalog's own migrations run on a real
@@ -80,6 +81,8 @@ describe('collection slugs — merchandising collections per organization, saved
 		// The catalog's tables reference core tables (organization_contact, product, image_asset, …) that are
 		// not part of this fixture; the rule under test is a unique index, not a foreign key.
 		await dataSource.query(`PRAGMA foreign_keys = OFF`);
+		// The catalog grant step writes to the platform's role tables, as the core migrations leave them.
+		await createRoleTables(dataSource);
 		await migrate('up', catalogMigrations());
 	});
 
