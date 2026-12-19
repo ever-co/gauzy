@@ -272,5 +272,10 @@ describe('HubstaffService — credentials never reach a log line or an exception
 
 		expect(failureOf).toEqual({ status: 429, method: 'GET', path: 'projects/9', code: 'ERR_BAD_REQUEST' });
 		expect(describeHubstaffFailure(new Error('not a transport error'))).toEqual({ status: 502 });
+		// A URL given user information keeps it out of the path.
+		expect(
+			describeHubstaffFailure(transportError({ status: 401, url: `https://cid:${SECRETS.clientSecret}@account.example/access_tokens?x=1` }))
+				.path
+		).toBe('https://account.example/access_tokens');
 	});
 });

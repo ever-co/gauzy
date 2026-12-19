@@ -14,7 +14,7 @@ export interface IHubstaffFailure {
 	readonly status: number;
 	/** The HTTP method, upper case. */
 	readonly method?: string;
-	/** The path called, without its query string. */
+	/** The path called, without its query string, its fragment or any user information. */
 	readonly path?: string;
 	/** The transport's error code (e.g. `ECONNREFUSED`, `ERR_BAD_REQUEST`). */
 	readonly code?: string;
@@ -36,7 +36,8 @@ export function describeHubstaffFailure(error: unknown): IHubstaffFailure {
 	return {
 		status: error.response?.status ?? HttpStatus.BAD_GATEWAY,
 		method: error.config?.method?.toUpperCase(),
-		path: url?.split(/[?#]/)[0],
+		// Without the query string and the fragment, and without any `user:password@` the URL was given.
+		path: url?.split(/[?#]/)[0].replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1'),
 		code: typeof error.code === 'string' ? error.code : undefined
 	};
 }
