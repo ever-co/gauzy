@@ -1158,7 +1158,7 @@ describe('driving an operation forwards', () => {
 		expect(trace.keys[0]).toBe(`${operation.id}:charge`);
 	});
 
-	it('starts each attempt from the stored variables, so a failed attempt keeps only what it checkpointed', async () => {
+	it('starts each attempt from the stored variables, so a failed attempt keeps only what its checkpoint saved', async () => {
 		const { service, registry, operations } = runtime();
 		let attempts = 0;
 
@@ -1179,7 +1179,7 @@ describe('driving an operation forwards', () => {
 							throw new Error('the provider timed out');
 						}
 
-						// The second attempt starts from what the first one checkpointed, and nothing else.
+						// The second attempt starts from what the first one's checkpoint saved, and nothing else.
 						expect(context.variables).toEqual({ kept: true });
 						context.variables.charged = true;
 						return {};

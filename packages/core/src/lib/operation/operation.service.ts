@@ -1362,7 +1362,7 @@ export class OperationService extends CrudService<Operation> {
 
 				// A copy per attempt, from the row as it stands: step-local changes reach the row only through
 				// an accepted checkpoint or the completion, so what an attempt changed before it threw or
-				// timed out is dropped, while what it checkpointed is where the next attempt starts.
+				// timed out is dropped, while what its checkpoint saved is where the next attempt starts.
 				const variables = structuredClone(asRecord(current.state?.variables));
 
 				// This invocation's own marker: once it has returned, thrown or timed out, a checkpoint it
