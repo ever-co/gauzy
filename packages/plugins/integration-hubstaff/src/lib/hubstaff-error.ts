@@ -1,0 +1,78 @@
+import { HttpException, HttpStatus } from '@nestjs/common';
+import { isAxiosError } from 'axios';
+
+/**
+ * What may be said about a failed call to Hubstaff: its status, its method and path, and the transport's error code.
+ *
+ * 🛑 **Nothing else of the call leaves the service.** The transport error holds the request it failed on: its
+ * `Authorization: Bearer …` header, and for the token endpoint a form body with `client_secret`, the refresh
+ * token or the authorization code. Logged whole, or carried inside an exception, it reached every log line,
+ * error hook and error tracker on the way, whatever the client was finally sent.
+ */
+export interface IHubstaffFailure {
+	/** Hubstaff's status, or 502 when no answer came back (refused, reset, timed out). */
+	readonly status: number;
+	/** The HTTP method, upper case. */
+	readonly method?: string;
+	/** The path called, without its query string. */
+	readonly path?: string;
+	/** The transport's error code (e.g. `ECONNREFUSED`, `ERR_BAD_REQUEST`). */
+	readonly code?: string;
+}
+
+/**
+ * Describes a failed call by the fields {@link IHubstaffFailure} names, and none other.
+ *
+ * @param error What the call threw.
+ * @returns The failure, or a bare 502 for something that is not a transport error.
+ */
+export function describeHubstaffFailure(error: unknown): IHubstaffFailure {
+	if (!isAxiosError(error)) {
+		return { status: HttpStatus.BAD_GATEWAY };
+	}
+
+	const url = typeof error.config?.url === 'string' ? error.config.url : undefined;
+
+	return {
+		status: error.response?.status ?? HttpStatus.BAD_GATEWAY,
+		method: error.config?.method?.toUpperCase(),
+		path: url?.split(/[?#]/)[0],
+		code: typeof error.code === 'string' ? error.code : undefined
+	};
+}
+
+/**
+ * One line for the log: status, method and path, never the request, its headers or its body.
+ *
+ * @param action What was being done, e.g. `fetch`.
+ * @param failure The described failure.
+ * @returns The log line.
+ */
+export function formatHubstaffFailure(action: string, failure: IHubstaffFailure): string {
+	const call = [failure.method, failure.path].filter(Boolean).join(' ');
+
+	return `Hubstaff ${action} failed with ${failure.status}${call ? ` on ${call}` : ''}${failure.code ? ` (${failure.code})` : ''}`;
+}
+
+/**
+ * The exception a failed Hubstaff call is answered with. Its body is the described failure and a message, and it
+ * keeps no reference to the transport error: neither as a member nor as its `cause`.
+ */
+export class HubstaffRequestException extends HttpException {
+	constructor(failure: IHubstaffFailure, message = 'The Hubstaff request failed', status: number = failure.status) {
+		super(
+			{
+				statusCode: status,
+				message,
+				hubstaff: {
+					status: failure.status,
+					...(failure.method ? { method: failure.method } : {}),
+					...(failure.path ? { path: failure.path } : {}),
+					...(failure.code ? { code: failure.code } : {})
+				}
+			},
+			status
+		);
+		this.name = 'HubstaffRequestException';
+	}
+}

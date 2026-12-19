@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, HttpException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { CommandBus } from '@nestjs/cqrs';
-import { AxiosError, AxiosResponse } from 'axios';
+import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { DeepPartial } from 'typeorm';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
@@ -64,6 +64,7 @@ import {
 	mergeOverlappingDateRanges
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
+import { describeHubstaffFailure, formatHubstaffFailure, HubstaffRequestException } from './hubstaff-error';
 
 /**
  * The names a Hubstaff run's result members are counted under in the `integration_tenant.synced` fact.
@@ -112,6 +113,35 @@ export interface IHubstaffAccessTokenResponse {
 	scope?: string;
 }
 
+/**
+ * Whether an exception's body is a message and nothing else (`statusCode`, `message`, `error`), with no cause: one
+ * that can be passed on as it is, because it carries no object it was built from.
+ *
+ * @param exception The exception.
+ * @returns True when it carries only a message.
+ */
+function isMessageOnly(exception: HttpException): boolean {
+	if (exception.cause !== undefined) {
+		return false;
+	}
+
+	const body = exception.getResponse();
+
+	if (typeof body === 'string') {
+		return true;
+	}
+
+	return (
+		isObject(body) &&
+		Object.entries(body).every(
+			([key, value]) =>
+				(key === 'statusCode' && typeof value === 'number') ||
+				((key === 'message' || key === 'error') &&
+					(typeof value === 'string' || (Array.isArray(value) && value.every((item) => typeof item === 'string'))))
+		)
+	);
+}
+
 @Injectable()
 export class HubstaffService {
 	private readonly logger = new Logger(HubstaffService.name);
@@ -143,11 +173,11 @@ export class HubstaffService {
 		return firstValueFrom(
 			this._httpService.get(url, { headers }).pipe(
 				catchError((error: AxiosError<any>) => {
-					const response: AxiosResponse<any> = error.response;
-					console.log('Error while hubstaff API: %s', response);
+					// Only the status, method and path: the transport error carries the bearer token.
+					const failure = describeHubstaffFailure(error);
+					this.logger.warn(formatHubstaffFailure('fetch', failure));
 
-					/** Handle hubstaff http exception */
-					throw new HttpException({ message: error.message, error }, response.status);
+					throw new HubstaffRequestException(failure);
 				}),
 				map((response: AxiosResponse<T>) => response.data)
 			)
@@ -229,8 +259,39 @@ export class HubstaffService {
 			const { access_token, token_type, expires_in, scope } = tokens ?? {};
 			return { access_token, token_type, expires_in, scope };
 		} catch (error) {
-			throw new BadRequestException(error);
+			// The refused call's request body holds `client_secret` and the refresh token, and a failed save holds
+			// the new tokens in its query parameters: neither goes into the log or the exception.
+			throw this.tokenFailure('token refresh', error, 'Could not refresh the Hubstaff access token');
 		}
+	}
+
+	/**
+	 * The exception a failed token request is answered with, logged by status, method and path only.
+	 *
+	 * An `HttpException` keeps its message and status: as it is when its body is only a message (an invalid token
+	 * payload), rebuilt from those two when it wraps an object or a cause, which may be the save that failed.
+	 * A transport error becomes a {@link HubstaffRequestException}, and anything else, a save that failed for one,
+	 * a bare `400` with the message given: its error object may carry the credentials it was writing.
+	 *
+	 * @param action What was being done, for the log line.
+	 * @param error What was thrown.
+	 * @param message The message the caller is answered with.
+	 * @returns The exception to throw.
+	 */
+	private tokenFailure(action: string, error: unknown, message: string): HttpException {
+		if (error instanceof HttpException) {
+			return isMessageOnly(error) ? error : new HttpException(error.message, error.getStatus());
+		}
+
+		const failure = describeHubstaffFailure(error);
+
+		if (isAxiosError(error)) {
+			this.logger.warn(formatHubstaffFailure(action, failure));
+			return new HubstaffRequestException(failure, message, HttpStatus.BAD_REQUEST);
+		}
+
+		this.logger.warn(`Hubstaff ${action} failed: ${error instanceof Error ? error.name : typeof error}`);
+		return new BadRequestException(message);
 	}
 
 	/**
@@ -345,7 +406,8 @@ export class HubstaffService {
 					)
 				),
 				catchError((error) => {
-					throw new BadRequestException(error);
+					// The code exchange's body holds `client_secret` and the code; the save, the issued tokens.
+					throw this.tokenFailure('authorization', error, 'Could not connect the Hubstaff integration');
 				})
 			);
 
@@ -365,7 +427,7 @@ export class HubstaffService {
 			const { organizations } = response;
 			return organizations;
 		} catch (error) {
-			console.error('Failed to fetch Hubstaff organizations:', error);
+			this.logger.warn(`Failed to fetch Hubstaff organizations: ${error?.message}`);
 			throw new Error('Unable to fetch organizations from Hubstaff');
 		}
 	}
@@ -394,7 +456,7 @@ export class HubstaffService {
 			const { projects } = response;
 			return projects;
 		} catch (error) {
-			console.error('Failed to fetch Hubstaff projects:', error);
+			this.logger.warn(`Failed to fetch Hubstaff projects: ${error?.message}`);
 			throw new Error('Unable to fetch projects from Hubstaff');
 		}
 	}
