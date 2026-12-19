@@ -1382,6 +1382,13 @@ export class OperationService extends CrudService<Operation> {
 					invocation.settled = true;
 				}
 
+				// 🛑 **Fenced before anything is written.** A step can outlive its lease, and a worker that
+				// found the lease lapsed may hold the operation by now: this attempt's result must not be
+				// recorded over that worker's step and state. The renewal refuses when the operation has
+				// another owner (and the error is rethrown below), and it extends this worker's lease, so
+				// nobody can claim the operation between this check and the writes that follow.
+				current = await this.renewLease(current, ownerId, leaseMs);
+
 				// A step that returned nothing performed its effect without producing output, which is
 				// not a failure: the empty result stands in for it and the columns take their defaults.
 				const outcome: IOperationStepResult = isStepResult(result) ? result : {};
@@ -1425,6 +1432,10 @@ export class OperationService extends CrudService<Operation> {
 			stepName: step.name,
 			retryable: false
 		};
+
+		// Fenced for the same reason as a success: a failure an attempt that lost its lease reports must
+		// not mark the new owner's step failed, nor start compensation underneath it.
+		current = await this.renewLease(current, ownerId, leaseMs);
 
 		await this.saveStep(
 			step,

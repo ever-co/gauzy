@@ -968,6 +968,53 @@ describe('driving an operation forwards', () => {
 		expect(steps.rows[0].status).toBe('RUNNING');
 	});
 
+	it('records nothing from a step that returns after another worker took the operation over', async () => {
+		const { service, registry, operations, steps, define } = runtime();
+		const step: IOperationStepDefinition = {
+			...define(['charge']).steps[0],
+			async invoke(_input, context) {
+				// The lease lapsed while the step ran, and a replacement worker claimed the operation.
+				operations.rows[0].lockedBy = 'replacement';
+				context.variables.done = ['stale'];
+				return { output: { billed: 1 } };
+			}
+		};
+		registry.register(TYPE, { steps: [step] });
+		const { operation } = await service.start({ type: TYPE, input: { cartId: CART } });
+
+		await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'RUNNING' });
+		expect(operations.rows[0].state).toMatchObject({ cursor: 0, variables: {} });
+		expect(operations.rows[0].state).not.toHaveProperty('stepOutputs');
+		expect(steps.rows[0].status).toBe('RUNNING');
+	});
+
+	it('neither fails the step nor compensates when an attempt that lost the lease reports a failure', async () => {
+		const { service, registry, operations, steps, trace, define } = runtime();
+		const step: IOperationStepDefinition = {
+			...define(['charge']).steps[0],
+			retry: { maxAttempts: 1, baseMs: 0 },
+			async invoke() {
+				operations.rows[0].lockedBy = 'replacement';
+				throw new Error('the provider timed out');
+			},
+			compensate: async () => {
+				trace.compensated.push('charge');
+			}
+		};
+		registry.register(TYPE, { steps: [step] });
+		const { operation } = await service.start({ type: TYPE, input: { cartId: CART } });
+
+		await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'RUNNING' });
+		expect(steps.rows[0].status).toBe('RUNNING');
+		expect(trace.compensated).toEqual([]);
+	});
+
 	it('lets a first step at order 0 checkpoint, and refuses its checkpoint once it has completed', async () => {
 		const { service, registry, operations, define } = runtime();
 		const [first, second] = define(['reserve', 'charge']).steps;
@@ -1972,21 +2019,22 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 	it.each(['postgres', 'mysql'] as const)('reads the row FOR UPDATE on %s before each of its writes', async (dialect) => {
 		const { db, operations } = await drive(dialect);
 
-		// The claim, then three writes of the row — the lease renewal, the step's success and the
-		// settlement — and each decides from a read that holds the row's write lock until it has written.
+		// The claim, then four writes of the row — the lease renewal, the fence once the step has
+		// returned, the step's success and the settlement — and each decides from a read that holds the
+		// row's write lock until it has written.
 		if (orm === MultiORMEnum.MikroORM) {
 			// The first read is `start` reading back the header its own transaction inserted a statement
 			// earlier: nothing is decided on it, and the TypeORM arm's `save` answers without a read at all.
 			expect(db.mikroOrmReads.map((read) => read.lockMode)).toEqual([
 				undefined,
-				...Array(4).fill(LockMode.PESSIMISTIC_WRITE)
+				...Array(5).fill(LockMode.PESSIMISTIC_WRITE)
 			]);
 			// Control: the claim was TypeORM's locking read on this ORM, where TypeORM knows none of the
 			// table's columns. Nothing reaches TypeORM's builder now.
 			expect(operations.locks).toEqual([]);
 		} else {
 			expect(db.mikroOrmReads).toHaveLength(0);
-			expect(operations.locks).toEqual(Array(4).fill('pessimistic_write'));
+			expect(operations.locks).toEqual(Array(5).fill('pessimistic_write'));
 		}
 	});
 
@@ -1996,7 +2044,7 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 		expect(operations.locks).toEqual([]);
 
 		if (orm === MultiORMEnum.MikroORM) {
-			expect(db.mikroOrmReads).toHaveLength(5);
+			expect(db.mikroOrmReads).toHaveLength(6);
 			expect(db.mikroOrmReads.every((read) => read.lockMode === undefined)).toBe(true);
 		}
 	});
@@ -2008,7 +2056,7 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 		// forked from, which is the stale row the merge exists to stop writing from — and a read made on
 		// the installation's own manager, outside a request, is refused unless it runs on a fork.
 		if (orm === MultiORMEnum.MikroORM) {
-			expect(db.mikroOrmReads).toHaveLength(5);
+			expect(db.mikroOrmReads).toHaveLength(6);
 			expect(db.mikroOrmReads.every((read) => read.disableIdentityMap === true)).toBe(true);
 			expect(db.mikroOrmFinds.length).toBeGreaterThan(0);
 			expect(db.mikroOrmFinds.every((read) => read.disableIdentityMap === true)).toBe(true);
