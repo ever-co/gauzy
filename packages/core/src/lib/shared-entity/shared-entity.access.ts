@@ -30,7 +30,21 @@ const SHARED_RECORD_READ_PERMISSIONS: Readonly<Record<string, PermissionsEnum[]>
 const SHARED_ROOT_READ_PERMISSIONS: Readonly<Record<string, PermissionsEnum[]>> = {
 	Task: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW],
 	OrganizationTeam: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TEAM_VIEW],
-	OrganizationProject: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_PROJECT_VIEW]
+	OrganizationProject: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_PROJECT_VIEW],
+	// Each of these types needs a permission one of its own read routes requires to be shared (a type missing from
+	// both tables needs none). These mirror the `GET /:id` routes of each type; a daily plan's `GET /:id` is the
+	// inherited CRUD route, which takes the class's edit pair, while its list routes take the read pair, so either
+	// pair lets its holder open a plan and share it.
+	OrganizationSprint: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_SPRINT_VIEW],
+	OrganizationProjectModule: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.PROJECT_MODULE_READ],
+	Dashboard: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.DASHBOARD_READ],
+	DailyPlan: [
+		PermissionsEnum.ALL_ORG_VIEW,
+		PermissionsEnum.DAILY_PLAN_READ,
+		PermissionsEnum.ALL_ORG_EDIT,
+		PermissionsEnum.DAILY_PLAN_UPDATE
+	],
+	OrganizationStrategicInitiative: [PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ]
 };
 
 /**

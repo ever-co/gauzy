@@ -24,12 +24,16 @@ function declaredFor(job: SchedulerJobDescriptor | undefined): IAdminDeclaredJob
  *
  * The rebuilds after runs and the hourly sweep run one after the other, never at once: a sweep that read a job's
  * runs before one ended would otherwise write its summary over the one rebuilt after that run.
+ *
+ * Whoever needs to know a job's run is over (the error log reads its failed attempts) is told after each rebuild of
+ * the job's summary, whether that rebuild was written or not.
  */
 @Injectable()
 export class AdminJobSummaryRefresher {
 	private readonly ran = new Set<string>();
 	/** The rebuild in progress, which the next one waits for. Never rejects. */
 	private rebuilding: Promise<unknown> = Promise.resolve();
+	private readonly runOverListeners: Array<(jobId: string) => void> = [];
 
 	constructor(
 		private readonly scheduler: SchedulerService,
@@ -39,6 +43,14 @@ export class AdminJobSummaryRefresher {
 	/** Notes a job whose run is starting, so its summary is rebuilt once the run is over. */
 	noteRun(jobId: string): void {
 		this.ran.add(jobId);
+	}
+
+	/**
+	 * Calls the listener with each job whose run is over, after its summary is rebuilt. A listener that throws is left
+	 * out for that job, and never holds or fails the rebuild.
+	 */
+	onRunOver(listener: (jobId: string) => void): void {
+		this.runOverListeners.push(listener);
 	}
 
 	/**
@@ -81,12 +93,23 @@ export class AdminJobSummaryRefresher {
 				continue;
 			}
 			const failure = await this.refreshOne(jobId, job);
+			this.tellRunOver(jobId);
 			if (failure !== null) {
 				failures.push(failure);
 			}
 		}
 		if (failures.length > 0) {
 			throw new Error(`the summaries of ${failures.join('; ')} were not rebuilt`);
+		}
+	}
+
+	private tellRunOver(jobId: string): void {
+		for (const listener of this.runOverListeners) {
+			try {
+				listener(jobId);
+			} catch {
+				// The listener's own failure: the rebuild and the other listeners go on.
+			}
 		}
 	}
 

@@ -1381,7 +1381,13 @@
 				"TYPE": "Type",
 				"TASK": "Tâche",
 				"PRINTED_ON": "Imprimé le {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Tout développer",
+			"COLLAPSE_ALL": "Tout réduire",
+			"OVER_LIMIT_ONLY": "Au-dessus de la limite uniquement",
+			"GROUP_SUMMARY": "{{ spent }} sur {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} au-dessus de la limite",
+			"NO_ONE_OVER_LIMIT": "Personne ne dépasse la limite sur cette période."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1420,6 +1426,21 @@
 				"NO_MATCH": "Aucun projet ne correspond à ces filtres.",
 				"MEMBERS_LOADING": "Chargement des membres…",
 				"MEMBERS_FAILED": "Les membres n'ont pas pu être chargés."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Détails du temps et de l'activité"
+			},
+			"CHART": {
+				"TITLE": "Temps par jour",
+				"BUSIEST_DAY": "Jour le plus chargé",
+				"DAYS_WORKED": "Jours travaillés",
+				"DAYS_OVER": "Jours au-delà de {{ hours }} h",
+				"TOTAL": "Total",
+				"VIEW": "Vue du graphique",
+				"VIEW_COLUMNS": "Colonnes",
+				"VIEW_LINES": "Lignes"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5465,6 +5486,23 @@
 		"NOT_SAVED": "Ce navigateur n'a pas enregistré ce choix, il reste actif jusqu'au rechargement de la page."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Interroger Company SI",
+		"COMPANY_CLOSE": "Fermer et effacer",
+		"COMPANY_SCOPE": "Seule cette question est envoyée à Company SI",
+		"COMPANY_WAIT": "Vérification des sources…",
+		"COMPANY_UNAVAILABLE": "Company SI est indisponible",
+		"COMPANY_EMPTY": "Aucune source autorisée trouvée",
+		"COMPANY_PROFILES": "Profils de l’entreprise",
+		"COMPANY_CONNECT": "Connecter Gauzy",
+		"COMPANY_SAVE": "Enregistrer les profils",
+		"COMPANY_DISCONNECT": "Déconnecter uniquement Gauzy",
+		"COMPANY_PREVIEW": "Vérifier le titre du centre d’aide",
+		"COMPANY_DOCS_PREVIEW": "Vérifier le titre du document",
+		"COMPANY_AUDIENCE": "Destinataires",
+		"COMPANY_PUBLISH": "Partager le titre pendant 5 minutes maximum",
+		"COMPANY_WITHDRAW": "Retirer le titre",
+		"COMPANY_STALE": "Les paramètres ont changé. Vérifiez-les à nouveau.",
+		"COMPANY_SAVED": "Enregistré",
 		"TITLE": "Ever SI",
 		"OPEN": "Ouvrir Ever SI",
 		"CLOSE": "Fermer Ever SI",
@@ -7725,6 +7763,13 @@
 		"REMEMBER_ME_TITLE": "Se souvenir de moi",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Vous n'avez pas de compte ?",
 		"FORGOT_PASSWORD_TITLE": "Mot de passe oublié ?",
+		"SHOW_PASSWORD": "Afficher le mot de passe",
+		"HIDE_PASSWORD": "Masquer le mot de passe",
+		"CAPS_LOCK_ON": "Le verrouillage des majuscules est activé",
+		"ALERTS": {
+			"ERROR_TITLE": "Oups !",
+			"SUCCESS_TITLE": "Super !"
+		},
 		"OR_SIGN_IN_WITH": "Ou connectez-vous avec",
 		"SIGN_IN_WITH_EVER_ID": "Se connecter avec Ever ID",
 		"LOGIN_WITH_EVER_ID": "Se connecter avec {{ everId }}",

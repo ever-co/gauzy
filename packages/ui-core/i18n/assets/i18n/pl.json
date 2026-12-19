@@ -1379,7 +1379,13 @@
 				"TYPE": "Typ",
 				"TASK": "Zadanie",
 				"PRINTED_ON": "Wydrukowano {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Rozwiń wszystko",
+			"COLLAPSE_ALL": "Zwiń wszystko",
+			"OVER_LIMIT_ONLY": "Tylko powyżej limitu",
+			"GROUP_SUMMARY": "{{ spent }} z {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} powyżej limitu",
+			"NO_ONE_OVER_LIMIT": "W tym okresie nikt nie przekroczył limitu."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1418,6 +1424,21 @@
 				"NO_MATCH": "Żaden projekt nie pasuje do tych filtrów.",
 				"MEMBERS_LOADING": "Wczytywanie członków…",
 				"MEMBERS_FAILED": "Nie udało się wczytać członków."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Szczegóły czasu i aktywności"
+			},
+			"CHART": {
+				"TITLE": "Czas według dni",
+				"BUSIEST_DAY": "Najbardziej pracowity dzień",
+				"DAYS_WORKED": "Dni przepracowane",
+				"DAYS_OVER": "Dni powyżej {{ hours }} h",
+				"TOTAL": "Razem",
+				"VIEW": "Widok wykresu",
+				"VIEW_COLUMNS": "Kolumny",
+				"VIEW_LINES": "Linie"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5463,6 +5484,23 @@
 		"NOT_SAVED": "Ta przeglądarka nie zapisała wyboru, więc obowiązuje on do ponownego wczytania strony."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Zapytaj Company SI",
+		"COMPANY_CLOSE": "Zamknij i wyczyść",
+		"COMPANY_SCOPE": "Tylko to pytanie zostanie wysłane do Company SI",
+		"COMPANY_WAIT": "Sprawdzanie źródeł…",
+		"COMPANY_UNAVAILABLE": "Usługa Company SI jest niedostępna",
+		"COMPANY_EMPTY": "Nie znaleziono zatwierdzonych źródeł",
+		"COMPANY_PROFILES": "Profile firmy",
+		"COMPANY_CONNECT": "Połącz Gauzy",
+		"COMPANY_SAVE": "Zapisz profile",
+		"COMPANY_DISCONNECT": "Odłącz tylko Gauzy",
+		"COMPANY_PREVIEW": "Sprawdź tytuł z centrum pomocy",
+		"COMPANY_DOCS_PREVIEW": "Sprawdź tytuł dokumentu",
+		"COMPANY_AUDIENCE": "Odbiorcy",
+		"COMPANY_PUBLISH": "Udostępnij tytuł na maks. 5 minut",
+		"COMPANY_WITHDRAW": "Wycofaj tytuł",
+		"COMPANY_STALE": "Ustawienia zmieniono. Sprawdź je ponownie.",
+		"COMPANY_SAVED": "Zapisano",
 		"TITLE": "Ever SI",
 		"OPEN": "Otwórz Ever SI",
 		"CLOSE": "Zamknij Ever SI",
@@ -7726,6 +7764,13 @@
 		"REMEMBER_ME_TITLE": "Zapamiętaj mnie",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Nie masz konta?",
 		"FORGOT_PASSWORD_TITLE": "Zapomniałeś hasła?",
+		"SHOW_PASSWORD": "Pokaż hasło",
+		"HIDE_PASSWORD": "Ukryj hasło",
+		"CAPS_LOCK_ON": "Caps Lock jest włączony",
+		"ALERTS": {
+			"ERROR_TITLE": "Ups!",
+			"SUCCESS_TITLE": "Hura!"
+		},
 		"OR_SIGN_IN_WITH": "Albo zaloguj się korzystając z",
 		"SIGN_IN_WITH_EVER_ID": "Zaloguj się przez Ever ID",
 		"LOGIN_WITH_EVER_ID": "Zaloguj się przez {{ everId }}",

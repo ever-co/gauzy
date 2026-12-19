@@ -9,13 +9,42 @@
 				</h4>
 			</div>
 		</div>
-		<div class="row">
-			<div class="col-auto ml-auto">
+		<!--
+			The two page controls are projected INTO the filters component, as Apps & URLs
+			does with its Group By, so they sit first on the same line as the filters and
+			share their height, instead of on a line of their own at a different height.
+		-->
+		<div class="row filters-row">
+			<div class="col-auto ml-auto filters-col">
 				<ngx-gauzy-filters
+					fullWidth
+					compact
 					[filters]="filters"
 					[saveFilters]="(datePickerConfig$ | async).isSaveDatePicker"
 					(filtersChange)="filtersChange($event)"
-				></ngx-gauzy-filters>
+				>
+					<div class="col-auto single-filter-wrapper report-tool">
+						<nb-toggle
+							class="tool-control"
+							status="basic"
+							labelPosition="end"
+							[checked]="overLimitOnly"
+							(checkedChange)="setOverLimitOnly($event)"
+						>
+							{{ 'REPORT_PAGE.TIME_LIMIT.OVER_LIMIT_ONLY' | translate }}
+						</nb-toggle>
+					</div>
+					@if (sections.length > 0) {
+						<div class="col-auto single-filter-wrapper report-tool">
+							<button type="button" class="tool-control tool-button" (click)="toggleAll()">
+								{{
+									(anyExpanded ? 'REPORT_PAGE.TIME_LIMIT.COLLAPSE_ALL' : 'REPORT_PAGE.TIME_LIMIT.EXPAND_ALL')
+										| translate
+								}}
+							</button>
+						</div>
+					}
+				</ngx-gauzy-filters>
 			</div>
 		</div>
 	</nb-card-header>
@@ -34,61 +63,100 @@
 				[nbSpinner]="loading"
 				[nbSpinnerSize]="'giant'"
 				[nbSpinnerStatus]="'primary'"
-				[class.not-found]="!dailyData?.length"
+				[class.not-found]="!sections.length"
 			>
-				@if (dailyData?.length > 0) {
-					@for (day of dailyData; track day) {
-						<nb-card class="card">
+				@if (sections.length > 0) {
+					@for (section of sections; track section.date) {
+						<nb-card class="card" [class.collapsed]="isCollapsed(section.date)">
 							<nb-card-header class="card-title">
-								{{ day.date | dateFormat }}
+								<button
+									type="button"
+									class="group-toggle"
+									[attr.aria-expanded]="!isCollapsed(section.date)"
+									(click)="toggleDay(section.date)"
+								>
+									<span class="group-date">
+										{{ section.date | dateFormat }}
+										@if (section.endDate) {
+											– {{ section.endDate | dateFormat }}
+										}
+									</span>
+									@if (section.total > 0) {
+										<span class="group-summary">
+											{{
+												'REPORT_PAGE.TIME_LIMIT.GROUP_SUMMARY'
+													| translate
+														: {
+																spent: (section.spent | durationFormat),
+																limit: (section.limit | durationFormat)
+															}
+											}}
+										</span>
+										@if (section.overCount > 0) {
+											<span class="group-over">
+												{{
+													'REPORT_PAGE.TIME_LIMIT.OVER_LIMIT_COUNT'
+														| translate: { count: section.overCount }
+												}}
+											</span>
+										}
+									}
+									<nb-icon class="group-chevron" icon="chevron-down-outline"></nb-icon>
+								</button>
 							</nb-card-header>
-							<nb-card-body class="budget-container">
-								@if (day.employees?.length > 0) {
-									<!--
-										`font-weight-bold align-items-center` used to sit on the wrapper.
-										Both were redundant with the stylesheet — `.table-inner-wrapper`
-										already centres its items — and the bootstrap utility carries
-										`!important`, which pinned the column labels at 700 and made the
-										600 they are set in unreachable from SCSS.
-									-->
-									<div class="columns-header">
-										<div class="table-inner-wrapper">
-											@if (duration === 'week') {
-												<ng-container [ngTemplateOutlet]="weeklyHeadings"></ng-container>
-											}
-											@if (duration === 'day') {
-												<ng-container [ngTemplateOutlet]="dailyHeadings"></ng-container>
-											}
-										</div>
-									</div>
-								} @else {
-									<div class="report-empty-group">
-										{{ 'REPORT_PAGE.NO_EMPLOYEES_WORKED' | translate }}
-									</div>
-								}
-								<div class="cart-body project-row">
-									@for (timeLogRow of day.employees; track timeLogRow) {
-										<div class="table-row">
+							@if (!isCollapsed(section.date)) {
+								<nb-card-body class="budget-container">
+									@if (section.lines.length > 0) {
+										<!--
+											`font-weight-bold align-items-center` used to sit on the wrapper.
+											Both were redundant with the stylesheet — `.table-inner-wrapper`
+											already centres its items — and the bootstrap utility carries
+											`!important`, which pinned the column labels at 700 and made the
+											600 they are set in unreachable from SCSS.
+										-->
+										<div class="columns-header">
 											<div class="table-inner-wrapper">
 												@if (duration === 'week') {
-													<ng-container
-														[ngTemplateOutlet]="weeklyTable"
-														[ngTemplateOutletContext]="{ $implicit: timeLogRow, date: day.date }"
-													>
-													</ng-container>
+													<ng-container [ngTemplateOutlet]="weeklyHeadings"></ng-container>
 												}
 												@if (duration === 'day') {
-													<ng-container
-														[ngTemplateOutlet]="dailyTable"
-														[ngTemplateOutletContext]="{ $implicit: timeLogRow, date: day.date }"
-													>
-													</ng-container>
+													<ng-container [ngTemplateOutlet]="dailyHeadings"></ng-container>
 												}
 											</div>
 										</div>
+									} @else if (section.total > 0) {
+										<div class="report-empty-group">
+											{{ 'REPORT_PAGE.TIME_LIMIT.NO_ONE_OVER_LIMIT' | translate }}
+										</div>
+									} @else {
+										<div class="report-empty-group">
+											{{ 'REPORT_PAGE.NO_EMPLOYEES_WORKED' | translate }}
+										</div>
 									}
-								</div>
-							</nb-card-body>
+									<div class="cart-body project-row">
+										@for (line of section.lines; track line.row) {
+											<div class="table-row">
+												<div class="table-inner-wrapper">
+													@if (duration === 'week') {
+														<ng-container
+															[ngTemplateOutlet]="weeklyTable"
+															[ngTemplateOutletContext]="{ $implicit: line, date: section.date }"
+														>
+														</ng-container>
+													}
+													@if (duration === 'day') {
+														<ng-container
+															[ngTemplateOutlet]="dailyTable"
+															[ngTemplateOutletContext]="{ $implicit: line, date: section.date }"
+														>
+														</ng-container>
+													}
+												</div>
+											</div>
+										}
+									</div>
+								</nb-card-body>
+							}
 						</nb-card>
 					}
 				} @else {
@@ -145,25 +213,91 @@
 	</ng-template>
 </ng-template>
 
+<!-- A column label that orders the lines by its column; the arrow shows on the column in use. -->
+<ng-template let-key="key" let-label="label" #sortHeading>
+	<button type="button" class="sort-button" [class.active]="sortKey === key" (click)="sortBy(key)">
+		<span>{{ label | translate }}</span>
+		@if (sortKey === key) {
+			<nb-icon [icon]="sortDirection === 'asc' ? 'arrow-upward-outline' : 'arrow-downward-outline'"></nb-icon>
+		}
+	</button>
+</ng-template>
+
+<!-- The figure left before the limit, or by how much it was passed. -->
+<ng-template let-line #remainingEl>
+	@if (line.overtime > 0) {
+		<span class="overtime">+{{ line.overtime | durationFormat }}</span>
+	} @else {
+		{{ (line.remaining > 0 ? line.remaining : 0) | durationFormat }}
+	}
+</ng-template>
+
+<ng-template let-line let-date="date" #usedEl>
+	<ngx-progress-status
+		class="w-100 report-progress"
+		[defaultStatus]="line.status"
+		[percentage]="line.row.durationPercentage"
+	>
+	</ngx-progress-status>
+</ng-template>
+
+<ng-template let-line let-date="date" #viewButtonEl>
+	<button
+		type="button"
+		nbButton
+		ghost
+		size="tiny"
+		status="basic"
+		class="view-button"
+		[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
+		nbTooltipPlacement="top"
+		[attr.aria-label]="
+			('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
+			': ' +
+			(line.row?.employee?.user?.name || '') +
+			', ' +
+			(date | dateFormat)
+		"
+		(click)="openDetails(date, line.row)"
+	>
+		<nb-icon icon="eye-outline"></nb-icon>
+	</button>
+</ng-template>
+
 <ng-template #weeklyHeadings>
 	<div class="responsive-table-row employee-column">
-		{{ 'REPORT_PAGE.EMPLOYEE' | translate }}
+		<ng-container
+			[ngTemplateOutlet]="sortHeading"
+			[ngTemplateOutletContext]="{ key: 'employee', label: 'REPORT_PAGE.EMPLOYEE' }"
+		></ng-container>
 	</div>
 	<div class="responsive-table-row limit-column">
-		{{ 'REPORT_PAGE.LIMIT' | translate }}
+		<ng-container
+			[ngTemplateOutlet]="sortHeading"
+			[ngTemplateOutletContext]="{ key: 'limit', label: 'REPORT_PAGE.LIMIT' }"
+		></ng-container>
 	</div>
 	<div class="responsive-table-row spent-column">
-		{{ 'REPORT_PAGE.SPENT_HOURS' | translate }}
+		<ng-container
+			[ngTemplateOutlet]="sortHeading"
+			[ngTemplateOutletContext]="{ key: 'spent', label: 'REPORT_PAGE.SPENT_HOURS' }"
+		></ng-container>
 	</div>
 	<div class="responsive-table-row activity-column">
-		{{ 'REPORT_PAGE.ACTIVITY' | translate }}
+		<ng-container
+			[ngTemplateOutlet]="sortHeading"
+			[ngTemplateOutletContext]="{ key: 'used', label: 'REPORT_PAGE.TIME_LIMIT.DETAILS.USED' }"
+		></ng-container>
 	</div>
 	<div class="responsive-table-row remaining-column">
-		{{ 'REPORT_PAGE.REMAINING_HOURS' | translate }}
+		<ng-container
+			[ngTemplateOutlet]="sortHeading"
+			[ngTemplateOutletContext]="{ key: 'remaining', label: 'REPORT_PAGE.REMAINING_HOURS' }"
+		></ng-container>
 	</div>
 	<div class="responsive-table-row actions-column" aria-hidden="true"></div>
 </ng-template>
-<ng-template let-timeLogRow let-date="date" #weeklyTable>
+<ng-template let-line let-date="date" #weeklyTable>
 	<div class="responsive-table-row employee-column">
 		<div class="responsive-table-header">
 			{{ 'REPORT_PAGE.EMPLOYEE' | translate }}
@@ -171,7 +305,7 @@
 		<div class="responsive-table-content project-name">
 			<ng-container
 				[ngTemplateOutlet]="employeeEl"
-				[ngTemplateOutletContext]="{ $implicit: $safeNavigationMigration(timeLogRow?.employee) }"
+				[ngTemplateOutletContext]="{ $implicit: $safeNavigationMigration(line.row?.employee) }"
 			>
 			</ng-container>
 		</div>
@@ -179,80 +313,70 @@
 	<div class="responsive-table-row limit-column">
 		<div class="responsive-table-header">{{ 'REPORT_PAGE.LIMIT' | translate }}</div>
 		<div class="responsive-table-content project-name">
-			{{ timeLogRow.limit | durationFormat }}
+			{{ line.row.limit | durationFormat }}
 		</div>
 	</div>
 	<div class="responsive-table-row spent-column">
 		<div class="responsive-table-header">{{ 'REPORT_PAGE.SPENT_HOURS' | translate }}</div>
 		<div class="responsive-table-content project-name">
-			<span class="duration-span">{{ timeLogRow.duration | durationFormat }}</span>
+			<span class="duration-span">{{ line.row.duration | durationFormat }}</span>
 		</div>
 	</div>
 	<div class="responsive-table-row activity-column">
-		<div class="responsive-table-header">{{ 'REPORT_PAGE.ACTIVITY' | translate }}</div>
+		<div class="responsive-table-header">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.USED' | translate }}</div>
 		<div class="responsive-table-content project-name">
-			<ngx-progress-status
-				class="w-100 report-progress"
-				defaultStatus="success"
-				[percentage]="timeLogRow.durationPercentage"
-			>
-			</ngx-progress-status>
+			<ng-container [ngTemplateOutlet]="usedEl" [ngTemplateOutletContext]="{ $implicit: line }"></ng-container>
 		</div>
 	</div>
 	<div class="responsive-table-row remaining-column remaining-content">
 		<div class="responsive-table-header">{{ 'REPORT_PAGE.TO_DO' | translate }}</div>
 		<div class="responsive-table-content day-col">
-			{{
-				timeLogRow.limit - timeLogRow.duration > 0
-					? (timeLogRow.limit - timeLogRow.duration | durationFormat)
-					: 0
-			}}
+			<ng-container [ngTemplateOutlet]="remainingEl" [ngTemplateOutletContext]="{ $implicit: line }"></ng-container>
 		</div>
 	</div>
 	<div class="responsive-table-row actions-column">
-		<button
-			type="button"
-			nbButton
-			ghost
-			size="tiny"
-			status="basic"
-			class="view-button"
-			[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
-			nbTooltipPlacement="top"
-			[attr.aria-label]="
-				('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
-				': ' +
-				(timeLogRow?.employee?.user?.name || '') +
-				', ' +
-				(date | dateFormat)
-			"
-			(click)="openDetails(date, timeLogRow)"
-		>
-			<nb-icon icon="eye-outline"></nb-icon>
-		</button>
+		<ng-container
+			[ngTemplateOutlet]="viewButtonEl"
+			[ngTemplateOutletContext]="{ $implicit: line, date: date }"
+		></ng-container>
 	</div>
 </ng-template>
 
 <ng-template #dailyHeadings>
 	<div class="responsive-table-row employee-column">
-		{{ 'REPORT_PAGE.EMPLOYEE' | translate }}
+		<ng-container
+			[ngTemplateOutlet]="sortHeading"
+			[ngTemplateOutletContext]="{ key: 'employee', label: 'REPORT_PAGE.EMPLOYEE' }"
+		></ng-container>
 	</div>
 	<div class="responsive-table-row activity-column">
-		{{ 'REPORT_PAGE.ACTIVITY' | translate }}
+		<ng-container
+			[ngTemplateOutlet]="sortHeading"
+			[ngTemplateOutletContext]="{ key: 'used', label: 'REPORT_PAGE.TIME_LIMIT.DETAILS.USED' }"
+		></ng-container>
 	</div>
 	<!-- A stray literal `8` sat in front of this label and rendered as "8 Spent hours". -->
 	<div class="responsive-table-row spent-column">
-		{{ 'REPORT_PAGE.SPENT_HOURS' | translate }}
+		<ng-container
+			[ngTemplateOutlet]="sortHeading"
+			[ngTemplateOutletContext]="{ key: 'spent', label: 'REPORT_PAGE.SPENT_HOURS' }"
+		></ng-container>
 	</div>
 	<div class="responsive-table-row remaining-column">
-		{{ 'REPORT_PAGE.REMAINING_HOURS' | translate }}
+		<ng-container
+			[ngTemplateOutlet]="sortHeading"
+			[ngTemplateOutletContext]="{ key: 'remaining', label: 'REPORT_PAGE.REMAINING_HOURS' }"
+		></ng-container>
 	</div>
 	<div class="responsive-table-row limit-column">
-		{{ 'REPORT_PAGE.LIMIT' | translate }}
+		<ng-container
+			[ngTemplateOutlet]="sortHeading"
+			[ngTemplateOutletContext]="{ key: 'limit', label: 'REPORT_PAGE.LIMIT' }"
+		></ng-container>
 	</div>
 	<div class="responsive-table-row actions-column" aria-hidden="true"></div>
 </ng-template>
-<ng-template let-timeLogRow let-date="date" #dailyTable>
+<ng-template let-line let-date="date" #dailyTable>
 	<div class="responsive-table-row employee-column">
 		<div class="responsive-table-header">
 			{{ 'REPORT_PAGE.EMPLOYEE' | translate }}
@@ -260,64 +384,39 @@
 		<div class="responsive-table-content project-name">
 			<ng-container
 				[ngTemplateOutlet]="employeeEl"
-				[ngTemplateOutletContext]="{ $implicit: $safeNavigationMigration(timeLogRow?.employee) }"
+				[ngTemplateOutletContext]="{ $implicit: $safeNavigationMigration(line.row?.employee) }"
 			>
 			</ng-container>
 		</div>
 	</div>
 	<div class="responsive-table-row activity-column">
-		<div class="responsive-table-header">{{ 'REPORT_PAGE.ACTIVITY' | translate }}</div>
+		<div class="responsive-table-header">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.USED' | translate }}</div>
 		<div class="responsive-table-content project-name">
-			<ngx-progress-status
-				class="w-100 report-progress"
-				defaultStatus="success"
-				[percentage]="timeLogRow.durationPercentage"
-			>
-			</ngx-progress-status>
+			<ng-container [ngTemplateOutlet]="usedEl" [ngTemplateOutletContext]="{ $implicit: line }"></ng-container>
 		</div>
 	</div>
 	<div class="responsive-table-row spent-column">
 		<div class="responsive-table-header">{{ 'REPORT_PAGE.SPENT_HOURS' | translate }}</div>
 		<div class="responsive-table-content project-name">
-			<span class="duration-span">{{ timeLogRow.duration | durationFormat }}</span>
+			<span class="duration-span">{{ line.row.duration | durationFormat }}</span>
 		</div>
 	</div>
 	<div class="responsive-table-row remaining-column">
 		<div class="responsive-table-header">{{ 'REPORT_PAGE.TO_DO' | translate }}</div>
 		<div class="responsive-table-content day-col">
-			{{
-				timeLogRow.limit - timeLogRow.duration > 0
-					? (timeLogRow.limit - timeLogRow.duration | durationFormat)
-					: 0
-			}}
+			<ng-container [ngTemplateOutlet]="remainingEl" [ngTemplateOutletContext]="{ $implicit: line }"></ng-container>
 		</div>
 	</div>
 	<div class="responsive-table-row limit-column">
 		<div class="responsive-table-header">{{ 'REPORT_PAGE.LIMIT' | translate }}</div>
 		<div class="responsive-table-content project-name">
-			{{ timeLogRow.limit | durationFormat }}
+			{{ line.row.limit | durationFormat }}
 		</div>
 	</div>
 	<div class="responsive-table-row actions-column">
-		<button
-			type="button"
-			nbButton
-			ghost
-			size="tiny"
-			status="basic"
-			class="view-button"
-			[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate"
-			nbTooltipPlacement="top"
-			[attr.aria-label]="
-				('REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW' | translate) +
-				': ' +
-				(timeLogRow?.employee?.user?.name || '') +
-				', ' +
-				(date | dateFormat)
-			"
-			(click)="openDetails(date, timeLogRow)"
-		>
-			<nb-icon icon="eye-outline"></nb-icon>
-		</button>
+		<ng-container
+			[ngTemplateOutlet]="viewButtonEl"
+			[ngTemplateOutletContext]="{ $implicit: line, date: date }"
+		></ng-container>
 	</div>
 </ng-template>

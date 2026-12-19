@@ -95,11 +95,12 @@ const API_CALL_LOG_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  * REST and GraphQL are two views of the same operations, so this resolver owns no business logic of its
  * own: every field below calls the same `ApiCallLogService` method the `/api/api-call-log` routes call.
  *
- * **The guard chain and the permission are the controller's.** The delivered controller carries
+ * **The guard chain and the permissions are the controller's.** The delivered controller carries
  * `TenantPermissionGuard` and `PermissionGuard` on its class and `API_CALL_LOG_READ` beside `ALL_ORG_VIEW`
- * on the class as well — neither route states a permission of its own — so the resolver carries the same
- * chain and states the same pair on both fields. A field that demanded less would widen the resource,
- * and one that demanded the read permission alone would narrow it below the routes it mirrors.
+ * on the class for reading, and its removal route states `API_CALL_LOG_DELETE` of its own. The resolver
+ * carries the same chain and states the same permission on each field: the read pair on the list, the delete
+ * permission on the removal. A field that demanded less would widen the resource, and one that demanded more
+ * would narrow it below the route it mirrors.
  *
  * **The removal is one field, not two.** The delivered route reads a `forceDelete` flag out of its query
  * string and dispatches a hard removal when it is set and a withdrawal when it is not, which is one
@@ -179,7 +180,7 @@ export class ApiCallLogResolver {
 	 * it was going to look anyway.
 	 */
 	@Mutation('deleteApiCallLog')
-	@Permissions(PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.API_CALL_LOG_READ)
+	@Permissions(PermissionsEnum.API_CALL_LOG_DELETE)
 	async deleteApiCallLog(
 		@Args('id', { type: () => ID }) id: Id,
 		@Args('forceDelete', { type: () => Boolean, nullable: true }) forceDelete?: boolean

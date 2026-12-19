@@ -30,8 +30,9 @@ import { ApiCallLogResolver } from './api-call-log.resolver';
  *   platform's own cursor codec behind it;
  * - the list reaches the same `findAllLogs` call the route makes, and the removal reaches the same
  *   `delete` / `softDelete` branch the route's flag selects;
- * - **the guard chain and the permission pair are the controller's**, stated on the class there and on
- *   both fields here;
+ * - **the guard chain and the permissions are the controller's**: the read pair, stated on the class
+ *   there and on the list field here, and the delete permission, stated on the removal route there and
+ *   on the removal field here;
  * - the capabilities the routes do not serve — a count, a single row — are not declared at all.
  */
 
@@ -439,16 +440,14 @@ describe('ApiCallLogResolver — the guard stack and the permission are the cont
 		);
 
 		expect(stated).toEqual(expected);
-		// Neither route states a permission of its own, so both run under the class's pair — the read
-		// permission alone would be narrower than the routes and the pair is what they carry.
+		// The list runs under the class's pair. The removal states the delete permission of its own: a role
+		// that may only read the log (ALL_ORG_VIEW or API_CALL_LOG_READ) must not delete it, soft or hard.
 		expect(permissionOfField('apiCallLogs')).toEqual([
 			PermissionsEnum.ALL_ORG_VIEW,
 			PermissionsEnum.API_CALL_LOG_READ
 		]);
-		expect(permissionOfField('deleteApiCallLog')).toEqual([
-			PermissionsEnum.ALL_ORG_VIEW,
-			PermissionsEnum.API_CALL_LOG_READ
-		]);
+		expect(permissionOfField('deleteApiCallLog')).toEqual([PermissionsEnum.API_CALL_LOG_DELETE]);
+		expect(permissionOfRoute(ApiCallLogController, 'deleteById')).toEqual([PermissionsEnum.API_CALL_LOG_DELETE]);
 	});
 });
 

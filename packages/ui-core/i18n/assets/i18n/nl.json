@@ -1380,7 +1380,13 @@
 				"TYPE": "Type",
 				"TASK": "Taak",
 				"PRINTED_ON": "Afgedrukt op {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Alles uitklappen",
+			"COLLAPSE_ALL": "Alles inklappen",
+			"OVER_LIMIT_ONLY": "Alleen boven de limiet",
+			"GROUP_SUMMARY": "{{ spent }} van {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} boven de limiet",
+			"NO_ONE_OVER_LIMIT": "Niemand zit in deze periode boven de limiet."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1419,6 +1425,21 @@
 				"NO_MATCH": "Geen projecten komen overeen met deze filters.",
 				"MEMBERS_LOADING": "De leden worden geladen…",
 				"MEMBERS_FAILED": "De leden konden niet worden geladen."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Details van tijd en activiteit"
+			},
+			"CHART": {
+				"TITLE": "Tijd per dag",
+				"BUSIEST_DAY": "Drukste dag",
+				"DAYS_WORKED": "Gewerkte dagen",
+				"DAYS_OVER": "Dagen boven {{ hours }} u",
+				"TOTAL": "Totaal",
+				"VIEW": "Grafiekweergave",
+				"VIEW_COLUMNS": "Kolommen",
+				"VIEW_LINES": "Lijnen"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5464,6 +5485,23 @@
 		"NOT_SAVED": "Deze browser heeft de keuze niet bewaard, dus ze geldt tot de pagina opnieuw wordt geladen."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Vraag het aan Company SI",
+		"COMPANY_CLOSE": "Sluiten en wissen",
+		"COMPANY_SCOPE": "Alleen deze vraag wordt naar Company SI gestuurd",
+		"COMPANY_WAIT": "Bronnen controleren…",
+		"COMPANY_UNAVAILABLE": "Company SI is niet beschikbaar",
+		"COMPANY_EMPTY": "Geen goedgekeurde bronnen gevonden",
+		"COMPANY_PROFILES": "Bedrijfsprofielen",
+		"COMPANY_CONNECT": "Gauzy verbinden",
+		"COMPANY_SAVE": "Profielen opslaan",
+		"COMPANY_DISCONNECT": "Alleen Gauzy loskoppelen",
+		"COMPANY_PREVIEW": "Titel uit het helpcentrum controleren",
+		"COMPANY_DOCS_PREVIEW": "Documenttitel controleren",
+		"COMPANY_AUDIENCE": "Doelgroep",
+		"COMPANY_PUBLISH": "Titel maximaal 5 minuten delen",
+		"COMPANY_WITHDRAW": "Titel intrekken",
+		"COMPANY_STALE": "De instellingen zijn gewijzigd. Controleer ze opnieuw.",
+		"COMPANY_SAVED": "Opgeslagen",
 		"TITLE": "Ever SI",
 		"OPEN": "Ever SI openen",
 		"CLOSE": "Ever SI sluiten",
@@ -7727,6 +7765,13 @@
 		"REMEMBER_ME_TITLE": "Onthoud mij",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Heeft u geen account?",
 		"FORGOT_PASSWORD_TITLE": "Wachtwoord vergeten?",
+		"SHOW_PASSWORD": "Wachtwoord tonen",
+		"HIDE_PASSWORD": "Wachtwoord verbergen",
+		"CAPS_LOCK_ON": "Caps Lock staat aan",
+		"ALERTS": {
+			"ERROR_TITLE": "Oeps!",
+			"SUCCESS_TITLE": "Hoera!"
+		},
 		"OR_SIGN_IN_WITH": "Of meld je aan met",
 		"SIGN_IN_WITH_EVER_ID": "Inloggen met Ever ID",
 		"LOGIN_WITH_EVER_ID": "Inloggen met {{ everId }}",

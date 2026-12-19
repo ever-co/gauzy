@@ -4,6 +4,7 @@ import {
 	Controller,
 	Delete,
 	Get,
+	Headers,
 	HttpCode,
 	HttpStatus,
 	Param,
@@ -11,18 +12,22 @@ import {
 	Put,
 	Query,
 	Req,
+	Res,
 	UseGuards,
 	UsePipes
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
+import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
 import { ID, IPagination } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
+	AsyncAccepted,
 	BaseQueryDTO,
 	CrudController,
 	FeatureFlagGuard,
 	Idempotent,
+	locateOperation,
+	operationRefOf,
 	PermissionGuard,
 	Permissions,
 	TenantOrganizationBaseDTO,
@@ -50,9 +55,13 @@ import { SubscriptionBilling } from '../subscription-billing/subscription-billin
 import {
 	ISubscriptionBillingOutcome,
 	ISubscriptionBillingRunOutcome,
+	ISubscriptionBillingRunPreview,
 	ISubscriptionPlanChangeOutcome,
-	ISubscriptionUpcomingBilling
+	ISubscriptionUpcomingBilling,
+	SubscriptionBillingRunMode
 } from '../subscription.types';
+import { assertBillingRunPreviewOnly, billingRunModeOf } from '../billing-run/subscription-billing-run.rules';
+import { SubscriptionBillingRunService } from '../billing-run/subscription-billing-run.service';
 import { Subscription } from './subscription.entity';
 import { SubscriptionService } from './subscription.service';
 
@@ -90,7 +99,10 @@ import { SubscriptionService } from './subscription.service';
 @Permissions(SubscriptionPermissions.SUBSCRIPTIONS_VIEW)
 @Controller('/subscriptions')
 export class SubscriptionController extends CrudController<Subscription> {
-	constructor(private readonly subscriptionService: SubscriptionService) {
+	constructor(
+		private readonly subscriptionService: SubscriptionService,
+		private readonly billingRunService: SubscriptionBillingRunService
+	) {
 		super(subscriptionService);
 	}
 
@@ -499,21 +511,121 @@ export class SubscriptionController extends CrudController<Subscription> {
 	/**
 	 * Runs a billing pass.
 	 *
-	 * @param entity The instant to run against, how many subscriptions one pass may take, and an
-	 * optional single subscription to restrict it to.
-	 * @returns What the pass did.
+	 * The body the route has always taken runs the pass it has always run and answers as it always has. A list of
+	 * subscriptions, a plan or a customer records the run as a core `SUBSCRIPTION_BILLING_RUN` operation, one live
+	 * run per organization, and answers what it did with the run's operation, its held and its refused
+	 * subscriptions. `preview` answers `200` with what the run would do, writing nothing; `async` answers `202` with
+	 * the run's handle and lets it go on. A recorded run retried under the same `Idempotency-Key` answers with the
+	 * run its first attempt started. A caller that must never start a run by accident previews through
+	 * `POST /subscriptions/billing-run/preview` instead, which an API without the preview answers `404`.
+	 *
+	 * @param entity The instant to run against, how many subscriptions one pass may take, which subscriptions, and
+	 * how the run answers.
+	 * @param idempotencyKey The caller's retry key, read by a recorded run.
+	 * @param response The response, whose status a preview and a started run set.
+	 * @returns What the pass or the run did, the preview, or the started run's handle.
 	 */
 	@ApiOperation({ summary: 'Run the subscription billing pass' })
+	@ApiHeader({
+		name: 'Idempotency-Key',
+		required: false,
+		description: 'A recorded run retried under the same key answers with the run its first attempt started.'
+	})
 	@ApiResponse({ status: HttpStatus.OK, description: 'The pass ran.' })
+	@ApiResponse({
+		status: HttpStatus.ACCEPTED,
+		description: 'The run started; its progress and its result are read from /operations/:id.'
+	})
+	@ApiResponse({
+		status: HttpStatus.CONFLICT,
+		description: 'Another run of the organization has not finished.'
+	})
 	@Permissions(SubscriptionPermissions.SUBSCRIPTIONS_BILL)
 	@Post('billing-run')
 	@UseValidationPipe({ transform: true, whitelist: true })
-	async billingRun(@Body() entity: RunSubscriptionBillingDTO): Promise<ISubscriptionBillingRunOutcome> {
+	async billingRun(
+		@Body() entity: RunSubscriptionBillingDTO,
+		@Headers('idempotency-key') idempotencyKey?: string,
+		@Res({ passthrough: true }) response?: Response
+	): Promise<ISubscriptionBillingRunOutcome | ISubscriptionBillingRunPreview | AsyncAccepted> {
+		const mode = billingRunModeOf(entity);
+
+		if (mode === SubscriptionBillingRunMode.PREVIEW) {
+			response?.status(HttpStatus.OK);
+			return await this.billingRunService.preview(entity);
+		}
+
+		if (mode === SubscriptionBillingRunMode.START) {
+			return await this.startBillingRun(entity, idempotencyKey, response);
+		}
+
+		if (mode === SubscriptionBillingRunMode.RUN) {
+			return await this.billingRunService.run(entity, { idempotencyKey });
+		}
+
 		return await this.subscriptionService.runBilling({
 			asOf: entity.asOf,
 			limit: entity.limit,
 			subscriptionId: entity.subscriptionId
 		});
+	}
+
+	/**
+	 * Starts a billing run and answers `202` with its handle, as a route declaring `@AcceptedOperation` answers.
+	 *
+	 * The route cannot declare it: the outcome of a run it runs to its end names its operation too, and the
+	 * decorator's interceptor would answer that outcome as an accepted operation.
+	 *
+	 * @param entity The run's filters and instant.
+	 * @param idempotencyKey The caller's retry key.
+	 * @param response The response the status and the headers are set on.
+	 * @returns The run's handle.
+	 */
+	private async startBillingRun(
+		entity: RunSubscriptionBillingDTO,
+		idempotencyKey: string | undefined,
+		response: Response | undefined
+	): Promise<AsyncAccepted> {
+		const operation = await this.billingRunService.start(entity, { idempotencyKey });
+		const located = locateOperation(operationRefOf(operation));
+
+		response?.setHeader('Location', located.location);
+		response?.setHeader('Retry-After', String(located.retryAfterSeconds));
+		response?.status(HttpStatus.ACCEPTED);
+
+		return located.accepted;
+	}
+
+	/**
+	 * Previews a billing run, writing nothing: the route that can only preview.
+	 *
+	 * `POST /subscriptions/billing-run` previews when its body says `preview: true`, and an API from before that member
+	 * drops it and runs the pass instead. A caller that cannot know which API answers (a rolling deploy, a rollback)
+	 * therefore asks here: an API without this route answers `404`, and this handler reaches the preview and nothing
+	 * else, whatever the body says. It answers what the run route's preview answers for the same selection, under the
+	 * same grant, guards and feature code, in the caller's tenant and organization. A body that asks for a run
+	 * (`preview: false`) or for an operation (`async`) is refused rather than previewed.
+	 *
+	 * @param entity The run's selection and instant: the body of the run route.
+	 * @returns What the run would do: its lines, held and refused subscriptions and totals per currency.
+	 * @throws BadRequestException `SUBSCRIPTION_BILLING_RUN_PREVIEW_ONLY` or `SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC`
+	 * when the body asks for a run or an operation, `SUBSCRIPTION_BILLING_RUN_FUTURE_DATE` when the instant is later
+	 * than now.
+	 */
+	@ApiOperation({ summary: 'Preview the subscription billing run, billing and writing nothing' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'What the run would do. Nothing was billed or written.' })
+	@ApiResponse({
+		status: HttpStatus.BAD_REQUEST,
+		description: 'The body asks for a run (preview: false) or an operation (async), or the instant is later than now.'
+	})
+	@Permissions(SubscriptionPermissions.SUBSCRIPTIONS_BILL)
+	@HttpCode(HttpStatus.OK)
+	@Post('billing-run/preview')
+	@UseValidationPipe({ transform: true, whitelist: true })
+	async billingRunPreview(@Body() entity: RunSubscriptionBillingDTO): Promise<ISubscriptionBillingRunPreview> {
+		assertBillingRunPreviewOnly(entity);
+
+		return await this.billingRunService.preview(entity);
 	}
 
 	/**

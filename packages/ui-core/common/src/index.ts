@@ -8,6 +8,7 @@ export * from './lib/interfaces';
 export * from './lib/utils/app-launcher';
 export * from './lib/utils/csv';
 export * from './lib/utils/date-only';
+export * from './lib/utils/desktop-auth-tokens';
 export * from './lib/utils/download-file';
 export * from './lib/utils/ever-app-links';
 export * from './lib/utils/latest-request';

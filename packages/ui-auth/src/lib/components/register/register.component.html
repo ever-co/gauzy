@@ -88,7 +88,7 @@
 					#email="ngModel"
 					id="input-email"
 					name="email"
-					pattern=".+@.+..+"
+					pattern="[^@\s]+@[^@\s.]+(\.[^@\s.]+)+"
 					noSpaceEdges
 					[placeholder]="'REGISTER_PAGE.PLACEHOLDERS.EMAIL' | translate"
 					fullWidth

@@ -143,8 +143,24 @@ describePostgres('migration run lock on a real Postgres', () => {
 		return rows[0];
 	};
 
-	const until = async (condition: () => boolean | Promise<boolean>): Promise<void> => {
+	/**
+	 * Returns once `condition` holds; fails after `deadlineMs`, or as soon as `condition` throws.
+	 *
+	 * Without the deadline a condition that never holds was left to Jest's timeout, which only reports the
+	 * case as failed: this loop went on asking the database, and the `finally` of the case, which gives the
+	 * run lock back on both sessions, was never reached. Both waits below end within one round trip to the
+	 * database, so the default is far above them and far below the 120 s a case has.
+	 */
+	const until = async (
+		what: string,
+		condition: () => boolean | Promise<boolean>,
+		deadlineMs = 20_000
+	): Promise<void> => {
+		const startedAt = Date.now();
 		while (!(await condition())) {
+			if (Date.now() - startedAt > deadlineMs) {
+				throw new Error(`Not within ${deadlineMs} ms: ${what}`);
+			}
 			await sleep(25);
 		}
 	};
@@ -175,7 +191,7 @@ describePostgres('migration run lock on a real Postgres', () => {
 		const waiting = outcome(waiter.query('SELECT pg_advisory_lock($1, $2)', KEYS));
 		let waited: { code?: string } | undefined;
 		try {
-			await until(async () => (await runLock()).waiting === 1);
+			await until('one session waiting inside pg_advisory_lock', async () => (await runLock()).waiting === 1);
 			// Past the waiter's own deadlock check, which finds nothing yet: the holder is not waiting for anyone.
 			await sleep(deadlockTimeoutMs + 500);
 
@@ -204,7 +220,7 @@ describePostgres('migration run lock on a real Postgres', () => {
 			acquired = true;
 		});
 		try {
-			await until(() => messages.length > 0);
+			await until('the first message of the process waiting for the lock', () => messages.length > 0);
 			// As long as the CONTROL waited before its index build.
 			await sleep(deadlockTimeoutMs + 500);
 

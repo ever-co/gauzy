@@ -24,6 +24,18 @@ const JOBS_VIEW = 'ADMIN_JOBS_VIEW';
 const JOBS_MANAGE = 'ADMIN_JOBS_MANAGE';
 const MARIE = '6f1c2a40-0000-4000-8000-000000000001';
 
+/** The two rows the super admin of Acme receives, written in one statement: id, tenant, role and key each. */
+const BOTH_GRANTS_OF_ACME_SUPER_ADMIN = [
+	expect.any(String),
+	ACME,
+	'acme-super',
+	JOBS_VIEW,
+	expect.any(String),
+	ACME,
+	'acme-super',
+	JOBS_MANAGE
+];
+
 interface IGrant {
 	roleId: string;
 	permission: string;
@@ -58,10 +70,13 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 			});
 			await dataSource.initialize();
 			await dataSource.query(
-				`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
+				`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "name" varchar NOT NULL, "deletedAt" datetime)`
 			);
 			await dataSource.query(
-				`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
+				`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), "tenantId" varchar, "roleId" varchar NOT NULL, "permission" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (0), "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
+			);
+			await dataSource.query(
+				`CREATE UNIQUE INDEX "IDX_role_permission_unique" ON "role_permission" ("tenantId", "roleId", "permission")`
 			);
 			await dataSource.query(
 				`INSERT INTO "role" ("id", "tenantId", "name", "deletedAt") VALUES
@@ -91,7 +106,7 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 			]);
 		});
 
-		it('switches on a grant nobody decided, and leaves one an administrator switched off as it is', async () => {
+		it('leaves a switched-off grant as it is, whether or not a user is named on it', async () => {
 			await dataSource.query(
 				`INSERT INTO "role_permission" ("id", "tenantId", "roleId", "permission", "enabled", "updatedByUserId") VALUES
 					('undecided', '${ACME}', 'acme-super', '${JOBS_VIEW}', 0, NULL),
@@ -102,7 +117,7 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 
 			const rows = await grants();
 			expect(rows).toHaveLength(4);
-			expect(rows).toContainEqual({ roleId: 'acme-super', permission: JOBS_VIEW, enabled: 1 });
+			expect(rows).toContainEqual({ roleId: 'acme-super', permission: JOBS_VIEW, enabled: 0 });
 			expect(rows).toContainEqual({ roleId: 'globex-super', permission: JOBS_MANAGE, enabled: 0 });
 		});
 
@@ -158,7 +173,8 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 			expect(parameters[getLock][0]).toBe(lockName);
 			expect(parameters[releaseLock]).toEqual([lockName]);
 			expect(releaseLock).toBe(statements.length - 1);
-			expect(inserts).toHaveLength(2);
+			expect(inserts).toHaveLength(1);
+			expect(parameters[inserts[0].index]).toEqual(BOTH_GRANTS_OF_ACME_SUPER_ADMIN);
 			expect(inserts.every((statement) => statement.index > getLock && statement.index < releaseLock)).toBe(true);
 		});
 
@@ -191,7 +207,11 @@ describe('SeedAdminJobsRolePermissions1791000029180', () => {
 			expect(statements[0]).toBe('SELECT pg_advisory_xact_lock(hashtext($1))');
 			expect(parameters[0]).toEqual(['gauzy-admin-console:migrations']);
 			expect(statements.some((sql) => sql.includes('GET_LOCK'))).toBe(false);
-			expect(statements.filter((sql) => sql.startsWith('INSERT INTO "role_permission"'))).toHaveLength(2);
+			const inserts = statements
+				.map((sql, index) => ({ sql, index }))
+				.filter((statement) => statement.sql.startsWith('INSERT INTO "role_permission"'));
+			expect(inserts).toHaveLength(1);
+			expect(parameters[inserts[0].index]).toEqual(BOTH_GRANTS_OF_ACME_SUPER_ADMIN);
 		});
 	});
 });

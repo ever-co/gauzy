@@ -131,7 +131,8 @@ export const TOOLS_REGISTRY: ToolRegistry = {
 		'subscriptions_search',
 		'subscriptions_get',
 		'subscription_billings_list',
-		'subscriptions_create'
+		'subscriptions_create',
+		'subscriptions_billing_run'
 	],
 	// The administration console group: registered only where enabled (GAUZY_MCP_TOOLS_ADMIN_CONSOLE=true).
 	adminConsole: [

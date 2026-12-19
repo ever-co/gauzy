@@ -22,12 +22,15 @@ import { copyAssets, removeGeneratedFiles } from '../core/seeds/utils';
  * @param {DataSource} dataSource - The database connection or ORM data source.
  * @param {Partial<ApplicationPluginConfig>} config - Configuration for handling assets.
  * @param {ITenant} tenant - The tenant for which reports are being created.
+ * @param {() => Promise<void>} [refilePluginRows] - Files the plugins' catalogue rows again, once the platform's own
+ * list is saved and before the tenant's organizations get their report switches, which cover the platform's list only.
  * @returns {Promise<IReport[]>} - A promise resolving to the list of created reports.
  */
 export const createDefaultReport = async (
 	dataSource: DataSource,
 	config: Partial<ApplicationPluginConfig>,
-	tenant: ITenant
+	tenant: ITenant,
+	refilePluginRows?: () => Promise<void>
 ): Promise<IReport[]> => {
 	// Clean up existing reports and categories
 	await cleanReport(dataSource, config);
@@ -142,6 +145,9 @@ export const createDefaultReport = async (
 
 	// Save reports in the database
 	await dataSource.manager.save(reports);
+
+	// The cleanup above also removed the rows the plugins' migrations filed into the catalogue
+	await refilePluginRows?.();
 
 	// Link reports to the tenant
 	await createDefaultOrganizationsReport(dataSource, reports, tenant);

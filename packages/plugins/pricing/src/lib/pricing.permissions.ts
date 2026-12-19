@@ -18,9 +18,8 @@ import { PluginPermissionContribution } from '@gauzy/plugin';
  * `PRICING_SETTINGS_EDIT` joins them for the same reason: a guard set to block refuses lines on every
  * document of the organization.
  *
- * A new tenant's roles get the grants `defaultFor` names. An existing tenant gets them from a grant step that
- * ships with the first route reading them, because the core permission reload reads the platform's own defaults
- * only.
+ * A new tenant's roles get the grants `defaultFor` names. A tenant that exists when this package's migrations run
+ * gets them from their grant step, because the core permission reload reads the platform's own defaults only.
  */
 export const PRICING_PERMISSIONS: PluginPermissionContribution[] = [
 	{

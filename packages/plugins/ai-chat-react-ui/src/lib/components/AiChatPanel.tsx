@@ -33,6 +33,8 @@ import { ChatMessageList } from './ChatMessageList';
 import type { MessageFeedback } from './MessageActions';
 import { ChatInput, DictationError } from './ChatInput';
 import { ChatWelcome } from './ChatWelcome';
+import { CompanyConsultation } from './CompanyConsultation';
+import { AiChatAvailabilityService } from '../ai-chat-availability.service';
 import { ChatHistoryPanel, type IChatHistoryItem } from './ChatHistoryPanel';
 import { ChatHistoryDropdown } from './ChatHistoryDropdown';
 import { DocsAttachPicker } from './DocsAttachPicker';
@@ -111,6 +113,7 @@ export function AiChatPanel() {
 	const store = useMemo(() => injector.get(Store), [injector]);
 	const chatSidebar = useMemo(() => injector.get(ChatSidebarService), [injector]);
 	const t = useChatTranslate(injector);
+	const availability = useAngularSignal(injector, injector.get(AiChatAvailabilityService).status);
 
 	const authHeaders = useCallback(
 		(): Record<string, string> => ({
@@ -196,6 +199,8 @@ export function AiChatPanel() {
 	// bridge is required.
 	const dockSide = useAngularSignal(injector, chatSidebar.position);
 	const isMaximized = useAngularSignal(injector, chatSidebar.maximized);
+	const isExpanded = useAngularSignal(injector, chatSidebar.expanded);
+	const isFullPage = useAngularSignal(injector, chatSidebar.fullPageOpen);
 	// True in the detached window (`/ai-chat/window`): there is no sidebar to
 	// dock, maximize, resize or collapse there, so those controls are dropped.
 	const isDetachedView = useAngularSignal(injector, chatSidebar.detachedView);
@@ -1562,6 +1567,10 @@ export function AiChatPanel() {
 					</div>
 				)}
 
+				{/* Unmount on dock close so the consultation aborts and drops its transient answer. */}
+				{availability.companyConsultation && (isExpanded || isFullPage || isDetachedView) && (
+					<CompanyConsultation store={store} t={t} headers={authHeaders} baseUrl={environment.API_BASE_URL} conversationId={activeConversationId} />
+				)}
 				<ChatInput
 					value={input}
 					isBusy={isBusy}

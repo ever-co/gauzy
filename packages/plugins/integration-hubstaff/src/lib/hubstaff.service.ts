@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, HttpException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { CommandBus } from '@nestjs/cqrs';
-import { AxiosError, AxiosResponse } from 'axios';
+import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { DeepPartial } from 'typeorm';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
@@ -64,6 +64,7 @@ import {
 	mergeOverlappingDateRanges
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
+import { describeHubstaffFailure, formatHubstaffFailure, HubstaffRequestException } from './hubstaff-error';
 
 /**
  * The names a Hubstaff run's result members are counted under in the `integration_tenant.synced` fact.
@@ -143,11 +144,11 @@ export class HubstaffService {
 		return firstValueFrom(
 			this._httpService.get(url, { headers }).pipe(
 				catchError((error: AxiosError<any>) => {
-					const response: AxiosResponse<any> = error.response;
-					console.log('Error while hubstaff API: %s', response);
+					// Only the status, method and path: the transport error carries the bearer token.
+					const failure = describeHubstaffFailure(error);
+					this.logger.warn(formatHubstaffFailure('fetch', failure));
 
-					/** Handle hubstaff http exception */
-					throw new HttpException({ message: error.message, error }, response.status);
+					throw new HubstaffRequestException(failure);
 				}),
 				map((response: AxiosResponse<T>) => response.data)
 			)
@@ -194,21 +195,30 @@ export class HubstaffService {
 		urlParams.append('client_id', client_id);
 		urlParams.append('client_secret', client_secret);
 
+		// The refused call's request body holds `client_secret` and the refresh token, and a failed save holds the new
+		// tokens: neither goes into the log or the exception.
+		const failed = 'Could not refresh the Hubstaff access token';
+		let tokens: any;
+
 		try {
 			const tokens$ = this._httpService
 				.post(`${HUBSTAFF_AUTHORIZATION_URL}/access_tokens`, urlParams, {
 					headers
 				})
 				.pipe(map((response: AxiosResponse<any>) => response.data));
-			const tokens = await lastValueFrom(tokens$);
+			tokens = await lastValueFrom(tokens$);
+		} catch (error) {
+			throw this.tokenFailure('token refresh', error, failed);
+		}
 
-			// Validate BEFORE persisting: a malformed upstream payload would otherwise overwrite the
-			// stored credentials with `undefined` and return a response that does not satisfy
-			// IHubstaffAccessTokenResponse, leaving the integration silently unauthenticated.
-			if (typeof tokens?.access_token !== 'string' || !tokens.access_token.trim()) {
-				throw new BadRequestException('Hubstaff did not return a valid access token');
-			}
+		// Validate BEFORE persisting: a malformed upstream payload would otherwise overwrite the
+		// stored credentials with `undefined` and return a response that does not satisfy
+		// IHubstaffAccessTokenResponse, leaving the integration silently unauthenticated.
+		if (typeof tokens?.access_token !== 'string' || !tokens.access_token.trim()) {
+			throw new BadRequestException('Hubstaff did not return a valid access token');
+		}
 
+		try {
 			const settingsDto = settings.map((setting) => {
 				if (setting.settingsName === 'access_token') {
 					setting.settingsValue = tokens.access_token;
@@ -229,8 +239,38 @@ export class HubstaffService {
 			const { access_token, token_type, expires_in, scope } = tokens ?? {};
 			return { access_token, token_type, expires_in, scope };
 		} catch (error) {
-			throw new BadRequestException(error);
+			throw this.tokenFailure('token refresh', error, failed);
 		}
+	}
+
+	/**
+	 * The exception a failed token request is answered with, logged by status, method and path only.
+	 *
+	 * Nothing of what was thrown is passed on but a status. A transport error becomes a {@link HubstaffRequestException};
+	 * an `HttpException` from a step after it (the save) keeps its status with the message given, because its body,
+	 * its message or its cause may repeat the database's error about the values it was writing; anything else becomes
+	 * a bare `400` with the message given.
+	 *
+	 * @param action What was being done, for the log line.
+	 * @param error What was thrown.
+	 * @param message The message the caller is answered with.
+	 * @returns The exception to throw.
+	 */
+	private tokenFailure(action: string, error: unknown, message: string): HttpException {
+		if (error instanceof HttpException) {
+			this.logger.warn(`Hubstaff ${action} failed with ${error.getStatus()}`);
+			return new HttpException(message, error.getStatus());
+		}
+
+		const failure = describeHubstaffFailure(error);
+
+		if (isAxiosError(error)) {
+			this.logger.warn(formatHubstaffFailure(action, failure));
+			return new HubstaffRequestException(failure, message, HttpStatus.BAD_REQUEST);
+		}
+
+		this.logger.warn(`Hubstaff ${action} failed: ${error instanceof Error ? error.name : typeof error}`);
+		return new BadRequestException(message);
 	}
 
 	/**
@@ -345,7 +385,8 @@ export class HubstaffService {
 					)
 				),
 				catchError((error) => {
-					throw new BadRequestException(error);
+					// The code exchange's body holds `client_secret` and the code; the save, the issued tokens.
+					throw this.tokenFailure('authorization', error, 'Could not connect the Hubstaff integration');
 				})
 			);
 
@@ -365,7 +406,7 @@ export class HubstaffService {
 			const { organizations } = response;
 			return organizations;
 		} catch (error) {
-			console.error('Failed to fetch Hubstaff organizations:', error);
+			this.logger.warn(`Failed to fetch Hubstaff organizations: ${error?.message}`);
 			throw new Error('Unable to fetch organizations from Hubstaff');
 		}
 	}
@@ -394,7 +435,7 @@ export class HubstaffService {
 			const { projects } = response;
 			return projects;
 		} catch (error) {
-			console.error('Failed to fetch Hubstaff projects:', error);
+			this.logger.warn(`Failed to fetch Hubstaff projects: ${error?.message}`);
 			throw new Error('Unable to fetch projects from Hubstaff');
 		}
 	}

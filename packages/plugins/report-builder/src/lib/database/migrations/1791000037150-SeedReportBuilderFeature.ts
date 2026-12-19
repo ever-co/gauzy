@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { MigrationDialect, quoteIdentifierFor } from '@gauzy/core';
+import { MigrationDialect, quoteIdentifierFor, readDatabaseScopedMysqlLockName } from '@gauzy/core';
 import { REPORT_BUILDER_FEATURE_ROW } from '../../report-builder.features';
 import {
 	parameterFor,
@@ -35,7 +35,8 @@ export class SeedReportBuilderFeature1791000037150 implements MigrationInterface
 		const dialect = await startReportBuilderMigration(queryRunner);
 		const seed = () => seedFeature(queryRunner, dialect);
 		if (dialect === 'mysql') {
-			await withMysqlNamedLock(queryRunner, REPORT_BUILDER_MIGRATION_LOCK, seed);
+			const lockName = await readDatabaseScopedMysqlLockName(queryRunner, REPORT_BUILDER_MIGRATION_LOCK);
+			await withMysqlNamedLock(queryRunner, lockName, seed);
 			return;
 		}
 		await seed();

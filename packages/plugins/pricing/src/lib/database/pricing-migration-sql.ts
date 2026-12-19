@@ -1,5 +1,5 @@
 import { QueryRunner } from 'typeorm';
-import { MigrationDialect, quoteIdentifierFor } from '@gauzy/core';
+import { MigrationDialect, quoteIdentifierFor, readDatabaseScopedMysqlLockName } from '@gauzy/core';
 
 /** The lock the pricing data steps take, where the API and the worker migrate at once. */
 export const PRICING_MIGRATIONS_LOCK = 'gauzy-pricing:migrations';
@@ -15,19 +15,17 @@ const MYSQL_LOCK_WAIT_SECONDS = 120;
  * released whether `work` succeeds or fails.
  */
 export async function withMysqlMigrationLock(queryRunner: QueryRunner, work: () => Promise<void>): Promise<void> {
-	const [row] = await queryRunner.query('SELECT GET_LOCK(?, ?) AS `acquired`', [
-		PRICING_MIGRATIONS_LOCK,
-		MYSQL_LOCK_WAIT_SECONDS
-	]);
+	const lockName = await readDatabaseScopedMysqlLockName(queryRunner, PRICING_MIGRATIONS_LOCK);
+	const [row] = await queryRunner.query('SELECT GET_LOCK(?, ?) AS `acquired`', [lockName, MYSQL_LOCK_WAIT_SECONDS]);
 	if (Number(row?.acquired) !== 1) {
 		throw new Error(
-			`PRICING_MIGRATIONS_LOCKED: the MySQL lock ${PRICING_MIGRATIONS_LOCK} was not acquired within ${MYSQL_LOCK_WAIT_SECONDS} seconds.`
+			`PRICING_MIGRATIONS_LOCKED: the MySQL lock ${lockName} was not acquired within ${MYSQL_LOCK_WAIT_SECONDS} seconds.`
 		);
 	}
 	try {
 		await work();
 	} finally {
-		await queryRunner.query('SELECT RELEASE_LOCK(?)', [PRICING_MIGRATIONS_LOCK]);
+		await queryRunner.query('SELECT RELEASE_LOCK(?)', [lockName]);
 	}
 }
 

@@ -1,5 +1,12 @@
 import { ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, RequestContext, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
+import {
+	PermissionGuard,
+	Permissions,
+	RequestContext,
+	TenantPermissionGuard,
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
 import {
 	Body,
 	Controller,
@@ -9,8 +16,7 @@ import {
 	Param,
 	Post,
 	Query,
-	UseGuards,
-	ValidationPipe
+	UseGuards
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -90,7 +96,7 @@ export class PluginUserAssignmentController {
 	})
 	async assignUsersToPlugin(
 		@Param('pluginId', UUIDValidationPipe) pluginId: ID,
-		@Body(new ValidationPipe({ transform: true })) assignDto: AssignPluginUsersDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true })) assignDto: AssignPluginUsersDTO
 	): Promise<any> {
 		const tenantId = RequestContext.currentTenantId();
 		const organizationId = RequestContext.currentOrganizationId();
@@ -116,7 +122,7 @@ export class PluginUserAssignmentController {
 	})
 	async unassignUsersFromPlugin(
 		@Param('pluginId', UUIDValidationPipe) pluginId: ID,
-		@Body(new ValidationPipe({ transform: true })) unassignDto: UnassignPluginUsersDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true })) unassignDto: UnassignPluginUsersDTO
 	): Promise<any> {
 		const tenantId = RequestContext.currentTenantId();
 		const organizationId = RequestContext.currentOrganizationId();

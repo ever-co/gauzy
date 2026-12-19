@@ -18,6 +18,7 @@ jest.mock('@gauzy/core', () => jest.requireActual('@gauzy/core/src/lib/database/
 import type * as BetterSqlite3 from 'better-sqlite3';
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { DatabaseTypeEnum } from '@gauzy/config';
+import { databaseScopedMysqlLockName } from '@gauzy/core';
 import { ALL_FULFILLMENT_MIGRATIONS } from './fulfillment-migrations';
 import { AddFulfillmentVersionColumn1791000000610 } from './migrations/1791000000610-AddFulfillmentVersionColumn';
 import { EnableFulfillmentForActiveTenants1791000021150 } from './migrations/1791000021150-EnableFulfillmentForActiveTenants';
@@ -380,11 +381,14 @@ describe('EnableFulfillmentForActiveTenants1791000021150', () => {
 		parameters: unknown[];
 	}
 
+	/** The MySQL lock of `gauzy_acme`, the database the recording runner answers. */
+	const MYSQL_LOCK_NAME = databaseScopedMysqlLockName('gauzy-fulfillment:migrations', 'gauzy_acme');
+	const MYSQL_DATABASE = { sql: 'SELECT DATABASE() AS `database`', parameters: [] };
 	const MYSQL_LOCK = {
 		sql: 'SELECT GET_LOCK(?, ?) AS `acquired`',
-		parameters: ['gauzy-fulfillment:migrations', 120]
+		parameters: [MYSQL_LOCK_NAME, 120]
 	};
-	const MYSQL_UNLOCK = { sql: 'SELECT RELEASE_LOCK(?)', parameters: ['gauzy-fulfillment:migrations'] };
+	const MYSQL_UNLOCK = { sql: 'SELECT RELEASE_LOCK(?)', parameters: [MYSQL_LOCK_NAME] };
 
 	/**
 	 * A runner that records every statement and answers the reads: the catalogue row, Bluebird among the tenants
@@ -396,6 +400,9 @@ describe('EnableFulfillmentForActiveTenants1791000021150', () => {
 	): { runner: QueryRunner; calls: IRecordedCall[] } {
 		const calls: IRecordedCall[] = [];
 		const answer = (sql: string) => {
+			if (sql.startsWith('SELECT DATABASE()')) {
+				return [{ database: 'gauzy_acme' }];
+			}
 			if (sql.includes('GET_LOCK')) {
 				return [{ acquired: options.lockGranted ?? 1 }];
 			}
@@ -458,12 +465,13 @@ describe('EnableFulfillmentForActiveTenants1791000021150', () => {
 		expect(postgres[6].sql).toContain('VALUES ($1, $2, $3, TRUE)');
 
 		const mysql = await sent(DatabaseTypeEnum.mysql);
-		expect(mysql).toHaveLength(8);
-		expect(mysql[0]).toEqual(MYSQL_LOCK);
-		expect(mysql[2].sql).toContain('UPDATE `feature_organization` SET `isEnabled` = TRUE');
-		expect(mysql[4].sql).toContain('VALUES (?, ?, ?, TRUE)');
-		expect(mysql[6].sql).toContain('VALUES (?, ?, ?, TRUE)');
-		expect(mysql[7]).toEqual(MYSQL_UNLOCK);
+		expect(mysql).toHaveLength(9);
+		expect(mysql[0]).toEqual(MYSQL_DATABASE);
+		expect(mysql[1]).toEqual(MYSQL_LOCK);
+		expect(mysql[3].sql).toContain('UPDATE `feature_organization` SET `isEnabled` = TRUE');
+		expect(mysql[5].sql).toContain('VALUES (?, ?, ?, TRUE)');
+		expect(mysql[7].sql).toContain('VALUES (?, ?, ?, TRUE)');
+		expect(mysql[8]).toEqual(MYSQL_UNLOCK);
 	});
 
 	it('releases the MySQL lock when the step fails part way', async () => {
@@ -471,7 +479,7 @@ describe('EnableFulfillmentForActiveTenants1791000021150', () => {
 
 		await expect(new EnableFulfillmentForActiveTenants1791000021150().up(runner)).rejects.toThrow(/Deadlock/);
 
-		expect(calls[0]).toEqual(MYSQL_LOCK);
+		expect(calls[1]).toEqual(MYSQL_LOCK);
 		expect(calls[calls.length - 1]).toEqual(MYSQL_UNLOCK);
 		expect(calls.filter(({ sql }) => sql.includes('RELEASE_LOCK'))).toHaveLength(1);
 	});
@@ -480,10 +488,10 @@ describe('EnableFulfillmentForActiveTenants1791000021150', () => {
 		const { runner, calls } = recordingRunner(DatabaseTypeEnum.mysql, { lockGranted: 0 });
 
 		await expect(new EnableFulfillmentForActiveTenants1791000021150().up(runner)).rejects.toThrow(
-			'Could not acquire the MySQL migration lock gauzy-fulfillment:migrations within 120 seconds'
+			`Could not acquire the MySQL migration lock ${MYSQL_LOCK_NAME} within 120 seconds`
 		);
 
-		expect(calls).toEqual([MYSQL_LOCK]);
+		expect(calls).toEqual([MYSQL_DATABASE, MYSQL_LOCK]);
 	});
 
 	it('refuses a dialect it has no statements for, before sending anything', async () => {

@@ -1380,7 +1380,13 @@
 				"TYPE": "Tipo",
 				"TASK": "Attività",
 				"PRINTED_ON": "Stampato il {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Espandi tutto",
+			"COLLAPSE_ALL": "Comprimi tutto",
+			"OVER_LIMIT_ONLY": "Solo oltre il limite",
+			"GROUP_SUMMARY": "{{ spent }} di {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} oltre il limite",
+			"NO_ONE_OVER_LIMIT": "Nessuno ha superato il limite in questo periodo."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1419,6 +1425,21 @@
 				"NO_MATCH": "Nessun progetto corrisponde a questi filtri.",
 				"MEMBERS_LOADING": "Caricamento dei membri…",
 				"MEMBERS_FAILED": "Impossibile caricare i membri."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Dettagli di tempo e attività"
+			},
+			"CHART": {
+				"TITLE": "Tempo per giorno",
+				"BUSIEST_DAY": "Giorno più impegnativo",
+				"DAYS_WORKED": "Giorni lavorati",
+				"DAYS_OVER": "Giorni oltre {{ hours }} h",
+				"TOTAL": "Totale",
+				"VIEW": "Vista del grafico",
+				"VIEW_COLUMNS": "Colonne",
+				"VIEW_LINES": "Linee"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5464,6 +5485,23 @@
 		"NOT_SAVED": "Questo browser non ha salvato la scelta, che resta valida fino al ricaricamento della pagina."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Chiedi a Company SI",
+		"COMPANY_CLOSE": "Chiudi e cancella",
+		"COMPANY_SCOPE": "Solo questa domanda viene inviata a Company SI",
+		"COMPANY_WAIT": "Verifica delle fonti…",
+		"COMPANY_UNAVAILABLE": "Company SI non è disponibile",
+		"COMPANY_EMPTY": "Nessuna fonte autorizzata trovata",
+		"COMPANY_PROFILES": "Profili aziendali",
+		"COMPANY_CONNECT": "Collega Gauzy",
+		"COMPANY_SAVE": "Salva profili",
+		"COMPANY_DISCONNECT": "Scollega solo Gauzy",
+		"COMPANY_PREVIEW": "Verifica il titolo del centro assistenza",
+		"COMPANY_DOCS_PREVIEW": "Verifica il titolo del documento",
+		"COMPANY_AUDIENCE": "Destinatari",
+		"COMPANY_PUBLISH": "Condividi il titolo per massimo 5 minuti",
+		"COMPANY_WITHDRAW": "Ritira il titolo",
+		"COMPANY_STALE": "Le impostazioni sono cambiate. Verificale di nuovo.",
+		"COMPANY_SAVED": "Salvato",
 		"TITLE": "Ever SI",
 		"OPEN": "Apri Ever SI",
 		"CLOSE": "Chiudi Ever SI",
@@ -7727,6 +7765,13 @@
 		"REMEMBER_ME_TITLE": "Ricordami",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Non hai un account?",
 		"FORGOT_PASSWORD_TITLE": "Password dimenticata?",
+		"SHOW_PASSWORD": "Mostra password",
+		"HIDE_PASSWORD": "Nascondi password",
+		"CAPS_LOCK_ON": "Il blocco maiuscole è attivo",
+		"ALERTS": {
+			"ERROR_TITLE": "Ops!",
+			"SUCCESS_TITLE": "Evviva!"
+		},
 		"OR_SIGN_IN_WITH": "O accedi con",
 		"SIGN_IN_WITH_EVER_ID": "Accedi con Ever ID",
 		"LOGIN_WITH_EVER_ID": "Accedi con {{ everId }}",

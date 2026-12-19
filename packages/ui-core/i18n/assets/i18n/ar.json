@@ -1379,7 +1379,13 @@
 				"TYPE": "النوع",
 				"TASK": "المهمة",
 				"PRINTED_ON": "طُبع في {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "توسيع الكل",
+			"COLLAPSE_ALL": "طي الكل",
+			"OVER_LIMIT_ONLY": "تجاوز الحد فقط",
+			"GROUP_SUMMARY": "{{ spent }} من {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} تجاوزوا الحد",
+			"NO_ONE_OVER_LIMIT": "لم يتجاوز أحد الحد في هذه الفترة."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1418,6 +1424,21 @@
 				"NO_MATCH": "لا توجد مشاريع تطابق عوامل التصفية هذه.",
 				"MEMBERS_LOADING": "جارٍ تحميل الأعضاء…",
 				"MEMBERS_FAILED": "تعذر تحميل الأعضاء."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "تفاصيل الوقت والنشاط"
+			},
+			"CHART": {
+				"TITLE": "الوقت حسب اليوم",
+				"BUSIEST_DAY": "أكثر الأيام انشغالًا",
+				"DAYS_WORKED": "أيام العمل",
+				"DAYS_OVER": "أيام تجاوزت {{ hours }} س",
+				"TOTAL": "الإجمالي",
+				"VIEW": "عرض المخطط",
+				"VIEW_COLUMNS": "أعمدة",
+				"VIEW_LINES": "خطوط"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5462,6 +5483,23 @@
 		"NOT_SAVED": "لم يحفظ هذا المتصفح الاختيار، لذا يسري حتى إعادة تحميل الصفحة."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "اسأل Company SI",
+		"COMPANY_CLOSE": "إغلاق ومسح",
+		"COMPANY_SCOPE": "سيُرسل هذا السؤال فقط إلى Company SI",
+		"COMPANY_WAIT": "جارٍ التحقق من المصادر…",
+		"COMPANY_UNAVAILABLE": "خدمة Company SI غير متاحة",
+		"COMPANY_EMPTY": "لم يتم العثور على مصادر معتمدة",
+		"COMPANY_PROFILES": "ملفات تعريف الشركة",
+		"COMPANY_CONNECT": "ربط Gauzy",
+		"COMPANY_SAVE": "حفظ ملفات التعريف",
+		"COMPANY_DISCONNECT": "إلغاء ربط Gauzy فقط",
+		"COMPANY_PREVIEW": "مراجعة عنوان مركز المساعدة",
+		"COMPANY_DOCS_PREVIEW": "مراجعة عنوان المستند",
+		"COMPANY_AUDIENCE": "الجمهور",
+		"COMPANY_PUBLISH": "مشاركة العنوان لمدة تصل إلى 5 دقائق",
+		"COMPANY_WITHDRAW": "سحب العنوان",
+		"COMPANY_STALE": "تغيّرت الإعدادات. راجعها مجددًا.",
+		"COMPANY_SAVED": "تم الحفظ",
 		"TITLE": "Ever SI",
 		"OPEN": "فتح Ever SI",
 		"CLOSE": "إغلاق Ever SI",
@@ -7725,6 +7763,13 @@
 		"REMEMBER_ME_TITLE": "تذكرني",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "ليس لديك حساب؟",
 		"FORGOT_PASSWORD_TITLE": "هل نسيت كلمة المرور؟",
+		"SHOW_PASSWORD": "إظهار كلمة المرور",
+		"HIDE_PASSWORD": "إخفاء كلمة المرور",
+		"CAPS_LOCK_ON": "مفتاح Caps Lock مفعّل",
+		"ALERTS": {
+			"ERROR_TITLE": "عذرًا!",
+			"SUCCESS_TITLE": "رائع!"
+		},
 		"OR_SIGN_IN_WITH": "أو قم بتسجيل الدخول بـ",
 		"SIGN_IN_WITH_EVER_ID": "تسجيل الدخول باستخدام Ever ID",
 		"LOGIN_WITH_EVER_ID": "تسجيل الدخول باستخدام {{ everId }}",

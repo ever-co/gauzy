@@ -1,6 +1,6 @@
 // cspell:ignore randomblob
 import { QueryRunner } from 'typeorm';
-import { MigrationDialect, quoteIdentifierFor } from '@gauzy/core';
+import { MigrationDialect, quoteIdentifierFor, readDatabaseScopedMysqlLockName } from '@gauzy/core';
 
 /**
  * The code the order routes are gated on, as text. A data step writes the value it shipped with, whatever the
@@ -42,19 +42,18 @@ const NEW_ID: Record<MigrationDialect, string> = {
  * @param work The data step's statements.
  */
 export async function withOrderMigrationsMysqlLock(queryRunner: QueryRunner, work: () => Promise<void>): Promise<void> {
-	const [row] = await queryRunner.query(`SELECT GET_LOCK(?, ${MYSQL_LOCK_WAIT_SECONDS}) AS \`acquired\``, [
-		ORDER_MIGRATIONS_LOCK
-	]);
+	const lockName = await readDatabaseScopedMysqlLockName(queryRunner, ORDER_MIGRATIONS_LOCK);
+	const [row] = await queryRunner.query(`SELECT GET_LOCK(?, ${MYSQL_LOCK_WAIT_SECONDS}) AS \`acquired\``, [lockName]);
 	const acquired = Number(row?.acquired) === 1;
 
 	if (!acquired) {
-		throw new Error(`Could not acquire the MySQL migration lock ${ORDER_MIGRATIONS_LOCK}.`);
+		throw new Error(`Could not acquire the MySQL migration lock ${lockName}.`);
 	}
 
 	try {
 		await work();
 	} finally {
-		await queryRunner.query(`SELECT RELEASE_LOCK(?)`, [ORDER_MIGRATIONS_LOCK]);
+		await queryRunner.query(`SELECT RELEASE_LOCK(?)`, [lockName]);
 	}
 }
 

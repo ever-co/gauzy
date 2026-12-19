@@ -3,6 +3,7 @@ import { DEFAULT_JWT_REFRESH_TOKEN_EXPIRATION_TIME, environment } from '@gauzy/c
 import { ID, IUserSession, IUserSessionSignOutOthersInput, IUserSessionSignOutOthersResponse } from '@gauzy/contracts';
 import { AccessTokenService } from '../../access-token/access-token.service';
 import { RequestContext } from '../../core/context/request-context';
+import { embedCredentialIdOf } from '../../embed/embed-session';
 import { PasswordHashService } from '../../password-hash/password-hash.service';
 import { RefreshTokenService } from '../../refresh-token/refresh-token.service';
 import { REFRESH_TOKEN_TYPE } from '../../refresh-token/type.token';
@@ -70,10 +71,19 @@ function isSessionToken(token: IToken): boolean {
 }
 
 /**
+ * Whether a token was not minted by the embed exchange: an embedded timer's token rests on its site's credential, not
+ * on a sign-in of the user, so a password reset leaves it alone, as it does an API token's.
+ */
+function isOutsideEmbed(token: IToken): boolean {
+	return embedCredentialIdOf(token.metadata) === null;
+}
+
+/**
  * The signed-in user's sessions: each sign-in on one device or app, until it is signed out or expires.
  *
- * **Every read and write here is the caller's own.** The tokens read are the signed-in user's, and a session id only
- * ever names one of them, so nobody lists or signs out another user's sessions.
+ * **Every read and write here is the caller's own**, but for {@link signOutAllSessionsOf}, which the password reset
+ * calls for the user it reset. The tokens read are the signed-in user's, and a session id only ever names one of
+ * them, so nobody lists or signs out another user's sessions.
  *
  * **Only a person in their own session manages sessions.** `assertFirstPartyRequest` refuses a third-party OAuth-app
  * token and a session that came from a personal API token, whose tokens are not sessions and are never signed out here.
@@ -174,6 +184,19 @@ export class UserSessionService {
 
 		this.logger.log(`User ${userId} signed out ${otherSessions.length} other session(s)`);
 		return { signedOut: otherSessions.length };
+	}
+
+	/**
+	 * Signs out every session of a user, wherever it was opened: their access and refresh tokens, as
+	 * {@link signOutOthers} does, with no session kept. Not a route: `AuthService.resetPassword` calls it for the user
+	 * whose password it just reset (the reset link is not a session), so that no session opened before the reset
+	 * carries on. An API token's, an application's or an embedded timer's tokens are not sessions and stay as they are.
+	 *
+	 * @param userId The user.
+	 * @throws ConflictException when a session kept renewing its tokens through every pass (see {@link signOutTokens}).
+	 */
+	async signOutAllSessionsOf(userId: ID): Promise<void> {
+		await this.signOutTokens(userId, isOutsideEmbed, null, new Set<string>());
 	}
 
 	/**

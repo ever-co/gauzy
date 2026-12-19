@@ -6,6 +6,7 @@ export * from './lib/accounting-template.model';
 export * from './lib/activepieces-integration-config.model';
 export * from './lib/ai-agents.model';
 export * from './lib/ai-chat.model';
+export * from './lib/company-consultation.model';
 /** App Setting Model */
 export * from './lib/activity-log.model';
 export * from './lib/activity-watch.model';
@@ -121,6 +122,7 @@ export * from './lib/integration-setting.model';
 export * from './lib/integration-sync.model';
 export * from './lib/integration.model';
 export * from './lib/invite.model';
+export * from './lib/invite-access-profile.model';
 export * from './lib/invoice-estimate-history.model';
 export * from './lib/invoice-item.model';
 export * from './lib/invoice-schedule.model';

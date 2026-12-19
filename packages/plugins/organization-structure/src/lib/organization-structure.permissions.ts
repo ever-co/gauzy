@@ -36,8 +36,8 @@ const STRUCTURE_READERS: string[] = [RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, Rol
 /**
  * The catalogue entries this plugin contributes. A `defaultFor` role receives the permission when the seed
  * provisions a tenant. The permission reload that runs on upgrade and the provisioning of a tenant created through
- * the API grant only the platform's own catalogue, so those tenants receive these keys from the grant step that
- * ships with the first route reading them. The core `ALL_ORG_VIEW` and `ALL_ORG_EDIT` keep governing the
+ * the API grant only the platform's own catalogue, so a tenant that exists when this package's migrations run
+ * receives these keys from their grant step. The core `ALL_ORG_VIEW` and `ALL_ORG_EDIT` keep governing the
  * organization routes as today.
  */
 export const ORGANIZATION_STRUCTURE_PERMISSION_CONTRIBUTIONS: PluginPermissionContribution[] = [

@@ -13,6 +13,7 @@ import { collaborationScopesOf, isCollaborationTool } from './tools/collaboratio
 import { restrictCollaborationTools } from './tools/collaboration';
 import { restrictGrantedTools, sessionToolGroupGrant } from './tools/tool-group-grants';
 import { hasPrivateArguments } from './tools/tool-metadata';
+import { holdToolsForSignIn } from './tools/sign-in-wait';
 
 const logger = new Logger('McpServer');
 
@@ -302,6 +303,9 @@ export function createMcpServer(sessionId?: string) {
 	try {
 		// Register all available tools (functions that can be called by the LLM)
 		registerAllMcpTools(server, sessionId);
+
+		// A tool called while the server is still signing in waits for that sign-in before it reads who is signed in
+		holdToolsForSignIn(server);
 
 		logger.log('Gauzy MCP Server: All tools registered successfully');
 	} catch (error) {

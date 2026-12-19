@@ -79,6 +79,47 @@ describe('maskDeadLetterJson', () => {
 		);
 	});
 
+	it('masks the whole credential of an authorization header, a short one or one of another scheme', () => {
+		const shortBasic = ['YT', 'pi'].join('');
+		const apiKey = ['live', 'secret'].join('_');
+
+		expect(maskDeadLetterText(`Upstream refused Authorization: Basic ${shortBasic}, retrying`)).toBe(
+			`Upstream refused Authorization: Basic ${REDACTED_VALUE}, retrying`
+		);
+		expect(maskDeadLetterText(`Upstream refused Authorization: ApiKey ${apiKey}`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE}`
+		);
+	});
+
+	it('masks a credential pair that follows an authorization value', () => {
+		const password = ['hunter', 'two'].join('');
+
+		expect(maskDeadLetterText(`Upstream refused Authorization: missing password: ${password}`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE} password: ${REDACTED_VALUE}`
+		);
+		expect(maskDeadLetterText(`Upstream refused Authorization: missing password = ${password}`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE} password = ${REDACTED_VALUE}`
+		);
+		expect(maskDeadLetterText(`Upstream refused Authorization: password: ${password}`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE}`
+		);
+	});
+
+	it('masks a padded base64 credential after another scheme', () => {
+		const credential = ['quiet', 'Harbor'].join('');
+		const credentialReadAsSecretName = ['token', 'Harbor'].join('');
+
+		expect(maskDeadLetterText(`Upstream refused Authorization: ApiKey ${credential}==`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE}`
+		);
+		expect(maskDeadLetterText(`Upstream refused Authorization: ApiKey ${credential}=`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE}`
+		);
+		expect(maskDeadLetterText(`Upstream refused Authorization: ApiKey ${credentialReadAsSecretName}==`)).toBe(
+			`Upstream refused Authorization: ${REDACTED_VALUE}`
+		);
+	});
+
 	it('masks a URL whose password holds a bracket or a parenthesis, and a secret named in a pair', () => {
 		expect(maskDeadLetterText('connect postgres://gauzy:pa(ss]word@pg-rw/db refused')).toBe(
 			`connect ${REDACTED_VALUE} refused`

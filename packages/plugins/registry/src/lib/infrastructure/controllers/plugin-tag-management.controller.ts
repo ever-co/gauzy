@@ -1,18 +1,13 @@
 import { Public } from '@gauzy/common';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
 import {
-	Body,
-	Controller,
-	Get,
-	HttpStatus,
-	Param,
-	ParseIntPipe,
-	Put,
-	Query,
-	UseGuards,
-	ValidationPipe
-} from '@nestjs/common';
+	PermissionGuard,
+	Permissions,
+	TenantPermissionGuard,
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
+import { Body, Controller, Get, HttpStatus, Param, ParseIntPipe, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PluginOwnerGuard } from '../../core';
 import { PluginTag, PluginTagService } from '../../domain';
@@ -76,7 +71,7 @@ export class PluginTagsController {
 	})
 	async replacePluginTags(
 		@Param('pluginId', UUIDValidationPipe) pluginId: ID,
-		@Body(new ValidationPipe({ transform: true })) replaceDto: ReplacePluginTagsDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true })) replaceDto: ReplacePluginTagsDTO
 	): Promise<IPluginTag[]> {
 		return this.pluginTagService.replacePluginTags(
 			pluginId,

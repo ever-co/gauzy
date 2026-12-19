@@ -9,8 +9,7 @@ import {
 	Put,
 	Query,
 	UseGuards,
-	Post,
-	ValidationPipe
+	Post
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -22,7 +21,12 @@ import { CandidateService } from './candidate.service';
 import { Candidate } from './candidate.entity';
 import { LanguageDecorator, Permissions } from './../shared/decorators';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
-import { BulkBodyLoadTransformPipe, UUIDValidationPipe, UseValidationPipe } from './../shared/pipes';
+import {
+	BulkBodyLoadTransformPipe,
+	UUIDValidationPipe,
+	UseValidationPipe,
+	ReservedKeyValidationPipe
+} from './../shared/pipes';
 import {
 	CandidateCreateCommand,
 	CandidateBulkCreateCommand,
@@ -59,7 +63,7 @@ export class CandidateController extends CrudController<Candidate> {
 	})
 	@Post('/bulk')
 	async createBulk(
-		@Body(BulkBodyLoadTransformPipe, new ValidationPipe({ transform: true }))
+		@Body(BulkBodyLoadTransformPipe, new ReservedKeyValidationPipe({ transform: true }))
 		entity: CandidateBulkInputDTO,
 		@LanguageDecorator() themeLanguage: LanguagesEnum,
 		@I18nLang() languageCode: LanguagesEnum,

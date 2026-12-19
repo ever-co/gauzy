@@ -1384,7 +1384,13 @@
 				"TYPE": "סוג",
 				"TASK": "משימה",
 				"PRINTED_ON": "הודפס ב-{{ date }}"
-			}
+			},
+			"EXPAND_ALL": "הרחב הכול",
+			"COLLAPSE_ALL": "כווץ הכול",
+			"OVER_LIMIT_ONLY": "רק מעל המגבלה",
+			"GROUP_SUMMARY": "{{ spent }} מתוך {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} מעל המגבלה",
+			"NO_ONE_OVER_LIMIT": "אף אחד לא חרג מהמגבלה בתקופה זו."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1423,6 +1429,21 @@
 				"NO_MATCH": "אין פרויקטים התואמים למסננים אלה.",
 				"MEMBERS_LOADING": "טוען את החברים…",
 				"MEMBERS_FAILED": "לא ניתן היה לטעון את החברים."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "פרטי זמן ופעילות"
+			},
+			"CHART": {
+				"TITLE": "זמן לפי יום",
+				"BUSIEST_DAY": "היום העמוס ביותר",
+				"DAYS_WORKED": "ימי עבודה",
+				"DAYS_OVER": "ימים מעל {{ hours }} ש׳",
+				"TOTAL": "סה״כ",
+				"VIEW": "תצוגת תרשים",
+				"VIEW_COLUMNS": "עמודות",
+				"VIEW_LINES": "קווים"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5488,6 +5509,23 @@
 		"NOT_SAVED": "הדפדפן לא שמר את הבחירה, ולכן היא תקפה עד לטעינה מחדש של הדף."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "שאלה ל־Company SI",
+		"COMPANY_CLOSE": "סגירה וניקוי",
+		"COMPANY_SCOPE": "רק השאלה הזו תישלח ל־Company SI",
+		"COMPANY_WAIT": "בדיקת מקורות…",
+		"COMPANY_UNAVAILABLE": "שירות Company SI אינו זמין",
+		"COMPANY_EMPTY": "לא נמצאו מקורות מאושרים",
+		"COMPANY_PROFILES": "פרופילי החברה",
+		"COMPANY_CONNECT": "חיבור Gauzy",
+		"COMPANY_SAVE": "שמירת פרופילים",
+		"COMPANY_DISCONNECT": "ניתוק Gauzy בלבד",
+		"COMPANY_PREVIEW": "בדיקת הכותרת ממרכז העזרה",
+		"COMPANY_DOCS_PREVIEW": "בדיקת כותרת המסמך",
+		"COMPANY_AUDIENCE": "קהל יעד",
+		"COMPANY_PUBLISH": "שיתוף הכותרת למשך עד 5 דקות",
+		"COMPANY_WITHDRAW": "ביטול שיתוף הכותרת",
+		"COMPANY_STALE": "ההגדרות השתנו. יש לבדוק אותן שוב.",
+		"COMPANY_SAVED": "נשמר",
 		"TITLE": "Ever SI",
 		"OPEN": "פתיחת Ever SI",
 		"CLOSE": "סגירת Ever SI",
@@ -7736,6 +7774,13 @@
 		"REMEMBER_ME_TITLE": "Remember me",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Don't have an account?",
 		"FORGOT_PASSWORD_TITLE": "Forgot Password?",
+		"SHOW_PASSWORD": "הצג סיסמה",
+		"HIDE_PASSWORD": "הסתר סיסמה",
+		"CAPS_LOCK_ON": "Caps Lock פעיל",
+		"ALERTS": {
+			"ERROR_TITLE": "אופס!",
+			"SUCCESS_TITLE": "הידד!"
+		},
 		"OR_SIGN_IN_WITH": "או להתחבר עם",
 		"SIGN_IN_WITH_EVER_ID": "התחברות עם Ever ID",
 		"LOGIN_WITH_EVER_ID": "התחברות עם {{ everId }}",

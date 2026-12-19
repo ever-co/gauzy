@@ -921,6 +921,164 @@ describe('driving an operation forwards', () => {
 		expect(observed).toEqual(['COMPLETED']);
 	});
 
+	it('saves long-step variables without marking the step complete or advancing the cursor', async () => {
+		const { service, registry, operations, define } = runtime();
+		const definition = define(['charge']);
+		let snapshot: Row | undefined;
+		const step: IOperationStepDefinition = {
+			...definition.steps[0],
+			async invoke(_input, context) {
+				const row = operations.rows[0];
+				const expiry = new Date(Date.now() + 5000);
+				row.leaseExpiresAt = expiry;
+				context.variables.done = ['first'];
+				await context.checkpointVariables!();
+				expect(new Date(operations.rows[0].leaseExpiresAt as Date).getTime()).toBeGreaterThan(expiry.getTime());
+				snapshot = structuredClone(operations.rows[0].state as Row);
+				delete context.variables.done;
+				return { output: { billed: 1 } };
+			}
+		};
+		registry.register(TYPE, { ...definition, steps: [step] });
+		const { operation } = await service.start({ type: TYPE, input: { cartId: CART } });
+		await service.execute(operation.id as string);
+
+		expect(snapshot).toMatchObject({ cursor: 0, variables: { done: ['first'] } });
+		expect(operations.rows[0].state).toMatchObject({ cursor: 1, variables: {} });
+		expect(operations.rows[0].state?.variables).not.toHaveProperty('done');
+	});
+
+	it('leaves the running step with its new owner when a checkpoint loses the lease', async () => {
+		const { service, registry, operations, steps, define } = runtime();
+		const step: IOperationStepDefinition = {
+			...define(['charge']).steps[0],
+			async invoke(_input, context) {
+				operations.rows[0].lockedBy = 'replacement';
+				context.variables.done = ['stale'];
+				await context.checkpointVariables!();
+			}
+		};
+		registry.register(TYPE, { steps: [step] });
+		const { operation } = await service.start({ type: TYPE, input: { cartId: CART } });
+		await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'RUNNING' });
+		expect(operations.rows[0].state.variables).not.toHaveProperty('done');
+		expect(steps.rows[0].status).toBe('RUNNING');
+	});
+
+	it('records nothing from a step that returns after another worker took the operation over', async () => {
+		const { service, registry, operations, steps, define } = runtime();
+		const step: IOperationStepDefinition = {
+			...define(['charge']).steps[0],
+			async invoke(_input, context) {
+				// The lease lapsed while the step ran, and a replacement worker claimed the operation.
+				operations.rows[0].lockedBy = 'replacement';
+				context.variables.done = ['stale'];
+				return { output: { billed: 1 } };
+			}
+		};
+		registry.register(TYPE, { steps: [step] });
+		const { operation } = await service.start({ type: TYPE, input: { cartId: CART } });
+
+		await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'RUNNING' });
+		expect(operations.rows[0].state).toMatchObject({ cursor: 0, variables: {} });
+		expect(operations.rows[0].state).not.toHaveProperty('stepOutputs');
+		expect(steps.rows[0].status).toBe('RUNNING');
+	});
+
+	it('neither fails the step nor compensates when an attempt that lost the lease reports a failure', async () => {
+		const { service, registry, operations, steps, trace, define } = runtime();
+		const step: IOperationStepDefinition = {
+			...define(['charge']).steps[0],
+			retry: { maxAttempts: 1, baseMs: 0 },
+			async invoke() {
+				operations.rows[0].lockedBy = 'replacement';
+				throw new Error('the provider timed out');
+			},
+			compensate: async () => {
+				trace.compensated.push('charge');
+			}
+		};
+		registry.register(TYPE, { steps: [step] });
+		const { operation } = await service.start({ type: TYPE, input: { cartId: CART } });
+
+		await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'RUNNING' });
+		expect(steps.rows[0].status).toBe('RUNNING');
+		expect(trace.compensated).toEqual([]);
+	});
+
+	it('lets a first step at order 0 checkpoint, and refuses its checkpoint once it has completed', async () => {
+		const { service, registry, operations, define } = runtime();
+		const [first, second] = define(['reserve', 'charge']).steps;
+		let snapshot: Row | undefined;
+		let staleCheckpoint: (() => Promise<void>) | undefined;
+		let staleError: unknown;
+
+		registry.register(TYPE, {
+			steps: [
+				{
+					...first,
+					order: 0,
+					async invoke(_input, context) {
+						context.variables.done = ['first'];
+						await context.checkpointVariables!();
+						snapshot = structuredClone(operations.rows[0].state as Row);
+						staleCheckpoint = context.checkpointVariables;
+						return { output: {} };
+					}
+				},
+				{
+					...second,
+					order: 1,
+					async invoke(_input, context) {
+						// An attempt of the completed order-0 step that is still running somewhere must not write.
+						context.variables.done = ['stale'];
+						staleError = await staleCheckpoint!().catch((error: unknown) => error);
+						delete context.variables.done;
+						return { output: {} };
+					}
+				}
+			]
+		});
+		const { operation } = await service.start({ type: TYPE, input: { cartId: CART } });
+		await service.execute(operation.id as string);
+
+		expect(snapshot).toMatchObject({ cursor: 0, variables: { done: ['first'] } });
+		expect(staleError).toMatchObject({ code: 'OPERATION_LEASE_LOST' });
+		expect(operations.rows[0].status).toBe('COMPLETED');
+	});
+
+	it('hands a compensator no checkpoint, so compensation never fails on one', async () => {
+		const { service, registry, define } = runtime();
+		const definition = define(['reserve', 'charge'], { failsAt: 'charge' });
+		let offered: unknown = 'not called';
+
+		registry.register(TYPE, {
+			steps: [
+				{
+					...definition.steps[0],
+					async compensate(_data, context) {
+						offered = context.checkpointVariables;
+					}
+				},
+				definition.steps[1]
+			]
+		});
+		const { operation } = await service.start({ type: TYPE, input: {} });
+		const result = await service.execute(operation.id as string);
+
+		expect(offered).toBeUndefined();
+		expect(result.operation.status).toBe('COMPENSATED');
+	});
+
 	it('gives a step its input explicitly: the request, the shared variables and the earlier outputs', async () => {
 		const { service, registry, trace, define } = runtime();
 
@@ -998,6 +1156,44 @@ describe('driving an operation forwards', () => {
 		// provider passes it as the provider's own idempotency key and the second run is a no-op there.
 		expect(new Set(trace.keys).size).toBe(1);
 		expect(trace.keys[0]).toBe(`${operation.id}:charge`);
+	});
+
+	it('starts each attempt from the stored variables, so a failed attempt keeps only what its checkpoint saved', async () => {
+		const { service, registry, operations } = runtime();
+		let attempts = 0;
+
+		registry.register(TYPE, {
+			steps: [
+				{
+					name: 'charge',
+					order: 0,
+					retry: { maxAttempts: 2, baseMs: 0 },
+					async invoke(_input, context) {
+						attempts += 1;
+
+						if (attempts === 1) {
+							context.variables.kept = true;
+							await context.checkpointVariables!();
+							// Set after the checkpoint, by an attempt that then fails: never stored.
+							context.variables.leaked = true;
+							throw new Error('the provider timed out');
+						}
+
+						// The second attempt starts from what the first one's checkpoint saved, and nothing else.
+						expect(context.variables).toEqual({ kept: true });
+						context.variables.charged = true;
+						return {};
+					}
+				}
+			]
+		});
+
+		const { operation } = await service.start({ type: TYPE, input: {} });
+		const result = await service.execute(operation.id as string);
+
+		expect(attempts).toBe(2);
+		expect(result.operation.status).toBe('COMPLETED');
+		expect((operations.rows[0].state as Row).variables).toEqual({ kept: true, charged: true });
 	});
 
 	it('reports the current state instead of executing when another worker holds the lease', async () => {
@@ -1383,6 +1579,56 @@ describe('retrying an operation that failed', () => {
 
 		expect(trace.invoked).toEqual(['reserve', 'charge', 'confirm', 'reserve', 'charge', 'confirm']);
 		expect(retried.operation.status).toBe('COMPLETED');
+	});
+
+	it('lets a step that compensation undid checkpoint again when the retry runs it', async () => {
+		const { service, registry, operations, trace } = runtime();
+		let charges = 0;
+
+		registry.register(TYPE, {
+			steps: [
+				{
+					name: 'reserve',
+					order: 0,
+					async invoke(_input, context) {
+						trace.invoked.push('reserve');
+						// The first pass recorded this step's output and cursor, and compensation keeps both.
+						context.variables.reserved = ((context.variables.reserved as number | undefined) ?? 0) + 1;
+						await context.checkpointVariables!();
+						return { compensationData: { reservationId: 'R1' } };
+					},
+					compensate: async () => {
+						trace.compensated.push('reserve');
+					}
+				},
+				{
+					name: 'charge',
+					order: 1,
+					invoke: async () => {
+						trace.invoked.push('charge');
+						charges += 1;
+
+						if (charges === 1) {
+							throw new Error('the card was declined');
+						}
+
+						return {};
+					}
+				}
+			]
+		});
+
+		const { operation } = await service.start({ type: TYPE, input: {} });
+		const failed = await service.execute(operation.id as string);
+
+		expect(failed.operation.status).toBe('COMPENSATED');
+		expect(trace.compensated).toEqual(['reserve']);
+
+		const retried = await service.retry(operation.id as string);
+
+		expect(trace.invoked).toEqual(['reserve', 'charge', 'reserve', 'charge']);
+		expect(retried.operation.status).toBe('COMPLETED');
+		expect(operations.rows[0].status).toBe('COMPLETED');
 	});
 
 	it('hands an operation whose compensation gave up back to the compensation walk', async () => {
@@ -1773,21 +2019,22 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 	it.each(['postgres', 'mysql'] as const)('reads the row FOR UPDATE on %s before each of its writes', async (dialect) => {
 		const { db, operations } = await drive(dialect);
 
-		// The claim, then three writes of the row — the lease renewal, the step's success and the
-		// settlement — and each decides from a read that holds the row's write lock until it has written.
+		// The claim, then four writes of the row — the lease renewal, the fence once the step has
+		// returned, the step's success and the settlement — and each decides from a read that holds the
+		// row's write lock until it has written.
 		if (orm === MultiORMEnum.MikroORM) {
 			// The first read is `start` reading back the header its own transaction inserted a statement
 			// earlier: nothing is decided on it, and the TypeORM arm's `save` answers without a read at all.
 			expect(db.mikroOrmReads.map((read) => read.lockMode)).toEqual([
 				undefined,
-				...Array(4).fill(LockMode.PESSIMISTIC_WRITE)
+				...Array(5).fill(LockMode.PESSIMISTIC_WRITE)
 			]);
 			// Control: the claim was TypeORM's locking read on this ORM, where TypeORM knows none of the
 			// table's columns. Nothing reaches TypeORM's builder now.
 			expect(operations.locks).toEqual([]);
 		} else {
 			expect(db.mikroOrmReads).toHaveLength(0);
-			expect(operations.locks).toEqual(Array(4).fill('pessimistic_write'));
+			expect(operations.locks).toEqual(Array(5).fill('pessimistic_write'));
 		}
 	});
 
@@ -1797,7 +2044,7 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 		expect(operations.locks).toEqual([]);
 
 		if (orm === MultiORMEnum.MikroORM) {
-			expect(db.mikroOrmReads).toHaveLength(5);
+			expect(db.mikroOrmReads).toHaveLength(6);
 			expect(db.mikroOrmReads.every((read) => read.lockMode === undefined)).toBe(true);
 		}
 	});
@@ -1809,7 +2056,7 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 		// forked from, which is the stale row the merge exists to stop writing from — and a read made on
 		// the installation's own manager, outside a request, is refused unless it runs on a fork.
 		if (orm === MultiORMEnum.MikroORM) {
-			expect(db.mikroOrmReads).toHaveLength(5);
+			expect(db.mikroOrmReads).toHaveLength(6);
 			expect(db.mikroOrmReads.every((read) => read.disableIdentityMap === true)).toBe(true);
 			expect(db.mikroOrmFinds.length).toBeGreaterThan(0);
 			expect(db.mikroOrmFinds.every((read) => read.disableIdentityMap === true)).toBe(true);

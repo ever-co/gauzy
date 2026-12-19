@@ -1411,7 +1411,13 @@
 				"TYPE": "Type",
 				"TASK": "Task",
 				"PRINTED_ON": "Printed on {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Expand all",
+			"COLLAPSE_ALL": "Collapse all",
+			"OVER_LIMIT_ONLY": "Over limit only",
+			"GROUP_SUMMARY": "{{ spent }} of {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} over limit",
+			"NO_ONE_OVER_LIMIT": "No one is over the limit in this period."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1450,6 +1456,21 @@
 				"NO_MATCH": "No projects match these filters.",
 				"MEMBERS_LOADING": "Loading the members…",
 				"MEMBERS_FAILED": "The members could not be loaded."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Time and activity details"
+			},
+			"CHART": {
+				"TITLE": "Time by day",
+				"BUSIEST_DAY": "Busiest day",
+				"DAYS_WORKED": "Days worked",
+				"DAYS_OVER": "Days over {{ hours }}h",
+				"TOTAL": "Total",
+				"VIEW": "Chart view",
+				"VIEW_COLUMNS": "Columns",
+				"VIEW_LINES": "Lines"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5994,6 +6015,23 @@
 		"NOT_SAVED": "This browser did not keep the choice, so it lasts until the page reloads."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Ask Company SI",
+		"COMPANY_CLOSE": "Close and clear",
+		"COMPANY_SCOPE": "Only this question is sent to Company SI",
+		"COMPANY_WAIT": "Checking sources…",
+		"COMPANY_UNAVAILABLE": "Company SI is unavailable",
+		"COMPANY_EMPTY": "No approved evidence found",
+		"COMPANY_PROFILES": "Company profiles",
+		"COMPANY_CONNECT": "Connect Gauzy",
+		"COMPANY_SAVE": "Save profiles",
+		"COMPANY_DISCONNECT": "Disconnect Gauzy only",
+		"COMPANY_PREVIEW": "Review Help Center title",
+		"COMPANY_DOCS_PREVIEW": "Review Docs title",
+		"COMPANY_AUDIENCE": "Audience",
+		"COMPANY_PUBLISH": "Share title for up to 5 minutes",
+		"COMPANY_WITHDRAW": "Withdraw title",
+		"COMPANY_STALE": "Settings changed. Review again.",
+		"COMPANY_SAVED": "Saved",
 		"TITLE": "Ever SI",
 		"ATTACH_SOON": "Attach files or folders (coming soon)",
 		"LIBRARY_SOON": "Choose from the file library (coming soon)",
@@ -8421,6 +8459,13 @@
 		"REMEMBER_ME_TITLE": "Remember me",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Don't have an account?",
 		"FORGOT_PASSWORD_TITLE": "Forgot Password?",
+		"SHOW_PASSWORD": "Show password",
+		"HIDE_PASSWORD": "Hide password",
+		"CAPS_LOCK_ON": "Caps Lock is on",
+		"ALERTS": {
+			"ERROR_TITLE": "Oh snap!",
+			"SUCCESS_TITLE": "Hooray!"
+		},
 		"OR_SIGN_IN_WITH": "Or Sign In with",
 		"SIGN_IN_WITH_EVER_ID": "Sign in with Ever ID",
 		"LOGIN_WITH_EVER_ID": "Login with {{ everId }}",

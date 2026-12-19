@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, EventEmitter, Input, OnInit, Output, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, UntypedFormBuilder, FormControl, UntypedFormGroup, Validators } from '@angular/forms';
 import { EMPTY, firstValueFrom, of, switchMap } from 'rxjs';
-import { catchError, debounceTime, filter, finalize, tap } from 'rxjs/operators';
+import { catchError, debounceTime, distinctUntilChanged, filter, finalize, map, skip, tap } from 'rxjs/operators';
 import { NbDialogService } from '@nebular/theme';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService } from '@ngx-translate/core';
@@ -191,6 +191,9 @@ export class ProjectMutationComponent extends TranslationBaseComponent implement
 	@Input() teams: IOrganizationTeam[] = [];
 	@Input() organizationContacts: any[] = [];
 
+	/** The ids of the contacts this dialog read from the API, apart from the ones it was given. */
+	private readonly _readContactIds = new Set<string>();
+
 	@Output() canceled = new EventEmitter();
 	@Output() onSubmitted = new EventEmitter();
 
@@ -316,6 +319,16 @@ export class ProjectMutationComponent extends TranslationBaseComponent implement
 				untilDestroyed(this)
 			)
 			.subscribe();
+		// The permissions can arrive after the organization: a change of ORG_CONTACT_VIEW loads the contacts again.
+		this._store.userRolePermissions$
+			.pipe(
+				map(() => this._store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)),
+				distinctUntilChanged(),
+				skip(1),
+				tap(() => this._getOrganizationContacts()),
+				untilDestroyed(this)
+			)
+			.subscribe();
 	}
 
 	/**
@@ -357,21 +370,66 @@ export class ProjectMutationComponent extends TranslationBaseComponent implement
 		}
 	}
 
+	/**
+	 * Loads the organization's contacts for the contact picker. Reading them takes ORG_CONTACT_VIEW: without it the
+	 * picker keeps the contacts it was given (none, or the project's own) and no request is made. When the permission
+	 * is withdrawn, or the API refuses the read, the contacts this dialog read before go again: the ones it was given,
+	 * the project's own and the one chosen in the form stay.
+	 */
 	private async _getOrganizationContacts() {
 		if (!this.organization) {
 			return;
 		}
+		if (!this._store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
+			this._dropReadContacts();
+			return;
+		}
 		const { id: organizationId, tenantId } = this.organization;
 
-		const { items } = await this._organizationContactService.getAll([], {
-			organizationId,
-			tenantId
-		});
+		let items: IOrganizationContact[] = [];
+		try {
+			({ items = [] } = await this._organizationContactService.getAll([], {
+				organizationId,
+				tenantId
+			}));
+		} catch (error) {
+			console.log('Error while retrieving organization contacts', error);
+			this._dropReadContacts();
+			return;
+		}
+		// The permission can be withdrawn while the read is out: its answer then does not refill the picker.
+		if (!this._store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
+			this._dropReadContacts();
+			return;
+		}
 		items.forEach((i) => {
+			if (!this.organizationContacts.some((contact) => contact?.id === i.id)) {
+				this._readContactIds.add(i.id);
+			}
 			this.organizationContacts = uniq(
 				[...this.organizationContacts, { name: i.name, organizationContactId: i.id, id: i.id }],
 				'id'
 			);
+		});
+	}
+
+	/**
+	 * Removes the contacts {@link _getOrganizationContacts} added from the picker, except the project's own and the one
+	 * chosen in the form. Those two stay marked as read, so a later withdrawal removes them once they are neither.
+	 */
+	private _dropReadContacts() {
+		if (!this._readContactIds.size) {
+			return;
+		}
+		const kept = new Set(
+			[this.project?.organizationContact?.id, this.form?.get('organizationContact')?.value?.id].filter(Boolean)
+		);
+		this.organizationContacts = this.organizationContacts.filter((contact) => {
+			if (!this._readContactIds.has(contact?.id) || kept.has(contact.id)) {
+				return true;
+			}
+			this._readContactIds.delete(contact.id);
+			return false;
 		});
 	}
 

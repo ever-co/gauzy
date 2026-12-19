@@ -28,6 +28,7 @@ export type AiChatUnavailableReason =
 
 /** Verdict of one availability evaluation. */
 export interface IAiChatAvailability {
+	companyConsultation?: boolean;
 	/** Whether the chat surfaces (header toggle + sidebar) may be shown. */
 	available: boolean;
 	/** The closed gate; `null` while available or not yet evaluated. */
@@ -162,7 +163,13 @@ export class AiChatAvailabilityService {
 					return { available: false, reason: 'no-permission', configuredProviders, resolved: true };
 				}
 
-				return { available: true, reason: null, configuredProviders, resolved: true };
+				return {
+					available: true,
+					reason: null,
+					configuredProviders,
+					resolved: true,
+					...(config.companyConsultation ? { companyConsultation: true } : {})
+				};
 			}),
 			catchError(() =>
 				of<IAiChatAvailability>({

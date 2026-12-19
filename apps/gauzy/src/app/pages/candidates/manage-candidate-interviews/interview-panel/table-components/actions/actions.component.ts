@@ -2,6 +2,7 @@ import { Component, Input, EventEmitter, Output, OnInit, OnDestroy, ChangeDetect
 import { ICandidateInterview } from '@gauzy/contracts';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { TranslateService } from '@ngx-translate/core';
+import { panelVerdictCount } from '@gauzy/ui-core/shared';
 
 @Component({
 	selector: 'ga-interview-actions',
@@ -28,7 +29,7 @@ import { TranslateService } from '@ngx-translate/core';
 				<nb-icon
 					(click)="addFeedback()"
 					nbTooltip="{{ 'CANDIDATES_PAGE.MANAGE_INTERVIEWS.ADD_FEEDBACK' | translate }}
-					({{ rowData.feedbacks.length }}/{{ rowData.interviewers.length }})"
+					{{ panelVerdictCount(rowData) }}"
 					nbTooltipPlacement="top"
 					icon="message-square-outline"
 					class="icons enabled"
@@ -134,6 +135,9 @@ import { TranslateService } from '@ngx-translate/core';
 export class InterviewActionsTableComponent extends TranslationBaseComponent implements OnInit, OnDestroy {
 	@Input() rowData: any;
 	@Output() updateResult = new EventEmitter<any>();
+
+	/** The verdicts over the interviewers, `(1/2)`, or nothing when the verdicts were not loaded (no ORG_CANDIDATES_VIEW). */
+	readonly panelVerdictCount = panelVerdictCount;
 
 	constructor(public readonly translateService: TranslateService) {
 		super(translateService);

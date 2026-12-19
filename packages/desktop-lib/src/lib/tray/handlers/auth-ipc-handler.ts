@@ -1,17 +1,22 @@
+import { DesktopAuthTokenChannel } from '@gauzy/contracts';
 import { RegisteredWindow } from '@gauzy/desktop-core';
 import { BrowserWindow, ipcMain, Menu, WebContents } from 'electron';
 import { AppWindowManager } from '../../app-window-manager';
 import { AuthenticationHandler } from '../auth/authentication-handler';
 import { IConfigStore, IWindowService } from '../interfaces';
+import { AuthTokenSync } from './auth-token-sync';
 
 export class AuthIPCHandler {
 	private onAuthStateChanged?: (isAuthenticated: boolean, authData?: any) => void;
+	private readonly tokenSync: AuthTokenSync;
 
 	constructor(
 		private windowService: IWindowService,
 		private store: IConfigStore,
 		private authHandler: AuthenticationHandler
-	) {}
+	) {
+		this.tokenSync = new AuthTokenSync(store, windowService);
+	}
 
 	onAuthChange(callback: (isAuthenticated: boolean, authData?: any) => void): void {
 		this.onAuthStateChanged = callback;
@@ -20,6 +25,7 @@ export class AuthIPCHandler {
 	setupHandlers(): void {
 		this.setupAuthSuccessHandler();
 		this.setupLogoutHandlers();
+		this.tokenSync.setupHandlers();
 	}
 
 	private setupAuthSuccessHandler(): void {
@@ -27,11 +33,18 @@ export class AuthIPCHandler {
 
 		const handleAuthSuccess = async (
 			sender: WebContents,
-			arg: any,
+			handover: any,
 			options?: { requireSavedUser?: boolean }
 		): Promise<void> => {
 			console.log('Auth Success');
+			// The Gauzy window hands over the pair it stored, every time it starts: when the timer has refreshed it
+			// since, the newer pair is kept and handed over instead, and the Gauzy window is told to take it over too
+			const upgraded = this.tokenSync.upgradeHandover(handover);
+			const arg = upgraded ?? handover;
 			await this.authHandler.handleAuthSuccess(arg, options);
+			if (upgraded) {
+				sender.send(DesktopAuthTokenChannel.CHANGED);
+			}
 
 			const appConfig = this.store.getStore('configs');
 			this.updateMenuItems(arg.employeeId, appConfig.timeTrackerWindow);
@@ -143,5 +156,6 @@ export class AuthIPCHandler {
 		ipcMain.removeHandler('AUTH_SUCCESS_SAVE');
 		ipcMain.removeAllListeners('logout');
 		ipcMain.removeHandler('FINAL_LOGOUT');
+		this.tokenSync.removeHandlers();
 	}
 }
