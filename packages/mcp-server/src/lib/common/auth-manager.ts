@@ -81,6 +81,9 @@ const describeConfiguredLoginFailure = (reason: string): string => {
 	return `The MCP server is not signed in to the Gauzy API: the sign-in with GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD failed (${quotable})`;
 };
 
+/** The longest delay a timer counts: given a longer one, it fires at once */
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
+
 /**
  * Waits for a login or a refresh in flight, for `timeoutMs` at most.
  *
@@ -88,7 +91,8 @@ const describeConfiguredLoginFailure = (reason: string): string => {
  */
 const settlesWithin = (pending: Promise<unknown>, timeoutMs: number): Promise<boolean> =>
 	new Promise<boolean>((resolve) => {
-		const timer = setTimeout(() => resolve(false), timeoutMs);
+		// An API_TIMEOUT beyond what a timer counts would end the wait at once
+		const timer = setTimeout(() => resolve(false), Math.min(timeoutMs, MAX_TIMER_DELAY_MS));
 		// The wait alone does not keep the process running
 		timer.unref?.();
 		const settle = () => {
@@ -664,6 +668,33 @@ export class AuthManager {
 				return { hasSettled: false, hasValidToken: this.isAuthenticated() };
 			}
 			hasWaitedForRefresh = hasWaitedForRefresh || pending.isRefresh;
+		}
+	}
+
+	/**
+	 * Waits for the sign-in in flight whose session the current caller acts with, if any. A tool reads the tenant and
+	 * the organization of that session before it sends anything: called while the server was still signing in at
+	 * start, it found none and answered that nobody was logged in.
+	 *
+	 * A token refresh is not waited for here: it leaves the tenant and the organization as they are, and the request
+	 * the tool then makes waits for it (see {@link ensureValidTokenOnceSettled}).
+	 *
+	 * @param timeoutMs How long to wait at most. A sign-in that hangs goes on after that.
+	 * @returns Whether no sign-in was in flight any more when the wait ended.
+	 */
+	public async whenSignInSettled(timeoutMs: number): Promise<boolean> {
+		const deadline = Date.now() + timeoutMs;
+
+		for (;;) {
+			const pending = this.pendingAuth();
+			if (!pending || pending.isRefresh) {
+				return true;
+			}
+
+			const remaining = deadline - Date.now();
+			if (remaining <= 0 || !(await settlesWithin(pending.settled, remaining))) {
+				return false;
+			}
 		}
 	}
 
