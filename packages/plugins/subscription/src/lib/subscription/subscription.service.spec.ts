@@ -2872,6 +2872,26 @@ describe('SubscriptionService — a change from the next period takes hold when 
 		});
 	});
 
+	it('reconstructs the selected cycle after a crash even when the following month is also due', async () => {
+		const fixture = subscriptionFixture({
+			subscriptions: [subscriptionRow(SUBSCRIPTION, { nextBillingAt: new Date(MARCH) })],
+			prices: { [VARIANT]: '120.00' }
+		});
+		const options = { asOf: APRIL, dueOnly: true, run: { operationId: 'run', periodStart: MARCH } };
+		const first = await fixture.service.billCycle(SUBSCRIPTION, options);
+		const resumed = await fixture.service.billCycle(SUBSCRIPTION, options);
+
+		expect(first).toMatchObject({ amount: '120.000000', periodStart: MARCH });
+		expect(resumed).toMatchObject({ billingId: first.billingId, periodStart: MARCH, amount: first.amount, replayed: false });
+		const other = await fixture.service.billCycle(SUBSCRIPTION, {
+			...options,
+			run: { ...options.run, operationId: 'other' }
+		});
+		expect(other).toMatchObject({ billingId: first.billingId, amount: first.amount, replayed: true });
+		expect(fixture.orderCalls).toHaveLength(1);
+		expect(fixture.subscription(SUBSCRIPTION)?.nextBillingAt).toEqual(APRIL);
+	});
+
 	it('bills the period it was scheduled in on the old plan, and takes hold at the next one', async () => {
 		// The opening period is not billed yet (`nextBillingAt` is its start): a change from the next period does not
 		// reach back into it.
@@ -7209,7 +7229,12 @@ describe('SubscriptionService — previewing the next billing', () => {
 		// The pause outlasts the period already paid for, so the next period starts when the pause ends.
 		expect(preview).toMatchObject({ amount: '120.000000', periodStart: MAY, periodEnd: monthAfter(MAY), nextBillingAt: MAY });
 
-		const outcome = await fixture.service.billCycle(SUBSCRIPTION, { asOf: preview?.nextBillingAt });
+		const periodStart = await fixture.service.billingRunPeriodStart(fixture.subscription(SUBSCRIPTION) as Subscription, MAY);
+		expect(periodStart).toEqual(MAY);
+		const outcome = await fixture.service.billCycle(SUBSCRIPTION, {
+			asOf: preview?.nextBillingAt,
+			run: { operationId: 'paused-run', periodStart }
+		});
 
 		expect(outcome).toMatchObject({ status: SubscriptionBillingStatus.PAID, amount: preview?.amount });
 		expect(new Date(outcome.periodStart as Date)).toEqual(MAY);
@@ -9160,7 +9185,6 @@ describe('SubscriptionBillingRunService — a preview over the real subscription
 		const runtime = { start: reached, execute: reached, findSteps: reached, register: reached, append: reached, manager: {} };
 		const runs = new SubscriptionBillingRunService(
 			fixture.service,
-			fixture.billingService,
 			runtime as never,
 			runtime as never,
 			runtime as never,

@@ -610,12 +610,14 @@ export class SubscriptionBillingService extends SubscriptionCrudService<Subscrip
 		amount?: DecimalString,
 		deferred?: { activation: boolean; calendar?: boolean },
 		chargeClaim?: string,
-		bookkeeping?: ICycleBookkeeping
+		bookkeeping?: ICycleBookkeeping,
+		operationId?: ID
 	): Promise<SubscriptionBilling> {
 		const billing = await this.findOneScoped(id);
 		const patch = {
 			orderId,
 			status: SubscriptionBillingStatus.INVOICED,
+			...(chargeClaim ? { operationId: operationId ?? null } : {}),
 			amount: amount ? this.normalizeAmount(amount, billing.currency) : billing.amount,
 			lastError: null,
 			...NO_CHARGE_CLAIM,
@@ -691,6 +693,7 @@ export class SubscriptionBillingService extends SubscriptionCrudService<Subscrip
 			attemptCount?: number;
 			chargeClaim?: string;
 			bookkeeping?: ICycleBookkeeping;
+			operationId?: ID;
 		} = {}
 	): Promise<SubscriptionBilling> {
 		const billing = await this.findOneScoped(id);
@@ -760,6 +763,7 @@ export class SubscriptionBillingService extends SubscriptionCrudService<Subscrip
 				status: SubscriptionBillingStatus.PAID,
 				paidAt: options.paidAt ?? new Date(),
 				orderId: options.orderId ?? billing.orderId,
+				...(byOperator ? {} : { operationId: options.operationId ?? null }),
 				attemptCount: options.attemptCount ?? billing.attemptCount,
 				nextRetryAt: null,
 				lastError: null,
@@ -1024,10 +1028,11 @@ export class SubscriptionBillingService extends SubscriptionCrudService<Subscrip
 	 */
 	public async markFailed(
 		id: ID,
-		options: { attemptCount: number; error: string; nextRetryAt?: Date | null; orderId?: ID; chargeClaim?: string }
+		options: { attemptCount: number; error: string; nextRetryAt?: Date | null; orderId?: ID; chargeClaim?: string; operationId?: ID }
 	): Promise<SubscriptionBilling | null> {
 		const patch = {
 			status: SubscriptionBillingStatus.FAILED,
+			...(options.chargeClaim ? { operationId: options.operationId ?? null } : {}),
 			attemptCount: options.attemptCount,
 			lastError: options.error,
 			nextRetryAt: options.nextRetryAt ?? null,

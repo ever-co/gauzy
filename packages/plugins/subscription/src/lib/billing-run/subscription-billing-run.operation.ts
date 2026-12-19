@@ -49,6 +49,10 @@ export interface ISubscriptionBillingRunInput {
 export interface ISubscriptionBillingRunSelection {
 	/** The subscriptions the bill step bills, in that order. */
 	subscriptionIds: ID[];
+	/** Same order as subscriptionIds. A resume must never infer a new period from the live calendar. */
+	periodStarts: string[];
+	/** A plan lookup that failed during selection is counted once, outside the retry cursor. */
+	selectionFailures?: ISubscriptionBillingOutcome[];
 	/** The due subscriptions whose calendar waits on an open invoice. */
 	held: ISubscriptionBillingRunLine[];
 	/** The subscriptions the run refused, with the reason. */

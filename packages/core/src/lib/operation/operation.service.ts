@@ -1345,7 +1345,6 @@ export class OperationService extends CrudService<Operation> {
 	): Promise<{ operation: Operation; failure?: IOperationError }> {
 		const retry = definition.retry;
 		const maxAttempts = Math.max(1, retry?.maxAttempts ?? 1);
-		const variables = asRecord(operation.state?.variables);
 
 		let attempt = step.attemptCount ?? 0;
 		let current = operation;
@@ -1361,13 +1360,34 @@ export class OperationService extends CrudService<Operation> {
 			try {
 				current = await this.renewLease(current, ownerId, leaseMs);
 
-				const context = this.createStepContext(current, step, attempt, variables);
+				// A copy per attempt, from the row as it stands: step-local changes reach the row only through
+				// an accepted checkpoint or the completion, so what an attempt changed before it threw or
+				// timed out is dropped, while what it checkpointed is where the next attempt starts.
+				const variables = structuredClone(asRecord(current.state?.variables));
+
+				// This invocation's own marker: once it has returned, thrown or timed out, a checkpoint it
+				// still makes is refused, while the next invocation of the same step gets a fresh one.
+				const invocation = { settled: false };
+				const context = this.createStepContext(current, step, attempt, variables, leaseMs, invocation);
 				const input = await this.resolveStepInput(current, step);
-				const result = await this.runWithTimeout(
-					Promise.resolve(definition.invoke(input, context)),
-					definition.timeoutMs,
-					step.name
-				);
+				let result: unknown;
+
+				try {
+					result = await this.runWithTimeout(
+						Promise.resolve(definition.invoke(input, context)),
+						definition.timeoutMs,
+						step.name
+					);
+				} finally {
+					invocation.settled = true;
+				}
+
+				// 🛑 **Fenced before anything is written.** A step can outlive its lease, and a worker that
+				// found the lease lapsed may hold the operation by now: this attempt's result must not be
+				// recorded over that worker's step and state. The renewal refuses when the operation has
+				// another owner (and the error is rethrown below), and it extends this worker's lease, so
+				// nobody can claim the operation between this check and the writes that follow.
+				current = await this.renewLease(current, ownerId, leaseMs);
 
 				// A step that returned nothing performed its effect without producing output, which is
 				// not a failure: the empty result stands in for it and the columns take their defaults.
@@ -1391,6 +1411,11 @@ export class OperationService extends CrudService<Operation> {
 
 				return { operation: await this.recordStepSuccess(current, step, variables) };
 			} catch (error) {
+				// A replacement worker owns the running step. Never overwrite its progress or begin
+				// compensation from an attempt that lost the lease while saving a checkpoint.
+				if (error instanceof OperationLeaseLostError) {
+					throw error;
+				}
 				failure = toOperationError(error, step.name);
 
 				if (failure.retryable === false || attempt >= maxAttempts) {
@@ -1407,6 +1432,10 @@ export class OperationService extends CrudService<Operation> {
 			stepName: step.name,
 			retryable: false
 		};
+
+		// Fenced for the same reason as a success: a failure an attempt that lost its lease reports must
+		// not mark the new owner's step failed, nor start compensation underneath it.
+		current = await this.renewLease(current, ownerId, leaseMs);
 
 		await this.saveStep(
 			step,
@@ -1468,7 +1497,13 @@ export class OperationService extends CrudService<Operation> {
 			try {
 				await this.renewLease(operation, ownerId, leaseMs);
 
-				const context = this.createStepContext(operation, step, attempt, variables);
+				// A compensator gets no checkpoint: the operation is COMPENSATING, not RUNNING, so every checkpoint
+				// would fail as a lost lease and mark the step COMPENSATION_FAILED. A compensator re-runs from the
+				// start on retry, as the contract says.
+				const context: IOperationStepContext = {
+					...this.createStepContext(operation, step, attempt, variables, leaseMs),
+					checkpointVariables: undefined
+				};
 
 				await this.runWithTimeout(
 					Promise.resolve(definition.compensate!(step.compensationData, context)),
@@ -1778,15 +1813,20 @@ export class OperationService extends CrudService<Operation> {
 	 * @param step The step.
 	 * @param attempt The 1-based attempt.
 	 * @param variables The shared variables.
+	 * @param invocation The invocation's marker: `settled` once the invocation has returned, thrown or
+	 *   timed out, after which its checkpoints are refused.
 	 * @returns The context.
 	 */
 	private createStepContext(
 		operation: Operation,
 		step: OperationStep,
 		attempt: number,
-		variables: Record<string, unknown>
+		variables: Record<string, unknown>,
+		leaseMs: number,
+		invocation: { readonly settled: boolean } = { settled: false }
 	): IOperationStepContext {
 		const operationId = operation.id as ID;
+		const checkpointOwner = operation.lockedBy;
 		// The answer the check starts from, and the moment it was read. The operation this attempt was
 		// handed was read from the row when the attempt renewed its lease, so it is a fresh start.
 		let cancelSnapshot = operation.state?.cancelRequested === true;
@@ -1802,6 +1842,29 @@ export class OperationService extends CrudService<Operation> {
 			// The configured ORM's manager, and the ORM it belongs to: see `IOperationStepManager`.
 			...this.stepManager(),
 			logger: this.stepLogger(operationId, step.name, attempt),
+			checkpointVariables: async () => {
+				await this.mergeOperation(operation, (row) => {
+					if (
+						!checkpointOwner ||
+						row.lockedBy !== checkpointOwner ||
+						row.status !== OperationStatus.RUNNING ||
+						!row.leaseExpiresAt ||
+						new Date(row.leaseExpiresAt).getTime() <= Date.now() ||
+						// The invocation that owns this context has returned, thrown or timed out: a callback it
+						// left running must not write over the steps after it. Not the cursor or the recorded
+						// outputs: a new operation's cursor is 0 before any step has completed, and a step that
+						// compensation undid keeps both when `retry` runs it again, so either one refused the
+						// checkpoints of an invocation that is the live one.
+						invocation.settled
+					) {
+						throw new OperationLeaseLostError(operationId, checkpointOwner ?? '', row.lockedBy ?? '');
+					}
+					return {
+						...this.leaseOf(checkpointOwner, leaseMs),
+						state: { ...row.state, variables: structuredClone(variables) }
+					};
+				});
+			},
 			variables,
 			deadlineAt: operation.deadlineAt ? new Date(operation.deadlineAt) : undefined,
 			// 🛑 **Read from the store, not from the object the step started with.** `cancel()` writes

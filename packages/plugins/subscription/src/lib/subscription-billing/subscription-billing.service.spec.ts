@@ -1310,6 +1310,21 @@ describe('SubscriptionBillingService — a charge in flight fences the cycle (ch
 		});
 	});
 
+	it.each(['paid', 'invoiced', 'failed'])('records the run in the guarded %s outcome', async (outcome) => {
+		const fixture = billingFixture([billingRow('billing-1')]);
+		const { token } = await fixture.service.claimCharge('billing-1');
+		const operationId = 'c270b1bf-3212-4381-9e03-54c99ee3a77c';
+		if (outcome === 'paid') {
+			await fixture.service.markPaid('billing-1', { orderId: 'order-1', chargeClaim: token, operationId });
+		} else if (outcome === 'invoiced') {
+			await fixture.service.markInvoiced('billing-1', 'order-1', undefined, undefined, token, undefined, operationId);
+		} else {
+			await fixture.service.markFailed('billing-1', { attemptCount: 1, error: 'declined', chargeClaim: token, operationId });
+		}
+
+		expect(await fixture.service.findOneScoped('billing-1')).toMatchObject({ operationId, chargeClaimToken: null });
+	});
+
 	it('ends the claim when the pass records an invoice', async () => {
 		const fixture = billingFixture([billingRow('billing-1')]);
 
