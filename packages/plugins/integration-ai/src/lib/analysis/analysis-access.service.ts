@@ -58,7 +58,7 @@ export class AnalysisAccess implements LiveAccess {
 				active: true
 			});
 		const dialect = this.manager.rawConnection.options.type;
-		const coarse = dialect === 'sqlite' || dialect === 'better-sqlite3';
+		const coarse = dialect === 'better-sqlite3';
 		for (const alias of ['staff', 'account', 'company', 'person', 'membership', 'assigned', 'accessRule']) {
 			query
 				.andWhere(

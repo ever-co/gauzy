@@ -608,16 +608,16 @@ describe('independent Docs approvals', () => {
 				"externalId='employee'",
 				"externalSource='upload'"
 			]) {
-				db.exec('SAVEPOINT doccase');
+				db.exec('SAVEPOINT document_case');
 				db.exec('UPDATE document SET ' + clause);
 				expect(await read()).toBeNull();
-				db.exec('ROLLBACK TO doccase; RELEASE doccase');
+				db.exec('ROLLBACK TO document_case; RELEASE document_case');
 			}
 			for (const table of ['document_share', 'document_link']) {
-				db.exec('SAVEPOINT linkcase');
+				db.exec('SAVEPOINT link_case');
 				db.exec('INSERT INTO ' + table + " VALUES ('item')");
 				expect(await read()).toBeNull();
-				db.exec('ROLLBACK TO linkcase; RELEASE linkcase');
+				db.exec('ROLLBACK TO link_case; RELEASE link_case');
 			}
 		} finally {
 			db.close();

@@ -1345,7 +1345,8 @@ export class OperationService extends CrudService<Operation> {
 	): Promise<{ operation: Operation; failure?: IOperationError }> {
 		const retry = definition.retry;
 		const maxAttempts = Math.max(1, retry?.maxAttempts ?? 1);
-		const variables = asRecord(operation.state?.variables);
+		// Step-local mutations must not leak into a managed row before an accepted checkpoint or completion.
+		const variables = structuredClone(asRecord(operation.state?.variables));
 
 		let attempt = step.attemptCount ?? 0;
 		let current = operation;
@@ -1361,7 +1362,7 @@ export class OperationService extends CrudService<Operation> {
 			try {
 				current = await this.renewLease(current, ownerId, leaseMs);
 
-				const context = this.createStepContext(current, step, attempt, variables);
+				const context = this.createStepContext(current, step, attempt, variables, leaseMs);
 				const input = await this.resolveStepInput(current, step);
 				const result = await this.runWithTimeout(
 					Promise.resolve(definition.invoke(input, context)),
@@ -1391,6 +1392,11 @@ export class OperationService extends CrudService<Operation> {
 
 				return { operation: await this.recordStepSuccess(current, step, variables) };
 			} catch (error) {
+				// A replacement worker owns the running step. Never overwrite its progress or begin
+				// compensation from an attempt that lost the lease while saving a checkpoint.
+				if (error instanceof OperationLeaseLostError) {
+					throw error;
+				}
 				failure = toOperationError(error, step.name);
 
 				if (failure.retryable === false || attempt >= maxAttempts) {
@@ -1468,7 +1474,13 @@ export class OperationService extends CrudService<Operation> {
 			try {
 				await this.renewLease(operation, ownerId, leaseMs);
 
-				const context = this.createStepContext(operation, step, attempt, variables);
+				// A compensator gets no checkpoint: the operation is COMPENSATING, not RUNNING, so every checkpoint
+				// would fail as a lost lease and mark the step COMPENSATION_FAILED. A compensator re-runs from the
+				// start on retry, as the contract says.
+				const context: IOperationStepContext = {
+					...this.createStepContext(operation, step, attempt, variables, leaseMs),
+					checkpointVariables: undefined
+				};
 
 				await this.runWithTimeout(
 					Promise.resolve(definition.compensate!(step.compensationData, context)),
@@ -1784,9 +1796,11 @@ export class OperationService extends CrudService<Operation> {
 		operation: Operation,
 		step: OperationStep,
 		attempt: number,
-		variables: Record<string, unknown>
+		variables: Record<string, unknown>,
+		leaseMs: number
 	): IOperationStepContext {
 		const operationId = operation.id as ID;
+		const checkpointOwner = operation.lockedBy;
 		// The answer the check starts from, and the moment it was read. The operation this attempt was
 		// handed was read from the row when the attempt renewed its lease, so it is a fresh start.
 		let cancelSnapshot = operation.state?.cancelRequested === true;
@@ -1802,6 +1816,28 @@ export class OperationService extends CrudService<Operation> {
 			// The configured ORM's manager, and the ORM it belongs to: see `IOperationStepManager`.
 			...this.stepManager(),
 			logger: this.stepLogger(operationId, step.name, attempt),
+			checkpointVariables: async () => {
+				await this.mergeOperation(operation, (row) => {
+					if (
+						!checkpointOwner ||
+						row.lockedBy !== checkpointOwner ||
+						row.status !== OperationStatus.RUNNING ||
+						!row.leaseExpiresAt ||
+						new Date(row.leaseExpiresAt).getTime() <= Date.now() ||
+						// This step already completed (its output is recorded in the same write as the cursor), or a
+						// later one did. Not `cursor >= order`: a new operation's cursor is 0 before any step has
+						// completed, which read as "the step at order 0 is done" and refused that step's checkpoints.
+						Object.prototype.hasOwnProperty.call(asRecord(row.state?.stepOutputs), step.name) ||
+						(row.state?.cursor ?? 0) > step.order
+					) {
+						throw new OperationLeaseLostError(operationId, checkpointOwner ?? '', row.lockedBy ?? '');
+					}
+					return {
+						...this.leaseOf(checkpointOwner, leaseMs),
+						state: { ...row.state, variables: structuredClone(variables) }
+					};
+				});
+			},
 			variables,
 			deadlineAt: operation.deadlineAt ? new Date(operation.deadlineAt) : undefined,
 			// 🛑 **Read from the store, not from the object the step started with.** `cancel()` writes

@@ -87,6 +87,13 @@ export interface IOperationStepContextMembers {
 	readonly logger: IOperationLogger;
 	/** The operation's shared variables; mutated values are persisted with the step's outcome. */
 	readonly variables: Record<string, unknown>;
+	/**
+	 * Renew the current lease and persist work already done within a long step, without advancing its cursor or publishing a completed step.
+	 *
+	 * Absent in the context handed to `compensate`: compensation is not checkpointed, so a compensator must reach the same state when it
+	 * runs again from the start.
+	 */
+	checkpointVariables?(): Promise<void>;
 	/** The operation deadline, so a step can fail fast instead of starting work that cannot finish. */
 	readonly deadlineAt?: Date;
 	/**

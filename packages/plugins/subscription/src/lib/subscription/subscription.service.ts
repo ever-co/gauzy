@@ -1745,6 +1745,37 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	|--------------------------------------------------------------------------
 	*/
 
+	/** Read the same start the preview and bill paths use, including a due pause's resume. */
+	public async billingRunPeriodStart(subscription: Subscription, asOf: Date): Promise<Date> {
+		let calendar: ICycleCalendar = subscription;
+		if (subscription.status === SubscriptionStatus.PAUSED) {
+			const plan = await this.planService.findOneScoped(subscription.planId);
+			calendar = await this.resumedCalendarAt(subscription, asOf, this.planService.cadenceOf(plan));
+		}
+		return new Date(calendar.nextBillingAt ?? calendar.currentPeriodEnd ?? asOf);
+	}
+
+	/** A crash can separate a committed charge from the step's checkpoint. Never claim the successor cycle. */
+	private async previousRunCycle(
+		subscription: Subscription,
+		run: { operationId: ID; periodStart: Date }
+	): Promise<ISubscriptionBillingOutcome> {
+		const original = await this.billingService.findByPeriod(subscription.id, run.periodStart);
+		if (original) {
+			return {
+				...this.raisedCycleOutcome(subscription, original),
+				replayed: original.operationId !== run.operationId,
+				nextRetryAt: original.nextRetryAt ?? undefined
+			};
+		}
+		return this.outcome(subscription, {
+			status: SubscriptionBillingStatus.PENDING,
+			replayed: true,
+			periodStart: run.periodStart,
+			message: 'The selected period is no longer current. This run cannot bill another period.'
+		});
+	}
+
 	/**
 	 * Bills one cycle for one subscription.
 	 *
@@ -1765,11 +1796,15 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 */
 	public async billCycle(
 		id: ID,
-		options: { asOf?: Date; manual?: boolean; dueOnly?: boolean } = {},
+		options: { asOf?: Date; manual?: boolean; dueOnly?: boolean; run?: { operationId: ID; periodStart: Date } } = {},
 		expectation: IVersionExpectation = ANY_VERSION
 	): Promise<ISubscriptionBillingOutcome> {
 		const now = options.asOf ?? new Date();
 		let subscription = await this.findOneScoped(id);
+		const run = options.run;
+		if (run && (await this.billingRunPeriodStart(subscription, now)).getTime() !== run.periodStart.getTime()) {
+			return this.previousRunCycle(subscription, run);
+		}
 
 		// Every subscription write this cycle makes is predicated through this reader, so exactly one of
 		// them — whichever runs first — carries the version the caller stated.
@@ -1859,6 +1894,10 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		}
 
 		const period = nextCyclePeriod(subscription, cadence, now);
+		// Resume and cancellation races above can replace the original subscription snapshot.
+		if (run && period.start.getTime() !== run.periodStart.getTime()) {
+			return this.previousRunCycle(subscription, run);
+		}
 
 		if (options.dueOnly) {
 			// The run chose the subscription by the cycle due at its instant. Another pass may have billed that cycle since,
@@ -1895,14 +1934,14 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			if (charged && this.leftUnfinished(charged)) {
 				return await this.finishCycle(subscription.id, charged.id, await this.owedBookkeepingOf(charged), {
 					expectation: spend(),
-					replayed: true
+					replayed: !run || charged.operationId !== run.operationId
 				});
 			}
 
 			return {
 				...(claim.response?.body as unknown as ISubscriptionBillingOutcome),
 				subscriptionId: subscription.id,
-				replayed: true
+				replayed: !run || charged?.operationId !== run.operationId
 			};
 		}
 
@@ -1922,7 +1961,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			});
 		}
 
-		const outcome = await this.executeCycle(subscription, plan, period, now, options.manual === true, spend());
+		const outcome = await this.executeCycle(subscription, plan, period, now, options.manual === true, spend(), run?.operationId);
 
 		if (RAISED_CYCLE_STATUSES.includes(outcome.status)) {
 			// Only a settled cycle completes its key. A failed cycle leaves the claim in progress so the
@@ -2937,7 +2976,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		period: ISubscriptionPeriod,
 		now: Date,
 		manual: boolean,
-		expectation: IVersionExpectation = ANY_VERSION
+		expectation: IVersionExpectation = ANY_VERSION,
+		operationId?: ID
 	): Promise<ISubscriptionBillingOutcome> {
 		let items = await this.itemService.findForSubscription(subscription.id);
 
@@ -2959,11 +2999,11 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 				// done from the row, charging nothing.
 				return await this.finishCycle(subscription.id, existing.id, await this.owedBookkeepingOf(existing), {
 					expectation,
-					replayed: true
+					replayed: !operationId || existing.operationId !== operationId
 				});
 			}
 
-			return this.raisedCycleOutcome(subscription, existing);
+			return { ...this.raisedCycleOutcome(subscription, existing), replayed: !operationId || existing.operationId !== operationId };
 		}
 
 		if (existing?.nextRetryAt && !manual && new Date(existing.nextRetryAt).getTime() > now.getTime()) {
@@ -3101,7 +3141,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 				credit,
 				discount,
 				bookkeeping,
-				claim.token
+				claim.token,
+				operationId
 			);
 			const failure = raised.failure;
 
@@ -3147,7 +3188,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			}
 
 			if (failure) {
-				return await this.recordFailure(subscription, billing, failure, now, spend(), claim.token);
+				return await this.recordFailure(subscription, billing, failure, now, spend(), claim.token, operationId);
 			}
 
 			// The bookkeeping the order was raised with is handed over as well as recorded on the row: a cycle an operator
@@ -3261,7 +3302,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		credit: Money | null,
 		discount: Money,
 		bookkeeping: ICycleBookkeeping,
-		chargeClaim: string
+		chargeClaim: string,
+		operationId?: ID
 	): Promise<{ failure?: { code: string; message: string }; bookkeeping: ICycleBookkeeping }> {
 		if (!this.orderGateway) {
 			return { failure: { ...ORDER_GATEWAY_UNAVAILABLE }, bookkeeping };
@@ -3369,6 +3411,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 					orderId: result.orderId,
 					attemptCount: billing.attemptCount ?? 0,
 					chargeClaim,
+					operationId,
 					bookkeeping: frozen.bookkeeping
 				});
 			} else {
@@ -3381,7 +3424,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 					frozen.request.amount,
 					{ activation: this.convertsTrial(subscription, plan), calendar: true },
 					chargeClaim,
-					frozen.bookkeeping
+					frozen.bookkeeping,
+					operationId
 				);
 			}
 		} catch (error) {
@@ -3436,7 +3480,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		failure: { code: string; message: string },
 		now: Date,
 		expectation: IVersionExpectation = ANY_VERSION,
-		chargeClaim?: string
+		chargeClaim?: string,
+		operationId?: ID
 	): Promise<ISubscriptionBillingOutcome> {
 		const attempts = (billing.attemptCount ?? 0) + 1;
 		const exhausted = isDunningExhausted(attempts);
@@ -3447,6 +3492,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			attemptCount: attempts,
 			error,
 			nextRetryAt: retryAt,
+			operationId,
 			chargeClaim
 		});
 

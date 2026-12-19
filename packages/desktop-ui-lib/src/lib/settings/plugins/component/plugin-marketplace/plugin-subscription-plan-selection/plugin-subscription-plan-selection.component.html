@@ -377,9 +377,9 @@ hasExistingSubscription$ | async;
 			<div class="terms-section">
 				<nb-checkbox formControlName="agreeToTerms" [attr.aria-label]="'Agree to terms and conditions'">
 					I agree to the
-					<a gauzyLegalLink="terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>
+					<a libLegalLink="terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>
 					and
-					<a gauzyLegalLink="privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+					<a libLegalLink="privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
 				</nb-checkbox>
 				@if (subscriptionForm.get('agreeToTerms')?.invalid && subscriptionForm.get('agreeToTerms')?.touched) {
 				<div class="terms-error">

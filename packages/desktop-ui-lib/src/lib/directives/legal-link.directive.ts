@@ -10,15 +10,15 @@ export type LegalPage = 'terms' | 'privacy';
  * The web marketplace renders the same forms as the desktop apps. A browser follows the link by itself; a desktop
  * window must not load a website, so there the page opens in the user's browser, as from the About window.
  */
-@Directive({ selector: 'a[gauzyLegalLink]' })
+@Directive({ selector: 'a[libLegalLink]' })
 export class LegalLinkDirective {
 	private readonly _electronService = inject(ElectronService);
 
-	@Input({ required: true }) gauzyLegalLink!: LegalPage;
+	@Input({ required: true }) libLegalLink!: LegalPage;
 
 	@HostBinding('href')
 	get url(): string {
-		if (this.gauzyLegalLink === 'privacy') {
+		if (this.libLegalLink === 'privacy') {
 			return environment.PLATFORM_PRIVACY_URL;
 		}
 		return environment.PLATFORM_TOS_URL;
