@@ -121,6 +121,81 @@ describe('GithubStrategy', () => {
 		});
 	});
 
+	describe('Mockatoo OAuth', () => {
+		const MOCKATOO_URL = 'https://app.mockatoo.globalunderdog.com';
+
+		/** Runs `run` with exactly the given values for the variables the Mockatoo gate reads, restoring the rest afterwards. */
+		const withMockatooEnv = (
+			env: { NODE_ENV?: string; MOCKATOO_OAUTH?: string; MOCKATOO_URL?: string },
+			run: () => void
+		): void => {
+			const restore = {
+				NODE_ENV: process.env.NODE_ENV,
+				MOCKATOO_OAUTH: process.env.MOCKATOO_OAUTH,
+				MOCKATOO_URL: process.env.MOCKATOO_URL
+			};
+			for (const [key, value] of Object.entries(env)) {
+				if (value === undefined) delete process.env[key];
+				else process.env[key] = value;
+			}
+			try {
+				run();
+			} finally {
+				for (const [key, value] of Object.entries(restore)) {
+					if (value === undefined) delete process.env[key];
+					else process.env[key] = value;
+				}
+			}
+		};
+
+		it('redirects every endpoint to Mockatoo and uses the shared client when opted in outside production', () => {
+			withMockatooEnv({ NODE_ENV: 'test', MOCKATOO_OAUTH: 'true' }, () => {
+				expect(parseGithubConfig(configService)).toEqual(
+					expect.objectContaining({
+						clientID: 'mockatoo',
+						clientSecret: 'mockatoo-secret',
+						authorizationURL: `${MOCKATOO_URL}/github/login/oauth/authorize`,
+						tokenURL: `${MOCKATOO_URL}/github/login/oauth/access_token`,
+						userProfileURL: `${MOCKATOO_URL}/github/api/v3/user`,
+						userEmailURL: `${MOCKATOO_URL}/github/api/v3/user/emails`
+					})
+				);
+			});
+		});
+
+		it('honors MOCKATOO_URL as the mock origin', () => {
+			withMockatooEnv({ NODE_ENV: 'test', MOCKATOO_OAUTH: 'true', MOCKATOO_URL: 'http://localhost:8080' }, () => {
+				expect(parseGithubConfig(configService).tokenURL).toBe(
+					'http://localhost:8080/github/login/oauth/access_token'
+				);
+			});
+		});
+
+		it('is refused in production even when opted in', () => {
+			withMockatooEnv({ NODE_ENV: 'production', MOCKATOO_OAUTH: 'true' }, () => {
+				const config = parseGithubConfig(configService);
+				expect(config.clientID).toBe('disabled');
+				expect(config.authorizationURL).toBeUndefined();
+			});
+		});
+
+		it('stays with the real provider when not opted in', () => {
+			withMockatooEnv({ NODE_ENV: 'test', MOCKATOO_OAUTH: undefined }, () => {
+				const config = parseGithubConfig(configService);
+				expect(config.clientID).toBe('disabled');
+				expect(config.authorizationURL).toBeUndefined();
+			});
+		});
+
+		it('sends the passport-github2 profile and email requests to Mockatoo', () => {
+			withMockatooEnv({ NODE_ENV: 'test', MOCKATOO_OAUTH: 'true' }, () => {
+				const strategy = new GithubStrategy(configService);
+				expect((strategy as any)._userProfileURL).toBe(`${MOCKATOO_URL}/github/api/v3/user`);
+				expect((strategy as any)._userEmailURL).toBe(`${MOCKATOO_URL}/github/api/v3/user/emails`);
+			});
+		});
+	});
+
 	describe('profile from the GitHub API', () => {
 		it('marks the verified primary address of a real /user/emails response as verified', async () => {
 			const strategy = new GithubStrategy(configService);
