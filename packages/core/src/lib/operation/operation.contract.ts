@@ -90,7 +90,7 @@ export interface IOperationStepContextMembers {
 	/**
 	 * Renew the current lease and persist work already done within a long step, without advancing its cursor or publishing a completed step.
 	 *
-	 * Absent in the context handed to `compensate`: compensation is not checkpointed, so a compensator must reach the same state when it
+	 * Absent in the context handed to `compensate`: compensation takes no checkpoints, so a compensator must reach the same state when it
 	 * runs again from the start.
 	 */
 	checkpointVariables?(): Promise<void>;
