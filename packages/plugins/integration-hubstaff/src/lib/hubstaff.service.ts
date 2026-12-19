@@ -113,35 +113,6 @@ export interface IHubstaffAccessTokenResponse {
 	scope?: string;
 }
 
-/**
- * Whether an exception's body is a message and nothing else (`statusCode`, `message`, `error`), with no cause: one
- * that can be passed on as it is, because it carries no object it was built from.
- *
- * @param exception The exception.
- * @returns True when it carries only a message.
- */
-function isMessageOnly(exception: HttpException): boolean {
-	if (exception.cause !== undefined) {
-		return false;
-	}
-
-	const body = exception.getResponse();
-
-	if (typeof body === 'string') {
-		return true;
-	}
-
-	return (
-		isObject(body) &&
-		Object.entries(body).every(
-			([key, value]) =>
-				(key === 'statusCode' && typeof value === 'number') ||
-				((key === 'message' || key === 'error') &&
-					(typeof value === 'string' || (Array.isArray(value) && value.every((item) => typeof item === 'string'))))
-		)
-	);
-}
-
 @Injectable()
 export class HubstaffService {
 	private readonly logger = new Logger(HubstaffService.name);
@@ -224,21 +195,30 @@ export class HubstaffService {
 		urlParams.append('client_id', client_id);
 		urlParams.append('client_secret', client_secret);
 
+		// The refused call's request body holds `client_secret` and the refresh token, and a failed save holds the new
+		// tokens: neither goes into the log or the exception.
+		const failed = 'Could not refresh the Hubstaff access token';
+		let tokens: any;
+
 		try {
 			const tokens$ = this._httpService
 				.post(`${HUBSTAFF_AUTHORIZATION_URL}/access_tokens`, urlParams, {
 					headers
 				})
 				.pipe(map((response: AxiosResponse<any>) => response.data));
-			const tokens = await lastValueFrom(tokens$);
+			tokens = await lastValueFrom(tokens$);
+		} catch (error) {
+			throw this.tokenFailure('token refresh', error, failed);
+		}
 
-			// Validate BEFORE persisting: a malformed upstream payload would otherwise overwrite the
-			// stored credentials with `undefined` and return a response that does not satisfy
-			// IHubstaffAccessTokenResponse, leaving the integration silently unauthenticated.
-			if (typeof tokens?.access_token !== 'string' || !tokens.access_token.trim()) {
-				throw new BadRequestException('Hubstaff did not return a valid access token');
-			}
+		// Validate BEFORE persisting: a malformed upstream payload would otherwise overwrite the
+		// stored credentials with `undefined` and return a response that does not satisfy
+		// IHubstaffAccessTokenResponse, leaving the integration silently unauthenticated.
+		if (typeof tokens?.access_token !== 'string' || !tokens.access_token.trim()) {
+			throw new BadRequestException('Hubstaff did not return a valid access token');
+		}
 
+		try {
 			const settingsDto = settings.map((setting) => {
 				if (setting.settingsName === 'access_token') {
 					setting.settingsValue = tokens.access_token;
@@ -259,19 +239,17 @@ export class HubstaffService {
 			const { access_token, token_type, expires_in, scope } = tokens ?? {};
 			return { access_token, token_type, expires_in, scope };
 		} catch (error) {
-			// The refused call's request body holds `client_secret` and the refresh token, and a failed save holds
-			// the new tokens in its query parameters: neither goes into the log or the exception.
-			throw this.tokenFailure('token refresh', error, 'Could not refresh the Hubstaff access token');
+			throw this.tokenFailure('token refresh', error, failed);
 		}
 	}
 
 	/**
 	 * The exception a failed token request is answered with, logged by status, method and path only.
 	 *
-	 * An `HttpException` keeps its message and status: as it is when its body is only a message (an invalid token
-	 * payload), rebuilt from those two when it wraps an object or a cause, which may be the save that failed.
-	 * A transport error becomes a {@link HubstaffRequestException}, and anything else, a save that failed for one,
-	 * a bare `400` with the message given: its error object may carry the credentials it was writing.
+	 * Nothing of what was thrown is passed on but a status. A transport error becomes a {@link HubstaffRequestException};
+	 * an `HttpException` from a step after it (the save) keeps its status with the message given, because its body,
+	 * its message or its cause may repeat the database's error about the values it was writing; anything else becomes
+	 * a bare `400` with the message given.
 	 *
 	 * @param action What was being done, for the log line.
 	 * @param error What was thrown.
@@ -280,7 +258,8 @@ export class HubstaffService {
 	 */
 	private tokenFailure(action: string, error: unknown, message: string): HttpException {
 		if (error instanceof HttpException) {
-			return isMessageOnly(error) ? error : new HttpException(error.message, error.getStatus());
+			this.logger.warn(`Hubstaff ${action} failed with ${error.getStatus()}`);
+			return new HttpException(message, error.getStatus());
 		}
 
 		const failure = describeHubstaffFailure(error);

@@ -245,11 +245,19 @@ describe('HubstaffService — credentials never reach a log line or an exception
 		expectNoSecret(thrown);
 	});
 
-	it('passes on a failed save of a new connection by its message and status only', async () => {
+	it.each([
+		['wraps the database error', () => new BadRequestException(saveError())],
+		// The way the integration-tenant handler reports a failed insert: the driver's message, which on some
+		// dialects quotes the value of a duplicate key.
+		[
+			'repeats the driver’s message',
+			() => new HttpException(`Failed to create integration tenant: Duplicate entry '${SECRETS.clientSecret}' for key`, 400)
+		]
+	])('passes on a failed save of a new connection that %s by its status only', async (_case, raise) => {
 		const hubstaff = service({
 			post: () => of({ data: { access_token: SECRETS.issuedAccess, refresh_token: SECRETS.issuedRefresh } }),
 			execute: async () => {
-				throw new BadRequestException(saveError());
+				throw raise();
 			}
 		});
 
@@ -264,6 +272,7 @@ describe('HubstaffService — credentials never reach a log line or an exception
 		);
 
 		expect((thrown as HttpException).getStatus()).toBe(400);
+		expect((thrown as HttpException).message).toBe('Could not connect the Hubstaff integration');
 		expectNoSecret(thrown);
 	});
 
