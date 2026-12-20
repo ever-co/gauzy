@@ -2284,4 +2284,158 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 		expect(steps.rows.find((row) => row.name === 'reserve')?.status).toBe('COMPENSATED');
 		expect(settled.status).toBe('COMPENSATED');
 	});
+
+	// The walk's own writes are a lease holder's too: each step it moves, and its settlement, name the owner
+	// in the same transaction, so a walk that stalled past its lease writes nothing over the one that took
+	// the operation over.
+
+	it.each(['returns', 'throws'] as const)(
+		'records nothing from a compensator that %s after the owner changed under a read that took no lock',
+		async (outcome) => {
+			const { service, registry, operations, steps, trace, define, takeOver } = readingAsBeforeTakeover();
+			const plan = define(['reserve', 'charge'], { failsAt: 'charge' });
+			registry.register(TYPE, {
+				steps: plan.steps.map((step) =>
+					step.name !== 'reserve'
+						? step
+						: {
+								...step,
+								async compensate(data, context) {
+									await step.compensate!(data, context);
+									takeOver();
+
+									if (outcome === 'throws') {
+										throw Object.assign(new Error('reserve could not be undone'), {
+											retryable: false
+										});
+									}
+								}
+							}
+				)
+			});
+			const { operation } = await service.start({ type: TYPE, input: {} });
+
+			await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+				code: 'OPERATION_LEASE_LOST'
+			});
+			// The compensator ran, but neither its outcome nor a settlement is recorded over the replacement.
+			expect(trace.compensated).toEqual(['reserve']);
+			expect(steps.rows.find((row) => row.name === 'reserve')).toMatchObject({
+				status: 'COMPENSATING',
+				lastError: null
+			});
+			expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'COMPENSATING' });
+		}
+	);
+
+	it('marks no step skipped for a walk that lost the lease after a read that took no lock', async () => {
+		const harness = readingAsBeforeTakeover();
+		const { service, registry, operations, steps, trace, define } = harness;
+		registry.register(
+			TYPE,
+			define(['reserve', 'charge', 'confirm'], { failsAt: 'confirm', noCompensator: 'reserve' })
+		);
+		takeOverAfter(harness, 'charge', 'compensated');
+		const { operation } = await service.start({ type: TYPE, input: {} });
+
+		await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(trace.compensated).toEqual(['charge']);
+		expect(steps.rows.find((row) => row.name === 'reserve')?.status).toBe('COMPLETED');
+		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'COMPENSATING' });
+	});
+
+	it('settles no walk the owner lost after a read that took no lock', async () => {
+		const harness = readingAsBeforeTakeover();
+		const { service, registry, operations, define } = harness;
+		registry.register(TYPE, define(['reserve', 'charge'], { failsAt: 'charge' }));
+		takeOverAfter(harness, 'reserve', 'compensated');
+		const { operation } = await service.start({ type: TYPE, input: {} });
+
+		await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'COMPENSATING' });
+		expect(operations.rows[0].result ?? null).toBeNull();
+	});
+
+	it('moves nothing into compensation for an owner that lost the lease after its claim', async () => {
+		const { service, registry, operations, steps, trace, define, takeOver } = readingAsBeforeTakeover();
+		registry.register(TYPE, define(['reserve', 'charge']));
+		const { operation } = await service.start({ type: TYPE, input: {} });
+		const id = operation.id as string;
+		await service.execute(id, { ownerId: 'original', maxSteps: 1 });
+
+		const claim = service.claim.bind(service);
+		jest.spyOn(service, 'claim').mockImplementation(async (...args) => {
+			const claimed = await claim(...args);
+			takeOver();
+			return claimed;
+		});
+
+		await expect(service.compensate(id, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(trace.compensated).toEqual([]);
+		expect(steps.rows.find((row) => row.name === 'reserve')?.status).toBe('COMPLETED');
+		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'RUNNING' });
+	});
+
+	it.each(['a step that failed', 'an operation that had failed before'] as const)(
+		'reports the walk unfinished when another worker claims it after the move into compensation, from %s',
+		async (from) => {
+			const { service, registry, operations, trace, announcements, define } = runtime();
+			jest.spyOn(service, 'ormType', 'get').mockReturnValue(orm as never);
+			registry.register(TYPE, define(['reserve', 'charge'], { failsAt: 'charge' }));
+			// Between the move, which empties the lease, and this worker's claim of the walk, another worker
+			// claims the operation and holds a live lease on it.
+			announcements.failed.mockImplementation(async (_operation: Row, moved: string) => {
+				if (moved === 'compensating') {
+					Object.assign(operations.rows[0], {
+						lockedBy: 'replacement',
+						lockedAt: new Date(T0.getTime()),
+						leaseExpiresAt: new Date(T0.getTime() + 60_000)
+					});
+				}
+				return true;
+			});
+			const { operation } = await service.start({ type: TYPE, input: {} });
+			const id = operation.id as string;
+
+			if (from === 'an operation that had failed before') {
+				await service.execute(id, { ownerId: 'original', maxSteps: 1 });
+				Object.assign(operations.rows[0], { status: 'FAILED' });
+			}
+
+			const result = await service.execute(id, { ownerId: 'original' });
+
+			// The walk is the replacement's, and this pass did not finish it.
+			expect(result.finished).toBe(false);
+			expect(result.operation).toMatchObject({ status: 'COMPENSATING', lockedBy: 'replacement' });
+			expect(trace.compensated).toEqual([]);
+		}
+	);
+
+	it('takes no empty lease in the middle of its walk', async () => {
+		// Only a move empties the lease, and a move by anybody else ends this walk's hold on the operation:
+		// the walk renews the lease it holds, and does not pick one up that nobody holds.
+		const { service, registry, operations, steps, trace, announcements, define } = runtime();
+		jest.spyOn(service, 'ormType', 'get').mockReturnValue(orm as never);
+		registry.register(TYPE, define(['reserve', 'charge'], { failsAt: 'charge' }));
+		announcements.stepChanged.mockImplementation(async (_operation: Row, step: Row, moved: string) => {
+			if (step.name === 'reserve' && moved === 'compensating') {
+				Object.assign(operations.rows[0], { lockedBy: null, lockedAt: null, leaseExpiresAt: null });
+			}
+			return true;
+		});
+		const { operation } = await service.start({ type: TYPE, input: {} });
+
+		await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(trace.compensated).toEqual([]);
+		expect(steps.rows.find((row) => row.name === 'reserve')?.status).toBe('COMPENSATING');
+		expect(operations.rows[0]).toMatchObject({ lockedBy: null, status: 'COMPENSATING' });
+	});
 });

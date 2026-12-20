@@ -577,11 +577,11 @@ export class OperationService extends CrudService<Operation> {
 
 		if (operation.status === OperationStatus.FAILED || operation.status === OperationStatus.COMPENSATING) {
 			// No step is started on an operation that owes an undo: its remaining work is the undo.
-			return {
-				operation: await this.compensate(operationId, { ownerId, leaseMs }),
-				executedSteps,
-				finished: true
-			};
+			const compensated = await this.compensate(operationId, { ownerId, leaseMs });
+
+			// Finished only when the walk settled: a worker that claimed the operation between the move into
+			// compensation and this walk's claim owns the walk, and the operation is still compensating.
+			return { operation: compensated, executedSteps, finished: isTerminalStatus(compensated.status) };
 		}
 
 		const definition = this.registry.require(operation.type);
@@ -640,7 +640,10 @@ export class OperationService extends CrudService<Operation> {
 			// compensated — the backwards walk is the runtime's job, never the step's.
 			await this.beginCompensation(operation, failure, ownerId);
 
-			return { operation: await this.compensate(operationId, { ownerId, leaseMs }), executedSteps, finished: true };
+			const compensated = await this.compensate(operationId, { ownerId, leaseMs });
+
+			// As above: a walk another worker claimed first is not finished by this pass.
+			return { operation: compensated, executedSteps, finished: isTerminalStatus(compensated.status) };
 		}
 
 		const steps = await this.findSteps(operationId);
@@ -883,14 +886,25 @@ export class OperationService extends CrudService<Operation> {
 		}
 
 		if (operation.status !== OperationStatus.COMPENSATING) {
-			operation = await this.beginCompensation(
+			// This worker's move, made only while it still holds the operation it just claimed.
+			await this.beginCompensation(
 				operation,
 				parseOperationError(operation.lastError) ?? {
 					code: 'OPERATION_COMPENSATION_REQUESTED',
 					message: 'The operation was compensated on request.',
 					retryable: false
-				}
+				},
+				ownerId
 			);
+
+			// The move empties the lease, as every move does (see `settle`), so the walk takes it again before
+			// its first write, as `execute` does when it hands a failed operation to this walk. A worker that
+			// claimed the operation in between owns the walk.
+			operation = await this.claim(operationId, ownerId, leaseMs);
+
+			if (!operation) {
+				return this.require(operationId);
+			}
 		}
 
 		const definition = this.registry.require(operation.type);
@@ -912,13 +926,24 @@ export class OperationService extends CrudService<Operation> {
 			)
 			.sort((left, right) => right.order - left.order);
 
+		// 🛑 **Every write of the walk is the lease holder's**, as every write of a step is (see
+		// {@link writeStepAsLeaseHolder}): each step it moves, and its settlement, is checked against the
+		// owner on the operation row under its lock, in the transaction that writes. A compensator can outlive
+		// its lease, and a walk that stalled must not record its outcome, or settle the operation, over the
+		// worker that took the walk over.
 		for (const step of steps) {
 			const stepDefinition = definition.steps.find((candidate) => candidate.name === step.name);
 
 			if (!stepDefinition?.compensate) {
 				// A non-compensable step is recorded as skipped and listed in the result, so an operator
 				// can see exactly what was left behind instead of assuming the undo was complete.
-				await this.saveStep(step, { status: OperationStepStatus.SKIPPED }, operation);
+				await this.writeStepAsLeaseHolder(
+					operation,
+					step,
+					{ status: OperationStepStatus.SKIPPED },
+					ownerId,
+					leaseMs
+				);
 				skipped.push(step.name);
 				continue;
 			}
@@ -942,16 +967,23 @@ export class OperationService extends CrudService<Operation> {
 			error.compensationFailures = failures;
 		}
 
-		return this.settle(operation, OperationStatus.COMPENSATED, {
-			finishedAt: new Date(),
-			lastError: JSON.stringify(error),
-			result: {
-				error,
-				compensatedSteps: compensated,
-				notCompensable: skipped,
-				compensationFailures: failures
-			}
-		});
+		// Owned, like the walk's step writes: `COMPENSATED → COMPENSATED` is not an illegal edge, so without the
+		// owner a stalled walk also wrote its own result over one that a replacement had already settled.
+		return this.settle(
+			operation,
+			OperationStatus.COMPENSATED,
+			{
+				finishedAt: new Date(),
+				lastError: JSON.stringify(error),
+				result: {
+					error,
+					compensatedSteps: compensated,
+					notCompensable: skipped,
+					compensationFailures: failures
+				}
+			},
+			ownerId
+		);
 	}
 
 	/**
@@ -1507,7 +1539,15 @@ export class OperationService extends CrudService<Operation> {
 		let attempt = 0;
 		let failure: IOperationError | undefined;
 
-		await this.saveStep(step, { status: OperationStepStatus.COMPENSATING }, operation);
+		// Each of the step's moves is written as the lease holder (see `compensate`): a refusal is a lost
+		// lease, which stops the walk, and the step is left as the worker that took it over finds it.
+		await this.writeStepAsLeaseHolder(
+			operation,
+			step,
+			{ status: OperationStepStatus.COMPENSATING },
+			ownerId,
+			leaseMs
+		);
 
 		while (attempt < maxAttempts) {
 			attempt += 1;
@@ -1529,7 +1569,10 @@ export class OperationService extends CrudService<Operation> {
 					step.name
 				);
 
-				await this.saveStep(
+				// Inside the `try`, so a refusal reaches the rethrow below rather than being recorded as the
+				// compensator's own failure.
+				await this.writeStepAsLeaseHolder(
+					operation,
 					step,
 					{
 						status: OperationStepStatus.COMPENSATED,
@@ -1537,7 +1580,8 @@ export class OperationService extends CrudService<Operation> {
 						finishedAt: new Date(),
 						lastError: null
 					},
-					operation
+					ownerId,
+					leaseMs
 				);
 
 				return true;
@@ -1559,7 +1603,8 @@ export class OperationService extends CrudService<Operation> {
 
 		// The aggregate is dirty for exactly this step, and both the step row and the operation's
 		// result say so.
-		await this.saveStep(
+		await this.writeStepAsLeaseHolder(
+			operation,
 			step,
 			{
 				status: OperationStepStatus.COMPENSATION_FAILED,
@@ -1567,7 +1612,8 @@ export class OperationService extends CrudService<Operation> {
 				finishedAt: new Date(),
 				lastError: JSON.stringify(failure)
 			},
-			operation
+			ownerId,
+			leaseMs
 		);
 
 		return false;
@@ -1788,33 +1834,34 @@ export class OperationService extends CrudService<Operation> {
 	/**
 	 * Extends the lease for the compensation walk's next compensator.
 	 *
-	 * Unlike {@link renewLease} it also takes an empty lease, because the walk's own move into
-	 * `COMPENSATING` goes through {@link settle}, which empties the lease columns: the walk's first renewal
-	 * finds no holder. It still refuses a lease another worker holds, and an operation that is no longer
-	 * compensating: an empty lease on a settled row is a walk that somebody else finished, and a lease
-	 * written there would be refused by `CHK_operation_status_terminal` as a plain write error. Fencing the
-	 * walk's step writes the way a step's are fenced is a change of its own.
+	 * The rule of {@link renewLease} — the lease has to be this worker's, not merely free — on an operation
+	 * that is still compensating. The walk holds the lease from its claim on (see {@link compensate}, which
+	 * takes it again after its own move into `COMPENSATING` empties it), so an empty lease here is a move
+	 * somebody else made: a walk that a replacement finished, whose settled row would also refuse a lease
+	 * through `CHK_operation_status_terminal` as a plain write error.
 	 *
 	 * @param operation The operation, brought up to the stored row in place.
 	 * @param ownerId The worker identity.
 	 * @param leaseMs The lease window.
 	 * @returns The reloaded operation.
-	 * @throws OperationLeaseLostError when another worker has taken the operation over, or it is no longer
-	 * compensating.
+	 * @throws OperationLeaseLostError when the operation is no longer leased to this worker, or it is no
+	 * longer compensating.
 	 * @throws NotFoundException when the operation no longer exists.
 	 */
 	private async renewCompensationLease(operation: Operation, ownerId: string, leaseMs: number): Promise<Operation> {
-		return this.mergeOperation(operation, (row) => {
-			if (row.status !== OperationStatus.COMPENSATING) {
-				throw new OperationLeaseLostError(row.id as ID, ownerId, row.lockedBy ?? '');
-			}
+		return this.mergeOperation(
+			operation,
+			(row) => {
+				if (row.status !== OperationStatus.COMPENSATING) {
+					throw new OperationLeaseLostError(row.id as ID, ownerId, row.lockedBy ?? '');
+				}
 
-			if (row.lockedBy && row.lockedBy !== ownerId) {
-				throw new OperationLeaseLostError(row.id as ID, ownerId, row.lockedBy);
-			}
+				this.assertLeaseHolder(row, ownerId);
 
-			return this.leaseOf(ownerId, leaseMs);
-		});
+				return this.leaseOf(ownerId, leaseMs);
+			},
+			{ ownedBy: ownerId }
+		);
 	}
 
 	/**
@@ -2204,12 +2251,12 @@ export class OperationService extends CrudService<Operation> {
 	}
 
 	/**
-	 * Writes a step row.
+	 * Writes a step row outside any lease.
 	 *
-	 * The one place a step moves, which is why the step-changed fact is announced from here rather
-	 * than from each of the callers: every write of a step status — a start, a success, a failure, the
-	 * compensation walk — passes through this method, so no path can move a step without a subscriber
-	 * hearing about it, and none can announce one twice.
+	 * A step's moves — a start, a success, a failure, and each move of the compensation walk — are a lease
+	 * holder's and go through {@link writeStepAsLeaseHolder}, which announces each one once its write has
+	 * committed. What is left for this method is the bookkeeping a caller does without a lease, such as a
+	 * retry resetting a step's budget; it announces only when it is given the operation.
 	 *
 	 * @param step The step, mutated in place so callers see what was stored.
 	 * @param values The columns to write.
