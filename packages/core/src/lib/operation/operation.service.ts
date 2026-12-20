@@ -857,7 +857,9 @@ export class OperationService extends CrudService<Operation> {
 	 * Walks backwards through the completed steps, running their compensators.
 	 *
 	 * The set is the steps whose status is `COMPLETED` — including steps completed by an earlier
-	 * attempt or an earlier process — in strictly descending `order`. A compensator that fails is
+	 * attempt or an earlier process — in strictly descending `order`, and the steps an earlier walk
+	 * marked `COMPENSATING` and never finished: its worker stopped, or lost the lease, before it
+	 * recorded the compensator's outcome, and a compensator re-runs from the start. A compensator that fails is
 	 * retried under its own policy and, if it still fails, the operation is still settled: the step is
 	 * marked `COMPENSATION_FAILED` and named in the result, because the runtime never pretends the
 	 * aggregate is clean.
@@ -905,6 +907,7 @@ export class OperationService extends CrudService<Operation> {
 			.filter(
 				(step) =>
 					step.status === OperationStepStatus.COMPLETED ||
+					step.status === OperationStepStatus.COMPENSATING ||
 					step.status === OperationStepStatus.COMPENSATION_FAILED
 			)
 			.sort((left, right) => right.order - left.order);

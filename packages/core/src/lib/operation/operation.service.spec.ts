@@ -2257,4 +2257,31 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 		expect(trace.compensated).toEqual([]);
 		expect(operations.rows[0]).toMatchObject({ status: 'COMPENSATED', lockedBy: null, leaseExpiresAt: null });
 	});
+
+	it('undoes, in a later walk, the step a walk that lost its lease left compensating', async () => {
+		const { service, registry, operations, steps, trace, announcements, define } = runtime();
+		jest.spyOn(service, 'ormType', 'get').mockReturnValue(orm as never);
+		registry.register(TYPE, define(['reserve', 'charge'], { failsAt: 'charge' }));
+		let takeOver = true;
+		announcements.stepChanged.mockImplementation(async (_operation: Row, step: Row, moved: string) => {
+			if (takeOver && step.name === 'reserve' && moved === 'compensating') {
+				takeOver = false;
+				operations.rows[0].lockedBy = 'replacement';
+			}
+			return true;
+		});
+		const { operation } = await service.start({ type: TYPE, input: {} });
+		await expect(service.execute(operation.id as string, { ownerId: 'original' })).rejects.toMatchObject({
+			code: 'OPERATION_LEASE_LOST'
+		});
+		expect(steps.rows.find((row) => row.name === 'reserve')?.status).toBe('COMPENSATING');
+
+		// The replacement's walk, once it holds the operation.
+		Object.assign(operations.rows[0], { lockedBy: null, lockedAt: null, leaseExpiresAt: null });
+		const settled = await service.compensate(operation.id as string, { ownerId: 'replacement' });
+
+		expect(trace.compensated).toEqual(['reserve']);
+		expect(steps.rows.find((row) => row.name === 'reserve')?.status).toBe('COMPENSATED');
+		expect(settled.status).toBe('COMPENSATED');
+	});
 });
