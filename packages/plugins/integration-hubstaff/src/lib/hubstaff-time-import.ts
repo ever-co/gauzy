@@ -123,7 +123,11 @@ export function activityWindows(start: string, end: string): Array<{ start: stri
 	const day = 24 * 60 * 60 * 1000;
 	const from = Date.parse(`${start}T00:00:00Z`);
 	const to = Date.parse(`${end}T00:00:00Z`);
-	if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) {
+	// A range that ends before it starts reads nothing; a one-day range (or an end that is not a date) is read as given
+	if (Number.isFinite(from) && Number.isFinite(to) && to < from) {
+		return [];
+	}
+	if (!Number.isFinite(from) || !Number.isFinite(to) || to === from) {
 		return Number.isFinite(from) ? [{ start, stop: end }] : [];
 	}
 	const windows: Array<{ start: string; stop: string }> = [];

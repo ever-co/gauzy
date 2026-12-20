@@ -133,6 +133,10 @@ describe('Hubstaff imported time', () => {
 			expect(activityWindows('2026-11-01', '2026-11-08')).toEqual([{ start: '2026-11-01', stop: '2026-11-08' }]);
 			expect(activityWindows('2026-11-01', '2026-11-01')).toEqual([{ start: '2026-11-01', stop: '2026-11-01' }]);
 		});
+
+		it('reads nothing for a range that ends before it starts', () => {
+			expect(activityWindows('2026-11-10', '2026-11-03')).toEqual([]);
+		});
 	});
 
 	describe('splitAtWindowEnd', () => {
