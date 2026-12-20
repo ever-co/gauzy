@@ -14,6 +14,7 @@ const DEFAULTS = {
 	linkClientsConfirmedAt: null,
 	timeWatermark: null,
 	lastFullRunAt: null,
+	hubstaffOrganizationId: null,
 	lastRunId: null,
 	authorizationState: HubstaffAuthorizationState.OK,
 	tokenExpiresAt: null

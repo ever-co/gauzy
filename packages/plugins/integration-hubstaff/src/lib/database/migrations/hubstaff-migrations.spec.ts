@@ -91,6 +91,7 @@ describe('Hubstaff migrations', () => {
 					'linkClientsConfirmedAt',
 					'timeWatermark',
 					'lastFullRunAt',
+					'hubstaffOrganizationId',
 					'lastRunId',
 					'authorizationState',
 					'tokenExpiresAt'

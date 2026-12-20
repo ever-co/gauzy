@@ -60,6 +60,8 @@ export class HubstaffSyncStateDTO implements IHubstaffSyncState {
 	@ApiPropertyOptional({ nullable: true }) linkClientsConfirmedAt?: Date | null;
 	@ApiPropertyOptional({ nullable: true }) timeWatermark?: Date | null;
 	@ApiPropertyOptional({ nullable: true }) lastFullRunAt?: Date | null;
+	@ApiPropertyOptional({ nullable: true, description: 'The Hubstaff organization the watermark belongs to.' })
+	hubstaffOrganizationId?: string | null;
 	@ApiPropertyOptional({ nullable: true }) lastRunId?: ID | null;
 	@ApiProperty() authorizationState!: IHubstaffSyncState['authorizationState'];
 	@ApiPropertyOptional({ nullable: true }) tokenExpiresAt?: Date | null;

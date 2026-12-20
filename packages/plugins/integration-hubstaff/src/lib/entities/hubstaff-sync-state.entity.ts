@@ -58,6 +58,9 @@ export class HubstaffSyncState extends TenantOrganizationBaseEntity implements I
 	@MultiORMColumn({ type: Date, nullable: true })
 	lastFullRunAt?: Date | null;
 
+	@MultiORMColumn({ type: 'varchar', length: 64, nullable: true })
+	hubstaffOrganizationId?: string | null;
+
 	@MultiORMColumn({ type: 'varchar', length: 36, nullable: true })
 	lastRunId?: ID | null;
 

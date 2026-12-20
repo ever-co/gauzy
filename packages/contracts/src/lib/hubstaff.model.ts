@@ -128,6 +128,8 @@ export interface IHubstaffSyncState {
 	/** The end of the time window of the last run that succeeded. */
 	timeWatermark?: Date | null;
 	lastFullRunAt?: Date | null;
+	/** The Hubstaff organization the watermark and the last full run belong to. */
+	hubstaffOrganizationId?: string | null;
 	/** The operation of the latest run. */
 	lastRunId?: ID | null;
 	authorizationState: HubstaffAuthorizationState;
