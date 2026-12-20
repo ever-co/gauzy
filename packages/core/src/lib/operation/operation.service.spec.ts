@@ -2382,6 +2382,41 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'RUNNING' });
 	});
 
+	it.each(['a step that failed', 'an operation that had failed before'] as const)(
+		'reports the walk unfinished when another worker claims it after the move into compensation, from %s',
+		async (from) => {
+			const { service, registry, operations, trace, announcements, define } = runtime();
+			jest.spyOn(service, 'ormType', 'get').mockReturnValue(orm as never);
+			registry.register(TYPE, define(['reserve', 'charge'], { failsAt: 'charge' }));
+			// Between the move, which empties the lease, and this worker's claim of the walk, another worker
+			// claims the operation and holds a live lease on it.
+			announcements.failed.mockImplementation(async (_operation: Row, moved: string) => {
+				if (moved === 'compensating') {
+					Object.assign(operations.rows[0], {
+						lockedBy: 'replacement',
+						lockedAt: new Date(T0.getTime()),
+						leaseExpiresAt: new Date(T0.getTime() + 60_000)
+					});
+				}
+				return true;
+			});
+			const { operation } = await service.start({ type: TYPE, input: {} });
+			const id = operation.id as string;
+
+			if (from === 'an operation that had failed before') {
+				await service.execute(id, { ownerId: 'original', maxSteps: 1 });
+				Object.assign(operations.rows[0], { status: 'FAILED' });
+			}
+
+			const result = await service.execute(id, { ownerId: 'original' });
+
+			// The walk is the replacement's, and this pass did not finish it.
+			expect(result.finished).toBe(false);
+			expect(result.operation).toMatchObject({ status: 'COMPENSATING', lockedBy: 'replacement' });
+			expect(trace.compensated).toEqual([]);
+		}
+	);
+
 	it('takes no empty lease in the middle of its walk', async () => {
 		// Only a move empties the lease, and a move by anybody else ends this walk's hold on the operation:
 		// the walk renews the lease it holds, and does not pick one up that nobody holds.

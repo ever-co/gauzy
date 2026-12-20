@@ -577,11 +577,11 @@ export class OperationService extends CrudService<Operation> {
 
 		if (operation.status === OperationStatus.FAILED || operation.status === OperationStatus.COMPENSATING) {
 			// No step is started on an operation that owes an undo: its remaining work is the undo.
-			return {
-				operation: await this.compensate(operationId, { ownerId, leaseMs }),
-				executedSteps,
-				finished: true
-			};
+			const compensated = await this.compensate(operationId, { ownerId, leaseMs });
+
+			// Finished only when the walk settled: a worker that claimed the operation between the move into
+			// compensation and this walk's claim owns the walk, and the operation is still compensating.
+			return { operation: compensated, executedSteps, finished: isTerminalStatus(compensated.status) };
 		}
 
 		const definition = this.registry.require(operation.type);
@@ -640,7 +640,10 @@ export class OperationService extends CrudService<Operation> {
 			// compensated — the backwards walk is the runtime's job, never the step's.
 			await this.beginCompensation(operation, failure, ownerId);
 
-			return { operation: await this.compensate(operationId, { ownerId, leaseMs }), executedSteps, finished: true };
+			const compensated = await this.compensate(operationId, { ownerId, leaseMs });
+
+			// As above: a walk another worker claimed first is not finished by this pass.
+			return { operation: compensated, executedSteps, finished: isTerminalStatus(compensated.status) };
 		}
 
 		const steps = await this.findSteps(operationId);
