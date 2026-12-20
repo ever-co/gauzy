@@ -251,7 +251,7 @@ export class HubstaffRequestPacer {
 			const ended = await Promise.race([previous.then(() => 'turn' as const), outOfTime]);
 			if (ended === 'out') {
 				throw new HubstaffRateLimitedException(
-					new Date(Math.max(pace.nextAt, Date.now() + HUBSTAFF_DEFAULT_SPACING_MS))
+					new Date(Math.max(pace.nextAt, this.now() + HUBSTAFF_DEFAULT_SPACING_MS))
 				);
 			}
 		} finally {
