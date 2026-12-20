@@ -85,9 +85,12 @@ interface ISent {
 	request: ClientRequest;
 }
 
+/** What the OAuth server answers about a token, in the tests that have it checked */
+const VALID_TOKEN = { valid: true, scopes: ['mcp.read'], subject: 'person-1', clientId: 'client-1' };
+
 /** Waits until `holds` does, for two seconds at most */
-async function until(holds: () => boolean): Promise<void> {
-	const deadline = Date.now() + 2000;
+async function until(holds: () => boolean, ms = 2000): Promise<void> {
+	const deadline = Date.now() + ms;
 	while (!holds() && Date.now() < deadline) {
 		await new Promise((resolve) => setTimeout(resolve, 5));
 	}
@@ -98,6 +101,17 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 	let transport: HttpTransportClass;
 	let calls: IHeldCall[];
 	let port: number;
+	/** Whether the transport has bearer tokens checked (MCP_AUTH_ENABLED), by `validateToken` in place of an OAuth server */
+	let checksTokens = false;
+	let validateToken: jest.Mock;
+
+	/** How many connections the transport holds open */
+	const openConnections = (): Promise<number> =>
+		new Promise((resolve, reject) =>
+			(transport as unknown as { httpServer: import('node:http').Server }).httpServer.getConnections(
+				(error, count) => (error ? reject(error) : resolve(count))
+			)
+		);
 
 	/** Sends a request from this machine, as a local client does */
 	function send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): ISent {
@@ -140,8 +154,10 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 	});
 
 	beforeEach(async () => {
-		// Callers on this machine, as the loopback desktop mode allows: no OAuth server is asked about their token
-		process.env['MCP_AUTH_ENABLED'] = 'false';
+		// Callers on this machine, as the loopback desktop mode allows: no OAuth server is asked about their token,
+		// unless the test has tokens checked
+		process.env['MCP_AUTH_ENABLED'] = checksTokens ? 'true' : 'false';
+		validateToken = jest.fn(async () => VALID_TOKEN);
 		calls = [];
 		const invokeTool = jest.fn(
 			(_name: string, _args: Record<string, unknown>, options?: { signal?: AbortSignal }) =>
@@ -157,6 +173,11 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 				session: { enabled: true, cookieName: 'mcp-session' }
 			}
 		});
+		if (checksTokens) {
+			const middleware = (transport as any).authorizationMiddleware;
+			middleware.validator.validateToken = validateToken;
+			middleware.securityLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+		}
 		await transport.start();
 		port = (transport as unknown as { httpServer: { address(): AddressInfo } }).httpServer.address().port;
 	});
@@ -240,5 +261,54 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 			body: { jsonrpc: '2.0', id: 5, result: { content: [{ type: 'text', text: 'running' }] } }
 		});
 		expect(calls[0].signal?.aborted).not.toBe(true);
+	});
+
+	describe('with its bearer token checked by the OAuth server', () => {
+		beforeAll(() => (checksTokens = true));
+		afterAll(() => (checksTokens = false));
+
+		/** The token check waits until the test lets it answer */
+		function holdTheCheck(): () => void {
+			let pass!: (validation: unknown) => void;
+			validateToken.mockImplementationOnce(() => new Promise((resolve) => (pass = resolve)));
+			return () => pass(VALID_TOKEN);
+		}
+
+		it('does not run a call whose caller left while its token was being checked', async () => {
+			const answerTheCheck = holdTheCheck();
+			const call = send('POST', '/sse', toolCall(4), WITH_TOKEN);
+			call.answer.catch(() => undefined);
+			await until(() => validateToken.mock.calls.length === 1);
+
+			call.request.destroy();
+			// Until the transport has seen the connection close
+			let stillOpen = await openConnections();
+			for (let tries = 0; stillOpen > 0 && tries < 400; tries++) {
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				stillOpen = await openConnections();
+			}
+			answerTheCheck();
+			// Time enough for the tool call to start, had it been going to
+			await until(() => calls.length > 0, 300);
+
+			expect(stillOpen).toBe(0);
+			expect(calls).toEqual([]);
+		});
+
+		it('CONTROL: runs the call once its token was checked, when its caller stayed', async () => {
+			const answerTheCheck = holdTheCheck();
+			const call = send('POST', '/sse', toolCall(4), WITH_TOKEN);
+			await until(() => validateToken.mock.calls.length === 1);
+
+			answerTheCheck();
+			await until(() => calls.length === 1);
+			calls[0].answer({ content: [{ type: 'text', text: 'running' }] });
+
+			expect(await call.answer).toEqual({
+				status: 200,
+				body: { jsonrpc: '2.0', id: 4, result: { content: [{ type: 'text', text: 'running' }] } }
+			});
+			expect(calls[0].signal?.aborted).toBe(false);
+		});
 	});
 });

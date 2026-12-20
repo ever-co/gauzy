@@ -1001,6 +1001,13 @@ export class HttpTransport {
 	 */
 	private startCall(req: AuthorizedRequest, res: express.Response, id: unknown): AbortController {
 		const call = new AbortController();
+		// The caller left before the call started (while its token was checked, say): 'close' was emitted already, so
+		// the listener below would never hear it. The response is destroyed once its connection closes before the
+		// answer; the request is no sign, as it is destroyed too once its body has been read.
+		if (res.destroyed) {
+			call.abort(new Error('The caller closed the connection'));
+			return call;
+		}
 		if (id !== undefined && id !== null) {
 			this.callsInFlight.set(this.callKeyOf(req, id), { call, sessionId: req.userContext?.sessionId });
 		}
@@ -1082,6 +1089,11 @@ export class HttpTransport {
 					loggedArgs = { keys: Object.keys((args as Record<string, unknown>) || {}) };
 				}
 				logger.debug(`Calling tool: ${name} with args:`, loggedArgs);
+			}
+
+			// The caller cancelled the call or left before it started: the tool does not run
+			if (signal?.aborted) {
+				throw new Error('The tool call was cancelled before it started');
 			}
 
 			// Pass the original args, as stdio does: the API would store the HTML-escaped copy as is

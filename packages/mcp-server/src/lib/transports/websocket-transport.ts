@@ -156,6 +156,8 @@ interface WebSocketConnection {
 	collaborationOnly?: boolean;
 	/** The tool calls in progress, by request id: aborted when the client cancels one or the connection closes */
 	callsInFlight?: Map<string, AbortController>;
+	/** The connection closed: a call it sent that was still waiting to start (for its token check) does not run */
+	closed?: boolean;
 	created: Date;
 	lastSeen: Date;
 	metadata: Record<string, any>;
@@ -775,6 +777,12 @@ export class WebSocketTransport {
 	 */
 	private startCall(connection: WebSocketConnection, id: string | number | null | undefined): AbortController {
 		const call = new AbortController();
+		// The client left before the call started (while its token was checked again, say): its signal is aborted
+		// from the start, and the tool does not run
+		if (connection.closed || connection.socket.readyState !== WebSocket.OPEN) {
+			call.abort(new Error('The connection closed'));
+			return call;
+		}
 		if (id !== undefined && id !== null) {
 			connection.callsInFlight ??= new Map();
 			connection.callsInFlight.set(callKeyOf(id), call);
@@ -805,8 +813,9 @@ export class WebSocketTransport {
 		call?.abort(new Error('The client cancelled the tool call'));
 	}
 
-	/** The connection is closing: none of its calls in progress has a reader any more */
+	/** The connection is closing: none of its calls, in progress or still to start, has a reader any more */
 	private abortCalls(connection: WebSocketConnection): void {
+		connection.closed = true;
 		connection.callsInFlight?.forEach((call) => call.abort(new Error('The connection closed')));
 		connection.callsInFlight?.clear();
 	}
@@ -847,6 +856,11 @@ export class WebSocketTransport {
 				safeArgsForLog = { keys: Object.keys((args as Record<string, unknown>) || {}) };
 			}
 			logger.debug(`Calling tool: ${name} with args:`, safeArgsForLog);
+
+			// The client cancelled the call or left before it started: the tool does not run
+			if (signal?.aborted) {
+				throw new Error('The tool call was cancelled before it started');
+			}
 
 			// Pass the original args, as stdio does: the API would store the HTML-escaped copy as is
 			const result = await runWithAuthKey(

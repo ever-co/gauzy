@@ -40,6 +40,14 @@ function standInServer() {
 	return { server: { invokeTool }, calls };
 }
 
+/** What a token check answers, and one the test answers when it chooses */
+const VALID_TOKEN = { valid: true, scopes: ['mcp.read'], subject: 'person-1', clientId: 'client-1' };
+function heldCheck() {
+	let pass!: (validation: unknown) => void;
+	const answer = new Promise((resolve) => (pass = resolve));
+	return { answer, pass: () => pass(VALID_TOKEN) };
+}
+
 /** Lets everything that can run now run */
 async function turns(): Promise<void> {
 	for (let turn = 0; turn < 20; turn++) {
@@ -76,21 +84,24 @@ describe('WebSocketTransport — a tool call its client cancels or leaves', () =
 		};
 	};
 
-	/** A transport built without its constructor, over the stand-in server, and a connection from this machine */
-	async function connected() {
+	/**
+	 * A transport built without its constructor, over the stand-in server, and a connection from this machine: with a
+	 * bearer token when a token check is given (checked as the connection opens, then again with each message)
+	 */
+	async function connected(validateToken?: jest.Mock) {
 		const { server, calls } = standInServer();
 		const transport = Object.create(WebSocketTransport.prototype) as any;
 		Object.assign(transport, {
 			mcpServer: server,
 			transportConfig: { trustedProxies: [] },
 			connections: new Map(),
-			authorizationConfig: { enabled: false, requiredScopes: [] },
-			tokenValidator: null
+			authorizationConfig: { enabled: !!validateToken, requiredScopes: ['mcp.read'] },
+			tokenValidator: validateToken ? { validateToken } : null
 		});
 		const ws = listeningSocket();
 		await transport.handleConnection(ws, {
 			socket: { remoteAddress: '127.0.0.1' },
-			headers: { host: 'localhost:3002' },
+			headers: { host: 'localhost:3002', ...(validateToken && { authorization: 'Bearer spec-token' }) },
 			url: '/sse'
 		});
 		const send = async (message: unknown) => {
@@ -144,6 +155,39 @@ describe('WebSocketTransport — a tool call its client cancels or leaves', () =
 		expect(calls[0].signal?.aborted).not.toBe(true);
 	});
 
+	it('does not run a call whose client left while its token was checked again', async () => {
+		const check = heldCheck();
+		const validateToken = jest
+			.fn()
+			.mockResolvedValueOnce(VALID_TOKEN)
+			.mockImplementationOnce(() => check.answer);
+		const { ws, calls, send, answersTo } = await connected(validateToken);
+
+		await send(toolCall(3));
+		ws.emit('close', 1006, Buffer.from(''));
+		check.pass();
+		await turns();
+
+		expect(validateToken).toHaveBeenCalledTimes(2);
+		expect(calls).toEqual([]);
+		expect(answersTo(3)).toEqual([]);
+	});
+
+	it('CONTROL: runs the call once its token was checked again, when its client stayed', async () => {
+		const check = heldCheck();
+		const validateToken = jest
+			.fn()
+			.mockResolvedValueOnce(VALID_TOKEN)
+			.mockImplementationOnce(() => check.answer);
+		const { calls, send } = await connected(validateToken);
+
+		await send(toolCall(3));
+		check.pass();
+		await turns();
+
+		expect(calls.map((call) => [call.name, call.signal?.aborted])).toEqual([['timer_status', false]]);
+	});
+
 	it('does not abort a call of another connection that has the same id', async () => {
 		const first = await connected();
 		const second = await connected();
@@ -185,8 +229,8 @@ describe('WebSocketTransport — a tool call its client cancels or leaves', () =
 		});
 
 		/** Waits until `holds` does, for two seconds at most */
-		async function until(holds: () => boolean): Promise<void> {
-			const deadline = Date.now() + 2000;
+		async function until(holds: () => boolean, ms = 2000): Promise<void> {
+			const deadline = Date.now() + ms;
 			while (!holds() && Date.now() < deadline) {
 				await new Promise((resolve) => setTimeout(resolve, 5));
 			}
@@ -218,6 +262,32 @@ describe('WebSocketTransport — a tool call its client cancels or leaves', () =
 
 			expect(calls.map((call) => call.signal?.aborted)).toEqual([true, true]);
 			expect(abortedBeforeLeaving).toBe(false);
+		});
+
+		it('does not run a call whose client left while its token was checked again', async () => {
+			// The token is checked as the connection opens, then again with each message: the second check waits
+			const check = heldCheck();
+			const validateToken = jest
+				.fn()
+				.mockResolvedValueOnce(VALID_TOKEN)
+				.mockImplementationOnce(() => check.answer);
+			(transport as unknown as { tokenValidator: unknown }).tokenValidator = { validateToken };
+			const socket = new WebSocket(`ws://127.0.0.1:${port}`, { headers: { Authorization: 'Bearer spec-token' } });
+			await new Promise<void>((resolve, reject) => {
+				socket.once('message', () => resolve());
+				socket.once('error', reject);
+			});
+
+			socket.send(JSON.stringify(toolCall(4)));
+			await until(() => validateToken.mock.calls.length === 2);
+			socket.terminate();
+			await until(() => transport.getStats().connections === 0);
+			check.pass();
+			// Time enough for the tool call to start, had it been going to
+			await until(() => calls.length > 0, 300);
+
+			expect(transport.getStats().connections).toBe(0);
+			expect(calls).toEqual([]);
 		});
 	});
 });
