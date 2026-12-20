@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events';
 import type { Client as SdkClient } from '@modelcontextprotocol/sdk/client/index.js';
 import type { GauzyApiClient } from './common/api-client';
 import type { runWithAuthKey as RunWithAuthKey } from './common/auth-context';
@@ -396,6 +397,83 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 				hasFailed: true
 			});
 			expect(callsTo(TIMER_STATUS)).toHaveLength(0);
+		});
+
+		it('stops waiting for the sign-in as soon as the signal its transport gave is aborted', async () => {
+			// A wait far longer than this test: only the cancel can end it
+			mockEnvironment.apiTimeout = 60_000;
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server, authManager } = startServer();
+			const cancel = new AbortController();
+
+			const call = server.invokeTool('timer_status', {}, { signal: cancel.signal }).then(
+				(answer) => ({ text: textOf(answer as IToolAnswer), hasFailed: false }),
+				(error: Error) => ({ text: error.message, hasFailed: true })
+			);
+			const hasAnswered = answered(call);
+			await turns();
+			expect(hasAnswered()).toBe(false);
+
+			cancel.abort();
+			await turns();
+			const hasAnsweredOnceCancelled = hasAnswered();
+			const signInStillInFlight = authManager.getAuthStatus().isLoginInProgress;
+			signIn.give(signedIn(accessToken('operator')));
+			await signInEnded(authManager);
+
+			expect({ hasAnsweredOnceCancelled, signInStillInFlight }).toEqual({
+				hasAnsweredOnceCancelled: true,
+				signInStillInFlight: true
+			});
+			expect(await call).toEqual({
+				text: 'The tool call was cancelled while the server was signing in',
+				hasFailed: true
+			});
+			expect(callsTo(TIMER_STATUS)).toHaveLength(0);
+		});
+
+		it('does not wait for the sign-in when the signal its transport gave is aborted already', async () => {
+			mockEnvironment.apiTimeout = 60_000;
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server, authManager } = startServer();
+			const cancel = new AbortController();
+			cancel.abort();
+
+			const call = server.invokeTool('timer_status', {}, { signal: cancel.signal }).then(
+				(answer) => ({ text: textOf(answer as IToolAnswer), hasFailed: false }),
+				(error: Error) => ({ text: error.message, hasFailed: true })
+			);
+			const hasAnswered = answered(call);
+			await turns();
+			const hasAnsweredDuringTheSignIn = hasAnswered();
+			signIn.give(signedIn(accessToken('operator')));
+			await signInEnded(authManager);
+
+			expect(hasAnsweredDuringTheSignIn).toBe(true);
+			expect(await call).toEqual({
+				text: 'The tool call was cancelled while the server was signing in',
+				hasFailed: true
+			});
+			expect(callsTo(TIMER_STATUS)).toHaveLength(0);
+		});
+
+		it('leaves no listener on the signal of a call that waited for the sign-in and ran', async () => {
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server } = startServer();
+			const { signal } = new AbortController();
+
+			const call = server.invokeTool('timer_status', {}, { signal });
+			await turns();
+			signIn.give(signedIn(accessToken('operator')));
+			await call;
+			// And a call made once the server is signed in, which does not wait
+			await server.invokeTool('timer_status', {}, { signal });
+
+			expect(callsTo(TIMER_STATUS)).toHaveLength(2);
+			expect(getEventListeners(signal, 'abort')).toEqual([]);
 		});
 
 		it('is held when a request may take longer than a timer counts', async () => {
