@@ -82,8 +82,9 @@ const LEGAL_TRANSITIONS: Record<OperationStatus, OperationStatus[]> = {
 	[OperationStatus.FAILED]: [OperationStatus.COMPENSATING, OperationStatus.CANCELED, OperationStatus.PENDING],
 	[OperationStatus.COMPENSATING]: [OperationStatus.COMPENSATED, OperationStatus.FAILED],
 	[OperationStatus.COMPLETED]: [],
-	// The operator's retry: an operation whose compensation failed still owes its undo.
-	[OperationStatus.COMPENSATED]: [OperationStatus.FAILED, OperationStatus.PENDING],
+	// The operator's retry: an operation whose compensation failed still owes its undo, and the retry takes
+	// it back into the walk directly, because `FAILED` cannot hold the lease the walk runs under.
+	[OperationStatus.COMPENSATED]: [OperationStatus.FAILED, OperationStatus.PENDING, OperationStatus.COMPENSATING],
 	[OperationStatus.CANCELED]: []
 };
 
@@ -125,9 +126,9 @@ export class OperationLeaseLostError extends ConflictException {
  *
  * **It is also where the three streamed facts are produced.** A step moving, an operation completing
  * and an operation failing are announced from the two places every one of those writes already goes
- * through — {@link saveStep} and {@link settle} — rather than from the surfaces around it, so the
- * REST route and the GraphQL mutation that perform the same write announce it identically and a
- * subscriber cannot tell which protocol wrote the row.
+ * through — {@link writeStepAsLeaseHolder} and {@link settle} — rather than from the surfaces around
+ * it, so the REST route and the GraphQL mutation that perform the same write announce it identically
+ * and a subscriber cannot tell which protocol wrote the row.
  *
  * 🛑 **Every read and write of the two tables has an arm per ORM, and it is the configured ORM's.**
  * `@MultiORMColumn` and the relation decorators register an entity with the active ORM alone, so under
@@ -709,76 +710,245 @@ export class OperationService extends CrudService<Operation> {
 	 *
 	 * Two states are refused rather than re-driven. A completed operation has nothing to retry, and an
 	 * operation a caller cancelled is not a failure: resurrecting work somebody deliberately abandoned
-	 * is not what this door is for. An operation the runtime is still driving is refused as well — a
-	 * retry releases the lease it finds, so driving one would take it away from the worker holding it,
-	 * and the move for continuing an operation that has not stopped is `resume`, which waits for the
-	 * lease instead of clearing it.
+	 * is not what this door is for. An operation the runtime is still driving is refused as well, and so
+	 * is one another worker holds: a retry takes the operation for its own pass, so retrying one would take
+	 * it away from that worker, and the move for continuing an operation that has not stopped is `resume`,
+	 * which waits for the lease instead. An operation parked on a decision is refused too: that decision is
+	 * what resumes it.
+	 *
+	 * **The retry is one decision under the row's lock** (see {@link takeForRetry}): the refusals are
+	 * judged again on the row read under its lock, and the budget resets, the move and the retry's own
+	 * lease are written in that transaction. The pass that follows runs under the same identity, so its
+	 * claim is this worker resuming the operation it holds.
 	 *
 	 * @param operationId The operation id.
 	 * @param options Lease, worker identity and step budget for this pass.
 	 * @returns What the retry's pass did.
-	 * @throws ConflictException when the operation completed, was cancelled by a caller, or is still
-	 * being driven.
+	 * @throws ConflictException when the operation completed, was cancelled by a caller, is still being
+	 * driven, is held by another worker, or is parked on a decision.
 	 * @throws NotFoundException when the operation does not exist inside the caller's scope.
 	 */
 	async retry(operationId: ID, options: IOperationExecutionOptions = {}): Promise<IOperationExecutionResult> {
-		const operation = await this.requireInScope(operationId);
+		const ownerId = options.ownerId ?? randomUUID();
+		const leaseMs = options.leaseMs ?? OperationService.DEFAULT_LEASE_MS;
+
+		// The caller's scope, and the refusals a caller can be given before anything is locked. They are not
+		// the decision: the operation can move after this read, so they are judged again on the locked row.
+		this.admitRetry(await this.requireInScope(operationId), ownerId);
+
+		const { operation, from } = await this.takeForRetry(operationId, ownerId, leaseMs);
+
+		if (operation.status !== from) {
+			await this.announceSettlement(operation);
+		}
+
+		return this.execute(operationId, { ...options, ownerId, leaseMs });
+	}
+
+	/**
+	 * Refuses a retry of an operation that is not one to retry.
+	 *
+	 * @param operation The operation, as the retry read it.
+	 * @param ownerId The identity the retry runs under.
+	 * @throws ConflictException when the operation completed, was cancelled by a caller, is still being
+	 * driven, is held by another worker, or is parked on a decision.
+	 */
+	private admitRetry(operation: Operation, ownerId: string): void {
+		const id = operation.id;
 
 		if (operation.status === OperationStatus.COMPLETED) {
-			throw new ConflictException(`The operation "${operationId}" is completed and has nothing to retry.`);
+			throw new ConflictException(`The operation "${id}" is completed and has nothing to retry.`);
 		}
 
 		if (operation.status === OperationStatus.CANCELED || operation.state?.cancelRequested) {
 			throw new ConflictException(
-				`The operation "${operationId}" was cancelled by a caller, and a retry does not undo that.`
+				`The operation "${id}" was cancelled by a caller, and a retry does not undo that.`
 			);
 		}
 
 		if (operation.status === OperationStatus.RUNNING || operation.status === OperationStatus.COMPENSATING) {
 			throw new ConflictException(
-				`The operation "${operationId}" is ${operation.status.toLowerCase()} and has not stopped; resume it instead.`
+				`The operation "${id}" is ${operation.status.toLowerCase()} and has not stopped; resume it instead.`
 			);
 		}
 
-		const steps = await this.findSteps(operationId);
+		// A stopped operation with a live lease is one another worker has just taken, for its own pass.
+		if (this.isLeasedByAnother(operation, ownerId)) {
+			throw new ConflictException(`The operation "${id}" is held by another worker; resume it instead.`);
+		}
+
+		// Parked on an external decision: resumed by the decision, as `claim` says, so the retry's pass could
+		// not claim it, and the lease the retry takes would be left behind on it.
+		if (operation.state?.awaitingApproval) {
+			throw new ConflictException(
+				`The operation "${id}" is waiting for a decision; it is resumed by that decision.`
+			);
+		}
+	}
+
+	/**
+	 * What a retry does to an operation, read from its step rows: the status it moves the operation to,
+	 * and the step budgets it resets.
+	 *
+	 * @param steps The operation's step rows, ascending by `order`.
+	 * @returns The status, and each step to reset with the columns that reset it.
+	 */
+	private planRetry(steps: OperationStep[]): {
+		status: OperationStatus;
+		resets: { step: OperationStep; values: Record<string, unknown> }[];
+	} {
 		const unpaid = steps.filter((step) => step.status === OperationStepStatus.COMPENSATION_FAILED);
 
 		if (unpaid.length > 0) {
-			// The undo is the outstanding work: the compensators that gave up get the fresh budget, and
-			// the operation is stated as owing one — which is the status the platform gives a step whose
-			// compensation failed, and the one `execute` hands straight to the compensation walk.
-			for (const step of unpaid) {
-				await this.saveStep(step, { attemptCount: 0, lastError: null });
-			}
-
-			await this.settle(operation, OperationStatus.FAILED, {});
-
-			return this.execute(operationId, options);
+			// The undo is the outstanding work: the compensators that gave up get the fresh budget, and the
+			// operation goes back into the compensation walk, which is where `execute` takes an operation
+			// that owes an undo.
+			return {
+				status: OperationStatus.COMPENSATING,
+				resets: unpaid.map((step) => ({ step, values: { attemptCount: 0, lastError: null } }))
+			};
 		}
 
-		for (const step of steps) {
-			// A step the runtime will not invoke again on this walk keeps what it has: its record is the
-			// plan's history, and a retry has nothing to grant it.
-			if (step.status === OperationStepStatus.COMPLETED || step.status === OperationStepStatus.SKIPPED) {
-				continue;
+		return {
+			status: OperationStatus.PENDING,
+			resets: steps
+				// A step the runtime will not invoke again on this walk keeps what it has: its record is the
+				// plan's history, and a retry has nothing to grant it.
+				.filter(
+					(step) =>
+						step.status !== OperationStepStatus.COMPLETED && step.status !== OperationStepStatus.SKIPPED
+				)
+				// Everything else is outstanding, and everything outstanding gets the fresh budget: `runStep`
+				// counts the attempts a step has already made against its own budget, so a step whose budget
+				// was spent could not run again without this — whether it failed, was left in flight by a
+				// worker that died, or had its effect undone by the compensation walk.
+				.map((step) => ({
+					step,
+					values: {
+						// A step that failed applied nothing, so it is simply pending again; a step whose effect
+						// was undone keeps that record until it is applied again.
+						...(step.status === OperationStepStatus.FAILED ? { status: OperationStepStatus.PENDING } : {}),
+						attemptCount: 0,
+						lastError: null
+					}
+				}))
+		};
+	}
+
+	/**
+	 * Takes an operation for a retry: one decision and one commit, under the operation row's lock.
+	 *
+	 * 🛑 **A retry used to decide on a read that took no lock, and write in three steps.** It admitted the
+	 * operation, reset the step budgets outside any lease, and settled the operation naming no owner. A
+	 * worker that claimed a pending operation in between had its live lease emptied by that settle —
+	 * `RUNNING → PENDING` is an edge of the machine — so its next fenced write was refused, and the
+	 * retry's own pass then ran the step that worker was running. The resets could land on that step too.
+	 * So the operation row is read under its write lock (`FOR UPDATE` on Postgres and MySQL; the embedded
+	 * dialect serializes writers, so there the transaction is the lock), the refusals are judged again on
+	 * that row, the step rows are read in the same transaction, and the resets, the status and the retry's
+	 * own lease are written before it commits. A worker's claim takes the same lock, so it either commits
+	 * first and the retry is refused, or it finds the operation held by the retry.
+	 *
+	 * **The operation is held from this commit until the retry's pass claims it.** The status written is a
+	 * live one with the retry's lease, so no other worker takes the operation in between, and a retry that
+	 * stops there leaves a lease the stalled sweep names once it lapses. That is also why an operation that
+	 * owes an undo goes straight to `COMPENSATING` rather than through `FAILED`: `CHK_operation_status_terminal`
+	 * refuses a lease on `FAILED`, so the pass's claim of a `FAILED` row was refused by the database, and the
+	 * retry failed with it, leaving the operation `FAILED` with its budgets already reset.
+	 *
+	 * Step rows are written only by a lease holder, with the operation row locked in the same transaction
+	 * (see {@link writeStepAsLeaseHolder}), so the step rows read here are the ones the pass will find.
+	 *
+	 * @param operationId The operation id.
+	 * @param ownerId The identity the retry's pass runs under.
+	 * @param leaseMs The lease the retry takes.
+	 * @returns The operation as taken, and the status it was taken from.
+	 * @throws ConflictException when the row, read under its lock, is not an operation to retry.
+	 * @throws OperationIllegalTransitionError when the move is not an edge of the state machine.
+	 * @throws NotFoundException when the row no longer exists.
+	 */
+	private async takeForRetry(
+		operationId: ID,
+		ownerId: string,
+		leaseMs: number
+	): Promise<{ operation: Operation; from: OperationStatus }> {
+		const locking = isPostgres() || isMySQL();
+
+		const decide = (row: Operation, steps: OperationStep[]) => {
+			this.admitRetry(row, ownerId);
+
+			const { status, resets } = this.planRetry(steps);
+
+			if (row.status !== status && !(LEGAL_TRANSITIONS[row.status] ?? []).includes(status)) {
+				throw new OperationIllegalTransitionError(row.status, status);
 			}
 
-			// Everything else is outstanding, and everything outstanding gets the fresh budget: `runStep`
-			// counts the attempts a step has already made against its own budget, so a step whose budget
-			// was spent could not run again without this — whether it failed, was left in flight by a
-			// worker that died, or had its effect undone by the compensation walk.
-			await this.saveStep(step, {
-				// A step that failed applied nothing, so it is simply pending again; a step whose effect
-				// was undone keeps that record until it is applied again.
-				...(step.status === OperationStepStatus.FAILED ? { status: OperationStepStatus.PENDING } : {}),
-				attemptCount: 0,
-				lastError: null
+			return { resets, patch: { status, ...this.leaseOf(ownerId, leaseMs) } };
+		};
+
+		if (this.ormType === MultiORMEnum.MikroORM) {
+			return this.mikroOrmEntityManager.transactional(async (em) => {
+				// Read from the table, not from an identity map (see `mergeOperation`).
+				const row = await readOneOnMikroOrm(em, Operation, { id: operationId } as FilterQuery<Operation>, {
+					...(locking ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {})
+				});
+
+				if (!row) {
+					throw new NotFoundException(`The operation "${operationId}" does not exist.`);
+				}
+
+				const steps = await readManyOnMikroOrm(
+					em,
+					OperationStep,
+					{ operationId } as FilterQuery<OperationStep>,
+					{ orderBy: { order: QueryOrder.ASC } } as FindOptions<OperationStep>
+				);
+				const from = row.status;
+				const { resets, patch } = decide(row, steps);
+
+				for (const { step, values } of resets) {
+					Object.assign(step, values);
+					await this.writeStepOnMikroOrm(step, values, em);
+				}
+
+				// `nativeUpdate` runs no `onUpdate` hook, so the audit column TypeORM maintains is stated here.
+				const written = { ...patch, updatedAt: new Date() };
+
+				await em.nativeUpdate(
+					Operation,
+					{ id: operationId } as FilterQuery<Operation>,
+					written as EntityData<Operation>
+				);
+
+				return { operation: Object.assign(row, written), from };
 			});
 		}
 
-		await this.settle(operation, OperationStatus.PENDING, {});
+		return this.typeOrmOperationRepository.manager.transaction(async (manager) => {
+			const query = manager.createQueryBuilder(Operation, 'operation').where({ id: operationId });
+			const row = locking ? await query.setLock('pessimistic_write').getOne() : await query.getOne();
 
-		return this.execute(operationId, options);
+			if (!row) {
+				throw new NotFoundException(`The operation "${operationId}" does not exist.`);
+			}
+
+			const steps = await manager.find(OperationStep, {
+				where: { operationId } as any,
+				order: { order: 'ASC' } as any
+			});
+			const from = row.status;
+			const { resets, patch } = decide(row, steps);
+
+			for (const { step, values } of resets) {
+				// A targeted update: the step's other columns are not this move's to write.
+				await manager.update(OperationStep, { id: step.id }, values as QueryDeepPartialEntity<OperationStep>);
+				Object.assign(step, values);
+			}
+
+			await manager.update(Operation, { id: operationId }, patch as QueryDeepPartialEntity<Operation>);
+
+			return { operation: Object.assign(row, patch), from };
+		});
 	}
 
 	/**
@@ -1950,7 +2120,7 @@ export class OperationService extends CrudService<Operation> {
 			{ ownedBy: ownerId, step: { step, values } }
 		);
 
-		// Announced once both rows are committed, as `saveStep` announces after its write.
+		// Announced once both rows are committed: a subscriber is told what happened, never what is about to.
 		await this.operationEventPublisher.operationStepChanged(written, step, stepActionOf(step.status));
 
 		return written;
@@ -2270,46 +2440,14 @@ export class OperationService extends CrudService<Operation> {
 	}
 
 	/**
-	 * Writes a step row outside any lease.
+	 * Writes a step row on MikroORM: a targeted update of the columns the move states.
 	 *
-	 * A step's moves — a start, a success, a failure, and each move of the compensation walk — are a lease
-	 * holder's and go through {@link writeStepAsLeaseHolder}, which announces each one once its write has
-	 * committed. What is left for this method is the bookkeeping a caller does without a lease, such as a
-	 * retry resetting a step's budget; it announces only when it is given the operation.
-	 *
-	 * @param step The step, mutated in place so callers see what was stored.
-	 * @param values The columns to write.
-	 * @param operation The operation the step belongs to, when the caller holds it. A write that
-	 * states no operation is a bookkeeping write — a budget reset — rather than a move, and announces
-	 * nothing: the step did not run, so there is no fact.
-	 * @returns The saved step.
-	 */
-	private async saveStep(
-		step: OperationStep,
-		values: Record<string, unknown>,
-		operation?: Operation
-	): Promise<OperationStep> {
-		Object.assign(step, values);
-
-		const saved =
-			this.ormType === MultiORMEnum.MikroORM
-				? await this.writeStepOnMikroOrm(step, values)
-				: await this.typeOrmOperationStepRepository.save(step);
-
-		if (operation) {
-			await this.operationEventPublisher.operationStepChanged(operation, saved, stepActionOf(saved.status));
-		}
-
-		return saved;
-	}
-
-	/**
-	 * The MikroORM arm of {@link saveStep}: a targeted update of the columns the move states.
-	 *
-	 * The TypeORM arm's `save` writes the columns of the step that differ from its row, and a step row is
-	 * only ever written by the worker holding the operation's lease, so those are the columns the move
-	 * states — which is what this writes, with the audit column a native update does not maintain. A row
-	 * that is no longer there is a fault the runtime reports, not a write that silently lands nowhere.
+	 * Every step write is made in a transaction that holds the operation row's lock: a lease holder's move
+	 * (see {@link writeStepAsLeaseHolder}) or a retry's budget reset (see {@link takeForRetry}). The
+	 * TypeORM arm of the lease holder's write saves the columns of the step that differ from its row, and
+	 * that worker is the only writer of the step, so those are the columns the move states — which is what
+	 * this writes, with the audit column a native update does not maintain. A row that is no longer there
+	 * is a fault the runtime reports, not a write that silently lands nowhere.
 	 *
 	 * @param step The step, already carrying the values.
 	 * @param values The columns to write.
@@ -2459,7 +2597,7 @@ export class OperationService extends CrudService<Operation> {
 						}
 
 						if (withStep) {
-							// The TypeORM arm of `saveStep`, on the transaction's manager.
+							// The step's columns that differ from its row, on the transaction's manager.
 							Object.assign(withStep.step, withStep.values);
 							await manager.save(OperationStep, withStep.step);
 						}

@@ -444,6 +444,7 @@ class Database {
 		create: (entity: unknown, input: Row) => this.tableOf(entity).create(input),
 		save: (entity: unknown, rows: Row | Row[]) => this.tableOf(entity).save(rows),
 		update: (entity: unknown, where: Row, values: Row) => this.tableOf(entity).update(where, values),
+		find: (entity: unknown, options: { where?: Row; order?: Row } = {}) => this.tableOf(entity).find(options),
 		createQueryBuilder: (entity: unknown, alias: string) => this.tableOf(entity).createQueryBuilder(alias)
 	};
 
@@ -1701,6 +1702,24 @@ describe('retrying an operation that failed', () => {
 		expect(trace.invoked).toEqual([]);
 	});
 
+	it('refuses to retry an operation parked on a decision, and leaves it as it was', async () => {
+		const { service, registry, operations, trace, define } = runtime();
+
+		registry.register(TYPE, define(['charge'], { failFirstAttemptAt: 'charge' }));
+		const { operation } = await service.start({ type: TYPE, input: {} });
+
+		await service.execute(operation.id as string);
+		(operations.rows[0] as Row).state = { ...(operations.rows[0].state as Row), awaitingApproval: true };
+
+		const before = { ...(operations.rows[0] as Row) };
+
+		// A parked operation is resumed by the decision it waits for, not by an operator's retry: the pass
+		// could not claim it, and the retry would leave its own lease behind on it.
+		await expect(service.retry(operation.id as string)).rejects.toBeInstanceOf(ConflictException);
+		expect(trace.invoked).toEqual(['charge']);
+		expect(operations.rows[0]).toEqual(before);
+	});
+
 	it('refuses to take an operation the runtime is still driving', async () => {
 		const { service, registry, trace, define } = runtime();
 
@@ -1801,6 +1820,46 @@ describe('announcing the facts a subscriber waits for', () => {
 			'charge:started',
 			'charge:completed'
 		]);
+	});
+
+	it('announces a retried undo entering compensation and settling it, and no failure in between', async () => {
+		const { service, registry, announcements } = runtime();
+		let compensatorWorks = false;
+
+		registry.register(TYPE, {
+			steps: [
+				{
+					name: 'reserve',
+					order: 1,
+					invoke: async () => ({ compensationData: { reservationId: 'R1' } }),
+					compensate: async () => {
+						if (!compensatorWorks) {
+							throw new Error('the reservation service is down');
+						}
+					}
+				},
+				{
+					name: 'charge',
+					order: 2,
+					invoke: async () => {
+						throw Object.assign(new Error('declined'), { code: 'PAYMENT_DECLINED', retryable: false });
+					}
+				}
+			]
+		});
+
+		const { operation } = await service.start({ type: TYPE, input: {} });
+
+		await service.execute(operation.id as string);
+		compensatorWorks = true;
+		announcements.failed.mockClear();
+
+		const retried = await service.retry(operation.id as string);
+
+		// The retry takes the operation straight into the walk: it does not pass through `FAILED`, which is
+		// not what happened to it, and which cannot hold the lease the walk runs under.
+		expect(retried.operation.status).toBe('COMPENSATED');
+		expect(announcements.failed.mock.calls.map((call) => call[1])).toEqual(['compensating', 'compensated']);
 	});
 });
 
