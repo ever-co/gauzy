@@ -62,6 +62,7 @@ jest.mock('axios', () => {
 interface IHeldCall {
 	signal?: AbortSignal;
 	answer: (result: unknown) => void;
+	fail: (error: Error) => void;
 }
 
 const toolCall = (id: number | string) => ({
@@ -161,7 +162,7 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 		calls = [];
 		const invokeTool = jest.fn(
 			(_name: string, _args: Record<string, unknown>, options?: { signal?: AbortSignal }) =>
-				new Promise((answer) => calls.push({ signal: options?.signal, answer }))
+				new Promise((answer, fail) => calls.push({ signal: options?.signal, answer, fail }))
 		);
 		const { HttpTransport } = require('./http-transport');
 		transport = new HttpTransport({
@@ -193,6 +194,14 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 		}
 	});
 
+	/** A session of the account the server signed in with, and the headers a request of that session sends */
+	async function sessionHeaders(): Promise<Record<string, string>> {
+		const session = await send('POST', '/sse/session', {}).answer;
+		expect(session.status).toBe(200);
+		const { sessionId, csrfToken } = session.body;
+		return { 'mcp-session-id': sessionId, 'mcp-csrf-token': csrfToken, Cookie: `mcp-session=${sessionId}` };
+	}
+
 	it('aborts the signal of a call its caller cancels', async () => {
 		const call = send('POST', '/sse', toolCall(7), WITH_TOKEN);
 		await until(() => calls.length === 1);
@@ -205,6 +214,61 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 		expect(abortedBeforeCancelling).toBe(false);
 		calls[0].answer({ content: [] });
 		await call.answer;
+	});
+
+	it('ends the request of a call its caller cancelled with no answer, though the tool answered', async () => {
+		const call = send('POST', '/sse', toolCall(7), WITH_TOKEN);
+		await until(() => calls.length === 1);
+		await send('POST', '/sse', cancellation(7), WITH_TOKEN).answer;
+
+		calls[0].answer({ content: [{ type: 'text', text: 'ran anyway' }] });
+
+		expect(await call.answer).toEqual({ status: 204, body: undefined });
+	});
+
+	it('ends the request of a call its caller cancelled with no answer, though the tool failed', async () => {
+		const call = send('POST', '/sse', toolCall(7), WITH_TOKEN);
+		await until(() => calls.length === 1);
+		await send('POST', '/sse', cancellation(7), WITH_TOKEN).answer;
+
+		calls[0].fail(new Error('The tool call was cancelled while the server was signing in'));
+
+		expect(await call.answer).toEqual({ status: 204, body: undefined });
+	});
+
+	it("aborts the signal of a session's call in progress when its user logs out", async () => {
+		const asSession = await sessionHeaders();
+		const sessionId = asSession['mcp-session-id'];
+		const call = send('POST', '/sse', toolCall(9), asSession);
+		await until(() => calls.length === 1);
+		const abortedBeforeLoggingOut = calls[0].signal?.aborted;
+
+		// What the logout tool does with the sessions of the user it signs out
+		const { sessionManager } = require('../session');
+		const deleted = sessionManager.invalidateUserSessions(sessionManager.getSession(sessionId).userId);
+
+		expect(deleted).toBeGreaterThanOrEqual(1);
+		expect(calls[0].signal?.aborted).toBe(true);
+		expect(abortedBeforeLoggingOut).toBe(false);
+		// Its session was deleted, not the call cancelled: the call is answered as before
+		calls[0].fail(new Error('The session was deleted'));
+		expect((await call.answer).body.error).toMatchObject({ code: -32603 });
+	});
+
+	it('CONTROL: keeps a call running when another user logs out', async () => {
+		const asSession = await sessionHeaders();
+		const call = send('POST', '/sse', toolCall(9), asSession);
+		await until(() => calls.length === 1);
+
+		const { sessionManager } = require('../session');
+		sessionManager.invalidateUserSessions('someone-else');
+		calls[0].answer({ content: [{ type: 'text', text: 'running' }] });
+
+		expect(await call.answer).toEqual({
+			status: 200,
+			body: { jsonrpc: '2.0', id: 9, result: { content: [{ type: 'text', text: 'running' }] } }
+		});
+		expect(calls[0].signal?.aborted).toBe(false);
 	});
 
 	it('aborts the signal of a call in progress when its caller goes away', async () => {
@@ -311,14 +375,6 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 			expect(calls[0].signal?.aborted).toBe(false);
 		});
 
-		/** A session of the account the server signed in with, and the headers a request of that session sends */
-		async function sessionHeaders(): Promise<Record<string, string>> {
-			const session = await send('POST', '/sse/session', {}).answer;
-			expect(session.status).toBe(200);
-			const { sessionId, csrfToken } = session.body;
-			return { 'mcp-session-id': sessionId, 'mcp-csrf-token': csrfToken, Cookie: `mcp-session=${sessionId}` };
-		}
-
 		it('does not run a call whose session was deleted while its token was being checked', async () => {
 			const asSession = await sessionHeaders();
 			const answerTheCheck = holdTheCheck();
@@ -353,6 +409,38 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 			expect(calls[0].signal?.aborted).toBe(false);
 		});
 
+		it('does not run a call its caller cancelled while its token was being checked', async () => {
+			const answerTheCheck = holdTheCheck();
+			const call = send('POST', '/sse', toolCall(4), WITH_TOKEN);
+			await until(() => validateToken.mock.calls.length === 1);
+
+			const cancelled = await send('POST', '/sse', cancellation(4), WITH_TOKEN).answer;
+			answerTheCheck();
+			// Time enough for the tool call to start, had it been going to
+			await until(() => calls.length > 0, 300);
+
+			expect(cancelled.status).toBe(204);
+			expect(calls).toEqual([]);
+			expect(await call.answer).toEqual({ status: 204, body: undefined });
+		});
+
+		it('CONTROL: runs a call while its token was being checked when another call was cancelled', async () => {
+			const answerTheCheck = holdTheCheck();
+			const call = send('POST', '/sse', toolCall(4), WITH_TOKEN);
+			await until(() => validateToken.mock.calls.length === 1);
+
+			await send('POST', '/sse', cancellation(99), WITH_TOKEN).answer;
+			answerTheCheck();
+			await until(() => calls.length === 1);
+			calls[0].answer({ content: [{ type: 'text', text: 'running' }] });
+
+			expect(await call.answer).toEqual({
+				status: 200,
+				body: { jsonrpc: '2.0', id: 4, result: { content: [{ type: 'text', text: 'running' }] } }
+			});
+			expect(calls[0].signal?.aborted).toBe(false);
+		});
+
 		// The call whose server does not stop is the CONTROL above: "runs the call once its token was checked"
 		it('does not run a call whose server began to stop while its token was being checked', async () => {
 			const answerTheCheck = holdTheCheck();
@@ -371,5 +459,47 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 
 			expect(ranTools).toBe(0);
 		});
+	});
+});
+
+describe('HttpTransport — the cancels it keeps for calls that have not started', () => {
+	/** A transport built without its constructor: only its record of calls and cancels */
+	function transportKeepingCancels() {
+		const { HttpTransport } = require('./http-transport');
+		const transport = Object.create(HttpTransport.prototype);
+		Object.assign(transport, {
+			transportConfig: { trustedProxies: [] },
+			callsInFlight: new Map(),
+			earlyCancels: new Map()
+		});
+		return transport;
+	}
+	const fromSession = { userContext: { sessionId: 'session-1' } };
+
+	afterEach(() => jest.restoreAllMocks());
+
+	it('keeps at most a thousand, the latest', () => {
+		const transport = transportKeepingCancels();
+
+		for (let id = 1; id <= 1500; id++) {
+			transport.cancelCall(fromSession, { requestId: id });
+		}
+
+		const kept: string[] = [...transport.earlyCancels.keys()];
+		expect(kept).toHaveLength(1000);
+		expect(kept[0]).toContain('number:501');
+		expect(kept[999]).toContain('number:1500');
+	});
+
+	it('forgets them after a minute', () => {
+		const transport = transportKeepingCancels();
+		const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+		transport.cancelCall(fromSession, { requestId: 1 });
+		transport.cancelCall(fromSession, { requestId: 2 });
+
+		now.mockReturnValue(1_000_000 + 60_001);
+		transport.cancelCall(fromSession, { requestId: 3 });
+
+		expect([...transport.earlyCancels.keys()].map((key: string) => key.split('\n')[1])).toEqual(['number:3']);
 	});
 });

@@ -43,10 +43,18 @@ export interface UserContext {
 	metadata: Record<string, any>;
 }
 
+/** Told the id of a session deleted on purpose */
+export type SessionDeletionListener = (sessionId: string) => void;
+
 export class SessionManager {
 	private static instance: SessionManager;
 	private sessionStore: SessionStore;
 	private _isInitialized = false;
+	/**
+	 * Told of each session deleted on purpose (DELETE /sse/session, the logout tool), so that a transport can abort
+	 * the session's calls in progress. Not of one that expired or made room for a newer one of its user.
+	 */
+	private readonly deletionListeners = new Set<SessionDeletionListener>();
 
 	private constructor(config?: Partial<SessionStoreConfig>) {
 		this.sessionStore = new SessionStore(config);
@@ -302,14 +310,43 @@ export class SessionManager {
 	 * Destroy session and all its connections
 	 */
 	public destroySession(sessionId: string): boolean {
-		return this.sessionStore.destroySession(sessionId);
+		const destroyed = this.sessionStore.destroySession(sessionId);
+		if (destroyed) {
+			this.announceDeletion([sessionId]);
+		}
+		return destroyed;
 	}
 
 	/**
 	 * Invalidate all sessions for a user (useful for logout)
 	 */
 	public invalidateUserSessions(userId: string): number {
-		return this.sessionStore.invalidateUserSessions(userId);
+		const sessionIds = this.sessionStore.getUserSessions(userId).map((session) => session.id);
+		const invalidated = this.sessionStore.invalidateUserSessions(userId);
+		this.announceDeletion(sessionIds);
+		return invalidated;
+	}
+
+	/**
+	 * Tells `listener` of each session deleted on purpose from now on (see `deletionListeners`)
+	 * @returns What stops telling it
+	 */
+	public onSessionDeleted(listener: SessionDeletionListener): () => void {
+		this.deletionListeners.add(listener);
+		return () => this.deletionListeners.delete(listener);
+	}
+
+	private announceDeletion(sessionIds: string[]): void {
+		for (const sessionId of sessionIds) {
+			for (const listener of this.deletionListeners) {
+				try {
+					listener(sessionId);
+				} catch (error) {
+					// One listener's failure neither keeps the others from hearing nor undoes the deletion
+					logger.warn(`A listener failed on the deletion of a session: ${String(error)}`);
+				}
+			}
+		}
 	}
 
 	/**

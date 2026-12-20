@@ -30,6 +30,20 @@ import { authManager } from '../common/auth-manager';
 
 const logger = new Logger('HttpTransport');
 
+/** Why the signal of a call its caller cancelled was aborted: such a call gets no answer */
+class CallCancelledError extends Error {}
+
+/** Whether the caller cancelled the call: its request is then ended with no answer */
+const isCancelledByCaller = (call: AbortController | undefined): boolean =>
+	!!call?.signal.aborted && call.signal.reason instanceof CallCancelledError;
+
+/**
+ * How long a cancel that named no call in progress is kept, for the call still in its token check when its caller
+ * cancelled it, and how many such cancels are kept at most (the oldest go first)
+ */
+const EARLY_CANCEL_TTL_MS = 60_000;
+const EARLY_CANCEL_LIMIT = 1000;
+
 /** The scopes of a request's bearer token once it was validated; none for a request without a valid token. */
 function validatedTokenScopes(tokenInfo: AuthorizedRequest['tokenInfo'] | undefined): unknown {
 	if (!tokenInfo?.valid) {
@@ -98,6 +112,13 @@ export class HttpTransport {
 	private readonly callsInFlight = new Map<string, { call: AbortController; sessionId?: string }>();
 	/** `stop()` has begun: a call that starts after its sweep of the calls in progress does not run */
 	private isStopping = false;
+	/**
+	 * Cancels that named no call in progress, by the same key, with when they are forgotten: a call still in its token
+	 * check when its caller cancelled it does not run. Bounded by EARLY_CANCEL_TTL_MS and EARLY_CANCEL_LIMIT.
+	 */
+	private readonly earlyCancels = new Map<string, number>();
+	/** Stops the session manager telling this transport of the sessions deleted on purpose */
+	private stopHearingOfDeletedSessions: (() => void) | null = null;
 
 	constructor(options: HttpTransportOptions) {
 		this.mcpServer = options.server;
@@ -583,8 +604,8 @@ export class HttpTransport {
 				}
 
 				// Delete the session
+				// Its calls in progress are aborted when the session manager tells of the deletion (see start())
 				if (sessionManager.destroySession(sessionId)) {
-					this.abortCallsOfSession(sessionId);
 					// Clear session cookie if it exists
 					const cookieName = this.transportConfig.session.cookieName;
 					if (cookieName) {
@@ -734,6 +755,9 @@ export class HttpTransport {
 			return;
 		}
 
+		// A tool call gets a signal of its own: aborted when the caller cancels it, when the request's connection
+		// closes before its answer, or when its session is deleted
+		let call: AbortController | undefined;
 		try {
 			// Add user context and authorization info to request metadata
 			const userContext = req.userContext;
@@ -778,8 +802,9 @@ export class HttpTransport {
 
 					// Send response back to HTTP client
 					const isNotification = id === undefined || id === null;
-					if (isNotification) {
-						// spec: no content for notifications
+					if (isNotification || isCancelledByCaller(call)) {
+						// spec: no content for notifications, nor for a request its caller cancelled (the MCP
+						// cancellation rules: no answer to it, whether the call ended with a result or an error)
 						res.status(204).end();
 					} else {
 						res.json(response);
@@ -787,9 +812,7 @@ export class HttpTransport {
 				}
 			};
 
-			// A tool call gets a signal of its own: aborted when the caller cancels it, when the request's connection
-			// closes before its answer, or when its session is deleted
-			const call = method === 'tools/call' ? this.startCall(req, res, id) : undefined;
+			call = method === 'tools/call' ? this.startCall(req, res, id) : undefined;
 			try {
 				// Route the request to appropriate MCP server handler
 				await this.routeMcpRequest(
@@ -809,6 +832,10 @@ export class HttpTransport {
 			}
 		} catch (error) {
 			logger.error(`Error processing MCP method ${method}:`, error);
+			if (isCancelledByCaller(call)) {
+				res.status(204).end();
+				return;
+			}
 			res.status(500).json({
 				jsonrpc: '2.0',
 				id,
@@ -1023,7 +1050,13 @@ export class HttpTransport {
 			return call;
 		}
 		if (id !== undefined && id !== null) {
-			this.callsInFlight.set(this.callKeyOf(req, id), { call, sessionId });
+			const key = this.callKeyOf(req, id);
+			// Its caller cancelled it while its token was checked: the cancel found no call then, and was kept
+			if (this.takeEarlyCancel(key)) {
+				call.abort(new CallCancelledError('The caller cancelled the tool call'));
+				return call;
+			}
+			this.callsInFlight.set(key, { call, sessionId });
 		}
 		// Closed before the answer was written: the caller went away
 		res.on('close', () => {
@@ -1050,8 +1083,43 @@ export class HttpTransport {
 		if (typeof requestId !== 'string' && typeof requestId !== 'number') {
 			return;
 		}
-		const inFlight = this.callsInFlight.get(this.callKeyOf(req, requestId));
-		inFlight?.call.abort(new Error('The caller cancelled the tool call'));
+		const key = this.callKeyOf(req, requestId);
+		const inFlight = this.callsInFlight.get(key);
+		if (inFlight) {
+			inFlight.call.abort(new CallCancelledError('The caller cancelled the tool call'));
+		} else {
+			// Perhaps the call is still in its token check: it does not run when it starts (or the call is over, and
+			// the cancel is forgotten in time)
+			this.keepEarlyCancel(key);
+		}
+	}
+
+	/** Keeps a cancel that named no call in progress, for EARLY_CANCEL_TTL_MS, and EARLY_CANCEL_LIMIT of them at most */
+	private keepEarlyCancel(key: string): void {
+		const now = Date.now();
+		// Kept in the order they came, all for the same time: the ones forgotten by now are the first
+		for (const [keptKey, forgottenAt] of this.earlyCancels) {
+			if (forgottenAt > now) {
+				break;
+			}
+			this.earlyCancels.delete(keptKey);
+		}
+		this.earlyCancels.delete(key);
+		while (this.earlyCancels.size >= EARLY_CANCEL_LIMIT) {
+			const oldest = this.earlyCancels.keys().next().value as string;
+			this.earlyCancels.delete(oldest);
+		}
+		this.earlyCancels.set(key, now + EARLY_CANCEL_TTL_MS);
+	}
+
+	/** Whether a call's caller cancelled it before it started; the cancel is then used up */
+	private takeEarlyCancel(key: string): boolean {
+		const forgottenAt = this.earlyCancels.get(key);
+		if (forgottenAt === undefined) {
+			return false;
+		}
+		this.earlyCancels.delete(key);
+		return forgottenAt > Date.now();
 	}
 
 	/** The session is gone: its calls in progress are aborted, as a WebSocket connection's are when it closes */
@@ -1181,6 +1249,12 @@ export class HttpTransport {
 		try {
 			// Started again after stop(): its calls run
 			this.isStopping = false;
+			// A session deleted on purpose, by this transport's DELETE route or by the logout tool, aborts its calls in
+			// progress (one that expires does not)
+			this.stopHearingOfDeletedSessions?.();
+			this.stopHearingOfDeletedSessions = sessionManager.onSessionDeleted((sessionId) =>
+				this.abortCallsOfSession(sessionId)
+			);
 			// Initialize session manager if sessions are enabled
 			if (this.transportConfig.session.enabled && !this.isInitialized) {
 				await sessionManager.initialize();
@@ -1252,6 +1326,8 @@ export class HttpTransport {
 			// The calls in progress lose their callers with the server, and so do those still to start
 			this.isStopping = true;
 			this.callsInFlight.forEach(({ call }) => call.abort(new Error('The server is stopping')));
+			this.stopHearingOfDeletedSessions?.();
+			this.stopHearingOfDeletedSessions = null;
 			// Shutdown session middleware if initialized
 			if (this.isInitialized && this.transportConfig.session.enabled) {
 				sessionMiddleware.shutdown();
