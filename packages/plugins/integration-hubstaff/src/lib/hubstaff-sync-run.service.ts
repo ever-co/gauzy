@@ -47,8 +47,8 @@ import {
 /** How many runs one page of a connection's runs lists. */
 export const HUBSTAFF_RUNS_PAGE_SIZE = 50;
 
-/** The longest range one run imports: a year and a day. */
-export const HUBSTAFF_RUN_MAX_DAYS = 366;
+/** The longest range one run imports, in days: about three months. */
+export const HUBSTAFF_RUN_MAX_DAYS = 92;
 
 /** A page of a connection's runs, newest first. */
 export interface IHubstaffRunPage {
@@ -480,7 +480,7 @@ export function outcomeOf(
 }
 
 /**
- * What a run is asked, checked: a Hubstaff organization, and a range of whole days of at most a year and a day.
+ * What a run is asked, checked: a Hubstaff organization, and a range of whole days of at most 92 days.
  *
  * @throws BadRequestException naming the first value out of bounds.
  */

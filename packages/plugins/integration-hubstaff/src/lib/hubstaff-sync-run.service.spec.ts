@@ -414,7 +414,7 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 describe('Hubstaff sync runs: what is checked', () => {
 	afterEach(() => jest.restoreAllMocks());
 
-	it('takes a range of whole days, of an ISO date or a day, of at most a year and a day', () => {
+	it('takes a range of whole days, of an ISO date or a day, of at most 92 days', () => {
 		expect(
 			checkedRunInput({ hubstaffOrganizationId: ' 42 ', start: '2026-01-01T10:00:00Z', end: '2026-01-31' })
 		).toEqual({
@@ -422,14 +422,14 @@ describe('Hubstaff sync runs: what is checked', () => {
 			start: '2026-01-01',
 			end: '2026-01-31'
 		});
-		expect(checkedRunInput({ hubstaffOrganizationId: '42', start: '2025-01-01', end: '2026-01-01' }).end).toBe(
-			'2026-01-01'
+		expect(checkedRunInput({ hubstaffOrganizationId: '42', start: '2026-01-01', end: '2026-04-02' }).end).toBe(
+			'2026-04-02'
 		);
 		for (const input of [
 			{ hubstaffOrganizationId: 'org', start: '2026-01-01', end: '2026-01-02' },
 			{ hubstaffOrganizationId: '42', start: 'not-a-day', end: '2026-03-01' },
 			{ hubstaffOrganizationId: '42', start: '2026-01-02', end: '2026-01-01' },
-			{ hubstaffOrganizationId: '42', start: '2025-01-01', end: '2026-01-02' },
+			{ hubstaffOrganizationId: '42', start: '2026-01-01', end: '2026-04-03' },
 			{ hubstaffOrganizationId: '42', start: undefined, end: '2026-01-01' }
 		]) {
 			expect(() => checkedRunInput(input as never)).toThrow(BadRequestException);
