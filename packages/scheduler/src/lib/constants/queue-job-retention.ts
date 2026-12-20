@@ -31,7 +31,13 @@ export const FAILED_JOB_RETENTION: Readonly<KeepJobs> = {
 	limit: FINISHED_JOB_REMOVAL_LIMIT
 };
 
-/** The options every queue adds its jobs with. A job that sets `removeOnComplete` or `removeOnFail` keeps its own. */
+/**
+ * The options every queue adds its jobs with. A job that sets `removeOnComplete` or `removeOnFail` is added with its own.
+ *
+ * BullMQ applies the setting of the job that finishes to every finished job of the queue, so the shortest retention in
+ * use on a queue decides for all of them. A queue that must keep its jobs longer sets that in its own
+ * `defaultJobOptions`, not on single jobs.
+ */
 export const DEFAULT_QUEUE_JOB_OPTIONS: Readonly<DefaultJobOptions> = {
 	removeOnComplete: COMPLETED_JOB_RETENTION,
 	removeOnFail: FAILED_JOB_RETENTION
