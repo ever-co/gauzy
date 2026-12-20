@@ -1539,6 +1539,11 @@ export class OperationService extends CrudService<Operation> {
 
 				return true;
 			} catch (error) {
+				// Another worker owns the walk, or finished it: this compensator's failure is not recorded over
+				// that walk's step, and no further attempt runs.
+				if (error instanceof OperationLeaseLostError) {
+					throw error;
+				}
 				failure = toOperationError(error, step.name);
 
 				if (failure.retryable === false || attempt >= maxAttempts) {
@@ -1658,21 +1663,25 @@ export class OperationService extends CrudService<Operation> {
 	): Promise<Operation> {
 		let from = operation.status;
 
-		const saved = await this.mergeOperation(operation, (row) => {
-			if (ownerId !== undefined) {
-				this.assertLeaseHolder(row, ownerId);
-			}
+		const saved = await this.mergeOperation(
+			operation,
+			(row) => {
+				if (ownerId !== undefined) {
+					this.assertLeaseHolder(row, ownerId);
+				}
 
-			from = row.status;
+				from = row.status;
 
-			if (from !== status && !(LEGAL_TRANSITIONS[from] ?? []).includes(status)) {
-				throw new OperationIllegalTransitionError(from, status);
-			}
+				if (from !== status && !(LEGAL_TRANSITIONS[from] ?? []).includes(status)) {
+					throw new OperationIllegalTransitionError(from, status);
+				}
 
-			// A settled operation holds no lease: leaving one behind would make a finished operation look
-			// busy to the recovery scan, and the table's own `CHK_operation_status_terminal` refuses it.
-			return { ...(typeof patch === 'function' ? patch(row) : patch), status, ...OperationService.NO_LEASE };
-		});
+				// A settled operation holds no lease: leaving one behind would make a finished operation look
+				// busy to the recovery scan, and the table's own `CHK_operation_status_terminal` refuses it.
+				return { ...(typeof patch === 'function' ? patch(row) : patch), status, ...OperationService.NO_LEASE };
+			},
+			{ ownedBy: ownerId }
+		);
 
 		if (saved.status !== from) {
 			await this.announceSettlement(saved);
@@ -1732,11 +1741,15 @@ export class OperationService extends CrudService<Operation> {
 	 * @throws OperationLeaseLostError when another worker has taken the operation over.
 	 */
 	private async releaseLease(operation: Operation, ownerId: string): Promise<Operation> {
-		return this.mergeOperation(operation, (row) => {
-			this.assertLeaseHolder(row, ownerId);
+		return this.mergeOperation(
+			operation,
+			(row) => {
+				this.assertLeaseHolder(row, ownerId);
 
-			return { ...OperationService.NO_LEASE };
-		});
+				return { ...OperationService.NO_LEASE };
+			},
+			{ ownedBy: ownerId }
+		);
 	}
 
 	/**
@@ -1758,11 +1771,15 @@ export class OperationService extends CrudService<Operation> {
 	 * @throws NotFoundException when the operation no longer exists.
 	 */
 	private async renewLease(operation: Operation, ownerId: string, leaseMs: number): Promise<Operation> {
-		return this.mergeOperation(operation, (row) => {
-			this.assertLeaseHolder(row, ownerId);
+		return this.mergeOperation(
+			operation,
+			(row) => {
+				this.assertLeaseHolder(row, ownerId);
 
-			return this.leaseOf(ownerId, leaseMs);
-		});
+				return this.leaseOf(ownerId, leaseMs);
+			},
+			{ ownedBy: ownerId }
+		);
 	}
 
 	/**
@@ -1770,18 +1787,25 @@ export class OperationService extends CrudService<Operation> {
 	 *
 	 * Unlike {@link renewLease} it also takes an empty lease, because the walk's own move into
 	 * `COMPENSATING` goes through {@link settle}, which empties the lease columns: the walk's first renewal
-	 * finds no holder. It still refuses a lease another worker holds. Fencing the walk's writes the way a
-	 * step's are fenced is a change of its own.
+	 * finds no holder. It still refuses a lease another worker holds, and an operation that is no longer
+	 * compensating: an empty lease on a settled row is a walk that somebody else finished, and a lease
+	 * written there would be refused by `CHK_operation_status_terminal` as a plain write error. Fencing the
+	 * walk's step writes the way a step's are fenced is a change of its own.
 	 *
 	 * @param operation The operation, brought up to the stored row in place.
 	 * @param ownerId The worker identity.
 	 * @param leaseMs The lease window.
 	 * @returns The reloaded operation.
-	 * @throws OperationLeaseLostError when another worker has taken the operation over.
+	 * @throws OperationLeaseLostError when another worker has taken the operation over, or it is no longer
+	 * compensating.
 	 * @throws NotFoundException when the operation no longer exists.
 	 */
 	private async renewCompensationLease(operation: Operation, ownerId: string, leaseMs: number): Promise<Operation> {
 		return this.mergeOperation(operation, (row) => {
+			if (row.status !== OperationStatus.COMPENSATING) {
+				throw new OperationLeaseLostError(row.id as ID, ownerId, row.lockedBy ?? '');
+			}
+
 			if (row.lockedBy && row.lockedBy !== ownerId) {
 				throw new OperationLeaseLostError(row.id as ID, ownerId, row.lockedBy);
 			}
@@ -1854,7 +1878,7 @@ export class OperationService extends CrudService<Operation> {
 
 				return { ...merge(row), ...this.leaseOf(ownerId, leaseMs) };
 			},
-			{ step, values, ownerId }
+			{ ownedBy: ownerId, step: { step, values } }
 		);
 
 		// Announced once both rows are committed, as `saveStep` announces after its write.
@@ -2008,27 +2032,31 @@ export class OperationService extends CrudService<Operation> {
 			...this.stepManager(),
 			logger: this.stepLogger(operationId, step.name, attempt),
 			checkpointVariables: async () => {
-				await this.mergeOperation(operation, (row) => {
-					if (
-						!checkpointOwner ||
-						row.lockedBy !== checkpointOwner ||
-						row.status !== OperationStatus.RUNNING ||
-						!row.leaseExpiresAt ||
-						new Date(row.leaseExpiresAt).getTime() <= Date.now() ||
-						// The invocation that owns this context has returned, thrown or timed out: a callback it
-						// left running must not write over the steps after it. Not the cursor or the recorded
-						// outputs: a new operation's cursor is 0 before any step has completed, and a step that
-						// compensation undid keeps both when `retry` runs it again, so either one refused the
-						// checkpoints of an invocation that is the live one.
-						invocation.settled
-					) {
-						throw new OperationLeaseLostError(operationId, checkpointOwner ?? '', row.lockedBy ?? '');
-					}
-					return {
-						...this.leaseOf(checkpointOwner, leaseMs),
-						state: { ...row.state, variables: structuredClone(variables) }
-					};
-				});
+				await this.mergeOperation(
+					operation,
+					(row) => {
+						if (
+							!checkpointOwner ||
+							row.lockedBy !== checkpointOwner ||
+							row.status !== OperationStatus.RUNNING ||
+							!row.leaseExpiresAt ||
+							new Date(row.leaseExpiresAt).getTime() <= Date.now() ||
+							// The invocation that owns this context has returned, thrown or timed out: a callback it
+							// left running must not write over the steps after it. Not the cursor or the recorded
+							// outputs: a new operation's cursor is 0 before any step has completed, and a step that
+							// compensation undid keeps both when `retry` runs it again, so either one refused the
+							// checkpoints of an invocation that is the live one.
+							invocation.settled
+						) {
+							throw new OperationLeaseLostError(operationId, checkpointOwner ?? '', row.lockedBy ?? '');
+						}
+						return {
+							...this.leaseOf(checkpointOwner, leaseMs),
+							state: { ...row.state, variables: structuredClone(variables) }
+						};
+					},
+					{ ownedBy: checkpointOwner }
+				);
 			},
 			variables,
 			deadlineAt: operation.deadlineAt ? new Date(operation.deadlineAt) : undefined,
@@ -2262,34 +2290,36 @@ export class OperationService extends CrudService<Operation> {
 	 * answers a failed write as a client's `400`: a runtime write that fails is a server fault and
 	 * surfaces as one.
 	 *
-	 * **A step row can be written in the same transaction, by the lease holder.** `withStep` is written
-	 * after `merge` has decided, under the same lock, so a write `merge` refuses writes neither row nor
-	 * touches the step, and a step row is never committed without the operation row it goes with (see
-	 * {@link writeStepAsLeaseHolder}). The operation's `UPDATE` is then also conditional on the owner and
-	 * goes first: where the read took no row lock — the embedded dialect, which relies on writers being
-	 * serialized — an owner change between the read and the write still matches no row, and the step row
-	 * is not written.
+	 * **A lease holder's write is also conditional on the owner.** When `options.ownedBy` names the worker
+	 * writing, the operation's `UPDATE` matches the row only while `lockedBy` still names it, and a count of
+	 * zero refuses the write: where the read took no row lock — the embedded dialect, which relies on
+	 * writers being serialized — an owner change between the read and the write still matches no row.
+	 *
+	 * **A step row can be written in the same transaction.** `options.step` is written after `merge` has
+	 * decided and after the operation's `UPDATE`, under the same lock, so a write that is refused writes
+	 * neither row nor touches the step, and a step row is never committed without the operation row it goes
+	 * with (see {@link writeStepAsLeaseHolder}).
 	 *
 	 * @param operation The operation, brought up to the stored row in place so the caller sees what was
 	 * stored.
 	 * @param merge The columns to write, computed from the row as it stands under the lock.
-	 * @param withStep A step row to write in the same transaction: the step, which takes the values once
-	 * the operation row is written, the columns to write, and the worker the operation must be leased to.
+	 * @param options `ownedBy`: the worker the operation must still be leased to when it is written, for a
+	 * lease holder's write. `step`: a step row to write in the same transaction — the step, which takes the
+	 * values once the operation row is written, and the columns to write.
 	 * @returns The operation, as stored.
 	 * @throws NotFoundException when the row no longer exists.
-	 * @throws OperationLeaseLostError when `withStep` is given and its owner no longer holds the row when
-	 * it is written.
+	 * @throws OperationLeaseLostError when `ownedBy` is given and no longer holds the row when it is written.
 	 */
 	private async mergeOperation(
 		operation: Operation,
 		merge: (row: Operation) => Record<string, unknown>,
-		withStep?: { step: OperationStep; values: Record<string, unknown>; ownerId: string }
+		options: { ownedBy?: string; step?: { step: OperationStep; values: Record<string, unknown> } } = {}
 	): Promise<Operation> {
 		const id = operation.id as ID;
 		const locking = isPostgres() || isMySQL();
-		// The step's write is the lease holder's: the operation row is updated only while it still names it.
-		const owned = withStep ? { lockedBy: withStep.ownerId } : {};
-		const refused = () => new OperationLeaseLostError(id, withStep?.ownerId ?? '', '');
+		const { ownedBy, step: withStep } = options;
+		const owned = ownedBy !== undefined ? { lockedBy: ownedBy } : {};
+		const refused = () => new OperationLeaseLostError(id, ownedBy ?? '', '');
 
 		const { row, patch } =
 			this.ormType === MultiORMEnum.MikroORM
@@ -2323,7 +2353,7 @@ export class OperationService extends CrudService<Operation> {
 								{ ...patch, updatedAt: new Date() } as EntityData<Operation>
 							);
 
-							if (withStep && !written) {
+							if (ownedBy !== undefined && !written) {
 								throw refused();
 							}
 						}
@@ -2354,7 +2384,7 @@ export class OperationService extends CrudService<Operation> {
 
 							// Only a count of zero refuses: a driver that reports no count leaves the decision
 							// to the read above, as every other write here does.
-							if (withStep && affected === 0) {
+							if (ownedBy !== undefined && affected === 0) {
 								throw refused();
 							}
 						}
