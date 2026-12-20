@@ -221,6 +221,22 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
 	});
 
+	it('ends a run cancelled while its last step waited to be tried again cancelled, stamping nothing', async () => {
+		syncs.recordSyncCompleted.mockImplementationOnce(async () => {
+			const [id] = await runIds();
+			await service.cancel('connection-1', id);
+			throw new Error('connection lost');
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
+		expect(await service.get('connection-1', started.id)).toEqual(
+			expect.objectContaining({ status: OperationStatus.COMPENSATED, outcome: HubstaffRunOutcome.CANCELLED })
+		);
+	});
+
 	it('imports nothing, and does not try again, while sync runs are off for the run', async () => {
 		features.isFeatureEnabledIn.mockResolvedValue(false);
 
