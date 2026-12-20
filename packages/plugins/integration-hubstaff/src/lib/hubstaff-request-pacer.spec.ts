@@ -28,6 +28,27 @@ function clock(start = 1_000_000) {
 	};
 }
 
+/** A clock the test moves, whose first sleep lasts until the test ends it with `wake`. */
+function heldClock() {
+	const time = clock();
+	let wake: () => void = () => undefined;
+	const held = new Promise<void>((resolve) => (wake = resolve));
+	let first = true;
+	return {
+		...time,
+		sleep: async (ms: number) => {
+			if (!first) {
+				return time.sleep(ms);
+			}
+			first = false;
+			time.slept.push(ms);
+			await held;
+			time.advance(ms);
+		},
+		wake: () => wake()
+	};
+}
+
 describe('Hubstaff request pacing', () => {
 	describe('spacingFrom', () => {
 		it('shares the time until the reset out over the requests left', () => {
@@ -234,6 +255,76 @@ describe('Hubstaff request pacing', () => {
 			expect(budget.waitedMs).toBe(3 * HUBSTAFF_DEFAULT_SPACING_MS);
 		});
 
+		it('takes the waits of a run’s requests queued behind a page’s request from its budget once', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const budget = HubstaffWaitBudget.forSync();
+			let release: () => void = () => undefined;
+
+			const page = pacer.inTurn('t:a', HubstaffWaitBudget.forPage(), async () => {
+				await new Promise<void>((resolve) => (release = resolve));
+				return { result: 'page' };
+			});
+			const run = [1, 2, 3, 4].map((n) => pacer.inTurn('t:a', budget, async () => ({ result: n })));
+			// The page's request takes two seconds
+			await new Promise((resolve) => setImmediate(resolve));
+			time.advance(2_000);
+			release();
+
+			await expect(Promise.all([page, ...run])).resolves.toEqual(['page', 1, 2, 3, 4]);
+			// The two seconds behind the page, then Hubstaff's four gaps: nothing taken twice
+			expect(time.slept).toEqual([
+				HUBSTAFF_DEFAULT_SPACING_MS,
+				HUBSTAFF_DEFAULT_SPACING_MS,
+				HUBSTAFF_DEFAULT_SPACING_MS,
+				HUBSTAFF_DEFAULT_SPACING_MS
+			]);
+			expect(budget.waitedMs).toBe(2_000 + 4 * HUBSTAFF_DEFAULT_SPACING_MS);
+		});
+
+		it('takes a gap once from a run whose request queued behind another caller after taking it', async () => {
+			const time = heldClock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const run = HubstaffWaitBudget.forSync();
+			pacer.holdUntil('t:a', time.now() + 900_000);
+
+			const first = pacer.inTurn('t:a', run, async () => ({ result: 'first' }));
+			// The first request has taken its 900 seconds and waits them out
+			await new Promise((resolve) => setImmediate(resolve));
+			const other = pacer.inTurn('t:a', HubstaffWaitBudget.forSync(), async () => ({ result: 'other' }));
+			const second = pacer.inTurn('t:a', run, async () => ({ result: 'second' }));
+			await new Promise((resolve) => setImmediate(resolve));
+			time.wake();
+
+			await expect(Promise.all([first, other, second])).resolves.toEqual(['first', 'other', 'second']);
+			// The 900 seconds once, then the other caller's gap the second waited behind, then its own gap
+			expect(run.waitedMs).toBe(900_000 + 2 * HUBSTAFF_DEFAULT_SPACING_MS);
+		});
+
+		it('keeps a run’s request queued behind another caller while a gap its run paid for lasts', async () => {
+			const time = heldClock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			// Fifty milliseconds are left once the first request took its five-second gap
+			const run = new HubstaffWaitBudget(5_050);
+			pacer.holdUntil('t:a', time.now() + 5_000);
+
+			const first = pacer.inTurn('t:a', run, async () => ({ result: 'first' }));
+			await new Promise((resolve) => setImmediate(resolve));
+			const other = pacer.inTurn('t:a', HubstaffWaitBudget.forSync(), async () => ({ result: 'other' }));
+			const second = pacer.inTurn('t:a', run, async () => ({ result: 'second' }));
+			let ended = false;
+			second.catch(() => undefined).finally(() => (ended = true));
+
+			// Longer than what is left, within the gap the run paid for: still queued
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			expect(ended).toBe(false);
+			time.wake();
+
+			await expect(Promise.all([first, other])).resolves.toEqual(['first', 'other']);
+			// Then the gaps behind the other caller do not fit what is left
+			await expect(second).rejects.toBeInstanceOf(HubstaffRateLimitedException);
+		});
+
 		it('keeps a request queued behind its own run waiting while the run’s budget has time left', async () => {
 			const time = clock();
 			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
@@ -271,6 +362,51 @@ describe('Hubstaff request pacing', () => {
 			await expect(second).rejects.toBeInstanceOf(HubstaffRateLimitedException);
 			release();
 			await expect(first).resolves.toBe('first');
+		});
+
+		it('keeps a request with milliseconds left queued behind its own run, checking nothing again', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const budget = new HubstaffWaitBudget(5);
+			let release: () => void = () => undefined;
+
+			const first = pacer.inTurn('t:a', budget, async () => {
+				await new Promise<void>((resolve) => (release = resolve));
+				return { result: 'first' };
+			});
+			const timers = jest.spyOn(global, 'setTimeout');
+			const second = pacer.inTurn('t:a', budget, async () => ({ result: 'second' }));
+			second.catch(() => undefined);
+
+			// Forty times what is left of the budget, while the first request takes its time
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			const started = timers.mock.calls.length;
+			timers.mockRestore();
+			release();
+
+			// The test's own timer only: the queued request started none
+			expect(started).toBe(1);
+			await expect(first).resolves.toBe('first');
+			// Then it needs Hubstaff's gap after the first, which the budget does not hold
+			await expect(second).rejects.toBeInstanceOf(HubstaffRateLimitedException);
+		});
+
+		it("tells a budget's listeners once nothing is left of it, and a late one at once", () => {
+			const budget = new HubstaffWaitBudget(10);
+			const early = jest.fn();
+			const stopped = jest.fn();
+			budget.onExhausted(early);
+			budget.onExhausted(stopped)();
+
+			budget.spend(4);
+			expect(early).not.toHaveBeenCalled();
+			budget.spend(6);
+			expect(early).toHaveBeenCalledTimes(1);
+			expect(stopped).not.toHaveBeenCalled();
+
+			const late = jest.fn();
+			budget.onExhausted(late);
+			expect(late).toHaveBeenCalledTimes(1);
 		});
 
 		it('holds the requests queued behind a "too many requests" answer for its pause', async () => {
