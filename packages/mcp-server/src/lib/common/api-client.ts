@@ -119,7 +119,10 @@ export class GauzyApiClient {
 						logger.warn('🔄 Received 401, attempting token refresh...');
 					}
 
-					const refreshed = await authManager.refreshToken();
+					// Another request refused with the same token may have started the refresh already: this one waits
+					// for it, no longer than it may wait for a sign-in in flight, and is sent again with what it gives
+					const waitMs = config ? this.getAuthWaitTimeout(config) : DEFAULT_AUTH_WAIT_MS;
+					const refreshed = await authManager.renewRefusedToken(waitMs);
 					if (refreshed && error.config) {
 						// Retry the original request with the new token
 						const token = authManager.getAccessToken();

@@ -355,6 +355,39 @@ describe('GauzyApiClient: a request issued while a sign-in or a token refresh is
 		});
 	});
 
+	describe('a token the API refuses', () => {
+		it('sends again, with the token the refresh gives, a request refused while another one refreshes it', async () => {
+			const refused = accessToken('refused');
+			const refreshed = accessToken('refreshed');
+			const refresh = heldAnswer();
+			serve({
+				login: () => signedIn(refused),
+				refresh: () => refresh.reply,
+				// The API no longer takes the token the client signed in with, though it has not expired
+				other: (request) =>
+					request.authorization === `Bearer ${refreshed}` ? { status: 200, data: RUNNING } : UNAUTHORIZED
+			});
+			const { apiClient } = await startServerSignedIn();
+
+			// Both leave with the same token and are refused: the first refusal starts a refresh, the second finds it
+			// in flight
+			const requests = [apiClient.get(TIMER_STATUS), apiClient.get(TIMER_STATUS)].map(outcomeOf);
+			await turns();
+			expect(tokensSentTo(TIMER_STATUS)).toEqual([`Bearer ${refused}`, `Bearer ${refused}`]);
+
+			refresh.give({ status: 200, data: { token: refreshed, refresh_token: 'refresh-2' } });
+
+			expect(await Promise.all(requests)).toEqual([RUNNING, RUNNING]);
+			expect(callsTo('/api/auth/refresh-token')).toHaveLength(1);
+			expect(tokensSentTo(TIMER_STATUS)).toEqual([
+				`Bearer ${refused}`,
+				`Bearer ${refused}`,
+				`Bearer ${refreshed}`,
+				`Bearer ${refreshed}`
+			]);
+		});
+	});
+
 	describe('a sign-in or a refresh that does not end', () => {
 		it('sends the request after the time a request may take, and says the sign-in was still in flight', async () => {
 			mockEnvironment.apiTimeout = 60;

@@ -461,12 +461,14 @@ export class AuthManager {
 	public async refreshToken(): Promise<boolean> {
 		const state = this.resolveState() ?? createAuthState();
 
-		// Prevent concurrent refresh attempts
+		// One refresh at a time: a caller that finds one in flight waits for it and takes what it gives. Two requests
+		// the API refused with the same token both ask for a refresh; the second used to fail at once instead of being
+		// sent again with the new token.
 		if (state.isRefreshInProgress) {
 			if (environment.debug) {
-				logger.warn('🔄 Token refresh already in progress, skipping duplicate attempt');
+				logger.warn('🔄 Token refresh already in progress, waiting for it');
 			}
-			return false;
+			return state.pendingRefresh ? await state.pendingRefresh : false;
 		}
 
 		// Do not start a refresh while logout is revoking the current token pair
@@ -571,6 +573,18 @@ export class AuthManager {
 			logger.log('API token exchanged again');
 		}
 		return true;
+	}
+
+	/**
+	 * Renew the current caller's token once the API refused it: start a refresh, or wait for the one in flight, for
+	 * `timeoutMs` at most, as a request waits for a sign-in in flight (see {@link ensureValidTokenOnceSettled}).
+	 *
+	 * @returns Whether it gave a new token to send the refused request again with. When the wait ends first, the
+	 * refresh goes on.
+	 */
+	public async renewRefusedToken(timeoutMs: number): Promise<boolean> {
+		const renewal = this.refreshToken();
+		return (await settlesWithin(renewal, timeoutMs)) && (await renewal);
 	}
 
 	/**
