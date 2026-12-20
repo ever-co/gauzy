@@ -146,6 +146,8 @@ describe('HubstaffService — credentials never reach a log line or an exception
 			}
 		};
 		const integrationSettings = { typeOrmIntegrationSettingRepository: repository };
+		// Waits are not slept: a retried or paced call answers at once, on a clock that moves by what it waited
+		let clock = 0;
 
 		return new HubstaffService(
 			http as never,
@@ -159,8 +161,11 @@ describe('HubstaffService — credentials never reach a log line or an exception
 			{ findOneByOptions: jest.fn(async () => ({ id: 'integration-1' })) } as never,
 			{} as never,
 			new HubstaffCredentialService(http as never, integrationSettings as never),
-			// Waits are not slept: a retried or paced call answers at once.
-			HubstaffApiClient.withClock(http as never, async () => undefined, () => 0)
+			HubstaffApiClient.withClock(
+				http as never,
+				async (ms: number) => void (clock += ms),
+				() => clock
+			)
 		);
 	}
 

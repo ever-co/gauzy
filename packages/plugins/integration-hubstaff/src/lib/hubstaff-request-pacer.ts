@@ -119,6 +119,11 @@ interface IPace {
 	pending: number;
 	/** How many of them wait with each budget: a run's requests share one. */
 	pendingByBudget: Map<HubstaffWaitBudget, number>;
+	/**
+	 * Until when each budget has been charged for waiting on this connection: a wait of its requests up to then is
+	 * taken already, by whichever of them waited for it.
+	 */
+	chargedUntil: WeakMap<HubstaffWaitBudget, number>;
 }
 
 /**
@@ -239,7 +244,7 @@ export class HubstaffRequestPacer {
 			let until = pace.nextAt;
 			let wait = until - this.now();
 			while (wait > 0) {
-				budget.spend(wait, new Date(until));
+				this.charge(pace, budget, this.now(), until, new Date(until));
 				await this.sleep(wait);
 				if (pace.nextAt <= until) {
 					break;
@@ -274,11 +279,12 @@ export class HubstaffRequestPacer {
 	 * Waits for the requests ahead in the connection's queue, at most what is left of `budget`.
 	 *
 	 * Behind requests of other budgets (a person's page, another caller), the time waited is taken from `budget`, less
-	 * what the budget was charged meanwhile: the queue and the gaps of its own requests ahead are part of that same
-	 * time, and they were taken already. Behind the requests of its own budget only (the other calls of one run,
-	 * started together), it is not: each of those takes its own wait for Hubstaff's gap from the budget as it leaves,
-	 * and the time this request spends behind them is that same time, which would otherwise be taken once per request
-	 * queued. Such a request waits for as long as the budget has time left, and ends with
+	 * the time it was charged for already on this connection: the gaps and the queue of its own requests ahead, before
+	 * or after it joined, are part of that same time. It waits out that time, then at most what is left.
+	 *
+	 * Behind the requests of its own budget only (the other calls of one run, started together), nothing is taken: each
+	 * of those takes its own wait for Hubstaff's gap from the budget as it leaves, and the time this request spends
+	 * behind them is that same time. Such a request waits for as long as the budget has time left, and ends with
 	 * {@link HubstaffRateLimitedException} once it has none.
 	 *
 	 * @param othersAhead Whether a request of another budget is ahead of it.
@@ -290,7 +296,6 @@ export class HubstaffRequestPacer {
 		othersAhead: boolean
 	): Promise<void> {
 		const startedAt = this.now();
-		const chargedBefore = budget.waitedMs;
 		await new Promise<void>((resolve, reject) => {
 			let settled = false;
 			let timer: ReturnType<typeof setTimeout> | undefined;
@@ -323,7 +328,9 @@ export class HubstaffRequestPacer {
 			// own run only, the time is the run's to spend: it waits on while the budget lasts.
 			if (othersAhead && !settled) {
 				clearTimeout(timer);
-				timer = setTimeout(outOfTime, budget.remainingMs);
+				// The time its own requests ahead already paid for is waited out as well, then what is left
+				const paid = Math.max(0, (pace.chargedUntil.get(budget) ?? 0) - startedAt);
+				timer = setTimeout(outOfTime, paid + budget.remainingMs);
 				(timer as { unref?: () => void }).unref?.();
 			}
 			previous.then(
@@ -332,9 +339,23 @@ export class HubstaffRequestPacer {
 			);
 		});
 		if (othersAhead) {
-			const uncounted = this.now() - startedAt - (budget.waitedMs - chargedBefore);
-			budget.spend(Math.min(budget.remainingMs, Math.max(0, uncounted)));
+			this.charge(pace, budget, startedAt, this.now());
 		}
+	}
+
+	/**
+	 * Takes from `budget` the part of a wait from `from` to `to` that it was not charged for on this connection yet:
+	 * the waits of one run's requests overlap (a request queued behind a gap another one waits for), and the time is
+	 * taken once. With `until`, a wait that does not fit what is left is refused; without, it takes at most what is
+	 * left.
+	 *
+	 * @throws HubstaffRateLimitedException with `until`, when the wait does not fit.
+	 */
+	private charge(pace: IPace, budget: HubstaffWaitBudget, from: number, to: number, until?: Date): void {
+		const charged = pace.chargedUntil.get(budget) ?? -Infinity;
+		const ms = Math.max(0, to - Math.max(from, charged));
+		budget.spend(until ? ms : Math.min(ms, budget.remainingMs), until);
+		pace.chargedUntil.set(budget, Math.max(charged, to));
 	}
 
 	/**
@@ -366,7 +387,8 @@ export class HubstaffRequestPacer {
 			spacingMs: HUBSTAFF_DEFAULT_SPACING_MS,
 			queue: Promise.resolve(),
 			pending: 0,
-			pendingByBudget: new Map()
+			pendingByBudget: new Map(),
+			chargedUntil: new WeakMap()
 		};
 		this.paces.set(key, pace);
 		this.forgetIdle(key);

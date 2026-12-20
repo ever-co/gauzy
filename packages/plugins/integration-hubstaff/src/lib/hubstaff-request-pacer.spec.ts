@@ -28,6 +28,27 @@ function clock(start = 1_000_000) {
 	};
 }
 
+/** A clock the test moves, whose first sleep lasts until the test ends it with `wake`. */
+function heldClock() {
+	const time = clock();
+	let wake: () => void = () => undefined;
+	const held = new Promise<void>((resolve) => (wake = resolve));
+	let first = true;
+	return {
+		...time,
+		sleep: async (ms: number) => {
+			if (!first) {
+				return time.sleep(ms);
+			}
+			first = false;
+			time.slept.push(ms);
+			await held;
+			time.advance(ms);
+		},
+		wake: () => wake()
+	};
+}
+
 describe('Hubstaff request pacing', () => {
 	describe('spacingFrom', () => {
 		it('shares the time until the reset out over the requests left', () => {
@@ -259,6 +280,49 @@ describe('Hubstaff request pacing', () => {
 				HUBSTAFF_DEFAULT_SPACING_MS
 			]);
 			expect(budget.waitedMs).toBe(2_000 + 4 * HUBSTAFF_DEFAULT_SPACING_MS);
+		});
+
+		it('takes a gap once from a run whose request queued behind another caller after taking it', async () => {
+			const time = heldClock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const run = HubstaffWaitBudget.forSync();
+			pacer.holdUntil('t:a', time.now() + 900_000);
+
+			const first = pacer.inTurn('t:a', run, async () => ({ result: 'first' }));
+			// The first request has taken its 900 seconds and waits them out
+			await new Promise((resolve) => setImmediate(resolve));
+			const other = pacer.inTurn('t:a', HubstaffWaitBudget.forSync(), async () => ({ result: 'other' }));
+			const second = pacer.inTurn('t:a', run, async () => ({ result: 'second' }));
+			await new Promise((resolve) => setImmediate(resolve));
+			time.wake();
+
+			await expect(Promise.all([first, other, second])).resolves.toEqual(['first', 'other', 'second']);
+			// The 900 seconds once, then the other caller's gap the second waited behind, then its own gap
+			expect(run.waitedMs).toBe(900_000 + 2 * HUBSTAFF_DEFAULT_SPACING_MS);
+		});
+
+		it('keeps a run’s request queued behind another caller while a gap its run paid for lasts', async () => {
+			const time = heldClock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			// Fifty milliseconds are left once the first request took its five-second gap
+			const run = new HubstaffWaitBudget(5_050);
+			pacer.holdUntil('t:a', time.now() + 5_000);
+
+			const first = pacer.inTurn('t:a', run, async () => ({ result: 'first' }));
+			await new Promise((resolve) => setImmediate(resolve));
+			const other = pacer.inTurn('t:a', HubstaffWaitBudget.forSync(), async () => ({ result: 'other' }));
+			const second = pacer.inTurn('t:a', run, async () => ({ result: 'second' }));
+			let ended = false;
+			second.catch(() => undefined).finally(() => (ended = true));
+
+			// Longer than what is left, within the gap the run paid for: still queued
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			expect(ended).toBe(false);
+			time.wake();
+
+			await expect(Promise.all([first, other])).resolves.toEqual(['first', 'other']);
+			// Then the gaps behind the other caller do not fit what is left
+			await expect(second).rejects.toBeInstanceOf(HubstaffRateLimitedException);
 		});
 
 		it('keeps a request queued behind its own run waiting while the run’s budget has time left', async () => {
