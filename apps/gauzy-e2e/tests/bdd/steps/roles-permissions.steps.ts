@@ -30,7 +30,7 @@ import { PermissionGroups, PermissionsEnum } from '../../../../../packages/contr
  * Since the roles & permissions polish (#10526, 09ecd8e5aa) the cards are split into titled sections
  * (apps/gauzy/.../roles-permissions/permission-sections.ts, toPermissionSections): the toggles are in
  * SECTION order, not PermissionGroups order, and every permission is rendered ONCE — PermissionGroups.GENERAL
- * lists ORG_TAGS_EDIT twice, which is why the card rendered 306 toggles for a 307-entry list. An index into
+ * lists ORG_TAGS_EDIT twice, while the screen renders a single toggle for that permission. An index into
  * PermissionGroups therefore no longer names the toggle at that position. So each toggle is identified by
  * the label it renders, `ORGANIZATIONS_PAGE.PERMISSIONS.<permission>` in en.json (the suite runs in
  * English; the labels of all catalogue permissions are distinct), and per card the test asserts:
@@ -53,7 +53,7 @@ import { PermissionGroups, PermissionsEnum } from '../../../../../packages/contr
 const GENERAL_PERMISSIONS: readonly PermissionsEnum[] = [...new Set(PermissionGroups.GENERAL)];
 const ADMINISTRATION_PERMISSIONS: readonly PermissionsEnum[] = [...new Set(PermissionGroups.ADMINISTRATION)];
 // roles-permissions.component.ts#getAdministrationPermissions() hides these when the WEB bundle is built
-// with environment.DEMO on (the stage/CI bundle is: its ADMINISTRATION card shows 61 of 62). The test
+// with environment.DEMO on. Filter the catalogue by permission so new entries stay covered. The test
 // cannot know which bundle it is pointed at, so it accepts either variant of that card (see verifyCard).
 const DEMO_HIDDEN_PERMISSIONS = new Set<PermissionsEnum>([
 	PermissionsEnum.ACCESS_DELETE_ACCOUNT,
