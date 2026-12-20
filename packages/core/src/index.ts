@@ -239,6 +239,7 @@ export type { IInviteScope } from './lib/invite/invite-lifecycle.service';
 // admin memberships), for a package that creates a workspace a person confirmed elsewhere: the Ever ID sign-in
 // plugin's workspace provisioning. `@nestjs/cqrs` dispatches on the constructor, so a copy would reach no handler.
 export { OrganizationCreateCommand } from './lib/organization/commands/organization.create.command';
+export { OrganizationUpdateCommand } from './lib/organization/commands/organization.update.command';
 export { OrganizationTeamCreateCommand } from './lib/organization-team/commands/organization-team.create.command';
 // The membership check a REST DTO makes through `@IsOrganizationBelongsToUser()`, for a package that resolves the
 // organization from a stored record rather than from the request (an integration ID, for instance).
