@@ -91,6 +91,8 @@ interface IPace {
 	spacingMs: number;
 	/** The tail of its queue: requests of one connection leave one after the other. */
 	queue: Promise<void>;
+	/** How many requests are running or waiting for their turn. */
+	pending: number;
 }
 
 /**
@@ -185,7 +187,11 @@ export class HubstaffRequestPacer {
 
 	/**
 	 * Runs `request` in the connection's turn: after the requests of the same connection before it, and after the
-	 * gap Hubstaff's limit asks for. The gap is taken from `budget`.
+	 * gap Hubstaff's limit asks for. The time spent waiting, in the queue and for the gap, is taken from `budget`: a
+	 * request that would wait longer than its budget allows ends with {@link HubstaffRateLimitedException} instead.
+	 *
+	 * A request that is answered "too many requests" should call {@link holdUntil} before it settles, so the
+	 * connection's next request already waits for the pause.
 	 *
 	 * @param key The connection (tenant and connection id).
 	 * @param budget What the caller may still wait.
@@ -194,14 +200,24 @@ export class HubstaffRequestPacer {
 	async inTurn<T>(key: string, budget: HubstaffWaitBudget, request: () => Promise<{ result: T; headers?: unknown }>): Promise<T> {
 		const pace = this.pace(key);
 		const previous = pace.queue;
-		let done: () => void = () => undefined;
-		pace.queue = new Promise<void>((resolve) => (done = resolve));
+		let release: () => void = () => undefined;
+		const mine = new Promise<void>((resolve) => (release = resolve));
+		// The next request waits for the one before this one as well, should this one give up while queued.
+		pace.queue = previous.then(() => mine);
+		pace.pending++;
 		try {
-			await previous;
-			const wait = Math.max(0, pace.nextAt - this.now());
-			if (wait > 0) {
-				budget.spend(wait, new Date(pace.nextAt));
+			await this.waitInQueue(pace, previous, budget);
+			// A pause can be set while this request sleeps: it is checked again before the request leaves.
+			let until = pace.nextAt;
+			let wait = until - this.now();
+			while (wait > 0) {
+				budget.spend(wait, new Date(until));
 				await this.sleep(wait);
+				if (pace.nextAt <= until) {
+					break;
+				}
+				wait = pace.nextAt - Math.max(this.now(), until);
+				until = pace.nextAt;
 			}
 			try {
 				const { result, headers } = await request();
@@ -211,11 +227,37 @@ export class HubstaffRequestPacer {
 				pace.spacingMs = Math.max(pace.spacingMs, HUBSTAFF_DEFAULT_SPACING_MS);
 				throw error;
 			} finally {
-				pace.nextAt = this.now() + pace.spacingMs;
+				// Never shorter than a pause the request set.
+				pace.nextAt = Math.max(pace.nextAt, this.now() + pace.spacingMs);
 			}
 		} finally {
-			done();
+			pace.pending--;
+			release();
 		}
+	}
+
+	/**
+	 * Waits for the requests ahead in the connection's queue, at most what is left of `budget`; the time waited is
+	 * taken from it.
+	 */
+	private async waitInQueue(pace: IPace, previous: Promise<void>, budget: HubstaffWaitBudget): Promise<void> {
+		const startedAt = this.now();
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const outOfTime = new Promise<'out'>((resolve) => {
+			timer = setTimeout(() => resolve('out'), budget.remainingMs);
+			(timer as { unref?: () => void }).unref?.();
+		});
+		try {
+			const ended = await Promise.race([previous.then(() => 'turn' as const), outOfTime]);
+			if (ended === 'out') {
+				throw new HubstaffRateLimitedException(
+					new Date(Math.max(pace.nextAt, Date.now() + HUBSTAFF_DEFAULT_SPACING_MS))
+				);
+			}
+		} finally {
+			clearTimeout(timer);
+		}
+		budget.spend(Math.min(budget.remainingMs, Math.max(0, this.now() - startedAt)));
 	}
 
 	/**
@@ -242,12 +284,30 @@ export class HubstaffRequestPacer {
 			this.paces.set(key, pace);
 			return pace;
 		}
-		pace = { nextAt: 0, spacingMs: HUBSTAFF_DEFAULT_SPACING_MS, queue: Promise.resolve() };
+		pace = { nextAt: 0, spacingMs: HUBSTAFF_DEFAULT_SPACING_MS, queue: Promise.resolve(), pending: 0 };
 		this.paces.set(key, pace);
-		while (this.paces.size > HUBSTAFF_PACER_MAX_ENTRIES) {
-			const oldest = this.paces.keys().next().value;
-			this.paces.delete(oldest);
-		}
+		this.forgetIdle(key);
 		return pace;
+	}
+
+	/**
+	 * Forgets the least recently used connections past {@link HUBSTAFF_PACER_MAX_ENTRIES}, only those with no request
+	 * running or queued and no gap or pause still to keep: a busy connection is never forgotten.
+	 *
+	 * @param keep The connection just added.
+	 */
+	private forgetIdle(keep: string): void {
+		if (this.paces.size <= HUBSTAFF_PACER_MAX_ENTRIES) {
+			return;
+		}
+		const now = this.now();
+		for (const [key, pace] of this.paces) {
+			if (this.paces.size <= HUBSTAFF_PACER_MAX_ENTRIES) {
+				return;
+			}
+			if (key !== keep && pace.pending === 0 && pace.nextAt <= now) {
+				this.paces.delete(key);
+			}
+		}
 	}
 }

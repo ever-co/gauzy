@@ -190,5 +190,97 @@ describe('Hubstaff request pacing', () => {
 
 			expect(pacer.size).toBe(HUBSTAFF_PACER_MAX_ENTRIES);
 		});
+
+		it('ends a request queued behind others with 429 once its budget is spent waiting, and keeps the queue in order', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const order: string[] = [];
+			let release: () => void = () => undefined;
+
+			const sync = pacer.inTurn('t:a', HubstaffWaitBudget.forSync(), async () => {
+				order.push('sync starts');
+				await new Promise<void>((resolve) => (release = resolve));
+				order.push('sync ends');
+				return { result: 'sync' };
+			});
+			const picker = pacer.inTurn('t:a', new HubstaffWaitBudget(30), async () => {
+				order.push('picker starts');
+				return { result: 'picker' };
+			});
+			const next = pacer.inTurn('t:a', HubstaffWaitBudget.forSync(), async () => {
+				order.push('next starts');
+				return { result: 'next' };
+			});
+
+			await expect(picker).rejects.toBeInstanceOf(HubstaffRateLimitedException);
+			await new Promise((resolve) => setImmediate(resolve));
+			expect(order).toEqual(['sync starts']);
+
+			release();
+			await expect(Promise.all([sync, next])).resolves.toEqual(['sync', 'next']);
+			expect(order).toEqual(['sync starts', 'sync ends', 'next starts']);
+		});
+
+		it('holds the requests queued behind a "too many requests" answer for its pause', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const budget = HubstaffWaitBudget.forSync();
+			const refused = new Error('429');
+
+			const first = pacer.inTurn('t:a', budget, async () => {
+				pacer.holdUntil('t:a', time.now() + 40_000);
+				throw refused;
+			});
+			const second = pacer.inTurn('t:a', budget, answer());
+
+			await expect(first).rejects.toBe(refused);
+			await expect(second).resolves.toBe('ok');
+			expect(time.slept).toEqual([40_000]);
+		});
+
+		it('checks a pause set while a request slept before it leaves', async () => {
+			const time = clock();
+			const slept: number[] = [];
+			let pacer: HubstaffRequestPacer;
+			const sleep = async (ms: number) => {
+				slept.push(ms);
+				time.advance(ms);
+				if (slept.length === 1) {
+					pacer.holdUntil('t:a', time.now() + 10_000);
+				}
+			};
+			pacer = new HubstaffRequestPacer(sleep, time.now);
+			pacer.holdUntil('t:a', time.now() + 2_000);
+
+			await pacer.inTurn('t:a', HubstaffWaitBudget.forSync(), answer());
+
+			expect(slept).toEqual([2_000, 10_000]);
+		});
+
+		it('never forgets a connection with a request running', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const order: string[] = [];
+			let release: () => void = () => undefined;
+
+			const first = pacer.inTurn('t:busy', HubstaffWaitBudget.forSync(), async () => {
+				await new Promise<void>((resolve) => (release = resolve));
+				order.push('first ends');
+				return { result: 1 };
+			});
+			for (let index = 0; index < HUBSTAFF_PACER_MAX_ENTRIES + 5; index++) {
+				pacer.holdUntil(`t:${index}`, 0);
+			}
+			const second = pacer.inTurn('t:busy', HubstaffWaitBudget.forSync(), async () => {
+				order.push('second starts');
+				return { result: 2 };
+			});
+			await new Promise((resolve) => setImmediate(resolve));
+			release();
+
+			await expect(Promise.all([first, second])).resolves.toEqual([1, 2]);
+			expect(order).toEqual(['first ends', 'second starts']);
+			expect(pacer.size).toBe(HUBSTAFF_PACER_MAX_ENTRIES);
+		});
 	});
 });

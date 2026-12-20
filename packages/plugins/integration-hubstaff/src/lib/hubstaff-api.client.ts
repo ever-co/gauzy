@@ -102,29 +102,33 @@ export class HubstaffApiClient {
 		for (;;) {
 			try {
 				return await this.pacer.inTurn(key, budget, async () => {
-					const response: AxiosResponse<T> = await firstValueFrom(
-						this._httpService.get<T>(path, {
-							headers: { Authorization: `Bearer ${token}` },
-							timeout: HUBSTAFF_REQUEST_TIMEOUT_MS
-						})
-					);
-					return { result: response.data, headers: response.headers };
+					try {
+						const response: AxiosResponse<T> = await firstValueFrom(
+							this._httpService.get<T>(path, {
+								headers: { Authorization: `Bearer ${token}` },
+								timeout: HUBSTAFF_REQUEST_TIMEOUT_MS
+							})
+						);
+						return { result: response.data, headers: response.headers };
+					} catch (error) {
+						// The pause is set before the connection's next request is let go, so that one waits for it too.
+						const pause = this.pauseAsked(error);
+						if (pause !== undefined) {
+							this.pacer.holdUntil(key, this.now() + pause);
+						}
+						throw error;
+					}
 				});
 			} catch (error) {
 				const failure = describeHubstaffFailure(error);
-				const answered = isAxiosError(error) && !!error.response;
+				const pause = this.pauseAsked(error);
 
-				if (answered && failure.status === HttpStatus.TOO_MANY_REQUESTS) {
-					const wait = Math.min(
-						retryAfterMs(isAxiosError(error) ? error.response?.headers : undefined, this.now()) ??
-							HUBSTAFF_RETRY_WAITS_MS[0],
-						HUBSTAFF_MAX_RETRY_AFTER_MS
-					);
-					this.logger.warn(`${formatHubstaffFailure('fetch', failure)}: waiting ${Math.round(wait / 1000)} s`);
+				if (pause !== undefined) {
 					// The connection's next turn waits until then, and that wait is taken from the budget.
-					this.pacer.holdUntil(key, this.now() + wait);
+					this.logger.warn(`${formatHubstaffFailure('fetch', failure)}: waiting ${Math.round(pause / 1000)} s`);
 					continue;
 				}
+				const answered = isAxiosError(error) && !!error.response;
 
 				const passing = isAxiosError(error) && (!answered || RETRIED_STATUSES.has(failure.status));
 				if (passing && retries < HUBSTAFF_MAX_RETRIES) {
@@ -143,6 +147,22 @@ export class HubstaffApiClient {
 				throw error;
 			}
 		}
+	}
+
+	/**
+	 * The pause a "too many requests" answer asks for: its `Retry-After`, two seconds when it gives none, at most
+	 * {@link HUBSTAFF_MAX_RETRY_AFTER_MS}; `undefined` for any other outcome.
+	 *
+	 * @param error What the request threw.
+	 */
+	private pauseAsked(error: unknown): number | undefined {
+		if (!isAxiosError(error) || error.response?.status !== HttpStatus.TOO_MANY_REQUESTS) {
+			return undefined;
+		}
+		return Math.min(
+			retryAfterMs(error.response.headers, this.now()) ?? HUBSTAFF_RETRY_WAITS_MS[0],
+			HUBSTAFF_MAX_RETRY_AFTER_MS
+		);
 	}
 
 	/**
