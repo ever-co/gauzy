@@ -273,6 +273,51 @@ describe('Hubstaff request pacing', () => {
 			await expect(first).resolves.toBe('first');
 		});
 
+		it('keeps a request with milliseconds left queued behind its own run, checking nothing again', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const budget = new HubstaffWaitBudget(5);
+			let release: () => void = () => undefined;
+
+			const first = pacer.inTurn('t:a', budget, async () => {
+				await new Promise<void>((resolve) => (release = resolve));
+				return { result: 'first' };
+			});
+			const timers = jest.spyOn(global, 'setTimeout');
+			const second = pacer.inTurn('t:a', budget, async () => ({ result: 'second' }));
+			second.catch(() => undefined);
+
+			// Forty times what is left of the budget, while the first request takes its time
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			const started = timers.mock.calls.length;
+			timers.mockRestore();
+			release();
+
+			// The test's own timer only: the queued request started none
+			expect(started).toBe(1);
+			await expect(first).resolves.toBe('first');
+			// Then it needs Hubstaff's gap after the first, which the budget does not hold
+			await expect(second).rejects.toBeInstanceOf(HubstaffRateLimitedException);
+		});
+
+		it("tells a budget's listeners once nothing is left of it, and a late one at once", () => {
+			const budget = new HubstaffWaitBudget(10);
+			const early = jest.fn();
+			const stopped = jest.fn();
+			budget.onExhausted(early);
+			budget.onExhausted(stopped)();
+
+			budget.spend(4);
+			expect(early).not.toHaveBeenCalled();
+			budget.spend(6);
+			expect(early).toHaveBeenCalledTimes(1);
+			expect(stopped).not.toHaveBeenCalled();
+
+			const late = jest.fn();
+			budget.onExhausted(late);
+			expect(late).toHaveBeenCalledTimes(1);
+		});
+
 		it('holds the requests queued behind a "too many requests" answer for its pause', async () => {
 			const time = clock();
 			const pacer = new HubstaffRequestPacer(time.sleep, time.now);

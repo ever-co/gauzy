@@ -26,6 +26,7 @@ export const HUBSTAFF_PACER_MAX_ENTRIES = 1_000;
  */
 export class HubstaffWaitBudget {
 	private spentMs = 0;
+	private readonly exhaustedListeners = new Set<() => void>();
 
 	constructor(readonly limitMs: number) {}
 
@@ -61,6 +62,29 @@ export class HubstaffWaitBudget {
 			throw new HubstaffRateLimitedException(until ?? new Date(Date.now() + ms));
 		}
 		this.spentMs += ms;
+		if (this.remainingMs <= 0) {
+			const listeners = [...this.exhaustedListeners];
+			this.exhaustedListeners.clear();
+			for (const listener of listeners) {
+				listener();
+			}
+		}
+	}
+
+	/**
+	 * Calls `listener` once nothing is left of the budget: at once when nothing is left now.
+	 *
+	 * @returns What stops the listening.
+	 */
+	onExhausted(listener: () => void): () => void {
+		if (this.remainingMs <= 0) {
+			listener();
+			return () => undefined;
+		}
+		this.exhaustedListeners.add(listener);
+		return () => {
+			this.exhaustedListeners.delete(listener);
+		};
 	}
 }
 
@@ -264,28 +288,46 @@ export class HubstaffRequestPacer {
 		othersAhead: boolean
 	): Promise<void> {
 		const startedAt = this.now();
-		const turn = previous.then(() => 'turn' as const);
-		for (;;) {
+		await new Promise<void>((resolve, reject) => {
+			let settled = false;
 			let timer: ReturnType<typeof setTimeout> | undefined;
-			const outOfTime = new Promise<'out'>((resolve) => {
-				timer = setTimeout(() => resolve('out'), budget.remainingMs);
+			let stopListening: () => void = () => undefined;
+			const settle = (end: () => void) => {
+				if (settled) {
+					return;
+				}
+				settled = true;
+				clearTimeout(timer);
+				stopListening();
+				end();
+			};
+			const outOfTime = () =>
+				settle(() =>
+					reject(
+						new HubstaffRateLimitedException(
+							new Date(Math.max(pace.nextAt, this.now() + HUBSTAFF_DEFAULT_SPACING_MS))
+						)
+					)
+				);
+			// The budget says when nothing is left of it: a request does not check again and again, however little
+			// is left while the requests ahead take their time. A turn come meanwhile still goes first.
+			stopListening = budget.onExhausted(() => {
+				clearTimeout(timer);
+				timer = setTimeout(outOfTime, 0);
 				(timer as { unref?: () => void }).unref?.();
 			});
-			try {
-				const ended = await Promise.race([turn, outOfTime]);
-				if (ended === 'turn') {
-					break;
-				}
-				// Behind its own run only, the time is the run's to spend: it waits on while the budget lasts.
-				if (othersAhead || budget.remainingMs <= 0) {
-					throw new HubstaffRateLimitedException(
-						new Date(Math.max(pace.nextAt, this.now() + HUBSTAFF_DEFAULT_SPACING_MS))
-					);
-				}
-			} finally {
+			// Behind another budget's requests, the wait is this budget's own: at most what is left of it. Behind its
+			// own run only, the time is the run's to spend: it waits on while the budget lasts.
+			if (othersAhead && !settled) {
 				clearTimeout(timer);
+				timer = setTimeout(outOfTime, budget.remainingMs);
+				(timer as { unref?: () => void }).unref?.();
 			}
-		}
+			previous.then(
+				() => settle(resolve),
+				(error: unknown) => settle(() => reject(error))
+			);
+		});
 		if (othersAhead) {
 			budget.spend(Math.min(budget.remainingMs, Math.max(0, this.now() - startedAt)));
 		}
