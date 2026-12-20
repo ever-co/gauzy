@@ -1,12 +1,15 @@
 import { NotFoundException } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
+import { ActorTypeEnum } from '@gauzy/contracts';
 import {
 	IntegrationMapSyncEntityCommand,
 	IntegrationMapSyncTimeLogCommand,
 	IntegrationMapSyncTimeSlotCommand,
 	IntegrationTenantSyncService,
-	RequestContext
+	RequestContext,
+	TimeLogDeleteCommand,
+	TimeLogUpdateCommand
 } from '@gauzy/core';
 import { HubstaffService, hubstaffSyncCounts } from './hubstaff.service';
 
@@ -381,21 +384,52 @@ describe('HubstaffService — tracked time is imported per person, in windows of
 });
 
 /**
- * Time imported before sessions were kept per person and task stored a person's touching tasks as one log, under
- * another slot's id. Importing the same hours again must not add a second log over them.
+ * A session is stored in the Hubstaff time already stored for its person: the same hours are never stored twice, a
+ * grown or bridging session grows the imported log through the platform's update and deletion (recorded as "Hubstaff
+ * sync"), and approved or edited time is never changed.
  */
-describe('HubstaffService.syncTimeLogs — time an earlier import covers is not imported again', () => {
-	const session = {
-		id: '501',
+describe('HubstaffService.syncTimeLogs — sessions grow the time imported before them', () => {
+	const at = (hhmm: string) => new Date(`2026-11-02T${hhmm}:00Z`);
+	const IMPORTED = at('12:00');
+	const session = (from: string, to: string, id = '501') => ({
+		id,
 		user_id: 7,
 		task_id: 900,
 		logType: 'TRACKED',
-		startedAt: new Date('2026-11-02T09:00:00Z'),
-		stoppedAt: new Date('2026-11-02T09:10:00Z'),
-		timeSlots: [{ id: 501 }]
-	};
-	const setup = ({ ownMap = null as object | null, overlapping = [] as Array<{ id: string }>, importedIds = [] as string[] } = {}) => {
-		const execute = jest.fn(async (command: any) => ({ id: 'map-new', command }));
+		startedAt: at(from),
+		stoppedAt: at(to),
+		timeSlots: [{ id: 9001 }, { id: 9002 }]
+	});
+	const row = (id: string, from: string, to: string, extra: Record<string, unknown> = {}) => ({
+		id,
+		startedAt: at(from),
+		stoppedAt: at(to),
+		projectId: 'project-a',
+		taskId: 'task-900',
+		updatedAt: IMPORTED,
+		editedAt: null,
+		timesheet: { status: 'PENDING', isBilled: false },
+		timeSlots: [{ id: `${id}-slot` }],
+		...extra
+	});
+	const setup = ({
+		rows = [] as ReturnType<typeof row>[],
+		importedIds = [] as string[],
+		ownMap = null as { id: string; gauzyId: string } | null,
+		underLock = undefined as Record<string, unknown> | undefined
+	} = {}) => {
+		const commands: any[] = [];
+		const execute = jest.fn(async (command: any) => {
+			commands.push(command);
+			if (command instanceof TimeLogUpdateCommand && command.options.assertBeforeWrite) {
+				const current = { id: command.id, updatedAt: IMPORTED, editedAt: null, ...underLock };
+				const manager = {
+					getRepository: () => ({ findOne: async () => ({ timesheet: underLock?.timesheet ?? { status: 'PENDING' } }) })
+				};
+				await command.options.assertBeforeWrite(manager as never, current as never);
+			}
+			return { id: 'map-new', command };
+		});
 		const integrationMaps = {
 			findOneByOptions: jest.fn(async () => {
 				if (ownMap) {
@@ -403,10 +437,27 @@ describe('HubstaffService.syncTimeLogs — time an earlier import covers is not 
 				}
 				throw new NotFoundException();
 			}),
-			find: jest.fn(async () => importedIds.map((gauzyId) => ({ gauzyId }))),
-			findOneOrFailByOptions: jest.fn(async () => ({ success: false }))
+			find: jest.fn(async ({ where }: any) =>
+				where.entity === 'TimeSlot'
+					? [{ gauzyId: 'slot-a' }, { gauzyId: 'slot-b' }]
+					: importedIds.map((gauzyId) => ({ id: `map-${gauzyId}`, gauzyId, createdAt: IMPORTED }))
+			),
+			findOneOrFailByOptions: jest.fn(async () => ({ success: true, record: { gauzyId: 'task-900' } })),
+			update: jest.fn(async () => undefined)
 		};
-		const timeLogs = { typeOrmTimeLogRepository: { find: jest.fn(async () => overlapping) } };
+		const linked = new Map<string, string[]>();
+		const timeLogRepository = {
+			target: 'TimeLog',
+			find: jest.fn(async ({ relations }: any) => (relations?.timeSlots ? rows.filter((r) => r.id !== rows[0]?.id) : rows)),
+			createQueryBuilder: () => ({
+				relation: () => ({
+					of: (logId: string) => ({
+						loadMany: async () => (linked.get(logId) ?? []).map((id) => ({ id })),
+						add: async (ids: string[]) => linked.set(logId, [...(linked.get(logId) ?? []), ...ids])
+					})
+				})
+			})
+		};
 		const service = new HubstaffService(
 			{} as never,
 			{ execute } as never,
@@ -420,52 +471,159 @@ describe('HubstaffService.syncTimeLogs — time an earlier import covers is not 
 			{} as never,
 			{} as never,
 			{} as never,
-			timeLogs as never
+			{ typeOrmTimeLogRepository: timeLogRepository } as never
 		);
 		jest.spyOn(service as any, '_getEmployeeByHubstaffUserId').mockResolvedValue({ gauzyId: 'employee-7' });
 		const slots = jest.spyOn(service, 'syncTimeSlots').mockResolvedValue([]);
-		return { service, execute, slots, timeLogs };
+		const run = (from: string, to: string) =>
+			service.syncTimeLogs([session(from, to)], 'token', 'integration-1', 'org-1', 'project-a');
+		return { run, commands, slots, linked, integrationMaps, timeLogRepository };
 	};
-	const run = (service: HubstaffService) => service.syncTimeLogs([session], 'token', 'integration-1', 'org-1', 'project-a');
+	const ofType = (commands: any[], type: Function) => commands.filter((command) => command instanceof type);
 
-	it('maps the session to the log this connection imported earlier over its time, and creates nothing', async () => {
-		const { service, execute, slots } = setup({ overlapping: [{ id: 'log-combined' }], importedIds: ['log-combined'] });
+	it('creates a log of its own when no imported time is over or next to it', async () => {
+		const { run, commands } = setup();
 
-		await run(service);
+		await run('09:00', '10:00');
 
-		expect(execute).toHaveBeenCalledTimes(1);
-		const [[command]] = execute.mock.calls as any;
-		expect(command).toBeInstanceOf(IntegrationMapSyncEntityCommand);
-		expect(command.input).toEqual(expect.objectContaining({ gauzyId: 'log-combined', sourceId: '501', entity: 'TimeLog' }));
+		expect(ofType(commands, IntegrationMapSyncTimeLogCommand)).toHaveLength(1);
+		expect(ofType(commands, TimeLogUpdateCommand)).toHaveLength(0);
+	});
+
+	it('grows the imported log of a session that came back longer, as "Hubstaff sync", and maps the session to it', async () => {
+		const { run, commands, linked } = setup({ rows: [row('log-1', '09:00', '09:30')], importedIds: ['log-1'] });
+
+		await run('09:00', '10:00');
+
+		const [update] = ofType(commands, TimeLogUpdateCommand);
+		expect(update.id).toBe('log-1');
+		expect(update.input).toEqual({ startedAt: at('09:00'), stoppedAt: at('10:00') });
+		expect(update.history.actor).toEqual({ type: ActorTypeEnum.System, name: 'Hubstaff sync' });
+		expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b']);
+		const [map] = ofType(commands, IntegrationMapSyncEntityCommand);
+		expect(map.input).toEqual(expect.objectContaining({ gauzyId: 'log-1', sourceId: '501', entity: 'TimeLog' }));
+		expect(ofType(commands, IntegrationMapSyncTimeLogCommand)).toHaveLength(0);
+	});
+
+	it('writes the map of a grown log again, so the next import does not read the log as changed by a person', async () => {
+		const { run, integrationMaps } = setup({
+			rows: [row('log-1', '09:00', '09:30')],
+			importedIds: ['log-1'],
+			ownMap: { id: 'map-own', gauzyId: 'log-1' }
+		});
+
+		await run('09:00', '10:00');
+
+		expect(integrationMaps.update).toHaveBeenCalledWith('map-own', { gauzyId: 'log-1' });
+	});
+
+	it('changes nothing when the same window is imported again', async () => {
+		const { run, commands, slots, integrationMaps } = setup({
+			rows: [row('log-1', '09:00', '10:00')],
+			importedIds: ['log-1'],
+			ownMap: { id: 'map-own', gauzyId: 'log-1' }
+		});
+
+		await run('09:00', '10:00');
+
+		expect(commands).toHaveLength(0);
+		expect(slots).not.toHaveBeenCalled();
+		expect(integrationMaps.update).not.toHaveBeenCalled();
+	});
+
+	it('joins the logs a session bridges: the first grows, keeps the second one\'s slots, the second is deleted (soft)', async () => {
+		const { run, commands, linked, integrationMaps } = setup({
+			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
+			importedIds: ['log-1', 'log-2']
+		});
+
+		await run('09:20', '10:10');
+
+		const [update] = ofType(commands, TimeLogUpdateCommand);
+		expect(update.input).toEqual({ startedAt: at('09:00'), stoppedAt: at('10:30') });
+		expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b', 'log-2-slot']);
+		const [deletion] = ofType(commands, TimeLogDeleteCommand);
+		expect(deletion.ids.map(({ id }: { id: string }) => id)).toEqual(['log-2']);
+		expect(deletion.forceDelete).toBe(false);
+		expect(deletion.history.actor).toEqual({ type: ActorTypeEnum.System, name: 'Hubstaff sync' });
+		expect(integrationMaps.update).toHaveBeenCalledWith('map-log-2', { gauzyId: 'log-1' });
+	});
+
+	it('leaves an approved log over the session as it is, and stores nothing of the session', async () => {
+		const { run, commands, slots } = setup({
+			rows: [row('log-1', '09:00', '09:30', { timesheet: { status: 'APPROVED' } })],
+			importedIds: ['log-1']
+		});
+
+		const result = await run('09:00', '10:00');
+
+		expect(commands).toHaveLength(0);
+		expect(slots).not.toHaveBeenCalled();
+		expect(result).toEqual([]);
+	});
+
+	it('leaves a log a person changed after its import as it is', async () => {
+		const { run, commands } = setup({
+			rows: [row('log-1', '09:00', '09:30', { updatedAt: at('13:00') })],
+			importedIds: ['log-1']
+		});
+
+		await run('09:00', '10:00');
+
+		expect(commands).toHaveLength(0);
+	});
+
+	it('writes nothing more when the log was changed or approved while the session was stored', async () => {
+		for (const underLock of [{ editedAt: at('13:00') }, { timesheet: { status: 'APPROVED' } }]) {
+			const { run, commands, slots, linked } = setup({
+				rows: [row('log-1', '09:00', '09:30')],
+				importedIds: ['log-1'],
+				underLock
+			});
+
+			const result = await run('09:00', '10:00');
+
+			expect(ofType(commands, TimeLogUpdateCommand)).toHaveLength(1);
+			expect(ofType(commands, IntegrationMapSyncEntityCommand)).toHaveLength(0);
+			expect(slots).not.toHaveBeenCalled();
+			expect(linked.size).toBe(0);
+			expect(result).toEqual([]);
+		}
+	});
+
+	it('maps a session to the combined log an earlier import stored for touching tasks, and creates nothing', async () => {
+		const { run, commands, slots } = setup({
+			rows: [row('combined', '09:00', '10:00', { taskId: 'task-other' })],
+			importedIds: ['combined']
+		});
+
+		await run('09:20', '09:40');
+
+		expect(commands).toHaveLength(1);
+		expect(commands[0]).toBeInstanceOf(IntegrationMapSyncEntityCommand);
+		expect(commands[0].input).toEqual(expect.objectContaining({ gauzyId: 'combined', sourceId: '501' }));
 		expect(slots).not.toHaveBeenCalled();
 	});
 
-	it('imports the session when the time over it was not imported by this connection', async () => {
-		const { service, execute } = setup({ overlapping: [{ id: 'log-by-hand' }], importedIds: [] });
+	it('leaves a session whose log a person deleted as they left it', async () => {
+		const { run, commands } = setup({
+			rows: [row('log-next', '10:00', '10:30')],
+			importedIds: ['log-next'],
+			ownMap: { id: 'map-own', gauzyId: 'log-deleted' }
+		});
 
-		await run(service);
+		const result = await run('09:00', '10:00');
 
-		const [[command]] = execute.mock.calls as any;
-		expect(command).toBeInstanceOf(IntegrationMapSyncTimeLogCommand);
-		expect(command.input.entity).toEqual(expect.objectContaining({ employeeId: 'employee-7', projectId: 'project-a' }));
+		expect(commands).toHaveLength(0);
+		expect(result).toEqual([{ id: 'map-own', gauzyId: 'log-deleted' }]);
 	});
 
-	it('leaves a session mapped already to its own log, as before', async () => {
-		const { service, execute, timeLogs } = setup({ ownMap: { id: 'map-own', gauzyId: 'log-own' } });
+	it('reads only this person\'s Hubstaff time over or next to the session', async () => {
+		const { run, timeLogRepository } = setup();
 
-		await run(service);
+		await run('09:00', '10:00');
 
-		expect(timeLogs.typeOrmTimeLogRepository.find).not.toHaveBeenCalled();
-		const [[command]] = execute.mock.calls as any;
-		expect(command).toBeInstanceOf(IntegrationMapSyncTimeLogCommand);
-	});
-
-	it('reads only this person’s Hubstaff time over the session', async () => {
-		const { service, timeLogs } = setup();
-
-		await run(service);
-
-		const [[query]] = timeLogs.typeOrmTimeLogRepository.find.mock.calls as any;
+		const [[query]] = timeLogRepository.find.mock.calls as any;
 		expect(query.where).toEqual(
 			expect.objectContaining({ employeeId: 'employee-7', organizationId: 'org-1', source: 'HUBSTAFF' })
 		);

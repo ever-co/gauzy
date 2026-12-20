@@ -187,7 +187,8 @@ export class TimeLogDeleteHandler implements ICommandHandler<TimeLogDeleteComman
 				const records = stored.map((timeLog) => ({
 					subject: historySubject(timeLog),
 					change: deletedChange(timeLog),
-					reason: history.reason
+					reason: history.reason,
+					actor: history.actor
 				}));
 				await recordTimeLogHistory(manager, records);
 			}

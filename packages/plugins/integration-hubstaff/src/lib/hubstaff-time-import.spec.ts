@@ -1,6 +1,9 @@
 import { IHubstaffTimeSlotActivity, TimeLogType } from '@gauzy/contracts';
 import {
 	activityWindows,
+	HubstaffSessionIssue,
+	IHubstaffStoredLog,
+	planExtension,
 	sessionsByProject,
 	sessionsFromSlots,
 	splitAtWindowEnd,
@@ -176,5 +179,122 @@ describe('Hubstaff imported time', () => {
 		]);
 
 		expect([...sessionsByProject(sessions).keys()]).toEqual(['100', '200']);
+	});
+});
+
+describe('planExtension — a session never stores the same hours twice, nor changes time it must not', () => {
+	const at = (hhmm: string) => new Date(`2026-11-02T${hhmm}:00Z`);
+	const session = (from: string, to: string) => ({ startedAt: at(from), stoppedAt: at(to) });
+	const log = (id: string, from: string, to: string, extra: Partial<IHubstaffStoredLog> = {}): IHubstaffStoredLog => ({
+		id,
+		startedAt: at(from),
+		stoppedAt: at(to),
+		importedHere: true,
+		sameWork: true,
+		locked: false,
+		edited: false,
+		...extra
+	});
+
+	it('creates a log when no imported log of the same work is over or next to the session', () => {
+		expect(planExtension(session('09:00', '10:00'), [])).toEqual({ kind: 'create' });
+		expect(planExtension(session('09:00', '10:00'), [log('other-day', '11:00', '12:00')])).toEqual({ kind: 'create' });
+	});
+
+	it('changes nothing when the same window is imported again', () => {
+		const stored = log('log-1', '09:00', '10:00');
+
+		expect(planExtension(session('09:00', '10:00'), [stored])).toEqual({ kind: 'covered', log: stored });
+		expect(planExtension(session('09:10', '09:50'), [stored])).toEqual({ kind: 'covered', log: stored });
+	});
+
+	it('grows the imported log when its session came back longer', () => {
+		const stored = log('log-1', '09:00', '09:30');
+
+		expect(planExtension(session('09:00', '10:00'), [stored])).toEqual({
+			kind: 'extend',
+			log: stored,
+			startedAt: at('09:00'),
+			stoppedAt: at('10:00')
+		});
+	});
+
+	it('grows the imported log a window edge cut, the session starting where it stops', () => {
+		const stored = log('log-1', '23:00', '23:59');
+
+		expect(planExtension({ startedAt: at('23:59'), stoppedAt: new Date('2026-11-03T00:40:00Z') }, [stored])).toEqual({
+			kind: 'extend',
+			log: stored,
+			startedAt: at('23:00'),
+			stoppedAt: new Date('2026-11-03T00:40:00Z')
+		});
+	});
+
+	it('joins the imported logs a session bridges into the first, the others deleted', () => {
+		const first = log('log-1', '09:00', '09:30');
+		const second = log('log-2', '10:00', '10:30');
+
+		expect(planExtension(session('09:20', '10:10'), [second, first])).toEqual({
+			kind: 'merge',
+			keep: first,
+			remove: [second],
+			startedAt: at('09:00'),
+			stoppedAt: at('10:30')
+		});
+	});
+
+	it('maps a session to the combined log an earlier import stored for touching tasks', () => {
+		const combined = log('combined', '09:00', '10:00', { sameWork: false });
+
+		expect(planExtension(session('09:20', '09:40'), [combined])).toEqual({ kind: 'covered', log: combined });
+	});
+
+	it('never changes a log on an approved or billed timesheet: the session over it is listed', () => {
+		const approved = log('log-1', '09:00', '09:30', { locked: true });
+
+		expect(planExtension(session('09:00', '10:00'), [approved])).toEqual({
+			kind: 'skip',
+			reason: HubstaffSessionIssue.LOCKED,
+			logs: [approved]
+		});
+	});
+
+	it('changes nothing for a session an approved log already holds', () => {
+		const approved = log('log-1', '09:00', '10:00', { locked: true });
+
+		expect(planExtension(session('09:00', '10:00'), [approved])).toEqual({ kind: 'covered', log: approved });
+	});
+
+	it('never changes a log a person changed after its import: the session over it is listed', () => {
+		const edited = log('log-1', '09:00', '09:30', { edited: true });
+
+		expect(planExtension(session('09:00', '10:00'), [edited])).toEqual({
+			kind: 'skip',
+			reason: HubstaffSessionIssue.EDITED,
+			logs: [edited]
+		});
+	});
+
+	it('never changes a Hubstaff log of the same work that another connection imported', () => {
+		const foreign = log('log-1', '09:00', '09:30', { importedHere: false });
+
+		expect(planExtension(session('09:00', '10:00'), [foreign])).toEqual({
+			kind: 'skip',
+			reason: HubstaffSessionIssue.NOT_IMPORTED_HERE,
+			logs: [foreign]
+		});
+	});
+
+	it('stores the session beside a locked or edited log it only touches, growing the others', () => {
+		const approved = log('approved', '08:00', '09:00', { locked: true });
+		const next = log('next', '10:00', '10:30');
+
+		expect(planExtension(session('09:00', '09:40'), [approved])).toEqual({ kind: 'create' });
+		expect(planExtension(session('09:00', '10:00'), [approved, next])).toEqual({
+			kind: 'extend',
+			log: next,
+			startedAt: at('09:00'),
+			stoppedAt: at('10:30')
+		});
 	});
 });
