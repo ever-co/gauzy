@@ -739,7 +739,14 @@ export class OperationService extends CrudService<Operation> {
 		const { operation, from } = await this.takeForRetry(operationId, ownerId, leaseMs);
 
 		if (operation.status !== from) {
-			await this.announceSettlement(operation);
+			// The move is committed and the retry holds the operation, so an announcement the engine refuses
+			// must not stop the pass: the operation would stay held by a retry that gave up until its lease
+			// lapsed. The subscriber misses the fact; the pass and its own facts still happen.
+			await this.announceSettlement(operation).catch((error: unknown) =>
+				this.logger.warn(
+					`operation=${operationId} the retry's move to ${operation.status} could not be announced: ${String(error)}`
+				)
+			);
 		}
 
 		return this.execute(operationId, { ...options, ownerId, leaseMs });
@@ -1133,6 +1140,11 @@ export class OperationService extends CrudService<Operation> {
 			message: 'The operation was compensated.',
 			retryable: false
 		};
+
+		// The cause is the one this walk began with, and on a retried undo it was recorded by the walk before:
+		// its list of the compensators that gave up is that walk's, and this walk states its own. `cause` is a
+		// fresh parse of the row, so dropping the key changes nothing stored.
+		delete error.compensationFailures;
 
 		if (failures.length) {
 			error.compensationFailures = failures;

@@ -114,6 +114,10 @@ describe.each([
 		expect((await store.stepRows(id)).find((step) => step.name === 'reserve')?.status).toBe('COMPENSATED');
 		expect(row).toMatchObject({ status: 'COMPENSATED', lockedBy: null, lockedAt: null, leaseExpiresAt: null });
 		expect(row.result.compensationFailures).toEqual([]);
+		// The cause is kept, and the undo that has now succeeded is no longer listed as one that gave up.
+		expect(row.result.error).toMatchObject({ code: 'OPERATION_STEP_FAILED', message: 'charge was declined' });
+		expect(row.result.error.compensationFailures).toBeUndefined();
+		expect(JSON.parse(row.lastError).compensationFailures).toBeUndefined();
 	});
 
 	it('leaves a pending operation to the worker that claims it while the retry admits it', async () => {

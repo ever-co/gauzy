@@ -1633,7 +1633,7 @@ describe('retrying an operation that failed', () => {
 	});
 
 	it('hands an operation whose compensation gave up back to the compensation walk', async () => {
-		const { service, registry, trace, steps } = runtime();
+		const { service, registry, trace, steps, operations } = runtime();
 		let compensatorWorks = false;
 
 		registry.register(TYPE, {
@@ -1677,6 +1677,51 @@ describe('retrying an operation that failed', () => {
 		expect(retried.operation.status).toBe('COMPENSATED');
 		expect(steps.rows.find((row) => row.name === 'reserve')?.status).toBe('COMPENSATED');
 		expect((retried.operation.result as Row).compensationFailures).toEqual([]);
+		// The cause is kept, and the undo that has now succeeded is no longer listed as one that gave up.
+		expect((retried.operation.result as Row).error).toMatchObject({ code: 'PAYMENT_DECLINED', message: 'declined' });
+		expect((retried.operation.result as Row).error.compensationFailures).toBeUndefined();
+		expect(JSON.parse(operations.rows[0].lastError as string).compensationFailures).toBeUndefined();
+	});
+
+	it('walks a retried undo even when its entry into compensation cannot be announced', async () => {
+		const { service, registry, announcements, operations, steps } = runtime();
+		let compensatorWorks = false;
+
+		registry.register(TYPE, {
+			steps: [
+				{
+					name: 'reserve',
+					order: 1,
+					invoke: async () => ({ compensationData: { reservationId: 'R1' } }),
+					compensate: async () => {
+						if (!compensatorWorks) {
+							throw new Error('the reservation service is down');
+						}
+					}
+				},
+				{
+					name: 'charge',
+					order: 2,
+					invoke: async () => {
+						throw Object.assign(new Error('declined'), { code: 'PAYMENT_DECLINED', retryable: false });
+					}
+				}
+			]
+		});
+
+		const { operation } = await service.start({ type: TYPE, input: {} });
+
+		await service.execute(operation.id as string);
+		compensatorWorks = true;
+		// The engine refuses the retry's first announcement, `compensating`, after the retry has taken the
+		// operation: the pass still runs, rather than leaving the operation held by a retry that gave up.
+		announcements.failed.mockRejectedValueOnce(new Error('the pub/sub engine is down'));
+
+		const retried = await service.retry(operation.id as string);
+
+		expect(retried).toMatchObject({ finished: true, operation: { status: 'COMPENSATED' } });
+		expect(steps.rows.find((row) => row.name === 'reserve')?.status).toBe('COMPENSATED');
+		expect(operations.rows[0]).toMatchObject({ lockedBy: null, lockedAt: null, leaseExpiresAt: null });
 	});
 
 	it('refuses a retry of an operation that completed', async () => {
