@@ -1,0 +1,184 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { HubstaffAuthorizationState, HubstaffSyncMode, IntegrationEnum } from '@gauzy/contracts';
+import { RequestContext } from '@gauzy/core';
+import { checkedSyncOptions, HubstaffSyncStateService } from './hubstaff-sync-state.service';
+
+const CONNECTION = { id: 'connection-1', tenantId: 'tenant-1', organizationId: 'org-1', name: IntegrationEnum.HUBSTAFF };
+
+const DEFAULTS = {
+	integrationId: 'connection-1',
+	syncMode: HubstaffSyncMode.RANGE,
+	updateMarginHours: 48,
+	fullRunEveryDays: 7,
+	linkClientsByName: false,
+	linkClientsConfirmedAt: null,
+	timeWatermark: null,
+	lastFullRunAt: null,
+	lastRunId: null,
+	authorizationState: HubstaffAuthorizationState.OK,
+	tokenExpiresAt: null
+};
+
+describe('checkedSyncOptions', () => {
+	it('keeps the options given within their limits and leaves the rest out', () => {
+		expect(checkedSyncOptions({})).toEqual({});
+		expect(
+			checkedSyncOptions({
+				syncMode: HubstaffSyncMode.CHANGES,
+				updateMarginHours: 1,
+				fullRunEveryDays: 30,
+				linkClientsByName: true
+			})
+		).toEqual({ syncMode: HubstaffSyncMode.CHANGES, updateMarginHours: 1, fullRunEveryDays: 30, linkClientsByName: true });
+		expect(checkedSyncOptions({ updateMarginHours: 168 })).toEqual({ updateMarginHours: 168 });
+	});
+
+	it.each([
+		[{ updateMarginHours: 0 }, /updateMarginHours must be a whole number from 1 to 168/],
+		[{ updateMarginHours: 169 }, /updateMarginHours/],
+		[{ updateMarginHours: 1.5 }, /updateMarginHours/],
+		[{ fullRunEveryDays: 0 }, /fullRunEveryDays must be a whole number from 1 to 30/],
+		[{ fullRunEveryDays: 31 }, /fullRunEveryDays/],
+		[{ syncMode: 'ALWAYS' }, /syncMode must be one of RANGE, CHANGES/],
+		[{ linkClientsByName: 'yes' }, /linkClientsByName must be true or false/]
+	])('refuses %j', (input, message) => {
+		expect(() => checkedSyncOptions(input as never)).toThrow(BadRequestException);
+		expect(() => checkedSyncOptions(input as never)).toThrow(message);
+	});
+});
+
+describe('HubstaffSyncStateService', () => {
+	let rows: Array<Record<string, unknown>>;
+	let states: {
+		findOne: jest.Mock;
+		create: jest.Mock;
+		save: jest.Mock;
+		update: jest.Mock;
+	};
+	let integrationTenants: { findOneByOptions: jest.Mock };
+	let service: HubstaffSyncStateService;
+
+	beforeEach(() => {
+		rows = [];
+		states = {
+			findOne: jest.fn(async ({ where }) => rows.find((row) => row.integrationId === where.integrationId && row.tenantId === where.tenantId) ?? null),
+			create: jest.fn((values) => ({ ...values })),
+			save: jest.fn(async (row) => {
+				const saved = { id: `state-${rows.length + 1}`, createdAt: new Date(), ...row };
+				rows.push(saved);
+				return saved;
+			}),
+			update: jest.fn(async ({ id }, values) => Object.assign(rows.find((row) => row.id === id) as object, values))
+		};
+		integrationTenants = {
+			findOneByOptions: jest.fn(async ({ where }) => {
+				if (where.id === CONNECTION.id && where.tenantId === CONNECTION.tenantId && where.name === IntegrationEnum.HUBSTAFF) {
+					return CONNECTION;
+				}
+				throw new NotFoundException('The requested record was not found');
+			})
+		};
+		service = new HubstaffSyncStateService(states as never, integrationTenants as never);
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1');
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	describe('read', () => {
+		it('answers the defaults for a connection that has no state yet, and writes nothing', async () => {
+			await expect(service.read('connection-1')).resolves.toEqual(DEFAULTS);
+			expect(states.save).not.toHaveBeenCalled();
+		});
+
+		it('answers what the stored state says, and nothing of its scope or audit columns', async () => {
+			const watermark = new Date('2026-12-01T00:00:00Z');
+			rows.push({
+				id: 'state-1',
+				tenantId: 'tenant-1',
+				organizationId: 'org-1',
+				integrationId: 'connection-1',
+				syncMode: HubstaffSyncMode.CHANGES,
+				updateMarginHours: 24,
+				fullRunEveryDays: 3,
+				linkClientsByName: 1,
+				timeWatermark: watermark,
+				authorizationState: HubstaffAuthorizationState.EXPIRED
+			});
+
+			await expect(service.read('connection-1')).resolves.toEqual({
+				...DEFAULTS,
+				syncMode: HubstaffSyncMode.CHANGES,
+				updateMarginHours: 24,
+				fullRunEveryDays: 3,
+				linkClientsByName: true,
+				timeWatermark: watermark,
+				authorizationState: HubstaffAuthorizationState.EXPIRED
+			});
+		});
+
+		it('finds no connection of another tenant, of another integration, or with no tenant to read for', async () => {
+			jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-2');
+			await expect(service.read('connection-1')).rejects.toThrow(NotFoundException);
+
+			jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(null as never);
+			await expect(service.read('connection-1')).rejects.toThrow(NotFoundException);
+			expect(integrationTenants.findOneByOptions).toHaveBeenCalledTimes(1);
+			expect(integrationTenants.findOneByOptions).toHaveBeenCalledWith({
+				where: { id: 'connection-1', tenantId: 'tenant-2', name: IntegrationEnum.HUBSTAFF }
+			});
+		});
+
+		it("finds no connection outside the caller's organization", async () => {
+			jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: 'user-1' } as never);
+			jest.spyOn(RequestContext, 'hasRoles').mockReturnValue(false);
+			jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-2');
+
+			await expect(service.read('connection-1')).rejects.toThrow('Hubstaff integration not found');
+		});
+
+		it('passes on a failure that is not a missing connection', async () => {
+			integrationTenants.findOneByOptions.mockRejectedValueOnce(new Error('connection refused'));
+			await expect(service.read('connection-1')).rejects.toThrow('connection refused');
+		});
+	});
+
+	describe('updateOptions', () => {
+		it("writes the connection's state on its first change: the defaults, the options given, the connection's scope", async () => {
+			const state = await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 14 });
+
+			expect(state).toEqual({ ...DEFAULTS, syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 14 });
+			expect(rows).toEqual([
+				expect.objectContaining({
+					integrationId: 'connection-1',
+					tenantId: 'tenant-1',
+					organizationId: 'org-1',
+					syncMode: HubstaffSyncMode.CHANGES,
+					updateMarginHours: 48,
+					fullRunEveryDays: 14
+				})
+			]);
+		});
+
+		it('changes only the options given on a later change', async () => {
+			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES });
+			const state = await service.updateOptions('connection-1', { linkClientsByName: true });
+
+			expect(states.save).toHaveBeenCalledTimes(1);
+			expect(states.update).toHaveBeenCalledWith({ id: 'state-1', tenantId: 'tenant-1' }, { linkClientsByName: true });
+			expect(state).toEqual({ ...DEFAULTS, syncMode: HubstaffSyncMode.CHANGES, linkClientsByName: true });
+		});
+
+		it('writes nothing when an option is out of its limits', async () => {
+			await expect(service.updateOptions('connection-1', { updateMarginHours: 500 })).rejects.toThrow(BadRequestException);
+			expect(integrationTenants.findOneByOptions).not.toHaveBeenCalled();
+			expect(states.save).not.toHaveBeenCalled();
+			expect(states.update).not.toHaveBeenCalled();
+		});
+
+		it("never writes the state of another tenant's connection", async () => {
+			jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-2');
+			await expect(service.updateOptions('connection-1', { linkClientsByName: true })).rejects.toThrow(NotFoundException);
+			expect(states.save).not.toHaveBeenCalled();
+		});
+	});
+});

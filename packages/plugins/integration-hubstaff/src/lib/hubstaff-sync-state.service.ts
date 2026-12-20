@@ -1,0 +1,147 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+	HubstaffAuthorizationState,
+	HubstaffSyncMode,
+	HUBSTAFF_SYNC_OPTION_LIMITS,
+	ID,
+	IHubstaffSyncOptionsInput,
+	IHubstaffSyncState,
+	IIntegrationTenant,
+	IntegrationEnum
+} from '@gauzy/contracts';
+import { IntegrationTenantService, isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
+import { HubstaffSyncState, TypeOrmHubstaffSyncStateRepository } from './entities/hubstaff-sync-state.entity';
+import { absentAsNull } from './hubstaff-records';
+
+/** The state of a connection that has no row yet. */
+function defaultState(integrationId: ID): IHubstaffSyncState {
+	return {
+		integrationId,
+		syncMode: HubstaffSyncMode.RANGE,
+		updateMarginHours: HUBSTAFF_SYNC_OPTION_LIMITS.updateMarginHours.default,
+		fullRunEveryDays: HUBSTAFF_SYNC_OPTION_LIMITS.fullRunEveryDays.default,
+		linkClientsByName: false,
+		linkClientsConfirmedAt: null,
+		timeWatermark: null,
+		lastFullRunAt: null,
+		lastRunId: null,
+		authorizationState: HubstaffAuthorizationState.OK,
+		tokenExpiresAt: null
+	};
+}
+
+/** What a row says, and nothing else of it (no scope, no audit columns). */
+function stateOf(integrationId: ID, row?: HubstaffSyncState | null): IHubstaffSyncState {
+	const state = defaultState(integrationId);
+	if (!row) {
+		return state;
+	}
+	for (const key of Object.keys(state) as Array<keyof IHubstaffSyncState>) {
+		if (key !== 'integrationId' && row[key] !== undefined) {
+			(state as unknown as Record<string, unknown>)[key] = row[key];
+		}
+	}
+	state.linkClientsByName = Boolean(row.linkClientsByName);
+	return state;
+}
+
+/**
+ * The options a person asked for, checked: every given option within its limits, nothing else. What is left out keeps
+ * its value.
+ *
+ * @throws BadRequestException naming the first option out of its limits.
+ */
+export function checkedSyncOptions(input: IHubstaffSyncOptionsInput): IHubstaffSyncOptionsInput {
+	const options: IHubstaffSyncOptionsInput = {};
+	if (input.syncMode !== undefined) {
+		if (!Object.values(HubstaffSyncMode).includes(input.syncMode)) {
+			throw new BadRequestException(`syncMode must be one of ${Object.values(HubstaffSyncMode).join(', ')}`);
+		}
+		options.syncMode = input.syncMode;
+	}
+	for (const name of ['updateMarginHours', 'fullRunEveryDays'] as const) {
+		const value = input[name];
+		if (value === undefined) {
+			continue;
+		}
+		const { min, max } = HUBSTAFF_SYNC_OPTION_LIMITS[name];
+		if (!Number.isInteger(value) || value < min || value > max) {
+			throw new BadRequestException(`${name} must be a whole number from ${min} to ${max}`);
+		}
+		options[name] = value;
+	}
+	if (input.linkClientsByName !== undefined) {
+		if (typeof input.linkClientsByName !== 'boolean') {
+			throw new BadRequestException('linkClientsByName must be true or false');
+		}
+		options.linkClientsByName = input.linkClientsByName;
+	}
+	return options;
+}
+
+/**
+ * The sync state of Hubstaff connections: read with the defaults where none was written, and the options a person
+ * may change. It never holds or answers a credential.
+ */
+@Injectable()
+export class HubstaffSyncStateService {
+	constructor(
+		private readonly _states: TypeOrmHubstaffSyncStateRepository,
+		private readonly _integrationTenants: IntegrationTenantService
+	) {}
+
+	/**
+	 * The state of a connection of the caller's tenant, within the caller's organization boundary.
+	 *
+	 * @throws NotFoundException when the tenant has no such Hubstaff connection, or it lies outside that boundary.
+	 */
+	async read(integrationId: ID): Promise<IHubstaffSyncState> {
+		const connection = await this.connectionOf(integrationId);
+		return stateOf(connection.id, await this.rowOf(connection));
+	}
+
+	/**
+	 * Changes the options of a connection's sync; what the input leaves out keeps its value. The row is written on the
+	 * first change.
+	 *
+	 * @throws BadRequestException when an option is out of its limits; nothing is written.
+	 * @throws NotFoundException as `read` does.
+	 */
+	async updateOptions(integrationId: ID, input: IHubstaffSyncOptionsInput): Promise<IHubstaffSyncState> {
+		const options = checkedSyncOptions(input ?? {});
+		const connection = await this.connectionOf(integrationId);
+		const row = await this.rowOf(connection);
+		if (row) {
+			await this._states.update({ id: row.id, tenantId: connection.tenantId }, options);
+		} else {
+			await this._states.save(
+				this._states.create({
+					...defaultState(connection.id),
+					...options,
+					integrationId: connection.id,
+					tenantId: connection.tenantId,
+					organizationId: connection.organizationId
+				})
+			);
+		}
+		return stateOf(connection.id, await this.rowOf(connection));
+	}
+
+	/** The Hubstaff connection of the caller's tenant, within the caller's organization boundary. */
+	private async connectionOf(integrationId: ID): Promise<IIntegrationTenant> {
+		const tenantId = RequestContext.currentTenantId();
+		const connection = tenantId
+			? await this._integrationTenants
+					.findOneByOptions({ where: { id: integrationId, tenantId, name: IntegrationEnum.HUBSTAFF } })
+					.catch(absentAsNull)
+			: null;
+		if (!connection || !isWithinOrganizationBoundary(connection.organizationId)) {
+			throw new NotFoundException('Hubstaff integration not found');
+		}
+		return connection;
+	}
+
+	private rowOf(connection: IIntegrationTenant): Promise<HubstaffSyncState | null> {
+		return this._states.findOne({ where: { integrationId: connection.id, tenantId: connection.tenantId } });
+	}
+}
