@@ -13,6 +13,10 @@ import { OAuth2AuthorizationServer } from './oauth-authorization-server';
  * stand-in handler (the server is built without its constructor, which mounts the whole Express app).
  */
 describe('OAuth2AuthorizationServer — introspection rate limits', () => {
+	// Two tests below send 100+ requests one after another, each on a new connection: under a second on their own, but
+	// over Jest's default 5 seconds on a CI pod busy with other projects' tests (unit tests of 20 December).
+	jest.setTimeout(60_000);
+
 	const ENDPOINT = '/oauth2/introspect';
 	const RESOURCE_SERVER = 'resource-server';
 
