@@ -23,6 +23,7 @@ import {
 	countByGroup,
 	isWithinDates,
 	ListQueryOptions,
+	loginContextError,
 	pageOf,
 	readAllPages,
 	toApiValue
@@ -178,7 +179,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -229,7 +230,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -279,7 +280,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -330,7 +331,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -379,7 +380,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -429,7 +430,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -475,7 +476,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -622,7 +623,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -748,7 +749,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -801,7 +802,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -841,7 +842,7 @@ export const registerTaskTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}

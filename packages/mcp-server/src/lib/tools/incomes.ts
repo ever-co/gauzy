@@ -9,7 +9,7 @@ import { sanitizeErrorMessage, sanitizeForLogging } from '../common/error-utils'
 
 import { registerTool, registerNoArgsTool } from './tool-helper';
 import { TOOL_HINTS } from './tool-hints';
-import { buildListQuery, validateOrganizationContext } from './utils';
+import { buildListQuery, loginContextError, validateOrganizationContext } from './utils';
 const logger = new Logger('IncomeTools');
 
 /**
@@ -242,7 +242,7 @@ export const registerIncomeTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams || !defaultParams.tenantId || !defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Tenant ID and Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -286,7 +286,7 @@ export const registerIncomeTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.tenantId || !defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Tenant ID and Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}

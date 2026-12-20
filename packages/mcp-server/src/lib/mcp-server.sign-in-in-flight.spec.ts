@@ -107,6 +107,66 @@ const UNAUTHORIZED: IFakeReply = { status: 401, data: { statusCode: 401, message
 const RUNNING = { running: false };
 /** What a tool that reads the tenant and the organization first answers when its caller has no session */
 const NO_ORGANIZATION = 'Organization ID not available';
+/** Why the sign-in with the configured email and password gave no session, as a tool and a request say it */
+const EMAIL_SIGN_IN_FAILED = 'the sign-in with GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD failed';
+
+/** The part of a tool's JSON schema read to build arguments it accepts */
+interface IJsonSchema {
+	type?: string | string[];
+	format?: string;
+	enum?: unknown[];
+	const?: unknown;
+	minimum?: number;
+	minLength?: number;
+	minItems?: number;
+	items?: IJsonSchema;
+	properties?: Record<string, IJsonSchema>;
+	required?: string[];
+	anyOf?: IJsonSchema[];
+	oneOf?: IJsonSchema[];
+}
+
+const SAMPLE_STRINGS: Record<string, string> = {
+	uuid: '00000000-0000-4000-8000-000000000001',
+	'date-time': '2026-01-01T00:00:00.000Z',
+	date: '2026-01-01',
+	email: 'someone@example.com',
+	uri: 'https://example.com'
+};
+
+/** A value a schema accepts in most cases, with the properties it requires and no other */
+function sampleOf(schema: IJsonSchema): unknown {
+	if (schema.const !== undefined) {
+		return schema.const;
+	}
+	if (schema.enum?.length) {
+		return schema.enum[0];
+	}
+	const branch = schema.anyOf?.[0] ?? schema.oneOf?.[0];
+	if (branch) {
+		return sampleOf(branch);
+	}
+	const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+	switch (type) {
+		case 'string':
+			return SAMPLE_STRINGS[schema.format ?? ''] ?? 'x'.repeat(Math.max(1, schema.minLength ?? 1));
+		case 'number':
+		case 'integer':
+			return schema.minimum ?? 1;
+		case 'boolean':
+			return false;
+		case 'array':
+			return Array.from({ length: schema.minItems ?? 0 }, () => sampleOf(schema.items ?? {}));
+		case 'object':
+			return sampleArgumentsOf(schema);
+		default:
+			return 'x';
+	}
+}
+
+/** Arguments a tool's schema accepts in most cases: the ones it requires */
+const sampleArgumentsOf = (schema: IJsonSchema): Record<string, unknown> =>
+	Object.fromEntries((schema.required ?? []).map((key) => [key, sampleOf(schema.properties?.[key] ?? {})]));
 
 /** What `POST /api/auth/login` answers to credentials it accepts */
 const signedIn = (token: string): IFakeReply => ({
@@ -360,7 +420,7 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 	});
 
 	describe('a sign-in that gives no session', () => {
-		it('holds the tool until the sign-in has failed, and then answers as without a session', async () => {
+		it('holds the tool until the sign-in has failed, and then answers with why it failed', async () => {
 			const signIn = heldAnswer();
 			serve({ login: () => signIn.reply });
 			const { server } = startServer();
@@ -374,8 +434,83 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 			const outcome = await call;
 
 			expect(outcome.hasFailed).toBe(true);
-			expect(outcome.text).toContain(NO_ORGANIZATION);
+			expect(outcome.text).toContain(EMAIL_SIGN_IN_FAILED);
+			expect(outcome.text).toContain('Request failed with status code 401: Unauthorized');
+			expect(outcome.text).not.toContain(NO_ORGANIZATION);
 			expect(callsTo(TIMER_STATUS)).toHaveLength(0);
+		});
+
+		it('answers with why GAUZY_API_TOKEN gave no session, without the token', async () => {
+			mockEnvironment.auth = { autoLogin: true, email: '', password: '', apiToken: API_TOKEN };
+			serve({ exchange: () => UNAUTHORIZED });
+			const { server } = await startServerSignedIn();
+
+			const outcome = await callTimerStatus(server);
+
+			expect(outcome.hasFailed).toBe(true);
+			expect(outcome.text).toContain('Create a new token in Settings > API Tokens');
+			expect(outcome.text).not.toContain(NO_ORGANIZATION);
+			expect(outcome.text).not.toContain(API_TOKEN);
+		});
+
+		it('takes the password out of a reason that quotes it', async () => {
+			// An API that repeats the password it refuses
+			serve({
+				login: () => ({
+					status: 401,
+					data: { statusCode: 401, message: `No account for ${OPERATOR.email} with ${OPERATOR.password}` }
+				})
+			});
+			const { server } = await startServerSignedIn();
+
+			const outcome = await callTimerStatus(server);
+
+			expect(outcome.text).toContain(`No account for ${OPERATOR.email} with [REDACTED]`);
+			expect(outcome.text).not.toContain(OPERATOR.password);
+		});
+
+		it('gives that reason in every tool that reads who is signed in before it sends anything', async () => {
+			serve({ login: () => UNAUTHORIZED });
+			const { server } = await startServerSignedIn();
+
+			// Every tool in turn, with the arguments it requires; a tool those arguments do not satisfy answers why, and
+			// is not counted. The tools that sign in or out are left out: they change the reason the others give.
+			const signsInOrOut = ['login', 'logout', 'refresh_auth_token', 'test_api_connection'];
+			const outcomes: { name: string; outcome: string }[] = [];
+			for (const tool of await server.listTools()) {
+				if (signsInOrOut.includes(tool.name)) {
+					continue;
+				}
+				const outcome = await server
+					.invokeTool(tool.name, sampleArgumentsOf(tool.inputSchema as IJsonSchema))
+					.then(
+						(answer) => textOf(answer as IToolAnswer),
+						(error: Error) => error.message
+					);
+				outcomes.push({ name: tool.name, outcome });
+			}
+
+			const askingToLogIn = outcomes.filter(({ outcome }) => /ensure you are logged in/i.test(outcome));
+			expect(askingToLogIn.map(({ name }) => name)).toEqual([]);
+			// The tools that stopped before any request, and those whose request the API refused, give the reason
+			const givingTheReason = outcomes.filter(({ outcome }) => outcome.includes(EMAIL_SIGN_IN_FAILED));
+			expect(givingTheReason.length).toBeGreaterThan(250);
+		});
+
+		it('CONTROL: keeps the wording when the sign-in succeeded but gave no organization', async () => {
+			serve({ login: () => signedIn(accessToken('operator')) });
+			const api = mockServer;
+			// The signed-in user is no employee of any organization
+			mockServer = (request) =>
+				request.url === '/api/user/me'
+					? { status: 200, data: { id: 'user-1', tenantId: 'tenant-1' } }
+					: api(request);
+			const { server } = await startServerSignedIn();
+
+			expect(await callTimerStatus(server)).toEqual({
+				text: 'Failed to fetch timer status: Tenant ID and Organization ID not available. Please ensure you are logged in and have an organization.',
+				hasFailed: true
+			});
 		});
 
 		it('holds the tool no longer than a request may take when the sign-in does not end', async () => {
