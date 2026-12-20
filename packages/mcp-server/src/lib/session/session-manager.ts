@@ -321,10 +321,10 @@ export class SessionManager {
 	 * Invalidate all sessions for a user (useful for logout)
 	 */
 	public invalidateUserSessions(userId: string): number {
-		const sessionIds = this.sessionStore.getUserSessions(userId).map((session) => session.id);
-		const invalidated = this.sessionStore.invalidateUserSessions(userId);
-		this.announceDeletion(sessionIds);
-		return invalidated;
+		// One that expired but was still stored is deleted on purpose too: it is counted, and told of, with the others
+		const deleted = this.sessionStore.deleteUserSessions(userId);
+		this.announceDeletion(deleted);
+		return deleted.length;
 	}
 
 	/**

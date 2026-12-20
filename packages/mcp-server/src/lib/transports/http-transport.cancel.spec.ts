@@ -236,6 +236,44 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 		expect(await call.answer).toEqual({ status: 204, body: undefined });
 	});
 
+	it('runs a later call of a caller without a session that has the id of a call it cancelled before', async () => {
+		// No call in progress has the id: the cancel came after its call's answer, say
+		expect((await send('POST', '/sse', cancellation(5), WITH_TOKEN).answer).status).toBe(204);
+
+		const call = send('POST', '/sse', toolCall(5), WITH_TOKEN);
+		await until(() => calls.length === 1);
+		calls[0]?.answer({ content: [{ type: 'text', text: 'running' }] });
+
+		expect(await call.answer).toEqual({
+			status: 200,
+			body: { jsonrpc: '2.0', id: 5, result: { content: [{ type: 'text', text: 'running' }] } }
+		});
+	});
+
+	it('stops hearing of the sessions deleted when it fails to start', async () => {
+		const { HttpTransport } = require('./http-transport');
+		const { sessionManager } = require('../session');
+		const listeners = (sessionManager as any).deletionListeners.size;
+		const second = new HttpTransport({
+			server: { invokeTool: jest.fn() },
+			transportConfig: {
+				port: 0,
+				host: '127.0.0.1',
+				cors: { origin: false, credentials: false },
+				session: { enabled: true, cookieName: 'mcp-session' }
+			}
+		});
+		// It fails as it starts, after it began to hear of deleted sessions
+		const initialize = jest
+			.spyOn(sessionManager, 'initialize')
+			.mockRejectedValueOnce(new Error('The session manager did not start'));
+
+		await expect(second.start()).rejects.toThrow('The session manager did not start');
+
+		initialize.mockRestore();
+		expect((sessionManager as any).deletionListeners.size).toBe(listeners);
+	});
+
 	it("aborts the signal of a session's call in progress when its user logs out", async () => {
 		const asSession = await sessionHeaders();
 		const sessionId = asSession['mcp-session-id'];
@@ -410,11 +448,12 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 		});
 
 		it('does not run a call its caller cancelled while its token was being checked', async () => {
+			const asSession = { ...(await sessionHeaders()), ...WITH_TOKEN };
 			const answerTheCheck = holdTheCheck();
-			const call = send('POST', '/sse', toolCall(4), WITH_TOKEN);
+			const call = send('POST', '/sse', toolCall(4), asSession);
 			await until(() => validateToken.mock.calls.length === 1);
 
-			const cancelled = await send('POST', '/sse', cancellation(4), WITH_TOKEN).answer;
+			const cancelled = await send('POST', '/sse', cancellation(4), asSession).answer;
 			answerTheCheck();
 			// Time enough for the tool call to start, had it been going to
 			await until(() => calls.length > 0, 300);
@@ -425,11 +464,12 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 		});
 
 		it('CONTROL: runs a call while its token was being checked when another call was cancelled', async () => {
+			const asSession = { ...(await sessionHeaders()), ...WITH_TOKEN };
 			const answerTheCheck = holdTheCheck();
-			const call = send('POST', '/sse', toolCall(4), WITH_TOKEN);
+			const call = send('POST', '/sse', toolCall(4), asSession);
 			await until(() => validateToken.mock.calls.length === 1);
 
-			await send('POST', '/sse', cancellation(99), WITH_TOKEN).answer;
+			await send('POST', '/sse', cancellation(99), asSession).answer;
 			answerTheCheck();
 			await until(() => calls.length === 1);
 			calls[0].answer({ content: [{ type: 'text', text: 'running' }] });
@@ -445,7 +485,6 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 		it('does not run a call whose server began to stop while its token was being checked', async () => {
 			const answerTheCheck = holdTheCheck();
 			const call = send('POST', '/sse', toolCall(8), WITH_TOKEN);
-			call.answer.catch(() => undefined);
 			await until(() => validateToken.mock.calls.length === 1);
 
 			const stopped = transport.stop();
@@ -455,9 +494,34 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 			const ranTools = calls.length;
 			// A call that ran anyway is answered, so that the server can stop
 			calls.forEach((held) => held.answer({ content: [] }));
+			const answer = await call.answer;
 			await stopped;
 
 			expect(ranTools).toBe(0);
+			// It was not cancelled: it is answered with why it did not run
+			expect(answer.body.error).toMatchObject({
+				code: -32603,
+				data: 'The tool call was cancelled before it started'
+			});
+		});
+
+		it('ends with no answer a call its caller cancelled during its token check, though the server stopped then', async () => {
+			const asSession = { ...(await sessionHeaders()), ...WITH_TOKEN };
+			const answerTheCheck = holdTheCheck();
+			const call = send('POST', '/sse', toolCall(8), asSession);
+			await until(() => validateToken.mock.calls.length === 1);
+
+			await send('POST', '/sse', cancellation(8), asSession).answer;
+			const stopped = transport.stop();
+			answerTheCheck();
+			await until(() => calls.length > 0, 300);
+			const ranTools = calls.length;
+			calls.forEach((held) => held.answer({ content: [] }));
+			const answer = await call.answer;
+			await stopped;
+
+			expect(ranTools).toBe(0);
+			expect(answer).toEqual({ status: 204, body: undefined });
 		});
 	});
 });
@@ -475,6 +539,9 @@ describe('HttpTransport — the cancels it keeps for calls that have not started
 		return transport;
 	}
 	const fromSession = { userContext: { sessionId: 'session-1' } };
+	/** Callers without a session: one with an OAuth token, one known by its address only */
+	const fromOAuthClient = { tokenInfo: { subject: 'person-1', clientId: 'client-1' }, headers: {} };
+	const fromAddress = { socket: { remoteAddress: '127.0.0.1' }, headers: {} };
 
 	afterEach(() => jest.restoreAllMocks());
 
@@ -487,8 +554,29 @@ describe('HttpTransport — the cancels it keeps for calls that have not started
 
 		const kept: string[] = [...transport.earlyCancels.keys()];
 		expect(kept).toHaveLength(1000);
-		expect(kept[0]).toContain('number:501');
-		expect(kept[999]).toContain('number:1500');
+		expect(kept[0]).toBe(transport.earlyCancelKeyOf(fromSession, 501));
+		expect(kept[999]).toBe(transport.earlyCancelKeyOf(fromSession, 1500));
+	});
+
+	it('keeps a key of the same size however long the id, and tells the id 1 from the id "1"', () => {
+		const transport = transportKeepingCancels();
+
+		transport.cancelCall(fromSession, { requestId: 'x'.repeat(900_000) });
+		transport.cancelCall(fromSession, { requestId: 1 });
+		transport.cancelCall(fromSession, { requestId: '1' });
+
+		const kept: string[] = [...transport.earlyCancels.keys()];
+		expect(kept.map((key) => key.length)).toEqual([64, 64, 64]);
+		expect(new Set(kept).size).toBe(3);
+	});
+
+	it('keeps none for a caller without a session, which may use an id again', () => {
+		const transport = transportKeepingCancels();
+
+		transport.cancelCall(fromOAuthClient, { requestId: 1 });
+		transport.cancelCall(fromAddress, { requestId: 2 });
+
+		expect(transport.earlyCancels.size).toBe(0);
 	});
 
 	it('forgets them after a minute', () => {
@@ -500,6 +588,18 @@ describe('HttpTransport — the cancels it keeps for calls that have not started
 		now.mockReturnValue(1_000_000 + 60_001);
 		transport.cancelCall(fromSession, { requestId: 3 });
 
-		expect([...transport.earlyCancels.keys()].map((key: string) => key.split('\n')[1])).toEqual(['number:3']);
+		expect([...transport.earlyCancels.keys()]).toEqual([transport.earlyCancelKeyOf(fromSession, 3)]);
+	});
+
+	it('forgets them after a minute when a call starts, without another cancel', () => {
+		const transport = transportKeepingCancels();
+		const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+		transport.cancelCall(fromSession, { requestId: 1 });
+		transport.cancelCall(fromSession, { requestId: 2 });
+
+		now.mockReturnValue(1_000_000 + 60_001);
+
+		expect(transport.takeEarlyCancel(fromSession, 7)).toBe(false);
+		expect(transport.earlyCancels.size).toBe(0);
 	});
 });

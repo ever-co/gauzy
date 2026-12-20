@@ -4,7 +4,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import { Server } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { McpTransportConfig } from '../common/config';
 import { environment } from '../environments/environment';
 import { sessionManager, sessionMiddleware, UserContext } from '../session';
@@ -39,7 +39,8 @@ const isCancelledByCaller = (call: AbortController | undefined): boolean =>
 
 /**
  * How long a cancel that named no call in progress is kept, for the call still in its token check when its caller
- * cancelled it, and how many such cancels are kept at most (the oldest go first)
+ * cancelled it, and how many such cancels are kept at most (the oldest go first). Each is kept by a hash of its key,
+ * 64 characters however long the request id.
  */
 const EARLY_CANCEL_TTL_MS = 60_000;
 const EARLY_CANCEL_LIMIT = 1000;
@@ -113,8 +114,12 @@ export class HttpTransport {
 	/** `stop()` has begun: a call that starts after its sweep of the calls in progress does not run */
 	private isStopping = false;
 	/**
-	 * Cancels that named no call in progress, by the same key, with when they are forgotten: a call still in its token
-	 * check when its caller cancelled it does not run. Bounded by EARLY_CANCEL_TTL_MS and EARLY_CANCEL_LIMIT.
+	 * Cancels that named no call in progress, by a hash of the same key, with when they are forgotten: a call still in
+	 * its token check when its caller cancelled it does not run. Bounded by EARLY_CANCEL_TTL_MS and EARLY_CANCEL_LIMIT.
+	 *
+	 * Only a caller with a session gets one kept: MCP forbids it to use a request id twice in the session, so a cancel
+	 * kept for a call that had already ended cannot cancel a later call. A caller without a session (known by its OAuth
+	 * subject or its address) has no such rule, and its cancel of a call not started yet is dropped: that call runs.
 	 */
 	private readonly earlyCancels = new Map<string, number>();
 	/** Stops the session manager telling this transport of the sessions deleted on purpose */
@@ -1030,6 +1035,12 @@ export class HttpTransport {
 	 */
 	private startCall(req: AuthorizedRequest, res: express.Response, id: unknown): AbortController {
 		const call = new AbortController();
+		// Its caller cancelled it while its token was checked: the cancel found no call then, and was kept. It ends as a
+		// cancelled call (with no answer) whatever else happened meanwhile, the server began to stop, say.
+		if (this.takeEarlyCancel(req, id)) {
+			call.abort(new CallCancelledError('The caller cancelled the tool call'));
+			return call;
+		}
 		// The caller left before the call started (while its token was checked, say): 'close' was emitted already, so
 		// the listener below would never hear it. The response is destroyed once its connection closes before the
 		// answer; the request is no sign, as it is destroyed too once its body has been read.
@@ -1050,13 +1061,7 @@ export class HttpTransport {
 			return call;
 		}
 		if (id !== undefined && id !== null) {
-			const key = this.callKeyOf(req, id);
-			// Its caller cancelled it while its token was checked: the cancel found no call then, and was kept
-			if (this.takeEarlyCancel(key)) {
-				call.abort(new CallCancelledError('The caller cancelled the tool call'));
-				return call;
-			}
-			this.callsInFlight.set(key, { call, sessionId });
+			this.callsInFlight.set(this.callKeyOf(req, id), { call, sessionId });
 		}
 		// Closed before the answer was written: the caller went away
 		res.on('close', () => {
@@ -1090,20 +1095,29 @@ export class HttpTransport {
 		} else {
 			// Perhaps the call is still in its token check: it does not run when it starts (or the call is over, and
 			// the cancel is forgotten in time)
-			this.keepEarlyCancel(key);
+			this.keepEarlyCancel(req, requestId);
 		}
 	}
 
-	/** Keeps a cancel that named no call in progress, for EARLY_CANCEL_TTL_MS, and EARLY_CANCEL_LIMIT of them at most */
-	private keepEarlyCancel(key: string): void {
-		const now = Date.now();
-		// Kept in the order they came, all for the same time: the ones forgotten by now are the first
-		for (const [keptKey, forgottenAt] of this.earlyCancels) {
-			if (forgottenAt > now) {
-				break;
-			}
-			this.earlyCancels.delete(keptKey);
+	/**
+	 * The key a cancel of the call is kept by, until its call starts: a hash of the call's key (see `earlyCancels`).
+	 * None for a caller without a session.
+	 */
+	private earlyCancelKeyOf(req: AuthorizedRequest, id: unknown): string | undefined {
+		if (!req.userContext?.sessionId || id === undefined || id === null) {
+			return undefined;
 		}
+		return createHash('sha256').update(this.callKeyOf(req, id)).digest('hex');
+	}
+
+	/** Keeps a cancel that named no call in progress, for EARLY_CANCEL_TTL_MS, and EARLY_CANCEL_LIMIT of them at most */
+	private keepEarlyCancel(req: AuthorizedRequest, id: unknown): void {
+		const key = this.earlyCancelKeyOf(req, id);
+		if (key === undefined) {
+			return;
+		}
+		const now = Date.now();
+		this.forgetEarlyCancels(now);
 		this.earlyCancels.delete(key);
 		while (this.earlyCancels.size >= EARLY_CANCEL_LIMIT) {
 			const oldest = this.earlyCancels.keys().next().value as string;
@@ -1113,13 +1127,22 @@ export class HttpTransport {
 	}
 
 	/** Whether a call's caller cancelled it before it started; the cancel is then used up */
-	private takeEarlyCancel(key: string): boolean {
-		const forgottenAt = this.earlyCancels.get(key);
-		if (forgottenAt === undefined) {
-			return false;
+	private takeEarlyCancel(req: AuthorizedRequest, id: unknown): boolean {
+		// Each call that starts forgets the cancels kept too long, so they go without another cancel coming
+		this.forgetEarlyCancels(Date.now());
+		const key = this.earlyCancelKeyOf(req, id);
+		return key !== undefined && this.earlyCancels.delete(key);
+	}
+
+	/** Forgets the cancels kept EARLY_CANCEL_TTL_MS by now */
+	private forgetEarlyCancels(now: number): void {
+		// Kept in the order they came, all for the same time: the ones to forget are the first
+		for (const [key, forgottenAt] of this.earlyCancels) {
+			if (forgottenAt > now) {
+				break;
+			}
+			this.earlyCancels.delete(key);
 		}
-		this.earlyCancels.delete(key);
-		return forgottenAt > Date.now();
 	}
 
 	/** The session is gone: its calls in progress are aborted, as a WebSocket connection's are when it closes */
@@ -1317,6 +1340,9 @@ export class HttpTransport {
 				});
 			});
 		} catch (error) {
+			// It did not start: it hears of deleted sessions no more (nothing calls stop() then)
+			this.stopHearingOfDeletedSessions?.();
+			this.stopHearingOfDeletedSessions = null;
 			throw error;
 		}
 	}
