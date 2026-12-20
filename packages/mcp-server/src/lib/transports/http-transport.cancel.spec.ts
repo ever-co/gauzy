@@ -310,5 +310,66 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 			});
 			expect(calls[0].signal?.aborted).toBe(false);
 		});
+
+		/** A session of the account the server signed in with, and the headers a request of that session sends */
+		async function sessionHeaders(): Promise<Record<string, string>> {
+			const session = await send('POST', '/sse/session', {}).answer;
+			expect(session.status).toBe(200);
+			const { sessionId, csrfToken } = session.body;
+			return { 'mcp-session-id': sessionId, 'mcp-csrf-token': csrfToken, Cookie: `mcp-session=${sessionId}` };
+		}
+
+		it('does not run a call whose session was deleted while its token was being checked', async () => {
+			const asSession = await sessionHeaders();
+			const answerTheCheck = holdTheCheck();
+			const call = send('POST', '/sse', toolCall(6), { ...asSession, ...WITH_TOKEN });
+			call.answer.catch(() => undefined);
+			await until(() => validateToken.mock.calls.length === 1);
+
+			const deleted = await send('DELETE', `/sse/session/${asSession['mcp-session-id']}`, undefined, asSession)
+				.answer;
+			answerTheCheck();
+			// Time enough for the tool call to start, had it been going to
+			await until(() => calls.length > 0, 300);
+
+			expect(deleted.status).toBe(204);
+			expect(calls).toEqual([]);
+		});
+
+		it("CONTROL: runs a session's call once its token was checked, when the session stayed", async () => {
+			const asSession = await sessionHeaders();
+			const answerTheCheck = holdTheCheck();
+			const call = send('POST', '/sse', toolCall(6), { ...asSession, ...WITH_TOKEN });
+			await until(() => validateToken.mock.calls.length === 1);
+
+			answerTheCheck();
+			await until(() => calls.length === 1);
+			calls[0].answer({ content: [{ type: 'text', text: 'running' }] });
+
+			expect(await call.answer).toEqual({
+				status: 200,
+				body: { jsonrpc: '2.0', id: 6, result: { content: [{ type: 'text', text: 'running' }] } }
+			});
+			expect(calls[0].signal?.aborted).toBe(false);
+		});
+
+		// The call whose server does not stop is the CONTROL above: "runs the call once its token was checked"
+		it('does not run a call whose server began to stop while its token was being checked', async () => {
+			const answerTheCheck = holdTheCheck();
+			const call = send('POST', '/sse', toolCall(8), WITH_TOKEN);
+			call.answer.catch(() => undefined);
+			await until(() => validateToken.mock.calls.length === 1);
+
+			const stopped = transport.stop();
+			answerTheCheck();
+			// Time enough for the tool call to start, had it been going to
+			await until(() => calls.length > 0, 300);
+			const ranTools = calls.length;
+			// A call that ran anyway is answered, so that the server can stop
+			calls.forEach((held) => held.answer({ content: [] }));
+			await stopped;
+
+			expect(ranTools).toBe(0);
+		});
 	});
 });

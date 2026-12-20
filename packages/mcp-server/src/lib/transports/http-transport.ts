@@ -96,6 +96,8 @@ export class HttpTransport {
 	 * connection closes before its answer, or when its session is deleted
 	 */
 	private readonly callsInFlight = new Map<string, { call: AbortController; sessionId?: string }>();
+	/** `stop()` has begun: a call that starts after its sweep of the calls in progress does not run */
+	private isStopping = false;
 
 	constructor(options: HttpTransportOptions) {
 		this.mcpServer = options.server;
@@ -1008,8 +1010,20 @@ export class HttpTransport {
 			call.abort(new Error('The caller closed the connection'));
 			return call;
 		}
+		// The same for a call whose server began to stop, or whose session was deleted, meanwhile: the sweeps that
+		// abort the calls in progress then were over before this one was kept. The session is looked up in the store
+		// (as getSession does, it is gone once deleted or expired).
+		const sessionId = req.userContext?.sessionId;
+		if (this.isStopping) {
+			call.abort(new Error('The server is stopping'));
+			return call;
+		}
+		if (sessionId && !sessionManager.getSession(sessionId)) {
+			call.abort(new Error('The session was deleted'));
+			return call;
+		}
 		if (id !== undefined && id !== null) {
-			this.callsInFlight.set(this.callKeyOf(req, id), { call, sessionId: req.userContext?.sessionId });
+			this.callsInFlight.set(this.callKeyOf(req, id), { call, sessionId });
 		}
 		// Closed before the answer was written: the caller went away
 		res.on('close', () => {
@@ -1165,6 +1179,8 @@ export class HttpTransport {
 
 	async start(): Promise<void> {
 		try {
+			// Started again after stop(): its calls run
+			this.isStopping = false;
 			// Initialize session manager if sessions are enabled
 			if (this.transportConfig.session.enabled && !this.isInitialized) {
 				await sessionManager.initialize();
@@ -1233,7 +1249,8 @@ export class HttpTransport {
 
 	async stop(): Promise<void> {
 		return new Promise((resolve) => {
-			// The calls in progress lose their callers with the server
+			// The calls in progress lose their callers with the server, and so do those still to start
+			this.isStopping = true;
 			this.callsInFlight.forEach(({ call }) => call.abort(new Error('The server is stopping')));
 			// Shutdown session middleware if initialized
 			if (this.isInitialized && this.transportConfig.session.enabled) {
