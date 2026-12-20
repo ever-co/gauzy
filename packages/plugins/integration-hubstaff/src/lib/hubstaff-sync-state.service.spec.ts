@@ -171,6 +171,18 @@ describe('HubstaffSyncStateService', () => {
 			expect(states.update).not.toHaveBeenCalled();
 		});
 
+		it('answers 404 for a change whose connection was removed while it was written', async () => {
+			await service.updateOptions('connection-1', { updateMarginHours: 12 });
+			states.update.mockImplementationOnce(async () => {
+				rows.length = 0;
+				return { affected: 0 };
+			});
+
+			await expect(service.updateOptions('connection-1', { updateMarginHours: 24 })).rejects.toBeInstanceOf(
+				NotFoundException
+			);
+		});
+
 		it('changes only the options given on a later change', async () => {
 			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES });
 			const state = await service.updateOptions('connection-1', { linkClientsByName: true });

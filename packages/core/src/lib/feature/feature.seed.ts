@@ -104,22 +104,32 @@ export function declaredFeatureRows(
 /**
  * Creates random feature toggles for multiple tenants.
  *
- * This function assigns random feature toggles to organizations associated with multiple tenants.
+ * This function assigns random feature toggles to organizations associated with multiple tenants. A feature a
+ * configured plugin declares is enabled as its declaration says: the value a loaded row carries is the platform's
+ * default, which knows nothing of plugin declarations.
  *
  * @param {DataSource} dataSource - The database connection or ORM data source.
  * @param {ITenant[]} tenants - A list of tenants for which random feature toggles will be created.
+ * @param declared The plugins' declarations; those of the configured plugins by default.
  * @returns {Promise<IFeature[]>} - A promise resolving to a list of all features in the database.
  */
-export const createRandomFeatureToggle = async (dataSource: DataSource, tenants: ITenant[]): Promise<IFeature[]> => {
+export const createRandomFeatureToggle = async (
+	dataSource: DataSource,
+	tenants: ITenant[],
+	declared: PluginFeatureContribution[] = getDeclaredFeatures()
+): Promise<IFeature[]> => {
 	// Retrieve all features
 	const features: IFeature[] = await dataSource.getRepository(Feature).find();
 	const featureOrganizations: IFeatureOrganization[] = [];
+	const declaredEnabled = new Map<string, boolean>(
+		declaredFeatureRows(DEFAULT_FEATURES, declared).map(({ code, isEnabled }) => [code, isEnabled])
+	);
 
 	// Assign features to tenants
 	for (const feature of features) {
 		for (const tenant of tenants) {
 			const featureOrganization: IFeatureOrganization = new FeatureOrganization({
-				isEnabled: feature.isEnabled,
+				isEnabled: declaredEnabled.get(feature.code) ?? feature.isEnabled,
 				tenant,
 				feature
 			});

@@ -110,10 +110,16 @@ export class HubstaffSyncStateService {
 	async updateOptions(integrationId: ID, input: IHubstaffSyncOptionsInput): Promise<IHubstaffSyncState> {
 		const options = checkedSyncOptions(input ?? {});
 		const connection = await this.connectionOf(integrationId);
-		if (Object.keys(options).length) {
-			await this.write(connection, options);
+		if (!Object.keys(options).length) {
+			return stateOf(connection.id, await this.rowOf(connection));
 		}
-		return stateOf(connection.id, await this.rowOf(connection));
+		await this.write(connection, options);
+		const row = await this.rowOf(connection);
+		// The connection was removed while its options were written: its row went with it, and nothing is stored
+		if (!row) {
+			throw new NotFoundException('Hubstaff integration not found');
+		}
+		return stateOf(connection.id, row);
 	}
 
 	/**
