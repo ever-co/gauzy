@@ -359,6 +359,18 @@ export class HubstaffRequestPacer {
 	}
 
 	/**
+	 * Takes a wait of `ms` from now, outside the connection's queue (a request's wait before it is tried again), from
+	 * `budget`: the part of it the budget was charged for on this connection already, by the gaps and the queue of its
+	 * other requests, is not taken again, and those later take none of it.
+	 *
+	 * @throws HubstaffRateLimitedException when the wait does not fit what is left of the budget.
+	 */
+	spendWait(key: string, budget: HubstaffWaitBudget, ms: number): void {
+		const now = this.now();
+		this.charge(this.pace(key), budget, now, now + ms, new Date(now + ms));
+	}
+
+	/**
 	 * Holds every request of the connection until `untilMs`, as a "too many requests" answer asks.
 	 *
 	 * @param key The connection.
