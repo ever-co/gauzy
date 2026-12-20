@@ -57,6 +57,9 @@ export interface IHubstaffRunPage {
 	nextCursor?: string;
 }
 
+/** How long a run may wait to be driven after it is started before another start drives it. */
+export const HUBSTAFF_RUN_UNDRIVEN_MS = 60_000;
+
 /** The statuses of a run still going. */
 const LIVE_STATUSES: ReadonlyArray<OperationStatus> = [
 	OperationStatus.PENDING,
@@ -129,6 +132,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			organizationId
 		});
 		if (!created) {
+			// A live run nobody drives (its start stopped before driving it, or the process driving it stopped and its
+			// lease lapsed) is driven again: asking for another run resumes it.
+			if (isStranded(operation, Date.now())) {
+				void this.drive(operation.id as ID);
+			}
 			throw new ConflictException({
 				code: HubstaffErrorCode.SYNC_IN_PROGRESS,
 				message: `Run ${operation.id} of this Hubstaff connection has not finished; start another once it has.`,
@@ -136,8 +144,15 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			});
 		}
 
-		await this._states.recordRun(connection, operation.id as ID);
+		// Driven first: a run whose start fails after this point still runs
 		void this.drive(operation.id as ID);
+		try {
+			await this._states.recordRun(connection, operation.id as ID);
+		} catch (error) {
+			this.logger.warn(
+				`Hubstaff sync run ${operation.id} could not be recorded on its connection: ${(error as Error)?.message}`
+			);
+		}
 		return await this.runOf(operation);
 	}
 
@@ -299,7 +314,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	 * step tried again, or a run resumed, starts at the first window not done. A cancelled run stops between windows.
 	 */
 	private async importTime(input: IHubstaffSyncRunInput, context: IOperationStepContext): Promise<void> {
-		await this.step(input, context, async (variables, token) => {
+		await this.step(input, context, async (variables, token, checkpoint) => {
 			if (!variables.entities?.activities || !variables.projects?.length) {
 				return;
 			}
@@ -322,7 +337,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				addCount(variables, 'activity', imported.timeLogs.length);
 				variables.timeWindowsDone = index + 1;
 				variables.carriedSlots = imported.carried;
-				await context.checkpointVariables?.();
+				await checkpoint();
 			}
 		});
 	}
@@ -337,7 +352,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				input.integrationId,
 				input.organizationId,
 				token,
-				{ start: new Date(input.start), end: new Date(input.end) }
+				{ start: localDayOf(input.start), end: localDayOf(input.end) }
 			);
 			addCount(variables, 'application', countOf(application));
 			addCount(variables, 'url', countOf(urls));
@@ -354,7 +369,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				input.integrationId,
 				input.organizationId,
 				token,
-				{ start: new Date(input.start), end: new Date(input.end) }
+				{ start: localDayOf(input.start), end: localDayOf(input.end) }
 			);
 			addCount(variables, 'screenshot', countOf(screenshots));
 		});
@@ -413,7 +428,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		context: IOperationStepContext,
 		work: (
 			variables: IHubstaffSyncRunVariables,
-			token: Awaited<ReturnType<HubstaffService['accessFor']>>
+			token: Awaited<ReturnType<HubstaffService['accessFor']>>,
+			checkpoint: () => Promise<void>
 		) => Promise<void>
 	): Promise<void> {
 		scopeOf(input);
@@ -421,21 +437,32 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		if (variables.outcome) {
 			return;
 		}
-		const budget = new HubstaffWaitBudget(Math.max(0, HUBSTAFF_SYNC_WAIT_BUDGET_MS - (variables.waitedMs ?? 0)));
+		// The run's waiting is kept with its progress, so an attempt tried again, or a run resumed, has only what is left
+		const waited = variables.waitedMs ?? 0;
+		const budget = new HubstaffWaitBudget(Math.max(0, HUBSTAFF_SYNC_WAIT_BUDGET_MS - waited));
+		const charge = () => {
+			variables.waitedMs = waited + budget.waitedMs;
+		};
+		const checkpoint = async () => {
+			charge();
+			await context.checkpointVariables?.();
+		};
 		try {
 			const token = await this._hubstaff.accessFor(input.integrationId, undefined, budget);
 			await this._hubstaff.collectIssues(
 				(issue) => addIssue(variables, issue),
-				() => work(variables, token)
+				() => work(variables, token, checkpoint)
 			);
 		} catch (error) {
 			const outcome = outcomeOfRefusal(error);
 			if (!outcome) {
+				// The attempt fails and is tried again from what was last checkpointed: its waiting goes with it
+				await checkpoint().catch(() => undefined);
 				throw error;
 			}
 			variables.outcome = outcome;
 		} finally {
-			variables.waitedMs = (variables.waitedMs ?? 0) + budget.waitedMs;
+			charge();
 		}
 	}
 }
@@ -503,13 +530,41 @@ export function checkedRunInput(
 	return { hubstaffOrganizationId, start, end };
 }
 
-/** A day, `YYYY-MM-DD`, from a day or an ISO date. */
+/** A day, `YYYY-MM-DD`, from a day or an ISO date; a day the calendar does not have is refused. */
 function dayOf(value: unknown, name: string): string {
-	const day = typeof value === 'string' ? value.trim().slice(0, 10) : '';
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) {
+	const text = typeof value === 'string' ? value.trim() : '';
+	const day = /^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?)?$/.exec(text)?.[1];
+	const at = day ? Date.parse(`${day}T00:00:00Z`) : NaN;
+	if (!day || Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== day) {
 		throw new BadRequestException(`${name} must be a date (YYYY-MM-DD)`);
 	}
 	return day;
+}
+
+/**
+ * The start of a day in the server's time zone: the activity and screenshot imports format their dates in it, so the
+ * day reaches Hubstaff as it was asked.
+ */
+export function localDayOf(day: string): Date {
+	const [year, month, date] = day.split('-').map(Number);
+	return new Date(year, month - 1, date);
+}
+
+/**
+ * Whether a live run is driven by nobody: its lease lapsed, or it was never driven (no lease a minute after it was
+ * started).
+ */
+export function isStranded(
+	operation: Pick<Operation, 'status' | 'leaseExpiresAt' | 'createdAt'>,
+	now: number
+): boolean {
+	if (!LIVE_STATUSES.includes(operation.status)) {
+		return false;
+	}
+	if (operation.leaseExpiresAt) {
+		return new Date(operation.leaseExpiresAt).getTime() <= now;
+	}
+	return !operation.createdAt || now - new Date(operation.createdAt).getTime() > HUBSTAFF_RUN_UNDRIVEN_MS;
 }
 
 /** The instant a page's cursor names. */

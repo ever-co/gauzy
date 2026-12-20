@@ -11,7 +11,14 @@ import {
 	HubstaffSyncStep,
 	hubstaffSyncRunDefinition
 } from './hubstaff-sync-run.definition';
-import { checkedRunInput, HubstaffSyncRunService, outcomeOf, scopeOf } from './hubstaff-sync-run.service';
+import {
+	checkedRunInput,
+	HubstaffSyncRunService,
+	isStranded,
+	localDayOf,
+	outcomeOf,
+	scopeOf
+} from './hubstaff-sync-run.service';
 
 const CONNECTION = { id: 'connection-1', tenantId: 'tenant-1', organizationId: 'org-1' };
 const OTHER_CONNECTION = { id: 'connection-2', tenantId: 'tenant-1', organizationId: 'org-1' };
@@ -162,6 +169,53 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect.objectContaining({ id: 'connection-1' }),
 			HubstaffAuthorizationState.OK
 		);
+		// The days of the activities and screenshots reach their imports as asked, in the server's time zone
+		const [, , , , days] = hubstaff.importActivities.mock.calls[0] as any;
+		expect([days.start.getFullYear(), days.start.getMonth(), days.start.getDate()]).toEqual([2026, 11, 1]);
+		expect([days.end.getFullYear(), days.end.getMonth(), days.end.getDate()]).toEqual([2026, 11, 15]);
+	});
+
+	it('drives a run whose record on the connection could not be written', async () => {
+		states.recordRun.mockRejectedValueOnce(new Error('connection lost'));
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+	});
+
+	it('drives a run nobody drives when another is asked for, and still answers 409', async () => {
+		drive.mockImplementationOnce(async () => undefined);
+		const stranded = await service.start('connection-1', RANGE);
+		await store.query(`UPDATE "operation" SET "createdAt" = datetime('now', '-5 minutes')`);
+
+		const refusal = await service.start('connection-1', RANGE).catch((error) => error);
+		await finished();
+
+		expect(refusal).toBeInstanceOf(ConflictException);
+		expect(drive).toHaveBeenLastCalledWith(stranded.id);
+		expect((await service.get('connection-1', stranded.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+	});
+
+	it("keeps the run's waiting for Hubstaff when a step is tried again", async () => {
+		hubstaff.importTimeWindow
+			.mockImplementationOnce(async ({ token, carried }: any) => {
+				token.budget.spend(60_000);
+				return { timeLogs: [], carried };
+			})
+			.mockImplementationOnce(async () => {
+				throw new Error('connection reset');
+			});
+
+		await service.start('connection-1', RANGE);
+		await finished();
+
+		const budgets = hubstaff.accessFor.mock.calls.map(([, , budget]) => budget.limitMs);
+		const left = HUBSTAFF_SYNC_WAIT_BUDGET_MS - 60_000;
+		// Projects, clients, tasks, time; then time again, activities and screenshots with what is left
+		expect(budgets).toEqual([...Array(4).fill(HUBSTAFF_SYNC_WAIT_BUDGET_MS), left, left, left]);
+		const [row] = await store.query(`SELECT "state" FROM "operation"`);
+		expect(JSON.parse(row.state as string).variables.waitedMs).toBe(60_000);
 	});
 
 	it('imports the time a window of seven days at a time, carrying the sessions still going into the next', async () => {
@@ -430,10 +484,43 @@ describe('Hubstaff sync runs: what is checked', () => {
 			{ hubstaffOrganizationId: '42', start: 'not-a-day', end: '2026-03-01' },
 			{ hubstaffOrganizationId: '42', start: '2026-01-02', end: '2026-01-01' },
 			{ hubstaffOrganizationId: '42', start: '2026-01-01', end: '2026-04-03' },
-			{ hubstaffOrganizationId: '42', start: undefined, end: '2026-01-01' }
+			{ hubstaffOrganizationId: '42', start: undefined, end: '2026-01-01' },
+			// Days the calendar does not have, and text after a day
+			{ hubstaffOrganizationId: '42', start: '2026-02-31', end: '2026-03-01' },
+			{ hubstaffOrganizationId: '42', start: '2026-02-01', end: '2026-02-29' },
+			{ hubstaffOrganizationId: '42', start: '2026-02-01junk', end: '2026-02-02' },
+			{ hubstaffOrganizationId: '42', start: '2026-02-01T10:00:00Zjunk', end: '2026-02-02' }
 		]) {
 			expect(() => checkedRunInput(input as never)).toThrow(BadRequestException);
 		}
+		expect(checkedRunInput({ hubstaffOrganizationId: '42', start: '2028-02-29', end: '2028-03-01' }).start).toBe(
+			'2028-02-29'
+		);
+	});
+
+	it("takes a day as the start of that day in the server's time zone", () => {
+		const day = localDayOf('2026-12-01');
+
+		expect([day.getFullYear(), day.getMonth(), day.getDate(), day.getHours()]).toEqual([2026, 11, 1, 0]);
+	});
+
+	it('finds a live run nobody drives: its lease lapsed, or none a minute after its start', () => {
+		const now = Date.parse('2026-12-20T12:00:00Z');
+		const run = (values: Record<string, unknown>) =>
+			({ status: OperationStatus.RUNNING, createdAt: new Date(now - 10 * 60_000), ...values }) as never;
+
+		expect(isStranded(run({ leaseExpiresAt: new Date(now - 1) }), now)).toBe(true);
+		expect(isStranded(run({ leaseExpiresAt: new Date(now + 60_000) }), now)).toBe(false);
+		expect(isStranded(run({ status: OperationStatus.PENDING, leaseExpiresAt: null }), now)).toBe(true);
+		expect(
+			isStranded(
+				run({ status: OperationStatus.PENDING, leaseExpiresAt: null, createdAt: new Date(now - 1_000) }),
+				now
+			)
+		).toBe(false);
+		expect(isStranded(run({ status: OperationStatus.COMPLETED, leaseExpiresAt: new Date(now - 1) }), now)).toBe(
+			false
+		);
 	});
 
 	it('says how a run ended from its status and what its steps recorded', () => {

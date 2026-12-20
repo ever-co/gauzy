@@ -130,6 +130,12 @@ export function addCount(variables: IHubstaffSyncRunVariables, entity: string, c
 /** Adds a record left to a run's issues: listed while fewer than the limit are, counted after. */
 export function addIssue(variables: IHubstaffSyncRunVariables, issue: IHubstaffRunIssue): void {
 	const issues = variables.issues ?? [];
+	const same = (listed: IHubstaffRunIssue) =>
+		listed.entity === issue.entity && listed.sourceId === issue.sourceId && listed.reason === issue.reason;
+	// An attempt tried again meets the records the failed one left: each is listed once
+	if (issues.some(same)) {
+		return;
+	}
 	if (issues.length < HUBSTAFF_RUN_ISSUE_LIMIT) {
 		variables.issues = [...issues, issue];
 		return;

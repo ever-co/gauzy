@@ -1511,6 +1511,12 @@ export class HubstaffService {
 			`Hubstaff time ${session.sourceId}: time log ${keptId} grew over time logs ${logIds.join(', ')}, which were not ` +
 				`joined into it (${reason}); they keep their time until an import may join them`
 		);
+		RUN_ISSUES.getStore()?.({
+			entity: IntegrationEntity.TIME_LOG,
+			sourceId: session.sourceId,
+			reason,
+			recordIds: [keptId, ...logIds]
+		});
 	}
 
 	/**

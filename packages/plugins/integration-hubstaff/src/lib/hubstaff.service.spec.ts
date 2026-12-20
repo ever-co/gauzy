@@ -524,7 +524,18 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
 		const run = (from: string, to: string) =>
 			service.syncTimeLogs([session(from, to)], 'token', 'integration-1', 'org-1', 'project-a');
-		return { run, commands, slots, linked, lockedReads, errors, integrationMaps, timeLogRepository, dropped };
+		return {
+			service,
+			run,
+			commands,
+			slots,
+			linked,
+			lockedReads,
+			errors,
+			integrationMaps,
+			timeLogRepository,
+			dropped
+		};
 	};
 	const ofType = (commands: any[], type: Function) => commands.filter((command) => command instanceof type);
 
@@ -677,6 +688,27 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			expect.stringContaining('time log log-1 grew over time logs log-2, which were not joined into it (edited)')
 		);
 		expect(result).toEqual([expect.objectContaining({ id: 'map-new' })]);
+	});
+
+	it("lists in a run's issues the logs a grown log could not join, and the sessions it left", async () => {
+		const joining = setup({
+			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
+			importedIds: ['log-1', 'log-2'],
+			afterGrowth: { 'log-2': { editedAt: at('13:00') } }
+		});
+		const leaving = setup({
+			rows: [row('log-3', '09:00', '09:30', { timesheet: { status: 'APPROVED' } })],
+			importedIds: ['log-3']
+		});
+		const issues: unknown[] = [];
+
+		await joining.service.collectIssues((issue) => issues.push(issue), () => joining.run('09:20', '10:10'));
+		await leaving.service.collectIssues((issue) => issues.push(issue), () => leaving.run('09:00', '10:00'));
+
+		expect(issues).toEqual([
+			expect.objectContaining({ sourceId: '501', reason: 'edited', recordIds: ['log-1', 'log-2'] }),
+			expect.objectContaining({ sourceId: '501', reason: 'locked', recordIds: ['log-3'] })
+		]);
 	});
 
 	it('finishes a merge an earlier import left after the growth: the logs the kept log grew over are deleted', async () => {
