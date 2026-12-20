@@ -1678,7 +1678,10 @@ describe('retrying an operation that failed', () => {
 		expect(steps.rows.find((row) => row.name === 'reserve')?.status).toBe('COMPENSATED');
 		expect((retried.operation.result as Row).compensationFailures).toEqual([]);
 		// The cause is kept, and the undo that has now succeeded is no longer listed as one that gave up.
-		expect((retried.operation.result as Row).error).toMatchObject({ code: 'PAYMENT_DECLINED', message: 'declined' });
+		expect((retried.operation.result as Row).error).toMatchObject({
+			code: 'PAYMENT_DECLINED',
+			message: 'declined'
+		});
 		expect((retried.operation.result as Row).error.compensationFailures).toBeUndefined();
 		expect(JSON.parse(operations.rows[0].lastError as string).compensationFailures).toBeUndefined();
 	});
