@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { HubstaffAuthorizationState, HubstaffSyncMode, IntegrationEnum } from '@gauzy/contracts';
 import { RequestContext } from '@gauzy/core';
+import { FindOperator } from 'typeorm';
 import { checkedSyncOptions, HubstaffSyncStateService } from './hubstaff-sync-state.service';
 
 const CONNECTION = { id: 'connection-1', tenantId: 'tenant-1', organizationId: 'org-1', name: IntegrationEnum.HUBSTAFF };
@@ -48,6 +49,27 @@ describe('checkedSyncOptions', () => {
 	});
 });
 
+/** Whether a stored value meets a condition of `update`, for the operators the service uses. */
+function meets(stored: unknown, condition: unknown): boolean {
+	if (!(condition instanceof FindOperator)) {
+		return stored === condition;
+	}
+	switch (condition.type) {
+		case 'or':
+			return (condition.value as unknown as unknown[]).some((part) => meets(stored, part));
+		case 'isNull':
+			return stored === null || stored === undefined;
+		case 'lessThan':
+			return (
+				stored !== null &&
+				stored !== undefined &&
+				new Date(stored as Date).getTime() < new Date(condition.value as Date).getTime()
+			);
+		default:
+			throw new Error(`No fake for ${condition.type}`);
+	}
+}
+
 describe('HubstaffSyncStateService', () => {
 	let rows: Array<Record<string, unknown>>;
 	let states: {
@@ -69,12 +91,15 @@ describe('HubstaffSyncStateService', () => {
 				rows.push(saved);
 				return saved;
 			}),
-			update: jest.fn(async ({ integrationId, tenantId }, values) =>
-				Object.assign(
-					rows.find((row) => row.integrationId === integrationId && row.tenantId === tenantId) as object,
-					values
-				)
-			)
+			// The row of the connection, when it meets every other condition (a stored date earlier than, or none)
+			update: jest.fn(async ({ integrationId, tenantId, ...conditions }, values) => {
+				const row = rows.find(
+					(candidate) => candidate.integrationId === integrationId && candidate.tenantId === tenantId
+				);
+				if (row && Object.entries(conditions).every(([column, condition]) => meets(row[column], condition))) {
+					Object.assign(row, values);
+				}
+			})
 		};
 		integrationTenants = {
 			findOneByOptions: jest.fn(async ({ where }) => {
@@ -271,10 +296,37 @@ describe('HubstaffSyncStateService', () => {
 				hubstaffOrganizationId: '7'
 			});
 			expect(states.update).toHaveBeenCalledWith(
-				{ integrationId: 'connection-1', tenantId: 'tenant-1' },
+				{ integrationId: 'connection-1', tenantId: 'tenant-1', timeWatermark: expect.any(FindOperator) },
 				{ timeWatermark: at('2026-12-21T10:00:00Z') }
 			);
+			expect((await service.stateFor(CONNECTION as never)).timeWatermark).toEqual(at('2026-12-21T10:00:00Z'));
 			expect((await service.stateFor(CONNECTION as never)).lastFullRunAt).toEqual(at('2026-12-18T10:00:00Z'));
+		});
+
+		it('never moves them back from an end read before a newer run wrote its own', async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-20T10:00:00Z'),
+				fullRunAt: at('2026-12-20T10:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+			// A last step that outlived its lease read the state before that run wrote its end
+			const read = at('2026-12-10T00:00:00Z');
+			const stored = await service.stateFor(CONNECTION as never);
+			const stale = { ...stored, timeWatermark: read, lastFullRunAt: read };
+			jest.spyOn(service, 'stateFor').mockResolvedValueOnce(stale);
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-15T00:00:00Z'),
+				fullRunAt: at('2026-12-15T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					timeWatermark: at('2026-12-20T10:00:00Z'),
+					lastFullRunAt: at('2026-12-20T10:00:00Z')
+				})
+			);
 		});
 
 		it("replaces another Hubstaff organization's progress, even with earlier days", async () => {

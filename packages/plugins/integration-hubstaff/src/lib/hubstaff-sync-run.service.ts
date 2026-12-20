@@ -457,9 +457,16 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				HubstaffAuthorizationState.EXPIRED
 			);
 		}
-		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again
+		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again. The
+		// progress is written after the stamp, so a run whose stamp never went through leaves it where it was, and the
+		// next run reads its days again.
 		if (!variables.outcome) {
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
+			await this._syncs.recordSyncCompleted(input.integrationId, {
+				tenantId: input.tenantId,
+				organizationId: input.organizationId,
+				counts: variables.counts ?? {}
+			});
 			if (input.startedAt) {
 				// The next run of changes reads from here (less the margin)
 				const end = runEndOf(
@@ -472,11 +479,6 @@ export class HubstaffSyncRunService implements OnModuleInit {
 					await this._states.recordRunEnd(connection as IIntegrationTenant, end);
 				}
 			}
-			await this._syncs.recordSyncCompleted(input.integrationId, {
-				tenantId: input.tenantId,
-				organizationId: input.organizationId,
-				counts: variables.counts ?? {}
-			});
 			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
 		}
 		// The slots and projects the steps passed one another are dropped: only the result stays on the run.

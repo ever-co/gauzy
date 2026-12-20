@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { IsNull, LessThan, Or } from 'typeorm';
 import {
 	HubstaffAuthorizationState,
 	HubstaffSyncMode,
@@ -170,12 +171,32 @@ export class HubstaffSyncStateService {
 			at && (!stored || new Date(stored).getTime() < at.getTime()) ? at : undefined;
 		const timeWatermark = later(state.timeWatermark, end.watermark);
 		const lastFullRunAt = later(state.lastFullRunAt, end.fullRunAt);
-		if (timeWatermark || lastFullRunAt) {
+		if (!timeWatermark && !lastFullRunAt) {
+			return;
+		}
+		const organization = state.hubstaffOrganizationId ? {} : { hubstaffOrganizationId: end.hubstaffOrganizationId };
+		if (!(await this.rowOf(connection))) {
 			await this.write(connection, {
 				...(timeWatermark ? { timeWatermark } : {}),
 				...(lastFullRunAt ? { lastFullRunAt } : {}),
-				...(state.hubstaffOrganizationId ? {} : { hubstaffOrganizationId: end.hubstaffOrganizationId })
+				...organization
 			});
+			return;
+		}
+		// Each is written only over an earlier value, as stored when it is written: the end of a run read before a
+		// newer run wrote its own (a last step that outlived its lease) never moves that one back
+		const where = { integrationId: connection.id, tenantId: connection.tenantId };
+		if (timeWatermark) {
+			await this._states.update(
+				{ ...where, timeWatermark: Or(IsNull(), LessThan(timeWatermark)) },
+				{ timeWatermark, ...organization }
+			);
+		}
+		if (lastFullRunAt) {
+			await this._states.update(
+				{ ...where, lastFullRunAt: Or(IsNull(), LessThan(lastFullRunAt)) },
+				{ lastFullRunAt, ...organization }
+			);
 		}
 	}
 

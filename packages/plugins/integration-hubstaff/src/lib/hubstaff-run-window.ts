@@ -86,7 +86,9 @@ export function startOfDay(day: string): number {
  * - in "changes since the last run", a run is full when asked to be, when the connection never finished a run, or when
  *   its last full run is older than the full-run interval. It reads the days asked, if any; otherwise from the end of
  *   the last run that succeeded (for a full run, from its last full run) less the margin, up to today, at most
- *   {@link HUBSTAFF_RUN_MAX_DAYS} days back.
+ *   {@link HUBSTAFF_RUN_MAX_DAYS} days back. When the end of the last run is older than that, the run catches up
+ *   instead: it reads the {@link HUBSTAFF_RUN_MAX_DAYS} days from there, and the next run goes on where it stopped, so
+ *   no day is left unread and the progress moves on with each run.
  *
  * @throws BadRequestException when the run needs days and none were asked: in "everything in the range", and for the
  * first run of a connection in "changes since the last run".
@@ -120,7 +122,17 @@ export function planRunWindow(
 	}
 	const end = utcDayOf(now);
 	const earliest = startOfDay(end) - (HUBSTAFF_RUN_MAX_DAYS - 1) * DAY_MS;
-	const start = utcDayOf(Math.max(Math.min(since - state.updateMarginHours * HOUR_MS, now), earliest));
+	const margin = state.updateMarginHours * HOUR_MS;
+	if (watermark !== undefined && watermark - margin < earliest) {
+		// Days since the last run's end that one run may not read: a run of them, from that end, then the next
+		const from = startOfDay(utcDayOf(watermark - margin));
+		return {
+			start: utcDayOf(from),
+			end: utcDayOf(Math.min(from + (HUBSTAFF_RUN_MAX_DAYS - 1) * DAY_MS, now)),
+			full
+		};
+	}
+	const start = utcDayOf(Math.max(Math.min(since - margin, now), earliest));
 	return { start, end, full };
 }
 
