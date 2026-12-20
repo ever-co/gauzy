@@ -111,10 +111,15 @@ export class HubstaffSyncStateService {
 	async updateOptions(integrationId: ID, input: IHubstaffSyncOptionsInput): Promise<IHubstaffSyncState> {
 		const options = checkedSyncOptions(input ?? {});
 		const connection = await this.connectionOf(integrationId);
-		if (!Object.keys(options).length) {
-			return stateOf(connection.id, await this.rowOf(connection));
+		const current = stateOf(connection.id, await this.rowOf(connection));
+		// Only what changes is written: an option sent again with its value, or with its default, writes nothing
+		const changed = Object.fromEntries(
+			Object.entries(options).filter(([name, value]) => current[name as keyof IHubstaffSyncState] !== value)
+		) as Partial<IHubstaffSyncState>;
+		if (!Object.keys(changed).length) {
+			return current;
 		}
-		await this.write(connection, options);
+		await this.write(connection, changed);
 		const row = await this.rowOf(connection);
 		// The connection was removed while its options were written: its row went with it, and nothing is stored
 		if (!row) {
@@ -143,6 +148,10 @@ export class HubstaffSyncStateService {
 				return;
 			} catch (error) {
 				if (!(await this.rowOf(connection))) {
+					// The connection was removed while its first row was written: its key refused the row
+					if (!(await this.stillStored(connection))) {
+						throw new NotFoundException('Hubstaff integration not found');
+					}
 					throw error;
 				}
 			}
@@ -162,6 +171,21 @@ export class HubstaffSyncStateService {
 			throw new NotFoundException('Hubstaff integration not found');
 		}
 		return connection;
+	}
+
+	/** Whether a connection read before is still stored; when that cannot be read, it is taken as stored. */
+	private async stillStored(connection: IIntegrationTenant): Promise<boolean> {
+		try {
+			return Boolean(
+				await this._integrationTenants
+					.findOneByOptions({
+						where: { id: connection.id, tenantId: connection.tenantId, name: IntegrationEnum.HUBSTAFF }
+					})
+					.catch(absentAsNull)
+			);
+		} catch {
+			return true;
+		}
 	}
 
 	private rowOf(connection: IIntegrationTenant): Promise<HubstaffSyncState | null> {

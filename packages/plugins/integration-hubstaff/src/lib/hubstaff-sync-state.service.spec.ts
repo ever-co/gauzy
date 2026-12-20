@@ -211,6 +211,40 @@ describe('HubstaffSyncStateService', () => {
 			expect(state).toEqual({ ...DEFAULTS, syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 14 });
 		});
 
+		it('writes nothing for options sent again with their values, or with their defaults', async () => {
+			expect(
+				await service.updateOptions('connection-1', {
+					syncMode: DEFAULTS.syncMode,
+					updateMarginHours: DEFAULTS.updateMarginHours,
+					linkClientsByName: false
+				})
+			).toEqual(DEFAULTS);
+			expect(states.save).not.toHaveBeenCalled();
+
+			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES });
+			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 14 });
+
+			expect(states.save).toHaveBeenCalledTimes(1);
+			expect(states.update).toHaveBeenCalledTimes(1);
+			expect(states.update).toHaveBeenCalledWith(
+				{ integrationId: 'connection-1', tenantId: 'tenant-1' },
+				{ fullRunEveryDays: 14 }
+			);
+		});
+
+		it('answers 404 for a first change whose connection was removed before its row was made', async () => {
+			states.save.mockImplementationOnce(async () => {
+				const gone = new NotFoundException('The requested record was not found');
+				integrationTenants.findOneByOptions.mockRejectedValue(gone);
+				throw new Error('insert or update on table "hubstaff_sync_state" violates foreign key constraint');
+			});
+
+			await expect(service.updateOptions('connection-1', { fullRunEveryDays: 14 })).rejects.toThrow(
+				'Hubstaff integration not found'
+			);
+			expect(states.update).not.toHaveBeenCalled();
+		});
+
 		it('passes on a failed first save when no row was made', async () => {
 			const failure = new Error('connection lost');
 			states.save.mockRejectedValueOnce(failure);
