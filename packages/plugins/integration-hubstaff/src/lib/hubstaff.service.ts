@@ -1250,7 +1250,7 @@ export class HubstaffService {
 		if (!logIds.length) {
 			return holding;
 		}
-		const sessionSlotIds = await this.timeSlotIdsOf(session.timeSlots, scope);
+		const sessionSlotIds = await this.liveSlotIdsOf(await this.timeSlotIdsOf(session.timeSlots, scope), scope);
 		const sessionSlots = new Set(session.timeSlots.map(({ id }) => String(id))).size;
 		if (!sessionSlotIds.length || sessionSlotIds.length < sessionSlots) {
 			return holding;
@@ -1421,6 +1421,39 @@ export class HubstaffService {
 			where: { entity: IntegrationEntity.TIME_SLOT, integrationId, organizationId, tenantId, sourceId: In(sourceIds) }
 		});
 		return maps.map(({ gauzyId }) => gauzyId);
+	}
+
+	/**
+	 * The live slots behind some of the platform's slots. The platform merges the slots of one person and ten minutes
+	 * (`TimeSlotMergeHandler` keeps the first and deletes the others, leaving their maps as they were): a merged slot
+	 * is followed to the one kept, which holds its time now. A slot deleted for good cannot be followed and is left
+	 * out.
+	 */
+	private async liveSlotIdsOf(ids: ID[], { tenantId }: IHubstaffImportScope): Promise<ID[]> {
+		if (!ids.length) {
+			return [];
+		}
+		const slots = this._timeLogService.typeOrmTimeLogRepository.manager.getRepository(TimeSlot);
+		const found = await slots.find({ where: { id: In(ids), tenantId }, withDeleted: true });
+		const live: ID[] = [];
+		for (const slot of found) {
+			if (!slot.deletedAt) {
+				live.push(slot.id as ID);
+				continue;
+			}
+			const kept = await slots.findOne({
+				where: {
+					tenantId,
+					organizationId: slot.organizationId,
+					employeeId: slot.employeeId,
+					startedAt: slot.startedAt
+				}
+			});
+			if (kept) {
+				live.push(kept.id as ID);
+			}
+		}
+		return live;
 	}
 
 	/** The slots some logs hold. */

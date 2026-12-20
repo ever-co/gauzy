@@ -430,7 +430,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		afterGrowth = {} as Record<string, Record<string, unknown>>,
 		grownAt = at('12:30'),
 		slotsBefore = ['slot-a', 'slot-b'],
-		slotsAfter = ['slot-a', 'slot-b']
+		slotsAfter = ['slot-a', 'slot-b'],
+		mergedSlots = {} as Record<string, string>
 	} = {}) => {
 		const commands: any[] = [];
 		let slotReads = 0;
@@ -500,7 +501,22 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 							delete: async (where: unknown) => dropped.push({ entity, where }),
 							softDelete: async (where: unknown) => dropped.push({ entity, where })
 						})
-					})
+					}),
+				// The platform's slots: one merged into another is deleted, and the one kept has its start
+				getRepository: () => ({
+					find: async ({ where }: any) =>
+						(where.id.value as string[]).map((id) => ({
+							id,
+							deletedAt: mergedSlots[id] ? at('11:00') : null,
+							employeeId: 'employee-7',
+							organizationId: 'org-1',
+							startedAt: `start-of-${id}`
+						})),
+					findOne: async ({ where }: any) => {
+						const merged = Object.keys(mergedSlots).find((id) => where.startedAt === `start-of-${id}`);
+						return merged ? { id: mergedSlots[merged] } : null;
+					}
+				})
 			}
 		};
 		const service = new HubstaffService(
@@ -779,6 +795,27 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			// It holds the session's own slots, as the earlier import stored them
 			rows: [row('combined', '09:00', '10:00', { taskId: 'task-other', timeSlots: SESSION_SLOTS })],
 			importedIds: ['combined']
+		});
+
+		await run('09:20', '09:40');
+
+		expect(commands).toHaveLength(1);
+		expect(commands[0]).toBeInstanceOf(IntegrationMapSyncEntityCommand);
+		expect(commands[0].input).toEqual(expect.objectContaining({ gauzyId: 'combined', sourceId: '501' }));
+		expect(slots).not.toHaveBeenCalled();
+	});
+
+	it('maps a session to the combined log that holds the slot one of its slots was merged into', async () => {
+		const { run, commands, slots } = setup({
+			// The platform merged slot-b into another slot of the same ten minutes, which the combined log holds
+			rows: [
+				row('combined', '09:00', '10:00', {
+					taskId: 'task-other',
+					timeSlots: [{ id: 'slot-a' }, { id: 'slot-kept' }]
+				})
+			],
+			importedIds: ['combined'],
+			mergedSlots: { 'slot-b': 'slot-kept' }
 		});
 
 		await run('09:20', '09:40');
