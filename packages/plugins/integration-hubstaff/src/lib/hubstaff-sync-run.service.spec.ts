@@ -82,6 +82,7 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 	let hubstaff: ReturnType<typeof hubstaffMock>;
 	let states: { connection: jest.Mock; recordRun: jest.Mock; recordAuthorization: jest.Mock };
 	let syncs: { recordSyncCompleted: jest.Mock };
+	let features: { isFeatureEnabledIn: jest.Mock };
 	let service: HubstaffSyncRunService;
 	let drive: jest.SpyInstance;
 
@@ -108,12 +109,14 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			recordAuthorization: jest.fn(async () => undefined)
 		};
 		syncs = { recordSyncCompleted: jest.fn(async () => ({})) };
+		features = { isFeatureEnabledIn: jest.fn(async () => true) };
 		service = new HubstaffSyncRunService(
 			store.registry,
 			store.service,
 			hubstaff as never,
 			states as never,
-			syncs as never
+			syncs as never,
+			features as never
 		);
 		service.onModuleInit();
 		drive = jest.spyOn(service as any, 'drive');
@@ -155,7 +158,7 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect.objectContaining({
 				status: OperationStatus.COMPLETED,
 				outcome: HubstaffRunOutcome.SUCCEEDED,
-				counts: { project: 2, client: 1, task: 3, activity: 2, application: 1, screenshot: 1 },
+				counts: { project: 2, client: 1, task: 3, activity: 3, application: 1, screenshot: 1 },
 				issues: [],
 				issuesNotListed: 0
 			})
@@ -169,10 +172,38 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect.objectContaining({ id: 'connection-1' }),
 			HubstaffAuthorizationState.OK
 		);
-		// The days of the activities and screenshots reach their imports as asked, in the server's time zone
+		// The days of the activities and screenshots reach their imports as asked, in the server's time zone, through
+		// the last day: their range stops at the day after it, as the page's imports take one
 		const [, , , , days] = hubstaff.importActivities.mock.calls[0] as any;
 		expect([days.start.getFullYear(), days.start.getMonth(), days.start.getDate()]).toEqual([2026, 11, 1]);
-		expect([days.end.getFullYear(), days.end.getMonth(), days.end.getDate()]).toEqual([2026, 11, 15]);
+		expect([days.end.getFullYear(), days.end.getMonth(), days.end.getDate()]).toEqual([2026, 11, 16]);
+		// The run is recorded on its connection before it is driven
+		expect(states.recordRun.mock.invocationCallOrder[0]).toBeLessThan(drive.mock.invocationCallOrder[0]);
+	});
+
+	it('succeeds only once the sync is stamped, trying the last step again when the stamp fails', async () => {
+		syncs.recordSyncCompleted.mockRejectedValueOnce(new Error('connection lost'));
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(2);
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+	});
+
+	it('imports nothing, and does not try again, while sync runs are off for the run', async () => {
+		features.isFeatureEnabledIn.mockResolvedValue(false);
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(features.isFeatureEnabledIn).toHaveBeenCalledTimes(1);
+		expect(features.isFeatureEnabledIn).toHaveBeenCalledWith('FEATURE_HUBSTAFF_SYNC_RUNS', {
+			tenantId: 'tenant-1',
+			organizationId: 'org-1'
+		});
+		expect(hubstaff.importProjects).not.toHaveBeenCalled();
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.FAILED);
 	});
 
 	it('drives a run whose record on the connection could not be written', async () => {
@@ -228,9 +259,11 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			call.carried.length,
 			call.last
 		]);
+		// The range's last day, the 15th, is read too
 		expect(windows).toEqual([
 			['2026-12-01', '2026-12-08', 0, false],
-			['2026-12-08', '2026-12-15', 1, true]
+			['2026-12-08', '2026-12-15', 1, false],
+			['2026-12-15', '2026-12-16', 2, true]
 		]);
 		expect(hubstaff.importTimeWindow.mock.calls[0][0]).toEqual(
 			expect.objectContaining({
@@ -260,11 +293,12 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		).toEqual([
 			['2026-12-01', 0],
 			['2026-12-08', 1],
-			['2026-12-08', 1]
+			['2026-12-08', 1],
+			['2026-12-15', 2]
 		]);
 		const run = await service.get('connection-1', started.id);
 		expect(run.outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
-		expect(run.counts.activity).toBe(2);
+		expect(run.counts.activity).toBe(3);
 	});
 
 	it('answers 409 HUBSTAFF_SYNC_IN_PROGRESS with the live run while the connection has one', async () => {
@@ -520,13 +554,20 @@ describe('Hubstaff sync runs: what is checked', () => {
 			{ hubstaffOrganizationId: '42', start: '2026-02-31', end: '2026-03-01' },
 			{ hubstaffOrganizationId: '42', start: '2026-02-01', end: '2026-02-29' },
 			{ hubstaffOrganizationId: '42', start: '2026-02-01junk', end: '2026-02-02' },
-			{ hubstaffOrganizationId: '42', start: '2026-02-01T10:00:00Zjunk', end: '2026-02-02' }
+			{ hubstaffOrganizationId: '42', start: '2026-02-01T10:00:00Zjunk', end: '2026-02-02' },
+			// Times and offsets out of range
+			{ hubstaffOrganizationId: '42', start: '2026-12-01T99:99:99+99:99', end: '2026-12-02' },
+			{ hubstaffOrganizationId: '42', start: '2026-12-01T24:00', end: '2026-12-02' }
 		]) {
 			expect(() => checkedRunInput(input as never)).toThrow(BadRequestException);
 		}
 		expect(checkedRunInput({ hubstaffOrganizationId: '42', start: '2028-02-29', end: '2028-03-01' }).start).toBe(
 			'2028-02-29'
 		);
+		expect(
+			checkedRunInput({ hubstaffOrganizationId: '42', start: '2026-12-01T23:59:59.5+05:30', end: '2026-12-02' })
+				.start
+		).toBe('2026-12-01');
 	});
 
 	it("takes a day as the start of that day in the server's time zone", () => {

@@ -19,6 +19,7 @@ import {
 	OperationStatus
 } from '@gauzy/contracts';
 import {
+	FeatureService,
 	IntegrationTenantSyncService,
 	IOperationStepContext,
 	Operation,
@@ -29,6 +30,7 @@ import {
 import { HubstaffWaitBudget, HUBSTAFF_SYNC_WAIT_BUDGET_MS } from './hubstaff-request-pacer';
 import { HubstaffService, projectsBySourceId } from './hubstaff.service';
 import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
+import { HubstaffFeatures } from './hubstaff.features';
 import { activityWindows } from './hubstaff-time-import';
 import {
 	addCount,
@@ -82,7 +84,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		private readonly _operations: OperationService,
 		private readonly _hubstaff: HubstaffService,
 		private readonly _states: HubstaffSyncStateService,
-		private readonly _syncs: IntegrationTenantSyncService
+		private readonly _syncs: IntegrationTenantSyncService,
+		private readonly _features: FeatureService
 	) {}
 
 	onModuleInit(): void {
@@ -152,8 +155,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			});
 		}
 
-		// Driven first: a run whose start fails after this point still runs
-		void this.drive(operation.id as ID);
+		// Recorded before it is driven, so the record of a later run cannot be overwritten by this one's; a record that
+		// fails does not stop the run, which is driven all the same
 		try {
 			await this._states.recordRun(connection, operation.id as ID);
 		} catch (error) {
@@ -161,6 +164,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				`Hubstaff sync run ${operation.id} could not be recorded on its connection: ${(error as Error)?.message}`
 			);
 		}
+		void this.drive(operation.id as ID);
 		return await this.runOf(operation);
 	}
 
@@ -327,7 +331,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				return;
 			}
 			const projects = projectsBySourceId(variables.projects);
-			const windows = activityWindows(input.start, input.end);
+			const windows = activityWindows(input.start, dayAfter(input.end));
 			for (let index = variables.timeWindowsDone ?? 0; index < windows.length; index++) {
 				if (await context.cancelRequested()) {
 					return;
@@ -360,7 +364,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				input.integrationId,
 				input.organizationId,
 				token,
-				{ start: localDayOf(input.start), end: localDayOf(input.end) }
+				{ start: localDayOf(input.start), end: localDayOf(dayAfter(input.end)) }
 			);
 			addCount(variables, 'application', countOf(application));
 			addCount(variables, 'url', countOf(urls));
@@ -377,7 +381,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				input.integrationId,
 				input.organizationId,
 				token,
-				{ start: localDayOf(input.start), end: localDayOf(input.end) }
+				{ start: localDayOf(input.start), end: localDayOf(dayAfter(input.end)) }
 			);
 			addCount(variables, 'screenshot', countOf(screenshots));
 		});
@@ -392,6 +396,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		context: IOperationStepContext
 	): Promise<Record<string, unknown>> {
 		scopeOf(input);
+		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
 		const connection = { id: input.integrationId, tenantId: input.tenantId, organizationId: input.organizationId };
 		if (variables.outcome === HubstaffRunOutcome.AUTHORIZATION_EXPIRED) {
@@ -400,20 +405,15 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				HubstaffAuthorizationState.EXPIRED
 			);
 		}
+		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again
 		if (!variables.outcome) {
-			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
-			try {
-				await this._syncs.recordSyncCompleted(input.integrationId, {
-					tenantId: input.tenantId,
-					organizationId: input.organizationId,
-					counts: variables.counts ?? {}
-				});
-			} catch (error) {
-				this.logger.warn(
-					`The finished Hubstaff sync run of integration ${input.integrationId} could not be recorded: ${(error as Error)?.message}`
-				);
-			}
+			await this._syncs.recordSyncCompleted(input.integrationId, {
+				tenantId: input.tenantId,
+				organizationId: input.organizationId,
+				counts: variables.counts ?? {}
+			});
+			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
 		}
 		// The slots and projects the steps passed one another are dropped: only the result stays on the run.
 		delete variables.carriedSlots;
@@ -424,6 +424,25 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			issues: variables.issues ?? [],
 			issuesNotListed: variables.issuesNotListed ?? 0
 		};
+	}
+
+	/**
+	 * Refuses a step while sync runs are off for the run's tenant and organization: a run left live when they were
+	 * turned off, and resumed, imports nothing. The refusal is not tried again.
+	 */
+	private async refuseWhileOff(input: IHubstaffSyncRunInput): Promise<void> {
+		const on = await this._features.isFeatureEnabledIn(HubstaffFeatures.SYNC_RUNS, {
+			tenantId: input.tenantId,
+			organizationId: input.organizationId
+		});
+		if (!on) {
+			throw Object.assign(
+				new ConflictException(
+					'HUBSTAFF_SYNC_RUNS_OFF: Hubstaff sync runs are turned off for this organization; the run imports nothing more.'
+				),
+				{ code: 'HUBSTAFF_SYNC_RUNS_OFF', retryable: false }
+			);
+		}
 	}
 
 	/**
@@ -441,6 +460,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		) => Promise<void>
 	): Promise<void> {
 		scopeOf(input);
+		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
 		if (variables.outcome) {
 			return;
@@ -554,12 +574,20 @@ function restore(variables: IHubstaffSyncRunVariables, to: IHubstaffSyncRunVaria
 /** A day, `YYYY-MM-DD`, from a day or an ISO date; a day the calendar does not have is refused. */
 function dayOf(value: unknown, name: string): string {
 	const text = typeof value === 'string' ? value.trim() : '';
-	const day = /^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?)?$/.exec(text)?.[1];
+	const day =
+		/^(\d{4}-\d{2}-\d{2})(T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$/.exec(
+			text
+		)?.[1];
 	const at = day ? Date.parse(`${day}T00:00:00Z`) : NaN;
 	if (!day || Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== day) {
 		throw new BadRequestException(`${name} must be a date (YYYY-MM-DD)`);
 	}
 	return day;
+}
+
+/** The day after a day, `YYYY-MM-DD`: the stop of a range read through its last day. */
+export function dayAfter(day: string): string {
+	return new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 }
 
 /**
