@@ -144,3 +144,63 @@ export interface IHubstaffSyncOptionsInput {
 	fullRunEveryDays?: number;
 	linkClientsByName?: boolean;
 }
+
+/** How a Hubstaff sync run ended. */
+export enum HubstaffRunOutcome {
+	/** Every step it was asked for ran. */
+	SUCCEEDED = 'SUCCEEDED',
+	/** Hubstaff's request limit was not freed within the run's wait budget: what it read before is kept. */
+	RATE_LIMITED = 'RATE_LIMITED',
+	/** Hubstaff refused to renew the connection's access: it must be authorized again. */
+	AUTHORIZATION_EXPIRED = 'AUTHORIZATION_EXPIRED',
+	/** A person cancelled it: what it imported before is kept. */
+	CANCELLED = 'CANCELLED',
+	/** A step failed after its retries. */
+	FAILED = 'FAILED'
+}
+
+/** What a run is asked to import. */
+export interface IHubstaffRunStartInput {
+	/** The Hubstaff organization whose records are imported. */
+	hubstaffOrganizationId: string;
+	/** The first day of the time imported, `YYYY-MM-DD` or an ISO date. */
+	start: string;
+	/** The last day of the time imported, `YYYY-MM-DD` or an ISO date. */
+	end: string;
+}
+
+/** A record a run did not import, and why. */
+export interface IHubstaffRunIssue {
+	/** The kind of record (`TimeLog`, ...). */
+	entity: string;
+	/** Its id in Hubstaff, when it has one. */
+	sourceId?: string;
+	/** Why it was left (`locked`, `edited`, `not-imported-here`, ...). */
+	reason: string;
+	/** The stored records it concerns. */
+	recordIds?: ID[];
+}
+
+/** A Hubstaff sync run, as the runs routes answer it. It never holds a credential or a Hubstaff answer. */
+export interface IHubstaffRun {
+	/** The run's operation. */
+	id: ID;
+	integrationId: ID;
+	/** The operation's status (`PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELED`, ...). */
+	status: string;
+	/** How it ended; none while it runs. */
+	outcome?: HubstaffRunOutcome;
+	/** The step it is in, or stopped at. */
+	step?: string;
+	hubstaffOrganizationId?: string;
+	start?: string;
+	end?: string;
+	/** Records imported, per kind. */
+	counts: Record<string, number>;
+	/** The first records it left, and why. */
+	issues: IHubstaffRunIssue[];
+	/** How many more it left than `issues` lists. */
+	issuesNotListed: number;
+	createdAt?: Date;
+	finishedAt?: Date | null;
+}

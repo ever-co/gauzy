@@ -1,5 +1,6 @@
 import { Injectable, BadRequestException, HttpException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
+import { AsyncLocalStorage } from 'async_hooks';
 import { CommandBus } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
@@ -30,6 +31,7 @@ import {
 	IHubstaffOrganization,
 	IHubstaffProject,
 	IHubstaffProjectResponse,
+	IHubstaffRunIssue,
 	IHubstaffTimeSlotActivity,
 	IHubstaffLogFromTimeSlots,
 	IOrganization,
@@ -85,6 +87,7 @@ import {
 	IHubstaffAccessTokenResponse
 } from './hubstaff-credential.service';
 import { HubstaffApiClient } from './hubstaff-api.client';
+import type { IHubstaffSyncedEntities } from './hubstaff-sync-run.definition';
 import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 import { absentAsNull, HubstaffSingleFlight, IHubstaffRoundedBudget, roundedBudget } from './hubstaff-records';
 import {
@@ -183,6 +186,14 @@ function isEditedSince(log: { editedAt?: Date | string | null; updatedAt?: Date 
 	}
 	return importedAt !== undefined && log.updatedAt != null && new Date(log.updatedAt).getTime() > importedAt;
 }
+
+/** The synced projects by their Hubstaff id. */
+export function projectsBySourceId(projectsMap: ReadonlyArray<Pick<IIntegrationMap, 'sourceId' | 'gauzyId'>>): Map<string, ID> {
+	return new Map(projectsMap.map((project) => [String(project.sourceId), project.gauzyId]));
+}
+
+/** Where the records a run leaves go, while a run imports (see `HubstaffService.collectIssues`). */
+const RUN_ISSUES = new AsyncLocalStorage<(issue: IHubstaffRunIssue) => void>();
 
 /** A read that locks its row until the transaction ends, where the database locks rows (not SQLite: one writer). */
 function rowLock(): Pick<FindOneOptions, 'lock'> {
@@ -1480,6 +1491,18 @@ export class HubstaffService {
 		this.logger.warn(
 			`Hubstaff time ${session.sourceId} was not imported (${reason}): time log ${logIds.join(', ')} keeps its time`
 		);
+		RUN_ISSUES.getStore()?.({ entity: IntegrationEntity.TIME_LOG, sourceId: session.sourceId, reason, recordIds: logIds });
+	}
+
+	/**
+	 * Runs an import with a sink for the records it leaves: each one is handed to `sink` as it is left, besides the log
+	 * line it always gets. Outside it, a left record is logged only.
+	 *
+	 * @param sink Takes each record left.
+	 * @param work The import.
+	 */
+	collectIssues<T>(sink: (issue: IHubstaffRunIssue) => void, work: () => Promise<T>): Promise<T> {
+		return RUN_ISSUES.run(sink, work);
 	}
 
 	/** Lists logs a session's log grew over but could not join, because a person changed or locked them meanwhile. */
@@ -1999,36 +2022,25 @@ export class HubstaffService {
 		try {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
-			const projects = new Map(projectsMap.map((project) => [String(project.sourceId), project.gauzyId]));
+			const projects = projectsBySourceId(projectsMap);
 			const windows = activityWindows(start, end);
 
 			const integratedTimeLogs: IIntegrationMap[] = [];
 			let carried: IHubstaffTimeSlotActivity[] = [];
 
 			for (const [index, window] of windows.entries()) {
-				const slots = await this.readAll<IHubstaffTimeSlotActivity>(
-					`organizations/${hubstaffOrganizationId}/activities?time_slot[start]=${window.start}&time_slot[stop]=${window.stop}`,
-					'activities',
-					token
-				);
-				const ofSyncedProjects = slots.filter((slot) => projects.has(String(slot.project_id)));
-				const { ready, open } = splitAtWindowEnd(
-					sessionsFromSlots(uniqueSlots([...carried, ...ofSyncedProjects])),
-					index === windows.length - 1 ? undefined : window.stop
-				);
-				carried = open.flatMap((session) => session.timeSlots);
-
-				for (const [projectSourceId, sessions] of sessionsByProject(ready)) {
-					integratedTimeLogs.push(
-						...(await this.syncTimeLogs(
-							sessions,
-							token,
-							integrationId,
-							organizationId,
-							projects.get(projectSourceId)
-						))
-					);
-				}
+				const imported = await this.importTimeWindow({
+					projects,
+					integrationId,
+					token,
+					organizationId,
+					hubstaffOrganizationId,
+					window,
+					carried,
+					last: index === windows.length - 1
+				});
+				carried = imported.carried;
+				integratedTimeLogs.push(...imported.timeLogs);
 			}
 			return integratedTimeLogs;
 		} catch (error) {
@@ -2088,6 +2100,113 @@ export class HubstaffService {
 			// Throw a BadRequestException with detailed error message
 			throw new BadRequestException(`Can't handle activities ${IntegrationEntity.SCREENSHOT}`, error.message);
 		}
+	}
+
+	/**
+	 * Imports the tracked time of one window of at most seven days (see `activityWindows`): the Hubstaff organization's
+	 * slots of the synced projects, read page by page, stored as each person's sessions. A session still going at the
+	 * window's end is not stored: its slots are carried into the next window, unless this window is the last.
+	 *
+	 * @returns The time logs it stored, and the slots it carries.
+	 */
+	async importTimeWindow({
+		projects,
+		integrationId,
+		token,
+		organizationId,
+		hubstaffOrganizationId,
+		window,
+		carried,
+		last
+	}: {
+		/** The synced projects: Hubstaff id → project id. */
+		projects: Map<string, ID>;
+		integrationId: ID;
+		token: HubstaffAccess;
+		organizationId: ID;
+		hubstaffOrganizationId: string;
+		window: { start: string; stop: string };
+		carried: IHubstaffTimeSlotActivity[];
+		last: boolean;
+	}): Promise<{ timeLogs: IIntegrationMap[]; carried: IHubstaffTimeSlotActivity[] }> {
+		const slots = await this.readAll<IHubstaffTimeSlotActivity>(
+			`organizations/${hubstaffOrganizationId}/activities?time_slot[start]=${window.start}&time_slot[stop]=${window.stop}`,
+			'activities',
+			token
+		);
+		const ofSyncedProjects = slots.filter((slot) => projects.has(String(slot.project_id)));
+		const { ready, open } = splitAtWindowEnd(
+			sessionsFromSlots(uniqueSlots([...carried, ...ofSyncedProjects])),
+			last ? undefined : window.stop
+		);
+		const timeLogs: IIntegrationMap[] = [];
+		for (const [projectSourceId, sessions] of sessionsByProject(ready)) {
+			timeLogs.push(
+				...(await this.syncTimeLogs(sessions, token, integrationId, organizationId, projects.get(projectSourceId)))
+			);
+		}
+		return { timeLogs, carried: open.flatMap((session) => session.timeSlots) };
+	}
+
+	/**
+	 * What a connection imports, by its entity settings, read as the sync of the Hubstaff page reads them: projects and
+	 * clients when they have a setting, and tasks, tracked time with its activities, and screenshots when the setting
+	 * tied to the projects says to sync them.
+	 */
+	async syncedEntitiesOf(integrationId: ID): Promise<IHubstaffSyncedEntities> {
+		const { entitySettings = [] } = await this._integrationTenantService.findOneByIdString(integrationId, {
+			relations: { entitySettings: { tiedEntities: true } }
+		});
+		const project = entitySettings.find((setting) => setting.entity === IntegrationEntity.PROJECT);
+		const tied = (entity: IntegrationEntity) =>
+			Boolean(project?.tiedEntities?.some((setting) => setting.entity === entity && setting.sync));
+		return {
+			projects: Boolean(project),
+			tasks: tied(IntegrationEntity.TASK),
+			activities: tied(IntegrationEntity.ACTIVITY),
+			screenshots: tied(IntegrationEntity.SCREENSHOT),
+			clients: entitySettings.some((setting) => setting.entity === IntegrationEntity.CLIENT)
+		};
+	}
+
+	/** For a run: the projects of a Hubstaff organization (see `_handleProjects`). */
+	importProjects(hubstaffOrganizationId: string, integrationId: ID, organizationId: ID, token: HubstaffAccess) {
+		return this._handleProjects(hubstaffOrganizationId, integrationId, organizationId, token);
+	}
+
+	/** For a run: the clients of a Hubstaff organization (see `_handleClients`). */
+	importClients(hubstaffOrganizationId: string, integrationId: ID, organizationId: ID, token: HubstaffAccess) {
+		return this._handleClients(hubstaffOrganizationId, integrationId, organizationId, token);
+	}
+
+	/** For a run: the tasks of the synced projects (see `_handleTasks`). */
+	importTasks(projectsMap: IIntegrationMap[], integrationId: ID, organizationId: ID, token: HubstaffAccess) {
+		return this._handleTasks(projectsMap, integrationId, token, organizationId);
+	}
+
+	/** For a run: the application and URL activities of the synced projects over a range. */
+	async importActivities(
+		projectsMap: IIntegrationMap[],
+		integrationId: ID,
+		organizationId: ID,
+		token: HubstaffAccess,
+		dateRange: IDateRangeActivityFilter
+	): Promise<{ application: unknown[]; urls: unknown[] }> {
+		return {
+			application: await this._handleAppActivities(projectsMap, integrationId, token, organizationId, dateRange),
+			urls: await this._handleUrlActivities(projectsMap, integrationId, token, organizationId, dateRange)
+		};
+	}
+
+	/** For a run: the screenshots of the synced projects over a range (see `_handleScreenshots`). */
+	importScreenshots(
+		projectsMap: IIntegrationMap[],
+		integrationId: ID,
+		organizationId: ID,
+		token: HubstaffAccess,
+		dateRange: IDateRangeActivityFilter
+	) {
+		return this._handleScreenshots(projectsMap, integrationId, token, organizationId, dateRange);
 	}
 
 	/**

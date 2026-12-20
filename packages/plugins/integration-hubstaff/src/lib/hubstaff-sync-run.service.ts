@@ -1,0 +1,530 @@
+import {
+	BadRequestException,
+	ConflictException,
+	Injectable,
+	Logger,
+	NotFoundException,
+	OnModuleInit
+} from '@nestjs/common';
+import { LessThan } from 'typeorm';
+import {
+	HubstaffAuthorizationState,
+	HubstaffErrorCode,
+	HubstaffRunOutcome,
+	ID,
+	IHubstaffRun,
+	IHubstaffRunStartInput,
+	IIntegrationMap,
+	IIntegrationTenant,
+	OperationStatus
+} from '@gauzy/contracts';
+import {
+	IntegrationTenantSyncService,
+	IOperationStepContext,
+	Operation,
+	OperationRegistry,
+	OperationService,
+	RequestContext
+} from '@gauzy/core';
+import { HubstaffWaitBudget, HUBSTAFF_SYNC_WAIT_BUDGET_MS } from './hubstaff-request-pacer';
+import { HubstaffService, projectsBySourceId } from './hubstaff.service';
+import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
+import { activityWindows } from './hubstaff-time-import';
+import {
+	addCount,
+	addIssue,
+	countOf,
+	HUBSTAFF_SYNC_AGGREGATE,
+	HUBSTAFF_SYNC_LEASE_MS,
+	HUBSTAFF_SYNC_OPERATION,
+	HubstaffSyncStep,
+	hubstaffSyncRunDefinition,
+	IHubstaffSyncRunInput,
+	IHubstaffSyncRunVariables,
+	outcomeOfRefusal
+} from './hubstaff-sync-run.definition';
+
+/** How many runs one page of a connection's runs lists. */
+export const HUBSTAFF_RUNS_PAGE_SIZE = 50;
+
+/** The longest range one run imports: a year and a day. */
+export const HUBSTAFF_RUN_MAX_DAYS = 366;
+
+/** A page of a connection's runs, newest first. */
+export interface IHubstaffRunPage {
+	items: IHubstaffRun[];
+	/** Passed back as `cursor`, it reads the next page; none on the last page. */
+	nextCursor?: string;
+}
+
+/** The statuses of a run still going. */
+const LIVE_STATUSES: ReadonlyArray<OperationStatus> = [
+	OperationStatus.PENDING,
+	OperationStatus.RUNNING,
+	OperationStatus.COMPENSATING
+];
+
+/**
+ * Hubstaff sync runs: an import of a connection's records that goes on after the request that started it, one step per
+ * kind of record, recorded as a core operation of type `HUBSTAFF_SYNC` held on the connection, so one connection has
+ * one live run at a time. Each step is tried three times before the run fails; a run that Hubstaff refuses (its access
+ * expired, or its request limit did not free in time) ends early, keeping what it imported, and says why.
+ */
+@Injectable()
+export class HubstaffSyncRunService implements OnModuleInit {
+	private readonly logger = new Logger(HubstaffSyncRunService.name);
+
+	constructor(
+		private readonly _registry: OperationRegistry,
+		private readonly _operations: OperationService,
+		private readonly _hubstaff: HubstaffService,
+		private readonly _states: HubstaffSyncStateService,
+		private readonly _syncs: IntegrationTenantSyncService
+	) {}
+
+	onModuleInit(): void {
+		this._registry.register(
+			HUBSTAFF_SYNC_OPERATION,
+			hubstaffSyncRunDefinition({
+				[HubstaffSyncStep.PROJECTS]: (input, context) => this.importProjects(input, context),
+				[HubstaffSyncStep.CLIENTS]: (input, context) => this.importClients(input, context),
+				[HubstaffSyncStep.TASKS]: (input, context) => this.importTasks(input, context),
+				[HubstaffSyncStep.TIME]: (input, context) => this.importTime(input, context),
+				[HubstaffSyncStep.ACTIVITIES]: (input, context) => this.importActivities(input, context),
+				[HubstaffSyncStep.SCREENSHOTS]: (input, context) => this.importScreenshots(input, context),
+				[HubstaffSyncStep.FINISH]: (input, context) => this.finish(input, context)
+			})
+		);
+	}
+
+	/**
+	 * Starts a run of a connection and lets it go on after the answer.
+	 *
+	 * @throws NotFoundException when the caller's tenant has no such Hubstaff connection within its organizations.
+	 * @throws BadRequestException when the range or the Hubstaff organization is missing or out of bounds.
+	 * @throws ConflictException `HUBSTAFF_SYNC_IN_PROGRESS`, naming the live run, while the connection has one.
+	 */
+	async start(integrationId: ID, input: IHubstaffRunStartInput): Promise<IHubstaffRun> {
+		const range = checkedRunInput(input);
+		const connection = await this._states.connection(integrationId);
+		const organizationId = connection.organizationId ?? RequestContext.currentOrganizationId();
+		if (!organizationId) {
+			throw new BadRequestException(
+				'The Hubstaff connection belongs to no organization: state the organization.'
+			);
+		}
+
+		const runInput: IHubstaffSyncRunInput = {
+			integrationId: connection.id as ID,
+			tenantId: connection.tenantId as ID,
+			organizationId,
+			...range
+		};
+		const { operation, created } = await this._operations.start({
+			type: HUBSTAFF_SYNC_OPERATION,
+			input: { ...runInput },
+			aggregateType: HUBSTAFF_SYNC_AGGREGATE,
+			aggregateId: connection.id as ID,
+			tenantId: connection.tenantId as ID,
+			organizationId
+		});
+		if (!created) {
+			throw new ConflictException({
+				code: HubstaffErrorCode.SYNC_IN_PROGRESS,
+				message: `Run ${operation.id} of this Hubstaff connection has not finished; start another once it has.`,
+				run: await this.runOf(operation)
+			});
+		}
+
+		await this._states.recordRun(connection, operation.id as ID);
+		void this.drive(operation.id as ID);
+		return await this.runOf(operation);
+	}
+
+	/** A connection's runs, newest first, a page at a time. */
+	async list(integrationId: ID, cursor?: string): Promise<IHubstaffRunPage> {
+		const connection = await this._states.connection(integrationId);
+		const before = cursorOf(cursor);
+		const operations = await this._operations.listOperations({
+			where: {
+				type: HUBSTAFF_SYNC_OPERATION,
+				aggregateType: HUBSTAFF_SYNC_AGGREGATE,
+				aggregateId: connection.id,
+				...(before ? { createdAt: LessThan(before) } : {})
+			},
+			order: { createdAt: 'DESC' },
+			take: HUBSTAFF_RUNS_PAGE_SIZE + 1
+		} as never);
+		const page = operations.slice(0, HUBSTAFF_RUNS_PAGE_SIZE);
+		const last = page[page.length - 1];
+		return {
+			items: await Promise.all(page.map((operation) => this.runOf(operation))),
+			...(operations.length > HUBSTAFF_RUNS_PAGE_SIZE && last?.createdAt
+				? { nextCursor: new Date(last.createdAt).toISOString() }
+				: {})
+		};
+	}
+
+	/** @throws NotFoundException when the connection has no such run. */
+	async get(integrationId: ID, runId: ID): Promise<IHubstaffRun> {
+		return await this.runOf(await this.operationOf(integrationId, runId));
+	}
+
+	/**
+	 * Asks a live run to stop: the step it is in stops at its next window of time, or ends, and no step starts after
+	 * it. What it imported before is kept.
+	 *
+	 * @throws NotFoundException when the connection has no such run.
+	 * @throws ConflictException when the run has already ended.
+	 */
+	async cancel(integrationId: ID, runId: ID): Promise<IHubstaffRun> {
+		await this.operationOf(integrationId, runId);
+		const operation = await this._operations.cancel(runId, { reason: 'Cancelled by a person' });
+		return await this.runOf(operation);
+	}
+
+	/**
+	 * Drives a started run in the background, in the request's context: its steps read and write the tenant and the
+	 * organization the request was made in, which `scopeOf` holds them to.
+	 */
+	private async drive(operationId: ID): Promise<void> {
+		try {
+			await this._operations.execute(operationId, { leaseMs: HUBSTAFF_SYNC_LEASE_MS });
+		} catch (error) {
+			this.logger.error(`Hubstaff sync run ${operationId} stopped: ${(error as Error)?.message ?? error}`);
+		}
+	}
+
+	/** A run of the connection, read in the caller's tenant. */
+	private async operationOf(integrationId: ID, runId: ID): Promise<Operation> {
+		const connection = await this._states.connection(integrationId);
+		const operation = await this._operations.findOperation(runId);
+		if (
+			!operation ||
+			operation.type !== HUBSTAFF_SYNC_OPERATION ||
+			operation.aggregateType !== HUBSTAFF_SYNC_AGGREGATE ||
+			operation.aggregateId !== connection.id
+		) {
+			throw new NotFoundException('Hubstaff sync run not found');
+		}
+		return operation;
+	}
+
+	/** A run as the routes answer it: its range, its progress and its result, never a credential. */
+	private async runOf(operation: Operation): Promise<IHubstaffRun> {
+		const input = (operation.input ?? {}) as Partial<IHubstaffSyncRunInput>;
+		const variables = (operation.state?.variables ?? {}) as IHubstaffSyncRunVariables;
+		const steps = await this._operations.findSteps(operation.id as ID);
+		const current =
+			steps.find((step) => step.status === 'RUNNING' || step.status === 'FAILED') ??
+			steps.find((step) => step.status === 'PENDING');
+		const live = LIVE_STATUSES.includes(operation.status);
+		return {
+			id: operation.id as ID,
+			integrationId: (input.integrationId ?? operation.aggregateId) as ID,
+			status: operation.status,
+			...(live
+				? {}
+				: { outcome: outcomeOf(operation.status, variables, operation.state?.cancelRequested === true) }),
+			...(current ? { step: current.name } : {}),
+			hubstaffOrganizationId: input.hubstaffOrganizationId,
+			start: input.start,
+			end: input.end,
+			counts: variables.counts ?? {},
+			issues: variables.issues ?? [],
+			issuesNotListed: variables.issuesNotListed ?? 0,
+			createdAt: operation.createdAt,
+			finishedAt: live ? null : (operation.finishedAt ?? operation.updatedAt ?? null)
+		};
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| The steps
+	|--------------------------------------------------------------------------
+	*/
+
+	private async importProjects(input: IHubstaffSyncRunInput, context: IOperationStepContext): Promise<void> {
+		await this.step(input, context, async (variables, token) => {
+			variables.entities = await this._hubstaff.syncedEntitiesOf(input.integrationId);
+			if (!variables.entities.projects) {
+				variables.projects = [];
+				return;
+			}
+			const projects = await this._hubstaff.importProjects(
+				input.hubstaffOrganizationId,
+				input.integrationId,
+				input.organizationId,
+				token
+			);
+			variables.projects = (projects ?? [])
+				.filter(Boolean)
+				.map((project) => ({ sourceId: String(project.sourceId), gauzyId: project.gauzyId as ID }));
+			addCount(variables, 'project', variables.projects.length);
+		});
+	}
+
+	private async importClients(input: IHubstaffSyncRunInput, context: IOperationStepContext): Promise<void> {
+		await this.step(input, context, async (variables, token) => {
+			if (!variables.entities?.clients) {
+				return;
+			}
+			const clients = await this._hubstaff.importClients(
+				input.hubstaffOrganizationId,
+				input.integrationId,
+				input.organizationId,
+				token
+			);
+			addCount(variables, 'client', countOf(clients));
+		});
+	}
+
+	private async importTasks(input: IHubstaffSyncRunInput, context: IOperationStepContext): Promise<void> {
+		await this.step(input, context, async (variables, token) => {
+			if (!variables.entities?.tasks || !variables.projects?.length) {
+				return;
+			}
+			const tasks = await this._hubstaff.importTasks(
+				projectMapsOf(variables),
+				input.integrationId,
+				input.organizationId,
+				token
+			);
+			addCount(variables, 'task', countOf(tasks));
+		});
+	}
+
+	/**
+	 * Imports the run's time a window of at most seven days at a time, recording after each window how far it got: a
+	 * step tried again, or a run resumed, starts at the first window not done. A cancelled run stops between windows.
+	 */
+	private async importTime(input: IHubstaffSyncRunInput, context: IOperationStepContext): Promise<void> {
+		await this.step(input, context, async (variables, token) => {
+			if (!variables.entities?.activities || !variables.projects?.length) {
+				return;
+			}
+			const projects = projectsBySourceId(variables.projects);
+			const windows = activityWindows(input.start, input.end);
+			for (let index = variables.timeWindowsDone ?? 0; index < windows.length; index++) {
+				if (await context.cancelRequested()) {
+					return;
+				}
+				const imported = await this._hubstaff.importTimeWindow({
+					projects,
+					integrationId: input.integrationId,
+					token,
+					organizationId: input.organizationId,
+					hubstaffOrganizationId: input.hubstaffOrganizationId,
+					window: windows[index],
+					carried: variables.carriedSlots ?? [],
+					last: index === windows.length - 1
+				});
+				addCount(variables, 'activity', imported.timeLogs.length);
+				variables.timeWindowsDone = index + 1;
+				variables.carriedSlots = imported.carried;
+				await context.checkpointVariables?.();
+			}
+		});
+	}
+
+	private async importActivities(input: IHubstaffSyncRunInput, context: IOperationStepContext): Promise<void> {
+		await this.step(input, context, async (variables, token) => {
+			if (!variables.entities?.activities || !variables.projects?.length) {
+				return;
+			}
+			const { application, urls } = await this._hubstaff.importActivities(
+				projectMapsOf(variables),
+				input.integrationId,
+				input.organizationId,
+				token,
+				{ start: new Date(input.start), end: new Date(input.end) }
+			);
+			addCount(variables, 'application', countOf(application));
+			addCount(variables, 'url', countOf(urls));
+		});
+	}
+
+	private async importScreenshots(input: IHubstaffSyncRunInput, context: IOperationStepContext): Promise<void> {
+		await this.step(input, context, async (variables, token) => {
+			if (!variables.entities?.screenshots || !variables.projects?.length) {
+				return;
+			}
+			const screenshots = await this._hubstaff.importScreenshots(
+				projectMapsOf(variables),
+				input.integrationId,
+				input.organizationId,
+				token,
+				{ start: new Date(input.start), end: new Date(input.end) }
+			);
+			addCount(variables, 'screenshot', countOf(screenshots));
+		});
+	}
+
+	/**
+	 * Records how the run ended: a run that imported everything it was asked stamps the connection's sync (and
+	 * announces it); one Hubstaff refused for its authorization marks the connection's authorization expired.
+	 */
+	private async finish(
+		input: IHubstaffSyncRunInput,
+		context: IOperationStepContext
+	): Promise<Record<string, unknown>> {
+		scopeOf(input);
+		const variables = context.variables as IHubstaffSyncRunVariables;
+		const connection = { id: input.integrationId, tenantId: input.tenantId, organizationId: input.organizationId };
+		if (variables.outcome === HubstaffRunOutcome.AUTHORIZATION_EXPIRED) {
+			await this._states.recordAuthorization(
+				connection as IIntegrationTenant,
+				HubstaffAuthorizationState.EXPIRED
+			);
+		}
+		if (!variables.outcome) {
+			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
+			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
+			try {
+				await this._syncs.recordSyncCompleted(input.integrationId, {
+					tenantId: input.tenantId,
+					organizationId: input.organizationId,
+					counts: variables.counts ?? {}
+				});
+			} catch (error) {
+				this.logger.warn(
+					`The finished Hubstaff sync run of integration ${input.integrationId} could not be recorded: ${(error as Error)?.message}`
+				);
+			}
+		}
+		// The slots and projects the steps passed one another are dropped: only the result stays on the run.
+		delete variables.carriedSlots;
+		delete variables.projects;
+		return {
+			outcome: variables.outcome,
+			counts: variables.counts ?? {},
+			issues: variables.issues ?? [],
+			issuesNotListed: variables.issuesNotListed ?? 0
+		};
+	}
+
+	/**
+	 * Runs a step's work in the run's scope, with the run's remaining wait budget and a sink for the records it leaves.
+	 * After a refusal of Hubstaff ended the run, a step imports nothing; a refusal in this step ends it, keeping what
+	 * was imported, and the step completes.
+	 */
+	private async step(
+		input: IHubstaffSyncRunInput,
+		context: IOperationStepContext,
+		work: (
+			variables: IHubstaffSyncRunVariables,
+			token: Awaited<ReturnType<HubstaffService['accessFor']>>
+		) => Promise<void>
+	): Promise<void> {
+		scopeOf(input);
+		const variables = context.variables as IHubstaffSyncRunVariables;
+		if (variables.outcome) {
+			return;
+		}
+		const budget = new HubstaffWaitBudget(Math.max(0, HUBSTAFF_SYNC_WAIT_BUDGET_MS - (variables.waitedMs ?? 0)));
+		try {
+			const token = await this._hubstaff.accessFor(input.integrationId, undefined, budget);
+			await this._hubstaff.collectIssues(
+				(issue) => addIssue(variables, issue),
+				() => work(variables, token)
+			);
+		} catch (error) {
+			const outcome = outcomeOfRefusal(error);
+			if (!outcome) {
+				throw error;
+			}
+			variables.outcome = outcome;
+		} finally {
+			variables.waitedMs = (variables.waitedMs ?? 0) + budget.waitedMs;
+		}
+	}
+}
+
+/**
+ * The scope a run was started in, refused to any other: every read and write of its steps is scoped by the request
+ * that drives it, so a run driven from another tenant, or another organization, would import into that one.
+ *
+ * @throws ConflictException `HUBSTAFF_SYNC_SCOPE_MISMATCH` when the caller's tenant is not the run's, or the caller
+ * names another organization.
+ */
+export function scopeOf(input: IHubstaffSyncRunInput): void {
+	const tenantId = RequestContext.currentTenantId();
+	const organizationId = RequestContext.currentOrganizationId();
+	if (!input.tenantId || tenantId !== input.tenantId || (organizationId && organizationId !== input.organizationId)) {
+		throw new ConflictException(
+			'HUBSTAFF_SYNC_SCOPE_MISMATCH: a Hubstaff sync run imports only into the organization it was started for; retry or resume it from there.'
+		);
+	}
+}
+
+/**
+ * How a run ended, read off its status, what its steps recorded and whether a person cancelled it. A run cancelled
+ * before it started ends `CANCELED`; one cancelled while it ran stops at its next safe point and ends `COMPENSATED`
+ * (it has nothing to undo), with the cancellation on its state.
+ */
+export function outcomeOf(
+	status: OperationStatus,
+	variables: IHubstaffSyncRunVariables,
+	cancelRequested = false
+): HubstaffRunOutcome {
+	switch (status) {
+		case OperationStatus.COMPLETED:
+			return variables.outcome ?? HubstaffRunOutcome.SUCCEEDED;
+		case OperationStatus.CANCELED:
+			return HubstaffRunOutcome.CANCELLED;
+		case OperationStatus.COMPENSATED:
+			return cancelRequested ? HubstaffRunOutcome.CANCELLED : HubstaffRunOutcome.FAILED;
+		default:
+			return HubstaffRunOutcome.FAILED;
+	}
+}
+
+/**
+ * What a run is asked, checked: a Hubstaff organization, and a range of whole days of at most a year and a day.
+ *
+ * @throws BadRequestException naming the first value out of bounds.
+ */
+export function checkedRunInput(
+	input: IHubstaffRunStartInput
+): Pick<IHubstaffSyncRunInput, 'hubstaffOrganizationId' | 'start' | 'end'> {
+	const hubstaffOrganizationId = String(input?.hubstaffOrganizationId ?? '').trim();
+	if (!/^\d{1,20}$/.test(hubstaffOrganizationId)) {
+		throw new BadRequestException('hubstaffOrganizationId must be the id of a Hubstaff organization');
+	}
+	const start = dayOf(input?.start, 'start');
+	const end = dayOf(input?.end, 'end');
+	if (start > end) {
+		throw new BadRequestException('start must not be after end');
+	}
+	const days = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000 + 1;
+	if (days > HUBSTAFF_RUN_MAX_DAYS) {
+		throw new BadRequestException(`A run imports at most ${HUBSTAFF_RUN_MAX_DAYS} days`);
+	}
+	return { hubstaffOrganizationId, start, end };
+}
+
+/** A day, `YYYY-MM-DD`, from a day or an ISO date. */
+function dayOf(value: unknown, name: string): string {
+	const day = typeof value === 'string' ? value.trim().slice(0, 10) : '';
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) {
+		throw new BadRequestException(`${name} must be a date (YYYY-MM-DD)`);
+	}
+	return day;
+}
+
+/** The instant a page's cursor names. */
+function cursorOf(cursor: string | undefined): Date | undefined {
+	if (cursor === undefined || cursor === '') {
+		return undefined;
+	}
+	const at = new Date(cursor);
+	if (Number.isNaN(at.getTime())) {
+		throw new BadRequestException('cursor is not one a page of runs answered');
+	}
+	return at;
+}
+
+/** The synced projects, as the imports read them. */
+function projectMapsOf(variables: IHubstaffSyncRunVariables): IIntegrationMap[] {
+	return (variables.projects ?? []) as unknown as IIntegrationMap[];
+}

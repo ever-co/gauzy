@@ -123,6 +123,28 @@ export class HubstaffSyncStateService {
 		return stateOf(connection.id, row);
 	}
 
+	/** Records the latest run of a connection. */
+	async recordRun(connection: IIntegrationTenant, runId: ID): Promise<void> {
+		await this.write(connection, { lastRunId: runId });
+	}
+
+	/**
+	 * Records whether Hubstaff still accepts a connection's authorization: `EXPIRED` once it refused to renew it, `OK`
+	 * once it is authorized again.
+	 */
+	async recordAuthorization(connection: IIntegrationTenant, authorizationState: HubstaffAuthorizationState): Promise<void> {
+		await this.write(connection, { authorizationState });
+	}
+
+	/**
+	 * The Hubstaff connection of the caller's tenant, within the caller's organization boundary.
+	 *
+	 * @throws NotFoundException when the tenant has no such Hubstaff connection, or it lies outside that boundary.
+	 */
+	async connection(integrationId: ID): Promise<IIntegrationTenant> {
+		return this.connectionOf(integrationId);
+	}
+
 	/**
 	 * Writes some of a connection's state. Its row is created, with the defaults, on its first write; when another
 	 * request created it meanwhile (the connection has one row), these values are written over that row instead.

@@ -11,6 +11,7 @@ import {
 	IntegrationModule,
 	IntegrationSettingModule,
 	IntegrationTenantModule,
+	OperationModule,
 	OrganizationModule,
 	OrganizationProjectModule,
 	RoleModule,
@@ -28,6 +29,7 @@ import { HubstaffAuthorizationController } from './hubstaff-authorization.contro
 import { HubstaffSyncState, TypeOrmHubstaffSyncStateRepository } from './entities/hubstaff-sync-state.entity';
 import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import { HubstaffSyncController } from './hubstaff-sync.controller';
+import { HubstaffSyncRunService } from './hubstaff-sync-run.service';
 
 /** The plugin's own tables. */
 export const HUBSTAFF_ENTITIES = [HubstaffSyncState];
@@ -46,6 +48,7 @@ export const HUBSTAFF_ENTITIES = [HubstaffSyncState];
 		IntegrationModule,
 		IntegrationSettingModule,
 		IntegrationTenantModule,
+		OperationModule,
 		OrganizationModule,
 		OrganizationProjectModule,
 		RoleModule,
@@ -59,6 +62,7 @@ export const HUBSTAFF_ENTITIES = [HubstaffSyncState];
 		HubstaffApiClient,
 		HubstaffCredentialService,
 		HubstaffService,
+		HubstaffSyncRunService,
 		HubstaffSyncStateService,
 		TypeOrmHubstaffSyncStateRepository
 	]
