@@ -13,7 +13,6 @@ import {
 	IIntegrationMap,
 	IIntegrationSetting,
 	RolesEnum,
-	TimeLogType,
 	ContactType,
 	CurrenciesEnum,
 	ProjectBillingEnum,
@@ -22,7 +21,6 @@ import {
 	IDateRangeActivityFilter,
 	ComponentLayoutStyleEnum,
 	ActivityType,
-	IDateRange,
 	OrganizationProjectBudgetTypeEnum,
 	OrganizationContactBudgetTypeEnum,
 	IActivity,
@@ -57,8 +55,7 @@ import {
 	OrganizationContactCreateCommand,
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
-	PROJECT_TIED_ENTITIES,
-	mergeOverlappingDateRanges
+	PROJECT_TIED_ENTITIES
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
 import {
@@ -76,6 +73,13 @@ import {
 } from './hubstaff-credential.service';
 import { HubstaffApiClient } from './hubstaff-api.client';
 import { HubstaffWaitBudget } from './hubstaff-request-pacer';
+import {
+	activityWindows,
+	sessionsByProject,
+	sessionsFromSlots,
+	splitAtWindowEnd,
+	uniqueSlots
+} from './hubstaff-time-import';
 
 export type { HubstaffAccess, IHubstaffAccessTokenResponse } from './hubstaff-credential.service';
 
@@ -1375,57 +1379,62 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Auto sync activities (time slot) for separate projects.
+	 * Imports the tracked time of a Hubstaff organization's synced projects.
 	 *
-	 * @param {IIntegrationMap[]} projectsMap - Array of projects to sync activities for.
-	 * @param {string} integrationId - The ID of the integration.
-	 * @param {string} token - Access token for authentication with the third-party API.
-	 * @param {string} organizationId - The ID of the local organization in Gauzy.
-	 * @param {IDateRangeActivityFilter} dateRange - Date range filter for activities to sync.
-	 * @returns {Promise<IIntegrationMap[]>} - A promise that resolves to an array of integrated time logs.
-	 * @throws {HttpException|BadRequestException} - Throws an HTTP exception or bad request exception if the sync operation fails.
+	 * Activities are read for the whole Hubstaff organization in windows of at most seven days, each window read page
+	 * by page, whatever the range. Each person's slots of one project and task become that person's own sessions: two
+	 * people who tracked the same hour, or one person on two tasks, never share a time log. A session still going at the
+	 * end of a window is completed with the next window's slots before it is stored.
+	 *
+	 * @param projectsMap - The synced projects; slots of other projects are left out.
+	 * @param integrationId - The ID of the integration.
+	 * @param token - The access the activities are read with.
+	 * @param organizationId - The ID of the local organization in Gauzy.
+	 * @param dateRange - The range to import.
+	 * @param hubstaffOrganizationId - The Hubstaff organization the projects belong to.
+	 * @returns The integrated time logs.
 	 */
 	private async _handleActivities(
 		projectsMap: IIntegrationMap[],
 		integrationId: string,
 		token: HubstaffAccess,
 		organizationId: string,
-		dateRange: IDateRangeActivityFilter
+		dateRange: IDateRangeActivityFilter,
+		hubstaffOrganizationId: string
 	): Promise<IIntegrationMap[]> {
 		try {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
+			const projects = new Map(projectsMap.map((project) => [String(project.sourceId), project.gauzyId]));
+			const windows = activityWindows(start, end);
 
 			const integratedTimeLogs: IIntegrationMap[] = [];
+			let carried: IHubstaffTimeSlotActivity[] = [];
 
-			// Iterate over each project and fetch activities
-			for await (const project of projectsMap) {
-				// Every page of the range is read before the time logs are built: a session's slots can sit on two pages.
-				const activities = await this.readAll<IHubstaffTimeSlotActivity>(
-					`projects/${project.sourceId}/activities?time_slot[start]=${start}&time_slot[stop]=${end}`,
+			for (const [index, window] of windows.entries()) {
+				const slots = await this.readAll<IHubstaffTimeSlotActivity>(
+					`organizations/${hubstaffOrganizationId}/activities?time_slot[start]=${window.start}&time_slot[stop]=${window.stop}`,
 					'activities',
 					token
 				);
-
-				// Skip processing if activities array is empty
-				if (isEmpty(activities)) {
-					continue;
-				}
-
-				// Format fetched activities into time logs
-				const timeLogs = this.formatLogsFromSlots(activities);
-
-				// Sync formatted time logs with local database
-				const syncedTimeLogs = await this.syncTimeLogs(
-					timeLogs,
-					token,
-					integrationId,
-					organizationId,
-					project.gauzyId
+				const ofSyncedProjects = slots.filter((slot) => projects.has(String(slot.project_id)));
+				const { ready, open } = splitAtWindowEnd(
+					sessionsFromSlots(uniqueSlots([...carried, ...ofSyncedProjects])),
+					index === windows.length - 1 ? undefined : window.stop
 				);
+				carried = open.flatMap((session) => session.timeSlots);
 
-				// Collect integrated time logs
-				integratedTimeLogs.push(...syncedTimeLogs);
+				for (const [projectSourceId, sessions] of sessionsByProject(ready)) {
+					integratedTimeLogs.push(
+						...(await this.syncTimeLogs(
+							sessions,
+							token,
+							integrationId,
+							organizationId,
+							projects.get(projectSourceId)
+						))
+					);
+				}
 			}
 			return integratedTimeLogs;
 		} catch (error) {
@@ -1559,7 +1568,8 @@ export class HubstaffService {
 								integrationId,
 								token,
 								gauzyId,
-								dateRange
+								dateRange,
+								sourceId
 							);
 							activities.application = await this._handleAppActivities(
 								projectsMap,
@@ -1621,7 +1631,8 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Format Hubstaff time slot activities into structured time log entries.
+	 * Format Hubstaff time slot activities into structured time log entries: one per person, project and task for each
+	 * stretch of time their slots cover, so two people's slots never become one time log.
 	 *
 	 * @param {IHubstaffTimeSlotActivity[]} slots - Array of Hubstaff time slot activities.
 	 * @returns {any[]} - Array of structured time log entries.
@@ -1630,80 +1641,24 @@ export class HubstaffService {
 		if (isEmpty(slots)) {
 			return;
 		}
-
-		const range = [];
-		let i = 0;
-		while (slots[i]) {
-			const start = moment(slots[i].starts_at);
-			const end = moment(slots[i].starts_at).add(slots[i].tracked, 'seconds');
-
-			range.push({
-				start: start.toDate(),
-				end: end.toDate()
-			});
-			i++;
-		}
-
-		const timeLogs: Array<any> = [];
-		const dates: IDateRange[] = mergeOverlappingDateRanges(range);
-
-		if (isNotEmpty(dates)) {
-			dates.forEach(({ start, end }) => {
-				let i = 0;
-				const timeSlots = new Array();
-
-				while (slots[i]) {
-					const slotTime = moment(slots[i].starts_at);
-					if (slotTime.isBetween(moment(start), moment(end), null, '[]')) {
-						timeSlots.push(slots[i]);
-					}
-					i++;
-				}
-
-				const [activity] = this.getLogsActivityFromSlots(timeSlots);
-				timeLogs.push({
-					startedAt: start,
-					stoppedAt: end,
-					timeSlots,
-					...activity
-				});
-			});
-		}
-
-		return timeLogs;
+		return sessionsFromSlots(slots);
 	}
 
 	/**
-	 * Extracts logs activity from time slots.
+	 * Extracts logs activity from time slots: one entry per person, project and task for each stretch of time their slots
+	 * cover, never one person's entry holding another's slots.
 	 *
 	 * @param {IHubstaffTimeSlotActivity[]} timeSlots - Array of Hubstaff time slot activities.
 	 * @returns {IHubstaffLogFromTimeSlots[]} - Array of structured log activities.
 	 */
 	getLogsActivityFromSlots(timeSlots: IHubstaffTimeSlotActivity[]): IHubstaffLogFromTimeSlots[] {
-		const timeLogs = timeSlots.reduce((prev, current) => {
-			const prevLog = prev[current.date];
-			return {
-				...prev,
-				[current.date]: prevLog
-					? {
-							id: current.id,
-							date: current.date,
-							user_id: prevLog.user_id,
-							project_id: prevLog.project_id || null,
-							task_id: prevLog.task_id || null,
-							// this will take the last chunk(slot), maybe we should allow percentage for this, as one time log can have both manual and tracked
-							logType: current.client === 'windows' ? TimeLogType.TRACKED : TimeLogType.MANUAL
-					  }
-					: {
-							id: current.id,
-							date: current.date,
-							user_id: current.user_id,
-							project_id: current.project_id || null,
-							task_id: current.task_id || null,
-							logType: current.client === 'windows' ? TimeLogType.TRACKED : TimeLogType.MANUAL
-					  }
-			};
-		}, {});
-		return Object.values(timeLogs);
+		return sessionsFromSlots(timeSlots).map(({ id, date, user_id, project_id, task_id, logType }) => ({
+			id,
+			date: date as unknown as Date,
+			user_id,
+			project_id,
+			task_id,
+			logType
+		}));
 	}
 }

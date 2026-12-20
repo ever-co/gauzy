@@ -264,3 +264,107 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
 		warn.mockRestore();
 	});
 });
+
+/**
+ * Tracked time is read for the whole Hubstaff organization in windows of at most seven days, and each person's slots
+ * become that person's own time logs, in the project they were tracked on.
+ */
+describe('HubstaffService — tracked time is imported per person, in windows of seven days', () => {
+	const slot = (id: number, user: number, project: number, startsAt: string) => ({
+		id,
+		user_id: user,
+		project_id: project,
+		task_id: 500,
+		date: startsAt.slice(0, 10),
+		starts_at: startsAt,
+		tracked: 600,
+		client: 'windows'
+	});
+	const setup = (pages: Record<string, unknown[]>) => {
+		const service = new HubstaffService(
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never
+		);
+		const reads: string[] = [];
+		jest.spyOn(service as any, 'readAll').mockImplementation(async (url: string) => {
+			reads.push(url);
+			return pages[url.match(/time_slot\[start\]=([\d-]+)/)[1]] ?? [];
+		});
+		const syncTimeLogs = jest.spyOn(service, 'syncTimeLogs').mockImplementation(async (sessions: any[]) => sessions);
+		return { service, reads, syncTimeLogs };
+	};
+	const projectsMap = [
+		{ sourceId: '100', gauzyId: 'project-a' },
+		{ sourceId: '200', gauzyId: 'project-b' }
+	] as never;
+
+	it('reads the organization’s activities in windows of seven days', async () => {
+		const { service, reads } = setup({});
+
+		await (service as any)._handleActivities(projectsMap, 'integration-1', 'token', 'org-1', { start: '2026-11-01', end: '2026-11-16' }, 'hs-org');
+
+		expect(reads).toEqual([
+			'organizations/hs-org/activities?time_slot[start]=2026-11-01&time_slot[stop]=2026-11-08',
+			'organizations/hs-org/activities?time_slot[start]=2026-11-08&time_slot[stop]=2026-11-15',
+			'organizations/hs-org/activities?time_slot[start]=2026-11-15&time_slot[stop]=2026-11-16'
+		]);
+	});
+
+	it('gives two people who tracked the same hour a time log each, in the project they tracked on, and leaves out projects not synced', async () => {
+		const { service, syncTimeLogs } = setup({
+			'2026-11-01': [
+				slot(1, 7, 100, '2026-11-02T09:00:00Z'),
+				slot(2, 8, 100, '2026-11-02T09:00:00Z'),
+				slot(3, 7, 200, '2026-11-03T09:00:00Z'),
+				slot(4, 9, 999, '2026-11-03T09:00:00Z')
+			]
+		});
+
+		await (service as any)._handleActivities(projectsMap, 'integration-1', 'token', 'org-1', { start: '2026-11-01', end: '2026-11-08' }, 'hs-org');
+
+		const calls = syncTimeLogs.mock.calls.map(([sessions, , , , projectId]) => [projectId, (sessions as any[]).map(({ user_id, id }) => [user_id, id])]);
+		expect(calls).toEqual([
+			['project-a', [[7, '1'], [8, '2']]],
+			['project-b', [[7, '3']]]
+		]);
+	});
+
+	it('describes each person’s time on its own', () => {
+		const { service } = setup({});
+
+		const logs = service.getLogsActivityFromSlots([
+			slot(1, 7, 100, '2026-11-02T09:00:00Z'),
+			slot(2, 8, 100, '2026-11-02T09:00:00Z')
+		] as never);
+
+		expect(logs.map(({ id, user_id }) => [id, user_id])).toEqual([
+			['1', 7],
+			['2', 8]
+		]);
+		expect(service.formatLogsFromSlots([slot(1, 7, 100, '2026-11-02T09:00:00Z'), slot(2, 8, 100, '2026-11-02T09:00:00Z')] as never)).toHaveLength(2);
+	});
+
+	it('completes a session that runs past a window’s end with the next window’s slots, once', async () => {
+		const { service, syncTimeLogs } = setup({
+			'2026-11-01': [slot(1, 7, 100, '2026-11-07T23:50:00Z')],
+			'2026-11-08': [slot(1, 7, 100, '2026-11-07T23:50:00Z'), slot(2, 7, 100, '2026-11-08T00:00:00Z')]
+		});
+
+		await (service as any)._handleActivities(projectsMap, 'integration-1', 'token', 'org-1', { start: '2026-11-01', end: '2026-11-15' }, 'hs-org');
+
+		expect(syncTimeLogs).toHaveBeenCalledTimes(1);
+		const [[sessions]] = syncTimeLogs.mock.calls as any;
+		expect(sessions).toHaveLength(1);
+		expect(sessions[0].timeSlots.map(({ id }) => id)).toEqual([1, 2]);
+	});
+});
