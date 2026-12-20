@@ -10,6 +10,10 @@ interface FakeWindow {
 const createdWindows: FakeWindow[] = [];
 /** The window manager's registrations and the windows' loads, in order */
 const calls: string[] = [];
+/** The windows the window manager holds, by name: like it, it keeps the first one of a name */
+const registered = new Map<string, unknown>();
+/** When set, a window's page fails to load with it */
+let loadError: Error | null = null;
 
 jest.mock(
 	'electron',
@@ -22,6 +26,9 @@ jest.mock(
 				webContents: { send: jest.fn() },
 				loadURL: jest.fn(async () => {
 					calls.push('load');
+					if (loadError) {
+						throw loadError;
+					}
 				}),
 				hide: jest.fn()
 			};
@@ -39,7 +46,14 @@ jest.mock('./utils/desktop-window-utils', () => ({ handleCloseEvent: jest.fn() }
 jest.mock('@gauzy/desktop-core', () => ({
 	WindowManager: {
 		getInstance: () => ({
-			register: jest.fn(() => calls.push('register')),
+			register: jest.fn((name: string, window: unknown) => {
+				calls.push('register');
+				if (!registered.has(name)) {
+					registered.set(name, window);
+				}
+			}),
+			getOne: (name: string) => registered.get(name) ?? null,
+			unregister: (name: string) => registered.delete(name),
 			overrideSystemContextMenu: jest.fn()
 		})
 	},
@@ -73,12 +87,36 @@ describe('Gauzy main window minimum size', () => {
 });
 
 describe('Gauzy main window registration', () => {
-	it('registers the window before it loads: the page refreshes its token while loading, shared with registered windows only', async () => {
+	beforeEach(() => {
 		jest.spyOn(console, 'info').mockImplementation(() => undefined);
 		calls.length = 0;
+		registered.clear();
+		loadError = null;
+	});
 
+	it('registers the window before it loads: the page refreshes its token while loading, shared with registered windows only', async () => {
 		await createGauzyWindow(null, false, { gauzyWindow: true }, '/index.html');
 
 		expect(calls).toEqual(['register', 'load']);
+	});
+
+	it('unregisters the window when its page fails to load, so that the next one registers, and rethrows', async () => {
+		loadError = new Error('ERR_FILE_NOT_FOUND');
+
+		await expect(createGauzyWindow(null, false, { gauzyWindow: true }, '/index.html')).rejects.toBe(loadError);
+		expect(registered.has('main')).toBe(false);
+
+		loadError = null;
+		const window = await createGauzyWindow(null, false, { gauzyWindow: true }, '/index.html');
+		expect(registered.get('main')).toBe(window);
+	});
+
+	it('leaves a window registered before it as it is when its own page fails to load', async () => {
+		const earlier = {};
+		registered.set('main', earlier);
+		loadError = new Error('ERR_FILE_NOT_FOUND');
+
+		await expect(createGauzyWindow(null, false, { gauzyWindow: true }, '/index.html')).rejects.toBe(loadError);
+		expect(registered.get('main')).toBe(earlier);
 	});
 });

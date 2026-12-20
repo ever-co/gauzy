@@ -47,15 +47,24 @@ export async function createGauzyWindow(
 	manager.register(RegisteredWindow.MAIN, gauzyWindow);
 
 	let launchPath: string;
-	// Load the appropriate URL or file path
-	if (serve) {
-		const electronPath = require(`${__dirname}/../../../../node_modules/electron`);
-		require('electron-reload')(__dirname, { electron: electronPath });
+	try {
+		// Load the appropriate URL or file path
+		if (serve) {
+			const electronPath = require(`${__dirname}/../../../../node_modules/electron`);
+			require('electron-reload')(__dirname, { electron: electronPath });
 
-		launchPath = `http://localhost:${config.GAUZY_UI_DEFAULT_PORT}`;
-		await gauzyWindow.loadURL(launchPath);
-	} else {
-		launchPath = await setLaunchPathAndLoad(gauzyWindow, filePath);
+			launchPath = `http://localhost:${config.GAUZY_UI_DEFAULT_PORT}`;
+			await gauzyWindow.loadURL(launchPath);
+		} else {
+			launchPath = await setLaunchPathAndLoad(gauzyWindow, filePath);
+		}
+	} catch (error) {
+		// The window manager keeps the first window of a name: a window that failed to load must not keep the next one
+		// from registering. Only this window's registration is undone, never an earlier one's.
+		if (manager.getOne(RegisteredWindow.MAIN) === gauzyWindow) {
+			manager.unregister(RegisteredWindow.MAIN);
+		}
+		throw error;
 	}
 
 	console.log('Launched Electron with:', launchPath);
