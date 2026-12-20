@@ -5,14 +5,14 @@ import '../core/entities/internal';
 
 import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
-import { PUBLIC_METHOD_METADATA } from '@gauzy/constants';
+import { Public } from '@gauzy/common';
 import { ID, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { OrganizationTeamEmployee } from '../organization-team-employee/organization-team-employee.entity';
 import { OrganizationTeam } from '../organization-team/organization-team.entity';
 import { DEFAULT_ROLE_PERMISSIONS } from '../role-permission/default-role-permissions';
 import { TimeLog } from '../time-tracking/time-log/time-log.entity';
-import { EMPLOYEE_MONEY_KEYS } from './employee-money';
+import { EMPLOYEE_MONEY_KEYS, mayReadMoneyOf, mayReadMoneyOfLogEmployee } from './employee-money';
 import { EmployeeMoneyInterceptor } from './employee-money.interceptor';
 import { Employee } from './employee.entity';
 
@@ -111,7 +111,7 @@ class AnyController {
 function contextOf(isPublic = false): ExecutionContext {
 	const handler = function read(): void {};
 	if (isPublic) {
-		Reflect.defineMetadata(PUBLIC_METHOD_METADATA, true, handler);
+		Public()(handler);
 	}
 	return {
 		getType: () => 'http',
@@ -250,4 +250,27 @@ describe('EmployeeMoneyInterceptor', () => {
 			expect(moneyOf(team.members[1].employee)).toEqual(MONEY);
 		});
 	});
+});
+
+describe('mayReadMoneyOf', () => {
+	it("answers an EMPLOYEE for their own employee only, by the log's employee id or its loaded employee", () => {
+		signIn(RolesEnum.EMPLOYEE);
+
+		expect(mayReadMoneyOf(OWN)).toBe(true);
+		expect(mayReadMoneyOf(OWN.toUpperCase())).toBe(true);
+		expect(mayReadMoneyOf(COWORKER)).toBe(false);
+		expect(mayReadMoneyOf(null)).toBe(false);
+		expect(mayReadMoneyOfLogEmployee({ employeeId: OWN })).toBe(true);
+		expect(mayReadMoneyOfLogEmployee({ employee: { id: COWORKER } })).toBe(false);
+	});
+
+	it.each([PermissionsEnum.ORG_EMPLOYEES_EDIT, PermissionsEnum.CHANGE_SELECTED_EMPLOYEE])(
+		'answers a holder of %s for every employee',
+		(permission) => {
+			signIn(RolesEnum.EMPLOYEE, [permission]);
+
+			expect(mayReadMoneyOf(COWORKER)).toBe(true);
+			expect(mayReadMoneyOfLogEmployee({ employeeId: COWORKER })).toBe(true);
+		}
+	);
 });

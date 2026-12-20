@@ -76,7 +76,10 @@
 											<div class="responsive-table-content day-col">
 												{{
 													employeeRow?.amount || 0
-														| currency: $safeNavigationMigration(employeeRow?.employee?.billRateCurrency)
+														| currency
+															: $safeNavigationMigration(
+																	employeeRow?.currency ?? employeeRow?.employee?.billRateCurrency
+															  )
 														| position: $safeNavigationMigration(organization?.currencyPosition)
 												}}
 											</div>

@@ -71,7 +71,9 @@ export function assertCallerColumnsAllowed(
 	const uses: RestrictedColumnUse[] = [];
 	visitNode(metadata, read.where, [], uses, 0);
 	visitNode(metadata, read.order, [], uses, 0);
-	visitNode(metadata, read.select, [], uses, 0);
+	const selected: RestrictedColumnUse[] = [];
+	visitNode(metadata, read.select, [], selected, 0);
+	uses.push(...selected.filter((use: RestrictedColumnUse) => !isOwnRecordsMoneySelect(use)));
 
 	for (const use of uses) {
 		const namedByCaller = callerPaths.some((callerPath: string) => pathsOverlap(use.path, callerPath));
@@ -97,6 +99,17 @@ function assertUseAllowed(use: RestrictedColumnUse): void {
 			`Filtering, sorting or selecting on '${use.path}' requires ${RATE_EDITOR_PERMISSION}.`
 		);
 	}
+}
+
+/**
+ * A select of an employee's money columns on a read that starts from the employee (`GET /employee?select[...]`) is
+ * left to the answer: each record keeps them only when it is the caller's own or the caller sees every employee's
+ * money (the employee routes and `EmployeeMoneyInterceptor`). Through a relation, where the answer may not tell the
+ * employee apart from the record that reached it, the select is refused like a filter or a sort.
+ */
+function isOwnRecordsMoneySelect(use: RestrictedColumnUse): boolean {
+	const onReadRoot = !use.path.includes(PATH_SEPARATOR);
+	return use.restriction === ColumnRestriction.EMPLOYEE_MONEY_READERS_ONLY && onReadRoot;
 }
 
 function assertReadsEveryEmployeeMoney(use: RestrictedColumnUse): void {

@@ -51,6 +51,19 @@ export function readsEveryEmployeeMoney(): boolean {
 	return RequestContext.hasAnyPermission([...EMPLOYEE_MONEY_READER_PERMISSIONS]);
 }
 
+/**
+ * Whether the caller may read the money fields of an employee: their own employee's, or any employee's to a caller who
+ * sees every employee's money (see {@link readsEveryEmployeeMoney}).
+ */
+export function mayReadMoneyOf(employeeId: ID | null | undefined): boolean {
+	return readsEveryEmployeeMoney() || isSameId(callerEmployeeId(), employeeId);
+}
+
+/** Whether the caller may read the money fields of a time log's employee (see {@link mayReadMoneyOf}). */
+export function mayReadMoneyOfLogEmployee(log: { employeeId?: ID | null; employee?: { id?: ID } | null }): boolean {
+	return mayReadMoneyOf(log.employeeId ?? log.employee?.id);
+}
+
 /** A list, a plain object (a MikroORM read) or an entity (a TypeORM read): the nodes a response is built of. */
 function isResponseNode(value: unknown): value is object {
 	if (value === null || typeof value !== 'object') {

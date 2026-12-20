@@ -302,6 +302,21 @@ describe('CrudService caller-restricted columns', () => {
 			}
 		);
 
+		it.each([
+			['as an object', { averageIncome: true, user: { firstName: true } }],
+			['as a list', ['id', 'averageIncome', 'billRateValue']]
+		])(
+			"lets a caller select the employee list's own money columns %s: the answer keeps them for their own record only",
+			async (_label, select) => {
+				granted = EMPLOYEE_GRANTS;
+				request = { query: { select } };
+				const { repository, service } = serviceOver(EMPLOYEE());
+
+				await expect(service.findAll({ select } as any)).resolves.toEqual({ items: [], total: 0 });
+				expect(repository.findAndCount).toHaveBeenCalled();
+			}
+		);
+
 		it("keeps a time log's own rate open to every caller", async () => {
 			granted = EMPLOYEE_GRANTS;
 			const query = { where: { billRateValue: '95' }, order: { billRateCurrency: 'ASC' } };
@@ -331,7 +346,15 @@ describe('CrudService caller-restricted columns', () => {
 				.filter((column) => typeof column.target === 'function' && column.target.name === 'Employee')
 				.map((column) => column.propertyName);
 
-			expect(EMPLOYEE_MONEY_COLUMNS.Employee).toEqual([...EMPLOYEE_MONEY_KEYS]);
+			expect([...EMPLOYEE_MONEY_KEYS]).toEqual([
+				'billRateValue',
+				'billRateCurrency',
+				'minimumBillingRate',
+				'averageIncome',
+				'averageExpenses',
+				'averageBonus'
+			]);
+			expect(EMPLOYEE_MONEY_COLUMNS.Employee).toBe(EMPLOYEE_MONEY_KEYS);
 			expect(declared).toEqual(expect.arrayContaining([...EMPLOYEE_MONEY_COLUMNS.Employee]));
 		});
 	});
