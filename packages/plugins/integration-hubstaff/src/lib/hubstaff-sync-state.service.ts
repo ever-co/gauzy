@@ -110,21 +110,35 @@ export class HubstaffSyncStateService {
 	async updateOptions(integrationId: ID, input: IHubstaffSyncOptionsInput): Promise<IHubstaffSyncState> {
 		const options = checkedSyncOptions(input ?? {});
 		const connection = await this.connectionOf(integrationId);
-		const row = await this.rowOf(connection);
-		if (row) {
-			await this._states.update({ id: row.id, tenantId: connection.tenantId }, options);
-		} else {
-			await this._states.save(
-				this._states.create({
-					...defaultState(connection.id),
-					...options,
-					integrationId: connection.id,
-					tenantId: connection.tenantId,
-					organizationId: connection.organizationId
-				})
-			);
-		}
+		await this.write(connection, options);
 		return stateOf(connection.id, await this.rowOf(connection));
+	}
+
+	/**
+	 * Writes some of a connection's state. Its row is created, with the defaults, on its first write; when another
+	 * request created it meanwhile (the connection has one row), these values are written over that row instead.
+	 */
+	private async write(connection: IIntegrationTenant, values: Partial<IHubstaffSyncState>): Promise<void> {
+		const where = { integrationId: connection.id, tenantId: connection.tenantId };
+		if (!(await this.rowOf(connection))) {
+			try {
+				await this._states.save(
+					this._states.create({
+						...defaultState(connection.id),
+						...values,
+						integrationId: connection.id,
+						tenantId: connection.tenantId,
+						organizationId: connection.organizationId
+					})
+				);
+				return;
+			} catch (error) {
+				if (!(await this.rowOf(connection))) {
+					throw error;
+				}
+			}
+		}
+		await this._states.update(where, values);
 	}
 
 	/** The Hubstaff connection of the caller's tenant, within the caller's organization boundary. */

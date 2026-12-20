@@ -3,12 +3,14 @@ import * as chalk from 'chalk';
 import * as path from 'path';
 import { ApplicationPluginConfig } from '@gauzy/common';
 import { environment as env, DatabaseTypeEnum } from '@gauzy/config';
-import { IFeature, IFeatureOrganization, ITenant } from '@gauzy/contracts';
+import { FeatureEnum, IFeature, IFeatureCreateInput, IFeatureOrganization, ITenant } from '@gauzy/contracts';
+import { PluginFeatureContribution } from '@gauzy/plugin';
 import { DEFAULT_FEATURES } from './default-features';
 import { FeatureOrganization } from './feature-organization.entity';
 import { Feature } from './feature.entity';
 import { copyAssets, removeGeneratedFiles } from '../core/seeds/utils';
 import { getApiPublicPath } from '../core/util';
+import { getDeclaredFeatures } from '../plugin-contributions/plugin-declarations';
 
 /**
  * Creates default feature toggles and their hierarchical relationships.
@@ -22,7 +24,9 @@ import { getApiPublicPath } from '../core/util';
  * merely left unseeded, it is removed along with the row the seed migration wrote, leaving the guard
  * to resolve the flag as disabled with no row for an administrator to switch on. `DEFAULT_FEATURES`
  * therefore carries the whole catalogue: the platform's own codes, and the commerce catalogue it
- * derives from `commerce-feature-catalogue.ts`.
+ * derives from `commerce-feature-catalogue.ts`. The features the configured plugins declare are written
+ * after it (`declaredFeatureRows`), each enabled as its `defaultEnabled` says: the delete removed the rows
+ * their own migrations wrote too.
  *
  * @param {DataSource} dataSource - The database connection or ORM data source.
  * @param {Partial<ApplicationPluginConfig>} config - Application configuration for features.
@@ -55,9 +59,47 @@ export const createDefaultFeatureToggle = async (
 		}
 	}
 
+	for (const item of declaredFeatureRows(DEFAULT_FEATURES)) {
+		await dataSource.manager.save(await createFeature(item, tenant, config));
+	}
+
 	// Retrieve and return all created features
 	return await dataSource.getRepository(Feature).find();
 };
+
+/**
+ * The catalogue rows of the features the configured plugins declare, leaving out a code the platform's
+ * own catalogue has. A declared feature is enabled for the new tenant only when it says so
+ * (`defaultEnabled`); otherwise it gets its row, off, for an administrator to turn on.
+ *
+ * @param platform The platform's own catalogue rows.
+ * @param declared The plugins' declarations; those of the configured plugins by default.
+ * @returns One row per declared code, in declaration order.
+ */
+export function declaredFeatureRows(
+	platform: ReadonlyArray<Pick<IFeature, 'code' | 'children'>>,
+	declared: PluginFeatureContribution[] = getDeclaredFeatures()
+): IFeatureCreateInput[] {
+	const seeded = new Set<string>(platform.flatMap((item) => [item.code, ...(item.children ?? []).map(({ code }) => code)]));
+	const rows: IFeatureCreateInput[] = [];
+	for (const contribution of declared) {
+		if (!contribution?.code || seeded.has(contribution.code)) {
+			continue;
+		}
+		seeded.add(contribution.code);
+		rows.push({
+			name: contribution.name,
+			code: contribution.code as FeatureEnum,
+			description: contribution.description ?? '',
+			image: '',
+			link: contribution.link ?? '',
+			status: 'info',
+			icon: contribution.icon ?? '',
+			isEnabled: contribution.defaultEnabled === true
+		});
+	}
+	return rows;
+}
 
 /**
  * Creates random feature toggles for multiple tenants.

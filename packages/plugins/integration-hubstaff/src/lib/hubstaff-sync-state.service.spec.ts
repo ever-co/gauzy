@@ -68,7 +68,12 @@ describe('HubstaffSyncStateService', () => {
 				rows.push(saved);
 				return saved;
 			}),
-			update: jest.fn(async ({ id }, values) => Object.assign(rows.find((row) => row.id === id) as object, values))
+			update: jest.fn(async ({ integrationId, tenantId }, values) =>
+				Object.assign(
+					rows.find((row) => row.integrationId === integrationId && row.tenantId === tenantId) as object,
+					values
+				)
+			)
 		};
 		integrationTenants = {
 			findOneByOptions: jest.fn(async ({ where }) => {
@@ -164,8 +169,34 @@ describe('HubstaffSyncStateService', () => {
 			const state = await service.updateOptions('connection-1', { linkClientsByName: true });
 
 			expect(states.save).toHaveBeenCalledTimes(1);
-			expect(states.update).toHaveBeenCalledWith({ id: 'state-1', tenantId: 'tenant-1' }, { linkClientsByName: true });
+			expect(states.update).toHaveBeenCalledWith(
+				{ integrationId: 'connection-1', tenantId: 'tenant-1' },
+				{ linkClientsByName: true }
+			);
 			expect(state).toEqual({ ...DEFAULTS, syncMode: HubstaffSyncMode.CHANGES, linkClientsByName: true });
+		});
+
+		it('writes its options over the row another request made first, when both found none', async () => {
+			states.save.mockImplementationOnce(async () => {
+				rows.push({ id: 'state-theirs', ...DEFAULTS, tenantId: 'tenant-1', syncMode: HubstaffSyncMode.CHANGES });
+				throw new Error('duplicate key value violates unique constraint "UQ_hubstaff_sync_state_integration"');
+			});
+
+			const state = await service.updateOptions('connection-1', { fullRunEveryDays: 14 });
+
+			expect(states.update).toHaveBeenCalledWith(
+				{ integrationId: 'connection-1', tenantId: 'tenant-1' },
+				{ fullRunEveryDays: 14 }
+			);
+			expect(state).toEqual({ ...DEFAULTS, syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 14 });
+		});
+
+		it('passes on a failed first save when no row was made', async () => {
+			const failure = new Error('connection lost');
+			states.save.mockRejectedValueOnce(failure);
+
+			await expect(service.updateOptions('connection-1', { fullRunEveryDays: 14 })).rejects.toBe(failure);
+			expect(states.update).not.toHaveBeenCalled();
 		});
 
 		it('writes nothing when an option is out of its limits', async () => {
