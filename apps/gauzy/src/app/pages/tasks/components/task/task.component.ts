@@ -846,9 +846,11 @@ export class TaskComponent extends PaginationFilterBaseComponent implements OnIn
 		// The task the dialog edits. A read that lands while the dialog is open can let go of the selection (a page
 		// read clears it, a read in place drops a task the list no longer holds): the save still belongs to this task.
 		const task = this.selectedTask;
-		if (!task) {
+		if (!task || !this.organization) {
 			return;
 		}
+		// The save goes to the organization the dialog was opened in, even if another one is selected meanwhile.
+		const { id: organizationId } = this.organization;
 		// A drawer showing another task than the one edited no longer matches the selection. One showing this task
 		// stays open and takes the saved values.
 		if (this.viewedTask && this.viewedTask.id !== task.id) {
@@ -885,7 +887,6 @@ export class TaskComponent extends PaginationFilterBaseComponent implements OnIn
 				estimate ? (data.estimate = estimate) : (data.estimate = null);
 
 				const { tenantId } = this._store.user;
-				const { id: organizationId } = this.organization;
 				const payload = Object.assign(data, {
 					organizationId,
 					tenantId

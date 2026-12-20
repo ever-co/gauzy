@@ -319,6 +319,24 @@ describe('TaskComponent', () => {
 			expect(shown().find(({ id }) => id === 'task-3').title).toBe('Task 3 (edited)');
 		});
 
+		it('saves into the organization the dialog was opened in when another organization is selected while it is open', async () => {
+			await open('dashboard');
+			showTask(3);
+
+			const close = holdNextDialog();
+			const editing = component.editTaskDialog();
+			organization$.next(OTHER_ORGANIZATION);
+			await settle();
+
+			close(dialogValues({ title: 'Task 3 (edited)' }));
+			await editing;
+			await settle(50);
+
+			expect(tasksService.editTask).toHaveBeenCalledWith(
+				expect.objectContaining({ id: 'task-3', organizationId: ORGANIZATION.id })
+			);
+		});
+
 		it('deletes the task the dialog was opened for when a read lets go of the selection while the dialog is open', async () => {
 			await open('dashboard');
 			showTask(3);
