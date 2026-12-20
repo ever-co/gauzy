@@ -14,6 +14,7 @@ import {
 	RoleModule,
 	RolePermissionModule,
 	ScreenshotModule,
+	TimeLogModule,
 	UserModule
 } from '@gauzy/core';
 import { HUBSTAFF_API_URL } from './hubstaff.config';
@@ -39,6 +40,7 @@ import { HubstaffAuthorizationController } from './hubstaff-authorization.contro
 		RoleModule,
 		RolePermissionModule,
 		ScreenshotModule,
+		TimeLogModule,
 		UserModule
 	],
 	controllers: [HubstaffAuthorizationController, HubstaffController],

@@ -160,7 +160,8 @@ describe('HubstaffService — credentials never reach a log line or an exception
 			{} as never,
 			new HubstaffCredentialService(http as never, integrationSettings as never),
 			// Waits are not slept: a retried or paced call answers at once.
-			HubstaffApiClient.withClock(http as never, async () => undefined, () => 0)
+			HubstaffApiClient.withClock(http as never, async () => undefined, () => 0),
+			{} as never
 		);
 	}
 

@@ -1,6 +1,13 @@
+import { NotFoundException } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
-import { IntegrationMapSyncTimeSlotCommand, IntegrationTenantSyncService, RequestContext } from '@gauzy/core';
+import {
+	IntegrationMapSyncEntityCommand,
+	IntegrationMapSyncTimeLogCommand,
+	IntegrationMapSyncTimeSlotCommand,
+	IntegrationTenantSyncService,
+	RequestContext
+} from '@gauzy/core';
 import { HubstaffService, hubstaffSyncCounts } from './hubstaff.service';
 
 /**
@@ -30,6 +37,7 @@ describe('HubstaffService.syncTimeSlots', () => {
 		const service = new HubstaffService(
 			{} as never,
 			{ execute } as never,
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never,
@@ -120,6 +128,7 @@ describe('HubstaffService.autoSync — the end of a run is recorded (integration
 			{} as never,
 			{} as never,
 			{ recordSyncCompleted } as never,
+			{} as never,
 			{} as never,
 			{} as never
 		);
@@ -215,6 +224,7 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
 			{} as never,
 			recording as never,
 			{} as never,
+			{} as never,
 			{} as never
 		);
 		jest.spyOn(service as any, '_handleClients').mockResolvedValue([{ id: 'map-1' }]);
@@ -282,6 +292,7 @@ describe('HubstaffService — tracked time is imported per person, in windows of
 	});
 	const setup = (pages: Record<string, unknown[]>) => {
 		const service = new HubstaffService(
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never,
@@ -366,5 +377,97 @@ describe('HubstaffService — tracked time is imported per person, in windows of
 		const [[sessions]] = syncTimeLogs.mock.calls as any;
 		expect(sessions).toHaveLength(1);
 		expect(sessions[0].timeSlots.map(({ id }) => id)).toEqual([1, 2]);
+	});
+});
+
+/**
+ * Time imported before sessions were kept per person and task stored a person's touching tasks as one log, under
+ * another slot's id. Importing the same hours again must not add a second log over them.
+ */
+describe('HubstaffService.syncTimeLogs — time an earlier import covers is not imported again', () => {
+	const session = {
+		id: '501',
+		user_id: 7,
+		task_id: 900,
+		logType: 'TRACKED',
+		startedAt: new Date('2026-11-02T09:00:00Z'),
+		stoppedAt: new Date('2026-11-02T09:10:00Z'),
+		timeSlots: [{ id: 501 }]
+	};
+	const setup = ({ ownMap = null as object | null, overlapping = [] as Array<{ id: string }>, importedIds = [] as string[] } = {}) => {
+		const execute = jest.fn(async (command: any) => ({ id: 'map-new', command }));
+		const integrationMaps = {
+			findOneByOptions: jest.fn(async () => {
+				if (ownMap) {
+					return ownMap;
+				}
+				throw new NotFoundException();
+			}),
+			find: jest.fn(async () => importedIds.map((gauzyId) => ({ gauzyId }))),
+			findOneOrFailByOptions: jest.fn(async () => ({ success: false }))
+		};
+		const timeLogs = { typeOrmTimeLogRepository: { find: jest.fn(async () => overlapping) } };
+		const service = new HubstaffService(
+			{} as never,
+			{ execute } as never,
+			{} as never,
+			{} as never,
+			integrationMaps as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			timeLogs as never
+		);
+		jest.spyOn(service as any, '_getEmployeeByHubstaffUserId').mockResolvedValue({ gauzyId: 'employee-7' });
+		const slots = jest.spyOn(service, 'syncTimeSlots').mockResolvedValue([]);
+		return { service, execute, slots, timeLogs };
+	};
+	const run = (service: HubstaffService) => service.syncTimeLogs([session], 'token', 'integration-1', 'org-1', 'project-a');
+
+	it('maps the session to the log this connection imported earlier over its time, and creates nothing', async () => {
+		const { service, execute, slots } = setup({ overlapping: [{ id: 'log-combined' }], importedIds: ['log-combined'] });
+
+		await run(service);
+
+		expect(execute).toHaveBeenCalledTimes(1);
+		const [[command]] = execute.mock.calls as any;
+		expect(command).toBeInstanceOf(IntegrationMapSyncEntityCommand);
+		expect(command.input).toEqual(expect.objectContaining({ gauzyId: 'log-combined', sourceId: '501', entity: 'TimeLog' }));
+		expect(slots).not.toHaveBeenCalled();
+	});
+
+	it('imports the session when the time over it was not imported by this connection', async () => {
+		const { service, execute } = setup({ overlapping: [{ id: 'log-by-hand' }], importedIds: [] });
+
+		await run(service);
+
+		const [[command]] = execute.mock.calls as any;
+		expect(command).toBeInstanceOf(IntegrationMapSyncTimeLogCommand);
+		expect(command.input.entity).toEqual(expect.objectContaining({ employeeId: 'employee-7', projectId: 'project-a' }));
+	});
+
+	it('leaves a session mapped already to its own log, as before', async () => {
+		const { service, execute, timeLogs } = setup({ ownMap: { id: 'map-own', gauzyId: 'log-own' } });
+
+		await run(service);
+
+		expect(timeLogs.typeOrmTimeLogRepository.find).not.toHaveBeenCalled();
+		const [[command]] = execute.mock.calls as any;
+		expect(command).toBeInstanceOf(IntegrationMapSyncTimeLogCommand);
+	});
+
+	it('reads only this person’s Hubstaff time over the session', async () => {
+		const { service, timeLogs } = setup();
+
+		await run(service);
+
+		const [[query]] = timeLogs.typeOrmTimeLogRepository.find.mock.calls as any;
+		expect(query.where).toEqual(
+			expect.objectContaining({ employeeId: 'employee-7', organizationId: 'org-1', source: 'HUBSTAFF' })
+		);
 	});
 });

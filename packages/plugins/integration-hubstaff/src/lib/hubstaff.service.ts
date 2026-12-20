@@ -4,6 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
+import { In, LessThan, MoreThan } from 'typeorm';
 import { environment as env } from '@gauzy/config';
 import { isEmpty, isNotEmpty, isObject } from '@gauzy/utils';
 import {
@@ -52,6 +53,7 @@ import {
 	IntegrationTenantService,
 	IntegrationTenantSyncService,
 	IntegrationTenantUpdateOrCreateCommand,
+	TimeLogService,
 	OrganizationContactCreateCommand,
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
@@ -135,7 +137,8 @@ export class HubstaffService {
 		private readonly _integrationService: IntegrationService,
 		private readonly _integrationTenantSyncService: IntegrationTenantSyncService,
 		private readonly _credentials: HubstaffCredentialService,
-		private readonly _api: HubstaffApiClient
+		private readonly _api: HubstaffApiClient,
+		private readonly _timeLogService: TimeLogService
 	) {}
 
 	/**
@@ -860,6 +863,22 @@ export class HubstaffService {
 			for await (const timeLog of timeLogs) {
 				const { id, user_id, task_id, logType, startedAt, stoppedAt, timeSlots } = timeLog;
 				const employee = await this._getEmployeeByHubstaffUserId(user_id, token, integrationId, organizationId);
+
+				// Time imported before sessions were kept per person and task may already cover this one: it is not
+				// imported a second time over the same hours.
+				const covering = await this.earlierImportCovering(
+					String(id),
+					employee.gauzyId,
+					startedAt,
+					stoppedAt,
+					integrationId,
+					organizationId,
+					tenantId
+				);
+				if (covering) {
+					integratedTimeLogs.push(covering);
+					continue;
+				}
 				const { record } = await this._integrationMapService.findOneOrFailByOptions({
 					where: {
 						sourceId: task_id,
@@ -896,6 +915,81 @@ export class HubstaffService {
 			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.TIME_LOG}`);
 		}
+	}
+
+	/**
+	 * For a session whose id is not mapped yet: the time log this connection imported earlier for the same person over
+	 * any of its time, mapped now under the session's id as well, so nothing is created over it. Imports made before
+	 * sessions were kept per person and task stored a person's touching tasks (and other people's slots) as one log,
+	 * under another slot's id.
+	 *
+	 * @returns The session's map to that time log, or `null` when the session is mapped already or no earlier import
+	 * of this connection covers it.
+	 */
+	private async earlierImportCovering(
+		sourceId: string,
+		employeeId: ID,
+		startedAt: Date,
+		stoppedAt: Date,
+		integrationId: string,
+		organizationId: string,
+		tenantId: string
+	): Promise<IIntegrationMap | null> {
+		const own = await this._integrationMapService
+			.findOneByOptions({
+				where: { entity: IntegrationEntity.TIME_LOG, sourceId, integrationId, organizationId, tenantId }
+			})
+			.catch((error) => {
+				if (error instanceof NotFoundException) {
+					return null;
+				}
+				throw error;
+			});
+		if (own) {
+			return null;
+		}
+
+		const overlapping = await this._timeLogService.typeOrmTimeLogRepository.find({
+			select: { id: true },
+			where: {
+				tenantId,
+				organizationId,
+				employeeId,
+				source: TimeLogSourceEnum.HUBSTAFF,
+				startedAt: LessThan(stoppedAt),
+				stoppedAt: MoreThan(startedAt)
+			},
+			order: { startedAt: 'ASC' }
+		});
+		if (!overlapping.length) {
+			return null;
+		}
+		const maps = await this._integrationMapService.find({
+			where: {
+				entity: IntegrationEntity.TIME_LOG,
+				integrationId,
+				organizationId,
+				tenantId,
+				gauzyId: In(overlapping.map(({ id }) => id))
+			}
+		});
+		const imported = new Set(maps.map(({ gauzyId }) => gauzyId));
+		const log = overlapping.find(({ id }) => imported.has(id));
+		if (!log) {
+			return null;
+		}
+
+		this.logger.log(`Hubstaff time ${sourceId} is covered by time log ${log.id} imported earlier: nothing created`);
+		return await this._commandBus.execute(
+			new IntegrationMapSyncEntityCommand({
+				gauzyId: log.id,
+				sourceId,
+				entity: IntegrationEntity.TIME_LOG,
+				integrationId,
+				organizationId,
+				tenantId
+			})
+		);
 	}
 
 	/**
