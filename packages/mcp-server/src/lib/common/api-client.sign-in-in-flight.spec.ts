@@ -311,6 +311,73 @@ describe('GauzyApiClient: a request issued while a sign-in or a token refresh is
 		});
 	});
 
+	describe('the connection test (test_api_connection) once the sign-in failed', () => {
+		/** The API: its health route answers whoever asks; a test answers the sign-in */
+		const serveWithHealth = (login: FakeRoute) =>
+			serve({
+				login,
+				other: (request) =>
+					request.url === '/api/health' ? { status: 200, data: { status: 'up' } } : UNAUTHORIZED
+			});
+
+		it('says why the email and password gave no session', async () => {
+			serveWithHealth(() => ({ status: 401, data: { statusCode: 401, message: 'Wrong email or password' } }));
+			const { apiClient } = await startServerSignedIn();
+
+			const test = await apiClient.testConnection();
+
+			expect(test.success).toBe(false);
+			expect(test.error).toBe(
+				'Health check passed but authentication failed: The MCP server is not signed in to the Gauzy API: ' +
+					'the sign-in with GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD failed ' +
+					'(Request failed with status code 401: Wrong email or password)'
+			);
+			expect(test.error).not.toContain(OPERATOR.password);
+		});
+
+		it('says why GAUZY_API_TOKEN gave no session', async () => {
+			mockEnvironment.auth = { autoLogin: true, email: '', password: '', apiToken: API_TOKEN };
+			serve({
+				exchange: () => UNAUTHORIZED,
+				other: (request) => (request.url === '/api/health' ? { status: 200 } : UNAUTHORIZED)
+			});
+			const { apiClient } = await startServerSignedIn();
+
+			const test = await apiClient.testConnection();
+
+			expect(test.error).toContain('Health check passed but authentication failed: ');
+			expect(test.error).toContain('Create a new token in Settings > API Tokens');
+			expect(test.error).not.toContain(API_TOKEN);
+		});
+
+		it('says that no sign-in is configured when none is', async () => {
+			mockEnvironment.auth = { autoLogin: true, email: '', password: '', apiToken: '' };
+			serveWithHealth(() => UNAUTHORIZED);
+			const { apiClient } = await startServerSignedIn();
+
+			const test = await apiClient.testConnection();
+
+			expect(test.error).toBe(
+				'Health check passed but authentication failed: no sign-in is configured: set GAUZY_API_TOKEN, ' +
+					'or GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD'
+			);
+		});
+
+		it('CONTROL: gives a caller from elsewhere no reason of the configured sign-in', async () => {
+			serveWithHealth(() => ({ status: 401, data: { statusCode: 401, message: 'Wrong email or password' } }));
+			const { apiClient, runWithAuthKey } = await startServerSignedIn();
+
+			const test = await runWithAuthKey('session-remote', () => apiClient.testConnection(), {
+				sharesAutoLogin: false
+			});
+
+			expect(test.success).toBe(false);
+			expect(test.error).not.toContain('Wrong email or password');
+			expect(test.error).not.toContain('undefined');
+			expect(callsTo('/api/auth/login')).toHaveLength(1);
+		});
+	});
+
 	describe('a token refresh', () => {
 		it('holds the requests issued while it is in flight, and refreshes once', async () => {
 			// Inside the ten seconds the client keeps in hand, so expired already

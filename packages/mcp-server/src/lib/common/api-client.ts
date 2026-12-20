@@ -225,12 +225,9 @@ export class GauzyApiClient {
 			if (success || email || password) {
 				return { success };
 			}
-			// Signed in with the configured credentials: when they hold GAUZY_API_TOKEN, say why it gave no session
-			const apiTokenError = authManager.getApiTokenError();
-			if (apiTokenError) {
-				return { success, error: apiTokenError };
-			}
-			return { success };
+			// Signed in with the configured credentials (GAUZY_API_TOKEN, or GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD):
+			// say why they gave no session
+			return { success, error: authManager.describeConfiguredSignInFailure() };
 		} catch (error) {
 			const errorMessage = error instanceof Error ? error.message : 'Login failed';
 			return { success: false, error: errorMessage };

@@ -871,6 +871,27 @@ export class AuthManager {
 	}
 
 	/**
+	 * Why the sign-in with the configured credentials, just tried for the current caller, gave it no session:
+	 * `test_api_connection` signs in that way when the caller is not signed in, and said "authentication failed:
+	 * undefined". A caller from elsewhere never gets that sign-in, nor its reason.
+	 */
+	public describeConfiguredSignInFailure(): string {
+		if (!this.mayUseConfiguredLogin()) {
+			return "a caller from another machine does not sign in with the server's own account: use the login tool";
+		}
+		// GAUZY_API_TOKEN comes before the email and password, so only one of the two reasons is ever kept
+		const reason = this.apiTokenError ?? this.configuredLoginError;
+		if (reason) {
+			return reason;
+		}
+		const { apiToken, email, password } = environment.auth;
+		if (!apiToken && !(email && password)) {
+			return 'no sign-in is configured: set GAUZY_API_TOKEN, or GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD';
+		}
+		return 'the sign-in with the configured credentials gave no session';
+	}
+
+	/**
 	 * Give an auth key a copy of the current caller's login (used when a session is created from it)
 	 */
 	public copyLoginToKey(authKey: string): void {
