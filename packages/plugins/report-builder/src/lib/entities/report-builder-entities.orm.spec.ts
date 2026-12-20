@@ -152,6 +152,8 @@ async function measure(): Promise<IMeasurement> {
 		let measurement: IMeasurement = { typeOrm: [], mikroOrm: [], tables: [] };
 		await jest.isolateModulesAsync(async () => {
 			jest.doMock('@gauzy/core', () => ({
+				// Loading the table list also evaluates the report permission seed.
+				...jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'),
 				...jest.requireActual('@gauzy/core/src/lib/core/decorators/entity/column.decorator'),
 				...jest.requireActual('@gauzy/core/src/lib/core/decorators/entity/entity.decorator'),
 				...jest.requireActual('@gauzy/core/src/lib/core/repository/mikro-orm-base-entity.repository'),
