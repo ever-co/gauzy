@@ -7,7 +7,7 @@ import { IOperationDefinition, IOperationStepDefinition, IStepRetryPolicy } from
 import { Operation } from './operation.entity';
 import { OperationStep } from './operation-step.entity';
 import { OperationRegistry, OperationTypeUnknownError } from './operation.registry';
-import { OperationService } from './operation.service';
+import { OperationAwaitingRetryError, OperationService } from './operation.service';
 import { TypeOrmOperationRepository } from './repository/type-orm-operation.repository';
 import { TypeOrmOperationStepRepository } from './repository/type-orm-operation-step.repository';
 
@@ -1750,6 +1750,34 @@ describe('retrying an operation that failed', () => {
 		expect(trace.invoked).toEqual([]);
 	});
 
+	it.each(['execute', 'resume', 'compensate'] as const)(
+		'refuses to %s an operation an earlier retry left failed, and leaves it for an operator to retry',
+		async (entry) => {
+			const { service, registry, operations, steps, trace, define } = runtime();
+
+			registry.register(TYPE, define(['reserve', 'charge'], { failsAt: 'charge', compensateFailsAt: 'reserve' }));
+			const { operation } = await service.start({ type: TYPE, input: {} });
+			const id = operation.id as string;
+
+			await service.execute(id);
+			// As the earlier retry left it: settled `FAILED`, with no lease, and the undo of `reserve` still owed.
+			Object.assign(operations.rows[0], { status: 'FAILED' });
+
+			const before = {
+				operation: { ...(operations.rows[0] as Row) },
+				steps: steps.rows.map((row) => ({ ...row }))
+			};
+			const compensatedBefore = [...trace.compensated];
+
+			// No pass but the operator's retry takes it: a lease on `FAILED` breaks the rule the table states on
+			// Postgres and MySQL, and the runtime keeps the same rule where the table does not state it.
+			await expect(service[entry](id)).rejects.toBeInstanceOf(OperationAwaitingRetryError);
+			expect(operations.rows[0]).toEqual(before.operation);
+			expect(steps.rows).toEqual(before.steps);
+			expect(trace.compensated).toEqual(compensatedBefore);
+		}
+	);
+
 	it('refuses to retry an operation parked on a decision, and leaves it as it was', async () => {
 		const { service, registry, operations, trace, define } = runtime();
 
@@ -2489,8 +2517,8 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 		expect(operations.rows[0]).toMatchObject({ lockedBy: 'replacement', status: 'RUNNING' });
 	});
 
-	it.each(['a step that failed', 'an operation that had failed before'] as const)(
-		'reports the walk unfinished when another worker claims it after the move into compensation, from %s',
+	it.each(['a step that failed', 'a caller asking for the undo'] as const)(
+		'leaves the walk to another worker that claims it after the move into compensation, from %s',
 		async (from) => {
 			const { service, registry, operations, trace, announcements, define } = runtime();
 			jest.spyOn(service, 'ormType', 'get').mockReturnValue(orm as never);
@@ -2510,16 +2538,23 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 			const { operation } = await service.start({ type: TYPE, input: {} });
 			const id = operation.id as string;
 
-			if (from === 'an operation that had failed before') {
+			if (from === 'a step that failed') {
+				const result = await service.execute(id, { ownerId: 'original' });
+
+				// The walk is the replacement's, and this pass did not finish it.
+				expect(result.finished).toBe(false);
+				expect(result.operation).toMatchObject({ status: 'COMPENSATING', lockedBy: 'replacement' });
+			} else {
 				await service.execute(id, { ownerId: 'original', maxSteps: 1 });
-				Object.assign(operations.rows[0], { status: 'FAILED' });
+
+				// The walk this caller asked for is the replacement's, and the caller is answered with the
+				// operation as that worker holds it.
+				expect(await service.compensate(id, { ownerId: 'original' })).toMatchObject({
+					status: 'COMPENSATING',
+					lockedBy: 'replacement'
+				});
 			}
 
-			const result = await service.execute(id, { ownerId: 'original' });
-
-			// The walk is the replacement's, and this pass did not finish it.
-			expect(result.finished).toBe(false);
-			expect(result.operation).toMatchObject({ status: 'COMPENSATING', lockedBy: 'replacement' });
 			expect(trace.compensated).toEqual([]);
 		}
 	);
