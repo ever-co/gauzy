@@ -638,7 +638,7 @@ export class OperationService extends CrudService<Operation> {
 		if (failure) {
 			// A failed step is assumed to have applied nothing, so only the steps that completed are
 			// compensated — the backwards walk is the runtime's job, never the step's.
-			await this.beginCompensation(operation, failure, ownerId);
+			await this.beginCompensation(operation, failure, ownerId, leaseMs);
 
 			const compensated = await this.compensate(operationId, { ownerId, leaseMs });
 
@@ -894,12 +894,13 @@ export class OperationService extends CrudService<Operation> {
 					message: 'The operation was compensated on request.',
 					retryable: false
 				},
-				ownerId
+				ownerId,
+				leaseMs
 			);
 
-			// The move empties the lease, as every move does (see `settle`), so the walk takes it again before
-			// its first write, as `execute` does when it hands a failed operation to this walk. A worker that
-			// claimed the operation in between owns the walk.
+			// The move keeps this worker's lease (see `beginCompensation`), and the walk claims the operation
+			// before its first write, as `execute`'s hand-off to this walk does. A worker that claimed it in
+			// between, once this worker had stalled past that lease, owns the walk.
 			operation = await this.claim(operationId, ownerId, leaseMs);
 
 			if (!operation) {
@@ -1656,16 +1657,24 @@ export class OperationService extends CrudService<Operation> {
 	 * whenever a worker, rather than `cancel()` itself, was the one that noticed. The choice is made on
 	 * the row under its lock, so a reason recorded after this worker last read the row still wins.
 	 *
+	 * **A lease holder's move keeps its lease.** The walk that follows is the same worker's, and a
+	 * compensating operation with no lease is one the stalled sweep never names: {@link findStalled} reads
+	 * a missing lease as an operation nobody started. A worker that stopped between this move and its walk's
+	 * claim left the undo there for good, so the move writes the worker's lease instead of emptying it, and
+	 * once that lease lapses the sweep finds the operation and another worker walks the undo.
+	 *
 	 * @param operation The operation.
 	 * @param failure What the runtime found.
 	 * @param ownerId The worker moving it, when the move is a lease holder's (see {@link settle}).
+	 * @param leaseMs The lease the worker keeps across the move, when it is a lease holder's.
 	 * @returns The operation, now compensating.
 	 * @throws OperationLeaseLostError when `ownerId` is given and another worker has taken the operation over.
 	 */
 	private async beginCompensation(
 		operation: Operation,
 		failure: IOperationError,
-		ownerId?: string
+		ownerId?: string,
+		leaseMs?: number
 	): Promise<Operation> {
 		return this.settle(
 			operation,
@@ -1673,7 +1682,8 @@ export class OperationService extends CrudService<Operation> {
 			(row) => ({
 				lastError: JSON.stringify(recordedCancellation(row) ?? failure)
 			}),
-			ownerId
+			ownerId,
+			leaseMs
 		);
 	}
 
@@ -1700,6 +1710,8 @@ export class OperationService extends CrudService<Operation> {
 	 * @param status The status to move to.
 	 * @param patch Columns to write with the status, or a function of the row that computes them.
 	 * @param ownerId The worker making the move, when it is a lease holder's.
+	 * @param leaseMs With `ownerId`, the lease that worker keeps across a move into a status that is still
+	 * live (see {@link beginCompensation}); without it the move empties the lease.
 	 * @returns The saved operation.
 	 * @throws OperationIllegalTransitionError when the edge is not in the state machine.
 	 * @throws OperationLeaseLostError when `ownerId` is given and another worker has taken the operation over.
@@ -1708,9 +1720,14 @@ export class OperationService extends CrudService<Operation> {
 		operation: Operation,
 		status: OperationStatus,
 		patch: Record<string, unknown> | ((row: Operation) => Record<string, unknown>),
-		ownerId?: string
+		ownerId?: string,
+		leaseMs?: number
 	): Promise<Operation> {
 		let from = operation.status;
+		const kept =
+			ownerId !== undefined && leaseMs !== undefined && !isTerminalStatus(status)
+				? this.leaseOf(ownerId, leaseMs)
+				: OperationService.NO_LEASE;
 
 		const saved = await this.mergeOperation(
 			operation,
@@ -1726,8 +1743,9 @@ export class OperationService extends CrudService<Operation> {
 				}
 
 				// A settled operation holds no lease: leaving one behind would make a finished operation look
-				// busy to the recovery scan, and the table's own `CHK_operation_status_terminal` refuses it.
-				return { ...(typeof patch === 'function' ? patch(row) : patch), status, ...OperationService.NO_LEASE };
+				// busy to the recovery scan, and the table's own `CHK_operation_status_terminal` refuses it. A
+				// lease holder's move into a live status keeps the holder's lease (see `beginCompensation`).
+				return { ...(typeof patch === 'function' ? patch(row) : patch), status, ...kept };
 			},
 			{ ownedBy: ownerId }
 		);
