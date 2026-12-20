@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { IsNull, LessThan, Or } from 'typeorm';
+import { Equal, IsNull, LessThan, Or } from 'typeorm';
 import {
 	HubstaffAuthorizationState,
 	HubstaffSyncMode,
@@ -190,8 +190,16 @@ export class HubstaffSyncStateService {
 			return;
 		}
 		// Each is written only over an earlier value, as stored when it is written: the end of a run read before a
-		// newer run wrote its own (a last step that outlived its lease) never moves that one back
-		const where = { integrationId: connection.id, tenantId: connection.tenantId };
+		// newer run wrote its own (a last step that outlived its lease) never moves that one back. And only while the
+		// progress is still the Hubstaff organization's it was read as: a run of another one that replaced it meanwhile
+		// keeps its own. Progress of none read is claimed by this one, which the second write then finds.
+		const where = {
+			integrationId: connection.id,
+			tenantId: connection.tenantId,
+			hubstaffOrganizationId:
+				state.hubstaffOrganizationId ??
+				(end.hubstaffOrganizationId ? Or(IsNull(), Equal(end.hubstaffOrganizationId)) : IsNull())
+		};
 		if (timeWatermark) {
 			await this._states.update(
 				{ ...where, timeWatermark: Or(IsNull(), LessThan(timeWatermark)) },

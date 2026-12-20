@@ -464,18 +464,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				organizationId: input.organizationId,
 				counts: variables.counts ?? {}
 			});
-			if (input.startedAt) {
-				// The next run of changes reads from here (less the margin)
-				const end = runEndOf(
-					{ start: input.start, end: input.end, full: isFull(input) },
-					Date.parse(input.startedAt),
-					input.hubstaffOrganizationId,
-					await this._states.stateFor(connection as IIntegrationTenant)
-				);
-				if (end) {
-					await this._states.recordRunEnd(connection as IIntegrationTenant, end);
-				}
-			}
+			await this.recordProgress(input, context, connection as IIntegrationTenant);
 			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
 		}
 		// The slots and projects the steps passed one another are dropped: only the result stays on the run.
@@ -489,6 +478,39 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			issues: variables.issues ?? [],
 			issuesNotListed: variables.issuesNotListed ?? 0
 		};
+	}
+
+	/**
+	 * Moves the connection's progress to the end of a run whose sync is stamped: the next run of changes reads from
+	 * there, less the margin. A write that fails is logged and the run still succeeds: trying the step again would
+	 * stamp the sync twice, while progress left behind only makes the next run read some days again, importing nothing
+	 * twice.
+	 */
+	private async recordProgress(
+		input: IHubstaffSyncRunInput,
+		context: IOperationStepContext,
+		connection: IIntegrationTenant
+	): Promise<void> {
+		if (!input.startedAt) {
+			return;
+		}
+		try {
+			const end = runEndOf(
+				{ start: input.start, end: input.end, full: isFull(input) },
+				Date.parse(input.startedAt),
+				input.hubstaffOrganizationId,
+				await this._states.stateFor(connection)
+			);
+			if (end) {
+				await this._states.recordRunEnd(connection, end);
+			}
+		} catch (error) {
+			this.logger.warn(
+				`Hubstaff sync run ${context.operationId}: its progress was not recorded (${
+					(error as Error)?.message ?? error
+				}); the next run reads its days again`
+			);
+		}
 	}
 
 	/**

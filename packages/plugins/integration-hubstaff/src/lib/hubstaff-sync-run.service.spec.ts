@@ -226,6 +226,18 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		);
 	});
 
+	it('stamps a run once when its progress cannot be written after the stamp, and still succeeds', async () => {
+		states.recordRunEnd.mockRejectedValue(new Error('connection lost'));
+		jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
+		expect(states.recordRunEnd).toHaveBeenCalledTimes(1);
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+	});
+
 	it('leaves the progress as it was when the stamp never goes through: the next run reads again', async () => {
 		syncs.recordSyncCompleted.mockRejectedValue(new Error('connection lost'));
 

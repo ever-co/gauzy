@@ -59,6 +59,8 @@ function meets(stored: unknown, condition: unknown): boolean {
 			return (condition.value as unknown as unknown[]).some((part) => meets(stored, part));
 		case 'isNull':
 			return stored === null || stored === undefined;
+		case 'equal':
+			return stored === condition.value;
 		case 'lessThan':
 			return (
 				stored !== null &&
@@ -368,7 +370,12 @@ describe('HubstaffSyncStateService', () => {
 				hubstaffOrganizationId: '7'
 			});
 			expect(states.update).toHaveBeenCalledWith(
-				{ integrationId: 'connection-1', tenantId: 'tenant-1', timeWatermark: expect.any(FindOperator) },
+				{
+					integrationId: 'connection-1',
+					tenantId: 'tenant-1',
+					hubstaffOrganizationId: '7',
+					timeWatermark: expect.any(FindOperator)
+				},
 				{ timeWatermark: at('2026-12-21T10:00:00Z') }
 			);
 			expect((await service.stateFor(CONNECTION as never)).timeWatermark).toEqual(at('2026-12-21T10:00:00Z'));
@@ -397,6 +404,52 @@ describe('HubstaffSyncStateService', () => {
 				expect.objectContaining({
 					timeWatermark: at('2026-12-20T10:00:00Z'),
 					lastFullRunAt: at('2026-12-20T10:00:00Z')
+				})
+			);
+		});
+
+		it("never writes a run's progress over another Hubstaff organization's that replaced it", async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+			// A run of organization 8 replaced it after this run read the state as organization 7's
+			const stale = await service.stateFor(CONNECTION as never);
+			Object.assign(rows[0], { hubstaffOrganizationId: '8', timeWatermark: at('2026-12-10T00:00:00Z') });
+			jest.spyOn(service, 'stateFor').mockResolvedValueOnce(stale);
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-15T00:00:00Z'),
+				fullRunAt: at('2026-12-15T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					hubstaffOrganizationId: '8',
+					timeWatermark: at('2026-12-10T00:00:00Z'),
+					lastFullRunAt: null
+				})
+			);
+		});
+
+		it('claims progress of no Hubstaff organization, writing both its end and its full run', async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: undefined as never
+			});
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-15T00:00:00Z'),
+				fullRunAt: at('2026-12-15T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					hubstaffOrganizationId: '7',
+					timeWatermark: at('2026-12-15T00:00:00Z'),
+					lastFullRunAt: at('2026-12-15T00:00:00Z')
 				})
 			);
 		});
