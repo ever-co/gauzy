@@ -2417,6 +2417,48 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])('writing the operat
 		}
 	);
 
+	it.each(['a step that failed', 'a caller asking for the undo'] as const)(
+		'leaves an operation whose worker stopped right after its move into compensation to the stalled sweep, from %s',
+		async (from) => {
+			const { service, registry, operations, trace, announcements, define } = runtime();
+			jest.spyOn(service, 'ormType', 'get').mockReturnValue(orm as never);
+			registry.register(TYPE, define(['reserve', 'charge'], { failsAt: 'charge' }));
+			const { operation } = await service.start({ type: TYPE, input: {} });
+			const id = operation.id as string;
+			const leaseMs = 30_000;
+
+			if (from === 'a caller asking for the undo') {
+				await service.execute(id, { ownerId: 'original', leaseMs, maxSteps: 1 });
+			}
+
+			// The worker stops once the move into compensation has committed, before its walk claims the operation.
+			announcements.failed.mockImplementation(async (_operation: Row, moved: string) => {
+				if (moved === 'compensating') {
+					throw new Error('the process stopped');
+				}
+				return true;
+			});
+
+			await expect(
+				from === 'a step that failed'
+					? service.execute(id, { ownerId: 'original', leaseMs })
+					: service.compensate(id, { ownerId: 'original', leaseMs })
+			).rejects.toThrow('the process stopped');
+			announcements.failed.mockResolvedValue(true);
+
+			// Once the lease of the worker that moved it has lapsed, the sweep names the operation, which is still
+			// compensating under that worker's lease, and another worker walks the undo.
+			jest.setSystemTime(new Date(T0.getTime() + leaseMs + 1));
+			expect((await service.findStalled()).map((row) => row.id)).toEqual([id]);
+			expect(operations.rows[0]).toMatchObject({ status: 'COMPENSATING', lockedBy: 'original' });
+
+			const recovered = await service.execute(id, { ownerId: 'replacement', leaseMs });
+
+			expect(recovered).toMatchObject({ finished: true, operation: { status: 'COMPENSATED' } });
+			expect(trace.compensated).toEqual(['reserve']);
+		}
+	);
+
 	it('takes no empty lease in the middle of its walk', async () => {
 		// Only a move empties the lease, and a move by anybody else ends this walk's hold on the operation:
 		// the walk renews the lease it holds, and does not pick one up that nobody holds.
