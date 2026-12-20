@@ -236,6 +236,9 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			HubstaffRunOutcome.SUCCEEDED,
 			HubstaffRunOutcome.SUCCEEDED
 		]);
+		// The sync is stamped once: the attempt tried again finds the run succeeded
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
+		expect(states.recordRunEnd).toHaveBeenCalledTimes(1);
 	});
 
 	it('succeeds only once the sync is stamped, trying the last step again when the stamp fails', async () => {

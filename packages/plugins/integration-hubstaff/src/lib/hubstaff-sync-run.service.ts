@@ -485,6 +485,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			});
 			await this.recordProgress(input, context, connection as IIntegrationTenant);
 			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
+			// Kept with the run at once: an attempt tried again after its end facts failed does not stamp it twice
+			await context.checkpointVariables?.();
 		}
 		// The run's end facts are written next: one that cannot be written fails the step, which is tried again
 		await this._events.runEnded(input, context, variables, { outcome: variables.outcome, authorizationExpired });
