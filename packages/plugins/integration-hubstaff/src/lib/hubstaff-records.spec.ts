@@ -55,6 +55,36 @@ describe('Hubstaff records', () => {
 			expect(flight.size).toBe(0);
 		});
 
+		it('answers every caller of a failed run with its failure, and runs the work again on the next call', async () => {
+			const flight = new HubstaffSingleFlight<string>();
+			let fail: (error: Error) => void;
+			const work = jest.fn(() => new Promise<string>((_, reject) => (fail = reject)));
+
+			const first = flight.run('user-7', work);
+			const second = flight.run('user-7', work);
+			fail(new Error('lost'));
+
+			await expect(first).rejects.toThrow('lost');
+			await expect(second).rejects.toThrow('lost');
+			expect(work).toHaveBeenCalledTimes(1);
+			expect(flight.size).toBe(0);
+			await expect(flight.run('user-7', async () => 'employee-1')).resolves.toBe('employee-1');
+		});
+
+		it('holds the key before the work starts, and answers a work that throws at once with its failure', async () => {
+			const flight = new HubstaffSingleFlight<string>();
+			const sizeAtStart: number[] = [];
+
+			const failed = flight.run('user-7', () => {
+				sizeAtStart.push(flight.size);
+				throw new Error('refused');
+			});
+
+			expect(sizeAtStart).toEqual([1]);
+			await expect(failed).rejects.toThrow('refused');
+			expect(flight.size).toBe(0);
+		});
+
 		it('runs different keys side by side', async () => {
 			const flight = new HubstaffSingleFlight<string>();
 			const work = jest.fn(async () => 'x');

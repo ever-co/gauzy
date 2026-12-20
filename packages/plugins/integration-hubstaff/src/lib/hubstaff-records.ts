@@ -53,8 +53,19 @@ export class HubstaffSingleFlight<T> {
 		if (running) {
 			return running;
 		}
-		const started = work().finally(() => this.running.delete(key));
+		// Registered before the work starts, and over whichever way it ends: the next call runs the work again
+		let settle!: { resolve: (value: T | PromiseLike<T>) => void; reject: (reason?: unknown) => void };
+		const started = new Promise<T>((resolve, reject) => (settle = { resolve, reject }));
 		this.running.set(key, started);
+		void started.then(
+			() => this.running.delete(key),
+			() => this.running.delete(key)
+		);
+		try {
+			work().then(settle.resolve, settle.reject);
+		} catch (error) {
+			settle.reject(error);
+		}
 		return started;
 	}
 
