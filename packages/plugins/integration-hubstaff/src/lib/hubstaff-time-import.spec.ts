@@ -243,6 +243,33 @@ describe('planExtension — a session never stores the same hours twice, nor cha
 		});
 	});
 
+	it('finishes a merge that grew the kept log and stopped before deleting the logs it grew over', () => {
+		const kept = log('kept', '09:00', '10:30');
+		const left = log('left', '10:00', '10:30');
+
+		expect(planExtension(session('09:20', '10:10'), [kept, left])).toEqual({
+			kind: 'merge',
+			keep: kept,
+			remove: [left],
+			startedAt: at('09:00'),
+			stoppedAt: at('10:30')
+		});
+	});
+
+	it('leaves a merge unfinished while a log it grew over, or the kept log, may not change', () => {
+		const kept = log('kept', '09:00', '10:30');
+
+		for (const stuck of [{ locked: true }, { edited: true }]) {
+			const left = log('left', '10:00', '10:30', stuck);
+			expect(planExtension(session('09:20', '10:10'), [kept, left])).toEqual({ kind: 'covered', log: kept });
+			const lockedKept = log('kept', '09:00', '10:30', stuck);
+			expect(planExtension(session('09:20', '10:10'), [lockedKept, log('left', '10:00', '10:30')])).toEqual({
+				kind: 'covered',
+				log: lockedKept
+			});
+		}
+	});
+
 	it('maps a session to the combined log an earlier import stored for touching tasks', () => {
 		const combined = log('combined', '09:00', '10:00', { sameWork: false });
 

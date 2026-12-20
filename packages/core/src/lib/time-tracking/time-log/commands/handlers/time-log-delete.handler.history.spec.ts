@@ -103,7 +103,10 @@ describe('TimeLogDeleteHandler: history of a deletion', () => {
 		const assertBeforeWrite = jest.fn(async () => undefined);
 
 		await handler.execute(
-			new TimeLogDeleteCommand([entry('log-1', 'task-login')], false, undefined, { assertBeforeWrite })
+			new TimeLogDeleteCommand([entry('log-1', 'task-login')], false, undefined, {
+				assertBeforeWrite,
+				keepTimeSlots: true
+			})
 		);
 
 		expect(dataSource.transaction).toHaveBeenCalledTimes(1);
@@ -132,6 +135,22 @@ describe('TimeLogDeleteHandler: history of a deletion', () => {
 			)
 		).rejects.toBe(refusal);
 
+		expect(transactionRepository.softDelete).not.toHaveBeenCalled();
+		expect(repository.softDelete).not.toHaveBeenCalled();
+		expect(record).not.toHaveBeenCalled();
+		expect(commandBus.execute).not.toHaveBeenCalled();
+	});
+
+	it('refuses a check without keepTimeSlots before it reads or deletes anything', async () => {
+		const { handler, repository, transactionRepository, record } = setup();
+		const commandBus = (handler as unknown as { _commandBus: { execute: jest.Mock } })._commandBus;
+		const assertBeforeWrite = jest.fn(async () => undefined);
+
+		await expect(
+			handler.execute(new TimeLogDeleteCommand([entry('log-1', 'task-login')], false, {}, { assertBeforeWrite }))
+		).rejects.toThrow('needs keepTimeSlots');
+
+		expect(assertBeforeWrite).not.toHaveBeenCalled();
 		expect(transactionRepository.softDelete).not.toHaveBeenCalled();
 		expect(repository.softDelete).not.toHaveBeenCalled();
 		expect(record).not.toHaveBeenCalled();

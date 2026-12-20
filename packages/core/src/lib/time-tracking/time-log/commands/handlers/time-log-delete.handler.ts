@@ -50,6 +50,11 @@ export class TimeLogDeleteHandler implements ICommandHandler<TimeLogDeleteComman
 	public async execute(command: TimeLogDeleteCommand): Promise<DeleteResult | UpdateResult> {
 		const { ids, forceDelete = false, history, options = {} } = command;
 
+		// The slots go before the check runs: a check that refused after them would leave its entries without them
+		if (options.assertBeforeWrite && !options.keepTimeSlots) {
+			throw new Error('TimeLogDeleteCommand: a check before the deletion (assertBeforeWrite) needs keepTimeSlots.');
+		}
+
 		// Step 1: Fetch time logs based on the provided IDs
 		const timeLogs = await this.fetchTimeLogs(ids);
 

@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
 import { ActorTypeEnum } from '@gauzy/contracts';
 import {
+	IntegrationMap,
 	IntegrationMapSyncEntityCommand,
 	IntegrationMapSyncTimeLogCommand,
 	IntegrationMapSyncTimeSlotCommand,
@@ -10,7 +11,8 @@ import {
 	RequestContext,
 	TimeLogDeleteCommand,
 	TimeLogUpdateCommand,
-	Timesheet
+	Timesheet,
+	TimeSlot
 } from '@gauzy/core';
 import { HubstaffService, hubstaffSyncCounts } from './hubstaff.service';
 
@@ -416,18 +418,20 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 	});
 	/**
 	 * `underLock`: what a log holds when a write reads it under its lock, by log id; `timesheet` there is its timesheet
-	 * as read under the timesheet's lock. `afterJoin`: what they hold once a joining went through. `grownAt`: the log's
-	 * `updatedAt` as stored after the growth.
+	 * as read under the timesheet's lock. `afterGrowth`: what they hold once a growth went through. `grownAt`: the log's
+	 * `updatedAt` as stored after the growth. `slotsBefore`: the session's slots stored before the import made its own.
 	 */
 	const setup = ({
 		rows = [] as ReturnType<typeof row>[],
 		importedIds = [] as string[],
 		ownMap = null as { id: string; gauzyId: string } | null,
 		underLock = {} as Record<string, Record<string, unknown>>,
-		afterJoin = {} as Record<string, Record<string, unknown>>,
-		grownAt = at('12:30')
+		afterGrowth = {} as Record<string, Record<string, unknown>>,
+		grownAt = at('12:30'),
+		slotsBefore = ['slot-a', 'slot-b']
 	} = {}) => {
 		const commands: any[] = [];
+		let slotReads = 0;
 		const linked = new Map<string, string[]>();
 		const lockedReads: Array<{ entity: unknown; where: unknown }> = [];
 		const asLocked = (id: string) => {
@@ -459,11 +463,11 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			commands.push(command);
 			if (command instanceof TimeLogUpdateCommand && command.options.assertBeforeWrite) {
 				await command.options.assertBeforeWrite(manager as never, asLocked(command.id as string).log as never);
+				Object.assign(underLock, afterGrowth);
 			}
 			if (command instanceof TimeLogDeleteCommand && command.options.assertBeforeWrite) {
 				const locked = (command.ids as Array<{ id: string }>).map(({ id }) => asLocked(id).log);
 				await command.options.assertBeforeWrite(manager as never, locked as never);
-				Object.assign(underLock, afterJoin);
 			}
 			return { id: 'map-new', command };
 		});
@@ -476,18 +480,26 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			}),
 			find: jest.fn(async ({ where }: any) =>
 				where.entity === 'TimeSlot'
-					? [{ gauzyId: 'slot-a' }, { gauzyId: 'slot-b' }]
+					? (slotReads++ ? ['slot-a', 'slot-b'] : slotsBefore).map((gauzyId) => ({ gauzyId }))
 					: importedIds.map((gauzyId) => ({ id: `map-${gauzyId}`, gauzyId, createdAt: IMPORTED }))
 			),
 			findOneOrFailByOptions: jest.fn(async () => ({ success: true, record: { gauzyId: 'task-900' } })),
 			update: jest.fn(async () => undefined)
 		};
+		const dropped: Array<{ entity: unknown; where: any }> = [];
 		const timeLogRepository = {
 			target: 'TimeLog',
-			find: jest.fn(async ({ relations, where }: any) =>
-				relations?.timeSlots ? rows.filter((r) => where.id?.value?.includes(r.id)) : rows
-			),
-			findOne: jest.fn(async () => ({ id: 'grown', updatedAt: grownAt }))
+			find: jest.fn(async ({ where }: any) => (where.id ? rows.filter((r) => where.id.value.includes(r.id)) : rows)),
+			findOne: jest.fn(async () => ({ id: 'grown', updatedAt: grownAt })),
+			manager: {
+				transaction: async (work: (manager: unknown) => Promise<void>) =>
+					work({
+						getRepository: (entity: unknown) => ({
+							delete: async (where: unknown) => dropped.push({ entity, where }),
+							softDelete: async (where: unknown) => dropped.push({ entity, where })
+						})
+					})
+			}
 		};
 		const service = new HubstaffService(
 			{} as never,
@@ -510,7 +522,7 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
 		const run = (from: string, to: string) =>
 			service.syncTimeLogs([session(from, to)], 'token', 'integration-1', 'org-1', 'project-a');
-		return { run, commands, slots, linked, lockedReads, errors, integrationMaps, timeLogRepository };
+		return { run, commands, slots, linked, lockedReads, errors, integrationMaps, timeLogRepository, dropped };
 	};
 	const ofType = (commands: any[], type: Function) => commands.filter((command) => command instanceof type);
 
@@ -592,17 +604,25 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(integrationMaps.update).not.toHaveBeenCalled();
 	});
 
-	it("joins the logs a session bridges: the second is deleted (soft) first, keeping its slots, then the first grows and takes them", async () => {
-		const { run, commands, linked, integrationMaps } = setup({
+	it('joins the logs a session bridges: the first grows over them and takes their slots, then the others are deleted (soft)', async () => {
+		const { run, commands, linked, integrationMaps, lockedReads } = setup({
 			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
 			importedIds: ['log-1', 'log-2']
 		});
 
 		await run('09:20', '10:10');
 
-		const [deletion] = ofType(commands, TimeLogDeleteCommand);
 		const [update] = ofType(commands, TimeLogUpdateCommand);
-		expect(commands.indexOf(deletion)).toBeLessThan(commands.indexOf(update));
+		const [map] = ofType(commands, IntegrationMapSyncEntityCommand);
+		const [deletion] = ofType(commands, TimeLogDeleteCommand);
+		expect(commands.indexOf(update)).toBeLessThan(commands.indexOf(map));
+		expect(commands.indexOf(map)).toBeLessThan(commands.indexOf(deletion));
+		expect(update.input).toEqual({ startedAt: at('09:00'), stoppedAt: at('10:30') });
+		expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b', 'log-2-slot']);
+		// The bridged log was checked under its lock in the growth's own transaction
+		expect(lockedReads).toEqual(
+			expect.arrayContaining([expect.objectContaining({ entity: 'TimeLog', where: expect.objectContaining({ id: 'log-2' }) })])
+		);
 		expect(deletion.ids.map(({ id }: { id: string }) => id)).toEqual(['log-2']);
 		expect(deletion.forceDelete).toBe(false);
 		expect(deletion.history).toEqual({
@@ -611,8 +631,6 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		});
 		expect(deletion.options.keepTimeSlots).toBe(true);
 		expect(integrationMaps.update).toHaveBeenCalledWith('map-log-2', { gauzyId: 'log-1' });
-		expect(update.input).toEqual({ startedAt: at('09:00'), stoppedAt: at('10:30') });
-		expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b', 'log-2-slot']);
 	});
 
 	it.each([
@@ -621,7 +639,7 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		['changed by a person', { 'log-2': { editedAt: at('13:00') } }],
 		['kept log changed by a person', { 'log-1': { updatedAt: at('13:00') } }],
 		['kept log approved', { 'log-1': { timesheet: { status: 'APPROVED' } } }]
-	])('deletes nothing and grows nothing when a joined log is %s by the time it is locked', async (_, underLock) => {
+	])('grows nothing and deletes nothing when a joined log is %s by the time it is locked', async (_, underLock) => {
 		const { run, commands, linked, integrationMaps, errors } = setup({
 			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
 			importedIds: ['log-1', 'log-2'],
@@ -630,32 +648,64 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 
 		const result = await run('09:20', '10:10');
 
-		// The deletion was refused in its own transaction, so nothing of it was written
-		expect(ofType(commands, TimeLogDeleteCommand)).toHaveLength(1);
-		expect(ofType(commands, TimeLogUpdateCommand)).toHaveLength(0);
+		// The growth was refused in its own transaction, so nothing of it was written
+		expect(ofType(commands, TimeLogUpdateCommand)).toHaveLength(1);
+		expect(ofType(commands, TimeLogDeleteCommand)).toHaveLength(0);
+		expect(ofType(commands, IntegrationMapSyncEntityCommand)).toHaveLength(0);
 		expect(integrationMaps.update).not.toHaveBeenCalled();
 		expect(linked.size).toBe(0);
 		expect(errors).not.toHaveBeenCalled();
 		expect(result).toEqual([]);
 	});
 
-	it('says where the time of joined logs is when the kept log changes between the joining and its growth', async () => {
-		const { run, commands, linked, errors } = setup({
+	it('keeps the session in the grown log, and says so, when a log it grew over changes before it is deleted', async () => {
+		const { run, commands, linked, errors, integrationMaps } = setup({
 			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
 			importedIds: ['log-1', 'log-2'],
-			afterJoin: { 'log-1': { editedAt: at('13:00') } }
+			afterGrowth: { 'log-2': { editedAt: at('13:00') } }
 		});
 
 		const result = await run('09:20', '10:10');
 
-		expect(ofType(commands, TimeLogDeleteCommand)).toHaveLength(1);
 		expect(ofType(commands, TimeLogUpdateCommand)).toHaveLength(1);
-		expect(ofType(commands, IntegrationMapSyncEntityCommand)).toHaveLength(0);
-		expect(linked.size).toBe(0);
+		expect(ofType(commands, TimeLogDeleteCommand)).toHaveLength(1);
+		expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b', 'log-2-slot']);
+		expect(integrationMaps.update).not.toHaveBeenCalledWith('map-log-2', expect.anything());
 		expect(errors).toHaveBeenCalledWith(
-			expect.stringContaining('time logs log-2 were joined into time log log-1, which changed before it grew')
+			expect.stringContaining('time log log-1 grew over time logs log-2, which were not joined into it (edited)')
 		);
-		expect(result).toEqual([]);
+		expect(result).toEqual([expect.objectContaining({ id: 'map-new' })]);
+	});
+
+	it('finishes a merge an earlier import left after the growth: the logs the kept log grew over are deleted', async () => {
+		const { run, commands } = setup({
+			rows: [row('log-1', '09:00', '10:30'), row('log-2', '10:00', '10:30')],
+			importedIds: ['log-1', 'log-2'],
+			ownMap: { id: 'map-own', gauzyId: 'log-1' }
+		});
+
+		await run('09:20', '10:10');
+
+		const [update] = ofType(commands, TimeLogUpdateCommand);
+		const [deletion] = ofType(commands, TimeLogDeleteCommand);
+		expect(update.input).toEqual({ startedAt: at('09:00'), stoppedAt: at('10:30') });
+		expect(deletion.ids.map(({ id }: { id: string }) => id)).toEqual(['log-2']);
+	});
+
+	it('takes back the slots it made for a session whose log may not grow, and only those', async () => {
+		const { run, dropped } = setup({
+			rows: [row('log-1', '09:00', '09:30')],
+			importedIds: ['log-1'],
+			underLock: { 'log-1': { editedAt: at('13:00') } },
+			slotsBefore: ['slot-a']
+		});
+
+		await run('09:00', '10:00');
+
+		expect(dropped.map(({ entity }) => entity)).toEqual([IntegrationMap, TimeSlot]);
+		expect(dropped[0].where).toEqual(expect.objectContaining({ entity: 'TimeSlot', integrationId: 'integration-1' }));
+		expect(dropped[0].where.gauzyId.value).toEqual(['slot-b']);
+		expect(dropped[1].where.id.value).toEqual(['slot-b']);
 	});
 
 	it('leaves an approved log over the session as it is, and stores nothing of the session', async () => {

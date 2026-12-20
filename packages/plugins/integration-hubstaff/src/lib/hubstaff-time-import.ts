@@ -250,7 +250,9 @@ export type HubstaffSessionPlan =
  * stored twice and an import never changes time it must not:
  *
  * - a log this connection imported for the same work that holds all of the session's time holds it already (the
- *   same window imported again);
+ *   same window imported again); when other logs it imported for that work still lie over that log, a merge grew it
+ *   over them and stopped before deleting them, and the merge is finished: they are joined into it, unless one of
+ *   them, or it, may not change, in which case they are left as they are;
  * - a log this connection imported for other work over the session's time holds it already: imports made before
  *   time was kept per person and task stored touching tasks as one log, and the session is mapped to that log;
  * - a Hubstaff log of the same work over the session's time that this connection did not import is never changed;
@@ -278,7 +280,23 @@ export function planExtension(
 	const mine = sameWork.filter((log) => log.importedHere);
 	const holding = mine.find(holds);
 	if (holding) {
-		return { kind: 'covered', log: holding };
+		const under = mine.filter(
+			(log) =>
+				log.id !== holding.id &&
+				log.startedAt.getTime() < holding.stoppedAt.getTime() &&
+				log.stoppedAt.getTime() > holding.startedAt.getTime()
+		);
+		const finishes = under.length && [holding, ...under].every((log) => !log.locked && !log.edited);
+		if (!finishes) {
+			return { kind: 'covered', log: holding };
+		}
+		return {
+			kind: 'merge',
+			keep: holding,
+			remove: under,
+			startedAt: new Date(Math.min(...[holding, ...under].map((log) => log.startedAt.getTime()))),
+			stoppedAt: new Date(Math.max(...[holding, ...under].map((log) => log.stoppedAt.getTime())))
+		};
 	}
 	const combined = sorted.find((log) => log.importedHere && !log.sameWork && overlaps(log));
 	if (combined) {

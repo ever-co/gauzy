@@ -40,6 +40,7 @@ import {
 import {
 	EmployeeCreateCommand,
 	EmployeeGetCommand,
+	IntegrationMap,
 	IntegrationMapService,
 	IntegrationMapSyncActivityCommand,
 	IntegrationMapSyncEntityCommand,
@@ -63,6 +64,7 @@ import {
 	TimeLogService,
 	TimeLogUpdateCommand,
 	Timesheet,
+	TimeSlot,
 	OrganizationContactCreateCommand,
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
@@ -1107,39 +1109,49 @@ export class HubstaffService {
 				const keep = plan.kind === 'extend' ? plan.log : plan.keep;
 				const remove = plan.kind === 'merge' ? plan.remove.map(({ id }) => id) : [];
 				const importedAt = new Map(stored.map(({ log, importedAt }) => [log.id, importedAt]));
-				let joined: ID[] = [];
+				const slotsBefore = new Set(await this.timeSlotIdsOf(session.timeSlots, scope));
+				await this.syncTimeSlots(scope.integrationId, scope.organizationId, session.employee, session.timeSlots);
+				const sessionSlotIds = await this.timeSlotIdsOf(session.timeSlots, scope);
+				let grownAt: Date;
 				try {
-					// The logs the session bridges go first, each checked under its lock with the log that keeps
-					// their time: refused, nothing is written. Their slots stay, to be linked to the kept log.
-					const bridgedSlotIds = remove.length
-						? await this.joinBridgedLogs(remove, keep.id, importedAt, scope)
-						: [];
-					joined = remove;
-					await this.syncTimeSlots(scope.integrationId, scope.organizationId, session.employee, session.timeSlots);
-					const slotIds = [...(await this.timeSlotIdsOf(session.timeSlots, scope)), ...bridgedSlotIds];
-					const grownAt = await this.growImportedLog(
+					// The kept log grows first, over the session and every log it bridges, each of them checked under
+					// its lock in the growth's transaction: refused, nothing is written. The bridged logs' slots are
+					// linked to it there, so its time is whole before they are deleted.
+					grownAt = await this.growImportedLog(
 						keep.id,
 						plan.startedAt,
 						plan.stoppedAt,
-						importedAt.get(keep.id),
-						slotIds
+						importedAt,
+						[...sessionSlotIds, ...(await this.timeSlotIdsOfLogs(remove, scope))],
+						remove
 					);
-					return this.mapSessionTo(session.sourceId, keep.id, scope, own, grownAt);
 				} catch (error) {
+					// The slots this import made for the session are taken back: a slot no log holds still counts
+					// in the timesheet's totals.
+					await this.dropTimeSlots(
+						sessionSlotIds.filter((id) => !slotsBefore.has(id)),
+						scope
+					);
 					if (!(error instanceof HubstaffLogChangedSinceRead)) {
 						throw error;
 					}
-					this.noteSessionLeft(session, error.reason, [keep.id]);
-					if (joined.length) {
-						// Changed by a person between the joining and the growth: the joined logs' time is not lost, it
-						// stays in the deleted time logs, from which it can be restored
-						this.logger.error(
-							`Hubstaff time ${session.sourceId}: time logs ${joined.join(', ')} were joined into time log ` +
-								`${keep.id}, which changed before it grew; their time is in the deleted time logs`
-						);
-					}
+					this.noteSessionLeft(session, error.reason, [keep.id, ...remove]);
 					return null;
 				}
+				const map = await this.mapSessionTo(session.sourceId, keep.id, scope, own, grownAt);
+				if (remove.length) {
+					try {
+						await this.joinBridgedLogs(remove, keep.id, importedAt, grownAt, scope);
+					} catch (error) {
+						if (!(error instanceof HubstaffLogChangedSinceRead)) {
+							throw error;
+						}
+						// Changed by a person between the growth and the deletion: their time is also in the kept
+						// log. They stay as they are, and are listed: an import joins them once they may change.
+						this.noteJoinLeft(session, error.reason, remove, keep.id);
+					}
+				}
+				return map;
 			}
 		}
 	}
@@ -1205,18 +1217,22 @@ export class HubstaffService {
 	/**
 	 * Grows an imported log to a new range through the platform's time-log update (timesheet and totals, rates and
 	 * history apply). Under the log's lock it is checked again that no person changed it and its timesheet is still open
-	 * (`assertImportMayChange`), and the slots of the range are linked to it in the same transaction: refused, nothing
-	 * is written; written, the update's recalculation of the timesheet, after it, counts them.
+	 * (`assertImportMayChange`), and so is each log it grows over to join, under that log's lock; the slots of the range
+	 * are linked to it in the same transaction. Refused, nothing is written; written, the update's recalculation of the
+	 * timesheet, after it, counts them.
 	 *
+	 * @param importedAt When this connection last wrote each log, by log.
+	 * @param joining The logs it grows over, which a merge deletes after.
 	 * @returns When the log was last written, as stored.
-	 * @throws HubstaffLogChangedSinceRead when it was changed or locked since it was read: nothing is written.
+	 * @throws HubstaffLogChangedSinceRead when it, or a log it grows over, was changed or locked since it was read.
 	 */
 	private async growImportedLog(
 		id: ID,
 		startedAt: Date,
 		stoppedAt: Date,
-		importedAt: number | undefined,
-		slotIds: ID[]
+		importedAt: Map<ID, number | undefined>,
+		slotIds: ID[],
+		joining: ID[] = []
 	): Promise<Date> {
 		const repository = this._timeLogService.typeOrmTimeLogRepository;
 		await this._commandBus.execute(
@@ -1229,7 +1245,10 @@ export class HubstaffService {
 				false,
 				{
 					assertBeforeWrite: async (manager, current) => {
-						await this.assertImportMayChange(manager, current, importedAt);
+						await this.assertImportMayChange(manager, current, importedAt.get(id));
+						for (const joined of joining) {
+							await this.assertLockedImportMayChange(manager, joined, current.tenantId, importedAt.get(joined));
+						}
 						await this.linkTimeSlots(manager, id, slotIds);
 					}
 				}
@@ -1240,24 +1259,23 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Deletes (soft) the imported logs a session bridges, through the platform's deletion and its history, once each one
-	 * and the log that keeps their time are checked under their locks (`assertImportMayChange`): one a person changed or
-	 * locked since it was read stops the deletion with nothing deleted. Their time slots are left, for the kept log, and
-	 * this connection's maps of them are pointed at it.
+	 * Deletes (soft) the imported logs a session bridges, once the log that keeps them has grown over them, through the
+	 * platform's deletion and its history. Each one, and the kept log, is checked again under its lock
+	 * (`assertImportMayChange`): one a person changed or locked since stops the deletion with nothing deleted. Their
+	 * time slots are left, linked to the kept log already, and this connection's maps of them are pointed at it.
 	 *
-	 * @returns The slots the deleted logs held.
+	 * @param grownAt When the kept log grew: changed after, a person changed it.
 	 * @throws HubstaffLogChangedSinceRead when one of the logs was changed or locked since it was read.
 	 */
 	private async joinBridgedLogs(
 		remove: ID[],
 		keepId: ID,
 		importedAt: Map<ID, number | undefined>,
+		grownAt: Date,
 		scope: IHubstaffImportScope
-	): Promise<ID[]> {
-		const repository = this._timeLogService.typeOrmTimeLogRepository;
-		const bridged = await repository.find({
-			where: { id: In(remove), tenantId: scope.tenantId },
-			relations: { timeSlots: true }
+	): Promise<void> {
+		const bridged = await this._timeLogService.typeOrmTimeLogRepository.find({
+			where: { id: In(remove), tenantId: scope.tenantId }
 		});
 		await this._commandBus.execute(
 			new TimeLogDeleteCommand(
@@ -1270,19 +1288,33 @@ export class HubstaffService {
 						for (const log of locked) {
 							await this.assertImportMayChange(manager, log, importedAt.get(log.id));
 						}
-						const kept = await manager
-							.getRepository(repository.target)
-							.findOne({ where: { id: keepId, tenantId: scope.tenantId }, ...rowLock() });
-						if (!kept) {
-							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
-						}
-						await this.assertImportMayChange(manager, kept, importedAt.get(keepId));
+						await this.assertLockedImportMayChange(manager, keepId, scope.tenantId, grownAt.getTime());
 					}
 				}
 			)
 		);
 		await this.repointTimeLogMaps(remove, keepId, scope);
-		return bridged.flatMap(({ timeSlots = [] }) => timeSlots.map(({ id }) => id));
+	}
+
+	/**
+	 * Reads a log under its lock in a write's transaction and refuses a change by the import to it, as
+	 * `assertImportMayChange` does; a log deleted meanwhile is refused as changed.
+	 *
+	 * @throws HubstaffLogChangedSinceRead
+	 */
+	private async assertLockedImportMayChange(
+		manager: EntityManager,
+		id: ID,
+		tenantId: ID,
+		importedAt: number | undefined
+	): Promise<void> {
+		const log = await manager
+			.getRepository(this._timeLogService.typeOrmTimeLogRepository.target)
+			.findOne({ where: { id, tenantId }, ...rowLock() });
+		if (!log) {
+			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+		}
+		await this.assertImportMayChange(manager, log, importedAt);
 	}
 
 	/**
@@ -1339,6 +1371,43 @@ export class HubstaffService {
 			where: { entity: IntegrationEntity.TIME_SLOT, integrationId, organizationId, tenantId, sourceId: In(sourceIds) }
 		});
 		return maps.map(({ gauzyId }) => gauzyId);
+	}
+
+	/** The slots some logs hold. */
+	private async timeSlotIdsOfLogs(ids: ID[], { tenantId }: IHubstaffImportScope): Promise<ID[]> {
+		if (!ids.length) {
+			return [];
+		}
+		const logs = await this._timeLogService.typeOrmTimeLogRepository.find({
+			where: { id: In(ids), tenantId },
+			relations: { timeSlots: true }
+		});
+		return logs.flatMap(({ timeSlots = [] }) => timeSlots.map(({ id }) => id));
+	}
+
+	/**
+	 * Takes back slots an import made for a session it then could not store: each slot is deleted (soft), so the
+	 * timesheet's totals do not count it, and this connection's map of it is removed, so a later import makes it again.
+	 * A failure here is logged: the import goes on as it would have.
+	 */
+	private async dropTimeSlots(ids: ID[], { integrationId, tenantId }: IHubstaffImportScope): Promise<void> {
+		if (!ids.length) {
+			return;
+		}
+		try {
+			const manager = this._timeLogService.typeOrmTimeLogRepository.manager;
+			await manager.transaction(async (transaction) => {
+				await transaction.getRepository(IntegrationMap).delete({
+					entity: IntegrationEntity.TIME_SLOT,
+					integrationId,
+					tenantId,
+					gauzyId: In(ids)
+				});
+				await transaction.getRepository(TimeSlot).softDelete({ id: In(ids), tenantId });
+			});
+		} catch (error) {
+			this.logger.error(`Hubstaff time slots ${ids.join(', ')} could not be taken back: ${(error as Error)?.message}`);
+		}
 	}
 
 	/** Points this connection's maps of deleted logs at the log they were joined into. */
@@ -1404,6 +1473,14 @@ export class HubstaffService {
 	private noteSessionLeft(session: IHubstaffSessionToStore, reason: HubstaffSessionIssue, logIds: ID[]): void {
 		this.logger.warn(
 			`Hubstaff time ${session.sourceId} was not imported (${reason}): time log ${logIds.join(', ')} keeps its time`
+		);
+	}
+
+	/** Lists logs a session's log grew over but could not join, because a person changed or locked them meanwhile. */
+	private noteJoinLeft(session: IHubstaffSessionToStore, reason: HubstaffSessionIssue, logIds: ID[], keptId: ID): void {
+		this.logger.error(
+			`Hubstaff time ${session.sourceId}: time log ${keptId} grew over time logs ${logIds.join(', ')}, which were not ` +
+				`joined into it (${reason}); they keep their time until an import may join them`
 		);
 	}
 
