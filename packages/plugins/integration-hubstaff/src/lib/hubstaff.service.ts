@@ -67,6 +67,7 @@ import {
 	TimeLogUpdateCommand,
 	Timesheet,
 	TimeSlot,
+	OrganizationContact,
 	OrganizationContactCreateCommand,
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
@@ -775,17 +776,24 @@ export class HubstaffService {
 						...clientBudget
 					})
 				);
-				integrated.push(
-					await this._commandBus.execute(
-						new IntegrationMapSyncEntityCommand({
-							gauzyId: gauzyClient.id,
-							integrationId,
-							sourceId: id,
-							entity: IntegrationEntity.CLIENT,
-							organizationId
-						})
-					)
-				);
+				try {
+					integrated.push(
+						await this._commandBus.execute(
+							new IntegrationMapSyncEntityCommand({
+								gauzyId: gauzyClient.id,
+								integrationId,
+								sourceId: id,
+								entity: IntegrationEntity.CLIENT,
+								organizationId
+							})
+						)
+					);
+				} catch (error) {
+					// Without its map the next try (a run's step is tried again) would create the client a second
+					// time: the contact made for it is taken back first
+					await this.dropUnmappedClient(gauzyClient);
+					throw error;
+				}
 			}
 			return integrated;
 		} catch (error) {
@@ -1424,6 +1432,24 @@ export class HubstaffService {
 			});
 		} catch (error) {
 			this.logger.error(`Hubstaff time slots ${ids.join(', ')} could not be taken back: ${(error as Error)?.message}`);
+		}
+	}
+
+	/**
+	 * Deletes (soft) a client contact this import made and could not map, so a later try makes it once. A failure here
+	 * is logged: the import fails as it would have.
+	 */
+	private async dropUnmappedClient(contact: { id?: ID; tenantId?: ID }): Promise<void> {
+		if (!contact?.id) {
+			return;
+		}
+		try {
+			await this._timeLogService.typeOrmTimeLogRepository.manager
+				.getRepository(OrganizationContact)
+				.softDelete({ id: contact.id, ...(contact.tenantId ? { tenantId: contact.tenantId } : {}) });
+		} catch (error) {
+			const reason = (error as Error)?.message;
+			this.logger.error(`Hubstaff client contact ${contact.id} has no map and could not be removed: ${reason}`);
 		}
 	}
 

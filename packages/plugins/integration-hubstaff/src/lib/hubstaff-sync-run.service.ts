@@ -402,6 +402,14 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		context: IOperationStepContext
 	): Promise<Record<string, unknown>> {
 		scopeOf(input);
+		// A run a person cancelled, even while this step waited to be tried again, stamps nothing: the step fails
+		// without being tried again, and the runtime's undo walk ends the run cancelled
+		if (await context.cancelRequested()) {
+			throw Object.assign(new ConflictException('OPERATION_CANCELED: The Hubstaff sync run was cancelled.'), {
+				code: 'OPERATION_CANCELED',
+				retryable: false
+			});
+		}
 		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
 		const connection = { id: input.integrationId, tenantId: input.tenantId, organizationId: input.organizationId };
