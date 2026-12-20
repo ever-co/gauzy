@@ -59,6 +59,8 @@ function meets(stored: unknown, condition: unknown): boolean {
 			return (condition.value as unknown as unknown[]).some((part) => meets(stored, part));
 		case 'isNull':
 			return stored === null || stored === undefined;
+		case 'equal':
+			return stored === condition.value;
 		case 'lessThan':
 			return (
 				stored !== null &&
@@ -236,6 +238,78 @@ describe('HubstaffSyncStateService', () => {
 			expect(state).toEqual({ ...DEFAULTS, syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 14 });
 		});
 
+		it('writes nothing for options sent again with their values, or with their defaults', async () => {
+			expect(
+				await service.updateOptions('connection-1', {
+					syncMode: DEFAULTS.syncMode,
+					updateMarginHours: DEFAULTS.updateMarginHours,
+					linkClientsByName: false
+				})
+			).toEqual(DEFAULTS);
+			expect(states.save).not.toHaveBeenCalled();
+
+			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES });
+			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 14 });
+
+			expect(states.save).toHaveBeenCalledTimes(1);
+			expect(states.update).toHaveBeenCalledTimes(1);
+			// A change writes every option given: two changes at once end as one of them, whole
+			expect(states.update).toHaveBeenCalledWith(
+				{ integrationId: 'connection-1', tenantId: 'tenant-1' },
+				{ syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 14 }
+			);
+		});
+
+		it('ends two changes at once as one of them whole, even with an option of the same value as read', async () => {
+			// Both read the defaults; the first writes RANGE every 14 days, then the second CHANGES every 7
+			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.RANGE, fullRunEveryDays: 14 });
+			const stale = { ...DEFAULTS };
+			jest.spyOn(service as any, 'rowOf').mockResolvedValueOnce(stale);
+
+			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 7 });
+
+			expect(await service.read('connection-1')).toEqual(
+				expect.objectContaining({ syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 7 })
+			);
+		});
+
+		it('answers 404 for a first change whose connection was removed before its row was made', async () => {
+			states.save.mockImplementationOnce(async () => {
+				const gone = new NotFoundException('The requested record was not found');
+				integrationTenants.findOneByOptions.mockRejectedValue(gone);
+				throw new Error('insert or update on table "hubstaff_sync_state" violates foreign key constraint');
+			});
+
+			await expect(service.updateOptions('connection-1', { fullRunEveryDays: 14 })).rejects.toThrow(
+				'Hubstaff integration not found'
+			);
+			expect(states.update).not.toHaveBeenCalled();
+		});
+
+		it('passes on a failed first save that is no lost race, even when a row was made meanwhile', async () => {
+			const failure = new Error('connection lost');
+			states.save.mockImplementationOnce(async () => {
+				rows.push({ id: 'state-theirs', ...DEFAULTS, tenantId: 'tenant-1' });
+				throw failure;
+			});
+
+			await expect(service.updateOptions('connection-1', { fullRunEveryDays: 14 })).rejects.toBe(failure);
+			expect(states.update).not.toHaveBeenCalled();
+		});
+
+		it("keeps a lost race's error when the row cannot be read after it", async () => {
+			const lost = Object.assign(new Error('duplicate key'), { code: '23505' });
+			states.save.mockRejectedValueOnce(lost);
+			// No row when the change reads the state and before the save; the read after the save fails
+			states.findOne
+				.mockResolvedValueOnce(null)
+				.mockResolvedValueOnce(null)
+				.mockRejectedValueOnce(new Error('connection lost'));
+
+			await expect(service.updateOptions('connection-1', { fullRunEveryDays: 14 })).rejects.toBe(lost);
+			expect(states.update).not.toHaveBeenCalled();
+		});
+
 		it('passes on a failed first save when no row was made', async () => {
 			const failure = new Error('connection lost');
 			states.save.mockRejectedValueOnce(failure);
@@ -296,7 +370,12 @@ describe('HubstaffSyncStateService', () => {
 				hubstaffOrganizationId: '7'
 			});
 			expect(states.update).toHaveBeenCalledWith(
-				{ integrationId: 'connection-1', tenantId: 'tenant-1', timeWatermark: expect.any(FindOperator) },
+				{
+					integrationId: 'connection-1',
+					tenantId: 'tenant-1',
+					hubstaffOrganizationId: '7',
+					timeWatermark: expect.any(FindOperator)
+				},
 				{ timeWatermark: at('2026-12-21T10:00:00Z') }
 			);
 			expect((await service.stateFor(CONNECTION as never)).timeWatermark).toEqual(at('2026-12-21T10:00:00Z'));
@@ -325,6 +404,52 @@ describe('HubstaffSyncStateService', () => {
 				expect.objectContaining({
 					timeWatermark: at('2026-12-20T10:00:00Z'),
 					lastFullRunAt: at('2026-12-20T10:00:00Z')
+				})
+			);
+		});
+
+		it("never writes a run's progress over another Hubstaff organization's that replaced it", async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+			// A run of organization 8 replaced it after this run read the state as organization 7's
+			const stale = await service.stateFor(CONNECTION as never);
+			Object.assign(rows[0], { hubstaffOrganizationId: '8', timeWatermark: at('2026-12-10T00:00:00Z') });
+			jest.spyOn(service, 'stateFor').mockResolvedValueOnce(stale);
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-15T00:00:00Z'),
+				fullRunAt: at('2026-12-15T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					hubstaffOrganizationId: '8',
+					timeWatermark: at('2026-12-10T00:00:00Z'),
+					lastFullRunAt: null
+				})
+			);
+		});
+
+		it('claims progress of no Hubstaff organization, writing both its end and its full run', async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: undefined as never
+			});
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-15T00:00:00Z'),
+				fullRunAt: at('2026-12-15T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					hubstaffOrganizationId: '7',
+					timeWatermark: at('2026-12-15T00:00:00Z'),
+					lastFullRunAt: at('2026-12-15T00:00:00Z')
 				})
 			);
 		});

@@ -253,6 +253,18 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		);
 	});
 
+	it('stamps a run once when its progress cannot be written after the stamp, and still succeeds', async () => {
+		states.recordRunEnd.mockRejectedValue(new Error('connection lost'));
+		jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
+		expect(states.recordRunEnd).toHaveBeenCalledTimes(1);
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+	});
+
 	it('leaves the progress as it was when the stamp never goes through: the next run reads again', async () => {
 		syncs.recordSyncCompleted.mockRejectedValue(new Error('connection lost'));
 
@@ -297,6 +309,30 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(attempts).toBe(HUBSTAFF_SYNC_STEP_RETRY.maxAttempts);
 		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.CANCELLED);
 		expect(events.runEnded).not.toHaveBeenCalled();
+	});
+
+	it('ends a run cancelled after its last step began cancelled, while its sync is not stamped yet', async () => {
+		const cancelledNow = (service as any).cancelledNow.bind(service);
+		let checks = 0;
+		jest.spyOn(service as any, 'cancelledNow').mockImplementation(async (context: any) => {
+			const answer = await cancelledNow(context);
+			if (++checks === 1) {
+				// The cancel arrives right after the step's first check
+				await service.cancel('connection-1', context.operationId);
+			}
+			return answer;
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		// The step's two checks, then the failure's own, which tells nobody of a cancelled run
+		expect(checks).toBe(3);
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+		expect(events.runEnded).not.toHaveBeenCalled();
+		expect(await service.get('connection-1', started.id)).toEqual(
+			expect.objectContaining({ status: OperationStatus.COMPENSATED, outcome: HubstaffRunOutcome.CANCELLED })
+		);
 	});
 
 	it('imports nothing, and does not try again, while sync runs are off for the run', async () => {

@@ -221,7 +221,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 
 	/**
 	 * Asks a live run to stop: the step it is in stops at its next window of time, or ends, and no step starts after
-	 * it. What it imported before is kept.
+	 * it. What it imported before is kept. A run whose sync is being stamped as complete is past stopping, and
+	 * succeeds.
 	 *
 	 * @throws NotFoundException when the connection has no such run.
 	 * @throws ConflictException when the run has already ended.
@@ -444,14 +445,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		context: IOperationStepContext
 	): Promise<Record<string, unknown>> {
 		scopeOf(input);
-		// A run a person cancelled, even while this step waited to be tried again, stamps nothing: the step fails
-		// without being tried again, and the runtime's undo walk ends the run cancelled
-		if (await context.cancelRequested()) {
-			throw Object.assign(new ConflictException('OPERATION_CANCELED: The Hubstaff sync run was cancelled.'), {
-				code: 'OPERATION_CANCELED',
-				retryable: false
-			});
-		}
+		// A run a person cancelled, even while this step waited to be tried again, stamps nothing
+		await this.refuseIfCancelled(context);
 		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
 		try {
@@ -476,28 +471,19 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			const { authorizationState } = await this._states.stateFor(connection as IIntegrationTenant);
 			authorizationExpired = authorizationState !== HubstaffAuthorizationState.EXPIRED;
 		}
-		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again. The
-		// progress is written after the stamp, so a run whose stamp never went through leaves it where it was, and the
-		// next run reads its days again.
+		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again. The stamp
+		// is the point of no return: a cancel read before it ends the run cancelled; one asked while it is written is
+		// too late, and the run succeeds. The progress is written after the stamp, so a run whose stamp never went
+		// through leaves it where it was, and the next run reads its days again.
 		if (!variables.outcome) {
+			await this.refuseIfCancelled(context);
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
 			await this._syncs.recordSyncCompleted(input.integrationId, {
 				tenantId: input.tenantId,
 				organizationId: input.organizationId,
 				counts: variables.counts ?? {}
 			});
-			if (input.startedAt) {
-				// The next run of changes reads from here (less the margin)
-				const end = runEndOf(
-					{ start: input.start, end: input.end, full: isFull(input) },
-					Date.parse(input.startedAt),
-					input.hubstaffOrganizationId,
-					await this._states.stateFor(connection as IIntegrationTenant)
-				);
-				if (end) {
-					await this._states.recordRunEnd(connection as IIntegrationTenant, end);
-				}
-			}
+			await this.recordProgress(input, context, connection as IIntegrationTenant);
 			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
 		}
 		// The run's end facts are written next: one that cannot be written fails the step, which is tried again
@@ -521,6 +507,75 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			issues: variables.issues ?? [],
 			issuesNotListed: variables.issuesNotListed ?? 0
 		};
+	}
+
+	/**
+	 * Moves the connection's progress to the end of a run whose sync is stamped: the next run of changes reads from
+	 * there, less the margin. A write that fails is logged and the run still succeeds: trying the step again would
+	 * stamp the sync twice, while progress left behind only makes the next run read some days again, importing nothing
+	 * twice.
+	 */
+	private async recordProgress(
+		input: IHubstaffSyncRunInput,
+		context: IOperationStepContext,
+		connection: IIntegrationTenant
+	): Promise<void> {
+		if (!input.startedAt) {
+			return;
+		}
+		try {
+			const end = runEndOf(
+				{ start: input.start, end: input.end, full: isFull(input) },
+				Date.parse(input.startedAt),
+				input.hubstaffOrganizationId,
+				await this._states.stateFor(connection)
+			);
+			if (end) {
+				await this._states.recordRunEnd(connection, end);
+			}
+		} catch (error) {
+			this.logger.warn(
+				`Hubstaff sync run ${context.operationId}: its progress was not recorded (${
+					(error as Error)?.message ?? error
+				}); the next run reads its days again`
+			);
+		}
+	}
+
+	/**
+	 * Fails the step, not to be tried again, when a person cancelled the run: the runtime's undo walk then ends it
+	 * cancelled. The cancellation is read from the store now, as the step's own check may answer from a read up to a
+	 * second old.
+	 */
+	private async refuseIfCancelled(context: IOperationStepContext): Promise<void> {
+		if (await this.cancelledNow(context)) {
+			throw Object.assign(new ConflictException('OPERATION_CANCELED: The Hubstaff sync run was cancelled.'), {
+				code: 'OPERATION_CANCELED',
+				retryable: false
+			});
+		}
+	}
+
+	/**
+	 * Whether a person cancelled the run, read from the store now: the step's own check may answer from a read up to a
+	 * second old, and a run cancelled within it ends cancelled, not failed. A store that cannot be read leaves that
+	 * check's answer.
+	 */
+	private async cancelledNow(context: IOperationStepContext): Promise<boolean> {
+		try {
+			// The runtime's own read: the run's id comes from the runtime, and a step runs with no credential
+			const run = await this._operations.findById(context.operationId);
+			if (run) {
+				return run.state?.cancelRequested === true || run.status === OperationStatus.CANCELED;
+			}
+		} catch (error) {
+			this.logger.warn(
+				`Hubstaff sync run ${context.operationId}: its cancellation could not be read (${
+					(error as Error)?.message ?? error
+				})`
+			);
+		}
+		return context.cancelRequested();
 	}
 
 	/**
@@ -594,28 +649,6 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				}`
 			);
 		}
-	}
-
-	/**
-	 * Whether a person cancelled the run, read from the store now: the step's own check may answer from a read up to a
-	 * second old, and a run cancelled within it ends cancelled, not failed. A store that cannot be read leaves that
-	 * check's answer.
-	 */
-	private async cancelledNow(context: IOperationStepContext): Promise<boolean> {
-		try {
-			// The runtime's own read: the run's id comes from the runtime, and a step runs with no credential
-			const run = await this._operations.findById(context.operationId);
-			if (run) {
-				return run.state?.cancelRequested === true || run.status === OperationStatus.CANCELED;
-			}
-		} catch (error) {
-			this.logger.warn(
-				`Hubstaff sync run ${context.operationId}: its cancellation could not be read (${
-					(error as Error)?.message ?? error
-				})`
-			);
-		}
-		return context.cancelRequested();
 	}
 
 	/**

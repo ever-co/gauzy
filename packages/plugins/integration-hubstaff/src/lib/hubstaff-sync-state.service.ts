@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { IsNull, LessThan, Or } from 'typeorm';
+import { Equal, IsNull, LessThan, Or } from 'typeorm';
 import {
 	HubstaffAuthorizationState,
 	HubstaffSyncMode,
@@ -10,7 +10,7 @@ import {
 	IIntegrationTenant,
 	IntegrationEnum
 } from '@gauzy/contracts';
-import { IntegrationTenantService, isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
+import { IntegrationTenantService, isUniqueViolation, isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
 import { HubstaffSyncState, TypeOrmHubstaffSyncStateRepository } from './entities/hubstaff-sync-state.entity';
 import { absentAsNull } from './hubstaff-records';
 import { IHubstaffRunEnd } from './hubstaff-run-window';
@@ -113,8 +113,14 @@ export class HubstaffSyncStateService {
 	async updateOptions(integrationId: ID, input: IHubstaffSyncOptionsInput): Promise<IHubstaffSyncState> {
 		const options = checkedSyncOptions(input ?? {});
 		const connection = await this.connectionOf(integrationId);
-		if (!Object.keys(options).length) {
-			return stateOf(connection.id, await this.rowOf(connection));
+		const current = stateOf(connection.id, await this.rowOf(connection));
+		// Options sent again with their values, or with their defaults, write nothing. A change writes every option
+		// given, not only those that differ from the state read: two changes at once end as one of them, whole.
+		const changes = Object.entries(options).some(
+			([name, value]) => current[name as keyof IHubstaffSyncState] !== value
+		);
+		if (!changes) {
+			return current;
 		}
 		await this.write(connection, options);
 		const row = await this.rowOf(connection);
@@ -184,8 +190,16 @@ export class HubstaffSyncStateService {
 			return;
 		}
 		// Each is written only over an earlier value, as stored when it is written: the end of a run read before a
-		// newer run wrote its own (a last step that outlived its lease) never moves that one back
-		const where = { integrationId: connection.id, tenantId: connection.tenantId };
+		// newer run wrote its own (a last step that outlived its lease) never moves that one back. And only while the
+		// progress is still the Hubstaff organization's it was read as: a run of another one that replaced it meanwhile
+		// keeps its own. Progress of none read is claimed by this one, which the second write then finds.
+		const where = {
+			integrationId: connection.id,
+			tenantId: connection.tenantId,
+			hubstaffOrganizationId:
+				state.hubstaffOrganizationId ??
+				(end.hubstaffOrganizationId ? Or(IsNull(), Equal(end.hubstaffOrganizationId)) : IsNull())
+		};
 		if (timeWatermark) {
 			await this._states.update(
 				{ ...where, timeWatermark: Or(IsNull(), LessThan(timeWatermark)) },
@@ -219,7 +233,14 @@ export class HubstaffSyncStateService {
 				);
 				return;
 			} catch (error) {
-				if (!(await this.rowOf(connection))) {
+				// Only a first row another request made meanwhile is written over: any other failure is this save's
+				// own, and so is one whose row cannot be read after it
+				const lostRace = isUniqueViolation(error) && !!(await this.rowOf(connection).catch(() => null));
+				if (!lostRace) {
+					// The connection was removed while its first row was written: its key refused the row
+					if (!(await this.stillStored(connection))) {
+						throw new NotFoundException('Hubstaff integration not found');
+					}
 					throw error;
 				}
 			}
@@ -239,6 +260,21 @@ export class HubstaffSyncStateService {
 			throw new NotFoundException('Hubstaff integration not found');
 		}
 		return connection;
+	}
+
+	/** Whether a connection read before is still stored; when that cannot be read, it is taken as stored. */
+	private async stillStored(connection: IIntegrationTenant): Promise<boolean> {
+		try {
+			return Boolean(
+				await this._integrationTenants
+					.findOneByOptions({
+						where: { id: connection.id, tenantId: connection.tenantId, name: IntegrationEnum.HUBSTAFF }
+					})
+					.catch(absentAsNull)
+			);
+		} catch {
+			return true;
+		}
 	}
 
 	private rowOf(connection: IIntegrationTenant): Promise<HubstaffSyncState | null> {
