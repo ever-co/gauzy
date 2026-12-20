@@ -8,6 +8,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
+  // The page reserves one row for the fixed header. On a narrow screen the header wraps to more rows, so the
+  // notice steps below its real height, which the layout publishes.
+  margin-top: max(0px, calc(var(--gz-header-height, 0px) - var(--header-height, 4.5rem)));
   margin-bottom: 0.75rem;
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--color-info-default);
