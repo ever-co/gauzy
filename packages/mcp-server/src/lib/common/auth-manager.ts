@@ -84,6 +84,18 @@ const describeConfiguredLoginFailure = (reason: string): string => {
 /** The longest delay a timer counts: given a longer one, it fires at once */
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 
+/** How long a caller waits for a sign-in in flight when API_TIMEOUT gives requests no time limit */
+const DEFAULT_SIGN_IN_WAIT_MS = 30000;
+
+/**
+ * How long a tool, or a session asked for the auto-login account, waits for a sign-in in flight (see
+ * {@link AuthManager.whenSignInSettled}): as long as the request it then makes may take
+ */
+export const signInWaitMs = (): number => {
+	const timeout = Number(environment.apiTimeout);
+	return timeout > 0 ? timeout : DEFAULT_SIGN_IN_WAIT_MS;
+};
+
 /**
  * Waits for a login or a refresh in flight, for `timeoutMs` at most.
  *

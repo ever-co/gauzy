@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { SessionStore, SessionData, ConnectionData, SessionStoreConfig } from './session-store';
-import { authManager } from '../common/auth-manager';
+import { authManager, signInWaitMs } from '../common/auth-manager';
 import { getAuthKey, runWithAuthKey } from '../common/auth-context';
 import { sessionIdForLog } from '../common/error-utils';
 
@@ -102,6 +102,12 @@ export class SessionManager {
 		let finalUserEmail = userEmail;
 		let finalOrganizationId = organizationId;
 		let finalTenantId = tenantId;
+
+		// A session for the signed-in account, asked for while the server is still signing in at start, waits for that
+		// sign-in (as a tool does): it found no user yet and was refused with "User ID is required"
+		if (autoAuthenticate && !finalUserId) {
+			await authManager.whenSignInSettled(signInWaitMs());
+		}
 
 		// If auto-authenticate is enabled and no user info provided, use auth manager.
 		// Outside a session or OAuth call only the auto-login account may be bound, never another client's login.
