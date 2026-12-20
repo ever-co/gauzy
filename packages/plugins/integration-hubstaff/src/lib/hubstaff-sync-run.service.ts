@@ -35,6 +35,7 @@ import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import { HubstaffFeatures } from './hubstaff.features';
 import { HubstaffSyncEvents } from './hubstaff-sync.events';
 import { activityWindows } from './hubstaff-time-import';
+import { clientLinkingOf } from './hubstaff-client-linking';
 import { HUBSTAFF_RUN_MAX_DAYS, newProjectsSince, planRunWindow, progressOf, runEndOf } from './hubstaff-run-window';
 import {
 	addCount,
@@ -334,11 +335,18 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			if (!variables.entities?.clients) {
 				return;
 			}
+			const connection = {
+				id: input.integrationId,
+				tenantId: input.tenantId,
+				organizationId: input.organizationId
+			} as IIntegrationTenant;
+			const linking = clientLinkingOf(await this._states.stateFor(connection));
 			const clients = await this._hubstaff.importClients(
 				input.hubstaffOrganizationId,
 				input.integrationId,
 				input.organizationId,
-				token
+				token,
+				linking
 			);
 			addCount(variables, 'client', countOf(clients));
 		});

@@ -122,7 +122,10 @@ export class HubstaffSyncStateService {
 		if (!changes) {
 			return current;
 		}
-		await this.write(connection, options);
+		// Linking clients by name switched on or off: its first run waits for a preview to be confirmed again
+		const relink =
+			options.linkClientsByName !== undefined && options.linkClientsByName !== current.linkClientsByName;
+		await this.write(connection, relink ? { ...options, linkClientsConfirmedAt: null } : options);
 		const row = await this.rowOf(connection);
 		// The connection was removed while its options were written: its row went with it, and nothing is stored
 		if (!row) {

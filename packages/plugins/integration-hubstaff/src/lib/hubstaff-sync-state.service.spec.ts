@@ -218,9 +218,50 @@ describe('HubstaffSyncStateService', () => {
 			expect(states.save).toHaveBeenCalledTimes(1);
 			expect(states.update).toHaveBeenCalledWith(
 				{ integrationId: 'connection-1', tenantId: 'tenant-1' },
-				{ linkClientsByName: true }
+				{ linkClientsByName: true, linkClientsConfirmedAt: null }
 			);
 			expect(state).toEqual({ ...DEFAULTS, syncMode: HubstaffSyncMode.CHANGES, linkClientsByName: true });
+		});
+
+		it.each([true, false])(
+			'asks for a preview of linking clients again once it is switched %s',
+			async (linkClientsByName) => {
+				rows.push({
+					id: 'state-1',
+					...DEFAULTS,
+					tenantId: 'tenant-1',
+					linkClientsByName: !linkClientsByName,
+					linkClientsConfirmedAt: new Date('2026-12-01T00:00:00Z')
+				});
+
+				const state = await service.updateOptions('connection-1', { linkClientsByName });
+
+				expect(state).toEqual(expect.objectContaining({ linkClientsByName, linkClientsConfirmedAt: null }));
+			}
+		);
+
+		it('keeps a confirmed preview when linking clients is sent again with another change', async () => {
+			const confirmed = new Date('2026-12-01T00:00:00Z');
+			rows.push({
+				id: 'state-1',
+				...DEFAULTS,
+				tenantId: 'tenant-1',
+				linkClientsByName: true,
+				linkClientsConfirmedAt: confirmed
+			});
+
+			const state = await service.updateOptions('connection-1', {
+				linkClientsByName: true,
+				fullRunEveryDays: 14
+			});
+
+			expect(state).toEqual(
+				expect.objectContaining({
+					linkClientsByName: true,
+					fullRunEveryDays: 14,
+					linkClientsConfirmedAt: confirmed
+				})
+			);
 		});
 
 		it('writes its options over the row another request made first, when both found none', async () => {

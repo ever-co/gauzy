@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
-import { ActorTypeEnum } from '@gauzy/contracts';
+import { ActorTypeEnum, ContactType, IHubstaffRunIssue, IntegrationEntity } from '@gauzy/contracts';
 import {
 	IntegrationMap,
 	IntegrationMapSyncEntityCommand,
@@ -16,6 +16,7 @@ import {
 } from '@gauzy/core';
 import { HubstaffAuthorizationExpiredException } from './hubstaff-error';
 import { HubstaffService, hubstaffSyncCounts } from './hubstaff.service';
+import { HubstaffClientIssue, HubstaffClientLinking } from './hubstaff-client-linking';
 
 /**
  * `syncTimeSlots` used `timeSlots.filter(async (slot) => …)`: the callback returns a promise, which is always
@@ -1228,5 +1229,193 @@ describe('HubstaffService — records are created once, one at a time', () => {
 
 		const [[command]] = execute.mock.calls as any;
 		expect(command.input.organizationId).toBe('org-first');
+	});
+});
+
+describe('HubstaffService.syncClients — new clients linked to the contacts that have their names', () => {
+	type Contact = { id: string; name: string; isArchived?: boolean };
+	const client = (id: string, name: string) => ({ id, name, emails: [], phone: '' });
+
+	const build = ({
+		contacts = [] as Contact[],
+		maps = [] as Array<{ sourceId: string; gauzyId: string }>,
+		failMap = false
+	} = {}) => {
+		const stored = maps.map((map) => ({ id: `map-${map.sourceId}`, ...map }));
+		const created: string[] = [];
+		const execute = jest.fn(async (command: any) => {
+			if (command instanceof IntegrationMapSyncEntityCommand) {
+				if (failMap) {
+					throw new Error('Connection terminated');
+				}
+				const { sourceId, gauzyId } = command.input as any;
+				const map = { id: `map-${sourceId}`, sourceId, gauzyId };
+				stored.push(map);
+				return map;
+			}
+			const { name } = (command as any).input;
+			created.push(name);
+			return { id: `contact-new-${created.length}`, tenantId: 'tenant-1' };
+		});
+		const integrationMaps = {
+			findOneByOptions: jest.fn(async ({ where }: any) => {
+				const map = stored.find(({ sourceId }) => sourceId === where.sourceId);
+				if (!map) {
+					throw new NotFoundException();
+				}
+				return map;
+			}),
+			find: jest.fn(async () => stored.map(({ gauzyId }) => ({ gauzyId })))
+		};
+		const findContacts = jest.fn(async (_: unknown) => contacts);
+		const softDelete = jest.fn(async () => undefined);
+		const service = new HubstaffService(
+			{} as never,
+			{ execute } as never,
+			{} as never,
+			{} as never,
+			integrationMaps as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{
+				typeOrmTimeLogRepository: { manager: { getRepository: () => ({ find: findContacts, softDelete }) } }
+			} as never
+		);
+		const issues: IHubstaffRunIssue[] = [];
+		const sync = (clients: ReturnType<typeof client>[], linking?: HubstaffClientLinking) =>
+			service.collectIssues(
+				(issue) => issues.push(issue),
+				() => service.syncClients({ integrationId: 'integration-1', organizationId: 'org-1', clients, linking })
+			);
+		const linkOf = (sourceId: string) => stored.find((map) => map.sourceId === sourceId)?.gauzyId;
+		return { sync, created, issues, linkOf, findContacts, integrationMaps, softDelete };
+	};
+
+	beforeEach(() => jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1'));
+	afterEach(() => jest.restoreAllMocks());
+
+	it("links a new client to the organization's one client contact of its name, whatever its case", async () => {
+		const { sync, created, linkOf, findContacts, integrationMaps } = build({
+			contacts: [
+				{ id: 'contact-north', name: '  NORTHWIND   ltd ' },
+				{ id: 'contact-south', name: 'South' }
+			]
+		});
+
+		await expect(sync([client('c-1', 'Northwind Ltd')], HubstaffClientLinking.BY_NAME)).resolves.toEqual([
+			{ id: 'map-c-1', sourceId: 'c-1', gauzyId: 'contact-north' }
+		]);
+
+		expect(linkOf('c-1')).toBe('contact-north');
+		expect(created).toEqual([]);
+		// Only the client contacts of the run's tenant and organization, and only this connection's client maps
+		expect(findContacts).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: { tenantId: 'tenant-1', organizationId: 'org-1', contactType: ContactType.CLIENT }
+			})
+		);
+		expect(integrationMaps.find).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: {
+					tenantId: 'tenant-1',
+					organizationId: 'org-1',
+					integrationId: 'integration-1',
+					entity: IntegrationEntity.CLIENT
+				}
+			})
+		);
+	});
+
+	it("links nothing when several client contacts have its name, and lists it with the run's issues", async () => {
+		const { sync, created, issues, linkOf } = build({
+			contacts: [
+				{ id: 'contact-a', name: 'North' },
+				{ id: 'contact-b', name: 'north ' }
+			]
+		});
+
+		await expect(sync([client('c-1', 'North')], HubstaffClientLinking.BY_NAME)).resolves.toEqual([]);
+
+		expect(linkOf('c-1')).toBeUndefined();
+		expect(created).toEqual([]);
+		expect(issues).toEqual([
+			{
+				entity: IntegrationEntity.CLIENT,
+				sourceId: 'c-1',
+				reason: HubstaffClientIssue.SEVERAL_CONTACTS,
+				recordIds: ['contact-a', 'contact-b']
+			}
+		]);
+	});
+
+	it('creates a contact, as before, when only an archived contact or one linked already has its name', async () => {
+		const { sync, created, linkOf } = build({
+			contacts: [
+				{ id: 'contact-archived', name: 'North', isArchived: true },
+				{ id: 'contact-taken', name: 'South' }
+			],
+			maps: [{ sourceId: 'c-other', gauzyId: 'contact-taken' }]
+		});
+
+		const clients = [client('c-1', 'North'), client('c-2', 'South'), client('c-3', 'West')];
+		await sync(clients, HubstaffClientLinking.BY_NAME);
+
+		expect(created).toEqual(['North', 'South', 'West']);
+		expect(clients.map(({ id }) => linkOf(id))).toEqual(['contact-new-1', 'contact-new-2', 'contact-new-3']);
+	});
+
+	it('links a contact to one client: a second new client of the same name gets a contact of its own', async () => {
+		const { sync, created, linkOf } = build({ contacts: [{ id: 'contact-north', name: 'North' }] });
+
+		await sync([client('c-1', 'North'), client('c-2', 'NORTH')], HubstaffClientLinking.BY_NAME);
+
+		expect(linkOf('c-1')).toBe('contact-north');
+		expect(linkOf('c-2')).toBe('contact-new-1');
+		expect(created).toEqual(['NORTH']);
+	});
+
+	it('never takes back a contact it linked when its map cannot be written', async () => {
+		const { sync, created, softDelete } = build({
+			contacts: [{ id: 'contact-north', name: 'North' }],
+			failMap: true
+		});
+
+		await expect(sync([client('c-1', 'North')], HubstaffClientLinking.BY_NAME)).rejects.toBeDefined();
+
+		expect(created).toEqual([]);
+		expect(softDelete).not.toHaveBeenCalled();
+	});
+
+	it('creates contacts as before when linking is off, even for a name a contact has', async () => {
+		const { sync, created, linkOf, findContacts } = build({ contacts: [{ id: 'contact-north', name: 'North' }] });
+
+		await sync([client('c-1', 'North')]);
+
+		expect(created).toEqual(['North']);
+		expect(linkOf('c-1')).toBe('contact-new-1');
+		expect(findContacts).not.toHaveBeenCalled();
+	});
+
+	it('leaves new clients while linking waits for its preview, keeping those it has, and lists them', async () => {
+		const { sync, created, issues, findContacts } = build({
+			contacts: [{ id: 'contact-north', name: 'North' }],
+			maps: [{ sourceId: 'c-1', gauzyId: 'contact-1' }]
+		});
+
+		const clients = [client('c-1', 'Known'), client('c-2', 'North')];
+		await expect(sync(clients, HubstaffClientLinking.HOLD)).resolves.toEqual([
+			{ id: 'map-c-1', sourceId: 'c-1', gauzyId: 'contact-1' }
+		]);
+
+		expect(created).toEqual([]);
+		expect(findContacts).not.toHaveBeenCalled();
+		expect(issues).toEqual([
+			{ entity: IntegrationEntity.CLIENT, sourceId: 'c-2', reason: HubstaffClientIssue.LINKING_NOT_CONFIRMED }
+		]);
 	});
 });

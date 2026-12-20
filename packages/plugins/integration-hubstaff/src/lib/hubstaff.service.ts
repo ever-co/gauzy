@@ -101,6 +101,7 @@ import {
 	splitAtWindowEnd,
 	uniqueSlots
 } from './hubstaff-time-import';
+import { clientNameKey, HubstaffClientIssue, HubstaffClientLinking } from './hubstaff-client-linking';
 
 export type { HubstaffAccess, IHubstaffAccessTokenResponse } from './hubstaff-credential.service';
 
@@ -740,16 +741,21 @@ export class HubstaffService {
 	async syncClients({
 		integrationId,
 		organizationId,
-		clients
+		clients,
+		linking = HubstaffClientLinking.CREATE
 	}: {
 		integrationId: string;
 		organizationId: string;
 		clients: Array<{ id: string; name: string; emails: string[]; phone: string; budget?: any }>;
+		/** What becomes of a client with no contact yet (see `HubstaffClientLinking`): created, by default. */
+		linking?: HubstaffClientLinking;
 	}): Promise<IIntegrationMap[]> {
 		try {
 			// One at a time, so a client listed twice in one run is created once; a lookup that fails stops the step
 			// rather than create a second client.
 			const integrated: IIntegrationMap[] = [];
+			const byName = linking === HubstaffClientLinking.BY_NAME;
+			const contacts = byName ? await this.linkableContacts(integrationId, organizationId) : null;
 			for (const { id, name, emails, phone, budget = {} as any } of clients) {
 				const record = await this._integrationMapService
 					.findOneByOptions({
@@ -762,6 +768,24 @@ export class HubstaffService {
 					.catch(absentAsNull);
 				if (record) {
 					integrated.push(record);
+					continue;
+				}
+				if (linking === HubstaffClientLinking.HOLD) {
+					this.noteClientLeft(id, HubstaffClientIssue.LINKING_NOT_CONFIRMED);
+					continue;
+				}
+				const matches = contacts?.get(clientNameKey(name)) ?? [];
+				if (matches.length > 1) {
+					this.noteClientLeft(id, HubstaffClientIssue.SEVERAL_CONTACTS, matches);
+					continue;
+				}
+				if (matches.length === 1) {
+					const [contactId] = matches;
+					// The contact was there before: a map that cannot be written fails the step and leaves the contact
+					integrated.push(await this.mapClient(contactId, id, integrationId, organizationId));
+					this.logger.log(`Hubstaff client ${id} linked to contact ${contactId}, which has its name`);
+					// One client per contact: another Hubstaff client of the same name gets a contact of its own
+					contacts?.delete(clientNameKey(name));
 					continue;
 				}
 
@@ -787,17 +811,7 @@ export class HubstaffService {
 					})
 				);
 				try {
-					integrated.push(
-						await this._commandBus.execute(
-							new IntegrationMapSyncEntityCommand({
-								gauzyId: gauzyClient.id,
-								integrationId,
-								sourceId: id,
-								entity: IntegrationEntity.CLIENT,
-								organizationId
-							})
-						)
-					);
+					integrated.push(await this.mapClient(gauzyClient.id, id, integrationId, organizationId));
 				} catch (error) {
 					// Without its map the next try (a run's step is tried again) would create the client a second
 					// time: the contact made for it is taken back first
@@ -810,6 +824,58 @@ export class HubstaffService {
 			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.CLIENT}`);
 		}
+	}
+
+	/** Maps a Hubstaff client to its contact for a connection. */
+	private mapClient(gauzyId: ID, sourceId: string, integrationId: ID, organizationId: ID): Promise<IIntegrationMap> {
+		return this._commandBus.execute(
+			new IntegrationMapSyncEntityCommand({
+				gauzyId,
+				integrationId,
+				sourceId,
+				entity: IntegrationEntity.CLIENT,
+				organizationId
+			})
+		);
+	}
+
+	/**
+	 * The organization's client contacts a new Hubstaff client may be linked to, by the key of their names (see
+	 * `clientNameKey`): neither archived nor linked to a Hubstaff client of this connection already.
+	 */
+	private async linkableContacts(integrationId: ID, organizationId: ID): Promise<Map<string, ID[]>> {
+		const tenantId = RequestContext.currentTenantId();
+		const contacts = await this._timeLogService.typeOrmTimeLogRepository.manager
+			.getRepository(OrganizationContact)
+			.find({
+				where: { tenantId, organizationId, contactType: ContactType.CLIENT },
+				select: { id: true, name: true, isArchived: true }
+			});
+		const maps = await this._integrationMapService.find({
+			where: { tenantId, organizationId, integrationId, entity: IntegrationEntity.CLIENT },
+			select: { gauzyId: true }
+		});
+		const linked = new Set(maps.map(({ gauzyId }) => gauzyId));
+		const byName = new Map<string, ID[]>();
+		for (const { id, name, isArchived } of contacts) {
+			const key = clientNameKey(name);
+			if (key && !isArchived && !linked.has(id)) {
+				byName.set(key, [...(byName.get(key) ?? []), id]);
+			}
+		}
+		return byName;
+	}
+
+	/** Logs a Hubstaff client left without a contact, and lists it with the run's issues when a run imports it. */
+	private noteClientLeft(sourceId: string, reason: HubstaffClientIssue, contactIds: ID[] = []): void {
+		const which = contactIds.length ? `: contacts ${contactIds.join(', ')} have its name` : '';
+		this.logger.warn(`Hubstaff client ${sourceId} was not imported (${reason})${which}`);
+		RUN_ISSUES.getStore()?.({
+			entity: IntegrationEntity.CLIENT,
+			sourceId,
+			reason,
+			...(contactIds.length ? { recordIds: contactIds } : {})
+		});
 	}
 
 	/**
@@ -1806,7 +1872,8 @@ export class HubstaffService {
 		sourceId: string,
 		integrationId: string,
 		gauzyId: string,
-		token: HubstaffAccess
+		token: HubstaffAccess,
+		linking = HubstaffClientLinking.CREATE
 	): Promise<IIntegrationMap[]> {
 		try {
 			const pages = await this.eachPage<any, IIntegrationMap[]>(
@@ -1817,7 +1884,8 @@ export class HubstaffService {
 					this.syncClients({
 						integrationId,
 						organizationId: gauzyId,
-						clients
+						clients,
+						linking
 					})
 			);
 			return pages.flat();
@@ -2319,9 +2387,15 @@ export class HubstaffService {
 		return this._handleProjects(hubstaffOrganizationId, integrationId, organizationId, token);
 	}
 
-	/** For a run: the clients of a Hubstaff organization (see `_handleClients`). */
-	importClients(hubstaffOrganizationId: string, integrationId: ID, organizationId: ID, token: HubstaffAccess) {
-		return this._handleClients(hubstaffOrganizationId, integrationId, organizationId, token);
+	/** For a run: the clients of a Hubstaff organization (see `_handleClients`), new ones treated as `linking` says. */
+	importClients(
+		hubstaffOrganizationId: string,
+		integrationId: ID,
+		organizationId: ID,
+		token: HubstaffAccess,
+		linking = HubstaffClientLinking.CREATE
+	) {
+		return this._handleClients(hubstaffOrganizationId, integrationId, organizationId, token, linking);
 	}
 
 	/** For a run: the tasks of the synced projects (see `_handleTasks`). */
