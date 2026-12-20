@@ -1710,8 +1710,9 @@ export class OperationService extends CrudService<Operation> {
 	 * @param status The status to move to.
 	 * @param patch Columns to write with the status, or a function of the row that computes them.
 	 * @param ownerId The worker making the move, when it is a lease holder's.
-	 * @param leaseMs With `ownerId`, the lease that worker keeps across a move into a status that is still
-	 * live (see {@link beginCompensation}); without it the move empties the lease.
+	 * @param leaseMs With `ownerId`, the lease that worker keeps across a move into a live status (`PENDING`,
+	 * `RUNNING`, `COMPENSATING`; see {@link beginCompensation}). Any other move empties the lease, `FAILED`
+	 * included, because `CHK_operation_status_terminal` refuses a lease on it.
 	 * @returns The saved operation.
 	 * @throws OperationIllegalTransitionError when the edge is not in the state machine.
 	 * @throws OperationLeaseLostError when `ownerId` is given and another worker has taken the operation over.
@@ -1725,7 +1726,7 @@ export class OperationService extends CrudService<Operation> {
 	): Promise<Operation> {
 		let from = operation.status;
 		const kept =
-			ownerId !== undefined && leaseMs !== undefined && !isTerminalStatus(status)
+			ownerId !== undefined && leaseMs !== undefined && LIVE_STATUSES.includes(status)
 				? this.leaseOf(ownerId, leaseMs)
 				: OperationService.NO_LEASE;
 
