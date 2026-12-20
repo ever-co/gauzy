@@ -246,6 +246,38 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 
 		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(2);
 		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+		// The progress is written once, after the stamp went through
+		expect(states.recordRunEnd).toHaveBeenCalledTimes(1);
+		expect(states.recordRunEnd.mock.invocationCallOrder[0]).toBeGreaterThan(
+			syncs.recordSyncCompleted.mock.invocationCallOrder[1]
+		);
+	});
+
+	it('leaves the progress as it was when the stamp never goes through: the next run reads again', async () => {
+		syncs.recordSyncCompleted.mockRejectedValue(new Error('connection lost'));
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(HUBSTAFF_SYNC_STEP_RETRY.maxAttempts);
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.FAILED);
+		expect(states.recordRunEnd).not.toHaveBeenCalled();
+	});
+
+	it('ends a run cancelled while its last step waited to be tried again cancelled, stamping nothing', async () => {
+		syncs.recordSyncCompleted.mockImplementationOnce(async () => {
+			const [id] = await runIds();
+			await service.cancel('connection-1', id);
+			throw new Error('connection lost');
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
+		expect(await service.get('connection-1', started.id)).toEqual(
+			expect.objectContaining({ status: OperationStatus.COMPENSATED, outcome: HubstaffRunOutcome.CANCELLED })
+		);
 	});
 
 	it('imports nothing, and does not try again, while sync runs are off for the run', async () => {

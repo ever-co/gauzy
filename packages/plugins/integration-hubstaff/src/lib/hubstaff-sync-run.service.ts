@@ -444,6 +444,14 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		context: IOperationStepContext
 	): Promise<Record<string, unknown>> {
 		scopeOf(input);
+		// A run a person cancelled, even while this step waited to be tried again, stamps nothing: the step fails
+		// without being tried again, and the runtime's undo walk ends the run cancelled
+		if (await context.cancelRequested()) {
+			throw Object.assign(new ConflictException('OPERATION_CANCELED: The Hubstaff sync run was cancelled.'), {
+				code: 'OPERATION_CANCELED',
+				retryable: false
+			});
+		}
 		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
 		try {
@@ -471,9 +479,16 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				HubstaffAuthorizationState.EXPIRED
 			);
 		}
-		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again
+		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again. The
+		// progress is written after the stamp, so a run whose stamp never went through leaves it where it was, and the
+		// next run reads its days again.
 		if (!variables.outcome) {
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
+			await this._syncs.recordSyncCompleted(input.integrationId, {
+				tenantId: input.tenantId,
+				organizationId: input.organizationId,
+				counts: variables.counts ?? {}
+			});
 			if (input.startedAt) {
 				// The next run of changes reads from here (less the margin)
 				const end = runEndOf(
@@ -486,11 +501,6 @@ export class HubstaffSyncRunService implements OnModuleInit {
 					await this._states.recordRunEnd(connection as IIntegrationTenant, end);
 				}
 			}
-			await this._syncs.recordSyncCompleted(input.integrationId, {
-				tenantId: input.tenantId,
-				organizationId: input.organizationId,
-				counts: variables.counts ?? {}
-			});
 			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
 		}
 		// The run's end facts are its last write: one that cannot be written fails the step, which is tried again

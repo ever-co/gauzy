@@ -969,6 +969,56 @@ describe('HubstaffService — records are created once, one at a time', () => {
 		expect(execute).not.toHaveBeenCalled();
 	});
 
+	it('takes back a client contact whose map could not be written, so trying again creates it once', async () => {
+		const contacts: Array<{ id: string; deleted?: boolean }> = [];
+		let failMap = true;
+		const execute = jest.fn(async (command: any) => {
+			if (command.input?.sourceId) {
+				if (failMap) {
+					failMap = false;
+					throw new Error('Connection terminated');
+				}
+				return { id: `map-${command.input.sourceId}` };
+			}
+			const contact = { id: `contact-${contacts.length + 1}`, tenantId: 'tenant-1' };
+			contacts.push(contact);
+			return contact;
+		});
+		const findOneByOptions = jest.fn(async () => {
+			throw new NotFoundException();
+		});
+		const softDelete = jest.fn(async ({ id }: { id: string }) => {
+			contacts.filter((contact) => contact.id === id).forEach((contact) => (contact.deleted = true));
+		});
+		const service = new HubstaffService(
+			{} as never,
+			{ execute } as never,
+			{} as never,
+			{} as never,
+			{ findOneByOptions } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never
+		);
+		const sync = () =>
+			service.syncClients({
+				integrationId: 'integration-1',
+				organizationId: 'org-1',
+				clients: [{ id: 'c-1', name: 'North', emails: [], phone: '1' }]
+			});
+
+		await expect(sync()).rejects.toThrow('Connection terminated');
+		expect(softDelete).toHaveBeenCalledWith({ id: 'contact-1', tenantId: 'tenant-1' });
+
+		await expect(sync()).resolves.toEqual([{ id: 'map-c-1' }]);
+		expect(contacts.filter((contact) => !contact.deleted)).toEqual([{ id: 'contact-2', tenantId: 'tenant-1' }]);
+	});
+
 	it('looks a person up once when parts of a run meet them at once, and creates nothing when the lookup fails', async () => {
 		const findOneByOptions = jest.fn(async () => {
 			throw new NotFoundException();

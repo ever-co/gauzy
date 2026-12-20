@@ -83,11 +83,42 @@ describe('planRunWindow', () => {
 		});
 	});
 
-	it(`reads at most ${HUBSTAFF_RUN_MAX_DAYS} days back after a long pause`, () => {
+	it(`catches up after a long pause ${HUBSTAFF_RUN_MAX_DAYS} days at a time, from the end of the last run`, () => {
 		const window = planRunWindow(changes({ timeWatermark: at('2026-01-01T00:00:00Z') }), {}, NOW);
 
-		expect(window.end).toBe('2026-12-20');
+		expect(window).toEqual({ start: '2025-12-30', end: '2026-03-31', full: false });
 		expect((Date.parse(window.end) - Date.parse(window.start)) / 86_400_000 + 1).toBe(HUBSTAFF_RUN_MAX_DAYS);
+	});
+
+	it.each([
+		// Caught up, a run of changes reads from where the last one stopped, less the margin
+		['a run of changes', at('2026-12-16T10:00:00Z'), '2026-09-26..2026-12-20'],
+		// Caught up, a full run reads as far back as a run may
+		['a full run', at('2026-01-01T00:00:00Z'), '2026-09-20..2026-12-20']
+	])('moves the progress on with each run after a long pause, no day unread: %s', (_, lastFullRunAt, last) => {
+		let state = changes({ timeWatermark: at('2026-01-01T00:00:00Z'), lastFullRunAt, hubstaffOrganizationId: '7' });
+		const runs: string[] = [];
+		for (let run = 0; run < 10 && runs[runs.length - 1]?.endsWith('2026-12-20') !== true; run++) {
+			const window = planRunWindow(state, { hubstaffOrganizationId: '7' }, NOW);
+			// Each run starts no later than where the last one stopped
+			const stopped = new Date(state.timeWatermark as Date).getTime();
+			expect(Date.parse(`${window.start}T00:00:00Z`)).toBeLessThanOrEqual(stopped);
+			const end = runEndOf(window, NOW, '7', state);
+			expect(end).toBeDefined();
+			state = { ...state, timeWatermark: end!.watermark, lastFullRunAt: end!.fullRunAt ?? state.lastFullRunAt };
+			runs.push(`${window.start}..${window.end}`);
+		}
+
+		expect(runs.slice(0, 4)).toEqual([
+			'2025-12-30..2026-03-31',
+			'2026-03-30..2026-06-29',
+			'2026-06-28..2026-09-27',
+			last
+		]);
+		expect(state.timeWatermark).toEqual(new Date(NOW));
+		// Caught up, a full run that read up to its start is the last full run
+		const wasFull = lastFullRunAt.getTime() < Date.parse('2026-12-01');
+		expect(state.lastFullRunAt).toEqual(wasFull ? new Date(NOW) : lastFullRunAt);
 	});
 });
 
