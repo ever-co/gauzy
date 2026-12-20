@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { FindManyOptions, FindOptionsWhere, In, IsNull } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -17,6 +17,8 @@ import { isMySQL, isPostgres } from '@gauzy/config';
 import { ID, IOperationError, OperationStatus, OperationStepStatus } from '@gauzy/contracts';
 import { CrudService } from '../core/crud/crud.service';
 import { RequestContext } from '../core/context/request-context';
+import { ApiErrorCode } from '../core/errors/api-error-codes';
+import { ApiException } from '../core/errors/api-exception';
 import { isUniqueViolation } from '../core/errors/unique-violation';
 import { MultiORMEnum } from '../core/utils';
 import { Operation } from './operation.entity';
@@ -112,6 +114,32 @@ export class OperationLeaseLostError extends ConflictException {
 	constructor(readonly operationId: ID, readonly ownerId: string, readonly holderId: string) {
 		super(`The operation "${operationId}" is no longer leased to "${ownerId}".`);
 		this.name = 'OperationLeaseLostError';
+	}
+}
+
+/**
+ * Raised when a pass is asked to take an operation that failed: it waits for an operator's retry.
+ *
+ * A `FAILED` operation still owes an undo. Nothing moves an operation into `FAILED` any more, but an
+ * operator's retry did until it took the operation back into the walk itself, and on Postgres and MySQL
+ * those rows stayed `FAILED`. A lease on such a row is refused by `CHK_operation_status_terminal`, so a
+ * pass that reached one failed on the table's rule as a raw write error. The pass is refused instead, with
+ * nothing written, and {@link OperationService.retry} is the one move that takes the operation: it walks
+ * the undo the operation owes.
+ *
+ * It answers 409 with its own catalogued code, `OPERATION_AWAITING_RETRY`, over REST and GraphQL alike. A 409
+ * without one is answered `CONCURRENT_MODIFICATION`, which tells a client to try again, and trying again is
+ * not what helps here.
+ */
+export class OperationAwaitingRetryError extends ApiException {
+	constructor(readonly operationId: ID) {
+		super(
+			HttpStatus.CONFLICT,
+			ApiErrorCode.OPERATION_AWAITING_RETRY,
+			`The operation "${operationId}" failed and still owes an undo: retry it, and the retry walks that undo.`,
+			{ operationId }
+		);
+		this.name = 'OperationAwaitingRetryError';
 	}
 }
 
@@ -390,10 +418,16 @@ export class OperationService extends CrudService<Operation> {
 	 * inside a JSON document carries no index on any of the three dialects. The decision and the write are
 	 * one statement inside the transaction, so two workers cannot both read a free lease and both take it.
 	 *
+	 * **A failed operation is refused, not answered null** (see {@link OperationAwaitingRetryError}): it owes an
+	 * undo nobody is walking, and only an operator's retry takes it back into the walk. Answering it as one
+	 * nobody can claim would tell the caller that another worker has it.
+	 *
 	 * @param operationId The operation id.
 	 * @param ownerId Identity of the worker claiming it.
 	 * @param leaseMs How long the lease is valid.
-	 * @returns The claimed operation, or null when it is terminal or held by a live lease.
+	 * @returns The claimed operation, or null when it is terminal (completed, compensated or cancelled), parked,
+	 * or held by a live lease.
+	 * @throws OperationAwaitingRetryError when the operation failed, with nothing written.
 	 */
 	async claim(
 		operationId: ID,
@@ -419,6 +453,10 @@ export class OperationService extends CrudService<Operation> {
 				return null;
 			}
 
+			// A lease on `FAILED` breaks `CHK_operation_status_terminal`, which the table states on Postgres and
+			// MySQL and the runtime keeps on SQLite, and the operation waits for an operator's retry.
+			this.refuseFailed(operation);
+
 			// An operation parked on an external decision must not be driven: it is resumed by the
 			// decision, not by a worker that happens to pass by.
 			if (operation.state?.awaitingApproval) {
@@ -440,7 +478,19 @@ export class OperationService extends CrudService<Operation> {
 	}
 
 	/**
-	 * The MikroORM arm of {@link claim}: the same three refusals, decided on the same locked read.
+	 * Refuses a claim of a failed operation, on the row read under its lock (see {@link OperationAwaitingRetryError}).
+	 *
+	 * @param operation The row, as read under its lock.
+	 * @throws OperationAwaitingRetryError when the row is `FAILED`.
+	 */
+	private refuseFailed(operation: Operation): void {
+		if (operation.status === OperationStatus.FAILED) {
+			throw new OperationAwaitingRetryError(operation.id as ID);
+		}
+	}
+
+	/**
+	 * The MikroORM arm of {@link claim}: the same refusals, decided on the same locked read.
 	 *
 	 * The row is read under `FOR UPDATE` on Postgres and MySQL — the lock the TypeORM arm takes, and not
 	 * `SKIP LOCKED`: a claim names one operation, and a row that is merely being written by `cancel()` or
@@ -453,7 +503,9 @@ export class OperationService extends CrudService<Operation> {
 	 * @param operationId The operation id.
 	 * @param ownerId Identity of the worker claiming it.
 	 * @param leaseMs How long the lease is valid.
-	 * @returns The claimed operation, or null when it is terminal, parked or held by a live lease.
+	 * @returns The claimed operation, or null when it is terminal (completed, compensated or cancelled), parked,
+	 * or held by a live lease.
+	 * @throws OperationAwaitingRetryError when the operation failed, with nothing written.
 	 */
 	private async claimOnMikroOrm(operationId: ID, ownerId: string, leaseMs: number): Promise<Operation | null> {
 		const locking = isPostgres() || isMySQL();
@@ -466,6 +518,9 @@ export class OperationService extends CrudService<Operation> {
 			if (!operation || isTerminalStatus(operation.status)) {
 				return null;
 			}
+
+			// Waits for an operator's retry, and a lease on it breaks the table's rule.
+			this.refuseFailed(operation);
 
 			// Parked on an external decision: resumed by the decision, not by a passing worker.
 			if (operation.state?.awaitingApproval) {
@@ -557,6 +612,7 @@ export class OperationService extends CrudService<Operation> {
 	 * @param options Lease, worker identity and step budget for this pass.
 	 * @returns What this pass did.
 	 * @throws NotFoundException when the operation does not exist.
+	 * @throws OperationAwaitingRetryError when the operation failed: it waits for an operator's retry.
 	 */
 	async execute(
 		operationId: ID,
@@ -576,8 +632,9 @@ export class OperationService extends CrudService<Operation> {
 			return { operation: current, executedSteps, finished: isTerminalStatus(current.status) };
 		}
 
-		if (operation.status === OperationStatus.FAILED || operation.status === OperationStatus.COMPENSATING) {
-			// No step is started on an operation that owes an undo: its remaining work is the undo.
+		if (operation.status === OperationStatus.COMPENSATING) {
+			// No step is started on an operation that owes an undo: its remaining work is the undo. A failed one
+			// owes an undo too, and the claim refused it: that undo is walked by an operator's retry.
 			const compensated = await this.compensate(operationId, { ownerId, leaseMs });
 
 			// Finished only when the walk settled: a worker that claimed the operation between the move into
@@ -678,6 +735,7 @@ export class OperationService extends CrudService<Operation> {
 	 * @param options Lease, worker identity and step budget for this pass.
 	 * @returns What this pass did.
 	 * @throws NotFoundException when the operation does not exist inside the caller's scope.
+	 * @throws OperationAwaitingRetryError when the operation failed: it waits for an operator's retry.
 	 */
 	async resume(
 		operationId: ID,
@@ -1048,6 +1106,7 @@ export class OperationService extends CrudService<Operation> {
 	 * @param options Lease and worker identity.
 	 * @returns The settled operation.
 	 * @throws NotFoundException when the operation does not exist.
+	 * @throws OperationAwaitingRetryError when the operation failed: it waits for an operator's retry.
 	 */
 	async compensate(
 		operationId: ID,
