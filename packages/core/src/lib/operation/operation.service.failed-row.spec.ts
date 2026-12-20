@@ -1,5 +1,5 @@
 import { GqlModuleOptions, GraphQLTypesLoader } from '@nestjs/graphql';
-import { GraphQLError } from 'graphql';
+import { GraphQLFormattedError, locatedError } from 'graphql';
 import { GraphQLApiConfigurationOptions } from '@gauzy/common';
 import { ConfigService } from '@gauzy/config';
 import { toApiErrorBody } from '../core/errors/api-error-body';
@@ -31,11 +31,14 @@ const TYPE = 'ORDER_CHECKOUT';
 const LEASE_MS = 30_000;
 const WORKER = 'worker-driving';
 
+/** What Apollo calls with every error of a response: the formatted error, then the error it was formatted from. */
+type FormatError = (formatted: GraphQLFormattedError, error: unknown) => GraphQLFormattedError;
+
 /**
  * The `formatError` the deployment hands Apollo, which renders every error a resolver throws: what a
  * GraphQL client receives is what this function answers.
  */
-async function deploymentFormatError(): Promise<(error: GraphQLError, originalError?: unknown) => GraphQLError> {
+async function deploymentFormatError(): Promise<FormatError> {
 	const options = (await createGraphqlModuleOptions(
 		{ plugins: [], graphqlConfigOptions: {} } as unknown as ConfigService,
 		{ mergeTypesByPaths: async () => 'type Query { hello: String }' } as unknown as GraphQLTypesLoader,
@@ -46,7 +49,7 @@ async function deploymentFormatError(): Promise<(error: GraphQLError, originalEr
 			debug: false,
 			resolverModule: class HostModule {}
 		} as GraphQLApiConfigurationOptions
-	)) as GqlModuleOptions & { formatError: (error: GraphQLError, originalError?: unknown) => GraphQLError };
+	)) as GqlModuleOptions & { formatError: FormatError };
 
 	return options.formatError;
 }
@@ -125,14 +128,22 @@ describe.each([
 
 	/**
 	 * The rows exactly as the database holds them, every column and no parsing: status, lease, budgets,
-	 * `lastError`, `state`, `result` and `updatedAt` are compared as stored, so a refusal that wrote anything
-	 * at all, even the same value, shows.
+	 * `lastError`, `state`, `result` and `updatedAt` are compared as stored.
 	 */
 	async function stored(): Promise<{ operation: Row[]; steps: Row[] }> {
 		return {
 			operation: await store.query(`SELECT * FROM "operation" WHERE "id" = ?`, [id]),
 			steps: await store.query(`SELECT * FROM "operation_step" WHERE "operationId" = ? ORDER BY "order"`, [id])
 		};
+	}
+
+	/**
+	 * How many rows the connection has written since it opened: every row an `INSERT`, `UPDATE` or `DELETE`
+	 * touched, a write that kept every value and a write later rolled back included. The store is one in-memory
+	 * database on one connection, so the service writes on the same one.
+	 */
+	async function rowsWritten(): Promise<number> {
+		return Number((await store.query(`SELECT total_changes() AS "written"`))[0].written);
 	}
 
 	it.each([
@@ -155,6 +166,7 @@ describe.each([
 			attemptCount: 0
 		});
 
+		const written = await rowsWritten();
 		const refusal = await pass().then(
 			() => undefined,
 			(error: unknown) => error
@@ -166,9 +178,26 @@ describe.each([
 		expect((refusal as Error).message).toBe(
 			`The operation "${id}" failed and still owes an undo: retry it, and the retry walks that undo.`
 		);
-		// Refused on the row read under its lock, before any write: both rows are byte for byte what they were.
+		// Refused on the row read under its lock, before any write: no statement wrote a row, not even one rolled
+		// back with the refusal, and both rows hold exactly what they held.
+		expect(await rowsWritten()).toBe(written);
 		expect(await stored()).toEqual(before);
 		expect(trace).toEqual({ invoked: ['reserve', 'charge'], compensated: ['reserve'] });
+	});
+
+	it('counts a write that keeps every value, and one rolled back, which is what lets the refusals rely on it', async () => {
+		const written = await rowsWritten();
+
+		await store.query(`UPDATE "operation" SET "status" = "status" WHERE "id" = ?`, [id]);
+		expect(await rowsWritten()).toBe(written + 1);
+
+		await store.query(`SAVEPOINT "probe"`);
+		await store.query(`UPDATE "operation" SET "lockedBy" = 'probe' WHERE "id" = ?`, [id]);
+		await store.query(`ROLLBACK TO "probe"`);
+		await store.query(`RELEASE "probe"`);
+
+		expect(await rowsWritten()).toBe(written + 2);
+		expect(await store.operationRow(id)).toMatchObject({ status: 'FAILED', lockedBy: null });
 	});
 
 	it('answers resumeOperation over GraphQL with the conflict code, and a REST caller the same', async () => {
@@ -181,12 +210,11 @@ describe.each([
 			(error: unknown) => error
 		);
 
-		// As Apollo hands it to the deployment: wrapped, with the resolver's exception as the original error.
+		// As Apollo hands it to the deployment. graphql-js wraps the resolver's exception in a located error, as
+		// execution does; Apollo formats that wrapper into a plain object and passes both, the plain one first.
+		const wrapped = locatedError(thrown, undefined, ['resumeOperation']);
 		const formatError = await deploymentFormatError();
-		const answered = formatError(
-			new GraphQLError((thrown as Error).message, { path: ['resumeOperation'], originalError: thrown as Error }),
-			thrown
-		);
+		const answered = formatError({ ...wrapped.toJSON(), extensions: { code: 'INTERNAL_SERVER_ERROR' } }, wrapped);
 
 		expect(answered.message).toBe(
 			`The operation "${id}" failed and still owes an undo: retry it, and the retry walks that undo.`
