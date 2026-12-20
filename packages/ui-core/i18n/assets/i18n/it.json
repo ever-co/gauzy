@@ -8838,7 +8838,7 @@
 	},
 	"TERMS_UPDATE": {
 		"TITLE": "I nostri Termini di servizio sono cambiati",
-		"IN_FORCE": "I tuoi Termini attuali restano in vigore finché non accetti quelli nuovi, o fino a 30 giorni dopo che hai visto questo avviso per la prima volta.",
+		"NEW_VERSION": "È disponibile una nuova versione. Ti invitiamo a leggerla.",
 		"READ": "Leggi i nuovi Termini",
 		"CHANGES": "Cosa cambia",
 		"ACCEPT": "Accetta",

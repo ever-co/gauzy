@@ -9,17 +9,20 @@ import { AuthService, Store } from '@gauzy/ui-core/core';
 
 type AcceptState = 'idle' | 'saving' | 'error';
 
-/** What the notice can say about one version of the Terms beyond the sentences true for every version. */
+/** What the notice can say about one version of the Terms. Dates and periods are part of that version. */
 interface ITermsVersionNotice {
 	/** Translation key: what changed, in one sentence. */
 	summaryKey: string;
-	/** Translation key: until when the present Terms stay in force, when this version has a date of its own. */
+	/** Translation key: until when the present Terms stay in force. */
 	inForceKey: string;
 	/** The page that lists the changes. */
 	changesUrl: string;
 }
 
-/** By published version. A version that is not listed gets the general text and no link to a list of changes. */
+/**
+ * By published version. A version that is not listed gets a neutral sentence, which promises no date and no period,
+ * and no link to a list of changes.
+ */
 const VERSION_NOTICES: Readonly<Record<string, ITermsVersionNotice>> = {
 	'1.2.0': {
 		summaryKey: 'TERMS_UPDATE.VERSION_1_2_0.SUMMARY',

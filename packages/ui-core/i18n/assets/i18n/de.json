@@ -8834,7 +8834,7 @@
 	},
 	"TERMS_UPDATE": {
 		"TITLE": "Unsere Allgemeinen Geschäftsbedingungen haben sich geändert",
-		"IN_FORCE": "Ihre bisherigen Bedingungen gelten, bis Sie die neuen annehmen, oder bis 30 Tage nach dem Tag, an dem Sie diesen Hinweis zum ersten Mal sehen.",
+		"NEW_VERSION": "Es gibt eine neue Fassung. Bitte lesen Sie sie.",
 		"READ": "Neue Bedingungen lesen",
 		"CHANGES": "Was sich ändert",
 		"ACCEPT": "Annehmen",

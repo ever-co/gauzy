@@ -63,7 +63,7 @@ describe('TermsUpdateNoticeComponent', () => {
 			fixture.detectChanges();
 			return fixture.nativeElement.querySelector(selector);
 		};
-		const click = (selector: string): void => find(selector)!.click();
+		const click = (selector: string): void => (find(selector) as HTMLElement).click();
 
 		return { authService, store, user$, find, click };
 	}
@@ -94,10 +94,10 @@ describe('TermsUpdateNoticeComponent', () => {
 			expect(find('.notice-text')?.textContent).toContain('TERMS_UPDATE.VERSION_1_2_0.IN_FORCE');
 		});
 
-		it('the general text, without a list of changes, for any other version', () => {
+		it('a neutral text, without a list of changes, for any other version', () => {
 			const { find } = setup({ pending: () => of([{ ...TERMS, version: '1.3.0' }]) });
 
-			expect(find('.notice-text')?.textContent).toContain('TERMS_UPDATE.IN_FORCE');
+			expect(find('.notice-text')?.textContent).toContain('TERMS_UPDATE.NEW_VERSION');
 			expect(find('.notice-text')?.textContent).not.toContain('VERSION_1_2_0');
 			expect(find('.notice-changes')).toBeNull();
 		});

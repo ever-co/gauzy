@@ -9752,7 +9752,7 @@
 	},
 	"TERMS_UPDATE": {
 		"TITLE": "Our Terms of Service have changed",
-		"IN_FORCE": "Your present Terms stay in force until you accept the new ones, or until 30 days after you first see this notice.",
+		"NEW_VERSION": "There is a new version. Please read it.",
 		"READ": "Read the new Terms",
 		"CHANGES": "What changes",
 		"ACCEPT": "Accept",

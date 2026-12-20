@@ -9739,7 +9739,7 @@
 	},
 	"TERMS_UPDATE": {
 		"TITLE": "Nossos Termos de serviço mudaram",
-		"IN_FORCE": "Seus Termos atuais continuam em vigor até que você aceite os novos, ou até 30 dias depois de ver este aviso pela primeira vez.",
+		"NEW_VERSION": "Há uma nova versão. Por favor, leia-a.",
 		"READ": "Ler os novos Termos",
 		"CHANGES": "O que muda",
 		"ACCEPT": "Aceitar",

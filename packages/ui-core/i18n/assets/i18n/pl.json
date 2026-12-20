@@ -8837,7 +8837,7 @@
 	},
 	"TERMS_UPDATE": {
 		"TITLE": "Nasze Warunki korzystania z usługi uległy zmianie",
-		"IN_FORCE": "Twoje obecne Warunki obowiązują do czasu zaakceptowania nowych lub przez 30 dni od dnia, w którym po raz pierwszy zobaczysz to powiadomienie.",
+		"NEW_VERSION": "Dostępna jest nowa wersja. Prosimy o zapoznanie się z nią.",
 		"READ": "Przeczytaj nowe Warunki",
 		"CHANGES": "Co się zmienia",
 		"ACCEPT": "Akceptuję",

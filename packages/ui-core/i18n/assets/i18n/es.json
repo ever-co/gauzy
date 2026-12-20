@@ -8840,7 +8840,7 @@
 	},
 	"TERMS_UPDATE": {
 		"TITLE": "Nuestros Términos de servicio han cambiado",
-		"IN_FORCE": "Sus Términos actuales siguen vigentes hasta que acepte los nuevos, o hasta 30 días después de que vea este aviso por primera vez.",
+		"NEW_VERSION": "Hay una nueva versión. Le rogamos que la lea.",
 		"READ": "Leer los nuevos Términos",
 		"CHANGES": "Qué cambia",
 		"ACCEPT": "Aceptar",

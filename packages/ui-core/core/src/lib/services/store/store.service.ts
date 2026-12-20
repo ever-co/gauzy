@@ -308,14 +308,15 @@ export class Store {
 
 	/**
 	 * Which notice about updated Terms the user put off with "Later". Survives a page reload and ends with the
-	 * sign-in: `clear()` resets it on sign-out, and losing the token (an expired session) does too.
+	 * sign-in: `clear()` resets it on sign-out, and losing the token (an expired session) does too. Nothing is
+	 * kept once the token is gone, or it would carry over into the next sign-in.
 	 */
 	get postponedTermsNotice(): string | null {
 		return this.persistQuery.getValue().postponedTermsNotice ?? null;
 	}
 
 	set postponedTermsNotice(notice: string | null) {
-		this.persistStore.update({ postponedTermsNotice: notice });
+		this.persistStore.update({ postponedTermsNotice: this.token ? notice : null });
 	}
 
 	get userId(): IUser['id'] | null {

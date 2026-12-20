@@ -27,6 +27,14 @@ describe('Store: the notice about updated Terms put off until the next sign-in',
 		expect(store.postponedTermsNotice).toBeNull();
 	});
 
+	it('is not kept when the session has already ended', () => {
+		store.token = null;
+		store.postponedTermsNotice = NOTICE;
+		store.token = 'next sign-in';
+
+		expect(store.postponedTermsNotice).toBeNull();
+	});
+
 	it('ends with an expired session, which only loses its token', () => {
 		store.token = null;
 		store.token = 'next sign-in';

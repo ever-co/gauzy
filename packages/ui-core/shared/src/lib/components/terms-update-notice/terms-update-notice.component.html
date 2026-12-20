@@ -6,7 +6,7 @@
 				@if (version(); as version) {
 					{{ version.summaryKey | translate }}
 				}
-				{{ version()?.inForceKey ?? 'TERMS_UPDATE.IN_FORCE' | translate }}
+				{{ version()?.inForceKey ?? 'TERMS_UPDATE.NEW_VERSION' | translate }}
 			</p>
 			<p class="notice-links">
 				@if (documentUrl(); as url) {
