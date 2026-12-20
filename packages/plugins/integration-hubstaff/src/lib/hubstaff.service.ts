@@ -324,6 +324,24 @@ export class HubstaffService {
 	}
 
 	/**
+	 * The exception a failed sync of one kind of record is answered with: `400` and a fixed message. What was thrown
+	 * is logged on the server only, since a database error may repeat the values it was writing.
+	 *
+	 * @param entity The kind of record synced.
+	 * @param organizationId The organization synced into, for the log line.
+	 * @param error What was thrown.
+	 * @returns The exception to throw.
+	 */
+	private syncFailure(entity: IntegrationEntity, organizationId: ID, error: unknown): HttpException {
+		this.logger.warn(
+			`Hubstaff ${entity} sync for organization ${organizationId} failed: ${
+				error instanceof Error ? error.message : typeof error
+			}`
+		);
+		return new BadRequestException(`Could not sync the Hubstaff ${entity} records`);
+	}
+
+	/**
 	 * The exception a failed token request is answered with, logged by status, method and path only.
 	 *
 	 * Nothing of what was thrown is passed on but a status. A transport error becomes a {@link HubstaffRequestException};
@@ -592,11 +610,7 @@ export class HubstaffService {
 			return integrated;
 		} catch (error) {
 			keepHubstaffRefusal(error);
-			console.log(
-				`Error while syncing ${IntegrationEntity.PROJECT} entity for organization (${organizationId}): %s`,
-				error?.message
-			);
-			throw new HttpException({ message: error?.message, error }, HttpStatus.BAD_REQUEST);
+			throw this.syncFailure(IntegrationEntity.PROJECT, organizationId, error);
 		}
 	}
 
@@ -664,11 +678,7 @@ export class HubstaffService {
 			return integrated;
 		} catch (error) {
 			keepHubstaffRefusal(error);
-			console.log(
-				`Error while syncing ${IntegrationEntity.ORGANIZATION} entity (${organizationId}): %s`,
-				error?.message
-			);
-			throw new HttpException({ message: error?.message, error }, HttpStatus.BAD_REQUEST);
+			throw this.syncFailure(IntegrationEntity.ORGANIZATION, organizationId, error);
 		}
 	}
 

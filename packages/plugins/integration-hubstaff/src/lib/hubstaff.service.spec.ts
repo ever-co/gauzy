@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
 import { ActorTypeEnum } from '@gauzy/contracts';
@@ -14,6 +14,7 @@ import {
 	Timesheet,
 	TimeSlot
 } from '@gauzy/core';
+import { HubstaffAuthorizationExpiredException } from './hubstaff-error';
 import { HubstaffService, hubstaffSyncCounts } from './hubstaff.service';
 
 /**
@@ -1015,6 +1016,46 @@ describe('HubstaffService — records are created once, one at a time', () => {
 		);
 		expect(lookup.where).not.toHaveProperty('organizationId');
 		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('answers a failed project or organization sync with a fixed message, and logs the error on the server', async () => {
+		const failure = new Error('duplicate key value violates unique constraint: (name)=(Client Alpha)');
+		const { service } = build({
+			execute: jest.fn(async (_command: any): Promise<{ id: string }> => {
+				throw failure;
+			}),
+			integrationMaps: { findOneByOptions: jest.fn(async () => null) },
+			organizations: { findOneByOptions: jest.fn(async () => null) }
+		});
+		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Hubstaff Org', status: 'active' } });
+		const warn = jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
+
+		const projects = await service
+			.syncProjects({ integrationId: 'integration-1', organizationId: 'org-1', projects: [{ sourceId: '100' }], token: 'token' } as never)
+			.catch((error) => error);
+		const organizations = await service
+			.syncOrganizations({ integrationId: 'integration-1', organizationId: 'org-1', organizations: [{ sourceId: 'hs-org' }], token: 'token' })
+			.catch((error) => error);
+
+		for (const [refusal, entity] of [
+			[projects, 'Project'],
+			[organizations, 'Organization']
+		]) {
+			expect(refusal).toBeInstanceOf(BadRequestException);
+			expect(refusal.getResponse()).toEqual(expect.objectContaining({ message: `Could not sync the Hubstaff ${entity} records` }));
+			expect(JSON.stringify(refusal.getResponse())).not.toContain('Client Alpha');
+		}
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('Client Alpha'));
+	});
+
+	it('passes a refusal of Hubstaff through a project or organization sync unchanged', async () => {
+		const refusal = new HubstaffAuthorizationExpiredException();
+		const { service } = build({ integrationMaps: { findOneByOptions: jest.fn(async () => null) } });
+		jest.spyOn(service, 'fetchIntegration').mockRejectedValue(refusal);
+
+		await expect(
+			service.syncOrganizations({ integrationId: 'integration-1', organizationId: 'org-1', organizations: [{ sourceId: 'hs-org' }], token: 'token' })
+		).rejects.toBe(refusal);
 	});
 
 	it('lets only whether the organization is active follow Hubstaff on a re-sync', async () => {
