@@ -1,6 +1,7 @@
 import {
 	BadRequestException,
 	ConflictException,
+	HttpException,
 	Injectable,
 	Logger,
 	NotFoundException,
@@ -32,6 +33,7 @@ import { HubstaffWaitBudget, HUBSTAFF_SYNC_WAIT_BUDGET_MS } from './hubstaff-req
 import { HubstaffService, projectsBySourceId } from './hubstaff.service';
 import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import { HubstaffFeatures } from './hubstaff.features';
+import { HubstaffSyncEvents } from './hubstaff-sync.events';
 import { activityWindows } from './hubstaff-time-import';
 import { HUBSTAFF_RUN_MAX_DAYS, newProjectsSince, planRunWindow, progressOf, runEndOf } from './hubstaff-run-window';
 import {
@@ -41,6 +43,7 @@ import {
 	HUBSTAFF_SYNC_AGGREGATE,
 	HUBSTAFF_SYNC_LEASE_MS,
 	HUBSTAFF_SYNC_OPERATION,
+	HUBSTAFF_SYNC_STEP_RETRY,
 	HubstaffSyncStep,
 	hubstaffSyncRunDefinition,
 	IHubstaffSyncRunInput,
@@ -84,7 +87,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		private readonly _hubstaff: HubstaffService,
 		private readonly _states: HubstaffSyncStateService,
 		private readonly _syncs: IntegrationTenantSyncService,
-		private readonly _features: FeatureService
+		private readonly _features: FeatureService,
+		private readonly _events: HubstaffSyncEvents
 	) {}
 
 	onModuleInit(): void {
@@ -442,8 +446,26 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		scopeOf(input);
 		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
+		try {
+			return await this.end(input, context, variables);
+		} catch (error) {
+			await this.tellFailed(input, context, variables, error);
+			throw error;
+		}
+	}
+
+	/** The last step's work: see `finish`. */
+	private async end(
+		input: IHubstaffSyncRunInput,
+		context: IOperationStepContext,
+		variables: IHubstaffSyncRunVariables
+	): Promise<Record<string, unknown>> {
 		const connection = { id: input.integrationId, tenantId: input.tenantId, organizationId: input.organizationId };
+		// Hubstaff refused an authorization it accepted until this run: the connection's administrators are told once
+		let authorizationExpired = false;
 		if (variables.outcome === HubstaffRunOutcome.AUTHORIZATION_EXPIRED) {
+			const { authorizationState } = await this._states.stateFor(connection as IIntegrationTenant);
+			authorizationExpired = authorizationState !== HubstaffAuthorizationState.EXPIRED;
 			await this._states.recordAuthorization(
 				connection as IIntegrationTenant,
 				HubstaffAuthorizationState.EXPIRED
@@ -471,6 +493,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			});
 			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
 		}
+		// The run's end facts are its last write: one that cannot be written fails the step, which is tried again
+		await this._events.runEnded(input, context, variables, { outcome: variables.outcome, authorizationExpired });
 		// The slots and projects the steps passed one another are dropped: only the result stays on the run.
 		delete variables.carriedSlots;
 		delete variables.projects;
@@ -531,6 +555,33 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	}
 
 	/**
+	 * Tells that the run failed when this attempt's failure ends it: not when the step is tried again, and not when a
+	 * person cancelled the run. What cannot be told is logged: the step's own error is the one the run records.
+	 */
+	private async tellFailed(
+		input: IHubstaffSyncRunInput,
+		context: IOperationStepContext,
+		variables: IHubstaffSyncRunVariables,
+		error: unknown
+	): Promise<void> {
+		try {
+			if (!isLastAttempt(error, context.attempt) || (await context.cancelRequested())) {
+				return;
+			}
+			await this._events.runEnded(input, context, variables, {
+				outcome: HubstaffRunOutcome.FAILED,
+				errorCode: errorCodeOf(error)
+			});
+		} catch (failure) {
+			this.logger.warn(
+				`The failure of Hubstaff sync run ${context.operationId} was not recorded on the event outbox: ${
+					(failure as Error)?.message ?? failure
+				}`
+			);
+		}
+	}
+
+	/**
 	 * Runs a step's work in the run's scope, with the run's remaining wait budget and a sink for the records it leaves.
 	 * After a refusal of Hubstaff ended the run, a step imports nothing; a refusal in this step ends it, keeping what
 	 * was imported, and the step completes.
@@ -576,6 +627,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				// it finds again, so only its waiting is kept
 				restore(variables, { ...kept, waitedMs: waited + budget.waitedMs });
 				await checkpoint().catch(() => undefined);
+				await this.tellFailed(input, context, variables, error);
 				throw error;
 			}
 			variables.outcome = outcome;
@@ -583,6 +635,20 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			charge();
 		}
 	}
+}
+
+/** Whether a step's failure ends its run: the runtime tries it again unless it says not to or no attempt is left. */
+export function isLastAttempt(error: unknown, attempt: number): boolean {
+	return (error as { retryable?: unknown })?.retryable === false || attempt >= HUBSTAFF_SYNC_STEP_RETRY.maxAttempts;
+}
+
+/** The code a failed run's fact names: the error's own, as the runtime records it, or a generic one. */
+export function errorCodeOf(error: unknown): string {
+	const response = error instanceof HttpException ? error.getResponse() : undefined;
+	const code =
+		(typeof response === 'object' && response ? (response as { code?: unknown }).code : undefined) ??
+		(error as { code?: unknown })?.code;
+	return typeof code === 'string' ? code : 'HUBSTAFF_SYNC_STEP_FAILED';
 }
 
 /**
