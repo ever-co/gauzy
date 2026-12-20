@@ -9737,6 +9737,20 @@
 		"GO_TO_LOGIN": "Ir para o login",
 		"CONNECTION_ERROR": "Não foi possível acessar o servidor para verificar seu e-mail. Verifique sua conexão e abra o link novamente."
 	},
+	"TERMS_UPDATE": {
+		"TITLE": "Nossos Termos de serviço mudaram",
+		"IN_FORCE": "Seus Termos atuais continuam em vigor até que você aceite os novos, ou até 30 dias depois de ver este aviso pela primeira vez.",
+		"READ": "Ler os novos Termos",
+		"CHANGES": "O que muda",
+		"ACCEPT": "Aceitar",
+		"ACCEPTING": "Aceitando…",
+		"LATER": "Mais tarde",
+		"ACCEPT_FAILED": "Não foi possível registrar sua aceitação. Tente novamente.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Eles mencionam incidentes de segurança nas seções de garantia e responsabilidade.",
+			"IN_FORCE": "Seus Termos atuais continuam em vigor até que você aceite os novos, ou até 30 dias depois de ver este aviso pela primeira vez, e pelo menos até 20 de janeiro de 2027."
+		}
+	},
 	"PROJECT_QUICK_LOOK": {
 		"OPEN_DETAILS": "Ver detalhes do projeto {{ name }}",
 		"PROGRESS": "Progresso",

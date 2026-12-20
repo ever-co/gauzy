@@ -8831,5 +8831,19 @@
 		"ERROR": {
 			"LOAD_FAILED": "Favoriten konnten nicht geladen werden"
 		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Unsere Allgemeinen Geschäftsbedingungen haben sich geändert",
+		"IN_FORCE": "Ihre bisherigen Bedingungen gelten, bis Sie die neuen annehmen, oder bis 30 Tage nach dem Tag, an dem Sie diesen Hinweis zum ersten Mal sehen.",
+		"READ": "Neue Bedingungen lesen",
+		"CHANGES": "Was sich ändert",
+		"ACCEPT": "Annehmen",
+		"ACCEPTING": "Wird angenommen …",
+		"LATER": "Später",
+		"ACCEPT_FAILED": "Ihre Annahme konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Die neuen Bedingungen nennen Sicherheitsvorfälle in den Abschnitten zu Gewährleistung und Haftung.",
+			"IN_FORCE": "Ihre bisherigen Bedingungen gelten, bis Sie die neuen annehmen, oder bis 30 Tage nach dem Tag, an dem Sie diesen Hinweis zum ersten Mal sehen, frühestens jedoch bis zum 20. Januar 2027."
+		}
 	}
 }

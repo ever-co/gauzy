@@ -8835,5 +8835,19 @@
 		"ERROR": {
 			"LOAD_FAILED": "Favorieten konden niet worden geladen"
 		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Onze Algemene Voorwaarden zijn gewijzigd",
+		"IN_FORCE": "Uw huidige voorwaarden blijven van kracht totdat u de nieuwe accepteert, of tot 30 dagen nadat u deze melding voor het eerst ziet.",
+		"READ": "Lees de nieuwe voorwaarden",
+		"CHANGES": "Wat er verandert",
+		"ACCEPT": "Accepteren",
+		"ACCEPTING": "Bezig met accepteren…",
+		"LATER": "Later",
+		"ACCEPT_FAILED": "We konden uw acceptatie niet vastleggen. Probeer het opnieuw.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Ze noemen beveiligingsincidenten in de delen over garantie en aansprakelijkheid.",
+			"IN_FORCE": "Uw huidige voorwaarden blijven van kracht totdat u de nieuwe accepteert, of tot 30 dagen nadat u deze melding voor het eerst ziet, maar in elk geval tot 20 januari 2027."
+		}
 	}
 }
