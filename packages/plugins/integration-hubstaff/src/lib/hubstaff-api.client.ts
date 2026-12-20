@@ -135,7 +135,8 @@ export class HubstaffApiClient {
 					const wait = HUBSTAFF_RETRY_WAITS_MS[Math.min(retries, HUBSTAFF_RETRY_WAITS_MS.length - 1)];
 					retries++;
 					this.logger.warn(`${formatHubstaffFailure('fetch', failure)}: try ${retries + 1} in ${wait / 1000} s`);
-					budget.spend(wait);
+					// Charged where the connection's other waits are, so time they share is taken once
+					this.pacer.spendWait(key, budget, wait);
 					await this.sleep(wait);
 					continue;
 				}

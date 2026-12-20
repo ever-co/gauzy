@@ -325,6 +325,37 @@ describe('Hubstaff request pacing', () => {
 			await expect(second).rejects.toBeInstanceOf(HubstaffRateLimitedException);
 		});
 
+		it('takes a retry’s wait once from a run whose request waits behind another caller meanwhile', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const run = HubstaffWaitBudget.forSync();
+			let release: () => void = () => undefined;
+			// Another caller's request holds the connection for four seconds
+			const other = pacer.inTurn('t:a', HubstaffWaitBudget.forPage(), async () => {
+				await new Promise<void>((resolve) => (release = resolve));
+				return { result: 'other' };
+			});
+			const queued = pacer.inTurn('t:a', run, async () => ({ result: 'queued' }));
+			await new Promise((resolve) => setImmediate(resolve));
+			// Meanwhile a request of the run that failed waits two seconds before it is tried again
+			pacer.spendWait('t:a', run, 2_000);
+			time.advance(4_000);
+			release();
+
+			await expect(Promise.all([other, queued])).resolves.toEqual(['other', 'queued']);
+			// The four seconds in the queue, the retry's two among them, then the gap after the other request
+			expect(run.waitedMs).toBe(4_000 + HUBSTAFF_DEFAULT_SPACING_MS);
+		});
+
+		it('refuses a retry’s wait that does not fit what is left of the budget', () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+
+			expect(() => pacer.spendWait('t:a', new HubstaffWaitBudget(1_000), 2_000)).toThrow(
+				HubstaffRateLimitedException
+			);
+		});
+
 		it('keeps a request queued behind its own run waiting while the run’s budget has time left', async () => {
 			const time = clock();
 			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
