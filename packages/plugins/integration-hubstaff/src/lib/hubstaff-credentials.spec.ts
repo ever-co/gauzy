@@ -134,13 +134,16 @@ describe('HubstaffService — credentials never reach a log line or an exception
 			{ settingsName: 'refresh_token', settingsValue: SECRETS.refreshToken }
 		].map((setting, index) => ({ ...setting, id: `setting-${index}`, tenantId: 'tenant-1', integrationId: 'integration-1' }));
 		const http = { get: jest.fn(get), post: jest.fn(post) };
-		const integrationSettings = {
-			typeOrmIntegrationSettingRepository: {
-				find: jest.fn(async () => settings.map((setting) => ({ ...setting }))),
-				update: jest.fn(save ?? (async () => ({ affected: 1 }))),
-				manager: { connection: { options: { type: 'sqlite' } } }
+		const repository = {
+			find: jest.fn(async () => settings.map((setting) => ({ ...setting }))),
+			update: jest.fn(save ?? (async () => ({ affected: 1 }))),
+			target: 'IntegrationSetting',
+			manager: {
+				connection: { options: { type: 'sqlite' } },
+				transaction: jest.fn(async (work: (manager: object) => Promise<unknown>) => work({ getRepository: () => repository }))
 			}
 		};
+		const integrationSettings = { typeOrmIntegrationSettingRepository: repository };
 
 		return new HubstaffService(
 			http as never,

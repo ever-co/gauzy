@@ -1,14 +1,15 @@
 import { inspect } from 'util';
-import { BadRequestException, HttpException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { of, Subject, throwError } from 'rxjs';
 import { HubstaffErrorCode } from '@gauzy/contracts';
-import { RequestContext } from '@gauzy/core';
+import { isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
 
 // The service needs four helpers of core, not the whole of it: loading every core module made this spec take minutes.
 jest.mock('@gauzy/core', () => ({
 	...jest.requireActual('../../../../core/src/lib/database/lock-connection-slots'),
 	IntegrationSettingService: class IntegrationSettingService {},
+	isWithinOrganizationBoundary: jest.fn(() => true),
 	RequestContext: { currentTenantId: () => undefined }
 }));
 import {
@@ -112,11 +113,22 @@ function storedSettings(values: Partial<Record<string, string>> = {}, options: {
 			rows.push({ id: `setting-${rows.length}`, integrationId: CONNECTION, tenantId: TENANT, organizationId: 'org-1', ...entity });
 			return entity;
 		}),
+		target: 'IntegrationSetting',
 		manager: {
 			connection: {
 				options: { type: options.dialect ?? 'sqlite', poolSize: 10 },
 				createQueryRunner: jest.fn(() => runner)
-			}
+			},
+			// A transaction over the rows in memory: a failure puts every row back as it was.
+			transaction: jest.fn(async (work: (manager: object) => Promise<unknown>) => {
+				const before = rows.map((row) => ({ ...row }));
+				try {
+					return await work({ getRepository: () => repository });
+				} catch (error) {
+					rows.splice(0, rows.length, ...before);
+					throw error;
+				}
+			})
 		}
 	};
 
@@ -179,6 +191,14 @@ describe('HubstaffCredentialService', () => {
 			const { service } = credentials(storedSettings({ access_token: undefined }));
 
 			await expect(service.connection(CONNECTION)).rejects.toBeInstanceOf(NotFoundException);
+		});
+
+		it('answers 404 for a connection of an organization outside the caller’s reach', async () => {
+			const { service } = credentials(storedSettings());
+			jest.mocked(isWithinOrganizationBoundary).mockReturnValueOnce(false);
+
+			await expect(service.connection(CONNECTION)).rejects.toBeInstanceOf(NotFoundException);
+			expect(isWithinOrganizationBoundary).toHaveBeenLastCalledWith('org-1');
 		});
 	});
 
@@ -303,6 +323,37 @@ describe('HubstaffCredentialService', () => {
 			expect(store.runner.release).toHaveBeenCalled();
 		});
 
+		it('does not renew while another process holds the lock, and uses the token that process stored', async () => {
+			const store = storedSettings({}, { dialect: 'postgres' });
+			store.runner.query.mockImplementation(async (sql: string) => {
+				if (sql.startsWith('SELECT pg_advisory_xact_lock')) {
+					// The other process stores its renewed token, then this wait times out.
+					store.rows.find((row) => row.settingsName === 'access_token').settingsValue = 'tok-OTHER-0006';
+					throw Object.assign(new Error('canceling statement due to lock timeout'), { name: 'QueryFailedError' });
+				}
+				return [];
+			});
+			const { service, http } = credentials(store);
+			const call = hubstaffCall(SECRETS.access);
+
+			await expect(service.withAccessToken(access(), call)).resolves.toEqual({ calledWith: 'tok-OTHER-0006' });
+			expect(http.post).not.toHaveBeenCalled();
+			expect(store.runner.rollbackTransaction).toHaveBeenCalled();
+		});
+
+		it('answers 503 rather than renew without the lock while nothing new is stored', async () => {
+			const store = storedSettings({}, { dialect: 'mysql' });
+			store.runner.query.mockImplementation(async () => [{ acquired: 0 }]);
+			const { service, http } = credentials(store);
+
+			await expect(service.withAccessToken(access(), hubstaffCall(SECRETS.access))).rejects.toBeInstanceOf(
+				ServiceUnavailableException
+			);
+			expect(http.post).not.toHaveBeenCalled();
+			expect(store.value('refresh_token')).toBe(SECRETS.refresh);
+			expect(store.queries.some(([sql]) => sql.startsWith('SELECT RELEASE_LOCK'))).toBe(false);
+		});
+
 		it('takes and releases the connection’s named lock on MySQL while it renews', async () => {
 			const store = storedSettings({}, { dialect: 'mysql' });
 			const { service } = credentials(store);
@@ -374,6 +425,24 @@ describe('HubstaffCredentialService', () => {
 			const { service } = credentials(store, jest.fn(() => of({ data: { token_type: 'bearer', refresh_token: SECRETS.issuedRefresh } })));
 
 			await expect(service.refresh(access())).rejects.toBeInstanceOf(BadRequestException);
+			expect(store.value('access_token')).toBe(SECRETS.access);
+			expect(store.value('refresh_token')).toBe(SECRETS.refresh);
+		});
+
+		it('stores both renewed tokens together: when the second write fails, neither is changed', async () => {
+			const store = storedSettings();
+			const refreshRow = store.rows.find((row) => row.settingsName === 'refresh_token');
+			const update = store.repository.update.getMockImplementation();
+			store.repository.update.mockImplementation(async (where: { id: string; tenantId: string }, values: { settingsValue: string }) => {
+				if (where.id === refreshRow.id) {
+					throw Object.assign(new Error('update failed'), { name: 'QueryFailedError' });
+				}
+				return update(where, values);
+			});
+			const { service } = credentials(store);
+
+			await expect(service.refresh(access())).rejects.toBeInstanceOf(BadRequestException);
+			expect(store.repository.manager.transaction).toHaveBeenCalledTimes(1);
 			expect(store.value('access_token')).toBe(SECRETS.access);
 			expect(store.value('refresh_token')).toBe(SECRETS.refresh);
 		});

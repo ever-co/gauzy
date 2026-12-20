@@ -1,16 +1,26 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+	BadRequestException,
+	HttpException,
+	HttpStatus,
+	Injectable,
+	Logger,
+	NotFoundException,
+	ServiceUnavailableException
+} from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
-import { DataSource, QueryRunner } from 'typeorm';
+import { DataSource, QueryRunner, Repository } from 'typeorm';
 import { ID } from '@gauzy/contracts';
 import {
 	IntegrationSettingService,
+	isWithinOrganizationBoundary,
 	lockConnectionSlots,
 	releaseLockConnectionSlot,
 	RequestContext,
 	takeLockConnectionSlot
 } from '@gauzy/core';
+import type { IntegrationSetting } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
 import {
 	describeHubstaffFailure,
@@ -117,16 +127,19 @@ export class HubstaffCredentialService {
 	) {}
 
 	/**
-	 * The access of a connection of the caller's tenant.
+	 * The access of a connection of the caller's tenant, within the caller's organization boundary: a caller confined
+	 * to one organization reaches only that organization's connections and the tenant's own; a tenant admin, and a job
+	 * with no signed-in caller, reach every connection of the tenant.
 	 *
 	 * @param integrationId The connection.
 	 * @param tenantId The tenant it must belong to; the caller's by default.
-	 * @throws NotFoundException when the tenant has no such connection with a stored token.
+	 * @throws NotFoundException when the tenant has no such connection with a stored token, or it lies outside the
+	 * caller's organization boundary.
 	 */
 	async connection(integrationId: ID, tenantId: ID = RequestContext.currentTenantId()): Promise<HubstaffConnectionAccess> {
 		const access = new HubstaffConnectionAccess(integrationId, tenantId);
 		const stored = tenantId ? await this.read(access) : undefined;
-		if (!stored?.values.access_token) {
+		if (!stored?.values.access_token || !isWithinOrganizationBoundary(stored.organizationId)) {
 			throw new NotFoundException('Hubstaff integration not found');
 		}
 		return access;
@@ -190,13 +203,31 @@ export class HubstaffCredentialService {
 		if (running) {
 			return await running;
 		}
-		const renewal = this.withRenewLock(access, () => this.renewNow(access, stale));
+		const renewal = this.withRenewLock(
+			access,
+			() => this.renewNow(access, stale),
+			() => this.renewedElsewhere(access, stale)
+		);
 		HubstaffCredentialService.renewals.set(key, renewal);
 		try {
 			return await renewal;
 		} finally {
 			HubstaffCredentialService.renewals.delete(key);
 		}
+	}
+
+	/**
+	 * For a caller that could not take the renewal lock while another process holds it: the token that process stored,
+	 * once it differs from the stale one. Renewing without the lock could use a refresh token Hubstaff is replacing.
+	 *
+	 * @throws ServiceUnavailableException when no renewed token is stored yet.
+	 */
+	private async renewedElsewhere(access: HubstaffConnectionAccess, stale?: string): Promise<IHubstaffAccessTokenResponse> {
+		const current = (await this.read(access)).values.access_token;
+		if (stale !== undefined && current && current !== stale) {
+			return { access_token: current };
+		}
+		throw new ServiceUnavailableException('The Hubstaff connection is being renewed. Try again shortly.');
 	}
 
 	/** Reads the stored tokens again and, unless another process has just renewed them, asks Hubstaff for new ones. */
@@ -240,11 +271,17 @@ export class HubstaffCredentialService {
 		const refreshToken = typeof tokens.refresh_token === 'string' && tokens.refresh_token.trim() ? tokens.refresh_token : undefined;
 
 		try {
-			await this.store(access, stored, 'access_token', accessToken);
-			// Hubstaff does not always rotate the refresh token: the stored one stays when none came back.
-			if (refreshToken) {
-				await this.store(access, stored, 'refresh_token', refreshToken);
-			}
+			// Both tokens are stored together or not at all: a new access token beside a replaced refresh token would
+			// fail at the next renewal.
+			const repository = this._integrationSettingService.typeOrmIntegrationSettingRepository;
+			await repository.manager.transaction(async (manager) => {
+				const settings = manager.getRepository(repository.target);
+				await this.store(settings, access, stored, 'access_token', accessToken);
+				// Hubstaff does not always rotate the refresh token: the stored one stays when none came back.
+				if (refreshToken) {
+					await this.store(settings, access, stored, 'refresh_token', refreshToken);
+				}
+			});
 		} catch (error) {
 			// The database's error may quote the values it was writing.
 			this.logger.warn(
@@ -296,8 +333,13 @@ export class HubstaffCredentialService {
 	}
 
 	/** Writes one renewed token to its own stored setting, or adds the setting when the connection has none. */
-	private async store(access: HubstaffConnectionAccess, stored: IStoredCredentials, name: CredentialName, value: string) {
-		const repository = this._integrationSettingService.typeOrmIntegrationSettingRepository;
+	private async store(
+		repository: Repository<IntegrationSetting>,
+		access: HubstaffConnectionAccess,
+		stored: IStoredCredentials,
+		name: CredentialName,
+		value: string
+	) {
 		const id = stored.ids[name];
 
 		if (id) {
@@ -318,10 +360,15 @@ export class HubstaffCredentialService {
 	/**
 	 * Runs `work` alone among the renewals of the same connection in every API process. The lock is held on a
 	 * connection of its own, under the process's budget of lock connections, while `work` runs on the others. On
-	 * SQLite, a pool of one connection, or when the lock cannot be had in time, `work` runs with this process's own
-	 * order only: it reads the stored tokens first, so a renewal another process finished meanwhile is still seen.
+	 * SQLite or a pool of one connection, `work` runs with this process's own order only: it reads the stored tokens
+	 * first, so a renewal another process finished meanwhile is still seen. When the lock cannot be had in time,
+	 * another process is renewing: `whenBusy` runs instead of `work`.
 	 */
-	private async withRenewLock<T>(access: HubstaffConnectionAccess, work: () => Promise<T>): Promise<T> {
+	private async withRenewLock<T>(
+		access: HubstaffConnectionAccess,
+		work: () => Promise<T>,
+		whenBusy: () => Promise<T>
+	): Promise<T> {
 		const dataSource: DataSource | undefined =
 			this._integrationSettingService.typeOrmIntegrationSettingRepository?.manager?.connection;
 		const type = dataSource?.options?.type;
@@ -354,7 +401,7 @@ export class HubstaffCredentialService {
 					`Hubstaff connection ${access.integrationId}: renewal lock not taken (${error instanceof Error ? error.name : typeof error})`
 				);
 			}
-			return await work();
+			return locked ? await work() : await whenBusy();
 		} finally {
 			await this.releaseRenewLock(runner, type, lockName, locked);
 			releaseLockConnectionSlot();

@@ -3,6 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { HubstaffErrorCode } from '@gauzy/contracts';
+import { AuthService } from '../services/auth/auth.service';
+import { Store } from '../services/store/store.service';
+import { AuthRefreshInterceptor } from './auth-refresh.interceptor';
 import { HUBSTAFF_AUTHORIZE_AGAIN_ROUTE, HubstaffTokenInterceptor } from './hubstaff-token-interceptor';
 
 /**
@@ -60,5 +63,53 @@ describe('HubstaffTokenInterceptor', () => {
 
 		expect(navigate).not.toHaveBeenCalled();
 		expect(errors).toHaveLength(1);
+	});
+});
+
+/**
+ * In the app, HubstaffTokenInterceptor is registered before AuthRefreshInterceptor, so the session refresh sees the
+ * answer first: an expired Hubstaff authorization must reach the Hubstaff interceptor as it was, with no Gauzy
+ * session refresh on the way.
+ */
+describe('HubstaffTokenInterceptor with the session refresh, in the app’s order', () => {
+	let http: HttpClient;
+	let backend: HttpTestingController;
+	let navigate: jest.Mock;
+	let refreshToken: jest.Mock;
+
+	beforeEach(() => {
+		navigate = jest.fn().mockResolvedValue(true);
+		refreshToken = jest.fn().mockRejectedValue(new Error('not expected'));
+		TestBed.configureTestingModule({
+			providers: [
+				provideHttpClient(withInterceptorsFromDi()),
+				provideHttpClientTesting(),
+				{ provide: Store, useValue: { token: 'a.session.token', refresh_token: 'a.session.refresh' } },
+				{ provide: AuthService, useValue: { refreshToken } },
+				{
+					provide: Router,
+					useValue: { url: '/pages/integrations/hubstaff', navigate, getCurrentNavigation: () => null, serializeUrl: String }
+				},
+				{ provide: HTTP_INTERCEPTORS, useClass: HubstaffTokenInterceptor, multi: true },
+				{ provide: HTTP_INTERCEPTORS, useClass: AuthRefreshInterceptor, multi: true }
+			]
+		});
+		http = TestBed.inject(HttpClient);
+		backend = TestBed.inject(HttpTestingController);
+	});
+
+	afterEach(() => backend.verify());
+
+	it('sends the user to authorize the connection again, without refreshing the Gauzy session', async () => {
+		const url = '/api/integration/hubstaff/organizations';
+		const failed = new Promise<any>((resolve) => http.get(url).subscribe({ error: resolve }));
+
+		backend.expectOne(url).flush({ statusCode: 401, code: HubstaffErrorCode.AUTHORIZATION_EXPIRED }, { status: 401, statusText: 'Unauthorized' });
+		const error = await failed;
+
+		expect(error.error.code).toBe(HubstaffErrorCode.AUTHORIZATION_EXPIRED);
+		expect(refreshToken).not.toHaveBeenCalled();
+		expect(navigate).toHaveBeenCalledWith(HUBSTAFF_AUTHORIZE_AGAIN_ROUTE);
+		expect(navigate).not.toHaveBeenCalledWith(['/auth/login'], expect.anything());
 	});
 });
