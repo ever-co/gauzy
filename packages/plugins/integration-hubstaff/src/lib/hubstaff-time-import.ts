@@ -214,6 +214,8 @@ export interface IHubstaffStoredLog {
 	readonly locked: boolean;
 	/** Changed by a person since this connection last imported time into it. */
 	readonly edited: boolean;
+	/** Holds every one of the session's time slots, as this connection imported them before. */
+	readonly holdsSessionSlots: boolean;
 }
 
 /** Why a session leaves the stored time over it as it is, and is listed instead. */
@@ -255,8 +257,11 @@ export type HubstaffSessionPlan =
  *   same window imported again); when other logs it imported for that work still lie over that log, a merge grew it
  *   over them and stopped before deleting them, and the merge is finished: they are joined into it, unless one of
  *   them, or it, may not change, in which case they are left as they are;
- * - a log this connection imported for other work over the session's time holds it already: imports made before
- *   time was kept per person and task stored touching tasks as one log, and the session is mapped to that log;
+ * - a log this connection imported for other work holds the session already when it holds all of the session's time
+ *   and the session's own slots, as this connection imported them: imports made before time was kept per person and
+ *   task stored touching tasks as one log, and the session is mapped to that log. A log of other work that holds
+ *   less, or not the session's slots (another task's log, stored by this import over the same time), holds nothing
+ *   of it;
  * - a Hubstaff log of the same work over the session's time that this connection did not import is never changed;
  * - a log on an approved or billed timesheet, or one a person changed after its import, is never changed: over the
  *   session's time it stops the session, next to it the session is stored beside it;
@@ -300,7 +305,7 @@ export function planExtension(
 			stoppedAt: new Date(Math.max(...[holding, ...under].map((log) => log.stoppedAt.getTime())))
 		};
 	}
-	const combined = sorted.find((log) => log.importedHere && !log.sameWork && overlaps(log));
+	const combined = sorted.find((log) => log.importedHere && !log.sameWork && holds(log) && log.holdsSessionSlots);
 	if (combined) {
 		return { kind: 'covered', log: combined };
 	}

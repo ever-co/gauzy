@@ -193,6 +193,7 @@ describe('planExtension — a session never stores the same hours twice, nor cha
 		sameWork: true,
 		locked: false,
 		edited: false,
+		holdsSessionSlots: false,
 		...extra
 	});
 
@@ -271,9 +272,18 @@ describe('planExtension — a session never stores the same hours twice, nor cha
 	});
 
 	it('maps a session to the combined log an earlier import stored for touching tasks', () => {
-		const combined = log('combined', '09:00', '10:00', { sameWork: false });
+		const combined = log('combined', '09:00', '10:00', { sameWork: false, holdsSessionSlots: true });
 
 		expect(planExtension(session('09:20', '09:40'), [combined])).toEqual({ kind: 'covered', log: combined });
+	});
+
+	it('stores a session of its own beside a log of other work that holds less of its time, or not its slots', () => {
+		// Another task's log, stored over part of the session's time
+		const overlapping = log('other-task', '09:00', '09:10', { sameWork: false, holdsSessionSlots: true });
+		expect(planExtension(session('09:05', '09:15'), [overlapping])).toEqual({ kind: 'create' });
+		// Another task's log over all of its time, stored by this import: the session's slots are not in it
+		const around = log('other-task', '09:00', '10:00', { sameWork: false });
+		expect(planExtension(session('09:20', '09:40'), [around])).toEqual({ kind: 'create' });
 	});
 
 	it('never changes a log on an approved or billed timesheet: the session over it is listed', () => {
