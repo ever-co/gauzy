@@ -18,6 +18,8 @@ import { TaskComponent } from './task.component';
 
 const ORGANIZATION = { id: 'org-1', tenantId: 'tenant-1', name: 'Ever' };
 const OTHER_ORGANIZATION = { id: 'org-2', tenantId: 'tenant-1', name: 'Other' };
+/** The organization a delete passes on: its trash decides the path. */
+const IN_ORGANIZATION = { id: ORGANIZATION.id, tenantId: ORGANIZATION.tenantId };
 
 /** The page size the list reads with (`PaginationFilterBaseComponent.minItemPerPage`). */
 const PAGE_SIZE = 10;
@@ -273,7 +275,7 @@ describe('TaskComponent', () => {
 			await component.deleteTask();
 			await settle();
 
-			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-15');
+			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-15', IN_ORGANIZATION);
 			expect(lastRead()).toEqual({ page: 1, size: 100 });
 			// The task that moved up from the third page fills the gap, so the next scroll skips nothing.
 			expect(shown().map(({ id }) => id)).not.toContain('task-15');
@@ -337,6 +339,22 @@ describe('TaskComponent', () => {
 			);
 		});
 
+		it('deletes with the trash of the organization the confirmation was asked in when another one is selected meanwhile', async () => {
+			await open('dashboard');
+			showTask(3);
+
+			const confirm = holdNextDialog();
+			const deleting = component.deleteTask();
+			organization$.next(OTHER_ORGANIZATION);
+			await settle();
+
+			confirm(true);
+			await deleting;
+			await settle(50);
+
+			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-3', IN_ORGANIZATION);
+		});
+
 		it('deletes the task the dialog was opened for when a read lets go of the selection while the dialog is open', async () => {
 			await open('dashboard');
 			showTask(3);
@@ -351,7 +369,7 @@ describe('TaskComponent', () => {
 			await deleting;
 			await settle(50);
 
-			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-3');
+			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-3', IN_ORGANIZATION);
 			expect(shown().map(({ id }) => id)).not.toContain('task-3');
 		});
 
@@ -685,7 +703,7 @@ describe('TaskComponent', () => {
 			await component.deleteTask();
 			await settle(50);
 
-			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-3');
+			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-3', IN_ORGANIZATION);
 			expect(ids()).not.toContain('task-3');
 			expect(component.selectedTask).toBeFalsy();
 			expect(component.viewedTask).toBeFalsy();

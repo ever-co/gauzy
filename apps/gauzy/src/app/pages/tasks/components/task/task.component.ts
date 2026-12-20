@@ -971,13 +971,16 @@ export class TaskComponent extends PaginationFilterBaseComponent implements OnIn
 		}
 		// The task the confirmation is for: a read that lands while it is open can let go of the selection.
 		const task = this.selectedTask;
-		if (!task) {
+		if (!task || !this.organization) {
 			return;
 		}
+		// The trash of the organization the confirmation was asked in decides the path, even if another one is
+		// selected meanwhile.
+		const { id: organizationId, tenantId } = this.organization;
 		const result = await firstValueFrom(this.dialogService.open(DeleteConfirmationComponent).onClose.pipe(first()));
 		if (result) {
 			this.storeInstance
-				.delete(task.id)
+				.delete(task.id, { id: organizationId, tenantId })
 				.pipe(
 					// Only the tasks on screen are read again: the page, the selection and the drawer stay.
 					tap(() => void this._reloadShownTasks()),
