@@ -102,7 +102,7 @@ export class HubstaffSyncStateService {
 
 	/**
 	 * Changes the options of a connection's sync; what the input leaves out keeps its value. The row is written on the
-	 * first change.
+	 * first change; an input that changes nothing writes nothing.
 	 *
 	 * @throws BadRequestException when an option is out of its limits; nothing is written.
 	 * @throws NotFoundException as `read` does.
@@ -110,7 +110,9 @@ export class HubstaffSyncStateService {
 	async updateOptions(integrationId: ID, input: IHubstaffSyncOptionsInput): Promise<IHubstaffSyncState> {
 		const options = checkedSyncOptions(input ?? {});
 		const connection = await this.connectionOf(integrationId);
-		await this.write(connection, options);
+		if (Object.keys(options).length) {
+			await this.write(connection, options);
+		}
 		return stateOf(connection.id, await this.rowOf(connection));
 	}
 

@@ -164,6 +164,13 @@ describe('HubstaffSyncStateService', () => {
 			]);
 		});
 
+		it('writes nothing, not even the defaults, for a change of no option', async () => {
+			expect(await service.updateOptions('connection-1', {})).toEqual(DEFAULTS);
+
+			expect(states.save).not.toHaveBeenCalled();
+			expect(states.update).not.toHaveBeenCalled();
+		});
+
 		it('changes only the options given on a later change', async () => {
 			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES });
 			const state = await service.updateOptions('connection-1', { linkClientsByName: true });

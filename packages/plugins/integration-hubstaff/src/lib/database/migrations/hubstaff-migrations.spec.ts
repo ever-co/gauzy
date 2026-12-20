@@ -204,7 +204,7 @@ describe('Hubstaff migrations', () => {
 			expect(postgres.statements[0]).toMatch(/pg_advisory_xact_lock/);
 
 			const mysql = recordingRunner('mysql');
-			await new SeedHubstaffSyncRunsFeature1791000095320().up(mysql.queryRunner).catch(() => undefined);
+			await new SeedHubstaffSyncRunsFeature1791000095320().up(mysql.queryRunner);
 			expect(mysql.statements.some((sql) => /GET_LOCK/.test(sql))).toBe(true);
 		});
 	});
