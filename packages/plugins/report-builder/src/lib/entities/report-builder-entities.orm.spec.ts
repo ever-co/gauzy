@@ -155,6 +155,8 @@ async function measure(): Promise<IMeasurement> {
 				...jest.requireActual('@gauzy/core/src/lib/core/decorators/entity/column.decorator'),
 				...jest.requireActual('@gauzy/core/src/lib/core/decorators/entity/entity.decorator'),
 				...jest.requireActual('@gauzy/core/src/lib/core/repository/mikro-orm-base-entity.repository'),
+				// The migrations call the shared role grant step from core while they load (roleGrantsOf).
+				...jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'),
 				TenantOrganizationBaseEntity: standInBaseEntity()
 			}));
 			const { REPORT_BUILDER_ENTITIES } = require('./index');
