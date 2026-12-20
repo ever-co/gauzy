@@ -386,6 +386,32 @@ describe('GauzyApiClient: a request issued while a sign-in or a token refresh is
 				`Bearer ${refreshed}`
 			]);
 		});
+
+		it('sends a request again once only after a refresh, when the API refuses the new token too', async () => {
+			const signedInWith = accessToken('signed-in');
+			const renewedTokens: string[] = [];
+			serve({
+				login: () => signedIn(signedInWith),
+				// Each refresh gives a new token, up to a bound that stops a client which would retry without end
+				refresh: () => {
+					if (renewedTokens.length >= 5) {
+						return UNAUTHORIZED;
+					}
+					const token = accessToken(`renewed-${renewedTokens.length + 1}`);
+					renewedTokens.push(token);
+					return { status: 200, data: { token, refresh_token: `refresh-${renewedTokens.length + 1}` } };
+				},
+				// A route that refuses every token
+				other: () => UNAUTHORIZED
+			});
+			const { apiClient } = await startServerSignedIn();
+
+			const failure = (await outcomeOf(apiClient.get<never>(TIMER_STATUS))) as AxiosError;
+
+			expect(failure.response?.status).toBe(401);
+			expect(callsTo('/api/auth/refresh-token')).toHaveLength(1);
+			expect(tokensSentTo(TIMER_STATUS)).toEqual([`Bearer ${signedInWith}`, `Bearer ${renewedTokens[0]}`]);
+		});
 	});
 
 	describe('a sign-in or a refresh that does not end', () => {

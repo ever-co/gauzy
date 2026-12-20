@@ -29,8 +29,8 @@ const DEFAULT_AUTH_WAIT_MS = 30000;
 
 /** What the client keeps on a request about the login it was sent with */
 interface IAuthRequestConfig extends InternalAxiosRequestConfig {
-	/** Sent again after its 401 had GAUZY_API_TOKEN exchanged again */
-	isRetryAfterApiTokenExchange?: boolean;
+	/** Sent again after its 401 had the token renewed: refreshed, or GAUZY_API_TOKEN exchanged again */
+	isRetryAfterTokenRenewal?: boolean;
 	/** Sent while a sign-in or a token refresh was still in flight after this long a wait, in milliseconds */
 	authStillPendingAfterMs?: number;
 }
@@ -110,8 +110,9 @@ export class GauzyApiClient {
 					!error.config?.url?.includes('/auth/')
 				) {
 					const config = error.config as IAuthRequestConfig | undefined;
-					// A login from GAUZY_API_TOKEN is exchanged again once per request: the answer to the retry stands
-					if (config?.isRetryAfterApiTokenExchange) {
+					// A token is renewed once per request: the answer to the retry stands. A route that refuses every
+					// token was otherwise refreshed and sent again without end.
+					if (config?.isRetryAfterTokenRenewal) {
 						return Promise.reject(error);
 					}
 
@@ -128,9 +129,7 @@ export class GauzyApiClient {
 						const token = authManager.getAccessToken();
 						if (token) {
 							error.config.headers.Authorization = `Bearer ${token}`;
-							if (authManager.isApiTokenLogin()) {
-								config.isRetryAfterApiTokenExchange = true;
-							}
+							config.isRetryAfterTokenRenewal = true;
 							return this.client.request(error.config);
 						}
 					}
