@@ -17,6 +17,7 @@ import { AuthService } from '../services/auth/auth.service';
 import { DesktopTokenSyncService } from '../services/auth/desktop-token-sync.service';
 import { Store } from '../services/store/store.service';
 import { isAuthUrl, LOGIN_URL, loginReturnUrl } from '../auth/login-return-url';
+import { isHubstaffAuthorizationExpired } from './hubstaff-token-interceptor';
 
 /**
  * Interceptor that automatically refreshes the access token when a 401 Unauthorized error occurs.
@@ -45,6 +46,12 @@ export class AuthRefreshInterceptor implements HttpInterceptor {
 			catchError((error: HttpErrorResponse) => {
 				// Only handle 401 Unauthorized errors
 				if (error?.status !== HttpStatusCode.Unauthorized) {
+					return throwError(() => error);
+				}
+
+				// A Hubstaff connection whose authorization expired: the Gauzy session is fine and is not refreshed;
+				// HubstaffTokenInterceptor sends the user to authorize the connection again.
+				if (isHubstaffAuthorizationExpired(error)) {
 					return throwError(() => error);
 				}
 

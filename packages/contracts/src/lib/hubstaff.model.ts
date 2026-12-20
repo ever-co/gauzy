@@ -78,3 +78,16 @@ export interface IHubstaffLogFromTimeSlots {
 	task_id: number,
 	logType: TimeLogType
 }
+
+/**
+ * The codes a Hubstaff route answers a refused request with, beside its HTTP status, so a client can tell an
+ * authorization to renew from a limit to wait out or a run already going.
+ */
+export enum HubstaffErrorCode {
+	/** Hubstaff refused to renew the connection's access: it must be authorized again (`401`). */
+	AUTHORIZATION_EXPIRED = 'HUBSTAFF_AUTHORIZATION_EXPIRED',
+	/** Hubstaff's request limit was not freed within the time the request may wait (`429`). */
+	RATE_LIMITED = 'HUBSTAFF_RATE_LIMITED',
+	/** A sync of the connection is already running (`409`). */
+	SYNC_IN_PROGRESS = 'HUBSTAFF_SYNC_IN_PROGRESS'
+}

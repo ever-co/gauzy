@@ -18,6 +18,7 @@ import {
 } from '@gauzy/core';
 import { HUBSTAFF_API_URL } from './hubstaff.config';
 import { HubstaffService } from './hubstaff.service';
+import { HubstaffCredentialService } from './hubstaff-credential.service';
 import { HubstaffController } from './hubstaff.controller';
 import { HubstaffAuthorizationController } from './hubstaff-authorization.controller';
 
@@ -40,6 +41,6 @@ import { HubstaffAuthorizationController } from './hubstaff-authorization.contro
 		UserModule
 	],
 	controllers: [HubstaffAuthorizationController, HubstaffController],
-	providers: [HubstaffService]
+	providers: [HubstaffCredentialService, HubstaffService]
 })
 export class HubstaffModule {}
