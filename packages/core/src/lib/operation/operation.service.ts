@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { FindManyOptions, FindOptionsWhere, In, IsNull } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -17,6 +17,8 @@ import { isMySQL, isPostgres } from '@gauzy/config';
 import { ID, IOperationError, OperationStatus, OperationStepStatus } from '@gauzy/contracts';
 import { CrudService } from '../core/crud/crud.service';
 import { RequestContext } from '../core/context/request-context';
+import { ApiErrorCode } from '../core/errors/api-error-codes';
+import { ApiException } from '../core/errors/api-exception';
 import { isUniqueViolation } from '../core/errors/unique-violation';
 import { MultiORMEnum } from '../core/utils';
 import { Operation } from './operation.entity';
@@ -124,12 +126,19 @@ export class OperationLeaseLostError extends ConflictException {
  * pass that reached one failed on the table's rule as a raw write error. The pass is refused instead, with
  * nothing written, and {@link OperationService.retry} is the one move that takes the operation: it walks
  * the undo the operation owes.
+ *
+ * It answers 409 with its own catalogued code, `OPERATION_AWAITING_RETRY`, over REST and GraphQL alike. A 409
+ * without one is answered `CONCURRENT_MODIFICATION`, which tells a client to try again, and trying again is
+ * not what helps here.
  */
-export class OperationAwaitingRetryError extends ConflictException {
-	readonly code = 'OPERATION_AWAITING_RETRY';
-
+export class OperationAwaitingRetryError extends ApiException {
 	constructor(readonly operationId: ID) {
-		super(`The operation "${operationId}" failed and still owes an undo: retry it, and the retry walks that undo.`);
+		super(
+			HttpStatus.CONFLICT,
+			ApiErrorCode.OPERATION_AWAITING_RETRY,
+			`The operation "${operationId}" failed and still owes an undo: retry it, and the retry walks that undo.`,
+			{ operationId }
+		);
 		this.name = 'OperationAwaitingRetryError';
 	}
 }
@@ -416,7 +425,8 @@ export class OperationService extends CrudService<Operation> {
 	 * @param operationId The operation id.
 	 * @param ownerId Identity of the worker claiming it.
 	 * @param leaseMs How long the lease is valid.
-	 * @returns The claimed operation, or null when it is terminal or held by a live lease.
+	 * @returns The claimed operation, or null when it is terminal (completed, compensated or cancelled), parked,
+	 * or held by a live lease.
 	 * @throws OperationAwaitingRetryError when the operation failed, with nothing written.
 	 */
 	async claim(
@@ -493,7 +503,8 @@ export class OperationService extends CrudService<Operation> {
 	 * @param operationId The operation id.
 	 * @param ownerId Identity of the worker claiming it.
 	 * @param leaseMs How long the lease is valid.
-	 * @returns The claimed operation, or null when it is terminal, parked or held by a live lease.
+	 * @returns The claimed operation, or null when it is terminal (completed, compensated or cancelled), parked,
+	 * or held by a live lease.
 	 * @throws OperationAwaitingRetryError when the operation failed, with nothing written.
 	 */
 	private async claimOnMikroOrm(operationId: ID, ownerId: string, leaseMs: number): Promise<Operation | null> {

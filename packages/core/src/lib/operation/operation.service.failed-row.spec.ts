@@ -1,5 +1,7 @@
-import { ConflictException } from '@nestjs/common';
+import { toApiErrorBody } from '../core/errors/api-error-body';
+import { ApiException } from '../core/errors/api-exception';
 import { MultiORMEnum } from '../core/utils';
+import { GraphqlExceptionFilter } from '../graphql/errors/graphql-exception.filter';
 import { IOperationStepDefinition } from './operation.contract';
 import { OperationAwaitingRetryError } from './operation.service';
 import { mikroOrmOperationStore, IOperationStore, Row, typeOrmOperationStore } from './testing/operation-store.harness';
@@ -124,12 +126,35 @@ describe.each([
 		);
 
 		expect(refusal).toBeInstanceOf(OperationAwaitingRetryError);
-		expect(refusal).toBeInstanceOf(ConflictException);
+		expect(refusal).toMatchObject({ code: 'OPERATION_AWAITING_RETRY', details: { operationId: id } });
+		expect((refusal as ApiException).getStatus()).toBe(409);
 		expect((refusal as Error).message).toBe(
 			`The operation "${id}" failed and still owes an undo: retry it, and the retry walks that undo.`
 		);
 		expect(await snapshot()).toEqual(before);
 		expect(trace).toEqual({ invoked: ['reserve', 'charge'], compensated: ['reserve'] });
+	});
+
+	it('answers an API client with the catalogued code, over REST and GraphQL', async () => {
+		// A client branches on the code, not on the message: a 409 the filters fill in for themselves would
+		// answer `CONCURRENT_MODIFICATION`, which tells a client to try again, and again is not what helps.
+		const refusal = await store.service.resume(id, { ownerId: WORKER, leaseMs: LEASE_MS }).then(
+			() => undefined,
+			(error: unknown) => error
+		);
+
+		expect(refusal).toBeInstanceOf(ApiException);
+		expect(toApiErrorBody(refusal as ApiException)).toMatchObject({
+			statusCode: 409,
+			error: 'Conflict',
+			code: 'OPERATION_AWAITING_RETRY',
+			details: { operationId: id }
+		});
+		expect(new GraphqlExceptionFilter().catch(refusal).extensions).toMatchObject({
+			code: 'OPERATION_AWAITING_RETRY',
+			status: 409,
+			details: { operationId: id }
+		});
 	});
 
 	it('walks the owed undo when an operator retries it', async () => {
