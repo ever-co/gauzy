@@ -9,7 +9,7 @@ import {
 	IIntegrationTenant,
 	IntegrationEnum
 } from '@gauzy/contracts';
-import { IntegrationTenantService, isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
+import { IntegrationTenantService, isUniqueViolation, isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
 import { HubstaffSyncState, TypeOrmHubstaffSyncStateRepository } from './entities/hubstaff-sync-state.entity';
 import { absentAsNull } from './hubstaff-records';
 
@@ -112,14 +112,15 @@ export class HubstaffSyncStateService {
 		const options = checkedSyncOptions(input ?? {});
 		const connection = await this.connectionOf(integrationId);
 		const current = stateOf(connection.id, await this.rowOf(connection));
-		// Only what changes is written: an option sent again with its value, or with its default, writes nothing
-		const changed = Object.fromEntries(
-			Object.entries(options).filter(([name, value]) => current[name as keyof IHubstaffSyncState] !== value)
-		) as Partial<IHubstaffSyncState>;
-		if (!Object.keys(changed).length) {
+		// Options sent again with their values, or with their defaults, write nothing. A change writes every option
+		// given, not only those that differ from the state read: two changes at once end as one of them, whole.
+		const changes = Object.entries(options).some(
+			([name, value]) => current[name as keyof IHubstaffSyncState] !== value
+		);
+		if (!changes) {
 			return current;
 		}
-		await this.write(connection, changed);
+		await this.write(connection, options);
 		const row = await this.rowOf(connection);
 		// The connection was removed while its options were written: its row went with it, and nothing is stored
 		if (!row) {
@@ -147,7 +148,10 @@ export class HubstaffSyncStateService {
 				);
 				return;
 			} catch (error) {
-				if (!(await this.rowOf(connection))) {
+				// Only a first row another request made meanwhile is written over: any other failure is this save's
+				// own, and so is one whose row cannot be read after it
+				const lostRace = isUniqueViolation(error) && !!(await this.rowOf(connection).catch(() => null));
+				if (!lostRace) {
 					// The connection was removed while its first row was written: its key refused the row
 					if (!(await this.stillStored(connection))) {
 						throw new NotFoundException('Hubstaff integration not found');

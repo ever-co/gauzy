@@ -226,9 +226,23 @@ describe('HubstaffSyncStateService', () => {
 
 			expect(states.save).toHaveBeenCalledTimes(1);
 			expect(states.update).toHaveBeenCalledTimes(1);
+			// A change writes every option given: two changes at once end as one of them, whole
 			expect(states.update).toHaveBeenCalledWith(
 				{ integrationId: 'connection-1', tenantId: 'tenant-1' },
-				{ fullRunEveryDays: 14 }
+				{ syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 14 }
+			);
+		});
+
+		it('ends two changes at once as one of them whole, even with an option of the same value as read', async () => {
+			// Both read the defaults; the first writes RANGE every 14 days, then the second CHANGES every 7
+			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.RANGE, fullRunEveryDays: 14 });
+			const stale = { ...DEFAULTS };
+			jest.spyOn(service as any, 'rowOf').mockResolvedValueOnce(stale);
+
+			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 7 });
+
+			expect(await service.read('connection-1')).toEqual(
+				expect.objectContaining({ syncMode: HubstaffSyncMode.CHANGES, fullRunEveryDays: 7 })
 			);
 		});
 
@@ -242,6 +256,30 @@ describe('HubstaffSyncStateService', () => {
 			await expect(service.updateOptions('connection-1', { fullRunEveryDays: 14 })).rejects.toThrow(
 				'Hubstaff integration not found'
 			);
+			expect(states.update).not.toHaveBeenCalled();
+		});
+
+		it('passes on a failed first save that is no lost race, even when a row was made meanwhile', async () => {
+			const failure = new Error('connection lost');
+			states.save.mockImplementationOnce(async () => {
+				rows.push({ id: 'state-theirs', ...DEFAULTS, tenantId: 'tenant-1' });
+				throw failure;
+			});
+
+			await expect(service.updateOptions('connection-1', { fullRunEveryDays: 14 })).rejects.toBe(failure);
+			expect(states.update).not.toHaveBeenCalled();
+		});
+
+		it("keeps a lost race's error when the row cannot be read after it", async () => {
+			const lost = Object.assign(new Error('duplicate key'), { code: '23505' });
+			states.save.mockRejectedValueOnce(lost);
+			// No row when the change reads the state and before the save; the read after the save fails
+			states.findOne
+				.mockResolvedValueOnce(null)
+				.mockResolvedValueOnce(null)
+				.mockRejectedValueOnce(new Error('connection lost'));
+
+			await expect(service.updateOptions('connection-1', { fullRunEveryDays: 14 })).rejects.toBe(lost);
 			expect(states.update).not.toHaveBeenCalled();
 		});
 
