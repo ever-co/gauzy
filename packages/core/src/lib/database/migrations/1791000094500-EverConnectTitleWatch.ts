@@ -7,7 +7,7 @@ const index = 'IDX_ever_connect_title_watch_due';
 export class EverConnectTitleWatch1791000094500 implements MigrationInterface {
 	name = 'EverConnectTitleWatch1791000094500';
 
-	async up(runner: QueryRunner): Promise<void> {
+	public async up(runner: QueryRunner): Promise<void> {
 		const dialect = runner.connection.options.type;
 		const mysql = dialect === 'mysql' || dialect === 'mariadb';
 		const q = (name: string) => (mysql ? '`' + name + '`' : '"' + name + '"');
@@ -34,7 +34,7 @@ export class EverConnectTitleWatch1791000094500 implements MigrationInterface {
 		}
 	}
 
-	async down(runner: QueryRunner): Promise<void> {
+	public async down(runner: QueryRunner): Promise<void> {
 		await runner.dropTable(table, true);
 	}
 }
