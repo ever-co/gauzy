@@ -145,6 +145,29 @@ export class HubstaffSyncStateService {
 		return this.connectionOf(integrationId);
 	}
 
+	/** The state of a connection already read (see `connection`). */
+	async stateFor(connection: IIntegrationTenant): Promise<IHubstaffSyncState> {
+		return stateOf(connection.id, await this.rowOf(connection));
+	}
+
+	/**
+	 * Records where a run that succeeded ended: the end of the time it read and, for a full run, its start. Neither
+	 * goes back: a run of past days ending before the last run leaves them as they are.
+	 */
+	async recordRunEnd(connection: IIntegrationTenant, end: { watermark: Date; fullRunAt?: Date }): Promise<void> {
+		const state = await this.stateFor(connection);
+		const later = (stored: Date | null | undefined, at?: Date) =>
+			at && (!stored || new Date(stored).getTime() < at.getTime()) ? at : undefined;
+		const timeWatermark = later(state.timeWatermark, end.watermark);
+		const lastFullRunAt = later(state.lastFullRunAt, end.fullRunAt);
+		if (timeWatermark || lastFullRunAt) {
+			await this.write(connection, {
+				...(timeWatermark ? { timeWatermark } : {}),
+				...(lastFullRunAt ? { lastFullRunAt } : {})
+			});
+		}
+	}
+
 	/**
 	 * Writes some of a connection's state. Its row is created, with the defaults, on its first write; when another
 	 * request created it meanwhile (the connection has one row), these values are written over that row instead.

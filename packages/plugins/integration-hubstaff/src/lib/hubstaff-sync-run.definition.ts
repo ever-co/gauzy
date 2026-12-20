@@ -53,6 +53,13 @@ export interface IHubstaffSyncRunInput {
 	/** The first and the last day of the time imported, `YYYY-MM-DD`. */
 	start: string;
 	end: string;
+	/**
+	 * A full run reads the tasks of every project; a run of changes those of projects new in Hubstaff and of projects
+	 * worked on in its days. Runs started before runs of changes existed have none, and are full.
+	 */
+	full?: boolean;
+	/** When the run was started, ISO: the end of the time a run that read up to that day has read. */
+	startedAt?: string;
 }
 
 /** A synced project, as the steps after the projects step read it. */
@@ -90,6 +97,10 @@ export interface IHubstaffSyncRunVariables {
 	/** The time step's cursor: the windows done, and the slots of the sessions still going at the last one's end. */
 	timeWindowsDone?: number;
 	carriedSlots?: IHubstaffTimeSlotActivity[];
+	/** A run of changes: the projects (Hubstaff ids) first imported by this run, written by the projects step. */
+	newProjects?: string[];
+	/** A run of changes: the projects (Hubstaff ids) whose tasks this run imported. */
+	taskProjects?: string[];
 }
 
 /** The work of a step. */

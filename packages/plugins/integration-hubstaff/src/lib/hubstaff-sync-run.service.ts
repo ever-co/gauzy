@@ -16,6 +16,7 @@ import {
 	IHubstaffRunStartInput,
 	IIntegrationMap,
 	IIntegrationTenant,
+	IntegrationEntity,
 	OperationStatus
 } from '@gauzy/contracts';
 import {
@@ -32,6 +33,7 @@ import { HubstaffService, projectsBySourceId } from './hubstaff.service';
 import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import { HubstaffFeatures } from './hubstaff.features';
 import { activityWindows } from './hubstaff-time-import';
+import { HUBSTAFF_RUN_MAX_DAYS, planRunWindow, runEndOf } from './hubstaff-run-window';
 import {
 	addCount,
 	addIssue,
@@ -48,9 +50,6 @@ import {
 
 /** How many runs one page of a connection's runs lists. */
 export const HUBSTAFF_RUNS_PAGE_SIZE = 50;
-
-/** The longest range one run imports, in days: about three months. */
-export const HUBSTAFF_RUN_MAX_DAYS = 92;
 
 /** A page of a connection's runs, newest first. */
 export interface IHubstaffRunPage {
@@ -113,8 +112,10 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	 * connection's: its steps would refuse to run there.
 	 */
 	async start(integrationId: ID, input: IHubstaffRunStartInput): Promise<IHubstaffRun> {
-		const range = checkedRunInput(input);
+		const asked = checkedRunInput(input);
 		const connection = await this._states.connection(integrationId);
+		const now = Date.now();
+		const window = planRunWindow(await this._states.stateFor(connection), asked, now);
 		const organizationId = connection.organizationId ?? RequestContext.currentOrganizationId();
 		if (!organizationId) {
 			throw new BadRequestException(
@@ -132,7 +133,9 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			integrationId: connection.id as ID,
 			tenantId: connection.tenantId as ID,
 			organizationId,
-			...range
+			hubstaffOrganizationId: asked.hubstaffOrganizationId,
+			...window,
+			startedAt: new Date(now).toISOString()
 		};
 		const { operation, created } = await this._operations.start({
 			type: HUBSTAFF_SYNC_OPERATION,
@@ -263,6 +266,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			hubstaffOrganizationId: input.hubstaffOrganizationId,
 			start: input.start,
 			end: input.end,
+			full: isFull(input),
 			counts: variables.counts ?? {},
 			issues: variables.issues ?? [],
 			issuesNotListed: variables.issuesNotListed ?? 0,
@@ -284,6 +288,14 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				variables.projects = [];
 				return;
 			}
+			// A run of changes reads the tasks of the projects it is the first to import
+			const before = isFull(input)
+				? undefined
+				: await this._hubstaff.mappedSourceIds(
+						input.integrationId,
+						input.organizationId,
+						IntegrationEntity.PROJECT
+					);
 			const projects = await this._hubstaff.importProjects(
 				input.hubstaffOrganizationId,
 				input.integrationId,
@@ -293,6 +305,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			variables.projects = (projects ?? [])
 				.filter(Boolean)
 				.map((project) => ({ sourceId: String(project.sourceId), gauzyId: project.gauzyId as ID }));
+			if (before) {
+				variables.newProjects = variables.projects
+					.map(({ sourceId }) => sourceId)
+					.filter((sourceId) => !before.has(sourceId));
+			}
 			addCount(variables, 'project', variables.projects.length);
 		});
 	}
@@ -317,13 +334,18 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			if (!variables.entities?.tasks || !variables.projects?.length) {
 				return;
 			}
-			const tasks = await this._hubstaff.importTasks(
-				projectMapsOf(variables),
-				input.integrationId,
-				input.organizationId,
-				token
-			);
-			addCount(variables, 'task', countOf(tasks));
+			if (isFull(input)) {
+				const tasks = await this._hubstaff.importTasks(
+					projectMapsOf(variables),
+					input.integrationId,
+					input.organizationId,
+					token
+				);
+				addCount(variables, 'task', countOf(tasks));
+				return;
+			}
+			// A run of changes: the tasks of new projects here, those of projects worked on with their time
+			await this.importTasksOf(variables.newProjects ?? [], input, variables, token);
 		});
 	}
 
@@ -350,7 +372,12 @@ export class HubstaffSyncRunService implements OnModuleInit {
 					hubstaffOrganizationId: input.hubstaffOrganizationId,
 					window: windows[index],
 					carried: variables.carriedSlots ?? [],
-					last: index === windows.length - 1
+					last: index === windows.length - 1,
+					...(isFull(input) || !variables.entities?.tasks
+						? {}
+						: {
+								beforeSync: (worked: string[]) => this.importTasksOf(worked, input, variables, token)
+							})
 				});
 				addCount(variables, 'activity', imported.timeLogs.length);
 				variables.timeWindowsDone = index + 1;
@@ -414,6 +441,13 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again
 		if (!variables.outcome) {
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
+			if (input.startedAt) {
+				// The next run of changes reads from here (less the margin)
+				await this._states.recordRunEnd(
+					connection as IIntegrationTenant,
+					runEndOf({ start: input.start, end: input.end, full: isFull(input) }, Date.parse(input.startedAt))
+				);
+			}
 			await this._syncs.recordSyncCompleted(input.integrationId, {
 				tenantId: input.tenantId,
 				organizationId: input.organizationId,
@@ -424,6 +458,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		// The slots and projects the steps passed one another are dropped: only the result stays on the run.
 		delete variables.carriedSlots;
 		delete variables.projects;
+		delete variables.newProjects;
+		delete variables.taskProjects;
 		return {
 			outcome: variables.outcome,
 			counts: variables.counts ?? {},
@@ -449,6 +485,33 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				{ code: 'HUBSTAFF_SYNC_RUNS_OFF', retryable: false }
 			);
 		}
+	}
+
+	/**
+	 * A run of changes: imports the tasks of some projects (Hubstaff ids) of the run, those it has not imported yet.
+	 */
+	private async importTasksOf(
+		sourceIds: string[],
+		input: IHubstaffSyncRunInput,
+		variables: IHubstaffSyncRunVariables,
+		token: Awaited<ReturnType<HubstaffService['accessFor']>>
+	): Promise<void> {
+		const done = new Set(variables.taskProjects ?? []);
+		const wanted = new Set(sourceIds.map(String));
+		const projects = (variables.projects ?? []).filter(
+			({ sourceId }) => wanted.has(sourceId) && !done.has(sourceId)
+		);
+		if (!projects.length) {
+			return;
+		}
+		const tasks = await this._hubstaff.importTasks(
+			projects as unknown as IIntegrationMap[],
+			input.integrationId,
+			input.organizationId,
+			token
+		);
+		addCount(variables, 'task', countOf(tasks));
+		variables.taskProjects = [...done, ...projects.map(({ sourceId }) => sourceId)];
 	}
 
 	/**
@@ -545,17 +608,33 @@ export function outcomeOf(
 	}
 }
 
+/** Whether a run reads the tasks of every project: runs started before runs of changes existed do. */
+export function isFull(input: Pick<IHubstaffSyncRunInput, 'full'>): boolean {
+	return input.full !== false;
+}
+
 /**
- * What a run is asked, checked: a Hubstaff organization, and a range of whole days of at most 92 days.
+ * What a run is asked, checked: a Hubstaff organization, whether to run full, and, when given, a range of whole days of
+ * at most {@link HUBSTAFF_RUN_MAX_DAYS} days (`start` and `end` go together).
  *
  * @throws BadRequestException naming the first value out of bounds.
  */
-export function checkedRunInput(
-	input: IHubstaffRunStartInput
-): Pick<IHubstaffSyncRunInput, 'hubstaffOrganizationId' | 'start' | 'end'> {
+export function checkedRunInput(input: IHubstaffRunStartInput): {
+	hubstaffOrganizationId: string;
+	start?: string;
+	end?: string;
+	full?: boolean;
+} {
 	const hubstaffOrganizationId = String(input?.hubstaffOrganizationId ?? '').trim();
 	if (!/^\d{1,20}$/.test(hubstaffOrganizationId)) {
 		throw new BadRequestException('hubstaffOrganizationId must be the id of a Hubstaff organization');
+	}
+	if (input?.full !== undefined && typeof input.full !== 'boolean') {
+		throw new BadRequestException('full must be true or false');
+	}
+	const full = input?.full === undefined ? {} : { full: input.full };
+	if (isAbsent(input?.start) && isAbsent(input?.end)) {
+		return { hubstaffOrganizationId, ...full };
 	}
 	const start = dayOf(input?.start, 'start');
 	const end = dayOf(input?.end, 'end');
@@ -566,7 +645,11 @@ export function checkedRunInput(
 	if (days > HUBSTAFF_RUN_MAX_DAYS) {
 		throw new BadRequestException(`A run imports at most ${HUBSTAFF_RUN_MAX_DAYS} days`);
 	}
-	return { hubstaffOrganizationId, start, end };
+	return { hubstaffOrganizationId, start, end, ...full };
+}
+
+function isAbsent(value: unknown): boolean {
+	return value === undefined || value === null || value === '';
 }
 
 /** Puts a step's variables back as they were, in place: the runtime persists the object it handed the step. */
