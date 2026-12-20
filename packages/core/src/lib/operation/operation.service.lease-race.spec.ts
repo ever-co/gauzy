@@ -322,4 +322,66 @@ describe.each([
 		expect(await store.operationRow(id)).toEqual(replacement?.operation);
 		expect(await store.stepRows(id)).toEqual(replacement?.steps);
 	});
+
+	it.each(['returns', 'throws'] as const)(
+		'records no step and does not settle from a walk taken over while its compensator ran (compensator %s)',
+		async (outcome) => {
+			const realNow = Date.now;
+			let skewMs = 0;
+			let atTakeover: { claimed: Operation | null; operation: Row; steps: Row[] } | undefined;
+			const compensated: string[] = [];
+
+			jest.spyOn(Date, 'now').mockImplementation(() => realNow() + skewMs);
+
+			store.registry.register(TYPE, {
+				steps: ['reserve', 'charge'].map((name, index): IOperationStepDefinition => ({
+					name,
+					order: index + 1,
+					retry: { maxAttempts: 1, baseMs: 0 },
+					invoke: async () => {
+						if (name === 'charge') {
+							throw Object.assign(new Error('the card was declined'), { retryable: false });
+						}
+
+						return { output: { [name]: 'done' }, compensationData: { undo: name } };
+					},
+					compensate: async (_data, context) => {
+						compensated.push(name);
+
+						// The compensator outlasts the walk's lease, and a replacement claims the operation to walk it
+						// itself.
+						skewMs += LEASE_MS * 10;
+
+						const id = context.operationId as string;
+						atTakeover = {
+							claimed: await store.service.claim(id, REPLACEMENT, LEASE_MS),
+							operation: await store.operationRow(id),
+							steps: await store.stepRows(id)
+						};
+
+						if (outcome === 'throws') {
+							throw new Error('the refund provider timed out');
+						}
+					}
+				}))
+			});
+
+			const { operation } = await store.service.start({ type: TYPE, input: {} });
+			const id = operation.id as string;
+
+			const error = await store.service.execute(id, { ownerId: STALE, leaseMs: LEASE_MS }).then(
+				() => undefined,
+				(thrown: unknown) => thrown
+			);
+
+			// Control: the replacement did take the walk over, with the step still marked as being undone.
+			expect(atTakeover?.claimed).toMatchObject({ lockedBy: REPLACEMENT, status: 'COMPENSATING' });
+			expect(atTakeover?.steps.find((step) => step.name === 'reserve')?.status).toBe('COMPENSATING');
+
+			expect(error).toMatchObject({ code: 'OPERATION_LEASE_LOST' });
+			expect(compensated).toEqual(['reserve']);
+			expect(await store.operationRow(id)).toEqual(atTakeover?.operation);
+			expect(await store.stepRows(id)).toEqual(atTakeover?.steps);
+		}
+	);
 });
