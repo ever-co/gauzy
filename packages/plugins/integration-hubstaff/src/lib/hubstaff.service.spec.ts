@@ -419,7 +419,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 	/**
 	 * `underLock`: what a log holds when a write reads it under its lock, by log id; `timesheet` there is its timesheet
 	 * as read under the timesheet's lock. `afterGrowth`: what they hold once a growth went through. `grownAt`: the log's
-	 * `updatedAt` as stored after the growth. `slotsBefore`: the session's slots stored before the import made its own.
+	 * `updatedAt` as stored after the growth. `slotsBefore`: the session's slots stored before the import made its own;
+	 * `slotsAfter`: those stored once it did.
 	 */
 	const setup = ({
 		rows = [] as ReturnType<typeof row>[],
@@ -428,7 +429,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		underLock = {} as Record<string, Record<string, unknown>>,
 		afterGrowth = {} as Record<string, Record<string, unknown>>,
 		grownAt = at('12:30'),
-		slotsBefore = ['slot-a', 'slot-b']
+		slotsBefore = ['slot-a', 'slot-b'],
+		slotsAfter = ['slot-a', 'slot-b']
 	} = {}) => {
 		const commands: any[] = [];
 		let slotReads = 0;
@@ -480,7 +482,7 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			}),
 			find: jest.fn(async ({ where }: any) =>
 				where.entity === 'TimeSlot'
-					? (slotReads++ ? ['slot-a', 'slot-b'] : slotsBefore).map((gauzyId) => ({ gauzyId }))
+					? (slotReads++ ? slotsAfter : slotsBefore).map((gauzyId) => ({ gauzyId }))
 					: importedIds.map((gauzyId) => ({ id: `map-${gauzyId}`, gauzyId, createdAt: IMPORTED }))
 			),
 			findOneOrFailByOptions: jest.fn(async () => ({ success: true, record: { gauzyId: 'task-900' } })),
@@ -706,6 +708,23 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(dropped[0].where).toEqual(expect.objectContaining({ entity: 'TimeSlot', integrationId: 'integration-1' }));
 		expect(dropped[0].where.gauzyId.value).toEqual(['slot-b']);
 		expect(dropped[1].where.id.value).toEqual(['slot-b']);
+	});
+
+	it('leaves a session whose slots could not all be saved, taking back those it made, so the next import tries again', async () => {
+		const { run, commands, dropped, integrationMaps } = setup({
+			rows: [row('log-1', '09:00', '09:30')],
+			importedIds: ['log-1'],
+			slotsBefore: [],
+			slotsAfter: ['slot-a']
+		});
+
+		const result = await run('09:00', '10:00');
+
+		expect(commands).toHaveLength(0);
+		expect(integrationMaps.update).not.toHaveBeenCalled();
+		expect(result).toEqual([]);
+		expect(dropped.map(({ entity }) => entity)).toEqual([IntegrationMap, TimeSlot]);
+		expect(dropped[1].where.id.value).toEqual(['slot-a']);
 	});
 
 	it('leaves an approved log over the session as it is, and stores nothing of the session', async () => {

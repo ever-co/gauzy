@@ -1112,6 +1112,15 @@ export class HubstaffService {
 				const slotsBefore = new Set(await this.timeSlotIdsOf(session.timeSlots, scope));
 				await this.syncTimeSlots(scope.integrationId, scope.organizationId, session.employee, session.timeSlots);
 				const sessionSlotIds = await this.timeSlotIdsOf(session.timeSlots, scope);
+				const newSlotIds = sessionSlotIds.filter((id) => !slotsBefore.has(id));
+				if (sessionSlotIds.length < new Set(session.timeSlots.map(({ id }) => String(id))).size) {
+					// A slot that could not be saved would be missing from the grown log for good: the session would be
+					// mapped as imported, and later imports find it held. It is left, with the slots made for it, and the
+					// next import tries it again.
+					await this.dropTimeSlots(newSlotIds, scope);
+					this.noteSessionLeft(session, HubstaffSessionIssue.SLOTS_NOT_SAVED, [keep.id, ...remove]);
+					return null;
+				}
 				let grownAt: Date;
 				try {
 					// The kept log grows first, over the session and every log it bridges, each of them checked under
@@ -1128,10 +1137,7 @@ export class HubstaffService {
 				} catch (error) {
 					// The slots this import made for the session are taken back: a slot no log holds still counts
 					// in the timesheet's totals.
-					await this.dropTimeSlots(
-						sessionSlotIds.filter((id) => !slotsBefore.has(id)),
-						scope
-					);
+					await this.dropTimeSlots(newSlotIds, scope);
 					if (!(error instanceof HubstaffLogChangedSinceRead)) {
 						throw error;
 					}
@@ -1469,7 +1475,7 @@ export class HubstaffService {
 		return map;
 	}
 
-	/** Lists a session that was not stored because a log over its time may not change. */
+	/** Lists a session that was not stored: a log over its time may not change, or its slots could not all be saved. */
 	private noteSessionLeft(session: IHubstaffSessionToStore, reason: HubstaffSessionIssue, logIds: ID[]): void {
 		this.logger.warn(
 			`Hubstaff time ${session.sourceId} was not imported (${reason}): time log ${logIds.join(', ')} keeps its time`

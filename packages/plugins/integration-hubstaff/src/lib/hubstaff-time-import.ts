@@ -223,7 +223,9 @@ export enum HubstaffSessionIssue {
 	/** The log over it is on an approved or billed timesheet. */
 	LOCKED = 'locked',
 	/** The log over it was changed by a person after it was imported. */
-	EDITED = 'edited'
+	EDITED = 'edited',
+	/** One of its time slots could not be saved: it is not marked imported, and the next import tries it again. */
+	SLOTS_NOT_SAVED = 'slots-not-saved'
 }
 
 /** What a session does to the person's stored time (see `planExtension`). */
