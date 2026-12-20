@@ -24,8 +24,8 @@ export const TimesheetsPage = {
 	deleteEmployeeTimeCss: 'ngx-gauzy-button-action button:has(nb-icon[icon="trash-2-outline"])',
 	// Data row in the daily time-log list; clicking it toggles selection (userRowSelect).
 	timeLogRowCss: 'nb-card-body .content .row.m-0.py-3',
-	// Close ("x") of the view/add dialog header.
-	closeAddTimeLogPopoverCss: 'nb-card-header span.cancel i.fas.fa-times',
+	// Close ("x") of the view time-log dialog header (view-time-log-modal: an icon button since #12357).
+	closeAddTimeLogPopoverCss: 'nb-card-header.log-header button.icon-button:has(nb-icon[icon="close-outline"])',
 	// "Yes" button of the ngxConfirmDialog confirm dialog.
 	confirmDeleteButtonCss: 'nb-card-footer > button[status="primary"]',
 	// start_time is a ga-timer-picker ng-select.
