@@ -110,6 +110,69 @@ const RUNNING = { running: false };
 const NO_ORGANIZATION = 'Organization ID not available';
 /** Why the sign-in with the configured email and password gave no session, as a tool and a request say it */
 const EMAIL_SIGN_IN_FAILED = 'the sign-in with GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD failed';
+/** Part of why GAUZY_API_TOKEN gave no session, when the API refused it */
+const API_TOKEN_REFUSED = 'Create a new token in Settings > API Tokens';
+
+/** They report the server, the sign-in or the sessions, and need none */
+const NEEDS_NO_SIGN_IN = 'needs no sign-in';
+/** They refuse every call, before they read who is signed in: the Gauzy API has no route for what they would do */
+const NO_API_ROUTE = 'the Gauzy API has no route for it';
+/** The arguments built from their schema, an empty list, leave them nothing to send */
+const NOTHING_TO_SEND = 'nothing to send';
+/** The arguments built from their schema fail the tool's own check before it reads who is signed in */
+const ARGUMENTS_REFUSED = 'the arguments built fail its check';
+
+/** The tools that give no reason for a failed sign-in, and why */
+const GIVES_NO_SIGN_IN_REASON: Record<string, string> = {
+	get_auth_status: NEEDS_NO_SIGN_IN,
+	get_session_info: NEEDS_NO_SIGN_IN,
+	cleanup_sessions: NEEDS_NO_SIGN_IN,
+	get_server_info: NEEDS_NO_SIGN_IN,
+	test_mcp_capabilities: NEEDS_NO_SIGN_IN,
+
+	bulk_update_tasks: NOTHING_TO_SEND,
+	bulk_delete_tasks: NOTHING_TO_SEND,
+	bulk_create_organization_contacts: NOTHING_TO_SEND,
+	bulk_update_organization_contacts: NOTHING_TO_SEND,
+
+	// It is told `confirm: false`
+	delete_activity_logs: ARGUMENTS_REFUSED,
+
+	get_daily_plan_statistics: NO_API_ROUTE,
+	update_organization_contact_by_employee: NO_API_ROUTE,
+	get_organization_contact_statistics: NO_API_ROUTE,
+	get_goal_statistics: NO_API_ROUTE,
+	align_goals: NO_API_ROUTE,
+	get_key_result_statistics: NO_API_ROUTE,
+	update_deal_stage: NO_API_ROUTE,
+	get_deal_statistics: NO_API_ROUTE,
+	add_deal_property: NO_API_ROUTE,
+	update_deal_property: NO_API_ROUTE,
+	remove_deal_property: NO_API_ROUTE,
+	get_deals_pipeline: NO_API_ROUTE,
+	search_deals: NO_API_ROUTE,
+	update_candidate_status: NO_API_ROUTE,
+	rate_candidate: NO_API_ROUTE,
+	update_payment_status: NO_API_ROUTE,
+	get_payment_statistics: NO_API_ROUTE,
+	process_payment: NO_API_ROUTE,
+	refund_payment: NO_API_ROUTE,
+	search_payments: NO_API_ROUTE,
+	archive_merchant: NO_API_ROUTE,
+	restore_merchant: NO_API_ROUTE,
+	search_merchants: NO_API_ROUTE,
+	get_merchant_statistics: NO_API_ROUTE,
+	update_equipment_status: NO_API_ROUTE,
+	assign_equipment: NO_API_ROUTE,
+	unassign_equipment: NO_API_ROUTE,
+	get_my_equipment: NO_API_ROUTE,
+	get_equipment_statistics: NO_API_ROUTE,
+	search_equipment: NO_API_ROUTE,
+	cancel_time_off_request: NO_API_ROUTE,
+	get_employee_awards_statistics: NO_API_ROUTE,
+	get_activity_log: NO_API_ROUTE,
+	create_activity_log: NO_API_ROUTE
+};
 
 /** The part of a tool's JSON schema read to build arguments it accepts */
 interface IJsonSchema {
@@ -549,7 +612,7 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 			const outcome = await callTimerStatus(server);
 
 			expect(outcome.hasFailed).toBe(true);
-			expect(outcome.text).toContain('Create a new token in Settings > API Tokens');
+			expect(outcome.text).toContain(API_TOKEN_REFUSED);
 			expect(outcome.text).not.toContain(NO_ORGANIZATION);
 			expect(outcome.text).not.toContain(API_TOKEN);
 		});
@@ -570,12 +633,12 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 			expect(outcome.text).not.toContain(OPERATOR.password);
 		});
 
-		it('gives that reason in every tool that reads who is signed in before it sends anything', async () => {
+		it('gives that reason in every tool that needs the sign-in', async () => {
 			serve({ login: () => UNAUTHORIZED });
 			const { server } = await startServerSignedIn();
 
-			// Every tool in turn, with the arguments it requires; a tool those arguments do not satisfy answers why, and
-			// is not counted. The tools that sign in or out are left out: they change the reason the others give.
+			// Every tool in turn, with the arguments it requires. The tools that sign in or out are left out: they
+			// change the reason the others give.
 			const signsInOrOut = ['login', 'logout', 'refresh_auth_token', 'test_api_connection'];
 			const outcomes: { name: string; outcome: string }[] = [];
 			for (const tool of await server.listTools()) {
@@ -593,9 +656,20 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 
 			const askingToLogIn = outcomes.filter(({ outcome }) => /ensure you are logged in/i.test(outcome));
 			expect(askingToLogIn.map(({ name }) => name)).toEqual([]);
-			// The tools that stopped before any request, and those whose request the API refused, give the reason
-			const givingTheReason = outcomes.filter(({ outcome }) => outcome.includes(EMAIL_SIGN_IN_FAILED));
-			expect(givingTheReason.length).toBeGreaterThan(250);
+			// Every other tool stops before any request, or sends one the API client refuses, and gives the reason
+			const withoutTheReason = outcomes
+				.filter(
+					({ name, outcome }) => !(name in GIVES_NO_SIGN_IN_REASON) && !outcome.includes(EMAIL_SIGN_IN_FAILED)
+				)
+				.map(({ name, outcome }) => `${name}: ${outcome.slice(0, 160)}`);
+			expect(withoutTheReason).toEqual([]);
+			// A tool left out that gives the reason after all is taken off the list
+			const leftOutButGivingIt = outcomes
+				.filter(
+					({ name, outcome }) => name in GIVES_NO_SIGN_IN_REASON && outcome.includes(EMAIL_SIGN_IN_FAILED)
+				)
+				.map(({ name }) => name);
+			expect(leftOutButGivingIt).toEqual([]);
 		});
 
 		it('CONTROL: keeps the wording when the sign-in succeeded but gave no organization', async () => {
@@ -714,6 +788,41 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 
 			operatorSignIn.give(signedIn(accessToken('operator')));
 			await turns();
+		});
+
+		it('gives a caller on this machine that logged out of its own login no reason of GAUZY_API_TOKEN', async () => {
+			mockEnvironment.auth = { autoLogin: true, email: '', password: '', apiToken: API_TOKEN };
+			serve({ exchange: () => UNAUTHORIZED, login: () => signedIn(accessToken('lina')) });
+			const { server, apiClient, authManager, runWithAuthKey } = await startServerSignedIn();
+
+			const outcome = await runWithAuthKey(
+				'session-lina',
+				async () => {
+					await apiClient.login(LINA.email, LINA.password);
+					await authManager.logout();
+					return callTimerStatus(server);
+				},
+				{ sharesAutoLogin: true }
+			);
+
+			// It acts with no login now, not with the server's API token: it is asked to log in, as before
+			expect(outcome.hasFailed).toBe(true);
+			expect(outcome.text).toContain(NO_ORGANIZATION);
+			expect(outcome.text).not.toContain(API_TOKEN_REFUSED);
+		});
+
+		it('CONTROL: gives a caller on this machine without a login of its own the reason of GAUZY_API_TOKEN', async () => {
+			mockEnvironment.auth = { autoLogin: true, email: '', password: '', apiToken: API_TOKEN };
+			serve({ exchange: () => UNAUTHORIZED });
+			const { server, runWithAuthKey } = await startServerSignedIn();
+
+			const outcome = await runWithAuthKey('session-local', () => callTimerStatus(server), {
+				sharesAutoLogin: true
+			});
+
+			expect(outcome.hasFailed).toBe(true);
+			expect(outcome.text).toContain(API_TOKEN_REFUSED);
+			expect(outcome.text).not.toContain(NO_ORGANIZATION);
 		});
 	});
 });

@@ -848,15 +848,13 @@ export class AuthManager {
 
 	/**
 	 * Why GAUZY_API_TOKEN gives no access token, for a caller that signs in with it: stdio, or a caller on this machine
-	 * without a login of its own. Null for every other caller, and while the token works.
+	 * whose login is the API token's or that has no login of its own. Null for every other caller (one that logged out
+	 * of its own login keeps an empty one, and no longer acts with the API token), and while the token works.
 	 */
 	public getApiTokenError(): string | null {
 		const tokenData = this.currentTokenData();
-		const hasOwnPasswordLogin = !!tokenData && !tokenData.fromApiToken;
-		if (hasOwnPasswordLogin) {
-			return null;
-		}
-		if (!this.mayUseConfiguredLogin()) {
+		const signsInWithApiToken = tokenData ? !!tokenData.fromApiToken : this.actsWithConfiguredLogin();
+		if (!signsInWithApiToken || !this.mayUseConfiguredLogin()) {
 			return null;
 		}
 		return this.apiTokenError;
@@ -873,13 +871,19 @@ export class AuthManager {
 			return apiTokenError;
 		}
 
-		const authKey = getAuthKey();
-		const actsWithConfiguredLogin =
-			authKey === undefined || (!this.keyedStates.has(authKey) && mayShareAutoLogin());
-		if (!actsWithConfiguredLogin || this.currentTokenData()) {
+		if (!this.actsWithConfiguredLogin() || this.currentTokenData()) {
 			return null;
 		}
 		return this.configuredLoginError;
+	}
+
+	/**
+	 * Whether the current caller acts with the configured sign-in: stdio, or a caller on this machine that never had a
+	 * login of its own. One that logged out of its own login keeps an empty one, and acts with none.
+	 */
+	private actsWithConfiguredLogin(): boolean {
+		const authKey = getAuthKey();
+		return authKey === undefined || (!this.keyedStates.has(authKey) && mayShareAutoLogin());
 	}
 
 	/**
