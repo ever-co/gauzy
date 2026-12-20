@@ -384,4 +384,55 @@ describe.each([
 			expect(await store.stepRows(id)).toEqual(atTakeover?.steps);
 		}
 	);
+
+	it.each(['returns', 'throws'] as const)(
+		'records no step and does not settle from a walk taken over just before it records a compensator that %s',
+		async (outcome) => {
+			// The compensator finishes within the lease. The stall lands right before the transaction that records
+			// its outcome, so that write is the first one decided after the takeover.
+			const stall = stallAroundNextTransaction(store, 'before');
+			const compensated: string[] = [];
+
+			store.registry.register(TYPE, {
+				steps: ['reserve', 'charge'].map((name, index): IOperationStepDefinition => ({
+					name,
+					order: index + 1,
+					retry: { maxAttempts: 1, baseMs: 0 },
+					invoke: async () => {
+						if (name === 'charge') {
+							throw Object.assign(new Error('the card was declined'), { retryable: false });
+						}
+
+						return { output: { [name]: 'done' }, compensationData: { undo: name } };
+					},
+					compensate: async () => {
+						compensated.push(name);
+						stall.arm();
+
+						if (outcome === 'throws') {
+							throw new Error('the refund provider timed out');
+						}
+					}
+				}))
+			});
+
+			const { operation } = await store.service.start({ type: TYPE, input: {} });
+			const id = operation.id as string;
+
+			stall.watch(id);
+
+			const error = await store.service.execute(id, { ownerId: STALE, leaseMs: LEASE_MS }).then(
+				() => undefined,
+				(thrown: unknown) => thrown
+			);
+
+			expect(stall.claimed).toMatchObject({ lockedBy: REPLACEMENT, status: 'COMPENSATING' });
+			expect(stall.atTakeover?.steps.find((step) => step.name === 'reserve')?.status).toBe('COMPENSATING');
+
+			expect(error).toMatchObject({ code: 'OPERATION_LEASE_LOST' });
+			expect(compensated).toEqual(['reserve']);
+			expect(await store.operationRow(id)).toEqual(stall.atTakeover?.operation);
+			expect(await store.stepRows(id)).toEqual(stall.atTakeover?.steps);
+		}
+	);
 });

@@ -444,6 +444,33 @@ describe('SubscriptionBillingRunService', () => {
 			expect(fixture.subscriptionService.billCycle).toHaveBeenCalledTimes(1);
 		});
 
+		it.each([
+			['ran the undo to its end itself', OperationStatus.COMPENSATED, null, true],
+			['found the undo claimed by another worker', OperationStatus.COMPENSATING, 'replacement', false]
+		] as const)(
+			'answers a run whose step failed as failed when its pass %s',
+			async (_pass, status, lockedBy, finished) => {
+				const fixture = runFixture();
+
+				// The runtime's two answers for a run whose step failed. Either this pass walked the undo to its
+				// end, or another worker claimed the operation between the move into compensation and this pass's
+				// claim of the walk; then the runtime answers the row as that worker holds it, unfinished. A
+				// compensating operation moves only to COMPENSATED or FAILED, so in both cases the run will not
+				// complete, and the answer is the same.
+				fixture.operations.execute.mockImplementationOnce(async (operationId: string) => {
+					const operation = fixture.operations.operations.find((row) => row.id === operationId) as Row;
+
+					Object.assign(operation, { status, lockedBy, lastError: 'the card was declined' });
+
+					return { operation, executedSteps: [], finished };
+				});
+
+				await expect(fixture.service.run({ planId: PLAN }, { now: NOW })).rejects.toThrow(
+					/^SUBSCRIPTION_BILLING_RUN_FAILED:/
+				);
+			}
+		);
+
 		it('stops billing a lease before its deadline, so the report still starts in time and the run is reported', async () => {
 			const fixture = runFixture({ subscriptions: [subscriptionRow('subscription-1'), subscriptionRow('subscription-2')] });
 			const opened = Date.now();
