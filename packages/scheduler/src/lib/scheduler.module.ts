@@ -2,6 +2,7 @@ import { BullModule, BullRootModuleOptions } from '@nestjs/bullmq';
 import { DynamicModule, Module, Type } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
+import { DEFAULT_QUEUE_JOB_OPTIONS } from './constants/queue-job-retention';
 import { SCHEDULER_MODULE_OPTIONS } from './constants/scheduler.constants';
 import { SchedulerFeatureOptions } from './interfaces/scheduler-feature-options.interface';
 import { SchedulerModuleOptions } from './interfaces/scheduler-module-options.interface';
@@ -22,7 +23,8 @@ export class SchedulerModule {
 
 		if (normalizedOptions.enableQueueing) {
 			const rootOptions: BullRootModuleOptions = {
-				connection: normalizedOptions.queueConnection
+				connection: normalizedOptions.queueConnection,
+				defaultJobOptions: { ...DEFAULT_QUEUE_JOB_OPTIONS }
 			};
 			imports.push(BullModule.forRoot(rootOptions));
 
