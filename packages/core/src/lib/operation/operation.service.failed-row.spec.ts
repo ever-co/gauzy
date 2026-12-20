@@ -1,8 +1,13 @@
+import { GqlModuleOptions, GraphQLTypesLoader } from '@nestjs/graphql';
+import { GraphQLFormattedError, locatedError } from 'graphql';
+import { GraphQLApiConfigurationOptions } from '@gauzy/common';
+import { ConfigService } from '@gauzy/config';
 import { toApiErrorBody } from '../core/errors/api-error-body';
 import { ApiException } from '../core/errors/api-exception';
 import { MultiORMEnum } from '../core/utils';
-import { GraphqlExceptionFilter } from '../graphql/errors/graphql-exception.filter';
+import { createGraphqlModuleOptions } from '../graphql/graphql-helper';
 import { IOperationStepDefinition } from './operation.contract';
+import { OperationResolver } from './operation.resolver';
 import { OperationAwaitingRetryError } from './operation.service';
 import { mikroOrmOperationStore, IOperationStore, Row, typeOrmOperationStore } from './testing/operation-store.harness';
 
@@ -25,6 +30,29 @@ import { mikroOrmOperationStore, IOperationStore, Row, typeOrmOperationStore } f
 const TYPE = 'ORDER_CHECKOUT';
 const LEASE_MS = 30_000;
 const WORKER = 'worker-driving';
+
+/** What Apollo calls with every error of a response: the formatted error, then the error it was formatted from. */
+type FormatError = (formatted: GraphQLFormattedError, error: unknown) => GraphQLFormattedError;
+
+/**
+ * The `formatError` the deployment hands Apollo, which renders every error a resolver throws: what a
+ * GraphQL client receives is what this function answers.
+ */
+async function deploymentFormatError(): Promise<FormatError> {
+	const options = (await createGraphqlModuleOptions(
+		{ plugins: [], graphqlConfigOptions: {} } as unknown as ConfigService,
+		{ mergeTypesByPaths: async () => 'type Query { hello: String }' } as unknown as GraphQLTypesLoader,
+		{
+			path: 'graphql',
+			typePaths: [],
+			playground: false,
+			debug: false,
+			resolverModule: class HostModule {}
+		} as GraphQLApiConfigurationOptions
+	)) as GqlModuleOptions & { formatError: FormatError };
+
+	return options.formatError;
+}
 
 /** What the plan's handlers did. */
 interface ITrace {
@@ -98,9 +126,24 @@ describe.each([
 		await store?.close();
 	});
 
-	/** The rows as they stand, to compare before and after a refusal. */
-	async function snapshot(): Promise<{ operation: Row; steps: Row[] }> {
-		return { operation: await store.operationRow(id), steps: await store.stepRows(id) };
+	/**
+	 * The rows exactly as the database holds them, every column and no parsing: status, lease, budgets,
+	 * `lastError`, `state`, `result` and `updatedAt` are compared as stored.
+	 */
+	async function stored(): Promise<{ operation: Row[]; steps: Row[] }> {
+		return {
+			operation: await store.query(`SELECT * FROM "operation" WHERE "id" = ?`, [id]),
+			steps: await store.query(`SELECT * FROM "operation_step" WHERE "operationId" = ? ORDER BY "order"`, [id])
+		};
+	}
+
+	/**
+	 * How many rows the connection has written since it opened: every row an `INSERT`, `UPDATE` or `DELETE`
+	 * touched, a write that kept every value and a write later rolled back included. The store is one in-memory
+	 * database on one connection, so the service writes on the same one.
+	 */
+	async function rowsWritten(): Promise<number> {
+		return Number((await store.query(`SELECT total_changes() AS "written"`))[0].written);
 	}
 
 	it.each([
@@ -109,17 +152,21 @@ describe.each([
 		['compensate', () => store.service.compensate(id, { ownerId: WORKER, leaseMs: LEASE_MS })],
 		['claim', () => store.service.claim(id, WORKER, LEASE_MS)]
 	] as const)('refuses %s and leaves the operation as it was', async (_entry, pass) => {
-		const before = await snapshot();
+		const before = await stored();
 
 		// Control: the row is the legacy shape, with the undo of `reserve` still owed.
-		expect(before.operation).toMatchObject({
+		expect(await store.operationRow(id)).toMatchObject({
 			status: 'FAILED',
 			lockedBy: null,
 			lockedAt: null,
 			leaseExpiresAt: null
 		});
-		expect(before.steps.find((step) => step.name === 'reserve')?.status).toBe('COMPENSATION_FAILED');
+		expect(before.steps.find((step) => step.name === 'reserve')).toMatchObject({
+			status: 'COMPENSATION_FAILED',
+			attemptCount: 0
+		});
 
+		const written = await rowsWritten();
 		const refusal = await pass().then(
 			() => undefined,
 			(error: unknown) => error
@@ -131,28 +178,57 @@ describe.each([
 		expect((refusal as Error).message).toBe(
 			`The operation "${id}" failed and still owes an undo: retry it, and the retry walks that undo.`
 		);
-		expect(await snapshot()).toEqual(before);
+		// Refused on the row read under its lock, before any write: no statement wrote a row, not even one rolled
+		// back with the refusal, and both rows hold exactly what they held.
+		expect(await rowsWritten()).toBe(written);
+		expect(await stored()).toEqual(before);
 		expect(trace).toEqual({ invoked: ['reserve', 'charge'], compensated: ['reserve'] });
 	});
 
-	it('answers an API client with the catalogued code, over REST and GraphQL', async () => {
-		// A client branches on the code, not on the message: a 409 the filters fill in for themselves would
-		// answer `CONCURRENT_MODIFICATION`, which tells a client to try again, and again is not what helps.
-		const refusal = await store.service.resume(id, { ownerId: WORKER, leaseMs: LEASE_MS }).then(
+	it('counts a write that keeps every value, and one rolled back, which is what lets the refusals rely on it', async () => {
+		const written = await rowsWritten();
+
+		await store.query(`UPDATE "operation" SET "status" = "status" WHERE "id" = ?`, [id]);
+		expect(await rowsWritten()).toBe(written + 1);
+
+		await store.query(`SAVEPOINT "probe"`);
+		await store.query(`UPDATE "operation" SET "lockedBy" = 'probe' WHERE "id" = ?`, [id]);
+		await store.query(`ROLLBACK TO "probe"`);
+		await store.query(`RELEASE "probe"`);
+
+		expect(await rowsWritten()).toBe(written + 2);
+		expect(await store.operationRow(id)).toMatchObject({ status: 'FAILED', lockedBy: null });
+	});
+
+	it('answers resumeOperation over GraphQL with the conflict code, and a REST caller the same', async () => {
+		// A client branches on the code, not on the message. A raw driver error reached a GraphQL client as
+		// `INTERNAL_ERROR`, and a 409 without a catalogued code as `CONCURRENT_MODIFICATION`, which tells a
+		// client to try again: neither says that the way out is an operator's retry.
+		const resolver = new OperationResolver(store.service, {} as never);
+		const thrown = await resolver.resumeOperation(id).then(
 			() => undefined,
 			(error: unknown) => error
 		);
 
-		expect(refusal).toBeInstanceOf(ApiException);
-		expect(toApiErrorBody(refusal as ApiException)).toMatchObject({
+		// As Apollo hands it to the deployment. graphql-js wraps the resolver's exception in a located error, as
+		// execution does; Apollo formats that wrapper into a plain object and passes both, the plain one first.
+		const wrapped = locatedError(thrown, undefined, ['resumeOperation']);
+		const formatError = await deploymentFormatError();
+		const answered = formatError({ ...wrapped.toJSON(), extensions: { code: 'INTERNAL_SERVER_ERROR' } }, wrapped);
+
+		expect(answered.message).toBe(
+			`The operation "${id}" failed and still owes an undo: retry it, and the retry walks that undo.`
+		);
+		expect(answered.extensions).toMatchObject({
+			code: 'OPERATION_AWAITING_RETRY',
+			status: 409,
+			details: { operationId: id }
+		});
+		// The REST envelope a route that drives the operation answers with, such as a billing run.
+		expect(toApiErrorBody(thrown as ApiException)).toMatchObject({
 			statusCode: 409,
 			error: 'Conflict',
 			code: 'OPERATION_AWAITING_RETRY',
-			details: { operationId: id }
-		});
-		expect(new GraphqlExceptionFilter().catch(refusal).extensions).toMatchObject({
-			code: 'OPERATION_AWAITING_RETRY',
-			status: 409,
 			details: { operationId: id }
 		});
 	});
