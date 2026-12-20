@@ -373,7 +373,7 @@ export {
 	TimeLogService,
 	TimeLogUpdateCommand
 } from './lib/time-tracking/time-log';
-export type { TimeLogHistoryActor, TimeLogHistoryOptions } from './lib/time-tracking/time-log';
+export type { TimeLogDeleteOptions, TimeLogHistoryActor, TimeLogHistoryOptions } from './lib/time-tracking/time-log';
 export {
 	CreateTimeSlotMinutesCommand,
 	TimeSlotCreateCommand,

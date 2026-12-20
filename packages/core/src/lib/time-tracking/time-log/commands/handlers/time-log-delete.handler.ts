@@ -6,7 +6,7 @@ import { ID } from '@gauzy/contracts';
 import { TimesheetRecalculateCommand } from './../../../timesheet/commands/timesheet-recalculate.command';
 import { UpdateEmployeeTotalWorkedHoursCommand } from '../update-employee-total-worked-hours.command';
 import { TimeSlotBulkDeleteCommand } from './../../../time-slot/commands';
-import { TimeLogDeleteCommand } from '../time-log-delete.command';
+import { TimeLogDeleteCommand, TimeLogDeleteOptions } from '../time-log-delete.command';
 import { deletedChange } from '../../time-log-history';
 import {
 	historySubject,
@@ -48,16 +48,23 @@ export class TimeLogDeleteHandler implements ICommandHandler<TimeLogDeleteComman
 	 * @returns A promise that resolves to a DeleteResult (for hard delete) or UpdateResult (for soft delete).
 	 */
 	public async execute(command: TimeLogDeleteCommand): Promise<DeleteResult | UpdateResult> {
-		const { ids, forceDelete = false, history } = command;
+		const { ids, forceDelete = false, history, options = {} } = command;
 
 		// Step 1: Fetch time logs based on the provided IDs
 		const timeLogs = await this.fetchTimeLogs(ids);
 
-		// Step 2: Delete associated time slots for each time log sequentially
-		await this.deleteTimeSlotsForLogs(timeLogs, forceDelete);
+		// Step 2: Delete associated time slots for each time log sequentially (unless the caller moved them)
+		if (!options.keepTimeSlots) {
+			await this.deleteTimeSlotsForLogs(timeLogs, forceDelete);
+		}
 
 		// Step 3: Perform soft delete or hard delete based on the `forceDelete` flag
-		const updateResult = await this.deleteTimeLogsWithHistory(timeLogs, forceDelete, history);
+		const updateResult = await this.deleteTimeLogsWithHistory(
+			timeLogs,
+			forceDelete,
+			history,
+			options.assertBeforeWrite
+		);
 
 		// Step 4: Recalculate timesheet and employee worked hours after deletion
 		await this.recalculateTimesheetAndEmployeeHours(timeLogs);
@@ -167,21 +174,29 @@ export class TimeLogDeleteHandler implements ICommandHandler<TimeLogDeleteComman
 	 * @param timeLogs - The time logs, as they were before the deletion.
 	 * @param forceDelete - Hard delete instead of soft delete.
 	 * @param history - Given by the route through which a person deletes entries.
+	 * @param assertBeforeWrite - Checked on the entries as read under their locks, before any is deleted (see
+	 * `TimeLogDeleteOptions`): a deletion with a check always runs in a transaction.
 	 */
 	private async deleteTimeLogsWithHistory(
 		timeLogs: TimeLog[],
 		forceDelete: boolean,
-		history: TimeLogHistoryOptions | undefined
+		history: TimeLogHistoryOptions | undefined,
+		assertBeforeWrite?: TimeLogDeleteOptions['assertBeforeWrite']
 	): Promise<DeleteResult | UpdateResult> {
 		const recordsHistory = Boolean(history) && Boolean(this.dataSource);
 		const appendsFactsWithin = Boolean(this.dataSource) && (this.facts?.appendsWithinWrites() ?? false);
-		const writesInTransaction = recordsHistory || appendsFactsWithin;
+		const writesInTransaction = recordsHistory || appendsFactsWithin || Boolean(assertBeforeWrite);
 		if (!writesInTransaction) {
 			return this.deleteThenRecordFacts(timeLogs, forceDelete);
 		}
-		const { result, deleted } = await this.dataSource.transaction(async (manager) => {
+		// A handler built without the data source still checks in a transaction, through its repository's manager
+		const transactions = this.dataSource ?? this.typeOrmTimeLogRepository.manager;
+		const { result, deleted } = await transactions.transaction(async (manager) => {
 			const repository = manager.getRepository(TimeLog);
 			const stored = await this.readStored(repository, timeLogs, true);
+			if (assertBeforeWrite) {
+				await assertBeforeWrite(manager, stored);
+			}
 			const result = await this.deleteTimeLogs(timeLogs, forceDelete, repository);
 			if (recordsHistory) {
 				const records = stored.map((timeLog) => ({

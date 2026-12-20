@@ -96,4 +96,57 @@ describe('TimeLogDeleteHandler: history of a deletion', () => {
 		expect(repository.softDelete).toHaveBeenCalledTimes(1);
 		expect(record).not.toHaveBeenCalled();
 	});
+
+	it('checks the entries as read under their locks before deleting any, in the transaction, history or not', async () => {
+		const stored = [entry('log-1', 'task-login')];
+		const { handler, dataSource, transactionManager, transactionRepository } = setup(stored);
+		const assertBeforeWrite = jest.fn(async () => undefined);
+
+		await handler.execute(
+			new TimeLogDeleteCommand([entry('log-1', 'task-login')], false, undefined, { assertBeforeWrite })
+		);
+
+		expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+		expect(assertBeforeWrite).toHaveBeenCalledWith(transactionManager, stored);
+		expect(transactionRepository.softDelete).toHaveBeenCalledTimes(1);
+	});
+
+	it('deletes nothing, records nothing and recalculates nothing when the check refuses', async () => {
+		const { handler, repository, transactionRepository, record } = setup();
+		const commandBus = (handler as unknown as { _commandBus: { execute: jest.Mock } })._commandBus;
+		const refusal = new Error('approved meanwhile');
+
+		await expect(
+			handler.execute(
+				new TimeLogDeleteCommand(
+					[entry('log-1', 'task-login')],
+					false,
+					{},
+					{
+						keepTimeSlots: true,
+						assertBeforeWrite: async () => {
+							throw refusal;
+						}
+					}
+				)
+			)
+		).rejects.toBe(refusal);
+
+		expect(transactionRepository.softDelete).not.toHaveBeenCalled();
+		expect(repository.softDelete).not.toHaveBeenCalled();
+		expect(record).not.toHaveBeenCalled();
+		expect(commandBus.execute).not.toHaveBeenCalled();
+	});
+
+	it('leaves the time slots of entries whose slots the caller moved', async () => {
+		const { handler } = setup();
+		const commandBus = (handler as unknown as { _commandBus: { execute: jest.Mock } })._commandBus;
+		const holding = new TimeLog({ ...entry('log-1', 'task-login'), timeSlots: [{ id: 'slot-1' } as never] });
+
+		await handler.execute(new TimeLogDeleteCommand([holding], false, {}, { keepTimeSlots: true }));
+
+		const sent = commandBus.execute.mock.calls.map(([command]) => command.constructor.name);
+		expect(sent).not.toContain('TimeSlotBulkDeleteCommand');
+		expect(sent).toContain('TimesheetRecalculateCommand');
+	});
 });
