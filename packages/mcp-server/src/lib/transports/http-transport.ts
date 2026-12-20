@@ -1107,7 +1107,11 @@ export class HttpTransport {
 		if (!req.userContext?.sessionId || id === undefined || id === null) {
 			return undefined;
 		}
-		return createHash('sha256').update(this.callKeyOf(req, id)).digest('hex');
+		// Hashed as JSON, which writes a lone surrogate as an escape: as UTF-8 it would be the replacement character,
+		// and the ids "\ud800" and "\ufffd" one key
+		return createHash('sha256')
+			.update(JSON.stringify(this.callKeyOf(req, id)))
+			.digest('hex');
 	}
 
 	/** Keeps a cancel that named no call in progress, for EARLY_CANCEL_TTL_MS, and EARLY_CANCEL_LIMIT of them at most */

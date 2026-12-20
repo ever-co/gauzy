@@ -236,6 +236,33 @@ describe('HttpTransport — a tool call its caller cancels or leaves, started on
 		expect(await call.answer).toEqual({ status: 204, body: undefined });
 	});
 
+	it('runs a call of a session whose id only looks, in UTF-8, like one the session cancelled before it started', async () => {
+		const asSession = await sessionHeaders();
+		// A lone surrogate, which UTF-8 writes as the replacement character
+		await send('POST', '/sse', cancellation('\ud800'), asSession).answer;
+
+		const call = send('POST', '/sse', toolCall('\ufffd'), asSession);
+		await until(() => calls.length === 1);
+		calls[0]?.answer({ content: [{ type: 'text', text: 'running' }] });
+
+		expect(await call.answer).toEqual({
+			status: 200,
+			body: { jsonrpc: '2.0', id: '\ufffd', result: { content: [{ type: 'text', text: 'running' }] } }
+		});
+	});
+
+	it('CONTROL: does not run the call with the very id its session cancelled before it started', async () => {
+		const asSession = await sessionHeaders();
+		await send('POST', '/sse', cancellation('\ud800'), asSession).answer;
+
+		const call = send('POST', '/sse', toolCall('\ud800'), asSession);
+		// Time enough for the tool call to start, had it been going to
+		await until(() => calls.length > 0, 300);
+
+		expect(calls).toEqual([]);
+		expect(await call.answer).toEqual({ status: 204, body: undefined });
+	});
+
 	it('runs a later call of a caller without a session that has the id of a call it cancelled before', async () => {
 		// No call in progress has the id: the cancel came after its call's answer, say
 		expect((await send('POST', '/sse', cancellation(5), WITH_TOKEN).answer).status).toBe(204);
