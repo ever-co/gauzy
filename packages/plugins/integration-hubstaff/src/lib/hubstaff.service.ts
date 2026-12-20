@@ -1188,8 +1188,9 @@ export class HubstaffService {
 	 */
 	private async storedHubstaffTime(
 		session: IHubstaffSessionToStore,
-		{ integrationId, organizationId, tenantId }: IHubstaffImportScope
+		scope: IHubstaffImportScope
 	): Promise<IHubstaffStoredTime[]> {
+		const { integrationId, organizationId, tenantId } = scope;
 		// SQLite keeps these columns as text, in more than one format: compared as dates, as the platform compares them
 		const sqlite = isSqlite() || isBetterSqlite3();
 		const at = (operator: '<=' | '>=', name: string, value: Date) =>
@@ -1225,6 +1226,20 @@ export class HubstaffService {
 			const written = Math.max(new Date(map.createdAt).getTime(), new Date(map.updatedAt ?? map.createdAt).getTime());
 			importedAt.set(map.gauzyId, Math.max(written, importedAt.get(map.gauzyId) ?? 0));
 		}
+		const sameWork = (row: (typeof rows)[number]) =>
+			(row.projectId ?? null) === (session.projectId ?? null) &&
+			(row.taskId ?? null) === (session.taskId ?? null);
+		const holdsSessionSlots = await this.logsHoldingSessionSlots(
+			session,
+			rows.filter(
+				(row) =>
+					importedAt.has(row.id) &&
+					!sameWork(row) &&
+					new Date(row.startedAt).getTime() <= session.startedAt.getTime() &&
+					new Date(row.stoppedAt).getTime() >= session.stoppedAt.getTime()
+			).map(({ id }) => id),
+			scope
+		);
 		return rows.map((row) => ({
 			importedAt: importedAt.get(row.id),
 			log: {
@@ -1232,11 +1247,40 @@ export class HubstaffService {
 				startedAt: new Date(row.startedAt),
 				stoppedAt: new Date(row.stoppedAt),
 				importedHere: importedAt.has(row.id),
-				sameWork: (row.projectId ?? null) === (session.projectId ?? null) && (row.taskId ?? null) === (session.taskId ?? null),
+				sameWork: sameWork(row),
 				locked: isLockedTimesheet(row.timesheet),
-				edited: isEditedSince(row, importedAt.get(row.id))
+				edited: isEditedSince(row, importedAt.get(row.id)),
+				holdsSessionSlots: holdsSessionSlots.has(row.id)
 			}
 		}));
+	}
+
+	/**
+	 * Of some logs of other work over a session's time, those that hold every one of the session's time slots as this
+	 * connection imported them: the combined logs of imports made before time was kept per person and task. A log this
+	 * import stored for another task over the same time holds its own slots, not the session's.
+	 */
+	private async logsHoldingSessionSlots(
+		session: IHubstaffSessionToStore,
+		logIds: ID[],
+		scope: IHubstaffImportScope
+	): Promise<Set<ID>> {
+		const holding = new Set<ID>();
+		if (!logIds.length) {
+			return holding;
+		}
+		const sessionSlotIds = await this.liveSlotIdsOf(await this.timeSlotIdsOf(session.timeSlots, scope), scope);
+		const sessionSlots = new Set(session.timeSlots.map(({ id }) => String(id))).size;
+		if (!sessionSlotIds.length || sessionSlotIds.length < sessionSlots) {
+			return holding;
+		}
+		for (const logId of logIds) {
+			const held = new Set(await this.timeSlotIdsOfLogs([logId], scope));
+			if (sessionSlotIds.every((id) => held.has(id))) {
+				holding.add(logId);
+			}
+		}
+		return holding;
 	}
 
 	/**
@@ -1396,6 +1440,39 @@ export class HubstaffService {
 			where: { entity: IntegrationEntity.TIME_SLOT, integrationId, organizationId, tenantId, sourceId: In(sourceIds) }
 		});
 		return maps.map(({ gauzyId }) => gauzyId);
+	}
+
+	/**
+	 * The live slots behind some of the platform's slots. The platform merges the slots of one person and ten minutes
+	 * (`TimeSlotMergeHandler` keeps the first and deletes the others, leaving their maps as they were): a merged slot
+	 * is followed to the one kept, which holds its time now. A slot deleted for good cannot be followed and is left
+	 * out.
+	 */
+	private async liveSlotIdsOf(ids: ID[], { tenantId }: IHubstaffImportScope): Promise<ID[]> {
+		if (!ids.length) {
+			return [];
+		}
+		const slots = this._timeLogService.typeOrmTimeLogRepository.manager.getRepository(TimeSlot);
+		const found = await slots.find({ where: { id: In(ids), tenantId }, withDeleted: true });
+		const live: ID[] = [];
+		for (const slot of found) {
+			if (!slot.deletedAt) {
+				live.push(slot.id as ID);
+				continue;
+			}
+			const kept = await slots.findOne({
+				where: {
+					tenantId,
+					organizationId: slot.organizationId,
+					employeeId: slot.employeeId,
+					startedAt: slot.startedAt
+				}
+			});
+			if (kept) {
+				live.push(kept.id as ID);
+			}
+		}
+		return live;
 	}
 
 	/** The slots some logs hold. */

@@ -29,6 +29,8 @@ export class HubstaffController {
 	 * @param integrationId The connection the request names, if any.
 	 * @param token The token the client sent, if any.
 	 * @param budget What the request may wait for Hubstaff in total: a sync's two hours unless a person waits on it.
+	 * @throws BadRequestException for a connection id that is not a UUID, and for a request that names no connection
+	 * and sends no token.
 	 */
 	private async access(
 		integrationId: unknown,
@@ -39,11 +41,13 @@ export class HubstaffController {
 		if (named && (typeof integrationId !== 'string' || !isUUID(integrationId))) {
 			throw new BadRequestException('integrationId must be a UUID');
 		}
-		return await this._hubstaffService.accessFor(
-			named ? (integrationId as ID) : undefined,
-			typeof token === 'string' ? token : undefined,
-			budget
-		);
+		if (named) {
+			return await this._hubstaffService.accessFor(integrationId as ID, undefined, budget);
+		}
+		if (typeof token !== 'string' || token.trim() === '') {
+			throw new BadRequestException('Name a Hubstaff integration or send a Hubstaff token');
+		}
+		return await this._hubstaffService.accessFor(undefined, token, budget);
 	}
 
 	/**

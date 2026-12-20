@@ -228,6 +228,24 @@ describe('HubstaffCredentialService', () => {
 			expect(store.repository.save).not.toHaveBeenCalled();
 		});
 
+		it('answers a renewed token Hubstaff refuses too with the expired code, after one more call', async () => {
+			const store = storedSettings();
+			const { service, http } = credentials(store);
+			const call = jest.fn(async (_token: string): Promise<unknown> => {
+				throw new HubstaffRequestException({ status: 401, method: 'GET', path: 'organizations' });
+			});
+
+			const thrown = await service.withAccessToken(access(), call).catch((error: unknown) => error);
+
+			expect(thrown).toBeInstanceOf(HubstaffAuthorizationExpiredException);
+			expect((thrown as HttpException).getResponse()).toMatchObject({
+				code: HubstaffErrorCode.AUTHORIZATION_EXPIRED
+			});
+			expect(http.post).toHaveBeenCalledTimes(1);
+			expect(call.mock.calls.map(([token]) => token)).toEqual([SECRETS.access, SECRETS.issuedAccess]);
+			expect(JSON.stringify(logged)).not.toContain(SECRETS.issuedAccess);
+		});
+
 		it('keeps the stored refresh token when Hubstaff does not send a new one', async () => {
 			const store = storedSettings();
 			const { service } = credentials(store, jest.fn(() => of({ data: { access_token: SECRETS.issuedAccess } })));
@@ -445,6 +463,32 @@ describe('HubstaffCredentialService', () => {
 			expect(store.repository.manager.transaction).toHaveBeenCalledTimes(1);
 			expect(store.value('access_token')).toBe(SECRETS.access);
 			expect(store.value('refresh_token')).toBe(SECRETS.refresh);
+		});
+
+		it('stores nothing over a connection authorized again while Hubstaff answered, using its token', async () => {
+			const store = storedSettings();
+			// The authorization given again replaces the settings while the renewal waits for Hubstaff
+			const post = jest.fn(() => {
+				const kept = store.rows.filter((row) => row.integrationId !== CONNECTION);
+				const replaced = store.rows
+					.filter((row) => row.integrationId === CONNECTION)
+					.map((row) => ({ ...row, id: `again-${row.id}` }));
+				for (const row of replaced) {
+					if (row.settingsName === 'access_token') row.settingsValue = 'authorized-again-access';
+					if (row.settingsName === 'refresh_token') row.settingsValue = 'authorized-again-refresh';
+				}
+				store.rows.splice(0, store.rows.length, ...kept, ...replaced);
+				return of({ data: { access_token: SECRETS.issuedAccess, refresh_token: SECRETS.issuedRefresh } });
+			});
+			const { service } = credentials(store, post);
+			const call = hubstaffCall(SECRETS.access);
+
+			await expect(service.withAccessToken(access(), call)).resolves.toEqual({
+				calledWith: 'authorized-again-access'
+			});
+			expect(store.value('access_token')).toBe('authorized-again-access');
+			expect(store.value('refresh_token')).toBe('authorized-again-refresh');
+			expect(store.repository.save).not.toHaveBeenCalled();
 		});
 
 		it('answers a failed save with 400, without the tokens it was saving', async () => {

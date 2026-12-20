@@ -51,7 +51,7 @@ describe('HubstaffController — which token a request uses', () => {
 
 		await hubstaff.getOrganizations(CONNECTION, CLIENT_TOKEN);
 
-		expect(service.accessFor).toHaveBeenCalledWith(CONNECTION, CLIENT_TOKEN, expect.any(HubstaffWaitBudget));
+		expect(service.accessFor).toHaveBeenCalledWith(CONNECTION, undefined, expect.any(HubstaffWaitBudget));
 		expect(service.fetchOrganizations).toHaveBeenCalledWith(connection);
 	});
 
@@ -122,6 +122,22 @@ describe('HubstaffController — which token a request uses', () => {
 
 		await expect(hubstaff.getOrganizations('not-a-uuid' as never, CLIENT_TOKEN)).rejects.toBeInstanceOf(BadRequestException);
 		expect(service.fetchOrganizations).not.toHaveBeenCalled();
+	});
+
+	it('answers 400 for a request that names no connection and sends no token, before any Hubstaff call', async () => {
+		const { service, controller: hubstaff } = controller();
+
+		for (const token of [undefined, '', '   ', ['a', 'b']]) {
+			await expect(hubstaff.getOrganizations(undefined, token as never)).rejects.toBeInstanceOf(
+				BadRequestException
+			);
+			await expect(hubstaff.getProjects('42', undefined, token as never)).rejects.toBeInstanceOf(
+				BadRequestException
+			);
+		}
+		expect(service.accessFor).not.toHaveBeenCalled();
+		expect(service.fetchOrganizations).not.toHaveBeenCalled();
+		expect(service.fetchOrganizationProjects).not.toHaveBeenCalled();
 	});
 
 	it('keeps the token and refresh routes for existing API clients', async () => {

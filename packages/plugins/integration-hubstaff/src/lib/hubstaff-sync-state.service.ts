@@ -9,7 +9,7 @@ import {
 	IIntegrationTenant,
 	IntegrationEnum
 } from '@gauzy/contracts';
-import { IntegrationTenantService, isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
+import { IntegrationTenantService, isUniqueViolation, isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
 import { HubstaffSyncState, TypeOrmHubstaffSyncStateRepository } from './entities/hubstaff-sync-state.entity';
 import { absentAsNull } from './hubstaff-records';
 
@@ -111,8 +111,14 @@ export class HubstaffSyncStateService {
 	async updateOptions(integrationId: ID, input: IHubstaffSyncOptionsInput): Promise<IHubstaffSyncState> {
 		const options = checkedSyncOptions(input ?? {});
 		const connection = await this.connectionOf(integrationId);
-		if (!Object.keys(options).length) {
-			return stateOf(connection.id, await this.rowOf(connection));
+		const current = stateOf(connection.id, await this.rowOf(connection));
+		// Options sent again with their values, or with their defaults, write nothing. A change writes every option
+		// given, not only those that differ from the state read: two changes at once end as one of them, whole.
+		const changes = Object.entries(options).some(
+			([name, value]) => current[name as keyof IHubstaffSyncState] !== value
+		);
+		if (!changes) {
+			return current;
 		}
 		await this.write(connection, options);
 		const row = await this.rowOf(connection);
@@ -164,7 +170,14 @@ export class HubstaffSyncStateService {
 				);
 				return;
 			} catch (error) {
-				if (!(await this.rowOf(connection))) {
+				// Only a first row another request made meanwhile is written over: any other failure is this save's
+				// own, and so is one whose row cannot be read after it
+				const lostRace = isUniqueViolation(error) && !!(await this.rowOf(connection).catch(() => null));
+				if (!lostRace) {
+					// The connection was removed while its first row was written: its key refused the row
+					if (!(await this.stillStored(connection))) {
+						throw new NotFoundException('Hubstaff integration not found');
+					}
 					throw error;
 				}
 			}
@@ -184,6 +197,21 @@ export class HubstaffSyncStateService {
 			throw new NotFoundException('Hubstaff integration not found');
 		}
 		return connection;
+	}
+
+	/** Whether a connection read before is still stored; when that cannot be read, it is taken as stored. */
+	private async stillStored(connection: IIntegrationTenant): Promise<boolean> {
+		try {
+			return Boolean(
+				await this._integrationTenants
+					.findOneByOptions({
+						where: { id: connection.id, tenantId: connection.tenantId, name: IntegrationEnum.HUBSTAFF }
+					})
+					.catch(absentAsNull)
+			);
+		} catch {
+			return true;
+		}
 	}
 
 	private rowOf(connection: IIntegrationTenant): Promise<HubstaffSyncState | null> {

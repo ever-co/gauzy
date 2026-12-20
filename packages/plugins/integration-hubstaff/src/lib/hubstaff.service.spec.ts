@@ -430,7 +430,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		afterGrowth = {} as Record<string, Record<string, unknown>>,
 		grownAt = at('12:30'),
 		slotsBefore = ['slot-a', 'slot-b'],
-		slotsAfter = ['slot-a', 'slot-b']
+		slotsAfter = ['slot-a', 'slot-b'],
+		mergedSlots = {} as Record<string, string>
 	} = {}) => {
 		const commands: any[] = [];
 		let slotReads = 0;
@@ -500,7 +501,22 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 							delete: async (where: unknown) => dropped.push({ entity, where }),
 							softDelete: async (where: unknown) => dropped.push({ entity, where })
 						})
-					})
+					}),
+				// The platform's slots: one merged into another is deleted, and the one kept has its start
+				getRepository: () => ({
+					find: async ({ where }: any) =>
+						(where.id.value as string[]).map((id) => ({
+							id,
+							deletedAt: mergedSlots[id] ? at('11:00') : null,
+							employeeId: 'employee-7',
+							organizationId: 'org-1',
+							startedAt: `start-of-${id}`
+						})),
+					findOne: async ({ where }: any) => {
+						const merged = Object.keys(mergedSlots).find((id) => where.startedAt === `start-of-${id}`);
+						return merged ? { id: mergedSlots[merged] } : null;
+					}
+				})
 			}
 		};
 		const service = new HubstaffService(
@@ -538,6 +554,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		};
 	};
 	const ofType = (commands: any[], type: Function) => commands.filter((command) => command instanceof type);
+	/** The session's slots as `setup` stores them by default. */
+	const SESSION_SLOTS = [{ id: 'slot-a' }, { id: 'slot-b' }];
 
 	afterEach(() => jest.restoreAllMocks());
 
@@ -806,7 +824,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 
 	it('maps a session to the combined log an earlier import stored for touching tasks, and creates nothing', async () => {
 		const { run, commands, slots } = setup({
-			rows: [row('combined', '09:00', '10:00', { taskId: 'task-other' })],
+			// It holds the session's own slots, as the earlier import stored them
+			rows: [row('combined', '09:00', '10:00', { taskId: 'task-other', timeSlots: SESSION_SLOTS })],
 			importedIds: ['combined']
 		});
 
@@ -816,6 +835,58 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(commands[0]).toBeInstanceOf(IntegrationMapSyncEntityCommand);
 		expect(commands[0].input).toEqual(expect.objectContaining({ gauzyId: 'combined', sourceId: '501' }));
 		expect(slots).not.toHaveBeenCalled();
+	});
+
+	it('maps a session to the combined log that holds the slot one of its slots was merged into', async () => {
+		const { run, commands, slots } = setup({
+			// The platform merged slot-b into another slot of the same ten minutes, which the combined log holds
+			rows: [
+				row('combined', '09:00', '10:00', {
+					taskId: 'task-other',
+					timeSlots: [{ id: 'slot-a' }, { id: 'slot-kept' }]
+				})
+			],
+			importedIds: ['combined'],
+			mergedSlots: { 'slot-b': 'slot-kept' }
+		});
+
+		await run('09:20', '09:40');
+
+		expect(commands).toHaveLength(1);
+		expect(commands[0]).toBeInstanceOf(IntegrationMapSyncEntityCommand);
+		expect(commands[0].input).toEqual(expect.objectContaining({ gauzyId: 'combined', sourceId: '501' }));
+		expect(slots).not.toHaveBeenCalled();
+	});
+
+	it('stores a session beside another task’s log over part of its time, so none of its time is lost', async () => {
+		const { run, commands, slots } = setup({
+			rows: [row('other-task', '09:00', '09:10', { taskId: 'task-other', timeSlots: SESSION_SLOTS })],
+			importedIds: ['other-task']
+		});
+
+		await run('09:05', '09:15');
+
+		const [created] = ofType(commands, IntegrationMapSyncTimeLogCommand);
+		expect(created.input.entity).toEqual(
+			expect.objectContaining({ taskId: 'task-900', startedAt: at('09:05'), stoppedAt: at('09:15') })
+		);
+		expect(ofType(commands, IntegrationMapSyncEntityCommand)).toHaveLength(0);
+		expect(slots).toHaveBeenCalledTimes(1);
+	});
+
+	it('stores a session beside another task’s log over all of its time that does not hold its slots', async () => {
+		for (const slotsBefore of [[], ['slot-a', 'slot-b']]) {
+			const { run, commands } = setup({
+				rows: [row('other-task', '09:00', '10:00', { taskId: 'task-other' })],
+				importedIds: ['other-task'],
+				slotsBefore
+			});
+
+			await run('09:20', '09:40');
+
+			expect(ofType(commands, IntegrationMapSyncTimeLogCommand)).toHaveLength(1);
+			expect(ofType(commands, IntegrationMapSyncEntityCommand)).toHaveLength(0);
+		}
 	});
 
 	it('leaves a session whose log a person deleted as they left it', async () => {
