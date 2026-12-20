@@ -13,6 +13,7 @@ import {
 } from '@gauzy/contracts';
 import { PermissionGuard, Permissions, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
 import { HubstaffAccess, HubstaffService, IHubstaffAccessTokenResponse } from './hubstaff.service';
+import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 
 @ApiTags('Hubstaff Integrations')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
@@ -27,15 +28,22 @@ export class HubstaffController {
 	 *
 	 * @param integrationId The connection the request names, if any.
 	 * @param token The token the client sent, if any.
+	 * @param budget What the request may wait for Hubstaff in total: a sync's two hours unless a person waits on it.
 	 */
-	private async access(integrationId: unknown, token: unknown): Promise<HubstaffAccess> {
-		if (integrationId === undefined || integrationId === null || integrationId === '') {
-			return typeof token === 'string' ? token : undefined;
-		}
-		if (typeof integrationId !== 'string' || !isUUID(integrationId)) {
+	private async access(
+		integrationId: unknown,
+		token: unknown,
+		budget: HubstaffWaitBudget = HubstaffWaitBudget.forSync()
+	): Promise<HubstaffAccess> {
+		const named = !(integrationId === undefined || integrationId === null || integrationId === '');
+		if (named && (typeof integrationId !== 'string' || !isUUID(integrationId))) {
 			throw new BadRequestException('integrationId must be a UUID');
 		}
-		return await this._hubstaffService.accessFor(integrationId);
+		return await this._hubstaffService.accessFor(
+			named ? (integrationId as ID) : undefined,
+			typeof token === 'string' ? token : undefined,
+			budget
+		);
 	}
 
 	/**
@@ -89,7 +97,10 @@ export class HubstaffController {
 		@Query('integrationId') integrationId: ID,
 		@Query('token') token: string
 	): Promise<IHubstaffOrganization[]> {
-		return await this._hubstaffService.fetchOrganizations(await this.access(integrationId, token));
+		// A person waits on the page for this list: at most twenty seconds for Hubstaff, then 429.
+		return await this._hubstaffService.fetchOrganizations(
+			await this.access(integrationId, token, HubstaffWaitBudget.forPage())
+		);
 	}
 
 	/**
@@ -107,7 +118,7 @@ export class HubstaffController {
 		@Query('token') token: string
 	): Promise<IHubstaffProject[]> {
 		return await this._hubstaffService.fetchOrganizationProjects({
-			token: await this.access(integrationId, token),
+			token: await this.access(integrationId, token, HubstaffWaitBudget.forPage()),
 			organizationId
 		});
 	}

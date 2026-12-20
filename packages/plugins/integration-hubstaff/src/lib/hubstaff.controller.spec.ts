@@ -11,7 +11,8 @@ jest.mock('@gauzy/core', () => ({
 }));
 jest.mock('./hubstaff.service', () => ({ HubstaffService: class HubstaffService {} }));
 import { HubstaffController } from './hubstaff.controller';
-import { HubstaffConnectionAccess } from './hubstaff-credential.service';
+import { HubstaffBearerAccess, HubstaffConnectionAccess } from './hubstaff-credential.service';
+import { HUBSTAFF_PAGE_WAIT_BUDGET_MS, HUBSTAFF_SYNC_WAIT_BUDGET_MS, HubstaffWaitBudget } from './hubstaff-request-pacer';
 
 const CONNECTION = '11111111-1111-4111-8111-111111111111';
 const CLIENT_TOKEN = 'tok-FROM-THE-CLIENT';
@@ -25,7 +26,10 @@ describe('HubstaffController — which token a request uses', () => {
 
 	function controller() {
 		const service = {
-			accessFor: jest.fn(async (integrationId: string) => {
+			accessFor: jest.fn(async (integrationId: string | undefined, token: string | undefined, budget: HubstaffWaitBudget) => {
+				if (integrationId === undefined) {
+					return new HubstaffBearerAccess(token, budget);
+				}
 				if (integrationId !== CONNECTION) {
 					throw new NotFoundException('Hubstaff integration not found');
 				}
@@ -47,7 +51,7 @@ describe('HubstaffController — which token a request uses', () => {
 
 		await hubstaff.getOrganizations(CONNECTION, CLIENT_TOKEN);
 
-		expect(service.accessFor).toHaveBeenCalledWith(CONNECTION);
+		expect(service.accessFor).toHaveBeenCalledWith(CONNECTION, CLIENT_TOKEN, expect.any(HubstaffWaitBudget));
 		expect(service.fetchOrganizations).toHaveBeenCalledWith(connection);
 	});
 
@@ -56,8 +60,9 @@ describe('HubstaffController — which token a request uses', () => {
 
 		await hubstaff.getOrganizations(undefined, CLIENT_TOKEN);
 
-		expect(service.accessFor).not.toHaveBeenCalled();
-		expect(service.fetchOrganizations).toHaveBeenCalledWith(CLIENT_TOKEN);
+		const [access] = service.fetchOrganizations.mock.calls[0] as unknown as [HubstaffBearerAccess];
+		expect(access).toBeInstanceOf(HubstaffBearerAccess);
+		expect(access.token).toBe(CLIENT_TOKEN);
 	});
 
 	it('lists projects with the connection’s token', async () => {
@@ -85,6 +90,23 @@ describe('HubstaffController — which token a request uses', () => {
 		await hubstaff.autoSync(CONNECTION, { token: CLIENT_TOKEN, sourceId: 7 });
 
 		expect(service.autoSync).toHaveBeenCalledWith({ sourceId: 7, integrationId: CONNECTION, token: connection });
+	});
+
+	it('lets the pickers a person waits on wait twenty seconds for Hubstaff, and the syncs two hours', async () => {
+		const { service, controller: hubstaff } = controller();
+
+		await hubstaff.getOrganizations(CONNECTION, undefined);
+		await hubstaff.getProjects('42', CONNECTION, undefined);
+		await hubstaff.syncProjects({ integrationId: CONNECTION, projects: [] });
+		await hubstaff.autoSync(CONNECTION, {});
+
+		const budgets = service.accessFor.mock.calls.map(([, , budget]) => (budget as HubstaffWaitBudget).limitMs);
+		expect(budgets).toEqual([
+			HUBSTAFF_PAGE_WAIT_BUDGET_MS,
+			HUBSTAFF_PAGE_WAIT_BUDGET_MS,
+			HUBSTAFF_SYNC_WAIT_BUDGET_MS,
+			HUBSTAFF_SYNC_WAIT_BUDGET_MS
+		]);
 	});
 
 	it('answers 404 for a connection of another tenant', async () => {

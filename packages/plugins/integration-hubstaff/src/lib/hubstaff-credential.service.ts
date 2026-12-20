@@ -22,6 +22,7 @@ import {
 } from '@gauzy/core';
 import type { IntegrationSetting } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
+import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 import {
 	describeHubstaffFailure,
 	formatHubstaffFailure,
@@ -31,17 +32,26 @@ import {
 
 /**
  * The connection whose stored access a Hubstaff call is made with. Its token is read on the server for each call and
- * renewed there; a client never holds it.
+ * renewed there; a client never holds it. Its budget is what the calls made with it may still wait for Hubstaff.
  */
 export class HubstaffConnectionAccess {
-	constructor(readonly integrationId: ID, readonly tenantId: ID) {}
+	constructor(
+		readonly integrationId: ID,
+		readonly tenantId: ID,
+		readonly budget: HubstaffWaitBudget = HubstaffWaitBudget.forSync()
+	) {}
+}
+
+/** The token an API client that names no connection sent, used as it is, with what its calls may wait. */
+export class HubstaffBearerAccess {
+	constructor(readonly token: string, readonly budget: HubstaffWaitBudget = HubstaffWaitBudget.forSync()) {}
 }
 
 /**
  * What a Hubstaff call is authorized with: a connection, whose stored token the server reads and renews, or, for an
- * API client that names no connection, the token it sent, used as it is.
+ * API client that names no connection, the token it sent (bare, it may wait as long as a sync).
  */
-export type HubstaffAccess = string | HubstaffConnectionAccess;
+export type HubstaffAccess = string | HubstaffBearerAccess | HubstaffConnectionAccess;
 
 /** What the refresh route answers: the short-lived access token and its metadata, never the refresh token. */
 export interface IHubstaffAccessTokenResponse {
@@ -132,12 +142,16 @@ export class HubstaffCredentialService {
 	 * with no signed-in caller, reach every connection of the tenant.
 	 *
 	 * @param integrationId The connection.
-	 * @param tenantId The tenant it must belong to; the caller's by default.
+	 * @param options.tenantId The tenant it must belong to; the caller's by default.
+	 * @param options.budget What its calls may wait for Hubstaff in total; a sync's two hours by default.
 	 * @throws NotFoundException when the tenant has no such connection with a stored token, or it lies outside the
 	 * caller's organization boundary.
 	 */
-	async connection(integrationId: ID, tenantId: ID = RequestContext.currentTenantId()): Promise<HubstaffConnectionAccess> {
-		const access = new HubstaffConnectionAccess(integrationId, tenantId);
+	async connection(
+		integrationId: ID,
+		{ tenantId = RequestContext.currentTenantId(), budget = HubstaffWaitBudget.forSync() }: { tenantId?: ID; budget?: HubstaffWaitBudget } = {}
+	): Promise<HubstaffConnectionAccess> {
+		const access = new HubstaffConnectionAccess(integrationId, tenantId, budget);
 		const stored = tenantId ? await this.read(access) : undefined;
 		if (!stored?.values.access_token || !isWithinOrganizationBoundary(stored.organizationId)) {
 			throw new NotFoundException('Hubstaff integration not found');

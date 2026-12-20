@@ -98,13 +98,15 @@ export class HubstaffAuthorizationExpiredException extends HttpException {
 }
 
 /**
- * Throws `error` again, as it is, when it says the connection must be authorized again: a step that wraps its
- * failures into its own `400` would otherwise hide the code the page acts on.
+ * Throws `error` again, as it is, when it is one of Hubstaff's refusals a client acts on: an authorization to give
+ * again (`401`) or a limit to wait out (`429`). A step that wraps its failures into its own `400` would otherwise
+ * hide the code the page acts on.
  *
  * @param error What a step caught.
  */
-export function keepAuthorizationExpired(error: unknown): void {
-	if (error instanceof HubstaffAuthorizationExpiredException) {
+export function keepHubstaffRefusal(error: unknown): void {
+	const code = error instanceof HttpException ? (error.getResponse() as { code?: unknown })?.code : undefined;
+	if (code === HubstaffErrorCode.AUTHORIZATION_EXPIRED || code === HubstaffErrorCode.RATE_LIMITED) {
 		throw error;
 	}
 }

@@ -1,0 +1,253 @@
+import { HttpException, HttpStatus } from '@nestjs/common';
+import { HubstaffErrorCode } from '@gauzy/contracts';
+
+/** The shortest gap between two requests of one connection. */
+export const HUBSTAFF_MIN_SPACING_MS = 1_000;
+
+/** The gap between two requests of one connection while Hubstaff states no limit. */
+export const HUBSTAFF_DEFAULT_SPACING_MS = 4_000;
+
+/** The longest single wait a "too many requests" answer is honoured with. */
+export const HUBSTAFF_MAX_RETRY_AFTER_MS = 15 * 60_000;
+
+/** How long a sync, through a run or the existing sync routes, may wait for Hubstaff in total. */
+export const HUBSTAFF_SYNC_WAIT_BUDGET_MS = 2 * 60 * 60_000;
+
+/** How long a read a person waits for on the page (the organization and project pickers) may wait in total. */
+export const HUBSTAFF_PAGE_WAIT_BUDGET_MS = 20_000;
+
+/** How many connections the pacer remembers; the least recently used is forgotten past it. */
+export const HUBSTAFF_PACER_MAX_ENTRIES = 1_000;
+
+/**
+ * How long one sync or one page read may still wait for Hubstaff: a "too many requests" pause, a retry's back-off
+ * and the spacing between requests all count against it. Once spent, the read ends with
+ * {@link HubstaffRateLimitedException} instead of waiting on.
+ */
+export class HubstaffWaitBudget {
+	private spentMs = 0;
+
+	constructor(readonly limitMs: number) {}
+
+	/** A budget for a sync: two hours. */
+	static forSync(): HubstaffWaitBudget {
+		return new HubstaffWaitBudget(HUBSTAFF_SYNC_WAIT_BUDGET_MS);
+	}
+
+	/** A budget for a read a person waits for on the page: twenty seconds. */
+	static forPage(): HubstaffWaitBudget {
+		return new HubstaffWaitBudget(HUBSTAFF_PAGE_WAIT_BUDGET_MS);
+	}
+
+	/** The time left. */
+	get remainingMs(): number {
+		return Math.max(0, this.limitMs - this.spentMs);
+	}
+
+	/** The time waited so far. */
+	get waitedMs(): number {
+		return this.spentMs;
+	}
+
+	/**
+	 * Takes `ms` from the budget.
+	 *
+	 * @param ms The wait about to be made.
+	 * @param until When Hubstaff said requests are accepted again, for the refusal.
+	 * @throws HubstaffRateLimitedException when the wait does not fit in what is left.
+	 */
+	spend(ms: number, until?: Date): void {
+		if (ms > this.remainingMs) {
+			throw new HubstaffRateLimitedException(until ?? new Date(Date.now() + ms));
+		}
+		this.spentMs += ms;
+	}
+}
+
+/**
+ * The answer to a read that would have to wait for Hubstaff longer than it may: `429` with
+ * {@link HubstaffErrorCode.RATE_LIMITED} and the time Hubstaff gave.
+ */
+export class HubstaffRateLimitedException extends HttpException {
+	constructor(readonly retryAt: Date) {
+		super(
+			{
+				statusCode: HttpStatus.TOO_MANY_REQUESTS,
+				code: HubstaffErrorCode.RATE_LIMITED,
+				message: 'Hubstaff is limiting requests. Try again later.',
+				retryAt: retryAt.toISOString()
+			},
+			HttpStatus.TOO_MANY_REQUESTS
+		);
+		this.name = 'HubstaffRateLimitedException';
+	}
+}
+
+/** What one connection's pace stands at. */
+interface IPace {
+	/** When its next request may leave. */
+	nextAt: number;
+	/** The gap to keep after the request in flight. */
+	spacingMs: number;
+	/** The tail of its queue: requests of one connection leave one after the other. */
+	queue: Promise<void>;
+}
+
+/**
+ * Reads one header whatever its case: a plain object of headers, or an `AxiosHeaders`.
+ *
+ * @param headers The answer's headers.
+ * @param names The names to try, in order.
+ */
+export function readHeader(headers: unknown, ...names: string[]): string | undefined {
+	if (!headers || typeof headers !== 'object') {
+		return undefined;
+	}
+	const entries = Object.entries(
+		typeof (headers as { toJSON?: () => object }).toJSON === 'function'
+			? (headers as { toJSON: () => object }).toJSON()
+			: (headers as object)
+	);
+	for (const name of names) {
+		const found = entries.find(([key]) => key.toLowerCase() === name.toLowerCase());
+		if (found && found[1] !== undefined && found[1] !== null) {
+			return String(Array.isArray(found[1]) ? found[1][0] : found[1]);
+		}
+	}
+	return undefined;
+}
+
+/**
+ * How long Hubstaff asked to wait, from `Retry-After` (seconds or an HTTP date) or, failing that, the limit's reset.
+ *
+ * @param headers The "too many requests" answer's headers.
+ * @param now The time now.
+ * @returns The wait, in milliseconds, or `undefined` when Hubstaff gave none.
+ */
+export function retryAfterMs(headers: unknown, now = Date.now()): number | undefined {
+	const retryAfter = readHeader(headers, 'retry-after');
+	if (retryAfter !== undefined) {
+		const seconds = Number(retryAfter);
+		if (Number.isFinite(seconds)) {
+			return Math.max(0, seconds * 1000);
+		}
+		const at = Date.parse(retryAfter);
+		if (Number.isFinite(at)) {
+			return Math.max(0, at - now);
+		}
+	}
+	const reset = resetMs(headers, now);
+	return reset;
+}
+
+/** When the limit resets, from `RateLimit-Reset` / `X-RateLimit-Reset`: seconds from now, or an epoch time. */
+function resetMs(headers: unknown, now: number): number | undefined {
+	const reset = Number(readHeader(headers, 'ratelimit-reset', 'x-ratelimit-reset'));
+	if (!Number.isFinite(reset) || reset < 0) {
+		return undefined;
+	}
+	// Values past a billion are epoch seconds; smaller ones are seconds from now.
+	return reset > 1e9 ? Math.max(0, reset * 1000 - now) : reset * 1000;
+}
+
+/**
+ * The gap to keep before a connection's next request, from what Hubstaff said about its limit: the time left until
+ * the limit resets shared out over the requests that remain, never under one second; four seconds when Hubstaff
+ * said nothing; the whole time until the reset when no request remains.
+ *
+ * @param headers The last answer's headers.
+ * @param now The time now.
+ */
+export function spacingFrom(headers: unknown, now = Date.now()): number {
+	const remaining = Number(readHeader(headers, 'ratelimit-remaining', 'x-ratelimit-remaining'));
+	const reset = resetMs(headers, now);
+	if (!Number.isFinite(remaining) || reset === undefined) {
+		return HUBSTAFF_DEFAULT_SPACING_MS;
+	}
+	if (remaining <= 0) {
+		return Math.max(HUBSTAFF_MIN_SPACING_MS, reset);
+	}
+	return Math.max(HUBSTAFF_MIN_SPACING_MS, Math.ceil(reset / remaining));
+}
+
+/**
+ * Paces the requests of each Hubstaff connection on their own. Requests of one connection leave one at a time,
+ * spaced by what Hubstaff last said about its limit; a connection's pace never delays a request of another
+ * connection, organization or tenant. It remembers at most {@link HUBSTAFF_PACER_MAX_ENTRIES} connections.
+ */
+export class HubstaffRequestPacer {
+	private readonly paces = new Map<string, IPace>();
+
+	constructor(
+		private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+		private readonly now: () => number = Date.now
+	) {}
+
+	/**
+	 * Runs `request` in the connection's turn: after the requests of the same connection before it, and after the
+	 * gap Hubstaff's limit asks for. The gap is taken from `budget`.
+	 *
+	 * @param key The connection (tenant and connection id).
+	 * @param budget What the caller may still wait.
+	 * @param request The request; it answers the headers the next gap is read from.
+	 */
+	async inTurn<T>(key: string, budget: HubstaffWaitBudget, request: () => Promise<{ result: T; headers?: unknown }>): Promise<T> {
+		const pace = this.pace(key);
+		const previous = pace.queue;
+		let done: () => void = () => undefined;
+		pace.queue = new Promise<void>((resolve) => (done = resolve));
+		try {
+			await previous;
+			const wait = Math.max(0, pace.nextAt - this.now());
+			if (wait > 0) {
+				budget.spend(wait, new Date(pace.nextAt));
+				await this.sleep(wait);
+			}
+			try {
+				const { result, headers } = await request();
+				pace.spacingMs = spacingFrom(headers, this.now());
+				return result;
+			} catch (error) {
+				pace.spacingMs = Math.max(pace.spacingMs, HUBSTAFF_DEFAULT_SPACING_MS);
+				throw error;
+			} finally {
+				pace.nextAt = this.now() + pace.spacingMs;
+			}
+		} finally {
+			done();
+		}
+	}
+
+	/**
+	 * Holds every request of the connection until `untilMs`, as a "too many requests" answer asks.
+	 *
+	 * @param key The connection.
+	 * @param untilMs When requests may leave again.
+	 */
+	holdUntil(key: string, untilMs: number): void {
+		const pace = this.pace(key);
+		pace.nextAt = Math.max(pace.nextAt, untilMs);
+	}
+
+	/** How many connections are remembered. */
+	get size(): number {
+		return this.paces.size;
+	}
+
+	private pace(key: string): IPace {
+		let pace = this.paces.get(key);
+		if (pace) {
+			// Most recently used last, so the first entry is the one to forget.
+			this.paces.delete(key);
+			this.paces.set(key, pace);
+			return pace;
+		}
+		pace = { nextAt: 0, spacingMs: HUBSTAFF_DEFAULT_SPACING_MS, queue: Promise.resolve() };
+		this.paces.set(key, pace);
+		while (this.paces.size > HUBSTAFF_PACER_MAX_ENTRIES) {
+			const oldest = this.paces.keys().next().value;
+			this.paces.delete(oldest);
+		}
+		return pace;
+	}
+}
