@@ -93,6 +93,8 @@ interface IPace {
 	queue: Promise<void>;
 	/** How many requests are running or waiting for their turn. */
 	pending: number;
+	/** How many of them wait with each budget: a run's requests share one. */
+	pendingByBudget: Map<HubstaffWaitBudget, number>;
 }
 
 /**
@@ -204,9 +206,11 @@ export class HubstaffRequestPacer {
 		const mine = new Promise<void>((resolve) => (release = resolve));
 		// The next request waits for the one before this one as well, should this one give up while queued.
 		pace.queue = previous.then(() => mine);
+		const othersAhead = pace.pending - (pace.pendingByBudget.get(budget) ?? 0);
 		pace.pending++;
+		pace.pendingByBudget.set(budget, (pace.pendingByBudget.get(budget) ?? 0) + 1);
 		try {
-			await this.waitInQueue(pace, previous, budget);
+			await this.waitInQueue(pace, previous, budget, othersAhead > 0);
 			// A pause can be set while this request sleeps: it is checked again before the request leaves.
 			let until = pace.nextAt;
 			let wait = until - this.now();
@@ -232,32 +236,59 @@ export class HubstaffRequestPacer {
 			}
 		} finally {
 			pace.pending--;
+			const left = (pace.pendingByBudget.get(budget) ?? 1) - 1;
+			if (left > 0) {
+				pace.pendingByBudget.set(budget, left);
+			} else {
+				pace.pendingByBudget.delete(budget);
+			}
 			release();
 		}
 	}
 
 	/**
-	 * Waits for the requests ahead in the connection's queue, at most what is left of `budget`; the time waited is
-	 * taken from it.
+	 * Waits for the requests ahead in the connection's queue, at most what is left of `budget`.
+	 *
+	 * Behind requests of other budgets (a person's page, another caller), the time waited is taken from `budget`.
+	 * Behind the requests of its own budget only (the other calls of one run, started together), it is not: each of
+	 * those takes its own wait for Hubstaff's gap from the budget as it leaves, and the time this request spends behind
+	 * them is that same time, which would otherwise be taken once per request queued. Such a request waits for as long
+	 * as the budget has time left, and ends with {@link HubstaffRateLimitedException} once it has none.
+	 *
+	 * @param othersAhead Whether a request of another budget is ahead of it.
 	 */
-	private async waitInQueue(pace: IPace, previous: Promise<void>, budget: HubstaffWaitBudget): Promise<void> {
+	private async waitInQueue(
+		pace: IPace,
+		previous: Promise<void>,
+		budget: HubstaffWaitBudget,
+		othersAhead: boolean
+	): Promise<void> {
 		const startedAt = this.now();
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const outOfTime = new Promise<'out'>((resolve) => {
-			timer = setTimeout(() => resolve('out'), budget.remainingMs);
-			(timer as { unref?: () => void }).unref?.();
-		});
-		try {
-			const ended = await Promise.race([previous.then(() => 'turn' as const), outOfTime]);
-			if (ended === 'out') {
-				throw new HubstaffRateLimitedException(
-					new Date(Math.max(pace.nextAt, this.now() + HUBSTAFF_DEFAULT_SPACING_MS))
-				);
+		const turn = previous.then(() => 'turn' as const);
+		for (;;) {
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const outOfTime = new Promise<'out'>((resolve) => {
+				timer = setTimeout(() => resolve('out'), budget.remainingMs);
+				(timer as { unref?: () => void }).unref?.();
+			});
+			try {
+				const ended = await Promise.race([turn, outOfTime]);
+				if (ended === 'turn') {
+					break;
+				}
+				// Behind its own run only, the time is the run's to spend: it waits on while the budget lasts.
+				if (othersAhead || budget.remainingMs <= 0) {
+					throw new HubstaffRateLimitedException(
+						new Date(Math.max(pace.nextAt, this.now() + HUBSTAFF_DEFAULT_SPACING_MS))
+					);
+				}
+			} finally {
+				clearTimeout(timer);
 			}
-		} finally {
-			clearTimeout(timer);
 		}
-		budget.spend(Math.min(budget.remainingMs, Math.max(0, this.now() - startedAt)));
+		if (othersAhead) {
+			budget.spend(Math.min(budget.remainingMs, Math.max(0, this.now() - startedAt)));
+		}
 	}
 
 	/**
@@ -284,7 +315,13 @@ export class HubstaffRequestPacer {
 			this.paces.set(key, pace);
 			return pace;
 		}
-		pace = { nextAt: 0, spacingMs: HUBSTAFF_DEFAULT_SPACING_MS, queue: Promise.resolve(), pending: 0 };
+		pace = {
+			nextAt: 0,
+			spacingMs: HUBSTAFF_DEFAULT_SPACING_MS,
+			queue: Promise.resolve(),
+			pending: 0,
+			pendingByBudget: new Map()
+		};
 		this.paces.set(key, pace);
 		this.forgetIdle(key);
 		return pace;

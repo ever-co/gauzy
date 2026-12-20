@@ -221,6 +221,58 @@ describe('Hubstaff request pacing', () => {
 			expect(order).toEqual(['sync starts', 'sync ends', 'next starts']);
 		});
 
+		it('takes the waits of one run’s requests queued together from its budget once', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const budget = HubstaffWaitBudget.forSync();
+
+			await Promise.all([1, 2, 3, 4].map((n) => pacer.inTurn('t:a', budget, async () => ({ result: n }))));
+
+			// Three gaps of four seconds, each taken by the request that waited for it, and nothing for the
+			// queue in front of them, which is those same gaps.
+			expect(time.slept).toEqual([HUBSTAFF_DEFAULT_SPACING_MS, HUBSTAFF_DEFAULT_SPACING_MS, HUBSTAFF_DEFAULT_SPACING_MS]);
+			expect(budget.waitedMs).toBe(3 * HUBSTAFF_DEFAULT_SPACING_MS);
+		});
+
+		it('keeps a request queued behind its own run waiting while the run’s budget has time left', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			// Enough for the one-second gap after the first request, not for the time the second spends queued
+			const budget = new HubstaffWaitBudget(HUBSTAFF_MIN_SPACING_MS + 20);
+			let release: () => void = () => undefined;
+
+			const first = pacer.inTurn('t:a', budget, async () => {
+				await new Promise<void>((resolve) => (release = resolve));
+				return { result: 'first', headers: { 'ratelimit-remaining': '100', 'ratelimit-reset': '1' } };
+			});
+			const second = pacer.inTurn('t:a', budget, async () => ({ result: 'second' }));
+
+			// Longer than the budget, in the queue only: the first request waited for nothing.
+			await new Promise((resolve) => setTimeout(resolve, HUBSTAFF_MIN_SPACING_MS + 100));
+			release();
+
+			await expect(Promise.all([first, second])).resolves.toEqual(['first', 'second']);
+			expect(budget.waitedMs).toBe(HUBSTAFF_MIN_SPACING_MS);
+		});
+
+		it('ends a request queued behind its own run with 429 once the run has spent its budget', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const budget = new HubstaffWaitBudget(30);
+			let release: () => void = () => undefined;
+
+			const first = pacer.inTurn('t:a', budget, async () => {
+				await new Promise<void>((resolve) => (release = resolve));
+				return { result: 'first' };
+			});
+			const second = pacer.inTurn('t:a', budget, async () => ({ result: 'second' }));
+			budget.spend(30);
+
+			await expect(second).rejects.toBeInstanceOf(HubstaffRateLimitedException);
+			release();
+			await expect(first).resolves.toBe('first');
+		});
+
 		it('holds the requests queued behind a "too many requests" answer for its pause', async () => {
 			const time = clock();
 			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
