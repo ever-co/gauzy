@@ -84,6 +84,18 @@ const describeConfiguredLoginFailure = (reason: string): string => {
 /** The longest delay a timer counts: given a longer one, it fires at once */
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 
+/** How long a caller waits for a sign-in in flight when API_TIMEOUT gives requests no time limit */
+const DEFAULT_SIGN_IN_WAIT_MS = 30000;
+
+/**
+ * How long a tool, or a session asked for the auto-login account, waits for a sign-in in flight (see
+ * {@link AuthManager.whenSignInSettled}): as long as the request it then makes may take
+ */
+export const signInWaitMs = (): number => {
+	const timeout = Number(environment.apiTimeout);
+	return timeout > 0 ? timeout : DEFAULT_SIGN_IN_WAIT_MS;
+};
+
 /**
  * Waits for a login or a refresh in flight, for `timeoutMs` at most.
  *
@@ -461,12 +473,14 @@ export class AuthManager {
 	public async refreshToken(): Promise<boolean> {
 		const state = this.resolveState() ?? createAuthState();
 
-		// Prevent concurrent refresh attempts
+		// One refresh at a time: a caller that finds one in flight waits for it and takes what it gives. Two requests
+		// the API refused with the same token both ask for a refresh; the second used to fail at once instead of being
+		// sent again with the new token.
 		if (state.isRefreshInProgress) {
 			if (environment.debug) {
-				logger.warn('🔄 Token refresh already in progress, skipping duplicate attempt');
+				logger.warn('🔄 Token refresh already in progress, waiting for it');
 			}
-			return false;
+			return state.pendingRefresh ? await state.pendingRefresh : false;
 		}
 
 		// Do not start a refresh while logout is revoking the current token pair
@@ -571,6 +585,18 @@ export class AuthManager {
 			logger.log('API token exchanged again');
 		}
 		return true;
+	}
+
+	/**
+	 * Renew the current caller's token once the API refused it: start a refresh, or wait for the one in flight, for
+	 * `timeoutMs` at most, as a request waits for a sign-in in flight (see {@link ensureValidTokenOnceSettled}).
+	 *
+	 * @returns Whether it gave a new token to send the refused request again with. When the wait ends first, the
+	 * refresh goes on.
+	 */
+	public async renewRefusedToken(timeoutMs: number): Promise<boolean> {
+		const renewal = this.refreshToken();
+		return (await settlesWithin(renewal, timeoutMs)) && (await renewal);
 	}
 
 	/**
@@ -822,15 +848,13 @@ export class AuthManager {
 
 	/**
 	 * Why GAUZY_API_TOKEN gives no access token, for a caller that signs in with it: stdio, or a caller on this machine
-	 * without a login of its own. Null for every other caller, and while the token works.
+	 * whose login is the API token's or that has no login of its own. Null for every other caller (one that logged out
+	 * of its own login keeps an empty one, and no longer acts with the API token), and while the token works.
 	 */
 	public getApiTokenError(): string | null {
 		const tokenData = this.currentTokenData();
-		const hasOwnPasswordLogin = !!tokenData && !tokenData.fromApiToken;
-		if (hasOwnPasswordLogin) {
-			return null;
-		}
-		if (!this.mayUseConfiguredLogin()) {
+		const signsInWithApiToken = tokenData ? !!tokenData.fromApiToken : this.actsWithConfiguredLogin();
+		if (!signsInWithApiToken || !this.mayUseConfiguredLogin()) {
 			return null;
 		}
 		return this.apiTokenError;
@@ -847,13 +871,40 @@ export class AuthManager {
 			return apiTokenError;
 		}
 
-		const authKey = getAuthKey();
-		const actsWithConfiguredLogin =
-			authKey === undefined || (!this.keyedStates.has(authKey) && mayShareAutoLogin());
-		if (!actsWithConfiguredLogin || this.currentTokenData()) {
+		if (!this.actsWithConfiguredLogin() || this.currentTokenData()) {
 			return null;
 		}
 		return this.configuredLoginError;
+	}
+
+	/**
+	 * Whether the current caller acts with the configured sign-in: stdio, or a caller on this machine that never had a
+	 * login of its own. One that logged out of its own login keeps an empty one, and acts with none.
+	 */
+	private actsWithConfiguredLogin(): boolean {
+		const authKey = getAuthKey();
+		return authKey === undefined || (!this.keyedStates.has(authKey) && mayShareAutoLogin());
+	}
+
+	/**
+	 * Why the sign-in with the configured credentials, just tried for the current caller, gave it no session:
+	 * `test_api_connection` signs in that way when the caller is not signed in, and said "authentication failed:
+	 * undefined". A caller from elsewhere never gets that sign-in, nor its reason.
+	 */
+	public describeConfiguredSignInFailure(): string {
+		if (!this.mayUseConfiguredLogin()) {
+			return "a caller from another machine does not sign in with the server's own account: use the login tool";
+		}
+		// GAUZY_API_TOKEN comes before the email and password, so only one of the two reasons is ever kept
+		const reason = this.apiTokenError ?? this.configuredLoginError;
+		if (reason) {
+			return reason;
+		}
+		const { apiToken, email, password } = environment.auth;
+		if (!apiToken && !(email && password)) {
+			return 'no sign-in is configured: set GAUZY_API_TOKEN, or GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD';
+		}
+		return 'the sign-in with the configured credentials gave no session';
 	}
 
 	/**

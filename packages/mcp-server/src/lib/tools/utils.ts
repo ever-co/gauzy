@@ -3,13 +3,22 @@ import { authManager } from '../common/auth-manager';
 import { sanitizeErrorMessage } from '../common/error-utils';
 
 /**
+ * The error a tool answers when the caller's login gives it no tenant, organization or user to act for. When the
+ * sign-in the caller acts with failed (GAUZY_API_TOKEN, or the GAUZY_AUTO_LOGIN email and password), the tool gives
+ * why, as a request it sends does (the password taken out); otherwise it answers `message`.
+ */
+export const loginContextError = (message: string): Error => new Error(authManager.getSignInError() ?? message);
+
+/**
  * Helper function to validate organization context and return default parameters
  */
 export const validateOrganizationContext = () => {
 	const defaultParams = authManager.getDefaultParams();
 
 	if (!defaultParams.organizationId) {
-		throw new Error('Organization ID not available. Please ensure you are logged in and have an organization.');
+		throw loginContextError(
+			'Organization ID not available. Please ensure you are logged in and have an organization.'
+		);
 	}
 
 	return defaultParams;
@@ -28,7 +37,9 @@ export const resolveOrganizationScope = (
 	const resolvedTenantId = tenantId || defaultParams.tenantId;
 
 	if (!resolvedOrganizationId) {
-		throw new Error('Organization ID not available. Please ensure you are logged in and have an organization.');
+		throw loginContextError(
+			'Organization ID not available. Please ensure you are logged in and have an organization.'
+		);
 	}
 
 	return {

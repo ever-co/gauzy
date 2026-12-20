@@ -311,6 +311,73 @@ describe('GauzyApiClient: a request issued while a sign-in or a token refresh is
 		});
 	});
 
+	describe('the connection test (test_api_connection) once the sign-in failed', () => {
+		/** The API: its health route answers whoever asks; a test answers the sign-in */
+		const serveWithHealth = (login: FakeRoute) =>
+			serve({
+				login,
+				other: (request) =>
+					request.url === '/api/health' ? { status: 200, data: { status: 'up' } } : UNAUTHORIZED
+			});
+
+		it('says why the email and password gave no session', async () => {
+			serveWithHealth(() => ({ status: 401, data: { statusCode: 401, message: 'Wrong email or password' } }));
+			const { apiClient } = await startServerSignedIn();
+
+			const test = await apiClient.testConnection();
+
+			expect(test.success).toBe(false);
+			expect(test.error).toBe(
+				'Health check passed but authentication failed: The MCP server is not signed in to the Gauzy API: ' +
+					'the sign-in with GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD failed ' +
+					'(Request failed with status code 401: Wrong email or password)'
+			);
+			expect(test.error).not.toContain(OPERATOR.password);
+		});
+
+		it('says why GAUZY_API_TOKEN gave no session', async () => {
+			mockEnvironment.auth = { autoLogin: true, email: '', password: '', apiToken: API_TOKEN };
+			serve({
+				exchange: () => UNAUTHORIZED,
+				other: (request) => (request.url === '/api/health' ? { status: 200 } : UNAUTHORIZED)
+			});
+			const { apiClient } = await startServerSignedIn();
+
+			const test = await apiClient.testConnection();
+
+			expect(test.error).toContain('Health check passed but authentication failed: ');
+			expect(test.error).toContain('Create a new token in Settings > API Tokens');
+			expect(test.error).not.toContain(API_TOKEN);
+		});
+
+		it('says that no sign-in is configured when none is', async () => {
+			mockEnvironment.auth = { autoLogin: true, email: '', password: '', apiToken: '' };
+			serveWithHealth(() => UNAUTHORIZED);
+			const { apiClient } = await startServerSignedIn();
+
+			const test = await apiClient.testConnection();
+
+			expect(test.error).toBe(
+				'Health check passed but authentication failed: no sign-in is configured: set GAUZY_API_TOKEN, ' +
+					'or GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD'
+			);
+		});
+
+		it('CONTROL: gives a caller from elsewhere no reason of the configured sign-in', async () => {
+			serveWithHealth(() => ({ status: 401, data: { statusCode: 401, message: 'Wrong email or password' } }));
+			const { apiClient, runWithAuthKey } = await startServerSignedIn();
+
+			const test = await runWithAuthKey('session-remote', () => apiClient.testConnection(), {
+				sharesAutoLogin: false
+			});
+
+			expect(test.success).toBe(false);
+			expect(test.error).not.toContain('Wrong email or password');
+			expect(test.error).not.toContain('undefined');
+			expect(callsTo('/api/auth/login')).toHaveLength(1);
+		});
+	});
+
 	describe('a token refresh', () => {
 		it('holds the requests issued while it is in flight, and refreshes once', async () => {
 			// Inside the ten seconds the client keeps in hand, so expired already
@@ -352,6 +419,65 @@ describe('GauzyApiClient: a request issued while a sign-in or a token refresh is
 			expect(await Promise.all(requests)).toEqual([RUNNING, RUNNING, RUNNING]);
 			expect(callsTo('/api/auth/refresh-token')).toHaveLength(1);
 			expect(tokensSentTo(TIMER_STATUS)).toEqual([undefined, undefined, undefined]);
+		});
+	});
+
+	describe('a token the API refuses', () => {
+		it('sends again, with the token the refresh gives, a request refused while another one refreshes it', async () => {
+			const refused = accessToken('refused');
+			const refreshed = accessToken('refreshed');
+			const refresh = heldAnswer();
+			serve({
+				login: () => signedIn(refused),
+				refresh: () => refresh.reply,
+				// The API no longer takes the token the client signed in with, though it has not expired
+				other: (request) =>
+					request.authorization === `Bearer ${refreshed}` ? { status: 200, data: RUNNING } : UNAUTHORIZED
+			});
+			const { apiClient } = await startServerSignedIn();
+
+			// Both leave with the same token and are refused: the first refusal starts a refresh, the second finds it
+			// in flight
+			const requests = [apiClient.get(TIMER_STATUS), apiClient.get(TIMER_STATUS)].map(outcomeOf);
+			await turns();
+			expect(tokensSentTo(TIMER_STATUS)).toEqual([`Bearer ${refused}`, `Bearer ${refused}`]);
+
+			refresh.give({ status: 200, data: { token: refreshed, refresh_token: 'refresh-2' } });
+
+			expect(await Promise.all(requests)).toEqual([RUNNING, RUNNING]);
+			expect(callsTo('/api/auth/refresh-token')).toHaveLength(1);
+			expect(tokensSentTo(TIMER_STATUS)).toEqual([
+				`Bearer ${refused}`,
+				`Bearer ${refused}`,
+				`Bearer ${refreshed}`,
+				`Bearer ${refreshed}`
+			]);
+		});
+
+		it('sends a request again once only after a refresh, when the API refuses the new token too', async () => {
+			const signedInWith = accessToken('signed-in');
+			const renewedTokens: string[] = [];
+			serve({
+				login: () => signedIn(signedInWith),
+				// Each refresh gives a new token, up to a bound that stops a client which would retry without end
+				refresh: () => {
+					if (renewedTokens.length >= 5) {
+						return UNAUTHORIZED;
+					}
+					const token = accessToken(`renewed-${renewedTokens.length + 1}`);
+					renewedTokens.push(token);
+					return { status: 200, data: { token, refresh_token: `refresh-${renewedTokens.length + 1}` } };
+				},
+				// A route that refuses every token
+				other: () => UNAUTHORIZED
+			});
+			const { apiClient } = await startServerSignedIn();
+
+			const failure = (await outcomeOf(apiClient.get<never>(TIMER_STATUS))) as AxiosError;
+
+			expect(failure.response?.status).toBe(401);
+			expect(callsTo('/api/auth/refresh-token')).toHaveLength(1);
+			expect(tokensSentTo(TIMER_STATUS)).toEqual([`Bearer ${signedInWith}`, `Bearer ${renewedTokens[0]}`]);
 		});
 	});
 
