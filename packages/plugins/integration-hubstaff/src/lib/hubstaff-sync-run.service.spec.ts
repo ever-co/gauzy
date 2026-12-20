@@ -13,6 +13,7 @@ import {
 } from './hubstaff-sync-run.definition';
 import {
 	checkedRunInput,
+	HUBSTAFF_RUNS_PAGE_SIZE,
 	HubstaffSyncRunService,
 	isStranded,
 	localDayOf,
@@ -316,13 +317,14 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 				run: expect.objectContaining({ id: first.id })
 			})
 		);
-		// Another connection runs meanwhile
+		// Another connection runs meanwhile (to its end before the first goes on: the test database has one connection)
 		await expect(service.start('connection-2', RANGE)).resolves.toEqual(
 			expect.objectContaining({ integrationId: 'connection-2' })
 		);
+		await finished();
 		release();
 		await drive.mock.results[0].value;
-		await finished();
+		expect((await service.get('connection-1', first.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
 	});
 
 	it.each([
@@ -502,6 +504,28 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(page.items.every((run) => run.integrationId === 'connection-1')).toBe(true);
 		expect(page.nextCursor).toBeUndefined();
 		await expect(service.list('connection-1', 'not-a-cursor')).rejects.toBeInstanceOf(BadRequestException);
+		await expect(service.list('connection-1', '2026-12-20T10:00:00.000Z')).rejects.toBeInstanceOf(
+			BadRequestException
+		);
+	});
+
+	it('pages runs started in the same instant by id, listing each once', async () => {
+		const ids: string[] = [];
+		for (let n = 0; n < HUBSTAFF_RUNS_PAGE_SIZE + 2; n++) {
+			ids.push((await service.start('connection-1', RANGE)).id);
+			await finished();
+		}
+		await store.query(`UPDATE "operation" SET "createdAt" = '2026-12-20 10:00:00.000'`);
+
+		const first = await service.list('connection-1');
+		const second = await service.list('connection-1', first.nextCursor);
+
+		expect(first.items).toHaveLength(HUBSTAFF_RUNS_PAGE_SIZE);
+		expect(second.items).toHaveLength(2);
+		expect(second.nextCursor).toBeUndefined();
+		const listed = [...first.items, ...second.items].map(({ id }) => id);
+		expect(new Set(listed).size).toBe(ids.length);
+		expect(listed).toEqual([...ids].sort().reverse());
 	});
 
 	it('finds no run of another connection, and no connection of another tenant', async () => {

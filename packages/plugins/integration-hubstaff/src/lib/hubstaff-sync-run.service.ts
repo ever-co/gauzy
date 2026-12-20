@@ -6,7 +6,7 @@ import {
 	NotFoundException,
 	OnModuleInit
 } from '@nestjs/common';
-import { LessThan } from 'typeorm';
+import { Equal, LessThan } from 'typeorm';
 import {
 	HubstaffAuthorizationState,
 	HubstaffErrorCode,
@@ -172,14 +172,20 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	async list(integrationId: ID, cursor?: string): Promise<IHubstaffRunPage> {
 		const connection = await this._states.connection(integrationId);
 		const before = cursorOf(cursor);
+		const runs = {
+			type: HUBSTAFF_SYNC_OPERATION,
+			aggregateType: HUBSTAFF_SYNC_AGGREGATE,
+			aggregateId: connection.id
+		};
+		// Newest first, then by id: runs started in the same instant are neither skipped nor listed twice
 		const operations = await this._operations.listOperations({
-			where: {
-				type: HUBSTAFF_SYNC_OPERATION,
-				aggregateType: HUBSTAFF_SYNC_AGGREGATE,
-				aggregateId: connection.id,
-				...(before ? { createdAt: LessThan(before) } : {})
-			},
-			order: { createdAt: 'DESC' },
+			where: before
+				? [
+						{ ...runs, createdAt: LessThan(before.at) },
+						{ ...runs, createdAt: Equal(before.at), id: LessThan(before.id) }
+					]
+				: runs,
+			order: { createdAt: 'DESC', id: 'DESC' },
 			take: HUBSTAFF_RUNS_PAGE_SIZE + 1
 		} as never);
 		const page = operations.slice(0, HUBSTAFF_RUNS_PAGE_SIZE);
@@ -187,7 +193,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		return {
 			items: await Promise.all(page.map((operation) => this.runOf(operation))),
 			...(operations.length > HUBSTAFF_RUNS_PAGE_SIZE && last?.createdAt
-				? { nextCursor: new Date(last.createdAt).toISOString() }
+				? { nextCursor: `${new Date(last.createdAt).toISOString()}~${last.id}` }
 				: {})
 		};
 	}
@@ -616,16 +622,17 @@ export function isStranded(
 	return !operation.createdAt || now - new Date(operation.createdAt).getTime() > HUBSTAFF_RUN_UNDRIVEN_MS;
 }
 
-/** The instant a page's cursor names. */
-function cursorOf(cursor: string | undefined): Date | undefined {
+/** The last run of a page, as its cursor names it: when it was started, and its id. */
+function cursorOf(cursor: string | undefined): { at: Date; id: string } | undefined {
 	if (cursor === undefined || cursor === '') {
 		return undefined;
 	}
-	const at = new Date(cursor);
-	if (Number.isNaN(at.getTime())) {
+	const [instant, id, ...rest] = cursor.split('~');
+	const at = new Date(instant);
+	if (Number.isNaN(at.getTime()) || !id || rest.length) {
 		throw new BadRequestException('cursor is not one a page of runs answered');
 	}
-	return at;
+	return { at, id };
 }
 
 /** The synced projects, as the imports read them. */
