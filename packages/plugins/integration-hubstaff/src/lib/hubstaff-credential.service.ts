@@ -166,6 +166,8 @@ export class HubstaffCredentialService {
 	 * @param access The connection.
 	 * @param call The call, given the token to send.
 	 * @returns What the call answered.
+	 * @throws HubstaffAuthorizationExpiredException when Hubstaff refuses the renewed token too: the person has to
+	 * authorize the integration again.
 	 */
 	async withAccessToken<T>(access: HubstaffConnectionAccess, call: (token: string) => Promise<T>): Promise<T> {
 		let token = await this.currentToken(access);
@@ -176,7 +178,15 @@ export class HubstaffCredentialService {
 				throw error;
 			}
 			token = (await this.renew(access, token)).access_token;
+		}
+		try {
 			return await call(token);
+		} catch (error) {
+			if (isRefusedAccess(error)) {
+				this.logger.warn(`Hubstaff refused the renewed access token of integration ${access.integrationId}`);
+				throw new HubstaffAuthorizationExpiredException();
+			}
+			throw error;
 		}
 	}
 

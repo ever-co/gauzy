@@ -273,11 +273,13 @@ export class HubstaffRequestPacer {
 	/**
 	 * Waits for the requests ahead in the connection's queue, at most what is left of `budget`.
 	 *
-	 * Behind requests of other budgets (a person's page, another caller), the time waited is taken from `budget`.
-	 * Behind the requests of its own budget only (the other calls of one run, started together), it is not: each of
-	 * those takes its own wait for Hubstaff's gap from the budget as it leaves, and the time this request spends behind
-	 * them is that same time, which would otherwise be taken once per request queued. Such a request waits for as long
-	 * as the budget has time left, and ends with {@link HubstaffRateLimitedException} once it has none.
+	 * Behind requests of other budgets (a person's page, another caller), the time waited is taken from `budget`, less
+	 * what the budget was charged meanwhile: the queue and the gaps of its own requests ahead are part of that same
+	 * time, and they were taken already. Behind the requests of its own budget only (the other calls of one run,
+	 * started together), it is not: each of those takes its own wait for Hubstaff's gap from the budget as it leaves,
+	 * and the time this request spends behind them is that same time, which would otherwise be taken once per request
+	 * queued. Such a request waits for as long as the budget has time left, and ends with
+	 * {@link HubstaffRateLimitedException} once it has none.
 	 *
 	 * @param othersAhead Whether a request of another budget is ahead of it.
 	 */
@@ -288,6 +290,7 @@ export class HubstaffRequestPacer {
 		othersAhead: boolean
 	): Promise<void> {
 		const startedAt = this.now();
+		const chargedBefore = budget.waitedMs;
 		await new Promise<void>((resolve, reject) => {
 			let settled = false;
 			let timer: ReturnType<typeof setTimeout> | undefined;
@@ -329,7 +332,8 @@ export class HubstaffRequestPacer {
 			);
 		});
 		if (othersAhead) {
-			budget.spend(Math.min(budget.remainingMs, Math.max(0, this.now() - startedAt)));
+			const uncounted = this.now() - startedAt - (budget.waitedMs - chargedBefore);
+			budget.spend(Math.min(budget.remainingMs, Math.max(0, uncounted)));
 		}
 	}
 

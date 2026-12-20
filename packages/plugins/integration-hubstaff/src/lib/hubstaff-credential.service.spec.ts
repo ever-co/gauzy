@@ -228,6 +228,24 @@ describe('HubstaffCredentialService', () => {
 			expect(store.repository.save).not.toHaveBeenCalled();
 		});
 
+		it('answers a renewed token Hubstaff refuses too with the expired code, after one more call', async () => {
+			const store = storedSettings();
+			const { service, http } = credentials(store);
+			const call = jest.fn(async (_token: string): Promise<unknown> => {
+				throw new HubstaffRequestException({ status: 401, method: 'GET', path: 'organizations' });
+			});
+
+			const thrown = await service.withAccessToken(access(), call).catch((error: unknown) => error);
+
+			expect(thrown).toBeInstanceOf(HubstaffAuthorizationExpiredException);
+			expect((thrown as HttpException).getResponse()).toMatchObject({
+				code: HubstaffErrorCode.AUTHORIZATION_EXPIRED
+			});
+			expect(http.post).toHaveBeenCalledTimes(1);
+			expect(call.mock.calls.map(([token]) => token)).toEqual([SECRETS.access, SECRETS.issuedAccess]);
+			expect(JSON.stringify(logged)).not.toContain(SECRETS.issuedAccess);
+		});
+
 		it('keeps the stored refresh token when Hubstaff does not send a new one', async () => {
 			const store = storedSettings();
 			const { service } = credentials(store, jest.fn(() => of({ data: { access_token: SECRETS.issuedAccess } })));

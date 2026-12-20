@@ -234,6 +234,33 @@ describe('Hubstaff request pacing', () => {
 			expect(budget.waitedMs).toBe(3 * HUBSTAFF_DEFAULT_SPACING_MS);
 		});
 
+		it('takes the waits of a run’s requests queued behind a page’s request from its budget once', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const budget = HubstaffWaitBudget.forSync();
+			let release: () => void = () => undefined;
+
+			const page = pacer.inTurn('t:a', HubstaffWaitBudget.forPage(), async () => {
+				await new Promise<void>((resolve) => (release = resolve));
+				return { result: 'page' };
+			});
+			const run = [1, 2, 3, 4].map((n) => pacer.inTurn('t:a', budget, async () => ({ result: n })));
+			// The page's request takes two seconds
+			await new Promise((resolve) => setImmediate(resolve));
+			time.advance(2_000);
+			release();
+
+			await expect(Promise.all([page, ...run])).resolves.toEqual(['page', 1, 2, 3, 4]);
+			// The two seconds behind the page, then Hubstaff's four gaps: nothing taken twice
+			expect(time.slept).toEqual([
+				HUBSTAFF_DEFAULT_SPACING_MS,
+				HUBSTAFF_DEFAULT_SPACING_MS,
+				HUBSTAFF_DEFAULT_SPACING_MS,
+				HUBSTAFF_DEFAULT_SPACING_MS
+			]);
+			expect(budget.waitedMs).toBe(2_000 + 4 * HUBSTAFF_DEFAULT_SPACING_MS);
+		});
+
 		it('keeps a request queued behind its own run waiting while the run’s budget has time left', async () => {
 			const time = clock();
 			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
