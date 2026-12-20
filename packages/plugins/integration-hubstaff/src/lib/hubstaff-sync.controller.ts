@@ -169,7 +169,10 @@ export class HubstaffSyncController {
 		return this._runs.get(integrationId, runId);
 	}
 
-	@ApiOperation({ summary: 'Asks a live sync run to stop; what it imported is kept.' })
+	@ApiOperation({
+		summary: 'Asks a live sync run to stop; what it imported is kept.',
+		description: 'A run that is already stamping its sync as complete cannot be stopped, and succeeds.'
+	})
 	@ApiResponse({ status: 200, description: 'The run, asked to stop.' })
 	@ApiResponse({ status: 404, description: 'No such run of this connection, or the feature is off.' })
 	@ApiResponse({ status: 409, description: 'The run has already ended.' })
