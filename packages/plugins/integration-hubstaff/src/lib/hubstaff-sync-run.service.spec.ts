@@ -253,6 +253,28 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		);
 	});
 
+	it('ends a run cancelled after its last step began cancelled, while its sync is not stamped yet', async () => {
+		const cancelledNow = (service as any).cancelledNow.bind(service);
+		let checks = 0;
+		jest.spyOn(service as any, 'cancelledNow').mockImplementation(async (context: any) => {
+			const answer = await cancelledNow(context);
+			if (++checks === 1) {
+				// The cancel arrives right after the step's first check
+				await service.cancel('connection-1', context.operationId);
+			}
+			return answer;
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(checks).toBe(2);
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+		expect(await service.get('connection-1', started.id)).toEqual(
+			expect.objectContaining({ status: OperationStatus.COMPENSATED, outcome: HubstaffRunOutcome.CANCELLED })
+		);
+	});
+
 	it('imports nothing, and does not try again, while sync runs are off for the run', async () => {
 		features.isFeatureEnabledIn.mockResolvedValue(false);
 

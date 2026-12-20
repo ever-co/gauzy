@@ -217,7 +217,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 
 	/**
 	 * Asks a live run to stop: the step it is in stops at its next window of time, or ends, and no step starts after
-	 * it. What it imported before is kept.
+	 * it. What it imported before is kept. A run whose sync is being stamped as complete is past stopping, and
+	 * succeeds.
 	 *
 	 * @throws NotFoundException when the connection has no such run.
 	 * @throws ConflictException when the run has already ended.
@@ -440,14 +441,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		context: IOperationStepContext
 	): Promise<Record<string, unknown>> {
 		scopeOf(input);
-		// A run a person cancelled, even while this step waited to be tried again, stamps nothing: the step fails
-		// without being tried again, and the runtime's undo walk ends the run cancelled
-		if (await context.cancelRequested()) {
-			throw Object.assign(new ConflictException('OPERATION_CANCELED: The Hubstaff sync run was cancelled.'), {
-				code: 'OPERATION_CANCELED',
-				retryable: false
-			});
-		}
+		// A run a person cancelled, even while this step waited to be tried again, stamps nothing
+		await this.refuseIfCancelled(context);
 		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
 		const connection = { id: input.integrationId, tenantId: input.tenantId, organizationId: input.organizationId };
@@ -457,10 +452,12 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				HubstaffAuthorizationState.EXPIRED
 			);
 		}
-		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again. The
-		// progress is written after the stamp, so a run whose stamp never went through leaves it where it was, and the
-		// next run reads its days again.
+		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again. The stamp
+		// is the point of no return: a cancel read before it ends the run cancelled; one asked while it is written is
+		// too late, and the run succeeds. The progress is written after the stamp, so a run whose stamp never went
+		// through leaves it where it was, and the next run reads its days again.
 		if (!variables.outcome) {
+			await this.refuseIfCancelled(context);
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
 			await this._syncs.recordSyncCompleted(input.integrationId, {
 				tenantId: input.tenantId,
@@ -492,6 +489,42 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			issues: variables.issues ?? [],
 			issuesNotListed: variables.issuesNotListed ?? 0
 		};
+	}
+
+	/**
+	 * Fails the step, not to be tried again, when a person cancelled the run: the runtime's undo walk then ends it
+	 * cancelled. The cancellation is read from the store now, as the step's own check may answer from a read up to a
+	 * second old.
+	 */
+	private async refuseIfCancelled(context: IOperationStepContext): Promise<void> {
+		if (await this.cancelledNow(context)) {
+			throw Object.assign(new ConflictException('OPERATION_CANCELED: The Hubstaff sync run was cancelled.'), {
+				code: 'OPERATION_CANCELED',
+				retryable: false
+			});
+		}
+	}
+
+	/**
+	 * Whether a person cancelled the run, read from the store now: the step's own check may answer from a read up to a
+	 * second old, and a run cancelled within it ends cancelled, not failed. A store that cannot be read leaves that
+	 * check's answer.
+	 */
+	private async cancelledNow(context: IOperationStepContext): Promise<boolean> {
+		try {
+			// The runtime's own read: the run's id comes from the runtime, and a step runs with no credential
+			const run = await this._operations.findById(context.operationId);
+			if (run) {
+				return run.state?.cancelRequested === true || run.status === OperationStatus.CANCELED;
+			}
+		} catch (error) {
+			this.logger.warn(
+				`Hubstaff sync run ${context.operationId}: its cancellation could not be read (${
+					(error as Error)?.message ?? error
+				})`
+			);
+		}
+		return context.cancelRequested();
 	}
 
 	/**
