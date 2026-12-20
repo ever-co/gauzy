@@ -17,9 +17,10 @@ import { mikroOrmOperationStore, IOperationStore, Row, typeOrmOperationStore } f
  * owner had moved on from.
  *
  * Each case lets the step's handler return (or throw), then stalls the worker right after the next
- * transaction it commits: the clock moves past its lease and a replacement claims the operation through
- * the runtime's own `claim`. From that moment the stale worker must write nothing at all — neither row
- * changes again, and the worker stops with `OPERATION_LEASE_LOST`.
+ * transaction it commits — or right before it, for the step's outcome itself: the clock moves past its
+ * lease and a replacement claims the operation through the runtime's own `claim`. From that moment the
+ * stale worker must write nothing at all — neither row changes again, and the worker stops with
+ * `OPERATION_LEASE_LOST`.
  *
  * **Why the database is real.** The defect is which transaction a write lands in and what it was decided
  * on, and the rows read back from the table are what a replacement worker would find.
@@ -33,16 +34,19 @@ const STALE = 'worker-stale';
 const REPLACEMENT = 'worker-replacement';
 
 /**
- * Stalls the worker right after the next transaction it commits, once armed.
+ * Stalls the worker around the next transaction it opens, once armed: right after it commits, or right
+ * before it starts.
  *
  * Every write the runtime decides under the operation row's lock is a transaction of the configured ORM,
  * so the moment between two of them is where a worker can pause: the clock then moves past every lease
  * already granted, as a stall longer than the lease would, and the replacement claims the operation.
  *
+ * @param when Whether the takeover lands after the next commit or before the next transaction starts.
+ *
  * @returns `watch`, which names the operation, `arm`, which a step calls once it has done its work, and
  * what the replacement found.
  */
-function stallAfterNextCommit(store: IOperationStore) {
+function stallAroundNextTransaction(store: IOperationStore, when: 'after' | 'before' = 'after') {
 	const realNow = Date.now;
 	let skewMs = 0;
 	let armed = false;
@@ -75,13 +79,18 @@ function stallAfterNextCommit(store: IOperationStore) {
 		};
 	};
 
-	const afterCommit = (prototype: any, method: string) => {
+	const around = (prototype: any, method: string) => {
 		const original = prototype[method];
 
 		jest.spyOn(prototype, method).mockImplementation(async function (this: unknown, ...args: unknown[]) {
+			if (armed && when === 'before') {
+				armed = false;
+				await takeOver();
+			}
+
 			const result = await original.apply(this, args);
 
-			if (armed) {
+			if (armed && when === 'after') {
 				armed = false;
 				await takeOver();
 			}
@@ -90,8 +99,8 @@ function stallAfterNextCommit(store: IOperationStore) {
 		});
 	};
 
-	afterCommit(TypeOrmEntityManager.prototype, 'transaction');
-	afterCommit(MikroOrmEntityManager.prototype, 'transactional');
+	around(TypeOrmEntityManager.prototype, 'transaction');
+	around(MikroOrmEntityManager.prototype, 'transactional');
 
 	return stall;
 }
@@ -122,7 +131,7 @@ function plan(
 				trace.invoked.push(name);
 
 				if (name === stalled.step) {
-					// The worker stalls after the next transaction it commits from here.
+					// The worker stalls around the next transaction it opens from here.
 					stalled.arm();
 
 					if (stalled.outcome === 'throws') {
@@ -165,16 +174,17 @@ describe.each([
 		names: string[],
 		stalledStep: string,
 		outcome: 'returns' | 'throws',
-		options: { maxSteps?: number } = {}
+		options: { maxSteps?: number; when?: 'after' | 'before' } = {}
 	) {
-		const stall = stallAfterNextCommit(store);
+		const { when, ...execution } = options;
+		const stall = stallAroundNextTransaction(store, when);
 		const trace = plan(store, names, { step: stalledStep, outcome, arm: stall.arm });
 		const { operation } = await store.service.start({ type: TYPE, input: {} });
 		const id = operation.id as string;
 
 		stall.watch(id);
 
-		const error = await store.service.execute(id, { ownerId: STALE, leaseMs: LEASE_MS, ...options }).then(
+		const error = await store.service.execute(id, { ownerId: STALE, leaseMs: LEASE_MS, ...execution }).then(
 			() => undefined,
 			(thrown: unknown) => thrown
 		);
@@ -199,6 +209,25 @@ describe.each([
 		expect(outcome.steps).toEqual(outcome.stall.atTakeover?.steps);
 		expect(outcome.operation.lockedBy).toBe(REPLACEMENT);
 	}
+
+	it('refuses the outcome of a step that returned when the operation was taken over just before it is written', async () => {
+		const outcome = await driveStale(['reserve', 'charge'], 'reserve', 'returns', { when: 'before' });
+
+		expectNothingWrittenAfterTakeover(outcome);
+		expect(outcome.steps[0].status).toBe('RUNNING');
+		expect(outcome.steps[0].compensationData).toBeNull();
+		expect(outcome.operation.state).not.toHaveProperty('stepOutputs');
+	});
+
+	it('refuses the outcome of a step that failed when the operation was taken over just before it is written', async () => {
+		const outcome = await driveStale(['reserve'], 'reserve', 'throws', { when: 'before' });
+
+		expectNothingWrittenAfterTakeover(outcome);
+		expect(outcome.steps[0].status).toBe('RUNNING');
+		expect(outcome.steps[0].lastError).toBeNull();
+		expect(outcome.operation.attemptCount).toBe(outcome.stall.atTakeover?.operation.attemptCount);
+		expect(outcome.trace.compensated).toEqual([]);
+	});
 
 	it('does not record a step that returned, nor start the next one, over the worker that took the operation over', async () => {
 		const outcome = await driveStale(['reserve', 'charge'], 'reserve', 'returns');
@@ -228,5 +257,69 @@ describe.each([
 
 		expectNothingWrittenAfterTakeover(outcome);
 		expect(outcome.operation.leaseExpiresAt).not.toBeNull();
+	});
+
+	it('does not record a step over a replacement that ran it and released the lease while the worker stalled', async () => {
+		const realNow = Date.now;
+		let skewMs = 0;
+		let invocations = 0;
+		let replacement: { error: unknown; operation: Row; steps: Row[] } | undefined;
+
+		jest.spyOn(Date, 'now').mockImplementation(() => realNow() + skewMs);
+
+		store.registry.register(TYPE, {
+			steps: ['reserve', 'charge'].map((name, index): IOperationStepDefinition => ({
+				name,
+				order: index + 1,
+				retry: { maxAttempts: 1, baseMs: 0 },
+				invoke: async (_input, context) => {
+					const by = ++invocations === 1 ? STALE : REPLACEMENT;
+
+					if (name === 'reserve' && by === STALE) {
+						// The stale worker's step outlasts its lease. Meanwhile a replacement claims the
+						// operation, runs this step itself, and — its step budget spent — releases the
+						// lease, so the row has no holder when the stale worker comes back.
+						skewMs += LEASE_MS * 10;
+
+						const id = context.operationId as string;
+						const error = await store.service
+							.execute(id, { ownerId: REPLACEMENT, leaseMs: LEASE_MS, maxSteps: 1 })
+							.then(
+								() => undefined,
+								(thrown: unknown) => thrown
+							);
+
+						replacement = {
+							error,
+							operation: await store.operationRow(id),
+							steps: await store.stepRows(id)
+						};
+					}
+
+					return { output: { by }, compensationData: { undo: by } };
+				}
+			}))
+		});
+
+		const { operation } = await store.service.start({ type: TYPE, input: {} });
+		const id = operation.id as string;
+
+		const error = await store.service.execute(id, { ownerId: STALE, leaseMs: LEASE_MS }).then(
+			() => undefined,
+			(thrown: unknown) => thrown
+		);
+
+		// Control: the replacement ran the step to completion and released the lease.
+		expect(replacement?.error).toBeUndefined();
+		expect(replacement?.operation.lockedBy).toBeNull();
+		expect(replacement?.steps[0]).toMatchObject({
+			status: 'COMPLETED',
+			output: { by: REPLACEMENT },
+			compensationData: { undo: REPLACEMENT }
+		});
+
+		expect(error).toMatchObject({ code: 'OPERATION_LEASE_LOST' });
+		expect(await store.operationRow(id)).toEqual(replacement?.operation);
+		expect(await store.stepRows(id)).toEqual(replacement?.steps);
 	});
 });

@@ -1510,7 +1510,7 @@ export class OperationService extends CrudService<Operation> {
 			attempt += 1;
 
 			try {
-				await this.renewLease(operation, ownerId, leaseMs);
+				await this.renewCompensationLease(operation, ownerId, leaseMs);
 
 				// A compensator gets no checkpoint: the operation is COMPENSATING, not RUNNING, so every checkpoint
 				// would fail as a lost lease and mark the step COMPENSATION_FAILED. A compensator re-runs from the
@@ -1746,11 +1746,15 @@ export class OperationService extends CrudService<Operation> {
 	 * are written: the rest of the row is whoever wrote it last, and a cancellation among it has to reach
 	 * the step this renewal is about to start rather than be saved over by it.
 	 *
+	 * The lease has to be this worker's, not merely free (see {@link assertLeaseHolder}): a retry that
+	 * renewed an empty lease would take the operation back from a replacement that had run the step and
+	 * released it, and run the step a second time.
+	 *
 	 * @param operation The operation, brought up to the stored row in place.
 	 * @param ownerId The worker identity.
 	 * @param leaseMs The lease window.
 	 * @returns The reloaded operation.
-	 * @throws OperationLeaseLostError when another worker has taken the operation over.
+	 * @throws OperationLeaseLostError when the operation is no longer leased to this worker.
 	 * @throws NotFoundException when the operation no longer exists.
 	 */
 	private async renewLease(operation: Operation, ownerId: string, leaseMs: number): Promise<Operation> {
@@ -1762,18 +1766,50 @@ export class OperationService extends CrudService<Operation> {
 	}
 
 	/**
-	 * Refuses a worker's write when the operation has another owner.
+	 * Extends the lease for the compensation walk's next compensator.
+	 *
+	 * Unlike {@link renewLease} it also takes an empty lease, because the walk's own move into
+	 * `COMPENSATING` goes through {@link settle}, which empties the lease columns: the walk's first renewal
+	 * finds no holder. It still refuses a lease another worker holds. Fencing the walk's writes the way a
+	 * step's are fenced is a change of its own.
+	 *
+	 * @param operation The operation, brought up to the stored row in place.
+	 * @param ownerId The worker identity.
+	 * @param leaseMs The lease window.
+	 * @returns The reloaded operation.
+	 * @throws OperationLeaseLostError when another worker has taken the operation over.
+	 * @throws NotFoundException when the operation no longer exists.
+	 */
+	private async renewCompensationLease(operation: Operation, ownerId: string, leaseMs: number): Promise<Operation> {
+		return this.mergeOperation(operation, (row) => {
+			if (row.lockedBy && row.lockedBy !== ownerId) {
+				throw new OperationLeaseLostError(row.id as ID, ownerId, row.lockedBy);
+			}
+
+			return this.leaseOf(ownerId, leaseMs);
+		});
+	}
+
+	/**
+	 * Refuses a worker's write unless the operation is still leased to it.
 	 *
 	 * Called on the row as it was read under its lock, inside the transaction that writes: the decision
 	 * and the write are then one, and nobody can claim the operation between them.
 	 *
+	 * **An empty lease is not this worker's either.** Every worker write follows this worker's own
+	 * `claim`, which names it in `lockedBy`, and only a settlement or a release empties the column. So a
+	 * row with no holder means somebody else moved the operation on: a replacement that claimed it while
+	 * this worker stalled, ran the step and released the lease at the end of its step budget, or a
+	 * cancellation that settled it. Accepting that row let the stalled worker's outcome overwrite the
+	 * replacement's output, `compensationData` and variables. A checkpoint is refused on the same rule.
+	 *
 	 * @param row The operation row, read under its lock.
 	 * @param ownerId The worker that is about to write.
-	 * @throws OperationLeaseLostError when another worker has taken the operation over.
+	 * @throws OperationLeaseLostError when the operation is not leased to this worker.
 	 */
 	private assertLeaseHolder(row: Operation, ownerId: string): void {
-		if (row.lockedBy && row.lockedBy !== ownerId) {
-			throw new OperationLeaseLostError(row.id as ID, ownerId, row.lockedBy);
+		if (row.lockedBy !== ownerId) {
+			throw new OperationLeaseLostError(row.id as ID, ownerId, row.lockedBy ?? '');
 		}
 	}
 
@@ -1818,7 +1854,7 @@ export class OperationService extends CrudService<Operation> {
 
 				return { ...merge(row), ...this.leaseOf(ownerId, leaseMs) };
 			},
-			{ step, values }
+			{ step, values, ownerId }
 		);
 
 		// Announced once both rows are committed, as `saveStep` announces after its write.
@@ -2226,26 +2262,34 @@ export class OperationService extends CrudService<Operation> {
 	 * answers a failed write as a client's `400`: a runtime write that fails is a server fault and
 	 * surfaces as one.
 	 *
-	 * **A step row can be written in the same transaction.** `withStep` is written after `merge` has
-	 * decided, under the same lock, so a write `merge` refuses writes neither row nor touches the step, and
-	 * a step row is never committed without the operation row it goes with (see
-	 * {@link writeStepAsLeaseHolder}).
+	 * **A step row can be written in the same transaction, by the lease holder.** `withStep` is written
+	 * after `merge` has decided, under the same lock, so a write `merge` refuses writes neither row nor
+	 * touches the step, and a step row is never committed without the operation row it goes with (see
+	 * {@link writeStepAsLeaseHolder}). The operation's `UPDATE` is then also conditional on the owner and
+	 * goes first: where the read took no row lock — the embedded dialect, which relies on writers being
+	 * serialized — an owner change between the read and the write still matches no row, and the step row
+	 * is not written.
 	 *
 	 * @param operation The operation, brought up to the stored row in place so the caller sees what was
 	 * stored.
 	 * @param merge The columns to write, computed from the row as it stands under the lock.
 	 * @param withStep A step row to write in the same transaction: the step, which takes the values once
-	 * `merge` has decided, and the columns to write.
+	 * the operation row is written, the columns to write, and the worker the operation must be leased to.
 	 * @returns The operation, as stored.
 	 * @throws NotFoundException when the row no longer exists.
+	 * @throws OperationLeaseLostError when `withStep` is given and its owner no longer holds the row when
+	 * it is written.
 	 */
 	private async mergeOperation(
 		operation: Operation,
 		merge: (row: Operation) => Record<string, unknown>,
-		withStep?: { step: OperationStep; values: Record<string, unknown> }
+		withStep?: { step: OperationStep; values: Record<string, unknown>; ownerId: string }
 	): Promise<Operation> {
 		const id = operation.id as ID;
 		const locking = isPostgres() || isMySQL();
+		// The step's write is the lease holder's: the operation row is updated only while it still names it.
+		const owned = withStep ? { lockedBy: withStep.ownerId } : {};
+		const refused = () => new OperationLeaseLostError(id, withStep?.ownerId ?? '', '');
 
 		const { row, patch } =
 			this.ormType === MultiORMEnum.MikroORM
@@ -2270,19 +2314,23 @@ export class OperationService extends CrudService<Operation> {
 
 						const patch = merge(row);
 
-						if (withStep) {
-							Object.assign(withStep.step, withStep.values);
-							await this.writeStepOnMikroOrm(withStep.step, withStep.values, em);
-						}
-
 						if (Object.keys(patch).length) {
 							// `nativeUpdate` sets exactly these columns. It runs no `onUpdate` hook, so the
 							// audit column TypeORM's `update` maintains is stated here.
-							await em.nativeUpdate(
+							const written = await em.nativeUpdate(
 								Operation,
-								{ id } as FilterQuery<Operation>,
+								{ id, ...owned } as FilterQuery<Operation>,
 								{ ...patch, updatedAt: new Date() } as EntityData<Operation>
 							);
+
+							if (withStep && !written) {
+								throw refused();
+							}
+						}
+
+						if (withStep) {
+							Object.assign(withStep.step, withStep.values);
+							await this.writeStepOnMikroOrm(withStep.step, withStep.values, em);
 						}
 
 						return { row: row as Partial<Operation>, patch };
@@ -2297,14 +2345,24 @@ export class OperationService extends CrudService<Operation> {
 
 						const patch = merge(row);
 
+						if (Object.keys(patch).length) {
+							const { affected } = await manager.update(
+								Operation,
+								{ id, ...owned },
+								patch as QueryDeepPartialEntity<Operation>
+							);
+
+							// Only a count of zero refuses: a driver that reports no count leaves the decision
+							// to the read above, as every other write here does.
+							if (withStep && affected === 0) {
+								throw refused();
+							}
+						}
+
 						if (withStep) {
 							// The TypeORM arm of `saveStep`, on the transaction's manager.
 							Object.assign(withStep.step, withStep.values);
 							await manager.save(OperationStep, withStep.step);
-						}
-
-						if (Object.keys(patch).length) {
-							await manager.update(Operation, { id }, patch as QueryDeepPartialEntity<Operation>);
 						}
 
 						return { row, patch };
