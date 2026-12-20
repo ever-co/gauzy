@@ -91,6 +91,11 @@ export class HttpTransport {
 	private isInitialized = false;
 	private authorizationConfig: AuthorizationConfig;
 	private authorizationMiddleware: AuthorizationMiddleware | null = null;
+	/**
+	 * The tool calls in progress, by caller and request id: aborted when the caller cancels one, when the request's
+	 * connection closes before its answer, or when its session is deleted
+	 */
+	private readonly callsInFlight = new Map<string, { call: AbortController; sessionId?: string }>();
 
 	constructor(options: HttpTransportOptions) {
 		this.mcpServer = options.server;
@@ -577,6 +582,7 @@ export class HttpTransport {
 
 				// Delete the session
 				if (sessionManager.destroySession(sessionId)) {
+					this.abortCallsOfSession(sessionId);
 					// Clear session cookie if it exists
 					const cookieName = this.transportConfig.session.cookieName;
 					if (cookieName) {
@@ -706,6 +712,13 @@ export class HttpTransport {
 	private async handleMcpRequest(req: AuthorizedRequest, res: express.Response) {
 		const { jsonrpc, method, params, id } = req.body;
 
+		// A caller that gives up on a call says so with this notification, in a request of its own: no content
+		if (jsonrpc === '2.0' && method === 'notifications/cancelled' && id === undefined) {
+			this.cancelCall(req, params);
+			res.status(204).end();
+			return;
+		}
+
 		// Validate JSON-RPC 2.0 format
 		if (!method || jsonrpc !== '2.0' || (id !== null && typeof id !== 'string' && typeof id !== 'number')) {
 			res.status(400).json({
@@ -772,16 +785,26 @@ export class HttpTransport {
 				}
 			};
 
-			// Route the request to appropriate MCP server handler
-			await this.routeMcpRequest(
-				method,
-				enrichedParams,
-				id,
-				mockTransport,
-				userContext,
-				tokenInfo,
-				this.callerIsLocal(req)
-			);
+			// A tool call gets a signal of its own: aborted when the caller cancels it, when the request's connection
+			// closes before its answer, or when its session is deleted
+			const call = method === 'tools/call' ? this.startCall(req, res, id) : undefined;
+			try {
+				// Route the request to appropriate MCP server handler
+				await this.routeMcpRequest(
+					method,
+					enrichedParams,
+					id,
+					mockTransport,
+					userContext,
+					tokenInfo,
+					this.callerIsLocal(req),
+					call?.signal
+				);
+			} finally {
+				if (call) {
+					this.endCall(req, id, call);
+				}
+			}
 		} catch (error) {
 			logger.error(`Error processing MCP method ${method}:`, error);
 			res.status(500).json({
@@ -840,7 +863,9 @@ export class HttpTransport {
 		userContext?: UserContext,
 		tokenInfo?: AuthorizedRequest['tokenInfo'],
 		/** Whether the caller is on this machine, so may act as the GAUZY_AUTO_LOGIN account (see isLocalCaller) */
-		callerIsLocal = false
+		callerIsLocal = false,
+		/** The signal of a tool call: aborted when the caller cancels it or goes away */
+		signal?: AbortSignal
 	) {
 		try {
 			// Handle MCP protocol methods by delegating to the actual MCP server
@@ -897,7 +922,9 @@ export class HttpTransport {
 						const grant = requestToolGroupGrant(validatedTokenScopes(tokenInfo), userContext?.sessionId);
 						refuseToolNotGranted((params as Record<string, unknown>)?.['name'], grant);
 						const scopes = requestScopes(tokenInfo?.valid ? tokenInfo.scopes : undefined, userContext?.sessionId);
-						result = await runWithCollaborationScopes(scopes, () => this.callTool(params as Record<string, unknown>, authKey, callerIsLocal));
+						result = await runWithCollaborationScopes(scopes, () =>
+							this.callTool(params as Record<string, unknown>, authKey, callerIsLocal, signal)
+						);
 					} finally {
 						if (callerKey === undefined) {
 							authManager.clearKey(authKey);
@@ -948,12 +975,82 @@ export class HttpTransport {
 	}
 
 	/**
+	 * Who may cancel a call: the session it was made in, else the OAuth subject and client of its token, else, for a
+	 * caller with neither, the address it came from
+	 */
+	private callerOf(req: AuthorizedRequest): string {
+		const sessionId = req.userContext?.sessionId;
+		if (sessionId) {
+			return `session:${sessionId}`;
+		}
+		const tokenInfo = req.tokenInfo;
+		if (tokenInfo?.subject) {
+			return `oauth:${tokenInfo.subject}:${tokenInfo.clientId ?? ''}`;
+		}
+		return `address:${this.getClientIP(req, this.transportConfig.trustedProxies || [])}`;
+	}
+
+	/** The key of a call among the calls in progress: the id 1 and the id "1" are two requests */
+	private callKeyOf(req: AuthorizedRequest, id: unknown): string {
+		return `${this.callerOf(req)}\n${typeof id}:${String(id)}`;
+	}
+
+	/**
+	 * Keeps a tool call in progress with a signal of its own, which the tool gets, so that a call held for the sign-in
+	 * in flight does not run once its caller is gone
+	 */
+	private startCall(req: AuthorizedRequest, res: express.Response, id: unknown): AbortController {
+		const call = new AbortController();
+		if (id !== undefined && id !== null) {
+			this.callsInFlight.set(this.callKeyOf(req, id), { call, sessionId: req.userContext?.sessionId });
+		}
+		// Closed before the answer was written: the caller went away
+		res.on('close', () => {
+			if (!res.writableFinished) {
+				call.abort(new Error('The caller closed the connection'));
+			}
+		});
+		return call;
+	}
+
+	private endCall(req: AuthorizedRequest, id: unknown, call: AbortController): void {
+		const key = this.callKeyOf(req, id);
+		if (this.callsInFlight.get(key)?.call === call) {
+			this.callsInFlight.delete(key);
+		}
+	}
+
+	/**
+	 * `notifications/cancelled`: the caller no longer waits for the call it names, one of its own
+	 */
+	private cancelCall(req: AuthorizedRequest, params: unknown): void {
+		const requestId =
+			params && typeof params === 'object' ? (params as Record<string, unknown>)['requestId'] : undefined;
+		if (typeof requestId !== 'string' && typeof requestId !== 'number') {
+			return;
+		}
+		const inFlight = this.callsInFlight.get(this.callKeyOf(req, requestId));
+		inFlight?.call.abort(new Error('The caller cancelled the tool call'));
+	}
+
+	/** The session is gone: its calls in progress are aborted, as a WebSocket connection's are when it closes */
+	private abortCallsOfSession(sessionId: string): void {
+		for (const { call, sessionId: callSessionId } of this.callsInFlight.values()) {
+			if (callSessionId === sessionId) {
+				call.abort(new Error('The session was deleted'));
+			}
+		}
+	}
+
+	/**
 	 * @param sharesAutoLogin Whether the caller may act as the GAUZY_AUTO_LOGIN account when it has no login of its own.
+	 * @param signal Aborted when the caller cancels the call or goes away.
 	 */
 	private async callTool(
 		params: Record<string, unknown>,
 		authKey: string | undefined,
-		sharesAutoLogin: boolean
+		sharesAutoLogin: boolean,
+		signal?: AbortSignal
 	): Promise<unknown> {
 		try {
 			const { name, arguments: args } = params;
@@ -990,7 +1087,7 @@ export class HttpTransport {
 			// Pass the original args, as stdio does: the API would store the HTML-escaped copy as is
 			const result = await runWithAuthKey(
 				authKey,
-				() => this.mcpServer.invokeTool(name, (args as Record<string, unknown>) || {}),
+				() => this.mcpServer.invokeTool(name, (args as Record<string, unknown>) || {}, { signal }),
 				{ sharesAutoLogin }
 			);
 			logger.debug(`Tool ${name} executed successfully`);
@@ -1124,6 +1221,8 @@ export class HttpTransport {
 
 	async stop(): Promise<void> {
 		return new Promise((resolve) => {
+			// The calls in progress lose their callers with the server
+			this.callsInFlight.forEach(({ call }) => call.abort(new Error('The server is stopping')));
 			// Shutdown session middleware if initialized
 			if (this.isInitialized && this.transportConfig.session.enabled) {
 				sessionMiddleware.shutdown();

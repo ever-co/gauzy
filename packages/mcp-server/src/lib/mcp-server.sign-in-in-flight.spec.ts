@@ -375,6 +375,29 @@ describe('Gauzy MCP server: a tool called while a sign-in is in flight', () => {
 			});
 		});
 
+		it('does not run once the sign-in has ended when the signal its transport gave was aborted meanwhile', async () => {
+			const signIn = heldAnswer();
+			serve({ login: () => signIn.reply });
+			const { server, authManager } = startServer();
+			// The HTTP and WebSocket transports abort it when the caller cancels the call or goes away
+			const cancel = new AbortController();
+
+			const call = server.invokeTool('timer_status', {}, { signal: cancel.signal }).then(
+				(answer) => ({ text: textOf(answer as IToolAnswer), hasFailed: false }),
+				(error: Error) => ({ text: error.message, hasFailed: true })
+			);
+			await turns();
+			cancel.abort();
+			signIn.give(signedIn(accessToken('operator')));
+			await signInEnded(authManager);
+
+			expect(await call).toEqual({
+				text: 'The tool call was cancelled while the server was signing in',
+				hasFailed: true
+			});
+			expect(callsTo(TIMER_STATUS)).toHaveLength(0);
+		});
+
 		it('is held when a request may take longer than a timer counts', async () => {
 			mockEnvironment.apiTimeout = 2 ** 32;
 			const signIn = heldAnswer();

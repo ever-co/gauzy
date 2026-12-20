@@ -47,6 +47,11 @@ function rawDataByteLength(data: WebSocket.RawData): number {
 	return Array.isArray(data) ? data.reduce((total, chunk) => total + chunk.byteLength, 0) : data.byteLength;
 }
 
+/** The key of a request id among a connection's calls in progress: the id 1 and the id "1" are two requests */
+function callKeyOf(id: unknown): string {
+	return `${typeof id}:${String(id)}`;
+}
+
 // JSON-RPC 2.0 interfaces
 interface JsonRpcRequest {
 	jsonrpc: '2.0';
@@ -149,6 +154,8 @@ interface WebSocketConnection {
 	tokenScopes?: string[];
 	/** The token was admitted on collaboration scopes alone: the collaboration tools only. */
 	collaborationOnly?: boolean;
+	/** The tool calls in progress, by request id: aborted when the client cancels one or the connection closes */
+	callsInFlight?: Map<string, AbortController>;
 	created: Date;
 	lastSeen: Date;
 	metadata: Record<string, any>;
@@ -279,6 +286,7 @@ export class WebSocketTransport {
 
 			// Close all connections
 			this.connections.forEach((connection) => {
+				this.abortCalls(connection);
 				// Remove connection from session manager if it exists
 				if (connection.sessionId) {
 					sessionManager.removeConnection(connection.id);
@@ -354,6 +362,8 @@ export class WebSocketTransport {
 			ws.close(code, reason);
 		};
 		const release = () => {
+			// The client is gone: nobody reads the answers of its calls in progress any more
+			this.abortCalls(connection);
 			// Remove connection from session manager
 			if (connection.sessionId) {
 				sessionManager.removeConnection(connectionId);
@@ -555,6 +565,12 @@ export class WebSocketTransport {
 	private async handleMcpMessage(connection: WebSocketConnection, message: JsonRpcRequest): Promise<void> {
 		const { jsonrpc, method, params, id } = message;
 
+		// A client that gives up on a call says so with this notification, which gets no answer
+		if (jsonrpc === '2.0' && method === 'notifications/cancelled' && id === undefined) {
+			this.cancelCall(connection, params);
+			return;
+		}
+
 		// Validate JSON-RPC 2.0 format
 		if (!method || jsonrpc !== '2.0' || (id !== null && typeof id !== 'string' && typeof id !== 'number')) {
 			this.sendError(connection, id, -32600, 'Invalid Request');
@@ -662,14 +678,31 @@ export class WebSocketTransport {
 					}
 					// A tool of a group added since that the connection's grant does not allow is not found either.
 					refuseToolNotGranted((params as Record<string, unknown>)?.['name'], this.toolGroupGrantOf(connection));
-					const result = await runWithCollaborationScopes(this.collaborationScopesOf(connection), () =>
-						this.callTool(params as Record<string, unknown>, this.resolveAuthKey(connection), connection.isLocal)
-					);
-					transport.send({
-						jsonrpc: '2.0',
-						id,
-						result
-					});
+					const call = this.startCall(connection, id);
+					try {
+						const result = await runWithCollaborationScopes(this.collaborationScopesOf(connection), () =>
+							this.callTool(
+								params as Record<string, unknown>,
+								this.resolveAuthKey(connection),
+								connection.isLocal,
+								call.signal
+							)
+						);
+						// A call its client cancelled gets no answer, as over stdio
+						if (!call.signal.aborted) {
+							transport.send({
+								jsonrpc: '2.0',
+								id,
+								result
+							});
+						}
+					} catch (error) {
+						if (!call.signal.aborted) {
+							throw error;
+						}
+					} finally {
+						this.endCall(connection, id, call);
+					}
 					break;
 				}
 
@@ -737,12 +770,56 @@ export class WebSocketTransport {
 	}
 
 	/**
+	 * Keeps a tool call in progress with a signal of its own, which the tool gets: aborted when the client cancels the
+	 * call or the connection closes, so that a call held for the sign-in in flight does not run once its client is gone.
+	 */
+	private startCall(connection: WebSocketConnection, id: string | number | null | undefined): AbortController {
+		const call = new AbortController();
+		if (id !== undefined && id !== null) {
+			connection.callsInFlight ??= new Map();
+			connection.callsInFlight.set(callKeyOf(id), call);
+		}
+		return call;
+	}
+
+	private endCall(
+		connection: WebSocketConnection,
+		id: string | number | null | undefined,
+		call: AbortController
+	): void {
+		const key = callKeyOf(id);
+		if (connection.callsInFlight?.get(key) === call) {
+			connection.callsInFlight.delete(key);
+		}
+	}
+
+	/**
+	 * `notifications/cancelled`: the client no longer waits for the call it names, one of its own connection's
+	 */
+	private cancelCall(connection: WebSocketConnection, params: JsonRpcRequest['params']): void {
+		const requestId = params && !Array.isArray(params) ? params['requestId'] : undefined;
+		if (typeof requestId !== 'string' && typeof requestId !== 'number') {
+			return;
+		}
+		const call = connection.callsInFlight?.get(callKeyOf(requestId));
+		call?.abort(new Error('The client cancelled the tool call'));
+	}
+
+	/** The connection is closing: none of its calls in progress has a reader any more */
+	private abortCalls(connection: WebSocketConnection): void {
+		connection.callsInFlight?.forEach((call) => call.abort(new Error('The connection closed')));
+		connection.callsInFlight?.clear();
+	}
+
+	/**
 	 * @param sharesAutoLogin Whether the caller may act as the GAUZY_AUTO_LOGIN account when it has no login of its own.
+	 * @param signal Aborted when the client cancels the call or the connection closes.
 	 */
 	private async callTool(
 		params: Record<string, unknown>,
 		authKey: string | undefined,
-		sharesAutoLogin: boolean
+		sharesAutoLogin: boolean,
+		signal?: AbortSignal
 	): Promise<unknown> {
 		try {
 			const { name, arguments: args } = params;
@@ -774,7 +851,7 @@ export class WebSocketTransport {
 			// Pass the original args, as stdio does: the API would store the HTML-escaped copy as is
 			const result = await runWithAuthKey(
 				authKey,
-				() => this.mcpServer.invokeTool(name, (args as Record<string, unknown>) || {}),
+				() => this.mcpServer.invokeTool(name, (args as Record<string, unknown>) || {}, { signal }),
 				{ sharesAutoLogin }
 			);
 			logger.debug(`Tool ${name} executed successfully`);
