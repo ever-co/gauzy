@@ -5,7 +5,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
-import { EntityManager, FindOneOptions, In, Raw } from 'typeorm';
+import { EntityManager, FindOneOptions, In, MoreThanOrEqual, Raw } from 'typeorm';
 import { environment as env, isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { isEmpty, isNotEmpty, isObject } from '@gauzy/utils';
 import {
@@ -2183,9 +2183,20 @@ export class HubstaffService {
 	}
 
 	/** The Hubstaff ids of the records of a kind this connection imported into an organization. */
-	async mappedSourceIds(integrationId: ID, organizationId: ID, entity: IntegrationEntity): Promise<Set<string>> {
+	async mappedSourceIds(
+		integrationId: ID,
+		organizationId: ID,
+		entity: IntegrationEntity,
+		since?: Date
+	): Promise<Set<string>> {
 		const maps = await this._integrationMapService.find({
-			where: { integrationId, organizationId, tenantId: RequestContext.currentTenantId(), entity }
+			where: {
+				integrationId,
+				organizationId,
+				tenantId: RequestContext.currentTenantId(),
+				entity,
+				...(since ? { createdAt: MoreThanOrEqual(since) } : {})
+			}
 		});
 		return new Set(maps.map(({ sourceId }) => String(sourceId)));
 	}

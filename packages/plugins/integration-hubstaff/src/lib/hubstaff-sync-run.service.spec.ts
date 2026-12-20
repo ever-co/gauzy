@@ -70,7 +70,8 @@ function hubstaffMock() {
 			}
 		),
 		// Project 11 was imported before; 12 is new
-		mappedSourceIds: jest.fn(async (..._: unknown[]) => new Set(['11'])),
+		// The projects first imported since an instant: the second one is new
+		mappedSourceIds: jest.fn(async (..._: unknown[]) => new Set(['12'])),
 		importActivities: jest.fn(async (..._: unknown[]) => ({
 			application: [[{ id: 'app' }]],
 			urls: [] as unknown[]
@@ -197,7 +198,8 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		);
 		// Past days: the run ends at the end of its last day, and is not the last full run
 		expect(states.recordRunEnd).toHaveBeenCalledWith(expect.objectContaining({ id: 'connection-1' }), {
-			watermark: new Date('2026-12-16T00:00:00Z')
+			watermark: new Date('2026-12-16T00:00:00Z'),
+			hubstaffOrganizationId: '123'
 		});
 		expect(run.full).toBe(true);
 		// The days of the activities and screenshots reach their imports as asked, in the server's time zone, through
@@ -607,6 +609,13 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			);
 			// The new project's tasks in the tasks step, then those of the project worked on, once
 			expect(tasksOf()).toEqual([['12'], ['11']]);
+			// New: first imported since the first day read (before the progress ends, a day ago)
+			expect(hubstaff.mappedSourceIds).toHaveBeenCalledWith(
+				'connection-1',
+				'org-1',
+				'Project',
+				new Date(`${dayOf(before - 72 * HOUR)}T00:00:00Z`)
+			);
 			expect((await service.get('connection-1', started.id)).counts.task).toBe(6);
 			const [, end] = states.recordRunEnd.mock.calls[0];
 			expect(end.fullRunAt).toBeUndefined();
@@ -625,6 +634,22 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect(tasksOf()).toEqual([['11', '12']]);
 			const [, end] = states.recordRunEnd.mock.calls[0];
 			expect(end.fullRunAt).toEqual(end.watermark);
+		});
+
+		it("reads every project's tasks for a connection that imports no time, whose worked-on projects are unknown", async () => {
+			hubstaff.syncedEntitiesOf.mockResolvedValueOnce({
+				projects: true,
+				tasks: true,
+				activities: false,
+				screenshots: false,
+				clients: false
+			});
+
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123' });
+			await finished();
+
+			expect(started.full).toBe(false);
+			expect(tasksOf()).toEqual([['11', '12']]);
 		});
 
 		it('runs full when asked to', async () => {

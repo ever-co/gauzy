@@ -12,6 +12,7 @@ import {
 import { IntegrationTenantService, isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
 import { HubstaffSyncState, TypeOrmHubstaffSyncStateRepository } from './entities/hubstaff-sync-state.entity';
 import { absentAsNull } from './hubstaff-records';
+import { IHubstaffRunEnd } from './hubstaff-run-window';
 
 /** The state of a connection that has no row yet. */
 function defaultState(integrationId: ID): IHubstaffSyncState {
@@ -152,10 +153,19 @@ export class HubstaffSyncStateService {
 
 	/**
 	 * Records where a run that succeeded ended: the end of the time it read and, for a full run, its start. Neither
-	 * goes back: a run of past days ending before the last run leaves them as they are.
+	 * goes back: a run of past days ending before the last run leaves them as they are. A run of another Hubstaff
+	 * organization than the one the progress belongs to replaces it.
 	 */
-	async recordRunEnd(connection: IIntegrationTenant, end: { watermark: Date; fullRunAt?: Date }): Promise<void> {
+	async recordRunEnd(connection: IIntegrationTenant, end: IHubstaffRunEnd): Promise<void> {
 		const state = await this.stateFor(connection);
+		if (state.hubstaffOrganizationId && state.hubstaffOrganizationId !== end.hubstaffOrganizationId) {
+			await this.write(connection, {
+				timeWatermark: end.watermark,
+				lastFullRunAt: end.fullRunAt ?? null,
+				hubstaffOrganizationId: end.hubstaffOrganizationId
+			});
+			return;
+		}
 		const later = (stored: Date | null | undefined, at?: Date) =>
 			at && (!stored || new Date(stored).getTime() < at.getTime()) ? at : undefined;
 		const timeWatermark = later(state.timeWatermark, end.watermark);
@@ -163,7 +173,8 @@ export class HubstaffSyncStateService {
 		if (timeWatermark || lastFullRunAt) {
 			await this.write(connection, {
 				...(timeWatermark ? { timeWatermark } : {}),
-				...(lastFullRunAt ? { lastFullRunAt } : {})
+				...(lastFullRunAt ? { lastFullRunAt } : {}),
+				...(state.hubstaffOrganizationId ? {} : { hubstaffOrganizationId: end.hubstaffOrganizationId })
 			});
 		}
 	}

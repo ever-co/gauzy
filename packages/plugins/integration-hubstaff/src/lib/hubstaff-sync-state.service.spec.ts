@@ -239,13 +239,15 @@ describe('HubstaffSyncStateService', () => {
 		it('records where a run ended and its full run, on the first write too', async () => {
 			await service.recordRunEnd(CONNECTION as never, {
 				watermark: at('2026-12-20T10:00:00Z'),
-				fullRunAt: at('2026-12-20T10:00:00Z')
+				fullRunAt: at('2026-12-20T10:00:00Z'),
+				hubstaffOrganizationId: '7'
 			});
 
 			expect(await service.stateFor(CONNECTION as never)).toEqual(
 				expect.objectContaining({
 					timeWatermark: at('2026-12-20T10:00:00Z'),
-					lastFullRunAt: at('2026-12-20T10:00:00Z')
+					lastFullRunAt: at('2026-12-20T10:00:00Z'),
+					hubstaffOrganizationId: '7'
 				})
 			);
 		});
@@ -253,19 +255,47 @@ describe('HubstaffSyncStateService', () => {
 		it('never moves them back, and writes nothing when neither moves', async () => {
 			await service.recordRunEnd(CONNECTION as never, {
 				watermark: at('2026-12-20T10:00:00Z'),
-				fullRunAt: at('2026-12-18T10:00:00Z')
+				fullRunAt: at('2026-12-18T10:00:00Z'),
+				hubstaffOrganizationId: '7'
 			});
 			states.update.mockClear();
 
-			await service.recordRunEnd(CONNECTION as never, { watermark: at('2026-12-01T00:00:00Z') });
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
 			expect(states.update).not.toHaveBeenCalled();
 
-			await service.recordRunEnd(CONNECTION as never, { watermark: at('2026-12-21T10:00:00Z') });
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-21T10:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
 			expect(states.update).toHaveBeenCalledWith(
 				{ integrationId: 'connection-1', tenantId: 'tenant-1' },
 				{ timeWatermark: at('2026-12-21T10:00:00Z') }
 			);
 			expect((await service.stateFor(CONNECTION as never)).lastFullRunAt).toEqual(at('2026-12-18T10:00:00Z'));
+		});
+
+		it("replaces another Hubstaff organization's progress, even with earlier days", async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-20T10:00:00Z'),
+				fullRunAt: at('2026-12-18T10:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '8'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					timeWatermark: at('2026-12-01T00:00:00Z'),
+					lastFullRunAt: null,
+					hubstaffOrganizationId: '8'
+				})
+			);
 		});
 	});
 });

@@ -22,6 +22,8 @@ export interface IHubstaffRunWindow {
 
 /** What a person asked of a run, its range checked. */
 export interface IHubstaffRunAsked {
+	/** The Hubstaff organization read: a connection's progress belongs to one. */
+	hubstaffOrganizationId?: string;
 	start?: string;
 	end?: string;
 	full?: boolean;
@@ -30,8 +32,42 @@ export interface IHubstaffRunAsked {
 /** The state a run's window is planned from. */
 export type HubstaffRunWindowState = Pick<
 	IHubstaffSyncState,
-	'syncMode' | 'updateMarginHours' | 'fullRunEveryDays' | 'timeWatermark' | 'lastFullRunAt'
+	'syncMode' | 'updateMarginHours' | 'fullRunEveryDays' | 'timeWatermark' | 'lastFullRunAt' | 'hubstaffOrganizationId'
 >;
+
+/** How far a connection's runs read one Hubstaff organization: instants, none when nothing was read. */
+export interface IHubstaffRunProgress {
+	watermark?: number;
+	lastFull?: number;
+}
+
+/** What a run that succeeded leaves on its connection. */
+export interface IHubstaffRunEnd {
+	/** The end of the time it read. */
+	watermark: Date;
+	/** Its start, for a full run that read up to that day. */
+	fullRunAt?: Date;
+	/** The Hubstaff organization it read: the progress is that organization's. */
+	hubstaffOrganizationId: string;
+}
+
+/**
+ * A connection's progress for one Hubstaff organization. A connection may read more than one; its progress is that
+ * of the organization its last run that succeeded read, and another organization has none yet.
+ */
+export function progressOf(
+	state: Pick<IHubstaffSyncState, 'timeWatermark' | 'lastFullRunAt' | 'hubstaffOrganizationId'>,
+	hubstaffOrganizationId?: string
+): IHubstaffRunProgress {
+	if (
+		state.hubstaffOrganizationId &&
+		hubstaffOrganizationId &&
+		state.hubstaffOrganizationId !== hubstaffOrganizationId
+	) {
+		return {};
+	}
+	return { watermark: instantOf(state.timeWatermark), lastFull: instantOf(state.lastFullRunAt) };
+}
 
 /** The UTC day of an instant, `YYYY-MM-DD`. */
 export function utcDayOf(at: number): string {
@@ -68,8 +104,7 @@ export function planRunWindow(
 		return { ...range, full: true };
 	}
 
-	const watermark = instantOf(state.timeWatermark);
-	const lastFull = instantOf(state.lastFullRunAt);
+	const { watermark, lastFull } = progressOf(state, asked.hubstaffOrganizationId);
 	const full =
 		asked.full === true ||
 		watermark === undefined ||
@@ -92,14 +127,39 @@ export function planRunWindow(
 /**
  * What a run that succeeded leaves on its connection: the end of the time it read (the moment it started, when it
  * read up to that day), and, for a full run that read up to that day, the moment of its last full run.
+ *
+ * A run leaves nothing when its days would carry the progress over days nobody read: days that start after the
+ * moment it started, or after the progress it would continue (a run of changes would not read the days between).
+ * The progress of another Hubstaff organization is not continued but replaced.
+ *
+ * @param state The connection's state when the run ends.
  */
-export function runEndOf(window: IHubstaffRunWindow, startedAt: number): { watermark: Date; fullRunAt?: Date } {
+export function runEndOf(
+	window: IHubstaffRunWindow,
+	startedAt: number,
+	hubstaffOrganizationId: string,
+	state: Pick<IHubstaffSyncState, 'timeWatermark' | 'lastFullRunAt' | 'hubstaffOrganizationId'>
+): IHubstaffRunEnd | undefined {
+	const from = startOfDay(window.start);
+	const { watermark } = progressOf(state, hubstaffOrganizationId);
+	if (from > startedAt || (watermark !== undefined && from > watermark)) {
+		return undefined;
+	}
 	const endOfWindow = startOfDay(window.end) + DAY_MS;
 	const readToStart = endOfWindow > startedAt;
 	return {
 		watermark: new Date(Math.min(endOfWindow, startedAt)),
-		...(window.full && readToStart ? { fullRunAt: new Date(startedAt) } : {})
+		...(window.full && readToStart ? { fullRunAt: new Date(startedAt) } : {}),
+		hubstaffOrganizationId
 	};
+}
+
+/**
+ * Since when a run of changes counts a project as new, and reads its tasks: the first day it reads, or the end of the
+ * progress it continues if that is earlier. A project first imported by a run that then failed is new to the next one.
+ */
+export function newProjectsSince(window: Pick<IHubstaffRunWindow, 'start'>, progress: IHubstaffRunProgress): Date {
+	return new Date(Math.min(startOfDay(window.start), progress.watermark ?? Infinity));
 }
 
 function instantOf(value: Date | string | null | undefined): number | undefined {

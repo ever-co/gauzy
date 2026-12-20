@@ -60,6 +60,8 @@ export interface IHubstaffSyncRunInput {
 	full?: boolean;
 	/** When the run was started, ISO: the end of the time a run that read up to that day has read. */
 	startedAt?: string;
+	/** A run of changes: since when a project counts as new, ISO (see `newProjectsSince`). */
+	newProjectsSince?: string;
 }
 
 /** A synced project, as the steps after the projects step read it. */

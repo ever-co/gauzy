@@ -33,7 +33,7 @@ import { HubstaffService, projectsBySourceId } from './hubstaff.service';
 import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import { HubstaffFeatures } from './hubstaff.features';
 import { activityWindows } from './hubstaff-time-import';
-import { HUBSTAFF_RUN_MAX_DAYS, planRunWindow, runEndOf } from './hubstaff-run-window';
+import { HUBSTAFF_RUN_MAX_DAYS, newProjectsSince, planRunWindow, progressOf, runEndOf } from './hubstaff-run-window';
 import {
 	addCount,
 	addIssue,
@@ -115,7 +115,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		const asked = checkedRunInput(input);
 		const connection = await this._states.connection(integrationId);
 		const now = Date.now();
-		const window = planRunWindow(await this._states.stateFor(connection), asked, now);
+		const state = await this._states.stateFor(connection);
+		const window = planRunWindow(state, asked, now);
 		const organizationId = connection.organizationId ?? RequestContext.currentOrganizationId();
 		if (!organizationId) {
 			throw new BadRequestException(
@@ -135,7 +136,15 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			organizationId,
 			hubstaffOrganizationId: asked.hubstaffOrganizationId,
 			...window,
-			startedAt: new Date(now).toISOString()
+			startedAt: new Date(now).toISOString(),
+			...(window.full
+				? {}
+				: {
+						newProjectsSince: newProjectsSince(
+							window,
+							progressOf(state, asked.hubstaffOrganizationId)
+						).toISOString()
+					})
 		};
 		const { operation, created } = await this._operations.start({
 			type: HUBSTAFF_SYNC_OPERATION,
@@ -288,14 +297,6 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				variables.projects = [];
 				return;
 			}
-			// A run of changes reads the tasks of the projects it is the first to import
-			const before = isFull(input)
-				? undefined
-				: await this._hubstaff.mappedSourceIds(
-						input.integrationId,
-						input.organizationId,
-						IntegrationEntity.PROJECT
-					);
 			const projects = await this._hubstaff.importProjects(
 				input.hubstaffOrganizationId,
 				input.integrationId,
@@ -305,10 +306,19 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			variables.projects = (projects ?? [])
 				.filter(Boolean)
 				.map((project) => ({ sourceId: String(project.sourceId), gauzyId: project.gauzyId as ID }));
-			if (before) {
+			if (!isFull(input)) {
+				// A run of changes reads the tasks of the projects first imported since the progress it continues: its
+				// own, and those of a run that failed before reading their tasks
+				const since = new Date(input.newProjectsSince ?? `${input.start}T00:00:00Z`);
+				const recent = await this._hubstaff.mappedSourceIds(
+					input.integrationId,
+					input.organizationId,
+					IntegrationEntity.PROJECT,
+					since
+				);
 				variables.newProjects = variables.projects
 					.map(({ sourceId }) => sourceId)
-					.filter((sourceId) => !before.has(sourceId));
+					.filter((sourceId) => recent.has(sourceId));
 			}
 			addCount(variables, 'project', variables.projects.length);
 		});
@@ -334,7 +344,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			if (!variables.entities?.tasks || !variables.projects?.length) {
 				return;
 			}
-			if (isFull(input)) {
+			// Without time, the projects worked on are not known: every project's tasks are read
+			if (isFull(input) || !variables.entities?.activities) {
 				const tasks = await this._hubstaff.importTasks(
 					projectMapsOf(variables),
 					input.integrationId,
@@ -443,10 +454,15 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
 			if (input.startedAt) {
 				// The next run of changes reads from here (less the margin)
-				await this._states.recordRunEnd(
-					connection as IIntegrationTenant,
-					runEndOf({ start: input.start, end: input.end, full: isFull(input) }, Date.parse(input.startedAt))
+				const end = runEndOf(
+					{ start: input.start, end: input.end, full: isFull(input) },
+					Date.parse(input.startedAt),
+					input.hubstaffOrganizationId,
+					await this._states.stateFor(connection as IIntegrationTenant)
 				);
+				if (end) {
+					await this._states.recordRunEnd(connection as IIntegrationTenant, end);
+				}
 			}
 			await this._syncs.recordSyncCompleted(input.integrationId, {
 				tenantId: input.tenantId,

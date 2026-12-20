@@ -1,6 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import { HubstaffSyncMode } from '@gauzy/contracts';
-import { HUBSTAFF_RUN_MAX_DAYS, HubstaffRunWindowState, planRunWindow, runEndOf } from './hubstaff-run-window';
+import {
+	HUBSTAFF_RUN_MAX_DAYS,
+	HubstaffRunWindowState,
+	newProjectsSince,
+	planRunWindow,
+	progressOf,
+	runEndOf
+} from './hubstaff-run-window';
 
 const NOW = Date.parse('2026-12-20T15:00:00Z');
 const at = (iso: string) => new Date(iso);
@@ -84,22 +91,73 @@ describe('planRunWindow', () => {
 	});
 });
 
+describe('planRunWindow: one Hubstaff organization among others', () => {
+	it("does not continue another Hubstaff organization's progress: that one's first run needs its days", () => {
+		const state = changes({ hubstaffOrganizationId: '7' });
+
+		expect(planRunWindow(state, { hubstaffOrganizationId: '7' }, NOW)).toEqual(
+			expect.objectContaining({ start: '2026-12-17', full: false })
+		);
+		expect(() => planRunWindow(state, { hubstaffOrganizationId: '8' }, NOW)).toThrow(BadRequestException);
+		expect(
+			planRunWindow(state, { hubstaffOrganizationId: '8', start: '2026-12-01', end: '2026-12-20' }, NOW)
+		).toEqual({ start: '2026-12-01', end: '2026-12-20', full: true });
+		expect(progressOf(state, '8')).toEqual({});
+	});
+});
+
 describe('runEndOf', () => {
 	const started = Date.parse('2026-12-20T15:00:00Z');
+	const state = changes({ hubstaffOrganizationId: '7' });
 
 	it('ends a run that read up to the day it started at its start, and a full one is the last full run', () => {
-		expect(runEndOf({ start: '2026-12-17', end: '2026-12-20', full: false }, started)).toEqual({
-			watermark: new Date(started)
-		});
-		expect(runEndOf({ start: '2026-12-11', end: '2026-12-20', full: true }, started)).toEqual({
+		expect(runEndOf({ start: '2026-12-17', end: '2026-12-20', full: false }, started, '7', state)).toEqual({
 			watermark: new Date(started),
-			fullRunAt: new Date(started)
+			hubstaffOrganizationId: '7'
+		});
+		expect(runEndOf({ start: '2026-12-11', end: '2026-12-20', full: true }, started, '7', state)).toEqual({
+			watermark: new Date(started),
+			fullRunAt: new Date(started),
+			hubstaffOrganizationId: '7'
 		});
 	});
 
 	it('ends a run of past days at the end of its last day, and never makes it the last full run', () => {
-		expect(runEndOf({ start: '2026-11-01', end: '2026-11-30', full: true }, started)).toEqual({
-			watermark: new Date('2026-12-01T00:00:00Z')
+		expect(runEndOf({ start: '2026-11-01', end: '2026-11-30', full: true }, started, '7', state)).toEqual({
+			watermark: new Date('2026-12-01T00:00:00Z'),
+			hubstaffOrganizationId: '7'
 		});
+	});
+
+	it('leaves nothing for days that would carry the progress over days nobody read', () => {
+		// Days after the progress (2026-12-19 10:00): a run of changes would not read the 19th
+		expect(runEndOf({ start: '2026-12-20', end: '2026-12-20', full: false }, started, '7', state)).toBeUndefined();
+		// Days ahead of the run's start, for a connection with no progress too
+		const none = changes({ timeWatermark: null, lastFullRunAt: null, hubstaffOrganizationId: null });
+		expect(runEndOf({ start: '2026-12-21', end: '2026-12-31', full: true }, started, '7', none)).toBeUndefined();
+		// The first run of a connection, from any day
+		expect(runEndOf({ start: '2026-12-10', end: '2026-12-20', full: true }, started, '7', none)).toEqual(
+			expect.objectContaining({ watermark: new Date(started), hubstaffOrganizationId: '7' })
+		);
+	});
+
+	it("replaces another Hubstaff organization's progress, from any day", () => {
+		expect(runEndOf({ start: '2026-12-20', end: '2026-12-20', full: true }, started, '8', state)).toEqual({
+			watermark: new Date(started),
+			fullRunAt: new Date(started),
+			hubstaffOrganizationId: '8'
+		});
+	});
+});
+
+describe('newProjectsSince', () => {
+	it('counts a project as new from the first day read, or from the end of the progress if earlier', () => {
+		expect(newProjectsSince({ start: '2026-12-17' }, { watermark: Date.parse('2026-12-19T10:00:00Z') })).toEqual(
+			new Date('2026-12-17T00:00:00Z')
+		);
+		expect(newProjectsSince({ start: '2026-12-17' }, { watermark: Date.parse('2026-12-10T10:00:00Z') })).toEqual(
+			new Date('2026-12-10T10:00:00Z')
+		);
+		expect(newProjectsSince({ start: '2026-12-17' }, {})).toEqual(new Date('2026-12-17T00:00:00Z'));
 	});
 });
