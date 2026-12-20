@@ -123,6 +123,12 @@ export type {
 	MigrationIndexSpec,
 	RoleGrants
 } from './lib/database/migration-helpers';
+// The process-wide budget of pooled connections a plugin may hold a database lock on while its locked work runs.
+export {
+	lockConnectionSlots,
+	releaseLockConnectionSlot,
+	takeLockConnectionSlot
+} from './lib/database/lock-connection-slots';
 export * from './lib/event-bus';
 export * from './lib/logger';
 export { EVER_REDIS_CLIENT, RedisModule } from './lib/redis';

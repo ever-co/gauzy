@@ -7,7 +7,6 @@ import { clone } from 'underscore';
 import moment from 'moment';
 import {
 	IIntegrationTenant,
-	IIntegrationSetting,
 	IHubstaffOrganization,
 	IHubstaffProject,
 	IIntegrationEntitySetting,
@@ -30,7 +29,6 @@ const DEFAULT_DATE_RANGE = {
 	providedIn: 'root'
 })
 export class HubstaffService {
-	private ACCESS_TOKEN: string;
 	private _entitiesToSync$: BehaviorSubject<IEntitySettingToSync> = new BehaviorSubject({
 		previousValue: [],
 		currentValue: []
@@ -40,8 +38,6 @@ export class HubstaffService {
 	public entitiesToSync$: Observable<IEntitySettingToSync> = this._entitiesToSync$.asObservable();
 
 	public dateRangeActivity$: Observable<IDateRangeActivityFilter> = this._dateRangeActivity$.asObservable();
-
-	integrationId: string;
 
 	constructor(private readonly _http: HttpClient) {}
 
@@ -78,19 +74,6 @@ export class HubstaffService {
 				IIntegrationEntitySetting[]
 			>(`${API_PREFIX}/integration-entity-setting/integration/${integrationId}`, currentValue)
 			.pipe(tap((entitySettings) => this._setSettingsValue(entitySettings)));
-	}
-
-	getToken(integrationId: string): Observable<IIntegrationSetting> {
-		this.integrationId = integrationId;
-		return this._http
-			.get<IIntegrationSetting>(`${API_PREFIX}/integration/hubstaff/token/${integrationId}`)
-			.pipe(tap(({ settingsValue }) => (this.ACCESS_TOKEN = settingsValue)));
-	}
-
-	refreshToken() {
-		return this._http
-			.get<any>(`${API_PREFIX}/integration/hubstaff/refresh-token/${this.integrationId}`)
-			.pipe(tap(({ access_token }) => (this.ACCESS_TOKEN = access_token)));
 	}
 
 	/**
@@ -145,33 +128,28 @@ export class HubstaffService {
 	}
 
 	/**
+	 * The Hubstaff organizations of a connection. The server calls Hubstaff with the connection's stored token: the
+	 * page never holds or sends one.
 	 *
-	 * @param integrationId
-	 * @returns
+	 * @param integrationId The connection.
 	 */
 	getOrganizations(integrationId: string): Observable<IHubstaffOrganization[]> {
 		return this._http.get<IHubstaffOrganization[]>(`${API_PREFIX}/integration/hubstaff/organizations`, {
-			params: toParams({
-				token: this.ACCESS_TOKEN,
-				integrationId
-			})
+			params: toParams({ integrationId })
 		});
 	}
 
 	/**
+	 * The projects of a Hubstaff organization, read with the connection's stored token on the server.
 	 *
-	 * @param organizationId
-	 * @param integrationId
-	 * @returns
+	 * @param hubstaffOrganizationId The Hubstaff organization.
+	 * @param integrationId The connection.
 	 */
 	getProjects(hubstaffOrganizationId: string, integrationId: string): Observable<IHubstaffProject[]> {
 		return this._http.get<IHubstaffProject[]>(
 			`${API_PREFIX}/integration/hubstaff/projects/${hubstaffOrganizationId}`,
 			{
-				params: toParams({
-					integrationId,
-					token: this.ACCESS_TOKEN
-				})
+				params: toParams({ integrationId })
 			}
 		);
 	}
@@ -187,8 +165,7 @@ export class HubstaffService {
 		return this._http.post(`${API_PREFIX}/integration/hubstaff/sync-projects`, {
 			projects: this._mapProjectPayload(projects),
 			organizationId,
-			integrationId,
-			token: this.ACCESS_TOKEN
+			integrationId
 		});
 	}
 
@@ -220,8 +197,7 @@ export class HubstaffService {
 				{
 					organizations: this._mapOrganizationPayload(hubstaffOrganizations),
 					organizationId,
-					integrationId,
-					token: this.ACCESS_TOKEN
+					integrationId
 				}
 			);
 			return organizationsMap$.pipe(
@@ -239,8 +215,7 @@ export class HubstaffService {
 				this._http.post(`${API_PREFIX}/integration/hubstaff/auto-sync/${integrationId}`, {
 					dateRange,
 					gauzyId: organizationId ? organizationId : organization.gauzyId,
-					sourceId: organization.sourceId ? organization.sourceId : organization.id,
-					token: this.ACCESS_TOKEN
+					sourceId: organization.sourceId ? organization.sourceId : organization.id
 				})
 			)
 		).pipe(debounceTime(2000));
