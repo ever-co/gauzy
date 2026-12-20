@@ -8,6 +8,8 @@ interface FakeWindow {
 	options: Record<string, unknown>;
 }
 const createdWindows: FakeWindow[] = [];
+/** The window manager's registrations and the windows' loads, in order */
+const calls: string[] = [];
 
 jest.mock(
 	'electron',
@@ -18,7 +20,9 @@ jest.mock(
 			const window = {
 				options,
 				webContents: { send: jest.fn() },
-				loadURL: jest.fn().mockResolvedValue(undefined),
+				loadURL: jest.fn(async () => {
+					calls.push('load');
+				}),
 				hide: jest.fn()
 			};
 			createdWindows.push(window);
@@ -34,7 +38,10 @@ jest.mock('@electron/remote/main', () => ({ enable: jest.fn() }), { virtual: tru
 jest.mock('./utils/desktop-window-utils', () => ({ handleCloseEvent: jest.fn() }));
 jest.mock('@gauzy/desktop-core', () => ({
 	WindowManager: {
-		getInstance: () => ({ register: jest.fn(), overrideSystemContextMenu: jest.fn() })
+		getInstance: () => ({
+			register: jest.fn(() => calls.push('register')),
+			overrideSystemContextMenu: jest.fn()
+		})
 	},
 	RegisteredWindow: { MAIN: 'main' },
 	store: { get: () => ({ iconPath: '/icon.png' }) }
@@ -62,5 +69,16 @@ describe('Gauzy main window minimum size', () => {
 		workAreaSize = { width: 900, height: 560 };
 
 		expect(getMainWindowMinimumSize()).toEqual({ minWidth: 900, minHeight: 560 });
+	});
+});
+
+describe('Gauzy main window registration', () => {
+	it('registers the window before it loads: the page refreshes its token while loading, shared with registered windows only', async () => {
+		jest.spyOn(console, 'info').mockImplementation(() => undefined);
+		calls.length = 0;
+
+		await createGauzyWindow(null, false, { gauzyWindow: true }, '/index.html');
+
+		expect(calls).toEqual(['register', 'load']);
 	});
 });

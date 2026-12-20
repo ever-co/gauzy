@@ -42,6 +42,10 @@ export async function createGauzyWindow(
 	// Hide the window if configured to do so in the config
 	hideWindowIfConfigured(gauzyWindow, config);
 
+	// Register the window with the WindowManager before it loads: the page refreshes an expired access token while it
+	// loads, and the main process shares the token pair (AUTH_TOKENS_*) only with registered windows
+	manager.register(RegisteredWindow.MAIN, gauzyWindow);
+
 	let launchPath: string;
 	// Load the appropriate URL or file path
 	if (serve) {
@@ -63,9 +67,6 @@ export async function createGauzyWindow(
 	initMainListener();
 
 	console.info('Gauzy main window creation completed successfully');
-
-	// Register the window with the WindowManager
-	manager.register(RegisteredWindow.MAIN, gauzyWindow);
 
 	// Additional configuration for preloadPath
 	if (preloadPath) {
