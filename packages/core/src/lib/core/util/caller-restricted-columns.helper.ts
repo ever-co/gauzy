@@ -3,13 +3,16 @@ import { EntityMetadata } from 'typeorm';
 import { RequestContext } from '../context/request-context';
 import {
 	CALLER_REFUSED_COLUMNS,
+	EMPLOYEE_MONEY_COLUMNS,
+	EMPLOYEE_MONEY_READER_PERMISSIONS,
 	RATE_EDITOR_COLUMNS,
 	RATE_EDITOR_PERMISSION
 } from './caller-restricted-columns.config';
 
 enum ColumnRestriction {
 	REFUSED = 'REFUSED',
-	RATE_EDITORS_ONLY = 'RATE_EDITORS_ONLY'
+	RATE_EDITORS_ONLY = 'RATE_EDITORS_ONLY',
+	EMPLOYEE_MONEY_READERS_ONLY = 'EMPLOYEE_MONEY_READERS_ONLY'
 }
 
 interface RestrictedColumnUse {
@@ -37,7 +40,8 @@ const OPERATOR_PREFIX = '$';
 
 /**
  * Refuses a read whose caller-supplied `where`, `order` or `select` names a restricted column, at any depth through
- * relations: a credential column for every caller, a rate column for anyone without the right that sets rates.
+ * relations: a credential column for every caller, a rate column for anyone without the right that sets rates, an
+ * employee money column for anyone who does not see every employee's money.
  *
  * Only what the caller sent counts. A restricted column in the read is refused when the current request's own
  * find options name it too, so the lookups services build themselves (sign-in by code, token and invite checks,
@@ -47,7 +51,8 @@ const OPERATOR_PREFIX = '$';
  * @param read The find options about to be issued (`where`, `order` and `select` are inspected).
  * @param options See {@link CallerColumnCheckOptions}.
  * @throws BadRequestException when the caller names a credential column.
- * @throws ForbiddenException when the caller names a rate column without the right that sets rates.
+ * @throws ForbiddenException when the caller names a rate column without the right that sets rates, or an employee
+ * money column without a right that sees every employee's money.
  */
 export function assertCallerColumnsAllowed(
 	metadata: EntityMetadata | undefined,
@@ -81,10 +86,24 @@ function assertUseAllowed(use: RestrictedColumnUse): void {
 		throw new BadRequestException(`'${use.path}' cannot be used to filter, sort or select records.`);
 	}
 
+	if (use.restriction === ColumnRestriction.EMPLOYEE_MONEY_READERS_ONLY) {
+		assertReadsEveryEmployeeMoney(use);
+		return;
+	}
+
 	const editsRates = RequestContext.hasPermission(RATE_EDITOR_PERMISSION);
 	if (!editsRates) {
 		throw new ForbiddenException(
 			`Filtering, sorting or selecting on '${use.path}' requires ${RATE_EDITOR_PERMISSION}.`
+		);
+	}
+}
+
+function assertReadsEveryEmployeeMoney(use: RestrictedColumnUse): void {
+	const readsEveryEmployeeMoney = RequestContext.hasAnyPermission([...EMPLOYEE_MONEY_READER_PERMISSIONS]);
+	if (!readsEveryEmployeeMoney) {
+		throw new ForbiddenException(
+			`Filtering, sorting or selecting on '${use.path}' requires ${EMPLOYEE_MONEY_READER_PERMISSIONS.join(' or ')}.`
 		);
 	}
 }
@@ -200,6 +219,11 @@ function restrictionOf(entityName: string, column: string): ColumnRestriction | 
 	const rateEditorsOnly = columnsOf(RATE_EDITOR_COLUMNS, entityName).includes(column);
 	if (rateEditorsOnly) {
 		return ColumnRestriction.RATE_EDITORS_ONLY;
+	}
+
+	const employeeMoney = columnsOf(EMPLOYEE_MONEY_COLUMNS, entityName).includes(column);
+	if (employeeMoney) {
+		return ColumnRestriction.EMPLOYEE_MONEY_READERS_ONLY;
 	}
 
 	return null;

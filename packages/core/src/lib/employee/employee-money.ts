@@ -1,6 +1,10 @@
-import { IPagination, PermissionsEnum } from '@gauzy/contracts';
+import { ID, IPagination } from '@gauzy/contracts';
 import { ConnectionFilter, ConnectionSortKey } from '../api/graphql-connection';
 import { RequestContext } from '../core/context';
+import {
+	EMPLOYEE_MONEY_COLUMNS,
+	EMPLOYEE_MONEY_READER_PERMISSIONS
+} from '../core/util/caller-restricted-columns.config';
 import { Model } from '../core/entities/base.entity';
 import { Employee } from './employee.entity';
 import { isSameId } from './own-rates';
@@ -8,18 +12,12 @@ import { callerEmployeeId, withoutCriteriaKeys } from './pay-rate';
 
 /**
  * The employee columns that state money: the billing rates and the averages computed from the employee's incomes,
- * expenses and bonuses. The employee reads answer them for the caller's own record, and for every record to a caller
- * who sees every employee's money (see {@link readsEveryEmployeeMoney}). The pay rate has its own route and rule
- * (`pay-rate.ts`).
+ * expenses and bonuses. Every route answers them for the caller's own record, and for every record to a caller who
+ * sees every employee's money (see {@link readsEveryEmployeeMoney}); a caller's filter, sort or select names them on
+ * the same terms (`caller-restricted-columns.config.ts`, where the list is kept). The pay rate has its own route and
+ * rule (`pay-rate.ts`).
  */
-export const EMPLOYEE_MONEY_KEYS: ReadonlyArray<string> = [
-	'billRateValue',
-	'billRateCurrency',
-	'minimumBillingRate',
-	'averageIncome',
-	'averageExpenses',
-	'averageBonus'
-];
+export const EMPLOYEE_MONEY_KEYS: ReadonlyArray<string> = EMPLOYEE_MONEY_COLUMNS.Employee;
 
 /**
  * Columns that only the employee entity declares, so a plain serialized object (a MikroORM read) that carries one is
@@ -50,10 +48,7 @@ const EMPLOYEE_ONLY_KEYS: ReadonlyArray<string> = [
  * enough.
  */
 export function readsEveryEmployeeMoney(): boolean {
-	return RequestContext.hasAnyPermission([
-		PermissionsEnum.ORG_EMPLOYEES_EDIT,
-		PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
-	]);
+	return RequestContext.hasAnyPermission([...EMPLOYEE_MONEY_READER_PERMISSIONS]);
 }
 
 /** A list, a plain object (a MikroORM read) or an entity (a TypeORM read): the nodes a response is built of. */
@@ -70,6 +65,43 @@ function isResponseNode(value: unknown): value is object {
 
 function isEmployeeNode(node: object): boolean {
 	return node instanceof Employee || EMPLOYEE_ONLY_KEYS.some((key) => key in node);
+}
+
+/** Whether the node is an employee other than the caller's own that carries a money field. */
+function carriesMoneyOfOther(node: object, ownEmployeeId: ID | null): boolean {
+	if (Array.isArray(node) || !isEmployeeNode(node)) {
+		return false;
+	}
+	const record = node as Record<string, unknown>;
+	const id = typeof record.id === 'string' ? record.id : null;
+	if (isSameId(ownEmployeeId, id)) {
+		return false;
+	}
+	return EMPLOYEE_MONEY_KEYS.some((key) => Object.hasOwn(record, key) && record[key] !== undefined);
+}
+
+/**
+ * Whether the response holds, at any depth, an employee other than the caller's own with a money field in it. Walked
+ * without recursion and without copying, so an answer that holds none is answered as it is.
+ */
+function holdsMoneyOfOthers(response: unknown, ownEmployeeId: ID | null): boolean {
+	const seen = new Set<object>();
+	const pending: unknown[] = [response];
+	while (pending.length > 0) {
+		const node = pending.pop();
+		if (!isResponseNode(node) || seen.has(node)) {
+			continue;
+		}
+		seen.add(node);
+		if (carriesMoneyOfOther(node, ownEmployeeId)) {
+			return true;
+		}
+		const children = Array.isArray(node) ? node : Object.values(node);
+		for (const child of children) {
+			pending.push(child);
+		}
+	}
+	return false;
 }
 
 interface MoneyWalk {
@@ -135,6 +167,24 @@ export function withoutOthersMoney<T>(employee: T): T {
 		return employee;
 	}
 	return withoutMoneyOfOthers(employee, true, startWalk()) as T;
+}
+
+/**
+ * Any route's answer as the caller may see it: every employee in it, whatever record it is reached through (a time
+ * log's employee, a team's members, a report line), loses its money fields unless it is the caller's own; nothing else
+ * changes, a time log's or a project membership's own rate included. An employee is told apart by its class, or, in
+ * a plain object, by the columns only an employee has (see {@link isEmployeeNode}).
+ *
+ * The caller's access is not read here: the caller is one who does not see every employee's money (see
+ * {@link readsEveryEmployeeMoney}), whose own employee is `ownEmployeeId`. An answer that holds no other employee's
+ * money is answered as it is; any other is a copy (each entity keeps its class) and the records read are left as
+ * they are.
+ */
+export function withoutMoneyOfOthersAnywhere<T>(response: T, ownEmployeeId: ID | null): T {
+	if (!holdsMoneyOfOthers(response, ownEmployeeId)) {
+		return response;
+	}
+	return withoutMoneyOfOthers(response, false, { ownEmployeeId, copies: new Map() }) as T;
 }
 
 /** The page of employees, each as the caller may see it (see {@link withoutOthersMoney}). */
