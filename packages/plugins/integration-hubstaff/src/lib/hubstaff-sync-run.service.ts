@@ -470,14 +470,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	): Promise<Record<string, unknown>> {
 		const connection = { id: input.integrationId, tenantId: input.tenantId, organizationId: input.organizationId };
 		// Hubstaff refused an authorization it accepted until this run: the connection's administrators are told once
+		const refused = variables.outcome === HubstaffRunOutcome.AUTHORIZATION_EXPIRED;
 		let authorizationExpired = false;
-		if (variables.outcome === HubstaffRunOutcome.AUTHORIZATION_EXPIRED) {
+		if (refused) {
 			const { authorizationState } = await this._states.stateFor(connection as IIntegrationTenant);
 			authorizationExpired = authorizationState !== HubstaffAuthorizationState.EXPIRED;
-			await this._states.recordAuthorization(
-				connection as IIntegrationTenant,
-				HubstaffAuthorizationState.EXPIRED
-			);
 		}
 		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again. The
 		// progress is written after the stamp, so a run whose stamp never went through leaves it where it was, and the
@@ -503,8 +500,16 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			}
 			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
 		}
-		// The run's end facts are its last write: one that cannot be written fails the step, which is tried again
+		// The run's end facts are written next: one that cannot be written fails the step, which is tried again
 		await this._events.runEnded(input, context, variables, { outcome: variables.outcome, authorizationExpired });
+		// The connection is marked expired once its fact is written: an attempt whose facts failed leaves it as it was,
+		// so the next attempt tells the expiry still. One whose mark failed tells it again (facts are at least once).
+		if (refused) {
+			await this._states.recordAuthorization(
+				connection as IIntegrationTenant,
+				HubstaffAuthorizationState.EXPIRED
+			);
+		}
 		// The slots and projects the steps passed one another are dropped: only the result stays on the run.
 		delete variables.carriedSlots;
 		delete variables.projects;
@@ -575,7 +580,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		error: unknown
 	): Promise<void> {
 		try {
-			if (!isLastAttempt(error, context.attempt) || (await context.cancelRequested())) {
+			if (!isLastAttempt(error, context.attempt) || (await this.cancelledNow(context))) {
 				return;
 			}
 			await this._events.runEnded(input, context, variables, {
@@ -589,6 +594,28 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				}`
 			);
 		}
+	}
+
+	/**
+	 * Whether a person cancelled the run, read from the store now: the step's own check may answer from a read up to a
+	 * second old, and a run cancelled within it ends cancelled, not failed. A store that cannot be read leaves that
+	 * check's answer.
+	 */
+	private async cancelledNow(context: IOperationStepContext): Promise<boolean> {
+		try {
+			// The runtime's own read: the run's id comes from the runtime, and a step runs with no credential
+			const run = await this._operations.findById(context.operationId);
+			if (run) {
+				return run.state?.cancelRequested === true || run.status === OperationStatus.CANCELED;
+			}
+		} catch (error) {
+			this.logger.warn(
+				`Hubstaff sync run ${context.operationId}: its cancellation could not be read (${
+					(error as Error)?.message ?? error
+				})`
+			);
+		}
+		return context.cancelRequested();
 	}
 
 	/**

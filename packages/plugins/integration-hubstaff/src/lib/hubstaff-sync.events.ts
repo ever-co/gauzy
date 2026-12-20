@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import {
 	BaseEntityEnum,
 	EmployeeNotificationTypeEnum,
+	HubstaffErrorCode,
 	HubstaffRunOutcome,
 	ID,
 	IOutboxWriteInput,
@@ -89,6 +90,7 @@ export function runEndFacts(
 	const headers = { causationId: runId };
 	const facts: IOutboxWriteInput[] = [];
 	const name = runEventOf(ending.outcome);
+	const errorCode = errorCodeOfEnding(ending);
 	if (name) {
 		facts.push({
 			name,
@@ -104,7 +106,7 @@ export function runEndFacts(
 				end: input.end,
 				counts: variables.counts ?? {},
 				issues: (variables.issues?.length ?? 0) + (variables.issuesNotListed ?? 0),
-				...(ending.errorCode ? { errorCode: ending.errorCode } : {})
+				...(errorCode ? { errorCode } : {})
 			},
 			headers,
 			...scope
@@ -121,6 +123,16 @@ export function runEndFacts(
 		});
 	}
 	return facts;
+}
+
+/** The code of the error a run ended on: a refused authorization has its own, as an API answer gives it. */
+export function errorCodeOfEnding(ending: IHubstaffRunEnding): string | undefined {
+	if (ending.errorCode) {
+		return ending.errorCode;
+	}
+	return ending.outcome === HubstaffRunOutcome.AUTHORIZATION_EXPIRED
+		? HubstaffErrorCode.AUTHORIZATION_EXPIRED
+		: undefined;
 }
 
 /** The key that sends a connection's failure notice once per recipient and day (UTC). */
@@ -185,15 +197,15 @@ export class HubstaffSyncEvents {
 			if (!recipients.length) {
 				return;
 			}
+			// Another run helps nothing while Hubstaff refuses the authorization, expired by this run or before it
+			const refused = ending.outcome === HubstaffRunOutcome.AUTHORIZATION_EXPIRED;
 			await this._notifications.notify({
 				category: HUBSTAFF_SYNC_FAILED_CATEGORY,
 				recipients: recipients.map((employeeId) => ({ employeeId })),
 				// The organization whose integration it is: a connection is no record type of its own
 				record: { recordType: BaseEntityEnum.Organization, recordId: input.organizationId },
-				title: ending.authorizationExpired
-					? 'Hubstaff refused the connection: authorize it again'
-					: 'A Hubstaff sync run failed',
-				body: ending.authorizationExpired
+				title: refused ? 'Hubstaff refused the connection: authorize it again' : 'A Hubstaff sync run failed',
+				body: refused
 					? 'Runs import nothing until the connection is authorized again from the Hubstaff integration page.'
 					: `Run ${runId} stopped${ending.errorCode ? ` (${ending.errorCode})` : ''}. What it imported stays; start a run again from the Hubstaff integration page.`,
 				dedupeKey: failureNoticeKeyOf(input.integrationId, new Date()),

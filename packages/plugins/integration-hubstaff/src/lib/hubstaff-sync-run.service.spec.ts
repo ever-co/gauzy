@@ -280,6 +280,25 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		);
 	});
 
+	it('tells no failure of a run cancelled while its last attempt failed, however recent its last check', async () => {
+		let attempts = 0;
+		syncs.recordSyncCompleted.mockImplementation(async () => {
+			if (++attempts === HUBSTAFF_SYNC_STEP_RETRY.maxAttempts) {
+				// Within a second of the step's own check, which answered "not cancelled"
+				const [id] = await runIds();
+				await service.cancel('connection-1', id);
+			}
+			throw new ConflictException({ code: 'INTEGRATION_GONE', message: 'removed' });
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(attempts).toBe(HUBSTAFF_SYNC_STEP_RETRY.maxAttempts);
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.CANCELLED);
+		expect(events.runEnded).not.toHaveBeenCalled();
+	});
+
 	it('imports nothing, and does not try again, while sync runs are off for the run', async () => {
 		features.isFeatureEnabledIn.mockResolvedValue(false);
 
@@ -475,6 +494,32 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED,
 			authorizationExpired: false
 		});
+	});
+
+	it("tells a connection's expiry when the last step is tried again after its facts failed", async () => {
+		// The state the fake keeps: what a run marks is what the next attempt reads
+		states.recordAuthorization.mockImplementation(async (_, authorizationState) => {
+			state = { ...state, authorizationState };
+		});
+		state = { ...state, authorizationState: HubstaffAuthorizationState.OK };
+		events.runEnded.mockRejectedValueOnce(new Error('connection lost'));
+		hubstaff.importTasks.mockRejectedValueOnce(
+			new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			)
+		);
+
+		await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(events.runEnded.mock.calls.map(([, , , ending]) => ending.authorizationExpired)).toEqual([true, true]);
+		expect(state.authorizationState).toBe(HubstaffAuthorizationState.EXPIRED);
+		// Marked once, after the facts that tell it were written
+		expect(states.recordAuthorization).toHaveBeenCalledTimes(1);
+		expect(states.recordAuthorization.mock.invocationCallOrder[0]).toBeGreaterThan(
+			events.runEnded.mock.invocationCallOrder[1]
+		);
 	});
 
 	it('tries a failed step again, counting what it imported once', async () => {

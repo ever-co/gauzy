@@ -83,6 +83,13 @@ describe('Hubstaff sync run facts', () => {
 			'hubstaff_sync_run.failed',
 			'hubstaff_connection.authorization_expired'
 		]);
+		// A refused run's fact carries the code an API answer gives it, as every failed run's fact carries one
+		expect(expired[0].data).toEqual(
+			expect.objectContaining({
+				outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED,
+				errorCode: 'HUBSTAFF_AUTHORIZATION_EXPIRED'
+			})
+		);
 		expect(expired[1]).toEqual(
 			expect.objectContaining({
 				aggregateType: HUBSTAFF_CONNECTION_AGGREGATE_TYPE,
@@ -212,6 +219,19 @@ describe('HubstaffSyncEvents', () => {
 			'hubstaff_connection.authorization_expired'
 		]);
 		expect(notifications.notify.mock.calls[0][0].title).toMatch(/authorize it again/);
+	});
+
+	it('tells to authorize again a connection whose authorization had expired before the run too', async () => {
+		await events.runEnded(INPUT as never, context as never, {} as never, {
+			outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED,
+			authorizationExpired: false
+		});
+
+		// The connection's own fact was told by the run that saw it expire
+		expect(outbox.append.mock.calls.map(([, fact]) => fact.name)).toEqual(['hubstaff_sync_run.failed']);
+		const [notice] = notifications.notify.mock.calls[0];
+		expect(notice.title).toMatch(/authorize it again/);
+		expect(notice.body).not.toMatch(/start a run again/);
 	});
 
 	it('sends no notice nobody may read, and logs a notice that cannot be sent', async () => {

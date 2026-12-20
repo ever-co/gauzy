@@ -7,6 +7,7 @@ import { ConfigModule } from '@gauzy/config';
 import {
 	EmployeeNotificationModule,
 	EventOutboxModule,
+	GraphqlSubscriptionModule,
 	IntegrationEntitySettingModule,
 	IntegrationEntitySettingTiedModule,
 	IntegrationMapModule,
@@ -33,6 +34,7 @@ import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import { HubstaffSyncController } from './hubstaff-sync.controller';
 import { HubstaffSyncRunService } from './hubstaff-sync-run.service';
 import { HubstaffSyncEvents } from './hubstaff-sync.events';
+import { HubstaffSyncStreamedEvents } from './hubstaff-sync-streamed-events';
 
 /** The plugin's own tables. */
 export const HUBSTAFF_ENTITIES = [HubstaffSyncState];
@@ -53,6 +55,8 @@ export const HUBSTAFF_ENTITIES = [HubstaffSyncState];
 		IntegrationTenantModule,
 		OperationModule,
 		EventOutboxModule,
+		// The subscription catalogue the run's outbox facts are declared with: see `HubstaffSyncStreamedEvents`
+		GraphqlSubscriptionModule,
 		EmployeeNotificationModule,
 		OrganizationModule,
 		OrganizationProjectModule,
@@ -69,6 +73,7 @@ export const HUBSTAFF_ENTITIES = [HubstaffSyncState];
 		HubstaffService,
 		HubstaffSyncRunService,
 		HubstaffSyncEvents,
+		HubstaffSyncStreamedEvents,
 		HubstaffSyncStateService,
 		TypeOrmHubstaffSyncStateRepository
 	]
