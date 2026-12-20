@@ -397,6 +397,30 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(run.issuesNotListed).toBe(1);
 	});
 
+	it('counts the records a failed attempt left once, listed or not, when the step is tried again', async () => {
+		const leaveAll = () => {
+			for (let n = 0; n < HUBSTAFF_RUN_ISSUE_LIMIT + 5; n++) {
+				hubstaff.leave({ entity: 'TimeLog', sourceId: String(n), reason: 'locked', recordIds: [`log-${n}`] });
+			}
+		};
+		hubstaff.importTimeWindow
+			.mockImplementationOnce(async () => {
+				leaveAll();
+				throw new Error('connection reset');
+			})
+			.mockImplementationOnce(async () => {
+				leaveAll();
+				return { timeLogs: [], carried: [] };
+			});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		const run = await service.get('connection-1', started.id);
+		expect(run.issues).toHaveLength(HUBSTAFF_RUN_ISSUE_LIMIT);
+		expect(run.issuesNotListed).toBe(5);
+	});
+
 	it("gives each step what is left of the run's two hours of waiting for Hubstaff", async () => {
 		hubstaff.importProjects.mockImplementationOnce(async (...args: unknown[]) => {
 			(args[3] as { budget: HubstaffWaitBudget }).budget.spend(90_000);
@@ -454,6 +478,13 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		await expect(service.cancel('connection-2', started.id)).rejects.toBeInstanceOf(NotFoundException);
 		await expect(service.get('connection-9', started.id)).rejects.toBeInstanceOf(NotFoundException);
 		await expect(service.start('connection-9', RANGE)).rejects.toBeInstanceOf(NotFoundException);
+	});
+
+	it("starts nothing from another organization than the connection's, whose steps would refuse to run", async () => {
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-2');
+
+		await expect(service.start('connection-1', RANGE)).rejects.toThrow(/HUBSTAFF_SYNC_SCOPE_MISMATCH/);
+		expect(await runIds()).toEqual([]);
 	});
 
 	it('starts nothing for a range or a Hubstaff organization out of bounds', async () => {

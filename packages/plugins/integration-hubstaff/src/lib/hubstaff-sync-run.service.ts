@@ -106,6 +106,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	 * @throws NotFoundException when the caller's tenant has no such Hubstaff connection within its organizations.
 	 * @throws BadRequestException when the range or the Hubstaff organization is missing or out of bounds.
 	 * @throws ConflictException `HUBSTAFF_SYNC_IN_PROGRESS`, naming the live run, while the connection has one.
+	 * @throws ConflictException `HUBSTAFF_SYNC_SCOPE_MISMATCH` when the caller works in another organization than the
+	 * connection's: its steps would refuse to run there.
 	 */
 	async start(integrationId: ID, input: IHubstaffRunStartInput): Promise<IHubstaffRun> {
 		const range = checkedRunInput(input);
@@ -114,6 +116,12 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		if (!organizationId) {
 			throw new BadRequestException(
 				'The Hubstaff connection belongs to no organization: state the organization.'
+			);
+		}
+		const current = RequestContext.currentOrganizationId();
+		if (current && current !== organizationId) {
+			throw new ConflictException(
+				'HUBSTAFF_SYNC_SCOPE_MISMATCH: this Hubstaff connection belongs to another organization; start its run from that organization.'
 			);
 		}
 
@@ -443,8 +451,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		const charge = () => {
 			variables.waitedMs = waited + budget.waitedMs;
 		};
+		// What the step had at its last checkpoint: an attempt that fails is tried again from there
+		let kept = structuredClone(variables);
 		const checkpoint = async () => {
 			charge();
+			kept = structuredClone(variables);
 			await context.checkpointVariables?.();
 		};
 		try {
@@ -456,7 +467,9 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		} catch (error) {
 			const outcome = outcomeOfRefusal(error);
 			if (!outcome) {
-				// The attempt fails and is tried again from what was last checkpointed: its waiting goes with it
+				// The attempt fails and is tried again from its last checkpoint: what it found since (counts, records left)
+				// it finds again, so only its waiting is kept
+				restore(variables, { ...kept, waitedMs: waited + budget.waitedMs });
 				await checkpoint().catch(() => undefined);
 				throw error;
 			}
@@ -528,6 +541,14 @@ export function checkedRunInput(
 		throw new BadRequestException(`A run imports at most ${HUBSTAFF_RUN_MAX_DAYS} days`);
 	}
 	return { hubstaffOrganizationId, start, end };
+}
+
+/** Puts a step's variables back as they were, in place: the runtime persists the object it handed the step. */
+function restore(variables: IHubstaffSyncRunVariables, to: IHubstaffSyncRunVariables): void {
+	for (const key of Object.keys(variables)) {
+		delete variables[key as keyof IHubstaffSyncRunVariables];
+	}
+	Object.assign(variables, to);
 }
 
 /** A day, `YYYY-MM-DD`, from a day or an ISO date; a day the calendar does not have is refused. */
