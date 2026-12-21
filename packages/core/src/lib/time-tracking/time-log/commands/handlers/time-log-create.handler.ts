@@ -273,7 +273,9 @@ export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateComman
 		timeLog: TimeLog,
 		options?: TimeLogCreateOptions
 	): Promise<void> {
-		const refile = options?.refiledFromProjectId && refiledToTaskProject(timeLog, options.refiledFromProjectId);
+		// Ids are UUIDs, stored in lowercase: the project sent is recorded as its row names it, in whatever case sent
+		const sentProjectId = options?.refiledFromProjectId && String(options.refiledFromProjectId).toLowerCase();
+		const refile = sentProjectId && refiledToTaskProject(timeLog, sentProjectId);
 		if (refile) {
 			await recordTimeLogHistory(manager, [refile]);
 		}
