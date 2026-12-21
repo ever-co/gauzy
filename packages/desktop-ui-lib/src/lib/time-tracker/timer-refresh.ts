@@ -129,3 +129,13 @@ export function weeklyLimitOf(employee: { reWeeklyLimit?: number | null } | null
 	}
 	return employee.reWeeklyLimit > 0 ? employee.reWeeklyLimit : Infinity;
 }
+
+/**
+ * Whether the week's worked time is over the weekly limit.
+ *
+ * @param weekSeconds The time worked this week, in seconds.
+ * @param limitHours The weekly limit in hours; `Infinity` for no limit.
+ */
+export function isOverWeeklyLimit(weekSeconds: number, limitHours: number): boolean {
+	return weekSeconds > limitHours * 3600;
+}

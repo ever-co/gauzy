@@ -125,4 +125,56 @@ describe('AbstractCacheService', () => {
 
 		expect(cache.getValue('request')).toBe(later);
 	});
+
+	it('shows a read that succeeds after a later one failed, not the older value it held', async () => {
+		cache.setValue(of('user read before'), 'request');
+		await settled();
+		const first = new Subject<string>();
+		const second = new Subject<string>();
+		cache.setValue(first, 'request');
+		cache.setValue(second, 'request');
+
+		second.error(new Error('offline'));
+		await settled();
+		first.next('user read now');
+		first.complete();
+		await settled();
+		store.isOffline = true;
+
+		expect(cache.getValue('request')).toBe(first);
+	});
+
+	it('keeps nothing of a read made before the cache was cleared, in memory or in storage', async () => {
+		const before = new Subject<string>();
+		cache.setValue(before, 'request');
+		cache.clear();
+		const after = new Subject<string>();
+		cache.setValue(after, 'request');
+
+		before.next('organization read before');
+		before.complete();
+		await settled();
+		after.error(new Error('offline'));
+		await settled();
+		store.isOffline = true;
+
+		expect(cache.getValue('request')).toBeNull();
+		const restarted = new ReadCache(new StorageService<string>(), store as Store);
+		expect(restarted.getValue('request')).toBeNull();
+	});
+
+	it('keeps the later read in storage when an earlier one is read after it', async () => {
+		const earlier = new Subject<string>();
+		cache.setValue(earlier, 'request');
+		cache.setValue(of('tasks read later'), 'request');
+		await settled();
+
+		earlier.next('tasks read earlier');
+		earlier.complete();
+		await settled();
+		store.isOffline = true;
+		const restarted = new ReadCache(new StorageService<string>(), store as Store);
+
+		await expect(valueOf(restarted.getValue('request'))).resolves.toBe('tasks read later');
+	});
 });

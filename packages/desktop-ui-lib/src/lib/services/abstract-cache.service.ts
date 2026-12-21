@@ -11,11 +11,17 @@ export abstract class AbstractCacheService<T> {
 	private _cache: {
 		[id: string]: ICache<T>;
 	} = {};
-	/** Per key, the last entry whose read succeeded, and in which order its read was made. */
+	/** Per key, the reads under way, by the order they were made in. */
+	private _pending: {
+		[id: string]: Map<number, ICache<T>>;
+	} = {};
+	/** Per key, the last entry whose read succeeded, and the order its read was made in. */
 	private _succeeded: {
 		[id: string]: { entry: ICache<T>; order: number };
 	} = {};
 	private _reads = 0;
+	/** Counted up by `clear()`: a read made before it is kept neither in memory nor in storage. */
+	private _generation = 0;
 
 	constructor(
 		protected _storageService: StorageService<T>,
@@ -47,9 +53,10 @@ export abstract class AbstractCacheService<T> {
 	}
 
 	/**
-	 * Keeps a read: lookups get it at once, while it is under way too. A read that fails gives back the last read that
-	 * succeeded (in memory, or else in storage, which a failed read never reaches), so a lookup offline still finds the
-	 * last value read. A read that succeeded stays, even when storage could not keep it (storage full).
+	 * Keeps a read. Lookups get the newest read that has not failed: one under way, or else the last that succeeded (in
+	 * memory, or else in storage, which a failed read never reaches), so a lookup offline still finds the last value
+	 * read. A read that succeeded stays, even when storage could not keep it (storage full). Storage keeps a read only
+	 * when no later read was kept already, and a read made before `clear()` is kept nowhere.
 	 */
 	public setValue(value: Observable<T>, object?: any) {
 		const key = object
@@ -60,40 +67,50 @@ export abstract class AbstractCacheService<T> {
 			.toDate();
 		const entry: ICache<T> = { expiresAt, value };
 		const order = ++this._reads;
+		const generation = this._generation;
 		let read = false;
 		const reading = value.pipe(tap(() => (read = true)));
+		const pending = this._pending[key] ?? (this._pending[key] = new Map());
+		pending.set(order, entry);
 		this._cache[key] = entry;
-		this._storageService.setItem({ key, cache: { expiresAt, value: reading } }).then(
-			() => this.succeeded(key, entry, order),
-			() => {
-				if (read) {
-					// Only storing it failed: the read itself is good, and stays in memory
-					this.succeeded(key, entry, order);
-					return;
-				}
-				// Unless a later read replaced it meanwhile. The caller sees the failure from the read itself.
-				if (this._cache[key] !== entry) {
-					return;
-				}
-				const last = this._succeeded[key];
-				if (last) {
-					this._cache[key] = last.entry;
-				} else {
-					delete this._cache[key];
-				}
-			}
+		const isStored = () => generation === this._generation && (this._succeeded[key]?.order ?? 0) < order;
+		this._storageService.setItem({ key, cache: { expiresAt, value: reading } }, isStored).then(
+			() => this.settled(key, generation, order, entry),
+			// Only storing it failed when the value was read: the read itself is good, and stays in memory. The caller
+			// sees the failure from the read itself.
+			() => this.settled(key, generation, order, read ? entry : null)
 		);
 	}
 
-	/** Keeps the entry as the key's last successful read, unless a read made after it succeeded already. */
-	private succeeded(key: string, entry: ICache<T>, order: number): void {
-		if (!this._succeeded[key] || this._succeeded[key].order < order) {
-			this._succeeded[key] = { entry, order };
+	/**
+	 * A read is over: kept as the key's last successful read when it succeeded and none made after it did, and the key
+	 * shows its newest read that has not failed. A read the cache was cleared after changes nothing.
+	 */
+	private settled(key: string, generation: number, order: number, succeeded: ICache<T> | null): void {
+		if (generation !== this._generation) {
+			return;
+		}
+		this._pending[key]?.delete(order);
+		if (succeeded && (this._succeeded[key]?.order ?? 0) < order) {
+			this._succeeded[key] = { entry: succeeded, order };
+		}
+		let newest = this._succeeded[key];
+		for (const [pendingOrder, entry] of this._pending[key] ?? []) {
+			if (!newest || pendingOrder > newest.order) {
+				newest = { entry, order: pendingOrder };
+			}
+		}
+		if (newest) {
+			this._cache[key] = newest.entry;
+		} else {
+			delete this._cache[key];
 		}
 	}
 
 	public clear() {
+		this._generation++;
 		this._cache = {};
+		this._pending = {};
 		this._succeeded = {};
 		this._storageService.getAllKeys().forEach((key: string) => {
 			if (key.includes(this.prefix)) {

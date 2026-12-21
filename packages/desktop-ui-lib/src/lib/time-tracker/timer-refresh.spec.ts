@@ -1,5 +1,6 @@
 import {
 	FOCUS_REFRESH_INTERVAL,
+	isOverWeeklyLimit,
 	readTimerSettings,
 	readWithin,
 	RUNNING_REFRESH_INTERVAL,
@@ -194,5 +195,16 @@ describe('weeklyLimitOf', () => {
 	it('leaves the limit as it was for a read that does not carry it', () => {
 		expect(weeklyLimitOf({})).toBeNull();
 		expect(weeklyLimitOf(null)).toBeNull();
+	});
+});
+
+describe('isOverWeeklyLimit', () => {
+	it('is over only when the week worked more than the limit allows', () => {
+		expect(isOverWeeklyLimit(10 * 3600 + 1, 10)).toBe(true);
+		expect(isOverWeeklyLimit(10 * 3600, 10)).toBe(false);
+	});
+
+	it('is never over without a limit, so a cleared limit clears the warning', () => {
+		expect(isOverWeeklyLimit(100 * 3600, Infinity)).toBe(false);
 	});
 });

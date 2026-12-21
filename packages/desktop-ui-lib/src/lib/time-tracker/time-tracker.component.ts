@@ -54,6 +54,7 @@ import {
 	asapScheduler,
 	asyncScheduler,
 	BehaviorSubject,
+	combineLatest,
 	concatMap,
 	delay,
 	distinctUntilChanged,
@@ -63,6 +64,7 @@ import {
 	from,
 	fromEvent,
 	lastValueFrom,
+	map,
 	mergeMap,
 	Observable,
 	of,
@@ -113,7 +115,14 @@ import { SelectorValidator } from '../shared/utils/validation/selector.validator
 import { TimeTrackerQuery } from './+state/time-tracker.query';
 import { IgnitionState, TimeTrackerStore } from './+state/time-tracker.store';
 import { SoundFilePlayer, TimerSoundService } from './sounds';
-import { readTimerSettings, readWithin, SettingsReads, TimerRefresh, weeklyLimitOf } from './timer-refresh';
+import {
+	isOverWeeklyLimit,
+	readTimerSettings,
+	readWithin,
+	SettingsReads,
+	TimerRefresh,
+	weeklyLimitOf
+} from './timer-refresh';
 import { timerRequiredFields } from './timer-required-fields';
 import { OrganizationSelectorComponent } from './organization-selector/organization-selector.component';
 import { OrganizationSwitchService } from './organization-selector/organization-switch.service';
@@ -822,8 +831,17 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 					this.weeklyDuration$.next(
 						moment.duration(weekDuration, 'seconds').format('hh[h] mm[m]', { trim: false, trunc: true })
 					);
-					this._isOver$.next(weekDuration > this._weeklyLimit * 3600);
 				}),
+				untilDestroyed(this)
+			)
+			.subscribe();
+
+		// Over the limit follows both the week's time and the limit: a limit cleared in the web clears the warning
+		combineLatest([this._lastTotalWorkedWeek$, this._weeklyLimit$])
+			.pipe(
+				map(([weekDuration, weeklyLimit]) => isOverWeeklyLimit(weekDuration, weeklyLimit)),
+				distinctUntilChanged(),
+				tap((isOver: boolean) => this._isOver$.next(isOver)),
 				untilDestroyed(this)
 			)
 			.subscribe();
