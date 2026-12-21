@@ -34,6 +34,7 @@ import { registerPricingTools } from './pricing';
 import { registerPromotionTools } from './promotions';
 import { registerSubscriptionTools } from './subscriptions';
 import { registerAdminConsoleTools } from './admin-console';
+import { registerHubstaffSyncTools } from './hubstaff-sync';
 import { registerCollaborationTools } from './collaboration';
 import { collaborationScopesOf } from './collaboration/scopes';
 import {
@@ -90,7 +91,8 @@ const REGISTER_OPT_IN_GROUP: Readonly<Record<OptInToolGroupKey, RegisterGroup>> 
 	pricing: registerPricingTools,
 	promotions: registerPromotionTools,
 	subscriptions: registerSubscriptionTools,
-	'admin-console': registerAdminConsoleTools
+	'admin-console': registerAdminConsoleTools,
+	'hubstaff-sync': registerHubstaffSyncTools
 };
 
 /**

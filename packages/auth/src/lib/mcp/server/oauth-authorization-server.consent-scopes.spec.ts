@@ -66,6 +66,22 @@ describe('OAuth2AuthorizationServer consent — the scopes it asks the user to a
 		expect(page).not.toContain('Run, pause and reschedule jobs');
 	});
 
+	it('says what the Hubstaff sync scopes allow, the start of runs that import time among them', () => {
+		const hubstaffClient = { ...client, scopes: ['mcp.read', 'hubstaff-sync:read', 'hubstaff-sync:write'] };
+		const page: string = build().generateConsentForm(
+			{ ...params, scope: 'hubstaff-sync:read hubstaff-sync:write' },
+			hubstaffClient,
+			undefined,
+			'csrf-token'
+		);
+
+		const listed = [...page.matchAll(/<div class="scope-name">([^<]*)<\/div>/g)].map((match) => match[1]);
+
+		expect(listed).toEqual(['hubstaff-sync:read', 'hubstaff-sync:write']);
+		expect(page).toContain('Read the sync runs of your Hubstaff connections');
+		expect(page).toContain('Start Hubstaff sync runs, which import time into your organization, in your name');
+	});
+
 	it('refuses with invalid_scope, before any page, a request naming no scope the client is registered for', () => {
 		const server = build();
 		jest.spyOn(oAuth2ClientManager, 'getClient').mockReturnValue(client as never);

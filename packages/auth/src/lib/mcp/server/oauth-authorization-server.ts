@@ -907,7 +907,7 @@ export class OAuth2AuthorizationServer {
 				`${this.config.baseUrl}${this.config.introspectionEndpoint}` : undefined,
 			userinfo_endpoint: this.config.userInfoEndpoint ?
 				`${this.config.baseUrl}${this.config.userInfoEndpoint}` : undefined,
-			scopes_supported: ['openid', 'profile', 'email', 'roles', 'mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write', 'timesheets:read', 'tax:read', 'purchasing:read', 'purchasing:write', 'pricing:read', 'promotions:read', 'subscriptions:read', 'subscriptions:write', 'admin-console:read', 'admin-console:write'],
+			scopes_supported: ['openid', 'profile', 'email', 'roles', 'mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write', 'timesheets:read', 'tax:read', 'purchasing:read', 'purchasing:write', 'pricing:read', 'promotions:read', 'subscriptions:read', 'subscriptions:write', 'admin-console:read', 'admin-console:write', 'hubstaff-sync:read', 'hubstaff-sync:write'],
 			response_types_supported: ['code'],
 			grant_types_supported: ['authorization_code', 'refresh_token', 'client_credentials'],
 			code_challenge_methods_supported: ['S256', 'plain'],
@@ -2106,6 +2106,8 @@ export class OAuth2AuthorizationServer {
 			'subscriptions:write': 'Create subscriptions and run billing, which charges your customers, in your name',
 			'admin-console:read': 'Read the jobs, dead letters, workers, queues and settings of the installation you operate',
 			'admin-console:write': 'Run, pause and reschedule jobs, replay or discard dead letters and change installation settings in your name',
+			'hubstaff-sync:read': 'Read the sync runs of your Hubstaff connections',
+			'hubstaff-sync:write': 'Start Hubstaff sync runs, which import time into your organization, in your name',
 			'openid': 'Access to your identity information',
 			'profile': 'Access to your basic profile information',
 			'email': 'Access to your email address',
