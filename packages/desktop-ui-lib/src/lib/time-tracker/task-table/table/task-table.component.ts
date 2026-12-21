@@ -100,12 +100,16 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 		this.electronService.ipcRenderer.send('refresh-timer');
 	}
 
+	/**
+	 * Keeps the row selected for the table's actions, as the row itself: it may be a task the timer's task list has not
+	 * loaded. The timer's selection, which the table follows, is not changed by it.
+	 */
 	public handleRowSelection(selectionEvent): void {
 		if (this.isNoRowSelected(selectionEvent)) {
-			this.clearSelectedTaskAndRefresh();
+			this.taskTableStore.update({ selected: null });
 		} else {
 			const selectedRow = selectionEvent.data;
-			this.handleSelectedTaskChange(selectedRow.id);
+			this.taskTableStore.update({ selected: selectedRow });
 			this.handleTimerTaskSelected(selectedRow);
 		}
 	}
@@ -120,20 +124,6 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 		} catch (error) {
 			console.error('Failed to send TASK_SELECTED event:', error);
 		}
-	}
-
-	private handleSelectedTaskChange(selectedTaskId: string): void {
-		if (this.isDifferentTask(selectedTaskId)) {
-			this.taskSelectorService.selected = selectedTaskId;
-		}
-	}
-
-	private isDifferentTask(selectedTaskId: string): boolean {
-		return this.taskSelectorService.selectedId !== selectedTaskId;
-	}
-
-	private clearSelectedTaskAndRefresh(): void {
-		this.taskSelectorService.selected = null;
 	}
 
 	private isNoRowSelected({ isSelected }): boolean {
@@ -345,6 +335,7 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 		const row = this.findRowById(selectedId);
 		if (row) {
 			this.smartTable.grid.selectRow(row);
+			this.taskTableStore.update({ selected: row.getData() });
 		}
 	}
 
