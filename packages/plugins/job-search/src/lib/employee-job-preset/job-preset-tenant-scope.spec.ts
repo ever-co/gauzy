@@ -295,6 +295,7 @@ describe('JobPresetService', () => {
 		const { service, presetCriteria } = build();
 
 		await expect(service.deleteJobPresetCriterion('criterion-1')).rejects.toBeInstanceOf(ForbiddenException);
+		await expect(service.getAll({ tenantId: 'body-tenant' })).rejects.toBeInstanceOf(ForbiddenException);
 		expect(presetCriteria.delete).not.toHaveBeenCalled();
 	});
 });

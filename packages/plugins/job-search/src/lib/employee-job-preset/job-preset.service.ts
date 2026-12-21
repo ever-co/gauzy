@@ -70,7 +70,7 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 	 */
 	public async getAll(request?: IGetJobPresetInput) {
 		// Tenant ID is required for the query
-		const tenantId = RequestContext.currentTenantId() || request?.tenantId;
+		const tenantId = this.requireTenantId();
 		// Extract parameters from the request object
 		let { organizationId, search, employeeId } = request || {};
 

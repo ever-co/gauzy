@@ -28,22 +28,28 @@ export class JobSearchStoreService {
 
 			const { id: organizationId, tenantId } = organization;
 
-			await this._jobService.updateJobSearchStatus(employee.id, {
+			const receipt = await this._jobService.updateJobSearchStatus(employee.id, {
 				isJobSearchActive,
 				organizationId,
 				tenantId
 			});
 
-			const toastrMessageKey = isJobSearchActive
-				? 'TOASTR.MESSAGE.EMPLOYEE_JOB_STATUS_ACTIVE'
-				: 'TOASTR.MESSAGE.EMPLOYEE_JOB_STATUS_INACTIVE';
-
-			const fullName = employee.fullName.trim() || 'Unknown Employee';
-			this._toastrService.success(toastrMessageKey, { name: fullName });
-		} catch (error) {
-			const errorMessage = error?.message || 'An error occurred while updating the job search availability.';
-			console.error('Error while updating job search availability:', error?.message);
-			this._toastrService.danger(errorMessage);
+			// Older APIs give no proof of remote state. Never claim a remote worker started or stopped.
+			if (!receipt || receipt.affected === 0) {
+				this._toastrService.danger('TOASTR.MESSAGE.EMPLOYEE_JOB_UPDATE_UNCONFIRMED');
+				return;
+			}
+			if (receipt.gauzyAISync !== 'skipped') {
+				this._toastrService.warning('TOASTR.MESSAGE.EMPLOYEE_JOB_REMOTE_UNCONFIRMED');
+				return;
+			}
+			this._toastrService.warning(
+				isJobSearchActive
+					? 'TOASTR.MESSAGE.EMPLOYEE_JOB_LOCAL_ACTIVE'
+					: 'TOASTR.MESSAGE.EMPLOYEE_JOB_LOCAL_INACTIVE'
+			);
+		} catch {
+			this._toastrService.danger('TOASTR.MESSAGE.EMPLOYEE_JOB_UPDATE_UNCONFIRMED');
 		}
 	}
 }
