@@ -30,6 +30,13 @@ describe('Hubstaff records', () => {
 			expect(roundedBudget('')).toBeUndefined();
 			expect(roundedBudget('many')).toBeUndefined();
 		});
+
+		it('gives nothing for what is not a number, rather than a budget of 0', () => {
+			expect(roundedBudget('  ')).toBeUndefined();
+			expect(roundedBudget([])).toBeUndefined();
+			expect(roundedBudget(false)).toBeUndefined();
+			expect(roundedBudget({})).toBeUndefined();
+		});
 	});
 
 	describe('HubstaffSingleFlight', () => {

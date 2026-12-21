@@ -833,7 +833,11 @@ describe('HubstaffService — records are created once, one at a time', () => {
 	});
 
 	it('maps an organization deleted here again on its first map, by that map', async () => {
-		const { service, execute } = build({
+		const execute = jest.fn(async (command: any) =>
+			command instanceof OrganizationCreateCommand ? { id: 'org-made-again' } : { id: 'map-org' }
+		);
+		const { service } = build({
+			execute,
 			integrationMaps: { findOneByOptions: jest.fn(async () => ({ id: 'map-org', gauzyId: 'org-gone', organizationId: 'org-first' })) },
 			organizations: {
 				findOneByOptions: jest.fn(async () => {
@@ -853,7 +857,7 @@ describe('HubstaffService — records are created once, one at a time', () => {
 		expect(map.input).toEqual(
 			expect.objectContaining({
 				id: 'map-org',
-				gauzyId: 'map-North',
+				gauzyId: 'org-made-again',
 				sourceId: 'hs-org',
 				organizationId: 'org-first'
 			})
