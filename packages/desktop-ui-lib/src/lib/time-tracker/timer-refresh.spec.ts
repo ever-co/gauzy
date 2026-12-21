@@ -148,6 +148,25 @@ describe('SettingsReads', () => {
 		expect(read()).toBe(false);
 		expect(reads.begin(() => organizationId)()).toBe(true);
 	});
+
+	it('says which organization the settings applied last were read for', () => {
+		expect(reads.appliedFor('organization-1')).toBe(false);
+
+		const refused = reads.begin(() => organizationId);
+		reads.begin(() => organizationId)();
+		refused();
+		expect(reads.appliedFor('organization-1')).toBe(true);
+
+		// A read that applied nothing changes nothing
+		organizationId = 'organization-2';
+		reads.begin(() => 'organization-2');
+		expect(reads.appliedFor('organization-1')).toBe(true);
+		expect(reads.appliedFor('organization-2')).toBe(false);
+
+		reads.begin(() => organizationId)();
+		expect(reads.appliedFor('organization-2')).toBe(true);
+		expect(reads.appliedFor('organization-1')).toBe(false);
+	});
 });
 
 describe('readTimerSettings', () => {

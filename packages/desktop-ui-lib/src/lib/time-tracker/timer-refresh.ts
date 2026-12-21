@@ -78,6 +78,15 @@ export class TimerRefresh {
 export class SettingsReads {
 	private _started = 0;
 	private _applied = 0;
+	private _appliedFor: string | null = null;
+
+	/**
+	 * Whether the settings applied last were read for this organization. The stored user is older than them then: a
+	 * read applies the settings without updating it.
+	 */
+	public appliedFor(organizationId: string): boolean {
+		return this._appliedFor !== null && this._appliedFor === organizationId;
+	}
 
 	/**
 	 * Starts a read for the current organization. The check it returns says, once the read is done, whether what it
@@ -91,6 +100,7 @@ export class SettingsReads {
 				return false;
 			}
 			this._applied = read;
+			this._appliedFor = readFor;
 			return true;
 		};
 	}

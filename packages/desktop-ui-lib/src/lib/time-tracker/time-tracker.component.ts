@@ -2372,7 +2372,9 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	 * Reads the user and the organization's tracking settings, and applies them.
 	 *
 	 * @param options.fresh Reads them past the cache. A fresh read that fails, or finds the timer offline, applies
-	 * nothing: the settings applied before stay.
+	 * nothing: the settings applied before stay. So does any read once a read for this organization has applied: the
+	 * stored user it would fall back to is older than those settings (a start from the tray while offline would
+	 * otherwise bring back tracking that a refresh turned off).
 	 * @param options.background A read the user did not ask for (window focus, every 5 minutes while the timer
 	 * runs): it shows or hides the always-on window only when tracking was turned on or off, since the user may have
 	 * hidden it.
@@ -2382,18 +2384,19 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	 */
 	public async setTimerDetails(options?: { fresh?: boolean; background?: boolean }): Promise<void> {
 		try {
+			const keepApplied = options?.fresh || this._settingsReads.appliedFor(this._store.organizationId);
 			const applies = this._settingsReads.begin(() => this._store.organizationId);
 			const res: any = await readTimerSettings(
 				() => this.timeTrackerService.getUserDetail({ fresh: options?.fresh }),
 				() => this._store.user,
 				{
-					fresh: options?.fresh,
+					fresh: keepApplied,
 					offline: this._isOffline,
 					failed: (apiError) =>
 						console.log(
 							'WARN: setTimerDetails API Error:',
 							apiError,
-							options?.fresh ? 'Keeping the settings applied before.' : 'Falling back to local store...'
+							keepApplied ? 'Keeping the settings applied before.' : 'Falling back to local store...'
 						)
 				}
 			);
