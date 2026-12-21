@@ -16,18 +16,33 @@ import { HUBSTAFF_MIGRATIONS } from '.';
 import { CreateHubstaffSyncState1791000095310 } from './1791000095310-CreateHubstaffSyncState';
 import { SeedHubstaffSyncRunsFeature1791000095320 } from './1791000095320-SeedHubstaffSyncRunsFeature';
 
-/** A runner for a dialect this machine has no server for: it records each statement and finds nothing there. */
+/**
+ * A runner for a dialect this machine has no server for: it records each statement with its parameters. It finds
+ * the feature's catalogue row once a statement wrote it, and one live tenant without a toggle; nothing else.
+ */
 function recordingRunner(type: 'postgres' | 'mysql') {
 	const statements: string[] = [];
+	const parametersOf: unknown[][] = [];
+	let featureWritten = false;
 	const queryRunner = {
 		connection: { options: { type, database: 'gauzy' } },
 		hasTable: async () => false,
-		query: async (sql: string) => {
+		query: async (sql: string, parameters: unknown[] = []) => {
 			statements.push(sql);
-			return /GET_LOCK/.test(sql) ? [{ acquired: 1 }] : [];
+			parametersOf.push(parameters);
+			if (/GET_LOCK/.test(sql)) {
+				return [{ acquired: 1 }];
+			}
+			if (/^INSERT INTO .feature. /.test(sql)) {
+				featureWritten = true;
+			}
+			if (/^SELECT .id. FROM .feature. /.test(sql)) {
+				return featureWritten ? [{ id: 'feature-1' }] : [];
+			}
+			return /FROM .tenant. /.test(sql) ? [{ tenantId: 'acme' }] : [];
 		}
 	} as unknown as QueryRunner;
-	return { queryRunner, statements };
+	return { queryRunner, statements, parametersOf };
 }
 
 describe('Hubstaff migrations', () => {
@@ -199,14 +214,30 @@ describe('Hubstaff migrations', () => {
 			]);
 		});
 
-		it('runs its reads and writes under the plugin lock on PostgreSQL and MySQL', async () => {
-			const postgres = recordingRunner('postgres');
-			await new SeedHubstaffSyncRunsFeature1791000095320().up(postgres.queryRunner);
-			expect(postgres.statements[0]).toMatch(/pg_advisory_xact_lock/);
+		it('writes the row and an off toggle for each live tenant under the plugin lock on PostgreSQL and MySQL', async () => {
+			for (const type of ['postgres', 'mysql'] as const) {
+				const { queryRunner: recording, statements, parametersOf } = recordingRunner(type);
 
-			const mysql = recordingRunner('mysql');
-			await new SeedHubstaffSyncRunsFeature1791000095320().up(mysql.queryRunner);
-			expect(mysql.statements.some((sql) => /GET_LOCK/.test(sql))).toBe(true);
+				await new SeedHubstaffSyncRunsFeature1791000095320().up(recording);
+
+				// The catalogue row, then the live tenant's toggle of that row, off
+				const row = statements.findIndex((sql) => /^INSERT INTO .feature. /.test(sql));
+				const toggle = statements.findIndex((sql) => /^INSERT INTO .feature_organization. /.test(sql));
+				expect(row).toBeGreaterThan(-1);
+				expect(toggle).toBeGreaterThan(row);
+				expect(parametersOf[toggle]).toEqual([expect.any(String), 'acme', 'feature-1']);
+				expect(statements[toggle]).toMatch(type === 'postgres' ? /, false\)$/ : /, 0\)$/);
+				if (type === 'postgres') {
+					// Held to the end of the migration's transaction
+					expect(statements[0]).toMatch(/pg_advisory_xact_lock/);
+				} else {
+					const locked = statements.findIndex((sql) => /GET_LOCK/.test(sql));
+					const released = statements.findIndex((sql) => /RELEASE_LOCK/.test(sql));
+					expect(locked).toBeGreaterThan(-1);
+					expect(locked).toBeLessThan(row);
+					expect(released).toBeGreaterThan(toggle);
+				}
+			}
 		});
 	});
 });

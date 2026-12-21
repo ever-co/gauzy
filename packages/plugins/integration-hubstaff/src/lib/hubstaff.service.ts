@@ -44,6 +44,7 @@ import {
 	IHubstaffTimeSlotActivity,
 	IHubstaffLogFromTimeSlots,
 	IOrganization,
+	IOrganizationCreateInput,
 	IOrganizationUpdateInput,
 	ActorTypeEnum,
 	TimesheetStatus
@@ -56,6 +57,7 @@ import {
 	IntegrationMapSyncActivityCommand,
 	IntegrationMapSyncEntityCommand,
 	IntegrationMapSyncOrganizationCommand,
+	OrganizationCreateCommand,
 	OrganizationUpdateCommand,
 	IntegrationMapSyncProjectCommand,
 	IntegrationMapSyncScreenshotCommand,
@@ -75,6 +77,7 @@ import {
 	TimeLogService,
 	TimeLogUpdateCommand,
 	Timesheet,
+	TimesheetRecalculateCommand,
 	TimeSlot,
 	OrganizationContact,
 	OrganizationContactCreateCommand,
@@ -268,6 +271,30 @@ function dateWithin(name: string, after: Date, upTo: Date) {
  */
 function importStampAfter(logUpdatedAt: Date): Date {
 	return new Date(Math.ceil(Math.max(Date.now(), logUpdatedAt.getTime()) / 1000) * 1000);
+}
+
+/** Whose timesheets a write looks at: a person of an organization. */
+type ITimesheetOwner = { employeeId: ID; organizationId: ID; tenantId: ID };
+
+/**
+ * The person's timesheets of every week a range reaches, from the start of its first week to the end of its last. The
+ * range ends before `stoppedAt`, as a slot's time does: a range up to a week's first instant reaches none of that week.
+ */
+function timesheetsOfWeeks(
+	{ employeeId, organizationId, tenantId }: ITimesheetOwner,
+	startedAt: Date,
+	stoppedAt: Date
+) {
+	const lastInstant = stoppedAt.getTime() > startedAt.getTime() ? new Date(stoppedAt.getTime() - 1) : stoppedAt;
+	const weeks = Between(
+		moment.utc(startedAt).startOf('week').toDate(),
+		moment.utc(lastInstant).endOf('week').toDate()
+	);
+	const person = { employeeId, organizationId, tenantId };
+	return [
+		{ ...person, startedAt: weeks },
+		{ ...person, stoppedAt: weeks }
+	];
 }
 
 /**
@@ -716,19 +743,37 @@ export class HubstaffService {
 					integrated.push(mapped.map);
 					continue;
 				}
+				const entity = { name: organization.name, isActive, currency: env.defaultCurrency as CurrenciesEnum };
+				if (mapped) {
+					// The organization first mapped to was deleted here: it is made again, and that same map points at
+					// it. The platform's organization command would look the map up again, without its id or order,
+					// and could take a later one, renaming its organization.
+					const recreated = await this._commandBus.execute(
+						new OrganizationCreateCommand(entity as IOrganizationCreateInput)
+					);
+					integrated.push(
+						await this._commandBus.execute(
+							new IntegrationMapSyncEntityCommand({
+								id: mapped.map.id,
+								gauzyId: recreated.id,
+								integrationId,
+								sourceId,
+								entity: IntegrationEntity.ORGANIZATION,
+								organizationId: mapped.map.organizationId
+							})
+						)
+					);
+					continue;
+				}
 
-				/** Third Party Organization Map: a new organization, or one whose organization was deleted here */
+				/** Third Party Organization Map: a new organization */
 				integrated.push(
 					await this._commandBus.execute(
 						new IntegrationMapSyncOrganizationCommand({
-							entity: {
-								name: organization.name,
-								isActive,
-								currency: env.defaultCurrency as CurrenciesEnum
-							},
+							entity,
 							sourceId,
 							integrationId,
-							organizationId: mapped ? mapped.map.organizationId : organizationId,
+							organizationId,
 							tenantId
 						})
 					)
@@ -1206,8 +1251,11 @@ export class HubstaffService {
 		switch (plan.kind) {
 			case 'create':
 				return undefined;
-			case 'covered':
-				return this.mapSessionTo(session.sourceId, plan.log.id, scope, own);
+			case 'covered': {
+				// Nothing is written to the log: its map keeps when the import last wrote it
+				const importedAt = stored.find(({ log }) => log.id === plan.log.id)?.importedAt;
+				return this.mapSessionTo(session.sourceId, plan.log.id, scope, own, undefined, importedAt);
+			}
 			case 'skip':
 				// Slots an earlier import of the session made and could not take back (a refused growth whose cleanup
 				// failed) still count in the timesheet's totals: taken back now, those no log holds
@@ -1316,7 +1364,9 @@ export class HubstaffService {
 		});
 		const importedAt = new Map<ID, number>();
 		for (const map of maps) {
-			const written = Math.max(new Date(map.createdAt).getTime(), new Date(map.updatedAt ?? map.createdAt).getTime());
+			// The map's update date says when the import last wrote the log: a map that wrote nothing to it keeps the
+			// date of the write before (`mapSessionTo`), so a person's change made since still reads as one
+			const written = new Date(map.updatedAt ?? map.createdAt).getTime();
 			importedAt.set(map.gauzyId, Math.max(written, importedAt.get(map.gauzyId) ?? 0));
 		}
 		const sameWork = (row: (typeof rows)[number]) =>
@@ -1382,7 +1432,8 @@ export class HubstaffService {
 	 * history apply). Under the log's lock it is checked again that no person changed it and its timesheet is still open
 	 * (`assertImportMayChange`), and so is each log it grows over to join, under that log's lock; the slots of the range
 	 * are linked to it in the same transaction. Refused, nothing is written; written, the update's recalculation of the
-	 * timesheet, after it, counts them.
+	 * timesheet, after it, counts them, and the person's timesheets of the other weeks the range reaches are
+	 * recalculated as well (`recalculateWeeksOf`).
 	 *
 	 * @param importedAt When this connection last wrote each log, by log.
 	 * @param joining The logs it grows over, which a merge deletes after.
@@ -1398,6 +1449,7 @@ export class HubstaffService {
 		joining: ID[] = []
 	): Promise<Date> {
 		const repository = this._timeLogService.typeOrmTimeLogRepository;
+		let person: Partial<ITimesheetOwner> | undefined;
 		await this._commandBus.execute(
 			new TimeLogUpdateCommand(
 				{ startedAt, stoppedAt },
@@ -1411,22 +1463,31 @@ export class HubstaffService {
 				false,
 				{
 					assertBeforeWrite: async (manager, current) => {
+						// The platform reads the log with deleted ones: one a person deleted since is not grown back
+						if (current.deletedAt) {
+							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+						}
 						await this.assertImportMayChange(manager, current, importedAt.get(id));
 						// The range grows the log as it was read. A log holding time outside it now grew since, by an
 						// import whose stamp can read the same within its second, and the range would shrink it.
 						if (new Date(current.startedAt) < startedAt || new Date(current.stoppedAt) > stoppedAt) {
 							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
 						}
-						await this.assertTimesheetOfStartOpen(manager, current, startedAt);
+						await this.assertTimesheetsOpen(manager, current, startedAt, stoppedAt);
 						for (const joined of joining) {
 							await this.assertLockedImportMayChange(manager, joined, current.tenantId, importedAt.get(joined));
 						}
 						await this.linkTimeSlots(manager, id, slotIds);
+						person = current;
 					}
 				}
 			)
 		);
-		const grown = await repository.findOne({ where: { id }, select: { id: true, updatedAt: true } });
+		const grown = await repository.findOne({
+			where: { id },
+			select: { id: true, updatedAt: true, timesheetId: true }
+		});
+		await this.recalculateWeeksOf(person, startedAt, stoppedAt, grown?.timesheetId);
 		return grown?.updatedAt ? new Date(grown.updatedAt) : new Date();
 	}
 
@@ -1434,7 +1495,8 @@ export class HubstaffService {
 	 * Deletes (soft) the imported logs a session bridges, once the log that keeps them has grown over them, through the
 	 * platform's deletion and its history. Each one, and the kept log, is checked again under its lock
 	 * (`assertImportMayChange`): one a person changed or locked since stops the deletion with nothing deleted. Their
-	 * time slots are left, linked to the kept log already, and this connection's maps of them are pointed at it.
+	 * time slots are left, linked to the kept log: the growth linked those it read, and the deletion links, under their
+	 * lock, any linked to them since. This connection's maps of them are pointed at it.
 	 *
 	 * @param grownAt When the kept log grew: changed after, a person changed it.
 	 * @throws HubstaffLogChangedSinceRead when one of the logs was changed or locked since it was read.
@@ -1483,6 +1545,19 @@ export class HubstaffService {
 						if (outside) {
 							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
 						}
+						// A slot another import linked to a joined log after the growth read them goes to the kept log
+						// too: the deleted log keeps its slots, and the kept log holds every one of them
+						const target = this._timeLogService.typeOrmTimeLogRepository.target;
+						const joinedSlots: ID[] = [];
+						for (const id of lockedIds) {
+							const slots = await manager
+								.createQueryBuilder()
+								.relation(target, 'timeSlots')
+								.of(id)
+								.loadMany<{ id: ID }>();
+							joinedSlots.push(...slots.map((slot) => slot.id));
+						}
+						await this.linkTimeSlots(manager, keepId, joinedSlots);
 						// In the deletion's own write: the logs are deleted and their maps point at the kept log, or
 						// neither. A map left on a deleted log would read as a log a person deleted.
 						await this.repointTimeLogMaps(manager, lockedIds, keepId, scope);
@@ -1542,32 +1617,60 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Refuses, in a write's transaction, growing a log back into a week whose timesheet of its person is approved or
-	 * billed: the platform's update files the log under the timesheet of its new start's week (in UTC, as it picks it).
-	 * The timesheets of that week are read under their lock, held to the end of the write.
+	 * Refuses, in a write's transaction, growing a log into a week whose timesheet of its person is approved or billed:
+	 * the week of its new start, under whose timesheet the platform's update files the log (in UTC, as it picks it),
+	 * and each later week the range reaches, whose totals count the slots that start in it. Those timesheets are read
+	 * under their lock, held to the end of the write.
 	 *
-	 * @throws HubstaffLogChangedSinceRead
+	 * @throws HubstaffLogChangedSinceRead when one of them is approved or billed.
 	 */
-	private async assertTimesheetOfStartOpen(
+	private async assertTimesheetsOpen(
 		manager: EntityManager,
-		log: { employeeId?: ID; organizationId?: ID; tenantId?: ID },
-		startedAt: Date
+		log: Partial<ITimesheetOwner>,
+		startedAt: Date,
+		stoppedAt: Date
 	): Promise<void> {
 		if (!log.employeeId) {
 			return;
 		}
-		const start = moment.utc(startedAt);
-		const week = Between(start.clone().startOf('week').toDate(), start.clone().endOf('week').toDate());
-		const person = { employeeId: log.employeeId, organizationId: log.organizationId, tenantId: log.tenantId };
 		const timesheets = await manager.getRepository(Timesheet).find({
-			where: [
-				{ ...person, startedAt: week },
-				{ ...person, stoppedAt: week }
-			],
+			where: timesheetsOfWeeks(log as ITimesheetOwner, startedAt, stoppedAt),
 			...rowLock()
 		});
 		if (timesheets.some(isLockedTimesheet)) {
 			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.LOCKED);
+		}
+	}
+
+	/**
+	 * Recalculates the person's timesheets of the weeks a grown log's range reaches, but its own, which the platform's
+	 * update recalculates: a week's totals count the slots that start in it, and a log grown on into the next week
+	 * holds slots that count there. After the growth's commit, as the platform's own recalculation: a failure is
+	 * logged, and the next recalculation of that timesheet corrects it.
+	 */
+	private async recalculateWeeksOf(
+		person: Partial<ITimesheetOwner> | undefined,
+		startedAt: Date,
+		stoppedAt: Date,
+		ownTimesheetId?: ID | null
+	): Promise<void> {
+		if (!person?.employeeId) {
+			return;
+		}
+		try {
+			const repository = this._timeLogService.typeOrmTimeLogRepository.manager.getRepository(Timesheet);
+			const timesheets = await repository.find({
+				where: timesheetsOfWeeks(person as ITimesheetOwner, startedAt, stoppedAt),
+				select: { id: true }
+			});
+			for (const { id } of timesheets) {
+				if (id !== ownTimesheetId) {
+					await this._commandBus.execute(new TimesheetRecalculateCommand(id));
+				}
+			}
+		} catch (error) {
+			// The totals are put right by the next recalculation of those weeks, as after any write to them
+			this.logger.error(`The timesheets of imported Hubstaff time could not be recalculated: ${error?.message}`);
 		}
 	}
 
@@ -1667,16 +1770,18 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Takes back the slots of a session an import could not store: each slot no log holds is deleted (soft),
-	 * so the timesheet's totals do not count it, and this connection's map of it is removed, so a later import makes it
-	 * again. A slot a log holds is left with that log's time: one the platform gave the import from another log, of the
-	 * same person and start, or one a growth that went through holds. A failure here is logged: the import goes on as
-	 * it would have.
+	 * Takes back the slots of a session an import could not store: each slot no log holds is deleted (soft), and this
+	 * connection's map of it is removed, so a later import makes it again. A slot a log holds is left with that log's
+	 * time: one the platform gave the import from another log, of the same person and start, or one a growth that went
+	 * through holds. Once the deletion is committed, the person's timesheets of the deleted slots' weeks are
+	 * recalculated, since their totals count every slot that starts in them. A failure here is logged: the import goes
+	 * on as it would have.
 	 */
 	private async dropTimeSlots(ids: ID[], { integrationId, tenantId }: IHubstaffImportScope): Promise<void> {
 		if (!ids.length) {
 			return;
 		}
+		let deleted: TimeSlot[] = [];
 		try {
 			const manager = this._timeLogService.typeOrmTimeLogRepository.manager;
 			await manager.transaction(async (transaction) => {
@@ -1693,6 +1798,7 @@ export class HubstaffService {
 				if (!free.length) {
 					return;
 				}
+				deleted = slots.filter(({ id }) => !held.has(id));
 				await transaction.getRepository(IntegrationMap).delete({
 					entity: IntegrationEntity.TIME_SLOT,
 					integrationId,
@@ -1703,6 +1809,29 @@ export class HubstaffService {
 			});
 		} catch (error) {
 			this.logger.error(`Hubstaff time slots ${ids.join(', ')} could not be taken back: ${(error as Error)?.message}`);
+			return;
+		}
+		await this.recalculateWeeksOfSlots(deleted, tenantId);
+	}
+
+	/**
+	 * Recalculates each person's timesheets of the weeks some slots start in. A slot counts in the week of its start:
+	 * the range ends just after the last start.
+	 */
+	private async recalculateWeeksOfSlots(slots: TimeSlot[], tenantId: ID): Promise<void> {
+		const byPerson = new Map<string, TimeSlot[]>();
+		for (const slot of slots) {
+			const key = `${slot.employeeId}|${slot.organizationId}`;
+			byPerson.set(key, [...(byPerson.get(key) ?? []), slot]);
+		}
+		for (const ofPerson of byPerson.values()) {
+			const starts = ofPerson.map(({ startedAt }) => new Date(startedAt).getTime());
+			const { employeeId, organizationId } = ofPerson[0];
+			await this.recalculateWeeksOf(
+				{ employeeId, organizationId, tenantId },
+				new Date(Math.min(...starts)),
+				new Date(Math.max(...starts) + 1)
+			);
 		}
 	}
 
@@ -1759,16 +1888,19 @@ export class HubstaffService {
 	/**
 	 * Maps a session to the log that holds it. A map it has already is pointed at that log. When the import changed the
 	 * log (`grownAt`, when the log was last written), the map is written as after it (`importStampAfter`), so the log
-	 * does not read as changed by a person on the next import.
+	 * does not read as changed by a person on the next import. When it wrote nothing to the log, the map is written as
+	 * at the import's write before (`importedAt`): dated now, it would hide a change a person made to the log since.
 	 */
 	private async mapSessionTo(
 		sourceId: string,
 		gauzyId: ID,
 		scope: IHubstaffImportScope,
 		own: IIntegrationMap | null,
-		grownAt?: Date
+		grownAt?: Date,
+		importedAt?: number
 	): Promise<IIntegrationMap> {
-		const stamp = grownAt ? { updatedAt: importStampAfter(grownAt) } : {};
+		const updatedAt = grownAt ? importStampAfter(grownAt) : importedAt !== undefined ? new Date(importedAt) : null;
+		const stamp = updatedAt ? { updatedAt } : {};
 		if (own) {
 			if (own.gauzyId !== gauzyId || grownAt) {
 				await this._integrationMapService.update(own.id, { gauzyId, ...stamp });
@@ -1783,7 +1915,7 @@ export class HubstaffService {
 				...scope
 			})
 		);
-		if (grownAt && map?.id) {
+		if (updatedAt && map?.id) {
 			await this._integrationMapService.update(map.id, stamp);
 		}
 		return map;
