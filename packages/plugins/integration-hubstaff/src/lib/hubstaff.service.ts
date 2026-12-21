@@ -8,12 +8,13 @@ import {
 	NotFoundException
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
-import { CommandBus } from '@nestjs/cqrs';
+import { AsyncLocalStorage } from 'async_hooks';
+import { CommandBus, ICommand } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
-import { In, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
-import { environment as env } from '@gauzy/config';
+import { Between, EntityManager, FindOneOptions, In, Raw } from 'typeorm';
+import { environment as env, isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { isEmpty, isNotEmpty, isObject } from '@gauzy/utils';
 import {
 	IIntegrationTenant,
@@ -28,6 +29,7 @@ import {
 	TimeLogSourceEnum,
 	IIntegrationEntitySetting,
 	IDateRangeActivityFilter,
+	ITimeLog,
 	ComponentLayoutStyleEnum,
 	ActivityType,
 	OrganizationProjectBudgetTypeEnum,
@@ -38,15 +40,20 @@ import {
 	IHubstaffOrganization,
 	IHubstaffProject,
 	IHubstaffProjectResponse,
+	IHubstaffRunIssue,
 	IHubstaffTimeSlotActivity,
 	IHubstaffLogFromTimeSlots,
 	IOrganization,
 	IOrganizationCreateInput,
-	IOrganizationUpdateInput
+	IOrganizationUpdateInput,
+	ActorTypeEnum,
+	HubstaffAuthorizationState,
+	TimesheetStatus
 } from '@gauzy/contracts';
 import {
 	EmployeeCreateCommand,
 	EmployeeGetCommand,
+	IntegrationMap,
 	IntegrationMapService,
 	IntegrationMapSyncActivityCommand,
 	IntegrationMapSyncEntityCommand,
@@ -66,7 +73,14 @@ import {
 	IntegrationTenantService,
 	IntegrationTenantSyncService,
 	IntegrationTenantUpdateOrCreateCommand,
+	TimeLogDeleteCommand,
+	TimeLogHistoryActor,
 	TimeLogService,
+	TimeLogUpdateCommand,
+	Timesheet,
+	TimesheetRecalculateCommand,
+	TimeSlot,
+	OrganizationContact,
 	OrganizationContactCreateCommand,
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
@@ -74,11 +88,13 @@ import {
 	runOutsideOrganizationBoundary
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
+import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import {
 	describeHubstaffFailure,
 	formatHubstaffFailure,
 	HubstaffListTooLongException,
 	HubstaffRequestException,
+	isHubstaffRefusal,
 	keepHubstaffRefusal
 } from './hubstaff-error';
 import {
@@ -89,10 +105,14 @@ import {
 	IHubstaffAccessTokenResponse
 } from './hubstaff-credential.service';
 import { HUBSTAFF_MAX_PAGES, HubstaffApiClient, IHubstaffListBound } from './hubstaff-api.client';
+import type { IHubstaffSyncedEntities } from './hubstaff-sync-run.definition';
 import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 import { absentAsNull, HubstaffSingleFlight, IHubstaffRoundedBudget, roundedBudget } from './hubstaff-records';
 import {
 	activityWindows,
+	HubstaffSessionIssue,
+	IHubstaffStoredLog,
+	planExtension,
 	sessionsByProject,
 	sessionsFromSlots,
 	splitAtWindowEnd,
@@ -137,6 +157,148 @@ export function hubstaffSyncCounts(results: ReadonlyArray<Record<string, unknown
 	return counts;
 }
 
+/** The actor the history of time logs names for what an import changes in them. */
+const HUBSTAFF_SYNC_ACTOR: TimeLogHistoryActor = { type: ActorTypeEnum.System, name: 'Hubstaff sync' };
+
+/** A session to store, with the person, project and task it belongs to. */
+interface IHubstaffSessionToStore {
+	sourceId: string;
+	employee: IIntegrationMap;
+	projectId: ID;
+	taskId: ID | null;
+	startedAt: Date;
+	stoppedAt: Date;
+	timeSlots: IHubstaffTimeSlotActivity[];
+}
+
+/** The connection a session is imported through. */
+interface IHubstaffImportScope {
+	integrationId: ID;
+	organizationId: ID;
+	tenantId: ID;
+}
+
+/** A Hubstaff time log stored for a session's person, with when this connection last imported time into it. */
+interface IHubstaffStoredTime {
+	log: IHubstaffStoredLog;
+	/** The latest write of a map of this connection to the log; none when this connection did not import it. */
+	importedAt?: number;
+}
+
+/** Thrown when a log to grow was changed or locked since it was read; nothing of the session is written. */
+class HubstaffLogChangedSinceRead extends Error {
+	constructor(readonly reason: HubstaffSessionIssue) {
+		super(`The time log was ${reason} since it was read`);
+	}
+}
+
+/** Whether a timesheet's time may no longer change: approved, or billed to the client. */
+function isLockedTimesheet(timesheet?: { status?: string; isBilled?: boolean } | null): boolean {
+	return timesheet?.status === TimesheetStatus.APPROVED || timesheet?.isBilled === true;
+}
+
+/** Whether a person changed a log after this connection last imported time into it. */
+function isEditedSince(log: { editedAt?: Date | string | null; updatedAt?: Date | string | null }, importedAt?: number): boolean {
+	if (log.editedAt) {
+		return true;
+	}
+	return importedAt !== undefined && log.updatedAt != null && new Date(log.updatedAt).getTime() > importedAt;
+}
+
+/** The synced projects by their Hubstaff id. */
+export function projectsBySourceId(projectsMap: ReadonlyArray<Pick<IIntegrationMap, 'sourceId' | 'gauzyId'>>): Map<string, ID> {
+	return new Map(projectsMap.map((project) => [String(project.sourceId), project.gauzyId]));
+}
+
+/** Where the records a run leaves go, while a run imports (see `HubstaffService.collectIssues`). */
+const RUN_ISSUES = new AsyncLocalStorage<(issue: IHubstaffRunIssue) => void>();
+
+/** Whether, while a run imports, a write of a new record and its map failed (see `HubstaffService.storeWithMap`). */
+const RUN_WRITES = new AsyncLocalStorage<{ unmapped: boolean }>();
+
+/**
+ * Waits for every one of some imports started together, then fails with the first failure, if any: no import goes on
+ * after the step it belongs to failed, while the step is tried again or the run ends. A refusal of Hubstaff's
+ * ({@link isHubstaffRefusal}) comes before any other failure, in whichever import: it decides how the run ends (the
+ * connection is to be authorized again, a limit waited out), where another failure is tried again.
+ *
+ * @param work The imports.
+ * @returns What each answered, in order.
+ */
+export async function settledAll<T>(work: Iterable<Promise<T>>): Promise<T[]> {
+	const results = await Promise.allSettled(work);
+	const failures = results
+		.filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+		.map(({ reason }) => reason);
+	if (failures.length) {
+		throw failures.find(isHubstaffRefusal) ?? failures[0];
+	}
+	return results.map((result) => (result as PromiseFulfilledResult<T>).value);
+}
+
+/** A failure a run's step is not to be tried again for (the operation runtime reads `retryable`). */
+function notToBeTriedAgain(error: unknown): unknown {
+	const failure = error instanceof Error ? error : new Error(String(error));
+	return Object.assign(failure, { retryable: false });
+}
+
+/** A read that locks its row until the transaction ends, where the database locks rows (not SQLite: one writer). */
+function rowLock(): Pick<FindOneOptions, 'lock'> {
+	return isSqlite() || isBetterSqlite3() ? {} : { lock: { mode: 'pessimistic_write' } };
+}
+
+/** How long one of the platform's time slots lasts: it merges the slots of one person and ten minutes into one. */
+const TIME_SLOT_MS = 10 * 60_000;
+
+/**
+ * A date column within `(after, upTo]`. SQLite keeps dates as text, in more than one format: they are compared as
+ * dates there, as the platform compares them.
+ */
+function dateWithin(name: string, after: Date, upTo: Date) {
+	const sqlite = isSqlite() || isBetterSqlite3();
+	return Raw(
+		(column) =>
+			sqlite
+				? `julianday(${column}) > julianday(:${name}After) AND julianday(${column}) <= julianday(:${name}UpTo)`
+				: `${column} > :${name}After AND ${column} <= :${name}UpTo`,
+		{ [`${name}After`]: after.toISOString(), [`${name}UpTo`]: upTo.toISOString() }
+	);
+}
+
+/**
+ * When a map written after the import changed a log says it was written: never before the log's own `updatedAt`, which
+ * the time-log update writes to the millisecond by the application's clock, while a map's own update date is the
+ * database's, kept to the second on SQLite and MySQL. Rounded up to the second, it stays after the log's whatever the
+ * column keeps, and the next import does not read the log as changed by a person.
+ */
+function importStampAfter(logUpdatedAt: Date): Date {
+	return new Date(Math.ceil(Math.max(Date.now(), logUpdatedAt.getTime()) / 1000) * 1000);
+}
+
+/** Whose timesheets a write looks at: a person of an organization. */
+type ITimesheetOwner = { employeeId: ID; organizationId: ID; tenantId: ID };
+
+/**
+ * The person's timesheets of every week a range reaches, from the start of its first week to the end of its last. The
+ * range ends before `stoppedAt`, as a slot's time does: a range up to a week's first instant reaches none of that week.
+ */
+function timesheetsOfWeeks(
+	{ employeeId, organizationId, tenantId }: ITimesheetOwner,
+	startedAt: Date,
+	stoppedAt: Date
+) {
+	const lastInstant = stoppedAt.getTime() > startedAt.getTime() ? new Date(stoppedAt.getTime() - 1) : stoppedAt;
+	const weeks = Between(
+		moment.utc(startedAt).startOf('week').toDate(),
+		moment.utc(lastInstant).endOf('week').toDate()
+	);
+	const person = { employeeId, organizationId, tenantId };
+	return [
+		{ ...person, startedAt: weeks },
+		{ ...person, stoppedAt: weeks }
+	];
+}
+
 /**
  * Fails a read whose list reached {@link HUBSTAFF_MAX_PAGES}, so an import never ends as complete with part of a list:
  * a shorter range reads fewer records.
@@ -164,7 +326,8 @@ export class HubstaffService {
 		private readonly _integrationTenantSyncService: IntegrationTenantSyncService,
 		private readonly _credentials: HubstaffCredentialService,
 		private readonly _api: HubstaffApiClient,
-		private readonly _timeLogService: TimeLogService
+		private readonly _timeLogService: TimeLogService,
+		private readonly _syncStates: HubstaffSyncStateService
 	) {}
 
 	/**
@@ -410,7 +573,18 @@ export class HubstaffService {
 				})
 			);
 
-		return await lastValueFrom(tokens$);
+		const connection = await lastValueFrom(tokens$);
+		// Authorized again: a connection whose authorization Hubstaff refused to renew reads as authorized at once, not
+		// only once a later run succeeds. The connection is authorized whether or not this is written.
+		try {
+			await this._syncStates.recordAuthorization(connection, HubstaffAuthorizationState.OK);
+		} catch (error) {
+			const reason = (error as Error)?.name;
+			this.logger.warn(
+				`Hubstaff connection ${connection?.id} is authorized; its state was not written: ${reason}`
+			);
+		}
+		return connection;
 	}
 
 	/**
@@ -501,7 +675,7 @@ export class HubstaffService {
 
 				/** Third Party Organization Project Map */
 				integrated.push(
-					await this._commandBus.execute(
+					await this.storeWithMap(
 						new IntegrationMapSyncProjectCommand({
 							entity: {
 								name: project.name,
@@ -748,17 +922,24 @@ export class HubstaffService {
 						...clientBudget
 					})
 				);
-				integrated.push(
-					await this._commandBus.execute(
-						new IntegrationMapSyncEntityCommand({
-							gauzyId: gauzyClient.id,
-							integrationId,
-							sourceId: id,
-							entity: IntegrationEntity.CLIENT,
-							organizationId
-						})
-					)
-				);
+				try {
+					integrated.push(
+						await this._commandBus.execute(
+							new IntegrationMapSyncEntityCommand({
+								gauzyId: gauzyClient.id,
+								integrationId,
+								sourceId: id,
+								entity: IntegrationEntity.CLIENT,
+								organizationId
+							})
+						)
+					);
+				} catch (error) {
+					// Without its map the next try (a run's step is tried again) would create the client a second
+					// time: the contact made for it is taken back first
+					await this.dropUnmappedClient(gauzyClient);
+					throw error;
+				}
 			}
 			return integrated;
 		} catch (error) {
@@ -795,7 +976,7 @@ export class HubstaffService {
 				const { id, user_id } = screenshot;
 				const employee = await this._getEmployeeByHubstaffUserId(user_id, token, integrationId, organizationId);
 				integratedScreenshots.push(
-					await this._commandBus.execute(
+					await this.storeWithMap(
 						new IntegrationMapSyncScreenshotCommand({
 							entity: {
 								employeeId: employee ? employee.gauzyId : null,
@@ -848,7 +1029,7 @@ export class HubstaffService {
 				// Step 1: Execute a command to initiate the synchronization process
 				const triggeredEvent = false;
 				integrated.push(
-					await this._commandBus.execute(
+					await this.storeWithMap(
 						new IntegrationMapSyncTaskCommand(
 							{
 								entity: {
@@ -1002,23 +1183,6 @@ export class HubstaffService {
 			for await (const timeLog of timeLogs) {
 				const { id, user_id, task_id, logType, startedAt, stoppedAt, timeSlots } = timeLog;
 				const employee = await this._getEmployeeByHubstaffUserId(user_id, token, integrationId, organizationId);
-
-				// Time imported before sessions were kept per person and task may already cover this one: it is not
-				// imported a second time over the same hours.
-				const covering = await this.earlierImportCovering(
-					String(id),
-					(timeSlots ?? []).map((slot: IHubstaffTimeSlotActivity) => String(slot.id)),
-					employee.gauzyId,
-					startedAt,
-					stoppedAt,
-					integrationId,
-					organizationId,
-					tenantId
-				);
-				if (covering) {
-					integratedTimeLogs.push(covering);
-					continue;
-				}
 				const { record } = await this._integrationMapService.findOneOrFailByOptions({
 					where: {
 						sourceId: task_id,
@@ -1027,6 +1191,27 @@ export class HubstaffService {
 						tenantId
 					}
 				});
+
+				// The person's Hubstaff time already stored over or next to the session decides what it does: nothing
+				// when that time holds it, a grown log, or a log of its own (see `planExtension`)
+				const placed = await this.placeSession(
+					{
+						sourceId: String(id),
+						employee,
+						projectId,
+						taskId: record ? record.gauzyId : null,
+						startedAt: new Date(startedAt),
+						stoppedAt: new Date(stoppedAt),
+						timeSlots
+					},
+					{ integrationId, organizationId, tenantId }
+				);
+				if (placed !== undefined) {
+					if (placed) {
+						integratedTimeLogs.push(placed);
+					}
+					continue;
+				}
 				const syncTimeSlots = await this.syncTimeSlots(integrationId, organizationId, employee, timeSlots);
 				integratedTimeLogs.push(
 					await this._commandBus.execute(
@@ -1058,75 +1243,129 @@ export class HubstaffService {
 	}
 
 	/**
-	 * For a session whose id is not mapped yet: the time log this connection imported earlier for the same person over
-	 * all of its time, mapped now under the session's id as well, so nothing is created over it. Imports made before
-	 * sessions were kept per person and task stored a person's touching tasks (and other people's slots) as one log,
-	 * under another slot's id, and mapped each of its slots.
+	 * Stores a session in the Hubstaff time already stored for its person, when that time holds it or grows over it,
+	 * so the same hours are never stored twice (see `planExtension`). A grown log is changed through the platform's
+	 * time-log update, and a log it bridges is deleted through the platform's deletion (soft), both recorded in the
+	 * history under the actor "Hubstaff sync". A session whose log a person deleted or moved stays as they left it.
 	 *
-	 * Only such an import counts: one that mapped the session's own slots already. A log of other work stored over
-	 * the same time (another task the person switched to within a slot, imported in this run) holds none of them, and
-	 * the session gets its own log. A log over part of the session only does not hold it either.
-	 *
-	 * @returns The session's map to that time log, or `null` when the session is mapped already or no earlier import
-	 * of this connection covers it.
+	 * @returns The session's map to the log that holds it; `null` when the session is listed instead (a log over its
+	 * time may not change); `undefined` when the session needs a log of its own.
 	 */
-	private async earlierImportCovering(
-		sourceId: string,
-		slotIds: string[],
-		employeeId: ID,
-		startedAt: Date,
-		stoppedAt: Date,
-		integrationId: string,
-		organizationId: string,
-		tenantId: string
-	): Promise<IIntegrationMap | null> {
-		const own = await this._integrationMapService
-			.findOneByOptions({
-				where: { entity: IntegrationEntity.TIME_LOG, sourceId, integrationId, organizationId, tenantId }
-			})
-			.catch((error) => {
-				if (error instanceof NotFoundException) {
+	private async placeSession(
+		session: IHubstaffSessionToStore,
+		scope: IHubstaffImportScope
+	): Promise<IIntegrationMap | null | undefined> {
+		const own = await this.timeLogMapOf(session.sourceId, scope);
+		const stored = await this.storedHubstaffTime(session, scope);
+		if (own && !stored.some(({ log }) => log.id === own.gauzyId)) {
+			return own;
+		}
+
+		const plan = planExtension(session, stored.map(({ log }) => log));
+		switch (plan.kind) {
+			case 'create':
+				return undefined;
+			case 'covered': {
+				// Nothing is written to the log: its map keeps when the import last wrote it
+				const importedAt = stored.find(({ log }) => log.id === plan.log.id)?.importedAt;
+				return this.mapSessionTo(session.sourceId, plan.log.id, scope, own, undefined, importedAt);
+			}
+			case 'skip':
+				// Slots an earlier import of the session made and could not take back (a refused growth whose cleanup
+				// failed) still count in the timesheet's totals: taken back now, those no log holds
+				const left = await this.liveSlotsOf(session.timeSlots, scope);
+				await this.dropTimeSlots([...new Set(left.values())], scope);
+				this.noteSessionLeft(session, plan.reason, plan.logs.map(({ id }) => id));
+				return null;
+			default: {
+				const keep = plan.kind === 'extend' ? plan.log : plan.keep;
+				const remove = plan.kind === 'merge' ? plan.remove.map(({ id }) => id) : [];
+				const importedAt = new Map(stored.map(({ log, importedAt }) => [log.id, importedAt]));
+				await this.syncTimeSlots(scope.integrationId, scope.organizationId, session.employee, session.timeSlots);
+				// Each Hubstaff slot in a live slot: one merged into another counts once, in the slot that holds it now
+				const saved = await this.liveSlotsOf(session.timeSlots, scope);
+				const sessionSlotIds = [...new Set(saved.values())];
+				if (saved.size < new Set(session.timeSlots.map(({ id }) => String(id))).size) {
+					// A slot that could not be saved would be missing from the grown log for good: the session would be
+					// mapped as imported, and later imports find it held. It is left, with the slots made for it, and the
+					// next import tries it again.
+					await this.dropTimeSlots(sessionSlotIds, scope);
+					this.noteSessionLeft(session, HubstaffSessionIssue.SLOTS_NOT_SAVED, [keep.id, ...remove]);
 					return null;
 				}
-				throw error;
-			});
-		if (own) {
-			return null;
-		}
-		const slotMaps = slotIds.length
-			? await this._integrationMapService.find({
-					where: {
-						entity: IntegrationEntity.TIME_SLOT,
-						integrationId,
-						organizationId,
-						tenantId,
-						sourceId: In(slotIds)
+				let grownAt: Date;
+				try {
+					// The kept log grows first, over the session and every log it bridges, each of them checked under
+					// its lock in the growth's transaction: refused, nothing is written. The bridged logs' slots are
+					// linked to it there, so its time is whole before they are deleted.
+					grownAt = await this.growImportedLog(
+						keep.id,
+						plan.startedAt,
+						plan.stoppedAt,
+						importedAt,
+						[...sessionSlotIds, ...(await this.timeSlotIdsOfLogs(remove, scope))],
+						remove
+					);
+				} catch (error) {
+					// The session's slots no log holds are taken back: such a slot still counts in the timesheet's
+					// totals. Those this import made, and those an earlier one could not take back: the cleanup is
+					// tried again with every refusal. A growth that went through before it failed holds them, and
+					// keeps them: the step is tried again, and finds the session held.
+					await this.dropTimeSlots(sessionSlotIds, scope);
+					if (!(error instanceof HubstaffLogChangedSinceRead)) {
+						throw error;
 					}
-			  })
-			: [];
-		if (!slotMaps.length) {
-			return null;
+					this.noteSessionLeft(session, error.reason, [keep.id, ...remove]);
+					return null;
+				}
+				const map = await this.mapSessionTo(session.sourceId, keep.id, scope, own, grownAt);
+				if (remove.length) {
+					try {
+						await this.joinBridgedLogs(remove, keep.id, importedAt, grownAt, scope);
+					} catch (error) {
+						if (!(error instanceof HubstaffLogChangedSinceRead)) {
+							throw error;
+						}
+						// Changed by a person between the growth and the deletion: their time is also in the kept
+						// log. They stay as they are, and are listed: an import joins them once they may change.
+						this.noteJoinLeft(session, error.reason, remove, keep.id);
+					}
+				}
+				return map;
+			}
 		}
-		const sessionSlots = new Set(slotMaps.map(({ gauzyId }) => gauzyId));
+	}
 
-		// Only a log holding one of the session's slots: one of other work over the same time holds none of them
-		const overlapping = (
-			await this._timeLogService.typeOrmTimeLogRepository.find({
-				select: { id: true, timeSlots: { id: true } },
-				relations: { timeSlots: true },
-				where: {
-					tenantId,
-					organizationId,
-					employeeId,
-					source: TimeLogSourceEnum.HUBSTAFF,
-					startedAt: LessThanOrEqual(startedAt),
-					stoppedAt: MoreThanOrEqual(stoppedAt)
-				},
-				order: { startedAt: 'ASC' }
-			})
-		).filter(({ timeSlots = [] }) => timeSlots.some(({ id }) => sessionSlots.has(id)));
-		if (!overlapping.length) {
-			return null;
+	/**
+	 * The person's Hubstaff time logs over or next to a session (deleted ones left out), each with what decides whether
+	 * an import may change it: whether this connection imported it, and when last; its work; its timesheet; whether a
+	 * person changed it since.
+	 */
+	private async storedHubstaffTime(
+		session: IHubstaffSessionToStore,
+		scope: IHubstaffImportScope
+	): Promise<IHubstaffStoredTime[]> {
+		const { integrationId, organizationId, tenantId } = scope;
+		// SQLite keeps these columns as text, in more than one format: compared as dates, as the platform compares them
+		const sqlite = isSqlite() || isBetterSqlite3();
+		const at = (operator: '<=' | '>=', name: string, value: Date) =>
+			Raw((column) => (sqlite ? `julianday(${column}) ${operator} julianday(:${name})` : `${column} ${operator} :${name}`), {
+				[name]: value.toISOString()
+			});
+		const rows = await this._timeLogService.typeOrmTimeLogRepository.find({
+			where: {
+				tenantId,
+				organizationId,
+				employeeId: session.employee.gauzyId,
+				source: TimeLogSourceEnum.HUBSTAFF,
+				startedAt: at('<=', 'sessionStoppedAt', session.stoppedAt),
+				stoppedAt: at('>=', 'sessionStartedAt', session.startedAt)
+			},
+			relations: { timesheet: true },
+			order: { startedAt: 'ASC' }
+		});
+		if (!rows.length) {
+			return [];
 		}
 		const maps = await this._integrationMapService.find({
 			where: {
@@ -1134,26 +1373,632 @@ export class HubstaffService {
 				integrationId,
 				organizationId,
 				tenantId,
-				gauzyId: In(overlapping.map(({ id }) => id))
+				gauzyId: In(rows.map(({ id }) => id))
 			}
 		});
-		const imported = new Set(maps.map(({ gauzyId }) => gauzyId));
-		const log = overlapping.find(({ id }) => imported.has(id));
-		if (!log) {
-			return null;
+		const importedAt = new Map<ID, number>();
+		for (const map of maps) {
+			// The map's update date says when the import last wrote the log: a map that wrote nothing to it keeps the
+			// date of the write before (`mapSessionTo`), so a person's change made since still reads as one
+			const written = new Date(map.updatedAt ?? map.createdAt).getTime();
+			importedAt.set(map.gauzyId, Math.max(written, importedAt.get(map.gauzyId) ?? 0));
 		}
+		const sameWork = (row: (typeof rows)[number]) =>
+			(row.projectId ?? null) === (session.projectId ?? null) &&
+			(row.taskId ?? null) === (session.taskId ?? null);
+		const holdsSessionSlots = await this.logsHoldingSessionSlots(
+			session,
+			rows.filter(
+				(row) =>
+					importedAt.has(row.id) &&
+					!sameWork(row) &&
+					new Date(row.startedAt).getTime() <= session.startedAt.getTime() &&
+					new Date(row.stoppedAt).getTime() >= session.stoppedAt.getTime()
+			).map(({ id }) => id),
+			scope
+		);
+		return rows.map((row) => ({
+			importedAt: importedAt.get(row.id),
+			log: {
+				id: row.id,
+				startedAt: new Date(row.startedAt),
+				stoppedAt: new Date(row.stoppedAt),
+				importedHere: importedAt.has(row.id),
+				sameWork: sameWork(row),
+				locked: isLockedTimesheet(row.timesheet),
+				edited: isEditedSince(row, importedAt.get(row.id)),
+				holdsSessionSlots: holdsSessionSlots.has(row.id)
+			}
+		}));
+	}
 
-		this.logger.log(`Hubstaff time ${sourceId} is covered by time log ${log.id} imported earlier: nothing created`);
-		return await this._commandBus.execute(
+	/**
+	 * Of some logs of other work over a session's time, those that hold every one of the session's time slots as this
+	 * connection imported them: the combined logs of imports made before time was kept per person and task. A log this
+	 * import stored for another task over the same time holds its own slots, not the session's.
+	 */
+	private async logsHoldingSessionSlots(
+		session: IHubstaffSessionToStore,
+		logIds: ID[],
+		scope: IHubstaffImportScope
+	): Promise<Set<ID>> {
+		const holding = new Set<ID>();
+		if (!logIds.length) {
+			return holding;
+		}
+		const live = await this.liveSlotsOf(session.timeSlots, scope);
+		const sessionSlots = new Set(session.timeSlots.map(({ id }) => String(id))).size;
+		if (!live.size || live.size < sessionSlots) {
+			return holding;
+		}
+		const sessionSlotIds = [...new Set(live.values())];
+		for (const logId of logIds) {
+			const held = new Set(await this.timeSlotIdsOfLogs([logId], scope));
+			if (sessionSlotIds.every((id) => held.has(id))) {
+				holding.add(logId);
+			}
+		}
+		return holding;
+	}
+
+	/**
+	 * Grows an imported log to a new range through the platform's time-log update (timesheet and totals, rates and
+	 * history apply). Under the log's lock it is checked again that no person changed it and its timesheet is still open
+	 * (`assertImportMayChange`), and so is each log it grows over to join, under that log's lock; the slots of the range
+	 * are linked to it in the same transaction. Refused, nothing is written; written, the update's recalculation of the
+	 * timesheet, after it, counts them, and the person's timesheets of the other weeks the range reaches are
+	 * recalculated as well (`recalculateWeeksOf`).
+	 *
+	 * @param importedAt When this connection last wrote each log, by log.
+	 * @param joining The logs it grows over, which a merge deletes after.
+	 * @returns When the log was last written, as stored.
+	 * @throws HubstaffLogChangedSinceRead when it, or a log it grows over, was changed or locked since it was read.
+	 */
+	private async growImportedLog(
+		id: ID,
+		startedAt: Date,
+		stoppedAt: Date,
+		importedAt: Map<ID, number | undefined>,
+		slotIds: ID[],
+		joining: ID[] = []
+	): Promise<Date> {
+		const repository = this._timeLogService.typeOrmTimeLogRepository;
+		let person: Partial<ITimesheetOwner> | undefined;
+		await this._commandBus.execute(
+			new TimeLogUpdateCommand(
+				{ startedAt, stoppedAt },
+				id,
+				// The growth makes no slot of its own (its slots are linked in its checked write): the platform then
+				// saves nothing more after that write, where a save of the row it read back would put back what was
+				// changed in between
+				true,
+				false,
+				{ actor: HUBSTAFF_SYNC_ACTOR, reason: 'The Hubstaff session continued' },
+				false,
+				{
+					assertBeforeWrite: async (manager, current) => {
+						// The platform reads the log with deleted ones: one a person deleted since is not grown back
+						if (current.deletedAt) {
+							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+						}
+						await this.assertImportMayChange(manager, current, importedAt.get(id));
+						// The range grows the log as it was read. A log holding time outside it now grew since, by an
+						// import whose stamp can read the same within its second, and the range would shrink it.
+						if (new Date(current.startedAt) < startedAt || new Date(current.stoppedAt) > stoppedAt) {
+							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+						}
+						await this.assertTimesheetsOpen(manager, current, startedAt, stoppedAt);
+						for (const joined of joining) {
+							await this.assertLockedImportMayChange(manager, joined, current.tenantId, importedAt.get(joined));
+						}
+						await this.linkTimeSlots(manager, id, slotIds);
+						person = current;
+					}
+				}
+			)
+		);
+		const grown = await repository.findOne({
+			where: { id },
+			select: { id: true, updatedAt: true, timesheetId: true }
+		});
+		await this.recalculateWeeksOf(person, startedAt, stoppedAt, grown?.timesheetId);
+		return grown?.updatedAt ? new Date(grown.updatedAt) : new Date();
+	}
+
+	/**
+	 * Deletes (soft) the imported logs a session bridges, once the log that keeps them has grown over them, through the
+	 * platform's deletion and its history. Each one, and the kept log, is checked again under its lock
+	 * (`assertImportMayChange`): one a person changed or locked since stops the deletion with nothing deleted. Their
+	 * time slots are left, linked to the kept log: the growth linked those it read, and the deletion links, under their
+	 * lock, any linked to them since. This connection's maps of them are pointed at it.
+	 *
+	 * @param grownAt When the kept log grew: changed after, a person changed it.
+	 * @throws HubstaffLogChangedSinceRead when one of the logs was changed or locked since it was read.
+	 */
+	private async joinBridgedLogs(
+		remove: ID[],
+		keepId: ID,
+		importedAt: Map<ID, number | undefined>,
+		grownAt: Date,
+		scope: IHubstaffImportScope
+	): Promise<void> {
+		const bridged = await this._timeLogService.typeOrmTimeLogRepository.find({
+			where: { id: In(remove), tenantId: scope.tenantId }
+		});
+		await this._commandBus.execute(
+			new TimeLogDeleteCommand(
+				bridged,
+				false,
+				{ actor: HUBSTAFF_SYNC_ACTOR, reason: `Joined into time log ${keepId}` },
+				{
+					keepTimeSlots: true,
+					assertBeforeWrite: async (manager, locked) => {
+						// A log a person deleted after the growth is not among those locked: it stays as they left it,
+						// with its map, and the join is listed
+						const lockedIds = locked.map(({ id }) => id);
+						if (remove.some((id) => !lockedIds.includes(id))) {
+							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+						}
+						for (const log of locked) {
+							await this.assertImportMayChange(manager, log, importedAt.get(log.id));
+						}
+						const kept = await this.assertLockedImportMayChange(
+							manager,
+							keepId,
+							scope.tenantId,
+							grownAt.getTime()
+						);
+						// A log grown since by another import, whose stamp can read the same within its second,
+						// holds time the kept log does not: it is not deleted
+						const keptFrom = new Date(kept.startedAt).getTime();
+						const keptTo = new Date(kept.stoppedAt).getTime();
+						const outside = locked.some(
+							({ startedAt, stoppedAt }) =>
+								new Date(startedAt).getTime() < keptFrom || new Date(stoppedAt).getTime() > keptTo
+						);
+						if (outside) {
+							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+						}
+						// A slot another import linked to a joined log after the growth read them goes to the kept log
+						// too: the deleted log keeps its slots, and the kept log holds every one of them
+						const target = this._timeLogService.typeOrmTimeLogRepository.target;
+						const joinedSlots: ID[] = [];
+						for (const id of lockedIds) {
+							const slots = await manager
+								.createQueryBuilder()
+								.relation(target, 'timeSlots')
+								.of(id)
+								.loadMany<{ id: ID }>();
+							joinedSlots.push(...slots.map((slot) => slot.id));
+						}
+						await this.linkTimeSlots(manager, keepId, joinedSlots);
+						// In the deletion's own write: the logs are deleted and their maps point at the kept log, or
+						// neither. A map left on a deleted log would read as a log a person deleted.
+						await this.repointTimeLogMaps(manager, lockedIds, keepId, scope);
+					}
+				}
+			)
+		);
+	}
+
+	/**
+	 * Reads a log under its lock in a write's transaction and refuses a change by the import to it, as
+	 * `assertImportMayChange` does; a log deleted meanwhile is refused as changed.
+	 *
+	 * @returns The log as read under its lock.
+	 * @throws HubstaffLogChangedSinceRead
+	 */
+	private async assertLockedImportMayChange(
+		manager: EntityManager,
+		id: ID,
+		tenantId: ID,
+		importedAt: number | undefined
+	): Promise<ITimeLog> {
+		const log = await manager
+			.getRepository(this._timeLogService.typeOrmTimeLogRepository.target)
+			.findOne({ where: { id, tenantId }, ...rowLock() });
+		if (!log) {
+			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+		}
+		await this.assertImportMayChange(manager, log, importedAt);
+		return log;
+	}
+
+	/**
+	 * Refuses, in a write's transaction and on a log read there under its lock, a change by the import to a log a person
+	 * changed since this connection imported it, or whose timesheet is approved or billed. The timesheet is read under its
+	 * own lock, held to the end of the write: an approval made meanwhile is seen, and one made after waits for the write.
+	 *
+	 * @throws HubstaffLogChangedSinceRead
+	 */
+	private async assertImportMayChange(
+		manager: EntityManager,
+		log: { editedAt?: Date | string | null; updatedAt?: Date | string | null; timesheetId?: ID | null },
+		importedAt: number | undefined
+	): Promise<void> {
+		if (isEditedSince(log, importedAt)) {
+			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+		}
+		if (!log.timesheetId) {
+			return;
+		}
+		const timesheet = await manager
+			.getRepository(Timesheet)
+			.findOne({ where: { id: log.timesheetId }, ...rowLock() });
+		if (isLockedTimesheet(timesheet)) {
+			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.LOCKED);
+		}
+	}
+
+	/**
+	 * Refuses, in a write's transaction, growing a log into a week whose timesheet of its person is approved or billed:
+	 * the week of its new start, under whose timesheet the platform's update files the log (in UTC, as it picks it),
+	 * and each later week the range reaches, whose totals count the slots that start in it. Those timesheets are read
+	 * under their lock, held to the end of the write.
+	 *
+	 * @throws HubstaffLogChangedSinceRead when one of them is approved or billed.
+	 */
+	private async assertTimesheetsOpen(
+		manager: EntityManager,
+		log: Partial<ITimesheetOwner>,
+		startedAt: Date,
+		stoppedAt: Date
+	): Promise<void> {
+		if (!log.employeeId) {
+			return;
+		}
+		const timesheets = await manager.getRepository(Timesheet).find({
+			where: timesheetsOfWeeks(log as ITimesheetOwner, startedAt, stoppedAt),
+			...rowLock()
+		});
+		if (timesheets.some(isLockedTimesheet)) {
+			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.LOCKED);
+		}
+	}
+
+	/**
+	 * Recalculates the person's timesheets of the weeks a grown log's range reaches, but its own, which the platform's
+	 * update recalculates: a week's totals count the slots that start in it, and a log grown on into the next week
+	 * holds slots that count there. After the growth's commit, as the platform's own recalculation: a failure is
+	 * logged, and the next recalculation of that timesheet corrects it.
+	 */
+	private async recalculateWeeksOf(
+		person: Partial<ITimesheetOwner> | undefined,
+		startedAt: Date,
+		stoppedAt: Date,
+		ownTimesheetId?: ID | null
+	): Promise<void> {
+		if (!person?.employeeId) {
+			return;
+		}
+		try {
+			const repository = this._timeLogService.typeOrmTimeLogRepository.manager.getRepository(Timesheet);
+			const timesheets = await repository.find({
+				where: timesheetsOfWeeks(person as ITimesheetOwner, startedAt, stoppedAt),
+				select: { id: true }
+			});
+			for (const { id } of timesheets) {
+				if (id !== ownTimesheetId) {
+					await this._commandBus.execute(new TimesheetRecalculateCommand(id));
+				}
+			}
+		} catch (error) {
+			// The totals are put right by the next recalculation of those weeks, as after any write to them
+			this.logger.error(`The timesheets of imported Hubstaff time could not be recalculated: ${error?.message}`);
+		}
+	}
+
+	/**
+	 * Links time slots to a log, in a write's transaction; the ones it holds already are left as they are. The others
+	 * are read under their lock first, as the cleanup (`dropTimeSlots`) reads them: one it deleted is not linked, and
+	 * the write is refused. A cleanup that comes after sees them held.
+	 *
+	 * @throws HubstaffLogChangedSinceRead when one of them was deleted.
+	 */
+	private async linkTimeSlots(manager: EntityManager, logId: ID, slotIds: ID[]): Promise<void> {
+		const wanted = [...new Set(slotIds.filter(Boolean))];
+		if (!wanted.length) {
+			return;
+		}
+		const target = this._timeLogService.typeOrmTimeLogRepository.target;
+		const relation = manager.createQueryBuilder().relation(target, 'timeSlots').of(logId);
+		const linked = new Set((await relation.loadMany<{ id: ID }>()).map(({ id }) => id));
+		const missing = wanted.filter((id) => !linked.has(id));
+		if (missing.length) {
+			const live = await manager
+				.getRepository(TimeSlot)
+				.find({ where: { id: In(missing) }, select: { id: true }, ...rowLock() });
+			if (live.length < missing.length) {
+				throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.SLOTS_NOT_SAVED);
+			}
+			await relation.add(missing);
+		}
+	}
+
+	/**
+	 * The live slot each of some Hubstaff slots is stored in, by the Hubstaff slot's id. The platform merges the slots
+	 * of one person and ten minutes (`TimeSlotMergeHandler` keeps the first, moved to the start of its ten minutes, and
+	 * deletes the others, leaving their maps as they were): a merged slot is followed to the live slot of the same
+	 * person that starts in the ten minutes up to its own start, which holds its time now. A Hubstaff slot with no map,
+	 * or whose slot was deleted for good, is left out.
+	 */
+	private async liveSlotsOf(
+		timeSlots: IHubstaffTimeSlotActivity[],
+		{ integrationId, organizationId, tenantId }: IHubstaffImportScope
+	): Promise<Map<string, ID>> {
+		const live = new Map<string, ID>();
+		const sourceIds = [...new Set(timeSlots.map(({ id }) => String(id)))];
+		if (!sourceIds.length) {
+			return live;
+		}
+		const maps = await this._integrationMapService.find({
+			where: { entity: IntegrationEntity.TIME_SLOT, integrationId, organizationId, tenantId, sourceId: In(sourceIds) }
+		});
+		if (!maps.length) {
+			return live;
+		}
+		const slots = this._timeLogService.typeOrmTimeLogRepository.manager.getRepository(TimeSlot);
+		const found = await slots.find({
+			where: { id: In(maps.map(({ gauzyId }) => gauzyId)), tenantId },
+			withDeleted: true
+		});
+		const byId = new Map(found.map((slot) => [slot.id as ID, slot]));
+		const kept = new Map<ID, ID | undefined>();
+		for (const { sourceId, gauzyId } of maps) {
+			const slot = byId.get(gauzyId);
+			if (slot && !slot.deletedAt) {
+				live.set(sourceId, slot.id as ID);
+				continue;
+			}
+			if (slot && !kept.has(slot.id as ID)) {
+				const startedAt = new Date(slot.startedAt);
+				const into = await slots.findOne({
+					where: {
+						tenantId,
+						organizationId: slot.organizationId,
+						employeeId: slot.employeeId,
+						startedAt: dateWithin('merged', new Date(startedAt.getTime() - TIME_SLOT_MS), startedAt)
+					},
+					order: { startedAt: 'DESC' }
+				});
+				kept.set(slot.id as ID, into?.id as ID | undefined);
+			}
+			const into = slot ? kept.get(slot.id as ID) : undefined;
+			if (into) {
+				live.set(sourceId, into);
+			}
+		}
+		return live;
+	}
+
+	/** The slots some logs hold. */
+	private async timeSlotIdsOfLogs(ids: ID[], { tenantId }: IHubstaffImportScope): Promise<ID[]> {
+		if (!ids.length) {
+			return [];
+		}
+		const logs = await this._timeLogService.typeOrmTimeLogRepository.find({
+			where: { id: In(ids), tenantId },
+			relations: { timeSlots: true }
+		});
+		return logs.flatMap(({ timeSlots = [] }) => timeSlots.map(({ id }) => id));
+	}
+
+	/**
+	 * Takes back the slots of a session an import could not store: each slot no log holds is deleted (soft), and this
+	 * connection's map of it is removed, so a later import makes it again. A slot a log holds is left with that log's
+	 * time: one the platform gave the import from another log, of the same person and start, or one a growth that went
+	 * through holds. Once the deletion is committed, the person's timesheets of the deleted slots' weeks are
+	 * recalculated, since their totals count every slot that starts in them. A failure here is logged: the import goes
+	 * on as it would have.
+	 */
+	private async dropTimeSlots(ids: ID[], { integrationId, tenantId }: IHubstaffImportScope): Promise<void> {
+		if (!ids.length) {
+			return;
+		}
+		let deleted: TimeSlot[] = [];
+		try {
+			const manager = this._timeLogService.typeOrmTimeLogRepository.manager;
+			await manager.transaction(async (transaction) => {
+				// Under their lock, as a growth links them (`linkTimeSlots`): one linked meanwhile is seen held
+				await transaction
+					.getRepository(TimeSlot)
+					.find({ where: { id: In(ids), tenantId }, select: { id: true }, ...rowLock() });
+				const slots = await transaction.getRepository(TimeSlot).find({
+					where: { id: In(ids), tenantId },
+					relations: { timeLogs: true }
+				});
+				const held = new Set(slots.filter(({ timeLogs }) => timeLogs?.length).map(({ id }) => id));
+				const free = ids.filter((id) => !held.has(id));
+				if (!free.length) {
+					return;
+				}
+				deleted = slots.filter(({ id }) => !held.has(id));
+				await transaction.getRepository(IntegrationMap).delete({
+					entity: IntegrationEntity.TIME_SLOT,
+					integrationId,
+					tenantId,
+					gauzyId: In(free)
+				});
+				await transaction.getRepository(TimeSlot).softDelete({ id: In(free), tenantId });
+			});
+		} catch (error) {
+			this.logger.error(`Hubstaff time slots ${ids.join(', ')} could not be taken back: ${(error as Error)?.message}`);
+			return;
+		}
+		await this.recalculateWeeksOfSlots(deleted, tenantId);
+	}
+
+	/**
+	 * Recalculates each person's timesheets of the weeks some slots start in. A slot counts in the week of its start:
+	 * the range ends just after the last start.
+	 */
+	private async recalculateWeeksOfSlots(slots: TimeSlot[], tenantId: ID): Promise<void> {
+		const byPerson = new Map<string, TimeSlot[]>();
+		for (const slot of slots) {
+			const key = `${slot.employeeId}|${slot.organizationId}`;
+			byPerson.set(key, [...(byPerson.get(key) ?? []), slot]);
+		}
+		for (const ofPerson of byPerson.values()) {
+			const starts = ofPerson.map(({ startedAt }) => new Date(startedAt).getTime());
+			const { employeeId, organizationId } = ofPerson[0];
+			await this.recalculateWeeksOf(
+				{ employeeId, organizationId, tenantId },
+				new Date(Math.min(...starts)),
+				new Date(Math.max(...starts) + 1)
+			);
+		}
+	}
+
+	/**
+	 * Deletes (soft) a client contact this import made and could not map, so a later try makes it once. A failure here
+	 * is logged, and the import fails as it would have; within a run, its step is not tried again, as for a record
+	 * stored with no map (see `storeWithMap`): the contact is still there, and a try would make a second one.
+	 */
+	private async dropUnmappedClient(contact: { id?: ID; tenantId?: ID }): Promise<void> {
+		if (!contact?.id) {
+			return;
+		}
+		try {
+			await this._timeLogService.typeOrmTimeLogRepository.manager
+				.getRepository(OrganizationContact)
+				.softDelete({ id: contact.id, ...(contact.tenantId ? { tenantId: contact.tenantId } : {}) });
+		} catch (error) {
+			const reason = (error as Error)?.message;
+			this.logger.error(`Hubstaff client contact ${contact.id} has no map and could not be removed: ${reason}`);
+			const writes = RUN_WRITES.getStore();
+			if (writes) {
+				writes.unmapped = true;
+			}
+		}
+	}
+
+	/** Points this connection's maps of deleted logs at the log they were joined into, in the deletion's write. */
+	private async repointTimeLogMaps(
+		manager: EntityManager,
+		from: ID[],
+		to: ID,
+		{ integrationId, organizationId, tenantId }: IHubstaffImportScope
+	): Promise<void> {
+		await manager
+			.getRepository(IntegrationMap)
+			.update(
+				{ entity: IntegrationEntity.TIME_LOG, integrationId, organizationId, tenantId, gauzyId: In(from) },
+				{ gauzyId: to }
+			);
+	}
+
+	/** This connection's map of a Hubstaff time id, or `null`. */
+	private timeLogMapOf(
+		sourceId: string,
+		{ integrationId, organizationId, tenantId }: IHubstaffImportScope
+	): Promise<IIntegrationMap | null> {
+		return this._integrationMapService
+			.findOneByOptions({
+				where: { entity: IntegrationEntity.TIME_LOG, sourceId, integrationId, organizationId, tenantId }
+			})
+			.catch(absentAsNull);
+	}
+
+	/**
+	 * Maps a session to the log that holds it. A map it has already is pointed at that log. When the import changed the
+	 * log (`grownAt`, when the log was last written), the map is written as after it (`importStampAfter`), so the log
+	 * does not read as changed by a person on the next import. When it wrote nothing to the log, the map is written as
+	 * at the import's write before (`importedAt`): dated now, it would hide a change a person made to the log since.
+	 */
+	private async mapSessionTo(
+		sourceId: string,
+		gauzyId: ID,
+		scope: IHubstaffImportScope,
+		own: IIntegrationMap | null,
+		grownAt?: Date,
+		importedAt?: number
+	): Promise<IIntegrationMap> {
+		const updatedAt = grownAt ? importStampAfter(grownAt) : importedAt !== undefined ? new Date(importedAt) : null;
+		const stamp = updatedAt ? { updatedAt } : {};
+		if (own) {
+			if (own.gauzyId !== gauzyId || grownAt) {
+				await this._integrationMapService.update(own.id, { gauzyId, ...stamp });
+			}
+			return { ...own, gauzyId };
+		}
+		const map: IIntegrationMap = await this._commandBus.execute(
 			new IntegrationMapSyncEntityCommand({
-				gauzyId: log.id,
+				gauzyId,
 				sourceId,
 				entity: IntegrationEntity.TIME_LOG,
-				integrationId,
-				organizationId,
-				tenantId
+				...scope
 			})
 		);
+		if (updatedAt && map?.id) {
+			await this._integrationMapService.update(map.id, stamp);
+		}
+		return map;
+	}
+
+	/** Lists a session that was not stored: a log over its time may not change, or its slots could not all be saved. */
+	private noteSessionLeft(session: IHubstaffSessionToStore, reason: HubstaffSessionIssue, logIds: ID[]): void {
+		this.logger.warn(
+			`Hubstaff time ${session.sourceId} was not imported (${reason}): time log ${logIds.join(', ')} keeps its time`
+		);
+		RUN_ISSUES.getStore()?.({ entity: IntegrationEntity.TIME_LOG, sourceId: session.sourceId, reason, recordIds: logIds });
+	}
+
+	/**
+	 * Runs an import with a sink for the records it leaves: each one is handed to `sink` as it is left, besides the log
+	 * line it always gets. Outside it, a left record is logged only.
+	 *
+	 * @param sink Takes each record left.
+	 * @param work The import.
+	 */
+	collectIssues<T>(sink: (issue: IHubstaffRunIssue) => void, work: () => Promise<T>): Promise<T> {
+		const writes = { unmapped: false };
+		return RUN_ISSUES.run(sink, () =>
+			RUN_WRITES.run(writes, async () => {
+				try {
+					return await work();
+				} catch (error) {
+					// A record its import stored may have no map: tried again, the import would store it a second time.
+					// A list too long to read whole is as long the next time, and each try reads all its pages again.
+					const again = !writes.unmapped && !(error instanceof HubstaffListTooLongException);
+					throw again ? error : notToBeTriedAgain(error);
+				}
+			})
+		);
+	}
+
+	/**
+	 * Sends one of the platform's commands that store a new record, then its map. When it fails, the record may be
+	 * stored with no map, and an import tried again would find no map and store it a second time: within a run, the
+	 * run's step is not tried again (see `collectIssues`). Projects, tasks, activities and screenshots are stored this
+	 * way; a client whose map fails is taken back, and a time log or a person is found again by its time or its email.
+	 *
+	 * @param command The command.
+	 * @returns What it answered.
+	 */
+	private async storeWithMap<T>(command: ICommand): Promise<T> {
+		try {
+			return await this._commandBus.execute(command);
+		} catch (error) {
+			const writes = RUN_WRITES.getStore();
+			if (writes) {
+				writes.unmapped = true;
+			}
+			throw error;
+		}
+	}
+
+	/** Lists logs a session's log grew over but could not join, because a person changed or locked them meanwhile. */
+	private noteJoinLeft(session: IHubstaffSessionToStore, reason: HubstaffSessionIssue, logIds: ID[], keptId: ID): void {
+		this.logger.error(
+			`Hubstaff time ${session.sourceId}: time log ${keptId} grew over time logs ${logIds.join(', ')}, which were not ` +
+				`joined into it (${reason}); they keep their time until an import may join them`
+		);
+		RUN_ISSUES.getStore()?.({
+			entity: IntegrationEntity.TIME_LOG,
+			sourceId: session.sourceId,
+			reason,
+			recordIds: [keptId, ...logIds]
+		});
 	}
 
 	/**
@@ -1413,8 +2258,8 @@ export class HubstaffService {
 	}): Promise<IIntegrationMap[]> {
 		try {
 			const tenantId = RequestContext.currentTenantId();
-			return await Promise.all(
-				await activities.map(async ({ id, site, tracked, user_id, time_slot, task_id }) => {
+			return await settledAll(
+				activities.map(async ({ id, site, tracked, user_id, time_slot, task_id }) => {
 					const time = moment(time_slot).format('HH:mm:ss');
 					const date = moment(time_slot).format('YYYY-MM-DD');
 
@@ -1444,7 +2289,7 @@ export class HubstaffService {
 						organizationId,
 						activityTimestamp: time_slot
 					};
-					return await this._commandBus.execute(
+					return await this.storeWithMap(
 						new IntegrationMapSyncActivityCommand({
 							entity,
 							sourceId: id,
@@ -1482,7 +2327,7 @@ export class HubstaffService {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
 
-			const urlActivitiesMapped = await Promise.all(
+			const urlActivitiesMapped = await settledAll(
 				projectsMap.map(async (project) => {
 					const { gauzyId, sourceId } = project;
 					// Each page is stored before the next is read.
@@ -1532,8 +2377,8 @@ export class HubstaffService {
 			const tenantId = RequestContext.currentTenantId();
 
 			// Map application activities and synchronize them
-			return await Promise.all(
-				await activities.map(async ({ id, name, tracked, user_id, time_slot, task_id }) => {
+			return await settledAll(
+				activities.map(async ({ id, name, tracked, user_id, time_slot, task_id }) => {
 					const time = moment(time_slot).format('HH:mm:ss');
 					const date = moment(time_slot).format('YYYY-MM-DD');
 
@@ -1570,7 +2415,7 @@ export class HubstaffService {
 					};
 
 					// Execute command to sync activity with local database
-					return await this._commandBus.execute(
+					return await this.storeWithMap(
 						new IntegrationMapSyncActivityCommand({
 							entity,
 							sourceId: id,
@@ -1609,7 +2454,7 @@ export class HubstaffService {
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
 
 			// Map application activities for each project and sync
-			const appActivitiesMapped = await Promise.all(
+			const appActivitiesMapped = await settledAll(
 				projectsMap.map(async (project) => {
 					const { gauzyId, sourceId } = project;
 					// Each page is stored before the next is read.
@@ -1665,36 +2510,25 @@ export class HubstaffService {
 		try {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
-			const projects = new Map(projectsMap.map((project) => [String(project.sourceId), project.gauzyId]));
+			const projects = projectsBySourceId(projectsMap);
 			const windows = activityWindows(start, end);
 
 			const integratedTimeLogs: IIntegrationMap[] = [];
 			let carried: IHubstaffTimeSlotActivity[] = [];
 
 			for (const [index, window] of windows.entries()) {
-				const slots = await this.readAll<IHubstaffTimeSlotActivity>(
-					`organizations/${hubstaffOrganizationId}/activities?time_slot[start]=${window.start}&time_slot[stop]=${window.stop}`,
-					'activities',
-					token
-				);
-				const ofSyncedProjects = slots.filter((slot) => projects.has(String(slot.project_id)));
-				const { ready, open } = splitAtWindowEnd(
-					sessionsFromSlots(uniqueSlots([...carried, ...ofSyncedProjects])),
-					index === windows.length - 1 ? undefined : window.stop
-				);
-				carried = open.flatMap((session) => session.timeSlots);
-
-				for (const [projectSourceId, sessions] of sessionsByProject(ready)) {
-					integratedTimeLogs.push(
-						...(await this.syncTimeLogs(
-							sessions,
-							token,
-							integrationId,
-							organizationId,
-							projects.get(projectSourceId)
-						))
-					);
-				}
+				const imported = await this.importTimeWindow({
+					projects,
+					integrationId,
+					token,
+					organizationId,
+					hubstaffOrganizationId,
+					window,
+					carried,
+					last: index === windows.length - 1
+				});
+				carried = imported.carried;
+				integratedTimeLogs.push(...imported.timeLogs);
 			}
 			return integratedTimeLogs;
 		} catch (error) {
@@ -1730,7 +2564,7 @@ export class HubstaffService {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
 
-			return await Promise.all(
+			return await settledAll(
 				projectsMap.map(async (project) => {
 					const { sourceId } = project;
 					// Each page is stored before the next is read.
@@ -1754,6 +2588,113 @@ export class HubstaffService {
 			// Throw a BadRequestException with detailed error message
 			throw new BadRequestException(`Can't handle activities ${IntegrationEntity.SCREENSHOT}`, error.message);
 		}
+	}
+
+	/**
+	 * Imports the tracked time of one window of at most seven days (see `activityWindows`): the Hubstaff organization's
+	 * slots of the synced projects, read page by page, stored as each person's sessions. A session still going at the
+	 * window's end is not stored: its slots are carried into the next window, unless this window is the last.
+	 *
+	 * @returns The time logs it stored, and the slots it carries.
+	 */
+	async importTimeWindow({
+		projects,
+		integrationId,
+		token,
+		organizationId,
+		hubstaffOrganizationId,
+		window,
+		carried,
+		last
+	}: {
+		/** The synced projects: Hubstaff id → project id. */
+		projects: Map<string, ID>;
+		integrationId: ID;
+		token: HubstaffAccess;
+		organizationId: ID;
+		hubstaffOrganizationId: string;
+		window: { start: string; stop: string };
+		carried: IHubstaffTimeSlotActivity[];
+		last: boolean;
+	}): Promise<{ timeLogs: IIntegrationMap[]; carried: IHubstaffTimeSlotActivity[] }> {
+		const slots = await this.readAll<IHubstaffTimeSlotActivity>(
+			`organizations/${hubstaffOrganizationId}/activities?time_slot[start]=${window.start}&time_slot[stop]=${window.stop}`,
+			'activities',
+			token
+		);
+		const ofSyncedProjects = slots.filter((slot) => projects.has(String(slot.project_id)));
+		const { ready, open } = splitAtWindowEnd(
+			sessionsFromSlots(uniqueSlots([...carried, ...ofSyncedProjects])),
+			last ? undefined : window.stop
+		);
+		const timeLogs: IIntegrationMap[] = [];
+		for (const [projectSourceId, sessions] of sessionsByProject(ready)) {
+			timeLogs.push(
+				...(await this.syncTimeLogs(sessions, token, integrationId, organizationId, projects.get(projectSourceId)))
+			);
+		}
+		return { timeLogs, carried: open.flatMap((session) => session.timeSlots) };
+	}
+
+	/**
+	 * What a connection imports, by its entity settings, read as the sync of the Hubstaff page reads them: projects and
+	 * clients when they have a setting, and tasks, tracked time with its activities, and screenshots when the setting
+	 * tied to the projects says to sync them.
+	 */
+	async syncedEntitiesOf(integrationId: ID): Promise<IHubstaffSyncedEntities> {
+		const { entitySettings = [] } = await this._integrationTenantService.findOneByIdString(integrationId, {
+			relations: { entitySettings: { tiedEntities: true } }
+		});
+		const project = entitySettings.find((setting) => setting.entity === IntegrationEntity.PROJECT);
+		const tied = (entity: IntegrationEntity) =>
+			Boolean(project?.tiedEntities?.some((setting) => setting.entity === entity && setting.sync));
+		return {
+			projects: Boolean(project),
+			tasks: tied(IntegrationEntity.TASK),
+			activities: tied(IntegrationEntity.ACTIVITY),
+			screenshots: tied(IntegrationEntity.SCREENSHOT),
+			clients: entitySettings.some((setting) => setting.entity === IntegrationEntity.CLIENT)
+		};
+	}
+
+	/** For a run: the projects of a Hubstaff organization (see `_handleProjects`). */
+	importProjects(hubstaffOrganizationId: string, integrationId: ID, organizationId: ID, token: HubstaffAccess) {
+		return this._handleProjects(hubstaffOrganizationId, integrationId, organizationId, token);
+	}
+
+	/** For a run: the clients of a Hubstaff organization (see `_handleClients`). */
+	importClients(hubstaffOrganizationId: string, integrationId: ID, organizationId: ID, token: HubstaffAccess) {
+		return this._handleClients(hubstaffOrganizationId, integrationId, organizationId, token);
+	}
+
+	/** For a run: the tasks of the synced projects (see `_handleTasks`). */
+	importTasks(projectsMap: IIntegrationMap[], integrationId: ID, organizationId: ID, token: HubstaffAccess) {
+		return this._handleTasks(projectsMap, integrationId, token, organizationId);
+	}
+
+	/** For a run: the application and URL activities of the synced projects over a range. */
+	async importActivities(
+		projectsMap: IIntegrationMap[],
+		integrationId: ID,
+		organizationId: ID,
+		token: HubstaffAccess,
+		dateRange: IDateRangeActivityFilter
+	): Promise<{ application: unknown[]; urls: unknown[] }> {
+		return {
+			application: await this._handleAppActivities(projectsMap, integrationId, token, organizationId, dateRange),
+			urls: await this._handleUrlActivities(projectsMap, integrationId, token, organizationId, dateRange)
+		};
+	}
+
+	/** For a run: the screenshots of the synced projects over a range (see `_handleScreenshots`). */
+	importScreenshots(
+		projectsMap: IIntegrationMap[],
+		integrationId: ID,
+		organizationId: ID,
+		token: HubstaffAccess,
+		dateRange: IDateRangeActivityFilter
+	) {
+		return this._handleScreenshots(projectsMap, integrationId, token, organizationId, dateRange);
 	}
 
 	/**

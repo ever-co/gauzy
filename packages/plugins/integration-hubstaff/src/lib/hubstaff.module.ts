@@ -1,6 +1,8 @@
 import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { ConfigModule } from '@gauzy/config';
 import {
 	IntegrationEntitySettingModule,
@@ -9,6 +11,7 @@ import {
 	IntegrationModule,
 	IntegrationSettingModule,
 	IntegrationTenantModule,
+	OperationModule,
 	OrganizationModule,
 	OrganizationProjectModule,
 	RoleModule,
@@ -23,11 +26,21 @@ import { HubstaffCredentialService } from './hubstaff-credential.service';
 import { HubstaffApiClient } from './hubstaff-api.client';
 import { HubstaffController } from './hubstaff.controller';
 import { HubstaffAuthorizationController } from './hubstaff-authorization.controller';
+import { HubstaffSyncState, TypeOrmHubstaffSyncStateRepository } from './entities/hubstaff-sync-state.entity';
+import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
+import { HubstaffSyncController } from './hubstaff-sync.controller';
+import { HubstaffSyncRunService } from './hubstaff-sync-run.service';
+
+/** The plugin's own tables. */
+export const HUBSTAFF_ENTITIES = [HubstaffSyncState];
+
 
 @Module({
 	imports: [
 		HttpModule.register({ baseURL: HUBSTAFF_API_URL }),
 		CqrsModule,
+		TypeOrmModule.forFeature(HUBSTAFF_ENTITIES),
+		MikroOrmModule.forFeature(HUBSTAFF_ENTITIES),
 		ConfigModule,
 		IntegrationEntitySettingModule,
 		IntegrationEntitySettingTiedModule,
@@ -35,6 +48,7 @@ import { HubstaffAuthorizationController } from './hubstaff-authorization.contro
 		IntegrationModule,
 		IntegrationSettingModule,
 		IntegrationTenantModule,
+		OperationModule,
 		OrganizationModule,
 		OrganizationProjectModule,
 		RoleModule,
@@ -43,7 +57,14 @@ import { HubstaffAuthorizationController } from './hubstaff-authorization.contro
 		TimeLogModule,
 		UserModule
 	],
-	controllers: [HubstaffAuthorizationController, HubstaffController],
-	providers: [HubstaffApiClient, HubstaffCredentialService, HubstaffService]
+	controllers: [HubstaffAuthorizationController, HubstaffController, HubstaffSyncController],
+	providers: [
+		HubstaffApiClient,
+		HubstaffCredentialService,
+		HubstaffService,
+		HubstaffSyncRunService,
+		HubstaffSyncStateService,
+		TypeOrmHubstaffSyncStateRepository
+	]
 })
 export class HubstaffModule {}
