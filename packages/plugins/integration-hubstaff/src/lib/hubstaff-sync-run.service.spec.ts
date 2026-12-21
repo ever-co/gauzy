@@ -801,6 +801,30 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		);
 	});
 
+	it('marks no expiry on a retry whose end tells none, the connection reauthorized meanwhile', async () => {
+		states.recordAuthorization.mockImplementation(async (_, authorizationState) => {
+			state = { ...state, authorizationState };
+		});
+		// Expired already when the run ended; reauthorized before the attempt tried again
+		state = { ...state, authorizationState: HubstaffAuthorizationState.EXPIRED };
+		events.runEnded.mockImplementationOnce(async () => {
+			state = { ...state, authorizationState: HubstaffAuthorizationState.OK };
+			throw new Error('connection lost');
+		});
+		hubstaff.importTasks.mockRejectedValueOnce(
+			new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			)
+		);
+
+		await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(states.recordAuthorization).not.toHaveBeenCalled();
+		expect(state.authorizationState).toBe(HubstaffAuthorizationState.OK);
+	});
+
 	it('tells the end the first attempt decided, though the authorization changed before a retry', async () => {
 		// Expired already when the run ended: its end tells no expiry. Reauthorized before the attempt tried again
 		state = { ...state, authorizationState: HubstaffAuthorizationState.EXPIRED };
