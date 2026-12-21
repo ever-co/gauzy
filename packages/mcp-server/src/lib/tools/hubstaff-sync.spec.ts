@@ -1,7 +1,8 @@
 /**
- * The Hubstaff sync tools: the start of a run answers a preview read from the connection and its runs, and writes
- * nothing unless called with `preview: false` and an idempotency key; a commit sends only the fields of the start
- * route's DTO. The two reads call their route and answer what it answers. No answer carries the connection's tokens.
+ * The Hubstaff sync tools: the start of a run answers a preview read from the connection and its runs, with the days
+ * the run would read planned as the run plans them, and writes nothing unless called with `preview: false` and an
+ * idempotency key; a commit sends only the fields of the start route's DTO. The two reads call their route and answer
+ * what it answers. No answer carries the connection's tokens.
  *
  * Env for mcp-server module load is set in `src/test-setup.ts`.
  */
@@ -20,6 +21,9 @@ const CONNECTION = '00000000-0000-4000-8000-000000000010';
 const RUN = '00000000-0000-4000-8000-000000000020';
 const LIVE_RUN = '00000000-0000-4000-8000-000000000021';
 const PATH = `/api/integration/hubstaff/${CONNECTION}`;
+
+/** When the previews are asked: noon on 21 December 2026, UTC. */
+const NOW = Date.parse('2026-12-21T12:00:00.000Z');
 
 type CallAnswer = { isError?: boolean; content: Array<{ type: string; text: string }> };
 
@@ -67,6 +71,7 @@ describe('the Hubstaff sync tools', () => {
 	beforeEach(async () => {
 		jest.spyOn(authManager, 'getDefaultParams').mockReturnValue({ tenantId: TENANT, organizationId: ORGANIZATION });
 		jest.spyOn(authManager, 'getUserId').mockReturnValue('marie');
+		jest.spyOn(Date, 'now').mockReturnValue(NOW);
 		state = connectionState();
 		runs = [endedRun()];
 		get = jest.spyOn(apiClient, 'get').mockImplementation(async (path: string) => {
@@ -93,7 +98,7 @@ describe('the Hubstaff sync tools', () => {
 		jest.restoreAllMocks();
 	});
 
-	it('declares the start of a run as a write previewed from its reads, and the two reads over their routes', async () => {
+	it('declares the start of a run as a write previewed from its reads, and the reads over their routes', async () => {
 		const tools = (await client.listTools()).tools;
 		const start = tools.find((tool) => tool.name === 'hubstaff_sync_start');
 		const properties = start?.inputSchema.properties as Record<string, { default?: unknown }>;
@@ -156,9 +161,8 @@ describe('the Hubstaff sync tools', () => {
 							lastFullRunAt: '2026-12-15T06:00:00.000Z',
 							authorizationState: 'OK'
 						},
-						reads:
-							'The changes since 2026-12-20T06:00:00.000Z less the update margin of 48 hours, with a ' +
-							'full run when the last one is 7 days old or more.'
+						// From the last run's end less the 48-hour margin to today: the last full run is 6 days old
+						reads: { start: '2026-12-18', end: '2026-12-21', full: false }
 					},
 					warnings: []
 				})
@@ -193,7 +197,79 @@ describe('the Hubstaff sync tools', () => {
 				end: '2026-12-07',
 				full: true
 			});
-			expect(parsed(answer).effects.reads).toBe('The days from 2026-12-01 to 2026-12-07.');
+			expect(parsed(answer).effects.reads).toEqual({ start: '2026-12-01', end: '2026-12-07', full: true });
+			expect(parsed(answer).warnings).toEqual([]);
+		});
+
+		it('previews a full run asked for from the last full run, less the margin', async () => {
+			const answer = await call('hubstaff_sync_start', {
+				integrationId: CONNECTION,
+				hubstaffOrganizationId: '123456',
+				full: true
+			});
+
+			expect(parsed(answer).effects.reads).toEqual({ start: '2026-12-13', end: '2026-12-21', full: true });
+		});
+
+		it('previews a full run once the last one is as old as the full-run interval', async () => {
+			jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-23T12:00:00.000Z'));
+
+			const answer = await call('hubstaff_sync_start', {
+				integrationId: CONNECTION,
+				hubstaffOrganizationId: '123456'
+			});
+
+			expect(parsed(answer).effects.reads).toEqual({ start: '2026-12-13', end: '2026-12-23', full: true });
+		});
+
+		it('previews a run that catches up the most days after a last run long ago, and says so', async () => {
+			state.timeWatermark = '2026-06-01T06:00:00.000Z';
+			state.lastFullRunAt = '2026-06-01T06:00:00.000Z';
+
+			const answer = await call('hubstaff_sync_start', {
+				integrationId: CONNECTION,
+				hubstaffOrganizationId: '123456'
+			});
+
+			expect(parsed(answer).effects.reads).toEqual({
+				start: '2026-05-30',
+				end: '2026-08-29',
+				full: true,
+				catchUp: true
+			});
+			expect(parsed(answer).warnings).toEqual([
+				'The last run ended more than 92 days ago: this run reads the 92 days from its end, and the next run ' +
+					'goes on where this one stops.'
+			]);
+			expect(post).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			[
+				'a range whose start is after its end',
+				{ start: '2026-12-07', end: '2026-12-01' },
+				'start is after end: the route refuses the range (400).'
+			],
+			[
+				'a day that is not in the calendar',
+				{ start: '2026-02-01', end: '2026-02-30' },
+				'2026-02-30 is not a day of the calendar: the route refuses it (400).'
+			],
+			[
+				'a range longer than one run reads',
+				{ start: '2026-01-01', end: '2026-04-30' },
+				'The range has 120 days: the route refuses a run of more than 92 (400).'
+			]
+		])('warns of %s, plans no days and writes nothing', async (_case, range, warning) => {
+			const answer = await call('hubstaff_sync_start', {
+				integrationId: CONNECTION,
+				hubstaffOrganizationId: '123456',
+				...range
+			});
+
+			expect(parsed(answer).effects.reads).toBeNull();
+			expect(parsed(answer).warnings).toEqual([warning]);
+			expect(post).not.toHaveBeenCalled();
 		});
 
 		it.each([
@@ -216,7 +292,7 @@ describe('the Hubstaff sync tools', () => {
 			],
 			[
 				'a connection that never finished a run',
-				() => (state.timeWatermark = null),
+				() => Object.assign(state, { timeWatermark: null, lastFullRunAt: null }),
 				'This connection has no run of this Hubstaff organization to continue: the route refuses a run ' +
 					'without start and end (400).'
 			]
@@ -232,12 +308,13 @@ describe('the Hubstaff sync tools', () => {
 			expect(post).not.toHaveBeenCalled();
 		});
 
-		it('warns that a run of another Hubstaff organization continues nothing and replaces the progress', async () => {
+		it('warns that a run of another Hubstaff organization continues nothing and replaces progress', async () => {
 			const answer = await call('hubstaff_sync_start', {
 				integrationId: CONNECTION,
 				hubstaffOrganizationId: '777'
 			});
 
+			expect(parsed(answer).effects.reads).toBeNull();
 			expect(parsed(answer).warnings).toEqual([
 				'This connection has no run of this Hubstaff organization to continue: the route refuses a run ' +
 					'without start and end (400).',

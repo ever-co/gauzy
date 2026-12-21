@@ -20,6 +20,12 @@ const RUN: McpToolRoute = { method: 'GET', path: '/api/integration/hubstaff/:int
 /** A day as the start route reads it. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The most days one run reads: the start route refuses a longer range, and a run of changes catches up by as many. */
+const RUN_MAX_DAYS = 92;
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
 /** The statuses of a run that has not ended: the start route refuses another run while one is listed. */
 const LIVE_STATUSES: ReadonlySet<string> = new Set(['PENDING', 'RUNNING', 'COMPENSATING']);
 
@@ -42,6 +48,18 @@ interface RunRow {
 interface RunPage {
 	items: RunRow[];
 }
+
+/** The days a run reads, and whether it reads the tasks of every project. */
+interface RunWindow {
+	start: string;
+	end: string;
+	full: boolean;
+	/** The last run ended too long ago to read up to today: this run reads the most days from there. */
+	catchUp?: boolean;
+}
+
+/** The days the run would read, or why the start route would refuse it. */
+type PlannedRun = { window: RunWindow; refusal?: undefined } | { window?: undefined; refusal: string };
 
 interface StartRunArgs extends ToolArgs {
 	integrationId: string;
@@ -67,25 +85,105 @@ function startBodyOf(args: StartRunArgs) {
 	return { hubstaffOrganizationId, start, end, full };
 }
 
-/** What the run reads, as the connection's state plans it; the server plans the exact days when the run starts. */
-function plannedReadOf(state: SyncStateRow, args: StartRunArgs): string {
-	if (args.start && args.end) {
-		return `The days from ${args.start} to ${args.end}.`;
+/** The UTC day of an instant, `YYYY-MM-DD`. */
+function utcDayOf(at: number): string {
+	return new Date(at).toISOString().slice(0, 10);
+}
+
+/** The instant a day starts, UTC. */
+function startOfDay(day: string): number {
+	return Date.parse(`${day}T00:00:00Z`);
+}
+
+function instantOf(value: string | null | undefined): number | undefined {
+	const at = value ? Date.parse(value) : NaN;
+	return Number.isNaN(at) ? undefined : at;
+}
+
+/** Whether a `YYYY-MM-DD` is a day of the calendar: `2026-02-30` is not. */
+function isCalendarDay(day: string): boolean {
+	const at = startOfDay(day);
+	return !Number.isNaN(at) && utcDayOf(at) === day;
+}
+
+/** Why the start route would refuse the days asked (400), checked as it checks them; nothing when it takes them. */
+function rangeRefusalOf({ start, end }: StartRunArgs): string | undefined {
+	if (!start && !end) {
+		return undefined;
 	}
+	if (!start || !end) {
+		return 'start and end go together: the route refuses one without the other (400).';
+	}
+	const notADay = [start, end].find((day) => !isCalendarDay(day));
+	if (notADay) {
+		return `${notADay} is not a day of the calendar: the route refuses it (400).`;
+	}
+	if (start > end) {
+		return 'start is after end: the route refuses the range (400).';
+	}
+	const days = (startOfDay(end) - startOfDay(start)) / DAY_MS + 1;
+	if (days > RUN_MAX_DAYS) {
+		return `The range has ${days} days: the route refuses a run of more than ${RUN_MAX_DAYS} (400).`;
+	}
+	return undefined;
+}
+
+/**
+ * The days the run would read, planned as the Hubstaff plugin plans a run when it starts, at the time of the preview:
+ *
+ * - a connection that imports the range it is given reads the days asked, and every project's tasks;
+ * - one that imports the changes since the last run reads the days asked, if any; otherwise from the end of its last
+ *   run less the update margin (for a full run, from its last full run), up to today, at most {@link RUN_MAX_DAYS}
+ *   days back. A run is full when asked to be, when the connection has no progress for this Hubstaff organization,
+ *   or when its last full run is as old as the full-run interval. When the last run ended longer ago than that, the
+ *   run catches up: it reads the {@link RUN_MAX_DAYS} days from there, and the next run goes on where it stopped.
+ *
+ * The progress of another Hubstaff organization is none: a run of a second organization starts from nothing.
+ */
+function plannedRunOf(state: SyncStateRow, args: StartRunArgs, now: number): PlannedRun {
+	const range = args.start && args.end ? { start: args.start, end: args.end } : undefined;
 	if (state.syncMode !== 'CHANGES') {
-		return 'Nothing: this connection imports the range it is given.';
+		if (!range) {
+			return {
+				refusal:
+					'This connection imports the range it is given: the route refuses a run without start and ' +
+					'end (400).'
+			};
+		}
+		return { window: { ...range, full: true } };
 	}
-	if (!state.timeWatermark) {
-		return 'Nothing: this connection has not finished a run yet.';
+	const ours = !state.hubstaffOrganizationId || state.hubstaffOrganizationId === args.hubstaffOrganizationId;
+	const watermark = ours ? instantOf(state.timeWatermark) : undefined;
+	const lastFull = ours ? instantOf(state.lastFullRunAt) : undefined;
+	const full =
+		args.full === true ||
+		watermark === undefined ||
+		lastFull === undefined ||
+		now - lastFull >= state.fullRunEveryDays * DAY_MS;
+	if (range) {
+		return { window: { ...range, full } };
 	}
-	return (
-		`The changes since ${state.timeWatermark} less the update margin of ${state.updateMarginHours} hours, ` +
-		`with a full run when the last one is ${state.fullRunEveryDays} days old or more.`
-	);
+	const since = full ? (lastFull ?? watermark) : watermark;
+	if (since === undefined) {
+		return {
+			refusal:
+				'This connection has no run of this Hubstaff organization to continue: the route refuses a run ' +
+				'without start and end (400).'
+		};
+	}
+	const end = utcDayOf(now);
+	const earliest = startOfDay(end) - (RUN_MAX_DAYS - 1) * DAY_MS;
+	const margin = state.updateMarginHours * HOUR_MS;
+	if (watermark !== undefined && watermark - margin < earliest) {
+		const from = startOfDay(utcDayOf(watermark - margin));
+		const until = utcDayOf(Math.min(from + (RUN_MAX_DAYS - 1) * DAY_MS, now));
+		return { window: { start: utcDayOf(from), end: until, full, catchUp: true } };
+	}
+	return { window: { start: utcDayOf(Math.max(Math.min(since - margin, now), earliest)), end, full } };
 }
 
 /** Why the start route would refuse the run, or what the run would not do as asked. */
-function startWarningsOf(state: SyncStateRow, runs: RunRow[], args: StartRunArgs): string[] {
+function startWarningsOf(state: SyncStateRow, runs: RunRow[], args: StartRunArgs, planned?: PlannedRun): string[] {
 	const warnings: string[] = [];
 	const live = runs.find((run) => LIVE_STATUSES.has(run.status));
 	if (live) {
@@ -94,23 +192,19 @@ function startWarningsOf(state: SyncStateRow, runs: RunRow[], args: StartRunArgs
 				'HUBSTAFF_SYNC_IN_PROGRESS until it ends.'
 		);
 	}
-	const daysAsked = !!args.start && !!args.end;
-	if (!!args.start !== !!args.end) {
-		warnings.push('start and end go together: the route refuses one without the other (400).');
+	const rangeRefusal = rangeRefusalOf(args);
+	if (rangeRefusal) {
+		warnings.push(rangeRefusal);
+	} else if (planned?.refusal) {
+		warnings.push(planned.refusal);
 	}
-	const otherOrganization =
-		!!state.hubstaffOrganizationId && state.hubstaffOrganizationId !== args.hubstaffOrganizationId;
-	if (!daysAsked && state.syncMode !== 'CHANGES') {
+	if (planned?.window?.catchUp) {
 		warnings.push(
-			'This connection imports the range it is given: the route refuses a run without start and end (400).'
-		);
-	} else if (!daysAsked && (!state.timeWatermark || otherOrganization)) {
-		warnings.push(
-			'This connection has no run of this Hubstaff organization to continue: the route refuses a run without ' +
-				'start and end (400).'
+			`The last run ended more than ${RUN_MAX_DAYS} days ago: this run reads the ${RUN_MAX_DAYS} days from its ` +
+				'end, and the next run goes on where this one stops.'
 		);
 	}
-	if (otherOrganization) {
+	if (state.hubstaffOrganizationId && state.hubstaffOrganizationId !== args.hubstaffOrganizationId) {
 		warnings.push(
 			`This connection's progress is of Hubstaff organization ${state.hubstaffOrganizationId}: a run of ` +
 				`${args.hubstaffOrganizationId} that succeeds replaces it.`
@@ -129,6 +223,8 @@ async function previewStartRun(args: StartRunArgs): Promise<WritePreview> {
 	const path = `${HUBSTAFF_PATH}/${args.integrationId}`;
 	const state = await apiClient.get<SyncStateRow>(`${path}/sync-state`);
 	const page = await apiClient.get<RunPage>(`${path}/runs`);
+	// A range the route refuses is refused before any planning
+	const planned = rangeRefusalOf(args) ? undefined : plannedRunOf(state, args, Date.now());
 	const effects = {
 		run: { integrationId: args.integrationId, ...startBodyOf(args) },
 		connection: {
@@ -138,9 +234,10 @@ async function previewStartRun(args: StartRunArgs): Promise<WritePreview> {
 			lastFullRunAt: state.lastFullRunAt ?? null,
 			authorizationState: state.authorizationState
 		},
-		reads: plannedReadOf(state, args)
+		// Planned at the preview: the run plans its days again when it starts
+		reads: planned?.window ?? null
 	};
-	return { effects, warnings: startWarningsOf(state, page?.items ?? [], args) };
+	return { effects, warnings: startWarningsOf(state, page?.items ?? [], args, planned) };
 }
 
 function startRun(args: StartRunArgs) {
@@ -151,14 +248,15 @@ function registerStartRunTool(server: McpServer): void {
 	registerWriteTool<StartRunArgs>(server, {
 		name: 'hubstaff_sync_start',
 		description:
-			"Starts a run of a Hubstaff connection's sync: it imports the Hubstaff organization's projects, clients and " +
-			'tasks, and its time, activities and screenshots over the days asked or, for a connection that imports the ' +
-			'changes since the last run, over those changes. It can grow and join existing time entries of the same ' +
-			'sessions. The run goes on after the answer; follow it with hubstaff_sync_get_run. The preview reads the ' +
-			'connection and its runs and warns when the route would refuse the run. Calls POST ' +
-			'/integration/hubstaff/:integrationId/runs ' +
-			'under INTEGRATION_EDIT, its preview GET /integration/hubstaff/:integrationId/sync-state and GET ' +
-			'/integration/hubstaff/:integrationId/runs under INTEGRATION_VIEW, where FEATURE_HUBSTAFF_SYNC_RUNS is on.',
+			"Starts a run of a Hubstaff connection's sync: it imports the Hubstaff organization's projects, " +
+			'clients and tasks, and its time, activities and screenshots over the days asked or, for a connection ' +
+			'that imports the changes since the last run, over those changes. It can grow and join existing time ' +
+			'entries of the same sessions. The run goes on after the answer; follow it with hubstaff_sync_get_run. ' +
+			'The preview reads the connection and its runs, tells the days the run would read and whether it is ' +
+			'full, as the run plans them when it starts, and warns when the route would refuse the run. Calls ' +
+			'POST /integration/hubstaff/:integrationId/runs under INTEGRATION_EDIT, its preview GET ' +
+			'/integration/hubstaff/:integrationId/sync-state and GET /integration/hubstaff/:integrationId/runs ' +
+			'under INTEGRATION_VIEW, where FEATURE_HUBSTAFF_SYNC_RUNS is on.',
 		schema: {
 			integrationId: z
 				.string()
@@ -220,9 +318,9 @@ function registerGetRunTool(server: McpServer): void {
 	registerReadTool<GetRunArgs>(server, {
 		name: 'hubstaff_sync_get_run',
 		description:
-			'One Hubstaff sync run: where it is, what it imported, what it left and why, and how it ended. Reads GET ' +
-			'/integration/hubstaff/:integrationId/runs/:runId under INTEGRATION_VIEW, where FEATURE_HUBSTAFF_SYNC_RUNS ' +
-			'is on.',
+			'One Hubstaff sync run: where it is, what it imported, what it left and why, and how it ended. ' +
+			'Reads GET /integration/hubstaff/:integrationId/runs/:runId under INTEGRATION_VIEW, where ' +
+			'FEATURE_HUBSTAFF_SYNC_RUNS is on.',
 		schema: {
 			integrationId: z.string().uuid().describe('The Hubstaff connection (integration tenant)'),
 			runId: z.string().uuid().describe('The run, for example the id hubstaff_sync_start answers')

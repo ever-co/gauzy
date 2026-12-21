@@ -502,11 +502,11 @@ describe('the groups every server registers', () => {
 
 	it('grants the Hubstaff sync reads under hubstaff-sync:read, and starts runs under its write scope only', () => {
 		const env = { GAUZY_MCP_TOOLS_HUBSTAFF_SYNC: 'true' };
-		const generalWrite = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'mcp.write' }, 'session-omar');
+		const otherGroup = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'subscriptions:write' }, 'session-omar');
 		const reads = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'hubstaff-sync:read' }, 'session-omar');
 		const writes = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'hubstaff-sync:write' }, 'session-omar');
 
-		expect(generalWrite.filter(isHubstaffSyncToolName)).not.toContain('hubstaff_sync_start');
+		expect(otherGroup.filter(isHubstaffSyncToolName)).toEqual([]);
 		expect(reads.filter(isHubstaffSyncToolName)).toEqual(HUBSTAFF_SYNC_READS);
 		expect(writes.filter(isHubstaffSyncToolName)).toEqual(HUBSTAFF_SYNC_TOOLS);
 	});

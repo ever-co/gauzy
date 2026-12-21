@@ -10,6 +10,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { sessionManager } from '../session/session-manager';
 import { registerAdminConsoleTools } from './admin-console';
+import { registerHubstaffSyncTools } from './hubstaff-sync';
 import { registerPricingTools } from './pricing';
 import { registerPromotionTools } from './promotions';
 import { registerPurchasingTools } from './purchasing';
@@ -460,5 +461,34 @@ describe('the grant of the admin console group', () => {
 
 		expect(tokenToolGroupGrant(['mcp.admin'])(subscriptions)).toEqual(READS);
 		expect(tokenToolGroupGrant(['admin-console:write'])(subscriptions)).toEqual(NOTHING);
+	});
+});
+
+describe('the grant of the Hubstaff sync group', () => {
+	const HUBSTAFF_SYNC = optInGroup('hubstaff-sync');
+
+	beforeAll(() => {
+		// Declares the metadata of the Hubstaff sync tools, which says their group and whether each writes.
+		registerHubstaffSyncTools(
+			new McpServer({ name: 'grants-spec', version: '0.0.0' }, { capabilities: { tools: {} } })
+		);
+	});
+
+	it('gives a bearer token that names no group scope the run reads, never the start of a run', () => {
+		expect(tokenToolGroupGrant(['mcp.read'])(HUBSTAFF_SYNC)).toEqual(READS);
+		expect(tokenToolGroupGrant(['mcp.write'])(HUBSTAFF_SYNC)).toEqual(READS);
+		expect(tokenToolGroupGrant(['mcp.read', 'mcp.write', 'mcp.admin'])(HUBSTAFF_SYNC)).toEqual(READS);
+		expect(grantsTool('hubstaff_sync_list_runs', tokenToolGroupGrant(['mcp.write']))).toBe(true);
+		expect(grantsTool('hubstaff_sync_start', tokenToolGroupGrant(['mcp.write']))).toBe(false);
+		expect(() => refuseToolNotGranted('hubstaff_sync_start', tokenToolGroupGrant(['mcp.admin']))).toThrow(
+			"Tool 'hubstaff_sync_start' not found"
+		);
+	});
+
+	it('gives a bearer token the Hubstaff sync scopes it names, and none to one that names only other groups', () => {
+		expect(tokenToolGroupGrant(['hubstaff-sync:read'])(HUBSTAFF_SYNC)).toEqual(READS);
+		expect(tokenToolGroupGrant(['hubstaff-sync:write'])(HUBSTAFF_SYNC)).toEqual(EVERYTHING);
+		expect(grantsTool('hubstaff_sync_start', tokenToolGroupGrant(['hubstaff-sync:write']))).toBe(true);
+		expect(tokenToolGroupGrant(['mcp.admin', 'admin-console:write'])(HUBSTAFF_SYNC)).toEqual(NOTHING);
 	});
 });
