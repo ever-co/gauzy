@@ -380,6 +380,7 @@ export {
 	TimeSlotModule,
 	TimeSlotService
 } from './lib/time-tracking/time-slot';
+export { TimesheetRecalculateCommand } from './lib/time-tracking/timesheet/commands';
 export {
 	GetTimerStatusQuery,
 	StartTimerCommand,

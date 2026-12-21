@@ -340,6 +340,23 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect((await service.get('connection-1', stranded.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
 	});
 
+	it('leaves a run nobody drives to the organization that started it, when another one asks for a run', async () => {
+		// A connection of no organization: each organization's start runs in its own
+		states.connection.mockResolvedValue({ ...CONNECTION, organizationId: null });
+		drive.mockImplementationOnce(async () => undefined);
+		const stranded = await service.start('connection-1', RANGE);
+		await store.query(`UPDATE "operation" SET "createdAt" = datetime('now', '-5 minutes')`);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-2');
+
+		const refusal = await service.start('connection-1', RANGE).catch((error) => error);
+
+		expect(refusal).toBeInstanceOf(ConflictException);
+		// Driven from here, its steps would refuse this scope and fail it
+		expect(drive).toHaveBeenCalledTimes(1);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-1');
+		expect((await service.get('connection-1', stranded.id)).status).toBe(OperationStatus.PENDING);
+	});
+
 	it("keeps the run's waiting for Hubstaff when a step is tried again", async () => {
 		hubstaff.importTimeWindow
 			.mockImplementationOnce(async ({ token, carried }: any) => {
@@ -436,6 +453,46 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		release();
 		await drive.mock.results[0].value;
 		expect((await service.get('connection-1', first.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+	});
+
+	it('keeps how a run Hubstaff refused ended, though sync runs were turned off after', async () => {
+		hubstaff.importTasks.mockImplementationOnce(async () => {
+			features.isFeatureEnabledIn.mockResolvedValue(false);
+			throw new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			);
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		const run = await service.get('connection-1', started.id);
+		expect(run).toEqual(
+			expect.objectContaining({
+				status: OperationStatus.COMPLETED,
+				outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED
+			})
+		);
+		expect(states.recordAuthorization).toHaveBeenCalledWith(
+			expect.objectContaining({ id: 'connection-1' }),
+			HubstaffAuthorizationState.EXPIRED
+		);
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+	});
+
+	it('stamps nothing when sync runs were turned off before its last step', async () => {
+		hubstaff.importScreenshots.mockImplementationOnce(async () => {
+			features.isFeatureEnabledIn.mockResolvedValue(false);
+			return [];
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.FAILED);
+		expect(states.recordAuthorization).not.toHaveBeenCalled();
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -921,17 +978,29 @@ describe('Hubstaff sync runs: what is checked', () => {
 		expect(outcomeOf(OperationStatus.FAILED, {}, true)).toBe(HubstaffRunOutcome.FAILED);
 	});
 
-	it('runs a step only in the tenant and organization the run was started for', () => {
+	it('runs a step only in the tenant and organization the run was started for, refusing any other once', () => {
 		const input = { tenantId: 'tenant-1', organizationId: 'org-1' } as never;
 		const tenant = jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1');
 		const organization = jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(undefined as never);
+		const refusal = (): unknown => {
+			try {
+				scopeOf(input);
+				return undefined;
+			} catch (error) {
+				return error;
+			}
+		};
+		// Every attempt of a drive runs in the same scope: the step is not tried again
+		const refused = { code: 'HUBSTAFF_SYNC_SCOPE_MISMATCH', retryable: false };
 
-		expect(() => scopeOf(input)).not.toThrow();
+		expect(refusal()).toBeUndefined();
 		organization.mockReturnValue('org-2');
-		expect(() => scopeOf(input)).toThrow(ConflictException);
+		expect(refusal()).toBeInstanceOf(ConflictException);
+		expect(refusal()).toMatchObject(refused);
 		organization.mockReturnValue('org-1');
 		tenant.mockReturnValue('tenant-2');
-		expect(() => scopeOf(input)).toThrow(ConflictException);
+		expect(refusal()).toBeInstanceOf(ConflictException);
+		expect(refusal()).toMatchObject(refused);
 	});
 
 	it('declares one step per kind of record, each tried three times, and no undo', () => {
