@@ -4,7 +4,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import { Server } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { McpTransportConfig } from '../common/config';
 import { environment } from '../environments/environment';
 import { sessionManager, sessionMiddleware, UserContext } from '../session';
@@ -29,6 +29,21 @@ import { isLocalCaller } from '../common/local-caller';
 import { authManager } from '../common/auth-manager';
 
 const logger = new Logger('HttpTransport');
+
+/** Why the signal of a call its caller cancelled was aborted: such a call gets no answer */
+class CallCancelledError extends Error {}
+
+/** Whether the caller cancelled the call: its request is then ended with no answer */
+const isCancelledByCaller = (call: AbortController | undefined): boolean =>
+	!!call?.signal.aborted && call.signal.reason instanceof CallCancelledError;
+
+/**
+ * How long a cancel that named no call in progress is kept, for the call still in its token check when its caller
+ * cancelled it, and how many such cancels are kept at most (the oldest go first). Each is kept by a hash of its key,
+ * 64 characters however long the request id.
+ */
+const EARLY_CANCEL_TTL_MS = 60_000;
+const EARLY_CANCEL_LIMIT = 1000;
 
 /** The scopes of a request's bearer token once it was validated; none for a request without a valid token. */
 function validatedTokenScopes(tokenInfo: AuthorizedRequest['tokenInfo'] | undefined): unknown {
@@ -91,6 +106,24 @@ export class HttpTransport {
 	private isInitialized = false;
 	private authorizationConfig: AuthorizationConfig;
 	private authorizationMiddleware: AuthorizationMiddleware | null = null;
+	/**
+	 * The tool calls in progress, by caller and request id: aborted when the caller cancels one, when the request's
+	 * connection closes before its answer, or when its session is deleted
+	 */
+	private readonly callsInFlight = new Map<string, { call: AbortController; sessionId?: string }>();
+	/** `stop()` has begun: a call that starts after its sweep of the calls in progress does not run */
+	private isStopping = false;
+	/**
+	 * Cancels that named no call in progress, by a hash of the same key, with when they are forgotten: a call still in
+	 * its token check when its caller cancelled it does not run. Bounded by EARLY_CANCEL_TTL_MS and EARLY_CANCEL_LIMIT.
+	 *
+	 * Only a caller with a session gets one kept: MCP forbids it to use a request id twice in the session, so a cancel
+	 * kept for a call that had already ended cannot cancel a later call. A caller without a session (known by its OAuth
+	 * subject or its address) has no such rule, and its cancel of a call not started yet is dropped: that call runs.
+	 */
+	private readonly earlyCancels = new Map<string, number>();
+	/** Stops the session manager telling this transport of the sessions deleted on purpose */
+	private stopHearingOfDeletedSessions: (() => void) | null = null;
 
 	constructor(options: HttpTransportOptions) {
 		this.mcpServer = options.server;
@@ -576,6 +609,7 @@ export class HttpTransport {
 				}
 
 				// Delete the session
+				// Its calls in progress are aborted when the session manager tells of the deletion (see start())
 				if (sessionManager.destroySession(sessionId)) {
 					// Clear session cookie if it exists
 					const cookieName = this.transportConfig.session.cookieName;
@@ -706,6 +740,13 @@ export class HttpTransport {
 	private async handleMcpRequest(req: AuthorizedRequest, res: express.Response) {
 		const { jsonrpc, method, params, id } = req.body;
 
+		// A caller that gives up on a call says so with this notification, in a request of its own: no content
+		if (jsonrpc === '2.0' && method === 'notifications/cancelled' && id === undefined) {
+			this.cancelCall(req, params);
+			res.status(204).end();
+			return;
+		}
+
 		// Validate JSON-RPC 2.0 format
 		if (!method || jsonrpc !== '2.0' || (id !== null && typeof id !== 'string' && typeof id !== 'number')) {
 			res.status(400).json({
@@ -719,6 +760,9 @@ export class HttpTransport {
 			return;
 		}
 
+		// A tool call gets a signal of its own: aborted when the caller cancels it, when the request's connection
+		// closes before its answer, or when its session is deleted
+		let call: AbortController | undefined;
 		try {
 			// Add user context and authorization info to request metadata
 			const userContext = req.userContext;
@@ -763,8 +807,9 @@ export class HttpTransport {
 
 					// Send response back to HTTP client
 					const isNotification = id === undefined || id === null;
-					if (isNotification) {
-						// spec: no content for notifications
+					if (isNotification || isCancelledByCaller(call)) {
+						// spec: no content for notifications, nor for a request its caller cancelled (the MCP
+						// cancellation rules: no answer to it, whether the call ended with a result or an error)
 						res.status(204).end();
 					} else {
 						res.json(response);
@@ -772,18 +817,30 @@ export class HttpTransport {
 				}
 			};
 
-			// Route the request to appropriate MCP server handler
-			await this.routeMcpRequest(
-				method,
-				enrichedParams,
-				id,
-				mockTransport,
-				userContext,
-				tokenInfo,
-				this.callerIsLocal(req)
-			);
+			call = method === 'tools/call' ? this.startCall(req, res, id) : undefined;
+			try {
+				// Route the request to appropriate MCP server handler
+				await this.routeMcpRequest(
+					method,
+					enrichedParams,
+					id,
+					mockTransport,
+					userContext,
+					tokenInfo,
+					this.callerIsLocal(req),
+					call?.signal
+				);
+			} finally {
+				if (call) {
+					this.endCall(req, id, call);
+				}
+			}
 		} catch (error) {
 			logger.error(`Error processing MCP method ${method}:`, error);
+			if (isCancelledByCaller(call)) {
+				res.status(204).end();
+				return;
+			}
 			res.status(500).json({
 				jsonrpc: '2.0',
 				id,
@@ -840,7 +897,9 @@ export class HttpTransport {
 		userContext?: UserContext,
 		tokenInfo?: AuthorizedRequest['tokenInfo'],
 		/** Whether the caller is on this machine, so may act as the GAUZY_AUTO_LOGIN account (see isLocalCaller) */
-		callerIsLocal = false
+		callerIsLocal = false,
+		/** The signal of a tool call: aborted when the caller cancels it or goes away */
+		signal?: AbortSignal
 	) {
 		try {
 			// Handle MCP protocol methods by delegating to the actual MCP server
@@ -897,7 +956,9 @@ export class HttpTransport {
 						const grant = requestToolGroupGrant(validatedTokenScopes(tokenInfo), userContext?.sessionId);
 						refuseToolNotGranted((params as Record<string, unknown>)?.['name'], grant);
 						const scopes = requestScopes(tokenInfo?.valid ? tokenInfo.scopes : undefined, userContext?.sessionId);
-						result = await runWithCollaborationScopes(scopes, () => this.callTool(params as Record<string, unknown>, authKey, callerIsLocal));
+						result = await runWithCollaborationScopes(scopes, () =>
+							this.callTool(params as Record<string, unknown>, authKey, callerIsLocal, signal)
+						);
 					} finally {
 						if (callerKey === undefined) {
 							authManager.clearKey(authKey);
@@ -948,12 +1009,164 @@ export class HttpTransport {
 	}
 
 	/**
+	 * Who may cancel a call: the session it was made in, else the OAuth subject and client of its token, else, for a
+	 * caller with neither, the address it came from
+	 */
+	private callerOf(req: AuthorizedRequest): string {
+		const sessionId = req.userContext?.sessionId;
+		if (sessionId) {
+			return `session:${sessionId}`;
+		}
+		const tokenInfo = req.tokenInfo;
+		if (tokenInfo?.subject) {
+			return `oauth:${tokenInfo.subject}:${tokenInfo.clientId ?? ''}`;
+		}
+		return `address:${this.getClientIP(req, this.transportConfig.trustedProxies || [])}`;
+	}
+
+	/** The key of a call among the calls in progress: the id 1 and the id "1" are two requests */
+	private callKeyOf(req: AuthorizedRequest, id: unknown): string {
+		return `${this.callerOf(req)}\n${typeof id}:${String(id)}`;
+	}
+
+	/**
+	 * Keeps a tool call in progress with a signal of its own, which the tool gets, so that a call held for the sign-in
+	 * in flight does not run once its caller is gone
+	 */
+	private startCall(req: AuthorizedRequest, res: express.Response, id: unknown): AbortController {
+		const call = new AbortController();
+		// Its caller cancelled it while its token was checked: the cancel found no call then, and was kept. It ends as a
+		// cancelled call (with no answer) whatever else happened meanwhile, the server began to stop, say.
+		if (this.takeEarlyCancel(req, id)) {
+			call.abort(new CallCancelledError('The caller cancelled the tool call'));
+			return call;
+		}
+		// The caller left before the call started (while its token was checked, say): 'close' was emitted already, so
+		// the listener below would never hear it. The response is destroyed once its connection closes before the
+		// answer; the request is no sign, as it is destroyed too once its body has been read.
+		if (res.destroyed) {
+			call.abort(new Error('The caller closed the connection'));
+			return call;
+		}
+		// The same for a call whose server began to stop, or whose session was deleted, meanwhile: the sweeps that
+		// abort the calls in progress then were over before this one was kept. The session is looked up in the store
+		// (as getSession does, it is gone once deleted or expired).
+		const sessionId = req.userContext?.sessionId;
+		if (this.isStopping) {
+			call.abort(new Error('The server is stopping'));
+			return call;
+		}
+		if (sessionId && !sessionManager.getSession(sessionId)) {
+			call.abort(new Error('The session was deleted'));
+			return call;
+		}
+		if (id !== undefined && id !== null) {
+			this.callsInFlight.set(this.callKeyOf(req, id), { call, sessionId });
+		}
+		// Closed before the answer was written: the caller went away
+		res.on('close', () => {
+			if (!res.writableFinished) {
+				call.abort(new Error('The caller closed the connection'));
+			}
+		});
+		return call;
+	}
+
+	private endCall(req: AuthorizedRequest, id: unknown, call: AbortController): void {
+		const key = this.callKeyOf(req, id);
+		if (this.callsInFlight.get(key)?.call === call) {
+			this.callsInFlight.delete(key);
+		}
+	}
+
+	/**
+	 * `notifications/cancelled`: the caller no longer waits for the call it names, one of its own
+	 */
+	private cancelCall(req: AuthorizedRequest, params: unknown): void {
+		const requestId =
+			params && typeof params === 'object' ? (params as Record<string, unknown>)['requestId'] : undefined;
+		if (typeof requestId !== 'string' && typeof requestId !== 'number') {
+			return;
+		}
+		const key = this.callKeyOf(req, requestId);
+		const inFlight = this.callsInFlight.get(key);
+		if (inFlight) {
+			inFlight.call.abort(new CallCancelledError('The caller cancelled the tool call'));
+		} else {
+			// Perhaps the call is still in its token check: it does not run when it starts (or the call is over, and
+			// the cancel is forgotten in time)
+			this.keepEarlyCancel(req, requestId);
+		}
+	}
+
+	/**
+	 * The key a cancel of the call is kept by, until its call starts: a hash of the call's key (see `earlyCancels`).
+	 * None for a caller without a session.
+	 */
+	private earlyCancelKeyOf(req: AuthorizedRequest, id: unknown): string | undefined {
+		if (!req.userContext?.sessionId || id === undefined || id === null) {
+			return undefined;
+		}
+		// Hashed as JSON, which writes a lone surrogate as an escape: as UTF-8 it would be the replacement character,
+		// and the ids "\ud800" and "\ufffd" one key
+		return createHash('sha256')
+			.update(JSON.stringify(this.callKeyOf(req, id)))
+			.digest('hex');
+	}
+
+	/** Keeps a cancel that named no call in progress, for EARLY_CANCEL_TTL_MS, and EARLY_CANCEL_LIMIT of them at most */
+	private keepEarlyCancel(req: AuthorizedRequest, id: unknown): void {
+		const key = this.earlyCancelKeyOf(req, id);
+		if (key === undefined) {
+			return;
+		}
+		const now = Date.now();
+		this.forgetEarlyCancels(now);
+		this.earlyCancels.delete(key);
+		while (this.earlyCancels.size >= EARLY_CANCEL_LIMIT) {
+			const oldest = this.earlyCancels.keys().next().value as string;
+			this.earlyCancels.delete(oldest);
+		}
+		this.earlyCancels.set(key, now + EARLY_CANCEL_TTL_MS);
+	}
+
+	/** Whether a call's caller cancelled it before it started; the cancel is then used up */
+	private takeEarlyCancel(req: AuthorizedRequest, id: unknown): boolean {
+		// Each call that starts forgets the cancels kept too long, so they go without another cancel coming
+		this.forgetEarlyCancels(Date.now());
+		const key = this.earlyCancelKeyOf(req, id);
+		return key !== undefined && this.earlyCancels.delete(key);
+	}
+
+	/** Forgets the cancels kept EARLY_CANCEL_TTL_MS by now */
+	private forgetEarlyCancels(now: number): void {
+		// Kept in the order they came, all for the same time: the ones to forget are the first
+		for (const [key, forgottenAt] of this.earlyCancels) {
+			if (forgottenAt > now) {
+				break;
+			}
+			this.earlyCancels.delete(key);
+		}
+	}
+
+	/** The session is gone: its calls in progress are aborted, as a WebSocket connection's are when it closes */
+	private abortCallsOfSession(sessionId: string): void {
+		for (const { call, sessionId: callSessionId } of this.callsInFlight.values()) {
+			if (callSessionId === sessionId) {
+				call.abort(new Error('The session was deleted'));
+			}
+		}
+	}
+
+	/**
 	 * @param sharesAutoLogin Whether the caller may act as the GAUZY_AUTO_LOGIN account when it has no login of its own.
+	 * @param signal Aborted when the caller cancels the call or goes away.
 	 */
 	private async callTool(
 		params: Record<string, unknown>,
 		authKey: string | undefined,
-		sharesAutoLogin: boolean
+		sharesAutoLogin: boolean,
+		signal?: AbortSignal
 	): Promise<unknown> {
 		try {
 			const { name, arguments: args } = params;
@@ -987,10 +1200,15 @@ export class HttpTransport {
 				logger.debug(`Calling tool: ${name} with args:`, loggedArgs);
 			}
 
+			// The caller cancelled the call or left before it started: the tool does not run
+			if (signal?.aborted) {
+				throw new Error('The tool call was cancelled before it started');
+			}
+
 			// Pass the original args, as stdio does: the API would store the HTML-escaped copy as is
 			const result = await runWithAuthKey(
 				authKey,
-				() => this.mcpServer.invokeTool(name, (args as Record<string, unknown>) || {}),
+				() => this.mcpServer.invokeTool(name, (args as Record<string, unknown>) || {}, { signal }),
 				{ sharesAutoLogin }
 			);
 			logger.debug(`Tool ${name} executed successfully`);
@@ -1056,6 +1274,14 @@ export class HttpTransport {
 
 	async start(): Promise<void> {
 		try {
+			// Started again after stop(): its calls run
+			this.isStopping = false;
+			// A session deleted on purpose, by this transport's DELETE route or by the logout tool, aborts its calls in
+			// progress (one that expires does not)
+			this.stopHearingOfDeletedSessions?.();
+			this.stopHearingOfDeletedSessions = sessionManager.onSessionDeleted((sessionId) =>
+				this.abortCallsOfSession(sessionId)
+			);
 			// Initialize session manager if sessions are enabled
 			if (this.transportConfig.session.enabled && !this.isInitialized) {
 				await sessionManager.initialize();
@@ -1118,12 +1344,20 @@ export class HttpTransport {
 				});
 			});
 		} catch (error) {
+			// It did not start: it hears of deleted sessions no more (nothing calls stop() then)
+			this.stopHearingOfDeletedSessions?.();
+			this.stopHearingOfDeletedSessions = null;
 			throw error;
 		}
 	}
 
 	async stop(): Promise<void> {
 		return new Promise((resolve) => {
+			// The calls in progress lose their callers with the server, and so do those still to start
+			this.isStopping = true;
+			this.callsInFlight.forEach(({ call }) => call.abort(new Error('The server is stopping')));
+			this.stopHearingOfDeletedSessions?.();
+			this.stopHearingOfDeletedSessions = null;
 			// Shutdown session middleware if initialized
 			if (this.isInitialized && this.transportConfig.session.enabled) {
 				sessionMiddleware.shutdown();
