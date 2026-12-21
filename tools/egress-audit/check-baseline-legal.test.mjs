@@ -77,11 +77,16 @@ test('the DPIA links the baseline records are links the vendored DPIA writes (th
 });
 
 test('every legal page the walk opens renders a vendored document, and every document of the map is vendored', () => {
-	const legal = read('tools/egress-audit/ui-routes.json')
-		.routes.map((r) => r.path)
-		.filter((p) => /^\/(pages\/)?legal(\/|$)/.test(p));
-	assert.ok(legal.length >= 10, legal.join(', '));
-	for (const route of legal) assert.notEqual(documentOf(route), null, route);
+	const legal = read('tools/egress-audit/ui-routes.json').routes.filter((r) =>
+		/^\/(pages\/)?legal(\/|$)/.test(r.path)
+	);
+	assert.ok(legal.length >= 10, legal.map((r) => r.path).join(', '));
+	for (const { path } of legal) assert.notEqual(documentOf(path), null, path);
+	// A redirect of the legal area (/legal, /pages/legal, /legal/tos) renders the document of the page it lands on.
+	for (const { path, redirect_to } of legal.filter((r) => r.redirect_to)) {
+		const target = `${/^\/(?:pages\/)?legal/.exec(path)[0]}/${redirect_to}`;
+		assert.equal(documentOf(path), documentOf(target), `${path} -> ${target}`);
+	}
 	for (const document of new Set(Object.values(PAGES)))
 		assert.ok(readDocument(document)?.size > 0, `${CONTENT_DIR}/${document}.en.generated.ts`);
 });

@@ -5724,6 +5724,7 @@
 		"GLOBAL_SEARCH": "Wyszukiwanie globalne",
 		"BUSINESS_DOCUMENTS": "Dokumenty biznesowe",
 		"ORGANIZATION_STRUCTURE": "Struktura organizacji",
+		"HUBSTAFF_SYNC_RUNS": "Synchronizacje Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Zaawansowana kontrola dostępu",
 		"MULTI-CURRENCY_PRICING": "Ceny w wielu walutach",
 		"MULTI-REGION_PRICING": "Ceny w wielu regionach",
@@ -5912,6 +5913,9 @@
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Profile firm, drzewa grup, dziedziczone wartości domyślne i rekordy współdzielone między organizacjami."
+		},
+		"HUBSTAFF_SYNC_RUNS": {
+			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importy z Hubstaff działające w tle, z opcjami dla każdego połączenia, postępem, problemami i podglądem."
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Pakiety ról, profile dostępu, reguły pól, udostępnianie, typy użytkowników, zasady logowania i kluczy oraz dziennik audytu."
