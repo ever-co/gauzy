@@ -1,4 +1,11 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+	BadRequestException,
+	ConflictException,
+	ForbiddenException,
+	Injectable,
+	NotFoundException
+} from '@nestjs/common';
+import { GauzyAIService } from '@gauzy/plugin-integration-ai';
 import { CommandBus } from '@nestjs/cqrs';
 import { DeleteResult, SelectQueryBuilder } from 'typeorm';
 import { isNotEmpty } from 'class-validator';
@@ -22,6 +29,7 @@ import {
 } from '@gauzy/core';
 import { prepareSQLQuery as p } from '@gauzy/core';
 import { JobPreset } from './job-preset.entity';
+import { criterionOrganization, syncSavedCriteria } from './commands/handlers/sync-saved-criteria';
 import { jobPresetListQuery } from './job-preset-list.query';
 import {
 	CreateJobPresetCommand,
@@ -36,15 +44,21 @@ import { TypeOrmEmployeeUpworkJobsSearchCriterionRepository } from './repository
 
 @Injectable()
 export class JobPresetService extends TenantAwareCrudService<JobPreset> {
+	private readonly commandBus: CommandBus;
+	private readonly gauzyAIService: GauzyAIService;
+
 	constructor(
 		readonly typeOrmJobPresetRepository: TypeOrmJobPresetRepository,
 		readonly mikroOrmJobPresetRepository: MikroOrmJobPresetRepository,
 		private readonly typeOrmJobPresetUpworkJobSearchCriterionRepository: TypeOrmJobPresetUpworkJobSearchCriterionRepository,
 		private readonly typeOrmEmployeeUpworkJobsSearchCriterionRepository: TypeOrmEmployeeUpworkJobsSearchCriterionRepository,
 		private readonly typeOrmEmployeeRepository: TypeOrmEmployeeRepository,
-		private readonly commandBus: CommandBus
+		commandBus: CommandBus,
+		gauzyAIService: GauzyAIService
 	) {
 		super(typeOrmJobPresetRepository, mikroOrmJobPresetRepository);
+		this.commandBus = commandBus;
+		this.gauzyAIService = gauzyAIService;
 	}
 
 	/**
@@ -204,16 +218,35 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 		});
 	}
 
+	/** Scope both the removal and its confirmation read to the same authenticated employee. */
+	private async criteriaOwner(employeeId: ID) {
+		if (!employeeId) throw new BadRequestException('Employee ID is required.');
+		const tenantId = this.requireTenantId();
+		const organizationId = RequestContext.currentOrganizationId();
+		if (!organizationId) throw new ForbiddenException('Organization context is required.');
+		if (
+			employeeId !== RequestContext.currentEmployeeId() &&
+			!RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)
+		) {
+			throw new ForbiddenException('Cannot select another employee.');
+		}
+		const employee = await this.typeOrmEmployeeRepository.findOne({
+			where: { id: employeeId, tenantId, organizationId }
+		});
+		if (!employee) throw new NotFoundException('Employee not found in the selected organization.');
+		return { employee, scope: { employeeId, tenantId, organizationId: criterionOrganization(organizationId) } };
+	}
+
 	/**
 	 * Retrieves employee criteria based on the provided input.
 	 * @param input The input data for retrieving employee criteria.
 	 * @returns A Promise that resolves to the employee criteria matching the input.
 	 */
 	public async getEmployeeCriterion(input: IGetMatchingCriterions) {
+		const { scope } = await this.criteriaOwner(input.employeeId);
 		return await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.findBy({
 			...(input.jobPresetId ? { jobPresetId: input.jobPresetId } : {}),
-			employeeId: input.employeeId,
-			tenantId: this.requireTenantId()
+			...scope
 		});
 	}
 
@@ -282,12 +315,17 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 	 * @returns A Promise that resolves to the result of the deletion operation.
 	 */
 	async deleteEmployeeCriterion(creationId: string, employeeId: string): Promise<DeleteResult> {
-		// Delete the employee criterion with the specified ID associated with the employee ID
-		return await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.delete({
-			id: creationId,
-			employeeId: employeeId,
-			tenantId: this.requireTenantId()
-		});
+		if (!creationId) throw new BadRequestException('Criterion ID is required.');
+		const { employee, scope } = await this.criteriaOwner(employeeId);
+		const repository = this.typeOrmEmployeeUpworkJobsSearchCriterionRepository;
+		const result = await repository.delete({ id: creationId, ...scope });
+		if (result.affected === 0) throw new NotFoundException('Employee criterion not found.');
+		if (result.affected !== 1)
+			throw new ConflictException('Could not confirm local removal. Refresh the criteria.');
+		// A confirmed removal can intentionally leave no active rows. The usual scoped approval
+		// and revision gates still apply, and a failed receipt must not trigger a repeat deletion.
+		await syncSavedCriteria(this.gauzyAIService, employee, repository, true);
+		return result;
 	}
 
 	/**

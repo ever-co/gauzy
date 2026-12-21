@@ -6887,6 +6887,7 @@
 			"CUSTOM_SMTP_UPDATED": "Smtp settings successfully updated",
 			"JOB_MATCHING_SAVED": "Criterion was changed",
 			"JOB_MATCHING_SAVED_LOCALLY": "Saved locally. Gauzy AI synchronization could not be confirmed.",
+			"JOB_MATCHING_DELETED_LOCALLY": "Removed locally. Removal from Gauzy AI could not be confirmed.",
 			"JOB_MATCHING_RELOAD_REQUIRED": "Could not reload the saved criteria. Refresh before making another change.",
 			"JOB_MATCHING_ERROR": "Error while saving criterion, Please try aging",
 			"JOB_MATCHING_DELETED": "Criterion was removed",
