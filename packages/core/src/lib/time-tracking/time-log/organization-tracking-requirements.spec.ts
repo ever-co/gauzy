@@ -414,15 +414,17 @@ describe('projectIdFollowingTask', () => {
 	});
 
 	it('keeps the project of an entry whose task has no project, or is not of the organization', async () => {
+		// The same tenant, another organization; and another tenant: each predicate is checked on its own
 		const { manager } = managerOver({
 			...STORE,
 			tasks: [
 				...(STORE.tasks ?? []),
-				{ id: 'task-3', projectId: 'project-web', organizationId: 'organization-2' }
+				ofOrganization({ id: 'task-3', projectId: 'project-web', organizationId: 'organization-2' }),
+				ofOrganization({ id: 'task-4', projectId: 'project-web', tenantId: 'tenant-2' })
 			]
 		});
 
-		for (const taskId of ['task-2', 'task-3', 'task-missing']) {
+		for (const taskId of ['task-2', 'task-3', 'task-4', 'task-missing']) {
 			const filing = await projectIdFollowingTask(
 				manager,
 				EMPLOYEE,
@@ -476,11 +478,16 @@ describe('assertTaskInProject', () => {
 		['it has no task', { projectId: 'project-app' }],
 		['it has no project', { taskId: 'task-1', projectId: null }],
 		['its task has no project', { taskId: 'task-2', projectId: 'project-app' }],
-		['its task is not of the organization', { taskId: 'task-other', projectId: 'project-app' }]
+		['its task is of another organization', { taskId: 'task-other', projectId: 'project-app' }],
+		['its task is of another tenant', { taskId: 'task-foreign', projectId: 'project-app' }]
 	])('accepts an entry when %s', async (_case, entry) => {
 		const store = {
 			...STORE,
-			tasks: [...(STORE.tasks ?? []), { id: 'task-other', projectId: 'project-web', tenantId: 'tenant-2' }]
+			tasks: [
+				...(STORE.tasks ?? []),
+				ofOrganization({ id: 'task-other', projectId: 'project-web', organizationId: 'organization-2' }),
+				ofOrganization({ id: 'task-foreign', projectId: 'project-web', tenantId: 'tenant-2' })
+			]
 		};
 
 		expect(await mismatchOf(store, entry, FOLLOWS)).toBeUndefined();
