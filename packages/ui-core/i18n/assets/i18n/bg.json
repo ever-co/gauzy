@@ -5799,7 +5799,8 @@
 		"RECORD_ACCESS_RULES": "Правила за достъп до записи",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Вход чрез директория и осигуряване",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Заявки за лични данни и съхранение",
-		"DOCUMENTS": "Документи"
+		"DOCUMENTS": "Документи",
+		"TIME_TRACKING_CONTROLS": "Контроли за отчитане на времето"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -6035,6 +6036,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Централно място за фирмените документи: качване, уики страници, преглед и знания за ИИ"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Настройки на организацията: времето към проекта на задачата, уеб таймерът, измерването на активността"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -8877,6 +8881,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "Неуспешно зареждане на любимите"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Нашите Условия за ползване се промениха",
+		"NEW_VERSION": "Има нова версия. Моля, прочетете я.",
+		"READ": "Прочетете новите Условия",
+		"CHANGES": "Какво се променя",
+		"ACCEPT": "Приемам",
+		"ACCEPTING": "Приемане…",
+		"LATER": "По-късно",
+		"ACCEPT_FAILED": "Не успяхме да запишем приемането. Моля, опитайте отново.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Те посочват инцидентите със сигурността в разделите за гаранции и отговорност.",
+			"IN_FORCE": "Вашите сегашни Условия остават в сила, докато не приемете новите, или до 30 дни, след като видите това съобщение за първи път, но най-малко до 20 януари 2027 г."
 		}
 	}
 }

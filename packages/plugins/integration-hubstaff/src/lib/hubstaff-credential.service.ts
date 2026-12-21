@@ -11,7 +11,7 @@ import { HttpService } from '@nestjs/axios';
 import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import { DataSource, QueryRunner, Repository } from 'typeorm';
-import { ID } from '@gauzy/contracts';
+import { ID, IntegrationEnum } from '@gauzy/contracts';
 import {
 	IntegrationSettingService,
 	isWithinOrganizationBoundary,
@@ -22,6 +22,7 @@ import {
 } from '@gauzy/core';
 import type { IntegrationSetting } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
+import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 import {
 	describeHubstaffFailure,
 	formatHubstaffFailure,
@@ -31,17 +32,26 @@ import {
 
 /**
  * The connection whose stored access a Hubstaff call is made with. Its token is read on the server for each call and
- * renewed there; a client never holds it.
+ * renewed there; a client never holds it. Its budget is what the calls made with it may still wait for Hubstaff.
  */
 export class HubstaffConnectionAccess {
-	constructor(readonly integrationId: ID, readonly tenantId: ID) {}
+	constructor(
+		readonly integrationId: ID,
+		readonly tenantId: ID,
+		readonly budget: HubstaffWaitBudget = HubstaffWaitBudget.forSync()
+	) {}
+}
+
+/** The token an API client that names no connection sent, used as it is, with what its calls may wait. */
+export class HubstaffBearerAccess {
+	constructor(readonly token: string, readonly budget: HubstaffWaitBudget = HubstaffWaitBudget.forSync()) {}
 }
 
 /**
  * What a Hubstaff call is authorized with: a connection, whose stored token the server reads and renews, or, for an
- * API client that names no connection, the token it sent, used as it is.
+ * API client that names no connection, the token it sent (bare, it may wait as long as a sync).
  */
-export type HubstaffAccess = string | HubstaffConnectionAccess;
+export type HubstaffAccess = string | HubstaffBearerAccess | HubstaffConnectionAccess;
 
 /** What the refresh route answers: the short-lived access token and its metadata, never the refresh token. */
 export interface IHubstaffAccessTokenResponse {
@@ -114,6 +124,14 @@ export function isRefusedAccess(error: unknown): boolean {
  *   changes nothing.
  * - 🛑 No token, secret or code leaves it: failures are described by status, method and path only.
  */
+/** A stored credential setting the renewal read is gone: the connection was authorized again meanwhile. */
+class CredentialsReplacedError extends Error {
+	constructor() {
+		super('The Hubstaff credential settings were replaced while the tokens were renewed');
+		this.name = 'CredentialsReplacedError';
+	}
+}
+
 @Injectable()
 export class HubstaffCredentialService {
 	private readonly logger = new Logger(HubstaffCredentialService.name);
@@ -132,12 +150,16 @@ export class HubstaffCredentialService {
 	 * with no signed-in caller, reach every connection of the tenant.
 	 *
 	 * @param integrationId The connection.
-	 * @param tenantId The tenant it must belong to; the caller's by default.
+	 * @param options.tenantId The tenant it must belong to; the caller's by default.
+	 * @param options.budget What its calls may wait for Hubstaff in total; a sync's two hours by default.
 	 * @throws NotFoundException when the tenant has no such connection with a stored token, or it lies outside the
 	 * caller's organization boundary.
 	 */
-	async connection(integrationId: ID, tenantId: ID = RequestContext.currentTenantId()): Promise<HubstaffConnectionAccess> {
-		const access = new HubstaffConnectionAccess(integrationId, tenantId);
+	async connection(
+		integrationId: ID,
+		{ tenantId = RequestContext.currentTenantId(), budget = HubstaffWaitBudget.forSync() }: { tenantId?: ID; budget?: HubstaffWaitBudget } = {}
+	): Promise<HubstaffConnectionAccess> {
+		const access = new HubstaffConnectionAccess(integrationId, tenantId, budget);
 		const stored = tenantId ? await this.read(access) : undefined;
 		if (!stored?.values.access_token || !isWithinOrganizationBoundary(stored.organizationId)) {
 			throw new NotFoundException('Hubstaff integration not found');
@@ -152,6 +174,8 @@ export class HubstaffCredentialService {
 	 * @param access The connection.
 	 * @param call The call, given the token to send.
 	 * @returns What the call answered.
+	 * @throws HubstaffAuthorizationExpiredException when Hubstaff refuses the renewed token too: the person has to
+	 * authorize the integration again.
 	 */
 	async withAccessToken<T>(access: HubstaffConnectionAccess, call: (token: string) => Promise<T>): Promise<T> {
 		let token = await this.currentToken(access);
@@ -162,7 +186,15 @@ export class HubstaffCredentialService {
 				throw error;
 			}
 			token = (await this.renew(access, token)).access_token;
+		}
+		try {
 			return await call(token);
+		} catch (error) {
+			if (isRefusedAccess(error)) {
+				this.logger.warn(`Hubstaff refused the renewed access token of integration ${access.integrationId}`);
+				throw new HubstaffAuthorizationExpiredException();
+			}
+			throw error;
 		}
 	}
 
@@ -230,7 +262,12 @@ export class HubstaffCredentialService {
 		throw new ServiceUnavailableException('The Hubstaff connection is being renewed. Try again shortly.');
 	}
 
-	/** Reads the stored tokens again and, unless another process has just renewed them, asks Hubstaff for new ones. */
+	/**
+	 * Reads the stored tokens again and, unless another process has just renewed them, asks Hubstaff for new ones.
+	 *
+	 * A connection authorized again while Hubstaff answered has other settings by then: the renewed tokens are not
+	 * stored over them, and the access token of that authorization is answered instead.
+	 */
 	private async renewNow(access: HubstaffConnectionAccess, stale?: string): Promise<IHubstaffAccessTokenResponse> {
 		const stored = await this.read(access);
 		const current = stored.values.access_token;
@@ -283,6 +320,9 @@ export class HubstaffCredentialService {
 				}
 			});
 		} catch (error) {
+			if (error instanceof CredentialsReplacedError) {
+				return this.storedSince(access);
+			}
 			// The database's error may quote the values it was writing.
 			this.logger.warn(
 				`Hubstaff connection ${access.integrationId}: storing its renewed tokens failed (${error instanceof Error ? error.name : typeof error})`
@@ -314,8 +354,13 @@ export class HubstaffCredentialService {
 
 	/** Reads the connection's credential settings within its tenant. */
 	private async read(access: HubstaffConnectionAccess): Promise<IStoredCredentials> {
+		// A Hubstaff connection's only: tokens another provider keeps in the same settings are never sent to Hubstaff
 		const rows = await this._integrationSettingService.typeOrmIntegrationSettingRepository.find({
-			where: { integrationId: access.integrationId, tenantId: access.tenantId }
+			where: {
+				integrationId: access.integrationId,
+				tenantId: access.tenantId,
+				integration: { name: IntegrationEnum.HUBSTAFF }
+			}
 		});
 		const ids: IStoredCredentials['ids'] = {};
 		const values: IStoredCredentials['values'] = {};
@@ -332,7 +377,25 @@ export class HubstaffCredentialService {
 		return { ids, values, organizationId };
 	}
 
-	/** Writes one renewed token to its own stored setting, or adds the setting when the connection has none. */
+	/** The access token stored for a connection authorized again while its tokens were renewed. */
+	private async storedSince(access: HubstaffConnectionAccess): Promise<IHubstaffAccessTokenResponse> {
+		const current = (await this.read(access)).values.access_token;
+		this.logger.warn(
+			`Hubstaff connection ${access.integrationId} was authorized again while its tokens were renewed: ` +
+				(current ? 'using the tokens of that authorization' : 'it has no access token now')
+		);
+		if (!current) {
+			throw new HubstaffAuthorizationExpiredException();
+		}
+		return { access_token: current };
+	}
+
+	/**
+	 * Writes one renewed token to its own stored setting, or adds the setting when the connection has none.
+	 *
+	 * @throws CredentialsReplacedError when the setting read before the renewal is gone: the connection was authorized
+	 * again meanwhile, and its new settings are left as they are.
+	 */
 	private async store(
 		repository: Repository<IntegrationSetting>,
 		access: HubstaffConnectionAccess,
@@ -343,7 +406,11 @@ export class HubstaffCredentialService {
 		const id = stored.ids[name];
 
 		if (id) {
-			await repository.update({ id, tenantId: access.tenantId }, { settingsValue: value });
+			const result = await repository.update({ id, tenantId: access.tenantId }, { settingsValue: value });
+			// A driver that does not count the rows it changed leaves `affected` out
+			if (result?.affected === 0) {
+				throw new CredentialsReplacedError();
+			}
 			return;
 		}
 		await repository.save(

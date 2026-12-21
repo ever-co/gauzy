@@ -5747,7 +5747,8 @@
 		"RECORD_ACCESS_RULES": "Reguły dostępu do rekordów",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Logowanie przez katalog i aprowizacja",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Wnioski o dane osobowe i retencja",
-		"DOCUMENTS": "Dokumenty"
+		"DOCUMENTS": "Dokumenty",
+		"TIME_TRACKING_CONTROLS": "Ustawienia rejestrowania czasu"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5983,6 +5984,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Centralne miejsce na dokumenty firmy: przesyłanie, strony wiki, przegląd i wiedza AI"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Ustawienia organizacji: czas w projekcie zadania, licznik czasu w przeglądarce, pomiar aktywności"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -8833,6 +8837,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "Nie udało się wczytać ulubionych"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Nasze Warunki korzystania z usługi uległy zmianie",
+		"NEW_VERSION": "Dostępna jest nowa wersja. Prosimy o zapoznanie się z nią.",
+		"READ": "Przeczytaj nowe Warunki",
+		"CHANGES": "Co się zmienia",
+		"ACCEPT": "Akceptuję",
+		"ACCEPTING": "Akceptowanie…",
+		"LATER": "Później",
+		"ACCEPT_FAILED": "Nie udało się zapisać Twojej akceptacji. Spróbuj ponownie.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Wymieniają one incydenty bezpieczeństwa w częściach dotyczących gwarancji i odpowiedzialności.",
+			"IN_FORCE": "Twoje obecne Warunki obowiązują do czasu zaakceptowania nowych lub przez 30 dni od dnia, w którym po raz pierwszy zobaczysz to powiadomienie, jednak nie krócej niż do 20 stycznia 2027 r."
 		}
 	}
 }

@@ -5766,7 +5766,8 @@
 		"RECORD_ACCESS_RULES": "כללי גישה לרשומות",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "כניסה דרך ספרייה והקצאה",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "בקשות מידע אישי ושמירה",
-		"DOCUMENTS": "מסמכים"
+		"DOCUMENTS": "מסמכים",
+		"TIME_TRACKING_CONTROLS": "בקרות מעקב זמן"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -6002,6 +6003,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "מרכז למסמכי החברה: העלאות, דפי ויקי, סקירה וידע לבינה מלאכותית"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "הגדרות הארגון: זמן תחת הפרויקט של המשימה, הטיימר באתר, מדידת הפעילות"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -8842,6 +8846,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "טעינת המועדפים נכשלה"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "תנאי השירות שלנו השתנו",
+		"NEW_VERSION": "יש גרסה חדשה. נא לקרוא אותה.",
+		"READ": "קריאת התנאים החדשים",
+		"CHANGES": "מה משתנה",
+		"ACCEPT": "אישור",
+		"ACCEPTING": "מאשר…",
+		"LATER": "מאוחר יותר",
+		"ACCEPT_FAILED": "לא הצלחנו לשמור את האישור שלך. יש לנסות שוב.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "הם מציינים אירועי אבטחה בסעיפי האחריות והחבות.",
+			"IN_FORCE": "התנאים הנוכחיים שלך נשארים בתוקף עד לאישור התנאים החדשים, או עד 30 יום לאחר הצפייה הראשונה שלך בהודעה זו, ולכל הפחות עד 20 בינואר 2027."
 		}
 	}
 }

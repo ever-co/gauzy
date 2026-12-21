@@ -5511,7 +5511,8 @@
 		"RECORD_ACCESS_RULES": "Record access rules",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Directory sign-in and provisioning",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Personal data requests and retention",
-		"DOCUMENTS": "Documents"
+		"DOCUMENTS": "Documents",
+		"TIME_TRACKING_CONTROLS": "Time tracking controls"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5747,6 +5748,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Central hub for company documents: uploads, wiki pages, review, and AI knowledge"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Organization settings: time under the task project, the web timer, activity measurement"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -7832,6 +7836,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "Failed to load favorites"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Our Terms of Service have changed",
+		"NEW_VERSION": "There is a new version. Please read it.",
+		"READ": "Read the new Terms",
+		"CHANGES": "What changes",
+		"ACCEPT": "Accept",
+		"ACCEPTING": "Accepting…",
+		"LATER": "Later",
+		"ACCEPT_FAILED": "We could not record your acceptance. Please try again.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "They name security incidents in the warranty and liability sections.",
+			"IN_FORCE": "Your present Terms stay in force until you accept the new ones, or until 30 days after you first see this notice, and not before 20 January 2027."
 		}
 	}
 }

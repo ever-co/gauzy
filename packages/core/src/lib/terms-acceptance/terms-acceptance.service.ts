@@ -3,6 +3,7 @@ import { In } from 'typeorm';
 import {
 	TermsAcceptanceService as Recorder,
 	assertPublishedText,
+	evaluateAcceptance,
 	selectRequiredDocuments,
 	type AcceptanceMethod,
 	type AcceptanceRecord,
@@ -31,6 +32,12 @@ export const TERMS_PRODUCT = 'gauzy';
 
 /** The most documents one acceptance may name; the corpus publishes a handful per product. */
 export const MAX_CLAIMS_PER_ACCEPTANCE = 20;
+
+/**
+ * The environment variable that turns on the in-app notice about updated Terms. Off unless it is exactly `true`:
+ * the corpus holds the Terms of our own hosted service, which a self-hosted installation must never show its users.
+ */
+export const TERMS_UPDATE_NOTICE_ENV = 'TERMS_UPDATE_NOTICE_ENABLED';
 
 /**
  * Records terms-of-service acceptance.
@@ -247,5 +254,45 @@ export class TermsAcceptanceService {
 		}
 
 		return this.history(subjectId, RequestContext.currentTenantId() ?? null);
+	}
+
+	/**
+	 * The required documents the caller has not accepted in their current version: what the in-app notice
+	 * about updated Terms asks for. Empty while {@link TERMS_UPDATE_NOTICE_ENV} is off.
+	 *
+	 * The subject is the credential's, so nobody can ask about somebody else. The tenant is left out of the
+	 * lookup on purpose: a user row belongs to one tenant already, and an acceptance given before the
+	 * workspace existed carries no tenant and still counts.
+	 *
+	 * An acceptance counts by version, as recording one does: the same version read in another language is
+	 * accepted, and so is a newer version than the one published here.
+	 *
+	 * @param locale The language the documents are wanted in.
+	 * @throws UnauthorizedException when the request carries no user.
+	 */
+	public async pendingOfCaller(locale?: string): Promise<ITermsAcceptanceDocument[]> {
+		const subjectId = RequestContext.currentUserId();
+
+		if (!subjectId) {
+			throw new UnauthorizedException();
+		}
+
+		if (process.env[TERMS_UPDATE_NOTICE_ENV] !== 'true') {
+			return [];
+		}
+
+		const required = this.getRequiredDocuments(locale);
+
+		if (required.length === 0) {
+			return [];
+		}
+
+		const accepted = await this.recorder.history({
+			subjectId,
+			documentIds: required.map(({ documentId }) => documentId)
+		});
+		const { current } = evaluateAcceptance(required, accepted, { onTextMismatch: 'ignore' });
+
+		return required.filter(({ documentId }) => !current.includes(documentId));
 	}
 }

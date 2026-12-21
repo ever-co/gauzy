@@ -5748,7 +5748,8 @@
 		"RECORD_ACCESS_RULES": "Toegangsregels voor records",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Aanmelden via directory en provisioning",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Verzoeken over persoonsgegevens en bewaring",
-		"DOCUMENTS": "Documenten"
+		"DOCUMENTS": "Documenten",
+		"TIME_TRACKING_CONTROLS": "Instellingen voor tijdregistratie"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5984,6 +5985,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Centrale plek voor bedrijfsdocumenten: uploads, wikipagina's, beoordeling en AI-kennis"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Organisatie-instellingen: tijd onder het project van de taak, de webtimer, activiteitsmeting"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -8834,6 +8838,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "Favorieten konden niet worden geladen"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Onze Algemene Voorwaarden zijn gewijzigd",
+		"NEW_VERSION": "Er is een nieuwe versie. Lees deze alstublieft door.",
+		"READ": "Lees de nieuwe voorwaarden",
+		"CHANGES": "Wat er verandert",
+		"ACCEPT": "Accepteren",
+		"ACCEPTING": "Bezig met accepteren…",
+		"LATER": "Later",
+		"ACCEPT_FAILED": "We konden uw acceptatie niet vastleggen. Probeer het opnieuw.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Ze noemen beveiligingsincidenten in de delen over garantie en aansprakelijkheid.",
+			"IN_FORCE": "Uw huidige voorwaarden blijven van kracht totdat u de nieuwe accepteert, of tot 30 dagen nadat u deze melding voor het eerst ziet, maar in elk geval tot 20 januari 2027."
 		}
 	}
 }

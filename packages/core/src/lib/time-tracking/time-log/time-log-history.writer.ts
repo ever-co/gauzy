@@ -13,14 +13,24 @@ import {
 } from '../../core/entities/internal';
 import { referencedEntities, referencedIds, TimeLogHistoryChange, TimeLogReferenceField } from './time-log-history';
 
+/** A process that changes entries on its own, named in their history in place of a person. */
+export interface TimeLogHistoryActor {
+	/** `System` for one of the platform's own processes (an integration's sync), `Agent` for an AI agent. */
+	type: ActorTypeEnum.System | ActorTypeEnum.Agent;
+	/** The name the history gives it, such as "Hubstaff sync". */
+	name: string;
+}
+
 /**
- * Asks a time log command to record the change in the entry's history. Only the routes through which a person
- * changes an entry pass it (manual add, edit, delete): what the timer, a tracker or an integration writes on its
- * own records nothing.
+ * Asks a time log command to record the change in the entry's history. The routes through which a person changes an
+ * entry pass it (manual add, edit, delete), and a process that changes entries on its own passes it with its `actor`;
+ * what the timer, a tracker or an integration writes without it records nothing.
  */
 export interface TimeLogHistoryOptions {
 	/** The reason the person gave, when the route takes one. */
 	reason?: string | null;
+	/** The process making the change, when no person makes it by hand: the row names it, and no author employee. */
+	actor?: TimeLogHistoryActor;
 }
 
 /** The entry a change belongs to: its id, owner and scope, and what names it in the row's description. */
@@ -56,6 +66,8 @@ export interface TimeLogHistoryRecord {
 	subject: TimeLogHistorySubject;
 	change: TimeLogHistoryChange;
 	reason?: string | null;
+	/** The process that made the change (see `TimeLogHistoryOptions.actor`); a person when left out. */
+	actor?: TimeLogHistoryActor;
 }
 
 /** The label of an entry in a row's description: its task, else its project, else "time entry". */
@@ -143,7 +155,8 @@ export async function loadReferenceNames(
  * Writes the history rows of some entry changes (activity log rows whose entity is `TimeLog`) through `manager`,
  * so that a caller inside a transaction writes them with the change itself. The author is the signed-in user
  * (`createdByUserId`, filled on insert) and their employee when they have one; the entry's owner and the reason
- * are kept in `data`.
+ * are kept in `data`. A change a process made (`actor`) is of that actor's type, keeps its name in `data.actor` and
+ * has no author employee: the signed-in user only started the process.
  *
  * @param manager The entity manager of the write (a transaction's, when the change runs in one).
  * @param records The changes to record; nothing is written for an empty list.
@@ -168,12 +181,12 @@ export async function recordTimeLogHistory(
 	const names = await loadReferenceNames(manager, ids, tenantId);
 	const authorEmployeeId = RequestContext.currentEmployeeId() ?? RequestContext.currentUser()?.employeeId ?? null;
 
-	const rows = records.map(({ subject, change, reason }) => {
+	const rows = records.map(({ subject, change, reason, actor }) => {
 		let row: Record<string, unknown> = {
 			entity: BaseEntityEnum.TimeLog,
 			entityId: subject.id,
 			action: change.action,
-			actorType: ActorTypeEnum.User,
+			actorType: actor?.type ?? ActorTypeEnum.User,
 			description: generateActivityLogDescription(
 				change.action,
 				BaseEntityEnum.TimeLog,
@@ -184,8 +197,8 @@ export async function recordTimeLogHistory(
 			updatedValues: change.updatedValues,
 			previousEntities: referencedEntities(change.previousValues, names),
 			updatedEntities: referencedEntities(change.updatedValues, names),
-			data: { employeeId: subject.employeeId, reason: reason ?? null },
-			employeeId: authorEmployeeId,
+			data: { employeeId: subject.employeeId, reason: reason ?? null, ...(actor ? { actor: actor.name } : {}) },
+			employeeId: actor ? null : authorEmployeeId,
 			organizationId: subject.organizationId,
 			tenantId: subject.tenantId ?? tenantId
 		};

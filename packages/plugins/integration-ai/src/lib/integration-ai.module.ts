@@ -8,8 +8,6 @@ import { GauzyAIModule } from './gauzy-ai.module';
 import { IntegrationAIController } from './integration-ai.controller';
 import { IntegrationAIService } from './integration-ai.service';
 import { IntegrationAIMiddleware } from './integration-ai.middleware';
-import { IntegrationAIEventSubscriber } from './integration-ai-event.subscriber';
-import { IntegrationAIAnalysisService } from './integration-ai-analysis.service';
 
 @Module({
 	controllers: [IntegrationAIController, AnalysisController, AnalysisCallbackController],
@@ -28,10 +26,9 @@ import { IntegrationAIAnalysisService } from './integration-ai-analysis.service'
 			useFactory: (access: AnalysisAccess) => new AnalysisBroker(access),
 			inject: [AnalysisAccess]
 		},
+		// Screenshot creation carries no employee approval. Only AnalysisBroker accepts image reviews.
 		IntegrationAIService,
-		IntegrationAIAnalysisService,
-		IntegrationAIMiddleware,
-		IntegrationAIEventSubscriber
+		IntegrationAIMiddleware
 	]
 })
 export class IntegrationAIModule implements NestModule {
@@ -50,12 +47,7 @@ export class IntegrationAIModule implements NestModule {
 				{ path: '/employee-job/pre-process', method: RequestMethod.POST },
 				{ path: '/employee-job/application/:employeeJobApplicationId', method: RequestMethod.GET },
 				{ path: '/employee-job/generate-proposal/:employeeJobApplicationId', method: RequestMethod.POST },
-				{ path: '/employee-job/statistics', method: RequestMethod.GET },
-				{ path: '/employee-job/:id/job-search-status', method: RequestMethod.PUT },
-				{ path: '/job-preset', method: RequestMethod.POST },
-				{ path: '/job-preset', method: RequestMethod.GET },
-				{ path: '/job-preset/employee/:employeeId/criterion', method: RequestMethod.POST },
-				{ path: '/timesheet/screenshot', method: RequestMethod.POST }
+				{ path: '/employee-job/statistics', method: RequestMethod.GET }
 			);
 	}
 }

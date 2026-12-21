@@ -5749,7 +5749,8 @@
 		"RECORD_ACCESS_RULES": "Règles d'accès aux enregistrements",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Connexion par annuaire et provisionnement",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Demandes sur les données personnelles et conservation",
-		"DOCUMENTS": "Documents"
+		"DOCUMENTS": "Documents",
+		"TIME_TRACKING_CONTROLS": "Contrôles du suivi du temps"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5985,6 +5986,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Espace central des documents de l'entreprise : téléversements, pages wiki, relecture et connaissances IA"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Paramètres de l'organisation : temps sous le projet de la tâche, minuteur web, mesure de l'activité"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -8831,6 +8835,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "Impossible de charger les favoris"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Nos Conditions générales d'utilisation ont changé",
+		"NEW_VERSION": "Une nouvelle version est disponible. Veuillez la lire.",
+		"READ": "Lire les nouvelles Conditions",
+		"CHANGES": "Ce qui change",
+		"ACCEPT": "Accepter",
+		"ACCEPTING": "Acceptation…",
+		"LATER": "Plus tard",
+		"ACCEPT_FAILED": "Nous n'avons pas pu enregistrer votre acceptation. Veuillez réessayer.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Elles mentionnent les incidents de sécurité dans les sections relatives à la garantie et à la responsabilité.",
+			"IN_FORCE": "Vos Conditions actuelles restent en vigueur jusqu'à ce que vous acceptiez les nouvelles, ou jusqu'à 30 jours après que vous avez vu cet avis pour la première fois, et au moins jusqu'au 20 janvier 2027."
 		}
 	}
 }

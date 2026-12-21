@@ -1,7 +1,9 @@
 import * as chalk from 'chalk';
 import { GauzyCorePlugin as Plugin, IOnPluginBootstrap, IOnPluginDestroy } from '@gauzy/plugin';
 import { ApplicationPluginConfig } from '@gauzy/common';
-import { HubstaffModule } from './hubstaff.module';
+import { HUBSTAFF_ENTITIES, HubstaffModule } from './hubstaff.module';
+import { HUBSTAFF_FEATURE_CONTRIBUTIONS } from './hubstaff.features';
+import { HUBSTAFF_MIGRATIONS } from './database/migrations';
 
 @Plugin({
 	/**
@@ -12,7 +14,12 @@ import { HubstaffModule } from './hubstaff.module';
 	 * An array of Entity classes. The plugin (or ORM) will
 	 * register these entities for use within the application.
 	 */
-	entities: [],
+	entities: [...HUBSTAFF_ENTITIES],
+	/**
+	 * The sync state table and the catalogue row of `FEATURE_HUBSTAFF_SYNC_RUNS` (off for every tenant).
+	 */
+	migrations: [...HUBSTAFF_MIGRATIONS],
+	features: HUBSTAFF_FEATURE_CONTRIBUTIONS,
 	/**
 	 * A callback that receives the main plugin configuration object and allows
 	 * custom modifications before returning the final configuration.

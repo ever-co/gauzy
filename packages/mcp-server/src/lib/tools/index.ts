@@ -9,6 +9,7 @@ export * from './employees';
 export * from './equipment';
 export * from './expenses';
 export * from './goals';
+export * from './hubstaff-sync';
 export * from './incomes';
 export * from './invoices';
 export * from './key-results';

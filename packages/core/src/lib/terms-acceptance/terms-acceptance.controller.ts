@@ -38,6 +38,27 @@ export class TermsAcceptanceController {
 	}
 
 	/**
+	 * The required documents the caller has not accepted in their current version.
+	 *
+	 * Read by the web app after sign-in to show the notice about updated Terms. The person is the
+	 * credential's and no parameter names another one. An installation that has not turned the notice on
+	 * (`TERMS_UPDATE_NOTICE_ENABLED=true`) answers an empty list.
+	 *
+	 * Asks for a signed-in user and no permission: everyone with an account has to be told, also under a
+	 * role that may not edit its own profile.
+	 */
+	@ApiOperation({ summary: 'List the legal documents the caller has not accepted in their current version' })
+	@ApiResponse({
+		status: HttpStatus.OK,
+		description: 'The documents still to accept; empty when there are none or the notice is switched off.'
+	})
+	@UseGuards(TenantPermissionGuard)
+	@Get('/pending')
+	async getPendingDocuments(@Query('locale') locale?: string): Promise<ITermsAcceptanceDocument[]> {
+		return this.termsAcceptanceService.pendingOfCaller(locale);
+	}
+
+	/**
 	 * Record the caller's acceptance of the documents it was shown.
 	 *
 	 * The re-accept path for an account that already exists: signup and invite acceptance record their own,

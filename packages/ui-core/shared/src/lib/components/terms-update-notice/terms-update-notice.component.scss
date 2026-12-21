@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+
+.terms-update-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  // The page reserves one row for the fixed header. On a narrow screen the header wraps to more rows, so the
+  // notice steps below its real height, which the layout publishes.
+  margin-top: max(0px, calc(var(--gz-header-height, 0px) - var(--header-height, 4.5rem)));
+  margin-bottom: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--color-info-default);
+  border-radius: 0.375rem;
+  background: var(--background-basic-color-1);
+  color: var(--text-basic-color);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+
+  p {
+    margin: 0;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--text-basic-color);
+    outline-offset: 2px;
+  }
+}
+
+.notice-text {
+  // Shrinks below its content, so the buttons wrap under the text on a narrow screen.
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.notice-title {
+  margin: 0;
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.notice-links,
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 1rem;
+}
+
+.notice-actions {
+  gap: 0.5rem;
+}
+
+.terms-update-notice .notice-error {
+  font-weight: 600;
+}

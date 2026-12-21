@@ -54,12 +54,17 @@ import {
 	asapScheduler,
 	asyncScheduler,
 	BehaviorSubject,
+	combineLatest,
 	concatMap,
 	delay,
+	distinctUntilChanged,
 	exhaustMap,
 	filter,
+	finalize,
 	from,
+	fromEvent,
 	lastValueFrom,
+	map,
 	mergeMap,
 	Observable,
 	of,
@@ -104,13 +109,34 @@ import { ProjectSelectorService } from '../shared/features/project-selector/+sta
 import { TaskSelectorService } from '../shared/features/task-selector/+state/task-selector.service';
 import { TeamSelectorService } from '../shared/features/team-selector/+state/team-selector.service';
 import { TimeTrackerFormComponent } from '../shared/features/time-tracker-form/time-tracker-form.component';
-import { TimeTrackerFormService } from '../shared/features/time-tracker-form/time-tracker-form.service';
+import {
+	ITimeTrackerFormSelection,
+	TimeTrackerFormService
+} from '../shared/features/time-tracker-form/time-tracker-form.service';
 import { hasAllPermissions, hasAnyPermission } from '../shared/utils/permission.util';
 import { SelectorValidator } from '../shared/utils/validation/selector.validator';
 import { TimeTrackerQuery } from './+state/time-tracker.query';
 import { IgnitionState, TimeTrackerStore } from './+state/time-tracker.store';
 import { SoundFilePlayer, TimerSoundService } from './sounds';
+import {
+	isOverWeeklyLimit,
+	readTimerSettings,
+	readWithin,
+	SettingsReads,
+	TimerRefresh,
+	weeklyLimitOf
+} from './timer-refresh';
 import { timerRequiredFields } from './timer-required-fields';
+import {
+	failedSwitch,
+	failedSwitchNotice,
+	reasonOf,
+	shownStoppedBySwitch,
+	stoppedBySwitch,
+	switchScope,
+	switchTimer,
+	TimerSwitchError
+} from './timer-switch';
 import { OrganizationSelectorComponent } from './organization-selector/organization-selector.component';
 import { OrganizationSwitchService } from './organization-selector/organization-switch.service';
 import { HumanizePipe } from './pipes/humanize.pipe';
@@ -187,7 +213,28 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	private _timeZoneManager = TimeZoneManager;
 	private _remoteSleepLock = false;
 	private _isReady = false;
+	// The organization's tracking settings, read again past the cache when the window gains focus and while the timer
+	// runs. Not during an organization switch, which reads them for the new organization itself.
+	private readonly _settingsReads = new SettingsReads();
+	private readonly _timerRefresh = new TimerRefresh(async () => {
+		if (this._isReady && !this._organizationSwitchService.isSwitching) {
+			await this.setTimerDetails({ fresh: true, background: true });
+		}
+	});
 	private _session: moment.Moment = null;
+	/**
+	 * The entry a failed switch stopped (its time saved) before the next one could not start. The server runs nothing
+	 * then, so the next switch starts the next entry without sending the stop again. Cleared once a switch succeeds or
+	 * the timer stops.
+	 */
+	private _stoppedEntry: ITimeLog | null = null;
+	/** Switches that started their next entry: a stop holds the entry above only while none has since. */
+	private _switchStarts = 0;
+	/**
+	 * The timer's run: counted up at each stop. A switch notes the run it began in, so a switch that fails after a stop
+	 * landed (an emergency stop, a logout) leaves nothing of its own to the timer's next run.
+	 */
+	private _run = 0;
 	private hasActiveTaskPermissions = false;
 	private timerSubscription: Subscription | null = null;
 	@ViewChild('dialogOpenBtn') btnDialogOpen: ElementRef<HTMLElement>;
@@ -593,7 +640,11 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 		}
 	}
 
-	private async _toggle(timer: any, onClick: boolean) {
+	/**
+	 * @param stoppedEntry The entry a failed switch stopped, held while the timer ran: a stop that finds the server
+	 * status read before that switch saves this entry and sends no stop (see `stoppedBySwitch`).
+	 */
+	private async _toggle(timer: any, onClick: boolean, stoppedEntry: ITimeLog | null = null) {
 		try {
 			const { lastTimer, isStarted } = timer;
 
@@ -671,9 +722,37 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 							this._remoteSleepLock ||
 							(this.isRemoteTimer && (this._isSpecialLogout || this.quitApp));
 
-						if (isRetrieveRemoteLog) {
+						const savedBySwitch = stoppedBySwitch(stoppedEntry, remoteTimer);
+						if (savedBySwitch) {
+							// A failed switch stopped this entry after the status was read: the server runs none
+							this._auditLogService.timerAuditLogInfo(
+								`Timer already stopped by a switch: timelog ${savedBySwitch.id}`
+							);
+							timelog = savedBySwitch;
+							// Saved already: the local stop is synced, with the server's duration
+							await this.electronService.ipcRenderer.invoke('UPDATE_SYNC_STATE', {
+								actionType: TimerActionTypeEnum.STOP_TIMER,
+								data: {
+									timerId: lastTimer.id,
+									state: TimerSyncStateEnum.SYNCED,
+									duration: savedBySwitch.duration
+								}
+							});
+						} else if (isRetrieveRemoteLog) {
 							// Retrieve remote timer log
 							timelog = this._timeTrackerStatus.remoteTimer.lastLog;
+							const shownStopped = shownStoppedBySwitch(stoppedEntry, remoteTimer);
+							if (shownStopped) {
+								// The server shows the entry the switch stopped as stopped: the local stop is synced
+								await this.electronService.ipcRenderer.invoke('UPDATE_SYNC_STATE', {
+									actionType: TimerActionTypeEnum.STOP_TIMER,
+									data: {
+										timerId: lastTimer.id,
+										state: TimerSyncStateEnum.SYNCED,
+										duration: shownStopped.duration
+									}
+								});
+							}
 						} else {
 							// Create request parameters only when necessary
 							const requestParams = {
@@ -769,6 +848,17 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 
 	ngOnInit(): void {
 		this.checkPendingInstallations();
+		this.start$
+			.pipe(
+				distinctUntilChanged(),
+				// Also when the window closes while the timer runs: the destroy unsubscribes without completing
+				finalize(() => this._timerRefresh.stopped()),
+				untilDestroyed(this)
+			)
+			.subscribe((running) => (running ? this._timerRefresh.started() : this._timerRefresh.stopped()));
+		fromEvent(window, 'focus')
+			.pipe(untilDestroyed(this))
+			.subscribe(() => this._timerRefresh.focused());
 		this._lastTotalWorkedToday$
 			.pipe(
 				tap((todayDuration: number) => {
@@ -799,8 +889,17 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 					this.weeklyDuration$.next(
 						moment.duration(weekDuration, 'seconds').format('hh[h] mm[m]', { trim: false, trunc: true })
 					);
-					this._isOver$.next(weekDuration > this._weeklyLimit * 3600);
 				}),
+				untilDestroyed(this)
+			)
+			.subscribe();
+
+		// Over the limit follows both the week's time and the limit: a limit cleared in the web clears the warning
+		combineLatest([this._lastTotalWorkedWeek$, this._weeklyLimit$])
+			.pipe(
+				map(([weekDuration, weeklyLimit]) => isOverWeeklyLimit(weekDuration, weeklyLimit)),
+				distinctUntilChanged(),
+				tap((isOver: boolean) => this._isOver$.next(isOver)),
 				untilDestroyed(this)
 			)
 			.subscribe();
@@ -925,57 +1024,38 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			)
 			.subscribe();
 
+		// A stopped timer leaves nothing of a failed switch: its next start begins a new run
+		this.start$
+			.pipe(
+				filter((running) => !running),
+				untilDestroyed(this)
+			)
+			.subscribe(() => {
+				this._stoppedEntry = null;
+				this._run++;
+			});
+
 		this.timeTrackerQuery.ignition$
 			.pipe(
 				filter(({ state }) => state === IgnitionState.RESTARTING),
 				concatMap(async ({ data }) => {
 					this.isProcessingEnabled = true;
+					// The objects themselves: the dialog's change of project emptied the task list they came from
+					const selectionBefore = this.timeTrackerFormService.getSelection();
 					this.timeTrackerFormService.setState(data);
 					const session: moment.Moment = this._session?.clone();
-					const sessionLog = await this.silentRestart();
-					return { sessionLog, session };
-				}),
-				tap(async ({ session, sessionLog }) => {
-					if (sessionLog.previous) {
-						const { current, previous, params } = sessionLog;
-						const sessionStartedAt = moment(current.startedAt);
-						const { stoppedAt, startedAt } = previous;
-
-						// Calculate idle time since last stop
-						const idle = sessionStartedAt.diff(moment(stoppedAt), 'seconds', true);
-						console.log('[RESTART IDLE]', idle);
-
-						if (session) {
-							// Update the session start time by adding idle time
-							this._session = session.add(idle, 'seconds');
-						} else {
-							// Initialize the session start time based on idle time
-							this._session = moment(startedAt).add(idle, 'seconds');
-						}
-
-						this.isProcessingEnabled = false;
-
-						asapScheduler.schedule(async () => {
-							const lastTimer = {
-								...current,
-								startedAt: this._session.toISOString()
-							};
-							// Send updated session data via Electron IPC
-							this.electronService.ipcRenderer.send('update_session', lastTimer);
-
-							try {
-								await this.electronService.ipcRenderer.invoke('UPDATE_SYNCED_TIMER', {
-									lastTimer,
-									...(params as any)
-								});
-							} catch (error) {
-								this._errorHandlerService.handleError(error);
-							}
-						});
+					const run = this._run;
+					try {
+						const sessionLog = await this.silentRestart();
+						return { sessionLog, session, run };
+					} catch (error) {
+						// Caught here, so the switches after this one are still handled
+						this._switchFailed(error, selectionBefore, run);
+						return null;
 					}
-					// Update store state directly after restarting
-					this.timeTrackerStore.ignition({ state: IgnitionState.RESTARTED });
 				}),
+				filter((restarted): restarted is NonNullable<typeof restarted> => restarted !== null),
+				tap(({ session, sessionLog, run }) => this._switchSucceeded(sessionLog, session, run)),
 				untilDestroyed(this)
 			)
 			.subscribe();
@@ -1815,6 +1895,12 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			return;
 		}
 
+		// A start applies the organization's tracking settings as they are now (tracking turned off, a field now
+		// required), read past the cache. A read that fails or is slow leaves the settings read before, as offline.
+		if (val && !this.start && !this._isOffline) {
+			await readWithin(this.setTimerDetails({ fresh: true }));
+		}
+
 		// check that user is authorized to track time. If not, we return.
 		if (val && !this.start && !this._passedAllAuthorizations()) return;
 
@@ -2002,6 +2088,8 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			console.log('This timer is already stopped');
 			return;
 		}
+		// Read before the stop: a stopped timer holds no entry of a failed switch (see the `start$` subscription)
+		const held = { entry: this._stoppedEntry, switchStarts: this._switchStarts };
 		try {
 			this.loading = true;
 
@@ -2063,7 +2151,9 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			}
 			// Stop timer on server
 			console.log('Toggling timer');
-			await this._toggle(timer, onClick);
+			// A switch that started its next entry while this stop waited leaves that entry running: it is stopped
+			const stoppedEntry = held.switchStarts === this._switchStarts ? held.entry : null;
+			await this._toggle(timer, onClick, stoppedEntry);
 			/**
 			 * End network processing
 			 */
@@ -2321,24 +2411,52 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 		}
 	}
 
-	public async setTimerDetails(): Promise<void> {
+	/**
+	 * Reads the user and the organization's tracking settings, and applies them.
+	 *
+	 * @param options.fresh Reads them past the cache. A fresh read that fails, or finds the timer offline, applies
+	 * nothing: the settings applied before stay. So does any read once a read for this organization has applied, even
+	 * one applied while it waited: the stored user it would fall back to is older than those settings (a start from
+	 * the tray while offline would otherwise bring back tracking that a refresh turned off). A read the user asked for
+	 * still shows or hides the always-on window by the settings kept.
+	 * @param options.background A read the user did not ask for (window focus, every 5 minutes while the timer
+	 * runs): it shows or hides the always-on window only when tracking was turned on or off, since the user may have
+	 * hidden it.
+	 *
+	 * Reads may overlap: one applies only if no read started after it has applied, and the organization is still the
+	 * one it read for (`SettingsReads`).
+	 */
+	public async setTimerDetails(options?: { fresh?: boolean; background?: boolean }): Promise<void> {
 		try {
-			let res: any;
-			if (!this._isOffline) {
-				try {
-					res = await this.timeTrackerService.getUserDetail();
-					if (!this._store.user?.employee?.organization && res?.employee?.organization) {
-						this._store.user = res;
-					}
-				} catch (apiError) {
-					console.log('WARN: setTimerDetails API Error:', apiError, 'Falling back to local store...');
-					res = this._store.user;
+			// Asked when the read fails: a read that applied while this one waited counts
+			const keepApplied = () => !!options?.fresh || this._settingsReads.appliedFor(this._store.organizationId);
+			const applies = this._settingsReads.begin(() => this._store.organizationId);
+			const res: any = await readTimerSettings(
+				() => this.timeTrackerService.getUserDetail({ fresh: options?.fresh }),
+				() => this._store.user,
+				{
+					keepApplied,
+					offline: this._isOffline,
+					failed: (apiError) =>
+						console.log(
+							'WARN: setTimerDetails API Error:',
+							apiError,
+							keepApplied() ? 'Keeping the settings applied before.' : 'Falling back to local store...'
+						)
 				}
-			} else {
-				res = this._store.user;
+			);
+
+			if (!res && !options?.background && this._settingsReads.appliedFor(this._store.organizationId)) {
+				// The settings applied are kept: a read the user asked for (a start from the tray) still shows or hides
+				// the always-on window by them, as one that applied would
+				this.electronService.ipcRenderer.send(this.isTrackingEnabled ? 'show_ao' : 'hide_ao');
 			}
 
-			if (res && res.employee && res.employee.organization) {
+			if (res && res.employee && res.employee.organization && applies()) {
+				// A signed-in user without an organization yet (the first read at sign-in) takes the one read
+				if (!this._store.user?.employee?.organization) {
+					this._store.user = res;
+				}
 				this.userData = res;
 				if (res.role && res.role.rolePermissions) {
 					this._store.userRolePermissions = res.role.rolePermissions;
@@ -2347,8 +2465,9 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 						.filter((permission) => !!permission);
 					this._permissions$.next(this.userPermission);
 				}
-				if (res.employee.reWeeklyLimit) {
-					this._weeklyLimit$.next(res.employee.reWeeklyLimit);
+				const weeklyLimit = weeklyLimitOf(res.employee);
+				if (weeklyLimit !== null) {
+					this._weeklyLimit$.next(weeklyLimit);
 				}
 				this.userOrganization$.next(res.employee.organization);
 				let isAllowScreenCapture = true;
@@ -2377,9 +2496,13 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 						...(enforced && settings)
 					}
 				});
-				this.isTrackingEnabled =
+				const isTrackingEnabled =
 					typeof res.employee.isTrackingEnabled !== 'undefined' ? res.employee.isTrackingEnabled : true;
-				this.electronService.ipcRenderer.send(this.isTrackingEnabled ? 'show_ao' : 'hide_ao');
+				const trackingChanged = isTrackingEnabled !== this.isTrackingEnabled;
+				this.isTrackingEnabled = isTrackingEnabled;
+				if (!options?.background || trackingChanged) {
+					this.electronService.ipcRenderer.send(this.isTrackingEnabled ? 'show_ao' : 'hide_ao');
+				}
 			}
 		} catch (error) {
 			console.log('[User Error]: ', error);
@@ -2969,17 +3092,22 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 		return lastValueFrom(of(payload).pipe(distinctUntilChange(), concatMap(callback), untilDestroyed(this)));
 	}
 
+	/**
+	 * Switches the running timer to the selection in the form: the running entry is stopped on the server and the next
+	 * one started. A failure throws a `TimerSwitchError` that says how far the switch got (see `switchTimer`).
+	 */
 	private async silentRestart<S, T, U>(session?: {
 		callback?: (options?: T) => Promise<U>;
 		params?: S;
-	}): Promise<{ result: U | void; params: S; current: ITimeLog; previous: ITimeLog }> {
+	}): Promise<{ result: U | void; params: S; current: ITimeLog; previous: ITimeLog | null }> {
 		const timer = await this.electronService.ipcRenderer.invoke('CURRENT_TIMER');
 		const interval = await this.electronService.ipcRenderer.invoke('LAST_SYNCED_INTERVAL');
 		const params = {
-			organizationId: interval.organizationId,
-			tenantId: interval.tenantId,
-			organizationContactId: interval.organizationContactId,
-			projectId: interval.projectId,
+			// Before the timer's first slot is uploaded there is no synced interval yet
+			...switchScope(interval, timer, {
+				organizationId: this._store.organizationId,
+				tenantId: this._store.tenantId
+			}),
 			taskId: timer.taskId,
 			organizationTeamId: timer.organizationTeamId,
 			description: timer.description,
@@ -2989,44 +3117,152 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			...(session?.params && { ...session.params })
 		};
 
-		let previous = null;
-		let result: U | void;
-
-		if (this.start) {
-			previous = await this.preventDuplicateApiRequest(params, (payload) =>
-				this.timeTrackerService.toggleApiStop(payload)
-			);
-		}
-
-		// Check if the callback is provided and call it
-		if (session?.callback) {
-			result = await session?.callback();
-		}
-
-		const newParams = {
-			...params,
-			description: this.noteService.note,
-			taskId: this.taskSelectorService.selectedId,
-			projectId: this.projectSelectorService.selectedId,
-			organizationTeamId: this.teamSelectorService.selectedId,
-			organizationContactId: this.clientSelectorService.selectedId,
-			startedAt: new Date(),
-			timerId: timer.id
-		};
-
-		const current = (await this.preventDuplicateApiRequest(newParams, (payload) =>
-			this.timeTrackerService.toggleApiStart(payload)
-		)) as ITimeLog;
-
-		await this.getTodayTime(true);
-
-		await this.electronService.ipcRenderer.invoke('UPDATE_SELECTOR', newParams);
-
-		await this.updateTaskStatus();
-
-		await this.updateOrganizationTeamEmployee();
+		let newParams: Record<string, unknown> = {};
+		const { previous, between, current } = await switchTimer({
+			stop: this.start
+				? () =>
+						this.preventDuplicateApiRequest(params, (payload) =>
+							this.timeTrackerService.toggleApiStop(payload)
+						)
+				: null,
+			// A stop that went through before the next entry failed to start is not sent again
+			stopped: this.start ? (this._stoppedEntry ?? undefined) : undefined,
+			between: session?.callback ? () => session.callback() : undefined,
+			start: async () => {
+				newParams = {
+					...params,
+					description: this.noteService.note,
+					taskId: this.taskSelectorService.selectedId,
+					projectId: this.projectSelectorService.selectedId,
+					organizationTeamId: this.teamSelectorService.selectedId,
+					organizationContactId: this.clientSelectorService.selectedId,
+					startedAt: new Date(),
+					timerId: timer.id
+				};
+				const started = await this.preventDuplicateApiRequest(newParams, (payload) =>
+					this.timeTrackerService.toggleApiStart(payload)
+				);
+				// The next entry runs on the server from here, before the steps after it: a stop holds no other
+				this._switchStarted();
+				return started;
+			},
+			after: [
+				() => this.getTodayTime(true),
+				() => this.electronService.ipcRenderer.invoke('UPDATE_SELECTOR', newParams),
+				() => this.updateTaskStatus(),
+				() => this.updateOrganizationTeamEmployee()
+			],
+			afterFailed: (error) => this._loggerService.error('The timer switched, but a step after it failed', error)
+		});
 		// Return the result of the callback (or void if no callback was provided)
-		return { current, previous, result, params };
+		return {
+			current: current as ITimeLog,
+			previous: previous as ITimeLog | null,
+			result: between,
+			params: params as S
+		};
+	}
+
+	/**
+	 * After a switch: the session goes on from the previous entry, and the timer reads as restarted. A stop that
+	 * landed during the switch (`run` is over) owns the timer now: the switch leaves its processing lock and its state
+	 * as they are, as a failed switch does (see `_switchFailed`).
+	 *
+	 * @param sessionLog What the switch stopped and started.
+	 * @param session The session's start before the switch.
+	 * @param run The timer's run the switch began in.
+	 */
+	private _switchSucceeded(
+		sessionLog: Awaited<ReturnType<TimeTrackerComponent['silentRestart']>>,
+		session: moment.Moment,
+		run: number
+	): void {
+		const sameRun = run === this._run;
+		if (sessionLog.previous) {
+			const { current, previous, params } = sessionLog;
+			const sessionStartedAt = moment(current.startedAt);
+			const { stoppedAt, startedAt } = previous;
+
+			// Calculate idle time since last stop
+			const idle = sessionStartedAt.diff(moment(stoppedAt), 'seconds', true);
+			console.log('[RESTART IDLE]', idle);
+
+			if (session) {
+				// Update the session start time by adding idle time
+				this._session = session.add(idle, 'seconds');
+			} else {
+				// Initialize the session start time based on idle time
+				this._session = moment(startedAt).add(idle, 'seconds');
+			}
+
+			if (sameRun) {
+				this.isProcessingEnabled = false;
+			}
+
+			asapScheduler.schedule(async () => {
+				const lastTimer = {
+					...current,
+					startedAt: this._session.toISOString()
+				};
+				// Send updated session data via Electron IPC
+				this.electronService.ipcRenderer.send('update_session', lastTimer);
+
+				try {
+					await this.electronService.ipcRenderer.invoke('UPDATE_SYNCED_TIMER', {
+						lastTimer,
+						...(params as any)
+					});
+				} catch (error) {
+					this._errorHandlerService.handleError(error);
+				}
+			});
+		}
+		if (sameRun) {
+			// Update store state directly after restarting
+			this.timeTrackerStore.ignition({ state: IgnitionState.RESTARTED });
+		}
+	}
+
+	/**
+	 * A switch started its next entry: no stopped entry is held any more, and a stop that read one before is told so.
+	 */
+	private _switchStarted(): void {
+		this._stoppedEntry = null;
+		this._switchStarts++;
+	}
+
+	/**
+	 * Leaves the timer usable after a switch failed, never "restarting": the processing lock is released and every
+	 * control enabled, and the reason is shown, so the switch can be tried again (see `failedSwitch`).
+	 * - Nothing stopped: the timer goes on with the entry it ran, and the form shows that entry's selection again.
+	 * - The entry stopped (its time saved) and the next one could not start: the form keeps the new selection, and the
+	 *   stopped entry is kept while the timer runs, so the next switch only starts the next one (`_stoppedEntry`).
+	 *   A retry that fails before it runs is still "stopped": the server runs nothing.
+	 * - A stop landed during the switch (`run` is over): the switch leaves nothing of its own. The ignition follows the
+	 *   timer as it is now, stopped; a run started since keeps the lock and the state it set.
+	 *
+	 * @param error Why the switch failed.
+	 * @param selectionBefore The form's selection before the switch.
+	 * @param run The timer's run the switch began in.
+	 */
+	private _switchFailed(error: unknown, selectionBefore: ITimeTrackerFormSelection, run: number): void {
+		const running = this.start;
+		const sameRun = run === this._run;
+		const outcome = failedSwitch(error, { held: this._stoppedEntry, running, sameRun });
+		this._stoppedEntry = outcome.entry as ITimeLog | null;
+		this._loggerService.error('The timer could not switch', error);
+		const audited = sameRun ? (outcome.stopped ? 'stopped' : 'nothing stopped') : 'the timer stopped meanwhile';
+		this._auditLogService.timerAuditLogError(`Timer switch failed (${audited})`);
+		if (outcome.restoresSelection) {
+			this.timeTrackerFormService.restoreSelection(selectionBefore);
+		}
+		if (outcome.settles) {
+			this._resetProcessingLock();
+			// A start without a mode: the run goes on as it was known, and no start sound plays
+			this.timeTrackerStore.ignition({ state: running ? IgnitionState.STARTED : IgnitionState.STOPPED });
+		}
+		const reason = reasonOf(error instanceof TimerSwitchError ? error.reason : error);
+		this._toastrNotifier.error(failedSwitchNotice(reason, { stopped: outcome.stopped, running, sameRun }));
 	}
 
 	public tabs$ = new BehaviorSubject<NbRouteTab[]>([

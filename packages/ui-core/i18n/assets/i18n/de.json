@@ -5744,7 +5744,8 @@
 		"RECORD_ACCESS_RULES": "Zugriffsregeln für Datensätze",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Verzeichnisanmeldung und Bereitstellung",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Anfragen zu personenbezogenen Daten und Aufbewahrung",
-		"DOCUMENTS": "Dokumente"
+		"DOCUMENTS": "Dokumente",
+		"TIME_TRACKING_CONTROLS": "Steuerung der Zeiterfassung"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5980,6 +5981,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Zentrale Anlaufstelle für Unternehmensdokumente: Uploads, Wiki-Seiten, Prüfung und KI-Wissen"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Organisationseinstellungen: Zeit unter dem Projekt der Aufgabe, der Web-Timer, die Aktivitätsmessung"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -8830,6 +8834,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "Favoriten konnten nicht geladen werden"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Unsere Allgemeinen Geschäftsbedingungen haben sich geändert",
+		"NEW_VERSION": "Es gibt eine neue Fassung. Bitte lesen Sie sie.",
+		"READ": "Neue Bedingungen lesen",
+		"CHANGES": "Was sich ändert",
+		"ACCEPT": "Annehmen",
+		"ACCEPTING": "Wird angenommen …",
+		"LATER": "Später",
+		"ACCEPT_FAILED": "Ihre Annahme konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Die neuen Bedingungen nennen Sicherheitsvorfälle in den Abschnitten zu Gewährleistung und Haftung.",
+			"IN_FORCE": "Ihre bisherigen Bedingungen gelten, bis Sie die neuen annehmen, oder bis 30 Tage nach dem Tag, an dem Sie diesen Hinweis zum ersten Mal sehen, frühestens jedoch bis zum 20. Januar 2027."
 		}
 	}
 }

@@ -1,6 +1,7 @@
 // `@gauzy/core` drags in the whole entity graph: the middleware only needs the integration tenant service's type.
 jest.mock('@gauzy/core', () => ({ IntegrationTenantService: class IntegrationTenantService {} }));
 
+import { Logger } from '@nestjs/common';
 import { bearerTenantId, INTEGRATION_ABSENCE_TTL_MS, IntegrationAIMiddleware } from './integration-ai.middleware';
 
 /**
@@ -36,7 +37,7 @@ describe('IntegrationAIMiddleware', () => {
 		const cache = { get: jest.fn().mockResolvedValue(undefined), set: jest.fn() };
 		const config = { resetConfig: jest.fn(), setConfig: jest.fn() };
 		const middleware = new IntegrationAIMiddleware(cache as any, integrationTenantService as any, config as any);
-		return { middleware, integrationTenantService };
+		return { middleware, integrationTenantService, config };
 	};
 
 	const request = (headers: Record<string, string>, body: object = {}) =>
@@ -47,6 +48,37 @@ describe('IntegrationAIMiddleware', () => {
 			path: '/job-preset',
 			url: '/job-preset'
 		}) as any;
+
+	it('keeps integration credentials and failed lookup details out of diagnostics', async () => {
+		const { middleware, integrationTenantService, config } = build();
+		const input = request({
+			authorization: token({ tenantId: 'private-tenant' }),
+			'organization-id': 'private-org'
+		});
+		input.url = '/job-preset?query=private-filter';
+		integrationTenantService.findIntegrationTenantSettings
+			.mockResolvedValueOnce({
+				settings: [
+					{ settingsName: 'apiKey', settingsValue: 'private-key' },
+					{ settingsName: 'apiSecret', settingsValue: 'private-secret' }
+				]
+			})
+			.mockRejectedValueOnce(new Error('private-error'));
+		const next = jest.fn();
+		const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+		const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		try {
+			await middleware.use(input, {} as any, next);
+			expect(config.setConfig).toHaveBeenCalledWith({ apiKey: 'private-key', apiSecret: 'private-secret' });
+			await middleware.use(input, {} as any, next);
+			expect(next).toHaveBeenCalledTimes(2);
+			expect(warn.mock.calls).toEqual([['Gauzy AI integration settings unavailable.']]);
+			expect(JSON.stringify(log.mock.calls)).not.toContain('private-');
+		} finally {
+			warn.mockRestore();
+			log.mockRestore();
+		}
+	});
 
 	it("loads the keys of the token's tenant, whatever tenant the header or the body names", async () => {
 		const { middleware, integrationTenantService } = build();

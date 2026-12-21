@@ -98,13 +98,43 @@ export class HubstaffAuthorizationExpiredException extends HttpException {
 }
 
 /**
- * Throws `error` again, as it is, when it says the connection must be authorized again: a step that wraps its
- * failures into its own `400` would otherwise hide the code the page acts on.
+ * A Hubstaff list longer than a read takes whole (`422`): an import never takes its first pages for all of it, and
+ * a shorter range reads fewer records. A step of a sync run that meets it is not tried again: the same days read the
+ * same list.
+ */
+export class HubstaffListTooLongException extends HttpException {
+	readonly retryable = false;
+
+	constructor(path: string, pages: number) {
+		super(
+			`Hubstaff list ${path} has more than ${pages} pages: import a shorter range`,
+			HttpStatus.UNPROCESSABLE_ENTITY
+		);
+	}
+}
+
+/**
+ * Whether `error` is one of Hubstaff's refusals a client acts on: an authorization to give again (`401`), a limit to
+ * wait out (`429`) or a list too long for one read (`422`).
  *
  * @param error What a step caught.
  */
-export function keepAuthorizationExpired(error: unknown): void {
-	if (error instanceof HubstaffAuthorizationExpiredException) {
+export function isHubstaffRefusal(error: unknown): boolean {
+	if (error instanceof HubstaffListTooLongException) {
+		return true;
+	}
+	const code = error instanceof HttpException ? (error.getResponse() as { code?: unknown })?.code : undefined;
+	return code === HubstaffErrorCode.AUTHORIZATION_EXPIRED || code === HubstaffErrorCode.RATE_LIMITED;
+}
+
+/**
+ * Throws `error` again, as it is, when it is one of Hubstaff's refusals a client acts on ({@link isHubstaffRefusal}).
+ * A step that wraps its failures into its own `400` would otherwise hide what the page acts on.
+ *
+ * @param error What a step caught.
+ */
+export function keepHubstaffRefusal(error: unknown): void {
+	if (isHubstaffRefusal(error)) {
 		throw error;
 	}
 }

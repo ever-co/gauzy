@@ -6308,7 +6308,8 @@
 		"RECORD_ACCESS_RULES": "Record access rules",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Directory sign-in and provisioning",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Personal data requests and retention",
-		"DOCUMENTS": "Documents"
+		"DOCUMENTS": "Documents",
+		"TIME_TRACKING_CONTROLS": "Time tracking controls"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -6544,6 +6545,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Central hub for company documents: uploads, wiki pages, review, and AI knowledge"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Organization settings: time under the task project, the web timer, activity measurement"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -6795,6 +6799,10 @@
 			"EMPLOYEE_ACTIVE": "Employee '{{name}}' set as active.",
 			"EMPLOYEE_JOB_STATUS_ACTIVE": "Employee '{{name}}' job status set as active.",
 			"EMPLOYEE_JOB_STATUS_INACTIVE": "Employee '{{name}}' job status set as inactive.",
+			"EMPLOYEE_JOB_LOCAL_ACTIVE": "Job search enabled locally. No remote worker was started.",
+			"EMPLOYEE_JOB_LOCAL_INACTIVE": "Job search disabled locally. Remote processing was unchanged. Stopping it requires separate approval.",
+			"EMPLOYEE_JOB_REMOTE_UNCONFIRMED": "Job search setting saved locally. Remote processing status is unconfirmed.",
+			"EMPLOYEE_JOB_UPDATE_UNCONFIRMED": "Could not confirm the job search setting. Refresh to check its current value.",
 			"EMPLOYEE_TIME_TRACKING_ENABLED": "Enabled time tracking for '{{name}}'.",
 			"EMPLOYEE_TIME_TRACKING_DISABLED": "Disabled time tracking for '{{name}}'.",
 			"CONFIRM": "Confirm",
@@ -6882,6 +6890,9 @@
 			"CUSTOM_SMTP_ADDED": "Smtp settings successfully created",
 			"CUSTOM_SMTP_UPDATED": "Smtp settings successfully updated",
 			"JOB_MATCHING_SAVED": "Criterion was changed",
+			"JOB_MATCHING_SAVED_LOCALLY": "Saved locally. Gauzy AI synchronization could not be confirmed.",
+			"JOB_MATCHING_DELETED_LOCALLY": "Removed locally. Removal from Gauzy AI could not be confirmed.",
+			"JOB_MATCHING_RELOAD_REQUIRED": "Could not reload the saved criteria. Refresh before making another change.",
 			"JOB_MATCHING_ERROR": "Error while saving criterion, Please try aging",
 			"JOB_MATCHING_DELETED": "Criterion was removed",
 			"APPROVAL_POLICY_CREATED": "Approval policy '{{ name }}' was added",
@@ -9749,6 +9760,20 @@
 		"GO_TO_DASHBOARD": "Go to dashboard",
 		"GO_TO_LOGIN": "Go to login",
 		"CONNECTION_ERROR": "We could not reach the server to verify your email. Check your connection and open the link again."
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Our Terms of Service have changed",
+		"NEW_VERSION": "There is a new version. Please read it.",
+		"READ": "Read the new Terms",
+		"CHANGES": "What changes",
+		"ACCEPT": "Accept",
+		"ACCEPTING": "Accepting…",
+		"LATER": "Later",
+		"ACCEPT_FAILED": "We could not record your acceptance. Please try again.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "They name security incidents in the warranty and liability sections.",
+			"IN_FORCE": "Your present Terms stay in force until you accept the new ones, or until 30 days after you first see this notice, and not before 20 January 2027."
+		}
 	},
 	"PROJECT_QUICK_LOOK": {
 		"OPEN_DETAILS": "Show details of project {{ name }}",

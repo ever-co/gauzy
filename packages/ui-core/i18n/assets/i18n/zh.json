@@ -6311,7 +6311,8 @@
 		"RECORD_ACCESS_RULES": "记录访问规则",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "目录登录与预配",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "个人数据请求与保留",
-		"DOCUMENTS": "文档"
+		"DOCUMENTS": "文档",
+		"TIME_TRACKING_CONTROLS": "时间跟踪控制"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -6547,6 +6548,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "公司文档中心：上传、Wiki 页面、审阅和 AI 知识"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "组织设置：时间归入任务所属项目、网页计时器、活动度量"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -9732,6 +9736,20 @@
 		"GO_TO_DASHBOARD": "前往仪表板",
 		"GO_TO_LOGIN": "前往登录",
 		"CONNECTION_ERROR": "无法连接服务器以验证您的电子邮件。请检查网络连接后重新打开链接。"
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "我们的服务条款已更新",
+		"NEW_VERSION": "条款有新版本，请阅读。",
+		"READ": "阅读新条款",
+		"CHANGES": "变更内容",
+		"ACCEPT": "接受",
+		"ACCEPTING": "正在接受…",
+		"LATER": "稍后",
+		"ACCEPT_FAILED": "未能记录您的接受。请重试。",
+		"VERSION_1_2_0": {
+			"SUMMARY": "新条款在保证和责任部分中提到了安全事件。",
+			"IN_FORCE": "在您接受新条款之前，或在您首次看到本通知后的 30 天内，您现有的条款继续有效，且至少有效至 2027 年 1 月 20 日。"
+		}
 	},
 	"PROJECT_QUICK_LOOK": {
 		"OPEN_DETAILS": "查看项目 {{ name }} 的详情",
