@@ -230,6 +230,21 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		);
 	});
 
+	it('ends a run cancelled while its authorization was written cancelled, stamping nothing', async () => {
+		states.recordAuthorization.mockImplementationOnce(async () => {
+			const [id] = await runIds();
+			await service.cancel('connection-1', id);
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+		expect(await service.get('connection-1', started.id)).toEqual(
+			expect.objectContaining({ status: OperationStatus.COMPENSATED, outcome: HubstaffRunOutcome.CANCELLED })
+		);
+	});
+
 	it('imports nothing, and does not try again, while sync runs are off for the run', async () => {
 		features.isFeatureEnabledIn.mockResolvedValue(false);
 
@@ -424,6 +439,45 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 				outcome: HubstaffRunOutcome.FAILED,
 				step: HubstaffSyncStep.CLIENTS,
 				counts: { project: 2 }
+			})
+		);
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+	});
+
+	it('lists the records a step left when it failed for the last time', async () => {
+		hubstaff.importTimeWindow.mockImplementation(async () => {
+			hubstaff.leave({ entity: 'TimeLog', sourceId: '1', reason: 'locked', recordIds: ['log-1'] });
+			throw new Error('connection reset');
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		const run = await service.get('connection-1', started.id);
+		expect(run.outcome).toBe(HubstaffRunOutcome.FAILED);
+		// Once: the attempts tried again found it again, the last one keeps it
+		expect(run.issues).toEqual([{ entity: 'TimeLog', sourceId: '1', reason: 'locked', recordIds: ['log-1'] }]);
+		expect(run.issuesNotListed).toBe(0);
+	});
+
+	it('does not try again a step whose failure is not to be tried again, keeping what it left', async () => {
+		hubstaff.importTasks.mockImplementationOnce(async () => {
+			hubstaff.leave({ entity: 'Task', sourceId: '7', reason: 'locked' });
+			// A record its import stored may have no map
+			throw Object.assign(new Error('Connection terminated'), { retryable: false });
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(hubstaff.importTasks).toHaveBeenCalledTimes(1);
+		const run = await service.get('connection-1', started.id);
+		expect(run).toEqual(
+			expect.objectContaining({
+				outcome: HubstaffRunOutcome.FAILED,
+				step: HubstaffSyncStep.TASKS,
+				counts: { project: 2, client: 1 },
+				issues: [{ entity: 'Task', sourceId: '7', reason: 'locked' }]
 			})
 		);
 		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();

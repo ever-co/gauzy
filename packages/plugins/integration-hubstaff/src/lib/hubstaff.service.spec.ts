@@ -14,7 +14,7 @@ import {
 	Timesheet,
 	TimeSlot
 } from '@gauzy/core';
-import { HubstaffService, hubstaffSyncCounts } from './hubstaff.service';
+import { HubstaffService, hubstaffSyncCounts, settledAll } from './hubstaff.service';
 
 /**
  * `syncTimeSlots` used `timeSlots.filter(async (slot) => …)`: the callback returns a promise, which is always
@@ -1116,6 +1116,81 @@ describe('HubstaffService — records are created once, one at a time', () => {
 		expect(execute).not.toHaveBeenCalled();
 	});
 
+	it('fails a run’s step for good once a project or task could not be stored with its map', async () => {
+		const execute = jest.fn(async (_command: any): Promise<{ id: string }> => {
+			throw new Error('Connection terminated');
+		});
+		const { service } = build({ execute });
+		jest.spyOn(service, 'fetchIntegration').mockImplementation(async (url: string) => ({
+			project: { name: url }
+		}));
+		const inRun = <T>(work: () => Promise<T>) =>
+			service.collectIssues(() => undefined, work).catch((error: unknown) => error);
+		const projects = () =>
+			service.syncProjects({
+				integrationId: 'integration-1',
+				organizationId: 'org-1',
+				projects: [{ sourceId: '100' }],
+				token: 'token'
+			});
+		const tasks = () =>
+			service.syncTasks({
+				integrationId: 'integration-1',
+				projectId: 'project-a',
+				tasks: [{ id: 1, summary: 'Task', status: 'active' }],
+				organizationId: 'org-1'
+			});
+
+		// The record may be stored with no map: tried again, the step would store it a second time
+		expect(await inRun(projects)).toEqual(expect.objectContaining({ retryable: false }));
+		expect(await inRun(tasks)).toEqual(expect.objectContaining({ retryable: false }));
+		// Outside a run, the import fails as it did
+		expect(await projects().catch((error: unknown) => error)).not.toHaveProperty('retryable');
+	});
+
+	it('tries a run’s step again after a read of Hubstaff failed, which stored nothing', async () => {
+		const { service, execute } = build();
+		jest.spyOn(service, 'fetchIntegration').mockRejectedValue(new Error('socket hang up'));
+
+		const failure = await service
+			.collectIssues(
+				() => undefined,
+				() =>
+					service.syncProjects({
+						integrationId: 'integration-1',
+						organizationId: 'org-1',
+						projects: [{ sourceId: '100' }],
+						token: 'token'
+					})
+			)
+			.catch((error: unknown) => error);
+
+		expect(failure).toBeInstanceOf(Error);
+		expect(failure).not.toHaveProperty('retryable');
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('waits for the screenshots of every project to be imported before failing with one that failed', async () => {
+		const { service } = build();
+		let imported = false;
+		jest.spyOn(service as any, 'eachPage').mockImplementation(async (path: unknown) => {
+			if (String(path).startsWith('projects/1/')) {
+				throw new Error('Connection terminated');
+			}
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			imported = true;
+			return [];
+		});
+
+		const projects = [{ sourceId: '1' }, { sourceId: '2' }];
+		const days = { start: new Date('2026-12-01'), end: new Date('2026-12-02') };
+
+		await expect(
+			(service as any)._handleScreenshots(projects, 'integration-1', 'token', 'org-1', days)
+		).rejects.toBeDefined();
+		expect(imported).toBe(true);
+	});
+
 	it('takes back a client contact whose map could not be written, so trying again creates it once', async () => {
 		const contacts: Array<{ id: string; deleted?: boolean }> = [];
 		let failMap = true;
@@ -1264,5 +1339,26 @@ describe('HubstaffService — records are created once, one at a time', () => {
 
 		const [[command]] = execute.mock.calls as any;
 		expect(command.input.organizationId).toBe('org-first');
+	});
+});
+
+describe('settledAll', () => {
+	it('waits for every import started together, then fails with the first failure', async () => {
+		let done = false;
+		const slow = new Promise((resolve) =>
+			setTimeout(() => {
+				done = true;
+				resolve('slow');
+			}, 20)
+		);
+
+		await expect(settledAll([Promise.reject(new Error('first')), slow])).rejects.toThrow('first');
+		expect(done).toBe(true);
+	});
+
+	it('answers what each import answered, in order', async () => {
+		const later = new Promise((resolve) => setTimeout(() => resolve(2), 5));
+
+		await expect(settledAll([Promise.resolve(1), later])).resolves.toEqual([1, 2]);
 	});
 });

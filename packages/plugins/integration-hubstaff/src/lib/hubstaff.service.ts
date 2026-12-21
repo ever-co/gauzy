@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, HttpException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { AsyncLocalStorage } from 'async_hooks';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, ICommand } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
@@ -195,6 +195,31 @@ export function projectsBySourceId(projectsMap: ReadonlyArray<Pick<IIntegrationM
 
 /** Where the records a run leaves go, while a run imports (see `HubstaffService.collectIssues`). */
 const RUN_ISSUES = new AsyncLocalStorage<(issue: IHubstaffRunIssue) => void>();
+
+/** Whether, while a run imports, a write of a new record and its map failed (see `HubstaffService.storeWithMap`). */
+const RUN_WRITES = new AsyncLocalStorage<{ unmapped: boolean }>();
+
+/**
+ * Waits for every one of some imports started together, then fails with the first failure, if any: no import goes on
+ * after the step it belongs to failed, while the step is tried again or the run ends.
+ *
+ * @param work The imports.
+ * @returns What each answered, in order.
+ */
+export async function settledAll<T>(work: Iterable<Promise<T>>): Promise<T[]> {
+	const results = await Promise.allSettled(work);
+	const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+	if (failed) {
+		throw failed.reason;
+	}
+	return results.map((result) => (result as PromiseFulfilledResult<T>).value);
+}
+
+/** A failure a run's step is not to be tried again for (the operation runtime reads `retryable`). */
+function notToBeTriedAgain(error: unknown): unknown {
+	const failure = error instanceof Error ? error : new Error(String(error));
+	return Object.assign(failure, { retryable: false });
+}
 
 /** A read that locks its row until the transaction ends, where the database locks rows (not SQLite: one writer). */
 function rowLock(): Pick<FindOneOptions, 'lock'> {
@@ -580,7 +605,7 @@ export class HubstaffService {
 
 				/** Third Party Organization Project Map */
 				integrated.push(
-					await this._commandBus.execute(
+					await this.storeWithMap(
 						new IntegrationMapSyncProjectCommand({
 							entity: {
 								name: project.name,
@@ -848,7 +873,7 @@ export class HubstaffService {
 				const { id, user_id } = screenshot;
 				const employee = await this._getEmployeeByHubstaffUserId(user_id, token, integrationId, organizationId);
 				integratedScreenshots.push(
-					await this._commandBus.execute(
+					await this.storeWithMap(
 						new IntegrationMapSyncScreenshotCommand({
 							entity: {
 								employeeId: employee ? employee.gauzyId : null,
@@ -901,7 +926,7 @@ export class HubstaffService {
 				// Step 1: Execute a command to initiate the synchronization process
 				const triggeredEvent = false;
 				integrated.push(
-					await this._commandBus.execute(
+					await this.storeWithMap(
 						new IntegrationMapSyncTaskCommand(
 							{
 								entity: {
@@ -1649,7 +1674,38 @@ export class HubstaffService {
 	 * @param work The import.
 	 */
 	collectIssues<T>(sink: (issue: IHubstaffRunIssue) => void, work: () => Promise<T>): Promise<T> {
-		return RUN_ISSUES.run(sink, work);
+		const writes = { unmapped: false };
+		return RUN_ISSUES.run(sink, () =>
+			RUN_WRITES.run(writes, async () => {
+				try {
+					return await work();
+				} catch (error) {
+					// A record its import stored may have no map: tried again, the import would store it a second time
+					throw writes.unmapped ? notToBeTriedAgain(error) : error;
+				}
+			})
+		);
+	}
+
+	/**
+	 * Sends one of the platform's commands that store a new record, then its map. When it fails, the record may be
+	 * stored with no map, and an import tried again would find no map and store it a second time: within a run, the
+	 * run's step is not tried again (see `collectIssues`). Projects, tasks, activities and screenshots are stored this
+	 * way; a client whose map fails is taken back, and a time log or a person is found again by its time or its email.
+	 *
+	 * @param command The command.
+	 * @returns What it answered.
+	 */
+	private async storeWithMap<T>(command: ICommand): Promise<T> {
+		try {
+			return await this._commandBus.execute(command);
+		} catch (error) {
+			const writes = RUN_WRITES.getStore();
+			if (writes) {
+				writes.unmapped = true;
+			}
+			throw error;
+		}
 	}
 
 	/** Lists logs a session's log grew over but could not join, because a person changed or locked them meanwhile. */
@@ -1923,8 +1979,8 @@ export class HubstaffService {
 	}): Promise<IIntegrationMap[]> {
 		try {
 			const tenantId = RequestContext.currentTenantId();
-			return await Promise.all(
-				await activities.map(async ({ id, site, tracked, user_id, time_slot, task_id }) => {
+			return await settledAll(
+				activities.map(async ({ id, site, tracked, user_id, time_slot, task_id }) => {
 					const time = moment(time_slot).format('HH:mm:ss');
 					const date = moment(time_slot).format('YYYY-MM-DD');
 
@@ -1954,7 +2010,7 @@ export class HubstaffService {
 						organizationId,
 						activityTimestamp: time_slot
 					};
-					return await this._commandBus.execute(
+					return await this.storeWithMap(
 						new IntegrationMapSyncActivityCommand({
 							entity,
 							sourceId: id,
@@ -1992,7 +2048,7 @@ export class HubstaffService {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
 
-			const urlActivitiesMapped = await Promise.all(
+			const urlActivitiesMapped = await settledAll(
 				projectsMap.map(async (project) => {
 					const { gauzyId, sourceId } = project;
 					// Each page is stored before the next is read.
@@ -2042,8 +2098,8 @@ export class HubstaffService {
 			const tenantId = RequestContext.currentTenantId();
 
 			// Map application activities and synchronize them
-			return await Promise.all(
-				await activities.map(async ({ id, name, tracked, user_id, time_slot, task_id }) => {
+			return await settledAll(
+				activities.map(async ({ id, name, tracked, user_id, time_slot, task_id }) => {
 					const time = moment(time_slot).format('HH:mm:ss');
 					const date = moment(time_slot).format('YYYY-MM-DD');
 
@@ -2080,7 +2136,7 @@ export class HubstaffService {
 					};
 
 					// Execute command to sync activity with local database
-					return await this._commandBus.execute(
+					return await this.storeWithMap(
 						new IntegrationMapSyncActivityCommand({
 							entity,
 							sourceId: id,
@@ -2119,7 +2175,7 @@ export class HubstaffService {
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
 
 			// Map application activities for each project and sync
-			const appActivitiesMapped = await Promise.all(
+			const appActivitiesMapped = await settledAll(
 				projectsMap.map(async (project) => {
 					const { gauzyId, sourceId } = project;
 					// Each page is stored before the next is read.
@@ -2229,7 +2285,7 @@ export class HubstaffService {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
 
-			return await Promise.all(
+			return await settledAll(
 				projectsMap.map(async (project) => {
 					const { sourceId } = project;
 					// Each page is stored before the next is read.
