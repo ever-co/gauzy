@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
 import {
@@ -394,7 +395,12 @@ describe('HubstaffService.syncTimeLogs — time an earlier import covers is not 
 		stoppedAt: new Date('2026-11-02T09:10:00Z'),
 		timeSlots: [{ id: 501 }]
 	};
-	const setup = ({ ownMap = null as object | null, overlapping = [] as Array<{ id: string }>, importedIds = [] as string[] } = {}) => {
+	const setup = ({
+		ownMap = null as object | null,
+		overlapping = [] as Array<{ id: string }>,
+		importedIds = [] as string[],
+		slotsMapped = true
+	} = {}) => {
 		const execute = jest.fn(async (command: any) => ({ id: 'map-new', command }));
 		const integrationMaps = {
 			findOneByOptions: jest.fn(async () => {
@@ -403,7 +409,14 @@ describe('HubstaffService.syncTimeLogs — time an earlier import covers is not 
 				}
 				throw new NotFoundException();
 			}),
-			find: jest.fn(async () => importedIds.map((gauzyId) => ({ gauzyId }))),
+			// The session's slots, mapped by an earlier import or not, and the time logs this connection imported
+			find: jest.fn(async ({ where }: any) =>
+				where.entity === 'TimeSlot'
+					? slotsMapped
+						? [{ gauzyId: 'slot-1', sourceId: '501' }]
+						: []
+					: importedIds.map((gauzyId) => ({ gauzyId }))
+			),
 			findOneOrFailByOptions: jest.fn(async () => ({ success: false }))
 		};
 		const timeLogs = { typeOrmTimeLogRepository: { find: jest.fn(async () => overlapping) } };
@@ -460,15 +473,37 @@ describe('HubstaffService.syncTimeLogs — time an earlier import covers is not 
 		expect(command).toBeInstanceOf(IntegrationMapSyncTimeLogCommand);
 	});
 
-	it('reads only this person’s Hubstaff time over the session', async () => {
+	it('reads only this person’s Hubstaff time over all of the session', async () => {
 		const { service, timeLogs } = setup();
 
 		await run(service);
 
 		const [[query]] = timeLogs.typeOrmTimeLogRepository.find.mock.calls as any;
 		expect(query.where).toEqual(
-			expect.objectContaining({ employeeId: 'employee-7', organizationId: 'org-1', source: 'HUBSTAFF' })
+			expect.objectContaining({
+				employeeId: 'employee-7',
+				organizationId: 'org-1',
+				source: 'HUBSTAFF',
+				// A log over part of the session does not hold it: the time it does not hold would be lost
+				startedAt: LessThanOrEqual(session.startedAt),
+				stoppedAt: MoreThanOrEqual(session.stoppedAt)
+			})
 		);
+	});
+
+	it('imports a session whose slots no earlier import mapped, over a log of other work', async () => {
+		// Another task the person switched to within the slot, imported in this run
+		const { service, execute, timeLogs } = setup({
+			overlapping: [{ id: 'log-other-task' }],
+			importedIds: ['log-other-task'],
+			slotsMapped: false
+		});
+
+		await run(service);
+
+		expect(timeLogs.typeOrmTimeLogRepository.find).not.toHaveBeenCalled();
+		const [[command]] = execute.mock.calls as any;
+		expect(command).toBeInstanceOf(IntegrationMapSyncTimeLogCommand);
 	});
 });
 

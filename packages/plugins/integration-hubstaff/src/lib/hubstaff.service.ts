@@ -4,7 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
-import { In, LessThan, MoreThan } from 'typeorm';
+import { In, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import { environment as env } from '@gauzy/config';
 import { isEmpty, isNotEmpty, isObject } from '@gauzy/utils';
 import {
@@ -949,6 +949,7 @@ export class HubstaffService {
 				// imported a second time over the same hours.
 				const covering = await this.earlierImportCovering(
 					String(id),
+					(timeSlots ?? []).map((slot: IHubstaffTimeSlotActivity) => String(slot.id)),
 					employee.gauzyId,
 					startedAt,
 					stoppedAt,
@@ -1000,15 +1001,20 @@ export class HubstaffService {
 
 	/**
 	 * For a session whose id is not mapped yet: the time log this connection imported earlier for the same person over
-	 * any of its time, mapped now under the session's id as well, so nothing is created over it. Imports made before
+	 * all of its time, mapped now under the session's id as well, so nothing is created over it. Imports made before
 	 * sessions were kept per person and task stored a person's touching tasks (and other people's slots) as one log,
-	 * under another slot's id.
+	 * under another slot's id, and mapped each of its slots.
+	 *
+	 * Only such an import counts: one that mapped the session's own slots already. A log of other work stored over
+	 * the same time (another task the person switched to within a slot, imported in this run) holds none of them, and
+	 * the session gets its own log. A log over part of the session only does not hold it either.
 	 *
 	 * @returns The session's map to that time log, or `null` when the session is mapped already or no earlier import
 	 * of this connection covers it.
 	 */
 	private async earlierImportCovering(
 		sourceId: string,
+		slotIds: string[],
 		employeeId: ID,
 		startedAt: Date,
 		stoppedAt: Date,
@@ -1029,6 +1035,20 @@ export class HubstaffService {
 		if (own) {
 			return null;
 		}
+		const slotMaps = slotIds.length
+			? await this._integrationMapService.find({
+					where: {
+						entity: IntegrationEntity.TIME_SLOT,
+						integrationId,
+						organizationId,
+						tenantId,
+						sourceId: In(slotIds)
+					}
+			  })
+			: [];
+		if (!slotMaps.length) {
+			return null;
+		}
 
 		const overlapping = await this._timeLogService.typeOrmTimeLogRepository.find({
 			select: { id: true },
@@ -1037,8 +1057,8 @@ export class HubstaffService {
 				organizationId,
 				employeeId,
 				source: TimeLogSourceEnum.HUBSTAFF,
-				startedAt: LessThan(stoppedAt),
-				stoppedAt: MoreThan(startedAt)
+				startedAt: LessThanOrEqual(startedAt),
+				stoppedAt: MoreThanOrEqual(stoppedAt)
 			},
 			order: { startedAt: 'ASC' }
 		});
