@@ -122,7 +122,10 @@ export class HubstaffSyncStateService {
 		if (!changes) {
 			return current;
 		}
-		await this.write(connection, options);
+		// Linking clients by name switched on or off: its first run waits for a preview to be confirmed again
+		const relink =
+			options.linkClientsByName !== undefined && options.linkClientsByName !== current.linkClientsByName;
+		await this.write(connection, relink ? { ...options, linkClientsConfirmedAt: null } : options);
 		const row = await this.rowOf(connection);
 		// The connection was removed while its options were written: removed for good, its row went with it; removed
 		// (soft), the row stays, and the connection is no longer found. A lookup that fails confirms nothing: it fails

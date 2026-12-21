@@ -47,7 +47,12 @@ export class HubstaffSyncOptionsDTO implements IHubstaffSyncOptionsInput {
 	@Max(fullRunEveryDays.max)
 	fullRunEveryDays?: number;
 
-	@ApiPropertyOptional()
+	@ApiPropertyOptional({
+		description:
+			"Links each new Hubstaff client to the organization's one client contact of the same name, ignoring " +
+			'case and spaces; with several such contacts it links none and lists an issue. Runs leave new clients ' +
+			'until the preview of linking is confirmed, and switching it on or off asks for that preview again.'
+	})
 	@IsOptional()
 	@IsBoolean()
 	linkClientsByName?: boolean;

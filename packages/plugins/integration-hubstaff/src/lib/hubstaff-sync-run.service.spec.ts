@@ -29,6 +29,7 @@ import {
 	outcomeOf,
 	scopeOf
 } from './hubstaff-sync-run.service';
+import { HubstaffClientLinking } from './hubstaff-client-linking';
 
 const CONNECTION = { id: 'connection-1', tenantId: 'tenant-1', organizationId: 'org-1' };
 const OTHER_CONNECTION = { id: 'connection-2', tenantId: 'tenant-1', organizationId: 'org-1' };
@@ -793,6 +794,22 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(states.recordAuthorization.mock.invocationCallOrder[0]).toBeGreaterThan(
 			events.runEnded.mock.invocationCallOrder[1]
 		);
+	});
+
+	it.each([
+		[{ linkClientsByName: false }, HubstaffClientLinking.CREATE],
+		[{ linkClientsByName: true, linkClientsConfirmedAt: null }, HubstaffClientLinking.HOLD],
+		[
+			{ linkClientsByName: true, linkClientsConfirmedAt: new Date('2026-12-01T00:00:00Z') },
+			HubstaffClientLinking.BY_NAME
+		]
+	])("treats new Hubstaff clients as the connection's options %j say: %s", async (options, linking) => {
+		Object.assign(state, options);
+
+		await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(hubstaff.importClients).toHaveBeenCalledWith('123', 'connection-1', 'org-1', expect.anything(), linking);
 	});
 
 	it("tells a connection's expiry once when its mark failed and the last step was tried again", async () => {
