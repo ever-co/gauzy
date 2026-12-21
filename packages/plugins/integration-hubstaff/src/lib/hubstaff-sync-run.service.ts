@@ -41,6 +41,7 @@ import {
 	HUBSTAFF_SYNC_AGGREGATE,
 	HUBSTAFF_SYNC_LEASE_MS,
 	HUBSTAFF_SYNC_OPERATION,
+	HUBSTAFF_SYNC_STEP_RETRY,
 	HubstaffSyncStep,
 	hubstaffSyncRunDefinition,
 	IHubstaffSyncRunInput,
@@ -453,12 +454,14 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			);
 		}
 		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again. The stamp
-		// is the point of no return: a cancel read before it ends the run cancelled; one asked while it is written is
-		// too late, and the run succeeds. The progress is written after the stamp, so a run whose stamp never went
-		// through leaves it where it was, and the next run reads its days again.
+		// is the point of no return: a cancel read before it ends the run cancelled, even one asked while the
+		// authorization was written; one asked while the stamp is written is too late, and the run succeeds. The
+		// progress is written after the stamp, so a run whose stamp never went through leaves it where it was, and the
+		// next run reads its days again.
 		if (!variables.outcome) {
 			await this.refuseIfCancelled(context);
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
+			await this.refuseIfCancelled(context);
 			await this._syncs.recordSyncCompleted(input.integrationId, {
 				tenantId: input.tenantId,
 				organizationId: input.organizationId,
@@ -638,8 +641,13 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			const outcome = outcomeOfRefusal(error);
 			if (!outcome) {
 				// The attempt fails and is tried again from its last checkpoint: what it found since (counts, records left)
-				// it finds again, so only its waiting is kept
-				restore(variables, { ...kept, waitedMs: waited + budget.waitedMs });
+				// it finds again, so only its waiting is kept. The last attempt, and one not to be tried again, keep
+				// the records they left, which no attempt lists again; their counts stay those of the last checkpoint.
+				const last =
+					context.attempt >= HUBSTAFF_SYNC_STEP_RETRY.maxAttempts ||
+					(error as { retryable?: unknown } | undefined)?.retryable === false;
+				const left = last ? { issues: variables.issues, issuesNotListed: variables.issuesNotListed } : {};
+				restore(variables, withoutUndefined({ ...kept, ...left, waitedMs: waited + budget.waitedMs }));
 				await checkpoint().catch(() => undefined);
 				throw error;
 			}
@@ -731,6 +739,13 @@ export function checkedRunInput(input: IHubstaffRunStartInput): {
 
 function isAbsent(value: unknown): boolean {
 	return value === undefined || value === null || value === '';
+}
+
+/** The members of some variables that have a value. */
+function withoutUndefined(variables: IHubstaffSyncRunVariables): IHubstaffSyncRunVariables {
+	return Object.fromEntries(
+		Object.entries(variables).filter(([, value]) => value !== undefined)
+	) as IHubstaffSyncRunVariables;
 }
 
 /** Puts a step's variables back as they were, in place: the runtime persists the object it handed the step. */

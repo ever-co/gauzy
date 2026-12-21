@@ -124,8 +124,9 @@ export class HubstaffSyncStateService {
 		}
 		await this.write(connection, options);
 		const row = await this.rowOf(connection);
-		// The connection was removed while its options were written: its row went with it, and nothing is stored
-		if (!row) {
+		// The connection was removed while its options were written: removed for good, its row went with it; removed
+		// (soft), the row stays, and the connection is no longer found
+		if (!row || !(await this.stillStored(connection))) {
 			throw new NotFoundException('Hubstaff integration not found');
 		}
 		return stateOf(connection.id, row);
