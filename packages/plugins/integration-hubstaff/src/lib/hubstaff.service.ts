@@ -63,6 +63,7 @@ import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
 import {
 	describeHubstaffFailure,
 	formatHubstaffFailure,
+	HubstaffListTooLongException,
 	HubstaffRequestException,
 	keepHubstaffRefusal
 } from './hubstaff-error';
@@ -126,10 +127,7 @@ export function hubstaffSyncCounts(results: ReadonlyArray<Record<string, unknown
  * a shorter range reads fewer records.
  */
 function refuseLongList(bound: IHubstaffListBound): never {
-	throw new HttpException(
-		`Hubstaff list ${bound.path.split('?')[0]} has more than ${HUBSTAFF_MAX_PAGES} pages: import a shorter range`,
-		HttpStatus.UNPROCESSABLE_ENTITY
-	);
+	throw new HubstaffListTooLongException(bound.path.split('?')[0], HUBSTAFF_MAX_PAGES);
 }
 
 @Injectable()

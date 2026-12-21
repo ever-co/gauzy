@@ -312,6 +312,15 @@ describe('HubstaffService — a Hubstaff list is read whole or not at all', () =
 
 		await expect(read).rejects.toMatchObject({ status: HttpStatus.UNPROCESSABLE_ENTITY });
 	});
+
+	it.each([
+		['_handleProjects', (service: any) => service._handleProjects('7', 'integration-1', 'org-1', 'token')],
+		['_handleClients', (service: any) => service._handleClients('7', 'integration-1', 'org-1', 'token')]
+	])('keeps the 422 of a list too long through %s, which wraps its other failures', async (_, handle) => {
+		const service = setup() as any;
+
+		await expect(handle(service)).rejects.toMatchObject({ status: HttpStatus.UNPROCESSABLE_ENTITY });
+	});
 });
 
 describe('HubstaffService — tracked time is imported per person, in windows of seven days', () => {
