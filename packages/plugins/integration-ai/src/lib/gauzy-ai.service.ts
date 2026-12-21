@@ -1,12 +1,14 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
 import { AxiosRequestConfig, AxiosResponse } from 'axios';
 import qs from 'qs';
-import { Observable, firstValueFrom } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import { Observable, defer, firstValueFrom } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import {
 	CreateEmployeeJobApplication,
+	type CreateManyUpworkJobsSearchCriteriaMutation,
+	type DeleteManyUpworkJobsSearchCriteriaMutation,
 	User,
 	Employee,
 	EmployeeJobPostsQuery,
@@ -24,8 +26,6 @@ import {
 } from './sdk/gauzy-ai-sdk';
 import { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-node/core';
 import fetch from 'cross-fetch';
-import * as chalk from 'chalk';
-import FormData from 'form-data';
 import { ApolloClient, CombinedGraphQLErrors, InMemoryCache, gql, HttpLink, ApolloLink } from '@apollo/client/core';
 import type { GraphQLFormattedError } from 'graphql';
 import {
@@ -55,6 +55,13 @@ function graphQLErrorsOf(result: { error?: unknown }): ReadonlyArray<GraphQLForm
 	return CombinedGraphQLErrors.is(result.error) ? result.error.errors : [];
 }
 
+// Partial data does not confirm a write. Apollo 4 reports error, while wire results can include errors.
+function mutationFailed(result: { error?: unknown; errors?: unknown }): boolean {
+	return (
+		result.error != null || (result.errors != null && (!Array.isArray(result.errors) || result.errors.length > 0))
+	);
+}
+
 export interface ImageAnalysisResult {
 	success: boolean;
 	data: {
@@ -73,6 +80,7 @@ export interface ImageAnalysisResult {
 export class GauzyAIService {
 	private readonly _logger = new Logger(GauzyAIService.name);
 	private _client: ApolloClient;
+	/** @deprecated Kept for callers. Request and response logging is disabled. */
 	public logging: boolean = false;
 
 	// For now, we disable Apollo client caching for all GraphQL queries and mutations.
@@ -164,81 +172,35 @@ export class GauzyAIService {
 		/** */
 		const headers: AxiosRequestHeaders = customHeaders();
 
-		if (this.logging) {
-			console.log('Default AxiosRequestConfig Headers: %s', `${JSON.stringify(headers)}`);
-		}
-
 		// Merge the provided options with the default options
 		const mergedOptions: AxiosRequestConfig<T> = {
 			...options,
 			// Inside your sendRequest method, use qs.stringify for custom parameter serialization
 			paramsSerializer: (params) => {
-				// console.log('Customize the serialization of URL parameters', params);
 				if (Object.keys(params).length > 0) {
 					// Customize the serialization of URL parameters as needed
 					return qs.stringify(params, { arrayFormat: 'repeat' });
 				}
 			}
 		};
-		// console.log('Default AxiosRequestConfig Options: %s', `${JSON.stringify(mergedOptions)}`);
 
-		try {
-			return this._http.request<T>({
-				...mergedOptions,
-				url: path,
-				method,
-				headers
-			});
-		} catch (error) {
-			console.log('Error while sending an HTTP request with dynamic configuration.: %s', error);
-			if (error.response) {
-				// Handle HTTP error responses
-				throw new HttpException(error.response.data, error.response.status);
-			} else {
-				// Handle other types of errors (e.g., network issues)
+		// Controllers may log thrown errors. Axios errors can include credentials and employee content.
+		return defer(() => this._http.request<T>({ ...mergedOptions, url: path, method, headers })).pipe(
+			catchError((error: unknown) => {
+				const status = (error as { response?: { status?: number } })?.response?.status;
 				throw new HttpException(
-					'An error occurred while making the request.',
-					HttpStatus.INTERNAL_SERVER_ERROR
+					'Gauzy AI request failed.',
+					typeof status === 'number' && Number.isInteger(status) && status >= 400 && status < 600
+						? status
+						: HttpStatus.INTERNAL_SERVER_ERROR
 				);
-			}
-		}
+			})
+		);
 	}
 
-	/**
-	 * Analyze an image/screenshot using Gauzy AI.
-	 *
-	 * @param files - Array of Buffers representing the uploaded images.
-	 * @returns Promise<any> - The analysis result for the image.
-	 */
-	public async analyzeImage(stream: Buffer, file: any): Promise<ImageAnalysisResult[]> {
-		// Create FormData and append the image data
-		const form = new FormData();
-
-		// Assuming you have an image file or buffer
-		form.append(`files`, stream, {
-			filename: file.filename,
-			contentType: 'application/octet-stream'
-		});
-
-		// Set custom headers
-		const headers = {
-			...form.getHeaders(),
-			'Content-Length': form.getLengthSync().toString()
-			// Add any other headers you need
-		};
-
-		// Set request options
-		const options = {
-			data: form, // Set the request payload
-			params: {}
-		};
-
-		// Call the sendRequest function with the appropriate parameters
-		return await firstValueFrom(
-			this.sendRequest<ImageAnalysisResult[]>('image/process', options, HttpMethodEnum.POST, headers).pipe(
-				map((resp: AxiosResponse<any, any>) => resp.data)
-			)
-		);
+	/** @deprecated A screenshot event has no signed, purpose-bound employee approval. */
+	public async analyzeImage(_stream: Buffer, _file: unknown): Promise<ImageAnalysisResult[]> {
+		throw new ForbiddenException('Use an approved image review.');
 	}
 
 	/**
@@ -259,10 +221,7 @@ export class GauzyAIService {
 					data: params // Set the request payload
 				},
 				HttpMethodEnum.POST
-			).pipe(
-				tap((resp: AxiosResponse<any, any>) => console.log(resp)),
-				map((resp: AxiosResponse<any, any>) => resp.data)
-			)
+			).pipe(map((resp: AxiosResponse<any, any>) => resp.data))
 		);
 	}
 
@@ -279,10 +238,7 @@ export class GauzyAIService {
 				`employee/job/application/generate-proposal/${employeeJobApplicationId}`,
 				{},
 				HttpMethodEnum.POST
-			).pipe(
-				tap((resp: AxiosResponse<any, any>) => console.log(resp)),
-				map((resp: AxiosResponse<any, any>) => resp.data)
-			)
+			).pipe(map((resp: AxiosResponse<any, any>) => resp.data))
 		);
 	}
 
@@ -296,7 +252,6 @@ export class GauzyAIService {
 		// Call the sendRequest function with the appropriate parameters
 		return await firstValueFrom(
 			this.sendRequest<any>(`employee/job/application/${employeeJobApplicationId}`).pipe(
-				tap((resp: AxiosResponse<any, any>) => console.log(resp)),
 				map((resp: AxiosResponse<any, any>) => resp.data)
 			)
 		);
@@ -334,10 +289,6 @@ export class GauzyAIService {
 
 		// First we need to get employee id because we have only externalId
 		const gauzyAIEmployeeId = await this.getEmployeeGauzyAIId(employeeId);
-
-		console.log(
-			`updateEmployeeStatus called. EmployeeId: ${employeeId}. Gauzy AI EmployeeId: ${gauzyAIEmployeeId}`
-		);
 
 		const update: UpdateEmployee = {
 			externalEmployeeId: employeeId,
@@ -387,17 +338,14 @@ export class GauzyAIService {
 
 		// First we need to get employee id because we have only externalId
 		const employeeId = await this.getEmployeeGauzyAIId(input.employeeId);
-		console.log(chalk.green(`Method 'apply' is called. EmployeeId: ${employeeId}`));
 
 		// Next we need to get a job using providerCode and providerJobId
 		const jobPostId = await this.getJobPostId(input.providerCode, input.providerJobId);
-		console.log(chalk.green(`Method 'apply' is called. jobPostId: ${jobPostId}`));
 
 		// Next, we need to find `public employee job post` table record in Gauzy AI to get id of record.
 		// We can find by employeeId and jobPostId
 
 		const employeeJobPostId = await this.getEmployeeJobPostId(employeeId, jobPostId);
-		console.log(chalk.green(`Method 'apply' is called. employeeJobPostId: ${employeeJobPostId}`));
 
 		if (employeeId && jobPostId && employeeJobPostId) {
 			const applicationDate = new Date();
@@ -461,19 +409,13 @@ export class GauzyAIService {
 			// First we need to get employee id because we have only externalId
 			const employeeId = await this.getEmployeeGauzyAIId(input.employeeId);
 
-			console.log(`updateVisibility called. EmployeeId: ${employeeId}`);
-
 			// Next we need to get a job using providerCode and providerJobId
 			const jobPostId = await this.getJobPostId(input.providerCode, input.providerJobId);
-
-			console.log(`updateVisibility called. jobPostId: ${jobPostId}`);
 
 			// Next, we need to find `public employee job post` table record in Gauzy AI to get id of record.
 			// We can find by employeeId and jobPostId
 
 			const employeeJobPostId = await this.getEmployeeJobPostId(employeeId, jobPostId);
-
-			console.log(`updateVisibility called. employeeJobPostId: ${employeeJobPostId}`);
 
 			if (employeeId && jobPostId && employeeJobPostId) {
 				const update: UpdateEmployeeJobPost = {
@@ -537,17 +479,14 @@ export class GauzyAIService {
 
 		// First we need to get employee id because we have only externalId
 		const employeeId = await this.getEmployeeGauzyAIId(input.employeeId);
-		console.log(chalk.green(`updateApplied called. EmployeeId: ${employeeId}`));
 
 		// Next we need to get a job using providerCode and providerJobId
 		const jobPostId = await this.getJobPostId(input.providerCode, input.providerJobId);
-		console.log(chalk.green(`updateApplied called. jobPostId: ${jobPostId}`));
 
 		// Next, we need to find `public employee job post` table record in Gauzy AI to get id of record.
 		// We can find by employeeId and jobPostId
 
 		const employeeJobPostId = await this.getEmployeeJobPostId(employeeId, jobPostId);
-		console.log(chalk.green(`updateApplied called. employeeJobPostId: ${employeeJobPostId}`));
 
 		if (employeeId && jobPostId && employeeJobPostId) {
 			const applicationDate = new Date();
@@ -670,12 +609,6 @@ export class GauzyAIService {
 			return false;
 		}
 
-		console.log(
-			`syncGauzyEmployeeJobSearchCriteria called. Criteria: ${JSON.stringify(
-				criteria
-			)}. Employee: ${JSON.stringify(employee)}`
-		);
-
 		try {
 			const gauzyAIUser: User = await this.syncUser({
 				firstName: employee.user.firstName,
@@ -688,7 +621,6 @@ export class GauzyAIService {
 				isActive: employee.isActive,
 				isArchived: false
 			});
-			console.log(`Synced User ${JSON.stringify(gauzyAIUser)}`);
 			/** */
 			const gauzyAIEmployee: Employee = await this.syncEmployee({
 				externalEmployeeId: employee.id,
@@ -704,7 +636,6 @@ export class GauzyAIService {
 				lastName: employee.user.lastName,
 				userId: gauzyAIUser.id
 			});
-			console.log(`Synced Employee ${JSON.stringify(gauzyAIEmployee)}`);
 
 			// let's delete all criteria for Employee
 
@@ -716,7 +647,7 @@ export class GauzyAIService {
 				}
 			`;
 
-			const deleteMutationResult = await this.mutate({
+			const deletion = await this.mutate<DeleteManyUpworkJobsSearchCriteriaMutation>({
 				mutation: deleteAllCriteriaMutation,
 				variables: {
 					input: {
@@ -735,13 +666,17 @@ export class GauzyAIService {
 				}
 			});
 
-			console.log(
-				`Delete Existed Criterions count: ${JSON.stringify(
-					deleteMutationResult.data.deleteManyUpworkJobsSearchCriteria.deletedCount
-				)}`
-			);
-
-			// now let's create new criteria in Gauzy AI based on Gauzy criterions data
+			const deleted = deletion.data?.deleteManyUpworkJobsSearchCriteria?.deletedCount;
+			// A new employee has zero rows. Missing or invalid counts must stop replacement.
+			if (
+				mutationFailed(deletion) ||
+				typeof deleted !== 'number' ||
+				!Number.isSafeInteger(deleted) ||
+				deleted < 0
+			) {
+				this._logger.warn('Employee search criteria deletion was not confirmed.');
+				return false;
+			}
 
 			if (criteria && criteria.length > 0) {
 				const gauzyAICriteria: UpworkJobsSearchCriterion[] = [];
@@ -768,7 +703,7 @@ export class GauzyAIService {
 					}
 				`;
 
-				const createNewCriteriaResult = await this.mutate({
+				const creation = await this.mutate<CreateManyUpworkJobsSearchCriteriaMutation>({
 					mutation: createManyUpworkJobsSearchCriteriaMutation,
 					variables: {
 						input: {
@@ -776,18 +711,22 @@ export class GauzyAIService {
 						}
 					}
 				});
-
-				console.log(
-					`Create New Criteria result: ${JSON.stringify(
-						createNewCriteriaResult.data.createManyUpworkJobsSearchCriteria
-					)}`
-				);
+				const created = creation.data?.createManyUpworkJobsSearchCriteria;
+				if (
+					mutationFailed(creation) ||
+					!Array.isArray(created) ||
+					created.length !== gauzyAICriteria.length ||
+					created.some((row) => typeof row?.id !== 'string' || !row.id.trim()) ||
+					new Set(created.map((row) => row.id)).size !== created.length
+				) {
+					this._logger.warn('Employee search criteria creation was not confirmed.');
+					return false;
+				}
 			}
 
 			return true;
-		} catch (error) {
-			console.log('Error while synced employee: %s', error?.message);
-			this._logger.error(error);
+		} catch {
+			this._logger.warn('Employee search criteria synchronization failed.');
 			return false;
 		}
 	}
@@ -822,11 +761,10 @@ export class GauzyAIService {
 								isActive: employee.isActive,
 								isArchived: !employee.isActive
 							});
-							console.log(`Synced User ${JSON.stringify(gauzyAIUser)}`);
 
 							try {
 								/**  */
-								const gauzyAIEmployee: Employee = await this.syncEmployee({
+								await this.syncEmployee({
 									externalEmployeeId: employee.id,
 									externalTenantId: employee.tenantId,
 									externalOrgId: employee.organizationId,
@@ -840,25 +778,21 @@ export class GauzyAIService {
 									lastName: employee.user.lastName,
 									userId: gauzyAIUser.id
 								});
-								console.log(`Synced Employee ${JSON.stringify(gauzyAIEmployee)}`);
 							} catch (error) {
-								console.log('Error while syncing employee: %s', error?.message);
-								this._logger.error(error);
+								this._logger.warn('Employee synchronization failed.');
 
 								// Use this (using the "options" parameter):
 								throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
 							}
 						} catch (error) {
-							console.log('Error while syncing user: %s', error?.message);
-							this._logger.error(error);
+							this._logger.warn('User synchronization failed.');
 
 							// Use this (using the "options" parameter):
 							throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
 						}
 					} catch (error) {
 						// Handle errors for each employee if necessary
-						console.error(`Error processing sync employee: ${employee.id}`, error?.message);
-						this._logger.error(error);
+						this._logger.warn('Employee update failed.');
 
 						// Use this (using the "options" parameter):
 						throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
@@ -866,8 +800,8 @@ export class GauzyAIService {
 				})
 			);
 			return true;
-		} catch (error) {
-			console.log('Error while syncing employees: %s', error?.message);
+		} catch {
+			this._logger.warn('Employee synchronization failed.');
 			return false;
 		}
 	}
@@ -881,7 +815,6 @@ export class GauzyAIService {
 		}
 
 		const filters: IGetEmployeeJobPostFilters = data.filters ?? undefined;
-		console.log(`getEmployeesJobPosts. Filters ${JSON.stringify(filters)}`);
 
 		const employeeIdFilter = filters?.employeeIds?.[0] ?? undefined; // Employee ID filter
 		const tenantIdFilter = filters?.tenantId ?? undefined; // Tenant ID filter
@@ -970,12 +903,12 @@ export class GauzyAIService {
 							isApplied: {
 								is: JSON.parse(filters.isApplied)
 							}
-					  }
+						}
 					: {}),
 				...(filters && filters.jobDateCreated
 					? {
 							jobDateCreated: filters.jobDateCreated
-					  }
+						}
 					: {}),
 				...(filters && filters.title
 					? {
@@ -984,28 +917,28 @@ export class GauzyAIService {
 									iLike: `%${filters.title}%`
 								}
 							}
-					  }
+						}
 					: {}),
 				...(filters && filters.jobType
 					? {
 							jobType: {
 								in: filters.jobType
 							}
-					  }
+						}
 					: {}),
 				...(filters && filters.jobStatus
 					? {
 							jobStatus: {
 								in: filters.jobStatus
 							}
-					  }
+						}
 					: {}),
 				...(filters && filters.jobSource
 					? {
 							providerCode: {
 								in: filters.jobSource
 							}
-					  }
+						}
 					: {})
 			};
 
@@ -1035,22 +968,18 @@ export class GauzyAIService {
 				};
 			}
 
-			console.log(`Applying filter: ${JSON.stringify(filter)}`);
-
 			const graphQLPageSize = 50;
 
 			// e.g. if it's page 7 and limit is 10, it mean we need to load first 70 records, i.e. do 2 trips to server because each trip get 50 records
 			const loadCounts = Math.ceil((data.page * data.limit) / graphQLPageSize);
-
-			console.log(`Round trips to Gauzy API: ${loadCounts}`);
 
 			let currentCount = 1;
 
 			let totalCount: number;
 
 			do {
-				const result: ApolloClient.QueryResult<EmployeeJobPostsQuery> =
-					await this.query<EmployeeJobPostsQuery>({
+				const result: ApolloClient.QueryResult<EmployeeJobPostsQuery> = await this.query<EmployeeJobPostsQuery>(
+					{
 						query: employeesQuery,
 						variables: {
 							after: after,
@@ -1063,10 +992,8 @@ export class GauzyAIService {
 							],
 							filter: filter
 						}
-					});
-
-				console.log(graphQLErrorsOf(result));
-				console.log(result.data);
+					}
+				);
 
 				const jobsResponse = result.data.employeeJobPosts.edges.map((it) => {
 					const rec = it.node;
@@ -1103,15 +1030,11 @@ export class GauzyAIService {
 
 				jobResponses.push(...jobsResponse);
 
-				console.log(`Found ${jobsResponse.length} job records. IsContinue: ${isContinue}. After: ${after}`);
-
 				currentCount++;
 			} while (isContinue);
 
 			// Note: possible to do additional client side filtering like below:
 			// jobResponses = _.filter(jobResponses, (it) => it.isActive === true && it.isArchived === false);
-
-			console.log(`getEmployeesJobPosts. Total Count: ${totalCount}. Page ${data.page}`);
 
 			const response: IPagination<IEmployeeJobPost> = {
 				items: this.paginate(jobResponses, data.limit, data.page),
@@ -1119,9 +1042,8 @@ export class GauzyAIService {
 			};
 
 			return response;
-		} catch (error) {
-			console.log('Error while getting employee job posts: %s', error?.message);
-			// this._logger.error(error);
+		} catch {
+			this._logger.warn('Job listing unavailable.');
 			return null;
 		}
 	}
@@ -1252,11 +1174,6 @@ export class GauzyAIService {
 				...(tenantIdApi ? { 'Tenant-Id': tenantIdApi } : {})
 			};
 
-			if (this.logging) {
-				console.log(this._requestConfigProvider.getConfig(), 'Runtime Gauzy AI Integration Config');
-				console.log('Custom Run Time Headers: %s', customHeaders);
-			}
-
 			// Modify the operation context to include the headers
 			operation.setContext(({ headers }) => ({
 				headers: {
@@ -1285,11 +1202,7 @@ export class GauzyAIService {
 		try {
 			const gauzyAIRESTEndpoint = this._configService.get<string>('gauzyAI.gauzyAIRESTEndpoint');
 
-			console.log(chalk.magenta(`GauzyAI REST Endpoint: ${gauzyAIRESTEndpoint}`));
-
 			this.gauzyAIGraphQLEndpoint = this._configService.get<string>('gauzyAI.gauzyAIGraphQLEndpoint');
-
-			console.log(chalk.magenta(`GauzyAI GraphQL Endpoint: ${this.gauzyAIGraphQLEndpoint}`));
 
 			if (this.gauzyAIGraphQLEndpoint && gauzyAIRESTEndpoint) {
 				this._logger.log('Gauzy AI Endpoints (GraphQL & REST) are configured in the environment');
@@ -1333,9 +1246,8 @@ export class GauzyAIService {
 				this._logger.warn('Gauzy AI Endpoints are not configured in the environment');
 				this._client = null;
 			}
-		} catch (err) {
+		} catch {
 			this._logger.warn('Gauzy AI Endpoints are not configured in the environment');
-			this._logger.error(err);
 			this._client = null;
 		}
 	}
@@ -1345,7 +1257,6 @@ export class GauzyAIService {
 	 *  Update existed Gauzy AI Employee record with new data from Gauzy DB
 	 */
 	private async syncEmployee(employee: Employee): Promise<Employee> {
-		console.log('-------------------------- Sync Employee --------------------------', employee);
 		try {
 			// First, let's search by employee.externalEmployeeId (which is Gauzy employeeId)
 			let employeesQuery: DocumentNode<EmployeeQuery> = gql`
@@ -1372,10 +1283,6 @@ export class GauzyAIService {
 			let employeesResponse = employeesQueryResult.data.employees.edges;
 
 			let isAlreadyCreated = employeesResponse.length > 0;
-
-			console.log(
-				`Is Employee ${employee.externalEmployeeId} already exists in Gauzy AI: ${isAlreadyCreated} by externalEmployeeId field`
-			);
 
 			if (!isAlreadyCreated) {
 				// OK, so we can't find by employee.externalEmployeeId value, let's try to search by name
@@ -1408,10 +1315,6 @@ export class GauzyAIService {
 
 				isAlreadyCreated = employeesResponse.length > 0;
 
-				console.log(
-					`Is Employee ${employee.externalEmployeeId} already exists in Gauzy AI: ${isAlreadyCreated} by name fields`
-				);
-
 				if (!isAlreadyCreated) {
 					const createEmployeeMutation: DocumentNode<any> = gql`
 						mutation createOneEmployee($input: CreateOneEmployeeInput!) {
@@ -1440,8 +1343,8 @@ export class GauzyAIService {
 							}
 						});
 						return <Employee>newEmployee.data.createOneEmployee;
-					} catch (error) {
-						console.log('Error while creating employee: %s', error?.message);
+					} catch {
+						this._logger.warn('Employee creation failed.');
 					}
 				}
 			}
@@ -1480,7 +1383,7 @@ export class GauzyAIService {
 
 			return <Employee>employeesResponse[0].node;
 		} catch (error) {
-			console.log('Error while synced employee / user: %s', error?.message);
+			this._logger.warn('Employee synchronization failed.');
 			throw new BadRequestException(error?.message);
 		}
 	}
@@ -1491,7 +1394,6 @@ export class GauzyAIService {
 	 * Update existed Gauzy AI User record with new data from Gauzy DB
 	 */
 	private async syncUser(user: User) {
-		console.log('-------------------------- Sync User --------------------------', user);
 		// First, let's search by user.externalUserId & user.externalTenantId (which is Gauzy userId)
 		let userFilterByExternalFieldsQuery: DocumentNode<UserConnection> = gql`
 			query userFilterByExternalFieldsQuery($externalUserIdFilter: String!, $externalTenantIdFilter: String!) {
@@ -1538,12 +1440,6 @@ export class GauzyAIService {
 			let usersResponse = usersQueryResult.data.users.edges;
 			let isAlreadyCreated = usersQueryResult.data.users.totalCount > 0;
 
-			console.log(
-				`Is User already exists in Gauzy AI: ${isAlreadyCreated} by externalUserId: %s and externalTenantId: %s fields`,
-				user.externalUserId,
-				user.externalTenantId
-			);
-
 			if (!isAlreadyCreated) {
 				/** Create record of user */
 				try {
@@ -1572,12 +1468,11 @@ export class GauzyAIService {
 						}
 					});
 					return <User>newUser.data.createOneUser;
-				} catch (error) {
-					console.error('Error while creating user: %s', error?.message);
+				} catch {
+					this._logger.warn('User creation failed.');
 				}
 			}
 
-			console.log(usersResponse[0].node);
 			/** Update record of user */
 			try {
 				const id = usersResponse[0].node.id;
@@ -1606,15 +1501,13 @@ export class GauzyAIService {
 						}
 					}
 				});
-				console.log(<User>updateUserResponse.data);
 				return <User>updateUserResponse.data.updateOneUser;
-			} catch (error) {
-				console.error('Error while updating user: %s', error?.message);
-				this._logger.error(`Error while updating user: ${error?.message}`);
+			} catch {
+				this._logger.warn('User update failed.');
 			}
 		} catch (error) {
 			// Handle other types of errors (e.g., network errors)
-			console.error('Non-Apollo Client Error while while synced user: %s', error?.message);
+			this._logger.warn('User synchronization failed.');
 			// Use this (using the "options" parameter):
 			throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
 		}
@@ -1693,13 +1586,12 @@ export class GauzyAIService {
 
 				// Return the updated tenant API key information
 				return <UpdateTenantApiKey>updateOneTenantApiKeyResponse.data.updateOneTenantApiKey;
-			} catch (error) {
-				console.error('Error while updating Tenant Api Key: %s', error?.message);
-				this._logger.error(`Error while updating Tenant Api Key: ${error?.message}`);
+			} catch {
+				this._logger.warn('Tenant configuration update failed.');
 			}
 		} catch (error) {
 			// Handle other types of errors (e.g., network errors)
-			console.error('Non-Apollo Client Error while while synced Tenant Api Key: %s', error?.message);
+			this._logger.warn('Tenant configuration synchronization failed.');
 			// Use this (using the "options" parameter):
 			throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
 		}
@@ -1762,7 +1654,7 @@ export class GauzyAIService {
 			return null;
 		} catch (error) {
 			// Handle other types of errors (e.g., network errors)
-			console.error('Non-Apollo Client Error while getting tenant: %s', error?.message);
+			this._logger.warn('Tenant lookup failed.');
 			// Use this (using the "options" parameter):
 			throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
 		}
