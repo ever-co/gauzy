@@ -160,10 +160,11 @@ function headersOf(headers: unknown): Record<string, unknown> | undefined {
 }
 
 /**
- * Whether the outbox holds the facts of this end of a run, read through a transaction's manager once the run's row is
- * locked: a worker that took the run over waits for the read and the appends that follow it, then finds them. A
- * database without row locks (SQLite) runs one write at a time. Each aggregate the facts are about is read (a run has
- * few facts, one per telling, and a connection one per expiry), and their headers matched here.
+ * The facts of this end of a run that the outbox does not hold yet, read through a transaction's manager once the
+ * run's row is locked: a worker that took the run over waits for the read and the appends that follow it, then finds
+ * them. A database without row locks (SQLite) runs one write at a time. Each aggregate the facts are about is read (a
+ * run has few facts, one per telling, and a connection one per expiry), and each fact is matched by its name and the
+ * end it names.
  *
  * @param manager The manager of the transaction the facts are appended in.
  * @param orm The ORM of that manager.
@@ -171,13 +172,13 @@ function headersOf(headers: unknown): Record<string, unknown> | undefined {
  * @param facts The end's facts.
  * @param endId The end's id, as its facts carry it.
  */
-async function isEndOnOutbox(
+async function factsNotOnOutbox(
 	manager: unknown,
 	orm: MultiORMEnum | undefined,
 	runId: ID,
 	facts: IOutboxWriteInput[],
 	endId: ID
-): Promise<boolean> {
+): Promise<IOutboxWriteInput[]> {
 	const locks = !isSqlite() && !isBetterSqlite3();
 	const aggregates = new Map(
 		facts.map(({ tenantId, aggregateType, aggregateId }) => [
@@ -185,25 +186,33 @@ async function isEndOnOutbox(
 			{ tenantId, aggregateType, aggregateId }
 		])
 	);
-	const rows: Array<{ headers?: unknown }> = [];
+	const told = new Set<string>();
+	const tell = (key: string, rows: Array<{ eventName?: string; headers?: unknown }>) => {
+		for (const row of rows) {
+			if (headersOf(row.headers)?.[HUBSTAFF_RUN_END_HEADER] === endId) {
+				told.add(`${key}:${row.eventName}`);
+			}
+		}
+	};
 	if (orm === MultiORMEnum.MikroORM) {
 		const em = manager as MikroOrmEntityManager;
 		if (locks) {
 			await em.findOne(Operation, { id: runId } as never, { lockMode: LockMode.PESSIMISTIC_WRITE });
 		}
-		for (const where of aggregates.values()) {
-			rows.push(...(await em.find(EventOutbox, where as never, { fields: ['headers'] as never })));
+		for (const [key, where] of aggregates) {
+			tell(key, await em.find(EventOutbox, where as never, { fields: ['eventName', 'headers'] as never }));
 		}
 	} else {
 		const typeOrm = manager as EntityManager;
 		if (locks) {
 			await typeOrm.findOne(Operation, { where: { id: runId }, lock: { mode: 'pessimistic_write' } });
 		}
-		for (const where of aggregates.values()) {
-			rows.push(...(await typeOrm.find(EventOutbox, { where, select: { id: true, headers: true } })));
+		for (const [key, where] of aggregates) {
+			const select = { id: true, eventName: true, headers: true };
+			tell(key, await typeOrm.find(EventOutbox, { where, select }));
 		}
 	}
-	return rows.some((row) => headersOf(row.headers)?.[HUBSTAFF_RUN_END_HEADER] === endId);
+	return facts.filter((fact) => !told.has(`${fact.aggregateType}:${fact.aggregateId}:${fact.name}`));
 }
 
 /**
@@ -226,10 +235,10 @@ export class HubstaffSyncEvents {
 	 * fact that cannot be written fails the step, which is tried again; a notice that cannot be sent is logged.
 	 *
 	 * An end with an id (`endId`, kept with the run before its facts are written) is told once: its facts name it, and
-	 * they are appended only while none of the run's facts on the outbox does, read in the same transaction under the
-	 * run's lock. An attempt stopped after writing them and before keeping that it did is then tried again without
-	 * telling the end twice, and a failure told before under the same name, by an attempt or before an operator's
-	 * retry, is another telling. The notice is sent either way: its key sends it once a day.
+	 * each is appended only while the outbox holds no fact of its name about its aggregate that names the end, read in
+	 * the same transaction under the run's lock. An attempt stopped after writing them and before keeping that it did
+	 * is then tried again without telling the end twice, and a failure told before under the same name, by an attempt
+	 * or before an operator's retry, is another telling. The notice is sent either way: its key sends it once a day.
 	 */
 	async runEnded(
 		input: IHubstaffSyncRunInput,
@@ -252,10 +261,10 @@ export class HubstaffSyncEvents {
 
 	private async append(context: IOperationStepContext, facts: IOutboxWriteInput[], endId?: ID): Promise<void> {
 		const each = async (manager: unknown) => {
-			if (endId && (await isEndOnOutbox(manager, context.orm, context.operationId, facts, endId))) {
-				return;
-			}
-			for (const fact of facts) {
+			const missing = endId
+				? await factsNotOnOutbox(manager, context.orm, context.operationId, facts, endId)
+				: facts;
+			for (const fact of missing) {
 				await this._outbox.append(manager as never, fact);
 			}
 		};

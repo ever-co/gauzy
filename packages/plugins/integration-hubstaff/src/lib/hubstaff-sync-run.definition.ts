@@ -114,6 +114,11 @@ export interface IHubstaffSyncRunVariables {
 	/** The id of the run's end, kept before its facts are written, which name it: an attempt tried again finds them. */
 	endId?: string;
 	/**
+	 * Whether the run's end tells the connection's expiry, decided with its id: an attempt tried again tells the same
+	 * facts, whatever the connection's authorization became since.
+	 */
+	endTellsExpiry?: boolean;
+	/**
 	 * The run's failure was its end, kept before it was told: a cancel asked after it is too late, and the run ends
 	 * failed, as its fact tells.
 	 */

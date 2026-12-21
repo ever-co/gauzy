@@ -553,18 +553,20 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		}
 		// The run's end facts are written next: one that cannot be written fails the step, which is tried again. Once
 		// written, they are kept with the run, so an attempt tried again after a later failure (the expiry's mark)
-		// appends none again. The end's id is kept before them: an attempt stopped between writing them and keeping
-		// that it did finds them by it on the outbox, and appends none either.
+		// appends none again. The end's id is kept before them, with what they tell: an attempt stopped between
+		// writing them and keeping that it did asks for the same facts, finds them by it on the outbox, and appends
+		// none either.
 		if (!variables.endTold) {
 			if (!variables.endId) {
 				variables.endId = randomUUID();
+				variables.endTellsExpiry = authorizationExpired;
 				await context.checkpointVariables?.();
 			}
 			await this._events.runEnded(
 				input,
 				context,
 				variables,
-				{ outcome: variables.outcome, authorizationExpired },
+				{ outcome: variables.outcome, authorizationExpired: variables.endTellsExpiry === true },
 				{ endId: variables.endId }
 			);
 			variables.endTold = true;
