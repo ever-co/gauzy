@@ -171,7 +171,7 @@ describe('SaveEmployeeCriterionHandler', () => {
 		const handler = new SaveEmployeeCriterionHandler(
 			repository(employee) as any,
 			criteria as any,
-			{ syncGauzyEmployeeJobSearchCriteria: jest.fn() } as any,
+			{ replaceEmployeeSearchCriteria: jest.fn().mockResolvedValue('disabled') } as never,
 			presets as any
 		);
 		return { handler, criteria, presets };
@@ -203,6 +203,7 @@ describe('SaveEmployeeCriterionHandler', () => {
 		expect(criteria.findOneBy).toHaveBeenCalledWith({
 			id: 'foreign-criterion',
 			employeeId: 'employee-1',
+			organizationId: 'organization-1',
 			tenantId: 'tenant-1'
 		});
 		expect(criteria.save).not.toHaveBeenCalled();

@@ -59,7 +59,7 @@ describe('SaveEmployeePresetHandler', () => {
 			} as never,
 			{
 				findOne: jest.fn().mockResolvedValue(employee),
-				manager: { transaction: (work: (local: typeof manager) => Promise<void>) => work(manager) }
+				manager: { transaction: jest.fn().mockImplementation((work) => work(manager)) }
 			} as never,
 			criterionRepository as never,
 			{ replaceEmployeeSearchCriteria: jest.fn().mockResolvedValue('disabled') } as never
@@ -158,7 +158,8 @@ describe('save handlers and optional criteria synchronization', () => {
 		'awaits the entire active snapshot for a %s and reports partial failure',
 		async (kind) => {
 			const { save, sync, criteria, committed } = setup(kind);
-			sync.mockImplementation(async (_employee, load) => {
+			sync.mockImplementation(async (selected, load) => {
+				if (selected.id !== employee.id) throw new Error('Unexpected employee');
 				if (kind === 'preset' && !committed()) throw new Error('transaction still open');
 				await load();
 				return false;
@@ -205,7 +206,8 @@ describe('save handlers and optional criteria synchronization', () => {
 	it('returns the saved criterion only after a confirmed refresh of every active preset', async () => {
 		const { save, sync } = setup('criterion');
 		const accepted = jest.fn();
-		sync.mockImplementationOnce(async (_employee, load) => {
+		sync.mockImplementationOnce(async (selected, load) => {
+			if (selected.id !== employee.id) throw new Error('Unexpected employee');
 			accepted(await load());
 			return true;
 		});
@@ -216,7 +218,8 @@ describe('save handlers and optional criteria synchronization', () => {
 	it('does not accidentally clear all criteria on an empty read or expose upstream failures', async () => {
 		const { save, sync, criteria } = setup('criterion');
 		criteria.find.mockResolvedValue([]);
-		sync.mockImplementationOnce(async (_employee, load) => {
+		sync.mockImplementationOnce(async (selected, load) => {
+			if (selected.id !== employee.id) throw new Error('Unexpected employee');
 			await load();
 			return true;
 		}).mockRejectedValueOnce(new Error('private-response'));
