@@ -301,6 +301,17 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Hubstaff sync runs',
+		code: 'FEATURE_HUBSTAFF_SYNC_RUNS',
+		description:
+			'Hubstaff imports that run in the background, with options per connection, progress, issues and a preview.',
+		image: null,
+		link: 'pages/integrations/hubstaff',
+		status: 'info',
+		icon: 'sync-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Advanced access control',
 		code: 'FEATURE_ADVANCED_ACCESS',
 		description:
