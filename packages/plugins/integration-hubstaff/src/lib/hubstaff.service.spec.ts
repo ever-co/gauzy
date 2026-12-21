@@ -18,7 +18,8 @@ import {
 	TimeSlot
 } from '@gauzy/core';
 import { HubstaffApiClient } from './hubstaff-api.client';
-import { HubstaffService, hubstaffSyncCounts } from './hubstaff.service';
+import { HubstaffAuthorizationExpiredException, HubstaffListTooLongException } from './hubstaff-error';
+import { HubstaffService, hubstaffSyncCounts, settledAll } from './hubstaff.service';
 
 /**
  * `syncTimeSlots` used `timeSlots.filter(async (slot) => …)`: the callback returns a promise, which is always
@@ -47,6 +48,7 @@ describe('HubstaffService.syncTimeSlots', () => {
 		const service = new HubstaffService(
 			{} as never,
 			{ execute } as never,
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never,
@@ -138,6 +140,7 @@ describe('HubstaffService.autoSync — the end of a run is recorded (integration
 			{} as never,
 			{} as never,
 			{ recordSyncCompleted } as never,
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never
@@ -235,6 +238,7 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
 			recording as never,
 			{} as never,
 			{} as never,
+			{} as never,
 			{} as never
 		);
 		jest.spyOn(service as any, '_handleClients').mockResolvedValue([{ id: 'map-1' }]);
@@ -292,7 +296,7 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
 describe('HubstaffService — a Hubstaff list is read whole or not at all', () => {
 	const setup = () => {
 		const service = new HubstaffService(
-			...(Array.from({ length: 13 }, () => ({})) as ConstructorParameters<typeof HubstaffService>)
+			...(Array.from({ length: 14 }, () => ({})) as ConstructorParameters<typeof HubstaffService>)
 		);
 		(service as any)._api = HubstaffApiClient.withClock({} as never, async () => undefined, () => 0);
 		let next = 0;
@@ -344,6 +348,7 @@ describe('HubstaffService — tracked time is imported per person, in windows of
 	});
 	const setup = (pages: Record<string, unknown[]>) => {
 		const service = new HubstaffService(
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never,
@@ -654,7 +659,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			{} as never,
 			{} as never,
 			{} as never,
-			{ typeOrmTimeLogRepository: timeLogRepository } as never
+			{ typeOrmTimeLogRepository: timeLogRepository } as never,
+			{} as never
 		);
 		jest.spyOn(service as any, '_getEmployeeByHubstaffUserId').mockResolvedValue({ gauzyId: 'employee-7' });
 		const slots = jest.spyOn(service, 'syncTimeSlots').mockResolvedValue([]);
@@ -663,6 +669,7 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		const run = (from: string, to: string) =>
 			service.syncTimeLogs([session(from, to)], 'token', 'integration-1', 'org-1', 'project-a');
 		return {
+			service,
 			run,
 			commands,
 			slots,
@@ -946,6 +953,27 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			expect.stringContaining('time log log-1 grew over time logs log-2, which were not joined into it (edited)')
 		);
 		expect(result).toEqual([expect.objectContaining({ id: 'map-new' })]);
+	});
+
+	it("lists in a run's issues the logs a grown log could not join, and the sessions it left", async () => {
+		const joining = setup({
+			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
+			importedIds: ['log-1', 'log-2'],
+			afterGrowth: { 'log-2': { editedAt: at('13:00') } }
+		});
+		const leaving = setup({
+			rows: [row('log-3', '09:00', '09:30', { timesheet: { status: 'APPROVED' } })],
+			importedIds: ['log-3']
+		});
+		const issues: unknown[] = [];
+
+		await joining.service.collectIssues((issue) => issues.push(issue), () => joining.run('09:20', '10:10'));
+		await leaving.service.collectIssues((issue) => issues.push(issue), () => leaving.run('09:00', '10:00'));
+
+		expect(issues).toEqual([
+			expect.objectContaining({ sourceId: '501', reason: 'edited', recordIds: ['log-1', 'log-2'] }),
+			expect.objectContaining({ sourceId: '501', reason: 'locked', recordIds: ['log-3'] })
+		]);
 	});
 
 	it('deletes nothing when a log it grew over was grown past it since, its stamp reading the same', async () => {
@@ -1336,6 +1364,7 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			{} as never,
 			{} as never,
 			{} as never,
+			{} as never,
 			{} as never
 		);
 		return { service, execute };
@@ -1435,6 +1464,190 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			service.syncClients({ integrationId: 'integration-1', organizationId: 'org-1', clients: [{ ...client, id: 'c-broken' }] })
 		).rejects.toBeDefined();
 		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('fails a run’s step for good once a project or task could not be stored with its map', async () => {
+		const execute = jest.fn(async (_command: any): Promise<{ id: string }> => {
+			throw new Error('Connection terminated');
+		});
+		const { service } = build({ execute });
+		jest.spyOn(service, 'fetchIntegration').mockImplementation(async (url: string) => ({
+			project: { name: url }
+		}));
+		const inRun = <T>(work: () => Promise<T>) =>
+			service.collectIssues(() => undefined, work).catch((error: unknown) => error);
+		const projects = () =>
+			service.syncProjects({
+				integrationId: 'integration-1',
+				organizationId: 'org-1',
+				projects: [{ sourceId: '100' }],
+				token: 'token'
+			});
+		const tasks = () =>
+			service.syncTasks({
+				integrationId: 'integration-1',
+				projectId: 'project-a',
+				tasks: [{ id: 1, summary: 'Task', status: 'active' }],
+				organizationId: 'org-1'
+			});
+
+		// The record may be stored with no map: tried again, the step would store it a second time
+		expect(await inRun(projects)).toEqual(expect.objectContaining({ retryable: false }));
+		expect(await inRun(tasks)).toEqual(expect.objectContaining({ retryable: false }));
+		// Outside a run, the import fails as it did
+		expect(await projects().catch((error: unknown) => error)).not.toHaveProperty('retryable');
+	});
+
+	it('fails a run’s step for good once a Hubstaff list is too long to read whole', async () => {
+		const { service, execute } = build();
+
+		const failure = await service
+			.collectIssues(
+				() => undefined,
+				async () => {
+					throw new HubstaffListTooLongException('organizations/7/projects', 1000);
+				}
+			)
+			.catch((error: unknown) => error);
+
+		// It is as long the next time: a try would read its 1,000 pages again
+		expect(failure).toEqual(expect.objectContaining({ retryable: false, status: HttpStatus.UNPROCESSABLE_ENTITY }));
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('tries a run’s step again after a read of Hubstaff failed, which stored nothing', async () => {
+		const { service, execute } = build();
+		jest.spyOn(service, 'fetchIntegration').mockRejectedValue(new Error('socket hang up'));
+
+		const failure = await service
+			.collectIssues(
+				() => undefined,
+				() =>
+					service.syncProjects({
+						integrationId: 'integration-1',
+						organizationId: 'org-1',
+						projects: [{ sourceId: '100' }],
+						token: 'token'
+					})
+			)
+			.catch((error: unknown) => error);
+
+		expect(failure).toBeInstanceOf(Error);
+		expect(failure).not.toHaveProperty('retryable');
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('waits for the screenshots of every project to be imported before failing with one that failed', async () => {
+		const { service } = build();
+		let imported = false;
+		jest.spyOn(service as any, 'eachPage').mockImplementation(async (path: unknown) => {
+			if (String(path).startsWith('projects/1/')) {
+				throw new Error('Connection terminated');
+			}
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			imported = true;
+			return [];
+		});
+
+		const projects = [{ sourceId: '1' }, { sourceId: '2' }];
+		const days = { start: new Date('2026-12-01'), end: new Date('2026-12-02') };
+
+		await expect(
+			(service as any)._handleScreenshots(projects, 'integration-1', 'token', 'org-1', days)
+		).rejects.toBeDefined();
+		expect(imported).toBe(true);
+	});
+
+	it('takes back a client contact whose map could not be written, so trying again creates it once', async () => {
+		const contacts: Array<{ id: string; deleted?: boolean }> = [];
+		let failMap = true;
+		const execute = jest.fn(async (command: any) => {
+			if (command.input?.sourceId) {
+				if (failMap) {
+					failMap = false;
+					throw new Error('Connection terminated');
+				}
+				return { id: `map-${command.input.sourceId}` };
+			}
+			const contact = { id: `contact-${contacts.length + 1}`, tenantId: 'tenant-1' };
+			contacts.push(contact);
+			return contact;
+		});
+		const findOneByOptions = jest.fn(async () => {
+			throw new NotFoundException();
+		});
+		const softDelete = jest.fn(async ({ id }: { id: string }) => {
+			contacts.filter((contact) => contact.id === id).forEach((contact) => (contact.deleted = true));
+		});
+		const service = new HubstaffService(
+			{} as never,
+			{ execute } as never,
+			{} as never,
+			{} as never,
+			{ findOneByOptions } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never,
+			{} as never
+		);
+		const sync = () =>
+			service.syncClients({
+				integrationId: 'integration-1',
+				organizationId: 'org-1',
+				clients: [{ id: 'c-1', name: 'North', emails: [], phone: '1' }]
+			});
+
+		await expect(sync()).rejects.toThrow('Connection terminated');
+		expect(softDelete).toHaveBeenCalledWith({ id: 'contact-1', tenantId: 'tenant-1' });
+
+		await expect(sync()).resolves.toEqual([{ id: 'map-c-1' }]);
+		expect(contacts.filter((contact) => !contact.deleted)).toEqual([{ id: 'contact-2', tenantId: 'tenant-1' }]);
+	});
+
+	it('fails a run’s step for good once a client contact with no map could not be taken back', async () => {
+		const execute = jest.fn(async (command: any) => {
+			if (command.input?.sourceId) {
+				throw new Error('Connection terminated');
+			}
+			return { id: 'contact-1', tenantId: 'tenant-1' };
+		});
+		const softDelete = jest.fn(async () => {
+			throw new Error('Connection terminated');
+		});
+		const service = new HubstaffService(
+			{} as never,
+			{ execute } as never,
+			{} as never,
+			{} as never,
+			{ findOneByOptions: jest.fn(async () => Promise.reject(new NotFoundException())) } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never,
+			{} as never
+		);
+		jest.spyOn((service as any).logger, 'error').mockImplementation(() => undefined);
+		const sync = () =>
+			service.syncClients({
+				integrationId: 'integration-1',
+				organizationId: 'org-1',
+				clients: [{ id: 'c-1', name: 'North', emails: [], phone: '1' }]
+			});
+
+		// The contact is still there: tried again, the step would create a second one
+		const failure = await service.collectIssues(() => undefined, sync).catch((error: unknown) => error);
+
+		expect(softDelete).toHaveBeenCalled();
+		expect(failure).toEqual(expect.objectContaining({ retryable: false }));
 	});
 
 	it('looks a person up once when parts of a run meet them at once, and creates nothing when the lookup fails', async () => {
@@ -1608,5 +1821,32 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			})
 		);
 		expect(execute).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('settledAll', () => {
+	it('waits for every import started together, then fails with the first failure', async () => {
+		let done = false;
+		const slow = new Promise((resolve) =>
+			setTimeout(() => {
+				done = true;
+				resolve('slow');
+			}, 20)
+		);
+
+		await expect(settledAll([Promise.reject(new Error('first')), slow])).rejects.toThrow('first');
+		expect(done).toBe(true);
+	});
+
+	it('fails with a refusal of Hubstaff before an ordinary failure of an earlier import', async () => {
+		const refusal = new HubstaffAuthorizationExpiredException();
+
+		await expect(settledAll([Promise.reject(new Error('first')), Promise.reject(refusal)])).rejects.toBe(refusal);
+	});
+
+	it('answers what each import answered, in order', async () => {
+		const later = new Promise((resolve) => setTimeout(() => resolve(2), 5));
+
+		await expect(settledAll([Promise.resolve(1), later])).resolves.toEqual([1, 2]);
 	});
 });
