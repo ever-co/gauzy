@@ -62,6 +62,11 @@ export interface IHubstaffSyncRunInput {
 	startedAt?: string;
 	/** A run of changes: since when a project counts as new, ISO (see `newProjectsSince`). */
 	newProjectsSince?: string;
+	/**
+	 * `false` for a run of a connection of no organization, which keeps no progress: its runs import into whichever
+	 * organization starts them, and its progress would name none. Absent for every other run.
+	 */
+	recordsProgress?: false;
 }
 
 /** A synced project, as the steps after the projects step read it. */

@@ -12,6 +12,7 @@ import {
 	HubstaffAuthorizationState,
 	HubstaffErrorCode,
 	HubstaffRunOutcome,
+	HubstaffSyncMode,
 	ID,
 	IHubstaffRun,
 	IHubstaffRunStartInput,
@@ -120,7 +121,16 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		const asked = checkedRunInput(input);
 		const connection = await this._states.connection(integrationId);
 		const now = Date.now();
-		const state = await this._states.stateFor(connection);
+		// A connection of no organization imports into the organization that starts its run, while its progress would
+		// name none: it continues no progress, so a run of one organization never skips the days of another's
+		const keepsProgress = !!connection.organizationId;
+		const stored = await this._states.stateFor(connection);
+		const state = keepsProgress ? stored : { ...stored, timeWatermark: null, lastFullRunAt: null };
+		if (!keepsProgress && state.syncMode === HubstaffSyncMode.CHANGES && !(asked.start && asked.end)) {
+			throw new BadRequestException(
+				'start and end are needed: a Hubstaff connection of no organization keeps no progress to continue'
+			);
+		}
 		const window = planRunWindow(state, asked, now);
 		const organizationId = connection.organizationId ?? RequestContext.currentOrganizationId();
 		if (!organizationId) {
@@ -141,6 +151,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			organizationId,
 			hubstaffOrganizationId: asked.hubstaffOrganizationId,
 			...window,
+			...(keepsProgress ? {} : { recordsProgress: false as const }),
 			startedAt: new Date(now).toISOString(),
 			...(window.full
 				? {}
@@ -570,7 +581,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		connection: IIntegrationTenant
 	): Promise<void> {
 		const variables = context.variables as IHubstaffSyncRunVariables;
-		if (!input.startedAt || !variables.entities?.activities || !variables.projects?.length) {
+		const recorded = input.recordsProgress !== false && !!input.startedAt;
+		if (!recorded || !variables.entities?.activities || !variables.projects?.length) {
 			return;
 		}
 		try {
