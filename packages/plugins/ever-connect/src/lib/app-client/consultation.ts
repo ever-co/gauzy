@@ -405,15 +405,20 @@ export async function retractTitle(
 	observedAt: number,
 	expiresAt: number,
 	send: typeof fetch | undefined,
-	signal: AbortSignal
+	signal: AbortSignal,
+	ownsLease: () => Promise<boolean>
 ): Promise<void> {
 	const result = await manage(
-		refresh,
+		() => withinDeadline(refresh, signal),
 		grant,
 		send,
 		signal,
 		source,
-		delivery(grant, source, revision + 1, observedAt, expiresAt, null)
+		delivery(grant, source, revision + 1, observedAt, expiresAt, null),
+		async () => {
+			// A grant refresh or clock retry may outlive this claim or the title itself.
+			check((await withinDeadline(ownsLease, signal)) && now() < expiresAt);
+		}
 	);
 	check(result.accepted === true);
 }
@@ -427,43 +432,57 @@ export async function approvedTitle(
 	source: TitleSource = 'evidence',
 	register?: RegisterTitle
 ): Promise<ICompanyTitlePreview | { accepted: true }> {
-	const grant = await refresh();
+	// One deadline covers approval, registration and both attempts. A late store
+	// result must never resume delivery, even if the driver cannot cancel its query.
+	const signal = AbortSignal.timeout(8000);
+	const grant = await withinDeadline(refresh, signal);
+	// Readers and registration receive the original object. A fresh lookup can
+	// still match the approved data while that live object has changed in place.
+	const reviewedGrant = JSON.stringify(grant);
+	const refreshGrant = async () => {
+		const current = await withinDeadline(refresh, signal);
+		check(JSON.stringify(current) === reviewedGrant && JSON.stringify(grant) === reviewedGrant);
+		return current;
+	};
 	const feed = grant[source];
 	check(feed);
 	const revision = change ? Number(change.approval.split('.')[0]) : Date.now();
 	if (!Number.isSafeInteger(revision) || revision > Date.now() || Date.now() - revision > 60000)
 		throw new StaleApproval();
-	const preview = await titlePreview(grant, read, revision, source);
+	const readPreview = () => withinDeadline(() => titlePreview(grant, read, revision, source), signal);
+	const preview = await readPreview();
 	if (!change) {
-		check(JSON.stringify(await refresh()) === JSON.stringify(grant));
+		await refreshGrant();
 		return preview;
 	}
 	if (change.approval !== preview.approval) throw new StaleApproval();
+	check(JSON.stringify(grant) === reviewedGrant);
 	check(change.action === 'withdraw' || (change.action === 'publish' && preview.title));
 	const observed = now();
 	const expiresAt = Math.min(grant.expiresAt, feed.expiresAt, observed + 300);
 	let registered = false;
 	const result = await manage(
-		refresh,
+		refreshGrant,
 		grant,
 		send,
-		AbortSignal.timeout(8000),
+		signal,
 		source,
 		delivery(grant, source, revision, observed, expiresAt, change.action === 'withdraw' ? null : preview.title),
 		async () => {
 			// Only register after the current reviewer and grant have been checked. Persist before
 			// HTTP so an uncertain delivery still gets rechecked. Never create a second obligation on retry.
 			if (change.action === 'publish' && register && !registered) {
-				await register(grant, source, preview.approval, observed, expiresAt);
+				await withinDeadline(() => register(grant, source, preview.approval, observed, expiresAt), signal);
 				registered = true;
-				check(JSON.stringify(await refresh()) === JSON.stringify(grant));
+				await refreshGrant();
 			}
-			// The link and membership refresh can take time. A page may have become private during it.
-			if (
-				change.action === 'publish' &&
-				(await titlePreview(grant, read, revision, source)).approval !== change.approval
-			)
-				throw new StaleApproval();
+			if (change.action === 'publish') {
+				// The page can become private during authorization. In turn, the link, member or
+				// approval can change during the source read, including on a clock retry.
+				const current = await readPreview();
+				if (current.approval !== change.approval) throw new StaleApproval();
+				await refreshGrant();
+			}
 			if (Date.now() - revision > 60000 || Date.now() < revision) throw new StaleApproval();
 		}
 	);
@@ -511,9 +530,9 @@ export type ConsultationIssuer = (
 	signal: AbortSignal
 ) => Promise<unknown>;
 
-// The store may have no native cancellation hook. Release the consultation slot even if
-// a late lookup never settles. Neither a late resolution nor a rejection can resume the turn.
-async function withinDeadline(refresh: Refresh, signal: AbortSignal) {
+// The store may have no native cancellation hook. Release the caller even if
+// a late operation never settles. Neither a late resolution nor a rejection can resume it.
+async function withinDeadline<T>(operation: () => Promise<T>, signal: AbortSignal): Promise<T> {
 	signal.throwIfAborted();
 	let abort: () => void;
 	const cancelled = new Promise<never>((_, reject) => {
@@ -521,7 +540,7 @@ async function withinDeadline(refresh: Refresh, signal: AbortSignal) {
 		signal.addEventListener('abort', abort, { once: true });
 	});
 	try {
-		return await Promise.race([refresh(), cancelled]);
+		return await Promise.race([operation(), cancelled]);
 	} finally {
 		signal.removeEventListener('abort', abort!);
 	}
