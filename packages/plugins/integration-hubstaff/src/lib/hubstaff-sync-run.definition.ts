@@ -103,6 +103,13 @@ export interface IHubstaffSyncRunVariables {
 	newProjects?: string[];
 	/** A run of changes: the projects (Hubstaff ids) whose tasks this run imported. */
 	taskProjects?: string[];
+	/** The run's end facts are on the outbox: an attempt tried again after them appends none again. */
+	endTold?: boolean;
+	/**
+	 * The run's failure was its end, kept before it was told: a cancel asked after it is too late, and the run ends
+	 * failed, as its fact tells.
+	 */
+	failureTold?: boolean;
 }
 
 /** The work of a step. */

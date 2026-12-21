@@ -25,6 +25,7 @@ import {
 	IntegrationTenantSyncService,
 	IOperationStepContext,
 	Operation,
+	OperationLeaseLostError,
 	OperationRegistry,
 	OperationService,
 	RequestContext
@@ -453,10 +454,13 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		context: IOperationStepContext
 	): Promise<Record<string, unknown>> {
 		scopeOf(input);
-		// A run a person cancelled, even while this step waited to be tried again, stamps nothing
-		await this.refuseIfCancelled(context);
-		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
+		// A run a person cancelled, even while this step waited to be tried again, stamps nothing. A run whose sync is
+		// stamped succeeded: an attempt tried again after its end facts failed writes them, whatever was asked since.
+		if (variables.outcome !== HubstaffRunOutcome.SUCCEEDED) {
+			await this.refuseIfCancelled(context);
+			await this.refuseWhileOff(input);
+		}
 		try {
 			return await this.end(input, context, variables);
 		} catch (error) {
@@ -480,12 +484,14 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			authorizationExpired = authorizationState !== HubstaffAuthorizationState.EXPIRED;
 		}
 		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again. The stamp
-		// is the point of no return: a cancel read before it ends the run cancelled; one asked while it is written is
-		// too late, and the run succeeds. The progress is written after the stamp, so a run whose stamp never went
-		// through leaves it where it was, and the next run reads its days again.
+		// is the point of no return: a cancel read before it ends the run cancelled, even one asked while the
+		// authorization was written; one asked while the stamp is written is too late, and the run succeeds. The
+		// progress is written after the stamp, so a run whose stamp never went through leaves it where it was, and the
+		// next run reads its days again.
 		if (!variables.outcome) {
 			await this.refuseIfCancelled(context);
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
+			await this.refuseIfCancelled(context);
 			await this._syncs.recordSyncCompleted(input.integrationId, {
 				tenantId: input.tenantId,
 				organizationId: input.organizationId,
@@ -496,10 +502,19 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			// Kept with the run at once: an attempt tried again after its end facts failed does not stamp it twice
 			await context.checkpointVariables?.();
 		}
-		// The run's end facts are written next: one that cannot be written fails the step, which is tried again
-		await this._events.runEnded(input, context, variables, { outcome: variables.outcome, authorizationExpired });
+		// The run's end facts are written next: one that cannot be written fails the step, which is tried again. Once
+		// written, they are kept with the run, so an attempt tried again after a later failure (the expiry's mark)
+		// appends none again.
+		if (!variables.endTold) {
+			await this._events.runEnded(input, context, variables, {
+				outcome: variables.outcome,
+				authorizationExpired
+			});
+			variables.endTold = true;
+			await context.checkpointVariables?.();
+		}
 		// The connection is marked expired once its fact is written: an attempt whose facts failed leaves it as it was,
-		// so the next attempt tells the expiry still. One whose mark failed tells it again (facts are at least once).
+		// so the next attempt tells the expiry still; one whose mark failed marks it again, telling nothing twice.
 		if (refused) {
 			await this._states.recordAuthorization(
 				connection as IIntegrationTenant,
@@ -541,7 +556,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				await this._states.stateFor(connection)
 			);
 			if (end) {
-				await this._states.recordRunEnd(connection, end);
+				await this._states.recordRunEnd(connection, { ...end, runId: context.operationId });
 			}
 		} catch (error) {
 			this.logger.warn(
@@ -635,8 +650,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	}
 
 	/**
-	 * Tells that the run failed when this attempt's failure ends it: not when the step is tried again, and not when a
-	 * person cancelled the run. What cannot be told is logged: the step's own error is the one the run records.
+	 * Tells that the run failed when this attempt's failure ends it: not when the step is tried again, not when a
+	 * person cancelled the run, and not by a worker that lost the run's lease (the runtime leaves the run to the worker
+	 * that holds it). The failure is kept with the run before it is told: a cancel read before that ends the run
+	 * cancelled, one asked after it is too late, and the run ends failed, as told. What cannot be kept or told is
+	 * logged: the step's own error is the one the run records.
 	 */
 	private async tellFailed(
 		input: IHubstaffSyncRunInput,
@@ -645,9 +663,16 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		error: unknown
 	): Promise<void> {
 		try {
-			if (!isLastAttempt(error, context.attempt) || (await this.cancelledNow(context))) {
+			if (
+				!isLastAttempt(error, context.attempt) ||
+				error instanceof OperationLeaseLostError ||
+				(await this.cancelledNow(context))
+			) {
 				return;
 			}
+			variables.failureTold = true;
+			// A worker that lost the lease cannot keep it, and tells nothing
+			await context.checkpointVariables?.();
 			await this._events.runEnded(input, context, variables, {
 				outcome: HubstaffRunOutcome.FAILED,
 				errorCode: errorCodeOf(error)
@@ -704,8 +729,12 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			const outcome = outcomeOfRefusal(error);
 			if (!outcome) {
 				// The attempt fails and is tried again from its last checkpoint: what it found since (counts, records left)
-				// it finds again, so only its waiting is kept
-				restore(variables, { ...kept, waitedMs: waited + budget.waitedMs });
+				// it finds again, so only its waiting is kept. The last attempt, and one not to be tried again, keep
+				// the records they left, which no attempt lists again; their counts stay those of the last checkpoint.
+				const left = isLastAttempt(error, context.attempt)
+					? { issues: variables.issues, issuesNotListed: variables.issuesNotListed }
+					: {};
+				restore(variables, withoutUndefined({ ...kept, ...left, waitedMs: waited + budget.waitedMs }));
 				await checkpoint().catch(() => undefined);
 				await this.tellFailed(input, context, variables, error);
 				throw error;
@@ -764,7 +793,8 @@ export function outcomeOf(
 		case OperationStatus.CANCELED:
 			return HubstaffRunOutcome.CANCELLED;
 		case OperationStatus.COMPENSATED:
-			return cancelRequested ? HubstaffRunOutcome.CANCELLED : HubstaffRunOutcome.FAILED;
+			// A failure kept before the cancel was asked is the run's end, as its fact tells
+			return cancelRequested && !variables.failureTold ? HubstaffRunOutcome.CANCELLED : HubstaffRunOutcome.FAILED;
 		default:
 			return HubstaffRunOutcome.FAILED;
 	}
@@ -812,6 +842,13 @@ export function checkedRunInput(input: IHubstaffRunStartInput): {
 
 function isAbsent(value: unknown): boolean {
 	return value === undefined || value === null || value === '';
+}
+
+/** The members of some variables that have a value. */
+function withoutUndefined(variables: IHubstaffSyncRunVariables): IHubstaffSyncRunVariables {
+	return Object.fromEntries(
+		Object.entries(variables).filter(([, value]) => value !== undefined)
+	) as IHubstaffSyncRunVariables;
 }
 
 /** Puts a step's variables back as they were, in place: the runtime persists the object it handed the step. */

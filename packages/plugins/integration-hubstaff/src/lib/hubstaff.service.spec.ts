@@ -15,7 +15,7 @@ import {
 	TimeSlot
 } from '@gauzy/core';
 import { HubstaffAuthorizationExpiredException } from './hubstaff-error';
-import { HubstaffService, hubstaffSyncCounts } from './hubstaff.service';
+import { HubstaffService, hubstaffSyncCounts, settledAll } from './hubstaff.service';
 import { HubstaffClientIssue, HubstaffClientLinking } from './hubstaff-client-linking';
 
 /**
@@ -422,7 +422,9 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 	 * `underLock`: what a log holds when a write reads it under its lock, by log id; `timesheet` there is its timesheet
 	 * as read under the timesheet's lock. `afterGrowth`: what they hold once a growth went through. `grownAt`: the log's
 	 * `updatedAt` as stored after the growth. `slotsBefore`: the session's slots stored before the import made its own;
-	 * `slotsAfter`: those stored once it did.
+	 * `slotsAfter`: those stored once it did (each for the session's Hubstaff slots in turn). `mergedSlots`: the slots
+	 * the platform merged into another, each kept one starting at 09:20. `heldSlots`: slots another log holds, by
+	 * slot. `failAfterGrowth`: the growth goes through, then fails.
 	 */
 	const setup = ({
 		rows = [] as ReturnType<typeof row>[],
@@ -433,9 +435,12 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		grownAt = at('12:30'),
 		slotsBefore = ['slot-a', 'slot-b'],
 		slotsAfter = ['slot-a', 'slot-b'],
-		mergedSlots = {} as Record<string, string>
+		mergedSlots = {} as Record<string, string>,
+		heldSlots = {} as Record<string, string>,
+		failAfterGrowth = false
 	} = {}) => {
 		const commands: any[] = [];
+		const repointed: Array<{ entity: unknown; where: any; values: unknown }> = [];
 		let slotReads = 0;
 		const linked = new Map<string, string[]>();
 		const lockedReads: Array<{ entity: unknown; where: unknown }> = [];
@@ -453,7 +458,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 						return owner ? asLocked(owner.id).timesheet : null;
 					}
 					return rows.some((r) => r.id === where.id) ? asLocked(where.id).log : null;
-				}
+				},
+				update: async (where: unknown, values: unknown) => repointed.push({ entity, where, values })
 			}),
 			createQueryBuilder: () => ({
 				relation: () => ({
@@ -469,6 +475,9 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			if (command instanceof TimeLogUpdateCommand && command.options.assertBeforeWrite) {
 				await command.options.assertBeforeWrite(manager as never, asLocked(command.id as string).log as never);
 				Object.assign(underLock, afterGrowth);
+				if (failAfterGrowth) {
+					throw new Error('The timesheet totals could not be recalculated');
+				}
 			}
 			if (command instanceof TimeLogDeleteCommand && command.options.assertBeforeWrite) {
 				const locked = (command.ids as Array<{ id: string }>).map(({ id }) => asLocked(id).log);
@@ -485,7 +494,10 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			}),
 			find: jest.fn(async ({ where }: any) =>
 				where.entity === 'TimeSlot'
-					? (slotReads++ ? slotsAfter : slotsBefore).map((gauzyId) => ({ gauzyId }))
+					? (slotReads++ ? slotsAfter : slotsBefore).map((gauzyId, index) => ({
+							gauzyId,
+							sourceId: ['9001', '9002'][index]
+					  }))
 					: importedIds.map((gauzyId) => ({ id: `map-${gauzyId}`, gauzyId, createdAt: IMPORTED }))
 			),
 			findOneOrFailByOptions: jest.fn(async () => ({ success: true, record: { gauzyId: 'task-900' } })),
@@ -500,11 +512,23 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 				transaction: async (work: (manager: unknown) => Promise<void>) =>
 					work({
 						getRepository: (entity: unknown) => ({
+							// The slots with the logs that hold them: those a growth linked, and those of other logs
+							find: async ({ where }: any) =>
+								(where.id.value as string[]).map((id) => ({
+									id,
+									timeLogs: [
+										...[...linked]
+											.filter(([, ids]) => ids.includes(id))
+											.map(([logId]) => ({ id: logId })),
+										...(heldSlots[id] ? [{ id: heldSlots[id] }] : [])
+									]
+								})),
 							delete: async (where: unknown) => dropped.push({ entity, where }),
 							softDelete: async (where: unknown) => dropped.push({ entity, where })
 						})
 					}),
-				// The platform's slots: one merged into another is deleted, and the one kept has its start
+				// The platform's slots: one merged into another is deleted, and the one kept starts at the start of
+				// its ten minutes
 				getRepository: () => ({
 					find: async ({ where }: any) =>
 						(where.id.value as string[]).map((id) => ({
@@ -512,11 +536,19 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 							deletedAt: mergedSlots[id] ? at('11:00') : null,
 							employeeId: 'employee-7',
 							organizationId: 'org-1',
-							startedAt: `start-of-${id}`
+							startedAt: mergedSlots[id] ? at('09:23') : at('09:20')
 						})),
 					findOne: async ({ where }: any) => {
-						const merged = Object.keys(mergedSlots).find((id) => where.startedAt === `start-of-${id}`);
-						return merged ? { id: mergedSlots[merged] } : null;
+						const kept = [...new Set(Object.values(mergedSlots))];
+						const startsWithin = (start: Date) => {
+							const condition = where.startedAt;
+							if (condition?.type !== 'raw') {
+								return start.getTime() === new Date(condition).getTime();
+							}
+							const { mergedAfter, mergedUpTo } = condition.objectLiteralParameters;
+							return start > new Date(mergedAfter) && start <= new Date(mergedUpTo);
+						};
+						return startsWithin(at('09:20')) && kept.length ? { id: kept[0] } : null;
 					}
 				})
 			}
@@ -552,7 +584,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			errors,
 			integrationMaps,
 			timeLogRepository,
-			dropped
+			dropped,
+			repointed
 		};
 	};
 	const ofType = (commands: any[], type: Function) => commands.filter((command) => command instanceof type);
@@ -638,7 +671,7 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 	});
 
 	it('joins the logs a session bridges: the first grows over them and takes their slots, then the others are deleted (soft)', async () => {
-		const { run, commands, linked, integrationMaps, lockedReads } = setup({
+		const { run, commands, linked, integrationMaps, lockedReads, repointed } = setup({
 			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
 			importedIds: ['log-1', 'log-2']
 		});
@@ -663,7 +696,20 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			reason: 'Joined into time log log-1'
 		});
 		expect(deletion.options.keepTimeSlots).toBe(true);
-		expect(integrationMaps.update).toHaveBeenCalledWith('map-log-2', { gauzyId: 'log-1' });
+		// The maps of the deleted log point at the kept log in the deletion's own write
+		expect(repointed).toEqual([
+			{
+				entity: IntegrationMap,
+				where: expect.objectContaining({
+					entity: 'TimeLog',
+					integrationId: 'integration-1',
+					organizationId: 'org-1'
+				}),
+				values: { gauzyId: 'log-1' }
+			}
+		]);
+		expect(repointed[0].where.gauzyId.value).toEqual(['log-2']);
+		expect(integrationMaps.update).not.toHaveBeenCalledWith('map-log-2', expect.anything());
 	});
 
 	it.each([
@@ -673,7 +719,7 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		['kept log changed by a person', { 'log-1': { updatedAt: at('13:00') } }],
 		['kept log approved', { 'log-1': { timesheet: { status: 'APPROVED' } } }]
 	])('grows nothing and deletes nothing when a joined log is %s by the time it is locked', async (_, underLock) => {
-		const { run, commands, linked, integrationMaps, errors } = setup({
+		const { run, commands, linked, integrationMaps, errors, repointed } = setup({
 			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
 			importedIds: ['log-1', 'log-2'],
 			underLock
@@ -686,13 +732,14 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(ofType(commands, TimeLogDeleteCommand)).toHaveLength(0);
 		expect(ofType(commands, IntegrationMapSyncEntityCommand)).toHaveLength(0);
 		expect(integrationMaps.update).not.toHaveBeenCalled();
+		expect(repointed).toEqual([]);
 		expect(linked.size).toBe(0);
 		expect(errors).not.toHaveBeenCalled();
 		expect(result).toEqual([]);
 	});
 
 	it('keeps the session in the grown log, and says so, when a log it grew over changes before it is deleted', async () => {
-		const { run, commands, linked, errors, integrationMaps } = setup({
+		const { run, commands, linked, errors, repointed } = setup({
 			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
 			importedIds: ['log-1', 'log-2'],
 			afterGrowth: { 'log-2': { editedAt: at('13:00') } }
@@ -703,7 +750,7 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(ofType(commands, TimeLogUpdateCommand)).toHaveLength(1);
 		expect(ofType(commands, TimeLogDeleteCommand)).toHaveLength(1);
 		expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b', 'log-2-slot']);
-		expect(integrationMaps.update).not.toHaveBeenCalledWith('map-log-2', expect.anything());
+		expect(repointed).toEqual([]);
 		expect(errors).toHaveBeenCalledWith(
 			expect.stringContaining('time log log-1 grew over time logs log-2, which were not joined into it (edited)')
 		);
@@ -760,6 +807,36 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(dropped[0].where).toEqual(expect.objectContaining({ entity: 'TimeSlot', integrationId: 'integration-1' }));
 		expect(dropped[0].where.gauzyId.value).toEqual(['slot-b']);
 		expect(dropped[1].where.id.value).toEqual(['slot-b']);
+	});
+
+	it('never takes back a slot the platform gave it from another log, when the growth is refused', async () => {
+		const { run, dropped } = setup({
+			rows: [row('log-1', '09:00', '09:30')],
+			importedIds: ['log-1'],
+			underLock: { 'log-1': { editedAt: at('13:00') } },
+			slotsBefore: ['slot-a'],
+			// The slot of the same person and start that the platform reused holds another log's time
+			heldSlots: { 'slot-b': 'log-9' }
+		});
+
+		await run('09:00', '10:00');
+
+		expect(dropped).toEqual([]);
+	});
+
+	it('keeps the slots a growth holds when the growth fails after it went through', async () => {
+		const { run, dropped, linked } = setup({
+			rows: [row('log-1', '09:00', '09:30')],
+			importedIds: ['log-1'],
+			slotsBefore: [],
+			failAfterGrowth: true
+		});
+
+		// The step is tried again, and finds the session held by the grown log
+		await expect(run('09:00', '10:00')).rejects.toBeDefined();
+
+		expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b']);
+		expect(dropped).toEqual([]);
 	});
 
 	it('leaves a session whose slots could not all be saved, taking back those it made, so the next import tries again', async () => {
@@ -839,7 +916,7 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(slots).not.toHaveBeenCalled();
 	});
 
-	it('maps a session to the combined log that holds the slot one of its slots was merged into', async () => {
+	it('maps a session to the combined log holding the slot one of its slots was merged into', async () => {
 		const { run, commands, slots } = setup({
 			// The platform merged slot-b into another slot of the same ten minutes, which the combined log holds
 			rows: [
@@ -1041,6 +1118,81 @@ describe('HubstaffService — records are created once, one at a time', () => {
 		expect(execute).not.toHaveBeenCalled();
 	});
 
+	it('fails a run’s step for good once a project or task could not be stored with its map', async () => {
+		const execute = jest.fn(async (_command: any): Promise<{ id: string }> => {
+			throw new Error('Connection terminated');
+		});
+		const { service } = build({ execute });
+		jest.spyOn(service, 'fetchIntegration').mockImplementation(async (url: string) => ({
+			project: { name: url }
+		}));
+		const inRun = <T>(work: () => Promise<T>) =>
+			service.collectIssues(() => undefined, work).catch((error: unknown) => error);
+		const projects = () =>
+			service.syncProjects({
+				integrationId: 'integration-1',
+				organizationId: 'org-1',
+				projects: [{ sourceId: '100' }],
+				token: 'token'
+			});
+		const tasks = () =>
+			service.syncTasks({
+				integrationId: 'integration-1',
+				projectId: 'project-a',
+				tasks: [{ id: 1, summary: 'Task', status: 'active' }],
+				organizationId: 'org-1'
+			});
+
+		// The record may be stored with no map: tried again, the step would store it a second time
+		expect(await inRun(projects)).toEqual(expect.objectContaining({ retryable: false }));
+		expect(await inRun(tasks)).toEqual(expect.objectContaining({ retryable: false }));
+		// Outside a run, the import fails as it did
+		expect(await projects().catch((error: unknown) => error)).not.toHaveProperty('retryable');
+	});
+
+	it('tries a run’s step again after a read of Hubstaff failed, which stored nothing', async () => {
+		const { service, execute } = build();
+		jest.spyOn(service, 'fetchIntegration').mockRejectedValue(new Error('socket hang up'));
+
+		const failure = await service
+			.collectIssues(
+				() => undefined,
+				() =>
+					service.syncProjects({
+						integrationId: 'integration-1',
+						organizationId: 'org-1',
+						projects: [{ sourceId: '100' }],
+						token: 'token'
+					})
+			)
+			.catch((error: unknown) => error);
+
+		expect(failure).toBeInstanceOf(Error);
+		expect(failure).not.toHaveProperty('retryable');
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('waits for the screenshots of every project to be imported before failing with one that failed', async () => {
+		const { service } = build();
+		let imported = false;
+		jest.spyOn(service as any, 'eachPage').mockImplementation(async (path: unknown) => {
+			if (String(path).startsWith('projects/1/')) {
+				throw new Error('Connection terminated');
+			}
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			imported = true;
+			return [];
+		});
+
+		const projects = [{ sourceId: '1' }, { sourceId: '2' }];
+		const days = { start: new Date('2026-12-01'), end: new Date('2026-12-02') };
+
+		await expect(
+			(service as any)._handleScreenshots(projects, 'integration-1', 'token', 'org-1', days)
+		).rejects.toBeDefined();
+		expect(imported).toBe(true);
+	});
+
 	it('takes back a client contact whose map could not be written, so trying again creates it once', async () => {
 		const contacts: Array<{ id: string; deleted?: boolean }> = [];
 		let failMap = true;
@@ -1142,14 +1294,19 @@ describe('HubstaffService — records are created once, one at a time', () => {
 
 	it('answers a failed project or organization sync with a fixed message, and logs the error on the server', async () => {
 		const failure = new Error('duplicate key value violates unique constraint: (name)=(Client Alpha)');
-		const { service } = build({
+		const { service, execute } = build({
 			execute: jest.fn(async (_command: any): Promise<{ id: string }> => {
 				throw failure;
 			}),
 			integrationMaps: { findOneByOptions: jest.fn(async () => null) },
 			organizations: { findOneByOptions: jest.fn(async () => null) }
 		});
-		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Hubstaff Org', status: 'active' } });
+		// Each sync reads its own record, so each reaches the write that fails
+		jest.spyOn(service, 'fetchIntegration').mockImplementation(async (url: string) =>
+			url.startsWith('projects/')
+				? { project: { name: 'Hubstaff Project' } }
+				: { organization: { name: 'Hubstaff Org', status: 'active' } }
+		);
 		const warn = jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
 
 		const projects = await service
@@ -1167,7 +1324,14 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			expect(refusal.getResponse()).toEqual(expect.objectContaining({ message: `Could not sync the Hubstaff ${entity} records` }));
 			expect(JSON.stringify(refusal.getResponse())).not.toContain('Client Alpha');
 		}
-		expect(warn).toHaveBeenCalledWith(expect.stringContaining('Client Alpha'));
+		expect(execute.mock.calls.map(([command]) => command.constructor.name)).toEqual([
+			'IntegrationMapSyncProjectCommand',
+			'IntegrationMapSyncOrganizationCommand'
+		]);
+		for (const entity of ['Project', 'Organization']) {
+			const line = new RegExp(`^Hubstaff ${entity} sync .*Client Alpha`);
+			expect(warn).toHaveBeenCalledWith(expect.stringMatching(line));
+		}
 	});
 
 	it('passes a refusal of Hubstaff through a project or organization sync unchanged', async () => {
@@ -1417,5 +1581,26 @@ describe('HubstaffService.syncClients — new clients linked to the contacts tha
 		expect(issues).toEqual([
 			{ entity: IntegrationEntity.CLIENT, sourceId: 'c-2', reason: HubstaffClientIssue.LINKING_NOT_CONFIRMED }
 		]);
+	});
+});
+
+describe('settledAll', () => {
+	it('waits for every import started together, then fails with the first failure', async () => {
+		let done = false;
+		const slow = new Promise((resolve) =>
+			setTimeout(() => {
+				done = true;
+				resolve('slow');
+			}, 20)
+		);
+
+		await expect(settledAll([Promise.reject(new Error('first')), slow])).rejects.toThrow('first');
+		expect(done).toBe(true);
+	});
+
+	it('answers what each import answered, in order', async () => {
+		const later = new Promise((resolve) => setTimeout(() => resolve(2), 5));
+
+		await expect(settledAll([Promise.resolve(1), later])).resolves.toEqual([1, 2]);
 	});
 });

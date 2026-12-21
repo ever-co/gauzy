@@ -2,7 +2,7 @@ import { inspect } from 'util';
 import { BadRequestException, HttpException, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { of, Subject, throwError } from 'rxjs';
-import { HubstaffErrorCode } from '@gauzy/contracts';
+import { HubstaffErrorCode, IntegrationEnum } from '@gauzy/contracts';
 import { isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
 
 // The service needs four helpers of core, not the whole of it: loading every core module made this spec take minutes.
@@ -59,7 +59,12 @@ function tokenEndpointError(status?: number): AxiosError {
 }
 
 /** The stored settings of one connection, kept in memory, with the repository calls the service makes on them. */
-function storedSettings(values: Partial<Record<string, string>> = {}, options: { dialect?: string } = {}) {
+function storedSettings(
+	values: Partial<Record<string, string>> = {},
+	options: { dialect?: string; provider?: IntegrationEnum } = {}
+) {
+	// The provider of the connection the settings belong to
+	const provider = options.provider ?? IntegrationEnum.HUBSTAFF;
 	const rows = Object.entries({
 		client_id: 'cid',
 		client_secret: SECRETS.clientSecret,
@@ -98,8 +103,12 @@ function storedSettings(values: Partial<Record<string, string>> = {}, options: {
 	};
 
 	const repository = {
-		find: jest.fn(async ({ where }: { where: { integrationId: string; tenantId: string } }) =>
-			rows.filter((row) => row.integrationId === where.integrationId && row.tenantId === where.tenantId).map((row) => ({ ...row }))
+		find: jest.fn(
+			async ({ where }: { where: { integrationId: string; tenantId: string; integration?: { name: string } } }) =>
+				rows
+					.filter((row) => row.integrationId === where.integrationId && row.tenantId === where.tenantId)
+					.filter(() => !where.integration || where.integration.name === provider)
+					.map((row) => ({ ...row }))
 		),
 		update: jest.fn(async ({ id, tenantId }: { id: string; tenantId: string }, { settingsValue }: { settingsValue: string }) => {
 			const row = rows.find((candidate) => candidate.id === id && candidate.tenantId === tenantId);
@@ -185,6 +194,15 @@ describe('HubstaffCredentialService', () => {
 			jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-2');
 
 			await expect(service.connection(CONNECTION)).rejects.toBeInstanceOf(NotFoundException);
+		});
+
+		it('answers 404 for a connection of another provider, and sends its token nowhere', async () => {
+			const { service } = credentials(storedSettings({}, { provider: IntegrationEnum.MakeCom }));
+			const call = hubstaffCall();
+
+			await expect(service.connection(CONNECTION)).rejects.toBeInstanceOf(NotFoundException);
+			await expect(service.withAccessToken(access(), call)).rejects.toBeDefined();
+			expect(call).not.toHaveBeenCalled();
 		});
 
 		it('answers 404 for a connection without a stored access token', async () => {

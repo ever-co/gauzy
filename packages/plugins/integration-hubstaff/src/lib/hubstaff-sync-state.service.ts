@@ -127,8 +127,9 @@ export class HubstaffSyncStateService {
 			options.linkClientsByName !== undefined && options.linkClientsByName !== current.linkClientsByName;
 		await this.write(connection, relink ? { ...options, linkClientsConfirmedAt: null } : options);
 		const row = await this.rowOf(connection);
-		// The connection was removed while its options were written: its row went with it, and nothing is stored
-		if (!row) {
+		// The connection was removed while its options were written: removed for good, its row went with it; removed
+		// (soft), the row stays, and the connection is no longer found
+		if (!row || !(await this.stillStored(connection))) {
 			throw new NotFoundException('Hubstaff integration not found');
 		}
 		return stateOf(connection.id, row);
@@ -163,17 +164,30 @@ export class HubstaffSyncStateService {
 
 	/**
 	 * Records where a run that succeeded ended: the end of the time it read and, for a full run, its start. Neither
-	 * goes back: a run of past days ending before the last run leaves them as they are. A run of another Hubstaff
-	 * organization than the one the progress belongs to replaces it.
+	 * goes back: a run of past days ending before the last run leaves them as they are. The connection's latest run, of
+	 * another Hubstaff organization than the one the progress belongs to, replaces it.
 	 */
 	async recordRunEnd(connection: IIntegrationTenant, end: IHubstaffRunEnd): Promise<void> {
 		const state = await this.stateFor(connection);
 		if (state.hubstaffOrganizationId && state.hubstaffOrganizationId !== end.hubstaffOrganizationId) {
-			await this.write(connection, {
-				timeWatermark: end.watermark,
-				lastFullRunAt: end.fullRunAt ?? null,
-				hubstaffOrganizationId: end.hubstaffOrganizationId
-			});
+			// Only while the run is the connection's latest, and the progress still the organization's it was read
+			// as: a late end of an earlier run (a last step that outlived its lease) leaves what a newer run wrote
+			if (!end.runId || state.lastRunId !== end.runId) {
+				return;
+			}
+			await this._states.update(
+				{
+					integrationId: connection.id,
+					tenantId: connection.tenantId,
+					hubstaffOrganizationId: state.hubstaffOrganizationId,
+					lastRunId: end.runId
+				},
+				{
+					timeWatermark: end.watermark,
+					lastFullRunAt: end.fullRunAt ?? null,
+					hubstaffOrganizationId: end.hubstaffOrganizationId
+				}
+			);
 			return;
 		}
 		const later = (stored: Date | null | undefined, at?: Date) =>

@@ -1,12 +1,17 @@
 import { Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { declareStreamedEvents, GraphqlSubscriptionConsumer, SubscriptionCatalogue } from '@gauzy/core';
-import { HubstaffSyncEvent } from './hubstaff-sync.events';
 
 /**
  * The facts a Hubstaff sync run appends to the outbox: a run's end, and a connection whose authorization expired.
- * They fire once per run at most, and carry ids, days and counts only.
+ * They fire once per run at most, and carry ids, days and counts only. The names are written out, as the subscription
+ * gate reads them (`tools/scripts/subscription-parity-check.mjs`); a spec holds them to `HubstaffSyncEvent`.
  */
-export const HUBSTAFF_STREAMED_EVENTS: readonly string[] = Object.values(HubstaffSyncEvent);
+export const HUBSTAFF_STREAMED_EVENTS: readonly string[] = [
+	'hubstaff_sync_run.succeeded',
+	'hubstaff_sync_run.failed',
+	'hubstaff_sync_run.rate_limited',
+	'hubstaff_connection.authorization_expired'
+];
 
 /**
  * Declares {@link HUBSTAFF_STREAMED_EVENTS} with the subscription catalogue when the module starts.

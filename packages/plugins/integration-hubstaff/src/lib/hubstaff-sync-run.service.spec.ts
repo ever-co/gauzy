@@ -7,7 +7,7 @@ import {
 	IHubstaffSyncState,
 	OperationStatus
 } from '@gauzy/contracts';
-import { OperationService, RequestContext } from '@gauzy/core';
+import { OperationLeaseLostError, OperationService, RequestContext } from '@gauzy/core';
 import { IOperationStore, typeOrmOperationStore } from '@gauzy/core/src/lib/operation/testing/operation-store.harness';
 import { HUBSTAFF_SYNC_WAIT_BUDGET_MS, HubstaffWaitBudget } from './hubstaff-request-pacer';
 import {
@@ -203,7 +203,8 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		// Past days: the run ends at the end of its last day, and is not the last full run
 		expect(states.recordRunEnd).toHaveBeenCalledWith(expect.objectContaining({ id: 'connection-1' }), {
 			watermark: new Date('2026-12-16T00:00:00Z'),
-			hubstaffOrganizationId: '123'
+			hubstaffOrganizationId: '123',
+			runId: started.id
 		});
 		expect(run.full).toBe(true);
 		// The days of the activities and screenshots reach their imports as asked, in the server's time zone, through
@@ -240,6 +241,24 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		// The sync is stamped once: the attempt tried again finds the run succeeded
 		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
 		expect(states.recordRunEnd).toHaveBeenCalledTimes(1);
+	});
+
+	it('ends a run whose sync is stamped succeeded, though it was cancelled while its end facts failed', async () => {
+		events.runEnded.mockImplementationOnce(async () => {
+			const [id] = await runIds();
+			await service.cancel('connection-1', id);
+			throw new Error('connection lost');
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		// Too late after the stamp: the attempt tried again writes the facts, and the run succeeds
+		expect(await service.get('connection-1', started.id)).toEqual(
+			expect.objectContaining({ status: OperationStatus.COMPLETED, outcome: HubstaffRunOutcome.SUCCEEDED })
+		);
+		expect(events.runEnded).toHaveBeenCalledTimes(2);
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
 	});
 
 	it('succeeds only once the sync is stamped, trying the last step again when the stamp fails', async () => {
@@ -315,6 +334,49 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(events.runEnded).not.toHaveBeenCalled();
 	});
 
+	it('ends a run failed, as told, when a cancel is asked once its failure is kept', async () => {
+		syncs.recordSyncCompleted.mockRejectedValue(
+			new ConflictException({ code: 'INTEGRATION_GONE', message: 'removed' })
+		);
+		events.runEnded.mockImplementationOnce(async () => {
+			const [id] = await runIds();
+			await service.cancel('connection-1', id);
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.FAILED);
+		expect(events.runEnded).toHaveBeenCalledTimes(1);
+	});
+
+	it('tells nothing of a failure by a worker that lost the run’s lease', async () => {
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+		events.runEnded.mockClear();
+		const input = { integrationId: 'connection-1', tenantId: 'tenant-1', organizationId: 'org-1', ...RANGE };
+		const context = (checkpointVariables: () => Promise<void>) => ({
+			operationId: started.id,
+			attempt: HUBSTAFF_SYNC_STEP_RETRY.maxAttempts,
+			cancelRequested: async () => false,
+			checkpointVariables
+		});
+		const lost = () => new OperationLeaseLostError(started.id, 'this-worker', 'another-worker');
+
+		// The step's work found the lease lost, or the failure could not be kept for it
+		await (service as any).tellFailed(input, context(async () => undefined), {}, lost());
+		await (service as any).tellFailed(
+			input,
+			context(async () => {
+				throw lost();
+			}),
+			{},
+			new Error('connection reset')
+		);
+
+		expect(events.runEnded).not.toHaveBeenCalled();
+	});
+
 	it('ends a run cancelled after its last step began cancelled, while its sync is not stamped yet', async () => {
 		const cancelledNow = (service as any).cancelledNow.bind(service);
 		let checks = 0;
@@ -334,6 +396,21 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(checks).toBe(3);
 		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
 		expect(events.runEnded).not.toHaveBeenCalled();
+		expect(await service.get('connection-1', started.id)).toEqual(
+			expect.objectContaining({ status: OperationStatus.COMPENSATED, outcome: HubstaffRunOutcome.CANCELLED })
+		);
+	});
+
+	it('ends a run cancelled while its authorization was written cancelled, stamping nothing', async () => {
+		states.recordAuthorization.mockImplementationOnce(async () => {
+			const [id] = await runIds();
+			await service.cancel('connection-1', id);
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
 		expect(await service.get('connection-1', started.id)).toEqual(
 			expect.objectContaining({ status: OperationStatus.COMPENSATED, outcome: HubstaffRunOutcome.CANCELLED })
 		);
@@ -578,6 +655,26 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(hubstaff.importClients).toHaveBeenCalledWith('123', 'connection-1', 'org-1', expect.anything(), linking);
 	});
 
+	it("tells a connection's expiry once when its mark failed and the last step was tried again", async () => {
+		states.recordAuthorization.mockRejectedValueOnce(new Error('connection lost'));
+		hubstaff.importTasks.mockRejectedValueOnce(
+			new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			)
+		);
+
+		await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(events.runEnded).toHaveBeenCalledTimes(1);
+		expect(states.recordAuthorization).toHaveBeenCalledTimes(2);
+		expect(states.recordAuthorization).toHaveBeenLastCalledWith(
+			expect.objectContaining({ id: 'connection-1' }),
+			HubstaffAuthorizationState.EXPIRED
+		);
+	});
+
 	it('tries a failed step again, counting what it imported once', async () => {
 		hubstaff.importClients.mockRejectedValueOnce(new Error('connection reset'));
 
@@ -634,6 +731,45 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(events.runEnded.mock.calls.map(([, , , ending]) => ending)).toEqual([
 			{ outcome: HubstaffRunOutcome.FAILED, errorCode: 'INTEGRATION_GONE' }
 		]);
+	});
+
+	it('lists the records a step left when it failed for the last time', async () => {
+		hubstaff.importTimeWindow.mockImplementation(async () => {
+			hubstaff.leave({ entity: 'TimeLog', sourceId: '1', reason: 'locked', recordIds: ['log-1'] });
+			throw new Error('connection reset');
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		const run = await service.get('connection-1', started.id);
+		expect(run.outcome).toBe(HubstaffRunOutcome.FAILED);
+		// Once: the attempts tried again found it again, the last one keeps it
+		expect(run.issues).toEqual([{ entity: 'TimeLog', sourceId: '1', reason: 'locked', recordIds: ['log-1'] }]);
+		expect(run.issuesNotListed).toBe(0);
+	});
+
+	it('does not try again a step whose failure is not to be tried again, keeping what it left', async () => {
+		hubstaff.importTasks.mockImplementationOnce(async () => {
+			hubstaff.leave({ entity: 'Task', sourceId: '7', reason: 'locked' });
+			// A record its import stored may have no map
+			throw Object.assign(new Error('Connection terminated'), { retryable: false });
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(hubstaff.importTasks).toHaveBeenCalledTimes(1);
+		const run = await service.get('connection-1', started.id);
+		expect(run).toEqual(
+			expect.objectContaining({
+				outcome: HubstaffRunOutcome.FAILED,
+				step: HubstaffSyncStep.TASKS,
+				counts: { project: 2, client: 1 },
+				issues: [{ entity: 'Task', sourceId: '7', reason: 'locked' }]
+			})
+		);
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
 	});
 
 	it('stops a cancelled run between windows of time, keeping what it imported', async () => {
@@ -989,6 +1125,8 @@ describe('Hubstaff sync runs: what is checked', () => {
 		expect(outcomeOf(OperationStatus.FAILED, {})).toBe(HubstaffRunOutcome.FAILED);
 		expect(outcomeOf(OperationStatus.COMPENSATED, {})).toBe(HubstaffRunOutcome.FAILED);
 		expect(outcomeOf(OperationStatus.COMPENSATED, {}, true)).toBe(HubstaffRunOutcome.CANCELLED);
+		// A failure kept before the cancel was asked is the run's end
+		expect(outcomeOf(OperationStatus.COMPENSATED, { failureTold: true }, true)).toBe(HubstaffRunOutcome.FAILED);
 		expect(outcomeOf(OperationStatus.FAILED, {}, true)).toBe(HubstaffRunOutcome.FAILED);
 	});
 
