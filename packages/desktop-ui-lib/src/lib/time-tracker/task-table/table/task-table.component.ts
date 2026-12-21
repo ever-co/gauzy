@@ -102,7 +102,8 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 
 	/**
 	 * Keeps the row selected for the table's actions, as the row itself: it may be a task the timer's task list has not
-	 * loaded. The timer's selection, which the table follows, is not changed by it.
+	 * loaded. The timer's selection, which the table follows, is not changed by it. `TASK_SELECTED` is for the agent
+	 * app's main process, which handles it; the desktop timer's main process has none.
 	 */
 	public handleRowSelection(selectionEvent): void {
 		if (this.isNoRowSelected(selectionEvent)) {
