@@ -644,6 +644,26 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(hubstaff.importTimeWindow).not.toHaveBeenCalled();
 		expect(hubstaff.importScreenshots).not.toHaveBeenCalled();
 		expect((await service.get('connection-1', started.id)).counts).toEqual({ project: 2 });
+		// No time was read: the days it covered are read again once time is synced
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
+		expect(states.recordRunEnd).not.toHaveBeenCalled();
+	});
+
+	it('moves no progress for a run that synced no projects, so read no time', async () => {
+		hubstaff.syncedEntitiesOf.mockResolvedValueOnce({
+			projects: false,
+			tasks: true,
+			activities: true,
+			screenshots: true,
+			clients: true
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+		expect(hubstaff.importTimeWindow).not.toHaveBeenCalled();
+		expect(states.recordRunEnd).not.toHaveBeenCalled();
 	});
 
 	it("lists a connection's runs only, and refuses a cursor it did not answer", async () => {

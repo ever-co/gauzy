@@ -531,5 +531,35 @@ describe('HubstaffSyncStateService', () => {
 				})
 			);
 		});
+
+		it("never moves the latest run's progress at an earlier run's late end, of the same organization", async () => {
+			// Run 2 replaced organization 8's progress with organization 7's
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '8'
+			});
+			await service.recordRun(CONNECTION as never, 'run-2');
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-05T00:00:00Z'),
+				hubstaffOrganizationId: '7',
+				runId: 'run-2'
+			});
+
+			// Run 1 of organization 7 worked its end out against organization 8's progress, and ends now
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-20T00:00:00Z'),
+				fullRunAt: at('2026-12-20T00:00:00Z'),
+				hubstaffOrganizationId: '7',
+				runId: 'run-1'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					hubstaffOrganizationId: '7',
+					timeWatermark: at('2026-12-05T00:00:00Z'),
+					lastFullRunAt: null
+				})
+			);
+		});
 	});
 });
