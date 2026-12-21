@@ -12,6 +12,13 @@ import { CreateTermsNoticeSeenTable1791000095000 } from '../database/migrations/
 import { TERMS_UPDATE_NOTICE_ENV, TermsAcceptanceService } from './terms-acceptance.service';
 import { TermsNoticeSeen } from './terms-notice-seen.entity';
 
+/** The table below is SQLite's, whatever `DB_TYPE` names: the entity picks its column types when it is imported. */
+jest.mock('@gauzy/config', () => ({
+	...jest.requireActual('@gauzy/config'),
+	isPostgres: () => false,
+	isMySQL: () => false
+}));
+
 /** The Terms 1.10.0 of the fixed corpus below apply from this day at the earliest; its Privacy Policy sets none. */
 jest.mock('./terms-notice', () => {
 	const actual = jest.requireActual('./terms-notice');

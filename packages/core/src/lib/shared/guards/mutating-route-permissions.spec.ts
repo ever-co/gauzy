@@ -512,7 +512,8 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// (tenant.service.ts onboardTenant)
 	'TenantController.create',
 	// TermsAcceptanceController: own acceptance: the Terms bind everyone with an account, so every role must be able to
-	// accept them, and to be told of them (PROFILE_EDIT kept VIEWER, CANDIDATE and INTERVIEWER from it). The bodies name
+	// accept them, and to have the day recorded on which they first saw the notice (PROFILE_EDIT is not VIEWER's,
+	// CANDIDATE's or INTERVIEWER's). The bodies name
 	// documents, never a person: the user and the tenant are the credential's, and a third-party application's token is
 	// refused, as PROFILE_EDIT refused it (terms-acceptance.service.ts personInSession)
 	'TermsAcceptanceController.accept',

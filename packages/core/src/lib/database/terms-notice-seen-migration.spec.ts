@@ -1,4 +1,4 @@
-import { DataSource, Logger } from 'typeorm';
+import { DataSource, DataSourceOptions, Logger } from 'typeorm';
 import { CreateTermsNoticeSeenTable1791000095000 } from './migrations/1791000095000-CreateTermsNoticeSeenTable';
 
 /**
@@ -20,10 +20,10 @@ class RecordingLogger implements Logger {
 }
 
 const targets = [
-	{ type: 'better-sqlite3', database: ':memory:' },
-	{ type: 'postgres', url: process.env['MIGRATION_TEST_POSTGRES_URL'] },
-	{ type: 'mysql', url: process.env['MIGRATION_TEST_MYSQL_URL'] }
-].filter(({ database, url }) => database || url);
+	{ type: 'better-sqlite3' as const, database: ':memory:' },
+	{ type: 'postgres' as const, url: process.env['MIGRATION_TEST_POSTGRES_URL'] },
+	{ type: 'mysql' as const, url: process.env['MIGRATION_TEST_MYSQL_URL'] }
+].filter((target): target is typeof target & DataSourceOptions => 'database' in target || !!target.url);
 
 describe.each(targets)('CreateTermsNoticeSeenTable on $type', (target) => {
 	const migration = new CreateTermsNoticeSeenTable1791000095000();
@@ -32,7 +32,7 @@ describe.each(targets)('CreateTermsNoticeSeenTable on $type', (target) => {
 
 	beforeAll(async () => {
 		jest.spyOn(console, 'log').mockImplementation();
-		dataSource = await new DataSource({ ...target, logging: true, logger } as never).initialize();
+		dataSource = await new DataSource({ ...target, logging: true, logger }).initialize();
 	});
 
 	afterAll(async () => {
@@ -67,28 +67,29 @@ describe.each(targets)('CreateTermsNoticeSeenTable on $type', (target) => {
 		await runner.release();
 	});
 
-	it('holds one row per user, document and version', async () => {
+	it('holds one row per user, document and version, and keeps the first for insert-or-ignore', async () => {
 		const runner = dataSource.createQueryRunner();
 		await migration.up(runner);
-		const add = (userId: string, version: string) =>
-			dataSource
-				.createQueryBuilder()
-				.insert()
-				.into(TABLE)
-				.values({
-					userId,
-					version,
-					documentId: 'tos:gauzy',
-					tenantId: 'tenant',
-					firstSeenAt: '2027-01-05 09:30:00.250'
-				})
-				.execute();
+		const insert = (userId: string, version: string, firstSeenAt = '2027-01-05 09:30:00.250') =>
+			dataSource.createQueryBuilder().insert().into(TABLE).values({
+				userId,
+				version,
+				documentId: 'tos:gauzy',
+				tenantId: 'tenant',
+				firstSeenAt
+			});
+		const rows = () => runner.query('SELECT * FROM terms_notice_seen');
 
-		await add('user-1', '1.2.0');
-		await add('user-1', '1.3.0');
-		await add('user-2', '1.2.0');
+		await insert('user-1', '1.2.0').execute();
+		await insert('user-1', '1.3.0').execute();
+		await insert('user-2', '1.2.0').execute();
+		const first = await rows();
 
-		await expect(add('user-1', '1.2.0')).rejects.toThrow();
+		await expect(insert('user-1', '1.2.0').execute()).rejects.toThrow();
+		await insert('user-1', '1.2.0', '2027-02-05 09:30:00.250').orIgnore().execute();
+
+		expect(first).toHaveLength(3);
+		await expect(rows()).resolves.toEqual(first);
 
 		await migration.down(runner);
 		await runner.release();
