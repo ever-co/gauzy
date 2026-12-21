@@ -11,7 +11,7 @@ import { HttpService } from '@nestjs/axios';
 import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import { DataSource, QueryRunner, Repository } from 'typeorm';
-import { ID } from '@gauzy/contracts';
+import { ID, IntegrationEnum } from '@gauzy/contracts';
 import {
 	IntegrationSettingService,
 	isWithinOrganizationBoundary,
@@ -354,8 +354,13 @@ export class HubstaffCredentialService {
 
 	/** Reads the connection's credential settings within its tenant. */
 	private async read(access: HubstaffConnectionAccess): Promise<IStoredCredentials> {
+		// A Hubstaff connection's only: tokens another provider keeps in the same settings are never sent to Hubstaff
 		const rows = await this._integrationSettingService.typeOrmIntegrationSettingRepository.find({
-			where: { integrationId: access.integrationId, tenantId: access.tenantId }
+			where: {
+				integrationId: access.integrationId,
+				tenantId: access.tenantId,
+				integration: { name: IntegrationEnum.HUBSTAFF }
+			}
 		});
 		const ids: IStoredCredentials['ids'] = {};
 		const values: IStoredCredentials['values'] = {};

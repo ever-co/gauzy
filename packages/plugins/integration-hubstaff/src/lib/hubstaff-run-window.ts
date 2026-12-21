@@ -49,6 +49,8 @@ export interface IHubstaffRunEnd {
 	fullRunAt?: Date;
 	/** The Hubstaff organization it read: the progress is that organization's. */
 	hubstaffOrganizationId: string;
+	/** The run: only the connection's latest run replaces another Hubstaff organization's progress. */
+	runId?: string;
 }
 
 /**

@@ -23,6 +23,10 @@ export const HUBSTAFF_PACER_MAX_ENTRIES = 1_000;
  * How long one sync or one page read may still wait for Hubstaff: a "too many requests" pause, a retry's back-off
  * and the spacing between requests all count against it. Once spent, the read ends with
  * {@link HubstaffRateLimitedException} instead of waiting on.
+ *
+ * Only the waits Hubstaff's limits ask for count. The time requests take does not, nor does a renewal of the
+ * connection's token: its lock and its token request each have their own time limit, and a renewal that runs out of
+ * time is no rate limit.
  */
 export class HubstaffWaitBudget {
 	private spentMs = 0;
@@ -120,10 +124,38 @@ interface IPace {
 	/** How many of them wait with each budget: a run's requests share one. */
 	pendingByBudget: Map<HubstaffWaitBudget, number>;
 	/**
-	 * Until when each budget has been charged for waiting on this connection: a wait of its requests up to then is
-	 * taken already, by whichever of them waited for it.
+	 * The times each budget has been charged for waiting on this connection, in order and apart: a wait of its
+	 * requests within them is taken already, by whichever of them waited for it. Times no wait can reach any more
+	 * (before the oldest request waiting in the queue) are dropped.
 	 */
-	chargedUntil: WeakMap<HubstaffWaitBudget, number>;
+	charged: WeakMap<HubstaffWaitBudget, Array<[number, number]>>;
+	/** The end of the latest time any budget was charged for: a connection is remembered until then. */
+	chargedTo: number;
+	/** When each request waiting in the queue began to wait. */
+	waitingSince: number[];
+}
+
+/** How much of the time from `from` to `to` the charged times cover. */
+function coveredMs(charged: ReadonlyArray<readonly [number, number]>, from: number, to: number): number {
+	return charged.reduce((ms, [start, end]) => ms + Math.max(0, Math.min(end, to) - Math.max(start, from)), 0);
+}
+
+/** The charged times with the time from `from` to `to` added: in order, and joined where they meet. */
+function withCharged(
+	charged: ReadonlyArray<readonly [number, number]>,
+	from: number,
+	to: number
+): Array<[number, number]> {
+	const joined: Array<[number, number]> = [];
+	for (const [start, end] of [...charged, [from, to] as const].sort(([a], [b]) => a - b)) {
+		const last = joined[joined.length - 1];
+		if (last && start <= last[1]) {
+			last[1] = Math.max(last[1], end);
+		} else {
+			joined.push([start, end]);
+		}
+	}
+	return joined;
 }
 
 /**
@@ -240,16 +272,17 @@ export class HubstaffRequestPacer {
 		pace.pendingByBudget.set(budget, (pace.pendingByBudget.get(budget) ?? 0) + 1);
 		try {
 			await this.waitInQueue(pace, previous, budget, othersAhead > 0);
-			// A pause can be set while this request sleeps: it is checked again before the request leaves.
+			// A pause can be set while this request sleeps: it is checked again before the request leaves. Each wait is
+			// charged from the time it was worked out at, so what is slept is what was charged.
 			let until = pace.nextAt;
-			let wait = until - this.now();
-			while (wait > 0) {
-				this.charge(pace, budget, this.now(), until, new Date(until));
-				await this.sleep(wait);
+			let from = this.now();
+			while (until > from) {
+				this.charge(pace, budget, from, until, new Date(until));
+				await this.sleep(until - from);
 				if (pace.nextAt <= until) {
 					break;
 				}
-				wait = pace.nextAt - Math.max(this.now(), until);
+				from = Math.max(this.now(), until);
 				until = pace.nextAt;
 			}
 			try {
@@ -296,7 +329,26 @@ export class HubstaffRequestPacer {
 		othersAhead: boolean
 	): Promise<void> {
 		const startedAt = this.now();
-		await new Promise<void>((resolve, reject) => {
+		pace.waitingSince.push(startedAt);
+		try {
+			await this.queued(pace, previous, budget, othersAhead, startedAt);
+			if (othersAhead) {
+				this.charge(pace, budget, startedAt, this.now());
+			}
+		} finally {
+			pace.waitingSince.splice(pace.waitingSince.indexOf(startedAt), 1);
+		}
+	}
+
+	/** Waits for the requests ahead in the queue: see `waitInQueue`. */
+	private queued(
+		pace: IPace,
+		previous: Promise<void>,
+		budget: HubstaffWaitBudget,
+		othersAhead: boolean,
+		startedAt: number
+	): Promise<void> {
+		return new Promise<void>((resolve, reject) => {
 			let settled = false;
 			let timer: ReturnType<typeof setTimeout> | undefined;
 			let stopListening: () => void = () => undefined;
@@ -318,10 +370,14 @@ export class HubstaffRequestPacer {
 					)
 				);
 			// The budget says when nothing is left of it: a request does not check again and again, however little
-			// is left while the requests ahead take their time. A turn come meanwhile still goes first.
+			// is left while the requests ahead take their time. A turn come meanwhile still goes first. Behind another
+			// budget's requests, the time its own requests ahead already paid for is still waited out.
 			stopListening = budget.onExhausted(() => {
 				clearTimeout(timer);
-				timer = setTimeout(outOfTime, 0);
+				const paidUntil = othersAhead
+					? startedAt + coveredMs(pace.charged.get(budget) ?? [], startedAt, Infinity)
+					: 0;
+				timer = setTimeout(outOfTime, Math.max(0, paidUntil - this.now()));
 				(timer as { unref?: () => void }).unref?.();
 			});
 			// Behind another budget's requests, the wait is this budget's own: at most what is left of it. Behind its
@@ -329,7 +385,7 @@ export class HubstaffRequestPacer {
 			if (othersAhead && !settled) {
 				clearTimeout(timer);
 				// The time its own requests ahead already paid for is waited out as well, then what is left
-				const paid = Math.max(0, (pace.chargedUntil.get(budget) ?? 0) - startedAt);
+				const paid = coveredMs(pace.charged.get(budget) ?? [], startedAt, Infinity);
 				timer = setTimeout(outOfTime, paid + budget.remainingMs);
 				(timer as { unref?: () => void }).unref?.();
 			}
@@ -338,9 +394,6 @@ export class HubstaffRequestPacer {
 				(error: unknown) => settle(() => reject(error))
 			);
 		});
-		if (othersAhead) {
-			this.charge(pace, budget, startedAt, this.now());
-		}
 	}
 
 	/**
@@ -352,10 +405,23 @@ export class HubstaffRequestPacer {
 	 * @throws HubstaffRateLimitedException with `until`, when the wait does not fit.
 	 */
 	private charge(pace: IPace, budget: HubstaffWaitBudget, from: number, to: number, until?: Date): void {
-		const charged = pace.chargedUntil.get(budget) ?? -Infinity;
-		const ms = Math.max(0, to - Math.max(from, charged));
+		if (to <= from) {
+			return;
+		}
+		const charged = pace.charged.get(budget) ?? [];
+		const ms = to - from - coveredMs(charged, from, to);
 		budget.spend(until ? ms : Math.min(ms, budget.remainingMs), until);
-		pace.chargedUntil.set(budget, Math.max(charged, to));
+		// No wait reaches back before the oldest request still queued, nor before now
+		const reach = Math.min(this.now(), ...pace.waitingSince);
+		pace.charged.set(
+			budget,
+			withCharged(
+				charged.filter(([, end]) => end > reach),
+				from,
+				to
+			)
+		);
+		pace.chargedTo = Math.max(pace.chargedTo, to);
 	}
 
 	/**
@@ -400,7 +466,9 @@ export class HubstaffRequestPacer {
 			queue: Promise.resolve(),
 			pending: 0,
 			pendingByBudget: new Map(),
-			chargedUntil: new WeakMap()
+			charged: new WeakMap(),
+			chargedTo: 0,
+			waitingSince: []
 		};
 		this.paces.set(key, pace);
 		this.forgetIdle(key);
@@ -409,7 +477,8 @@ export class HubstaffRequestPacer {
 
 	/**
 	 * Forgets the least recently used connections past {@link HUBSTAFF_PACER_MAX_ENTRIES}, only those with no request
-	 * running or queued and no gap or pause still to keep: a busy connection is never forgotten.
+	 * running or queued, no gap or pause still to keep and no wait charged beyond now (a request waiting to be tried
+	 * again): a busy connection is never forgotten, nor a wait charged twice.
 	 *
 	 * @param keep The connection just added.
 	 */
@@ -422,7 +491,7 @@ export class HubstaffRequestPacer {
 			if (this.paces.size <= HUBSTAFF_PACER_MAX_ENTRIES) {
 				return;
 			}
-			if (key !== keep && pace.pending === 0 && pace.nextAt <= now) {
+			if (key !== keep && pace.pending === 0 && pace.nextAt <= now && pace.chargedTo <= now) {
 				this.paces.delete(key);
 			}
 		}
