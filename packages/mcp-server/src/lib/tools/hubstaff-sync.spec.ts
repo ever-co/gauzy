@@ -363,6 +363,20 @@ describe('the Hubstaff sync tools', () => {
 			]);
 		});
 
+		it('refuses a commit without a key, writing nothing', async () => {
+			const answer = await call('hubstaff_sync_start', {
+				integrationId: CONNECTION,
+				hubstaffOrganizationId: '123456',
+				start: '2026-12-01',
+				end: '2026-12-07',
+				preview: false
+			});
+
+			expect(answer.isError).toBe(true);
+			expect(answer.content[0].text).toContain('needs an idempotencyKey');
+			expect(post).not.toHaveBeenCalled();
+		});
+
 		it.each(['acme-1', '        ', '  acme-1  '])(
 			'refuses the key %j, shorter than the start route takes once trimmed, writing nothing',
 			async (idempotencyKey) => {

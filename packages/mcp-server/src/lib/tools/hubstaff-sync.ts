@@ -257,8 +257,9 @@ async function previewStartRun(args: StartRunArgs): Promise<WritePreview> {
  * process of this server, answers the first run instead of starting another, as long as the route keeps the key.
  */
 function startRun(args: StartRunArgs, { idempotencyKey }: WriteCommitContext) {
-	// The route trims the key and keeps none that is blank: the key it would keep is checked, and sent
-	const key = idempotencyKey.trim();
+	// The route trims the key and keeps none that is blank: the key it would keep is checked, and sent. The write
+	// convention refuses a commit without a key before this runs; one that reached it without one is refused here too
+	const key = (idempotencyKey ?? '').trim();
 	if (key.length < SHORTEST_IDEMPOTENCY_KEY) {
 		throw new Error(
 			`The start route takes an idempotencyKey of at least ${SHORTEST_IDEMPOTENCY_KEY} characters, spaces ` +
