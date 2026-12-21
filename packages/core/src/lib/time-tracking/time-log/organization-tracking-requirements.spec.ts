@@ -396,7 +396,7 @@ describe('projectIdFollowingTask', () => {
 		expect(filing).toEqual({ projectId: 'project-web' });
 	});
 
-	it("keeps an entry sent with its task's project in another case as it is: one project, nothing moved", async () => {
+	it("files an entry sent with its task's project in another case under its stored id", async () => {
 		const { manager } = managerOver(FOLLOW_STORE);
 
 		const filing = await projectIdFollowingTask(
@@ -406,7 +406,7 @@ describe('projectIdFollowingTask', () => {
 			FOLLOWS
 		);
 
-		expect(filing).toEqual({ projectId: 'PROJECT-WEB' });
+		expect(filing).toEqual({ projectId: 'project-web' });
 	});
 
 	it("files an entry sent without a project under its task's project, with nothing to say it moved", async () => {

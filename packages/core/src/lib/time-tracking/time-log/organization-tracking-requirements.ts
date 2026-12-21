@@ -167,8 +167,12 @@ export async function projectIdFollowingTask(
 		return { projectId };
 	}
 	const taskProjectId = await projectIdOfTask(manager, employee, taskId);
-	if (!taskProjectId || isSameId(taskProjectId, projectId)) {
+	if (!taskProjectId) {
 		return { projectId };
+	}
+	// The task's project sent in another case is the same project: filed under its stored id, as nothing moved
+	if (isSameId(taskProjectId, projectId)) {
+		return { projectId: taskProjectId };
 	}
 	return projectId ? { projectId: taskProjectId, refiledFromProjectId: projectId } : { projectId: taskProjectId };
 }
