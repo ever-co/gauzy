@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
 import { ActorTypeEnum } from '@gauzy/contracts';
@@ -14,6 +14,7 @@ import {
 	Timesheet,
 	TimeSlot
 } from '@gauzy/core';
+import { HubstaffApiClient } from './hubstaff-api.client';
 import { HubstaffService, hubstaffSyncCounts } from './hubstaff.service';
 
 /**
@@ -285,6 +286,39 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
  * Tracked time is read for the whole Hubstaff organization in windows of at most seven days, and each person's slots
  * become that person's own time logs, in the project they were tracked on.
  */
+describe('HubstaffService — a Hubstaff list is read whole or not at all', () => {
+	const setup = () => {
+		const service = new HubstaffService(
+			...(Array.from({ length: 13 }, () => ({})) as ConstructorParameters<typeof HubstaffService>)
+		);
+		(service as any)._api = HubstaffApiClient.withClock({} as never, async () => undefined, () => 0);
+		let next = 0;
+		// Every page points at another one: the list never ends
+		jest.spyOn(service, 'fetchIntegration').mockImplementation(async () => {
+			next++;
+			return { activities: [{ id: next }], pagination: { next_page_start_id: next } };
+		});
+		jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		return service;
+	};
+
+	afterEach(() => jest.restoreAllMocks());
+
+	it.each(['readAll', 'eachPage'])('fails a %s of a list longer than its bound', async (reader) => {
+		const service = setup() as any;
+		const processed: unknown[] = [];
+
+		const read =
+			reader === 'readAll'
+				? service.readAll('organizations/7/activities?time_slot[start]=2026-11-01', 'activities', 'token')
+				: service.eachPage('organizations/7/activities', 'activities', 'token', async (items: unknown[]) =>
+						processed.push(...items)
+					);
+
+		await expect(read).rejects.toMatchObject({ status: HttpStatus.UNPROCESSABLE_ENTITY });
+	});
+});
+
 describe('HubstaffService — tracked time is imported per person, in windows of seven days', () => {
 	const slot = (id: number, user: number, project: number, startsAt: string) => ({
 		id,
