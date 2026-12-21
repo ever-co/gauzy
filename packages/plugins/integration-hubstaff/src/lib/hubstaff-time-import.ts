@@ -226,7 +226,10 @@ export enum HubstaffSessionIssue {
 	LOCKED = 'locked',
 	/** The log over it was changed by a person after it was imported. */
 	EDITED = 'edited',
-	/** One of its time slots could not be saved: it is not marked imported, and the next import tries it again. */
+	/**
+	 * One of its time slots could not be saved: it is not marked imported, and the next import of its day tries it
+	 * again (a sync run that left one keeps its days for the next full run).
+	 */
 	SLOTS_NOT_SAVED = 'slots-not-saved'
 }
 

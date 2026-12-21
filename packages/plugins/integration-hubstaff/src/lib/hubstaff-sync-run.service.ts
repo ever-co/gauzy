@@ -34,7 +34,14 @@ import { HubstaffService, projectsBySourceId } from './hubstaff.service';
 import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import { HubstaffFeatures } from './hubstaff.features';
 import { activityWindows } from './hubstaff-time-import';
-import { HUBSTAFF_RUN_MAX_DAYS, newProjectsSince, planRunWindow, progressOf, runEndOf } from './hubstaff-run-window';
+import {
+	HUBSTAFF_RUN_MAX_DAYS,
+	newProjectsSince,
+	planRunWindow,
+	progressOf,
+	runEndOf,
+	startOfDay
+} from './hubstaff-run-window';
 import {
 	addCount,
 	addIssue,
@@ -525,7 +532,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				await this._states.stateFor(connection)
 			);
 			if (end) {
-				await this._states.recordRunEnd(connection, { ...end, runId: context.operationId });
+				// A full run that left time to import again counts as full from its first day only: the next full run
+				// reads its days again, while the progress moves on
+				const held =
+					end.fullRunAt && variables.leftForLater ? { fullRunAt: new Date(startOfDay(input.start)) } : {};
+				await this._states.recordRunEnd(connection, { ...end, ...held, runId: context.operationId });
 			}
 		} catch (error) {
 			this.logger.warn(
