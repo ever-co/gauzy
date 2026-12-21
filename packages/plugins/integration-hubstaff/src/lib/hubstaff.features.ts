@@ -17,8 +17,9 @@ export const HUBSTAFF_SYNC_RUNS_FEATURE_ROW = {
 } as const;
 
 /**
- * The feature code, as the platform feature enum: a contributed code is unioned into the closed catalogue at
- * bootstrap, so it is an ordinary string by the time a guard reads it.
+ * The feature code, typed as the platform's feature enum. That enum does not list a code a plugin contributes, and
+ * nothing adds it at run time: the cast only lets the code through where `@FeatureFlag` and the catalogue's input
+ * take the enum. `FeatureFlagGuard` reads it from the route as a string and finds its row in the catalogue by code.
  */
 export const HubstaffFeatures = {
 	SYNC_RUNS: HUBSTAFF_SYNC_RUNS_FEATURE_ROW.code as unknown as FeatureEnum
