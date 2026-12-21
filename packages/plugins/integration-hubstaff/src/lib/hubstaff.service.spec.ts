@@ -38,6 +38,7 @@ describe('HubstaffService.syncTimeSlots', () => {
 			{} as never,
 			{} as never,
 			{} as never,
+			{} as never,
 			{} as never
 		);
 		return (slots: ReturnType<typeof slot>[]) =>
@@ -119,6 +120,7 @@ describe('HubstaffService.autoSync — the end of a run is recorded (integration
 			{} as never,
 			{} as never,
 			{ recordSyncCompleted } as never,
+			{} as never,
 			{} as never
 		);
 		return { service, recordSyncCompleted };
@@ -212,6 +214,7 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
 			{} as never,
 			{} as never,
 			recording as never,
+			{} as never,
 			{} as never
 		);
 		jest.spyOn(service as any, '_handleClients').mockResolvedValue([{ id: 'map-1' }]);

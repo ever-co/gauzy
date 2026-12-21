@@ -28,10 +28,8 @@ import {
 	IActivity,
 	ID,
 	ICreateHubstaffIntegrationInput,
-	IHubstaffOrganizationsResponse,
 	IHubstaffOrganization,
 	IHubstaffProject,
-	IHubstaffProjectsResponse,
 	IHubstaffProjectResponse,
 	IHubstaffTimeSlotActivity,
 	IHubstaffLogFromTimeSlots
@@ -67,14 +65,17 @@ import {
 	describeHubstaffFailure,
 	formatHubstaffFailure,
 	HubstaffRequestException,
-	keepAuthorizationExpired
+	keepHubstaffRefusal
 } from './hubstaff-error';
 import {
 	HubstaffAccess,
+	HubstaffBearerAccess,
 	HubstaffConnectionAccess,
 	HubstaffCredentialService,
 	IHubstaffAccessTokenResponse
 } from './hubstaff-credential.service';
+import { HubstaffApiClient } from './hubstaff-api.client';
+import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 
 export type { HubstaffAccess, IHubstaffAccessTokenResponse } from './hubstaff-credential.service';
 
@@ -129,11 +130,13 @@ export class HubstaffService {
 		private readonly _userService: UserService,
 		private readonly _integrationService: IntegrationService,
 		private readonly _integrationTenantSyncService: IntegrationTenantSyncService,
-		private readonly _credentials: HubstaffCredentialService
+		private readonly _credentials: HubstaffCredentialService,
+		private readonly _api: HubstaffApiClient
 	) {}
 
 	/**
-	 * Fetch data from the Hubstaff API using an HTTP GET request.
+	 * Fetch data from the Hubstaff API using an HTTP GET request: paced per connection, tried again on a passing
+	 * failure, limited to 60 seconds, and waiting for Hubstaff at most as long as the access's budget allows.
 	 *
 	 * With a connection, its stored access token is used, renewed before it ends and when Hubstaff refuses it; a bare
 	 * token (an API client that names no connection) is sent as it is.
@@ -144,28 +147,53 @@ export class HubstaffService {
 	 */
 	async fetchIntegration<T = any>(url: string, token: HubstaffAccess): Promise<any> {
 		if (token instanceof HubstaffConnectionAccess) {
-			return await this._credentials.withAccessToken(token, (accessToken) => this.get<T>(url, accessToken));
+			const key = HubstaffApiClient.paceKey(token, '');
+			return await this._credentials.withAccessToken(token, (accessToken) =>
+				this._api.get<T>(url, accessToken, key, token.budget)
+			);
 		}
-		return await this.get<T>(url, token);
+		const bearer = token instanceof HubstaffBearerAccess ? token : new HubstaffBearerAccess(token);
+		return await this._api.get<T>(url, bearer.token, HubstaffApiClient.paceKey(undefined, bearer.token), bearer.budget);
 	}
 
-	/** One GET with a bearer token; a failure is described by status, method and path only. */
-	private async get<T>(url: string, token: string): Promise<T> {
-		const headers = {
-			Authorization: `Bearer ${token}`
-		};
-		return firstValueFrom(
-			this._httpService.get(url, { headers }).pipe(
-				catchError((error: AxiosError<any>) => {
-					// Only the status, method and path: the transport error carries the bearer token.
-					const failure = describeHubstaffFailure(error);
-					this.logger.warn(formatHubstaffFailure('fetch', failure));
+	/**
+	 * Every record of a Hubstaff list, read page by page (at most 1,000 pages of Hubstaff's largest size).
+	 *
+	 * @param path The list's path, with its own query if any.
+	 * @param member The member of the answer the records are in.
+	 * @param token The access the pages are read with.
+	 */
+	private async readAll<T>(path: string, member: string, token: HubstaffAccess): Promise<T[]> {
+		const items: T[] = [];
+		for await (const page of this._api.pages<T>(path, member, (pagePath) => this.fetchIntegration(pagePath, token))) {
+			items.push(...page.items);
+		}
+		return items;
+	}
 
-					throw new HubstaffRequestException(failure);
-				}),
-				map((response: AxiosResponse<T>) => response.data)
-			)
-		);
+	/**
+	 * Reads a Hubstaff list page by page and processes each page before the next is read, so a long list is never
+	 * held whole.
+	 *
+	 * @param path The list's path, with its own query if any.
+	 * @param member The member of the answer the records are in.
+	 * @param token The access the pages are read with.
+	 * @param process What to do with one page's records.
+	 * @returns What each page's processing answered, in page order.
+	 */
+	private async eachPage<T, R>(
+		path: string,
+		member: string,
+		token: HubstaffAccess,
+		process: (items: T[]) => Promise<R>
+	): Promise<R[]> {
+		const results: R[] = [];
+		for await (const page of this._api.pages<T>(path, member, (pagePath) => this.fetchIntegration(pagePath, token))) {
+			if (page.items.length) {
+				results.push(await process(page.items));
+			}
+		}
+		return results;
 	}
 
 	/**
@@ -184,10 +212,17 @@ export class HubstaffService {
 	 *
 	 * @param integrationId The connection the request names, if any.
 	 * @param token The token the client sent, if any.
+	 * @param budget What the request's calls may wait for Hubstaff in total; a sync's two hours by default.
 	 * @throws NotFoundException when the caller's tenant has no such connection.
 	 */
-	async accessFor(integrationId: ID | undefined, token?: string): Promise<HubstaffAccess> {
-		return integrationId ? await this._credentials.connection(integrationId) : token;
+	async accessFor(
+		integrationId: ID | undefined,
+		token?: string,
+		budget: HubstaffWaitBudget = HubstaffWaitBudget.forSync()
+	): Promise<HubstaffAccess> {
+		return integrationId
+			? await this._credentials.connection(integrationId, { budget })
+			: new HubstaffBearerAccess(token, budget);
 	}
 
 	/**
@@ -349,11 +384,9 @@ export class HubstaffService {
 	 */
 	async fetchOrganizations(token: HubstaffAccess): Promise<IHubstaffOrganization[]> {
 		try {
-			const response = await this.fetchIntegration<IHubstaffOrganizationsResponse>('organizations', token);
-			const { organizations } = response;
-			return organizations;
+			return await this.readAll<IHubstaffOrganization>('organizations', 'organizations', token);
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			// A refused or expired authorization, a limit or Hubstaff's own status keep their answer, never a 500.
 			if (error instanceof HttpException) {
 				throw error;
@@ -380,14 +413,13 @@ export class HubstaffService {
 		token: HubstaffAccess;
 	}): Promise<IHubstaffProject[]> {
 		try {
-			const response = await this.fetchIntegration<IHubstaffProjectsResponse>(
+			return await this.readAll<IHubstaffProject>(
 				`organizations/${organizationId}/projects?status=all&include=clients`,
+				'projects',
 				token
 			);
-			const { projects } = response;
-			return projects;
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			if (error instanceof HttpException) {
 				throw error;
 			}
@@ -460,7 +492,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			console.log(
 				`Error while syncing ${IntegrationEntity.PROJECT} entity for organization (${organizationId}): %s`,
 				error?.message
@@ -516,7 +548,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			console.log(
 				`Error while syncing ${IntegrationEntity.ORGANIZATION} entity (${organizationId}): %s`,
 				error?.message
@@ -589,7 +621,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.CLIENT}`);
 		}
 	}
@@ -637,7 +669,7 @@ export class HubstaffService {
 			}
 			return integratedScreenshots;
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			console.error(`Error syncing screenshots:`, error.message);
 			throw new BadRequestException(`Can't sync ${IntegrationEntity.SCREENSHOT}`, error.message);
 		}
@@ -700,7 +732,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.TASK}`);
 		}
 	}
@@ -731,7 +763,7 @@ export class HubstaffService {
 				}
 			});
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			// If employee is not found in local database, handle the scenario
 			return await this._handleEmployee({
 				user_id,
@@ -794,7 +826,7 @@ export class HubstaffService {
 				startedAt: time_slot
 			}));
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.TIME_SLOT}`);
 		}
 	}
@@ -857,7 +889,7 @@ export class HubstaffService {
 			}
 			return integratedTimeLogs;
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.TIME_LOG}`);
 		}
 	}
@@ -939,7 +971,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.EMPLOYEE}`);
 		}
 	}
@@ -974,7 +1006,7 @@ export class HubstaffService {
 				organizationId
 			});
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t handle ${IntegrationEntity.EMPLOYEE}`);
 		}
 	}
@@ -996,21 +1028,26 @@ export class HubstaffService {
 		token: HubstaffAccess
 	): Promise<IIntegrationMap[]> {
 		try {
-			const { projects } = await this.fetchIntegration(`organizations/${sourceId}/projects?status=all`, token);
-			const projectMap = projects.map(({ name, id, billable, description }) => ({
-				name,
-				sourceId: id,
-				billable,
-				description
-			}));
-			return await this.syncProjects({
-				integrationId,
-				organizationId: gauzyId,
-				projects: projectMap,
-				token
-			});
+			const pages = await this.eachPage<any, IIntegrationMap[]>(
+				`organizations/${sourceId}/projects?status=all`,
+				'projects',
+				token,
+				(projects) =>
+					this.syncProjects({
+						integrationId,
+						organizationId: gauzyId,
+						projects: projects.map(({ name, id, billable, description }) => ({
+							name,
+							sourceId: id,
+							billable,
+							description
+						})),
+						token
+					})
+			);
+			return pages.flat();
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(`Can\'t handle ${IntegrationEntity.PROJECT}`);
 		}
 	}
@@ -1032,14 +1069,20 @@ export class HubstaffService {
 		token: HubstaffAccess
 	): Promise<IIntegrationMap[]> {
 		try {
-			const { clients } = await this.fetchIntegration(`organizations/${sourceId}/clients?status=active`, token);
-			return await this.syncClients({
-				integrationId,
-				organizationId: gauzyId,
-				clients
-			});
+			const pages = await this.eachPage<any, IIntegrationMap[]>(
+				`organizations/${sourceId}/clients?status=active`,
+				'clients',
+				token,
+				(clients) =>
+					this.syncClients({
+						integrationId,
+						organizationId: gauzyId,
+						clients
+					})
+			);
+			return pages.flat();
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t handle ${IntegrationEntity.CLIENT}`);
 		}
 	}
@@ -1063,18 +1106,24 @@ export class HubstaffService {
 		try {
 			const tasksMap = await Promise.all(
 				projectsMap.map(async (project) => {
-					const { tasks } = await this.fetchIntegration(`projects/${project.sourceId}/tasks`, token);
-					return await this.syncTasks({
-						integrationId,
-						tasks,
-						projectId: project.gauzyId,
-						organizationId: gauzyId
-					});
+					const pages = await this.eachPage<any, IIntegrationMap[]>(
+						`projects/${project.sourceId}/tasks`,
+						'tasks',
+						token,
+						(tasks) =>
+							this.syncTasks({
+								integrationId,
+								tasks,
+								projectId: project.gauzyId,
+								organizationId: gauzyId
+							})
+					);
+					return pages.flat();
 				})
 			);
 			return tasksMap;
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t handle ${IntegrationEntity.TASK}`);
 		}
 	}
@@ -1142,7 +1191,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync URL ${IntegrationEntity.ACTIVITY}`);
 		}
 	}
@@ -1168,50 +1217,30 @@ export class HubstaffService {
 		try {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
-			const pageLimit = 500;
 
 			const urlActivitiesMapped = await Promise.all(
 				projectsMap.map(async (project) => {
 					const { gauzyId, sourceId } = project;
-					const syncedActivities = {
-						urlActivities: []
-					};
-
-					let stillRecordsAvailable = true;
-					let nextPageStartId = null;
-
-					while (stillRecordsAvailable) {
-						let url = `projects/${sourceId}/url_activities?page_limit=${pageLimit}&time_slot[start]=${start}&time_slot[stop]=${end}`;
-						if (nextPageStartId) {
-							url += `&page_start_id=${nextPageStartId}`;
-						}
-
-						const { urls, pagination = {} } = await this.fetchIntegration(url, token);
-
-						if (pagination && pagination.hasOwnProperty('next_page_start_id')) {
-							const { next_page_start_id } = pagination;
-							nextPageStartId = next_page_start_id;
-							stillRecordsAvailable = true;
-						} else {
-							nextPageStartId = null;
-							stillRecordsAvailable = false;
-						}
-						syncedActivities.urlActivities.push(urls);
-					}
-
-					const activities = [].concat.apply([], syncedActivities.urlActivities);
-					return await this.syncUrlActivities({
-						integrationId,
-						projectId: gauzyId,
-						activities,
+					// Each page is stored before the next is read.
+					const pages = await this.eachPage<any, any[]>(
+						`projects/${sourceId}/url_activities?time_slot[start]=${start}&time_slot[stop]=${end}`,
+						'urls',
 						token,
-						organizationId
-					});
+						(activities) =>
+							this.syncUrlActivities({
+								integrationId,
+								projectId: gauzyId,
+								activities,
+								token,
+								organizationId
+							})
+					);
+					return pages.flat();
 				})
 			);
 			return urlActivitiesMapped;
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t handle URL ${IntegrationEntity.ACTIVITY}`);
 		}
 	}
@@ -1288,7 +1317,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync APP ${IntegrationEntity.ACTIVITY}`);
 		}
 	}
@@ -1314,59 +1343,32 @@ export class HubstaffService {
 		try {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
-			const pageLimit = 500;
 
 			// Map application activities for each project and sync
 			const appActivitiesMapped = await Promise.all(
 				projectsMap.map(async (project) => {
 					const { gauzyId, sourceId } = project;
-					const syncedActivities = {
-						applicationActivities: []
-					};
-
-					let stillRecordsAvailable = true;
-					let nextPageStartId = null;
-
-					// Fetch application activities in paginated manner
-					while (stillRecordsAvailable) {
-						let url = `projects/${sourceId}/application_activities?page_limit=${pageLimit}&time_slot[start]=${start}&time_slot[stop]=${end}`;
-						if (nextPageStartId) {
-							url += `&page_start_id=${nextPageStartId}`;
-						}
-
-						const { applications, pagination = {} } = await this.fetchIntegration(url, token);
-
-						// Check for pagination
-						if (pagination && pagination.hasOwnProperty('next_page_start_id')) {
-							const { next_page_start_id } = pagination;
-							nextPageStartId = next_page_start_id;
-							stillRecordsAvailable = true;
-						} else {
-							nextPageStartId = null;
-							stillRecordsAvailable = false;
-						}
-
-						// Accumulate fetched activities
-						syncedActivities.applicationActivities.push(applications);
-					}
-
-					// Flatten activities array
-					const activities = [].concat.apply([], syncedActivities.applicationActivities);
-
-					// Sync activities with local database
-					return await this.syncAppActivities({
-						integrationId,
-						projectId: gauzyId,
-						activities,
+					// Each page is stored before the next is read.
+					const pages = await this.eachPage<any, any[]>(
+						`projects/${sourceId}/application_activities?time_slot[start]=${start}&time_slot[stop]=${end}`,
+						'applications',
 						token,
-						organizationId
-					});
+						(activities) =>
+							this.syncAppActivities({
+								integrationId,
+								projectId: gauzyId,
+								activities,
+								token,
+								organizationId
+							})
+					);
+					return pages.flat();
 				})
 			);
 
 			return appActivitiesMapped;
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			console.error(`Error handling APP activities:`, error.message);
 			throw new BadRequestException(`Can't handle APP ${IntegrationEntity.ACTIVITY}`, error.message);
 		}
@@ -1398,8 +1400,10 @@ export class HubstaffService {
 
 			// Iterate over each project and fetch activities
 			for await (const project of projectsMap) {
-				const { activities } = await this.fetchIntegration<IHubstaffTimeSlotActivity[]>(
+				// Every page of the range is read before the time logs are built: a session's slots can sit on two pages.
+				const activities = await this.readAll<IHubstaffTimeSlotActivity>(
 					`projects/${project.sourceId}/activities?time_slot[start]=${start}&time_slot[stop]=${end}`,
+					'activities',
 					token
 				);
 
@@ -1425,7 +1429,7 @@ export class HubstaffService {
 			}
 			return integratedTimeLogs;
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			if (error instanceof HttpException) {
 				// Re-throw HTTP exceptions with original response and status
 				throw new HttpException(error.getResponse(), error.getStatus());
@@ -1456,56 +1460,28 @@ export class HubstaffService {
 		try {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
-			const pageLimit = 500;
 
 			return await Promise.all(
 				projectsMap.map(async (project) => {
 					const { sourceId } = project;
-					const syncedActivities = {
-						screenshots: []
-					};
-
-					let stillRecordsAvailable = true;
-					let nextPageStartId = null;
-
-					// Fetch screenshots activities in paginated manner
-					while (stillRecordsAvailable) {
-						let url = `projects/${sourceId}/screenshots?page_limit=${pageLimit}&time_slot[start]=${start}&time_slot[stop]=${end}`;
-						if (nextPageStartId) {
-							url += `&page_start_id=${nextPageStartId}`;
-						}
-
-						const { screenshots: fetchScreenshots, pagination = {} } = await this.fetchIntegration(
-							url,
-							token
-						);
-
-						if (pagination && pagination.hasOwnProperty('next_page_start_id')) {
-							const { next_page_start_id } = pagination;
-							nextPageStartId = next_page_start_id;
-							stillRecordsAvailable = true;
-						} else {
-							nextPageStartId = null;
-							stillRecordsAvailable = false;
-						}
-
-						syncedActivities.screenshots.push(fetchScreenshots);
-					}
-
-					// Flatten nested array of screenshots into a single array
-					const screenshots = [].concat.apply([], syncedActivities.screenshots);
-
-					// Sync fetched screenshots with local database
-					return await this.syncScreenshots({
-						integrationId,
-						screenshots,
+					// Each page is stored before the next is read.
+					const pages = await this.eachPage<any, IIntegrationMap[]>(
+						`projects/${sourceId}/screenshots?time_slot[start]=${start}&time_slot[stop]=${end}`,
+						'screenshots',
 						token,
-						organizationId
-					});
+						(screenshots) =>
+							this.syncScreenshots({
+								integrationId,
+								screenshots,
+								token,
+								organizationId
+							})
+					);
+					return pages.flat();
 				})
 			);
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			// Throw a BadRequestException with detailed error message
 			throw new BadRequestException(`Can't handle activities ${IntegrationEntity.SCREENSHOT}`, error.message);
 		}
@@ -1635,7 +1611,7 @@ export class HubstaffService {
 				counts: hubstaffSyncCounts(integratedMaps as Array<Record<string, unknown>>)
 			});
 		} catch (error) {
-			keepAuthorizationExpired(error);
+			keepHubstaffRefusal(error);
 			this.logger.warn(
 				`The finished ${IntegrationEnum.HUBSTAFF} sync of integration ${integrationId} could not be recorded: ${(error as Error)?.message}`
 			);

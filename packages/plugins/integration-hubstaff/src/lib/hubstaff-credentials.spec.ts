@@ -5,7 +5,9 @@ import { throwError, of } from 'rxjs';
 import { RequestContext } from '@gauzy/core';
 import { HubstaffErrorCode } from '@gauzy/contracts';
 import { HubstaffService } from './hubstaff.service';
-import { HubstaffCredentialService } from './hubstaff-credential.service';
+import { HubstaffBearerAccess, HubstaffCredentialService } from './hubstaff-credential.service';
+import { HubstaffApiClient } from './hubstaff-api.client';
+import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 import { describeHubstaffFailure, HubstaffRequestException } from './hubstaff-error';
 
 /**
@@ -144,6 +146,8 @@ describe('HubstaffService — credentials never reach a log line or an exception
 			}
 		};
 		const integrationSettings = { typeOrmIntegrationSettingRepository: repository };
+		// Waits are not slept: a retried or paced call answers at once, on a clock that moves by what it waited
+		let clock = 0;
 
 		return new HubstaffService(
 			http as never,
@@ -156,7 +160,12 @@ describe('HubstaffService — credentials never reach a log line or an exception
 			{} as never,
 			{ findOneByOptions: jest.fn(async () => ({ id: 'integration-1' })) } as never,
 			{} as never,
-			new HubstaffCredentialService(http as never, integrationSettings as never)
+			new HubstaffCredentialService(http as never, integrationSettings as never),
+			HubstaffApiClient.withClock(
+				http as never,
+				async (ms: number) => void (clock += ms),
+				() => clock
+			)
 		);
 	}
 
@@ -169,7 +178,7 @@ describe('HubstaffService — credentials never reach a log line or an exception
 		throw new Error('expected the call to fail');
 	}
 
-	it.each([401, 429, 500])('answers a %s from the API with its status, and names only the call', async (status) => {
+	it.each([401, 500])('answers a %s from the API with its status, and names only the call', async (status) => {
 		const hubstaff = service({ get: () => throwError(() => transportError({ status, data: TOKEN_BODY })) });
 
 		const thrown = await failure(() => hubstaff.fetchIntegration('organizations?status=all', SECRETS.token));
@@ -181,6 +190,18 @@ describe('HubstaffService — credentials never reach a log line or an exception
 		});
 		expectNoSecret(thrown);
 		expect(logged.length).toBeGreaterThan(0);
+	});
+
+	it('answers a limit that outlasts what the caller may wait with 429 and the rate-limited code, without the request', async () => {
+		const hubstaff = service({ get: () => throwError(() => transportError({ status: 429, data: TOKEN_BODY })) });
+
+		const thrown = await failure(() =>
+			hubstaff.fetchIntegration('organizations?status=all', new HubstaffBearerAccess(SECRETS.token, HubstaffWaitBudget.forPage()))
+		);
+
+		expect((thrown as HttpException).getStatus()).toBe(429);
+		expect((thrown as HttpException).getResponse()).toMatchObject({ code: HubstaffErrorCode.RATE_LIMITED });
+		expectNoSecret(thrown);
 	});
 
 	it('answers a call that got no answer with 502, without the request', async () => {
