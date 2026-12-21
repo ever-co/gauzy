@@ -42,6 +42,29 @@ export interface ITermsAcceptanceDocument {
 }
 
 /**
+ * When a person first saw the in-app notice about one version of a document, and from which day that version
+ * applies to them if they do not accept it earlier.
+ */
+export interface ITermsNoticeDates {
+	/** ISO timestamp of the first time the notice was shown to the person; null until it was. */
+	firstSeenAt: string | null;
+	/**
+	 * Calendar day (`YYYY-MM-DD`) from which the version applies to the person. Counted from now while the
+	 * notice was never shown. Null for a version that sets no day.
+	 */
+	appliesFrom: string | null;
+}
+
+/** A required document the signed-in person has not accepted in its current version. */
+export interface ITermsPendingDocument extends ITermsAcceptanceDocument, ITermsNoticeDates {}
+
+/** Says that the notice about this version of a document was shown to the signed-in person. */
+export interface ITermsNoticeSeenInput {
+	documentId: string;
+	version: string;
+}
+
+/**
  * What a signup / invite-acceptance form posts back for one document.
  *
  * Deliberately the same fields the server published, echoed verbatim: if the two

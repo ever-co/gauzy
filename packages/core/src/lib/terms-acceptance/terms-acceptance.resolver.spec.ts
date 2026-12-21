@@ -8,7 +8,7 @@ import '../core/entities/internal';
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BadRequestException, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { buildSchema, printSchema } from 'graphql';
 import { PUBLIC_METHOD_METADATA, FEATURE_METADATA, PERMISSIONS_METADATA } from '@gauzy/constants';
@@ -304,18 +304,24 @@ describe('TermsAcceptanceResolver — the guard stack and the permission are the
 		expect(permissionOfField('termsAcceptanceDocuments')).toBeUndefined();
 	});
 
-	it('runs the caller’s acceptance and history under the guards and the grant their routes state', () => {
+	it('runs the caller’s acceptance and history under what their routes ask for', () => {
 		const handlers = TermsAcceptanceController.prototype as unknown as Record<string, object>;
 		const fields = TermsAcceptanceResolver.prototype as unknown as Record<string, object>;
 
-		for (const [field, handler] of [
-			['acceptTerms', 'accept'],
-			['termsAcceptances', 'acceptances']
+		for (const [field, handler, guards, permissions] of [
+			// Everyone with an account must be able to accept the Terms, so accepting asks for no permission.
+			['acceptTerms', 'accept', [TenantPermissionGuard], undefined],
+			[
+				'termsAcceptances',
+				'acceptances',
+				[TenantPermissionGuard, PermissionGuard],
+				[PermissionsEnum.PROFILE_EDIT]
+			]
 		] as const) {
-			expect(permissionOfField(field)).toEqual([PermissionsEnum.PROFILE_EDIT]);
+			expect(permissionOfField(field)).toEqual(permissions);
 			expect(permissionOfField(field)).toEqual(Reflect.getMetadata(PERMISSIONS_METADATA, handlers[handler]));
-			expect(Reflect.getMetadata('__guards__', fields[field])).toEqual([TenantPermissionGuard, PermissionGuard]);
-			expect(guardsOfRoute(TermsAcceptanceController, handler)).toEqual([TenantPermissionGuard, PermissionGuard]);
+			expect(Reflect.getMetadata('__guards__', fields[field])).toEqual(guards);
+			expect(guardsOfRoute(TermsAcceptanceController, handler)).toEqual(guards);
 			// Neither is public: the person is the credential's, so a call without one has no subject.
 			expect(isPublicField(field)).toBe(false);
 			expect(isPublic(TermsAcceptanceController, handler)).toBe(false);
@@ -365,9 +371,7 @@ describe('TermsAcceptanceResolver — a capability that is switched off is not s
 	it('refuses a field whose capability is switched off, and names the field it refused', async () => {
 		const { guard, featureService } = gate(false);
 
-		const refusal = await guard
-			.canActivate(graphqlContext('termsAcceptanceDocuments'))
-			.catch((thrown) => thrown);
+		const refusal = await guard.canActivate(graphqlContext('termsAcceptanceDocuments')).catch((thrown) => thrown);
 
 		expect(featureService.isFeatureEnabled).toHaveBeenCalledWith(FEATURE_GRAPHQL);
 		expect((refusal as Error).message).toContain('termsAcceptanceDocuments');
@@ -387,9 +391,7 @@ describe('TermsAcceptanceResolver — a capability that is switched off is not s
 		// than the route mirrors, and the delivery has no way to state otherwise.
 		const { guard } = gate(false);
 
-		const refusal = await guard
-			.canActivate(graphqlContext('termsAcceptanceDocuments'))
-			.catch((thrown) => thrown);
+		const refusal = await guard.canActivate(graphqlContext('termsAcceptanceDocuments')).catch((thrown) => thrown);
 
 		expect(isPublicField('termsAcceptanceDocuments')).toBe(true);
 		expect(refusal).toBeInstanceOf(Error);
@@ -403,7 +405,7 @@ describe('TermsAcceptanceService — an acceptance is always the caller’s own,
 
 	/** The service over a repository it never reaches: recording and history are spied. */
 	function service() {
-		const instance = new TermsAcceptanceService({} as never);
+		const instance = new TermsAcceptanceService({} as never, {} as never);
 		const record = jest.spyOn(instance, 'record').mockResolvedValue(RECORDS as never);
 		const history = jest.spyOn(instance, 'history').mockResolvedValue(RECORDS as never);
 
@@ -466,13 +468,28 @@ describe('TermsAcceptanceService — an acceptance is always the caller’s own,
 		expect(record).not.toHaveBeenCalled();
 	});
 
+	it('refuses a third-party application, which must not agree to a contract for its user', async () => {
+		const { instance, record } = service();
+		jest.spyOn(RequestContext, 'currentUserId').mockReturnValue(USER);
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+
+		// Whatever its scopes: no scope grants this.
+		for (const scopes of [['write'], ['read'], []]) {
+			jest.spyOn(RequestContext, 'currentOAuthAppScopes').mockReturnValue(scopes);
+
+			await expect(instance.acceptAsCaller([publishedClaim(instance)])).rejects.toBeInstanceOf(
+				ForbiddenException
+			);
+		}
+
+		expect(record).not.toHaveBeenCalled();
+	});
+
 	it('refuses a request that carries no user, for the write and for the read', async () => {
 		const { instance, record, history } = service();
 		jest.spyOn(RequestContext, 'currentUserId').mockReturnValue(null);
 
-		await expect(instance.acceptAsCaller([publishedClaim(instance)])).rejects.toBeInstanceOf(
-			UnauthorizedException
-		);
+		await expect(instance.acceptAsCaller([publishedClaim(instance)])).rejects.toBeInstanceOf(UnauthorizedException);
 		await expect(instance.historyOfCaller()).rejects.toBeInstanceOf(UnauthorizedException);
 		expect(record).not.toHaveBeenCalled();
 		expect(history).not.toHaveBeenCalled();

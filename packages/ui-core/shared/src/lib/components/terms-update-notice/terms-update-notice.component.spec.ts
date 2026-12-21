@@ -1,44 +1,70 @@
 import { HashLocationStrategy, LocationStrategy } from '@angular/common';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
+import { provideTranslateService, TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
-import { IRolePermission, ITermsAcceptanceDocument, IUser, PermissionsEnum } from '@gauzy/contracts';
+import { ITermsNoticeDates, ITermsPendingDocument, IUser } from '@gauzy/contracts';
 import { AuthService, Store } from '@gauzy/ui-core/core';
 import { TermsUpdateNoticeComponent } from './terms-update-notice.component';
 
 describe('TermsUpdateNoticeComponent', () => {
 	const USER = { id: 'u1' } as IUser;
-	const TERMS: ITermsAcceptanceDocument = {
+	const SEEN: ITermsNoticeDates = { firstSeenAt: '2027-01-05T09:30:00.000Z', appliesFrom: '2027-02-04' };
+	const TERMS: ITermsPendingDocument = {
 		documentId: 'tos:gauzy',
 		version: '1.2.0',
 		sha256: 'a'.repeat(64),
 		locale: 'en',
 		url: '/legal/tos',
 		title: 'Terms of Service',
-		effectiveDate: '2026-12-22'
+		effectiveDate: '2026-12-22',
+		firstSeenAt: null,
+		appliesFrom: '2027-01-20'
 	};
-	const PRIVACY: ITermsAcceptanceDocument = { ...TERMS, documentId: 'privacy:gauzy', url: '/legal/privacy' };
-	const CAN_EDIT_PROFILE = [{ permission: PermissionsEnum.PROFILE_EDIT, enabled: true }] as IRolePermission[];
+	const PRIVACY: ITermsPendingDocument = { ...TERMS, documentId: 'privacy:gauzy', url: '/legal/privacy' };
+
+	/** The browser's report on what is on the screen, given by hand. */
+	class FakeIntersectionObserver {
+		static readonly all: FakeIntersectionObserver[] = [];
+		readonly observe = jest.fn();
+		readonly disconnect = jest.fn();
+		constructor(
+			private readonly callback: IntersectionObserverCallback,
+			readonly options?: IntersectionObserverInit
+		) {
+			FakeIntersectionObserver.all.push(this);
+		}
+		report(intersectionRatio: number): void {
+			// A disconnected observer reports nothing.
+			if (this.disconnect.mock.calls.length === 0) {
+				this.callback([{ intersectionRatio } as IntersectionObserverEntry], this as never);
+			}
+		}
+	}
+
+	beforeEach(() => {
+		FakeIntersectionObserver.all.length = 0;
+		globalThis.IntersectionObserver = FakeIntersectionObserver as never;
+	});
 
 	function setup(
 		options: {
 			user?: IUser | null;
-			pending?: () => Observable<ITermsAcceptanceDocument[]>;
+			pending?: () => Observable<ITermsPendingDocument[]>;
 			accept?: () => Observable<unknown>;
-			permissions?: IRolePermission[];
+			seen?: () => Observable<ITermsNoticeDates>;
 			postponed?: string | null;
 		} = {}
 	) {
 		const user$ = new BehaviorSubject<IUser | null>(options.user === undefined ? USER : options.user);
 		const store = {
 			user$,
-			userRolePermissions$: new BehaviorSubject(options.permissions ?? CAN_EDIT_PROFILE),
 			postponedTermsNotice: options.postponed ?? null
 		};
 		const authService = {
 			getPendingTermsDocuments: jest.fn(options.pending ?? (() => of([TERMS]))),
-			acceptTerms: jest.fn(options.accept ?? (() => of([])))
+			acceptTerms: jest.fn(options.accept ?? (() => of([]))),
+			markTermsNoticeSeen: jest.fn(options.seen ?? (() => of(SEEN)))
 		};
 
 		TestBed.configureTestingModule({
@@ -65,7 +91,14 @@ describe('TermsUpdateNoticeComponent', () => {
 		};
 		const click = (selector: string): void => (find(selector) as HTMLElement).click();
 
-		return { authService, store, user$, find, click };
+		/** The title comes on the screen, by this much. */
+		const showTitle = (ratio = 1): void => {
+			fixture.detectChanges();
+			FakeIntersectionObserver.all.at(-1)?.report(ratio);
+			fixture.detectChanges();
+		};
+
+		return { authService, store, user$, find, click, showTitle };
 	}
 
 	const NOTICE = '.terms-update-notice';
@@ -91,14 +124,29 @@ describe('TermsUpdateNoticeComponent', () => {
 			const { find } = setup();
 
 			expect(find('.notice-text')?.textContent).toContain('TERMS_UPDATE.VERSION_1_2_0.SUMMARY');
-			expect(find('.notice-text')?.textContent).toContain('TERMS_UPDATE.VERSION_1_2_0.IN_FORCE');
 		});
 
-		it('a neutral text, without a list of changes, for any other version', () => {
-			const { find } = setup({ pending: () => of([{ ...TERMS, version: '1.3.0' }]) });
+		it('the day the API names, as a calendar day in the language of the page', () => {
+			const { find } = setup();
+			const translate = TestBed.inject(TranslateService);
+			const text = (lang: string, sentence: string) => {
+				translate.setTranslation(lang, { TERMS_UPDATE: { IN_FORCE: sentence } });
+				translate.use(lang);
+
+				return find('.notice-text')?.textContent;
+			};
+
+			expect(text('en', 'Until {{ date }}.')).toContain('Until January 20, 2027.');
+			expect(text('de', 'Bis zum {{ date }}.')).toContain('Bis zum 20. Januar 2027.');
+			expect(find('.notice-text')?.textContent).not.toContain('NEW_VERSION');
+		});
+
+		it('a neutral text, without a list of changes, for a version that sets no day', () => {
+			const { find } = setup({ pending: () => of([{ ...TERMS, version: '1.3.0', appliesFrom: null }]) });
 
 			expect(find('.notice-text')?.textContent).toContain('TERMS_UPDATE.NEW_VERSION');
 			expect(find('.notice-text')?.textContent).not.toContain('VERSION_1_2_0');
+			expect(find('.notice-text')?.textContent).not.toContain('IN_FORCE');
 			expect(find('.notice-changes')).toBeNull();
 		});
 
@@ -107,14 +155,6 @@ describe('TermsUpdateNoticeComponent', () => {
 			const { find } = setup({ pending: () => of([{ ...TERMS, url }]) });
 
 			expect(find('.notice-read')?.getAttribute('href')).toBe(url);
-		});
-
-		it('no Accept to a role whose acceptance the API would refuse, which is told all the same', () => {
-			const { find } = setup({ permissions: [] });
-
-			expect(find(NOTICE)).not.toBeNull();
-			expect(find('.notice-accept')).toBeNull();
-			expect(find('.notice-later')).not.toBeNull();
 		});
 	});
 
@@ -141,6 +181,80 @@ describe('TermsUpdateNoticeComponent', () => {
 			const { authService, find } = setup({ user: null });
 
 			expect(authService.getPendingTermsDocuments).not.toHaveBeenCalled();
+			expect(find(NOTICE)).toBeNull();
+		});
+	});
+
+	describe('tells the API that it was seen', () => {
+		const NOTICE_SHOWN = { documentId: 'tos:gauzy', version: '1.2.0' };
+
+		it('once its title is on the screen, not when the list is read', () => {
+			const { authService, find, showTitle } = setup();
+			find(NOTICE);
+
+			expect(authService.markTermsNoticeSeen).not.toHaveBeenCalled();
+			expect(FakeIntersectionObserver.all.at(-1)?.observe).toHaveBeenCalledWith(find('.notice-title'));
+
+			showTitle(0);
+			showTitle(0.5);
+
+			expect(authService.markTermsNoticeSeen).not.toHaveBeenCalled();
+
+			showTitle();
+
+			expect(authService.markTermsNoticeSeen.mock.calls).toEqual([[NOTICE_SHOWN]]);
+		});
+
+		it('once, and then names the day the API answers', () => {
+			const { authService, find, showTitle } = setup();
+			TestBed.inject(TranslateService).setTranslation('en', { TERMS_UPDATE: { IN_FORCE: '{{ date }}' } });
+			TestBed.inject(TranslateService).use('en');
+
+			showTitle();
+			showTitle();
+
+			expect(authService.markTermsNoticeSeen).toHaveBeenCalledTimes(1);
+			expect(find('.notice-text')?.textContent).toContain('February 4, 2027');
+		});
+
+		it('not again when it was seen before', () => {
+			const { authService, find } = setup({ pending: () => of([{ ...TERMS, ...SEEN }]) });
+
+			expect(find(NOTICE)).not.toBeNull();
+			expect(FakeIntersectionObserver.all).toHaveLength(0);
+			expect(authService.markTermsNoticeSeen).not.toHaveBeenCalled();
+		});
+
+		it('never for a notice that is not shown', () => {
+			const { authService, find } = setup({ postponed: 'u1|tos:gauzy@1.2.0' });
+
+			expect(find(NOTICE)).toBeNull();
+			expect(FakeIntersectionObserver.all).toHaveLength(0);
+			expect(authService.markTermsNoticeSeen).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			['fails', () => throwError(() => new Error('offline'))],
+			['records nothing', () => of({ firstSeenAt: null, appliesFrom: null })]
+		])('and stays as it is when that %s', (_case, seen) => {
+			const { authService, find, showTitle } = setup({ seen });
+
+			showTitle();
+
+			expect(authService.markTermsNoticeSeen).toHaveBeenCalledTimes(1);
+			expect(find('.notice-text')?.textContent).toContain('TERMS_UPDATE.IN_FORCE');
+			expect(find('[role="status"]')?.textContent?.trim()).toBe('');
+			expect(find('.notice-accept')).not.toBeNull();
+		});
+
+		it('and does not bring back a notice that was accepted meanwhile', () => {
+			const answer = new Subject<ITermsNoticeDates>();
+			const { find, click, showTitle } = setup({ seen: () => answer });
+			showTitle();
+			click('.notice-accept');
+
+			answer.next(SEEN);
+
 			expect(find(NOTICE)).toBeNull();
 		});
 	});

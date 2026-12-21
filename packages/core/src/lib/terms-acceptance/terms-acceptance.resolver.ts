@@ -143,14 +143,14 @@ export class TermsAcceptanceResolver {
 	/**
 	 * Records the caller's acceptance of the documents it was shown.
 	 *
-	 * The write `POST /api/terms/accept` performs, through the same service method, under the guards and the
-	 * permission that route states on its handler. The person is the credential's and is not a member of the
-	 * input, so an acceptance can only ever be one's own; every claim is checked against the published corpus
-	 * before anything is written, and a repeated submission answers the records already on file.
+	 * The write `POST /api/terms/accept` performs, through the same service method, under the guard that route
+	 * states on its handler and, like it, under no permission: everyone with an account must be able to accept
+	 * the Terms, whatever their role. The person is the credential's and is not a member of the input, so an
+	 * acceptance can only ever be one's own; every claim is checked against the published corpus before
+	 * anything is written, and a repeated submission answers the records already on file.
 	 */
 	@Mutation('acceptTerms')
-	@UseGuards(TenantPermissionGuard, PermissionGuard)
-	@Permissions(PermissionsEnum.PROFILE_EDIT)
+	@UseGuards(TenantPermissionGuard)
 	async acceptTerms(@Args('input') input: IAcceptTermsInput): Promise<AcceptanceRecord[]> {
 		return this.termsAcceptanceService.acceptAsCaller(input?.terms ?? []);
 	}
