@@ -1,7 +1,7 @@
 // Must stay first: loads the entity graph before any handler pulls an entity (see activity.controller.spec.ts).
 import '../../../../core/entities/internal';
 
-import { ITimeLog, TimeLogSourceEnum, TimeLogType } from '@gauzy/contracts';
+import { ITimeLog, TimeLogHistoryReasonEnum, TimeLogSourceEnum, TimeLogType } from '@gauzy/contracts';
 import { RequestContext } from '../../../../core/context';
 import { IntegrationMapSyncTimeLogCommand } from '../../../../integration-map/commands/integration-map.sync-time-log.command';
 import { IntegrationMapSyncTimeLogHandler } from '../../../../integration-map/commands/handlers/integration-map.sync-time-log.handler';
@@ -287,6 +287,19 @@ describe('TimeLogCreateHandler: history of time added by hand', () => {
 /** The mocked history writer itself, whose dialect answer a case sets (the handler reads it through this module). */
 const historyWriter: { locksRowsForChange: () => boolean } = jest.requireMock('../../time-log-history.writer');
 
+/** The history a timer start's run filed under its task's project records, written through `manager`. */
+const expectRefileRecordedThrough = (manager: unknown) =>
+	expect(recordTimeLogHistory).toHaveBeenCalledWith(manager, [
+		expect.objectContaining({
+			change: expect.objectContaining({
+				updatedFields: ['projectId'],
+				previousValues: [{ projectId: 'project-sent' }],
+				updatedValues: [{ projectId: 'project-of-task' }]
+			}),
+			reason: TimeLogHistoryReasonEnum.REFILED_TO_TASK_PROJECT
+		})
+	]);
+
 /**
  * A timer start closed the employee's runs going, then wrote its own run through other connections: a close that
  * failed, or a run written between the two, left the employee with two runs going (ever-co/ever-gauzy#11826). A
@@ -298,6 +311,7 @@ describe("TimeLogCreateHandler: a timer start's run is the only run going", () =
 		jest.spyOn(console, 'log').mockImplementation(() => undefined);
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT_ID);
 		jest.spyOn(historyWriter, 'locksRowsForChange').mockReturnValue(true);
+		jest.mocked(recordTimeLogHistory).mockClear();
 	});
 	afterEach(() => jest.restoreAllMocks());
 
@@ -376,6 +390,30 @@ describe("TimeLogCreateHandler: a timer start's run is the only run going", () =
 		expect(dataSource.transaction).toHaveBeenCalledTimes(1);
 		expect(transactionRepository.save).toHaveBeenCalledTimes(1);
 		expect(repository.save).not.toHaveBeenCalled();
+		// A run filed under the project it was sent with has nothing to record
+		expect(recordTimeLogHistory).not.toHaveBeenCalled();
+	});
+
+	it("records, in the run's transaction, that a run was filed under its task's project", async () => {
+		const { handler, transactionManager, transactionRepository } = createStart(0);
+
+		await handler.execute(
+			new TimeLogCreateCommand(
+				input({
+					source: TimeLogSourceEnum.WEB_TIMER,
+					isRunning: true,
+					stoppedAt: STARTED_AT,
+					projectId: 'project-of-task'
+				}),
+				undefined,
+				{ isOnlyRun: true, refiledFromProjectId: 'project-sent' }
+			)
+		);
+
+		expectRefileRecordedThrough(transactionManager);
+		expect(transactionRepository.save.mock.invocationCallOrder[0]).toBeLessThan(
+			jest.mocked(recordTimeLogHistory).mock.invocationCallOrder[0]
+		);
 	});
 
 	it("refuses the start when the running-log key refuses its run, written past another start's check", async () => {
@@ -407,6 +445,7 @@ describe("TimeLogCreateHandler: a timer start's run is the only run going, on SQ
 		jest.spyOn(console, 'log').mockImplementation(() => undefined);
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT_ID);
 		jest.spyOn(historyWriter, 'locksRowsForChange').mockReturnValue(false);
+		jest.mocked(recordTimeLogHistory).mockClear();
 	});
 	afterEach(() => jest.restoreAllMocks());
 
@@ -448,6 +487,28 @@ describe("TimeLogCreateHandler: a timer start's run is the only run going, on SQ
 		expect(manager.count).toHaveBeenCalledTimes(1);
 		expect(repository.save).toHaveBeenCalledTimes(1);
 		expect(manager.count.mock.invocationCallOrder[0]).toBeLessThan(repository.save.mock.invocationCallOrder[0]);
+	});
+
+	it("records, right after the run, that it was filed under its task's project", async () => {
+		const { handler, repository, manager } = createStart(0);
+
+		await handler.execute(
+			new TimeLogCreateCommand(
+				input({
+					source: TimeLogSourceEnum.WEB_TIMER,
+					isRunning: true,
+					stoppedAt: STARTED_AT,
+					projectId: 'project-of-task'
+				}),
+				undefined,
+				{ isOnlyRun: true, refiledFromProjectId: 'project-sent' }
+			)
+		);
+
+		expectRefileRecordedThrough(manager);
+		expect(repository.save.mock.invocationCallOrder[0]).toBeLessThan(
+			jest.mocked(recordTimeLogHistory).mock.invocationCallOrder[0]
+		);
 	});
 
 	it('writes nothing and refuses the start while another run of the employee is still going', async () => {

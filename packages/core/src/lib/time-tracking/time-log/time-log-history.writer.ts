@@ -1,5 +1,5 @@
 import { EntityManager, FindOneOptions, In } from 'typeorm';
-import { ActorTypeEnum, BaseEntityEnum, ID, ITimeLog } from '@gauzy/contracts';
+import { ActorTypeEnum, BaseEntityEnum, ID, ITimeLog, TimeLogHistoryReasonEnum } from '@gauzy/contracts';
 import { isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { ActivityLog } from '../../activity-log/activity-log.entity';
 import { generateActivityLogDescription, serializeActivityLogForSqlite } from '../../activity-log/activity-log.helper';
@@ -11,7 +11,14 @@ import {
 	OrganizationTeam,
 	Task
 } from '../../core/entities/internal';
-import { referencedEntities, referencedIds, TimeLogHistoryChange, TimeLogReferenceField } from './time-log-history';
+import {
+	referencedEntities,
+	referencedIds,
+	TimeLogHistoryChange,
+	TimeLogHistorySource,
+	TimeLogReferenceField,
+	updatedChange
+} from './time-log-history';
 
 /** A process that changes entries on its own, named in their history in place of a person. */
 export interface TimeLogHistoryActor {
@@ -68,6 +75,37 @@ export interface TimeLogHistoryRecord {
 	reason?: string | null;
 	/** The process that made the change (see `TimeLogHistoryOptions.actor`); a person when left out. */
 	actor?: TimeLogHistoryActor;
+}
+
+/** The process a timer start's run is filed under its task's project by, as its history names it. */
+export const TIME_FOLLOWS_TASK_PROJECT_ACTOR: TimeLogHistoryActor = {
+	type: ActorTypeEnum.System,
+	name: "Time follows the task's project"
+};
+
+/**
+ * The history of a timer start's run filed under its task's project instead of the project it was sent with: a change
+ * of its project, from the one sent to the task's, made by the system, with the reason `REFILED_TO_TASK_PROJECT`.
+ * Nothing when the run is under the project it was sent with.
+ *
+ * @param timeLog The run, as written.
+ * @param refiledFromProjectId The project the start was sent with.
+ */
+export function refiledToTaskProject(
+	timeLog: Pick<ITimeLog, 'id' | 'employeeId' | 'organizationId' | 'tenantId' | 'taskId' | 'projectId'> &
+		TimeLogHistorySource,
+	refiledFromProjectId: ID
+): TimeLogHistoryRecord | undefined {
+	const change = updatedChange({ ...timeLog, projectId: refiledFromProjectId }, timeLog);
+	if (!change) {
+		return undefined;
+	}
+	return {
+		subject: historySubject(timeLog),
+		change,
+		reason: TimeLogHistoryReasonEnum.REFILED_TO_TASK_PROJECT,
+		actor: TIME_FOLLOWS_TASK_PROJECT_ACTOR
+	};
 }
 
 /** The label of an entry in a row's description: its task, else its project, else "time entry". */

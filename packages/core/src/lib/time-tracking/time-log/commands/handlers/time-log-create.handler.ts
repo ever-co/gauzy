@@ -21,6 +21,7 @@ import {
 	lockedForChange,
 	locksRowsForChange,
 	recordTimeLogHistory,
+	refiledToTaskProject,
 	TimeLogHistoryOptions
 } from '../../time-log-history.writer';
 import { MikroOrmTimeLogRepository } from '../../repository/mikro-orm-time-log.repository';
@@ -217,6 +218,8 @@ export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateComman
 					await assertNoRunGoing(this.typeOrmTimeLogRepository.manager, timeLog);
 				}
 				await this.typeOrmTimeLogRepository.save(timeLog);
+				// Where the run is written without a transaction (SQLite), its refile is recorded right after it
+				await this.recordRefile(this.typeOrmTimeLogRepository.manager, timeLog, options);
 				await this.facts?.record(fact, timeLog);
 				return;
 			}
@@ -227,6 +230,7 @@ export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateComman
 					await assertNoRunGoing(manager, timeLog);
 				}
 				await manager.getRepository(TimeLog).save(timeLog);
+				await this.recordRefile(manager, timeLog, options);
 				if (recordsHistory) {
 					await recordTimeLogHistory(manager, [
 						{
@@ -251,6 +255,21 @@ export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateComman
 				throw timerStillRunning();
 			}
 			throw error;
+		}
+	}
+
+	/**
+	 * Records in a timer start's run's history that it was filed under its task's project instead of the project it was
+	 * sent with (see `TimeLogCreateOptions.refiledFromProjectId`). Nothing for any other write.
+	 */
+	private async recordRefile(
+		manager: EntityManager,
+		timeLog: TimeLog,
+		options?: TimeLogCreateOptions
+	): Promise<void> {
+		const refile = options?.refiledFromProjectId && refiledToTaskProject(timeLog, options.refiledFromProjectId);
+		if (refile) {
+			await recordTimeLogHistory(manager, [refile]);
 		}
 	}
 
