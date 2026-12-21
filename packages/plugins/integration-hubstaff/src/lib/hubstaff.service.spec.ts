@@ -468,7 +468,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 	 * for the session's Hubstaff slots in turn). `mergedSlots`: the slots
 	 * the platform merged into another, each kept one starting at 09:20. `heldSlots`: slots another log holds, by
 	 * slot. `failAfterGrowth`: the growth goes through, then fails. `weekTimesheets`: the person's timesheets of the
-	 * week a growth starts in. `goneSlots`: slots a cleanup deleted before the growth links them.
+	 * week a growth starts in. `goneSlots`: slots a cleanup deleted before the growth links them. `laterSlots`: slots
+	 * another import links to a log once the growth went through, by log.
 	 */
 	const setup = ({
 		rows = [] as ReturnType<typeof row>[],
@@ -482,7 +483,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		heldSlots = {} as Record<string, string>,
 		failAfterGrowth = false,
 		weekTimesheets = [] as Array<Record<string, unknown>>,
-		goneSlots = [] as string[]
+		goneSlots = [] as string[],
+		laterSlots = {} as Record<string, string[]>
 	} = {}) => {
 		const commands: any[] = [];
 		const repointed: Array<{ entity: unknown; where: any; values: unknown }> = [];
@@ -532,6 +534,9 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 				underLock[grown] = { ...underLock[grown], ...command.input };
 				for (const [id, values] of Object.entries(afterGrowth)) {
 					underLock[id] = { ...underLock[id], ...values };
+				}
+				for (const [id, ids] of Object.entries(laterSlots)) {
+					linked.set(id, [...(linked.get(id) ?? []), ...ids]);
 				}
 				if (failAfterGrowth) {
 					throw new Error('The timesheet totals could not be recalculated');
@@ -875,6 +880,21 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(ofType(commands, TimeLogDeleteCommand)).toHaveLength(1);
 		expect(repointed).toEqual([]);
 		expect(errors).toHaveBeenCalledWith(expect.stringContaining('which were not joined into it (edited)'));
+	});
+
+	it('links to the kept log a slot another import linked to a joined log after the growth', async () => {
+		const { run, commands, linked, lockedReads } = setup({
+			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
+			importedIds: ['log-1', 'log-2'],
+			laterSlots: { 'log-2': ['late-slot'] }
+		});
+
+		await run('09:20', '10:10');
+
+		expect(ofType(commands, TimeLogDeleteCommand)).toHaveLength(1);
+		expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b', 'log-2-slot', 'late-slot']);
+		// Read under its lock in the deletion's write before it is linked
+		expect(lockedReads).toContainEqual({ entity: TimeSlot, where: { id: In(['late-slot']) } });
 	});
 
 	it('deletes nothing, moving no map, when a person deleted a log the growth went over before the join', async () => {

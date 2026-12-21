@@ -1405,7 +1405,8 @@ export class HubstaffService {
 	 * Deletes (soft) the imported logs a session bridges, once the log that keeps them has grown over them, through the
 	 * platform's deletion and its history. Each one, and the kept log, is checked again under its lock
 	 * (`assertImportMayChange`): one a person changed or locked since stops the deletion with nothing deleted. Their
-	 * time slots are left, linked to the kept log already, and this connection's maps of them are pointed at it.
+	 * time slots are left, linked to the kept log: the growth linked those it read, and the deletion links, under their
+	 * lock, any linked to them since. This connection's maps of them are pointed at it.
 	 *
 	 * @param grownAt When the kept log grew: changed after, a person changed it.
 	 * @throws HubstaffLogChangedSinceRead when one of the logs was changed or locked since it was read.
@@ -1454,6 +1455,19 @@ export class HubstaffService {
 						if (outside) {
 							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
 						}
+						// A slot another import linked to a joined log after the growth read them goes to the kept log
+						// too: the deleted log keeps its slots, and the kept log holds every one of them
+						const target = this._timeLogService.typeOrmTimeLogRepository.target;
+						const joinedSlots: ID[] = [];
+						for (const id of lockedIds) {
+							const slots = await manager
+								.createQueryBuilder()
+								.relation(target, 'timeSlots')
+								.of(id)
+								.loadMany<{ id: ID }>();
+							joinedSlots.push(...slots.map((slot) => slot.id));
+						}
+						await this.linkTimeSlots(manager, keepId, joinedSlots);
 						// In the deletion's own write: the logs are deleted and their maps point at the kept log, or
 						// neither. A map left on a deleted log would read as a log a person deleted.
 						await this.repointTimeLogMaps(manager, lockedIds, keepId, scope);
