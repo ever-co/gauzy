@@ -104,13 +104,17 @@ import { ProjectSelectorService } from '../shared/features/project-selector/+sta
 import { TaskSelectorService } from '../shared/features/task-selector/+state/task-selector.service';
 import { TeamSelectorService } from '../shared/features/team-selector/+state/team-selector.service';
 import { TimeTrackerFormComponent } from '../shared/features/time-tracker-form/time-tracker-form.component';
-import { TimeTrackerFormService } from '../shared/features/time-tracker-form/time-tracker-form.service';
+import {
+	ITimeTrackerFormState,
+	TimeTrackerFormService
+} from '../shared/features/time-tracker-form/time-tracker-form.service';
 import { hasAllPermissions, hasAnyPermission } from '../shared/utils/permission.util';
 import { SelectorValidator } from '../shared/utils/validation/selector.validator';
 import { TimeTrackerQuery } from './+state/time-tracker.query';
 import { IgnitionState, TimeTrackerStore } from './+state/time-tracker.store';
 import { SoundFilePlayer, TimerSoundService } from './sounds';
 import { timerRequiredFields } from './timer-required-fields';
+import { reasonOf, switchScope, switchTimer, TimerSwitchError, TimerSwitchStage } from './timer-switch';
 import { OrganizationSelectorComponent } from './organization-selector/organization-selector.component';
 import { OrganizationSwitchService } from './organization-selector/organization-switch.service';
 import { HumanizePipe } from './pipes/humanize.pipe';
@@ -930,11 +934,19 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 				filter(({ state }) => state === IgnitionState.RESTARTING),
 				concatMap(async ({ data }) => {
 					this.isProcessingEnabled = true;
+					const selectionBefore = this.timeTrackerFormService.getState();
 					this.timeTrackerFormService.setState(data);
 					const session: moment.Moment = this._session?.clone();
-					const sessionLog = await this.silentRestart();
-					return { sessionLog, session };
+					try {
+						const sessionLog = await this.silentRestart();
+						return { sessionLog, session };
+					} catch (error) {
+						// Caught here, so the switches after this one are still handled
+						this._switchFailed(error, selectionBefore);
+						return null;
+					}
 				}),
+				filter((restarted): restarted is NonNullable<typeof restarted> => restarted !== null),
 				tap(async ({ session, sessionLog }) => {
 					if (sessionLog.previous) {
 						const { current, previous, params } = sessionLog;
@@ -2969,6 +2981,10 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 		return lastValueFrom(of(payload).pipe(distinctUntilChange(), concatMap(callback), untilDestroyed(this)));
 	}
 
+	/**
+	 * Switches the running timer to the selection in the form: the running entry is stopped on the server and the next
+	 * one started. A failure throws a `TimerSwitchError` that says how far the switch got (see `switchTimer`).
+	 */
 	private async silentRestart<S, T, U>(session?: {
 		callback?: (options?: T) => Promise<U>;
 		params?: S;
@@ -2976,10 +2992,11 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 		const timer = await this.electronService.ipcRenderer.invoke('CURRENT_TIMER');
 		const interval = await this.electronService.ipcRenderer.invoke('LAST_SYNCED_INTERVAL');
 		const params = {
-			organizationId: interval.organizationId,
-			tenantId: interval.tenantId,
-			organizationContactId: interval.organizationContactId,
-			projectId: interval.projectId,
+			// Before the timer's first slot is uploaded there is no synced interval yet
+			...switchScope(interval, timer, {
+				organizationId: this._store.organizationId,
+				tenantId: this._store.tenantId
+			}),
 			taskId: timer.taskId,
 			organizationTeamId: timer.organizationTeamId,
 			description: timer.description,
@@ -2989,44 +3006,63 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			...(session?.params && { ...session.params })
 		};
 
-		let previous = null;
-		let result: U | void;
-
-		if (this.start) {
-			previous = await this.preventDuplicateApiRequest(params, (payload) =>
-				this.timeTrackerService.toggleApiStop(payload)
-			);
-		}
-
-		// Check if the callback is provided and call it
-		if (session?.callback) {
-			result = await session?.callback();
-		}
-
-		const newParams = {
-			...params,
-			description: this.noteService.note,
-			taskId: this.taskSelectorService.selectedId,
-			projectId: this.projectSelectorService.selectedId,
-			organizationTeamId: this.teamSelectorService.selectedId,
-			organizationContactId: this.clientSelectorService.selectedId,
-			startedAt: new Date(),
-			timerId: timer.id
-		};
-
-		const current = (await this.preventDuplicateApiRequest(newParams, (payload) =>
-			this.timeTrackerService.toggleApiStart(payload)
-		)) as ITimeLog;
-
-		await this.getTodayTime(true);
-
-		await this.electronService.ipcRenderer.invoke('UPDATE_SELECTOR', newParams);
-
-		await this.updateTaskStatus();
-
-		await this.updateOrganizationTeamEmployee();
+		let newParams: Record<string, unknown>;
+		const { previous, between, current } = await switchTimer({
+			stop: this.start
+				? () =>
+						this.preventDuplicateApiRequest(params, (payload) =>
+							this.timeTrackerService.toggleApiStop(payload)
+						)
+				: null,
+			between: session?.callback ? () => session.callback() : undefined,
+			start: () => {
+				newParams = {
+					...params,
+					description: this.noteService.note,
+					taskId: this.taskSelectorService.selectedId,
+					projectId: this.projectSelectorService.selectedId,
+					organizationTeamId: this.teamSelectorService.selectedId,
+					organizationContactId: this.clientSelectorService.selectedId,
+					startedAt: new Date(),
+					timerId: timer.id
+				};
+				return this.preventDuplicateApiRequest(newParams, (payload) =>
+					this.timeTrackerService.toggleApiStart(payload)
+				);
+			},
+			after: [
+				() => this.getTodayTime(true),
+				() => this.electronService.ipcRenderer.invoke('UPDATE_SELECTOR', newParams),
+				() => this.updateTaskStatus(),
+				() => this.updateOrganizationTeamEmployee()
+			],
+			afterFailed: (error) => this._loggerService.error('The timer switched, but a step after it failed', error)
+		});
 		// Return the result of the callback (or void if no callback was provided)
-		return { current, previous, result, params };
+		return { current: current as ITimeLog, previous: previous as ITimeLog, result: between, params: params as S };
+	}
+
+	/**
+	 * Leaves the timer usable after a switch failed, never "restarting": the processing lock is released and every
+	 * control enabled, and the reason is shown, so the switch can be tried again.
+	 * - Nothing stopped: the timer goes on with the entry it ran, and the form shows that entry's selection again.
+	 * - The entry stopped (its time saved) and the next one could not start: the form keeps the new selection.
+	 */
+	private _switchFailed(error: unknown, selectionBefore: ITimeTrackerFormState): void {
+		const stopped = error instanceof TimerSwitchError && error.stage === TimerSwitchStage.STOPPED;
+		this._loggerService.error('The timer could not switch', error);
+		this._auditLogService.timerAuditLogError(`Timer switch failed (${stopped ? 'stopped' : 'nothing stopped'})`);
+		if (!stopped) {
+			this.timeTrackerFormService.setState(selectionBefore);
+		}
+		this._resetProcessingLock();
+		// A start without a mode: the run goes on as it was known, and no start sound plays
+		this.timeTrackerStore.ignition({ state: IgnitionState.STARTED });
+		const reason = reasonOf(error instanceof TimerSwitchError ? error.reason : error);
+		const outcome = stopped
+			? 'The previous entry was stopped and saved, but the new one could not start'
+			: 'The timer could not switch and goes on with the previous entry';
+		this._toastrNotifier.error(`${outcome}: ${reason}. Try the switch again.`);
 	}
 
 	public tabs$ = new BehaviorSubject<NbRouteTab[]>([

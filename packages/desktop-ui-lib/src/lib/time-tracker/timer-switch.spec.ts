@@ -1,0 +1,94 @@
+import { reasonOf, switchScope, switchTimer, TimerSwitchError, TimerSwitchStage } from './timer-switch';
+
+describe('switchTimer', () => {
+	const steps = (overrides: Partial<Parameters<typeof switchTimer>[0]> = {}) => {
+		const order: string[] = [];
+		const afterFailed = jest.fn();
+		const run = () =>
+			switchTimer({
+				stop: async () => (order.push('stop'), 'previous'),
+				between: async () => (order.push('between'), 'between'),
+				start: async () => (order.push('start'), 'current'),
+				after: [async () => order.push('today'), async () => order.push('selector')],
+				afterFailed,
+				...overrides
+			});
+		return { order, afterFailed, run };
+	};
+	const failing = (message: string) => async () => {
+		throw new Error(message);
+	};
+
+	it('stops the running entry, then starts the next, then brings the rest up to date', async () => {
+		const { order, run } = steps();
+
+		await expect(run()).resolves.toEqual({ previous: 'previous', between: 'between', current: 'current' });
+		expect(order).toEqual(['stop', 'between', 'start', 'today', 'selector']);
+	});
+
+	it('says nothing was stopped when the stop fails, and starts nothing', async () => {
+		const { order, run } = steps({ stop: failing('Network error') });
+
+		const error: TimerSwitchError = await run().catch((failure) => failure);
+
+		expect(error).toBeInstanceOf(TimerSwitchError);
+		expect(error.stage).toBe(TimerSwitchStage.NOT_STOPPED);
+		expect(error.message).toBe('Network error');
+		expect(order).toEqual([]);
+	});
+
+	it('says the running entry was stopped when the next one could not start', async () => {
+		const { run } = steps({ start: failing('Network error') });
+
+		await expect(run()).rejects.toMatchObject({ stage: TimerSwitchStage.STOPPED, message: 'Network error' });
+	});
+
+	it('says nothing was stopped when no entry ran and the next one could not start', async () => {
+		const { run } = steps({ stop: null, start: failing('Network error') });
+
+		await expect(run()).rejects.toMatchObject({ stage: TimerSwitchStage.NOT_STOPPED });
+	});
+
+	it('keeps the next entry running when what follows its start fails, and reports it', async () => {
+		const { order, afterFailed, run } = steps({
+			after: [failing('Today could not be read'), async () => undefined]
+		});
+
+		await expect(run()).resolves.toMatchObject({ current: 'current' });
+		expect(order).toEqual(['stop', 'between', 'start']);
+		expect(afterFailed).toHaveBeenCalledWith(expect.objectContaining({ message: 'Today could not be read' }));
+	});
+});
+
+describe('switchScope', () => {
+	const signedIn = { organizationId: 'org-signed-in', tenantId: 'tenant-1' };
+
+	it('takes the scope of the last synced interval', () => {
+		const interval = {
+			organizationId: 'org-1',
+			tenantId: 'tenant-1',
+			organizationContactId: 'client-1',
+			projectId: 'p-1'
+		};
+
+		expect(switchScope(interval, { projectId: 'p-timer' }, signedIn)).toEqual(interval);
+	});
+
+	it("takes the timer's project and the organization signed in to before the first slot is uploaded", () => {
+		expect(switchScope(null, { projectId: 'p-timer' }, signedIn)).toEqual({
+			organizationId: 'org-signed-in',
+			tenantId: 'tenant-1',
+			organizationContactId: undefined,
+			projectId: 'p-timer'
+		});
+	});
+});
+
+describe('reasonOf', () => {
+	it("gives the server's message, the network's, or the error itself", () => {
+		expect(reasonOf({ error: { message: 'Not Acceptable' } })).toBe('Not Acceptable');
+		expect(reasonOf({ error: { message: ['a', 'b'] } })).toBe('a, b');
+		expect(reasonOf(new Error('Network error'))).toBe('Network error');
+		expect(reasonOf('offline')).toBe('offline');
+	});
+});
