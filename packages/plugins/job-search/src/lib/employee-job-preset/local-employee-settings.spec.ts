@@ -24,6 +24,7 @@ jest.mock('@gauzy/core', () => ({
 		currentTenantId: jest.fn(),
 		currentOrganizationId: jest.fn(),
 		currentEmployeeId: jest.fn(),
+		currentUser: jest.fn(),
 		hasPermission: jest.fn()
 	}
 }));
@@ -40,6 +41,7 @@ jest.mock('../employee-job/queries', () => ({ GetEmployeeJobStatisticsQuery: jes
 beforeEach(() => {
 	jest.mocked(RequestContext.currentTenantId).mockReturnValue('tenant');
 	jest.mocked(RequestContext.currentEmployeeId).mockReturnValue('own');
+	jest.mocked(RequestContext.currentUser).mockReturnValue({ employeeId: 'own' } as never);
 	jest.mocked(RequestContext.currentOrganizationId).mockReturnValue('org');
 	jest.mocked(RequestContext.hasPermission).mockReturnValue(false);
 });
@@ -68,9 +70,9 @@ function fixture() {
 		employeeService: { findOneByIdString, update },
 		gauzyAIService: { syncEmployees, updateEmployeeStatus }
 	});
-	const run = (isJobSearchActive: boolean) =>
+	const run = (isJobSearchActive: boolean, employeeId = 'someone-else') =>
 		handler.execute(
-			new UpdateEmployeeJobSearchStatusCommand('someone-else', {
+			new UpdateEmployeeJobSearchStatusCommand(employeeId, {
 				tenantId: 'body-tenant',
 				organizationId: 'org',
 				isJobSearchActive
@@ -101,6 +103,7 @@ it('rejects a tenant supplied only in the request body', async () => {
 });
 
 it('cannot use a profile grant to edit another employee', async () => {
+	jest.mocked(RequestContext.currentEmployeeId).mockReturnValue(null);
 	jest.mocked(RequestContext.hasPermission).mockImplementation(
 		(permission) => permission === PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
 	);
@@ -108,6 +111,19 @@ it('cannot use a profile grant to edit another employee', async () => {
 	await expect(run(true)).rejects.toBeInstanceOf(ForbiddenException);
 	expect(findOneByIdString).not.toHaveBeenCalled();
 	expect(update).not.toHaveBeenCalled();
+});
+
+it('allows a user with selection permission to edit their own profile without an organization edit grant', async () => {
+	jest.mocked(RequestContext.currentEmployeeId).mockReturnValue(null);
+	jest.mocked(RequestContext.hasPermission).mockImplementation(
+		(permission) => permission === PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
+	);
+	const { run, update } = fixture();
+	await expect(run(false, 'own')).resolves.toEqual({ affected: 1 });
+	expect(update).toHaveBeenCalledWith(
+		{ id: 'own', tenantId: 'tenant', organizationId: 'org' },
+		{ isJobSearchActive: false }
+	);
 });
 
 it('preserves selected employee updates by authorized editors within the current organization', async () => {

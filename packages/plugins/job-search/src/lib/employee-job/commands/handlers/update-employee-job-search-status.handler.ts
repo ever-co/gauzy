@@ -60,7 +60,9 @@ export class UpdateEmployeeJobSearchStatusHandler implements ICommandHandler<Upd
 	}
 
 	private targetEmployee(requested: ID) {
-		const current = RequestContext.currentEmployeeId();
+		// currentEmployeeId() intentionally returns null for users who can select other
+		// employees. Their authenticated account still identifies their own profile.
+		const current = RequestContext.currentEmployeeId() ?? RequestContext.currentUser()?.employeeId;
 		if (!RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)) return current;
 		// The endpoint also accepts PROFILE_EDIT. That grant alone does not permit editing another employee.
 		if (current !== requested && !RequestContext.hasPermission(PermissionsEnum.ORG_EMPLOYEES_EDIT)) {
