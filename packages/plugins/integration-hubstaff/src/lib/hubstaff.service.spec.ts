@@ -599,6 +599,9 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 								slotReads.push(options) &&
 								(options.where.id.value as string[]).map((id) => ({
 									id,
+									employeeId: 'employee-7',
+									organizationId: 'org-1',
+									startedAt: at('09:20'),
 									timeLogs: [
 										...[...linked]
 											.filter(([, ids]) => ids.includes(id))
@@ -782,6 +785,23 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			expect(ofType(commands, TimesheetRecalculateCommand)).toHaveLength(0);
 			expect(linked.size).toBe(0);
 			expect(result).toEqual([]);
+		});
+
+		it("grows a log up to that week's first instant, though that week is approved: none of its time is in it", async () => {
+			const { run, commands, linked } = setup({
+				rows: [row('log-1', '2026-11-07T23:00', '2026-11-07T23:30', person)],
+				importedIds: ['log-1'],
+				weekTimesheets: [nextWeek('APPROVED')]
+			});
+
+			await run('2026-11-07T23:30', '2026-11-08T00:00');
+
+			expect(ofType(commands, TimeLogUpdateCommand)[0].input).toEqual({
+				startedAt: at('2026-11-07T23:00'),
+				stoppedAt: at('2026-11-08T00:00')
+			});
+			expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b']);
+			expect(ofType(commands, TimesheetRecalculateCommand)).toHaveLength(0);
 		});
 	});
 
@@ -1094,6 +1114,21 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(commands).toHaveLength(0);
 		const [slots] = dropped.filter(({ entity }) => entity === TimeSlot);
 		expect(slots.where.id.value).toEqual(['slot-a', 'slot-b']);
+	});
+
+	it('recalculates the timesheet of the week of the slots it took back, whose totals counted them', async () => {
+		const { run, commands } = setup({
+			rows: [row('log-1', '09:00', '09:30', { updatedAt: at('13:00') })],
+			importedIds: ['log-1'],
+			weekTimesheets: [
+				{ id: 'timesheet-week', startedAt: at('2026-11-01T00:00'), stoppedAt: at('2026-11-07T23:59') },
+				{ id: 'timesheet-next', startedAt: at('2026-11-08T00:00'), stoppedAt: at('2026-11-14T23:59') }
+			]
+		});
+
+		await run('09:00', '10:00');
+
+		expect(ofType(commands, TimesheetRecalculateCommand).map(({ id }) => id)).toEqual(['timesheet-week']);
 	});
 
 	it('reads the slots it takes back under their lock before it reads which logs hold them', async () => {

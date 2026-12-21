@@ -234,13 +234,20 @@ function importStampAfter(logUpdatedAt: Date): Date {
 /** Whose timesheets a write looks at: a person of an organization. */
 type ITimesheetOwner = { employeeId: ID; organizationId: ID; tenantId: ID };
 
-/** The person's timesheets of every week a range reaches, from the start of its first week to the end of its last. */
+/**
+ * The person's timesheets of every week a range reaches, from the start of its first week to the end of its last. The
+ * range ends before `stoppedAt`, as a slot's time does: a range up to a week's first instant reaches none of that week.
+ */
 function timesheetsOfWeeks(
 	{ employeeId, organizationId, tenantId }: ITimesheetOwner,
 	startedAt: Date,
 	stoppedAt: Date
 ) {
-	const weeks = Between(moment.utc(startedAt).startOf('week').toDate(), moment.utc(stoppedAt).endOf('week').toDate());
+	const lastInstant = stoppedAt.getTime() > startedAt.getTime() ? new Date(stoppedAt.getTime() - 1) : stoppedAt;
+	const weeks = Between(
+		moment.utc(startedAt).startOf('week').toDate(),
+		moment.utc(lastInstant).endOf('week').toDate()
+	);
 	const person = { employeeId, organizationId, tenantId };
 	return [
 		{ ...person, startedAt: weeks },
@@ -1613,9 +1620,8 @@ export class HubstaffService {
 				}
 			}
 		} catch (error) {
-			this.logger.error(
-				`The timesheets of a grown Hubstaff time log could not be recalculated: ${error?.message}`
-			);
+			// The totals are put right by the next recalculation of those weeks, as after any write to them
+			this.logger.error(`The timesheets of imported Hubstaff time could not be recalculated: ${error?.message}`);
 		}
 	}
 
@@ -1715,16 +1721,18 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Takes back the slots of a session an import could not store: each slot no log holds is deleted (soft),
-	 * so the timesheet's totals do not count it, and this connection's map of it is removed, so a later import makes it
-	 * again. A slot a log holds is left with that log's time: one the platform gave the import from another log, of the
-	 * same person and start, or one a growth that went through holds. A failure here is logged: the import goes on as
-	 * it would have.
+	 * Takes back the slots of a session an import could not store: each slot no log holds is deleted (soft), and this
+	 * connection's map of it is removed, so a later import makes it again. A slot a log holds is left with that log's
+	 * time: one the platform gave the import from another log, of the same person and start, or one a growth that went
+	 * through holds. Once the deletion is committed, the person's timesheets of the deleted slots' weeks are
+	 * recalculated, since their totals count every slot that starts in them. A failure here is logged: the import goes
+	 * on as it would have.
 	 */
 	private async dropTimeSlots(ids: ID[], { integrationId, tenantId }: IHubstaffImportScope): Promise<void> {
 		if (!ids.length) {
 			return;
 		}
+		let deleted: TimeSlot[] = [];
 		try {
 			const manager = this._timeLogService.typeOrmTimeLogRepository.manager;
 			await manager.transaction(async (transaction) => {
@@ -1741,6 +1749,7 @@ export class HubstaffService {
 				if (!free.length) {
 					return;
 				}
+				deleted = slots.filter(({ id }) => !held.has(id));
 				await transaction.getRepository(IntegrationMap).delete({
 					entity: IntegrationEntity.TIME_SLOT,
 					integrationId,
@@ -1751,6 +1760,29 @@ export class HubstaffService {
 			});
 		} catch (error) {
 			this.logger.error(`Hubstaff time slots ${ids.join(', ')} could not be taken back: ${(error as Error)?.message}`);
+			return;
+		}
+		await this.recalculateWeeksOfSlots(deleted, tenantId);
+	}
+
+	/**
+	 * Recalculates each person's timesheets of the weeks some slots start in. A slot counts in the week of its start:
+	 * the range ends just after the last start.
+	 */
+	private async recalculateWeeksOfSlots(slots: TimeSlot[], tenantId: ID): Promise<void> {
+		const byPerson = new Map<string, TimeSlot[]>();
+		for (const slot of slots) {
+			const key = `${slot.employeeId}|${slot.organizationId}`;
+			byPerson.set(key, [...(byPerson.get(key) ?? []), slot]);
+		}
+		for (const ofPerson of byPerson.values()) {
+			const starts = ofPerson.map(({ startedAt }) => new Date(startedAt).getTime());
+			const { employeeId, organizationId } = ofPerson[0];
+			await this.recalculateWeeksOf(
+				{ employeeId, organizationId, tenantId },
+				new Date(Math.min(...starts)),
+				new Date(Math.max(...starts) + 1)
+			);
 		}
 	}
 
