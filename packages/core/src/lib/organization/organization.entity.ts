@@ -78,6 +78,12 @@ import { BILLING_RATE_MAX, billingRateColumn, toNullableBillingRate } from '../s
 import { MikroOrmOrganizationRepository } from './repository/mikro-orm-organization.repository';
 import { setsDurationRoundingRule } from './duration-rounding-rule';
 
+/**
+ * A setting left out of a request is left as it is; one that is sent is checked, `null` included. The time tracking
+ * controls' columns hold no null, so `null` is refused as not a boolean rather than failing when it is saved.
+ */
+const isSent = (_: unknown, value: unknown): boolean => value !== undefined;
+
 @MultiORMEntity('organization', { mikroOrmRepository: () => MikroOrmOrganizationRepository })
 export class Organization extends TenantBaseEntity implements IOrganization {
 	@ApiProperty({ type: () => String, required: true })
@@ -418,14 +424,14 @@ export class Organization extends TenantBaseEntity implements IOrganization {
 	 * default, as before the setting.
 	 */
 	@ApiPropertyOptional({ type: () => Boolean, default: false })
-	@IsOptional()
+	@ValidateIf(isSent)
 	@IsBoolean()
 	@MultiORMColumn({ default: false })
 	timeFollowsTaskProject?: boolean;
 
 	/** Whether people may track time with the web app's own timer. On by default, as before the setting. */
 	@ApiPropertyOptional({ type: () => Boolean, default: true })
-	@IsOptional()
+	@ValidateIf(isSent)
 	@IsBoolean()
 	@MultiORMColumn({ default: true })
 	allowWebTimer?: boolean;
@@ -435,7 +441,7 @@ export class Organization extends TenantBaseEntity implements IOrganization {
 	 * off, a slot's counts are dropped and the slot is marked as not measured.
 	 */
 	@ApiPropertyOptional({ type: () => Boolean, default: true })
-	@IsOptional()
+	@ValidateIf(isSent)
 	@IsBoolean()
 	@MultiORMColumn({ default: true })
 	measureActivityLevel?: boolean;

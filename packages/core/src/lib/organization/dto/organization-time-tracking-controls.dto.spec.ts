@@ -43,4 +43,26 @@ describe('the time tracking controls in the organization requests', () => {
 			'timeFollowsTaskProject'
 		]);
 	});
+
+	it.each([
+		['create', CreateOrganizationDTO],
+		['update', UpdateOrganizationDTO]
+	])('the %s request refuses null for each setting, validated as the API validates it', async (_, dto) => {
+		const request = plainToInstance(dto, {
+			timeFollowsTaskProject: null,
+			allowWebTimer: null,
+			measureActivityLevel: null
+		});
+		// The API's pipe neither skips missing properties nor whitelists here: the other fields' errors are left aside
+		const errors = await validate(request);
+
+		const refused = errors
+			.filter(({ property }) => property in SETTINGS)
+			.map(({ property, constraints }) => [property, Object.keys(constraints ?? {})]);
+		expect(refused.sort()).toEqual([
+			['allowWebTimer', ['isBoolean']],
+			['measureActivityLevel', ['isBoolean']],
+			['timeFollowsTaskProject', ['isBoolean']]
+		]);
+	});
 });
