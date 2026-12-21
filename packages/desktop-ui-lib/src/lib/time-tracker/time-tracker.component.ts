@@ -206,6 +206,8 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	 * the timer stops.
 	 */
 	private _stoppedEntry: ITimeLog | null = null;
+	/** Switches that started their next entry: a stop holds the entry above only while none has since. */
+	private _switchStarts = 0;
 	/**
 	 * The timer's run: counted up at each stop. A switch notes the run it began in, so a switch that fails after a stop
 	 * landed (an emergency stop, a logout) leaves nothing of its own to the timer's next run.
@@ -705,6 +707,15 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 								`Timer already stopped by a switch: timelog ${savedBySwitch.id}`
 							);
 							timelog = savedBySwitch;
+							// Saved already: the local stop is synced, with the server's duration
+							await this.electronService.ipcRenderer.invoke('UPDATE_SYNC_STATE', {
+								actionType: TimerActionTypeEnum.STOP_TIMER,
+								data: {
+									timerId: lastTimer.id,
+									state: TimerSyncStateEnum.SYNCED,
+									duration: savedBySwitch.duration
+								}
+							});
 						} else if (isRetrieveRemoteLog) {
 							// Retrieve remote timer log
 							timelog = this._timeTrackerStatus.remoteTimer.lastLog;
@@ -982,7 +993,7 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 					const run = this._run;
 					try {
 						const sessionLog = await this.silentRestart();
-						this._stoppedEntry = null;
+						this._switchStarted();
 						return { sessionLog, session };
 					} catch (error) {
 						// Caught here, so the switches after this one are still handled
@@ -2059,7 +2070,7 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			return;
 		}
 		// Read before the stop: a stopped timer holds no entry of a failed switch (see the `start$` subscription)
-		const stoppedEntry = this._stoppedEntry;
+		const held = { entry: this._stoppedEntry, switchStarts: this._switchStarts };
 		try {
 			this.loading = true;
 
@@ -2121,6 +2132,8 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			}
 			// Stop timer on server
 			console.log('Toggling timer');
+			// A switch that started its next entry while this stop waited leaves that entry running: it is stopped
+			const stoppedEntry = held.switchStarts === this._switchStarts ? held.entry : null;
 			await this._toggle(timer, onClick, stoppedEntry);
 			/**
 			 * End network processing
@@ -3093,6 +3106,14 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			result: between,
 			params: params as S
 		};
+	}
+
+	/**
+	 * A switch started its next entry: no stopped entry is held any more, and a stop that read one before is told so.
+	 */
+	private _switchStarted(): void {
+		this._stoppedEntry = null;
+		this._switchStarts++;
 	}
 
 	/**

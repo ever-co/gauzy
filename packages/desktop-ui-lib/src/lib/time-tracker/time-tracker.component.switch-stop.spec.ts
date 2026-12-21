@@ -1,5 +1,6 @@
 import { BehaviorSubject } from 'rxjs';
 import { filter } from 'rxjs/operators';
+import { TimerActionTypeEnum, TimerSyncStateEnum } from '@gauzy/contracts';
 import { TimeTrackerComponent } from './time-tracker.component';
 
 /**
@@ -58,6 +59,11 @@ describe('TimeTrackerComponent, a stop after a failed switch', () => {
 
 		expect(toggleApiStop).not.toHaveBeenCalled();
 		expect(invoke).not.toHaveBeenCalledWith('MARK_AS_STOPPED_OFFLINE');
+		// The local stop reads as synced, with the duration the server saved
+		expect(invoke).toHaveBeenCalledWith('UPDATE_SYNC_STATE', {
+			actionType: TimerActionTypeEnum.STOP_TIMER,
+			data: { timerId: 'timer-1', state: TimerSyncStateEnum.SYNCED, duration: 60 }
+		});
 		expect(await synced()).toEqual([expect.objectContaining({ lastTimer: stopped })]);
 	});
 
@@ -70,24 +76,43 @@ describe('TimeTrackerComponent, a stop after a failed switch', () => {
 		expect(await synced()).toEqual([expect.objectContaining({ lastTimer: { id: 'log-2', duration: 5 } })]);
 	});
 
-	it('hands the stop the entry the switch stopped, which stopping the timer clears', async () => {
+	/** A stop of the timer whose `_toggle` is recorded, run while `whileStopping` happens. */
+	const stopTimer = async (whileStopping: () => void = () => undefined) => {
 		build({ running: true, lastLog: { id: 'log-1', isRunning: true } });
 		const toggle = jest.fn().mockResolvedValue(undefined);
 		const start$ = new BehaviorSubject(true);
 		// As the component's own subscription does: a stopped timer holds no entry of a failed switch
 		start$.pipe(filter((running) => !running)).subscribe(() => (component['_stoppedEntry'] = null));
-		invoke.mockImplementation(async (channel: string) => (channel === 'STOP_TIMER' ? timer : undefined));
+		invoke.mockImplementation(async (channel: string) => {
+			if (channel !== 'STOP_TIMER') {
+				return undefined;
+			}
+			whileStopping();
+			return timer;
+		});
 		Object.assign(component, {
 			start$,
 			_stoppedEntry: stopped,
+			_switchStarts: 0,
 			_toggle: toggle,
 			_startMode: 'remote',
 			timeTrackerStore: { ignition: jest.fn() }
 		});
 
 		await component.stopTimer(true);
+		return toggle;
+	};
+
+	it('hands the stop the entry the switch stopped, which stopping the timer clears', async () => {
+		const toggle = await stopTimer();
 
 		expect(component['_stoppedEntry']).toBeNull();
 		expect(toggle).toHaveBeenCalledWith(timer, true, stopped);
+	});
+
+	it('hands it no entry once a retried switch started the next entry while the stop waited', async () => {
+		const toggle = await stopTimer(() => component['_switchStarted']());
+
+		expect(toggle).toHaveBeenCalledWith(timer, true, null);
 	});
 });
