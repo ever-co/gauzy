@@ -147,16 +147,21 @@ export function failureNoticeKeyOf(integrationId: ID, at: Date): string {
 	return `hubstaff:sync-failed:${integrationId}:${at.toISOString().slice(0, 10)}`;
 }
 
-/** The headers of an outbox row, as each database gives them back (SQLite keeps them as text). */
+/**
+ * The headers of an outbox row, as each database gives them back (SQLite keeps them as text), or undefined when they
+ * are not an object.
+ */
 function headersOf(headers: unknown): Record<string, unknown> | undefined {
-	if (typeof headers !== 'string') {
-		return (headers ?? undefined) as Record<string, unknown> | undefined;
+	let parsed = headers;
+	if (typeof headers === 'string') {
+		try {
+			parsed = JSON.parse(headers);
+		} catch {
+			return undefined;
+		}
 	}
-	try {
-		return JSON.parse(headers);
-	} catch {
-		return undefined;
-	}
+	const isObject = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
+	return isObject ? (parsed as Record<string, unknown>) : undefined;
 }
 
 /**

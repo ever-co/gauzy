@@ -362,6 +362,20 @@ describe('HubstaffSyncEvents', () => {
 			expect(outbox.append).not.toHaveBeenCalled();
 		});
 
+		it('reads headers that are no object as naming no end', async () => {
+			findFacts
+				.mockResolvedValueOnce([
+					{ eventName: HubstaffSyncEvent.RUN_FAILED, headers: JSON.stringify('end-1') },
+					{ eventName: HubstaffSyncEvent.RUN_FAILED, headers: ['end-1'] },
+					{ eventName: HubstaffSyncEvent.RUN_FAILED, headers: 'not json' }
+				])
+				.mockResolvedValueOnce([{ eventName: HubstaffSyncEvent.AUTHORIZATION_EXPIRED, headers: 7 }]);
+
+			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { endId: 'end-1' });
+
+			expect(outbox.append).toHaveBeenCalledTimes(2);
+		});
+
 		it("locks and reads through MikroORM's own transaction there", async () => {
 			findFacts
 				.mockResolvedValueOnce([toldRow(HubstaffSyncEvent.RUN_FAILED)])
