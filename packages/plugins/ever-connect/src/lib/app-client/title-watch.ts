@@ -222,7 +222,18 @@ export class TitleWatch {
 			// revision even if the source becomes visible again before the next check.
 			if ((await store.update(TABLE, { state: 'retract' }, lease)) !== 1) return;
 		}
-		if (expiresAt * 1000 <= Date.now()) return;
+		const remaining = Math.min(lease.dueAt, expiresAt * 1000) - Date.now();
+		if (remaining <= 0) return;
+		// Check the durable claim after each grant refresh. A replica with a faster
+		// clock may already have reclaimed or completed this withdrawal.
+		const ownsLease = async () => {
+			const { rows } = await store.run(
+				`SELECT ${store.q('id')} FROM ${store.q(TABLE)} WHERE ${store.q('id')} = ${store.ph(1)} ` +
+					`AND ${store.q('dueAt')} = ${store.ph(2)} AND ${store.q('state')} = ${store.ph(3)}`,
+				[id, lease.dueAt, 'retract']
+			);
+			return rows.length === 1 && Date.now() < lease.dueAt;
+		};
 		try {
 			await retractTitle(
 				() => this.options.grant(watch),
@@ -232,7 +243,8 @@ export class TitleWatch {
 				observedAt,
 				expiresAt,
 				send,
-				AbortSignal.any([this.shutdown.signal, AbortSignal.timeout(8000)])
+				AbortSignal.any([this.shutdown.signal, AbortSignal.timeout(Math.min(8000, remaining))]),
+				ownsLease
 			);
 		} catch (error) {
 			// A later approved revision already occupies this number or a greater one.

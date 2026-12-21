@@ -405,15 +405,20 @@ export async function retractTitle(
 	observedAt: number,
 	expiresAt: number,
 	send: typeof fetch | undefined,
-	signal: AbortSignal
+	signal: AbortSignal,
+	ownsLease: () => Promise<boolean>
 ): Promise<void> {
 	const result = await manage(
-		refresh,
+		() => withinDeadline(refresh, signal),
 		grant,
 		send,
 		signal,
 		source,
-		delivery(grant, source, revision + 1, observedAt, expiresAt, null)
+		delivery(grant, source, revision + 1, observedAt, expiresAt, null),
+		async () => {
+			// A grant refresh or clock retry may outlive this claim or the title itself.
+			check((await withinDeadline(ownsLease, signal)) && now() < expiresAt);
+		}
 	);
 	check(result.accepted === true);
 }

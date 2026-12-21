@@ -184,6 +184,58 @@ describe('short-lived Company SI title monitoring', () => {
 		expect(f.failure).toHaveBeenCalledTimes(1);
 	});
 
+	it.each(['claim', 'dispatch'])('does not send after the lease expires during the %s check', async (phase) => {
+		const f = fixture();
+		await f.publish();
+		f.member.mockResolvedValue(false);
+		f.send.mockRejectedValueOnce(new Error('ack lost'));
+		await f.run();
+		expect(f.rows()[0].state).toBe('retract');
+		if (phase === 'dispatch') f.refresh.mockResolvedValueOnce(f.grant);
+		let completedByOther = false;
+		f.refresh.mockImplementationOnce(async () => {
+			// A second claimant finishes while this replica is waiting for authority.
+			jest.advanceTimersByTime(15001);
+			await f.worker().tick();
+			completedByOther = f.rows()[0].state === 'done';
+			return f.grant;
+		});
+		await f.run(15001);
+		expect(completedByOther).toBe(true);
+		expect(f.rows()[0].state).toBe('done');
+		expect(f.send).toHaveBeenCalledTimes(3);
+		expect(f.payload(2)).toEqual(f.payload(1));
+	});
+
+	it('does not withdraw after the title expires during the final refresh', async () => {
+		const f = fixture('documents');
+		await f.publish();
+		f.member.mockResolvedValue(false);
+		f.refresh.mockResolvedValueOnce(f.grant).mockImplementationOnce(async () => {
+			jest.advanceTimersByTime(100);
+			return f.grant;
+		});
+		await f.run(299900);
+		expect(Date.now()).toBe(f.payload(0).expires_at * 1000);
+		expect(f.send).toHaveBeenCalledTimes(1);
+	});
+
+	it('refuses a replaced lease even when this replica still sees time remaining', async () => {
+		const f = fixture();
+		await f.publish();
+		f.member.mockResolvedValue(false);
+		f.refresh.mockResolvedValueOnce(f.grant).mockImplementationOnce(async () => {
+			f.db.prepare('UPDATE ' + table + ' SET dueAt=dueAt+1000').run();
+			return f.grant;
+		});
+		await f.run();
+		expect(f.send).toHaveBeenCalledTimes(1);
+		expect(f.rows()[0].state).toBe('retract');
+		await f.run(16001);
+		expect(f.rows()[0].state).toBe('done');
+		expect(f.send).toHaveBeenCalledTimes(2);
+	});
+
 	it('does not replace a later approval and does not send its unreviewed title', async () => {
 		const f = fixture();
 		await f.publish();
