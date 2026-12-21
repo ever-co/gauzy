@@ -447,6 +447,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	): Promise<Record<string, unknown>> {
 		scopeOf(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
+		await this.forgetToldFailure(context, variables);
 		// A run a person cancelled, even while this step waited to be tried again, stamps nothing. A run whose sync is
 		// stamped succeeded, and one whose end facts were written ends as they tell: an attempt tried again after a
 		// later write failed (its end facts, the connection's mark) finishes it, whatever was asked since.
@@ -457,8 +458,26 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		try {
 			return await this.end(input, context, variables);
 		} catch (error) {
-			await this.tellFailed(input, context, variables, error);
+			// A run whose sync is stamped, or whose end facts were written, ended as they tell: a write failing after
+			// them (its end facts, the connection's mark) is not the run's end, and no second ending is told
+			if (variables.outcome !== HubstaffRunOutcome.SUCCEEDED && !variables.endTold) {
+				await this.tellFailed(input, context, variables, error);
+			}
 			throw error;
+		}
+	}
+
+	/**
+	 * A step that runs once the run's failure was told runs on an operator's retry: that failure no longer ends the
+	 * run, and a cancel of the retry ends it cancelled. It is forgotten, and kept so, before the step does anything.
+	 */
+	private async forgetToldFailure(
+		context: IOperationStepContext,
+		variables: IHubstaffSyncRunVariables
+	): Promise<void> {
+		if (variables.failureTold) {
+			delete variables.failureTold;
+			await context.checkpointVariables?.();
 		}
 	}
 
@@ -696,6 +715,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		scopeOf(input);
 		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
+		await this.forgetToldFailure(context, variables);
 		if (variables.outcome) {
 			return;
 		}
@@ -786,6 +806,10 @@ export function outcomeOf(
 		case OperationStatus.CANCELED:
 			return HubstaffRunOutcome.CANCELLED;
 		case OperationStatus.COMPENSATED:
+			// A run whose sync was stamped, or whose end facts were written, ended as they tell, whatever failed after
+			if (variables.outcome && (variables.outcome === HubstaffRunOutcome.SUCCEEDED || variables.endTold)) {
+				return variables.outcome;
+			}
 			// A failure kept before the cancel was asked is the run's end, as its fact tells
 			return cancelRequested && !variables.failureTold ? HubstaffRunOutcome.CANCELLED : HubstaffRunOutcome.FAILED;
 		default:
