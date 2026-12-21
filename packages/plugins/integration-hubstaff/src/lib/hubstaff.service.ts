@@ -73,7 +73,7 @@ import {
 	HubstaffCredentialService,
 	IHubstaffAccessTokenResponse
 } from './hubstaff-credential.service';
-import { HubstaffApiClient } from './hubstaff-api.client';
+import { HUBSTAFF_MAX_PAGES, HubstaffApiClient, IHubstaffListBound } from './hubstaff-api.client';
 import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 import {
 	activityWindows,
@@ -121,6 +121,17 @@ export function hubstaffSyncCounts(results: ReadonlyArray<Record<string, unknown
 	return counts;
 }
 
+/**
+ * Fails a read whose list reached {@link HUBSTAFF_MAX_PAGES}, so an import never ends as complete with part of a list:
+ * a shorter range reads fewer records.
+ */
+function refuseLongList(bound: IHubstaffListBound): never {
+	throw new HttpException(
+		`Hubstaff list ${bound.path.split('?')[0]} has more than ${HUBSTAFF_MAX_PAGES} pages: import a shorter range`,
+		HttpStatus.UNPROCESSABLE_ENTITY
+	);
+}
+
 @Injectable()
 export class HubstaffService {
 	private readonly logger = new Logger(HubstaffService.name);
@@ -164,15 +175,18 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Every record of a Hubstaff list, read page by page (at most 1,000 pages of Hubstaff's largest size).
+	 * Every record of a Hubstaff list, read page by page (at most 1,000 pages of Hubstaff's largest size). A longer
+	 * list fails the read: its first pages are never taken for all of it.
 	 *
 	 * @param path The list's path, with its own query if any.
 	 * @param member The member of the answer the records are in.
 	 * @param token The access the pages are read with.
+	 * @throws HttpException 422 for a list longer than the bound.
 	 */
 	private async readAll<T>(path: string, member: string, token: HubstaffAccess): Promise<T[]> {
 		const items: T[] = [];
-		for await (const page of this._api.pages<T>(path, member, (pagePath) => this.fetchIntegration(pagePath, token))) {
+		const read = (pagePath: string) => this.fetchIntegration(pagePath, token);
+		for await (const page of this._api.pages<T>(path, member, read, refuseLongList)) {
 			items.push(...page.items);
 		}
 		return items;
@@ -187,6 +201,7 @@ export class HubstaffService {
 	 * @param token The access the pages are read with.
 	 * @param process What to do with one page's records.
 	 * @returns What each page's processing answered, in page order.
+	 * @throws HttpException 422 for a list longer than 1,000 pages, once its first pages are processed.
 	 */
 	private async eachPage<T, R>(
 		path: string,
@@ -195,7 +210,8 @@ export class HubstaffService {
 		process: (items: T[]) => Promise<R>
 	): Promise<R[]> {
 		const results: R[] = [];
-		for await (const page of this._api.pages<T>(path, member, (pagePath) => this.fetchIntegration(pagePath, token))) {
+		const read = (pagePath: string) => this.fetchIntegration(pagePath, token);
+		for await (const page of this._api.pages<T>(path, member, read, refuseLongList)) {
 			if (page.items.length) {
 				results.push(await process(page.items));
 			}
