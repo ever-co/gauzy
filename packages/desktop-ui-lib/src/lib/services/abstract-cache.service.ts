@@ -1,5 +1,5 @@
 import * as moment from 'moment';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { ICache, StorageService } from './storage.service';
 import { Store } from '../services';
 import { hash } from 'hash-it';
@@ -11,6 +11,11 @@ export abstract class AbstractCacheService<T> {
 	private _cache: {
 		[id: string]: ICache<T>;
 	} = {};
+	/** Per key, the last entry whose read succeeded, and in which order its read was made. */
+	private _succeeded: {
+		[id: string]: { entry: ICache<T>; order: number };
+	} = {};
+	private _reads = 0;
 
 	constructor(
 		protected _storageService: StorageService<T>,
@@ -42,8 +47,9 @@ export abstract class AbstractCacheService<T> {
 	}
 
 	/**
-	 * Keeps a read: lookups get it at once, while it is under way too. A read that fails gives the entry it replaced
-	 * back (in memory, and in storage, which it never reached), so a lookup offline still finds the last value read.
+	 * Keeps a read: lookups get it at once, while it is under way too. A read that fails gives back the last read that
+	 * succeeded (in memory, or else in storage, which a failed read never reaches), so a lookup offline still finds the
+	 * last value read. A read that succeeded stays, even when storage could not keep it (storage full).
 	 */
 	public setValue(value: Observable<T>, object?: any) {
 		const key = object
@@ -52,24 +58,43 @@ export abstract class AbstractCacheService<T> {
 		const expiresAt = moment(new Date())
 			.add(this._duration, 'milliseconds')
 			.toDate();
-		const previous = this._cache[key];
 		const entry: ICache<T> = { expiresAt, value };
+		const order = ++this._reads;
+		let read = false;
+		const reading = value.pipe(tap(() => (read = true)));
 		this._cache[key] = entry;
-		this._storageService.setItem({ key, cache: entry }).catch(() => {
-			// Unless a later read replaced it meanwhile. The caller sees the failure from the read itself.
-			if (this._cache[key] !== entry) {
-				return;
+		this._storageService.setItem({ key, cache: { expiresAt, value: reading } }).then(
+			() => this.succeeded(key, entry, order),
+			() => {
+				if (read) {
+					// Only storing it failed: the read itself is good, and stays in memory
+					this.succeeded(key, entry, order);
+					return;
+				}
+				// Unless a later read replaced it meanwhile. The caller sees the failure from the read itself.
+				if (this._cache[key] !== entry) {
+					return;
+				}
+				const last = this._succeeded[key];
+				if (last) {
+					this._cache[key] = last.entry;
+				} else {
+					delete this._cache[key];
+				}
 			}
-			if (previous) {
-				this._cache[key] = previous;
-			} else {
-				delete this._cache[key];
-			}
-		});
+		);
+	}
+
+	/** Keeps the entry as the key's last successful read, unless a read made after it succeeded already. */
+	private succeeded(key: string, entry: ICache<T>, order: number): void {
+		if (!this._succeeded[key] || this._succeeded[key].order < order) {
+			this._succeeded[key] = { entry, order };
+		}
 	}
 
 	public clear() {
 		this._cache = {};
+		this._succeeded = {};
 		this._storageService.getAllKeys().forEach((key: string) => {
 			if (key.includes(this.prefix)) {
 				this._storageService.removeItem(key);

@@ -113,7 +113,7 @@ import { SelectorValidator } from '../shared/utils/validation/selector.validator
 import { TimeTrackerQuery } from './+state/time-tracker.query';
 import { IgnitionState, TimeTrackerStore } from './+state/time-tracker.store';
 import { SoundFilePlayer, TimerSoundService } from './sounds';
-import { readTimerSettings, readWithin, SettingsReads, TimerRefresh } from './timer-refresh';
+import { readTimerSettings, readWithin, SettingsReads, TimerRefresh, weeklyLimitOf } from './timer-refresh';
 import { timerRequiredFields } from './timer-required-fields';
 import { OrganizationSelectorComponent } from './organization-selector/organization-selector.component';
 import { OrganizationSwitchService } from './organization-selector/organization-switch.service';
@@ -2393,8 +2393,9 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 						.filter((permission) => !!permission);
 					this._permissions$.next(this.userPermission);
 				}
-				if (res.employee.reWeeklyLimit) {
-					this._weeklyLimit$.next(res.employee.reWeeklyLimit);
+				const weeklyLimit = weeklyLimitOf(res.employee);
+				if (weeklyLimit !== null) {
+					this._weeklyLimit$.next(weeklyLimit);
 				}
 				this.userOrganization$.next(res.employee.organization);
 				let isAllowScreenCapture = true;

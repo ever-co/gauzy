@@ -5,7 +5,8 @@ import {
 	RUNNING_REFRESH_INTERVAL,
 	SettingsReads,
 	START_READ_LIMIT,
-	TimerRefresh
+	TimerRefresh,
+	weeklyLimitOf
 } from './timer-refresh';
 
 describe('TimerRefresh', () => {
@@ -178,5 +179,20 @@ describe('readTimerSettings', () => {
 		['finds the timer offline', () => Promise.resolve(fromServer), true]
 	])('gives the stored user for the first read, which may fall back, when it %s', async (_, read, offline) => {
 		await expect(readTimerSettings(read, () => stored, { offline })).resolves.toBe(stored);
+	});
+});
+
+describe('weeklyLimitOf', () => {
+	it('gives the limit a read carries', () => {
+		expect(weeklyLimitOf({ reWeeklyLimit: 40 })).toBe(40);
+	});
+
+	it.each([null, undefined, 0])('gives no limit for a read whose limit is %s', (limit) => {
+		expect(weeklyLimitOf({ reWeeklyLimit: limit })).toBe(Infinity);
+	});
+
+	it('leaves the limit as it was for a read that does not carry it', () => {
+		expect(weeklyLimitOf({})).toBeNull();
+		expect(weeklyLimitOf(null)).toBeNull();
 	});
 });

@@ -1,4 +1,4 @@
-import { firstValueFrom, Observable, of, throwError } from 'rxjs';
+import { firstValueFrom, Observable, of, Subject, throwError } from 'rxjs';
 import { AbstractCacheService } from './abstract-cache.service';
 import { StorageService } from './storage.service';
 import { Store } from './store.service';
@@ -76,6 +76,39 @@ describe('AbstractCacheService', () => {
 		} finally {
 			process.off('unhandledRejection', unhandled);
 		}
+	});
+
+	it('keeps a read that succeeded though storage could not keep it', async () => {
+		cache.setValue(of('tasks read before'), 'request');
+		await settled();
+		const full = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+			throw new Error('QuotaExceededError');
+		});
+		try {
+			cache.setValue(of('tasks read now'), 'request');
+			await settled();
+			store.isOffline = true;
+
+			await expect(valueOf(cache.getValue('request'))).resolves.toBe('tasks read now');
+		} finally {
+			full.mockRestore();
+		}
+	});
+
+	it('gives back the last successful read when two overlapping reads fail, not the first one', async () => {
+		cache.setValue(of('user read before'), 'request');
+		await settled();
+		const first = new Subject<string>();
+		const second = new Subject<string>();
+		cache.setValue(first, 'request');
+		cache.setValue(second, 'request');
+
+		first.error(new Error('offline'));
+		second.error(new Error('offline'));
+		await settled();
+		store.isOffline = true;
+
+		await expect(valueOf(cache.getValue('request'))).resolves.toBe('user read before');
 	});
 
 	it('keeps a later read when an earlier one fails after it', async () => {

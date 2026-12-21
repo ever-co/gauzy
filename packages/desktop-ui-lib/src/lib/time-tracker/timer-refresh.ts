@@ -117,3 +117,15 @@ export async function readTimerSettings<T>(
 		return options.fresh ? null : stored();
 	}
 }
+
+/**
+ * The weekly limit a settings read gives the timer: the employee's limit in hours, or no limit (`Infinity`) when the
+ * read has none (empty, or 0, which the timer has always shown as no limit), so a limit cleared in the web is cleared
+ * here too. `null` when the read does not carry the field at all, which leaves the limit as it was.
+ */
+export function weeklyLimitOf(employee: { reWeeklyLimit?: number | null } | null | undefined): number | null {
+	if (!employee || !('reWeeklyLimit' in employee)) {
+		return null;
+	}
+	return employee.reWeeklyLimit > 0 ? employee.reWeeklyLimit : Infinity;
+}
