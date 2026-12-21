@@ -1,7 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { I18nContext } from 'nestjs-i18n';
 import { EntityManager } from 'typeorm';
-import { FeatureEnum, ID, IManualTimeInput, IOrganization } from '@gauzy/contracts';
+import { FeatureEnum, ID, IManualTimeInput, IOrganization, TimeLogSourceEnum } from '@gauzy/contracts';
 import { OrganizationProject, OrganizationTeam, OrganizationTeamEmployee, Task } from '../../core/entities/internal';
 import { activeGroupWhere, activeMembershipWhere } from '../../employee/managed-employee.service';
 
@@ -11,6 +11,9 @@ export const TRACKING_FIELD_REQUIRED = 'TRACKING_FIELD_REQUIRED';
 /** The code of the refusal of a typed time entry whose task belongs to another project. */
 export const TASK_PROJECT_MISMATCH = 'TASK_PROJECT_MISMATCH';
 
+/** The code of a timer start from the web app refused while the organization turned the web app's timer off. */
+export const WEB_TIMER_DISABLED = 'WEB_TIMER_DISABLED';
+
 /** The translation of the refusal's message, with the two project names as `taskProject` and `entryProject`. */
 export const TASK_PROJECT_MISMATCH_MESSAGE_KEY = 'TIME_TRACKING.TASK_PROJECT_MISMATCH';
 
@@ -19,7 +22,10 @@ export const TASK_PROJECT_MISMATCH_MESSAGE_KEY = 'TIME_TRACKING.TASK_PROJECT_MIS
  * switches (task, client, description, reason) stay with the clients that check them. `timeFollowsTaskProject`
  * counts only while the time tracking controls feature is on: a caller passes it only then.
  */
-export type ITrackingRequirements = Pick<IOrganization, 'requireTeam' | 'requireProject' | 'timeFollowsTaskProject'>;
+export type ITrackingRequirements = Pick<
+	IOrganization,
+	'requireTeam' | 'requireProject' | 'timeFollowsTaskProject' | 'allowWebTimer'
+>;
 
 /** The project a tracked time entry is filed under, when time follows the task's project. */
 export interface ITaskProjectFiling {
@@ -228,9 +234,10 @@ export interface IFeatureToggles {
 }
 
 /**
- * The organization's switches as an entry meets them: "time follows the task's project" counts only while the time
- * tracking controls are on, whatever its stored value. The feature is read only when the switch is set; with nothing
- * to ask, the switch counts as off.
+ * The organization's switches as an entry meets them: "time follows the task's project" and "timer in the web app"
+ * count only while the time tracking controls are on, whatever their stored values. The feature is read only when one
+ * of them departs from its default; with nothing to ask, neither applies (time stays under the project sent, and the
+ * web app's timer runs).
  *
  * @param requirements The organization's switches.
  * @param features Tells whether the time tracking controls are on.
@@ -239,11 +246,34 @@ export async function requirementsUnderControls<T extends ITrackingRequirements>
 	requirements: T | undefined,
 	features: IFeatureToggles | undefined
 ): Promise<T | undefined> {
-	if (requirements?.timeFollowsTaskProject !== true) {
+	const departsFromDefaults = requirements?.timeFollowsTaskProject === true || requirements?.allowWebTimer === false;
+	if (!departsFromDefaults) {
 		return requirements;
 	}
 	const controlsOn = await features?.isFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
-	return controlsOn === true ? requirements : { ...requirements, timeFollowsTaskProject: false };
+	return controlsOn === true ? requirements : { ...requirements, timeFollowsTaskProject: false, allowWebTimer: true };
+}
+
+/**
+ * Refuses a timer start from the web app (a start sent without a source is one: its run is recorded as the web app's)
+ * while the organization turned the web app's timer off. Starts from any other app, and every stop and discard, are
+ * not affected: a timer running when the switch was turned off keeps running, and stops from any app.
+ *
+ * @param requirements The organization's switches, under the time tracking controls (`requirementsUnderControls`).
+ * @param source The app the start is sent from.
+ * @throws ForbiddenException with the code WEB_TIMER_DISABLED.
+ */
+export function assertWebTimerAllowed(
+	requirements: Pick<IOrganization, 'allowWebTimer'> | undefined,
+	source: TimeLogSourceEnum | undefined
+): void {
+	const fromWebApp = (source || TimeLogSourceEnum.WEB_TIMER) === TimeLogSourceEnum.WEB_TIMER;
+	if (fromWebApp && requirements?.allowWebTimer === false) {
+		throw new ForbiddenException({
+			code: WEB_TIMER_DISABLED,
+			message: "The web app's timer is turned off in this organization: start the timer from another app."
+		});
+	}
 }
 
 /**
