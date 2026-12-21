@@ -763,17 +763,29 @@ describe('Hubstaff sync runs: what is checked', () => {
 		expect(outcomeOf(OperationStatus.FAILED, {}, true)).toBe(HubstaffRunOutcome.FAILED);
 	});
 
-	it('runs a step only in the tenant and organization the run was started for', () => {
+	it('runs a step only in the tenant and organization the run was started for, refusing any other once', () => {
 		const input = { tenantId: 'tenant-1', organizationId: 'org-1' } as never;
 		const tenant = jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1');
 		const organization = jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(undefined as never);
+		const refusal = (): unknown => {
+			try {
+				scopeOf(input);
+				return undefined;
+			} catch (error) {
+				return error;
+			}
+		};
+		// Every attempt of a drive runs in the same scope: the step is not tried again
+		const refused = { code: 'HUBSTAFF_SYNC_SCOPE_MISMATCH', retryable: false };
 
-		expect(() => scopeOf(input)).not.toThrow();
+		expect(refusal()).toBeUndefined();
 		organization.mockReturnValue('org-2');
-		expect(() => scopeOf(input)).toThrow(ConflictException);
+		expect(refusal()).toBeInstanceOf(ConflictException);
+		expect(refusal()).toMatchObject(refused);
 		organization.mockReturnValue('org-1');
 		tenant.mockReturnValue('tenant-2');
-		expect(() => scopeOf(input)).toThrow(ConflictException);
+		expect(refusal()).toBeInstanceOf(ConflictException);
+		expect(refusal()).toMatchObject(refused);
 	});
 
 	it('declares one step per kind of record, each tried three times, and no undo', () => {

@@ -560,17 +560,21 @@ export class HubstaffSyncRunService implements OnModuleInit {
 
 /**
  * The scope a run was started in, refused to any other: every read and write of its steps is scoped by the request
- * that drives it, so a run driven from another tenant, or another organization, would import into that one.
+ * that drives it, so a run driven from another tenant, or another organization, would import into that one. The step
+ * is not tried again: every attempt of a drive runs in the same request's scope, and would be refused the same way.
  *
- * @throws ConflictException `HUBSTAFF_SYNC_SCOPE_MISMATCH` when the caller's tenant is not the run's, or the caller
- * names another organization.
+ * @throws ConflictException `HUBSTAFF_SYNC_SCOPE_MISMATCH`, not to be tried again, when the caller's tenant is not the
+ * run's, or the caller names another organization.
  */
 export function scopeOf(input: IHubstaffSyncRunInput): void {
 	const tenantId = RequestContext.currentTenantId();
 	const organizationId = RequestContext.currentOrganizationId();
 	if (!input.tenantId || tenantId !== input.tenantId || (organizationId && organizationId !== input.organizationId)) {
-		throw new ConflictException(
-			'HUBSTAFF_SYNC_SCOPE_MISMATCH: a Hubstaff sync run imports only into the organization it was started for; retry or resume it from there.'
+		throw Object.assign(
+			new ConflictException(
+				'HUBSTAFF_SYNC_SCOPE_MISMATCH: a Hubstaff sync run imports only into the organization it was started for; retry or resume it from there.'
+			),
+			{ code: 'HUBSTAFF_SYNC_SCOPE_MISMATCH', retryable: false }
 		);
 	}
 }
