@@ -650,6 +650,42 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(submissionKeyOf('connection-1', 'k'.repeat(255))?.length).toBeLessThanOrEqual(255);
 	});
 
+	it("answers a keyed start sent again after the connection's settings changed, planning nothing", async () => {
+		const hour = 60 * 60 * 1000;
+		// A run of changes, asked without days
+		state = {
+			...state,
+			syncMode: HubstaffSyncMode.CHANGES,
+			timeWatermark: new Date(Date.now() - 24 * hour),
+			lastFullRunAt: new Date(Date.now() - 2 * 24 * hour)
+		};
+		const asked = { hubstaffOrganizationId: '123' };
+		const first = await service.start('connection-1', asked, { idempotencyKey: 'acme-changes-1' });
+		await finished();
+		// The connection now reads only the days it is given: the same start, planned again, is refused
+		state = { ...state, syncMode: HubstaffSyncMode.RANGE };
+		await expect(service.start('connection-1', asked)).rejects.toBeInstanceOf(BadRequestException);
+
+		const again = await service.start('connection-1', asked, { idempotencyKey: 'acme-changes-1' });
+
+		expect(again.id).toBe(first.id);
+		expect(await runIds()).toEqual([first.id]);
+	});
+
+	it('drives the run a keyed start left undriven when the key is sent again', async () => {
+		drive.mockImplementationOnce(async () => undefined);
+		const stranded = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-2' });
+		await store.query(`UPDATE "operation" SET "createdAt" = datetime('now', '-5 minutes')`);
+
+		const again = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-2' });
+		await finished();
+
+		expect(again.id).toBe(stranded.id);
+		expect(drive).toHaveBeenCalledTimes(2);
+		expect(drive).toHaveBeenLastCalledWith(stranded.id);
+		expect((await service.get('connection-1', stranded.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+	});
+
 	it('answers 409 HUBSTAFF_SYNC_IN_PROGRESS with the live run while the connection has one', async () => {
 		let release: () => void = () => undefined;
 		hubstaff.importProjects.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve([]))));

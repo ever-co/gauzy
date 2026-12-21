@@ -134,18 +134,6 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	): Promise<IHubstaffRun> {
 		const asked = checkedRunInput(input);
 		const connection = await this._states.connection(integrationId);
-		const now = Date.now();
-		// A connection of no organization imports into the organization that starts its run, while its progress would
-		// name none: it continues no progress, so a run of one organization never skips the days of another's
-		const keepsProgress = !!connection.organizationId;
-		const stored = await this._states.stateFor(connection);
-		const state = keepsProgress ? stored : { ...stored, timeWatermark: null, lastFullRunAt: null };
-		if (!keepsProgress && state.syncMode === HubstaffSyncMode.CHANGES && !(asked.start && asked.end)) {
-			throw new BadRequestException(
-				'start and end are needed: a Hubstaff connection of no organization keeps no progress to continue'
-			);
-		}
-		const window = planRunWindow(state, asked, now);
 		const organizationId = connection.organizationId ?? RequestContext.currentOrganizationId();
 		if (!organizationId) {
 			throw new BadRequestException(
@@ -158,6 +146,30 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				'HUBSTAFF_SYNC_SCOPE_MISMATCH: this Hubstaff connection belongs to another organization; start its run from that organization.'
 			);
 		}
+		// A start sent again with its key answers the run that key started, before anything is planned: the
+		// connection's settings may have changed since, and would plan another run, or refuse one
+		const submission = submissionKeyOf(connection.id as ID, options.idempotencyKey);
+		if (submission) {
+			const repeated = await this._operations.findByIdempotencyKey(HUBSTAFF_SYNC_OPERATION, submission, {
+				tenantId: connection.tenantId as ID,
+				organizationId
+			});
+			if (repeated) {
+				return await this.answerRepeat(repeated, organizationId);
+			}
+		}
+		const now = Date.now();
+		// A connection of no organization imports into the organization that starts its run, while its progress would
+		// name none: it continues no progress, so a run of one organization never skips the days of another's
+		const keepsProgress = !!connection.organizationId;
+		const stored = await this._states.stateFor(connection);
+		const state = keepsProgress ? stored : { ...stored, timeWatermark: null, lastFullRunAt: null };
+		if (!keepsProgress && state.syncMode === HubstaffSyncMode.CHANGES && !(asked.start && asked.end)) {
+			throw new BadRequestException(
+				'start and end are needed: a Hubstaff connection of no organization keeps no progress to continue'
+			);
+		}
+		const window = planRunWindow(state, asked, now);
 
 		const runInput: IHubstaffSyncRunInput = {
 			integrationId: connection.id as ID,
@@ -176,7 +188,6 @@ export class HubstaffSyncRunService implements OnModuleInit {
 						).toISOString()
 					})
 		};
-		const submission = submissionKeyOf(connection.id as ID, options.idempotencyKey);
 		const { operation, created } = await this._operations.start({
 			type: HUBSTAFF_SYNC_OPERATION,
 			input: { ...runInput },
@@ -187,19 +198,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			...(submission ? { idempotencyKey: submission } : {})
 		});
 		if (!created && submission && operation.idempotencyKey === submission) {
-			// The same start sent again: the run its key started
-			return await this.runOf(operation);
+			// The same start sent twice at once: this one answers the run the other started
+			return await this.answerRepeat(operation, organizationId);
 		}
 		if (!created) {
-			// A live run nobody drives (its start stopped before driving it, or the process driving it stopped and its
-			// lease lapsed) is driven again: asking for another run resumes it. Only from the organization it was
-			// started for: a connection of no organization may hold a run another organization started, whose steps
-			// would refuse this one's scope and fail it.
-			const startedFor = (operation.input as Partial<IHubstaffSyncRunInput> | null)?.organizationId;
-			const startedHere = startedFor === organizationId;
-			if (startedHere && isStranded(operation, Date.now())) {
-				void this.drive(operation.id as ID);
-			}
+			this.resumeIfStranded(operation, organizationId);
 			throw new ConflictException({
 				code: HubstaffErrorCode.SYNC_IN_PROGRESS,
 				message: `Run ${operation.id} of this Hubstaff connection has not finished; start another once it has.`,
@@ -218,6 +221,35 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		}
 		void this.drive(operation.id as ID);
 		return await this.runOf(operation);
+	}
+
+	/**
+	 * The answer to a start sent again with its key: the run that key started, as it is now. A live run nobody drives
+	 * is driven again first, as another start would.
+	 *
+	 * @param operation The run the key started.
+	 * @param organizationId The organization the start is asked in.
+	 */
+	private async answerRepeat(operation: Operation, organizationId: ID): Promise<IHubstaffRun> {
+		this.resumeIfStranded(operation, organizationId);
+		return await this.runOf(operation);
+	}
+
+	/**
+	 * Drives again a live run nobody drives (its start stopped before driving it, or the process driving it stopped and
+	 * its lease lapsed): asking for another run resumes it. Only from the organization it was started for: a connection
+	 * of no organization may hold a run another organization started, whose steps would refuse this one's scope and
+	 * fail it.
+	 *
+	 * @param operation A run of the connection.
+	 * @param organizationId The organization the start is asked in.
+	 */
+	private resumeIfStranded(operation: Operation, organizationId: ID): void {
+		const startedFor = (operation.input as Partial<IHubstaffSyncRunInput> | null)?.organizationId;
+		const startedHere = startedFor === organizationId;
+		if (startedHere && isStranded(operation, Date.now())) {
+			void this.drive(operation.id as ID);
+		}
 	}
 
 	/** A connection's runs, newest first, a page at a time. */
