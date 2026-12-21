@@ -155,7 +155,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				organizationId
 			});
 			if (repeated) {
-				return await this.answerRepeat(repeated, organizationId);
+				return await this.answerRepeat(repeated, connection, organizationId);
 			}
 		}
 		const now = Date.now();
@@ -197,12 +197,15 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			organizationId,
 			...(submission ? { idempotencyKey: submission } : {})
 		});
-		if (!created && submission && operation.idempotencyKey === submission) {
-			// The same start sent twice at once: this one answers the run the other started
-			return await this.answerRepeat(operation, organizationId);
+		// The same start sent twice at once: this one answers the run the other started. A run of another
+		// organization (a connection of none) is another start's, whatever its key
+		const isRepeat =
+			submission && operation.idempotencyKey === submission && organizationOf(operation) === organizationId;
+		if (!created && isRepeat) {
+			return await this.answerRepeat(operation, connection, organizationId);
 		}
 		if (!created) {
-			this.resumeIfStranded(operation, organizationId);
+			await this.resumeIfStranded(operation, connection, organizationId);
 			throw new ConflictException({
 				code: HubstaffErrorCode.SYNC_IN_PROGRESS,
 				message: `Run ${operation.id} of this Hubstaff connection has not finished; start another once it has.`,
@@ -220,7 +223,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			);
 		}
 		void this.drive(operation.id as ID);
-		return await this.runOf(operation);
+		return await this.answerOf(operation);
 	}
 
 	/**
@@ -228,27 +231,80 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	 * is driven again first, as another start would.
 	 *
 	 * @param operation The run the key started.
+	 * @param connection The connection the run is of.
 	 * @param organizationId The organization the start is asked in.
 	 */
-	private async answerRepeat(operation: Operation, organizationId: ID): Promise<IHubstaffRun> {
-		this.resumeIfStranded(operation, organizationId);
-		return await this.runOf(operation);
+	private async answerRepeat(
+		operation: Operation,
+		connection: IIntegrationTenant,
+		organizationId: ID
+	): Promise<IHubstaffRun> {
+		await this.resumeIfStranded(operation, connection, organizationId);
+		return await this.answerOf(operation);
+	}
+
+	/**
+	 * The answer to a start: its run, as `runOf` gives it, or without its current step when the steps cannot be read.
+	 * The run is started by then: a failed read must not answer the start with an error the route keeps for its key, so
+	 * that a start sent again with the key would be refused instead of answered with its run.
+	 *
+	 * @param operation The run the start started or found.
+	 */
+	private async answerOf(operation: Operation): Promise<IHubstaffRun> {
+		try {
+			return await this.runOf(operation);
+		} catch (error) {
+			const reason = (error as Error)?.message;
+			this.logger.warn(
+				`Hubstaff sync run ${operation.id} is started, but its steps could not be read: ${reason}`
+			);
+			return await this.runOf(operation, []);
+		}
 	}
 
 	/**
 	 * Drives again a live run nobody drives (its start stopped before driving it, or the process driving it stopped and
 	 * its lease lapsed): asking for another run resumes it. Only from the organization it was started for: a connection
 	 * of no organization may hold a run another organization started, whose steps would refuse this one's scope and
-	 * fail it.
+	 * fail it. The run is recorded on the connection first, as its start would have: a start that stopped before
+	 * recording it, or whose record failed, left the connection naming the run before it, and the run's end would then
+	 * write no progress.
 	 *
 	 * @param operation A run of the connection.
+	 * @param connection The connection.
 	 * @param organizationId The organization the start is asked in.
 	 */
-	private resumeIfStranded(operation: Operation, organizationId: ID): void {
-		const startedFor = (operation.input as Partial<IHubstaffSyncRunInput> | null)?.organizationId;
-		const startedHere = startedFor === organizationId;
-		if (startedHere && isStranded(operation, Date.now())) {
-			void this.drive(operation.id as ID);
+	private async resumeIfStranded(
+		operation: Operation,
+		connection: IIntegrationTenant,
+		organizationId: ID
+	): Promise<void> {
+		const startedHere = organizationOf(operation) === organizationId;
+		if (!startedHere || !isStranded(operation, Date.now())) {
+			return;
+		}
+		await this.recordStrandedRun(connection, operation.id as ID);
+		void this.drive(operation.id as ID);
+	}
+
+	/**
+	 * Records a stranded run on its connection, unless the connection names it already. The record is the start's own
+	 * compare-and-set: it replaces only the run the connection was read naming, so a run recorded meanwhile is kept. A
+	 * record that fails is logged, as the start's is, and the run is driven still.
+	 *
+	 * @param connection The connection.
+	 * @param runId The stranded run.
+	 */
+	private async recordStrandedRun(connection: IIntegrationTenant, runId: ID): Promise<void> {
+		try {
+			const { lastRunId } = await this._states.stateFor(connection);
+			if (lastRunId !== runId) {
+				await this._states.recordRun(connection, runId, lastRunId ?? null);
+			}
+		} catch (error) {
+			this.logger.warn(
+				`Hubstaff sync run ${runId} could not be recorded on its connection: ${(error as Error)?.message}`
+			);
 		}
 	}
 
@@ -329,10 +385,13 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	}
 
 	/** A run as the routes answer it: its range, its progress and its result, never a credential. */
-	private async runOf(operation: Operation): Promise<IHubstaffRun> {
+	private async runOf(
+		operation: Operation,
+		known?: Awaited<ReturnType<OperationService['findSteps']>>
+	): Promise<IHubstaffRun> {
 		const input = (operation.input ?? {}) as Partial<IHubstaffSyncRunInput>;
 		const variables = (operation.state?.variables ?? {}) as IHubstaffSyncRunVariables;
-		const steps = await this._operations.findSteps(operation.id as ID);
+		const steps = known ?? (await this._operations.findSteps(operation.id as ID));
 		const current =
 			steps.find((step) => step.status === 'RUNNING' || step.status === 'FAILED') ??
 			steps.find((step) => step.status === 'PENDING');
@@ -998,6 +1057,11 @@ export function dayAfter(day: string): string {
 export function localDayOf(day: string): Date {
 	const [year, month, date] = day.split('-').map(Number);
 	return new Date(year, month - 1, date);
+}
+
+/** The organization a run was started for. */
+function organizationOf(operation: Operation): ID | undefined {
+	return (operation.input as Partial<IHubstaffSyncRunInput> | null)?.organizationId;
 }
 
 /**
