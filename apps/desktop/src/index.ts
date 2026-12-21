@@ -53,6 +53,7 @@ import {
 	removeMainListener,
 	removeTimerListener,
 	setupAkitaStorageHandler,
+	setupDesktopAuthTokenSync,
 	handleDesktopStartup,
     DesktopOfflineModeHandler
 } from '@gauzy/desktop-lib';
@@ -675,6 +676,9 @@ app.on('ready', async () => {
 	}
 	await initialDatabase();
 	initialApplicationMenu();
+	// Before any window loads: a window starting with a stored sign-in refreshes an expired access token at once,
+	// and only the token sync keeps two windows from refreshing the same refresh token (the API refuses the second)
+	setupDesktopAuthTokenSync();
 	try {
 		timeTrackerWindow = await createTimeTrackerWindow(
 			timeTrackerWindow,

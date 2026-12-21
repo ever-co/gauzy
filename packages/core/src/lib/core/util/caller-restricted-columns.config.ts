@@ -50,3 +50,30 @@ export const RATE_EDITOR_COLUMNS: Readonly<Record<string, readonly string[]>> = 
 };
 
 export const RATE_EDITOR_PERMISSION = PermissionsEnum.ORG_EMPLOYEES_EDIT;
+
+/**
+ * Employee columns that state money: the billing rates and the averages of the employee's incomes, expenses and
+ * bonuses. A caller names them in `where`, `order` or `select`, on the employee or through any relation that reaches
+ * one (a time log's employee, a team's members), only while holding one of
+ * {@link EMPLOYEE_MONEY_READER_PERMISSIONS}: which rows come back, or in which order, would tell the figures the rows
+ * leave out (see `employee/employee-money.ts`). A time log's or a project membership's own rate is not listed here.
+ */
+export const EMPLOYEE_MONEY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+	Employee: [
+		'billRateValue',
+		'billRateCurrency',
+		'minimumBillingRate',
+		'averageIncome',
+		'averageExpenses',
+		'averageBonus'
+	]
+};
+
+/**
+ * The rights that see every employee's money: an editor of employees, who sets their rates (ORG_EMPLOYEES_EDIT), and a
+ * caller who may act for any employee (CHANGE_SELECTED_EMPLOYEE). Either one is enough.
+ */
+export const EMPLOYEE_MONEY_READER_PERMISSIONS: readonly PermissionsEnum[] = [
+	PermissionsEnum.ORG_EMPLOYEES_EDIT,
+	PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
+];

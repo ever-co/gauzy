@@ -42,16 +42,29 @@ export async function createGauzyWindow(
 	// Hide the window if configured to do so in the config
 	hideWindowIfConfigured(gauzyWindow, config);
 
-	let launchPath: string;
-	// Load the appropriate URL or file path
-	if (serve) {
-		const electronPath = require(`${__dirname}/../../../../node_modules/electron`);
-		require('electron-reload')(__dirname, { electron: electronPath });
+	// Register the window with the WindowManager before it loads: the page refreshes an expired access token while it
+	// loads, and the main process shares the token pair (AUTH_TOKENS_*) only with registered windows
+	manager.register(RegisteredWindow.MAIN, gauzyWindow);
 
-		launchPath = `http://localhost:${config.GAUZY_UI_DEFAULT_PORT}`;
-		await gauzyWindow.loadURL(launchPath);
-	} else {
-		launchPath = await setLaunchPathAndLoad(gauzyWindow, filePath);
+	let launchPath: string;
+	try {
+		// Load the appropriate URL or file path
+		if (serve) {
+			const electronPath = require(`${__dirname}/../../../../node_modules/electron`);
+			require('electron-reload')(__dirname, { electron: electronPath });
+
+			launchPath = `http://localhost:${config.GAUZY_UI_DEFAULT_PORT}`;
+			await gauzyWindow.loadURL(launchPath);
+		} else {
+			launchPath = await setLaunchPathAndLoad(gauzyWindow, filePath);
+		}
+	} catch (error) {
+		// The window manager keeps the first window of a name: a window that failed to load must not keep the next one
+		// from registering. Only this window's registration is undone, never an earlier one's.
+		if (manager.getOne(RegisteredWindow.MAIN) === gauzyWindow) {
+			manager.unregister(RegisteredWindow.MAIN);
+		}
+		throw error;
 	}
 
 	console.log('Launched Electron with:', launchPath);
@@ -63,9 +76,6 @@ export async function createGauzyWindow(
 	initMainListener();
 
 	console.info('Gauzy main window creation completed successfully');
-
-	// Register the window with the WindowManager
-	manager.register(RegisteredWindow.MAIN, gauzyWindow);
 
 	// Additional configuration for preloadPath
 	if (preloadPath) {
