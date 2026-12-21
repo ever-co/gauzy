@@ -232,7 +232,7 @@ export class TitleWatch {
 					`AND ${store.q('dueAt')} = ${store.ph(2)} AND ${store.q('state')} = ${store.ph(3)}`,
 				[id, lease.dueAt, 'retract']
 			);
-			return rows.length === 1 && Date.now() < lease.dueAt;
+			return rows.length === 1 && Date.now() < lease.dueAt && binding(grant, watch) === id;
 		};
 		try {
 			await retractTitle(

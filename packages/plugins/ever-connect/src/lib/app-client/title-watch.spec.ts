@@ -236,6 +236,22 @@ describe('short-lived Company SI title monitoring', () => {
 		expect(f.send).toHaveBeenCalledTimes(2);
 	});
 
+	it('refuses withdrawal when a source reader mutates the bound grant in place', async () => {
+		const f = fixture();
+		await f.publish();
+		f.read.mockImplementationOnce(async () => {
+			f.grant.apiOrigin = 'https://other.example';
+			return null;
+		});
+		await f.run();
+		expect(f.send).toHaveBeenCalledTimes(1);
+		expect(f.rows()[0].state).toBe('retract');
+		f.grant.apiOrigin = 'https://si.example';
+		await f.run(15001);
+		expect(f.send).toHaveBeenCalledTimes(2);
+		expect(f.payload(1).text).toBeNull();
+	});
+
 	it('does not replace a later approval and does not send its unreviewed title', async () => {
 		const f = fixture();
 		await f.publish();

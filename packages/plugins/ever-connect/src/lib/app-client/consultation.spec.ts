@@ -358,6 +358,7 @@ describe('administrator approvals', () => {
 		if (!('approval' in preview)) throw new Error();
 		const change = { action: 'publish' as const, approval: preview.approval };
 		const retry = transport(refusal(), { accepted: true });
+		const register = jest.fn(async () => undefined);
 		const different = transport(refusal(), { accepted: true });
 		const twice = transport(refusal(), refusal(), { accepted: true });
 		const edited = jest
@@ -373,7 +374,9 @@ describe('administrator approvals', () => {
 			return 'Public guide';
 		};
 		await Promise.all([
-			expect(approvedTitle(refresh, read, retry.send, change)).resolves.toEqual({ accepted: true }),
+			expect(approvedTitle(refresh, read, retry.send, change, 'evidence', register)).resolves.toEqual({
+				accepted: true
+			}),
 			expect(approvedTitle(refresh, edited, different.send, change)).rejects.toBeInstanceOf(StaleApproval),
 			expect(approvedTitle(refresh, read, twice.send, change)).rejects.toThrow(),
 			expect(approvedTitle(moved, read, lost.send, change)).rejects.toThrow(),
@@ -382,6 +385,8 @@ describe('administrator approvals', () => {
 			)
 		]);
 		expect(retry.mock).toHaveBeenCalledTimes(2);
+		expect(register).toHaveBeenCalledTimes(1);
+		expect(active.evidence).toBeUndefined();
 		expect(retry.mock.mock.calls[0][1].body).toBe(retry.mock.mock.calls[1][1].body);
 		expect(retry.mock.mock.calls[0][1].signal).toBe(retry.mock.mock.calls[1][1].signal);
 		expect(different.mock).toHaveBeenCalledTimes(1);
@@ -633,20 +638,62 @@ describe('independent Docs approvals', () => {
 		}
 	});
 
-	it('rejects an in-place grant change during approval even when the title digest stays valid', async () => {
-		const original = adminGrant();
-		const lookup = async () => original;
-		const preview = await approvedTitle(lookup, async () => 'Reviewed guide', undefined);
+	it.each(['preview', 'initial read', 'registration', 'final read'])(
+		'refuses an in-place grant change during %s even with fresh objects and a valid title digest',
+		async (phase) => {
+			const original = adminGrant();
+			const lookup = async () => ({ ...original });
+			const preview = await approvedTitle(lookup, async () => 'Reviewed guide', undefined);
+			if (!('approval' in preview)) throw new Error();
+			const { send, mock } = transport({ accepted: true });
+			let registered = false;
+			const register = async (grant: ConsultationGrant) => {
+				registered = true;
+				if (phase === 'registration') grant.administration = undefined;
+			};
+			const read = async (grant: ConsultationGrant) => {
+				if (phase === 'preview' || phase === (registered ? 'final read' : 'initial read')) {
+					grant.administration = undefined;
+				}
+				return 'Reviewed guide';
+			};
+			const change = phase === 'preview' ? undefined : { action: 'publish' as const, approval: preview.approval };
+			await expect(approvedTitle(lookup, read, send, change, 'evidence', register)).rejects.toThrow(
+				'company_consultation_unavailable'
+			);
+			expect(registered).toBe(phase === 'registration' || phase === 'final read');
+			expect(mock).not.toHaveBeenCalled();
+		}
+	);
+
+	it('honors cancellation during a clock refusal before any retry or second registration', async () => {
+		const preview = await approvedTitle(refresh, async () => 'Reviewed guide', undefined);
 		if (!('approval' in preview)) throw new Error();
-		const read = async (grant: ConsultationGrant) => {
-			grant.administration = undefined;
-			return 'Reviewed guide';
-		};
-		const { send, mock } = transport({ accepted: true });
-		await expect(
-			approvedTitle(lookup, read, send, { action: 'publish', approval: preview.approval })
-		).rejects.toThrow('company_consultation_unavailable');
-		expect(mock).not.toHaveBeenCalled();
+		const controller = new AbortController();
+		const changed = { action: 'publish' as const, approval: preview.approval };
+		const register = jest.fn(async () => undefined);
+		const send = jest.fn(async () => {
+			setImmediate(() => controller.abort());
+			return Response.json({ code: 'future_observation' }, { status: 422, headers: { 'retry-after': '3' } });
+		});
+		const timer = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
+		try {
+			await expect(
+				approvedTitle(
+					refresh,
+					async () => 'Reviewed guide',
+					send as unknown as typeof fetch,
+					changed,
+					'evidence',
+					register
+				)
+			).rejects.toMatchObject({ name: 'AbortError' });
+			expect(send).toHaveBeenCalledTimes(1);
+			expect(register).toHaveBeenCalledTimes(1);
+			expect(timer).toHaveBeenCalledTimes(1);
+		} finally {
+			timer.mockRestore();
+		}
 	});
 
 	it.each(['initial grant', 'initial read', 'registration', 'final read', 'final grant'])(
@@ -687,11 +734,13 @@ describe('independent Docs approvals', () => {
 				const outcome = await Promise.race([result, Promise.resolve('still waiting')]);
 				release();
 				await new Promise<void>((resolve) => setImmediate(resolve));
+				expect(await result).toBe('deadline');
 				expect(outcome).toBe('deadline');
 				expect(timer).toHaveBeenCalledTimes(1);
 				expect(timer).toHaveBeenCalledWith(8000);
 				expect(mock).not.toHaveBeenCalled();
 			} finally {
+				release();
 				timer.mockRestore();
 			}
 		}

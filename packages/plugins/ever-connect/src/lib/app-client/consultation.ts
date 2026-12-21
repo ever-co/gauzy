@@ -435,10 +435,15 @@ export async function approvedTitle(
 	// One deadline covers approval, registration and both attempts. A late store
 	// result must never resume delivery, even if the driver cannot cancel its query.
 	const signal = AbortSignal.timeout(8000);
-	const refreshGrant = () => withinDeadline(refresh, signal);
-	const grant = await refreshGrant();
-	// The source reader receives this same object, so retain a snapshot across its awaits.
+	const grant = await withinDeadline(refresh, signal);
+	// Readers and registration receive the original object. A fresh lookup can
+	// still match the approved data while that live object has changed in place.
 	const reviewedGrant = JSON.stringify(grant);
+	const refreshGrant = async () => {
+		const current = await withinDeadline(refresh, signal);
+		check(JSON.stringify(current) === reviewedGrant && JSON.stringify(grant) === reviewedGrant);
+		return current;
+	};
 	const feed = grant[source];
 	check(feed);
 	const revision = change ? Number(change.approval.split('.')[0]) : Date.now();
@@ -447,7 +452,7 @@ export async function approvedTitle(
 	const readPreview = () => withinDeadline(() => titlePreview(grant, read, revision, source), signal);
 	const preview = await readPreview();
 	if (!change) {
-		check(JSON.stringify(await refreshGrant()) === reviewedGrant);
+		await refreshGrant();
 		return preview;
 	}
 	if (change.approval !== preview.approval) throw new StaleApproval();
@@ -469,14 +474,14 @@ export async function approvedTitle(
 			if (change.action === 'publish' && register && !registered) {
 				await withinDeadline(() => register(grant, source, preview.approval, observed, expiresAt), signal);
 				registered = true;
-				check(JSON.stringify(await refreshGrant()) === reviewedGrant);
+				await refreshGrant();
 			}
 			if (change.action === 'publish') {
 				// The page can become private during authorization. In turn, the link, member or
 				// approval can change during the source read, including on a clock retry.
 				const current = await readPreview();
 				if (current.approval !== change.approval) throw new StaleApproval();
-				check(JSON.stringify(await refreshGrant()) === reviewedGrant);
+				await refreshGrant();
 			}
 			if (Date.now() - revision > 60000 || Date.now() < revision) throw new StaleApproval();
 		}
