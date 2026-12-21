@@ -113,7 +113,7 @@ export class TimeSlot extends TenantOrganizationBaseEntity implements ITimeSlot 
 	@IsOptional()
 	@IsBoolean()
 	@MultiORMColumn({ nullable: true })
-	activityMeasured?: boolean;
+	activityMeasured?: boolean | null;
 
 	/**
 	 * The start time of the time slot.
