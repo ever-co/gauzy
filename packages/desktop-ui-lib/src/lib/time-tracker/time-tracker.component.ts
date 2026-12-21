@@ -993,7 +993,6 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 					const run = this._run;
 					try {
 						const sessionLog = await this.silentRestart();
-						this._switchStarted();
 						return { sessionLog, session };
 					} catch (error) {
 						// Caught here, so the switches after this one are still handled
@@ -3076,7 +3075,7 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			// A stop that went through before the next entry failed to start is not sent again
 			stopped: this.start ? (this._stoppedEntry ?? undefined) : undefined,
 			between: session?.callback ? () => session.callback() : undefined,
-			start: () => {
+			start: async () => {
 				newParams = {
 					...params,
 					description: this.noteService.note,
@@ -3087,9 +3086,12 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 					startedAt: new Date(),
 					timerId: timer.id
 				};
-				return this.preventDuplicateApiRequest(newParams, (payload) =>
+				const started = await this.preventDuplicateApiRequest(newParams, (payload) =>
 					this.timeTrackerService.toggleApiStart(payload)
 				);
+				// The next entry runs on the server from here, before the steps after it: a stop holds no other
+				this._switchStarted();
+				return started;
 			},
 			after: [
 				() => this.getTodayTime(true),

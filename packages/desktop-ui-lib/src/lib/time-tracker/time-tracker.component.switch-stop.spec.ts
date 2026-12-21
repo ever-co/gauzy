@@ -115,4 +115,36 @@ describe('TimeTrackerComponent, a stop after a failed switch', () => {
 
 		expect(toggle).toHaveBeenCalledWith(timer, true, null);
 	});
+
+	it('counts a switch as started once the next entry starts, before the steps after it', async () => {
+		build(null);
+		let todayDone: (value?: unknown) => void = () => undefined;
+		const toggleApiStart = jest.fn().mockResolvedValue({ id: 'log-2' });
+		invoke.mockImplementation(async (channel: string) =>
+			channel === 'CURRENT_TIMER' ? { id: 'timer-1', startedAt: '2026-12-21T10:00:00.000Z' } : null
+		);
+		Object.assign(component, {
+			start$: new BehaviorSubject(true),
+			_stoppedEntry: stopped,
+			_switchStarts: 0,
+			timeTrackerService: { toggleApiStop, toggleApiStart },
+			teamSelectorService: { selectedId: null },
+			getTodayTime: () => new Promise((resolve) => (todayDone = resolve)),
+			updateTaskStatus: jest.fn().mockResolvedValue(undefined),
+			updateOrganizationTeamEmployee: jest.fn().mockResolvedValue(undefined)
+		});
+
+		const switching = component['silentRestart']();
+		// The next entry started; today's total is still being read
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(toggleApiStart).toHaveBeenCalledTimes(1);
+		expect(toggleApiStop).not.toHaveBeenCalled();
+		expect(component['_switchStarts']).toBe(1);
+		expect(component['_stoppedEntry']).toBeNull();
+
+		todayDone();
+		await switching;
+		expect(component['_switchStarts']).toBe(1);
+	});
 });
