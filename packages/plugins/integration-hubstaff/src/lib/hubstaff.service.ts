@@ -818,9 +818,12 @@ export class HubstaffService {
 			for (const { id, name, emails, phone, budget = {} as any } of clients) {
 				const record = await this._integrationMapService
 					.findOneByOptions({
+						// This connection's map: another connection of the organization importing the same client
+						// keeps its own
 						where: {
 							sourceId: id,
 							entity: IntegrationEntity.CLIENT,
+							integrationId,
 							organizationId
 						}
 					})

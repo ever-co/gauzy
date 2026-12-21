@@ -1211,6 +1211,11 @@ describe('HubstaffService — records are created once, one at a time', () => {
 		]);
 		expect(execute).toHaveBeenCalledTimes(2); // one contact, one map
 
+		// Looked up in this connection only: another one of the organization keeps its own map
+		expect(findOneByOptions).toHaveBeenCalledWith({
+			where: expect.objectContaining({ sourceId: 'c-1', integrationId: 'integration-1', organizationId: 'org-1' })
+		});
+
 		execute.mockClear();
 		await expect(
 			service.syncClients({ integrationId: 'integration-1', organizationId: 'org-1', clients: [{ ...client, id: 'c-broken' }] })
