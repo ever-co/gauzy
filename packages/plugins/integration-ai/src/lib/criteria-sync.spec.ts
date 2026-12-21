@@ -62,6 +62,8 @@ it.each([0, 2])('replaces all requested criteria when %i old records were remove
 	const { mutate, sync } = fixture(removed(count));
 	await expect(sync()).resolves.toBe(true);
 	expect(mutate).toHaveBeenCalledTimes(2);
+	expect(mutate.mock.calls[0][0]).toMatchObject({ errorPolicy: 'all' });
+	expect(mutate.mock.calls[1][0]).toMatchObject({ errorPolicy: 'all' });
 	expect(mutate.mock.calls[1][0].variables.input.upworkJobsSearchCriteria).toEqual([
 		expect.objectContaining({ employeeId: 'staff', keyword: 'private-a' }),
 		expect.objectContaining({ employeeId: 'staff', keyword: 'private-b' })

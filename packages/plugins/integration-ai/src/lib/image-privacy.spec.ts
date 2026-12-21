@@ -22,6 +22,7 @@ it('keeps protected reviews registered without a screenshot event subscriber or 
 	expect(providers).toContainEqual(expect.objectContaining({ provide: AnalysisBroker }));
 	expect(Reflect.getMetadata('controllers', IntegrationAIModule)).toContain(AnalysisController);
 	expect(providers.map((provider: { name?: string }) => provider.name)).not.toContain('IntegrationAIEventSubscriber');
+	expect(providers.map((provider: { name?: string }) => provider.name)).not.toContain('IntegrationAIAnalysisService');
 	const forRoutes = jest.fn();
 	new IntegrationAIModule().configure({ apply: () => ({ forRoutes }) } as never);
 	const paths = forRoutes.mock.calls[0].map((route: { path: string }) => route.path);
@@ -46,7 +47,7 @@ it('refuses a legacy image before reading or sending the file', async () => {
 	expect(sendRequest).not.toHaveBeenCalled();
 });
 
-it('does not log credentials or the body of a successful employee application response', async () => {
+it('ignores the legacy logging flag even on a successful employee application response', async () => {
 	const body = { proposal: 'private-response' };
 	const request = jest.fn(() => of({ data: body }));
 	const service = Object.assign(Object.create(GauzyAIService.prototype), {
@@ -61,7 +62,7 @@ it('does not log credentials or the body of a successful employee application re
 		expect(request).toHaveBeenCalledWith(
 			expect.objectContaining({ headers: expect.objectContaining({ 'X-API-KEY': 'private-key' }) })
 		);
-		expect(JSON.stringify(log.mock.calls)).not.toContain('private-');
+		expect(log).not.toHaveBeenCalled();
 	} finally {
 		log.mockRestore();
 	}
