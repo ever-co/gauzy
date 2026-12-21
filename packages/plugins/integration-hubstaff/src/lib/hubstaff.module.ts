@@ -5,6 +5,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { ConfigModule } from '@gauzy/config';
 import {
+	EmployeeNotificationModule,
+	EventOutboxModule,
+	GraphqlSubscriptionModule,
 	IntegrationEntitySettingModule,
 	IntegrationEntitySettingTiedModule,
 	IntegrationMapModule,
@@ -30,6 +33,8 @@ import { HubstaffSyncState, TypeOrmHubstaffSyncStateRepository } from './entitie
 import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import { HubstaffSyncController } from './hubstaff-sync.controller';
 import { HubstaffSyncRunService } from './hubstaff-sync-run.service';
+import { HubstaffSyncEvents } from './hubstaff-sync.events';
+import { HubstaffSyncStreamedEvents } from './hubstaff-sync-streamed-events';
 
 /** The plugin's own tables. */
 export const HUBSTAFF_ENTITIES = [HubstaffSyncState];
@@ -49,6 +54,10 @@ export const HUBSTAFF_ENTITIES = [HubstaffSyncState];
 		IntegrationSettingModule,
 		IntegrationTenantModule,
 		OperationModule,
+		EventOutboxModule,
+		// The subscription catalogue the run's outbox facts are declared with: see `HubstaffSyncStreamedEvents`
+		GraphqlSubscriptionModule,
+		EmployeeNotificationModule,
 		OrganizationModule,
 		OrganizationProjectModule,
 		RoleModule,
@@ -63,6 +72,8 @@ export const HUBSTAFF_ENTITIES = [HubstaffSyncState];
 		HubstaffCredentialService,
 		HubstaffService,
 		HubstaffSyncRunService,
+		HubstaffSyncEvents,
+		HubstaffSyncStreamedEvents,
 		HubstaffSyncStateService,
 		TypeOrmHubstaffSyncStateRepository
 	]
