@@ -94,11 +94,24 @@ describe('Hubstaff records', () => {
 
 		it('runs different keys side by side', async () => {
 			const flight = new HubstaffSingleFlight<string>();
-			const work = jest.fn(async () => 'x');
+			const release: Record<string, (value: string) => void> = {};
+			const started: string[] = [];
+			const work = (key: string) => () =>
+				new Promise<string>((resolve) => {
+					started.push(key);
+					release[key] = resolve;
+				});
 
-			await Promise.all([flight.run('a', work), flight.run('b', work)]);
+			const a = flight.run('a', work('a'));
+			const b = flight.run('b', work('b'));
 
-			expect(work).toHaveBeenCalledTimes(2);
+			// Both are under way before either ends
+			expect(started).toEqual(['a', 'b']);
+			expect(flight.size).toBe(2);
+			release.b('from b');
+			release.a('from a');
+			await expect(Promise.all([a, b])).resolves.toEqual(['from a', 'from b']);
+			expect(flight.size).toBe(0);
 		});
 	});
 });
