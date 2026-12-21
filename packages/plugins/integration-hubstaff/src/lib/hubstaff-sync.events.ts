@@ -11,6 +11,7 @@ import {
 } from '@gauzy/contracts';
 import {
 	Employee,
+	EventOutbox,
 	EventOutboxService,
 	IOperationStepContext,
 	MultiORMEnum,
@@ -140,6 +141,27 @@ export function failureNoticeKeyOf(integrationId: ID, at: Date): string {
 	return `hubstaff:sync-failed:${integrationId}:${at.toISOString().slice(0, 10)}`;
 }
 
+/** The count of each ORM's manager: MikroORM's takes the conditions, TypeORM's takes them as `where`. */
+interface OutboxCounter {
+	count(entity: typeof EventOutbox, conditions: Record<string, unknown>): Promise<number>;
+}
+
+/** Whether the outbox holds a fact of this name about this aggregate, read through a transaction's manager. */
+async function isOnOutbox(manager: unknown, orm: MultiORMEnum | undefined, fact: IOutboxWriteInput): Promise<boolean> {
+	const where = {
+		tenantId: fact.tenantId,
+		aggregateType: fact.aggregateType,
+		aggregateId: fact.aggregateId,
+		eventName: fact.name
+	};
+	const counter = manager as OutboxCounter;
+	const count =
+		orm === MultiORMEnum.MikroORM
+			? await counter.count(EventOutbox, where)
+			: await counter.count(EventOutbox, { where });
+	return count > 0;
+}
+
 /**
  * Tells what a run's end means beyond the run: facts on the event outbox for automation rules and webhooks, and, for
  * a run that failed, one Inbox notice a day per connection to the people who may change the organization's
@@ -158,16 +180,22 @@ export class HubstaffSyncEvents {
 	/**
 	 * Appends a run's end facts through the step's own manager, in one transaction, and sends the failure notice. A
 	 * fact that cannot be written fails the step, which is tried again; a notice that cannot be sent is logged.
+	 *
+	 * With `once`, the facts are appended only while the run's own fact is not on the outbox, read in the same
+	 * transaction: the facts of a run's end are written together, so that fact tells whether all of them were. An
+	 * attempt stopped after writing them and before keeping that it did is then tried again without telling the end
+	 * twice. The notice is sent either way: its key sends it once a day.
 	 */
 	async runEnded(
 		input: IHubstaffSyncRunInput,
 		context: IOperationStepContext,
 		variables: IHubstaffSyncRunVariables,
-		ending: IHubstaffRunEnding
+		ending: IHubstaffRunEnding,
+		options: { once?: boolean } = {}
 	): Promise<void> {
 		const facts = runEndFacts(input, context.operationId, variables, ending);
 		if (facts.length) {
-			await this.append(context, facts);
+			await this.append(context, facts, options.once === true);
 		}
 		if (
 			ending.outcome === HubstaffRunOutcome.FAILED ||
@@ -177,8 +205,12 @@ export class HubstaffSyncEvents {
 		}
 	}
 
-	private async append(context: IOperationStepContext, facts: IOutboxWriteInput[]): Promise<void> {
+	private async append(context: IOperationStepContext, facts: IOutboxWriteInput[], once: boolean): Promise<void> {
+		const run = facts.find((fact) => fact.aggregateType === HUBSTAFF_SYNC_RUN_AGGREGATE_TYPE);
 		const each = async (manager: unknown) => {
+			if (once && run && (await isOnOutbox(manager, context.orm, run))) {
+				return;
+			}
 			for (const fact of facts) {
 				await this._outbox.append(manager as never, fact);
 			}

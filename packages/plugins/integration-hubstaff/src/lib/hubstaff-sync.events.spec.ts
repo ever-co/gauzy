@@ -1,5 +1,5 @@
 import { BaseEntityEnum, HubstaffRunOutcome, PermissionsEnum } from '@gauzy/contracts';
-import { MultiORMEnum, registeredNotificationCategories } from '@gauzy/core';
+import { EventOutbox, MultiORMEnum, registeredNotificationCategories } from '@gauzy/core';
 import {
 	failureNoticeKeyOf,
 	HUBSTAFF_CONNECTION_AGGREGATE_TYPE,
@@ -243,6 +243,65 @@ describe('HubstaffSyncEvents', () => {
 		await expect(
 			events.runEnded(INPUT as never, context as never, {} as never, { outcome: HubstaffRunOutcome.FAILED })
 		).resolves.toBeUndefined();
+	});
+
+	describe("a run's told end, appended once", () => {
+		const RUN_FACT = {
+			tenantId: 'tenant-1',
+			aggregateType: HUBSTAFF_SYNC_RUN_AGGREGATE_TYPE,
+			aggregateId: 'run-1',
+			eventName: HubstaffSyncEvent.RUN_FAILED
+		};
+		const EXPIRED = { outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED, authorizationExpired: true };
+		let count: jest.Mock;
+
+		beforeEach(() => {
+			count = jest.fn(async () => 0);
+			transaction = jest.fn(async (work: (manager: unknown) => Promise<unknown>) => await work({ count }));
+			context = { operationId: 'run-1', orm: MultiORMEnum.TypeORM, manager: { transaction } };
+		});
+
+		it("appends every fact of the end while the run's own fact is not on the outbox", async () => {
+			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { once: true });
+
+			expect(count).toHaveBeenCalledWith(EventOutbox, { where: RUN_FACT });
+			expect(outbox.append.mock.calls.map(([manager, fact]) => [manager, fact.name])).toEqual([
+				[{ count }, HubstaffSyncEvent.RUN_FAILED],
+				[{ count }, HubstaffSyncEvent.AUTHORIZATION_EXPIRED]
+			]);
+		});
+
+		it('appends none once an attempt stopped before keeping it wrote the end, and still tells', async () => {
+			count.mockResolvedValueOnce(1);
+
+			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { once: true });
+
+			expect(outbox.append).not.toHaveBeenCalled();
+			// The notice's key sends it once a day: an attempt stopped before it was sent sends it now
+			expect(notifications.notify).toHaveBeenCalledTimes(1);
+		});
+
+		it("reads the outbox through MikroORM's own transaction there", async () => {
+			count.mockResolvedValueOnce(1);
+			const transactional = jest.fn(async (work: (em: unknown) => Promise<unknown>) => await work({ count }));
+			context = { operationId: 'run-1', orm: MultiORMEnum.MikroORM, manager: { transactional } };
+
+			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { once: true });
+
+			expect(count).toHaveBeenCalledWith(EventOutbox, RUN_FACT);
+			expect(outbox.append).not.toHaveBeenCalled();
+		});
+
+		it('reads nothing without once: a failure told after an operator retry is a fact of its own', async () => {
+			count.mockResolvedValue(1);
+
+			await events.runEnded(INPUT as never, context as never, {} as never, {
+				outcome: HubstaffRunOutcome.FAILED
+			});
+
+			expect(count).not.toHaveBeenCalled();
+			expect(outbox.append).toHaveBeenCalledTimes(1);
+		});
 	});
 
 	it('fails when a fact cannot be written, so the step is tried again', async () => {

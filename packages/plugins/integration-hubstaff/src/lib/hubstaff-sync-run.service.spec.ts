@@ -216,13 +216,14 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect([days.end.getFullYear(), days.end.getMonth(), days.end.getDate()]).toEqual([2026, 11, 16]);
 		// The run is recorded on its connection before it is driven
 		expect(states.recordRun.mock.invocationCallOrder[0]).toBeLessThan(drive.mock.invocationCallOrder[0]);
-		// Its end facts are the last step's last write, once
+		// Its end facts are the last step's last write, once: an attempt tried again finds them on the outbox
 		expect(events.runEnded).toHaveBeenCalledTimes(1);
 		expect(events.runEnded).toHaveBeenCalledWith(
 			expect.objectContaining({ integrationId: 'connection-1' }),
 			expect.objectContaining({ operationId: started.id, stepName: HubstaffSyncStep.FINISH }),
 			expect.objectContaining({ counts: run.counts }),
-			{ outcome: HubstaffRunOutcome.SUCCEEDED, authorizationExpired: false }
+			{ outcome: HubstaffRunOutcome.SUCCEEDED, authorizationExpired: false },
+			{ once: true }
 		);
 		expect(syncs.recordSyncCompleted.mock.invocationCallOrder[0]).toBeLessThan(
 			events.runEnded.mock.invocationCallOrder[0]
