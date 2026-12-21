@@ -511,6 +511,12 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// TenantController: onboarding: a user without a tenant creates their own and becomes its SUPER_ADMIN
 	// (tenant.service.ts onboardTenant)
 	'TenantController.create',
+	// TermsAcceptanceController: own acceptance: the Terms bind everyone with an account, so every role must be able to
+	// accept them, and to be told of them (PROFILE_EDIT kept VIEWER, CANDIDATE and INTERVIEWER from it). The bodies name
+	// documents, never a person: the user and the tenant are the credential's, and a third-party application's token is
+	// refused, as PROFILE_EDIT refused it (terms-acceptance.service.ts personInSession)
+	'TermsAcceptanceController.accept',
+	'TermsAcceptanceController.markSeen',
 	// TwoFactorController: the caller's own two-factor authentication: each route reads RequestContext.currentUser() /
 	// currentUserId(), nothing in the body names a user, and a first-party session is required (assertFirstPartyRequest);
 	// turning it off and new recovery codes also need a current code (two-factor.controller.ts). Resetting another
