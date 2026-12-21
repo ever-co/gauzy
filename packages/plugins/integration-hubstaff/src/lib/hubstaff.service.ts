@@ -75,6 +75,7 @@ import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
 import {
 	describeHubstaffFailure,
 	formatHubstaffFailure,
+	HubstaffListTooLongException,
 	HubstaffRequestException,
 	keepHubstaffRefusal
 } from './hubstaff-error';
@@ -139,10 +140,7 @@ export function hubstaffSyncCounts(results: ReadonlyArray<Record<string, unknown
  * a shorter range reads fewer records.
  */
 function refuseLongList(bound: IHubstaffListBound): never {
-	throw new HttpException(
-		`Hubstaff list ${bound.path.split('?')[0]} has more than ${HUBSTAFF_MAX_PAGES} pages: import a shorter range`,
-		HttpStatus.UNPROCESSABLE_ENTITY
-	);
+	throw new HubstaffListTooLongException(bound.path.split('?')[0], HUBSTAFF_MAX_PAGES);
 }
 
 @Injectable()
@@ -1087,19 +1085,24 @@ export class HubstaffService {
 		if (!slotMaps.length) {
 			return null;
 		}
+		const sessionSlots = new Set(slotMaps.map(({ gauzyId }) => gauzyId));
 
-		const overlapping = await this._timeLogService.typeOrmTimeLogRepository.find({
-			select: { id: true },
-			where: {
-				tenantId,
-				organizationId,
-				employeeId,
-				source: TimeLogSourceEnum.HUBSTAFF,
-				startedAt: LessThanOrEqual(startedAt),
-				stoppedAt: MoreThanOrEqual(stoppedAt)
-			},
-			order: { startedAt: 'ASC' }
-		});
+		// Only a log holding one of the session's slots: one of other work over the same time holds none of them
+		const overlapping = (
+			await this._timeLogService.typeOrmTimeLogRepository.find({
+				select: { id: true, timeSlots: { id: true } },
+				relations: { timeSlots: true },
+				where: {
+					tenantId,
+					organizationId,
+					employeeId,
+					source: TimeLogSourceEnum.HUBSTAFF,
+					startedAt: LessThanOrEqual(startedAt),
+					stoppedAt: MoreThanOrEqual(stoppedAt)
+				},
+				order: { startedAt: 'ASC' }
+			})
+		).filter(({ timeSlots = [] }) => timeSlots.some(({ id }) => sessionSlots.has(id)));
 		if (!overlapping.length) {
 			return null;
 		}
