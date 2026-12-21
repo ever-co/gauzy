@@ -74,13 +74,13 @@ describe('switchTimer', () => {
 		await expect(run()).rejects.toMatchObject({ stage: TimerSwitchStage.NOT_STOPPED });
 	});
 
-	it('keeps the next entry running when what follows its start fails, and reports it', async () => {
-		const { order, afterFailed, run } = steps({
-			after: [failing('Today could not be read'), async () => undefined]
-		});
+	it('keeps the next entry when a step after its start fails, reports it, and runs the next steps', async () => {
+		const nextStep = jest.fn(async () => undefined);
+		const { order, afterFailed, run } = steps({ after: [failing('Today could not be read'), nextStep] });
 
 		await expect(run()).resolves.toMatchObject({ current: 'current' });
 		expect(order).toEqual(['stop', 'between', 'start']);
+		expect(nextStep).toHaveBeenCalledTimes(1);
 		expect(afterFailed).toHaveBeenCalledWith(expect.objectContaining({ message: 'Today could not be read' }));
 	});
 });
