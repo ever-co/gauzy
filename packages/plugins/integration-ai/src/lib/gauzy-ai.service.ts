@@ -7,15 +7,12 @@ import { Observable, defer, firstValueFrom } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import {
 	CreateEmployeeJobApplication,
-	type CreateManyUpworkJobsSearchCriteriaMutation,
-	type DeleteManyUpworkJobsSearchCriteriaMutation,
 	User,
 	Employee,
 	EmployeeJobPostsQuery,
 	EmployeeQuery,
 	UpdateEmployee,
 	UpdateEmployeeJobPost,
-	UpworkJobsSearchCriterion,
 	UserConnection,
 	Query,
 	TenantConnection,
@@ -45,6 +42,7 @@ import {
 	IEmployeeJobsStatistics
 } from '@gauzy/contracts';
 import { RequestConfigProvider } from './request-config.provider';
+import { replaceCriteria, type LoadCriteria } from './criteria-transfer';
 import { AxiosRequestHeaders, HttpMethodEnum } from './configuration.interface';
 
 /**
@@ -53,13 +51,6 @@ import { AxiosRequestHeaders, HttpMethodEnum } from './configuration.interface';
  */
 function graphQLErrorsOf(result: { error?: unknown }): ReadonlyArray<GraphQLFormattedError> {
 	return CombinedGraphQLErrors.is(result.error) ? result.error.errors : [];
-}
-
-// Partial data does not confirm a write. Apollo 4 reports error, while wire results can include errors.
-function mutationFailed(result: { error?: unknown; errors?: unknown }): boolean {
-	return (
-		result.error != null || (result.errors != null && (!Array.isArray(result.errors) || result.errors.length > 0))
-	);
 }
 
 export interface ImageAnalysisResult {
@@ -586,147 +577,29 @@ export class GauzyAIService {
 		return { isRedirectRequired: true };
 	}
 
-	// We call this on each "Save" operation for matching for employee.
-	// Both when Preset saved for given employee and when any criteria saved for given employee (new criteria or changes in criteria)
-	// You should pass `employee` entity for which anything on Matching page was changes
-	// IMPORTANT: You should ALWAYS pass ALL criteria defined for given employee on Matching page, not only new or changed!
-	// Best way to call this method, is to reload from Gauzy DB all criteria for given employee before call this method.
-	// We DO NOT USE DATA YOU PASS FROM UI!
-	// INSTEAD, We CALL THIS METHOD FROM YOUR CQRS COMMAND HANDLERS when you detect that anything related to matching changes
-	// But as explained above, we must reload criteria from DB, not use anything you have in the local variables
-	// (because it might not be full data, but this method requires all data to be synced to Gauzy AI, even if such data was previously already synced)
-	// How this method will work internally:
-	// - it will call sync for employee first and if no such employee exists in Gauzy AI, it will create new. If exists, it will update employee properties, e.g. lastName
-	// - next, it will remove all criteria for employee in Gauzy AI and create new records again for criterions.
-	// I.e. no update will be done, it will be full replacement
-	// The reason it's acceptable is because such data changes rarely for given employee, so it's totally fine to recreate it
-	// NOTE: will need to call this method from multiple different CQRS command handlers!
-	public async syncGauzyEmployeeJobSearchCriteria(
+	/** @deprecated Preloaded snapshots cannot be safely synchronized. Use replaceEmployeeSearchCriteria. */
+	public syncGauzyEmployeeJobSearchCriteria(
 		employee: IEmployee,
 		criteria: IEmployeeUpworkJobsSearchCriterion[]
-	): Promise<boolean> {
-		if (this._client == null) {
-			return false;
-		}
+	): Promise<boolean>;
+	public syncGauzyEmployeeJobSearchCriteria(): Promise<boolean> {
+		return Promise.resolve(false);
+	}
 
+	public async replaceEmployeeSearchCriteria(
+		employee: IEmployee,
+		criteria: LoadCriteria
+	): Promise<boolean | 'disabled'> {
+		if (typeof criteria !== 'function') return false;
 		try {
-			const gauzyAIUser: User = await this.syncUser({
-				firstName: employee.user.firstName,
-				lastName: employee.user.lastName,
-				email: employee.user.email,
-				username: employee.user.username,
-				hash: employee.user.hash,
-				externalTenantId: employee.user.tenantId,
-				externalUserId: employee.user.id,
-				isActive: employee.isActive,
-				isArchived: false
-			});
-			/** */
-			const gauzyAIEmployee: Employee = await this.syncEmployee({
-				externalEmployeeId: employee.id,
-				externalTenantId: employee.tenantId,
-				externalOrgId: employee.organizationId,
-				upworkOrganizationId: employee.organization.upworkOrganizationId,
-				upworkOrganizationName: employee.organization.upworkOrganizationName,
-				upworkId: employee.upworkId,
-				linkedInId: employee.linkedInId,
-				isActive: employee.isActive,
-				isArchived: false,
-				firstName: employee.user.firstName,
-				lastName: employee.user.lastName,
-				userId: gauzyAIUser.id
-			});
-
-			// let's delete all criteria for Employee
-
-			const deleteAllCriteriaMutation: DocumentNode<any> = gql`
-				mutation deleteManyUpworkJobsSearchCriteria($input: DeleteManyUpworkJobsSearchCriteriaInput!) {
-					deleteManyUpworkJobsSearchCriteria(input: $input) {
-						deletedCount
-					}
-				}
-			`;
-
-			const deletion = await this.mutate<DeleteManyUpworkJobsSearchCriteriaMutation>({
-				mutation: deleteAllCriteriaMutation,
-				variables: {
-					input: {
-						filter: {
-							isActive: {
-								is: true
-							},
-							isArchived: {
-								is: false
-							},
-							employeeId: {
-								eq: gauzyAIEmployee.id
-							}
-						}
-					}
-				}
-			});
-
-			const deleted = deletion.data?.deleteManyUpworkJobsSearchCriteria?.deletedCount;
-			// A new employee has zero rows. Missing or invalid counts must stop replacement.
-			if (
-				mutationFailed(deletion) ||
-				typeof deleted !== 'number' ||
-				!Number.isSafeInteger(deleted) ||
-				deleted < 0
-			) {
-				this._logger.warn('Employee search criteria deletion was not confirmed.');
-				return false;
-			}
-
-			if (criteria && criteria.length > 0) {
-				const gauzyAICriteria: UpworkJobsSearchCriterion[] = [];
-
-				criteria.forEach((criterion: IEmployeeUpworkJobsSearchCriterion) => {
-					gauzyAICriteria.push({
-						employeeId: gauzyAIEmployee.id,
-						isActive: true,
-						isArchived: false,
-						jobType: criterion.jobType,
-						keyword: criterion.keyword,
-						...(criterion.category?.name ? { category: criterion.category?.name } : {}),
-						...(criterion.categoryId ? { categoryId: criterion.categoryId } : {}),
-						...(criterion.occupation?.name ? { occupation: criterion.occupation?.name } : {}),
-						...(criterion.occupationId ? { occupationId: criterion.occupationId } : {})
-					});
-				});
-
-				const createManyUpworkJobsSearchCriteriaMutation: DocumentNode<any> = gql`
-					mutation CreateManyUpworkJobsSearchCriteria($input: CreateManyUpworkJobsSearchCriteriaInput!) {
-						createManyUpworkJobsSearchCriteria(input: $input) {
-							id
-						}
-					}
-				`;
-
-				const creation = await this.mutate<CreateManyUpworkJobsSearchCriteriaMutation>({
-					mutation: createManyUpworkJobsSearchCriteriaMutation,
-					variables: {
-						input: {
-							upworkJobsSearchCriteria: gauzyAICriteria
-						}
-					}
-				});
-				const created = creation.data?.createManyUpworkJobsSearchCriteria;
-				if (
-					mutationFailed(creation) ||
-					!Array.isArray(created) ||
-					created.length !== gauzyAICriteria.length ||
-					created.some((row) => typeof row?.id !== 'string' || !row.id.trim()) ||
-					new Set(created.map((row) => row.id)).size !== created.length
-				) {
-					this._logger.warn('Employee search criteria creation was not confirmed.');
-					return false;
-				}
-			}
-
-			return true;
+			return await replaceCriteria(
+				employee,
+				criteria,
+				this._configService.get<string>('gauzyAI.gauzyAIRESTEndpoint'),
+				() => this._requestConfigProvider.getConfig()
+			);
 		} catch {
-			this._logger.warn('Employee search criteria synchronization failed.');
+			this._logger.warn('Employee search criteria synchronization was not confirmed.');
 			return false;
 		}
 	}

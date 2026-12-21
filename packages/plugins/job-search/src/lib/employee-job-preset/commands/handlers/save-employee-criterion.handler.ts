@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { IsNull } from 'typeorm';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { GauzyAIService } from '@gauzy/plugin-integration-ai';
 import { IMatchingCriterions, PermissionsEnum } from '@gauzy/contracts';
@@ -7,6 +8,7 @@ import { EmployeeUpworkJobsSearchCriterion } from '../../employee-upwork-jobs-se
 import { SaveEmployeeCriterionCommand } from '../save-employee-criterion.command';
 import { TypeOrmEmployeeUpworkJobsSearchCriterionRepository } from '../../repository/type-orm-employee-upwork-jobs-search-criterion.repository';
 import { TypeOrmJobPresetRepository } from '../../repository/type-orm-job-preset.repository';
+import { syncSavedCriteria } from './sync-saved-criteria';
 
 @CommandHandler(SaveEmployeeCriterionCommand)
 export class SaveEmployeeCriterionHandler implements ICommandHandler<SaveEmployeeCriterionCommand> {
@@ -45,29 +47,30 @@ export class SaveEmployeeCriterionHandler implements ICommandHandler<SaveEmploye
 		// The employee must exist IN THIS TENANT before anything is persisted for them (raw repository —
 		// scope explicitly). Its organization fills a missing organizationId.
 		const employee = await this.typeOrmEmployeeRepository.findOne({
-			where: { id: input.employeeId, tenantId },
-			relations: { user: true, organization: true }
+			where: { id: input.employeeId, tenantId }
 		});
 		if (!employee) {
 			throw new NotFoundException(`Employee with id ${input.employeeId} not found`);
 		}
-		if (!input.organizationId) {
-			input.organizationId = employee.organizationId;
+		if (input.organizationId && input.organizationId !== employee.organizationId) {
+			throw new ForbiddenException('Employee organization does not match');
 		}
+		input.organizationId = employee.organizationId;
 
 		// A preset must be one of this tenant, and an id may only name one of this employee's own criteria: the
 		// raw `save` below updates whatever row the id names, in any tenant, and moves it into this one
-		if (
-			input.jobPresetId &&
-			!(await this.typeOrmJobPresetRepository.findOneBy({ id: input.jobPresetId, tenantId }))
-		) {
-			throw new NotFoundException('Job preset not found');
+		if (input.jobPresetId) {
+			const preset = await this.typeOrmJobPresetRepository.findOneBy({ id: input.jobPresetId, tenantId });
+			if (!preset || (preset.organizationId && preset.organizationId !== employee.organizationId)) {
+				throw new NotFoundException('Job preset not found');
+			}
 		}
 		if (
 			input.id &&
 			!(await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.findOneBy({
 				id: input.id,
 				employeeId: input.employeeId,
+				organizationId: employee.organizationId ?? IsNull(),
 				tenantId
 			}))
 		) {
@@ -78,15 +81,11 @@ export class SaveEmployeeCriterionHandler implements ICommandHandler<SaveEmploye
 		const creation = new EmployeeUpworkJobsSearchCriterion(input);
 		await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.save(creation);
 
-		// Find criteria for the employee
-		const criteria = await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.findBy({
-			employeeId: input.employeeId,
-			jobPresetId: input.jobPresetId,
-			tenantId
-		});
-
-		// Sync Gauzy AI criteria with the employee
-		this._gauzyAIService.syncGauzyEmployeeJobSearchCriteria(employee, criteria);
+		await syncSavedCriteria(
+			this._gauzyAIService,
+			employee,
+			this.typeOrmEmployeeUpworkJobsSearchCriterionRepository
+		);
 
 		return creation;
 	}

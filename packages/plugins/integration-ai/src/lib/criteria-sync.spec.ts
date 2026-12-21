@@ -1,78 +1,186 @@
 import { GauzyAIService } from './gauzy-ai.service';
+import { RequestContext } from '@gauzy/core';
 
-jest.mock('@apollo/client/core', () => ({
-	gql: (parts: TemplateStringsArray) => parts.join(''),
-	CombinedGraphQLErrors: { is: (error?: { errors?: unknown }) => Array.isArray(error?.errors) }
+jest.mock('@gauzy/contracts', () => ({
+	PermissionsEnum: { ORG_JOB_MATCHING_VIEW: 'matching', CHANGE_SELECTED_EMPLOYEE: 'select' }
 }));
+jest.mock('@gauzy/core', () => ({
+	RequestContext: {
+		currentEmployeeId: jest.fn(),
+		currentTenantId: jest.fn(),
+		currentOrganizationId: jest.fn(),
+		hasPermission: jest.fn()
+	}
+}));
+jest.mock('@apollo/client/core', () => ({}));
 
-const removed = (deletedCount: unknown) => ({ data: { deleteManyUpworkJobsSearchCriteria: { deletedCount } } });
-const created = (rows: unknown[]) => ({ data: { createManyUpworkJobsSearchCriteria: rows } });
-const success = created([{ id: 'new-a' }, { id: 'new-b' }]);
-const errors = [{ message: 'private-upstream-error' }];
+const scope = { tenantId: 'tenant', organizationId: 'org', employeeId: 'staff' };
+const active = { isActive: true, isArchived: false };
+const employee = { ...active, ...scope, id: 'staff', user: { hash: 'private-hash', email: 'private-email' } };
+const row = {
+	...active,
+	...scope,
+	keyword: 'synthetic',
+	categoryId: 'category-a',
+	extra: 'private-data',
+	category: { id: 'category-a', name: 'category', tenantId: scope.tenantId, organizationId: scope.organizationId }
+};
+const grant = { ...scope, appId: 'fixture-client', origin: 'https://example.test', expires: 4102444800 };
+const env = process.env;
+const header = { protocol: 'criteria-v1', revision: 'a'.repeat(64) };
+const access = {
+	apiKey: grant.appId,
+	apiSecret: 'synthetic-only',
+	openAiSecretKey: 'private-provider',
+	bearerTokenApi: 'private-user'
+};
 
-function fixture(deletion: object, creation: object = success) {
-	const mutate = jest.fn().mockResolvedValueOnce(deletion).mockResolvedValueOnce(creation);
+function fixture() {
+	const mutate = jest.fn();
 	const warn = jest.fn();
+	const credentials = jest.fn(() => access);
 	const service = Object.assign(Object.create(GauzyAIService.prototype), {
 		_client: { mutate },
 		_logger: { warn },
-		syncUser: async () => ({ id: 'user' }),
-		syncEmployee: async () => ({ id: 'staff' })
+		_configService: { get: () => grant.origin + '/api' },
+		_requestConfigProvider: { getConfig: credentials }
 	});
-	const sync = (criteria = [{ keyword: 'private-a' }, { keyword: 'private-b' }]) =>
-		service.syncGauzyEmployeeJobSearchCriteria({ user: {}, organization: {} }, criteria);
-	return { mutate, warn, sync };
+	const send = jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('private-failure'));
+	const load = jest.fn(() => Promise.resolve([row]));
+	const sync = () => service.replaceEmployeeSearchCriteria(employee, load);
+	return { send, load, sync, mutate, service, warn, credentials };
 }
 
-it.each<[string, object]>([
-	['no result', {}],
-	['missing count', removed(undefined)],
-	['negative count', removed(-1)],
-	['fractional count', removed(0.5)],
-	['errors without data', { error: { errors } }],
-	['partial data', { ...removed(1), error: { errors } }],
-	['wire errors', { ...removed(1), errors }]
-])('does not append to existing criteria after failed deletion (%s)', async (_case, deletion) => {
-	const { mutate, warn, sync } = fixture(deletion);
-	await expect(sync()).resolves.toBe(false);
-	expect(mutate).toHaveBeenCalledTimes(1);
-	expect(mutate.mock.calls[0][0]).toMatchObject({ errorPolicy: 'all' });
-	expect(warn).toHaveBeenCalledTimes(1);
-	expect(JSON.stringify(warn.mock.calls)).not.toContain('private-');
+beforeEach(() => {
+	process.env = { ...env, GAUZY_AI_CRITERIA_SYNC_SCOPES: JSON.stringify([grant]) };
+	jest.mocked(RequestContext.currentTenantId).mockReturnValue(scope.tenantId);
+	jest.mocked(RequestContext.currentEmployeeId).mockReturnValue(scope.employeeId);
+	jest.mocked(RequestContext.currentOrganizationId).mockReturnValue(scope.organizationId);
+	jest.mocked(RequestContext.hasPermission).mockReturnValue(true);
 });
 
-it.each<[string, object]>([
-	['no result', {}],
-	['no rows', created([])],
-	['short result', created([{ id: 'first' }])],
-	['missing id', created([{ id: 'first' }, {}])],
-	['duplicate id', created([{ id: 'same' }, { id: 'same' }])],
-	['errors without data', { error: { errors } }],
-	['partial data', { ...success, error: { errors } }],
-	['wire errors', { ...success, errors }]
-])('does not report success after failed replacement (%s)', async (_case, creation) => {
-	const { mutate, warn, sync } = fixture(removed(1), creation);
-	await expect(sync()).resolves.toBe(false);
-	expect(mutate).toHaveBeenCalledTimes(2);
-	expect(warn).toHaveBeenCalledTimes(1);
-	expect(JSON.stringify(warn.mock.calls)).not.toContain('private-');
+afterEach(() => {
+	process.env = env;
+	jest.restoreAllMocks();
 });
 
-it.each([0, 2])('replaces all requested criteria when %i old records were removed', async (count) => {
-	const { mutate, sync } = fixture(removed(count));
+it('stays local without a grant and refuses legacy snapshots without sending employee hashes', async () => {
+	const { sync, service, send, load, credentials, mutate } = fixture();
+	await expect(service.syncGauzyEmployeeJobSearchCriteria(employee, [row])).resolves.toBe(false);
+	delete process.env.GAUZY_AI_CRITERIA_SYNC_SCOPES;
+	await expect(sync()).resolves.toBe('disabled');
+	await expect(service.syncGauzyEmployeeJobSearchCriteria(employee, [row])).resolves.toBe(false);
+	expect(credentials).not.toHaveBeenCalled();
+	expect(load).not.toHaveBeenCalled();
+	expect(send).not.toHaveBeenCalled();
+	expect(mutate).not.toHaveBeenCalled();
+});
+
+it('allows an explicitly authorized empty set and requires an exact zero receipt', async () => {
+	const { sync, send, load } = fixture();
+	load.mockResolvedValueOnce([]);
+	send.mockResolvedValueOnce(Response.json(header)).mockResolvedValueOnce(
+		Response.json({ ...header, appliedCount: 0 })
+	);
 	await expect(sync()).resolves.toBe(true);
-	expect(mutate).toHaveBeenCalledTimes(2);
-	expect(mutate.mock.calls[0][0]).toMatchObject({ errorPolicy: 'all' });
-	expect(mutate.mock.calls[1][0]).toMatchObject({ errorPolicy: 'all' });
-	expect(mutate.mock.calls[1][0].variables.input.upworkJobsSearchCriteria).toEqual([
-		expect.objectContaining({ employeeId: 'staff', keyword: 'private-a' }),
-		expect.objectContaining({ employeeId: 'staff', keyword: 'private-b' })
-	]);
+	expect(JSON.parse(String(send.mock.calls[1][1]?.body)).criteria).toEqual([]);
 });
 
-it('allows an empty replacement only after a confirmed deletion', async () => {
-	const { mutate, sync } = fixture(removed(0));
-	await expect(sync([])).resolves.toBe(true);
-	expect(mutate).toHaveBeenCalledTimes(1);
-	await expect(fixture({}).sync([])).resolves.toBe(false);
+it('reads fresh approved criteria after obtaining a revision and sends only bounded fields and integration headers', async () => {
+	const { sync, send, load, mutate } = fixture();
+	send.mockResolvedValueOnce(Response.json(header)).mockResolvedValueOnce(
+		Response.json({ ...header, appliedCount: 1 })
+	);
+	await expect(sync()).resolves.toBe(true);
+	expect(send).toHaveBeenCalledTimes(2);
+	expect(send.mock.invocationCallOrder[0]).toBeLessThan(load.mock.invocationCallOrder[0]);
+	expect(load.mock.invocationCallOrder[0]).toBeLessThan(send.mock.invocationCallOrder[1]);
+	const [target, init] = send.mock.calls[1];
+	expect(target).toBe(grant.origin + '/api/employee/job/search-criteria');
+	expect(init).toMatchObject({ method: 'PUT', redirect: 'error' });
+	expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual(scope);
+	expect(JSON.parse(String(init?.body))).toEqual({
+		...scope,
+		revision: header.revision,
+		criteria: [{ keyword: 'synthetic', category: 'category', categoryId: 'category-a' }]
+	});
+	expect(JSON.stringify(send.mock.calls)).not.toContain('private-');
+	expect(mutate).not.toHaveBeenCalled();
 });
+
+it.each(['permissions', 'employee', 'tenant', 'org', 'expired', 'duplicate', 'origin', 'client', 'malformed'])(
+	'refuses %s before reading criteria or dispatching a revision request',
+	async (reason) => {
+		const { sync, send, load, credentials } = fixture();
+		if (reason === 'permissions') jest.mocked(RequestContext.hasPermission).mockReturnValue(false);
+		if (reason === 'employee') {
+			jest.mocked(RequestContext.currentEmployeeId).mockReturnValue('different');
+			jest.mocked(RequestContext.hasPermission).mockImplementation((p) => String(p) === 'matching');
+		}
+		if (reason === 'tenant') jest.mocked(RequestContext.currentTenantId).mockReturnValue('another');
+		if (reason === 'org') jest.mocked(RequestContext.currentOrganizationId).mockReturnValue('another');
+		if (reason === 'expired')
+			process.env.GAUZY_AI_CRITERIA_SYNC_SCOPES = JSON.stringify([{ ...grant, expires: 0 }]);
+		if (reason === 'duplicate') process.env.GAUZY_AI_CRITERIA_SYNC_SCOPES = JSON.stringify([grant, grant]);
+		if (reason === 'origin')
+			process.env.GAUZY_AI_CRITERIA_SYNC_SCOPES = JSON.stringify([{ ...grant, origin: 'https://other.example' }]);
+		if (reason === 'client') credentials.mockReturnValue({ ...access, apiKey: 'other' });
+		if (reason === 'malformed') process.env.GAUZY_AI_CRITERIA_SYNC_SCOPES = '{';
+		await expect(sync()).resolves.toBe(false);
+		expect(load).not.toHaveBeenCalled();
+		expect(send).not.toHaveBeenCalled();
+	}
+);
+
+it.each([{}, { ...header, revision: 'malformed' }, { ...header, protocol: 'old' }])(
+	'does not send criteria to a legacy or incompatible server',
+	async (response) => {
+		const { sync, send, load, mutate } = fixture();
+		send.mockResolvedValueOnce(Response.json(response));
+		await expect(sync()).resolves.toBe(false);
+		expect(load).not.toHaveBeenCalled();
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(mutate).not.toHaveBeenCalled();
+	}
+);
+
+it.each(['employeeId', 'organizationId', 'tenantId', 'categoryId', 'revoked'])(
+	'denies a snapshot after %s changes',
+	async (key) => {
+		const { sync, send, load } = fixture();
+		send.mockResolvedValueOnce(Response.json(header));
+		load.mockImplementationOnce(() => {
+			if (key === 'revoked') process.env.GAUZY_AI_CRITERIA_SYNC_SCOPES = '[]';
+			return Promise.resolve([{ ...row, [key]: 'other' }]);
+		});
+		await expect(sync()).resolves.toBe(false);
+		expect(send).toHaveBeenCalledTimes(1);
+	}
+);
+
+it('does not disclose a cross-tenant relation in an otherwise authorized snapshot', async () => {
+	const { sync, send, load } = fixture();
+	send.mockResolvedValueOnce(Response.json(header));
+	load.mockResolvedValueOnce([
+		{ ...row, category: { ...row.category, tenantId: 'other', name: 'private-category' } }
+	]);
+	await expect(sync()).resolves.toBe(false);
+	expect(send).toHaveBeenCalledTimes(1);
+	expect(JSON.stringify(send.mock.calls)).not.toContain('private-category');
+});
+
+it.each([{}, { ...header, appliedCount: 0 }, { ...header, appliedCount: 1, revision: 'b'.repeat(64) }, 409, 502])(
+	'reports missing confirmation and never retries a stale or failed replacement',
+	async (receipt) => {
+		const { sync, send, warn, mutate } = fixture();
+		send.mockResolvedValueOnce(Response.json(header)).mockResolvedValueOnce(
+			typeof receipt === 'number'
+				? Response.json({ error: 'private-error' }, { status: receipt })
+				: Response.json(receipt)
+		);
+		await expect(sync()).resolves.toBe(false);
+		expect(send).toHaveBeenCalledTimes(2);
+		expect(mutate).not.toHaveBeenCalled();
+		expect(JSON.stringify(warn.mock.calls)).not.toContain('private-');
+	}
+);
