@@ -46,7 +46,6 @@ import {
 	IEmployee,
 	IEmployeeFindInput,
 	ID,
-	FeatureEnum,
 	IOrganization
 } from '@gauzy/contracts';
 import { environment as env } from '@gauzy/config';
@@ -91,6 +90,7 @@ import { generateTimeSlots } from '../time-slot/utils';
 import {
 	assertRequiredContext,
 	projectIdFollowingTask,
+	requirementsUnderControls,
 	projectIdForEntry,
 	teamIdForEntry
 } from '../time-log/organization-tracking-requirements';
@@ -303,11 +303,7 @@ export class TimerService {
 	 * @param organization The employee's organization, with its switches.
 	 */
 	private async trackingRequirementsOf(organization: IOrganization | undefined): Promise<IOrganization | undefined> {
-		if (organization?.timeFollowsTaskProject !== true) {
-			return organization;
-		}
-		const controlsOn = await this._features?.isFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
-		return controlsOn === true ? organization : { ...organization, timeFollowsTaskProject: false };
+		return await requirementsUnderControls(organization, this._features);
 	}
 
 	/**

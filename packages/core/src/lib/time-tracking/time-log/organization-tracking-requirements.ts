@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { I18nContext } from 'nestjs-i18n';
 import { EntityManager } from 'typeorm';
-import { ID, IManualTimeInput, IOrganization } from '@gauzy/contracts';
+import { FeatureEnum, ID, IManualTimeInput, IOrganization } from '@gauzy/contracts';
 import { OrganizationProject, OrganizationTeam, OrganizationTeamEmployee, Task } from '../../core/entities/internal';
 import { activeGroupWhere, activeMembershipWhere } from '../../employee/managed-employee.service';
 
@@ -220,6 +220,30 @@ export async function assertTaskInProject(
 		taskProjectId,
 		projectId
 	});
+}
+
+/** Tells whether a feature is on, as `FeatureService` does. */
+export interface IFeatureToggles {
+	isFeatureEnabled(flag: FeatureEnum): Promise<boolean>;
+}
+
+/**
+ * The organization's switches as an entry meets them: "time follows the task's project" counts only while the time
+ * tracking controls are on, whatever its stored value. The feature is read only when the switch is set; with nothing
+ * to ask, the switch counts as off.
+ *
+ * @param requirements The organization's switches.
+ * @param features Tells whether the time tracking controls are on.
+ */
+export async function requirementsUnderControls<T extends ITrackingRequirements>(
+	requirements: T | undefined,
+	features: IFeatureToggles | undefined
+): Promise<T | undefined> {
+	if (requirements?.timeFollowsTaskProject !== true) {
+		return requirements;
+	}
+	const controlsOn = await features?.isFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+	return controlsOn === true ? requirements : { ...requirements, timeFollowsTaskProject: false };
 }
 
 /**

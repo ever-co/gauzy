@@ -210,18 +210,21 @@ export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateComman
 		// beside another nests into it, and the refusal's rollback would take the other request's writes with it: there
 		// the check and the insert run without one, and the running-log key refuses a run written between them.
 		const checksInTransaction = isOnlyRun && locksRowsForChange();
+		// An entry other than a timer start's run, filed under its task's project (a tracker's upload), is written
+		// with the record of the project it was sent with, or not at all
+		const recordsRefile = Boolean(options?.refiledFromProjectId) && Boolean(this.dataSource) && !isOnlyRun;
 		// The entry's fact (for the webhooks) commits with it, where the outbox can share its transaction
 		const appendsFactWithin = Boolean(this.dataSource) && (this.facts?.appendsWithinWrites() ?? false);
 		const fact = factOfCreatedLog(timeLog);
-		const writesInTransaction = recordsHistory || checksInTransaction || appendsFactWithin;
+		const writesInTransaction = recordsHistory || checksInTransaction || appendsFactWithin || recordsRefile;
 		try {
 			if (!writesInTransaction) {
 				if (isOnlyRun) {
 					await assertNoRunGoing(this.typeOrmTimeLogRepository.manager, timeLog);
 				}
 				await this.typeOrmTimeLogRepository.save(timeLog);
-				// Where the run is written without a transaction (SQLite), its refile is recorded right after it: a
-				// record that fails is logged, as the run's fact is, and the start goes on with the run it wrote
+				// Where a timer start's run is written without a transaction (SQLite), its refile is recorded right
+				// after it: a record that fails is logged, as the run's fact is, and the start goes on with its run
 				await this.recordRefileAfterRun(timeLog, options);
 				await this.facts?.record(fact, timeLog);
 				return;
@@ -262,7 +265,7 @@ export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateComman
 	}
 
 	/**
-	 * Records in a timer start's run's history that it was filed under its task's project instead of the project it was
+	 * Records in an entry's history that it was filed under its task's project instead of the project it was
 	 * sent with (see `TimeLogCreateOptions.refiledFromProjectId`). Nothing for any other write.
 	 */
 	private async recordRefile(

@@ -12,8 +12,8 @@ export interface TimeLogCreateOptions {
 	 */
 	readonly isOnlyRun?: boolean;
 	/**
-	 * The project a timer start was sent with, when its run is filed under its task's project instead: the run's
-	 * history records the change, by the system, with the run.
+	 * The project a timer start or a tracker's upload was sent with, when it is filed under its task's project instead:
+	 * its history records the change, by the system, with the entry.
 	 */
 	readonly refiledFromProjectId?: ID;
 }
