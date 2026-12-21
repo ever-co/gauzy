@@ -1,4 +1,4 @@
-import { HttpStatus, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
@@ -712,6 +712,29 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			expect.objectContaining({ entity: 'Organization', sourceId: 'hs-org', integrationId: 'integration-1' })
 		);
 		expect(lookup.where).not.toHaveProperty('organizationId');
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('refuses, creating nothing, a caller whose boundary hides the organization first mapped to', async () => {
+		// Hidden inside the caller's boundary, found outside it
+		const findOneByOptions = jest
+			.fn()
+			.mockRejectedValueOnce(new NotFoundException())
+			.mockResolvedValueOnce({ id: 'map-org' });
+		const { service, execute } = build({ integrationMaps: { findOneByOptions } });
+		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Acme', status: 'active' } });
+
+		await expect(
+			service.syncOrganizations({
+				integrationId: 'integration-1',
+				organizationId: 'org-b',
+				organizations: [{ sourceId: 'hs-org' }],
+				token: 'token'
+			})
+		).rejects.toBeInstanceOf(ForbiddenException);
+		expect(findOneByOptions).toHaveBeenLastCalledWith(
+			expect.objectContaining({ select: { id: true }, where: expect.objectContaining({ sourceId: 'hs-org' }) })
+		);
 		expect(execute).not.toHaveBeenCalled();
 	});
 

@@ -1,4 +1,12 @@
-import { Injectable, BadRequestException, HttpException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
+import {
+	Injectable,
+	BadRequestException,
+	ForbiddenException,
+	HttpException,
+	HttpStatus,
+	Logger,
+	NotFoundException
+} from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { CommandBus } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
@@ -60,7 +68,8 @@ import {
 	OrganizationContactCreateCommand,
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
-	PROJECT_TIED_ENTITIES
+	PROJECT_TIED_ENTITIES,
+	runOutsideOrganizationBoundary
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
 import {
@@ -595,6 +604,9 @@ export class HubstaffService {
 			return integrated;
 		} catch (error) {
 			keepHubstaffRefusal(error);
+			if (error instanceof ForbiddenException) {
+				throw error;
+			}
 			console.log(
 				`Error while syncing ${IntegrationEntity.ORGANIZATION} entity (${organizationId}): %s`,
 				error?.message
@@ -617,13 +629,23 @@ export class HubstaffService {
 		integrationId: string,
 		tenantId: string
 	): Promise<{ map: IIntegrationMap; organization: IOrganization | null } | null> {
+		const where = { entity: IntegrationEntity.ORGANIZATION, sourceId, integrationId, tenantId };
 		const map = await this._integrationMapService
-			.findOneByOptions({
-				where: { entity: IntegrationEntity.ORGANIZATION, sourceId, integrationId, tenantId },
-				order: { createdAt: 'ASC' }
-			})
+			.findOneByOptions({ where, order: { createdAt: 'ASC' } })
 			.catch(absentAsNull);
 		if (!map) {
+			// Not mapped inside the caller's organization boundary. Mapped outside it, a new organization would be a
+			// second one for the same Hubstaff organization: the sync is refused, and the earlier organization is not
+			// reached (only whether such a map exists is read).
+			const elsewhere = await runOutsideOrganizationBoundary(() =>
+				this._integrationMapService.findOneByOptions({ where, select: { id: true } })
+			).catch(absentAsNull);
+			if (elsewhere) {
+				throw new ForbiddenException(
+					'This Hubstaff organization is mapped to an organization you cannot reach: ' +
+						'ask an administrator to sync it'
+				);
+			}
 			return null;
 		}
 		const organization = await this._organizationService
