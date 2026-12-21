@@ -328,8 +328,9 @@ describe('Hubstaff request pacing', () => {
 		it('keeps a request queued behind another caller for a gap its run paid for, its budget spent', async () => {
 			const time = heldClock();
 			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
-			const run = new HubstaffWaitBudget(5_050);
-			pacer.holdUntil('t:a', time.now() + 5_000);
+			// The first request takes a gap of 300 ms; fifty are left of the budget
+			const run = new HubstaffWaitBudget(350);
+			pacer.holdUntil('t:a', time.now() + 300);
 
 			const first = pacer.inTurn('t:a', run, async () => ({ result: 'first' }));
 			await new Promise((resolve) => setImmediate(resolve));
@@ -340,13 +341,16 @@ describe('Hubstaff request pacing', () => {
 			// Another request of the run spends what is left of its budget
 			run.spend(50);
 
-			// Within the gap the run paid for: still queued, the refusal comes when the gap ends
-			await new Promise((resolve) => setTimeout(resolve, 200));
+			// Within the gap the run paid for: still queued
+			await new Promise((resolve) => setTimeout(resolve, 150));
 			expect(ended).toBe(false);
-			time.wake();
-
-			await expect(Promise.all([first, other])).resolves.toEqual(['first', 'other']);
+			// Refused once that gap ends, while the requests ahead still hold the connection
+			await new Promise((resolve) => setTimeout(resolve, 400));
+			expect(ended).toBe(true);
 			await expect(second).rejects.toBeInstanceOf(HubstaffRateLimitedException);
+
+			time.wake();
+			await expect(Promise.all([first, other])).resolves.toEqual(['first', 'other']);
 		});
 
 		it('takes a retry’s wait once from a run whose request waits behind another caller meanwhile', async () => {

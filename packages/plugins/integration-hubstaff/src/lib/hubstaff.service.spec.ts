@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
 import { ActorTypeEnum, ContactType, IHubstaffRunIssue, IntegrationEntity } from '@gauzy/contracts';
@@ -14,6 +14,7 @@ import {
 	Timesheet,
 	TimeSlot
 } from '@gauzy/core';
+import { HubstaffApiClient } from './hubstaff-api.client';
 import { HubstaffAuthorizationExpiredException } from './hubstaff-error';
 import { HubstaffService, hubstaffSyncCounts, settledAll } from './hubstaff.service';
 import { HubstaffClientIssue, HubstaffClientLinking } from './hubstaff-client-linking';
@@ -287,6 +288,39 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
  * Tracked time is read for the whole Hubstaff organization in windows of at most seven days, and each person's slots
  * become that person's own time logs, in the project they were tracked on.
  */
+describe('HubstaffService — a Hubstaff list is read whole or not at all', () => {
+	const setup = () => {
+		const service = new HubstaffService(
+			...(Array.from({ length: 13 }, () => ({})) as ConstructorParameters<typeof HubstaffService>)
+		);
+		(service as any)._api = HubstaffApiClient.withClock({} as never, async () => undefined, () => 0);
+		let next = 0;
+		// Every page points at another one: the list never ends
+		jest.spyOn(service, 'fetchIntegration').mockImplementation(async () => {
+			next++;
+			return { activities: [{ id: next }], pagination: { next_page_start_id: next } };
+		});
+		jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		return service;
+	};
+
+	afterEach(() => jest.restoreAllMocks());
+
+	it.each(['readAll', 'eachPage'])('fails a %s of a list longer than its bound', async (reader) => {
+		const service = setup() as any;
+		const processed: unknown[] = [];
+
+		const read =
+			reader === 'readAll'
+				? service.readAll('organizations/7/activities?time_slot[start]=2026-11-01', 'activities', 'token')
+				: service.eachPage('organizations/7/activities', 'activities', 'token', async (items: unknown[]) =>
+						processed.push(...items)
+					);
+
+		await expect(read).rejects.toMatchObject({ status: HttpStatus.UNPROCESSABLE_ENTITY });
+	});
+});
+
 describe('HubstaffService — tracked time is imported per person, in windows of seven days', () => {
 	const slot = (id: number, user: number, project: number, startsAt: string) => ({
 		id,
@@ -424,7 +458,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 	 * `updatedAt` as stored after the growth. `slotsBefore`: the session's slots stored before the import made its own;
 	 * `slotsAfter`: those stored once it did (each for the session's Hubstaff slots in turn). `mergedSlots`: the slots
 	 * the platform merged into another, each kept one starting at 09:20. `heldSlots`: slots another log holds, by
-	 * slot. `failAfterGrowth`: the growth goes through, then fails.
+	 * slot. `failAfterGrowth`: the growth goes through, then fails. `weekTimesheets`: the person's timesheets of the
+	 * week a growth starts in.
 	 */
 	const setup = ({
 		rows = [] as ReturnType<typeof row>[],
@@ -437,7 +472,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		slotsAfter = ['slot-a', 'slot-b'],
 		mergedSlots = {} as Record<string, string>,
 		heldSlots = {} as Record<string, string>,
-		failAfterGrowth = false
+		failAfterGrowth = false,
+		weekTimesheets = [] as Array<Record<string, unknown>>
 	} = {}) => {
 		const commands: any[] = [];
 		const repointed: Array<{ entity: unknown; where: any; values: unknown }> = [];
@@ -458,6 +494,11 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 						return owner ? asLocked(owner.id).timesheet : null;
 					}
 					return rows.some((r) => r.id === where.id) ? asLocked(where.id).log : null;
+				},
+				// The person's timesheets of a week, read under their lock
+				find: async ({ where }: any) => {
+					lockedReads.push({ entity, where });
+					return entity === Timesheet ? weekTimesheets : [];
 				},
 				update: async (where: unknown, values: unknown) => repointed.push({ entity, where, values })
 			}),
@@ -616,6 +657,45 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		const [map] = ofType(commands, IntegrationMapSyncEntityCommand);
 		expect(map.input).toEqual(expect.objectContaining({ gauzyId: 'log-1', sourceId: '501', entity: 'TimeLog' }));
 		expect(ofType(commands, IntegrationMapSyncTimeLogCommand)).toHaveLength(0);
+	});
+
+	it.each([
+		['approved', { status: 'APPROVED', isBilled: false }],
+		['billed', { status: 'PENDING', isBilled: true }]
+	])('grows nothing back into a week whose timesheet is %s', async (_, timesheet) => {
+		const person = { employeeId: 'employee-7', organizationId: 'org-1', tenantId: 'tenant-1' };
+		// A log grown back into a week whose timesheet is closed (a week before, or the log's own)
+		const { run, commands, linked, lockedReads } = setup({
+			rows: [row('log-1', '09:00', '09:30', person)],
+			importedIds: ['log-1'],
+			weekTimesheets: [{ id: 'timesheet-before', ...timesheet }]
+		});
+
+		const result = await run('08:30', '09:30');
+
+		const [update] = ofType(commands, TimeLogUpdateCommand);
+		expect(update.input.startedAt).toEqual(at('08:30'));
+		const [weekRead] = lockedReads.filter(({ where }) => Array.isArray(where));
+		expect(weekRead.where).toEqual([
+			expect.objectContaining({ ...person, startedAt: expect.anything() }),
+			expect.objectContaining({ ...person, stoppedAt: expect.anything() })
+		]);
+		expect(ofType(commands, IntegrationMapSyncEntityCommand)).toHaveLength(0);
+		expect(linked.size).toBe(0);
+		expect(result).toEqual([]);
+	});
+
+	it('grows a log back into a week whose timesheet is open', async () => {
+		const person = { employeeId: 'employee-7', organizationId: 'org-1', tenantId: 'tenant-1' };
+		const { run, commands } = setup({
+			rows: [row('log-1', '09:00', '09:30', person)],
+			importedIds: ['log-1'],
+			weekTimesheets: [{ id: 'timesheet-before', status: 'PENDING', isBilled: false }]
+		});
+
+		await run('08:30', '09:30');
+
+		expect(ofType(commands, IntegrationMapSyncEntityCommand)).toHaveLength(1);
 	});
 
 	it("links the session's slots in the growth's own write, after its checks, so its recalculation counts them", async () => {
