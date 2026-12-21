@@ -1,4 +1,4 @@
-import { reasonOf, switchScope, switchTimer, TimerSwitchError, TimerSwitchStage } from './timer-switch';
+import { failedSwitch, reasonOf, switchScope, switchTimer, TimerSwitchError, TimerSwitchStage } from './timer-switch';
 
 describe('switchTimer', () => {
 	const steps = (overrides: Partial<Parameters<typeof switchTimer>[0]> = {}) => {
@@ -120,5 +120,41 @@ describe('reasonOf', () => {
 	it('says no reason was given for a failure without one', () => {
 		expect(reasonOf(undefined)).toBe('no reason was given');
 		expect(reasonOf(null)).toBe('no reason was given');
+		expect(reasonOf({ status: 0 })).toBe('no reason was given');
+		expect(reasonOf('timeout')).toBe('timeout');
+	});
+});
+
+describe('failedSwitch', () => {
+	const held = { id: 'stopped-earlier' };
+	const stoppedNow = { id: 'stopped-now' };
+
+	it('is stopped, with the entry it stopped, when the next entry failed to start', () => {
+		const error = new TimerSwitchError(TimerSwitchStage.STOPPED, new Error('offline'), stoppedNow);
+
+		expect(failedSwitch(error, null, true)).toEqual({ stopped: true, entry: stoppedNow });
+		expect(failedSwitch(new TimerSwitchError(TimerSwitchStage.STOPPED, 'offline'), held, true)).toEqual({
+			stopped: true,
+			entry: held
+		});
+	});
+
+	it('keeps no entry once the timer was stopped during the switch', () => {
+		const error = new TimerSwitchError(TimerSwitchStage.STOPPED, new Error('offline'), stoppedNow);
+
+		expect(failedSwitch(error, held, false)).toEqual({ stopped: true, entry: null });
+	});
+
+	it('is nothing stopped when the stop failed', () => {
+		const error = new TimerSwitchError(TimerSwitchStage.NOT_STOPPED, new Error('offline'));
+
+		expect(failedSwitch(error, null, true)).toEqual({ stopped: false, entry: null });
+	});
+
+	it('is still stopped, with the entry held, when a retry fails before it runs', () => {
+		const preparation = new TypeError("Cannot read properties of null (reading 'taskId')");
+
+		expect(failedSwitch(preparation, held, true)).toEqual({ stopped: true, entry: held });
+		expect(failedSwitch(preparation, null, true)).toEqual({ stopped: false, entry: null });
 	});
 });

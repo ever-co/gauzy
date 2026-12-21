@@ -32,7 +32,11 @@ export function reasonOf(error: unknown): string {
 	if (Array.isArray(message)) {
 		return message.join(', ');
 	}
-	return typeof message === 'string' && message ? message : String(error);
+	if (typeof message === 'string' && message) {
+		return message;
+	}
+	// An object without a message would read "[object Object]"
+	return typeof error === 'object' ? 'no reason was given' : String(error);
 }
 
 export interface ITimerSwitchScope {
@@ -104,4 +108,26 @@ export async function switchTimer<P, B, C>(steps: {
 		}
 	}
 	return { previous, between, current };
+}
+
+/**
+ * What a failed switch leaves, for the timer to go on from: whether the entry that ran was stopped on the server, and
+ * the stopped entry to keep, so the next switch only starts the next one.
+ * - The switch failed after its stop: stopped, with the entry it stopped.
+ * - It failed before it ran (reading the timer to switch failed) while an earlier switch had stopped the entry
+ *   already: still stopped, with that entry.
+ * - Otherwise nothing stopped.
+ * The entry is kept only while the timer runs: once a stop landed during the switch, there is nothing to keep.
+ */
+export function failedSwitch<P>(
+	error: unknown,
+	held: P | null,
+	running: boolean
+): { stopped: boolean; entry: P | null } {
+	const stopped =
+		error instanceof TimerSwitchError ? error.stage === TimerSwitchStage.STOPPED : running && held !== null;
+	if (!stopped || !running) {
+		return { stopped, entry: null };
+	}
+	return { stopped, entry: error instanceof TimerSwitchError ? ((error.stopped as P) ?? held) : held };
 }

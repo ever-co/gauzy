@@ -114,7 +114,7 @@ import { TimeTrackerQuery } from './+state/time-tracker.query';
 import { IgnitionState, TimeTrackerStore } from './+state/time-tracker.store';
 import { SoundFilePlayer, TimerSoundService } from './sounds';
 import { timerRequiredFields } from './timer-required-fields';
-import { reasonOf, switchScope, switchTimer, TimerSwitchError, TimerSwitchStage } from './timer-switch';
+import { failedSwitch, reasonOf, switchScope, switchTimer, TimerSwitchError } from './timer-switch';
 import { OrganizationSelectorComponent } from './organization-selector/organization-selector.component';
 import { OrganizationSwitchService } from './organization-selector/organization-switch.service';
 import { HumanizePipe } from './pipes/humanize.pipe';
@@ -3070,15 +3070,15 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	 * control enabled, and the reason is shown, so the switch can be tried again.
 	 * - Nothing stopped: the timer goes on with the entry it ran, and the form shows that entry's selection again.
 	 * - The entry stopped (its time saved) and the next one could not start: the form keeps the new selection, and the
-	 *   stopped entry is kept, so the next switch only starts the next one (`_stoppedEntry`).
+	 *   stopped entry is kept while the timer runs, so the next switch only starts the next one (`_stoppedEntry`).
+	 *   A retry that fails before it runs is still "stopped": the server runs nothing.
 	 */
 	private _switchFailed(error: unknown, selectionBefore: ITimeTrackerFormSelection): void {
-		const stopped = error instanceof TimerSwitchError && error.stage === TimerSwitchStage.STOPPED;
+		const { stopped, entry } = failedSwitch(error, this._stoppedEntry, this.start);
+		this._stoppedEntry = entry as ITimeLog | null;
 		this._loggerService.error('The timer could not switch', error);
 		this._auditLogService.timerAuditLogError(`Timer switch failed (${stopped ? 'stopped' : 'nothing stopped'})`);
-		if (stopped) {
-			this._stoppedEntry = ((error as TimerSwitchError).stopped as ITimeLog) ?? this._stoppedEntry;
-		} else {
+		if (!stopped) {
 			this.timeTrackerFormService.restoreSelection(selectionBefore);
 		}
 		this._resetProcessingLock();
