@@ -229,7 +229,12 @@ export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateComman
 				await manager.getRepository(TimeLog).save(timeLog);
 				if (recordsHistory) {
 					await recordTimeLogHistory(manager, [
-						{ subject: historySubject(timeLog), change: createdChange(timeLog), reason: history.reason }
+						{
+							subject: historySubject(timeLog),
+							change: createdChange(timeLog),
+							reason: history.reason,
+							actor: history.actor
+						}
 					]);
 				}
 				if (appendsFactWithin) {
