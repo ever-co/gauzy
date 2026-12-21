@@ -138,6 +138,11 @@ export const ApiErrorCode = {
 	OPERATION_NOT_REPLAYABLE: 'OPERATION_NOT_REPLAYABLE',
 	/** The operation exceeded the deadline it was accepted with. */
 	OPERATION_DEADLINE_EXCEEDED: 'OPERATION_DEADLINE_EXCEEDED',
+	/**
+	 * The operation failed and still owes an undo, so no pass takes it until an operator retries it, and the
+	 * retry walks that undo. Trying the same call again does not help. `details.operationId` names it.
+	 */
+	OPERATION_AWAITING_RETRY: 'OPERATION_AWAITING_RETRY',
 
 	/* ------------------------------------------------------------------ *
 	 * Authorisation, scope and capability

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { SessionStore, SessionData, ConnectionData, SessionStoreConfig } from './session-store';
-import { authManager } from '../common/auth-manager';
+import { authManager, signInWaitMs } from '../common/auth-manager';
 import { getAuthKey, runWithAuthKey } from '../common/auth-context';
 import { sessionIdForLog } from '../common/error-utils';
 
@@ -43,10 +43,18 @@ export interface UserContext {
 	metadata: Record<string, any>;
 }
 
+/** Told the id of a session deleted on purpose */
+export type SessionDeletionListener = (sessionId: string) => void;
+
 export class SessionManager {
 	private static instance: SessionManager;
 	private sessionStore: SessionStore;
 	private _isInitialized = false;
+	/**
+	 * Told of each session deleted on purpose (DELETE /sse/session, the logout tool), so that a transport can abort
+	 * the session's calls in progress. Not of one that expired or made room for a newer one of its user.
+	 */
+	private readonly deletionListeners = new Set<SessionDeletionListener>();
 
 	private constructor(config?: Partial<SessionStoreConfig>) {
 		this.sessionStore = new SessionStore(config);
@@ -102,6 +110,12 @@ export class SessionManager {
 		let finalUserEmail = userEmail;
 		let finalOrganizationId = organizationId;
 		let finalTenantId = tenantId;
+
+		// A session for the signed-in account, asked for while the server is still signing in at start, waits for that
+		// sign-in (as a tool does): it found no user yet and was refused with "User ID is required"
+		if (autoAuthenticate && !finalUserId) {
+			await authManager.whenSignInSettled(signInWaitMs());
+		}
 
 		// If auto-authenticate is enabled and no user info provided, use auth manager.
 		// Outside a session or OAuth call only the auto-login account may be bound, never another client's login.
@@ -296,14 +310,43 @@ export class SessionManager {
 	 * Destroy session and all its connections
 	 */
 	public destroySession(sessionId: string): boolean {
-		return this.sessionStore.destroySession(sessionId);
+		const destroyed = this.sessionStore.destroySession(sessionId);
+		if (destroyed) {
+			this.announceDeletion([sessionId]);
+		}
+		return destroyed;
 	}
 
 	/**
 	 * Invalidate all sessions for a user (useful for logout)
 	 */
 	public invalidateUserSessions(userId: string): number {
-		return this.sessionStore.invalidateUserSessions(userId);
+		// One that expired but was still stored is deleted on purpose too: it is counted, and told of, with the others
+		const deleted = this.sessionStore.deleteUserSessions(userId);
+		this.announceDeletion(deleted);
+		return deleted.length;
+	}
+
+	/**
+	 * Tells `listener` of each session deleted on purpose from now on (see `deletionListeners`)
+	 * @returns What stops telling it
+	 */
+	public onSessionDeleted(listener: SessionDeletionListener): () => void {
+		this.deletionListeners.add(listener);
+		return () => this.deletionListeners.delete(listener);
+	}
+
+	private announceDeletion(sessionIds: string[]): void {
+		for (const sessionId of sessionIds) {
+			for (const listener of this.deletionListeners) {
+				try {
+					listener(sessionId);
+				} catch (error) {
+					// One listener's failure neither keeps the others from hearing nor undoes the deletion
+					logger.warn(`A listener failed on the deletion of a session: ${String(error)}`);
+				}
+			}
+		}
 	}
 
 	/**
