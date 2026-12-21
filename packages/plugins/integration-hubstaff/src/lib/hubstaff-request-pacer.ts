@@ -370,10 +370,14 @@ export class HubstaffRequestPacer {
 					)
 				);
 			// The budget says when nothing is left of it: a request does not check again and again, however little
-			// is left while the requests ahead take their time. A turn come meanwhile still goes first.
+			// is left while the requests ahead take their time. A turn come meanwhile still goes first. Behind another
+			// budget's requests, the time its own requests ahead already paid for is still waited out.
 			stopListening = budget.onExhausted(() => {
 				clearTimeout(timer);
-				timer = setTimeout(outOfTime, 0);
+				const paidUntil = othersAhead
+					? startedAt + coveredMs(pace.charged.get(budget) ?? [], startedAt, Infinity)
+					: 0;
+				timer = setTimeout(outOfTime, Math.max(0, paidUntil - this.now()));
 				(timer as { unref?: () => void }).unref?.();
 			});
 			// Behind another budget's requests, the wait is this budget's own: at most what is left of it. Behind its
