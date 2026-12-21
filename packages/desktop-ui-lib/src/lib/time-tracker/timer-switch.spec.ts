@@ -1,4 +1,12 @@
-import { failedSwitch, reasonOf, switchScope, switchTimer, TimerSwitchError, TimerSwitchStage } from './timer-switch';
+import {
+	failedSwitch,
+	failedSwitchNotice,
+	reasonOf,
+	switchScope,
+	switchTimer,
+	TimerSwitchError,
+	TimerSwitchStage
+} from './timer-switch';
 
 describe('switchTimer', () => {
 	const steps = (overrides: Partial<Parameters<typeof switchTimer>[0]> = {}) => {
@@ -59,6 +67,13 @@ describe('switchTimer', () => {
 
 		await expect(run()).resolves.toEqual({ previous: 'stopped earlier', between: 'between', current: 'current' });
 		expect(order).toEqual(['between', 'start', 'today', 'selector']);
+	});
+
+	it('stops the running entry first when no stopped entry is held (null)', async () => {
+		const { order, run } = steps({ stopped: null });
+
+		await expect(run()).resolves.toMatchObject({ previous: 'previous', current: 'current' });
+		expect(order).toEqual(['stop', 'between', 'start', 'today', 'selector']);
 	});
 
 	it('still says that entry was stopped when the next one again could not start', async () => {
@@ -128,33 +143,88 @@ describe('reasonOf', () => {
 describe('failedSwitch', () => {
 	const held = { id: 'stopped-earlier' };
 	const stoppedNow = { id: 'stopped-now' };
+	const onRun = (heldEntry: { id: string } | null, running = true) => ({ held: heldEntry, running, sameRun: true });
 
 	it('is stopped, with the entry it stopped, when the next entry failed to start', () => {
 		const error = new TimerSwitchError(TimerSwitchStage.STOPPED, new Error('offline'), stoppedNow);
 
-		expect(failedSwitch(error, null, true)).toEqual({ stopped: true, entry: stoppedNow });
-		expect(failedSwitch(new TimerSwitchError(TimerSwitchStage.STOPPED, 'offline'), held, true)).toEqual({
+		expect(failedSwitch(error, onRun(null))).toEqual({
+			stopped: true,
+			entry: stoppedNow,
+			restoresSelection: false,
+			settles: true
+		});
+		expect(failedSwitch(new TimerSwitchError(TimerSwitchStage.STOPPED, 'offline'), onRun(held))).toMatchObject({
 			stopped: true,
 			entry: held
 		});
 	});
 
-	it('keeps no entry once the timer was stopped during the switch', () => {
-		const error = new TimerSwitchError(TimerSwitchStage.STOPPED, new Error('offline'), stoppedNow);
-
-		expect(failedSwitch(error, held, false)).toEqual({ stopped: true, entry: null });
-	});
-
-	it('is nothing stopped when the stop failed', () => {
+	it('is nothing stopped when the stop failed, and shows the selection the timer runs on again', () => {
 		const error = new TimerSwitchError(TimerSwitchStage.NOT_STOPPED, new Error('offline'));
 
-		expect(failedSwitch(error, null, true)).toEqual({ stopped: false, entry: null });
+		expect(failedSwitch(error, onRun(null))).toEqual({
+			stopped: false,
+			entry: null,
+			restoresSelection: true,
+			settles: true
+		});
 	});
 
 	it('is still stopped, with the entry held, when a retry fails before it runs', () => {
 		const preparation = new TypeError("Cannot read properties of null (reading 'taskId')");
 
-		expect(failedSwitch(preparation, held, true)).toEqual({ stopped: true, entry: held });
-		expect(failedSwitch(preparation, null, true)).toEqual({ stopped: false, entry: null });
+		expect(failedSwitch(preparation, onRun(held))).toMatchObject({ stopped: true, entry: held });
+		expect(failedSwitch(preparation, onRun(null))).toMatchObject({ stopped: false, entry: null });
+	});
+
+	it('keeps no entry when the timer did not run, and leaves it stopped', () => {
+		const error = new TimerSwitchError(TimerSwitchStage.NOT_STOPPED, new Error('offline'));
+
+		expect(failedSwitch(error, onRun(null, false))).toEqual({
+			stopped: false,
+			entry: null,
+			restoresSelection: true,
+			settles: true
+		});
+	});
+
+	it('leaves nothing of its own once a stop landed during the switch', () => {
+		const error = new TimerSwitchError(TimerSwitchStage.STOPPED, new Error('offline'), stoppedNow);
+
+		// The timer stayed stopped: the failure settles it as stopped, and keeps no entry
+		expect(failedSwitch(error, { held: null, running: false, sameRun: false })).toEqual({
+			stopped: true,
+			entry: null,
+			restoresSelection: false,
+			settles: true
+		});
+		// A newer run started meanwhile: its entry and its state stay, and the old switch's entry is not taken
+		expect(failedSwitch(error, { held, running: true, sameRun: false })).toEqual({
+			stopped: true,
+			entry: held,
+			restoresSelection: false,
+			settles: false
+		});
+	});
+});
+
+describe('failedSwitchNotice', () => {
+	it('says what the switch left, and asks to try again', () => {
+		expect(failedSwitchNotice('offline', { stopped: true, running: true, sameRun: true })).toBe(
+			'The previous entry was stopped and saved, but the new one could not start: offline. Try the switch again.'
+		);
+		expect(failedSwitchNotice('offline', { stopped: false, running: true, sameRun: true })).toBe(
+			'The timer could not switch and goes on with the previous entry: offline. Try the switch again.'
+		);
+		expect(failedSwitchNotice('offline', { stopped: false, running: false, sameRun: true })).toBe(
+			'The timer could not start: offline. Try again.'
+		);
+	});
+
+	it('says the switch was dropped when the timer was stopped while it switched', () => {
+		expect(failedSwitchNotice('offline', { stopped: true, running: false, sameRun: false })).toBe(
+			'The timer was stopped while it switched, so the switch was dropped: offline.'
+		);
 	});
 });

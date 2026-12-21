@@ -114,7 +114,7 @@ import { TimeTrackerQuery } from './+state/time-tracker.query';
 import { IgnitionState, TimeTrackerStore } from './+state/time-tracker.store';
 import { SoundFilePlayer, TimerSoundService } from './sounds';
 import { timerRequiredFields } from './timer-required-fields';
-import { failedSwitch, reasonOf, switchScope, switchTimer, TimerSwitchError } from './timer-switch';
+import { failedSwitch, failedSwitchNotice, reasonOf, switchScope, switchTimer, TimerSwitchError } from './timer-switch';
 import { OrganizationSelectorComponent } from './organization-selector/organization-selector.component';
 import { OrganizationSwitchService } from './organization-selector/organization-switch.service';
 import { HumanizePipe } from './pipes/humanize.pipe';
@@ -198,6 +198,11 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	 * the timer stops.
 	 */
 	private _stoppedEntry: ITimeLog | null = null;
+	/**
+	 * The timer's run: counted up at each stop. A switch notes the run it began in, so a switch that fails after a stop
+	 * landed (an emergency stop, a logout) leaves nothing of its own to the timer's next run.
+	 */
+	private _run = 0;
 	private hasActiveTaskPermissions = false;
 	private timerSubscription: Subscription | null = null;
 	@ViewChild('dialogOpenBtn') btnDialogOpen: ElementRef<HTMLElement>;
@@ -935,13 +940,16 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			)
 			.subscribe();
 
-		// A stopped timer leaves nothing of a failed switch: its next start begins anew
+		// A stopped timer leaves nothing of a failed switch: its next start begins a new run
 		this.start$
 			.pipe(
 				filter((running) => !running),
 				untilDestroyed(this)
 			)
-			.subscribe(() => (this._stoppedEntry = null));
+			.subscribe(() => {
+				this._stoppedEntry = null;
+				this._run++;
+			});
 
 		this.timeTrackerQuery.ignition$
 			.pipe(
@@ -952,13 +960,14 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 					const selectionBefore = this.timeTrackerFormService.getSelection();
 					this.timeTrackerFormService.setState(data);
 					const session: moment.Moment = this._session?.clone();
+					const run = this._run;
 					try {
 						const sessionLog = await this.silentRestart();
 						this._stoppedEntry = null;
 						return { sessionLog, session };
 					} catch (error) {
 						// Caught here, so the switches after this one are still handled
-						this._switchFailed(error, selectionBefore);
+						this._switchFailed(error, selectionBefore, run);
 						return null;
 					}
 				}),
@@ -3067,28 +3076,36 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 
 	/**
 	 * Leaves the timer usable after a switch failed, never "restarting": the processing lock is released and every
-	 * control enabled, and the reason is shown, so the switch can be tried again.
+	 * control enabled, and the reason is shown, so the switch can be tried again (see `failedSwitch`).
 	 * - Nothing stopped: the timer goes on with the entry it ran, and the form shows that entry's selection again.
 	 * - The entry stopped (its time saved) and the next one could not start: the form keeps the new selection, and the
 	 *   stopped entry is kept while the timer runs, so the next switch only starts the next one (`_stoppedEntry`).
 	 *   A retry that fails before it runs is still "stopped": the server runs nothing.
+	 * - A stop landed during the switch (`run` is over): the switch leaves nothing of its own. The ignition follows the
+	 *   timer as it is now, stopped; a run started since keeps the lock and the state it set.
+	 *
+	 * @param error Why the switch failed.
+	 * @param selectionBefore The form's selection before the switch.
+	 * @param run The timer's run the switch began in.
 	 */
-	private _switchFailed(error: unknown, selectionBefore: ITimeTrackerFormSelection): void {
-		const { stopped, entry } = failedSwitch(error, this._stoppedEntry, this.start);
-		this._stoppedEntry = entry as ITimeLog | null;
+	private _switchFailed(error: unknown, selectionBefore: ITimeTrackerFormSelection, run: number): void {
+		const running = this.start;
+		const sameRun = run === this._run;
+		const outcome = failedSwitch(error, { held: this._stoppedEntry, running, sameRun });
+		this._stoppedEntry = outcome.entry as ITimeLog | null;
 		this._loggerService.error('The timer could not switch', error);
-		this._auditLogService.timerAuditLogError(`Timer switch failed (${stopped ? 'stopped' : 'nothing stopped'})`);
-		if (!stopped) {
+		const audited = sameRun ? (outcome.stopped ? 'stopped' : 'nothing stopped') : 'the timer stopped meanwhile';
+		this._auditLogService.timerAuditLogError(`Timer switch failed (${audited})`);
+		if (outcome.restoresSelection) {
 			this.timeTrackerFormService.restoreSelection(selectionBefore);
 		}
-		this._resetProcessingLock();
-		// A start without a mode: the run goes on as it was known, and no start sound plays
-		this.timeTrackerStore.ignition({ state: IgnitionState.STARTED });
+		if (outcome.settles) {
+			this._resetProcessingLock();
+			// A start without a mode: the run goes on as it was known, and no start sound plays
+			this.timeTrackerStore.ignition({ state: running ? IgnitionState.STARTED : IgnitionState.STOPPED });
+		}
 		const reason = reasonOf(error instanceof TimerSwitchError ? error.reason : error);
-		const outcome = stopped
-			? 'The previous entry was stopped and saved, but the new one could not start'
-			: 'The timer could not switch and goes on with the previous entry';
-		this._toastrNotifier.error(`${outcome}: ${reason}. Try the switch again.`);
+		this._toastrNotifier.error(failedSwitchNotice(reason, { stopped: outcome.stopped, running, sameRun }));
 	}
 
 	public tabs$ = new BehaviorSubject<NbRouteTab[]>([

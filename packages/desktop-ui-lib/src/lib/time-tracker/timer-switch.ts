@@ -76,15 +76,17 @@ export async function switchTimer<P, B, C>(steps: {
 	 * The entry an earlier switch stopped before its next entry failed to start. The server runs nothing to stop, so
 	 * no stop is sent again (it would be refused), and this entry is the switch's previous one.
 	 */
-	stopped?: P;
+	stopped?: P | null;
 	between?: () => Promise<B>;
 	start: () => Promise<C>;
 	after: Array<() => Promise<unknown>>;
 	afterFailed: (error: unknown) => void;
 }): Promise<{ previous: P | null; between: B | undefined; current: C }> {
 	let previous: P | null = steps.stopped ?? null;
-	let stage = steps.stopped !== undefined ? TimerSwitchStage.STOPPED : TimerSwitchStage.NOT_STOPPED;
-	if (steps.stopped === undefined && steps.stop) {
+	// No entry held (undefined or null): the running entry, if any, is stopped first
+	const held = previous !== null;
+	let stage = held ? TimerSwitchStage.STOPPED : TimerSwitchStage.NOT_STOPPED;
+	if (!held && steps.stop) {
 		try {
 			previous = await steps.stop();
 		} catch (error) {
@@ -110,24 +112,72 @@ export async function switchTimer<P, B, C>(steps: {
 	return { previous, between, current };
 }
 
+/** The timer as a failed switch finds it. */
+export interface ITimerAfterSwitch<P> {
+	/** The entry an earlier switch stopped and the timer still holds, or null. */
+	held: P | null;
+	/** Whether the timer runs now. */
+	running: boolean;
+	/** Whether the timer is still on the run the switch began in: no stop has landed since. */
+	sameRun: boolean;
+}
+
+/** What a failed switch leaves, for the timer to go on from. */
+export interface IFailedSwitch<P> {
+	/** Whether the entry that ran was stopped on the server. */
+	stopped: boolean;
+	/** The stopped entry to keep, so the next switch only starts the next one; null when there is none to keep. */
+	entry: P | null;
+	/** Whether the form shows the selection from before the switch again. */
+	restoresSelection: boolean;
+	/**
+	 * Whether the failure sets the timer's state (the processing lock, the ignition) to what the timer is now. A newer
+	 * run that started meanwhile set its own, and keeps it.
+	 */
+	settles: boolean;
+}
+
 /**
- * What a failed switch leaves, for the timer to go on from: whether the entry that ran was stopped on the server, and
- * the stopped entry to keep, so the next switch only starts the next one.
+ * What a failed switch leaves, for the timer to go on from:
  * - The switch failed after its stop: stopped, with the entry it stopped.
  * - It failed before it ran (reading the timer to switch failed) while an earlier switch had stopped the entry
  *   already: still stopped, with that entry.
- * - Otherwise nothing stopped.
- * The entry is kept only while the timer runs: once a stop landed during the switch, there is nothing to keep.
+ * - Otherwise nothing stopped, and the form shows the selection the timer runs on again.
+ * The entry is kept only while the timer runs. A stop that landed during the switch ended the run it began in: the
+ * switch leaves nothing of its own then, neither an entry nor a selection, and the entry the timer holds now (null, or
+ * one of a newer run) stays.
  */
-export function failedSwitch<P>(
-	error: unknown,
-	held: P | null,
-	running: boolean
-): { stopped: boolean; entry: P | null } {
-	const stopped =
-		error instanceof TimerSwitchError ? error.stage === TimerSwitchStage.STOPPED : running && held !== null;
-	if (!stopped || !running) {
-		return { stopped, entry: null };
+export function failedSwitch<P>(error: unknown, timer: ITimerAfterSwitch<P>): IFailedSwitch<P> {
+	const { held, running, sameRun } = timer;
+	const isSwitchError = error instanceof TimerSwitchError;
+	const stopped = isSwitchError ? error.stage === TimerSwitchStage.STOPPED : running && held !== null;
+	if (!sameRun) {
+		return { stopped, entry: held, restoresSelection: false, settles: !running };
 	}
-	return { stopped, entry: error instanceof TimerSwitchError ? ((error.stopped as P) ?? held) : held };
+	const keepsEntry = stopped && running;
+	const stoppedNow = isSwitchError ? (error.stopped as P | undefined) : undefined;
+	const entry = keepsEntry ? (stoppedNow ?? held) : null;
+	return { stopped, entry, restoresSelection: !stopped, settles: true };
+}
+
+/**
+ * What the person is told after a failed switch, with the reason it failed.
+ *
+ * @param reason Why it failed (see `reasonOf`).
+ * @param outcome What the switch left (see `failedSwitch`), and the timer now.
+ */
+export function failedSwitchNotice(
+	reason: string,
+	outcome: { stopped: boolean; running: boolean; sameRun: boolean }
+): string {
+	if (!outcome.sameRun) {
+		return `The timer was stopped while it switched, so the switch was dropped: ${reason}.`;
+	}
+	if (!outcome.running) {
+		return `The timer could not start: ${reason}. Try again.`;
+	}
+	const what = outcome.stopped
+		? 'The previous entry was stopped and saved, but the new one could not start'
+		: 'The timer could not switch and goes on with the previous entry';
+	return `${what}: ${reason}. Try the switch again.`;
 }
