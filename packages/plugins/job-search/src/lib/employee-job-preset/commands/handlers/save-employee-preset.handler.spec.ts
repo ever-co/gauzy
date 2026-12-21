@@ -26,6 +26,7 @@ jest.mock('@gauzy/core', () => {
 jest.mock('@gauzy/plugin-integration-ai', () => ({ GauzyAIService: jest.fn() }));
 
 import { SaveEmployeePresetCommand } from '../save-employee-preset.command';
+import { Equal, IsNull, Or } from 'typeorm';
 import { SaveEmployeePresetHandler } from './save-employee-preset.handler';
 import { SaveEmployeeCriterionCommand } from '../save-employee-criterion.command';
 import { SaveEmployeeCriterionHandler } from './save-employee-criterion.handler';
@@ -82,7 +83,11 @@ describe('SaveEmployeePresetHandler', () => {
 			expect(saved).not.toHaveProperty('id');
 			expect(saved).not.toHaveProperty('createdAt');
 			expect(saved).toMatchObject({ jobPresetId: 'preset-1', keyword: 'angular', employeeId });
-			expect(repository.delete).toHaveBeenCalledWith({ employeeId, tenantId: 'tenant-1', organizationId: 'org' });
+			expect(repository.delete).toHaveBeenCalledWith({
+				employeeId,
+				tenantId: 'tenant-1',
+				organizationId: Or(Equal('org'), IsNull())
+			});
 		}
 	});
 });
@@ -98,7 +103,7 @@ describe('save handlers and optional criteria synchronization', () => {
 		const sync = jest.fn();
 		const service = { replaceEmployeeSearchCriteria: sync };
 		const criteria = {
-			save: jest.fn(),
+			save: jest.fn().mockImplementation((row) => Promise.resolve({ ...row, id: 'saved-id' })),
 			delete: jest.fn(),
 			find: jest.fn().mockResolvedValue([{ keyword: 'one' }, { keyword: 'two' }])
 		};
@@ -166,7 +171,11 @@ describe('save handlers and optional criteria synchronization', () => {
 			});
 			await expect(save()).rejects.toMatchObject({
 				status: 502,
-				response: { savedLocally: true, code: 'CRITERIA_SYNC_UNCONFIRMED' }
+				response: {
+					savedLocally: true,
+					code: 'CRITERIA_SYNC_UNCONFIRMED',
+					...(kind === 'criterion' ? { savedCriterionId: 'saved-id' } : {})
+				}
 			});
 			expect(criteria.save).toHaveBeenCalledTimes(1);
 			expect(criteria.find).toHaveBeenCalledWith(
@@ -174,7 +183,7 @@ describe('save handlers and optional criteria synchronization', () => {
 					where: {
 						employeeId: 'staff',
 						tenantId: 'tenant-1',
-						organizationId: 'org',
+						organizationId: Or(Equal('org'), IsNull()),
 						isActive: true,
 						isArchived: false
 					}
@@ -213,6 +222,22 @@ describe('save handlers and optional criteria synchronization', () => {
 		});
 		await expect(save()).resolves.toMatchObject({ employeeId: 'staff', keyword: 'one' });
 		expect(accepted).toHaveBeenCalledWith([{ keyword: 'one' }, { keyword: 'two' }]);
+	});
+
+	it('projects legacy copies for the sender without changing another organization or persisting a migration', async () => {
+		const { save, sync, criteria } = setup('criterion');
+		const legacy = { employeeId: 'staff', tenantId: 'tenant-1', organizationId: null, keyword: 'old' };
+		const foreign = { ...legacy, organizationId: 'other' };
+		criteria.find.mockResolvedValueOnce([legacy, foreign]);
+		const snapshot = jest.fn();
+		sync.mockImplementationOnce(async (selected, load) => {
+			snapshot(selected.id, await load());
+			return false;
+		});
+		await expect(save()).rejects.toMatchObject({ status: 502 });
+		expect(snapshot).toHaveBeenCalledWith('staff', [{ ...legacy, organizationId: 'org' }, foreign]);
+		expect(legacy.organizationId).toBeNull();
+		expect(criteria.save).toHaveBeenCalledTimes(1);
 	});
 
 	it('does not accidentally clear all criteria on an empty read or expose upstream failures', async () => {

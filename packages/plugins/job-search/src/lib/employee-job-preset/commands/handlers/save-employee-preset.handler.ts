@@ -1,4 +1,4 @@
-import { In, IsNull } from 'typeorm';
+import { In } from 'typeorm';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { PermissionsEnum } from '@gauzy/contracts';
@@ -8,7 +8,7 @@ import { EmployeeUpworkJobsSearchCriterion } from '../../employee-upwork-jobs-se
 import { JobPreset } from '../../job-preset.entity';
 import { SaveEmployeePresetCommand } from '../save-employee-preset.command';
 import { presetCriterionForEmployee } from './preset-criterion-for-employee';
-import { syncSavedCriteria } from './sync-saved-criteria';
+import { criterionOrganization, syncSavedCriteria } from './sync-saved-criteria';
 import { TypeOrmJobPresetRepository } from '../../repository/type-orm-job-preset.repository';
 import { TypeOrmEmployeeUpworkJobsSearchCriterionRepository } from '../../repository/type-orm-employee-upwork-jobs-search-criterion.repository';
 
@@ -99,7 +99,7 @@ export class SaveEmployeePresetHandler implements ICommandHandler<SaveEmployeePr
 		await this._typeOrmEmployeeRepository.manager.transaction(async (manager) => {
 			await manager.save(employee);
 			const criteria = manager.getRepository(EmployeeUpworkJobsSearchCriterion);
-			await criteria.delete({ employeeId, tenantId, organizationId: employee.organizationId ?? IsNull() });
+			await criteria.delete({ employeeId, tenantId, organizationId: criterionOrganization(employee.organizationId) });
 			await criteria.save(employeeCriterions);
 		});
 		await syncSavedCriteria(

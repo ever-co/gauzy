@@ -1,5 +1,4 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { IsNull } from 'typeorm';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { GauzyAIService } from '@gauzy/plugin-integration-ai';
 import { IMatchingCriterions, PermissionsEnum } from '@gauzy/contracts';
@@ -8,7 +7,7 @@ import { EmployeeUpworkJobsSearchCriterion } from '../../employee-upwork-jobs-se
 import { SaveEmployeeCriterionCommand } from '../save-employee-criterion.command';
 import { TypeOrmEmployeeUpworkJobsSearchCriterionRepository } from '../../repository/type-orm-employee-upwork-jobs-search-criterion.repository';
 import { TypeOrmJobPresetRepository } from '../../repository/type-orm-job-preset.repository';
-import { syncSavedCriteria } from './sync-saved-criteria';
+import { criterionOrganization, syncSavedCriteria } from './sync-saved-criteria';
 
 @CommandHandler(SaveEmployeeCriterionCommand)
 export class SaveEmployeeCriterionHandler implements ICommandHandler<SaveEmployeeCriterionCommand> {
@@ -70,7 +69,7 @@ export class SaveEmployeeCriterionHandler implements ICommandHandler<SaveEmploye
 			!(await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.findOneBy({
 				id: input.id,
 				employeeId: input.employeeId,
-				organizationId: employee.organizationId ?? IsNull(),
+				organizationId: criterionOrganization(employee.organizationId),
 				tenantId
 			}))
 		) {
@@ -79,14 +78,16 @@ export class SaveEmployeeCriterionHandler implements ICommandHandler<SaveEmploye
 
 		// Create criteria
 		const creation = new EmployeeUpworkJobsSearchCriterion(input);
-		await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.save(creation);
+		const saved = await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.save(creation);
 
 		await syncSavedCriteria(
 			this._gauzyAIService,
 			employee,
-			this.typeOrmEmployeeUpworkJobsSearchCriterionRepository
+			this.typeOrmEmployeeUpworkJobsSearchCriterionRepository,
+			false,
+			saved.id
 		);
 
-		return creation;
+		return saved;
 	}
 }

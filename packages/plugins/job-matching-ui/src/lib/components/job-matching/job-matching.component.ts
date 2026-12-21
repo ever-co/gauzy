@@ -30,6 +30,18 @@ import {
 } from '@gauzy/ui-core/core';
 import { I18nService, TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 
+interface CriterionSyncError {
+	code?: string;
+	savedLocally?: boolean;
+	savedCriterionId?: ID;
+}
+
+function localSaveReceipt(error: unknown): CriterionSyncError | undefined {
+	const response = error as CriterionSyncError & { error?: CriterionSyncError };
+	const body = response?.error ?? response;
+	return body?.savedLocally === true && body.code === 'CRITERIA_SYNC_UNCONFIRMED' ? body : undefined;
+}
+
 @UntilDestroy({ checkProperties: true })
 @Component({
 	selector: 'ga-job-matching',
@@ -74,6 +86,9 @@ export class JobMatchingComponent extends TranslationBaseComponent implements On
 	public selectedEmployeeId: ID;
 	public organization: IOrganization;
 	private payloads$: BehaviorSubject<object | null> = new BehaviorSubject(null);
+	private readonly savingCriteria = new Set<string>();
+	private readonly pendingCriteria = new Map<string, ID | undefined>();
+	private criteriaRead = 0;
 
 	constructor() {
 		super(inject(TranslateService));
@@ -200,28 +215,37 @@ export class JobMatchingComponent extends TranslationBaseComponent implements On
 		}
 	}
 
-	/**
-	 * Get Employee Criterions
-	 *
-	 * @returns
-	 */
-	async getEmployeeCriterions() {
-		if (!this.organization) {
-			return;
-		}
+	private criteriaScope(): string {
+		return JSON.stringify([this.organization?.tenantId, this.organization?.id, this.selectedEmployeeId]);
+	}
+
+	// A partial save has already committed. Keep the form read-only to submissions until
+	// a fresh read confirms that row. Older servers may omit the ID, but must return saved rows.
+	private confirmsSave(scope: string, rows: IMatchingCriterions[]): boolean {
+		if (!this.pendingCriteria.has(scope)) return true;
+		const expected = this.pendingCriteria.get(scope);
+		return Array.isArray(rows) && rows.some((row) => !!row?.id && (!expected || row.id === expected));
+	}
+
+	async getEmployeeCriterions(keepDraft = false) {
+		if (!this.organization) return;
+		const scope = this.criteriaScope();
+		const read = ++this.criteriaRead;
+		if (!keepDraft) this.criterions = [];
+		if (!this.selectedEmployeeId) return;
 
 		try {
-			this.criterions = [];
-			if (this.selectedEmployeeId) {
-				this.criterions = await this._jobPresetService.getEmployeeCriterions(this.selectedEmployeeId);
-
-				if (isEmpty(this.criterions)) {
-					this.addNewCriterion();
-				}
+			const rows = await this._jobPresetService.getEmployeeCriterions(this.selectedEmployeeId);
+			if (read !== this.criteriaRead || scope !== this.criteriaScope()) return;
+			if (!this.confirmsSave(scope, rows)) {
+				this._toastrService.warning('TOASTR.MESSAGE.JOB_MATCHING_RELOAD_REQUIRED');
+				return;
 			}
-		} catch (error) {
-			console.error('Error while retrieving employee criterions', error);
-			this._errorHandlingService.handleError(error);
+			this.pendingCriteria.delete(scope);
+			this.criterions = rows;
+			if (isEmpty(rows)) this.addNewCriterion();
+		} catch {
+			this._toastrService.warning('TOASTR.MESSAGE.JOB_MATCHING_RELOAD_REQUIRED');
 		}
 	}
 
@@ -359,39 +383,46 @@ export class JobMatchingComponent extends TranslationBaseComponent implements On
 	 * @param criterion
 	 */
 	async saveCriterion(criterion?: IMatchingCriterions) {
-		if (!this.organization) {
-			return;
+		if (!this.organization || !criterion || !this.criterions.includes(criterion)) return;
+
+		const scope = this.criteriaScope();
+		if (this.savingCriteria.has(scope)) return;
+		this.savingCriteria.add(scope);
+		try {
+			if (this.pendingCriteria.has(scope)) {
+				await this.getEmployeeCriterions(true);
+				return;
+			}
+			await this.persistCriterion(criterion, scope);
+		} finally {
+			this.savingCriteria.delete(scope);
 		}
+	}
 
-		// Get Organization
+	private async persistCriterion(criterion: IMatchingCriterions, scope: string) {
 		const { id: organizationId, tenantId } = this.organization;
-
-		let createdCriterion: IMatchingCriterions;
+		const employeeId = this.selectedEmployeeId;
+		const input = { ...criterion, tenantId, organizationId };
 		this.hasAnyChanges = true;
 
 		try {
-			if (this.selectedEmployeeId) {
-				createdCriterion = await this._jobPresetService.createEmployeeCriterion(this.selectedEmployeeId, {
-					...criterion,
-					tenantId,
-					organizationId
-				});
-			} else {
-				createdCriterion = await this._jobPresetService.createJobPresetCriterion(
-					this.criterionForm.jobPresetId,
-					{
-						...criterion,
-						tenantId,
-						organizationId
-					}
-				);
-			}
-
+			const saved = employeeId
+				? await this._jobPresetService.createEmployeeCriterion(employeeId, input)
+				: await this._jobPresetService.createJobPresetCriterion(this.criterionForm.jobPresetId, input);
 			const index = this.criterions.indexOf(criterion);
-			this.criterions[index] = createdCriterion;
+			if (scope !== this.criteriaScope() || index < 0) return;
+			this.criterions[index] = saved;
 			this._toastrService.success('TOASTR.MESSAGE.JOB_MATCHING_SAVED');
 		} catch (error) {
-			this._toastrService.error('TOASTR.MESSAGE.JOB_MATCHING_ERROR');
+			const receipt = employeeId && localSaveReceipt(error);
+			if (!receipt) {
+				this._toastrService.error('TOASTR.MESSAGE.JOB_MATCHING_ERROR');
+				return;
+			}
+			this.pendingCriteria.set(scope, receipt.savedCriterionId ?? criterion.id);
+			if (scope !== this.criteriaScope()) return;
+			this._toastrService.warning('TOASTR.MESSAGE.JOB_MATCHING_SAVED_LOCALLY');
+			await this.getEmployeeCriterions(true);
 		}
 	}
 
