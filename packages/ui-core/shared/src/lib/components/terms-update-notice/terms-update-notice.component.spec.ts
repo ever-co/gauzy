@@ -34,9 +34,9 @@ describe('TermsUpdateNoticeComponent', () => {
 		) {
 			FakeIntersectionObserver.all.push(this);
 		}
-		report(intersectionRatio: number): void {
-			// A disconnected observer reports nothing.
-			if (this.disconnect.mock.calls.length === 0) {
+		report(intersectionRatio: number, late = false): void {
+			// A disconnected observer reports nothing, but for what was already on its way.
+			if (late || this.disconnect.mock.calls.length === 0) {
 				this.callback([{ intersectionRatio } as IntersectionObserverEntry], this as never);
 			}
 		}
@@ -127,7 +127,7 @@ describe('TermsUpdateNoticeComponent', () => {
 		});
 
 		it('the day the API names, as a calendar day in the language of the page', () => {
-			const { find } = setup();
+			const { find } = setup({ pending: () => of([{ ...TERMS, appliesFrom: '2027-04-20' }]) });
 			const translate = TestBed.inject(TranslateService);
 			const text = (lang: string, sentence: string) => {
 				translate.setTranslation(lang, { TERMS_UPDATE: { IN_FORCE: sentence } });
@@ -136,8 +136,8 @@ describe('TermsUpdateNoticeComponent', () => {
 				return find('.notice-text')?.textContent;
 			};
 
-			expect(text('en', 'Until {{ date }}.')).toContain('Until January 20, 2027.');
-			expect(text('de', 'Bis zum {{ date }}.')).toContain('Bis zum 20. Januar 2027.');
+			expect(text('en', 'Until {{ date }}.')).toContain('Until April 20, 2027.');
+			expect(text('de', 'Bis zum {{ date }}.')).toContain('Bis zum 20. April 2027.');
 			expect(find('.notice-text')?.textContent).not.toContain('NEW_VERSION');
 		});
 
@@ -230,6 +230,18 @@ describe('TermsUpdateNoticeComponent', () => {
 
 			expect(find(NOTICE)).toBeNull();
 			expect(FakeIntersectionObserver.all).toHaveLength(0);
+			expect(authService.markTermsNoticeSeen).not.toHaveBeenCalled();
+		});
+
+		it('never for a user who came after, when the report was already on its way', () => {
+			const { authService, user$, find } = setup();
+			find(NOTICE);
+			const observer = FakeIntersectionObserver.all.at(-1);
+			authService.getPendingTermsDocuments.mockReturnValue(of([]));
+			user$.next({ id: 'u2' } as IUser);
+
+			observer?.report(1, true);
+
 			expect(authService.markTermsNoticeSeen).not.toHaveBeenCalled();
 		});
 

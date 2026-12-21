@@ -9623,7 +9623,7 @@ type Mutation {
   Records the caller's acceptance of the documents it was shown — the re-accept path for an account that
   already exists, when a document it accepted at signup has been republished.
   
-  Mirrors `POST /terms/accept`: a signed-in user of any role, and no third-party application's token. The
+  Mirrors `POST /terms/accept`: a signed-in user of a tenant, whatever the role, and no third-party application's token. The
   person is the credential's and is not a member of the input, so an acceptance is always one's own. Every claim is checked against the published corpus
   before anything is written (an unpublished digest is a `400`), and a repeated submission answers the
   records already on file rather than writing a second one.

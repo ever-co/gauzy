@@ -104,7 +104,10 @@ export class TermsUpdateNoticeComponent implements OnInit {
 				(entries) => {
 					if (entries.some(({ intersectionRatio }) => intersectionRatio >= SEEN_RATIO)) {
 						observer.disconnect();
-						this.reportSeen(terms);
+						// A report that was already on its way when the notice went, or the user changed, is nobody's.
+						if (this.document() === terms) {
+							this.reportSeen(terms);
+						}
 					}
 				},
 				{ threshold: SEEN_RATIO }

@@ -1,4 +1,6 @@
+import { PrimaryKey } from '@mikro-orm/core';
 import { ApiProperty } from '@nestjs/swagger';
+import { PrimaryColumn } from 'typeorm';
 import { isMySQL, isPostgres } from '@gauzy/config';
 import { MultiORMColumn, MultiORMEntity } from '../core/decorators/entity';
 import { MikroOrmTermsNoticeSeenRepository } from './repository/mikro-orm-terms-notice-seen.repository';
@@ -12,21 +14,25 @@ import { MikroOrmTermsNoticeSeenRepository } from './repository/mikro-orm-terms-
  *
  * Like `TermsAcceptance`, this is evidence and not a `TenantBaseEntity`: the user and the tenant are plain
  * columns without a foreign key, so that deleting an account does not delete the proof that it was told, and so
- * that creating the table takes no lock on the tables they would point at.
+ * that creating the table takes no lock on the tables they would point at. Its key states both ORMs' own
+ * decorators for the reason given there.
  */
 @MultiORMEntity('terms_notice_seen', { mikroOrmRepository: () => MikroOrmTermsNoticeSeenRepository })
 export class TermsNoticeSeen {
 	@ApiProperty({ type: () => String })
-	@MultiORMColumn({ primary: true, type: String, length: 36 })
+	@PrimaryKey({ type: 'string', length: 36 })
+	@PrimaryColumn({ type: String, length: 36 })
 	userId: string;
 
 	/** Stable document identifier, `<document>:<product>`. */
 	@ApiProperty({ type: () => String })
-	@MultiORMColumn({ primary: true, type: String, length: 255 })
+	@PrimaryKey({ type: 'string', length: 255 })
+	@PrimaryColumn({ type: String, length: 255 })
 	documentId: string;
 
 	@ApiProperty({ type: () => String })
-	@MultiORMColumn({ primary: true, type: String, length: 64 })
+	@PrimaryKey({ type: 'string', length: 64 })
+	@PrimaryColumn({ type: String, length: 64 })
 	version: string;
 
 	/** The tenant the person was signed in to. A user belongs to one tenant, so it is no part of the key. */
