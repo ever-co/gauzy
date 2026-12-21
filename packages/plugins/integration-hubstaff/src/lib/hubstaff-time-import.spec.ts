@@ -350,4 +350,28 @@ describe('planExtension — a session never stores the same hours twice, nor cha
 			stoppedAt: at('10:30')
 		});
 	});
+
+	it('stops a session over a locked or edited log of other work, though storing it would change none of that log', () => {
+		const approved = log('approved', '09:00', '09:30', { sameWork: false, locked: true });
+		const edited = log('edited', '09:00', '09:30', { sameWork: false, edited: true });
+		const elsewhere = log('elsewhere', '09:00', '09:30', { sameWork: false, importedHere: false, locked: true });
+
+		expect(planExtension(session('09:00', '10:00'), [approved])).toEqual({
+			kind: 'skip',
+			reason: HubstaffSessionIssue.LOCKED,
+			logs: [approved]
+		});
+		expect(planExtension(session('09:00', '10:00'), [elsewhere])).toEqual({
+			kind: 'skip',
+			reason: HubstaffSessionIssue.LOCKED,
+			logs: [elsewhere]
+		});
+		expect(planExtension(session('09:00', '10:00'), [edited])).toEqual({
+			kind: 'skip',
+			reason: HubstaffSessionIssue.EDITED,
+			logs: [edited]
+		});
+		// Only next to it, it keeps its time and the session is stored beside it
+		expect(planExtension(session('09:30', '10:00'), [approved, edited])).toEqual({ kind: 'create' });
+	});
 });
