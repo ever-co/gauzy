@@ -364,7 +364,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	}
 
 	private async importTasks(input: IHubstaffSyncRunInput, context: IOperationStepContext): Promise<void> {
-		await this.step(input, context, async (variables, token) => {
+		await this.step(input, context, async (variables, token, checkpoint) => {
 			if (!variables.entities?.tasks || !variables.projects?.length) {
 				return;
 			}
@@ -380,7 +380,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				return;
 			}
 			// A run of changes: the tasks of new projects here, those of projects worked on with their time
-			await this.importTasksOf(variables.newProjects ?? [], input, variables, token);
+			await this.importTasksOf(variables.newProjects ?? [], input, variables, token, checkpoint);
 		});
 	}
 
@@ -411,7 +411,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 					...(isFull(input) || !variables.entities?.tasks
 						? {}
 						: {
-								beforeSync: (worked: string[]) => this.importTasksOf(worked, input, variables, token)
+								beforeSync: (worked: string[]) =>
+									this.importTasksOf(worked, input, variables, token, checkpoint)
 							})
 				});
 				addCount(variables, 'activity', imported.timeLogs.length);
@@ -604,12 +605,15 @@ export class HubstaffSyncRunService implements OnModuleInit {
 
 	/**
 	 * A run of changes: imports the tasks of some projects (Hubstaff ids) of the run, those it has not imported yet.
+	 * They are kept with the run at once: a time window that fails after this is tried again from its start, without
+	 * importing these tasks again.
 	 */
 	private async importTasksOf(
 		sourceIds: string[],
 		input: IHubstaffSyncRunInput,
 		variables: IHubstaffSyncRunVariables,
-		token: Awaited<ReturnType<HubstaffService['accessFor']>>
+		token: Awaited<ReturnType<HubstaffService['accessFor']>>,
+		checkpoint: () => Promise<void>
 	): Promise<void> {
 		const done = new Set(variables.taskProjects ?? []);
 		const wanted = new Set(sourceIds.map(String));
@@ -627,6 +631,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		);
 		addCount(variables, 'task', countOf(tasks));
 		variables.taskProjects = [...done, ...projects.map(({ sourceId }) => sourceId)];
+		await checkpoint();
 	}
 
 	/**
