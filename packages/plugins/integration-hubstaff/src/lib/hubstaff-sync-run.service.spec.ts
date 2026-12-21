@@ -18,6 +18,7 @@ import {
 	HubstaffSyncStep,
 	hubstaffSyncRunDefinition
 } from './hubstaff-sync-run.definition';
+import { HubstaffListTooLongException } from './hubstaff-error';
 import {
 	checkedRunInput,
 	HUBSTAFF_RUNS_PAGE_SIZE,
@@ -563,6 +564,20 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(states.recordRunEnd).not.toHaveBeenCalled();
 	});
 
+	it('fails a run at once on a Hubstaff list too long to read whole: its days read the same list again', async () => {
+		hubstaff.importClients.mockRejectedValue(new HubstaffListTooLongException('organizations/123/clients', 1000));
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(hubstaff.importClients).toHaveBeenCalledTimes(1);
+		const run = await service.get('connection-1', started.id);
+		expect(run).toEqual(
+			expect.objectContaining({ outcome: HubstaffRunOutcome.FAILED, step: HubstaffSyncStep.CLIENTS })
+		);
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+	});
+
 	it('lists the records a step left when it failed for the last time', async () => {
 		hubstaff.importTimeWindow.mockImplementation(async () => {
 			hubstaff.leave({ entity: 'TimeLog', sourceId: '1', reason: 'locked', recordIds: ['log-1'] });
@@ -858,6 +873,23 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 
 			expect(started.full).toBe(true);
 			expect(tasksOf()).toEqual([['11', '12']]);
+		});
+
+		it('continues no progress of a connection of no organization, open to any organization', async () => {
+			states.connection.mockResolvedValue({ ...CONNECTION, organizationId: null });
+
+			// Another organization's run left the progress: this one needs its own days
+			const refusal = await service.start('connection-1', { hubstaffOrganizationId: '123' }).catch((e) => e);
+			expect(refusal).toBeInstanceOf(BadRequestException);
+			expect(await runIds()).toEqual([]);
+
+			const started = await service.start('connection-1', RANGE);
+			await finished();
+
+			// Its days, read in full, and no progress recorded for the next run of any organization to continue
+			expect(started).toEqual(expect.objectContaining({ start: RANGE.start, end: RANGE.end, full: true }));
+			expect(tasksOf()).toEqual([['11', '12']]);
+			expect(states.recordRunEnd).not.toHaveBeenCalled();
 		});
 
 		it('needs the days of the first run of a connection', async () => {

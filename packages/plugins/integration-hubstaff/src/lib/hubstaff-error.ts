@@ -99,9 +99,12 @@ export class HubstaffAuthorizationExpiredException extends HttpException {
 
 /**
  * A Hubstaff list longer than a read takes whole (`422`): an import never takes its first pages for all of it, and
- * a shorter range reads fewer records.
+ * a shorter range reads fewer records. A step of a sync run that meets it is not tried again: the same days read the
+ * same list.
  */
 export class HubstaffListTooLongException extends HttpException {
+	readonly retryable = false;
+
 	constructor(path: string, pages: number) {
 		super(
 			`Hubstaff list ${path} has more than ${pages} pages: import a shorter range`,
