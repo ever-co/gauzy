@@ -745,9 +745,11 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			await finished();
 			const after = Date.now();
 
-			expect(started).toEqual(
-				expect.objectContaining({ start: dayOf(before - 72 * HOUR), end: dayOf(before), full: false })
-			);
+			// From the end of the last run less the margin, up to the day the run was planned: the day of one of the
+			// reads around it, the later one when the run started across midnight (UTC)
+			const firstDay = dayOf((state.timeWatermark as Date).getTime() - 48 * HOUR);
+			expect([dayOf(before), dayOf(after)]).toContain(started.end);
+			expect(started).toEqual(expect.objectContaining({ start: firstDay, full: false }));
 			// The new project's tasks in the tasks step, then those of the project worked on, once
 			expect(tasksOf()).toEqual([['12'], ['11']]);
 			// New: first imported since the first day read (before the progress ends, a day ago)
@@ -755,7 +757,7 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 				'connection-1',
 				'org-1',
 				'Project',
-				new Date(`${dayOf(before - 72 * HOUR)}T00:00:00Z`)
+				new Date(`${firstDay}T00:00:00Z`)
 			);
 			expect((await service.get('connection-1', started.id)).counts.task).toBe(6);
 			const [, end] = states.recordRunEnd.mock.calls[0];
