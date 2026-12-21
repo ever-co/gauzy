@@ -184,6 +184,19 @@ describe('HubstaffSyncStateService', () => {
 			);
 		});
 
+		it('answers 404 for a change whose connection was removed (soft) while it was written', async () => {
+			const found = integrationTenants.findOneByOptions.getMockImplementation();
+			// Found when the change starts, then removed: the sync state's row stays
+			integrationTenants.findOneByOptions.mockImplementationOnce(found as never).mockImplementation(async () => {
+				throw new NotFoundException('The requested record was not found');
+			});
+
+			await expect(service.updateOptions('connection-1', { updateMarginHours: 24 })).rejects.toBeInstanceOf(
+				NotFoundException
+			);
+			expect(rows).toHaveLength(1);
+		});
+
 		it('changes only the options given on a later change', async () => {
 			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES });
 			const state = await service.updateOptions('connection-1', { linkClientsByName: true });
