@@ -9,6 +9,7 @@ import {
 	IntegrationMapSyncTimeLogCommand,
 	IntegrationMapSyncTimeSlotCommand,
 	IntegrationTenantSyncService,
+	OrganizationCreateCommand,
 	RequestContext,
 	TimeLogDeleteCommand,
 	TimeLogUpdateCommand,
@@ -1434,8 +1435,12 @@ describe('HubstaffService — records are created once, one at a time', () => {
 		);
 	});
 
-	it('maps an organization deleted here again on its first map', async () => {
-		const { service, execute } = build({
+	it('maps an organization deleted here again on its first map, by that map', async () => {
+		const execute = jest.fn(async (command: any) =>
+			command instanceof OrganizationCreateCommand ? { id: 'org-made-again' } : { id: 'map-org' }
+		);
+		const { service } = build({
+			execute,
 			integrationMaps: { findOneByOptions: jest.fn(async () => ({ id: 'map-org', gauzyId: 'org-gone', organizationId: 'org-first' })) },
 			organizations: {
 				findOneByOptions: jest.fn(async () => {
@@ -1447,7 +1452,19 @@ describe('HubstaffService — records are created once, one at a time', () => {
 
 		await service.syncOrganizations({ integrationId: 'integration-1', organizationId: 'org-selected-now', organizations: [{ sourceId: 'hs-org' }], token: 'token' });
 
-		const [[command]] = execute.mock.calls as any;
-		expect(command.input.organizationId).toBe('org-first');
+		// Made again, and the first map (by its id) points at it: a lookup without the id could take a later map
+		const [[created], [map]] = execute.mock.calls as any;
+		expect(created).toBeInstanceOf(OrganizationCreateCommand);
+		expect(created.input).toEqual(expect.objectContaining({ name: 'North', isActive: true }));
+		expect(map).toBeInstanceOf(IntegrationMapSyncEntityCommand);
+		expect(map.input).toEqual(
+			expect.objectContaining({
+				id: 'map-org',
+				gauzyId: 'org-made-again',
+				sourceId: 'hs-org',
+				organizationId: 'org-first'
+			})
+		);
+		expect(execute).toHaveBeenCalledTimes(2);
 	});
 });

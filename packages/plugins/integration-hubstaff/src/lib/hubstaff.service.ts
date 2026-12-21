@@ -42,6 +42,7 @@ import {
 	IHubstaffTimeSlotActivity,
 	IHubstaffLogFromTimeSlots,
 	IOrganization,
+	IOrganizationCreateInput,
 	IOrganizationUpdateInput,
 	ActorTypeEnum,
 	TimesheetStatus
@@ -54,6 +55,7 @@ import {
 	IntegrationMapSyncActivityCommand,
 	IntegrationMapSyncEntityCommand,
 	IntegrationMapSyncOrganizationCommand,
+	OrganizationCreateCommand,
 	OrganizationUpdateCommand,
 	IntegrationMapSyncProjectCommand,
 	IntegrationMapSyncScreenshotCommand,
@@ -674,19 +676,37 @@ export class HubstaffService {
 					integrated.push(mapped.map);
 					continue;
 				}
+				const entity = { name: organization.name, isActive, currency: env.defaultCurrency as CurrenciesEnum };
+				if (mapped) {
+					// The organization first mapped to was deleted here: it is made again, and that same map points at
+					// it. The platform's organization command would look the map up again, without its id or order,
+					// and could take a later one, renaming its organization.
+					const recreated = await this._commandBus.execute(
+						new OrganizationCreateCommand(entity as IOrganizationCreateInput)
+					);
+					integrated.push(
+						await this._commandBus.execute(
+							new IntegrationMapSyncEntityCommand({
+								id: mapped.map.id,
+								gauzyId: recreated.id,
+								integrationId,
+								sourceId,
+								entity: IntegrationEntity.ORGANIZATION,
+								organizationId: mapped.map.organizationId
+							})
+						)
+					);
+					continue;
+				}
 
-				/** Third Party Organization Map: a new organization, or one whose organization was deleted here */
+				/** Third Party Organization Map: a new organization */
 				integrated.push(
 					await this._commandBus.execute(
 						new IntegrationMapSyncOrganizationCommand({
-							entity: {
-								name: organization.name,
-								isActive,
-								currency: env.defaultCurrency as CurrenciesEnum
-							},
+							entity,
 							sourceId,
 							integrationId,
-							organizationId: mapped ? mapped.map.organizationId : organizationId,
+							organizationId,
 							tenantId
 						})
 					)
