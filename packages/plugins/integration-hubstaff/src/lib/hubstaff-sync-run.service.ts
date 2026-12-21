@@ -505,7 +505,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				await this._states.stateFor(connection)
 			);
 			if (end) {
-				await this._states.recordRunEnd(connection, end);
+				await this._states.recordRunEnd(connection, { ...end, runId: context.operationId });
 			}
 		} catch (error) {
 			this.logger.warn(

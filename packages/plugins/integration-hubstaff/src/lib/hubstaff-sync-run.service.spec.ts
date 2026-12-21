@@ -199,7 +199,8 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		// Past days: the run ends at the end of its last day, and is not the last full run
 		expect(states.recordRunEnd).toHaveBeenCalledWith(expect.objectContaining({ id: 'connection-1' }), {
 			watermark: new Date('2026-12-16T00:00:00Z'),
-			hubstaffOrganizationId: '123'
+			hubstaffOrganizationId: '123',
+			runId: started.id
 		});
 		expect(run.full).toBe(true);
 		// The days of the activities and screenshots reach their imports as asked, in the server's time zone, through

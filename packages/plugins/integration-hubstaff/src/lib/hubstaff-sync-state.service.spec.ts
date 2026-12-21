@@ -473,10 +473,12 @@ describe('HubstaffSyncStateService', () => {
 				fullRunAt: at('2026-12-18T10:00:00Z'),
 				hubstaffOrganizationId: '7'
 			});
+			await service.recordRun(CONNECTION as never, 'run-2');
 
 			await service.recordRunEnd(CONNECTION as never, {
 				watermark: at('2026-12-01T00:00:00Z'),
-				hubstaffOrganizationId: '8'
+				hubstaffOrganizationId: '8',
+				runId: 'run-2'
 			});
 
 			expect(await service.stateFor(CONNECTION as never)).toEqual(
@@ -484,6 +486,37 @@ describe('HubstaffSyncStateService', () => {
 					timeWatermark: at('2026-12-01T00:00:00Z'),
 					lastFullRunAt: null,
 					hubstaffOrganizationId: '8'
+				})
+			);
+		});
+
+		it("keeps a newer run's progress of another Hubstaff organization at an earlier run's late end", async () => {
+			await service.recordRun(CONNECTION as never, 'run-1');
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '7',
+				runId: 'run-1'
+			});
+			await service.recordRun(CONNECTION as never, 'run-2');
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-10T00:00:00Z'),
+				hubstaffOrganizationId: '8',
+				runId: 'run-2'
+			});
+
+			// The last step of run 1 outlived its lease, and ends now
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-05T00:00:00Z'),
+				fullRunAt: at('2026-12-05T00:00:00Z'),
+				hubstaffOrganizationId: '7',
+				runId: 'run-1'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					hubstaffOrganizationId: '8',
+					timeWatermark: at('2026-12-10T00:00:00Z'),
+					lastFullRunAt: null
 				})
 			);
 		});
