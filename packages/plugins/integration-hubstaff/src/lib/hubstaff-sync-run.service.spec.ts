@@ -289,6 +289,59 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		);
 	});
 
+	it('ends a stamped run succeeded when its end facts fail each attempt, telling no failure', async () => {
+		events.runEnded.mockRejectedValue(new Error('connection lost'));
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+		expect(new Set(events.runEnded.mock.calls.map(([, , , ending]) => ending.outcome))).toEqual(
+			new Set([HubstaffRunOutcome.SUCCEEDED])
+		);
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
+	});
+
+	it('ends a refused run as its end facts told when its connection cannot be marked, telling no more', async () => {
+		hubstaff.importTasks.mockRejectedValueOnce(
+			new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			)
+		);
+		states.recordAuthorization.mockRejectedValue(new Error('connection lost'));
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(await service.get('connection-1', started.id)).toEqual(
+			expect.objectContaining({
+				status: OperationStatus.COMPENSATED,
+				outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED
+			})
+		);
+		expect(events.runEnded).toHaveBeenCalledTimes(1);
+	});
+
+	it('ends cancelled a retried run its operator cancels, though its earlier failure was told', async () => {
+		const forGood = Object.assign(new Error('Connection terminated'), { retryable: false });
+		hubstaff.importTimeWindow.mockRejectedValueOnce(forGood);
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.FAILED);
+
+		// The operator retries it, then cancels the retry before it fails again
+		hubstaff.importTimeWindow.mockImplementationOnce(async () => {
+			await service.cancel('connection-1', started.id);
+			throw new Error('connection lost');
+		});
+		await store.service.retry(started.id).catch(() => undefined);
+
+		expect(await service.get('connection-1', started.id)).toEqual(
+			expect.objectContaining({ status: OperationStatus.COMPENSATED, outcome: HubstaffRunOutcome.CANCELLED })
+		);
+	});
+
 	it('succeeds only once the sync is stamped, trying the last step again when the stamp fails', async () => {
 		syncs.recordSyncCompleted.mockRejectedValueOnce(new Error('connection lost'));
 
@@ -901,6 +954,26 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(hubstaff.importTimeWindow).not.toHaveBeenCalled();
 		expect(hubstaff.importScreenshots).not.toHaveBeenCalled();
 		expect((await service.get('connection-1', started.id)).counts).toEqual({ project: 2 });
+		// No time was read: the days it covered are read again once time is synced
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
+		expect(states.recordRunEnd).not.toHaveBeenCalled();
+	});
+
+	it('moves no progress for a run that synced no projects, so read no time', async () => {
+		hubstaff.syncedEntitiesOf.mockResolvedValueOnce({
+			projects: false,
+			tasks: true,
+			activities: true,
+			screenshots: true,
+			clients: true
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+		expect(hubstaff.importTimeWindow).not.toHaveBeenCalled();
+		expect(states.recordRunEnd).not.toHaveBeenCalled();
 	});
 
 	it("lists a connection's runs only, and refuses a cursor it did not answer", async () => {
@@ -1155,6 +1228,16 @@ describe('Hubstaff sync runs: what is checked', () => {
 		expect(outcomeOf(OperationStatus.COMPENSATED, {}, true)).toBe(HubstaffRunOutcome.CANCELLED);
 		// A failure kept before the cancel was asked is the run's end
 		expect(outcomeOf(OperationStatus.COMPENSATED, { failureTold: true }, true)).toBe(HubstaffRunOutcome.FAILED);
+		// One whose sync was stamped, or whose end facts were written, ended as they tell
+		expect(outcomeOf(OperationStatus.COMPENSATED, { outcome: HubstaffRunOutcome.SUCCEEDED }, true)).toBe(
+			HubstaffRunOutcome.SUCCEEDED
+		);
+		expect(
+			outcomeOf(OperationStatus.COMPENSATED, { outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED, endTold: true })
+		).toBe(HubstaffRunOutcome.AUTHORIZATION_EXPIRED);
+		expect(outcomeOf(OperationStatus.COMPENSATED, { outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED })).toBe(
+			HubstaffRunOutcome.FAILED
+		);
 		expect(outcomeOf(OperationStatus.FAILED, {}, true)).toBe(HubstaffRunOutcome.FAILED);
 	});
 
