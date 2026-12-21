@@ -207,13 +207,17 @@ export class HubstaffSyncStateService {
 		// Each is written only over an earlier value, as stored when it is written: the end of a run read before a
 		// newer run wrote its own (a last step that outlived its lease) never moves that one back. And only while the
 		// progress is still the Hubstaff organization's it was read as: a run of another one that replaced it meanwhile
-		// keeps its own. Progress of none read is claimed by this one, which the second write then finds.
+		// keeps its own. Progress of none read is claimed by this one, which the second write then finds. And only by
+		// the connection's latest run: an earlier one's end, worked out against progress a newer run replaced since,
+		// could carry it over days nobody read. A run whose start could not record it moves nothing: the next run
+		// reads its days again.
 		const where = {
 			integrationId: connection.id,
 			tenantId: connection.tenantId,
 			hubstaffOrganizationId:
 				state.hubstaffOrganizationId ??
-				(end.hubstaffOrganizationId ? Or(IsNull(), Equal(end.hubstaffOrganizationId)) : IsNull())
+				(end.hubstaffOrganizationId ? Or(IsNull(), Equal(end.hubstaffOrganizationId)) : IsNull()),
+			...(end.runId ? { lastRunId: end.runId } : {})
 		};
 		if (timeWatermark) {
 			await this._states.update(

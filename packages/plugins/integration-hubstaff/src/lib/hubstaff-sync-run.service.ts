@@ -550,14 +550,16 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	 * Moves the connection's progress to the end of a run whose sync is stamped: the next run of changes reads from
 	 * there, less the margin. A write that fails is logged and the run still succeeds: trying the step again would
 	 * stamp the sync twice, while progress left behind only makes the next run read some days again, importing nothing
-	 * twice.
+	 * twice. A run that read no time (its activities or projects not synced) moves nothing: the days it covered would
+	 * read as imported once their time is synced.
 	 */
 	private async recordProgress(
 		input: IHubstaffSyncRunInput,
 		context: IOperationStepContext,
 		connection: IIntegrationTenant
 	): Promise<void> {
-		if (!input.startedAt) {
+		const variables = context.variables as IHubstaffSyncRunVariables;
+		if (!input.startedAt || !variables.entities?.activities || !variables.projects?.length) {
 			return;
 		}
 		try {
