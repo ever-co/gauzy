@@ -15,7 +15,7 @@ import {
 	TimeSlot
 } from '@gauzy/core';
 import { HubstaffApiClient } from './hubstaff-api.client';
-import { HubstaffListTooLongException } from './hubstaff-error';
+import { HubstaffAuthorizationExpiredException, HubstaffListTooLongException } from './hubstaff-error';
 import { HubstaffService, hubstaffSyncCounts, settledAll } from './hubstaff.service';
 
 /**
@@ -1556,6 +1556,12 @@ describe('settledAll', () => {
 
 		await expect(settledAll([Promise.reject(new Error('first')), slow])).rejects.toThrow('first');
 		expect(done).toBe(true);
+	});
+
+	it('fails with a refusal of Hubstaff before an ordinary failure of an earlier import', async () => {
+		const refusal = new HubstaffAuthorizationExpiredException();
+
+		await expect(settledAll([Promise.reject(new Error('first')), Promise.reject(refusal)])).rejects.toBe(refusal);
 	});
 
 	it('answers what each import answered, in order', async () => {

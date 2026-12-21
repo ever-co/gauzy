@@ -88,6 +88,7 @@ import {
 	formatHubstaffFailure,
 	HubstaffListTooLongException,
 	HubstaffRequestException,
+	isHubstaffRefusal,
 	keepHubstaffRefusal
 } from './hubstaff-error';
 import {
@@ -211,16 +212,20 @@ const RUN_WRITES = new AsyncLocalStorage<{ unmapped: boolean }>();
 
 /**
  * Waits for every one of some imports started together, then fails with the first failure, if any: no import goes on
- * after the step it belongs to failed, while the step is tried again or the run ends.
+ * after the step it belongs to failed, while the step is tried again or the run ends. A refusal of Hubstaff's
+ * ({@link isHubstaffRefusal}) comes before any other failure, in whichever import: it decides how the run ends (the
+ * connection is to be authorized again, a limit waited out), where another failure is tried again.
  *
  * @param work The imports.
  * @returns What each answered, in order.
  */
 export async function settledAll<T>(work: Iterable<Promise<T>>): Promise<T[]> {
 	const results = await Promise.allSettled(work);
-	const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
-	if (failed) {
-		throw failed.reason;
+	const failures = results
+		.filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+		.map(({ reason }) => reason);
+	if (failures.length) {
+		throw failures.find(isHubstaffRefusal) ?? failures[0];
 	}
 	return results.map((result) => (result as PromiseFulfilledResult<T>).value);
 }
