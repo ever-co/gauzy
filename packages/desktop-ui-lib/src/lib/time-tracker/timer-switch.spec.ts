@@ -37,10 +37,35 @@ describe('switchTimer', () => {
 		expect(order).toEqual([]);
 	});
 
-	it('says the running entry was stopped when the next one could not start', async () => {
+	it('says the running entry was stopped, and which, when the next one could not start', async () => {
 		const { run } = steps({ start: failing('Network error') });
 
-		await expect(run()).rejects.toMatchObject({ stage: TimerSwitchStage.STOPPED, message: 'Network error' });
+		await expect(run()).rejects.toMatchObject({
+			stage: TimerSwitchStage.STOPPED,
+			message: 'Network error',
+			stopped: 'previous'
+		});
+	});
+
+	it('says the running entry was stopped when what goes between the stop and the start fails', async () => {
+		const { order, run } = steps({ between: failing('Callback failed') });
+
+		await expect(run()).rejects.toMatchObject({ stage: TimerSwitchStage.STOPPED, stopped: 'previous' });
+		expect(order).toEqual(['stop']);
+	});
+
+	it('sends no stop again for an entry an earlier switch stopped, and starts the next one after it', async () => {
+		const { order, run } = steps({ stopped: 'stopped earlier' });
+
+		await expect(run()).resolves.toEqual({ previous: 'stopped earlier', between: 'between', current: 'current' });
+		expect(order).toEqual(['between', 'start', 'today', 'selector']);
+	});
+
+	it('still says that entry was stopped when the next one again could not start', async () => {
+		const { order, run } = steps({ stopped: 'stopped earlier', start: failing('Network error') });
+
+		await expect(run()).rejects.toMatchObject({ stage: TimerSwitchStage.STOPPED, stopped: 'stopped earlier' });
+		expect(order).toEqual(['between']);
 	});
 
 	it('says nothing was stopped when no entry ran and the next one could not start', async () => {
@@ -90,5 +115,10 @@ describe('reasonOf', () => {
 		expect(reasonOf({ error: { message: ['a', 'b'] } })).toBe('a, b');
 		expect(reasonOf(new Error('Network error'))).toBe('Network error');
 		expect(reasonOf('offline')).toBe('offline');
+	});
+
+	it('says no reason was given for a failure without one', () => {
+		expect(reasonOf(undefined)).toBe('no reason was given');
+		expect(reasonOf(null)).toBe('no reason was given');
 	});
 });

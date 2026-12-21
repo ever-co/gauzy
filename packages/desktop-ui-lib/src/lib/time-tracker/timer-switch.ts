@@ -8,9 +8,14 @@ export enum TimerSwitchStage {
 
 /** A switch of the running timer that failed, with how far it got and why. */
 export class TimerSwitchError extends Error {
+	/**
+	 * @param stopped The entry that was stopped, when the stage is `STOPPED`: the next switch starts the next entry
+	 * without sending the stop again (`switchTimer`'s `stopped`).
+	 */
 	constructor(
 		public readonly stage: TimerSwitchStage,
-		public readonly reason: unknown
+		public readonly reason: unknown,
+		public readonly stopped?: unknown
 	) {
 		super(reasonOf(reason));
 		this.name = 'TimerSwitchError';
@@ -19,6 +24,9 @@ export class TimerSwitchError extends Error {
 
 /** The reason a request failed, as the server or the network gave it. */
 export function reasonOf(error: unknown): string {
+	if (error === null || error === undefined) {
+		return 'no reason was given';
+	}
 	const failure = error as { error?: { message?: unknown }; message?: unknown } | null | undefined;
 	const message = failure?.error?.message ?? failure?.message;
 	if (Array.isArray(message)) {
@@ -60,27 +68,33 @@ export function switchScope(
  */
 export async function switchTimer<P, B, C>(steps: {
 	stop: (() => Promise<P>) | null;
+	/**
+	 * The entry an earlier switch stopped before its next entry failed to start. The server runs nothing to stop, so
+	 * no stop is sent again (it would be refused), and this entry is the switch's previous one.
+	 */
+	stopped?: P;
 	between?: () => Promise<B>;
 	start: () => Promise<C>;
 	after: Array<() => Promise<unknown>>;
 	afterFailed: (error: unknown) => void;
 }): Promise<{ previous: P | null; between: B | undefined; current: C }> {
-	let previous: P | null = null;
-	if (steps.stop) {
+	let previous: P | null = steps.stopped ?? null;
+	let stage = steps.stopped !== undefined ? TimerSwitchStage.STOPPED : TimerSwitchStage.NOT_STOPPED;
+	if (steps.stopped === undefined && steps.stop) {
 		try {
 			previous = await steps.stop();
 		} catch (error) {
 			throw new TimerSwitchError(TimerSwitchStage.NOT_STOPPED, error);
 		}
+		stage = TimerSwitchStage.STOPPED;
 	}
-	const stage = steps.stop ? TimerSwitchStage.STOPPED : TimerSwitchStage.NOT_STOPPED;
 	let between: B | undefined;
 	let current: C;
 	try {
 		between = steps.between ? await steps.between() : undefined;
 		current = await steps.start();
 	} catch (error) {
-		throw new TimerSwitchError(stage, error);
+		throw new TimerSwitchError(stage, error, stage === TimerSwitchStage.STOPPED ? previous : undefined);
 	}
 	for (const step of steps.after) {
 		try {

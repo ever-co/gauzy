@@ -105,7 +105,7 @@ import { TaskSelectorService } from '../shared/features/task-selector/+state/tas
 import { TeamSelectorService } from '../shared/features/team-selector/+state/team-selector.service';
 import { TimeTrackerFormComponent } from '../shared/features/time-tracker-form/time-tracker-form.component';
 import {
-	ITimeTrackerFormState,
+	ITimeTrackerFormSelection,
 	TimeTrackerFormService
 } from '../shared/features/time-tracker-form/time-tracker-form.service';
 import { hasAllPermissions, hasAnyPermission } from '../shared/utils/permission.util';
@@ -192,6 +192,12 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	private _remoteSleepLock = false;
 	private _isReady = false;
 	private _session: moment.Moment = null;
+	/**
+	 * The entry a failed switch stopped (its time saved) before the next one could not start. The server runs nothing
+	 * then, so the next switch starts the next entry without sending the stop again. Cleared once a switch succeeds or
+	 * the timer stops.
+	 */
+	private _stoppedEntry: ITimeLog | null = null;
 	private hasActiveTaskPermissions = false;
 	private timerSubscription: Subscription | null = null;
 	@ViewChild('dialogOpenBtn') btnDialogOpen: ElementRef<HTMLElement>;
@@ -929,16 +935,26 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			)
 			.subscribe();
 
+		// A stopped timer leaves nothing of a failed switch: its next start begins anew
+		this.start$
+			.pipe(
+				filter((running) => !running),
+				untilDestroyed(this)
+			)
+			.subscribe(() => (this._stoppedEntry = null));
+
 		this.timeTrackerQuery.ignition$
 			.pipe(
 				filter(({ state }) => state === IgnitionState.RESTARTING),
 				concatMap(async ({ data }) => {
 					this.isProcessingEnabled = true;
-					const selectionBefore = this.timeTrackerFormService.getState();
+					// The objects themselves: the dialog's change of project emptied the task list they came from
+					const selectionBefore = this.timeTrackerFormService.getSelection();
 					this.timeTrackerFormService.setState(data);
 					const session: moment.Moment = this._session?.clone();
 					try {
 						const sessionLog = await this.silentRestart();
+						this._stoppedEntry = null;
 						return { sessionLog, session };
 					} catch (error) {
 						// Caught here, so the switches after this one are still handled
@@ -2988,7 +3004,7 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	private async silentRestart<S, T, U>(session?: {
 		callback?: (options?: T) => Promise<U>;
 		params?: S;
-	}): Promise<{ result: U | void; params: S; current: ITimeLog; previous: ITimeLog }> {
+	}): Promise<{ result: U | void; params: S; current: ITimeLog; previous: ITimeLog | null }> {
 		const timer = await this.electronService.ipcRenderer.invoke('CURRENT_TIMER');
 		const interval = await this.electronService.ipcRenderer.invoke('LAST_SYNCED_INTERVAL');
 		const params = {
@@ -3006,7 +3022,7 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			...(session?.params && { ...session.params })
 		};
 
-		let newParams: Record<string, unknown>;
+		let newParams: Record<string, unknown> = {};
 		const { previous, between, current } = await switchTimer({
 			stop: this.start
 				? () =>
@@ -3014,6 +3030,8 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 							this.timeTrackerService.toggleApiStop(payload)
 						)
 				: null,
+			// A stop that went through before the next entry failed to start is not sent again
+			stopped: this.start ? (this._stoppedEntry ?? undefined) : undefined,
 			between: session?.callback ? () => session.callback() : undefined,
 			start: () => {
 				newParams = {
@@ -3039,21 +3057,29 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			afterFailed: (error) => this._loggerService.error('The timer switched, but a step after it failed', error)
 		});
 		// Return the result of the callback (or void if no callback was provided)
-		return { current: current as ITimeLog, previous: previous as ITimeLog, result: between, params: params as S };
+		return {
+			current: current as ITimeLog,
+			previous: previous as ITimeLog | null,
+			result: between,
+			params: params as S
+		};
 	}
 
 	/**
 	 * Leaves the timer usable after a switch failed, never "restarting": the processing lock is released and every
 	 * control enabled, and the reason is shown, so the switch can be tried again.
 	 * - Nothing stopped: the timer goes on with the entry it ran, and the form shows that entry's selection again.
-	 * - The entry stopped (its time saved) and the next one could not start: the form keeps the new selection.
+	 * - The entry stopped (its time saved) and the next one could not start: the form keeps the new selection, and the
+	 *   stopped entry is kept, so the next switch only starts the next one (`_stoppedEntry`).
 	 */
-	private _switchFailed(error: unknown, selectionBefore: ITimeTrackerFormState): void {
+	private _switchFailed(error: unknown, selectionBefore: ITimeTrackerFormSelection): void {
 		const stopped = error instanceof TimerSwitchError && error.stage === TimerSwitchStage.STOPPED;
 		this._loggerService.error('The timer could not switch', error);
 		this._auditLogService.timerAuditLogError(`Timer switch failed (${stopped ? 'stopped' : 'nothing stopped'})`);
-		if (!stopped) {
-			this.timeTrackerFormService.setState(selectionBefore);
+		if (stopped) {
+			this._stoppedEntry = ((error as TimerSwitchError).stopped as ITimeLog) ?? this._stoppedEntry;
+		} else {
+			this.timeTrackerFormService.restoreSelection(selectionBefore);
 		}
 		this._resetProcessingLock();
 		// A start without a mode: the run goes on as it was known, and no start sound plays
