@@ -1,7 +1,9 @@
 import {
 	FOCUS_REFRESH_INTERVAL,
+	readTimerSettings,
 	readWithin,
 	RUNNING_REFRESH_INTERVAL,
+	SettingsReads,
 	START_READ_LIMIT,
 	TimerRefresh
 } from './timer-refresh';
@@ -92,5 +94,89 @@ describe('readWithin', () => {
 		expect(waited).toBe(true);
 
 		await expect(readWithin(Promise.reject(new Error('offline')))).resolves.toBeUndefined();
+	});
+});
+
+describe('TimerRefresh with a read that throws before it returns its promise', () => {
+	it('takes it for a failed read, which leaves the timer as it was', () => {
+		const refresh = new TimerRefresh(() => {
+			throw new Error('No connection');
+		});
+
+		expect(() => refresh.focused()).not.toThrow();
+	});
+});
+
+describe('SettingsReads', () => {
+	let organizationId: string;
+	let reads: SettingsReads;
+
+	beforeEach(() => {
+		organizationId = 'organization-1';
+		reads = new SettingsReads();
+	});
+
+	it('applies reads that end in the order they started', () => {
+		const first = reads.begin(() => organizationId);
+		const second = reads.begin(() => organizationId);
+
+		expect(first()).toBe(true);
+		expect(second()).toBe(true);
+	});
+
+	it('applies nothing from a read that ends after a later one applied', () => {
+		const slow = reads.begin(() => organizationId);
+		const later = reads.begin(() => organizationId);
+
+		expect(later()).toBe(true);
+		expect(slow()).toBe(false);
+	});
+
+	it('still applies a read when a later one failed, since that one applied nothing', () => {
+		const first = reads.begin(() => organizationId);
+		reads.begin(() => organizationId);
+
+		expect(first()).toBe(true);
+	});
+
+	it('applies nothing from a read made for the organization the user switched from', () => {
+		const read = reads.begin(() => organizationId);
+		organizationId = 'organization-2';
+
+		expect(read()).toBe(false);
+		expect(reads.begin(() => organizationId)()).toBe(true);
+	});
+});
+
+describe('readTimerSettings', () => {
+	const fromServer = { id: 'user', from: 'server' };
+	const stored = { id: 'user', from: 'store' };
+	const failing = () => Promise.reject(new Error('Bad gateway'));
+
+	it("gives the server's answer", async () => {
+		await expect(
+			readTimerSettings(
+				() => Promise.resolve(fromServer),
+				() => stored,
+				{ fresh: true, offline: false }
+			)
+		).resolves.toBe(fromServer);
+	});
+
+	it.each([
+		['fails', failing, false],
+		['finds the timer offline', () => Promise.resolve(fromServer), true]
+	])('gives nothing for a fresh read that %s, so the settings applied before stay', async (_, read, offline) => {
+		const failed = jest.fn();
+
+		await expect(readTimerSettings(read, () => stored, { fresh: true, offline, failed })).resolves.toBeNull();
+		expect(failed).toHaveBeenCalledTimes(offline ? 0 : 1);
+	});
+
+	it.each([
+		['fails', failing, false],
+		['finds the timer offline', () => Promise.resolve(fromServer), true]
+	])('gives the stored user for the first read, which may fall back, when it %s', async (_, read, offline) => {
+		await expect(readTimerSettings(read, () => stored, { offline })).resolves.toBe(stored);
 	});
 });

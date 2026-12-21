@@ -59,6 +59,7 @@ import {
 	distinctUntilChanged,
 	exhaustMap,
 	filter,
+	finalize,
 	from,
 	fromEvent,
 	lastValueFrom,
@@ -112,7 +113,7 @@ import { SelectorValidator } from '../shared/utils/validation/selector.validator
 import { TimeTrackerQuery } from './+state/time-tracker.query';
 import { IgnitionState, TimeTrackerStore } from './+state/time-tracker.store';
 import { SoundFilePlayer, TimerSoundService } from './sounds';
-import { readWithin, TimerRefresh } from './timer-refresh';
+import { readTimerSettings, readWithin, SettingsReads, TimerRefresh } from './timer-refresh';
 import { timerRequiredFields } from './timer-required-fields';
 import { OrganizationSelectorComponent } from './organization-selector/organization-selector.component';
 import { OrganizationSwitchService } from './organization-selector/organization-switch.service';
@@ -192,6 +193,7 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	private _isReady = false;
 	// The organization's tracking settings, read again past the cache when the window gains focus and while the timer
 	// runs. Not during an organization switch, which reads them for the new organization itself.
+	private readonly _settingsReads = new SettingsReads();
 	private readonly _timerRefresh = new TimerRefresh(async () => {
 		if (this._isReady && !this._organizationSwitchService.isSwitching) {
 			await this.setTimerDetails({ fresh: true, background: true });
@@ -780,11 +782,13 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	ngOnInit(): void {
 		this.checkPendingInstallations();
 		this.start$
-			.pipe(distinctUntilChanged(), untilDestroyed(this))
-			.subscribe({
-				next: (running) => (running ? this._timerRefresh.started() : this._timerRefresh.stopped()),
-				complete: () => this._timerRefresh.stopped()
-			});
+			.pipe(
+				distinctUntilChanged(),
+				// Also when the window closes while the timer runs: the destroy unsubscribes without completing
+				finalize(() => this._timerRefresh.stopped()),
+				untilDestroyed(this)
+			)
+			.subscribe((running) => (running ? this._timerRefresh.started() : this._timerRefresh.stopped()));
 		fromEvent(window, 'focus')
 			.pipe(untilDestroyed(this))
 			.subscribe(() => this._timerRefresh.focused());
@@ -2349,29 +2353,38 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	/**
 	 * Reads the user and the organization's tracking settings, and applies them.
 	 *
-	 * @param options.fresh Reads them past the cache.
+	 * @param options.fresh Reads them past the cache. A fresh read that fails, or finds the timer offline, applies
+	 * nothing: the settings applied before stay.
 	 * @param options.background A read the user did not ask for (window focus, every 5 minutes while the timer
 	 * runs): it shows or hides the always-on window only when tracking was turned on or off, since the user may have
 	 * hidden it.
+	 *
+	 * Reads may overlap: one applies only if no read started after it has applied, and the organization is still the
+	 * one it read for (`SettingsReads`).
 	 */
 	public async setTimerDetails(options?: { fresh?: boolean; background?: boolean }): Promise<void> {
 		try {
-			let res: any;
-			if (!this._isOffline) {
-				try {
-					res = await this.timeTrackerService.getUserDetail({ fresh: options?.fresh });
-					if (!this._store.user?.employee?.organization && res?.employee?.organization) {
-						this._store.user = res;
-					}
-				} catch (apiError) {
-					console.log('WARN: setTimerDetails API Error:', apiError, 'Falling back to local store...');
-					res = this._store.user;
+			const applies = this._settingsReads.begin(() => this._store.organizationId);
+			const res: any = await readTimerSettings(
+				() => this.timeTrackerService.getUserDetail({ fresh: options?.fresh }),
+				() => this._store.user,
+				{
+					fresh: options?.fresh,
+					offline: this._isOffline,
+					failed: (apiError) =>
+						console.log(
+							'WARN: setTimerDetails API Error:',
+							apiError,
+							options?.fresh ? 'Keeping the settings applied before.' : 'Falling back to local store...'
+						)
 				}
-			} else {
-				res = this._store.user;
-			}
+			);
 
-			if (res && res.employee && res.employee.organization) {
+			if (res && res.employee && res.employee.organization && applies()) {
+				// A signed-in user without an organization yet (the first read at sign-in) takes the one read
+				if (!this._store.user?.employee?.organization) {
+					this._store.user = res;
+				}
 				this.userData = res;
 				if (res.role && res.role.rolePermissions) {
 					this._store.userRolePermissions = res.role.rolePermissions;

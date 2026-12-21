@@ -41,6 +41,10 @@ export abstract class AbstractCacheService<T> {
 		return item.value;
 	}
 
+	/**
+	 * Keeps a read: lookups get it at once, while it is under way too. A read that fails gives the entry it replaced
+	 * back (in memory, and in storage, which it never reached), so a lookup offline still finds the last value read.
+	 */
 	public setValue(value: Observable<T>, object?: any) {
 		const key = object
 			? this.prefix.concat(hash(object).toString())
@@ -48,8 +52,20 @@ export abstract class AbstractCacheService<T> {
 		const expiresAt = moment(new Date())
 			.add(this._duration, 'milliseconds')
 			.toDate();
-		this._cache[key] = { expiresAt, value };
-		this._storageService.setItem({ key, cache: this._cache[key] });
+		const previous = this._cache[key];
+		const entry: ICache<T> = { expiresAt, value };
+		this._cache[key] = entry;
+		this._storageService.setItem({ key, cache: entry }).catch(() => {
+			// Unless a later read replaced it meanwhile. The caller sees the failure from the read itself.
+			if (this._cache[key] !== entry) {
+				return;
+			}
+			if (previous) {
+				this._cache[key] = previous;
+			} else {
+				delete this._cache[key];
+			}
+		});
 	}
 
 	public clear() {

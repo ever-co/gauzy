@@ -8,7 +8,8 @@ export const RUNNING_REFRESH_INTERVAL = 5 * 60 * 1000;
 export const START_READ_LIMIT = 5 * 1000;
 
 /**
- * Waits for a read for at most `limit` milliseconds. The read goes on past it, and what it reads then still applies.
+ * Waits for a read for at most `limit` milliseconds. The read is not stopped: a read such as the timer's
+ * `setTimerDetails` applies what it read when it ends (unless a later read applied first, `SettingsReads`).
  */
 export async function readWithin(read: Promise<void>, limit = START_READ_LIMIT): Promise<void> {
 	let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -61,6 +62,58 @@ export class TimerRefresh {
 
 	private read(): void {
 		// A failed read keeps the settings read before; nothing here may stop or slow the timer
-		this.readSettings().catch(() => undefined);
+		try {
+			this.readSettings().catch(() => undefined);
+		} catch {
+			// The read failed before it returned its promise
+		}
+	}
+}
+
+/**
+ * Orders the timer's reads of its tracking settings, which may overlap (a start, a focus, the running refresh): a read
+ * applies only if no read started after it has applied already, and the organization is still the one it was read
+ * for. A read that an organization switch overtook would apply the previous organization's settings.
+ */
+export class SettingsReads {
+	private _started = 0;
+	private _applied = 0;
+
+	/**
+	 * Starts a read for the current organization. The check it returns says, once the read is done, whether what it
+	 * read may be applied, and counts it as applied when it may.
+	 */
+	public begin(organizationId: () => string): () => boolean {
+		const read = ++this._started;
+		const readFor = organizationId();
+		return () => {
+			if (read < this._applied || organizationId() !== readFor) {
+				return false;
+			}
+			this._applied = read;
+			return true;
+		};
+	}
+}
+
+/**
+ * Reads the user with the organization's tracking settings, for the timer to apply. A read that may fall back (the
+ * timer's first, when it opens or at sign-in) gives the stored user when the server fails or cannot be reached. A
+ * fresh read (a start, a refresh) gives nothing then, and the settings applied before stay: the stored user may be
+ * older than them.
+ */
+export async function readTimerSettings<T>(
+	read: () => Promise<T>,
+	stored: () => T,
+	options: { fresh?: boolean; offline: boolean; failed?: (error: unknown) => void }
+): Promise<T | null> {
+	if (options.offline) {
+		return options.fresh ? null : stored();
+	}
+	try {
+		return await read();
+	} catch (error) {
+		options.failed?.(error);
+		return options.fresh ? null : stored();
 	}
 }
