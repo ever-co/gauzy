@@ -155,6 +155,26 @@ describe('HubstaffService.autoSync — the end of a run is recorded (integration
 		expect(recordSyncCompleted).toHaveBeenCalledWith('integration-1', { organizationId: 'org-1', counts: { client: 2 } });
 	});
 
+	it('answers the legacy route as always: an entry per entity setting, with the maps each import made', async () => {
+		const { service } = setup([
+			{ entity: 'Project', tiedEntities: [{ entity: 'Task', sync: true }] },
+			{ entity: 'Client', tiedEntities: [] }
+		]);
+		jest.spyOn(service as any, '_handleProjects').mockResolvedValue([{ id: 'project-map' }]);
+		jest.spyOn(service as any, '_handleTasks').mockResolvedValue([[{ id: 'task-map' }]]);
+		jest.spyOn(service as any, '_handleClients').mockResolvedValue([{ id: 'client-map' }]);
+		jest.spyOn(console, 'log').mockImplementation(() => undefined);
+
+		const answer = (await service.autoSync(run)) as Array<Record<string, unknown>>;
+
+		expect(answer).toHaveLength(2);
+		expect(Object.keys(answer[0]).sort()).toEqual(['activities', 'projectsMap', 'screenshots', 'tasks']);
+		expect(answer[0]).toEqual(
+			expect.objectContaining({ projectsMap: [{ id: 'project-map' }], tasks: [[{ id: 'task-map' }]] })
+		);
+		expect(answer[1]).toEqual({ clients: [{ id: 'client-map' }] });
+	});
+
 	it('records nothing for a run that failed', async () => {
 		const { service, recordSyncCompleted } = setup([{ entity: 'Client', tiedEntities: [] }]);
 		jest.spyOn(service as any, '_handleClients').mockRejectedValue(new Error('Hubstaff is unavailable'));
