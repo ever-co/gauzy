@@ -44,6 +44,8 @@ describe('AuthIPCHandler — hand-over of the Gauzy window', () => {
 	let gauzy: { id: number; send: jest.Mock };
 	let authHandler: { handleAuthSuccess: jest.Mock; handleLogout: jest.Mock };
 	let handler: AuthIPCHandler;
+	let store: Record<string, any>;
+	let windows: Record<string, any>;
 
 	beforeEach(() => {
 		listeners.clear();
@@ -53,14 +55,14 @@ describe('AuthIPCHandler — hand-over of the Gauzy window', () => {
 		timer = { webContents: { id: 1, send: jest.fn(), isDestroyed: () => false } };
 		gauzy = { id: 2, send: jest.fn() };
 		authHandler = { handleAuthSuccess: jest.fn(async () => undefined), handleLogout: jest.fn() };
-		const store = {
+		store = {
 			get: jest.fn((key: string) => (key === 'auth' ? auth : undefined)),
 			set: jest.fn(),
 			getStore: jest.fn(() => ({ timeTrackerWindow: true, gauzyWindow: true })),
 			updateConfigProject: jest.fn(),
 			updateAuthSetting: jest.fn()
 		};
-		const windows = {
+		windows = {
 			getOne: () => timer,
 			webContents: (window: typeof timer) => window.webContents,
 			show: jest.fn(),
@@ -130,5 +132,22 @@ describe('AuthIPCHandler — hand-over of the Gauzy window', () => {
 		handler.removeHandlers();
 
 		expect(handlers.size).toBe(0);
+	});
+
+	it('leaves the app’s token sync as it is: set up before the windows load, it outlives each tray', async () => {
+		handler.removeHandlers();
+		const appTokenSync = {
+			setupHandlers: jest.fn(),
+			removeHandlers: jest.fn(),
+			upgradeHandover: jest.fn(() => null)
+		};
+		handler = new AuthIPCHandler(windows as any, store as any, authHandler as any, appTokenSync as any);
+		handler.setupHandlers();
+		await handOver({ userId: 'user-1', employeeId: 'employee-1', ...pair(600) });
+		handler.removeHandlers();
+
+		expect(appTokenSync.upgradeHandover).toHaveBeenCalled();
+		expect(appTokenSync.setupHandlers).not.toHaveBeenCalled();
+		expect(appTokenSync.removeHandlers).not.toHaveBeenCalled();
 	});
 });

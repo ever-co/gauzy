@@ -4,7 +4,13 @@ import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { apiClient } from '../common/api-client';
 import { authManager } from '../common/auth-manager';
-import { buildListQuery, notOfferedByApi, resolveOrganizationScope, validateOrganizationContext } from './utils';
+import {
+	buildListQuery,
+	loginContextError,
+	notOfferedByApi,
+	resolveOrganizationScope,
+	validateOrganizationContext
+} from './utils';
 import { DealStatusEnum } from '../input-schemas';
 import { sanitizeErrorMessage, sanitizeForLogging } from '../common/error-utils';
 
@@ -321,7 +327,7 @@ export const registerDealTools = (server: McpServer) => {
 				const scope = resolveOrganizationScope();
 				const createdByUserId = authManager.getUserId();
 				if (!createdByUserId) {
-					throw new Error('User ID not available. Please ensure you are logged in.');
+					throw loginContextError('User ID not available. Please ensure you are logged in.');
 				}
 
 				// The guard reads the tenant at the top of the query, the list route its `where`

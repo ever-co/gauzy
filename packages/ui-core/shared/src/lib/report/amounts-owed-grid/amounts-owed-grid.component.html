@@ -50,11 +50,15 @@
 												{{ 'REPORT_PAGE.CURRENT_RATE' | translate }}
 											</div>
 											<div class="responsive-table-content day-col">
-												{{
-													employeeRow?.employee?.billRateValue || 0
-														| currency: $safeNavigationMigration(employeeRow?.employee?.billRateCurrency)
-														| position: $safeNavigationMigration(organization?.currencyPosition)
-												}}
+												@if (employeeRow?.employee?.billRateValue !== undefined) {
+													{{
+														employeeRow?.employee?.billRateValue || 0
+															| currency: $safeNavigationMigration(employeeRow?.employee?.billRateCurrency)
+															| position: $safeNavigationMigration(organization?.currencyPosition)
+													}}
+												} @else {
+													—
+												}
 											</div>
 										</div>
 										<div class="responsive-table-row duration-column">
@@ -72,7 +76,10 @@
 											<div class="responsive-table-content day-col">
 												{{
 													employeeRow?.amount || 0
-														| currency: $safeNavigationMigration(employeeRow?.employee?.billRateCurrency)
+														| currency
+															: $safeNavigationMigration(
+																	employeeRow?.currency ?? employeeRow?.employee?.billRateCurrency
+															  )
 														| position: $safeNavigationMigration(organization?.currencyPosition)
 												}}
 											</div>

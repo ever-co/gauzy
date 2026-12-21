@@ -444,23 +444,31 @@ export class SessionStore {
 	 * Invalidate all sessions for a user
 	 */
 	invalidateUserSessions(userId: string): number {
+		return this.deleteUserSessions(userId).length;
+	}
+
+	/**
+	 * Delete every session of a user, one that expired but is still stored too
+	 * @returns The ids of the sessions deleted
+	 */
+	deleteUserSessions(userId: string): string[] {
 		const sessionIds = this.userSessions.get(userId);
 		if (!sessionIds) {
-			return 0;
+			return [];
 		}
 
-		let destroyedCount = 0;
+		const deleted: string[] = [];
 		for (const sessionId of Array.from(sessionIds)) {
 			if (this.destroySession(sessionId)) {
-				destroyedCount++;
+				deleted.push(sessionId);
 			}
 		}
 
 		if (this.config.enableLogging) {
-			logger.log(`Invalidated ${destroyedCount} sessions for user ${userId}`);
+			logger.log(`Invalidated ${deleted.length} sessions for user ${userId}`);
 		}
 
-		return destroyedCount;
+		return deleted;
 	}
 
 	/**
