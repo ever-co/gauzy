@@ -6,7 +6,8 @@ import { PermissionsEnum } from '@gauzy/contracts';
 import { RequestContext } from '../context';
 import { BaseEntity } from '../entities/internal';
 import { MultiORMEnum } from '../utils';
-import { CALLER_REFUSED_COLUMNS } from '../util/caller-restricted-columns.config';
+import { CALLER_REFUSED_COLUMNS, EMPLOYEE_MONEY_COLUMNS } from '../util/caller-restricted-columns.config';
+import { EMPLOYEE_MONEY_KEYS } from '../../employee/employee-money';
 import { TokenRepository } from '../../token/repositories/token.repository';
 import { PasswordResetGetHandler } from '../../password-reset/commands/handlers/password-reset.get.handler';
 import { PasswordResetGetCommand } from '../../password-reset/commands/password-reset.get.command';
@@ -40,6 +41,8 @@ const TIME_LOG = (): EntityMetadata => entity('TimeLog', { employee: EMPLOYEE })
 const INVITE = (): EntityMetadata => entity('Invite', { user: USER, invitedByUser: USER });
 const PROJECT_MEMBER = (): EntityMetadata => entity('OrganizationProjectEmployee', { employee: EMPLOYEE });
 const PROJECT = (): EntityMetadata => entity('OrganizationProject', { members: PROJECT_MEMBER });
+const TEAM_MEMBER = (): EntityMetadata => entity('OrganizationTeamEmployee', { employee: EMPLOYEE });
+const TEAM = (): EntityMetadata => entity('OrganizationTeam', { members: TEAM_MEMBER });
 const PASSWORD_RESET = (): EntityMetadata => entity('PasswordReset');
 const TOKEN = (): EntityMetadata => entity('Token');
 
@@ -84,6 +87,9 @@ describe('CrudService caller-restricted columns', () => {
 		jest.spyOn(RequestContext, 'currentRequest').mockImplementation(() => request);
 		jest.spyOn(RequestContext, 'hasPermission').mockImplementation((permission: PermissionsEnum) =>
 			granted.includes(permission)
+		);
+		jest.spyOn(RequestContext, 'hasAnyPermission').mockImplementation((permissions: PermissionsEnum[]) =>
+			permissions.some((permission) => granted.includes(permission))
 		);
 	});
 
@@ -226,6 +232,130 @@ describe('CrudService caller-restricted columns', () => {
 			const { service } = serviceOver(metadata());
 
 			await expect(read(service, query)).resolves.toBeDefined();
+		});
+	});
+
+	describe('employee money columns', () => {
+		type MoneyRead = (service: SyntheticCrudService, query: Record<string, unknown>) => Promise<unknown>;
+
+		const list: MoneyRead = (service, query) => service.findAll(query as any);
+		const page: MoneyRead = (service, query) => service.paginate(query as any);
+		const byId: MoneyRead = (service, query) => service.findOneByIdString('row-id', query as any);
+
+		const MONEY_CASES: Array<[string, MetadataFactory, Record<string, unknown>, MoneyRead]> = [
+			['a bill rate filter through a time log', TIME_LOG, { where: { employee: { billRateValue: '80' } } }, list],
+			['an income sort through a time log', TIME_LOG, { order: { employee: { averageIncome: 'DESC' } } }, byId],
+			['a bonus select through a time log', TIME_LOG, { select: { employee: { averageBonus: true } } }, list],
+			[
+				'an expenses filter through a team member',
+				TEAM,
+				{ where: { members: { employee: { averageExpenses: '1200' } } } },
+				page
+			],
+			[
+				'a minimum billing rate sort through a team member',
+				TEAM,
+				{ order: { members: { employee: { minimumBillingRate: 'ASC' } } } },
+				list
+			],
+			[
+				'a bill rate currency filter in an or branch',
+				TIME_LOG,
+				{ where: [{ employee: { billRateCurrency: 'USD' } }] },
+				list
+			],
+			['a legacy select path', TIME_LOG, { select: ['id', 'employee.billRateValue'] }, list],
+			['an income filter on the employee list', EMPLOYEE, { where: { averageIncome: '5000' } }, list]
+		];
+
+		/** The default grants of an EMPLOYEE, and the two that open the employee list without its money. */
+		const EMPLOYEE_GRANTS = [
+			PermissionsEnum.SELECT_EMPLOYEE,
+			PermissionsEnum.ORG_EMPLOYEES_VIEW,
+			PermissionsEnum.TIME_TRACKER,
+			PermissionsEnum.ORG_TEAM_VIEW
+		];
+
+		it.each(MONEY_CASES)(
+			'refuses %s to a caller who does not see every employee money figure',
+			async (_label, metadata, query, read) => {
+				granted = EMPLOYEE_GRANTS;
+				request = { query };
+				const { repository, service } = serviceOver(metadata());
+
+				await expect(read(service, query)).rejects.toThrow(ForbiddenException);
+				expect(repository.findAndCount).not.toHaveBeenCalled();
+				expect(repository.findOne).not.toHaveBeenCalled();
+			}
+		);
+
+		it.each([PermissionsEnum.ORG_EMPLOYEES_EDIT, PermissionsEnum.CHANGE_SELECTED_EMPLOYEE])(
+			'lets a holder of %s run every one of them',
+			async (permission) => {
+				granted = [permission];
+				for (const [, metadata, query, read] of MONEY_CASES) {
+					request = { query };
+					const { service } = serviceOver(metadata());
+
+					await expect(read(service, query)).resolves.toBeDefined();
+				}
+			}
+		);
+
+		it.each([
+			['as an object', { averageIncome: true, user: { firstName: true } }],
+			['as a list', ['id', 'averageIncome', 'billRateValue']]
+		])(
+			"lets a caller select the employee list's own money columns %s: the answer keeps them for their own record only",
+			async (_label, select) => {
+				granted = EMPLOYEE_GRANTS;
+				request = { query: { select } };
+				const { repository, service } = serviceOver(EMPLOYEE());
+
+				await expect(service.findAll({ select } as any)).resolves.toEqual({ items: [], total: 0 });
+				expect(repository.findAndCount).toHaveBeenCalled();
+			}
+		);
+
+		it("keeps a time log's own rate open to every caller", async () => {
+			granted = EMPLOYEE_GRANTS;
+			const query = { where: { billRateValue: '95' }, order: { billRateCurrency: 'ASC' } };
+			request = { query };
+			const { repository, service } = serviceOver(TIME_LOG());
+
+			await expect(service.findAll(query as any)).resolves.toEqual({ items: [], total: 0 });
+			expect(repository.findAndCount).toHaveBeenCalled();
+		});
+
+		it("runs a service's own read of an employee's rate while the caller filters on other columns", async () => {
+			granted = EMPLOYEE_GRANTS;
+			request = { query: { where: { employee: { isActive: 'true' } } } };
+			const { service } = serviceOver(TIME_LOG());
+
+			const read = service.findAll({
+				where: { employee: { isActive: true } },
+				select: { id: true, employee: { id: true, billRateValue: true, billRateCurrency: true } }
+			} as any);
+
+			await expect(read).resolves.toEqual({ items: [], total: 0 });
+		});
+
+		it('names real columns of Employee', () => {
+			const storage = getMetadataArgsStorage();
+			const declared = storage.columns
+				.filter((column) => typeof column.target === 'function' && column.target.name === 'Employee')
+				.map((column) => column.propertyName);
+
+			expect([...EMPLOYEE_MONEY_KEYS]).toEqual([
+				'billRateValue',
+				'billRateCurrency',
+				'minimumBillingRate',
+				'averageIncome',
+				'averageExpenses',
+				'averageBonus'
+			]);
+			expect(EMPLOYEE_MONEY_COLUMNS.Employee).toBe(EMPLOYEE_MONEY_KEYS);
+			expect(declared).toEqual(expect.arrayContaining([...EMPLOYEE_MONEY_COLUMNS.Employee]));
 		});
 	});
 
