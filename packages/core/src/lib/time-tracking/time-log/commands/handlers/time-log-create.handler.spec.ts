@@ -2,6 +2,7 @@
 import '../../../../core/entities/internal';
 
 import { ITimeLog, TimeLogHistoryReasonEnum, TimeLogSourceEnum, TimeLogType } from '@gauzy/contracts';
+import { Logger } from '@nestjs/common';
 import { RequestContext } from '../../../../core/context';
 import { IntegrationMapSyncTimeLogCommand } from '../../../../integration-map/commands/integration-map.sync-time-log.command';
 import { IntegrationMapSyncTimeLogHandler } from '../../../../integration-map/commands/handlers/integration-map.sync-time-log.handler';
@@ -509,6 +510,29 @@ describe("TimeLogCreateHandler: a timer start's run is the only run going, on SQ
 		expect(repository.save.mock.invocationCallOrder[0]).toBeLessThan(
 			jest.mocked(recordTimeLogHistory).mock.invocationCallOrder[0]
 		);
+	});
+
+	it('logs a refile it cannot record there, and the start goes on with the run it wrote', async () => {
+		const { handler, repository } = createStart(0);
+		jest.mocked(recordTimeLogHistory).mockRejectedValueOnce(new Error('database is locked'));
+		const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+		// Resolves: the start is not refused for its history
+		await handler.execute(
+			new TimeLogCreateCommand(
+				input({
+					source: TimeLogSourceEnum.WEB_TIMER,
+					isRunning: true,
+					stoppedAt: STARTED_AT,
+					projectId: 'project-of-task'
+				}),
+				undefined,
+				{ isOnlyRun: true, refiledFromProjectId: 'project-sent' }
+			)
+		);
+
+		expect(repository.save).toHaveBeenCalledTimes(1);
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('database is locked'));
 	});
 
 	it('writes nothing and refuses the start while another run of the employee is still going', async () => {

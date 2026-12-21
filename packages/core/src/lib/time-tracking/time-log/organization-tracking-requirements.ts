@@ -167,7 +167,7 @@ export async function projectIdFollowingTask(
 		return { projectId };
 	}
 	const taskProjectId = await projectIdOfTask(manager, employee, taskId);
-	if (!taskProjectId || taskProjectId === projectId) {
+	if (!taskProjectId || isSameId(taskProjectId, projectId)) {
 		return { projectId };
 	}
 	return projectId ? { projectId: taskProjectId, refiledFromProjectId: projectId } : { projectId: taskProjectId };
@@ -198,12 +198,12 @@ export async function assertTaskInProject(
 	if (requirements?.timeFollowsTaskProject !== true || !taskId || !projectId) {
 		return;
 	}
-	const keepsStoredPair = !!stored && stored.taskId === taskId && stored.projectId === projectId;
+	const keepsStoredPair = !!stored && isSameId(stored.taskId, taskId) && isSameId(stored.projectId, projectId);
 	if (keepsStoredPair) {
 		return;
 	}
 	const taskProjectId = await projectIdOfTask(manager, employee, taskId);
-	if (!taskProjectId || taskProjectId === projectId) {
+	if (!taskProjectId || isSameId(taskProjectId, projectId)) {
 		return;
 	}
 	const names = {
@@ -216,6 +216,16 @@ export async function assertTaskInProject(
 		taskProjectId,
 		projectId
 	});
+}
+
+/**
+ * Whether two ids name one record: a UUID is read in any case, and the database gives it back in lowercase.
+ *
+ * @param a An id, as sent or stored.
+ * @param b Another.
+ */
+function isSameId(a: ID | null | undefined, b: ID | null | undefined): boolean {
+	return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
 }
 
 /**

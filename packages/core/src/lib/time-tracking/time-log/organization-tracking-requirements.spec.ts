@@ -396,6 +396,19 @@ describe('projectIdFollowingTask', () => {
 		expect(filing).toEqual({ projectId: 'project-web' });
 	});
 
+	it("keeps an entry sent with its task's project in another case as it is: one project, nothing moved", async () => {
+		const { manager } = managerOver(FOLLOW_STORE);
+
+		const filing = await projectIdFollowingTask(
+			manager,
+			EMPLOYEE,
+			{ taskId: 'task-1', projectId: 'PROJECT-WEB' },
+			FOLLOWS
+		);
+
+		expect(filing).toEqual({ projectId: 'PROJECT-WEB' });
+	});
+
 	it("files an entry sent without a project under its task's project, with nothing to say it moved", async () => {
 		const { manager } = managerOver(FOLLOW_STORE);
 
@@ -471,6 +484,10 @@ describe('assertTaskInProject', () => {
 
 	it.each(FOLLOWS_OFF)('accepts it while the switch is off (%p)', async (off) => {
 		expect(await mismatchOf(FOLLOW_STORE, { taskId: 'task-1', projectId: 'project-app' }, off)).toBeUndefined();
+	});
+
+	it("accepts an entry naming its task's project in another case", async () => {
+		expect(await mismatchOf(FOLLOW_STORE, { taskId: 'task-1', projectId: 'PROJECT-WEB' }, FOLLOWS)).toBeUndefined();
 	});
 
 	it.each([
