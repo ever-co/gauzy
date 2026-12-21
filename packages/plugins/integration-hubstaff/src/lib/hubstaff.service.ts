@@ -4,7 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
-import { EntityManager, FindOneOptions, In, Raw } from 'typeorm';
+import { Between, EntityManager, FindOneOptions, In, Raw } from 'typeorm';
 import { environment as env, isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { isEmpty, isNotEmpty, isObject } from '@gauzy/utils';
 import {
@@ -1318,6 +1318,7 @@ export class HubstaffService {
 				{
 					assertBeforeWrite: async (manager, current) => {
 						await this.assertImportMayChange(manager, current, importedAt.get(id));
+						await this.assertTimesheetOfStartOpen(manager, current, startedAt);
 						for (const joined of joining) {
 							await this.assertLockedImportMayChange(manager, joined, current.tenantId, importedAt.get(joined));
 						}
@@ -1413,6 +1414,36 @@ export class HubstaffService {
 			.getRepository(Timesheet)
 			.findOne({ where: { id: log.timesheetId }, ...rowLock() });
 		if (isLockedTimesheet(timesheet)) {
+			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.LOCKED);
+		}
+	}
+
+	/**
+	 * Refuses, in a write's transaction, growing a log back into a week whose timesheet of its person is approved or
+	 * billed: the platform's update files the log under the timesheet of its new start's week (in UTC, as it picks it).
+	 * The timesheets of that week are read under their lock, held to the end of the write.
+	 *
+	 * @throws HubstaffLogChangedSinceRead
+	 */
+	private async assertTimesheetOfStartOpen(
+		manager: EntityManager,
+		log: { employeeId?: ID; organizationId?: ID; tenantId?: ID },
+		startedAt: Date
+	): Promise<void> {
+		if (!log.employeeId) {
+			return;
+		}
+		const start = moment.utc(startedAt);
+		const week = Between(start.clone().startOf('week').toDate(), start.clone().endOf('week').toDate());
+		const person = { employeeId: log.employeeId, organizationId: log.organizationId, tenantId: log.tenantId };
+		const timesheets = await manager.getRepository(Timesheet).find({
+			where: [
+				{ ...person, startedAt: week },
+				{ ...person, stoppedAt: week }
+			],
+			...rowLock()
+		});
+		if (timesheets.some(isLockedTimesheet)) {
 			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.LOCKED);
 		}
 	}
