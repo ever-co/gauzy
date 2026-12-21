@@ -165,7 +165,8 @@ describe('HubstaffService — credentials never reach a log line or an exception
 				http as never,
 				async (ms: number) => void (clock += ms),
 				() => clock
-			)
+			),
+			{} as never
 		);
 	}
 

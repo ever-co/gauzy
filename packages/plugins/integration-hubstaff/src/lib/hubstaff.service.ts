@@ -4,6 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
+import { In, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import { environment as env } from '@gauzy/config';
 import { isEmpty, isNotEmpty, isObject } from '@gauzy/utils';
 import {
@@ -13,7 +14,6 @@ import {
 	IIntegrationMap,
 	IIntegrationSetting,
 	RolesEnum,
-	TimeLogType,
 	ContactType,
 	CurrenciesEnum,
 	ProjectBillingEnum,
@@ -22,7 +22,6 @@ import {
 	IDateRangeActivityFilter,
 	ComponentLayoutStyleEnum,
 	ActivityType,
-	IDateRange,
 	OrganizationProjectBudgetTypeEnum,
 	OrganizationContactBudgetTypeEnum,
 	IActivity,
@@ -54,16 +53,17 @@ import {
 	IntegrationTenantService,
 	IntegrationTenantSyncService,
 	IntegrationTenantUpdateOrCreateCommand,
+	TimeLogService,
 	OrganizationContactCreateCommand,
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
-	PROJECT_TIED_ENTITIES,
-	mergeOverlappingDateRanges
+	PROJECT_TIED_ENTITIES
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
 import {
 	describeHubstaffFailure,
 	formatHubstaffFailure,
+	HubstaffListTooLongException,
 	HubstaffRequestException,
 	keepHubstaffRefusal
 } from './hubstaff-error';
@@ -74,8 +74,15 @@ import {
 	HubstaffCredentialService,
 	IHubstaffAccessTokenResponse
 } from './hubstaff-credential.service';
-import { HubstaffApiClient } from './hubstaff-api.client';
+import { HUBSTAFF_MAX_PAGES, HubstaffApiClient, IHubstaffListBound } from './hubstaff-api.client';
 import { HubstaffWaitBudget } from './hubstaff-request-pacer';
+import {
+	activityWindows,
+	sessionsByProject,
+	sessionsFromSlots,
+	splitAtWindowEnd,
+	uniqueSlots
+} from './hubstaff-time-import';
 
 export type { HubstaffAccess, IHubstaffAccessTokenResponse } from './hubstaff-credential.service';
 
@@ -115,6 +122,14 @@ export function hubstaffSyncCounts(results: ReadonlyArray<Record<string, unknown
 	return counts;
 }
 
+/**
+ * Fails a read whose list reached {@link HUBSTAFF_MAX_PAGES}, so an import never ends as complete with part of a list:
+ * a shorter range reads fewer records.
+ */
+function refuseLongList(bound: IHubstaffListBound): never {
+	throw new HubstaffListTooLongException(bound.path.split('?')[0], HUBSTAFF_MAX_PAGES);
+}
+
 @Injectable()
 export class HubstaffService {
 	private readonly logger = new Logger(HubstaffService.name);
@@ -131,7 +146,8 @@ export class HubstaffService {
 		private readonly _integrationService: IntegrationService,
 		private readonly _integrationTenantSyncService: IntegrationTenantSyncService,
 		private readonly _credentials: HubstaffCredentialService,
-		private readonly _api: HubstaffApiClient
+		private readonly _api: HubstaffApiClient,
+		private readonly _timeLogService: TimeLogService
 	) {}
 
 	/**
@@ -157,15 +173,18 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Every record of a Hubstaff list, read page by page (at most 1,000 pages of Hubstaff's largest size).
+	 * Every record of a Hubstaff list, read page by page (at most 1,000 pages of Hubstaff's largest size). A longer
+	 * list fails the read: its first pages are never taken for all of it.
 	 *
 	 * @param path The list's path, with its own query if any.
 	 * @param member The member of the answer the records are in.
 	 * @param token The access the pages are read with.
+	 * @throws HttpException 422 for a list longer than the bound.
 	 */
 	private async readAll<T>(path: string, member: string, token: HubstaffAccess): Promise<T[]> {
 		const items: T[] = [];
-		for await (const page of this._api.pages<T>(path, member, (pagePath) => this.fetchIntegration(pagePath, token))) {
+		const read = (pagePath: string) => this.fetchIntegration(pagePath, token);
+		for await (const page of this._api.pages<T>(path, member, read, refuseLongList)) {
 			items.push(...page.items);
 		}
 		return items;
@@ -180,6 +199,7 @@ export class HubstaffService {
 	 * @param token The access the pages are read with.
 	 * @param process What to do with one page's records.
 	 * @returns What each page's processing answered, in page order.
+	 * @throws HttpException 422 for a list longer than 1,000 pages, once its first pages are processed.
 	 */
 	private async eachPage<T, R>(
 		path: string,
@@ -188,7 +208,8 @@ export class HubstaffService {
 		process: (items: T[]) => Promise<R>
 	): Promise<R[]> {
 		const results: R[] = [];
-		for await (const page of this._api.pages<T>(path, member, (pagePath) => this.fetchIntegration(pagePath, token))) {
+		const read = (pagePath: string) => this.fetchIntegration(pagePath, token);
+		for await (const page of this._api.pages<T>(path, member, read, refuseLongList)) {
 			if (page.items.length) {
 				results.push(await process(page.items));
 			}
@@ -856,6 +877,23 @@ export class HubstaffService {
 			for await (const timeLog of timeLogs) {
 				const { id, user_id, task_id, logType, startedAt, stoppedAt, timeSlots } = timeLog;
 				const employee = await this._getEmployeeByHubstaffUserId(user_id, token, integrationId, organizationId);
+
+				// Time imported before sessions were kept per person and task may already cover this one: it is not
+				// imported a second time over the same hours.
+				const covering = await this.earlierImportCovering(
+					String(id),
+					(timeSlots ?? []).map((slot: IHubstaffTimeSlotActivity) => String(slot.id)),
+					employee.gauzyId,
+					startedAt,
+					stoppedAt,
+					integrationId,
+					organizationId,
+					tenantId
+				);
+				if (covering) {
+					integratedTimeLogs.push(covering);
+					continue;
+				}
 				const { record } = await this._integrationMapService.findOneOrFailByOptions({
 					where: {
 						sourceId: task_id,
@@ -892,6 +930,105 @@ export class HubstaffService {
 			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.TIME_LOG}`);
 		}
+	}
+
+	/**
+	 * For a session whose id is not mapped yet: the time log this connection imported earlier for the same person over
+	 * all of its time, mapped now under the session's id as well, so nothing is created over it. Imports made before
+	 * sessions were kept per person and task stored a person's touching tasks (and other people's slots) as one log,
+	 * under another slot's id, and mapped each of its slots.
+	 *
+	 * Only such an import counts: one that mapped the session's own slots already. A log of other work stored over
+	 * the same time (another task the person switched to within a slot, imported in this run) holds none of them, and
+	 * the session gets its own log. A log over part of the session only does not hold it either.
+	 *
+	 * @returns The session's map to that time log, or `null` when the session is mapped already or no earlier import
+	 * of this connection covers it.
+	 */
+	private async earlierImportCovering(
+		sourceId: string,
+		slotIds: string[],
+		employeeId: ID,
+		startedAt: Date,
+		stoppedAt: Date,
+		integrationId: string,
+		organizationId: string,
+		tenantId: string
+	): Promise<IIntegrationMap | null> {
+		const own = await this._integrationMapService
+			.findOneByOptions({
+				where: { entity: IntegrationEntity.TIME_LOG, sourceId, integrationId, organizationId, tenantId }
+			})
+			.catch((error) => {
+				if (error instanceof NotFoundException) {
+					return null;
+				}
+				throw error;
+			});
+		if (own) {
+			return null;
+		}
+		const slotMaps = slotIds.length
+			? await this._integrationMapService.find({
+					where: {
+						entity: IntegrationEntity.TIME_SLOT,
+						integrationId,
+						organizationId,
+						tenantId,
+						sourceId: In(slotIds)
+					}
+			  })
+			: [];
+		if (!slotMaps.length) {
+			return null;
+		}
+		const sessionSlots = new Set(slotMaps.map(({ gauzyId }) => gauzyId));
+
+		// Only a log holding one of the session's slots: one of other work over the same time holds none of them
+		const overlapping = (
+			await this._timeLogService.typeOrmTimeLogRepository.find({
+				select: { id: true, timeSlots: { id: true } },
+				relations: { timeSlots: true },
+				where: {
+					tenantId,
+					organizationId,
+					employeeId,
+					source: TimeLogSourceEnum.HUBSTAFF,
+					startedAt: LessThanOrEqual(startedAt),
+					stoppedAt: MoreThanOrEqual(stoppedAt)
+				},
+				order: { startedAt: 'ASC' }
+			})
+		).filter(({ timeSlots = [] }) => timeSlots.some(({ id }) => sessionSlots.has(id)));
+		if (!overlapping.length) {
+			return null;
+		}
+		const maps = await this._integrationMapService.find({
+			where: {
+				entity: IntegrationEntity.TIME_LOG,
+				integrationId,
+				organizationId,
+				tenantId,
+				gauzyId: In(overlapping.map(({ id }) => id))
+			}
+		});
+		const imported = new Set(maps.map(({ gauzyId }) => gauzyId));
+		const log = overlapping.find(({ id }) => imported.has(id));
+		if (!log) {
+			return null;
+		}
+
+		this.logger.log(`Hubstaff time ${sourceId} is covered by time log ${log.id} imported earlier: nothing created`);
+		return await this._commandBus.execute(
+			new IntegrationMapSyncEntityCommand({
+				gauzyId: log.id,
+				sourceId,
+				entity: IntegrationEntity.TIME_LOG,
+				integrationId,
+				organizationId,
+				tenantId
+			})
+		);
 	}
 
 	/**
@@ -1375,57 +1512,62 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Auto sync activities (time slot) for separate projects.
+	 * Imports the tracked time of a Hubstaff organization's synced projects.
 	 *
-	 * @param {IIntegrationMap[]} projectsMap - Array of projects to sync activities for.
-	 * @param {string} integrationId - The ID of the integration.
-	 * @param {string} token - Access token for authentication with the third-party API.
-	 * @param {string} organizationId - The ID of the local organization in Gauzy.
-	 * @param {IDateRangeActivityFilter} dateRange - Date range filter for activities to sync.
-	 * @returns {Promise<IIntegrationMap[]>} - A promise that resolves to an array of integrated time logs.
-	 * @throws {HttpException|BadRequestException} - Throws an HTTP exception or bad request exception if the sync operation fails.
+	 * Activities are read for the whole Hubstaff organization in windows of at most seven days, each window read page
+	 * by page, whatever the range. Each person's slots of one project and task become that person's own sessions: two
+	 * people who tracked the same hour, or one person on two tasks, never share a time log. A session still going at the
+	 * end of a window is completed with the next window's slots before it is stored.
+	 *
+	 * @param projectsMap - The synced projects; slots of other projects are left out.
+	 * @param integrationId - The ID of the integration.
+	 * @param token - The access the activities are read with.
+	 * @param organizationId - The ID of the local organization in Gauzy.
+	 * @param dateRange - The range to import.
+	 * @param hubstaffOrganizationId - The Hubstaff organization the projects belong to.
+	 * @returns The integrated time logs.
 	 */
 	private async _handleActivities(
 		projectsMap: IIntegrationMap[],
 		integrationId: string,
 		token: HubstaffAccess,
 		organizationId: string,
-		dateRange: IDateRangeActivityFilter
+		dateRange: IDateRangeActivityFilter,
+		hubstaffOrganizationId: string
 	): Promise<IIntegrationMap[]> {
 		try {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
+			const projects = new Map(projectsMap.map((project) => [String(project.sourceId), project.gauzyId]));
+			const windows = activityWindows(start, end);
 
 			const integratedTimeLogs: IIntegrationMap[] = [];
+			let carried: IHubstaffTimeSlotActivity[] = [];
 
-			// Iterate over each project and fetch activities
-			for await (const project of projectsMap) {
-				// Every page of the range is read before the time logs are built: a session's slots can sit on two pages.
-				const activities = await this.readAll<IHubstaffTimeSlotActivity>(
-					`projects/${project.sourceId}/activities?time_slot[start]=${start}&time_slot[stop]=${end}`,
+			for (const [index, window] of windows.entries()) {
+				const slots = await this.readAll<IHubstaffTimeSlotActivity>(
+					`organizations/${hubstaffOrganizationId}/activities?time_slot[start]=${window.start}&time_slot[stop]=${window.stop}`,
 					'activities',
 					token
 				);
-
-				// Skip processing if activities array is empty
-				if (isEmpty(activities)) {
-					continue;
-				}
-
-				// Format fetched activities into time logs
-				const timeLogs = this.formatLogsFromSlots(activities);
-
-				// Sync formatted time logs with local database
-				const syncedTimeLogs = await this.syncTimeLogs(
-					timeLogs,
-					token,
-					integrationId,
-					organizationId,
-					project.gauzyId
+				const ofSyncedProjects = slots.filter((slot) => projects.has(String(slot.project_id)));
+				const { ready, open } = splitAtWindowEnd(
+					sessionsFromSlots(uniqueSlots([...carried, ...ofSyncedProjects])),
+					index === windows.length - 1 ? undefined : window.stop
 				);
+				carried = open.flatMap((session) => session.timeSlots);
 
-				// Collect integrated time logs
-				integratedTimeLogs.push(...syncedTimeLogs);
+				for (const [projectSourceId, sessions] of sessionsByProject(ready)) {
+					integratedTimeLogs.push(
+						...(await this.syncTimeLogs(
+							sessions,
+							token,
+							integrationId,
+							organizationId,
+							projects.get(projectSourceId)
+						))
+					);
+				}
 			}
 			return integratedTimeLogs;
 		} catch (error) {
@@ -1559,7 +1701,8 @@ export class HubstaffService {
 								integrationId,
 								token,
 								gauzyId,
-								dateRange
+								dateRange,
+								sourceId
 							);
 							activities.application = await this._handleAppActivities(
 								projectsMap,
@@ -1621,7 +1764,8 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Format Hubstaff time slot activities into structured time log entries.
+	 * Format Hubstaff time slot activities into structured time log entries: one per person, project and task for each
+	 * stretch of time their slots cover, so two people's slots never become one time log.
 	 *
 	 * @param {IHubstaffTimeSlotActivity[]} slots - Array of Hubstaff time slot activities.
 	 * @returns {any[]} - Array of structured time log entries.
@@ -1630,80 +1774,24 @@ export class HubstaffService {
 		if (isEmpty(slots)) {
 			return;
 		}
-
-		const range = [];
-		let i = 0;
-		while (slots[i]) {
-			const start = moment(slots[i].starts_at);
-			const end = moment(slots[i].starts_at).add(slots[i].tracked, 'seconds');
-
-			range.push({
-				start: start.toDate(),
-				end: end.toDate()
-			});
-			i++;
-		}
-
-		const timeLogs: Array<any> = [];
-		const dates: IDateRange[] = mergeOverlappingDateRanges(range);
-
-		if (isNotEmpty(dates)) {
-			dates.forEach(({ start, end }) => {
-				let i = 0;
-				const timeSlots = new Array();
-
-				while (slots[i]) {
-					const slotTime = moment(slots[i].starts_at);
-					if (slotTime.isBetween(moment(start), moment(end), null, '[]')) {
-						timeSlots.push(slots[i]);
-					}
-					i++;
-				}
-
-				const [activity] = this.getLogsActivityFromSlots(timeSlots);
-				timeLogs.push({
-					startedAt: start,
-					stoppedAt: end,
-					timeSlots,
-					...activity
-				});
-			});
-		}
-
-		return timeLogs;
+		return sessionsFromSlots(slots);
 	}
 
 	/**
-	 * Extracts logs activity from time slots.
+	 * Extracts logs activity from time slots: one entry per person, project and task for each stretch of time their slots
+	 * cover, never one person's entry holding another's slots.
 	 *
 	 * @param {IHubstaffTimeSlotActivity[]} timeSlots - Array of Hubstaff time slot activities.
 	 * @returns {IHubstaffLogFromTimeSlots[]} - Array of structured log activities.
 	 */
 	getLogsActivityFromSlots(timeSlots: IHubstaffTimeSlotActivity[]): IHubstaffLogFromTimeSlots[] {
-		const timeLogs = timeSlots.reduce((prev, current) => {
-			const prevLog = prev[current.date];
-			return {
-				...prev,
-				[current.date]: prevLog
-					? {
-							id: current.id,
-							date: current.date,
-							user_id: prevLog.user_id,
-							project_id: prevLog.project_id || null,
-							task_id: prevLog.task_id || null,
-							// this will take the last chunk(slot), maybe we should allow percentage for this, as one time log can have both manual and tracked
-							logType: current.client === 'windows' ? TimeLogType.TRACKED : TimeLogType.MANUAL
-					  }
-					: {
-							id: current.id,
-							date: current.date,
-							user_id: current.user_id,
-							project_id: current.project_id || null,
-							task_id: current.task_id || null,
-							logType: current.client === 'windows' ? TimeLogType.TRACKED : TimeLogType.MANUAL
-					  }
-			};
-		}, {});
-		return Object.values(timeLogs);
+		return sessionsFromSlots(timeSlots).map(({ id, date, user_id, project_id, task_id, logType }) => ({
+			id,
+			date: date as unknown as Date,
+			user_id,
+			project_id,
+			task_id,
+			logType
+		}));
 	}
 }
