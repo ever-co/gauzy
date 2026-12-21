@@ -15,6 +15,7 @@ import {
 	TimeSlot
 } from '@gauzy/core';
 import { HubstaffApiClient } from './hubstaff-api.client';
+import { HubstaffListTooLongException } from './hubstaff-error';
 import { HubstaffService, hubstaffSyncCounts, settledAll } from './hubstaff.service';
 
 /**
@@ -1267,6 +1268,23 @@ describe('HubstaffService — records are created once, one at a time', () => {
 		expect(await inRun(tasks)).toEqual(expect.objectContaining({ retryable: false }));
 		// Outside a run, the import fails as it did
 		expect(await projects().catch((error: unknown) => error)).not.toHaveProperty('retryable');
+	});
+
+	it('fails a run’s step for good once a Hubstaff list is too long to read whole', async () => {
+		const { service, execute } = build();
+
+		const failure = await service
+			.collectIssues(
+				() => undefined,
+				async () => {
+					throw new HubstaffListTooLongException('organizations/7/projects', 1000);
+				}
+			)
+			.catch((error: unknown) => error);
+
+		// It is as long the next time: a try would read its 1,000 pages again
+		expect(failure).toEqual(expect.objectContaining({ retryable: false, status: HttpStatus.UNPROCESSABLE_ENTITY }));
+		expect(execute).not.toHaveBeenCalled();
 	});
 
 	it('tries a run’s step again after a read of Hubstaff failed, which stored nothing', async () => {

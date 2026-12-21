@@ -1762,8 +1762,10 @@ export class HubstaffService {
 				try {
 					return await work();
 				} catch (error) {
-					// A record its import stored may have no map: tried again, the import would store it a second time
-					throw writes.unmapped ? notToBeTriedAgain(error) : error;
+					// A record its import stored may have no map: tried again, the import would store it a second time.
+					// A list too long to read whole is as long the next time, and each try reads all its pages again.
+					const again = !writes.unmapped && !(error instanceof HubstaffListTooLongException);
+					throw again ? error : notToBeTriedAgain(error);
 				}
 			})
 		);
