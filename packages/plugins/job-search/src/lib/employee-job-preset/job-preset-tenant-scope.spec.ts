@@ -31,6 +31,7 @@ jest.mock('@gauzy/core', () => {
 jest.mock('@gauzy/plugin-integration-ai', () => ({ GauzyAIService: class GauzyAIService {} }));
 
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Equal, IsNull, Or } from 'typeorm';
 import { CreateJobPresetCommand } from './commands/create-job-preset.command';
 import { SaveEmployeeCriterionCommand } from './commands/save-employee-criterion.command';
 import { SavePresetCriterionCommand } from './commands/save-preset-criterion.command';
@@ -171,7 +172,7 @@ describe('SaveEmployeeCriterionHandler', () => {
 		const handler = new SaveEmployeeCriterionHandler(
 			repository(employee) as any,
 			criteria as any,
-			{ syncGauzyEmployeeJobSearchCriteria: jest.fn() } as any,
+			{ replaceEmployeeSearchCriteria: jest.fn().mockResolvedValue('disabled') } as never,
 			presets as any
 		);
 		return { handler, criteria, presets };
@@ -203,9 +204,24 @@ describe('SaveEmployeeCriterionHandler', () => {
 		expect(criteria.findOneBy).toHaveBeenCalledWith({
 			id: 'foreign-criterion',
 			employeeId: 'employee-1',
+			organizationId: Or(Equal('organization-1'), IsNull()),
 			tenantId: 'tenant-1'
 		});
 		expect(criteria.save).not.toHaveBeenCalled();
+	});
+
+	it('normalizes a tenant-wide copy only after verifying its employee and tenant', async () => {
+		const legacy = { id: 'legacy', employeeId: 'employee-1', tenantId: 'tenant-1', organizationId: null };
+		const { handler, criteria } = build(null, legacy);
+		criteria.save.mockImplementationOnce((row) => Promise.resolve(row));
+		const result = await handler.execute(
+			new SaveEmployeeCriterionCommand({ id: legacy.id, employeeId: legacy.employeeId, keyword: 'x' } as never)
+		);
+		expect(criteria.findOneBy).toHaveBeenCalledWith({
+			...legacy,
+			organizationId: Or(Equal('organization-1'), IsNull())
+		});
+		expect(result).toMatchObject({ ...legacy, organizationId: 'organization-1' });
 	});
 
 	it('fails closed without a tenant, even when the body names one', async () => {

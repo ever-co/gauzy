@@ -8,6 +8,7 @@ import { EmployeeUpworkJobsSearchCriterion } from '../../employee-upwork-jobs-se
 import { JobPreset } from '../../job-preset.entity';
 import { SaveEmployeePresetCommand } from '../save-employee-preset.command';
 import { presetCriterionForEmployee } from './preset-criterion-for-employee';
+import { criterionOrganization, syncSavedCriteria } from './sync-saved-criteria';
 import { TypeOrmJobPresetRepository } from '../../repository/type-orm-job-preset.repository';
 import { TypeOrmEmployeeUpworkJobsSearchCriterionRepository } from '../../repository/type-orm-employee-upwork-jobs-search-criterion.repository';
 
@@ -37,7 +38,7 @@ export class SaveEmployeePresetHandler implements ICommandHandler<SaveEmployeePr
 		// search criteria (GHSA-44pv-34gx-q9p4 class), so the id must never be empty here.
 		const employeeId = RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)
 			? input.employeeId
-			: RequestContext.currentEmployeeId() ?? RequestContext.currentUser()?.employeeId;
+			: (RequestContext.currentEmployeeId() ?? RequestContext.currentUser()?.employeeId);
 		if (!employeeId) {
 			throw new BadRequestException('employeeId is required');
 		}
@@ -51,7 +52,7 @@ export class SaveEmployeePresetHandler implements ICommandHandler<SaveEmployeePr
 		// Find the employee with related data — scoped to the caller's tenant.
 		let employee = await this._typeOrmEmployeeRepository.findOne({
 			where: { id: employeeId, tenantId },
-			relations: parseFindOptionsRelations(['user', 'organization', 'customFields.jobPresets'])
+			relations: parseFindOptionsRelations(['customFields.jobPresets'])
 		});
 		if (!employee) {
 			throw new NotFoundException(`Employee with id ${employeeId} not found`);
@@ -64,29 +65,49 @@ export class SaveEmployeePresetHandler implements ICommandHandler<SaveEmployeePr
 			where: { id: In(jobPresetIds), tenantId },
 			relations: { jobPresetCriterions: true }
 		});
-		if (jobPresets.length !== jobPresetIds.length) {
+		if (
+			jobPresets.length !== jobPresetIds.length ||
+			jobPresets.some(
+				(preset) =>
+					(preset.organizationId && preset.organizationId !== employee.organizationId) ||
+					!Array.isArray(preset.jobPresetCriterions) ||
+					preset.jobPresetCriterions.some(
+						(item) =>
+							item.tenantId !== tenantId ||
+							(item.organizationId && item.organizationId !== employee.organizationId)
+					)
+			)
+		) {
 			throw new NotFoundException('Job preset not found');
 		}
 
 		// Map every preset's criteria to employee criterions
 		const employeeCriterions = jobPresets.flatMap((jobPreset) =>
 			(jobPreset.jobPresetCriterions ?? []).map(
-				(item) => new EmployeeUpworkJobsSearchCriterion(presetCriterionForEmployee(item, employeeId))
+				(item) =>
+					new EmployeeUpworkJobsSearchCriterion({
+						...presetCriterionForEmployee(item, employeeId),
+						tenantId,
+						organizationId: employee.organizationId
+					})
 			)
 		);
 
 		// Update employee custom fields with the (verified) job presets
 		employee.customFields['jobPresets'] = jobPresets.map(({ id }) => new JobPreset({ id }));
-		await this._typeOrmEmployeeRepository.save(employee);
-
-		// Delete existing employee job search criteria — for THIS employee of THIS tenant only.
-		await this._typeOrmEmployeeUpworkJobsSearchCriterionRepository.delete({ employeeId, tenantId });
-
-		// Save new employee job search criteria
-		await this._typeOrmEmployeeUpworkJobsSearchCriterionRepository.save(employeeCriterions);
-
-		// Sync Gauzy employee job search criteria
-		this._gauzyAIService.syncGauzyEmployeeJobSearchCriteria(employee, employeeCriterions);
+		// Commit the preset selection and its rows together. Keep network I/O out of this transaction.
+		await this._typeOrmEmployeeRepository.manager.transaction(async (manager) => {
+			await manager.save(employee);
+			const criteria = manager.getRepository(EmployeeUpworkJobsSearchCriterion);
+			await criteria.delete({ employeeId, tenantId, organizationId: criterionOrganization(employee.organizationId) });
+			await criteria.save(employeeCriterions);
+		});
+		await syncSavedCriteria(
+			this._gauzyAIService,
+			employee,
+			this._typeOrmEmployeeUpworkJobsSearchCriterionRepository,
+			employeeCriterions.length === 0
+		);
 
 		// Find the employee with related data
 		employee = await this._typeOrmEmployeeRepository.findOne({
