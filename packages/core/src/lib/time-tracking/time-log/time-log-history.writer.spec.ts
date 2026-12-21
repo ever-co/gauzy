@@ -85,6 +85,29 @@ describe('recordTimeLogHistory', () => {
 		expect(saved[0].updatedEntities).toEqual([{ taskId: { id: 'task-signup', name: 'Fix signup' } }]);
 	});
 
+	it('names the process that made a change, with no author employee, and keeps the owner and the reason', async () => {
+		const { manager, saved } = fakeManager();
+		const change = updatedChange(
+			{ startedAt: '2026-11-10T09:00:00Z', stoppedAt: '2026-11-10T10:00:00Z' },
+			{ startedAt: '2026-11-10T09:00:00Z', stoppedAt: '2026-11-10T10:30:00Z' }
+		);
+
+		await recordTimeLogHistory(manager as never, [
+			{
+				subject: SUBJECT,
+				change,
+				reason: 'Session continued',
+				actor: { type: ActorTypeEnum.System, name: 'Hubstaff sync' }
+			}
+		]);
+
+		expect(saved[0]).toMatchObject({
+			actorType: ActorTypeEnum.System,
+			data: { employeeId: 'employee-paul', reason: 'Session continued', actor: 'Hubstaff sync' },
+			employeeId: null
+		});
+	});
+
 	it('reads the names of deleted records too, and only in the entries tenant', async () => {
 		const { manager } = fakeManager();
 		const change = updatedChange({ taskId: 'task-login' }, { taskId: 'task-signup' });

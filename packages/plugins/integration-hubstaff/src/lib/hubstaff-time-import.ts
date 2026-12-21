@@ -200,3 +200,141 @@ export function uniqueSlots(slots: readonly IHubstaffTimeSlotActivity[]): IHubst
 		return true;
 	});
 }
+
+/** A Hubstaff time log stored for the person of a session, over or next to its time, as `planExtension` reads it. */
+export interface IHubstaffStoredLog {
+	readonly id: string;
+	readonly startedAt: Date;
+	readonly stoppedAt: Date;
+	/** Imported by this connection: one of its sessions is mapped to the log. */
+	readonly importedHere: boolean;
+	/** Of the session's project and task. */
+	readonly sameWork: boolean;
+	/** On an approved or billed timesheet. */
+	readonly locked: boolean;
+	/** Changed by a person since this connection last imported time into it. */
+	readonly edited: boolean;
+	/** Holds every one of the session's time slots, as this connection imported them before. */
+	readonly holdsSessionSlots: boolean;
+}
+
+/** Why a session leaves the stored time over it as it is, and is listed instead. */
+export enum HubstaffSessionIssue {
+	/** The time over it is a Hubstaff log of the same work that this connection did not import. */
+	NOT_IMPORTED_HERE = 'not-imported-here',
+	/** The log over it is on an approved or billed timesheet. */
+	LOCKED = 'locked',
+	/** The log over it was changed by a person after it was imported. */
+	EDITED = 'edited',
+	/** One of its time slots could not be saved: it is not marked imported, and the next import tries it again. */
+	SLOTS_NOT_SAVED = 'slots-not-saved'
+}
+
+/** What a session does to the person's stored time (see `planExtension`). */
+export type HubstaffSessionPlan =
+	/** No imported log of the same work is over or next to it: a log of its own. */
+	| { readonly kind: 'create' }
+	/** A log imported here already holds its time: the session is mapped to it, and nothing else changes. */
+	| { readonly kind: 'covered'; readonly log: IHubstaffStoredLog }
+	/** One imported log of the same work is over or next to it: that log grows to hold both. */
+	| { readonly kind: 'extend'; readonly log: IHubstaffStoredLog; readonly startedAt: Date; readonly stoppedAt: Date }
+	/** It bridges imported logs of the same work: the first grows over all of them, the others are deleted (soft). */
+	| {
+			readonly kind: 'merge';
+			readonly keep: IHubstaffStoredLog;
+			readonly remove: readonly IHubstaffStoredLog[];
+			readonly startedAt: Date;
+			readonly stoppedAt: Date;
+	  }
+	/** A log over its time may not be changed: nothing is written, and the session is listed with the reason. */
+	| { readonly kind: 'skip'; readonly reason: HubstaffSessionIssue; readonly logs: readonly IHubstaffStoredLog[] };
+
+/**
+ * Plans what a session does to the Hubstaff time already stored for its person, so that one person's time is never
+ * stored twice and an import never changes time it must not:
+ *
+ * - a log this connection imported for the same work that holds all of the session's time holds it already (the
+ *   same window imported again); when other logs it imported for that work still lie over that log, a merge grew it
+ *   over them and stopped before deleting them, and the merge is finished: they are joined into it, unless one of
+ *   them, or it, may not change, in which case they are left as they are;
+ * - a log this connection imported for other work holds the session already when it holds all of the session's time
+ *   and the session's own slots, as this connection imported them: imports made before time was kept per person and
+ *   task stored touching tasks as one log, and the session is mapped to that log. A log of other work that holds
+ *   less, or not the session's slots (another task's log, stored by this import over the same time), holds nothing
+ *   of it;
+ * - a Hubstaff log of the same work over the session's time that this connection did not import is never changed;
+ * - a log on an approved or billed timesheet, or one a person changed after its import, is never changed: over the
+ *   session's time it stops the session, whatever its work (the session would add time to an approved week, or over a
+ *   person's change), and next to it the session is stored beside it;
+ * - otherwise the imported logs of the same work over and next to the session grow into one log over all of them.
+ *
+ * @param session The session's time.
+ * @param stored The person's Hubstaff logs over or next to that time.
+ */
+export function planExtension(
+	session: { readonly startedAt: Date; readonly stoppedAt: Date },
+	stored: readonly IHubstaffStoredLog[]
+): HubstaffSessionPlan {
+	const start = session.startedAt.getTime();
+	const stop = session.stoppedAt.getTime();
+	const overlaps = (log: IHubstaffStoredLog) => log.startedAt.getTime() < stop && log.stoppedAt.getTime() > start;
+	const touches = (log: IHubstaffStoredLog) => log.startedAt.getTime() <= stop && log.stoppedAt.getTime() >= start;
+	const holds = (log: IHubstaffStoredLog) => log.startedAt.getTime() <= start && log.stoppedAt.getTime() >= stop;
+	const byStart = (a: IHubstaffStoredLog, b: IHubstaffStoredLog) =>
+		a.startedAt.getTime() - b.startedAt.getTime() || a.id.localeCompare(b.id);
+
+	const sorted = [...stored].sort(byStart);
+	const sameWork = sorted.filter((log) => log.sameWork && touches(log));
+	const mine = sameWork.filter((log) => log.importedHere);
+	const holding = mine.find(holds);
+	if (holding) {
+		const under = mine.filter(
+			(log) =>
+				log.id !== holding.id &&
+				log.startedAt.getTime() < holding.stoppedAt.getTime() &&
+				log.stoppedAt.getTime() > holding.startedAt.getTime()
+		);
+		const finishes = under.length > 0 && [holding, ...under].every((log) => !log.locked && !log.edited);
+		if (!finishes) {
+			return { kind: 'covered', log: holding };
+		}
+		return {
+			kind: 'merge',
+			keep: holding,
+			remove: under,
+			startedAt: new Date(Math.min(...[holding, ...under].map((log) => log.startedAt.getTime()))),
+			stoppedAt: new Date(Math.max(...[holding, ...under].map((log) => log.stoppedAt.getTime())))
+		};
+	}
+	const combined = sorted.find((log) => log.importedHere && !log.sameWork && holds(log) && log.holdsSessionSlots);
+	if (combined) {
+		return { kind: 'covered', log: combined };
+	}
+
+	const foreign = sameWork.filter((log) => !log.importedHere && overlaps(log));
+	if (foreign.length) {
+		return { kind: 'skip', reason: HubstaffSessionIssue.NOT_IMPORTED_HERE, logs: foreign };
+	}
+	// Of any work: storing the session beside a log of other work changes none of that log, but would still add time to
+	// an approved week, or over a person's change
+	const locked = sorted.filter((log) => log.locked && overlaps(log));
+	if (locked.length) {
+		return { kind: 'skip', reason: HubstaffSessionIssue.LOCKED, logs: locked };
+	}
+	const edited = sorted.filter((log) => log.edited && overlaps(log));
+	if (edited.length) {
+		return { kind: 'skip', reason: HubstaffSessionIssue.EDITED, logs: edited };
+	}
+
+	// A locked or edited log only next to the session keeps its time; the session is stored beside it
+	const growing = mine.filter((log) => !log.locked && !log.edited);
+	if (!growing.length) {
+		return { kind: 'create' };
+	}
+	const startedAt = new Date(Math.min(start, ...growing.map((log) => log.startedAt.getTime())));
+	const stoppedAt = new Date(Math.max(stop, ...growing.map((log) => log.stoppedAt.getTime())));
+	const [keep, ...remove] = growing;
+	return remove.length
+		? { kind: 'merge', keep, remove, startedAt, stoppedAt }
+		: { kind: 'extend', log: keep, startedAt, stoppedAt };
+}
