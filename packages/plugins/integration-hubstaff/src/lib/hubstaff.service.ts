@@ -614,13 +614,16 @@ export class HubstaffService {
 	}
 
 	/**
-	 * The map of a Hubstaff organization in this connection, whichever organization it was mapped from, and its
-	 * organization when it is still here.
+	 * The first map of a Hubstaff organization in this connection, whichever organization it was mapped from, and its
+	 * organization when it is still here. The first map is found outside the caller's organization boundary (only its
+	 * id is read there), then read inside it: a later map made from another organization, which the boundary may show
+	 * alone, does not replace it.
 	 *
 	 * @param sourceId The Hubstaff organization.
 	 * @param integrationId The connection.
 	 * @param tenantId The tenant.
 	 * @returns The map, or `null` when the Hubstaff organization was never mapped; a failed lookup throws.
+	 * @throws ForbiddenException when the first map is outside the caller's organization boundary.
 	 */
 	private async mappedOrganization(
 		sourceId: string,
@@ -628,23 +631,22 @@ export class HubstaffService {
 		tenantId: string
 	): Promise<{ map: IIntegrationMap; organization: IOrganization | null } | null> {
 		const where = { entity: IntegrationEntity.ORGANIZATION, sourceId, integrationId, tenantId };
+		const first = await runOutsideOrganizationBoundary(() =>
+			this._integrationMapService.findOneByOptions({ where, select: { id: true }, order: { createdAt: 'ASC' } })
+		).catch(absentAsNull);
+		if (!first) {
+			return null;
+		}
 		const map = await this._integrationMapService
-			.findOneByOptions({ where, order: { createdAt: 'ASC' } })
+			.findOneByOptions({ where: { ...where, id: first.id } })
 			.catch(absentAsNull);
 		if (!map) {
-			// Not mapped inside the caller's organization boundary. Mapped outside it, a new organization would be a
-			// second one for the same Hubstaff organization: the sync is refused, and the earlier organization is not
-			// reached (only whether such a map exists is read).
-			const elsewhere = await runOutsideOrganizationBoundary(() =>
-				this._integrationMapService.findOneByOptions({ where, select: { id: true } })
-			).catch(absentAsNull);
-			if (elsewhere) {
-				throw new ForbiddenException(
-					'This Hubstaff organization is mapped to an organization you cannot reach: ' +
-						'ask an administrator to sync it'
-				);
-			}
-			return null;
+			// Mapped to an organization outside the caller's boundary: a new organization would be a second one for the
+			// same Hubstaff organization, so the sync is refused, and the earlier organization is not reached
+			throw new ForbiddenException(
+				'This Hubstaff organization is mapped to an organization you cannot reach: ' +
+					'ask an administrator to sync it'
+			);
 		}
 		const organization = await this._organizationService
 			.findOneByOptions({ where: { id: map.gauzyId, tenantId } })
