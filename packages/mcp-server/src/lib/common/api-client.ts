@@ -29,8 +29,8 @@ const DEFAULT_AUTH_WAIT_MS = 30000;
 
 /** What the client keeps on a request about the login it was sent with */
 interface IAuthRequestConfig extends InternalAxiosRequestConfig {
-	/** Sent again after its 401 had GAUZY_API_TOKEN exchanged again */
-	isRetryAfterApiTokenExchange?: boolean;
+	/** Sent again after its 401 had the token renewed: refreshed, or GAUZY_API_TOKEN exchanged again */
+	isRetryAfterTokenRenewal?: boolean;
 	/** Sent while a sign-in or a token refresh was still in flight after this long a wait, in milliseconds */
 	authStillPendingAfterMs?: number;
 }
@@ -110,8 +110,9 @@ export class GauzyApiClient {
 					!error.config?.url?.includes('/auth/')
 				) {
 					const config = error.config as IAuthRequestConfig | undefined;
-					// A login from GAUZY_API_TOKEN is exchanged again once per request: the answer to the retry stands
-					if (config?.isRetryAfterApiTokenExchange) {
+					// A token is renewed once per request: the answer to the retry stands. A route that refuses every
+					// token was otherwise refreshed and sent again without end.
+					if (config?.isRetryAfterTokenRenewal) {
 						return Promise.reject(error);
 					}
 
@@ -119,15 +120,16 @@ export class GauzyApiClient {
 						logger.warn('🔄 Received 401, attempting token refresh...');
 					}
 
-					const refreshed = await authManager.refreshToken();
+					// Another request refused with the same token may have started the refresh already: this one waits
+					// for it, no longer than it may wait for a sign-in in flight, and is sent again with what it gives
+					const waitMs = config ? this.getAuthWaitTimeout(config) : DEFAULT_AUTH_WAIT_MS;
+					const refreshed = await authManager.renewRefusedToken(waitMs);
 					if (refreshed && error.config) {
 						// Retry the original request with the new token
 						const token = authManager.getAccessToken();
 						if (token) {
 							error.config.headers.Authorization = `Bearer ${token}`;
-							if (authManager.isApiTokenLogin()) {
-								config.isRetryAfterApiTokenExchange = true;
-							}
+							config.isRetryAfterTokenRenewal = true;
 							return this.client.request(error.config);
 						}
 					}
@@ -223,12 +225,9 @@ export class GauzyApiClient {
 			if (success || email || password) {
 				return { success };
 			}
-			// Signed in with the configured credentials: when they hold GAUZY_API_TOKEN, say why it gave no session
-			const apiTokenError = authManager.getApiTokenError();
-			if (apiTokenError) {
-				return { success, error: apiTokenError };
-			}
-			return { success };
+			// Signed in with the configured credentials (GAUZY_API_TOKEN, or GAUZY_AUTH_EMAIL and GAUZY_AUTH_PASSWORD):
+			// say why they gave no session
+			return { success, error: authManager.describeConfiguredSignInFailure() };
 		} catch (error) {
 			const errorMessage = error instanceof Error ? error.message : 'Login failed';
 			return { success: false, error: errorMessage };

@@ -29,6 +29,7 @@ import {
 	TimeLogSourceEnum,
 	IIntegrationEntitySetting,
 	IDateRangeActivityFilter,
+	ITimeLog,
 	ComponentLayoutStyleEnum,
 	ActivityType,
 	OrganizationProjectBudgetTypeEnum,
@@ -88,6 +89,7 @@ import {
 	formatHubstaffFailure,
 	HubstaffListTooLongException,
 	HubstaffRequestException,
+	isHubstaffRefusal,
 	keepHubstaffRefusal
 } from './hubstaff-error';
 import {
@@ -211,16 +213,20 @@ const RUN_WRITES = new AsyncLocalStorage<{ unmapped: boolean }>();
 
 /**
  * Waits for every one of some imports started together, then fails with the first failure, if any: no import goes on
- * after the step it belongs to failed, while the step is tried again or the run ends.
+ * after the step it belongs to failed, while the step is tried again or the run ends. A refusal of Hubstaff's
+ * ({@link isHubstaffRefusal}) comes before any other failure, in whichever import: it decides how the run ends (the
+ * connection is to be authorized again, a limit waited out), where another failure is tried again.
  *
  * @param work The imports.
  * @returns What each answered, in order.
  */
 export async function settledAll<T>(work: Iterable<Promise<T>>): Promise<T[]> {
 	const results = await Promise.allSettled(work);
-	const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
-	if (failed) {
-		throw failed.reason;
+	const failures = results
+		.filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+		.map(({ reason }) => reason);
+	if (failures.length) {
+		throw failures.find(isHubstaffRefusal) ?? failures[0];
 	}
 	return results.map((result) => (result as PromiseFulfilledResult<T>).value);
 }
@@ -743,13 +749,16 @@ export class HubstaffService {
 	}
 
 	/**
-	 * The map of a Hubstaff organization in this connection, whichever organization it was mapped from, and its
-	 * organization when it is still here.
+	 * The first map of a Hubstaff organization in this connection, whichever organization it was mapped from, and its
+	 * organization when it is still here. The first map is found outside the caller's organization boundary (only its
+	 * id is read there), then read inside it: a later map made from another organization, which the boundary may show
+	 * alone, does not replace it.
 	 *
 	 * @param sourceId The Hubstaff organization.
 	 * @param integrationId The connection.
 	 * @param tenantId The tenant.
 	 * @returns The map, or `null` when the Hubstaff organization was never mapped; a failed lookup throws.
+	 * @throws ForbiddenException when the first map is outside the caller's organization boundary.
 	 */
 	private async mappedOrganization(
 		sourceId: string,
@@ -757,23 +766,22 @@ export class HubstaffService {
 		tenantId: string
 	): Promise<{ map: IIntegrationMap; organization: IOrganization | null } | null> {
 		const where = { entity: IntegrationEntity.ORGANIZATION, sourceId, integrationId, tenantId };
+		const first = await runOutsideOrganizationBoundary(() =>
+			this._integrationMapService.findOneByOptions({ where, select: { id: true }, order: { createdAt: 'ASC' } })
+		).catch(absentAsNull);
+		if (!first) {
+			return null;
+		}
 		const map = await this._integrationMapService
-			.findOneByOptions({ where, order: { createdAt: 'ASC' } })
+			.findOneByOptions({ where: { ...where, id: first.id } })
 			.catch(absentAsNull);
 		if (!map) {
-			// Not mapped inside the caller's organization boundary. Mapped outside it, a new organization would be a
-			// second one for the same Hubstaff organization: the sync is refused, and the earlier organization is not
-			// reached (only whether such a map exists is read).
-			const elsewhere = await runOutsideOrganizationBoundary(() =>
-				this._integrationMapService.findOneByOptions({ where, select: { id: true } })
-			).catch(absentAsNull);
-			if (elsewhere) {
-				throw new ForbiddenException(
-					'This Hubstaff organization is mapped to an organization you cannot reach: ' +
-						'ask an administrator to sync it'
-				);
-			}
-			return null;
+			// Mapped to an organization outside the caller's boundary: a new organization would be a second one for the
+			// same Hubstaff organization, so the sync is refused, and the earlier organization is not reached
+			throw new ForbiddenException(
+				'This Hubstaff organization is mapped to an organization you cannot reach: ' +
+					'ask an administrator to sync it'
+			);
 		}
 		const organization = await this._organizationService
 			.findOneByOptions({ where: { id: map.gauzyId, tenantId } })
@@ -1201,6 +1209,10 @@ export class HubstaffService {
 			case 'covered':
 				return this.mapSessionTo(session.sourceId, plan.log.id, scope, own);
 			case 'skip':
+				// Slots an earlier import of the session made and could not take back (a refused growth whose cleanup
+				// failed) still count in the timesheet's totals: taken back now, those no log holds
+				const left = await this.liveSlotsOf(session.timeSlots, scope);
+				await this.dropTimeSlots([...new Set(left.values())], scope);
 				this.noteSessionLeft(session, plan.reason, plan.logs.map(({ id }) => id));
 				return null;
 			default: {
@@ -1390,7 +1402,10 @@ export class HubstaffService {
 			new TimeLogUpdateCommand(
 				{ startedAt, stoppedAt },
 				id,
-				null,
+				// The growth makes no slot of its own (its slots are linked in its checked write): the platform then
+				// saves nothing more after that write, where a save of the row it read back would put back what was
+				// changed in between
+				true,
 				false,
 				{ actor: HUBSTAFF_SYNC_ACTOR, reason: 'The Hubstaff session continued' },
 				false,
@@ -1451,7 +1466,23 @@ export class HubstaffService {
 						for (const log of locked) {
 							await this.assertImportMayChange(manager, log, importedAt.get(log.id));
 						}
-						await this.assertLockedImportMayChange(manager, keepId, scope.tenantId, grownAt.getTime());
+						const kept = await this.assertLockedImportMayChange(
+							manager,
+							keepId,
+							scope.tenantId,
+							grownAt.getTime()
+						);
+						// A log grown since by another import, whose stamp can read the same within its second,
+						// holds time the kept log does not: it is not deleted
+						const keptFrom = new Date(kept.startedAt).getTime();
+						const keptTo = new Date(kept.stoppedAt).getTime();
+						const outside = locked.some(
+							({ startedAt, stoppedAt }) =>
+								new Date(startedAt).getTime() < keptFrom || new Date(stoppedAt).getTime() > keptTo
+						);
+						if (outside) {
+							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+						}
 						// In the deletion's own write: the logs are deleted and their maps point at the kept log, or
 						// neither. A map left on a deleted log would read as a log a person deleted.
 						await this.repointTimeLogMaps(manager, lockedIds, keepId, scope);
@@ -1465,6 +1496,7 @@ export class HubstaffService {
 	 * Reads a log under its lock in a write's transaction and refuses a change by the import to it, as
 	 * `assertImportMayChange` does; a log deleted meanwhile is refused as changed.
 	 *
+	 * @returns The log as read under its lock.
 	 * @throws HubstaffLogChangedSinceRead
 	 */
 	private async assertLockedImportMayChange(
@@ -1472,7 +1504,7 @@ export class HubstaffService {
 		id: ID,
 		tenantId: ID,
 		importedAt: number | undefined
-	): Promise<void> {
+	): Promise<ITimeLog> {
 		const log = await manager
 			.getRepository(this._timeLogService.typeOrmTimeLogRepository.target)
 			.findOne({ where: { id, tenantId }, ...rowLock() });
@@ -1480,6 +1512,7 @@ export class HubstaffService {
 			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
 		}
 		await this.assertImportMayChange(manager, log, importedAt);
+		return log;
 	}
 
 	/**
@@ -1538,7 +1571,13 @@ export class HubstaffService {
 		}
 	}
 
-	/** Links time slots to a log, in a write's transaction; the ones it holds already are left as they are. */
+	/**
+	 * Links time slots to a log, in a write's transaction; the ones it holds already are left as they are. The others
+	 * are read under their lock first, as the cleanup (`dropTimeSlots`) reads them: one it deleted is not linked, and
+	 * the write is refused. A cleanup that comes after sees them held.
+	 *
+	 * @throws HubstaffLogChangedSinceRead when one of them was deleted.
+	 */
 	private async linkTimeSlots(manager: EntityManager, logId: ID, slotIds: ID[]): Promise<void> {
 		const wanted = [...new Set(slotIds.filter(Boolean))];
 		if (!wanted.length) {
@@ -1549,6 +1588,12 @@ export class HubstaffService {
 		const linked = new Set((await relation.loadMany<{ id: ID }>()).map(({ id }) => id));
 		const missing = wanted.filter((id) => !linked.has(id));
 		if (missing.length) {
+			const live = await manager
+				.getRepository(TimeSlot)
+				.find({ where: { id: In(missing) }, select: { id: true }, ...rowLock() });
+			if (live.length < missing.length) {
+				throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.SLOTS_NOT_SAVED);
+			}
 			await relation.add(missing);
 		}
 	}
@@ -1635,6 +1680,10 @@ export class HubstaffService {
 		try {
 			const manager = this._timeLogService.typeOrmTimeLogRepository.manager;
 			await manager.transaction(async (transaction) => {
+				// Under their lock, as a growth links them (`linkTimeSlots`): one linked meanwhile is seen held
+				await transaction
+					.getRepository(TimeSlot)
+					.find({ where: { id: In(ids), tenantId }, select: { id: true }, ...rowLock() });
 				const slots = await transaction.getRepository(TimeSlot).find({
 					where: { id: In(ids), tenantId },
 					relations: { timeLogs: true }

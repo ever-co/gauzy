@@ -68,6 +68,7 @@ import {
 	removeMainListener,
 	removeTimerListener,
 	setupAkitaStorageHandler,
+	setupDesktopAuthTokenSync,
 	TranslateLoader,
 	TranslateService,
 	TrayIconFactory,
@@ -548,6 +549,9 @@ app.on('ready', async () => {
 	await setupDatabase();
 	setAppVersion(configs);
 	initialAppMenu();
+	// Before any window loads: a window starting with a stored sign-in refreshes an expired access token at once,
+	// and only the token sync keeps two windows from refreshing the same refresh token (the API refuses the second)
+	setupDesktopAuthTokenSync();
 	try {
 		await checkOfflineMode(configs);
 		timeTrackerWindow = await createTimeTrackerWindow(

@@ -9,13 +9,21 @@ import { AuthTokenSync } from './auth-token-sync';
 export class AuthIPCHandler {
 	private onAuthStateChanged?: (isAuthenticated: boolean, authData?: any) => void;
 	private readonly tokenSync: AuthTokenSync;
+	/** Whether the token sync is this handler's own, set up and removed with it, or the app's (left set up). */
+	private readonly ownsTokenSync: boolean;
 
+	/**
+	 * @param appTokenSync The app's token sync ({@link AuthTokenSync.setupForApp}), set up before the windows load;
+	 * without it the handler sets up its own.
+	 */
 	constructor(
 		private windowService: IWindowService,
 		private store: IConfigStore,
-		private authHandler: AuthenticationHandler
+		private authHandler: AuthenticationHandler,
+		appTokenSync?: AuthTokenSync
 	) {
-		this.tokenSync = new AuthTokenSync(store, windowService);
+		this.tokenSync = appTokenSync ?? new AuthTokenSync(store, windowService);
+		this.ownsTokenSync = !appTokenSync;
 	}
 
 	onAuthChange(callback: (isAuthenticated: boolean, authData?: any) => void): void {
@@ -25,7 +33,10 @@ export class AuthIPCHandler {
 	setupHandlers(): void {
 		this.setupAuthSuccessHandler();
 		this.setupLogoutHandlers();
-		this.tokenSync.setupHandlers();
+		// The app's one is set up already: setting it up again would end the turn of a refresh running meanwhile
+		if (this.ownsTokenSync) {
+			this.tokenSync.setupHandlers();
+		}
 	}
 
 	private setupAuthSuccessHandler(): void {
@@ -156,6 +167,8 @@ export class AuthIPCHandler {
 		ipcMain.removeHandler('AUTH_SUCCESS_SAVE');
 		ipcMain.removeAllListeners('logout');
 		ipcMain.removeHandler('FINAL_LOGOUT');
-		this.tokenSync.removeHandlers();
+		if (this.ownsTokenSync) {
+			this.tokenSync.removeHandlers();
+		}
 	}
 }
