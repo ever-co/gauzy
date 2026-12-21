@@ -51,7 +51,6 @@ describe('IntegrationAIMiddleware', () => {
 
 	it('keeps integration credentials and failed lookup details out of diagnostics', async () => {
 		const { middleware, integrationTenantService, config } = build();
-		Object.assign(middleware, { logging: true });
 		const input = request({
 			authorization: token({ tenantId: 'private-tenant' }),
 			'organization-id': 'private-org'

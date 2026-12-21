@@ -7,6 +7,8 @@ import { Observable, defer, firstValueFrom } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import {
 	CreateEmployeeJobApplication,
+	type CreateManyUpworkJobsSearchCriteriaMutation,
+	type DeleteManyUpworkJobsSearchCriteriaMutation,
 	User,
 	Employee,
 	EmployeeJobPostsQuery,
@@ -51,6 +53,13 @@ import { AxiosRequestHeaders, HttpMethodEnum } from './configuration.interface';
  */
 function graphQLErrorsOf(result: { error?: unknown }): ReadonlyArray<GraphQLFormattedError> {
 	return CombinedGraphQLErrors.is(result.error) ? result.error.errors : [];
+}
+
+// Partial data does not confirm a write. Apollo 4 reports error, while wire results can include errors.
+function mutationFailed(result: { error?: unknown; errors?: unknown }): boolean {
+	return (
+		result.error != null || (result.errors != null && (!Array.isArray(result.errors) || result.errors.length > 0))
+	);
 }
 
 export interface ImageAnalysisResult {
@@ -638,7 +647,7 @@ export class GauzyAIService {
 				}
 			`;
 
-			await this.mutate({
+			const deletion = await this.mutate<DeleteManyUpworkJobsSearchCriteriaMutation>({
 				mutation: deleteAllCriteriaMutation,
 				variables: {
 					input: {
@@ -657,7 +666,17 @@ export class GauzyAIService {
 				}
 			});
 
-			// now let's create new criteria in Gauzy AI based on Gauzy criterions data
+			const deleted = deletion.data?.deleteManyUpworkJobsSearchCriteria?.deletedCount;
+			// A new employee has zero rows. Missing or invalid counts must stop replacement.
+			if (
+				mutationFailed(deletion) ||
+				typeof deleted !== 'number' ||
+				!Number.isSafeInteger(deleted) ||
+				deleted < 0
+			) {
+				this._logger.warn('Employee search criteria deletion was not confirmed.');
+				return false;
+			}
 
 			if (criteria && criteria.length > 0) {
 				const gauzyAICriteria: UpworkJobsSearchCriterion[] = [];
@@ -684,7 +703,7 @@ export class GauzyAIService {
 					}
 				`;
 
-				await this.mutate({
+				const creation = await this.mutate<CreateManyUpworkJobsSearchCriteriaMutation>({
 					mutation: createManyUpworkJobsSearchCriteriaMutation,
 					variables: {
 						input: {
@@ -692,6 +711,17 @@ export class GauzyAIService {
 						}
 					}
 				});
+				const created = creation.data?.createManyUpworkJobsSearchCriteria;
+				if (
+					mutationFailed(creation) ||
+					!Array.isArray(created) ||
+					created.length !== gauzyAICriteria.length ||
+					created.some((row) => typeof row?.id !== 'string' || !row.id.trim()) ||
+					new Set(created.map((row) => row.id)).size !== created.length
+				) {
+					this._logger.warn('Employee search criteria creation was not confirmed.');
+					return false;
+				}
 			}
 
 			return true;
