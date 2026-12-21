@@ -3,7 +3,14 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, from, Observable, throwError } from 'rxjs';
 import { tap, catchError, switchMap } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
-import { ITask, IGetTaskOptions, IGetTaskByEmployeeOptions, IPagination, IEmployee } from '@gauzy/contracts';
+import {
+	ITask,
+	IGetTaskOptions,
+	IGetTaskByEmployeeOptions,
+	IPagination,
+	IEmployee,
+	IOrganization
+} from '@gauzy/contracts';
 import { API_PREFIX, toParams } from '@gauzy/ui-core/common';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { ToastrService } from '../notification';
@@ -98,9 +105,14 @@ export class TasksService extends TranslationBaseComponent {
 	 * Deletes a task: to the trash where the platform keeps one (`GAUZY_TASK_TRASH_ENABLED`, learned from one read of
 	 * the trash per organization), for good otherwise, as before. When the platform gives no clear answer about its
 	 * trash, nothing is deleted and the error is shown: a passing failure never deletes a task for good.
+	 *
+	 * @param organization The task's organization, whose trash decides the path. Defaults to the selected one; a
+	 * caller that asked for a confirmation passes the organization it asked in.
 	 */
-	deleteTask(id: string): Observable<void> {
-		const organization = this._store?.selectedOrganization;
+	deleteTask(
+		id: string,
+		organization: Pick<IOrganization, 'id' | 'tenantId'> = this._store?.selectedOrganization
+	): Observable<void> {
 		const hasTrash = this._trash
 			? this._trash.isEnabled(organization?.id, organization?.tenantId ?? this._store?.user?.tenantId)
 			: Promise.resolve(false);
