@@ -7837,5 +7837,19 @@
 		"ERROR": {
 			"LOAD_FAILED": "Failed to load favorites"
 		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Our Terms of Service have changed",
+		"NEW_VERSION": "There is a new version. Please read it.",
+		"READ": "Read the new Terms",
+		"CHANGES": "What changes",
+		"ACCEPT": "Accept",
+		"ACCEPTING": "Accepting…",
+		"LATER": "Later",
+		"ACCEPT_FAILED": "We could not record your acceptance. Please try again.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "They name security incidents in the warranty and liability sections.",
+			"IN_FORCE": "Your present Terms stay in force until you accept the new ones, or until 30 days after you first see this notice, and not before 20 January 2027."
+		}
 	}
 }

@@ -8839,5 +8839,19 @@
 		"ERROR": {
 			"LOAD_FAILED": "Impossibile caricare i preferiti"
 		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "I nostri Termini di servizio sono cambiati",
+		"NEW_VERSION": "È disponibile una nuova versione. Ti invitiamo a leggerla.",
+		"READ": "Leggi i nuovi Termini",
+		"CHANGES": "Cosa cambia",
+		"ACCEPT": "Accetta",
+		"ACCEPTING": "Accettazione in corso…",
+		"LATER": "Più tardi",
+		"ACCEPT_FAILED": "Non è stato possibile registrare la tua accettazione. Riprova.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Menzionano gli incidenti di sicurezza nelle sezioni sulla garanzia e sulla responsabilità.",
+			"IN_FORCE": "I tuoi Termini attuali restano in vigore finché non accetti quelli nuovi, o fino a 30 giorni dopo che hai visto questo avviso per la prima volta, e comunque almeno fino al 20 gennaio 2027."
+		}
 	}
 }

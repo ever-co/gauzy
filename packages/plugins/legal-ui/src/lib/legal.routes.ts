@@ -25,6 +25,12 @@ export const createLegalRoutes = (_pageRouteRegistryService: PageRouteRegistrySe
 				component: TermsAndConditionsComponent
 			},
 			{
+				// The API links a document by its id (`/legal/tos`); the page of the Terms is `terms`.
+				path: 'tos',
+				redirectTo: 'terms',
+				pathMatch: 'full'
+			},
+			{
 				path: 'privacy',
 				component: PrivacyPolicyComponent,
 				data: { documents: ['privacy'] }

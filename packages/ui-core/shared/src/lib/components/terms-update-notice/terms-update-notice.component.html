@@ -1,0 +1,53 @@
+@if (document()) {
+	<section class="terms-update-notice" aria-labelledby="terms-update-notice-title">
+		<div class="notice-text">
+			<h2 class="notice-title" id="terms-update-notice-title">{{ 'TERMS_UPDATE.TITLE' | translate }}</h2>
+			<p>
+				@if (version(); as version) {
+					{{ version.summaryKey | translate }}
+				}
+				{{ version()?.inForceKey ?? 'TERMS_UPDATE.NEW_VERSION' | translate }}
+			</p>
+			<p class="notice-links">
+				@if (documentUrl(); as url) {
+					<a class="notice-read" [attr.href]="url" target="_blank" rel="noopener noreferrer">{{
+						'TERMS_UPDATE.READ' | translate
+					}}</a>
+				}
+				@if (version(); as version) {
+					<a
+						class="notice-changes"
+						[attr.href]="version.changesUrl"
+						target="_blank"
+						rel="noopener noreferrer"
+						>{{ 'TERMS_UPDATE.CHANGES' | translate }}</a
+					>
+				}
+			</p>
+			<!-- Always there, so that a screen reader hears the message when it appears. -->
+			<p class="notice-error" role="status">
+				@if (state() === 'error') {
+					{{ 'TERMS_UPDATE.ACCEPT_FAILED' | translate }}
+				}
+			</p>
+		</div>
+		<div class="notice-actions">
+			@if (canAccept()) {
+				<button
+					nbButton
+					size="small"
+					status="primary"
+					type="button"
+					class="notice-accept"
+					[attr.aria-disabled]="state() === 'saving'"
+					(click)="accept()"
+				>
+					{{ (state() === 'saving' ? 'TERMS_UPDATE.ACCEPTING' : 'TERMS_UPDATE.ACCEPT') | translate }}
+				</button>
+			}
+			<button nbButton size="small" status="basic" type="button" class="notice-later" (click)="later()">
+				{{ 'TERMS_UPDATE.LATER' | translate }}
+			</button>
+		</div>
+	</section>
+}
