@@ -440,7 +440,7 @@ describe('HubstaffService.syncTimeLogs — time an earlier import covers is not 
 	};
 	const setup = ({
 		ownMap = null as object | null,
-		overlapping = [] as Array<{ id: string }>,
+		overlapping = [] as Array<{ id: string; timeSlots?: Array<{ id: string }> }>,
 		importedIds = [] as string[],
 		slotsMapped = true
 	} = {}) => {
@@ -485,7 +485,10 @@ describe('HubstaffService.syncTimeLogs — time an earlier import covers is not 
 	const run = (service: HubstaffService) => service.syncTimeLogs([session], 'token', 'integration-1', 'org-1', 'project-a');
 
 	it('maps the session to the log this connection imported earlier over its time, and creates nothing', async () => {
-		const { service, execute, slots } = setup({ overlapping: [{ id: 'log-combined' }], importedIds: ['log-combined'] });
+		const { service, execute, slots } = setup({
+			overlapping: [{ id: 'log-combined', timeSlots: [{ id: 'slot-1' }] }],
+			importedIds: ['log-combined']
+		});
 
 		await run(service);
 
@@ -494,6 +497,19 @@ describe('HubstaffService.syncTimeLogs — time an earlier import covers is not 
 		expect(command).toBeInstanceOf(IntegrationMapSyncEntityCommand);
 		expect(command.input).toEqual(expect.objectContaining({ gauzyId: 'log-combined', sourceId: '501', entity: 'TimeLog' }));
 		expect(slots).not.toHaveBeenCalled();
+	});
+
+	it('imports a session whose slots were mapped, over an imported log of other work not holding them', async () => {
+		// A retry: the session's slots were mapped in an earlier attempt; another task's log was stored over its time
+		const { service, execute } = setup({
+			overlapping: [{ id: 'log-other-task', timeSlots: [{ id: 'slot-9' }] }],
+			importedIds: ['log-other-task']
+		});
+
+		await run(service);
+
+		const [[command]] = execute.mock.calls as any;
+		expect(command).toBeInstanceOf(IntegrationMapSyncTimeLogCommand);
 	});
 
 	it('imports the session when the time over it was not imported by this connection', async () => {
