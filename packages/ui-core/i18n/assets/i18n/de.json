@@ -5744,7 +5744,8 @@
 		"RECORD_ACCESS_RULES": "Zugriffsregeln für Datensätze",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Verzeichnisanmeldung und Bereitstellung",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Anfragen zu personenbezogenen Daten und Aufbewahrung",
-		"DOCUMENTS": "Dokumente"
+		"DOCUMENTS": "Dokumente",
+		"TIME_TRACKING_CONTROLS": "Steuerung der Zeiterfassung"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5980,6 +5981,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Zentrale Anlaufstelle für Unternehmensdokumente: Uploads, Wiki-Seiten, Prüfung und KI-Wissen"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Organisationseinstellungen: Zeit unter dem Projekt der Aufgabe, der Web-Timer, die Aktivitätsmessung"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
