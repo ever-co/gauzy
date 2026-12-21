@@ -35,8 +35,17 @@ export function clientLinkingOf(
 /**
  * The key two names are compared by: equal ignoring case and repeated or surrounding spaces. The comparison does not
  * depend on any language: it uses Unicode's own case mapping, never a locale's, and compatible forms of a character
- * (full-width letters, ligatures) count as the same. A name of spaces only has the empty key, which matches nothing.
+ * (full-width letters, ligatures) count as the same. Lower case is mapped to upper case and back, so a letter whose
+ * upper case is two letters keys as those two in either case (`ß` and `ẞ` as `ss`). A name of spaces only has the
+ * empty key, which matches nothing.
  */
 export function clientNameKey(name: string | null | undefined): string {
-	return (name ?? '').normalize('NFKC').toUpperCase().toLowerCase().normalize('NFKC').replace(/\s+/gu, ' ').trim();
+	return (name ?? '')
+		.normalize('NFKC')
+		.toLowerCase()
+		.toUpperCase()
+		.toLowerCase()
+		.normalize('NFKC')
+		.replace(/\s+/gu, ' ')
+		.trim();
 }

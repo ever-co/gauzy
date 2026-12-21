@@ -9,6 +9,8 @@ describe('clientNameKey', () => {
 		['\uff2e\uff4f\uff52\uff54\uff48 Ltd', 'north ltd'],
 		['STRASSE', 'strasse'],
 		['Straße', 'strasse'],
+		['STRAẞE', 'strasse'],
+		['straẞe', 'strasse'],
 		['Café Noir', 'café noir'],
 		['Cafe\u0301 Noir', 'café noir']
 	])('keys %j as %j', (name, key) => {
