@@ -2,6 +2,7 @@ import { GauzyAIService } from './gauzy-ai.service';
 import { RequestContext } from '@gauzy/core';
 
 jest.mock('@gauzy/contracts', () => ({
+	IntegrationEnum: { GAUZY_AI: 'GAUZY_AI' },
 	PermissionsEnum: { ORG_JOB_MATCHING_VIEW: 'matching', CHANGE_SELECTED_EMPLOYEE: 'select' }
 }));
 jest.mock('@gauzy/core', () => ({
@@ -35,20 +36,39 @@ const access = {
 	bearerTokenApi: 'private-user'
 };
 
+function connection() {
+	const owner = { tenantId: scope.tenantId, organizationId: scope.organizationId };
+	return {
+		id: 'connection',
+		name: 'GAUZY_AI',
+		...active,
+		...owner,
+		settings: Object.entries(access).map(([settingsName, settingsValue]) => ({
+			...owner,
+			...active,
+			integrationId: 'connection',
+			settingsName,
+			settingsValue
+		}))
+	};
+}
+
 function fixture() {
 	const mutate = jest.fn();
 	const warn = jest.fn();
-	const credentials = jest.fn(() => access);
+	const credentials = jest.fn().mockResolvedValue(connection());
+	const defaults = jest.fn(() => access);
 	const service = Object.assign(Object.create(GauzyAIService.prototype), {
 		_client: { mutate },
 		_logger: { warn },
 		_configService: { get: () => grant.origin + '/api' },
-		_requestConfigProvider: { getConfig: credentials }
+		integrationTenants: { findIntegrationTenantSettings: credentials },
+		_requestConfigProvider: { getConfig: defaults }
 	});
 	const send = jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('private-failure'));
 	const load = jest.fn(() => Promise.resolve([row]));
 	const sync = () => service.replaceEmployeeSearchCriteria(employee, load);
-	return { send, load, sync, mutate, service, warn, credentials };
+	return { send, load, sync, mutate, service, warn, credentials, defaults };
 }
 
 beforeEach(() => {
@@ -76,6 +96,58 @@ it('stays local without a grant and refuses legacy snapshots without sending emp
 	expect(mutate).not.toHaveBeenCalled();
 });
 
+it.each([
+	'absent',
+	'failed',
+	'other tenant',
+	'other org',
+	'inactive',
+	'duplicate',
+	'missing',
+	'foreign key',
+	'revoked key'
+])('refuses %s integration credentials without using matching default keys', async (reason) => {
+	const { sync, send, credentials, defaults, load } = fixture();
+	const integration = connection();
+	if (reason === 'other tenant') integration.tenantId = 'other';
+	if (reason === 'other org') integration.organizationId = 'other';
+	if (reason === 'inactive') integration.isArchived = true;
+	if (reason === 'duplicate') integration.settings.push(integration.settings[0]);
+	if (reason === 'missing') integration.settings = [];
+	if (reason === 'foreign key') integration.settings[0].integrationId = 'another';
+	if (reason === 'revoked key') integration.settings[1].isActive = false;
+	if (reason === 'failed') credentials.mockRejectedValueOnce(new Error('private-error'));
+	else credentials.mockResolvedValueOnce(reason === 'absent' ? null : integration);
+	await expect(sync()).resolves.toBe(false);
+	expect(send).not.toHaveBeenCalled();
+	expect(defaults).not.toHaveBeenCalled();
+	expect(load).not.toHaveBeenCalled();
+});
+
+it('rechecks the live connection after reading the snapshot and aborts if the organization disconnects', async () => {
+	const { sync, send, load, credentials, defaults } = fixture();
+	send.mockResolvedValueOnce(Response.json(header));
+	credentials.mockResolvedValueOnce(connection()).mockResolvedValueOnce(null);
+	await expect(sync()).resolves.toBe(false);
+	expect(credentials).toHaveBeenCalledTimes(2);
+	expect(credentials).toHaveBeenCalledWith({ tenantId: 'tenant', organizationId: 'org', name: 'GAUZY_AI' });
+	expect(load).toHaveBeenCalledTimes(1);
+	expect(send).toHaveBeenCalledTimes(1);
+	expect(defaults).not.toHaveBeenCalled();
+});
+
+it('rechecks actor access after an asynchronous credential lookup', async () => {
+	const { sync, send, credentials, load } = fixture();
+	credentials.mockImplementationOnce(() => {
+		jest.mocked(RequestContext.hasPermission).mockReturnValue(false);
+		return Promise.resolve(connection());
+	});
+	await expect(sync()).resolves.toBe(false);
+	expect(credentials).toHaveBeenCalledTimes(1);
+	expect(load).not.toHaveBeenCalled();
+	expect(send).not.toHaveBeenCalled();
+});
+
 it('allows an explicitly authorized empty set and requires an exact zero receipt', async () => {
 	const { sync, send, load } = fixture();
 	load.mockResolvedValueOnce([]);
@@ -87,7 +159,7 @@ it('allows an explicitly authorized empty set and requires an exact zero receipt
 });
 
 it('reads fresh approved criteria after obtaining a revision and sends only bounded fields and integration headers', async () => {
-	const { sync, send, load, mutate } = fixture();
+	const { sync, send, load, mutate, defaults } = fixture();
 	send.mockResolvedValueOnce(Response.json(header)).mockResolvedValueOnce(
 		Response.json({ ...header, appliedCount: 1 })
 	);
@@ -98,6 +170,12 @@ it('reads fresh approved criteria after obtaining a revision and sends only boun
 	const [target, init] = send.mock.calls[1];
 	expect(target).toBe(grant.origin + '/api/employee/job/search-criteria');
 	expect(init).toMatchObject({ method: 'PUT', redirect: 'error' });
+	expect(init?.headers).toEqual({
+		'Content-Type': 'application/json',
+		'X-APP-ID': access.apiKey,
+		'X-API-KEY': access.apiSecret
+	});
+	expect(defaults).not.toHaveBeenCalled();
 	expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual(scope);
 	expect(JSON.parse(String(init?.body))).toEqual({
 		...scope,
@@ -124,7 +202,11 @@ it.each(['permissions', 'employee', 'tenant', 'org', 'expired', 'duplicate', 'or
 		if (reason === 'duplicate') process.env.GAUZY_AI_CRITERIA_SYNC_SCOPES = JSON.stringify([grant, grant]);
 		if (reason === 'origin')
 			process.env.GAUZY_AI_CRITERIA_SYNC_SCOPES = JSON.stringify([{ ...grant, origin: 'https://other.example' }]);
-		if (reason === 'client') credentials.mockReturnValue({ ...access, apiKey: 'other' });
+		if (reason === 'client') {
+			const other = connection();
+			other.settings[0].settingsValue = 'other';
+			credentials.mockResolvedValueOnce(other);
+		}
 		if (reason === 'malformed') process.env.GAUZY_AI_CRITERIA_SYNC_SCOPES = '{';
 		await expect(sync()).resolves.toBe(false);
 		expect(load).not.toHaveBeenCalled();

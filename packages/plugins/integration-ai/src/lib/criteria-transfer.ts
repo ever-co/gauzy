@@ -1,6 +1,6 @@
-import type { IEmployee, IEmployeeUpworkJobsSearchCriterion } from '@gauzy/contracts';
-import { PermissionsEnum } from '@gauzy/contracts';
-import { RequestContext } from '@gauzy/core';
+import type { IEmployee, IEmployeeUpworkJobsSearchCriterion, IIntegrationTenant } from '@gauzy/contracts';
+import { IntegrationEnum, PermissionsEnum } from '@gauzy/contracts';
+import { type IntegrationTenantService, RequestContext } from '@gauzy/core';
 import type { IConfigurationOptions } from './configuration.interface';
 
 export type LoadCriteria = () => Promise<IEmployeeUpworkJobsSearchCriterion[]>;
@@ -13,7 +13,73 @@ function requireApproval(ok: unknown): asserts ok {
 	if (!ok) throw new Error('Criteria synchronization not authorized or not confirmed.');
 }
 
-function policyFor(scope: { employeeId: string; organizationId: string; tenantId: string }) {
+function credential(connection: IIntegrationTenant, name: string): string {
+	const matches = connection.settings?.filter((item) => item.settingsName === name);
+	requireApproval(matches?.length === 1);
+	const key = matches[0];
+	requireApproval(
+		key.tenantId === connection.tenantId &&
+			key.organizationId === connection.organizationId &&
+			key.integrationId === connection.id &&
+			key.isActive === true &&
+			key.isArchived === false &&
+			!key.deletedAt &&
+			typeof key.settingsValue === 'string' &&
+			key.settingsValue.trim()
+	);
+	return key.settingsValue;
+}
+
+/**
+ * Resolve only the authenticated organization's active integration, after the grant check.
+ * The ordinary request provider can use application defaults and cached settings. Neither
+ * may authorize a transfer if an organization disconnects or its lookup fails.
+ */
+export async function criteriaCredentials(integrations: IntegrationTenantService, employee: IEmployee) {
+	const { tenantId, organizationId } = employee;
+	requireApproval(identifier(tenantId) && identifier(organizationId));
+	const name = IntegrationEnum.GAUZY_AI;
+	const connection = await integrations.findIntegrationTenantSettings({ tenantId, organizationId, name });
+	requireApproval(
+		connection?.id &&
+			connection.name === name &&
+			connection.tenantId === tenantId &&
+			connection.organizationId === organizationId &&
+			connection.isActive === true &&
+			connection.isArchived === false &&
+			!connection.deletedAt
+	);
+	return { apiKey: credential(connection, 'apiKey'), apiSecret: credential(connection, 'apiSecret') };
+}
+
+interface CriteriaScope {
+	employeeId: string;
+	organizationId: string;
+	tenantId: string;
+}
+
+function requireEmployee(scope: CriteriaScope, employee: IEmployee) {
+	requireApproval(
+		Object.values(scope).every(identifier) &&
+			employee.id === scope.employeeId &&
+			employee.tenantId === scope.tenantId &&
+			employee.organizationId === scope.organizationId &&
+			employee.isActive === true &&
+			employee.isArchived === false
+	);
+}
+
+function requireActor(scope: CriteriaScope) {
+	requireApproval(
+		RequestContext.currentTenantId() === scope.tenantId &&
+			RequestContext.currentOrganizationId() === scope.organizationId &&
+			RequestContext.hasPermission(PermissionsEnum.ORG_JOB_MATCHING_VIEW) &&
+			(RequestContext.currentEmployeeId() === scope.employeeId ||
+				RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE))
+	);
+}
+
+function policyFor(scope: CriteriaScope) {
 	const grants = JSON.parse(process.env.GAUZY_AI_CRITERIA_SYNC_SCOPES ?? '[]');
 	requireApproval(Array.isArray(grants));
 	const matches = grants.filter(
@@ -34,7 +100,7 @@ export async function replaceCriteria(
 	employee: IEmployee,
 	load: LoadCriteria,
 	endpoint: string,
-	credentials: () => IConfigurationOptions
+	credentials: () => IConfigurationOptions | Promise<IConfigurationOptions>
 ): Promise<true | 'disabled'> {
 	const scope = { tenantId: employee.tenantId, organizationId: employee.organizationId, employeeId: employee.id };
 	const approval = policyFor(scope);
@@ -52,33 +118,27 @@ export async function replaceCriteria(
 	);
 	const base = url.origin + '/api/employee/job/search-criteria';
 	const authorize = () => {
+		requireEmployee(scope, employee);
+		requireActor(scope);
 		const grant = policyFor(scope);
-		const { apiKey, apiSecret } = credentials();
 		requireApproval(
-			Object.values(scope).every(identifier) &&
-				employee.isActive === true &&
-				employee.isArchived === false &&
-				RequestContext.currentTenantId() === scope.tenantId &&
-				RequestContext.currentOrganizationId() === scope.organizationId &&
-				RequestContext.hasPermission(PermissionsEnum.ORG_JOB_MATCHING_VIEW) &&
-				(RequestContext.currentEmployeeId() === scope.employeeId ||
-					RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)) &&
-				apiKey &&
-				apiSecret &&
-				grant?.appId === apiKey &&
+			typeof grant?.appId === 'string' &&
 				grant.origin === url.origin &&
 				grant.appId === approval.appId &&
 				Number.isSafeInteger(grant.expires) &&
 				grant.expires > Date.now() / 1000
 		);
-		// In particular, never attach the user's bearer token or any model credentials.
-		return { 'Content-Type': 'application/json', 'X-APP-ID': apiKey, 'X-API-KEY': apiSecret };
+		return grant.appId;
 	};
 
 	const request = async (method: 'POST' | 'PUT', data: object) => {
+		authorize();
+		const { apiKey, apiSecret } = await credentials();
+		// Authorization may have changed during the lookup. Never forward a bearer or model key.
+		requireApproval(apiKey && apiSecret && authorize() === apiKey);
 		const response = await globalThis.fetch(method === 'POST' ? base + '/revision' : base, {
 			method,
-			headers: authorize(),
+			headers: { 'Content-Type': 'application/json', 'X-APP-ID': apiKey, 'X-API-KEY': apiSecret },
 			redirect: 'error',
 			signal: AbortSignal.timeout(10000),
 			body: JSON.stringify(data)

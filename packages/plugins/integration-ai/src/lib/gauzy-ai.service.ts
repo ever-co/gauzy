@@ -38,7 +38,8 @@ import {
 	IEmployeeJobsStatistics
 } from '@gauzy/contracts';
 import { RequestConfigProvider } from './request-config.provider';
-import { replaceCriteria, type LoadCriteria } from './criteria-transfer';
+import { IntegrationTenantService } from '@gauzy/core';
+import { criteriaCredentials, replaceCriteria, type LoadCriteria } from './criteria-transfer';
 import { AxiosRequestHeaders, HttpMethodEnum } from './configuration.interface';
 
 /**
@@ -109,11 +110,17 @@ export class GauzyAIService {
 		return result as ApolloClient.MutateResult<TData>;
 	}
 
+	private readonly _requestConfigProvider: RequestConfigProvider;
+	private readonly integrationTenants: IntegrationTenantService;
+
 	constructor(
 		private readonly _configService: ConfigService,
 		private readonly _http: HttpService,
-		private readonly _requestConfigProvider: RequestConfigProvider
+		requestConfigProvider: RequestConfigProvider,
+		integrationTenants: IntegrationTenantService
 	) {
+		this._requestConfigProvider = requestConfigProvider;
+		this.integrationTenants = integrationTenants;
 		this.init();
 	}
 
@@ -546,7 +553,7 @@ export class GauzyAIService {
 				employee,
 				criteria,
 				this._configService.get<string>('gauzyAI.gauzyAIRESTEndpoint'),
-				() => this._requestConfigProvider.getConfig()
+				() => criteriaCredentials(this.integrationTenants, employee)
 			);
 		} catch {
 			this._logger.warn('Employee search criteria synchronization was not confirmed.');

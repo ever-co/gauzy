@@ -47,9 +47,7 @@ export class IntegrationAIModule implements NestModule {
 				{ path: '/employee-job/pre-process', method: RequestMethod.POST },
 				{ path: '/employee-job/application/:employeeJobApplicationId', method: RequestMethod.GET },
 				{ path: '/employee-job/generate-proposal/:employeeJobApplicationId', method: RequestMethod.POST },
-				{ path: '/employee-job/statistics', method: RequestMethod.GET },
-				{ path: '/job-preset/employee', method: RequestMethod.POST },
-				{ path: '/job-preset/employee/:employeeId/criterion', method: RequestMethod.POST }
+				{ path: '/employee-job/statistics', method: RequestMethod.GET }
 			);
 	}
 }

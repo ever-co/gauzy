@@ -55,7 +55,7 @@ it('keeps protected reviews registered without a screenshot event subscriber or 
 	expect(paths).not.toContain('/timesheet/screenshot');
 	expect(paths).not.toContain('/job-preset');
 	expect(paths).not.toContain('/employee-job/:id/job-search-status');
-	expect(paths).toContain('/job-preset/employee/:employeeId/criterion');
+	expect(paths.some((path: string) => path.startsWith('/job-preset/employee'))).toBe(false);
 });
 
 it('skips legacy profile and activation calls without inspecting employees or credentials', async () => {
