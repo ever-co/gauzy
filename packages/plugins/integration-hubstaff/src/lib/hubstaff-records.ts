@@ -23,13 +23,13 @@ export interface IHubstaffRoundedBudget {
  * A budget amount rounded to the nearest whole unit, as budgets are stored as whole numbers.
  *
  * @param amount The amount Hubstaff gave.
- * @returns The stored amount and, when it had to be rounded, both values; `undefined` when there is no amount.
+ * @returns The stored amount and, when it had to be rounded, both values; `undefined` when there is no amount, or
+ * what was given is not a number.
  */
 export function roundedBudget(amount: unknown): { stored: number; rounded?: IHubstaffRoundedBudget } | undefined {
-	if (amount === undefined || amount === null || amount === '') {
-		return undefined;
-	}
-	const given = Number(amount);
+	// Only a number, or text holding one, is an amount: `Number()` would read blank text, `[]` or `false` as 0
+	const given =
+		typeof amount === 'number' ? amount : typeof amount === 'string' && amount.trim() ? Number(amount) : NaN;
 	if (!Number.isFinite(given)) {
 		return undefined;
 	}
@@ -53,7 +53,8 @@ export class HubstaffSingleFlight<T> {
 		if (running) {
 			return running;
 		}
-		// Registered before the work starts, and over whichever way it ends: the next call runs the work again
+		// Registered before the work starts, and over whichever way it ends: the next call runs the work again.
+		// A promise's executor runs at once, so `settle` is set before `work()` is called below.
 		let settle!: { resolve: (value: T | PromiseLike<T>) => void; reject: (reason?: unknown) => void };
 		const started = new Promise<T>((resolve, reject) => (settle = { resolve, reject }));
 		this.running.set(key, started);

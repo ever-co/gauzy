@@ -9,10 +9,12 @@ import {
 	IntegrationMapSyncTimeLogCommand,
 	IntegrationMapSyncTimeSlotCommand,
 	IntegrationTenantSyncService,
+	OrganizationCreateCommand,
 	RequestContext,
 	TimeLogDeleteCommand,
 	TimeLogUpdateCommand,
 	Timesheet,
+	TimesheetRecalculateCommand,
 	TimeSlot
 } from '@gauzy/core';
 import { HubstaffApiClient } from './hubstaff-api.client';
@@ -46,6 +48,7 @@ describe('HubstaffService.syncTimeSlots', () => {
 		const service = new HubstaffService(
 			{} as never,
 			{ execute } as never,
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never,
@@ -137,6 +140,7 @@ describe('HubstaffService.autoSync — the end of a run is recorded (integration
 			{} as never,
 			{} as never,
 			{ recordSyncCompleted } as never,
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never
@@ -234,6 +238,7 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
 			recording as never,
 			{} as never,
 			{} as never,
+			{} as never,
 			{} as never
 		);
 		jest.spyOn(service as any, '_handleClients').mockResolvedValue([{ id: 'map-1' }]);
@@ -291,7 +296,7 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
 describe('HubstaffService — a Hubstaff list is read whole or not at all', () => {
 	const setup = () => {
 		const service = new HubstaffService(
-			...(Array.from({ length: 13 }, () => ({})) as ConstructorParameters<typeof HubstaffService>)
+			...(Array.from({ length: 14 }, () => ({})) as ConstructorParameters<typeof HubstaffService>)
 		);
 		(service as any)._api = HubstaffApiClient.withClock({} as never, async () => undefined, () => 0);
 		let next = 0;
@@ -343,6 +348,7 @@ describe('HubstaffService — tracked time is imported per person, in windows of
 	});
 	const setup = (pages: Record<string, unknown[]>) => {
 		const service = new HubstaffService(
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never,
@@ -437,7 +443,8 @@ describe('HubstaffService — tracked time is imported per person, in windows of
  * sync"), and approved or edited time is never changed.
  */
 describe('HubstaffService.syncTimeLogs — sessions grow the time imported before them', () => {
-	const at = (hhmm: string) => new Date(`2026-11-02T${hhmm}:00Z`);
+	// A time of Monday 2 November 2026, or of another day when given in full
+	const at = (time: string) => new Date(time.length > 5 ? `${time}:00Z` : `2026-11-02T${time}:00Z`);
 	const IMPORTED = at('12:00');
 	const session = (from: string, to: string, id = '501') => ({
 		id,
@@ -467,8 +474,9 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 	 * `updatedAt` as stored after the growth. `slotsAfter`: the session's slots stored once the import saved them (each
 	 * for the session's Hubstaff slots in turn). `mergedSlots`: the slots
 	 * the platform merged into another, each kept one starting at 09:20. `heldSlots`: slots another log holds, by
-	 * slot. `failAfterGrowth`: the growth goes through, then fails. `weekTimesheets`: the person's timesheets of the
-	 * week a growth starts in. `goneSlots`: slots a cleanup deleted before the growth links them.
+	 * slot. `failAfterGrowth`: the growth goes through, then fails. `weekTimesheets`: the person's timesheets, each
+	 * read when its week is read (always, when it gives no dates). `goneSlots`: slots a cleanup deleted before the growth links them. `laterSlots`: slots
+	 * another import links to a log once the growth went through, by log. `extraMaps`: more maps of time logs.
 	 */
 	const setup = ({
 		rows = [] as ReturnType<typeof row>[],
@@ -482,12 +490,25 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		heldSlots = {} as Record<string, string>,
 		failAfterGrowth = false,
 		weekTimesheets = [] as Array<Record<string, unknown>>,
-		goneSlots = [] as string[]
+		goneSlots = [] as string[],
+		laterSlots = {} as Record<string, string[]>,
+		extraMaps = [] as Array<Record<string, unknown>>
 	} = {}) => {
 		const commands: any[] = [];
 		const repointed: Array<{ entity: unknown; where: any; values: unknown }> = [];
 		const linked = new Map<string, string[]>();
 		const lockedReads: Array<{ entity: unknown; where: unknown }> = [];
+		// The timesheets whose start or stop lies in the weeks read
+		const ofWeeks = (where: Array<Record<string, any>>) =>
+			weekTimesheets.filter(
+				(timesheet) =>
+					!timesheet.startedAt ||
+					where.some(({ startedAt, stoppedAt }) => {
+						const [from, to] = (startedAt ?? stoppedAt).value as Date[];
+						const time = ((startedAt ? timesheet.startedAt : timesheet.stoppedAt) as Date).getTime();
+						return time >= from.getTime() && time <= to.getTime();
+					})
+			);
 		const asLocked = (id: string) => {
 			const stored = rows.find((r) => r.id === id) ?? row(id, '00:00', '00:00');
 			const { timesheet, ...log } = { ...stored, ...underLock[id] };
@@ -510,7 +531,7 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 						const live = (where.id.value as string[]).filter((id) => !goneSlots.includes(id));
 						return live.map((id) => ({ id }));
 					}
-					return entity === Timesheet ? weekTimesheets : [];
+					return entity === Timesheet ? ofWeeks(where) : [];
 				},
 				update: async (where: unknown, values: unknown) => repointed.push({ entity, where, values })
 			}),
@@ -532,6 +553,9 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 				underLock[grown] = { ...underLock[grown], ...command.input };
 				for (const [id, values] of Object.entries(afterGrowth)) {
 					underLock[id] = { ...underLock[id], ...values };
+				}
+				for (const [id, ids] of Object.entries(laterSlots)) {
+					linked.set(id, [...(linked.get(id) ?? []), ...ids]);
 				}
 				if (failAfterGrowth) {
 					throw new Error('The timesheet totals could not be recalculated');
@@ -556,7 +580,10 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 							gauzyId,
 							sourceId: ['9001', '9002'][index]
 					  }))
-					: importedIds.map((gauzyId) => ({ id: `map-${gauzyId}`, gauzyId, createdAt: IMPORTED }))
+					: [
+							...importedIds.map((gauzyId) => ({ id: `map-${gauzyId}`, gauzyId, createdAt: IMPORTED })),
+							...extraMaps
+					  ]
 			),
 			findOneOrFailByOptions: jest.fn(async () => ({ success: true, record: { gauzyId: 'task-900' } })),
 			update: jest.fn(async () => undefined)
@@ -577,6 +604,9 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 								slotReads.push(options) &&
 								(options.where.id.value as string[]).map((id) => ({
 									id,
+									employeeId: 'employee-7',
+									organizationId: 'org-1',
+									startedAt: at('09:20'),
 									timeLogs: [
 										...[...linked]
 											.filter(([, ids]) => ids.includes(id))
@@ -588,17 +618,19 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 							softDelete: async (where: unknown) => dropped.push({ entity, where })
 						})
 					}),
-				// The platform's slots: one merged into another is deleted, and the one kept starts at the start of
-				// its ten minutes
-				getRepository: () => ({
+				// The person's timesheets a growth recalculates, and the platform's slots: one merged into another is
+				// deleted, and the one kept starts at the start of its ten minutes
+				getRepository: (entity: unknown) => ({
 					find: async ({ where }: any) =>
-						(where.id.value as string[]).map((id) => ({
-							id,
-							deletedAt: mergedSlots[id] ? at('11:00') : null,
-							employeeId: 'employee-7',
-							organizationId: 'org-1',
-							startedAt: mergedSlots[id] ? at('09:23') : at('09:20')
-						})),
+						entity === Timesheet
+							? ofWeeks(where)
+							: (where.id.value as string[]).map((id) => ({
+									id,
+									deletedAt: mergedSlots[id] ? at('11:00') : null,
+									employeeId: 'employee-7',
+									organizationId: 'org-1',
+									startedAt: mergedSlots[id] ? at('09:23') : at('09:20')
+							  })),
 					findOne: async ({ where }: any) => {
 						const kept = [...new Set(Object.values(mergedSlots))];
 						const startsWithin = (start: Date) => {
@@ -627,7 +659,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			{} as never,
 			{} as never,
 			{} as never,
-			{ typeOrmTimeLogRepository: timeLogRepository } as never
+			{ typeOrmTimeLogRepository: timeLogRepository } as never,
+			{} as never
 		);
 		jest.spyOn(service as any, '_getEmployeeByHubstaffUserId').mockResolvedValue({ gauzyId: 'employee-7' });
 		const slots = jest.spyOn(service, 'syncTimeSlots').mockResolvedValue([]);
@@ -719,6 +752,64 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		await run('08:30', '09:30');
 
 		expect(ofType(commands, IntegrationMapSyncEntityCommand)).toHaveLength(1);
+	});
+
+	describe('a log grown on into the next week', () => {
+		const person = { employeeId: 'employee-7', organizationId: 'org-1', tenantId: 'tenant-1' };
+		// The log ends on Saturday night, and the session goes on into Sunday, the first day of the next week
+		const nextWeek = (status: string) => ({
+			id: 'timesheet-next',
+			startedAt: at('2026-11-08T00:00'),
+			stoppedAt: at('2026-11-14T23:59'),
+			status,
+			isBilled: false
+		});
+		const grownOn = (status: string) =>
+			setup({
+				rows: [row('log-1', '2026-11-07T23:00', '2026-11-08T00:00', person)],
+				importedIds: ['log-1'],
+				weekTimesheets: [nextWeek(status)]
+			});
+
+		it("recalculates that week's timesheet, whose totals count the slots that start in it", async () => {
+			const { run, commands } = grownOn('PENDING');
+
+			await run('2026-11-08T00:00', '2026-11-08T00:30');
+
+			expect(ofType(commands, TimeLogUpdateCommand)[0].input).toEqual({
+				startedAt: at('2026-11-07T23:00'),
+				stoppedAt: at('2026-11-08T00:30')
+			});
+			expect(ofType(commands, TimesheetRecalculateCommand).map(({ id }) => id)).toEqual(['timesheet-next']);
+		});
+
+		it('grows nothing when that week is approved', async () => {
+			const { run, commands, linked } = grownOn('APPROVED');
+
+			const result = await run('2026-11-08T00:00', '2026-11-08T00:30');
+
+			expect(ofType(commands, IntegrationMapSyncEntityCommand)).toHaveLength(0);
+			expect(ofType(commands, TimesheetRecalculateCommand)).toHaveLength(0);
+			expect(linked.size).toBe(0);
+			expect(result).toEqual([]);
+		});
+
+		it("grows a log up to that week's first instant, though that week is approved: none of its time is in it", async () => {
+			const { run, commands, linked } = setup({
+				rows: [row('log-1', '2026-11-07T23:00', '2026-11-07T23:30', person)],
+				importedIds: ['log-1'],
+				weekTimesheets: [nextWeek('APPROVED')]
+			});
+
+			await run('2026-11-07T23:30', '2026-11-08T00:00');
+
+			expect(ofType(commands, TimeLogUpdateCommand)[0].input).toEqual({
+				startedAt: at('2026-11-07T23:00'),
+				stoppedAt: at('2026-11-08T00:00')
+			});
+			expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b']);
+			expect(ofType(commands, TimesheetRecalculateCommand)).toHaveLength(0);
+		});
 	});
 
 	it("links the session's slots in the growth's own write, after its checks, so its recalculation counts them", async () => {
@@ -899,6 +990,21 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(errors).toHaveBeenCalledWith(expect.stringContaining('which were not joined into it (edited)'));
 	});
 
+	it('links to the kept log a slot another import linked to a joined log after the growth', async () => {
+		const { run, commands, linked, lockedReads } = setup({
+			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
+			importedIds: ['log-1', 'log-2'],
+			laterSlots: { 'log-2': ['late-slot'] }
+		});
+
+		await run('09:20', '10:10');
+
+		expect(ofType(commands, TimeLogDeleteCommand)).toHaveLength(1);
+		expect(linked.get('log-1')).toEqual(['slot-a', 'slot-b', 'log-2-slot', 'late-slot']);
+		// Read under its lock in the deletion's write before it is linked
+		expect(lockedReads).toContainEqual({ entity: TimeSlot, where: { id: In(['late-slot']) } });
+	});
+
 	it('deletes nothing, moving no map, when a person deleted a log the growth went over before the join', async () => {
 		const { run, commands, timeLogRepository, errors, repointed } = setup({
 			rows: [row('log-1', '09:00', '09:30'), row('log-2', '10:00', '10:30')],
@@ -1038,6 +1144,21 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(slots.where.id.value).toEqual(['slot-a', 'slot-b']);
 	});
 
+	it('recalculates the timesheet of the week of the slots it took back, whose totals counted them', async () => {
+		const { run, commands } = setup({
+			rows: [row('log-1', '09:00', '09:30', { updatedAt: at('13:00') })],
+			importedIds: ['log-1'],
+			weekTimesheets: [
+				{ id: 'timesheet-week', startedAt: at('2026-11-01T00:00'), stoppedAt: at('2026-11-07T23:59') },
+				{ id: 'timesheet-next', startedAt: at('2026-11-08T00:00'), stoppedAt: at('2026-11-14T23:59') }
+			]
+		});
+
+		await run('09:00', '10:00');
+
+		expect(ofType(commands, TimesheetRecalculateCommand).map(({ id }) => id)).toEqual(['timesheet-week']);
+	});
+
 	it('reads the slots it takes back under their lock before it reads which logs hold them', async () => {
 		const { run, slotReads } = setup({
 			rows: [row('log-1', '09:00', '09:30', { updatedAt: at('13:00') })],
@@ -1079,9 +1200,11 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(commands).toHaveLength(0);
 	});
 
-	it('writes nothing more when the log was changed, approved or billed while the session was stored', async () => {
+	it('writes nothing more when the log was changed, deleted, approved or billed while the session was stored', async () => {
 		for (const underLock of [
 			{ 'log-1': { editedAt: at('13:00') } },
+			// The platform reads the log under its lock with deleted ones
+			{ 'log-1': { deletedAt: at('13:00') } },
 			{ 'log-1': { timesheet: { status: 'APPROVED' } } },
 			{ 'log-1': { timesheet: { status: 'PENDING', isBilled: true } } }
 		]) {
@@ -1113,6 +1236,31 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 		expect(commands[0]).toBeInstanceOf(IntegrationMapSyncEntityCommand);
 		expect(commands[0].input).toEqual(expect.objectContaining({ gauzyId: 'combined', sourceId: '501' }));
 		expect(slots).not.toHaveBeenCalled();
+	});
+
+	it("writes the map of a session a log already holds as at the import's last write to that log", async () => {
+		const { run, integrationMaps } = setup({
+			rows: [row('combined', '09:00', '10:00', { taskId: 'task-other', timeSlots: SESSION_SLOTS })],
+			importedIds: ['combined']
+		});
+
+		await run('09:20', '09:40');
+
+		// Dated now, the map would hide a change a person made to the log since that write
+		expect(integrationMaps.update).toHaveBeenCalledWith('map-new', { updatedAt: IMPORTED });
+	});
+
+	it('still reads a log as changed by a person after a map that wrote nothing to it', async () => {
+		const { run, commands } = setup({
+			// Imported at 12:00, changed by a person at 13:00, then held a session mapped at 14:00
+			rows: [row('log-1', '09:00', '09:30', { updatedAt: at('13:00') })],
+			importedIds: ['log-1'],
+			extraMaps: [{ id: 'map-later', gauzyId: 'log-1', createdAt: at('14:00'), updatedAt: IMPORTED }]
+		});
+
+		await run('09:00', '10:00');
+
+		expect(commands).toHaveLength(0);
 	});
 
 	it('maps a session to the combined log holding the slot one of its slots was merged into', async () => {
@@ -1212,6 +1360,7 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			{} as never,
 			organizations as never,
 			users as never,
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never,
@@ -1443,7 +1592,8 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			{} as never,
 			{} as never,
 			{} as never,
-			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never
+			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never,
+			{} as never
 		);
 		const sync = () =>
 			service.syncClients({
@@ -1482,7 +1632,8 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			{} as never,
 			{} as never,
 			{} as never,
-			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never
+			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never,
+			{} as never
 		);
 		jest.spyOn((service as any).logger, 'error').mockImplementation(() => undefined);
 		const sync = () =>
@@ -1691,8 +1842,12 @@ describe('HubstaffService — records are created once, one at a time', () => {
 		);
 	});
 
-	it('maps an organization deleted here again on its first map', async () => {
-		const { service, execute } = build({
+	it('maps an organization deleted here again on its first map, by that map', async () => {
+		const execute = jest.fn(async (command: any) =>
+			command instanceof OrganizationCreateCommand ? { id: 'org-made-again' } : { id: 'map-org' }
+		);
+		const { service } = build({
+			execute,
 			integrationMaps: { findOneByOptions: jest.fn(async () => ({ id: 'map-org', gauzyId: 'org-gone', organizationId: 'org-first' })) },
 			organizations: {
 				findOneByOptions: jest.fn(async () => {
@@ -1704,8 +1859,20 @@ describe('HubstaffService — records are created once, one at a time', () => {
 
 		await service.syncOrganizations({ integrationId: 'integration-1', organizationId: 'org-selected-now', organizations: [{ sourceId: 'hs-org' }], token: 'token' });
 
-		const [[command]] = execute.mock.calls as any;
-		expect(command.input.organizationId).toBe('org-first');
+		// Made again, and the first map (by its id) points at it: a lookup without the id could take a later map
+		const [[created], [map]] = execute.mock.calls as any;
+		expect(created).toBeInstanceOf(OrganizationCreateCommand);
+		expect(created.input).toEqual(expect.objectContaining({ name: 'North', isActive: true }));
+		expect(map).toBeInstanceOf(IntegrationMapSyncEntityCommand);
+		expect(map.input).toEqual(
+			expect.objectContaining({
+				id: 'map-org',
+				gauzyId: 'org-made-again',
+				sourceId: 'hs-org',
+				organizationId: 'org-first'
+			})
+		);
+		expect(execute).toHaveBeenCalledTimes(2);
 	});
 });
 
