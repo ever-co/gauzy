@@ -406,7 +406,6 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		scopeOf(input);
 		// A run a person cancelled, even while this step waited to be tried again, stamps nothing
 		await this.refuseIfCancelled(context);
-		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
 		const connection = { id: input.integrationId, tenantId: input.tenantId, organizationId: input.organizationId };
 		if (variables.outcome === HubstaffRunOutcome.AUTHORIZATION_EXPIRED) {
@@ -419,6 +418,9 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		// is the point of no return: a cancel read before it ends the run cancelled, even one asked while the
 		// authorization was written; one asked while the stamp is written is too late, and the run succeeds.
 		if (!variables.outcome) {
+			// Only a run that imported everything stamps: with sync runs turned off since, it stamps nothing. A run
+			// that ended early keeps how it ended, the feature on or off: it imports nothing more either way.
+			await this.refuseWhileOff(input);
 			await this.refuseIfCancelled(context);
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
 			await this.refuseIfCancelled(context);
@@ -510,11 +512,12 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		) => Promise<void>
 	): Promise<void> {
 		scopeOf(input);
-		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
+		// A run that ended early imports nothing more, the feature on or off, and keeps how it ended
 		if (variables.outcome) {
 			return;
 		}
+		await this.refuseWhileOff(input);
 		// The run's waiting is kept with its progress, so an attempt tried again, or a run resumed, has only what is left
 		const waited = variables.waitedMs ?? 0;
 		const budget = new HubstaffWaitBudget(Math.max(0, HUBSTAFF_SYNC_WAIT_BUDGET_MS - waited));

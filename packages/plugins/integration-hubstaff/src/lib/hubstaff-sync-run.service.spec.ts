@@ -380,6 +380,46 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect((await service.get('connection-1', first.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
 	});
 
+	it('keeps how a run Hubstaff refused ended, though sync runs were turned off after', async () => {
+		hubstaff.importTasks.mockImplementationOnce(async () => {
+			features.isFeatureEnabledIn.mockResolvedValue(false);
+			throw new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			);
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		const run = await service.get('connection-1', started.id);
+		expect(run).toEqual(
+			expect.objectContaining({
+				status: OperationStatus.COMPLETED,
+				outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED
+			})
+		);
+		expect(states.recordAuthorization).toHaveBeenCalledWith(
+			expect.objectContaining({ id: 'connection-1' }),
+			HubstaffAuthorizationState.EXPIRED
+		);
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+	});
+
+	it('stamps nothing when sync runs were turned off before its last step', async () => {
+		hubstaff.importScreenshots.mockImplementationOnce(async () => {
+			features.isFeatureEnabledIn.mockResolvedValue(false);
+			return [];
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.FAILED);
+		expect(states.recordAuthorization).not.toHaveBeenCalled();
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+	});
+
 	it.each([
 		[HubstaffErrorCode.AUTHORIZATION_EXPIRED, HubstaffRunOutcome.AUTHORIZATION_EXPIRED, HttpStatus.UNAUTHORIZED],
 		[HubstaffErrorCode.RATE_LIMITED, HubstaffRunOutcome.RATE_LIMITED, HttpStatus.TOO_MANY_REQUESTS]
