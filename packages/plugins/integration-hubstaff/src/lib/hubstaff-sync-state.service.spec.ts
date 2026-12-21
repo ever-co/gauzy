@@ -364,6 +364,18 @@ describe('HubstaffSyncStateService', () => {
 			expect((await service.stateFor(CONNECTION as never)).lastRunId).toBe('run-2');
 		});
 
+		it("never replaces the record of a start that made the connection's first row meanwhile", async () => {
+			// Both starts found no row; the other one made it first, with its run
+			states.save.mockImplementationOnce(async () => {
+				rows.push({ id: 'state-theirs', ...DEFAULTS, tenantId: 'tenant-1', lastRunId: 'run-2' });
+				throw new Error('duplicate key value violates unique constraint "UQ_hubstaff_sync_state_integration"');
+			});
+
+			await service.recordRun(CONNECTION as never, 'run-1', null);
+
+			expect((await service.stateFor(CONNECTION as never)).lastRunId).toBe('run-2');
+		});
+
 		it('never replaces the record of a run started after one whose start records it late', async () => {
 			await service.recordRun(CONNECTION as never, 'run-1', null);
 			// Run 2's start read run 1 as the latest and stalled; run 3's start read run 1 too, and recorded run 3
@@ -375,6 +387,31 @@ describe('HubstaffSyncStateService', () => {
 	});
 
 	describe('recordRunEnd', () => {
+		it("keeps a newer run's progress when it made the connection's first row meanwhile", async () => {
+			// A late end of run 1 found no row; run 2's start and end made it first
+			states.save.mockImplementationOnce(async () => {
+				rows.push({
+					id: 'state-theirs',
+					...DEFAULTS,
+					tenantId: 'tenant-1',
+					lastRunId: 'run-2',
+					hubstaffOrganizationId: '7',
+					timeWatermark: at('2026-12-20T00:00:00Z')
+				});
+				throw new Error('duplicate key value violates unique constraint "UQ_hubstaff_sync_state_integration"');
+			});
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-10T00:00:00Z'),
+				hubstaffOrganizationId: '7',
+				runId: 'run-1'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({ lastRunId: 'run-2', timeWatermark: at('2026-12-20T00:00:00Z') })
+			);
+		});
+
 		const at = (iso: string) => new Date(iso);
 
 		it('records where a run ended and its full run, on the first write too', async () => {
