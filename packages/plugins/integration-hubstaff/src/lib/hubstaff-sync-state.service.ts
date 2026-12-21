@@ -123,8 +123,9 @@ export class HubstaffSyncStateService {
 		await this.write(connection, options);
 		const row = await this.rowOf(connection);
 		// The connection was removed while its options were written: removed for good, its row went with it; removed
-		// (soft), the row stays, and the connection is no longer found
-		if (!row || !(await this.stillStored(connection))) {
+		// (soft), the row stays, and the connection is no longer found. A lookup that fails confirms nothing: it fails
+		// the change.
+		if (!row || !(await this.stillStored(connection, { failedLookup: 'throws' }))) {
 			throw new NotFoundException('Hubstaff integration not found');
 		}
 		return stateOf(connection.id, row);
@@ -178,8 +179,14 @@ export class HubstaffSyncStateService {
 		return connection;
 	}
 
-	/** Whether a connection read before is still stored; when that cannot be read, it is taken as stored. */
-	private async stillStored(connection: IIntegrationTenant): Promise<boolean> {
+	/**
+	 * Whether a connection read before is still stored. When that cannot be read, it is taken as stored, so the failure
+	 * it would explain keeps its own error; with `failedLookup: 'throws'`, the lookup's failure is thrown.
+	 */
+	private async stillStored(
+		connection: IIntegrationTenant,
+		{ failedLookup }: { failedLookup?: 'throws' } = {}
+	): Promise<boolean> {
 		try {
 			return Boolean(
 				await this._integrationTenants
@@ -188,7 +195,10 @@ export class HubstaffSyncStateService {
 					})
 					.catch(absentAsNull)
 			);
-		} catch {
+		} catch (error) {
+			if (failedLookup === 'throws') {
+				throw error;
+			}
 			return true;
 		}
 	}
