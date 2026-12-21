@@ -28,6 +28,7 @@ import {
 	TimeLogSourceEnum,
 	IIntegrationEntitySetting,
 	IDateRangeActivityFilter,
+	ITimeLog,
 	ComponentLayoutStyleEnum,
 	ActivityType,
 	OrganizationProjectBudgetTypeEnum,
@@ -1157,6 +1158,10 @@ export class HubstaffService {
 			case 'covered':
 				return this.mapSessionTo(session.sourceId, plan.log.id, scope, own);
 			case 'skip':
+				// Slots an earlier import of the session made and could not take back (a refused growth whose cleanup
+				// failed) still count in the timesheet's totals: taken back now, those no log holds
+				const left = await this.liveSlotsOf(session.timeSlots, scope);
+				await this.dropTimeSlots([...new Set(left.values())], scope);
 				this.noteSessionLeft(session, plan.reason, plan.logs.map(({ id }) => id));
 				return null;
 			default: {
@@ -1346,7 +1351,10 @@ export class HubstaffService {
 			new TimeLogUpdateCommand(
 				{ startedAt, stoppedAt },
 				id,
-				null,
+				// The growth makes no slot of its own (its slots are linked in its checked write): the platform then
+				// saves nothing more after that write, where a save of the row it read back would put back what was
+				// changed in between
+				true,
 				false,
 				{ actor: HUBSTAFF_SYNC_ACTOR, reason: 'The Hubstaff session continued' },
 				false,
@@ -1407,7 +1415,23 @@ export class HubstaffService {
 						for (const log of locked) {
 							await this.assertImportMayChange(manager, log, importedAt.get(log.id));
 						}
-						await this.assertLockedImportMayChange(manager, keepId, scope.tenantId, grownAt.getTime());
+						const kept = await this.assertLockedImportMayChange(
+							manager,
+							keepId,
+							scope.tenantId,
+							grownAt.getTime()
+						);
+						// A log grown since by another import, whose stamp can read the same within its second,
+						// holds time the kept log does not: it is not deleted
+						const keptFrom = new Date(kept.startedAt).getTime();
+						const keptTo = new Date(kept.stoppedAt).getTime();
+						const outside = locked.some(
+							({ startedAt, stoppedAt }) =>
+								new Date(startedAt).getTime() < keptFrom || new Date(stoppedAt).getTime() > keptTo
+						);
+						if (outside) {
+							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+						}
 						// In the deletion's own write: the logs are deleted and their maps point at the kept log, or
 						// neither. A map left on a deleted log would read as a log a person deleted.
 						await this.repointTimeLogMaps(manager, lockedIds, keepId, scope);
@@ -1421,6 +1445,7 @@ export class HubstaffService {
 	 * Reads a log under its lock in a write's transaction and refuses a change by the import to it, as
 	 * `assertImportMayChange` does; a log deleted meanwhile is refused as changed.
 	 *
+	 * @returns The log as read under its lock.
 	 * @throws HubstaffLogChangedSinceRead
 	 */
 	private async assertLockedImportMayChange(
@@ -1428,7 +1453,7 @@ export class HubstaffService {
 		id: ID,
 		tenantId: ID,
 		importedAt: number | undefined
-	): Promise<void> {
+	): Promise<ITimeLog> {
 		const log = await manager
 			.getRepository(this._timeLogService.typeOrmTimeLogRepository.target)
 			.findOne({ where: { id, tenantId }, ...rowLock() });
@@ -1436,6 +1461,7 @@ export class HubstaffService {
 			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
 		}
 		await this.assertImportMayChange(manager, log, importedAt);
+		return log;
 	}
 
 	/**
@@ -1494,7 +1520,13 @@ export class HubstaffService {
 		}
 	}
 
-	/** Links time slots to a log, in a write's transaction; the ones it holds already are left as they are. */
+	/**
+	 * Links time slots to a log, in a write's transaction; the ones it holds already are left as they are. The others
+	 * are read under their lock first, as the cleanup (`dropTimeSlots`) reads them: one it deleted is not linked, and
+	 * the write is refused. A cleanup that comes after sees them held.
+	 *
+	 * @throws HubstaffLogChangedSinceRead when one of them was deleted.
+	 */
 	private async linkTimeSlots(manager: EntityManager, logId: ID, slotIds: ID[]): Promise<void> {
 		const wanted = [...new Set(slotIds.filter(Boolean))];
 		if (!wanted.length) {
@@ -1505,6 +1537,12 @@ export class HubstaffService {
 		const linked = new Set((await relation.loadMany<{ id: ID }>()).map(({ id }) => id));
 		const missing = wanted.filter((id) => !linked.has(id));
 		if (missing.length) {
+			const live = await manager
+				.getRepository(TimeSlot)
+				.find({ where: { id: In(missing) }, select: { id: true }, ...rowLock() });
+			if (live.length < missing.length) {
+				throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.SLOTS_NOT_SAVED);
+			}
 			await relation.add(missing);
 		}
 	}
@@ -1591,6 +1629,10 @@ export class HubstaffService {
 		try {
 			const manager = this._timeLogService.typeOrmTimeLogRepository.manager;
 			await manager.transaction(async (transaction) => {
+				// Under their lock, as a growth links them (`linkTimeSlots`): one linked meanwhile is seen held
+				await transaction
+					.getRepository(TimeSlot)
+					.find({ where: { id: In(ids), tenantId }, select: { id: true }, ...rowLock() });
 				const slots = await transaction.getRepository(TimeSlot).find({
 					where: { id: In(ids), tenantId },
 					relations: { timeLogs: true }
