@@ -282,8 +282,9 @@ function registerStartRunTool(server: McpServer): void {
 			'POST /integration/hubstaff/:integrationId/runs under INTEGRATION_EDIT, its preview GET ' +
 			'/integration/hubstaff/:integrationId/sync-state and GET /integration/hubstaff/:integrationId/runs ' +
 			'under INTEGRATION_VIEW, where FEATURE_HUBSTAFF_SYNC_RUNS is on. The idempotencyKey (at least ' +
-			`${SHORTEST_IDEMPOTENCY_KEY} characters) goes to the route as its Idempotency-Key: a start tried again ` +
-			'with it answers the first run for as long as the route keeps the key (a day).',
+			`${SHORTEST_IDEMPOTENCY_KEY} characters, spaces aside) goes to the route as its Idempotency-Key: a start ` +
+			'tried again with it answers the run it started, from the answer the route keeps for a day, and after ' +
+			'that from the run, which keeps the key.',
 		schema: {
 			integrationId: z
 				.string()
