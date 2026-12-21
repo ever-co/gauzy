@@ -224,6 +224,17 @@ describe('HubstaffSyncStateService', () => {
 			expect(rows).toHaveLength(1);
 		});
 
+		it('fails a change whose connection could not be read again once it was written', async () => {
+			const found = integrationTenants.findOneByOptions.getMockImplementation();
+			integrationTenants.findOneByOptions.mockImplementationOnce(found as never).mockImplementation(async () => {
+				throw new Error('Connection terminated');
+			});
+
+			await expect(service.updateOptions('connection-1', { updateMarginHours: 24 })).rejects.toThrow(
+				'Connection terminated'
+			);
+		});
+
 		it('changes only the options given on a later change', async () => {
 			await service.updateOptions('connection-1', { syncMode: HubstaffSyncMode.CHANGES });
 			const state = await service.updateOptions('connection-1', { linkClientsByName: true });
