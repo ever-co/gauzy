@@ -347,6 +347,59 @@ describe('Hubstaff request pacing', () => {
 			expect(run.waitedMs).toBe(4_000 + HUBSTAFF_DEFAULT_SPACING_MS);
 		});
 
+		it('charges a queue wait that a retry’s wait charged later does not cover', async () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const run = HubstaffWaitBudget.forSync();
+			let release: () => void = () => undefined;
+			const other = pacer.inTurn('t:a', HubstaffWaitBudget.forPage(), async () => {
+				await new Promise<void>((resolve) => (release = resolve));
+				return { result: 'other' };
+			});
+			const queued = pacer.inTurn('t:a', run, async () => ({ result: 'queued' }));
+			await new Promise((resolve) => setImmediate(resolve));
+			// One second into the queue wait, a request of the run waits five seconds before it is tried again
+			time.advance(1_000);
+			pacer.spendWait('t:a', run, 5_000);
+			time.advance(2_000);
+			release();
+
+			await expect(Promise.all([other, queued])).resolves.toEqual(['other', 'queued']);
+			// The run waited from the start of the queue wait to the end of the gap after the other request, once
+			expect(run.waitedMs).toBe(3_000 + HUBSTAFF_DEFAULT_SPACING_MS);
+		});
+
+		it('remembers a connection while a retry’s wait charged on it lasts, so it is not charged again', () => {
+			const time = clock();
+			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
+			const run = HubstaffWaitBudget.forSync();
+			pacer.spendWait('t:a', run, 10_000);
+			for (let index = 0; index < HUBSTAFF_PACER_MAX_ENTRIES + 5; index++) {
+				pacer.holdUntil(`t:other-${index}`, 0);
+			}
+
+			pacer.spendWait('t:a', run, 10_000);
+
+			expect(run.waitedMs).toBe(10_000);
+			expect(pacer.size).toBe(HUBSTAFF_PACER_MAX_ENTRIES);
+		});
+
+		it('refuses a gap that does not fit what is left, however the clock moves while it is worked out', async () => {
+			let now = 1_000_000;
+			// Each reading of the clock is a millisecond later than the one before
+			const pacer = new HubstaffRequestPacer(
+				jest.fn(async () => undefined),
+				() => now++
+			);
+			pacer.holdUntil('t:a', 1_020_000);
+			const request = jest.fn(async () => ({ result: 'sent' }));
+
+			await expect(pacer.inTurn('t:a', new HubstaffWaitBudget(19_998), request)).rejects.toBeInstanceOf(
+				HubstaffRateLimitedException
+			);
+			expect(request).not.toHaveBeenCalled();
+		});
+
 		it('refuses a retry’s wait that does not fit what is left of the budget', () => {
 			const time = clock();
 			const pacer = new HubstaffRequestPacer(time.sleep, time.now);
