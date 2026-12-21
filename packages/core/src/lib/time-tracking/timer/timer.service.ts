@@ -89,6 +89,7 @@ import { TimesheetFirstOrCreateCommand, TimesheetRecalculateCommand } from '../t
 import { generateTimeSlots } from '../time-slot/utils';
 import {
 	assertRequiredContext,
+	assertWebTimerAllowed,
 	projectIdFollowingTask,
 	requirementsUnderControls,
 	projectIdForEntry,
@@ -575,6 +576,9 @@ export class TimerService {
 		const requirements = await this.trackingRequirementsOf(employee.organization);
 		const trackedEmployee = { employeeId, organizationId, tenantId };
 		const manager = this.typeOrmTimeLogRepository.manager;
+
+		// A start from the web app is refused while its timer is turned off, before any running timer is closed
+		assertWebTimerAllowed(requirements, source);
 
 		// A break is refused unless the organization allows breaks; it is not work, so the rules on what work must name
 		// (plan, project, team, task) do not apply to it, and it is never billable.
