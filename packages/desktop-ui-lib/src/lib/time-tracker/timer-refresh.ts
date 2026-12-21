@@ -107,24 +107,25 @@ export class SettingsReads {
 }
 
 /**
- * Reads the user with the organization's tracking settings, for the timer to apply. A read that may fall back (the
- * timer's first, when it opens or at sign-in) gives the stored user when the server fails or cannot be reached. A
- * fresh read (a start, a refresh) gives nothing then, and the settings applied before stay: the stored user may be
- * older than them.
+ * Reads the user with the organization's tracking settings, for the timer to apply. When the server fails or cannot
+ * be reached, it gives the stored user, unless the settings applied before are to be kept (`keepApplied`: a fresh
+ * read, or any read once settings were applied): it gives nothing then, and those settings stay, since the stored
+ * user may be older than them. That is asked when the read fails, not when it starts: a read applied meanwhile counts.
  */
 export async function readTimerSettings<T>(
 	read: () => Promise<T>,
 	stored: () => T,
-	options: { fresh?: boolean; offline: boolean; failed?: (error: unknown) => void }
+	options: { keepApplied?: () => boolean; offline: boolean; failed?: (error: unknown) => void }
 ): Promise<T | null> {
+	const fallback = () => (options.keepApplied?.() ? null : stored());
 	if (options.offline) {
-		return options.fresh ? null : stored();
+		return fallback();
 	}
 	try {
 		return await read();
 	} catch (error) {
 		options.failed?.(error);
-		return options.fresh ? null : stored();
+		return fallback();
 	}
 }
 

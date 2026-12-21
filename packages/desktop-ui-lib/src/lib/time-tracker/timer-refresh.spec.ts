@@ -179,7 +179,7 @@ describe('readTimerSettings', () => {
 			readTimerSettings(
 				() => Promise.resolve(fromServer),
 				() => stored,
-				{ fresh: true, offline: false }
+				{ keepApplied: () => true, offline: false }
 			)
 		).resolves.toBe(fromServer);
 	});
@@ -187,11 +187,28 @@ describe('readTimerSettings', () => {
 	it.each([
 		['fails', failing, false],
 		['finds the timer offline', () => Promise.resolve(fromServer), true]
-	])('gives nothing for a fresh read that %s, so the settings applied before stay', async (_, read, offline) => {
+	])('gives nothing for a read that %s, when the settings applied are kept', async (_, read, offline) => {
 		const failed = jest.fn();
+		const keepApplied = () => true;
 
-		await expect(readTimerSettings(read, () => stored, { fresh: true, offline, failed })).resolves.toBeNull();
+		await expect(readTimerSettings(read, () => stored, { keepApplied, offline, failed })).resolves.toBeNull();
 		expect(failed).toHaveBeenCalledTimes(offline ? 0 : 1);
+	});
+
+	it('asks whether to keep the settings applied when the read fails, not when it starts', async () => {
+		let keep = false;
+		let fail: (error: Error) => void = () => undefined;
+		const read = readTimerSettings(
+			() => new Promise<typeof fromServer>((_, reject) => (fail = reject)),
+			() => stored,
+			{ keepApplied: () => keep, offline: false }
+		);
+
+		// Another read applied settings while this one waited
+		keep = true;
+		fail(new Error('Bad gateway'));
+
+		await expect(read).resolves.toBeNull();
 	});
 
 	it.each([
