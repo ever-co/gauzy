@@ -1344,11 +1344,11 @@ describe('HubstaffService — records are created once, one at a time', () => {
 	});
 
 	it('refuses, creating nothing, a caller whose boundary hides the organization first mapped to', async () => {
-		// Hidden inside the caller's boundary, found outside it
+		// Found outside the caller's boundary, hidden inside it
 		const findOneByOptions = jest
 			.fn()
-			.mockRejectedValueOnce(new NotFoundException())
-			.mockResolvedValueOnce({ id: 'map-org' });
+			.mockResolvedValueOnce({ id: 'map-org' })
+			.mockRejectedValueOnce(new NotFoundException());
 		const { service, execute } = build({ integrationMaps: { findOneByOptions } });
 		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Acme', status: 'active' } });
 
@@ -1360,9 +1360,43 @@ describe('HubstaffService — records are created once, one at a time', () => {
 				token: 'token'
 			})
 		).rejects.toBeInstanceOf(ForbiddenException);
-		expect(findOneByOptions).toHaveBeenLastCalledWith(
-			expect.objectContaining({ select: { id: true }, where: expect.objectContaining({ sourceId: 'hs-org' }) })
+		expect(findOneByOptions).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining({
+				select: { id: true },
+				order: { createdAt: 'ASC' },
+				where: expect.objectContaining({ sourceId: 'hs-org' })
+			})
 		);
+		expect(findOneByOptions).toHaveBeenLastCalledWith({ where: expect.objectContaining({ id: 'map-org' }) });
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('refuses a caller whose boundary shows only a later map of the organization, made from theirs', async () => {
+		// The first map belongs to another organization; a later duplicate, made from the caller's, is all they see
+		const findOneByOptions = jest.fn(async ({ where, select }: any) => {
+			if (select) {
+				return { id: 'map-first' };
+			}
+			if (where.id === 'map-first') {
+				throw new NotFoundException();
+			}
+			return { id: 'map-later', gauzyId: 'org-b', organizationId: 'org-b' };
+		});
+		const { service, execute } = build({
+			integrationMaps: { findOneByOptions },
+			organizations: { findOneByOptions: jest.fn(async () => ({ id: 'org-b', isActive: true })) }
+		});
+		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Acme', status: 'active' } });
+
+		await expect(
+			service.syncOrganizations({
+				integrationId: 'integration-1',
+				organizationId: 'org-b',
+				organizations: [{ sourceId: 'hs-org' }],
+				token: 'token'
+			})
+		).rejects.toBeInstanceOf(ForbiddenException);
 		expect(execute).not.toHaveBeenCalled();
 	});
 
