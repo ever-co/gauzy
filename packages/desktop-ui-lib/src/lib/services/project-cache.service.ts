@@ -16,6 +16,7 @@ export class ProjectCacheService extends AbstractCacheService<
 	) {
 		super(_storageService, _store);
 		this.prefix = ProjectCacheService.name.toString();
-		this.duration = 1 * 3600 * 1000; // 1 hour
+		// A project created or changed in the web shows within 30 seconds; offline, the last read stays
+		this.duration = 30 * 1000;
 	}
 }

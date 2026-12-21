@@ -56,9 +56,11 @@ import {
 	BehaviorSubject,
 	concatMap,
 	delay,
+	distinctUntilChanged,
 	exhaustMap,
 	filter,
 	from,
+	fromEvent,
 	lastValueFrom,
 	mergeMap,
 	Observable,
@@ -110,6 +112,7 @@ import { SelectorValidator } from '../shared/utils/validation/selector.validator
 import { TimeTrackerQuery } from './+state/time-tracker.query';
 import { IgnitionState, TimeTrackerStore } from './+state/time-tracker.store';
 import { SoundFilePlayer, TimerSoundService } from './sounds';
+import { readWithin, TimerRefresh } from './timer-refresh';
 import { timerRequiredFields } from './timer-required-fields';
 import { OrganizationSelectorComponent } from './organization-selector/organization-selector.component';
 import { OrganizationSwitchService } from './organization-selector/organization-switch.service';
@@ -187,6 +190,13 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 	private _timeZoneManager = TimeZoneManager;
 	private _remoteSleepLock = false;
 	private _isReady = false;
+	// The organization's tracking settings, read again past the cache when the window gains focus and while the timer
+	// runs. Not during an organization switch, which reads them for the new organization itself.
+	private readonly _timerRefresh = new TimerRefresh(async () => {
+		if (this._isReady && !this._organizationSwitchService.isSwitching) {
+			await this.setTimerDetails({ fresh: true, background: true });
+		}
+	});
 	private _session: moment.Moment = null;
 	private hasActiveTaskPermissions = false;
 	private timerSubscription: Subscription | null = null;
@@ -769,6 +779,15 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 
 	ngOnInit(): void {
 		this.checkPendingInstallations();
+		this.start$
+			.pipe(distinctUntilChanged(), untilDestroyed(this))
+			.subscribe({
+				next: (running) => (running ? this._timerRefresh.started() : this._timerRefresh.stopped()),
+				complete: () => this._timerRefresh.stopped()
+			});
+		fromEvent(window, 'focus')
+			.pipe(untilDestroyed(this))
+			.subscribe(() => this._timerRefresh.focused());
 		this._lastTotalWorkedToday$
 			.pipe(
 				tap((todayDuration: number) => {
@@ -1815,6 +1834,12 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			return;
 		}
 
+		// A start applies the organization's tracking settings as they are now (tracking turned off, a field now
+		// required), read past the cache. A read that fails or is slow leaves the settings read before, as offline.
+		if (val && !this.start && !this._isOffline) {
+			await readWithin(this.setTimerDetails({ fresh: true }));
+		}
+
 		// check that user is authorized to track time. If not, we return.
 		if (val && !this.start && !this._passedAllAuthorizations()) return;
 
@@ -2321,12 +2346,20 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 		}
 	}
 
-	public async setTimerDetails(): Promise<void> {
+	/**
+	 * Reads the user and the organization's tracking settings, and applies them.
+	 *
+	 * @param options.fresh Reads them past the cache.
+	 * @param options.background A read the user did not ask for (window focus, every 5 minutes while the timer
+	 * runs): it shows or hides the always-on window only when tracking was turned on or off, since the user may have
+	 * hidden it.
+	 */
+	public async setTimerDetails(options?: { fresh?: boolean; background?: boolean }): Promise<void> {
 		try {
 			let res: any;
 			if (!this._isOffline) {
 				try {
-					res = await this.timeTrackerService.getUserDetail();
+					res = await this.timeTrackerService.getUserDetail({ fresh: options?.fresh });
 					if (!this._store.user?.employee?.organization && res?.employee?.organization) {
 						this._store.user = res;
 					}
@@ -2377,9 +2410,13 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 						...(enforced && settings)
 					}
 				});
-				this.isTrackingEnabled =
+				const isTrackingEnabled =
 					typeof res.employee.isTrackingEnabled !== 'undefined' ? res.employee.isTrackingEnabled : true;
-				this.electronService.ipcRenderer.send(this.isTrackingEnabled ? 'show_ao' : 'hide_ao');
+				const trackingChanged = isTrackingEnabled !== this.isTrackingEnabled;
+				this.isTrackingEnabled = isTrackingEnabled;
+				if (!options?.background || trackingChanged) {
+					this.electronService.ipcRenderer.send(this.isTrackingEnabled ? 'show_ao' : 'hide_ao');
+				}
 			}
 		} catch (error) {
 			console.log('[User Error]: ', error);
