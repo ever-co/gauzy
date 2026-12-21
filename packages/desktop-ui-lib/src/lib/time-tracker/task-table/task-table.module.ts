@@ -12,7 +12,6 @@ import {
 } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Angular2SmartTableModule } from 'angular2-smart-table';
-import { TaskCacheService } from '../../services';
 import { ProjectSelectorModule } from '../../shared/features/project-selector/project-selector.module';
 import { TaskSelectorModule } from '../../shared/features/task-selector/task-selector.module';
 import { TeamSelectorModule } from '../../shared/features/team-selector/team-selector.module';
@@ -45,14 +44,8 @@ import { SearchTermStore } from './search/+state/search-term.store';
 			}
 		])
 	],
-	providers: [
-		ActionButtonStore,
-		SearchTermStore,
-		TaskTableStore,
-		ActionButtonQuery,
-		SearchTermQuery,
-		TaskTableQuery,
-		TaskCacheService
-	]
+	// The task cache is provided in the root injector, once, and not here: the timer clears that cache when it adds a
+	// task, and the table, listing its own copy here, kept showing the list it had read before
+	providers: [ActionButtonStore, SearchTermStore, TaskTableStore, ActionButtonQuery, SearchTermQuery, TaskTableQuery]
 })
 export class TaskTableModule {}
