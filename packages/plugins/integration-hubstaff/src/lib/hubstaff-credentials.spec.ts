@@ -3,7 +3,7 @@ import { BadRequestException, HttpException, Logger } from '@nestjs/common';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { throwError, of } from 'rxjs';
 import { RequestContext } from '@gauzy/core';
-import { HubstaffErrorCode } from '@gauzy/contracts';
+import { HubstaffAuthorizationState, HubstaffErrorCode } from '@gauzy/contracts';
 import { HubstaffService } from './hubstaff.service';
 import { HubstaffBearerAccess, HubstaffCredentialService } from './hubstaff-credential.service';
 import { HubstaffApiClient } from './hubstaff-api.client';
@@ -122,12 +122,14 @@ describe('HubstaffService — credentials never reach a log line or an exception
 		get,
 		post,
 		save,
-		execute
+		execute,
+		states = { recordAuthorization: jest.fn(async () => undefined) }
 	}: {
 		get?: () => unknown;
 		post?: () => unknown;
 		save?: () => Promise<unknown>;
 		execute?: () => Promise<unknown>;
+		states?: { recordAuthorization: jest.Mock };
 	}) {
 		const settings = [
 			{ settingsName: 'client_id', settingsValue: 'cid' },
@@ -166,7 +168,8 @@ describe('HubstaffService — credentials never reach a log line or an exception
 				async (ms: number) => void (clock += ms),
 				() => clock
 			),
-			{} as never
+			{} as never,
+			states as never
 		);
 	}
 
@@ -322,6 +325,29 @@ describe('HubstaffService — credentials never reach a log line or an exception
 		expect((thrown as HttpException).getStatus()).toBe(400);
 		expect((thrown as HttpException).message).toBe('Could not connect the Hubstaff integration');
 		expectNoSecret(thrown);
+	});
+
+	it('marks a connection authorized again once its new tokens are saved, and connects it if that fails', async () => {
+		const connection = { id: 'connection-1', tenantId: 'tenant-1', organizationId: 'org-1' };
+		const states = { recordAuthorization: jest.fn(async () => undefined) };
+		const connect = () =>
+			service({
+				post: () => of({ data: { access_token: SECRETS.issuedAccess, refresh_token: SECRETS.issuedRefresh } }),
+				execute: async () => connection,
+				states
+			}).addIntegration({
+				client_id: 'cid',
+				client_secret: SECRETS.clientSecret,
+				code: SECRETS.code,
+				redirect_uri: 'https://app.example/hubstaff',
+				organizationId: 'org-1'
+			} as never);
+
+		expect(await connect()).toBe(connection);
+		expect(states.recordAuthorization).toHaveBeenCalledWith(connection, HubstaffAuthorizationState.OK);
+
+		states.recordAuthorization.mockRejectedValueOnce(new Error('connection lost'));
+		expect(await connect()).toBe(connection);
 	});
 
 	it('describes a failure by status, method, path and code, and nothing else', () => {

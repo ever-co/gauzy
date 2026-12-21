@@ -8,7 +8,8 @@ import {
 	NotFoundException
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
-import { CommandBus } from '@nestjs/cqrs';
+import { AsyncLocalStorage } from 'async_hooks';
+import { CommandBus, ICommand } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
@@ -39,12 +40,14 @@ import {
 	IHubstaffOrganization,
 	IHubstaffProject,
 	IHubstaffProjectResponse,
+	IHubstaffRunIssue,
 	IHubstaffTimeSlotActivity,
 	IHubstaffLogFromTimeSlots,
 	IOrganization,
 	IOrganizationCreateInput,
 	IOrganizationUpdateInput,
 	ActorTypeEnum,
+	HubstaffAuthorizationState,
 	TimesheetStatus
 } from '@gauzy/contracts';
 import {
@@ -77,6 +80,7 @@ import {
 	Timesheet,
 	TimesheetRecalculateCommand,
 	TimeSlot,
+	OrganizationContact,
 	OrganizationContactCreateCommand,
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
@@ -84,11 +88,13 @@ import {
 	runOutsideOrganizationBoundary
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
+import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import {
 	describeHubstaffFailure,
 	formatHubstaffFailure,
 	HubstaffListTooLongException,
 	HubstaffRequestException,
+	isHubstaffRefusal,
 	keepHubstaffRefusal
 } from './hubstaff-error';
 import {
@@ -99,6 +105,7 @@ import {
 	IHubstaffAccessTokenResponse
 } from './hubstaff-credential.service';
 import { HUBSTAFF_MAX_PAGES, HubstaffApiClient, IHubstaffListBound } from './hubstaff-api.client';
+import type { IHubstaffSyncedEntities } from './hubstaff-sync-run.definition';
 import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 import { absentAsNull, HubstaffSingleFlight, IHubstaffRoundedBudget, roundedBudget } from './hubstaff-records';
 import {
@@ -198,6 +205,43 @@ function isEditedSince(log: { editedAt?: Date | string | null; updatedAt?: Date 
 	return importedAt !== undefined && log.updatedAt != null && new Date(log.updatedAt).getTime() > importedAt;
 }
 
+/** The synced projects by their Hubstaff id. */
+export function projectsBySourceId(projectsMap: ReadonlyArray<Pick<IIntegrationMap, 'sourceId' | 'gauzyId'>>): Map<string, ID> {
+	return new Map(projectsMap.map((project) => [String(project.sourceId), project.gauzyId]));
+}
+
+/** Where the records a run leaves go, while a run imports (see `HubstaffService.collectIssues`). */
+const RUN_ISSUES = new AsyncLocalStorage<(issue: IHubstaffRunIssue) => void>();
+
+/** Whether, while a run imports, a write of a new record and its map failed (see `HubstaffService.storeWithMap`). */
+const RUN_WRITES = new AsyncLocalStorage<{ unmapped: boolean }>();
+
+/**
+ * Waits for every one of some imports started together, then fails with the first failure, if any: no import goes on
+ * after the step it belongs to failed, while the step is tried again or the run ends. A refusal of Hubstaff's
+ * ({@link isHubstaffRefusal}) comes before any other failure, in whichever import: it decides how the run ends (the
+ * connection is to be authorized again, a limit waited out), where another failure is tried again.
+ *
+ * @param work The imports.
+ * @returns What each answered, in order.
+ */
+export async function settledAll<T>(work: Iterable<Promise<T>>): Promise<T[]> {
+	const results = await Promise.allSettled(work);
+	const failures = results
+		.filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+		.map(({ reason }) => reason);
+	if (failures.length) {
+		throw failures.find(isHubstaffRefusal) ?? failures[0];
+	}
+	return results.map((result) => (result as PromiseFulfilledResult<T>).value);
+}
+
+/** A failure a run's step is not to be tried again for (the operation runtime reads `retryable`). */
+function notToBeTriedAgain(error: unknown): unknown {
+	const failure = error instanceof Error ? error : new Error(String(error));
+	return Object.assign(failure, { retryable: false });
+}
+
 /** A read that locks its row until the transaction ends, where the database locks rows (not SQLite: one writer). */
 function rowLock(): Pick<FindOneOptions, 'lock'> {
 	return isSqlite() || isBetterSqlite3() ? {} : { lock: { mode: 'pessimistic_write' } };
@@ -282,7 +326,8 @@ export class HubstaffService {
 		private readonly _integrationTenantSyncService: IntegrationTenantSyncService,
 		private readonly _credentials: HubstaffCredentialService,
 		private readonly _api: HubstaffApiClient,
-		private readonly _timeLogService: TimeLogService
+		private readonly _timeLogService: TimeLogService,
+		private readonly _syncStates: HubstaffSyncStateService
 	) {}
 
 	/**
@@ -528,7 +573,18 @@ export class HubstaffService {
 				})
 			);
 
-		return await lastValueFrom(tokens$);
+		const connection = await lastValueFrom(tokens$);
+		// Authorized again: a connection whose authorization Hubstaff refused to renew reads as authorized at once, not
+		// only once a later run succeeds. The connection is authorized whether or not this is written.
+		try {
+			await this._syncStates.recordAuthorization(connection, HubstaffAuthorizationState.OK);
+		} catch (error) {
+			const reason = (error as Error)?.name;
+			this.logger.warn(
+				`Hubstaff connection ${connection?.id} is authorized; its state was not written: ${reason}`
+			);
+		}
+		return connection;
 	}
 
 	/**
@@ -619,7 +675,7 @@ export class HubstaffService {
 
 				/** Third Party Organization Project Map */
 				integrated.push(
-					await this._commandBus.execute(
+					await this.storeWithMap(
 						new IntegrationMapSyncProjectCommand({
 							entity: {
 								name: project.name,
@@ -866,17 +922,24 @@ export class HubstaffService {
 						...clientBudget
 					})
 				);
-				integrated.push(
-					await this._commandBus.execute(
-						new IntegrationMapSyncEntityCommand({
-							gauzyId: gauzyClient.id,
-							integrationId,
-							sourceId: id,
-							entity: IntegrationEntity.CLIENT,
-							organizationId
-						})
-					)
-				);
+				try {
+					integrated.push(
+						await this._commandBus.execute(
+							new IntegrationMapSyncEntityCommand({
+								gauzyId: gauzyClient.id,
+								integrationId,
+								sourceId: id,
+								entity: IntegrationEntity.CLIENT,
+								organizationId
+							})
+						)
+					);
+				} catch (error) {
+					// Without its map the next try (a run's step is tried again) would create the client a second
+					// time: the contact made for it is taken back first
+					await this.dropUnmappedClient(gauzyClient);
+					throw error;
+				}
 			}
 			return integrated;
 		} catch (error) {
@@ -913,7 +976,7 @@ export class HubstaffService {
 				const { id, user_id } = screenshot;
 				const employee = await this._getEmployeeByHubstaffUserId(user_id, token, integrationId, organizationId);
 				integratedScreenshots.push(
-					await this._commandBus.execute(
+					await this.storeWithMap(
 						new IntegrationMapSyncScreenshotCommand({
 							entity: {
 								employeeId: employee ? employee.gauzyId : null,
@@ -966,7 +1029,7 @@ export class HubstaffService {
 				// Step 1: Execute a command to initiate the synchronization process
 				const triggeredEvent = false;
 				integrated.push(
-					await this._commandBus.execute(
+					await this.storeWithMap(
 						new IntegrationMapSyncTaskCommand(
 							{
 								entity: {
@@ -1786,6 +1849,29 @@ export class HubstaffService {
 		}
 	}
 
+	/**
+	 * Deletes (soft) a client contact this import made and could not map, so a later try makes it once. A failure here
+	 * is logged, and the import fails as it would have; within a run, its step is not tried again, as for a record
+	 * stored with no map (see `storeWithMap`): the contact is still there, and a try would make a second one.
+	 */
+	private async dropUnmappedClient(contact: { id?: ID; tenantId?: ID }): Promise<void> {
+		if (!contact?.id) {
+			return;
+		}
+		try {
+			await this._timeLogService.typeOrmTimeLogRepository.manager
+				.getRepository(OrganizationContact)
+				.softDelete({ id: contact.id, ...(contact.tenantId ? { tenantId: contact.tenantId } : {}) });
+		} catch (error) {
+			const reason = (error as Error)?.message;
+			this.logger.error(`Hubstaff client contact ${contact.id} has no map and could not be removed: ${reason}`);
+			const writes = RUN_WRITES.getStore();
+			if (writes) {
+				writes.unmapped = true;
+			}
+		}
+	}
+
 	/** Points this connection's maps of deleted logs at the log they were joined into, in the deletion's write. */
 	private async repointTimeLogMaps(
 		manager: EntityManager,
@@ -1854,6 +1940,51 @@ export class HubstaffService {
 		this.logger.warn(
 			`Hubstaff time ${session.sourceId} was not imported (${reason}): time log ${logIds.join(', ')} keeps its time`
 		);
+		RUN_ISSUES.getStore()?.({ entity: IntegrationEntity.TIME_LOG, sourceId: session.sourceId, reason, recordIds: logIds });
+	}
+
+	/**
+	 * Runs an import with a sink for the records it leaves: each one is handed to `sink` as it is left, besides the log
+	 * line it always gets. Outside it, a left record is logged only.
+	 *
+	 * @param sink Takes each record left.
+	 * @param work The import.
+	 */
+	collectIssues<T>(sink: (issue: IHubstaffRunIssue) => void, work: () => Promise<T>): Promise<T> {
+		const writes = { unmapped: false };
+		return RUN_ISSUES.run(sink, () =>
+			RUN_WRITES.run(writes, async () => {
+				try {
+					return await work();
+				} catch (error) {
+					// A record its import stored may have no map: tried again, the import would store it a second time.
+					// A list too long to read whole is as long the next time, and each try reads all its pages again.
+					const again = !writes.unmapped && !(error instanceof HubstaffListTooLongException);
+					throw again ? error : notToBeTriedAgain(error);
+				}
+			})
+		);
+	}
+
+	/**
+	 * Sends one of the platform's commands that store a new record, then its map. When it fails, the record may be
+	 * stored with no map, and an import tried again would find no map and store it a second time: within a run, the
+	 * run's step is not tried again (see `collectIssues`). Projects, tasks, activities and screenshots are stored this
+	 * way; a client whose map fails is taken back, and a time log or a person is found again by its time or its email.
+	 *
+	 * @param command The command.
+	 * @returns What it answered.
+	 */
+	private async storeWithMap<T>(command: ICommand): Promise<T> {
+		try {
+			return await this._commandBus.execute(command);
+		} catch (error) {
+			const writes = RUN_WRITES.getStore();
+			if (writes) {
+				writes.unmapped = true;
+			}
+			throw error;
+		}
 	}
 
 	/** Lists logs a session's log grew over but could not join, because a person changed or locked them meanwhile. */
@@ -1862,6 +1993,12 @@ export class HubstaffService {
 			`Hubstaff time ${session.sourceId}: time log ${keptId} grew over time logs ${logIds.join(', ')}, which were not ` +
 				`joined into it (${reason}); they keep their time until an import may join them`
 		);
+		RUN_ISSUES.getStore()?.({
+			entity: IntegrationEntity.TIME_LOG,
+			sourceId: session.sourceId,
+			reason,
+			recordIds: [keptId, ...logIds]
+		});
 	}
 
 	/**
@@ -2121,8 +2258,8 @@ export class HubstaffService {
 	}): Promise<IIntegrationMap[]> {
 		try {
 			const tenantId = RequestContext.currentTenantId();
-			return await Promise.all(
-				await activities.map(async ({ id, site, tracked, user_id, time_slot, task_id }) => {
+			return await settledAll(
+				activities.map(async ({ id, site, tracked, user_id, time_slot, task_id }) => {
 					const time = moment(time_slot).format('HH:mm:ss');
 					const date = moment(time_slot).format('YYYY-MM-DD');
 
@@ -2152,7 +2289,7 @@ export class HubstaffService {
 						organizationId,
 						activityTimestamp: time_slot
 					};
-					return await this._commandBus.execute(
+					return await this.storeWithMap(
 						new IntegrationMapSyncActivityCommand({
 							entity,
 							sourceId: id,
@@ -2190,7 +2327,7 @@ export class HubstaffService {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
 
-			const urlActivitiesMapped = await Promise.all(
+			const urlActivitiesMapped = await settledAll(
 				projectsMap.map(async (project) => {
 					const { gauzyId, sourceId } = project;
 					// Each page is stored before the next is read.
@@ -2240,8 +2377,8 @@ export class HubstaffService {
 			const tenantId = RequestContext.currentTenantId();
 
 			// Map application activities and synchronize them
-			return await Promise.all(
-				await activities.map(async ({ id, name, tracked, user_id, time_slot, task_id }) => {
+			return await settledAll(
+				activities.map(async ({ id, name, tracked, user_id, time_slot, task_id }) => {
 					const time = moment(time_slot).format('HH:mm:ss');
 					const date = moment(time_slot).format('YYYY-MM-DD');
 
@@ -2278,7 +2415,7 @@ export class HubstaffService {
 					};
 
 					// Execute command to sync activity with local database
-					return await this._commandBus.execute(
+					return await this.storeWithMap(
 						new IntegrationMapSyncActivityCommand({
 							entity,
 							sourceId: id,
@@ -2317,7 +2454,7 @@ export class HubstaffService {
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
 
 			// Map application activities for each project and sync
-			const appActivitiesMapped = await Promise.all(
+			const appActivitiesMapped = await settledAll(
 				projectsMap.map(async (project) => {
 					const { gauzyId, sourceId } = project;
 					// Each page is stored before the next is read.
@@ -2373,36 +2510,25 @@ export class HubstaffService {
 		try {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
-			const projects = new Map(projectsMap.map((project) => [String(project.sourceId), project.gauzyId]));
+			const projects = projectsBySourceId(projectsMap);
 			const windows = activityWindows(start, end);
 
 			const integratedTimeLogs: IIntegrationMap[] = [];
 			let carried: IHubstaffTimeSlotActivity[] = [];
 
 			for (const [index, window] of windows.entries()) {
-				const slots = await this.readAll<IHubstaffTimeSlotActivity>(
-					`organizations/${hubstaffOrganizationId}/activities?time_slot[start]=${window.start}&time_slot[stop]=${window.stop}`,
-					'activities',
-					token
-				);
-				const ofSyncedProjects = slots.filter((slot) => projects.has(String(slot.project_id)));
-				const { ready, open } = splitAtWindowEnd(
-					sessionsFromSlots(uniqueSlots([...carried, ...ofSyncedProjects])),
-					index === windows.length - 1 ? undefined : window.stop
-				);
-				carried = open.flatMap((session) => session.timeSlots);
-
-				for (const [projectSourceId, sessions] of sessionsByProject(ready)) {
-					integratedTimeLogs.push(
-						...(await this.syncTimeLogs(
-							sessions,
-							token,
-							integrationId,
-							organizationId,
-							projects.get(projectSourceId)
-						))
-					);
-				}
+				const imported = await this.importTimeWindow({
+					projects,
+					integrationId,
+					token,
+					organizationId,
+					hubstaffOrganizationId,
+					window,
+					carried,
+					last: index === windows.length - 1
+				});
+				carried = imported.carried;
+				integratedTimeLogs.push(...imported.timeLogs);
 			}
 			return integratedTimeLogs;
 		} catch (error) {
@@ -2438,7 +2564,7 @@ export class HubstaffService {
 			const start = moment(dateRange.start).format('YYYY-MM-DD');
 			const end = moment(dateRange.end).format('YYYY-MM-DD');
 
-			return await Promise.all(
+			return await settledAll(
 				projectsMap.map(async (project) => {
 					const { sourceId } = project;
 					// Each page is stored before the next is read.
@@ -2462,6 +2588,113 @@ export class HubstaffService {
 			// Throw a BadRequestException with detailed error message
 			throw new BadRequestException(`Can't handle activities ${IntegrationEntity.SCREENSHOT}`, error.message);
 		}
+	}
+
+	/**
+	 * Imports the tracked time of one window of at most seven days (see `activityWindows`): the Hubstaff organization's
+	 * slots of the synced projects, read page by page, stored as each person's sessions. A session still going at the
+	 * window's end is not stored: its slots are carried into the next window, unless this window is the last.
+	 *
+	 * @returns The time logs it stored, and the slots it carries.
+	 */
+	async importTimeWindow({
+		projects,
+		integrationId,
+		token,
+		organizationId,
+		hubstaffOrganizationId,
+		window,
+		carried,
+		last
+	}: {
+		/** The synced projects: Hubstaff id → project id. */
+		projects: Map<string, ID>;
+		integrationId: ID;
+		token: HubstaffAccess;
+		organizationId: ID;
+		hubstaffOrganizationId: string;
+		window: { start: string; stop: string };
+		carried: IHubstaffTimeSlotActivity[];
+		last: boolean;
+	}): Promise<{ timeLogs: IIntegrationMap[]; carried: IHubstaffTimeSlotActivity[] }> {
+		const slots = await this.readAll<IHubstaffTimeSlotActivity>(
+			`organizations/${hubstaffOrganizationId}/activities?time_slot[start]=${window.start}&time_slot[stop]=${window.stop}`,
+			'activities',
+			token
+		);
+		const ofSyncedProjects = slots.filter((slot) => projects.has(String(slot.project_id)));
+		const { ready, open } = splitAtWindowEnd(
+			sessionsFromSlots(uniqueSlots([...carried, ...ofSyncedProjects])),
+			last ? undefined : window.stop
+		);
+		const timeLogs: IIntegrationMap[] = [];
+		for (const [projectSourceId, sessions] of sessionsByProject(ready)) {
+			timeLogs.push(
+				...(await this.syncTimeLogs(sessions, token, integrationId, organizationId, projects.get(projectSourceId)))
+			);
+		}
+		return { timeLogs, carried: open.flatMap((session) => session.timeSlots) };
+	}
+
+	/**
+	 * What a connection imports, by its entity settings, read as the sync of the Hubstaff page reads them: projects and
+	 * clients when they have a setting, and tasks, tracked time with its activities, and screenshots when the setting
+	 * tied to the projects says to sync them.
+	 */
+	async syncedEntitiesOf(integrationId: ID): Promise<IHubstaffSyncedEntities> {
+		const { entitySettings = [] } = await this._integrationTenantService.findOneByIdString(integrationId, {
+			relations: { entitySettings: { tiedEntities: true } }
+		});
+		const project = entitySettings.find((setting) => setting.entity === IntegrationEntity.PROJECT);
+		const tied = (entity: IntegrationEntity) =>
+			Boolean(project?.tiedEntities?.some((setting) => setting.entity === entity && setting.sync));
+		return {
+			projects: Boolean(project),
+			tasks: tied(IntegrationEntity.TASK),
+			activities: tied(IntegrationEntity.ACTIVITY),
+			screenshots: tied(IntegrationEntity.SCREENSHOT),
+			clients: entitySettings.some((setting) => setting.entity === IntegrationEntity.CLIENT)
+		};
+	}
+
+	/** For a run: the projects of a Hubstaff organization (see `_handleProjects`). */
+	importProjects(hubstaffOrganizationId: string, integrationId: ID, organizationId: ID, token: HubstaffAccess) {
+		return this._handleProjects(hubstaffOrganizationId, integrationId, organizationId, token);
+	}
+
+	/** For a run: the clients of a Hubstaff organization (see `_handleClients`). */
+	importClients(hubstaffOrganizationId: string, integrationId: ID, organizationId: ID, token: HubstaffAccess) {
+		return this._handleClients(hubstaffOrganizationId, integrationId, organizationId, token);
+	}
+
+	/** For a run: the tasks of the synced projects (see `_handleTasks`). */
+	importTasks(projectsMap: IIntegrationMap[], integrationId: ID, organizationId: ID, token: HubstaffAccess) {
+		return this._handleTasks(projectsMap, integrationId, token, organizationId);
+	}
+
+	/** For a run: the application and URL activities of the synced projects over a range. */
+	async importActivities(
+		projectsMap: IIntegrationMap[],
+		integrationId: ID,
+		organizationId: ID,
+		token: HubstaffAccess,
+		dateRange: IDateRangeActivityFilter
+	): Promise<{ application: unknown[]; urls: unknown[] }> {
+		return {
+			application: await this._handleAppActivities(projectsMap, integrationId, token, organizationId, dateRange),
+			urls: await this._handleUrlActivities(projectsMap, integrationId, token, organizationId, dateRange)
+		};
+	}
+
+	/** For a run: the screenshots of the synced projects over a range (see `_handleScreenshots`). */
+	importScreenshots(
+		projectsMap: IIntegrationMap[],
+		integrationId: ID,
+		organizationId: ID,
+		token: HubstaffAccess,
+		dateRange: IDateRangeActivityFilter
+	) {
+		return this._handleScreenshots(projectsMap, integrationId, token, organizationId, dateRange);
 	}
 
 	/**

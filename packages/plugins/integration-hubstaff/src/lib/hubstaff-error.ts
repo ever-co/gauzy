@@ -111,18 +111,27 @@ export class HubstaffListTooLongException extends HttpException {
 }
 
 /**
- * Throws `error` again, as it is, when it is one of Hubstaff's refusals a client acts on: an authorization to give
- * again (`401`), a limit to wait out (`429`) or a list too long for one read (`422`). A step that wraps its failures
- * into its own `400` would otherwise hide what the page acts on.
+ * Whether `error` is one of Hubstaff's refusals a client acts on: an authorization to give again (`401`), a limit to
+ * wait out (`429`) or a list too long for one read (`422`).
+ *
+ * @param error What a step caught.
+ */
+export function isHubstaffRefusal(error: unknown): boolean {
+	if (error instanceof HubstaffListTooLongException) {
+		return true;
+	}
+	const code = error instanceof HttpException ? (error.getResponse() as { code?: unknown })?.code : undefined;
+	return code === HubstaffErrorCode.AUTHORIZATION_EXPIRED || code === HubstaffErrorCode.RATE_LIMITED;
+}
+
+/**
+ * Throws `error` again, as it is, when it is one of Hubstaff's refusals a client acts on ({@link isHubstaffRefusal}).
+ * A step that wraps its failures into its own `400` would otherwise hide what the page acts on.
  *
  * @param error What a step caught.
  */
 export function keepHubstaffRefusal(error: unknown): void {
-	if (error instanceof HubstaffListTooLongException) {
-		throw error;
-	}
-	const code = error instanceof HttpException ? (error.getResponse() as { code?: unknown })?.code : undefined;
-	if (code === HubstaffErrorCode.AUTHORIZATION_EXPIRED || code === HubstaffErrorCode.RATE_LIMITED) {
+	if (isHubstaffRefusal(error)) {
 		throw error;
 	}
 }
