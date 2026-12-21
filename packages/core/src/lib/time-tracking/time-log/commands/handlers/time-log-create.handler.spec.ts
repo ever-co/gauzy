@@ -512,6 +512,26 @@ describe("TimeLogCreateHandler: a timer start's run is the only run going, on SQ
 		);
 	});
 
+	it('records the project sent in another case as the project row names it', async () => {
+		const { handler, manager } = createStart(0);
+		jest.mocked(recordTimeLogHistory).mockClear();
+
+		await handler.execute(
+			new TimeLogCreateCommand(
+				input({
+					source: TimeLogSourceEnum.WEB_TIMER,
+					isRunning: true,
+					stoppedAt: STARTED_AT,
+					projectId: 'project-of-task'
+				}),
+				undefined,
+				{ isOnlyRun: true, refiledFromProjectId: 'PROJECT-SENT' }
+			)
+		);
+
+		expectRefileRecordedThrough(manager);
+	});
+
 	it('logs a refile it cannot record there, and the start goes on with the run it wrote', async () => {
 		const { handler, repository } = createStart(0);
 		jest.mocked(recordTimeLogHistory).mockRejectedValueOnce(new Error('database is locked'));
