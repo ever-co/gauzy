@@ -1,6 +1,7 @@
 import { BehaviorSubject } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { TimerActionTypeEnum, TimerSyncStateEnum } from '@gauzy/contracts';
+import { IgnitionState } from './+state/time-tracker.store';
 import { TimeTrackerComponent } from './time-tracker.component';
 
 /**
@@ -138,6 +139,43 @@ describe('TimeTrackerComponent, a stop after a failed switch', () => {
 		const toggle = await stopTimer(() => component['_switchStarted']());
 
 		expect(toggle).toHaveBeenCalledWith(timer, true, null);
+	});
+
+	describe('a switch that ends after a stop landed', () => {
+		const sessionLog = {
+			current: { id: 'log-2', startedAt: '2026-12-21T10:01:00.000Z' },
+			previous: { id: 'log-1', startedAt: '2026-12-21T10:00:00.000Z', stoppedAt: '2026-12-21T10:01:00.000Z' },
+			result: undefined,
+			params: {}
+		};
+		let ignition: jest.Mock;
+
+		/** A switch that began in run 1 ends while the timer is in `run`. */
+		const succeed = (run: number) => {
+			build(null);
+			ignition = jest.fn();
+			Object.assign(component, {
+				_run: run,
+				_session: null,
+				isProcessingEnabled: true,
+				timeTrackerStore: { ignition }
+			});
+			component['_switchSucceeded'](sessionLog as never, null as never, 1);
+		};
+
+		it('releases the lock and reads as restarted when no stop landed', () => {
+			succeed(1);
+
+			expect(component.isProcessingEnabled).toBe(false);
+			expect(ignition).toHaveBeenCalledWith({ state: IgnitionState.RESTARTED });
+		});
+
+		it('leaves the lock and the state of a stop that landed during the switch', () => {
+			succeed(2);
+
+			expect(component.isProcessingEnabled).toBe(true);
+			expect(ignition).not.toHaveBeenCalled();
+		});
 	});
 
 	it('counts a switch as started once the next entry starts, before the steps after it', async () => {

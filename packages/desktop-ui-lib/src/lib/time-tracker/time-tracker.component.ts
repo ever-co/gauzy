@@ -1006,7 +1006,7 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 					const run = this._run;
 					try {
 						const sessionLog = await this.silentRestart();
-						return { sessionLog, session };
+						return { sessionLog, session, run };
 					} catch (error) {
 						// Caught here, so the switches after this one are still handled
 						this._switchFailed(error, selectionBefore, run);
@@ -1014,47 +1014,7 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 					}
 				}),
 				filter((restarted): restarted is NonNullable<typeof restarted> => restarted !== null),
-				tap(async ({ session, sessionLog }) => {
-					if (sessionLog.previous) {
-						const { current, previous, params } = sessionLog;
-						const sessionStartedAt = moment(current.startedAt);
-						const { stoppedAt, startedAt } = previous;
-
-						// Calculate idle time since last stop
-						const idle = sessionStartedAt.diff(moment(stoppedAt), 'seconds', true);
-						console.log('[RESTART IDLE]', idle);
-
-						if (session) {
-							// Update the session start time by adding idle time
-							this._session = session.add(idle, 'seconds');
-						} else {
-							// Initialize the session start time based on idle time
-							this._session = moment(startedAt).add(idle, 'seconds');
-						}
-
-						this.isProcessingEnabled = false;
-
-						asapScheduler.schedule(async () => {
-							const lastTimer = {
-								...current,
-								startedAt: this._session.toISOString()
-							};
-							// Send updated session data via Electron IPC
-							this.electronService.ipcRenderer.send('update_session', lastTimer);
-
-							try {
-								await this.electronService.ipcRenderer.invoke('UPDATE_SYNCED_TIMER', {
-									lastTimer,
-									...(params as any)
-								});
-							} catch (error) {
-								this._errorHandlerService.handleError(error);
-							}
-						});
-					}
-					// Update store state directly after restarting
-					this.timeTrackerStore.ignition({ state: IgnitionState.RESTARTED });
-				}),
+				tap(({ session, sessionLog, run }) => this._switchSucceeded(sessionLog, session, run)),
 				untilDestroyed(this)
 			)
 			.subscribe();
@@ -3121,6 +3081,66 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			result: between,
 			params: params as S
 		};
+	}
+
+	/**
+	 * After a switch: the session goes on from the previous entry, and the timer reads as restarted. A stop that
+	 * landed during the switch (`run` is over) owns the timer now: the switch leaves its processing lock and its state
+	 * as they are, as a failed switch does (see `_switchFailed`).
+	 *
+	 * @param sessionLog What the switch stopped and started.
+	 * @param session The session's start before the switch.
+	 * @param run The timer's run the switch began in.
+	 */
+	private _switchSucceeded(
+		sessionLog: Awaited<ReturnType<TimeTrackerComponent['silentRestart']>>,
+		session: moment.Moment,
+		run: number
+	): void {
+		const sameRun = run === this._run;
+		if (sessionLog.previous) {
+			const { current, previous, params } = sessionLog;
+			const sessionStartedAt = moment(current.startedAt);
+			const { stoppedAt, startedAt } = previous;
+
+			// Calculate idle time since last stop
+			const idle = sessionStartedAt.diff(moment(stoppedAt), 'seconds', true);
+			console.log('[RESTART IDLE]', idle);
+
+			if (session) {
+				// Update the session start time by adding idle time
+				this._session = session.add(idle, 'seconds');
+			} else {
+				// Initialize the session start time based on idle time
+				this._session = moment(startedAt).add(idle, 'seconds');
+			}
+
+			if (sameRun) {
+				this.isProcessingEnabled = false;
+			}
+
+			asapScheduler.schedule(async () => {
+				const lastTimer = {
+					...current,
+					startedAt: this._session.toISOString()
+				};
+				// Send updated session data via Electron IPC
+				this.electronService.ipcRenderer.send('update_session', lastTimer);
+
+				try {
+					await this.electronService.ipcRenderer.invoke('UPDATE_SYNCED_TIMER', {
+						lastTimer,
+						...(params as any)
+					});
+				} catch (error) {
+					this._errorHandlerService.handleError(error);
+				}
+			});
+		}
+		if (sameRun) {
+			// Update store state directly after restarting
+			this.timeTrackerStore.ignition({ state: IgnitionState.RESTARTED });
+		}
 	}
 
 	/**
