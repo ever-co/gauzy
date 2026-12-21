@@ -10,6 +10,153 @@ One route is always there, whatever the setting: the read-only [licence summary]
 
 The web part is [`@gauzy/plugin-ever-connect-ui`](../ever-connect-ui/README.md): **Integrations > Ever Platform**.
 
+## Optional Company SI consultation
+
+The chat panel can offer a separate **Ask Company SI** question for an approved organization.
+The answer and its record references are transient. Closing the panel clears them, changing
+organizations resets the panel, and the answer clears after one minute. A missing grant or failed
+consultation leaves the regular chat available. Nothing is written to chat history or the ordinary
+model context by this control.
+
+The feature is off by default. It requires the existing Ever Connect and AI chat gates, the
+`AI_CHAT_ACCESS` permission, `GAUZY_SI_CHAT_ENABLED=true` and an absolute
+`GAUZY_SI_CHAT_BINDINGS_FILE` path to a private, read-only operator mount. The mount is a JSON
+array of explicitly approved bindings. An empty array grants no access. Each entry names the
+current `tenantId`, `organizationId`, `instanceId`, `linkId`, `consentRef`, allowed `sources`
+(a nonempty array of source identifiers) and `expiresAt` in Unix seconds. It contains two
+exact HTTPS origins, `platformOrigin` and `apiOrigin`, and one separate service `credential`
+issued only for that link. HTTP on loopback is limited to tests and development. Never put this
+file in source control or expose it to browsers. Bindings must reflect the organization's current
+approval. Replace the mount atomically on withdrawal, scope changes or credential rotation.
+
+Both routes require `?organizationId=` and the signed-in member's usual access.
+`GET /api/ever-connect/company-consultation` checks local availability only.
+`POST /api/ai-chat/conversations/{conversationId}/consultations` accepts a `question` up to
+4,000 characters and a fresh UUID `requestId`. Send the authenticated member's matching
+`Tenant-Id` and `Organization-Id` headers. The conversation UUID comes from the active
+Gauzy chat. A new conversation can use a fresh UUID before its first ordinary message.
+An existing conversation must belong to this user, tenant and organization.
+
+The chat tool registry keeps explicit consultations separate from model-selected calls.
+The response is a single transient `data-consultation` event on a `text/event-stream`
+response. Its `id` matches the request. Its `data` contains only `answer` and structured
+`evidence`. Show the result only after the terminal `[DONE]` marker. Discard interrupted
+streams and clear results on identity, organization or conversation change. Never import
+a browser transcript, replay this event as a chat message or retry through another provider.
+Requests with `Last-Event-ID` are refused. Each process rejects reused request IDs from the
+same user and organization for five minutes.
+
+Only the active local membership ID and the ask scope go to the
+Platform grant endpoint. Only the explicit question goes to the approved Company SI run endpoint.
+No browser credentials, chat turns, files, attachments or page contents are forwarded. The
+server reads the run on the same origin for up to eight seconds. Only the approved answer and
+structured evidence are returned. The deployment must enforce its own request and spending
+limits on these optional endpoints. On timeout or disconnect the server requests a stop for
+the observed run if the same grant still applies. Delivery of that cancellation is best effort.
+
+### Optional SDK issuance for consultations
+
+Only set `GAUZY_SI_SDK_TOKENS_ENABLED=true` after verifying that the installed Ever Connect SDK
+includes `instances.tenantLinks.siAppToken`. With it enabled, the server uses the mapped member
+and approved grant for one `si:ask` request. An unavailable or incompatible SDK refuses the
+consultation. With the switch off, the existing direct transport remains in use. Both paths
+expect only the exact service origin, signed app credential and its Unix expiry in seconds.
+The app refuses expired credentials and lifetimes above five minutes. It checks expiry again
+after the member and organization checks. Do not copy credentials into browser or chat state.
+
+### Optional administrator controls
+
+These controls require a current organization membership, the Admin or Super Admin role,
+and both `AI_CHAT_ACCESS` and `INTEGRATION_EDIT` on their API routes.
+Each control is off by default. Opening chat makes no external administrator request.
+An administrator explicitly opens **Company profiles**, **Review Help Center title** or **Review Docs title**.
+
+To opt in, add the relevant nested object to an approved binding in the private mount.
+Each object requires their own `org` matching the linked Platform organization, `consentRef`,
+short-lived `expiresAt` in Unix seconds and dedicated `credential`. Never reuse a credential
+across bindings, operations or the instance connection. The browser receives no service secrets.
+
+| Switch | Binding object | Authority |
+| --- | --- | --- |
+| `GAUZY_SI_PROFILES_ENABLED=true` | `administration` | A Platform administrator grant restricted to this organization |
+| `GAUZY_SI_EVIDENCE_ENABLED=true` | `evidence` | A Company SI feed grant restricted to this company and the `gauzy` source with kind `help-center-title` |
+| `GAUZY_SI_DOCS_ENABLED=true` | `documents` | A separate Company SI feed grant restricted to this company and the `gauzy` source with kind `docs-title` |
+
+Under the consultation route, `GET profiles` reads approved company profiles and whether
+this Gauzy link is enabled. `PUT profiles` accepts only `revision`, `policy`, `enabled` and
+`profiles`. The server derives the remote organization and link, reads the current selection
+and preserves unrelated applications and personal profiles. Disconnecting removes only this
+Gauzy link. A stale selection returns 409 and requires another review. The only external
+profile destination is `GET/PUT /v1/inference/organizations/{org}` on the approved Platform origin.
+
+For either title feed, allow `gauzy` in `sources`. On the receiving side, assign a separate
+credential to each source and kind. Never grant a title producer a company-wide feed key.
+Set `roles` on each enabled binding to a nonempty list of approved Company SI role IDs.
+Only one title and audience can be open for review at a time.
+
+A title delivery can retry once when the receiver explicitly refuses a future observation
+before writing it. This requires HTTP 422, `future_observation` and a `Retry-After` of one to three
+seconds. Gauzy adds two seconds for clock adjustments, stays within the original eight-second
+timeout, checks the grant and approval again and reads
+the current title before republishing the same bytes. It never advances the expiry or backdates
+the observation. Keep the two hosts synchronized. Check the recipient ledger after an uncertain
+delivery before taking further action.
+
+**Help Center** requires `ORG_HELP_CENTER_EDIT`. Set `evidence.articleId` to one approved article
+UUID. The Help Center
+plugin and its tables must be available. `GET title` previews the title and audience locally.
+Only active, published, top-level articles and categories in this organization qualify.
+Employee-only, project-linked, archived and removed articles are excluded. Review the text
+for sensitive information before approving it. Article bodies, author details and attachments
+are excluded.
+
+**Docs** requires `DOCS_READ`, `DOCS_MANAGE` and the Docs plugin tables. Bind
+`documents.documentId` to a page UUID and `documents.contentRevision` to the positive integer
+revision that was reviewed. `GET document-title` previews only the name of a ready, searchable,
+approved and indexed organization-wide editor page. Private, nested, team, archived, deleted,
+externally sourced, file-backed, linked or individually shared pages are excluded. Bodies,
+attachments and version history are never selected. Update the binding for a new revision.
+The Docs record ID starts with `doc-` to distinguish identical UUIDs across the two sources.
+
+`POST title` and `POST document-title` accept only the corresponding preview's one-minute
+`approval` and an `action` of `publish` or `withdraw`. The server rechecks access, the
+source, the approved title and audience, then sends one revision
+to `POST /v1/ingest/deliveries` on the approved Company SI origin. The title expires within
+five minutes. Review and publish again after edits. To remove an earlier revision, preview
+again and choose **Withdraw title**, including after the record was deleted or made private.
+This sends an explicit null replacement. Remove the operator grant after withdrawal.
+If it has already expired, let the last revision expire or revoke it at the receiving service.
+
+### Automatically withdraw a restricted title
+
+Apply the additive `EverConnectTitleWatch1791000094500` migration first. Set
+`GAUZY_SI_TITLE_WITHDRAWALS_ENABLED=true` on all API replicas alongside the existing
+connection, consultation and relevant title switches. Without it, withdrawal stays manual.
+Only newly approved publications are monitored. Publishing fails if the obligation cannot be saved.
+The queue stores local identifiers, timestamps, state and verification hashes. It contains no title,
+usable approval, service credential or destination address.
+
+Every five seconds each process can claim up to 32 due checks, four at a time. A restarted
+process can reclaim a stalled check after 15 seconds. The worker rechecks the approving membership
+and exactly the same title selector as the preview. If the member leaves, the title changes,
+the page becomes restricted or the selector cannot verify access, the worker sends a null
+replacement under the same approved feed grant. It cannot publish a title. It uses only the next
+integer after the original revision so a late withdrawal cannot supersede a newer approval.
+An uncertain withdrawal retries the same request until the original expiry. Reopening the
+page or restoring membership never republishes it.
+
+This is periodic checking. Queue load, outages, a changed binding or a revoked credential can delay
+or prevent withdrawal. The receiving service still enforces the original expiry of at most five
+minutes. Before changing the link, record, audience, destination or grant, withdraw manually
+and verify the receipt. After a generic recheck warning, verify the migration, link, grant
+and service availability. If access must end immediately, revoke it at the receiving service.
+Turning the switch off stops further checks. It does not recall a delivered response.
+
+Run the isolated, synthetic browser check with `node packages/plugins/ai-chat-react-ui/verification/company-consultation.cjs`
+from the repository root with Playwright Chromium available. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`
+to use an installed browser. The script intercepts all requests. Set `SCREENSHOT_DIR` to an
+existing directory for optional captures.
+
 ## When nothing is sent
 
 | Setting                                              | Effect                                                                                                                            |

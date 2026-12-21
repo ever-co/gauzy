@@ -189,10 +189,13 @@
       `packages/mcp-server/src/lib/tools/subscriptions.ts`. Test: input-schema spec; preview writes nothing.
   Reads and subscriptions_create done in PR #12301 over the routes that exist
   (plans, search, get with next billing, billings list). subscriptions_billing_run
-  is not built: the run route has no dry run and takes no selection, so a
-  preview built from reads cannot match what the run charges; it comes with
-  T15. Left for later with their routes: preview and apply change, explain
-  invoice, usage, metrics, churn risks; plan and customer filters need T15.
+  is built on the route's own preview (T15's `preview: true`) and computes
+  nothing itself: its preview is one POST with `preview: true`; a real run names
+  its subscriptions (the preview's lines) and sends an `Idempotency-Key`, so the
+  route records it as an operation, and takes the run's plan and customer
+  filters and as-of. The box stays unticked: still open, each with its route,
+  are subscription_plans_create, preview and apply change, explain invoice,
+  usage (record and summary), metrics and churn risks.
   subscription_billings_list is listed in Plan §7.
 - [ ] **T30** (parallel). Import of subscriptions (`POST /subscriptions/import`, import template). Files:
       `sub/import/subscription-import.service.ts`, `sub/import/subscription.import-template.ts`,

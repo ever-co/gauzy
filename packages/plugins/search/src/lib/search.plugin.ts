@@ -8,6 +8,7 @@ import { SearchPluginModule } from './search.module';
 import { SEARCH_PERMISSION_CONTRIBUTIONS } from './search.permissions';
 import { SEARCH_SETTING_CONTRIBUTIONS } from './search.settings';
 import { SeedSearchIndexDefinitions1791000000400 } from './database/migrations/1791000000400-SeedSearchIndexDefinitions';
+import { SeedSearchRolePermissions1791000000401 } from './database/migrations/1791000000401-SeedSearchRolePermissions';
 
 /**
  * The plugin packages that must be loaded before this one.
@@ -56,11 +57,12 @@ const SEARCH_DEPENDS_ON: string[] = [];
 	 * The migrations this plugin owns. The platform merges them into the connection's migration list
 	 * before the connection is created, so they run in timestamp order with every other package's.
 	 *
-	 * There is one, and it creates no table: the tables are the kernel's. It seeds the rows that say
-	 * which entities are searchable and how much each of their fields counts, idempotently, so a fresh
-	 * installation can be inspected before a single document has been written.
+	 * They create no table: the tables are the kernel's. The first seeds the rows that say which
+	 * entities are searchable and how much each of their fields counts, idempotently, so a fresh
+	 * installation can be inspected before a single document has been written. The second gives the
+	 * roles of every existing tenant the search permissions a new tenant's roles get.
 	 */
-	migrations: [SeedSearchIndexDefinitions1791000000400],
+	migrations: [SeedSearchIndexDefinitions1791000000400, SeedSearchRolePermissions1791000000401],
 	/**
 	 * The permissions the plugin contributes to the platform role model.
 	 */

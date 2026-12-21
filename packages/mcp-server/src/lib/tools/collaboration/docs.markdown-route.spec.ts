@@ -13,6 +13,7 @@ jest.mock('../../common/auth-manager', () => ({
 		setApiClient: () => undefined,
 		getAuthStatus: () => ({ isLoginInProgress: false, isRefreshInProgress: false }),
 		ensureValidToken: async () => true,
+		ensureValidTokenOnceSettled: async () => ({ hasSettled: true, hasValidToken: true }),
 		getAccessToken: () => 'spec-token',
 		refreshToken: async () => false,
 		getDefaultParams: () => ({

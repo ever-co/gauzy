@@ -131,6 +131,8 @@ const strategies = [AuthenticatedUserCacheProvider, JwtStrategy, JwtRefreshToken
 		RegisterAuthorizationGuard
 	],
 	// The validated-context cache is exported so an off-boarding write can `forget` a user from another module.
-	exports: [...providers, AuthenticatedUserCacheProvider]
+	// UserSessionService is exported for `AuthService` itself, which SocialAuthModule also builds (`useClass` above):
+	// the password reset signs out every session through it.
+	exports: [...providers, AuthenticatedUserCacheProvider, UserSessionService]
 })
 export class AuthModule {}

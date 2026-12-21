@@ -50,6 +50,12 @@ export const ApiErrorCode = {
 	VALIDATION_URI_TOO_LONG: 'VALIDATION_URI_TOO_LONG',
 	/** A path segment that is meant to be an identifier is not one. */
 	VALIDATION_INVALID_PATH_ID: 'VALIDATION_INVALID_PATH_ID',
+	/**
+	 * A key of the body or the query is named `toString`, `valueOf`, `hasOwnProperty`, `constructor`, `prototype` or
+	 * `__proto__`, and the route would have dropped it without a word. `details.key` names it, `details.path` says
+	 * where it sits, and `details.location` is `body` or `query`.
+	 */
+	VALIDATION_RESERVED_KEY: 'VALIDATION_RESERVED_KEY',
 
 	/* ------------------------------------------------------------------ *
 	 * Query protocol — the request is well-formed but asks for something the resource does not allow
@@ -132,6 +138,11 @@ export const ApiErrorCode = {
 	OPERATION_NOT_REPLAYABLE: 'OPERATION_NOT_REPLAYABLE',
 	/** The operation exceeded the deadline it was accepted with. */
 	OPERATION_DEADLINE_EXCEEDED: 'OPERATION_DEADLINE_EXCEEDED',
+	/**
+	 * The operation failed and still owes an undo, so no pass takes it until an operator retries it, and the
+	 * retry walks that undo. Trying the same call again does not help. `details.operationId` names it.
+	 */
+	OPERATION_AWAITING_RETRY: 'OPERATION_AWAITING_RETRY',
 
 	/* ------------------------------------------------------------------ *
 	 * Authorisation, scope and capability

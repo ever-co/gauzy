@@ -7,23 +7,8 @@ import { IRole, ITenant, IRolePermission, PermissionsEnum } from '@gauzy/contrac
 import { environment } from '@gauzy/config';
 import { DEFAULT_ROLE_PERMISSIONS } from './default-role-permissions';
 import { RolePermission } from './role-permission.entity';
-import { getDeclaredPermissionValues, getDeclaredPermissions } from '../plugin-contributions/plugin-declarations';
-
-/**
- * The permission values the compiled catalogue declares.
- *
- * A permission a plugin declares reaches this seed as a string. Membership here is what tells such
- * a value back into the enum member the platform's own permission lists are written with.
- */
-const BUILT_IN_PERMISSION_VALUES: ReadonlySet<string> = new Set<string>(Object.values(PermissionsEnum));
-
-/**
- * Whether a permission value is one the compiled catalogue declares.
- *
- * @param value The permission value.
- * @returns True when the value is a member of `PermissionsEnum`.
- */
-const isBuiltInPermission = (value: string): value is PermissionsEnum => BUILT_IN_PERMISSION_VALUES.has(value);
+import { getDeclaredPermissionValues } from '../plugin-contributions/plugin-declarations';
+import { BUILT_IN_PERMISSION_VALUES, getProvisionedGrants } from './provisioned-role-grants';
 
 /**
  * The complete permission catalogue for a fresh installation.
@@ -61,7 +46,7 @@ export const createRolePermissions = async (
 		const rolePermissions: IRolePermission[] = [];
 
 		// Loop through each default role permission configuration
-		for (const { role: roleEnum, defaultEnabledPermissions } of DEFAULT_ROLE_PERMISSIONS) {
+		for (const { role: roleEnum } of DEFAULT_ROLE_PERMISSIONS) {
 			// Find the corresponding role for the current tenant
 			const role = roles.find((dbRole: IRole) => dbRole.name === roleEnum && dbRole.tenant.name === tenant.name);
 
@@ -74,9 +59,7 @@ export const createRolePermissions = async (
 				// A permission a plugin declared for this role is granted the same way a built-in one
 				// is; nothing else about the role changes, so loading a plugin cannot widen a role
 				// that the declaration did not name.
-				const declaredForRole = getDeclaredPermissions()
-					.filter((declaration) => (declaration.defaultFor ?? []).includes(roleEnum))
-					.map((declaration) => declaration.value);
+				const granted = getProvisionedGrants(roleEnum);
 
 				// Create RolePermission objects and add them to the array
 				rolePermissions.push(
@@ -84,12 +67,7 @@ export const createRolePermissions = async (
 						const rolePermission = new RolePermission();
 						rolePermission.role = role;
 						rolePermission.permission = permission;
-						// The role's own list holds compiled members, so a value the compiled enum does
-						// not declare could never be in it: the membership test states which values the
-						// lookup is defined for rather than casting a declared one into the enum.
-						rolePermission.enabled =
-							(isBuiltInPermission(permission) && defaultEnabledPermissions.includes(permission)) ||
-							declaredForRole.includes(permission);
+						rolePermission.enabled = granted.has(permission);
 						rolePermission.tenant = tenant;
 						return rolePermission;
 					})

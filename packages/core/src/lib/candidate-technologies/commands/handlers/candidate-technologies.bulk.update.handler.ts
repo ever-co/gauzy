@@ -13,9 +13,10 @@ export class CandidateTechnologiesBulkUpdateHandler
 		command: CandidateTechnologiesBulkUpdateCommand
 	): Promise<any> {
 		const { technologies } = command;
-		// TO DO
-		technologies.forEach((item) =>
-			this.candidateTechnologiesService.update(item.id, { ...item })
+		// Every row is written before the answer, so a row the caller may not change (a candidate's reach is their own
+		// interviews) is refused to the caller instead of failing after the request has been answered.
+		await Promise.all(
+			technologies.map((item) => this.candidateTechnologiesService.update(item.id, { ...item }))
 		);
 		return;
 	}

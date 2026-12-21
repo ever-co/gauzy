@@ -12,11 +12,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
+import { databaseScopedMysqlLockName } from '@gauzy/core';
 import { COMMERCE_CATALOGUE } from '@gauzy/core/src/lib/feature/commerce-feature-catalogue';
 import { INVENTORY_VALUATION_FEATURE_ROW, INVENTORY_VALUATION_FEATURES } from '../../inventory-valuation.features';
 import { INVENTORY_VALUATION_MIGRATION_LOCK } from '../migration-lock';
 import { INVENTORY_VALUATION_MIGRATIONS } from './index';
 import { SeedInventoryValuationFeature1791000086190 } from './1791000086190-SeedInventoryValuationFeature';
+
+/** The MySQL lock of `gauzy_acme`, the database the recording runner answers. */
+const MYSQL_LOCK = databaseScopedMysqlLockName(INVENTORY_VALUATION_MIGRATION_LOCK, 'gauzy_acme');
 
 jest.setTimeout(60_000);
 
@@ -47,6 +51,9 @@ function recordingRunner(type: string): { queryRunner: QueryRunner; statements: 
 		connection: { options: { type } },
 		query: async (sql: string, parameters?: unknown[]) => {
 			statements.push([sql, parameters]);
+			if (sql.startsWith('SELECT DATABASE()')) {
+				return [{ database: 'gauzy_acme' }];
+			}
 			if (sql.startsWith('SELECT GET_LOCK')) {
 				return [{ acquired: 1 }];
 			}
@@ -289,14 +296,9 @@ describe('SeedInventoryValuationFeature1791000086190', () => {
 		await new SeedInventoryValuationFeature1791000086190().up(mysql.queryRunner);
 
 		const statements = mysql.statements.map(([sql]) => String(sql));
-		expect(mysql.statements[0]).toEqual([
-			'SELECT GET_LOCK(?, 120) AS `acquired`',
-			[INVENTORY_VALUATION_MIGRATION_LOCK]
-		]);
-		expect(mysql.statements[mysql.statements.length - 1]).toEqual([
-			'SELECT RELEASE_LOCK(?)',
-			[INVENTORY_VALUATION_MIGRATION_LOCK]
-		]);
+		expect(mysql.statements[0]).toEqual(['SELECT DATABASE() AS `database`', undefined]);
+		expect(mysql.statements[1]).toEqual(['SELECT GET_LOCK(?, 120) AS `acquired`', [MYSQL_LOCK]]);
+		expect(mysql.statements[mysql.statements.length - 1]).toEqual(['SELECT RELEASE_LOCK(?)', [MYSQL_LOCK]]);
 		const probe = statements.indexOf('SELECT `id` FROM `feature` WHERE `code` = ?');
 		const insert = statements.findIndex((sql) => sql.startsWith('INSERT INTO `feature`'));
 		const tenants = statements.findIndex((sql) => sql.startsWith('SELECT `t`.`id` AS `tenantId`'));
@@ -328,10 +330,7 @@ describe('SeedInventoryValuationFeature1791000086190', () => {
 			INVENTORY_VALUATION_MIGRATION_LOCK
 		);
 
-		expect(failing.statements[failing.statements.length - 1]).toEqual([
-			'SELECT RELEASE_LOCK(?)',
-			[INVENTORY_VALUATION_MIGRATION_LOCK]
-		]);
-		expect(refused.statements).toHaveLength(1);
+		expect(failing.statements[failing.statements.length - 1]).toEqual(['SELECT RELEASE_LOCK(?)', [MYSQL_LOCK]]);
+		expect(refused.statements).toHaveLength(2);
 	});
 });

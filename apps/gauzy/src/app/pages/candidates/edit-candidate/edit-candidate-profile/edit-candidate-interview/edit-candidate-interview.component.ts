@@ -12,7 +12,8 @@ import {
 	ComponentLayoutStyleEnum,
 	IEmployee,
 	ICandidateFeedback,
-	IOrganization
+	IOrganization,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import { LocalDataSource, Cell } from 'angular2-smart-table';
 import {
@@ -28,7 +29,9 @@ import { ComponentEnum, distinctUntilChange, isNotEmpty } from '@gauzy/ui-core/c
 import {
 	CandidateInterviewFeedbackComponent,
 	CandidateInterviewMutationComponent,
+	candidateInterviewRelations,
 	DeleteInterviewComponent,
+	hasOpenPanelSeat,
 	PaginationFilterBaseComponent
 } from '@gauzy/ui-core/shared';
 import { InterviewActionsTableComponent } from '../../../manage-candidate-interviews/interview-panel/table-components/actions/actions.component';
@@ -66,10 +69,7 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	allInterviews: ICandidateInterview[];
 	allFeedbacks: ICandidateFeedback[];
 	disabled: boolean = true;
-	selectedInterview = {
-		data: null,
-		isSelected: false
-	};
+	selectedInterview: ICandidateInterview | null = null;
 
 	constructor(
 		private readonly dialogService: NbDialogService,
@@ -232,8 +232,16 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 		}
 	}
 
+	private interviewLoad = 0;
+
 	private async loadInterview() {
+		const load = ++this.interviewLoad;
+		this.clearSelection();
+		this.interviewList = [];
+		this.tableInterviewList = [];
+		this.allInterviews = [];
 		if (!this.selectedOrganization) {
+			this.loading = false;
 			return;
 		}
 		this.loading = true;
@@ -242,10 +250,11 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 			const { tenantId } = this.store.user;
 			const { id: organizationId } = this.selectedOrganization;
 
-			const { items: allFeedbacks = [] } = await this.candidateFeedbacksService.getAll(['interviewer'], {
-				organizationId,
-				tenantId
-			});
+			// The panel's verdicts are read with ORG_CANDIDATES_VIEW; without it the interviews still load.
+			const { items: allFeedbacks = [] } = this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
+				? await this.candidateFeedbacksService.getAll(['interviewer'], { organizationId, tenantId })
+				: { items: [] };
+			if (load !== this.interviewLoad) return;
 			this.allFeedbacks = allFeedbacks;
 
 			const { items } = await firstValueFrom(
@@ -254,15 +263,21 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 					tenantId
 				})
 			);
+			if (load !== this.interviewLoad) return;
 			this.employeeList = items;
 
+			// The interviews' verdicts come with ORG_CANDIDATES_VIEW only, as the verdicts above do.
 			const interviews = await firstValueFrom(
 				this.candidateInterviewService.getAll(
-					['feedbacks', 'interviewers', 'technologies', 'personalQualities', 'candidate'],
+					candidateInterviewRelations(
+						['feedbacks', 'interviewers', 'technologies', 'personalQualities', 'candidate'],
+						this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
+					),
 					{ candidateId: this.candidateId, organizationId, tenantId }
 				)
 			);
 
+			if (load !== this.interviewLoad) return;
 			if (interviews) {
 				this.interviewList = interviews.items;
 				this.allInterviews = interviews.items;
@@ -321,16 +336,38 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 				totalItems: this.sourceSmartTable.count()
 			});
 		} catch (error) {
+			if (load !== this.interviewLoad) return;
+			this.clearSelection();
+			this.interviewList = [];
+			this.tableInterviewList = [];
+			this.allInterviews = [];
 			console.error('Error while retrieving candidate interviews', error);
 			this.toastrService.danger(error);
 		} finally {
-			this.loading = false;
+			if (load === this.interviewLoad) this.loading = false;
 		}
 	}
 
+	private clearSelection(): void {
+		this.disabled = true;
+		this.selectedInterview = null;
+	}
+
+	private currentInterview(id: string): ICandidateInterview | undefined {
+		const interview = !this.loading && id ? this.interviewList?.find((item) => item.id === id) : undefined;
+		if (!interview) {
+			this.clearSelection();
+			this.toastrService.warning('CANDIDATES_PAGE.STATISTIC.SELECT_INTERVIEW');
+		}
+		return interview;
+	}
+
 	async addInterviewFeedback(id: string) {
-		const currentInterview = this.interviewList.find((item) => item.id === id);
-		if (currentInterview.feedbacks.length !== currentInterview.interviewers.length) {
+		const currentInterview = this.currentInterview(id);
+		if (!currentInterview) {
+			return;
+		}
+		if (hasOpenPanelSeat(currentInterview)) {
 			const dialog = this.dialogService.open(CandidateInterviewFeedbackComponent, {
 				context: {
 					currentInterview: currentInterview,
@@ -351,7 +388,10 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	}
 
 	async editInterview(id: string) {
-		const currentInterview = this.interviewList.find((item) => item.id === id);
+		const currentInterview = this.currentInterview(id);
+		if (!currentInterview) {
+			return;
+		}
 		const dialog = this.dialogService.open(CandidateInterviewMutationComponent, {
 			context: {
 				headerTitle: this.getTranslation('CANDIDATES_PAGE.EDIT_CANDIDATE.INTERVIEW.EDIT_INTERVIEW'),
@@ -400,7 +440,10 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 	}
 
 	async removeInterview(id: string) {
-		const currentInterview = this.interviewList.find((item) => item.id === id);
+		const currentInterview = this.currentInterview(id);
+		if (!currentInterview) {
+			return;
+		}
 		const dialog = this.dialogService.open(DeleteInterviewComponent, {
 			context: {
 				interview: currentInterview
@@ -424,10 +467,14 @@ export class EditCandidateInterviewComponent extends PaginationFilterBaseCompone
 			.subscribe();
 	}
 
-	ngOnDestroy() {}
+	ngOnDestroy() {
+		this.interviewLoad++;
+	}
 
-	selectInterview(interview: any) {
-		this.disabled = !interview.isSelected;
-		this.selectedInterview = interview.data;
+	selectInterview(interview: { isSelected: boolean; data: ICandidateInterview }) {
+		const id = !this.loading && interview?.isSelected ? interview.data?.id : undefined;
+		const selected = id ? this.interviewList?.find((item) => item.id === id) : undefined;
+		this.selectedInterview = selected ?? null;
+		this.disabled = !selected;
 	}
 }

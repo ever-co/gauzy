@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, Input, input, forwardRef, EventEmitter, Output, ChangeDetectionStrategy } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { map, Observable, Subject } from 'rxjs';
-import { debounceTime, filter, tap } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, filter, skip, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService } from '@ngx-translate/core';
 import { ContactType, IOrganization, IOrganizationContact, PermissionsEnum } from '@gauzy/contracts';
@@ -132,20 +132,45 @@ export class ContactSelectComponent extends TranslationBaseComponent implements 
 				untilDestroyed(this)
 			)
 			.subscribe();
+		// The permissions can arrive after the organization: a change of ORG_CONTACT_VIEW loads the contacts again.
+		this.store.userRolePermissions$
+			.pipe(
+				map(() => this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)),
+				distinctUntilChanged(),
+				skip(1),
+				tap(() => this.subject$.next(true)),
+				untilDestroyed(this)
+			)
+			.subscribe();
 		this.hasEditEmployee$ = this.store.userRolePermissions$.pipe(
 			map(() => this.store.hasPermission(PermissionsEnum.ORG_EMPLOYEES_EDIT))
 		);
 	}
 
+	/**
+	 * Loads the organization's contacts. Reading them takes ORG_CONTACT_VIEW: without it the list stays empty and no
+	 * request is made, so the picker shows no options instead of failing.
+	 */
 	async getContacts() {
+		if (!this.organization || !this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
+			this.contacts = [];
+			return;
+		}
 		const { tenantId } = this.store.user;
 		const { id: organizationId } = this.organization;
 
-		const { items = [] } = await this.organizationContactService.getAll([], {
-			organizationId,
-			tenantId
-		});
-		this.contacts = items;
+		try {
+			const { items = [] } = await this.organizationContactService.getAll([], {
+				organizationId,
+				tenantId
+			});
+			// The permission can be withdrawn while the read is out: its answer then does not refill the picker.
+			this.contacts = this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW) ? items : [];
+		} catch (error) {
+			// A refusal (the permission was withdrawn since the page loaded) leaves the picker empty, as above.
+			this.contacts = [];
+			console.log('Error while retrieving organization contacts', error);
+		}
 	}
 
 	writeValue(value: IOrganizationContact) {

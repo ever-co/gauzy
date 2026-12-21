@@ -157,6 +157,38 @@ describe('AdminConsoleUsage on SQLite', () => {
 		await expect(usage().refresh()).resolves.toBe(true);
 	});
 
+	it('names each tenant that uses the console once, and none that does not', async () => {
+		await expect(usage().tenantIdsUsingConsole()).resolves.toEqual([]);
+
+		await toggle(ACME, CONSOLE, false);
+		await toggle(ACME, OTHER, true);
+		await toggle(GLOBEX, CONSOLE, true);
+		await toggle(GLOBEX, CONSOLE, true, { organizationId: GLOBEX_WEST });
+
+		await expect(usage().tenantIdsUsingConsole()).resolves.toEqual([GLOBEX]);
+	});
+
+	it('leaves out of the tenants a deleted tenant and an organization toggle of another tenant', async () => {
+		await toggle(ACME, CONSOLE, true, { organizationId: GLOBEX_WEST });
+		await toggle(GLOBEX, CONSOLE, true);
+		await dataSource.query(`UPDATE "tenant" SET "deletedAt" = '2026-11-01 00:00:00' WHERE "id" = ?`, [GLOBEX]);
+
+		await expect(usage().tenantIdsUsingConsole()).resolves.toEqual([]);
+	});
+
+	it('says whether its answer comes from a read that failed', async () => {
+		jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		const reader = usage();
+		jest.spyOn(dataSource, 'query').mockRejectedValueOnce(new Error('connection refused'));
+
+		await reader.refresh();
+		const failedFirst = reader.lastReadFailed();
+		await reader.refresh();
+
+		expect(failedFirst).toBe(true);
+		expect(reader.lastReadFailed()).toBe(false);
+	});
+
 	it('answers off when the first read fails, before any read succeeded', async () => {
 		jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 		await toggle(ACME, CONSOLE, true);

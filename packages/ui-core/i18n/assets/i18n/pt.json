@@ -1411,7 +1411,13 @@
 				"TYPE": "Tipo",
 				"TASK": "Tarefa",
 				"PRINTED_ON": "Impresso em {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Expandir tudo",
+			"COLLAPSE_ALL": "Recolher tudo",
+			"OVER_LIMIT_ONLY": "Apenas acima do limite",
+			"GROUP_SUMMARY": "{{ spent }} de {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} acima do limite",
+			"NO_ONE_OVER_LIMIT": "Ninguém está acima do limite neste período."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1450,6 +1456,21 @@
 				"NO_MATCH": "Nenhum projeto corresponde a estes filtros.",
 				"MEMBERS_LOADING": "Carregando os membros…",
 				"MEMBERS_FAILED": "Não foi possível carregar os membros."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Detalhes de tempo e atividade"
+			},
+			"CHART": {
+				"TITLE": "Tempo por dia",
+				"BUSIEST_DAY": "Dia mais movimentado",
+				"DAYS_WORKED": "Dias trabalhados",
+				"DAYS_OVER": "Dias acima de {{ hours }} h",
+				"TOTAL": "Total",
+				"VIEW": "Visualização do gráfico",
+				"VIEW_COLUMNS": "Colunas",
+				"VIEW_LINES": "Linhas"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5994,6 +6015,23 @@
 		"NOT_SAVED": "Este navegador não salvou a escolha, então ela vale até a página ser recarregada."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Perguntar à Company SI",
+		"COMPANY_CLOSE": "Fechar e limpar",
+		"COMPANY_SCOPE": "Apenas esta pergunta é enviada à Company SI",
+		"COMPANY_WAIT": "A verificar fontes…",
+		"COMPANY_UNAVAILABLE": "A Company SI está indisponível",
+		"COMPANY_EMPTY": "Nenhuma fonte autorizada encontrada",
+		"COMPANY_PROFILES": "Perfis da empresa",
+		"COMPANY_CONNECT": "Conectar o Gauzy",
+		"COMPANY_SAVE": "Salvar perfis",
+		"COMPANY_DISCONNECT": "Desconectar apenas o Gauzy",
+		"COMPANY_PREVIEW": "Revisar o título da central de ajuda",
+		"COMPANY_DOCS_PREVIEW": "Revisar o título do documento",
+		"COMPANY_AUDIENCE": "Público",
+		"COMPANY_PUBLISH": "Compartilhar o título por até 5 minutos",
+		"COMPANY_WITHDRAW": "Retirar o título",
+		"COMPANY_STALE": "As configurações mudaram. Revise novamente.",
+		"COMPANY_SAVED": "Salvo",
 		"TITLE": "Ever SI",
 		"ATTACH_SOON": "Anexar arquivos ou pastas (em breve)",
 		"LIBRARY_SOON": "Escolher da biblioteca de arquivos (em breve)",
@@ -6270,7 +6308,8 @@
 		"RECORD_ACCESS_RULES": "Regras de acesso a registros",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Login por diretório e provisionamento",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Solicitações de dados pessoais e retenção",
-		"DOCUMENTS": "Documentos"
+		"DOCUMENTS": "Documentos",
+		"TIME_TRACKING_CONTROLS": "Controles de registro de tempo"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -6506,6 +6545,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Central de documentos da empresa: uploads, páginas wiki, revisão e conhecimento de IA"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Configurações da organização: tempo no projeto da tarefa, o cronômetro web, a medição de atividade"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -8408,6 +8450,13 @@
 		"REMEMBER_ME_TITLE": "Lembrar de mim",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Não tem uma conta?",
 		"FORGOT_PASSWORD_TITLE": "Esqueceu a senha?",
+		"SHOW_PASSWORD": "Mostrar senha",
+		"HIDE_PASSWORD": "Ocultar senha",
+		"CAPS_LOCK_ON": "Caps Lock está ativado",
+		"ALERTS": {
+			"ERROR_TITLE": "Ops!",
+			"SUCCESS_TITLE": "Oba!"
+		},
 		"OR_SIGN_IN_WITH": "Ou entre com",
 		"SIGN_IN_WITH_EVER_ID": "Entrar com Ever ID",
 		"LOGIN_WITH_EVER_ID": "Entrar com {{ everId }}",
@@ -9691,6 +9740,20 @@
 		"GO_TO_DASHBOARD": "Ir para o painel",
 		"GO_TO_LOGIN": "Ir para o login",
 		"CONNECTION_ERROR": "Não foi possível acessar o servidor para verificar seu e-mail. Verifique sua conexão e abra o link novamente."
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Nossos Termos de serviço mudaram",
+		"NEW_VERSION": "Há uma nova versão. Por favor, leia-a.",
+		"READ": "Ler os novos Termos",
+		"CHANGES": "O que muda",
+		"ACCEPT": "Aceitar",
+		"ACCEPTING": "Aceitando…",
+		"LATER": "Mais tarde",
+		"ACCEPT_FAILED": "Não foi possível registrar sua aceitação. Tente novamente.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Eles mencionam incidentes de segurança nas seções de garantia e responsabilidade.",
+			"IN_FORCE": "Seus Termos atuais continuam em vigor até que você aceite os novos, ou até 30 dias depois de ver este aviso pela primeira vez, e pelo menos até 20 de janeiro de 2027."
+		}
 	},
 	"PROJECT_QUICK_LOOK": {
 		"OPEN_DETAILS": "Ver detalhes do projeto {{ name }}",

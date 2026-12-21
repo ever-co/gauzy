@@ -1,7 +1,8 @@
-import { ArgumentMetadata, Injectable, Type, ValidationPipe, ValidationPipeOptions } from "@nestjs/common";
+import { ArgumentMetadata, Injectable, Type, ValidationPipeOptions } from "@nestjs/common";
+import { ReservedKeyValidationPipe } from "./reserved-key-validation.pipe";
 
 @Injectable()
-export class AbstractValidationPipe extends ValidationPipe {
+export class AbstractValidationPipe extends ReservedKeyValidationPipe {
 
     constructor(
         protected readonly options: ValidationPipeOptions,

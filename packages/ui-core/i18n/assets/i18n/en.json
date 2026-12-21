@@ -1411,7 +1411,13 @@
 				"TYPE": "Type",
 				"TASK": "Task",
 				"PRINTED_ON": "Printed on {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Expand all",
+			"COLLAPSE_ALL": "Collapse all",
+			"OVER_LIMIT_ONLY": "Over limit only",
+			"GROUP_SUMMARY": "{{ spent }} of {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} over limit",
+			"NO_ONE_OVER_LIMIT": "No one is over the limit in this period."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1450,6 +1456,21 @@
 				"NO_MATCH": "No projects match these filters.",
 				"MEMBERS_LOADING": "Loading the members…",
 				"MEMBERS_FAILED": "The members could not be loaded."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Time and activity details"
+			},
+			"CHART": {
+				"TITLE": "Time by day",
+				"BUSIEST_DAY": "Busiest day",
+				"DAYS_WORKED": "Days worked",
+				"DAYS_OVER": "Days over {{ hours }}h",
+				"TOTAL": "Total",
+				"VIEW": "Chart view",
+				"VIEW_COLUMNS": "Columns",
+				"VIEW_LINES": "Lines"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5994,6 +6015,23 @@
 		"NOT_SAVED": "This browser did not keep the choice, so it lasts until the page reloads."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Ask Company SI",
+		"COMPANY_CLOSE": "Close and clear",
+		"COMPANY_SCOPE": "Only this question is sent to Company SI",
+		"COMPANY_WAIT": "Checking sources…",
+		"COMPANY_UNAVAILABLE": "Company SI is unavailable",
+		"COMPANY_EMPTY": "No approved evidence found",
+		"COMPANY_PROFILES": "Company profiles",
+		"COMPANY_CONNECT": "Connect Gauzy",
+		"COMPANY_SAVE": "Save profiles",
+		"COMPANY_DISCONNECT": "Disconnect Gauzy only",
+		"COMPANY_PREVIEW": "Review Help Center title",
+		"COMPANY_DOCS_PREVIEW": "Review Docs title",
+		"COMPANY_AUDIENCE": "Audience",
+		"COMPANY_PUBLISH": "Share title for up to 5 minutes",
+		"COMPANY_WITHDRAW": "Withdraw title",
+		"COMPANY_STALE": "Settings changed. Review again.",
+		"COMPANY_SAVED": "Saved",
 		"TITLE": "Ever SI",
 		"ATTACH_SOON": "Attach files or folders (coming soon)",
 		"LIBRARY_SOON": "Choose from the file library (coming soon)",
@@ -6270,7 +6308,8 @@
 		"RECORD_ACCESS_RULES": "Record access rules",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Directory sign-in and provisioning",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Personal data requests and retention",
-		"DOCUMENTS": "Documents"
+		"DOCUMENTS": "Documents",
+		"TIME_TRACKING_CONTROLS": "Time tracking controls"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -6506,6 +6545,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Central hub for company documents: uploads, wiki pages, review, and AI knowledge"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Organization settings: time under the task project, the web timer, activity measurement"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -6757,6 +6799,10 @@
 			"EMPLOYEE_ACTIVE": "Employee '{{name}}' set as active.",
 			"EMPLOYEE_JOB_STATUS_ACTIVE": "Employee '{{name}}' job status set as active.",
 			"EMPLOYEE_JOB_STATUS_INACTIVE": "Employee '{{name}}' job status set as inactive.",
+			"EMPLOYEE_JOB_LOCAL_ACTIVE": "Job search enabled locally. No remote worker was started.",
+			"EMPLOYEE_JOB_LOCAL_INACTIVE": "Job search disabled locally. Remote processing was unchanged. Stopping it requires separate approval.",
+			"EMPLOYEE_JOB_REMOTE_UNCONFIRMED": "Job search setting saved locally. Remote processing status is unconfirmed.",
+			"EMPLOYEE_JOB_UPDATE_UNCONFIRMED": "Could not confirm the job search setting. Refresh to check its current value.",
 			"EMPLOYEE_TIME_TRACKING_ENABLED": "Enabled time tracking for '{{name}}'.",
 			"EMPLOYEE_TIME_TRACKING_DISABLED": "Disabled time tracking for '{{name}}'.",
 			"CONFIRM": "Confirm",
@@ -6844,6 +6890,9 @@
 			"CUSTOM_SMTP_ADDED": "Smtp settings successfully created",
 			"CUSTOM_SMTP_UPDATED": "Smtp settings successfully updated",
 			"JOB_MATCHING_SAVED": "Criterion was changed",
+			"JOB_MATCHING_SAVED_LOCALLY": "Saved locally. Gauzy AI synchronization could not be confirmed.",
+			"JOB_MATCHING_DELETED_LOCALLY": "Removed locally. Removal from Gauzy AI could not be confirmed.",
+			"JOB_MATCHING_RELOAD_REQUIRED": "Could not reload the saved criteria. Refresh before making another change.",
 			"JOB_MATCHING_ERROR": "Error while saving criterion, Please try aging",
 			"JOB_MATCHING_DELETED": "Criterion was removed",
 			"APPROVAL_POLICY_CREATED": "Approval policy '{{ name }}' was added",
@@ -8421,6 +8470,13 @@
 		"REMEMBER_ME_TITLE": "Remember me",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Don't have an account?",
 		"FORGOT_PASSWORD_TITLE": "Forgot Password?",
+		"SHOW_PASSWORD": "Show password",
+		"HIDE_PASSWORD": "Hide password",
+		"CAPS_LOCK_ON": "Caps Lock is on",
+		"ALERTS": {
+			"ERROR_TITLE": "Oh snap!",
+			"SUCCESS_TITLE": "Hooray!"
+		},
 		"OR_SIGN_IN_WITH": "Or Sign In with",
 		"SIGN_IN_WITH_EVER_ID": "Sign in with Ever ID",
 		"LOGIN_WITH_EVER_ID": "Login with {{ everId }}",
@@ -9704,6 +9760,20 @@
 		"GO_TO_DASHBOARD": "Go to dashboard",
 		"GO_TO_LOGIN": "Go to login",
 		"CONNECTION_ERROR": "We could not reach the server to verify your email. Check your connection and open the link again."
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Our Terms of Service have changed",
+		"NEW_VERSION": "There is a new version. Please read it.",
+		"READ": "Read the new Terms",
+		"CHANGES": "What changes",
+		"ACCEPT": "Accept",
+		"ACCEPTING": "Accepting…",
+		"LATER": "Later",
+		"ACCEPT_FAILED": "We could not record your acceptance. Please try again.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "They name security incidents in the warranty and liability sections.",
+			"IN_FORCE": "Your present Terms stay in force until you accept the new ones, or until 30 days after you first see this notice, and not before 20 January 2027."
+		}
 	},
 	"PROJECT_QUICK_LOOK": {
 		"OPEN_DETAILS": "Show details of project {{ name }}",

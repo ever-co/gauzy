@@ -1,11 +1,28 @@
 import { Injectable } from '@angular/core';
-import { IAuthResponse, IUser } from '@gauzy/contracts';
+import { DesktopAuthTokenChannel, IAuthResponse, IUser } from '@gauzy/contracts';
+import {
+	IDesktopTokenIpc,
+	IRefreshedTokens,
+	newerDesktopTokens,
+	refreshTokensThroughDesktop
+} from '@gauzy/ui-core/common';
 import { NbAuthResult, NbAuthStrategy, NbAuthStrategyClass } from '@nebular/auth';
 import { BehaviorSubject, EMPTY, Observable, defer, firstValueFrom, from, of, switchMap, take } from 'rxjs';
 import { catchError, filter, finalize, map, tap } from 'rxjs/operators';
 import { ElectronService } from '../../electron/services';
 import { Store, TimeTrackerDateManager } from '../../services';
 import { AuthService } from './auth.service';
+
+/**
+ * The claims of a JWT. Its parts are base64url, which `atob` refuses as soon as they hold a `-` or `_` (a claim such as
+ * the user agent can bring them in): they are made base64 first.
+ *
+ * @throws When `token` is not a JWT.
+ */
+function decodeJwtPayload(token: string): any {
+	const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+	return JSON.parse(atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '=')));
+}
 
 @Injectable()
 export class AuthStrategy extends NbAuthStrategy {
@@ -73,6 +90,7 @@ export class AuthStrategy extends NbAuthStrategy {
 		private readonly electronService: ElectronService
 	) {
 		super();
+		this.listenForDesktopTokens();
 	}
 
 	/**
@@ -178,7 +196,7 @@ export class AuthStrategy extends NbAuthStrategy {
 		const generation = this._credentialsGeneration;
 		this._refreshesInFlight$.next(this._refreshesInFlight$.getValue() + 1);
 
-		return this.authService.refreshToken(refreshToken).pipe(
+		return this.requestTokenRefresh(refreshToken).pipe(
 			map((res: { token: string; refresh_token: string }) => {
 				if (generation !== this._credentialsGeneration) {
 					// The credentials were replaced meanwhile: theirs stay.
@@ -215,6 +233,69 @@ export class AuthStrategy extends NbAuthStrategy {
 			}),
 			finalize(() => this._refreshesInFlight$.next(this._refreshesInFlight$.getValue() - 1))
 		);
+	}
+
+	/**
+	 * `POST /auth/refresh-token`, in this window's turn when it is a window of the desktop app.
+	 *
+	 * The timer window holds the same refresh token as the Gauzy window (it hands its sign-in over), and the API replaces
+	 * a refresh token each time it is used: so the windows refresh one at a time through the main process, and a window
+	 * takes over the pair another one got instead of refreshing with the refresh token that pair replaced (see
+	 * `refreshTokensThroughDesktop`). The answer is stored as a refresh answer.
+	 */
+	private requestTokenRefresh(refreshToken: string): Observable<IRefreshedTokens> {
+		const ipc = this.desktopIpc;
+		if (!ipc) {
+			return this.authService.refreshToken(refreshToken);
+		}
+		return defer(() =>
+			refreshTokensThroughDesktop(ipc, refreshToken, (token) => firstValueFrom(this.authService.refreshToken(token)))
+		);
+	}
+
+	/**
+	 * Takes over the newer pair of this session another window of the desktop app got from a refresh, when the main
+	 * process has one.
+	 *
+	 * @returns Whether this window holds another pair now.
+	 */
+	public async adoptNewerDesktopTokens(): Promise<boolean> {
+		const ipc = this.desktopIpc;
+		const held = this.store.refreshToken;
+		if (!ipc || !held) {
+			return false;
+		}
+		const tokens = await newerDesktopTokens(ipc, held);
+		// A pair stored meanwhile (a sign-in, an organization switch) is not replaced
+		if (!tokens || this.store.refreshToken !== held || !this.isValidToken(tokens.token)) {
+			return false;
+		}
+		this.store.token = tokens.token;
+		this.store.refreshToken = tokens.refreshToken;
+		this.setTokenExpiry(tokens.token);
+		return true;
+	}
+
+	/** Takes over the pair another window got as soon as the main process says it changed. */
+	private listenForDesktopTokens(): void {
+		const ipc = this.desktopIpc as (IDesktopTokenIpc & { on?: (channel: string, listener: () => void) => void }) | null;
+		if (!ipc?.on) {
+			return;
+		}
+		try {
+			ipc.on(DesktopAuthTokenChannel.CHANGED, () => void this.adoptNewerDesktopTokens());
+		} catch {
+			// A window whose preload does not pass the channel keeps refreshing on its own
+		}
+	}
+
+	/**
+	 * The `ipcRenderer` of a window of the Gauzy desktop apps (whose main process keeps the windows' pairs the same);
+	 * null elsewhere, and in the agent (a context-bridge window with one window to sign in).
+	 */
+	private get desktopIpc(): IDesktopTokenIpc | null {
+		const electron = this.electronService;
+		return electron?.isElectron ? (electron.ipcRenderer ?? null) : null;
 	}
 
 	/**
@@ -337,25 +418,19 @@ export class AuthStrategy extends NbAuthStrategy {
 	}
 
 	/**
-	 * Extracts expiry time from JWT token or sets default expiry (1 hour)
+	 * Extracts expiry time from JWT token, or sets a default expiry (1 hour) when it has none that can be read.
 	 * Public method to be reused across login components
 	 * @param token JWT token
 	 */
 	public setTokenExpiry(token: string): void {
 		try {
 			// Decode JWT to get expiry claim
-			const payload = JSON.parse(atob(token.split('.')[1]));
-			if (payload.exp) {
-				// exp is in seconds, convert to milliseconds
-				const expiryTime = payload.exp * 1000;
-
-				// Validate that expiry is in the future
-				if (expiryTime > Date.now()) {
-					this.store.tokenExpiresAt = expiryTime;
-					return;
-				} else {
-					console.warn('Token expiry is in the past, using default 1 hour');
-				}
+			const payload = decodeJwtPayload(token);
+			if (typeof payload.exp === 'number' && Number.isFinite(payload.exp)) {
+				// exp is in seconds, convert to milliseconds. An expiry already passed is kept as well (a token handed
+				// over late): the token is then refreshed at the next check, where a default would put that off an hour.
+				this.store.tokenExpiresAt = payload.exp * 1000;
+				return;
 			} else {
 				console.warn('Token has no exp claim, using default 1 hour');
 			}
@@ -384,8 +459,12 @@ export class AuthStrategy extends NbAuthStrategy {
 	 * Centralizes the token storage logic to ensure consistency
 	 * @param authResponse Authentication response containing user, token, and refresh_token
 	 */
-	public storeAuthenticationData(authResponse: IAuthResponse): void {
-		const { user, token, refresh_token } = authResponse;
+	public storeAuthenticationData(authResponse: IAuthResponse & { refreshToken?: string }): void {
+		const { user, token } = authResponse;
+		// The API answers with `refresh_token`; the Gauzy window hands its sign-in to the timer (`gauzy_auth_success`)
+		// as `refreshToken`. Reading only the first left the timer without a refresh token there, so the first expired
+		// access token signed the user out instead of being refreshed.
+		const refresh_token = authResponse.refresh_token ?? authResponse.refreshToken;
 
 		// Validate user has employee record
 		this.validateEmployeeUser(user);
@@ -430,7 +509,7 @@ export class AuthStrategy extends NbAuthStrategy {
 
 		// Try to decode and validate the payload
 		try {
-			const payload = JSON.parse(atob(parts[1]));
+			const payload = decodeJwtPayload(token);
 
 			// Validate required JWT claims
 			if (!payload.exp) {

@@ -1380,7 +1380,13 @@
 				"TYPE": "Typ",
 				"TASK": "Aufgabe",
 				"PRINTED_ON": "Gedruckt am {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Alle aufklappen",
+			"COLLAPSE_ALL": "Alle zuklappen",
+			"OVER_LIMIT_ONLY": "Nur über dem Limit",
+			"GROUP_SUMMARY": "{{ spent }} von {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} über dem Limit",
+			"NO_ONE_OVER_LIMIT": "In diesem Zeitraum liegt niemand über dem Limit."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1419,6 +1425,21 @@
 				"NO_MATCH": "Keine Projekte entsprechen diesen Filtern.",
 				"MEMBERS_LOADING": "Die Mitglieder werden geladen…",
 				"MEMBERS_FAILED": "Die Mitglieder konnten nicht geladen werden."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Details zu Zeit und Aktivität"
+			},
+			"CHART": {
+				"TITLE": "Zeit pro Tag",
+				"BUSIEST_DAY": "Arbeitsreichster Tag",
+				"DAYS_WORKED": "Arbeitstage",
+				"DAYS_OVER": "Tage über {{ hours }} Std.",
+				"TOTAL": "Gesamt",
+				"VIEW": "Diagrammansicht",
+				"VIEW_COLUMNS": "Säulen",
+				"VIEW_LINES": "Linien"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5460,6 +5481,23 @@
 		"NOT_SAVED": "Dieser Browser hat die Auswahl nicht gespeichert, sie gilt bis zum Neuladen der Seite."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Company SI fragen",
+		"COMPANY_CLOSE": "Schließen und leeren",
+		"COMPANY_SCOPE": "Nur diese Frage wird an Company SI gesendet",
+		"COMPANY_WAIT": "Quellen werden geprüft…",
+		"COMPANY_UNAVAILABLE": "Company SI ist nicht verfügbar",
+		"COMPANY_EMPTY": "Keine freigegebenen Belege gefunden",
+		"COMPANY_PROFILES": "Unternehmensprofile",
+		"COMPANY_CONNECT": "Gauzy verbinden",
+		"COMPANY_SAVE": "Profile speichern",
+		"COMPANY_DISCONNECT": "Nur Gauzy trennen",
+		"COMPANY_PREVIEW": "Titel des Hilfeartikels prüfen",
+		"COMPANY_DOCS_PREVIEW": "Dokumenttitel prüfen",
+		"COMPANY_AUDIENCE": "Zielgruppe",
+		"COMPANY_PUBLISH": "Titel für bis zu 5 Minuten teilen",
+		"COMPANY_WITHDRAW": "Titel zurückziehen",
+		"COMPANY_STALE": "Einstellungen geändert. Bitte erneut prüfen.",
+		"COMPANY_SAVED": "Gespeichert",
 		"TITLE": "Ever SI",
 		"OPEN": "Ever SI öffnen",
 		"CLOSE": "Ever SI schließen",
@@ -5706,7 +5744,8 @@
 		"RECORD_ACCESS_RULES": "Zugriffsregeln für Datensätze",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Verzeichnisanmeldung und Bereitstellung",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Anfragen zu personenbezogenen Daten und Aufbewahrung",
-		"DOCUMENTS": "Dokumente"
+		"DOCUMENTS": "Dokumente",
+		"TIME_TRACKING_CONTROLS": "Steuerung der Zeiterfassung"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5942,6 +5981,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Zentrale Anlaufstelle für Unternehmensdokumente: Uploads, Wiki-Seiten, Prüfung und KI-Wissen"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Organisationseinstellungen: Zeit unter dem Projekt der Aufgabe, der Web-Timer, die Aktivitätsmessung"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -7723,6 +7765,13 @@
 		"REMEMBER_ME_TITLE": "Erinnere dich an mich.",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Hast du kein Konto?",
 		"FORGOT_PASSWORD_TITLE": "Passwort vergessen?",
+		"SHOW_PASSWORD": "Passwort anzeigen",
+		"HIDE_PASSWORD": "Passwort verbergen",
+		"CAPS_LOCK_ON": "Feststelltaste ist aktiviert",
+		"ALERTS": {
+			"ERROR_TITLE": "Hoppla!",
+			"SUCCESS_TITLE": "Super!"
+		},
 		"OR_SIGN_IN_WITH": "Oder mit anmelden",
 		"SIGN_IN_WITH_EVER_ID": "Mit Ever ID anmelden",
 		"LOGIN_WITH_EVER_ID": "Mit {{ everId }} anmelden",
@@ -8785,6 +8834,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "Favoriten konnten nicht geladen werden"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Unsere Allgemeinen Geschäftsbedingungen haben sich geändert",
+		"NEW_VERSION": "Es gibt eine neue Fassung. Bitte lesen Sie sie.",
+		"READ": "Neue Bedingungen lesen",
+		"CHANGES": "Was sich ändert",
+		"ACCEPT": "Annehmen",
+		"ACCEPTING": "Wird angenommen …",
+		"LATER": "Später",
+		"ACCEPT_FAILED": "Ihre Annahme konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Die neuen Bedingungen nennen Sicherheitsvorfälle in den Abschnitten zu Gewährleistung und Haftung.",
+			"IN_FORCE": "Ihre bisherigen Bedingungen gelten, bis Sie die neuen annehmen, oder bis 30 Tage nach dem Tag, an dem Sie diesen Hinweis zum ersten Mal sehen, frühestens jedoch bis zum 20. Januar 2027."
 		}
 	}
 }

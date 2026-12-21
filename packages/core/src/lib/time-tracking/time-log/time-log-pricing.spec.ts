@@ -149,7 +149,11 @@ describe('time log pricing', () => {
 
 		it('keeps the rate a log stores, and a log without stored rates priced at its member, over the default', () => {
 			const rated = { ratesStored: true, billRateValue: 60, billRateCurrency: 'USD', duration: HOUR } as any;
-			const live = { ratesStored: null, employee: { billRateValue: 50, billRateCurrency: 'USD' }, duration: HOUR } as any;
+			const live = {
+				ratesStored: null,
+				employee: { billRateValue: 50, billRateCurrency: 'USD' },
+				duration: HOUR
+			} as any;
 			const liveUnrated = { ratesStored: null, employee: { billRateValue: 0 }, duration: HOUR } as any;
 
 			expect(billedRateOf(rated, 'BGN', defaultRate)).toEqual({ rate: 60, currency: 'USD' });
@@ -185,25 +189,59 @@ describe('time log pricing', () => {
 	});
 
 	describe('rateOfReportRow', () => {
+		const readsMoney = () => true;
+		const readsNoMoney = () => false;
+
 		it('states the rate a log stores, or the current rate of the member for a log that stores none', () => {
 			const employee = { billRateValue: 50, billRateCurrency: 'USD' } as any;
 
 			expect(
-				rateOfReportRow({ ratesStored: true, billRateValue: 40, billRateCurrency: 'EUR', employee } as any)
+				rateOfReportRow(
+					{ ratesStored: true, billRateValue: 40, billRateCurrency: 'EUR', employee } as any,
+					readsMoney
+				)
 			).toEqual({
 				billRateValue: 40,
 				billRateCurrency: 'EUR'
 			});
-			expect(rateOfReportRow({ ratesStored: null, employee } as any)).toEqual({
+			expect(rateOfReportRow({ ratesStored: null, employee } as any, readsMoney)).toEqual({
 				billRateValue: 50,
 				billRateCurrency: 'USD'
 			});
 			expect(
-				rateOfReportRow({ ratesStored: true, billRateValue: '40.00', billRateCurrency: null } as any)
+				rateOfReportRow(
+					{ ratesStored: true, billRateValue: '40.00', billRateCurrency: null } as any,
+					readsMoney
+				)
 			).toEqual({
 				billRateValue: 40,
 				billRateCurrency: null
 			});
+		});
+
+		it("leaves the member's current rate out for a caller who may not read the member's money", () => {
+			const employee = { id: 'coworker', billRateValue: 50, billRateCurrency: 'USD' } as any;
+			const mayRead = jest.fn(readsNoMoney);
+			const legacy = { employeeId: 'coworker', ratesStored: false, employee } as any;
+
+			const row = rateOfReportRow(legacy, mayRead);
+
+			expect(row).toEqual({});
+			expect('billRateValue' in row).toBe(false);
+			expect(mayRead).toHaveBeenCalledWith(legacy);
+		});
+
+		it("states the rate a log stores to every caller: it is the log's own", () => {
+			const employee = { id: 'coworker', billRateValue: 50, billRateCurrency: 'USD' } as any;
+			const mayRead = jest.fn(readsNoMoney);
+
+			expect(
+				rateOfReportRow(
+					{ ratesStored: true, billRateValue: 40, billRateCurrency: 'EUR', employee } as any,
+					mayRead
+				)
+			).toEqual({ billRateValue: 40, billRateCurrency: 'EUR' });
+			expect(mayRead).not.toHaveBeenCalled();
 		});
 	});
 });

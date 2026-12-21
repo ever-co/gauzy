@@ -293,6 +293,12 @@ export interface WriteToolDefinition<A extends ToolArgs> {
 	preview: (args: A) => Promise<WritePreview>;
 	/** Makes the call through the declared route. */
 	commit: (args: A, context: WriteCommitContext) => Promise<unknown>;
+	/**
+	 * What a commit refused for its previewToken advises, after saying that this call wrote nothing: "Preview again."
+	 * unless the tool states more, as one must whose route answers a key's earlier write, which the preview read again
+	 * already shows done.
+	 */
+	staleTokenAdvice?: string;
 }
 
 export interface ReadToolDefinition<A extends ToolArgs> {
@@ -345,7 +351,8 @@ async function refuseStalePreview<A extends ToolArgs & WriteConventionArgs>(
 	const preview = await definition.preview(args);
 	const refusal = previewTokenRefusal(args.previewToken, definition.name, args, preview.effects);
 	if (refusal) {
-		throw new Error(`${definition.name}: ${PREVIEW_TOKEN_REFUSALS[refusal]}, nothing was written. Preview again.`);
+		const advice = definition.staleTokenAdvice ?? 'Preview again.';
+		throw new Error(`${definition.name}: ${PREVIEW_TOKEN_REFUSALS[refusal]}, nothing was written. ${advice}`);
 	}
 }
 

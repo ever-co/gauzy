@@ -67,6 +67,8 @@ function satisfiesOperator(stored: unknown, operator: FindOperator<unknown>): bo
 			return (operator.value as unknown as unknown[]).some((value) => sameValue(stored, value));
 		case 'isNull':
 			return isAbsent(stored);
+		case 'not':
+			return !satisfies(stored, operator.child ?? operator.value);
 		case 'moreThanOrEqual':
 			return ascending(stored, operator.value) >= 0;
 		case 'between': {
@@ -117,7 +119,7 @@ function byOrder(order: Order): (left: Row, right: Row) => number {
 /**
  * A TypeORM repository double over an array, for the services that read and write through `CrudService`: it
  * answers `find`, `count`, `update`, `create` and `save` with the `where` operators those services state (`In`,
- * `IsNull`, `MoreThanOrEqual`, `Between`), and refuses a second row with the same unique key as a database does.
+ * `IsNull`, `Not`, `MoreThanOrEqual`, `Between`), and refuses a second row with the same unique key as a database does.
  */
 export class InMemoryTypeOrmRepository<T extends object> {
 	readonly rows: Row[] = [];

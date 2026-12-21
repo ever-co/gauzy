@@ -131,7 +131,8 @@ export const TOOLS_REGISTRY: ToolRegistry = {
 		'subscriptions_search',
 		'subscriptions_get',
 		'subscription_billings_list',
-		'subscriptions_create'
+		'subscriptions_create',
+		'subscriptions_billing_run'
 	],
 	// The administration console group: registered only where enabled (GAUZY_MCP_TOOLS_ADMIN_CONSOLE=true).
 	adminConsole: [
@@ -152,6 +153,8 @@ export const TOOLS_REGISTRY: ToolRegistry = {
 		'admin_installation_settings',
 		'admin_installation_settings_update'
 	],
+	// The Hubstaff sync group: registered only where enabled (GAUZY_MCP_TOOLS_HUBSTAFF_SYNC=true).
+	hubstaffSync: ['hubstaff_sync_start', 'hubstaff_sync_list_runs', 'hubstaff_sync_get_run'],
 	test: ['test_api_connection', 'get_server_info', 'test_mcp_capabilities']
 };
 

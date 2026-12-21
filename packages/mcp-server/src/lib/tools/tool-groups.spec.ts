@@ -90,7 +90,8 @@ describe('the switch of a tool group', () => {
 			'pricing',
 			'promotions',
 			'subscriptions',
-			'admin-console'
+			'admin-console',
+			'hubstaff-sync'
 		]);
 		expect(OPT_IN_TOOL_GROUPS.some((group) => isToolGroupEnabled(group, {}))).toBe(false);
 		expect(toolGroupSwitch('purchasing')).toBe('GAUZY_MCP_TOOLS_PURCHASING');
@@ -227,7 +228,7 @@ const SUBSCRIPTION_READS = [
 	'subscriptions_get',
 	'subscriptions_search'
 ];
-const SUBSCRIPTION_TOOLS = [...SUBSCRIPTION_READS, 'subscriptions_create'].sort();
+const SUBSCRIPTION_TOOLS = [...SUBSCRIPTION_READS, 'subscriptions_billing_run', 'subscriptions_create'].sort();
 const isSubscriptionToolName = (name: string) => SUBSCRIPTION_TOOLS.includes(name);
 
 /** The tools of the administration console group, sorted as `toolNames` answers them. */
@@ -253,6 +254,11 @@ const CONSOLE_WRITES = [
 ];
 const CONSOLE_TOOLS = [...CONSOLE_READS, ...CONSOLE_WRITES].sort();
 const isConsoleToolName = (name: string) => CONSOLE_TOOLS.includes(name);
+
+/** The tools of the Hubstaff sync group, sorted as `toolNames` answers them: two reads and the start of a run. */
+const HUBSTAFF_SYNC_READS = ['hubstaff_sync_get_run', 'hubstaff_sync_list_runs'];
+const HUBSTAFF_SYNC_TOOLS = [...HUBSTAFF_SYNC_READS, 'hubstaff_sync_start'].sort();
+const isHubstaffSyncToolName = (name: string) => HUBSTAFF_SYNC_TOOLS.includes(name);
 
 describe('the groups every server registers', () => {
 	const saved = { ...process.env };
@@ -482,5 +488,26 @@ describe('the groups every server registers', () => {
 		expect(reads.filter(isConsoleToolName)).toEqual(CONSOLE_READS);
 		expect(writes.filter(isConsoleToolName)).toEqual(CONSOLE_TOOLS);
 		expect(reads.filter((name) => !isConsoleToolName(name))).toEqual(domainToolsOfToday);
+	});
+
+	it('registers the Hubstaff sync tools only once switched on exactly true, every tool of today kept', () => {
+		const switchedOn = registeredUnder({ GAUZY_MCP_TOOLS_HUBSTAFF_SYNC: 'true' });
+
+		expect(toolGroupSwitch('hubstaff-sync')).toBe('GAUZY_MCP_TOOLS_HUBSTAFF_SYNC');
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_HUBSTAFF_SYNC: '1' })).toEqual(domainToolsOfToday);
+		expect(switchedOn.filter(isHubstaffSyncToolName)).toEqual(HUBSTAFF_SYNC_TOOLS);
+		expect(switchedOn.filter((name) => !isHubstaffSyncToolName(name))).toEqual(domainToolsOfToday);
+		expect(HUBSTAFF_SYNC_TOOLS.every((name) => toolGroupOf(name) === 'hubstaff-sync')).toBe(true);
+	});
+
+	it('grants the Hubstaff sync reads under hubstaff-sync:read, and starts runs under its write scope only', () => {
+		const env = { GAUZY_MCP_TOOLS_HUBSTAFF_SYNC: 'true' };
+		const otherGroup = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'subscriptions:write' }, 'session-omar');
+		const reads = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'hubstaff-sync:read' }, 'session-omar');
+		const writes = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'hubstaff-sync:write' }, 'session-omar');
+
+		expect(otherGroup.filter(isHubstaffSyncToolName)).toEqual([]);
+		expect(reads.filter(isHubstaffSyncToolName)).toEqual(HUBSTAFF_SYNC_READS);
+		expect(writes.filter(isHubstaffSyncToolName)).toEqual(HUBSTAFF_SYNC_TOOLS);
 	});
 });

@@ -4,7 +4,8 @@ import {
 	Permissions,
 	TenantPermissionGuard,
 	UseValidationPipe,
-	UUIDValidationPipe
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
 } from '@gauzy/core';
 import {
 	Body,
@@ -18,8 +19,7 @@ import {
 	Post,
 	Put,
 	Query,
-	UseGuards,
-	ValidationPipe
+	UseGuards
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PluginBillingService } from '../../domain/services/plugin-billing.service';
@@ -114,7 +114,7 @@ export class PluginBillingController {
 		@Param('pluginId', UUIDValidationPipe) pluginId: string,
 		@Param('subscriptionId', UUIDValidationPipe) subscriptionId: string,
 		@Query('status') status?: 'overdue' | 'paid' | 'pending' | 'failed',
-		@Query(new ValidationPipe({ whitelist: true, transform: true }))
+		@Query(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 		options?: IPluginBillingFindInput
 	): Promise<IPagination<IPluginBilling>> {
 		// Build search criteria

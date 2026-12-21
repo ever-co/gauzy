@@ -7,6 +7,7 @@ import {
 	FeatureModule,
 	GraphqlSubscriptionModule,
 	IdempotencyModule,
+	OperationModule,
 	RolePermissionModule
 } from '@gauzy/core';
 import { resolvers } from './graphql/resolvers';
@@ -31,6 +32,7 @@ import { SubscriptionBillingService } from './subscription-billing/subscription-
 import { MikroOrmSubscriptionBillingRepository } from './subscription-billing/repository/mikro-orm-subscription-billing.repository';
 import { TypeOrmSubscriptionBillingRepository } from './subscription-billing/repository/type-orm-subscription-billing.repository';
 import { SubscriptionStreamedEvents } from './subscription-streamed-events';
+import { SubscriptionBillingRunService } from './billing-run/subscription-billing-run.service';
 
 /** Every entity this plugin owns, in dependency order, as one array. */
 export const ALL_SUBSCRIPTION_ENTITIES = [SubscriptionPlan, Subscription, SubscriptionItem, SubscriptionBilling];
@@ -52,7 +54,9 @@ export const ALL_SUBSCRIPTION_ENTITIES = [SubscriptionPlan, Subscription, Subscr
  * - `AdjustmentModule` because a plan discount and a proration credit are rows in the platform's
  *   money-adjustment ledger, not amounts silently folded into a price;
  * - `EventOutboxModule` because every `subscription.*` event commits with the state change it
- *   describes.
+ *   describes;
+ * - `OperationModule` because a billing run that names filters is recorded as a core
+ *   `SUBSCRIPTION_BILLING_RUN` operation, whose steps this package registers with the platform's registry.
  *
  * Four capabilities of *other* domains are deliberately not imported: the catalogue, pricing, the
  * order path and the stored instruments are reached through optional injection tokens instead, so
@@ -74,6 +78,7 @@ export const ALL_SUBSCRIPTION_ENTITIES = [SubscriptionPlan, Subscription, Subscr
 		IdempotencyModule,
 		AdjustmentModule,
 		EventOutboxModule,
+		OperationModule,
 		// The subscription catalogue this package's outbox events are declared with — see `SubscriptionStreamedEvents`.
 		GraphqlSubscriptionModule
 	],
@@ -83,6 +88,7 @@ export const ALL_SUBSCRIPTION_ENTITIES = [SubscriptionPlan, Subscription, Subscr
 		SubscriptionService,
 		SubscriptionItemService,
 		SubscriptionBillingService,
+		SubscriptionBillingRunService,
 		TypeOrmSubscriptionPlanRepository,
 		MikroOrmSubscriptionPlanRepository,
 		TypeOrmSubscriptionRepository,
@@ -99,6 +105,12 @@ export const ALL_SUBSCRIPTION_ENTITIES = [SubscriptionPlan, Subscription, Subscr
 	// Exporting the services is what makes the resolvers resolvable: the resolver host declares them
 	// as its own providers and imports this module, so a service this module keeps to itself is a
 	// service no resolver can inject.
-	exports: [SubscriptionPlanService, SubscriptionService, SubscriptionItemService, SubscriptionBillingService]
+	exports: [
+		SubscriptionPlanService,
+		SubscriptionService,
+		SubscriptionItemService,
+		SubscriptionBillingService,
+		SubscriptionBillingRunService
+	]
 })
 export class SubscriptionModule {}

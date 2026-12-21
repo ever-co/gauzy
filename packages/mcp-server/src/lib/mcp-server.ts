@@ -13,6 +13,7 @@ import { collaborationScopesOf, isCollaborationTool } from './tools/collaboratio
 import { restrictCollaborationTools } from './tools/collaboration';
 import { restrictGrantedTools, sessionToolGroupGrant } from './tools/tool-group-grants';
 import { hasPrivateArguments } from './tools/tool-metadata';
+import { holdToolsForSignIn } from './tools/sign-in-wait';
 
 const logger = new Logger('McpServer');
 
@@ -33,6 +34,15 @@ export interface ToolDescriptor {
 	};
 	/** The hints the tool declares (read-only, destructive, idempotent, open world), when it declares them. */
 	annotations?: ToolAnnotations;
+}
+
+/** What a transport gives a tool call besides its name and arguments */
+export interface InvokeToolOptions {
+	/**
+	 * Aborted by the transport when the caller cancels the call or goes away. The tool gets it as a tool called over
+	 * stdio gets the SDK's: a call held for the sign-in in flight does not run once it is aborted.
+	 */
+	signal?: AbortSignal;
 }
 
 /**
@@ -198,7 +208,11 @@ export class ExtendedMcpServer extends McpServer {
 	/**
 	 * Invoke a tool with proper validation, lookup, and execution
 	 */
-	public async invokeTool(name: string, args: Record<string, unknown>): Promise<unknown> {
+	public async invokeTool(
+		name: string,
+		args: Record<string, unknown>,
+		options: InvokeToolOptions = {}
+	): Promise<unknown> {
 		try {
 			if (!name || typeof name !== 'string') {
 				throw new Error('Tool name is required');
@@ -242,7 +256,7 @@ export class ExtendedMcpServer extends McpServer {
 			// Same steps as the SDK tools/call handler used on stdio: parse the args with the
 			// tool schema (defaults, checks), then call handler(args, extra) or handler(extra)
 			const extra = {
-				signal: new AbortController().signal,
+				signal: options.signal ?? new AbortController().signal,
 				sendNotification: async () => undefined,
 				sendRequest: async () => {
 					throw new Error('sendRequest is not supported on this transport');
@@ -302,6 +316,9 @@ export function createMcpServer(sessionId?: string) {
 	try {
 		// Register all available tools (functions that can be called by the LLM)
 		registerAllMcpTools(server, sessionId);
+
+		// A tool called while the server is still signing in waits for that sign-in before it reads who is signed in
+		holdToolsForSignIn(server);
 
 		logger.log('Gauzy MCP Server: All tools registered successfully');
 	} catch (error) {

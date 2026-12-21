@@ -38,6 +38,7 @@ import {
 	DirectivesModule,
 	EmailVerificationNoticeComponent,
 	SelectorsModule,
+	TermsUpdateNoticeComponent,
 	TimeTrackerModule,
 	TimeTrackerStatusModule,
 	WorkspacesModule
@@ -103,7 +104,8 @@ const MODULES = [
 	DirectivesModule,
 	TimeTrackerModule,
 	TimeTrackerStatusModule,
-	EmailVerificationNoticeComponent
+	EmailVerificationNoticeComponent,
+	TermsUpdateNoticeComponent
 ];
 
 const COMPONENTS = [

@@ -26,13 +26,18 @@ export class StorageService<T> {
 	}
 
 	/**
-	 * It sets the value of the key in the storage.
+	 * It sets the value of the key in the storage, once the value is read.
 	 * @param value - IHash<string, any>
+	 * @param isCurrent Asked once the value is read: whether storage still wants it. Without it the value is always
+	 * kept.
 	 */
-	public async setItem(hash: IHash<string, T>): Promise<void> {
+	public async setItem(hash: IHash<string, T>, isCurrent: () => boolean = () => true): Promise<void> {
 		const { expiresAt, value } = hash.cache;
 		if (value && value instanceof Observable) {
 			const toStore = await firstValueFrom(value);
+			if (!isCurrent()) {
+				return;
+			}
 			this._storage.setItem(hash.key, JSON.stringify({ expiresAt, value: toStore }));
 		}
 	}

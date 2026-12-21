@@ -56,6 +56,8 @@ export interface PersistState {
 	windows: Partial<GuiDrag>[];
 	widgets: Partial<GuiDrag>[];
 	tenantId: string;
+	/** The notice about updated Terms the user put off until the next sign-in (see `postponedTermsNotice`). */
+	postponedTermsNotice?: string | null;
 }
 
 export function createInitialAppState(): AppState {
@@ -153,6 +155,7 @@ export class Store {
 	featureToggles$ = this.appQuery.select((state) => state.featureToggles);
 	featureOrganizations$ = this.appQuery.select((state) => state.featureOrganizations);
 	featureTenant$ = this.appQuery.select((state) => state.featureTenant);
+	organizationId$ = this.persistQuery.select((state) => state.organizationId);
 	preferredLanguage$ = this.persistQuery.select((state) => state.preferredLanguage);
 	preferredComponentLayout$ = this.persistQuery.select((state) => state.preferredComponentLayout);
 	componentLayoutMap$ = this.persistQuery
@@ -297,8 +300,23 @@ export class Store {
 
 	set token(token: string) {
 		this.persistStore.update({
-			token: token
+			token: token,
+			// Without a token the sign-in is over, and with it everything that was put off "until the next sign-in".
+			...(token ? {} : { postponedTermsNotice: null })
 		});
+	}
+
+	/**
+	 * Which notice about updated Terms the user put off with "Later". Survives a page reload and ends with the
+	 * sign-in: `clear()` resets it on sign-out, and losing the token (an expired session) does too. Nothing is
+	 * kept once the token is gone, or it would carry over into the next sign-in.
+	 */
+	get postponedTermsNotice(): string | null {
+		return this.persistQuery.getValue().postponedTermsNotice ?? null;
+	}
+
+	set postponedTermsNotice(notice: string | null) {
+		this.persistStore.update({ postponedTermsNotice: this.token ? notice : null });
 	}
 
 	get userId(): IUser['id'] | null {

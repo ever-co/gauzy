@@ -1,13 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { ICandidateTechnologies, ICandidateTechnologiesCreateInput } from '@gauzy/contracts';
-import { TenantAwareCrudService } from './../core/crud';
-import { findTenantInterviewCriteria } from './../candidate-interview/interview-criteria.helper';
+import { CandidateInterviewCriteriaService } from './../candidate-interview/candidate-interview-criteria.service';
 import { CandidateTechnologies } from './candidate-technologies.entity';
 import { TypeOrmCandidateTechnologiesRepository } from './repository/type-orm-candidate-technologies.repository';
 import { MikroOrmCandidateTechnologiesRepository } from './repository/mikro-orm-candidate-technologies.repository';
 
 @Injectable()
-export class CandidateTechnologiesService extends TenantAwareCrudService<CandidateTechnologies> {
+export class CandidateTechnologiesService extends CandidateInterviewCriteriaService<CandidateTechnologies> {
 	constructor(
 		typeOrmCandidateTechnologiesRepository: TypeOrmCandidateTechnologiesRepository,
 		mikroOrmCandidateTechnologiesRepository: MikroOrmCandidateTechnologiesRepository
@@ -30,12 +29,6 @@ export class CandidateTechnologiesService extends TenantAwareCrudService<Candida
 	 * @returns
 	 */
 	async getTechnologiesByInterviewId(interviewId: string): Promise<ICandidateTechnologies[]> {
-		const items = await findTenantInterviewCriteria(
-			this.ormType,
-			this.typeOrmRepository,
-			this.mikroOrmRepository,
-			interviewId
-		);
-		return items.map((item) => this.serialize(item));
+		return await this.findInterviewCriteria(interviewId);
 	}
 }

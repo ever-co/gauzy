@@ -1,5 +1,6 @@
-import { BadRequestException, HttpException, ValidationPipe } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
 import { DecimalString, ID } from '@gauzy/contracts';
+import { ReservedKeyValidationPipe } from '@gauzy/core';
 import { IGoodsReceipt } from '../purchasing.types';
 import { normalizeQuantity } from '../purchasing.quantity';
 
@@ -108,7 +109,7 @@ export function toUserError(error: unknown): IUserError {
  * The validation a REST route of this package runs on its body: `@UseValidationPipe({ transform: true, whitelist: true })`.
  * Built on first use rather than at import, because the pipe loads `class-validator` when it is constructed.
  */
-let routeBodyValidation: ValidationPipe | undefined;
+let routeBodyValidation: ReservedKeyValidationPipe | undefined;
 
 /**
  * A mutation's input, validated exactly as the route it mirrors validates its body.
@@ -126,7 +127,7 @@ let routeBodyValidation: ValidationPipe | undefined;
  */
 export async function asRouteBody<T>(metatype: new (...args: any[]) => T, input: unknown): Promise<T> {
 	try {
-		routeBodyValidation ??= new ValidationPipe({ transform: true, whitelist: true });
+		routeBodyValidation ??= new ReservedKeyValidationPipe({ transform: true, whitelist: true });
 
 		return await routeBodyValidation.transform(input ?? {}, { type: 'body', metatype });
 	} catch (error) {

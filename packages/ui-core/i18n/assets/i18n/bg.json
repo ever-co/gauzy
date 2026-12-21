@@ -1407,7 +1407,13 @@
 				"TYPE": "Тип",
 				"TASK": "Задача",
 				"PRINTED_ON": "Отпечатано на {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Разгъни всички",
+			"COLLAPSE_ALL": "Свий всички",
+			"OVER_LIMIT_ONLY": "Само над лимита",
+			"GROUP_SUMMARY": "{{ spent }} от {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} над лимита",
+			"NO_ONE_OVER_LIMIT": "Никой не е над лимита за този период."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1446,6 +1452,21 @@
 				"NO_MATCH": "Няма проекти, отговарящи на тези филтри.",
 				"MEMBERS_LOADING": "Членовете се зареждат…",
 				"MEMBERS_FAILED": "Членовете не можаха да бъдат заредени."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Подробности за време и активност"
+			},
+			"CHART": {
+				"TITLE": "Време по дни",
+				"BUSIEST_DAY": "Най-натоварен ден",
+				"DAYS_WORKED": "Работни дни",
+				"DAYS_OVER": "Дни над {{ hours }} ч",
+				"TOTAL": "Общо",
+				"VIEW": "Изглед на диаграмата",
+				"VIEW_COLUMNS": "Колони",
+				"VIEW_LINES": "Линии"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5521,6 +5542,23 @@
 		"NOT_SAVED": "Браузърът не запази избора, затова той важи до презареждане на страницата."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Попитайте Company SI",
+		"COMPANY_CLOSE": "Затваряне и изчистване",
+		"COMPANY_SCOPE": "Само този въпрос се изпраща до Company SI",
+		"COMPANY_WAIT": "Проверка на източниците…",
+		"COMPANY_UNAVAILABLE": "Company SI не е достъпна",
+		"COMPANY_EMPTY": "Няма одобрени източници",
+		"COMPANY_PROFILES": "Фирмени профили",
+		"COMPANY_CONNECT": "Свързване на Gauzy",
+		"COMPANY_SAVE": "Запазване на профилите",
+		"COMPANY_DISCONNECT": "Изключване само на Gauzy",
+		"COMPANY_PREVIEW": "Преглед на заглавието от помощния център",
+		"COMPANY_DOCS_PREVIEW": "Преглед на заглавието на документа",
+		"COMPANY_AUDIENCE": "Аудитория",
+		"COMPANY_PUBLISH": "Споделяне на заглавието за до 5 минути",
+		"COMPANY_WITHDRAW": "Оттегляне на заглавието",
+		"COMPANY_STALE": "Настройките са променени. Проверете ги отново.",
+		"COMPANY_SAVED": "Запазено",
 		"TITLE": "Ever SI",
 		"OPEN": "Отваряне на Ever SI",
 		"CLOSE": "Затваряне на Ever SI",
@@ -5761,7 +5799,8 @@
 		"RECORD_ACCESS_RULES": "Правила за достъп до записи",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Вход чрез директория и осигуряване",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Заявки за лични данни и съхранение",
-		"DOCUMENTS": "Документи"
+		"DOCUMENTS": "Документи",
+		"TIME_TRACKING_CONTROLS": "Контроли за отчитане на времето"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5997,6 +6036,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Централно място за фирмените документи: качване, уики страници, преглед и знания за ИИ"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Настройки на организацията: времето към проекта на задачата, уеб таймерът, измерването на активността"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -7771,6 +7813,13 @@
 		"REMEMBER_ME_TITLE": "Запомни ме",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "Нямате акаунт?",
 		"FORGOT_PASSWORD_TITLE": "Забравена парола?",
+		"SHOW_PASSWORD": "Покажи паролата",
+		"HIDE_PASSWORD": "Скрий паролата",
+		"CAPS_LOCK_ON": "Caps Lock е включен",
+		"ALERTS": {
+			"ERROR_TITLE": "Опа!",
+			"SUCCESS_TITLE": "Ура!"
+		},
 		"OR_SIGN_IN_WITH": "Или влезте с",
 		"SIGN_IN_WITH_EVER_ID": "Вход с Ever ID",
 		"LOGIN_WITH_EVER_ID": "Вход с {{ everId }}",
@@ -8832,6 +8881,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "Неуспешно зареждане на любимите"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Нашите Условия за ползване се промениха",
+		"NEW_VERSION": "Има нова версия. Моля, прочетете я.",
+		"READ": "Прочетете новите Условия",
+		"CHANGES": "Какво се променя",
+		"ACCEPT": "Приемам",
+		"ACCEPTING": "Приемане…",
+		"LATER": "По-късно",
+		"ACCEPT_FAILED": "Не успяхме да запишем приемането. Моля, опитайте отново.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "Те посочват инцидентите със сигурността в разделите за гаранции и отговорност.",
+			"IN_FORCE": "Вашите сегашни Условия остават в сила, докато не приемете новите, или до 30 дни, след като видите това съобщение за първи път, но най-малко до 20 януари 2027 г."
 		}
 	}
 }

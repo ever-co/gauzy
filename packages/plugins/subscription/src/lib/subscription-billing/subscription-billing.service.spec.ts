@@ -931,6 +931,26 @@ describe('SubscriptionBillingService — the reads a pass is built from (doc 11 
 		expect(await fixture.service.findDueRetries(now, 1.9)).toHaveLength(1);
 		expect(await fixture.service.findDueRetries(now, 2)).toHaveLength(2);
 	});
+
+	it('records the run that billed a cycle on that cycle alone, and on no cycle of another organization', async () => {
+		const run = '00000000-0000-4000-8000-000000000901';
+		const fixture = billingFixture([
+			billingRow('billing-1', { status: SubscriptionBillingStatus.PAID, amount: '120.000000' }),
+			billingRow('billing-2'),
+			billingRow('theirs', { organizationId: OTHER_ORG })
+		]);
+
+		expect(await fixture.service.recordRunOf('billing-1', run)).toBe(true);
+		expect(fixture.billing('billing-1')).toMatchObject({
+			operationId: run,
+			status: SubscriptionBillingStatus.PAID,
+			amount: '120.000000'
+		});
+		expect(fixture.billing('billing-2')?.operationId).toBeUndefined();
+
+		expect(await fixture.service.recordRunOf('theirs', run)).toBe(false);
+		expect(fixture.billing('theirs')?.operationId).toBeUndefined();
+	});
 });
 
 describe('SubscriptionBillingService — a cycle that is not the caller’s is not a cycle', () => {
@@ -1288,6 +1308,21 @@ describe('SubscriptionBillingService — a charge in flight fences the cycle (ch
 			chargeClaimToken: null,
 			chargeClaimedAt: null
 		});
+	});
+
+	it.each(['paid', 'invoiced', 'failed'])('records the run in the guarded %s outcome', async (outcome) => {
+		const fixture = billingFixture([billingRow('billing-1')]);
+		const { token } = await fixture.service.claimCharge('billing-1');
+		const operationId = 'c270b1bf-3212-4381-9e03-54c99ee3a77c';
+		if (outcome === 'paid') {
+			await fixture.service.markPaid('billing-1', { orderId: 'order-1', chargeClaim: token, operationId });
+		} else if (outcome === 'invoiced') {
+			await fixture.service.markInvoiced('billing-1', 'order-1', undefined, undefined, token, undefined, operationId);
+		} else {
+			await fixture.service.markFailed('billing-1', { attemptCount: 1, error: 'declined', chargeClaim: token, operationId });
+		}
+
+		expect(await fixture.service.findOneScoped('billing-1')).toMatchObject({ operationId, chargeClaimToken: null });
 	});
 
 	it('ends the claim when the pass records an invoice', async () => {

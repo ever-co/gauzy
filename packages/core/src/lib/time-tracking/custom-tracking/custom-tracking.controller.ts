@@ -9,15 +9,19 @@ import {
 	UseGuards,
 	DefaultValuePipe,
 	ParseIntPipe,
-	UseInterceptors,
-	ValidationPipe
+	UseInterceptors
 } from '@nestjs/common';
 import { HiddenProjectsInterceptor } from '../../organization-project/hidden-projects.interceptor';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { TenantPermissionGuard, PermissionGuard, EmployeeTrackedDataGuard } from '../../shared/guards';
 import { PermissionsEnum, ITrackingSession, ITimeLog, ITrackingSessionResponse } from '@gauzy/contracts';
 import { Permissions } from '../../shared/decorators';
-import { UUIDValidationPipe, UseValidationPipe, BulkBodyLoadTransformPipe } from '../../shared/pipes';
+import {
+	UUIDValidationPipe,
+	UseValidationPipe,
+	BulkBodyLoadTransformPipe,
+	ReservedKeyValidationPipe
+} from '../../shared/pipes';
 import { CustomTrackingService } from './custom-tracking.service';
 import {
 	CustomTrackingSessionsQueryDTO,
@@ -79,7 +83,7 @@ export class CustomTrackingController {
 	async submitBulkTrackingData(
 		@Body(
 			BulkBodyLoadTransformPipe,
-			new ValidationPipe({
+			new ReservedKeyValidationPipe({
 				transform: true,
 				whitelist: true,
 				forbidNonWhitelisted: true,

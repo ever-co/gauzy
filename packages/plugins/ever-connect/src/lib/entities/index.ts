@@ -9,6 +9,7 @@ import { EverConnectPersonRequest } from './ever-connect-person-request.entity';
 import { EverConnectPolicy } from './ever-connect-policy.entity';
 import { EverConnectProvisionIntent } from './ever-connect-provision-intent.entity';
 import { EverConnectProvisionResult } from './ever-connect-provision-result.entity';
+import { EverConnectTitleWatch } from './ever-connect-title-watch.entity';
 
 export * from './ever-connect-audit.entity';
 export * from './ever-connect-connection.entity';
@@ -20,6 +21,7 @@ export * from './ever-connect-person-request.entity';
 export * from './ever-connect-policy.entity';
 export * from './ever-connect-provision-intent.entity';
 export * from './ever-connect-provision-result.entity';
+export * from './ever-connect-title-watch.entity';
 
 /** Every entity the plugin registers. Their tables are created by core migrations. */
 export const EVER_CONNECT_ENTITIES = [
@@ -33,5 +35,6 @@ export const EVER_CONNECT_ENTITIES = [
 	EverConnectPersonLinkReport,
 	EverConnectPersonRequest,
 	EverConnectProvisionIntent,
-	EverConnectProvisionResult
+	EverConnectProvisionResult,
+	EverConnectTitleWatch
 ];

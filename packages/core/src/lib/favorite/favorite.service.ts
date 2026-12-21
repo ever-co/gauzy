@@ -120,7 +120,23 @@ export class FavoriteService extends TenantAwareCrudService<Favorite> {
 			const { entity: entityName, entityId, organizationId } = entity;
 
 			// Always prioritize employeeId from RequestContext, fallback to the value from the body if not present in context
-			const employeeId = RequestContext.currentEmployeeId() || entity.employeeId;
+			const contextEmployeeId = RequestContext.currentEmployeeId();
+			const employeeId = contextEmployeeId || entity.employeeId;
+
+			// The body names the employee only for a caller who may act for other employees (no employee in context
+			// is also what a CHANGE_SELECTED_EMPLOYEE holder has). A caller with no employee record and neither right
+			// (a viewer, a candidate) may file a favorite on no one's list but their own.
+			if (
+				!contextEmployeeId &&
+				employeeId &&
+				employeeId !== RequestContext.currentUser()?.employeeId &&
+				!this.hasAdminRole() &&
+				!RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)
+			) {
+				throw new ForbiddenException(
+					'Only an admin, or a user who may act for other employees, can add a favorite for another employee.'
+				);
+			}
 
 			// Validation: If no employeeId, only admin or super admin can proceed
 			if (!employeeId && !this.hasAdminRole()) {

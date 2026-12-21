@@ -76,18 +76,16 @@ const FEEDBACK_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  * own: every field below reaches the same `CandidateFeedbacksService` method, or dispatches the same
  * command, that the `/api/candidate-feedbacks` routes reach.
  *
- * **The guard chain is the controller's, and it is the shortest chain in this domain.** The controller
- * carries `TenantPermissionGuard` on its class and nothing else: no class-level permission, and none on
- * the count, the paginated spelling, the list or the node it inherits from the CRUD base. Seven of its
- * handlers state `PermissionGuard` of their own — the interview-scoped read, the two writes, the
- * interview-scoped removal, and the plain removal and the retire-and-restore pair it overrides only to
- * attach the grant (GHSA-v79w-54p2-wmh5) — and six of those seven also state the feedback edit
- * permission. So the class here carries the tenant guard and the gate alone, those seven fields restate the
- * permission guard
- * and state the permission their own routes state, and **no field states a
- * permission its route does not** — which for this resource means that most of the surface is guarded
- * by the tenant alone, exactly as the routes are. A class-level permission added for symmetry would
- * refuse a caller every one of those routes serves.
+ * **The guard chain is the controller's, field by field.** The controller carries `TenantPermissionGuard`
+ * on its class and no class-level permission; every handler states `PermissionGuard` and a permission of
+ * its own. The reads — the list, the paginated spelling, the node, the count and the interview-scoped
+ * read — state ORG_CANDIDATES_VIEW: a verdict is the panel's notes, ratings and hire or reject status on a
+ * candidate, and is read with the permission the candidates are read with. The writes — the filing, the
+ * edit, the interview-scoped removal, and the plain removal and the retire-and-restore pair the controller
+ * overrides only to attach the grant — state the feedback edit permission. So the
+ * class here carries the tenant guard and the gate alone, every field restates the permission guard and
+ * states the permission its own route states, and **no field states a permission its route does not**: a
+ * read field left open here would hand the verdicts to a role the routes refuse them.
  *
  * **The interview-scoped read folds into the list, and the interview-scoped removal does not.** The read
  * is the same reader with one more predicate over a column the row carries, so it is `interviewId` in
@@ -118,6 +116,8 @@ export class CandidateFeedbacksResolver {
 	 * default — no narrowing, no joins — and the caller's narrowing arrives in `filter`.
 	 */
 	@Query('candidateFeedbacks')
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CANDIDATES_VIEW)
 	async candidateFeedbacks(
 		@Args('filter') filter?: ConnectionFilter,
 		@Args('sort') sort?: ConnectionSortKey[],
@@ -149,6 +149,8 @@ export class CandidateFeedbacksResolver {
 	 * vocabulary.
 	 */
 	@Query('candidateFeedback')
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CANDIDATES_VIEW)
 	async candidateFeedback(@Args('id', { type: () => ID }) id: Id): Promise<CandidateFeedback | null> {
 		try {
 			return await this.candidateFeedbacksService.findOneByIdString(id);
@@ -163,6 +165,8 @@ export class CandidateFeedbacksResolver {
 
 	/** How many verdicts the caller's tenant holds. */
 	@Query('candidateFeedbackCount')
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CANDIDATES_VIEW)
 	async candidateFeedbackCount(): Promise<number> {
 		return await this.candidateFeedbacksService.countBy();
 	}

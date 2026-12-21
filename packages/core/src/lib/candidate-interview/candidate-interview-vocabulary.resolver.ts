@@ -107,9 +107,9 @@ const VOCABULARY_SORTABLE = ['createdAt', 'updatedAt', 'name', 'rating'] as cons
  *
  * **Why these two resources are one resolver.** A technology and a personal quality are one shape
  * repeated: both are a name and an average hanging off one sitting, both controllers extend the same
- * CRUD base, both services extend the same `TenantAwareCrudService`, and both are guarded the same way —
- * the tenant guard on the class, the role guard and the same three roles on every handler the controller
- * declares, and neither a class-level nor a handler-level permission anywhere. Their route sets differ in
+ * CRUD base, both services extend the same `CandidateInterviewCriteriaService`, and both are guarded the same
+ * way — the tenant guard on the class, the role guard and the same three roles on every read and write route,
+ * and neither a class-level nor a handler-level permission anywhere. Their route sets differ in
  * exactly one statement: the technology controller also serves a bulk *update*, which the quality
  * controller does not. That is one field's difference, and it does not justify a second class that would
  * restate the shared order, the shared vocabulary and the shared guard chain.
@@ -118,11 +118,15 @@ const VOCABULARY_SORTABLE = ['createdAt', 'updatedAt', 'name', 'rating'] as cons
  * `TenantPermissionGuard` on the class and nothing else — there is no `PermissionGuard` in either chain
  * and no permission on either class or on any handler — so this resolver carries the tenant guard and
  * the gate alone, and a field that demanded a permission would refuse a caller every one of those routes
- * serves. What the controllers *do* state, per handler, is `RoleGuard` and the same three roles, so the
- * fields whose routes state them restate them — the two lifecycle routes and the edit included, which
- * the controllers override only to state the roles — and the fields whose routes are still inherited
- * from the CRUD base — the count and the node — state nothing, because those routes state nothing. That asymmetry is the controllers' own, and it is the reason the role guard is
- * on the fields rather than on the class.
+ * serves. What the controllers *do* state, per handler, is `RoleGuard` and the same three roles, so every
+ * field restates them — the two lifecycle routes, the edit, the count and the node included, which the
+ * controllers override only to state the roles (the count and the node were inherited from the CRUD base
+ * without them). The role guard is on the fields
+ * rather than on the class because that is where the controllers state it.
+ *
+ * **A candidate reaches the rows of their own interviews only.** The role admits a candidate; which rows
+ * they read and write is the service's to decide, so every field here reaches it through the same service
+ * methods the routes call, and a candidate's list, node, count and writes are their own interviews'.
  *
  * **The interview-scoped read folds into the list.** It is the same reader with one more predicate over
  * a column both rows carry, so it is `interviewId` in each list's filter. The two bulk deletions are not
@@ -174,12 +178,16 @@ export class CandidateInterviewVocabularyResolver {
 
 	/** One technology, or null when there is none. */
 	@Query('candidateTechnology')
+	@UseGuards(RoleGuard)
+	@Roles(...VOCABULARY_ROLES)
 	async candidateTechnology(@Args('id', { type: () => ID }) id: Id): Promise<CandidateTechnologies | null> {
 		return await this.oneOrNone(this.candidateTechnologiesService, id);
 	}
 
-	/** How many technologies the caller's tenant records. */
+	/** How many technologies the caller's tenant records (for a candidate, their own interviews'). */
 	@Query('candidateTechnologyCount')
+	@UseGuards(RoleGuard)
+	@Roles(...VOCABULARY_ROLES)
 	async candidateTechnologyCount(): Promise<number> {
 		return await this.candidateTechnologiesService.countBy();
 	}
@@ -258,10 +266,9 @@ export class CandidateInterviewVocabularyResolver {
 	/**
 	 * Writes a new number on each of a verdict's technology criteria.
 	 *
-	 * The delivered handler dispatches one update per row without awaiting them and answers nothing at
-	 * all, so the field answers the fact that the write was accepted — which is exactly what the route's
-	 * own `200` states — rather than a page it would have to read before the writes it has just started
-	 * have landed.
+	 * The delivered handler writes every row before it answers, and answers nothing at all, so the field
+	 * answers the fact that the writes were made — which is exactly what the route's own `200` states —
+	 * rather than a page it would have to read again.
 	 */
 	@Mutation('updateCandidateTechnologiesBulk')
 	@UseGuards(RoleGuard)
@@ -331,14 +338,18 @@ export class CandidateInterviewVocabularyResolver {
 
 	/** One personal quality, or null when there is none. */
 	@Query('candidatePersonalQuality')
+	@UseGuards(RoleGuard)
+	@Roles(...VOCABULARY_ROLES)
 	async candidatePersonalQuality(
 		@Args('id', { type: () => ID }) id: Id
 	): Promise<CandidatePersonalQualities | null> {
 		return await this.oneOrNone(this.candidatePersonalQualitiesService, id);
 	}
 
-	/** How many personal qualities the caller's tenant records. */
+	/** How many personal qualities the caller's tenant records (for a candidate, their own interviews'). */
 	@Query('candidatePersonalQualityCount')
+	@UseGuards(RoleGuard)
+	@Roles(...VOCABULARY_ROLES)
 	async candidatePersonalQualityCount(): Promise<number> {
 		return await this.candidatePersonalQualitiesService.countBy();
 	}

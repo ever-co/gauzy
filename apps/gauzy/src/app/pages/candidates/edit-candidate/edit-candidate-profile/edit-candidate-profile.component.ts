@@ -8,7 +8,8 @@ import {
 	ICandidateUpdateInput,
 	IUserUpdateInput,
 	ICandidateInterview,
-	IOrganization
+	IOrganization,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import {
 	CandidateInterviewService,
@@ -21,7 +22,7 @@ import {
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { Store } from '@gauzy/ui-core/core';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
-import { CandidateInterviewInfoComponent } from '@gauzy/ui-core/shared';
+import { CandidateInterviewInfoComponent, candidateInterviewRelations } from '@gauzy/ui-core/shared';
 import { firstValueFrom } from 'rxjs';
 
 @UntilDestroy({ checkProperties: true })
@@ -81,11 +82,13 @@ export class EditCandidateProfileComponent extends TranslationBaseComponent impl
 	private async loadInterviews() {
 		const { id: organizationId, tenantId } = this.selectedOrganization;
 		const interviews = await firstValueFrom(
-			this.candidateInterviewService.getAll(['interviewers', 'technologies', 'personalQualities', 'feedbacks'], {
-				candidateId: this.selectedCandidate.id,
-				organizationId,
-				tenantId
-			})
+			this.candidateInterviewService.getAll(
+				candidateInterviewRelations(
+					['interviewers', 'technologies', 'personalQualities', 'feedbacks'],
+					this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
+				),
+				{ candidateId: this.selectedCandidate.id, organizationId, tenantId }
+			)
 		);
 		if (interviews) {
 			this.interviewList = interviews.items;

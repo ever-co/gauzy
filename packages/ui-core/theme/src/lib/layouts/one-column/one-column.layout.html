@@ -169,6 +169,8 @@
 		<!-- "Verify your email" + Resend, only for a signed-in user the API reports as unverified. -->
 		@if (user()) {
 			<ngx-email-verification-notice></ngx-email-verification-notice>
+			<!-- "Our Terms of Service have changed", only where the API has the notice switched on. -->
+			<ngx-terms-update-notice></ngx-terms-update-notice>
 		}
 		<!-- Notices a plugin adds (the app projects its "layout-notices" extension slot here); nothing by default. -->
 		<ng-content select="[layoutNotices]"></ng-content>

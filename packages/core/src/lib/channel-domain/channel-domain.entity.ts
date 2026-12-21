@@ -5,13 +5,25 @@ import { IChannel, IChannelDomain, ID, JsonData } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	JsonColumn,
+	MigrationKeyColumn,
+	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
-	MultiORMManyToOne
+	MultiORMManyToOne,
+	MultiORMPartialUniqueIndex
 } from '../core/decorators/entity';
 import { Channel } from '../channel/channel.entity';
 import { MikroOrmChannelDomainRepository } from './repository/mikro-orm-channel-domain.repository';
+
+/** `1` while the row is the channel's live primary hostname and NULL otherwise: NULL key parts never collide. */
+const LIVE_PRIMARY_KEY: MigrationKeyColumn = {
+	name: 'isPrimaryKey',
+	type: 'tinyint',
+	expression: 'IF(`isPrimary` = 1 AND `deletedAt` IS NULL, 1, NULL)',
+	storage: 'STORED'
+};
 
 /**
  * Hostname → channel resolution for a deployment that serves several channels.
@@ -34,14 +46,15 @@ import { MikroOrmChannelDomainRepository } from './repository/mikro-orm-channel-
  * **A channel must carry at least one hostname before it can serve** (invariant I-25). The check belongs
  * to the operation that moves a channel into `ACTIVE`, and this table is where it reads the answer.
  */
-@ColumnIndex('UQ_channel_domain_hostname', ['hostname'], {
-	unique: true,
-	where: '"deletedAt" IS NULL'
-})
-@ColumnIndex('UQ_channel_domain_primary', ['channelId'], {
-	unique: true,
-	where: '"isPrimary" = true AND "deletedAt" IS NULL'
-})
+@MultiORMPartialUniqueIndex('UQ_channel_domain_hostname', ['hostname'], '"deletedAt" IS NULL', [
+	'hostname',
+	'deletedKey'
+])
+@MultiORMPartialUniqueIndex('UQ_channel_domain_primary', ['channelId'], '"isPrimary" = true AND "deletedAt" IS NULL', [
+	'channelId',
+	'isPrimaryKey'
+])
+@MigrationKeyColumns(DELETED_KEY, LIVE_PRIMARY_KEY)
 @ColumnIndex('IDX_channel_domain_channel', ['channelId'])
 @MultiORMEntity('channel_domain', { mikroOrmRepository: () => MikroOrmChannelDomainRepository })
 export class ChannelDomain extends TenantOrganizationBaseEntity implements IChannelDomain {

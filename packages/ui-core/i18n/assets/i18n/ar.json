@@ -1379,7 +1379,13 @@
 				"TYPE": "النوع",
 				"TASK": "المهمة",
 				"PRINTED_ON": "طُبع في {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "توسيع الكل",
+			"COLLAPSE_ALL": "طي الكل",
+			"OVER_LIMIT_ONLY": "تجاوز الحد فقط",
+			"GROUP_SUMMARY": "{{ spent }} من {{ limit }}",
+			"OVER_LIMIT_COUNT": "{{ count }} تجاوزوا الحد",
+			"NO_ONE_OVER_LIMIT": "لم يتجاوز أحد الحد في هذه الفترة."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1418,6 +1424,21 @@
 				"NO_MATCH": "لا توجد مشاريع تطابق عوامل التصفية هذه.",
 				"MEMBERS_LOADING": "جارٍ تحميل الأعضاء…",
 				"MEMBERS_FAILED": "تعذر تحميل الأعضاء."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "تفاصيل الوقت والنشاط"
+			},
+			"CHART": {
+				"TITLE": "الوقت حسب اليوم",
+				"BUSIEST_DAY": "أكثر الأيام انشغالًا",
+				"DAYS_WORKED": "أيام العمل",
+				"DAYS_OVER": "أيام تجاوزت {{ hours }} س",
+				"TOTAL": "الإجمالي",
+				"VIEW": "عرض المخطط",
+				"VIEW_COLUMNS": "أعمدة",
+				"VIEW_LINES": "خطوط"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5462,6 +5483,23 @@
 		"NOT_SAVED": "لم يحفظ هذا المتصفح الاختيار، لذا يسري حتى إعادة تحميل الصفحة."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "اسأل Company SI",
+		"COMPANY_CLOSE": "إغلاق ومسح",
+		"COMPANY_SCOPE": "سيُرسل هذا السؤال فقط إلى Company SI",
+		"COMPANY_WAIT": "جارٍ التحقق من المصادر…",
+		"COMPANY_UNAVAILABLE": "خدمة Company SI غير متاحة",
+		"COMPANY_EMPTY": "لم يتم العثور على مصادر معتمدة",
+		"COMPANY_PROFILES": "ملفات تعريف الشركة",
+		"COMPANY_CONNECT": "ربط Gauzy",
+		"COMPANY_SAVE": "حفظ ملفات التعريف",
+		"COMPANY_DISCONNECT": "إلغاء ربط Gauzy فقط",
+		"COMPANY_PREVIEW": "مراجعة عنوان مركز المساعدة",
+		"COMPANY_DOCS_PREVIEW": "مراجعة عنوان المستند",
+		"COMPANY_AUDIENCE": "الجمهور",
+		"COMPANY_PUBLISH": "مشاركة العنوان لمدة تصل إلى 5 دقائق",
+		"COMPANY_WITHDRAW": "سحب العنوان",
+		"COMPANY_STALE": "تغيّرت الإعدادات. راجعها مجددًا.",
+		"COMPANY_SAVED": "تم الحفظ",
 		"TITLE": "Ever SI",
 		"OPEN": "فتح Ever SI",
 		"CLOSE": "إغلاق Ever SI",
@@ -5708,7 +5746,8 @@
 		"RECORD_ACCESS_RULES": "قواعد الوصول إلى السجلات",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "تسجيل الدخول عبر الدليل والتزويد",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "طلبات البيانات الشخصية والاحتفاظ",
-		"DOCUMENTS": "المستندات"
+		"DOCUMENTS": "المستندات",
+		"TIME_TRACKING_CONTROLS": "عناصر التحكم في تتبع الوقت"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5944,6 +5983,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "مركز موحّد لمستندات الشركة: التحميلات وصفحات الويكي والمراجعة ومعرفة الذكاء الاصطناعي"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "إعدادات المؤسسة: تسجيل الوقت ضمن مشروع المهمة، ومؤقت الويب، وقياس النشاط"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -7725,6 +7767,13 @@
 		"REMEMBER_ME_TITLE": "تذكرني",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "ليس لديك حساب؟",
 		"FORGOT_PASSWORD_TITLE": "هل نسيت كلمة المرور؟",
+		"SHOW_PASSWORD": "إظهار كلمة المرور",
+		"HIDE_PASSWORD": "إخفاء كلمة المرور",
+		"CAPS_LOCK_ON": "مفتاح Caps Lock مفعّل",
+		"ALERTS": {
+			"ERROR_TITLE": "عذرًا!",
+			"SUCCESS_TITLE": "رائع!"
+		},
 		"OR_SIGN_IN_WITH": "أو قم بتسجيل الدخول بـ",
 		"SIGN_IN_WITH_EVER_ID": "تسجيل الدخول باستخدام Ever ID",
 		"LOGIN_WITH_EVER_ID": "تسجيل الدخول باستخدام {{ everId }}",
@@ -8781,6 +8830,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "تعذّر تحميل المفضلة"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "لقد تغيّرت شروط الخدمة لدينا",
+		"NEW_VERSION": "يتوفر إصدار جديد. يُرجى قراءته.",
+		"READ": "قراءة الشروط الجديدة",
+		"CHANGES": "ما الذي يتغيّر",
+		"ACCEPT": "قبول",
+		"ACCEPTING": "جارٍ القبول…",
+		"LATER": "لاحقًا",
+		"ACCEPT_FAILED": "تعذّر تسجيل قبولك. يُرجى المحاولة مرة أخرى.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "تذكر الشروط الجديدة الحوادث الأمنية في قسمَي الضمان والمسؤولية.",
+			"IN_FORCE": "تظل شروطك الحالية سارية حتى تقبل الشروط الجديدة، أو حتى مرور 30 يومًا على رؤيتك هذا الإشعار لأول مرة، وعلى الأقل حتى 20 يناير 2027."
 		}
 	}
 }

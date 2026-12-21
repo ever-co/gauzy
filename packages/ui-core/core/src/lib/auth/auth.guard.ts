@@ -1,7 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, AuthStrategy, ElectronService, Store } from '../services';
+import { AuthService, AuthStrategy, DesktopTokenSyncService, ElectronService, Store } from '../services';
 import { getCookie } from './cookie-helper';
 import { LOGIN_URL, loginReturnUrl } from './login-return-url';
 
@@ -12,7 +12,8 @@ export class AuthGuard {
 		private readonly _authService: AuthService,
 		private readonly _authStrategy: AuthStrategy,
 		private readonly _store: Store,
-		private readonly _electronService: ElectronService
+		private readonly _electronService: ElectronService,
+		@Optional() private readonly _desktopTokenSync?: DesktopTokenSyncService
 	) {}
 
 	/**
@@ -48,9 +49,38 @@ export class AuthGuard {
 			return true; // Allow navigation
 		}
 
+		// The Gauzy window of the desktop app may hold a pair the timer window has replaced since, or one that expired
+		// while the app was closed: signing out here signs the timer out too, so it first takes over the newer pair, or
+		// refreshes its own in its turn, and checks once more. Never in a browser.
+		if (await this.recoverDesktopSession()) {
+			if (await this._authService.isAuthenticated().catch(() => false)) {
+				return true;
+			}
+		}
+
 		// Not authenticated, handle logout
 		await this.handleLogout(state.url);
 		return false;
+	}
+
+	/**
+	 * Refreshes the pair this window holds in its turn (see `DesktopTokenSyncService`). The main process decides there
+	 * whether this window takes over the newer pair another window got (when its access token is still good) or
+	 * refreshes, with that newer refresh token when there is one: taking a newer pair over without that check could
+	 * install an access token that expired too.
+	 *
+	 * @returns Whether this window holds another pair now; false in a browser, and when the refresh is refused.
+	 */
+	private async recoverDesktopSession(): Promise<boolean> {
+		const sync = this._desktopTokenSync;
+		if (!sync?.isEnabled) {
+			return false;
+		}
+		try {
+			return await sync.refreshStoredTokens((refreshToken) => this._authService.refreshToken(refreshToken));
+		} catch {
+			return false;
+		}
 	}
 
 	/**

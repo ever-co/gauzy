@@ -1,5 +1,12 @@
 import { IPagination, PermissionsEnum } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, TenantPermissionGuard, UseValidationPipe, UUIDValidationPipe } from '@gauzy/core';
+import {
+	PermissionGuard,
+	Permissions,
+	TenantPermissionGuard,
+	UseValidationPipe,
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
 import {
 	Body,
 	Controller,
@@ -12,8 +19,7 @@ import {
 	Post,
 	Put,
 	Query,
-	UseGuards,
-	ValidationPipe
+	UseGuards
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -95,7 +101,7 @@ export class PluginCategoryController {
 	@Get()
 	async findAll(
 		@Query('format') format?: 'tree' | 'flat',
-		@Query(new ValidationPipe({ whitelist: true, transform: true }))
+		@Query(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 		options?: PluginCategoryQueryDTO
 	): Promise<IPagination<IPluginCategory> | IPluginCategoryTree[]> {
 		if (format === 'tree') {

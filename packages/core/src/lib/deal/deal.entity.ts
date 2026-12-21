@@ -3,13 +3,7 @@ import { JoinColumn, RelationId } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, Min, Max, IsInt, IsOptional, IsUUID } from 'class-validator';
 import { OrganizationContact, PipelineStage, TenantOrganizationBaseEntity } from '../core/entities/internal';
-import {
-	ColumnIndex,
-	MultiORMColumn,
-	MultiORMEntity,
-	MultiORMManyToOne,
-	MultiORMOneToOne
-} from './../core/decorators/entity';
+import { ColumnIndex, MultiORMColumn, MultiORMEntity, MultiORMManyToOne } from './../core/decorators/entity';
 import { MikroOrmDealRepository } from './repository/mikro-orm-deal.repository';
 
 @MultiORMEntity('deal', { mikroOrmRepository: () => MikroOrmDealRepository })
@@ -57,18 +51,12 @@ export class Deal extends TenantOrganizationBaseEntity implements IDeal {
 	@MultiORMColumn({ relationId: true })
 	stageId: ID;
 
-	/*
-	|--------------------------------------------------------------------------
-	| @OneToOne
-	|--------------------------------------------------------------------------
-	*/
 	/**
-	 * The associated client (OrganizationContact) for the deal.
+	 * The associated client (OrganizationContact) for the deal. A client can have several deals.
 	 */
-	@MultiORMOneToOne(() => OrganizationContact, {
+	@MultiORMManyToOne(() => OrganizationContact, {
 		nullable: true, // Indicates if relation column value can be nullable or not.
-		onDelete: 'CASCADE', // Database cascade action on delete.
-		owner: true // This column is a boolean flag indicating whether the current entity is the 'owning' side of a relationship.
+		onDelete: 'CASCADE' // Database cascade action on delete.
 	})
 	@JoinColumn()
 	client?: IOrganizationContact;
@@ -79,6 +67,7 @@ export class Deal extends TenantOrganizationBaseEntity implements IDeal {
 	@ApiPropertyOptional({ type: () => String })
 	@IsOptional()
 	@IsUUID()
+	@ColumnIndex()
 	@RelationId((it: Deal) => it.client)
 	@MultiORMColumn({ nullable: true, relationId: true })
 	clientId?: ID;

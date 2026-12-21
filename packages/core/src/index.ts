@@ -89,12 +89,16 @@ export type {
 	ICheckConstraintDefinition,
 	TCheckConstraintOutcome
 } from './lib/database/check-constraint.helper';
-// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects.
+// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects, and the step that
+// gives the roles of existing tenants a plugin's default permissions.
 export {
 	addColumnIfMissing,
 	addForeignKeyIfMissing,
 	createIndexIfMissing,
+	databaseScopedMysqlLockName,
 	dropTableIfExists,
+	grantDefaultRolePermissions,
+	grantRolePermissions,
 	hasColumn,
 	hasConstraint,
 	hasIndex,
@@ -102,19 +106,29 @@ export {
 	migrationDialect,
 	MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS,
 	quoteIdentifierFor,
+	readDatabaseScopedMysqlLockName,
+	roleGrantsOf,
 	sqliteForeignKeys,
 	sqliteTenantOrganizationForeignKeys,
 	tenantOrganizationBaseColumns,
 	tenantOrganizationBaseIndexes,
 	tenantOrganizationForeignKeys,
+	withDatabaseScopedMysqlLock,
 	withMysqlNamedLock
 } from './lib/database/migration-helpers';
 export type {
 	MigrationColumnType,
 	MigrationDialect,
 	MigrationForeignKeySpec,
-	MigrationIndexSpec
+	MigrationIndexSpec,
+	RoleGrants
 } from './lib/database/migration-helpers';
+// The process-wide budget of pooled connections a plugin may hold a database lock on while its locked work runs.
+export {
+	lockConnectionSlots,
+	releaseLockConnectionSlot,
+	takeLockConnectionSlot
+} from './lib/database/lock-connection-slots';
 export * from './lib/event-bus';
 export * from './lib/logger';
 export { EVER_REDIS_CLIENT, RedisModule } from './lib/redis';
@@ -218,14 +232,22 @@ export { InviteBulkCreateCommand } from './lib/invite/commands/invite.bulk.creat
 // invited a user: the administration console's sign-in facts of the users page.
 export { InviteModule } from './lib/invite/invite.module';
 export { InviteService } from './lib/invite/invite.service';
+// The reminder and expiry of pending invitations, run in the background by the administration console.
+export { InviteLifecycleService } from './lib/invite/invite-lifecycle.service';
+export type { IInviteScope } from './lib/invite/invite-lifecycle.service';
 // The commands that create an organization and a team through the platform's own paths (their seeding, their
 // admin memberships), for a package that creates a workspace a person confirmed elsewhere: the Ever ID sign-in
 // plugin's workspace provisioning. `@nestjs/cqrs` dispatches on the constructor, so a copy would reach no handler.
 export { OrganizationCreateCommand } from './lib/organization/commands/organization.create.command';
+export { OrganizationUpdateCommand } from './lib/organization/commands/organization.update.command';
 export { OrganizationTeamCreateCommand } from './lib/organization-team/commands/organization-team.create.command';
 // The membership check a REST DTO makes through `@IsOrganizationBelongsToUser()`, for a package that resolves the
 // organization from a stored record rather than from the request (an integration ID, for instance).
 export { assertCurrentUserBelongsToOrganization } from './lib/user-organization/assert-organization-membership';
+// The memberships, added through the path an accepted invitation takes, for a package that adds an existing user of
+// the tenant to an organization: the administration console's members route.
+export { UserOrganizationModule } from './lib/user-organization/user-organization.module';
+export { UserOrganizationService } from './lib/user-organization/user-organization.services';
 
 export * from './lib/organization';
 export {
@@ -344,13 +366,21 @@ export { TenantApiKeyModule, TenantApiKeyService } from './lib/tenant-api-key';
 
 export { CustomTrackingModule, CustomTrackingService } from './lib/time-tracking/custom-tracking';
 export { ScreenshotCreateCommand, ScreenshotModule, ScreenshotService } from './lib/time-tracking/screenshot';
-export { TimeLogCreateCommand, TimeLogModule, TimeLogService } from './lib/time-tracking/time-log';
+export {
+	TimeLogCreateCommand,
+	TimeLogDeleteCommand,
+	TimeLogModule,
+	TimeLogService,
+	TimeLogUpdateCommand
+} from './lib/time-tracking/time-log';
+export type { TimeLogDeleteOptions, TimeLogHistoryActor, TimeLogHistoryOptions } from './lib/time-tracking/time-log';
 export {
 	CreateTimeSlotMinutesCommand,
 	TimeSlotCreateCommand,
 	TimeSlotModule,
 	TimeSlotService
 } from './lib/time-tracking/time-slot';
+export { TimesheetRecalculateCommand } from './lib/time-tracking/timesheet/commands';
 export {
 	GetTimerStatusQuery,
 	StartTimerCommand,

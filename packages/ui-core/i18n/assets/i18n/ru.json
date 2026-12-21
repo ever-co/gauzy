@@ -1388,7 +1388,13 @@
 				"TYPE": "Тип",
 				"TASK": "Задача",
 				"PRINTED_ON": "Напечатано {{ date }}"
-			}
+			},
+			"EXPAND_ALL": "Развернуть все",
+			"COLLAPSE_ALL": "Свернуть все",
+			"OVER_LIMIT_ONLY": "Только сверх лимита",
+			"GROUP_SUMMARY": "{{ spent }} из {{ limit }}",
+			"OVER_LIMIT_COUNT": "Сверх лимита: {{ count }}",
+			"NO_ONE_OVER_LIMIT": "В этом периоде никто не превысил лимит."
 		},
 		"PROJECT_BUDGET": {
 			"DETAILS": {
@@ -1427,6 +1433,21 @@
 				"NO_MATCH": "Нет проектов, соответствующих этим фильтрам.",
 				"MEMBERS_LOADING": "Загрузка участников…",
 				"MEMBERS_FAILED": "Не удалось загрузить участников."
+			}
+		},
+		"TIME_ACTIVITY": {
+			"DETAILS": {
+				"TITLE": "Подробности времени и активности"
+			},
+			"CHART": {
+				"TITLE": "Время по дням",
+				"BUSIEST_DAY": "Самый загруженный день",
+				"DAYS_WORKED": "Рабочие дни",
+				"DAYS_OVER": "Дни сверх {{ hours }} ч",
+				"TOTAL": "Итого",
+				"VIEW": "Вид диаграммы",
+				"VIEW_COLUMNS": "Столбцы",
+				"VIEW_LINES": "Линии"
 			}
 		},
 		"MANUAL_TIME": {
@@ -5495,6 +5516,23 @@
 		"NOT_SAVED": "Браузер не сохранил выбор, поэтому он действует до перезагрузки страницы."
 	},
 	"AI_ASSISTANT": {
+		"COMPANY_ASK": "Спросить Company SI",
+		"COMPANY_CLOSE": "Закрыть и очистить",
+		"COMPANY_SCOPE": "В Company SI отправляется только этот вопрос",
+		"COMPANY_WAIT": "Проверка источников…",
+		"COMPANY_UNAVAILABLE": "Сервис Company SI недоступен",
+		"COMPANY_EMPTY": "Разрешённых источников не найдено",
+		"COMPANY_PROFILES": "Профили компании",
+		"COMPANY_CONNECT": "Подключить Gauzy",
+		"COMPANY_SAVE": "Сохранить профили",
+		"COMPANY_DISCONNECT": "Отключить только Gauzy",
+		"COMPANY_PREVIEW": "Проверить заголовок из справочного центра",
+		"COMPANY_DOCS_PREVIEW": "Проверить название документа",
+		"COMPANY_AUDIENCE": "Аудитория",
+		"COMPANY_PUBLISH": "Открыть доступ к заголовку на срок до 5 минут",
+		"COMPANY_WITHDRAW": "Отозвать заголовок",
+		"COMPANY_STALE": "Настройки изменились. Проверьте их ещё раз.",
+		"COMPANY_SAVED": "Сохранено",
 		"TITLE": "Ever SI",
 		"OPEN": "Открыть Ever SI",
 		"CLOSE": "Закрыть Ever SI",
@@ -5735,7 +5773,8 @@
 		"RECORD_ACCESS_RULES": "Правила доступа к записям",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Вход через каталог и подготовка пользователей",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Запросы персональных данных и хранение",
-		"DOCUMENTS": "Документы"
+		"DOCUMENTS": "Документы",
+		"TIME_TRACKING_CONTROLS": "Настройки учёта времени"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5971,6 +6010,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Единый центр документов компании: загрузки, вики-страницы, проверка и знания для ИИ"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Настройки организации: время в проекте задачи, веб-таймер, измерение активности"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {
@@ -7744,6 +7786,13 @@
 		"REMEMBER_ME_TITLE": "Запомнить меня",
 		"DO_NOT_HAVE_ACCOUNT_TITLE": "У вас нет учетной записи?",
 		"FORGOT_PASSWORD_TITLE": "Забыли пароль?",
+		"SHOW_PASSWORD": "Показать пароль",
+		"HIDE_PASSWORD": "Скрыть пароль",
+		"CAPS_LOCK_ON": "Включён Caps Lock",
+		"ALERTS": {
+			"ERROR_TITLE": "Упс!",
+			"SUCCESS_TITLE": "Ура!"
+		},
 		"OR_SIGN_IN_WITH": "Или войдите с",
 		"SIGN_IN_WITH_EVER_ID": "Войти через Ever ID",
 		"LOGIN_WITH_EVER_ID": "Войти через {{ everId }}",
@@ -8805,6 +8854,20 @@
 		},
 		"ERROR": {
 			"LOAD_FAILED": "Не удалось загрузить избранное"
+		}
+	},
+	"TERMS_UPDATE": {
+		"TITLE": "Наши Условия предоставления услуг изменились",
+		"NEW_VERSION": "Появилась новая редакция. Пожалуйста, прочитайте её.",
+		"READ": "Прочитать новые Условия",
+		"CHANGES": "Что меняется",
+		"ACCEPT": "Принять",
+		"ACCEPTING": "Принимаем…",
+		"LATER": "Позже",
+		"ACCEPT_FAILED": "Не удалось сохранить ваше согласие. Попробуйте ещё раз.",
+		"VERSION_1_2_0": {
+			"SUMMARY": "В разделах о гарантиях и ответственности теперь упоминаются инциденты безопасности.",
+			"IN_FORCE": "Ваши нынешние Условия действуют, пока вы не примете новые, или в течение 30 дней после того, как вы впервые увидите это уведомление, но как минимум до 20 января 2027 года."
 		}
 	}
 }

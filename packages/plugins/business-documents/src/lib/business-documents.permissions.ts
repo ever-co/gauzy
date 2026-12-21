@@ -55,8 +55,8 @@ const READERS = [...DOCUMENT_EDITORS, 'VIEWER'];
 
 /**
  * The permission catalogue this plugin contributes to the platform role model. A new tenant's roles get
- * the grants `defaultFor` names; an existing tenant receives the missing rows through the platform's
- * permission reload, which only ever inserts.
+ * the grants `defaultFor` names; a tenant that exists when this package's migrations run receives them
+ * from their grant step, which leaves a grant a tenant administrator decided as it is.
  */
 export const BUSINESS_DOCUMENTS_PERMISSIONS: PluginPermissionContribution[] = [
 	{

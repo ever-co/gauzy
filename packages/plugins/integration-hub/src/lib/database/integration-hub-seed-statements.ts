@@ -1,5 +1,5 @@
 import { QueryRunner } from 'typeorm';
-import { MigrationDialect, quoteIdentifierFor } from '@gauzy/core';
+import { MigrationDialect, quoteIdentifierFor, readDatabaseScopedMysqlLockName } from '@gauzy/core';
 import { INTEGRATION_HUB_MIGRATION_LOCK } from './integration-hub-migration-start';
 
 /** Seconds a process waits for the MySQL named lock while another one runs a data step of this set. */
@@ -77,16 +77,15 @@ export async function liveTenantIdsWithout(
  * session and is released on every exit path.
  */
 async function underMysqlNamedLock(queryRunner: QueryRunner, work: () => Promise<void>): Promise<void> {
-	const [row] = await queryRunner.query(`SELECT GET_LOCK(?, ${MYSQL_LOCK_WAIT_SECONDS}) AS \`acquired\``, [
-		INTEGRATION_HUB_MIGRATION_LOCK
-	]);
+	const lockName = await readDatabaseScopedMysqlLockName(queryRunner, INTEGRATION_HUB_MIGRATION_LOCK);
+	const [row] = await queryRunner.query(`SELECT GET_LOCK(?, ${MYSQL_LOCK_WAIT_SECONDS}) AS \`acquired\``, [lockName]);
 	if (Number(row?.acquired) !== 1) {
-		throw new Error(`Could not acquire the MySQL migration lock ${INTEGRATION_HUB_MIGRATION_LOCK}.`);
+		throw new Error(`Could not acquire the MySQL migration lock ${lockName}.`);
 	}
 	try {
 		await work();
 	} finally {
-		await queryRunner.query(`SELECT RELEASE_LOCK(?)`, [INTEGRATION_HUB_MIGRATION_LOCK]);
+		await queryRunner.query(`SELECT RELEASE_LOCK(?)`, [lockName]);
 	}
 }
 
