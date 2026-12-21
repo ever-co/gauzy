@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { TitleCasePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, of, firstValueFrom, filter, catchError, finalize, switchMap, tap } from 'rxjs';
+import { Observable, of, firstValueFrom, filter, catchError, finalize, tap } from 'rxjs';
 import { NbDialogService } from '@nebular/theme';
 import { TranslateService } from '@ngx-translate/core';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
@@ -75,10 +75,9 @@ export class HubstaffComponent extends TranslationBaseComponent implements OnIni
 		this.integrationId = this._activatedRoute.snapshot.params.id;
 		this._hubstaffService.getIntegration(this.integrationId).pipe(untilDestroyed(this)).subscribe();
 
-		// Fetch organizations for the given integration
-		this.organizations$ = this._hubstaffService.getToken(this.integrationId).pipe(
-			tap(() => (this.loading = true)),
-			switchMap(() => this._hubstaffService.getOrganizations(this.integrationId)),
+		// Fetch organizations for the given integration: the server reads Hubstaff with the connection's stored token.
+		this.loading = true;
+		this.organizations$ = this._hubstaffService.getOrganizations(this.integrationId).pipe(
 			tap((organizations) => (this.organizations = organizations)),
 			catchError((error) => {
 				this._errorHandlingService.handleError(error);

@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { isAxiosError } from 'axios';
+import { HubstaffErrorCode } from '@gauzy/contracts';
 
 /**
  * What may be said about a failed call to Hubstaff: its status, its method and path, and the transport's error code.
@@ -75,5 +76,35 @@ export class HubstaffRequestException extends HttpException {
 			status
 		);
 		this.name = 'HubstaffRequestException';
+	}
+}
+
+/**
+ * The answer to a connection whose authorization Hubstaff no longer accepts: `401` with
+ * {@link HubstaffErrorCode.AUTHORIZATION_EXPIRED}, so the page offers to authorize again, never a `500`.
+ */
+export class HubstaffAuthorizationExpiredException extends HttpException {
+	constructor() {
+		super(
+			{
+				statusCode: HttpStatus.UNAUTHORIZED,
+				code: HubstaffErrorCode.AUTHORIZATION_EXPIRED,
+				message: 'The Hubstaff authorization has expired. Authorize the integration again.'
+			},
+			HttpStatus.UNAUTHORIZED
+		);
+		this.name = 'HubstaffAuthorizationExpiredException';
+	}
+}
+
+/**
+ * Throws `error` again, as it is, when it says the connection must be authorized again: a step that wraps its
+ * failures into its own `400` would otherwise hide the code the page acts on.
+ *
+ * @param error What a step caught.
+ */
+export function keepAuthorizationExpired(error: unknown): void {
+	if (error instanceof HubstaffAuthorizationExpiredException) {
+		throw error;
 	}
 }

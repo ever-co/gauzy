@@ -1,4 +1,5 @@
-import { Controller, Post, Body, Get, Param, UseGuards, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Post, Body, Get, Param, UseGuards, Query } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { ApiTags } from '@nestjs/swagger';
 import {
 	IIntegrationTenant,
@@ -11,7 +12,7 @@ import {
 	ID
 } from '@gauzy/contracts';
 import { PermissionGuard, Permissions, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
-import { HubstaffService, IHubstaffAccessTokenResponse } from './hubstaff.service';
+import { HubstaffAccess, HubstaffService, IHubstaffAccessTokenResponse } from './hubstaff.service';
 
 @ApiTags('Hubstaff Integrations')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
@@ -19,6 +20,23 @@ import { HubstaffService, IHubstaffAccessTokenResponse } from './hubstaff.servic
 @Controller('/integration/hubstaff')
 export class HubstaffController {
 	constructor(private readonly _hubstaffService: HubstaffService) {}
+
+	/**
+	 * The access a request's Hubstaff calls use: the stored token of the connection it names (a token the client sent
+	 * beside it is ignored), or, from an API client that names none, the token it sent.
+	 *
+	 * @param integrationId The connection the request names, if any.
+	 * @param token The token the client sent, if any.
+	 */
+	private async access(integrationId: unknown, token: unknown): Promise<HubstaffAccess> {
+		if (integrationId === undefined || integrationId === null || integrationId === '') {
+			return typeof token === 'string' ? token : undefined;
+		}
+		if (typeof integrationId !== 'string' || !isUUID(integrationId)) {
+			throw new BadRequestException('integrationId must be a UUID');
+		}
+		return await this._hubstaffService.accessFor(integrationId);
+	}
 
 	/**
 	 * Get Hubstaff token by integration ID
@@ -62,28 +80,34 @@ export class HubstaffController {
 	/**
 	 * Get organizations from Hubstaff
 	 *
-	 * @param token The authentication token
+	 * @param integrationId The connection whose stored token is used
+	 * @param token The token of an API client that names no connection
 	 * @returns List of Hubstaff organizations
 	 */
 	@Get('/organizations')
-	async getOrganizations(@Query('token') token: string): Promise<IHubstaffOrganization[]> {
-		return await this._hubstaffService.fetchOrganizations(token);
+	async getOrganizations(
+		@Query('integrationId') integrationId: ID,
+		@Query('token') token: string
+	): Promise<IHubstaffOrganization[]> {
+		return await this._hubstaffService.fetchOrganizations(await this.access(integrationId, token));
 	}
 
 	/**
 	 * Get projects for a specific organization from Hubstaff
 	 *
 	 * @param organizationId The ID of the organization
-	 * @param token The authentication token
+	 * @param integrationId The connection whose stored token is used
+	 * @param token The token of an API client that names no connection
 	 * @returns List of projects for the organization
 	 */
 	@Get('/projects/:organizationId')
 	async getProjects(
 		@Param('organizationId') organizationId: ID,
+		@Query('integrationId') integrationId: ID,
 		@Query('token') token: string
 	): Promise<IHubstaffProject[]> {
 		return await this._hubstaffService.fetchOrganizationProjects({
-			token,
+			token: await this.access(integrationId, token),
 			organizationId
 		});
 	}
@@ -96,7 +120,10 @@ export class HubstaffController {
 	 */
 	@Post('/sync-projects')
 	async syncProjects(@Body() input: any): Promise<IIntegrationMap[]> {
-		return await this._hubstaffService.syncProjects(input);
+		return await this._hubstaffService.syncProjects({
+			...input,
+			token: await this.access(input?.integrationId, input?.token)
+		});
 	}
 
 	/**
@@ -107,7 +134,10 @@ export class HubstaffController {
 	 */
 	@Post('/sync-organizations')
 	async syncOrganizations(@Body() input: any): Promise<IIntegrationMap[]> {
-		return await this._hubstaffService.syncOrganizations(input);
+		return await this._hubstaffService.syncOrganizations({
+			...input,
+			token: await this.access(input?.integrationId, input?.token)
+		});
 	}
 
 	/**
@@ -124,7 +154,8 @@ export class HubstaffController {
 	): Promise<Object[]> {
 		return await this._hubstaffService.autoSync({
 			...body,
-			integrationId
+			integrationId,
+			token: await this.access(integrationId, undefined)
 		});
 	}
 }

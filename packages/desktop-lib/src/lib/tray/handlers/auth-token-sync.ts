@@ -156,11 +156,29 @@ interface ILineage {
  * Only the app's own windows are answered. No token is logged.
  */
 export class AuthTokenSync {
+	/** The one of the app's windows, once set up by {@link AuthTokenSync.setupForApp}. */
+	private static app: AuthTokenSync | null = null;
+
 	private turn: IRefreshTurn | null = null;
 	private turnsGiven = 0;
 	private lineage: ILineage | null = null;
 
 	constructor(private readonly store: IConfigStore, private readonly windowService: IWindowService) {}
+
+	/**
+	 * Sets up the token sync of the app's windows, once, and returns it. An app calls it before it loads its first
+	 * window: a window that starts with a stored sign-in whose access token has expired refreshes it at once, and
+	 * without these handlers every window refreshes the same refresh token on its own, the API refuses all but the
+	 * first, and the window refused signs the app out. The tray, created again on each server start, takes this one
+	 * over and leaves it set up, so a refresh running meanwhile keeps its turn.
+	 */
+	static setupForApp(store: IConfigStore, windowService: IWindowService): AuthTokenSync {
+		if (!AuthTokenSync.app) {
+			AuthTokenSync.app = new AuthTokenSync(store, windowService);
+			AuthTokenSync.app.setupHandlers();
+		}
+		return AuthTokenSync.app;
+	}
 
 	setupHandlers(): void {
 		this.removeHandlers();

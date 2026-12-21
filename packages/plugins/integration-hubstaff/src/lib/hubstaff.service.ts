@@ -2,7 +2,6 @@ import { Injectable, BadRequestException, HttpException, HttpStatus, Logger, Not
 import { HttpService } from '@nestjs/axios';
 import { CommandBus } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
-import { DeepPartial } from 'typeorm';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
 import { environment as env } from '@gauzy/config';
@@ -64,7 +63,20 @@ import {
 	mergeOverlappingDateRanges
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
-import { describeHubstaffFailure, formatHubstaffFailure, HubstaffRequestException } from './hubstaff-error';
+import {
+	describeHubstaffFailure,
+	formatHubstaffFailure,
+	HubstaffRequestException,
+	keepAuthorizationExpired
+} from './hubstaff-error';
+import {
+	HubstaffAccess,
+	HubstaffConnectionAccess,
+	HubstaffCredentialService,
+	IHubstaffAccessTokenResponse
+} from './hubstaff-credential.service';
+
+export type { HubstaffAccess, IHubstaffAccessTokenResponse } from './hubstaff-credential.service';
 
 /**
  * The names a Hubstaff run's result members are counted under in the `integration_tenant.synced` fact.
@@ -102,17 +114,6 @@ export function hubstaffSyncCounts(results: ReadonlyArray<Record<string, unknown
 	return counts;
 }
 
-/**
- * What the refresh endpoint returns to the client: the short-lived access token only. The refresh
- * token is a long-lived credential and never leaves the server (GHSA-3rqg-gpm9-gx84 class).
- */
-export interface IHubstaffAccessTokenResponse {
-	access_token: string;
-	token_type?: string;
-	expires_in?: number;
-	scope?: string;
-}
-
 @Injectable()
 export class HubstaffService {
 	private readonly logger = new Logger(HubstaffService.name);
@@ -127,17 +128,29 @@ export class HubstaffService {
 		private readonly _organizationService: OrganizationService,
 		private readonly _userService: UserService,
 		private readonly _integrationService: IntegrationService,
-		private readonly _integrationTenantSyncService: IntegrationTenantSyncService
+		private readonly _integrationTenantSyncService: IntegrationTenantSyncService,
+		private readonly _credentials: HubstaffCredentialService
 	) {}
 
 	/**
-	 * Fetch data from an external integration API using HTTP GET request.
+	 * Fetch data from the Hubstaff API using an HTTP GET request.
 	 *
-	 * @param {string} url - The URL to fetch data from.
-	 * @param {string} token - Bearer token for authorization.
-	 * @returns {Promise<any>} - A promise resolving to the fetched data.
+	 * With a connection, its stored access token is used, renewed before it ends and when Hubstaff refuses it; a bare
+	 * token (an API client that names no connection) is sent as it is.
+	 *
+	 * @param url - The path to fetch, relative to the Hubstaff API.
+	 * @param token - The connection, or a bearer token.
+	 * @returns A promise resolving to the fetched data.
 	 */
-	async fetchIntegration<T = any>(url: string, token: string): Promise<any> {
+	async fetchIntegration<T = any>(url: string, token: HubstaffAccess): Promise<any> {
+		if (token instanceof HubstaffConnectionAccess) {
+			return await this._credentials.withAccessToken(token, (accessToken) => this.get<T>(url, accessToken));
+		}
+		return await this.get<T>(url, token);
+	}
+
+	/** One GET with a bearer token; a failure is described by status, method and path only. */
+	private async get<T>(url: string, token: string): Promise<T> {
 		const headers = {
 			Authorization: `Bearer ${token}`
 		};
@@ -162,85 +175,19 @@ export class HubstaffService {
 	 * @returns The new tokens.
 	 */
 	async refreshToken(integrationId: ID): Promise<IHubstaffAccessTokenResponse> {
-		const settings = await this._integrationSettingService.find({
-			where: {
-				integration: { id: integrationId },
-				integrationId
-			}
-		});
-		const headers = {
-			'Content-Type': 'application/x-www-form-urlencoded'
-		};
+		return await this._credentials.refresh(await this._credentials.connection(integrationId));
+	}
 
-		const urlParams = new URLSearchParams();
-
-		const { client_id, client_secret, refresh_token } = settings.reduce(
-			(prev, current) => {
-				return {
-					...prev,
-					client_id: current.settingsName === 'client_id' ? current.settingsValue : prev.client_id,
-					client_secret:
-						current.settingsName === 'client_secret' ? current.settingsValue : prev.client_secret,
-					refresh_token: current.settingsName === 'refresh_token' ? current.settingsValue : prev.refresh_token
-				};
-			},
-			{
-				client_id: '',
-				client_secret: '',
-				refresh_token: ''
-			}
-		);
-		urlParams.append('grant_type', 'refresh_token');
-		urlParams.append('refresh_token', refresh_token);
-		urlParams.append('client_id', client_id);
-		urlParams.append('client_secret', client_secret);
-
-		// The refused call's request body holds `client_secret` and the refresh token, and a failed save holds the new
-		// tokens: neither goes into the log or the exception.
-		const failed = 'Could not refresh the Hubstaff access token';
-		let tokens: any;
-
-		try {
-			const tokens$ = this._httpService
-				.post(`${HUBSTAFF_AUTHORIZATION_URL}/access_tokens`, urlParams, {
-					headers
-				})
-				.pipe(map((response: AxiosResponse<any>) => response.data));
-			tokens = await lastValueFrom(tokens$);
-		} catch (error) {
-			throw this.tokenFailure('token refresh', error, failed);
-		}
-
-		// Validate BEFORE persisting: a malformed upstream payload would otherwise overwrite the
-		// stored credentials with `undefined` and return a response that does not satisfy
-		// IHubstaffAccessTokenResponse, leaving the integration silently unauthenticated.
-		if (typeof tokens?.access_token !== 'string' || !tokens.access_token.trim()) {
-			throw new BadRequestException('Hubstaff did not return a valid access token');
-		}
-
-		try {
-			const settingsDto = settings.map((setting) => {
-				if (setting.settingsName === 'access_token') {
-					setting.settingsValue = tokens.access_token;
-				}
-
-				if (setting.settingsName === 'refresh_token' && typeof tokens.refresh_token === 'string' && tokens.refresh_token.trim()) {
-					// Only rotate the stored refresh token when the provider actually returned one —
-					// Hubstaff omits it on some responses, and blanking it would break every later refresh.
-					setting.settingsValue = tokens.refresh_token;
-				}
-
-				return setting;
-			}) as DeepPartial<IIntegrationSetting>;
-
-			await this._integrationSettingService.create(settingsDto);
-			// The client only needs the (short-lived) access token to keep calling the API; the refresh
-			// token is a long-lived credential and stays server-side (GHSA-3rqg-gpm9-gx84 class).
-			const { access_token, token_type, expires_in, scope } = tokens ?? {};
-			return { access_token, token_type, expires_in, scope };
-		} catch (error) {
-			throw this.tokenFailure('token refresh', error, failed);
-		}
+	/**
+	 * The access a request's Hubstaff calls are made with: the stored token of the connection it names, renewed on
+	 * the server, whatever token the client sent beside it; without a connection, the token the client sent.
+	 *
+	 * @param integrationId The connection the request names, if any.
+	 * @param token The token the client sent, if any.
+	 * @throws NotFoundException when the caller's tenant has no such connection.
+	 */
+	async accessFor(integrationId: ID | undefined, token?: string): Promise<HubstaffAccess> {
+		return integrationId ? await this._credentials.connection(integrationId) : token;
 	}
 
 	/**
@@ -400,14 +347,19 @@ export class HubstaffService {
 	 * @returns {Promise<IHubstaffOrganization[]>} - A promise that resolves to an array of Hubstaff organizations.
 	 * @throws {Error} - Throws an error if the fetch operation fails.
 	 */
-	async fetchOrganizations(token: string): Promise<IHubstaffOrganization[]> {
+	async fetchOrganizations(token: HubstaffAccess): Promise<IHubstaffOrganization[]> {
 		try {
 			const response = await this.fetchIntegration<IHubstaffOrganizationsResponse>('organizations', token);
 			const { organizations } = response;
 			return organizations;
 		} catch (error) {
-			this.logger.warn(`Failed to fetch Hubstaff organizations: ${error?.message}`);
-			throw new Error('Unable to fetch organizations from Hubstaff');
+			keepAuthorizationExpired(error);
+			// A refused or expired authorization, a limit or Hubstaff's own status keep their answer, never a 500.
+			if (error instanceof HttpException) {
+				throw error;
+			}
+			this.logger.warn(`Failed to fetch Hubstaff organizations: ${error?.name}`);
+			throw new HttpException('Unable to fetch organizations from Hubstaff', HttpStatus.BAD_GATEWAY);
 		}
 	}
 
@@ -425,7 +377,7 @@ export class HubstaffService {
 		token
 	}: {
 		organizationId: string;
-		token: string;
+		token: HubstaffAccess;
 	}): Promise<IHubstaffProject[]> {
 		try {
 			const response = await this.fetchIntegration<IHubstaffProjectsResponse>(
@@ -435,8 +387,12 @@ export class HubstaffService {
 			const { projects } = response;
 			return projects;
 		} catch (error) {
-			this.logger.warn(`Failed to fetch Hubstaff projects: ${error?.message}`);
-			throw new Error('Unable to fetch projects from Hubstaff');
+			keepAuthorizationExpired(error);
+			if (error instanceof HttpException) {
+				throw error;
+			}
+			this.logger.warn(`Failed to fetch Hubstaff projects: ${error?.name}`);
+			throw new HttpException('Unable to fetch projects from Hubstaff', HttpStatus.BAD_GATEWAY);
 		}
 	}
 
@@ -461,7 +417,7 @@ export class HubstaffService {
 		integrationId: string;
 		organizationId: string;
 		projects: Array<{ sourceId: string }>;
-		token: string;
+		token: HubstaffAccess;
 	}): Promise<IIntegrationMap[]> {
 		try {
 			const tenantId = RequestContext.currentTenantId();
@@ -504,6 +460,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			console.log(
 				`Error while syncing ${IntegrationEntity.PROJECT} entity for organization (${organizationId}): %s`,
 				error?.message
@@ -532,7 +489,7 @@ export class HubstaffService {
 		integrationId: string;
 		organizationId: string;
 		organizations: Array<{ sourceId: string }>;
-		token: string;
+		token: HubstaffAccess;
 	}): Promise<IIntegrationMap[]> {
 		try {
 			const tenantId = RequestContext.currentTenantId();
@@ -559,6 +516,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			console.log(
 				`Error while syncing ${IntegrationEntity.ORGANIZATION} entity (${organizationId}): %s`,
 				error?.message
@@ -631,6 +589,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.CLIENT}`);
 		}
 	}
@@ -654,7 +613,7 @@ export class HubstaffService {
 	}: {
 		integrationId: string;
 		screenshots: Array<any>;
-		token: string;
+		token: HubstaffAccess;
 		organizationId: string;
 	}): Promise<IIntegrationMap[]> {
 		try {
@@ -678,6 +637,7 @@ export class HubstaffService {
 			}
 			return integratedScreenshots;
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			console.error(`Error syncing screenshots:`, error.message);
 			throw new BadRequestException(`Can't sync ${IntegrationEntity.SCREENSHOT}`, error.message);
 		}
@@ -740,6 +700,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.TASK}`);
 		}
 	}
@@ -755,7 +716,7 @@ export class HubstaffService {
 	 */
 	private async _getEmployeeByHubstaffUserId(
 		user_id: string,
-		token: string,
+		token: HubstaffAccess,
 		integrationId: string,
 		organizationId: string
 	) {
@@ -770,6 +731,7 @@ export class HubstaffService {
 				}
 			});
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			// If employee is not found in local database, handle the scenario
 			return await this._handleEmployee({
 				user_id,
@@ -832,6 +794,7 @@ export class HubstaffService {
 				startedAt: time_slot
 			}));
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.TIME_SLOT}`);
 		}
 	}
@@ -849,7 +812,7 @@ export class HubstaffService {
 	 */
 	async syncTimeLogs(
 		timeLogs: any,
-		token: string,
+		token: HubstaffAccess,
 		integrationId: string,
 		organizationId: string,
 		projectId: string
@@ -894,6 +857,7 @@ export class HubstaffService {
 			}
 			return integratedTimeLogs;
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.TIME_LOG}`);
 		}
 	}
@@ -975,6 +939,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.EMPLOYEE}`);
 		}
 	}
@@ -998,7 +963,7 @@ export class HubstaffService {
 	}: {
 		user_id: string;
 		integrationId: string;
-		token: string;
+		token: HubstaffAccess;
 		organizationId: string;
 	}): Promise<any> {
 		try {
@@ -1009,6 +974,7 @@ export class HubstaffService {
 				organizationId
 			});
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t handle ${IntegrationEntity.EMPLOYEE}`);
 		}
 	}
@@ -1027,7 +993,7 @@ export class HubstaffService {
 		sourceId: string,
 		integrationId: string,
 		gauzyId: string,
-		token: string
+		token: HubstaffAccess
 	): Promise<IIntegrationMap[]> {
 		try {
 			const { projects } = await this.fetchIntegration(`organizations/${sourceId}/projects?status=all`, token);
@@ -1044,6 +1010,7 @@ export class HubstaffService {
 				token
 			});
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(`Can\'t handle ${IntegrationEntity.PROJECT}`);
 		}
 	}
@@ -1062,7 +1029,7 @@ export class HubstaffService {
 		sourceId: string,
 		integrationId: string,
 		gauzyId: string,
-		token: string
+		token: HubstaffAccess
 	): Promise<IIntegrationMap[]> {
 		try {
 			const { clients } = await this.fetchIntegration(`organizations/${sourceId}/clients?status=active`, token);
@@ -1072,6 +1039,7 @@ export class HubstaffService {
 				clients
 			});
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t handle ${IntegrationEntity.CLIENT}`);
 		}
 	}
@@ -1089,7 +1057,7 @@ export class HubstaffService {
 	private async _handleTasks(
 		projectsMap: any[],
 		integrationId: string,
-		token: string,
+		token: HubstaffAccess,
 		gauzyId: string
 	): Promise<IIntegrationMap[][]> {
 		try {
@@ -1106,6 +1074,7 @@ export class HubstaffService {
 			);
 			return tasksMap;
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t handle ${IntegrationEntity.TASK}`);
 		}
 	}
@@ -1173,6 +1142,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t sync URL ${IntegrationEntity.ACTIVITY}`);
 		}
 	}
@@ -1191,7 +1161,7 @@ export class HubstaffService {
 	private async _handleUrlActivities(
 		projectsMap: IIntegrationMap[],
 		integrationId: string,
-		token: string,
+		token: HubstaffAccess,
 		organizationId: string,
 		dateRange: IDateRangeActivityFilter
 	) {
@@ -1241,6 +1211,7 @@ export class HubstaffService {
 			);
 			return urlActivitiesMapped;
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t handle URL ${IntegrationEntity.ACTIVITY}`);
 		}
 	}
@@ -1317,6 +1288,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			throw new BadRequestException(error, `Can\'t sync APP ${IntegrationEntity.ACTIVITY}`);
 		}
 	}
@@ -1335,7 +1307,7 @@ export class HubstaffService {
 	private async _handleAppActivities(
 		projectsMap: IIntegrationMap[],
 		integrationId: string,
-		token: string,
+		token: HubstaffAccess,
 		organizationId: string,
 		dateRange: IDateRangeActivityFilter
 	): Promise<any[]> {
@@ -1394,6 +1366,7 @@ export class HubstaffService {
 
 			return appActivitiesMapped;
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			console.error(`Error handling APP activities:`, error.message);
 			throw new BadRequestException(`Can't handle APP ${IntegrationEntity.ACTIVITY}`, error.message);
 		}
@@ -1413,7 +1386,7 @@ export class HubstaffService {
 	private async _handleActivities(
 		projectsMap: IIntegrationMap[],
 		integrationId: string,
-		token: string,
+		token: HubstaffAccess,
 		organizationId: string,
 		dateRange: IDateRangeActivityFilter
 	): Promise<IIntegrationMap[]> {
@@ -1452,6 +1425,7 @@ export class HubstaffService {
 			}
 			return integratedTimeLogs;
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			if (error instanceof HttpException) {
 				// Re-throw HTTP exceptions with original response and status
 				throw new HttpException(error.getResponse(), error.getStatus());
@@ -1475,7 +1449,7 @@ export class HubstaffService {
 	private async _handleScreenshots(
 		projectsMap: IIntegrationMap[],
 		integrationId: string,
-		token: string,
+		token: HubstaffAccess,
 		organizationId: string,
 		dateRange: IDateRangeActivityFilter
 	): Promise<IIntegrationMap[][]> {
@@ -1531,6 +1505,7 @@ export class HubstaffService {
 				})
 			);
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			// Throw a BadRequestException with detailed error message
 			throw new BadRequestException(`Can't handle activities ${IntegrationEntity.SCREENSHOT}`, error.message);
 		}
@@ -1558,7 +1533,7 @@ export class HubstaffService {
 		integrationId: string;
 		gauzyId: string;
 		sourceId: string;
-		token: string;
+		token: HubstaffAccess;
 		dateRange: IDateRangeActivityFilter;
 	}): Promise<Object[]> {
 		console.log(`${IntegrationEnum.HUBSTAFF} integration start for ${integrationId}`);
@@ -1660,6 +1635,7 @@ export class HubstaffService {
 				counts: hubstaffSyncCounts(integratedMaps as Array<Record<string, unknown>>)
 			});
 		} catch (error) {
+			keepAuthorizationExpired(error);
 			this.logger.warn(
 				`The finished ${IntegrationEnum.HUBSTAFF} sync of integration ${integrationId} could not be recorded: ${(error as Error)?.message}`
 			);

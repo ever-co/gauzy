@@ -110,6 +110,30 @@ describe('AuthTokenSync', () => {
 		jest.useRealTimers();
 	});
 
+	it('is set up once for the app, before the windows load, and each later call (a tray) gets the same one', async () => {
+		sync.removeHandlers();
+		const windows = { getAllWebContents: () => [timer, gauzy, settings] };
+
+		const app = AuthTokenSync.setupForApp(store as any, windows as any);
+		// A boot refresh of the timer takes the turn before the tray exists
+		const turn = await invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(timer), {
+			refreshToken: auth.refreshToken
+		});
+		// The tray (created again on each server start) gets the same one; registering it twice would throw
+		expect(AuthTokenSync.setupForApp({ get: jest.fn() } as any, windows as any)).toBe(app);
+
+		// The Gauzy window starts with the same stored pair: it waits for the timer's turn, then takes over its pair
+		const gauzyTurn = invoke(DesktopAuthTokenChannel.BEFORE_REFRESH, from(gauzy), {
+			refreshToken: auth.refreshToken
+		});
+		const got = pair(0);
+		await invoke(DesktopAuthTokenChannel.AFTER_REFRESH, from(timer), { turn: turn.turn, ...got });
+		expect(await gauzyTurn).toEqual({ tokens: got, refresh: false });
+
+		app.removeHandlers();
+		sync.setupHandlers();
+	});
+
 	it('registers its channels again without throwing, and removes them', () => {
 		expect(() => sync.setupHandlers()).not.toThrow();
 		expect([...handlers.keys()].sort()).toEqual([

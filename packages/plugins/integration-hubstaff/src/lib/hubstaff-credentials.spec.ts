@@ -3,7 +3,9 @@ import { BadRequestException, HttpException, Logger } from '@nestjs/common';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { throwError, of } from 'rxjs';
 import { RequestContext } from '@gauzy/core';
+import { HubstaffErrorCode } from '@gauzy/contracts';
 import { HubstaffService } from './hubstaff.service';
+import { HubstaffCredentialService } from './hubstaff-credential.service';
 import { describeHubstaffFailure, HubstaffRequestException } from './hubstaff-error';
 
 /**
@@ -130,19 +132,31 @@ describe('HubstaffService — credentials never reach a log line or an exception
 			{ settingsName: 'client_secret', settingsValue: SECRETS.clientSecret },
 			{ settingsName: 'access_token', settingsValue: SECRETS.token },
 			{ settingsName: 'refresh_token', settingsValue: SECRETS.refreshToken }
-		];
+		].map((setting, index) => ({ ...setting, id: `setting-${index}`, tenantId: 'tenant-1', integrationId: 'integration-1' }));
+		const http = { get: jest.fn(get), post: jest.fn(post) };
+		const repository = {
+			find: jest.fn(async () => settings.map((setting) => ({ ...setting }))),
+			update: jest.fn(save ?? (async () => ({ affected: 1 }))),
+			target: 'IntegrationSetting',
+			manager: {
+				connection: { options: { type: 'sqlite' } },
+				transaction: jest.fn(async (work: (manager: object) => Promise<unknown>) => work({ getRepository: () => repository }))
+			}
+		};
+		const integrationSettings = { typeOrmIntegrationSettingRepository: repository };
 
 		return new HubstaffService(
-			{ get: jest.fn(get), post: jest.fn(post) } as never,
+			http as never,
 			{ execute: jest.fn(execute) } as never,
 			{} as never,
-			{ find: jest.fn(async () => settings.map((setting) => ({ ...setting }))), create: jest.fn(save) } as never,
+			integrationSettings as never,
 			{} as never,
 			{} as never,
 			{} as never,
 			{} as never,
 			{ findOneByOptions: jest.fn(async () => ({ id: 'integration-1' })) } as never,
-			{} as never
+			{} as never,
+			new HubstaffCredentialService(http as never, integrationSettings as never)
 		);
 	}
 
@@ -186,7 +200,7 @@ describe('HubstaffService — credentials never reach a log line or an exception
 		expectNoSecret(await failure(() => hubstaff.fetchOrganizationProjects({ organizationId: '7', token: SECRETS.token })));
 	});
 
-	it('answers a refused token refresh with 400, without the client secret or the refresh token', async () => {
+	it('answers a refused token refresh with 401 and the authorization-expired code, without the client secret or the refresh token', async () => {
 		const hubstaff = service({
 			post: () => throwError(() => transportError({ status: 401, method: 'post', url: 'https://account.example/access_tokens', data: TOKEN_BODY }))
 		});
@@ -194,10 +208,22 @@ describe('HubstaffService — credentials never reach a log line or an exception
 		const thrown = await failure(() => hubstaff.refreshToken('integration-1'));
 
 		expect(thrown).toBeInstanceOf(HttpException);
-		expect((thrown as HttpException).getStatus()).toBe(400);
+		expect((thrown as HttpException).getStatus()).toBe(401);
+		expect((thrown as HttpException).getResponse()).toMatchObject({ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED });
+		expectNoSecret(thrown);
+	});
+
+	it('answers a token refresh that got no answer with 502, naming only the call', async () => {
+		const hubstaff = service({
+			post: () => throwError(() => transportError({ method: 'post', url: 'https://account.example/access_tokens', data: TOKEN_BODY }))
+		});
+
+		const thrown = await failure(() => hubstaff.refreshToken('integration-1'));
+
+		expect((thrown as HttpException).getStatus()).toBe(502);
 		expect((thrown as HttpException).getResponse()).toMatchObject({
 			message: 'Could not refresh the Hubstaff access token',
-			hubstaff: { status: 401, method: 'POST', path: 'https://account.example/access_tokens' }
+			hubstaff: { status: 502, method: 'POST', path: 'https://account.example/access_tokens' }
 		});
 		expectNoSecret(thrown);
 	});
