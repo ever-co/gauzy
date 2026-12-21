@@ -3,7 +3,7 @@ import { ID } from '@gauzy/contracts';
 import { TimeLog } from './../time-log.entity';
 import type { TimeLogHistoryOptions } from '../time-log-history.writer';
 
-/** How a timer start's run is created (see `TimeLogCreateHandler`). */
+/** How a timer start's run, or an entry filed under its task's project, is created (see `TimeLogCreateHandler`). */
 export interface TimeLogCreateOptions {
 	/**
 	 * The run of a timer start, which the start's close of the employee's runs going leaves the only one running. It is
