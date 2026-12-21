@@ -1321,6 +1321,46 @@ describe('HubstaffService — records are created once, one at a time', () => {
 		expect(contacts.filter((contact) => !contact.deleted)).toEqual([{ id: 'contact-2', tenantId: 'tenant-1' }]);
 	});
 
+	it('fails a run’s step for good once a client contact with no map could not be taken back', async () => {
+		const execute = jest.fn(async (command: any) => {
+			if (command.input?.sourceId) {
+				throw new Error('Connection terminated');
+			}
+			return { id: 'contact-1', tenantId: 'tenant-1' };
+		});
+		const softDelete = jest.fn(async () => {
+			throw new Error('Connection terminated');
+		});
+		const service = new HubstaffService(
+			{} as never,
+			{ execute } as never,
+			{} as never,
+			{} as never,
+			{ findOneByOptions: jest.fn(async () => Promise.reject(new NotFoundException())) } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never
+		);
+		jest.spyOn((service as any).logger, 'error').mockImplementation(() => undefined);
+		const sync = () =>
+			service.syncClients({
+				integrationId: 'integration-1',
+				organizationId: 'org-1',
+				clients: [{ id: 'c-1', name: 'North', emails: [], phone: '1' }]
+			});
+
+		// The contact is still there: tried again, the step would create a second one
+		const failure = await service.collectIssues(() => undefined, sync).catch((error: unknown) => error);
+
+		expect(softDelete).toHaveBeenCalled();
+		expect(failure).toEqual(expect.objectContaining({ retryable: false }));
+	});
+
 	it('looks a person up once when parts of a run meet them at once, and creates nothing when the lookup fails', async () => {
 		const findOneByOptions = jest.fn(async () => {
 			throw new NotFoundException();

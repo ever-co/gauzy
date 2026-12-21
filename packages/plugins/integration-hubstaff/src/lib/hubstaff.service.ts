@@ -1629,7 +1629,8 @@ export class HubstaffService {
 
 	/**
 	 * Deletes (soft) a client contact this import made and could not map, so a later try makes it once. A failure here
-	 * is logged: the import fails as it would have.
+	 * is logged, and the import fails as it would have; within a run, its step is not tried again, as for a record
+	 * stored with no map (see `storeWithMap`): the contact is still there, and a try would make a second one.
 	 */
 	private async dropUnmappedClient(contact: { id?: ID; tenantId?: ID }): Promise<void> {
 		if (!contact?.id) {
@@ -1642,6 +1643,10 @@ export class HubstaffService {
 		} catch (error) {
 			const reason = (error as Error)?.message;
 			this.logger.error(`Hubstaff client contact ${contact.id} has no map and could not be removed: ${reason}`);
+			const writes = RUN_WRITES.getStore();
+			if (writes) {
+				writes.unmapped = true;
+			}
 		}
 	}
 
