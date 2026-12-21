@@ -118,11 +118,13 @@ describe('TimeLogDeleteHandler: history of a deletion', () => {
 		const { handler, repository, transactionRepository, record } = setup();
 		const commandBus = (handler as unknown as { _commandBus: { execute: jest.Mock } })._commandBus;
 		const refusal = new Error('approved meanwhile');
+		// It holds a slot: a refused deletion leaves it with the entry
+		const holding = new TimeLog({ ...entry('log-1', 'task-login'), timeSlots: [{ id: 'slot-1' } as never] });
 
 		await expect(
 			handler.execute(
 				new TimeLogDeleteCommand(
-					[entry('log-1', 'task-login')],
+					[holding],
 					false,
 					{},
 					{
@@ -138,6 +140,7 @@ describe('TimeLogDeleteHandler: history of a deletion', () => {
 		expect(transactionRepository.softDelete).not.toHaveBeenCalled();
 		expect(repository.softDelete).not.toHaveBeenCalled();
 		expect(record).not.toHaveBeenCalled();
+		// Neither its slot deleted (TimeSlotBulkDeleteCommand) nor the totals recalculated
 		expect(commandBus.execute).not.toHaveBeenCalled();
 	});
 

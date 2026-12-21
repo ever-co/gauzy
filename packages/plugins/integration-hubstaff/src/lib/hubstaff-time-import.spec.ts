@@ -296,6 +296,22 @@ describe('planExtension — a session never stores the same hours twice, nor cha
 		});
 	});
 
+	it('lists the whole session over a locked or edited log, though another imported log touches it', () => {
+		for (const [stuck, reason] of [
+			[{ locked: true }, HubstaffSessionIssue.LOCKED],
+			[{ edited: true }, HubstaffSessionIssue.EDITED]
+		] as const) {
+			const blocking = log('log-1', '09:00', '09:30', stuck);
+			const touching = log('log-2', '10:00', '10:30');
+
+			expect(planExtension(session('09:20', '10:00'), [blocking, touching])).toEqual({
+				kind: 'skip',
+				reason,
+				logs: [blocking]
+			});
+		}
+	});
+
 	it('changes nothing for a session an approved log already holds', () => {
 		const approved = log('log-1', '09:00', '10:00', { locked: true });
 
@@ -333,5 +349,29 @@ describe('planExtension — a session never stores the same hours twice, nor cha
 			startedAt: at('09:00'),
 			stoppedAt: at('10:30')
 		});
+	});
+
+	it('stops a session over a locked or edited log of other work, though storing it would change none of that log', () => {
+		const approved = log('approved', '09:00', '09:30', { sameWork: false, locked: true });
+		const edited = log('edited', '09:00', '09:30', { sameWork: false, edited: true });
+		const elsewhere = log('elsewhere', '09:00', '09:30', { sameWork: false, importedHere: false, locked: true });
+
+		expect(planExtension(session('09:00', '10:00'), [approved])).toEqual({
+			kind: 'skip',
+			reason: HubstaffSessionIssue.LOCKED,
+			logs: [approved]
+		});
+		expect(planExtension(session('09:00', '10:00'), [elsewhere])).toEqual({
+			kind: 'skip',
+			reason: HubstaffSessionIssue.LOCKED,
+			logs: [elsewhere]
+		});
+		expect(planExtension(session('09:00', '10:00'), [edited])).toEqual({
+			kind: 'skip',
+			reason: HubstaffSessionIssue.EDITED,
+			logs: [edited]
+		});
+		// Only next to it, it keeps its time and the session is stored beside it
+		expect(planExtension(session('09:30', '10:00'), [approved, edited])).toEqual({ kind: 'create' });
 	});
 });
