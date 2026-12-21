@@ -133,9 +133,26 @@ export class HubstaffSyncStateService {
 		return stateOf(connection.id, row);
 	}
 
-	/** Records the latest run of a connection. */
-	async recordRun(connection: IIntegrationTenant, runId: ID): Promise<void> {
-		await this.write(connection, { lastRunId: runId });
+	/**
+	 * Records the latest run of a connection, over the run its start read as the latest: a start that records its run
+	 * late (a request that stalled) never replaces the record of a run started after it. Its run then moves no
+	 * progress (see `recordRunEnd`), and the next run reads its days again.
+	 *
+	 * @param previous The connection's latest run as the start read it; `null` for none.
+	 */
+	async recordRun(connection: IIntegrationTenant, runId: ID, previous: ID | null): Promise<void> {
+		if (!(await this.rowOf(connection))) {
+			await this.write(connection, { lastRunId: runId });
+			return;
+		}
+		await this._states.update(
+			{
+				integrationId: connection.id,
+				tenantId: connection.tenantId,
+				lastRunId: previous ? Equal(previous) : IsNull()
+			},
+			{ lastRunId: runId }
+		);
 	}
 
 	/**

@@ -19,6 +19,7 @@ import {
 	hubstaffSyncRunDefinition
 } from './hubstaff-sync-run.definition';
 import { HubstaffListTooLongException } from './hubstaff-error';
+import { HubstaffSessionIssue } from './hubstaff-time-import';
 import {
 	checkedRunInput,
 	HUBSTAFF_RUNS_PAGE_SIZE,
@@ -166,7 +167,7 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 				start: '2026-12-01'
 			})
 		);
-		expect(states.recordRun).toHaveBeenCalledWith(CONNECTION, started.id);
+		expect(states.recordRun).toHaveBeenCalledWith(CONNECTION, started.id, null);
 		const [operation] = await store.query(`SELECT * FROM "operation"`);
 		expect(operation).toEqual(
 			expect.objectContaining({
@@ -1142,6 +1143,32 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect(tasksOf()).toEqual([['11', '12']]);
 			const [, end] = states.recordRunEnd.mock.calls[0];
 			expect(end.fullRunAt).toEqual(end.watermark);
+		});
+
+		it('counts a full run that left time to import again as full from its first day only', async () => {
+			state.lastFullRunAt = new Date(Date.now() - 8 * 24 * HOUR);
+			hubstaff.importTimeWindow.mockImplementationOnce(
+				async (read: { carried: unknown[]; beforeSync?: (ids: string[]) => Promise<void> }) => {
+					await read.beforeSync?.(['11']);
+					hubstaff.leave({
+						entity: 'TimeLog',
+						sourceId: '1',
+						reason: HubstaffSessionIssue.SLOTS_NOT_SAVED,
+						recordIds: ['log-1']
+					});
+					return { timeLogs: [], carried: read.carried };
+				}
+			);
+
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123' });
+			await finished();
+
+			expect(started.full).toBe(true);
+			expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+			// The next full run reads this run's days again, while the progress moves on
+			const [, end] = states.recordRunEnd.mock.calls[0];
+			expect(end.fullRunAt).toEqual(new Date(`${started.start}T00:00:00Z`));
+			expect(end.watermark.getTime()).toBeGreaterThan(end.fullRunAt.getTime());
 		});
 
 		it("reads every project's tasks for a connection that imports no time, whose worked-on projects are unknown", async () => {

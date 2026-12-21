@@ -37,7 +37,14 @@ import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import { HubstaffFeatures } from './hubstaff.features';
 import { HubstaffSyncEvents } from './hubstaff-sync.events';
 import { activityWindows } from './hubstaff-time-import';
-import { HUBSTAFF_RUN_MAX_DAYS, newProjectsSince, planRunWindow, progressOf, runEndOf } from './hubstaff-run-window';
+import {
+	HUBSTAFF_RUN_MAX_DAYS,
+	newProjectsSince,
+	planRunWindow,
+	progressOf,
+	runEndOf,
+	startOfDay
+} from './hubstaff-run-window';
 import {
 	addCount,
 	addIssue,
@@ -187,10 +194,10 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			});
 		}
 
-		// Recorded before it is driven, so the record of a later run cannot be overwritten by this one's; a record that
-		// fails does not stop the run, which is driven all the same
+		// Recorded before it is driven, and only over the run read as the latest, so this one's record cannot replace
+		// that of a later run; a record that fails does not stop the run, which is driven all the same
 		try {
-			await this._states.recordRun(connection, operation.id as ID);
+			await this._states.recordRun(connection, operation.id as ID, stored.lastRunId ?? null);
 		} catch (error) {
 			this.logger.warn(
 				`Hubstaff sync run ${operation.id} could not be recorded on its connection: ${(error as Error)?.message}`
@@ -593,7 +600,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				await this._states.stateFor(connection)
 			);
 			if (end) {
-				await this._states.recordRunEnd(connection, { ...end, runId: context.operationId });
+				// A full run that left time to import again counts as full from its first day only: the next full run
+				// reads its days again, while the progress moves on
+				const held =
+					end.fullRunAt && variables.leftForLater ? { fullRunAt: new Date(startOfDay(input.start)) } : {};
+				await this._states.recordRunEnd(connection, { ...end, ...held, runId: context.operationId });
 			}
 		} catch (error) {
 			this.logger.warn(

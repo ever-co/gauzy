@@ -7,6 +7,7 @@ import {
 	IHubstaffTimeSlotActivity
 } from '@gauzy/contracts';
 import { IOperationDefinition, IOperationStepContext, IStepRetryPolicy } from '@gauzy/core';
+import { HubstaffSessionIssue } from './hubstaff-time-import';
 
 /** The operation type of a Hubstaff sync run. */
 export const HUBSTAFF_SYNC_OPERATION = 'HUBSTAFF_SYNC';
@@ -115,6 +116,11 @@ export interface IHubstaffSyncRunVariables {
 	 * failed, as its fact tells.
 	 */
 	failureTold?: boolean;
+	/**
+	 * Set once the run left time to import again (`HubstaffSessionIssue.SLOTS_NOT_SAVED`): a full run then counts as
+	 * full from its first day only, so the next full run reads its days again.
+	 */
+	leftForLater?: boolean;
 }
 
 /** The work of a step. */
@@ -154,6 +160,10 @@ export function addCount(variables: IHubstaffSyncRunVariables, entity: string, c
 
 /** Adds a record left to a run's issues: listed while fewer than the limit are, counted after. */
 export function addIssue(variables: IHubstaffSyncRunVariables, issue: IHubstaffRunIssue): void {
+	// Time left to import again, listed or only counted, keeps the run's days for the next full run
+	if (issue.reason === HubstaffSessionIssue.SLOTS_NOT_SAVED) {
+		variables.leftForLater = true;
+	}
 	const issues = variables.issues ?? [];
 	const same = (listed: IHubstaffRunIssue) =>
 		listed.entity === issue.entity && listed.sourceId === issue.sourceId && listed.reason === issue.reason;
