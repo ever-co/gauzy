@@ -283,24 +283,34 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		if (!startedHere || !isStranded(operation, Date.now())) {
 			return;
 		}
-		await this.recordStrandedRun(connection, operation.id as ID);
+		await this.recordStrandedRun(connection, operation);
 		void this.drive(operation.id as ID);
 	}
 
 	/**
-	 * Records a stranded run on its connection, unless the connection names it already. The record is the start's own
-	 * compare-and-set: it replaces only the run the connection was read naming, so a run recorded meanwhile is kept. A
-	 * record that fails is logged, as the start's is, and the run is driven still.
+	 * Records a stranded run on its connection, unless the connection names it already, or names a run started after
+	 * it: an attempt that read the connection after another one resumed this run, which ended and let a newer run
+	 * start, must not take that run's place. The record is the start's own compare-and-set: it replaces only the
+	 * run the connection was read naming, so a run recorded meanwhile is kept. A record that fails is logged, as the
+	 * start's is, and the run is driven still.
 	 *
 	 * @param connection The connection.
-	 * @param runId The stranded run.
+	 * @param stranded The stranded run.
 	 */
-	private async recordStrandedRun(connection: IIntegrationTenant, runId: ID): Promise<void> {
+	private async recordStrandedRun(connection: IIntegrationTenant, stranded: Operation): Promise<void> {
+		const runId = stranded.id as ID;
 		try {
 			const { lastRunId } = await this._states.stateFor(connection);
-			if (lastRunId !== runId) {
-				await this._states.recordRun(connection, runId, lastRunId ?? null);
+			if (lastRunId === runId) {
+				return;
 			}
+			const named = lastRunId ? await this._operations.findById(lastRunId) : null;
+			const startedAt = (run: Operation) => new Date(run.createdAt).getTime();
+			const namesNewerRun = !!named && startedAt(named) > startedAt(stranded);
+			if (namesNewerRun) {
+				return;
+			}
+			await this._states.recordRun(connection, runId, lastRunId ?? null);
 		} catch (error) {
 			this.logger.warn(
 				`Hubstaff sync run ${runId} could not be recorded on its connection: ${(error as Error)?.message}`

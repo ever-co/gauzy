@@ -567,6 +567,25 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(states.recordRun.mock.invocationCallOrder[1]).toBeLessThan(drive.mock.invocationCallOrder[1]);
 	});
 
+	it('records no stranded run in the place of a newer run its connection names', async () => {
+		drive.mockImplementationOnce(async () => undefined);
+		const stranded = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-6' });
+		await store.query(`UPDATE "operation" SET "createdAt" = datetime('now', '-5 minutes')`);
+		// An attempt that read the connection once another one resumed the run, which ended, and a newer run started
+		const newer = { id: 'run-newer', createdAt: new Date() };
+		const findById = store.service.findById.bind(store.service);
+		jest.spyOn(store.service, 'findById').mockImplementation(async (id: string) =>
+			id === newer.id ? (newer as never) : await findById(id)
+		);
+		state = { ...state, lastRunId: newer.id };
+
+		await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-6' });
+		await finished();
+
+		// The first start's record only
+		expect(states.recordRun.mock.calls).toEqual([[CONNECTION, stranded.id, null]]);
+	});
+
 	it('records no run again that its connection names already', async () => {
 		drive.mockImplementationOnce(async () => undefined);
 		const stranded = await service.start('connection-1', RANGE);
