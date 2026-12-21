@@ -198,3 +198,19 @@ export function stoppedBySwitch<P extends { id?: unknown }>(
 	const showsHeldRunning = !!status?.running && held?.id !== undefined && status.lastLog?.id === held.id;
 	return showsHeldRunning ? held : null;
 }
+
+/**
+ * The entry a failed switch stopped, when the server status the timer read last shows it as the last entry, stopped:
+ * the server saved it, so the local stop of that entry is synced, with its duration. There is none when the status
+ * shows an entry running, or another last entry, or no entry is held.
+ *
+ * @param held The entry a failed switch stopped, kept while the timer runs (see `failedSwitch`).
+ * @param status The server's timer status as the timer read it last.
+ */
+export function shownStoppedBySwitch<P extends { id?: unknown }>(
+	held: P | null,
+	status: { running?: boolean; lastLog?: { id?: unknown } | null } | null | undefined
+): P | null {
+	const showsHeldStopped = !!status && !status.running && held?.id !== undefined && status.lastLog?.id === held.id;
+	return showsHeldStopped ? held : null;
+}

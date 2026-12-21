@@ -76,6 +76,30 @@ describe('TimeTrackerComponent, a stop after a failed switch', () => {
 		expect(await synced()).toEqual([expect.objectContaining({ lastTimer: { id: 'log-2', duration: 5 } })]);
 	});
 
+	it('marks the local stop synced, sending none, when the status shows the entry stopped', async () => {
+		const stopSynced = {
+			actionType: TimerActionTypeEnum.STOP_TIMER,
+			data: { timerId: 'timer-1', state: TimerSyncStateEnum.SYNCED, duration: 60 }
+		};
+		build({ running: false, lastLog: { id: 'log-1', isRunning: false, duration: 60 } });
+
+		await component['_toggle'](timer, true, stopped);
+
+		expect(toggleApiStop).not.toHaveBeenCalled();
+		expect(invoke).toHaveBeenCalledWith('UPDATE_SYNC_STATE', stopSynced);
+
+		// Another last entry: the stop goes on as before
+		build({ running: false, lastLog: { id: 'log-2', isRunning: false, duration: 5 } });
+
+		await component['_toggle'](timer, true, stopped);
+
+		expect(toggleApiStop).not.toHaveBeenCalled();
+		expect(invoke).not.toHaveBeenCalledWith(
+			'UPDATE_SYNC_STATE',
+			expect.objectContaining({ actionType: TimerActionTypeEnum.STOP_TIMER })
+		);
+	});
+
 	/** A stop of the timer whose `_toggle` is recorded, run while `whileStopping` happens. */
 	const stopTimer = async (whileStopping: () => void = () => undefined) => {
 		build({ running: true, lastLog: { id: 'log-1', isRunning: true } });

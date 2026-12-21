@@ -118,6 +118,7 @@ import {
 	failedSwitch,
 	failedSwitchNotice,
 	reasonOf,
+	shownStoppedBySwitch,
 	stoppedBySwitch,
 	switchScope,
 	switchTimer,
@@ -719,6 +720,18 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 						} else if (isRetrieveRemoteLog) {
 							// Retrieve remote timer log
 							timelog = this._timeTrackerStatus.remoteTimer.lastLog;
+							const shownStopped = shownStoppedBySwitch(stoppedEntry, remoteTimer);
+							if (shownStopped) {
+								// The server shows the entry the switch stopped as stopped: the local stop is synced
+								await this.electronService.ipcRenderer.invoke('UPDATE_SYNC_STATE', {
+									actionType: TimerActionTypeEnum.STOP_TIMER,
+									data: {
+										timerId: lastTimer.id,
+										state: TimerSyncStateEnum.SYNCED,
+										duration: shownStopped.duration
+									}
+								});
+							}
 						} else {
 							// Create request parameters only when necessary
 							const requestParams = {

@@ -2,6 +2,7 @@ import {
 	failedSwitch,
 	failedSwitchNotice,
 	reasonOf,
+	shownStoppedBySwitch,
 	switchScope,
 	stoppedBySwitch,
 	switchTimer,
@@ -243,5 +244,22 @@ describe('stoppedBySwitch', () => {
 		expect(stoppedBySwitch(held, undefined)).toBeNull();
 		expect(stoppedBySwitch(null, { running: true, lastLog: { id: 'log-1' } })).toBeNull();
 		expect(stoppedBySwitch({}, { running: true, lastLog: {} })).toBeNull();
+	});
+});
+
+describe('shownStoppedBySwitch', () => {
+	const held = { id: 'log-1' };
+
+	it('gives the entry a failed switch stopped while the status shows it as the last entry, stopped', () => {
+		expect(shownStoppedBySwitch(held, { running: false, lastLog: { id: 'log-1' } })).toBe(held);
+	});
+
+	it('gives none when the status shows an entry running, or another last entry, or when no entry is held', () => {
+		expect(shownStoppedBySwitch(held, { running: true, lastLog: { id: 'log-1' } })).toBeNull();
+		expect(shownStoppedBySwitch(held, { running: false, lastLog: { id: 'log-2' } })).toBeNull();
+		expect(shownStoppedBySwitch(held, { running: false, lastLog: null })).toBeNull();
+		expect(shownStoppedBySwitch(held, undefined)).toBeNull();
+		expect(shownStoppedBySwitch(null, { running: false, lastLog: { id: 'log-1' } })).toBeNull();
+		expect(shownStoppedBySwitch({}, { running: false, lastLog: {} })).toBeNull();
 	});
 });
