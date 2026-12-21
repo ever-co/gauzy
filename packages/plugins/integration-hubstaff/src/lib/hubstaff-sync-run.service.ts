@@ -448,8 +448,9 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		scopeOf(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
 		// A run a person cancelled, even while this step waited to be tried again, stamps nothing. A run whose sync is
-		// stamped succeeded: an attempt tried again after its end facts failed writes them, whatever was asked since.
-		if (variables.outcome !== HubstaffRunOutcome.SUCCEEDED) {
+		// stamped succeeded, and one whose end facts were written ends as they tell: an attempt tried again after a
+		// later write failed (its end facts, the connection's mark) finishes it, whatever was asked since.
+		if (variables.outcome !== HubstaffRunOutcome.SUCCEEDED && !variables.endTold) {
 			await this.refuseIfCancelled(context);
 			await this.refuseWhileOff(input);
 		}

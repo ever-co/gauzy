@@ -260,6 +260,34 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
 	});
 
+	it('ends a refused run as its end facts told, though cancelled while its connection was marked', async () => {
+		hubstaff.importTasks.mockRejectedValueOnce(
+			new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			)
+		);
+		states.recordAuthorization.mockImplementationOnce(async () => {
+			const [id] = await runIds();
+			await service.cancel('connection-1', id);
+			throw new Error('connection lost');
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		// The facts were written before the mark failed: the attempt tried again marks the connection, as they told
+		expect(await service.get('connection-1', started.id)).toEqual(
+			expect.objectContaining({ outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED })
+		);
+		expect(events.runEnded).toHaveBeenCalledTimes(1);
+		expect(states.recordAuthorization).toHaveBeenCalledTimes(2);
+		expect(states.recordAuthorization).toHaveBeenLastCalledWith(
+			expect.objectContaining({ id: 'connection-1' }),
+			HubstaffAuthorizationState.EXPIRED
+		);
+	});
+
 	it('succeeds only once the sync is stamped, trying the last step again when the stamp fails', async () => {
 		syncs.recordSyncCompleted.mockRejectedValueOnce(new Error('connection lost'));
 
