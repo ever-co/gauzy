@@ -132,9 +132,13 @@ import {
 import {
 	IManualTimeEntry,
 	assertRequiredContext,
+	assertTaskInProject,
+	projectIdFollowingTask,
 	projectIdForEntry,
+	requirementsUnderControls,
 	teamIdForEntry
 } from './organization-tracking-requirements';
+import { FeatureService } from '../../feature/feature.service';
 import { billableOfProject } from './project-billable';
 import {
 	assertBreakOverlapsNothing,
@@ -242,7 +246,9 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 		private readonly commandBus: CommandBus,
 		private readonly _managedEmployeeService: ManagedEmployeeService,
 		// Asked before time is added, changed or deleted, when a feature binds it; unbound, nothing is asked.
-		@Optional() @Inject(TIME_LOG_WRITE_GUARD) private readonly writeGuard?: ITimeLogWriteGuard
+		@Optional() @Inject(TIME_LOG_WRITE_GUARD) private readonly writeGuard?: ITimeLogWriteGuard,
+		// Tells whether the time tracking controls are on; a service built without it applies none of them.
+		@Optional() private readonly _features?: FeatureService
 	) {
 		super(typeOrmTimeLogRepository, mikroOrmTimeLogRepository);
 	}
@@ -2507,28 +2513,41 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 	/**
 	 * The manual entry as it is recorded under its organization's switches: the team and the project filled where they
 	 * can be (see `teamIdForEntry` and `projectIdForEntry`), and refused when a required field is still missing, unless
-	 * a tracker uploaded it. The employee is the one the time is for, so the team is theirs, not the caller's.
+	 * a tracker uploaded it. The employee is the one the time is for, so the team is theirs, not the caller's. Where
+	 * the organization files time under the task's project, an entry typed with a task of another project is refused,
+	 * and a tracker's upload is filed under its task's project, with the project it was sent with to record.
 	 *
 	 * @param request The entry as sent.
 	 * @param employee The employee the time is for, with their organization.
 	 * @param organizationId That employee's organization.
 	 * @param tenantId The caller's tenant.
-	 * @throws BadRequestException with the code TRACKING_FIELD_REQUIRED.
+	 * @throws BadRequestException with the code TRACKING_FIELD_REQUIRED or TASK_PROJECT_MISMATCH.
 	 */
 	private async withRequiredContext(
 		request: IManualTimeEntry,
 		employee: IEmployee,
 		organizationId: ID,
 		tenantId: ID
-	): Promise<IManualTimeInput> {
+	): Promise<{ entry: IManualTimeInput; refiledFromProjectId?: ID }> {
 		const { uploadedByTracker, ...sent } = request;
-		const requirements = employee.organization;
+		const requirements = await requirementsUnderControls(employee.organization, this._features);
 		const trackedEmployee = { employeeId: employee.id, organizationId, tenantId };
 		const manager = this.typeOrmTimeLogRepository.manager;
 		const takesTaskProject = false;
+		const isTrackerUpload = uploadedByTracker === true;
+		// A break is not work: the fields work must name (team, project, task) are not asked of it
+		const addsBreak = isBreak(sent);
+		const checksWorkFields = !isTrackerUpload && !addsBreak;
+
+		if (checksWorkFields) {
+			await assertTaskInProject(manager, trackedEmployee, sent, requirements);
+		}
+		const filing = addsBreak
+			? { projectId: sent.projectId }
+			: await projectIdFollowingTask(manager, trackedEmployee, sent, requirements);
 
 		const organizationTeamId = await teamIdForEntry(manager, trackedEmployee, sent, requirements);
-		const teamContext = { ...sent, organizationTeamId };
+		const teamContext = { ...sent, organizationTeamId, projectId: filing.projectId };
 		const projectId = await projectIdForEntry(
 			manager,
 			trackedEmployee,
@@ -2537,13 +2556,10 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			takesTaskProject
 		);
 		const entry = { ...teamContext, projectId };
-		const isTrackerUpload = uploadedByTracker === true;
-		// A break is not work: the fields work must name (team, project, task) are not asked of it
-		const checksWorkFields = !isTrackerUpload && !isBreak(sent);
 		if (checksWorkFields) {
 			assertRequiredContext(requirements, entry);
 		}
-		return entry;
+		return { entry, refiledFromProjectId: filing.refiledFromProjectId };
 	}
 
 	/**
@@ -2617,7 +2633,12 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 				throw new BadRequestException('Please select valid Date, start time and end time');
 			}
 
-			const entry = await this.withRequiredContext(request, employee, organizationId, tenantId);
+			const { entry, refiledFromProjectId } = await this.withRequiredContext(
+				request,
+				employee,
+				organizationId,
+				tenantId
+			);
 
 			// Billable as the entry's project is set when the client asks for it, read before any overlapped entry is cut
 			// (ever-co/ever-teams#5571)
@@ -2700,13 +2721,16 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			// Create the new time log entry. The handler reads it back through this service, whose employee
 			// filter would not find a log written for a member the caller manages. Time added by a person is
 			// recorded in the entry's history; the time a tracker uploads is not, as the time its timer records.
+			// A tracker's upload filed under its task's project records the project it was sent with, and says so
 			let history: TimeLogHistoryOptions | undefined;
 			if (!isTrackerUpload) {
 				history = { reason: request.reason ?? null };
 			}
-			return await this.withoutEmployeeFilter(() =>
-				this.commandBus.execute(new TimeLogCreateCommand(written, history))
+			const options = refiledFromProjectId ? { refiledFromProjectId } : undefined;
+			const created: ITimeLog = await this.withoutEmployeeFilter(() =>
+				this.commandBus.execute(new TimeLogCreateCommand(written, history, options))
 			);
+			return refiledFromProjectId ? Object.assign(created, { refiledFromProjectId }) : created;
 		} catch (error) {
 			// Never swallow the reason: a blanket message here hid a real database failure indefinitely.
 			if (error instanceof HttpException) {
@@ -2789,6 +2813,30 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			// deleting that organization's time slots under a policy (`allowModifyTime`) judged on the log's.
 			if (String(employee.organizationId ?? '') !== String(timeLog.organizationId ?? '')) {
 				throw new ForbiddenException('A time log cannot be moved to an employee of another organization');
+			}
+
+			// Where the organization files time under the task's project, an edit that leaves work with a task of
+			// another project is refused, unless it keeps the task and the project the entry holds. A field the edit
+			// leaves out keeps its stored value. A tracker's edit is filed under the task's project instead, as its
+			// upload is: the desktop's stop of a timer it ran offline sends the pair its timer started with
+			if (!editsBreak) {
+				const requirements = await requirementsUnderControls(employee.organization, this._features);
+				const edited = {
+					taskId: request.taskId !== undefined ? request.taskId : timeLog.taskId,
+					projectId: request.projectId !== undefined ? request.projectId : timeLog.projectId
+				};
+				const owner = { employeeId: timeLog.employeeId, organizationId: timeLog.organizationId, tenantId };
+				const manager = this.typeOrmTimeLogRepository.manager;
+				// The app the edit is sent from, as the edit route reads it (`UpdateManualTimeLogDTO.source`)
+				const { source } = request as IManualTimeInput & { source?: string };
+				if (isTrackerSource(source)) {
+					const filing = await projectIdFollowingTask(manager, owner, edited, requirements);
+					if (filing.refiledFromProjectId) {
+						request.projectId = filing.projectId;
+					}
+				} else {
+					await assertTaskInProject(manager, owner, edited, requirements, timeLog);
+				}
 			}
 
 			// An edit made on a read the entry no longer holds (`expectedUpdatedAt`) is refused before anything is cut or
