@@ -5773,7 +5773,8 @@
 		"RECORD_ACCESS_RULES": "Правила доступа к записям",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Вход через каталог и подготовка пользователей",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Запросы персональных данных и хранение",
-		"DOCUMENTS": "Документы"
+		"DOCUMENTS": "Документы",
+		"TIME_TRACKING_CONTROLS": "Настройки учёта времени"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -6009,6 +6010,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Единый центр документов компании: загрузки, вики-страницы, проверка и знания для ИИ"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Настройки организации: время в проекте задачи, веб-таймер, измерение активности"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {

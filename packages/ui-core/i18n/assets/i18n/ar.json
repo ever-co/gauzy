@@ -5746,7 +5746,8 @@
 		"RECORD_ACCESS_RULES": "قواعد الوصول إلى السجلات",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "تسجيل الدخول عبر الدليل والتزويد",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "طلبات البيانات الشخصية والاحتفاظ",
-		"DOCUMENTS": "المستندات"
+		"DOCUMENTS": "المستندات",
+		"TIME_TRACKING_CONTROLS": "عناصر التحكم في تتبع الوقت"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5982,6 +5983,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "مركز موحّد لمستندات الشركة: التحميلات وصفحات الويكي والمراجعة ومعرفة الذكاء الاصطناعي"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "إعدادات المؤسسة: تسجيل الوقت ضمن مشروع المهمة، ومؤقت الويب، وقياس النشاط"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {

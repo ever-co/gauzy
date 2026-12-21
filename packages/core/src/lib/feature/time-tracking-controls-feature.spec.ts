@@ -7,6 +7,18 @@ jest.mock('uuid', () => {
 	return { v4: () => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}` };
 });
 
+/**
+ * The defaults under test are the code's own: a flag set where the tests run must not change them. It is unset before
+ * anything below loads the configuration, and given back after the file.
+ */
+const flagWhereTestsRun = process.env.FEATURE_TIME_TRACKING_CONTROLS;
+delete process.env.FEATURE_TIME_TRACKING_CONTROLS;
+afterAll(() => {
+	if (flagWhereTestsRun !== undefined) {
+		process.env.FEATURE_TIME_TRACKING_CONTROLS = flagWhereTestsRun;
+	}
+});
+
 /** Loaded first, as the other feature specs do: the feature graph re-enters the entity graph. */
 import '../core/entities/internal';
 
@@ -173,7 +185,14 @@ describe('the time tracking controls feature seed on SQLite', () => {
 		);
 		await dataSource.query(
 			`CREATE TABLE "feature_organization" ("id" varchar PRIMARY KEY NOT NULL, "featureId" varchar NOT NULL,
-			"tenantId" varchar, "organizationId" varchar, "isEnabled" boolean NOT NULL DEFAULT (1))`
+			"tenantId" varchar, "organizationId" varchar, "isEnabled" boolean NOT NULL DEFAULT (1),
+			"deletedAt" datetime)`
+		);
+		await dataSource.query(`CREATE TABLE "tenant" ("id" varchar PRIMARY KEY NOT NULL, "deletedAt" datetime)`);
+		await dataSource.query(
+			`INSERT INTO "tenant" ("id", "deletedAt")
+			VALUES (?, NULL), ('tenant-2', NULL), ('tenant-gone', datetime('now'))`,
+			[TENANT]
 		);
 		await dataSource.query(`INSERT INTO "feature" ("id", "name", "code") VALUES ('chat', 'Chat', 'FEATURE_CHAT')`);
 		await dataSource.query(
@@ -189,39 +208,78 @@ describe('the time tracking controls feature seed on SQLite', () => {
 		fs.rmSync(dbPath, { force: true });
 	});
 
-	const run = async (direction: 'up' | 'down') => {
+	const run = async (direction: 'up' | 'down', migration = new SeedTimeTrackingControlsFeature1791000094900()) => {
 		const queryRunner = dataSource.createQueryRunner();
 		try {
-			await new SeedTimeTrackingControlsFeature1791000094900()[direction](queryRunner);
+			await migration[direction](queryRunner);
 		} finally {
 			await queryRunner.release();
 		}
 	};
 
 	const rows = (code: string) => dataSource.query(`SELECT * FROM "feature" WHERE "code" = ?`, [code]);
+	const toggles = (featureId: string) =>
+		dataSource.query(
+			`SELECT "tenantId", "organizationId", "isEnabled" FROM "feature_organization" WHERE "featureId" = ?
+			ORDER BY "tenantId"`,
+			[featureId]
+		);
 
-	it('adds the catalogue row and no toggle row, so every tenant has it off', async () => {
+	it('adds the catalogue row, and switches it off for every live tenant, as the page then shows it', async () => {
 		await run('up');
 
 		const [row] = await rows(CODE);
 		expect(row).toMatchObject(TIME_TRACKING_CONTROLS_FEATURE_ROW);
-		expect(await dataSource.query(`SELECT * FROM "feature_organization" WHERE "featureId" = ?`, [row.id])).toEqual(
-			[]
-		);
+		expect(await toggles(row.id)).toEqual([
+			{ tenantId: TENANT, organizationId: null, isEnabled: 0 },
+			{ tenantId: 'tenant-2', organizationId: null, isEnabled: 0 }
+		]);
 	});
 
-	it('adds it once when run twice', async () => {
-		await run('up');
-		await run('up');
-
-		expect(await rows(CODE)).toHaveLength(1);
-	});
-
-	it('removes the row and the toggles tenants set on it, and leaves the other features alone', async () => {
+	it('adds it once when run twice, and leaves a toggle a tenant set as it is', async () => {
 		await run('up');
 		const [{ id }] = await rows(CODE);
 		await dataSource.query(
-			`INSERT INTO "feature_organization" ("id", "featureId", "tenantId") VALUES ('controls-toggle', ?, ?)`,
+			`UPDATE "feature_organization" SET "isEnabled" = 1 WHERE "featureId" = ? AND "tenantId" = ?`,
+			[id, TENANT]
+		);
+
+		await run('up');
+
+		expect(await rows(CODE)).toHaveLength(1);
+		expect(await toggles(id)).toEqual([
+			{ tenantId: TENANT, organizationId: null, isEnabled: 1 },
+			{ tenantId: 'tenant-2', organizationId: null, isEnabled: 0 }
+		]);
+	});
+
+	it('writes no toggle where the deployment has the feature on by default', async () => {
+		process.env.FEATURE_TIME_TRACKING_CONTROLS = 'true';
+		let migration: SeedTimeTrackingControlsFeature1791000094900;
+		try {
+			jest.isolateModules(() => {
+				const {
+					SeedTimeTrackingControlsFeature1791000094900: Seed
+				} = require('../database/migrations/1791000094900-SeedTimeTrackingControlsFeature');
+				migration = new Seed();
+			});
+		} finally {
+			delete process.env.FEATURE_TIME_TRACKING_CONTROLS;
+		}
+
+		await run('up', migration);
+
+		const [row] = await rows(CODE);
+		expect(row).toMatchObject(TIME_TRACKING_CONTROLS_FEATURE_ROW);
+		expect(await toggles(row.id)).toEqual([]);
+	});
+
+	it('removes the row and the toggles on it, and leaves the other features alone', async () => {
+		await run('up');
+		const [{ id }] = await rows(CODE);
+		await dataSource.query(
+			`INSERT INTO "feature_organization" ("id", "featureId", "tenantId", "organizationId")
+			VALUES ('controls-toggle', ?, ?, 'organization-1')`,
 			[id, TENANT]
 		);
 
@@ -235,6 +293,7 @@ describe('the time tracking controls feature seed on SQLite', () => {
 	it('leaves a database without the catalogue alone', async () => {
 		await dataSource.query(`DROP TABLE "feature_organization"`);
 		await dataSource.query(`DROP TABLE "feature"`);
+		await dataSource.query(`DROP TABLE "tenant"`);
 
 		await run('up');
 		await run('down');
@@ -271,6 +330,13 @@ describe('the time tracking controls feature seed on PostgreSQL, by its statemen
 			TIME_TRACKING_CONTROLS_FEATURE_ROW.link,
 			TIME_TRACKING_CONTROLS_FEATURE_ROW.status,
 			TIME_TRACKING_CONTROLS_FEATURE_ROW.icon
+		]);
+		const featureId = queries[2][1][0];
+		expect(queries[3]).toEqual([
+			'SELECT "t"."id" AS "tenantId" FROM "tenant" "t" WHERE "t"."deletedAt" IS NULL AND NOT EXISTS (' +
+				'SELECT 1 FROM "feature_organization" "fo" WHERE "fo"."featureId" = $1 AND "fo"."tenantId" = "t"."id"' +
+				' AND "fo"."organizationId" IS NULL AND "fo"."deletedAt" IS NULL)',
+			[featureId]
 		]);
 	});
 });
