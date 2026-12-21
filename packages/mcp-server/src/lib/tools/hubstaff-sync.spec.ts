@@ -363,18 +363,52 @@ describe('the Hubstaff sync tools', () => {
 			]);
 		});
 
-		it('refuses a key shorter than the start route takes, writing nothing', async () => {
+		it.each(['acme-1', '        ', '  acme-1  '])(
+			'refuses the key %j, shorter than the start route takes once trimmed, writing nothing',
+			async (idempotencyKey) => {
+				const answer = await call('hubstaff_sync_start', {
+					integrationId: CONNECTION,
+					hubstaffOrganizationId: '123456',
+					start: '2026-12-01',
+					end: '2026-12-07',
+					preview: false,
+					idempotencyKey
+				});
+
+				expect(answer.isError).toBe(true);
+				expect(answer.content[0].text).toContain('at least 8 characters');
+				expect(post).not.toHaveBeenCalled();
+			}
+		);
+
+		it('sends the key as the route keeps it, trimmed', async () => {
+			await call('hubstaff_sync_start', {
+				integrationId: CONNECTION,
+				hubstaffOrganizationId: '123456',
+				start: '2026-12-01',
+				end: '2026-12-07',
+				preview: false,
+				idempotencyKey: '  acme-december-week-1 '
+			});
+
+			expect(post.mock.calls[0][2]).toEqual({ headers: { 'Idempotency-Key': 'acme-december-week-1' } });
+		});
+
+		it('tells a commit refused for its token to repeat its key without one when it may have started', async () => {
 			const answer = await call('hubstaff_sync_start', {
 				integrationId: CONNECTION,
 				hubstaffOrganizationId: '123456',
 				start: '2026-12-01',
 				end: '2026-12-07',
 				preview: false,
-				idempotencyKey: 'acme-1'
+				idempotencyKey: 'acme-stale-preview-1',
+				previewToken: 'a-token-of-another-process'
 			});
 
 			expect(answer.isError).toBe(true);
-			expect(answer.content[0].text).toContain('at least 8 characters');
+			expect(answer.content[0].text).toContain(
+				'repeat the call with the same idempotencyKey and no previewToken'
+			);
 			expect(post).not.toHaveBeenCalled();
 		});
 

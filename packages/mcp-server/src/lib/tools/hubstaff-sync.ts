@@ -26,8 +26,15 @@ const RUN_MAX_DAYS = 92;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** The start route refuses an `Idempotency-Key` shorter than this. */
+/** The start route refuses an `Idempotency-Key` shorter than this, once trimmed. */
 const SHORTEST_IDEMPOTENCY_KEY = 8;
+
+/** What a commit refused for its preview token is told: a start that may have reached the route is sent again. */
+const STALE_TOKEN_ADVICE =
+	'If an earlier call with this idempotencyKey may have reached the API (its answer was lost or timed out), its ' +
+	'run may be what changed the preview: repeat the call with the same idempotencyKey and no previewToken. The ' +
+	'route answers with the run that key started if there is one, and otherwise starts the run. If no earlier call ' +
+	'with this key can have reached the API, preview again and show the new preview to the person.';
 
 /** The statuses of a run that has not ended: the start route refuses another run while one is listed. */
 const LIVE_STATUSES: ReadonlySet<string> = new Set(['PENDING', 'RUNNING', 'COMPENSATING']);
@@ -250,13 +257,15 @@ async function previewStartRun(args: StartRunArgs): Promise<WritePreview> {
  * process of this server, answers the first run instead of starting another, as long as the route keeps the key.
  */
 function startRun(args: StartRunArgs, { idempotencyKey }: WriteCommitContext) {
-	if (idempotencyKey.length < SHORTEST_IDEMPOTENCY_KEY) {
+	// The route trims the key and keeps none that is blank: the key it would keep is checked, and sent
+	const key = idempotencyKey.trim();
+	if (key.length < SHORTEST_IDEMPOTENCY_KEY) {
 		throw new Error(
-			`The start route takes an idempotencyKey of at least ${SHORTEST_IDEMPOTENCY_KEY} characters. ` +
-				'Nothing was written.'
+			`The start route takes an idempotencyKey of at least ${SHORTEST_IDEMPOTENCY_KEY} characters, spaces ` +
+				'aside. Nothing was written.'
 		);
 	}
-	const headers = { 'Idempotency-Key': idempotencyKey };
+	const headers = { 'Idempotency-Key': key };
 	return apiClient.post(`${HUBSTAFF_PATH}/${args.integrationId}/runs`, startBodyOf(args), { headers });
 }
 
@@ -306,6 +315,7 @@ function registerStartRunTool(server: McpServer): void {
 			derivedEffects: true
 		},
 		annotations: TOOL_HINTS.destructive,
+		staleTokenAdvice: STALE_TOKEN_ADVICE,
 		preview: (args) => explained('Could not preview the Hubstaff sync run', () => previewStartRun(args)),
 		commit: (args, context) => explained('Could not start the Hubstaff sync run', () => startRun(args, context))
 	});

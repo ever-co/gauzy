@@ -27,7 +27,8 @@ import {
 	isStranded,
 	localDayOf,
 	outcomeOf,
-	scopeOf
+	scopeOf,
+	submissionKeyOf
 } from './hubstaff-sync-run.service';
 import { HubstaffClientLinking } from './hubstaff-client-linking';
 
@@ -626,6 +627,27 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		const run = await service.get('connection-1', started.id);
 		expect(run.outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
 		expect(run.counts.activity).toBe(3);
+	});
+
+	it('answers a start sent again with its key with the run that key started, whatever it became', async () => {
+		const first = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-1' });
+		await finished();
+
+		// Long after the route's own record of the answer: the run keeps the key
+		const again = await service.start('connection-1', RANGE, { idempotencyKey: ' acme-december-week-1 ' });
+
+		expect(again).toEqual(expect.objectContaining({ id: first.id, outcome: HubstaffRunOutcome.SUCCEEDED }));
+		expect(await runIds()).toEqual([first.id]);
+		expect(drive).toHaveBeenCalledTimes(1);
+		// The same key for another connection starts a run of its own
+		const other = await service.start('connection-2', RANGE, { idempotencyKey: 'acme-december-week-1' });
+		await finished();
+		expect(other.id).not.toBe(first.id);
+		expect(submissionKeyOf('connection-1', 'acme-december-week-1')).not.toBe(
+			submissionKeyOf('connection-2', 'acme-december-week-1')
+		);
+		expect(submissionKeyOf('connection-1', '   ')).toBeUndefined();
+		expect(submissionKeyOf('connection-1', 'k'.repeat(255))?.length).toBeLessThanOrEqual(255);
 	});
 
 	it('answers 409 HUBSTAFF_SYNC_IN_PROGRESS with the live run while the connection has one', async () => {

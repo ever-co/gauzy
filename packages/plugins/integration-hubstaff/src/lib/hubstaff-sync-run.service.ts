@@ -7,6 +7,7 @@ import {
 	NotFoundException,
 	OnModuleInit
 } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { Equal, LessThan } from 'typeorm';
 import {
 	HubstaffAuthorizationState,
@@ -117,7 +118,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	}
 
 	/**
-	 * Starts a run of a connection and lets it go on after the answer.
+	 * Starts a run of a connection and lets it go on after the answer. A start with a key the connection started a run
+	 * with answers that run, whatever it became, and starts nothing: a client that lost the answer sends it again.
 	 *
 	 * @throws NotFoundException when the caller's tenant has no such Hubstaff connection within its organizations.
 	 * @throws BadRequestException when the range or the Hubstaff organization is missing or out of bounds.
@@ -125,7 +127,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	 * @throws ConflictException `HUBSTAFF_SYNC_SCOPE_MISMATCH` when the caller works in another organization than the
 	 * connection's: its steps would refuse to run there.
 	 */
-	async start(integrationId: ID, input: IHubstaffRunStartInput): Promise<IHubstaffRun> {
+	async start(
+		integrationId: ID,
+		input: IHubstaffRunStartInput,
+		options: { idempotencyKey?: string } = {}
+	): Promise<IHubstaffRun> {
 		const asked = checkedRunInput(input);
 		const connection = await this._states.connection(integrationId);
 		const now = Date.now();
@@ -170,14 +176,20 @@ export class HubstaffSyncRunService implements OnModuleInit {
 						).toISOString()
 					})
 		};
+		const submission = submissionKeyOf(connection.id as ID, options.idempotencyKey);
 		const { operation, created } = await this._operations.start({
 			type: HUBSTAFF_SYNC_OPERATION,
 			input: { ...runInput },
 			aggregateType: HUBSTAFF_SYNC_AGGREGATE,
 			aggregateId: connection.id as ID,
 			tenantId: connection.tenantId as ID,
-			organizationId
+			organizationId,
+			...(submission ? { idempotencyKey: submission } : {})
 		});
+		if (!created && submission && operation.idempotencyKey === submission) {
+			// The same start sent again: the run its key started
+			return await this.runOf(operation);
+		}
 		if (!created) {
 			// A live run nobody drives (its start stopped before driving it, or the process driving it stopped and its
 			// lease lapsed) is driven again: asking for another run resumes it. Only from the organization it was
@@ -954,6 +966,22 @@ export function dayAfter(day: string): string {
 export function localDayOf(day: string): Date {
 	const [year, month, date] = day.split('-').map(Number);
 	return new Date(year, month - 1, date);
+}
+
+/**
+ * The key a run is started under, from the key its start was sent with: one per connection (a key sent for two
+ * connections starts a run of each), of a length the run's column holds whatever the client's. Nothing for a start sent
+ * without one, or with a blank one.
+ *
+ * @param connectionId The connection the run is of.
+ * @param idempotencyKey The key the start was sent with.
+ */
+export function submissionKeyOf(connectionId: ID, idempotencyKey: string | undefined): string | undefined {
+	const key = idempotencyKey?.trim();
+	if (!key) {
+		return undefined;
+	}
+	return `hubstaff-sync-start:${connectionId}:${createHash('sha256').update(key).digest('hex')}`;
 }
 
 /**
