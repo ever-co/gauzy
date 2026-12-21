@@ -1132,6 +1132,24 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect(end.watermark.getTime()).toBeLessThanOrEqual(after);
 		});
 
+		it('imports the tasks of a project worked on once, when the window that read them is tried again', async () => {
+			hubstaff.importTimeWindow.mockImplementationOnce(
+				async (read: { carried: unknown[]; beforeSync?: (ids: string[]) => Promise<void> }) => {
+					await read.beforeSync?.(['11']);
+					throw new Error('connection reset');
+				}
+			);
+
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123' });
+			await finished();
+
+			// Project 11's tasks were kept before the window failed: the attempt tried again does not read them again
+			expect(tasksOf()).toEqual([['12'], ['11']]);
+			const run = await service.get('connection-1', started.id);
+			expect(run.outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+			expect(run.counts.task).toBe(6);
+		});
+
 		it('runs full once the last full run is as old as the interval, and records it', async () => {
 			state.lastFullRunAt = new Date(Date.now() - 8 * 24 * HOUR);
 
