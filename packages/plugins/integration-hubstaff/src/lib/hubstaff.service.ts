@@ -5,7 +5,7 @@ import { CommandBus, ICommand } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
-import { EntityManager, FindOneOptions, In, Raw } from 'typeorm';
+import { Between, EntityManager, FindOneOptions, In, Raw } from 'typeorm';
 import { environment as env, isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { isEmpty, isNotEmpty, isObject } from '@gauzy/utils';
 import {
@@ -87,7 +87,7 @@ import {
 	HubstaffCredentialService,
 	IHubstaffAccessTokenResponse
 } from './hubstaff-credential.service';
-import { HubstaffApiClient } from './hubstaff-api.client';
+import { HUBSTAFF_MAX_PAGES, HubstaffApiClient, IHubstaffListBound } from './hubstaff-api.client';
 import type { IHubstaffSyncedEntities } from './hubstaff-sync-run.definition';
 import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 import { absentAsNull, HubstaffSingleFlight, IHubstaffRoundedBudget, roundedBudget } from './hubstaff-records';
@@ -254,6 +254,17 @@ function importStampAfter(logUpdatedAt: Date): Date {
 	return new Date(Math.ceil(Math.max(Date.now(), logUpdatedAt.getTime()) / 1000) * 1000);
 }
 
+/**
+ * Fails a read whose list reached {@link HUBSTAFF_MAX_PAGES}, so an import never ends as complete with part of a list:
+ * a shorter range reads fewer records.
+ */
+function refuseLongList(bound: IHubstaffListBound): never {
+	throw new HttpException(
+		`Hubstaff list ${bound.path.split('?')[0]} has more than ${HUBSTAFF_MAX_PAGES} pages: import a shorter range`,
+		HttpStatus.UNPROCESSABLE_ENTITY
+	);
+}
+
 @Injectable()
 export class HubstaffService {
 	private readonly logger = new Logger(HubstaffService.name);
@@ -299,15 +310,18 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Every record of a Hubstaff list, read page by page (at most 1,000 pages of Hubstaff's largest size).
+	 * Every record of a Hubstaff list, read page by page (at most 1,000 pages of Hubstaff's largest size). A longer
+	 * list fails the read: its first pages are never taken for all of it.
 	 *
 	 * @param path The list's path, with its own query if any.
 	 * @param member The member of the answer the records are in.
 	 * @param token The access the pages are read with.
+	 * @throws HttpException 422 for a list longer than the bound.
 	 */
 	private async readAll<T>(path: string, member: string, token: HubstaffAccess): Promise<T[]> {
 		const items: T[] = [];
-		for await (const page of this._api.pages<T>(path, member, (pagePath) => this.fetchIntegration(pagePath, token))) {
+		const read = (pagePath: string) => this.fetchIntegration(pagePath, token);
+		for await (const page of this._api.pages<T>(path, member, read, refuseLongList)) {
 			items.push(...page.items);
 		}
 		return items;
@@ -322,6 +336,7 @@ export class HubstaffService {
 	 * @param token The access the pages are read with.
 	 * @param process What to do with one page's records.
 	 * @returns What each page's processing answered, in page order.
+	 * @throws HttpException 422 for a list longer than 1,000 pages, once its first pages are processed.
 	 */
 	private async eachPage<T, R>(
 		path: string,
@@ -330,7 +345,8 @@ export class HubstaffService {
 		process: (items: T[]) => Promise<R>
 	): Promise<R[]> {
 		const results: R[] = [];
-		for await (const page of this._api.pages<T>(path, member, (pagePath) => this.fetchIntegration(pagePath, token))) {
+		const read = (pagePath: string) => this.fetchIntegration(pagePath, token);
+		for await (const page of this._api.pages<T>(path, member, read, refuseLongList)) {
 			if (page.items.length) {
 				results.push(await process(page.items));
 			}
@@ -1362,6 +1378,7 @@ export class HubstaffService {
 				{
 					assertBeforeWrite: async (manager, current) => {
 						await this.assertImportMayChange(manager, current, importedAt.get(id));
+						await this.assertTimesheetOfStartOpen(manager, current, startedAt);
 						for (const joined of joining) {
 							await this.assertLockedImportMayChange(manager, joined, current.tenantId, importedAt.get(joined));
 						}
@@ -1457,6 +1474,36 @@ export class HubstaffService {
 			.getRepository(Timesheet)
 			.findOne({ where: { id: log.timesheetId }, ...rowLock() });
 		if (isLockedTimesheet(timesheet)) {
+			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.LOCKED);
+		}
+	}
+
+	/**
+	 * Refuses, in a write's transaction, growing a log back into a week whose timesheet of its person is approved or
+	 * billed: the platform's update files the log under the timesheet of its new start's week (in UTC, as it picks it).
+	 * The timesheets of that week are read under their lock, held to the end of the write.
+	 *
+	 * @throws HubstaffLogChangedSinceRead
+	 */
+	private async assertTimesheetOfStartOpen(
+		manager: EntityManager,
+		log: { employeeId?: ID; organizationId?: ID; tenantId?: ID },
+		startedAt: Date
+	): Promise<void> {
+		if (!log.employeeId) {
+			return;
+		}
+		const start = moment.utc(startedAt);
+		const week = Between(start.clone().startOf('week').toDate(), start.clone().endOf('week').toDate());
+		const person = { employeeId: log.employeeId, organizationId: log.organizationId, tenantId: log.tenantId };
+		const timesheets = await manager.getRepository(Timesheet).find({
+			where: [
+				{ ...person, startedAt: week },
+				{ ...person, stoppedAt: week }
+			],
+			...rowLock()
+		});
+		if (timesheets.some(isLockedTimesheet)) {
 			throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.LOCKED);
 		}
 	}
