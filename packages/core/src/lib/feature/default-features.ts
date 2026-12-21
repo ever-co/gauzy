@@ -657,5 +657,15 @@ export const DEFAULT_FEATURES: IFeatureCreateInput[] = [
 		icon: 'message-circle-outline',
 		status: 'info'
 	},
+	{
+		name: 'Time Tracking Controls',
+		code: FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS,
+		description: 'Organization settings: time under the task project, the web timer, activity measurement',
+		image: 'time-tracking-timesheet.png',
+		link: 'organizations',
+		isEnabled: features.FEATURE_TIME_TRACKING_CONTROLS,
+		icon: 'clock-outline',
+		status: 'primary'
+	},
 	...commerceFeatures
 ];

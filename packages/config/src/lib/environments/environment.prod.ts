@@ -462,5 +462,7 @@ export const gauzyToggleFeatures: IGauzyFeatures = {
 	FEATURE_EMAIL_VERIFICATION: isFeatureEnabled('FEATURE_EMAIL_VERIFICATION'),
 	FEATURE_OPEN_STATS: process.env.FEATURE_OPEN_STATS === 'true', // enable/disable global open stats endpoint configuration
 	// Chat is new behaviour: off unless FEATURE_CHAT=true (the other features default on).
-	FEATURE_CHAT: process.env['FEATURE_CHAT'] === 'true'
+	FEATURE_CHAT: process.env['FEATURE_CHAT'] === 'true',
+	// The organization's time tracking controls are new behaviour too: off unless FEATURE_TIME_TRACKING_CONTROLS=true.
+	FEATURE_TIME_TRACKING_CONTROLS: process.env['FEATURE_TIME_TRACKING_CONTROLS'] === 'true'
 };
