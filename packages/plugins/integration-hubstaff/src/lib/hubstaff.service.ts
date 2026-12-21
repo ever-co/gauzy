@@ -1,4 +1,12 @@
-import { Injectable, BadRequestException, HttpException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
+import {
+	Injectable,
+	BadRequestException,
+	ForbiddenException,
+	HttpException,
+	HttpStatus,
+	Logger,
+	NotFoundException
+} from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { AsyncLocalStorage } from 'async_hooks';
 import { CommandBus, ICommand } from '@nestjs/cqrs';
@@ -71,12 +79,14 @@ import {
 	OrganizationContactCreateCommand,
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
-	PROJECT_TIED_ENTITIES
+	PROJECT_TIED_ENTITIES,
+	runOutsideOrganizationBoundary
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
 import {
 	describeHubstaffFailure,
 	formatHubstaffFailure,
+	HubstaffListTooLongException,
 	HubstaffRequestException,
 	keepHubstaffRefusal
 } from './hubstaff-error';
@@ -259,10 +269,7 @@ function importStampAfter(logUpdatedAt: Date): Date {
  * a shorter range reads fewer records.
  */
 function refuseLongList(bound: IHubstaffListBound): never {
-	throw new HttpException(
-		`Hubstaff list ${bound.path.split('?')[0]} has more than ${HUBSTAFF_MAX_PAGES} pages: import a shorter range`,
-		HttpStatus.UNPROCESSABLE_ENTITY
-	);
+	throw new HubstaffListTooLongException(bound.path.split('?')[0], HUBSTAFF_MAX_PAGES);
 }
 
 @Injectable()
@@ -724,6 +731,9 @@ export class HubstaffService {
 			return integrated;
 		} catch (error) {
 			keepHubstaffRefusal(error);
+			if (error instanceof ForbiddenException) {
+				throw error;
+			}
 			console.log(
 				`Error while syncing ${IntegrationEntity.ORGANIZATION} entity (${organizationId}): %s`,
 				error?.message
@@ -746,13 +756,23 @@ export class HubstaffService {
 		integrationId: string,
 		tenantId: string
 	): Promise<{ map: IIntegrationMap; organization: IOrganization | null } | null> {
+		const where = { entity: IntegrationEntity.ORGANIZATION, sourceId, integrationId, tenantId };
 		const map = await this._integrationMapService
-			.findOneByOptions({
-				where: { entity: IntegrationEntity.ORGANIZATION, sourceId, integrationId, tenantId },
-				order: { createdAt: 'ASC' }
-			})
+			.findOneByOptions({ where, order: { createdAt: 'ASC' } })
 			.catch(absentAsNull);
 		if (!map) {
+			// Not mapped inside the caller's organization boundary. Mapped outside it, a new organization would be a
+			// second one for the same Hubstaff organization: the sync is refused, and the earlier organization is not
+			// reached (only whether such a map exists is read).
+			const elsewhere = await runOutsideOrganizationBoundary(() =>
+				this._integrationMapService.findOneByOptions({ where, select: { id: true } })
+			).catch(absentAsNull);
+			if (elsewhere) {
+				throw new ForbiddenException(
+					'This Hubstaff organization is mapped to an organization you cannot reach: ' +
+						'ask an administrator to sync it'
+				);
+			}
 			return null;
 		}
 		const organization = await this._organizationService
@@ -1187,17 +1207,15 @@ export class HubstaffService {
 				const keep = plan.kind === 'extend' ? plan.log : plan.keep;
 				const remove = plan.kind === 'merge' ? plan.remove.map(({ id }) => id) : [];
 				const importedAt = new Map(stored.map(({ log, importedAt }) => [log.id, importedAt]));
-				const slotsBefore = new Set((await this.liveSlotsOf(session.timeSlots, scope)).values());
 				await this.syncTimeSlots(scope.integrationId, scope.organizationId, session.employee, session.timeSlots);
 				// Each Hubstaff slot in a live slot: one merged into another counts once, in the slot that holds it now
 				const saved = await this.liveSlotsOf(session.timeSlots, scope);
 				const sessionSlotIds = [...new Set(saved.values())];
-				const newSlotIds = sessionSlotIds.filter((id) => !slotsBefore.has(id));
 				if (saved.size < new Set(session.timeSlots.map(({ id }) => String(id))).size) {
 					// A slot that could not be saved would be missing from the grown log for good: the session would be
 					// mapped as imported, and later imports find it held. It is left, with the slots made for it, and the
 					// next import tries it again.
-					await this.dropTimeSlots(newSlotIds, scope);
+					await this.dropTimeSlots(sessionSlotIds, scope);
 					this.noteSessionLeft(session, HubstaffSessionIssue.SLOTS_NOT_SAVED, [keep.id, ...remove]);
 					return null;
 				}
@@ -1215,10 +1233,11 @@ export class HubstaffService {
 						remove
 					);
 				} catch (error) {
-					// The slots this import made for the session are taken back: a slot no log holds still counts
-					// in the timesheet's totals. A growth that went through before it failed holds them, and keeps
-					// them: the step is tried again, and finds the session held.
-					await this.dropTimeSlots(newSlotIds, scope);
+					// The session's slots no log holds are taken back: such a slot still counts in the timesheet's
+					// totals. Those this import made, and those an earlier one could not take back: the cleanup is
+					// tried again with every refusal. A growth that went through before it failed holds them, and
+					// keeps them: the step is tried again, and finds the session held.
+					await this.dropTimeSlots(sessionSlotIds, scope);
 					if (!(error instanceof HubstaffLogChangedSinceRead)) {
 						throw error;
 					}
@@ -1378,6 +1397,11 @@ export class HubstaffService {
 				{
 					assertBeforeWrite: async (manager, current) => {
 						await this.assertImportMayChange(manager, current, importedAt.get(id));
+						// The range grows the log as it was read. A log holding time outside it now grew since, by an
+						// import whose stamp can read the same within its second, and the range would shrink it.
+						if (new Date(current.startedAt) < startedAt || new Date(current.stoppedAt) > stoppedAt) {
+							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+						}
 						await this.assertTimesheetOfStartOpen(manager, current, startedAt);
 						for (const joined of joining) {
 							await this.assertLockedImportMayChange(manager, joined, current.tenantId, importedAt.get(joined));
@@ -1418,13 +1442,19 @@ export class HubstaffService {
 				{
 					keepTimeSlots: true,
 					assertBeforeWrite: async (manager, locked) => {
+						// A log a person deleted after the growth is not among those locked: it stays as they left it,
+						// with its map, and the join is listed
+						const lockedIds = locked.map(({ id }) => id);
+						if (remove.some((id) => !lockedIds.includes(id))) {
+							throw new HubstaffLogChangedSinceRead(HubstaffSessionIssue.EDITED);
+						}
 						for (const log of locked) {
 							await this.assertImportMayChange(manager, log, importedAt.get(log.id));
 						}
 						await this.assertLockedImportMayChange(manager, keepId, scope.tenantId, grownAt.getTime());
 						// In the deletion's own write: the logs are deleted and their maps point at the kept log, or
 						// neither. A map left on a deleted log would read as a log a person deleted.
-						await this.repointTimeLogMaps(manager, remove, keepId, scope);
+						await this.repointTimeLogMaps(manager, lockedIds, keepId, scope);
 					}
 				}
 			)
@@ -1592,7 +1622,7 @@ export class HubstaffService {
 	}
 
 	/**
-	 * Takes back slots an import made for a session it then could not store: each slot no log holds is deleted (soft),
+	 * Takes back the slots of a session an import could not store: each slot no log holds is deleted (soft),
 	 * so the timesheet's totals do not count it, and this connection's map of it is removed, so a later import makes it
 	 * again. A slot a log holds is left with that log's time: one the platform gave the import from another log, of the
 	 * same person and start, or one a growth that went through holds. A failure here is logged: the import goes on as

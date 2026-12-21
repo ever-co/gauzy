@@ -98,13 +98,29 @@ export class HubstaffAuthorizationExpiredException extends HttpException {
 }
 
 /**
+ * A Hubstaff list longer than a read takes whole (`422`): an import never takes its first pages for all of it, and
+ * a shorter range reads fewer records.
+ */
+export class HubstaffListTooLongException extends HttpException {
+	constructor(path: string, pages: number) {
+		super(
+			`Hubstaff list ${path} has more than ${pages} pages: import a shorter range`,
+			HttpStatus.UNPROCESSABLE_ENTITY
+		);
+	}
+}
+
+/**
  * Throws `error` again, as it is, when it is one of Hubstaff's refusals a client acts on: an authorization to give
- * again (`401`) or a limit to wait out (`429`). A step that wraps its failures into its own `400` would otherwise
- * hide the code the page acts on.
+ * again (`401`), a limit to wait out (`429`) or a list too long for one read (`422`). A step that wraps its failures
+ * into its own `400` would otherwise hide what the page acts on.
  *
  * @param error What a step caught.
  */
 export function keepHubstaffRefusal(error: unknown): void {
+	if (error instanceof HubstaffListTooLongException) {
+		throw error;
+	}
 	const code = error instanceof HttpException ? (error.getResponse() as { code?: unknown })?.code : undefined;
 	if (code === HubstaffErrorCode.AUTHORIZATION_EXPIRED || code === HubstaffErrorCode.RATE_LIMITED) {
 		throw error;
