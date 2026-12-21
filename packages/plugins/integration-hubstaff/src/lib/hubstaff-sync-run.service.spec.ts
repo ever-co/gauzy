@@ -282,6 +282,23 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect((await service.get('connection-1', stranded.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
 	});
 
+	it('leaves a run nobody drives to the organization that started it, when another one asks for a run', async () => {
+		// A connection of no organization: each organization's start runs in its own
+		states.connection.mockResolvedValue({ ...CONNECTION, organizationId: null });
+		drive.mockImplementationOnce(async () => undefined);
+		const stranded = await service.start('connection-1', RANGE);
+		await store.query(`UPDATE "operation" SET "createdAt" = datetime('now', '-5 minutes')`);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-2');
+
+		const refusal = await service.start('connection-1', RANGE).catch((error) => error);
+
+		expect(refusal).toBeInstanceOf(ConflictException);
+		// Driven from here, its steps would refuse this scope and fail it
+		expect(drive).toHaveBeenCalledTimes(1);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-1');
+		expect((await service.get('connection-1', stranded.id)).status).toBe(OperationStatus.PENDING);
+	});
+
 	it("keeps the run's waiting for Hubstaff when a step is tried again", async () => {
 		hubstaff.importTimeWindow
 			.mockImplementationOnce(async ({ token, carried }: any) => {

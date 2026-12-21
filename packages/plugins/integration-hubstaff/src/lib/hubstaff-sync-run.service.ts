@@ -145,8 +145,12 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		});
 		if (!created) {
 			// A live run nobody drives (its start stopped before driving it, or the process driving it stopped and its
-			// lease lapsed) is driven again: asking for another run resumes it.
-			if (isStranded(operation, Date.now())) {
+			// lease lapsed) is driven again: asking for another run resumes it. Only from the organization it was
+			// started for: a connection of no organization may hold a run another organization started, whose steps
+			// would refuse this one's scope and fail it.
+			const startedFor = (operation.input as Partial<IHubstaffSyncRunInput> | null)?.organizationId;
+			const startedHere = startedFor === organizationId;
+			if (startedHere && isStranded(operation, Date.now())) {
 				void this.drive(operation.id as ID);
 			}
 			throw new ConflictException({

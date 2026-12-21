@@ -47,6 +47,7 @@ import {
 	IOrganizationCreateInput,
 	IOrganizationUpdateInput,
 	ActorTypeEnum,
+	HubstaffAuthorizationState,
 	TimesheetStatus
 } from '@gauzy/contracts';
 import {
@@ -87,6 +88,7 @@ import {
 	runOutsideOrganizationBoundary
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
+import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import {
 	describeHubstaffFailure,
 	formatHubstaffFailure,
@@ -324,7 +326,8 @@ export class HubstaffService {
 		private readonly _integrationTenantSyncService: IntegrationTenantSyncService,
 		private readonly _credentials: HubstaffCredentialService,
 		private readonly _api: HubstaffApiClient,
-		private readonly _timeLogService: TimeLogService
+		private readonly _timeLogService: TimeLogService,
+		private readonly _syncStates: HubstaffSyncStateService
 	) {}
 
 	/**
@@ -570,7 +573,18 @@ export class HubstaffService {
 				})
 			);
 
-		return await lastValueFrom(tokens$);
+		const connection = await lastValueFrom(tokens$);
+		// Authorized again: a connection whose authorization Hubstaff refused to renew reads as authorized at once, not
+		// only once a later run succeeds. The connection is authorized whether or not this is written.
+		try {
+			await this._syncStates.recordAuthorization(connection, HubstaffAuthorizationState.OK);
+		} catch (error) {
+			const reason = (error as Error)?.name;
+			this.logger.warn(
+				`Hubstaff connection ${connection?.id} is authorized; its state was not written: ${reason}`
+			);
+		}
+		return connection;
 	}
 
 	/**

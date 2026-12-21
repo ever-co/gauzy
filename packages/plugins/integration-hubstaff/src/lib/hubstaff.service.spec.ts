@@ -58,6 +58,7 @@ describe('HubstaffService.syncTimeSlots', () => {
 			{} as never,
 			{} as never,
 			{} as never,
+			{} as never,
 			{} as never
 		);
 		return (slots: ReturnType<typeof slot>[]) =>
@@ -139,6 +140,7 @@ describe('HubstaffService.autoSync — the end of a run is recorded (integration
 			{} as never,
 			{} as never,
 			{ recordSyncCompleted } as never,
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never
@@ -236,6 +238,7 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
 			recording as never,
 			{} as never,
 			{} as never,
+			{} as never,
 			{} as never
 		);
 		jest.spyOn(service as any, '_handleClients').mockResolvedValue([{ id: 'map-1' }]);
@@ -293,7 +296,7 @@ describe('HubstaffService.autoSync — recording the run never fails the import 
 describe('HubstaffService — a Hubstaff list is read whole or not at all', () => {
 	const setup = () => {
 		const service = new HubstaffService(
-			...(Array.from({ length: 13 }, () => ({})) as ConstructorParameters<typeof HubstaffService>)
+			...(Array.from({ length: 14 }, () => ({})) as ConstructorParameters<typeof HubstaffService>)
 		);
 		(service as any)._api = HubstaffApiClient.withClock({} as never, async () => undefined, () => 0);
 		let next = 0;
@@ -345,6 +348,7 @@ describe('HubstaffService — tracked time is imported per person, in windows of
 	});
 	const setup = (pages: Record<string, unknown[]>) => {
 		const service = new HubstaffService(
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never,
@@ -655,7 +659,8 @@ describe('HubstaffService.syncTimeLogs — sessions grow the time imported befor
 			{} as never,
 			{} as never,
 			{} as never,
-			{ typeOrmTimeLogRepository: timeLogRepository } as never
+			{ typeOrmTimeLogRepository: timeLogRepository } as never,
+			{} as never
 		);
 		jest.spyOn(service as any, '_getEmployeeByHubstaffUserId').mockResolvedValue({ gauzyId: 'employee-7' });
 		const slots = jest.spyOn(service, 'syncTimeSlots').mockResolvedValue([]);
@@ -1359,6 +1364,7 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			{} as never,
 			{} as never,
 			{} as never,
+			{} as never,
 			{} as never
 		);
 		return { service, execute };
@@ -1586,7 +1592,8 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			{} as never,
 			{} as never,
 			{} as never,
-			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never
+			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never,
+			{} as never
 		);
 		const sync = () =>
 			service.syncClients({
@@ -1625,7 +1632,8 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			{} as never,
 			{} as never,
 			{} as never,
-			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never
+			{ typeOrmTimeLogRepository: { manager: { getRepository: () => ({ softDelete }) } } } as never,
+			{} as never
 		);
 		jest.spyOn((service as any).logger, 'error').mockImplementation(() => undefined);
 		const sync = () =>
