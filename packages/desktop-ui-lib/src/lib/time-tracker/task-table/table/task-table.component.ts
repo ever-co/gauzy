@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { AfterViewInit, ChangeDetectionStrategy, Component, OnInit, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild } from '@angular/core';
 import { ITask, ITaskStatus, ITaskUpdateInput, TaskStatusEnum } from '@gauzy/contracts';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
@@ -67,7 +67,8 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 		private readonly searchTermQuery: SearchTermQuery,
 		private readonly searchTermStore: SearchTermStore,
 		private readonly taskCacheService: TaskCacheService,
-		private readonly store: Store
+		private readonly store: Store,
+		private readonly changeDetectorRef: ChangeDetectorRef
 	) { }
 	ngOnInit(): void {
 		combineLatest([
@@ -331,7 +332,10 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 			.subscribe();
 	}
 
-	/** The table follows the timer: when the timer's task changes, the table selects its row, or none. */
+	/**
+	 * The table follows the timer: when the timer's task changes, the table selects its row, or none. The change comes
+	 * from outside the table's view, so the view is marked for check and shows the highlighted row.
+	 */
 	private followTimerSelection(): void {
 		this.taskSelectorService.selected$
 			.pipe(
@@ -340,6 +344,7 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 				tap(() => {
 					this.clearItem();
 					this.handleRowAutoSelection();
+					this.changeDetectorRef.markForCheck();
 				}),
 				untilDestroyed(this)
 			)

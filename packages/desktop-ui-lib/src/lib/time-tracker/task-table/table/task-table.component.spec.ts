@@ -51,4 +51,13 @@ describe('TaskTableComponent', () => {
 
 		expect(table.selected).toBeNull();
 	});
+
+	it("marks the table for check when the timer's task changes, so the highlighted row follows", () => {
+		const markForCheck = jest.spyOn(component['changeDetectorRef'], 'markForCheck');
+
+		const timerTask = { id: 'task-other', title: 'Not in the table' } as ITask;
+		TestBed.inject(TaskSelectorStore).update({ selected: timerTask });
+
+		expect(markForCheck).toHaveBeenCalled();
+	});
 });
