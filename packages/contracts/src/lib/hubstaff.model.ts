@@ -163,10 +163,16 @@ export enum HubstaffRunOutcome {
 export interface IHubstaffRunStartInput {
 	/** The Hubstaff organization whose records are imported. */
 	hubstaffOrganizationId: string;
-	/** The first day of the time imported, `YYYY-MM-DD` or an ISO date. */
-	start: string;
-	/** The last day of the time imported, `YYYY-MM-DD` or an ISO date. */
-	end: string;
+	/**
+	 * The first day of the time imported, `YYYY-MM-DD` or an ISO date. Needed, with `end`, by a connection that
+	 * imports "everything in the range", and by the first run of one that imports "changes since the last run";
+	 * otherwise the run reads from the end of the last run less the margin, up to today.
+	 */
+	start?: string;
+	/** The last day of the time imported, `YYYY-MM-DD` or an ISO date; given with `start`. */
+	end?: string;
+	/** Read the tasks of every project, not only those of new projects and of projects worked on in the run's days. */
+	full?: boolean;
 }
 
 /** A record a run did not import, and why. */
@@ -195,6 +201,8 @@ export interface IHubstaffRun {
 	hubstaffOrganizationId?: string;
 	start?: string;
 	end?: string;
+	/** Whether the run reads the tasks of every project (see `IHubstaffRunStartInput.full`). */
+	full?: boolean;
 	/** Records imported, per kind. */
 	counts: Record<string, number>;
 	/** The first records it left, and why. */

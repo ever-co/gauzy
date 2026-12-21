@@ -107,8 +107,13 @@ describe('HubstaffSyncController', () => {
 			expect(await errorsOf({ hubstaffOrganizationId: '123', ...week })).toEqual([]);
 		});
 
-		it('refuses a body without them, or with an organization that is not an id', async () => {
-			expect(await errorsOf({})).toEqual(['hubstaffOrganizationId', 'start', 'end']);
+		it('takes no days, the run planning them, and whether to run full', async () => {
+			expect(await errorsOf({ hubstaffOrganizationId: '123', full: true })).toEqual([]);
+			expect(await errorsOf({ hubstaffOrganizationId: '123', full: 'yes', start: '' })).toEqual(['start', 'full']);
+		});
+
+		it('refuses a body without an organization, or with one that is not an id', async () => {
+			expect(await errorsOf({})).toEqual(['hubstaffOrganizationId']);
 			expect(await errorsOf({ hubstaffOrganizationId: 'org-1', ...week })).toEqual(['hubstaffOrganizationId']);
 		});
 	});

@@ -5511,7 +5511,8 @@
 		"RECORD_ACCESS_RULES": "Record access rules",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Directory sign-in and provisioning",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Personal data requests and retention",
-		"DOCUMENTS": "Documents"
+		"DOCUMENTS": "Documents",
+		"TIME_TRACKING_CONTROLS": "Time tracking controls"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5747,6 +5748,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Central hub for company documents: uploads, wiki pages, review, and AI knowledge"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Organization settings: time under the task project, the web timer, activity measurement"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {

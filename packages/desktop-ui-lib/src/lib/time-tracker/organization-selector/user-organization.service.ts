@@ -58,11 +58,13 @@ export class UserOrganizationService {
 	/**
 	 * Retrieves detailed information about the current user's details.
 	 *
+	 * @param options.fresh Reads the server past the cache (and caches what it read), for a timer start that must
+	 * apply the organization's tracking settings as they are now.
 	 * @returns {Promise<IUser>} The user me details.
 	 */
-	public async detail(): Promise<IUser> {
+	public async detail(options?: { fresh?: boolean }): Promise<IUser> {
 		// Check if the user organization details are already cached
-		let user$ = this._userOrganizationCacheService.getValue('me');
+		let user$ = options?.fresh ? null : this._userOrganizationCacheService.getValue('me');
 
 		// If not cached, fetch the details from the server
 		if (!user$) {

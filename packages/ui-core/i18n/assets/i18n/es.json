@@ -5750,7 +5750,8 @@
 		"RECORD_ACCESS_RULES": "Reglas de acceso a registros",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Inicio de sesión con directorio y aprovisionamiento",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Solicitudes de datos personales y retención",
-		"DOCUMENTS": "Documentos"
+		"DOCUMENTS": "Documentos",
+		"TIME_TRACKING_CONTROLS": "Controles del registro de tiempo"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
 		"INVOICE": {
@@ -5986,6 +5987,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Centro de documentos de la empresa: cargas, páginas wiki, revisión y conocimiento de IA"
+		},
+		"TIME_TRACKING_CONTROLS": {
+			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Ajustes de la organización: tiempo en el proyecto de la tarea, el temporizador web, la medición de actividad"
 		}
 	},
 	"SETTINGS_FEATURES_TEXT": {

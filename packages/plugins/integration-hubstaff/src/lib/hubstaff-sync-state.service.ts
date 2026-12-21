@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Equal, IsNull, LessThan, Or } from 'typeorm';
 import {
 	HubstaffAuthorizationState,
 	HubstaffSyncMode,
@@ -12,6 +13,7 @@ import {
 import { IntegrationTenantService, isUniqueViolation, isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
 import { HubstaffSyncState, TypeOrmHubstaffSyncStateRepository } from './entities/hubstaff-sync-state.entity';
 import { absentAsNull } from './hubstaff-records';
+import { IHubstaffRunEnd } from './hubstaff-run-window';
 
 /** The state of a connection that has no row yet. */
 function defaultState(integrationId: ID): IHubstaffSyncState {
@@ -131,9 +133,26 @@ export class HubstaffSyncStateService {
 		return stateOf(connection.id, row);
 	}
 
-	/** Records the latest run of a connection. */
-	async recordRun(connection: IIntegrationTenant, runId: ID): Promise<void> {
-		await this.write(connection, { lastRunId: runId });
+	/**
+	 * Records the latest run of a connection, over the run its start read as the latest: a start that records its run
+	 * late (a request that stalled) never replaces the record of a run started after it. Its run then moves no
+	 * progress (see `recordRunEnd`), and the next run reads its days again.
+	 *
+	 * @param previous The connection's latest run as the start read it; `null` for none.
+	 */
+	async recordRun(connection: IIntegrationTenant, runId: ID, previous: ID | null): Promise<void> {
+		// A first row another start made meanwhile is written only as the condition below allows
+		if (await this.insertFirstRow(connection, { lastRunId: runId })) {
+			return;
+		}
+		await this._states.update(
+			{
+				integrationId: connection.id,
+				tenantId: connection.tenantId,
+				lastRunId: previous ? Equal(previous) : IsNull()
+			},
+			{ lastRunId: runId }
+		);
 	}
 
 	/**
@@ -153,38 +172,131 @@ export class HubstaffSyncStateService {
 		return this.connectionOf(integrationId);
 	}
 
+	/** The state of a connection already read (see `connection`). */
+	async stateFor(connection: IIntegrationTenant): Promise<IHubstaffSyncState> {
+		return stateOf(connection.id, await this.rowOf(connection));
+	}
+
+	/**
+	 * Records where a run that succeeded ended: the end of the time it read and, for a full run, its start. Neither
+	 * goes back: a run of past days ending before the last run leaves them as they are. The connection's latest run, of
+	 * another Hubstaff organization than the one the progress belongs to, replaces it.
+	 */
+	async recordRunEnd(connection: IIntegrationTenant, end: IHubstaffRunEnd): Promise<void> {
+		const state = await this.stateFor(connection);
+		if (state.hubstaffOrganizationId && state.hubstaffOrganizationId !== end.hubstaffOrganizationId) {
+			// Only while the run is the connection's latest, and the progress still the organization's it was read
+			// as: a late end of an earlier run (a last step that outlived its lease) leaves what a newer run wrote
+			if (!end.runId || state.lastRunId !== end.runId) {
+				return;
+			}
+			await this._states.update(
+				{
+					integrationId: connection.id,
+					tenantId: connection.tenantId,
+					hubstaffOrganizationId: state.hubstaffOrganizationId,
+					lastRunId: end.runId
+				},
+				{
+					timeWatermark: end.watermark,
+					lastFullRunAt: end.fullRunAt ?? null,
+					hubstaffOrganizationId: end.hubstaffOrganizationId
+				}
+			);
+			return;
+		}
+		const later = (stored: Date | null | undefined, at?: Date) =>
+			at && (!stored || new Date(stored).getTime() < at.getTime()) ? at : undefined;
+		const timeWatermark = later(state.timeWatermark, end.watermark);
+		const lastFullRunAt = later(state.lastFullRunAt, end.fullRunAt);
+		if (!timeWatermark && !lastFullRunAt) {
+			return;
+		}
+		const organization = state.hubstaffOrganizationId ? {} : { hubstaffOrganizationId: end.hubstaffOrganizationId };
+		// A first row another request made meanwhile is written only as the conditions below allow
+		const inserted = await this.insertFirstRow(connection, {
+			...(timeWatermark ? { timeWatermark } : {}),
+			...(lastFullRunAt ? { lastFullRunAt } : {}),
+			...organization
+		});
+		if (inserted) {
+			return;
+		}
+		// Each is written only over an earlier value, as stored when it is written: the end of a run read before a
+		// newer run wrote its own (a last step that outlived its lease) never moves that one back. And only while the
+		// progress is still the Hubstaff organization's it was read as: a run of another one that replaced it meanwhile
+		// keeps its own. Progress of none read is claimed by this one, which the second write then finds. And only by
+		// the connection's latest run: an earlier one's end, worked out against progress a newer run replaced since,
+		// could carry it over days nobody read. A run whose start could not record it moves nothing: the next run
+		// reads its days again.
+		const where = {
+			integrationId: connection.id,
+			tenantId: connection.tenantId,
+			hubstaffOrganizationId:
+				state.hubstaffOrganizationId ??
+				(end.hubstaffOrganizationId ? Or(IsNull(), Equal(end.hubstaffOrganizationId)) : IsNull()),
+			...(end.runId ? { lastRunId: end.runId } : {})
+		};
+		if (timeWatermark) {
+			await this._states.update(
+				{ ...where, timeWatermark: Or(IsNull(), LessThan(timeWatermark)) },
+				{ timeWatermark, ...organization }
+			);
+		}
+		if (lastFullRunAt) {
+			await this._states.update(
+				{ ...where, lastFullRunAt: Or(IsNull(), LessThan(lastFullRunAt)) },
+				{ lastFullRunAt, ...organization }
+			);
+		}
+	}
+
 	/**
 	 * Writes some of a connection's state. Its row is created, with the defaults, on its first write; when another
 	 * request created it meanwhile (the connection has one row), these values are written over that row instead.
 	 */
 	private async write(connection: IIntegrationTenant, values: Partial<IHubstaffSyncState>): Promise<void> {
-		const where = { integrationId: connection.id, tenantId: connection.tenantId };
-		if (!(await this.rowOf(connection))) {
-			try {
-				await this._states.save(
-					this._states.create({
-						...defaultState(connection.id),
-						...values,
-						integrationId: connection.id,
-						tenantId: connection.tenantId,
-						organizationId: connection.organizationId
-					})
-				);
-				return;
-			} catch (error) {
-				// Only a first row another request made meanwhile is written over: any other failure is this save's
-				// own, and so is one whose row cannot be read after it
-				const lostRace = isUniqueViolation(error) && !!(await this.rowOf(connection).catch(() => null));
-				if (!lostRace) {
-					// The connection was removed while its first row was written: its key refused the row
-					if (!(await this.stillStored(connection))) {
-						throw new NotFoundException('Hubstaff integration not found');
-					}
-					throw error;
-				}
-			}
+		if (await this.insertFirstRow(connection, values)) {
+			return;
 		}
-		await this._states.update(where, values);
+		await this._states.update({ integrationId: connection.id, tenantId: connection.tenantId }, values);
+	}
+
+	/**
+	 * Creates a connection's row, with the defaults and these values, when it has none: `true` once created. `false`
+	 * when it has one, or another request created it meanwhile, which is left as it is.
+	 */
+	private async insertFirstRow(
+		connection: IIntegrationTenant,
+		values: Partial<IHubstaffSyncState>
+	): Promise<boolean> {
+		if (await this.rowOf(connection)) {
+			return false;
+		}
+		try {
+			await this._states.save(
+				this._states.create({
+					...defaultState(connection.id),
+					...values,
+					integrationId: connection.id,
+					tenantId: connection.tenantId,
+					organizationId: connection.organizationId
+				})
+			);
+			return true;
+		} catch (error) {
+			// Only a first row another request made meanwhile is left to the caller: any other failure is this save's
+			// own, and so is one whose row cannot be read after it
+			const lostRace = isUniqueViolation(error) && !!(await this.rowOf(connection).catch(() => null));
+			if (!lostRace) {
+				// The connection was removed while its first row was written: its key refused the row
+				if (!(await this.stillStored(connection))) {
+					throw new NotFoundException('Hubstaff integration not found');
+				}
+				throw error;
+			}
+			return false;
+		}
 	}
 
 	/** The Hubstaff connection of the caller's tenant, within the caller's organization boundary. */

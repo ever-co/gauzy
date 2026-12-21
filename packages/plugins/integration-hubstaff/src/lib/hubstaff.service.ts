@@ -13,7 +13,7 @@ import { CommandBus, ICommand } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
-import { Between, EntityManager, FindOneOptions, In, Raw } from 'typeorm';
+import { Between, EntityManager, FindOneOptions, In, MoreThanOrEqual, Raw } from 'typeorm';
 import { environment as env, isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { isEmpty, isNotEmpty, isObject } from '@gauzy/utils';
 import {
@@ -427,6 +427,24 @@ export class HubstaffService {
 	}
 
 	/**
+	 * The exception a failed sync of one kind of record is answered with: `400` and a fixed message. What was thrown
+	 * is logged on the server only, since a database error may repeat the values it was writing.
+	 *
+	 * @param entity The kind of record synced.
+	 * @param organizationId The organization synced into, for the log line.
+	 * @param error What was thrown.
+	 * @returns The exception to throw.
+	 */
+	private syncFailure(entity: IntegrationEntity, organizationId: ID, error: unknown): HttpException {
+		this.logger.warn(
+			`Hubstaff ${entity} sync for organization ${organizationId} failed: ${
+				error instanceof Error ? error.message : typeof error
+			}`
+		);
+		return new BadRequestException(`Could not sync the Hubstaff ${entity} records`);
+	}
+
+	/**
 	 * The exception a failed token request is answered with, logged by status, method and path only.
 	 *
 	 * Nothing of what was thrown is passed on but a status. A transport error becomes a {@link HubstaffRequestException};
@@ -706,11 +724,7 @@ export class HubstaffService {
 			return integrated;
 		} catch (error) {
 			keepHubstaffRefusal(error);
-			console.log(
-				`Error while syncing ${IntegrationEntity.PROJECT} entity for organization (${organizationId}): %s`,
-				error?.message
-			);
-			throw new HttpException({ message: error?.message, error }, HttpStatus.BAD_REQUEST);
+			throw this.syncFailure(IntegrationEntity.PROJECT, organizationId, error);
 		}
 	}
 
@@ -799,11 +813,7 @@ export class HubstaffService {
 			if (error instanceof ForbiddenException) {
 				throw error;
 			}
-			console.log(
-				`Error while syncing ${IntegrationEntity.ORGANIZATION} entity (${organizationId}): %s`,
-				error?.message
-			);
-			throw new HttpException({ message: error?.message, error }, HttpStatus.BAD_REQUEST);
+			throw this.syncFailure(IntegrationEntity.ORGANIZATION, organizationId, error);
 		}
 	}
 
@@ -2605,7 +2615,8 @@ export class HubstaffService {
 		hubstaffOrganizationId,
 		window,
 		carried,
-		last
+		last,
+		beforeSync
 	}: {
 		/** The synced projects: Hubstaff id → project id. */
 		projects: Map<string, ID>;
@@ -2616,6 +2627,8 @@ export class HubstaffService {
 		window: { start: string; stop: string };
 		carried: IHubstaffTimeSlotActivity[];
 		last: boolean;
+		/** Called with the projects (Hubstaff ids) of the sessions about to be stored, before they are. */
+		beforeSync?: (projectSourceIds: string[]) => Promise<void>;
 	}): Promise<{ timeLogs: IIntegrationMap[]; carried: IHubstaffTimeSlotActivity[] }> {
 		const slots = await this.readAll<IHubstaffTimeSlotActivity>(
 			`organizations/${hubstaffOrganizationId}/activities?time_slot[start]=${window.start}&time_slot[stop]=${window.stop}`,
@@ -2628,7 +2641,11 @@ export class HubstaffService {
 			last ? undefined : window.stop
 		);
 		const timeLogs: IIntegrationMap[] = [];
-		for (const [projectSourceId, sessions] of sessionsByProject(ready)) {
+		const byProject = sessionsByProject(ready);
+		if (byProject.size) {
+			await beforeSync?.([...byProject.keys()]);
+		}
+		for (const [projectSourceId, sessions] of byProject) {
 			timeLogs.push(
 				...(await this.syncTimeLogs(sessions, token, integrationId, organizationId, projects.get(projectSourceId)))
 			);
@@ -2655,6 +2672,25 @@ export class HubstaffService {
 			screenshots: tied(IntegrationEntity.SCREENSHOT),
 			clients: entitySettings.some((setting) => setting.entity === IntegrationEntity.CLIENT)
 		};
+	}
+
+	/** The Hubstaff ids of the records of a kind this connection imported into an organization. */
+	async mappedSourceIds(
+		integrationId: ID,
+		organizationId: ID,
+		entity: IntegrationEntity,
+		since?: Date
+	): Promise<Set<string>> {
+		const maps = await this._integrationMapService.find({
+			where: {
+				integrationId,
+				organizationId,
+				tenantId: RequestContext.currentTenantId(),
+				entity,
+				...(since ? { createdAt: MoreThanOrEqual(since) } : {})
+			}
+		});
+		return new Set(maps.map(({ sourceId }) => String(sourceId)));
 	}
 
 	/** For a run: the projects of a Hubstaff organization (see `_handleProjects`). */

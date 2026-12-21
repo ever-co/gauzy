@@ -7,6 +7,7 @@ import {
 	IHubstaffTimeSlotActivity
 } from '@gauzy/contracts';
 import { IOperationDefinition, IOperationStepContext, IStepRetryPolicy } from '@gauzy/core';
+import { HubstaffSessionIssue } from './hubstaff-time-import';
 
 /** The operation type of a Hubstaff sync run. */
 export const HUBSTAFF_SYNC_OPERATION = 'HUBSTAFF_SYNC';
@@ -53,6 +54,20 @@ export interface IHubstaffSyncRunInput {
 	/** The first and the last day of the time imported, `YYYY-MM-DD`. */
 	start: string;
 	end: string;
+	/**
+	 * A full run reads the tasks of every project; a run of changes those of projects new in Hubstaff and of projects
+	 * worked on in its days. Runs started before runs of changes existed have none, and are full.
+	 */
+	full?: boolean;
+	/** When the run was started, ISO: the end of the time a run that read up to that day has read. */
+	startedAt?: string;
+	/** A run of changes: since when a project counts as new, ISO (see `newProjectsSince`). */
+	newProjectsSince?: string;
+	/**
+	 * `false` for a run of a connection of no organization, which keeps no progress: its runs import into whichever
+	 * organization starts them, and its progress would name none. Absent for every other run.
+	 */
+	recordsProgress?: false;
 }
 
 /** A synced project, as the steps after the projects step read it. */
@@ -90,6 +105,22 @@ export interface IHubstaffSyncRunVariables {
 	/** The time step's cursor: the windows done, and the slots of the sessions still going at the last one's end. */
 	timeWindowsDone?: number;
 	carriedSlots?: IHubstaffTimeSlotActivity[];
+	/** A run of changes: the projects (Hubstaff ids) first imported by this run, written by the projects step. */
+	newProjects?: string[];
+	/** A run of changes: the projects (Hubstaff ids) whose tasks this run imported. */
+	taskProjects?: string[];
+	/** The run's end facts are on the outbox: an attempt tried again after them appends none again. */
+	endTold?: boolean;
+	/**
+	 * The run's failure was its end, kept before it was told: a cancel asked after it is too late, and the run ends
+	 * failed, as its fact tells.
+	 */
+	failureTold?: boolean;
+	/**
+	 * Set once the run left time to import again (`HubstaffSessionIssue.SLOTS_NOT_SAVED`): a full run then counts as
+	 * full from its first day only, so the next full run reads its days again.
+	 */
+	leftForLater?: boolean;
 }
 
 /** The work of a step. */
@@ -129,6 +160,10 @@ export function addCount(variables: IHubstaffSyncRunVariables, entity: string, c
 
 /** Adds a record left to a run's issues: listed while fewer than the limit are, counted after. */
 export function addIssue(variables: IHubstaffSyncRunVariables, issue: IHubstaffRunIssue): void {
+	// Time left to import again, listed or only counted, keeps the run's days for the next full run
+	if (issue.reason === HubstaffSessionIssue.SLOTS_NOT_SAVED) {
+		variables.leftForLater = true;
+	}
 	const issues = variables.issues ?? [];
 	const same = (listed: IHubstaffRunIssue) =>
 		listed.entity === issue.entity && listed.sourceId === issue.sourceId && listed.reason === issue.reason;
