@@ -4,9 +4,9 @@ import { NbDialogService, NbButtonModule, NbIconModule } from '@nebular/theme';
 import { filter, Observable, of, tap } from 'rxjs';
 import { ElectronService } from '../../../electron/services';
 import { ToastrNotificationService } from '../../../services';
-import { TaskSelectorService } from '../../../shared/features/task-selector/+state/task-selector.service';
 import { TasksComponent } from '../../../tasks/tasks.component';
 import { TaskDetailComponent } from '../../task-render/task-detail/task-detail.component';
+import { TaskTableQuery } from '../+state/task-table.query';
 import { ActionButtonQuery } from './+state/action-button.query';
 import { ActionButton, ActionButtonStore } from './+state/action-button.store';
 import { AsyncPipe } from '@angular/common';
@@ -23,7 +23,8 @@ export class ActionButtonComponent {
 	constructor(
 		private readonly toastrService: ToastrNotificationService,
 		private readonly electronService: ElectronService,
-		private readonly taskSelectorService: TaskSelectorService,
+		// The row selected in the table, whose details the button opens; the timer's selection is the timer's own
+		private readonly taskTableQuery: TaskTableQuery,
 		private readonly actionButtonStore: ActionButtonStore,
 		private readonly actionButtonQuery: ActionButtonQuery,
 		private readonly dialogService: NbDialogService
@@ -46,7 +47,7 @@ export class ActionButtonComponent {
 		this.dialogService
 			.open(TaskDetailComponent, {
 				context: {
-					task: this.taskSelectorService.selected as any
+					task: this.taskTableQuery.selected as any
 				},
 				backdropClass: 'backdrop-blur'
 			})
@@ -74,7 +75,7 @@ export class ActionButtonComponent {
 		}
 	}
 	public get task$(): Observable<ITask> {
-		return this.taskSelectorService.selected$;
+		return this.taskTableQuery.selected$;
 	}
 
 	public get showHiddenButton$(): Observable<boolean> {
