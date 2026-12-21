@@ -1,10 +1,18 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+	BadRequestException,
+	ConflictException,
+	ForbiddenException,
+	Injectable,
+	NotFoundException
+} from '@nestjs/common';
+import { GauzyAIService } from '@gauzy/plugin-integration-ai';
 import { CommandBus } from '@nestjs/cqrs';
 import { DeleteResult, SelectQueryBuilder } from 'typeorm';
 import { isNotEmpty } from 'class-validator';
 import {
 	ID,
 	IEmployeePresetInput,
+	IEmployeeUpworkJobsSearchCriterion,
 	IGetJobPresetCriterionInput,
 	IGetJobPresetInput,
 	IGetMatchingCriterions,
@@ -22,6 +30,8 @@ import {
 } from '@gauzy/core';
 import { prepareSQLQuery as p } from '@gauzy/core';
 import { JobPreset } from './job-preset.entity';
+import { employeeCriteriaTarget } from './employee-criteria-target';
+import { criterionOrganization, syncSavedCriteria } from './commands/handlers/sync-saved-criteria';
 import { jobPresetListQuery } from './job-preset-list.query';
 import {
 	CreateJobPresetCommand,
@@ -36,15 +46,21 @@ import { TypeOrmEmployeeUpworkJobsSearchCriterionRepository } from './repository
 
 @Injectable()
 export class JobPresetService extends TenantAwareCrudService<JobPreset> {
+	private readonly commandBus: CommandBus;
+	private readonly gauzyAIService: GauzyAIService;
+
 	constructor(
 		readonly typeOrmJobPresetRepository: TypeOrmJobPresetRepository,
 		readonly mikroOrmJobPresetRepository: MikroOrmJobPresetRepository,
 		private readonly typeOrmJobPresetUpworkJobSearchCriterionRepository: TypeOrmJobPresetUpworkJobSearchCriterionRepository,
 		private readonly typeOrmEmployeeUpworkJobsSearchCriterionRepository: TypeOrmEmployeeUpworkJobsSearchCriterionRepository,
 		private readonly typeOrmEmployeeRepository: TypeOrmEmployeeRepository,
-		private readonly commandBus: CommandBus
+		commandBus: CommandBus,
+		gauzyAIService: GauzyAIService
 	) {
 		super(typeOrmJobPresetRepository, mikroOrmJobPresetRepository);
+		this.commandBus = commandBus;
+		this.gauzyAIService = gauzyAIService;
 	}
 
 	/**
@@ -70,13 +86,17 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 	 */
 	public async getAll(request?: IGetJobPresetInput) {
 		// Tenant ID is required for the query
-		const tenantId = RequestContext.currentTenantId() || request?.tenantId;
+		const tenantId = this.requireTenantId();
 		// Extract parameters from the request object
 		let { organizationId, search, employeeId } = request || {};
 
 		// If the user does not have the permission to change selected employee, use the current employee ID
 		if (!RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)) {
 			employeeId = RequestContext.currentEmployeeId();
+		}
+		if (employeeId) {
+			const { employee } = await this.criteriaOwner(employeeId, organizationId);
+			organizationId = employee.organizationId;
 		}
 
 		switch (this.ormType) {
@@ -141,11 +161,12 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 	 * @returns A Promise that resolves to the retrieved job preset.
 	 */
 	public async get(id: ID, request?: IGetJobPresetCriterionInput) {
+		const selected = request?.employeeId ? await this.criteriaOwner(request.employeeId) : undefined;
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
 				// MikroORM: Use repository find with populate (a preset of another tenant is not found)
 				const populate = ['jobPresetCriterions'] as any[];
-				if (request?.employeeId) {
+				if (selected) {
 					populate.push('employeeCriterions');
 				}
 
@@ -154,9 +175,12 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 				});
 
 				// Filter employeeCriterions by employeeId if needed
-				if (request?.employeeId && result?.employeeCriterions) {
+				if (selected && result?.employeeCriterions) {
 					result.employeeCriterions = (result.employeeCriterions as any).filter(
-						(ec: any) => ec.employeeId === request.employeeId
+						(ec: IEmployeeUpworkJobsSearchCriterion) =>
+							ec.employeeId === selected.employee.id &&
+							ec.tenantId === selected.employee.tenantId &&
+							(ec.organizationId == null || ec.organizationId === selected.employee.organizationId)
 					);
 				}
 
@@ -171,13 +195,14 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 				query.leftJoinAndSelect(`${query.alias}.jobPresetCriterions`, 'jobPresetCriterions');
 
 				// Left join employee criterions if employeeId is provided in the request
-				if (request?.employeeId) {
-					const { employeeId } = request;
+				if (selected) {
+					const { id: employeeId, organizationId } = selected.employee;
 					query.leftJoinAndSelect(
 						`${query.alias}.employeeCriterions`,
 						'employeeCriterions',
-						'employeeCriterions.employeeId = :employeeId AND employeeCriterions.tenantId = :tenantId',
-						{ employeeId, tenantId }
+						'employeeCriterions.employeeId = :employeeId AND employeeCriterions.tenantId = :tenantId ' +
+							'AND (employeeCriterions.organizationId = :organizationId OR employeeCriterions.organizationId IS NULL)',
+						{ employeeId, tenantId, organizationId }
 					);
 				}
 
@@ -204,16 +229,25 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 		});
 	}
 
+	/** Scope reads and removals to the same employee as the save handlers. */
+	private async criteriaOwner(employeeId: ID, requestedOrganization?: ID) {
+		const where = employeeCriteriaTarget(employeeId, requestedOrganization);
+		const { tenantId, organizationId } = where;
+		const employee = await this.typeOrmEmployeeRepository.findOne({ where });
+		if (!employee) throw new NotFoundException('Employee not found in the selected organization.');
+		return { employee, scope: { employeeId, tenantId, organizationId: criterionOrganization(organizationId) } };
+	}
+
 	/**
 	 * Retrieves employee criteria based on the provided input.
 	 * @param input The input data for retrieving employee criteria.
 	 * @returns A Promise that resolves to the employee criteria matching the input.
 	 */
 	public async getEmployeeCriterion(input: IGetMatchingCriterions) {
+		const { scope } = await this.criteriaOwner(input.employeeId);
 		return await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.findBy({
 			...(input.jobPresetId ? { jobPresetId: input.jobPresetId } : {}),
-			employeeId: input.employeeId,
-			tenantId: this.requireTenantId()
+			...scope
 		});
 	}
 
@@ -254,7 +288,7 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 	async getEmployeePreset(employeeId: ID): Promise<IJobPreset[]> {
 		// Find the employee with the specified ID and include jobPresets relation
 		const employee = await this.typeOrmEmployeeRepository.findOne({
-			where: { id: employeeId, tenantId: this.requireTenantId() },
+			where: employeeCriteriaTarget(employeeId),
 			relations: parseFindOptionsRelations(['customFields.jobPresets'])
 		});
 		if (!employee) {
@@ -282,12 +316,17 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 	 * @returns A Promise that resolves to the result of the deletion operation.
 	 */
 	async deleteEmployeeCriterion(creationId: string, employeeId: string): Promise<DeleteResult> {
-		// Delete the employee criterion with the specified ID associated with the employee ID
-		return await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.delete({
-			id: creationId,
-			employeeId: employeeId,
-			tenantId: this.requireTenantId()
-		});
+		if (!creationId) throw new BadRequestException('Criterion ID is required.');
+		const { employee, scope } = await this.criteriaOwner(employeeId);
+		const repository = this.typeOrmEmployeeUpworkJobsSearchCriterionRepository;
+		const result = await repository.delete({ id: creationId, ...scope });
+		if (result.affected === 0) throw new NotFoundException('Employee criterion not found.');
+		if (result.affected !== 1)
+			throw new ConflictException('Could not confirm local removal. Refresh the criteria.');
+		// A confirmed removal can intentionally leave no active rows. The usual scoped approval
+		// and revision gates still apply, and a failed receipt must not trigger a repeat deletion.
+		await syncSavedCriteria(this.gauzyAIService, employee, repository, true);
+		return result;
 	}
 
 	/**

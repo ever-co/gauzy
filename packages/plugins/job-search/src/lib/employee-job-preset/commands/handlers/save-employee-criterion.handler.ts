@@ -1,8 +1,9 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { GauzyAIService } from '@gauzy/plugin-integration-ai';
-import { IMatchingCriterions, PermissionsEnum } from '@gauzy/contracts';
-import { RequestContext, TypeOrmEmployeeRepository } from '@gauzy/core';
+import { IMatchingCriterions } from '@gauzy/contracts';
+import { TypeOrmEmployeeRepository } from '@gauzy/core';
+import { employeeCriteriaWriteTarget } from '../../employee-criteria-target';
 import { EmployeeUpworkJobsSearchCriterion } from '../../employee-upwork-jobs-search-criterion.entity';
 import { SaveEmployeeCriterionCommand } from '../save-employee-criterion.command';
 import { TypeOrmEmployeeUpworkJobsSearchCriterionRepository } from '../../repository/type-orm-employee-upwork-jobs-search-criterion.repository';
@@ -26,35 +27,16 @@ export class SaveEmployeeCriterionHandler implements ICommandHandler<SaveEmploye
 	public async execute(command: SaveEmployeeCriterionCommand): Promise<IMatchingCriterions> {
 		const { input } = command;
 
-		// The caller's tenant, and no other: every write below goes through a raw repository
-		input.tenantId = RequestContext.currentTenantId();
-
-		// If the current user has the permission to change the selected employee, use their ID
-		if (!RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)) {
-			input.employeeId = RequestContext.currentEmployeeId();
-		}
-		// Every lookup below is a raw repository query keyed on employeeId; an empty id must fail here
-		// rather than turn into an unscoped query (a null key used to be dropped from the SQL).
-		if (!input.employeeId) {
-			throw new BadRequestException('employeeId is required');
-		}
-		const { tenantId } = input;
-		if (!tenantId) {
-			throw new ForbiddenException('Tenant context is required');
-		}
-
-		// The employee must exist IN THIS TENANT before anything is persisted for them (raw repository —
-		// scope explicitly). Its organization fills a missing organizationId.
-		const employee = await this.typeOrmEmployeeRepository.findOne({
-			where: { id: input.employeeId, tenantId }
-		});
+		const where = employeeCriteriaWriteTarget(input);
+		const { id: employeeId, tenantId, organizationId } = where;
+		const employee = await this.typeOrmEmployeeRepository.findOne({ where });
 		if (!employee) {
-			throw new NotFoundException(`Employee with id ${input.employeeId} not found`);
+			throw new NotFoundException('Employee not found in the selected organization.');
 		}
-		if (input.organizationId && input.organizationId !== employee.organizationId) {
-			throw new ForbiddenException('Employee organization does not match');
+		for (const id of [input.id, input.jobPresetId, input.categoryId, input.occupationId]) {
+			if (id != null && (typeof id !== 'string' || !id.trim()))
+				throw new BadRequestException('Invalid criterion reference.');
 		}
-		input.organizationId = employee.organizationId;
 
 		// A preset must be one of this tenant, and an id may only name one of this employee's own criteria: the
 		// raw `save` below updates whatever row the id names, in any tenant, and moves it into this one
@@ -68,7 +50,7 @@ export class SaveEmployeeCriterionHandler implements ICommandHandler<SaveEmploye
 			input.id &&
 			!(await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.findOneBy({
 				id: input.id,
-				employeeId: input.employeeId,
+				employeeId,
 				organizationId: criterionOrganization(employee.organizationId),
 				tenantId
 			}))
@@ -76,8 +58,20 @@ export class SaveEmployeeCriterionHandler implements ICommandHandler<SaveEmploye
 			throw new NotFoundException('Employee job search criterion not found');
 		}
 
-		// Create criteria
-		const creation = new EmployeeUpworkJobsSearchCriterion(input);
+		// TypeORM can take a foreign key from a nested relation in preference to the scalar ID.
+		// Never pass request-supplied relations or ownership fields to the raw save.
+		const { id, jobPresetId, categoryId, occupationId, keyword, jobType } = input;
+		const creation = new EmployeeUpworkJobsSearchCriterion({
+			id,
+			jobPresetId,
+			categoryId,
+			occupationId,
+			keyword,
+			jobType,
+			employeeId,
+			tenantId,
+			organizationId
+		});
 		const saved = await this.typeOrmEmployeeUpworkJobsSearchCriterionRepository.save(creation);
 
 		await syncSavedCriteria(

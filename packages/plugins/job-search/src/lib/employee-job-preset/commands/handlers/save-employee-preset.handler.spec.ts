@@ -13,6 +13,7 @@ jest.mock('@gauzy/core', () => {
 		TenantOrganizationBaseEntity,
 		RequestContext: {
 			currentTenantId: () => 'tenant-1',
+			currentOrganizationId: () => 'org',
 			hasPermission: () => true,
 			currentEmployeeId: () => null,
 			currentUser: () => null
@@ -99,7 +100,7 @@ describe('save handlers and optional criteria synchronization', () => {
 		organizationId: 'org',
 		customFields: { jobPresets: [] }
 	};
-	function setup(kind: string) {
+	function setup(kind: string, organizationId?: string) {
 		const sync = jest.fn();
 		const service = { replaceEmployeeSearchCriteria: sync };
 		const criteria = {
@@ -131,7 +132,11 @@ describe('save handlers and optional criteria synchronization', () => {
 							criteria as never,
 							service as never
 						).execute(
-							new SaveEmployeePresetCommand({ employeeId: 'staff', jobPresetIds: ['preset'] } as never)
+							new SaveEmployeePresetCommand({
+								employeeId: 'staff',
+								jobPresetIds: ['preset'],
+								organizationId
+							} as never)
 						)
 				: () =>
 						new SaveEmployeeCriterionHandler(
@@ -142,12 +147,40 @@ describe('save handlers and optional criteria synchronization', () => {
 						).execute(
 							new SaveEmployeeCriterionCommand({
 								employeeId: 'staff',
+								organizationId,
 								jobPresetId: 'preset',
 								keyword: 'one'
 							} as never)
 						);
-		return { save, sync, criteria, presets, committed: () => committed };
+		return { save, sync, criteria, presets, employees, committed: () => committed };
 	}
+
+	it.each(['preset', 'criterion'])(
+		'rejects a conflicting organization before looking up or writing a %s',
+		async (kind) => {
+			const { save, sync, criteria, employees } = setup(kind, 'foreign-org');
+			await expect(save()).rejects.toMatchObject({ status: 403 });
+			expect(employees.findOne).not.toHaveBeenCalled();
+			expect(criteria.save).not.toHaveBeenCalled();
+			expect(criteria.delete).not.toHaveBeenCalled();
+			expect(sync).not.toHaveBeenCalled();
+		}
+	);
+
+	it.each(['preset', 'criterion'])(
+		'scopes a %s to the authenticated organization even without one in the body',
+		async (kind) => {
+			const { save, employees, sync, criteria } = setup(kind);
+			employees.findOne.mockResolvedValueOnce(null);
+			await expect(save()).rejects.toMatchObject({ status: 404 });
+			expect(employees.findOne).toHaveBeenCalledWith(
+				expect.objectContaining({ where: { id: 'staff', tenantId: 'tenant-1', organizationId: 'org' } })
+			);
+			expect(criteria.delete).not.toHaveBeenCalled();
+			expect(criteria.save).not.toHaveBeenCalled();
+			expect(sync).not.toHaveBeenCalled();
+		}
+	);
 
 	it('rejects unloaded or cross-tenant preset rows before local replacement or dispatch', async () => {
 		for (const children of [undefined, [{ tenantId: 'other' }]]) {

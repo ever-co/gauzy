@@ -1,9 +1,9 @@
 import { In } from 'typeorm';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { PermissionsEnum } from '@gauzy/contracts';
 import { GauzyAIService } from '@gauzy/plugin-integration-ai';
-import { parseFindOptionsRelations, RequestContext, TypeOrmEmployeeRepository } from '@gauzy/core';
+import { parseFindOptionsRelations, TypeOrmEmployeeRepository } from '@gauzy/core';
+import { employeeCriteriaWriteTarget } from '../../employee-criteria-target';
 import { EmployeeUpworkJobsSearchCriterion } from '../../employee-upwork-jobs-search-criterion.entity';
 import { JobPreset } from '../../job-preset.entity';
 import { SaveEmployeePresetCommand } from '../save-employee-preset.command';
@@ -29,29 +29,16 @@ export class SaveEmployeePresetHandler implements ICommandHandler<SaveEmployeePr
 	 */
 	public async execute(command: SaveEmployeePresetCommand): Promise<JobPreset[]> {
 		const { input } = command;
-		const tenantId = RequestContext.currentTenantId();
-
-		// Resolve the target employee fail-closed. A caller without CHANGE_SELECTED_EMPLOYEE may only
-		// touch their own record; everyone else must name a real employee of their own tenant. Every
-		// repository call below is a RAW TypeORM lookup, and `{ employeeId }` with a null value used to
-		// be dropped from the SQL — the delete below then became an unfiltered DELETE of every tenant's
-		// search criteria (GHSA-44pv-34gx-q9p4 class), so the id must never be empty here.
-		const employeeId = RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)
-			? input.employeeId
-			: (RequestContext.currentEmployeeId() ?? RequestContext.currentUser()?.employeeId);
-		if (!employeeId) {
-			throw new BadRequestException('employeeId is required');
-		}
-		if (!tenantId) {
-			throw new ForbiddenException('Tenant context is required');
-		}
+		// Validate the full target before the raw criteria replacement in the transaction below.
+		const where = employeeCriteriaWriteTarget(input);
+		const { id: employeeId, tenantId } = where;
 		if (!Array.isArray(input.jobPresetIds) || input.jobPresetIds.length === 0) {
 			throw new BadRequestException('jobPresetIds is required');
 		}
 
 		// Find the employee with related data — scoped to the caller's tenant.
 		let employee = await this._typeOrmEmployeeRepository.findOne({
-			where: { id: employeeId, tenantId },
+			where,
 			relations: parseFindOptionsRelations(['customFields.jobPresets'])
 		});
 		if (!employee) {
@@ -99,7 +86,11 @@ export class SaveEmployeePresetHandler implements ICommandHandler<SaveEmployeePr
 		await this._typeOrmEmployeeRepository.manager.transaction(async (manager) => {
 			await manager.save(employee);
 			const criteria = manager.getRepository(EmployeeUpworkJobsSearchCriterion);
-			await criteria.delete({ employeeId, tenantId, organizationId: criterionOrganization(employee.organizationId) });
+			await criteria.delete({
+				employeeId,
+				tenantId,
+				organizationId: criterionOrganization(employee.organizationId)
+			});
 			await criteria.save(employeeCriterions);
 		});
 		await syncSavedCriteria(
@@ -111,7 +102,7 @@ export class SaveEmployeePresetHandler implements ICommandHandler<SaveEmployeePr
 
 		// Find the employee with related data
 		employee = await this._typeOrmEmployeeRepository.findOne({
-			where: { id: employeeId, tenantId },
+			where,
 			relations: parseFindOptionsRelations(['customFields.jobPresets'])
 		});
 

@@ -7,13 +7,9 @@ import { Observable, defer, firstValueFrom } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import {
 	CreateEmployeeJobApplication,
-	User,
-	Employee,
 	EmployeeJobPostsQuery,
 	EmployeeQuery,
-	UpdateEmployee,
 	UpdateEmployeeJobPost,
-	UserConnection,
 	Query,
 	TenantConnection,
 	UpdateTenantApiKey,
@@ -42,7 +38,8 @@ import {
 	IEmployeeJobsStatistics
 } from '@gauzy/contracts';
 import { RequestConfigProvider } from './request-config.provider';
-import { replaceCriteria, type LoadCriteria } from './criteria-transfer';
+import { IntegrationTenantService } from '@gauzy/core';
+import { criteriaCredentials, replaceCriteria, type LoadCriteria } from './criteria-transfer';
 import { AxiosRequestHeaders, HttpMethodEnum } from './configuration.interface';
 
 /**
@@ -113,11 +110,17 @@ export class GauzyAIService {
 		return result as ApolloClient.MutateResult<TData>;
 	}
 
+	private readonly _requestConfigProvider: RequestConfigProvider;
+	private readonly integrationTenants: IntegrationTenantService;
+
 	constructor(
 		private readonly _configService: ConfigService,
 		private readonly _http: HttpService,
-		private readonly _requestConfigProvider: RequestConfigProvider
+		requestConfigProvider: RequestConfigProvider,
+		integrationTenants: IntegrationTenantService
 	) {
+		this._requestConfigProvider = requestConfigProvider;
+		this.integrationTenants = integrationTenants;
 		this.init();
 	}
 
@@ -256,62 +259,16 @@ export class GauzyAIService {
 		return [];
 	}
 
-	/**
-	 * Updates in Gauzy AI if given Employee looking for a jobs or not.
-	 * If not looking, Gauzy AI will NOT return jobs for such employee and will NOT crawl sources for jobs for such employee
-	 * @param employeeId
-	 * @param isJobSearchActive
-	 */
-	public async updateEmployeeStatus({
-		employeeId,
-		tenantId,
-		organizationId,
-		isJobSearchActive
-	}: {
+	/** @deprecated Local availability changes do not authorize remote activation. False means skipped. */
+	public updateEmployeeStatus(input: {
 		employeeId: string;
 		userId: string;
 		tenantId: string;
 		organizationId: string;
 		isJobSearchActive: boolean;
 	}): Promise<boolean> {
-		if (this._client == null) {
-			return false;
-		}
-
-		// First we need to get employee id because we have only externalId
-		const gauzyAIEmployeeId = await this.getEmployeeGauzyAIId(employeeId);
-
-		const update: UpdateEmployee = {
-			externalEmployeeId: employeeId,
-			externalTenantId: tenantId,
-			externalOrgId: organizationId,
-			isActive: isJobSearchActive,
-			isArchived: !isJobSearchActive
-		};
-
-		const updateEmployeeMutation: DocumentNode<any> = gql`
-			mutation updateOneEmployee($input: UpdateOneEmployeeInput!) {
-				updateOneEmployee(input: $input) {
-					externalEmployeeId
-					externalTenantId
-					externalOrgId
-					isActive
-					isArchived
-				}
-			}
-		`;
-
-		await this.mutate({
-			mutation: updateEmployeeMutation,
-			variables: {
-				input: {
-					id: gauzyAIEmployeeId,
-					update: update
-				}
-			}
-		});
-
-		return true;
+		void input;
+		return Promise.resolve(false);
 	}
 
 	/**
@@ -596,7 +553,7 @@ export class GauzyAIService {
 				employee,
 				criteria,
 				this._configService.get<string>('gauzyAI.gauzyAIRESTEndpoint'),
-				() => this._requestConfigProvider.getConfig()
+				() => criteriaCredentials(this.integrationTenants, employee)
 			);
 		} catch {
 			this._logger.warn('Employee search criteria synchronization was not confirmed.');
@@ -604,79 +561,10 @@ export class GauzyAIService {
 		}
 	}
 
-	/**
-	 * Creates employees in Gauzy AI if not exists yet. If exists, updates fields, including externalEmployeeId
-	 * How it works:
-	 * - search done externalEmployeeId field first in Gauzy AI to be equal to Gauzy employee Id.
-	 * - if no record found in Gauzy AI, it search Gauzy AI employees records by employee name
-	 * - if no record found in Gauzy AI, it creates new employee in Gauzy AI
-	 *
-	 * @param employees
-	 */
-	public async syncEmployees(employees: IEmployee[]): Promise<boolean> {
-		if (this._client == null) {
-			return false;
-		}
-		try {
-			await Promise.all(
-				employees.map(async (employee) => {
-					try {
-						try {
-							/** */
-							const gauzyAIUser: User = await this.syncUser({
-								firstName: employee.user.firstName,
-								lastName: employee.user.lastName,
-								email: employee.user.email,
-								username: employee.user.username,
-								hash: employee.user.hash,
-								externalTenantId: employee.user.tenantId,
-								externalUserId: employee.user.id,
-								isActive: employee.isActive,
-								isArchived: !employee.isActive
-							});
-
-							try {
-								/**  */
-								await this.syncEmployee({
-									externalEmployeeId: employee.id,
-									externalTenantId: employee.tenantId,
-									externalOrgId: employee.organizationId,
-									upworkOrganizationId: employee.organization.upworkOrganizationId,
-									upworkOrganizationName: employee.organization.upworkOrganizationName,
-									upworkId: employee.upworkId,
-									linkedInId: employee.linkedInId,
-									isActive: employee.isActive,
-									isArchived: !employee.isActive,
-									firstName: employee.user.firstName,
-									lastName: employee.user.lastName,
-									userId: gauzyAIUser.id
-								});
-							} catch (error) {
-								this._logger.warn('Employee synchronization failed.');
-
-								// Use this (using the "options" parameter):
-								throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
-							}
-						} catch (error) {
-							this._logger.warn('User synchronization failed.');
-
-							// Use this (using the "options" parameter):
-							throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
-						}
-					} catch (error) {
-						// Handle errors for each employee if necessary
-						this._logger.warn('Employee update failed.');
-
-						// Use this (using the "options" parameter):
-						throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
-					}
-				})
-			);
-			return true;
-		} catch {
-			this._logger.warn('Employee synchronization failed.');
-			return false;
-		}
+	/** @deprecated Employee provisioning is disabled. Return false without reading any profile fields. */
+	public syncEmployees(employees: IEmployee[]): Promise<boolean> {
+		void employees;
+		return Promise.resolve(false);
 	}
 
 	/**
@@ -1122,267 +1010,6 @@ export class GauzyAIService {
 		} catch {
 			this._logger.warn('Gauzy AI Endpoints are not configured in the environment');
 			this._client = null;
-		}
-	}
-
-	/** Sync Employee between Gauzy and Gauzy AI
-	 *  Creates new Employee in Gauzy AI if it's not yet exists there yet (it try to find by externalEmployeeId field value or by name)
-	 *  Update existed Gauzy AI Employee record with new data from Gauzy DB
-	 */
-	private async syncEmployee(employee: Employee): Promise<Employee> {
-		try {
-			// First, let's search by employee.externalEmployeeId (which is Gauzy employeeId)
-			let employeesQuery: DocumentNode<EmployeeQuery> = gql`
-				query employeeByExternalEmployeeId($externalEmployeeIdFilter: String!) {
-					employees(filter: { externalEmployeeId: { eq: $externalEmployeeIdFilter } }) {
-						edges {
-							node {
-								id
-								externalEmployeeId
-							}
-						}
-						totalCount
-					}
-				}
-			`;
-
-			let employeesQueryResult: ApolloClient.QueryResult<EmployeeQuery> = await this.query<EmployeeQuery>({
-				query: employeesQuery,
-				variables: {
-					externalEmployeeIdFilter: employee.externalEmployeeId
-				}
-			});
-
-			let employeesResponse = employeesQueryResult.data.employees.edges;
-
-			let isAlreadyCreated = employeesResponse.length > 0;
-
-			if (!isAlreadyCreated) {
-				// OK, so we can't find by employee.externalEmployeeId value, let's try to search by name
-
-				employeesQuery = gql`
-					query employeeByName($firstNameFilter: String!, $lastNameFilter: String!) {
-						employees(filter: { firstName: { eq: $firstNameFilter }, lastName: { eq: $lastNameFilter } }) {
-							edges {
-								node {
-									id
-									firstName
-									lastName
-									externalEmployeeId
-								}
-							}
-							totalCount
-						}
-					}
-				`;
-
-				employeesQueryResult = await this.query<EmployeeQuery>({
-					query: employeesQuery,
-					variables: {
-						firstNameFilter: employee.firstName,
-						lastNameFilter: employee.lastName
-					}
-				});
-
-				employeesResponse = employeesQueryResult.data.employees.edges;
-
-				isAlreadyCreated = employeesResponse.length > 0;
-
-				if (!isAlreadyCreated) {
-					const createEmployeeMutation: DocumentNode<any> = gql`
-						mutation createOneEmployee($input: CreateOneEmployeeInput!) {
-							createOneEmployee(input: $input) {
-								id
-								externalEmployeeId
-								externalTenantId
-								externalOrgId
-								upworkOrganizationId
-								upworkOrganizationName
-								upworkId
-								linkedInId
-								firstName
-								lastName
-								userId
-							}
-						}
-					`;
-					try {
-						const newEmployee = await this.mutate({
-							mutation: createEmployeeMutation,
-							variables: {
-								input: {
-									employee
-								}
-							}
-						});
-						return <Employee>newEmployee.data.createOneEmployee;
-					} catch {
-						this._logger.warn('Employee creation failed.');
-					}
-				}
-			}
-
-			// update record of employee
-			const id = employeesResponse[0].node.id;
-
-			const updateEmployeeMutation: DocumentNode<any> = gql`
-				mutation updateOneEmployee($input: UpdateOneEmployeeInput!) {
-					updateOneEmployee(input: $input) {
-						externalEmployeeId
-						externalTenantId
-						externalOrgId
-						upworkOrganizationId
-						upworkOrganizationName
-						upworkId
-						linkedInId
-						isActive
-						isArchived
-						firstName
-						lastName
-						userId
-					}
-				}
-			`;
-
-			await this.mutate({
-				mutation: updateEmployeeMutation,
-				variables: {
-					input: {
-						id: id,
-						update: employee
-					}
-				}
-			});
-
-			return <Employee>employeesResponse[0].node;
-		} catch (error) {
-			this._logger.warn('Employee synchronization failed.');
-			throw new BadRequestException(error?.message);
-		}
-	}
-
-	/**
-	 * Sync User between Gauzy and Gauzy AI
-	 * Creates new User in Gauzy AI if it's not yet exists there yet (it try to find by externalUserId field value or by email)
-	 * Update existed Gauzy AI User record with new data from Gauzy DB
-	 */
-	private async syncUser(user: User) {
-		// First, let's search by user.externalUserId & user.externalTenantId (which is Gauzy userId)
-		let userFilterByExternalFieldsQuery: DocumentNode<UserConnection> = gql`
-			query userFilterByExternalFieldsQuery($externalUserIdFilter: String!, $externalTenantIdFilter: String!) {
-				users(
-					filter: {
-						externalUserId: { eq: $externalUserIdFilter }
-						externalTenantId: { eq: $externalTenantIdFilter }
-					}
-				) {
-					edges {
-						node {
-							id
-							email
-							username
-							externalUserId
-							externalTenantId
-						}
-					}
-					totalCount
-				}
-			}
-		`;
-
-		let usersQueryResult: ApolloClient.QueryResult<Query> = await this.query<Query>({
-			query: userFilterByExternalFieldsQuery,
-			variables: {
-				externalUserIdFilter: user.externalUserId,
-				externalTenantIdFilter: user.externalTenantId
-			}
-		});
-
-		try {
-			// Check if there are any GraphQL errors
-			if (graphQLErrorsOf(usersQueryResult).length > 0) {
-				// Handle GraphQL errors
-				const [error] = graphQLErrorsOf(usersQueryResult);
-				// You can also access error.extensions for additional error details
-
-				// Use this (using the "options" parameter):
-				throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
-			}
-			// Process the query result if successful
-			// You can access the data via usersQueryResult.data
-			let usersResponse = usersQueryResult.data.users.edges;
-			let isAlreadyCreated = usersQueryResult.data.users.totalCount > 0;
-
-			if (!isAlreadyCreated) {
-				/** Create record of user */
-				try {
-					const createOneUserMutation: DocumentNode<any> = gql`
-						mutation createOneUser($input: CreateOneUserInput!) {
-							createOneUser(input: $input) {
-								id
-								firstName
-								lastName
-								email
-								username
-								hash
-								externalTenantId
-								externalUserId
-								isActive
-								isArchived
-							}
-						}
-					`;
-					const newUser = await this.mutate({
-						mutation: createOneUserMutation,
-						variables: {
-							input: {
-								user
-							}
-						}
-					});
-					return <User>newUser.data.createOneUser;
-				} catch {
-					this._logger.warn('User creation failed.');
-				}
-			}
-
-			/** Update record of user */
-			try {
-				const id = usersResponse[0].node.id;
-				const updateUserMutation: DocumentNode<any> = gql`
-					mutation updateOneUser($input: UpdateOneUserInput!) {
-						updateOneUser(input: $input) {
-							id
-							firstName
-							lastName
-							email
-							username
-							hash
-							externalTenantId
-							externalUserId
-							isActive
-							isArchived
-						}
-					}
-				`;
-				const updateUserResponse = await this.mutate({
-					mutation: updateUserMutation,
-					variables: {
-						input: {
-							id: id,
-							update: user
-						}
-					}
-				});
-				return <User>updateUserResponse.data.updateOneUser;
-			} catch {
-				this._logger.warn('User update failed.');
-			}
-		} catch (error) {
-			// Handle other types of errors (e.g., network errors)
-			this._logger.warn('User synchronization failed.');
-			// Use this (using the "options" parameter):
-			throw new HttpException(error?.message, HttpStatus.BAD_REQUEST);
 		}
 	}
 

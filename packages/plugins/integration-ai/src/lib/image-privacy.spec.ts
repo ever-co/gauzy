@@ -53,6 +53,21 @@ it('keeps protected reviews registered without a screenshot event subscriber or 
 	const paths = forRoutes.mock.calls[0].map((route: { path: string }) => route.path);
 	expect(paths).toContain('/employee-job');
 	expect(paths).not.toContain('/timesheet/screenshot');
+	expect(paths).not.toContain('/job-preset');
+	expect(paths).not.toContain('/employee-job/:id/job-search-status');
+	expect(paths.some((path: string) => path.startsWith('/job-preset/employee'))).toBe(false);
+});
+
+it('skips legacy profile and activation calls without inspecting employees or credentials', async () => {
+	const read = jest.fn(() => {
+		throw new Error('Legacy profile read');
+	});
+	const service = Object.assign(Object.create(GauzyAIService.prototype), {
+		_client: {}, query: read, mutate: read, syncUser: read, syncEmployee: read
+	});
+	await expect(service.syncEmployees(new Proxy([], { get: read }))).resolves.toBe(false);
+	await expect(service.updateEmployeeStatus(new Proxy({}, { get: read }))).resolves.toBe(false);
+	expect(read).not.toHaveBeenCalled();
 });
 
 it('refuses a legacy image before reading or sending the file', async () => {
