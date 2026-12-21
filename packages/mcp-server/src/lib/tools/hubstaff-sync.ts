@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { apiClient } from '../common/api-client';
 import { explained } from '../common/error-utils';
-import { registerReadTool, registerWriteTool, WritePreview } from './tool-conventions';
+import { registerReadTool, registerWriteTool, WriteCommitContext, WritePreview } from './tool-conventions';
 import { ToolArgs } from './tool-helper';
 import { TOOL_HINTS } from './tool-hints';
 import { McpToolRoute } from './tool-metadata';
@@ -25,6 +25,9 @@ const RUN_MAX_DAYS = 92;
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
+
+/** The start route refuses an `Idempotency-Key` shorter than this. */
+const SHORTEST_IDEMPOTENCY_KEY = 8;
 
 /** The statuses of a run that has not ended: the start route refuses another run while one is listed. */
 const LIVE_STATUSES: ReadonlySet<string> = new Set(['PENDING', 'RUNNING', 'COMPENSATING']);
@@ -199,9 +202,11 @@ function startWarningsOf(state: SyncStateRow, runs: RunRow[], args: StartRunArgs
 		warnings.push(planned.refusal);
 	}
 	if (planned?.window?.catchUp) {
+		const { start, end } = planned.window;
 		warnings.push(
-			`The last run ended more than ${RUN_MAX_DAYS} days ago: this run reads the ${RUN_MAX_DAYS} days from its ` +
-				'end, and the next run goes on where this one stops.'
+			`The days to read, from ${start} (the last run's end less the ${state.updateMarginHours}-hour ` +
+				`update margin), are more than the ${RUN_MAX_DAYS} one run reads: this run reads ${start} ` +
+				`to ${end}, and the next run goes on where this one stops.`
 		);
 	}
 	if (state.hubstaffOrganizationId && state.hubstaffOrganizationId !== args.hubstaffOrganizationId) {
@@ -240,8 +245,19 @@ async function previewStartRun(args: StartRunArgs): Promise<WritePreview> {
 	return { effects, warnings: startWarningsOf(state, page?.items ?? [], args, planned) };
 }
 
-function startRun(args: StartRunArgs) {
-	return apiClient.post(`${HUBSTAFF_PATH}/${args.integrationId}/runs`, startBodyOf(args));
+/**
+ * Starts the run, sending the caller's key as the route's `Idempotency-Key`: a start tried again with it, from any
+ * process of this server, answers the first run instead of starting another, as long as the route keeps the key.
+ */
+function startRun(args: StartRunArgs, { idempotencyKey }: WriteCommitContext) {
+	if (idempotencyKey.length < SHORTEST_IDEMPOTENCY_KEY) {
+		throw new Error(
+			`The start route takes an idempotencyKey of at least ${SHORTEST_IDEMPOTENCY_KEY} characters. ` +
+				'Nothing was written.'
+		);
+	}
+	const headers = { 'Idempotency-Key': idempotencyKey };
+	return apiClient.post(`${HUBSTAFF_PATH}/${args.integrationId}/runs`, startBodyOf(args), { headers });
 }
 
 function registerStartRunTool(server: McpServer): void {
@@ -256,7 +272,9 @@ function registerStartRunTool(server: McpServer): void {
 			'full, as the run plans them when it starts, and warns when the route would refuse the run. Calls ' +
 			'POST /integration/hubstaff/:integrationId/runs under INTEGRATION_EDIT, its preview GET ' +
 			'/integration/hubstaff/:integrationId/sync-state and GET /integration/hubstaff/:integrationId/runs ' +
-			'under INTEGRATION_VIEW, where FEATURE_HUBSTAFF_SYNC_RUNS is on.',
+			'under INTEGRATION_VIEW, where FEATURE_HUBSTAFF_SYNC_RUNS is on. The idempotencyKey (at least ' +
+			`${SHORTEST_IDEMPOTENCY_KEY} characters) goes to the route as its Idempotency-Key: a start tried again ` +
+			'with it answers the first run for as long as the route keeps the key (a day).',
 		schema: {
 			integrationId: z
 				.string()
@@ -289,7 +307,7 @@ function registerStartRunTool(server: McpServer): void {
 		},
 		annotations: TOOL_HINTS.destructive,
 		preview: (args) => explained('Could not preview the Hubstaff sync run', () => previewStartRun(args)),
-		commit: (args) => explained('Could not start the Hubstaff sync run', () => startRun(args))
+		commit: (args, context) => explained('Could not start the Hubstaff sync run', () => startRun(args, context))
 	});
 }
 

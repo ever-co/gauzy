@@ -14,6 +14,7 @@ import {
 import { FeatureFlag } from '@gauzy/common';
 import {
 	FeatureFlagGuard,
+	Idempotent,
 	PermissionGuard,
 	Permissions,
 	TenantPermissionGuard,
@@ -154,6 +155,9 @@ export class HubstaffSyncController {
 	@ApiResponse({ status: 409, description: '`HUBSTAFF_SYNC_IN_PROGRESS`: the connection has a live run, named.' })
 	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
 	@UseValidationPipe({ transform: true, whitelist: true })
+	// A start sent again with the same `Idempotency-Key` answers the first run instead of starting another; a start
+	// without one is as before
+	@Idempotent({ scope: 'hubstaff.sync_run.start', resourceType: 'hubstaff_sync_run' })
 	@HttpCode(HttpStatus.ACCEPTED)
 	@Post('/:integrationId/runs')
 	startRun(

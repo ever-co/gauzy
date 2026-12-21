@@ -6,7 +6,7 @@ import { validate } from 'class-validator';
 import { FEATURE_METADATA, PERMISSIONS_METADATA } from '@gauzy/constants';
 import { featureFlagsOf } from '@gauzy/common';
 import { HubstaffSyncMode, PermissionsEnum } from '@gauzy/contracts';
-import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '@gauzy/core';
+import { FeatureFlagGuard, IDEMPOTENT_METADATA_KEY, PermissionGuard, TenantPermissionGuard } from '@gauzy/core';
 import { HubstaffRunStartDTO, HubstaffSyncController, HubstaffSyncOptionsDTO } from './hubstaff-sync.controller';
 
 const handlerOf = (name: keyof HubstaffSyncController) => HubstaffSyncController.prototype[name];
@@ -62,6 +62,15 @@ describe('HubstaffSyncController', () => {
 			code: HttpStatus.OK,
 			permissions: [PermissionsEnum.INTEGRATION_EDIT]
 		});
+	});
+
+	it('answers a start sent again with its Idempotency-Key with the first run, and takes one without', () => {
+		expect(Reflect.getMetadata(IDEMPOTENT_METADATA_KEY, handlerOf('startRun'))).toEqual({
+			scope: 'hubstaff.sync_run.start',
+			resourceType: 'hubstaff_sync_run'
+		});
+		// Cancelling twice cancels once: that route keeps no key
+		expect(Reflect.getMetadata(IDEMPOTENT_METADATA_KEY, handlerOf('cancelRun'))).toBeUndefined();
 	});
 
 	it('hands each run route to the run service', async () => {
