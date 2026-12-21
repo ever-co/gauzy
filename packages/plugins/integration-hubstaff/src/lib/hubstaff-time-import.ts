@@ -293,7 +293,7 @@ export function planExtension(
 				log.startedAt.getTime() < holding.stoppedAt.getTime() &&
 				log.stoppedAt.getTime() > holding.startedAt.getTime()
 		);
-		const finishes = under.length && [holding, ...under].every((log) => !log.locked && !log.edited);
+		const finishes = under.length > 0 && [holding, ...under].every((log) => !log.locked && !log.edited);
 		if (!finishes) {
 			return { kind: 'covered', log: holding };
 		}

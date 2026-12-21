@@ -296,6 +296,22 @@ describe('planExtension — a session never stores the same hours twice, nor cha
 		});
 	});
 
+	it('lists the whole session over a locked or edited log, though another imported log touches it', () => {
+		for (const [stuck, reason] of [
+			[{ locked: true }, HubstaffSessionIssue.LOCKED],
+			[{ edited: true }, HubstaffSessionIssue.EDITED]
+		] as const) {
+			const blocking = log('log-1', '09:00', '09:30', stuck);
+			const touching = log('log-2', '10:00', '10:30');
+
+			expect(planExtension(session('09:20', '10:00'), [blocking, touching])).toEqual({
+				kind: 'skip',
+				reason,
+				logs: [blocking]
+			});
+		}
+	});
+
 	it('changes nothing for a session an approved log already holds', () => {
 		const approved = log('log-1', '09:00', '10:00', { locked: true });
 
