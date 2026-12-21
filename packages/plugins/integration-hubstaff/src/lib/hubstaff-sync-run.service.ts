@@ -528,9 +528,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		// progress is written after the stamp, so a run whose stamp never went through leaves it where it was, and the
 		// next run reads its days again.
 		if (!variables.outcome) {
-			// Only a run that imported everything stamps: with sync runs turned off since, it stamps nothing. A run
-			// that ended early keeps how it ended, the feature on or off: it imports nothing more either way.
-			await this.refuseWhileOff(input);
+			// Sync runs turned off were refused before (see `finish`), outside what tells a failure
 			await this.refuseIfCancelled(context);
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
 			await this.refuseIfCancelled(context);

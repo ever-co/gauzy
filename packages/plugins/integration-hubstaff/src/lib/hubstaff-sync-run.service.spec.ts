@@ -678,6 +678,23 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
 	});
 
+	it('tells no failure when sync runs are turned off once its last step checked them', async () => {
+		// On for the last step's check, off at any check after it
+		hubstaff.importScreenshots.mockImplementationOnce(async () => {
+			features.isFeatureEnabledIn.mockResolvedValueOnce(true).mockResolvedValue(false);
+			return [];
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+		expect(events.runEnded).toHaveBeenCalledTimes(1);
+		expect(events.runEnded.mock.calls[0][3]).toEqual(
+			expect.objectContaining({ outcome: HubstaffRunOutcome.SUCCEEDED })
+		);
+	});
+
 	it('stamps nothing when sync runs were turned off before its last step', async () => {
 		hubstaff.importScreenshots.mockImplementationOnce(async () => {
 			features.isFeatureEnabledIn.mockResolvedValue(false);
