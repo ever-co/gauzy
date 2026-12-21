@@ -308,6 +308,21 @@ describe("TimeLogService.updateManualTime under 'time follows the task's project
 		expect(updates()).toEqual([]);
 	});
 
+	it("files a tracker's edit naming the project its timer started with under the task's project", async () => {
+		// Filed under the task's project when its upload or start came in; its stop sends the pair its timer began with
+		store.addTimeLog('edited', '09:00', '10:00', { taskId: TASK_ID, projectId: TASK_PROJECT_ID });
+
+		// As the edit route reads it
+		await edit({
+			source: TimeLogSourceEnum.DESKTOP,
+			taskId: TASK_ID,
+			projectId: OTHER_PROJECT_ID
+		} as Partial<IManualTimeInput>);
+
+		expect(updates()).toHaveLength(1);
+		expect((updates()[0] as TimeLogUpdateCommand).input.projectId).toBe(TASK_PROJECT_ID);
+	});
+
 	it('accepts an edit keeping the task and the project the entry holds, though the task moved since', async () => {
 		// Saved under the task's former project
 		store.addTimeLog('edited', '09:00', '10:00', { ...MANUAL_ENTRY, taskId: TASK_ID, projectId: OTHER_PROJECT_ID });

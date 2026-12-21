@@ -2817,7 +2817,8 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 
 			// Where the organization files time under the task's project, an edit that leaves work with a task of
 			// another project is refused, unless it keeps the task and the project the entry holds. A field the edit
-			// leaves out keeps its stored value
+			// leaves out keeps its stored value. A tracker's edit is filed under the task's project instead, as its
+			// upload is: the desktop's stop of a timer it ran offline sends the pair its timer started with
 			if (!editsBreak) {
 				const requirements = await requirementsUnderControls(employee.organization, this._features);
 				const edited = {
@@ -2826,7 +2827,16 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 				};
 				const owner = { employeeId: timeLog.employeeId, organizationId: timeLog.organizationId, tenantId };
 				const manager = this.typeOrmTimeLogRepository.manager;
-				await assertTaskInProject(manager, owner, edited, requirements, timeLog);
+				// The app the edit is sent from, as the edit route reads it (`UpdateManualTimeLogDTO.source`)
+				const { source } = request as IManualTimeInput & { source?: string };
+				if (isTrackerSource(source)) {
+					const filing = await projectIdFollowingTask(manager, owner, edited, requirements);
+					if (filing.refiledFromProjectId) {
+						request.projectId = filing.projectId;
+					}
+				} else {
+					await assertTaskInProject(manager, owner, edited, requirements, timeLog);
+				}
 			}
 
 			// An edit made on a read the entry no longer holds (`expectedUpdatedAt`) is refused before anything is cut or
