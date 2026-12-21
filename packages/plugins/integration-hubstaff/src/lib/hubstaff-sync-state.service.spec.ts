@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { HubstaffAuthorizationState, HubstaffSyncMode, IntegrationEnum } from '@gauzy/contracts';
 import { RequestContext } from '@gauzy/core';
+import { FindOperator } from 'typeorm';
 import { checkedSyncOptions, HubstaffSyncStateService } from './hubstaff-sync-state.service';
 
 const CONNECTION = { id: 'connection-1', tenantId: 'tenant-1', organizationId: 'org-1', name: IntegrationEnum.HUBSTAFF };
@@ -48,6 +49,29 @@ describe('checkedSyncOptions', () => {
 	});
 });
 
+/** Whether a stored value meets a condition of `update`, for the operators the service uses. */
+function meets(stored: unknown, condition: unknown): boolean {
+	if (!(condition instanceof FindOperator)) {
+		return stored === condition;
+	}
+	switch (condition.type) {
+		case 'or':
+			return (condition.value as unknown as unknown[]).some((part) => meets(stored, part));
+		case 'isNull':
+			return stored === null || stored === undefined;
+		case 'equal':
+			return stored === condition.value;
+		case 'lessThan':
+			return (
+				stored !== null &&
+				stored !== undefined &&
+				new Date(stored as Date).getTime() < new Date(condition.value as Date).getTime()
+			);
+		default:
+			throw new Error(`No fake for ${condition.type}`);
+	}
+}
+
 describe('HubstaffSyncStateService', () => {
 	let rows: Array<Record<string, unknown>>;
 	let states: {
@@ -69,12 +93,15 @@ describe('HubstaffSyncStateService', () => {
 				rows.push(saved);
 				return saved;
 			}),
-			update: jest.fn(async ({ integrationId, tenantId }, values) =>
-				Object.assign(
-					rows.find((row) => row.integrationId === integrationId && row.tenantId === tenantId) as object,
-					values
-				)
-			)
+			// The row of the connection, when it meets every other condition (a stored date earlier than, or none)
+			update: jest.fn(async ({ integrationId, tenantId, ...conditions }, values) => {
+				const row = rows.find(
+					(candidate) => candidate.integrationId === integrationId && candidate.tenantId === tenantId
+				);
+				if (row && Object.entries(conditions).every(([column, condition]) => meets(row[column], condition))) {
+					Object.assign(row, values);
+				}
+			})
 		};
 		integrationTenants = {
 			findOneByOptions: jest.fn(async ({ where }) => {
@@ -326,6 +353,268 @@ describe('HubstaffSyncStateService', () => {
 			jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-2');
 			await expect(service.updateOptions('connection-1', { linkClientsByName: true })).rejects.toThrow(NotFoundException);
 			expect(states.save).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('recordRun', () => {
+		it("records a connection's runs, each over the one its start read as the latest", async () => {
+			await service.recordRun(CONNECTION as never, 'run-1', null);
+			await service.recordRun(CONNECTION as never, 'run-2', 'run-1');
+
+			expect((await service.stateFor(CONNECTION as never)).lastRunId).toBe('run-2');
+		});
+
+		it("never replaces the record of a start that made the connection's first row meanwhile", async () => {
+			// Both starts found no row; the other one made it first, with its run
+			states.save.mockImplementationOnce(async () => {
+				rows.push({ id: 'state-theirs', ...DEFAULTS, tenantId: 'tenant-1', lastRunId: 'run-2' });
+				throw new Error('duplicate key value violates unique constraint "UQ_hubstaff_sync_state_integration"');
+			});
+
+			await service.recordRun(CONNECTION as never, 'run-1', null);
+
+			expect((await service.stateFor(CONNECTION as never)).lastRunId).toBe('run-2');
+		});
+
+		it('never replaces the record of a run started after one whose start records it late', async () => {
+			await service.recordRun(CONNECTION as never, 'run-1', null);
+			// Run 2's start read run 1 as the latest and stalled; run 3's start read run 1 too, and recorded run 3
+			await service.recordRun(CONNECTION as never, 'run-3', 'run-1');
+			await service.recordRun(CONNECTION as never, 'run-2', 'run-1');
+
+			expect((await service.stateFor(CONNECTION as never)).lastRunId).toBe('run-3');
+		});
+	});
+
+	describe('recordRunEnd', () => {
+		it("keeps a newer run's progress when it made the connection's first row meanwhile", async () => {
+			// A late end of run 1 found no row; run 2's start and end made it first
+			states.save.mockImplementationOnce(async () => {
+				rows.push({
+					id: 'state-theirs',
+					...DEFAULTS,
+					tenantId: 'tenant-1',
+					lastRunId: 'run-2',
+					hubstaffOrganizationId: '7',
+					timeWatermark: at('2026-12-20T00:00:00Z')
+				});
+				throw new Error('duplicate key value violates unique constraint "UQ_hubstaff_sync_state_integration"');
+			});
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-10T00:00:00Z'),
+				hubstaffOrganizationId: '7',
+				runId: 'run-1'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({ lastRunId: 'run-2', timeWatermark: at('2026-12-20T00:00:00Z') })
+			);
+		});
+
+		const at = (iso: string) => new Date(iso);
+
+		it('records where a run ended and its full run, on the first write too', async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-20T10:00:00Z'),
+				fullRunAt: at('2026-12-20T10:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					timeWatermark: at('2026-12-20T10:00:00Z'),
+					lastFullRunAt: at('2026-12-20T10:00:00Z'),
+					hubstaffOrganizationId: '7'
+				})
+			);
+		});
+
+		it('never moves them back, and writes nothing when neither moves', async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-20T10:00:00Z'),
+				fullRunAt: at('2026-12-18T10:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+			states.update.mockClear();
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+			expect(states.update).not.toHaveBeenCalled();
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-21T10:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+			expect(states.update).toHaveBeenCalledWith(
+				{
+					integrationId: 'connection-1',
+					tenantId: 'tenant-1',
+					hubstaffOrganizationId: '7',
+					timeWatermark: expect.any(FindOperator)
+				},
+				{ timeWatermark: at('2026-12-21T10:00:00Z') }
+			);
+			expect((await service.stateFor(CONNECTION as never)).timeWatermark).toEqual(at('2026-12-21T10:00:00Z'));
+			expect((await service.stateFor(CONNECTION as never)).lastFullRunAt).toEqual(at('2026-12-18T10:00:00Z'));
+		});
+
+		it('never moves them back from an end read before a newer run wrote its own', async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-20T10:00:00Z'),
+				fullRunAt: at('2026-12-20T10:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+			// A last step that outlived its lease read the state before that run wrote its end
+			const read = at('2026-12-10T00:00:00Z');
+			const stored = await service.stateFor(CONNECTION as never);
+			const stale = { ...stored, timeWatermark: read, lastFullRunAt: read };
+			jest.spyOn(service, 'stateFor').mockResolvedValueOnce(stale);
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-15T00:00:00Z'),
+				fullRunAt: at('2026-12-15T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					timeWatermark: at('2026-12-20T10:00:00Z'),
+					lastFullRunAt: at('2026-12-20T10:00:00Z')
+				})
+			);
+		});
+
+		it("never writes a run's progress over another Hubstaff organization's that replaced it", async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+			// A run of organization 8 replaced it after this run read the state as organization 7's
+			const stale = await service.stateFor(CONNECTION as never);
+			Object.assign(rows[0], { hubstaffOrganizationId: '8', timeWatermark: at('2026-12-10T00:00:00Z') });
+			jest.spyOn(service, 'stateFor').mockResolvedValueOnce(stale);
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-15T00:00:00Z'),
+				fullRunAt: at('2026-12-15T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					hubstaffOrganizationId: '8',
+					timeWatermark: at('2026-12-10T00:00:00Z'),
+					lastFullRunAt: null
+				})
+			);
+		});
+
+		it('claims progress of no Hubstaff organization, writing both its end and its full run', async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: undefined as never
+			});
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-15T00:00:00Z'),
+				fullRunAt: at('2026-12-15T00:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					hubstaffOrganizationId: '7',
+					timeWatermark: at('2026-12-15T00:00:00Z'),
+					lastFullRunAt: at('2026-12-15T00:00:00Z')
+				})
+			);
+		});
+
+		it("replaces another Hubstaff organization's progress, even with earlier days", async () => {
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-20T10:00:00Z'),
+				fullRunAt: at('2026-12-18T10:00:00Z'),
+				hubstaffOrganizationId: '7'
+			});
+			await service.recordRun(CONNECTION as never, 'run-2', null);
+
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '8',
+				runId: 'run-2'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					timeWatermark: at('2026-12-01T00:00:00Z'),
+					lastFullRunAt: null,
+					hubstaffOrganizationId: '8'
+				})
+			);
+		});
+
+		it("keeps a newer run's progress of another Hubstaff organization at an earlier run's late end", async () => {
+			await service.recordRun(CONNECTION as never, 'run-1', null);
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '7',
+				runId: 'run-1'
+			});
+			await service.recordRun(CONNECTION as never, 'run-2', 'run-1');
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-10T00:00:00Z'),
+				hubstaffOrganizationId: '8',
+				runId: 'run-2'
+			});
+
+			// The last step of run 1 outlived its lease, and ends now
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-05T00:00:00Z'),
+				fullRunAt: at('2026-12-05T00:00:00Z'),
+				hubstaffOrganizationId: '7',
+				runId: 'run-1'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					hubstaffOrganizationId: '8',
+					timeWatermark: at('2026-12-10T00:00:00Z'),
+					lastFullRunAt: null
+				})
+			);
+		});
+
+		it("never moves the latest run's progress at an earlier run's late end, of the same organization", async () => {
+			// Run 2 replaced organization 8's progress with organization 7's
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-01T00:00:00Z'),
+				hubstaffOrganizationId: '8'
+			});
+			await service.recordRun(CONNECTION as never, 'run-2', null);
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-05T00:00:00Z'),
+				hubstaffOrganizationId: '7',
+				runId: 'run-2'
+			});
+
+			// Run 1 of organization 7 worked its end out against organization 8's progress, and ends now
+			await service.recordRunEnd(CONNECTION as never, {
+				watermark: at('2026-12-20T00:00:00Z'),
+				fullRunAt: at('2026-12-20T00:00:00Z'),
+				hubstaffOrganizationId: '7',
+				runId: 'run-1'
+			});
+
+			expect(await service.stateFor(CONNECTION as never)).toEqual(
+				expect.objectContaining({
+					hubstaffOrganizationId: '7',
+					timeWatermark: at('2026-12-05T00:00:00Z'),
+					lastFullRunAt: null
+				})
+			);
 		});
 	});
 });

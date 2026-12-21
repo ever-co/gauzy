@@ -13,7 +13,7 @@ import { CommandBus, ICommand } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
 import { catchError, firstValueFrom, lastValueFrom, map, switchMap } from 'rxjs';
 import * as moment from 'moment';
-import { Between, EntityManager, FindOneOptions, In, Raw } from 'typeorm';
+import { Between, EntityManager, FindOneOptions, In, MoreThanOrEqual, Raw } from 'typeorm';
 import { environment as env, isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { isEmpty, isNotEmpty, isObject } from '@gauzy/utils';
 import {
@@ -2605,7 +2605,8 @@ export class HubstaffService {
 		hubstaffOrganizationId,
 		window,
 		carried,
-		last
+		last,
+		beforeSync
 	}: {
 		/** The synced projects: Hubstaff id → project id. */
 		projects: Map<string, ID>;
@@ -2616,6 +2617,8 @@ export class HubstaffService {
 		window: { start: string; stop: string };
 		carried: IHubstaffTimeSlotActivity[];
 		last: boolean;
+		/** Called with the projects (Hubstaff ids) of the sessions about to be stored, before they are. */
+		beforeSync?: (projectSourceIds: string[]) => Promise<void>;
 	}): Promise<{ timeLogs: IIntegrationMap[]; carried: IHubstaffTimeSlotActivity[] }> {
 		const slots = await this.readAll<IHubstaffTimeSlotActivity>(
 			`organizations/${hubstaffOrganizationId}/activities?time_slot[start]=${window.start}&time_slot[stop]=${window.stop}`,
@@ -2628,7 +2631,11 @@ export class HubstaffService {
 			last ? undefined : window.stop
 		);
 		const timeLogs: IIntegrationMap[] = [];
-		for (const [projectSourceId, sessions] of sessionsByProject(ready)) {
+		const byProject = sessionsByProject(ready);
+		if (byProject.size) {
+			await beforeSync?.([...byProject.keys()]);
+		}
+		for (const [projectSourceId, sessions] of byProject) {
 			timeLogs.push(
 				...(await this.syncTimeLogs(sessions, token, integrationId, organizationId, projects.get(projectSourceId)))
 			);
@@ -2655,6 +2662,25 @@ export class HubstaffService {
 			screenshots: tied(IntegrationEntity.SCREENSHOT),
 			clients: entitySettings.some((setting) => setting.entity === IntegrationEntity.CLIENT)
 		};
+	}
+
+	/** The Hubstaff ids of the records of a kind this connection imported into an organization. */
+	async mappedSourceIds(
+		integrationId: ID,
+		organizationId: ID,
+		entity: IntegrationEntity,
+		since?: Date
+	): Promise<Set<string>> {
+		const maps = await this._integrationMapService.find({
+			where: {
+				integrationId,
+				organizationId,
+				tenantId: RequestContext.currentTenantId(),
+				entity,
+				...(since ? { createdAt: MoreThanOrEqual(since) } : {})
+			}
+		});
+		return new Set(maps.map(({ sourceId }) => String(sourceId)));
 	}
 
 	/** For a run: the projects of a Hubstaff organization (see `_handleProjects`). */

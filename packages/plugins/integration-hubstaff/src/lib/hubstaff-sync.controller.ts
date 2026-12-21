@@ -77,15 +77,30 @@ export class HubstaffRunStartDTO implements IHubstaffRunStartInput {
 	@Matches(/^\d{1,20}$/)
 	hubstaffOrganizationId!: string;
 
-	@ApiProperty({ example: '2026-12-01', description: 'The first day of the time imported.' })
+	@ApiPropertyOptional({
+		example: '2026-12-01',
+		description:
+			'The first day of the time imported, given with `end`. Needed when the connection imports everything in ' +
+			'the range, and for the first run of one that imports the changes since the last run.'
+	})
+	@IsOptional()
 	@IsString()
 	@IsNotEmpty()
-	start!: string;
+	start?: string;
 
-	@ApiProperty({ example: '2026-12-07', description: 'The last day of the time imported.' })
+	@ApiPropertyOptional({
+		example: '2026-12-07',
+		description: 'The last day of the time imported, given with `start`.'
+	})
+	@IsOptional()
 	@IsString()
 	@IsNotEmpty()
-	end!: string;
+	end?: string;
+
+	@ApiPropertyOptional({ description: 'Read the tasks of every project, whatever the mode.' })
+	@IsOptional()
+	@IsBoolean()
+	full?: boolean;
 }
 
 /**

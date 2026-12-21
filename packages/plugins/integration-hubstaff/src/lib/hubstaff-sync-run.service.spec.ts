@@ -1,5 +1,12 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, NotFoundException } from '@nestjs/common';
-import { HubstaffAuthorizationState, HubstaffErrorCode, HubstaffRunOutcome, OperationStatus } from '@gauzy/contracts';
+import {
+	HubstaffAuthorizationState,
+	HubstaffErrorCode,
+	HubstaffRunOutcome,
+	HubstaffSyncMode,
+	IHubstaffSyncState,
+	OperationStatus
+} from '@gauzy/contracts';
 import { OperationService, RequestContext } from '@gauzy/core';
 import { IOperationStore, typeOrmOperationStore } from '@gauzy/core/src/lib/operation/testing/operation-store.harness';
 import { HUBSTAFF_SYNC_WAIT_BUDGET_MS, HubstaffWaitBudget } from './hubstaff-request-pacer';
@@ -11,6 +18,8 @@ import {
 	HubstaffSyncStep,
 	hubstaffSyncRunDefinition
 } from './hubstaff-sync-run.definition';
+import { HubstaffListTooLongException } from './hubstaff-error';
+import { HubstaffSessionIssue } from './hubstaff-time-import';
 import {
 	checkedRunInput,
 	HUBSTAFF_RUNS_PAGE_SIZE,
@@ -55,10 +64,16 @@ function hubstaffMock() {
 			[{ id: 'task-1' }, { id: 'task-2' }],
 			[{ id: 'task-3' }]
 		]),
-		importTimeWindow: jest.fn(async ({ carried }: { carried: unknown[] }) => ({
-			timeLogs: [{ id: 'log' }],
-			carried: [...carried, { id: carried.length + 1 }]
-		})),
+		// Someone worked on project 11 in every window
+		importTimeWindow: jest.fn(
+			async ({ carried, beforeSync }: { carried: unknown[]; beforeSync?: (ids: string[]) => Promise<void> }) => {
+				await beforeSync?.(['11']);
+				return { timeLogs: [{ id: 'log' }], carried: [...carried, { id: carried.length + 1 }] };
+			}
+		),
+		// Project 11 was imported before; 12 is new
+		// The projects first imported since an instant: the second one is new
+		mappedSourceIds: jest.fn(async (..._: unknown[]) => new Set(['12'])),
 		importActivities: jest.fn(async (..._: unknown[]) => ({
 			application: [[{ id: 'app' }]],
 			urls: [] as unknown[]
@@ -81,7 +96,14 @@ async function until(ready: () => boolean | Promise<boolean>): Promise<void> {
 describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 	let store: IOperationStore;
 	let hubstaff: ReturnType<typeof hubstaffMock>;
-	let states: { connection: jest.Mock; recordRun: jest.Mock; recordAuthorization: jest.Mock };
+	let states: {
+		connection: jest.Mock;
+		stateFor: jest.Mock;
+		recordRun: jest.Mock;
+		recordAuthorization: jest.Mock;
+		recordRunEnd: jest.Mock;
+	};
+	let state: Partial<IHubstaffSyncState>;
 	let syncs: { recordSyncCompleted: jest.Mock };
 	let features: { isFeatureEnabledIn: jest.Mock };
 	let service: HubstaffSyncRunService;
@@ -98,7 +120,10 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1');
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-1');
 		hubstaff = hubstaffMock();
+		state = { syncMode: HubstaffSyncMode.RANGE, updateMarginHours: 48, fullRunEveryDays: 7 };
 		states = {
+			stateFor: jest.fn(async () => state),
+			recordRunEnd: jest.fn(async () => undefined),
 			connection: jest.fn(async (id: string) => {
 				const connection = [CONNECTION, OTHER_CONNECTION].find((candidate) => candidate.id === id);
 				if (!connection) {
@@ -139,7 +164,7 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 				start: '2026-12-01'
 			})
 		);
-		expect(states.recordRun).toHaveBeenCalledWith(CONNECTION, started.id);
+		expect(states.recordRun).toHaveBeenCalledWith(CONNECTION, started.id, null);
 		const [operation] = await store.query(`SELECT * FROM "operation"`);
 		expect(operation).toEqual(
 			expect.objectContaining({
@@ -173,6 +198,13 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect.objectContaining({ id: 'connection-1' }),
 			HubstaffAuthorizationState.OK
 		);
+		// Past days: the run ends at the end of its last day, and is not the last full run
+		expect(states.recordRunEnd).toHaveBeenCalledWith(expect.objectContaining({ id: 'connection-1' }), {
+			watermark: new Date('2026-12-16T00:00:00Z'),
+			hubstaffOrganizationId: '123',
+			runId: started.id
+		});
+		expect(run.full).toBe(true);
 		// The days of the activities and screenshots reach their imports as asked, in the server's time zone, through
 		// the last day: their range stops at the day after it, as the page's imports take one
 		const [, , , , days] = hubstaff.importActivities.mock.calls[0] as any;
@@ -190,6 +222,34 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 
 		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(2);
 		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+		// The progress is written once, after the stamp went through
+		expect(states.recordRunEnd).toHaveBeenCalledTimes(1);
+		expect(states.recordRunEnd.mock.invocationCallOrder[0]).toBeGreaterThan(
+			syncs.recordSyncCompleted.mock.invocationCallOrder[1]
+		);
+	});
+
+	it('stamps a run once when its progress cannot be written after the stamp, and still succeeds', async () => {
+		states.recordRunEnd.mockRejectedValue(new Error('connection lost'));
+		jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
+		expect(states.recordRunEnd).toHaveBeenCalledTimes(1);
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+	});
+
+	it('leaves the progress as it was when the stamp never goes through: the next run reads again', async () => {
+		syncs.recordSyncCompleted.mockRejectedValue(new Error('connection lost'));
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(HUBSTAFF_SYNC_STEP_RETRY.maxAttempts);
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.FAILED);
+		expect(states.recordRunEnd).not.toHaveBeenCalled();
 	});
 
 	it('ends a run cancelled while its last step waited to be tried again cancelled, stamping nothing', async () => {
@@ -460,6 +520,8 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect(hubstaff.importTimeWindow).not.toHaveBeenCalled();
 			expect(hubstaff.importScreenshots).not.toHaveBeenCalled();
 			expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+			// A run that ends early records no end: the next run reads its days again
+			expect(states.recordRunEnd).not.toHaveBeenCalled();
 			if (outcome === HubstaffRunOutcome.AUTHORIZATION_EXPIRED) {
 				expect(states.recordAuthorization).toHaveBeenCalledWith(
 					expect.objectContaining({ id: 'connection-1' }),
@@ -497,6 +559,22 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 				step: HubstaffSyncStep.CLIENTS,
 				counts: { project: 2 }
 			})
+		);
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+		// A run that ends early records no end: the next run reads its days again
+		expect(states.recordRunEnd).not.toHaveBeenCalled();
+	});
+
+	it('fails a run at once on a Hubstaff list too long to read whole: its days read the same list again', async () => {
+		hubstaff.importClients.mockRejectedValue(new HubstaffListTooLongException('organizations/123/clients', 1000));
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(hubstaff.importClients).toHaveBeenCalledTimes(1);
+		const run = await service.get('connection-1', started.id);
+		expect(run).toEqual(
+			expect.objectContaining({ outcome: HubstaffRunOutcome.FAILED, step: HubstaffSyncStep.CLIENTS })
 		);
 		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
 	});
@@ -561,6 +639,8 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect.objectContaining({ status: OperationStatus.COMPENSATED, outcome: HubstaffRunOutcome.CANCELLED })
 		);
 		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+		// A run that ends early records no end: the next run reads its days again
+		expect(states.recordRunEnd).not.toHaveBeenCalled();
 		expect(run.counts.activity).toBe(1);
 		await expect(service.cancel('connection-1', started.id)).rejects.toBeInstanceOf(ConflictException);
 	});
@@ -637,6 +717,26 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(hubstaff.importTimeWindow).not.toHaveBeenCalled();
 		expect(hubstaff.importScreenshots).not.toHaveBeenCalled();
 		expect((await service.get('connection-1', started.id)).counts).toEqual({ project: 2 });
+		// No time was read: the days it covered are read again once time is synced
+		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
+		expect(states.recordRunEnd).not.toHaveBeenCalled();
+	});
+
+	it('moves no progress for a run that synced no projects, so read no time', async () => {
+		hubstaff.syncedEntitiesOf.mockResolvedValueOnce({
+			projects: false,
+			tasks: true,
+			activities: true,
+			screenshots: true,
+			clients: true
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+		expect(hubstaff.importTimeWindow).not.toHaveBeenCalled();
+		expect(states.recordRunEnd).not.toHaveBeenCalled();
 	});
 
 	it("lists a connection's runs only, and refuses a cursor it did not answer", async () => {
@@ -694,6 +794,169 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(await runIds()).toEqual([]);
 	});
 
+	describe('changes since the last run', () => {
+		const HOUR = 60 * 60 * 1000;
+		const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
+		const tasksOf = () =>
+			hubstaff.importTasks.mock.calls.map(([projects]) =>
+				(projects as Array<{ sourceId: string }>).map(({ sourceId }) => sourceId)
+			);
+
+		beforeEach(() => {
+			state = {
+				syncMode: HubstaffSyncMode.CHANGES,
+				updateMarginHours: 48,
+				fullRunEveryDays: 7,
+				timeWatermark: new Date(Date.now() - 24 * HOUR),
+				lastFullRunAt: new Date(Date.now() - 2 * 24 * HOUR)
+			};
+		});
+
+		it('reads from the end of the last run less the margin, and the tasks of new and worked-on projects', async () => {
+			const before = Date.now();
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123' });
+			await finished();
+			const after = Date.now();
+
+			// From the end of the last run less the margin, up to the day the run was planned: the day of one of the
+			// reads around it, the later one when the run started across midnight (UTC)
+			const firstDay = dayOf((state.timeWatermark as Date).getTime() - 48 * HOUR);
+			expect([dayOf(before), dayOf(after)]).toContain(started.end);
+			expect(started).toEqual(expect.objectContaining({ start: firstDay, full: false }));
+			// The new project's tasks in the tasks step, then those of the project worked on, once
+			expect(tasksOf()).toEqual([['12'], ['11']]);
+			// New: first imported since the first day read (before the progress ends, a day ago)
+			expect(hubstaff.mappedSourceIds).toHaveBeenCalledWith(
+				'connection-1',
+				'org-1',
+				'Project',
+				new Date(`${firstDay}T00:00:00Z`)
+			);
+			expect((await service.get('connection-1', started.id)).counts.task).toBe(6);
+			const [, end] = states.recordRunEnd.mock.calls[0];
+			expect(end.fullRunAt).toBeUndefined();
+			expect(end.watermark.getTime()).toBeGreaterThanOrEqual(before);
+			expect(end.watermark.getTime()).toBeLessThanOrEqual(after);
+		});
+
+		it('imports the tasks of a project worked on once, when the window that read them is tried again', async () => {
+			hubstaff.importTimeWindow.mockImplementationOnce(
+				async (read: { carried: unknown[]; beforeSync?: (ids: string[]) => Promise<void> }) => {
+					await read.beforeSync?.(['11']);
+					throw new Error('connection reset');
+				}
+			);
+
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123' });
+			await finished();
+
+			// Project 11's tasks were kept before the window failed: the attempt tried again does not read them again
+			expect(tasksOf()).toEqual([['12'], ['11']]);
+			const run = await service.get('connection-1', started.id);
+			expect(run.outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+			expect(run.counts.task).toBe(6);
+		});
+
+		it('runs full once the last full run is as old as the interval, and records it', async () => {
+			state.lastFullRunAt = new Date(Date.now() - 8 * 24 * HOUR);
+
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123' });
+			await finished();
+
+			expect(started.full).toBe(true);
+			expect(hubstaff.mappedSourceIds).not.toHaveBeenCalled();
+			expect(tasksOf()).toEqual([['11', '12']]);
+			const [, end] = states.recordRunEnd.mock.calls[0];
+			expect(end.fullRunAt).toEqual(end.watermark);
+		});
+
+		it('counts a full run that left time to import again as full from its first day only', async () => {
+			state.lastFullRunAt = new Date(Date.now() - 8 * 24 * HOUR);
+			hubstaff.importTimeWindow.mockImplementationOnce(
+				async (read: { carried: unknown[]; beforeSync?: (ids: string[]) => Promise<void> }) => {
+					await read.beforeSync?.(['11']);
+					hubstaff.leave({
+						entity: 'TimeLog',
+						sourceId: '1',
+						reason: HubstaffSessionIssue.SLOTS_NOT_SAVED,
+						recordIds: ['log-1']
+					});
+					return { timeLogs: [], carried: read.carried };
+				}
+			);
+
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123' });
+			await finished();
+
+			expect(started.full).toBe(true);
+			expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+			// The next full run reads this run's days again, while the progress moves on
+			const [, end] = states.recordRunEnd.mock.calls[0];
+			expect(end.fullRunAt).toEqual(new Date(`${started.start}T00:00:00Z`));
+			expect(end.watermark.getTime()).toBeGreaterThan(end.fullRunAt.getTime());
+		});
+
+		it("reads every project's tasks for a connection that imports no time, whose worked-on projects are unknown", async () => {
+			hubstaff.syncedEntitiesOf.mockResolvedValueOnce({
+				projects: true,
+				tasks: true,
+				activities: false,
+				screenshots: false,
+				clients: false
+			});
+
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123' });
+			await finished();
+
+			expect(started.full).toBe(false);
+			expect(tasksOf()).toEqual([['11', '12']]);
+		});
+
+		it('runs full when asked to', async () => {
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123', full: true });
+			await finished();
+
+			expect(started.full).toBe(true);
+			expect(tasksOf()).toEqual([['11', '12']]);
+		});
+
+		it('continues no progress of a connection of no organization, open to any organization', async () => {
+			states.connection.mockResolvedValue({ ...CONNECTION, organizationId: null });
+
+			// Another organization's run left the progress: this one needs its own days
+			const refusal = await service.start('connection-1', { hubstaffOrganizationId: '123' }).catch((e) => e);
+			expect(refusal).toBeInstanceOf(BadRequestException);
+			expect(await runIds()).toEqual([]);
+
+			const started = await service.start('connection-1', RANGE);
+			await finished();
+
+			// Its days, read in full, and no progress recorded for the next run of any organization to continue
+			expect(started).toEqual(expect.objectContaining({ start: RANGE.start, end: RANGE.end, full: true }));
+			expect(tasksOf()).toEqual([['11', '12']]);
+			expect(states.recordRunEnd).not.toHaveBeenCalled();
+		});
+
+		it('needs the days of the first run of a connection', async () => {
+			state = { ...state, timeWatermark: null, lastFullRunAt: null };
+
+			await expect(service.start('connection-1', { hubstaffOrganizationId: '123' })).rejects.toBeInstanceOf(
+				BadRequestException
+			);
+			expect(await runIds()).toEqual([]);
+			const started = await service.start('connection-1', RANGE);
+			await finished();
+			expect(started).toEqual(expect.objectContaining({ start: RANGE.start, end: RANGE.end, full: true }));
+		});
+	});
+
+	it('needs the days of a run of a connection that imports everything in a range', async () => {
+		await expect(service.start('connection-1', { hubstaffOrganizationId: '123' })).rejects.toBeInstanceOf(
+			BadRequestException
+		);
+		expect(await runIds()).toEqual([]);
+	});
+
 	it('starts nothing for a range or a Hubstaff organization out of bounds', async () => {
 		await expect(service.start('connection-1', { ...RANGE, end: '2026-11-01' })).rejects.toBeInstanceOf(
 			BadRequestException
@@ -741,6 +1004,18 @@ describe('Hubstaff sync runs: what is checked', () => {
 			checkedRunInput({ hubstaffOrganizationId: '42', start: '2026-12-01T23:59:59.5+05:30', end: '2026-12-02' })
 				.start
 		).toBe('2026-12-01');
+		// No days: the run plans them; days go together, and full is true or false
+		expect(checkedRunInput({ hubstaffOrganizationId: '42', full: true })).toEqual({
+			hubstaffOrganizationId: '42',
+			full: true
+		});
+		for (const input of [
+			{ hubstaffOrganizationId: '42', start: '2026-01-01' },
+			{ hubstaffOrganizationId: '42', end: '2026-01-01' },
+			{ hubstaffOrganizationId: '42', full: 'yes' }
+		]) {
+			expect(() => checkedRunInput(input as never)).toThrow(BadRequestException);
+		}
 	});
 
 	it("takes a day as the start of that day in the server's time zone", () => {

@@ -11,11 +11,13 @@ import {
 	HubstaffAuthorizationState,
 	HubstaffErrorCode,
 	HubstaffRunOutcome,
+	HubstaffSyncMode,
 	ID,
 	IHubstaffRun,
 	IHubstaffRunStartInput,
 	IIntegrationMap,
 	IIntegrationTenant,
+	IntegrationEntity,
 	OperationStatus
 } from '@gauzy/contracts';
 import {
@@ -33,6 +35,14 @@ import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
 import { HubstaffFeatures } from './hubstaff.features';
 import { activityWindows } from './hubstaff-time-import';
 import {
+	HUBSTAFF_RUN_MAX_DAYS,
+	newProjectsSince,
+	planRunWindow,
+	progressOf,
+	runEndOf,
+	startOfDay
+} from './hubstaff-run-window';
+import {
 	addCount,
 	addIssue,
 	countOf,
@@ -49,9 +59,6 @@ import {
 
 /** How many runs one page of a connection's runs lists. */
 export const HUBSTAFF_RUNS_PAGE_SIZE = 50;
-
-/** The longest range one run imports, in days: about three months. */
-export const HUBSTAFF_RUN_MAX_DAYS = 92;
 
 /** A page of a connection's runs, newest first. */
 export interface IHubstaffRunPage {
@@ -114,8 +121,20 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	 * connection's: its steps would refuse to run there.
 	 */
 	async start(integrationId: ID, input: IHubstaffRunStartInput): Promise<IHubstaffRun> {
-		const range = checkedRunInput(input);
+		const asked = checkedRunInput(input);
 		const connection = await this._states.connection(integrationId);
+		const now = Date.now();
+		// A connection of no organization imports into the organization that starts its run, while its progress would
+		// name none: it continues no progress, so a run of one organization never skips the days of another's
+		const keepsProgress = !!connection.organizationId;
+		const stored = await this._states.stateFor(connection);
+		const state = keepsProgress ? stored : { ...stored, timeWatermark: null, lastFullRunAt: null };
+		if (!keepsProgress && state.syncMode === HubstaffSyncMode.CHANGES && !(asked.start && asked.end)) {
+			throw new BadRequestException(
+				'start and end are needed: a Hubstaff connection of no organization keeps no progress to continue'
+			);
+		}
+		const window = planRunWindow(state, asked, now);
 		const organizationId = connection.organizationId ?? RequestContext.currentOrganizationId();
 		if (!organizationId) {
 			throw new BadRequestException(
@@ -133,7 +152,18 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			integrationId: connection.id as ID,
 			tenantId: connection.tenantId as ID,
 			organizationId,
-			...range
+			hubstaffOrganizationId: asked.hubstaffOrganizationId,
+			...window,
+			...(keepsProgress ? {} : { recordsProgress: false as const }),
+			startedAt: new Date(now).toISOString(),
+			...(window.full
+				? {}
+				: {
+						newProjectsSince: newProjectsSince(
+							window,
+							progressOf(state, asked.hubstaffOrganizationId)
+						).toISOString()
+					})
 		};
 		const { operation, created } = await this._operations.start({
 			type: HUBSTAFF_SYNC_OPERATION,
@@ -160,10 +190,10 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			});
 		}
 
-		// Recorded before it is driven, so the record of a later run cannot be overwritten by this one's; a record that
-		// fails does not stop the run, which is driven all the same
+		// Recorded before it is driven, and only over the run read as the latest, so this one's record cannot replace
+		// that of a later run; a record that fails does not stop the run, which is driven all the same
 		try {
-			await this._states.recordRun(connection, operation.id as ID);
+			await this._states.recordRun(connection, operation.id as ID, stored.lastRunId ?? null);
 		} catch (error) {
 			this.logger.warn(
 				`Hubstaff sync run ${operation.id} could not be recorded on its connection: ${(error as Error)?.message}`
@@ -269,6 +299,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			hubstaffOrganizationId: input.hubstaffOrganizationId,
 			start: input.start,
 			end: input.end,
+			full: isFull(input),
 			counts: variables.counts ?? {},
 			issues: variables.issues ?? [],
 			issuesNotListed: variables.issuesNotListed ?? 0,
@@ -299,6 +330,20 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			variables.projects = (projects ?? [])
 				.filter(Boolean)
 				.map((project) => ({ sourceId: String(project.sourceId), gauzyId: project.gauzyId as ID }));
+			if (!isFull(input)) {
+				// A run of changes reads the tasks of the projects first imported since the progress it continues: its
+				// own, and those of a run that failed before reading their tasks
+				const since = new Date(input.newProjectsSince ?? `${input.start}T00:00:00Z`);
+				const recent = await this._hubstaff.mappedSourceIds(
+					input.integrationId,
+					input.organizationId,
+					IntegrationEntity.PROJECT,
+					since
+				);
+				variables.newProjects = variables.projects
+					.map(({ sourceId }) => sourceId)
+					.filter((sourceId) => recent.has(sourceId));
+			}
 			addCount(variables, 'project', variables.projects.length);
 		});
 	}
@@ -319,17 +364,23 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	}
 
 	private async importTasks(input: IHubstaffSyncRunInput, context: IOperationStepContext): Promise<void> {
-		await this.step(input, context, async (variables, token) => {
+		await this.step(input, context, async (variables, token, checkpoint) => {
 			if (!variables.entities?.tasks || !variables.projects?.length) {
 				return;
 			}
-			const tasks = await this._hubstaff.importTasks(
-				projectMapsOf(variables),
-				input.integrationId,
-				input.organizationId,
-				token
-			);
-			addCount(variables, 'task', countOf(tasks));
+			// Without time, the projects worked on are not known: every project's tasks are read
+			if (isFull(input) || !variables.entities?.activities) {
+				const tasks = await this._hubstaff.importTasks(
+					projectMapsOf(variables),
+					input.integrationId,
+					input.organizationId,
+					token
+				);
+				addCount(variables, 'task', countOf(tasks));
+				return;
+			}
+			// A run of changes: the tasks of new projects here, those of projects worked on with their time
+			await this.importTasksOf(variables.newProjects ?? [], input, variables, token, checkpoint);
 		});
 	}
 
@@ -356,7 +407,13 @@ export class HubstaffSyncRunService implements OnModuleInit {
 					hubstaffOrganizationId: input.hubstaffOrganizationId,
 					window: windows[index],
 					carried: variables.carriedSlots ?? [],
-					last: index === windows.length - 1
+					last: index === windows.length - 1,
+					...(isFull(input) || !variables.entities?.tasks
+						? {}
+						: {
+								beforeSync: (worked: string[]) =>
+									this.importTasksOf(worked, input, variables, token, checkpoint)
+							})
 				});
 				addCount(variables, 'activity', imported.timeLogs.length);
 				variables.timeWindowsDone = index + 1;
@@ -420,7 +477,9 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		}
 		// A run succeeds once its sync is stamped: a stamp that fails fails the step, which is tried again. The stamp
 		// is the point of no return: a cancel read before it ends the run cancelled, even one asked while the
-		// authorization was written; one asked while the stamp is written is too late, and the run succeeds.
+		// authorization was written; one asked while the stamp is written is too late, and the run succeeds. The
+		// progress is written after the stamp, so a run whose stamp never went through leaves it where it was, and the
+		// next run reads its days again.
 		if (!variables.outcome) {
 			// Only a run that imported everything stamps: with sync runs turned off since, it stamps nothing. A run
 			// that ended early keeps how it ended, the feature on or off: it imports nothing more either way.
@@ -433,17 +492,60 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				organizationId: input.organizationId,
 				counts: variables.counts ?? {}
 			});
+			await this.recordProgress(input, context, connection as IIntegrationTenant);
 			variables.outcome = HubstaffRunOutcome.SUCCEEDED;
 		}
 		// The slots and projects the steps passed one another are dropped: only the result stays on the run.
 		delete variables.carriedSlots;
 		delete variables.projects;
+		delete variables.newProjects;
+		delete variables.taskProjects;
 		return {
 			outcome: variables.outcome,
 			counts: variables.counts ?? {},
 			issues: variables.issues ?? [],
 			issuesNotListed: variables.issuesNotListed ?? 0
 		};
+	}
+
+	/**
+	 * Moves the connection's progress to the end of a run whose sync is stamped: the next run of changes reads from
+	 * there, less the margin. A write that fails is logged and the run still succeeds: trying the step again would
+	 * stamp the sync twice, while progress left behind only makes the next run read some days again, importing nothing
+	 * twice. A run that read no time (its activities or projects not synced) moves nothing: the days it covered would
+	 * read as imported once their time is synced.
+	 */
+	private async recordProgress(
+		input: IHubstaffSyncRunInput,
+		context: IOperationStepContext,
+		connection: IIntegrationTenant
+	): Promise<void> {
+		const variables = context.variables as IHubstaffSyncRunVariables;
+		const recorded = input.recordsProgress !== false && !!input.startedAt;
+		if (!recorded || !variables.entities?.activities || !variables.projects?.length) {
+			return;
+		}
+		try {
+			const end = runEndOf(
+				{ start: input.start, end: input.end, full: isFull(input) },
+				Date.parse(input.startedAt),
+				input.hubstaffOrganizationId,
+				await this._states.stateFor(connection)
+			);
+			if (end) {
+				// A full run that left time to import again counts as full from its first day only: the next full run
+				// reads its days again, while the progress moves on
+				const held =
+					end.fullRunAt && variables.leftForLater ? { fullRunAt: new Date(startOfDay(input.start)) } : {};
+				await this._states.recordRunEnd(connection, { ...end, ...held, runId: context.operationId });
+			}
+		} catch (error) {
+			this.logger.warn(
+				`Hubstaff sync run ${context.operationId}: its progress was not recorded (${
+					(error as Error)?.message ?? error
+				}); the next run reads its days again`
+			);
+		}
 	}
 
 	/**
@@ -499,6 +601,37 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				{ code: 'HUBSTAFF_SYNC_RUNS_OFF', retryable: false }
 			);
 		}
+	}
+
+	/**
+	 * A run of changes: imports the tasks of some projects (Hubstaff ids) of the run, those it has not imported yet.
+	 * They are kept with the run at once: a time window that fails after this is tried again from its start, without
+	 * importing these tasks again.
+	 */
+	private async importTasksOf(
+		sourceIds: string[],
+		input: IHubstaffSyncRunInput,
+		variables: IHubstaffSyncRunVariables,
+		token: Awaited<ReturnType<HubstaffService['accessFor']>>,
+		checkpoint: () => Promise<void>
+	): Promise<void> {
+		const done = new Set(variables.taskProjects ?? []);
+		const wanted = new Set(sourceIds.map(String));
+		const projects = (variables.projects ?? []).filter(
+			({ sourceId }) => wanted.has(sourceId) && !done.has(sourceId)
+		);
+		if (!projects.length) {
+			return;
+		}
+		const tasks = await this._hubstaff.importTasks(
+			projects as unknown as IIntegrationMap[],
+			input.integrationId,
+			input.organizationId,
+			token
+		);
+		addCount(variables, 'task', countOf(tasks));
+		variables.taskProjects = [...done, ...projects.map(({ sourceId }) => sourceId)];
+		await checkpoint();
 	}
 
 	/**
@@ -605,17 +738,33 @@ export function outcomeOf(
 	}
 }
 
+/** Whether a run reads the tasks of every project: runs started before runs of changes existed do. */
+export function isFull(input: Pick<IHubstaffSyncRunInput, 'full'>): boolean {
+	return input.full !== false;
+}
+
 /**
- * What a run is asked, checked: a Hubstaff organization, and a range of whole days of at most 92 days.
+ * What a run is asked, checked: a Hubstaff organization, whether to run full, and, when given, a range of whole days of
+ * at most {@link HUBSTAFF_RUN_MAX_DAYS} days (`start` and `end` go together).
  *
  * @throws BadRequestException naming the first value out of bounds.
  */
-export function checkedRunInput(
-	input: IHubstaffRunStartInput
-): Pick<IHubstaffSyncRunInput, 'hubstaffOrganizationId' | 'start' | 'end'> {
+export function checkedRunInput(input: IHubstaffRunStartInput): {
+	hubstaffOrganizationId: string;
+	start?: string;
+	end?: string;
+	full?: boolean;
+} {
 	const hubstaffOrganizationId = String(input?.hubstaffOrganizationId ?? '').trim();
 	if (!/^\d{1,20}$/.test(hubstaffOrganizationId)) {
 		throw new BadRequestException('hubstaffOrganizationId must be the id of a Hubstaff organization');
+	}
+	if (input?.full !== undefined && typeof input.full !== 'boolean') {
+		throw new BadRequestException('full must be true or false');
+	}
+	const full = input?.full === undefined ? {} : { full: input.full };
+	if (isAbsent(input?.start) && isAbsent(input?.end)) {
+		return { hubstaffOrganizationId, ...full };
 	}
 	const start = dayOf(input?.start, 'start');
 	const end = dayOf(input?.end, 'end');
@@ -626,7 +775,11 @@ export function checkedRunInput(
 	if (days > HUBSTAFF_RUN_MAX_DAYS) {
 		throw new BadRequestException(`A run imports at most ${HUBSTAFF_RUN_MAX_DAYS} days`);
 	}
-	return { hubstaffOrganizationId, start, end };
+	return { hubstaffOrganizationId, start, end, ...full };
+}
+
+function isAbsent(value: unknown): boolean {
+	return value === undefined || value === null || value === '';
 }
 
 /** The members of some variables that have a value. */
