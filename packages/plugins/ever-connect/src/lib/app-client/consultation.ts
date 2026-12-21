@@ -428,6 +428,7 @@ export async function approvedTitle(
 	register?: RegisterTitle
 ): Promise<ICompanyTitlePreview | { accepted: true }> {
 	const grant = await refresh();
+	const reviewedGrant = JSON.stringify(grant);
 	const feed = grant[source];
 	check(feed);
 	const revision = change ? Number(change.approval.split('.')[0]) : Date.now();
@@ -435,10 +436,11 @@ export async function approvedTitle(
 		throw new StaleApproval();
 	const preview = await titlePreview(grant, read, revision, source);
 	if (!change) {
-		check(JSON.stringify(await refresh()) === JSON.stringify(grant));
+		check(JSON.stringify(await refresh()) === reviewedGrant);
 		return preview;
 	}
 	if (change.approval !== preview.approval) throw new StaleApproval();
+	check(JSON.stringify(grant) === reviewedGrant);
 	check(change.action === 'withdraw' || (change.action === 'publish' && preview.title));
 	const observed = now();
 	const expiresAt = Math.min(grant.expiresAt, feed.expiresAt, observed + 300);
@@ -456,14 +458,15 @@ export async function approvedTitle(
 			if (change.action === 'publish' && register && !registered) {
 				await register(grant, source, preview.approval, observed, expiresAt);
 				registered = true;
-				check(JSON.stringify(await refresh()) === JSON.stringify(grant));
+				check(JSON.stringify(await refresh()) === reviewedGrant);
 			}
-			// The link and membership refresh can take time. A page may have become private during it.
-			if (
-				change.action === 'publish' &&
-				(await titlePreview(grant, read, revision, source)).approval !== change.approval
-			)
-				throw new StaleApproval();
+			if (change.action === 'publish') {
+				// The page can become private during authorization. In turn, the link, member or
+				// approval can change during the source read, including on a clock retry.
+				const current = await titlePreview(grant, read, revision, source);
+				if (current.approval !== change.approval) throw new StaleApproval();
+				check(JSON.stringify(await refresh()) === reviewedGrant);
+			}
 			if (Date.now() - revision > 60000 || Date.now() < revision) throw new StaleApproval();
 		}
 	);
