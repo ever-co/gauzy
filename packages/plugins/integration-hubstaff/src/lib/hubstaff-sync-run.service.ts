@@ -12,6 +12,7 @@ import {
 	HubstaffAuthorizationState,
 	HubstaffErrorCode,
 	HubstaffRunOutcome,
+	HubstaffSyncMode,
 	ID,
 	IHubstaffRun,
 	IHubstaffRunStartInput,
@@ -37,7 +38,14 @@ import { HubstaffFeatures } from './hubstaff.features';
 import { HubstaffSyncEvents } from './hubstaff-sync.events';
 import { activityWindows } from './hubstaff-time-import';
 import { clientLinkingOf } from './hubstaff-client-linking';
-import { HUBSTAFF_RUN_MAX_DAYS, newProjectsSince, planRunWindow, progressOf, runEndOf } from './hubstaff-run-window';
+import {
+	HUBSTAFF_RUN_MAX_DAYS,
+	newProjectsSince,
+	planRunWindow,
+	progressOf,
+	runEndOf,
+	startOfDay
+} from './hubstaff-run-window';
 import {
 	addCount,
 	addIssue,
@@ -121,7 +129,16 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		const asked = checkedRunInput(input);
 		const connection = await this._states.connection(integrationId);
 		const now = Date.now();
-		const state = await this._states.stateFor(connection);
+		// A connection of no organization imports into the organization that starts its run, while its progress would
+		// name none: it continues no progress, so a run of one organization never skips the days of another's
+		const keepsProgress = !!connection.organizationId;
+		const stored = await this._states.stateFor(connection);
+		const state = keepsProgress ? stored : { ...stored, timeWatermark: null, lastFullRunAt: null };
+		if (!keepsProgress && state.syncMode === HubstaffSyncMode.CHANGES && !(asked.start && asked.end)) {
+			throw new BadRequestException(
+				'start and end are needed: a Hubstaff connection of no organization keeps no progress to continue'
+			);
+		}
 		const window = planRunWindow(state, asked, now);
 		const organizationId = connection.organizationId ?? RequestContext.currentOrganizationId();
 		if (!organizationId) {
@@ -142,6 +159,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			organizationId,
 			hubstaffOrganizationId: asked.hubstaffOrganizationId,
 			...window,
+			...(keepsProgress ? {} : { recordsProgress: false as const }),
 			startedAt: new Date(now).toISOString(),
 			...(window.full
 				? {}
@@ -162,8 +180,12 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		});
 		if (!created) {
 			// A live run nobody drives (its start stopped before driving it, or the process driving it stopped and its
-			// lease lapsed) is driven again: asking for another run resumes it.
-			if (isStranded(operation, Date.now())) {
+			// lease lapsed) is driven again: asking for another run resumes it. Only from the organization it was
+			// started for: a connection of no organization may hold a run another organization started, whose steps
+			// would refuse this one's scope and fail it.
+			const startedFor = (operation.input as Partial<IHubstaffSyncRunInput> | null)?.organizationId;
+			const startedHere = startedFor === organizationId;
+			if (startedHere && isStranded(operation, Date.now())) {
 				void this.drive(operation.id as ID);
 			}
 			throw new ConflictException({
@@ -173,10 +195,10 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			});
 		}
 
-		// Recorded before it is driven, so the record of a later run cannot be overwritten by this one's; a record that
-		// fails does not stop the run, which is driven all the same
+		// Recorded before it is driven, and only over the run read as the latest, so this one's record cannot replace
+		// that of a later run; a record that fails does not stop the run, which is driven all the same
 		try {
-			await this._states.recordRun(connection, operation.id as ID);
+			await this._states.recordRun(connection, operation.id as ID, stored.lastRunId ?? null);
 		} catch (error) {
 			this.logger.warn(
 				`Hubstaff sync run ${operation.id} could not be recorded on its connection: ${(error as Error)?.message}`
@@ -354,7 +376,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 	}
 
 	private async importTasks(input: IHubstaffSyncRunInput, context: IOperationStepContext): Promise<void> {
-		await this.step(input, context, async (variables, token) => {
+		await this.step(input, context, async (variables, token, checkpoint) => {
 			if (!variables.entities?.tasks || !variables.projects?.length) {
 				return;
 			}
@@ -370,7 +392,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				return;
 			}
 			// A run of changes: the tasks of new projects here, those of projects worked on with their time
-			await this.importTasksOf(variables.newProjects ?? [], input, variables, token);
+			await this.importTasksOf(variables.newProjects ?? [], input, variables, token, checkpoint);
 		});
 	}
 
@@ -401,7 +423,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 					...(isFull(input) || !variables.entities?.tasks
 						? {}
 						: {
-								beforeSync: (worked: string[]) => this.importTasksOf(worked, input, variables, token)
+								beforeSync: (worked: string[]) =>
+									this.importTasksOf(worked, input, variables, token, checkpoint)
 							})
 				});
 				addCount(variables, 'activity', imported.timeLogs.length);
@@ -461,7 +484,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		// later write failed (its end facts, the connection's mark) finishes it, whatever was asked since.
 		if (variables.outcome !== HubstaffRunOutcome.SUCCEEDED && !variables.endTold) {
 			await this.refuseIfCancelled(context);
-			await this.refuseWhileOff(input);
+			// Only a run that imported everything stamps: with sync runs turned off since, it stamps nothing. A run
+			// that ended early keeps how it ended, the feature on or off: it imports nothing more either way.
+			if (!variables.outcome) {
+				await this.refuseWhileOff(input);
+			}
 		}
 		try {
 			return await this.end(input, context, variables);
@@ -509,6 +536,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		// progress is written after the stamp, so a run whose stamp never went through leaves it where it was, and the
 		// next run reads its days again.
 		if (!variables.outcome) {
+			// Sync runs turned off were refused before (see `finish`), outside what tells a failure
 			await this.refuseIfCancelled(context);
 			await this._states.recordAuthorization(connection as IIntegrationTenant, HubstaffAuthorizationState.OK);
 			await this.refuseIfCancelled(context);
@@ -567,7 +595,8 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		connection: IIntegrationTenant
 	): Promise<void> {
 		const variables = context.variables as IHubstaffSyncRunVariables;
-		if (!input.startedAt || !variables.entities?.activities || !variables.projects?.length) {
+		const recorded = input.recordsProgress !== false && !!input.startedAt;
+		if (!recorded || !variables.entities?.activities || !variables.projects?.length) {
 			return;
 		}
 		try {
@@ -578,7 +607,11 @@ export class HubstaffSyncRunService implements OnModuleInit {
 				await this._states.stateFor(connection)
 			);
 			if (end) {
-				await this._states.recordRunEnd(connection, { ...end, runId: context.operationId });
+				// A full run that left time to import again counts as full from its first day only: the next full run
+				// reads its days again, while the progress moves on
+				const held =
+					end.fullRunAt && variables.leftForLater ? { fullRunAt: new Date(startOfDay(input.start)) } : {};
+				await this._states.recordRunEnd(connection, { ...end, ...held, runId: context.operationId });
 			}
 		} catch (error) {
 			this.logger.warn(
@@ -646,12 +679,15 @@ export class HubstaffSyncRunService implements OnModuleInit {
 
 	/**
 	 * A run of changes: imports the tasks of some projects (Hubstaff ids) of the run, those it has not imported yet.
+	 * They are kept with the run at once: a time window that fails after this is tried again from its start, without
+	 * importing these tasks again.
 	 */
 	private async importTasksOf(
 		sourceIds: string[],
 		input: IHubstaffSyncRunInput,
 		variables: IHubstaffSyncRunVariables,
-		token: Awaited<ReturnType<HubstaffService['accessFor']>>
+		token: Awaited<ReturnType<HubstaffService['accessFor']>>,
+		checkpoint: () => Promise<void>
 	): Promise<void> {
 		const done = new Set(variables.taskProjects ?? []);
 		const wanted = new Set(sourceIds.map(String));
@@ -669,6 +705,7 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		);
 		addCount(variables, 'task', countOf(tasks));
 		variables.taskProjects = [...done, ...projects.map(({ sourceId }) => sourceId)];
+		await checkpoint();
 	}
 
 	/**
@@ -723,12 +760,13 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		) => Promise<void>
 	): Promise<void> {
 		scopeOf(input);
-		await this.refuseWhileOff(input);
 		const variables = context.variables as IHubstaffSyncRunVariables;
 		await this.forgetToldFailure(context, variables);
+		// A run that ended early imports nothing more, the feature on or off, and keeps how it ended
 		if (variables.outcome) {
 			return;
 		}
+		await this.refuseWhileOff(input);
 		// The run's waiting is kept with its progress, so an attempt tried again, or a run resumed, has only what is left
 		const waited = variables.waitedMs ?? 0;
 		const budget = new HubstaffWaitBudget(Math.max(0, HUBSTAFF_SYNC_WAIT_BUDGET_MS - waited));
@@ -785,17 +823,21 @@ export function errorCodeOf(error: unknown): string {
 
 /**
  * The scope a run was started in, refused to any other: every read and write of its steps is scoped by the request
- * that drives it, so a run driven from another tenant, or another organization, would import into that one.
+ * that drives it, so a run driven from another tenant, or another organization, would import into that one. The step
+ * is not tried again: every attempt of a drive runs in the same request's scope, and would be refused the same way.
  *
- * @throws ConflictException `HUBSTAFF_SYNC_SCOPE_MISMATCH` when the caller's tenant is not the run's, or the caller
- * names another organization.
+ * @throws ConflictException `HUBSTAFF_SYNC_SCOPE_MISMATCH`, not to be tried again, when the caller's tenant is not the
+ * run's, or the caller names another organization.
  */
 export function scopeOf(input: IHubstaffSyncRunInput): void {
 	const tenantId = RequestContext.currentTenantId();
 	const organizationId = RequestContext.currentOrganizationId();
 	if (!input.tenantId || tenantId !== input.tenantId || (organizationId && organizationId !== input.organizationId)) {
-		throw new ConflictException(
-			'HUBSTAFF_SYNC_SCOPE_MISMATCH: a Hubstaff sync run imports only into the organization it was started for; retry or resume it from there.'
+		throw Object.assign(
+			new ConflictException(
+				'HUBSTAFF_SYNC_SCOPE_MISMATCH: a Hubstaff sync run imports only into the organization it was started for; retry or resume it from there.'
+			),
+			{ code: 'HUBSTAFF_SYNC_SCOPE_MISMATCH', retryable: false }
 		);
 	}
 }

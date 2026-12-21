@@ -508,8 +508,9 @@ export class TimeTrackerService {
 		return this._readClients(clients$ as Observable<IPagination<IOrganizationContact>>);
 	}
 
-	getUserDetail() {
-		return this._userOrganizationService.detail();
+	/** The current user, with the organization's tracking settings; `fresh` reads them past the cache. */
+	getUserDetail(options?: { fresh?: boolean }) {
+		return this._userOrganizationService.detail(options);
 	}
 
 	async getTimeLogs() {

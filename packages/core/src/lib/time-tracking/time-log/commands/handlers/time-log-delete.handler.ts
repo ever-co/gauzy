@@ -50,7 +50,8 @@ export class TimeLogDeleteHandler implements ICommandHandler<TimeLogDeleteComman
 	public async execute(command: TimeLogDeleteCommand): Promise<DeleteResult | UpdateResult> {
 		const { ids, forceDelete = false, history, options = {} } = command;
 
-		// The slots go before the check runs: a check that refused after them would leave its entries without them
+		// A check is taken only with keepTimeSlots, which deletes no slot. Without it, the slots are deleted (step 2)
+		// before the deletion's transaction, where the check runs, and a check that refused could not put them back.
 		if (options.assertBeforeWrite && !options.keepTimeSlots) {
 			throw new Error('TimeLogDeleteCommand: a check before the deletion (assertBeforeWrite) needs keepTimeSlots.');
 		}

@@ -226,7 +226,10 @@ export enum HubstaffSessionIssue {
 	LOCKED = 'locked',
 	/** The log over it was changed by a person after it was imported. */
 	EDITED = 'edited',
-	/** One of its time slots could not be saved: it is not marked imported, and the next import tries it again. */
+	/**
+	 * One of its time slots could not be saved: it is not marked imported, and the next import of its day tries it
+	 * again (a sync run that left one keeps its days for the next full run).
+	 */
 	SLOTS_NOT_SAVED = 'slots-not-saved'
 }
 
@@ -264,7 +267,8 @@ export type HubstaffSessionPlan =
  *   of it;
  * - a Hubstaff log of the same work over the session's time that this connection did not import is never changed;
  * - a log on an approved or billed timesheet, or one a person changed after its import, is never changed: over the
- *   session's time it stops the session, next to it the session is stored beside it;
+ *   session's time it stops the session, whatever its work (the session would add time to an approved week, or over a
+ *   person's change), and next to it the session is stored beside it;
  * - otherwise the imported logs of the same work over and next to the session grow into one log over all of them.
  *
  * @param session The session's time.
@@ -293,7 +297,7 @@ export function planExtension(
 				log.startedAt.getTime() < holding.stoppedAt.getTime() &&
 				log.stoppedAt.getTime() > holding.startedAt.getTime()
 		);
-		const finishes = under.length && [holding, ...under].every((log) => !log.locked && !log.edited);
+		const finishes = under.length > 0 && [holding, ...under].every((log) => !log.locked && !log.edited);
 		if (!finishes) {
 			return { kind: 'covered', log: holding };
 		}
@@ -314,11 +318,13 @@ export function planExtension(
 	if (foreign.length) {
 		return { kind: 'skip', reason: HubstaffSessionIssue.NOT_IMPORTED_HERE, logs: foreign };
 	}
-	const locked = mine.filter((log) => log.locked && overlaps(log));
+	// Of any work: storing the session beside a log of other work changes none of that log, but would still add time to
+	// an approved week, or over a person's change
+	const locked = sorted.filter((log) => log.locked && overlaps(log));
 	if (locked.length) {
 		return { kind: 'skip', reason: HubstaffSessionIssue.LOCKED, logs: locked };
 	}
-	const edited = mine.filter((log) => log.edited && overlaps(log));
+	const edited = sorted.filter((log) => log.edited && overlaps(log));
 	if (edited.length) {
 		return { kind: 'skip', reason: HubstaffSessionIssue.EDITED, logs: edited };
 	}

@@ -18,6 +18,8 @@ import {
 	HubstaffSyncStep,
 	hubstaffSyncRunDefinition
 } from './hubstaff-sync-run.definition';
+import { HubstaffListTooLongException } from './hubstaff-error';
+import { HubstaffSessionIssue } from './hubstaff-time-import';
 import {
 	checkedRunInput,
 	HUBSTAFF_RUNS_PAGE_SIZE,
@@ -166,7 +168,7 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 				start: '2026-12-01'
 			})
 		);
-		expect(states.recordRun).toHaveBeenCalledWith(CONNECTION, started.id);
+		expect(states.recordRun).toHaveBeenCalledWith(CONNECTION, started.id, null);
 		const [operation] = await store.query(`SELECT * FROM "operation"`);
 		expect(operation).toEqual(
 			expect.objectContaining({
@@ -536,6 +538,23 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect((await service.get('connection-1', stranded.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
 	});
 
+	it('leaves a run nobody drives to the organization that started it, when another one asks for a run', async () => {
+		// A connection of no organization: each organization's start runs in its own
+		states.connection.mockResolvedValue({ ...CONNECTION, organizationId: null });
+		drive.mockImplementationOnce(async () => undefined);
+		const stranded = await service.start('connection-1', RANGE);
+		await store.query(`UPDATE "operation" SET "createdAt" = datetime('now', '-5 minutes')`);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-2');
+
+		const refusal = await service.start('connection-1', RANGE).catch((error) => error);
+
+		expect(refusal).toBeInstanceOf(ConflictException);
+		// Driven from here, its steps would refuse this scope and fail it
+		expect(drive).toHaveBeenCalledTimes(1);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-1');
+		expect((await service.get('connection-1', stranded.id)).status).toBe(OperationStatus.PENDING);
+	});
+
 	it("keeps the run's waiting for Hubstaff when a step is tried again", async () => {
 		hubstaff.importTimeWindow
 			.mockImplementationOnce(async ({ token, carried }: any) => {
@@ -632,6 +651,63 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		release();
 		await drive.mock.results[0].value;
 		expect((await service.get('connection-1', first.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+	});
+
+	it('keeps how a run Hubstaff refused ended, though sync runs were turned off after', async () => {
+		hubstaff.importTasks.mockImplementationOnce(async () => {
+			features.isFeatureEnabledIn.mockResolvedValue(false);
+			throw new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			);
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		const run = await service.get('connection-1', started.id);
+		expect(run).toEqual(
+			expect.objectContaining({
+				status: OperationStatus.COMPLETED,
+				outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED
+			})
+		);
+		expect(states.recordAuthorization).toHaveBeenCalledWith(
+			expect.objectContaining({ id: 'connection-1' }),
+			HubstaffAuthorizationState.EXPIRED
+		);
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
+	});
+
+	it('tells no failure when sync runs are turned off once its last step checked them', async () => {
+		// On for the last step's check, off at any check after it
+		hubstaff.importScreenshots.mockImplementationOnce(async () => {
+			features.isFeatureEnabledIn.mockResolvedValueOnce(true).mockResolvedValue(false);
+			return [];
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+		expect(events.runEnded).toHaveBeenCalledTimes(1);
+		expect(events.runEnded.mock.calls[0][3]).toEqual(
+			expect.objectContaining({ outcome: HubstaffRunOutcome.SUCCEEDED })
+		);
+	});
+
+	it('stamps nothing when sync runs were turned off before its last step', async () => {
+		hubstaff.importScreenshots.mockImplementationOnce(async () => {
+			features.isFeatureEnabledIn.mockResolvedValue(false);
+			return [];
+		});
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.FAILED);
+		expect(states.recordAuthorization).not.toHaveBeenCalled();
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -812,6 +888,20 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(events.runEnded.mock.calls.map(([, , , ending]) => ending)).toEqual([
 			{ outcome: HubstaffRunOutcome.FAILED, errorCode: 'INTEGRATION_GONE' }
 		]);
+	});
+
+	it('fails a run at once on a Hubstaff list too long to read whole: its days read the same list again', async () => {
+		hubstaff.importClients.mockRejectedValue(new HubstaffListTooLongException('organizations/123/clients', 1000));
+
+		const started = await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(hubstaff.importClients).toHaveBeenCalledTimes(1);
+		const run = await service.get('connection-1', started.id);
+		expect(run).toEqual(
+			expect.objectContaining({ outcome: HubstaffRunOutcome.FAILED, step: HubstaffSyncStep.CLIENTS })
+		);
+		expect(syncs.recordSyncCompleted).not.toHaveBeenCalled();
 	});
 
 	it('lists the records a step left when it failed for the last time', async () => {
@@ -1076,6 +1166,24 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect(end.watermark.getTime()).toBeLessThanOrEqual(after);
 		});
 
+		it('imports the tasks of a project worked on once, when the window that read them is tried again', async () => {
+			hubstaff.importTimeWindow.mockImplementationOnce(
+				async (read: { carried: unknown[]; beforeSync?: (ids: string[]) => Promise<void> }) => {
+					await read.beforeSync?.(['11']);
+					throw new Error('connection reset');
+				}
+			);
+
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123' });
+			await finished();
+
+			// Project 11's tasks were kept before the window failed: the attempt tried again does not read them again
+			expect(tasksOf()).toEqual([['12'], ['11']]);
+			const run = await service.get('connection-1', started.id);
+			expect(run.outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+			expect(run.counts.task).toBe(6);
+		});
+
 		it('runs full once the last full run is as old as the interval, and records it', async () => {
 			state.lastFullRunAt = new Date(Date.now() - 8 * 24 * HOUR);
 
@@ -1087,6 +1195,32 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			expect(tasksOf()).toEqual([['11', '12']]);
 			const [, end] = states.recordRunEnd.mock.calls[0];
 			expect(end.fullRunAt).toEqual(end.watermark);
+		});
+
+		it('counts a full run that left time to import again as full from its first day only', async () => {
+			state.lastFullRunAt = new Date(Date.now() - 8 * 24 * HOUR);
+			hubstaff.importTimeWindow.mockImplementationOnce(
+				async (read: { carried: unknown[]; beforeSync?: (ids: string[]) => Promise<void> }) => {
+					await read.beforeSync?.(['11']);
+					hubstaff.leave({
+						entity: 'TimeLog',
+						sourceId: '1',
+						reason: HubstaffSessionIssue.SLOTS_NOT_SAVED,
+						recordIds: ['log-1']
+					});
+					return { timeLogs: [], carried: read.carried };
+				}
+			);
+
+			const started = await service.start('connection-1', { hubstaffOrganizationId: '123' });
+			await finished();
+
+			expect(started.full).toBe(true);
+			expect((await service.get('connection-1', started.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
+			// The next full run reads this run's days again, while the progress moves on
+			const [, end] = states.recordRunEnd.mock.calls[0];
+			expect(end.fullRunAt).toEqual(new Date(`${started.start}T00:00:00Z`));
+			expect(end.watermark.getTime()).toBeGreaterThan(end.fullRunAt.getTime());
 		});
 
 		it("reads every project's tasks for a connection that imports no time, whose worked-on projects are unknown", async () => {
@@ -1111,6 +1245,23 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 
 			expect(started.full).toBe(true);
 			expect(tasksOf()).toEqual([['11', '12']]);
+		});
+
+		it('continues no progress of a connection of no organization, open to any organization', async () => {
+			states.connection.mockResolvedValue({ ...CONNECTION, organizationId: null });
+
+			// Another organization's run left the progress: this one needs its own days
+			const refusal = await service.start('connection-1', { hubstaffOrganizationId: '123' }).catch((e) => e);
+			expect(refusal).toBeInstanceOf(BadRequestException);
+			expect(await runIds()).toEqual([]);
+
+			const started = await service.start('connection-1', RANGE);
+			await finished();
+
+			// Its days, read in full, and no progress recorded for the next run of any organization to continue
+			expect(started).toEqual(expect.objectContaining({ start: RANGE.start, end: RANGE.end, full: true }));
+			expect(tasksOf()).toEqual([['11', '12']]);
+			expect(states.recordRunEnd).not.toHaveBeenCalled();
 		});
 
 		it('needs the days of the first run of a connection', async () => {
@@ -1243,17 +1394,29 @@ describe('Hubstaff sync runs: what is checked', () => {
 		expect(outcomeOf(OperationStatus.FAILED, {}, true)).toBe(HubstaffRunOutcome.FAILED);
 	});
 
-	it('runs a step only in the tenant and organization the run was started for', () => {
+	it('runs a step only in the tenant and organization the run was started for, refusing any other once', () => {
 		const input = { tenantId: 'tenant-1', organizationId: 'org-1' } as never;
 		const tenant = jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1');
 		const organization = jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(undefined as never);
+		const refusal = (): unknown => {
+			try {
+				scopeOf(input);
+				return undefined;
+			} catch (error) {
+				return error;
+			}
+		};
+		// Every attempt of a drive runs in the same scope: the step is not tried again
+		const refused = { code: 'HUBSTAFF_SYNC_SCOPE_MISMATCH', retryable: false };
 
-		expect(() => scopeOf(input)).not.toThrow();
+		expect(refusal()).toBeUndefined();
 		organization.mockReturnValue('org-2');
-		expect(() => scopeOf(input)).toThrow(ConflictException);
+		expect(refusal()).toBeInstanceOf(ConflictException);
+		expect(refusal()).toMatchObject(refused);
 		organization.mockReturnValue('org-1');
 		tenant.mockReturnValue('tenant-2');
-		expect(() => scopeOf(input)).toThrow(ConflictException);
+		expect(refusal()).toBeInstanceOf(ConflictException);
+		expect(refusal()).toMatchObject(refused);
 	});
 
 	it('declares one step per kind of record, each tried three times, and no undo', () => {
