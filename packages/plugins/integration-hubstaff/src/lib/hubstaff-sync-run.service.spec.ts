@@ -164,7 +164,7 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 				start: '2026-12-01'
 			})
 		);
-		expect(states.recordRun).toHaveBeenCalledWith(CONNECTION, started.id);
+		expect(states.recordRun).toHaveBeenCalledWith(CONNECTION, started.id, null);
 		const [operation] = await store.query(`SELECT * FROM "operation"`);
 		expect(operation).toEqual(
 			expect.objectContaining({

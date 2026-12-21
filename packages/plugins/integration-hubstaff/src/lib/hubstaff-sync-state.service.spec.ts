@@ -356,6 +356,24 @@ describe('HubstaffSyncStateService', () => {
 		});
 	});
 
+	describe('recordRun', () => {
+		it("records a connection's runs, each over the one its start read as the latest", async () => {
+			await service.recordRun(CONNECTION as never, 'run-1', null);
+			await service.recordRun(CONNECTION as never, 'run-2', 'run-1');
+
+			expect((await service.stateFor(CONNECTION as never)).lastRunId).toBe('run-2');
+		});
+
+		it('never replaces the record of a run started after one whose start records it late', async () => {
+			await service.recordRun(CONNECTION as never, 'run-1', null);
+			// Run 2's start read run 1 as the latest and stalled; run 3's start read run 1 too, and recorded run 3
+			await service.recordRun(CONNECTION as never, 'run-3', 'run-1');
+			await service.recordRun(CONNECTION as never, 'run-2', 'run-1');
+
+			expect((await service.stateFor(CONNECTION as never)).lastRunId).toBe('run-3');
+		});
+	});
+
 	describe('recordRunEnd', () => {
 		const at = (iso: string) => new Date(iso);
 
@@ -484,7 +502,7 @@ describe('HubstaffSyncStateService', () => {
 				fullRunAt: at('2026-12-18T10:00:00Z'),
 				hubstaffOrganizationId: '7'
 			});
-			await service.recordRun(CONNECTION as never, 'run-2');
+			await service.recordRun(CONNECTION as never, 'run-2', null);
 
 			await service.recordRunEnd(CONNECTION as never, {
 				watermark: at('2026-12-01T00:00:00Z'),
@@ -502,13 +520,13 @@ describe('HubstaffSyncStateService', () => {
 		});
 
 		it("keeps a newer run's progress of another Hubstaff organization at an earlier run's late end", async () => {
-			await service.recordRun(CONNECTION as never, 'run-1');
+			await service.recordRun(CONNECTION as never, 'run-1', null);
 			await service.recordRunEnd(CONNECTION as never, {
 				watermark: at('2026-12-01T00:00:00Z'),
 				hubstaffOrganizationId: '7',
 				runId: 'run-1'
 			});
-			await service.recordRun(CONNECTION as never, 'run-2');
+			await service.recordRun(CONNECTION as never, 'run-2', 'run-1');
 			await service.recordRunEnd(CONNECTION as never, {
 				watermark: at('2026-12-10T00:00:00Z'),
 				hubstaffOrganizationId: '8',
@@ -538,7 +556,7 @@ describe('HubstaffSyncStateService', () => {
 				watermark: at('2026-12-01T00:00:00Z'),
 				hubstaffOrganizationId: '8'
 			});
-			await service.recordRun(CONNECTION as never, 'run-2');
+			await service.recordRun(CONNECTION as never, 'run-2', null);
 			await service.recordRunEnd(CONNECTION as never, {
 				watermark: at('2026-12-05T00:00:00Z'),
 				hubstaffOrganizationId: '7',

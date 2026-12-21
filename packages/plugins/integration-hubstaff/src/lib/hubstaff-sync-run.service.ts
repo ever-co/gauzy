@@ -190,10 +190,10 @@ export class HubstaffSyncRunService implements OnModuleInit {
 			});
 		}
 
-		// Recorded before it is driven, so the record of a later run cannot be overwritten by this one's; a record that
-		// fails does not stop the run, which is driven all the same
+		// Recorded before it is driven, and only over the run read as the latest, so this one's record cannot replace
+		// that of a later run; a record that fails does not stop the run, which is driven all the same
 		try {
-			await this._states.recordRun(connection, operation.id as ID);
+			await this._states.recordRun(connection, operation.id as ID, stored.lastRunId ?? null);
 		} catch (error) {
 			this.logger.warn(
 				`Hubstaff sync run ${operation.id} could not be recorded on its connection: ${(error as Error)?.message}`
