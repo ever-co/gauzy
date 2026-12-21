@@ -427,16 +427,22 @@ export async function approvedTitle(
 	source: TitleSource = 'evidence',
 	register?: RegisterTitle
 ): Promise<ICompanyTitlePreview | { accepted: true }> {
-	const grant = await refresh();
+	// One deadline covers approval, registration and both attempts. A late store
+	// result must never resume delivery, even if the driver cannot cancel its query.
+	const signal = AbortSignal.timeout(8000);
+	const refreshGrant = () => withinDeadline(refresh, signal);
+	const grant = await refreshGrant();
+	// The source reader receives this same object, so retain a snapshot across its awaits.
 	const reviewedGrant = JSON.stringify(grant);
 	const feed = grant[source];
 	check(feed);
 	const revision = change ? Number(change.approval.split('.')[0]) : Date.now();
 	if (!Number.isSafeInteger(revision) || revision > Date.now() || Date.now() - revision > 60000)
 		throw new StaleApproval();
-	const preview = await titlePreview(grant, read, revision, source);
+	const readPreview = () => withinDeadline(() => titlePreview(grant, read, revision, source), signal);
+	const preview = await readPreview();
 	if (!change) {
-		check(JSON.stringify(await refresh()) === reviewedGrant);
+		check(JSON.stringify(await refreshGrant()) === reviewedGrant);
 		return preview;
 	}
 	if (change.approval !== preview.approval) throw new StaleApproval();
@@ -446,26 +452,26 @@ export async function approvedTitle(
 	const expiresAt = Math.min(grant.expiresAt, feed.expiresAt, observed + 300);
 	let registered = false;
 	const result = await manage(
-		refresh,
+		refreshGrant,
 		grant,
 		send,
-		AbortSignal.timeout(8000),
+		signal,
 		source,
 		delivery(grant, source, revision, observed, expiresAt, change.action === 'withdraw' ? null : preview.title),
 		async () => {
 			// Only register after the current reviewer and grant have been checked. Persist before
 			// HTTP so an uncertain delivery still gets rechecked. Never create a second obligation on retry.
 			if (change.action === 'publish' && register && !registered) {
-				await register(grant, source, preview.approval, observed, expiresAt);
+				await withinDeadline(() => register(grant, source, preview.approval, observed, expiresAt), signal);
 				registered = true;
-				check(JSON.stringify(await refresh()) === reviewedGrant);
+				check(JSON.stringify(await refreshGrant()) === reviewedGrant);
 			}
 			if (change.action === 'publish') {
 				// The page can become private during authorization. In turn, the link, member or
 				// approval can change during the source read, including on a clock retry.
-				const current = await titlePreview(grant, read, revision, source);
+				const current = await readPreview();
 				if (current.approval !== change.approval) throw new StaleApproval();
-				check(JSON.stringify(await refresh()) === reviewedGrant);
+				check(JSON.stringify(await refreshGrant()) === reviewedGrant);
 			}
 			if (Date.now() - revision > 60000 || Date.now() < revision) throw new StaleApproval();
 		}
@@ -514,9 +520,9 @@ export type ConsultationIssuer = (
 	signal: AbortSignal
 ) => Promise<unknown>;
 
-// The store may have no native cancellation hook. Release the consultation slot even if
-// a late lookup never settles. Neither a late resolution nor a rejection can resume the turn.
-async function withinDeadline(refresh: Refresh, signal: AbortSignal) {
+// The store may have no native cancellation hook. Release the caller even if
+// a late operation never settles. Neither a late resolution nor a rejection can resume it.
+async function withinDeadline<T>(operation: () => Promise<T>, signal: AbortSignal): Promise<T> {
 	signal.throwIfAborted();
 	let abort: () => void;
 	const cancelled = new Promise<never>((_, reject) => {
@@ -524,7 +530,7 @@ async function withinDeadline(refresh: Refresh, signal: AbortSignal) {
 		signal.addEventListener('abort', abort, { once: true });
 	});
 	try {
-		return await Promise.race([refresh(), cancelled]);
+		return await Promise.race([operation(), cancelled]);
 	} finally {
 		signal.removeEventListener('abort', abort!);
 	}
