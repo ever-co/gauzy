@@ -207,6 +207,18 @@ const AGGREGATES_WITHOUT_A_FIELD = new Map([
 			'`events(names:)`; a typed field waits until this gate reads the SDL of a flag-gated plugin, as the field-binding ' +
 			'gate does through its GATED_PLUGIN_SCHEMAS (the Inbox is off unless GAUZY_INBOX_ENABLED=true, so a field of its ' +
 			'own is in no snapshot).'
+	],
+	[
+		'hubstaff_sync_run',
+		'`hubstaff_sync_run.*` (@gauzy/plugin-integration-hubstaff) tells how a sync run ended, for automation ' +
+			'rules and the signed webhooks; `events(names:)` streams the envelope, and the run itself is read from ' +
+			'its REST resource. A typed field for runs is a separate decision.'
+	],
+	[
+		'hubstaff_connection',
+		'`hubstaff_connection.authorization_expired` (@gauzy/plugin-integration-hubstaff) is told once per ' +
+			'expiry, for automation rules and the signed webhooks, and streamed through `events(names:)`; the ' +
+			'connection has no GraphQL type of its own to stream.'
 	]
 ]);
 

@@ -1293,14 +1293,19 @@ describe('HubstaffService — records are created once, one at a time', () => {
 
 	it('answers a failed project or organization sync with a fixed message, and logs the error on the server', async () => {
 		const failure = new Error('duplicate key value violates unique constraint: (name)=(Client Alpha)');
-		const { service } = build({
+		const { service, execute } = build({
 			execute: jest.fn(async (_command: any): Promise<{ id: string }> => {
 				throw failure;
 			}),
 			integrationMaps: { findOneByOptions: jest.fn(async () => null) },
 			organizations: { findOneByOptions: jest.fn(async () => null) }
 		});
-		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Hubstaff Org', status: 'active' } });
+		// Each sync reads its own record, so each reaches the write that fails
+		jest.spyOn(service, 'fetchIntegration').mockImplementation(async (url: string) =>
+			url.startsWith('projects/')
+				? { project: { name: 'Hubstaff Project' } }
+				: { organization: { name: 'Hubstaff Org', status: 'active' } }
+		);
 		const warn = jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
 
 		const projects = await service
@@ -1318,7 +1323,14 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			expect(refusal.getResponse()).toEqual(expect.objectContaining({ message: `Could not sync the Hubstaff ${entity} records` }));
 			expect(JSON.stringify(refusal.getResponse())).not.toContain('Client Alpha');
 		}
-		expect(warn).toHaveBeenCalledWith(expect.stringContaining('Client Alpha'));
+		expect(execute.mock.calls.map(([command]) => command.constructor.name)).toEqual([
+			'IntegrationMapSyncProjectCommand',
+			'IntegrationMapSyncOrganizationCommand'
+		]);
+		for (const entity of ['Project', 'Organization']) {
+			const line = new RegExp(`^Hubstaff ${entity} sync .*Client Alpha`);
+			expect(warn).toHaveBeenCalledWith(expect.stringMatching(line));
+		}
 	});
 
 	it('passes a refusal of Hubstaff through a project or organization sync unchanged', async () => {
