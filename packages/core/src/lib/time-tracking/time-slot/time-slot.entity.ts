@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { RelationId, JoinTable } from 'typeorm';
-import { IsNumber, IsDateString, IsUUID, IsNotEmpty, IsOptional, IsObject } from 'class-validator';
+import { IsBoolean, IsNumber, IsDateString, IsUUID, IsNotEmpty, IsOptional, IsObject } from 'class-validator';
 import {
 	ITimeSlot,
 	ITimeSlotMinute,
@@ -104,6 +104,16 @@ export class TimeSlot extends TenantOrganizationBaseEntity implements ITimeSlot 
 	@ColumnIndex()
 	@MultiORMColumn({ default: 0 })
 	overall?: number;
+
+	/**
+	 * `false` when the organization did not measure activity levels when the slot was tracked: its counts are not
+	 * activity, and averages leave it out. Empty for every slot tracked before the setting, which reads as measured.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, nullable: true })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ nullable: true })
+	activityMeasured?: boolean;
 
 	/**
 	 * The start time of the time slot.

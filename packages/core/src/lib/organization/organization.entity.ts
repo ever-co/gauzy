@@ -414,6 +414,33 @@ export class Organization extends TenantBaseEntity implements IOrganization {
 	requireTeam?: boolean;
 
 	/**
+	 * Whether time tracked on a task is filed under the task's project, whatever project the entry named. Off by
+	 * default, as before the setting.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ default: false })
+	timeFollowsTaskProject?: boolean;
+
+	/** Whether people may track time with the web app's own timer. On by default, as before the setting. */
+	@ApiPropertyOptional({ type: () => Boolean, default: true })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ default: true })
+	allowWebTimer?: boolean;
+
+	/**
+	 * Whether the desktop timer measures keyboard and mouse activity levels. On by default, as before the setting;
+	 * off, a slot's counts are dropped and the slot is marked as not measured.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: true })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ default: true })
+	measureActivityLevel?: boolean;
+
+	/**
 	 * Whether only someone of a higher role may turn a person's time tracking on or off: an admin for anyone (another
 	 * admin and themselves included), a manager for the members of their teams, never for themselves or another
 	 * manager. Off by default, as it was before the setting: whoever may edit the employee or the membership may switch it.

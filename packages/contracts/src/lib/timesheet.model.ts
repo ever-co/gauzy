@@ -358,6 +358,11 @@ export interface ITimeSlot extends IBasePerTenantAndOrganizationEntityModel {
 	keyboard?: number;
 	mouse?: number;
 	overall?: number;
+	/**
+	 * `false` when the organization did not measure activity levels when the slot was tracked: its counts are not
+	 * activity, and averages leave it out. Empty (measured) for every slot tracked before the setting.
+	 */
+	activityMeasured?: boolean | null;
 	startedAt: Date;
 	stoppedAt?: Date;
 	percentage?: number;

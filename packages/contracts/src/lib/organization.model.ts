@@ -121,6 +121,12 @@ export interface IOrganization
 	requireTask?: boolean;
 	requireClient?: boolean;
 	requireTeam?: boolean;
+	/** Whether time tracked on a task is filed under the task's project. Off by default. */
+	timeFollowsTaskProject?: boolean;
+	/** Whether people may track time with the web app's own timer. On by default. */
+	allowWebTimer?: boolean;
+	/** Whether the desktop timer measures keyboard and mouse activity levels. On by default. */
+	measureActivityLevel?: boolean;
 	restrictTrackingSwitchToHigherRoles?: boolean;
 	/** Whether a private project (`public` false) is kept to its members, managers and `ACCESS_PRIVATE_PROJECTS`. Off by default. */
 	enforcePrivateProjects?: boolean;
