@@ -17,12 +17,37 @@ jest.mock('./analysis/analysis.controller', () => ({
 }));
 jest.mock('@apollo/client/core', () => ({}));
 
+function providerNames(provider: unknown): string[] {
+	const entry = provider as { provide?: unknown; useClass?: unknown; useExisting?: unknown };
+	return [provider, entry?.provide, entry?.useClass, entry?.useExisting].flatMap((token) => {
+		if (typeof token === 'string') return [token];
+		if (typeof token === 'function') return [token.name];
+		if (typeof token === 'symbol' && token.description) return [token.description];
+		return [];
+	});
+}
+
+it('detects class, token, implementation and alias registrations', () => {
+	for (const entry of [
+		AnalysisBroker,
+		{ provide: AnalysisBroker },
+		{ provide: 'wrapper', useClass: AnalysisBroker },
+		{ provide: 'wrapper', useExisting: AnalysisBroker }
+	]) {
+		expect(providerNames(entry)).toContain(AnalysisBroker.name);
+	}
+	expect(providerNames({ provide: 'IntegrationAIEventSubscriber' })).toContain('IntegrationAIEventSubscriber');
+	expect(providerNames({ useExisting: Symbol('IntegrationAIAnalysisService') })).toContain('IntegrationAIAnalysisService');
+});
+
 it('keeps protected reviews registered without a screenshot event subscriber or key middleware', () => {
 	const providers = Reflect.getMetadata('providers', IntegrationAIModule);
 	expect(providers).toContainEqual(expect.objectContaining({ provide: AnalysisBroker }));
 	expect(Reflect.getMetadata('controllers', IntegrationAIModule)).toContain(AnalysisController);
-	expect(providers.map((provider: { name?: string }) => provider.name)).not.toContain('IntegrationAIEventSubscriber');
-	expect(providers.map((provider: { name?: string }) => provider.name)).not.toContain('IntegrationAIAnalysisService');
+	const names = providers.flatMap(providerNames);
+	expect(names).toContain(AnalysisBroker.name);
+	expect(names).not.toContain('IntegrationAIEventSubscriber');
+	expect(names).not.toContain('IntegrationAIAnalysisService');
 	const forRoutes = jest.fn();
 	new IntegrationAIModule().configure({ apply: () => ({ forRoutes }) } as never);
 	const paths = forRoutes.mock.calls[0].map((route: { path: string }) => route.path);
@@ -87,4 +112,7 @@ it.each(['sync', 'async'])('keeps only the HTTP failure status on a %s transport
 	const result = service.getEmployeeJobApplication('synthetic');
 	await expect(result).rejects.toMatchObject({ status: 429, message: 'Gauzy AI request failed.' });
 	await expect(result).rejects.not.toHaveProperty('config');
+	const serialized = JSON.stringify(await result.catch((reason: unknown) => reason));
+	expect(serialized).not.toContain(error.response.data);
+	expect(serialized).not.toContain(error.config.headers.authorization);
 });
