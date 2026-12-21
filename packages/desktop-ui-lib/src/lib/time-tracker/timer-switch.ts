@@ -181,3 +181,20 @@ export function failedSwitchNotice(
 		: 'The timer could not switch and goes on with the previous entry';
 	return `${what}: ${reason}. Try the switch again.`;
 }
+
+/**
+ * The entry a failed switch stopped, when the server status the timer read last still shows that entry running: the
+ * read came before the switch, and the server runs nothing now. A stop then saves this entry and sends none, which the
+ * server would refuse (the timer would then leave the stop to be sent again offline). There is none when the status
+ * shows another entry running or nothing running, or no entry is held: the stop goes on as before.
+ *
+ * @param held The entry a failed switch stopped, kept while the timer runs (see `failedSwitch`).
+ * @param status The server's timer status as the timer read it last.
+ */
+export function stoppedBySwitch<P extends { id?: unknown }>(
+	held: P | null,
+	status: { running?: boolean; lastLog?: { id?: unknown } | null } | null | undefined
+): P | null {
+	const showsHeldRunning = !!status?.running && held?.id !== undefined && status.lastLog?.id === held.id;
+	return showsHeldRunning ? held : null;
+}

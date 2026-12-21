@@ -1,0 +1,93 @@
+import { BehaviorSubject } from 'rxjs';
+import { filter } from 'rxjs/operators';
+import { TimeTrackerComponent } from './time-tracker.component';
+
+/**
+ * A stop after a switch that stopped the running entry and then failed to start the next one. The server status the
+ * timer read before the switch still shows that entry running, so a stop must not be sent for it again: the server
+ * would refuse it, and the timer would leave the stop to be sent again offline.
+ *
+ * The component's methods run on its prototype with the fields they use, without rendering the template.
+ */
+describe('TimeTrackerComponent, a stop after a failed switch', () => {
+	const stopped = { id: 'log-1', isRunning: false, duration: 60, startedAt: '2026-12-21T10:00:00.000Z' };
+	const timer = { lastTimer: { id: 'timer-1', startedAt: '2026-12-21T10:00:00.000Z' }, isStarted: false };
+	let invoke: jest.Mock;
+	let toggleApiStop: jest.Mock;
+	let component: TimeTrackerComponent;
+
+	const build = (remoteTimer: unknown) => {
+		invoke = jest.fn().mockResolvedValue(undefined);
+		toggleApiStop = jest.fn().mockResolvedValue({ id: 'log-2', duration: 5 });
+		component = Object.create(TimeTrackerComponent.prototype);
+		Object.assign(component, {
+			_timeTrackerStatus: { remoteTimer },
+			_startMode: 'manual',
+			token: 'token',
+			apiHost: 'http://localhost:3000',
+			noteService: { note: '' },
+			projectSelectorService: { selectedId: 'project-1' },
+			taskSelectorService: { selectedId: 'task-1' },
+			clientSelectorService: { selectedId: null },
+			_store: { organizationId: 'organization-1', tenantId: 'tenant-1' },
+			_isOffline$: new BehaviorSubject(false),
+			_remoteSleepLock: false,
+			_isSpecialLogout: false,
+			quitApp: false,
+			electronService: { ipcRenderer: { invoke, send: jest.fn() } },
+			_auditLogService: { timerAuditLogInfo: jest.fn(), timerAuditLogError: jest.fn() },
+			_loggerService: { error: jest.fn(), info: jest.fn() },
+			_errorHandlerService: { handleError: jest.fn() },
+			_toastrNotifier: { error: jest.fn() },
+			timeTrackerService: { toggleApiStop },
+			preventDuplicateApiRequest: (payload: unknown, send: (payload: unknown) => Promise<unknown>) =>
+				send(payload),
+			getTimerStatus: jest.fn().mockResolvedValue(undefined)
+		});
+	};
+	/** What `_toggle` hands to the local timer once it is done (scheduled after it returns). */
+	const synced = async () => {
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		return invoke.mock.calls.filter(([channel]) => channel === 'UPDATE_SYNCED_TIMER').map(([, body]) => body);
+	};
+
+	it('saves the entry the switch stopped and sends no stop, while the status read before shows it running', async () => {
+		build({ running: true, lastLog: { id: 'log-1', isRunning: true } });
+
+		await component['_toggle'](timer, true, stopped);
+
+		expect(toggleApiStop).not.toHaveBeenCalled();
+		expect(invoke).not.toHaveBeenCalledWith('MARK_AS_STOPPED_OFFLINE');
+		expect(await synced()).toEqual([expect.objectContaining({ lastTimer: stopped })]);
+	});
+
+	it('stops on the server when the status shows another entry running', async () => {
+		build({ running: true, lastLog: { id: 'log-2', isRunning: true } });
+
+		await component['_toggle'](timer, true, stopped);
+
+		expect(toggleApiStop).toHaveBeenCalledTimes(1);
+		expect(await synced()).toEqual([expect.objectContaining({ lastTimer: { id: 'log-2', duration: 5 } })]);
+	});
+
+	it('hands the stop the entry the switch stopped, which stopping the timer clears', async () => {
+		build({ running: true, lastLog: { id: 'log-1', isRunning: true } });
+		const toggle = jest.fn().mockResolvedValue(undefined);
+		const start$ = new BehaviorSubject(true);
+		// As the component's own subscription does: a stopped timer holds no entry of a failed switch
+		start$.pipe(filter((running) => !running)).subscribe(() => (component['_stoppedEntry'] = null));
+		invoke.mockImplementation(async (channel: string) => (channel === 'STOP_TIMER' ? timer : undefined));
+		Object.assign(component, {
+			start$,
+			_stoppedEntry: stopped,
+			_toggle: toggle,
+			_startMode: 'remote',
+			timeTrackerStore: { ignition: jest.fn() }
+		});
+
+		await component.stopTimer(true);
+
+		expect(component['_stoppedEntry']).toBeNull();
+		expect(toggle).toHaveBeenCalledWith(timer, true, stopped);
+	});
+});

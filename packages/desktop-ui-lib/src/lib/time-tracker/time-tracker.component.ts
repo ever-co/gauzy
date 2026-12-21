@@ -114,7 +114,15 @@ import { TimeTrackerQuery } from './+state/time-tracker.query';
 import { IgnitionState, TimeTrackerStore } from './+state/time-tracker.store';
 import { SoundFilePlayer, TimerSoundService } from './sounds';
 import { timerRequiredFields } from './timer-required-fields';
-import { failedSwitch, failedSwitchNotice, reasonOf, switchScope, switchTimer, TimerSwitchError } from './timer-switch';
+import {
+	failedSwitch,
+	failedSwitchNotice,
+	reasonOf,
+	stoppedBySwitch,
+	switchScope,
+	switchTimer,
+	TimerSwitchError
+} from './timer-switch';
 import { OrganizationSelectorComponent } from './organization-selector/organization-selector.component';
 import { OrganizationSwitchService } from './organization-selector/organization-switch.service';
 import { HumanizePipe } from './pipes/humanize.pipe';
@@ -608,7 +616,11 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 		}
 	}
 
-	private async _toggle(timer: any, onClick: boolean) {
+	/**
+	 * @param stoppedEntry The entry a failed switch stopped, held while the timer ran: a stop that finds the server
+	 * status read before that switch saves this entry and sends no stop (see `stoppedBySwitch`).
+	 */
+	private async _toggle(timer: any, onClick: boolean, stoppedEntry: ITimeLog | null = null) {
 		try {
 			const { lastTimer, isStarted } = timer;
 
@@ -686,7 +698,14 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 							this._remoteSleepLock ||
 							(this.isRemoteTimer && (this._isSpecialLogout || this.quitApp));
 
-						if (isRetrieveRemoteLog) {
+						const savedBySwitch = stoppedBySwitch(stoppedEntry, remoteTimer);
+						if (savedBySwitch) {
+							// A failed switch stopped this entry after the status was read: the server runs none
+							this._auditLogService.timerAuditLogInfo(
+								`Timer already stopped by a switch: timelog ${savedBySwitch.id}`
+							);
+							timelog = savedBySwitch;
+						} else if (isRetrieveRemoteLog) {
 							// Retrieve remote timer log
 							timelog = this._timeTrackerStatus.remoteTimer.lastLog;
 						} else {
@@ -2039,6 +2058,8 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			console.log('This timer is already stopped');
 			return;
 		}
+		// Read before the stop: a stopped timer holds no entry of a failed switch (see the `start$` subscription)
+		const stoppedEntry = this._stoppedEntry;
 		try {
 			this.loading = true;
 
@@ -2100,7 +2121,7 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			}
 			// Stop timer on server
 			console.log('Toggling timer');
-			await this._toggle(timer, onClick);
+			await this._toggle(timer, onClick, stoppedEntry);
 			/**
 			 * End network processing
 			 */

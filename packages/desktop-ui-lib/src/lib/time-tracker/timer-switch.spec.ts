@@ -3,6 +3,7 @@ import {
 	failedSwitchNotice,
 	reasonOf,
 	switchScope,
+	stoppedBySwitch,
 	switchTimer,
 	TimerSwitchError,
 	TimerSwitchStage
@@ -226,5 +227,21 @@ describe('failedSwitchNotice', () => {
 		expect(failedSwitchNotice('offline', { stopped: true, running: false, sameRun: false })).toBe(
 			'The timer was stopped while it switched, so the switch was dropped: offline.'
 		);
+	});
+});
+
+describe('stoppedBySwitch', () => {
+	const held = { id: 'log-1' };
+
+	it('gives the entry a failed switch stopped while the status read before the switch shows it running', () => {
+		expect(stoppedBySwitch(held, { running: true, lastLog: { id: 'log-1' } })).toBe(held);
+	});
+
+	it('gives none when the status shows another entry running, or nothing running, or when no entry is held', () => {
+		expect(stoppedBySwitch(held, { running: true, lastLog: { id: 'log-2' } })).toBeNull();
+		expect(stoppedBySwitch(held, { running: false, lastLog: { id: 'log-1' } })).toBeNull();
+		expect(stoppedBySwitch(held, undefined)).toBeNull();
+		expect(stoppedBySwitch(null, { running: true, lastLog: { id: 'log-1' } })).toBeNull();
+		expect(stoppedBySwitch({}, { running: true, lastLog: {} })).toBeNull();
 	});
 });
