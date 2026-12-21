@@ -141,8 +141,8 @@ export class HubstaffSyncStateService {
 	 * @param previous The connection's latest run as the start read it; `null` for none.
 	 */
 	async recordRun(connection: IIntegrationTenant, runId: ID, previous: ID | null): Promise<void> {
-		if (!(await this.rowOf(connection))) {
-			await this.write(connection, { lastRunId: runId });
+		// A first row another start made meanwhile is written only as the condition below allows
+		if (await this.insertFirstRow(connection, { lastRunId: runId })) {
 			return;
 		}
 		await this._states.update(
@@ -213,12 +213,13 @@ export class HubstaffSyncStateService {
 			return;
 		}
 		const organization = state.hubstaffOrganizationId ? {} : { hubstaffOrganizationId: end.hubstaffOrganizationId };
-		if (!(await this.rowOf(connection))) {
-			await this.write(connection, {
-				...(timeWatermark ? { timeWatermark } : {}),
-				...(lastFullRunAt ? { lastFullRunAt } : {}),
-				...organization
-			});
+		// A first row another request made meanwhile is written only as the conditions below allow
+		const inserted = await this.insertFirstRow(connection, {
+			...(timeWatermark ? { timeWatermark } : {}),
+			...(lastFullRunAt ? { lastFullRunAt } : {}),
+			...organization
+		});
+		if (inserted) {
 			return;
 		}
 		// Each is written only over an earlier value, as stored when it is written: the end of a run read before a
@@ -255,33 +256,47 @@ export class HubstaffSyncStateService {
 	 * request created it meanwhile (the connection has one row), these values are written over that row instead.
 	 */
 	private async write(connection: IIntegrationTenant, values: Partial<IHubstaffSyncState>): Promise<void> {
-		const where = { integrationId: connection.id, tenantId: connection.tenantId };
-		if (!(await this.rowOf(connection))) {
-			try {
-				await this._states.save(
-					this._states.create({
-						...defaultState(connection.id),
-						...values,
-						integrationId: connection.id,
-						tenantId: connection.tenantId,
-						organizationId: connection.organizationId
-					})
-				);
-				return;
-			} catch (error) {
-				// Only a first row another request made meanwhile is written over: any other failure is this save's
-				// own, and so is one whose row cannot be read after it
-				const lostRace = isUniqueViolation(error) && !!(await this.rowOf(connection).catch(() => null));
-				if (!lostRace) {
-					// The connection was removed while its first row was written: its key refused the row
-					if (!(await this.stillStored(connection))) {
-						throw new NotFoundException('Hubstaff integration not found');
-					}
-					throw error;
-				}
-			}
+		if (await this.insertFirstRow(connection, values)) {
+			return;
 		}
-		await this._states.update(where, values);
+		await this._states.update({ integrationId: connection.id, tenantId: connection.tenantId }, values);
+	}
+
+	/**
+	 * Creates a connection's row, with the defaults and these values, when it has none: `true` once created. `false`
+	 * when it has one, or another request created it meanwhile, which is left as it is.
+	 */
+	private async insertFirstRow(
+		connection: IIntegrationTenant,
+		values: Partial<IHubstaffSyncState>
+	): Promise<boolean> {
+		if (await this.rowOf(connection)) {
+			return false;
+		}
+		try {
+			await this._states.save(
+				this._states.create({
+					...defaultState(connection.id),
+					...values,
+					integrationId: connection.id,
+					tenantId: connection.tenantId,
+					organizationId: connection.organizationId
+				})
+			);
+			return true;
+		} catch (error) {
+			// Only a first row another request made meanwhile is left to the caller: any other failure is this save's
+			// own, and so is one whose row cannot be read after it
+			const lostRace = isUniqueViolation(error) && !!(await this.rowOf(connection).catch(() => null));
+			if (!lostRace) {
+				// The connection was removed while its first row was written: its key refused the row
+				if (!(await this.stillStored(connection))) {
+					throw new NotFoundException('Hubstaff integration not found');
+				}
+				throw error;
+			}
+			return false;
+		}
 	}
 
 	/** The Hubstaff connection of the caller's tenant, within the caller's organization boundary. */
