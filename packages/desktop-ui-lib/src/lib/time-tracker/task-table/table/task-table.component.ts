@@ -4,7 +4,7 @@ import { ITask, ITaskStatus, ITaskUpdateInput, TaskStatusEnum } from '@gauzy/con
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Angular2SmartTableComponent, Cell, Angular2SmartTableModule } from 'angular2-smart-table';
-import { combineLatest, concatMap, Observable, tap } from 'rxjs';
+import { combineLatest, concatMap, distinctUntilChanged, map, Observable, tap } from 'rxjs';
 import { TaskTableStore } from '../+state/task-table.store';
 import { API_PREFIX } from '../../../constants';
 import { ElectronService } from '../../../electron/services';
@@ -90,6 +90,7 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 			this.loadSmartTableSettings();
 		});
 		this.onChangedSource();
+		this.followTimerSelection();
 	}
 
 	private monitorLoadingState(): void {
@@ -330,9 +331,24 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 			.subscribe();
 	}
 
+	/** The table follows the timer: when the timer's task changes, the table selects its row, or none. */
+	private followTimerSelection(): void {
+		this.taskSelectorService.selected$
+			.pipe(
+				map((task) => task?.id ?? null),
+				distinctUntilChanged(),
+				tap(() => {
+					this.clearItem();
+					this.handleRowAutoSelection();
+				}),
+				untilDestroyed(this)
+			)
+			.subscribe();
+	}
+
 	private handleRowAutoSelection(): void {
 		const { selectedId } = this.taskSelectorService;
-		if (!selectedId) return;
+		if (!selectedId || !this.smartTable?.grid) return;
 		const row = this.findRowById(selectedId);
 		if (row) {
 			this.smartTable.grid.selectRow(row);
@@ -349,5 +365,7 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 			this.smartTable.grid.dataSet['willSelect'] = 'indexed';
 			this.smartTable.grid.dataSet.deselectAll();
 		}
+		// No row is selected now: the table's actions have none either, until a row is selected again
+		this.taskTableStore.update({ selected: null });
 	}
 }

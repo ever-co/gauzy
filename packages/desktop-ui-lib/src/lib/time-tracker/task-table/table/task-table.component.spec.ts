@@ -40,4 +40,15 @@ describe('TaskTableComponent', () => {
 		expect(table.selected).toBeNull();
 		expect(timer.selected).toBe(timerTask);
 	});
+
+	it("follows the timer's task: a row selected before is not kept when the timer's task changes", () => {
+		const row = { id: 'task-row', title: 'Selected in the table' } as ITask;
+		const table = TestBed.inject(TaskTableQuery);
+		component.handleRowSelection({ isSelected: true, data: row });
+
+		const timerTask = { id: 'task-other', title: 'Not in the table' } as ITask;
+		TestBed.inject(TaskSelectorStore).update({ selected: timerTask });
+
+		expect(table.selected).toBeNull();
+	});
 });
