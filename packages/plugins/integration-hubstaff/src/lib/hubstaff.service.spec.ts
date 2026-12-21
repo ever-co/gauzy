@@ -1,4 +1,4 @@
-import { HttpStatus, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
 import { ActorTypeEnum } from '@gauzy/contracts';
@@ -316,6 +316,15 @@ describe('HubstaffService — a Hubstaff list is read whole or not at all', () =
 					);
 
 		await expect(read).rejects.toMatchObject({ status: HttpStatus.UNPROCESSABLE_ENTITY });
+	});
+
+	it.each([
+		['_handleProjects', (service: any) => service._handleProjects('7', 'integration-1', 'org-1', 'token')],
+		['_handleClients', (service: any) => service._handleClients('7', 'integration-1', 'org-1', 'token')]
+	])('keeps the 422 of a list too long through %s, which wraps its other failures', async (_, handle) => {
+		const service = setup() as any;
+
+		await expect(handle(service)).rejects.toMatchObject({ status: HttpStatus.UNPROCESSABLE_ENTITY });
 	});
 });
 
@@ -1252,6 +1261,29 @@ describe('HubstaffService — records are created once, one at a time', () => {
 			expect.objectContaining({ entity: 'Organization', sourceId: 'hs-org', integrationId: 'integration-1' })
 		);
 		expect(lookup.where).not.toHaveProperty('organizationId');
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('refuses, creating nothing, a caller whose boundary hides the organization first mapped to', async () => {
+		// Hidden inside the caller's boundary, found outside it
+		const findOneByOptions = jest
+			.fn()
+			.mockRejectedValueOnce(new NotFoundException())
+			.mockResolvedValueOnce({ id: 'map-org' });
+		const { service, execute } = build({ integrationMaps: { findOneByOptions } });
+		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Acme', status: 'active' } });
+
+		await expect(
+			service.syncOrganizations({
+				integrationId: 'integration-1',
+				organizationId: 'org-b',
+				organizations: [{ sourceId: 'hs-org' }],
+				token: 'token'
+			})
+		).rejects.toBeInstanceOf(ForbiddenException);
+		expect(findOneByOptions).toHaveBeenLastCalledWith(
+			expect.objectContaining({ select: { id: true }, where: expect.objectContaining({ sourceId: 'hs-org' }) })
+		);
 		expect(execute).not.toHaveBeenCalled();
 	});
 
