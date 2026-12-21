@@ -113,7 +113,7 @@ const status = manager.getStatus();
 - **Token Validation**: JWT and token introspection support with audience validation
 - **Scope Management**: Fine-grained access control with OAuth 2.0 scopes
 
-### 🛠️ Comprehensive Tool Suite (323 tools across 22 categories, plus the 14 collaboration tools in 3 groups, the tax tool, the 5 purchasing tools, the 2 timesheet tools, the 4 pricing and promotions tools, the 6 subscription tools and the 16 admin console tools below when enabled)
+### 🛠️ Comprehensive Tool Suite (323 tools across 22 categories, plus the 14 collaboration tools in 3 groups, the tax tool, the 5 purchasing tools, the 2 timesheet tools, the 4 pricing and promotions tools, the 6 subscription tools, the 16 admin console tools and the 3 Hubstaff sync tools below when enabled)
 
 <!-- TODO: Consider automating this section generation from source code to keep tool counts in sync -->
 <!-- Tool counts last updated: 2025-08-05 -->
@@ -523,6 +523,29 @@ it read, and the route refuses it once the control moved on. `admin_dead_letter_
 `admin_installation_settings_update` offers only the values the console may change, never a secret: a write key it is
 given is dropped before the route, and its arguments and answer are never logged. The answers carry what the routes
 return, and the routes mask every secret.
+
+#### Hubstaff sync tool group (3 tools, off by default)
+
+Switched on by `GAUZY_MCP_TOOLS_HUBSTAFF_SYNC=true`, granted by `hubstaff-sync:read` and `hubstaff-sync:write`, and
+checked for each caller on every transport as the subscriptions group is: a caller granted `hubstaff-sync:read` only
+is not listed `hubstaff_sync_start`, and a call of it answers "not found". A bearer token that names no group scope
+reads the runs with `mcp.read`, `mcp.write` or `mcp.admin`, but starts a run only with `hubstaff-sync:write`: a run
+imports time into the organization and can join its time entries. The bundled OAuth server registers and lists both
+scopes. Each tool calls a route of the Hubstaff plugin as the signed-in user, where the tenant has
+`FEATURE_HUBSTAFF_SYNC_RUNS` on:
+
+| Tool | Route | Permission |
+| --- | --- | --- |
+| `hubstaff_sync_list_runs` | `GET /integration/hubstaff/:integrationId/runs` | `INTEGRATION_VIEW` |
+| `hubstaff_sync_get_run` | `GET /integration/hubstaff/:integrationId/runs/:runId` | `INTEGRATION_VIEW` |
+| `hubstaff_sync_start` | `POST /integration/hubstaff/:integrationId/runs` | `INTEGRATION_EDIT` |
+
+`hubstaff_sync_start` answers a preview first and writes nothing: it reads the connection's sync state and its first
+page of runs, says what the run would read, and warns when the route would refuse the run (a live run, a range that
+is missing or half given) or when the run would not do as asked (an authorization Hubstaff refused, a run of another
+Hubstaff organization, which replaces the connection's progress). It starts the run only when called with
+`preview: false` and an `idempotencyKey`, and the run goes on after the answer: follow it with
+`hubstaff_sync_get_run`. No answer carries the connection's tokens or when they expire.
 
 The other console tools of the plan (errors, health, backups, restores, the assistant's explanations, onboarding
 progress, translations and configuration snapshots) come with their routes.

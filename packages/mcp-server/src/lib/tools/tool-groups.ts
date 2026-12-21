@@ -69,18 +69,21 @@ export const OPT_IN_TOOL_GROUP_KEYS = [
 	'pricing',
 	'promotions',
 	'subscriptions',
-	'admin-console'
+	'admin-console',
+	'hubstaff-sync'
 ] as const;
 
 export type OptInToolGroupKey = (typeof OPT_IN_TOOL_GROUP_KEYS)[number];
 
 /**
  * The groups added since whose writes are granted only by their own write scope: the subscription writes bill a
- * customer or start what bills one, the console writes act on the whole installation for its operator.
+ * customer or start what bills one, the console writes act on the whole installation for its operator, and a Hubstaff
+ * sync run imports time into the organization's records and can join its time entries.
  */
 const GROUPS_WHOSE_WRITES_NEED_THEIR_SCOPE: ReadonlySet<OptInToolGroupKey> = new Set([
 	'subscriptions',
-	'admin-console'
+	'admin-console',
+	'hubstaff-sync'
 ]);
 
 function optInToolGroupOf(key: OptInToolGroupKey): McpToolGroup & { key: OptInToolGroupKey } {
