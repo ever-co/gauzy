@@ -1,4 +1,12 @@
-import { Injectable, BadRequestException, HttpException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
+import {
+	Injectable,
+	BadRequestException,
+	ForbiddenException,
+	HttpException,
+	HttpStatus,
+	Logger,
+	NotFoundException
+} from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { CommandBus } from '@nestjs/cqrs';
 import { AxiosError, AxiosResponse, isAxiosError } from 'axios';
@@ -31,7 +39,10 @@ import {
 	IHubstaffProject,
 	IHubstaffProjectResponse,
 	IHubstaffTimeSlotActivity,
-	IHubstaffLogFromTimeSlots
+	IHubstaffLogFromTimeSlots,
+	IOrganization,
+	IOrganizationCreateInput,
+	IOrganizationUpdateInput
 } from '@gauzy/contracts';
 import {
 	EmployeeCreateCommand,
@@ -40,6 +51,8 @@ import {
 	IntegrationMapSyncActivityCommand,
 	IntegrationMapSyncEntityCommand,
 	IntegrationMapSyncOrganizationCommand,
+	OrganizationCreateCommand,
+	OrganizationUpdateCommand,
 	IntegrationMapSyncProjectCommand,
 	IntegrationMapSyncScreenshotCommand,
 	IntegrationMapSyncTaskCommand,
@@ -57,7 +70,8 @@ import {
 	OrganizationContactCreateCommand,
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
-	PROJECT_TIED_ENTITIES
+	PROJECT_TIED_ENTITIES,
+	runOutsideOrganizationBoundary
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
 import {
@@ -76,6 +90,7 @@ import {
 } from './hubstaff-credential.service';
 import { HUBSTAFF_MAX_PAGES, HubstaffApiClient, IHubstaffListBound } from './hubstaff-api.client';
 import { HubstaffWaitBudget } from './hubstaff-request-pacer';
+import { absentAsNull, HubstaffSingleFlight, IHubstaffRoundedBudget, roundedBudget } from './hubstaff-records';
 import {
 	activityWindows,
 	sessionsByProject,
@@ -133,6 +148,8 @@ function refuseLongList(bound: IHubstaffListBound): never {
 @Injectable()
 export class HubstaffService {
 	private readonly logger = new Logger(HubstaffService.name);
+	/** Employee lookups in hand, so parts of a run that meet one person at once create one employee. */
+	private readonly _employeeLookups = new HubstaffSingleFlight<IIntegrationMap>();
 
 	constructor(
 		private readonly _httpService: HttpService,
@@ -474,15 +491,17 @@ export class HubstaffService {
 	}): Promise<IIntegrationMap[]> {
 		try {
 			const tenantId = RequestContext.currentTenantId();
-			return await Promise.all(
-				projects.map(async ({ sourceId }) => {
-					const { project } = await this.fetchIntegration<IHubstaffProjectResponse>(
-						`projects/${sourceId}`,
-						token
-					);
+			// One at a time: projects created side by side could take the same number or name check.
+			const integrated: IIntegrationMap[] = [];
+			for (const { sourceId } of projects) {
+				const { project } = await this.fetchIntegration<IHubstaffProjectResponse>(`projects/${sourceId}`, token);
+				const budgetType = project.budget ? project.budget.type || OrganizationProjectBudgetTypeEnum.COST : undefined;
+				const budget = project.budget ? roundedBudget(project.budget[budgetType]) : undefined;
+				this.noteRoundedBudget(IntegrationEntity.PROJECT, sourceId, budget?.rounded);
 
-					/** Third Party Organization Project Map */
-					return await this._commandBus.execute(
+				/** Third Party Organization Project Map */
+				integrated.push(
+					await this._commandBus.execute(
 						new IntegrationMapSyncProjectCommand({
 							entity: {
 								name: project.name,
@@ -493,14 +512,12 @@ export class HubstaffService {
 								currency: env.defaultCurrency as CurrenciesEnum,
 								organizationId,
 								tenantId,
-								/** Set Project Budget Here */
+								/** Set Project Budget Here: budgets are stored as whole numbers */
 								...(project.budget
 									? {
-											budgetType: project.budget.type || OrganizationProjectBudgetTypeEnum.COST,
+											budgetType,
 											startDate: project.budget.start_date || null,
-											budget: project.budget[
-												project.budget.type || OrganizationProjectBudgetTypeEnum.COST
-											]
+											budget: budget?.stored
 									  }
 									: {})
 							},
@@ -509,9 +526,10 @@ export class HubstaffService {
 							organizationId,
 							tenantId
 						})
-					);
-				})
-			);
+					)
+				);
+			}
+			return integrated;
 		} catch (error) {
 			keepHubstaffRefusal(error);
 			console.log(
@@ -546,35 +564,128 @@ export class HubstaffService {
 	}): Promise<IIntegrationMap[]> {
 		try {
 			const tenantId = RequestContext.currentTenantId();
-			return await Promise.all(
-				organizations.map(async ({ sourceId }) => {
-					const { organization } = await this.fetchIntegration<IHubstaffProjectResponse>(
-						`organizations/${sourceId}`,
-						token
+			const integrated: IIntegrationMap[] = [];
+			for (const { sourceId } of organizations) {
+				const { organization } = await this.fetchIntegration<IHubstaffProjectResponse>(
+					`organizations/${sourceId}`,
+					token
+				);
+				const isActive = organization.status === 'active';
+
+				// A Hubstaff organization keeps the organization it was first mapped to, whichever one is selected now,
+				// and a re-sync leaves its name, currency and settings as they are here: only whether it is active
+				// follows Hubstaff.
+				const mapped = await this.mappedOrganization(sourceId, integrationId, tenantId);
+				if (mapped?.organization) {
+					if (mapped.organization.isActive !== isActive) {
+						await this._commandBus.execute(new OrganizationUpdateCommand(mapped.map.gauzyId, { isActive } as IOrganizationUpdateInput));
+					}
+					integrated.push(mapped.map);
+					continue;
+				}
+				const entity = { name: organization.name, isActive, currency: env.defaultCurrency as CurrenciesEnum };
+				if (mapped) {
+					// The organization first mapped to was deleted here: it is made again, and that same map points at
+					// it. The platform's organization command would look the map up again, without its id or order,
+					// and could take a later one, renaming its organization.
+					const recreated = await this._commandBus.execute(
+						new OrganizationCreateCommand(entity as IOrganizationCreateInput)
 					);
-					/** Third Party Organization Map */
-					return await this._commandBus.execute(
+					integrated.push(
+						await this._commandBus.execute(
+							new IntegrationMapSyncEntityCommand({
+								id: mapped.map.id,
+								gauzyId: recreated.id,
+								integrationId,
+								sourceId,
+								entity: IntegrationEntity.ORGANIZATION,
+								organizationId: mapped.map.organizationId
+							})
+						)
+					);
+					continue;
+				}
+
+				/** Third Party Organization Map: a new organization */
+				integrated.push(
+					await this._commandBus.execute(
 						new IntegrationMapSyncOrganizationCommand({
-							entity: {
-								name: organization.name,
-								isActive: organization.status === 'active',
-								currency: env.defaultCurrency as CurrenciesEnum
-							},
+							entity,
 							sourceId,
 							integrationId,
 							organizationId,
 							tenantId
 						})
-					);
-				})
-			);
+					)
+				);
+			}
+			return integrated;
 		} catch (error) {
 			keepHubstaffRefusal(error);
+			if (error instanceof ForbiddenException) {
+				throw error;
+			}
 			console.log(
 				`Error while syncing ${IntegrationEntity.ORGANIZATION} entity (${organizationId}): %s`,
 				error?.message
 			);
 			throw new HttpException({ message: error?.message, error }, HttpStatus.BAD_REQUEST);
+		}
+	}
+
+	/**
+	 * The first map of a Hubstaff organization in this connection, whichever organization it was mapped from, and its
+	 * organization when it is still here. The first map is found outside the caller's organization boundary (only its
+	 * id is read there), then read inside it: a later map made from another organization, which the boundary may show
+	 * alone, does not replace it.
+	 *
+	 * @param sourceId The Hubstaff organization.
+	 * @param integrationId The connection.
+	 * @param tenantId The tenant.
+	 * @returns The map, or `null` when the Hubstaff organization was never mapped; a failed lookup throws.
+	 * @throws ForbiddenException when the first map is outside the caller's organization boundary.
+	 */
+	private async mappedOrganization(
+		sourceId: string,
+		integrationId: string,
+		tenantId: string
+	): Promise<{ map: IIntegrationMap; organization: IOrganization | null } | null> {
+		const where = { entity: IntegrationEntity.ORGANIZATION, sourceId, integrationId, tenantId };
+		const first = await runOutsideOrganizationBoundary(() =>
+			this._integrationMapService.findOneByOptions({ where, select: { id: true }, order: { createdAt: 'ASC' } })
+		).catch(absentAsNull);
+		if (!first) {
+			return null;
+		}
+		const map = await this._integrationMapService
+			.findOneByOptions({ where: { ...where, id: first.id } })
+			.catch(absentAsNull);
+		if (!map) {
+			// Mapped to an organization outside the caller's boundary: a new organization would be a second one for the
+			// same Hubstaff organization, so the sync is refused, and the earlier organization is not reached
+			throw new ForbiddenException(
+				'This Hubstaff organization is mapped to an organization you cannot reach: ' +
+					'ask an administrator to sync it'
+			);
+		}
+		const organization = await this._organizationService
+			.findOneByOptions({ where: { id: map.gauzyId, tenantId } })
+			.catch(absentAsNull);
+		return { map, organization };
+	}
+
+	/**
+	 * Notes a budget that was rounded to be stored, with both values.
+	 *
+	 * @param entity What the budget belongs to.
+	 * @param sourceId Its Hubstaff id.
+	 * @param rounded The budget, when it was rounded.
+	 */
+	private noteRoundedBudget(entity: IntegrationEntity, sourceId: string, rounded?: IHubstaffRoundedBudget): void {
+		if (rounded) {
+			this.logger.log(
+				`Hubstaff ${entity} ${sourceId}: budget ${rounded.given} stored as ${rounded.stored} (budgets are whole numbers)`
+			);
 		}
 	}
 
@@ -598,39 +709,47 @@ export class HubstaffService {
 		clients: Array<{ id: string; name: string; emails: string[]; phone: string; budget?: any }>;
 	}): Promise<IIntegrationMap[]> {
 		try {
-			return await Promise.all(
-				clients.map(async ({ id, name, emails, phone, budget = {} as any }) => {
-					const { record } = await this._integrationMapService.findOneOrFailByOptions({
+			// One at a time, so a client listed twice in one run is created once; a lookup that fails stops the step
+			// rather than create a second client.
+			const integrated: IIntegrationMap[] = [];
+			for (const { id, name, emails, phone, budget = {} as any } of clients) {
+				const record = await this._integrationMapService
+					.findOneByOptions({
 						where: {
 							sourceId: id,
 							entity: IntegrationEntity.CLIENT,
 							organizationId
 						}
-					});
-					if (record) {
-						return record;
-					}
+					})
+					.catch(absentAsNull);
+				if (record) {
+					integrated.push(record);
+					continue;
+				}
 
-					/**
-					 * Set Client Budget Here
-					 */
-					let clientBudget = {};
-					if (isNotEmpty(budget)) {
-						clientBudget['budgetType'] = budget.type || OrganizationContactBudgetTypeEnum.COST;
-						clientBudget['budget'] = budget[clientBudget['budgetType']];
-					}
+				/**
+				 * Set Client Budget Here: budgets are stored as whole numbers
+				 */
+				let clientBudget = {};
+				if (isNotEmpty(budget)) {
+					const budgetType = budget.type || OrganizationContactBudgetTypeEnum.COST;
+					const amount = roundedBudget(budget[budgetType]);
+					this.noteRoundedBudget(IntegrationEntity.CLIENT, id, amount?.rounded);
+					clientBudget = { budgetType, budget: amount?.stored };
+				}
 
-					const gauzyClient = await this._commandBus.execute(
-						new OrganizationContactCreateCommand({
-							name,
-							organizationId,
-							primaryEmail: emails[0],
-							primaryPhone: phone,
-							contactType: ContactType.CLIENT,
-							...clientBudget
-						})
-					);
-					return await this._commandBus.execute(
+				const gauzyClient = await this._commandBus.execute(
+					new OrganizationContactCreateCommand({
+						name,
+						organizationId,
+						primaryEmail: emails?.[0],
+						primaryPhone: phone,
+						contactType: ContactType.CLIENT,
+						...clientBudget
+					})
+				);
+				integrated.push(
+					await this._commandBus.execute(
 						new IntegrationMapSyncEntityCommand({
 							gauzyId: gauzyClient.id,
 							integrationId,
@@ -638,9 +757,10 @@ export class HubstaffService {
 							entity: IntegrationEntity.CLIENT,
 							organizationId
 						})
-					);
-				})
-			);
+					)
+				);
+			}
+			return integrated;
 		} catch (error) {
 			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.CLIENT}`);
@@ -722,15 +842,13 @@ export class HubstaffService {
 			// Get current tenant ID from the request context
 			const tenantId = RequestContext.currentTenantId();
 
-			return await Promise.all(
-				tasks.map(async ({ summary: title, details = null, id, status, due_at }) => {
-					if (!due_at) {
-						due_at = new Date(moment().add(2, 'week').format('YYYY-MM-DD HH:mm:ss'));
-					}
-
-					// Step 1: Execute a command to initiate the synchronization process
-					const triggeredEvent = false;
-					return await this._commandBus.execute(
+			// One at a time: tasks created side by side take the same task number.
+			const integrated: IIntegrationMap[] = [];
+			for (const { summary: title, details = null, id, status, due_at } of tasks) {
+				// Step 1: Execute a command to initiate the synchronization process
+				const triggeredEvent = false;
+				integrated.push(
+					await this._commandBus.execute(
 						new IntegrationMapSyncTaskCommand(
 							{
 								entity: {
@@ -738,7 +856,8 @@ export class HubstaffService {
 									projectId,
 									description: details,
 									status: status.charAt(0).toUpperCase() + status.slice(1),
-									dueDate: due_at,
+									// A task without a due date in Hubstaff gets none here.
+									...(due_at ? { dueDate: due_at } : {}),
 									organizationId,
 									tenantId
 								},
@@ -749,9 +868,10 @@ export class HubstaffService {
 							},
 							triggeredEvent
 						)
-					);
-				})
-			);
+					)
+				);
+			}
+			return integrated;
 		} catch (error) {
 			keepHubstaffRefusal(error);
 			throw new BadRequestException(error, `Can\'t sync ${IntegrationEntity.TASK}`);
@@ -773,18 +893,23 @@ export class HubstaffService {
 		integrationId: string,
 		organizationId: string
 	) {
-		try {
-			const tenantId = RequestContext.currentTenantId();
-			return await this._integrationMapService.findOneByOptions({
-				where: {
-					sourceId: user_id,
-					entity: IntegrationEntity.EMPLOYEE,
-					organizationId,
-					tenantId
-				}
-			});
-		} catch (error) {
-			keepHubstaffRefusal(error);
+		const tenantId = RequestContext.currentTenantId();
+		// Parts of a run that meet the same person at once wait for one lookup, so one Hubstaff user never becomes two
+		// employees. Only a miss leads to creating one: a lookup that fails stops the step.
+		return await this._employeeLookups.run(`${tenantId}:${organizationId}:${user_id}`, async () => {
+			const employee = await this._integrationMapService
+				.findOneByOptions({
+					where: {
+						sourceId: user_id,
+						entity: IntegrationEntity.EMPLOYEE,
+						organizationId,
+						tenantId
+					}
+				})
+				.catch(absentAsNull);
+			if (employee) {
+				return employee;
+			}
 			// If employee is not found in local database, handle the scenario
 			return await this._handleEmployee({
 				user_id,
@@ -792,7 +917,7 @@ export class HubstaffService {
 				integrationId,
 				organizationId
 			});
-		}
+		});
 	}
 
 	/**
@@ -1052,12 +1177,14 @@ export class HubstaffService {
 	}): Promise<any> {
 		try {
 			const tenantId = RequestContext.currentTenantId();
-			const { record } = await this._userService.findOneOrFailByOptions({
-				where: {
-					email: user.email,
-					tenantId
-				}
-			});
+			const record = await this._userService
+				.findOneByOptions({
+					where: {
+						email: user.email,
+						tenantId
+					}
+				})
+				.catch(absentAsNull);
 			let employee;
 			if (record) {
 				employee = await this._commandBus.execute(new EmployeeGetCommand({ where: { userId: record.id } }));
@@ -1241,23 +1368,23 @@ export class HubstaffService {
 		gauzyId: string
 	): Promise<IIntegrationMap[][]> {
 		try {
-			const tasksMap = await Promise.all(
-				projectsMap.map(async (project) => {
-					const pages = await this.eachPage<any, IIntegrationMap[]>(
-						`projects/${project.sourceId}/tasks`,
-						'tasks',
-						token,
-						(tasks) =>
-							this.syncTasks({
-								integrationId,
-								tasks,
-								projectId: project.gauzyId,
-								organizationId: gauzyId
-							})
-					);
-					return pages.flat();
-				})
-			);
+			// One project at a time, so tasks are created one at a time.
+			const tasksMap: IIntegrationMap[][] = [];
+			for (const project of projectsMap) {
+				const pages = await this.eachPage<any, IIntegrationMap[]>(
+					`projects/${project.sourceId}/tasks`,
+					'tasks',
+					token,
+					(tasks) =>
+						this.syncTasks({
+							integrationId,
+							tasks,
+							projectId: project.gauzyId,
+							organizationId: gauzyId
+						})
+				);
+				tasksMap.push(pages.flat());
+			}
 			return tasksMap;
 		} catch (error) {
 			keepHubstaffRefusal(error);

@@ -1,4 +1,4 @@
-import { HttpStatus, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
@@ -7,6 +7,7 @@ import {
 	IntegrationMapSyncTimeLogCommand,
 	IntegrationMapSyncTimeSlotCommand,
 	IntegrationTenantSyncService,
+	OrganizationCreateCommand,
 	RequestContext
 } from '@gauzy/core';
 import { HubstaffApiClient } from './hubstaff-api.client';
@@ -563,5 +564,304 @@ describe('HubstaffService.syncTimeLogs — time an earlier import covers is not 
 		expect(timeLogs.typeOrmTimeLogRepository.find).not.toHaveBeenCalled();
 		const [[command]] = execute.mock.calls as any;
 		expect(command).toBeInstanceOf(IntegrationMapSyncTimeLogCommand);
+	});
+});
+
+/**
+ * Records a run creates: one at a time per kind, never two for one Hubstaff record, a failed lookup creating nothing,
+ * no invented due date, budgets stored whole, and an organization that keeps its first mapping and its own settings.
+ */
+describe('HubstaffService — records are created once, one at a time', () => {
+	const build = ({
+		execute = jest.fn(async (command: any) => ({ id: `map-${command?.input?.sourceId ?? command?.input?.name}` })),
+		integrationMaps = {} as Record<string, jest.Mock>,
+		organizations = {} as Record<string, jest.Mock>,
+		users = {} as Record<string, jest.Mock>
+	} = {}) => {
+		const service = new HubstaffService(
+			{} as never,
+			{ execute } as never,
+			{} as never,
+			{} as never,
+			integrationMaps as never,
+			{} as never,
+			organizations as never,
+			users as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never
+		);
+		return { service, execute };
+	};
+	/** A command bus that records how many commands run at once. */
+	const countingBus = () => {
+		let running = 0;
+		const bus = {
+			most: 0,
+			execute: jest.fn(async (command: any) => {
+				running++;
+				bus.most = Math.max(bus.most, running);
+				await new Promise((resolve) => setTimeout(resolve, 1));
+				running--;
+				return { id: `map-${command?.input?.sourceId}`, ...command?.input };
+			})
+		};
+		return bus;
+	};
+
+	it('creates the tasks of a page one at a time, so each takes its own number', async () => {
+		const bus = countingBus();
+		const { service } = build({ execute: bus.execute });
+		const tasks = Array.from({ length: 50 }, (_, index) => ({ id: index + 1, summary: `Task ${index + 1}`, status: 'active' }));
+
+		const maps = await service.syncTasks({ integrationId: 'integration-1', projectId: 'project-a', tasks, organizationId: 'org-1' });
+
+		expect(maps).toHaveLength(50);
+		expect(bus.most).toBe(1);
+	});
+
+	it('gives a task without a due date none, and keeps the one Hubstaff gives', async () => {
+		const bus = countingBus();
+		const { service } = build({ execute: bus.execute });
+
+		await service.syncTasks({
+			integrationId: 'integration-1',
+			projectId: 'project-a',
+			tasks: [
+				{ id: 1, summary: 'No date', status: 'active' },
+				{ id: 2, summary: 'Dated', status: 'active', due_at: '2026-12-31T00:00:00Z' }
+			],
+			organizationId: 'org-1'
+		});
+
+		const [first, second] = bus.execute.mock.calls.map(([command]) => command.input.entity);
+		expect(first).not.toHaveProperty('dueDate');
+		expect(second.dueDate).toBe('2026-12-31T00:00:00Z');
+	});
+
+	it('stores a fractional project budget rounded to the nearest whole unit', async () => {
+		const bus = countingBus();
+		const { service } = build({ execute: bus.execute });
+		jest.spyOn(service, 'fetchIntegration').mockImplementation(async (url: string) => ({
+			project: { name: url, budget: { type: 'cost', cost: 1234.56, start_date: '2026-12-01' } }
+		}));
+
+		await service.syncProjects({ integrationId: 'integration-1', organizationId: 'org-1', projects: [{ sourceId: '100' }, { sourceId: '200' }], token: 'token' });
+
+		const entities = bus.execute.mock.calls.map(([command]) => command.input.entity);
+		expect(entities.map(({ budgetType, budget }) => [budgetType, budget])).toEqual([
+			['cost', 1235],
+			['cost', 1235]
+		]);
+		expect(bus.most).toBe(1);
+	});
+
+	it('creates a client listed twice in one run once, and a client whose lookup failed not at all', async () => {
+		const known = new Set<string>();
+		const findOneByOptions = jest.fn(async ({ where }: any) => {
+			if (where.sourceId === 'c-broken') {
+				throw new Error('Connection terminated');
+			}
+			if (known.has(where.sourceId)) {
+				return { id: `map-${where.sourceId}` };
+			}
+			throw new NotFoundException();
+		});
+		const execute = jest.fn(async (command: any) => {
+			if (command.input?.sourceId) {
+				known.add(command.input.sourceId);
+				return { id: `map-${command.input.sourceId}` };
+			}
+			return { id: 'contact-1' };
+		});
+		const { service } = build({ execute, integrationMaps: { findOneByOptions } });
+		const client = { id: 'c-1', name: 'North', emails: ['north@example.com'], phone: '1' };
+
+		await expect(service.syncClients({ integrationId: 'integration-1', organizationId: 'org-1', clients: [client, client] })).resolves.toEqual([
+			{ id: 'map-c-1' },
+			{ id: 'map-c-1' }
+		]);
+		expect(execute).toHaveBeenCalledTimes(2); // one contact, one map
+
+		execute.mockClear();
+		await expect(
+			service.syncClients({ integrationId: 'integration-1', organizationId: 'org-1', clients: [{ ...client, id: 'c-broken' }] })
+		).rejects.toBeDefined();
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('looks a person up once when parts of a run meet them at once, and creates nothing when the lookup fails', async () => {
+		const findOneByOptions = jest.fn(async () => {
+			throw new NotFoundException();
+		});
+		const { service } = build({ integrationMaps: { findOneByOptions } });
+		const handle = jest.spyOn(service as any, '_handleEmployee').mockImplementation(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 5));
+			return { id: 'map-employee', gauzyId: 'employee-1' };
+		});
+
+		const lookups = await Promise.all(
+			[1, 2, 3].map(() => (service as any)._getEmployeeByHubstaffUserId('77', 'token', 'integration-1', 'org-1'))
+		);
+
+		expect(lookups.map(({ gauzyId }) => gauzyId)).toEqual(['employee-1', 'employee-1', 'employee-1']);
+		expect(handle).toHaveBeenCalledTimes(1);
+
+		handle.mockClear();
+		findOneByOptions.mockRejectedValueOnce(new Error('Connection terminated'));
+		await expect((service as any)._getEmployeeByHubstaffUserId('78', 'token', 'integration-1', 'org-1')).rejects.toThrow(
+			'Connection terminated'
+		);
+		expect(handle).not.toHaveBeenCalled();
+	});
+
+	it('keeps a Hubstaff organization on the organization it was first mapped to, and changes none of its settings', async () => {
+		const findOneByOptions = jest.fn(async () => ({ id: 'map-org', gauzyId: 'org-first', organizationId: 'org-first' }));
+		const { service, execute } = build({
+			integrationMaps: { findOneByOptions },
+			organizations: { findOneByOptions: jest.fn(async () => ({ id: 'org-first', isActive: true })) }
+		});
+		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Renamed in Hubstaff', status: 'active' } });
+
+		const maps = await service.syncOrganizations({
+			integrationId: 'integration-1',
+			organizationId: 'org-selected-now',
+			organizations: [{ sourceId: 'hs-org' }],
+			token: 'token'
+		});
+
+		expect(maps).toEqual([{ id: 'map-org', gauzyId: 'org-first', organizationId: 'org-first' }]);
+		const [[lookup]] = findOneByOptions.mock.calls as any;
+		expect(lookup.where).toEqual(
+			expect.objectContaining({ entity: 'Organization', sourceId: 'hs-org', integrationId: 'integration-1' })
+		);
+		expect(lookup.where).not.toHaveProperty('organizationId');
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('refuses, creating nothing, a caller whose boundary hides the organization first mapped to', async () => {
+		// Found outside the caller's boundary, hidden inside it
+		const findOneByOptions = jest
+			.fn()
+			.mockResolvedValueOnce({ id: 'map-org' })
+			.mockRejectedValueOnce(new NotFoundException());
+		const { service, execute } = build({ integrationMaps: { findOneByOptions } });
+		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Acme', status: 'active' } });
+
+		await expect(
+			service.syncOrganizations({
+				integrationId: 'integration-1',
+				organizationId: 'org-b',
+				organizations: [{ sourceId: 'hs-org' }],
+				token: 'token'
+			})
+		).rejects.toBeInstanceOf(ForbiddenException);
+		expect(findOneByOptions).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining({
+				select: { id: true },
+				order: { createdAt: 'ASC' },
+				where: expect.objectContaining({ sourceId: 'hs-org' })
+			})
+		);
+		expect(findOneByOptions).toHaveBeenLastCalledWith({ where: expect.objectContaining({ id: 'map-org' }) });
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('refuses a caller whose boundary shows only a later map of the organization, made from theirs', async () => {
+		// The first map belongs to another organization; a later duplicate, made from the caller's, is all they see
+		const findOneByOptions = jest.fn(async ({ where, select }: any) => {
+			if (select) {
+				return { id: 'map-first' };
+			}
+			if (where.id === 'map-first') {
+				throw new NotFoundException();
+			}
+			return { id: 'map-later', gauzyId: 'org-b', organizationId: 'org-b' };
+		});
+		const { service, execute } = build({
+			integrationMaps: { findOneByOptions },
+			organizations: { findOneByOptions: jest.fn(async () => ({ id: 'org-b', isActive: true })) }
+		});
+		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Acme', status: 'active' } });
+
+		await expect(
+			service.syncOrganizations({
+				integrationId: 'integration-1',
+				organizationId: 'org-b',
+				organizations: [{ sourceId: 'hs-org' }],
+				token: 'token'
+			})
+		).rejects.toBeInstanceOf(ForbiddenException);
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('lets only whether the organization is active follow Hubstaff on a re-sync', async () => {
+		const { service, execute } = build({
+			integrationMaps: { findOneByOptions: jest.fn(async () => ({ id: 'map-org', gauzyId: 'org-first', organizationId: 'org-first' })) },
+			organizations: { findOneByOptions: jest.fn(async () => ({ id: 'org-first', isActive: true })) }
+		});
+		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'Renamed in Hubstaff', status: 'archived' } });
+
+		await service.syncOrganizations({ integrationId: 'integration-1', organizationId: 'org-selected-now', organizations: [{ sourceId: 'hs-org' }], token: 'token' });
+
+		expect(execute).toHaveBeenCalledTimes(1);
+		const [[command]] = execute.mock.calls as any;
+		expect(command.id).toBe('org-first');
+		expect(command.input).toEqual({ isActive: false });
+	});
+
+	it('creates a new organization from Hubstaff’s name and the default currency, as before', async () => {
+		const { service, execute } = build({
+			integrationMaps: {
+				findOneByOptions: jest.fn(async () => {
+					throw new NotFoundException();
+				})
+			}
+		});
+		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'North', status: 'active' } });
+
+		await service.syncOrganizations({ integrationId: 'integration-1', organizationId: 'org-1', organizations: [{ sourceId: 'hs-org' }], token: 'token' });
+
+		expect(execute).toHaveBeenCalledTimes(1);
+		const [[command]] = execute.mock.calls as any;
+		expect(command.input).toEqual(
+			expect.objectContaining({ sourceId: 'hs-org', organizationId: 'org-1', entity: expect.objectContaining({ name: 'North', isActive: true }) })
+		);
+	});
+
+	it('maps an organization deleted here again on its first map, by that map', async () => {
+		const execute = jest.fn(async (command: any) =>
+			command instanceof OrganizationCreateCommand ? { id: 'org-made-again' } : { id: 'map-org' }
+		);
+		const { service } = build({
+			execute,
+			integrationMaps: { findOneByOptions: jest.fn(async () => ({ id: 'map-org', gauzyId: 'org-gone', organizationId: 'org-first' })) },
+			organizations: {
+				findOneByOptions: jest.fn(async () => {
+					throw new NotFoundException();
+				})
+			}
+		});
+		jest.spyOn(service, 'fetchIntegration').mockResolvedValue({ organization: { name: 'North', status: 'active' } });
+
+		await service.syncOrganizations({ integrationId: 'integration-1', organizationId: 'org-selected-now', organizations: [{ sourceId: 'hs-org' }], token: 'token' });
+
+		// Made again, and the first map (by its id) points at it: a lookup without the id could take a later map
+		const [[created], [map]] = execute.mock.calls as any;
+		expect(created).toBeInstanceOf(OrganizationCreateCommand);
+		expect(created.input).toEqual(expect.objectContaining({ name: 'North', isActive: true }));
+		expect(map).toBeInstanceOf(IntegrationMapSyncEntityCommand);
+		expect(map.input).toEqual(
+			expect.objectContaining({
+				id: 'map-org',
+				gauzyId: 'org-made-again',
+				sourceId: 'hs-org',
+				organizationId: 'org-first'
+			})
+		);
+		expect(execute).toHaveBeenCalledTimes(2);
 	});
 });
