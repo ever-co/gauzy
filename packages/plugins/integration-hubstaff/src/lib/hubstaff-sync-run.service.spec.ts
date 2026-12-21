@@ -216,14 +216,14 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect([days.end.getFullYear(), days.end.getMonth(), days.end.getDate()]).toEqual([2026, 11, 16]);
 		// The run is recorded on its connection before it is driven
 		expect(states.recordRun.mock.invocationCallOrder[0]).toBeLessThan(drive.mock.invocationCallOrder[0]);
-		// Its end facts are the last step's last write, once: an attempt tried again finds them on the outbox
+		// Its end facts are the last step's last write, once: they name the end, by an id kept with the run
 		expect(events.runEnded).toHaveBeenCalledTimes(1);
 		expect(events.runEnded).toHaveBeenCalledWith(
 			expect.objectContaining({ integrationId: 'connection-1' }),
 			expect.objectContaining({ operationId: started.id, stepName: HubstaffSyncStep.FINISH }),
 			expect.objectContaining({ counts: run.counts }),
 			{ outcome: HubstaffRunOutcome.SUCCEEDED, authorizationExpired: false },
-			{ once: true }
+			{ endId: expect.any(String) }
 		);
 		expect(syncs.recordSyncCompleted.mock.invocationCallOrder[0]).toBeLessThan(
 			events.runEnded.mock.invocationCallOrder[0]
@@ -241,6 +241,10 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			HubstaffRunOutcome.SUCCEEDED,
 			HubstaffRunOutcome.SUCCEEDED
 		]);
+		// The attempt tried again tells the same end: the id kept before the first attempt's facts
+		const [first, second] = events.runEnded.mock.calls.map((call) => (call as unknown[])[4] as { endId: string });
+		expect(first.endId).toEqual(expect.any(String));
+		expect(second.endId).toBe(first.endId);
 		// The sync is stamped once: the attempt tried again finds the run succeeded
 		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
 		expect(states.recordRunEnd).toHaveBeenCalledTimes(1);

@@ -1,8 +1,18 @@
 import { BaseEntityEnum, HubstaffRunOutcome, PermissionsEnum } from '@gauzy/contracts';
-import { EventOutbox, MultiORMEnum, registeredNotificationCategories } from '@gauzy/core';
+import { LockMode } from '@mikro-orm/core';
+
+// Whether the database locks rows, as the guard of a run's end reads it (the test database is SQLite)
+let mockRowsLock = true;
+jest.mock('@gauzy/config', () => ({
+	...jest.requireActual('@gauzy/config'),
+	isSqlite: () => false,
+	isBetterSqlite3: () => !mockRowsLock
+}));
+import { EventOutbox, MultiORMEnum, Operation, registeredNotificationCategories } from '@gauzy/core';
 import {
 	failureNoticeKeyOf,
 	HUBSTAFF_CONNECTION_AGGREGATE_TYPE,
+	HUBSTAFF_RUN_END_HEADER,
 	HUBSTAFF_SYNC_FAILED_CATEGORY,
 	HUBSTAFF_SYNC_RUN_AGGREGATE_TYPE,
 	HubstaffSyncEvent,
@@ -245,61 +255,120 @@ describe('HubstaffSyncEvents', () => {
 		).resolves.toBeUndefined();
 	});
 
-	describe("a run's told end, appended once", () => {
-		const RUN_FACT = {
+	describe("a run's end, told once", () => {
+		const EXPIRED = { outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED, authorizationExpired: true };
+		const RUN_FACTS = {
 			tenantId: 'tenant-1',
 			aggregateType: HUBSTAFF_SYNC_RUN_AGGREGATE_TYPE,
-			aggregateId: 'run-1',
-			eventName: HubstaffSyncEvent.RUN_FAILED
+			aggregateId: 'run-1'
 		};
-		const EXPIRED = { outcome: HubstaffRunOutcome.AUTHORIZATION_EXPIRED, authorizationExpired: true };
-		let count: jest.Mock;
+		let lockRun: jest.Mock;
+		let findFacts: jest.Mock;
+		let manager: Record<string, jest.Mock>;
+
+		const CONNECTION_FACTS = {
+			tenantId: 'tenant-1',
+			aggregateType: HUBSTAFF_CONNECTION_AGGREGATE_TYPE,
+			aggregateId: 'connection-1'
+		};
 
 		beforeEach(() => {
-			count = jest.fn(async () => 0);
-			transaction = jest.fn(async (work: (manager: unknown) => Promise<unknown>) => await work({ count }));
+			mockRowsLock = true;
+			lockRun = jest.fn(async () => ({ id: 'run-1' }));
+			// A failure an attempt told before, under the same name, without an end's id
+			findFacts = jest.fn(async () => [{ headers: { causationId: 'run-1' } }]);
+			manager = { findOne: lockRun, find: findFacts };
+			transaction = jest.fn(async (work: (manager: unknown) => Promise<unknown>) => await work(manager));
 			context = { operationId: 'run-1', orm: MultiORMEnum.TypeORM, manager: { transaction } };
 		});
 
-		it("appends every fact of the end while the run's own fact is not on the outbox", async () => {
-			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { once: true });
+		it('names the end in the headers of each of its facts', () => {
+			const facts = runEndFacts(INPUT as never, 'run-1', {} as never, EXPIRED, 'end-1');
 
-			expect(count).toHaveBeenCalledWith(EventOutbox, { where: RUN_FACT });
-			expect(outbox.append.mock.calls.map(([manager, fact]) => [manager, fact.name])).toEqual([
-				[{ count }, HubstaffSyncEvent.RUN_FAILED],
-				[{ count }, HubstaffSyncEvent.AUTHORIZATION_EXPIRED]
+			expect(facts.map(({ headers }) => headers)).toEqual([
+				{ causationId: 'run-1', [HUBSTAFF_RUN_END_HEADER]: 'end-1' },
+				{ causationId: 'run-1', [HUBSTAFF_RUN_END_HEADER]: 'end-1' }
+			]);
+		});
+
+		it("appends every fact of an end none of the run's facts names, read under the run's lock", async () => {
+			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { endId: 'end-1' });
+
+			expect(lockRun).toHaveBeenCalledWith(Operation, {
+				where: { id: 'run-1' },
+				lock: { mode: 'pessimistic_write' }
+			});
+			// Each aggregate the end's facts are about
+			expect(findFacts.mock.calls).toEqual([
+				[EventOutbox, { where: RUN_FACTS, select: { id: true, headers: true } }],
+				[EventOutbox, { where: CONNECTION_FACTS, select: { id: true, headers: true } }]
+			]);
+			expect(lockRun.mock.invocationCallOrder[0]).toBeLessThan(findFacts.mock.invocationCallOrder[0]);
+			// The failure told before under the same name hides neither fact of this end
+			expect(outbox.append.mock.calls.map(([into, fact]) => [into, fact.name])).toEqual([
+				[manager, HubstaffSyncEvent.RUN_FAILED],
+				[manager, HubstaffSyncEvent.AUTHORIZATION_EXPIRED]
 			]);
 		});
 
 		it('appends none once an attempt stopped before keeping it wrote the end, and still tells', async () => {
-			count.mockResolvedValueOnce(1);
+			findFacts.mockResolvedValueOnce([
+				{ headers: { causationId: 'run-1' } },
+				{ headers: { causationId: 'run-1', [HUBSTAFF_RUN_END_HEADER]: 'end-1' } }
+			]);
 
-			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { once: true });
+			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { endId: 'end-1' });
 
 			expect(outbox.append).not.toHaveBeenCalled();
 			// The notice's key sends it once a day: an attempt stopped before it was sent sends it now
 			expect(notifications.notify).toHaveBeenCalledTimes(1);
 		});
 
-		it("reads the outbox through MikroORM's own transaction there", async () => {
-			count.mockResolvedValueOnce(1);
-			const transactional = jest.fn(async (work: (em: unknown) => Promise<unknown>) => await work({ count }));
-			context = { operationId: 'run-1', orm: MultiORMEnum.MikroORM, manager: { transactional } };
+		it("finds the end by any of its facts, the connection's too", async () => {
+			findFacts
+				.mockResolvedValueOnce([])
+				.mockResolvedValueOnce([
+					{ headers: { causationId: 'run-0', [HUBSTAFF_RUN_END_HEADER]: 'end-0' } },
+					{ headers: { causationId: 'run-1', [HUBSTAFF_RUN_END_HEADER]: 'end-1' } }
+				]);
 
-			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { once: true });
+			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { endId: 'end-1' });
 
-			expect(count).toHaveBeenCalledWith(EventOutbox, RUN_FACT);
 			expect(outbox.append).not.toHaveBeenCalled();
 		});
 
-		it('reads nothing without once: a failure told after an operator retry is a fact of its own', async () => {
-			count.mockResolvedValue(1);
+		it('reads the headers SQLite keeps as text, locking no row there', async () => {
+			mockRowsLock = false;
+			findFacts.mockResolvedValueOnce([{ headers: JSON.stringify({ [HUBSTAFF_RUN_END_HEADER]: 'end-1' }) }]);
 
+			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { endId: 'end-1' });
+
+			expect(lockRun).not.toHaveBeenCalled();
+			expect(outbox.append).not.toHaveBeenCalled();
+		});
+
+		it("locks and reads through MikroORM's own transaction there", async () => {
+			findFacts.mockResolvedValueOnce([{ headers: { [HUBSTAFF_RUN_END_HEADER]: 'end-1' } }]);
+			const transactional = jest.fn(async (work: (em: unknown) => Promise<unknown>) => await work(manager));
+			context = { operationId: 'run-1', orm: MultiORMEnum.MikroORM, manager: { transactional } };
+
+			await events.runEnded(INPUT as never, context as never, {} as never, EXPIRED, { endId: 'end-1' });
+
+			expect(lockRun).toHaveBeenCalledWith(Operation, { id: 'run-1' }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+			expect(findFacts.mock.calls).toEqual([
+				[EventOutbox, RUN_FACTS, { fields: ['headers'] }],
+				[EventOutbox, CONNECTION_FACTS, { fields: ['headers'] }]
+			]);
+			expect(outbox.append).not.toHaveBeenCalled();
+		});
+
+		it('reads nothing for a failure an attempt tells: each telling is a fact of its own', async () => {
 			await events.runEnded(INPUT as never, context as never, {} as never, {
 				outcome: HubstaffRunOutcome.FAILED
 			});
 
-			expect(count).not.toHaveBeenCalled();
+			expect(lockRun).not.toHaveBeenCalled();
+			expect(findFacts).not.toHaveBeenCalled();
 			expect(outbox.append).toHaveBeenCalledTimes(1);
 		});
 	});

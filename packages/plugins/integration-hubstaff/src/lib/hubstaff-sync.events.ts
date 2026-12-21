@@ -1,5 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager as MikroOrmEntityManager, LockMode } from '@mikro-orm/core';
+import { isBetterSqlite3, isSqlite } from '@gauzy/config';
 import {
 	BaseEntityEnum,
 	EmployeeNotificationTypeEnum,
@@ -16,6 +18,7 @@ import {
 	IOperationStepContext,
 	MultiORMEnum,
 	NotificationDispatcher,
+	Operation,
 	registerNotificationCategories
 } from '@gauzy/core';
 import { IHubstaffSyncRunInput, IHubstaffSyncRunVariables } from './hubstaff-sync-run.definition';
@@ -24,6 +27,8 @@ import { IHubstaffSyncRunInput, IHubstaffSyncRunVariables } from './hubstaff-syn
 export const HUBSTAFF_SYNC_RUN_AGGREGATE_TYPE = 'hubstaff_sync_run';
 /** The aggregate of a connection's facts: the connection, by its id. */
 export const HUBSTAFF_CONNECTION_AGGREGATE_TYPE = 'hubstaff_connection';
+/** The header naming the end of a run that its facts tell (see `HubstaffSyncEvents.runEnded`). */
+export const HUBSTAFF_RUN_END_HEADER = 'hubstaffRunEndId';
 
 /** The facts a Hubstaff sync run appends to the event outbox, for automation rules and webhooks. */
 export enum HubstaffSyncEvent {
@@ -79,16 +84,17 @@ export function runEventOf(outcome: HubstaffRunOutcome): HubstaffSyncEvent | und
 
 /**
  * The outbox rows of a run's end: the run's own fact, and the connection's when its authorization expired. They carry
- * ids, days and counts only: no credential and no record a run imported.
+ * ids, days and counts only: no credential and no record a run imported. An end with an id names it in their headers.
  */
 export function runEndFacts(
 	input: IHubstaffSyncRunInput,
 	runId: ID,
 	variables: IHubstaffSyncRunVariables,
-	ending: IHubstaffRunEnding
+	ending: IHubstaffRunEnding,
+	endId?: ID
 ): IOutboxWriteInput[] {
 	const scope = { tenantId: input.tenantId, organizationId: input.organizationId };
-	const headers = { causationId: runId };
+	const headers = { causationId: runId, ...(endId ? { [HUBSTAFF_RUN_END_HEADER]: endId } : {}) };
 	const facts: IOutboxWriteInput[] = [];
 	const name = runEventOf(ending.outcome);
 	const errorCode = errorCodeOfEnding(ending);
@@ -141,25 +147,63 @@ export function failureNoticeKeyOf(integrationId: ID, at: Date): string {
 	return `hubstaff:sync-failed:${integrationId}:${at.toISOString().slice(0, 10)}`;
 }
 
-/** The count of each ORM's manager: MikroORM's takes the conditions, TypeORM's takes them as `where`. */
-interface OutboxCounter {
-	count(entity: typeof EventOutbox, conditions: Record<string, unknown>): Promise<number>;
+/** The headers of an outbox row, as each database gives them back (SQLite keeps them as text). */
+function headersOf(headers: unknown): Record<string, unknown> | undefined {
+	if (typeof headers !== 'string') {
+		return (headers ?? undefined) as Record<string, unknown> | undefined;
+	}
+	try {
+		return JSON.parse(headers);
+	} catch {
+		return undefined;
+	}
 }
 
-/** Whether the outbox holds a fact of this name about this aggregate, read through a transaction's manager. */
-async function isOnOutbox(manager: unknown, orm: MultiORMEnum | undefined, fact: IOutboxWriteInput): Promise<boolean> {
-	const where = {
-		tenantId: fact.tenantId,
-		aggregateType: fact.aggregateType,
-		aggregateId: fact.aggregateId,
-		eventName: fact.name
-	};
-	const counter = manager as OutboxCounter;
-	const count =
-		orm === MultiORMEnum.MikroORM
-			? await counter.count(EventOutbox, where)
-			: await counter.count(EventOutbox, { where });
-	return count > 0;
+/**
+ * Whether the outbox holds the facts of this end of a run, read through a transaction's manager once the run's row is
+ * locked: a worker that took the run over waits for the read and the appends that follow it, then finds them. A
+ * database without row locks (SQLite) runs one write at a time. Each aggregate the facts are about is read (a run has
+ * few facts, one per telling, and a connection one per expiry), and their headers matched here.
+ *
+ * @param manager The manager of the transaction the facts are appended in.
+ * @param orm The ORM of that manager.
+ * @param runId The run the facts tell the end of.
+ * @param facts The end's facts.
+ * @param endId The end's id, as its facts carry it.
+ */
+async function isEndOnOutbox(
+	manager: unknown,
+	orm: MultiORMEnum | undefined,
+	runId: ID,
+	facts: IOutboxWriteInput[],
+	endId: ID
+): Promise<boolean> {
+	const locks = !isSqlite() && !isBetterSqlite3();
+	const aggregates = new Map(
+		facts.map(({ tenantId, aggregateType, aggregateId }) => [
+			`${aggregateType}:${aggregateId}`,
+			{ tenantId, aggregateType, aggregateId }
+		])
+	);
+	const rows: Array<{ headers?: unknown }> = [];
+	if (orm === MultiORMEnum.MikroORM) {
+		const em = manager as MikroOrmEntityManager;
+		if (locks) {
+			await em.findOne(Operation, { id: runId } as never, { lockMode: LockMode.PESSIMISTIC_WRITE });
+		}
+		for (const where of aggregates.values()) {
+			rows.push(...(await em.find(EventOutbox, where as never, { fields: ['headers'] as never })));
+		}
+	} else {
+		const typeOrm = manager as EntityManager;
+		if (locks) {
+			await typeOrm.findOne(Operation, { where: { id: runId }, lock: { mode: 'pessimistic_write' } });
+		}
+		for (const where of aggregates.values()) {
+			rows.push(...(await typeOrm.find(EventOutbox, { where, select: { id: true, headers: true } })));
+		}
+	}
+	return rows.some((row) => headersOf(row.headers)?.[HUBSTAFF_RUN_END_HEADER] === endId);
 }
 
 /**
@@ -181,21 +225,22 @@ export class HubstaffSyncEvents {
 	 * Appends a run's end facts through the step's own manager, in one transaction, and sends the failure notice. A
 	 * fact that cannot be written fails the step, which is tried again; a notice that cannot be sent is logged.
 	 *
-	 * With `once`, the facts are appended only while the run's own fact is not on the outbox, read in the same
-	 * transaction: the facts of a run's end are written together, so that fact tells whether all of them were. An
-	 * attempt stopped after writing them and before keeping that it did is then tried again without telling the end
-	 * twice. The notice is sent either way: its key sends it once a day.
+	 * An end with an id (`endId`, kept with the run before its facts are written) is told once: its facts name it, and
+	 * they are appended only while none of the run's facts on the outbox does, read in the same transaction under the
+	 * run's lock. An attempt stopped after writing them and before keeping that it did is then tried again without
+	 * telling the end twice, and a failure told before under the same name, by an attempt or before an operator's
+	 * retry, is another telling. The notice is sent either way: its key sends it once a day.
 	 */
 	async runEnded(
 		input: IHubstaffSyncRunInput,
 		context: IOperationStepContext,
 		variables: IHubstaffSyncRunVariables,
 		ending: IHubstaffRunEnding,
-		options: { once?: boolean } = {}
+		options: { endId?: ID } = {}
 	): Promise<void> {
-		const facts = runEndFacts(input, context.operationId, variables, ending);
+		const facts = runEndFacts(input, context.operationId, variables, ending, options.endId);
 		if (facts.length) {
-			await this.append(context, facts, options.once === true);
+			await this.append(context, facts, options.endId);
 		}
 		if (
 			ending.outcome === HubstaffRunOutcome.FAILED ||
@@ -205,10 +250,9 @@ export class HubstaffSyncEvents {
 		}
 	}
 
-	private async append(context: IOperationStepContext, facts: IOutboxWriteInput[], once: boolean): Promise<void> {
-		const run = facts.find((fact) => fact.aggregateType === HUBSTAFF_SYNC_RUN_AGGREGATE_TYPE);
+	private async append(context: IOperationStepContext, facts: IOutboxWriteInput[], endId?: ID): Promise<void> {
 		const each = async (manager: unknown) => {
-			if (once && run && (await isOnOutbox(manager, context.orm, run))) {
+			if (endId && (await isEndOnOutbox(manager, context.orm, context.operationId, facts, endId))) {
 				return;
 			}
 			for (const fact of facts) {

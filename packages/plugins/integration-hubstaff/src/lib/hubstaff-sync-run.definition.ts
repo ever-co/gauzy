@@ -111,6 +111,8 @@ export interface IHubstaffSyncRunVariables {
 	taskProjects?: string[];
 	/** The run's end facts are on the outbox: an attempt tried again after them appends none again. */
 	endTold?: boolean;
+	/** The id of the run's end, kept before its facts are written, which name it: an attempt tried again finds them. */
+	endId?: string;
 	/**
 	 * The run's failure was its end, kept before it was told: a cancel asked after it is too late, and the run ends
 	 * failed, as its fact tells.
