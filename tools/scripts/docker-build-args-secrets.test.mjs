@@ -25,61 +25,63 @@ function indentOf(line) {
 	return line.length - line.trimStart().length;
 }
 
-/** The lines that follow `start` and are indented deeper than `indent`, trimmed. */
-function nestedLines(lines, start, indent) {
+/** The lines of a workflow that carry content. YAML allows blank and comment lines at any indentation. */
+function activeLines(workflow) {
+	return workflow.split(/\r?\n/).filter((line) => !/^\s*(#|$)/.test(line));
+}
+
+/** The lines that follow line `start` and are indented deeper than it. */
+function nestedLines(lines, start) {
+	const indent = indentOf(lines[start]);
 	const nested = [];
 
 	for (const line of lines.slice(start + 1)) {
-		const text = line.trim();
-		if (text === '' || text.startsWith('#')) {
-			continue;
-		}
 		if (indentOf(line) <= indent) {
 			break;
 		}
-		nested.push(text);
+		nested.push(line);
 	}
 
 	return nested;
 }
 
-/** The values of one input of a step, whether it is written on one line or as a block. */
-function inputValues(lines, key) {
-	const start = lines.findIndex((line) => line.trim().startsWith(`${key}:`));
+function unquoted(value) {
+	return value.replace(/^(['"])(.*)\1$/, '$2');
+}
+
+/** The values of the key on line `start`, whether they are written on that line or as a block below it. */
+function valuesAt(lines, start) {
+	const sameLine = lines[start].slice(lines[start].indexOf(':') + 1).trim();
+	const isBlock = sameLine === '' || /^[|>]/.test(sameLine);
+	if (isBlock) {
+		return nestedLines(lines, start).map((line) => unquoted(line.trim()));
+	}
+
+	return [unquoted(sameLine)];
+}
+
+/** The values of one input of a step. */
+function inputValues(step, key) {
+	const start = step.findIndex((line) => line.trim().startsWith(`${key}:`));
 	if (start === -1) {
 		return [];
 	}
 
-	const sameLine = lines[start]
-		.trim()
-		.slice(key.length + 1)
-		.trim();
-	const isBlock = sameLine === '' || /^[|>]/.test(sameLine);
-	if (isBlock) {
-		return nestedLines(lines, start, indentOf(lines[start]));
-	}
-
-	return [sameLine.replace(/^(['"])(.*)\1$/, '$2')];
+	return valuesAt(step, start);
 }
 
-/** The lines of the step that holds line `index`. */
+/** The lines of the step whose `uses` key is on line `index`. */
 function stepAround(lines, index) {
-	const isStepStart = (line) => /^\s*- (name|uses|id|if|with|env):/.test(line);
-	let start = index;
-	while (!isStepStart(lines[start])) {
-		start -= 1;
-	}
+	const keyColumn = lines[index].indexOf('uses:');
+	const isStepStart = (line) => line.trim().startsWith('- ') && indentOf(line) < keyColumn;
+	const start = lines.slice(0, index + 1).findLastIndex(isStepStart);
 
-	const stepIndent = indentOf(lines[start]);
-	const length = lines.slice(start + 1).findIndex((line) => line.trim() !== '' && indentOf(line) <= stepIndent);
-	const end = length === -1 ? lines.length : start + 1 + length;
-
-	return lines.slice(start, end);
+	return [lines[start], ...nestedLines(lines, start)];
 }
 
 /** One entry per docker/build-push-action step of a workflow. */
 function imageBuilds(workflow) {
-	const lines = workflow.split(/\r?\n/);
+	const lines = activeLines(workflow);
 	const builds = [];
 
 	lines.forEach((line, index) => {
@@ -97,17 +99,20 @@ function imageBuilds(workflow) {
 	return builds;
 }
 
-/** The names of the `env:` entries of a workflow that are set from a secret. */
+/** The names that a workflow sets from a secret in any `env:`. A name counts for every job and step of the file. */
 function secretEnvNames(workflow) {
-	const entries = workflow.matchAll(/^\s*([A-Za-z_]\w*):(.*)$/gm);
+	const lines = activeLines(workflow);
+	const isSetFromSecret = (line, index) => valuesAt(lines, index).some((value) => READS_A_SECRET.test(value));
+	const entries = lines.filter((line, index) => /^\s*[A-Za-z_]\w*:/.test(line) && isSetFromSecret(line, index));
 
-	return [...entries].filter((entry) => READS_A_SECRET.test(entry[2])).map((entry) => entry[1]);
+	return entries.map((line) => line.trim().split(':')[0]);
 }
 
 /** The build arguments of a workflow that carry a secret, directly or through an `env:` entry. */
 function leakedBuildArgs(workflow) {
 	const envNames = secretEnvNames(workflow);
-	const readsSecretEnv = (arg) => envNames.some((name) => new RegExp(`\\benv\\.${name}\\b`).test(arg));
+	const readsEnv = (arg, name) => new RegExp(`\\benv(\\.${name}\\b|\\[\\s*'${name}'\\s*\\])`).test(arg);
+	const readsSecretEnv = (arg) => envNames.some((name) => readsEnv(arg, name));
 	const buildArgs = imageBuilds(workflow).flatMap((build) => build.buildArgs);
 
 	return buildArgs.filter((arg) => READS_A_SECRET.test(arg) || readsSecretEnv(arg));
@@ -135,10 +140,13 @@ function declaredNames(dockerfile) {
 	});
 }
 
-/** The id of every secret that a RUN instruction mounts. */
+/** The id of every secret that a RUN instruction mounts. Its options come before the command it runs. */
 function mountedSecrets(dockerfile) {
 	const runs = instructions(dockerfile).filter((line) => /^RUN\s/i.test(line));
-	const mounts = runs.flatMap((line) => [...line.matchAll(/--mount=(\S+)/g)].map((match) => match[1].split(',')));
+	const runOptions = runs.map((line) => /^RUN\s+((?:--\S+\s+)*)/i.exec(line)[1]);
+	const mounts = runOptions.flatMap((text) =>
+		[...text.matchAll(/--mount=(\S+)/g)].map((match) => match[1].split(','))
+	);
 	const secretMounts = mounts.filter((options) => options.includes('type=secret'));
 
 	return secretMounts.map((options) => options.find((option) => option.startsWith('id='))?.slice('id='.length));
@@ -188,6 +196,9 @@ test('finds a secret build argument in every form a workflow can write it', () =
 		[
 			'    env:',
 			'      FROM_ENV: ${{ secrets.TOKEN }}',
+			'      FROM_BLOCK: |-',
+			'        ${{ secrets.TOKEN }}',
+			'      PUBLIC: text',
 			'    steps:',
 			'      - name: Build',
 			'        uses: docker/build-push-action@v7',
@@ -204,11 +215,38 @@ test('finds a secret build argument in every form a workflow can write it', () =
 	assert.deepEqual(leakedBuildArgs(block('|-', '${{ secrets.TOKEN }}')), ['A=${{ secrets.TOKEN }}']);
 	assert.deepEqual(leakedBuildArgs(block('|', "${{ secrets['TOKEN'] }}")), ["A=${{ secrets['TOKEN'] }}"]);
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_ENV }}')), ['A=${{ env.FROM_ENV }}']);
+	assert.deepEqual(leakedBuildArgs(block('|', "${{ env['FROM_ENV'] }}")), ["A=${{ env['FROM_ENV'] }}"]);
+	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_BLOCK }}')), ['A=${{ env.FROM_BLOCK }}']);
+	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.PUBLIC }}')), []);
 	assert.deepEqual(leakedBuildArgs(workflow(['          build-args: A=${{ secrets.TOKEN }}'])), [
 		'A=${{ secrets.TOKEN }}'
 	]);
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ github.ref_name }}')), []);
 	assert.equal(imageBuilds(block('|', 'x'))[0].dockerfile, './Dockerfile');
+});
+
+test('reads a build step whatever its first key, with comments and quoted entries inside', () => {
+	const workflow = [
+		'    steps:',
+		'      - name: Checkout',
+		'        uses: actions/checkout@v5',
+		'      - continue-on-error: true',
+		'        uses: docker/build-push-action@v7',
+		'        with:',
+		'          file: ./Dockerfile',
+		'      # A comment at the indentation of the steps.',
+		'          build-args: |',
+		'            A=${{ secrets.TOKEN }}',
+		'          secrets: |',
+		'            "OTHER=${{ secrets.OTHER }}"',
+		'      - name: Next',
+		'        with:',
+		'          file: ./Another'
+	].join('\n');
+
+	assert.deepEqual(imageBuilds(workflow), [
+		{ dockerfile: './Dockerfile', buildArgs: ['A=${{ secrets.TOKEN }}'], secretNames: ['OTHER'] }
+	]);
 });
 
 test('reads every ARG and ENV form, and only active mounts with that exact id', () => {
@@ -219,7 +257,8 @@ test('reads every ARG and ENV form, and only active mounts with that exact id', 
 		'# RUN --mount=type=secret,id=COMMENTED yarn build',
 		'RUN --mount=type=bind,source=a,target=b \\',
 		'    --mount=type=secret,id=TOKEN_OLD,uid=1000 \\',
-		'    yarn build'
+		'    yarn build',
+		'RUN true # --mount=type=secret,id=IN_A_SHELL_COMMENT'
 	].join('\n');
 
 	assert.deepEqual(declaredNames(dockerfile), ['FIRST', 'CI', 'SECOND', 'THIRD']);
