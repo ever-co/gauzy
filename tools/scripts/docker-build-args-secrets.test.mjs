@@ -100,14 +100,22 @@ function imageBuilds(workflow) {
 }
 
 /**
- * Whether a workflow sets the environment variable `name` from a secret in any job or step. The value runs up to the
- * next key of the file, so it is read the same way on one line, as a block, or inside `{ }`.
+ * Whether a workflow sets the environment variable `name` from a secret in any job or step. Everything after the name
+ * on its line and every deeper line below it count as its value, whatever the YAML style.
  */
 function isSetFromSecret(workflow, name) {
-	const text = activeLines(workflow).join('\n');
-	const valueStart = '(?:(?!:\\s)[^])*?';
+	const lines = activeLines(workflow);
+	const key = new RegExp(`\\b${name}['"]?\\s*:`);
 
-	return new RegExp(`\\b${name}['"]?\\s*:\\s${valueStart}${READS_A_SECRET.source}`).test(text);
+	return lines.some((line, index) => {
+		const match = key.exec(line);
+		if (!match) {
+			return false;
+		}
+		const sameLine = line.slice(match.index);
+		const value = [sameLine, ...nestedLines(lines, index)].join('\n');
+		return READS_A_SECRET.test(value);
+	});
 }
 
 /** The build arguments of a workflow that carry a secret, directly or through an environment variable. */
@@ -210,6 +218,10 @@ test('finds a secret build argument in every form a workflow can write it', () =
 			'      FROM_SPLIT: ${{',
 			'        secrets.TOKEN }}',
 			"      'FROM_QUOTED': https://x:${{ secrets.TOKEN }}@example.com",
+			'      FROM_HEADER: "Bearer: ${{ secrets.TOKEN }}"',
+			'      FROM_HEADER_BLOCK: |',
+			'        Accept: text',
+			'        Authorization: ${{ secrets.TOKEN }}',
 			'      PUBLIC: text',
 			'      LAST: ${{ secrets.TOKEN }}',
 			'    steps:',
@@ -234,6 +246,8 @@ test('finds a secret build argument in every form a workflow can write it', () =
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_SPLIT }}')), ['A=${{ env.FROM_SPLIT }}']);
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_QUOTED }}')), ['A=${{ env.FROM_QUOTED }}']);
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_MAP }}')), ['A=${{ env.FROM_MAP }}']);
+	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_HEADER }}')), ['A=${{ env.FROM_HEADER }}']);
+	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_HEADER_BLOCK }}')), ['A=${{ env.FROM_HEADER_BLOCK }}']);
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.PUBLIC }}')), []);
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.PUBLIC_MAP }}')), []);
 	assert.deepEqual(leakedBuildArgs(workflow(['          build-args: A=${{ secrets.TOKEN }}'])), [
