@@ -99,20 +99,21 @@ function imageBuilds(workflow) {
 	return builds;
 }
 
-/** The names that a workflow sets from a secret in any `env:`. A name counts for every job and step of the file. */
-function secretEnvNames(workflow) {
-	const lines = activeLines(workflow);
-	const isSetFromSecret = (line, index) => valuesAt(lines, index).some((value) => READS_A_SECRET.test(value));
-	const entries = lines.filter((line, index) => /^\s*[A-Za-z_]\w*:/.test(line) && isSetFromSecret(line, index));
+/**
+ * Whether a workflow sets the environment variable `name` from a secret in any job or step. The value runs up to the
+ * next key of the file, so it is read the same way on one line, as a block, or inside `{ }`.
+ */
+function isSetFromSecret(workflow, name) {
+	const text = activeLines(workflow).join('\n');
+	const valueStart = '(?:(?!:\\s)[^])*?';
 
-	return entries.map((line) => line.trim().split(':')[0]);
+	return new RegExp(`\\b${name}['"]?\\s*:\\s${valueStart}${READS_A_SECRET.source}`).test(text);
 }
 
-/** The build arguments of a workflow that carry a secret, directly or through an `env:` entry. */
+/** The build arguments of a workflow that carry a secret, directly or through an environment variable. */
 function leakedBuildArgs(workflow) {
-	const envNames = secretEnvNames(workflow);
-	const readsEnv = (arg, name) => new RegExp(`\\benv(\\.${name}\\b|\\[\\s*'${name}'\\s*\\])`).test(arg);
-	const readsSecretEnv = (arg) => envNames.some((name) => readsEnv(arg, name));
+	const envNames = (arg) => [...arg.matchAll(/\benv(?:\.|\[\s*')(\w+)/g)].map((match) => match[1]);
+	const readsSecretEnv = (arg) => envNames(arg).some((name) => isSetFromSecret(workflow, name));
 	const buildArgs = imageBuilds(workflow).flatMap((build) => build.buildArgs);
 
 	return buildArgs.filter((arg) => READS_A_SECRET.test(arg) || readsSecretEnv(arg));
@@ -152,6 +153,13 @@ function mountedSecrets(dockerfile) {
 	return secretMounts.map((options) => options.find((option) => option.startsWith('id='))?.slice('id='.length));
 }
 
+/** The secrets that a Dockerfile declares as ARG or ENV, among those its build passes and those it mounts itself. */
+function declaredSecrets(dockerfile, passedSecrets) {
+	const secrets = new Set([...passedSecrets, ...mountedSecrets(dockerfile)]);
+
+	return declaredNames(dockerfile).filter((name) => secrets.has(name));
+}
+
 const workflows = readdirSync(WORKFLOWS).map((name) => ({
 	name,
 	content: readFileSync(join(WORKFLOWS, name), 'utf8')
@@ -175,8 +183,9 @@ test('no workflow passes a secret as a build argument', () => {
 
 test('no Dockerfile declares a secret of its build as ARG or ENV', () => {
 	const declared = builds.flatMap(({ name, dockerfile, secretNames }) => {
-		const names = declaredNames(readFileSync(join(ROOT, dockerfile), 'utf8'));
-		return secretNames.filter((secret) => names.includes(secret)).map((secret) => `${name}: ${secret}`);
+		return declaredSecrets(readFileSync(join(ROOT, dockerfile), 'utf8'), secretNames).map(
+			(secret) => `${name}: ${secret}`
+		);
 	});
 
 	assert.deepEqual(declared, []);
@@ -198,9 +207,14 @@ test('finds a secret build argument in every form a workflow can write it', () =
 			'      FROM_ENV: ${{ secrets.TOKEN }}',
 			'      FROM_BLOCK: |-',
 			'        ${{ secrets.TOKEN }}',
+			'      FROM_SPLIT: ${{',
+			'        secrets.TOKEN }}',
+			"      'FROM_QUOTED': https://x:${{ secrets.TOKEN }}@example.com",
 			'      PUBLIC: text',
+			'      LAST: ${{ secrets.TOKEN }}',
 			'    steps:',
 			'      - name: Build',
+			'        env: { FROM_MAP: "${{ secrets.TOKEN }}", PUBLIC_MAP: text }',
 			'        uses: docker/build-push-action@v7',
 			'        with:',
 			'          file: "./Dockerfile"',
@@ -217,7 +231,11 @@ test('finds a secret build argument in every form a workflow can write it', () =
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_ENV }}')), ['A=${{ env.FROM_ENV }}']);
 	assert.deepEqual(leakedBuildArgs(block('|', "${{ env['FROM_ENV'] }}")), ["A=${{ env['FROM_ENV'] }}"]);
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_BLOCK }}')), ['A=${{ env.FROM_BLOCK }}']);
+	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_SPLIT }}')), ['A=${{ env.FROM_SPLIT }}']);
+	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_QUOTED }}')), ['A=${{ env.FROM_QUOTED }}']);
+	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_MAP }}')), ['A=${{ env.FROM_MAP }}']);
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.PUBLIC }}')), []);
+	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.PUBLIC_MAP }}')), []);
 	assert.deepEqual(leakedBuildArgs(workflow(['          build-args: A=${{ secrets.TOKEN }}'])), [
 		'A=${{ secrets.TOKEN }}'
 	]);
@@ -278,4 +296,11 @@ test('reads every ARG and ENV form, and only active mounts with that exact id', 
 
 	assert.deepEqual(declaredNames(dockerfile), ['FIRST', 'CI', 'SECOND', 'THIRD']);
 	assert.deepEqual(mountedSecrets(dockerfile), ['TOKEN_OLD']);
+});
+
+test('finds a declared secret even when the workflow no longer passes it', () => {
+	const dockerfile = ['ARG TOKEN', 'ARG MODE', 'RUN --mount=type=secret,id=TOKEN yarn build'].join('\n');
+
+	assert.deepEqual(declaredSecrets(dockerfile, []), ['TOKEN']);
+	assert.deepEqual(declaredSecrets(dockerfile, ['MODE']), ['TOKEN', 'MODE']);
 });
