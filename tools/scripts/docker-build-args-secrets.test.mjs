@@ -99,9 +99,15 @@ function imageBuilds(workflow) {
 	return builds;
 }
 
+/** The start of a text up to the next entry, for a `{ }` map with several entries on one line. */
+function untilNextEntry(text) {
+	return /^(?:"[^"]*"|'[^']*'|(?!,\s*['"]?\w+['"]?\s*:\s)[^])*/.exec(text)[0];
+}
+
 /**
- * Whether a workflow sets the environment variable `name` from a secret in any job or step. Everything after the name
- * on its line and every deeper line below it count as its value, whatever the YAML style.
+ * Whether a workflow sets the environment variable `name` from a secret in any job or step. Its value is the rest of
+ * the line and every deeper line below it. After a bare key it can also be the next line, which a `{ }` map does not
+ * have to indent.
  */
 function isSetFromSecret(workflow, name) {
 	const lines = activeLines(workflow);
@@ -112,9 +118,12 @@ function isSetFromSecret(workflow, name) {
 		if (!match) {
 			return false;
 		}
-		const sameLine = line.slice(match.index);
-		const value = [sameLine, ...nestedLines(lines, index)].join('\n');
-		return READS_A_SECRET.test(value);
+		const sameLine = untilNextEntry(line.slice(match.index + match[0].length));
+		const value = [sameLine, ...nestedLines(lines, index)];
+		if (sameLine.trim() === '') {
+			value.push(lines[index + 1]);
+		}
+		return READS_A_SECRET.test(value.join('\n'));
 	});
 }
 
@@ -226,7 +235,7 @@ test('finds a secret build argument in every form a workflow can write it', () =
 			'      LAST: ${{ secrets.TOKEN }}',
 			'    steps:',
 			'      - name: Build',
-			'        env: { FROM_MAP: "${{ secrets.TOKEN }}", PUBLIC_MAP: text }',
+			'        env: { PUBLIC_FIRST: text, FROM_MAP: "Bearer: ${{ secrets.TOKEN }}", PUBLIC_LAST: text }',
 			'        uses: docker/build-push-action@v7',
 			'        with:',
 			'          file: "./Dockerfile"',
@@ -249,7 +258,8 @@ test('finds a secret build argument in every form a workflow can write it', () =
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_HEADER }}')), ['A=${{ env.FROM_HEADER }}']);
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.FROM_HEADER_BLOCK }}')), ['A=${{ env.FROM_HEADER_BLOCK }}']);
 	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.PUBLIC }}')), []);
-	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.PUBLIC_MAP }}')), []);
+	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.PUBLIC_FIRST }}')), []);
+	assert.deepEqual(leakedBuildArgs(block('|', '${{ env.PUBLIC_LAST }}')), []);
 	assert.deepEqual(leakedBuildArgs(workflow(['          build-args: A=${{ secrets.TOKEN }}'])), [
 		'A=${{ secrets.TOKEN }}'
 	]);
@@ -270,6 +280,24 @@ test('refuses a name that holds a secret anywhere in the workflow, even where a 
 	].join('\n');
 
 	assert.deepEqual(leakedBuildArgs(workflow), ['A=${{ env.TOKEN }}']);
+});
+
+test('finds a secret in a map that spans several lines, whether its value is indented or not', () => {
+	const workflow = (value) =>
+		[
+			'    env: {',
+			'      TOKEN:',
+			value,
+			'    }',
+			'    steps:',
+			'      - uses: docker/build-push-action@v7',
+			'        with:',
+			'          build-args: A=${{ env.TOKEN }}'
+		].join('\n');
+
+	assert.deepEqual(leakedBuildArgs(workflow('      "${{ secrets.TOKEN }}"')), ['A=${{ env.TOKEN }}']);
+	assert.deepEqual(leakedBuildArgs(workflow('        "${{ secrets.TOKEN }}"')), ['A=${{ env.TOKEN }}']);
+	assert.deepEqual(leakedBuildArgs(workflow('      text')), []);
 });
 
 test('reads a build step whatever its first key, with comments and quoted entries inside', () => {
