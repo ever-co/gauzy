@@ -82,7 +82,6 @@ ARG MCP_WS_ALLOWED_ORIGINS
 ARG MCP_WS_SESSION_ENABLED
 ARG MCP_WS_SESSION_COOKIE_NAME
 ARG MCP_WS_TRUSTED_PROXIES
-ARG NX_CLOUD_ACCESS_TOKEN
 ARG NX_BRANCH
 
 FROM node:26.12.1-alpine3.24 AS dependencies
@@ -171,12 +170,10 @@ COPY --chown=node:node tsconfig.base.json tsconfig.json ./
 COPY --chown=node:node nx.json lerna.json ./
 
 ARG NODE_OPTIONS
-ARG NX_CLOUD_ACCESS_TOKEN
 ARG NX_BRANCH
 
 # Enable NX Cloud caching for faster builds
 ENV NX_NO_CLOUD=true
-ENV NX_CLOUD_ACCESS_TOKEN=${NX_CLOUD_ACCESS_TOKEN}
 ENV NX_BRANCH=${NX_BRANCH}
 ENV CI=true
 
@@ -186,7 +183,10 @@ ENV IS_DOCKER=true
 
 RUN rm -rf /srv/gauzy-mcp/dist
 
-RUN yarn build:mcp:prod
+# NX_CLOUD_ACCESS_TOKEN is an optional build secret (inert while NX_NO_CLOUD=true).
+RUN --mount=type=secret,id=NX_CLOUD_ACCESS_TOKEN,uid=1000 \
+    export NX_CLOUD_ACCESS_TOKEN="$(cat /run/secrets/NX_CLOUD_ACCESS_TOKEN 2>/dev/null || true)" && \
+    yarn build:mcp:prod
 
 # Only prod dependencies
 FROM node:26.12.1-alpine3.24 AS proddependencies
