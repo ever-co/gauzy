@@ -225,6 +225,21 @@ test('finds a secret build argument in every form a workflow can write it', () =
 	assert.equal(imageBuilds(block('|', 'x'))[0].dockerfile, './Dockerfile');
 });
 
+test('refuses a name that holds a secret anywhere in the workflow, even where a step gives it a public value', () => {
+	const workflow = [
+		'    env:',
+		'      TOKEN: ${{ secrets.TOKEN }}',
+		'    steps:',
+		'      - uses: docker/build-push-action@v7',
+		'        env:',
+		'          TOKEN: public',
+		'        with:',
+		'          build-args: A=${{ env.TOKEN }}'
+	].join('\n');
+
+	assert.deepEqual(leakedBuildArgs(workflow), ['A=${{ env.TOKEN }}']);
+});
+
 test('reads a build step whatever its first key, with comments and quoted entries inside', () => {
 	const workflow = [
 		'    steps:',
