@@ -13,13 +13,16 @@
  * URL) the base baseline already had for another route: no new Ever link can enter the baseline
  * this way, and no route walked before can gain one, except a signed-out page (`/auth/`, `/share/`,
  * `/legal/`) gaining a link the base recorded under `/`, where those pages were recorded before. An
- * entry an owner-approved link of ui-baseline-approved.json covers also passes (approved-links.mjs).
+ * entry an owner-approved link of ui-baseline-approved.json covers also passes (approved-links.mjs),
+ * and so does one the standing exception covers, which needs no switch: a link a vendored legal
+ * document writes, on the legal page that renders it (`covered` of check-baseline-legal.mjs).
  * Exit 0, 1 naming each entry with a link the base did not have, 2 on a usage error.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadApproved } from './approved-links.mjs';
+import { covered as isLegalLink, readDocument } from './check-baseline-legal.mjs';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), 'ui-baseline.json');
 
@@ -30,10 +33,11 @@ const show = (e) => `${e.route} ${e.attribute} ${e.url}`;
 /**
  * The entries added since `base` that this exception does not cover: on a route the base already
  * had entries for (a route walked before may never gain a link), or with a link the base did not
- * have anywhere, unless an owner-approved link covers it (`isApproved`). Answers those and the count
- * of all added.
+ * have anywhere, unless an owner-approved link covers it (`isApproved`) or the vendored document of
+ * its legal page writes it (`hrefsOf`, as check-baseline-legal.mjs reads it). Answers those and the
+ * count of all added.
  */
-export function newLinks(current, base, isApproved = () => false) {
+export function newLinks(current, base, isApproved = () => false, hrefsOf = () => null) {
 	const before = new Set((base.entries ?? []).map(key));
 	const links = new Set((base.entries ?? []).map(link));
 	const routes = new Set((base.entries ?? []).map((e) => e.route));
@@ -44,7 +48,8 @@ export function newLinks(current, base, isApproved = () => false) {
 	const covered = (e) =>
 		(!routes.has(e.route) && links.has(link(e))) ||
 		(isSignedOutPage(e.route) && signedOut.has(link(e))) ||
-		isApproved(e);
+		isApproved(e) ||
+		isLegalLink(e, hrefsOf);
 	const added = (current.entries ?? []).filter((e) => !before.has(key(e)));
 	return { added: added.length, unknown: added.filter((e) => !covered(e)) };
 }
@@ -71,20 +76,21 @@ export function main(argv) {
 		process.stderr.write('check-baseline-rewalk: base_commit changed; it is fixed once the baseline exists\n');
 		return 1;
 	}
-	const { added, unknown } = newLinks(current, base, isApproved);
+	const { added, unknown } = newLinks(current, base, isApproved, readDocument);
 	if (unknown.length) {
 		const list = unknown.map(show).join('\n  ');
 		process.stderr.write(
-			'check-baseline-rewalk: entries on a route the base baseline already had, or with a link it did not have (only routes it did not record may be added, for links it already excused, and links ui-baseline-approved.json approves on their routes):\n  ' +
+			'check-baseline-rewalk: entries on a route the base baseline already had, or with a link it did not have (only routes it did not record may be added, for links it already excused, links ui-baseline-approved.json approves on their routes, and links the vendored legal document of their legal page writes):\n  ' +
 				list +
 				'\n'
 		);
 		return 1;
 	}
 	process.stdout.write(
-		`check-baseline-rewalk: ok (${added} entries added, each a link the baseline already had or the owner approved)\n`
+		`check-baseline-rewalk: ok (${added} entries added, each a link the baseline already had, the owner approved or the vendored legal document of its legal page writes)\n`
 	);
 	return 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+	process.exit(main(process.argv.slice(2)));
