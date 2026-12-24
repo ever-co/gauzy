@@ -310,6 +310,27 @@ test('the rewalk check accepts the same owner-approved entries and nothing more'
 	assert.equal(newLinks(current, base).unknown.length, 3);
 });
 
+test('the rewalk check accepts the links the vendored legal document writes, on its legal pages only', () => {
+	const versions = 'https://ever.co/tos/versions';
+	const documents = { tos: hrefs(`<a href="${versions}">Earlier versions</a>`) };
+	const base = { base_commit: '65c127cc62', entries: [entry('/legal/terms', 'https://gauzy.co/')] };
+	const written = [entry('/legal/terms', versions), entry('/legal/tos', versions)];
+	const refused = [
+		entry('/legal/privacy', versions),
+		entry('/pages/accounting', versions),
+		entry('/legal/terms', versions, 'src'),
+		entry('/legal/terms', 'https://ever.co/other')
+	];
+	const current = { ...base, entries: [...base.entries, ...written, ...refused] };
+	const none = () => false;
+	assert.deepEqual(
+		newLinks(current, base, none, (d) => documents[d] ?? null),
+		{ added: 6, unknown: refused }
+	);
+	// Without the documents, none of them passes.
+	assert.equal(newLinks(current, base).unknown.length, 6);
+});
+
 test('a malformed approved list excuses nothing: it fails to load', () => {
 	const link = {
 		attribute: 'href',

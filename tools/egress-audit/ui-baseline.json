@@ -993,6 +993,60 @@
 			"reason": "link in the Terms of Service vendored from @ever-co/legal 0.10.0 (earlier versions of the Terms)"
 		},
 		{
+			"route": "/legal/tos",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/ai-agent-chat",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/legal/tos",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/dashboard-widgets",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/legal/tos",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/features/documents/overview",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/legal/tos",
+			"attribute": "href",
+			"url": "https://docs.gauzy.co/reference/faq",
+			"reason": "link to the Gauzy documentation"
+		},
+		{
+			"route": "/legal/tos",
+			"attribute": "href",
+			"url": "https://ever.co/",
+			"reason": "link to the company website (footer of every page)"
+		},
+		{
+			"route": "/legal/tos",
+			"attribute": "href",
+			"url": "https://gauzy.co/",
+			"reason": "link to the Gauzy website (logo and footer of every page)"
+		},
+		{
+			"route": "/legal/tos",
+			"attribute": "href",
+			"url": "https://gauzy.co/cookies",
+			"reason": "link to a Gauzy legal page"
+		},
+		{
+			"route": "/legal/tos",
+			"attribute": "href",
+			"url": "https://gauzy.co/privacy",
+			"reason": "link to a Gauzy legal page"
+		},
+		{
+			"route": "/legal/tos",
+			"attribute": "href",
+			"url": "https://gauzy.co/tos",
+			"reason": "link to a Gauzy legal page"
+		},
+		{
 			"route": "/legal",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
