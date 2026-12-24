@@ -25,6 +25,12 @@ export enum TimeLogChangeKindEnum {
 	DELETED = 'DELETED'
 }
 
+/** The reasons the platform gives in the history of an entry it changed itself; a person's reason is their own text. */
+export enum TimeLogHistoryReasonEnum {
+	/** A timer start's run filed under its task's project instead of the project it was sent with. */
+	REFILED_TO_TASK_PROJECT = 'REFILED_TO_TASK_PROJECT'
+}
+
 /** The changes of a period, as `GET /timesheet/time-log/history` reads them. */
 export interface ITimeLogHistoryFindInput {
 	organizationId: ID;

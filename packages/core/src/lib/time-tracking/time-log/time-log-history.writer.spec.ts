@@ -1,13 +1,13 @@
 // Must stay first: loads the entity graph before the writer pulls an entity (see activity.controller.spec.ts).
 import '../../core/entities/internal';
 
-import { ActionTypeEnum, ActorTypeEnum, BaseEntityEnum } from '@gauzy/contracts';
+import { ActionTypeEnum, ActorTypeEnum, BaseEntityEnum, TimeLogHistoryReasonEnum } from '@gauzy/contracts';
 import { isBetterSqlite3 } from '@gauzy/config';
 import { RequestContext } from '../../core/context';
 import { Employee, OrganizationProject, Task } from '../../core/entities/internal';
 import { ActivityLog } from '../../activity-log/activity-log.entity';
 import { updatedChange } from './time-log-history';
-import { recordTimeLogHistory } from './time-log-history.writer';
+import { recordTimeLogHistory, refiledToTaskProject } from './time-log-history.writer';
 
 // The database the writer runs on; better-sqlite3 is switched on per test.
 jest.mock('@gauzy/config', () => ({
@@ -146,5 +146,25 @@ describe('recordTimeLogHistory', () => {
 
 		expect(manager.find).not.toHaveBeenCalled();
 		expect(manager.save).not.toHaveBeenCalled();
+	});
+});
+
+describe('refiledToTaskProject', () => {
+	it("names the run's move from the project it was sent with to its task's, made by the system", () => {
+		expect(refiledToTaskProject(SUBJECT, 'project-sent')).toEqual({
+			subject: SUBJECT,
+			change: {
+				action: ActionTypeEnum.Updated,
+				updatedFields: ['projectId'],
+				previousValues: [{ projectId: 'project-sent' }],
+				updatedValues: [{ projectId: 'project-a' }]
+			},
+			reason: TimeLogHistoryReasonEnum.REFILED_TO_TASK_PROJECT,
+			actor: { type: ActorTypeEnum.System, name: "Time follows the task's project" }
+		});
+	});
+
+	it('records nothing for a run under the project it was sent with', () => {
+		expect(refiledToTaskProject(SUBJECT, 'project-a')).toBeUndefined();
 	});
 });

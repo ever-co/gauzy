@@ -172,6 +172,11 @@ export interface ITimeLog
 	timeSlots?: ITimeSlot[];
 	project?: IOrganizationProject;
 	projectId?: ID;
+	/**
+	 * Only in the answer of a timer start: the project the start was sent with, when its run was filed under its task's
+	 * project instead (the organization files time under the task's project). Not stored: the entry's history keeps it.
+	 */
+	refiledFromProjectId?: ID;
 	organizationContact?: IOrganizationContact;
 	organizationContactId?: ID;
 	/**

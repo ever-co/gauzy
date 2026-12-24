@@ -341,7 +341,7 @@ const FOLLOWS_OFF: Array<ITrackingRequirements | undefined> = [
 ];
 
 /** Task 1 belongs to the project "Website"; task 2 has no project; "Mobile app" is another project. */
-const STORE: IStore = {
+const FOLLOW_STORE: IStore = {
 	tasks: [
 		ofOrganization({ id: 'task-1', projectId: 'project-web' }),
 		ofOrganization({ id: 'task-2', projectId: null })
@@ -356,7 +356,7 @@ describe('projectIdFollowingTask', () => {
 	it.each(FOLLOWS_OFF)(
 		'keeps the project sent while the switch is off (%p), without reading the task',
 		async (off) => {
-			const { manager, findOne } = managerOver(STORE);
+			const { manager, findOne } = managerOver(FOLLOW_STORE);
 
 			const filing = await projectIdFollowingTask(
 				manager,
@@ -371,7 +371,7 @@ describe('projectIdFollowingTask', () => {
 	);
 
 	it("files time under the task's project, with the project it was sent with", async () => {
-		const { manager } = managerOver(STORE);
+		const { manager } = managerOver(FOLLOW_STORE);
 
 		const filing = await projectIdFollowingTask(
 			manager,
@@ -384,7 +384,7 @@ describe('projectIdFollowingTask', () => {
 	});
 
 	it("keeps an entry sent with its task's project as it is", async () => {
-		const { manager } = managerOver(STORE);
+		const { manager } = managerOver(FOLLOW_STORE);
 
 		const filing = await projectIdFollowingTask(
 			manager,
@@ -396,8 +396,21 @@ describe('projectIdFollowingTask', () => {
 		expect(filing).toEqual({ projectId: 'project-web' });
 	});
 
+	it("files an entry sent with its task's project in another case under its stored id", async () => {
+		const { manager } = managerOver(FOLLOW_STORE);
+
+		const filing = await projectIdFollowingTask(
+			manager,
+			EMPLOYEE,
+			{ taskId: 'task-1', projectId: 'PROJECT-WEB' },
+			FOLLOWS
+		);
+
+		expect(filing).toEqual({ projectId: 'project-web' });
+	});
+
 	it("files an entry sent without a project under its task's project, with nothing to say it moved", async () => {
-		const { manager } = managerOver(STORE);
+		const { manager } = managerOver(FOLLOW_STORE);
 
 		const filing = await projectIdFollowingTask(manager, EMPLOYEE, { taskId: 'task-1', projectId: null }, FOLLOWS);
 
@@ -405,7 +418,7 @@ describe('projectIdFollowingTask', () => {
 	});
 
 	it('keeps the project of an entry without a task, without reading anything', async () => {
-		const { manager, findOne } = managerOver(STORE);
+		const { manager, findOne } = managerOver(FOLLOW_STORE);
 
 		const filing = await projectIdFollowingTask(manager, EMPLOYEE, { projectId: 'project-app' }, FOLLOWS);
 
@@ -416,9 +429,9 @@ describe('projectIdFollowingTask', () => {
 	it('keeps the project of an entry whose task has no project, or is not of the organization', async () => {
 		// The same tenant, another organization; and another tenant: each predicate is checked on its own
 		const { manager } = managerOver({
-			...STORE,
+			...FOLLOW_STORE,
 			tasks: [
-				...(STORE.tasks ?? []),
+				...(FOLLOW_STORE.tasks ?? []),
 				ofOrganization({ id: 'task-3', projectId: 'project-web', organizationId: 'organization-2' }),
 				ofOrganization({ id: 'task-4', projectId: 'project-web', tenantId: 'tenant-2' })
 			]
@@ -457,7 +470,7 @@ describe('assertTaskInProject', () => {
 	afterEach(() => jest.restoreAllMocks());
 
 	it('refuses a typed entry whose task belongs to another project, naming both, and saves nothing', async () => {
-		const refusal = await mismatchOf(STORE, { taskId: 'task-1', projectId: 'project-app' }, FOLLOWS);
+		const refusal = await mismatchOf(FOLLOW_STORE, { taskId: 'task-1', projectId: 'project-app' }, FOLLOWS);
 
 		expect(refusal).toEqual({
 			code: TASK_PROJECT_MISMATCH,
@@ -470,7 +483,11 @@ describe('assertTaskInProject', () => {
 	});
 
 	it.each(FOLLOWS_OFF)('accepts it while the switch is off (%p)', async (off) => {
-		expect(await mismatchOf(STORE, { taskId: 'task-1', projectId: 'project-app' }, off)).toBeUndefined();
+		expect(await mismatchOf(FOLLOW_STORE, { taskId: 'task-1', projectId: 'project-app' }, off)).toBeUndefined();
+	});
+
+	it("accepts an entry naming its task's project in another case", async () => {
+		expect(await mismatchOf(FOLLOW_STORE, { taskId: 'task-1', projectId: 'PROJECT-WEB' }, FOLLOWS)).toBeUndefined();
 	});
 
 	it.each([
@@ -482,9 +499,9 @@ describe('assertTaskInProject', () => {
 		['its task is of another tenant', { taskId: 'task-foreign', projectId: 'project-app' }]
 	])('accepts an entry when %s', async (_case, entry) => {
 		const store = {
-			...STORE,
+			...FOLLOW_STORE,
 			tasks: [
-				...(STORE.tasks ?? []),
+				...(FOLLOW_STORE.tasks ?? []),
 				ofOrganization({ id: 'task-other', projectId: 'project-web', organizationId: 'organization-2' }),
 				ofOrganization({ id: 'task-foreign', projectId: 'project-web', tenantId: 'tenant-2' })
 			]
@@ -497,7 +514,7 @@ describe('assertTaskInProject', () => {
 		const stored = { taskId: 'task-1', projectId: 'project-app' };
 
 		expect(
-			await mismatchOf(STORE, { taskId: 'task-1', projectId: 'project-app' }, FOLLOWS, stored)
+			await mismatchOf(FOLLOW_STORE, { taskId: 'task-1', projectId: 'project-app' }, FOLLOWS, stored)
 		).toBeUndefined();
 	});
 
@@ -505,14 +522,14 @@ describe('assertTaskInProject', () => {
 		['the project', { taskId: 'task-1', projectId: 'project-old' }],
 		['the task', { taskId: 'task-old', projectId: 'project-app' }]
 	])('refuses an edit that changes %s and leaves a task of another project', async (_changed, stored) => {
-		const refusal = await mismatchOf(STORE, { taskId: 'task-1', projectId: 'project-app' }, FOLLOWS, stored);
+		const refusal = await mismatchOf(FOLLOW_STORE, { taskId: 'task-1', projectId: 'project-app' }, FOLLOWS, stored);
 
 		expect(refusal).toEqual(expect.objectContaining({ code: TASK_PROJECT_MISMATCH }));
 	});
 
 	it('names a project it cannot read by its id', async () => {
 		const refusal = await mismatchOf(
-			{ ...STORE, projects: [ofOrganization({ id: 'project-web', name: 'Website' })] },
+			{ ...FOLLOW_STORE, projects: [ofOrganization({ id: 'project-web', name: 'Website' })] },
 			{ taskId: 'task-1', projectId: 'project-gone' },
 			FOLLOWS
 		);
@@ -524,7 +541,7 @@ describe('assertTaskInProject', () => {
 		const t = jest.fn(() => 'Задачата е от проекта Website, не Mobile app.');
 		jest.spyOn(I18nContext, 'current').mockReturnValue({ t } as never);
 
-		const refusal = await mismatchOf(STORE, { taskId: 'task-1', projectId: 'project-app' }, FOLLOWS);
+		const refusal = await mismatchOf(FOLLOW_STORE, { taskId: 'task-1', projectId: 'project-app' }, FOLLOWS);
 
 		expect(t).toHaveBeenCalledWith(TASK_PROJECT_MISMATCH_MESSAGE_KEY, {
 			args: { taskProject: 'Website', entryProject: 'Mobile app' }
@@ -535,7 +552,7 @@ describe('assertTaskInProject', () => {
 	it('says it in English when the language has no translation', async () => {
 		jest.spyOn(I18nContext, 'current').mockReturnValue({ t: () => TASK_PROJECT_MISMATCH_MESSAGE_KEY } as never);
 
-		const refusal = await mismatchOf(STORE, { taskId: 'task-1', projectId: 'project-app' }, FOLLOWS);
+		const refusal = await mismatchOf(FOLLOW_STORE, { taskId: 'task-1', projectId: 'project-app' }, FOLLOWS);
 
 		expect(refusal?.message).toMatch(/^This task belongs to the project "Website", not "Mobile app"\./);
 	});
