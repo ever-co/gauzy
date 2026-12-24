@@ -5,6 +5,7 @@
  * pre-existing links as every other page. The workflow runs this after the harness's
  * check-baseline-shrink only while BASELINE_REWALK is 'true' in that one change.
  *
+ *   npm ci --prefix tools/egress-audit    (the harness, which the legal documents' reader needs)
  *   git show origin/develop:tools/egress-audit/ui-baseline.json > base.json
  *   node tools/egress-audit/check-baseline-rewalk.mjs --base-file base.json
  *
