@@ -981,6 +981,18 @@
 			"reason": "link to a Gauzy legal page"
 		},
 		{
+			"route": "/legal/terms",
+			"attribute": "href",
+			"url": "https://ever.co/tos/versions",
+			"reason": "link in the Terms of Service vendored from @ever-co/legal 0.10.0 (earlier versions of the Terms)"
+		},
+		{
+			"route": "/legal/tos",
+			"attribute": "href",
+			"url": "https://ever.co/tos/versions",
+			"reason": "link in the Terms of Service vendored from @ever-co/legal 0.10.0 (earlier versions of the Terms)"
+		},
+		{
 			"route": "/legal",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -1033,6 +1045,12 @@
 			"attribute": "href",
 			"url": "https://gauzy.co/tos",
 			"reason": "link to a Gauzy legal page"
+		},
+		{
+			"route": "/legal",
+			"attribute": "href",
+			"url": "https://ever.co/tos/versions",
+			"reason": "link in the Terms of Service vendored from @ever-co/legal 0.10.0 (earlier versions of the Terms)"
 		},
 		{
 			"route": "/onboarding/complete",
@@ -6387,6 +6405,12 @@
 			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
 		},
 		{
+			"route": "/pages/legal/terms",
+			"attribute": "href",
+			"url": "https://ever.co/tos/versions",
+			"reason": "link in the Terms of Service vendored from @ever-co/legal 0.10.0 (earlier versions of the Terms)"
+		},
+		{
 			"route": "/pages/legal",
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/features/ai-agent-chat",
@@ -6445,6 +6469,12 @@
 			"attribute": "href",
 			"url": "https://docs.gauzy.co/",
 			"reason": "link to the Gauzy documentation from the What's New entry (owner-approved: ui-baseline-approved.json)"
+		},
+		{
+			"route": "/pages/legal",
+			"attribute": "href",
+			"url": "https://ever.co/tos/versions",
+			"reason": "link in the Terms of Service vendored from @ever-co/legal 0.10.0 (earlier versions of the Terms)"
 		},
 		{
 			"route": "/pages/organization/approval-policy",
