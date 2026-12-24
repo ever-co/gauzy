@@ -11,8 +11,9 @@
 #
 # **The caller's own acceptances are the other two fields**, mirroring `POST /api/terms/accept` and
 # `GET /api/terms/acceptances`. Both act on the credential's person and tenant only — neither takes a user
-# — and both state `PROFILE_EDIT` on the field, as their routes state it on the handler: an acceptance is
-# a fact about one's own account. The history is a connection over the recorder's rows.
+# — and each asks for what its route asks for: the history states `PROFILE_EDIT`, and accepting states no
+# permission, because everyone with an account must be able to accept the Terms. The history is a connection
+# over the recorder's rows.
 #
 # **The corpus field is `@Public()`, and that is the route's own decision rather than a relaxation here.** The
 # delivered handler carries the platform's public marker and no guard and no permission, because the
@@ -68,8 +69,8 @@ extend type Mutation {
 	Records the caller's acceptance of the documents it was shown — the re-accept path for an account that
 	already exists, when a document it accepted at signup has been republished.
 
-	Mirrors `POST /terms/accept`, under `PROFILE_EDIT`. The person is the credential's and is not a member of
-	the input, so an acceptance is always one's own. Every claim is checked against the published corpus
+	Mirrors `POST /terms/accept`: a signed-in user of a tenant, whatever the role, and no third-party application's token. The
+	person is the credential's and is not a member of the input, so an acceptance is always one's own. Every claim is checked against the published corpus
 	before anything is written (an unpublished digest is a `400`), and a repeated submission answers the
 	records already on file rather than writing a second one.
 	"""

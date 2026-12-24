@@ -192,6 +192,7 @@ export * from '../../token/entities/token.entity';
 export * from '../../tenant/tenant-setting/tenant-setting.entity';
 export * from '../../tenant/tenant.entity';
 export * from '../../terms-acceptance/terms-acceptance.entity';
+export * from '../../terms-acceptance/terms-notice-seen.entity';
 export * from '../../official-holiday/official-holiday.entity';
 export * from '../../time-off-policy/time-off-policy.entity';
 export * from '../../time-off-balance/time-off-balance.entity';

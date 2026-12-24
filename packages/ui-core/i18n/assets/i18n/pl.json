@@ -8846,6 +8846,7 @@
 	"TERMS_UPDATE": {
 		"TITLE": "Nasze Warunki korzystania z usługi uległy zmianie",
 		"NEW_VERSION": "Dostępna jest nowa wersja. Prosimy o zapoznanie się z nią.",
+		"IN_FORCE": "Twoje obecne Warunki obowiązują do czasu zaakceptowania nowych lub do {{ date }}.",
 		"READ": "Przeczytaj nowe Warunki",
 		"CHANGES": "Co się zmienia",
 		"ACCEPT": "Akceptuję",
@@ -8853,8 +8854,7 @@
 		"LATER": "Później",
 		"ACCEPT_FAILED": "Nie udało się zapisać Twojej akceptacji. Spróbuj ponownie.",
 		"VERSION_1_2_0": {
-			"SUMMARY": "Wymieniają one incydenty bezpieczeństwa w częściach dotyczących gwarancji i odpowiedzialności.",
-			"IN_FORCE": "Twoje obecne Warunki obowiązują do czasu zaakceptowania nowych lub przez 30 dni od dnia, w którym po raz pierwszy zobaczysz to powiadomienie, jednak nie krócej niż do 20 stycznia 2027 r."
+			"SUMMARY": "Wymieniają one incydenty bezpieczeństwa w częściach dotyczących gwarancji i odpowiedzialności."
 		}
 	}
 }
