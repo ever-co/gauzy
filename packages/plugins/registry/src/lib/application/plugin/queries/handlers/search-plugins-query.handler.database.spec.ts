@@ -1,0 +1,181 @@
+import { DataSource, EntitySchema } from 'typeorm';
+
+// The handler only needs the ORM enum, the LIKE operator, the sort allowlists and the entity classes: the real ones
+// drag in the whole entity graph through `@gauzy/core`. The classes below are mapped with the same names, columns
+// and relations, so the queries run against a real database.
+jest.mock('@gauzy/core', () => ({
+	LIKE_OPERATOR: 'LIKE',
+	MultiORMEnum: { TypeORM: 'typeorm', MikroORM: 'mikro-orm' }
+}));
+jest.mock('../../../../domain', () => ({
+	PluginService: class PluginService {},
+	Plugin: class Plugin {},
+	PluginVersion: class PluginVersion {},
+	PluginInstallation: class PluginInstallation {},
+	PluginTag: class PluginTag {}
+}));
+jest.mock('../../../../shared', () => ({
+	PLUGIN_SORTABLE_FIELDS: [
+		'name',
+		'author',
+		'uploadedAt',
+		'lastDownloadedAt',
+		'downloadCount',
+		'createdAt',
+		'updatedAt'
+	],
+	PLUGIN_SORT_DIRECTIONS: ['ASC', 'DESC']
+}));
+
+import { Plugin, PluginInstallation, PluginTag, PluginVersion } from '../../../../domain';
+import { SearchPluginsQuery } from '../search-plugins.query';
+import { SearchPluginsQueryHandler } from './search-plugins-query.handler';
+
+class Tag {}
+
+const id = { type: 'varchar', primary: true } as const;
+const text = { type: 'varchar', nullable: true } as const;
+const deletedAt = { type: Date, nullable: true, deleteDate: true } as const;
+const pluginRelation = { type: 'many-to-one', target: 'Plugin', joinColumn: { name: 'pluginId' } } as const;
+
+const entities = [
+	new EntitySchema<any>({
+		name: 'Plugin',
+		target: Plugin,
+		tableName: 'plugins',
+		columns: {
+			id,
+			name: text,
+			author: text,
+			status: text,
+			isVerified: { type: Boolean, default: false },
+			createdAt: { type: Date, createDate: true },
+			deletedAt
+		},
+		relations: { versions: { type: 'one-to-many', target: 'PluginVersion', inverseSide: 'plugin' } }
+	}),
+	new EntitySchema<any>({
+		name: 'PluginVersion',
+		target: PluginVersion,
+		tableName: 'plugin_versions',
+		columns: { id, number: text, downloadCount: { type: Number, default: 0 }, pluginId: text, deletedAt },
+		relations: { plugin: pluginRelation }
+	}),
+	new EntitySchema<any>({
+		name: 'PluginInstallation',
+		target: PluginInstallation,
+		tableName: 'plugin_installations',
+		columns: { id, status: text, pluginId: text, deletedAt },
+		relations: { plugin: pluginRelation }
+	}),
+	new EntitySchema<any>({
+		name: 'PluginTag',
+		target: PluginTag,
+		tableName: 'plugin_tags',
+		columns: { id, pluginId: text, tagId: text, deletedAt },
+		relations: {
+			plugin: pluginRelation,
+			tag: { type: 'many-to-one', target: 'Tag', joinColumn: { name: 'tagId' } }
+		}
+	}),
+	new EntitySchema<any>({ name: 'Tag', target: Tag, tableName: 'tag', columns: { id, name: text, deletedAt } })
+];
+
+describe('SearchPluginsQueryHandler on a real database', () => {
+	let dataSource: DataSource;
+
+	/** Runs the search and answers the page. */
+	const search = (filters: Record<string, unknown>) =>
+		new SearchPluginsQueryHandler({
+			ormType: 'typeorm',
+			typeOrmPluginRepository: dataSource.getRepository(Plugin)
+		} as any).execute(new SearchPluginsQuery({ sortBy: 'name', sortDirection: 'ASC', ...filters } as any));
+
+	/** The names found, in order, after checking that the total counts each plugin once. */
+	const names = async (filters: Record<string, unknown>) => {
+		const { items, total } = await search(filters);
+		expect(total).toBe(items.length);
+		return items.map(({ name }) => name);
+	};
+
+	beforeAll(async () => {
+		dataSource = new DataSource({ type: 'better-sqlite3', database: ':memory:', entities, synchronize: true });
+		await dataSource.initialize();
+
+		const deleted = new Date();
+		await dataSource.getRepository(Plugin).insert([
+			{ id: 'a', name: 'alpha', author: 'ever', status: 'ACTIVE', isVerified: true },
+			{ id: 'b', name: 'beta', author: 'ever', status: 'INACTIVE' },
+			{ id: 'c', name: 'gamma', author: 'other', status: 'ACTIVE' }
+		] as any);
+		await dataSource.getRepository(PluginVersion).insert([
+			{ id: 'a1', pluginId: 'a', number: '1.0.0', downloadCount: 5 },
+			{ id: 'a2', pluginId: 'a', number: '2.0.0', downloadCount: 7 },
+			{ id: 'b1', pluginId: 'b', number: '1.0.0', downloadCount: 30 },
+			{ id: 'b2', pluginId: 'b', number: '3.0.0', downloadCount: 100, deletedAt: deleted }
+		] as any);
+		await dataSource.getRepository(PluginInstallation).insert([
+			{ id: 'i1', pluginId: 'a', status: 'INSTALLED' },
+			{ id: 'i2', pluginId: 'a', status: 'INSTALLED' },
+			{ id: 'i3', pluginId: 'b', status: 'UNINSTALLED' }
+		] as any);
+		await dataSource.getRepository(Tag).insert([
+			{ id: 't1', name: 'time' },
+			{ id: 't2', name: 'crm' }
+		] as any);
+		await dataSource.getRepository(PluginTag).insert([
+			{ id: 'p1', pluginId: 'a', tagId: 't1' },
+			{ id: 'p2', pluginId: 'a', tagId: 't2' },
+			{ id: 'p3', pluginId: 'b', tagId: 't2' },
+			{ id: 'p4', pluginId: 'c', tagId: 't2', deletedAt: deleted }
+		] as any);
+	});
+
+	afterAll(async () => {
+		if (dataSource?.isInitialized) await dataSource.destroy();
+	});
+
+	it.each([[[]], [['versions']]])('filters by version with relations %j', async (relations) => {
+		expect(await names({ version: '1.0.0', relations })).toEqual(['alpha', 'beta']);
+		expect(await names({ version: '3.0.0', relations })).toEqual([]);
+	});
+
+	it('applies the version together with the other filters', async () => {
+		expect(await names({ version: '1.0.0', status: 'ACTIVE', relations: ['versions'] })).toEqual(['alpha']);
+	});
+
+	it('keeps every version of a plugin found by one of them', async () => {
+		const { items } = await search({ version: '2.0.0', relations: ['versions'] });
+		expect(items[0].versions.map(({ number }) => number).sort()).toEqual(['1.0.0', '2.0.0']);
+	});
+
+	it('filters by tag name, once per plugin', async () => {
+		expect(await names({ tags: ['time', 'crm'] })).toEqual(['alpha', 'beta']);
+		expect(await names({ tags: ['time'] })).toEqual(['alpha']);
+	});
+
+	it('filters by the verified flag', async () => {
+		expect(await names({ isVerified: true })).toEqual(['alpha']);
+		expect(await names({ isVerified: false })).toEqual(['beta', 'gamma']);
+	});
+
+	it('filters by current installations', async () => {
+		expect(await names({ hasInstallations: true })).toEqual(['alpha']);
+		expect(await names({ hasInstallations: false })).toEqual(['beta', 'gamma']);
+	});
+
+	it('filters by the downloads of all versions', async () => {
+		expect(await names({ minDownloads: 12 })).toEqual(['alpha', 'beta']);
+		expect(await names({ maxDownloads: 12 })).toEqual(['alpha', 'gamma']);
+		expect(await names({ minDownloads: 1, maxDownloads: 12 })).toEqual(['alpha']);
+	});
+
+	it.each([[[]], [['versions']]])('sorts and pages by downloads with relations %j', async (relations) => {
+		const sort = { sortBy: 'downloadCount', sortDirection: 'DESC', relations };
+		expect(await names(sort)).toEqual(['beta', 'alpha', 'gamma']);
+
+		const { items, total } = await search({ ...sort, skip: 2, take: 1 });
+		expect(items.map(({ name }) => name)).toEqual(['alpha']);
+		expect(total).toBe(3);
+	});
+});

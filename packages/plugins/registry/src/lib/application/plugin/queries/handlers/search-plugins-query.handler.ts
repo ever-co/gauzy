@@ -1,7 +1,7 @@
-import { IPagination, IPlugin } from '@gauzy/contracts';
+import { IPagination, IPlugin, PluginInstallationStatus } from '@gauzy/contracts';
 import { LIKE_OPERATOR, MultiORMEnum } from '@gauzy/core';
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { PluginService } from '../../../../domain';
+import { PluginInstallation, PluginService, PluginTag, PluginVersion } from '../../../../domain';
 import { PLUGIN_SORTABLE_FIELDS, PLUGIN_SORT_DIRECTIONS, PluginSearchFilterDTO } from '../../../../shared';
 import { SearchPluginsQuery } from '../search-plugins.query';
 
@@ -126,24 +126,25 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 				if (downloadedAfter) qb = qb.andWhere('plugins.lastDownloadedAt', '>=', downloadedAfter);
 				if (downloadedBefore) qb = qb.andWhere('plugins.lastDownloadedAt', '<=', downloadedBefore);
 
-				// Version filter
+				// Filters on related rows test for existence, so a match neither duplicates a plugin nor needs a join
 				if (version) {
-					if (!isArray || !relations.includes('versions')) {
-						qb = qb.leftJoin('plugin_versions as versionFilter', 'plugins.id', 'versionFilter.pluginId');
-					}
-					qb = qb.andWhere(function () {
-						this.where('versions.number', version).orWhere('versionFilter.number', version);
-					});
+					qb = qb.whereExists(
+						knex('plugin_versions as versionFilter')
+							.select('versionFilter.id')
+							.whereRaw('?? = ??', ['versionFilter.pluginId', 'plugins.id'])
+							.where('versionFilter.number', version)
+							.whereNull('versionFilter.deletedAt')
+					);
 				}
 
 				// Has installations filter
 				if (hasInstallations !== undefined) {
-					qb = qb.leftJoin('plugin_installations as installation', 'plugins.id', 'installation.pluginId');
-					if (hasInstallations) {
-						qb = qb.whereNotNull('installation.id');
-					} else {
-						qb = qb.whereNull('installation.id');
-					}
+					const installed = knex('plugin_installations as installation')
+						.select('installation.id')
+						.whereRaw('?? = ??', ['installation.pluginId', 'plugins.id'])
+						.where('installation.status', PluginInstallationStatus.INSTALLED)
+						.whereNull('installation.deletedAt');
+					qb = hasInstallations ? qb.whereExists(installed) : qb.whereNotExists(installed);
 				}
 
 				// Download count range filter using subquery
@@ -165,19 +166,21 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 					}
 				}
 
-				// Tags filter
+				// Tags filter: plugins carrying at least one of the named tags
 				if (tags && tags.length > 0) {
-					qb = qb
-						.leftJoin('plugin_tags as pluginTags', 'plugins.id', 'pluginTags.pluginId')
-						.whereIn('pluginTags.name', tags);
+					qb = qb.whereExists(
+						knex('plugin_tags as pluginTag')
+							.join('tag', 'tag.id', 'pluginTag.tagId')
+							.select('pluginTag.id')
+							.whereRaw('?? = ??', ['pluginTag.pluginId', 'plugins.id'])
+							.whereIn('tag.name', tags)
+							.whereNull('pluginTag.deletedAt')
+							.whereNull('tag.deletedAt')
+					);
 				}
 
 				// Is verified filter
-				if (isVerified !== undefined) {
-					qb = qb
-						.leftJoin('plugin_verifications as verification', 'plugins.id', 'verification.pluginId')
-						.andWhere('verification.isVerified', isVerified);
-				}
+				if (isVerified !== undefined) qb = qb.andWhere('plugins.isVerified', isVerified);
 
 				// Sorting
 				if (sortBy === 'downloadCount') {
@@ -303,101 +306,78 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 					queryBuilder.andWhere('plugin.lastDownloadedAt <= :downloadedBefore', { downloadedBefore });
 				}
 
-				// Version filter
+				// Filters on related rows are `EXISTS` subqueries: a match neither duplicates a plugin nor needs the
+				// relation to be joined, and it leaves the joined relations whole (every version is still returned)
 				if (version) {
-					if (isArray && !relations.includes('versions')) {
-						queryBuilder.leftJoin('plugin.versions', 'versionFilter');
-					}
-					queryBuilder.andWhere('versions.number = :version OR versionFilter.number = :version', { version });
-				}
-
-				// Has installations filter
-				if (hasInstallations !== undefined) {
-					queryBuilder.leftJoin('plugin_installation', 'installation', 'installation.pluginId = plugin.id');
-					if (hasInstallations) {
-						queryBuilder.andWhere('installation.id IS NOT NULL');
-					} else {
-						queryBuilder.andWhere('installation.id IS NULL');
-					}
-				}
-
-				// Download count range filter - using aggregated download count from versions
-				let hasDownloadStatsJoin = false;
-				if (minDownloads !== undefined || maxDownloads !== undefined) {
-					// Create a subquery to calculate total download count for each plugin
-					const downloadCountSubquery = this.pluginService.typeOrmPluginRepository
-						.createQueryBuilder()
+					const versionQuery = queryBuilder
 						.subQuery()
-						.select('pv.pluginId')
-						.addSelect('COALESCE(SUM(pv.downloadCount), 0)', 'totalDownloads')
-						.from('plugin_versions', 'pv')
-						.groupBy('pv.pluginId')
+						.select('versionFilter.id')
+						.from(PluginVersion, 'versionFilter')
+						.where('versionFilter.pluginId = plugin.id')
+						.andWhere('versionFilter.number = :version')
 						.getQuery();
-
-					queryBuilder.leftJoin(
-						`(${downloadCountSubquery})`,
-						'downloadStats',
-						'downloadStats.pluginId = plugin.id'
-					);
-
-					hasDownloadStatsJoin = true;
-
-					if (minDownloads !== undefined) {
-						queryBuilder.andWhere('COALESCE(downloadStats.totalDownloads, 0) >= :minDownloads', {
-							minDownloads
-						});
-					}
-					if (maxDownloads !== undefined) {
-						queryBuilder.andWhere('COALESCE(downloadStats.totalDownloads, 0) <= :maxDownloads', {
-							maxDownloads
-						});
-					}
+					queryBuilder.andWhere(`EXISTS ${versionQuery}`, { version });
 				}
 
-				// Tags filter (placeholder - depends on how tags are implemented)
+				// Has installations filter: an uninstalled plugin keeps its row, so only the installed ones count
+				if (hasInstallations !== undefined) {
+					const installationQuery = queryBuilder
+						.subQuery()
+						.select('installation.id')
+						.from(PluginInstallation, 'installation')
+						.where('installation.pluginId = plugin.id')
+						.andWhere('installation.status = :installedStatus')
+						.getQuery();
+					queryBuilder.andWhere(`${hasInstallations ? 'EXISTS' : 'NOT EXISTS'} ${installationQuery}`, {
+						installedStatus: PluginInstallationStatus.INSTALLED
+					});
+				}
+
+				// Tags filter: plugins carrying at least one of the named tags
 				if (tags && tags.length > 0) {
-					// If tags are stored as JSON array in the plugin table
-					queryBuilder.andWhere('plugin.tags @> :tags', { tags: JSON.stringify(tags) });
-					// Or if tags are in a separate table
-					queryBuilder
-						.leftJoin('plugin.tags', 'pluginTags')
-						.andWhere('pluginTags.name IN (:...tags)', { tags });
+					const tagQuery = queryBuilder
+						.subQuery()
+						.select('pluginTag.id')
+						.from(PluginTag, 'pluginTag')
+						.innerJoin('pluginTag.tag', 'tag')
+						.where('pluginTag.pluginId = plugin.id')
+						.andWhere('tag.name IN (:...tags)')
+						.getQuery();
+					queryBuilder.andWhere(`EXISTS ${tagQuery}`, { tags });
 				}
 
-				// Is verified filter (placeholder - depends on verification system)
+				// Is verified filter
 				if (isVerified !== undefined) {
-					// Could join with verification/security table
-					queryBuilder
-						.leftJoin('plugin_verification', 'verification', 'verification.pluginId = plugin.id')
-						.andWhere('verification.isVerified = :isVerified', { isVerified });
+					queryBuilder.andWhere('plugin.isVerified = :isVerified', { isVerified });
 				}
 
-				// Apply sorting - special handling for downloadCount
-				if (sortBy === 'downloadCount') {
-					// Only add the download stats join if we haven't already added it for filtering
-					if (!hasDownloadStatsJoin) {
-						const downloadCountSubquery = this.pluginService.typeOrmPluginRepository
-							.createQueryBuilder()
-							.subQuery()
-							.select('pv.pluginId')
-							.addSelect('COALESCE(SUM(pv.downloadCount), 0)', 'totalDownloads')
-							.from('plugin_versions', 'pv')
-							.groupBy('pv.pluginId')
-							.getQuery();
+				// A plugin's download count is the sum of its versions' counts
+				const totalDownloads = () => {
+					const downloadsQuery = queryBuilder
+						.subQuery()
+						.select('SUM(downloads.downloadCount)')
+						.from(PluginVersion, 'downloads')
+						.where('downloads.pluginId = plugin.id')
+						.getQuery();
+					return `COALESCE(${downloadsQuery}, 0)`;
+				};
 
-						queryBuilder.leftJoin(
-							`(${downloadCountSubquery})`,
-							'downloadStats',
-							'downloadStats.pluginId = plugin.id'
-						);
-					}
-					queryBuilder.orderBy(
-						'COALESCE(downloadStats.totalDownloads, 0)',
-						sortDirection.toUpperCase() as 'ASC' | 'DESC'
-					);
+				// Download count range filter
+				if (minDownloads !== undefined) {
+					queryBuilder.andWhere(`${totalDownloads()} >= :minDownloads`, { minDownloads });
+				}
+				if (maxDownloads !== undefined) {
+					queryBuilder.andWhere(`${totalDownloads()} <= :maxDownloads`, { maxDownloads });
+				}
+
+				// Apply sorting - the download count is not a column: it is selected under an alias to sort on
+				if (sortBy === 'downloadCount') {
+					queryBuilder
+						.addSelect(totalDownloads(), 'total_downloads')
+						.orderBy('total_downloads', sortDirection);
 				} else {
 					// Standard sorting for other fields
-					queryBuilder.orderBy(`plugin.${sortBy}`, sortDirection.toUpperCase() as 'ASC' | 'DESC');
+					queryBuilder.orderBy(`plugin.${sortBy}`, sortDirection);
 				}
 
 				// Pagination
