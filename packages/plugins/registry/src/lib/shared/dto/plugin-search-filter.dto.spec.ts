@@ -1,0 +1,49 @@
+// The base query DTO is not what is tested here, and brings the entity graph with it
+jest.mock('@gauzy/core', () => ({ BaseQueryDTO: class BaseQueryDTO {} }));
+
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { PluginSearchFilterDTO } from './plugin-search-filter.dto';
+
+const CATEGORY = '7b000000-0000-4000-8000-000000000001';
+
+/** Reads a parsed query string as the route's validation pipe does. */
+const read = (query: Record<string, unknown>) => {
+	const dto = plainToInstance(PluginSearchFilterDTO, query);
+	const errors = validateSync(dto, { whitelist: true, forbidNonWhitelisted: true });
+	return { dto, invalid: errors.map(({ property }) => property) };
+};
+
+describe('PluginSearchFilterDTO', () => {
+	it('accepts every filter of the marketplace', () => {
+		const { dto, invalid } = read({
+			type: ['DESKTOP', 'WEB'],
+			status: ['ACTIVE'],
+			categoryId: [CATEGORY],
+			license: ['MIT', 'AGPL-3.0'],
+			minPrice: '0',
+			maxPrice: '50',
+			minDownloads: '5',
+			uploadedAfter: '2026-01-01T00:00:00.000Z',
+			isFeatured: 'true',
+			isVerified: 'true',
+			sortBy: 'status',
+			sortDirection: 'ASC'
+		});
+		expect(invalid).toEqual([]);
+		expect(dto).toMatchObject({ minPrice: 0, maxPrice: 50, isFeatured: true, isVerified: true });
+		expect(dto.uploadedAfter).toEqual(new Date('2026-01-01T00:00:00.000Z'));
+	});
+
+	it('still accepts single values', () => {
+		expect(read({ type: 'DESKTOP', status: 'ACTIVE', categoryId: CATEGORY, license: 'MIT' }).invalid).toEqual([]);
+	});
+
+	it('refuses an invalid value, alone or in a list', () => {
+		expect(read({ type: 'NOPE' }).invalid).toEqual(['type']);
+		expect(read({ status: ['ACTIVE', 'NOPE'] }).invalid).toEqual(['status']);
+		expect(read({ categoryId: [CATEGORY, 'nope'] }).invalid).toEqual(['categoryId']);
+		expect(read({ uploadedAfter: 'nope', minPrice: '-1' }).invalid.sort()).toEqual(['minPrice', 'uploadedAfter']);
+		expect(read({ license: [{ like: 'MIT' }] }).invalid).toEqual(['license']);
+	});
+});

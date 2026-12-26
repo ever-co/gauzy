@@ -1,9 +1,12 @@
 import { IPagination, IPlugin, PluginInstallationStatus } from '@gauzy/contracts';
 import { LIKE_OPERATOR, MultiORMEnum } from '@gauzy/core';
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { PluginInstallation, PluginService, PluginTag, PluginVersion } from '../../../../domain';
+import { PluginInstallation, PluginService, PluginSubscriptionPlan, PluginTag, PluginVersion } from '../../../../domain';
 import { PLUGIN_SORTABLE_FIELDS, PLUGIN_SORT_DIRECTIONS, PluginSearchFilterDTO } from '../../../../shared';
 import { SearchPluginsQuery } from '../search-plugins.query';
+
+/** The values of a filter that takes one value or a list. */
+const asList = <T>(value?: T | T[]): T[] => (Array.isArray(value) ? value : value ? [value] : []);
 
 /**
  * Query handler for searching and filtering plugins with advanced criteria
@@ -49,6 +52,9 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 			tags,
 			hasInstallations,
 			isVerified,
+			isFeatured,
+			minPrice,
+			maxPrice,
 			skip = 1,
 			take = 10,
 			sortBy: rawSortBy = 'createdAt',
@@ -70,6 +76,9 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 			: 'DESC';
 
 		const isArray = Array.isArray(relations);
+		const types = asList(type);
+		const statuses = asList(status);
+		const categoryIds = asList(categoryId);
 
 		// The ORM the plugin service runs on, not `DB_ORM`: each arm reads that service's own repository, and the
 		// registry's tables are read through TypeORM under either ORM (see `REGISTRY_ORM_TYPE`). Deciding by
@@ -114,12 +123,16 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 				// Field-specific filters
 				if (name) qb = qb.andWhere('plugins.name', name);
 				if (description) qb = qb.andWhere('plugins.description', LIKE_OPERATOR, `%${description}%`);
-				if (type) qb = qb.andWhere('plugins.type', type);
-				if (status) qb = qb.andWhere('plugins.status', status);
+				if (types.length > 0) qb = qb.whereIn('plugins.type', types);
+				if (statuses.length > 0) qb = qb.whereIn('plugins.status', statuses);
 				if (isActive !== undefined) qb = qb.andWhere('plugins.isActive', isActive);
-				if (categoryId) qb = qb.andWhere('plugins.categoryId', categoryId);
+				if (categoryIds.length > 0) qb = qb.whereIn('plugins.categoryId', categoryIds);
 				if (author) qb = qb.andWhere('plugins.author', LIKE_OPERATOR, `%${author}%`);
-				if (license) qb = qb.andWhere('plugins.license', LIKE_OPERATOR, `%${license}%`);
+				if (Array.isArray(license)) {
+					if (license.length > 0) qb = qb.whereIn('plugins.license', license);
+				} else if (license) {
+					qb = qb.andWhere('plugins.license', LIKE_OPERATOR, `%${license}%`);
+				}
 				if (uploadedById) qb = qb.andWhere('plugins.uploadedById', uploadedById);
 				if (uploadedAfter) qb = qb.andWhere('plugins.uploadedAt', '>=', uploadedAfter);
 				if (uploadedBefore) qb = qb.andWhere('plugins.uploadedAt', '<=', uploadedBefore);
@@ -181,6 +194,30 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 
 				// Is verified filter
 				if (isVerified !== undefined) qb = qb.andWhere('plugins.isVerified', isVerified);
+
+				// Is featured filter
+				if (isFeatured !== undefined) qb = qb.andWhere('plugins.isFeatured', isFeatured);
+
+				// Price range filter: see the TypeORM arm
+				if (minPrice !== undefined || maxPrice !== undefined) {
+					const activePlans = () =>
+						knex('plugin_subscription_plans as plan')
+							.select('plan.id')
+							.whereRaw('?? = ??', ['plan.pluginId', 'plugins.id'])
+							.where('plan.isActive', true)
+							.whereNull('plan.deletedAt');
+					const inRange = activePlans();
+					if (minPrice !== undefined) inRange.where('plan.price', '>=', minPrice);
+					if (maxPrice !== undefined) inRange.where('plan.price', '<=', maxPrice);
+					qb = qb.andWhere(function () {
+						this.where(function () {
+							this.where('plugins.requiresSubscription', true).whereExists(inRange);
+						});
+						if (!minPrice) {
+							this.orWhere('plugins.requiresSubscription', false).orWhereNotExists(activePlans());
+						}
+					});
+				}
 
 				// Sorting
 				if (sortBy === 'downloadCount') {
@@ -256,13 +293,13 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 				}
 
 				// Plugin type filter
-				if (type) {
-					queryBuilder.andWhere('plugin.type = :type', { type });
+				if (types.length > 0) {
+					queryBuilder.andWhere('plugin.type IN (:...types)', { types });
 				}
 
 				// Plugin status filter
-				if (status) {
-					queryBuilder.andWhere('plugin.status = :status', { status });
+				if (statuses.length > 0) {
+					queryBuilder.andWhere('plugin.status IN (:...statuses)', { statuses });
 				}
 
 				// Active state filter
@@ -271,8 +308,8 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 				}
 
 				// Category filter
-				if (categoryId) {
-					queryBuilder.andWhere('plugin.categoryId = :categoryId', { categoryId });
+				if (categoryIds.length > 0) {
+					queryBuilder.andWhere('plugin.categoryId IN (:...categoryIds)', { categoryIds });
 				}
 
 				// Author filter
@@ -280,8 +317,12 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 					queryBuilder.andWhere(`plugin.author ${LIKE_OPERATOR} :author`, { author: `%${author}%` });
 				}
 
-				// License filter
-				if (license) {
+				// License filter: a list names whole licenses, a single value matches partially
+				if (Array.isArray(license)) {
+					if (license.length > 0) {
+						queryBuilder.andWhere('plugin.license IN (:...licenses)', { licenses: license });
+					}
+				} else if (license) {
 					queryBuilder.andWhere(`plugin.license ${LIKE_OPERATOR} :license`, { license: `%${license}%` });
 				}
 
@@ -349,6 +390,34 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 				// Is verified filter
 				if (isVerified !== undefined) {
 					queryBuilder.andWhere('plugin.isVerified = :isVerified', { isVerified });
+				}
+
+				// Is featured filter
+				if (isFeatured !== undefined) {
+					queryBuilder.andWhere('plugin.isFeatured = :isFeatured', { isFeatured });
+				}
+
+				// Price range filter: a plugin that requires a subscription matches when one of its active plans is in
+				// the range; any other plugin is free, and matches when the range starts at zero
+				if (minPrice !== undefined || maxPrice !== undefined) {
+					const activePlans = (range: string) =>
+						queryBuilder
+							.subQuery()
+							.select('plan.id')
+							.from(PluginSubscriptionPlan, 'plan')
+							.where(`plan.pluginId = plugin.id AND plan.isActive = :isPaid${range}`)
+							.getQuery();
+					const range =
+						(minPrice !== undefined ? ' AND plan.price >= :minPrice' : '') +
+						(maxPrice !== undefined ? ' AND plan.price <= :maxPrice' : '');
+					const paid = `(plugin.requiresSubscription = :isPaid AND EXISTS ${activePlans(range)})`;
+					const free = `plugin.requiresSubscription = :isFree OR NOT EXISTS ${activePlans('')}`;
+					queryBuilder.andWhere(minPrice ? paid : `(${paid} OR ${free})`, {
+						isPaid: true,
+						isFree: false,
+						minPrice,
+						maxPrice
+					});
 				}
 
 				// A plugin's download count is the sum of its versions' counts

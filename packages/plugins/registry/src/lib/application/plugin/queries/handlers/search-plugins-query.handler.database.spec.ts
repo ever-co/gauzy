@@ -12,7 +12,8 @@ jest.mock('../../../../domain', () => ({
 	Plugin: class Plugin {},
 	PluginVersion: class PluginVersion {},
 	PluginInstallation: class PluginInstallation {},
-	PluginTag: class PluginTag {}
+	PluginTag: class PluginTag {},
+	PluginSubscriptionPlan: class PluginSubscriptionPlan {}
 }));
 jest.mock('../../../../shared', () => ({
 	PLUGIN_SORTABLE_FIELDS: [
@@ -27,7 +28,7 @@ jest.mock('../../../../shared', () => ({
 	PLUGIN_SORT_DIRECTIONS: ['ASC', 'DESC']
 }));
 
-import { Plugin, PluginInstallation, PluginTag, PluginVersion } from '../../../../domain';
+import { Plugin, PluginInstallation, PluginSubscriptionPlan, PluginTag, PluginVersion } from '../../../../domain';
 import { SearchPluginsQuery } from '../search-plugins.query';
 import { SearchPluginsQueryHandler } from './search-plugins-query.handler';
 
@@ -48,6 +49,11 @@ const entities = [
 			name: text,
 			author: text,
 			status: text,
+			type: text,
+			license: text,
+			categoryId: text,
+			requiresSubscription: { type: Boolean, default: false },
+			isFeatured: { type: Boolean, default: false },
 			isVerified: { type: Boolean, default: false },
 			createdAt: { type: Date, createDate: true },
 			deletedAt
@@ -67,6 +73,18 @@ const entities = [
 		tableName: 'plugin_installations',
 		columns: { id, status: text, pluginId: text, deletedAt },
 		relations: { plugin: pluginRelation }
+	}),
+	new EntitySchema<any>({
+		name: 'PluginSubscriptionPlan',
+		target: PluginSubscriptionPlan,
+		tableName: 'plugin_subscription_plans',
+		columns: {
+			id,
+			pluginId: text,
+			price: { type: 'decimal', precision: 10, scale: 2, default: 0 },
+			isActive: { type: Boolean, default: true },
+			deletedAt
+		}
 	}),
 	new EntitySchema<any>({
 		name: 'PluginTag',
@@ -104,15 +122,50 @@ describe('SearchPluginsQueryHandler on a real database', () => {
 
 		const deleted = new Date();
 		await dataSource.getRepository(Plugin).insert([
-			{ id: 'a', name: 'alpha', author: 'ever', status: 'ACTIVE', isVerified: true },
-			{ id: 'b', name: 'beta', author: 'ever', status: 'INACTIVE' },
-			{ id: 'c', name: 'gamma', author: 'other', status: 'ACTIVE' }
+			{
+				id: 'a',
+				name: 'alpha',
+				author: 'ever',
+				status: 'ACTIVE',
+				isVerified: true,
+				license: 'MIT',
+				categoryId: 'c1',
+				type: 'DESKTOP'
+			},
+			{
+				id: 'b',
+				name: 'beta',
+				author: 'ever',
+				status: 'INACTIVE',
+				isFeatured: true,
+				license: 'MIT-0',
+				categoryId: 'c2',
+				type: 'WEB',
+				requiresSubscription: true
+			},
+			{
+				id: 'c',
+				name: 'gamma',
+				author: 'other',
+				status: 'ARCHIVED',
+				categoryId: 'c3',
+				type: 'MOBILE',
+				requiresSubscription: true
+			}
 		] as any);
 		await dataSource.getRepository(PluginVersion).insert([
 			{ id: 'a1', pluginId: 'a', number: '1.0.0', downloadCount: 5 },
 			{ id: 'a2', pluginId: 'a', number: '2.0.0', downloadCount: 7 },
 			{ id: 'b1', pluginId: 'b', number: '1.0.0', downloadCount: 30 },
 			{ id: 'b2', pluginId: 'b', number: '3.0.0', downloadCount: 100, deletedAt: deleted }
+		] as any);
+		await dataSource.getRepository(PluginSubscriptionPlan).insert([
+			// A plan of a plugin that does not require a subscription does not make it a paid one
+			{ id: 's1', pluginId: 'a', price: 20 },
+			{ id: 's2', pluginId: 'b', price: 20 },
+			{ id: 's3', pluginId: 'b', price: 200 },
+			{ id: 's4', pluginId: 'c', price: 60 },
+			{ id: 's5', pluginId: 'c', price: 5, isActive: false }
 		] as any);
 		await dataSource.getRepository(PluginInstallation).insert([
 			{ id: 'i1', pluginId: 'a', status: 'INSTALLED' },
@@ -157,6 +210,32 @@ describe('SearchPluginsQueryHandler on a real database', () => {
 	it('filters by the verified flag', async () => {
 		expect(await names({ isVerified: true })).toEqual(['alpha']);
 		expect(await names({ isVerified: false })).toEqual(['beta', 'gamma']);
+	});
+
+	it('filters by the featured flag', async () => {
+		expect(await names({ isFeatured: true })).toEqual(['beta']);
+	});
+
+	it('takes one value or a list', async () => {
+		expect(await names({ status: 'ACTIVE' })).toEqual(['alpha']);
+		expect(await names({ status: ['ACTIVE', 'INACTIVE'] })).toEqual(['alpha', 'beta']);
+		expect(await names({ type: ['WEB', 'MOBILE'] })).toEqual(['beta', 'gamma']);
+		expect(await names({ categoryId: ['c1', 'c3'] })).toEqual(['alpha', 'gamma']);
+		expect(await names({ status: [] })).toEqual(['alpha', 'beta', 'gamma']);
+	});
+
+	it('matches a license partially, and a list of licenses exactly', async () => {
+		expect(await names({ license: 'MIT' })).toEqual(['alpha', 'beta']);
+		expect(await names({ license: ['MIT'] })).toEqual(['alpha']);
+	});
+
+	it('filters by the price of the active plans, other plugins being free', async () => {
+		expect(await names({ minPrice: 0, maxPrice: 0 })).toEqual(['alpha']);
+		expect(await names({ maxPrice: 50 })).toEqual(['alpha', 'beta']);
+		expect(await names({ minPrice: 1, maxPrice: 50 })).toEqual(['beta']);
+		expect(await names({ minPrice: 30, maxPrice: 100 })).toEqual(['gamma']);
+		expect(await names({ minPrice: 100 })).toEqual(['beta']);
+		expect(await names({ minPrice: 1, status: 'ACTIVE' })).toEqual([]);
 	});
 
 	it('filters by current installations', async () => {

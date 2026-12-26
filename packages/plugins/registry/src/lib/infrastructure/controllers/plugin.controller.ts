@@ -36,6 +36,9 @@ const SEARCH_PARAMETERS: readonly (keyof PluginSearchFilterDTO)[] = [
 	'tags',
 	'hasInstallations',
 	'isVerified',
+	'isFeatured',
+	'minPrice',
+	'maxPrice',
 	'sortBy'
 ];
 

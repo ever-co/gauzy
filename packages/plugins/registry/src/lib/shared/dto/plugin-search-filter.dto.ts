@@ -3,7 +3,7 @@ import { BaseQueryDTO } from '@gauzy/core';
 import { parseToBoolean } from '@gauzy/utils';
 import { ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsEnum, IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { IsArray, IsBoolean, IsDate, IsEnum, IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { IPlugin } from '../models';
 
 /**
@@ -15,6 +15,7 @@ import { IPlugin } from '../models';
 export const PLUGIN_SORTABLE_FIELDS = [
 	'name',
 	'author',
+	'status',
 	'uploadedAt',
 	'lastDownloadedAt',
 	'downloadCount',
@@ -54,22 +55,22 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 	readonly description?: string;
 
 	@ApiPropertyOptional({
-		description: 'Filter by plugin type',
+		description: 'Filter by plugin type: one, or a list of which any may match',
 		enum: PluginType,
 		example: PluginType.DESKTOP
 	})
 	@IsOptional()
-	@IsEnum(PluginType)
-	readonly type?: PluginType;
+	@IsEnum(PluginType, { each: true })
+	readonly type?: PluginType | PluginType[];
 
 	@ApiPropertyOptional({
-		description: 'Filter by plugin status',
+		description: 'Filter by plugin status: one, or a list of which any may match',
 		enum: PluginStatus,
 		example: PluginStatus.ACTIVE
 	})
 	@IsOptional()
-	@IsEnum(PluginStatus)
-	readonly status?: PluginStatus;
+	@IsEnum(PluginStatus, { each: true })
+	readonly status?: PluginStatus | PluginStatus[];
 
 	@ApiPropertyOptional({
 		description: 'Filter by active state',
@@ -81,12 +82,12 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 	readonly isActive?: boolean;
 
 	@ApiPropertyOptional({
-		description: 'Filter by plugin category ID',
+		description: 'Filter by plugin category ID: one, or a list of which any may match',
 		example: 'uuid-string'
 	})
 	@IsOptional()
-	@IsUUID(4, { message: 'Category ID must be a valid UUID' })
-	readonly categoryId?: string;
+	@IsUUID(4, { each: true, message: 'Category ID must be a valid UUID' })
+	readonly categoryId?: string | string[];
 
 	@ApiPropertyOptional({
 		description: 'Filter by plugin author',
@@ -97,12 +98,12 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 	readonly author?: string;
 
 	@ApiPropertyOptional({
-		description: 'Filter by plugin license',
+		description: 'Filter by plugin license: one, or a list of which any may match',
 		example: 'MIT'
 	})
 	@IsOptional()
-	@IsString()
-	readonly license?: string;
+	@IsString({ each: true })
+	readonly license?: string | string[];
 
 	@ApiPropertyOptional({
 		description: 'Filter by user who uploaded the plugin',
@@ -117,6 +118,8 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: '2024-01-01T00:00:00.000Z'
 	})
 	@IsOptional()
+	@Type(() => Date)
+	@IsDate()
 	readonly uploadedAfter?: Date;
 
 	@ApiPropertyOptional({
@@ -124,6 +127,8 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: '2024-12-31T23:59:59.999Z'
 	})
 	@IsOptional()
+	@Type(() => Date)
+	@IsDate()
 	readonly uploadedBefore?: Date;
 
 	@ApiPropertyOptional({
@@ -131,6 +136,8 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: '2024-01-01T00:00:00.000Z'
 	})
 	@IsOptional()
+	@Type(() => Date)
+	@IsDate()
 	readonly downloadedAfter?: Date;
 
 	@ApiPropertyOptional({
@@ -138,6 +145,8 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: '2024-12-31T23:59:59.999Z'
 	})
 	@IsOptional()
+	@Type(() => Date)
+	@IsDate()
 	readonly downloadedBefore?: Date;
 
 	@ApiPropertyOptional({
@@ -197,6 +206,37 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 	@IsBoolean()
 	@Transform(({ value }) => parseToBoolean(value))
 	readonly isVerified?: boolean;
+
+	@ApiPropertyOptional({
+		description: 'Include only featured plugins',
+		example: true
+	})
+	@IsOptional()
+	@IsBoolean()
+	@Transform(({ value }) => parseToBoolean(value))
+	readonly isFeatured?: boolean;
+
+	@ApiPropertyOptional({
+		description: 'Filter by minimum plan price, whatever its currency. A plugin without a paid plan costs 0',
+		example: 1,
+		minimum: 0
+	})
+	@IsOptional()
+	@Type(() => Number)
+	@IsNumber({}, { message: 'Minimum price must be a valid number' })
+	@Min(0, { message: 'Minimum price must be at least 0' })
+	readonly minPrice?: number;
+
+	@ApiPropertyOptional({
+		description: 'Filter by maximum plan price, whatever its currency. A plugin without a paid plan costs 0',
+		example: 50,
+		minimum: 0
+	})
+	@IsOptional()
+	@Type(() => Number)
+	@IsNumber({}, { message: 'Maximum price must be a valid number' })
+	@Min(0, { message: 'Maximum price must be at least 0' })
+	readonly maxPrice?: number;
 
 	@ApiPropertyOptional({
 		description: 'Page number for pagination',
