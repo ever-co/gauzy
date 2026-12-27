@@ -26,6 +26,12 @@ export const PLUGIN_SORTABLE_FIELDS = [
 /** Allowed SQL sort directions. */
 export const PLUGIN_SORT_DIRECTIONS = ['ASC', 'DESC'] as const;
 
+/** Reads a value of the query string. An empty one (`?isVerified=`) is no filter, where parsing it makes `false` or `0`. */
+const toOptional =
+	<T>(parse: (value: any) => T) =>
+	({ value }: { value: unknown }): T | undefined =>
+		value === '' ? undefined : parse(value);
+
 /**
  * DTO for plugin search and filtering functionality
  */
@@ -78,7 +84,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 	})
 	@IsOptional()
 	@IsBoolean()
-	@Transform(({ value }) => parseToBoolean(value))
+	@Transform(toOptional(parseToBoolean))
 	readonly isActive?: boolean;
 
 	@ApiPropertyOptional({
@@ -155,7 +161,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		minimum: 0
 	})
 	@IsOptional()
-	@Type(() => Number)
+	@Transform(toOptional(Number))
 	@IsNumber({}, { message: 'Minimum downloads must be a valid number' })
 	@Min(0, { message: 'Minimum downloads must be at least 0' })
 	readonly minDownloads?: number;
@@ -166,7 +172,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		minimum: 0
 	})
 	@IsOptional()
-	@Type(() => Number)
+	@Transform(toOptional(Number))
 	@IsNumber({}, { message: 'Maximum downloads must be a valid number' })
 	@Min(0, { message: 'Maximum downloads must be at least 0' })
 	readonly maxDownloads?: number;
@@ -195,7 +201,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 	})
 	@IsOptional()
 	@IsBoolean()
-	@Transform(({ value }) => parseToBoolean(value))
+	@Transform(toOptional(parseToBoolean))
 	readonly hasInstallations?: boolean;
 
 	@ApiPropertyOptional({
@@ -204,7 +210,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 	})
 	@IsOptional()
 	@IsBoolean()
-	@Transform(({ value }) => parseToBoolean(value))
+	@Transform(toOptional(parseToBoolean))
 	readonly isVerified?: boolean;
 
 	@ApiPropertyOptional({
@@ -213,7 +219,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 	})
 	@IsOptional()
 	@IsBoolean()
-	@Transform(({ value }) => parseToBoolean(value))
+	@Transform(toOptional(parseToBoolean))
 	readonly isFeatured?: boolean;
 
 	@ApiPropertyOptional({
@@ -222,7 +228,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		minimum: 0
 	})
 	@IsOptional()
-	@Type(() => Number)
+	@Transform(toOptional(Number))
 	@IsNumber({}, { message: 'Minimum price must be a valid number' })
 	@Min(0, { message: 'Minimum price must be at least 0' })
 	readonly minPrice?: number;
@@ -233,7 +239,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		minimum: 0
 	})
 	@IsOptional()
-	@Type(() => Number)
+	@Transform(toOptional(Number))
 	@IsNumber({}, { message: 'Maximum price must be a valid number' })
 	@Min(0, { message: 'Maximum price must be at least 0' })
 	readonly maxPrice?: number;

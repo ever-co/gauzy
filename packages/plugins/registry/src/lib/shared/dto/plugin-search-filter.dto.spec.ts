@@ -39,11 +39,28 @@ describe('PluginSearchFilterDTO', () => {
 		expect(read({ type: 'DESKTOP', status: 'ACTIVE', categoryId: CATEGORY, license: 'MIT' }).invalid).toEqual([]);
 	});
 
+	it('takes an empty value as no filter, and false and 0 as filters', () => {
+		const { dto, invalid } = read({
+			isActive: '',
+			hasInstallations: '',
+			isVerified: '',
+			isFeatured: '',
+			minDownloads: '',
+			maxDownloads: '',
+			minPrice: '',
+			maxPrice: ''
+		});
+		expect(invalid).toEqual([]);
+		expect(Object.values(dto).filter((value) => value !== undefined)).toEqual([]);
+		expect(read({ isVerified: 'false', maxPrice: '0' }).dto).toMatchObject({ isVerified: false, maxPrice: 0 });
+	});
+
 	it('refuses an invalid value, alone or in a list', () => {
 		expect(read({ type: 'NOPE' }).invalid).toEqual(['type']);
 		expect(read({ status: ['ACTIVE', 'NOPE'] }).invalid).toEqual(['status']);
 		expect(read({ categoryId: [CATEGORY, 'nope'] }).invalid).toEqual(['categoryId']);
 		expect(read({ uploadedAfter: 'nope', minPrice: '-1' }).invalid.sort()).toEqual(['minPrice', 'uploadedAfter']);
 		expect(read({ license: [{ like: 'MIT' }] }).invalid).toEqual(['license']);
+		expect(read({ maxPrice: 'nope', minDownloads: '-1' }).invalid.sort()).toEqual(['maxPrice', 'minDownloads']);
 	});
 });

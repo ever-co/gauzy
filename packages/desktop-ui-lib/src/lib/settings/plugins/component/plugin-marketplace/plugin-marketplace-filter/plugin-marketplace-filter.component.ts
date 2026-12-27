@@ -9,6 +9,7 @@ import {
 	combineLatest,
 	debounceTime,
 	distinctUntilChanged,
+	filter,
 	map,
 	startWith,
 	tap
@@ -257,16 +258,20 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 		this.filterForm.valueChanges
 			.pipe(
 				debounceTime(300),
-				distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr)),
+				map((formValue) => this.mapFormValueToFilter(formValue)),
+				// Compared with the filter in use, not with the form's last one: `clearAllFilters` changes it in between
+				filter((filters) => JSON.stringify(filters) !== JSON.stringify(this.reactiveFilterService.getCurrentFilter())),
 				untilDestroyed(this)
 			)
-			.subscribe((formValue) => {
-				const filters = this.mapFormValueToFilter(formValue);
-				this.updateActiveFiltersCount(filters);
-				this.ownFilter = filters;
-				this.reactiveFilterService.setFilter(filters);
-				this.filterChange.emit(filters);
-			});
+			.subscribe((filters) => this.applyFilter(filters));
+	}
+
+	/** Gives the filter state and the marketplace a filter the form shows. */
+	private applyFilter(filters: IPluginFilter): void {
+		this.updateActiveFiltersCount(filters);
+		this.ownFilter = filters;
+		this.reactiveFilterService.setFilter(filters);
+		this.filterChange.emit(filters);
 	}
 
 	/**
@@ -281,23 +286,7 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 				return;
 			}
 			// Update form without triggering valueChanges
-			this.filterForm.patchValue(
-				{
-					search: filter.search || '',
-					categories: filter.categories || [],
-					status: filter.status || [],
-					types: filter.types || [],
-					tags: filter.tags || [],
-					sortBy: filter.sortBy,
-					sortDirection: filter.sortDirection,
-					author: filter.author || '',
-					license: filter.license || [],
-					minDownloads: filter.minDownloads || 0,
-					featured: filter.featured || false,
-					verified: filter.verified || false
-				},
-				{ emitEvent: false }
-			);
+			this.filterForm.patchValue(this.mapFilterToFormValue(filter), { emitEvent: false });
 		});
 
 		// Subscribe to active filter count
@@ -322,6 +311,26 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 			dateRange: this.isValidDateRange(formValue.dateRange) ? formValue.dateRange : undefined,
 			featured: formValue.featured || undefined,
 			verified: formValue.verified || undefined
+		};
+	}
+
+	/** The form's value for a filter: a part the filter leaves out gets the form's default. */
+	private mapFilterToFormValue(filters: IPluginFilter) {
+		return {
+			search: filters.search || '',
+			categories: filters.categories || [],
+			status: filters.status || [],
+			types: filters.types || [],
+			tags: filters.tags || [],
+			priceRange: filters.priceRange || { ...DEFAULT_PRICE_RANGE },
+			sortBy: filters.sortBy || PluginSortOption.DOWNLOADS,
+			sortDirection: filters.sortDirection || 'desc',
+			author: filters.author || '',
+			license: filters.license || [],
+			minDownloads: filters.minDownloads || 0,
+			dateRange: filters.dateRange || { from: null, to: null },
+			featured: filters.featured || false,
+			verified: filters.verified || false
 		};
 	}
 
@@ -504,24 +513,11 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	 * Clear all filters using Command Pattern
 	 */
 	public clearAllFilters(): void {
-		this.reactiveFilterService.resetFilter();
-		this.filterForm.reset({
-			search: '',
-			categories: [],
-			status: [],
-			types: [],
-			tags: [],
-			priceRange: { ...DEFAULT_PRICE_RANGE },
-			sortBy: PluginSortOption.DOWNLOADS,
-			sortDirection: 'desc',
-			author: '',
-			license: [],
-			minDownloads: 0,
-			dateRange: { from: null, to: null },
-			featured: false,
-			verified: false
-		});
+		this.filterForm.reset(this.mapFilterToFormValue({}));
+		// The marketplace drops its filters first, so that the cleared form's filter is a change it loads
 		this.clearFilters.emit();
+		// At once, not after the form's delay: what is typed right after Clear must not be mixed with it
+		this.applyFilter(this.mapFormValueToFilter(this.filterForm.value));
 	}
 
 	/**
@@ -602,22 +598,7 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	}
 
 	public importFilters(filters: IPluginFilter): void {
-		this.filterForm.patchValue({
-			search: filters.search || '',
-			categories: filters.categories || [],
-			status: filters.status || [],
-			types: filters.types || [],
-			tags: filters.tags || [],
-			priceRange: filters.priceRange || { ...DEFAULT_PRICE_RANGE },
-			sortBy: filters.sortBy || PluginSortOption.DOWNLOADS,
-			sortDirection: filters.sortDirection || 'desc',
-			author: filters.author || '',
-			license: filters.license || [],
-			minDownloads: filters.minDownloads || 0,
-			dateRange: filters.dateRange || { from: null, to: null },
-			featured: filters.featured || false,
-			verified: filters.verified || false
-		});
+		this.filterForm.patchValue(this.mapFilterToFormValue(filters));
 	}
 
 	public selectPriceCategory(category: PluginPriceCategory): void {
