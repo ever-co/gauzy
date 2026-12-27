@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import {
+	Body,
+	Controller,
+	Get,
+	Header,
+	Headers,
+	HttpCode,
+	HttpStatus,
+	Param,
+	Post,
+	Put,
+	Query,
+	UseGuards
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiPropertyOptional, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
 import {
@@ -14,6 +27,7 @@ import {
 import { FeatureFlag } from '@gauzy/common';
 import {
 	FeatureFlagGuard,
+	Idempotent,
 	PermissionGuard,
 	Permissions,
 	TenantPermissionGuard,
@@ -154,13 +168,17 @@ export class HubstaffSyncController {
 	@ApiResponse({ status: 409, description: '`HUBSTAFF_SYNC_IN_PROGRESS`: the connection has a live run, named.' })
 	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
 	@UseValidationPipe({ transform: true, whitelist: true })
+	// A start sent again with the same `Idempotency-Key` answers the first run instead of starting another: from the
+	// answer the route keeps for a day, then from the run, which keeps the key. A start without a key is as before
+	@Idempotent({ scope: 'hubstaff.sync_run.start', resourceType: 'hubstaff_sync_run' })
 	@HttpCode(HttpStatus.ACCEPTED)
 	@Post('/:integrationId/runs')
 	startRun(
 		@Param('integrationId', UUIDValidationPipe) integrationId: ID,
-		@Body() input: HubstaffRunStartDTO
+		@Body() input: HubstaffRunStartDTO,
+		@Headers('idempotency-key') idempotencyKey?: string
 	): Promise<IHubstaffRun> {
-		return this._runs.start(integrationId, input);
+		return this._runs.start(integrationId, input, { idempotencyKey });
 	}
 
 	@ApiOperation({ summary: "A connection's sync runs, newest first, fifty a page." })
