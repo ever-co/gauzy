@@ -468,6 +468,10 @@ const line = (overrides: Partial<ILineRow> & { id: string }): ILineRow => ({
 	...overrides
 });
 
+// The random-moves test of I-12 makes 300 moves, each a statement and a read: on a busy build machine that takes longer
+// than Jest's 5 seconds.
+jest.setTimeout(60_000);
+
 describe('OrderLineFulfillmentService — the ceiling a post-purchase flow is measured against', () => {
 	it('reports what each line fulfilled, at the price it was sold at', async () => {
 		const { service } = fixture([
