@@ -1,4 +1,5 @@
 import { ICommand } from '@nestjs/cqrs';
+import { ID } from '@gauzy/contracts';
 import { TimeLog } from './../time-log.entity';
 import type { TimeLogHistoryOptions } from '../time-log-history.writer';
 
@@ -10,6 +11,11 @@ export interface TimeLogCreateOptions {
 	 * but a tracker's, whose uploads are stored running by design) is still running: when one is, nothing is written.
 	 */
 	readonly isOnlyRun?: boolean;
+	/**
+	 * The project a timer start was sent with, when its run is filed under its task's project instead: the run's
+	 * history records the change, by the system, with the run.
+	 */
+	readonly refiledFromProjectId?: ID;
 }
 
 export class TimeLogCreateCommand implements ICommand {
@@ -18,7 +24,8 @@ export class TimeLogCreateCommand implements ICommand {
 	/**
 	 * @param input The log to write.
 	 * @param history Given by the routes through which a person adds time: records the entry in its history.
-	 * @param options Given by a timer start (`isOnlyRun`).
+	 * @param options Given by a timer start (`isOnlyRun`), and by an entry filed under its task's project instead of
+	 * the project it was sent with (`refiledFromProjectId`).
 	 */
 	constructor(
 		public readonly input: Partial<TimeLog>,

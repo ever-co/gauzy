@@ -45,7 +45,9 @@ import {
 	ITimesheet,
 	IEmployee,
 	IEmployeeFindInput,
-	ID
+	ID,
+	FeatureEnum,
+	IOrganization
 } from '@gauzy/contracts';
 import { environment as env } from '@gauzy/config';
 import { isNotEmpty } from '@gauzy/utils';
@@ -73,6 +75,7 @@ import { withoutTrackedDataRelations } from '../../core/util/tracked-data-sensit
 import { prepareSQLQuery as p } from '../../database/database.helper';
 import { EmployeeService } from '../../employee/employee.service';
 import { ManagedEmployeeService } from '../../employee/managed-employee.service';
+import { FeatureService } from '../../feature/feature.service';
 import { ITrackingTurnedOffScope } from './events/tracking-turned-off.event';
 import {
 	DeleteTimeSpanCommand,
@@ -87,6 +90,7 @@ import { TimesheetFirstOrCreateCommand, TimesheetRecalculateCommand } from '../t
 import { generateTimeSlots } from '../time-slot/utils';
 import {
 	assertRequiredContext,
+	projectIdFollowingTask,
 	projectIdForEntry,
 	teamIdForEntry
 } from '../time-log/organization-tracking-requirements';
@@ -287,8 +291,24 @@ export class TimerService {
 		private readonly _commandBus: CommandBus,
 		private readonly _managedEmployeeService: ManagedEmployeeService,
 		// Asked before a run starts, when a feature binds it; unbound, nothing is asked.
-		@Optional() @Inject(TIME_LOG_WRITE_GUARD) private readonly writeGuard?: ITimeLogWriteGuard
+		@Optional() @Inject(TIME_LOG_WRITE_GUARD) private readonly writeGuard?: ITimeLogWriteGuard,
+		// Tells whether the time tracking controls are on; a service built without it applies none of them.
+		@Optional() private readonly _features?: FeatureService
 	) {}
+
+	/**
+	 * The organization's switches as a start meets them: "time follows the task's project" counts only while the time
+	 * tracking controls are on, whatever its stored value. The feature is read only when the switch is set.
+	 *
+	 * @param organization The employee's organization, with its switches.
+	 */
+	private async trackingRequirementsOf(organization: IOrganization | undefined): Promise<IOrganization | undefined> {
+		if (organization?.timeFollowsTaskProject !== true) {
+			return organization;
+		}
+		const controlsOn = await this._features?.isFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+		return controlsOn === true ? organization : { ...organization, timeFollowsTaskProject: false };
+	}
 
 	/**
 	 * Refuses a run about to start when the bound guard refuses it (422 with its code).
@@ -556,7 +576,7 @@ export class TimerService {
 
 		// Get the employee ID
 		const { id: employeeId, organizationId } = employee;
-		const requirements = employee.organization;
+		const requirements = await this.trackingRequirementsOf(employee.organization);
 		const trackedEmployee = { employeeId, organizationId, tenantId };
 		const manager = this.typeOrmTimeLogRepository.manager;
 
@@ -582,8 +602,16 @@ export class TimerService {
 			planDay: request.planDay
 		});
 
+		// Where the organization files time under the task's project, a start sent with another project is filed under
+		// its task's: the run's history keeps the project it was sent with, and the answer names it
+		const filing = await projectIdFollowingTask(
+			manager,
+			trackedEmployee,
+			{ taskId, projectId: request.projectId },
+			requirements
+		);
 		const takesTaskProject = PROJECT_FROM_TASK_SOURCES.includes(source);
-		const startContext = { taskId, organizationTeamId: teamIdToLog, projectId: request.projectId };
+		const startContext = { taskId, organizationTeamId: teamIdToLog, projectId: filing.projectId };
 		const projectIdToLog = await projectIdForEntry(
 			manager,
 			trackedEmployee,
@@ -653,8 +681,9 @@ export class TimerService {
 			// Create a new time log entry using the command bus. It is written in one transaction with the check that the
 			// close above left no other run going (`isOnlyRun`): when one still runs, nothing is written and the start is
 			// refused (ever-co/ever-gauzy#11826)
-			const timeLog = await this._commandBus.execute(
-				new TimeLogCreateCommand(run, undefined, { isOnlyRun: true })
+			const { refiledFromProjectId } = filing;
+			const timeLog: ITimeLog = await this._commandBus.execute(
+				new TimeLogCreateCommand(run, undefined, { isOnlyRun: true, refiledFromProjectId })
 			);
 
 			// The next start or stop went on while this run was being written, and may have read the runs going before
@@ -673,8 +702,9 @@ export class TimerService {
 
 			this.debug(() => `last created time log: ${JSON.stringify(timeLog)}`);
 
-			// Return the newly created time log entry
-			return timeLog;
+			// The newly created time log entry, with the project the start was sent with when it was filed elsewhere:
+			// the timer tells the person where its time went
+			return refiledFromProjectId ? Object.assign(timeLog, { refiledFromProjectId }) : timeLog;
 		});
 	}
 
