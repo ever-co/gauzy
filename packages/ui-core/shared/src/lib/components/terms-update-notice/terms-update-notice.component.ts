@@ -1,32 +1,40 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+	ChangeDetectionStrategy,
+	Component,
+	DestroyRef,
+	ElementRef,
+	OnInit,
+	computed,
+	effect,
+	inject,
+	signal,
+	viewChild
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NbButtonModule } from '@nebular/theme';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription, catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
-import { IRolePermission, ITermsAcceptanceDocument, IUser, PermissionsEnum } from '@gauzy/contracts';
+import { ITermsPendingDocument, IUser } from '@gauzy/contracts';
 import { AuthService, Store } from '@gauzy/ui-core/core';
 
 type AcceptState = 'idle' | 'saving' | 'error';
 
-/** What the notice can say about one version of the Terms. Dates and periods are part of that version. */
+/** How much of the title must be on the screen for the notice to count as seen. */
+const SEEN_RATIO = 0.9;
+
+/** What the notice can say about one version of the Terms, besides the day the API names for it. */
 interface ITermsVersionNotice {
 	/** Translation key: what changed, in one sentence. */
 	summaryKey: string;
-	/** Translation key: until when the present Terms stay in force. */
-	inForceKey: string;
 	/** The page that lists the changes. */
 	changesUrl: string;
 }
 
-/**
- * By published version. A version that is not listed gets a neutral sentence, which promises no date and no period,
- * and no link to a list of changes.
- */
+/** By published version. A version that is not listed gets no summary and no link to a list of changes. */
 const VERSION_NOTICES: Readonly<Record<string, ITermsVersionNotice>> = {
 	'1.2.0': {
 		summaryKey: 'TERMS_UPDATE.VERSION_1_2_0.SUMMARY',
-		inForceKey: 'TERMS_UPDATE.VERSION_1_2_0.IN_FORCE',
 		changesUrl: 'https://ever.co/tos/2027-01-20'
 	}
 };
@@ -39,6 +47,9 @@ const VERSION_NOTICES: Readonly<Record<string, ITermsVersionNotice>> = {
  *
  * It blocks nothing. "Later" puts it off until the next sign-in, for this user and this version. "Accept" posts
  * back the document exactly as the server returned it; once that is recorded, the API stops asking for it.
+ *
+ * Once its title is on the screen it tells the API so, because the new Terms apply to a person some time after they
+ * first saw this. The API keeps the first time and answers the day, which the notice then names.
  *
  * Only the Terms of Service are announced here, because they are the only document the text names: another
  * pending document is neither shown nor accepted along with them.
@@ -59,7 +70,7 @@ export class TermsUpdateNoticeComponent implements OnInit {
 	private readonly destroyRef = inject(DestroyRef);
 
 	/** The Terms to accept; `null` shows nothing. */
-	readonly document = signal<ITermsAcceptanceDocument | null>(null);
+	readonly document = signal<ITermsPendingDocument | null>(null);
 	readonly state = signal<AcceptState>('idle');
 
 	/** The text of this version, if it has one of its own. */
@@ -74,18 +85,37 @@ export class TermsUpdateNoticeComponent implements OnInit {
 		return /^https?:\/\//i.test(url) ? url : this.location.prepareExternalUrl(url);
 	});
 
-	/** The API records an acceptance only for a role that may edit its own profile; others are just told. */
-	readonly canAccept = toSignal(
-		this.store.userRolePermissions$.pipe(
-			map((permissions: IRolePermission[]) =>
-				(permissions ?? []).some((it) => it.permission === PermissionsEnum.PROFILE_EDIT && it.enabled)
-			)
-		),
-		{ initialValue: false }
-	);
+	/** Only there while the notice is. */
+	private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
 	private userId: string | null = null;
 	private acceptSubscription: Subscription | null = null;
+
+	constructor() {
+		// The browser does not report on a tab in the background, so a notice nobody looked at is not "seen".
+		effect((onCleanup) => {
+			const title = this.title()?.nativeElement;
+			const terms = this.document();
+			if (!title || !terms || terms.firstSeenAt) {
+				return;
+			}
+
+			const observer = new IntersectionObserver(
+				(entries) => {
+					if (entries.some(({ intersectionRatio }) => intersectionRatio >= SEEN_RATIO)) {
+						observer.disconnect();
+						// A report that was already on its way when the notice went, or the user changed, is nobody's.
+						if (this.document() === terms) {
+							this.reportSeen(terms);
+						}
+					}
+				},
+				{ threshold: SEEN_RATIO }
+			);
+			observer.observe(title);
+			onCleanup(() => observer.disconnect());
+		});
+	}
 
 	ngOnInit(): void {
 		this.store.user$
@@ -102,8 +132,8 @@ export class TermsUpdateNoticeComponent implements OnInit {
 					return userId
 						? this.authService
 								.getPendingTermsDocuments(this.translate.getCurrentLang())
-								.pipe(catchError(() => of<ITermsAcceptanceDocument[]>([])))
-						: of<ITermsAcceptanceDocument[]>([]);
+								.pipe(catchError(() => of<ITermsPendingDocument[]>([])))
+						: of<ITermsPendingDocument[]>([]);
 				}),
 				takeUntilDestroyed(this.destroyRef)
 			)
@@ -111,6 +141,20 @@ export class TermsUpdateNoticeComponent implements OnInit {
 				const terms = documents?.find(({ documentId }) => documentId.startsWith('tos:')) ?? null;
 				this.document.set(terms && this.store.postponedTermsNotice !== this.noticeKey(terms) ? terms : null);
 			});
+	}
+
+	/**
+	 * The day from which the new Terms apply to this person, in the language of the page; empty for a version without
+	 * one. It is a calendar day, the same in every time zone.
+	 */
+	appliesFrom(): string {
+		const day = this.document()?.appliesFrom;
+		return day
+			? new Intl.DateTimeFormat(this.translate.getCurrentLang() || undefined, {
+					dateStyle: 'long',
+					timeZone: 'UTC'
+				}).format(new Date(day))
+			: '';
 	}
 
 	/** Accept the Terms shown. The notice stays, with a short error, when the API did not record it. */
@@ -140,8 +184,24 @@ export class TermsUpdateNoticeComponent implements OnInit {
 		}
 	}
 
+	/** Tell the API that this notice was shown. If that fails, the next page load that shows it tells it again. */
+	private reportSeen(terms: ITermsPendingDocument): void {
+		const { documentId, version } = terms;
+		this.authService
+			.markTermsNoticeSeen({ documentId, version })
+			.pipe(takeUntilDestroyed(this.destroyRef))
+			.subscribe({
+				next: (dates) => {
+					if (dates?.firstSeenAt) {
+						this.document.update((shown) => (shown === terms ? { ...shown, ...dates } : shown));
+					}
+				},
+				error: () => undefined
+			});
+	}
+
 	/** One user and one version: somebody else, or a newer version, is not covered by "Later". */
-	private noticeKey({ documentId, version }: ITermsAcceptanceDocument): string {
+	private noticeKey({ documentId, version }: ITermsPendingDocument): string {
 		return `${this.userId}|${documentId}@${version}`;
 	}
 }

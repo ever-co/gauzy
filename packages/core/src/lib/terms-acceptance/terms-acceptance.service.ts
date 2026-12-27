@@ -1,4 +1,4 @@
-import { Injectable, Logger, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { In } from 'typeorm';
 import {
 	TermsAcceptanceService as Recorder,
@@ -11,9 +11,17 @@ import {
 	type RequiredDocument
 } from 'terms-acceptance';
 import { TypeOrmAcceptanceAdapter } from 'terms-acceptance/typeorm';
-import { ITermsAcceptanceClaim, ITermsAcceptanceDocument } from '@gauzy/contracts';
+import {
+	ITermsAcceptanceClaim,
+	ITermsAcceptanceDocument,
+	ITermsNoticeDates,
+	ITermsNoticeSeenInput,
+	ITermsPendingDocument
+} from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { TypeOrmTermsAcceptanceRepository } from './repository/type-orm-terms-acceptance.repository';
+import { TypeOrmTermsNoticeSeenRepository } from './repository/type-orm-terms-notice-seen.repository';
+import { termsApplyFrom } from './terms-notice';
 
 /**
  * The published legal corpus.
@@ -70,7 +78,10 @@ export class TermsAcceptanceService {
 	private readonly logger = new Logger(TermsAcceptanceService.name);
 	private readonly recorder: Recorder;
 
-	constructor(private readonly typeOrmTermsAcceptanceRepository: TypeOrmTermsAcceptanceRepository) {
+	constructor(
+		private readonly typeOrmTermsAcceptanceRepository: TypeOrmTermsAcceptanceRepository,
+		private readonly typeOrmTermsNoticeSeenRepository: TypeOrmTermsNoticeSeenRepository
+	) {
 		this.recorder = new Recorder({
 			adapter: new TypeOrmAcceptanceAdapter({
 				repository: this.typeOrmTermsAcceptanceRepository,
@@ -206,17 +217,17 @@ export class TermsAcceptanceService {
 	 * rendered. The client address is salted and hashed exactly as the signup path does it, and the
 	 * user-agent is the request's own.
 	 *
+	 * Any signed-in person may accept for themselves, whatever their role. A third-party application's token
+	 * may not: agreeing to a contract is the person's own act.
+	 *
 	 * @param claims What the client says it displayed.
 	 * @returns The acceptance records, one per claim.
 	 * @throws UnauthorizedException when the request carries no user.
+	 * @throws ForbiddenException when the request comes from a third-party application.
 	 * @throws BadRequestException when a claim does not match published text.
 	 */
 	public async acceptAsCaller(claims: ITermsAcceptanceClaim[]): Promise<AcceptanceRecord[]> {
-		const subjectId = RequestContext.currentUserId();
-
-		if (!subjectId) {
-			throw new UnauthorizedException();
-		}
+		const subjectId = this.personInSession();
 
 		// The REST body is capped by its DTO; the GraphQL input is not validated by one, so the bound that keeps
 		// one request from asking the recorder for an unbounded batch is stated here, once, for both.
@@ -267,17 +278,19 @@ export class TermsAcceptanceService {
 	 * An acceptance counts by version, as recording one does: the same version read in another language is
 	 * accepted, and so is a newer version than the one published here.
 	 *
+	 * This only reads. Asking is not seeing, so the first-seen date is written by {@link markSeenByCaller}.
+	 *
 	 * @param locale The language the documents are wanted in.
 	 * @throws UnauthorizedException when the request carries no user.
 	 */
-	public async pendingOfCaller(locale?: string): Promise<ITermsAcceptanceDocument[]> {
-		const subjectId = RequestContext.currentUserId();
+	public async pendingOfCaller(locale?: string): Promise<ITermsPendingDocument[]> {
+		const userId = RequestContext.currentUserId();
 
-		if (!subjectId) {
+		if (!userId) {
 			throw new UnauthorizedException();
 		}
 
-		if (process.env[TERMS_UPDATE_NOTICE_ENV] !== 'true') {
+		if (!this.isNoticeOn()) {
 			return [];
 		}
 
@@ -288,11 +301,111 @@ export class TermsAcceptanceService {
 		}
 
 		const accepted = await this.recorder.history({
-			subjectId,
+			subjectId: userId,
 			documentIds: required.map(({ documentId }) => documentId)
 		});
 		const { current } = evaluateAcceptance(required, accepted, { onTextMismatch: 'ignore' });
+		const pending = required.filter(({ documentId }) => !current.includes(documentId));
 
-		return required.filter(({ documentId }) => !current.includes(documentId));
+		if (pending.length === 0) {
+			return [];
+		}
+
+		const seen = await this.typeOrmTermsNoticeSeenRepository.findBy({
+			userId,
+			documentId: In(pending.map(({ documentId }) => documentId))
+		});
+
+		return pending.map((document) => ({
+			...document,
+			...this.noticeDates(
+				document,
+				seen.find((row) => row.documentId === document.documentId && row.version === document.version)
+					?.firstSeenAt
+			)
+		}));
+	}
+
+	/**
+	 * Record that the notice about a document was shown to the caller, now. The first time counts: a repeated
+	 * report or a second tab answers the date already on file.
+	 *
+	 * The person, the tenant and the moment are the server's. Nothing is written while
+	 * {@link TERMS_UPDATE_NOTICE_ENV} is off, nor for a document that is not required in that version today.
+	 *
+	 * @param input The document and version whose notice was shown.
+	 * @returns The date on file, and the day from which the version applies to the caller.
+	 * @throws UnauthorizedException when the request carries no user.
+	 * @throws ForbiddenException when the request comes from a third-party application.
+	 * @throws BadRequestException when there is no notice about that document and version.
+	 */
+	public async markSeenByCaller({ documentId, version }: ITermsNoticeSeenInput): Promise<ITermsNoticeDates> {
+		const userId = this.personInSession();
+		const tenantId = RequestContext.currentTenantId();
+
+		if (!tenantId) {
+			throw new UnauthorizedException();
+		}
+
+		if (!this.isNoticeOn()) {
+			return { firstSeenAt: null, appliesFrom: null };
+		}
+
+		const document = this.getRequiredDocuments().find(
+			(required) => required.documentId === documentId && required.version === version
+		);
+
+		if (!document) {
+			throw new BadRequestException('There is no notice about this document and version.');
+		}
+
+		// The key decides who was first, so two tabs cannot both write and neither can move the date.
+		await this.typeOrmTermsNoticeSeenRepository
+			.createQueryBuilder()
+			.insert()
+			.values({ userId, documentId, version, tenantId, firstSeenAt: new Date() })
+			.orIgnore()
+			.execute();
+
+		const { firstSeenAt } = await this.typeOrmTermsNoticeSeenRepository.findOneByOrFail({
+			userId,
+			documentId,
+			version
+		});
+
+		return this.noticeDates(document, firstSeenAt);
+	}
+
+	/** Whether this installation shows the notice about updated Terms. */
+	private isNoticeOn(): boolean {
+		return process.env[TERMS_UPDATE_NOTICE_ENV] === 'true';
+	}
+
+	/** The dates of a notice. One that was never shown counts from now, the day it would be shown. */
+	private noticeDates(document: ITermsAcceptanceDocument, firstSeenAt?: Date): ITermsNoticeDates {
+		return {
+			firstSeenAt: firstSeenAt?.toISOString() ?? null,
+			appliesFrom: termsApplyFrom(document, firstSeenAt ?? new Date())
+		};
+	}
+
+	/**
+	 * The signed-in person, when the request is their own and not a third-party application's.
+	 *
+	 * The routes that act for a person ask for no permission, and a permission is what keeps such an
+	 * application out elsewhere, so it is refused here, for REST and GraphQL alike.
+	 */
+	private personInSession(): string {
+		const userId = RequestContext.currentUserId();
+
+		if (!userId) {
+			throw new UnauthorizedException();
+		}
+
+		if (RequestContext.currentOAuthAppScopes() !== null) {
+			throw new ForbiddenException('Only the person themselves can do this, not an application on their behalf.');
+		}
+
+		return userId;
 	}
 }

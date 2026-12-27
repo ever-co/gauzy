@@ -54,7 +54,14 @@ jobs:
     # ran tests for 3h48m and was cut by the 6 h limit at 842 passed suites, with no verdict.
     # Self-hosted runners allow jobs of up to 5 days; GitHub-hosted runners (the fallback when
     # RUNNER_LINUX_X64_8 is unset) stay capped at 6 h whatever this says.
-    timeout-minutes: 720
+    #
+    # 1140, not 720 (2026-12-21): the suite has grown to 104 Node projects plus 48 Angular ones, and
+    # the self-hosted runners differ about threefold in speed. On the fastest a full run took 4h20m
+    # (55 min install, 3h11m Node projects, 14 min Angular); on the slowest the install alone took
+    # 2h38m and the runner's 10 h limit cut the tests after 64 of the 104 Node projects, which puts
+    # a full run there near 14 h. 19 h leaves room for that and stays below the runner's own limit
+    # (now 20 h), so a run that still overruns ends here with a report instead of being killed.
+    timeout-minutes: 1140
     steps:
       # Action versions deliberately match `build.yml` rather than the newer majors used elsewhere in
       # the repository: this job consumes the node_modules cache that workflow writes, so the

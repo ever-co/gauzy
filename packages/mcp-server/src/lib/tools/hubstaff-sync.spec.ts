@@ -172,13 +172,21 @@ describe('the Hubstaff sync tools', () => {
 		});
 
 		it('tells no token of the connection, though its state route answers when the token expires', async () => {
+			// Were the route to answer the tokens too, the preview would still tell none of them
+			state.accessToken = 'hubstaff-access-token-value';
+			state.refreshToken = 'hubstaff-refresh-token-value';
+
 			const answer = await call('hubstaff_sync_start', {
 				integrationId: CONNECTION,
 				hubstaffOrganizationId: '123456'
 			});
 
-			expect(answer.content[0].text).not.toContain('tokenExpiresAt');
-			expect(answer.content[0].text).not.toContain('2026-12-28T06:00:00.000Z');
+			expect(answer.isError).toBeUndefined();
+			for (const told of ['tokenExpiresAt', '2026-12-28T06:00:00.000Z', 'accessToken', 'refreshToken']) {
+				expect(answer.content[0].text).not.toContain(told);
+			}
+			expect(answer.content[0].text).not.toContain('hubstaff-access-token-value');
+			expect(answer.content[0].text).not.toContain('hubstaff-refresh-token-value');
 		});
 
 		it('previews the days asked, as asked', async () => {
@@ -238,8 +246,9 @@ describe('the Hubstaff sync tools', () => {
 				catchUp: true
 			});
 			expect(parsed(answer).warnings).toEqual([
-				'The last run ended more than 92 days ago: this run reads the 92 days from its end, and the next run ' +
-					'goes on where this one stops.'
+				"The days to read, from 2026-05-30 (the last run's end less the 48-hour update margin), " +
+					'are more than the 92 one run reads: this run reads 2026-05-30 to 2026-08-29, and the ' +
+					'next run goes on where this one stops.'
 			]);
 			expect(post).not.toHaveBeenCalled();
 		});
@@ -334,7 +343,7 @@ describe('the Hubstaff sync tools', () => {
 			]);
 		});
 
-		it('commits on preview: false, sending only the fields of the start DTO', async () => {
+		it('commits on preview: false, sending the fields of the start DTO and the key to the route', async () => {
 			const answer = await call('hubstaff_sync_start', {
 				integrationId: CONNECTION,
 				hubstaffOrganizationId: '123456',
@@ -346,10 +355,75 @@ describe('the Hubstaff sync tools', () => {
 
 			expect(parsed(answer)).toEqual({ preview: false, committed: true, result: { id: RUN, status: 'PENDING' } });
 			expect(post).toHaveBeenCalledTimes(1);
+			// The route reads the body as JSON, which leaves out a field that is undefined
 			expect(post.mock.calls[0]).toEqual([
 				`${PATH}/runs`,
-				{ hubstaffOrganizationId: '123456', start: '2026-12-01', end: '2026-12-07', full: undefined }
+				{ hubstaffOrganizationId: '123456', start: '2026-12-01', end: '2026-12-07', full: undefined },
+				{ headers: { 'Idempotency-Key': 'acme-december-week-1' } }
 			]);
+		});
+
+		it('refuses a commit without a key, writing nothing', async () => {
+			const answer = await call('hubstaff_sync_start', {
+				integrationId: CONNECTION,
+				hubstaffOrganizationId: '123456',
+				start: '2026-12-01',
+				end: '2026-12-07',
+				preview: false
+			});
+
+			expect(answer.isError).toBe(true);
+			expect(answer.content[0].text).toContain('needs an idempotencyKey');
+			expect(post).not.toHaveBeenCalled();
+		});
+
+		it.each(['acme-1', '        ', '  acme-1  '])(
+			'refuses the key %j, shorter than the start route takes once trimmed, writing nothing',
+			async (idempotencyKey) => {
+				const answer = await call('hubstaff_sync_start', {
+					integrationId: CONNECTION,
+					hubstaffOrganizationId: '123456',
+					start: '2026-12-01',
+					end: '2026-12-07',
+					preview: false,
+					idempotencyKey
+				});
+
+				expect(answer.isError).toBe(true);
+				expect(answer.content[0].text).toContain('at least 8 characters');
+				expect(post).not.toHaveBeenCalled();
+			}
+		);
+
+		it('sends the key as the route keeps it, trimmed', async () => {
+			await call('hubstaff_sync_start', {
+				integrationId: CONNECTION,
+				hubstaffOrganizationId: '123456',
+				start: '2026-12-01',
+				end: '2026-12-07',
+				preview: false,
+				idempotencyKey: '  acme-december-week-1 '
+			});
+
+			expect(post.mock.calls[0][2]).toEqual({ headers: { 'Idempotency-Key': 'acme-december-week-1' } });
+		});
+
+		it('tells a commit refused for its token to repeat its key without one when it may have started', async () => {
+			const answer = await call('hubstaff_sync_start', {
+				integrationId: CONNECTION,
+				hubstaffOrganizationId: '123456',
+				start: '2026-12-01',
+				end: '2026-12-07',
+				preview: false,
+				idempotencyKey: 'acme-stale-preview-1',
+				previewToken: 'a-token-of-another-process'
+			});
+
+			expect(answer.isError).toBe(true);
+			expect(answer.content[0].text).toContain(
+				'repeat the call with the same idempotencyKey and no previewToken'
+			);
+			expect(post).not.toHaveBeenCalled();
 		});
 
 		it('refuses a Hubstaff organization id that is not digits, before any call', async () => {

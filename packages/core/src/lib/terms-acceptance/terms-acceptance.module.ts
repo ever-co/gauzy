@@ -3,11 +3,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { RolePermissionModule } from '../role-permission/role-permission.module';
 import { TermsAcceptance } from './terms-acceptance.entity';
+import { TermsNoticeSeen } from './terms-notice-seen.entity';
 import { TermsAcceptanceController } from './terms-acceptance.controller';
 import { TermsAcceptanceResolver } from './terms-acceptance.resolver';
 import { TermsAcceptanceService } from './terms-acceptance.service';
 import { TypeOrmTermsAcceptanceRepository } from './repository/type-orm-terms-acceptance.repository';
 import { MikroOrmTermsAcceptanceRepository } from './repository/mikro-orm-terms-acceptance.repository';
+import { TypeOrmTermsNoticeSeenRepository } from './repository/type-orm-terms-notice-seen.repository';
+import { MikroOrmTermsNoticeSeenRepository } from './repository/mikro-orm-terms-notice-seen.repository';
 
 /**
  * The published legal corpus and the acceptances recorded against it.
@@ -23,8 +26,8 @@ import { MikroOrmTermsAcceptanceRepository } from './repository/mikro-orm-terms-
  */
 @Module({
 	imports: [
-		TypeOrmModule.forFeature([TermsAcceptance]),
-		MikroOrmModule.forFeature([TermsAcceptance]),
+		TypeOrmModule.forFeature([TermsAcceptance, TermsNoticeSeen]),
+		MikroOrmModule.forFeature([TermsAcceptance, TermsNoticeSeen]),
 		RolePermissionModule
 	],
 	controllers: [TermsAcceptanceController],
@@ -32,7 +35,9 @@ import { MikroOrmTermsAcceptanceRepository } from './repository/mikro-orm-terms-
 		TermsAcceptanceService,
 		TermsAcceptanceResolver,
 		TypeOrmTermsAcceptanceRepository,
-		MikroOrmTermsAcceptanceRepository
+		MikroOrmTermsAcceptanceRepository,
+		TypeOrmTermsNoticeSeenRepository,
+		MikroOrmTermsNoticeSeenRepository
 	],
 	exports: [TermsAcceptanceService, TypeOrmTermsAcceptanceRepository, MikroOrmTermsAcceptanceRepository]
 })

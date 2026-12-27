@@ -171,6 +171,10 @@ function barrierOf(parties: number): () => Promise<void> {
 	};
 }
 
+// Every test creates a database file, runs the migration on it and opens it twice: on a build machine with a busy disk
+// that takes longer than Jest's 5 seconds.
+jest.setTimeout(60_000);
+
 describe('AdminErrorLogWriter on the error tables', () => {
 	let dbPath: string;
 	let nodeA: DataSource;
