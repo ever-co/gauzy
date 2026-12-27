@@ -819,7 +819,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		this.total = calculateInvoiceFormTotals(this.form.value, tableData, this.subtotal, this.discountAfterTax).total;
 
 		this.alreadyPaid = +this.invoice.alreadyPaid;
-		this.amountDue = +this.total - +this.alreadyPaid;
+		this.amountDue = this.leftToPay();
 		this.setPagination({
 			...this.getPagination(),
 			totalItems: this.smartTableSource.count()
