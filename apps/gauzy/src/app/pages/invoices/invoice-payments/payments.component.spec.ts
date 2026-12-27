@@ -110,4 +110,19 @@ describe('InvoicePaymentsComponent', () => {
 		expect(payments.add).toHaveBeenCalledWith(expect.objectContaining({ amount: 60 }));
 		expect(statusWritten()).toEqual([{ status: InvoiceStatusTypesEnum.FULLY_PAID }]);
 	});
+
+	it.each([
+		{ total: 1593.45, amounts: [177.63, 594.55, 821.27] },
+		{ total: 3.3, amounts: [1.1, 2.2] },
+		{ total: 33.333, amounts: [33.33] }
+	])('marks an invoice of $total paid in full by $amounts', async ({ total, amounts }) => {
+		const instance = await component([]);
+		invoices.getById.mockResolvedValueOnce({ ...invoiceWith(amounts), totalValue: total });
+
+		await instance.getInvoice(true);
+
+		expect(statusWritten()).toEqual([{ status: InvoiceStatusTypesEnum.FULLY_PAID }]);
+		expect(invoices.updateAction).toHaveBeenCalledWith('invoice-1', { paid: true });
+		expect(instance.leftToPay).toBe(0);
+	});
 });

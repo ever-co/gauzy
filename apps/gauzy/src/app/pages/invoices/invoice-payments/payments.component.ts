@@ -31,6 +31,7 @@ import {
 	StatusBadgeComponent,
 	generateCsv
 } from '@gauzy/ui-core/shared';
+import { roundMoney } from '../../payments/payment-record-view';
 import { InvoicePaymentReceiptMutationComponent } from './payment-receipt-mutation/payment-receipt-mutation.component';
 
 @UntilDestroy({ checkProperties: true })
@@ -147,7 +148,7 @@ export class InvoicePaymentsComponent extends TranslationBaseComponent implement
 			// Calculate total paid amount
 			await this.calculateTotalPaid();
 			if (updateStatus) {
-				await this.updateInvoiceStatus(+this.invoice.totalValue, this.totalPaid);
+				await this.updateInvoiceStatus(roundMoney(+this.invoice.totalValue), this.totalPaid);
 			}
 		} catch (error) {
 			// Handle errors, e.g., log the error or show a user-friendly message
@@ -164,13 +165,16 @@ export class InvoicePaymentsComponent extends TranslationBaseComponent implement
 		for (const payment of payments) {
 			this.totalPaid += +payment.amount;
 		}
+		// To the cent, so payments that add up to the invoice compare as equal to it (1.1 + 2.2 is 3.3, not 3.3000…03)
+		this.totalPaid = roundMoney(this.totalPaid);
+		const totalValue = roundMoney(+this.invoice.totalValue);
 
 		this.barWidth = +((this.totalPaid / this.invoice.totalValue) * 100).toFixed(2);
 
 		const progressBar = document.getElementById('progress-bar-inner');
 		progressBar.style.width = this.barWidth > 100 ? '100%' : `${this.barWidth}%`;
 
-		if (this.totalPaid >= this.invoice.totalValue) {
+		if (this.totalPaid >= totalValue) {
 			if (!this.invoice.paid) {
 				await this.invoicesService.updateAction(this.invoice.id, {
 					paid: true
@@ -184,7 +188,7 @@ export class InvoicePaymentsComponent extends TranslationBaseComponent implement
 			}
 		}
 
-		this.leftToPay = this.invoice.totalValue - this.totalPaid;
+		this.leftToPay = roundMoney(totalValue - this.totalPaid);
 
 		if (this.leftToPay < 0) {
 			this.leftToPay = 0;
