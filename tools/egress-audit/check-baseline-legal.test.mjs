@@ -353,7 +353,10 @@ test('a malformed approved list excuses nothing: it fails to load', () => {
 		{ ...link, route_prefix: '/pages' },
 		{ ...link, routes: undefined },
 		{ ...link, routes: undefined, route_prefix: '/' },
-		{ ...link, routes: undefined, route_prefix: 'pages' }
+		{ ...link, routes: undefined, route_prefix: 'pages' },
+		{ ...link, sources: [] },
+		{ ...link, sources: 'notice.ts' },
+		{ ...link, sources: [''] }
 	])
 		assert.throws(() => approvedLinks({ links: [bad] }), undefined, JSON.stringify(bad));
 	assert.throws(() => approvedLinks({}));

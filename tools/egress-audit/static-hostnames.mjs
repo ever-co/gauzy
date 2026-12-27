@@ -9,6 +9,8 @@
  * `@ever-co/connect-tools`, installed here with `npm ci`) and every name under them. Gauzy names
  * many of them on purpose (the product site, legal pages, documentation, demo accounts, download
  * links): those occurrences are recorded in `static-hostnames.baseline.json`, which may only shrink.
+ * A link the owner approved since (`ui-baseline-approved.json`) is not counted in the source files it
+ * lists (`sources`, see approved-links.mjs).
  *
  *   node tools/egress-audit/static-hostnames.mjs
  *       the files git tracks (and new files it does not ignore), outside the module directories
@@ -35,6 +37,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hostsInText, isEverOwned, loadEverHosts, normaliseHost } from '@ever-co/connect-tools/egress-audit/hosts';
+import { readApprovedLinks, withoutApprovedLinks } from './approved-links.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '..', '..');
@@ -168,8 +171,8 @@ export function sourceFiles(root, skip = SKIP_DIRS) {
 		.sort(byCodeUnit);
 }
 
-/** `{file: {host: count}}` of the core code under `root` (outside ALLOWED). */
-export function scanCode(root, { patterns = ALLOWED, files = sourceFiles(root) } = {}) {
+/** `{file: {host: count}}` of the core code under `root` (outside ALLOWED), without the `approved` links. */
+export function scanCode(root, { patterns = ALLOWED, files = sourceFiles(root), approved = readApprovedLinks() } = {}) {
 	const lists = loadEverHosts();
 	const found = {};
 	for (const file of files) {
@@ -180,7 +183,7 @@ export function scanCode(root, { patterns = ALLOWED, files = sourceFiles(root) }
 		} catch {
 			continue; // a file deleted in the working copy
 		}
-		const counts = occurrences(text, lists);
+		const counts = occurrences(withoutApprovedLinks(file, text, approved), lists);
 		if (Object.keys(counts).length) found[file] = counts;
 	}
 	return found;
@@ -292,7 +295,7 @@ export function main(
 
 	if (flag('fixture')) {
 		const dir = resolve(arg('fixture') ?? '');
-		const growth = codeGrowth(scanCode(dir, { patterns: [], files: walk(dir) }), {});
+		const growth = codeGrowth(scanCode(dir, { patterns: [], files: walk(dir), approved: [] }), {});
 		if (growth.length) {
 			err(`static-hostnames: Ever hosts outside the Ever Platform modules:\n  ${growth.join('\n  ')}`);
 			return 1;
