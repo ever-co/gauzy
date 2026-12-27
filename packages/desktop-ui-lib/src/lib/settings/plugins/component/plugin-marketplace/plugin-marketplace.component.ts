@@ -8,6 +8,7 @@ import { PluginMarketplaceActions } from './+state/actions/plugin-marketplace.ac
 import { PluginUploadIntentActions } from './+state/actions/plugin-upload-intent.action';
 import { PluginMarketplaceQuery } from './+state/queries/plugin-marketplace.query';
 import { IPluginFilter, PluginMarketplaceStore } from './+state/stores/plugin-market.store';
+import { toPluginSearchParams } from './services/plugin-search-params';
 import { PluginMarketplaceFilterComponent } from './plugin-marketplace-filter/plugin-marketplace-filter.component';
 import {
 	NbIconModule,
@@ -102,15 +103,12 @@ export class PluginMarketplaceComponent implements OnInit, OnDestroy {
 	}
 
 	public load(): void {
-		const filters = this.query.appliedFilters;
-		const params = this.buildQueryParams(filters);
 		this.action.dispatch(
 			PluginMarketplaceActions.getAll({
-				...params,
+				...toPluginSearchParams(this.query.appliedFilters),
 				skip: this.skip,
 				take: this.take,
-				relations: ['versions', 'versions.sources', 'category', 'uploadedBy'],
-				order: this.buildOrderParams(filters)
+				relations: ['versions', 'versions.sources', 'category', 'uploadedBy']
 			})
 		);
 	}
@@ -120,66 +118,6 @@ export class PluginMarketplaceComponent implements OnInit, OnDestroy {
 			this.skip++;
 			this.load();
 		}
-	}
-
-	private buildQueryParams(filters: IPluginFilter): any {
-		const params: any = {};
-
-		// Search filter
-		if (filters.search) {
-			params.search = filters.search;
-		}
-
-		// Status filter
-		if (filters.status?.length) {
-			params.status = filters.status;
-		}
-
-		// Type filter
-		if (filters.types?.length) {
-			params.type = filters.types;
-		}
-
-		// Author filter
-		if (filters.author) {
-			params.author = filters.author;
-		}
-
-		// License filter
-		if (filters.license?.length) {
-			params.license = filters.license;
-		}
-
-		// Minimum downloads filter
-		if (filters.minDownloads) {
-			params.minDownloads = filters.minDownloads;
-		}
-
-		// Date range filter
-		if (filters.dateRange?.from || filters.dateRange?.to) {
-			params.dateRange = filters.dateRange;
-		}
-
-		// Featured filter
-		if (filters.featured) {
-			params.featured = true;
-		}
-
-		// Verified filter
-		if (filters.verified) {
-			params.verified = true;
-		}
-
-		return params;
-	}
-
-	private buildOrderParams(filters: IPluginFilter): any {
-		const sortBy = filters.sortBy || 'createdAt';
-		const sortDirection = filters.sortDirection || 'desc';
-
-		return {
-			[sortBy]: sortDirection.toUpperCase()
-		};
 	}
 
 	private applyFiltersAndReload(): void {
