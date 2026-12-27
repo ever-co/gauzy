@@ -4652,10 +4652,10 @@
     playwright-core "1.62.1"
     yaml "2.9.1"
 
-"@ever-co/legal@^0.8.0":
-  version "0.8.0"
-  resolved "https://registry.npmjs.org/@ever-co/legal/-/legal-0.8.0.tgz#89343075eeca95450f4372bd39aec29f4a41cc0a"
-  integrity sha512-u4MGJFx0nEfmnb6KJ5rc2XIr8X78xqt7rgl+LHavzRTFlEmV8UH3aGAjBkCHCBkBhYB9vPOb2LZcjtLl0o2jmw==
+"@ever-co/legal@^0.10.0":
+  version "0.10.0"
+  resolved "https://registry.npmjs.org/@ever-co/legal/-/legal-0.10.0.tgz#ebdc34011b6c200f7d3c5ace3fe63c1d314eb2e5"
+  integrity sha512-7LnUt1oIup4llQAndJcKwAAaMaE5/NSrMGb4/wepKhgeTAMFQR8/fW7i3Fzzil3nj7yK+0DLHtUwwIBvl7WP/w==
 
 "@ever-gauzy/plugin-integration-plane-api@^0.1.14":
   version "0.1.14"

@@ -159,22 +159,28 @@
     },
     {
       "path": "/legal/cookies",
-      "file": "packages/plugins/legal-ui/src/lib/legal.routes.ts:32",
+      "file": "packages/plugins/legal-ui/src/lib/legal.routes.ts:38",
       "source": "router"
     },
     {
       "path": "/legal/dpia",
-      "file": "packages/plugins/legal-ui/src/lib/legal.routes.ts:40",
+      "file": "packages/plugins/legal-ui/src/lib/legal.routes.ts:46",
       "source": "router"
     },
     {
       "path": "/legal/privacy",
-      "file": "packages/plugins/legal-ui/src/lib/legal.routes.ts:27",
+      "file": "packages/plugins/legal-ui/src/lib/legal.routes.ts:33",
       "source": "router"
     },
     {
       "path": "/legal/terms",
       "file": "packages/plugins/legal-ui/src/lib/legal.routes.ts:23",
+      "source": "router"
+    },
+    {
+      "path": "/legal/tos",
+      "file": "packages/plugins/legal-ui/src/lib/legal.routes.ts:27",
+      "redirect_to": "terms",
       "source": "router"
     },
     {
@@ -988,27 +994,27 @@
     },
     {
       "path": "/pages/goals/settings",
-      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:13",
+      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:23",
       "source": "router"
     },
     {
       "path": "/pages/goals/settings/kpi-template/:id",
-      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:36",
+      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:43",
       "source": "router"
     },
     {
       "path": "/pages/goals/settings/kpi/:id",
-      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:15",
+      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:25",
       "source": "router"
     },
     {
       "path": "/pages/goals/settings/template/:id",
-      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:28",
+      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:37",
       "source": "router"
     },
     {
       "path": "/pages/goals/settings/time-frame/:id",
-      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:20",
+      "file": "apps/gauzy/src/app/pages/goal-settings/goal-settings-routing.module.ts:31",
       "source": "router"
     },
     {
