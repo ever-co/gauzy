@@ -119,6 +119,37 @@ test('every Ever-owned name counts, names under it included; other hosts do not'
 	assert.deepEqual(occurrences('notever.co.uk forever.com'), {});
 });
 
+test('an approved link is not counted in the source files it lists; any other address or file is', () => {
+	const root = mkdtempSync(join(tmpdir(), 'static-hostnames-approved-'));
+	try {
+		const files = ['notice.ts', 'other.ts'];
+		const url = 'https://ever.co/tos/2027-01-20';
+		const approved = [{ url, sources: ['notice.ts'] }];
+		const write = (name, ...urls) => writeFileSync(join(root, name), urls.map((u) => `open('${u}');\n`).join(''));
+		const scan = () => scanCode(root, { patterns: [], files, approved });
+
+		write('notice.ts', url);
+		write('other.ts');
+		assert.deepEqual(scan(), {});
+
+		write('other.ts', url);
+		assert.deepEqual(scan(), { 'other.ts': { 'ever.co': 1 } });
+
+		write('other.ts');
+		write(
+			'notice.ts',
+			url,
+			`${url}/more`,
+			`${url}?from=app`,
+			'https://ever.co/',
+			'https://app.ever.co/tos/2027-01-20'
+		);
+		assert.deepEqual(scan(), { 'notice.ts': { 'app.ever.co': 1, 'ever.co': 3 } });
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
 test('the modules, docs, the audit and tests may name Ever hosts; core code may not', () => {
 	for (const file of [
 		'packages/plugins/ever-connect/src/lib/sdk.ts',

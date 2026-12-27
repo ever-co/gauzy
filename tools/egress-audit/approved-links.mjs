@@ -10,6 +10,10 @@
  * (ui-routes.json). Anything else they refused before is still refused. An entry excuses only that
  * link on that route, never a lookup or a request, and the list itself only grows with the owner's
  * decision, cited in each link's `approved`.
+ *
+ * A link may also name the source files that write it (`sources`): the static scan
+ * (static-hostnames.mjs) then leaves exactly that URL out of its count in exactly those files. Another
+ * address on the same host, or the same URL in another file, still counts.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -50,6 +54,11 @@ export function approvedLinks(document) {
 			throw new Error(`${where}: \`routes\` must be a non-empty list of routes`);
 		if (hasPrefix && (!text(link.route_prefix) || !link.route_prefix.startsWith('/') || link.route_prefix === '/'))
 			throw new Error(`${where}: \`route_prefix\` must be a path below /`);
+		if (
+			link.sources !== undefined &&
+			(!Array.isArray(link.sources) || !link.sources.length || !link.sources.every(text))
+		)
+			throw new Error(`${where}: \`sources\` must be a non-empty list of files`);
 		return Object.freeze({ ...link });
 	});
 }
@@ -74,9 +83,26 @@ export function approvedCovers(entry, links, routes) {
 	);
 }
 
+/** Characters that would continue a URL: `https://ever.co/tos` does not cover `https://ever.co/tos/versions`. */
+const URL_GOES_ON = String.raw`(?![\w\-.~:/?#@!$&*+,;=%])`;
+
+/** The text of a source file without the approved links that name that file (`sources`). */
+export function withoutApprovedLinks(file, content, links) {
+	return links
+		.filter((link) => link.sources?.includes(file))
+		.reduce((rest, { url }) => {
+			const literal = url.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+			return rest.replace(new RegExp(literal + URL_GOES_ON, 'g'), '');
+		}, content);
+}
+
+/** The approved links of the file next to this module. */
+export const readApprovedLinks = (approvedFile = APPROVED_FILE) =>
+	approvedLinks(JSON.parse(readFileSync(approvedFile, 'utf8')));
+
 /** The cover test the checks use, read from the files next to this module. */
 export function loadApproved(approvedFile = APPROVED_FILE, routesFile = ROUTES_FILE) {
-	const links = approvedLinks(JSON.parse(readFileSync(approvedFile, 'utf8')));
+	const links = readApprovedLinks(approvedFile);
 	const routes = routePaths(JSON.parse(readFileSync(routesFile, 'utf8')));
 	return (entry) => approvedCovers(entry, links, routes);
 }
