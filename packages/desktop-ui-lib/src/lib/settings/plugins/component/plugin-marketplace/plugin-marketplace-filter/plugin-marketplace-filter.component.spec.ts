@@ -58,7 +58,7 @@ describe('PluginMarketplaceFilterComponent', () => {
 		component.selectStatus(PluginStatus.ACTIVE);
 		jest.advanceTimersByTime(550);
 		component.selectStatus(PluginStatus.INACTIVE);
-		// The filter state writes the first choice back into the form about here
+		// The filter state gives the first choice back about here
 		jest.advanceTimersByTime(100);
 
 		expect(after(() => component.selectStatus(PluginStatus.ARCHIVED)).status).toEqual([
@@ -66,6 +66,25 @@ describe('PluginMarketplaceFilterComponent', () => {
 			PluginStatus.INACTIVE,
 			PluginStatus.ARCHIVED
 		]);
+	});
+
+	it('keeps what is typed right after a choice', () => {
+		component.selectStatus(PluginStatus.ACTIVE);
+		for (const search of ['t', 'ti', 'tim', 'time']) {
+			jest.advanceTimersByTime(200);
+			component.filterForm.patchValue({ search });
+			jest.advanceTimersByTime(50);
+			expect(component.filterForm.value.search).toBe(search);
+		}
+		expect(after(() => undefined)).toMatchObject({ search: 'time', status: [PluginStatus.ACTIVE] });
+	});
+
+	it('shows a filter set from outside the form', () => {
+		const state = (component as any).reactiveFilterService as ReactiveFilterStateService;
+		after(() => component.selectStatus(PluginStatus.ACTIVE));
+		after(() => state.updateFilter({ status: undefined, author: 'ever' }));
+
+		expect(component.filterForm.value).toMatchObject({ status: [], author: 'ever' });
 	});
 
 	it('keeps offering the licenses the filtered plugins no longer carry', () => {

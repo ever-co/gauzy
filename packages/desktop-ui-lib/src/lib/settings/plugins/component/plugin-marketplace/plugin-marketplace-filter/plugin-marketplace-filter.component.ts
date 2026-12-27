@@ -90,6 +90,8 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	public isCollapsed$ = new BehaviorSubject<boolean>(false);
 	public activeFiltersCount$ = new BehaviorSubject<number>(0);
 	public filterSections: IFilterSection[] = [];
+	/** The last filter this form gave the filter state. */
+	private ownFilter?: IPluginFilter;
 
 	// Filter options
 	public categoryOptions: ICategoryOption[] = [];
@@ -261,6 +263,7 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 			.subscribe((formValue) => {
 				const filters = this.mapFormValueToFilter(formValue);
 				this.updateActiveFiltersCount(filters);
+				this.ownFilter = filters;
 				this.reactiveFilterService.setFilter(filters);
 				this.filterChange.emit(filters);
 			});
@@ -273,6 +276,10 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	private setupReactiveStreams(): void {
 		// Subscribe to reactive filter service (with debounce)
 		this.reactiveFilterService.filter$.pipe(untilDestroyed(this)).subscribe((filter) => {
+			// The form's own filter comes back late: the form shows it already, or a newer choice it would undo
+			if (filter === this.ownFilter) {
+				return;
+			}
 			// Update form without triggering valueChanges
 			this.filterForm.patchValue(
 				{
@@ -526,9 +533,6 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 		this.filterForm.patchValue({
 			[field]: values.includes(value) ? values.filter((item) => item !== value) : [...values, value]
 		});
-		// Told at once: the filter state writes its last filter back into the form, and one from before this change
-		// would undo it
-		this.reactiveFilterService.setFilter(this.mapFormValueToFilter(this.filterForm.value));
 	}
 
 	/**
