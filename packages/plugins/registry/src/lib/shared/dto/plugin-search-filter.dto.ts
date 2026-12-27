@@ -26,7 +26,7 @@ export const PLUGIN_SORTABLE_FIELDS = [
 /** Allowed SQL sort directions. */
 export const PLUGIN_SORT_DIRECTIONS = ['ASC', 'DESC'] as const;
 
-/** Reads a value of the query string. An empty one (`?isVerified=`) is no filter, where parsing it makes `false` or `0`. */
+/** Parses a value of the query string. An empty one (`?isVerified=`) is no filter, not `false` or `0`. */
 const toOptional =
 	<T>(parse: (value: any) => T) =>
 	({ value }: { value: unknown }): T | undefined =>

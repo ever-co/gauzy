@@ -260,7 +260,10 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 				debounceTime(300),
 				map((formValue) => this.mapFormValueToFilter(formValue)),
 				// Compared with the filter in use, not with the form's last one: `clearAllFilters` changes it in between
-				filter((filters) => JSON.stringify(filters) !== JSON.stringify(this.reactiveFilterService.getCurrentFilter())),
+				filter(
+					(filters) =>
+						JSON.stringify(filters) !== JSON.stringify(this.reactiveFilterService.getCurrentFilter())
+				),
 				untilDestroyed(this)
 			)
 			.subscribe((filters) => this.applyFilter(filters));
