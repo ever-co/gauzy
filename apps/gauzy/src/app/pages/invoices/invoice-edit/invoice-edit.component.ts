@@ -497,6 +497,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	}
 
 	async updateInvoice(status: string, sendTo?: string) {
+		await this.refreshAlreadyPaid();
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
 			const invoiceData = this.form.value;
@@ -659,6 +660,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	}
 
 	async sendViaEmail() {
+		await this.refreshAlreadyPaid();
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
 			const invoiceData = this.form.value;
@@ -825,6 +827,16 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 			totalItems: this.smartTableSource.count()
 		});
 		this.refreshPagination();
+	}
+
+	/** Reads what is paid by now, so saving does not undo a payment recorded or deleted since the page was opened. */
+	private async refreshAlreadyPaid(): Promise<void> {
+		const { id: organizationId } = this.organization;
+		const { tenantId } = this.store.user;
+		const { alreadyPaid } = await this.invoicesService.getById(this.invoice.id, [], { organizationId, tenantId });
+		this.invoice.alreadyPaid = alreadyPaid;
+		this.alreadyPaid = +alreadyPaid;
+		this.amountDue = this.leftToPay();
 	}
 
 	/** What is left to pay of the total being saved, never below zero, as the invoice's payments page stores it. */
