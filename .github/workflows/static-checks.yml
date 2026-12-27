@@ -254,6 +254,12 @@ jobs:
         if: always()
         run: node --test tools/scripts/webapp-ever-app-links.test.mjs
 
+      # Every setting the webapp image takes from its container is a placeholder with a line in replacements.sed: without
+      # the line the browser reads the literal `DOCKER_...` text, without the placeholder the variable is ignored.
+      - name: The webapp image applies the settings of its container
+        if: always()
+        run: node --test tools/scripts/webapp-image-settings.test.mjs
+
       # The feature gate's second reading: a `@FeatureFlag` with no `FeatureFlagGuard` in the operation's chain gates
       # nothing and fails the gate.
       - name: The feature gate reads every shape it must
