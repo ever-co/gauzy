@@ -1,5 +1,6 @@
 import {
 	getDefaultQuickActionShortcuts,
+	getQuickActionDefinitions,
 	IQuickActionDefinition,
 	QUICK_ACTION_DEFINITIONS,
 	QuickActionGroupEnum
@@ -211,6 +212,18 @@ describe('quick-actions-preferences.util', () => {
 				'stopTimer'
 			]);
 			expect([...getAvailableQuickActionIds(undefined)]).toEqual(['startTimer', 'stopTimer']);
+		});
+
+		it('leaves the timer actions out, listed or not, while the web timer is off', () => {
+			const menu = [{ data: { action: 'startTimer' } }, { data: { action: 'viewTimeActivity' } }];
+			expect([...getAvailableQuickActionIds(menu, getQuickActionDefinitions(false))]).toEqual([
+				'viewTimeActivity'
+			]);
+			expect([...getAvailableQuickActionIds(menu, getQuickActionDefinitions(true))]).toEqual([
+				'viewTimeActivity',
+				'startTimer',
+				'stopTimer'
+			]);
 		});
 	});
 

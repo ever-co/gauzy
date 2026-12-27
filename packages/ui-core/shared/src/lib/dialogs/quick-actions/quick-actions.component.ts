@@ -6,6 +6,7 @@ import { IQuickActionsUiPreferences, TimeLogType } from '@gauzy/contracts';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import {
+	IQuickActionDefinition,
 	IQuickActionShortcutError,
 	QUICK_ACTION_GROUP_TITLES,
 	QuickActionGroupEnum,
@@ -19,6 +20,7 @@ import {
 	findQuickActionDefinition,
 	formatShortcut,
 	getAvailableQuickActionIds,
+	getQuickActionDefinitions,
 	getQuickActionId,
 	reorderSubset,
 	resolveAvailableQuickActionShortcuts,
@@ -157,6 +159,11 @@ export class QuickActionsComponent extends TranslationBaseComponent implements O
 		this.dialogRef.close();
 	}
 
+	/** The actions this dialog may list: not the timer's while the organization turned the web timer off. */
+	private get definitions(): ReadonlyArray<IQuickActionDefinition> {
+		return getQuickActionDefinitions(this.timeTrackerService.webTimerAllowed);
+	}
+
 	/** Display form of a shortcut (`'shift+i'` → `'SHIFT + I'`). */
 	formatShortcut(shortcut: string): string {
 		return formatShortcut(shortcut);
@@ -171,7 +178,7 @@ export class QuickActionsComponent extends TranslationBaseComponent implements O
 	/** Enters the edit mode with a draft of the current order and shortcuts. Global shortcuts pause. */
 	startEditing(): void {
 		this.visibleIds = new Set(
-			(this.items ?? []).map(getQuickActionId).filter((id) => !!findQuickActionDefinition(id))
+			(this.items ?? []).map(getQuickActionId).filter((id) => !!findQuickActionDefinition(id, this.definitions))
 		);
 		this.draftOrder = resolveQuickActionOrder(this.preferences);
 		this.setDraftOverrides({ ...(this.preferences?.shortcuts ?? {}) });
@@ -349,7 +356,7 @@ export class QuickActionsComponent extends TranslationBaseComponent implements O
 		// -- resolved like the header binds them: actions the user cannot run hold and displace nothing
 		this.draftShortcuts = resolveAvailableQuickActionShortcuts(
 			{ shortcuts: overrides },
-			getAvailableQuickActionIds(this.items)
+			getAvailableQuickActionIds(this.items, this.definitions)
 		);
 	}
 
@@ -404,12 +411,15 @@ export class QuickActionsComponent extends TranslationBaseComponent implements O
 	 */
 	private _groupQuickActions(items: NbMenuItem[]): GroupType[] {
 		// -- the same shortcuts the header binds: resolved among the actions the user may run
-		const shortcuts = resolveAvailableQuickActionShortcuts(this.preferences, getAvailableQuickActionIds(items));
+		const shortcuts = resolveAvailableQuickActionShortcuts(
+			this.preferences,
+			getAvailableQuickActionIds(items, this.definitions)
+		);
 		return this.groupItems(items, resolveQuickActionOrder(this.preferences)).map((group) => ({
 			...group,
 			items: group.items.map((item) => ({
 				...this.withShortcutBadge(item, shortcuts[getQuickActionId(item)]),
-				// -- the timer actions are always listed here, whatever the header decided
+				// -- the timer actions are always listed here while the web timer is on, whatever the header decided
 				...(group.group === QuickActionGroupEnum.TIME_TRACKING ? { hidden: false } : {})
 			}))
 		}));
@@ -427,7 +437,7 @@ export class QuickActionsComponent extends TranslationBaseComponent implements O
 			])
 		);
 		for (const item of sortByQuickActionOrder(items ?? [], order, getQuickActionId)) {
-			const definition = findQuickActionDefinition(getQuickActionId(item));
+			const definition = findQuickActionDefinition(getQuickActionId(item), this.definitions);
 			if (definition) {
 				groups.get(definition.group).items.push(item);
 			}

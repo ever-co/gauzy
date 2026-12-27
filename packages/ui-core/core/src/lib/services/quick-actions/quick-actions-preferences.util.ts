@@ -147,6 +147,7 @@ const MENU_INDEPENDENT_QUICK_ACTIONS: ReadonlyArray<string> = [START_TIMER_QUICK
  * without a menu entry.
  *
  * @param items The quick-actions menu as the header built it (`NbMenuItem`s, `data.action` = id).
+ * @param definitions The built-in actions the page offers; without the timer actions, their shortcuts do nothing.
  */
 export function getAvailableQuickActionIds(
 	items: ReadonlyArray<{ data?: { action?: unknown } } | null | undefined> | null | undefined,
