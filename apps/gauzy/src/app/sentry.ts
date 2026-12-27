@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/angular';
 import { Client, ClientOptions, BaseTransportOptions } from '@sentry/core';
 import { environment } from '@gauzy/ui-config';
-import { hasUrlSecrets, redactUrlSecrets } from '@gauzy/ui-core/common';
+import { hasUrlSecrets, parseSentrySampleRate, redactUrlSecrets } from '@gauzy/ui-core/common';
 import { version } from '../../version';
 
 /**
@@ -41,6 +41,8 @@ export function initializeSentry(): Client<ClientOptions<BaseTransportOptions>> 
 			} as History['pushState'];
 		}
 	}
+
+	const sampleRate = parseSentrySampleRate(environment.SENTRY_TRACES_SAMPLE_RATE);
 
 	return Sentry.init({
 		// Sentry 11 replaced `sendDefaultPii` with `dataCollection`, whose defaults now send cookies, request and
@@ -100,14 +102,12 @@ export function initializeSentry(): Client<ClientOptions<BaseTransportOptions>> 
 			/^https:\/\/apidemo\.gauzy\.co\/api/
 		],
 
-		// Capture Replay for 10% of all sessions,
+		// Capture Replay for the configured share of all sessions,
 		// plus for 100% of sessions with an error
-		replaysSessionSampleRate: environment.SENTRY_TRACES_SAMPLE_RATE
-			? parseInt(environment.SENTRY_TRACES_SAMPLE_RATE)
-			: 0.01,
+		replaysSessionSampleRate: sampleRate,
 		replaysOnErrorSampleRate: 1.0,
 		release: 'gauzy@' + version,
 		// set tracesSampleRate to 1.0 to capture 100% of transactions for performance monitoring
-		tracesSampleRate: environment.SENTRY_TRACES_SAMPLE_RATE ? parseInt(environment.SENTRY_TRACES_SAMPLE_RATE) : 0.01
+		tracesSampleRate: sampleRate
 	});
 }
