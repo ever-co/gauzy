@@ -54,6 +54,32 @@ describe('PluginMarketplaceFilterComponent', () => {
 		expect(after(() => component.selectStatus(PluginStatus.ACTIVE)).status).toEqual([PluginStatus.INACTIVE]);
 	});
 
+	it('keeps every choice of a quick series of them', () => {
+		component.selectStatus(PluginStatus.ACTIVE);
+		jest.advanceTimersByTime(550);
+		component.selectStatus(PluginStatus.INACTIVE);
+		// The filter state writes the first choice back into the form about here
+		jest.advanceTimersByTime(100);
+
+		expect(after(() => component.selectStatus(PluginStatus.ARCHIVED)).status).toEqual([
+			PluginStatus.ACTIVE,
+			PluginStatus.INACTIVE,
+			PluginStatus.ARCHIVED
+		]);
+	});
+
+	it('keeps offering the licenses the filtered plugins no longer carry', () => {
+		const show = (...licenses: string[]) => {
+			component.plugins = licenses.map((license) => ({ license, author: 'ever' })) as any;
+			component.ngOnChanges({ plugins: { firstChange: false } as any });
+		};
+		show('MIT', 'Apache-2.0');
+		show('MIT');
+
+		expect(component.licenseOptions).toEqual(['Apache-2.0', 'MIT']);
+		expect(component.authorOptions).toEqual(['ever']);
+	});
+
 	it('takes the free price as a filter, and the default range as none', () => {
 		expect(after(() => component.selectStatus(PluginStatus.ACTIVE)).priceRange).toBeUndefined();
 		expect(after(() => component.selectPriceCategory('free' as any)).priceRange).toEqual({ min: 0, max: 0 });

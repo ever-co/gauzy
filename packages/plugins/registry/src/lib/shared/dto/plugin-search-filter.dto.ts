@@ -190,7 +190,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 	readonly tags?: string[];
 
 	@ApiPropertyOptional({
-		description: 'Include only plugins with installations',
+		description: 'Include only plugins installed in the tenant of the caller',
 		example: true
 	})
 	@IsOptional()

@@ -1,5 +1,5 @@
 import { IPagination, IPlugin, PluginInstallationStatus } from '@gauzy/contracts';
-import { LIKE_OPERATOR, MultiORMEnum } from '@gauzy/core';
+import { LIKE_OPERATOR, MultiORMEnum, RequestContext } from '@gauzy/core';
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { PluginInstallation, PluginService, PluginSubscriptionPlan, PluginTag, PluginVersion } from '../../../../domain';
 import { PLUGIN_SORTABLE_FIELDS, PLUGIN_SORT_DIRECTIONS, PluginSearchFilterDTO } from '../../../../shared';
@@ -59,7 +59,8 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 			take = 10,
 			sortBy: rawSortBy = 'createdAt',
 			sortDirection: rawSortDirection = 'DESC',
-			relations = []
+			relations = [],
+			where
 		} = filters;
 
 		// Security (defense-in-depth): `sortBy`/`sortDirection` are interpolated into the SQL `ORDER BY`
@@ -74,6 +75,9 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 		const sortDirection = (PLUGIN_SORT_DIRECTIONS as readonly string[]).includes(normalizedSortDirection)
 			? (normalizedSortDirection as 'ASC' | 'DESC')
 			: 'DESC';
+
+		// `skip` is the page, from 1. The list query reads 0 as the first page too, and a negative offset is an error
+		const offset = Math.max(0, (skip - 1) * take);
 
 		const isArray = Array.isArray(relations);
 		const types = asList(type);
@@ -150,11 +154,12 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 					);
 				}
 
-				// Has installations filter
+				// Has installations filter: see the TypeORM arm
 				if (hasInstallations !== undefined) {
 					const installed = knex('plugin_installations as installation')
 						.select('installation.id')
 						.whereRaw('?? = ??', ['installation.pluginId', 'plugins.id'])
+						.whereRaw('?? = ?', ['installation.tenantId', RequestContext.currentTenantId()])
 						.where('installation.status', PluginInstallationStatus.INSTALLED)
 						.whereNull('installation.deletedAt');
 					qb = hasInstallations ? qb.whereExists(installed) : qb.whereNotExists(installed);
@@ -245,7 +250,7 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 				const total = parseInt(countResult?.total ?? '0', 10);
 
 				// Pagination
-				qb = qb.select('plugins.*').offset((skip - 1) * take).limit(take);
+				qb = qb.select('plugins.*').offset(offset).limit(take);
 
 				const items = await qb;
 
@@ -256,7 +261,7 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 				const queryBuilder = this.pluginService.typeOrmPluginRepository.createQueryBuilder('plugin');
 
 				if (isArray && relations.length > 0) {
-					// Add relations
+					// Add relations: those the list query loads (see `PUBLIC_PLUGIN_RELATIONS`)
 					if (relations.includes('category')) {
 						queryBuilder.leftJoinAndSelect('plugin.category', 'category');
 					}
@@ -272,6 +277,21 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 					if (relations.includes('settings')) {
 						queryBuilder.leftJoinAndSelect('plugin.settings', 'settings');
 					}
+					if (relations.includes('subscriptionPlans')) {
+						queryBuilder.leftJoinAndSelect('plugin.subscriptionPlans', 'subscriptionPlans');
+					}
+					if (relations.includes('pluginTags') || relations.includes('pluginTags.tag')) {
+						queryBuilder.leftJoinAndSelect('plugin.pluginTags', 'pluginTags');
+					}
+					if (relations.includes('pluginTags.tag')) {
+						queryBuilder.leftJoinAndSelect('pluginTags.tag', 'pluginTagsTag');
+					}
+				}
+
+				// The list query's own filter, which a request that also searches or sorts keeps: conditions on the
+				// plugin's columns, bound by TypeORM, which refuses a name that is not a column
+				if (where && Object.keys(where).length > 0) {
+					queryBuilder.andWhere(where);
 				}
 
 				// Global search across multiple fields (LIKE_OPERATOR: `ILIKE` on PostgreSQL only, `LIKE` elsewhere)
@@ -360,16 +380,20 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 					queryBuilder.andWhere(`EXISTS ${versionQuery}`, { version });
 				}
 
-				// Has installations filter: an uninstalled plugin keeps its row, so only the installed ones count
+				// Has installations filter: an uninstalled plugin keeps its row, so only the installed ones count. They
+				// are read for the caller's tenant only: whether another tenant installed a plugin is not theirs to know.
+				// Without a tenant (this read is public) nothing is installed, as no row equals a null one
 				if (hasInstallations !== undefined) {
 					const installationQuery = queryBuilder
 						.subQuery()
 						.select('installation.id')
 						.from(PluginInstallation, 'installation')
 						.where('installation.pluginId = plugin.id')
+						.andWhere('installation.tenantId = :installedTenantId')
 						.andWhere('installation.status = :installedStatus')
 						.getQuery();
 					queryBuilder.andWhere(`${hasInstallations ? 'EXISTS' : 'NOT EXISTS'} ${installationQuery}`, {
+						installedTenantId: RequestContext.currentTenantId(),
 						installedStatus: PluginInstallationStatus.INSTALLED
 					});
 				}
@@ -450,7 +474,7 @@ export class SearchPluginsQueryHandler implements IQueryHandler<SearchPluginsQue
 				}
 
 				// Pagination
-				queryBuilder.skip((skip - 1) * take).take(take);
+				queryBuilder.skip(offset).take(take);
 
 				// Execute query and get results with total count
 				const [items, total] = await queryBuilder.getManyAndCount();

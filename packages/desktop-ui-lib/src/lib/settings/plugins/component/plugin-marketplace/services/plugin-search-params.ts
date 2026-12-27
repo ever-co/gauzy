@@ -27,7 +27,8 @@ export function toPluginSearchParams(filters: IPluginFilter): Record<string, unk
 		uploadedBefore: dateRange?.to && moment(dateRange.to).endOf('day').toISOString(),
 		isFeatured: filters.featured || undefined,
 		isVerified: filters.verified || undefined,
-		sortBy: filters.sortBy || 'createdAt',
+		// The order the filter form shows when none is chosen
+		sortBy: filters.sortBy || 'downloadCount',
 		sortDirection: (filters.sortDirection || 'desc').toUpperCase()
 	};
 

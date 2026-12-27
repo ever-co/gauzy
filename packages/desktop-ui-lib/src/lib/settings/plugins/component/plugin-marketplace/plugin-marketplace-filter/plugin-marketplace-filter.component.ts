@@ -319,11 +319,16 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	}
 
 	private loadFilterOptions(): void {
-		// Extract unique licenses
-		this.licenseOptions = [...new Set(this.plugins.map((p) => p.license).filter(Boolean))].sort();
-
-		// Extract unique authors
-		this.authorOptions = [...new Set(this.plugins.map((p) => p.author).filter(Boolean))].sort();
+		// The plugins are those the filters left: the options seen before stay, so that another one can still be chosen
+		const options = (known: string[], values: string[]) => [...new Set([...known, ...values.filter(Boolean)])].sort();
+		this.licenseOptions = options(
+			this.licenseOptions,
+			this.plugins.map((p) => p.license)
+		);
+		this.authorOptions = options(
+			this.authorOptions,
+			this.plugins.map((p) => p.author)
+		);
 	}
 
 	/**
@@ -521,6 +526,9 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 		this.filterForm.patchValue({
 			[field]: values.includes(value) ? values.filter((item) => item !== value) : [...values, value]
 		});
+		// Told at once: the filter state writes its last filter back into the form, and one from before this change
+		// would undo it
+		this.reactiveFilterService.setFilter(this.mapFormValueToFilter(this.filterForm.value));
 	}
 
 	/**

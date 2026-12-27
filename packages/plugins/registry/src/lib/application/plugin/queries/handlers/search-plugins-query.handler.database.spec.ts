@@ -1,11 +1,12 @@
-import { DataSource, EntitySchema } from 'typeorm';
+import { DataSource, EntitySchema, SelectQueryBuilder } from 'typeorm';
 
 // The handler only needs the ORM enum, the LIKE operator, the sort allowlists and the entity classes: the real ones
 // drag in the whole entity graph through `@gauzy/core`. The classes below are mapped with the same names, columns
 // and relations, so the queries run against a real database.
 jest.mock('@gauzy/core', () => ({
 	LIKE_OPERATOR: 'LIKE',
-	MultiORMEnum: { TypeORM: 'typeorm', MikroORM: 'mikro-orm' }
+	MultiORMEnum: { TypeORM: 'typeorm', MikroORM: 'mikro-orm' },
+	RequestContext: { currentTenantId: jest.fn(() => 'tenant-1') }
 }));
 jest.mock('../../../../domain', () => ({
 	PluginService: class PluginService {},
@@ -28,6 +29,7 @@ jest.mock('../../../../shared', () => ({
 	PLUGIN_SORT_DIRECTIONS: ['ASC', 'DESC']
 }));
 
+import { RequestContext } from '@gauzy/core';
 import { Plugin, PluginInstallation, PluginSubscriptionPlan, PluginTag, PluginVersion } from '../../../../domain';
 import { SearchPluginsQuery } from '../search-plugins.query';
 import { SearchPluginsQueryHandler } from './search-plugins-query.handler';
@@ -58,7 +60,11 @@ const entities = [
 			createdAt: { type: Date, createDate: true },
 			deletedAt
 		},
-		relations: { versions: { type: 'one-to-many', target: 'PluginVersion', inverseSide: 'plugin' } }
+		relations: {
+			versions: { type: 'one-to-many', target: 'PluginVersion', inverseSide: 'plugin' },
+			subscriptionPlans: { type: 'one-to-many', target: 'PluginSubscriptionPlan', inverseSide: 'plugin' },
+			pluginTags: { type: 'one-to-many', target: 'PluginTag', inverseSide: 'plugin' }
+		}
 	}),
 	new EntitySchema<any>({
 		name: 'PluginVersion',
@@ -71,7 +77,7 @@ const entities = [
 		name: 'PluginInstallation',
 		target: PluginInstallation,
 		tableName: 'plugin_installations',
-		columns: { id, status: text, pluginId: text, deletedAt },
+		columns: { id, status: text, pluginId: text, tenantId: text, deletedAt },
 		relations: { plugin: pluginRelation }
 	}),
 	new EntitySchema<any>({
@@ -84,7 +90,8 @@ const entities = [
 			price: { type: 'decimal', precision: 10, scale: 2, default: 0 },
 			isActive: { type: Boolean, default: true },
 			deletedAt
-		}
+		},
+		relations: { plugin: pluginRelation }
 	}),
 	new EntitySchema<any>({
 		name: 'PluginTag',
@@ -168,9 +175,10 @@ describe('SearchPluginsQueryHandler on a real database', () => {
 			{ id: 's5', pluginId: 'c', price: 5, isActive: false }
 		] as any);
 		await dataSource.getRepository(PluginInstallation).insert([
-			{ id: 'i1', pluginId: 'a', status: 'INSTALLED' },
-			{ id: 'i2', pluginId: 'a', status: 'INSTALLED' },
-			{ id: 'i3', pluginId: 'b', status: 'UNINSTALLED' }
+			{ id: 'i1', pluginId: 'a', tenantId: 'tenant-1', status: 'INSTALLED' },
+			{ id: 'i2', pluginId: 'a', tenantId: 'tenant-1', status: 'INSTALLED' },
+			{ id: 'i3', pluginId: 'b', tenantId: 'tenant-1', status: 'UNINSTALLED' },
+			{ id: 'i4', pluginId: 'c', tenantId: 'tenant-2', status: 'INSTALLED' }
 		] as any);
 		await dataSource.getRepository(Tag).insert([
 			{ id: 't1', name: 'time' },
@@ -238,9 +246,41 @@ describe('SearchPluginsQueryHandler on a real database', () => {
 		expect(await names({ minPrice: 1, status: 'ACTIVE' })).toEqual([]);
 	});
 
-	it('filters by current installations', async () => {
+	it("filters by the current installations of the caller's tenant", async () => {
 		expect(await names({ hasInstallations: true })).toEqual(['alpha']);
 		expect(await names({ hasInstallations: false })).toEqual(['beta', 'gamma']);
+	});
+
+	it('tells a caller without a tenant nothing about installations', async () => {
+		jest.mocked(RequestContext.currentTenantId).mockReturnValue(null);
+		try {
+			expect(await names({ hasInstallations: true })).toEqual([]);
+			expect(await names({ hasInstallations: false })).toEqual(['alpha', 'beta', 'gamma']);
+		} finally {
+			jest.mocked(RequestContext.currentTenantId).mockReturnValue('tenant-1');
+		}
+	});
+
+	it('keeps the own-column filter and the relations of a list request that also sorts', async () => {
+		const relations = ['subscriptionPlans', 'pluginTags.tag'];
+		const { items, total } = await search({ where: { status: 'INACTIVE' }, relations });
+
+		expect(total).toBe(1);
+		expect(items[0]).toMatchObject({ name: 'beta', pluginTags: [{ id: 'p3', tag: { name: 'crm' } }] });
+		expect((items[0] as any).subscriptionPlans.map(({ id }) => id).sort()).toEqual(['s2', 's3']);
+	});
+
+	it('refuses an own-column filter on a name that is not a column', async () => {
+		await expect(search({ where: { '1=1) OR (1': '1' } })).rejects.toThrow(/was not found/);
+	});
+
+	it.each([0, 1])('answers the first page for skip %i', async (skip) => {
+		// SQLite takes a negative offset for none, PostgreSQL and MySQL refuse it: the offset itself is checked
+		const offset = jest.spyOn(SelectQueryBuilder.prototype, 'skip');
+		const { items } = await search({ skip, take: 2 });
+		expect(items.map(({ name }) => name)).toEqual(['alpha', 'beta']);
+		expect(offset).toHaveBeenCalledWith(0);
+		offset.mockRestore();
 	});
 
 	it('filters by the downloads of all versions', async () => {

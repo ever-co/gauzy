@@ -41,9 +41,9 @@ describe('toPluginSearchParams', () => {
 		expect(uploadedBefore).toBe(new Date(2026, 0, 31, 23, 59, 59, 999).toISOString());
 	});
 
-	it('leaves out what is not set, and sorts by creation date', () => {
+	it('leaves out what is not set, and sorts by downloads as the form shows', () => {
 		expect(toPluginSearchParams({ search: '', categories: [], verified: false })).toEqual({
-			sortBy: 'createdAt',
+			sortBy: 'downloadCount',
 			sortDirection: 'DESC'
 		});
 	});
