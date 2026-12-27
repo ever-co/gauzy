@@ -118,6 +118,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: 'MIT'
 	})
 	@IsOptional()
+	@Transform(toOptional(asIs))
 	@IsString({ each: true })
 	readonly license?: string | string[];
 
@@ -202,6 +203,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		type: [String]
 	})
 	@IsOptional()
+	@Transform(toOptional(asIs))
 	@IsArray()
 	@IsString({ each: true })
 	readonly tags?: string[];

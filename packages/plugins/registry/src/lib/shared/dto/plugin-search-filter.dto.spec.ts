@@ -45,6 +45,8 @@ describe('PluginSearchFilterDTO', () => {
 			'status',
 			'isActive',
 			'categoryId',
+			'license',
+			'tags',
 			'uploadedById',
 			'uploadedAfter',
 			'uploadedBefore',
@@ -64,8 +66,9 @@ describe('PluginSearchFilterDTO', () => {
 		expect(Object.values(dto).filter((value) => value !== undefined)).toEqual([]);
 	});
 
-	it('takes false and 0 as filters', () => {
+	it('takes false, 0 and a list as filters', () => {
 		expect(read({ isVerified: 'false', maxPrice: '0' }).dto).toMatchObject({ isVerified: false, maxPrice: 0 });
+		expect(read({ license: ['MIT'], tags: ['time'] }).dto).toMatchObject({ license: ['MIT'], tags: ['time'] });
 	});
 
 	it('refuses an invalid value, alone or in a list', () => {
