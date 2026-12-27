@@ -829,7 +829,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 
 	/** What is left to pay of the total being saved, never below zero, as the invoice's payments page stores it. */
 	private leftToPay(): number {
-		return +Math.max(0, this.total - (+this.invoice.alreadyPaid || 0)).toFixed(2);
+		return +Math.max(0, +this.total.toFixed(2) - (+this.invoice.alreadyPaid || 0)).toFixed(2);
 	}
 
 	async onCurrencyChange($event) {
