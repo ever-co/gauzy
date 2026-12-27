@@ -124,5 +124,6 @@ describe('InvoicePaymentsComponent', () => {
 		expect(statusWritten()).toEqual([{ status: InvoiceStatusTypesEnum.FULLY_PAID }]);
 		expect(invoices.updateAction).toHaveBeenCalledWith('invoice-1', { paid: true });
 		expect(instance.leftToPay).toBe(0);
+		expect(instance.barWidth).toBe(100);
 	});
 });

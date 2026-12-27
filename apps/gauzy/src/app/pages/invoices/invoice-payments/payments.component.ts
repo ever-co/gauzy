@@ -169,7 +169,7 @@ export class InvoicePaymentsComponent extends TranslationBaseComponent implement
 		this.totalPaid = roundMoney(this.totalPaid);
 		const totalValue = roundMoney(+this.invoice.totalValue);
 
-		this.barWidth = +((this.totalPaid / this.invoice.totalValue) * 100).toFixed(2);
+		this.barWidth = +((this.totalPaid / totalValue) * 100).toFixed(2);
 
 		const progressBar = document.getElementById('progress-bar-inner');
 		progressBar.style.width = this.barWidth > 100 ? '100%' : `${this.barWidth}%`;
