@@ -7,6 +7,7 @@ import {
 	NotFoundException,
 	OnModuleInit
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { Equal, LessThan } from 'typeorm';
 import {
 	HubstaffAuthorizationState,
@@ -552,18 +553,31 @@ export class HubstaffSyncRunService implements OnModuleInit {
 		}
 		// The run's end facts are written next: one that cannot be written fails the step, which is tried again. Once
 		// written, they are kept with the run, so an attempt tried again after a later failure (the expiry's mark)
-		// appends none again.
+		// appends none again. The end's id is kept before them, with what they tell: an attempt stopped between
+		// writing them and keeping that it did asks for the same facts, finds them by it on the outbox, and appends
+		// none either.
 		if (!variables.endTold) {
-			await this._events.runEnded(input, context, variables, {
-				outcome: variables.outcome,
-				authorizationExpired
-			});
+			if (!variables.endId) {
+				variables.endId = randomUUID();
+				variables.endTellsExpiry = authorizationExpired;
+				await context.checkpointVariables?.();
+			}
+			await this._events.runEnded(
+				input,
+				context,
+				variables,
+				{ outcome: variables.outcome, authorizationExpired: variables.endTellsExpiry === true },
+				{ endId: variables.endId }
+			);
 			variables.endTold = true;
 			await context.checkpointVariables?.();
 		}
 		// The connection is marked expired once its fact is written: an attempt whose facts failed leaves it as it was,
-		// so the next attempt tells the expiry still; one whose mark failed marks it again, telling nothing twice.
-		if (refused) {
+		// so the next attempt tells the expiry still; one whose mark failed marks it again, telling nothing twice. An
+		// end that tells no expiry (the connection had expired already) marks nothing, so a connection reauthorized
+		// before an attempt tried again is not marked expired with no fact to tell it. A run whose end was decided
+		// before this was kept marks as before.
+		if (refused && variables.endTellsExpiry !== false) {
 			await this._states.recordAuthorization(
 				connection as IIntegrationTenant,
 				HubstaffAuthorizationState.EXPIRED

@@ -216,13 +216,14 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect([days.end.getFullYear(), days.end.getMonth(), days.end.getDate()]).toEqual([2026, 11, 16]);
 		// The run is recorded on its connection before it is driven
 		expect(states.recordRun.mock.invocationCallOrder[0]).toBeLessThan(drive.mock.invocationCallOrder[0]);
-		// Its end facts are the last step's last write, once
+		// Its end facts are the last step's last write, once: they name the end, by an id kept with the run
 		expect(events.runEnded).toHaveBeenCalledTimes(1);
 		expect(events.runEnded).toHaveBeenCalledWith(
 			expect.objectContaining({ integrationId: 'connection-1' }),
 			expect.objectContaining({ operationId: started.id, stepName: HubstaffSyncStep.FINISH }),
 			expect.objectContaining({ counts: run.counts }),
-			{ outcome: HubstaffRunOutcome.SUCCEEDED, authorizationExpired: false }
+			{ outcome: HubstaffRunOutcome.SUCCEEDED, authorizationExpired: false },
+			{ endId: expect.any(String) }
 		);
 		expect(syncs.recordSyncCompleted.mock.invocationCallOrder[0]).toBeLessThan(
 			events.runEnded.mock.invocationCallOrder[0]
@@ -240,6 +241,10 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			HubstaffRunOutcome.SUCCEEDED,
 			HubstaffRunOutcome.SUCCEEDED
 		]);
+		// The attempt tried again tells the same end: the id kept before the first attempt's facts
+		const [first, second] = events.runEnded.mock.calls.map((call) => (call as unknown[])[4] as { endId: string });
+		expect(first.endId).toEqual(expect.any(String));
+		expect(second.endId).toBe(first.endId);
 		// The sync is stamped once: the attempt tried again finds the run succeeded
 		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
 		expect(states.recordRunEnd).toHaveBeenCalledTimes(1);
@@ -794,6 +799,51 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(states.recordAuthorization.mock.invocationCallOrder[0]).toBeGreaterThan(
 			events.runEnded.mock.invocationCallOrder[1]
 		);
+	});
+
+	it('marks no expiry on a retry whose end tells none, the connection reauthorized meanwhile', async () => {
+		states.recordAuthorization.mockImplementation(async (_, authorizationState) => {
+			state = { ...state, authorizationState };
+		});
+		// Expired already when the run ended; reauthorized before the attempt tried again
+		state = { ...state, authorizationState: HubstaffAuthorizationState.EXPIRED };
+		events.runEnded.mockImplementationOnce(async () => {
+			state = { ...state, authorizationState: HubstaffAuthorizationState.OK };
+			throw new Error('connection lost');
+		});
+		hubstaff.importTasks.mockRejectedValueOnce(
+			new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			)
+		);
+
+		await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(states.recordAuthorization).not.toHaveBeenCalled();
+		expect(state.authorizationState).toBe(HubstaffAuthorizationState.OK);
+	});
+
+	it('tells the end the first attempt decided, though the authorization changed before a retry', async () => {
+		// Expired already when the run ended: its end tells no expiry. Reauthorized before the attempt tried again
+		state = { ...state, authorizationState: HubstaffAuthorizationState.EXPIRED };
+		events.runEnded.mockImplementationOnce(async () => {
+			state = { ...state, authorizationState: HubstaffAuthorizationState.OK };
+			throw new Error('connection lost');
+		});
+		hubstaff.importTasks.mockRejectedValueOnce(
+			new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			)
+		);
+
+		await service.start('connection-1', RANGE);
+		await finished();
+
+		// The same facts asked for, under the same end: the ones the first attempt wrote are found, none is added
+		expect(events.runEnded.mock.calls.map(([, , , ending]) => ending.authorizationExpired)).toEqual([false, false]);
 	});
 
 	it.each([
