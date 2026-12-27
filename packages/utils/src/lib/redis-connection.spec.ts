@@ -101,7 +101,10 @@ describe('resolveRedisCredentials', () => {
 
 	it('reports an empty setting as not set, so that the default user is used', () => {
 		expect(
-			resolveRedisCredentials(new URL('redis://cache.internal:6379'), { REDIS_USER: '', REDIS_PASSWORD: 'secret' })
+			resolveRedisCredentials(new URL('redis://cache.internal:6379'), {
+				REDIS_USER: '',
+				REDIS_PASSWORD: 'secret'
+			})
 		).toEqual({ username: undefined, password: 'secret' });
 		expect(resolveRedisCredentials(new URL('redis://cache.internal:6379'))).toEqual({
 			username: undefined,
