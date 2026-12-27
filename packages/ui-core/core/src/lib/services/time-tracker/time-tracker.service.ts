@@ -1,13 +1,14 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { firstValueFrom, Observable, timer } from 'rxjs';
-import { filter, tap } from 'rxjs/operators';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { combineLatest, firstValueFrom, Observable, timer } from 'rxjs';
+import { distinctUntilChanged, filter, map, tap } from 'rxjs/operators';
 import { BehaviorSubject } from 'rxjs';
 import moment from 'moment';
 import { StoreConfig, Store, Query } from '@datorama/akita';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { environment } from '@gauzy/ui-config';
 import {
+	FeatureEnum,
 	ITimeLog,
 	ITimerToggleInput,
 	TimeLogType,
@@ -16,9 +17,11 @@ import {
 	TimerState,
 	TimeLogSourceEnum,
 	ITimerStatusInput,
-	ITimerPosition
+	ITimerPosition,
+	WEB_TIMER_DISABLED
 } from '@gauzy/contracts';
 import { API_PREFIX, BACKGROUND_SYNC_INTERVAL, buildHttpParams, toLocal, toUTC } from '@gauzy/ui-core/common';
+import { ErrorHandlingService } from '../notification/error-handling.service';
 import { Store as AppStore } from '../store/store.service';
 import { ITimerSynced } from './interfaces';
 
@@ -67,6 +70,15 @@ export function createInitialTimerState(): TimerState {
 	} as TimerState;
 }
 
+/**
+ * Whether the server refused a start because the organization turned the web app's timer off.
+ *
+ * @param error What the start failed with.
+ */
+export function isWebTimerRefusal(error: unknown): boolean {
+	return error instanceof HttpErrorResponse && error.error?.code === WEB_TIMER_DISABLED;
+}
+
 @Injectable({ providedIn: 'root' })
 @StoreConfig({ name: 'timer' })
 export class TimerStore extends Store<TimerState> {
@@ -101,11 +113,23 @@ export class TimeTrackerService implements OnDestroy {
 	private _timerSynced: ITimerSynced;
 	public timer$: Observable<number> = timer(BACKGROUND_SYNC_INTERVAL);
 
+	/** {@link webTimerAllowed}, again whenever the selected organization or its features change it. */
+	public readonly webTimerAllowed$: Observable<boolean> = combineLatest([
+		this.store.selectedOrganization$,
+		this.store.featureOrganizations$,
+		this.store.featureTenant$,
+		this.store.featureToggles$
+	]).pipe(
+		map(() => this.webTimerAllowed),
+		distinctUntilChanged()
+	);
+
 	constructor(
 		protected readonly timerStore: TimerStore,
 		protected readonly timerQuery: TimerQuery,
 		protected readonly store: AppStore,
-		private readonly http: HttpClient
+		private readonly http: HttpClient,
+		private readonly errorHandlingService: ErrorHandlingService
 	) {
 		this._runWorker();
 		this.store.selectedOrganization$
@@ -146,6 +170,17 @@ export class TimeTrackerService implements OnDestroy {
 				}
 			})
 			.catch(() => {});
+	}
+
+	/**
+	 * Whether the selected organization lets people track time with the web app's own timer. Only an organization that
+	 * turned it off, while its time tracking controls are on, does not; with no organization loaded yet, it does.
+	 * While it does not, the timer running for the person may be another app's: the web app shows no timer and stops
+	 * none.
+	 */
+	public get webTimerAllowed(): boolean {
+		const turnedOff = this.store.selectedOrganization?.allowWebTimer === false;
+		return !(turnedOff && this.store.hasFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS));
 	}
 
 	/**
@@ -280,7 +315,10 @@ export class TimeTrackerService implements OnDestroy {
 		if (!this.running) {
 			if (this.canStartTimer()) {
 				this.currentSessionDuration = 0;
-				this.toggle();
+				this.toggle().catch((error) => {
+					if (!isWebTimerRefusal(error)) throw error;
+					this.errorHandlingService.handleError(error);
+				});
 			}
 		}
 	}
@@ -303,7 +341,13 @@ export class TimeTrackerService implements OnDestroy {
 				startedAt: toUTC(moment()).toDate(),
 				source: TimeLogSourceEnum.WEB_TIMER
 			};
-			return firstValueFrom(this.http.post<ITimeLog>(`${API_PREFIX}/timesheet/timer/start`, this.timerConfig));
+			return firstValueFrom(
+				this.http.post<ITimeLog>(`${API_PREFIX}/timesheet/timer/start`, this.timerConfig)
+			).catch((error) => {
+				// The organization turned the web timer off after this page was opened: nothing was started
+				if (isWebTimerRefusal(error)) this.turnOffTimer();
+				throw error;
+			});
 		}
 	}
 
