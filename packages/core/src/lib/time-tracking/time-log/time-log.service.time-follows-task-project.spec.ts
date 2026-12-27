@@ -60,7 +60,7 @@ describe("TimeLogService.addManualTime under 'time follows the task's project'",
 	let service: TimeLogService;
 	let execute: jest.Mock;
 	let findOne: jest.Mock;
-	let isFeatureEnabled: jest.Mock;
+	let isFeatureEnabledIn: jest.Mock;
 
 	const request = {
 		employeeId: MEMBER_ID,
@@ -78,7 +78,7 @@ describe("TimeLogService.addManualTime under 'time follows the task's project'",
 			command instanceof TimeLogCreateCommand ? { id: 'log-1', projectId: command.input.projectId } : []
 		);
 		findOne = readsOf();
-		isFeatureEnabled = jest.fn(async () => true);
+		isFeatureEnabledIn = jest.fn(async () => true);
 
 		const module: TestingModule = await Test.createTestingModule({ providers: [TimeLogService] })
 			.useMocker((token) => {
@@ -104,7 +104,7 @@ describe("TimeLogService.addManualTime under 'time follows the task's project'",
 					return { canManageEmployee: jest.fn().mockResolvedValue(true) };
 				}
 				if (token === FeatureService) {
-					return { isFeatureEnabled };
+					return { isFeatureEnabledIn };
 				}
 				if (token === TypeOrmTimeLogRepository) {
 					return {
@@ -141,7 +141,30 @@ describe("TimeLogService.addManualTime under 'time follows the task's project'",
 			projectId: OTHER_PROJECT_ID
 		});
 		expect(created()).toBeUndefined();
-		expect(isFeatureEnabled).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+		// The controls are the employee's organization's, whichever one the caller works in
+		expect(isFeatureEnabledIn).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, {
+			tenantId: TENANT_ID,
+			organizationId: ORGANIZATION_ID
+		});
+	});
+
+	it("reads the task's project once: an entry it accepts is never filed elsewhere by a move meanwhile", async () => {
+		let taskProjectId = OTHER_PROJECT_ID;
+		const read = findOne.getMockImplementation();
+		findOne.mockImplementation(async (entity: unknown, options: { where: { id: string } }) => {
+			if (entity !== Task) {
+				return read(entity, options);
+			}
+			const task = { id: TASK_ID, projectId: taskProjectId };
+			// The task moves to another project right after this read
+			taskProjectId = TASK_PROJECT_ID;
+			return task;
+		});
+
+		await service.addManualTime({ ...request, taskId: TASK_ID, projectId: OTHER_PROJECT_ID });
+
+		expect(created()?.input.projectId).toBe(OTHER_PROJECT_ID);
+		expect(created()?.options).toBeUndefined();
 	});
 
 	it("files an entry typed without a project under its task's project, with nothing to say it moved", async () => {
@@ -168,7 +191,7 @@ describe("TimeLogService.addManualTime under 'time follows the task's project'",
 	});
 
 	it('applies none of it while the time tracking controls are off', async () => {
-		isFeatureEnabled.mockResolvedValue(false);
+		isFeatureEnabledIn.mockResolvedValue(false);
 
 		await service.addManualTime({ ...request, taskId: TASK_ID, projectId: OTHER_PROJECT_ID });
 
@@ -219,9 +242,11 @@ describe("TimeLogService.updateManualTime under 'time follows the task's project
 	let store: TimeSpanStore;
 	let service: TimeLogService;
 	let findOne: jest.Mock;
+	let isFeatureEnabledIn: jest.Mock;
 
 	beforeEach(async () => {
 		store = new TimeSpanStore();
+		isFeatureEnabledIn = jest.fn(async () => true);
 		findOne = readsOf();
 		const employee = {
 			id: SPAN_EMPLOYEE_ID,
@@ -247,7 +272,7 @@ describe("TimeLogService.updateManualTime under 'time follows the task's project
 					return { canManageEmployee: jest.fn().mockResolvedValue(true) };
 				}
 				if (token === FeatureService) {
-					return { isFeatureEnabled: jest.fn(async () => true) };
+					return { isFeatureEnabledIn };
 				}
 				if (token === TypeOrmTimeLogRepository) {
 					return {
@@ -295,6 +320,10 @@ describe("TimeLogService.updateManualTime under 'time follows the task's project
 		const refusal = await refusalOf(edit({ taskId: TASK_ID }));
 
 		expect(refusal).toMatchObject({ code: TASK_PROJECT_MISMATCH, projectId: OTHER_PROJECT_ID });
+		expect(isFeatureEnabledIn).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, {
+			tenantId: SPAN_TENANT_ID,
+			organizationId: SPAN_ORGANIZATION_ID
+		});
 		expect(updates()).toEqual([]);
 		expect(store.shapes()).toEqual(before);
 	});

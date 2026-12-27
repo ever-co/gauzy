@@ -18,14 +18,14 @@ describe("TimerService.startTimer filing time under the task's project", () => {
 	let organization: Record<string, unknown>;
 	let execute: jest.Mock;
 	let findTask: jest.Mock;
-	let isFeatureEnabled: jest.Mock;
+	let isFeatureEnabledIn: jest.Mock;
 
 	const created = () =>
 		execute.mock.calls.find(([command]) => command instanceof TimeLogCreateCommand)?.[0] as
 			TimeLogCreateCommand | undefined;
 
 	/** The timer, with the feature service given (none: a service built without it). */
-	const timer = (features: unknown = { isFeatureEnabled }) => {
+	const timer = (features: unknown = { isFeatureEnabledIn }) => {
 		const employee = {
 			id: 'employee-1',
 			organizationId: fixture.organizationId,
@@ -57,7 +57,7 @@ describe("TimerService.startTimer filing time under the task's project", () => {
 		organization = { timeFollowsTaskProject: true };
 		findTask = jest.fn(async () => ({ id: 'task-1', projectId: 'project-of-task' }));
 		execute = jest.fn(async () => ({ id: 'log-new' }));
-		isFeatureEnabled = jest.fn(async () => true);
+		isFeatureEnabledIn = jest.fn(async () => true);
 	});
 
 	afterEach(() => {
@@ -68,7 +68,10 @@ describe("TimerService.startTimer filing time under the task's project", () => {
 	it("files a start sent with another project under its task's, and answers the one it was sent with", async () => {
 		const answer = await start(timer(), 'project-sent');
 
-		expect(isFeatureEnabled).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+		expect(isFeatureEnabledIn).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, {
+			tenantId: fixture.tenantId,
+			organizationId: fixture.organizationId
+		});
 		expect(created()?.input.projectId).toBe('project-of-task');
 		// The run's history keeps the project it was sent with, written with the run
 		expect(created()?.options).toEqual({ isOnlyRun: true, refiledFromProjectId: 'project-sent' });
@@ -76,7 +79,7 @@ describe("TimerService.startTimer filing time under the task's project", () => {
 	});
 
 	it('keeps the project sent while the time tracking controls are off', async () => {
-		isFeatureEnabled.mockResolvedValue(false);
+		isFeatureEnabledIn.mockResolvedValue(false);
 
 		const answer = await start(timer(), 'project-sent');
 
@@ -90,7 +93,7 @@ describe("TimerService.startTimer filing time under the task's project", () => {
 
 		const answer = await start(timer(), 'project-sent');
 
-		expect(isFeatureEnabled).not.toHaveBeenCalled();
+		expect(isFeatureEnabledIn).not.toHaveBeenCalled();
 		expect(findTask).not.toHaveBeenCalled();
 		expect(created()?.input.projectId).toBe('project-sent');
 		expect(answer).toEqual({ id: 'log-new' });

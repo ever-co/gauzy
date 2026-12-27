@@ -19,13 +19,13 @@ describe("TimerService with the web app's timer turned off", () => {
 	let restore: () => void;
 	let organization: Record<string, unknown>;
 	let execute: jest.Mock;
-	let isFeatureEnabled: jest.Mock;
+	let isFeatureEnabledIn: jest.Mock;
 	let stopPreviousRunningTimers: jest.Mock;
 
 	const created = () => execute.mock.calls.some(([command]) => command instanceof TimeLogCreateCommand);
 
 	/** The timer, with the feature service given (none: a service built without it). */
-	const timer = (features: unknown = { isFeatureEnabled }) => {
+	const timer = (features: unknown = { isFeatureEnabledIn }) => {
 		const employee = {
 			id: 'employee-1',
 			organizationId: fixture.organizationId,
@@ -64,7 +64,7 @@ describe("TimerService with the web app's timer turned off", () => {
 		({ restore } = asTenantUser(fixture));
 		organization = { allowWebTimer: false };
 		execute = jest.fn(async () => ({ id: 'log-new' }));
-		isFeatureEnabled = jest.fn(async () => true);
+		isFeatureEnabledIn = jest.fn(async () => true);
 		stopPreviousRunningTimers = jest.fn(async () => undefined);
 	});
 
@@ -79,7 +79,10 @@ describe("TimerService with the web app's timer turned off", () => {
 			const refusal = await refusalOf(timer().startTimer({ source }));
 
 			expect(refusal).toEqual(expect.objectContaining({ code: WEB_TIMER_DISABLED }));
-			expect(isFeatureEnabled).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+			expect(isFeatureEnabledIn).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, {
+				tenantId: fixture.tenantId,
+				organizationId: fixture.organizationId
+			});
 			expect(stopPreviousRunningTimers).not.toHaveBeenCalled();
 			expect(created()).toBe(false);
 		}
@@ -97,7 +100,7 @@ describe("TimerService with the web app's timer turned off", () => {
 	});
 
 	it('lets the web app start its timer while the time tracking controls are off', async () => {
-		isFeatureEnabled.mockResolvedValue(false);
+		isFeatureEnabledIn.mockResolvedValue(false);
 
 		expect(await refusalOf(timer().startTimer({ source: TimeLogSourceEnum.WEB_TIMER }))).toBeUndefined();
 		expect(created()).toBe(true);
@@ -111,7 +114,7 @@ describe("TimerService with the web app's timer turned off", () => {
 		organization = { allowWebTimer: true };
 
 		expect(await refusalOf(timer().startTimer({ source: TimeLogSourceEnum.WEB_TIMER }))).toBeUndefined();
-		expect(isFeatureEnabled).not.toHaveBeenCalled();
+		expect(isFeatureEnabledIn).not.toHaveBeenCalled();
 	});
 
 	it('stops a running timer from the web app: a toggle that stops is not refused', async () => {

@@ -4,6 +4,7 @@ import { EntityManager } from 'typeorm';
 import { FeatureEnum, ID, IManualTimeInput, IOrganization, TimeLogSourceEnum } from '@gauzy/contracts';
 import { OrganizationProject, OrganizationTeam, OrganizationTeamEmployee, Task } from '../../core/entities/internal';
 import { activeGroupWhere, activeMembershipWhere } from '../../employee/managed-employee.service';
+import type { FeatureService, IFeatureToggleScope } from '../../feature/feature.service';
 
 /** The code of the refusal of a time entry that misses what its organization requires. */
 export const TRACKING_FIELD_REQUIRED = 'TRACKING_FIELD_REQUIRED';
@@ -216,6 +217,22 @@ export async function assertTaskInProject(
 	if (!taskProjectId || isSameId(taskProjectId, projectId)) {
 		return;
 	}
+	return await refuseTaskProjectMismatch(manager, employee, { taskProjectId, projectId });
+}
+
+/**
+ * Refuses a typed time entry filed under another project than its task's, naming both.
+ *
+ * @param manager Reads the names of the two projects.
+ * @param employee The employee the entry is for; the projects are read in their organization.
+ * @param mismatch The task's project and the entry's.
+ * @throws BadRequestException with the code TASK_PROJECT_MISMATCH, always.
+ */
+export async function refuseTaskProjectMismatch(
+	manager: EntityManager,
+	employee: ITrackedEmployee,
+	{ taskProjectId, projectId }: { taskProjectId: ID; projectId: ID }
+): Promise<never> {
 	const names = {
 		taskProject: await projectNameOf(manager, employee, taskProjectId),
 		entryProject: await projectNameOf(manager, employee, projectId)
@@ -228,29 +245,30 @@ export async function assertTaskInProject(
 	});
 }
 
-/** Tells whether a feature is on, as `FeatureService` does. */
-export interface IFeatureToggles {
-	isFeatureEnabled(flag: FeatureEnum): Promise<boolean>;
-}
+/** Tells whether a feature is on for a scope, as `FeatureService` does. */
+export type IFeatureToggles = Pick<FeatureService, 'isFeatureEnabledIn'>;
 
 /**
  * The organization's switches as an entry meets them: "time follows the task's project" and "timer in the web app"
  * count only while the time tracking controls are on, whatever their stored values. The feature is read only when one
  * of them departs from its default; with nothing to ask, neither applies (time stays under the project sent, and the
- * web app's timer runs).
+ * web app's timer runs). It is read for the organization the switches are of, not the request's: a person who writes
+ * another organization's time works in their own.
  *
  * @param requirements The organization's switches.
  * @param features Tells whether the time tracking controls are on.
+ * @param scope That organization and its tenant.
  */
 export async function requirementsUnderControls<T extends ITrackingRequirements>(
 	requirements: T | undefined,
-	features: IFeatureToggles | undefined
+	features: IFeatureToggles | undefined,
+	scope: IFeatureToggleScope
 ): Promise<T | undefined> {
 	const departsFromDefaults = requirements?.timeFollowsTaskProject === true || requirements?.allowWebTimer === false;
 	if (!departsFromDefaults) {
 		return requirements;
 	}
-	const controlsOn = await features?.isFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+	const controlsOn = await features?.isFeatureEnabledIn(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, scope);
 	return controlsOn === true ? requirements : { ...requirements, timeFollowsTaskProject: false, allowWebTimer: true };
 }
 

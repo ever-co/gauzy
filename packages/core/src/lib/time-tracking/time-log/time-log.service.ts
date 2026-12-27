@@ -135,6 +135,7 @@ import {
 	assertTaskInProject,
 	projectIdFollowingTask,
 	projectIdForEntry,
+	refuseTaskProjectMismatch,
 	requirementsUnderControls,
 	teamIdForEntry
 } from './organization-tracking-requirements';
@@ -2530,8 +2531,11 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 		tenantId: ID
 	): Promise<{ entry: IManualTimeInput; refiledFromProjectId?: ID }> {
 		const { uploadedByTracker, ...sent } = request;
-		const requirements = await requirementsUnderControls(employee.organization, this._features);
 		const trackedEmployee = { employeeId: employee.id, organizationId, tenantId };
+		const requirements = await requirementsUnderControls(employee.organization, this._features, {
+			tenantId,
+			organizationId
+		});
 		const manager = this.typeOrmTimeLogRepository.manager;
 		const takesTaskProject = false;
 		const isTrackerUpload = uploadedByTracker === true;
@@ -2539,12 +2543,15 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 		const addsBreak = isBreak(sent);
 		const checksWorkFields = !isTrackerUpload && !addsBreak;
 
-		if (checksWorkFields) {
-			await assertTaskInProject(manager, trackedEmployee, sent, requirements);
-		}
+		// The task's project is read once: a typed entry it does not match is refused by the read that would file it
 		const filing = addsBreak
 			? { projectId: sent.projectId }
 			: await projectIdFollowingTask(manager, trackedEmployee, sent, requirements);
+		const { refiledFromProjectId } = filing;
+		if (checksWorkFields && refiledFromProjectId) {
+			const mismatch = { taskProjectId: filing.projectId, projectId: refiledFromProjectId };
+			await refuseTaskProjectMismatch(manager, trackedEmployee, mismatch);
+		}
 
 		const organizationTeamId = await teamIdForEntry(manager, trackedEmployee, sent, requirements);
 		const teamContext = { ...sent, organizationTeamId, projectId: filing.projectId };
@@ -2559,7 +2566,7 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 		if (checksWorkFields) {
 			assertRequiredContext(requirements, entry);
 		}
-		return { entry, refiledFromProjectId: filing.refiledFromProjectId };
+		return { entry, refiledFromProjectId };
 	}
 
 	/**
@@ -2820,7 +2827,10 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			// leaves out keeps its stored value. A tracker's edit is filed under the task's project instead, as its
 			// upload is: the desktop's stop of a timer it ran offline sends the pair its timer started with
 			if (!editsBreak) {
-				const requirements = await requirementsUnderControls(employee.organization, this._features);
+				const requirements = await requirementsUnderControls(employee.organization, this._features, {
+					tenantId,
+					organizationId: timeLog.organizationId
+				});
 				const edited = {
 					taskId: request.taskId !== undefined ? request.taskId : timeLog.taskId,
 					projectId: request.projectId !== undefined ? request.projectId : timeLog.projectId
