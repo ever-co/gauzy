@@ -141,10 +141,11 @@ test('an approved link is not counted in the source files it lists; any other ad
 			url,
 			`${url}/more`,
 			`${url}?from=app`,
+			`${url}(archive)`,
 			'https://ever.co/',
 			'https://app.ever.co/tos/2027-01-20'
 		);
-		assert.deepEqual(scan(), { 'notice.ts': { 'app.ever.co': 1, 'ever.co': 3 } });
+		assert.deepEqual(scan(), { 'notice.ts': { 'app.ever.co': 1, 'ever.co': 4 } });
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

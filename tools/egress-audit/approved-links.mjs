@@ -83,8 +83,8 @@ export function approvedCovers(entry, links, routes) {
 	);
 }
 
-/** Characters that would continue a URL: `https://ever.co/tos` does not cover `https://ever.co/tos/versions`. */
-const URL_GOES_ON = String.raw`(?![\w\-.~:/?#@!$&*+,;=%])`;
+/** Where a URL ends in source code: at a quote, white space or the end. `https://ever.co/tos` does not cover `https://ever.co/tos/versions`. */
+const URL_ENDS = '(?=["\'`\\s]|$)';
 
 /** The text of a source file without the approved links that name that file (`sources`). */
 export function withoutApprovedLinks(file, content, links) {
@@ -92,7 +92,7 @@ export function withoutApprovedLinks(file, content, links) {
 		.filter((link) => link.sources?.includes(file))
 		.reduce((rest, { url }) => {
 			const literal = url.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-			return rest.replace(new RegExp(literal + URL_GOES_ON, 'g'), '');
+			return rest.replace(new RegExp(literal + URL_ENDS, 'g'), '');
 		}, content);
 }
 
