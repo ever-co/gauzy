@@ -301,6 +301,34 @@ const expectRefileRecordedThrough = (manager: unknown) =>
 		})
 	]);
 
+describe("TimeLogCreateHandler: a tracker's upload filed under its task's project", () => {
+	beforeEach(() => {
+		jest.spyOn(console, 'log').mockImplementation(() => undefined);
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT_ID);
+	});
+	afterEach(() => jest.restoreAllMocks());
+
+	it('writes the entry and the record of the project it was sent with in one transaction', async () => {
+		const transactionRepository = { save: jest.fn(async (timeLog: TimeLog) => timeLog) };
+		const transactionManager = { getRepository: jest.fn(() => transactionRepository) };
+		const dataSource = {
+			transaction: jest.fn(async (work: (manager: unknown) => Promise<void>) => work(transactionManager))
+		};
+		const { handler } = createHandler(dataSource);
+		jest.mocked(recordTimeLogHistory).mockClear();
+
+		await handler.execute(
+			new TimeLogCreateCommand(input({ stoppedAt: STOPPED_AT, projectId: 'project-of-task' }), undefined, {
+				refiledFromProjectId: 'project-sent'
+			})
+		);
+
+		expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+		expect(transactionRepository.save).toHaveBeenCalledTimes(1);
+		expectRefileRecordedThrough(transactionManager);
+	});
+});
+
 /**
  * A timer start closed the employee's runs going, then wrote its own run through other connections: a close that
  * failed, or a run written between the two, left the employee with two runs going (ever-co/ever-gauzy#11826). A

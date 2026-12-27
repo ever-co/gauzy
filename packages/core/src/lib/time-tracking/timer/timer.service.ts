@@ -46,7 +46,6 @@ import {
 	IEmployee,
 	IEmployeeFindInput,
 	ID,
-	FeatureEnum,
 	IOrganization
 } from '@gauzy/contracts';
 import { environment as env } from '@gauzy/config';
@@ -75,7 +74,7 @@ import { withoutTrackedDataRelations } from '../../core/util/tracked-data-sensit
 import { prepareSQLQuery as p } from '../../database/database.helper';
 import { EmployeeService } from '../../employee/employee.service';
 import { ManagedEmployeeService } from '../../employee/managed-employee.service';
-import { FeatureService } from '../../feature/feature.service';
+import { FeatureService, IFeatureToggleScope } from '../../feature/feature.service';
 import { ITrackingTurnedOffScope } from './events/tracking-turned-off.event';
 import {
 	DeleteTimeSpanCommand,
@@ -91,6 +90,7 @@ import { generateTimeSlots } from '../time-slot/utils';
 import {
 	assertRequiredContext,
 	projectIdFollowingTask,
+	requirementsUnderControls,
 	projectIdForEntry,
 	teamIdForEntry
 } from '../time-log/organization-tracking-requirements';
@@ -301,13 +301,13 @@ export class TimerService {
 	 * tracking controls are on, whatever its stored value. The feature is read only when the switch is set.
 	 *
 	 * @param organization The employee's organization, with its switches.
+	 * @param scope That organization and its tenant.
 	 */
-	private async trackingRequirementsOf(organization: IOrganization | undefined): Promise<IOrganization | undefined> {
-		if (organization?.timeFollowsTaskProject !== true) {
-			return organization;
-		}
-		const controlsOn = await this._features?.isFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
-		return controlsOn === true ? organization : { ...organization, timeFollowsTaskProject: false };
+	private async trackingRequirementsOf(
+		organization: IOrganization | undefined,
+		scope: IFeatureToggleScope
+	): Promise<IOrganization | undefined> {
+		return await requirementsUnderControls(organization, this._features, scope);
 	}
 
 	/**
@@ -576,7 +576,7 @@ export class TimerService {
 
 		// Get the employee ID
 		const { id: employeeId, organizationId } = employee;
-		const requirements = await this.trackingRequirementsOf(employee.organization);
+		const requirements = await this.trackingRequirementsOf(employee.organization, { tenantId, organizationId });
 		const trackedEmployee = { employeeId, organizationId, tenantId };
 		const manager = this.typeOrmTimeLogRepository.manager;
 
