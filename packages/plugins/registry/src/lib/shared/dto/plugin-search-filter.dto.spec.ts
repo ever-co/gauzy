@@ -39,19 +39,32 @@ describe('PluginSearchFilterDTO', () => {
 		expect(read({ type: 'DESKTOP', status: 'ACTIVE', categoryId: CATEGORY, license: 'MIT' }).invalid).toEqual([]);
 	});
 
-	it('takes an empty value as no filter, and false and 0 as filters', () => {
-		const { dto, invalid } = read({
-			isActive: '',
-			hasInstallations: '',
-			isVerified: '',
-			isFeatured: '',
-			minDownloads: '',
-			maxDownloads: '',
-			minPrice: '',
-			maxPrice: ''
-		});
+	it.each(['', ' ', ['']])('takes the empty value %j as no filter', (empty) => {
+		const names = [
+			'type',
+			'status',
+			'isActive',
+			'categoryId',
+			'uploadedById',
+			'uploadedAfter',
+			'uploadedBefore',
+			'downloadedAfter',
+			'downloadedBefore',
+			'minDownloads',
+			'maxDownloads',
+			'hasInstallations',
+			'isVerified',
+			'isFeatured',
+			'minPrice',
+			'maxPrice'
+		];
+		const { dto, invalid } = read(Object.fromEntries(names.map((name) => [name, empty])));
+
 		expect(invalid).toEqual([]);
 		expect(Object.values(dto).filter((value) => value !== undefined)).toEqual([]);
+	});
+
+	it('takes false and 0 as filters', () => {
 		expect(read({ isVerified: 'false', maxPrice: '0' }).dto).toMatchObject({ isVerified: false, maxPrice: 0 });
 	});
 

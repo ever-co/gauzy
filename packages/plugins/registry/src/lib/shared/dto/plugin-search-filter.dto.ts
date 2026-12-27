@@ -26,11 +26,18 @@ export const PLUGIN_SORTABLE_FIELDS = [
 /** Allowed SQL sort directions. */
 export const PLUGIN_SORT_DIRECTIONS = ['ASC', 'DESC'] as const;
 
-/** Parses a value of the query string. An empty one (`?isVerified=`) is no filter, not `false` or `0`. */
+/** Whether a value of the query string is empty, alone or in a list: `?isVerified=`, `?isVerified[]=`. */
+const isEmpty = (value: unknown): boolean =>
+	Array.isArray(value) ? value.every((item) => isEmpty(item)) : typeof value === 'string' && !value.trim();
+
+/** Parses a value of the query string. An empty one is no filter, and neither `false`, `0` nor an invalid date. */
 const toOptional =
 	<T>(parse: (value: any) => T) =>
 	({ value }: { value: unknown }): T | undefined =>
-		value === '' ? undefined : parse(value);
+		isEmpty(value) ? undefined : parse(value);
+
+const toDate = (value: any): Date => new Date(value);
+const asIs = <T>(value: T): T => value;
 
 /**
  * DTO for plugin search and filtering functionality
@@ -66,6 +73,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: PluginType.DESKTOP
 	})
 	@IsOptional()
+	@Transform(toOptional(asIs))
 	@IsEnum(PluginType, { each: true })
 	readonly type?: PluginType | PluginType[];
 
@@ -75,6 +83,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: PluginStatus.ACTIVE
 	})
 	@IsOptional()
+	@Transform(toOptional(asIs))
 	@IsEnum(PluginStatus, { each: true })
 	readonly status?: PluginStatus | PluginStatus[];
 
@@ -92,6 +101,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: 'uuid-string'
 	})
 	@IsOptional()
+	@Transform(toOptional(asIs))
 	@IsUUID(4, { each: true, message: 'Category ID must be a valid UUID' })
 	readonly categoryId?: string | string[];
 
@@ -116,6 +126,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: 'uuid-string'
 	})
 	@IsOptional()
+	@Transform(toOptional(asIs))
 	@IsUUID(4, { message: 'Uploaded by ID must be a valid UUID' })
 	readonly uploadedById?: string;
 
@@ -124,7 +135,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: '2024-01-01T00:00:00.000Z'
 	})
 	@IsOptional()
-	@Type(() => Date)
+	@Transform(toOptional(toDate))
 	@IsDate()
 	readonly uploadedAfter?: Date;
 
@@ -133,7 +144,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: '2024-12-31T23:59:59.999Z'
 	})
 	@IsOptional()
-	@Type(() => Date)
+	@Transform(toOptional(toDate))
 	@IsDate()
 	readonly uploadedBefore?: Date;
 
@@ -142,7 +153,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: '2024-01-01T00:00:00.000Z'
 	})
 	@IsOptional()
-	@Type(() => Date)
+	@Transform(toOptional(toDate))
 	@IsDate()
 	readonly downloadedAfter?: Date;
 
@@ -151,7 +162,7 @@ export class PluginSearchFilterDTO extends PartialType(BaseQueryDTO<IPlugin>) {
 		example: '2024-12-31T23:59:59.999Z'
 	})
 	@IsOptional()
-	@Type(() => Date)
+	@Transform(toOptional(toDate))
 	@IsDate()
 	readonly downloadedBefore?: Date;
 

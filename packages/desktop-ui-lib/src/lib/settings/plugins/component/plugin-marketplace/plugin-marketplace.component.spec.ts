@@ -29,7 +29,13 @@ describe('PluginMarketplaceComponent', () => {
 			none,
 			none
 		);
-		for (const effect of [effects.getAll$, effects.setFilters$, effects.applyFilters$, effects.reset$]) {
+		for (const effect of [
+			effects.getAll$,
+			effects.setFilters$,
+			effects.applyFilters$,
+			effects.clearFilters$,
+			effects.reset$
+		]) {
 			(effect as any).sourceFn(actions).subscribe();
 		}
 		component = new PluginMarketplaceComponent(
@@ -57,6 +63,20 @@ describe('PluginMarketplaceComponent', () => {
 
 		expect(getAll.mock.calls.map(([{ search }]) => search)).toEqual(['first', 'second']);
 		expect(getAll.mock.calls[1][0]).toMatchObject({ sortBy: 'downloadCount', sortDirection: 'DESC', skip: 1 });
+	});
+
+	it('loads the whole list again, once, after Clear', () => {
+		component.onFilterChange({ search: 'first' });
+		jest.advanceTimersByTime(1000);
+		getAll.mockClear();
+		// As the filter form does on Clear
+		component.onClearFilters();
+		component.onFilterChange({ sortBy: 'downloadCount', sortDirection: 'desc' });
+		jest.advanceTimersByTime(1000);
+
+		expect(getAll).toHaveBeenCalledTimes(1);
+		expect(getAll.mock.calls[0][0]).toMatchObject({ sortBy: 'downloadCount', sortDirection: 'DESC', skip: 1 });
+		expect(getAll.mock.calls[0][0].search).toBeUndefined();
 	});
 
 	it('keeps the total of the API while paging', () => {

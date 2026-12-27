@@ -282,9 +282,9 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	 * Observer Pattern: Subscribe to filter changes
 	 */
 	private setupReactiveStreams(): void {
-		// Subscribe to reactive filter service (with debounce)
-		this.reactiveFilterService.filter$.pipe(untilDestroyed(this)).subscribe((filter) => {
-			// The form's own filter comes back late: the form shows it already, or a newer choice it would undo
+		// At once, without a delay: a filter shown late would undo what was chosen in the meantime
+		this.reactiveFilterService.filterImmediate$.pipe(untilDestroyed(this)).subscribe((filter) => {
+			// The form's own filter: written back, it would undo what a filter leaves out, such as a space being typed
 			if (filter === this.ownFilter) {
 				return;
 			}

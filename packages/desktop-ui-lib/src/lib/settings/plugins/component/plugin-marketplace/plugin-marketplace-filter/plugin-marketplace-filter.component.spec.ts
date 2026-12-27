@@ -86,6 +86,29 @@ describe('PluginMarketplaceFilterComponent', () => {
 		expect(after(() => undefined)).toMatchObject({ search: 'time', status: [PluginStatus.ACTIVE] });
 	});
 
+	it('keeps a space typed between two words', () => {
+		for (const text of ['time ', 'tracker']) {
+			after(() => component.filterForm.patchValue({ search: component.filterForm.value.search + text }));
+		}
+		expect(component.filterForm.value.search).toBe('time tracker');
+		expect(emitted.map(({ search }) => search)).toEqual(['time', 'time tracker']);
+	});
+
+	it('keeps what is chosen as soon as the marketplace opens', () => {
+		const opened = createComponent(new ReactiveFilterStateService());
+		opened.ngOnInit();
+		jest.advanceTimersByTime(50);
+		opened.filterForm.patchValue({ sortBy: 'name', sortDirection: 'asc', priceRange: { min: 0, max: 0 } });
+		jest.advanceTimersByTime(1000);
+
+		expect(opened.filterForm.value).toMatchObject({
+			sortBy: 'name',
+			sortDirection: 'asc',
+			priceRange: { min: 0, max: 0 }
+		});
+		opened.ngOnDestroy();
+	});
+
 	describe('Clear', () => {
 		const cleared = { sortBy: 'downloadCount', sortDirection: 'desc' };
 
@@ -109,13 +132,27 @@ describe('PluginMarketplaceFilterComponent', () => {
 			expect(calls).toEqual(['clear', 'filter']);
 		});
 
-		it.each(['tracker', 'time'])('keeps "%s" typed right after it', (search) => {
+		it('keeps what is typed right after it', () => {
 			component.clearAllFilters();
 			jest.advanceTimersByTime(100);
-			const last = after(() => component.filterForm.patchValue({ search }));
 
-			expect(last).toEqual({ ...cleared, search });
-			expect(component.filterForm.value).toMatchObject({ ...cleared, search, status: [] });
+			expect(after(() => component.filterForm.patchValue({ search: 'tracker' }))).toEqual({
+				...cleared,
+				search: 'tracker'
+			});
+			expect(component.filterForm.value).toMatchObject({ ...cleared, search: 'tracker', status: [] });
+		});
+
+		it('applies the only filter there was again when it is typed right after it', () => {
+			after(() => component.clearAllFilters());
+			after(() => component.filterForm.patchValue({ search: 'time' }));
+			component.clearAllFilters();
+			jest.advanceTimersByTime(100);
+
+			expect(after(() => component.filterForm.patchValue({ search: 'time' }))).toEqual({
+				...cleared,
+				search: 'time'
+			});
 		});
 	});
 
