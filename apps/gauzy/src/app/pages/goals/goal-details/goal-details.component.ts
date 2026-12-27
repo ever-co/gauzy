@@ -20,6 +20,7 @@ import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { TranslateService } from '@ngx-translate/core';
 import { ToastrService } from '@gauzy/ui-core/core';
 import { GoalDeleteConfirmComponent } from '../delete-confirm/delete-confirm.component';
+import { goalOwnerUser } from '../goal-owner-user';
 import { KeyResultUpdateComponent } from '../keyresult-update/keyresult-update.component';
 import { KeyResultDetailsComponent } from '../keyresult-details/keyresult-details.component';
 
@@ -178,9 +179,7 @@ export class GoalDetailsComponent extends TranslationBaseComponent implements On
 				this.ownerName = undefined;
 			}
 			// The Goals page reads the owner's user with the objective; the request is only for a goal without it.
-			const user =
-				goal.ownerEmployee.user ??
-				(await firstValueFrom(this.employeeService.getEmployeeById(goal.ownerEmployee.id, ['user']))).user;
+			const user = await goalOwnerUser(goal.ownerEmployee, this.employeeService);
 			// Another objective was picked while the owner was read: its own read sets the header.
 			if (this.goal !== goal) {
 				return;
