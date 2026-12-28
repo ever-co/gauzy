@@ -8,13 +8,15 @@ import {
 	Param,
 	Post,
 	Put,
+	Query,
 	UseGuards,
 	UsePipes
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ID } from '@gauzy/contracts';
+import { ID, IPagination } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
+	BaseQueryDTO,
 	CrudController,
 	FeatureFlagGuard,
 	PermissionGuard,
@@ -39,6 +41,26 @@ import { CollectionService } from './collection.service';
 export class CollectionController extends CrudController<Collection> {
 	constructor(private readonly collectionService: CollectionService) {
 		super(collectionService);
+	}
+
+	/**
+	 * Lists the collections the caller reaches, narrowed by the filter of the query.
+	 *
+	 * Declared here because the base class binds no query to its `filter`: a stated `where[organizationId]` was
+	 * dropped without a word, and a tenant admin, who reaches every organization of the tenant, was answered with the
+	 * collections of all of them. A request without a `where` still lists everything the caller reaches, so a filter
+	 * that is not there is not refused.
+	 *
+	 * @param filter The criterion, the page and the order, as the query states them.
+	 * @returns The collections and how many there are.
+	 */
+	@ApiOperation({ summary: 'List collections' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Collections retrieved', type: Collection, isArray: true })
+	@Permissions(catalogPermission(CATALOG_PERMISSION_VALUES.COLLECTIONS_VIEW))
+	@Get()
+	@UseValidationPipe({ transform: true, skipMissingProperties: true })
+	async findAll(@Query() filter: BaseQueryDTO<Collection>): Promise<IPagination<Collection>> {
+		return this.collectionService.findAll(filter);
 	}
 
 	/**
