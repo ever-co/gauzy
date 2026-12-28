@@ -53,7 +53,7 @@ export class ProductPublicationComponent {
 			this.productId();
 			untracked(() => {
 				this.rows.clear();
-				this.change.forget();
+				this.change.startOver();
 				this.load();
 			});
 		});
@@ -70,7 +70,7 @@ export class ProductPublicationComponent {
 			? this.api.publishProduct(productId, channelIds)
 			: this.api.unpublishProduct(productId, channelIds);
 		this.change.run(request, (rows) => {
-			if (this.productId() === productId) this.rows.answer.set(rows);
+			if (this.productId() === productId) this.rows.put(rows);
 		});
 	}
 }

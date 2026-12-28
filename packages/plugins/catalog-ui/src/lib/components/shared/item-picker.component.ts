@@ -19,6 +19,7 @@ import { ICatalogItem, ICatalogVariant } from '../../models/catalog.model';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { CatalogContextService } from '../../services/catalog-context.service';
 import { CatalogListsService, findItems } from '../../services/catalog-lists.service';
+import { CatalogInactiveDirective } from './catalog-inactive.directive';
 import { CatalogNoticeComponent } from './catalog-notice.component';
 import { CatalogThumbComponent } from './catalog-thumb.component';
 import { variantLabel } from './variant-label';
@@ -38,7 +39,15 @@ export interface IPicked {
 @Component({
 	selector: 'ngx-item-picker',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [CatalogNoticeComponent, CatalogThumbComponent, FormsModule, NbButtonModule, NbInputModule, TranslatePipe],
+	imports: [
+		CatalogInactiveDirective,
+		CatalogNoticeComponent,
+		CatalogThumbComponent,
+		FormsModule,
+		NbButtonModule,
+		NbInputModule,
+		TranslatePipe
+	],
 	templateUrl: './item-picker.component.html',
 	styleUrl: './item-picker.component.scss'
 })
@@ -52,6 +61,8 @@ export class ItemPickerComponent {
 	readonly wantsVariant = input(false);
 	/** The items, or the variants, that are in the list already: shown, and not offered again. */
 	readonly taken = input<readonly ID[]>([]);
+	/** The last pick is being saved. The next one waits for it. */
+	readonly busy = input(false);
 	readonly picked = output<IPicked>();
 
 	protected readonly id = `item-picker-${++pickers}`;
@@ -69,6 +80,9 @@ export class ItemPickerComponent {
 	protected readonly nothingFound = computed(
 		() => !!this.text().trim() && !!this.read.answer() && !this.found().length
 	);
+
+	/** Something was typed before the items were there. */
+	protected readonly isWaiting = computed(() => !!this.text().trim() && this.read.loading() && !this.read.answer());
 
 	constructor() {
 		// Another organization has other items.
@@ -99,13 +113,13 @@ export class ItemPickerComponent {
 			this.opened.set(item);
 			this.variants.clear();
 			this.variants.start(this.api.variants(item.id));
-		} else if (!this.isTaken(item.id)) {
-			this.picked.emit({ item });
+		} else {
+			this.pick({ item }, item.id);
 		}
 	}
 
 	protected chooseVariant(item: ICatalogItem, variant: ICatalogVariant): void {
-		if (!this.isTaken(variant.id)) this.picked.emit({ item, variant });
+		this.pick({ item, variant }, variant.id);
 	}
 
 	/** Back from the variants of an item to the items found. */
@@ -116,5 +130,9 @@ export class ItemPickerComponent {
 
 	protected labelOf(variant: ICatalogVariant, index: number): string {
 		return variantLabel(variant) || `#${index + 1}`;
+	}
+
+	private pick(picked: IPicked, id: ID): void {
+		if (!this.busy() && !this.isTaken(id)) this.picked.emit(picked);
 	}
 }

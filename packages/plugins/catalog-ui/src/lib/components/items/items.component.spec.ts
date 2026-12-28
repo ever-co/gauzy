@@ -3,10 +3,10 @@ jest.mock('@gauzy/ui-core/shared', () => jest.requireActual('../../testing/ui-co
 
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { ImageAssetService } from '@gauzy/ui-core/core';
-import { ICatalogItem, ICatalogScope, PublicationStatus } from '../../models/catalog.model';
+import { ICatalogItem, ICatalogScope, ICatalogVariant, PublicationStatus } from '../../models/catalog.model';
 import {
 	ALL_PERMISSIONS,
 	answering,
@@ -87,7 +87,7 @@ describe('One item', () => {
 			channels: jest.fn(() => of(CHANNELS)),
 			productChannels: jest.fn(() => of(ON_WEB)),
 			relations: jest.fn(() => of([])),
-			variants: jest.fn(() =>
+			variants: jest.fn<Observable<ICatalogVariant[]>, unknown[]>(() =>
 				of([
 					{ id: 'red', productId: 'mug', options: [{ id: 'o1', name: 'Red' }] },
 					{ id: 'blue', productId: 'mug', options: [{ id: 'o2', name: 'Blue' }] }
@@ -164,6 +164,40 @@ describe('One item', () => {
 		for (const part of ['name', 'channels', 'picker-search', 'variants']) expect(page.find(part)).toBeNull();
 	});
 
+	describe('for a person who may not see the inventory', () => {
+		function openNameless(variants: ICatalogVariant[]) {
+			const opened = open();
+			opened.api.item.mockReturnValue(throwError(() => apiError(403)));
+			opened.api.variants.mockReturnValue(of(variants));
+			opened.params.next(convertToParamMap({ productId: 'lamp' }));
+			opened.page.settle();
+			return opened;
+		}
+
+		it('has no name, and everything else works', () => {
+			const { api, page } = openNameless([{ id: 'red', organizationId: 'org-1', productId: 'lamp' }]);
+			expect(page.text('notice')).toBe('You need the permission to view the inventory to see the items by name');
+			expect(page.find('name')).toBeNull();
+			expect(api.productChannels).toHaveBeenLastCalledWith('lamp');
+			expect(api.relations).toHaveBeenLastCalledWith('lamp');
+			expect(textOf(page.find('channel-web'))).toContain('Published');
+			page.click('variant-red');
+			expect(api.variantChannels).toHaveBeenLastCalledWith('red');
+		});
+
+		it('is not there when its variants belong to another organization', () => {
+			const { page } = openNameless([{ id: 'red', organizationId: 'org-2', productId: 'lamp' }]);
+			expect(page.find('notice')?.getAttribute('data-reason')).toBe('missing');
+			for (const part of ['channels', 'picker-search', 'variants']) expect(page.find(part)).toBeNull();
+		});
+
+		it('stays closed while nothing says whose it is', () => {
+			const { page } = openNameless([]);
+			expect(page.find('notice')?.getAttribute('data-reason')).toBe('permission');
+			for (const part of ['channels', 'picker-search', 'variants']) expect(page.find(part)).toBeNull();
+		});
+	});
+
 	it('does not lead a person to the inventory who may not edit it there', () => {
 		const { page } = open({}, [PermissionsEnum.PRODUCTS_VIEW, PermissionsEnum.CHANNELS_VIEW]);
 		expect(page.find('inventory')).toBeNull();
@@ -180,6 +214,11 @@ describe('The menu of the catalog', () => {
 	it('names only the items for a person with no more than the permission to view products', () => {
 		const { el } = render(CatalogShellComponent, { permissions: [PermissionsEnum.PRODUCTS_VIEW] });
 		expect(sections(el)).toEqual(['Items']);
+	});
+
+	it('does not name the items for a person who may not view products', () => {
+		const { el } = render(CatalogShellComponent, { permissions: [PermissionsEnum.COLLECTIONS_VIEW] });
+		expect(sections(el)).toEqual(['Collections']);
 	});
 
 	it('asks for one organization while all of them are chosen', () => {

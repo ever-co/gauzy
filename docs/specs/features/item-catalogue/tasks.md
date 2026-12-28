@@ -379,7 +379,7 @@ Every functional requirement of `spec.md` §3 and the tasks that implement it; e
 | FR-1 | §3.1 Access, gates and screens | T8, T30 |
 | FR-2 | §3.1 Access, gates and screens | T2, T8 |
 | FR-3 | §3.1 Access, gates and screens | T2 |
-| FR-4 | §3.1 Access, gates and screens | T31 |
+| FR-4 | §3.1 Access, gates and screens | T31 (all but the rule preview) |
 | FR-5 | §3.2 Item master | T3, T32 |
 | FR-6 | §3.2 Item master | T7, T50 |
 | FR-7 | §3.2 Item master | T50 |

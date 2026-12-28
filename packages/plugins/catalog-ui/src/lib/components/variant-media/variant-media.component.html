@@ -62,4 +62,11 @@
 		</label>
 	}
 }
+<div role="alert">
+	@if (notUploaded().length) {
+		<p class="field-problem not-uploaded" data-test="not-uploaded">
+			{{ 'CATALOG.MEDIA.NOT_UPLOADED' | translate: { files: notUploaded().join(', ') } }}
+		</p>
+	}
+</div>
 <ngx-catalog-refused [change]="change"></ngx-catalog-refused>

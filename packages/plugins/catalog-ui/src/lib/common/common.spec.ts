@@ -17,6 +17,16 @@ describe('CatalogRead', () => {
 		expect(read.answer()).toBe('new');
 	});
 
+	it('keeps what a change was answered over a read that began before it', () => {
+		const read = new CatalogRead<string>();
+		const slow = new Subject<string>();
+		read.start(slow);
+		read.put('changed');
+		slow.next('before the change');
+		expect(read.answer()).toBe('changed');
+		expect(read.loading()).toBe(false);
+	});
+
 	it.each([
 		[500, 'failed', 'before'],
 		[0, 'failed', 'before'],
@@ -52,6 +62,24 @@ describe('CatalogChange', () => {
 		expect(change.refused()).toBe(false);
 		second.next('saved');
 		expect(done.mock.calls).toEqual([['saved']]);
+	});
+
+	it('is finished after its panel shows something else, without a word there or keeping the next one waiting', () => {
+		const change = new CatalogChange();
+		const done = jest.fn();
+		const [refused, saved, next] = [new Subject<string>(), new Subject<string>(), new Subject<string>()];
+		change.run(refused, done);
+		change.startOver();
+		change.run(saved, done);
+		refused.error(failure(400, 'Not this one.'));
+		expect([change.saving(), change.refused(), change.detail()]).toEqual([true, false, null]);
+		change.startOver();
+		change.run(next, done);
+		saved.next('saved');
+		expect(done.mock.calls).toEqual([['saved']]);
+		expect(change.saving()).toBe(true);
+		next.error(failure(400, 'This one.'));
+		expect([change.saving(), change.detail()]).toEqual([false, 'This one.']);
 	});
 
 	it('is finished after its page was left, and leads nowhere then', () => {

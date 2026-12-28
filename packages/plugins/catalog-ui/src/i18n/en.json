@@ -94,7 +94,8 @@
 		"MAKE_PRIMARY": "Make main",
 		"NO_PREVIEW": "No preview",
 		"NONE": "This variant has no images of its own",
-		"UPLOAD": "Upload images"
+		"UPLOAD": "Upload images",
+		"NOT_UPLOADED": "Not uploaded: {{files}}"
 	},
 	"TAGS": {
 		"TITLE": "Tags",

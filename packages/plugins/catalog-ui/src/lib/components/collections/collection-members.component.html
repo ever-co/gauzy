@@ -36,6 +36,7 @@
 			[labelKey]="kind() === 'variants' ? 'CATALOG.COLLECTIONS.ADD_VARIANT' : 'CATALOG.COLLECTIONS.ADD_ITEM'"
 			[wantsVariant]="kind() === 'variants'"
 			[taken]="taken()"
+			[busy]="change.saving()"
 			(picked)="add($event)"
 		></ngx-item-picker>
 	}

@@ -35,7 +35,7 @@
     text-align: start;
     cursor: pointer;
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
       background: $hover;
     }
 
@@ -44,7 +44,8 @@
       outline-offset: -2px;
     }
 
-    &:disabled {
+    &:disabled,
+    &[aria-disabled='true'] {
       color: $muted;
       cursor: default;
     }

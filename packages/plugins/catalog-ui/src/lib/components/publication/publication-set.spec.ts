@@ -40,4 +40,15 @@ describe('ownPublications', () => {
 			{ channelId: 'b2b', status: DRAFT }
 		]);
 	});
+
+	it('keeps a channel the item is published on that was opened after the list was read', () => {
+		const itemRows = [
+			{ channelId: 'new', status: ACTIVE },
+			{ channelId: 'old', status: ARCHIVED }
+		];
+		expect(ownPublications([CHANNELS[0]], itemRows)).toEqual([
+			{ channelId: 'web', status: DRAFT },
+			{ channelId: 'new', status: ACTIVE }
+		]);
+	});
 });

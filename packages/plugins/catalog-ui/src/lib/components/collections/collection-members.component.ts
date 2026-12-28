@@ -71,7 +71,7 @@ export class CollectionMembersComponent {
 			this.kind();
 			untracked(() => {
 				this.read.clear();
-				this.change.forget();
+				this.change.startOver();
 				this.load();
 			});
 		});
@@ -102,7 +102,7 @@ export class CollectionMembersComponent {
 			switchMap((members) => this.replaced(collectionId, next(members.map(({ id }) => id))))
 		);
 		this.change.run(request, (members) => {
-			if (this.collectionId() === collectionId) this.read.answer.set(members);
+			if (this.collectionId() === collectionId) this.read.put(members);
 		});
 	}
 

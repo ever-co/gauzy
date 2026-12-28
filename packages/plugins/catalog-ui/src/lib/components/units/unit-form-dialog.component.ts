@@ -63,7 +63,9 @@ export class UnitFormDialogComponent implements OnInit, IUnitFormInput {
 		code: ['', [filledIn, Validators.maxLength(32)]],
 		name: ['', [filledIn, Validators.maxLength(64)]],
 		symbol: ['', Validators.maxLength(16)],
-		factor: ['', factorIn],
+		// The factor a unit came with is always valid: a big one is answered rounded up, out of the range, and it is not
+		// sent while nobody changes it.
+		factor: ['', (field: AbstractControl) => (this.isOwnFactor(field.value) ? null : factorIn(field))],
 		decimalPlaces: [0]
 	});
 
@@ -84,7 +86,7 @@ export class UnitFormDialogComponent implements OnInit, IUnitFormInput {
 	/** A unit in use gets another meaning, which holds for what is entered from then on: worth saying before it is saved. */
 	protected changesMeaning(): boolean {
 		const { factor } = this.form.controls;
-		return !!this.unit && factor.valid && typedFactor(factor.value) !== plainFactor(this.unit.factor);
+		return !!this.unit && factor.valid && !this.isOwnFactor(factor.value);
 	}
 
 	protected hasProblem(control: 'code' | 'name' | 'factor'): boolean {
@@ -113,5 +115,10 @@ export class UnitFormDialogComponent implements OnInit, IUnitFormInput {
 
 	protected cancel(): void {
 		this.ref.close();
+	}
+
+	/** Whether a typed factor is the one the unit has, however many zeros are written after it. */
+	private isOwnFactor(typed: string | null): boolean {
+		return !!this.unit && plainFactor(typedFactor(String(typed ?? ''))) === plainFactor(this.unit.factor);
 	}
 }

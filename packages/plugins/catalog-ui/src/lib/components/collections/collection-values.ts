@@ -20,10 +20,14 @@ export function toFieldTime(moment: string | Date | null | undefined): string {
 }
 
 /**
- * The moment a `datetime-local` field names, as the API takes it. A field that still says what it was filled with
- * names the moment it was filled from: the field holds no seconds, and an hour that comes twice in autumn only once.
+ * The moment a `datetime-local` field names. A field that still says what it was filled with names the moment it was
+ * filled from: the field holds no seconds, and an hour that comes twice in autumn only once.
  */
+export function momentIn(text: string, filledFrom?: string | Date | null): Date {
+	return new Date(filledFrom && text === toFieldTime(filledFrom) ? filledFrom : text);
+}
+
+/** The moment a `datetime-local` field names, as the API takes it. */
 export function fromFieldTime(text: string, filledFrom?: string | Date | null): string | null {
-	if (!text) return null;
-	return new Date(filledFrom && text === toFieldTime(filledFrom) ? filledFrom : text).toISOString();
+	return text ? momentIn(text, filledFrom).toISOString() : null;
 }

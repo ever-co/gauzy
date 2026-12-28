@@ -1,8 +1,8 @@
 jest.mock('@gauzy/ui-core/core', () => jest.requireActual('../../testing/ui-core-stubs').coreStubs());
 
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
-import { IChannelPublication, PublicationStatus } from '../../models/catalog.model';
+import { ICatalogChannel, IChannelPublication, PublicationStatus } from '../../models/catalog.model';
 import { ALL_PERMISSIONS, answering, apiError, CHANNELS, render, textOf } from '../../testing/catalog-fixtures';
 import { ProductPublicationComponent } from './product-publication.component';
 import { VariantPublicationComponent } from './variant-publication.component';
@@ -63,6 +63,24 @@ describe('The channels of an item', () => {
 		page.click('toggle', page.find('channel-pos'));
 		page.click('toggle', page.find('channel-b2b'));
 		expect(api.publishProduct).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps showing a change over an answer that was on its way before it', () => {
+		const channels = jest.fn<Observable<ICatalogChannel[]>, []>(() => throwError(() => apiError(500)));
+		const productChannels = jest.fn<Observable<IChannelPublication[]>, []>(() => of(ON_WEB));
+		const unpublishProduct = answering([{ channelId: 'web', status: ARCHIVED }]);
+		const page = render(ProductPublicationComponent, {
+			api: { channels, productChannels, unpublishProduct },
+			inputs: { productId: 'mug' }
+		});
+		const late = new Subject<IChannelPublication[]>();
+		channels.mockReturnValue(of(CHANNELS));
+		productChannels.mockReturnValue(late);
+		page.click('retry');
+		page.click('toggle', page.find('channel-web'));
+		late.next(ON_WEB);
+		page.settle();
+		expect(textOf(page.find('channel-web'))).toContain('Unpublished');
 	});
 
 	it('keeps the state on screen and says why when the API refuses', () => {
@@ -166,6 +184,17 @@ describe('The channels of a variant', () => {
 			{ channelId: 'pos', status: ACTIVE },
 			{ channelId: 'web', status: ARCHIVED }
 		]);
+	});
+
+	it('goes on following its item when somebody else made it do so meanwhile', () => {
+		const { api, page } = open([
+			{ channelId: 'web', status: ACTIVE },
+			{ channelId: 'pos', status: ACTIVE }
+		]);
+		api.variantChannels.mockReturnValue(of([]));
+		page.click('toggle', page.find('channel-web'));
+		expect(api.replaceVariantChannels).not.toHaveBeenCalled();
+		expect(page.text('variant-mode')).toBe('Sold wherever the item is published');
 	});
 
 	it('follows its item again once its own channels are gone', () => {

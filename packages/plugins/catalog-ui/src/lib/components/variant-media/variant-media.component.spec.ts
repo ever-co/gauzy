@@ -5,7 +5,7 @@ import { of } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { ImageAssetService } from '@gauzy/ui-core/core';
 import { IVariantMedia } from '../../models/catalog.model';
-import { ALL_PERMISSIONS, render, SCOPE } from '../../testing/catalog-fixtures';
+import { ALL_PERMISSIONS, apiError, render, SCOPE } from '../../testing/catalog-fixtures';
 import { VariantMediaComponent } from './variant-media.component';
 
 function media(imageAssetId: string, position: number, isPrimary = false): IVariantMedia {
@@ -62,14 +62,40 @@ describe('The images of a variant', () => {
 		expect(page.find('primary', page.find('image-back') as Element)).not.toBeNull();
 	});
 
-	it('are uploaded into the image library and added at the end', async () => {
-		const { api, assets, page, order } = open([media('front', 0, true)]);
-		const field = page.find('upload') as HTMLInputElement;
+	/** Chooses two files for upload. */
+	async function choose(page: ReturnType<typeof open>['page']): Promise<File[]> {
 		const files = [new File(['x'], 'side.png'), new File(['y'], 'top.png')];
-		Object.defineProperty(field, 'files', { value: files });
+		const field = page.find('upload') as HTMLInputElement;
+		Object.defineProperty(field, 'files', { value: files, configurable: true });
 		field.dispatchEvent(new Event('change'));
 		await page.fixture.whenStable();
 		page.settle();
+		return files;
+	}
+
+	it('are added when they arrive although another one does not, which is named', async () => {
+		const { api, assets, page, order } = open([media('front', 0, true)]);
+		assets.upload.mockRejectedValueOnce(apiError(413, 'Too big.'));
+		await choose(page);
+		expect(api.replaceVariantMedia).toHaveBeenCalledWith('mug-red', ['front', 'new-top.png'], 'front');
+		expect(order()).toEqual(['front', 'new-top.png']);
+		expect(page.text('not-uploaded')).toBe('Not uploaded: side.png');
+		page.click('down', page.find('image-front'));
+		expect(page.find('not-uploaded')).toBeNull();
+	});
+
+	it('stay as they were, with the reason, when none arrives', async () => {
+		const { api, assets, page, order } = open([media('front', 0, true)]);
+		assets.upload.mockRejectedValue(apiError(413, 'Too big.'));
+		await choose(page);
+		expect(api.replaceVariantMedia).not.toHaveBeenCalled();
+		expect(order()).toEqual(['front']);
+		expect(page.text('refused')).toBe('The change was not saved. Too big.');
+	});
+
+	it('are uploaded into the image library and added at the end', async () => {
+		const { api, assets, page, order } = open([media('front', 0, true)]);
+		const files = await choose(page);
 		expect(assets.upload).toHaveBeenCalledWith(files[0], 'product_variants', SCOPE);
 		expect(api.replaceVariantMedia).toHaveBeenCalledWith(
 			'mug-red',

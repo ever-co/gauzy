@@ -180,6 +180,26 @@ describe('The form of a unit', () => {
 		expect(api.update).toHaveBeenCalledWith('unit-bag', { name: 'Bag', symbol: '', decimalPlaces: 0 });
 	});
 
+	it('takes a new name for a unit whose factor is answered bigger than one may be typed', () => {
+		// 999999999999.999999999999 as the API answers it.
+		const { api, page, save } = open({ ...BAG, factor: 1000000000000 as unknown as string });
+		page.type('name', 'Bag');
+		save();
+		expect(api.update).toHaveBeenCalledWith('unit-bag', { name: 'Bag', symbol: '', decimalPlaces: 0 });
+		page.type('factor', '2000000000000');
+		save();
+		expect(page.find('factor-problem')).not.toBeNull();
+		expect(api.update).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(['25000.00', '25000,0'])('takes %j for the factor it has', (typed) => {
+		const { api, page, save } = open(BAG);
+		page.type('factor', typed);
+		expect(page.find('factor-warning')).toBeNull();
+		save();
+		expect(api.update).toHaveBeenCalledWith('unit-bag', expect.not.objectContaining({ factor: expect.anything() }));
+	});
+
 	it('offers and sends no factor for the unit its family is measured in', () => {
 		const { api, page, save } = open(GRAM);
 		expect(page.find('factor')).toBeNull();

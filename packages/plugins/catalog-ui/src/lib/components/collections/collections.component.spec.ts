@@ -3,9 +3,15 @@ jest.mock('@gauzy/ui-core/shared', () => jest.requireActual('../../testing/ui-co
 
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
-import { CollectionType, ICatalogCollection, ICollectionChange, PublicationStatus } from '../../models/catalog.model';
+import {
+	CollectionType,
+	ICatalogCollection,
+	ICatalogItem,
+	ICollectionChange,
+	PublicationStatus
+} from '../../models/catalog.model';
 import {
 	ALL_PERMISSIONS,
 	apiError,
@@ -17,6 +23,7 @@ import {
 	SCOPE,
 	textOf
 } from '../../testing/catalog-fixtures';
+import { CatalogListsService } from '../../services/catalog-lists.service';
 import { CollectionFormComponent } from './collection-form.component';
 import { CollectionsComponent } from './collections.component';
 
@@ -36,7 +43,7 @@ function catalogApi(collections: ICatalogCollection[]) {
 		}));
 	return {
 		sets,
-		items: jest.fn(() => of(ITEMS)),
+		items: jest.fn<Observable<ICatalogItem[]>, unknown[]>(() => of(ITEMS)),
 		channels: jest.fn(() => of(CHANNELS)),
 		collections: jest.fn(() => of([...collections])),
 		createCollection: jest.fn((_scope: object, change: ICollectionChange) => {
@@ -199,6 +206,26 @@ describe('The collections', () => {
 		expect(router.url).toBe('/?collection=hats');
 	});
 
+	it('say why one was not deleted beside that one only', async () => {
+		const { api, page, settled } = await open('?collection=winter');
+		api.deleteCollection.mockReturnValue(throwError(() => apiError(500, 'Not now.')));
+		page.click('delete');
+		expect(page.text('refused')).toContain('Not now.');
+		page.click('node-summer');
+		await settled();
+		expect(page.find('refused')).toBeNull();
+
+		const deleting = new Subject<null>();
+		api.deleteCollection.mockReturnValue(deleting);
+		page.click('delete');
+		page.click('node-winter');
+		await settled();
+		deleting.error(apiError(500, 'Too late.'));
+		page.settle();
+		expect(page.text('chosen')).toBe('Winter');
+		expect(page.find('refused')).toBeNull();
+	});
+
 	it('are only shown to a person who may not change them', async () => {
 		const { page } = await open('?collection=winter', undefined, [
 			PermissionsEnum.PRODUCTS_VIEW,
@@ -247,6 +274,31 @@ describe('The form of a collection', () => {
 		);
 	});
 
+	it('takes an end later in the minute it starts in', async () => {
+		const startsAt = '2027-01-01T09:30:15.000Z';
+		const endsAt = '2027-01-01T09:30:45.000Z';
+		const { api, page } = await open('?collection=winter', [{ ...WINTER, startsAt, endsAt }]);
+		page.type('name', 'Flash sale');
+		page.find('collection-form')?.dispatchEvent(new Event('submit'));
+		expect(page.find('ends-problem')).toBeNull();
+		expect(api.updateCollection).toHaveBeenCalledWith('winter', expect.objectContaining({ startsAt, endsAt }));
+	});
+
+	it('takes no more text while a new collection is being made, and goes on when it is refused', async () => {
+		const { api, page } = await open('?collection=new');
+		const making = new Subject<ICatalogCollection>();
+		api.createCollection.mockReturnValue(making);
+		const field = (test: string) => page.find(test) as HTMLInputElement;
+		page.type('name', 'Clearance');
+		page.find('collection-form')?.dispatchEvent(new Event('submit'));
+		page.settle();
+		expect([field('name').disabled, field('description').disabled]).toEqual([true, true]);
+		making.error(apiError(400, 'This link is taken.'));
+		page.settle();
+		expect([field('name').disabled, field('name').value]).toEqual([false, 'Clearance']);
+		expect(textOf(page.find('collection-form'))).toContain('This link is taken.');
+	});
+
 	it('keeps what was typed while it was being saved', async () => {
 		const { api, page, settled } = await open('?collection=winter');
 		const description = () => (page.find('description') as HTMLTextAreaElement).value;
@@ -291,6 +343,53 @@ describe('The members of a collection', () => {
 		page.settle();
 		expect(api.replaceCollectionProducts).toHaveBeenCalledWith('winter', ['mug', 'lamp', 'chair']);
 		expect(names(page.find('members-products'))).toEqual(['Enamel mug', 'Desk lamp', 'Oak chair']);
+	});
+
+	it('get the next item only once the last one is saved', async () => {
+		const { api, page } = await open('?collection=winter');
+		const saving = new Subject<{ productId: string; position: number }[]>();
+		api.replaceCollectionProducts.mockReturnValueOnce(saving);
+		page.type('picker-search', 'oak');
+		const [chair, table] = [...(page.find('picker-matches')?.querySelectorAll('button') ?? [])];
+		chair.click();
+		page.settle();
+		expect(table.getAttribute('aria-disabled')).toBe('true');
+		table.click();
+		expect(api.replaceCollectionProducts).toHaveBeenCalledTimes(1);
+		saving.next(['mug', 'lamp', 'chair'].map((productId, position) => ({ productId, position })));
+		page.settle();
+		expect(table.getAttribute('aria-disabled')).toBe('false');
+	});
+
+	it('are searched only once they are there, and the picker says that it waits for them', async () => {
+		const { api, page, settled } = await open('');
+		const reading = new Subject<ICatalogItem[]>();
+		api.items.mockReturnValue(reading);
+		TestBed.inject(CatalogListsService).forget();
+		page.click('node-winter');
+		await settled();
+		const picker = page.el.querySelector('ngx-item-picker') as HTMLElement;
+		expect(page.find('loading', picker)).toBeNull();
+		page.type('picker-search', 'oak');
+		expect(page.find('loading', picker)).not.toBeNull();
+		reading.next(ITEMS);
+		page.settle();
+		expect(page.find('loading', picker)).toBeNull();
+		expect(names(page.find('picker-matches'))).toEqual(['Oak chair', 'Oak table']);
+	});
+
+	it('of one collection can be changed while those of another are being saved', async () => {
+		const { api, page, settled } = await open('?collection=winter');
+		const saving = new Subject<never>();
+		api.replaceCollectionProducts.mockReturnValueOnce(saving);
+		page.click('remove', page.find('members-products'));
+		page.click('node-summer');
+		await settled();
+		page.click('remove', page.find('members-products'));
+		expect(api.replaceCollectionProducts).toHaveBeenLastCalledWith('summer', ['lamp']);
+		saving.error(apiError(500, 'Winter was not saved.'));
+		page.settle();
+		expect(page.find('refused')).toBeNull();
 	});
 
 	it('change places, and leave', async () => {

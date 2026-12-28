@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { NbButtonModule, NbCheckboxModule, NbInputModule, NbSelectModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ID } from '@gauzy/contracts';
@@ -10,7 +10,7 @@ import { CatalogContextService } from '../../services/catalog-context.service';
 import { CatalogInactiveDirective } from '../shared/catalog-inactive.directive';
 import { CatalogRefusedComponent } from '../shared/catalog-refused.component';
 import { ICollectionNode } from './collection-tree';
-import { fromFieldTime, slugOf, toFieldTime } from './collection-values';
+import { fromFieldTime, momentIn, slugOf, toFieldTime } from './collection-values';
 
 const STATUSES: readonly PublicationStatus[] = Object.values(PublicationStatus);
 
@@ -25,10 +25,16 @@ function filledIn({ value }: { value: unknown }): ValidationErrors | null {
 	return typeof value === 'string' && value.trim() ? null : { required: true };
 }
 
-/** An end before the start leaves no time in which the collection is shown. */
-function endsAfterStart(form: { value: { startsAt?: string; endsAt?: string } }): ValidationErrors | null {
-	const { startsAt, endsAt } = form.value;
-	return startsAt && endsAt && endsAt <= startsAt ? { ends: true } : null;
+/**
+ * An end before the start leaves no time in which the collection is shown. The moments are compared, not the texts of
+ * the fields: two moments of one minute read the same there.
+ */
+function endsAfterStart(
+	{ startsAt, endsAt }: { startsAt?: string; endsAt?: string },
+	collection: ICatalogCollection | null
+): ValidationErrors | null {
+	if (!startsAt || !endsAt) return null;
+	return momentIn(endsAt, collection?.endsAt) <= momentIn(startsAt, collection?.startsAt) ? { ends: true } : null;
 }
 
 /** What a collection is called, where it stands in the tree and when it is shown. */
@@ -79,7 +85,7 @@ export class CollectionFormComponent {
 			endsAt: [''],
 			isFeatured: [false]
 		},
-		{ validators: (form) => endsAfterStart(form as FormGroup) }
+		{ validators: ({ value }) => endsAfterStart(value, this.collection()) }
 	);
 
 	/** The collection in the fields, and what they said when it was put there or saved. */
@@ -95,8 +101,10 @@ export class CollectionFormComponent {
 			});
 		});
 		effect(() => {
-			const mayEdit = this.mayEdit();
-			untracked(() => (mayEdit ? this.form.enable() : this.form.disable()));
+			// A new collection is opened in a form of its own once it is made, so nothing can be typed until then.
+			const isBeingMade = !this.collection() && this.change.saving();
+			const isOpen = this.mayEdit() && !isBeingMade;
+			untracked(() => (isOpen ? this.form.enable() : this.form.disable()));
 		});
 	}
 
@@ -158,7 +166,8 @@ export class CollectionFormComponent {
 	}
 
 	private fill(collection: ICatalogCollection | null, startsUnder: ID | null): void {
-		this.change.forget();
+		if (this.filled?.id === (collection?.id ?? null)) this.change.forget();
+		else this.change.startOver();
 		this.form.reset({
 			name: collection?.name ?? '',
 			slug: collection?.slug ?? '',

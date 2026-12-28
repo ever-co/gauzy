@@ -53,7 +53,7 @@ export class VariantPublicationComponent {
 			this.variantId();
 			untracked(() => {
 				this.rows.clear();
-				this.change.forget();
+				this.change.startOver();
 				this.load();
 			});
 		});
@@ -81,13 +81,17 @@ export class VariantPublicationComponent {
 	}
 
 	protected setPublished(channelIds: ID[], isPublished: boolean): void {
-		// The set is read again first: it is written whole, and somebody else may have changed another channel.
+		// The set is read again first: it is written whole, and somebody else may have changed another channel. One
+		// without rows follows its item again meanwhile. A row for this channel alone would take it off all the others,
+		// so nothing is written and the panel shows that it follows.
 		this.write((id) =>
 			this.api
 				.variantChannels(id)
 				.pipe(
 					switchMap((rows) =>
-						this.api.replaceVariantChannels(id, publicationsAfter(rows, channelIds, isPublished))
+						rows.length
+							? this.api.replaceVariantChannels(id, publicationsAfter(rows, channelIds, isPublished))
+							: of(rows)
 					)
 				)
 		);
@@ -96,7 +100,7 @@ export class VariantPublicationComponent {
 	private write(request: (variantId: ID) => Observable<IChannelPublication[]>): void {
 		const variantId = this.variantId();
 		this.change.run(request(variantId), (rows) => {
-			if (this.variantId() === variantId) this.rows.answer.set(rows);
+			if (this.variantId() === variantId) this.rows.put(rows);
 		});
 	}
 }

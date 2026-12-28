@@ -70,7 +70,7 @@ export class UnitsComponent {
 			this.context.scope();
 			untracked(() => {
 				this.read.clear();
-				this.change.forget();
+				this.change.startOver();
 				this.load();
 			});
 		});

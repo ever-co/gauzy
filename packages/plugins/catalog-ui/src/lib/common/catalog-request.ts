@@ -34,6 +34,13 @@ export class CatalogRead<T> {
 		});
 	}
 
+	/** Shows what the API answered to a change. A read that began before it knows less, so it is dropped. */
+	put(answer: T): void {
+		this.stop();
+		this.answer.set(answer);
+		this.refusal.set(null);
+	}
+
 	/** Forgets the last answer and drops the request under way: the next read is about something else. */
 	clear(): void {
 		this.stop();
@@ -66,17 +73,21 @@ export class CatalogChange {
 	readonly detail = signal<string | null>(null);
 
 	private isLeft = false;
+	/** Counts what the panel was about: a change begun for something else says nothing about what is shown now. */
+	private subject = 0;
 
 	run<T>(source: Observable<T>, done: (answer: T) => void): void {
 		if (this.saving()) return;
 		this.saving.set(true);
 		this.forget();
+		const { subject } = this;
 		source.subscribe({
 			next: (answer) => {
-				this.saving.set(false);
+				if (subject === this.subject) this.saving.set(false);
 				if (!this.isLeft) done(answer);
 			},
 			error: (error: unknown) => {
+				if (subject !== this.subject) return;
 				this.saving.set(false);
 				this.refused.set(true);
 				this.detail.set(errorMessageOf(error));
@@ -88,6 +99,16 @@ export class CatalogChange {
 	forget(): void {
 		this.refused.set(false);
 		this.detail.set(null);
+	}
+
+	/**
+	 * The panel shows something else from now on. A change under way is still finished, and `run` still calls its
+	 * `done`, but it neither keeps the next one waiting nor puts its refusal beside what it is not about.
+	 */
+	startOver(): void {
+		this.subject++;
+		this.saving.set(false);
+		this.forget();
 	}
 
 	/** The page is gone: a change that ends after this must not lead the person anywhere. */

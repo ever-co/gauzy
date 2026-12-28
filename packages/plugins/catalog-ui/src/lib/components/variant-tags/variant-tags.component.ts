@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NbButtonModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
@@ -39,22 +39,22 @@ export class VariantTagsComponent {
 	protected readonly mayEdit = inject(CatalogContextService).may(PermissionsEnum.PRODUCTS_EDIT);
 	protected readonly read = catalogRead<IVariantTag[]>();
 	protected readonly change = catalogChange();
+	private readonly saved = computed(() => tagsOf(this.read.answer() ?? []));
+	/** The tags as picked since they were saved; none while nobody picked any. */
+	private readonly draft = signal<ITag[] | null>(null);
 	/** The tags as picked, saved or not. */
-	protected readonly picked = signal<ITag[]>([]);
-	protected readonly isChanged = signal(false);
+	protected readonly picked = computed(() => this.draft() ?? this.saved());
+	protected readonly isChanged = computed(() => !!this.draft());
 
 	constructor() {
 		effect(() => {
 			this.variantId();
 			untracked(() => {
 				this.read.clear();
-				this.change.forget();
+				this.draft.set(null);
+				this.change.startOver();
 				this.load();
 			});
-		});
-		effect(() => {
-			const rows = this.read.answer() ?? [];
-			untracked(() => this.show(rows));
 		});
 	}
 
@@ -63,14 +63,14 @@ export class VariantTagsComponent {
 	}
 
 	protected pick(tags: ITag[]): void {
-		this.picked.set([...tags]);
-		this.isChanged.set(true);
+		this.draft.set([...tags]);
 	}
 
 	/** The set is read again before it is written whole, so only the tags put in or taken out here change. */
 	protected save(): void {
 		const variantId = this.variantId();
-		const shown = tagsOf(this.read.answer() ?? []).map(({ id }) => id as ID);
+		const draft = this.draft();
+		const shown = this.saved().map(({ id }) => id as ID);
 		const picked = this.picked().map(({ id }) => id as ID);
 		const request = this.api.variantTags(variantId).pipe(
 			switchMap((rows) => {
@@ -82,17 +82,25 @@ export class VariantTagsComponent {
 			})
 		);
 		this.change.run(request, (rows) => {
-			if (this.variantId() === variantId) this.read.answer.set(rows);
+			if (this.variantId() !== variantId) return;
+			const later = this.draft();
+			this.draft.set(later && later !== draft ? this.pickedOn(tagsOf(rows), picked, later) : null);
+			this.read.put(rows);
 		});
+	}
+
+	/** The saved tags with what was put in and taken out while they were being saved, which is not saved yet. */
+	private pickedOn(saved: ITag[], sent: ID[], later: ITag[]): ITag[] {
+		const isIn = (tags: ITag[], tag: ITag) => tags.some(({ id }) => id === tag.id);
+		const wasSent = ({ id }: ITag) => sent.includes(id as ID);
+		return [
+			...saved.filter((tag) => !wasSent(tag) || isIn(later, tag)),
+			...later.filter((tag) => !wasSent(tag) && !isIn(saved, tag))
+		];
 	}
 
 	protected discard(): void {
 		this.change.forget();
-		this.show(this.read.answer() ?? []);
-	}
-
-	private show(rows: readonly IVariantTag[]): void {
-		this.picked.set(tagsOf(rows));
-		this.isChanged.set(false);
+		this.draft.set(null);
 	}
 }

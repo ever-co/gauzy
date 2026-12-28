@@ -54,7 +54,7 @@ export class CollectionChannelsComponent {
 			this.collectionId();
 			untracked(() => {
 				this.rows.clear();
-				this.change.forget();
+				this.change.startOver();
 				this.load();
 			});
 		});
@@ -76,7 +76,7 @@ export class CollectionChannelsComponent {
 				)
 			);
 		this.change.run(request, (rows) => {
-			if (this.collectionId() === collectionId) this.rows.answer.set(rows);
+			if (this.collectionId() === collectionId) this.rows.put(rows);
 		});
 	}
 }

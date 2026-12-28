@@ -133,6 +133,7 @@ export type ItemNotSold = 'DISABLED' | 'DRAFT' | 'ARCHIVED';
 
 export interface ICatalogVariant {
 	id: ID;
+	organizationId?: ID | null;
 	productId?: ID;
 	internalReference?: string | null;
 	enabled?: boolean;

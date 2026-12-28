@@ -41,6 +41,7 @@
 			<ngx-item-picker
 				labelKey="CATALOG.RELATIONS.ADD"
 				[taken]="taken()"
+				[busy]="change.saving()"
 				(picked)="add($event)"
 			></ngx-item-picker>
 		</div>

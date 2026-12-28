@@ -53,12 +53,13 @@ import { CatalogContextService } from '../../services/catalog-context.service';
 })
 export class CatalogShellComponent {
 	protected readonly context = inject(CatalogContextService);
+	private readonly mayViewItems = this.context.may(PermissionsEnum.PRODUCTS_VIEW);
 	private readonly mayViewCollections = this.context.may(PermissionsEnum.COLLECTIONS_VIEW);
 	private readonly mayViewUnits = this.context.may(PermissionsEnum.UNITS_VIEW);
 
 	protected readonly home = CATALOG_LINK;
 	protected readonly pages = computed(() => [
-		{ path: CATALOG_ITEMS_PATH, titleKey: 'CATALOG.ITEMS.TITLE' },
+		...(this.mayViewItems() ? [{ path: CATALOG_ITEMS_PATH, titleKey: 'CATALOG.ITEMS.TITLE' }] : []),
 		...(this.mayViewCollections()
 			? [{ path: CATALOG_COLLECTIONS_PATH, titleKey: 'CATALOG.COLLECTIONS.TITLE' }]
 			: []),

@@ -92,7 +92,7 @@ export class ProductRelationsComponent {
 			this.productId();
 			untracked(() => {
 				this.read.clear();
-				this.change.forget();
+				this.change.startOver();
 				this.load();
 			});
 		});
@@ -139,7 +139,7 @@ export class ProductRelationsComponent {
 			switchMap(() => this.api.relations(productId))
 		);
 		this.change.run(relations, (rows) => {
-			if (this.productId() === productId) this.read.answer.set(rows);
+			if (this.productId() === productId) this.read.put(rows);
 		});
 	}
 

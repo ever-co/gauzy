@@ -19,7 +19,8 @@ export function publicationsAfter(
 
 /**
  * The first set of a variant that stops following its item: published where the item is, and a row for each channel
- * where it is not. The rows matter, because a variant without any is sold wherever its item is.
+ * where it is not. The rows matter, because a variant without any is sold wherever its item is. A channel the item is
+ * published on counts also when it was opened after the list of channels was read.
  */
 export function ownPublications(
 	channels: readonly ICatalogChannel[],
@@ -28,8 +29,8 @@ export function ownPublications(
 	const published = new Set(
 		itemRows.filter(({ status }) => status === PublicationStatus.ACTIVE).map(({ channelId }) => channelId)
 	);
-	return channels.map(({ id }) => ({
-		channelId: id,
-		status: published.has(id) ? PublicationStatus.ACTIVE : PublicationStatus.DRAFT
+	return [...new Set([...channels.map(({ id }) => id), ...published])].map((channelId) => ({
+		channelId,
+		status: published.has(channelId) ? PublicationStatus.ACTIVE : PublicationStatus.DRAFT
 	}));
 }

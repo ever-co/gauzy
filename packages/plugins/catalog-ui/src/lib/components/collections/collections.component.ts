@@ -81,6 +81,7 @@ export class CollectionsComponent {
 		() => this.nodes().find(({ collection }) => collection.id === this.address().collection) ?? null
 	);
 	protected readonly chosen = computed(() => this.chosenNode()?.collection ?? null);
+	private readonly chosenId = computed(() => this.chosen()?.id ?? null);
 	/** The address names a collection that is not there, or not any more. */
 	protected readonly isGone = computed(
 		() => !!this.address().collection && !this.isNew() && !!this.read.answer() && !this.chosen()
@@ -99,6 +100,11 @@ export class CollectionsComponent {
 				this.read.clear();
 				this.load();
 			});
+		});
+		effect(() => {
+			// What is said about one collection is not said about the next.
+			this.chosenId();
+			untracked(() => this.change.startOver());
 		});
 	}
 

@@ -17,6 +17,7 @@
 <ngx-catalog-notice
 	permissionKey="CATALOG.NOTICE.ITEMS_PERMISSION"
 	[refusal]="read.refusal()"
+	[loading]="isWaiting()"
 	(retry)="load()"
 ></ngx-catalog-notice>
 
@@ -36,7 +37,12 @@
 		<ul class="matches" data-test="picker-variants">
 			@for (variant of list; track variant.id; let index = $index) {
 				<li>
-					<button type="button" [disabled]="isTaken(variant.id)" (click)="chooseVariant(item, variant)">
+					<button
+						type="button"
+						[disabled]="isTaken(variant.id)"
+						[ngxCatalogInactive]="busy()"
+						(click)="chooseVariant(item, variant)"
+					>
 						<ngx-catalog-thumb
 							[name]="labelOf(variant, index)"
 							[url]="variant.image?.thumbUrl || variant.image?.fullUrl || item.imageUrl"
@@ -56,7 +62,12 @@
 	<ul class="matches" data-test="picker-matches">
 		@for (item of matches(); track item.id) {
 			<li>
-				<button type="button" [disabled]="!wantsVariant() && isTaken(item.id)" (click)="choose(item)">
+				<button
+					type="button"
+					[disabled]="!wantsVariant() && isTaken(item.id)"
+					[ngxCatalogInactive]="!wantsVariant() && busy()"
+					(click)="choose(item)"
+				>
 					<ngx-catalog-thumb [name]="item.name" [url]="item.imageUrl"></ngx-catalog-thumb>
 					<span class="name">{{ item.name }}</span>
 					<span class="mono sub">{{ item.code }}</span>

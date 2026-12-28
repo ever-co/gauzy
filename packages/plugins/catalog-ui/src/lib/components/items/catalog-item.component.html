@@ -1,7 +1,8 @@
 <a class="link back" data-test="back" [routerLink]="itemsLink">{{ 'CATALOG.ITEM.BACK' | translate }}</a>
 
 <ngx-catalog-notice
-	[refusal]="item.refusal()"
+	permissionKey="CATALOG.NOTICE.ITEMS_PERMISSION"
+	[refusal]="refusal()"
 	[loading]="item.loading() && !item.answer()"
 	(retry)="load()"
 ></ngx-catalog-notice>
@@ -21,19 +22,21 @@
 			}}</a>
 		}
 	</div>
+}
 
+@if (shownId(); as id) {
 	<section class="section first">
 		<h6 class="section-title">{{ 'CATALOG.CHANNELS.TITLE' | translate }}</h6>
-		@if (shown.notSold) {
-			<p class="hint" data-test="not-sold">{{ notSoldHints[shown.notSold] | translate }}</p>
+		@if (item.answer()?.notSold; as reason) {
+			<p class="hint" data-test="not-sold">{{ notSoldHints[reason] | translate }}</p>
 		}
-		<ngx-product-publication [productId]="shown.id"></ngx-product-publication>
+		<ngx-product-publication [productId]="id"></ngx-product-publication>
 	</section>
 
 	<section class="section">
 		<h6 class="section-title">{{ 'CATALOG.RELATIONS.TITLE' | translate }}</h6>
 		<p class="hint">{{ 'CATALOG.RELATIONS.HINT' | translate }}</p>
-		<ngx-product-relations [productId]="shown.id"></ngx-product-relations>
+		<ngx-product-relations [productId]="id"></ngx-product-relations>
 	</section>
 
 	<section class="section">
@@ -66,7 +69,7 @@
 										<h6 class="panel-title">{{ 'CATALOG.CHANNELS.TITLE' | translate }}</h6>
 										<ngx-variant-publication
 											[variantId]="row.variant.id"
-											[productId]="shown.id"
+											[productId]="id"
 										></ngx-variant-publication>
 									</section>
 									<section>

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NbButtonModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { catchError, defer, forkJoin, Observable, of, switchMap } from 'rxjs';
+import { catchError, defer, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
 import { ID, IImageAsset, PermissionsEnum } from '@gauzy/contracts';
 import { ImageAssetService } from '@gauzy/ui-core/core';
 import { VARIANT_IMAGE_FOLDER } from '../../catalog-ui.constants';
@@ -61,6 +61,8 @@ export class VariantMediaComponent {
 
 	protected readonly read = catalogRead<IVariantMedia[]>();
 	protected readonly change = catalogChange();
+	/** The files of the last upload that did not arrive while others did. */
+	protected readonly notUploaded = signal<readonly string[]>([]);
 	/** The images by their id, as far as they were read. */
 	private readonly loaded = signal<ReadonlyMap<ID, IImageAsset>>(new Map());
 
@@ -76,7 +78,8 @@ export class VariantMediaComponent {
 			this.variantId();
 			untracked(() => {
 				this.read.clear();
-				this.change.forget();
+				this.notUploaded.set([]);
+				this.change.startOver();
 				this.load();
 			});
 		});
@@ -96,10 +99,20 @@ export class VariantMediaComponent {
 		field.value = '';
 		const scope = this.context.scope();
 		if (!files.length || !scope) return;
-		const uploads = files.map((file) => defer(() => this.assets.upload(file, VARIANT_IMAGE_FOLDER, scope)));
+		const uploads = files.map((file) =>
+			defer(() => this.assets.upload(file, VARIANT_IMAGE_FOLDER, scope)).pipe(
+				map((asset) => ({ file, asset, error: null as unknown })),
+				catchError((error: unknown) => of({ file, asset: null, error }))
+			)
+		);
 		this.write((variantId) =>
 			forkJoin(uploads).pipe(
-				switchMap((assets) => {
+				switchMap((results) => {
+					const assets = results.flatMap(({ asset }) => asset ?? []);
+					const failed = results.filter(({ asset }) => !asset);
+					if (!assets.length) return throwError(() => failed[0].error);
+					// The ones that arrived are put in all the same. Chosen again, they would be in the library twice.
+					if (this.variantId() === variantId) this.notUploaded.set(failed.map(({ file }) => file.name));
 					this.keep(assets);
 					return this.rewritten(variantId, (ids) => [...ids, ...assets.map((asset) => asset.id as ID)]);
 				})
@@ -133,9 +146,11 @@ export class VariantMediaComponent {
 	}
 
 	private write(request: (variantId: ID) => Observable<IVariantMedia[]>): void {
+		if (this.change.saving()) return;
 		const variantId = this.variantId();
+		this.notUploaded.set([]);
 		this.change.run(request(variantId), (rows) => {
-			if (this.variantId() === variantId) this.read.answer.set(rows);
+			if (this.variantId() === variantId) this.read.put(rows);
 		});
 	}
 
