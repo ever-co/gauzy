@@ -1,5 +1,9 @@
 // The ui-core barrel boots half the app (and needs packages this spec does not): what the pane names from it is doubled.
-jest.mock('@gauzy/ui-core/core', () => ({ Store: class Store {}, ToastrService: class ToastrService {}, RealtimeSocketService: class RealtimeSocketService {} }));
+jest.mock('@gauzy/ui-core/core', () => ({
+	Store: class Store {},
+	ToastrService: class ToastrService {},
+	RealtimeSocketService: class RealtimeSocketService {}
+}));
 import { Component, CUSTOM_ELEMENTS_SCHEMA, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
@@ -30,9 +34,22 @@ class MessageItemStubComponent {
 	readonly highlighted = input(false);
 }
 
-const ROOT = { id: 'root', conversationId: 'c1', body: 'root', replyCount: 6, createdAt: '2026-01-02T08:00:00Z' } as unknown as IChatMessageWithRelations;
+const ROOT = {
+	id: 'root',
+	conversationId: 'c1',
+	body: 'root',
+	replyCount: 6,
+	createdAt: '2026-01-02T08:00:00Z'
+} as unknown as IChatMessageWithRelations;
 const REPLIES = [1, 2, 3, 4, 5, 6].map(
-	(at) => ({ id: `r${at}`, conversationId: 'c1', threadRootId: 'root', body: `r${at}`, createdAt: `2026-01-02T09:00:0${at}Z` }) as unknown as IChatMessageWithRelations
+	(at) =>
+		({
+			id: `r${at}`,
+			conversationId: 'c1',
+			threadRootId: 'root',
+			body: `r${at}`,
+			createdAt: `2026-01-02T09:00:0${at}Z`
+		}) as unknown as IChatMessageWithRelations
 );
 
 describe('ThreadPaneComponent, opened at a reply', () => {
@@ -49,12 +66,20 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 		// Two replies a page, as the API answers them: from the first one, or after a given one.
 		thread = jest.fn((_root: string, query: IChatMessagesQuery = {}) => {
 			const from = query.after ? REPLIES.findIndex((reply) => reply.id === query.after) + 1 : 0;
-			return of({ root: ROOT, messages: REPLIES.slice(from, from + 2), hasBefore: from > 0, hasAfter: from + 2 < REPLIES.length });
+			return of({
+				root: ROOT,
+				messages: REPLIES.slice(from, from + 2),
+				hasBefore: from > 0,
+				hasAfter: from + 2 < REPLIES.length
+			});
 		});
 		await TestBed.configureTestingModule({
 			imports: [ThreadPaneComponent, NbThemeModule.forRoot()],
 			providers: [
-				{ provide: ChatUiService, useValue: { thread, markThreadRead: () => of({ updated: 0 }), notifyChanged: jest.fn() } },
+				{
+					provide: ChatUiService,
+					useValue: { thread, markThreadRead: () => of({ updated: 0 }), notifyChanged: jest.fn() }
+				},
 				{ provide: ChatLiveService, useValue: { hints$: NEVER, catchUp$: NEVER, ticks: () => NEVER } },
 				{ provide: ChatFilesStore, useValue: { byDocument: signal(new Map()), ensureFor: jest.fn() } },
 				{ provide: ChatTasksService, useValue: { summaries: signal(new Map()), ensure: jest.fn() } },
@@ -65,7 +90,15 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 		})
 			.overrideComponent(ThreadPaneComponent, {
 				set: {
-					imports: [FormsModule, NbCheckboxModule, NbIconModule, NbSpinnerModule, NbTooltipModule, TranslatePipe, MessageItemStubComponent],
+					imports: [
+						FormsModule,
+						NbCheckboxModule,
+						NbIconModule,
+						NbSpinnerModule,
+						NbTooltipModule,
+						TranslatePipe,
+						MessageItemStubComponent
+					],
 					schemas: [CUSTOM_ELEMENTS_SCHEMA]
 				}
 			})
@@ -81,7 +114,9 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 	});
 
 	const rows = (selector = ''): (string | null)[] =>
-		Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(`ngx-chat-message-item${selector}`)).map((row) => row.getAttribute('data-message-id'));
+		Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(`ngx-chat-message-item${selector}`)).map(
+			(row) => row.getAttribute('data-message-id')
+		);
 	async function show(highlightId: string | null): Promise<void> {
 		fixture.componentRef.setInput('highlightId', highlightId);
 		fixture.detectChanges();

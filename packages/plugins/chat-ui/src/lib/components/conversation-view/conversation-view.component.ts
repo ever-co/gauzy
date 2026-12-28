@@ -1148,7 +1148,8 @@ export class ConversationViewComponent {
 						this.anchored.emit({ messageId: String(linked.id), threadRootId, threadOnly });
 						if (threadOnly) return this.load(threadRootId);
 					}
-					this.highlighted.set(highlight);
+					// Not when the link went meanwhile (the plain conversation was opened).
+					this.highlighted.set(this.askedHighlight ? highlight : null);
 					this.messages.set(mergeMessages([], page.messages));
 					this.unreadMarker.set(highlight ? null : unreadMarkerId(this.messages(), stateWhenOpened));
 					this.hasBefore.set(page.hasBefore);

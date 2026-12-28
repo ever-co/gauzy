@@ -61,7 +61,7 @@
 	"VIEW": {
 		"PICK": "Pick a conversation on the left, or start one.",
 		"NOT_FOUND": "This conversation does not exist, or you are not in it.",
-		"MESSAGE_NOT_FOUND": "That message is not in this conversation any more.",
+		"MESSAGE_NOT_FOUND": "That message is not in this conversation.",
 		"EMPTY": "No messages yet. Say hello.",
 		"LOAD_OLDER": "Load older messages",
 		"ARCHIVED": "This conversation is archived: it can be read, not written to.",
@@ -145,7 +145,7 @@
 		"EMPTY_TITLE": "No messages match “{{query}}”",
 		"EMPTY": "Check the spelling, or try fewer words.",
 		"EVERYWHERE": "Search all conversations",
-		"ERROR": "The search did not work.",
+		"ERROR": "Messages could not be searched.",
 		"MESSAGES": "Messages",
 		"COUNT": "{{count}} results",
 		"COUNT_ONE": "1 result",

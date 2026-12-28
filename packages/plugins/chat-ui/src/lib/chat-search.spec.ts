@@ -2,11 +2,14 @@ import { ChatPerson } from './chat-ui.helpers';
 import { searchSnippet, searchTerms, snippetParts } from './chat-search';
 
 const ANNA = '11111111-1111-4111-8111-111111111111';
-const PEOPLE = new Map<string, ChatPerson>([[ANNA, { employeeId: ANNA, userId: 'u1', name: 'Anna Berg', imageUrl: null }]]);
+const PEOPLE = new Map<string, ChatPerson>([
+	[ANNA, { employeeId: ANNA, userId: 'u1', name: 'Anna Berg', imageUrl: null }]
+]);
 const NO_CONVERSATIONS = new Map<string, string>();
 
 const textOf = (parts: readonly { text: string }[]) => parts.map((part) => part.text).join('');
-const markedIn = (parts: readonly { text: string; match: boolean }[]) => parts.filter((part) => part.match).map((part) => part.text);
+const markedIn = (parts: readonly { text: string; match: boolean }[]) =>
+	parts.filter((part) => part.match).map((part) => part.text);
 
 describe('searchTerms', () => {
 	it('answers the words of a query as the search looks for them', () => {
@@ -75,20 +78,40 @@ describe('searchSnippet', () => {
 	});
 
 	it("shows the file names when the message has no text, or when only a file's name matched", () => {
-		const noText = searchSnippet({ body: '', attachmentNames: 'invoice.pdf\nchart.png' }, 'invoice', PEOPLE, NO_CONVERSATIONS);
+		const noText = searchSnippet(
+			{ body: '', attachmentNames: 'invoice.pdf\nchart.png' },
+			'invoice',
+			PEOPLE,
+			NO_CONVERSATIONS
+		);
 		expect(noText.files).toBe(true);
 		expect(textOf(noText.parts)).toBe('invoice.pdf, chart.png');
 
-		const byName = searchSnippet({ body: 'See the file', attachmentNames: 'invoice.pdf' }, 'invoice', PEOPLE, NO_CONVERSATIONS);
+		const byName = searchSnippet(
+			{ body: 'See the file', attachmentNames: 'invoice.pdf' },
+			'invoice',
+			PEOPLE,
+			NO_CONVERSATIONS
+		);
 		expect(byName.files).toBe(true);
 		expect(markedIn(byName.parts)).toEqual(['invoice']);
 
-		const byText = searchSnippet({ body: 'The invoice', attachmentNames: 'invoice.pdf' }, 'invoice', PEOPLE, NO_CONVERSATIONS);
+		const byText = searchSnippet(
+			{ body: 'The invoice', attachmentNames: 'invoice.pdf' },
+			'invoice',
+			PEOPLE,
+			NO_CONVERSATIONS
+		);
 		expect(byText.files).toBe(false);
 	});
 
 	it('shows the text when neither holds the words', () => {
-		const snippet = searchSnippet({ body: 'Paid yesterday', attachmentNames: 'scan.pdf' }, 'invoice', PEOPLE, NO_CONVERSATIONS);
+		const snippet = searchSnippet(
+			{ body: 'Paid yesterday', attachmentNames: 'scan.pdf' },
+			'invoice',
+			PEOPLE,
+			NO_CONVERSATIONS
+		);
 		expect(snippet.files).toBe(false);
 		expect(textOf(snippet.parts)).toBe('Paid yesterday');
 	});

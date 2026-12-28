@@ -5,7 +5,13 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { NbSelectComponent, NbThemeModule } from '@nebular/theme';
 import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
-import { ChatConversationKindEnum, ChatVisibilityEnum, IChatConversationWithState, IChatMessageWithRelations, IChatSearchResult } from '@gauzy/contracts';
+import {
+	ChatConversationKindEnum,
+	ChatVisibilityEnum,
+	IChatConversationWithState,
+	IChatMessageWithRelations,
+	IChatSearchResult
+} from '@gauzy/contracts';
 import { CHAT_SEARCH_PAGE_SIZE, CHAT_SEARCH_TYPING_MS } from '../../chat-ui.constants';
 import { ChatPeople } from '../../services/chat-people.service';
 import { ChatPresenceService } from '../../services/chat-presence.service';
@@ -15,27 +21,61 @@ import { SearchPageComponent } from './search-page.component';
 const person = (employeeId: string, name: string) => ({ employeeId, userId: `u-${employeeId}`, name, imageUrl: null });
 const ANNA = person('e1', 'Anna Berg');
 const BEN = person('e2', 'Ben Ito');
-const PEOPLE: ChatPeople = { byEmployee: new Map([['e1', ANNA], ['e2', BEN]]), byUser: new Map(), list: [ANNA, BEN] } as unknown as ChatPeople;
+const PEOPLE: ChatPeople = {
+	byEmployee: new Map([
+		['e1', ANNA],
+		['e2', BEN]
+	]),
+	byUser: new Map(),
+	list: [ANNA, BEN]
+} as unknown as ChatPeople;
 
-const conversation = (id: string, over: Partial<IChatConversationWithState>) => ({ id, members: [], ...over }) as unknown as IChatConversationWithState;
-const GENERAL = conversation('general', { kind: ChatConversationKindEnum.CHANNEL, visibility: ChatVisibilityEnum.PUBLIC, name: 'general' });
-const BOARD = conversation('board', { kind: ChatConversationKindEnum.CHANNEL, visibility: ChatVisibilityEnum.PRIVATE, name: 'board' });
+const conversation = (id: string, over: Partial<IChatConversationWithState>) =>
+	({ id, members: [], ...over }) as unknown as IChatConversationWithState;
+const GENERAL = conversation('general', {
+	kind: ChatConversationKindEnum.CHANNEL,
+	visibility: ChatVisibilityEnum.PUBLIC,
+	name: 'general'
+});
+const BOARD = conversation('board', {
+	kind: ChatConversationKindEnum.CHANNEL,
+	visibility: ChatVisibilityEnum.PRIVATE,
+	name: 'board'
+});
 const DIRECT = conversation('direct', {
 	kind: ChatConversationKindEnum.DIRECT,
 	lastMessageAt: new Date('2026-01-02T09:00:00Z'),
 	members: [{ employeeId: 'e1' }, { employeeId: 'e2' }] as IChatConversationWithState['members']
 });
-const UNUSED_DIRECT = conversation('unused', { kind: ChatConversationKindEnum.DIRECT, members: [{ employeeId: 'e1' }] as IChatConversationWithState['members'] });
+const UNUSED_DIRECT = conversation('unused', {
+	kind: ChatConversationKindEnum.DIRECT,
+	members: [{ employeeId: 'e1' }] as IChatConversationWithState['members']
+});
 
 const message = (id: string, over: Partial<IChatMessageWithRelations> = {}) =>
-	({ id, conversationId: 'general', authorEmployeeId: 'e2', body: `Invoice ${id}`, createdAt: '2026-01-02T09:00:00Z', ...over }) as unknown as IChatMessageWithRelations;
-const page = (messages: IChatMessageWithRelations[], hasMore = false, total = messages.length): IChatSearchResult => ({ messages, total, hasMore });
+	({
+		id,
+		conversationId: 'general',
+		authorEmployeeId: 'e2',
+		body: `Invoice ${id}`,
+		createdAt: '2026-01-02T09:00:00Z',
+		...over
+	}) as unknown as IChatMessageWithRelations;
+const page = (messages: IChatMessageWithRelations[], hasMore = false, total = messages.length): IChatSearchResult => ({
+	messages,
+	total,
+	hasMore
+});
 
 const conversations = signal<IChatConversationWithState[]>([]);
 
 @Component({
 	imports: [SearchPageComponent],
-	template: `<ngx-chat-search-page [conversations]="conversations()" [people]="people" meEmployeeId="e1"></ngx-chat-search-page>`
+	template: `<ngx-chat-search-page
+		[conversations]="conversations()"
+		[people]="people"
+		meEmployeeId="e1"
+	></ngx-chat-search-page>`
 })
 class SearchHostComponent {
 	readonly conversations = conversations;
@@ -72,7 +112,8 @@ describe('SearchPageComponent', () => {
 	});
 
 	const element = (): HTMLElement => fixture.nativeElement;
-	const find = <T extends HTMLElement = HTMLElement>(test: string): T | null => element().querySelector<T>(`[data-test="${test}"]`);
+	const find = <T extends HTMLElement = HTMLElement>(test: string): T | null =>
+		element().querySelector<T>(`[data-test="${test}"]`);
 	const textOf = (test: string): string => find(test)?.textContent?.trim() ?? '';
 	const box = (): HTMLInputElement => find<HTMLInputElement>('search-input') as HTMLInputElement;
 	const hits = (): HTMLAnchorElement[] => Array.from(element().querySelectorAll<HTMLAnchorElement>('a.hit'));
@@ -107,7 +148,12 @@ describe('SearchPageComponent', () => {
 		open('/pages/chat/search?q=invoice&in=board');
 		expect(box().value).toBe('invoice');
 		expect(search).toHaveBeenCalledTimes(1);
-		expect(search).toHaveBeenCalledWith({ q: 'invoice', conversationId: 'board', limit: CHAT_SEARCH_PAGE_SIZE, skip: 0 });
+		expect(search).toHaveBeenCalledWith({
+			q: 'invoice',
+			conversationId: 'board',
+			limit: CHAT_SEARCH_PAGE_SIZE,
+			skip: 0
+		});
 		expect(fixture.debugElement.query(By.directive(NbSelectComponent)).componentInstance.selected).toBe('board');
 
 		open('/pages/chat/search?q=tax');
@@ -127,7 +173,9 @@ describe('SearchPageComponent', () => {
 		expect(search).toHaveBeenCalledTimes(1);
 
 		type('invoice 12');
-		element().querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+		element()
+			.querySelector('form')
+			?.dispatchEvent(new Event('submit', { cancelable: true }));
 		settle();
 		expect(router.url).toBe('/pages/chat/search?q=invoice%2012');
 		expect(search).toHaveBeenCalledTimes(2);
@@ -144,7 +192,8 @@ describe('SearchPageComponent', () => {
 
 	it('looks in the conversation picked, and offers those that hold messages', fakeAsync(() => {
 		open('/pages/chat/search?q=invoice');
-		const select = fixture.debugElement.query(By.directive(NbSelectComponent)).componentInstance as NbSelectComponent;
+		const select = fixture.debugElement.query(By.directive(NbSelectComponent))
+			.componentInstance as NbSelectComponent;
 		expect(select.options.map((option) => option.value)).toEqual(['', 'general', 'board', 'direct']);
 
 		select.selectedChange.emit('general');
@@ -190,12 +239,18 @@ describe('SearchPageComponent', () => {
 	}));
 
 	it('adds the next page under the first, each message once', fakeAsync(() => {
-		search.mockReturnValueOnce(of(page([message('m1'), message('m2')], true, 30))).mockReturnValueOnce(of(page([message('m2'), message('m3')], false, 30)));
+		search
+			.mockReturnValueOnce(of(page([message('m1'), message('m2')], true, 30)))
+			.mockReturnValueOnce(of(page([message('m2'), message('m3')], false, 30)));
 		open('/pages/chat/search?q=invoice');
 		find('search-more')?.click();
 		settle();
 		// By the place among the matches, however many of them were answered (a deleted one is left out).
-		expect(search).toHaveBeenLastCalledWith({ q: 'invoice', limit: CHAT_SEARCH_PAGE_SIZE, skip: CHAT_SEARCH_PAGE_SIZE });
+		expect(search).toHaveBeenLastCalledWith({
+			q: 'invoice',
+			limit: CHAT_SEARCH_PAGE_SIZE,
+			skip: CHAT_SEARCH_PAGE_SIZE
+		});
 		expect(hits().map((hit) => hit.getAttribute('data-test'))).toEqual(['hit-m1', 'hit-m2', 'hit-m3']);
 		expect(find('search-more')).toBeNull();
 	}));
@@ -259,7 +314,9 @@ describe('SearchPageComponent', () => {
 	}));
 
 	it('says when the search fails, and searches again on request', fakeAsync(() => {
-		search.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 }))).mockReturnValueOnce(of(page([message('m1')])));
+		search
+			.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+			.mockReturnValueOnce(of(page([message('m1')])));
 		open('/pages/chat/search?q=invoice');
 		expect(find('search-error')).not.toBeNull();
 		find('search-retry')?.click();

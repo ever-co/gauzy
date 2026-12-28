@@ -1,11 +1,21 @@
 // The ui-core barrel boots half the app (and needs packages this spec does not): what the list names from it is doubled.
-jest.mock('@gauzy/ui-core/core', () => ({ Store: class Store {}, ToastrService: class ToastrService {}, RealtimeSocketService: class RealtimeSocketService {} }));
+jest.mock('@gauzy/ui-core/core', () => ({
+	Store: class Store {},
+	ToastrService: class ToastrService {},
+	RealtimeSocketService: class RealtimeSocketService {}
+}));
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NbThemeModule } from '@nebular/theme';
 import { NEVER, of, throwError } from 'rxjs';
-import { ChatConversationKindEnum, ChatNotifyLevelEnum, ChatVisibilityEnum, IChatConversationWithState, IChatMemberState } from '@gauzy/contracts';
+import {
+	ChatConversationKindEnum,
+	ChatNotifyLevelEnum,
+	ChatVisibilityEnum,
+	IChatConversationWithState,
+	IChatMemberState
+} from '@gauzy/contracts';
 import { ToastrService } from '@gauzy/ui-core/core';
 import { ChatPeople } from '../../services/chat-people.service';
 import { ChatPreferencesService } from '../../services/chat-preferences.service';
@@ -16,11 +26,32 @@ import { ConversationListComponent } from './conversation-list.component';
 
 const ANNA = { employeeId: 'e1', userId: 'u1', name: 'Anna Berg', imageUrl: null };
 const BEN = { employeeId: 'e2', userId: 'u2', name: 'Ben Ito', imageUrl: null };
-const PEOPLE = { byEmployee: new Map([['e1', ANNA], ['e2', BEN]]), byUser: new Map(), list: [ANNA, BEN] } as unknown as ChatPeople;
+const PEOPLE = {
+	byEmployee: new Map([
+		['e1', ANNA],
+		['e2', BEN]
+	]),
+	byUser: new Map(),
+	list: [ANNA, BEN]
+} as unknown as ChatPeople;
 
-const stateOf = (over: Partial<IChatMemberState> = {}) => ({ notifyLevel: ChatNotifyLevelEnum.ALL, unreadCount: 0, mentionCount: 0, isFavorite: false, ...over }) as IChatMemberState;
+const stateOf = (over: Partial<IChatMemberState> = {}) =>
+	({
+		notifyLevel: ChatNotifyLevelEnum.ALL,
+		unreadCount: 0,
+		mentionCount: 0,
+		isFavorite: false,
+		...over
+	}) as IChatMemberState;
 const channel = (id: string, state: IChatMemberState | null) =>
-	({ id, kind: ChatConversationKindEnum.CHANNEL, visibility: ChatVisibilityEnum.PUBLIC, name: id, members: [], state }) as unknown as IChatConversationWithState;
+	({
+		id,
+		kind: ChatConversationKindEnum.CHANNEL,
+		visibility: ChatVisibilityEnum.PUBLIC,
+		name: id,
+		members: [],
+		state
+	}) as unknown as IChatConversationWithState;
 const direct = (id: string, state: IChatMemberState) =>
 	({
 		id,
@@ -37,7 +68,9 @@ describe('ConversationListComponent', () => {
 	let changed: { conversationId: string; state: IChatMemberState }[];
 
 	beforeEach(async () => {
-		setState = jest.fn((_id: string, input: Partial<IChatMemberState>) => of({ state: stateOf(input), events: [] }));
+		setState = jest.fn((_id: string, input: Partial<IChatMemberState>) =>
+			of({ state: stateOf(input), events: [] })
+		);
 		toastr = { danger: jest.fn() };
 		await TestBed.configureTestingModule({
 			imports: [ConversationListComponent, NbThemeModule.forRoot()],
@@ -45,7 +78,17 @@ describe('ConversationListComponent', () => {
 				provideRouter([]),
 				{ provide: ChatUiService, useValue: { setState } },
 				{ provide: ToastrService, useValue: toastr },
-				{ provide: ChatPreferencesService, useValue: { sound: () => true, flash: () => true, counts: () => true, tone: () => 'chime', set: jest.fn(), setTone: jest.fn() } },
+				{
+					provide: ChatPreferencesService,
+					useValue: {
+						sound: () => true,
+						flash: () => true,
+						counts: () => true,
+						tone: () => 'chime',
+						set: jest.fn(),
+						setTone: jest.fn()
+					}
+				},
 				{ provide: ChatSoundService, useValue: { preview: jest.fn() } },
 				{ provide: ChatPresenceService, useValue: { presenceOf: () => 'online', watch: () => NEVER } }
 			]
@@ -53,14 +96,19 @@ describe('ConversationListComponent', () => {
 		fixture = TestBed.createComponent(ConversationListComponent);
 		fixture.componentRef.setInput('people', PEOPLE);
 		fixture.componentRef.setInput('meEmployeeId', 'e1');
-		fixture.componentRef.setInput('conversations', [channel('general', stateOf()), direct('ben', stateOf({ isFavorite: true })), channel('visited', null)]);
+		fixture.componentRef.setInput('conversations', [
+			channel('general', stateOf()),
+			direct('ben', stateOf({ isFavorite: true })),
+			channel('visited', null)
+		]);
 		changed = [];
 		fixture.componentInstance.stateChanged.subscribe((change) => changed.push(change));
 		fixture.detectChanges();
 	});
 
 	const element = (): HTMLElement => fixture.nativeElement;
-	const all = (test: string): HTMLElement[] => Array.from(element().querySelectorAll<HTMLElement>(`[data-test="${test}"]`));
+	const all = (test: string): HTMLElement[] =>
+		Array.from(element().querySelectorAll<HTMLElement>(`[data-test="${test}"]`));
 	const find = (test: string): HTMLElement => {
 		const [found] = all(test);
 		if (!found) throw new Error(`no [data-test="${test}"]`);
@@ -71,11 +119,15 @@ describe('ConversationListComponent', () => {
 		fixture.detectChanges();
 	};
 	const press = (key: string): void => {
-		(document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+		(document.activeElement as HTMLElement).dispatchEvent(
+			new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+		);
 		fixture.detectChanges();
 	};
 	const checked = (): (string | null)[] =>
-		Array.from(element().querySelectorAll('[role="menuitemradio"][aria-checked="true"]')).map((item) => item.getAttribute('data-test'));
+		Array.from(element().querySelectorAll('[role="menuitemradio"][aria-checked="true"]')).map((item) =>
+			item.getAttribute('data-test')
+		);
 
 	it('leads to the message search, marked while it is open', () => {
 		expect(find('view-search').getAttribute('href')).toBe('/pages/chat/search');
@@ -105,19 +157,23 @@ describe('ConversationListComponent', () => {
 		click(find('notify-mentions'));
 		expect(setState).toHaveBeenCalledTimes(1);
 		expect(setState).toHaveBeenCalledWith('general', { notifyLevel: ChatNotifyLevelEnum.MENTIONS });
-		expect(changed).toEqual([{ conversationId: 'general', state: stateOf({ notifyLevel: ChatNotifyLevelEnum.MENTIONS }) }]);
+		expect(changed).toEqual([
+			{ conversationId: 'general', state: stateOf({ notifyLevel: ChatNotifyLevelEnum.MENTIONS }) }
+		]);
 		expect(all('row-menu')).toHaveLength(0);
 	});
 
 	it('offers the three levels, and writes nothing for the one in use', () => {
-		fixture.componentRef.setInput('conversations', [channel('general', stateOf({ notifyLevel: ChatNotifyLevelEnum.MUTED }))]);
+		fixture.componentRef.setInput('conversations', [
+			channel('general', stateOf({ notifyLevel: ChatNotifyLevelEnum.MUTED }))
+		]);
 		fixture.detectChanges();
 		click(find('row-menu-general'));
-		expect(Array.from(element().querySelectorAll('[role="menuitemradio"]')).map((item) => item.getAttribute('data-test'))).toEqual([
-			'notify-all',
-			'notify-mentions',
-			'notify-muted'
-		]);
+		expect(
+			Array.from(element().querySelectorAll('[role="menuitemradio"]')).map((item) =>
+				item.getAttribute('data-test')
+			)
+		).toEqual(['notify-all', 'notify-mentions', 'notify-muted']);
 		expect(checked()).toEqual(['notify-muted']);
 		click(find('notify-muted'));
 		expect(setState).not.toHaveBeenCalled();
@@ -125,7 +181,9 @@ describe('ConversationListComponent', () => {
 	});
 
 	it('says why a level could not be saved, and changes nothing', () => {
-		setState.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403, error: { message: 'Not a member' } })));
+		setState.mockReturnValue(
+			throwError(() => new HttpErrorResponse({ status: 403, error: { message: 'Not a member' } }))
+		);
 		click(find('row-menu-general'));
 		click(find('notify-muted'));
 		expect(toastr.danger).toHaveBeenCalledWith('Not a member');

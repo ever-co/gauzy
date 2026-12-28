@@ -1,13 +1,30 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import {
+	afterNextRender,
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	DestroyRef,
+	ElementRef,
+	inject,
+	input,
+	signal,
+	viewChild
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NbIconModule, NbSelectModule, NbSpinnerModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { of, Subject, Subscription, timer } from 'rxjs';
 import { distinctUntilChanged, map, switchMap } from 'rxjs/operators';
-import { ChatConversationKindEnum, ChatVisibilityEnum, IChatConversationWithState, IChatMessageWithRelations, IChatSearchResult } from '@gauzy/contracts';
+import {
+	ChatConversationKindEnum,
+	ChatVisibilityEnum,
+	IChatConversationWithState,
+	IChatMessageWithRelations,
+	IChatSearchResult
+} from '@gauzy/contracts';
 import { SearchSnippet, searchSnippet } from '../../chat-search';
 import {
 	CHAT_LINK,
@@ -61,11 +78,21 @@ interface SearchHit {
 @Component({
 	selector: 'ngx-chat-search-page',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [DatePipe, RouterLink, NbIconModule, NbSelectModule, NbSpinnerModule, TranslatePipe, PersonAvatarComponent],
+	imports: [
+		DatePipe,
+		RouterLink,
+		NbIconModule,
+		NbSelectModule,
+		NbSpinnerModule,
+		TranslatePipe,
+		PersonAvatarComponent
+	],
 	template: `
 		<section class="view" data-test="search-view">
 			<header class="header">
-				<a class="back" [routerLink]="chatLink" [attr.aria-label]="'CHAT.VIEW.BACK' | translate"><nb-icon icon="arrow-back-outline"></nb-icon></a>
+				<a class="back" [routerLink]="chatLink" [attr.aria-label]="'CHAT.VIEW.BACK' | translate"
+					><nb-icon icon="arrow-back-outline"></nb-icon
+				></a>
 				<span class="header-icon"><nb-icon icon="search-outline"></nb-icon></span>
 				<h5>{{ 'CHAT.SEARCH.TITLE' | translate }}</h5>
 			</header>
@@ -77,7 +104,6 @@ interface SearchHit {
 							<input
 								#box
 								type="text"
-								enterkeyhint="search"
 								data-test="search-input"
 								autocomplete="off"
 								[attr.maxlength]="maxQuery"
@@ -87,7 +113,13 @@ interface SearchHit {
 								(input)="onInput($event)"
 							/>
 							@if (text()) {
-								<button type="button" class="clear" data-test="search-clear" [attr.aria-label]="'CHAT.SEARCH.CLEAR' | translate" (click)="clear()">
+								<button
+									type="button"
+									class="clear"
+									data-test="search-clear"
+									[attr.aria-label]="'CHAT.SEARCH.CLEAR' | translate"
+									(click)="clear()"
+								>
 									<nb-icon icon="close-outline"></nb-icon>
 								</button>
 							}
@@ -119,13 +151,17 @@ interface SearchHit {
 						@case ('not-found') {
 							<div class="state" role="alert" data-test="search-not-found">
 								<p>{{ 'CHAT.VIEW.NOT_FOUND' | translate }}</p>
-								<button type="button" class="button" (click)="pickConversation('')">{{ 'CHAT.SEARCH.EVERYWHERE' | translate }}</button>
+								<button type="button" class="button" (click)="pickConversation('')">
+									{{ 'CHAT.SEARCH.EVERYWHERE' | translate }}
+								</button>
 							</div>
 						}
 						@case ('error') {
 							<div class="state" role="alert" data-test="search-error">
 								<p>{{ 'CHAT.SEARCH.ERROR' | translate }}</p>
-								<button type="button" class="button" data-test="search-retry" (click)="run()">{{ 'CHAT.RETRY' | translate }}</button>
+								<button type="button" class="button" data-test="search-retry" (click)="run()">
+									{{ 'CHAT.RETRY' | translate }}
+								</button>
 							</div>
 						}
 						@default {
@@ -134,41 +170,77 @@ interface SearchHit {
 									<h4>{{ 'CHAT.SEARCH.EMPTY_TITLE' | translate: { query: shownQuery() } }}</h4>
 									<p>{{ 'CHAT.SEARCH.EMPTY' | translate }}</p>
 									@if (asked().conversationId) {
-										<button type="button" class="button" data-test="search-everywhere" (click)="pickConversation('')">{{ 'CHAT.SEARCH.EVERYWHERE' | translate }}</button>
+										<button
+											type="button"
+											class="button"
+											data-test="search-everywhere"
+											(click)="pickConversation('')"
+										>
+											{{ 'CHAT.SEARCH.EVERYWHERE' | translate }}
+										</button>
 									}
 								</div>
 							} @else {
 								<section class="results" [class.stale]="searching()" [attr.aria-busy]="searching()">
 									<header class="results-head">
 										<h6>{{ 'CHAT.SEARCH.MESSAGES' | translate }}</h6>
-										<span role="status" data-test="search-count">{{ (count() === 1 ? 'CHAT.SEARCH.COUNT_ONE' : 'CHAT.SEARCH.COUNT') | translate: { count: count() } }}</span>
+										<span role="status" data-test="search-count">{{
+											(count() === 1 ? 'CHAT.SEARCH.COUNT_ONE' : 'CHAT.SEARCH.COUNT')
+												| translate: { count: count() }
+										}}</span>
 									</header>
 									<ul class="hits">
 										@for (hit of hits(); track hit.id) {
 											<li>
-												<a class="hit" [routerLink]="hit.link.commands" [queryParams]="hit.link.queryParams" [attr.data-test]="'hit-' + hit.id">
-													<ngx-chat-person-avatar [person]="hit.author" [fallbackName]="hit.authorName" size="medium"></ngx-chat-person-avatar>
+												<a
+													class="hit"
+													[routerLink]="hit.link.commands"
+													[queryParams]="hit.link.queryParams"
+													[attr.data-test]="'hit-' + hit.id"
+												>
+													<ngx-chat-person-avatar
+														[person]="hit.author"
+														[fallbackName]="hit.authorName"
+														size="medium"
+													></ngx-chat-person-avatar>
 													<span class="hit-text">
 														<span class="hit-head">
 															<span class="author">{{ hit.authorName }}</span>
 															<span class="place" data-test="hit-place">
 																@if (hit.direct) {
-																	<span class="place-name">{{ 'CHAT.DIALOG.DIRECT_WITH' | translate: { name: hit.conversation } }}</span>
+																	<span class="place-name">{{
+																		'CHAT.DIALOG.DIRECT_WITH'
+																			| translate: { name: hit.conversation }
+																	}}</span>
 																} @else {
-																	<nb-icon [icon]="hit.icon"></nb-icon><span class="place-name">{{ hit.conversation }}</span>
+																	<nb-icon [icon]="hit.icon"></nb-icon
+																	><span class="place-name">{{
+																		hit.conversation
+																	}}</span>
 																}
 															</span>
 															@if (hit.inThread) {
-																<span class="place" data-test="hit-thread"><nb-icon icon="message-square-outline"></nb-icon>{{ 'CHAT.SEARCH.IN_THREAD' | translate }}</span>
+																<span class="place" data-test="hit-thread"
+																	><nb-icon icon="message-square-outline"></nb-icon
+																	>{{ 'CHAT.SEARCH.IN_THREAD' | translate }}</span
+																>
 															}
-															<time [attr.datetime]="hit.at" [attr.title]="hit.at | date: 'medium'">{{ hit.at | date: 'short' }}</time>
+															<time
+																[attr.datetime]="hit.at"
+																[attr.title]="hit.at | date: 'medium'"
+																>{{ hit.at | date: 'short' }}</time
+															>
 														</span>
 														<span class="snippet" data-test="hit-snippet">
 															@if (hit.snippet.files) {
 																<nb-icon icon="attach-2-outline"></nb-icon>
 															}
 															@for (part of hit.snippet.parts; track $index) {
-																@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}
+																@if (part.match) {
+																	<mark>{{ part.text }}</mark>
+																} @else {
+																	<span>{{ part.text }}</span>
+																}
 															}
 														</span>
 													</span>
@@ -179,9 +251,17 @@ interface SearchHit {
 									@if (hasMore()) {
 										<div class="more">
 											@if (moreFailed()) {
-												<p role="alert" data-test="search-more-error">{{ 'CHAT.SEARCH.MORE_ERROR' | translate }}</p>
+												<p role="alert" data-test="search-more-error">
+													{{ 'CHAT.SEARCH.MORE_ERROR' | translate }}
+												</p>
 											}
-											<button type="button" class="button" data-test="search-more" [disabled]="loadingMore() || searching()" (click)="more()">
+											<button
+												type="button"
+												class="button"
+												data-test="search-more"
+												[disabled]="loadingMore() || searching()"
+												(click)="more()"
+											>
 												{{ (moreFailed() ? 'CHAT.RETRY' : 'CHAT.SEARCH.MORE') | translate }}
 											</button>
 										</div>
@@ -613,12 +693,16 @@ export class SearchPageComponent {
 	private request: Subscription | null = null;
 
 	/** How many messages match: the platform's count while pages are left, then the messages it really answered. */
-	protected readonly count = computed(() => (this.hasMore() ? Math.max(this.total(), this.messages().length) : this.messages().length));
+	protected readonly count = computed(() =>
+		this.hasMore() ? Math.max(this.total(), this.messages().length) : this.messages().length
+	);
 
 	/** The conversations to choose from, in the order of the list (a direct one nobody has written in holds nothing to find). */
 	protected readonly choices = computed(() =>
 		this.conversations()
-			.filter((conversation) => conversation.kind !== ChatConversationKindEnum.DIRECT || hasMessages(conversation))
+			.filter(
+				(conversation) => conversation.kind !== ChatConversationKindEnum.DIRECT || hasMessages(conversation)
+			)
 			.map((conversation) => ({ id: String(conversation.id), title: this.titleOf(conversation) }))
 	);
 
@@ -641,7 +725,11 @@ export class SearchPageComponent {
 				authorName: author?.name ?? '…',
 				conversation: channel ? title.replace(/^#/, '') : title,
 				direct: conversation?.kind === ChatConversationKindEnum.DIRECT,
-				icon: !channel ? 'people-outline' : conversation.visibility === ChatVisibilityEnum.PRIVATE ? 'lock-outline' : 'hash-outline',
+				icon: !channel
+					? 'people-outline'
+					: conversation.visibility === ChatVisibilityEnum.PRIVATE
+						? 'lock-outline'
+						: 'hash-outline',
 				inThread: !!message.threadRootId,
 				at: message.createdAt,
 				snippet: searchSnippet(message, query, people.byEmployee, names),
@@ -737,7 +825,9 @@ export class SearchPageComponent {
 			error: (error: HttpErrorResponse) => {
 				this.searching.set(false);
 				// The conversation of `?in=` is not one of mine (404), or no conversation's id at all (400).
-				this.state.set(conversationId && (error?.status === 404 || error?.status === 400) ? 'not-found' : 'error');
+				this.state.set(
+					conversationId && (error?.status === 404 || error?.status === 400) ? 'not-found' : 'error'
+				);
 			}
 		});
 	}

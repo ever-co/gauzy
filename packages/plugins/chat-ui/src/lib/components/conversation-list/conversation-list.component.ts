@@ -898,7 +898,8 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 			}
 			/* The count and the muted bell make room for the button while it shows. */
 			.row-host:hover .row.has-menu,
-			.row-host:focus-within .row.has-menu {
+			.row.has-menu:focus-visible,
+			.row-host:has(.row-more:focus-visible, .row-more.open) .row.has-menu {
 				padding-right: 2rem;
 			}
 			.row-more {
@@ -923,7 +924,8 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 				font-size: 1rem;
 			}
 			.row-host:hover .row-more,
-			.row-host:focus-within .row-more,
+			.row.has-menu:focus-visible ~ .row-more,
+			.row-more:focus-visible,
 			.row-more.open {
 				opacity: 1;
 			}

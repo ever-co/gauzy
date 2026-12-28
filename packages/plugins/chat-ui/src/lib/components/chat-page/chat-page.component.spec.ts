@@ -1,5 +1,9 @@
 // The ui-core barrel boots half the app (and needs packages this spec does not): what the page names from it is doubled.
-jest.mock('@gauzy/ui-core/core', () => ({ Store: class Store {}, ToastrService: class ToastrService {}, RealtimeSocketService: class RealtimeSocketService {} }));
+jest.mock('@gauzy/ui-core/core', () => ({
+	Store: class Store {},
+	ToastrService: class ToastrService {},
+	RealtimeSocketService: class RealtimeSocketService {}
+}));
 import { DatePipe } from '@angular/common';
 import { Component, CUSTOM_ELEMENTS_SCHEMA, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -8,7 +12,12 @@ import { provideRouter, Router, RouterLink, RouterOutlet } from '@angular/router
 import { NbCardModule, NbDialogService, NbIconModule, NbSpinnerModule, NbThemeModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { EMPTY, NEVER, of } from 'rxjs';
-import { ChatConversationKindEnum, ChatNotifyLevelEnum, IChatConversationWithState, IChatMemberState } from '@gauzy/contracts';
+import {
+	ChatConversationKindEnum,
+	ChatNotifyLevelEnum,
+	IChatConversationWithState,
+	IChatMemberState
+} from '@gauzy/contracts';
 import { Store, ToastrService } from '@gauzy/ui-core/core';
 import { CHAT_VIEW_ROUTES } from '../../chat-ui.plugin';
 import { ChatAvailabilityService } from '../../services/chat-availability.service';
@@ -47,7 +56,8 @@ class SearchStubComponent {
 @Component({ imports: [RouterOutlet], template: '<router-outlet></router-outlet>' })
 class RootComponent {}
 
-const state = (notifyLevel: ChatNotifyLevelEnum) => ({ notifyLevel, unreadCount: 0, mentionCount: 0, isFavorite: false }) as IChatMemberState;
+const state = (notifyLevel: ChatNotifyLevelEnum) =>
+	({ notifyLevel, unreadCount: 0, mentionCount: 0, isFavorite: false }) as IChatMemberState;
 const GENERAL = {
 	id: 'c1',
 	kind: ChatConversationKindEnum.CHANNEL,
@@ -78,7 +88,15 @@ describe('ChatPageComponent, its views and permalinks', () => {
 				{ provide: ChatLiveService, useValue: { hints$: NEVER, catchUp$: NEVER, ticks: () => NEVER } },
 				{ provide: ChatAvailabilityService, useValue: { scope$: of('scope') } },
 				{ provide: ChatPeopleService, useValue: { people: () => of(EMPTY_PEOPLE) } },
-				{ provide: Store, useValue: { user$: of(null), selectedOrganization$: of(null), userRolePermissions$: of([]), hasPermission: () => false } },
+				{
+					provide: Store,
+					useValue: {
+						user$: of(null),
+						selectedOrganization$: of(null),
+						userRolePermissions$: of([]),
+						hasPermission: () => false
+					}
+				},
 				{ provide: ToastrService, useValue: {} },
 				{ provide: NbDialogService, useValue: {} }
 			]
@@ -120,9 +138,12 @@ describe('ChatPageComponent, its views and permalinks', () => {
 		await settle();
 	}
 	const list = (): ListStubComponent => fixture.debugElement.query(By.directive(ListStubComponent)).componentInstance;
-	const conversation = (): ConversationStubComponent | null => fixture.debugElement.query(By.directive(ConversationStubComponent))?.componentInstance ?? null;
-	const thread = (): ThreadStubComponent | null => fixture.debugElement.query(By.directive(ThreadStubComponent))?.componentInstance ?? null;
-	const search = (): SearchStubComponent | null => fixture.debugElement.query(By.directive(SearchStubComponent))?.componentInstance ?? null;
+	const conversation = (): ConversationStubComponent | null =>
+		fixture.debugElement.query(By.directive(ConversationStubComponent))?.componentInstance ?? null;
+	const thread = (): ThreadStubComponent | null =>
+		fixture.debugElement.query(By.directive(ThreadStubComponent))?.componentInstance ?? null;
+	const search = (): SearchStubComponent | null =>
+		fixture.debugElement.query(By.directive(SearchStubComponent))?.componentInstance ?? null;
 
 	it('shows the search beside the list, over my conversations', async () => {
 		await open('/pages/chat/search?q=invoice');
