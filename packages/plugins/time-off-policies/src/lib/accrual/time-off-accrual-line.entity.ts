@@ -13,6 +13,7 @@ import {
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
+	SkipExport,
 	TenantOrganizationBaseEntity,
 	TimeOffBalance
 } from '@gauzy/core';
@@ -22,7 +23,10 @@ import { MikroOrmTimeOffAccrualLineRepository } from './repository/mikro-orm-tim
 /**
  * One accrual of a balance, planned or granted (`time_off_accrual_line`). A balance has one line per accrual period, so
  * a pass that runs again finds it and grants nothing twice.
+ *
+ * Left out of the tenant archive with its balance, as the ledger entries are.
  */
+@SkipExport()
 @MultiORMEntity('time_off_accrual_line', { mikroOrmRepository: () => MikroOrmTimeOffAccrualLineRepository })
 @ColumnIndex('UQ_time_off_accrual_line_balance_period', ['balanceId', 'periodFrom'], { unique: true })
 @ColumnIndex('IDX_time_off_accrual_line_org_status_due', ['organizationId', 'status', 'dueDate'])

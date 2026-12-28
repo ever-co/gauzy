@@ -18,6 +18,7 @@ const { MultiORMManyToOne } = jest.requireActual<Core>(
 const { MikroOrmBaseEntityRepository } = jest.requireActual<Core>(
 	'@gauzy/core/src/lib/core/repository/mikro-orm-base-entity.repository'
 );
+const { SkipExport } = jest.requireActual<Core>('@gauzy/core/src/lib/export-import/skip-export.decorator');
 const { ColumnNumericTransformerPipe } = jest.requireActual<Core>(
 	'@gauzy/core/src/lib/shared/pipes/column-numeric-transformer.pipe'
 );
@@ -93,6 +94,7 @@ export const CORE_STAND_IN: Record<string, unknown> = {
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
+	SkipExport,
 	TenantOrganizationBaseEntity,
 	TimeOffBalance,
 	TimeOffPolicy

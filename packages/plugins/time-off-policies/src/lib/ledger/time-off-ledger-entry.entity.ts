@@ -15,6 +15,7 @@ import {
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
+	SkipExport,
 	TenantOrganizationBaseEntity,
 	TimeOffBalance
 } from '@gauzy/core';
@@ -24,7 +25,11 @@ import { MikroOrmTimeOffLedgerEntryRepository } from './repository/mikro-orm-tim
 /**
  * One movement of a time-off balance (`time_off_ledger_entry`). Entries are only added: a correction is a new entry
  * that names the one it reverses, and a balance equals the sum of its entries.
+ *
+ * Left out of the tenant archive, as its balance is: an import could not name the balance of an entry, which every
+ * entry needs, and would stop at the first one.
  */
+@SkipExport()
 @MultiORMEntity('time_off_ledger_entry', { mikroOrmRepository: () => MikroOrmTimeOffLedgerEntryRepository })
 @ColumnIndex('UQ_time_off_ledger_entry_tenant_key', ['tenantId', 'idempotencyKey'], { unique: true })
 @ColumnIndex('IDX_time_off_ledger_entry_balance_date', ['balanceId', 'effectiveDate'])

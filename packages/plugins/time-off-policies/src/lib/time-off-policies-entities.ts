@@ -4,8 +4,8 @@ import { TimeOffPolicyAssignment } from './assignments/time-off-policy-assignmen
 import { TimeOffLedgerEntry } from './ledger/time-off-ledger-entry.entity';
 
 /**
- * The entities of the plugin, a referenced one before the ones that name it: a tenant import writes their rows in
- * this order, and finds the row a reference names only when it was written before.
+ * The entities of the plugin, a referenced one before the ones that name it: a tenant import writes the rows of the
+ * exported ones in this order, and finds the row a reference names only when it was written before.
  */
 export const TIME_OFF_POLICIES_ENTITIES = [
 	TimeOffLedgerEntry,
