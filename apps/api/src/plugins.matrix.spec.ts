@@ -34,6 +34,7 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-email-provider-ses' &&
 		name !== '@gauzy/plugin-business-documents' &&
 		name !== '@gauzy/plugin-inventory-valuation' &&
+		name !== '@gauzy/plugin-manufacturing' &&
 		name !== '@gauzy/plugin-organization-structure' &&
 		name !== '@gauzy/plugin-admin-console'
 );
@@ -66,6 +67,7 @@ class InboxDeliveryPlugin {}
 class EmailProviderResendPlugin {}
 class BusinessDocumentsPlugin {}
 class InventoryValuationPlugin {}
+class ManufacturingPlugin {}
 class OrganizationStructurePlugin {}
 class AdminConsolePlugin {}
 
@@ -200,6 +202,7 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 			}));
 			jest.doMock('@gauzy/plugin-business-documents', () => ({ BusinessDocumentsPlugin }));
 			jest.doMock('@gauzy/plugin-inventory-valuation', () => ({ InventoryValuationPlugin }));
+			jest.doMock('@gauzy/plugin-manufacturing', () => ({ ManufacturingPlugin }));
 			jest.doMock('@gauzy/plugin-organization-structure', () => ({ OrganizationStructurePlugin }));
 			jest.doMock('@gauzy/plugin-admin-console', () => ({ AdminConsolePlugin }));
 			// eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -845,6 +848,19 @@ describe('API plugin list: stock valuation', () => {
 	])('loads the plugin once %s: its layers are switched per tenant by FEATURE_INVENTORY_VALUATION', (_name, env) => {
 		const plugins = loadPlugins(env);
 		expect(plugins.filter((plugin) => plugin === InventoryValuationPlugin)).toHaveLength(1);
+	});
+});
+
+describe('API plugin list: manufacturing', () => {
+	it.each([
+		['with no switch set', {}],
+		[
+			'with every optional plugin switched off',
+			{ GAUZY_INBOX_ENABLED: 'false', GAUZY_REALTIME_ENABLED: 'false', GAUZY_TASK_AUTOMATIONS_ENABLED: 'false' }
+		]
+	])('loads the plugin once %s: it is switched per tenant by FEATURE_MANUFACTURING', (_name, env) => {
+		const plugins = loadPlugins(env);
+		expect(plugins.filter((plugin) => plugin === ManufacturingPlugin)).toHaveLength(1);
 	});
 });
 
