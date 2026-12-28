@@ -1,7 +1,7 @@
 import { IMatchingCriterions, PermissionsEnum } from '@gauzy/contracts';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { RequestContext, TypeOrmEmployeeRepository } from '@gauzy/core';
+import { isWithinOrganizationBoundary, RequestContext, TypeOrmEmployeeRepository } from '@gauzy/core';
 import { JobPresetUpworkJobSearchCriterion } from '../../job-preset-upwork-job-search-criterion.entity';
 import { SavePresetCriterionCommand } from '../save-preset-criterion.command';
 import { TypeOrmJobPresetUpworkJobSearchCriterionRepository } from '../../repository/type-orm-job-preset-upwork-job-search-criterion.repository';
@@ -36,7 +36,7 @@ export class SavePresetCriterionHandler implements ICommandHandler<SavePresetCri
 			throw new BadRequestException('jobPresetId is required');
 		}
 		const jobPreset = await this.typeOrmJobPresetRepository.findOneBy({ id: input.jobPresetId, tenantId });
-		if (!jobPreset) {
+		if (!jobPreset || !isWithinOrganizationBoundary(jobPreset.organizationId)) {
 			throw new NotFoundException('Job preset not found');
 		}
 		if (

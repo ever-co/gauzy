@@ -3,7 +3,9 @@
 const mockContext = {
 	tenantId: 'tenant-1' as string | null,
 	organizationId: 'org' as string | null,
-	hasPermission: true
+	hasPermission: true,
+	/** The one organization the caller reaches, or null for a tenant admin, who reaches them all. */
+	boundary: null as string | null
 };
 
 jest.mock('@gauzy/core', () => {
@@ -25,7 +27,9 @@ jest.mock('@gauzy/core', () => {
 			currentEmployeeId: () => 'employee-own',
 			currentUser: () => null
 		},
-		parseFindOptionsRelations: () => ({})
+		parseFindOptionsRelations: () => ({}),
+		isWithinOrganizationBoundary: (organizationId?: string | null) =>
+			!mockContext.boundary || !organizationId || organizationId === mockContext.boundary
 	};
 	return new Proxy(target, {
 		get: (object, name: string) => (name in object ? object[name] : name === '__esModule' ? true : stub)
@@ -61,6 +65,7 @@ beforeEach(() => {
 	mockContext.tenantId = 'tenant-1';
 	mockContext.organizationId = 'org';
 	mockContext.hasPermission = true;
+	mockContext.boundary = null;
 });
 
 describe('CreateJobPresetHandler', () => {
@@ -89,6 +94,16 @@ describe('CreateJobPresetHandler', () => {
 		await handler.execute(new CreateJobPresetCommand({ id: 'own-preset', name: 'x', employees: [] } as any));
 
 		expect(presets.save).toHaveBeenCalledWith(expect.objectContaining({ id: 'own-preset', tenantId: 'tenant-1' }));
+	});
+
+	it("refuses a preset of an organization outside the caller's reach", async () => {
+		mockContext.boundary = 'organization-1';
+		const { handler, presets } = build({ id: 'preset', organizationId: 'organization-2' });
+
+		await expect(
+			handler.execute(new CreateJobPresetCommand({ id: 'preset', name: 'x', employees: [] } as any))
+		).rejects.toBeInstanceOf(NotFoundException);
+		expect(presets.save).not.toHaveBeenCalled();
 	});
 
 	it("saves the preset's criteria as new rows of the preset's tenant and organization", async () => {
@@ -239,6 +254,16 @@ describe('SavePresetCriterionHandler', () => {
 			jobPresetId: 'own-preset',
 			tenantId: 'tenant-1'
 		});
+		expect(criteria.save).not.toHaveBeenCalled();
+	});
+
+	it("refuses a preset of an organization outside the caller's reach", async () => {
+		mockContext.boundary = 'organization-1';
+		const { handler, criteria } = build({ id: 'preset', organizationId: 'organization-2' });
+
+		await expect(
+			handler.execute(new SavePresetCriterionCommand({ jobPresetId: 'preset', keyword: 'x' } as any))
+		).rejects.toBeInstanceOf(NotFoundException);
 		expect(criteria.save).not.toHaveBeenCalled();
 	});
 
@@ -431,6 +456,32 @@ describe('JobPresetService', () => {
 		await service.deleteJobPresetCriterion('criterion-1');
 
 		expect(presetCriteria.delete).toHaveBeenCalledWith({ id: 'criterion-1', tenantId: 'tenant-1' });
+	});
+
+	it("reads and deletes no preset criterion of an organization outside the caller's reach", async () => {
+		const { service, presetCriteria } = build();
+		const own = { id: 'criterion-1', organizationId: 'organization-1' };
+		const sibling = { id: 'criterion-2', organizationId: 'organization-2' };
+		presetCriteria.findBy.mockResolvedValue([own, sibling]);
+		presetCriteria.findOneBy.mockResolvedValue(sibling);
+
+		await expect(service.getJobPresetCriterion('preset-1')).resolves.toEqual([own, sibling]);
+
+		mockContext.boundary = 'organization-1';
+		await expect(service.getJobPresetCriterion('preset-1')).resolves.toEqual([own]);
+		await expect(service.deleteJobPresetCriterion('criterion-2')).rejects.toBeInstanceOf(NotFoundException);
+		expect(presetCriteria.delete).not.toHaveBeenCalled();
+	});
+
+	it("answers no preset of an organization outside the caller's reach", async () => {
+		const { service } = build();
+		const preset = { id: 'preset-1', organizationId: 'organization-2' };
+		jest.spyOn(service as any, 'findPresetOfTenant').mockResolvedValue(preset);
+
+		await expect(service.get('preset-1')).resolves.toBe(preset);
+
+		mockContext.boundary = 'organization-1';
+		await expect(service.get('preset-1')).resolves.toBeNull();
 	});
 
 	it('deletes only an owned criterion and skips snapshot reads while transfer is disabled', async () => {

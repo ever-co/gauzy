@@ -1,7 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { FindOptionsWhere, In } from 'typeorm';
-import { Employee, RequestContext, TypeOrmEmployeeRepository } from '@gauzy/core';
+import { Employee, isWithinOrganizationBoundary, RequestContext, TypeOrmEmployeeRepository } from '@gauzy/core';
 import { JobPresetUpworkJobSearchCriterion } from '../../job-preset-upwork-job-search-criterion.entity';
 import { JobPreset } from '../../job-preset.entity';
 import { CreateJobPresetCommand } from '../create-job-preset.command';
@@ -35,8 +35,11 @@ export class CreateJobPresetHandler implements ICommandHandler<CreateJobPresetCo
 
 		// An id updates a preset, which must be one of this tenant: a raw `save` with the id of another tenant's
 		// preset updated that preset and moved it into this tenant
-		if (input.id && !(await this.typeOrmJobPresetRepository.findOneBy({ id: input.id, tenantId }))) {
-			throw new NotFoundException('Job preset not found');
+		if (input.id) {
+			const existing = await this.typeOrmJobPresetRepository.findOneBy({ id: input.id, tenantId });
+			if (!existing || !isWithinOrganizationBoundary(existing.organizationId)) {
+				throw new NotFoundException('Job preset not found');
+			}
 		}
 
 		const employees = await this.employeeLinks(input, tenantId);
