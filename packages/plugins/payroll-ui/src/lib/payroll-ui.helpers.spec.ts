@@ -43,6 +43,14 @@ describe('parseAmount', () => {
 		expect(parseAmount('7.1234', QUANTITY_DIGITS)).toBe(7.1234);
 		expect(parseAmount('7.12345', QUANTITY_DIGITS)).toBeNull();
 	});
+
+	it('does not take a quantity of which a number would lose the last digit', () => {
+		expect(parseAmount('999999999998.0051', QUANTITY_DIGITS)).toBe(999999999998.0051);
+		for (const text of ['999999999998.0053', '999999999998.0058']) {
+			expect(parseAmount(text, QUANTITY_DIGITS)).toBeNull();
+		}
+		expect(parseAmount('500000000000.0053', QUANTITY_DIGITS)).toBe(500000000000.0053);
+	});
 });
 
 describe('amountOf', () => {

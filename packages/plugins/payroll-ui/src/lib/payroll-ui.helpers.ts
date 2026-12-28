@@ -25,7 +25,8 @@ export const QUANTITY_DIGITS = 4;
 
 /**
  * Reads an amount a person typed. A comma is accepted as the decimal separator, except where it may as well separate
- * thousands: an amount is never guessed. A sign, an exponent or more digits than the API keeps is not accepted.
+ * thousands: an amount is never guessed. A sign, an exponent or more digits than the API keeps is not accepted, nor a
+ * quantity so large that a number cannot hold all its digits: what is sent is what was typed.
  *
  * @param value The text of the field.
  * @param digits The digits kept after the point.
@@ -39,7 +40,8 @@ export function parseAmount(value: string | null | undefined, digits: number = A
 		return null;
 	}
 	const amount = Number(`${match[1] || '0'}.${fraction || '0'}`);
-	return amount <= LARGEST ? amount : null;
+	const isExact = amount <= LARGEST && wholeUnits(amount, digits) === BigInt(match[1] + fraction.padEnd(digits, '0'));
+	return isExact ? amount : null;
 }
 
 /** An amount of the API as a field shows it. */
@@ -55,7 +57,7 @@ export function amountOf(quantity: number, unitPrice: number): number {
 	return Number((units * cents + scale / BigInt(2)) / scale) / 10 ** AMOUNT_DIGITS;
 }
 
-/** A number in units of its last digit, read from its text: multiplied, a large one would lose that digit. */
+/** A number in units of its last digit, read from its text: multiplied, a large one could lose that digit. */
 function wholeUnits(value: number, digits: number): bigint {
 	return BigInt(value.toFixed(digits).replace('.', ''));
 }
