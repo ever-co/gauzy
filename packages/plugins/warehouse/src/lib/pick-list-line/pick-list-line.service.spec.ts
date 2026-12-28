@@ -25,6 +25,9 @@ jest.mock('@gauzy/core', () => {
 			protected readonly mikroOrmRepository?: any
 		) {}
 
+		/** Whose rows the ids name is decided against real rows, in `warehouse-references.db.spec.ts`. */
+		protected async assertNestedGraphNotForeign(): Promise<void> {}
+
 		get ormType(): string {
 			return 'typeorm';
 		}

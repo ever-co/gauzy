@@ -236,6 +236,7 @@ export class PickListService extends WarehouseCrudService<PickList> {
 	 * @param id The list.
 	 * @param assignedToUserId The picker.
 	 * @returns The assigned list.
+	 * @throws ForbiddenException when the picker is a user of another tenant.
 	 */
 	public async assign(id: ID, assignedToUserId: ID): Promise<PickList> {
 		const list = await this.findOneScoped(id);
@@ -249,6 +250,9 @@ export class PickListService extends WarehouseCrudService<PickList> {
 		if (!assignedToUserId) {
 			throw new BadRequestException('Assigning a list requires the picker it is assigned to.');
 		}
+
+		// The move writes the row itself, past the check `update` runs on the ids it is given.
+		await this.assertNestedGraphNotForeign([{ assignedToUserId }], RequestContext.currentTenantId());
 
 		await this.move(list, PICK_LIST_EVENTS.ASSIGNED, {
 			assignedToUserId,

@@ -315,6 +315,7 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 	 * @returns The recorded line.
 	 * @throws BadRequestException when the substitute and its quantity are not stated together, or when
 	 * there is something to move and no inventory capability is registered.
+	 * @throws ForbiddenException when the bin is one of another tenant.
 	 */
 	public async recordSubstitution(id: ID, input: ISubstitutionInput): Promise<PickListLine> {
 		const line = await this.findOneScoped(id);
@@ -334,6 +335,9 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 				'PICK_OVER_QUANTITY: a substitution may not take more than the line asks for.'
 			);
 		}
+
+		// The outcome writes the row itself, past the check `update` runs on the ids it is given.
+		await this.assertNestedGraphNotForeign([{ binId: input.binId }], RequestContext.currentTenantId());
 
 		const binId = input.binId ?? line.binId;
 		const movements = await this.substitutionMovements(line, input, binId);
