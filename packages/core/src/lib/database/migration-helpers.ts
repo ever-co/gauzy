@@ -477,11 +477,11 @@ interface IMissingGrant {
 	permission: string;
 }
 
-const GRANT_ENABLED: Readonly<Record<MigrationDialect, string>> = { postgres: 'true', mysql: '1', sqlite: '1' };
-const GRANT_DISABLED: Readonly<Record<MigrationDialect, string>> = { postgres: 'false', mysql: '0', sqlite: '0' };
+const SQL_TRUE: Readonly<Record<MigrationDialect, string>> = { postgres: 'true', mysql: '1', sqlite: '1' };
+const SQL_FALSE: Readonly<Record<MigrationDialect, string>> = { postgres: 'false', mysql: '0', sqlite: '0' };
 
 /** Rows per insert, well inside the strictest driver's limit on bound parameters (999 on older SQLite builds). */
-const GRANT_ROWS_PER_INSERT = 200;
+const ROWS_PER_INSERT = 200;
 
 /** The roles a tenant is provisioned with: the seed and sign-up give a plugin's `defaultFor` to these roles only. */
 const PROVISIONED_ROLE_NAMES: ReadonlySet<string> = new Set<string>(DEFAULT_ROLE_PERMISSIONS.map(({ role }) => role));
@@ -578,6 +578,135 @@ export async function grantDefaultRolePermissions(
 	const grants = roleGrantsOf(contributions);
 	await lockMigrations(queryRunner, lockKey);
 	await withDatabaseScopedMysqlLock(queryRunner, lockKey, () => grantRolePermissions(queryRunner, grants));
+}
+
+/** One row of the platform's feature catalogue (the `feature` table), as a plugin ships it. */
+export interface MigrationFeatureRow {
+	readonly name: string;
+	readonly code: string;
+	readonly description: string;
+	readonly image: string | null;
+	readonly link: string;
+	readonly status: string;
+	readonly icon: string;
+}
+
+/** A live tenant that has no live tenant-wide toggle for a feature. */
+interface IUndecidedFeature {
+	tenantId: string;
+	featureId: string;
+}
+
+/** The columns of a catalogue row, in the order an insert states them after its id. */
+const FEATURE_ROW_COLUMNS: ReadonlyArray<keyof MigrationFeatureRow> = [
+	'name',
+	'code',
+	'description',
+	'image',
+	'link',
+	'status',
+	'icon'
+];
+
+/**
+ * The catalogue step of a plugin whose features are off by default. A fresh installation gets their rows from the
+ * platform's feature seed, but an installation that ran that seed before the plugin existed has no row to switch on
+ * in Settings > Features: this step writes the missing ones.
+ *
+ * Settings > Features shows a feature without a toggle as on while the feature guard reads it as off, so each live
+ * tenant without a live tenant-wide toggle of one of the features gets one, switched off. A row and a toggle that
+ * exist stay as they are, and running the step again changes nothing.
+ *
+ * Two processes starting together run it one after the other: under the set's advisory lock on PostgreSQL, under the
+ * database's named lock on MySQL.
+ *
+ * @param queryRunner The migration's query runner.
+ * @param lockKey The lock of the plugin's migration set, for example `gauzy-tax:migrations`.
+ * @param features The catalogue rows of the plugin's features.
+ */
+export async function seedDefaultOffFeatures(
+	queryRunner: QueryRunner,
+	lockKey: string,
+	features: readonly MigrationFeatureRow[]
+): Promise<void> {
+	if (features.length === 0) {
+		return;
+	}
+	const dialect = migrationDialect(queryRunner);
+	await lockMigrations(queryRunner, lockKey);
+	await withDatabaseScopedMysqlLock(queryRunner, lockKey, async () => {
+		await insertMissingFeatures(queryRunner, dialect, features);
+		const undecided = await undecidedFeatures(queryRunner, dialect, features);
+		await switchFeaturesOff(queryRunner, dialect, undecided);
+	});
+}
+
+/** Writes each feature whose code the catalogue does not hold. */
+async function insertMissingFeatures(
+	queryRunner: QueryRunner,
+	dialect: MigrationDialect,
+	features: readonly MigrationFeatureRow[]
+): Promise<void> {
+	const q = (name: string) => quoteIdentifierFor(dialect, name);
+	const columns = ['id', ...FEATURE_ROW_COLUMNS];
+	for (const feature of features) {
+		const found: unknown[] = await queryRunner.query(
+			`SELECT ${q('id')} FROM ${q('feature')} WHERE ${q('code')} = ${parameterFor(dialect, 1)}`,
+			[feature.code]
+		);
+		if (found.length > 0) {
+			continue;
+		}
+		await queryRunner.query(
+			`INSERT INTO ${q('feature')} (${columns.map(q).join(', ')}) VALUES (${parameterListFor(dialect, columns.length)})`,
+			[randomUUID(), ...FEATURE_ROW_COLUMNS.map((column) => feature[column])]
+		);
+	}
+}
+
+/** Each pair of a live tenant and one of the features without a live tenant-wide toggle. */
+async function undecidedFeatures(
+	queryRunner: QueryRunner,
+	dialect: MigrationDialect,
+	features: readonly MigrationFeatureRow[]
+): Promise<IUndecidedFeature[]> {
+	const q = (name: string) => quoteIdentifierFor(dialect, name);
+	const codes = features.map(({ code }) => code);
+	const sameTenant = `${q('fo')}.${q('tenantId')} = ${q('t')}.${q('id')}`;
+	const sameFeature = `${q('fo')}.${q('featureId')} = ${q('f')}.${q('id')}`;
+	const tenantWide = `${q('fo')}.${q('organizationId')} IS NULL`;
+	const liveToggle = `${q('fo')}.${q('deletedAt')} IS NULL`;
+	const toggle = `SELECT 1 FROM ${q('feature_organization')} ${q('fo')} WHERE ${sameTenant} AND ${sameFeature} AND ${tenantWide} AND ${liveToggle}`;
+	const pair = `${q('t')}.${q('id')} AS ${q('tenantId')}, ${q('f')}.${q('id')} AS ${q('featureId')}`;
+	const pairs = `${q('tenant')} ${q('t')} CROSS JOIN ${q('feature')} ${q('f')}`;
+	const liveTenant = `${q('t')}.${q('deletedAt')} IS NULL`;
+	const named = `${q('f')}.${q('code')} IN (${parameterListFor(dialect, codes.length)})`;
+	return queryRunner.query(
+		`SELECT ${pair} FROM ${pairs} WHERE ${liveTenant} AND ${named} AND NOT EXISTS (${toggle})`,
+		codes
+	);
+}
+
+/** Inserts a tenant-wide toggle, switched off, for each pair, several rows per statement. */
+async function switchFeaturesOff(
+	queryRunner: QueryRunner,
+	dialect: MigrationDialect,
+	undecided: readonly IUndecidedFeature[]
+): Promise<void> {
+	const q = (name: string) => quoteIdentifierFor(dialect, name);
+	const columns = ['id', 'tenantId', 'featureId', 'isEnabled'].map(q).join(', ');
+	for (let start = 0; start < undecided.length; start += ROWS_PER_INSERT) {
+		const rows: string[] = [];
+		const parameters: string[] = [];
+		for (const { tenantId, featureId } of undecided.slice(start, start + ROWS_PER_INSERT)) {
+			rows.push(`(${parameterListFor(dialect, 3, parameters.length + 1)}, ${SQL_FALSE[dialect]})`);
+			parameters.push(randomUUID(), tenantId, featureId);
+		}
+		await queryRunner.query(
+			`INSERT INTO ${q('feature_organization')} (${columns}) VALUES ${rows.join(', ')}`,
+			parameters
+		);
+	}
 }
 
 function grantKey(roleId: string, permission: string): string {
@@ -712,11 +841,11 @@ function millisecondsOf(value: StoredDate): number {
 async function switchOn(queryRunner: QueryRunner, dialect: MigrationDialect, grant: IHeldGrant): Promise<void> {
 	const q = (name: string) => quoteIdentifierFor(dialect, name);
 	const sameRow = `${q('id')} = ${parameterFor(dialect, 1)}`;
-	const stillOff = `${q('enabled')} = ${GRANT_DISABLED[dialect]}`;
+	const stillOff = `${q('enabled')} = ${SQL_FALSE[dialect]}`;
 	const neverChanged = `${q('updatedByUserId')} IS NULL AND ${q('updatedAt')} = ${q('createdAt')}`;
 	const stillLive = `${q('deletedAt')} IS NULL`;
 	await queryRunner.query(
-		`UPDATE ${q('role_permission')} SET ${q('enabled')} = ${GRANT_ENABLED[dialect]} WHERE ${sameRow} AND ${stillOff} AND ${neverChanged} AND ${stillLive}`,
+		`UPDATE ${q('role_permission')} SET ${q('enabled')} = ${SQL_TRUE[dialect]} WHERE ${sameRow} AND ${stillOff} AND ${neverChanged} AND ${stillLive}`,
 		[grant.id]
 	);
 }
@@ -727,8 +856,8 @@ async function insertGrants(
 	dialect: MigrationDialect,
 	grants: readonly IMissingGrant[]
 ): Promise<void> {
-	for (let start = 0; start < grants.length; start += GRANT_ROWS_PER_INSERT) {
-		const chunk = grants.slice(start, start + GRANT_ROWS_PER_INSERT);
+	for (let start = 0; start < grants.length; start += ROWS_PER_INSERT) {
+		const chunk = grants.slice(start, start + ROWS_PER_INSERT);
 		await insertGrantChunk(queryRunner, dialect, chunk);
 	}
 }
@@ -744,7 +873,7 @@ async function insertGrantChunk(
 	const parameters: string[] = [];
 	for (const grant of grants) {
 		const first = parameters.length + 1;
-		rows.push(`(${parameterListFor(dialect, 4, first)}, ${GRANT_ENABLED[dialect]})`);
+		rows.push(`(${parameterListFor(dialect, 4, first)}, ${SQL_TRUE[dialect]})`);
 		parameters.push(randomUUID(), grant.tenantId, grant.roleId, grant.permission);
 	}
 	const skipWrittenMeanwhile = skipGrantWrittenMeanwhile(dialect);
