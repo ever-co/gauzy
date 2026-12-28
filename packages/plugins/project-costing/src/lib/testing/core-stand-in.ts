@@ -131,7 +131,7 @@ export const CORE_STAND_IN = {
 	OrganizationContact,
 	OrganizationDepartment,
 	OrganizationProject,
-	OrganizationProjectModule,
+	OrganizationProjectModuleEntity: OrganizationProjectModule,
 	Task,
 	TaskTemplate,
 	TenantOrganizationBaseEntity,

@@ -17,7 +17,7 @@ import {
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
-	OrganizationProjectModule,
+	OrganizationProjectModuleEntity,
 	TenantOrganizationBaseEntity
 } from '@gauzy/core';
 import { AMOUNT_COLUMN, HOURS_COLUMN } from '../project-costing-columns';
@@ -105,7 +105,7 @@ export class ProjectBudgetLine extends TenantOrganizationBaseEntity implements I
 	@MultiORMColumn({ nullable: true, relationId: true })
 	employeeLevelId?: ID | null;
 
-	@MultiORMManyToOne(() => OrganizationProjectModule, { nullable: true, onDelete: 'SET NULL' })
+	@MultiORMManyToOne(() => OrganizationProjectModuleEntity, { nullable: true, onDelete: 'SET NULL' })
 	@JoinColumn()
 	module?: IOrganizationProjectModule | null;
 

@@ -287,6 +287,9 @@ export {
 	OrganizationProjectService,
 	OrganizationProjectUpdateCommand
 } from './lib/organization-project';
+// The `organization_project_module` entity, for a package whose entity refers to a project's module. The entity and the
+// Nest module of projects share a class name, and `OrganizationProjectModule` above is the Nest module.
+export { OrganizationProjectModule as OrganizationProjectModuleEntity } from './lib/organization-project-module/organization-project-module.entity';
 export {
 	OrganizationVendorFirstOrCreateCommand,
 	OrganizationVendorModule,
