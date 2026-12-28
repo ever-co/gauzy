@@ -19,7 +19,7 @@ import { FeatureEnum, PermissionsEnum } from '@gauzy/contracts';
 import { RequestContext } from '../../core/context';
 import { FeatureService } from '../../feature/feature.service';
 import { IdempotencyInterceptor } from '../../idempotency/idempotency.interceptor';
-import { HiddenProjectsInterceptor } from '../../organization-project/hidden-projects.interceptor';
+import { OrganizationProjectService } from '../../organization-project/organization-project.service';
 import { RolePermissionService } from '../../role-permission/role-permission.service';
 import { EmployeeTrackedDataGuard, OrganizationPermissionGuard } from '../../shared/guards';
 import { OrganizationBelongsToUserConstraint } from '../../shared/validators/constraints/organization-belongs-to-user.constraint';
@@ -49,8 +49,9 @@ describe('TimeLog Controller', () => {
 
 /**
  * The two routes about time filed under another project than its task's, over HTTP: the real permission and feature
- * guards, the real validation and the real idempotency interceptor decide each request before the service is asked. The
- * organization's policy guards have their own specs; here they answer yes or no.
+ * guards, the real validation and the real idempotency interceptor decide each request before the service is asked, and
+ * the real interceptor withholds the projects the caller may not see. The organization's policy guards have their own
+ * specs; here they answer yes or no.
  */
 describe("TimeLog Controller, time filed under another project than its task's", () => {
 	const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -69,6 +70,8 @@ describe("TimeLog Controller, time filed under another project than its task's",
 	let controlsOn: boolean;
 	let organizationAllowsChanges: boolean;
 	let organizationShowsTrackedData: boolean;
+	/** The projects the caller may not see, with their names. */
+	const hiddenProjects = new Map<string, string>();
 	const page = { items: [], nextCursor: null };
 	const service = { findMismatches: jest.fn(), refileToTaskProject: jest.fn() };
 	const timeLogs = { findOneByIdString: jest.fn() };
@@ -111,6 +114,7 @@ describe("TimeLog Controller, time filed under another project than its task's",
 			providers: [
 				{ provide: TimeLogProjectMismatchService, useValue: service },
 				{ provide: TimeLogService, useValue: timeLogs },
+				{ provide: OrganizationProjectService, useValue: { hiddenProjects: async () => hiddenProjects } },
 				{ provide: CACHE_MANAGER, useValue: { get: async () => undefined, set: async () => undefined } },
 				{
 					provide: RolePermissionService,
@@ -136,8 +140,6 @@ describe("TimeLog Controller, time filed under another project than its task's",
 			.useValue({ canActivate: () => organizationAllowsChanges })
 			.overrideGuard(EmployeeTrackedDataGuard)
 			.useValue({ canActivate: () => organizationShowsTrackedData })
-			.overrideInterceptor(HiddenProjectsInterceptor)
-			.useValue({ intercept: (_context: unknown, next: { handle: () => unknown }) => next.handle() })
 			.compile();
 		app = module.createNestApplication<NestExpressApplication>({ logger: false });
 		app.useGlobalInterceptors(new IdempotencyInterceptor(keyStore() as never, new Reflector()));
@@ -149,6 +151,7 @@ describe("TimeLog Controller, time filed under another project than its task's",
 		controlsOn = true;
 		organizationAllowsChanges = true;
 		organizationShowsTrackedData = true;
+		hiddenProjects.clear();
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: 'user', tenantId: TENANT } as never);
 		// The caller's membership of the organization is a lookup of its own, with its own spec
@@ -179,6 +182,22 @@ describe("TimeLog Controller, time filed under another project than its task's",
 		expect(query).toMatchObject({ ...PERIOD, cursor: 'abc' });
 		expect(query).not.toHaveProperty('other');
 		expect(timeLogs.findOneByIdString).not.toHaveBeenCalled();
+	});
+
+	it('withholds the name of a project the caller may not see, from the report and from the refile', async () => {
+		hiddenProjects.set('secret', 'Secret project');
+		const project = { id: 'secret', name: 'Secret project' };
+		const task = { id: 'task', title: 'Draw the icon', project };
+		service.findMismatches.mockResolvedValue({ items: [{ id: ENTRY, project, task }], nextCursor: null });
+		service.refileToTaskProject.mockResolvedValue({ items: [{ timeLogId: ENTRY, project, task }] });
+		const withheld = { id: 'secret', projectHidden: true };
+
+		const listed = await report().expect(200);
+		expect(listed.body.items).toEqual([{ id: ENTRY, project: withheld, task: { ...task, project: withheld } }]);
+		const refiled = await refile({ timeLogIds: [ENTRY] }).expect(201);
+		expect(refiled.body.items).toEqual([
+			{ timeLogId: ENTRY, project: withheld, task: { ...task, project: withheld } }
+		]);
 	});
 
 	it('answers 404 on both routes while the time tracking controls are off, and asks the service nothing', async () => {
