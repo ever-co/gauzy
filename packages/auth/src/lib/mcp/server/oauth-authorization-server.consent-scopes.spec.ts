@@ -82,6 +82,22 @@ describe('OAuth2AuthorizationServer consent — the scopes it asks the user to a
 		expect(page).toContain('Start Hubstaff sync runs, which import time into your organization, in your name');
 	});
 
+	it('says what the stock scope allows', () => {
+		const page: string = build().generateConsentForm(
+			{ ...params, scope: 'stock:read' },
+			{ ...client, scopes: ['mcp.read', 'stock:read'] },
+			undefined,
+			'csrf-token'
+		);
+
+		const listed = [...page.matchAll(/<div class="scope-name">([^<]*)<\/div>/g)].map((match) => match[1]);
+
+		expect(listed).toEqual(['stock:read']);
+		expect(page).toContain(
+			'Read stock levels, movements, transfers, adjustments, reservations, alert rules and counts'
+		);
+	});
+
 	it('refuses with invalid_scope, before any page, a request naming no scope the client is registered for', () => {
 		const server = build();
 		jest.spyOn(oAuth2ClientManager, 'getClient').mockReturnValue(client as never);
