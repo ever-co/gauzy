@@ -41,9 +41,11 @@ function assertDeclared(handlers: readonly IPersonalDataHandler[]): void {
  * @throws Error when a handler names no key or no kind of person, or when its key is taken. None is registered then.
  */
 export function registerPersonalDataHandlers(handlers: readonly IPersonalDataHandler[]): () => void {
-	assertDeclared([...registeredHandlers, ...handlers]);
-	handlers.forEach((handler) => registeredHandlers.add(handler));
-	return () => handlers.forEach((handler) => registeredHandlers.delete(handler));
+	// The list is the caller's: what is taken back is what was registered, whatever became of it since.
+	const registered = [...handlers];
+	assertDeclared([...registeredHandlers, ...registered]);
+	registered.forEach((handler) => registeredHandlers.add(handler));
+	return () => registered.forEach((handler) => registeredHandlers.delete(handler));
 }
 
 /**

@@ -15,8 +15,9 @@ export const RETENTION_SOURCES = Symbol('RETENTION_SOURCES');
 /** What is bound to {@link RETENTION_SOURCES}: one source, or a list of them. */
 export type RetentionSources = MultiPortBinding<IRetentionSource>;
 
-/** The widths of the columns a tenant's policy stores a kind and a period in. */
+/** The widths of the columns a tenant's policy stores a kind, the date it counts from and a period in. */
 const KIND_MAX_LENGTH = 96;
+const ANCHOR_MAX_LENGTH = 64;
 const PERIOD_MAX_LENGTH = 16;
 
 /** An ISO 8601 period: `P30D`, `P1Y6M`, `PT24H`. */
@@ -51,6 +52,12 @@ function assertDeclared(source: IRetentionSource): void {
 	if (!source.anchors?.length || !source.actions?.length) {
 		throw new Error(
 			`The retention kind "${source.kind}" declares no anchor or no action, so no policy could be set for it.`
+		);
+	}
+	const unusable = source.anchors.find((anchor) => !anchor || anchor.length > ANCHOR_MAX_LENGTH);
+	if (unusable !== undefined) {
+		throw new Error(
+			`The retention kind "${source.kind}" names the anchor "${unusable}": an anchor has 1 to ${ANCHOR_MAX_LENGTH} characters.`
 		);
 	}
 }

@@ -137,13 +137,19 @@ describe('RETENTION_SOURCES', () => {
 		expect(retentionSourcesOf([first, second])).toEqual([first, second]);
 	});
 
+	it('takes an anchor as long as its column', () => {
+		expect(retentionSourcesOf(source({ anchors: ['x'.repeat(64)] }))).toHaveLength(1);
+	});
+
 	it.each([
 		['two sources of one kind', [source(), source()], 'Two retention sources declare the kind "VisitLog".'],
 		['no kind', source({ kind: '' }), 'is not a retention kind'],
 		['a kind longer than its column', source({ kind: 'x'.repeat(97) }), 'is not a retention kind'],
 		['a period that is not one', source({ defaultKeepFor: '180 days' }), 'neither KEEP nor an ISO 8601 period'],
 		['no anchor', source({ anchors: [] }), 'declares no anchor or no action'],
-		['no action', source({ actions: [] }), 'declares no anchor or no action']
+		['no action', source({ actions: [] }), 'declares no anchor or no action'],
+		['an anchor without a name', source({ anchors: ['createdAt', ''] }), 'an anchor has 1 to 64 characters'],
+		['an anchor longer than its column', source({ anchors: ['x'.repeat(65)] }), 'an anchor has 1 to 64 characters']
 	])('refuses %s', (_what, bound: RetentionSources, message) => {
 		expect(() => retentionSourcesOf(bound)).toThrow(message);
 	});
@@ -216,6 +222,18 @@ describe('PERSONAL_DATA_HANDLERS and registerPersonalDataHandlers', () => {
 		const second = handler({ key: 'orders.buyer' });
 		register(second);
 
+		release();
+
+		expect(personalDataHandlersOf()).toEqual([second]);
+	});
+
+	it('takes back what was registered, also when the list it came in has changed since', () => {
+		const [first, second] = [handler(), handler({ key: 'orders.buyer' })];
+		const list = [first];
+		const release = registerPersonalDataHandlers(list);
+		register(second);
+
+		list.splice(0, 1, second);
 		release();
 
 		expect(personalDataHandlersOf()).toEqual([second]);
