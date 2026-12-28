@@ -88,6 +88,14 @@ describe('RecurringExpenseEditHandler (shared base)', () => {
 			expect(crudService.update.mock.calls[0][1]).toMatchObject(changed);
 		});
 
+		it.each([null, undefined])('keep the stored currency on a same-month edit that states %s', async (currency) => {
+			arrange();
+
+			await edit({ currency, startDateUpdateType: StartDateUpdateTypeEnum.WITHIN_MONTH });
+
+			expect(crudService.update.mock.calls[0][1]).not.toHaveProperty('currency');
+		});
+
 		it('are written on the replacement expense of a later-month edit', async () => {
 			arrange();
 

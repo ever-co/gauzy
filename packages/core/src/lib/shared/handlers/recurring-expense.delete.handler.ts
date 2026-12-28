@@ -83,12 +83,13 @@ export abstract class RecurringExpenseDeleteHandler<
 			//Only delete
 			return await this.crudService.delete(deleteId);
 		} else if (isDeletedMonth(originalExpense.startDate)) {
-			//Delete and create for next month onwards
-			await this.crudService.delete(deleteId);
-			return await this.createExpenseFromNextMonth(
+			//Create for next month onwards and delete, in this order: if the first write fails, nothing is lost
+			const remainingExpense = await this.createExpenseFromNextMonth(
 				deleteInput,
 				originalExpense
 			);
+			await this.crudService.delete(deleteId);
+			return remainingExpense;
 		} else {
 			await this.updateEndDateToLastMonth(id, deleteInput);
 			return await this.createExpenseFromNextMonth(

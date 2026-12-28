@@ -98,7 +98,8 @@ export abstract class RecurringExpenseEditHandler<
 			),
 			value: input.value,
 			categoryName: input.categoryName,
-			currency: input.currency
+			// The organization route does not validate its body, and the column takes no null
+			...(input.currency ? { currency: input.currency } : {})
 		};
 		// No `originalExpense`: on this path an employee assignment is only ever written when the
 		// caller explicitly asked for one. Base class leaves `updateObject` untouched.
