@@ -340,7 +340,7 @@ describe('export redaction of the real entity graph', () => {
 			'StockLayerRemaining.keyHash':
 				'the digest of its StockValuationKey, copied from the layer the row belongs to; it orders the open layers',
 			'StockClosingBalance.keyHash':
-				'the digest of its StockValuationKey, of the identifiers the same row carries in clear; NOT NULL and unique in a closing',
+				'the digest of its StockValuationKey, of random record ids (the row carries all but the serial unit in clear); it grants nothing, and is NOT NULL and unique in a closing',
 			'StockValueReset.keyHash':
 				'the digest of its StockValuationKey, of the identifiers the same row carries in clear; it names the value to reset'
 		};
