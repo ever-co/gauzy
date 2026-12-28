@@ -427,7 +427,7 @@ function writeOf(body: unknown, recordType?: string): IFieldWrite {
 	};
 }
 
-/** The other name a carried field has when it writes a relation: `tagIds` is `tags`, `projectId` is `project`. */
+/** The other name a carried field has when it writes a relation: `tagIds` for `tags`, `project` for `projectId`. */
 function otherNamesOf(key: string, value: unknown): readonly string[] {
 	const [, relation, plural] = /^(.+)Id(s?)$/.exec(key) ?? [];
 
@@ -435,8 +435,12 @@ function otherNamesOf(key: string, value: unknown): readonly string[] {
 		return [`${relation}${plural}`];
 	}
 
+	if (Array.isArray(value)) {
+		return key.endsWith('s') ? [`${key.slice(0, -1)}Ids`] : [];
+	}
+
 	// The relation itself, or `null` to clear it.
-	return typeof value === 'object' && !Array.isArray(value) ? [`${key}Id`] : [];
+	return typeof value === 'object' ? [`${key}Id`] : [];
 }
 
 /**

@@ -484,6 +484,8 @@ describe('a field access policy: a single write', () => {
 		['its identifier, where the rule names the relation', 'owner', { ownerId: 'person-1' }, 'ownerId'],
 		['the identifiers of a list', 'tags', { tagIds: [] }, 'tagIds'],
 		['itself, where the rule names the identifier', 'ownerId', { owner: { id: 'person-1' } }, 'owner'],
+		['a list, where the rule names the identifiers', 'tagIds', { tags: [{ id: 'tag-1' }] }, 'tags'],
+		['an empty list, which clears it', 'tagIds', { tags: [] }, 'tags'],
 		['nothing, which clears it', 'ownerId', { owner: null }, 'owner']
 	])('refuses a relation written as %s', async (_what, ruled, body, field) => {
 		bind(policyOf({ Payslip: { [ruled]: READ_ONLY } }));
