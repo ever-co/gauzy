@@ -55,7 +55,9 @@ function createHandler() {
 		metadata: { findRelationWithPropertyPath: (): undefined => undefined },
 		manager: {}
 	};
-	const handler = new UpdateTimeSlotHandler(timeSlotRepository as any, activityRepository as any);
+	const handler = new UpdateTimeSlotHandler(timeSlotRepository as any, activityRepository as any, {
+		discardUnmeasured: jest.fn()
+	} as any);
 	return { handler, timeSlotRepository, activityRepository };
 }
 
