@@ -1,6 +1,7 @@
 /**
- * A share joins the whole employee or team row it names, so a colleague's start date or level came along with their
- * name, to every role that creates documents.
+ * A share joins the whole employee or team row it names, and the detail panel joins the whole account of whoever
+ * created, changed or reviewed a page. Every role that reads documents reached them, so a colleague's phone number,
+ * last sign-in or start date came along with their name.
  */
 const caller = { id: 'user-1' as string | null, permissions: [] as string[] };
 
@@ -11,6 +12,7 @@ jest.mock('@gauzy/core', () => {
 		}
 	}
 	return {
+		User: class User extends Row {},
 		Employee: class Employee extends Row {},
 		OrganizationTeam: class OrganizationTeam extends Row {},
 		RequestContext: {
@@ -31,8 +33,24 @@ jest.mock('./document-notifier.service', () => ({ DocumentNotifierService: class
 jest.mock('./document.service', () => ({ DocumentService: class {} }));
 
 import { PermissionsEnum } from '@gauzy/contracts';
-import { Employee, OrganizationTeam } from '@gauzy/core';
+import { Employee, OrganizationTeam, User } from '@gauzy/core';
+import { GetDocumentHandler } from '../queries/handlers/get-document.handler';
+import { GetDocumentQuery } from '../queries/get-document.query';
 import { DocumentShareService } from './document-share.service';
+
+const userRow = (id: string) =>
+	new User({
+		id,
+		tenantId: 'tenant-1',
+		firstName: 'Marie',
+		lastName: 'Duval',
+		name: 'Marie Duval',
+		email: 'marie@example.com',
+		imageUrl: 'https://example.com/marie.png',
+		phoneNumber: '+33 1 00 00 00 00',
+		lastLoginAt: new Date('2026-12-01T08:00:00.000Z'),
+		preferredLanguage: 'fr'
+	} as never);
 
 const employeeRow = (userId: string) =>
 	new Employee({
@@ -56,6 +74,7 @@ const teamRow = () =>
 		notificationDefaults: { mentions: false }
 	} as never);
 
+const PRIVATE_USER_FIELDS = ['phoneNumber', 'lastLoginAt', 'preferredLanguage'];
 const PRIVATE_EMPLOYEE_FIELDS = ['startedWorkOn', 'employeeLevel', 'linkedInUrl'];
 
 const expectNone = (row: object, fields: string[]) => {
@@ -119,5 +138,36 @@ describe('DocumentShareService: who a page is shared with', () => {
 
 		expect(items[0].employee).toMatchObject({ employeeLevel: 'L3' });
 		expect(items[1].team).toMatchObject({ requirePlanToTrack: true });
+	});
+});
+
+describe('GetDocumentHandler: who created, changed and reviewed a page', () => {
+	const read = async () => {
+		const page = {
+			id: 'page-1',
+			name: 'Pier 3 safety checklist',
+			createdByUser: userRow('user-1'),
+			updatedByUser: userRow('user-2'),
+			reviewedBy: employeeRow('user-2')
+		};
+		const documents = { findOneScoped: async () => page, canWrite: async () => true };
+		return (await new GetDocumentHandler(documents as never).execute(new GetDocumentQuery('page-1'))) as any;
+	};
+
+	it('names a colleague without the rest of their account', async () => {
+		const page = await read();
+
+		expect(page.updatedByUser).toBeInstanceOf(User);
+		expect(page.updatedByUser).toMatchObject({ id: 'user-2', name: 'Marie Duval', email: 'marie@example.com' });
+		expectNone(page.updatedByUser, PRIVATE_USER_FIELDS);
+		expect(page.reviewedBy).toMatchObject({ fullName: 'Marie Duval' });
+		expectNone(page.reviewedBy, PRIVATE_EMPLOYEE_FIELDS);
+	});
+
+	it('CONTROL: keeps the caller’s own account whole, and a colleague’s for whoever manages users', async () => {
+		expect((await read()).createdByUser).toHaveProperty('phoneNumber');
+
+		caller.permissions = [PermissionsEnum.ORG_USERS_VIEW];
+		expect((await read()).updatedByUser).toHaveProperty('phoneNumber');
 	});
 });
