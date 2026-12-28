@@ -111,6 +111,8 @@ export class TimeTrackerService implements OnDestroy {
 	private _trackType$: BehaviorSubject<string> = new BehaviorSubject(this.timeType);
 	public trackType$: Observable<string> = this._trackType$.asObservable();
 	private _worker: Worker;
+	/** How many times the clock was turned on: a late answer to a start tells by it whether the clock is still its own. */
+	private _clockRuns = 0;
 	private _timerSynced: ITimerSynced;
 	public timer$: Observable<number> = timer(BACKGROUND_SYNC_INTERVAL);
 
@@ -358,6 +360,7 @@ export class TimeTrackerService implements OnDestroy {
 		} else {
 			this.currentSessionDuration = 0;
 			this.turnOnTimer();
+			const clockRun = this._clockRuns;
 			this.timerConfig = {
 				...this.timerConfig,
 				startedAt: toUTC(moment()).toDate(),
@@ -366,14 +369,16 @@ export class TimeTrackerService implements OnDestroy {
 			return firstValueFrom(
 				this.http.post<ITimeLog>(`${API_PREFIX}/timesheet/timer/start`, this.timerConfig)
 			).catch((error) => {
-				// The organization turned the web timer off after this page was opened: nothing was started
-				if (isWebTimerRefusal(error)) this.turnOffTimer();
+				// The organization turned the web timer off after this page was opened: nothing was started. A clock turned
+				// on again since then, by another start or a status read, is not this start's to stop.
+				if (isWebTimerRefusal(error) && clockRun === this._clockRuns) this.turnOffTimer();
 				throw error;
 			});
 		}
 	}
 
 	turnOnTimer() {
+		this._clockRuns++;
 		this.running = true;
 		// post state of timer to worker on start timer
 		this._worker.postMessage({

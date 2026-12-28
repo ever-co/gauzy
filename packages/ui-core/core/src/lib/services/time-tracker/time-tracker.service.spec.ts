@@ -168,6 +168,26 @@ describe('TimeTrackerService', () => {
 			expect(service.running).toBe(false);
 		});
 
+		it('only after another start took over the clock leaves that one running', async () => {
+			const refused = service.toggle();
+			const [refusedRequest] = http.match(({ url }) => url.endsWith('/timesheet/timer/start'));
+
+			// -- the person moves on to an organization that allows the web timer, where nothing runs, and starts there
+			store.selectedOrganization = organization(true, 'org-2');
+			const status = service.checkTimerStatus({ organizationId: 'org-2', tenantId: 'tenant' });
+			http.expectOne(({ url }) => url.endsWith('/timesheet/timer/status')).flush({ duration: 0, running: false });
+			await status;
+			expect(service.running).toBe(false);
+			const started = service.toggle();
+			answerStart(201, { id: 'log' });
+			await started;
+
+			refusedRequest.flush(REFUSAL, { status: 403, statusText: 'refused' });
+			await expect(refused).rejects.toMatchObject({ error: REFUSAL });
+			expect(service.running).toBe(true);
+			expect(WorkerStub.messages.at(-1)).toMatchObject({ isRunning: true });
+		});
+
 		it('for any other reason is left to the caller, as before', async () => {
 			const start = service.toggle();
 			answerStart(400, { message: 'A project is required' });
