@@ -13,12 +13,15 @@ import { JoinColumn, RelationId } from 'typeorm';
 import { ID, IEmployee, IEmployeePersonalDetail } from '@gauzy/contracts';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	Employee,
 	ExportRedacted,
 	JsonColumn,
+	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
+	MultiORMPartialUniqueIndex,
 	TenantOrganizationBaseEntity,
 	VisibleWith
 } from '@gauzy/core';
@@ -33,7 +36,11 @@ import { MikroOrmEmployeePersonalDetailRepository } from '../repositories/mikro-
  * Every detail is read and written with the personal-data permission only, and is left out of an export archive.
  */
 @MultiORMEntity('employee_personal_detail', { mikroOrmRepository: () => MikroOrmEmployeePersonalDetailRepository })
-@ColumnIndex('UQ_employee_personal_detail_employee', ['employeeId'], { unique: true, where: '"deletedAt" IS NULL' })
+@MultiORMPartialUniqueIndex('UQ_employee_personal_detail_employee', ['employeeId'], '"deletedAt" IS NULL', [
+	'employeeId',
+	'deletedKey'
+])
+@MigrationKeyColumns(DELETED_KEY)
 @ColumnIndex('IDX_employee_personal_detail_org_birth_date', ['organizationId', 'birthDate'])
 export class EmployeePersonalDetail extends TenantOrganizationBaseEntity implements IEmployeePersonalDetail {
 	@VisibleWith(HrLifecyclePermissions.HR_PERSONAL_DATA_VIEW)

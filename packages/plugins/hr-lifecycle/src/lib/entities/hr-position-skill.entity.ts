@@ -11,9 +11,12 @@ import {
 } from '@gauzy/contracts';
 import {
 	ColumnIndex,
+	DELETED_KEY,
+	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
+	MultiORMPartialUniqueIndex,
 	OrganizationPosition,
 	Skill,
 	TenantOrganizationBaseEntity
@@ -22,10 +25,13 @@ import { MikroOrmHrPositionSkillRepository } from '../repositories/mikro-orm-hr-
 
 /** A skill a position asks for (`hr_position_skill`), with the least proficiency it accepts. */
 @MultiORMEntity('hr_position_skill', { mikroOrmRepository: () => MikroOrmHrPositionSkillRepository })
-@ColumnIndex('UQ_hr_position_skill_position_skill', ['organizationPositionId', 'skillId'], {
-	unique: true,
-	where: '"deletedAt" IS NULL'
-})
+@MultiORMPartialUniqueIndex(
+	'UQ_hr_position_skill_position_skill',
+	['organizationPositionId', 'skillId'],
+	'"deletedAt" IS NULL',
+	['organizationPositionId', 'skillId', 'deletedKey']
+)
+@MigrationKeyColumns(DELETED_KEY)
 @ColumnIndex('IDX_hr_position_skill_skill', ['skillId'])
 export class HrPositionSkill extends TenantOrganizationBaseEntity implements IHrPositionSkill {
 	@ApiProperty({

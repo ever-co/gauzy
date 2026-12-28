@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
-import { JoinColumn, RelationId } from 'typeorm';
+import { IndexOptions, JoinColumn, RelationId } from 'typeorm';
+import { isMySQL } from '@gauzy/config';
 import {
 	EmployeePayMethodEnum,
 	HR_LIFECYCLE_LIMITS,
@@ -12,11 +13,14 @@ import {
 } from '@gauzy/contracts';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	Employee,
 	ExportRedacted,
+	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
+	MultiORMPartialUniqueIndex,
 	TenantOrganizationBaseEntity,
 	VersionedColumn,
 	VisibleWith
@@ -26,13 +30,23 @@ import { MikroOrmEmployeeHrProfileRepository } from '../repositories/mikro-orm-e
 import { OrganizationBranch } from './organization-branch.entity';
 
 /**
+ * MySQL indexes a prefix of the path, because the whole of it does not fit an index key, and an entity cannot declare
+ * a prefix: there the index is its migration's, and schema synchronization leaves it as it is.
+ */
+const PATH_INDEX: IndexOptions & { synchronize: boolean } = { synchronize: !isMySQL() };
+
+/**
  * The HR facts of an employee the core record lacks (`employee_hr_profile`), one row per employee: branch, probation,
  * contract and retirement dates, notice period, how the person is paid and which mail HR writes to.
  */
 @MultiORMEntity('employee_hr_profile', { mikroOrmRepository: () => MikroOrmEmployeeHrProfileRepository })
-@ColumnIndex('UQ_employee_hr_profile_employee', ['employeeId'], { unique: true, where: '"deletedAt" IS NULL' })
+@MultiORMPartialUniqueIndex('UQ_employee_hr_profile_employee', ['employeeId'], '"deletedAt" IS NULL', [
+	'employeeId',
+	'deletedKey'
+])
+@MigrationKeyColumns(DELETED_KEY)
 @ColumnIndex('IDX_employee_hr_profile_org_branch', ['organizationId', 'branchId'])
-@ColumnIndex('IDX_employee_hr_profile_path', ['hrPath'])
+@ColumnIndex('IDX_employee_hr_profile_path', ['hrPath'], PATH_INDEX)
 @ColumnIndex('IDX_employee_hr_profile_probation_end', ['probationEndDate'])
 @ColumnIndex('IDX_employee_hr_profile_contract_end', ['contractEndDate'])
 export class EmployeeHrProfile extends TenantOrganizationBaseEntity implements IEmployeeHrProfile {

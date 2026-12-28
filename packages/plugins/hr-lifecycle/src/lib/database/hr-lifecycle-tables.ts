@@ -72,8 +72,8 @@ export interface IHrTableSpec {
 
 /**
  * MySQL has no partial index: a row that is not deleted takes the shared key `'0'` and competes in the unique rule,
- * a deleted one takes its own id and never collides. The same column as the platform's other tables; no entity
- * declares it.
+ * a deleted one takes its own id and never collides. The same column as the platform's other tables; the entities
+ * declare it through `@MigrationKeyColumns(DELETED_KEY)`.
  */
 const MYSQL_DELETED_KEY = "`deletedKey` varchar(36) GENERATED ALWAYS AS (IF(`deletedAt` IS NULL, '0', `id`)) STORED";
 

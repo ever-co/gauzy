@@ -1,7 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { IOrganizationBranch } from '@gauzy/contracts';
-import { ColumnIndex, MultiORMColumn, MultiORMEntity, TenantOrganizationBaseEntity } from '@gauzy/core';
+import {
+	DELETED_KEY,
+	MigrationKeyColumns,
+	MultiORMColumn,
+	MultiORMEntity,
+	MultiORMPartialUniqueIndex,
+	TenantOrganizationBaseEntity
+} from '@gauzy/core';
 import { MikroOrmOrganizationBranchRepository } from '../repositories/mikro-orm-organization-branch.repository';
 
 /**
@@ -9,10 +16,13 @@ import { MikroOrmOrganizationBranchRepository } from '../repositories/mikro-orm-
  * row of the address book the branch owns.
  */
 @MultiORMEntity('organization_branch', { mikroOrmRepository: () => MikroOrmOrganizationBranchRepository })
-@ColumnIndex('UQ_organization_branch_org_code', ['organizationId', 'code'], {
-	unique: true,
-	where: '"deletedAt" IS NULL AND "code" IS NOT NULL'
-})
+@MultiORMPartialUniqueIndex(
+	'UQ_organization_branch_org_code',
+	['organizationId', 'code'],
+	'"deletedAt" IS NULL AND "code" IS NOT NULL',
+	['organizationId', 'code', 'deletedKey']
+)
+@MigrationKeyColumns(DELETED_KEY)
 export class OrganizationBranch extends TenantOrganizationBaseEntity implements IOrganizationBranch {
 	@ApiProperty({ type: () => String, maxLength: 255 })
 	@IsNotEmpty()

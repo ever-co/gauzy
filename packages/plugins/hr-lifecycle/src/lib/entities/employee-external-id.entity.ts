@@ -4,11 +4,14 @@ import { JoinColumn, RelationId } from 'typeorm';
 import { EmployeeExternalIdSystemEnum, ID, IEmployee, IEmployeeExternalId } from '@gauzy/contracts';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	Employee,
 	ExportRedacted,
+	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
+	MultiORMPartialUniqueIndex,
 	TenantOrganizationBaseEntity,
 	VisibleWith
 } from '@gauzy/core';
@@ -20,10 +23,13 @@ import { MikroOrmEmployeeExternalIdRepository } from '../repositories/mikro-orm-
  * badge, a payroll provider, a government register. One identifier of a system belongs to one employee of the tenant.
  */
 @MultiORMEntity('employee_external_id', { mikroOrmRepository: () => MikroOrmEmployeeExternalIdRepository })
-@ColumnIndex('UQ_employee_external_id_tenant_system_value', ['tenantId', 'system', 'value'], {
-	unique: true,
-	where: '"deletedAt" IS NULL AND "value" IS NOT NULL'
-})
+@MultiORMPartialUniqueIndex(
+	'UQ_employee_external_id_tenant_system_value',
+	['tenantId', 'system', 'value'],
+	'"deletedAt" IS NULL AND "value" IS NOT NULL',
+	['tenantId', 'system', 'value', 'deletedKey']
+)
+@MigrationKeyColumns(DELETED_KEY)
 @ColumnIndex('IDX_employee_external_id_employee', ['employeeId'])
 export class EmployeeExternalId extends TenantOrganizationBaseEntity implements IEmployeeExternalId {
 	@ApiProperty({ enum: EmployeeExternalIdSystemEnum })

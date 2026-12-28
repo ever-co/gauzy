@@ -4,10 +4,13 @@ import { JoinColumn, RelationId } from 'typeorm';
 import { HrApproverKindEnum, ID, IEmployee, IHrApprover, IOrganizationDepartment } from '@gauzy/contracts';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	Employee,
+	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
+	MultiORMPartialUniqueIndex,
 	OrganizationDepartment,
 	TenantOrganizationBaseEntity
 } from '@gauzy/core';
@@ -18,14 +21,19 @@ import { MikroOrmHrApproverRepository } from '../repositories/mikro-orm-hr-appro
  * kind on a department, whose first active entry decides. A row names the employee or the department, not both.
  */
 @MultiORMEntity('hr_approver', { mikroOrmRepository: () => MikroOrmHrApproverRepository })
-@ColumnIndex('UQ_hr_approver_kind_employee', ['kind', 'employeeId'], {
-	unique: true,
-	where: '"deletedAt" IS NULL AND "employeeId" IS NOT NULL'
-})
-@ColumnIndex('UQ_hr_approver_kind_department_approver', ['kind', 'organizationDepartmentId', 'approverEmployeeId'], {
-	unique: true,
-	where: '"deletedAt" IS NULL AND "organizationDepartmentId" IS NOT NULL'
-})
+@MultiORMPartialUniqueIndex(
+	'UQ_hr_approver_kind_employee',
+	['kind', 'employeeId'],
+	'"deletedAt" IS NULL AND "employeeId" IS NOT NULL',
+	['kind', 'employeeId', 'deletedKey']
+)
+@MultiORMPartialUniqueIndex(
+	'UQ_hr_approver_kind_department_approver',
+	['kind', 'organizationDepartmentId', 'approverEmployeeId'],
+	'"deletedAt" IS NULL AND "organizationDepartmentId" IS NOT NULL',
+	['kind', 'organizationDepartmentId', 'approverEmployeeId', 'deletedKey']
+)
+@MigrationKeyColumns(DELETED_KEY)
 @ColumnIndex('IDX_hr_approver_approver', ['approverEmployeeId'])
 export class HrApprover extends TenantOrganizationBaseEntity implements IHrApprover {
 	@ApiProperty({ enum: HrApproverKindEnum })

@@ -6,8 +6,9 @@ import { HR_LIFECYCLE_MIGRATION_LOCK } from '../hr-lifecycle-migration-start';
 /**
  * Gives the roles of every existing tenant the HR permissions their `defaultFor` names: every key to
  * administrators, reading HR records, the organization chart and HR reports and self-service to managers, and
- * self-service to employees. A tenant provisioned from now on receives them from the seed, while the permission
- * reload of the platform adds its own permissions only, so a tenant that exists today would be refused them.
+ * self-service to employees. A tenant provisioned from now on receives them from the seed or at sign-up, while the
+ * permission reload of the platform adds its own permissions only, so a tenant that exists today would be refused
+ * them.
  *
  * A role without a row for a grant gets one, switched on; a grant a tenant administrator decided is left as it is.
  * Running it again changes nothing.

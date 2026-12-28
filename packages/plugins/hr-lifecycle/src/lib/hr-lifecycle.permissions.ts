@@ -45,10 +45,10 @@ const MANAGERS: string[] = [...ADMINISTRATORS, RolesEnum.MANAGER];
 const EMPLOYEES: string[] = [...MANAGERS, RolesEnum.EMPLOYEE];
 
 /**
- * The catalogue entries this plugin contributes. A `defaultFor` role receives the permission when the seed
- * provisions a tenant. The permission reload that runs on upgrade and the provisioning of a tenant created through
- * the API grant only the platform's own catalogue, so a tenant that exists when this package's migrations run
- * receives these keys from their grant step.
+ * The catalogue entries this plugin contributes. A `defaultFor` role receives the permission when a tenant is
+ * provisioned, by the seed or by sign-up. The permission reload that runs on upgrade grants the platform's own
+ * catalogue only, so a tenant that exists when this package's migrations run receives these keys from their grant
+ * step.
  */
 export const HR_LIFECYCLE_PERMISSION_CONTRIBUTIONS: PluginPermissionContribution[] = [
 	{
@@ -92,7 +92,8 @@ export const HR_LIFECYCLE_PERMISSION_CONTRIBUTIONS: PluginPermissionContribution
 		value: HrLifecyclePermissions.HR_BANK_DETAILS_EDIT,
 		label: 'Edit how employees are paid',
 		group: 'ADMINISTRATION',
-		description: 'Change the payment method and the pay accounts of employees, and confirm their own changes.',
+		description:
+			'Change the payment method and the pay accounts of employees, and confirm the changes employees make themselves.',
 		defaultFor: ADMINISTRATORS
 	},
 	{

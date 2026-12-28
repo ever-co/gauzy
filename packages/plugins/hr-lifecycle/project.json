@@ -11,7 +11,7 @@
 		}
 	},
 	"tags": [],
-	"implicitDependencies": ["contracts", "core", "plugin"],
+	"implicitDependencies": ["config", "contracts", "core", "plugin"],
 	"targets": {
 		"build": {
 			"executor": "@nx/js:tsc",
