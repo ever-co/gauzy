@@ -2104,6 +2104,7 @@
 		"package-lock.json",
 		"yarn.lock",
 		"**/i18n/*.json",
+		"**/i18n/!(en)/*.json",
 		"**/assets/i18n/*.json",
 		"**/migrations/**",
 		"packages/plugins/integration-ever-works/src/lib/testing/contract/*.json",
