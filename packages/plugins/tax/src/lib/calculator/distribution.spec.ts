@@ -1,4 +1,11 @@
-import { Money } from '@gauzy/core';
+import { RoundingMode } from '@gauzy/contracts';
+import {
+	DEFAULT_ROUNDING_STRATEGY_KEY,
+	HalfUpRoundingStrategy,
+	Money,
+	RoundingStrategy,
+	roundingStrategies
+} from '@gauzy/core';
 import { distributeLumpSum, roundApart, roundTogether, taxableAmounts } from './distribution';
 import { IExactFraction, toFraction } from './exact-fraction';
 import { roundPayableTotal, roundToUnits } from './rounding';
@@ -12,6 +19,24 @@ describe('rounding an exact value to units', () => {
 		expect(
 			exact('2.5', '2.4999999999', '2.5000000001', '-2.5', '-2.4999999999', '7', '0').map(roundToUnits)
 		).toEqual([3n, 2n, 3n, -3n, -2n, 7n, 0n]);
+	});
+
+	it('follows the strategy an installation selects, which still sees what lies beyond the first digit', () => {
+		const toEven = new HalfUpRoundingStrategy();
+		const halfEven: RoundingStrategy = {
+			key: 'half-even',
+			round: (amount, decimals) => toEven.round(amount, decimals, RoundingMode.HALF_EVEN),
+			allocate: toEven.allocate.bind(toEven),
+			roundToIncrement: toEven.roundToIncrement.bind(toEven)
+		};
+
+		roundingStrategies.register(halfEven);
+		roundingStrategies.use(halfEven.key);
+		try {
+			expect(exact('2.5', '2.5000000001', '-2.5', '-2.5000000001').map(roundToUnits)).toEqual([2n, 3n, -2n, -3n]);
+		} finally {
+			roundingStrategies.use(DEFAULT_ROUNDING_STRATEGY_KEY);
+		}
 	});
 
 	it('sees a half that no decimal could have added up to', () => {
@@ -33,6 +58,8 @@ describe('rounding shares together', () => {
 
 	it('gives a unit only to a share of the sign it is missing for', () => {
 		expect(roundTogether(exact('2.7', '-1.1'))).toEqual([3n, -1n]);
+		// The credit has the largest remainder of the three, and one more unit is missing for the charges.
+		expect(roundTogether(exact('0.6', '0.6', '-0.7'))).toEqual([1n, 0n, 0n]);
 	});
 
 	it('passes over a share without room, and gives up a unit nobody has room for', () => {
