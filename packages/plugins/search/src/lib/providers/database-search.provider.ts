@@ -1347,7 +1347,8 @@ export class DatabaseSearchProvider implements ISearchProvider {
 	 * @returns The facets, merged across entity types by attribute name.
 	 */
 	private async computeFacets(context: ISearchQueryContext): Promise<ISearchFacet[]> {
-		const requested = context.request?.facets ?? [];
+		// A name asked for twice is one facet: each one costs a grouped read per entity, and its values are added up.
+		const requested = [...new Set(context.request?.facets ?? [])];
 
 		if (requested.length === 0 || !SEARCH_SETTING_DEFAULTS.facetCountsEnabled) {
 			return [];
