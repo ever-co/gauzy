@@ -8991,8 +8991,8 @@
 			"CODE_HINT": "Unico nell’organizzazione, per esempio EXPORT",
 			"PRIORITY_HINT": "Decide tra i regimi dello stesso luogo, vince il numero più alto",
 			"RATES": "Aliquote",
-			"RATES_HINT": "Le aliquote che non sono in alcun regime si applicano anche ai documenti di questo",
-			"NARROWED": "Queste aliquote ora si applicano a ogni documento e si applicheranno solo nei loro regimi: {{ rates }}",
+			"RATES_HINT": "Le aliquote che non sono in alcun regime vengono considerate anche per i documenti di questo",
+			"NARROWED": "Queste aliquote ora non sono in alcun regime. Dopo il salvataggio si applicheranno solo ai documenti dei loro regimi: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Solo per clienti e fornitori con un numero di identificazione fiscale",
 			"REGISTERED_ONLY": "Con un numero di identificazione fiscale",
 			"ASSIGNED_ONLY": "Solo dove assegnato",
@@ -9030,7 +9030,7 @@
 			"TAX_LINE": "Riga d’imposta",
 			"TAXED_AMOUNT": "Importo tassato",
 			"GENERAL_RATES": "Aliquote generali",
-			"GENERAL_RATES_NOTE": "Questo elenco non tiene conto del regime: mancano le aliquote che appartengono a un regime. Il calcolo qui sopra le include",
+			"GENERAL_RATES_NOTE": "Questo elenco non tiene conto del regime: mancano le aliquote che appartengono a un regime. Il calcolo qui sopra ne tiene conto",
 			"MATCHED_BY": "Trovata per"
 		},
 		"MATCH": {
@@ -9044,6 +9044,7 @@
 		"ERRORS": {
 			"REQUIRED": "Compila questo campo",
 			"NOT_ALLOWED": "Non hai l’autorizzazione per questa operazione",
+			"HALF_SAVED": "È stata salvata solo una parte della modifica. Controlla i campi e salva di nuovo",
 			"CHECK_FIELDS": "Controlla i campi segnalati",
 			"PRIORITY": "Inserisci un numero intero, 0 o più",
 			"WINDOW": "Il giorno finale deve seguire il primo giorno",
@@ -9060,7 +9061,7 @@
 			"FIXED_PART": "Un’aliquota fissa richiede almeno una parte con un importo fisso",
 			"REGIME_RATES": "Scegli almeno un’aliquota",
 			"CODE_TAKEN": "Un altro elemento usa già questo codice. Modificalo prima, poi ripristina questo",
-			"DEFAULT_TAKEN": "Ora la categoria predefinita è un’altra. Disattivala prima, poi ripristina questa"
+			"DEFAULT_TAKEN": "Ora la categoria predefinita è un’altra. Togli prima a quella l’impostazione predefinita, poi ripristina questa"
 		}
 	}
 }

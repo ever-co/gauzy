@@ -48,6 +48,16 @@ describe('the numbers of the tax forms', () => {
 		}
 	});
 
+	it('keeps every digit of a number that is written with an exponent', () => {
+		expect([1e-13, 1.5e-7, -2e-9, 1.2e21].map(decimalText)).toEqual([
+			'0.0000000000001',
+			'0.00000015',
+			'-0.000000002',
+			'1200000000000000000000'
+		]);
+		expect(decimalsOf(1e-13)).toBe(13);
+	});
+
 	it('counts decimals, reads inputs and adds shares exactly', () => {
 		expect([decimalsOf('8.10'), decimalsOf(8), decimalsOf(null)]).toEqual([1, 0, 0]);
 		expect([numberOf(''), numberOf('8.5'), numberOf(0)]).toEqual([null, 8.5, 0]);

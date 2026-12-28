@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { merge } from 'rxjs';
+import { TaxFieldComponent } from './tax-field.component';
 
 /** One choice: its text, or the translation key of its text. */
 export interface ITaxOption<V = string> {
@@ -24,6 +25,7 @@ export interface ITaxOption<V = string> {
 			bindValue="value"
 			[items]="items()"
 			[labelForId]="controlId()"
+			[inputAttrs]="inputAttrs()"
 			[multiple]="multiple()"
 			[closeOnSelect]="!multiple()"
 			[clearable]="clearable()"
@@ -60,6 +62,8 @@ export interface ITaxOption<V = string> {
 })
 export class TaxSelectComponent {
 	private readonly translate = inject(TranslateService);
+	/** The field around the select, whose error or hint its input names. */
+	private readonly field = inject(TaxFieldComponent, { optional: true });
 
 	readonly controlId = input.required<string>();
 	readonly options = input.required<ReadonlyArray<ITaxOption<unknown>>>();
@@ -76,6 +80,12 @@ export class TaxSelectComponent {
 	private readonly language = toSignal(
 		merge(this.translate.onLangChange, this.translate.onTranslationChange, this.translate.onFallbackLangChange)
 	);
+
+	/** Both stay stated when they no longer hold: the library sets attributes and never takes one away. */
+	protected readonly inputAttrs = computed(() => ({
+		'aria-describedby': this.field?.describedBy() ?? '',
+		'aria-invalid': String(!!this.field?.error())
+	}));
 
 	/** The options in the language of the page, and a value no option names as itself (a list that did not load). */
 	protected readonly items = computed(() => {

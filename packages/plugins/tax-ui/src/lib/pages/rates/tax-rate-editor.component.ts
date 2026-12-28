@@ -63,6 +63,8 @@ export class TaxRateEditorComponent extends TaxEditor<ITaxRateDraft, TaxRateFiel
 	protected readonly inclusions = INCLUSIONS;
 
 	readonly categories = input<ReadonlyArray<ITaxOption<unknown>>>([]);
+	/** The rate as the API holds it now, which is not `value` after a save that went through only in part. */
+	readonly stored = input<ITaxRateDraft | null>(null);
 
 	/** A rate without a place no document asks for is found only as the default one. */
 	protected readonly unreachable = computed(() =>
@@ -70,7 +72,7 @@ export class TaxRateEditorComponent extends TaxEditor<ITaxRateDraft, TaxRateFiel
 	);
 
 	protected readonly idleShare = computed(() =>
-		hasIdleShare(this.draft(), this.value()) ? 'TAX_ENGINE.PARTS.IDLE_SHARE' : null
+		hasIdleShare(this.draft(), this.stored() ?? this.value()) ? 'TAX_ENGINE.PARTS.IDLE_SHARE' : null
 	);
 
 	protected check(draft: ITaxRateDraft): TaxFieldErrors<TaxRateField> {

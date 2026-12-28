@@ -3,14 +3,15 @@ import { FormsModule } from '@angular/forms';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { NbAlertModule, NbButtonModule, NbCheckboxModule, NbIconModule, NbInputModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { catchError, concat, concatMap, defer, EMPTY, forkJoin, map, Observable, of, tap, throwError } from 'rxjs';
+import { concat, concatMap, defer, EMPTY, forkJoin, map, Observable, of, tap } from 'rxjs';
 import { TaxPageComponent } from '../../components/tax-page.component';
 import { TaxPeriodComponent } from '../../components/tax-period.component';
 import { TaxRowActionsComponent } from '../../components/tax-row-actions.component';
 import { TaxZoneComponent } from '../../components/tax-zone.component';
-import { ITaxScope } from '../../services/tax-api.service';
+import { ITaxScope, TaxInput } from '../../services/tax-api.service';
 import { TaxPlacesService } from '../../services/tax-places.service';
 import {
+	asStored,
 	clashes,
 	ITaxPartDraft,
 	ITaxRateDraft,
@@ -98,46 +99,42 @@ export class TaxRatesPageComponent extends TaxListPage<ITaxRate, ITaxRateDraft> 
 	 * A rate and its parts are two requests, and the API checks one against the other: a rate that becomes a fixed one
 	 * needs its fixed part first, a rate that stops being one lets go of it after.
 	 *
-	 * With the parts of a fixed rate and still its percentage, a rate charges what nobody asked for. So everything else
-	 * the API may refuse, such as a code that is in use, is written before the parts, and they are put back when the
-	 * rate does not become a fixed one after them.
+	 * With the parts of the one kind and still the other kind, a rate charges what nobody asked for. So a refused request
+	 * takes the ones before it back, and what the API may refuse, such as a code that is in use, goes before the parts.
 	 */
 	protected write(draft: ITaxRateDraft, scope: ITaxScope): Observable<unknown> {
 		if (!draft.id) return this.create(draft, scope);
-		const { id } = draft;
-		const { parts, ...rate } = draft;
+		const { id, parts } = draft;
 		const before = this.stored;
 		const from = rateInputBefore(before, draft);
 		const to = rateInput(draft);
+		const put = (was: TaxInput<ITaxRate>, now: TaxInput<ITaxRate>, written: ITaxRateDraft) =>
+			this.amend(id, scope, was, now).pipe(
+				tap(() => this.noteWritten(scope, { ...written, parts: this.stored.parts }))
+			);
 		const sameParts = samePartsInput(before.parts, parts);
 		const parts$ = sameParts ? EMPTY : this.writeParts(id, parts, scope);
 		if (draft.amountType !== 'FIXED' || before.amountType === 'FIXED') {
-			return concat(this.amend(id, scope, from, to).pipe(tap(() => this.noteWritten(scope, rate))), parts$);
+			return concat(put(from, to, draft), this.orTakeBack(parts$, put(to, from, before)));
 		}
 
 		const { amountType, percent } = before;
-		const others$ = this.amend(id, scope, from, { ...to, amountType: from.amountType, rate: from.rate }).pipe(
-			tap(() => this.noteWritten(scope, { ...rate, amountType, percent }))
-		);
+		const others = { ...to, amountType: from.amountType, rate: from.rate };
 		const partsBack$ = sameParts ? EMPTY : this.writeParts(id, before.parts, scope);
-		const kind$ = this.amend(id, scope, from, { ...from, amountType: to.amountType, rate: to.rate }).pipe(
-			tap(() => this.noteWritten(scope, rate)),
-			catchError((error: unknown) =>
-				concat(
-					partsBack$.pipe(catchError(() => EMPTY)),
-					throwError(() => error)
-				)
-			)
+		const kind$ = this.orTakeBack(put(others, to, asStored(draft)), partsBack$);
+		return concat(
+			put(from, others, { ...draft, amountType, percent }),
+			this.orTakeBack(concat(parts$, kind$), put(others, from, before))
 		);
-		return concat(others$, parts$, kind$);
 	}
 
 	private create(draft: ITaxRateDraft, scope: ITaxScope): Observable<unknown> {
 		return this.resource.create(scope, statedMembers(rateInput(draft))).pipe(
 			concatMap((created) => {
+				if (!draft.parts.length) return of(created);
 				const id = created.id as ID;
-				this.noteCreated(scope, { ...draft, id }, { ...draft, id, parts: [] });
-				return draft.parts.length ? this.writeParts(id, draft.parts, scope) : of(created);
+				const parts$ = this.writeParts(id, draft.parts, scope);
+				return this.completeNew(scope, parts$, draft, { ...asStored(draft), id, parts: [] });
 			})
 		);
 	}

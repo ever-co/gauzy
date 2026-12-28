@@ -66,4 +66,6 @@ export class TaxFieldComponent {
 	readonly required = input(false);
 
 	protected readonly noteId = computed(() => `${this.controlId()}-note`);
+	/** The text below the control, for one that cannot name it itself; empty when there is none. */
+	readonly describedBy = computed(() => (this.error() || this.hint() ? this.noteId() : ''));
 }

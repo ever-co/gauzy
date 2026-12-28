@@ -10,8 +10,18 @@ import { ITaxZone } from '../tax-ui.models';
 	template: `
 		@if (codes()) {
 			<bdi dir="ltr">{{ codes() }}</bdi>
-		} @else {
-			{{ (zone().regionId ? 'TAX_ENGINE.ZONE.REGION' : unplaced()) | translate }}
+		}
+		@if (zone().regionId) {
+			<div [class.meta]="codes()">{{ 'TAX_ENGINE.ZONE.REGION' | translate }}</div>
+		} @else if (!codes()) {
+			{{ unplaced() | translate }}
+		}
+	`,
+	styles: `
+		.meta {
+			font-size: 0.75rem;
+			line-height: 1.125rem;
+			color: var(--text-hint-color);
 		}
 	`
 })

@@ -108,7 +108,7 @@ import { TaxSelectComponent } from './tax-select.component';
 						[id]="prefix() + '-ends'"
 						[status]="errors().endsOn ? 'danger' : 'basic'"
 						[attr.aria-invalid]="!!errors().endsOn"
-						[attr.aria-describedby]="prefix() + '-ends-note'"
+						[attr.aria-describedby]="errors().endsOn ? prefix() + '-ends-note' : null"
 						[ngModel]="value().endsOn"
 						[ngModelOptions]="{ standalone: true }"
 						(ngModelChange)="edit.emit({ endsOn: $event ?? '' })"

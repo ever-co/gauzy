@@ -8987,8 +8987,8 @@
 			"CODE_HINT": "Eindeutig in der Organisation, zum Beispiel EXPORT",
 			"PRIORITY_HINT": "Entscheidet zwischen Regelungen für denselben Ort, die höchste Zahl gewinnt",
 			"RATES": "Sätze",
-			"RATES_HINT": "Sätze ohne Regelung gelten auch für Belege in dieser Regelung",
-			"NARROWED": "Diese Sätze gelten jetzt für jeden Beleg und danach nur noch in ihren Regelungen: {{ rates }}",
+			"RATES_HINT": "Sätze ohne Regelung werden auch für Belege in dieser Regelung berücksichtigt",
+			"NARROWED": "Diese Sätze gehören jetzt zu keiner Regelung. Nach dem Speichern gelten sie nur noch für Belege ihrer Regelungen: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Nur für Kunden und Lieferanten mit Steuernummer",
 			"REGISTERED_ONLY": "Mit Steuernummer",
 			"ASSIGNED_ONLY": "Nur wo zugewiesen",
@@ -9026,7 +9026,7 @@
 			"TAX_LINE": "Steuerzeile",
 			"TAXED_AMOUNT": "Besteuerter Betrag",
 			"GENERAL_RATES": "Allgemeine Sätze",
-			"GENERAL_RATES_NOTE": "Diese Liste berücksichtigt die Regelung nicht: Sätze, die zu einer Regelung gehören, fehlen darin. Die Berechnung oben enthält sie",
+			"GENERAL_RATES_NOTE": "Diese Liste berücksichtigt die Regelung nicht: Sätze, die zu einer Regelung gehören, fehlen darin. Die Berechnung oben berücksichtigt sie",
 			"MATCHED_BY": "Gefunden über"
 		},
 		"MATCH": {
@@ -9040,6 +9040,7 @@
 		"ERRORS": {
 			"REQUIRED": "Füllen Sie dieses Feld aus",
 			"NOT_ALLOWED": "Sie haben keine Berechtigung dafür",
+			"HALF_SAVED": "Nur ein Teil der Änderung wurde gespeichert. Prüfen Sie die Felder und speichern Sie erneut",
 			"CHECK_FIELDS": "Prüfen Sie die markierten Felder",
 			"PRIORITY": "Geben Sie eine ganze Zahl ab 0 ein",
 			"WINDOW": "Der Endtag muss nach dem ersten Tag liegen",

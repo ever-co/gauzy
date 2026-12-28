@@ -1,13 +1,11 @@
 import { DecimalValue } from './tax-ui.models';
 
-/** The digits kept when a floating point number has to be written without an exponent. */
-const PLAIN_DIGITS = 12;
-
 const DECIMAL = /^(-?)(\d+)(?:\.(\d*))?$/;
 
+/** A number with all its digits: a very small or very large one is written with an exponent (`1e-13`). */
 function plainNumber(value: number): string {
-	const text = String(value);
-	return text.includes('e') ? value.toFixed(PLAIN_DIGITS) : text;
+	const [digits, exponent] = String(value).split('e');
+	return exponent ? (shifted(digits, Number(exponent)) ?? '') : digits;
 }
 
 function written(sign: string, integer: string, fraction: string): string {

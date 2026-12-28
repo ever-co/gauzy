@@ -10196,8 +10196,8 @@
 			"CODE_HINT": "在组织内唯一，例如 EXPORT",
 			"PRIORITY_HINT": "在匹配同一地点的税制之间进行选择，数字最大的优先",
 			"RATES": "税率",
-			"RATES_HINT": "不属于任何税制的税率也适用于此税制的单据",
-			"NARROWED": "以下税率目前适用于所有单据，保存后将仅在其所属税制中适用：{{ rates }}",
+			"RATES_HINT": "不属于任何税制的税率也会在此税制的单据中予以考虑",
+			"NARROWED": "以下税率目前不属于任何税制。保存后将仅适用于其所属税制的单据：{{ rates }}",
 			"REQUIRES_REGISTRATION": "仅限有税务登记号的客户和供应商",
 			"REGISTERED_ONLY": "有税务登记号",
 			"ASSIGNED_ONLY": "仅限已分配",
@@ -10235,7 +10235,7 @@
 			"TAX_LINE": "税款行",
 			"TAXED_AMOUNT": "计税金额",
 			"GENERAL_RATES": "通用税率",
-			"GENERAL_RATES_NOTE": "此列表不考虑税制：其中不含属于某个税制的税率。上方的计算结果已包含这些税率",
+			"GENERAL_RATES_NOTE": "此列表不考虑税制：其中不含属于某个税制的税率。上方的计算会考虑这些税率",
 			"MATCHED_BY": "匹配依据"
 		},
 		"MATCH": {
@@ -10249,6 +10249,7 @@
 		"ERRORS": {
 			"REQUIRED": "请填写此字段",
 			"NOT_ALLOWED": "您没有此权限",
+			"HALF_SAVED": "仅保存了部分更改。请检查各字段并重新保存",
 			"CHECK_FIELDS": "请检查标出的字段",
 			"PRIORITY": "请输入 0 或更大的整数",
 			"WINDOW": "结束日必须晚于第一天",

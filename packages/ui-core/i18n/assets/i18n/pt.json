@@ -10200,8 +10200,8 @@
 			"CODE_HINT": "Único na organização, por exemplo EXPORT",
 			"PRIORITY_HINT": "Decide entre regimes do mesmo lugar, o número mais alto vence",
 			"RATES": "Alíquotas",
-			"RATES_HINT": "As alíquotas que não estão em nenhum regime também se aplicam aos documentos deste",
-			"NARROWED": "Estas alíquotas se aplicam agora a todos os documentos e passarão a se aplicar somente nos seus regimes: {{ rates }}",
+			"RATES_HINT": "As alíquotas que não estão em nenhum regime também são consideradas para os documentos deste",
+			"NARROWED": "Estas alíquotas não estão agora em nenhum regime. Depois de salvar, elas se aplicarão somente aos documentos dos seus regimes: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Somente para clientes e fornecedores com número de registro fiscal",
 			"REGISTERED_ONLY": "Com número de registro fiscal",
 			"ASSIGNED_ONLY": "Somente onde atribuído",
@@ -10239,7 +10239,7 @@
 			"TAX_LINE": "Linha de imposto",
 			"TAXED_AMOUNT": "Valor tributado",
 			"GENERAL_RATES": "Alíquotas gerais",
-			"GENERAL_RATES_NOTE": "Esta lista não considera o regime: faltam nela as alíquotas que pertencem a um regime. O cálculo acima as inclui",
+			"GENERAL_RATES_NOTE": "Esta lista não considera o regime: faltam nela as alíquotas que pertencem a um regime. O cálculo acima as leva em conta",
 			"MATCHED_BY": "Encontrada por"
 		},
 		"MATCH": {
@@ -10253,6 +10253,7 @@
 		"ERRORS": {
 			"REQUIRED": "Preencha este campo",
 			"NOT_ALLOWED": "Você não tem permissão para isso",
+			"HALF_SAVED": "Somente uma parte da alteração foi salva. Verifique os campos e salve novamente",
 			"CHECK_FIELDS": "Verifique os campos marcados",
 			"PRIORITY": "Digite um número inteiro, 0 ou mais",
 			"WINDOW": "O dia final deve ser depois do primeiro dia",
@@ -10269,7 +10270,7 @@
 			"FIXED_PART": "Uma alíquota fixa precisa de pelo menos uma parte com valor fixo",
 			"REGIME_RATES": "Escolha pelo menos uma alíquota",
 			"CODE_TAKEN": "Outro registro já usa este código. Altere-o primeiro e depois restaure este",
-			"DEFAULT_TAKEN": "Agora outra categoria é a padrão. Desative-a primeiro e depois restaure esta"
+			"DEFAULT_TAKEN": "Agora outra categoria é a padrão. Primeiro desmarque essa opção nela e depois restaure esta"
 		}
 	}
 }

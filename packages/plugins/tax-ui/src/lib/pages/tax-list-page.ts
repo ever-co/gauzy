@@ -2,22 +2,26 @@ import { computed, DestroyRef, Directive, inject, OnInit, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
 	catchError,
+	concat,
 	distinctUntilChanged,
 	EMPTY,
 	filter,
 	finalize,
+	ignoreElements,
 	last,
 	Observable,
 	of,
 	Subject,
 	Subscription,
-	switchMap
+	switchMap,
+	tap,
+	throwError
 } from 'rxjs';
 import { ID, IOrganization, PermissionsEnum } from '@gauzy/contracts';
 import { Store, ToastrService } from '@gauzy/ui-core/core';
 import { ITaxScope, TaxApiService, TaxInput, TaxResource } from '../services/tax-api.service';
 import { changedMembers } from '../tax-drafts';
-import { isForbidden, refusalText, TaxPageView, viewOfLoadError } from '../tax-errors';
+import { HalfSavedError, isForbidden, refusalText, TaxPageView, viewOfLoadError } from '../tax-errors';
 import { ITaxRecord } from '../tax-ui.models';
 
 /** The list a page can do without: empty when the user may not read it, any other failure is the page's. */
@@ -68,7 +72,13 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 
 	protected scope!: ITaxScope;
 	/** The record in the editor as it stands in the API: an edit writes what differs from it. */
-	protected stored!: D;
+	protected get stored(): D {
+		return this.storedDraft() as D;
+	}
+	protected set stored(draft: D) {
+		this.storedDraft.set(draft);
+	}
+	private readonly storedDraft = signal<D | null>(null);
 	/** Reads the page: with its loading state, or in place after a change. */
 	private readonly read$ = new Subject<{ inPlace: boolean }>();
 	private opening?: Subscription;
@@ -201,31 +211,64 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 		return Object.keys(changes).length ? this.resource.update(id, scope, changes) : EMPTY;
 	}
 
+	/**
+	 * A save may take two requests. When the later one is refused the earlier one is taken back, so that a refused save
+	 * changes nothing and nothing half made applies to documents. When that fails too, the user has to know.
+	 */
+	protected orTakeBack(later: Observable<unknown>, back: Observable<unknown>): Observable<unknown> {
+		const taken$ = back.pipe(
+			ignoreElements(),
+			catchError(() => throwError(() => new HalfSavedError()))
+		);
+		return later.pipe(
+			catchError((refusal: unknown) =>
+				concat(
+					taken$,
+					throwError(() => refusal)
+				)
+			)
+		);
+	}
+
+	/**
+	 * Writes the second request of a new record, and deletes the record again when that is refused. Where it cannot be
+	 * deleted the editor stays on it, so that a repeated save does not create it twice.
+	 */
+	protected completeNew(scope: ITaxScope, later: Observable<unknown>, draft: D, stored: D): Observable<unknown> {
+		const delete$ = this.resource
+			.remove(stored.id as ID)
+			.pipe(tap({ error: () => this.noteCreated(scope, { ...draft, id: stored.id }, stored) }));
+		return this.orTakeBack(later, delete$);
+	}
+
 	/** Notes what a save has written so far, unless the user has moved on to another organization. */
 	protected noteWritten(scope: ITaxScope, written: Partial<D>): void {
 		if (scope === this.scope) this.stored = { ...this.stored, ...written };
 	}
 
-	/** Once a record exists the editor is about that record, so a repeated save does not create it twice. */
-	protected noteCreated(scope: ITaxScope, draft: D, stored: D): void {
+	private noteCreated(scope: ITaxScope, draft: D, stored: D): void {
 		if (scope !== this.scope) return;
 		this.stored = stored;
 		this.editing.set(draft);
 	}
 
+	/** An answer that comes after a switch of the organization leaves the list of the new one alone. */
 	private act(record: T, request: Observable<unknown>, done: string): void {
 		if (this.busyId() || !this.canEdit()) return;
+		const { scope } = this;
 		this.failure.set(null);
 		this.busyId.set(record.id as ID);
 		request
 			.pipe(
-				finalize(() => this.busyId.set(null)),
+				finalize(() => {
+					if (scope === this.scope) this.busyId.set(null);
+				}),
 				takeUntilDestroyed(this.destroyRef)
 			)
 			.subscribe({
 				next: () => {
 					this.toastr.success(done);
-					this.read$.next({ inPlace: true });
+					if (scope === this.scope) this.read$.next({ inPlace: true });
 				},
 				error: (error: unknown) => this.failure.set(refusalText(error, 'TAX_ENGINE.COMMON.SAVE_FAILED'))
 			});

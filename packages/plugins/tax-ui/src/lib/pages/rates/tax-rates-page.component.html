@@ -1,6 +1,15 @@
 <ngx-tax-page heading="TAX_ENGINE.RATES.TITLE" subtitle="TAX_ENGINE.RATES.SUBTITLE" [view]="view()" (retry)="reload()">
 	@if (canEdit() && view() === 'ready' && !editing()) {
-		<button taxPageAction nbButton size="small" status="primary" type="button" data-test="new" (click)="open()">
+		<button
+			taxPageAction
+			nbButton
+			size="small"
+			status="primary"
+			type="button"
+			data-test="new"
+			[disabled]="!!busyId()"
+			(click)="open()"
+		>
 			<nb-icon icon="plus-outline"></nb-icon>
 			{{ 'TAX_ENGINE.RATES.NEW' | translate }}
 		</button>
@@ -9,6 +18,7 @@
 	@if (editing(); as draft) {
 		<ngx-tax-rate-editor
 			[value]="draft"
+			[stored]="stored"
 			[categories]="categoryOptions()"
 			[saving]="saving()"
 			[readOnly]="!canEdit()"

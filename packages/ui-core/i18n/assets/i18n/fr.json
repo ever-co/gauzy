@@ -8988,8 +8988,8 @@
 			"CODE_HINT": "Unique dans l’organisation, par exemple EXPORT",
 			"PRIORITY_HINT": "Départage les régimes du même lieu, le nombre le plus élevé l’emporte",
 			"RATES": "Taux",
-			"RATES_HINT": "Les taux qui ne sont dans aucun régime s’appliquent aussi aux documents de celui-ci",
-			"NARROWED": "Ces taux s’appliquent aujourd’hui à tous les documents et ne s’appliqueront plus que dans leurs régimes : {{ rates }}",
+			"RATES_HINT": "Les taux qui ne sont dans aucun régime sont aussi pris en compte pour les documents de celui-ci",
+			"NARROWED": "Ces taux ne sont actuellement dans aucun régime. Une fois enregistrés, ils ne s’appliqueront qu’aux documents de leurs régimes : {{ rates }}",
 			"REQUIRES_REGISTRATION": "Uniquement pour les clients et fournisseurs ayant un numéro d’identification fiscale",
 			"REGISTERED_ONLY": "Avec un numéro d’identification fiscale",
 			"ASSIGNED_ONLY": "Uniquement là où il est attribué",
@@ -9027,7 +9027,7 @@
 			"TAX_LINE": "Ligne de taxe",
 			"TAXED_AMOUNT": "Montant taxé",
 			"GENERAL_RATES": "Taux généraux",
-			"GENERAL_RATES_NOTE": "Cette liste ne tient pas compte du régime : les taux qui appartiennent à un régime n’y figurent pas. Le calcul ci-dessus les inclut",
+			"GENERAL_RATES_NOTE": "Cette liste ne tient pas compte du régime : les taux qui appartiennent à un régime n’y figurent pas. Le calcul ci-dessus les prend en compte",
 			"MATCHED_BY": "Trouvé par"
 		},
 		"MATCH": {
@@ -9041,6 +9041,7 @@
 		"ERRORS": {
 			"REQUIRED": "Remplissez ce champ",
 			"NOT_ALLOWED": "Vous n’avez pas l’autorisation pour cela",
+			"HALF_SAVED": "Seule une partie de la modification a été enregistrée. Vérifiez les champs et enregistrez à nouveau",
 			"CHECK_FIELDS": "Vérifiez les champs signalés",
 			"PRIORITY": "Saisissez un nombre entier, 0 ou plus",
 			"WINDOW": "Le jour de fin doit suivre le premier jour",
@@ -9057,7 +9058,7 @@
 			"FIXED_PART": "Un taux fixe a besoin d’au moins une partie avec un montant fixe",
 			"REGIME_RATES": "Choisissez au moins un taux",
 			"CODE_TAKEN": "Un autre élément utilise déjà ce code. Modifiez-le d’abord, puis restaurez celui-ci",
-			"DEFAULT_TAKEN": "Une autre catégorie est maintenant la catégorie par défaut. Désactivez-la d’abord, puis restaurez celle-ci"
+			"DEFAULT_TAKEN": "Une autre catégorie est maintenant la catégorie par défaut. Retirez-lui d’abord ce réglage, puis restaurez celle-ci"
 		}
 	}
 }

@@ -17,6 +17,8 @@ but not change it opens every form locked.
   against the other. A share of a fixed rate charges nothing, so the form warns about a tax line that is one.
 - **Regimes** need at least one rate. A rate that is in a regime applies only to documents of that regime, and the form
   names the rates a save would narrow like that.
+- **A save in two requests** (a rate and its parts, a regime and its rates) takes the first one back when the second is
+  refused, so nothing half made applies to documents. A new record is deleted again.
 - **Test bench** asks the routes that exist (`POST /tax-regimes/resolve`, `/tax-rates/resolve`, `/tax-rates/calculate`)
   and stores nothing. `/tax-rates/resolve` selects no regime, so the page shows its answer as the general rates and takes
   the rates of a regime from the calculation.

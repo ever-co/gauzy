@@ -104,6 +104,12 @@ describe('TaxRatesPageComponent', () => {
 		expect(page.text('row-any')).toContain('TAX_ENGINE.ZONE.ANY_COUNTRY');
 	});
 
+	it('shows that a rate of a country is limited to one of its regions', () => {
+		render({ 'GET /tax-rates/pagination': listOf(rate('a', { regionId: 'region-1' }), rate('b')) });
+		expect(page.text('row-a')).toContain('TAX_ENGINE.ZONE.REGION');
+		expect(page.text('row-b')).not.toContain('TAX_ENGINE.ZONE.REGION');
+	});
+
 	it('works for someone who may not read categories and regimes', () => {
 		render({
 			'GET /tax-rates/pagination': listOf(rate('a')),
@@ -165,13 +171,30 @@ describe('TaxRatesPageComponent', () => {
 		]);
 	});
 
-	it('does not create the rate twice when its parts were refused', () => {
+	it('deletes a new rate again when its parts are refused, since documents would be taxed without them', () => {
 		render({
 			'POST /tax-rates': rate('new'),
-			'PUT /tax-rates/new/parts': new Refusal(400, 'A part is wrong.')
+			'PUT /tax-rates/new/parts': new Refusal(400, 'A part is wrong.'),
+			'DELETE /tax-rates/new': {}
 		});
 		fillIn().click('add-part').submit();
 		expect(page.text('save-error')).toBe('A part is wrong.');
+		expect(page.text('editor')).toContain('TAX_ENGINE.RATES.NEW');
+		expect(page.backend.writes().map(({ route }) => route)).toEqual([
+			'POST /tax-rates',
+			'PUT /tax-rates/new/parts',
+			'DELETE /tax-rates/new'
+		]);
+	});
+
+	it('does not create the rate twice when it could not be deleted again', () => {
+		render({
+			'POST /tax-rates': rate('new'),
+			'PUT /tax-rates/new/parts': new Refusal(400, 'A part is wrong.'),
+			'DELETE /tax-rates/new': new Refusal(500)
+		});
+		fillIn().click('add-part').submit();
+		expect(page.text('save-error')).toBe('TAX_ENGINE.ERRORS.HALF_SAVED');
 		expect(page.text('editor')).toContain('TAX_ENGINE.RATES.EDIT_TITLE');
 
 		page.backend.routes['PUT /tax-rates/new/parts'] = [];
@@ -179,6 +202,7 @@ describe('TaxRatesPageComponent', () => {
 		expect(page.backend.writes().map(({ route }) => route)).toEqual([
 			'POST /tax-rates',
 			'PUT /tax-rates/new/parts',
+			'DELETE /tax-rates/new',
 			'PUT /tax-rates/new/parts'
 		]);
 		expect(page.has('editor')).toBe(false);
@@ -190,10 +214,11 @@ describe('TaxRatesPageComponent', () => {
 				page.visitor.organization$.next({ id: 'org-2', tenantId: 'tenant-1' });
 				return rate('new');
 			},
-			'PUT /tax-rates/new/parts': new Refusal(400, 'A part is wrong.')
+			'PUT /tax-rates/new/parts': new Refusal(400, 'A part is wrong.'),
+			'DELETE /tax-rates/new': {}
 		});
 		fillIn().click('add-part').submit();
-		expect(page.backend.writes().at(-1)).toEqual({
+		expect(page.backend.writes()[1]).toEqual({
 			route: 'PUT /tax-rates/new/parts',
 			body: { parts: [written()] }
 		});
@@ -202,7 +227,11 @@ describe('TaxRatesPageComponent', () => {
 	});
 
 	it('reads the list again when a half-made save is given up', () => {
-		render({ 'POST /tax-rates': rate('new'), 'PUT /tax-rates/new/parts': new Refusal(400, 'A part is wrong.') });
+		render({
+			'POST /tax-rates': rate('new'),
+			'PUT /tax-rates/new/parts': new Refusal(400, 'A part is wrong.'),
+			'DELETE /tax-rates/new': new Refusal(500)
+		});
 		fillIn().click('add-part').submit();
 		page.backend.routes['GET /tax-rates/pagination'] = listOf(rate('new'));
 		page.click('cancel');
@@ -294,6 +323,48 @@ describe('TaxRatesPageComponent', () => {
 			{ route: 'PUT /tax-rates/a/parts', body: { parts: [written()] } }
 		]);
 		expect(page.text('editor')).toContain('TAX_ENGINE.COMMON.SAVE_FAILED');
+	});
+
+	it('says that only a part was saved when the parts cannot be put back either', () => {
+		let writes = 0;
+		render({
+			'GET /tax-rates/pagination': listOf(rate('a')),
+			'GET /tax-rates/a/parts': [],
+			'PUT /tax-rates/a/parts': () => (writes++ ? new Refusal(500) : []),
+			'PUT /tax-rates/a': new Refusal(500)
+		});
+		page.click('row-a open');
+		makeFixed().submit();
+		expect(writes).toBe(2);
+		expect(page.text('save-error')).toBe('TAX_ENGINE.ERRORS.HALF_SAVED');
+
+		// What is left of the save is its last step.
+		page.backend.calls.length = 0;
+		page.backend.routes['PUT /tax-rates/a'] = rate('a');
+		page.submit();
+		expect(page.backend.writes()).toEqual([
+			{ route: 'PUT /tax-rates/a', body: { amountType: 'FIXED', rate: 0, ...owner } }
+		]);
+	});
+
+	it('gives a rate its kind and its percentage back when its new parts are refused', () => {
+		render({
+			'GET /tax-rates/pagination': listOf(rate('a', { amountType: 'FIXED', rate: '0.050000' })),
+			'GET /tax-rates/a/parts': [part({ amountType: 'FIXED', fixedAmount: '2.000000', fixedCurrency: 'CAD' })],
+			'PUT /tax-rates/a/parts': new Refusal(500),
+			'PUT /tax-rates/a': rate('a')
+		});
+		page.click('row-a open')
+			.choose('amount-type', 'PERCENT')
+			.type('percent', '20')
+			.click('part-0 remove-part')
+			.submit();
+		expect(page.backend.writes()).toEqual([
+			{ route: 'PUT /tax-rates/a', body: { amountType: 'PERCENT', rate: 0.2, ...owner } },
+			{ route: 'PUT /tax-rates/a/parts', body: { parts: [] } },
+			{ route: 'PUT /tax-rates/a', body: { amountType: 'FIXED', rate: 0.05, ...owner } }
+		]);
+		expect(page.text('save-error')).toBe('TAX_ENGINE.COMMON.SAVE_FAILED');
 	});
 
 	it('takes the fixed part from a rate only after it stopped being a fixed one', () => {

@@ -5,7 +5,16 @@
 	(retry)="reload()"
 >
 	@if (canEdit() && view() === 'ready' && !editing()) {
-		<button taxPageAction nbButton size="small" status="primary" type="button" data-test="new" (click)="open()">
+		<button
+			taxPageAction
+			nbButton
+			size="small"
+			status="primary"
+			type="button"
+			data-test="new"
+			[disabled]="!!busyId()"
+			(click)="open()"
+		>
 			<nb-icon icon="plus-outline"></nb-icon>
 			{{ 'TAX_ENGINE.CATEGORIES.NEW' | translate }}
 		</button>

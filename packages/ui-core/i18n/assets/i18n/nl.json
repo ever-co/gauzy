@@ -8991,8 +8991,8 @@
 			"CODE_HINT": "Uniek in de organisatie, bijvoorbeeld EXPORT",
 			"PRIORITY_HINT": "Beslist tussen regimes voor dezelfde plaats, het hoogste getal wint",
 			"RATES": "Tarieven",
-			"RATES_HINT": "Tarieven die in geen enkel regime zitten, gelden ook voor documenten in dit regime",
-			"NARROWED": "Deze tarieven gelden nu voor elk document en straks alleen nog in hun regimes: {{ rates }}",
+			"RATES_HINT": "Tarieven die in geen enkel regime zitten, tellen ook mee voor documenten in dit regime",
+			"NARROWED": "Deze tarieven zitten nu in geen enkel regime. Na het opslaan gelden ze alleen nog voor documenten van hun regimes: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Alleen voor klanten en leveranciers met een belastingnummer",
 			"REGISTERED_ONLY": "Met een belastingnummer",
 			"ASSIGNED_ONLY": "Alleen waar toegewezen",
@@ -9030,7 +9030,7 @@
 			"TAX_LINE": "Belastingregel",
 			"TAXED_AMOUNT": "Belast bedrag",
 			"GENERAL_RATES": "Algemene tarieven",
-			"GENERAL_RATES_NOTE": "Deze lijst houdt geen rekening met het regime: tarieven die bij een regime horen, ontbreken. De berekening hierboven bevat ze wel",
+			"GENERAL_RATES_NOTE": "Deze lijst houdt geen rekening met het regime: tarieven die bij een regime horen, ontbreken. De berekening hierboven houdt er wel rekening mee",
 			"MATCHED_BY": "Gevonden op"
 		},
 		"MATCH": {
@@ -9044,6 +9044,7 @@
 		"ERRORS": {
 			"REQUIRED": "Vul dit veld in",
 			"NOT_ALLOWED": "U hebt hiervoor geen toestemming",
+			"HALF_SAVED": "Slechts een deel van de wijziging is opgeslagen. Controleer de velden en sla opnieuw op",
 			"CHECK_FIELDS": "Controleer de gemarkeerde velden",
 			"PRIORITY": "Voer een geheel getal in, 0 of hoger",
 			"WINDOW": "De einddag moet na de eerste dag liggen",

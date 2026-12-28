@@ -7989,8 +7989,8 @@
 			"CODE_HINT": "Unique in the organization, for example EXPORT",
 			"PRIORITY_HINT": "Decides between regimes that match the same place, the highest number wins",
 			"RATES": "Rates",
-			"RATES_HINT": "Rates that are in no regime also apply to documents in this one",
-			"NARROWED": "These rates apply to every document now and will apply only in their regimes: {{ rates }}",
+			"RATES_HINT": "Rates that are in no regime are considered for documents in this one too",
+			"NARROWED": "These rates are in no regime now. Once saved, they apply only to documents of their regimes: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Only for customers and vendors with a tax registration number",
 			"REGISTERED_ONLY": "With a tax registration number",
 			"ASSIGNED_ONLY": "Only where assigned",
@@ -8028,7 +8028,7 @@
 			"TAX_LINE": "Tax line",
 			"TAXED_AMOUNT": "Taxed amount",
 			"GENERAL_RATES": "General rates",
-			"GENERAL_RATES_NOTE": "This list does not take the regime into account: rates that belong to a regime are missing from it. The calculation above includes them",
+			"GENERAL_RATES_NOTE": "This list does not take the regime into account: rates that belong to a regime are missing from it. The calculation above considers them",
 			"MATCHED_BY": "Matched by"
 		},
 		"MATCH": {
@@ -8042,6 +8042,7 @@
 		"ERRORS": {
 			"REQUIRED": "Fill in this field",
 			"NOT_ALLOWED": "You do not have permission for this",
+			"HALF_SAVED": "Only a part of the change was saved. Check the fields and save again",
 			"CHECK_FIELDS": "Check the marked fields",
 			"PRIORITY": "Enter a whole number, 0 or more",
 			"WINDOW": "The end day must be after the first day",

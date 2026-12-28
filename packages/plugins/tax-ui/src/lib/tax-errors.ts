@@ -10,6 +10,9 @@ const REFUSAL_CODE = /^[A-Z][A-Z0-9_]+:\s*/;
 const FORBIDDEN = 'Forbidden resource';
 const NO_ROUTE = /^Cannot [A-Z]+ \//;
 
+/** A save whose second request was refused and whose first one could not be taken back either. */
+export class HalfSavedError extends Error {}
+
 function statusOf(error: unknown): number {
 	return (error as HttpErrorResponse | undefined)?.status ?? 0;
 }
@@ -37,6 +40,7 @@ export function isForbidden(error: unknown): boolean {
  */
 export function refusalText(error: unknown, fallbackKey: string): string {
 	const status = statusOf(error);
+	if (error instanceof HalfSavedError) return 'TAX_ENGINE.ERRORS.HALF_SAVED';
 	const message: unknown = (error as HttpErrorResponse | undefined)?.error?.message;
 	const text = (Array.isArray(message) ? message.join('. ') : typeof message === 'string' ? message : '').trim();
 	if (!text || status < 400 || status >= 500) return fallbackKey;

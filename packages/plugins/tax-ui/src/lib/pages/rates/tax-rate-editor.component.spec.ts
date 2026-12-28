@@ -105,6 +105,23 @@ describe('TaxRateEditorComponent', () => {
 		expect(form.has('parts-warning')).toBe(warned);
 	});
 
+	it('looks at what the API holds now, not at what the form was opened with, after a save in part', () => {
+		const draft = { ...rateDraft(), id: 'rate-1', amountType: 'FIXED' as const, percent: 20, parts: [newPart()] };
+		render(draft, { stored: { ...draft, percent: 0 } });
+		expect(form.has('parts-warning')).toBe(true);
+	});
+
+	it('ties the error of a select to its input', () => {
+		render();
+		const input = () =>
+			(form.element('category')?.nativeElement as HTMLElement).querySelector('input') as HTMLInputElement;
+		expect(input().getAttribute('aria-invalid')).toBe('false');
+		form.submit();
+		expect(input().getAttribute('aria-invalid')).toBe('true');
+		const note = input().getAttribute('aria-describedby') as string;
+		expect(document.getElementById(note)?.textContent).toContain('TAX_ENGINE.ERRORS.REQUIRED');
+	});
+
 	it('warns that a rate without a place never applies, unless it is the default one', () => {
 		render();
 		expect(form.text('unreachable')).toBe('TAX_ENGINE.RATES.UNREACHABLE');

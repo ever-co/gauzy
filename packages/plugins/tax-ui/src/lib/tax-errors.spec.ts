@@ -1,4 +1,4 @@
-import { isForbidden, refusalText, viewOfLoadError } from './tax-errors';
+import { HalfSavedError, isForbidden, refusalText, viewOfLoadError } from './tax-errors';
 
 const refusal = (status: number, message?: unknown) => ({ status, error: { message } });
 
@@ -33,5 +33,6 @@ describe('what a refused tax request says', () => {
 		expect(refusalText(refusal(400), 'KEY')).toBe('KEY');
 		expect(refusalText(refusal(500, 'Internal server error'), 'KEY')).toBe('KEY');
 		expect(refusalText(undefined, 'KEY')).toBe('KEY');
+		expect(refusalText(new HalfSavedError(), 'KEY')).toBe('TAX_ENGINE.ERRORS.HALF_SAVED');
 	});
 });

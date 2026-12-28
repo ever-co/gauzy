@@ -154,6 +154,23 @@ describe('TaxCategoriesPageComponent', () => {
 		expect(page.toasts).toEqual(['TAX_ENGINE.COMMON.DELETED']);
 	});
 
+	it('leaves the list of another organization alone when an earlier action answers late', () => {
+		let reads = 0;
+		render({
+			[LIST]: () => (reads++, listOf(category('a'))),
+			'DELETE /tax-categories/a': () => {
+				page.visitor.organization$.next({ id: 'org-2', tenantId: 'tenant-1' });
+				page.fixture.componentInstance.busyId.set('of-the-new-list');
+				return {};
+			}
+		});
+		page.click('row-a delete').click('row-a confirm-delete');
+		expect(page.fixture.componentInstance.busyId()).toBe('of-the-new-list');
+		// Once for each organization, and not again for the action.
+		expect(reads).toBe(2);
+		expect((page.element('new')?.nativeElement as HTMLButtonElement).disabled).toBe(true);
+	});
+
 	it('restores a deleted category', () => {
 		const deletedAt = '2026-05-01T00:00:00.000Z';
 		render({ [LIST]: listOf(category('a', { deletedAt })), 'PUT /tax-categories/a/recover': {} });

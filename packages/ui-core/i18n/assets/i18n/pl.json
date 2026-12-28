@@ -8990,8 +8990,8 @@
 			"CODE_HINT": "Unikalny w organizacji, na przykład EXPORT",
 			"PRIORITY_HINT": "Rozstrzyga między reżimami dla tego samego miejsca, wygrywa najwyższa liczba",
 			"RATES": "Stawki",
-			"RATES_HINT": "Stawki, które nie należą do żadnego reżimu, obowiązują też w dokumentach tego reżimu",
-			"NARROWED": "Te stawki obowiązują teraz we wszystkich dokumentach, a będą obowiązywać tylko w swoich reżimach: {{ rates }}",
+			"RATES_HINT": "Stawki, które nie należą do żadnego reżimu, są brane pod uwagę także w dokumentach tego reżimu",
+			"NARROWED": "Te stawki nie należą teraz do żadnego reżimu. Po zapisaniu będą obowiązywać tylko w dokumentach swoich reżimów: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Tylko dla klientów i dostawców z numerem identyfikacji podatkowej",
 			"REGISTERED_ONLY": "Z numerem identyfikacji podatkowej",
 			"ASSIGNED_ONLY": "Tylko tam, gdzie przypisano",
@@ -9029,7 +9029,7 @@
 			"TAX_LINE": "Pozycja podatku",
 			"TAXED_AMOUNT": "Opodatkowana kwota",
 			"GENERAL_RATES": "Stawki ogólne",
-			"GENERAL_RATES_NOTE": "Ta lista nie uwzględnia reżimu: brakuje w niej stawek należących do reżimu. Obliczenie powyżej je uwzględnia",
+			"GENERAL_RATES_NOTE": "Ta lista nie uwzględnia reżimu: brakuje w niej stawek należących do reżimu. Obliczenie powyżej bierze je pod uwagę",
 			"MATCHED_BY": "Dopasowano według"
 		},
 		"MATCH": {
@@ -9043,6 +9043,7 @@
 		"ERRORS": {
 			"REQUIRED": "Wypełnij to pole",
 			"NOT_ALLOWED": "Nie masz do tego uprawnień",
+			"HALF_SAVED": "Zapisano tylko część zmiany. Sprawdź pola i zapisz ponownie",
 			"CHECK_FIELDS": "Sprawdź zaznaczone pola",
 			"PRIORITY": "Wpisz liczbę całkowitą, 0 lub więcej",
 			"WINDOW": "Dzień końcowy musi przypadać po pierwszym dniu",

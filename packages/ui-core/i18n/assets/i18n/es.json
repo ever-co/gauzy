@@ -8993,8 +8993,8 @@
 			"CODE_HINT": "Único en la organización, por ejemplo EXPORT",
 			"PRIORITY_HINT": "Decide entre regímenes del mismo lugar, gana el número más alto",
 			"RATES": "Tipos",
-			"RATES_HINT": "Los tipos que no están en ningún régimen también se aplican a los documentos de este",
-			"NARROWED": "Estos tipos se aplican ahora a todos los documentos y pasarán a aplicarse solo en sus regímenes: {{ rates }}",
+			"RATES_HINT": "Los tipos que no están en ningún régimen también se tienen en cuenta para los documentos de este",
+			"NARROWED": "Estos tipos no están ahora en ningún régimen. Al guardar, se aplicarán solo a los documentos de sus regímenes: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Solo para clientes y proveedores con número de identificación fiscal",
 			"REGISTERED_ONLY": "Con número de identificación fiscal",
 			"ASSIGNED_ONLY": "Solo donde se asigne",
@@ -9032,7 +9032,7 @@
 			"TAX_LINE": "Línea de impuesto",
 			"TAXED_AMOUNT": "Importe gravado",
 			"GENERAL_RATES": "Tipos generales",
-			"GENERAL_RATES_NOTE": "Esta lista no tiene en cuenta el régimen: faltan los tipos que pertenecen a un régimen. El cálculo de arriba los incluye",
+			"GENERAL_RATES_NOTE": "Esta lista no tiene en cuenta el régimen: faltan los tipos que pertenecen a un régimen. El cálculo de arriba los tiene en cuenta",
 			"MATCHED_BY": "Coincide por"
 		},
 		"MATCH": {
@@ -9046,6 +9046,7 @@
 		"ERRORS": {
 			"REQUIRED": "Rellene este campo",
 			"NOT_ALLOWED": "No tiene permiso para esto",
+			"HALF_SAVED": "Solo se guardó una parte del cambio. Revise los campos y guarde de nuevo",
 			"CHECK_FIELDS": "Revise los campos marcados",
 			"PRIORITY": "Escriba un número entero, 0 o más",
 			"WINDOW": "El día final debe ser posterior al primer día",
@@ -9062,7 +9063,7 @@
 			"FIXED_PART": "Un tipo fijo necesita al menos una parte con importe fijo",
 			"REGIME_RATES": "Elija al menos un tipo",
 			"CODE_TAKEN": "Otro registro ya usa este código. Cámbielo primero y después restaure este",
-			"DEFAULT_TAKEN": "Ahora otra categoría es la predeterminada. Desactívela primero y después restaure esta"
+			"DEFAULT_TAKEN": "Ahora otra categoría es la predeterminada. Quítele primero esa marca y después restaure esta"
 		}
 	}
 }

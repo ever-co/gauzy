@@ -77,23 +77,25 @@ export class TaxRegimesPageComponent extends TaxListPage<ITaxRegime, ITaxRegimeD
 		);
 	}
 
+	/** A regime and its rates are two requests: when the second one is refused, the first is taken back. */
 	protected write(draft: ITaxRegimeDraft, scope: ITaxScope): Observable<unknown> {
 		if (!draft.id) return this.create(draft, scope);
-		const { id } = draft;
-		const { rateIds, ...regime } = draft;
+		const { id, rateIds } = draft;
 		const before = this.stored;
-		const regime$ = this.amend(id, scope, regimeInput(before), regimeInput(draft)).pipe(
-			tap(() => this.noteWritten(scope, regime))
-		);
-		return concat(regime$, sameIds(before.rateIds, rateIds) ? EMPTY : this.writeRates(id, rateIds, scope));
+		const put = (was: ITaxRegimeDraft, now: ITaxRegimeDraft) =>
+			this.amend(id, scope, regimeInput(was), regimeInput(now)).pipe(
+				tap(() => this.noteWritten(scope, { ...now, rateIds: this.stored.rateIds }))
+			);
+		const rates$ = sameIds(before.rateIds, rateIds) ? EMPTY : this.writeRates(id, rateIds, scope);
+		return concat(put(before, draft), this.orTakeBack(rates$, put(draft, before)));
 	}
 
 	private create(draft: ITaxRegimeDraft, scope: ITaxScope): Observable<unknown> {
 		return this.resource.create(scope, statedMembers(regimeInput(draft))).pipe(
 			concatMap((created) => {
 				const id = created.id as ID;
-				this.noteCreated(scope, { ...draft, id }, { ...draft, id, rateIds: [] });
-				return this.writeRates(id, draft.rateIds, scope);
+				const rates$ = this.writeRates(id, draft.rateIds, scope);
+				return this.completeNew(scope, rates$, draft, { ...draft, id, rateIds: [] });
 			})
 		);
 	}

@@ -88,18 +88,45 @@ describe('TaxRegimesPageComponent', () => {
 		expect(page.has('editor')).toBe(false);
 	});
 
-	it('does not create the regime twice when its rates were refused', () => {
+	it('deletes a new regime again when its rates are refused: without one it stops the documents it matches', () => {
 		render({
 			'POST /tax-regimes': regime('new'),
-			'PUT /tax-regimes/new/rates': new Refusal(400, 'TAX_REGIME_RATE: that rate is not yours.')
+			'PUT /tax-regimes/new/rates': new Refusal(400, 'TAX_REGIME_RATE: that rate is not yours.'),
+			'DELETE /tax-regimes/new': {}
 		});
 		page.click('new').type('name', 'Export').type('code', 'EXPORT').choose('rates', ['one']).submit();
 		expect(page.text('save-error')).toBe('That rate is not yours.');
+		expect(page.backend.writes().at(-1)?.route).toBe('DELETE /tax-regimes/new');
+	});
+
+	it('takes the change of a regime back when its rates are refused', () => {
+		render({
+			'GET /tax-regimes/a/rates': [member('a', 'one')],
+			'PUT /tax-regimes/a': regime('a'),
+			'PUT /tax-regimes/a/rates': new Refusal(400, 'TAX_REGIME_RATE: that rate is not yours.')
+		});
+		page.click('row-a open').type('priority', '3').choose('rates', ['two']).submit();
+		expect(page.backend.writes()).toEqual([
+			{ route: 'PUT /tax-regimes/a', body: { priority: 3, ...owner } },
+			{ route: 'PUT /tax-regimes/a/rates', body: { taxRateIds: ['two'] } },
+			{ route: 'PUT /tax-regimes/a', body: { priority: 0, ...owner } }
+		]);
+	});
+
+	it('does not create the regime twice when it could not be deleted again', () => {
+		render({
+			'POST /tax-regimes': regime('new'),
+			'PUT /tax-regimes/new/rates': new Refusal(400, 'TAX_REGIME_RATE: that rate is not yours.'),
+			'DELETE /tax-regimes/new': new Refusal(500)
+		});
+		page.click('new').type('name', 'Export').type('code', 'EXPORT').choose('rates', ['one']).submit();
+		expect(page.text('save-error')).toBe('TAX_ENGINE.ERRORS.HALF_SAVED');
 		page.backend.routes['PUT /tax-regimes/new/rates'] = [];
 		page.submit();
 		expect(page.backend.writes().map(({ route }) => route)).toEqual([
 			'POST /tax-regimes',
 			'PUT /tax-regimes/new/rates',
+			'DELETE /tax-regimes/new',
 			'PUT /tax-regimes/new/rates'
 		]);
 	});

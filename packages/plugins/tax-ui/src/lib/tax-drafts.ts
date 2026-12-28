@@ -307,11 +307,16 @@ export function rateInput(draft: ITaxRateDraft): TaxInput<ITaxRate> {
 
 /**
  * The members of a rate an edit starts from. The form reads a fixed rate as one of 0 %, whatever percentage the API
- * still holds for it, so an edit that changes the kind of a rate states the percentage again.
+ * still holds for it, so an edit that changes the kind of a rate starts from what the API holds.
  */
 export function rateInputBefore(stored: ITaxRateDraft, draft: ITaxRateDraft): TaxInput<ITaxRate> {
 	const input = rateInput(stored);
-	return stored.amountType === draft.amountType ? input : { ...input, rate: undefined };
+	return stored.amountType === draft.amountType ? input : { ...input, rate: fractionOf(stored.percent) };
+}
+
+/** A rate as the API holds it once a draft was written as a new kind: a fixed one has no percentage. */
+export function asStored(draft: ITaxRateDraft): ITaxRateDraft {
+	return draft.amountType === 'FIXED' ? { ...draft, percent: 0 } : draft;
 }
 
 export type TaxRateField = SharedField | 'taxCategoryId' | 'percent' | 'parts';
