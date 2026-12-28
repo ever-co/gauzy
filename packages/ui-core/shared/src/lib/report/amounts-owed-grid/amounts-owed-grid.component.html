@@ -123,10 +123,12 @@
 										{{ dayTotals[dayIndex]?.duration | durationFormat }}
 									</div>
 									<div class="responsive-table-row amount-column">
-										<ng-container
-											[ngTemplateOutlet]="amountsEl"
-											[ngTemplateOutletContext]="{ $implicit: dayTotals[dayIndex]?.amounts }"
-										></ng-container>
+										<div>
+											<ng-container
+												[ngTemplateOutlet]="amountsEl"
+												[ngTemplateOutletContext]="{ $implicit: dayTotals[dayIndex]?.amounts }"
+											></ng-container>
+										</div>
 									</div>
 								</div>
 							</div>
