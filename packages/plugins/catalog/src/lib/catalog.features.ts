@@ -16,9 +16,13 @@ function feature(code: string): FeatureEnum {
  *
  * `CATALOG` is read on every catalogue controller. Tenants that held catalogue rows when the guard arrived have it
  * switched on by `EnableCatalogForActiveTenants1791000022140`, and a new tenant gets it on by default.
+ *
+ * `ITEM_MASTER` is read beside it on the controllers of the item master (brands, manufacturers, item attributes and
+ * their values). It is off by default, so those routes answer `404` until an organization switches it on.
  */
 export const CatalogFeatures = {
-	CATALOG: feature('FEATURE_CATALOG')
+	CATALOG: feature('FEATURE_CATALOG'),
+	ITEM_MASTER: feature('FEATURE_ITEM_MASTER')
 } as const;
 
 /**

@@ -82,12 +82,18 @@ export * from './lib/item-master.types';
 
 export * from './lib/brand/brand.entity';
 export * from './lib/brand/brand-translation.entity';
+export * from './lib/brand/brand.service';
+export * from './lib/brand/brand.controller';
+export * from './lib/brand/dto';
 export * from './lib/brand/repository/type-orm-brand.repository';
 export * from './lib/brand/repository/mikro-orm-brand.repository';
 export * from './lib/brand/repository/type-orm-brand-translation.repository';
 export * from './lib/brand/repository/mikro-orm-brand-translation.repository';
 
 export * from './lib/manufacturer/manufacturer.entity';
+export * from './lib/manufacturer/manufacturer.service';
+export * from './lib/manufacturer/manufacturer.controller';
+export * from './lib/manufacturer/dto';
 export * from './lib/manufacturer/repository/type-orm-manufacturer.repository';
 export * from './lib/manufacturer/repository/mikro-orm-manufacturer.repository';
 
@@ -101,6 +107,10 @@ export * from './lib/item-barcode/repository/mikro-orm-item-barcode.repository';
 
 export * from './lib/item-attribute/item-attribute.entity';
 export * from './lib/item-attribute/item-attribute-translation.entity';
+export * from './lib/item-attribute/item-attribute.service';
+export * from './lib/item-attribute/item-attribute.controller';
+export * from './lib/item-attribute/option-group-link.service';
+export * from './lib/item-attribute/dto';
 export * from './lib/item-attribute/repository/type-orm-item-attribute.repository';
 export * from './lib/item-attribute/repository/mikro-orm-item-attribute.repository';
 export * from './lib/item-attribute/repository/type-orm-item-attribute-translation.repository';
@@ -108,12 +118,19 @@ export * from './lib/item-attribute/repository/mikro-orm-item-attribute-translat
 
 export * from './lib/item-attribute-value/item-attribute-value.entity';
 export * from './lib/item-attribute-value/item-attribute-value-translation.entity';
+export * from './lib/item-attribute-value/item-attribute-value.service';
+export * from './lib/item-attribute-value/item-attribute-value.controller';
+export * from './lib/item-attribute-value/dto';
 export * from './lib/item-attribute-value/repository/type-orm-item-attribute-value.repository';
 export * from './lib/item-attribute-value/repository/mikro-orm-item-attribute-value.repository';
 export * from './lib/item-attribute-value/repository/type-orm-item-attribute-value-translation.repository';
 export * from './lib/item-attribute-value/repository/mikro-orm-item-attribute-value-translation.repository';
 
 export * from './lib/item-variant-attribute/item-variant-attribute.entity';
+export * from './lib/item-variant-attribute/item-variant-attribute.service';
+export * from './lib/item-variant-attribute/item-variant-attribute.controller';
+export * from './lib/item-variant-attribute/variant-attribute-value.model';
+export * from './lib/item-variant-attribute/dto';
 export * from './lib/item-variant-attribute/repository/type-orm-item-variant-attribute.repository';
 export * from './lib/item-variant-attribute/repository/mikro-orm-item-variant-attribute.repository';
 
