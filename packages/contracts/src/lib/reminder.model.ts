@@ -75,7 +75,8 @@ export interface IReminderScheduleInput {
 	category: string;
 	/**
 	 * What the feature calls this reminder: unique in the tenant, at most 160 characters, made of the subject and the
-	 * point in time it stands for, for example `workflow-task:<id>:50`.
+	 * point in time it stands for, for example `workflow-task:<id>:50`. Keys that differ in case only can be one key: it
+	 * depends on the database.
 	 */
 	sourceKey: string;
 	/** The automation run that sets it, which makes a flow its source. */

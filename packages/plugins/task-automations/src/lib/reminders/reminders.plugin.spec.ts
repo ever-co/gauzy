@@ -44,7 +44,7 @@ function load(queueRoot: boolean): ILoaded {
 	for (const name of QUEUE_ENVIRONMENT) {
 		delete process.env[name];
 	}
-	process.env.REDIS_ENABLED = String(queueRoot);
+	process.env['REDIS_ENABLED'] = String(queueRoot);
 	let loaded: ILoaded | undefined;
 	try {
 		jest.isolateModules(() => {

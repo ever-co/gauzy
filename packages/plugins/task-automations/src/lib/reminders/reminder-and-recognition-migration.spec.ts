@@ -55,8 +55,8 @@ function sorted(columns: ColumnShape[]): ColumnShape[] {
  * fresh module registry under its own `DB_ORM`.
  */
 async function loadEntities(orm: 'typeorm' | 'mikro-orm'): Promise<ILoadedEntities> {
-	const previous = process.env.DB_ORM;
-	process.env.DB_ORM = orm;
+	const previous = process.env['DB_ORM'];
+	process.env['DB_ORM'] = orm;
 	let loaded: ILoadedEntities | undefined;
 	try {
 		await jest.isolateModulesAsync(async () => {
@@ -68,9 +68,9 @@ async function loadEntities(orm: 'typeorm' | 'mikro-orm'): Promise<ILoadedEntiti
 		});
 	} finally {
 		if (previous === undefined) {
-			delete process.env.DB_ORM;
+			delete process.env['DB_ORM'];
 		} else {
-			process.env.DB_ORM = previous;
+			process.env['DB_ORM'] = previous;
 		}
 	}
 	return loaded as ILoadedEntities;
