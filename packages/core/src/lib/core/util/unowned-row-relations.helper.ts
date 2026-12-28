@@ -81,15 +81,15 @@ export function assertConditionsStayInTenant(metadata: EntityMetadata | undefine
 	}
 
 	const { where, order, select } = read as ReadConditions;
-	for (const condition of [where, order]) {
-		for (const path of relationPathsOf(metadata, condition)) {
-			const crossing = findTenantCrossing(metadata, path);
-			if (crossing && !isServerBuilt(crossing)) {
-				throw refusalOf(path);
-			}
+	for (const path of relationPathsOf(metadata, where)) {
+		const crossing = findTenantCrossing(metadata, path);
+		if (crossing && !isServerBuilt(crossing)) {
+			throw refusalOf(path);
 		}
 	}
 
+	// A sort and a select on published rows say nothing the answer does not already show
+	assertRelationsStayInTenant(metadata, relationPathsOf(metadata, order));
 	assertRelationsStayInTenant(metadata, relationPathsOf(metadata, select));
 }
 

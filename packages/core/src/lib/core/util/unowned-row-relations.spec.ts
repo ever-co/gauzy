@@ -228,6 +228,19 @@ describe('relations of a row no tenant owns', () => {
 			);
 		});
 
+		it('answers the plugin page of the desktop app, which sorts on the versions', () => {
+			const order = { versions: { releaseDate: 'DESC' } };
+			inRequest({ query: { relations: ['versions', 'versions.sources', 'category', 'uploadedBy'], order } });
+
+			expect(() => assertConditionsStayInTenant(PLUGIN(), { order })).not.toThrow();
+			expect(() => assertConditionsStayInTenant(INSTALLATION(), { order: { plugin: order } })).toThrow(
+				ForbiddenException
+			);
+			expect(() => assertConditionsStayInTenant(PLUGIN(), { order: { settings: { key: 'ASC' } } })).toThrow(
+				ForbiddenException
+			);
+		});
+
 		it('refuses the settings of the tenants, and a filter on the publisher', () => {
 			expect(() => assertRelationsStayInTenant(PLUGIN(), ['settings'])).toThrow(ForbiddenException);
 			expect(() => assertConditionsStayInTenant(PLUGIN(), { where: { uploadedBy: { email: 'a' } } })).toThrow(

@@ -9,8 +9,8 @@
  * Relations every tenant may read, because the rows they lead to are published with the shared row: the marketplace
  * shows a plugin with its versions, its category, its tags and its publisher.
  *
- * They are loaded only by a read that starts from the shared row itself, whose routes decide which fields of these
- * rows the answer keeps.
+ * They are loaded, and sorted on (the plugin page lists the latest version first), only by a read that starts from
+ * the shared row itself, whose routes decide which fields of these rows the answer keeps. A filter on them is refused.
  */
 export const PUBLISHED_RELATIONS_OF_UNOWNED_ROWS: Readonly<Record<string, readonly string[]>> = {
 	Plugin: ['versions', 'versions.sources', 'category', 'uploadedBy', 'pluginTags', 'pluginTags.tag']
