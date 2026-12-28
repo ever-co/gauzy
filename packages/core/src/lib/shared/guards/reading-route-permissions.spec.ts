@@ -91,7 +91,13 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'UserOrganizationController.findById',
 	'UserOrganizationController.findOrganizationCount',
 	'UserOrganizationController.getCount',
-	'UserOrganizationController.pagination'
+	'UserOrganizationController.pagination',
+	// ReportController, ReportCategoryController: the platform's own list of reports, the same for every tenant, and which of
+	// them the caller's organization shows in its menu. Every screen draws that menu. No relation, filter or sort of these
+	// reads leaves the catalogue (report-catalogue-scope.ts)
+	'ReportCategoryController.findAll',
+	'ReportController.findAllReports',
+	'ReportController.getMenuItems'
 ]);
 
 const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
@@ -258,9 +264,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'BroadcastController.pagination',
 	'PollController.findByHost',
 	'PollController.findOne',
-	'ReportCategoryController.findAll',
-	'ReportController.findAllReports',
-	'ReportController.getMenuItems',
 	'IssueTypeController.findAll',
 	'IssueTypeController.findAllIssueTypes',
 	'IssueTypeController.findById',

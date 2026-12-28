@@ -6,6 +6,7 @@ import { RequestContext } from './../core/context';
 import { Report } from './report.entity';
 import { assertReportCatalogueAuthoringEnabled, REPORT_CATALOGUE_TEXT_MAX, ReportCategoryService } from './report-category.service';
 import { REPORT_SLUG_PATTERN } from './dto/report-authoring.dto';
+import { relationsInsideCatalogue, REPORT_CATALOGUE_RELATIONS } from './report-catalogue-scope';
 import { listReportsThrough, ReportFeatureFilter } from './report-feature-filter';
 import { MikroOrmReportRepository } from './repository/mikro-orm-report.repository';
 import { TypeOrmReportRepository } from './repository/type-orm-report.repository';
@@ -104,13 +105,14 @@ export class ReportService extends CrudService<Report> {
 		// Extract organizationId and tenantId from filter
 		const { organizationId } = filter;
 		const tenantId = RequestContext.currentTenantId() || filter.tenantId;
+		const relations = relationsInsideCatalogue(filter.relations, REPORT_CATALOGUE_RELATIONS);
 
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
 				const [items, total] = await this.mikroOrmRepository.findAndCount(
 					{},
 					{
-						populate: [...(filter.relations ? filter.relations : []), 'reportOrganizations'] as any[]
+						populate: [...relations, 'reportOrganizations'] as any[]
 					}
 				);
 
@@ -126,6 +128,10 @@ export class ReportService extends CrudService<Report> {
 					);
 					s.showInMenu = !!orgs.length;
 					delete s.reportOrganizations;
+					// The category's reports are the same instances, read with the switches of every organization.
+					for (const sibling of s.category?.reports ?? []) {
+						delete sibling.reportOrganizations;
+					}
 					return s;
 				});
 
@@ -138,7 +144,7 @@ export class ReportService extends CrudService<Report> {
 				// Fetch all reports and their associated organizations in a single query
 				const qb = this.typeOrmRepository.createQueryBuilder('report');
 				qb.setFindOptions({
-					...(filter.relations ? { relations: parseFindOptionsRelations(filter.relations) } : {})
+					...(relations.length > 0 ? { relations: parseFindOptionsRelations(relations) } : {})
 				});
 				qb.leftJoinAndSelect(
 					'report.reportOrganizations',
