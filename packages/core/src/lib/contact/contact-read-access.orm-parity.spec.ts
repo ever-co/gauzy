@@ -273,5 +273,28 @@ describe('ContactService keeps each caller to the contacts they may read, on Typ
 			const either = { where: [{ id: CONTACTS.bob }, { id: CONTACTS.client }] };
 			expect(named(await service(ormType).findAll(either))).toEqual(['client']);
 		});
+
+		it('answers nothing, rather than their own contact, for the contact of another user', async () => {
+			asAlice([PROFILE_EDIT]);
+
+			const others = { where: { employee: { userId: BOB_USER } } };
+			expect(named(await service(ormType).findAll(others))).toEqual([]);
+
+			const own = { where: { employee: { userId: ALICE_USER } } };
+			expect(named(await service(ormType).findAll(own))).toEqual(['alice']);
+		});
+
+		it('answers nothing when the filter contradicts every owner', async () => {
+			asAlice([PROFILE_EDIT, ORG_CONTACT_VIEW]);
+
+			const where = {
+				employee: { userId: BOB_USER },
+				candidate: { userId: BOB_USER },
+				createdByUser: { id: BOB_USER },
+				organizationContact: { tenantId: id('a002') }
+			};
+			expect(named(await service(ormType).findAll({ where }))).toEqual([]);
+			expect(await service(ormType).countBy(where)).toBe(0);
+		});
 	});
 });

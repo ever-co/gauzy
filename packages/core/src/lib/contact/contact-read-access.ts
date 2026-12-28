@@ -1,4 +1,4 @@
-import { FindOptionsWhere } from 'typeorm';
+import { FindOptionsWhere, In } from 'typeorm';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { Contact } from './contact.entity';
@@ -63,12 +63,25 @@ function readableContactOwners(): ContactOwner[] | null {
 	return owners;
 }
 
-/** What the caller already asks of a relation, when it is stated as conditions on the related row. */
-function statedOn(condition: FindOptionsWhere<Contact>, relation: ContactOwner[0]): Record<string, unknown> {
-	const stated: unknown = condition[relation];
-	const isObject = typeof stated === 'object' && stated !== null;
-	const isConditions = isObject && Object.getPrototypeOf(stated) === Object.prototype;
-	return isConditions ? (stated as Record<string, unknown>) : {};
+/**
+ * One alternative of a read, kept to one owner. A condition the caller states on the same relation is kept beside the
+ * owner's; when the two contradict each other, the alternative matches no row. It is never dropped: a read left with no
+ * alternative at all would be a read with no condition.
+ */
+function ownedAlternative(
+	condition: FindOptionsWhere<Contact>,
+	[relation, owner]: ContactOwner
+): FindOptionsWhere<Contact> {
+	const stated: unknown = condition[relation] ?? {};
+	const isConditions = Object.getPrototypeOf(stated) === Object.prototype;
+	const asked = stated as Record<string, unknown>;
+	const contradicts = Object.keys(owner).some(
+		(column) => asked[column] !== undefined && asked[column] !== owner[column]
+	);
+	if (!isConditions || contradicts) {
+		return { ...condition, id: In([]) };
+	}
+	return { ...condition, [relation]: { ...asked, ...owner } } as FindOptionsWhere<Contact>;
 }
 
 /**
@@ -89,12 +102,6 @@ export function readableContactsWhere(
 	const alternatives = stated.length > 0 ? stated : [undefined];
 	return alternatives.flatMap((alternative) => {
 		const condition = alternative ?? {};
-		return owners.map(
-			([relation, owner]) =>
-				({
-					...condition,
-					[relation]: { ...statedOn(condition, relation), ...owner }
-				}) as FindOptionsWhere<Contact>
-		);
+		return owners.map((owner) => ownedAlternative(condition, owner));
 	});
 }
