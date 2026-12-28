@@ -128,7 +128,7 @@ jest.mock('@gauzy/config', () => ({
 	}
 }));
 
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { FindOperator } from 'typeorm';
 import {
 	Organization,
@@ -722,6 +722,30 @@ describe('PurchaseOrderLineService — the three-way match (I-81, doc 05 §16.2)
 		await expect(fixture.service.assertBillVendorMatches('line-1', VENDOR)).rejects.toThrow(
 			/PURCHASE_ORDER_NOT_FOUND/
 		);
+	});
+});
+
+describe('PurchaseOrderLineService — updating one line', () => {
+	it.each([
+		{ quantity: '0' },
+		{ quantity: '-3' },
+		{ quantity: 'NaN' },
+		{ unitCost: 'NaN' },
+		{ taxRate: 'Infinity' }
+	])('refuses a figure a line set would refuse: %j', async (changes) => {
+		const fixture = lineFixture({ lines: [lineRow('line-1')] });
+		const before = { ...fixture.tables.purchase_order_line[0] };
+
+		await expect(fixture.service.update('line-1', changes as never)).rejects.toBeInstanceOf(BadRequestException);
+		expect(fixture.tables.purchase_order_line[0]).toEqual(before);
+	});
+
+	it('writes a figure the line set accepts', async () => {
+		const fixture = lineFixture({ lines: [lineRow('line-1')] });
+
+		await fixture.service.update('line-1', { quantity: '3', note: 'left dock' } as never);
+
+		expect(fixture.tables.purchase_order_line[0]).toMatchObject({ quantity: '3', note: 'left dock' });
 	});
 });
 

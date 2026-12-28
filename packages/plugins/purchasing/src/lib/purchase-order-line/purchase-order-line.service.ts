@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EntityManager, In, IsNull } from 'typeorm';
+import { EntityManager, FindOptionsWhere, In, IsNull, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { DatabaseTypeEnum } from '@gauzy/config';
 import { CurrencyCode, DecimalString, ID } from '@gauzy/contracts';
 import { Money, readAffectedRows, RequestContext } from '@gauzy/core';
@@ -261,6 +262,31 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 		}
 
 		return lines;
+	}
+
+	/**
+	 * Updates one line, held to the figures a line set is held to.
+	 *
+	 * @param id The line to update.
+	 * @param changes The fields to change.
+	 * @returns The updated line.
+	 * @throws BadRequestException when the quantity is not positive, or a figure is not an exact decimal.
+	 */
+	public async update(
+		id: ID | FindOptionsWhere<PurchaseOrderLine>,
+		changes: QueryDeepPartialEntity<PurchaseOrderLine>
+	): Promise<PurchaseOrderLine | UpdateResult> {
+		const stated = changes as Partial<IPurchaseOrderLineInput>;
+
+		if (stated.quantity !== undefined && !isPositiveQuantity(stated.quantity)) {
+			throw new BadRequestException('A purchase-order line is ordered in a positive quantity.');
+		}
+
+		for (const figure of [stated.conversionFactor, stated.unitCost, stated.taxRate, stated.discountTotal]) {
+			normalizeQuantity(figure);
+		}
+
+		return await super.update(id, changes);
 	}
 
 	/**
