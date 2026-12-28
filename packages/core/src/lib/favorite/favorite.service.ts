@@ -37,7 +37,14 @@ export interface IFavoriteDetailOptions {
 
 export const FAVORITE_DETAILS: Partial<Record<BaseEntityEnum, IFavoriteDetailOptions>> = {
 	[BaseEntityEnum.Employee]: { relations: ['user'], relationsPermission: PermissionsEnum.ORG_EMPLOYEES_VIEW },
-	[BaseEntityEnum.Candidate]: { relations: ['user'], relationsPermission: PermissionsEnum.ORG_CANDIDATES_VIEW },
+	[BaseEntityEnum.Candidate]: {
+		relations: ['user'],
+		relationsPermission: PermissionsEnum.ORG_CANDIDATES_VIEW,
+		access: () => [PermissionsEnum.ORG_CANDIDATES_VIEW, PermissionsEnum.ORG_CANDIDATES_EDIT]
+	},
+	[BaseEntityEnum.OrganizationContact]: {
+		access: () => [PermissionsEnum.ORG_CONTACT_VIEW, PermissionsEnum.ORG_CONTACT_EDIT, PermissionsEnum.ALL_ORG_EDIT]
+	},
 	[BaseEntityEnum.Invoice]: {
 		relations: ['toContact'],
 		access: (record) => [record?.['isEstimate'] ? PermissionsEnum.ESTIMATES_VIEW : PermissionsEnum.INVOICES_VIEW]
