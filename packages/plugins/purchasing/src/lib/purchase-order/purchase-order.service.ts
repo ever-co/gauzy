@@ -11,6 +11,7 @@ import {
 	SequenceService,
 	User,
 	Warehouse,
+	assertPlainReferencesNotForeign,
 	commitVersionedUpdate
 } from '@gauzy/core';
 import {
@@ -22,6 +23,7 @@ import {
 	PURCHASING_APPROVAL,
 	PurchaseOrderStatus
 } from '../purchasing.types';
+import { PURCHASE_ORDER_REFERENCES } from '../purchasing.references';
 import { isAtLeastQuantity, sumQuantity, toQuantityUnits } from '../purchasing.quantity';
 import { purchaseOrderConfirmedEvent } from '../events/purchasing.events';
 import { PurchaseOrderLine } from '../purchase-order-line/purchase-order-line.entity';
@@ -133,6 +135,7 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	 * @param entity The order to raise, with its lines.
 	 * @returns The created order, with its lines and its totals.
 	 * @throws ConflictException when the supplier is archived or inactive.
+	 * @throws ForbiddenException when the order or one of its lines points at a row of another tenant.
 	 */
 	public async create(entity: Partial<PurchaseOrder> & IPurchaseOrderInput): Promise<PurchaseOrder> {
 		const tenantId = RequestContext.currentTenantId();
@@ -162,6 +165,8 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 		if (entity.buyerUserId) {
 			await this.assertBuyerInTenant(entity.buyerUserId);
 		}
+
+		await this.assertReferencesNotForeign(entity);
 
 		const currency = entity.currency as CurrencyCode;
 		const totals = this.lineService.computeOrderTotals(lines as IPurchaseOrderLineInput[], currency, entity.shippingTotal);
@@ -222,6 +227,7 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	 * @param entity The fields to change.
 	 * @returns The amended order, with its lines.
 	 * @throws ConflictException when the order has left `DRAFT`.
+	 * @throws ForbiddenException when the order or one of its lines points at a row of another tenant.
 	 */
 	public async update(id: ID, entity: Partial<PurchaseOrder> & Partial<IPurchaseOrderInput>): Promise<PurchaseOrder> {
 		const purchaseOrder = await this.findOneScoped(id);
@@ -232,6 +238,8 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 		if (entity.buyerUserId) {
 			await this.assertBuyerInTenant(entity.buyerUserId);
 		}
+
+		await this.assertReferencesNotForeign(entity);
 
 		const currency = (entity.currency ?? purchaseOrder.currency) as CurrencyCode;
 		const changes: Record<string, unknown> = {};
@@ -1201,6 +1209,20 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	 */
 	private withdrawnApproval(purchaseOrder: PurchaseOrder): Record<string, unknown> {
 		return purchaseOrder.approvedAt ? { approvedAt: null, approvedByUserId: null, approvalId: null } : {};
+	}
+
+	/**
+	 * Refuses an order, or lines of it, that point at a row of another tenant, before anything is written.
+	 *
+	 * @param entity The order as the caller states it, with its lines.
+	 * @throws ForbiddenException when a named row belongs to another tenant.
+	 */
+	private async assertReferencesNotForeign(entity: { lines?: IPurchaseOrderLineInput[] }): Promise<void> {
+		const { manager } = this.typeOrmPurchaseOrderRepository;
+		const tenantId = RequestContext.currentTenantId();
+
+		await assertPlainReferencesNotForeign(manager, entity, PURCHASE_ORDER_REFERENCES, tenantId);
+		await this.lineService.assertReferencesNotForeign(entity.lines ?? []);
 	}
 
 	/**

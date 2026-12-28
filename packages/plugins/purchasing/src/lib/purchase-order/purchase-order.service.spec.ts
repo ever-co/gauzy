@@ -76,6 +76,8 @@ jest.mock('@gauzy/core', () => {
 		ApiErrorCode,
 		commitVersionedUpdate,
 		TenantAwareCrudService,
+		// Whose rows the plain ids name is decided against real rows, in `purchasing-references.db.spec.ts`.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
