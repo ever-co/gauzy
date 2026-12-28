@@ -29,6 +29,7 @@ export const CALLER_REFUSED_COLUMNS: Readonly<Record<string, readonly string[]>>
 	CustomSmtp: ['password'],
 	WebhookSubscription: ['secret'],
 	IntegrationSetting: ['settingsValue'],
+	TenantSetting: ['value', 'valueJson'],
 	// A share's token reads the shared record without signing in, and a filter on its recipient's hash tells who got it
 	SharedEntity: ['token', 'tokenHash', 'tokenEncrypted', 'recipientEmailHash']
 };

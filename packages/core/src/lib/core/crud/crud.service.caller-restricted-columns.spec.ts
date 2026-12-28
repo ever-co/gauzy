@@ -46,6 +46,7 @@ const TEAM = (): EntityMetadata => entity('OrganizationTeam', { members: TEAM_ME
 const PASSWORD_RESET = (): EntityMetadata => entity('PasswordReset');
 const TOKEN = (): EntityMetadata => entity('Token');
 const EMAIL_HISTORY = (): EntityMetadata => entity('EmailHistory');
+const TENANT_SETTING = (): EntityMetadata => entity('TenantSetting');
 const INTEGRATION_SETTING = (): EntityMetadata => entity('IntegrationSetting');
 const INTEGRATION_TENANT = (): EntityMetadata => entity('IntegrationTenant', { settings: INTEGRATION_SETTING });
 
@@ -138,6 +139,18 @@ describe('CrudService caller-restricted columns', () => {
 		])('refuses a %s on the value of an integration setting (GET /integration-tenant)', async (_label, query) => {
 			request = { query };
 			const { repository, service } = serviceOver(INTEGRATION_TENANT());
+
+			await expect(service.findAll(query as any)).rejects.toThrow(BadRequestException);
+			expect(repository.findAndCount).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			['filter', { where: { value: 'stored-key' } }],
+			['filter on the document', { where: { valueJson: '{}' } }],
+			['sort', { order: { value: 'ASC' } }]
+		])('refuses a %s on the value of a tenant setting (GET /tenant-setting/pagination)', async (_label, query) => {
+			request = { query };
+			const { repository, service } = serviceOver(TENANT_SETTING());
 
 			await expect(service.findAll(query as any)).rejects.toThrow(BadRequestException);
 			expect(repository.findAndCount).not.toHaveBeenCalled();
