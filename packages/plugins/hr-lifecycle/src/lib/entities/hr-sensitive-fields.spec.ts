@@ -8,6 +8,7 @@ jest.mock('@gauzy/core', () => jest.requireActual('../testing/hr-core-stand-in')
 
 import 'reflect-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
+import { DELETED_KEY } from '@gauzy/core';
 import {
 	EmployeeEducation,
 	EmployeeEmergencyContact,
@@ -66,6 +67,12 @@ const SENSITIVE: Record<string, Record<string, string>> = {
 /** The columns of an entity that tell where the row belongs, not something about the person. */
 const PLACEMENT_COLUMNS = ['employeeId', 'position', 'candidateEducationId', 'candidateExperienceId', 'system'];
 
+/**
+ * The column MySQL computes from the row's id and deletion date for the unique rules, which the entities declare under
+ * `DB_TYPE=mysql` only. Named, not left out as any generated column, because one could be computed from personal data.
+ */
+const KEY_COLUMNS = [DELETED_KEY.name];
+
 const ENTITIES = [...HR_LIFECYCLE_ENTITIES] as unknown as EntityClass[];
 
 function ownColumns(entity: EntityClass): string[] {
@@ -108,7 +115,7 @@ describe('the sensitive columns of the HR record', () => {
 		}
 	);
 
-	it('marks every column of the personal tables that is not the place of the row', () => {
+	it('marks every column of the personal tables that is neither the place of the row nor a key', () => {
 		const personalTables = [
 			EmployeePersonalDetail,
 			EmployeeEmergencyContact,
@@ -118,7 +125,8 @@ describe('the sensitive columns of the HR record', () => {
 		] as unknown as EntityClass[];
 		for (const entity of personalTables) {
 			const unmarked = ownColumns(entity).filter(
-				(column) => !(column in visiblePermissions(entity)) && !PLACEMENT_COLUMNS.includes(column)
+				(column) =>
+					!(column in visiblePermissions(entity)) && ![...PLACEMENT_COLUMNS, ...KEY_COLUMNS].includes(column)
 			);
 			expect({ entity: entity.name, unmarked }).toEqual({ entity: entity.name, unmarked: [] });
 		}

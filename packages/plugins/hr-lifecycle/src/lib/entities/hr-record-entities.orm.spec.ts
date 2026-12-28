@@ -4,10 +4,13 @@
  * repositories of the other wrote.
  *
  * Under `DB_ORM=mikro-orm` the platform runs both ORMs on one database, so the entities are loaded that way, which
- * registers the metadata of both.
+ * registers the metadata of both. The entities map their columns and unique rules for the database `DB_TYPE` names, so
+ * it names SQLite here, whatever the shell has set.
  */
 const previousOrm = process.env['DB_ORM'];
+const previousType = process.env['DB_TYPE'];
 process.env['DB_ORM'] = 'mikro-orm';
+process.env['DB_TYPE'] = 'better-sqlite3';
 
 jest.mock('@gauzy/core', () => jest.requireActual('../testing/hr-core-stand-in').hrCoreStandIn());
 
@@ -256,6 +259,11 @@ describe('the entities of the HR record under both ORMs', () => {
 			delete process.env['DB_ORM'];
 		} else {
 			process.env['DB_ORM'] = previousOrm;
+		}
+		if (previousType === undefined) {
+			delete process.env['DB_TYPE'];
+		} else {
+			process.env['DB_TYPE'] = previousType;
 		}
 	});
 
