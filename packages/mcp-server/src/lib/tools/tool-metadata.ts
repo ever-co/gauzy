@@ -49,14 +49,16 @@ const TOOL_NAME = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 
 /**
  * Existing writing tools whose route derives records the request does not name: an email or an invitation sent, the run
- * going ended and the entries it overlaps cut, a key result and its goal moved to the value reported, a candidate's
- * account made and welcomed by email, the approval request of a leave or of a sharing filed, a leave balance charged or
- * given back, a project's own statuses, priorities, sizes and issue types made.
+ * going ended and the entries it overlaps cut, a key result and its goal moved to the value reported, the account of a
+ * candidate, or of an employee who has none, made and welcomed by email, the approval request of a leave or of a sharing
+ * filed, a leave balance charged or given back, a project's own statuses, priorities, sizes and issue types made.
  */
 export const LEGACY_DERIVED_EFFECT_TOOLS: ReadonlySet<string> = new Set([
 	'approve_time_off_request',
+	'bulk_create_employees',
 	'bulk_create_projects',
 	'create_candidate',
+	'create_employee',
 	'create_key_result_update',
 	'create_project',
 	'create_time_off_request',

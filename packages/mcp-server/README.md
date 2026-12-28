@@ -254,21 +254,25 @@ Every tool above that writes takes an optional `preview`:
 
 | `preview` | The call |
 | --- | --- |
-| left out, or `false` | writes, with the request and the answer it always had |
+| `false` | writes, with the request and the answer it always had |
+| left out | writes the same way, unless the server is set to preview by default |
 | `true` | writes nothing and reaches no route |
+
+Previewing by default is off, and no setting of this server turns it on: only a
+host that calls `setToolSettingsResolver` can.
 
 A preview answers `preview: true`, `generic: true`, the `request` (the arguments
 of the call), `warnings` and a `previewToken`. It is generic: it does not show
 the records the route would change, nor check that the route would accept the
 call. A second warning says so for the tools whose route derives further records
 or sends something: `start_timer`, `stop_timer`, `create_key_result_update`,
-`create_candidate`, `update_candidate_status`, `invite_organization_contact`,
-`send_invoice_email`, `create_project`, `bulk_create_projects`,
-`request_equipment_sharing`, and the tools that create, update, approve, deny or
-delete a time-off request. `route` is `null`: these tools do not state theirs.
-A password, a token or another secret in the arguments is answered as
-`[REDACTED]`. These tools do not take the token back: to write, make the same
-call without `preview`.
+`create_candidate`, `update_candidate_status`, `create_employee`,
+`bulk_create_employees`, `invite_organization_contact`, `send_invoice_email`,
+`create_project`, `bulk_create_projects`, `request_equipment_sharing`, and the
+tools that create, update, approve, deny or delete a time-off request. `route`
+is `null`: these tools do not state theirs. A password, a token or another secret
+in the arguments is answered as `[REDACTED]`. These tools do not take the token
+back: to write, make the same call with `preview: false`.
 
 The tools that only read do not take it. The writing tools of the groups below
 that are off by default, other than chat, docs and inbox, have a preview of

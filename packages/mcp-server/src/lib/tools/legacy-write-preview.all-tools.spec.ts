@@ -334,7 +334,9 @@ describe('the preview of every writing tool that predates the write conventions'
 		expect(warned).toEqual(
 			expect.arrayContaining([
 				'approve_time_off_request',
+				'bulk_create_employees',
 				'create_candidate',
+				'create_employee',
 				'create_project',
 				'create_time_off_request',
 				'request_equipment_sharing',
