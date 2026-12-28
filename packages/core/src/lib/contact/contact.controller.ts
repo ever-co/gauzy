@@ -16,7 +16,7 @@ import { DeepPartial, FindOptionsWhere } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IContact, IPagination, ID, PermissionsEnum } from '@gauzy/contracts';
-import { CrudController } from './../core/crud';
+import { BaseQueryDTO, CrudController } from './../core/crud';
 import { ParseJsonPipe, AbstractValidationPipe, UUIDValidationPipe } from './../shared/pipes';
 import { TenantPermissionGuard, PermissionGuard } from './../shared/guards';
 import { Contact } from './contact.entity';
@@ -24,7 +24,7 @@ import { Contact } from './contact.entity';
 import { ContactService } from './contact.service';
 import { CONTACT_READ_PERMISSIONS } from './contact-read-access';
 import { Permissions } from '../shared/decorators';
-import { BaseQueryDTO, TenantOrganizationBaseDTO } from '../core/dto';
+import { TenantOrganizationBaseDTO } from '../core/dto';
 @ApiTags('Contact')
 @UseGuards(TenantPermissionGuard)
 @Controller('/contact')

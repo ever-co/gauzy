@@ -13,6 +13,7 @@ import { MODULE_METADATA } from '@nestjs/common/constants';
 import { buildSchema, printSchema } from 'graphql';
 import { FEATURE_METADATA, PERMISSIONS_METADATA } from '@gauzy/constants';
 import { CursorCodec } from '../api/cursor';
+import { BaseQueryDTO, CrudController } from '../core/crud';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../shared/guards';
 import { ContactController } from './contact.controller';
@@ -574,6 +575,15 @@ describe('ContactResolver — the guard stack is the controller’s, field by fi
 		// The page has no field of its own: the connection pages the list.
 		expect(guardsOfRoute(ContactController, 'pagination')).toContain(PermissionGuard);
 		expect(permissionOfRoute(ContactController, 'pagination')).toEqual(CONTACT_READ_PERMISSIONS);
+	});
+
+	it('types the query of the page as the inherited route does', () => {
+		// A pipe reads this type: a name its module does not export leaves `Object`, which nothing is checked against.
+		const typesOf = (controller: Function) =>
+			Reflect.getMetadata('design:paramtypes', controller.prototype, 'pagination');
+
+		expect(typesOf(CrudController)[0]).toBe(BaseQueryDTO);
+		expect(typesOf(ContactController)[0]).toBe(BaseQueryDTO);
 	});
 
 	it.each(ROUTE_PARITY)('$field mirrors $route exactly', ({ field, route }) => {
