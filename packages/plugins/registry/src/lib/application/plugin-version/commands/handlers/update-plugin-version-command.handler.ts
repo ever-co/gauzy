@@ -3,6 +3,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { DataSource } from 'typeorm';
 import { PluginSourceService, PluginVersionService } from '../../../../domain';
+import { sourceRowChanges } from '../../../../domain/services/plugin-source-rows';
 import { UpdatePluginVersionDTO } from '../../../../shared';
 import { UpdatePluginVersionCommand } from '../update-plugin-version.command';
 
@@ -111,7 +112,7 @@ export class UpdatePluginVersionCommandHandler implements ICommandHandler<Update
 				scope: data.scope,
 				private: data.private
 			}),
-			...(data.type === PluginSourceType.GAUZY && data)
+			...(data.type === PluginSourceType.GAUZY && sourceRowChanges(data))
 		};
 
 		await this.sourceService.update(data.id, source);

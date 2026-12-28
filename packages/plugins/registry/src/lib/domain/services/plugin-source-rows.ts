@@ -34,3 +34,32 @@ export function ownedSourceRow<T extends object>(source: T, owner: IPluginSource
 		organizationId: owner.organizationId
 	};
 }
+
+/** The fields of a source that say which row it is and whom it belongs to. */
+const SOURCE_ROW_KEYS = [
+	'id',
+	'version',
+	'versionId',
+	'tenant',
+	'tenantId',
+	'organization',
+	'organizationId'
+] as const;
+
+type PluginSourceRowKey = (typeof SOURCE_ROW_KEYS)[number];
+
+/**
+ * The changes to a stored source: the caller's description of it, without the row's identity and owner.
+ *
+ * A change stays on the version the source was found under. A `versionId` from the request moved the row, so the author
+ * of one plugin could file their own download under a colleague's plugin, whose installers then received it.
+ *
+ * @param source - The changes as the request describes them.
+ */
+export function sourceRowChanges<T extends object>(source: T): Omit<T, PluginSourceRowKey> {
+	const changes: Partial<Record<PluginSourceRowKey, unknown>> & T = { ...source };
+	for (const key of SOURCE_ROW_KEYS) {
+		delete changes[key];
+	}
+	return changes;
+}

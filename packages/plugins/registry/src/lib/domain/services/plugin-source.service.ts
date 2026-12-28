@@ -6,7 +6,7 @@ import { MikroOrmPluginSourceRepository } from '../repositories/mikro-orm-plugin
 import { TypeOrmPluginSourceRepository } from '../repositories/type-orm-plugin-source.repository';
 import { ID, PluginSourceType } from '@gauzy/contracts';
 import { RegistryTenantAwareCrudService } from './registry-crud.service';
-import { ownedSourceRow } from './plugin-source-rows';
+import { ownedSourceRow, sourceRowChanges } from './plugin-source-rows';
 
 @Injectable()
 export class PluginSourceService extends RegistryTenantAwareCrudService<PluginSource> {
@@ -98,7 +98,7 @@ export class PluginSourceService extends RegistryTenantAwareCrudService<PluginSo
 				scope: data.scope,
 				private: data.private
 			}),
-			...(data.type === PluginSourceType.GAUZY && data)
+			...(data.type === PluginSourceType.GAUZY && sourceRowChanges(data))
 		};
 
 		await this.update(data.id, source);
