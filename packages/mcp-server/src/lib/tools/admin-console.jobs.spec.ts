@@ -236,10 +236,23 @@ describe('the administration console tools that act on a job', () => {
 				after: { paused: true, scheduleOverride: 'every:600000', version: 3 },
 				reason: 'The mail provider is down'
 			},
-			warnings: [],
+			warnings: [
+				'This preview does not check the schedule "every:600000": the route checks it, and may refuse it with ' +
+					'ADMIN_SCHEDULE_INVALID.'
+			],
 			previewToken: expect.any(String)
 		});
 		expect(put).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['is left as it is', { paused: true }],
+		['is cleared with null', { scheduleOverride: null }],
+		['is cleared with a blank text', { scheduleOverride: '  ' }]
+	])('says nothing of the schedule when it %s: the route has none to check', async (_, change) => {
+		const answer = await call('admin_job_control', { jobId: JOB_ID, ...change, reason: 'Checking', version: 2 });
+
+		expect(parsed(answer).warnings).toEqual([]);
 	});
 
 	it('previews a cleared override as none and keeps what the change does not state', async () => {
@@ -325,6 +338,36 @@ describe('the administration console tools that act on a job', () => {
 		expect(answer.isError).toBe(true);
 		expect(answer.content[0].text).toContain('the effects changed since the preview');
 		expect(put).not.toHaveBeenCalled();
+	});
+
+	it.each(['.', '..'])(
+		'refuses the job id "%s", which would change the path of the route, before any call',
+		async (jobId) => {
+			const answers = [
+				await call('admin_job_get', { jobId }),
+				await call('admin_job_runs', { jobId }),
+				await call('admin_job_run_now', { jobId }),
+				await call('admin_job_run_now', { jobId, preview: false, idempotencyKey: `run-${jobId}` }),
+				await call('admin_job_control', { jobId, paused: true, reason: 'x', version: 2 })
+			];
+
+			for (const answer of answers) {
+				expect(answer.isError).toBe(true);
+				expect(answer.content[0].text).toContain('A job id cannot be "." or ".."');
+			}
+			expect(get).not.toHaveBeenCalled();
+			expect(post).not.toHaveBeenCalled();
+			expect(put).not.toHaveBeenCalled();
+		}
+	);
+
+	it('takes any other job id in its own segment of the path, three dots included', async () => {
+		get.mockResolvedValue({ ...remindersJob(), jobId: '...' } as never);
+
+		const answer = await call('admin_job_get', { jobId: '...' });
+
+		expect(answer.isError).toBeFalsy();
+		expect(get).toHaveBeenCalledWith('/api/admin/jobs/...');
 	});
 
 	it('refuses a change without a reason, a negative version or an override longer than stored, before any call', async () => {

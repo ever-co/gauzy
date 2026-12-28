@@ -60,7 +60,7 @@ describe('OAuth2ClientManager — collaboration scopes', () => {
 		]);
 	});
 
-	it('registers the admin console scopes, the write that acts on the installation among them', async () => {
+	it('registers the admin console scopes, read and write, and drops admin-console:admin, which does not exist', async () => {
 		const manager = new OAuth2ClientManager();
 		const response = await manager.registerClient(
 			request('mcp.read admin-console:read admin-console:write admin-console:admin')
