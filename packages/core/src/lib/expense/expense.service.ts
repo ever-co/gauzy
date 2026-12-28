@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
 	FindManyOptions,
 	FindOptionsWhere,
@@ -28,6 +28,7 @@ import { claimOwnedCondition, ExpenseClaimOwnedException } from './expense-claim
 import { ITryRequest, TenantAwareCrudService } from './../core/crud';
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { RequestContext } from '../core/context';
+import { safeErrorMessage } from '../core/errors/database-error';
 import { addDecimalStrings, normalizeDecimalString } from '../money/decimal';
 import {
 	getDateRangeFormat,
@@ -183,14 +184,29 @@ export class ExpenseService extends TenantAwareCrudService<Expense> {
 
 	/** Soft-deletes an expense no claim owns. See {@link TenantAwareCrudService.softRemove}. */
 	public async softRemove(id: ID, options?: IFindOneOptions<Expense>, saveOptions?: SaveOptions): Promise<Expense> {
-		await this.assertNotClaimOwned(id);
+		await this.assertRetirable(id);
 		return await super.softRemove(id, options, saveOptions);
 	}
 
 	/** Restores a soft-deleted expense no claim owns. See {@link TenantAwareCrudService.softRecover}. */
 	public async softRecover(id: ID, options?: IFindOneOptions<Expense>, saveOptions?: SaveOptions): Promise<Expense> {
-		await this.assertNotClaimOwned(id);
+		await this.assertRetirable(id);
 		return await super.softRecover(id, options, saveOptions);
+	}
+
+	/**
+	 * {@link assertNotClaimOwned} for the soft deletion and the restoration. Both answer every failure of their own as a
+	 * 404, an id the database cannot read included, so a failure of this read is answered as one too.
+	 */
+	private async assertRetirable(id: ID): Promise<void> {
+		try {
+			await this.assertNotClaimOwned(id);
+		} catch (error) {
+			if (error instanceof ExpenseClaimOwnedException) {
+				throw error;
+			}
+			throw new NotFoundException(safeErrorMessage(error));
+		}
 	}
 
 	/**

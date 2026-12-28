@@ -5,6 +5,7 @@ import { ID, IExpense } from '@gauzy/contracts';
 import { ExpenseService } from '../../expense.service';
 import { EmployeeService } from '../../../employee/employee.service';
 import { EmployeeStatisticsService } from '../../../employee-statistics';
+import { ExpenseClaimOwnedException } from '../../expense-claim-owned.guard';
 import { ExpenseUpdateCommand } from '../expense.update.command';
 
 @CommandHandler(ExpenseUpdateCommand)
@@ -19,10 +20,8 @@ export class ExpenseUpdateHandler implements ICommandHandler<ExpenseUpdateComman
 
 	public async execute(command: ExpenseUpdateCommand): Promise<IExpense> {
 		let { id, entity } = command;
-		// Outside the try, which answers every failure as a 400: a claim's expense is refused with its own 409.
-		await this.expenseService.assertNotClaimOwned(id);
-
 		try {
+			await this.expenseService.assertNotClaimOwned(id);
 			const existing = await this.expenseService.findOneByIdString(id);
 			const expense = await this.expenseService.create({ ...entity, id });
 
@@ -35,6 +34,10 @@ export class ExpenseUpdateHandler implements ICommandHandler<ExpenseUpdateComman
 			}
 			return expense;
 		} catch (error) {
+			// A claim's expense is refused with its own 409; every other failure is answered as a 400.
+			if (error instanceof ExpenseClaimOwnedException) {
+				throw error;
+			}
 			throw new BadRequestException(error);
 		}
 	}

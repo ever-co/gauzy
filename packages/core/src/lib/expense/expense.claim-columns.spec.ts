@@ -13,7 +13,9 @@ import { ExpenseController } from './expense.controller';
 /**
  * The columns that tie an expense to a claim are written by the claim alone. A body of `POST /expense`,
  * `POST /expense/bulk` or `PUT /expense/:id` that states them reaches the handler without them: the claim's approval
- * cannot be given, or a direct expense hidden, through an expense route.
+ * cannot be given, or a direct expense hidden, through an expense route. Nor does a body name a stored row: the write
+ * behind the create route updates the row an id names, so an id that passed would change a claim's expense. The bulk
+ * route is covered in `expense.bulk.spec.ts`.
  */
 const TENANT = '00000000-0000-4000-8000-000000000001';
 const ORGANIZATION = '00000000-0000-4000-8000-000000000002';
@@ -40,11 +42,13 @@ describe('the expense routes ignore the columns of an expense claim', () => {
 				route
 			)({
 				...BODY,
-				...CLAIM_COLUMNS
+				...CLAIM_COLUMNS,
+				id: CLAIM
 			});
 
 			expect(accepted).toMatchObject(BODY);
 			expect(Object.keys(CLAIM_COLUMNS).filter((column) => column in accepted)).toEqual([]);
+			expect(accepted).not.toHaveProperty('id');
 		}
 	);
 

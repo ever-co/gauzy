@@ -374,6 +374,33 @@ describe('the lines of an expense claim, on TypeORM and on MikroORM', () => {
 				expect(ids((await controller.findAll({ findInput: alternatives })).items)).toEqual([DIRECT]);
 			});
 
+			it('answers them, and no other row, to a filter that is not made of conditions', async () => {
+				const { controller } = surfaces(ormType);
+
+				const answers: Row = {};
+				for (const findInput of [[], {}, [{}], [5], [true], [[]], 5, true, DRAFT, FOREIGN_DIRECT, [DRAFT]]) {
+					answers[JSON.stringify(findInput)] = await controller.findAll({ findInput }).then(
+						(answer: Row) => ids(answer.items),
+						() => 'refused'
+					);
+				}
+
+				expect(answers).toEqual({
+					'[]': SPENDING,
+					'{}': SPENDING,
+					'[{}]': SPENDING,
+					'[5]': SPENDING,
+					'[true]': SPENDING,
+					'[[]]': SPENDING,
+					'5': SPENDING,
+					true: SPENDING,
+					// Text is not conditions, and not the id of a row either.
+					[JSON.stringify(DRAFT)]: 'refused',
+					[JSON.stringify(FOREIGN_DIRECT)]: 'refused',
+					[JSON.stringify([DRAFT])]: 'refused'
+				});
+			});
+
 			it('reports, charts and totals them', async () => {
 				await dateForTheReport();
 				const { service, controller } = surfaces(ormType);
@@ -549,6 +576,33 @@ describe('the lines of an expense claim, on TypeORM and on MikroORM', () => {
 					await controller.delete(expenseId, {}).catch((error: any) => expect(error.status).toBe(403));
 					expect(await stored(expenseId)).toEqual(before);
 				}
+			});
+
+			it('answers an owner it cannot read as each change answers its own failures, and changes nothing', async () => {
+				const before = await stored(DIRECT);
+				// An id that is no uuid is such a failure on PostgreSQL; SQLite reads any text as an id.
+				jest.spyOn(Object.getPrototypeOf(loaded.ExpenseService.prototype), 'count').mockRejectedValue(
+					new Error('invalid input syntax for type uuid')
+				);
+
+				const statuses: Row = {};
+				for (const [name, run] of changes()) {
+					statuses[name] = await run(DIRECT).then(
+						() => 'changed',
+						(error) => error.status
+					);
+				}
+
+				expect(statuses).toEqual({
+					'PUT /expense/:id': 400,
+					'DELETE /expense/:id': 403,
+					'DELETE /expense/:id/soft': 404,
+					'PUT /expense/:id/recover': 404,
+					deleteExpense: 403,
+					softDeleteExpense: 404,
+					recoverExpense: 404
+				});
+				expect(await stored(DIRECT)).toEqual(before);
 			});
 
 			it('updates, soft-deletes, restores and deletes a direct expense as before', async () => {

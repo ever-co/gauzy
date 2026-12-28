@@ -69,4 +69,12 @@ describe('ExpenseUpdateHandler', () => {
 		expect(expenseService.create).not.toHaveBeenCalled();
 		expect(employeeService.create).not.toHaveBeenCalled();
 	});
+
+	it('answers a failed look-up of the owner as a 400, like every other failure, and writes nothing', async () => {
+		const { execute, expenseService } = setup(() => Promise.resolve({ expenseStatistics: [] }));
+		expenseService.assertNotClaimOwned.mockRejectedValue(new Error('invalid input syntax for type uuid'));
+
+		await expect(execute()).rejects.toMatchObject({ status: 400 });
+		expect(expenseService.create).not.toHaveBeenCalled();
+	});
 });

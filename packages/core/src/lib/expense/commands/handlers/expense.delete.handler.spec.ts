@@ -6,9 +6,9 @@ import { ExpenseDeleteCommand } from '../expense.delete.command';
 import { ExpenseDeleteHandler } from './expense.delete.handler';
 
 /**
- * `DELETE /expense/:id` and `deleteExpense`. The deletion answers any failure of its own as a 403, so an expense that
- * belongs to a claim has to be refused before it, or the caller could not tell a claim's expense from one they may
- * not delete.
+ * `DELETE /expense/:id` and `deleteExpense`. The deletion answers any failure of its own as a 403; the refusal of an
+ * expense that belongs to a claim passes as it is, or the caller could not tell a claim's expense from one they may not
+ * delete.
  */
 describe('ExpenseDeleteHandler', () => {
 	const EXPENSE = 'x-1';
@@ -61,5 +61,13 @@ describe('ExpenseDeleteHandler', () => {
 		expenseService.delete.mockRejectedValue(new NotFoundException());
 
 		await expect(execute()).rejects.toMatchObject({ status: 403 });
+	});
+
+	it('answers a failed look-up of the owner as a 403 too, and deletes nothing', async () => {
+		const { execute, expenseService } = setup();
+		expenseService.assertNotClaimOwned.mockRejectedValue(new Error('invalid input syntax for type uuid'));
+
+		await expect(execute()).rejects.toMatchObject({ status: 403 });
+		expect(expenseService.delete).not.toHaveBeenCalled();
 	});
 });

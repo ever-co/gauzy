@@ -73,8 +73,16 @@ describe('onlyActualExpenses under TypeORM', () => {
 		});
 	});
 
-	it('hands on a where that is no conditions at all, for the read to refuse', () => {
-		expect(narrow('1 = 1')).toBe('1 = 1');
+	it('narrows a number or a boolean as a read with no conditions, alone or among the alternatives', () => {
+		for (const where of [5, true, false]) {
+			expect(Object.keys(narrow(where))).toEqual(['approvalState']);
+			const [alternative] = narrow([where]);
+			expect(read(alternative.approvalState)).toEqual(DIRECT_OR_APPROVED);
+		}
+	});
+
+	it('hands text on as conditions on columns that do not exist, for the read to refuse', () => {
+		expect(Object.keys(narrow('1=1'))).toEqual(['0', '1', '2', 'approvalState']);
 	});
 });
 

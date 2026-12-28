@@ -26,8 +26,11 @@ export function actualExpenseCondition(ormType: MultiORM): Record<string, unknow
  * A read's `where` narrowed to the expenses that are spending.
  *
  * The condition stands beside the caller's own, never over it: a list of alternatives keeps every alternative, each
- * narrowed, and a caller who filters on `approvalState` gets the rows that satisfy both. A `where` that is neither
- * conditions nor absent is handed on as it is, for the read to refuse as it always has.
+ * narrowed, and a caller who filters on `approvalState` gets the rows that satisfy both.
+ *
+ * What comes back is always conditions, whatever was handed in: the list routes take the filter from the request as it
+ * was sent, and a number or a boolean in its place, or among the alternatives, states no condition. Text becomes
+ * conditions on columns that do not exist, which the read refuses.
  *
  * @param where The conditions of the read; none, or an empty list, means every row.
  * @param ormType The ORM the read runs on.
@@ -37,10 +40,8 @@ export function onlyActualExpenses<W>(where: W, ormType: MultiORM): W {
 	if (Array.isArray(where) && where.length > 0) {
 		return where.map((alternative) => onlyActualExpenses(alternative, ormType)) as W;
 	}
-	if (where && typeof where !== 'object') {
-		return where;
-	}
 
+	// Spread, never handed on: a number or a boolean spreads to nothing, text to its characters.
 	const conditions = { ...((Array.isArray(where) ? {} : where) as Record<string, unknown>) };
 	const actual = actualExpenseCondition(ormType);
 
