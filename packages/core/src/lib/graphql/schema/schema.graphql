@@ -23995,8 +23995,9 @@ Deliberately absent, each for its own reason:
   surface answers while appearing to be the answer. The enablement is `FeatureToggle.isEnabled`.
 - `imageUrl` is a virtual column too, derived from `image` for the administration UI, and it is
   likewise not populated by the read this surface mirrors. `image` carries the file name.
-- `parent`, `children` and `featureOrganizations` are relations. A REST caller loads them by naming
-  them in `relations`; the GraphQL reads pass none, so the members would always be absent. The roots
+- `parent` and `children` are relations. A REST caller loads them by naming them in `relations`; the
+  GraphQL reads pass none, so the members would always be absent. `featureOrganizations` is a relation
+  too, and no read of a feature loads it: a feature is shared by every tenant, its toggles are not. The roots
   of the catalogue are reachable as `features(filter: { parentId: { isNull: true } })` — the delivered
   parent route stated as the filter it is — and the toggles of an entry as
   `featureToggles(filter: { featureId: { eq: … } })`.
