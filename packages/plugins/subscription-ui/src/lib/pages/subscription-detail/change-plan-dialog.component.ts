@@ -56,10 +56,13 @@ export class ChangePlanDialogComponent implements OnInit {
 	protected readonly times = PLAN_CHANGE_TIMES;
 	protected readonly noteMaxLength = NOTE_MAX_LENGTH;
 	protected readonly plans = pageRead<IPagination<ISubscriptionPlan>>();
-	/** The plans in the order a person looks for them, each with how often it bills. */
+	/**
+	 * The plans in the order a person looks for them, each with how often it bills. The chosen one stays also when the
+	 * subscription is on it by now: the change may have been made although its answer was lost.
+	 */
 	protected readonly choices = computed(() =>
 		(this.plans.answer()?.items ?? [])
-			.filter((plan) => plan.id !== this.record().planId)
+			.filter((plan) => plan.id !== this.record().planId || plan.id === this.planId())
 			.map((plan) => ({ value: plan.id, label: `${plan.name} (${this.format.cadence(plan)})` }))
 	);
 
@@ -74,9 +77,12 @@ export class ChangePlanDialogComponent implements OnInit {
 	protected readonly planMissing = computed(() => this.tried() && !this.planId());
 	protected readonly quantityWrong = computed(() => this.tried() && !this.exactQuantity());
 	private readonly key = new RetryKey();
+	/** The quantity the dialog opened with. The record behind it is read again after every refusal. */
+	private quantityShown = '';
 
 	ngOnInit(): void {
-		this.quantity.set(typeable(this.record().quantity));
+		this.quantityShown = typeable(this.record().quantity);
+		this.quantity.set(this.quantityShown);
 		this.readPlans();
 	}
 
@@ -93,15 +99,14 @@ export class ChangePlanDialogComponent implements OnInit {
 		if (!planId || !quantity) return;
 		this.saving.set(true);
 		this.problem.set(null);
-		const seen = this.record();
 		const body = {
 			planId,
 			effective: this.effective(),
 			note: this.note().trim(),
 			// A quantity that is named goes on every line, so it is named only when somebody changed it.
-			...(quantity === typeable(seen.quantity) ? {} : { quantity })
+			...(quantity === this.quantityShown ? {} : { quantity })
 		};
-		this.api.changePlan(seen, body, this.key.for(body)).subscribe({
+		this.api.changePlan(this.record(), body, this.key.for(body)).subscribe({
 			next: (outcome) => {
 				this.done(outcome);
 				this.ref.close();

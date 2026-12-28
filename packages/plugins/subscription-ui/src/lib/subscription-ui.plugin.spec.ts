@@ -82,6 +82,16 @@ describe('SubscriptionUiPlugin', () => {
 			expect([language, textsOf(appTexts(language)['SUBSCRIPTIONS'] as object)]).toEqual([language, english]);
 		}
 	});
+
+	it.each(['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt'])(
+		'does not call a subscription that is due one that has expired (%s)',
+		(language) => {
+			const { RUNS, STATUS } = appTexts(language)['SUBSCRIPTIONS'] as Record<string, Record<string, string>>;
+			expect(`${RUNS['HINT']} ${RUNS['NOTHING_DUE']}`.toLowerCase()).not.toContain(
+				STATUS['EXPIRED'].toLowerCase()
+			);
+		}
+	);
 });
 
 describe('The guards of the subscription pages', () => {

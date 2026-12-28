@@ -47,8 +47,16 @@ describe('SubscriptionsApiService', () => {
 		expect(address).toContain('order[createdAt]=DESC');
 	});
 
-	it('asks for the plans that are not offered as well as for those that are', () => {
-		expect(sent(api.plans({ isActive: false, skip: 0, take: 20 })).address).toContain('where[isActive]=false');
+	it.each([
+		[true, 1],
+		[false, 0]
+	])('asks for the plans whose "offered" is %s with a value every database compares', (isActive, value) => {
+		const { address } = sent(api.plans({ isActive, skip: 0, take: 20 }));
+		expect(address).toContain(`where[isActive]=${value}`);
+	});
+
+	it('does not ask whether a plan is offered when nobody narrowed the list', () => {
+		expect(sent(api.plans({ skip: 0, take: 20 })).address).not.toContain('isActive');
 	});
 
 	it.each([

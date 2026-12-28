@@ -17,7 +17,7 @@ import { map } from 'rxjs';
 import { ID } from '@gauzy/contracts';
 import { currencyDecimals } from '../../common/decimal';
 import { pageRead } from '../../common/page-read';
-import { draftOf, IPlanDraft, newPlan, PlanField, planOf } from '../../common/plan-draft';
+import { draftOf, IPlanDraft, newPlan, planChanges, PlanField, planOf } from '../../common/plan-draft';
 import { SubscriptionInactiveDirective } from '../../components/shared/subscription-inactive.directive';
 import { SubscriptionNoticeComponent } from '../../components/shared/subscription-notice.component';
 import { SubscriptionPickerComponent } from '../../components/shared/subscription-picker.component';
@@ -123,8 +123,8 @@ export class SubscriptionPlanEditorComponent {
 		}
 		this.saving.set(true);
 		this.problem.set(null);
-		const id = this.id();
-		(id ? this.api.updatePlan(id, body) : this.api.createPlan(body)).subscribe({
+		const read = this.read.answer();
+		(read ? this.api.updatePlan(read.id, planChanges(read, body)) : this.api.createPlan(body)).subscribe({
 			next: () => void this.router.navigateByUrl(PLANS_LINK),
 			error: (error: unknown) => {
 				this.saving.set(false);

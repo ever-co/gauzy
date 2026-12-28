@@ -359,5 +359,38 @@ describe('SubscriptionDetailComponent', () => {
 			expect(second).toBe(first);
 			expect(planDialog.text()).toContain('There was no answer, so it may have been saved.');
 		});
+
+		it('repeats it word for word when it was made after all, for the page shows its outcome by then', () => {
+			const { api, click, planDialog, record, settle } = open();
+			api.changePlan.mockReturnValue(throwError(() => ({ status: 0 })));
+			api.subscription.mockReturnValue(of({ ...record, version: 8, planId: 'plan-2', quantity: '5.000000' }));
+			// The plan it leaves is no longer offered, so the chosen one is all there is to move to.
+			api.plans.mockReturnValue(of(pageOf(plan({ id: 'plan-2', name: 'Pro', billingInterval: 3 }))));
+			click('action-changePlan');
+			planDialog.choose('plan', 'Pro (Every 3 months)');
+			planDialog.type('quantity', '5');
+			planDialog.click('confirm');
+			settle();
+			expect(planDialog.text()).not.toContain('There is no other plan');
+			planDialog.click('confirm');
+			const [[, body, key], [, again, sameKey]] = api.changePlan.mock.calls as [unknown, object, string][];
+			expect(body).toMatchObject({ planId: 'plan-2', quantity: '5' });
+			expect(again).toEqual(body);
+			expect(sameKey).toBe(key);
+		});
+
+		it('leaves a quantity alone that somebody else changed while the dialog was open', () => {
+			const { api, click, planDialog, record, settle } = open();
+			api.changePlan.mockReturnValue(throwError(() => apiError(409, 'ENTITY_VERSION_CONFLICT')));
+			api.subscription.mockReturnValue(of({ ...record, version: 8, quantity: '5.000000' }));
+			click('action-changePlan');
+			planDialog.choose('plan', 'Pro (Every 3 months)');
+			planDialog.click('confirm');
+			settle();
+			planDialog.click('confirm');
+			const [seen, body] = api.changePlan.mock.calls[1];
+			expect(seen).toMatchObject({ version: 8 });
+			expect(body).not.toHaveProperty('quantity');
+		});
 	});
 });

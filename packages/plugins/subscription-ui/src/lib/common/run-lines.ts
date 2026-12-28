@@ -33,6 +33,14 @@ function isDone(line: IRunLine): boolean {
 	return DONE_BY_A_RUN.includes(line.decision);
 }
 
+/**
+ * How many of the subscriptions a preview looked at are due. The ones that wait for an open invoice are not: the API
+ * lists them beside the due ones, over and above the most it was asked to look at.
+ */
+export function dueCount(preview: IRunPreview): number {
+	return preview.lines.filter((line) => line.reason !== 'SUBSCRIPTION_INVOICE_OPEN').length;
+}
+
 /** The run that does what a preview showed: the subscriptions it named, at the moment it was made for. */
 export function runOf(preview: IRunPreview): IRunRequest {
 	return { asOf: preview.asOf, subscriptionIds: subscriptionsToRun(preview) };

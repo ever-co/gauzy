@@ -81,7 +81,7 @@
 							(count() ? 'SUBSCRIPTIONS.RUNS.SUMMARY' : 'SUBSCRIPTIONS.RUNS.NOTHING_TO_DO')
 								| translate: { count: format.quantity(count()), totals: totals(result) }
 						}}
-						@if (result.lines.length >= runSize) {
+						@if (isFull()) {
 							<span class="sub" data-test="more">{{
 								'SUBSCRIPTIONS.RUNS.MORE' | translate: { count: format.quantity(runSize) }
 							}}</span>

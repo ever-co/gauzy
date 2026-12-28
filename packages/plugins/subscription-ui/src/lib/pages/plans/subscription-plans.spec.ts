@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
-import { ISubscriptionPlan } from '../../models/subscription.model';
+import { IPlanBody, ISubscriptionPlan } from '../../models/subscription.model';
 import { apiError, lookupMock, pageOf, plan, renderPage } from '../../testing/subscription-fixtures';
 import { SubscriptionPlanEditorComponent } from './subscription-plan-editor.component';
 import { SubscriptionPlansPageComponent } from './subscription-plans-page.component';
@@ -71,7 +71,7 @@ describe('SubscriptionPlanEditorComponent', () => {
 	const apiMock = () => ({
 		plan: jest.fn((_: string) => of(yearly)),
 		createPlan: jest.fn((_: Omit<ISubscriptionPlan, 'id'>) => of(plan())),
-		updatePlan: jest.fn((_: string, __: Omit<ISubscriptionPlan, 'id'>) => of(yearly))
+		updatePlan: jest.fn((_: string, __: Partial<IPlanBody>) => of(yearly))
 	});
 	async function open(setup: { id?: string; api?: ReturnType<typeof apiMock>; lookup?: object } = {}) {
 		const api = setup.api ?? apiMock();
@@ -122,7 +122,7 @@ describe('SubscriptionPlanEditorComponent', () => {
 		expect(navigate).toHaveBeenCalledWith('/pages/sales/subscriptions/plans');
 	});
 
-	it('shows the plan it changes, and sends it back whole', async () => {
+	it('shows the plan it changes, and sends only what was changed', async () => {
 		const { api, save, text, type, value } = await open({ id: 'plan-2' });
 		expect(text('title')).toBe('Edit plan');
 		expect([value('name'), value('interval'), value('max-cycles'), value('setup-fee'), value('discount')]).toEqual([
@@ -134,18 +134,17 @@ describe('SubscriptionPlanEditorComponent', () => {
 		]);
 		expect(value('target')).toBe('Coffee beans');
 		type('trial-days', '');
+		type('setup-fee', '30');
 		save();
-		const [id, body] = api.updatePlan.mock.calls[0];
-		expect(id).toBe('plan-2');
-		expect(body).toMatchObject({
-			productId: 'product-1',
-			variantId: null,
-			trialDays: null,
-			maxBillingCycles: 8,
-			setupFee: '25',
-			discountPercentage: '0.125',
-			isActive: false
-		});
+		// Plans have no version: a field sent back as it was read would undo a change somebody made to it meanwhile.
+		expect(api.updatePlan.mock.calls).toEqual([['plan-2', { trialDays: null, setupFee: '30' }]]);
+	});
+
+	it('moves a plan from a product to a variant, naming both', async () => {
+		const { api, choose, save } = await open({ id: 'plan-2' });
+		choose('target', 'Coffee beans (BEANS-1KG)');
+		save();
+		expect(api.updatePlan.mock.calls[0][1]).toEqual({ productId: null, variantId: 'variant-1' });
 	});
 
 	it('sends nothing while a field is wrong, says what is wrong, and leads to the first one', async () => {
@@ -184,11 +183,12 @@ describe('SubscriptionPlanEditorComponent', () => {
 
 	it('keeps the product of a plan for a person who may not see the inventory', async () => {
 		const lookup = { ...lookupMock(), mayReadProducts: () => false, targets: () => of([]), target: () => of(null) };
-		const { api, find, save, text } = await open({ id: 'plan-2', lookup });
+		const { api, find, save, text, type } = await open({ id: 'plan-2', lookup });
 		expect(find('target')?.querySelector('input')?.disabled).toBe(true);
 		expect(text('plan-form')).toContain('You need permission to see the inventory to choose a product.');
+		type('name', 'Office');
 		save();
-		expect(api.updatePlan.mock.calls[0][1]).toMatchObject({ productId: 'product-1' });
+		expect(api.updatePlan.mock.calls[0][1]).toEqual({ name: 'Office' });
 	});
 
 	it('says why there is no such plan', async () => {

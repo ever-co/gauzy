@@ -16,7 +16,7 @@ import { ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
 import { dayOf, endOfDay } from '../../common/day';
 import { pageRead } from '../../common/page-read';
 import { RetryKey } from '../../common/retry-key';
-import { reasonKey, runOf, subscriptionsToRun } from '../../common/run-lines';
+import { dueCount, reasonKey, runOf, subscriptionsToRun } from '../../common/run-lines';
 import { askBefore } from '../../components/shared/subscription-action-dialog.component';
 import { SubscriptionInactiveDirective } from '../../components/shared/subscription-inactive.directive';
 import { SubscriptionNoticeComponent } from '../../components/shared/subscription-notice.component';
@@ -82,6 +82,11 @@ export class SubscriptionRunsPageComponent {
 	protected readonly count = computed(() => {
 		const preview = this.preview.answer();
 		return preview ? subscriptionsToRun(preview).length : 0;
+	});
+	/** As many are due as a run takes, so there may be more. */
+	protected readonly isFull = computed(() => {
+		const preview = this.preview.answer();
+		return !!preview && dueCount(preview) >= RUN_SIZE;
 	});
 	protected readonly offset = signal(0);
 	protected readonly shownLines = computed(() =>

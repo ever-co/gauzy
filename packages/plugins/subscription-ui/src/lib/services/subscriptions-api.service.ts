@@ -56,11 +56,15 @@ export class SubscriptionsApiService {
 	plans({
 		skip,
 		take,
-		...narrowed
+		isActive,
+		currency
 	}: IPageOf & { isActive?: boolean; currency?: string }): Observable<IPagination<ISubscriptionPlan>> {
+		// The list hands this text to the database as it is, and only PostgreSQL reads `true` as a boolean. Every
+		// database the API runs on compares 1 and 0.
+		const offered = isActive === undefined ? undefined : Number(isActive);
 		return this.http.get<IPagination<ISubscriptionPlan>>(PLANS, {
 			params: toParams({
-				where: { ...this.access.scope(), ...stated(narrowed) },
+				where: { ...this.access.scope(), ...stated({ isActive: offered, currency }) },
 				order: { name: 'ASC' },
 				take,
 				...(skip ? { skip } : {})
@@ -76,8 +80,8 @@ export class SubscriptionsApiService {
 		return this.http.post<ISubscriptionPlan>(PLANS, { ...stated(plan), ...this.owner() });
 	}
 
-	/** Changes a plan; a field that was emptied is sent as nothing, which clears it. */
-	updatePlan(id: ID, plan: IPlanBody): Observable<ISubscriptionPlan> {
+	/** Changes the fields of a plan that are named; one that was emptied is sent as nothing, which clears it. */
+	updatePlan(id: ID, plan: Partial<IPlanBody>): Observable<ISubscriptionPlan> {
 		return this.http.put<ISubscriptionPlan>(`${PLANS}/${id}`, { ...plan, ...this.owner() });
 	}
 

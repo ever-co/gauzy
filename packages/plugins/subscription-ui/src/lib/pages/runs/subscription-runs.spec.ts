@@ -1,6 +1,6 @@
 import { of, throwError } from 'rxjs';
 import { OperationStatus, PermissionsEnum } from '@gauzy/contracts';
-import { IRunOperation, IRunRequest } from '../../models/subscription.model';
+import { IRunLine, IRunOperation, IRunRequest } from '../../models/subscription.model';
 import {
 	apiError,
 	billingRun,
@@ -143,6 +143,27 @@ describe('SubscriptionRunsPageComponent', () => {
 			'Subscription 5f3c9a10 Coffee club Cannot be billed The price is not known. Dec 1, 2026 – Jan 1, 2027 –',
 			'Ada Lovelace Coffee club Will expire Dec 1, 2026 – Jan 1, 2027 –'
 		]);
+	});
+
+	it('says that there are more when as many are due as a run takes, whatever waits beside them', () => {
+		const lines = (count: number, overrides: Partial<IRunLine>) =>
+			Array.from({ length: count }, (_, index) =>
+				runLine({ ...overrides, subscriptionId: `${overrides.decision}-${index}` })
+			);
+		const waiting = lines(150, { decision: 'HOLD', reason: 'SUBSCRIPTION_INVOICE_OPEN' });
+		const refused = lines(1, { decision: 'REFUSE', reason: 'SUBSCRIPTION_ITEMS_REQUIRED' });
+		const api = apiMock();
+		const { find, preview, text } = open([BILL], api);
+		api.previewRun.mockReturnValue(
+			of(runPreview({ lines: [...lines(198, { decision: 'BILL' }), ...waiting, ...refused] }))
+		);
+		preview();
+		expect(find('more')).toBeNull();
+		api.previewRun.mockReturnValue(
+			of(runPreview({ lines: [...lines(199, { decision: 'BILL' }), ...waiting, ...refused] }))
+		);
+		preview();
+		expect(text('more')).toBe('Only the first 200 are shown. Run it again for the rest.');
 	});
 
 	it('offers no start when there is nothing to bill', () => {

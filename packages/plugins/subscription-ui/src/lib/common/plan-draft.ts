@@ -58,6 +58,18 @@ export function draftOf(plan: ISubscriptionPlan): IPlanDraft {
 	};
 }
 
+/**
+ * What a changed plan is sent as: only the fields that differ from the plan as it was read. Plans have no version, so a
+ * field sent back unchanged would undo what somebody else did to it meanwhile.
+ */
+export function planChanges(read: ISubscriptionPlan, body: IPlanBody): Partial<IPlanBody> {
+	const before = planOf(draftOf(read)).body;
+	const fields = Object.keys(body) as (keyof IPlanBody)[];
+	return Object.fromEntries(
+		fields.filter((field) => body[field] !== before[field]).map((field) => [field, body[field]])
+	);
+}
+
 /** What was typed as the API takes it, and the fields it cannot take. A field that may be empty is sent as nothing. */
 export function planOf(draft: IPlanDraft): { body: IPlanBody; wrong: PlanField[] } {
 	const wrong: PlanField[] = [];
