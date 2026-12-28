@@ -30,3 +30,10 @@ export const FULFILLMENT_LINE_REFERENCES: PlainReferenceColumns = {
 export const SHIPPING_PROFILE_VARIANT_REFERENCES: PlainReferenceColumns = {
 	variantId: 'product_variant'
 };
+
+/** The plain id columns of a shipping option: the channel and the region it is offered in, and its tax class. */
+export const SHIPPING_OPTION_REFERENCES: PlainReferenceColumns = {
+	channelId: 'channel',
+	regionId: 'region',
+	taxCategoryId: 'tax_category'
+};
