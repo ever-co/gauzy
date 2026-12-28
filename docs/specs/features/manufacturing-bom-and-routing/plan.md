@@ -65,7 +65,7 @@ flowchart LR
 | Numbering | business document engine series (`MANUFACTURING_DOCUMENTS`); fallback core `SequenceService` | [platform architecture](../../architecture/business-suite.md) §3.1 |
 | Approvals | a change request files a core `request_approval` (`requestType` `STRUCTURE_CHANGE`, a new value of `ApprovalPolicyTypesStringEnum`; `requestId` = the change request) through `RequestApprovalService`, the purchase-order idiom of `purchasing/src/lib/purchase-approval/purchase-approval.service.ts`; approvers come from its approval policy, the decision reaches the change request through the plugin's settler on the core settler registry of `approval-workflows` (`registerRequestApprovalSettler`), and `approval-workflows` routes it through `REQUEST_APPROVAL_ROUTER` when on | one approval record, shown on the existing Approvals page |
 | Background work | long runs are core operations registered with `OperationRegistry` (`MANUFACTURING_COST_REFRESH` with the organization as aggregate, so `UQ_operation_aggregate_live` allows one at a time; `MANUFACTURING_STRUCTURE_REPLACE`; `MANUFACTURING_DESIGN_BUILD`), per-structure outcomes through `api/bulk-executor.service.ts`, progress, cancel and retry at `/api/operations`; schedules with `@ScheduledJob` (worker, `ManufacturingSchedulePlugin`); explosion refresh on `@QueueWorker` queue `manufacturing-structures`; in-process timers under a database lock without a queue root | one runtime for long work; no job tables |
-| Permissions, settings | `manufacturing.permissions.ts` as permission contributions with `defaultFor` (`packages/plugin/src/lib/plugin-contributions.ts`); `manufacturing.settings.ts` setting contributions stored in the platform settings store at organization scope | no seed migration, no settings table |
+| Permissions, settings | `manufacturing.permissions.ts` as permission contributions with `defaultFor` (`packages/plugin/src/lib/plugin-contributions.ts`); `manufacturing.settings.ts` setting contributions stored in the platform settings store at organization scope | no settings table; only existing installations need the seed and grant steps of §3 |
 | Cost sources | valuation rate through `MANUFACTURING_VALUATION`, fallback core `product_variant_price.unitCost` (the variant's cost price); last purchase price = the latest `goods_receipt_line.unitCost` (actual landed cost per unit), never the quoted `vendor_product_term.unitCost`; buying price lists through `ProductPriceService` and `ExchangeRateService` | named sources, one figure each |
 | Push | outbox realtime hints declared with `declareStreamedEvents`; presence through the realtime plugin's presence store | Principle VII |
 | Design files | own parser for the STEP part-structure section (ISO 10303-21 is text); `@gltf-transform/core` (MIT) for glTF node trees; `three` (MIT) for the viewer; delimited and spreadsheet lists through the platform import parser | geometry is displayed, never converted |
@@ -128,8 +128,14 @@ forward-only:
 1. `1791000089100-CreateManufacturingStructureTables` — operations, operation-steps, routings, bills of materials,
    default, lines, substitutes, line rules, outputs, structure operations, explosion.
 2. `1791000089110-CreateManufacturingChangeAndDesignTables` — change requests and lines, designs, nodes, design operations, changes.
+3. `1791000089190-SeedManufacturingFeature` — for an installation that exists already, the feature's catalogue row and a
+   disabled toggle per tenant; a new one gets both from the core seed.
+4. `1791000089195-SeedManufacturingRolePermissions` — the default grants of §9 for the roles of existing tenants.
 
-No backfill: nothing exists before. Default role grants are permission contributions (`defaultFor`), not a migration.
+`variantId` of a structure is empty on a template, which stands for every variant of its item, and an empty `unitId`
+means the item's stock unit. On MySQL the explosion `path` is an ASCII column, so that its unique index fits the key length.
+
+No backfill: nothing exists before. Default role grants are permission contributions (`defaultFor`), which reach new tenants.
 The item default record is written through `MANUFACTURING_CATALOG` (`item_default` field `defaultBillOfMaterials` of
 the item-catalogue plan), never by migration. The contracts package adds `STRUCTURE_CHANGE` to
 `ApprovalPolicyTypesStringEnum` (a value; `requestType` is a varchar, no schema change).
@@ -263,8 +269,9 @@ Run history is the core operations list; nothing here prunes it.
 New values in `manufacturing.permissions.ts`: `MANUFACTURING_STRUCTURES_VIEW`, `MANUFACTURING_STRUCTURES_EDIT`,
 `MANUFACTURING_STRUCTURES_RELEASE`, `MANUFACTURING_STRUCTURES_COST`, `MANUFACTURING_COSTS_VIEW`,
 `MANUFACTURING_DESIGNS_VIEW`, `MANUFACTURING_DESIGNS_EDIT`, `MANUFACTURING_SETTINGS_EDIT`, declared as permission contributions whose `defaultFor`
-grants all to `SUPER_ADMIN` and `ADMIN` and `_VIEW`, `_EDIT`, `MANUFACTURING_COSTS_VIEW` and `MANUFACTURING_DESIGNS_EDIT`
-to `MANAGER` (no seed migration; the permission reload adds them for existing tenants). Who may decide a structure
+grants all to `SUPER_ADMIN` and `ADMIN` and `_VIEW`, `_EDIT`, `MANUFACTURING_COSTS_VIEW`, `MANUFACTURING_DESIGNS_VIEW` and
+`MANUFACTURING_DESIGNS_EDIT` to `MANAGER` (the permission reload adds platform permissions only, so the grant step of §3
+gives them to the roles of existing tenants). Who may decide a structure
 change is the `STRUCTURE_CHANGE` approval policy (or workflow). A response mapper removes rates,
 amounts and costs without `MANUFACTURING_COSTS_VIEW` (REST, GraphQL, reports, MCP). Instructions and notes are sanitised
 HTML; design files pass `core/src/lib/core/file-storage/helpers/upload-security.ts` and a 200 MB limit; the public route
@@ -298,7 +305,7 @@ operations list.
 - III Both ORMs, additive migrations: two additive migrations, three dialects, both ORMs; SQLite migration spec.
 - IV Default-off flag; nothing removed: `FEATURE_MANUFACTURING` off; no existing route, column or screen changes.
 - V Contracts and API first: contracts and REST before screens; OpenAPI additive.
-- VI Permissions, privacy, security: seven keys; costs stripped by mapper; sanitised input; checked uploads.
+- VI Permissions, privacy, security: eight keys; costs stripped by mapper; sanitised input; checked uploads.
 - VII Real-time through the event bus: outbox events, realtime hints and presence only.
 - VIII i18n and accessibility: keys in every locale; keyboard tree and diff with text markers.
 - IX Tests: unit specs for explosion, cycle, percentages, costing and comparison; SQLite DB specs; e2e per route.
