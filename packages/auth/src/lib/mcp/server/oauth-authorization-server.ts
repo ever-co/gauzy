@@ -1591,6 +1591,23 @@ export class OAuth2AuthorizationServer {
 			return;
 		}
 
+		// A client registered for `authorization_code` alone is given a refresh token with its code (one of the
+		// pre-registered clients is), so it keeps using it. Only a client registered for neither has no use for one.
+		const signsPeopleIn =
+			Array.isArray(client.grantTypes) &&
+			client.grantTypes.some((grantType) => ['authorization_code', 'refresh_token'].includes(grantType));
+		if (!signsPeopleIn) {
+			this.errorHandler.handleOAuthError(
+				res,
+				BaseErrorHandler.createAuthError(
+					'unauthorized_client',
+					'The client is not authorized to use the refresh_token grant'
+				),
+				400
+			);
+			return;
+		}
+
 		// The account is re-resolved on every refresh so a deactivated or archived user cannot keep
 		// minting access tokens with a refresh token issued before (GHSA-3cgp-wmrg-4fqg). Fail closed
 		// when no provider is wired: account status could not be checked.
