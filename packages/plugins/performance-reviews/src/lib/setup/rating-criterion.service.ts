@@ -44,7 +44,8 @@ export class RatingCriterionService extends PerformanceSetupRecordService<Rating
 	}
 
 	/**
-	 * A criterion that becomes a competency needs a skill, and one that stops being a competency loses its skill.
+	 * A criterion that becomes a competency needs a skill, and one that stops being a competency loses its skill. Only
+	 * the members the change states are written: what somebody else changes at the same time stays.
 	 *
 	 * @throws NotFoundException when the organization has no such criterion.
 	 * @throws ConflictException when another criterion has the name.
@@ -56,10 +57,10 @@ export class RatingCriterionService extends PerformanceSetupRecordService<Rating
 		scope: IPerformanceScope
 	): Promise<RatingCriterion> {
 		const criterion = await this.get(id, scope);
-		const { name, description, kind, isActive } = { ...criterion, ...statedIn(input) };
-		const examples = input.examples === undefined ? criterion.examples : orderedExamples(input.examples);
-		const skillId = await this.changedSkillOf(criterion, input, scope);
-		const changes = { name, description, kind, examples, skillId, isActive };
+		const { name, description, isActive } = input;
+		const examples = input.examples === undefined ? undefined : orderedExamples(input.examples);
+		const kindAndSkill = await this.changedKind(criterion, input, scope);
+		const changes = { ...statedIn({ name, description, isActive, examples }), ...kindAndSkill };
 		await this.writeNamed(name, scope, () => this.update(id, changes as never), id);
 		return this.get(id, scope);
 	}
@@ -69,20 +70,24 @@ export class RatingCriterionService extends PerformanceSetupRecordService<Rating
 		return usesFound([{ kind: PerformanceSetupUseEnum.REVIEW_TEMPLATE, count }]);
 	}
 
-	/** A competency whose skill was deleted keeps being editable: its skill is asked for when the change is about it. */
-	private async changedSkillOf(
+	/**
+	 * The kind and the skill a change leaves the criterion with, which go together; nothing when it is about neither. A
+	 * competency whose skill was deleted keeps being editable: its skill is asked for when the change is about it.
+	 */
+	private async changedKind(
 		criterion: RatingCriterion,
 		input: IRatingCriterionUpdateInput,
 		scope: IPerformanceScope
-	): Promise<ID | null> {
+	): Promise<Partial<Pick<RatingCriterion, 'kind' | 'skillId'>>> {
 		const kind = input.kind ?? criterion.kind;
 		const isUntouched = kind === criterion.kind && input.skillId === undefined;
 		if (isUntouched) {
-			return criterion.skillId ?? null;
+			return {};
 		}
 		const isCompetency = kind === RatingCriterionKindEnum.COMPETENCY;
 		const kept = isCompetency ? criterion.skillId : null;
-		return this.skillOf(kind, input.skillId === undefined ? kept : input.skillId, scope);
+		const skillId = await this.skillOf(kind, input.skillId === undefined ? kept : input.skillId, scope);
+		return { kind, skillId };
 	}
 
 	/** The skill a criterion of the kind may have. */

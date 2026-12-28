@@ -34,12 +34,16 @@ export class FocusAreaService extends PerformanceSetupRecordService<FocusArea> {
 	}
 
 	/**
+	 * Writes the members the change states and no other: what somebody else changes at the same time stays.
+	 *
 	 * @throws NotFoundException when the organization has no such focus area.
 	 * @throws ConflictException when another focus area has the name.
 	 */
 	async updateFocusArea(id: ID, input: IFocusAreaUpdateInput, scope: IPerformanceScope): Promise<FocusArea> {
-		const { name, description, isActive } = { ...(await this.get(id, scope)), ...statedIn(input) };
-		await this.writeNamed(name, scope, () => this.update(id, { name, description, isActive }), id);
+		await this.get(id, scope);
+		const { name, description, isActive } = input;
+		const changes = statedIn({ name, description, isActive });
+		await this.writeNamed(name, scope, () => this.update(id, changes), id);
 		return this.get(id, scope);
 	}
 

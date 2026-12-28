@@ -1,8 +1,8 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { IsNull } from 'typeorm';
 import {
 	ID,
 	IPerformanceScope,
-	IPerformanceSetupRemoval,
 	IPerformanceSetupUse,
 	IRatingScale,
 	IRatingScaleCreateInput,
@@ -16,6 +16,9 @@ import { RatingScale } from './rating-scale.entity';
 import { hasSamePoints, nearestPointBands, orderedBands, orderedPoints } from './rating-scale.rules';
 import { MikroOrmRatingScaleRepository } from './repository/mikro-orm-rating-scale.repository';
 import { TypeOrmRatingScaleRepository } from './repository/type-orm-rating-scale.repository';
+
+/** The columns a change to a scale writes. */
+type ScaleChanges = Partial<Pick<IRatingScale, 'name' | 'points' | 'bands' | 'isDefault' | 'isActive'>>;
 
 /**
  * Maintains the rating scales of an organization. One of them is the default: the first one, until another takes its
@@ -51,6 +54,8 @@ export class RatingScaleService extends PerformanceSetupRecordService<RatingScal
 
 	/**
 	 * New points without bands keep the bands while their values stay the same, and get the nearest scores otherwise.
+	 * Only the members the change states are written, points and bands together: a scale another request makes the
+	 * default at the same time stays the default.
 	 *
 	 * @throws NotFoundException when the organization has no such scale.
 	 * @throws ConflictException when another scale has the name, the default would be unset or deactivated, or an
@@ -59,37 +64,16 @@ export class RatingScaleService extends PerformanceSetupRecordService<RatingScal
 	 */
 	async updateScale(id: ID, input: IRatingScaleUpdateInput, scope: IPerformanceScope): Promise<RatingScale> {
 		const scale = await this.get(id, scope);
-		const { name, isDefault, isActive } = { ...scale, ...statedIn(input) };
+		const { isDefault, isActive } = { ...scale, ...statedIn(input) };
 		const staysDefault = isDefault && isActive;
 		if (scale.isDefault && !staysDefault) {
 			throw defaultRequired();
 		}
 		assertActiveDefault({ isDefault, isActive });
-		const changes = { name, isDefault, isActive, ...changedPoints(scale, input) };
-		const becomesDefault = isDefault && !scale.isDefault;
-		await this.writeNamed(
-			name,
-			scope,
-			() =>
-				becomesDefault
-					? this.replaceDefault(scope, (scales) => scales.update(id, changes))
-					: this.update(id, changes),
-			id
-		);
+		const stated = statedIn({ name: input.name, isDefault: input.isDefault, isActive: input.isActive });
+		const changes = { ...stated, ...changedPoints(scale, input) };
+		await this.writeNamed(input.name, scope, () => this.writeChanges(id, changes, scope), id);
 		return this.get(id, scope);
-	}
-
-	/**
-	 * Deletes a scale, or deactivates it when a template uses it.
-	 *
-	 * @throws ConflictException for the default scale, used or not: another one has to become the default first.
-	 */
-	override async remove(id: ID, scope: IPerformanceScope): Promise<IPerformanceSetupRemoval> {
-		const scale = await this.get(id, scope);
-		if (scale.isDefault) {
-			throw defaultRequired();
-		}
-		return super.remove(id, scope);
 	}
 
 	/** The scale new templates of the organization start with, or null before it has any. */
@@ -101,6 +85,61 @@ export class RatingScaleService extends PerformanceSetupRecordService<RatingScal
 	protected async usesOf(id: ID, scope: IPerformanceScope): Promise<IPerformanceSetupUse[]> {
 		const count = await this.templates.countWithScale(id, scope);
 		return usesFound([{ kind: PerformanceSetupUseEnum.REVIEW_TEMPLATE, count }]);
+	}
+
+	/** @throws ConflictException for the default scale: another one has to become the default first. */
+	protected override async deactivate(id: ID): Promise<void> {
+		await this.writeUnlessDefault(id, { isActive: false });
+	}
+
+	/** @throws ConflictException for the default scale: another one has to become the default first. */
+	protected override async withdraw(id: ID): Promise<void> {
+		await this.inTransaction(async (join) => {
+			const scales = join(this as RatingScaleService);
+			// Changes nothing, but holds the row: no request makes the scale the default before it is deleted.
+			await scales.writeUnlessDefault(id, { isDefault: false });
+			await scales.softDelete(id);
+		});
+	}
+
+	/** Writes a change to a scale, each kind of change with the condition that keeps the organization one default. */
+	private async writeChanges(id: ID, changes: ScaleChanges, scope: IPerformanceScope): Promise<void> {
+		if (changes.isDefault === true) {
+			await this.replaceDefault(scope, (scales) => scales.writeDefault(id, changes));
+			return;
+		}
+		if (changes.isDefault === false || changes.isActive === false) {
+			await this.writeUnlessDefault(id, changes);
+			return;
+		}
+		await this.update(id, changes);
+	}
+
+	/**
+	 * Writes a scale as the default, active whatever another request made of it.
+	 *
+	 * @throws NotFoundException when another request deleted the scale; the current default then stays.
+	 */
+	private async writeDefault(id: ID, changes: ScaleChanges): Promise<void> {
+		const isWritten = await this.updateWhile(id, { deletedAt: IsNull() }, { ...changes, isActive: true });
+		if (!isWritten) {
+			throw new NotFoundException('The rating scale was deleted');
+		}
+	}
+
+	/**
+	 * Writes a change the default scale may not get. A scale another request made the default after this one read it
+	 * is refused as well.
+	 *
+	 * @throws NotFoundException when the organization has no such scale any more.
+	 * @throws ConflictException when the scale is the default.
+	 */
+	private async writeUnlessDefault(id: ID, changes: ScaleChanges): Promise<void> {
+		const isWritten = await this.updateWhile(id, { isDefault: false }, changes);
+		if (!isWritten) {
+			await this.findOneByIdString(id);
+			throw defaultRequired();
+		}
 	}
 
 	/**

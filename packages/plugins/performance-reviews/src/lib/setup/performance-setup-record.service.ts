@@ -61,17 +61,27 @@ export abstract class PerformanceSetupRecordService<
 		await this.get(id, scope);
 		const usedBy = await this.usesOf(id, scope);
 		if (usedBy.length > 0) {
-			await this.update(id, { isActive: false } as unknown as QueryDeepPartialEntity<T>);
+			await this.deactivate(id);
 			return { id, outcome: PerformanceSetupRemovalEnum.DEACTIVATED, usedBy };
 		}
-		await this.softDelete(id);
+		await this.withdraw(id);
 		return { id, outcome: PerformanceSetupRemovalEnum.DELETED, usedBy };
+	}
+
+	/** Stops offering a record that is in use. */
+	protected async deactivate(id: ID): Promise<void> {
+		await this.update(id, { isActive: false } as unknown as QueryDeepPartialEntity<T>);
+	}
+
+	/** Deletes a record nothing uses. */
+	protected async withdraw(id: ID): Promise<void> {
+		await this.softDelete(id);
 	}
 
 	/**
 	 * Runs a write that gives a record its name, unless another record of the organization has it.
 	 *
-	 * @param name The name.
+	 * @param name The name; undefined when the write leaves it as it is.
 	 * @param scope The organization.
 	 * @param write The write.
 	 * @param id The record that is written, when it exists already.
@@ -79,11 +89,14 @@ export abstract class PerformanceSetupRecordService<
 	 * @throws ConflictException when another live record has the name, in whatever case.
 	 */
 	protected async writeNamed<R>(
-		name: string,
+		name: string | undefined,
 		scope: IPerformanceScope,
 		write: () => Promise<R>,
 		id?: ID
 	): Promise<R> {
+		if (name === undefined) {
+			return write();
+		}
 		await this.assertNameFree(name, scope, id);
 		try {
 			return await write();

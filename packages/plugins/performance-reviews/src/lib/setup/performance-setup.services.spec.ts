@@ -9,6 +9,7 @@ jest.mock('@gauzy/core', () => jest.requireActual('../testing/performance-core-s
 import 'reflect-metadata';
 import { ConflictException, HttpException, NotFoundException } from '@nestjs/common';
 import {
+	ID,
 	IPerformanceScope,
 	IRatingScaleCreateInput,
 	PerformanceErrorCode,
@@ -24,6 +25,11 @@ import { ACME_SCOPE, asCaller, BOTH_ORMS, ICaller, PerformanceServices } from '.
 const ADMIN: ICaller = { role: RolesEnum.ADMIN };
 const SISTER_SCOPE: IPerformanceScope = { tenantId: ACME.tenantId, organizationId: ACME.sisterOrganizationId };
 const { DELETED, DEACTIVATED } = PerformanceSetupRemovalEnum;
+
+/** What a test holds up between the read and the write of a service. */
+interface IReadsRecords {
+	get(id: ID, scope: IPerformanceScope): Promise<unknown>;
+}
 
 function scaleOf(name: string, more: Partial<IRatingScaleCreateInput> = {}): IRatingScaleCreateInput {
 	return {
@@ -65,6 +71,17 @@ describe.each(BOTH_ORMS)('the performance setup on %s', (_name, orm) => {
 	});
 
 	const asAdmin = <R>(work: () => Promise<R>) => asCaller(ADMIN, work);
+	/** Lets another request commit a change right after the next request read its record. */
+	const changeAfterRead = (records: IReadsRecords, ...statements: Array<[string, unknown[]]>) => {
+		const get = records.get.bind(records);
+		jest.spyOn(records, 'get').mockImplementationOnce(async (id, scope) => {
+			const read = await get(id, scope);
+			for (const [sql, parameters] of statements) {
+				await services.dataSource.query(sql, parameters);
+			}
+			return read;
+		});
+	};
 	const namesOf = async (records: Promise<{ items: Array<{ name: string }> }>) =>
 		(await records).items.map((record) => record.name);
 
@@ -132,6 +149,20 @@ describe.each(BOTH_ORMS)('the performance setup on %s', (_name, orm) => {
 					status: 409,
 					code: PerformanceErrorCode.NAME_TAKEN
 				});
+			});
+		});
+
+		it('keep what another request changed after they were read', async () => {
+			await asAdmin(async () => {
+				const { id } = await services.focusAreas.createFocusArea({ name: 'Quality' }, ACME_SCOPE);
+				changeAfterRead(services.focusAreas, [
+					`UPDATE "focus_area" SET "description" = 'Theirs', "isActive" = 0 WHERE "id" = ?`,
+					[id]
+				]);
+
+				const changed = await services.focusAreas.updateFocusArea(id, { name: 'Craft' }, ACME_SCOPE);
+
+				expect(changed).toMatchObject({ name: 'Craft', description: 'Theirs', isActive: false });
 			});
 		});
 
@@ -274,6 +305,30 @@ describe.each(BOTH_ORMS)('the performance setup on %s', (_name, orm) => {
 			});
 		});
 
+		it('keep what another request changed after they were read', async () => {
+			await asAdmin(async () => {
+				const { id } = await services.criteria.createCriterion({ name: 'Results' }, ACME_SCOPE);
+				const examples = [{ point: 5, text: 'Sets the example.' }];
+				changeAfterRead(services.criteria, [
+					`UPDATE "rating_criterion"
+						SET "kind" = 'COMPETENCY', "skillId" = ?, "examples" = ?, "description" = 'Theirs', "isActive" = 0
+						WHERE "id" = ?`,
+					[ACME.skillId, JSON.stringify(examples), id]
+				]);
+
+				const changed = await services.criteria.updateCriterion(id, { name: 'Outcomes' }, ACME_SCOPE);
+
+				expect(changed).toMatchObject({
+					name: 'Outcomes',
+					description: 'Theirs',
+					kind: RatingCriterionKindEnum.COMPETENCY,
+					skillId: ACME.skillId,
+					examples,
+					isActive: false
+				});
+			});
+		});
+
 		it('can still be renamed as a competency whose skill was deleted', async () => {
 			const id = await insertRow(services.dataSource, 'rating_criterion', {
 				name: 'SQL',
@@ -351,7 +406,7 @@ describe.each(BOTH_ORMS)('the performance setup on %s', (_name, orm) => {
 				const { id } = await services.scales.createScale(scaleOf('Second'), ACME_SCOPE);
 				const update = services.scales.update.bind(services.scales);
 				jest.spyOn(services.scales, 'update').mockImplementation(async function (this: unknown, ...args) {
-					if (args[0] === id) {
+					if ((args[0] as { id?: string }).id === id) {
 						throw new Error('disk full');
 					}
 					return update.apply(this, args);
@@ -386,6 +441,92 @@ describe.each(BOTH_ORMS)('the performance setup on %s', (_name, orm) => {
 
 				await scales.updateScale(spare.id, { isDefault: true, isActive: true }, ACME_SCOPE);
 				expect(await defaultsOf()).toEqual(['Second']);
+			});
+		});
+
+		describe('that another request makes the default after they were read', () => {
+			/** A default scale, and a second one that becomes the default once the next request has read it. */
+			const becomingDefault = async () => {
+				await services.scales.createScale(scaleOf('First'), ACME_SCOPE);
+				const { id } = await services.scales.createScale(scaleOf('Second'), ACME_SCOPE);
+				changeAfterRead(
+					services.scales,
+					[`UPDATE "rating_scale" SET "isDefault" = 0`, []],
+					[`UPDATE "rating_scale" SET "isDefault" = 1 WHERE "id" = ?`, [id]]
+				);
+				return id;
+			};
+
+			it('stay the default when they are renamed', async () => {
+				await asAdmin(async () => {
+					const id = await becomingDefault();
+
+					await services.scales.updateScale(id, { name: 'Renamed' }, ACME_SCOPE);
+
+					expect(await defaultsOf()).toEqual(['Renamed']);
+				});
+			});
+
+			it.each([{ isActive: false }, { isDefault: false }])('are not changed to %p', async (input) => {
+				await asAdmin(async () => {
+					const id = await becomingDefault();
+
+					expect(await refusalOf(services.scales.updateScale(id, input, ACME_SCOPE))).toEqual({
+						status: 409,
+						code: PerformanceErrorCode.DEFAULT_SCALE_REQUIRED
+					});
+					expect(await services.stored('rating_scale', id)).toMatchObject({ isDefault: 1, isActive: 1 });
+				});
+			});
+
+			it.each([
+				['deactivated while a template uses them', true],
+				['deleted while nothing does', false]
+			])('are not %s', async (_case, isUsed) => {
+				await asAdmin(async () => {
+					const id = await becomingDefault();
+					if (isUsed) {
+						await services.addTemplate({ scaleId: id });
+					}
+
+					expect(await refusalOf(services.scales.remove(id, ACME_SCOPE))).toEqual({
+						status: 409,
+						code: PerformanceErrorCode.DEFAULT_SCALE_REQUIRED
+					});
+					expect(await services.stored('rating_scale', id)).toMatchObject({
+						isDefault: 1,
+						isActive: 1,
+						deletedAt: null
+					});
+				});
+			});
+		});
+
+		it('become an active default when another request deactivates them after they were read', async () => {
+			await asAdmin(async () => {
+				await services.scales.createScale(scaleOf('First'), ACME_SCOPE);
+				const { id } = await services.scales.createScale(scaleOf('Second'), ACME_SCOPE);
+				changeAfterRead(services.scales, [`UPDATE "rating_scale" SET "isActive" = 0 WHERE "id" = ?`, [id]]);
+
+				const changed = await services.scales.updateScale(id, { isDefault: true }, ACME_SCOPE);
+
+				expect(changed).toMatchObject({ isDefault: true, isActive: true });
+			});
+		});
+
+		it('leave the default as it is when another request deletes them after they were read', async () => {
+			await asAdmin(async () => {
+				await services.scales.createScale(scaleOf('First'), ACME_SCOPE);
+				const { id } = await services.scales.createScale(scaleOf('Second'), ACME_SCOPE);
+				changeAfterRead(services.scales, [
+					`UPDATE "rating_scale" SET "deletedAt" = '2026-01-01 00:00:00' WHERE "id" = ?`,
+					[id]
+				]);
+
+				await expect(services.scales.updateScale(id, { isDefault: true }, ACME_SCOPE)).rejects.toThrow(
+					NotFoundException
+				);
+				expect(await defaultsOf()).toEqual(['First']);
 			});
 		});
 
