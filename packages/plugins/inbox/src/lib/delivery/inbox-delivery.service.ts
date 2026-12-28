@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, Logger, Optional } from '@nestjs/common';
 import { MikroORM } from '@mikro-orm/core';
-import { DataSource, In, IsNull, LessThanOrEqual, ObjectLiteral } from 'typeorm';
+import { DataSource, FindOptionsWhere, In, IsNull, LessThanOrEqual, Not, ObjectLiteral } from 'typeorm';
 import {
 	ID,
 	INBOX_NOTIFICATION_EXTERNAL_SOURCE,
@@ -17,10 +17,12 @@ import { InboxNamedLocks } from '../email/database/named-locks';
 import { isInboxNotificationEmailEnabled, isInboxWebPushEnabled } from '../inbox-enabled';
 import { InboxDelivery } from './inbox-delivery.entity';
 import { InboxDeliveryMailer, IInboxDeliveryLine, IInboxDeliveryRecipient } from './inbox-delivery-mailer';
+import { InboxDeliveryLanes } from './inbox-delivery-lanes';
 import { deliveryUserOf, InboxDeliveryContextUnavailableError, runInDeliveryContext } from './inbox-delivery-context';
 import {
 	INBOX_DELIVERY_DIGEST_MAX_ITEMS,
 	INBOX_DELIVERY_INTAKE_LOOKBACK_MS,
+	INBOX_DELIVERY_PUT_OFF_MS,
 	INBOX_DELIVERY_SKIPPED_READ,
 	INBOX_DELIVERY_SWEEP_LOCK,
 	readInboxDeliveryBatch
@@ -113,6 +115,11 @@ export class InboxDeliveryService {
 	private readonly logger = new Logger(InboxDeliveryService.name);
 	/** One sweep at a time across the workers (a transaction-scoped advisory lock on PostgreSQL, `GET_LOCK` on MySQL). */
 	private readonly locks: InboxNamedLocks;
+	/** Mail and push each send on their own: a stalled mail server says nothing about a tenant's pushes. */
+	private readonly lanes = {
+		[InboxDeliveryChannelEnum.EMAIL]: new InboxDeliveryLanes(),
+		[InboxDeliveryChannelEnum.PUSH]: new InboxDeliveryLanes()
+	};
 
 	constructor(
 		private readonly dataSource: DataSource,
@@ -291,15 +298,15 @@ export class InboxDeliveryService {
 
 	// ---------------------------------------------------------------- sending
 
-	/** The rows of a mode that are due now: not sent, not given up, due, and not waiting for a retry; a person's alone when given. */
-	private async due(channel: InboxDeliveryChannelEnum, mode: InboxDeliveryModeEnum, now: Date, batch: number | null, person?: { tenantId: ID; userId: ID }): Promise<InboxDelivery[]> {
+	/** The rows of a mode that are due now: not sent, not given up, due, and not waiting for a retry; those of `only` alone when given. */
+	private async due(channel: InboxDeliveryChannelEnum, mode: InboxDeliveryModeEnum, now: Date, batch: number | null, only: FindOptionsWhere<InboxDelivery> = {}): Promise<InboxDelivery[]> {
 		const base = {
 			channel,
 			mode,
 			sentAt: IsNull(),
 			failedAt: IsNull(),
 			dueAt: LessThanOrEqual(now),
-			...(person ? { tenantId: person.tenantId, userId: person.userId } : {})
+			...only
 		};
 		return this.dataSource.getRepository(InboxDelivery).find({
 			where: [
@@ -312,7 +319,7 @@ export class InboxDeliveryService {
 	}
 
 	/** The people with a due row of the mode, earliest due first, `batch` of them at most: a digest is a person's whole due set, never a page of it. */
-	private async duePeople(channel: InboxDeliveryChannelEnum, mode: InboxDeliveryModeEnum, now: Date, batch: number): Promise<Array<{ tenantId: ID; userId: ID }>> {
+	private async duePeople(channel: InboxDeliveryChannelEnum, mode: InboxDeliveryModeEnum, now: Date, batch: number, only: FindOptionsWhere<InboxDelivery> = {}): Promise<Array<{ tenantId: ID; userId: ID }>> {
 		const rows = (await this.dataSource
 			.getRepository(InboxDelivery)
 			.createQueryBuilder('delivery')
@@ -324,12 +331,37 @@ export class InboxDeliveryService {
 				now
 			})
 			.andWhere('(delivery.nextAttemptAt IS NULL OR delivery.nextAttemptAt <= :now)')
+			.andWhere(only)
 			.groupBy('delivery.tenantId')
 			.addGroupBy('delivery.userId')
 			.orderBy('MIN(delivery.dueAt)', 'ASC')
 			.limit(batch)
 			.getRawMany()) as Array<{ tenantId: ID; userId: ID }>;
 		return rows.filter((row) => row.tenantId && row.userId);
+	}
+
+	/** Picks what is due: a batch of everyone's, and one of the tenants the last sweep did not finish. */
+	private async pick<T>(channel: InboxDeliveryChannelEnum, from: (only: FindOptionsWhere<InboxDelivery>) => Promise<T[]>): Promise<T[]> {
+		const setApart = this.lanes[channel].setApart();
+		if (!setApart.length) return from({});
+		const others = await from({ tenantId: Not(In(setApart)) });
+		const toContinue = this.lanes[channel].toContinue();
+		if (!toContinue.length) return others;
+		const theirs = await from({ tenantId: In(toContinue) });
+		return [...others, ...theirs];
+	}
+
+	/** Sends each job, so that a tenant whose server stalls holds up nobody else. */
+	private async sendEach<T>(channel: InboxDeliveryChannelEnum, jobs: T[], rowsOf: (job: T) => InboxDelivery[], now: Date, send: (job: T) => Promise<void>): Promise<void> {
+		const tenantOf = (job: T) => rowsOf(job)[0].tenantId as ID;
+		await this.lanes[channel].run(jobs, tenantOf, send, (job) => this.putOff(rowsOf(job), now));
+	}
+
+	/** Keeps rows that are still being sent from the next sweeps, of any worker. */
+	private async putOff(rows: InboxDelivery[], now: Date): Promise<void> {
+		const nextAttemptAt = new Date(now.getTime() + INBOX_DELIVERY_PUT_OFF_MS);
+		const ids = rows.map((row) => row.id as ID);
+		await this.dataSource.getRepository(InboxDelivery).update({ id: In(ids), sentAt: IsNull(), failedAt: IsNull() }, { nextAttemptAt });
 	}
 
 	async sendImmediate(now: Date, batch: number): Promise<{ sent: number; failed: number; read: number }> {
@@ -339,21 +371,21 @@ export class InboxDeliveryService {
 		// A process on the push switch alone leaves the email rows to one on the email switch (a deferred or retried email is
 		// still an email): the rows wait, they are not sent by a channel the operator turned off.
 		if (!this.channels().includes(InboxDeliveryChannelEnum.EMAIL)) return { sent, failed, read };
-		const rows = await this.due(InboxDeliveryChannelEnum.EMAIL, InboxDeliveryModeEnum.IMMEDIATE, now, batch);
+		const rows = await this.pick(InboxDeliveryChannelEnum.EMAIL, (only) => this.due(InboxDeliveryChannelEnum.EMAIL, InboxDeliveryModeEnum.IMMEDIATE, now, batch, only));
 		if (!rows.length) return { sent, failed, read };
 		const items = await this.itemsOf(rows.map((row) => row.inboxItemId));
-		for (const row of rows) {
+		await this.sendEach(InboxDeliveryChannelEnum.EMAIL, rows, (row) => [row], now, async (row) => {
 			const item = items.get(String(row.inboxItemId));
 			if (item && (await this.isReadFirst(row, item))) {
 				await this.giveUp([row], INBOX_DELIVERY_SKIPPED_READ, now);
 				read += 1;
-				continue;
+				return;
 			}
 			const recipient = await this.recipientOf(row);
 			if (!item || !recipient) {
 				await this.giveUp([row], !item ? 'The entry is gone.' : 'The user has no email address.', now);
 				failed += 1;
-				continue;
+				return;
 			}
 			try {
 				await runInDeliveryContext(
@@ -369,7 +401,7 @@ export class InboxDeliveryService {
 				await this.recordFailure([row], error, now);
 				failed += 1;
 			}
-		}
+		});
 		return { sent, failed, read };
 	}
 
@@ -379,7 +411,7 @@ export class InboxDeliveryService {
 		let read = 0;
 		if (!this.channels().includes(InboxDeliveryChannelEnum.EMAIL)) return { sent, failed, read };
 		// The people first (a bounded set), then each person's whole due set: a digest is never a page of one.
-		const people = await this.duePeople(InboxDeliveryChannelEnum.EMAIL, InboxDeliveryModeEnum.DIGEST, now, batch);
+		const people = await this.pick(InboxDeliveryChannelEnum.EMAIL, (only) => this.duePeople(InboxDeliveryChannelEnum.EMAIL, InboxDeliveryModeEnum.DIGEST, now, batch, only));
 		if (!people.length) return { sent, failed, read };
 		const groups: InboxDelivery[][] = [];
 		for (const person of people) {
@@ -387,13 +419,13 @@ export class InboxDeliveryService {
 			if (group.length) groups.push(group);
 		}
 		const items = await this.itemsOf(groups.flat().map((row) => row.inboxItemId));
-		for (const group of groups) {
+		await this.sendEach(InboxDeliveryChannelEnum.EMAIL, groups, (group) => group, now, async (group) => {
 			const first = group[0];
 			const recipient = await this.recipientOf(first);
 			if (!recipient) {
 				await this.giveUp(group, 'The user has no email address.', now);
 				failed += 1;
-				continue;
+				return;
 			}
 			// Newest first; an entry that is gone is not in the digest, and its row is done with. So is a timer reminder
 			// the person read in the app meanwhile.
@@ -410,7 +442,7 @@ export class InboxDeliveryService {
 				await this.giveUp(readFirst, INBOX_DELIVERY_SKIPPED_READ, now);
 				read += readFirst.length;
 			}
-			if (!present.length) continue;
+			if (!present.length) return;
 			const lines = present
 				.map((row) => items.get(String(row.inboxItemId)) as InboxItem)
 				.sort((a, b) => new Date(b.createdAt as Date).getTime() - new Date(a.createdAt as Date).getTime())
@@ -429,7 +461,7 @@ export class InboxDeliveryService {
 				await this.recordFailure(present, error, now);
 				failed += 1;
 			}
-		}
+		});
 		return { sent, failed, read };
 	}
 
@@ -443,32 +475,32 @@ export class InboxDeliveryService {
 	async sendPushes(now: Date, batch: number): Promise<{ sent: number; skipped: number; failed: number; read: number }> {
 		const outcome = { sent: 0, skipped: 0, failed: 0, read: 0 };
 		if (!this.pusher || !this.subscriptions || !this.channels().includes(InboxDeliveryChannelEnum.PUSH)) return outcome;
-		const rows = await this.due(InboxDeliveryChannelEnum.PUSH, InboxDeliveryModeEnum.IMMEDIATE, now, batch);
+		const rows = await this.pick(InboxDeliveryChannelEnum.PUSH, (only) => this.due(InboxDeliveryChannelEnum.PUSH, InboxDeliveryModeEnum.IMMEDIATE, now, batch, only));
 		if (!rows.length) return outcome;
 		const items = await this.itemsOf(rows.map((row) => row.inboxItemId));
 		const host = this.mailer.host();
-		for (const row of rows) {
+		await this.sendEach(InboxDeliveryChannelEnum.PUSH, rows, (row) => [row], now, async (row) => {
 			const item = items.get(String(row.inboxItemId));
 			if (!item) {
 				await this.giveUp([row], 'The entry is gone.', now);
 				outcome.failed += 1;
-				continue;
+				return;
 			}
 			if (await this.isReadFirst(row, item)) {
 				await this.giveUp([row], INBOX_DELIVERY_SKIPPED_READ, now);
 				outcome.read += 1;
-				continue;
+				return;
 			}
 			if (await this.hasFocusedSession(row, now)) {
 				await this.giveUp([row], INBOX_PUSH_SKIPPED_FOCUSED, now);
 				outcome.skipped += 1;
-				continue;
+				return;
 			}
 			const devices = await this.subscriptions.devicesOf(row.tenantId as ID, row.userId);
 			if (!devices.length) {
 				await this.giveUp([row], INBOX_PUSH_NO_SUBSCRIPTION, now);
 				outcome.failed += 1;
-				continue;
+				return;
 			}
 			const line = this.lineOf(item);
 			const payload = { title: line.title, body: line.body, kindLabel: line.kindLabel, url: inboxItemLinkOf(host, line.itemId), itemId: String(line.itemId), tag: `inbox-${line.itemId}` };
@@ -503,7 +535,7 @@ export class InboxDeliveryService {
 				await this.giveUp([row], INBOX_PUSH_NO_SUBSCRIPTION, now);
 				outcome.failed += 1;
 			}
-		}
+		});
 		return outcome;
 	}
 

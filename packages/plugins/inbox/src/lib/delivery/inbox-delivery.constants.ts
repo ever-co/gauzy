@@ -14,6 +14,14 @@ export const INBOX_DELIVERY_SWEEP_RETRY_DELAY_MS = 30_000;
 export const INBOX_DELIVERY_INTAKE_LOOKBACK_MS = 24 * 60 * 60 * 1000;
 /** How many entries one sweep decides, and how many due deliveries it sends (`INBOX_DELIVERY_SWEEP_BATCH`). */
 export const INBOX_DELIVERY_SWEEP_BATCH_DEFAULT = 200;
+/** How many tenants' deliveries one sweep sends at the same time. */
+export const INBOX_DELIVERY_LANES = 4;
+/** How long one sweep keeps starting deliveries of one tenant; the sweep a minute later goes on with the rest. */
+export const INBOX_DELIVERY_LANE_BUDGET_MS = 50 * 1000;
+/** How long a sweep waits for one delivery before it goes on without it. */
+export const INBOX_DELIVERY_SEND_WAIT_MS = 30 * 1000;
+/** How long a delivery that was left to end by itself is kept from other sweeps: longer than a mail server may take. */
+export const INBOX_DELIVERY_PUT_OFF_MS = 15 * 60 * 1000;
 /** After this many failed attempts the delivery is given up (the entry stays in the Inbox). */
 export const INBOX_DELIVERY_MAX_ATTEMPTS = 5;
 /** The wait before the next attempt doubles from here, up to the cap. */
