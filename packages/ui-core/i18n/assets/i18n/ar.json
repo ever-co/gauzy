@@ -5723,6 +5723,7 @@
 		"GLOBAL_SEARCH": "البحث الشامل",
 		"BUSINESS_DOCUMENTS": "المستندات التجارية",
 		"ORGANIZATION_STRUCTURE": "هيكل المؤسسة",
+		"FIXED_ASSETS": "الأصول الثابتة",
 		"HUBSTAFF_SYNC_RUNS": "عمليات مزامنة Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "التحكم المتقدم في الوصول",
 		"MULTI-CURRENCY_PRICING": "التسعير متعدد العملات",
@@ -5912,6 +5913,9 @@
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "ملفات الشركات وأشجار المجموعات والقيم الافتراضية الموروثة والسجلات المشتركة بين المؤسسات."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "سجل الأصول والإهلاك والنقل والإصلاحات والاستبعادات والصيانة وعمليات الجرد."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "عمليات استيراد من Hubstaff تعمل في الخلفية، مع خيارات لكل اتصال وتقدّم العملية والمشكلات ومعاينة."

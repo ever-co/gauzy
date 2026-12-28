@@ -5750,6 +5750,7 @@
 		"GLOBAL_SEARCH": "Глобальный поиск",
 		"BUSINESS_DOCUMENTS": "Деловые документы",
 		"ORGANIZATION_STRUCTURE": "Структура организаций",
+		"FIXED_ASSETS": "Основные средства",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Расширенный контроль доступа",
 		"MULTI-CURRENCY_PRICING": "Мультивалютные цены",
@@ -5939,6 +5940,9 @@
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Профили компаний, деревья групп, наследуемые значения по умолчанию и записи, общие для нескольких организаций."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Реестр основных средств, амортизация, перемещения, ремонты, выбытия, обслуживание и инвентаризации."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Импорт из Hubstaff в фоновом режиме с параметрами для каждого подключения, ходом выполнения, проблемами и предпросмотром."

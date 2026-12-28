@@ -5776,6 +5776,7 @@
 		"GLOBAL_SEARCH": "Глобално търсене",
 		"BUSINESS_DOCUMENTS": "Бизнес документи",
 		"ORGANIZATION_STRUCTURE": "Структура на организацията",
+		"FIXED_ASSETS": "Дълготрайни активи",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации с Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Разширен контрол на достъпа",
 		"MULTI-CURRENCY_PRICING": "Ценообразуване в няколко валути",
@@ -5965,6 +5966,9 @@
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Профили на компании, дървета на групи, наследени стойности по подразбиране и записи, споделени между организациите."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Регистър на активите, амортизация, премествания, ремонти, отписвания, поддръжка и инвентаризации."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Импорти от Hubstaff, които се изпълняват във фонов режим, с настройки за всяка връзка, напредък, проблеми и преглед."
