@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
 import { JoinColumn, RelationId } from 'typeorm';
 import { IsDate, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { ID, JsonData } from '@gauzy/contracts';
@@ -65,7 +66,8 @@ export class EntitlementKey extends TenantOrganizationBaseEntity {
 	@MaxLength(64)
 	// a digest of an issued key
 	@ExportRedacted({ blank: true })
-	@MultiORMColumn({ length: 64 })
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ length: 64, hidden: true })
 	keyHash: string;
 
 	/**
@@ -79,7 +81,8 @@ export class EntitlementKey extends TenantOrganizationBaseEntity {
 	@IsString()
 	@MaxLength(512)
 	@IsSecret()
-	@MultiORMColumn({ length: 512, nullable: true })
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ length: 512, nullable: true, hidden: true })
 	keyCiphertext?: string;
 
 	/** The leading characters in clear, so an agent can identify a key a customer reads out. */

@@ -125,6 +125,7 @@ jest.mock('../entitlement-check/entitlement-check.service', () => ({
 }));
 
 import { GoneException, RequestMethod } from '@nestjs/common';
+import { instanceToPlain } from 'class-transformer';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -134,6 +135,7 @@ import { EntitlementPermissions } from '../entitlement.permissions';
 import { EntitlementController } from '../entitlement/entitlement.controller';
 import { EntitlementActivationController } from '../entitlement-activation/entitlement-activation.controller';
 import { EntitlementKeyController } from './entitlement-key.controller';
+import { EntitlementKey } from './entitlement-key.entity';
 import { schemaExtensions } from '../graphql/schema-extensions';
 
 const ID = '00000000-0000-4000-8000-0000000000e9';
@@ -192,6 +194,16 @@ describe('a licence key is shown once, at issue (owner decision 9, 2026-10-13)',
 				EntitlementPermissions.ENTITLEMENTS_GRANT
 			]);
 		});
+	});
+
+	it('REST: an answer that carries the row carries its prefix, never its digest or its ciphertext', () => {
+		const key = Object.assign(new EntitlementKey(), {
+			keyPrefix: 'ABCD1234',
+			keyHash: 'digest-of-the-key',
+			keyCiphertext: 'iv:tag:ciphertext'
+		});
+
+		expect(instanceToPlain({ items: [key] })).toEqual({ items: [{ keyPrefix: 'ABCD1234' }] });
 	});
 
 	describe('GraphQL: nothing reads a key back', () => {
