@@ -33,7 +33,7 @@
       `RuleOwnerType.END_OF_SERVICE_RULE` in `packages/contracts/src/lib/rule.model.ts`; export from
       `packages/contracts/src/index.ts`. Test: type spec over sample payloads; `payroll-frequency.util.spec.ts` proves
       `DAILY` maps to no pay period (`packages/contracts/src/lib/payroll-frequency.util.ts`).
-- [ ] **T2**. Plugin scaffold `packages/plugins/payroll` (`package.json`, `project.json`, `tsconfig.json`,
+- [x] **T2**. Plugin scaffold `packages/plugins/payroll` (`package.json`, `project.json`, `tsconfig.json`,
       `jest.config.ts`, `eslint.config.cjs`, path mapping in `tsconfig.base.json`), `pr/payroll.plugin.ts`,
       `pr/payroll.module.ts`, `pr/payroll.features.ts` (`FEATURE_PAYROLL`, default off), `pr/payroll.permissions.ts`
       (six keys with `defaultFor` of plan §9); registered in `apps/api/src/plugins.ts`. Test: plugin list spec; every
@@ -155,7 +155,7 @@
 
 ## Phase 3 — UI surfaces
 
-- [ ] **T21**. Angular scaffold `packages/plugins/payroll-ui` (`prui/payroll-ui.plugin.ts`, `prui/payroll-ui.routes.ts`,
+- [x] **T21**. Angular scaffold `packages/plugins/payroll-ui` (`prui/payroll-ui.plugin.ts`, `prui/payroll-ui.routes.ts`,
       `prui/services/payroll-api.service.ts`), registered in `apps/gauzy/src/plugin-ui.config.ts`; menu group "Payroll";
       `PAYROLL.*` keys in every locale (`packages/ui-core/i18n/assets/i18n/*.json`). Test: plugin spec; entries hidden
       without feature or permission.
