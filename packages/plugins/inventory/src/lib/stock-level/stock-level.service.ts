@@ -12,7 +12,7 @@
  * optimistic-lock counter so a lost update is detected instead of silently overwriting. A contention
  * loss is retried three times with increasing backoff and then refused with `STOCK_CONFLICT`.
  */
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { ID, IPagination } from '@gauzy/contracts';
@@ -31,6 +31,15 @@ import {
 import { StockMovement } from './../stock-movement/stock-movement.entity';
 import { StockMovementReferenceType, StockMovementType, StockReasonCode } from './../inventory.enums';
 import { InventoryErrorCode, invariantViolation, inventoryError } from './../inventory.errors';
+import {
+	IStockMovementContext,
+	IStockMovementHook,
+	IStockNegativePolicy,
+	IStockPeriodGuard,
+	STOCK_MOVEMENT_HOOKS,
+	STOCK_NEGATIVE_POLICY,
+	STOCK_PERIOD_GUARD
+} from './../inventory.ports';
 import { assertLocationInScope, IInventoryScope, narrowLevelReadToTenant, requestTenantScope } from './../inventory.scope';
 import {
 	IAppliedMovement,
@@ -140,6 +149,12 @@ type TStockMovementInput = IStockMovementInput & { allowBackorder?: boolean; res
  */
 type TReconcilableLevel = WarehouseProductVariant & { warehouseId?: ID; __aggregate_warehouseId?: ID };
 
+/** What a movement makes of a level: both quantities, before and after. */
+type TLevelChange = Pick<
+	IStockMovementContext,
+	'quantityBefore' | 'quantityAfter' | 'reservedBefore' | 'reservedAfter'
+>;
+
 /**
  * The single write path into stock, and the reads that answer from it.
  *
@@ -158,7 +173,23 @@ type TReconcilableLevel = WarehouseProductVariant & { warehouseId?: ID; __aggreg
 export class StockLevelService {
 	private readonly logger = new Logger(StockLevelService.name);
 
-	constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+	constructor(
+		@InjectDataSource() private readonly dataSource: DataSource,
+		@Optional()
+		@Inject(STOCK_MOVEMENT_HOOKS)
+		private readonly movementHooks?: readonly IStockMovementHook[],
+		@Optional()
+		@Inject(STOCK_NEGATIVE_POLICY)
+		private readonly negativePolicy?: IStockNegativePolicy,
+		@Optional()
+		@Inject(STOCK_PERIOD_GUARD)
+		private readonly periodGuard?: IStockPeriodGuard
+	) {
+		// One hook bound without its array would be skipped in silence, so the process does not start with it.
+		if (movementHooks && !Array.isArray(movementHooks)) {
+			throw new Error('STOCK_MOVEMENT_HOOKS must be bound to an array of hooks.');
+		}
+	}
 
 	/**
 	 * Writes exactly one ledger row and updates the level row in a single transaction.
@@ -173,6 +204,11 @@ export class StockLevelService {
 	 * A caller with no transaction of its own gets one: the engine is usable on its own, and the
 	 * atomicity it owes — one ledger row, one level update and one aggregate delta together — is then
 	 * its own to provide.
+	 *
+	 * Other packages take part through the ports of `inventory.ports`: the period guard, the negative stock
+	 * policy and the movement hooks all run inside this transaction, on its manager, so one that refuses
+	 * takes the level and the ledger row back with it. With none of them bound the movement is written
+	 * exactly as it is without them.
 	 *
 	 * @param input the signed delta, its cause and the document that carries it.
 	 * @param manager the transaction to join, when the caller is already inside one.
@@ -1223,16 +1259,28 @@ export class StockLevelService {
 		const quantityAfter = quantityBefore + quantityDelta;
 		const reservedAfter = reservedBefore + reservedDelta;
 
+		const context = await this.portContextOf(manager, level, input, {
+			quantityBefore,
+			quantityAfter,
+			reservedBefore,
+			reservedAfter
+		});
+
+		await this.assertPeriodOpen(manager, context);
+
 		this.assertInvariants(
 			input.type,
 			level,
 			quantityAfter,
 			reservedAfter,
 			input.allowBackorder,
-			input.respectSafetyStock
+			input.respectSafetyStock,
+			await this.mayGoNegative(manager, context)
 		);
 
 		const binId = await this.resolveBin(manager, input);
+
+		await this.runBeforeHooks(manager, context);
 
 		let version: number;
 
@@ -1276,7 +1324,7 @@ export class StockLevelService {
 		// The movement is stamped with the scope of the level it moves, for the same reason the level is
 		// stamped when it is created: every read of the ledger is tenant-scoped, so a movement without a
 		// tenant is a movement the ledger cannot report.
-		const scope = await this.scopeOfLevel(manager, level);
+		const scope = context ?? (await this.scopeOfLevel(manager, level));
 
 		const movement = manager.create(StockMovement, {
 			tenantId: scope.tenantId,
@@ -1294,14 +1342,17 @@ export class StockLevelService {
 			reservedAfter,
 			referenceType: input.referenceType,
 			referenceId: input.referenceId,
+			referenceLineId: input.referenceLineId,
 			reason: input.reason,
 			note: input.note,
-			occurredAt: input.occurredAt ?? new Date(),
+			occurredAt: context?.occurredAt ?? input.occurredAt ?? new Date(),
 			createdByUserId: input['createdByUserId']
 		} as any);
 		const persisted = await manager.save(StockMovement, movement);
 
 		await this.applyAggregateDelta(manager, level, quantityDelta, reservedDelta);
+
+		await this.runAfterHooks(manager, context, persisted.id, version);
 
 		return {
 			movementId: persisted.id,
@@ -1313,6 +1364,97 @@ export class StockLevelService {
 			reservedAfter,
 			binId
 		};
+	}
+
+	/**
+	 * The movement as the bound ports see it, or undefined when no port of the write path is bound.
+	 *
+	 * Built per attempt, from the level that attempt read, so a retried write is decided on fresh numbers.
+	 *
+	 * @param manager The open transaction.
+	 * @param level The level row as this attempt read it.
+	 * @param input The movement.
+	 * @param change What the movement makes of the level.
+	 */
+	private async portContextOf(
+		manager: EntityManager,
+		level: WarehouseProductVariant,
+		input: TStockMovementInput,
+		change: TLevelChange
+	): Promise<IStockMovementContext | undefined> {
+		if (!this.movementHooks?.length && !this.negativePolicy && !this.periodGuard) {
+			return undefined;
+		}
+
+		return {
+			input,
+			...(await this.scopeOfLevel(manager, level)),
+			levelId: level.id,
+			occurredAt: input.occurredAt ?? new Date(),
+			...change,
+			isUnlimited: !!level.isUnlimited,
+			allowBackorder: input.allowBackorder ?? !!level.allowBackorder,
+			lots: []
+		};
+	}
+
+	/**
+	 * Asks the period guard, when one is bound, whether the business time still accepts the movement.
+	 *
+	 * A movement that leaves the on-hand quantity alone changes no figure of a period, so a hold can always
+	 * be placed and released.
+	 */
+	private async assertPeriodOpen(manager: EntityManager, context?: IStockMovementContext): Promise<void> {
+		if (context && context.quantityAfter !== context.quantityBefore) {
+			await this.periodGuard?.assertOpen(context, manager);
+		}
+	}
+
+	/**
+	 * Whether the bound negative stock policy lets the movement take the level below zero, or leave it there.
+	 *
+	 * The policy is asked about every movement that takes units off, not only one that ends below zero: a
+	 * backdated one can leave today's level covered and still make a later balance negative.
+	 */
+	private async mayGoNegative(manager: EntityManager, context?: IStockMovementContext): Promise<boolean> {
+		if (!context || !this.negativePolicy) {
+			return false;
+		}
+
+		const takesUnits = context.quantityAfter < context.quantityBefore;
+		if (!takesUnits && context.quantityAfter >= 0) {
+			return false;
+		}
+
+		return (await this.negativePolicy.decide(context, manager)) === 'ALLOW';
+	}
+
+	/** Runs the `before` hooks in their order; the first refusal ends the movement with nothing written. */
+	private async runBeforeHooks(manager: EntityManager, context?: IStockMovementContext): Promise<void> {
+		if (!context) {
+			return;
+		}
+
+		for (const hook of this.movementHooks ?? []) {
+			await hook.before?.(context, manager);
+		}
+	}
+
+	/** Runs the `after` hooks in their order; a refusal rolls the written movement back. */
+	private async runAfterHooks(
+		manager: EntityManager,
+		context: IStockMovementContext | undefined,
+		movementId: ID,
+		levelVersion: number
+	): Promise<void> {
+		if (!context) {
+			return;
+		}
+
+		const recorded = { ...context, movementId, levelVersion };
+		for (const hook of this.movementHooks ?? []) {
+			await hook.after?.(recorded, manager);
+		}
 	}
 
 	/**
@@ -1440,6 +1582,10 @@ export class StockLevelService {
 	 * second vocabulary for one condition. A level that permits a backorder — by its own column or by
 	 * the caller's override — is exempt, because a backorder is by definition a demand past what is
 	 * sellable, and an uncounted level has no floor to speak of.
+	 *
+	 * **A bound negative stock policy lifts the quantity rule for the movement it allows, and no other.** The
+	 * hold rule then reads a level below zero as having nothing on hand: a level without a hold passes it, and
+	 * units on hold are still not taken where the level allows no backorder.
 	 */
 	private assertInvariants(
 		type: StockMovementType,
@@ -1447,7 +1593,8 @@ export class StockLevelService {
 		quantityAfter: number,
 		reservedAfter: number,
 		allowBackorderOverride?: boolean,
-		respectSafetyStock?: boolean
+		respectSafetyStock?: boolean,
+		allowNegative = false
 	): void {
 		const allowBackorder = allowBackorderOverride ?? !!level.allowBackorder;
 		const isUnlimited = !!level.isUnlimited;
@@ -1479,13 +1626,15 @@ export class StockLevelService {
 			});
 		}
 
-		if (quantityAfter < 0 && !isUnlimited) {
+		if (quantityAfter < 0 && !isUnlimited && !allowNegative) {
 			throw invariantViolation('INV-05', 'On-hand quantity must never become negative on a tracked level.', {
 				level: levelDetail
 			});
 		}
 
-		if (reservedAfter > quantityAfter && !isUnlimited) {
+		const onHandAfter = allowNegative ? Math.max(quantityAfter, 0) : quantityAfter;
+
+		if (reservedAfter > onHandAfter && !isUnlimited) {
 			if (!allowBackorder) {
 				throw invariantViolation(
 					'INV-07',
@@ -1497,7 +1646,7 @@ export class StockLevelService {
 				level.backorderLimit === null || level.backorderLimit === undefined
 					? undefined
 					: Number(level.backorderLimit);
-			if (limit !== undefined && reservedAfter - quantityAfter > limit) {
+			if (limit !== undefined && reservedAfter - onHandAfter > limit) {
 				throw invariantViolation('INV-07', 'The hold would exceed the level’s backorder limit.', {
 					level: { ...levelDetail, backorderLimit: limit }
 				});
