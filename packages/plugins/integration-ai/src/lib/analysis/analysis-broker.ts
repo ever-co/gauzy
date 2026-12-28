@@ -31,6 +31,7 @@ type Job = {
 	proof: string;
 	version: string;
 	policy: string;
+	peer: string;
 	state: 'queued' | 'reading' | 'running' | 'returning' | 'returned' | 'denied';
 	fields?: Record<string, string>;
 	result?: Outcome;
@@ -85,6 +86,7 @@ export class AnalysisBroker {
 					timestamp() < grant.exp &&
 					live !== null &&
 					row.version === live.version &&
+					row.peer === process.env.GAUZY_ANALYSIS_PEER_ORIGIN &&
 					row.policy === sha(currentPolicy(grant, grant.purpose)) &&
 					row.state !== 'denied'
 			);
@@ -142,6 +144,7 @@ export class AnalysisBroker {
 			grant,
 			version: live.version,
 			policy: policyHash,
+			peer: origin,
 			fields,
 			proof: sha(token),
 			state: 'queued'

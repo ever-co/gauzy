@@ -138,6 +138,19 @@ describe('review-only analysis delegation', () => {
 		await expect(broker.review(owner, job)).rejects.toThrow();
 	});
 
+	it.each(['read', 'return'])('denies a %s callback after the approved peer is withdrawn', async (action) => {
+		await broker.submit(owner, input);
+		if (action === 'return') await broker.read(proof('read', read()), read());
+		delete process.env.GAUZY_ANALYSIS_PEER_ORIGIN;
+		const callback =
+			action === 'read'
+				? broker.read(proof('read', read()), read())
+				: broker.write(proof('return', returned()), returned());
+		await expect(callback).rejects.toThrow('Analysis unavailable');
+		process.env.GAUZY_ANALYSIS_PEER_ORIGIN = 'https://ai.example';
+		await expect(broker.review(owner, job)).rejects.toThrow('Analysis unavailable');
+	});
+
 	it('rejects a transfer in the queue, even after the employee returns', async () => {
 		await broker.submit(owner, input);
 		version = 'transferred';
