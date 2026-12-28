@@ -94,12 +94,13 @@ describe('The channels of a variant', () => {
 	function open(rows: IChannelPublication[]) {
 		const api = {
 			channels: jest.fn(() => of(CHANNELS)),
+			productChannels: answering(ON_WEB),
 			variantChannels: jest.fn(() => of(rows)),
 			replaceVariantChannels: jest.fn((_id: string, items: IChannelPublication[]) => of(items))
 		};
 		const page = render(VariantPublicationComponent, {
 			api,
-			inputs: { variantId: 'mug-red', itemPublications: ON_WEB }
+			inputs: { variantId: 'mug-red', productId: 'mug' }
 		});
 		return { api, page };
 	}
@@ -120,6 +121,36 @@ describe('The channels of a variant', () => {
 		]);
 		expect(page.text('variant-mode')).toBe('Sold only on the channels published here');
 		expect(page.text('channel-web')).toContain('Published');
+	});
+
+	it('starts with the channels its item has at that moment', () => {
+		const { api, page } = open([]);
+		api.productChannels.mockReturnValue(of([{ channelId: 'pos', status: ACTIVE }]));
+		page.click('variant-mode-change');
+		expect(api.productChannels).toHaveBeenCalledWith('mug');
+		expect(api.replaceVariantChannels).toHaveBeenCalledWith('mug-red', [
+			{ channelId: 'web', status: DRAFT },
+			{ channelId: 'pos', status: ACTIVE },
+			{ channelId: 'b2b', status: DRAFT }
+		]);
+	});
+
+	it('goes on following its item while the channels of the item cannot be read', () => {
+		const { api, page } = open([]);
+		api.productChannels.mockReturnValue(throwError(() => apiError(500, 'Not now.')));
+		page.click('variant-mode-change');
+		expect(api.replaceVariantChannels).not.toHaveBeenCalled();
+		expect(textOf(page.el)).toContain('The change was not saved. Not now.');
+		expect(page.text('variant-mode')).toBe('Sold wherever the item is published');
+	});
+
+	it('keeps the channels somebody else gave it meanwhile', () => {
+		const { api, page } = open([]);
+		api.variantChannels.mockReturnValue(of([{ channelId: 'b2b', status: ACTIVE }]));
+		page.click('variant-mode-change');
+		expect(api.replaceVariantChannels).not.toHaveBeenCalled();
+		expect(page.text('variant-mode')).toBe('Sold only on the channels published here');
+		expect(textOf(page.find('channel-b2b'))).toContain('Published');
 	});
 
 	it('is taken off one channel without losing a change made meanwhile by somebody else', () => {

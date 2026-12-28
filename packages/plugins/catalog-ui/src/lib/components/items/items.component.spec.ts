@@ -3,17 +3,19 @@ jest.mock('@gauzy/ui-core/shared', () => jest.requireActual('../../testing/ui-co
 
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { ImageAssetService } from '@gauzy/ui-core/core';
-import { ICatalogItem, PublicationStatus } from '../../models/catalog.model';
+import { ICatalogItem, ICatalogScope, PublicationStatus } from '../../models/catalog.model';
 import {
 	ALL_PERMISSIONS,
 	answering,
+	apiError,
 	CHANNELS,
 	item,
 	ITEMS,
 	render,
+	SCOPE,
 	storeWith,
 	textOf
 } from '../../testing/catalog-fixtures';
@@ -75,9 +77,12 @@ describe('One item', () => {
 	const ON_WEB = [{ channelId: 'web', status: PublicationStatus.ACTIVE }];
 
 	function open(shown: Partial<ICatalogItem> = {}, permissions = ALL_PERMISSIONS) {
+		const store = storeWith(permissions);
 		const params = new BehaviorSubject(convertToParamMap({ productId: 'mug' }));
 		const api = {
-			item: jest.fn((id: string) => of(item(id, id === 'mug' ? 'Enamel mug' : 'Desk lamp', shown))),
+			item: jest.fn((_scope: ICatalogScope, id: string) =>
+				of(item(id, id === 'mug' ? 'Enamel mug' : 'Desk lamp', shown))
+			),
 			items: jest.fn(() => of(ITEMS)),
 			channels: jest.fn(() => of(CHANNELS)),
 			productChannels: jest.fn(() => of(ON_WEB)),
@@ -98,10 +103,10 @@ describe('One item', () => {
 		});
 		const page = render(CatalogItemComponent, {
 			api,
-			permissions,
+			store,
 			providers: [{ provide: ActivatedRoute, useValue: { paramMap: params } }]
 		});
-		return { api, page, params };
+		return { api, page, params, store };
 	}
 
 	it('shows where it is sold and leads to the inventory page that edits it', () => {
@@ -147,6 +152,16 @@ describe('One item', () => {
 		page.settle();
 		expect(page.text('name')).toBe('Desk lamp');
 		expect(page.find('variant-panels')).toBeNull();
+	});
+
+	it('goes when another organization is chosen, whose item it is not', () => {
+		const { api, page, store } = open();
+		expect(api.item).toHaveBeenLastCalledWith(SCOPE, 'mug', 'en');
+		api.item.mockReturnValue(throwError(() => apiError(404)));
+		store.selectedOrganization$.next({ id: 'org-2' });
+		page.settle();
+		expect(api.item).toHaveBeenLastCalledWith({ ...SCOPE, organizationId: 'org-2' }, 'mug', 'en');
+		for (const part of ['name', 'channels', 'picker-search', 'variants']) expect(page.find(part)).toBeNull();
 	});
 
 	it('does not lead a person to the inventory who may not edit it there', () => {

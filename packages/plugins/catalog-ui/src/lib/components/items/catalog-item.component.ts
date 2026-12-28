@@ -7,7 +7,7 @@ import { map } from 'rxjs';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { CATALOG_ITEMS_PATH, CATALOG_LINK, INVENTORY_LINK } from '../../catalog-ui.constants';
 import { catalogRead } from '../../common/catalog-request';
-import { ICatalogItem, ICatalogVariant, IChannelPublication } from '../../models/catalog.model';
+import { ICatalogItem, ICatalogVariant } from '../../models/catalog.model';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { CatalogContextService } from '../../services/catalog-context.service';
 import { CatalogListsService } from '../../services/catalog-lists.service';
@@ -42,12 +42,13 @@ import { NOT_SOLD_HINT_KEYS } from './not-sold';
 })
 export class CatalogItemComponent {
 	private readonly api = inject(CatalogApiService);
+	private readonly context = inject(CatalogContextService);
 	private readonly lists = inject(CatalogListsService);
 
 	protected readonly itemsLink = `${CATALOG_LINK}/${CATALOG_ITEMS_PATH}`;
 	protected readonly notSoldHints = NOT_SOLD_HINT_KEYS;
 	protected readonly inventoryLink = `${INVENTORY_LINK}/edit`;
-	protected readonly mayEditInventory = inject(CatalogContextService).may(PermissionsEnum.ORG_INVENTORY_PRODUCT_EDIT);
+	protected readonly mayEditInventory = this.context.may(PermissionsEnum.ORG_INVENTORY_PRODUCT_EDIT);
 
 	protected readonly productId = toSignal(
 		inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('productId') as ID)),
@@ -55,8 +56,6 @@ export class CatalogItemComponent {
 	);
 	protected readonly item = catalogRead<ICatalogItem>();
 	protected readonly variants = catalogRead<ICatalogVariant[]>();
-	/** Where the item is sold, kept by its own panel for the variants that follow it. */
-	protected readonly publications = signal<readonly IChannelPublication[]>([]);
 	/** The variant whose panels are open; one at a time, so a page of many variants stays readable. */
 	protected readonly openVariant = signal<ID | null>(null);
 
@@ -71,10 +70,11 @@ export class CatalogItemComponent {
 	constructor() {
 		effect(() => {
 			this.productId();
+			// The header changes the organization without leaving the page, and the item belongs to the one before.
+			this.context.scope();
 			untracked(() => {
 				this.item.clear();
 				this.variants.clear();
-				this.publications.set([]);
 				this.openVariant.set(null);
 				this.load();
 			});
@@ -82,7 +82,9 @@ export class CatalogItemComponent {
 	}
 
 	protected load(): void {
-		this.item.start(this.api.item(this.productId(), this.lists.language));
+		const scope = this.context.scope();
+		if (!scope) return;
+		this.item.start(this.api.item(scope, this.productId(), this.lists.language));
 		this.loadVariants();
 	}
 

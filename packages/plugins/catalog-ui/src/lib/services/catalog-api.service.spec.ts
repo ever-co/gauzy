@@ -48,6 +48,20 @@ describe('The requests of the catalog', () => {
 		]);
 	});
 
+	it('does not show an item of another organization, which the API answers as well', () => {
+		const answers: unknown[] = [];
+		const read = (organizationId: string) => {
+			api.item(SCOPE, 'mug', 'fr').subscribe({
+				next: ({ name }) => answers.push(name),
+				error: ({ status }) => answers.push(status)
+			});
+			sent('GET', '/products/local/fr/mug').flush({ id: 'mug', name: 'Tasse', code: 'MUG', organizationId });
+		};
+		read('org-1');
+		read('org-2');
+		expect(answers).toEqual(['Tasse', 404]);
+	});
+
 	it('reads every channel, page after page', () => {
 		let channels: ICatalogChannel[] = [];
 		api.channels(SCOPE).subscribe((answer) => (channels = answer));

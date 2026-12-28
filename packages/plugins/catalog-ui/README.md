@@ -55,11 +55,12 @@ so and the rest of the page works.
   measured in; new units, changes and archiving.
 
 The panels (`ngx-product-publication`, `ngx-variant-publication`,
-`ngx-product-relations`, `ngx-variant-media`, `ngx-variant-tags`) take only an
-id, so another page of the item can show them as they are.
+`ngx-product-relations`, `ngx-variant-media`, `ngx-variant-tags`) take only ids:
+the one of the item or of the variant, and `ngx-variant-publication` both. So
+another page of the item can show them as they are.
 
-Lists the API writes whole (members, channels, images) are read again right
-before they are written, so what somebody else added meanwhile stays.
+Lists the API writes whole (members, channels, images, tags) are read again
+right before they are written, so what somebody else added meanwhile stays.
 
 ## Not yet in this plugin
 

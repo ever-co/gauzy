@@ -27,7 +27,7 @@
 		@if (shown.notSold) {
 			<p class="hint" data-test="not-sold">{{ notSoldHints[shown.notSold] | translate }}</p>
 		}
-		<ngx-product-publication [productId]="shown.id" (changed)="publications.set($event)"></ngx-product-publication>
+		<ngx-product-publication [productId]="shown.id"></ngx-product-publication>
 	</section>
 
 	<section class="section">
@@ -66,7 +66,7 @@
 										<h6 class="panel-title">{{ 'CATALOG.CHANNELS.TITLE' | translate }}</h6>
 										<ngx-variant-publication
 											[variantId]="row.variant.id"
-											[itemPublications]="publications()"
+											[productId]="shown.id"
 										></ngx-variant-publication>
 									</section>
 									<section>

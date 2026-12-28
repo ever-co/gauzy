@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, untracked } from '@angular/core';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
-import { CatalogChange, catalogRead } from '../../common/catalog-request';
+import { catalogChange, catalogRead } from '../../common/catalog-request';
 import { ICatalogChannel, IChannelPublication } from '../../models/catalog.model';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { CatalogContextService } from '../../services/catalog-context.service';
@@ -42,13 +42,11 @@ export class ProductPublicationComponent {
 	private readonly lists = inject(CatalogListsService);
 
 	readonly productId = input.required<ID>();
-	/** The rows after they were read or changed: a variant that follows its item is sold where they say. */
-	readonly changed = output<IChannelPublication[]>();
 
 	protected readonly mayEdit = inject(CatalogContextService).may(PermissionsEnum.PRODUCTS_EDIT);
 	protected readonly channels = catalogRead<ICatalogChannel[]>();
 	protected readonly rows = catalogRead<IChannelPublication[]>();
-	protected readonly change = new CatalogChange();
+	protected readonly change = catalogChange();
 
 	constructor() {
 		effect(() => {
@@ -58,10 +56,6 @@ export class ProductPublicationComponent {
 				this.change.forget();
 				this.load();
 			});
-		});
-		effect(() => {
-			const rows = this.rows.answer();
-			if (rows) this.changed.emit(rows);
 		});
 	}
 

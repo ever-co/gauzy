@@ -18,12 +18,18 @@ export class CatalogContextService {
 		{ initialValue: null }
 	);
 
-	/** Who a write is for; empty while no single organization is chosen. */
-	readonly scope: Signal<ICatalogScope | null> = computed(() => {
-		const organizationId = this.organizationId();
-		const tenantId = this.user()?.tenantId;
-		return organizationId ? { organizationId, ...(tenantId ? { tenantId } : {}) } : null;
-	});
+	/**
+	 * Who a write is for; empty while no single organization is chosen. It stays the same one while the profile of the
+	 * person changes, because the pages start over, with what was typed in them, when it is another.
+	 */
+	readonly scope: Signal<ICatalogScope | null> = computed(
+		() => {
+			const organizationId = this.organizationId();
+			const tenantId = this.user()?.tenantId;
+			return organizationId ? { organizationId, ...(tenantId ? { tenantId } : {}) } : null;
+		},
+		{ equal: (a, b) => a?.organizationId === b?.organizationId && a?.tenantId === b?.tenantId }
+	);
 
 	/** Whether the person holds one of the permissions, now and after they change. */
 	may(...permissions: PermissionsEnum[]): Signal<boolean> {

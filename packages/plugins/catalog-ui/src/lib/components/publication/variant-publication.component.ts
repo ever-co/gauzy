@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { NbButtonModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Observable, switchMap } from 'rxjs';
+import { forkJoin, Observable, of, switchMap } from 'rxjs';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
-import { CatalogChange, catalogRead } from '../../common/catalog-request';
+import { catalogChange, catalogRead } from '../../common/catalog-request';
 import { ICatalogChannel, IChannelPublication } from '../../models/catalog.model';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { CatalogContextService } from '../../services/catalog-context.service';
@@ -37,13 +37,13 @@ export class VariantPublicationComponent {
 	private readonly lists = inject(CatalogListsService);
 
 	readonly variantId = input.required<ID>();
-	/** The rows of its item: what the variant starts from when it gets channels of its own. */
-	readonly itemPublications = input.required<readonly IChannelPublication[]>();
+	/** Its item: the variant starts from the channels of it when it gets channels of its own. */
+	readonly productId = input.required<ID>();
 
 	protected readonly mayEdit = inject(CatalogContextService).may(PermissionsEnum.PRODUCTS_EDIT);
 	protected readonly channels = catalogRead<ICatalogChannel[]>();
 	protected readonly rows = catalogRead<IChannelPublication[]>();
-	protected readonly change = new CatalogChange();
+	protected readonly change = catalogChange();
 
 	protected readonly followsItem = computed(() => this.rows.answer()?.length === 0);
 
@@ -64,7 +64,15 @@ export class VariantPublicationComponent {
 	}
 
 	protected leaveItem(channels: readonly ICatalogChannel[]): void {
-		this.write((id) => this.api.replaceVariantChannels(id, ownPublications(channels, this.itemPublications())));
+		// Both are read right before. The item may have been published or taken off somewhere else, and a variant that
+		// got channels of its own meanwhile keeps them.
+		this.write((id) =>
+			forkJoin([this.api.variantChannels(id), this.api.productChannels(this.productId())]).pipe(
+				switchMap(([own, item]) =>
+					own.length ? of(own) : this.api.replaceVariantChannels(id, ownPublications(channels, item))
+				)
+			)
+		);
 	}
 
 	protected followItem(): void {

@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { EMPTY, expand, map, Observable, reduce } from 'rxjs';
 import { ID, IPagination, IProduct } from '@gauzy/contracts';
@@ -62,13 +62,22 @@ export class CatalogApiService {
 			.pipe(map(({ items }) => items.map(itemOf)));
 	}
 
-	item(productId: ID, language: string): Observable<ICatalogItem> {
+	/** One item of the organization. The API answers any item of the tenant, so another organization's is not there. */
+	item(scope: ICatalogScope, productId: ID, language: string): Observable<ICatalogItem> {
 		const data = JSON.stringify({ relations: ['featuredImage'] });
 		return this.http
 			.get<ProductRow>(`${API_PREFIX}/products/local/${encodeURIComponent(language)}/${productId}`, {
 				params: { data }
 			})
-			.pipe(map(itemOf));
+			.pipe(
+				map((product) => {
+					const { organizationId } = product;
+					if (organizationId && organizationId !== scope.organizationId) {
+						throw new HttpErrorResponse({ status: 404 });
+					}
+					return itemOf(product);
+				})
+			);
 	}
 
 	variants(productId: ID): Observable<ICatalogVariant[]> {
