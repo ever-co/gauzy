@@ -12,6 +12,8 @@ const { ColumnIndex } = jest.requireActual<Core>('@gauzy/core/src/lib/core/decor
 const { MultiORMColumn } = jest.requireActual<Core>('@gauzy/core/src/lib/core/decorators/entity/column.decorator');
 const { MultiORMEntity } = jest.requireActual<Core>('@gauzy/core/src/lib/core/decorators/entity/entity.decorator');
 const { JsonColumn } = jest.requireActual<Core>('@gauzy/core/src/lib/core/decorators/entity/json-column.decorator');
+const { ExportRedacted } = jest.requireActual<Core>('@gauzy/core/src/lib/export-import/export-redact.decorator');
+const { SkipExport } = jest.requireActual<Core>('@gauzy/core/src/lib/export-import/skip-export.decorator');
 const { DELETED_KEY, MigrationKeyColumns, MultiORMPartialUniqueIndex } = jest.requireActual<Core>(
 	'@gauzy/core/src/lib/core/decorators/entity/migration-unique-index.decorator'
 );
@@ -81,6 +83,7 @@ export const CORE_STAND_IN: Record<string, unknown> = {
 	ColumnDecimalStringTransformerPipe,
 	ColumnIndex,
 	DELETED_KEY,
+	ExportRedacted,
 	JsonColumn,
 	MigrationKeyColumns,
 	MikroOrmBaseEntityRepository,
@@ -89,5 +92,6 @@ export const CORE_STAND_IN: Record<string, unknown> = {
 	MultiORMManyToOne,
 	MultiORMOneToMany,
 	MultiORMPartialUniqueIndex,
+	SkipExport,
 	TenantOrganizationBaseEntity
 };

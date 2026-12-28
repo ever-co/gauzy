@@ -25,6 +25,7 @@ import {
 import {
 	ColumnIndex,
 	DELETED_KEY,
+	ExportRedacted,
 	JsonColumn,
 	MigrationKeyColumns,
 	MultiORMColumn,
@@ -342,8 +343,12 @@ export class BillOfMaterials extends TenantOrganizationBaseEntity implements IBi
 	@MultiORMColumn({ type: 'uuid', nullable: true })
 	designId?: ID | null;
 
-	/** A digest of its explosion, so that recomputing an unchanged one writes nothing. */
+	/**
+	 * A digest of its explosion, so that recomputing an unchanged one writes nothing. The tenant export leaves it empty, as
+	 * it leaves the explosion out: an imported structure that kept it would pass for one whose rows are written.
+	 */
 	@ApiPropertyOptional({ type: () => String, maxLength: 64, readOnly: true })
+	@ExportRedacted({ blank: true })
 	@MultiORMColumn({ type: 'varchar', length: 64, nullable: true })
 	explosionHash?: string | null;
 

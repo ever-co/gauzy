@@ -6,6 +6,7 @@ import {
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
+	SkipExport,
 	TenantOrganizationBaseEntity
 } from '@gauzy/core';
 import { AMOUNT_COLUMN, RATE_COLUMN } from '../../manufacturing-columns';
@@ -15,7 +16,11 @@ import { MikroOrmBillOfMaterialsExplosionRepository } from './repository/mikro-o
 /**
  * A row of the flat list of a structure's components, rolled up through every level (`bill_of_materials_explosion`).
  * The server computes the rows from the lines, so that where an item is used at any level is read from an index.
+ *
+ * They stay out of the tenant export: an import gives the lines new ids, and the path and the source of an imported row
+ * would still name the old ones. They are computed again from the imported lines.
  */
+@SkipExport()
 @MultiORMEntity('bill_of_materials_explosion', {
 	mikroOrmRepository: () => MikroOrmBillOfMaterialsExplosionRepository
 })

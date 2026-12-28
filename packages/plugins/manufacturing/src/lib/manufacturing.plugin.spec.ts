@@ -28,11 +28,15 @@ import { ManufacturingSetting as KEYS } from './manufacturing.settings';
 
 type Registries = typeof import('@gauzy/core/src/lib/plugin-contributions/plugin-contribution.registry');
 type SkipExport = typeof import('@gauzy/core/src/lib/export-import/skip-export.decorator');
+type ExportRedact = typeof import('@gauzy/core/src/lib/export-import/export-redact.decorator');
 
 const { PluginFeatureRegistry, PluginSettingRegistry } = jest.requireActual<Registries>(
 	'@gauzy/core/src/lib/plugin-contributions/plugin-contribution.registry'
 );
 const { isExportSkipped } = jest.requireActual<SkipExport>('@gauzy/core/src/lib/export-import/skip-export.decorator');
+const { getExportRedactedProperties } = jest.requireActual<ExportRedact>(
+	'@gauzy/core/src/lib/export-import/export-redact.decorator'
+);
 
 /** A kernel registry, filled from the configured plugin list as at boot. */
 function bootRegistry<T extends { onModuleInit(): void }>(Registry: new () => T): T {
@@ -75,13 +79,26 @@ describe('ManufacturingPlugin', () => {
 		expect(Reflect.getMetadata(PLUGIN_METADATA.DEPENDS_ON, ManufacturingPlugin)).toEqual(['@gauzy/plugin-catalog']);
 	});
 
-	it('runs its migrations, and has an entity for every table they create, each in the tenant export and import', () => {
+	it('runs its migrations, and has an entity for every table they create', () => {
 		const migrated = MANUFACTURING_TABLES.map((table) => table.name);
-		const entities = getEntitiesFromPlugins([ManufacturingPlugin]);
 
 		expect(getMigrationsFromPlugins([ManufacturingPlugin])).toEqual(MANUFACTURING_MIGRATIONS);
 		expect([...contributedTables()].sort()).toEqual([...migrated].sort());
-		expect(entities.filter((entity) => isExportSkipped(entity))).toEqual([]);
+	});
+
+	it('puts every table in the tenant export but the explosion, and no digest that says the explosion is written', () => {
+		// An import maps foreign keys only: the path and the source of an exploded row would name the exported lines.
+		const entities = getEntitiesFromPlugins([ManufacturingPlugin]);
+		const skipped = entities.filter((entity) => isExportSkipped(entity)).map(({ name }) => name);
+		const redacted = entities.flatMap((entity) =>
+			[...getExportRedactedProperties(entity)].map(([column, { blank }]) => ({
+				column: `${entity.name}.${column}`,
+				blank
+			}))
+		);
+
+		expect(skipped).toEqual(['BillOfMaterialsExplosion']);
+		expect(redacted).toEqual([{ column: 'BillOfMaterials.explosionHash', blank: true }]);
 	});
 
 	it('lists a table after the ones it names, so that an import finds the rows they were given', () => {

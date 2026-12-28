@@ -311,8 +311,6 @@ describe('export redaction of the real entity graph', () => {
 		 * an entry without one is how a real secret gets waved through.
 		 */
 		const ALLOWED: Record<string, string> = {
-			'BillOfMaterials.explosionHash':
-				'a digest of the structure’s exploded components, whose rows the archive carries in clear, so masking it hides nothing; it only tells whether they have to be written again',
 			'TermsAcceptance.ipHash':
 				'a salted digest of an IP, kept as the audit evidence itself — masking it destroys the record it exists to be',
 			'DocumentInboundAddress.domainVerificationToken':
