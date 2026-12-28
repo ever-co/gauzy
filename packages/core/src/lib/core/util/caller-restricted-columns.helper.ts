@@ -202,9 +202,57 @@ function visitSegments(
 		return;
 	}
 
+	const isEmbedded = !!metadata.findEmbeddedWithPropertyPath?.(segment);
+	if (isEmbedded) {
+		visitEmbedded(metadata, [segment, ...rest], value, path, uses, depth);
+		return;
+	}
+
 	const restriction = restrictionOf(metadata.name, segment);
 	if (restriction) {
 		uses.push({ path: nextPath.join(PATH_SEPARATOR), restriction });
+	}
+}
+
+/**
+ * An embedded object, such as the `customFields` a plugin adds its own to. It is no row of its own: its properties are
+ * those of the entity, under their whole property path (`customFields.repository`).
+ */
+function visitEmbedded(
+	metadata: EntityMetadata,
+	[embeddedPath, property, ...rest]: string[],
+	value: unknown,
+	path: string[],
+	uses: RestrictedColumnUse[],
+	depth: number
+): void {
+	if (depth > MAX_DEPTH) {
+		throw new BadRequestException('The filter, sort or select is nested too deeply.');
+	}
+
+	if (property?.startsWith(OPERATOR_PREFIX)) {
+		visitEmbedded(metadata, [embeddedPath], value, path, uses, depth + 1);
+		return;
+	}
+
+	if (property !== undefined) {
+		visitSegments(metadata, [embeddedPath + PATH_SEPARATOR + property, ...rest], value, path, uses, depth);
+		return;
+	}
+
+	if (Array.isArray(value)) {
+		for (const item of value) {
+			visitEmbedded(metadata, [embeddedPath], item, path, uses, depth + 1);
+		}
+		return;
+	}
+
+	if (!isObject(value)) {
+		return;
+	}
+
+	for (const [key, inner] of Object.entries(value)) {
+		visitEmbedded(metadata, [embeddedPath, ...splitPath(key)], inner, path, uses, depth + 1);
 	}
 }
 

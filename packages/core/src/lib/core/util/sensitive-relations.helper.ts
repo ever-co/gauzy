@@ -285,6 +285,7 @@ export function assertSensitiveRelationsAllowed(metadata: EntityMetadata | undef
 	for (const path of paths) {
 		let entityMetadata: EntityMetadata | undefined = metadata;
 		let config: SensitiveRelationConfig | undefined = configForEntity(entityMetadata);
+		let embeddedPrefix = '';
 
 		for (const segment of path.split('.')) {
 			if (config) {
@@ -301,8 +302,18 @@ export function assertSensitiveRelationsAllowed(metadata: EntityMetadata | undef
 				break;
 			}
 
+			// A relation of an embedded object is known by its whole property path (`customFields.repository`), so the
+			// walk stays on the entity until it has read the relation's own name.
+			const propertyPath: string = embeddedPrefix + segment;
+			const isEmbedded = !!entityMetadata.findEmbeddedWithPropertyPath?.(propertyPath);
+			if (isEmbedded) {
+				embeddedPrefix = `${propertyPath}.`;
+				continue;
+			}
+			embeddedPrefix = '';
+
 			// Advance one hop over the entity graph.
-			const relation = entityMetadata.findRelationWithPropertyPath(segment);
+			const relation = entityMetadata.findRelationWithPropertyPath(propertyPath);
 			entityMetadata = relation ? relation.inverseEntityMetadata : undefined;
 
 			// Landing on an entity that owns tracked data arms that table for the hops below, so
