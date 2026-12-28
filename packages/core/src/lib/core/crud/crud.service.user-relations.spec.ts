@@ -85,6 +85,17 @@ describe('the records behind a listed user', () => {
 		it('are refused without the grant of the invitation list', async () => {
 			await expect(answerOf(['invites'])).rejects.toThrow(ForbiddenException);
 		});
+
+		it('are answered with it, without what accepts them', async () => {
+			granted = [PermissionsEnum.ORG_INVITE_VIEW];
+
+			const { invites } = await answerOf(['invites']);
+
+			expect(invites).toHaveLength(1);
+			expect(invites[0]).toMatchObject({ id: INVITE, email: 'marie@example.com', status: 'INVITED' });
+			expect(invites[0]).not.toHaveProperty('token');
+			expect(invites[0]).not.toHaveProperty('code');
+		});
 	});
 	});
 });
