@@ -86,6 +86,7 @@
 		"@gauzy/plugin-chat": "^0.1.0",
 		"@gauzy/plugin-integration-hub": "^0.1.0",
 		"@gauzy/plugin-advanced-access": "^0.1.0",
+		"@gauzy/plugin-project-costing": "^0.1.0",
 		"@gauzy/plugin-email-provider-resend": "^0.1.0",
 		"@gauzy/plugin-email-provider-postmark": "^0.1.0",
 		"@gauzy/plugin-email-provider-mailgun": "^0.1.0",
