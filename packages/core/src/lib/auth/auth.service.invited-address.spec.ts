@@ -11,6 +11,7 @@ import { RequestContext } from '../core/context';
 import { MultiORMEnum } from '../core/utils';
 import { AuthService } from './auth.service';
 import { awaitingOwnerToken, holdsProvenAddress } from './proven-address';
+import { signPurposeToken, TokenPurposeEnum } from './purpose-token';
 import { sessionForMint } from './user-session/user-session-claims';
 
 /**
@@ -238,5 +239,37 @@ describe('a person who only knows the password of the invited account', () => {
 
 		expect(workspacesOf(await service.getUserWorkspaces())).toEqual(['invited-account']);
 		await expect(service.switchWorkspace(HOME_TENANT)).rejects.toBeInstanceOf(UnauthorizedException);
+	});
+});
+
+describe('a password reset by e-mail', () => {
+	const resetWith = async (user: Row, record: Row) => {
+		const service = buildService([user]);
+		service.commandBus.execute = jest.fn(async () => ({ id: 'reset-record', expired: false, ...record }));
+		service.typeOrmPasswordResetRepository = { delete: jest.fn(async () => ({ affected: 1 })) };
+		service.userSessionService = { signOutAllSessionsOf: jest.fn(async () => undefined) };
+		Object.assign(service.userService, {
+			findOneByIdString: jest.fn(async () => user),
+			changePassword: jest.fn(async () => undefined),
+			markEmailAsVerified: jest.fn(async () => true)
+		});
+		const token = signPurposeToken(
+			TokenPurposeEnum.PASSWORD_RESET,
+			{ id: user.id, tenantId: user.tenantId },
+			{ expiresIn: '10m' }
+		);
+		await expect(service.resetPassword({ token, password: 'a-new-password' })).resolves.toBe(true);
+		return service.userService.markEmailAsVerified;
+	};
+
+	it('confirms the address its link was sent to', async () => {
+		const account = invited();
+
+		expect(await resetWith(account, { email: EMAIL })).toHaveBeenCalledWith(account.id, EMAIL);
+	});
+
+	it('writes nothing for an address already confirmed, or a record without one', async () => {
+		expect(await resetWith(home(), { email: EMAIL })).not.toHaveBeenCalled();
+		expect(await resetWith(invited(), {})).not.toHaveBeenCalled();
 	});
 });

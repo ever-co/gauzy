@@ -1668,6 +1668,29 @@ export class AuthService extends SocialAuthService {
 	}
 
 	/**
+	 * Records that the owner of an address holds it, after they used the password reset link sent there.
+	 *
+	 * The link went to the address of the reset record, and the confirmation is written only while the account still
+	 * holds that one. The password is reset by then, so a failure here is logged and the reset stands.
+	 *
+	 * @param user - The account, as read before the reset.
+	 * @param email - The address the link was sent to.
+	 */
+	private async recordAddressProvenByReset(user: IUser, email: string): Promise<void> {
+		// Without the address, the confirmation would be written for whichever one the account holds
+		if (!email || holdsProvenAddress(user)) {
+			return;
+		}
+		try {
+			await this.userService.markEmailAsVerified(user.id, email);
+		} catch (error) {
+			this.logger.warn(
+				`Could not record the e-mail confirmation of user ${user.id} after a password reset: ${error?.message}`
+			);
+		}
+	}
+
+	/**
 	 * Resets the user's password based on a valid password reset token.
 	 *
 	 * @param request - The request object containing the new password and the reset token.
@@ -1733,6 +1756,8 @@ export class AuthService extends SocialAuthService {
 			// holds. Done after the new hash, so a sign-in with the old password just before it is signed out too. A
 			// failure here fails the reset (the user asks for a new link) rather than leaving earlier sessions running.
 			await this.userSessionService.signOutAllSessionsOf(user.id);
+
+			await this.recordAddressProvenByReset(user, record.email);
 
 			// Sweep up any other password-reset records for this user. The consumed record is already
 			// gone; this only clears leftovers, so a failure here is not worth failing the reset over.
