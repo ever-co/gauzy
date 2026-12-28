@@ -7,6 +7,7 @@ import { JobsPlugin } from '@gauzy/plugin-jobs-ui';
 import { DocsUiPlugin } from '@gauzy/plugin-docs-ui';
 import { InboxUiPlugin } from '@gauzy/plugin-inbox-ui';
 import { ChatUiPlugin } from '@gauzy/plugin-chat-ui';
+import { SubscriptionUiPlugin } from '@gauzy/plugin-subscription-ui';
 import { TaskAutomationsUiPlugin } from '@gauzy/plugin-task-automations-ui';
 import { TaskViewsUiPlugin } from '@gauzy/plugin-task-views-ui';
 import { IntegrationUpworkPlugin } from '@gauzy/plugin-integration-upwork-ui';
@@ -94,6 +95,11 @@ export const uiPluginConfig: PluginUiConfig = {
 		// Chat (/pages/chat, the header badge). The nav entry and the badge appear only where the API serves the
 		// chat (@gauzy/plugin-chat loaded and FEATURE_CHAT on); elsewhere the route only says it is off.
 		ChatUiPlugin,
+
+		// Sales → Subscriptions (subscriptions, plans, billing runs). The entry and the routes answer only where
+		// FEATURE_SUBSCRIPTION is on (off by default), for a person who may see subscriptions; billing also needs
+		// FEATURE_SUBSCRIPTION_BILLING.
+		SubscriptionUiPlugin,
 
 		// Settings → Automations (task automation rules). The Settings entry appears only where the API loads task
 		// automations (GAUZY_TASK_AUTOMATIONS_ENABLED=true) for a user with TASK_AUTOMATION_MANAGE; elsewhere (the

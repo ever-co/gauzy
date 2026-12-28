@@ -59,6 +59,7 @@
 		"@gauzy/plugin-dashboard-time-track-react-ui": "^0.1.0",
 		"@gauzy/plugin-docs-ui": "^0.1.0",
 		"@gauzy/plugin-chat-ui": "^0.1.0",
+		"@gauzy/plugin-subscription-ui": "^0.1.0",
 		"@gauzy/plugin-task-automations-ui": "^0.1.0",
 		"@gauzy/plugin-task-views-ui": "^0.1.0",
 		"@gauzy/plugin-inbox-ui": "^0.1.0",

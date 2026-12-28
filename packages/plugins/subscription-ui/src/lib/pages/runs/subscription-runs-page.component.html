@@ -1,0 +1,160 @@
+@if (!mayBill()) {
+	<p class="empty" data-test="billing-off">{{ 'SUBSCRIPTIONS.RUNS.OFF' | translate }}</p>
+} @else {
+	<div class="page-header">
+		<div>
+			<h5 class="page-title">{{ 'SUBSCRIPTIONS.RUNS.NEW' | translate }}</h5>
+			<p class="hint">{{ 'SUBSCRIPTIONS.RUNS.HINT' | translate }}</p>
+		</div>
+	</div>
+
+	<form class="run" novalidate data-test="run-form" (ngSubmit)="look()">
+		<div class="field">
+			<label for="run-day">{{ 'SUBSCRIPTIONS.FIELDS.DUE_BY' | translate }}</label>
+			<input
+				nbInput
+				fullWidth
+				fieldSize="small"
+				id="run-day"
+				name="day"
+				type="date"
+				data-test="day"
+				aria-describedby="run-day-note"
+				[max]="today"
+				[attr.aria-invalid]="dayWrong()"
+				[ngModel]="day()"
+				(ngModelChange)="narrow({ day: $event ?? '' })"
+			/>
+		</div>
+		<div class="field">
+			<label for="run-plan">{{ 'SUBSCRIPTIONS.FIELDS.PLAN' | translate }}</label>
+			<ngx-subscription-picker
+				size="small"
+				inputId="run-plan"
+				data-test="plan"
+				[choices]="planChoices()"
+				[value]="planId()"
+				[placeholder]="'SUBSCRIPTIONS.FILTER.ANY_PLAN' | translate"
+				(valueChange)="narrow({ planId: $event })"
+			></ngx-subscription-picker>
+		</div>
+		<button
+			nbButton
+			size="small"
+			type="submit"
+			data-test="preview"
+			[status]="preview.answer() ? 'basic' : 'primary'"
+			[ngxSubscriptionInactive]="preview.loading() || dayWrong()"
+		>
+			{{ 'SUBSCRIPTIONS.RUNS.PREVIEW' | translate }}
+		</button>
+		<p id="run-day-note" class="wrong" aria-live="polite">
+			@if (dayWrong()) {
+				<span class="missing" data-test="day-wrong">{{ 'SUBSCRIPTIONS.DIALOG.DAY_TOO_LATE' | translate }}</span>
+			}
+		</p>
+	</form>
+
+	<div role="status">
+		@if (isStarted()) {
+			<p class="outcome" data-test="started">
+				{{ (maySeeRuns() ? 'SUBSCRIPTIONS.RUNS.STARTED' : 'SUBSCRIPTIONS.RUNS.STARTED_UNSEEN') | translate }}
+			</p>
+		}
+	</div>
+
+	<ngx-subscription-notice
+		[refusal]="preview.refusal()"
+		[loading]="preview.loading() && !preview.answer()"
+		(retry)="look()"
+	></ngx-subscription-notice>
+
+	@if (preview.answer(); as result) {
+		<section aria-labelledby="run-preview" data-test="run-preview">
+			<h6 class="section-title" id="run-preview">
+				{{ 'SUBSCRIPTIONS.RUNS.PREVIEW_OF' | translate: { date: format.dateTime(result.asOf) } }}
+			</h6>
+			@if (result.lines.length) {
+				<div class="summary">
+					<p data-test="summary">
+						{{
+							(count() ? 'SUBSCRIPTIONS.RUNS.SUMMARY' : 'SUBSCRIPTIONS.RUNS.NOTHING_TO_DO')
+								| translate: { count: format.quantity(count()), totals: totals(result) }
+						}}
+						@if (result.lines.length >= runSize) {
+							<span class="sub" data-test="more">{{
+								'SUBSCRIPTIONS.RUNS.MORE' | translate: { count: format.quantity(runSize) }
+							}}</span>
+						}
+					</p>
+					@if (count()) {
+						<button
+							nbButton
+							size="small"
+							status="primary"
+							type="button"
+							data-test="start"
+							(click)="start()"
+						>
+							{{ 'SUBSCRIPTIONS.RUNS.START.BUTTON' | translate }}
+						</button>
+					}
+				</div>
+				<div class="table-panel" role="region" tabindex="0" aria-labelledby="run-preview">
+					<table class="data-table" data-test="lines">
+						<thead>
+							<tr>
+								<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.CUSTOMER' | translate }}</th>
+								<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.PLAN' | translate }}</th>
+								<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.DECISION' | translate }}</th>
+								<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.PERIOD' | translate }}</th>
+								<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.AMOUNT' | translate }}</th>
+							</tr>
+						</thead>
+						<tbody>
+							@for (line of shownLines(); track line.subscriptionId) {
+								<tr [attr.data-test]="'line-' + line.subscriptionId">
+									<th scope="row">
+										<a class="name" [routerLink]="[home, line.subscriptionId]">{{
+											nameOf(line) ??
+												('SUBSCRIPTIONS.LIST.UNNAMED'
+													| translate: { id: line.subscriptionId.slice(0, 8) })
+										}}</a>
+									</th>
+									<td class="words">{{ planOf(line) }}</td>
+									<td class="words">
+										{{ 'SUBSCRIPTIONS.DECISION.' + line.decision | translate }}
+										@if (reasonKey(line.reason); as key) {
+											<span class="sub">{{ key | translate }}</span>
+										} @else if (line.message) {
+											<span class="sub" lang="en">{{ line.message }}</span>
+										}
+									</td>
+									<td class="nowrap">{{ format.period(line.periodStart, line.periodEnd) }}</td>
+									<td class="num">
+										{{ line.currency ? format.money(line.amount, line.currency) : '–' }}
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				<ngx-subscription-pager
+					[total]="result.lines.length"
+					[offset]="offset()"
+					[limit]="pageSize"
+					(move)="goTo($event)"
+				></ngx-subscription-pager>
+			} @else {
+				<p class="empty" data-test="nothing-due">{{ 'SUBSCRIPTIONS.RUNS.NOTHING_DUE' | translate }}</p>
+			}
+		</section>
+	}
+
+	<h6 class="section-title past" id="run-history">{{ 'SUBSCRIPTIONS.RUNS.HISTORY' | translate }}</h6>
+	@if (maySeeRuns()) {
+		<ngx-subscription-run-history></ngx-subscription-run-history>
+	} @else {
+		<p class="empty" data-test="history-hidden">{{ 'SUBSCRIPTIONS.RUNS.HISTORY_HIDDEN' | translate }}</p>
+	}
+}

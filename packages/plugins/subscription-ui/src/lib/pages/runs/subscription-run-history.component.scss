@@ -1,0 +1,38 @@
+@use '../../styles/subscriptions';
+
+// How much of a run under way is done. The number above it says the same.
+.track {
+  display: block;
+  height: 0.25rem;
+  max-width: 12rem;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  border-radius: 0.125rem;
+  background: var(--gauzy-active-tint, rgba(126, 126, 143, 0.2));
+}
+
+.done {
+  display: block;
+  height: 100%;
+  background: var(--color-primary-default);
+}
+
+.failures {
+  ul {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .why {
+    margin-inline-start: 0.5rem;
+    color: var(--text-hint-color);
+    overflow-wrap: anywhere;
+  }
+}
+
+.data-table tbody tr.failures {
+  border-top: 0;
+}

@@ -1,0 +1,120 @@
+$quiet: var(--gauzy-active-tint, rgba(126, 126, 143, 0.2));
+$radius: 0.25rem;
+
+:host {
+  display: block;
+  overflow-x: auto;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  color: var(--text-hint-color);
+}
+
+.map {
+  border-collapse: separate;
+  border-spacing: 0.25rem;
+  // The squares begin where the text of the page does.
+  margin: -0.25rem;
+
+  th,
+  td {
+    padding: 0;
+    font: inherit;
+    text-align: center;
+  }
+
+  tbody th {
+    padding-inline-end: 0.5rem;
+    text-align: start;
+  }
+}
+
+button {
+  display: block;
+  width: 1.75rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: $radius;
+  background: $quiet;
+  cursor: pointer;
+
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
+
+  &:focus-visible,
+  &[aria-pressed='true'] {
+    outline: 2px solid var(--text-basic-color);
+    outline-offset: 1px;
+  }
+
+  &:focus-visible {
+    outline-color: var(--color-primary-default);
+  }
+}
+
+// A shape for each outcome, so that none of them is told by its color alone: full, half full or hollow for a bill on
+// its way to being paid, cut across for one that failed, and gray for one that nobody pays.
+[data-outcome='PAID'] {
+  background: var(--color-success-default);
+}
+
+[data-outcome='INVOICED'] {
+  background: linear-gradient(to top, var(--color-warning-default) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 2px var(--color-warning-default);
+}
+
+[data-outcome='PENDING'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--color-warning-default);
+}
+
+[data-outcome='FAILED'] {
+  background: linear-gradient(
+    to bottom right,
+    var(--color-danger-default) 42%,
+    var(--background-basic-color-1) 42% 58%,
+    var(--color-danger-default) 58%
+  );
+}
+
+[data-outcome='WAIVED'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--text-hint-color);
+}
+
+[data-outcome='REFUNDED'] {
+  background: linear-gradient(to bottom right, var(--text-hint-color) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 2px var(--text-hint-color);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.swatch {
+  flex: none;
+  width: 0.875rem;
+  height: 0.625rem;
+  border-radius: 0.125rem;
+}
+
+@media (forced-colors: active) {
+  button,
+  .swatch {
+    forced-color-adjust: none;
+  }
+}

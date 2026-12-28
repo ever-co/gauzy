@@ -1,0 +1,87 @@
+<div class="page-header">
+	<h5 class="page-title">{{ 'SUBSCRIPTIONS.PLANS.TITLE' | translate }}</h5>
+	<div class="controls">
+		<nb-select
+			size="small"
+			data-test="offered-filter"
+			[attr.aria-label]="'SUBSCRIPTIONS.FIELDS.OFFERED' | translate"
+			[selected]="offered()"
+			(selectedChange)="narrow($event)"
+		>
+			@for (one of filters; track one) {
+				<nb-option [value]="one">{{ 'SUBSCRIPTIONS.PLANS.' + one | translate }}</nb-option>
+			}
+		</nb-select>
+		<button nbButton size="small" status="basic" type="button" data-test="refresh" (click)="list.load()">
+			{{ 'BUTTONS.REFRESH' | translate }}
+		</button>
+		@if (mayCreate()) {
+			<a nbButton size="small" status="primary" data-test="new-plan" [routerLink]="[home, 'new']">{{
+				'SUBSCRIPTIONS.PLANS.NEW' | translate
+			}}</a>
+		}
+	</div>
+</div>
+
+<ngx-subscription-notice
+	[refusal]="list.read.refusal()"
+	[loading]="list.read.loading() && !list.read.answer()"
+	(retry)="list.load()"
+></ngx-subscription-notice>
+
+@if (list.read.answer(); as page) {
+	@if (page.items.length) {
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[class.busy]="list.read.loading()"
+			[attr.aria-label]="'SUBSCRIPTIONS.PLANS.TITLE' | translate"
+		>
+			<table class="data-table" data-test="plans">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.PLAN' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.CODE' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.BILLS' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.PERIODS_LIMIT' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.TRIAL_DAYS' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.SETUP_FEE' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.DISCOUNT' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.OFFERED' | translate }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (plan of page.items; track plan.id) {
+						<tr [attr.data-test]="'plan-' + plan.id">
+							<th scope="row">
+								@if (mayEdit()) {
+									<a class="name" [routerLink]="[home, plan.id]">{{ plan.name }}</a>
+								} @else {
+									<span class="name">{{ plan.name }}</span>
+								}
+							</th>
+							<td class="nowrap">{{ plan.code }}</td>
+							<td>{{ format.cadence(plan) }}</td>
+							<td class="num">{{ format.quantity(plan.maxBillingCycles) }}</td>
+							<td class="num">{{ format.quantity(plan.trialDays) }}</td>
+							<td class="num">{{ format.money(plan.setupFee, plan.currency) }}</td>
+							<td class="num">{{ format.percent(plan.discountPercentage) }}</td>
+							<td>{{ (plan.isActive ? 'BUTTONS.YES' : 'BUTTONS.NO') | translate }}</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty" data-test="empty">
+			{{ (offered() === 'ANY' ? 'SUBSCRIPTIONS.PLANS.EMPTY' : 'SUBSCRIPTIONS.FILTER.NO_MATCH') | translate }}
+		</p>
+	}
+	<ngx-subscription-pager
+		[total]="page.total"
+		[offset]="list.offset()"
+		[limit]="list.pageSize"
+		(move)="list.goTo($event)"
+	></ngx-subscription-pager>
+}

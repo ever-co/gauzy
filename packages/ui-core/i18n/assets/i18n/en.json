@@ -5024,6 +5024,317 @@
 			"ERR_UPDATE_RECORD": "Unable to update Time off record"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Subscriptions",
+		"LOADING": "Loading",
+		"LIST": {
+			"EMPTY": "No subscriptions yet. A subscription appears here once a customer is put on a plan.",
+			"UNNAMED": "Subscription {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Any state",
+			"ANY_PLAN": "Any plan",
+			"ANY_CUSTOMER": "Any customer",
+			"NO_MATCH": "Nothing matches this filter"
+		},
+		"PAGER": {
+			"LABEL": "Pages",
+			"RANGE": "{{ from }}–{{ to }} of {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Not started",
+			"ACTIVE": "Active",
+			"PAUSED": "Paused",
+			"FAILED": "Payment failed",
+			"CANCELED": "Canceled",
+			"EXPIRED": "Expired"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Paid",
+			"INVOICED": "Invoiced",
+			"PENDING": "Not billed yet",
+			"FAILED": "Failed",
+			"WAIVED": "Waived",
+			"REFUNDED": "Refunded"
+		},
+		"RUN_STATUS": {
+			"PENDING": "Waiting",
+			"RUNNING": "Running",
+			"COMPLETED": "Finished",
+			"FAILED": "Stopped",
+			"COMPENSATING": "Being undone",
+			"COMPENSATED": "Undone",
+			"CANCELED": "Canceled"
+		},
+		"PERIOD": {
+			"DAILY": "Day",
+			"WEEKLY": "Week",
+			"MONTHLY": "Month",
+			"QUARTERLY": "Quarter",
+			"YEARLY": "Year"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Every day",
+				"MANY": "Every {{ count }} days"
+			},
+			"WEEKLY": {
+				"ONE": "Every week",
+				"MANY": "Every {{ count }} weeks"
+			},
+			"MONTHLY": {
+				"ONE": "Every month",
+				"MANY": "Every {{ count }} months"
+			},
+			"QUARTERLY": {
+				"ONE": "Every quarter",
+				"MANY": "Every {{ count }} quarters"
+			},
+			"YEARLY": {
+				"ONE": "Every year",
+				"MANY": "Every {{ count }} years"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Ends on {{ date }}",
+			"RESUMES_ON": "Resumes on {{ date }}",
+			"TRIAL_UNTIL": "On trial until {{ date }}",
+			"MOVES_TO": "Moves to {{ plan }} on {{ date }}",
+			"RETRY_ON": "Next attempt on {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Customer",
+			"PLAN": "Plan",
+			"STATE": "State",
+			"QUANTITY": "Quantity",
+			"NEXT_BILL": "Next bill",
+			"PERIODS_BILLED": "Periods billed",
+			"CREATED_ON": "Created on",
+			"CANCELED_ON": "Canceled on",
+			"CURRENT_PERIOD": "Current period",
+			"ITEM": "Item",
+			"UNIT_PRICE": "Unit price",
+			"PERIOD": "Billing period",
+			"AMOUNT": "Amount",
+			"DUE_ON": "Due on",
+			"PAID_ON": "Paid on",
+			"ATTEMPTS": "Attempts",
+			"ACTIONS": "Actions",
+			"NAME": "Name",
+			"CODE": "Code",
+			"DESCRIPTION": "Description",
+			"SELLS": "Product",
+			"BILLS": "Bills",
+			"INTERVAL": "Periods in one bill",
+			"PERIODS_LIMIT": "Ends after",
+			"TRIAL_DAYS": "Trial days",
+			"CURRENCY": "Currency",
+			"SETUP_FEE": "Setup fee",
+			"DISCOUNT": "Discount",
+			"DISCOUNT_PERCENT": "Discount (%)",
+			"OFFERED": "Offered",
+			"DUE_BY": "Due by",
+			"DECISION": "What happens",
+			"STARTED_ON": "Started",
+			"BILLED": "Billed",
+			"LEFT_OUT": "Left as they were",
+			"FAILED": "Failed"
+		},
+		"DETAIL": {
+			"ALL": "All subscriptions",
+			"LINES": "Lines",
+			"LINE": "Line {{ number }}",
+			"NO_LINES": "No lines, so there is nothing to bill.",
+			"HISTORY": "Billing history",
+			"NO_HISTORY": "Nothing has been billed yet.",
+			"ONLY_MONTH": "Only {{ month }}",
+			"ALL_MONTHS": "Show all months"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Bills of the last 36 months",
+			"LEGEND": "What the squares mean",
+			"NOTHING": "no bill"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Activate",
+				"TITLE": "Activate the subscription",
+				"MESSAGE": "Its first billing period begins now, or after the trial. The next billing run bills it.",
+				"DONE": "The subscription is active."
+			},
+			"PAUSE": {
+				"BUTTON": "Pause",
+				"TITLE": "Pause the subscription",
+				"MESSAGE": "Nothing is billed while it is paused.",
+				"DAY": "Resume on (optional)",
+				"DONE": "The subscription is paused."
+			},
+			"RESUME": {
+				"BUTTON": "Resume",
+				"TITLE": "Resume the subscription",
+				"MESSAGE": "It is billed again from now on.",
+				"DONE": "The subscription is active again."
+			},
+			"CANCEL": {
+				"BUTTON": "Cancel",
+				"CONFIRM": "Cancel the subscription",
+				"TITLE": "Cancel the subscription",
+				"MESSAGE": "The customer is not billed after it ends.",
+				"WHEN": "When it ends",
+				"AT_PERIOD_END": "When the current period is over ({{ date }})",
+				"NOW": "Now",
+				"DONE": "The cancellation is saved."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Undo cancellation",
+				"TITLE": "Undo the cancellation",
+				"MESSAGE": "The subscription goes on after {{ date }} and is billed as before.",
+				"DONE": "The cancellation is undone."
+			},
+			"EXPIRE": {
+				"BUTTON": "Expire",
+				"TITLE": "Expire the subscription",
+				"MESSAGE": "It ends now and cannot be started again.",
+				"DONE": "The subscription is expired."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Change plan",
+				"TITLE": "Change the plan",
+				"PLAN": "New plan",
+				"PLAN_REQUIRED": "Choose a plan",
+				"NONE": "There is no other plan in {{ currency }} to move to.",
+				"WHEN": "When the plan changes",
+				"IMMEDIATE": "Now, with the rest of this period settled",
+				"NEXT_PERIOD": "When the next period begins",
+				"CHARGED": "The plan is changed. {{ amount }} is charged for the rest of this period.",
+				"DEFERRED": "The plan is changed. {{ amount }} is taken off the next bill.",
+				"WAIVED": "The plan is changed. Nothing is charged for the rest of this period.",
+				"SCHEDULED": "The plan changes on {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Mark paid",
+				"TITLE": "Mark the period as paid",
+				"MESSAGE": "Records that {{ amount }} arrived for {{ period }}. No money is taken from the customer.",
+				"DAY": "Paid on",
+				"DONE": "The period is marked as paid."
+			},
+			"WAIVE": {
+				"BUTTON": "Waive",
+				"TITLE": "Waive the bill",
+				"MESSAGE": "The customer does not have to pay {{ amount }} for {{ period }}.",
+				"DONE": "The bill is waived."
+			},
+			"REFUND": {
+				"BUTTON": "Mark refunded",
+				"TITLE": "Mark the period as refunded",
+				"MESSAGE": "Records that {{ amount }} for {{ period }} was given back. The money itself is not sent from here.",
+				"DONE": "The period is marked as refunded."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Plans",
+			"ALL": "All plans",
+			"NEW": "New plan",
+			"EDIT": "Edit plan",
+			"EMPTY": "No plans yet. Customers subscribe to a plan, so begin by making one.",
+			"ANY": "All plans",
+			"OFFERED": "Offered",
+			"NOT_OFFERED": "Not offered",
+			"CODE_HINT": "A short name of your own, for example in reports. It cannot change while customers are on the plan.",
+			"SELLS_HINT": "The product or variant the customer pays for. Leave it empty for a plan that sells no product.",
+			"SELLS_HIDDEN": "You need permission to see the inventory to choose a product.",
+			"TIMING": "Billing",
+			"PERIODS_LIMIT_HINT": "How many periods are billed in all. Leave it empty for a plan without an end.",
+			"PRICE": "Price",
+			"SETUP_FEE_HINT": "Charged once, with the first bill.",
+			"DISCOUNT_HINT": "Taken off every bill.",
+			"OFFER": "Offer this plan to customers"
+		},
+		"RUNS": {
+			"TITLE": "Billing runs",
+			"NEW": "New billing run",
+			"HINT": "A run bills every subscription that is due. Look at what it would do first, then start it.",
+			"PREVIEW": "Preview",
+			"PREVIEW_OF": "Due by {{ date }}",
+			"SUMMARY": "To bill or end: {{ count }}. Total: {{ totals }}.",
+			"NOTHING_TO_DO": "Nothing here can be billed now.",
+			"NOTHING_DUE": "No subscription is due.",
+			"MORE": "Only the first {{ count }} are shown. Run it again for the rest.",
+			"START": {
+				"BUTTON": "Start the run",
+				"TITLE": "Start the billing run",
+				"MESSAGE": "Subscriptions to bill or end: {{ count }}. Total: {{ totals }}."
+			},
+			"STARTED": "The run has started. It is the first one in the list below.",
+			"STARTED_UNSEEN": "The run has started. The subscriptions show what it billed.",
+			"HISTORY": "Past runs",
+			"HISTORY_HIDDEN": "You need permission to view operations to see past runs and how far a run is.",
+			"NONE": "No billing runs yet.",
+			"PROGRESS": "{{ done }} of {{ total }}",
+			"SHOW_FAILURES": "Show failures",
+			"HIDE_FAILURES": "Hide failures",
+			"OFF": "Recurring billing is switched off here, or you may not bill."
+		},
+		"DECISION": {
+			"BILL": "Billed",
+			"CANCEL": "Canceled",
+			"EXPIRE": "Expired",
+			"HOLD": "Waits",
+			"SKIP": "Skipped",
+			"REFUSE": "Not taken",
+			"FAIL": "Would fail"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "All periods of the plan are billed",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Canceled for the end of the period",
+			"SUBSCRIPTION_ENDED": "The subscription has ended",
+			"SUBSCRIPTION_INVOICE_OPEN": "An earlier invoice is still open",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "The subscription has no lines to bill",
+			"SUBSCRIPTION_NOT_DUE": "Not due yet",
+			"SUBSCRIPTION_NOT_FOUND": "The subscription no longer exists",
+			"SUBSCRIPTION_NOT_STARTED": "The subscription has not started",
+			"SUBSCRIPTION_PAUSED": "The subscription is paused",
+			"SUBSCRIPTION_PERIOD_SETTLED": "The period is already settled",
+			"SUBSCRIPTION_RETRY_PENDING": "The next attempt is planned for later"
+		},
+		"DIALOG": {
+			"BACK": "Go back",
+			"WORKING": "Saving",
+			"REASON": "Reason",
+			"REASON_OPTIONAL": "Reason (optional)",
+			"REASON_REQUIRED": "Enter a reason",
+			"NOTE": "Note (optional)",
+			"DAY_TOO_EARLY": "Choose a later day",
+			"DAY_TOO_LATE": "The day cannot be in the future"
+		},
+		"NOTICE": {
+			"OFF": "Subscriptions are switched off here.",
+			"PERMISSION": "You do not have permission to see this.",
+			"NOT_FOUND": "This does not exist here, or it was removed.",
+			"FAILED": "This could not be loaded."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Somebody changed this meanwhile. The page now shows how it is; look again before you go on.",
+			"IN_PROGRESS": "This is being worked on right now. Try again in a moment.",
+			"RUN_IN_PROGRESS": "Another billing run is still under way. Start this one when it has finished.",
+			"OTHER_CURRENCY": "The plan has another currency than the subscription.",
+			"CODE_IN_USE": "The code cannot change while customers are on the plan.",
+			"CODE_TAKEN": "Another plan already has this code.",
+			"CURRENCY_IN_USE": "The currency cannot change while customers are on the plan.",
+			"HAS_SUBSCRIBERS": "Customers are still on this plan. Move or cancel their subscriptions before you stop offering it.",
+			"PLAN_NOT_OFFERED": "This plan is no longer offered.",
+			"NO_ANSWER": "There was no answer, so it may have been saved. Look at the page before you try again.",
+			"NOT_SAVED": "This was not saved.",
+			"NAME": "Enter a name",
+			"CODE": "Enter a code",
+			"CURRENCY": "Choose a currency",
+			"QUANTITY": "Enter a quantity above zero",
+			"WHOLE": "Enter a whole number",
+			"WHOLE_FROM_ONE": "Enter a whole number from 1",
+			"AMOUNT": "Enter an amount with at most {{ decimals }} decimals",
+			"PERCENT": "Enter a percentage from 0 to 100"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Tags",
 		"ADD_TAGS": "Add Tags",
