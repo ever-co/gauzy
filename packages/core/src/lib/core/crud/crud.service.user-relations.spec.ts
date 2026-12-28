@@ -1,0 +1,90 @@
+// Must stay first: loads the entity graph before an entity is read (see user.create.handler.spec.ts).
+import '../entities/internal';
+
+import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { DataSource, Table } from 'typeorm';
+import { PermissionsEnum } from '@gauzy/contracts';
+import { coreEntities } from '../entities';
+import { User } from '../entities/internal';
+import { RequestContext } from '../context';
+import { serializeAnswer } from '../interceptors/transform.interceptor';
+import { TenantAwareCrudService } from './tenant-aware-crud.service';
+
+const TIMEOUT = 5 * 60 * 1000;
+const TENANT = '3e000000-0000-4000-8000-0000000000a1';
+const USER = '3e000000-0000-4000-8000-0000000000c1';
+const INVITE = '3e000000-0000-4000-8000-0000000000d1';
+
+class UsersOfTheTenant extends TenantAwareCrudService<User> {}
+
+/** What a list of users answers of the records behind them. Over the real entities, on SQLite. */
+describe('the records behind a listed user', () => {
+	let dataSource: DataSource;
+	let users: UsersOfTheTenant;
+	let granted: PermissionsEnum[];
+
+	beforeAll(async () => {
+		dataSource = new DataSource({
+			type: 'better-sqlite3',
+			database: ':memory:',
+			entities: coreEntities,
+			synchronize: false,
+			logging: false
+		});
+		await dataSource.initialize();
+		// Only the tables these reads join exist, so the keys that point at the others are not checked
+		await dataSource.query('PRAGMA foreign_keys = OFF');
+		const { driver } = dataSource;
+		const queryRunner = dataSource.createQueryRunner();
+		for (const name of ['Tenant', 'User', 'ImageAsset', 'Invite']) {
+			await queryRunner.createTable(Table.create(dataSource.getMetadata(name), driver));
+		}
+
+		await dataSource.getRepository('Tenant').insert({ id: TENANT, name: 'Own' });
+		await dataSource.getRepository('User').insert({ id: USER, tenantId: TENANT, email: 'marie@example.com' });
+		await dataSource.getRepository('Invite').insert({
+			id: INVITE,
+			tenantId: TENANT,
+			email: 'marie@example.com',
+			status: 'INVITED',
+			token: 'token-of-the-invitation',
+			code: 'CODE42',
+			userId: USER
+		});
+
+		users = new UsersOfTheTenant(dataSource.getRepository(User), {} as never);
+	}, TIMEOUT);
+
+	afterAll(async () => {
+		if (dataSource?.isInitialized) {
+			await dataSource.destroy();
+		}
+	});
+
+	beforeEach(() => {
+		granted = [];
+		jest.spyOn(RequestContext, 'currentRequestContext').mockReturnValue({ _req: {} } as never);
+		jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: 'reader', tenantId: TENANT } as never);
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+		jest.spyOn(RequestContext, 'hasRoles').mockReturnValue(false);
+		jest.spyOn(RequestContext, 'hasPermission').mockImplementation((permission: PermissionsEnum) =>
+			granted.includes(permission)
+		);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	/** The first user of the list, as its caller receives it. */
+	async function answerOf(relations: string[]): Promise<any> {
+		const list = await users.findAll({ relations } as never);
+		const handler = { getHandler: () => answerOf, getClass: () => UsersOfTheTenant } as unknown as ExecutionContext;
+		return (serializeAnswer(handler, list) as any).items[0];
+	}
+
+	describe('the invitations', () => {
+		it('are refused without the grant of the invitation list', async () => {
+			await expect(answerOf(['invites'])).rejects.toThrow(ForbiddenException);
+		});
+	});
+	});
+});

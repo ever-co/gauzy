@@ -43,6 +43,10 @@ export const TRACKED_DATA_SENSITIVE_RELATIONS: Readonly<Record<string, Sensitive
 	ExpenseCategory: {
 		expenses: PermissionsEnum.ORG_EXPENSES_VIEW
 	},
+	// The invitations a person accepted, under the grant `GET /invite` states. It is the only relation that leads to one.
+	User: {
+		invites: PermissionsEnum.ORG_INVITE_VIEW
+	},
 	// Everybody's requests under a policy its members may read.
 	TimeOffPolicy: {
 		timeOffRequests: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
