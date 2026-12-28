@@ -1,8 +1,9 @@
 import { ForbiddenException } from '@nestjs/common';
-import { EntityMetadata } from 'typeorm';
+import { EntityMetadata, RelationMetadata } from 'typeorm';
 import { RequestContext } from '../context/request-context';
 import { normalizeRelationsToPaths } from '../utils';
 import {
+	ENTITIES_WITH_UNOWNED_ROWS,
 	PUBLISHED_RELATIONS_OF_UNOWNED_ROWS,
 	SERVER_BUILT_RELATIONS_OF_UNOWNED_ROWS
 } from './unowned-row-relations.config';
@@ -107,14 +108,16 @@ function findTenantCrossing(root: EntityMetadata, path: string): TenantCrossing 
 	for (let index = 0; index < segments.length; index++) {
 		// A relation of an embedded object is known by its whole property path (`customFields.owner`)
 		const property = segments.slice(start, index + 1).join(PATH_SEPARATOR);
-		const target = targetOf(owner, property);
+		const relation = owner.findRelationWithPropertyPath(property);
+		const target = relation?.inverseEntityMetadata;
 		if (!target) {
 			continue;
 		}
 
-		const ownerIsShared = !belongsToTenant(owner) && owner.name !== TENANT_ENTITY_NAME;
-		if (ownerIsShared && belongsToTenant(target)) {
-			return { owner, path: segments.slice(start).join(PATH_SEPARATOR), startsTheRead: start === 0 };
+		const startsTheRead = start === 0;
+		const leavesSharedRow = isSharedRow(owner) || mayLeaveUnownedRow(owner, relation, startsTheRead);
+		if (leavesSharedRow && belongsToTenant(target)) {
+			return { owner, path: segments.slice(start).join(PATH_SEPARATOR), startsTheRead };
 		}
 
 		owner = target;
@@ -122,6 +125,17 @@ function findTenantCrossing(root: EntityMetadata, path: string): TenantCrossing 
 	}
 
 	return undefined;
+}
+
+/** Whether every row of an entity is shared by the tenants. */
+function isSharedRow(owner: EntityMetadata): boolean {
+	return !belongsToTenant(owner) && owner.name !== TENANT_ENTITY_NAME;
+}
+
+/** Whether a relation lists what is linked to a row that may belong to no tenant, once another row led to it. */
+function mayLeaveUnownedRow(owner: EntityMetadata, relation: RelationMetadata, startsTheRead: boolean): boolean {
+	const listsRows = relation.isManyToMany || relation.isOneToMany;
+	return !startsTheRead && listsRows && ENTITIES_WITH_UNOWNED_ROWS.has(owner.name);
 }
 
 function targetOf(owner: EntityMetadata, property: string): EntityMetadata | undefined {

@@ -9,6 +9,7 @@ import {
 	Language,
 	OrganizationLanguage,
 	Report,
+	Tag,
 	Task,
 	Tenant,
 	User
@@ -151,6 +152,30 @@ describe('relations of a row no tenant owns', () => {
 
 			expect(load(Language, ['organizationLanguages.organization'])).not.toThrow();
 			expect(read(Language, { where: { organizationLanguages: { level: 'A' } } })).not.toThrow();
+		});
+	});
+
+	describe('a tag, which may belong to no tenant and be used by all of them', () => {
+		it.each([
+			['the organizations that use it', ['tags.organizations']],
+			['the tasks that carry it', { tags: { tasks: true } }],
+			['what lies behind them', 'tags.employees.user']
+		])('refuses %s once another row led to it', (_case: string, relations: unknown) => {
+			expect(load(Task, relations)).toThrow(ForbiddenException);
+		});
+
+		it('refuses a filter and a sort on them', () => {
+			expect(read(Task, { where: { tags: { organizations: { name: 'A' } } } })).toThrow(ForbiddenException);
+			expect(read(Task, { order: { tags: { users: { email: 'ASC' } } } })).toThrow(ForbiddenException);
+		});
+
+		it('answers the tags of a row, their type and their team', () => {
+			expect(load(Task, ['tags', 'tags.tagType', 'tags.organizationTeam'])).not.toThrow();
+			expect(read(Task, { where: { tags: { name: 'A' } } })).not.toThrow();
+		});
+
+		it("answers what carries the caller's own tags, read from the tags", () => {
+			expect(load(Tag, ['employees', 'tasks', 'organizations'])).not.toThrow();
 		});
 	});
 

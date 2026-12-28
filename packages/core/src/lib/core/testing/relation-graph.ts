@@ -40,7 +40,14 @@ export function relationGraphOf(entity: Function): EntityMetadata {
 		findRelationWithPropertyPath: (propertyPath: string) => {
 			const relation = relations.find(({ propertyName }) => propertyName === propertyPath);
 			const target = targetOf(relation?.type);
-			return target ? { inverseEntityMetadata: relationGraphOf(target) } : undefined;
+			if (!target) {
+				return undefined;
+			}
+			return {
+				inverseEntityMetadata: relationGraphOf(target),
+				isManyToMany: relation.relationType === 'many-to-many',
+				isOneToMany: relation.relationType === 'one-to-many'
+			};
 		}
 	} as unknown as EntityMetadata;
 }

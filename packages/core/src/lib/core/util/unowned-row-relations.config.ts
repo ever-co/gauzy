@@ -25,3 +25,12 @@ export const PUBLISHED_RELATIONS_OF_UNOWNED_ROWS: Readonly<Record<string, readon
 export const SERVER_BUILT_RELATIONS_OF_UNOWNED_ROWS: Readonly<Record<string, readonly string[]>> = {
 	Plugin: ['subscriptions', 'subscriptions.pluginTenant']
 };
+
+/**
+ * Entities that have a `tenantId` and still hold rows without one, linked to the rows of several tenants: a seeded tag
+ * belongs to no tenant, and every tenant may put it on its records.
+ *
+ * Read from the row itself, the caller's tenant already filters them out. Reached from another row they are loaded
+ * whatever their tenant is, so what lies behind their lists (`task.tags.organizations`) is not followed.
+ */
+export const ENTITIES_WITH_UNOWNED_ROWS: ReadonlySet<string> = new Set(['Tag']);
