@@ -84,9 +84,10 @@ export async function configureRedisSession(app: any): Promise<void> {
 		try {
 			const { REDIS_HOST, REDIS_PORT } = process.env;
 
-			const url = buildRedisUrl(process.env);
+			// The sessions need no REDIS_PORT: a host without one (.env.sample leaves it empty) is on the default port.
+			const url = buildRedisUrl({ ...process.env, REDIS_PORT: REDIS_PORT || '6379' });
 			if (!url) {
-				throw new Error('neither REDIS_URL nor REDIS_HOST/REDIS_PORT are configured');
+				throw new Error('neither REDIS_URL nor REDIS_HOST is configured');
 			}
 
 			// Never log the raw URL: it carries the Redis password in its userinfo section.

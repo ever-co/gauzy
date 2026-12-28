@@ -1,9 +1,10 @@
+import * as expressSession from 'express-session';
 import { createClient } from 'redis';
 import { captureBootLogs, REDIS_ENV_KEYS } from '../core/testing/boot-logging/boot-log.fixtures';
 import { configureRedisSession } from './redis-store';
 
 jest.mock('redis', () => ({ createClient: jest.fn() }));
-jest.mock('connect-redis', () => ({ __esModule: true, default: jest.fn() }));
+jest.mock('connect-redis', () => ({ __esModule: true, RedisStore: jest.fn() }));
 jest.mock('express-session', () => jest.fn(() => jest.fn()));
 jest.mock('@gauzy/config', () => ({
 	environment: { production: false, EXPRESS_SESSION_SECRET: 'test-session-secret' }
@@ -75,12 +76,20 @@ describe('configureRedisSession credentials', () => {
 			connect: jest.fn().mockResolvedValue(undefined),
 			ping: jest.fn().mockResolvedValue('PONG')
 		});
+		(expressSession as unknown as jest.Mock).mockClear();
 		process.env.REDIS_ENABLED = 'true';
 	});
 
-	/** Configures the sessions and returns the options the Redis client was created with. */
+	/** The options the sessions were configured with, once. */
+	const sessionOptions = () => {
+		expect(expressSession).toHaveBeenCalledTimes(1);
+		return (expressSession as unknown as jest.Mock).mock.calls[0][0];
+	};
+
+	/** Configures the sessions, which must be kept in Redis, and returns the options its client was created with. */
 	const clientOptions = async () => {
 		await configureRedisSession({ use: jest.fn() });
+		expect(sessionOptions().store).toBeDefined();
 		expect(createClient).toHaveBeenCalledTimes(1);
 		return (createClient as jest.Mock).mock.calls[0][0];
 	};
@@ -119,6 +128,22 @@ describe('configureRedisSession credentials', () => {
 		});
 	});
 
+	it.each([undefined, ''])(
+		'keeps the sessions in Redis on the default port without REDIS_PORT (%p)',
+		async (port) => {
+			process.env.REDIS_HOST = 'cache.internal';
+			if (port !== undefined) process.env.REDIS_PORT = port;
+			process.env.REDIS_USER = 'default';
+			process.env.REDIS_PASSWORD = PASSWORD;
+
+			expect(await clientOptions()).toMatchObject({
+				username: 'default',
+				password: PASSWORD,
+				socket: { host: 'cache.internal', port: 6379 }
+			});
+		}
+	);
+
 	it('decodes the credentials of REDIS_URL and passes the URL on as given', async () => {
 		const url = `redis://app:${ENCODED_PASSWORD}@cache.internal:6380`;
 		process.env.REDIS_URL = url;
@@ -126,13 +151,14 @@ describe('configureRedisSession credentials', () => {
 		expect(await clientOptions()).toMatchObject({ url, username: 'app', password: PASSWORD });
 	});
 
-	it('falls back to the in-memory store when neither a URL nor a host and a port are configured', async () => {
+	it('falls back to the in-memory store when neither a URL nor a host is configured', async () => {
 		const app = { use: jest.fn() };
 
 		await configureRedisSession(app);
 
 		expect(createClient).not.toHaveBeenCalled();
 		expect(app.use).toHaveBeenCalledTimes(1);
+		expect(sessionOptions().store).toBeUndefined();
 		expect(logs.lines.some((line) => line.startsWith('Failed to initialize Redis session store:'))).toBe(true);
 	});
 });
