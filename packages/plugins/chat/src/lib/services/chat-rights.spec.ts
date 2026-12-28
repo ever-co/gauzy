@@ -18,9 +18,11 @@ jest.mock('@gauzy/core', () => {
 		parseTaskReferences: () => [],
 		RequestContext: { hasPermission: () => true }
 	};
-	return new Proxy(explicit, {
-		get: (target, name) => (name in target ? target[name as string] : function Anything() {})
-	});
+	// Any other export: a stand-in nothing here calls.
+	const anything = function Anything() {
+		return undefined;
+	};
+	return new Proxy(explicit, { get: (target, name) => (name in target ? target[name as string] : anything) });
 });
 jest.mock('@gauzy/plugin-search', () => ({ SearchService: class SearchService {} }));
 jest.mock('@gauzy/scheduler', () => ({ SchedulerQueueService: class SchedulerQueueService {} }));

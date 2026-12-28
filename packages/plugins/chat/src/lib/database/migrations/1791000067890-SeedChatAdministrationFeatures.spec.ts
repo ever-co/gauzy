@@ -97,8 +97,12 @@ describe('SeedChatAdministrationFeatures1791000067890', () => {
 			await up();
 
 			const written = (await features()).filter((row) => row['code'] !== 'FEATURE_CHAT');
-			expect(written.map(({ id, ...row }) => row)).toEqual([...CHAT_ADMINISTRATION_FEATURE_ROWS]);
-			for (const { id } of written) expect(id).toMatch(/^[0-9a-f-]{36}$/);
+			expect(written).toEqual(
+				CHAT_ADMINISTRATION_FEATURE_ROWS.map((row) => ({
+					...row,
+					id: expect.stringMatching(/^[0-9a-f-]{36}$/)
+				}))
+			);
 			expect(await toggles()).toEqual([
 				toggle('acme', 'FEATURE_CHAT', 1),
 				toggle('acme', ADMINISTRATION),
