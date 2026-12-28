@@ -113,7 +113,8 @@ export class KeyResultUpdateComponent extends TranslationBaseComponent implement
 			const { id: organizationId, tenantId } = this.store.selectedOrganization;
 			const update: IKeyResultUpdate = {
 				keyResultId: this.keyResult.id,
-				owner: this.keyResult.owner.id,
+				// An owner who was removed is not read with the key result: its id still names them.
+				owner: this.keyResult.owner?.id ?? this.keyResult.ownerId,
 				update: this.keyResult.update,
 				progress: this.keyResult.progress,
 				status: this.keyResult.status,

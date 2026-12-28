@@ -205,10 +205,16 @@ describe('GoalLeadComponent — whose time may be read', () => {
 	const read = async (options: {
 		employeeId?: string;
 		permissions?: PermissionsEnum[];
-		teams?: object[];
+		teams?: object[] | null;
 		answered?: object[];
 	}) => {
 		const { employeeId = CALLER, permissions = [], teams = [], answered = [callerLog] } = options;
+		const readTeams = async () => {
+			if (!teams) {
+				throw new Error('403');
+			}
+			return { items: teams };
+		};
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const component: any = Object.create(GoalLeadComponent.prototype);
 		Object.assign(component, {
@@ -221,7 +227,7 @@ describe('GoalLeadComponent — whose time may be read', () => {
 			},
 			timeZoneService: { currentTimeZone: 'UTC' },
 			timesheetService: { getTimeLogs: jest.fn(async () => answered) },
-			organizationTeamsService: { getAll: jest.fn(async () => ({ items: teams })) },
+			organizationTeamsService: { getAll: jest.fn(readTeams) },
 			cdr: { detectChanges: jest.fn() },
 			asked: null,
 			ready: false,
@@ -239,6 +245,14 @@ describe('GoalLeadComponent — whose time may be read', () => {
 		expect(component.person.day).toBeNull();
 		// The rest of the card is read as before.
 		expect(component.person.teamName).toBe('Team');
+		expect(component.ready).toBe(true);
+	});
+
+	it('is ready without a day when the teams cannot be read either', async () => {
+		const component = await read({ teams: null });
+
+		expect(component.timesheetService.getTimeLogs).not.toHaveBeenCalled();
+		expect(component.person).toMatchObject({ name: 'Lead', day: null, teamName: null });
 		expect(component.ready).toBe(true);
 	});
 
