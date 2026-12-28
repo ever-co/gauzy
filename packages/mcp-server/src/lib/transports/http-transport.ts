@@ -26,6 +26,7 @@ import { filterCollaborationTools, isCollaborationTool, requestScopes, runWithCo
 import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant } from '../tools/tool-group-grants';
 import { hasPrivateArguments } from '../tools/tool-metadata';
 import { isLocalCaller } from '../common/local-caller';
+import { trustProxySetting } from '../common/trust-proxy';
 import { authManager } from '../common/auth-manager';
 
 const logger = new Logger('HttpTransport');
@@ -158,16 +159,17 @@ export class HttpTransport {
 		this.app.disable('x-powered-by');
 
 		// Configure trust proxy to honor X-Forwarded-For headers from trusted proxies
-		if (this.transportConfig.trustedProxies && this.transportConfig.trustedProxies.length > 0) {
-			const normalizedProxies = this.transportConfig.trustedProxies.map((p) => p.trim()).filter(Boolean);
-			this.app.set('trust proxy', normalizedProxies);
-			logger.log(`Trust proxy enabled for: ${normalizedProxies.join(', ')}`);
-		} else if (process.env.NODE_ENV === 'production') {
+		const trustedProxies = this.transportConfig.trustedProxies ?? [];
+		const trustProxy = trustProxySetting(trustedProxies);
+		if (trustProxy !== undefined) {
+			this.app.set('trust proxy', trustProxy);
+			logger.log(`Trust proxy: ${trustProxy}`);
+		}
+		if (trustProxy !== undefined && trustedProxies.length === 0) {
 			this.securityLogger.warn(
-				'⚠️  Trusted proxies not configured in production. Trusting all proxies may allow IP spoofing.'
+				'MCP_TRUSTED_PROXIES is not set: one proxy is trusted. Behind more than one, set it to their number, ' +
+					'or all clients share one rate limit.'
 			);
-			this.app.set('trust proxy', true);
-			logger.log('Trust proxy enabled for all proxies (production mode)');
 		}
 
 		// CORS configuration
