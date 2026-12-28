@@ -29,7 +29,8 @@
 #                    GAUZY_CUSTOM_FIELDS_ENABLED, GAUZY_ADVANCED_ACCESS_ENABLED, GAUZY_REPORT_BUILDER_ENABLED,
 #                    GAUZY_INTEGRATION_HUB_ENABLED).
 #                    When the gated boot runs, a new migration under one of them that the switches-off boot did not
-#                    record is left to the gated boot (an info row), which must record it. Set to "", none is left
+#                    record is left to the gated boot (an info row), which must record it. The fresh control, given
+#                    the same switches, leaves it to the gated boot of the upgrade. Set to "", none is left
 #                    to it: every missing migration fails the switches-off check, as without the gated boot.
 #
 # Every check is written to "$RESULTS_DIR/<label>/checks.tsv" as "check<TAB>pass|fail|info<TAB>detail" for the
@@ -360,8 +361,9 @@ comm -13 "$OUT/expected.names" "$OUT/applied.names" >"$OUT/unexpected.names"
 # A gated plugin's migration (a file under GATED_MIGRATION_PATHS, and no file elsewhere of the same name) cannot run
 # with every switch off. When the gated boot below runs, one missing here is left to it ("deferred"): that boot checks
 # the whole expected.names again, so a gated migration that never runs still fails, in the "<db>-gated" column.
+# The fresh control boots with every switch off too and has no gated boot: it leaves them to the upgrade's.
 : >"$OUT/gated.names"
-if [ "$GATED" = 1 ]; then
+if [ -n "${GATED_PLUGIN_FLAGS:-}" ]; then
 	awk -F '\t' -v paths="$GATED_MIGRATION_PATHS" '
 		BEGIN { n = split(paths, prefix, " ") }
 		{ gated = 0; for (i = 1; i <= n; i++) if (index($2, prefix[i]) == 1) gated = 1 }
