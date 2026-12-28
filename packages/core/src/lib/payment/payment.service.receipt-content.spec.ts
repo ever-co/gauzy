@@ -5,9 +5,10 @@ import '../core/entities/internal';
 
 import { NotFoundException } from '@nestjs/common';
 import { TYPEORM_INVALID_WHERE_VALUES_BEHAVIOR } from '@gauzy/config';
-import { IInvoice, IPayment, LanguagesEnum } from '@gauzy/contracts';
+import { IPayment, LanguagesEnum } from '@gauzy/contracts';
 import { DataSource, EntitySchema } from 'typeorm';
 import { RequestContext } from '../core/context';
+import { Invoice } from '../invoice/invoice.entity';
 import { ColumnNumericTransformerPipe } from '../shared/pipes';
 import { PaymentService } from './payment.service';
 
@@ -40,7 +41,7 @@ const ContactSchema = new EntitySchema({
 	}
 });
 
-const InvoiceSchema = new EntitySchema<IInvoice>({
+const InvoiceSchema = new EntitySchema<Invoice>({
 	name: 'InvoiceSpecRow',
 	tableName: 'invoice_spec_row',
 	columns: {
