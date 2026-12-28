@@ -132,7 +132,7 @@ describe('DocsRecoveryService — re-enqueue job ids', () => {
 
 	describe('a file whose extraction never comes to an end', () => {
 		/** The row as the database holds it, with the updates of the sweep applied to it. */
-		const stuckRow = (overrides: Record<string, unknown> = {}) =>
+		const stuckRow = (overrides: Record<string, unknown> = {}): any =>
 			candidate(
 				{ status: DocumentStatusEnum.PROCESSING, version: 1, metadata: { ai: 'kept' }, ...overrides },
 				31
