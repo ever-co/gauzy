@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { NbAlertModule, NbButtonModule, NbCheckboxModule, NbIconModule, NbInputModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { concat, concatMap, defer, EMPTY, forkJoin, map, Observable, of, tap } from 'rxjs';
+import { catchError, concat, concatMap, defer, EMPTY, forkJoin, map, Observable, of, tap, throwError } from 'rxjs';
 import { TaxPageComponent } from '../../components/tax-page.component';
 import { TaxPeriodComponent } from '../../components/tax-period.component';
 import { TaxRowActionsComponent } from '../../components/tax-row-actions.component';
@@ -97,18 +97,39 @@ export class TaxRatesPageComponent extends TaxListPage<ITaxRate, ITaxRateDraft> 
 	/**
 	 * A rate and its parts are two requests, and the API checks one against the other: a rate that becomes a fixed one
 	 * needs its fixed part first, a rate that stops being one lets go of it after.
+	 *
+	 * With the parts of a fixed rate and still its percentage, a rate charges what nobody asked for. So everything else
+	 * the API may refuse, such as a code that is in use, is written before the parts, and they are put back when the
+	 * rate does not become a fixed one after them.
 	 */
 	protected write(draft: ITaxRateDraft, scope: ITaxScope): Observable<unknown> {
 		if (!draft.id) return this.create(draft, scope);
 		const { id } = draft;
 		const { parts, ...rate } = draft;
 		const before = this.stored;
-		const rate$ = this.amend(id, scope, rateInputBefore(before, draft), rateInput(draft)).pipe(
-			tap(() => this.noteWritten(scope, rate))
+		const from = rateInputBefore(before, draft);
+		const to = rateInput(draft);
+		const sameParts = samePartsInput(before.parts, parts);
+		const parts$ = sameParts ? EMPTY : this.writeParts(id, parts, scope);
+		if (draft.amountType !== 'FIXED' || before.amountType === 'FIXED') {
+			return concat(this.amend(id, scope, from, to).pipe(tap(() => this.noteWritten(scope, rate))), parts$);
+		}
+
+		const { amountType, percent } = before;
+		const others$ = this.amend(id, scope, from, { ...to, amountType: from.amountType, rate: from.rate }).pipe(
+			tap(() => this.noteWritten(scope, { ...rate, amountType, percent }))
 		);
-		const parts$ = samePartsInput(before.parts, parts) ? EMPTY : this.writeParts(id, parts, scope);
-		const becomesFixed = draft.amountType === 'FIXED' && before.amountType !== 'FIXED';
-		return becomesFixed ? concat(parts$, rate$) : concat(rate$, parts$);
+		const partsBack$ = sameParts ? EMPTY : this.writeParts(id, before.parts, scope);
+		const kind$ = this.amend(id, scope, from, { ...from, amountType: to.amountType, rate: to.rate }).pipe(
+			tap(() => this.noteWritten(scope, rate)),
+			catchError((error: unknown) =>
+				concat(
+					partsBack$.pipe(catchError(() => EMPTY)),
+					throwError(() => error)
+				)
+			)
+		);
+		return concat(others$, parts$, kind$);
 	}
 
 	private create(draft: ITaxRateDraft, scope: ITaxScope): Observable<unknown> {

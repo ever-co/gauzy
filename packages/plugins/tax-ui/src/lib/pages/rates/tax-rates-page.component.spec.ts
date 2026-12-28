@@ -257,6 +257,45 @@ describe('TaxRatesPageComponent', () => {
 		]);
 	});
 
+	/** Makes the open rate a fixed one of 2 CAD per unit. */
+	const makeFixed = () =>
+		page
+			.choose('amount-type', 'FIXED')
+			.click('add-part')
+			.type('part-0 fixed-amount', '2')
+			.choose('part-0 fixed-currency', 'CAD');
+
+	it('leaves the parts alone when the API refuses another change of a rate that becomes a fixed one', () => {
+		render({
+			'GET /tax-rates/pagination': listOf(rate('a')),
+			'GET /tax-rates/a/parts': [],
+			'PUT /tax-rates/a/parts': [],
+			'PUT /tax-rates/a': new Refusal(409, 'A tax rate exists with this code.')
+		});
+		page.click('row-a open').type('code', 'TAKEN');
+		makeFixed().submit();
+		expect(page.backend.writes()).toEqual([{ route: 'PUT /tax-rates/a', body: { code: 'TAKEN', ...owner } }]);
+		expect(page.text('editor')).toContain('A tax rate exists with this code.');
+	});
+
+	it('puts the parts back when the rate does not become a fixed one after them', () => {
+		render({
+			'GET /tax-rates/pagination': listOf(rate('a')),
+			'GET /tax-rates/a/parts': [part()],
+			'PUT /tax-rates/a/parts': [],
+			'PUT /tax-rates/a': new Refusal(500)
+		});
+		page.click('row-a open').click('part-0 remove-part');
+		makeFixed().submit();
+		const fixed = written({ amountType: 'FIXED', fixedAmount: 2, fixedCurrency: 'CAD' });
+		expect(page.backend.writes()).toEqual([
+			{ route: 'PUT /tax-rates/a/parts', body: { parts: [fixed] } },
+			{ route: 'PUT /tax-rates/a', body: { amountType: 'FIXED', rate: 0, ...owner } },
+			{ route: 'PUT /tax-rates/a/parts', body: { parts: [written()] } }
+		]);
+		expect(page.text('editor')).toContain('TAX_ENGINE.COMMON.SAVE_FAILED');
+	});
+
 	it('takes the fixed part from a rate only after it stopped being a fixed one', () => {
 		render({
 			'GET /tax-rates/pagination': listOf(rate('a', { amountType: 'FIXED', rate: 0 })),

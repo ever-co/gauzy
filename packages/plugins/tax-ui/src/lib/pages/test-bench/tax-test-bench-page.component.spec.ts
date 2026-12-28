@@ -30,15 +30,17 @@ const calculation: ITaxCalculation = {
 					isInclusive: false,
 					baseAmount: '100.000000',
 					amount: '5.000000',
-					postingKey: 'gst'
+					postingKey: 'gst',
+					metadata: { amountType: 'PERCENT' }
 				},
 				{
 					name: 'Bottle deposit',
-					rate: '0.000000',
+					rate: '0.075000',
 					isCompound: false,
 					isInclusive: false,
 					baseAmount: '100.000000',
-					amount: '9.975000'
+					amount: '9.975000',
+					metadata: { amountType: 'FIXED' }
 				}
 			]
 		}
@@ -149,10 +151,18 @@ describe('TaxTestBenchPageComponent', () => {
 		expect(page.text('general-rates')).toContain('TAX_ENGINE.MATCH.COUNTRY');
 	});
 
-	it('does not call a fixed amount a rate of 0%', () => {
-		render().submit('bench');
+	it('does not show the percentage of its rate for a fixed amount, nor a fixed amount for a rate of 0%', () => {
+		const [line] = calculation.lines[0].taxLines;
+		const zero = { ...line, rate: '0.000000', amount: '0.000000' };
+		let answer = calculation;
+		render({ 'POST /tax-rates/calculate': () => answer }).submit('bench');
 		expect(page.text('tax-lines')).toContain('TAX_ENGINE.RATES.FIXED');
-		expect(page.text('tax-lines')).not.toContain(' 0%');
+		expect(page.text('tax-lines')).not.toContain('7.5%');
+
+		answer = { ...calculation, lines: [{ taxLines: [zero] }] };
+		page.submit('bench');
+		expect(page.text('tax-lines')).toContain('0%');
+		expect(page.text('tax-lines')).not.toContain('TAX_ENGINE.RATES.FIXED');
 	});
 
 	it('says that the general rates do not take the regime into account', () => {

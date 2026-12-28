@@ -259,9 +259,9 @@ export class TaxTestBenchPageComponent implements OnInit {
 		this.ask$.next(this.draft());
 	}
 
-	/** A fixed amount per unit: its tax line names a rate of zero and still carries tax. */
-	protected isFixedLine({ rate, amount }: ITaxLineDraft): boolean {
-		return !Number(rate) && !!Number(amount);
+	/** A fixed amount per unit: its tax line still names the percentage of the rate, which it does not charge. */
+	protected isFixedLine({ metadata }: ITaxLineDraft): boolean {
+		return metadata?.amountType === 'FIXED';
 	}
 
 	private choices(records: ITaxRecord[]): ITaxOption<unknown>[] {

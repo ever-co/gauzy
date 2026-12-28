@@ -135,6 +135,8 @@ export interface ITaxLineDraft {
 	isInclusive: boolean;
 	baseAmount: string;
 	amount: string;
+	/** What the API notes about the part that produced the line. */
+	metadata?: { amountType?: TaxAmountType };
 }
 
 export interface ITaxCalculation {
