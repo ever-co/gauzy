@@ -8949,7 +8949,7 @@
 			"INCLUSION_REGION": "Zoals de regio bepaalt",
 			"INCLUSION_INCLUDED": "Inclusief deze belasting",
 			"INCLUSION_EXCLUDED": "Exclusief deze belasting",
-			"PRIORITY_HINT": "Tarieven voor dezelfde plaats gelden samen, het hoogste getal eerst",
+			"PRIORITY_HINT": "Tarieven voor dezelfde plaats gelden samen, het hoogste getal eerst. Samengestelde tarieven komen na de andere, het laagste getal eerst",
 			"DEFAULT": "Standaardtarief, gebruikt als geen tarief beter bij de bestemming past",
 			"IS_DEFAULT": "Standaard",
 			"COMPOUND": "Samengesteld, berekend over het bedrag plus de belastingen ervoor",
@@ -8963,6 +8963,7 @@
 		"PARTS": {
 			"TITLE": "Delen",
 			"NONE": "Zonder delen is het hele tarief één belastingregel",
+			"IDLE_SHARE": "In een vast tarief rekent een belastingregel die een aandeel in het tarief is niets. Geef die een vast bedrag per eenheid",
 			"PART": "Deel {{ number }}",
 			"ADD": "Deel toevoegen",
 			"REMOVE": "Weghalen",
@@ -9042,6 +9043,7 @@
 		},
 		"ERRORS": {
 			"REQUIRED": "Vul dit veld in",
+			"NOT_ALLOWED": "U hebt hiervoor geen toestemming",
 			"CHECK_FIELDS": "Controleer de gemarkeerde velden",
 			"PRIORITY": "Voer een geheel getal in, 0 of hoger",
 			"WINDOW": "De einddag moet na de eerste dag liggen",

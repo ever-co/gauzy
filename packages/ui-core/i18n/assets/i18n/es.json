@@ -8951,7 +8951,7 @@
 			"INCLUSION_REGION": "Según la región",
 			"INCLUSION_INCLUDED": "Incluyen este impuesto",
 			"INCLUSION_EXCLUDED": "No incluyen este impuesto",
-			"PRIORITY_HINT": "Los tipos del mismo lugar se aplican juntos, primero el número más alto",
+			"PRIORITY_HINT": "Los tipos del mismo lugar se aplican juntos, primero el número más alto. Los tipos compuestos van después de los demás, primero el número más bajo",
 			"DEFAULT": "Tipo predeterminado, se usa cuando ninguno se ajusta mejor al destino",
 			"IS_DEFAULT": "Predeterminado",
 			"COMPOUND": "Compuesto, se calcula sobre el importe más los impuestos anteriores",
@@ -8965,6 +8965,7 @@
 		"PARTS": {
 			"TITLE": "Partes",
 			"NONE": "Sin partes, todo el tipo forma una sola línea de impuesto",
+			"IDLE_SHARE": "En un tipo fijo, una línea de impuesto que es una parte del tipo no cobra nada. Asígnele un importe fijo por unidad",
 			"PART": "Parte {{ number }}",
 			"ADD": "Añadir parte",
 			"REMOVE": "Quitar",
@@ -9044,6 +9045,7 @@
 		},
 		"ERRORS": {
 			"REQUIRED": "Rellene este campo",
+			"NOT_ALLOWED": "No tiene permiso para esto",
 			"CHECK_FIELDS": "Revise los campos marcados",
 			"PRIORITY": "Escriba un número entero, 0 o más",
 			"WINDOW": "El día final debe ser posterior al primer día",

@@ -121,6 +121,7 @@ describe('TaxRegimesPageComponent', () => {
 
 	it('leaves out a deleted rate, which the API would refuse to take back', () => {
 		render({
+			'GET /tax-rates/pagination': listOf(rate('one', 'a'), rate('two'), { ...rate('gone', 'a'), deletedAt }),
 			'GET /tax-regimes/a/rates': [member('a', 'one'), member('a', 'gone')],
 			'PUT /tax-regimes/a/rates': []
 		});
@@ -128,6 +129,17 @@ describe('TaxRegimesPageComponent', () => {
 			.choose('rates', [...page.fixture.componentInstance.editing()!.rateIds, 'two'])
 			.submit();
 		expect(page.backend.writes()[0].body).toEqual({ taxRateIds: ['one', 'two'] });
+	});
+
+	it('keeps a rate that someone added to the regime after the page was read', () => {
+		render({
+			'GET /tax-regimes/a/rates': [member('a', 'one'), member('a', 'newer')],
+			'PUT /tax-regimes/a/rates': []
+		});
+		page.click('row-a open')
+			.choose('rates', [...page.fixture.componentInstance.editing()!.rateIds, 'two'])
+			.submit();
+		expect(page.backend.writes()[0].body).toEqual({ taxRateIds: ['one', 'newer', 'two'] });
 	});
 
 	it('keeps the rates of a regime for someone who may not read rates', () => {

@@ -8,7 +8,7 @@ jest.mock('@gauzy/ui-core/core', () => ({
 }));
 
 import { TaxHarness } from '../../../testing/tax-harness';
-import { ITaxRateDraft, rateDraft } from '../../tax-drafts';
+import { ITaxRateDraft, newPart, rateDraft } from '../../tax-drafts';
 import { TaxRateEditorComponent } from './tax-rate-editor.component';
 
 /** The form of a tax rate. */
@@ -82,6 +82,27 @@ describe('TaxRateEditorComponent', () => {
 		form.choose('amount-type', 'FIXED').submit();
 		expect(form.has('percent')).toBe(false);
 		expect(form.text('error-parts')).toBe('TAX_ENGINE.ERRORS.FIXED_PART');
+	});
+
+	it('warns of a tax line of a fixed rate that would charge nothing', () => {
+		render({ ...rateDraft(), name: 'Bottle deposit', taxCategoryId: 'category-1', percent: 20 });
+		form.click('add-part');
+		expect(form.has('parts-warning')).toBe(false);
+		form.choose('amount-type', 'FIXED');
+		expect(form.text('parts-warning')).toBe('TAX_ENGINE.PARTS.IDLE_SHARE');
+		form.choose('part-0 part-amount-type', 'FIXED');
+		expect(form.has('parts-warning')).toBe(false);
+		form.choose('part-0 part-amount-type', 'PERCENT').choose('part-0 part-type', 'BASE');
+		expect(form.has('parts-warning')).toBe(false);
+	});
+
+	it.each([
+		[5, false],
+		[0, true]
+	])('of a fixed rate the API holds with %i %%, a share gets the warning: %p', (percent, warned) => {
+		const parts = [newPart(50, 'FIXED'), newPart(50)];
+		render({ ...rateDraft(), id: 'rate-1', amountType: 'FIXED', percent, parts });
+		expect(form.has('parts-warning')).toBe(warned);
 	});
 
 	it('warns that a rate without a place never applies, unless it is the default one', () => {

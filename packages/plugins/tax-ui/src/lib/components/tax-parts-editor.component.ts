@@ -43,11 +43,15 @@ export class TaxPartsEditorComponent {
 	protected readonly amountTypes = AMOUNT_TYPES;
 
 	readonly parts = input.required<readonly ITaxPartDraft[]>();
+	/** The kind of the rate: a fixed one is split into fixed amounts, so its new parts start as such. */
+	readonly amountType = input<TaxAmountType>('PERCENT');
 	readonly disabled = input(false);
 	/** Whether to show what is wrong with each part. */
 	readonly showErrors = input(false);
 	/** What is wrong with the list as a whole, as a translation key. */
 	readonly error = input<string | null | undefined>(null);
+	/** What the list does that nobody expects of it, though the API takes it, as a translation key. */
+	readonly warning = input<string | null>(null);
 	readonly edit = output<ITaxPartDraft[]>();
 
 	protected readonly totals = computed(() => shareTotals(this.parts()));
@@ -58,7 +62,7 @@ export class TaxPartsEditorComponent {
 	/** A first part carries the whole rate; a later one starts with what the others leave open. */
 	add(): void {
 		const open = sumOf([100, -this.totals().positive]);
-		this.edit.emit([...this.parts(), newPart(open > 0 ? open : null)]);
+		this.edit.emit([...this.parts(), newPart(open > 0 ? open : null, this.amountType())]);
 	}
 
 	change(index: number, change: Partial<ITaxPartDraft>): void {

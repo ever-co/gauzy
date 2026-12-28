@@ -192,6 +192,9 @@
 	@if (error(); as key) {
 		<p class="error" role="alert" data-test="error-parts">{{ key | translate }}</p>
 	}
+	@if (warning(); as key) {
+		<p class="note warning" role="status" data-test="parts-warning">{{ key | translate }}</p>
+	}
 	<div class="foot">
 		@if (!disabled()) {
 			<button nbButton outline size="small" status="basic" type="button" data-test="add-part" (click)="add()">

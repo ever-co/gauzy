@@ -271,6 +271,28 @@ describe('TaxRatesPageComponent', () => {
 		]);
 	});
 
+	it('writes 0 % when a fixed rate becomes a zero rate, whatever percentage the API still holds for it', () => {
+		render({
+			'GET /tax-rates/pagination': listOf(rate('a', { amountType: 'FIXED', rate: '0.050000' })),
+			'GET /tax-rates/a/parts': [],
+			'PUT /tax-rates/a': rate('a')
+		});
+		page.click('row-a open').choose('amount-type', 'PERCENT').type('percent', '0').submit();
+		expect(page.backend.writes()).toEqual([
+			{ route: 'PUT /tax-rates/a', body: { amountType: 'PERCENT', rate: 0, ...owner } }
+		]);
+	});
+
+	it('leaves the percentage of a fixed rate alone when it stays a fixed one', () => {
+		render({
+			'GET /tax-rates/pagination': listOf(rate('a', { amountType: 'FIXED', rate: '0.050000' })),
+			'GET /tax-rates/a/parts': [part({ amountType: 'FIXED', fixedAmount: '2.000000', fixedCurrency: 'CAD' })],
+			'PUT /tax-rates/a': rate('a')
+		});
+		page.click('row-a open').type('name', 'Deposit').submit();
+		expect(page.backend.writes()).toEqual([{ route: 'PUT /tax-rates/a', body: { name: 'Deposit', ...owner } }]);
+	});
+
 	it('says so when the parts of a rate cannot be read, instead of opening it without them', () => {
 		render({
 			'GET /tax-rates/pagination': listOf(rate('a')),

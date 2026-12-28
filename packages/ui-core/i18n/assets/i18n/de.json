@@ -8945,7 +8945,7 @@
 			"INCLUSION_REGION": "Wie in der Region festgelegt",
 			"INCLUSION_INCLUDED": "Enthalten diese Steuer",
 			"INCLUSION_EXCLUDED": "Enthalten diese Steuer nicht",
-			"PRIORITY_HINT": "Sätze für denselben Ort gelten zusammen, die höchste Zahl zuerst",
+			"PRIORITY_HINT": "Sätze für denselben Ort gelten zusammen, die höchste Zahl zuerst. Kumulative Sätze folgen nach den anderen, die niedrigste Zahl zuerst",
 			"DEFAULT": "Standardsatz, wenn kein Satz genauer zum Ziel passt",
 			"IS_DEFAULT": "Standard",
 			"COMPOUND": "Kumulativ, berechnet auf den Betrag und die Steuern davor",
@@ -8959,6 +8959,7 @@
 		"PARTS": {
 			"TITLE": "Teile",
 			"NONE": "Ohne Teile ergibt der ganze Satz eine Steuerzeile",
+			"IDLE_SHARE": "In einem festen Satz berechnet eine Steuerzeile, die ein Anteil am Satz ist, nichts. Geben Sie ihr einen festen Betrag pro Einheit",
 			"PART": "Teil {{ number }}",
 			"ADD": "Teil hinzufügen",
 			"REMOVE": "Entfernen",
@@ -9038,6 +9039,7 @@
 		},
 		"ERRORS": {
 			"REQUIRED": "Füllen Sie dieses Feld aus",
+			"NOT_ALLOWED": "Sie haben keine Berechtigung dafür",
 			"CHECK_FIELDS": "Prüfen Sie die markierten Felder",
 			"PRIORITY": "Geben Sie eine ganze Zahl ab 0 ein",
 			"WINDOW": "Der Endtag muss nach dem ersten Tag liegen",

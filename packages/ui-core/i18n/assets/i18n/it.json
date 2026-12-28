@@ -8949,7 +8949,7 @@
 			"INCLUSION_REGION": "Come stabilito dalla regione",
 			"INCLUSION_INCLUDED": "Includono questa imposta",
 			"INCLUSION_EXCLUDED": "Non includono questa imposta",
-			"PRIORITY_HINT": "Le aliquote dello stesso luogo si applicano insieme, prima il numero più alto",
+			"PRIORITY_HINT": "Le aliquote dello stesso luogo si applicano insieme, prima il numero più alto. Le aliquote composte vengono dopo le altre, prima il numero più basso",
 			"DEFAULT": "Aliquota predefinita, usata quando nessuna corrisponde meglio alla destinazione",
 			"IS_DEFAULT": "Predefinita",
 			"COMPOUND": "Composta, calcolata sull’importo più le imposte precedenti",
@@ -8963,6 +8963,7 @@
 		"PARTS": {
 			"TITLE": "Parti",
 			"NONE": "Senza parti l’intera aliquota è una sola riga d’imposta",
+			"IDLE_SHARE": "In un’aliquota fissa una riga d’imposta che è una quota dell’aliquota non addebita nulla. Assegnale un importo fisso per unità",
 			"PART": "Parte {{ number }}",
 			"ADD": "Aggiungi parte",
 			"REMOVE": "Rimuovi",
@@ -9042,6 +9043,7 @@
 		},
 		"ERRORS": {
 			"REQUIRED": "Compila questo campo",
+			"NOT_ALLOWED": "Non hai l’autorizzazione per questa operazione",
 			"CHECK_FIELDS": "Controlla i campi segnalati",
 			"PRIORITY": "Inserisci un numero intero, 0 o più",
 			"WINDOW": "Il giorno finale deve seguire il primo giorno",

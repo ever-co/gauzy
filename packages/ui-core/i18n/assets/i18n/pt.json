@@ -10158,7 +10158,7 @@
 			"INCLUSION_REGION": "Conforme a região",
 			"INCLUSION_INCLUDED": "Incluem este imposto",
 			"INCLUSION_EXCLUDED": "Não incluem este imposto",
-			"PRIORITY_HINT": "As alíquotas do mesmo lugar são aplicadas juntas, primeiro o número mais alto",
+			"PRIORITY_HINT": "As alíquotas do mesmo lugar são aplicadas juntas, primeiro o número mais alto. As alíquotas compostas vêm depois das outras, primeiro o número mais baixo",
 			"DEFAULT": "Alíquota padrão, usada quando nenhuma corresponde melhor ao destino",
 			"IS_DEFAULT": "Padrão",
 			"COMPOUND": "Composta, calculada sobre o valor mais os impostos anteriores",
@@ -10172,6 +10172,7 @@
 		"PARTS": {
 			"TITLE": "Partes",
 			"NONE": "Sem partes, a alíquota inteira é uma única linha de imposto",
+			"IDLE_SHARE": "Em uma alíquota fixa, uma linha de imposto que é parcela da alíquota não cobra nada. Dê a ela um valor fixo por unidade",
 			"PART": "Parte {{ number }}",
 			"ADD": "Adicionar parte",
 			"REMOVE": "Remover",
@@ -10251,6 +10252,7 @@
 		},
 		"ERRORS": {
 			"REQUIRED": "Preencha este campo",
+			"NOT_ALLOWED": "Você não tem permissão para isso",
 			"CHECK_FIELDS": "Verifique os campos marcados",
 			"PRIORITY": "Digite um número inteiro, 0 ou mais",
 			"WINDOW": "O dia final deve ser depois do primeiro dia",

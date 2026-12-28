@@ -10154,7 +10154,7 @@
 			"INCLUSION_REGION": "按区域设置",
 			"INCLUSION_INCLUDED": "包含此税",
 			"INCLUSION_EXCLUDED": "不包含此税",
-			"PRIORITY_HINT": "匹配同一地点的税率会同时适用，数字最大的在前",
+			"PRIORITY_HINT": "匹配同一地点的税率会同时适用，数字最大的在前。复合税率排在其他税率之后，数字最小的在前",
 			"DEFAULT": "默认税率，在没有税率更符合目的地时使用",
 			"IS_DEFAULT": "默认",
 			"COMPOUND": "复合税，按金额加上之前的税款计算",
@@ -10168,6 +10168,7 @@
 		"PARTS": {
 			"TITLE": "组成部分",
 			"NONE": "没有组成部分时，整个税率为一行税款",
+			"IDLE_SHARE": "在固定金额税率中，按税率份额计算的税款行不会收取任何金额。请为其设置每单位固定金额",
 			"PART": "第 {{ number }} 部分",
 			"ADD": "添加部分",
 			"REMOVE": "移除",
@@ -10247,6 +10248,7 @@
 		},
 		"ERRORS": {
 			"REQUIRED": "请填写此字段",
+			"NOT_ALLOWED": "您没有此权限",
 			"CHECK_FIELDS": "请检查标出的字段",
 			"PRIORITY": "请输入 0 或更大的整数",
 			"WINDOW": "结束日必须晚于第一天",

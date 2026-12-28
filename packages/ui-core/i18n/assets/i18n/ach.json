@@ -7947,7 +7947,7 @@
 			"INCLUSION_REGION": "As the region sets",
 			"INCLUSION_INCLUDED": "Include this tax",
 			"INCLUSION_EXCLUDED": "Do not include this tax",
-			"PRIORITY_HINT": "Rates that match the same place apply together, the highest number first",
+			"PRIORITY_HINT": "Rates that match the same place apply together, the highest number first. Compound rates come after the others, the lowest number first",
 			"DEFAULT": "Default rate, used when no rate matches the destination more closely",
 			"IS_DEFAULT": "Default",
 			"COMPOUND": "Compound, charged on the amount plus the taxes before it",
@@ -7961,6 +7961,7 @@
 		"PARTS": {
 			"TITLE": "Parts",
 			"NONE": "Without parts the whole rate is one tax line",
+			"IDLE_SHARE": "In a fixed rate a tax line that is a share of the rate charges nothing. Give it a fixed amount per unit instead",
 			"PART": "Part {{ number }}",
 			"ADD": "Add part",
 			"REMOVE": "Remove",
@@ -8040,6 +8041,7 @@
 		},
 		"ERRORS": {
 			"REQUIRED": "Fill in this field",
+			"NOT_ALLOWED": "You do not have permission for this",
 			"CHECK_FIELDS": "Check the marked fields",
 			"PRIORITY": "Enter a whole number, 0 or more",
 			"WINDOW": "The end day must be after the first day",

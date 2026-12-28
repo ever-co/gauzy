@@ -8946,7 +8946,7 @@
 			"INCLUSION_REGION": "Selon la région",
 			"INCLUSION_INCLUDED": "Incluent cette taxe",
 			"INCLUSION_EXCLUDED": "N’incluent pas cette taxe",
-			"PRIORITY_HINT": "Les taux du même lieu s’appliquent ensemble, le nombre le plus élevé d’abord",
+			"PRIORITY_HINT": "Les taux du même lieu s’appliquent ensemble, le nombre le plus élevé d’abord. Les taux composés viennent après les autres, le nombre le plus bas d’abord",
 			"DEFAULT": "Taux par défaut, utilisé quand aucun taux ne correspond mieux à la destination",
 			"IS_DEFAULT": "Par défaut",
 			"COMPOUND": "Composé, calculé sur le montant et les taxes précédentes",
@@ -8960,6 +8960,7 @@
 		"PARTS": {
 			"TITLE": "Parties",
 			"NONE": "Sans parties, le taux entier forme une seule ligne de taxe",
+			"IDLE_SHARE": "Dans un taux fixe, une ligne de taxe qui est une part du taux ne facture rien. Donnez-lui un montant fixe par unité",
 			"PART": "Partie {{ number }}",
 			"ADD": "Ajouter une partie",
 			"REMOVE": "Retirer",
@@ -9039,6 +9040,7 @@
 		},
 		"ERRORS": {
 			"REQUIRED": "Remplissez ce champ",
+			"NOT_ALLOWED": "Vous n’avez pas l’autorisation pour cela",
 			"CHECK_FIELDS": "Vérifiez les champs signalés",
 			"PRIORITY": "Saisissez un nombre entier, 0 ou plus",
 			"WINDOW": "Le jour de fin doit suivre le premier jour",

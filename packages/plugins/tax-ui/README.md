@@ -14,7 +14,7 @@ but not change it opens every form locked.
 
 - **Rates** are edited as percentages; the API stores fractions. The parts of a rate are written as one list, and their
   shares have to add up to 100%. A rate that becomes a fixed one gets its fixed part first, because the API checks one
-  against the other.
+  against the other. A share of a fixed rate charges nothing, so the form warns about a tax line that is one.
 - **Regimes** need at least one rate. A rate that is in a regime applies only to documents of that regime, and the form
   names the rates a save would narrow like that.
 - **Test bench** asks the routes that exist (`POST /tax-regimes/resolve`, `/tax-rates/resolve`, `/tax-rates/calculate`)

@@ -17,6 +17,7 @@ import {
 	partsInput,
 	rateDraft,
 	rateInput,
+	rateInputBefore,
 	samePartsInput,
 	statedMembers
 } from '../../tax-drafts';
@@ -102,7 +103,7 @@ export class TaxRatesPageComponent extends TaxListPage<ITaxRate, ITaxRateDraft> 
 		const { id } = draft;
 		const { parts, ...rate } = draft;
 		const before = this.stored;
-		const rate$ = this.amend(id, scope, rateInput(before), rateInput(draft)).pipe(
+		const rate$ = this.amend(id, scope, rateInputBefore(before, draft), rateInput(draft)).pipe(
 			tap(() => this.noteWritten(scope, rate))
 		);
 		const parts$ = samePartsInput(before.parts, parts) ? EMPTY : this.writeParts(id, parts, scope);

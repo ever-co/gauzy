@@ -9,6 +9,7 @@ import { TaxPartsEditorComponent } from '../../components/tax-parts-editor.compo
 import { TaxScopeFieldsComponent } from '../../components/tax-scope-fields.component';
 import { ITaxOption, TaxSelectComponent } from '../../components/tax-select.component';
 import {
+	hasIdleShare,
 	ITaxRateDraft,
 	rateErrors,
 	TaxFieldErrors,
@@ -66,6 +67,10 @@ export class TaxRateEditorComponent extends TaxEditor<ITaxRateDraft, TaxRateFiel
 	/** A rate without a place no document asks for is found only as the default one. */
 	protected readonly unreachable = computed(() =>
 		this.draft().isDefault || zoneIsReachable(this.draft()) ? null : 'TAX_ENGINE.RATES.UNREACHABLE'
+	);
+
+	protected readonly idleShare = computed(() =>
+		hasIdleShare(this.draft(), this.value()) ? 'TAX_ENGINE.PARTS.IDLE_SHARE' : null
 	);
 
 	protected check(draft: ITaxRateDraft): TaxFieldErrors<TaxRateField> {

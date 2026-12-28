@@ -48,6 +48,13 @@ describe('TaxPartsEditorComponent', () => {
 		expect(parts[1].share).toBe(14.3);
 	});
 
+	it('starts a part of a fixed rate as a fixed amount: a share of such a rate charges nothing', () => {
+		render([], { amountType: 'FIXED' });
+		editor.click('add-part');
+		expect(parts).toEqual([newPart(100, 'FIXED')]);
+		expect(editor.has('part-0 fixed-amount')).toBe(true);
+	});
+
 	it('changes one part and leaves the others alone', () => {
 		render([newPart(60), newPart(40)]);
 		editor.type('part-1 base', '30').type('part-1 part-label', 'Local').type('part-1 posting-key', 'vat-local');

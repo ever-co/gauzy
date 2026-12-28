@@ -22,6 +22,13 @@ describe('what a refused tax request says', () => {
 		);
 	});
 
+	it('does not show what the API answers before a route runs: that is written for a developer', () => {
+		expect(refusalText(refusal(403, 'Forbidden resource'), 'KEY')).toBe('TAX_ENGINE.ERRORS.NOT_ALLOWED');
+		expect(refusalText(refusal(404, 'Cannot PUT /api/tax-rates/1'), 'KEY')).toBe('TAX_ENGINE.COMMON.UNAVAILABLE');
+		expect(refusalText(refusal(403, 'Not in this organization.'), 'KEY')).toBe('Not in this organization.');
+		expect(refusalText(refusal(404, 'The tax rate was not found.'), 'KEY')).toBe('The tax rate was not found.');
+	});
+
 	it('uses its own words when the API gave no reason, or failed', () => {
 		expect(refusalText(refusal(400), 'KEY')).toBe('KEY');
 		expect(refusalText(refusal(500, 'Internal server error'), 'KEY')).toBe('KEY');

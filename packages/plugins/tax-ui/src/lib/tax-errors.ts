@@ -6,6 +6,10 @@ export type TaxPageView = 'loading' | 'ready' | 'unavailable' | 'forbidden' | 'e
 /** The code the API puts before some refusals (`TAX_REGIME_EMPTY: the tax regime …`). */
 const REFUSAL_CODE = /^[A-Z][A-Z0-9_]+:\s*/;
 
+/** What the API answers before a route runs: to a user without its permission, and while its feature is off. */
+const FORBIDDEN = 'Forbidden resource';
+const NO_ROUTE = /^Cannot [A-Z]+ \//;
+
 function statusOf(error: unknown): number {
 	return (error as HttpErrorResponse | undefined)?.status ?? 0;
 }
@@ -36,6 +40,8 @@ export function refusalText(error: unknown, fallbackKey: string): string {
 	const message: unknown = (error as HttpErrorResponse | undefined)?.error?.message;
 	const text = (Array.isArray(message) ? message.join('. ') : typeof message === 'string' ? message : '').trim();
 	if (!text || status < 400 || status >= 500) return fallbackKey;
+	if (status === 403 && text === FORBIDDEN) return 'TAX_ENGINE.ERRORS.NOT_ALLOWED';
+	if (status === 404 && NO_ROUTE.test(text)) return 'TAX_ENGINE.COMMON.UNAVAILABLE';
 	const reason = text.replace(REFUSAL_CODE, '');
 	return reason.charAt(0).toUpperCase() + reason.slice(1);
 }

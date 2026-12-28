@@ -8948,7 +8948,7 @@
 			"INCLUSION_REGION": "Zgodnie z ustawieniem regionu",
 			"INCLUSION_INCLUDED": "Zawierają ten podatek",
 			"INCLUSION_EXCLUDED": "Nie zawierają tego podatku",
-			"PRIORITY_HINT": "Stawki dla tego samego miejsca działają razem, najpierw najwyższa liczba",
+			"PRIORITY_HINT": "Stawki dla tego samego miejsca działają razem, najpierw najwyższa liczba. Stawki złożone są po pozostałych, najpierw najniższa liczba",
 			"DEFAULT": "Stawka domyślna, używana, gdy żadna nie pasuje lepiej do miejsca docelowego",
 			"IS_DEFAULT": "Domyślna",
 			"COMPOUND": "Złożona, liczona od kwoty i wcześniejszych podatków",
@@ -8962,6 +8962,7 @@
 		"PARTS": {
 			"TITLE": "Części",
 			"NONE": "Bez części cała stawka to jedna pozycja podatku",
+			"IDLE_SHARE": "W stawce stałej pozycja podatku będąca udziałem w stawce nic nie nalicza. Podaj dla niej stałą kwotę za jednostkę",
 			"PART": "Część {{ number }}",
 			"ADD": "Dodaj część",
 			"REMOVE": "Usuń",
@@ -9041,6 +9042,7 @@
 		},
 		"ERRORS": {
 			"REQUIRED": "Wypełnij to pole",
+			"NOT_ALLOWED": "Nie masz do tego uprawnień",
 			"CHECK_FIELDS": "Sprawdź zaznaczone pola",
 			"PRIORITY": "Wpisz liczbę całkowitą, 0 lub więcej",
 			"WINDOW": "Dzień końcowy musi przypadać po pierwszym dniu",

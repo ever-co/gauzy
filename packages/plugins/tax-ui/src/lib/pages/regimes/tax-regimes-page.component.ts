@@ -38,8 +38,10 @@ export class TaxRegimesPageComponent extends TaxListPage<ITaxRegime, ITaxRegimeD
 	protected readonly resource = this.api.regimes;
 	protected readonly editPermission = PermissionsEnum.TAX_REGIMES_EDIT;
 
+	/** Every rate that was read, the deleted ones too. */
+	private readonly allRates = signal<ITaxRate[]>([]);
 	/** The live rates: the API takes no deleted one into a regime. */
-	protected readonly rates = signal<ITaxRate[]>([]);
+	protected readonly rates = computed(() => this.allRates().filter(({ deletedAt }) => !deletedAt));
 	/** The rates of each regime, by name. */
 	private readonly rateNames = computed(() => {
 		const names = new Map<ID, string[]>();
@@ -57,7 +59,7 @@ export class TaxRegimesPageComponent extends TaxListPage<ITaxRegime, ITaxRegimeD
 			regimes: this.resource.all(scope),
 			rates: readable(this.api.rates.all(scope, ['regimeMemberships']))
 		}).pipe(
-			tap(({ rates }) => this.rates.set(rates.filter(({ deletedAt }) => !deletedAt))),
+			tap(({ rates }) => this.allRates.set(rates)),
 			map(({ regimes }) => regimes)
 		);
 	}
@@ -66,9 +68,10 @@ export class TaxRegimesPageComponent extends TaxListPage<ITaxRegime, ITaxRegimeD
 		const members$ = regime ? this.api.regimeRates(regime.id as ID) : of([]);
 		return members$.pipe(
 			map((members) => {
-				const live = new Set(this.rates().map(({ id }) => id));
-				// Without the permission to read rates every member is kept as it is, unnamed.
-				const ids = members.map(({ taxRateId }) => taxRateId).filter((id) => !live.size || live.has(id));
+				const deleted = new Set(this.allRates().flatMap(({ id, deletedAt }) => (deletedAt ? [id] : [])));
+				// A member that is no rate this page knows is kept, unnamed: it is newer than the list, or the user may
+				// not read rates. Left out, a save of the list would take it from the regime.
+				const ids = members.map(({ taxRateId }) => taxRateId).filter((id) => !deleted.has(id));
 				return regimeDraft(regime, ids);
 			})
 		);

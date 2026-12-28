@@ -207,12 +207,12 @@ export function categoryErrors(draft: ITaxCategoryDraft): TaxFieldErrors<'name' 
 */
 
 /** A new part: the whole rate on the whole amount, which is what a rate without parts is. */
-export function newPart(share: number | null = 100): ITaxPartDraft {
+export function newPart(share: number | null = 100, amountType: TaxAmountType = 'PERCENT'): ITaxPartDraft {
 	return {
 		partType: 'TAX',
 		share,
 		base: 100,
-		amountType: 'PERCENT',
+		amountType,
 		fixedAmount: null,
 		fixedCurrency: null,
 		postingKey: '',
@@ -305,6 +305,15 @@ export function rateInput(draft: ITaxRateDraft): TaxInput<ITaxRate> {
 	};
 }
 
+/**
+ * The members of a rate an edit starts from. The form reads a fixed rate as one of 0 %, whatever percentage the API
+ * still holds for it, so an edit that changes the kind of a rate states the percentage again.
+ */
+export function rateInputBefore(stored: ITaxRateDraft, draft: ITaxRateDraft): TaxInput<ITaxRate> {
+	const input = rateInput(stored);
+	return stored.amountType === draft.amountType ? input : { ...input, rate: undefined };
+}
+
 export type TaxRateField = SharedField | 'taxCategoryId' | 'percent' | 'parts';
 
 export function rateErrors(draft: ITaxRateDraft): TaxFieldErrors<TaxRateField> {
@@ -346,6 +355,15 @@ export function shareTotals(parts: readonly ITaxPartDraft[]): { positive: number
 		positive: sumOf(shares.filter((share) => share > 0)),
 		negative: sumOf(shares.filter((share) => share < 0))
 	};
+}
+
+/**
+ * Whether a fixed rate has a tax line that charges nothing: a share of its percentage, which the form writes as 0. A rate
+ * the API already holds as a fixed one with a percentage keeps that percentage, and its shares charge it.
+ */
+export function hasIdleShare(draft: ITaxRateDraft, stored: ITaxRateDraft): boolean {
+	if (draft.amountType !== 'FIXED' || (stored.amountType === 'FIXED' && !!stored.percent)) return false;
+	return draft.parts.some(({ partType, amountType }) => partType === 'TAX' && amountType === 'PERCENT');
 }
 
 /** What keeps the API from taking the list as a whole, as a translation key. */
