@@ -426,9 +426,7 @@ function writtenFields(item: BulkItemRequest<unknown>): Record<string, unknown> 
 		return {};
 	}
 
-	const { op: _op, ...fields } = item as Record<string, unknown>;
-
-	return fields;
+	return Object.fromEntries(Object.entries(item).filter(([field]) => field !== 'op'));
 }
 
 /**
