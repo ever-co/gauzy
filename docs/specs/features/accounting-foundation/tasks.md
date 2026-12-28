@@ -73,9 +73,11 @@
       `GAUZY_MIGRATION_TEST_MYSQL_URL` names an empty database. `parentKey`, `codeKey`, `path` and `depth` are written by
       the account service of T15; a tenant import gives the accounts new ids and leaves `parentId` empty in one it reads
       before its parent, so T15 also writes the tree again after one. SQLite and MySQL can refuse to delete an
-      organization that still has accounts, so T15 removes its chart first. Migration
-      `1791000072190-SeedAccountingFeature.ts` writes the `FEATURE_ACCOUNTING` catalogue row, switched off for each
-      tenant.
+      organization that still has accounts, so T15 removes its chart first. Before T15 writes accounts, the shared tenant
+      archive (`packages/core/src/lib/export-import`) has to carry JSON columns, which it now writes as
+      `[object Object]`, and a clean import has to delete the rows that name a row before that row, or an archive of the
+      chart alone is refused. Migration `1791000072190-SeedAccountingFeature.ts` writes the `FEATURE_ACCOUNTING`
+      catalogue row, switched off for each tenant.
 - [x] **T9** (parallel). Contracts for dimensions (dimension, value, set, rule, default, split, proposal, seasonal
       distribution, opening balance, validation result) in `accounting.model.ts`. Files:
       `packages/contracts/src/lib/accounting.model.ts`. Test: `packages/contracts/src/lib/accounting.model.spec.ts`.
