@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { FindOptionsWhere } from 'typeorm';
 import { DEFAULT_CHANGELOG_PLATFORM, IChangelog, IPagination } from '@gauzy/contracts';
-import { CrudService } from '@gauzy/core';
+import { CrudService, LegacyFindManyOptions } from '@gauzy/core';
 import { Changelog } from './changelog.entity';
 import { TypeOrmChangelogRepository } from './repository/type-orm-changelog.repository';
 import { MikroOrmChangelogRepository } from './repository/mikro-orm-changelog.repository';
@@ -56,9 +56,7 @@ export class ChangelogService extends CrudService<Changelog> {
 	 * @param options The page, as the caller asked for it.
 	 * @returns The entries, without any linked row.
 	 */
-	public async paginate(
-		options?: Parameters<CrudService<Changelog>['paginate']>[0]
-	): Promise<IPagination<Changelog>> {
+	public async paginate(options?: LegacyFindManyOptions<Changelog>): Promise<IPagination<Changelog>> {
 		return await super.paginate({
 			where: this.ownColumnsOf(options?.where),
 			order: this.ownColumnsOf(options?.order),
