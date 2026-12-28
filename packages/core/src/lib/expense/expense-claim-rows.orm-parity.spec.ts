@@ -110,6 +110,35 @@ describe('the lines of an expense claim, on TypeORM and on MikroORM', () => {
 			? orm.em.getPlatform().processDateProperty(date)
 			: date.toISOString().replace('T', ' ').replace('Z', '');
 
+	/** Puts the rows of every case in place of whatever a case before left, dated as the ORM named writes a date. */
+	const storeRows = async (ormType: Orm): Promise<void> => {
+		await dataSource.query('DELETE FROM "expense"');
+		const values = { currency: 'EUR', valueDate: storedDate(ormType, VALUE_DATE), projectId: PROJECT };
+		for (const { split, approvalState, ...row } of ROWS) {
+			await insert('expense', {
+				...values,
+				...row,
+				tenantId: TENANT,
+				organizationId: ORG,
+				employeeId: split ? null : MARIE,
+				categoryId: CATEGORY,
+				vendorId: VENDOR,
+				splitExpense: split ? 1 : 0,
+				...(approvalState ? { approvalState, source: 'CLAIM', expenseClaimId: CLAIM } : {})
+			});
+		}
+		const foreign = { ...values, tenantId: OTHER_TENANT, organizationId: OTHER_ORG, splitExpense: 0 };
+		await insert('expense', { ...foreign, id: FOREIGN_DIRECT, amount: 1024 });
+		await insert('expense', {
+			...foreign,
+			id: FOREIGN_APPROVED,
+			amount: 2048,
+			approvalState: 'APPROVED',
+			source: 'CLAIM',
+			expenseClaimId: CLAIM
+		});
+	};
+
 	/**
 	 * Dates every expense in the spelling the report compares with. The report states its range as text on SQLite, on
 	 * both ORMs, and text is never within the numbers MikroORM stores there; a database with a date type has one
@@ -289,31 +318,7 @@ describe('the lines of an expense claim, on TypeORM and on MikroORM', () => {
 
 	describe.each(ORMS)('on %s', (ormType) => {
 		beforeEach(async () => {
-			await dataSource.query('DELETE FROM "expense"');
-			const values = { currency: 'EUR', valueDate: storedDate(ormType, VALUE_DATE), projectId: PROJECT };
-			for (const { split, approvalState, ...row } of ROWS) {
-				await insert('expense', {
-					...values,
-					...row,
-					tenantId: TENANT,
-					organizationId: ORG,
-					employeeId: split ? null : MARIE,
-					categoryId: CATEGORY,
-					vendorId: VENDOR,
-					splitExpense: split ? 1 : 0,
-					...(approvalState ? { approvalState, source: 'CLAIM', expenseClaimId: CLAIM } : {})
-				});
-			}
-			const foreign = { ...values, tenantId: OTHER_TENANT, organizationId: OTHER_ORG, splitExpense: 0 };
-			await insert('expense', { ...foreign, id: FOREIGN_DIRECT, amount: 1024 });
-			await insert('expense', {
-				...foreign,
-				id: FOREIGN_APPROVED,
-				amount: 2048,
-				approvalState: 'APPROVED',
-				source: 'CLAIM',
-				expenseClaimId: CLAIM
-			});
+			await storeRows(ormType);
 
 			const user = { id: USER, tenantId: TENANT, lastOrganizationId: ORG, employeeId: MARIE };
 			jest.spyOn(loaded.RequestContext, 'currentUser').mockReturnValue(user);
@@ -654,6 +659,7 @@ describe('the lines of an expense claim, on TypeORM and on MikroORM', () => {
 	});
 
 	it('keeps the columns in the tenant export, which copies every row whatever its state', async () => {
+		await storeRows('typeorm');
 		const repository = dataSource.getRepository(loaded.Expense);
 		const columns = repository.metadata.columns.map((column: Row) => column.propertyName);
 
