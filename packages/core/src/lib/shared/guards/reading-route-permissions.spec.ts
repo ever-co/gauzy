@@ -1,0 +1,590 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import * as ts from 'typescript';
+
+/**
+ * Every GET route of core and the plugins that states no permission is named here, with a reason.
+ *
+ * `PermissionGuard.canActivate()` answers `true` when a route carries no permission metadata, so a read that
+ * forgets `@Permissions(...)` is served to every signed-in member of the tenant, VIEWER and CANDIDATE included.
+ * `CrudController` and `CrudFactory` declare four reads with no guard and no permission (`GET /count`,
+ * `GET /pagination`, `GET /` and `GET /:id`), and Nest exposes them on EVERY subclass that does not override them.
+ *
+ * `mutating-route-permissions.spec.ts` holds the writes to the same rule. This suite covers the reads: it parses the
+ * controllers' sources, for the reason given there, and fails when a new read has no permission and is on neither
+ * list below.
+ *
+ * A route counts as GATED when the permission metadata `PermissionGuard` resolves is non-empty (the handler's, else
+ * the class's), or when it is opened another way on purpose: `@Public()`, or `@Roles()` with a `RoleGuard` in its
+ * chain. That a stated permission is really checked is what `declared-permissions-enforced.spec.ts` asserts.
+ *
+ *   - `DELIBERATELY_OPEN`: reviewed, and open by design. The reason says what bounds the answer.
+ *   - `AWAITING_TRIAGE`: the inventory of 2026-12-28. Any member of the tenant reaches these routes and nobody has
+ *     decided yet whether that is right. A route leaves this list when it gets a permission, or moves to the list
+ *     above with a reason. Nothing may be ADDED here.
+ */
+
+const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([]);
+
+const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
+	// ── people and organizations ──
+	'ActivityLogController.getActivityLogs',
+	'AppointmentEmployeesController.findAll',
+	'AppointmentEmployeesController.findByAppointmentId',
+	'AppointmentEmployeesController.findById',
+	'AppointmentEmployeesController.findEmployeeAppointments',
+	'AppointmentEmployeesController.getCount',
+	'AppointmentEmployeesController.pagination',
+	'AvailabilitySlotsController.findAll',
+	'AvailabilitySlotsController.findById',
+	'AvailabilitySlotsController.getCount',
+	'AvailabilitySlotsController.pagination',
+	'CommentController.findAll',
+	'CommentController.findById',
+	'CommentController.getCount',
+	'CommentController.pagination',
+	'ContactController.findAll',
+	'ContactController.findById',
+	'ContactController.getCount',
+	'ContactController.pagination',
+	'EmployeeAppointmentController.decodeToken',
+	'EmployeeAppointmentController.findAll',
+	'EmployeeAppointmentController.findById',
+	'EmployeeAppointmentController.findInvitations',
+	'EmployeeAppointmentController.getCount',
+	'EmployeeAppointmentController.pagination',
+	'EmployeeAppointmentController.signAppointment',
+	'EmployeeLevelController.findAll',
+	'EmployeeLevelController.findById',
+	'EmployeeLevelController.getCount',
+	'EmployeeLevelController.pagination',
+	'EmployeeNotificationSettingController.findAll',
+	'EmployeeNotificationSettingController.findById',
+	'EmployeeNotificationSettingController.getCount',
+	'EmployeeNotificationSettingController.pagination',
+	'EmployeeNotificationController.findAll',
+	'EmployeeNotificationController.findById',
+	'EmployeeNotificationController.getCount',
+	'EmployeeNotificationController.pagination',
+	'EmployeeRecentVisitController.getEmployeeRecentVisits',
+	'EmployeeSettingController.findAll',
+	'EmployeeSettingController.findById',
+	'EmployeeSettingController.getCount',
+	'EmployeeSettingController.pagination',
+	'EmployeeController.findById',
+	'EmployeeController.findPayRate',
+	'EntitySubscriptionController.findAll',
+	'EntitySubscriptionController.findById',
+	'EntitySubscriptionController.getCount',
+	'EntitySubscriptionController.pagination',
+	'EquipmentSharingController.findById',
+	'EquipmentSharingController.getCount',
+	'EquipmentController.findAll',
+	'EquipmentController.findById',
+	'EquipmentController.getCount',
+	'EquipmentController.pagination',
+	'EventTypeController.findAll',
+	'EventTypeController.findById',
+	'EventTypeController.getCount',
+	'EventTypeController.pagination',
+	'FavoriteController.findAll',
+	'FavoriteController.findById',
+	'FavoriteController.findFavoritesByEmployee',
+	'FavoriteController.getCount',
+	'FavoriteController.getFavoriteDetails',
+	'FavoriteController.pagination',
+	'GoalGeneralSettingController.findAll',
+	'GoalGeneralSettingController.findById',
+	'GoalGeneralSettingController.getCount',
+	'GoalGeneralSettingController.pagination',
+	'GoalKpiTemplateController.findAll',
+	'GoalKpiTemplateController.findById',
+	'GoalKpiTemplateController.getCount',
+	'GoalKpiTemplateController.pagination',
+	'GoalKpiController.findAll',
+	'GoalKpiController.findById',
+	'GoalKpiController.getCount',
+	'GoalKpiController.pagination',
+	'GoalTemplateController.findAll',
+	'GoalTemplateController.findById',
+	'GoalTemplateController.getCount',
+	'GoalTemplateController.pagination',
+	'GoalTimeFrameController.findAll',
+	'GoalTimeFrameController.findById',
+	'GoalTimeFrameController.getByName',
+	'GoalTimeFrameController.getCount',
+	'GoalTimeFrameController.pagination',
+	'GoalController.findAll',
+	'GoalController.findById',
+	'GoalController.getCount',
+	'GoalController.pagination',
+	'KeyresultTemplateController.findAll',
+	'KeyresultTemplateController.findById',
+	'KeyresultTemplateController.getCount',
+	'KeyresultTemplateController.pagination',
+	'KeyResultUpdateController.findAll',
+	'KeyResultUpdateController.findById',
+	'KeyResultUpdateController.getAll',
+	'KeyResultUpdateController.getCount',
+	'KeyResultUpdateController.pagination',
+	'KeyResultController.findAll',
+	'KeyResultController.findById',
+	'KeyResultController.getAll',
+	'KeyResultController.getCount',
+	'KeyResultController.pagination',
+	'MentionController.findAll',
+	'MentionController.findById',
+	'MentionController.getCount',
+	'MentionController.pagination',
+	'OrganizationAwardController.findAll',
+	'OrganizationAwardController.findById',
+	'OrganizationAwardController.getCount',
+	'OrganizationAwardController.pagination',
+	'OrganizationDepartmentController.findAll',
+	'OrganizationDepartmentController.findByEmployee',
+	'OrganizationDepartmentController.findById',
+	'OrganizationDepartmentController.getCount',
+	'OrganizationDocumentController.findAll',
+	'OrganizationDocumentController.findById',
+	'OrganizationDocumentController.getCount',
+	'OrganizationDocumentController.pagination',
+	'OrganizationEmploymentTypeController.findAll',
+	'OrganizationEmploymentTypeController.findById',
+	'OrganizationEmploymentTypeController.getCount',
+	'OrganizationEmploymentTypeController.pagination',
+	'OrganizationLanguageController.findAll',
+	'OrganizationLanguageController.findById',
+	'OrganizationLanguageController.getCount',
+	'OrganizationLanguageController.pagination',
+	'OrganizationPositionController.findAll',
+	'OrganizationPositionController.findById',
+	'OrganizationPositionController.getCount',
+	'OrganizationPositionController.pagination',
+	'OrganizationProjectController.findRates',
+	'OrganizationStrategicInitiativeController.getCount',
+	'OrganizationStrategicInitiativeController.pagination',
+	'OrganizationVendorController.findAll',
+	'OrganizationVendorController.findById',
+	'OrganizationVendorController.getCount',
+	'OrganizationVendorController.pagination',
+	'OrganizationController.findById',
+	'CustomEmojiController.findAll',
+	'CustomEmojiController.findOne',
+	'ReactionController.findAll',
+	'ReactionController.findById',
+	'ReactionController.findCommentReactions',
+	'ReactionController.getCount',
+	'ReactionController.pagination',
+	'ResourceLinkController.findAll',
+	'ResourceLinkController.findById',
+	'ResourceLinkController.getCount',
+	'ResourceLinkController.pagination',
+	'SkillController.findAll',
+	'SkillController.findById',
+	'SkillController.findByName',
+	'SkillController.getCount',
+	'SkillController.pagination',
+	'TagTypeController.findById',
+	'TagTypeController.pagination',
+	'TagController.findAll',
+	'TagController.findById',
+	'TagController.findTagsByLevel',
+	'TagController.getCount',
+	'TagController.pagination',
+	// ── the rest of core ──
+	'AuthController.getUserWorkspaces',
+	'AuthController.hasPermissions',
+	'AuthController.hasRole',
+	'EmailVerificationController.getVerificationStatus',
+	'TwoFactorController.status',
+	'UserApiTokenController.config',
+	'UserApiTokenController.list',
+	'UserSessionController.list',
+	'BroadcastController.getCount',
+	'BroadcastController.pagination',
+	'EmbedSiteGrantController.grants',
+	'InviteController.getCurrentUserInvites',
+	'PollController.findByHost',
+	'PollController.findOne',
+	'ProductOptionController.findAll',
+	'ProductOptionController.findById',
+	'ProductOptionController.getCount',
+	'ProductOptionController.pagination',
+	'ProductVariantSettingController.findAll',
+	'ProductVariantSettingController.findById',
+	'ProductVariantSettingController.getCount',
+	'ProductVariantSettingController.pagination',
+	'ProductVariantPriceController.findAll',
+	'ProductVariantPriceController.findById',
+	'ProductVariantPriceController.getCount',
+	'ProductVariantPriceController.pagination',
+	'ProductVariantController.findAll',
+	'ProductVariantController.findAllVariantsByProduct',
+	'ProductVariantController.findById',
+	'ProductVariantController.getCount',
+	'ProductVariantController.pagination',
+	'ReportCategoryController.findAll',
+	'ReportController.findAllReports',
+	'ReportController.getMenuItems',
+	'RequestApprovalController.findById',
+	'RequestApprovalController.getCount',
+	'RequestApprovalController.pagination',
+	'RolePermissionController.findMePermissions',
+	'SharedEntityController.findAll',
+	'SharedEntityController.findById',
+	'SharedEntityController.getCount',
+	'SharedEntityController.pagination',
+	'BillingController.config',
+	'IssueTypeController.findAll',
+	'IssueTypeController.findAllIssueTypes',
+	'IssueTypeController.findById',
+	'IssueTypeController.getCount',
+	'IssueTypeController.pagination',
+	'TaskPriorityController.fetchAll',
+	'TaskPriorityController.findAll',
+	'TaskPriorityController.findById',
+	'TaskPriorityController.getCount',
+	'TaskPriorityController.pagination',
+	'TaskRelatedIssueTypeController.findAll',
+	'TaskRelatedIssueTypeController.findById',
+	'TaskRelatedIssueTypeController.findTaskRelatedIssueType',
+	'TaskRelatedIssueTypeController.getCount',
+	'TaskRelatedIssueTypeController.pagination',
+	'ScreeningTasksController.findAll',
+	'ScreeningTasksController.findById',
+	'ScreeningTasksController.getCount',
+	'ScreeningTasksController.pagination',
+	'TaskSizeController.fetchAll',
+	'TaskSizeController.findAll',
+	'TaskSizeController.findById',
+	'TaskSizeController.getCount',
+	'TaskSizeController.pagination',
+	'TaskStatusController.findAll',
+	'TaskStatusController.findById',
+	'TaskStatusController.findTaskStatuses',
+	'TaskStatusController.getCount',
+	'TaskStatusController.pagination',
+	'TaskMetadataBootstrapController.bootstrap',
+	'TaskVersionController.findAll',
+	'TaskVersionController.findById',
+	'TaskVersionController.findTaskVersions',
+	'TaskVersionController.getCount',
+	'TaskVersionController.pagination',
+	'TaskViewController.findAll',
+	'TaskViewController.findById',
+	'TaskViewController.getCount',
+	'TaskViewController.pagination',
+	'TenantUiPreferencesController.getUiPreferences',
+	'TenantController.findById',
+	'TermsAcceptanceController.getPendingDocuments',
+	'ProfileActivityController.getProfileActivity',
+	'UserOrganizationController.findAll',
+	'UserOrganizationController.findById',
+	'UserOrganizationController.findOrganizationCount',
+	'UserOrganizationController.getCount',
+	'UserOrganizationController.pagination',
+	'UserController.findMe',
+	// ── plugins ──
+	// SettingsHubController (admin-console plugin)
+	'SettingsHubController.find',
+	// AuthZitadelController (auth-zitadel plugin)
+	'AuthZitadelController.identities',
+	// ChangelogController (changelog plugin)
+	'ChangelogController.findAll',
+	'ChangelogController.findById',
+	'ChangelogController.getCount',
+	'ChangelogController.pagination',
+	// EverConnectHealthController (ever-connect plugin)
+	'EverConnectHealthController.health',
+	// EverConnectLauncherController (ever-connect plugin)
+	'EverConnectLauncherController.apps',
+	'EverConnectLauncherController.config',
+	// WakatimeController (integration-wakatime plugin)
+	'WakatimeController.getData',
+	// HelpCenterArticleVersionController (knowledge-base plugin)
+	'HelpCenterArticleVersionController.findAll',
+	'HelpCenterArticleVersionController.findById',
+	'HelpCenterArticleVersionController.getCount',
+	'HelpCenterArticleVersionController.pagination',
+	// HelpCenterArticleController (knowledge-base plugin)
+	'HelpCenterArticleController.findAll',
+	'HelpCenterArticleController.findByCategoryId',
+	'HelpCenterArticleController.findById',
+	'HelpCenterArticleController.findByProjectId',
+	'HelpCenterArticleController.getCount',
+	'HelpCenterArticleController.getDescription',
+	'HelpCenterArticleController.pagination',
+	// HelpCenterAuthorController (knowledge-base plugin)
+	'HelpCenterAuthorController.findAll',
+	'HelpCenterAuthorController.findByArticleId',
+	'HelpCenterAuthorController.findById',
+	'HelpCenterAuthorController.getCount',
+	'HelpCenterAuthorController.pagination',
+	// HelpCenterController (knowledge-base plugin)
+	'HelpCenterController.findAll',
+	'HelpCenterController.findByBaseId',
+	'HelpCenterController.findById',
+	'HelpCenterController.getCount',
+	'HelpCenterController.pagination',
+	// PluginAnalyticsController (registry plugin)
+	'PluginAnalyticsController.getTagAnalytics',
+	// PluginManagementController (registry plugin)
+	'PluginManagementController.getPluginTenant',
+	// PluginSourceController (registry plugin)
+	'PluginSourceController.findAllSources',
+	// PluginSubscriptionAnalyticsController (registry plugin)
+	'PluginSubscriptionAnalyticsController.getExpiringSubscriptions',
+	'PluginSubscriptionAnalyticsController.verifyPluginAccess',
+	// PluginVersionController (registry plugin)
+	'PluginVersionController.findAllVersions',
+	// UserSubscribedPluginsController (registry plugin)
+	'UserSubscribedPluginsController.getSubscribedPlugins'
+]);
+
+/** Roots the scan walks. */
+const SCANNED_ROOTS = ['packages/core/src', 'packages/plugins'];
+
+/** The two base classes whose reads every subclass inherits. */
+const CRUD_BASE_SOURCES = [
+	'packages/core/src/lib/core/crud/crud.controller.ts',
+	'packages/core/src/lib/core/crud/crud.factory.ts'
+];
+
+/** The method decorators that declare a route answering a read. */
+const HTTP_READING_DECORATORS = new Set(['Get', 'Head', 'All', 'Sse']);
+
+interface ScannedRoute {
+	/** `<ControllerClass>.<method>`, the key the lists above use. */
+	key: string;
+	file: string;
+	gated: boolean;
+}
+
+const REPO_ROOT = path.resolve(__dirname, '../../../../../..');
+
+/** Every `*.controller.ts` under a directory. */
+function controllerFilesIn(directory: string): string[] {
+	const files: string[] = [];
+	for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+		if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) {
+			continue;
+		}
+		const full = path.join(directory, entry.name);
+		if (entry.isDirectory()) {
+			files.push(...controllerFilesIn(full));
+		} else if (entry.name.endsWith('.controller.ts')) {
+			files.push(full);
+		}
+	}
+	return files;
+}
+
+function parseText(name: string, text: string): ts.SourceFile {
+	return ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
+}
+
+function parseFile(file: string): ts.SourceFile {
+	return parseText(file, fs.readFileSync(file, 'utf8'));
+}
+
+function decoratorCalls(node: ts.Node): ts.CallExpression[] {
+	const decorators = ts.canHaveDecorators(node) ? (ts.getDecorators(node) ?? []) : [];
+	return decorators.map((decorator) => decorator.expression).filter(ts.isCallExpression);
+}
+
+function decoratorCall(node: ts.Node, name: string): ts.CallExpression | undefined {
+	return decoratorCalls(node).find((call) => ts.isIdentifier(call.expression) && call.expression.text === name);
+}
+
+/** `undefined` when the node states no `@Permissions`; otherwise how many permissions it states. */
+function declaredPermissionCount(node: ts.Node): number | undefined {
+	return decoratorCall(node, 'Permissions')?.arguments.length;
+}
+
+function usesRoleGuard(node: ts.Node): boolean {
+	const guards = decoratorCall(node, 'UseGuards')?.arguments ?? [];
+	return guards.some((guard) => ts.isIdentifier(guard) && guard.text === 'RoleGuard');
+}
+
+/** `@Roles()` alone only sets metadata: it gates nothing unless a `RoleGuard` reads it. */
+function isOpenedAnotherWay(node: ts.Node, roleGuardInScope: boolean): boolean {
+	const isPublic = !!decoratorCall(node, 'Public');
+	const statesRoles = !!decoratorCall(node, 'Roles');
+	return isPublic || (statesRoles && roleGuardInScope);
+}
+
+function isReadingRoute(node: ts.Node): boolean {
+	return decoratorCalls(node).some(
+		(call) => ts.isIdentifier(call.expression) && HTTP_READING_DECORATORS.has(call.expression.text)
+	);
+}
+
+/** The methods a class declares, by name. */
+function methodsOf(declaration: ts.ClassLikeDeclaration): Map<string, ts.MethodDeclaration> {
+	const methods = new Map<string, ts.MethodDeclaration>();
+	for (const member of declaration.members) {
+		if (ts.isMethodDeclaration(member) && ts.isIdentifier(member.name)) {
+			methods.set(member.name.text, member);
+		}
+	}
+	return methods;
+}
+
+function baseClassOf(declaration: ts.ClassDeclaration): string {
+	const clause = declaration.heritageClauses?.find((heritage) => heritage.token === ts.SyntaxKind.ExtendsKeyword);
+	return clause ? clause.types[0].getText() : '';
+}
+
+/** The reads a CRUD base class declares, wherever in the file the class sits (`CrudFactory` returns its class). */
+function readsDeclaredIn(source: ts.SourceFile): string[] {
+	const reads: string[] = [];
+	const visit = (node: ts.Node): void => {
+		if (ts.isMethodDeclaration(node) && isReadingRoute(node)) {
+			reads.push(node.name.getText(source));
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(source);
+	return reads.sort();
+}
+
+const INHERITED_READS = readsDeclaredIn(parseFile(path.join(REPO_ROOT, CRUD_BASE_SOURCES[0])));
+
+/** Every read of the controllers of one source, declared or inherited, and whether it is gated. */
+function readingRoutesOf(source: ts.SourceFile, file: string): ScannedRoute[] {
+	const routes: ScannedRoute[] = [];
+
+	for (const statement of source.statements) {
+		if (!ts.isClassDeclaration(statement) || !statement.name || !decoratorCall(statement, 'Controller')) {
+			continue;
+		}
+
+		const controller = statement.name.text;
+		const classPermissions = declaredPermissionCount(statement) ?? 0;
+		const classRoleGuard = usesRoleGuard(statement);
+		const classOpened = isOpenedAnotherWay(statement, classRoleGuard);
+		const methods = methodsOf(statement);
+
+		for (const [method, node] of methods) {
+			if (!isReadingRoute(node)) {
+				continue;
+			}
+			// Handler metadata wins over class metadata, an empty `@Permissions()` included: `getAllAndOverride`.
+			const permissions = declaredPermissionCount(node) ?? classPermissions;
+			const handlerOpened = isOpenedAnotherWay(node, classRoleGuard || usesRoleGuard(node));
+			const gated = permissions > 0 || classOpened || handlerOpened;
+			routes.push({ key: `${controller}.${method}`, file, gated });
+		}
+
+		if (/^(CrudController|CrudFactory)\b/.test(baseClassOf(statement))) {
+			// A subclass method of the same name replaces the inherited route, decorated or not.
+			const inherited = INHERITED_READS.filter((method) => !methods.has(method));
+			const gated = classPermissions > 0 || classOpened;
+			routes.push(...inherited.map((method) => ({ key: `${controller}.${method}`, file, gated })));
+		}
+	}
+
+	return routes;
+}
+
+function scanReadingRoutes(): ScannedRoute[] {
+	const files = SCANNED_ROOTS.flatMap((root) => controllerFilesIn(path.join(REPO_ROOT, root))).sort();
+	return files.flatMap((file) => {
+		const relative = path.relative(REPO_ROOT, file).split(path.sep).join('/');
+		return readingRoutesOf(parseFile(file), relative);
+	});
+}
+
+describe('every GET route of core and the plugins', () => {
+	const scanned = scanReadingRoutes();
+	const ungated = scanned.filter((route) => !route.gated).map((route) => route.key);
+	const listed = [...DELIBERATELY_OPEN, ...AWAITING_TRIAGE];
+
+	it('scans the whole surface, not a handful of controllers', () => {
+		// Guards against the walk silently finding nothing (a moved root, a changed file suffix).
+		expect(new Set(scanned.map((route) => route.file)).size).toBeGreaterThan(300);
+		expect(scanned.length).toBeGreaterThan(1200);
+	});
+
+	it('knows the reads every CRUD subclass inherits, from both base classes', () => {
+		expect(INHERITED_READS).toEqual(['findAll', 'findById', 'getCount', 'pagination']);
+		for (const base of CRUD_BASE_SOURCES) {
+			expect({ base, reads: readsDeclaredIn(parseFile(path.join(REPO_ROOT, base))) }).toEqual({
+				base,
+				reads: INHERITED_READS
+			});
+		}
+	});
+
+	it('leaves no read without a permission, beyond the routes listed with a reason', () => {
+		const allowed = new Set(listed);
+		expect(ungated.filter((key) => !allowed.has(key)).sort()).toEqual([]);
+	});
+
+	it('keeps the lists honest: every entry still names a read that is still ungated', () => {
+		// A line left behind by a route that got its permission would quietly re-open it if the permission went away.
+		const stillUngated = new Set(ungated);
+		expect(listed.filter((key) => !stillUngated.has(key))).toEqual([]);
+		expect(listed).toHaveLength(new Set(listed).size);
+	});
+
+	it('reads the shapes a controller is written in', () => {
+		// Parsed in memory: the ungated shapes must not have to exist in the tree for this to stay tested.
+		const source = parseText(
+			'in-memory.controller.ts',
+			`
+			@UseGuards(TenantPermissionGuard, PermissionGuard)
+			@Permissions(PermissionsEnum.ORG_EMPLOYEES_VIEW)
+			@Controller('/gated')
+			class GatedController extends CrudController<Employee> {
+				@Permissions()
+				@Get(':id')
+				findById() {}
+			}
+
+			@Controller('/bare')
+			class BareController extends CrudFactory<Employee>(QueryDTO) {
+				@Permissions(PermissionsEnum.ORG_EMPLOYEES_VIEW)
+				@Get()
+				findAll() {}
+
+				pagination() {}
+
+				@Public()
+				@Get('open')
+				open() {}
+
+				@Roles(RolesEnum.SUPER_ADMIN)
+				@Get('roles-nobody-reads')
+				rolesNobodyReads() {}
+
+				@UseGuards(RoleGuard)
+				@Roles(RolesEnum.SUPER_ADMIN)
+				@Get('roles')
+				roles() {}
+
+				@Post()
+				create() {}
+			}
+		`
+		);
+		const routes = readingRoutesOf(source, 'in-memory.controller.ts');
+		const keysWhere = (gated: boolean): string[] =>
+			routes.filter((route) => route.gated === gated).map((route) => route.key);
+
+		expect(keysWhere(true)).toEqual([
+			'GatedController.findAll',
+			'GatedController.getCount',
+			'GatedController.pagination',
+			'BareController.findAll',
+			'BareController.open',
+			'BareController.roles'
+		]);
+		expect(keysWhere(false)).toEqual([
+			'GatedController.findById',
+			'BareController.rolesNobodyReads',
+			'BareController.findById',
+			'BareController.getCount'
+		]);
+	});
+});
