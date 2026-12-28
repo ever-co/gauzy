@@ -23,7 +23,8 @@ export class PurchasePluginSubscriptionCommandHandler implements ICommandHandler
 	 * Business Rules:
 	 * 1. Free Plans: Automatically create USER-scoped subscriptions with immediate ACTIVE status
 	 * 2. Paid Plans: Create subscriptions at the requested scope (TENANT/ORGANIZATION/USER) with PENDING status until payment
-	 * 3. Trial Plans: Create subscriptions with TRIAL status and set trial end date
+	 * 3. Trial Plans: Create subscriptions with TRIAL status and set trial end date, once per user and plugin. A user
+	 *    who already had a trial of the plugin buys the plan as a paid one
 	 *
 	 * @param command - The purchase command with subscription details
 	 * @returns The created subscription
@@ -83,6 +84,9 @@ export class PurchasePluginSubscriptionCommandHandler implements ICommandHandler
 			);
 		}
 
+		// A user has one trial per plugin: buying again after it is a purchase, not another trial
+		const pastTrialEndDate = isSubscriptionExists ? existingSubscription?.trialEndDate : undefined;
+
 		const pluginTenantInput = {
 			pluginId: purchaseDto.pluginId,
 			tenantId,
@@ -126,7 +130,7 @@ export class PurchasePluginSubscriptionCommandHandler implements ICommandHandler
 				);
 				subscription.planId = purchaseDto.planId;
 				subscription.scope = purchaseDto.scope; // Use requested scope
-			} else if (plan.hasTrial) {
+			} else if (plan.hasTrial && !pastTrialEndDate) {
 				// Trial plan - create trial subscription
 				subscription = PluginSubscription.createTrialSubscription(
 					purchaseDto.pluginId,
@@ -152,6 +156,11 @@ export class PurchasePluginSubscriptionCommandHandler implements ICommandHandler
 					organizationId,
 					purchaseDto.paymentMethod
 				);
+			}
+
+			// Keep the trace of the trial, or cancelling this subscription would offer a new one
+			if (pastTrialEndDate) {
+				subscription.trialEndDate = pastTrialEndDate;
 			}
 		} else {
 			// Get or create plugin tenant relationship
