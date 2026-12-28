@@ -4,7 +4,7 @@
  * A write route states its own permission (`CHAT_SEND`, `CHAT_MANAGE`), which replaces the controller's `CHAT_VIEW`
  * (the guard reads `getAllAndOverride`) and is read as an alternative anyway: the guard lets a role with `CHAT_SEND`
  * and no `CHAT_VIEW` through. Every handler reads its caller from `ChatAccessService.caller()`, which checks
- * `CHAT_VIEW` itself; this suite calls every handler of both controllers to hold that.
+ * `CHAT_VIEW` itself; this suite calls every handler of the chat controllers to hold that.
  *
  * `@gauzy/core` is doubled at the module boundary (its barrel boots the whole application), as in the resolver spec;
  * its `RequestContext` is the request each test signs in.
@@ -57,6 +57,7 @@ import { ChatLinkPreviewService } from '../link-preview/chat-link-preview.servic
 import { ChatConversationController } from './chat-conversation.controller';
 import { ChatLinkPreviewController } from './chat-link-preview.controller';
 import { ChatMessageController } from './chat-message.controller';
+import { ChatRightsController } from './chat-rights.controller';
 
 const ID = '7b1a3c0e-0000-4000-8000-000000000001';
 
@@ -94,7 +95,16 @@ function controllers() {
 					reached.push('image');
 					return Promise.resolve({ type: 'image/png', body: Buffer.from('png') });
 				}
-			} as unknown as ChatLinkPreviewImageService)
+			} as unknown as ChatLinkPreviewImageService),
+			// Its service is the access service itself: the caller is read by the real one, the answer is a double's.
+			new ChatRightsController(
+				Object.assign(new ChatAccessService({} as DataSource), {
+					rights: () => {
+						reached.push('rights');
+						return Promise.resolve({ conversationId: ID, actions: [] });
+					}
+				})
+			)
 		] as object[]
 	};
 }

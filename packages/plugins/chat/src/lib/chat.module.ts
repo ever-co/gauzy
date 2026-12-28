@@ -7,6 +7,7 @@ import { MentionModule, RolePermissionModule, TaskModule, TenantSettingModule } 
 import { ChatConversationController } from './controllers/chat-conversation.controller';
 import { ChatLinkPreviewController } from './controllers/chat-link-preview.controller';
 import { ChatMessageController } from './controllers/chat-message.controller';
+import { ChatRightsController } from './controllers/chat-rights.controller';
 import { ChatWebhookController } from './controllers/chat-webhook.controller';
 import { ChatWebhookReceiveController } from './controllers/chat-webhook-receive.controller';
 import { ChatResolver } from './graphql/chat.resolver';
@@ -74,7 +75,14 @@ export const CHAT_ENTITIES = [
 		...(CHAT_LINK_PREVIEWS_QUEUED ? [ChatLinkPreviewQueueModule] : [])
 	],
 	// The webhook routes answer 404 unless `GAUZY_CHAT_WEBHOOKS_ENABLED=true` (read per request by their guard and services).
-	controllers: [ChatConversationController, ChatMessageController, ChatLinkPreviewController, ChatWebhookController, ChatWebhookReceiveController],
+	controllers: [
+		ChatConversationController,
+		ChatMessageController,
+		ChatLinkPreviewController,
+		ChatWebhookController,
+		ChatWebhookReceiveController,
+		ChatRightsController
+	],
 	// The resolver is listed here as well as in the plugin's `extensions`: a resolver only the plugin metadata names is
 	// never registered, and the schema would advertise fields nothing resolves.
 	providers: [
