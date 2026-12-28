@@ -62,7 +62,7 @@ export function recurrenceInstantOn(day: string, clock: IRecurrenceClock): Date 
 function dayOfInstant(instant: Date, timeZone: string): string {
 	const day = moment.utc(instant).tz(timeZone).format(DAY_FORMAT);
 	if (!isRealDay(day)) {
-		throw new RangeError(`A window of a recurrence starts and ends at a date of the years 0 to 9999: ${day}.`);
+		throw new RangeError(`A window of a recurrence starts and ends at a date of the years 100 to 9999: ${day}.`);
 	}
 	return day;
 }
@@ -105,7 +105,8 @@ export function recurrenceSeriesProblem(rule: IRecurrenceRule): string | null {
 
 /**
  * Cuts a series in two at its occurrence on `day`: the part before it, and this and the following ones. Together both
- * parts have exactly the days of the whole, and each skipped day goes to the part it is in.
+ * parts have exactly the days of the whole, and each skipped day goes to the part it is in. There is no part before
+ * when every earlier occurrence is skipped: a series without an occurrence cannot be kept.
  *
  * @throws RangeError when the rule cannot be counted or has no occurrence on that day.
  */
@@ -115,10 +116,10 @@ export function splitRecurrence(rule: IRecurrenceRule, day: string): IRecurrence
 	if (!hasOccurrence) {
 		throw new RangeError(`The recurrence has no occurrence on ${String(day)}.`);
 	}
-	const occurrencesBefore = lastOccurrenceIndexOnOrBefore(rule, day);
+	const before = partBefore(rule, day);
 	return {
-		before: occurrencesBefore === 0 ? null : partBefore(rule, day),
-		following: partFrom(rule, day, occurrencesBefore)
+		before: recurrenceSeriesProblem(before) === null ? before : null,
+		following: partFrom(rule, day, lastOccurrenceIndexOnOrBefore(rule, day))
 	};
 }
 

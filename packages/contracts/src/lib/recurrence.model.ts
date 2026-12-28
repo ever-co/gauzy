@@ -98,7 +98,7 @@ export interface IRecurrenceInstant {
 
 /** A series cut in two at one of its occurrences; together both parts have the days of the whole. */
 export interface IRecurrenceSplit {
-	/** The part that ends the day before the cut, or `null` when the cut is at the first occurrence. */
+	/** The part that ends the day before the cut, or `null` when no occurrence is left before the cut. */
 	before: IRecurrenceRule | null;
 	/** The part from the cut on. */
 	following: IRecurrenceRule;

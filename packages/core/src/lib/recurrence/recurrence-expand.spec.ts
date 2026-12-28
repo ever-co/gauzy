@@ -190,6 +190,14 @@ describe('expanding a recurrence in a time zone', () => {
 		expect(late.map(({ day }) => day)).toEqual(['2026-03-23', '2026-03-26']);
 	});
 
+	it('expands a rule with a very long step like any other that can be kept', () => {
+		const rule = { frequency: DAILY, interval: 100_000_000, startOn: '2026-01-05' };
+		const clock = { time: '09:00', timeZone: BERLIN };
+
+		expect(recurrenceSeriesProblem(rule)).toBeNull();
+		expect(startsOf(expandRecurrence(rule, clock, FROM, TO))).toEqual(['2026-01-05T08:00:00.000Z']);
+	});
+
 	it('answers nothing for a window that is empty, ends before it starts, or is before the series', () => {
 		const rule = { frequency: DAILY, startOn: '2026-01-10' };
 		const clock = { time: '00:00', timeZone: 'UTC' };
@@ -271,6 +279,20 @@ describe('splitting a series', () => {
 		expect(splitRecurrence(rule, '2026-01-12')).toEqual({
 			before: null,
 			following: { ...rule, startOn: '2026-01-12' }
+		});
+	});
+
+	it('has nothing before the cut when every earlier occurrence is skipped', () => {
+		const rule = {
+			frequency: WEEKLY,
+			startOn: '2026-01-05',
+			maxOccurrences: 5,
+			skipDates: ['2026-01-05', '2026-01-12', '2026-02-02']
+		};
+
+		expect(splitRecurrence(rule, '2026-01-19')).toEqual({
+			before: null,
+			following: { frequency: WEEKLY, startOn: '2026-01-19', maxOccurrences: 3, skipDates: ['2026-02-02'] }
 		});
 	});
 

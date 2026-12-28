@@ -149,7 +149,7 @@ export function describeRecurrence(rule: IRecurrenceRule): IRecurrenceText[] {
 		texts.push(textOf('TIMES', { count: rule.maxOccurrences }));
 	}
 	if (rule.skipDates?.length) {
-		texts.push(textOf('EXCEPT', { days: [...rule.skipDates].sort() }));
+		texts.push(textOf('EXCEPT', { days: [...new Set(rule.skipDates)].sort() }));
 	}
 	return texts;
 }

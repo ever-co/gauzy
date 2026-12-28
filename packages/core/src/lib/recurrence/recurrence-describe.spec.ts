@@ -153,7 +153,7 @@ describe('describing a recurrence', () => {
 				startOn: '2026-01-05',
 				endOn: '2026-12-31',
 				maxOccurrences: 20,
-				skipDates: ['2026-01-09', '2026-01-07']
+				skipDates: ['2026-01-09', '2026-01-07', '2026-01-09']
 			},
 			[
 				text('EVERY_DAY'),

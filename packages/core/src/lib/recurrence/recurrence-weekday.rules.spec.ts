@@ -251,6 +251,44 @@ describe('recurrence rules on weekdays and on days some months lack', () => {
 		expect(() => recurrencePeriodAt(rule, 0)).toThrow(RangeError);
 	});
 
+	describe('the last year a day can name', () => {
+		const shapes: Array<[string, IRecurrenceRule]> = [
+			['days', { frequency: DAILY, startOn: '2026-01-05' }],
+			['weeks', { frequency: WEEKLY, startOn: '2026-01-05' }],
+			['weeks on a weekday', { frequency: WEEKLY, startOn: '2026-01-05', weekdays: [MONDAY] }],
+			['months', { frequency: MONTHLY, startOn: '2026-01-05' }],
+			['months that have a 31st', { frequency: MONTHLY, startOn: '2026-01-31', skipMissingDay: true }],
+			[
+				'months with a weekday',
+				{ frequency: MONTHLY, startOn: '2026-01-05', weekdayOfMonth: { weekday: MONDAY, position: 1 } }
+			],
+			['years', { frequency: YEARLY, startOn: '2026-01-05' }]
+		];
+
+		it.each(shapes)('comes before the second occurrence of a rule with a very long step in %s', (_name, rule) => {
+			for (const interval of [10_000_000, Number.MAX_SAFE_INTEGER]) {
+				const once = { ...rule, interval };
+
+				expect(occurrencesBetween(once, '2026-01-01', '9999-12-31')).toEqual([rule.startOn]);
+				expect(nextOccurrences(once, rule.startOn, 1)).toEqual([]);
+				expect(occurrenceAt(once, 1)).toBeNull();
+				expect(lastOccurrenceIndexOnOrBefore(once, '9999-12-31')).toBe(0);
+				expect(() => recurrencePeriodAt(once, 0)).toThrow(/never comes/);
+			}
+		});
+
+		it.each<[string, IRecurrenceRule, string[]]>([
+			['day', { frequency: DAILY, startOn: '9999-12-30' }, ['9999-12-30', '9999-12-31']],
+			['week', { frequency: WEEKLY, startOn: '9999-12-20', weekdays: [MONDAY] }, ['9999-12-20', '9999-12-27']],
+			['month', { frequency: MONTHLY, startOn: '9999-11-30' }, ['9999-11-30', '9999-12-30']],
+			['month, none of them', { frequency: MONTHLY, startOn: '9999-12-31', dayOfMonth: 1 }, []]
+		])('ends a rule of every %s', (_name, rule, days) => {
+			expect(occurrencesBetween(rule, '9999-01-01', '9999-12-31')).toEqual(days);
+			expect(nextOccurrences(rule, '9999-01-01', 10)).toEqual(days);
+			expect(lastOccurrenceIndexOnOrBefore(rule, '9999-12-31')).toBe(days.length - 1);
+		});
+	});
+
 	it.each<[string, Partial<IRecurrenceRule>, RegExp]>([
 		['an empty list of weekdays', { frequency: WEEKLY, weekdays: [] }, /at least one weekday/],
 		[

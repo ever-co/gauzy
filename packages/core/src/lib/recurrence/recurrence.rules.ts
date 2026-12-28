@@ -23,6 +23,8 @@ import {
  *
  * A skipped day (`skipDates`) keeps its rank, so it counts towards `maxOccurrences`: the lists leave it out,
  * the functions that answer one rank or one period do not look at it.
+ *
+ * Every rule ends with the year 9999, the last one a day key can name, however long its steps are.
  */
 
 const DAY_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -32,8 +34,9 @@ const MONTHS_PER_YEAR = 12;
 /** Every month has at least this many days, so a day of the month up to it is never missing. */
 const SHORTEST_MONTH_DAYS = 28;
 
-/** The last year a day key can name. */
+/** The last year a day key can name, and the midnight of its last day. */
 const LAST_YEAR = 9999;
+const LAST_UTC = Date.UTC(LAST_YEAR, MONTHS_PER_YEAR - 1, 31);
 
 const DAYS_PER_STEP: Readonly<Partial<Record<RecurrenceFrequency, number>>> = {
 	[RecurrenceFrequency.DAILY]: 1,
@@ -193,16 +196,25 @@ function ruleDayIn(rule: IRecurrenceRule, month: ICalendarMonth): number | null 
 	return Math.min(dayOfMonth, month.length);
 }
 
+/** The day `days` after the rule's start, or `null` when that is after the last year. */
+function dayAfterStart(rule: IRecurrenceRule, days: number): string | null {
+	const utc = utcOf(rule.startOn) + days * MS_PER_DAY;
+	return utc > LAST_UTC ? null : dayKeyOfUtc(utc);
+}
+
 /**
  * The `k`-th step of the rule counted from the month of `startOn`, ignoring its start, end and count; `null` when
- * the month of the step is left out.
+ * the month of the step is left out, or the step comes after the last year.
  */
 function stepDay(rule: IRecurrenceRule, k: number): string | null {
 	const monthsPerStep = monthsPerRecurrenceStep(rule);
 	if (monthsPerStep === null) {
-		return addDaysToDay(rule.startOn, k * (rule.interval ?? 1) * DAYS_PER_STEP[rule.frequency]);
+		return dayAfterStart(rule, k * (rule.interval ?? 1) * DAYS_PER_STEP[rule.frequency]);
 	}
 	const month = monthAfter(rule.startOn, k * monthsPerStep);
+	if (month.year > LAST_YEAR) {
+		return null;
+	}
 	const day = ruleDayIn(rule, month);
 	return day === null ? null : dayKeyIn(month, day);
 }
@@ -259,9 +271,13 @@ function* unboundedOccurrencesFrom(rule: IRecurrenceRule, firstIndex: number): G
 	const startWeekday = weekdayOfUtc(utcOf(rule.startOn));
 	const stepsBefore = isWeekdayList ? 0 : leadingSteps(rule);
 	for (let index = firstIndex; ; index += 1) {
-		yield isWeekdayList
-			? addDaysToDay(rule.startOn, listedWeekdayOffset(rule, startWeekday, index))
+		const day = isWeekdayList
+			? dayAfterStart(rule, listedWeekdayOffset(rule, startWeekday, index))
 			: stepDay(rule, index + stepsBefore);
+		if (day === null) {
+			return;
+		}
+		yield day;
 	}
 }
 
@@ -328,7 +344,7 @@ export function lastOccurrenceIndexOnOrBefore(rule: IRecurrenceRule, day: string
 		return lastIndexMonthByMonth(rule, day);
 	}
 	const first = unboundedOccurrence(rule, 0);
-	if (day < first) {
+	if (first === null || day < first) {
 		return -1;
 	}
 	const interval = rule.interval ?? 1;
@@ -344,15 +360,12 @@ export function lastOccurrenceIndexOnOrBefore(rule: IRecurrenceRule, day: string
 	while (index > 0 && unboundedOccurrence(rule, index) > day) {
 		index -= 1;
 	}
-	while (unboundedOccurrence(rule, index + 1) <= day) {
+	let next = unboundedOccurrence(rule, index + 1);
+	while (next !== null && next <= day) {
 		index += 1;
+		next = unboundedOccurrence(rule, index + 1);
 	}
 	return index;
-}
-
-/** Whether a day is after the last year a day key can name: it is written `+010000-01-01` and sorts first. */
-function isPastLastYear(day: string): boolean {
-	return day.startsWith('+');
 }
 
 /** The occurrences from rank `firstIndex` on, within the rule's end day and count, without its skipped days. */
@@ -360,7 +373,7 @@ function* occurrencesFrom(rule: IRecurrenceRule, firstIndex: number): Generator<
 	const skippedDays = new Set(rule.skipDates ?? []);
 	let index = firstIndex;
 	for (const day of unboundedOccurrencesFrom(rule, firstIndex)) {
-		if (!isWithinLimits(rule, index, day) || isPastLastYear(day)) {
+		if (!isWithinLimits(rule, index, day)) {
 			return;
 		}
 		if (!skippedDays.has(day)) {
