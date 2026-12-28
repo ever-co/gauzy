@@ -1608,7 +1608,105 @@
 			"CLIENT_ID": "Hubstaff Klant-ID",
 			"CLIENT_SECRET": "Hubstaff Klant Geheim",
 			"GRANT_PERMISSION": "Hierna word je naar Hubstaff geleid om toestemming te verlenen aan Gauzy.",
-			"ENTER_CLIENT_SECRET": "Voer de geheime code van de klant in om een toegangstoken te krijgen."
+			"ENTER_CLIENT_SECRET": "Voer de geheime code van de klant in om een toegangstoken te krijgen.",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff accepteert deze verbinding niet meer",
+				"TEXT": "Autoriseer haar opnieuw om uit Hubstaff te lezen. Wat al is geïmporteerd, blijft bewaard.",
+				"ACTION": "Opnieuw autoriseren"
+			},
+			"OPTIONS": {
+				"MODE": "Wat een synchronisatie leest",
+				"RANGE": "Alles in de periode",
+				"RANGE_HINT": "Elke synchronisatie leest alle records en de tijd van de dagen die u kiest",
+				"CHANGES": "Wijzigingen sinds de laatste synchronisatie",
+				"CHANGES_HINT": "Elke synchronisatie gaat verder waar de vorige eindigde. Ze leest de taken van nieuwe projecten en van projecten met tijd in haar dagen.",
+				"MARGIN": "Uren vóór de laatste synchronisatie die opnieuw worden gelezen",
+				"FULL_RUN_EVERY": "Dagen tussen volledige synchronisaties",
+				"LIMITS": "Een geheel getal van {{ min }} tot en met {{ max }}",
+				"NOT_SAVED": "De andere instellingen zijn opgeslagen, maar de synchronisatieopties niet"
+			},
+			"RUNS": {
+				"TITLE": "Synchronisaties",
+				"EMPTY": "Nog geen synchronisaties. Automatisch synchroniseren start er een.",
+				"LOAD_FAILED": "De synchronisaties konden niet worden geladen",
+				"PROGRESS_LOST": "De voortgang van deze synchronisatie kan nu niet worden gelezen",
+				"EARLIER": "Eerdere synchronisaties tonen",
+				"STARTED": "Gestart",
+				"DAYS": "Dagen",
+				"STATUS": "Status",
+				"IMPORTED": "Geïmporteerd",
+				"NOT_IMPORTED": "Niet geïmporteerd",
+				"FULL": "Volledige synchronisatie",
+				"CANCEL": "Synchronisatie annuleren",
+				"CANCELING": "Wordt gestopt",
+				"WAITING": "Wacht op de start",
+				"RUNNING": "Bezig",
+				"STOPPED_AT": "Gestopt bij: {{ step }}",
+				"ALREADY_RUNNING": "Voor deze verbinding loopt al een synchronisatie. Ze wordt hier getoond.",
+				"STEPS": {
+					"PROJECTS": "Projecten lezen",
+					"CLIENTS": "Klanten lezen",
+					"TASKS": "Taken lezen",
+					"TIME": "Tijd lezen",
+					"ACTIVITIES": "Apps en websites lezen",
+					"SCREENSHOTS": "Schermafbeeldingen lezen",
+					"FINISH": "Afronden"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Geslaagd",
+					"RATE_LIMITED": "Gestopt door de aanvraaglimiet van Hubstaff",
+					"AUTHORIZATION_EXPIRED": "Gestopt omdat de autorisatie is verlopen",
+					"CANCELLED": "Geannuleerd",
+					"FAILED": "Mislukt"
+				},
+				"COUNTS": {
+					"PROJECT": "Projecten",
+					"CLIENT": "Klanten",
+					"TASK": "Taken",
+					"ACTIVITY": "Tijdregistraties",
+					"APPLICATION": "Apps",
+					"URL": "Websites",
+					"SCREENSHOT": "Schermafbeeldingen"
+				},
+				"START": {
+					"TITLE": "Een synchronisatie starten",
+					"ORGANIZATION": "Hubstaff-organisatie",
+					"ORGANIZATION_REQUIRED": "Kies een Hubstaff-organisatie",
+					"FIRST_DAY": "Eerste dag",
+					"LAST_DAY": "Laatste dag",
+					"DAYS_LIMIT": "Een synchronisatie leest hoogstens {{ days }} dagen",
+					"DAYS_OPTIONAL": "De laatste synchronisatie las tot en met {{ date }}. Laat beide dagen leeg om daar verder te gaan, of kies hoogstens {{ days }} dagen.",
+					"DAYS_UTC": "De dagen beginnen en eindigen om middernacht UTC",
+					"FULL_HINT": "Leest de taken van alle projecten, niet alleen van de gewijzigde",
+					"ALWAYS_FULL": "Elke synchronisatie van deze verbinding is volledig: ze leest alles in de periode",
+					"SUBMIT": "Starten",
+					"REFUSED": "De synchronisatie kon niet worden gestart",
+					"RANGE": {
+						"REQUIRED": "Kies de eerste en de laatste dag",
+						"ORDER": "De laatste dag ligt vóór de eerste",
+						"TOO_LONG": "Een synchronisatie leest hoogstens {{ days }} dagen"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Records: {{ count }}",
+				"RECORD": "Record",
+				"HUBSTAFF_ID": "Hubstaff-ID",
+				"REASON": "Reden",
+				"NOT_LISTED": "Records die hier niet staan: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Tijdregistratie",
+					"CLIENT": "Klant"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "Dezelfde tijd bestaat al en is niet door deze verbinding geïmporteerd",
+					"LOCKED": "De tijdregistratie staat op een goedgekeurde of gefactureerde urenstaat",
+					"EDITED": "Iemand heeft de tijdregistratie na de import gewijzigd",
+					"SLOTS_NOT_SAVED": "Een deel van de tijd kon niet worden opgeslagen. De volgende volledige synchronisatie die deze dagen leest, probeert het opnieuw.",
+					"SEVERAL_CONTACTS": "Meerdere contacten hebben de naam van deze klant",
+					"LINKING_NOT_CONFIRMED": "Klanten koppelen op naam wacht tot het voorbeeld is bevestigd"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Activiteiten",

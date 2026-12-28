@@ -1609,7 +1609,105 @@
 			"CLIENT_ID": "Identifiant du client Hubstaff",
 			"CLIENT_SECRET": "Secret du client Hubstaff",
 			"GRANT_PERMISSION": "Ensuite, vous serez redirigé vers Hubstaff pour accorder la permission à Gauzy.",
-			"ENTER_CLIENT_SECRET": "Entrez le secret client pour obtenir un jeton d'accès."
+			"ENTER_CLIENT_SECRET": "Entrez le secret client pour obtenir un jeton d'accès.",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff n'accepte plus cette connexion",
+				"TEXT": "Autorisez-la de nouveau pour lire les données de Hubstaff. Ce qui a été importé est conservé.",
+				"ACTION": "Autoriser de nouveau"
+			},
+			"OPTIONS": {
+				"MODE": "Ce que lit une synchronisation",
+				"RANGE": "Tout ce qui est dans la période",
+				"RANGE_HINT": "Chaque synchronisation lit tous les enregistrements et le temps des jours choisis",
+				"CHANGES": "Les changements depuis la dernière synchronisation",
+				"CHANGES_HINT": "Chaque synchronisation reprend là où la précédente s'est arrêtée. Elle lit les tâches des nouveaux projets et des projets qui ont du temps sur ses jours.",
+				"MARGIN": "Heures avant la dernière synchronisation à relire",
+				"FULL_RUN_EVERY": "Jours entre deux synchronisations complètes",
+				"LIMITS": "Un nombre entier de {{ min }} à {{ max }}",
+				"NOT_SAVED": "Les autres paramètres ont été enregistrés, mais pas les options de synchronisation"
+			},
+			"RUNS": {
+				"TITLE": "Synchronisations",
+				"EMPTY": "Aucune synchronisation pour le moment. La synchronisation automatique en lance une.",
+				"LOAD_FAILED": "Les synchronisations n'ont pas pu être chargées",
+				"PROGRESS_LOST": "La progression de cette synchronisation ne peut pas être lue pour le moment",
+				"EARLIER": "Afficher les précédentes",
+				"STARTED": "Début",
+				"DAYS": "Jours",
+				"STATUS": "État",
+				"IMPORTED": "Importé",
+				"NOT_IMPORTED": "Non importé",
+				"FULL": "Synchronisation complète",
+				"CANCEL": "Annuler la synchronisation",
+				"CANCELING": "Arrêt en cours",
+				"WAITING": "En attente de démarrage",
+				"RUNNING": "En cours",
+				"STOPPED_AT": "Arrêtée à : {{ step }}",
+				"ALREADY_RUNNING": "Une synchronisation est déjà en cours pour cette connexion. Elle est affichée ici.",
+				"STEPS": {
+					"PROJECTS": "Lecture des projets",
+					"CLIENTS": "Lecture des clients",
+					"TASKS": "Lecture des tâches",
+					"TIME": "Lecture du temps",
+					"ACTIVITIES": "Lecture des applications et des sites web",
+					"SCREENSHOTS": "Lecture des captures d'écran",
+					"FINISH": "Finalisation"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Réussie",
+					"RATE_LIMITED": "Arrêtée par la limite de requêtes de Hubstaff",
+					"AUTHORIZATION_EXPIRED": "Arrêtée car l'autorisation a expiré",
+					"CANCELLED": "Annulée",
+					"FAILED": "Échouée"
+				},
+				"COUNTS": {
+					"PROJECT": "Projets",
+					"CLIENT": "Clients",
+					"TASK": "Tâches",
+					"ACTIVITY": "Entrées de temps",
+					"APPLICATION": "Applications",
+					"URL": "Sites web",
+					"SCREENSHOT": "Captures d'écran"
+				},
+				"START": {
+					"TITLE": "Lancer une synchronisation",
+					"ORGANIZATION": "Organisation Hubstaff",
+					"ORGANIZATION_REQUIRED": "Choisissez une organisation Hubstaff",
+					"FIRST_DAY": "Premier jour",
+					"LAST_DAY": "Dernier jour",
+					"DAYS_LIMIT": "Une synchronisation lit au plus {{ days }} jours",
+					"DAYS_OPTIONAL": "La dernière synchronisation a lu jusqu'au {{ date }}. Laissez les deux jours vides pour continuer à partir de là, ou choisissez au plus {{ days }} jours.",
+					"DAYS_UTC": "Les jours commencent et se terminent à minuit UTC",
+					"FULL_HINT": "Lit les tâches de tous les projets, pas seulement de ceux qui ont changé",
+					"ALWAYS_FULL": "Toutes les synchronisations de cette connexion sont complètes : elles lisent tout ce qui est dans la période",
+					"SUBMIT": "Lancer",
+					"REFUSED": "La synchronisation n'a pas pu être lancée",
+					"RANGE": {
+						"REQUIRED": "Choisissez le premier et le dernier jour",
+						"ORDER": "Le dernier jour précède le premier",
+						"TOO_LONG": "Une synchronisation lit au plus {{ days }} jours"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Enregistrements : {{ count }}",
+				"RECORD": "Enregistrement",
+				"HUBSTAFF_ID": "Identifiant Hubstaff",
+				"REASON": "Motif",
+				"NOT_LISTED": "Enregistrements non affichés ici : {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Entrée de temps",
+					"CLIENT": "Client"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "Le même temps existe déjà et n'a pas été importé par cette connexion",
+					"LOCKED": "Son entrée de temps figure sur une feuille de temps approuvée ou facturée",
+					"EDITED": "Une personne a modifié son entrée de temps après l'importation",
+					"SLOTS_NOT_SAVED": "Une partie de son temps n'a pas pu être enregistrée. La prochaine synchronisation complète qui lira ces jours réessaiera.",
+					"SEVERAL_CONTACTS": "Plusieurs contacts portent le nom de ce client",
+					"LINKING_NOT_CONFIRMED": "L'association des clients par nom attend la confirmation de son aperçu"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Activités",

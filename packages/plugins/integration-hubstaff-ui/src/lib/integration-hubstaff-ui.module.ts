@@ -2,6 +2,7 @@ import { NgModule } from '@angular/core';
 
 import {
 	NbActionsModule,
+	NbAlertModule,
 	NbButtonModule,
 	NbCardModule,
 	NbCheckboxModule,
@@ -10,6 +11,7 @@ import {
 	NbDialogModule,
 	NbIconModule,
 	NbInputModule,
+	NbRadioModule,
 	NbSelectModule,
 	NbSpinnerModule,
 	NbToggleModule,
@@ -24,6 +26,7 @@ import { IntegrationHubstaffLayoutComponent } from './integration-hubstaff.layou
 import { HubstaffComponent } from './components/hubstaff/hubstaff.component';
 import { HubstaffAuthorizeComponent } from './components/hubstaff-authorize/hubstaff-authorize.component';
 import { SettingsDialogComponent } from './components/settings-dialog/settings-dialog.component';
+import { HubstaffSyncRunsComponent } from './components/sync-runs/sync-runs.component';
 
 @NgModule({
 	declarations: [
@@ -34,6 +37,7 @@ import { SettingsDialogComponent } from './components/settings-dialog/settings-d
 	],
 	imports: [
 		NbActionsModule,
+		NbAlertModule,
 		NbButtonModule,
 		NbCardModule,
 		NbCheckboxModule,
@@ -42,6 +46,7 @@ import { SettingsDialogComponent } from './components/settings-dialog/settings-d
 		NbDialogModule.forChild(),
 		NbIconModule,
 		NbInputModule,
+		NbRadioModule,
 		NbSelectModule,
 		NbSpinnerModule,
 		NbToggleModule,
@@ -51,7 +56,8 @@ import { SettingsDialogComponent } from './components/settings-dialog/settings-d
 		TranslatePipe,
 		IntegrationHubstaffRoutes,
 		SharedModule,
-		SmartDataViewLayoutModule
+		SmartDataViewLayoutModule,
+		HubstaffSyncRunsComponent
 	]
 })
 export class IntegrationHubstaffModule {}

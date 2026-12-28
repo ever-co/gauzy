@@ -1594,7 +1594,105 @@
 			"CLIENT_ID": "Hubstaff Client ID",
 			"CLIENT_SECRET": "Hubstaff Client Secret",
 			"GRANT_PERMISSION": "Next you will be taken to Hubstaff to grant permission to Gauzy.",
-			"ENTER_CLIENT_SECRET": "Enter client secret to get access token."
+			"ENTER_CLIENT_SECRET": "Enter client secret to get access token.",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff כבר לא מקבל את החיבור הזה",
+				"TEXT": "יש לאשר אותו מחדש כדי לקרוא מ-Hubstaff. מה שכבר יובא נשמר.",
+				"ACTION": "אישור מחדש"
+			},
+			"OPTIONS": {
+				"MODE": "מה קוראת הרצת סנכרון",
+				"RANGE": "כל מה שבטווח",
+				"RANGE_HINT": "כל הרצה קוראת את כל הרשומות ואת הזמן של הימים שנבחרו",
+				"CHANGES": "השינויים מאז ההרצה האחרונה",
+				"CHANGES_HINT": "כל הרצה ממשיכה מהמקום שבו הסתיימה הקודמת. היא קוראת את המשימות של פרויקטים חדשים ושל פרויקטים שנרשם בהם זמן בימים שלה.",
+				"MARGIN": "שעות לפני ההרצה האחרונה שייקראו שוב",
+				"FULL_RUN_EVERY": "ימים בין הרצות מלאות",
+				"LIMITS": "מספר שלם מ-{{ min }} עד {{ max }}",
+				"NOT_SAVED": "שאר ההגדרות נשמרו, אך אפשרויות הסנכרון לא נשמרו"
+			},
+			"RUNS": {
+				"TITLE": "הרצות סנכרון",
+				"EMPTY": "עדיין אין הרצות סנכרון. הסנכרון האוטומטי מתחיל אחת.",
+				"LOAD_FAILED": "לא ניתן היה לטעון את הרצות הסנכרון",
+				"PROGRESS_LOST": "כרגע לא ניתן לקרוא את התקדמות ההרצה הזו",
+				"EARLIER": "הצגת הרצות קודמות",
+				"STARTED": "התחלה",
+				"DAYS": "ימים",
+				"STATUS": "מצב",
+				"IMPORTED": "יובא",
+				"NOT_IMPORTED": "לא יובא",
+				"FULL": "הרצה מלאה",
+				"CANCEL": "ביטול ההרצה",
+				"CANCELING": "בעצירה",
+				"WAITING": "ממתינה להתחלה",
+				"RUNNING": "פועלת",
+				"STOPPED_AT": "נעצרה בשלב: {{ step }}",
+				"ALREADY_RUNNING": "כבר פועלת הרצה עבור החיבור הזה. היא מוצגת כאן.",
+				"STEPS": {
+					"PROJECTS": "קריאת פרויקטים",
+					"CLIENTS": "קריאת לקוחות",
+					"TASKS": "קריאת משימות",
+					"TIME": "קריאת זמן",
+					"ACTIVITIES": "קריאת אפליקציות ואתרים",
+					"SCREENSHOTS": "קריאת צילומי מסך",
+					"FINISH": "בסיום"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "הצליחה",
+					"RATE_LIMITED": "נעצרה בגלל מגבלת הבקשות של Hubstaff",
+					"AUTHORIZATION_EXPIRED": "נעצרה כי תוקף האישור פג",
+					"CANCELLED": "בוטלה",
+					"FAILED": "נכשלה"
+				},
+				"COUNTS": {
+					"PROJECT": "פרויקטים",
+					"CLIENT": "לקוחות",
+					"TASK": "משימות",
+					"ACTIVITY": "רישומי זמן",
+					"APPLICATION": "אפליקציות",
+					"URL": "אתרים",
+					"SCREENSHOT": "צילומי מסך"
+				},
+				"START": {
+					"TITLE": "התחלת הרצת סנכרון",
+					"ORGANIZATION": "ארגון ב-Hubstaff",
+					"ORGANIZATION_REQUIRED": "יש לבחור ארגון ב-Hubstaff",
+					"FIRST_DAY": "היום הראשון",
+					"LAST_DAY": "היום האחרון",
+					"DAYS_LIMIT": "הרצה קוראת לכל היותר {{ days }} ימים",
+					"DAYS_OPTIONAL": "ההרצה האחרונה קראה עד {{ date }}. אפשר להשאיר את שני הימים ריקים כדי להמשיך משם, או לבחור לכל היותר {{ days }} ימים.",
+					"DAYS_UTC": "הימים מתחילים ומסתיימים בחצות לפי UTC",
+					"FULL_HINT": "קוראת את המשימות של כל הפרויקטים, לא רק של אלה שהשתנו",
+					"ALWAYS_FULL": "כל הרצה של החיבור הזה היא מלאה: היא קוראת את כל מה שבטווח",
+					"SUBMIT": "התחלת הרצה",
+					"REFUSED": "לא ניתן היה להתחיל את ההרצה",
+					"RANGE": {
+						"REQUIRED": "יש לבחור את היום הראשון ואת היום האחרון",
+						"ORDER": "היום האחרון מוקדם מהיום הראשון",
+						"TOO_LONG": "הרצה קוראת לכל היותר {{ days }} ימים"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "רשומות: {{ count }}",
+				"RECORD": "רשומה",
+				"HUBSTAFF_ID": "מזהה Hubstaff",
+				"REASON": "סיבה",
+				"NOT_LISTED": "רשומות שאינן מוצגות כאן: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "רישום זמן",
+					"CLIENT": "לקוח"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "אותו זמן כבר קיים, והחיבור הזה לא ייבא אותו",
+					"LOCKED": "רישום הזמן שלו נמצא בגיליון שעות שאושר או חויב",
+					"EDITED": "אדם שינה את רישום הזמן שלו אחרי הייבוא",
+					"SLOTS_NOT_SAVED": "לא ניתן היה לשמור חלק מהזמן שלו. ההרצה המלאה הבאה שתקרא את הימים האלה תנסה שוב.",
+					"SEVERAL_CONTACTS": "לכמה אנשי קשר יש את השם של הלקוח הזה",
+					"LINKING_NOT_CONFIRMED": "קישור לקוחות לפי שם ממתין לאישור התצוגה המקדימה"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Activities",

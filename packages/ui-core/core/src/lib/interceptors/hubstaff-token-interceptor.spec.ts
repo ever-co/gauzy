@@ -1,4 +1,10 @@
-import { HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import {
+	HTTP_INTERCEPTORS,
+	HttpClient,
+	HttpContext,
+	provideHttpClient,
+	withInterceptorsFromDi
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -6,7 +12,11 @@ import { HubstaffErrorCode } from '@gauzy/contracts';
 import { AuthService } from '../services/auth/auth.service';
 import { Store } from '../services/store/store.service';
 import { AuthRefreshInterceptor } from './auth-refresh.interceptor';
-import { HUBSTAFF_AUTHORIZE_AGAIN_ROUTE, HubstaffTokenInterceptor } from './hubstaff-token-interceptor';
+import {
+	HUBSTAFF_AUTHORIZE_AGAIN_ROUTE,
+	HUBSTAFF_STAY_ON_EXPIRED_AUTHORIZATION,
+	HubstaffTokenInterceptor
+} from './hubstaff-token-interceptor';
 
 /**
  * The page never renews a Hubstaff token: the server does. An expired authorization sends the user to authorize
@@ -47,6 +57,20 @@ describe('HubstaffTokenInterceptor', () => {
 		});
 
 		expect(navigate).toHaveBeenCalledWith(HUBSTAFF_AUTHORIZE_AGAIN_ROUTE);
+		expect(errors).toHaveLength(1);
+	});
+
+	it('leaves the user on a page that says itself that the authorization has expired, and passes the error on', () => {
+		const url = '/api/integration/hubstaff/organizations';
+		const errors: unknown[] = [];
+		const context = new HttpContext().set(HUBSTAFF_STAY_ON_EXPIRED_AUTHORIZATION, true);
+
+		http.get(url, { context }).subscribe({ error: (error) => errors.push(error) });
+		backend
+			.expectOne(url)
+			.flush({ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED }, { status: 401, statusText: 'Unauthorized' });
+
+		expect(navigate).not.toHaveBeenCalled();
 		expect(errors).toHaveLength(1);
 	});
 

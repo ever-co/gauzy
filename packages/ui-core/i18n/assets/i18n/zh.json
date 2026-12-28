@@ -1625,7 +1625,105 @@
 			"CLIENT_SECRET": "Hubstaff客户秘密",
 			"GRANT_PERMISSION": "接下来，您将被带到Hubstaff以授予Gauzy权限。",
 			"ENTER_CLIENT_SECRET": "输入客户端秘钥以获取访问令牌。",
-			"DESCRIPTION": "启用 Hubstaff 集成，提升人员管理能力。"
+			"DESCRIPTION": "启用 Hubstaff 集成，提升人员管理能力。",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff 不再接受此连接",
+				"TEXT": "请重新授权，以便从 Hubstaff 读取数据。已导入的内容会保留。",
+				"ACTION": "重新授权"
+			},
+			"OPTIONS": {
+				"MODE": "同步运行读取的内容",
+				"RANGE": "日期范围内的全部内容",
+				"RANGE_HINT": "每次运行都会读取所有记录，以及所选日期的工时",
+				"CHANGES": "自上次运行以来的更改",
+				"CHANGES_HINT": "每次运行都从上次结束的位置继续，读取新项目以及在其日期内有工时的项目的任务。",
+				"MARGIN": "重新读取上次运行之前的小时数",
+				"FULL_RUN_EVERY": "两次完整运行之间的天数",
+				"LIMITS": "{{ min }} 到 {{ max }} 之间的整数",
+				"NOT_SAVED": "其他设置已保存，但同步选项未保存"
+			},
+			"RUNS": {
+				"TITLE": "同步运行",
+				"EMPTY": "还没有同步运行。点击“自动同步”即可开始。",
+				"LOAD_FAILED": "无法加载同步运行",
+				"PROGRESS_LOST": "目前无法读取此次运行的进度",
+				"EARLIER": "显示更早的运行",
+				"STARTED": "开始时间",
+				"DAYS": "日期",
+				"STATUS": "状态",
+				"IMPORTED": "已导入",
+				"NOT_IMPORTED": "未导入",
+				"FULL": "完整运行",
+				"CANCEL": "取消运行",
+				"CANCELING": "正在停止",
+				"WAITING": "等待开始",
+				"RUNNING": "运行中",
+				"STOPPED_AT": "停止于：{{ step }}",
+				"ALREADY_RUNNING": "此连接已有一个正在进行的运行，已显示在此处。",
+				"STEPS": {
+					"PROJECTS": "正在读取项目",
+					"CLIENTS": "正在读取客户",
+					"TASKS": "正在读取任务",
+					"TIME": "正在读取工时",
+					"ACTIVITIES": "正在读取应用和网站",
+					"SCREENSHOTS": "正在读取屏幕截图",
+					"FINISH": "正在完成"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "成功",
+					"RATE_LIMITED": "因 Hubstaff 请求限制而停止",
+					"AUTHORIZATION_EXPIRED": "因授权过期而停止",
+					"CANCELLED": "已取消",
+					"FAILED": "失败"
+				},
+				"COUNTS": {
+					"PROJECT": "项目",
+					"CLIENT": "客户",
+					"TASK": "任务",
+					"ACTIVITY": "工时记录",
+					"APPLICATION": "应用",
+					"URL": "网站",
+					"SCREENSHOT": "屏幕截图"
+				},
+				"START": {
+					"TITLE": "开始同步运行",
+					"ORGANIZATION": "Hubstaff 组织",
+					"ORGANIZATION_REQUIRED": "请选择 Hubstaff 组织",
+					"FIRST_DAY": "第一天",
+					"LAST_DAY": "最后一天",
+					"DAYS_LIMIT": "一次运行最多读取 {{ days }} 天",
+					"DAYS_OPTIONAL": "上次运行读取到 {{ date }}。将两个日期留空即可从该处继续，或选择最多 {{ days }} 天。",
+					"DAYS_UTC": "日期以 UTC 午夜为起止",
+					"FULL_HINT": "读取所有项目的任务，而不仅是有更改的项目",
+					"ALWAYS_FULL": "此连接的每次运行都是完整运行：读取日期范围内的全部内容",
+					"SUBMIT": "开始运行",
+					"REFUSED": "无法开始运行",
+					"RANGE": {
+						"REQUIRED": "请选择第一天和最后一天",
+						"ORDER": "最后一天早于第一天",
+						"TOO_LONG": "一次运行最多读取 {{ days }} 天"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "记录：{{ count }}",
+				"RECORD": "记录",
+				"HUBSTAFF_ID": "Hubstaff ID",
+				"REASON": "原因",
+				"NOT_LISTED": "此处未列出的记录：{{ count }}",
+				"KINDS": {
+					"TIME_LOG": "工时记录",
+					"CLIENT": "客户"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "相同的工时已存在，且不是由此连接导入的",
+					"LOCKED": "其工时记录位于已批准或已开票的工时表中",
+					"EDITED": "导入后有人更改了其工时记录",
+					"SLOTS_NOT_SAVED": "其部分工时无法保存。下次读取这些日期的完整运行会重试。",
+					"SEVERAL_CONTACTS": "有多个联系人与此客户同名",
+					"LINKING_NOT_CONFIRMED": "按名称关联客户需等待预览得到确认"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "活动",
