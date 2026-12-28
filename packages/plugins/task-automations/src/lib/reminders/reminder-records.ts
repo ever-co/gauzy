@@ -33,8 +33,8 @@ export class ReminderRecords {
 	}
 
 	/**
-	 * Whether a reminder's record was deleted. A record of a type no loaded package declares cannot be looked up and
-	 * counts as there: the feature that owns it cancels its reminders.
+	 * Whether a reminder's record was deleted. A record of a type no loaded package declares, or one declared without an
+	 * entity this process loads, cannot be looked up and counts as there: the feature that owns it cancels its reminders.
 	 */
 	async isGone(tenantId: ID, record: IRecordRef): Promise<boolean> {
 		const records = this.repositoryOf(record.recordType);

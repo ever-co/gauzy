@@ -103,8 +103,8 @@ await this.reminders?.cancel(`contract:${id}:`);
   a reminder that still waits, so a snooze and a dismissal stay; another time or person sets it again, sent or not.
 - **`cancel(prefix)`** cancels the waiting reminders whose key starts with the prefix. A reminder is also cancelled when
   its record was deleted, or its recipient has no active employee record any more, by the time it is due. A record is
-  looked up through the record type registry: a feature whose record type is not registered there cancels its reminders
-  itself when it deletes the record.
+  looked up through the record type registry: a feature whose record type is not registered there, or is registered
+  without an entity the API loads, cancels its reminders itself when it deletes the record.
 - Outside a request (a job, a consumer) state `tenantId` and `organizationId`.
 - `category` is one the feature declared with `registerNotificationCategories`, or `reminder`.
 
