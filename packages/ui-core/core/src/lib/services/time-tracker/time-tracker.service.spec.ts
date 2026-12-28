@@ -12,7 +12,7 @@ class WorkerStub {
 	postMessage(message: { isRunning: boolean }): void {
 		WorkerStub.messages.push(message);
 	}
-	terminate(): void {}
+	terminate = jest.fn();
 }
 
 /** A stored toggle of the time tracking controls: the tenant's own, or one organization's. */
@@ -37,10 +37,11 @@ describe('TimeTrackerService', () => {
 	let store: Store;
 	let http: HttpTestingController;
 	let toastr: { error: jest.Mock };
-	const originalWorker = (globalThis as any).Worker;
+	const page = globalThis as { Worker: unknown };
+	const originalWorker = page.Worker;
 
-	beforeAll(() => ((globalThis as any).Worker = WorkerStub));
-	afterAll(() => ((globalThis as any).Worker = originalWorker));
+	beforeAll(() => (page.Worker = WorkerStub));
+	afterAll(() => (page.Worker = originalWorker));
 
 	beforeEach(() => {
 		localStorage.clear();

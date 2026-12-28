@@ -7,13 +7,14 @@ import { Store } from '../store/store.service';
 import { ITimerSynced } from '../time-tracker/interfaces';
 import { TimeTrackerService } from '../time-tracker/time-tracker.service';
 import { AuthStrategy } from './auth-strategy.service';
+import { AuthService } from './auth.service';
 import { ElectronService } from './electron.service';
 
 /** jsdom has no Web Worker, and the timer service runs its clock in one: an inert stand-in. */
 class WorkerStub {
 	onmessage: ((event: MessageEvent) => void) | null = null;
-	postMessage(): void {}
-	terminate(): void {}
+	postMessage = jest.fn();
+	terminate = jest.fn();
 }
 
 /**
@@ -25,19 +26,20 @@ describe('AuthStrategy, signing out with a timer running', () => {
 	let store: Store;
 	let timer: TimeTrackerService;
 	let http: HttpTestingController;
-	const originalWorker = (globalThis as any).Worker;
+	const page = globalThis as { Worker: unknown };
+	const originalWorker = page.Worker;
 
 	beforeAll(() => {
 		// -- as the app's main.ts sets it: clearing the timer resets its store
 		akitaConfig({ resettable: true });
-		(globalThis as any).Worker = WorkerStub;
+		page.Worker = WorkerStub;
 	});
-	afterAll(() => ((globalThis as any).Worker = originalWorker));
+	afterAll(() => (page.Worker = originalWorker));
 
 	beforeEach(() => {
 		localStorage.clear();
 		TestBed.configureTestingModule({
-			providers: [AuthStrategy, { provide: ElectronService, useValue: { isElectron: false } }]
+			providers: [AuthStrategy, AuthService, ElectronService]
 		});
 		store = TestBed.inject(Store);
 		timer = TestBed.inject(TimeTrackerService);

@@ -1,4 +1,6 @@
+import { CommonModule } from '@angular/common';
 import { HttpTestingController } from '@angular/common/http/testing';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { NgxPermissionsService } from 'ngx-permissions';
@@ -10,15 +12,24 @@ import {
 	IUser,
 	PermissionsEnum
 } from '@gauzy/contracts';
-import { QuickActionShortcutBridge, Store, TimeTrackerService, getQuickActionId } from '@gauzy/ui-core/core';
-import { ThemeModule } from '../../theme.module';
+import {
+	EmployeeStore,
+	EmployeesService,
+	LayoutService,
+	OrganizationsService,
+	QuickActionShortcutBridge,
+	Store,
+	TimeTrackerService,
+	UsersOrganizationsService,
+	getQuickActionId
+} from '@gauzy/ui-core/core';
 import { HeaderComponent } from './header.component';
 
 /** jsdom has no Web Worker, and the timer service runs its clock in one: an inert stand-in. */
 class WorkerStub {
 	onmessage: ((event: MessageEvent) => void) | null = null;
-	postMessage(): void {}
-	terminate(): void {}
+	postMessage = jest.fn();
+	terminate = jest.fn();
 }
 
 const TIMER_ACTIONS = ['startTimer', 'stopTimer'];
@@ -31,17 +42,30 @@ describe('HeaderComponent, the web timer', () => {
 	let fixture: ComponentFixture<HeaderComponent>;
 	let store: Store;
 	let timer: TimeTrackerService;
-	const originalWorker = (globalThis as any).Worker;
+	const page = globalThis as { Worker: unknown };
+	const originalWorker = page.Worker;
 
-	beforeAll(() => ((globalThis as any).Worker = WorkerStub));
-	afterAll(() => ((globalThis as any).Worker = originalWorker));
+	beforeAll(() => (page.Worker = WorkerStub));
+	afterAll(() => (page.Worker = originalWorker));
 
 	const query = (selector: string) => (fixture.nativeElement as HTMLElement).querySelector(selector);
 	const listed = () => fixture.componentInstance.createQuickActionsMenu.map(getQuickActionId);
 
 	const create = async (controlsOn: boolean, allowWebTimer: boolean) => {
 		localStorage.clear();
-		TestBed.configureTestingModule({ imports: [ThemeModule] });
+		TestBed.configureTestingModule({
+			imports: [CommonModule],
+			declarations: [HeaderComponent],
+			providers: [
+				EmployeeStore,
+				EmployeesService,
+				LayoutService,
+				OrganizationsService,
+				UsersOrganizationsService
+			],
+			// -- the header's own template is what is tested: the elements in it stay empty tags
+			schemas: [NO_ERRORS_SCHEMA]
+		});
 		store = TestBed.inject(Store);
 		timer = TestBed.inject(TimeTrackerService);
 		TestBed.inject(NgxPermissionsService).loadPermissions([PermissionsEnum.TIME_TRACKER]);
