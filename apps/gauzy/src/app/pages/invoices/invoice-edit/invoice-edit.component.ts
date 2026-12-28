@@ -833,10 +833,16 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	private async refreshAlreadyPaid(): Promise<void> {
 		const { id: organizationId } = this.organization;
 		const { tenantId } = this.store.user;
-		const { alreadyPaid } = await this.invoicesService.getById(this.invoice.id, [], { organizationId, tenantId });
-		this.invoice.alreadyPaid = alreadyPaid;
-		this.alreadyPaid = +alreadyPaid;
-		this.amountDue = this.leftToPay();
+		try {
+			const { alreadyPaid } = await this.invoicesService.getById(this.invoice.id, [], { organizationId, tenantId });
+			this.invoice.alreadyPaid = alreadyPaid;
+			this.alreadyPaid = +alreadyPaid;
+			this.amountDue = this.leftToPay();
+		} catch (error) {
+			this.toastrService.danger(error);
+			// Rethrown so the caller stops: nothing is saved with an old amount or logged as sent.
+			throw error;
+		}
 	}
 
 	/** What is left to pay of the total being saved, never below zero, as the invoice's payments page stores it. */
