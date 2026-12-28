@@ -5723,6 +5723,7 @@
 		"GLOBAL_SEARCH": "البحث الشامل",
 		"BUSINESS_DOCUMENTS": "المستندات التجارية",
 		"ORGANIZATION_STRUCTURE": "هيكل المؤسسة",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "الموارد البشرية ودورة حياة الموظف",
 		"HUBSTAFF_SYNC_RUNS": "عمليات مزامنة Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "التحكم المتقدم في الوصول",
 		"MULTI-CURRENCY_PRICING": "التسعير متعدد العملات",
@@ -5912,6 +5913,9 @@
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "ملفات الشركات وأشجار المجموعات والقيم الافتراضية الموروثة والسجلات المشتركة بين المؤسسات."
+		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "سجلات الموارد البشرية والبيانات الشخصية والمجموعات والموافِقون والمهارات، وأحداث الموارد البشرية المؤرخة، والتهيئة وإنهاء الخدمة."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "عمليات استيراد من Hubstaff تعمل في الخلفية، مع خيارات لكل اتصال وتقدّم العملية والمشكلات ومعاينة."

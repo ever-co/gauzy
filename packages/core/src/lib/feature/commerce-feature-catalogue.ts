@@ -301,6 +301,17 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'HR and employee lifecycle',
+		code: 'FEATURE_HR_LIFECYCLE',
+		description:
+			'HR records, personal data, groups, approvers and skills, dated HR events, onboarding and separation.',
+		image: null,
+		link: 'pages/hr/dashboard',
+		status: 'info',
+		icon: 'people-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Hubstaff sync runs',
 		code: 'FEATURE_HUBSTAFF_SYNC_RUNS',
 		description:
@@ -554,7 +565,7 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 	}
 ];
 
-/** The 46 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 47 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */
