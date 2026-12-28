@@ -173,6 +173,17 @@ describe.each(READS)('AutomationTaskSyncHandler.execute, the task a map names ($
 		expect(await stored(ROW.foreign)).toEqual(before);
 	});
 
+	it('is created once for an issue that has none, and kept for its later events', async () => {
+		const count = await tasks().count({ withDeleted: true });
+
+		const created = await sync('new');
+		const again = await sync('new');
+
+		expect(created).toMatchObject({ sourceId: 'new', tenantId: TENANT_A });
+		expect(again.gauzyId).toBe(created.gauzyId);
+		expect(await tasks().count({ withDeleted: true })).toBe(count + 1);
+	});
+
 	it('is updated when it is the tenant’s own', async () => {
 		await sync('own');
 

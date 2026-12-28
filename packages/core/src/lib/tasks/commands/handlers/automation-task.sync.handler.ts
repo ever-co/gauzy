@@ -143,8 +143,9 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 		entity: ITaskCreateInput | ITaskUpdateInput
 	): Promise<ITask> {
 		try {
-			// Retrieve current user
+			// A webhook has no user, hence no creator to subscribe, and an issue names no members
 			const user = RequestContext.currentUser();
+			const { members = [] } = entity;
 
 			// Retrieve the maximum task number for the project
 			const maxNumber = await this._taskService.getMaxTaskNumberByProject(options, { withDeleted: true });
@@ -165,21 +166,23 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 			// Subscribe creator to the task
 			const { organizationId, tenantId } = createdTask;
 
-			this._eventBus.publish(
-				new CreateEntitySubscriptionEvent({
-					entity: BaseEntityEnum.Task,
-					entityId: createdTask.id,
-					employeeId: user.employeeId,
-					type: EntitySubscriptionTypeEnum.CREATED_ENTITY,
-					organizationId,
-					tenantId
-				})
-			);
+			if (user?.employeeId) {
+				this._eventBus.publish(
+					new CreateEntitySubscriptionEvent({
+						entity: BaseEntityEnum.Task,
+						entityId: createdTask.id,
+						employeeId: user.employeeId,
+						type: EntitySubscriptionTypeEnum.CREATED_ENTITY,
+						organizationId,
+						tenantId
+					})
+				);
+			}
 
 			// Subscribe assignees to the task
-			if (entity.members.length > 0) {
+			if (members.length > 0) {
 				try {
-					const employeeIds = entity.members.map(({ id }) => id);
+					const employeeIds = members.map(({ id }) => id);
 					const employees = await this._employeeService.findActiveEmployeesByEmployeeIds(
 						employeeIds,
 						organizationId,
