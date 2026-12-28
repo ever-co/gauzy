@@ -10,11 +10,12 @@ import { FormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { NbCheckboxModule, NbIconModule, NbSpinnerModule, NbThemeModule, NbTooltipModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { NEVER, of, Subject } from 'rxjs';
-import { IChatMessagesQuery, IChatMessageWithRelations } from '@gauzy/contracts';
+import { NEVER, of, Subject, throwError } from 'rxjs';
+import { CHAT_EVENT_NAMES, IChatMessagesQuery, IChatMessageWithRelations } from '@gauzy/contracts';
 import { ToastrService } from '@gauzy/ui-core/core';
 import { ChatConfirm } from '../../dialogs/chat-confirm-dialog.component';
 import { ChatCreateTaskFlow } from '../../dialogs/chat-task-dialogs.component';
+import { ChatHint } from '../../services/chat-live';
 import { ChatFilesStore } from '../../services/chat-files.store';
 import { ChatLiveService } from '../../services/chat-live.service';
 import { ChatTasksService } from '../../services/chat-tasks.service';
@@ -66,6 +67,7 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 	let thread: jest.Mock;
 	let send: jest.Mock;
 	let ticks: Subject<void>;
+	let hints: Subject<Partial<ChatHint>>;
 	let catchUp: Subject<void>;
 	let scrolledTo: (string | null)[];
 	const scrollIntoView = Element.prototype.scrollIntoView;
@@ -74,6 +76,7 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 		// The poll rests while the tab is hidden, and the test's browser says it is.
 		jest.spyOn(document, 'hidden', 'get').mockReturnValue(false);
 		ticks = new Subject<void>();
+		hints = new Subject<Partial<ChatHint>>();
 		catchUp = new Subject<void>();
 		send = jest.fn(() => of({ message: MINE }));
 		scrolledTo = [];
@@ -97,7 +100,7 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 					provide: ChatUiService,
 					useValue: { thread, send, markThreadRead: () => of({ updated: 0 }), notifyChanged: jest.fn() }
 				},
-				{ provide: ChatLiveService, useValue: { hints$: NEVER, catchUp$: catchUp, ticks: () => ticks } },
+				{ provide: ChatLiveService, useValue: { hints$: hints, catchUp$: catchUp, ticks: () => ticks } },
 				{ provide: ChatFilesStore, useValue: { byDocument: signal(new Map()), ensureFor: jest.fn() } },
 				{
 					provide: ChatTasksService,
@@ -144,8 +147,8 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 		hasBefore: true,
 		hasAfter
 	});
-	const moreButton = (): HTMLElement | null =>
-		(fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-test="load-more-replies"]');
+	const moreButton = (): HTMLButtonElement | null =>
+		(fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-test="load-more-replies"]');
 	function reply(): void {
 		fixture.debugElement
 			.query(By.css('ngx-chat-message-composer'))
@@ -290,8 +293,29 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 		expect(scrolledTo).toEqual(['r5']);
 	});
 
-	it('drops the failure of such a page, and a first page and a catch-up of the visit before', async () => {
-		const [first, old, stale] = [new Subject<unknown>(), new Subject<unknown>(), new Subject<unknown>()];
+	it('drops the failure of such a page: the one asked for since is still on its way', async () => {
+		const [old, current] = [new Subject<unknown>(), new Subject<unknown>()];
+		await show(null);
+		thread.mockReturnValueOnce(old);
+		moreButton()?.click();
+		await leaveAndComeBack(null);
+		thread.mockReturnValueOnce(current);
+		moreButton()?.click();
+		await show(null);
+		const asked = thread.mock.calls.length;
+
+		old.error(new Error('gone'));
+		await show(null);
+		expect(moreButton()?.disabled).toBe(true);
+		moreButton()?.click();
+		expect(thread).toHaveBeenCalledTimes(asked);
+		current.next(pageOf(REPLIES.slice(2, 6), false));
+		await show(null);
+		expect(rows()).toEqual(['root', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6']);
+	});
+
+	it('drops a first page asked for before the thread was left and opened again', async () => {
+		const first = new Subject<unknown>();
 		thread.mockReturnValueOnce(first);
 		await show(null);
 		await leaveAndComeBack(null);
@@ -299,17 +323,55 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 		first.next(pageOf(REPLIES.slice(0, 1), false));
 		await show(null);
 		expect(rows()).toEqual(['root', 'r1', 'r2']);
+	});
 
-		thread.mockReturnValueOnce(stale).mockReturnValueOnce(old);
+	it('drops a catch-up begun before the thread was left and opened again', async () => {
+		const stale = new Subject<unknown>();
+		await show(null);
+		thread.mockReturnValueOnce(stale);
 		catchUp.next();
-		moreButton()?.click();
 		await leaveAndComeBack('r5');
 		expect(moreButton()).toBeNull();
-		old.error(new Error('gone'));
+		// Every reply is shown: the first page of then does not say what follows.
 		stale.next(pageOf(REPLIES.slice(0, 2), true));
 		await show('r5');
-		expect(rows()).toEqual(['root', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6']);
 		expect(moreButton()).toBeNull();
+	});
+
+	it('gives the linked reply up when a page on the way to it fails', async () => {
+		await show(null);
+		thread.mockReturnValueOnce(throwError(() => new Error('down')));
+		await show('r5');
+		expect(thread).toHaveBeenCalledTimes(2);
+		catchUp.next();
+		await show('r5');
+		// The catch-up's own read, and no page after it.
+		expect(thread).toHaveBeenCalledTimes(3);
+		expect(thread).toHaveBeenLastCalledWith('root');
+		moreButton()?.click();
+		await show('r5');
+		expect(rows()).toEqual(['root', 'r1', 'r2', 'r3', 'r4']);
+		expect(scrolledTo).toEqual([]);
+	});
+
+	it('still reads the later replies when every one read so far was deleted', async () => {
+		await show(null);
+		reply();
+		for (const gone of REPLIES.slice(0, 2)) {
+			thread.mockReturnValueOnce(of(pageOf([{ ...gone, deletedAt: new Date() }], true)));
+			hints.next({
+				name: CHAT_EVENT_NAMES.MESSAGE_DELETED,
+				messageId: String(gone.id),
+				threadRootId: 'root'
+			});
+		}
+		await show(null);
+		expect(rows()).toEqual(['root', 'mine']);
+		thread.mockReturnValueOnce(of(pageOf(REPLIES.slice(2, 4), true)));
+		moreButton()?.click();
+		expect(thread).toHaveBeenLastCalledWith('root', {});
+		await show(null);
+		expect(rows()).toEqual(['root', 'r3', 'r4', 'mine']);
 	});
 
 	it('stops at the end of the thread for a reply that is not in it', async () => {

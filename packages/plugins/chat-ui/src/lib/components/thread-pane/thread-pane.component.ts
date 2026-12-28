@@ -463,14 +463,14 @@ export class ThreadPaneComponent {
 		}
 	}
 
-	/** The next page of replies after the last one read. */
+	/** The next page of replies after the last one read (the first page when every one read was deleted since). */
 	protected loadMore(limit?: number): void {
+		if (this.loadingMore()) return;
 		const visit = this.visit;
 		const last = this.lastRead();
-		if (!last || this.loadingMore()) return;
 		this.loadingMore.set(true);
 		this.api
-			.thread(this.rootMessageId(), { after: last.id, ...(limit ? { limit } : {}) })
+			.thread(this.rootMessageId(), { ...(last ? { after: last.id } : {}), ...(limit ? { limit } : {}) })
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: (page) => {
@@ -481,7 +481,10 @@ export class ThreadPaneComponent {
 					this.reveal();
 				},
 				error: () => {
-					if (visit === this.visit) this.loadingMore.set(false);
+					if (visit !== this.visit) return;
+					this.loadingMore.set(false);
+					// The way to a linked reply ends here: nothing asks for the page again but the person.
+					this.wanted = null;
 				}
 			});
 	}
