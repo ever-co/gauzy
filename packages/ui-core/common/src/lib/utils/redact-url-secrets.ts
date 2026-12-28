@@ -1,8 +1,9 @@
 /**
  * The URL parameters that carry a secret: the single-use tokens of emailed links (account deletion,
- * password reset, invitations) and sign-in codes.
+ * password reset, invitations), sign-in codes, and the access token a provider sign-in returns with
+ * (`#/sign-in/success?jwt=…`).
  */
-const SECRET_PARAM_NAMES: ReadonlySet<string> = new Set(['token', 'code']);
+const SECRET_PARAM_NAMES: ReadonlySet<string> = new Set(['token', 'code', 'jwt']);
 
 /**
  * One parameter of a query or a fragment: its separator, its name as written and its value, up to the next `&` or
@@ -24,7 +25,7 @@ function parameterName(raw: string): string {
 }
 
 /**
- * `url` with the value of every `token` / `code` parameter replaced by `[redacted]`, in the query and in
+ * `url` with the value of every `token` / `code` / `jwt` parameter replaced by `[redacted]`, in the query and in
  * the fragment alike (the web app uses hash routing, so its "query" lives in the fragment). A name is
  * compared percent-decoded, as the router reads it, and is kept as it was written.
  *
@@ -58,7 +59,7 @@ function redactParameters(text: string): string {
 }
 
 /**
- * Whether `url` carries a `token` / `code` parameter: what {@link redactUrlSecrets} would redact.
+ * Whether `url` carries a `token` / `code` / `jwt` parameter: what {@link redactUrlSecrets} would redact.
  *
  * @param url Any value; only a string can carry one.
  */

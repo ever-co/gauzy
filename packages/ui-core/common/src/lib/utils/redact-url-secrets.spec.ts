@@ -7,6 +7,12 @@ describe('redactUrlSecrets', () => {
 		);
 	});
 
+	it('redacts the access token a provider sign-in returns with', () => {
+		expect(redactUrlSecrets('https://app.example.com/#/sign-in/success?jwt=abc.DEF-1.g_h&userId=u1')).toBe(
+			'https://app.example.com/#/sign-in/success?jwt=[redacted]&userId=u1'
+		);
+	});
+
 	it('redacts tokens and codes in the query and keeps the other parameters', () => {
 		expect(redactUrlSecrets('https://x.test/a?email=a%40b.c&code=123456&next=%2F#token=zz')).toBe(
 			'https://x.test/a?email=a%40b.c&code=[redacted]&next=%2F#token=[redacted]'
