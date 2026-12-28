@@ -130,6 +130,11 @@ describe('the amounts lines are taxed on after a document discount', () => {
 		expect(taxed(cents, '0.1', false)).toEqual(Array(10).fill('0'));
 	});
 
+	it('rounds a net finer than the currency before it takes the discount off', () => {
+		expect(taxed(euros('0.005', '0.005'), '0.01', false)).toEqual(['0', '0.01']);
+		expect(taxed(euros('0.005', '9.994'), '0', true)).toEqual(['0.01', '9.99']);
+	});
+
 	it('takes the whole of a discount that is larger than the nets', () => {
 		expect(taxed(euros('10', '20'), '33', false)).toEqual(['-1', '-2']);
 		expect(taxed(euros('0', '0'), '3', false)).toEqual(['-1.5', '-1.5']);

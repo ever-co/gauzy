@@ -1,4 +1,5 @@
-import { Money, pow10 } from '@gauzy/core';
+import { RoundingMode } from '@gauzy/contracts';
+import { Money, toUnitsAtScale } from '@gauzy/core';
 import {
 	FRACTION_ONE,
 	FRACTION_ZERO,
@@ -161,22 +162,23 @@ function sharesByWeight(whole: bigint, weights: readonly IExactFraction[]): IExa
  * @param nets The net of each line after the line's own discounts.
  * @param documentDiscount The discount on the document as a whole; below zero on a credit, whose nets are too.
  * @param discountAfterTax Whether the document discount leaves the taxed amounts as they are.
- * @returns The taxed amount of each line.
+ * @returns The taxed amount of each line, at the currency's scale.
  */
 export function taxableAmounts(nets: readonly Money[], documentDiscount: Money, discountAfterTax: boolean): Money[] {
+	const { currency, decimals } = documentDiscount;
+	// Rounded first, as the calculator rounds them: a line then holds whole units, like the parts taken off it.
+	const rounded = nets.map((net) => net.round(RoundingMode.HALF_UP, decimals));
+
 	if (discountAfterTax) {
-		return [...nets];
+		return rounded;
 	}
 
-	const { currency, decimals } = documentDiscount;
-	const inUnits = (money: Money) =>
-		roundToUnits(multiplyFractions(toFraction(money.amount), toFraction(pow10(decimals))));
-	const discount = inUnits(documentDiscount);
-	const weights = nets.map(inUnits);
+	const discount = documentDiscount.round().toMinorUnits();
+	const weights = rounded.map((net) => toUnitsAtScale(net.amount, decimals));
 	const shares = sharesByWeight(discount, weights.map(toFraction));
 	const limits = weights.map((weight, index) => (shares[index].numerator === 0n ? 0n : magnitude(weight)));
 	const fits = magnitude(discount) <= sumUnits(limits);
 	const parts = roundApart(discount, shares, fits ? limits : undefined);
 
-	return nets.map((net, index) => net.subtract(Money.fromMinorUnits(parts[index], currency, decimals)));
+	return rounded.map((net, index) => net.subtract(Money.fromMinorUnits(parts[index], currency, decimals)));
 }
