@@ -1,4 +1,4 @@
-import { RequestContext } from '@gauzy/core';
+import { awaitingOwnerToken, RequestContext } from '@gauzy/core';
 import { TEST_CLIENT_BASE_URL, TestBrowser, ZitadelTestApp, createZitadelTestApp, hashParam } from '../fixtures/zitadel-test-app';
 import { TestUser } from '../fixtures/in-memory-accounts';
 
@@ -107,6 +107,16 @@ describe('Explicit linking from Settings (HTTP, against a mock OpenID Provider)'
 		const done = await browser.post(`${t.baseUrl}/api/auth/zitadel/link/confirm`, { key, rows: [sibling.id] });
 		expect(await done.json()).toEqual({ linked: [me.id] });
 		expect(t.gauzyAuth.sentCodes).toEqual([]);
+	});
+
+	it('offers no same-address account while the owner of the address has yet to confirm it', async () => {
+		// An invitation accepted by whoever sent it leaves the account verified, for its own workspace only.
+		me.emailToken = awaitingOwnerToken();
+		t.accounts.addUser({ email: 'me@example.test', tenantName: 'Other' });
+		const key = hashParam(await link(), 'linked');
+
+		const preview = await (await browser.post(`${t.baseUrl}/api/auth/zitadel/link/preview`, { key })).json();
+		expect(preview.siblings).toEqual([]);
 	});
 
 	it('ignores a row id that is not an eligible same-address account', async () => {
