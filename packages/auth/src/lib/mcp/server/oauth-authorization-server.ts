@@ -1890,6 +1890,13 @@ export class OAuth2AuthorizationServer {
 				return this.errorHandler.handleAuthError(res, authError, resourceMetadataUrl);
 			}
 
+			// A refresh token only renews a grant at the token endpoint: it is no bearer credential here either.
+			if (validation.payload?.token_type === 'refresh_token') {
+				const resourceMetadataUrl = `${this.config.baseUrl}/.well-known/oauth-protected-resource`;
+				const authError = BaseErrorHandler.createAuthError('invalid_token', 'An access token is required');
+				return this.errorHandler.handleAuthError(res, authError, resourceMetadataUrl);
+			}
+
 			if (this.tokenManager.isTokenRevoked(validation.payload ?? {})) {
 				const resourceMetadataUrl = `${this.config.baseUrl}/.well-known/oauth-protected-resource`;
 				const authError = BaseErrorHandler.createAuthError('invalid_token', 'Token has been revoked');
