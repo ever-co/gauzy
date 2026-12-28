@@ -515,7 +515,8 @@ export class TimeLogController {
 	@UseGuards(FeatureFlagGuard, OrganizationPermissionGuard)
 	@FeatureFlag(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS)
 	@Permissions(PermissionsEnum.ALLOW_MODIFY_TIME)
-	@Idempotent({ scope: 'time_log.refile', required: false, resourceType: 'time_log' })
+	// The answer names only the entries and projects its caller may see, so it is replayed to nobody else
+	@Idempotent({ scope: 'time_log.refile', required: false, resourceType: 'time_log', perCaller: true })
 	async refileToTaskProject(
 		@Body(new ReservedKeyValidationPipe({ transform: true, whitelist: true })) entity: RefileTimeLogsDTO
 	): Promise<ITimeLogRefileResult> {

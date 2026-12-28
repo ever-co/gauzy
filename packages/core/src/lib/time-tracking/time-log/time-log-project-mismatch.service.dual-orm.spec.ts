@@ -30,6 +30,7 @@ const DELETED_PROJECT = '55555555-5555-4555-8555-555555555553';
 const FOREIGN_PROJECT = '55555555-5555-4555-8555-555555555554';
 const WEBSITE_TASK = '66666666-6666-4666-8666-666666666661';
 const APP_TASK = '66666666-6666-4666-8666-666666666662';
+const OTHER_WEBSITE_TASK = '66666666-6666-4666-8666-666666666666';
 const TASK_WITHOUT_PROJECT = '66666666-6666-4666-8666-666666666663';
 const TASK_OF_DELETED_PROJECT = '66666666-6666-4666-8666-666666666664';
 const TASK_OF_FOREIGN_PROJECT = '66666666-6666-4666-8666-666666666665';
@@ -70,7 +71,10 @@ const RACE = {
 	givenAwayMeanwhile: idOf('c', 3),
 	failing: idOf('c', 4),
 	afterFailing: idOf('c', 5),
-	refusedByFeature: idOf('c', 6)
+	refusedByFeature: idOf('c', 6),
+	taskReplacedMeanwhile: idOf('c', 7),
+	projectReplacedMeanwhile: idOf('c', 8),
+	failingOnceSaved: idOf('c', 9)
 };
 
 const TIMESHEETS = {
@@ -107,7 +111,10 @@ interface IMeasured {
 	approvedMeanwhile: Answer;
 	taskMovedMeanwhile: Answer;
 	givenAwayMeanwhile: Answer;
+	taskReplacedMeanwhile: Answer;
+	projectReplacedMeanwhile: Answer;
 	failing: Answer;
+	failingOnceSaved: Answer;
 	refusedByFeature: Answer;
 	projectsAfterRaces: Answer;
 	ofSomeoneElseByManager: Answer;
@@ -220,6 +227,7 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 			});
 			const tasks: Array<[string, string, string | null]> = [
 				[WEBSITE_TASK, 'Write the home page', WEBSITE],
+				[OTHER_WEBSITE_TASK, 'Write the contact page', WEBSITE],
 				[APP_TASK, 'Draw the icon', MOBILE_APP],
 				[TASK_WITHOUT_PROJECT, 'Clean the desk', null],
 				[TASK_OF_DELETED_PROJECT, 'Close the old site', DELETED_PROJECT],
@@ -331,7 +339,10 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 				[RACE.givenAwayMeanwhile, {}],
 				[RACE.failing, {}],
 				[RACE.afterFailing, {}],
-				[RACE.refusedByFeature, {}]
+				[RACE.refusedByFeature, {}],
+				[RACE.taskReplacedMeanwhile, {}],
+				[RACE.projectReplacedMeanwhile, {}],
+				[RACE.failingOnceSaved, {}]
 			];
 			for (const [index, [id, row]] of december.entries()) {
 				await log(id, `2026-12-${String(index + 1).padStart(2, '0')} 08:00:00`, row);
@@ -365,6 +376,7 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 
 			// What happens to an entry between its read and its write, for the races
 			let beforeWrite: ((id: string) => Promise<void>) | undefined;
+			let afterWrite: (() => Promise<void>) | undefined;
 			const timeLogRepository = dataSource.getRepository(TimeLog);
 			const ratesHandler = new FindTimeLogRatesHandler(timeLogRepository);
 			const commandBus: any = {
@@ -374,7 +386,9 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 					}
 					if (command instanceof TimeLogUpdateCommand) {
 						await beforeWrite?.(command.id);
-						return updateHandler.execute(command);
+						const updated = await updateHandler.execute(command);
+						await afterWrite?.();
+						return updated;
 					}
 					throw new Error(`Unexpected command ${command.constructor.name}`);
 				}
@@ -514,11 +528,29 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 			};
 			measured.taskMovedMeanwhile = await refile([RACE.taskMovedMeanwhile], false);
 			await dataSource.query(`UPDATE "task" SET "projectId" = ? WHERE "id" = ?`, [WEBSITE, WEBSITE_TASK]);
+			beforeWrite = async () => {
+				await dataSource.query(`UPDATE "time_log" SET "taskId" = ? WHERE "id" = ?`, [
+					OTHER_WEBSITE_TASK,
+					RACE.taskReplacedMeanwhile
+				]);
+			};
+			measured.taskReplacedMeanwhile = await refile([RACE.taskReplacedMeanwhile], false);
+			beforeWrite = async () => {
+				await dataSource.query(`UPDATE "time_log" SET "projectId" = NULL WHERE "id" = ?`, [
+					RACE.projectReplacedMeanwhile
+				]);
+			};
+			measured.projectReplacedMeanwhile = await refile([RACE.projectReplacedMeanwhile], false);
 			beforeWrite = async (id) => {
 				if (id === RACE.failing) throw new Error('The database went away');
 			};
 			measured.failing = await refile([RACE.failing, RACE.afterFailing], false);
 			beforeWrite = undefined;
+			afterWrite = async () => {
+				throw new Error('The entry could not be read back');
+			};
+			measured.failingOnceSaved = await refile([RACE.failingOnceSaved], false);
+			afterWrite = undefined;
 			writeGuard = () => ({ code: 'TIMESHEET_LOCKED', message: 'The period is locked' });
 			measured.refusedByFeature = await refile([RACE.refusedByFeature], false);
 			writeGuard = undefined;
@@ -716,6 +748,20 @@ describe.each<['MikroORM' | 'TypeORM', 'mikro-orm' | 'typeorm']>([
 			for (const id of [RACE.approvedMeanwhile, RACE.taskMovedMeanwhile, RACE.givenAwayMeanwhile]) {
 				expect(projectsAfterRaces[id]).toEqual({ projectId: MOBILE_APP, isEdited: false });
 			}
+		});
+
+		it('leaves an entry whose task or project was replaced meanwhile, since the answer names both', () => {
+			const { taskReplacedMeanwhile, projectReplacedMeanwhile, projectsAfterRaces } = measured;
+			expect(outcomes(taskReplacedMeanwhile)).toEqual({ [RACE.taskReplacedMeanwhile]: 'CHANGED' });
+			expect(outcomes(projectReplacedMeanwhile)).toEqual({ [RACE.projectReplacedMeanwhile]: 'CHANGED' });
+			expect(projectsAfterRaces[RACE.taskReplacedMeanwhile]).toEqual({ projectId: MOBILE_APP, isEdited: false });
+			expect(projectsAfterRaces[RACE.projectReplacedMeanwhile]).toEqual({ projectId: null, isEdited: false });
+		});
+
+		it('answers an entry as refiled when it was saved and only what follows failed', () => {
+			expect(outcomes(measured.failingOnceSaved)).toEqual({ [RACE.failingOnceSaved]: 'REFILED' });
+			expect(measured.failingOnceSaved).toMatchObject({ refiled: 1, skipped: 0 });
+			expect(measured.projectsAfterRaces[RACE.failingOnceSaved].projectId).toBe(WEBSITE);
 		});
 
 		it('goes on after an entry that could not be saved', () => {

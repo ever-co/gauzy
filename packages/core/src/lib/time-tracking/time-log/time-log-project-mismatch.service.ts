@@ -269,6 +269,7 @@ export class TimeLogProjectMismatchService {
 		if (preview) {
 			return undefined;
 		}
+		let isWriting = false;
 		try {
 			await this.commandBus.execute(
 				new TimeLogUpdateCommand(
@@ -280,7 +281,12 @@ export class TimeLogProjectMismatchService {
 					// No actor: the history names the person who asks
 					{ reason: TimeLogHistoryReasonEnum.REFILED_TO_TASK_PROJECT },
 					false,
-					{ assertBeforeWrite: (manager, current) => this.assertStillAllowed(manager, current, entry, facts) }
+					{
+						assertBeforeWrite: async (manager, current) => {
+							await this.assertStillAllowed(manager, current, entry, facts);
+							isWriting = true;
+						}
+					}
 				)
 			);
 			return undefined;
@@ -292,16 +298,31 @@ export class TimeLogProjectMismatchService {
 			if (error instanceof NotFoundException) {
 				return TimeLogRefileSkipReasonEnum.NOT_FOUND;
 			}
+			// The command reads the entry back once it is saved: when only that fails, the entry is refiled all the same
+			const isSaved = isWriting && (await this.isFiledUnder(entry, facts.task.project.id));
+			const outcome = isSaved ? 'was refiled, but the command failed afterwards' : 'could not be refiled';
 			// The entries before it are saved and the ones after it can be: the failure is this entry's alone
-			this.logger.error(`Time log ${entry.id} could not be refiled`, (error as Error)?.stack ?? String(error));
-			return TimeLogRefileSkipReasonEnum.FAILED;
+			this.logger.error(`Time log ${entry.id} ${outcome}`, (error as Error)?.stack ?? String(error));
+			return isSaved ? undefined : TimeLogRefileSkipReasonEnum.FAILED;
+		}
+	}
+
+	/** Whether an entry is stored under a project now; no when it cannot be read. */
+	private async isFiledUnder({ id, tenantId, organizationId }: TimeLog, projectId: ID): Promise<boolean> {
+		try {
+			return await this.typeOrmTimeLogRepository.manager.exists(TimeLog, {
+				where: { id, tenantId, organizationId, projectId }
+			});
+		} catch {
+			return false;
 		}
 	}
 
 	/**
 	 * Judges an entry again under its lock, in the transaction that is about to refile it: it is still the time of the
-	 * person the caller may change it for, its task still belongs to the project it is filed under now, and it is still
-	 * neither running, nor billed, nor on an approved or locked timesheet.
+	 * person the caller may change it for, its project and its task are those the answer names, the task still belongs
+	 * to the project it is filed under now, and it is still neither running, nor billed, nor on an approved or locked
+	 * timesheet.
 	 *
 	 * @param manager The transaction of the write.
 	 * @param current The entry, read under its lock.
@@ -330,8 +351,13 @@ export class TimeLogProjectMismatchService {
 		if (refusal) {
 			throw new TimeLogRefileSkippedError(refusal);
 		}
-		// Its task, or the task's project, is another one now: the project about to be written is not the task's
-		if (task.project.id !== facts.task.project.id) {
+		// Its project, its task or the task's project is another one now: the answer would name what it no longer is,
+		// or the project about to be written is not the task's
+		const isAsPlanned =
+			(current.projectId ?? null) === (planned.projectId ?? null) &&
+			task.id === facts.task.id &&
+			task.project.id === facts.task.project.id;
+		if (!isAsPlanned) {
 			throw new TimeLogRefileSkippedError(TimeLogRefileSkipReasonEnum.CHANGED);
 		}
 	}

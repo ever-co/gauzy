@@ -93,6 +93,9 @@ describe("TimeLog Controller, time filed under another project than its task's",
 		return {
 			claim: async (input: any) => {
 				const known = rows.get(`${input.scope}:${input.key}`);
+				if (known && known.requestHash !== input.requestHash) {
+					return { outcome: 'REUSED_KEY', record: known };
+				}
 				if (known) {
 					const response = { status: known.responseStatus, body: known.responseBody };
 					return { outcome: 'REPLAYED', record: known, response };
@@ -272,5 +275,17 @@ describe("TimeLog Controller, time filed under another project than its task's",
 		// Without a key each request is its own
 		await refile(body).expect(201);
 		expect(service.refileToTaskProject).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not answer a caller with another one's result under the same idempotency key", async () => {
+		const key = { 'Idempotency-Key': 'refile-november-0002' };
+		const body = { timeLogIds: entries(3), preview: false };
+		await refile(body, key).expect(201);
+
+		jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: 'other', tenantId: TENANT } as never);
+		const refused = await refile(body, key).expect(409);
+
+		expect(refused.body).not.toHaveProperty('items');
+		expect(service.refileToTaskProject).toHaveBeenCalledTimes(1);
 	});
 });
