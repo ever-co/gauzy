@@ -125,6 +125,19 @@ export const TOOLS_REGISTRY: ToolRegistry = {
 	// The pricing and promotions groups: registered only where enabled (GAUZY_MCP_TOOLS_PRICING / _PROMOTIONS=true).
 	pricing: ['simulate_price_list'],
 	promotions: ['list_promotions', 'validate_coupon', 'get_gift_card_balance'],
+	// The stock group: registered only where enabled (GAUZY_MCP_TOOLS_STOCK=true).
+	stock: [
+		'get_stock_availability',
+		'find_item_locations',
+		'list_stock_movements',
+		'list_stock_transfers',
+		'get_stock_transfer',
+		'list_stock_adjustments',
+		'list_stock_reservations',
+		'list_stock_alerts',
+		'list_stock_counts',
+		'get_stock_count'
+	],
 	// The subscriptions group: registered only where enabled (GAUZY_MCP_TOOLS_SUBSCRIPTIONS=true).
 	subscriptions: [
 		'subscription_plans_list',
