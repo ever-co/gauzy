@@ -317,6 +317,14 @@ export interface IUserCreateInput extends IRelationalImageAsset {
 
 export interface IUserUpdateInput extends IUserCreateInput {
 	id?: string;
+	/** The caller's present password, when the API asks for it before it changes their own email or password. */
+	currentPassword?: string;
+}
+
+/** The `code` of the API's answer when a change of one's own email or password needs the current password. */
+export enum CurrentPasswordErrorCode {
+	REQUIRED = 'CURRENT_PASSWORD_REQUIRED',
+	INVALID = 'CURRENT_PASSWORD_INVALID'
 }
 
 export enum LanguagesEnum {
