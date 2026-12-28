@@ -24,10 +24,13 @@
 #                    plugin packages those switches load (apps/api/src/plugins.ts). Default:
 #                    "packages/plugins/inbox/ packages/plugins/integration-ever-works/ packages/plugins/email-provider-
 #                    packages/plugins/advanced-access/ packages/plugins/report-builder/ packages/plugins/integration-hub/
-#                    packages/plugins/task-automations/"
+#                    packages/plugins/task-automations/
+#                    !packages/plugins/task-automations/src/lib/database/migrations/1791000032130-"
 #                    (GAUZY_INBOX_ENABLED / GAUZY_INBOX_EMAIL_ENABLED, EVER_WORKS_ENABLED, EMAIL_PROVIDER_*_ENABLED,
 #                    GAUZY_ADVANCED_ACCESS_ENABLED, GAUZY_REPORT_BUILDER_ENABLED, GAUZY_INTEGRATION_HUB_ENABLED,
-#                    GAUZY_TASK_AUTOMATIONS_ENABLED; the reminder tables of that last package run without it).
+#                    GAUZY_TASK_AUTOMATIONS_ENABLED). One that starts with "!" is the opposite: a migration in such a
+#                    package that runs with every switch off, so it is never left to the gated boot (the reminder
+#                    tables, which RemindersPlugin lists on every installation).
 #                    When the gated boot runs, a new migration under one of them that the switches-off boot did not
 #                    record is left to the gated boot (an info row), which must record it. Set to "", none is left
 #                    to it: every missing migration fails the switches-off check, as without the gated boot.
@@ -49,7 +52,7 @@ case "$MODE" in upgrade | fresh) ;; *) echo "unknown mode: $MODE" >&2; exit 2 ;;
 [ "$MODE" = fresh ] || : "${BEFORE_IMAGE:?}"
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:16}"
 BOOT_TIMEOUT_MIN="${BOOT_TIMEOUT_MIN:-60}"
-GATED_MIGRATION_PATHS="${GATED_MIGRATION_PATHS-packages/plugins/inbox/ packages/plugins/integration-ever-works/ packages/plugins/email-provider- packages/plugins/advanced-access/ packages/plugins/report-builder/ packages/plugins/integration-hub/ packages/plugins/task-automations/}"
+GATED_MIGRATION_PATHS="${GATED_MIGRATION_PATHS-packages/plugins/inbox/ packages/plugins/integration-ever-works/ packages/plugins/email-provider- packages/plugins/advanced-access/ packages/plugins/report-builder/ packages/plugins/integration-hub/ packages/plugins/task-automations/ !packages/plugins/task-automations/src/lib/database/migrations/1791000032130-}"
 # 1 when the "gated plugins" boot below runs (an upgrade with switches to turn on).
 GATED=0
 [ "$MODE" = upgrade ] && [ -n "${GATED_PLUGIN_FLAGS:-}" ] && GATED=1
@@ -364,7 +367,14 @@ comm -13 "$OUT/expected.names" "$OUT/applied.names" >"$OUT/unexpected.names"
 if [ "$GATED" = 1 ]; then
 	awk -F '\t' -v paths="$GATED_MIGRATION_PATHS" '
 		BEGIN { n = split(paths, prefix, " ") }
-		{ gated = 0; for (i = 1; i <= n; i++) if (index($2, prefix[i]) == 1) gated = 1 }
+		{
+			gated = 0; always = 0
+			for (i = 1; i <= n; i++) {
+				if (index(prefix[i], "!") == 1) { if (index($2, substr(prefix[i], 2)) == 1) always = 1 }
+				else if (index($2, prefix[i]) == 1) gated = 1
+			}
+			if (always) gated = 0
+		}
 		gated { g[$1] = 1 }
 		!gated { u[$1] = 1 }
 		END { for (name in g) if (!(name in u)) print name }' "$NEW_MIGRATIONS" | sort -u >"$OUT/gated.names"
