@@ -113,11 +113,27 @@ export const TRACKED_DATA_SENSITIVE_RELATIONS: Readonly<Record<string, Sensitive
 };
 
 /**
- * Relation names {@link TRACKED_DATA_SENSITIVE_RELATIONS} declares, for the cheap pre-filter that keeps
- * an ordinary request from paying for an entity-metadata walk.
+ * Relations that are gated only when their row is REACHED through another one, never when the read starts at it.
+ *
+ * An employee opens their own profile with their address (`GET /employee/:id?relations[0]=contact`), so
+ * `Employee.contact` cannot go in the table above. Arriving at an employee from a team, a task or a project is another
+ * matter: the row is a colleague's, and their home address and phone numbers are read with `ORG_EMPLOYEES_VIEW`.
+ */
+export const REACHED_ROW_SENSITIVE_RELATIONS: Readonly<Record<string, SensitiveRelationConfig>> = {
+	Employee: {
+		contact: PermissionsEnum.ORG_EMPLOYEES_VIEW,
+		phoneNumbers: PermissionsEnum.ORG_EMPLOYEES_VIEW
+	}
+};
+
+/**
+ * Relation names {@link TRACKED_DATA_SENSITIVE_RELATIONS} and {@link REACHED_ROW_SENSITIVE_RELATIONS} declare, for the
+ * cheap pre-filter that keeps an ordinary request from paying for an entity-metadata walk.
  */
 export const TRACKED_DATA_SENSITIVE_RELATION_NAMES: ReadonlySet<string> = new Set(
-	Object.values(TRACKED_DATA_SENSITIVE_RELATIONS).flatMap((config: SensitiveRelationConfig) => Object.keys(config))
+	[TRACKED_DATA_SENSITIVE_RELATIONS, REACHED_ROW_SENSITIVE_RELATIONS]
+		.flatMap((table) => Object.values(table))
+		.flatMap((config: SensitiveRelationConfig) => Object.keys(config))
 );
 
 /**

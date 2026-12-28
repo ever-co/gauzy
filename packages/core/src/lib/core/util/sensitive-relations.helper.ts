@@ -6,6 +6,7 @@ import { RequestContext } from '../context';
 import { normalizeRelationsToPaths } from '../utils';
 import { ORGANIZATION_SENSITIVE_RELATIONS } from './organization-sensitive-relations.config';
 import {
+	REACHED_ROW_SENSITIVE_RELATIONS,
 	TRACKED_DATA_SENSITIVE_RELATION_NAMES,
 	TRACKED_DATA_SENSITIVE_RELATIONS
 } from './tracked-data-sensitive-relations.config';
@@ -180,6 +181,27 @@ function configForEntity(
 }
 
 /**
+ * The table that applies on an entity the walk ARRIVED at through a relation, as opposed to the one the read starts
+ * from. It adds {@link REACHED_ROW_SENSITIVE_RELATIONS} to what {@link configForEntity} answers, and a permission that
+ * one already asks for stays in force.
+ *
+ * @param metadata - Entity metadata of the hop the walk has reached.
+ * @param inherited - The config the parent node declared for this hop, if any.
+ * @returns The config to apply for the next segment, if any.
+ */
+function configForReachedEntity(
+	metadata: EntityMetadata | undefined,
+	inherited?: SensitiveRelationConfig
+): SensitiveRelationConfig | undefined {
+	const declared = configForEntity(metadata, inherited);
+	const reached = metadata ? REACHED_ROW_SENSITIVE_RELATIONS[metadata.name] : undefined;
+	if (!reached) {
+		return declared;
+	}
+	return { ...reached, ...declared };
+}
+
+/**
  * Enforces {@link ORGANIZATION_SENSITIVE_RELATIONS} at the data-access boundary, for EVERY entity.
  *
  * `SensitiveRelationsInterceptor` is the declarative, per-controller layer of this protection, but it
@@ -280,7 +302,7 @@ export function assertSensitiveRelationsAllowed(metadata: EntityMetadata | undef
 
 			// Landing on an entity that owns tracked data arms that table for the hops below, so
 			// `members.employee.timeSlots` is gated exactly like `employee.timeSlots`.
-			config = configForEntity(entityMetadata, config);
+			config = configForReachedEntity(entityMetadata, config);
 		}
 	}
 }
