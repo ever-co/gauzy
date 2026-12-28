@@ -30,6 +30,11 @@ export class RetryKey {
 		return this.key;
 	}
 
+	/** The change was made. The same one asked for again is another change: a run may bill the next period. */
+	done(): void {
+		this.key = null;
+	}
+
 	failed(error: unknown): void {
 		if (isAnswered(error) && errorCodeOf(error) !== 'IDEMPOTENCY_IN_PROGRESS') this.key = null;
 	}

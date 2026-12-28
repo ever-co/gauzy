@@ -103,6 +103,19 @@ describe('SubscriptionRunsPageComponent', () => {
 		expect(text('started')).toBe('The run has started. The subscriptions show what it billed.');
 	});
 
+	it('starts another run under another key, also when it bills the same subscriptions for a day that is over', () => {
+		const { api, click, dialog, preview, type } = open();
+		type('day', '2026-12-20');
+		for (let run = 0; run < 2; run++) {
+			preview();
+			click('start');
+			dialog.click('confirm');
+		}
+		const [first, second] = api.startRun.mock.calls;
+		expect(second[0]).toEqual(first[0]);
+		expect(second[1]).not.toBe(first[1]);
+	});
+
 	it('drops the preview when the day or the plan changes, for it no longer says what would be billed', () => {
 		const { api, choose, find, preview, type } = open();
 		preview();

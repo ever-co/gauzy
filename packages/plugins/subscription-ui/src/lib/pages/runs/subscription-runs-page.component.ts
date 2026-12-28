@@ -160,6 +160,7 @@ export class SubscriptionRunsPageComponent {
 			params: { count: this.format.quantity(this.count()), totals: this.totals(preview) },
 			submit: () => this.api.startRun(run, this.key.for(run)),
 			done: () => {
+				this.key.done();
 				this.forget();
 				this.isStarted.set(true);
 				this.runHistory()?.refresh();
