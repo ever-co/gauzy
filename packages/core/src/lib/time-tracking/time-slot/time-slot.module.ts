@@ -11,6 +11,7 @@ import { TimeSlot } from './time-slot.entity';
 import { TimeSlotController } from './time-slot.controller';
 import { TimeSlotResolver } from './time-slot.resolver';
 import { TimeSlotService } from './time-slot.service';
+import { ActivityMeasurement } from './activity-measurement';
 import { TimeLogModule } from './../time-log/time-log.module';
 import { EmployeeModule } from './../../employee/employee.module';
 import { ActivityModule } from './../activity/activity.module';
@@ -38,6 +39,9 @@ import { MikroOrmTimeSlotMinuteRepository } from './time-slot-minute/repositorie
 		// The GraphQL view of the same resource: declared here because a resolver can only inject
 		// services its own module can reach, and this module is what reaches them.
 		TimeSlotResolver,
+		// Whether an organization measures activity levels, asked by every handler below that writes a slot, and
+		// exported for the others that do: the activities sent with a slot, and the slots the timer makes itself
+		ActivityMeasurement,
 		TypeOrmTimeSlotRepository,
 		MikroOrmTimeSlotRepository,
 		TypeOrmTimeSlotMinuteRepository,
@@ -48,6 +52,7 @@ import { MikroOrmTimeSlotMinuteRepository } from './time-slot-minute/repositorie
 	],
 	exports: [
 		TimeSlotService,
+		ActivityMeasurement,
 		TypeOrmTimeSlotRepository,
 		MikroOrmTimeSlotRepository,
 		TypeOrmTimeSlotMinuteRepository,

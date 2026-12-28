@@ -21,6 +21,7 @@ import {
 	TIMER_START_OVERLAP,
 	TIMER_START_TRACKER_RUN
 } from './timer-start-move-rule';
+import { ActivityMeasurement } from '../time-slot/activity-measurement';
 import { TimerService } from './timer.service';
 
 /**
@@ -61,6 +62,8 @@ interface SlotRow {
 	startedAt: Date;
 	duration: number;
 	keyboard: number;
+	/** `false` when the organization measured no activity for it. */
+	activityMeasured?: boolean | null;
 	/** The other entries holding it (the entry before the run, say), by id. */
 	heldBy?: string[];
 }
@@ -112,6 +115,19 @@ interface Setup {
 	timesheetOfCreation?: string;
 	/** A timesheet whose first recalculation fails. */
 	recalculationFailsOnce?: string;
+	/** Whether the run's organization measures activity levels; the controls are on. Not given: there is no rule. */
+	measuresActivity?: boolean;
+}
+
+/** The rule over an organization with the given switch, the time tracking controls on. */
+function activityRule(measureActivityLevel: boolean) {
+	const findOne = jest.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id, measureActivityLevel }));
+	const rule = new ActivityMeasurement(
+		{ findOne } as never,
+		{} as never,
+		{ isFeatureEnabledIn: async () => true } as never
+	);
+	return Object.assign(rule, { ormType: MultiORMEnum.TypeORM });
 }
 
 function createService(
@@ -252,7 +268,10 @@ function createService(
 		undefined as never,
 		employeeService as never,
 		{ execute } as never,
-		undefined as never
+		undefined as never,
+		undefined,
+		undefined,
+		setup.measuresActivity === undefined ? undefined : activityRule(setup.measuresActivity)
 	);
 	Object.assign(service, { ormType });
 
@@ -264,7 +283,15 @@ function createService(
 			.sort((a, b) => time(a.startedAt) - time(b.startedAt))
 			.map((slot) => `${new Date(slot.startedAt).toISOString().slice(11, 16)}:${slot.duration}:${slot.keyboard}`);
 
-	return { service, execute, transaction, linkedSlots, commandsOf, typeOrmTimeLogRepository };
+	/** The activity mark of each linked slot, by its start. */
+	const marks = () =>
+		Object.fromEntries(
+			[...linked]
+				.map((id) => pool.get(id))
+				.map((slot) => [new Date(slot.startedAt).toISOString().slice(11, 16), slot.activityMeasured])
+		);
+
+	return { service, execute, transaction, linkedSlots, marks, commandsOf, typeOrmTimeLogRepository };
 }
 
 describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])(
@@ -437,6 +464,34 @@ describe.each([MultiORMEnum.TypeORM, MultiORMEnum.MikroORM])(
 			expect(linkedSlots()).toEqual(['09:00:600:0', '09:10:600:0', '09:20:600:42']);
 			expect(commandsOf(TimesheetRecalculateCommand).map((command) => command.id)).toEqual([TIMESHEET_ID]);
 			expect(commandsOf(UpdateEmployeeTotalWorkedHoursCommand)).toHaveLength(1);
+		});
+
+		it('marks the slots it makes as not measured where the organization measures no activity, not the held one', async () => {
+			const { service, linkedSlots, marks } = createService(
+				ormType,
+				[runningLog()],
+				employeeIn(openOrganization),
+				{
+					slots: [heartbeatSlot()],
+					measuresActivity: false
+				}
+			);
+
+			await service.moveRunningTimerStart({ startedAt: at('09:00') });
+
+			expect(linkedSlots()).toEqual(['09:00:600:0', '09:10:600:0', '09:20:600:42']);
+			expect(marks()).toEqual({ '09:00': false, '09:10': false, '09:20': undefined });
+		});
+
+		it('marks none of them where the organization measures activity', async () => {
+			const { service, marks } = createService(ormType, [runningLog()], employeeIn(openOrganization), {
+				slots: [heartbeatSlot()],
+				measuresActivity: true
+			});
+
+			await service.moveRunningTimerStart({ startedAt: at('09:00') });
+
+			expect(marks()).toEqual({ '09:00': undefined, '09:10': undefined, '09:20': undefined });
 		});
 
 		it('writes the slot work in one transaction: a failure in it leaves the slots as they were', async () => {
