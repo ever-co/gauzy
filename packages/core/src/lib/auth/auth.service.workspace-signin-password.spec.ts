@@ -69,7 +69,6 @@ describe('AuthService: a workspace sign-in token and the password it was issued 
 
 	it('names the new hash when the sign-in itself renewed it', async () => {
 		const { service, stored, open } = build('old-algorithm');
-		let issued = '';
 		Object.assign(service, {
 			loginAttemptService: { begin: async () => ({ fail: jest.fn(), succeed: jest.fn(), release: jest.fn() }) },
 			passwordHashService: {
@@ -81,17 +80,19 @@ describe('AuthService: a workspace sign-in token and the password it was issued 
 				find: async () => [{ ...stored, tenant: { id: TENANT } }],
 				changePassword: async (_id: string, hash: string) => {
 					stored.hash = hash;
-				}
+				},
+				invalidateMagicCode: async () => undefined
 			},
-			createUserSigninWorkspaceResponse: async ({ users }: { users: any[] }) => {
-				issued = service.generateToken(users[0], 'ABC123');
-				return { workspaces: [] };
-			}
+			employeeService: { findOneByUserId: async () => null, findEmployeeIdByUserId: async () => null },
+			usersAskingForTwoFactorCode: async () => new Set<string>()
 		});
 
-		await service.signinWorkspacesByEmailPassword({ email: EMAIL, password: 'current-one' }, false);
+		const { workspaces } = await service.signinWorkspacesByEmailPassword(
+			{ email: EMAIL, password: 'current-one' },
+			false
+		);
 
 		expect(stored.hash).toBe('new-algorithm');
-		await expect(open(issued)).resolves.toEqual({ token: 'access' });
+		await expect(open(workspaces[0].token)).resolves.toEqual({ token: 'access' });
 	});
 });
