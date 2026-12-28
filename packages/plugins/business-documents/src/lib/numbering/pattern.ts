@@ -48,7 +48,10 @@ export const NUMBER_COUNTER_KEY_SEPARATOR = '@';
  */
 const COUNTER_MARK = '{#}';
 
-/** The longest key base of a series: every number a document can store then has a counter key that fits. */
+/**
+ * The longest key base of a series: every number a document can store then has a counter key that fits. Only a brace in a
+ * short code or a fiscal year label takes a character more, and {@link numberCounterKey} refuses a key it makes too long.
+ */
 export const SERIES_KEY_BASE_MAX_LENGTH =
 	NUMBER_COUNTER_KEY_MAX_LENGTH -
 	NUMBER_COUNTER_KEY_SEPARATOR.length -
