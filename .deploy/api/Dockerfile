@@ -100,6 +100,7 @@ COPY --chown=node:node packages/plugins/email-provider-postmark/package.json ./p
 COPY --chown=node:node packages/plugins/email-provider-mailgun/package.json ./packages/plugins/email-provider-mailgun/
 COPY --chown=node:node packages/plugins/email-provider-sendgrid/package.json ./packages/plugins/email-provider-sendgrid/
 COPY --chown=node:node packages/plugins/email-provider-ses/package.json ./packages/plugins/email-provider-ses/
+COPY --chown=node:node packages/plugins/attendance/package.json ./packages/plugins/attendance/
 COPY --chown=node:node packages/plugins/auth-keycloak/package.json ./packages/plugins/auth-keycloak/
 COPY --chown=node:node packages/plugins/auth-oidc/package.json ./packages/plugins/auth-oidc/
 COPY --chown=node:node packages/plugins/auth-zitadel/package.json ./packages/plugins/auth-zitadel/
@@ -159,6 +160,7 @@ COPY --chown=node:node packages/plugins/purchasing/package.json ./packages/plugi
 COPY --chown=node:node packages/plugins/entitlement/package.json ./packages/plugins/entitlement/
 COPY --chown=node:node packages/plugins/marketplace/package.json ./packages/plugins/marketplace/
 COPY --chown=node:node packages/plugins/search/package.json ./packages/plugins/search/
+COPY --chown=node:node packages/plugins/shifts/package.json ./packages/plugins/shifts/
 COPY --chown=node:node packages/plugins/business-documents/package.json ./packages/plugins/business-documents/
 COPY --chown=node:node packages/plugins/organization-structure/package.json ./packages/plugins/organization-structure/
 COPY --chown=node:node packages/plugins/admin-console/package.json ./packages/plugins/admin-console/
@@ -270,6 +272,7 @@ COPY --chown=node:node packages/plugins/email-provider-postmark/package.json ./p
 COPY --chown=node:node packages/plugins/email-provider-mailgun/package.json ./packages/plugins/email-provider-mailgun/
 COPY --chown=node:node packages/plugins/email-provider-sendgrid/package.json ./packages/plugins/email-provider-sendgrid/
 COPY --chown=node:node packages/plugins/email-provider-ses/package.json ./packages/plugins/email-provider-ses/
+COPY --chown=node:node packages/plugins/attendance/package.json ./packages/plugins/attendance/
 COPY --chown=node:node packages/plugins/auth-keycloak/package.json ./packages/plugins/auth-keycloak/
 COPY --chown=node:node packages/plugins/auth-oidc/package.json ./packages/plugins/auth-oidc/
 COPY --chown=node:node packages/plugins/auth-zitadel/package.json ./packages/plugins/auth-zitadel/
@@ -329,6 +332,7 @@ COPY --chown=node:node packages/plugins/purchasing/package.json ./packages/plugi
 COPY --chown=node:node packages/plugins/entitlement/package.json ./packages/plugins/entitlement/
 COPY --chown=node:node packages/plugins/marketplace/package.json ./packages/plugins/marketplace/
 COPY --chown=node:node packages/plugins/search/package.json ./packages/plugins/search/
+COPY --chown=node:node packages/plugins/shifts/package.json ./packages/plugins/shifts/
 COPY --chown=node:node packages/plugins/business-documents/package.json ./packages/plugins/business-documents/
 COPY --chown=node:node packages/plugins/organization-structure/package.json ./packages/plugins/organization-structure/
 COPY --chown=node:node packages/plugins/admin-console/package.json ./packages/plugins/admin-console/
@@ -538,6 +542,7 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     if [ -d /mnt/packages/plugins/email-provider-mailgun/node_modules ]; then cp -r /mnt/packages/plugins/email-provider-mailgun/node_modules ./node_modules/@gauzy/plugin-email-provider-mailgun/; fi && \
     if [ -d /mnt/packages/plugins/email-provider-sendgrid/node_modules ]; then cp -r /mnt/packages/plugins/email-provider-sendgrid/node_modules ./node_modules/@gauzy/plugin-email-provider-sendgrid/; fi && \
     if [ -d /mnt/packages/plugins/email-provider-ses/node_modules ]; then cp -r /mnt/packages/plugins/email-provider-ses/node_modules ./node_modules/@gauzy/plugin-email-provider-ses/; fi && \
+    if [ -d /mnt/packages/plugins/attendance/node_modules ]; then cp -r /mnt/packages/plugins/attendance/node_modules ./node_modules/@gauzy/plugin-attendance/; fi && \
     if [ -d /mnt/packages/plugins/auth-keycloak/node_modules ]; then cp -r /mnt/packages/plugins/auth-keycloak/node_modules ./node_modules/@gauzy/plugin-auth-keycloak/; fi && \
     if [ -d /mnt/packages/plugins/auth-oidc/node_modules ]; then cp -r /mnt/packages/plugins/auth-oidc/node_modules ./node_modules/@gauzy/plugin-auth-oidc/; fi && \
     if [ -d /mnt/packages/plugins/auth-zitadel/node_modules ]; then cp -r /mnt/packages/plugins/auth-zitadel/node_modules ./node_modules/@gauzy/plugin-auth-zitadel/; fi && \
@@ -592,6 +597,7 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     cp -r /mnt/packages/plugins/entitlement/node_modules ./node_modules/@gauzy/plugin-entitlement/ && \
     cp -r /mnt/packages/plugins/marketplace/node_modules ./node_modules/@gauzy/plugin-marketplace/ && \
     cp -r /mnt/packages/plugins/search/node_modules ./node_modules/@gauzy/plugin-search/ && \
+    if [ -d /mnt/packages/plugins/shifts/node_modules ]; then cp -r /mnt/packages/plugins/shifts/node_modules ./node_modules/@gauzy/plugin-shifts/; fi && \
     if [ -d /mnt/packages/plugins/business-documents/node_modules ]; then cp -r /mnt/packages/plugins/business-documents/node_modules ./node_modules/@gauzy/plugin-business-documents/; fi && \
     if [ -d /mnt/packages/plugins/admin-console/node_modules ]; then cp -r /mnt/packages/plugins/admin-console/node_modules ./node_modules/@gauzy/plugin-admin-console/; fi && \
     if [ -d /mnt/packages/plugins/integration-hub/node_modules ]; then cp -r /mnt/packages/plugins/integration-hub/node_modules ./node_modules/@gauzy/plugin-integration-hub/; fi && \
