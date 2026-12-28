@@ -138,7 +138,7 @@ Connection Details:
 		'Test all MCP server tools and list available functionality',
 		async () => {
 			try {
-				// The centralized registry names the tools of every group: only those the caller can call are available
+				// The registry also names tools of groups that are switched off or not granted: only the callable ones stay
 				const callable = callableToolNames(server);
 				const tools = getOfferedTools((name) => callable.has(name));
 				const toolCounts = getToolCounts(tools);
