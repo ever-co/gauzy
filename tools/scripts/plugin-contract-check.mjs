@@ -374,7 +374,9 @@ for (const [plugin, tables] of Object.entries(PLUGINS)) {
 
 		for (const file of sources) {
 			const source = read(file);
-			for (const match of source.matchAll(/import\s+(?!type\b)[\s\S]{0,120}?from\s*['"](@gauzy\/plugin-[\w-]+)['"]/g)) {
+			for (const match of source.matchAll(
+				/import\s+(?!type\b)[\s\S]{0,120}?from\s*['"](@gauzy\/plugin-[\w-]+)['"]/g
+			)) {
 				imported.add(match[1]);
 			}
 		}
@@ -440,7 +442,11 @@ for (const [plugin, tables] of Object.entries(PLUGINS)) {
 	for (const table of tables) {
 		if (DERIVED_TABLES.has(table)) {
 			// created by migration, maintained by the ORM — must not be declared as an entity
-			check(`${at}: "${table}" is not declared as an entity`, !declaredTables.has(table), 'declared as an entity');
+			check(
+				`${at}: "${table}" is not declared as an entity`,
+				!declaredTables.has(table),
+				'declared as an entity'
+			);
 			continue;
 		}
 		check(`${at}: table "${table}" has an entity`, declaredTables.has(table), 'no @MultiORMEntity declares it');
@@ -469,7 +475,11 @@ for (const [plugin, tables] of Object.entries(PLUGINS)) {
 	for (const file of entities) {
 		const source = read(file);
 		const where = rel(file);
-		check(`${at}: ${where} is injectable`, source.includes('@Injectable') || source.includes('@MultiORMEntity'), where);
+		check(
+			`${at}: ${where} is injectable`,
+			source.includes('@Injectable') || source.includes('@MultiORMEntity'),
+			where
+		);
 		// `TranslatableBase` and `TranslationBase` are the platform's tenant-organization bases of a record with
 		// translations and of one translation of it, as the product tables use them.
 		check(
@@ -501,7 +511,11 @@ for (const [plugin, tables] of Object.entries(PLUGINS)) {
 	for (const file of controllers) {
 		const source = read(file);
 		const where = rel(file);
-		check(`${at}: ${where} is tenant-guarded`, source.includes('TenantPermissionGuard'), 'missing TenantPermissionGuard');
+		check(
+			`${at}: ${where} is tenant-guarded`,
+			source.includes('TenantPermissionGuard'),
+			'missing TenantPermissionGuard'
+		);
 		check(`${at}: ${where} is permission-guarded`, source.includes('PermissionGuard'), 'missing PermissionGuard');
 		check(`${at}: ${where} declares @Permissions(...)`, source.includes('@Permissions('), 'no @Permissions(...)');
 		check(
@@ -576,13 +590,13 @@ for (const [plugin, tables] of Object.entries(PLUGINS)) {
  * ---------------------------------------------------------------------------------------------- */
 
 for (const [table, owners] of declaredSomewhere) {
-	check(
-		`table "${table}" is owned by exactly one plugin`,
-		owners.length === 1,
-		`declared by ${owners.join(', ')}`
-	);
+	check(`table "${table}" is owned by exactly one plugin`, owners.length === 1, `declared by ${owners.join(', ')}`);
 	if (table.startsWith('commerce_')) {
-		check(`table "${table}" is allowed the commerce_ qualifier`, PREFIX_ALLOWED.has(table), 'unnecessary qualifier');
+		check(
+			`table "${table}" is allowed the commerce_ qualifier`,
+			PREFIX_ALLOWED.has(table),
+			'unnecessary qualifier'
+		);
 	}
 }
 
@@ -650,7 +664,9 @@ const createdBy = new Map();
 for (const migration of allMigrations) {
 	const tick = tickOf(migration.file);
 	if (tick === undefined) continue;
-	for (const match of migration.source.matchAll(/create\s+table(?:\s+if\s+not\s+exists)?\s+["'`]?([a-z0-9_]+)["'`]?/gi)) {
+	for (const match of migration.source.matchAll(
+		/create\s+table(?:\s+if\s+not\s+exists)?\s+["'`]?([a-z0-9_]+)["'`]?/gi
+	)) {
 		const table = match[1].toLowerCase();
 		if (!createdBy.has(table) || tick < createdBy.get(table).tick) {
 			createdBy.set(table, { tick, file: migration.file });
@@ -785,7 +801,8 @@ if (existsSync(pluginsDir)) {
 				let property;
 				for (let k = end + 1; k < lines.length && k < end + 12; k++) {
 					const line = lines[k].trim();
-					if (line.length === 0 || line.startsWith('@') || line.startsWith('*') || line.startsWith('//')) continue;
+					if (line.length === 0 || line.startsWith('@') || line.startsWith('*') || line.startsWith('//'))
+						continue;
 					property = /^(?:public\s+|readonly\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*[?!]?\s*[:;(]/.exec(line)?.[1];
 					break;
 				}
@@ -846,8 +863,16 @@ for (const { name, runtime } of [
 	// A module whose behaviour lives in a plugin has no service, module or barrel to expect in core
 	// — core owns its tables and its entities, the plugin owns what is done with them.
 	if (runtime) {
-		check(`${at}: has a service`, files.some((f) => /\.service\.ts$/.test(f)), 'no *.service.ts');
-		check(`${at}: has a module`, files.some((f) => /\.module\.ts$/.test(f)), 'no *.module.ts');
+		check(
+			`${at}: has a service`,
+			files.some((f) => /\.service\.ts$/.test(f)),
+			'no *.service.ts'
+		);
+		check(
+			`${at}: has a module`,
+			files.some((f) => /\.module\.ts$/.test(f)),
+			'no *.module.ts'
+		);
 		check(`${at}: has a barrel`, existsSync(join(dir, 'index.ts')), 'no index.ts');
 	}
 
@@ -884,7 +909,10 @@ for (const { name, runtime } of [
 		);
 		// The barrel re-exports by module path, the entity array imports by class name — check each
 		// against the form it actually uses.
-		const importPath = relative(join(coreDir, 'core', 'entities'), file).split(sep).join('/').replace(/\.ts$/, '');
+		const importPath = relative(join(coreDir, 'core', 'entities'), file)
+			.split(sep)
+			.join('/')
+			.replace(/\.ts$/, '');
 		check(
 			`${at}: ${className} is exported from the entity barrel`,
 			internalSource.includes(importPath),
@@ -1029,7 +1057,8 @@ for (const plugin of Object.keys(PLUGINS)) {
 		for (const name of arrayNamesIn(source, 'providers')) exportedByPlugin.add(name);
 		if (className) {
 			importsByModule.set(className, arrayNamesIn(source, 'imports'));
-			for (const controller of arrayNamesIn(source, 'controllers')) controllersByModule.set(controller, className);
+			for (const controller of arrayNamesIn(source, 'controllers'))
+				controllersByModule.set(controller, className);
 		}
 	}
 

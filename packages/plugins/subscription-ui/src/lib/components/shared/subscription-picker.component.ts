@@ -65,7 +65,11 @@ export class SubscriptionPickerComponent {
 	/** What the user is typing; null while the field shows the chosen row. */
 	readonly typed = signal<string | null>(null);
 
-	private readonly chosen = computed(() => this.choices().find((choice) => choice.value === this.value()));
+	/** What was picked here last: a search may have replaced the choices since. */
+	private readonly lastPick = signal<IChoice | null>(null);
+	private readonly chosen = computed(() =>
+		[...this.choices(), this.lastPick()].find((choice) => choice?.value === this.value())
+	);
 	readonly shown = computed(() => this.typed() ?? this.chosen()?.label ?? (this.value() ? this.fallback() : ''));
 	readonly matches = computed(() => {
 		const text = (this.typed() ?? '').trim().toLowerCase();
@@ -93,6 +97,7 @@ export class SubscriptionPickerComponent {
 
 	pick(choice: IChoice | null): void {
 		this.typed.set(null);
+		if (choice) this.lastPick.set(choice);
 		if (choice && choice.value !== this.value()) this.valueChange.emit(choice.value);
 	}
 
