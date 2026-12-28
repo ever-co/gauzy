@@ -6287,6 +6287,7 @@
 		"ORGANIZATION_STRUCTURE": "Estrutura organizacional",
 		"HUBSTAFF_SYNC_RUNS": "Execuções de sincronização do Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Controle de acesso avançado",
+		"ACCOUNTING": "Contabilidade",
 		"MULTI-CURRENCY_PRICING": "Preços em várias moedas",
 		"MULTI-REGION_PRICING": "Preços em várias regiões",
 		"MULTI-LOCATION_ALLOCATION": "Alocação em vários locais",
@@ -6480,6 +6481,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Pacotes de funções, perfis de acesso, regras de campos, compartilhamento, tipos de usuário, políticas de login e de chaves e trilha de auditoria."
+		},
+		"ACCOUNTING": {
+			"CHART_OF_ACCOUNTS_FISCAL_CALENDAR_LEDGER_BOOKS_ANALYTIC_DIMENSIONS_AND_OPENING_BALANCES_OF_AN_ORGANIZATION.": "Plano de contas, calendário fiscal, livros contábeis, dimensões analíticas e saldos iniciais de uma organização."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Mais de uma moeda por canal: uso de taxas de câmbio, substituições de moeda e conversão cambial."

@@ -5752,6 +5752,7 @@
 		"ORGANIZATION_STRUCTURE": "Структура организаций",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Расширенный контроль доступа",
+		"ACCOUNTING": "Бухгалтерия",
 		"MULTI-CURRENCY_PRICING": "Мультивалютные цены",
 		"MULTI-REGION_PRICING": "Цены по нескольким регионам",
 		"MULTI-LOCATION_ALLOCATION": "Распределение по нескольким складам",
@@ -5945,6 +5946,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Пакеты ролей, профили доступа, правила полей, совместный доступ, типы пользователей, политики входа и ключей и журнал аудита."
+		},
+		"ACCOUNTING": {
+			"CHART_OF_ACCOUNTS_FISCAL_CALENDAR_LEDGER_BOOKS_ANALYTIC_DIMENSIONS_AND_OPENING_BALANCES_OF_AN_ORGANIZATION.": "План счетов, финансовый календарь, учётные книги, аналитические измерения и начальные остатки организации."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Несколько валют в канале: использование курсов, переопределение валют и конвертация."

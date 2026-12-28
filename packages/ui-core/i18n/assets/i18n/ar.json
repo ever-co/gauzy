@@ -5725,6 +5725,7 @@
 		"ORGANIZATION_STRUCTURE": "هيكل المؤسسة",
 		"HUBSTAFF_SYNC_RUNS": "عمليات مزامنة Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "التحكم المتقدم في الوصول",
+		"ACCOUNTING": "المحاسبة",
 		"MULTI-CURRENCY_PRICING": "التسعير متعدد العملات",
 		"MULTI-REGION_PRICING": "التسعير متعدد المناطق",
 		"MULTI-LOCATION_ALLOCATION": "التخصيص متعدد المواقع",
@@ -5918,6 +5919,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "حزم الأدوار، وملفات الوصول، وقواعد الحقول، والمشاركة، وأنواع المستخدمين، وسياسات تسجيل الدخول والمفاتيح، وسجل التدقيق."
+		},
+		"ACCOUNTING": {
+			"CHART_OF_ACCOUNTS_FISCAL_CALENDAR_LEDGER_BOOKS_ANALYTIC_DIMENSIONS_AND_OPENING_BALANCES_OF_AN_ORGANIZATION.": "دليل الحسابات والتقويم المالي ودفاتر الأستاذ والأبعاد التحليلية والأرصدة الافتتاحية للمؤسسة."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "أكثر من عملة واحدة في القناة: استخدام أسعار الصرف وتجاوزات العملة وتحويل العملات."

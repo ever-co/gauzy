@@ -5778,6 +5778,7 @@
 		"ORGANIZATION_STRUCTURE": "Структура на организацията",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации с Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Разширен контрол на достъпа",
+		"ACCOUNTING": "Счетоводство",
 		"MULTI-CURRENCY_PRICING": "Ценообразуване в няколко валути",
 		"MULTI-REGION_PRICING": "Ценообразуване в няколко региона",
 		"MULTI-LOCATION_ALLOCATION": "Разпределение в няколко локации",
@@ -5971,6 +5972,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Пакети от роли, профили за достъп, правила за полета, споделяне, типове потребители, политики за вход и ключове и одитна следа."
+		},
+		"ACCOUNTING": {
+			"CHART_OF_ACCOUNTS_FISCAL_CALENDAR_LEDGER_BOOKS_ANALYTIC_DIMENSIONS_AND_OPENING_BALANCES_OF_AN_ORGANIZATION.": "Сметкоплан, финансов календар, счетоводни книги, аналитични измерения и начални салда на организация."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Повече от една валута в канал: използване на валутни курсове, заместване на валути и валутно преобразуване."
