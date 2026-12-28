@@ -129,6 +129,9 @@ export {
 	releaseLockConnectionSlot,
 	takeLockConnectionSlot
 } from './lib/database/lock-connection-slots';
+// Creates a tenant-scoped table with its indexes and foreign keys, for a plugin's migrations as well as core's.
+export { createCoreTableIfMissing } from './lib/database/core-table';
+export type { ICoreTableSpec } from './lib/database/core-table';
 export * from './lib/event-bus';
 export * from './lib/logger';
 export { EVER_REDIS_CLIENT, RedisModule } from './lib/redis';

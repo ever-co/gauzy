@@ -51,6 +51,14 @@ export const LIVE_DEFAULT_KEY: MigrationKeyColumn = {
 	storage: 'STORED'
 };
 
+/** `1` while the row is the live primary one and NULL otherwise: NULL key parts never collide. */
+export const LIVE_PRIMARY_KEY: MigrationKeyColumn = {
+	name: 'isPrimaryKey',
+	type: 'tinyint',
+	expression: 'IF(`isPrimary` = 1 AND `deletedAt` IS NULL, 1, NULL)',
+	storage: 'STORED'
+};
+
 /**
  * Declares, for TypeORM only and on MySQL only, the generated key columns the table's MySQL migrations add for its
  * unique rules. Schema synchronization drops every column no entity maps, which took the columns out of the rules'
