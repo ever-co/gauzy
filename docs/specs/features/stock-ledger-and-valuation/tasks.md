@@ -42,14 +42,14 @@
   FEATURE_INVENTORY_VALUATION in the core feature catalogue with its labels and
   seeds its row (1791000086190); the worker hosts the plugin with its first
   schedule, since the worker hosts only plugins that own a queue or schedule.
-- [ ] **T3**. Entities and MikroORM repositories for layers (`movementKey`), consumption, the remaining projection, key
+- [x] **T3**. Entities and MikroORM repositories for layers (`movementKey`), consumption, the remaining projection, key
   (value, unit cost and `recalculateFrom`; no quantity), policy, standard cost: `iv/stock-valuation-layer/stock-valuation-layer.entity.ts`,
   `iv/stock-layer-consumption/stock-layer-consumption.entity.ts`, `iv/stock-layer-remaining/stock-layer-remaining.entity.ts`, `iv/stock-valuation-key/stock-valuation-key.entity.ts`,
   `iv/stock-valuation-policy/stock-valuation-policy.entity.ts`, `iv/stock-standard-cost/stock-standard-cost.entity.ts`
   with their `repository/` files; migration `iv/database/migrations/1791000086100-CreateValuationLayerTables.ts` with
   append-only triggers per dialect, registered in `iv/database/migrations/index.ts`. Test: SQLite migration spec;
   trigger spec (update refused on layers and consumptions; the remaining projection updates). Migration timestamps: `1791000086100` to `1791000086199` (`packages/plugins/inventory-valuation`).
-- [ ] **T4** (parallel). Migrations and entities `iv/database/migrations/1791000086110-CreateLandedCostTables.ts`
+- [x] **T4** (parallel). Migrations and entities `iv/database/migrations/1791000086110-CreateLandedCostTables.ts`
   (`iv/landed-cost/landed-cost-document.entity.ts`, `landed-cost-target.entity.ts`, `landed-cost-charge.entity.ts`,
   `landed-cost-allocation.entity.ts`), `iv/database/migrations/1791000086120-CreateStockClosingTables.ts`
   (`iv/stock-closing/stock-closing.entity.ts`, `stock-closing-balance.entity.ts`,
@@ -65,7 +65,7 @@
   the receipt line cost (`packages/plugins/purchasing/src/lib/goods-receipt/goods-receipt.service.ts`). Test: SQLite
   migration specs; purchasing spec. Migration timestamps: `1791000086200` to `1791000086299`
   (`packages/plugins/inventory`).
-- [ ] **T6**. Permissions as contributions with `defaultFor` in `iv/inventory-valuation.permissions.ts` (no seed
+- [x] **T6**. Permissions as contributions with `defaultFor` in `iv/inventory-valuation.permissions.ts` (no seed
   migration), settings `iv/inventory-valuation.settings.ts`. Test: catalogue spec with default roles.
 
 ## Phase 2 — Services, endpoints, events
