@@ -206,8 +206,8 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 
 	/**
 	 * Refuses a read whose caller-supplied `where`, `order` or `select` names a credential column, or a rate
-	 * column without the right that sets rates (see `assertCallerColumnsAllowed`). Lookups a service builds
-	 * itself are not affected.
+	 * column without the right that sets rates, or a relation without the permission to load it (see
+	 * `assertCallerColumnsAllowed`). Lookups a service builds itself are not affected.
 	 *
 	 * @param read - The find options about to be issued.
 	 * @param options - Set `queryIsWhere` when the read takes a bare `where`.

@@ -8,6 +8,8 @@ import {
 	RATE_EDITOR_COLUMNS,
 	RATE_EDITOR_PERMISSION
 } from './caller-restricted-columns.config';
+import { assertSensitiveRelationsAllowed } from './sensitive-relations.helper';
+import { relationPathsOf } from './unowned-row-relations.helper';
 
 enum ColumnRestriction {
 	REFUSED = 'REFUSED',
@@ -41,10 +43,11 @@ const OPERATOR_PREFIX = '$';
 /**
  * Refuses a read whose caller-supplied `where`, `order` or `select` names a restricted column, at any depth through
  * relations: a credential column for every caller, a rate column for anyone without the right that sets rates, an
- * employee money column for anyone who does not see every employee's money.
+ * employee money column for anyone who does not see every employee's money. A filter or a sort through a relation that
+ * may be loaded only with a permission takes that permission too: the rows it keeps tell what the relation holds.
  *
  * Only what the caller sent counts. A restricted column in the read is refused when the current request's own
- * find options name it too, so the lookups services build themselves (sign-in by code, token and invite checks,
+ * find options name it too, and so is a relation, so the lookups services build themselves (sign-in by code, token and invite checks,
  * login by hash) run unchanged, and so does any read made while no request is in progress.
  *
  * @param metadata The metadata of the entity the read starts from.
@@ -52,7 +55,7 @@ const OPERATOR_PREFIX = '$';
  * @param options See {@link CallerColumnCheckOptions}.
  * @throws BadRequestException when the caller names a credential column.
  * @throws ForbiddenException when the caller names a rate column without the right that sets rates, or an employee
- * money column without a right that sees every employee's money.
+ * money column without a right that sees every employee's money, or a relation without the permission to load it.
  */
 export function assertCallerColumnsAllowed(
 	metadata: EntityMetadata | undefined,
@@ -81,6 +84,28 @@ export function assertCallerColumnsAllowed(
 			assertUseAllowed(use);
 		}
 	}
+
+	assertCallerRelationsAllowed(metadata, read, callerPaths);
+}
+
+/** A `select` is left out: neither ORM loads a relation for it, and it changes neither the rows nor their order. */
+function assertCallerRelationsAllowed(
+	metadata: EntityMetadata,
+	read: Record<string, unknown>,
+	callerPaths: string[]
+): void {
+	const callerRelationPaths = [...new Set(callerPaths.flatMap(leadingPathsOf))];
+	const readPaths = relationPathsOf(metadata, [read.where, read.order]);
+	const namedByCaller = readPaths.filter((readPath: string) =>
+		callerRelationPaths.some((callerPath: string) => pathsOverlap(readPath, callerPath))
+	);
+	assertSensitiveRelationsAllowed(metadata, namedByCaller);
+}
+
+/** `user.role.name` leads through `user` and `user.role`, whether it was sent nested or as one key. */
+function leadingPathsOf(path: string): string[] {
+	const segments = splitPath(path);
+	return segments.map((_segment: string, index: number) => segments.slice(0, index + 1).join(PATH_SEPARATOR));
 }
 
 function assertUseAllowed(use: RestrictedColumnUse): void {

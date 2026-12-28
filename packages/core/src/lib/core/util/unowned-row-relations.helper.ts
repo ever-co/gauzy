@@ -180,7 +180,7 @@ function readableTextOf(input: unknown): string {
 }
 
 /** The path of every relation a `where`, an `order` or a `select` reaches, in the object and the array form. */
-function relationPathsOf(root: EntityMetadata, condition: unknown): string[] {
+export function relationPathsOf(root: EntityMetadata, condition: unknown): string[] {
 	const paths = new Set<string>();
 	collectRelationPaths({ owner: root, property: '', path: '' }, condition, paths, new Set<object>());
 	return [...paths];
