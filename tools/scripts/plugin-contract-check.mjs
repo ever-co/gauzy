@@ -589,7 +589,20 @@ for (const [table, owners] of declaredSomewhere) {
 // The programme ships backend capability only. This repository does host user-interface plugin
 // packages for other features, so the rule is scoped to the packages declared above rather than to
 // everything that happens to sit under packages/plugins.
+//
+// A plugin whose screens a feature specification asks for is listed here, and must then have them:
+// returns, by docs/specs/features/delivery-and-shipping (T33, T39).
+const WITH_SCREENS = new Set(['returns']);
+
 for (const plugin of Object.keys(PLUGINS)) {
+	if (WITH_SCREENS.has(plugin)) {
+		check(
+			`plugin-${plugin} has the user-interface package its specification asks for`,
+			existsSync(join(pluginsDir, `${plugin}-ui`, 'package.json')),
+			`packages/plugins/${plugin}-ui is missing`
+		);
+		continue;
+	}
 	check(
 		`plugin-${plugin} has no user-interface package`,
 		!existsSync(join(pluginsDir, `${plugin}-ui`)),
