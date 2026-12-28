@@ -125,7 +125,8 @@ task and project resource link panels) keep answering only rows with a `url`, as
 `linksOf`. Features write their own rows and add no link table: communications
 (`entity = Communication`), calls (`TelephonyCall`), deals and their documents, tasks raised from CRM records and
 tickets (tickets are tasks), calendar events, meeting rooms, tasks made from discussions, asset work and project sales
-orders.
+orders. A tenant import leaves record links out: it gives every record a new id and does not follow the two ids a link
+consists of.
 
 **Core and shared changes (additive):**
 
