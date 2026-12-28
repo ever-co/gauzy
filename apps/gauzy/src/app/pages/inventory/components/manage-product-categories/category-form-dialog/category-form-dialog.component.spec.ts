@@ -10,6 +10,7 @@ import { LanguageSelectorModule } from '@gauzy/ui-core/shared';
 import { CategoryFormDialogComponent } from './category-form-dialog.component';
 import { ICategoryRow, possibleParents } from './category-parents';
 
+// cspell:ignore Becher Trinken
 const row = (id: string, parentId: string | null = null, sortOrder = 0) =>
 	({ id, name: id, parentId, sortOrder }) as ICategoryRow;
 
@@ -50,12 +51,20 @@ describe('possibleParents', () => {
 		expect(drawn('mugs')).toEqual(['garden', 'kitchen']);
 	});
 
+	it('names one that has no name in the language of the person by another it has', () => {
+		const translations = [
+			{ languageCode: 'fr', name: '' },
+			{ languageCode: 'de', name: 'Becher' }
+		];
+		const unnamed = { ...row('mugs'), name: undefined, translations } as unknown as ICategoryRow;
+		expect(possibleParents([unnamed], null)).toEqual([{ id: 'mugs', name: 'Becher', depth: 0 }]);
+	});
+
 	it('keeps one whose parent is not in the list', () => {
 		expect(possibleParents([row('lost', 'gone')], null)).toEqual([{ id: 'lost', name: 'lost', depth: 0 }]);
 	});
 });
 
-// cspell:ignore Becher Trinken
 describe('CategoryFormDialogComponent', () => {
 	async function open(category: object | null, mayUpload = true) {
 		const api = {

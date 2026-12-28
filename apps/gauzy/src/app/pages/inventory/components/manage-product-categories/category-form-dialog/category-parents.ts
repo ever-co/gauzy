@@ -1,10 +1,11 @@
-import { ID, IProductCategoryTranslated } from '@gauzy/contracts';
+import { ID, IProductCategoryTranslated, IProductCategoryTranslation } from '@gauzy/contracts';
 
-/** A category as the list of all of them answers it: its name in the person's language, and its place in the tree. */
+/** A category as the list of all of them answers it: its name in the person's language, its texts, and its place. */
 export interface ICategoryRow extends IProductCategoryTranslated {
 	parentId?: ID | null;
 	/** Its place among the categories under the same parent. */
 	sortOrder?: number;
+	translations?: IProductCategoryTranslation[];
 }
 
 /** A category another one can be put under. */
@@ -15,8 +16,13 @@ export interface ICategoryParent {
 	depth: number;
 }
 
+/** What a category is called: its name in the person's language, or else in the first language it has one in. */
+export function categoryName({ name, translations }: ICategoryRow): string {
+	return name || translations?.find((translation) => translation.name)?.name || '';
+}
+
 function bySortOrder(a: ICategoryRow, b: ICategoryRow): number {
-	return (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.name ?? '').localeCompare(b.name ?? '');
+	return (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || categoryName(a).localeCompare(categoryName(b));
 }
 
 /**
@@ -36,7 +42,7 @@ export function possibleParents(categories: readonly ICategoryRow[], id: ID | nu
 			.flatMap((category) => {
 				placed.add(category.id);
 				const categoryId = category.id as ID;
-				return [{ id: categoryId, name: category.name ?? '', depth }, ...under(categoryId, depth + 1)];
+				return [{ id: categoryId, name: categoryName(category), depth }, ...under(categoryId, depth + 1)];
 			});
 	return under(null, 0);
 }

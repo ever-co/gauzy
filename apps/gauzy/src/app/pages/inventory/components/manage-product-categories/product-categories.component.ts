@@ -24,7 +24,7 @@ import {
 	ProductCategoryMutationComponent
 } from '@gauzy/ui-core/shared';
 import { CategoryFormDialogComponent } from './category-form-dialog/category-form-dialog.component';
-import { ICategoryRow } from './category-form-dialog/category-parents';
+import { categoryName, ICategoryRow } from './category-form-dialog/category-parents';
 
 /** Off by default. A plugin declares it, so the enum of the core features does not name it. */
 const ITEM_MASTER_FEATURE = 'FEATURE_ITEM_MASTER' as unknown as FeatureEnum;
@@ -385,7 +385,7 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 		const { items } = await firstValueFrom(
 			this.productCategoryService.getAllTranslated({ organizationId, tenantId })
 		);
-		this.categoryNames = new Map(items.map(({ id, name }) => [id, name]));
+		this.categoryNames = new Map(items.map((category) => [category.id, categoryName(category)]));
 	}
 
 	private parentNameOf({ parentId }: ICategoryRow): string {

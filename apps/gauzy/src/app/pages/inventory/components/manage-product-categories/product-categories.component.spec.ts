@@ -16,10 +16,10 @@ const MUGS = { id: 'mugs', name: 'Mugs', description: 'To drink from', parentId:
 
 /** The product categories page as the app draws it, with its own module, table and texts by their keys. */
 describe('ProductCategoriesComponent', () => {
-	const open = async (features: string[], closedWith: unknown = undefined) => {
+	const open = async (features: string[], closedWith: unknown = undefined, all: object[] = [KITCHEN, MUGS]) => {
 		const categories = {
 			getById: jest.fn(async () => ({ ...MUGS, translations: [{ languageCode: 'en', name: 'Mugs' }] })),
-			getAllTranslated: jest.fn(() => of({ items: [KITCHEN, MUGS], total: 2 }).pipe(delay(0))),
+			getAllTranslated: jest.fn(() => of({ items: all, total: all.length }).pipe(delay(0))),
 			delete: jest.fn()
 		};
 		const http = {
@@ -126,6 +126,12 @@ describe('ProductCategoriesComponent', () => {
 				organizationId: 'org-1',
 				tenantId: 'tenant-1'
 			});
+		});
+
+		it('names a parent without a name in the language of the person by another one', async () => {
+			const translations = [{ languageCode: 'fr', name: 'Cuisine' }];
+			const { rows } = await open(ON, undefined, [{ ...KITCHEN, name: undefined, translations }, MUGS]);
+			expect(rows()[0]).toEqual(['Mugs', 'To drink from', 'Cuisine', '7']);
 		});
 
 		it('adds and edits in the dialog with the place, the image and every language', async () => {
