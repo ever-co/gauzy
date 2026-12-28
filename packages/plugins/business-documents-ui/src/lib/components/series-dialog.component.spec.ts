@@ -34,6 +34,13 @@ describe('SeriesDialogComponent', () => {
 		fixture.detectChanges();
 	}
 
+	function type(selector: string, value: string): void {
+		const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(selector)!;
+		input.value = value;
+		input.dispatchEvent(new Event('input'));
+		fixture.detectChanges();
+	}
+
 	/** The answer to the read a dialog makes as it opens, and again after a refusal. */
 	function answerRead(stored: ISequence = series): void {
 		TestBed.inject(HttpTestingController).expectOne({ method: 'GET', url: '/api/sequences/order' }).flush(stored);
@@ -81,12 +88,46 @@ describe('SeriesDialogComponent', () => {
 		expect(find('submit')).toHaveProperty('disabled', false);
 	});
 
-	it('can still save when the series could not be read again', () => {
-		open('restart', { ...series, resetPolicy: SequenceResetPolicy.YEARLY });
+	it('says so when the series could not be read, and saves nothing until it was', () => {
+		open('advance');
+		type('#series-counter', '95');
 		TestBed.inject(HttpTestingController)
 			.expectOne({ method: 'GET', url: '/api/sequences/order' })
 			.flush(null, { status: 500, statusText: 'Failed' });
-		expect(dialog.now()).toBe('SO-000057');
+		fixture.detectChanges();
+		expect(find('read-failed')).not.toBeNull();
+		expect(find('submit')).toHaveProperty('disabled', true);
+
+		find('read-again')!.click();
+		answerRead({ ...series, nextValue: 90 });
+		expect(find('read-failed')).toBeNull();
+		expect(find('number-now')?.textContent).toBe('SO-000090');
+		expect(find('number-afterwards')?.textContent).toBe('SO-000095');
+		expect(find('submit')).toHaveProperty('disabled', false);
+	});
+
+	it('takes no step the counter cannot hold with the next document', () => {
+		open('edit');
+		answerRead();
+		type('#series-step', String(2_147_483_647 - 57));
+		expect(dialog.canSubmit()).toBe(true);
+		type('#series-step', String(2_147_483_647 - 56));
+		expect(find('numbers-afterwards')?.textContent?.trim()).toBe('–');
+		expect(dialog.canSubmit()).toBe(false);
+	});
+
+	it('checks a typed step against the counter as it is read, not as the list had it', () => {
+		open('edit');
+		type('#series-step', String(2_147_483_647 - 57));
+		answerRead({ ...series, nextValue: 58 });
+		expect(dialog.canSubmit()).toBe(false);
+	});
+
+	it('still edits a series whose counter has reached its end', () => {
+		const last = { ...series, nextValue: 2_147_483_647 };
+		open('edit', last);
+		answerRead(last);
+		type('#series-prefix', 'A-');
 		expect(dialog.canSubmit()).toBe(true);
 	});
 

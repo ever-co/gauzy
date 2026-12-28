@@ -63,7 +63,7 @@ const SUBMIT_KEYS: Readonly<Record<SeriesAction, string>> = {
  * the number the next document gets now and the one it gets afterwards, before it is saved.
  *
  * The series is read again as the dialog opens: the list it comes from may be old, and the counter moves with every
- * document. Nothing can be saved until that read has ended, so that nobody agrees to a number that is out of date.
+ * document. Nothing can be saved until that read has succeeded, so that nobody agrees to a number that is out of date.
  *
  * What may be done is the API's decision: it refuses, for example, a move that is not ahead of the counter, a restart
  * that is not due and whatever the feature that owns the series forbids. Its reason is shown here, what was typed stays,
@@ -103,6 +103,9 @@ export class SeriesDialogComponent implements OnInit {
 	protected readonly digitsMax = DIGITS_MAX;
 	protected readonly counterMax = COUNTER_MAX;
 
+	/** The series as last read, and when: a restart that fell due in between changes its next number. */
+	private readonly stored = signal<{ series: ISequence; at: Date } | null>(null);
+
 	/** How the numbers of the series look (`edit`). */
 	readonly configuration = new FormGroup({
 		prefix: new FormControl('', { nonNullable: true }),
@@ -112,7 +115,13 @@ export class SeriesDialogComponent implements OnInit {
 		}),
 		step: new FormControl(1, {
 			nonNullable: true,
-			validators: [Validators.required, WHOLE_NUMBER, Validators.min(1), Validators.max(COUNTER_MAX)]
+			validators: [
+				Validators.required,
+				WHOLE_NUMBER,
+				Validators.min(1),
+				Validators.max(COUNTER_MAX),
+				({ value }) => (this.fitsCounter(value) ? null : { counter: true })
+			]
 		}),
 		resetPolicy: new FormControl(SequenceResetPolicy.NEVER, { nonNullable: true }),
 		description: new FormControl('', { nonNullable: true }),
@@ -135,10 +144,10 @@ export class SeriesDialogComponent implements OnInit {
 	readonly saving = signal(false);
 	/** Whether the series is being read, so the numbers shown may still change. */
 	readonly reading = signal(true);
+	/** Whether that read failed, so the numbers shown may be old. */
+	readonly readFailed = signal(false);
 	readonly refusal = signal<string | null>(null);
 
-	/** The series as last read, and when: a restart that fell due in between changes its next number. */
-	private readonly stored = signal<{ series: ISequence; at: Date } | null>(null);
 	/** What the form changes and the value it moves the counter to; `null` while the form is not valid. */
 	private readonly changes = signal<SeriesChanges | null>(null);
 	private readonly target = signal<number | null>(null);
@@ -164,7 +173,7 @@ export class SeriesDialogComponent implements OnInit {
 	});
 
 	readonly canSubmit = computed(() => {
-		if (this.saving() || this.reading()) return false;
+		if (this.saving() || this.reading() || this.readFailed()) return false;
 		if (this.action === 'advance') return this.target() !== null;
 		if (this.action === 'restart') return true;
 		return Object.keys(this.changes() ?? {}).length > 0;
@@ -245,7 +254,18 @@ export class SeriesDialogComponent implements OnInit {
 			const control: AbstractControl = this.configuration.controls[member];
 			if (control.pristine) control.setValue(configuration[member], { emitEvent: false });
 		}
+		// Whether a typed step fits depends on the counter, which may have moved.
+		this.configuration.controls.step.updateValueAndValidity({ emitEvent: false });
 		this.readForm();
+	}
+
+	/**
+	 * Whether the counter holds the value the next document moves it to. The API does not check that when it stores a
+	 * step, and could then number nothing. The step a series already has stays, so that its other settings can be saved.
+	 */
+	private fitsCounter(step: number): boolean {
+		const series = this.stored()?.series;
+		return !series || step === (series.step ?? 1) || series.nextValue + step <= COUNTER_MAX;
 	}
 
 	/** Takes what the form holds; nothing while it is not valid, so that no wrong number is announced. */
@@ -255,13 +275,17 @@ export class SeriesDialogComponent implements OnInit {
 		this.target.set(this.counter.valid ? this.counter.value : null);
 	}
 
-	private readAgain(): void {
+	protected readAgain(): void {
 		this.reading.set(true);
+		this.readFailed.set(false);
 		this.api
 			.find(this.series.id!)
 			.pipe(
-				// Without an answer the numbers stay as they were read before, and the API still decides.
-				catchError(() => EMPTY),
+				// Without an answer the numbers stay as they were read before, and the dialog says so.
+				catchError(() => {
+					this.readFailed.set(true);
+					return EMPTY;
+				}),
 				finalize(() => this.reading.set(false)),
 				takeUntilDestroyed(this.destroyRef)
 			)
