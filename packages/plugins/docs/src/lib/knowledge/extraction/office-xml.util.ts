@@ -22,6 +22,12 @@ const MAX_DEPTH = 256;
 /** Maximum number of elements parsed from one part. */
 const MAX_NODES = 500_000;
 
+/** More attributes than any office suite writes on one element. */
+const MAX_ATTRIBUTES = 10_000;
+
+/** The characters XML counts as white space. */
+const WHITE_SPACE = /\s/;
+
 /** One parsed element. */
 export interface IXmlNode {
 	/** Qualified tag name as written, e.g. `a:t`. */
@@ -286,15 +292,7 @@ function parseTag(tag: string): IXmlNode {
 	const trimmed = tag.trim();
 	const nameEnd = trimmed.search(/[\s/]/);
 	const name = nameEnd === -1 ? trimmed : trimmed.slice(0, nameEnd);
-	const attributes: Record<string, string> = {};
-
-	if (nameEnd !== -1) {
-		const attributePattern = /([^\s=/]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
-		let match: RegExpExecArray | null;
-		while ((match = attributePattern.exec(trimmed)) !== null) {
-			attributes[match[1]] = decodeEntities(match[3] ?? match[4] ?? '');
-		}
-	}
+	const attributes = nameEnd === -1 ? {} : readAttributes(trimmed);
 
 	return {
 		name,
@@ -303,6 +301,63 @@ function parseTag(tag: string): IXmlNode {
 		children: [],
 		content: []
 	};
+}
+
+/**
+ * Reads the `name="value"` pairs of a tag.
+ *
+ * Read from each `=` outwards: a pattern that starts at the name looks through the rest of the tag again from every
+ * character of it, which takes hours on one long name.
+ *
+ * @param tag The tag, without its angle brackets.
+ * @returns The attributes by name.
+ */
+function readAttributes(tag: string): Record<string, string> {
+	const attributes: Record<string, string> = {};
+	let count = 0;
+	let cursor = 0;
+
+	for (let equals = tag.indexOf('='); equals !== -1; equals = tag.indexOf('=', cursor)) {
+		const name = attributeNameBefore(tag, cursor, equals);
+		const open = skipWhiteSpace(tag, equals + 1);
+		const quote = tag[open];
+		const isQuoted = quote === '"' || quote === "'";
+		const close = isQuoted ? tag.indexOf(quote, open + 1) : -1;
+		cursor = equals + 1;
+
+		if (!name || close === -1) {
+			continue;
+		}
+		if (++count > MAX_ATTRIBUTES) {
+			throw new DocsPermanentError('The document contains an element with too many attributes to process.');
+		}
+		attributes[name] = decodeEntities(tag.slice(open + 1, close));
+		cursor = close + 1;
+	}
+
+	return attributes;
+}
+
+/** The attribute name that ends at an `=`, white space between the two allowed. */
+function attributeNameBefore(tag: string, from: number, equals: number): string {
+	let end = equals;
+	while (end > from && WHITE_SPACE.test(tag[end - 1])) {
+		end--;
+	}
+	let start = end;
+	while (start > from && tag[start - 1] !== '/' && !WHITE_SPACE.test(tag[start - 1])) {
+		start--;
+	}
+	return tag.slice(start, end);
+}
+
+/** The first position from `from` on that holds no white space. */
+function skipWhiteSpace(tag: string, from: number): number {
+	let at = from;
+	while (at < tag.length && WHITE_SPACE.test(tag[at])) {
+		at++;
+	}
+	return at;
 }
 
 /**
