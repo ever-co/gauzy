@@ -1204,11 +1204,12 @@ describe('SellerPayoutService — a payout another operation moved after it was 
 		['retry', SellerPayoutStatus.FAILED, (service: SellerPayoutService) => service.retry('p1')]
 	])('does not %s a payout that was canceled in the meantime', async (_operation, read, run) => {
 		const fixture = movedPayout(SellerPayoutStatus.CANCELED, read, SellerTransactionStatus.SETTLEABLE);
+		const save = jest.spyOn(fixture.manager, 'save');
 
 		await expect(run(fixture.service)).rejects.toBeInstanceOf(ConflictException);
 
 		expect(fixture.store('p1')?.status).toBe(SellerPayoutStatus.CANCELED);
-		expect(fixture.rows()[0].status).toBe(SellerTransactionStatus.SETTLEABLE);
+		expect(save).not.toHaveBeenCalled();
 		expect(fixture.events()).toEqual([]);
 	});
 });
