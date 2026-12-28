@@ -838,6 +838,11 @@ export class AuthManager {
 		this.pendingStates.delete(authKey);
 	}
 
+	/** Whether this auth key (a session's id) holds a login of its own */
+	public holdsLogin(authKey: string): boolean {
+		return !!this.keyedStates.get(authKey)?.tokenData;
+	}
+
 	/**
 	 * Whether the process-wide login is the account configured through GAUZY_AUTO_LOGIN,
 	 * the only one that may be shared with callers that have not logged in themselves

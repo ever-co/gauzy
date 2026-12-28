@@ -17,6 +17,8 @@ export interface SessionCreateOptions {
 	userAgent?: string;
 	loginSource?: 'api' | 'websocket' | 'http';
 	autoAuthenticate?: boolean;
+	/** Set when `userId` comes from a login. A user id a client sends is only its claim. */
+	isUserSignedIn?: boolean;
 }
 
 export interface SessionValidationResult {
@@ -103,7 +105,9 @@ export class SessionManager {
 			ipAddress,
 			userAgent,
 			loginSource = 'api',
-			autoAuthenticate = false
+			autoAuthenticate = false,
+			// Without a user id, the one below is read from the login of this caller
+			isUserSignedIn = !userId
 		} = options;
 
 		let finalUserId = userId;
@@ -166,7 +170,8 @@ export class SessionManager {
 			ttl,
 			ipAddress,
 			userAgent,
-			loginSource
+			loginSource,
+			isUserSignedIn
 		);
 	}
 
@@ -444,7 +449,7 @@ export class SessionManager {
 	 * Create session from authenticated user
 	 */
 	public async createSessionFromAuth(
-		options: Omit<SessionCreateOptions, 'autoAuthenticate'> = {}
+		options: Omit<SessionCreateOptions, 'autoAuthenticate' | 'isUserSignedIn'> = {}
 	): Promise<SessionData> {
 		if (!authManager.isAuthenticated()) {
 			throw new Error('User must be authenticated to create session');
@@ -456,6 +461,7 @@ export class SessionManager {
 			organizationId: authManager.getOrganizationId() || undefined,
 			tenantId: authManager.getTenantId() || undefined,
 			autoAuthenticate: false, // Already authenticated
+			isUserSignedIn: true
 		});
 		// The new session keeps this login when it is used later over HTTP or WebSocket
 		authManager.copyLoginToKey(session.id);
