@@ -87,6 +87,7 @@ describe('the switch of a tool group', () => {
 			'tax',
 			'purchasing',
 			'timesheets',
+			'payroll',
 			'pricing',
 			'promotions',
 			'subscriptions',
@@ -230,6 +231,10 @@ const SUBSCRIPTION_READS = [
 ];
 const SUBSCRIPTION_TOOLS = [...SUBSCRIPTION_READS, 'subscriptions_billing_run', 'subscriptions_create'].sort();
 const isSubscriptionToolName = (name: string) => SUBSCRIPTION_TOOLS.includes(name);
+
+/** The tools of the payroll group, sorted as `toolNames` answers them: all of them only read. */
+const PAYROLL_TOOLS = ['payroll_register_run_get', 'payroll_register_runs_list', 'payroll_register_summary'];
+const isPayrollToolName = (name: string) => PAYROLL_TOOLS.includes(name);
 
 /** The tools of the administration console group, sorted as `toolNames` answers them. */
 const CONSOLE_READS = [
@@ -396,6 +401,29 @@ describe('the groups every server registers', () => {
 		expect(chatOnly).not.toContain('tax_determine');
 		expect(chatOnly).toEqual(domainToolsOfToday);
 		expect(unlisted).toContain('tax_determine');
+	});
+
+	it('registers the payroll tools only once switched on exactly true, every tool of today kept', () => {
+		const switchedOn = registeredUnder({ GAUZY_MCP_TOOLS_PAYROLL: 'true' });
+
+		expect(toolGroupSwitch('payroll')).toBe('GAUZY_MCP_TOOLS_PAYROLL');
+		expect(registeredUnder({}).filter(isPayrollToolName)).toEqual([]);
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_PAYROLL: 'TRUE' })).toEqual(domainToolsOfToday);
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_PAYROLL: '1' })).toEqual(domainToolsOfToday);
+		expect(switchedOn).toEqual([...domainToolsOfToday, ...PAYROLL_TOOLS].sort());
+		expect(PAYROLL_TOOLS.every((name) => toolGroupOf(name) === 'payroll')).toBe(true);
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_PAYROLL: 'true' }, 'session-marie')).toEqual(switchedOn);
+	});
+
+	it('grants the payroll tools under payroll:read, never to a session whose scopes name only other groups', () => {
+		const env = { GAUZY_MCP_TOOLS_PAYROLL: 'true' };
+		const tasksOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'tasks:write' }, 'session-omar');
+		const timesheetsOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'timesheets:read' }, 'session-omar');
+		const payrollOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'payroll:read' }, 'session-omar');
+
+		expect(tasksOnly.filter(isPayrollToolName)).toEqual([]);
+		expect(timesheetsOnly.filter(isPayrollToolName)).toEqual([]);
+		expect(payrollOnly.filter(isPayrollToolName)).toEqual(PAYROLL_TOOLS);
 	});
 
 	it('registers the pricing and promotions tools only once each is switched on, every tool of today kept', () => {

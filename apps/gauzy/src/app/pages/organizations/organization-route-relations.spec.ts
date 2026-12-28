@@ -5,6 +5,7 @@ import { IOrganization, PermissionsEnum } from '@gauzy/contracts';
 import { AuthService, OrganizationsService, Store } from '@gauzy/ui-core/core';
 import { organizationRouteRelations, permissionHolder } from './organization-route-relations';
 import { OrganizationResolver } from './organization.resolver';
+import { routes } from './edit-organization/edit-organization-routing.module';
 
 /** The settings route's data: the accounting templates always, the contact with ORG_CONTACT_VIEW. */
 const SETTINGS_ROUTE_DATA: Data = {
@@ -75,6 +76,24 @@ describe('permissionHolder', () => {
 
 /** The resolver as it is written: it reads the route alone, and always answers an observable. */
 const resolveOrganization = OrganizationResolver as unknown as (route: ActivatedRouteSnapshot) => Observable<unknown>;
+
+describe('the settings route', () => {
+	const settings = routes[0].children?.find(({ path }) => path === 'settings');
+	const relationsFor = (...granted: PermissionsEnum[]) =>
+		lastValueFrom(organizationRouteRelations(settings?.data, holding(...granted)));
+
+	it("reads the organization's own feature toggles for an editor who may see them", async () => {
+		await expect(relationsFor(PermissionsEnum.ALL_ORG_VIEW)).resolves.toEqual([
+			'accountingTemplates',
+			'featureOrganizations',
+			'featureOrganizations.feature'
+		]);
+	});
+
+	it('opens without them for an editor who may not', async () => {
+		await expect(relationsFor(PermissionsEnum.ALL_ORG_EDIT)).resolves.toEqual(['accountingTemplates']);
+	});
+});
 
 describe('OrganizationResolver — the settings route', () => {
 	const ORGANIZATION = { id: 'organization-1', name: 'Ever' } as IOrganization;

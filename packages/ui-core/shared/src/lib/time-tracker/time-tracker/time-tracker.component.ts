@@ -26,7 +26,8 @@ import {
 	Store,
 	TimeTrackerService,
 	TimesheetService,
-	ToastrService
+	ToastrService,
+	isWebTimerRefusal
 } from '@gauzy/ui-core/core';
 import { TimeTrackerStatusService } from '../components/time-tracker-status/time-tracker-status.service';
 
@@ -329,10 +330,13 @@ export class TimeTrackerComponent implements OnInit, OnDestroy {
 				? this.timeTrackerService.remoteToggle()
 				: await this.timeTrackerService.toggle();
 		} catch (error) {
-			if (this.timeTrackerService.interval) {
-				this.timeTrackerService.turnOffTimer();
-			} else {
-				this.timeTrackerService.turnOnTimer();
+			// A start refused because the web timer is off started nothing: the service left the timer stopped
+			if (!isWebTimerRefusal(error)) {
+				if (this.timeTrackerService.interval) {
+					this.timeTrackerService.turnOffTimer();
+				} else {
+					this.timeTrackerService.turnOnTimer();
+				}
 			}
 			this._errorHandlingService.handleError(error);
 		}

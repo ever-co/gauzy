@@ -25,11 +25,11 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/accounting.model.ts` (profile, account, class, kind, type and
+- [x] **T1**. Contracts `packages/contracts/src/lib/accounting.model.ts` (profile, account, class, kind, type and
       traits, designation roles, category, template, import findings, fiscal year and period, patterns, ledger
       book) exported from `packages/contracts/src/index.ts`. Test: `packages/contracts/src/lib/accounting.model.spec.ts`
       (type-level spec compiling every interface with a sample).
-- [ ] **T2**. Plugin scaffold `packages/plugins/accounting` (package, project, tsconfig, jest, eslint, path mapping),
+- [x] **T2**. Plugin scaffold `packages/plugins/accounting` (package, project, tsconfig, jest, eslint, path mapping),
       `accounting.plugin.ts`, `accounting.module.ts`, `accounting.features.ts` (`FEATURE_ACCOUNTING`, default off),
       `accounting.settings.ts` (the settings of plan §3, including the chart and fiscal-year options),
       `accounting-enabled.ts` (`isAccountingEnabled`, exact `true`), the worker plugin scaffold
@@ -40,11 +40,13 @@
       `accounting-schedule.plugin.ts`, `accounting.features.ts`, `accounting.settings.ts`, `accounting-enabled.ts`,
       `tsconfig.base.json` (path mapping), `.env.sample`. Test: `accounting-enabled.spec.ts`;
       `accounting.plugin.spec.ts` (features, settings, no entity yet; both plugin classes load).
-- [ ] **T3**. Registration in `apps/api/src/plugins.ts` (`AccountingPlugin`) and `apps/worker/src/plugins.ts`
+- [x] **T3**. Registration in `apps/api/src/plugins.ts` (`AccountingPlugin`) and `apps/worker/src/plugins.ts`
       (`AccountingSchedulePlugin`) behind `isAccountingEnabled`. Test: `apps/api/src/plugins.matrix.spec.ts` and
       `apps/worker/src/plugins.spec.ts`, flag on and off.
-- [ ] **T4**. `accounting.permissions.ts` with the thirteen keys of plan §9, their labels and `defaultFor` grants.
+- [x] **T4**. `accounting.permissions.ts` with the thirteen keys of plan §9, their labels and `defaultFor` grants.
       Test: `accounting.permissions.spec.ts` (every key used by a controller is declared, and the reverse).
+      T1 to T4 and T9 done in PR #12542. The path mapping is in the root `tsconfig.json` and the lint configuration in
+      `eslint.config.cjs`, as in the other plugins. The controller half of T4's test comes with the first controller.
 - [ ] **T5**. Plugin migration builders `database/accounting-migration-builders.ts` (base columns, foreign keys,
       live-unique index for the three dialects) on the shared core migration helpers of `procurement` T4 (`@gauzy/core`), no copy of those helpers. Files:
       `database/accounting-migration-builders.ts`, `database/accounting-migrations.ts`. Test:
@@ -62,7 +64,7 @@
       `book/ledger-book.entity.ts` and migration `CreateFiscalCalendarAndLedgerBookTables`. Files:
       `database/migrations/1791000072110-CreateFiscalCalendarAndLedgerBookTables.ts`. Test:
       `database/accounting-migrations.spec.ts` (one primary book per organization enforced).
-- [ ] **T9** (parallel). Contracts for dimensions (dimension, value, set, rule, default, split, proposal, seasonal
+- [x] **T9** (parallel). Contracts for dimensions (dimension, value, set, rule, default, split, proposal, seasonal
       distribution, opening balance, validation result) in `accounting.model.ts`. Files:
       `packages/contracts/src/lib/accounting.model.ts`. Test: `packages/contracts/src/lib/accounting.model.spec.ts`.
 - [ ] **T10**. Entities under `dimension/` (dimension, own value, set, set value, rule header, default, split rule,
@@ -85,6 +87,10 @@
       view also manager and employee); no seed migration. Files: `accounting.permissions.ts`. Test:
       `accounting.permissions.grants.spec.ts` (a new tenant gets the grants; the permission reload adds missing grants to
       an existing tenant and touches nothing else).
+      The `defaultFor` grants landed with T4 in PR #12542 and reach new tenants. The permission reload reads the
+      platform's own defaults only, so it gives an existing tenant none of them (the spec asserts it). T12 stays open for
+      the grants of existing tenants: a grant step with the core `grantDefaultRolePermissions`, together with the
+      `FEATURE_ACCOUNTING` catalogue row for existing installations, in the PR that adds the first route (T13).
 
 ## Phase 2 — Services, endpoints, events
 

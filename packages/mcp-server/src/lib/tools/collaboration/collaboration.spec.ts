@@ -180,6 +180,21 @@ describe('chat', () => {
 		expect(api.get).toHaveBeenLastCalledWith('/api/chat/search', { params: { tenantId: 'ten', organizationId: 'org', q: 'onboarding', conversationId: CONVERSATION } });
 		expect(found.total).toBe(1);
 
+		// Every filter the route takes, under the names it takes them.
+		const filters = {
+			authorEmployeeId: '00000000-0000-4000-8000-000000000040',
+			conversationKind: 'direct',
+			inThread: true,
+			hasFile: true,
+			pinned: true,
+			mentionsMe: true,
+			from: '2026-12-01',
+			to: '2026-12-28T10:00:00Z'
+		};
+		api.get.mockResolvedValueOnce({ messages: [], total: 0, hasMore: false });
+		await call(chat.get('search_chat_messages'), { q: 'onboarding', ...filters, limit: 5, skip: 10 });
+		expect(api.get).toHaveBeenLastCalledWith('/api/chat/search', { params: { tenantId: 'ten', organizationId: 'org', q: 'onboarding', ...filters, limit: 5, skip: 10 } });
+
 		api.post.mockResolvedValueOnce({ message: { id: MESSAGE, body: 'Summary', conversationId: CONVERSATION } });
 		const posted = await call(chat.get('post_chat_message'), { conversationId: CONVERSATION, body: 'Summary', threadRootId: MESSAGE, idempotencyKey: 'k1' });
 		expect(api.post).toHaveBeenLastCalledWith(`/api/chat/conversations/${CONVERSATION}/messages`, {
@@ -409,6 +424,15 @@ describe('discovery', () => {
 			expect(schemaOf('search_pages').properties['topK']).toEqual(expect.objectContaining({ maximum: 12 }));
 			expect(schemaOf('search_pages').properties['documentIds']).toEqual(expect.objectContaining({ maxItems: 20 }));
 			expect(schemaOf('get_chat_thread').properties).toEqual(expect.objectContaining({ before: expect.anything(), after: expect.anything(), limit: expect.anything() }));
+			// A filter the schema left out would be dropped before the tool runs.
+			expect(Object.keys(schemaOf('search_chat_messages').properties).sort()).toEqual(
+				['authorEmployeeId', 'conversationId', 'conversationKind', 'from', 'hasFile', 'inThread', 'limit', 'mentionsMe', 'pinned', 'q', 'skip', 'to']
+			);
+			expect(schemaOf('search_chat_messages').properties['conversationKind']).toEqual(expect.objectContaining({ enum: ['channel', 'direct', 'group'] }));
+			expect(schemaOf('search_chat_messages').required).toEqual(['q']);
+			// An empty date would be dropped with the parameters left out, and the search would answer without it.
+			expect(schemaOf('search_chat_messages').properties['from']).toEqual(expect.objectContaining({ minLength: 1 }));
+			expect(schemaOf('search_chat_messages').properties['to']).toEqual(expect.objectContaining({ minLength: 1 }));
 		} finally {
 			await client.close();
 			await server.close();

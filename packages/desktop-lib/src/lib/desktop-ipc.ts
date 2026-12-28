@@ -1430,6 +1430,11 @@ export function ipcTimer(
 
 	ipcMain.on('update_timer_auth_config', (event, arg) => {
 		LocalStore.updateAuthSetting({ ...arg });
+		// A settings window left open says what is measured: it follows what the timer applies from here on
+		getAppWindowManager().settingWindow?.webContents?.send?.('setting_page_ipc', {
+			type: 'auth_setting_update',
+			data: { ...arg }
+		});
 	});
 
 	ipcMain.on('notify', (event, notification) => {
@@ -1571,7 +1576,7 @@ export function ipcTimer(
 			LocalStore.updateConfigProject(config);
 
 			// Update last timeslot moment
-			getTimerHandler().timeSlotStart = moment(startedAt);
+			getTimerHandler().beginTimeSlot(moment(startedAt));
 
 			// Update timer with new config
 			await getTimerService().update(new Timer({ id: timerId, description, startedAt, ...config }));

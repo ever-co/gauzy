@@ -606,7 +606,8 @@ export const registerEmployeeTools = (server: McpServer) => {
 					})
 				);
 
-				const response = await apiClient.post('/api/employee/bulk', { employees: employeesWithDefaults });
+				// The route takes the array itself as its body: wrapped in an object, it is refused with a 400
+				const response = await apiClient.post('/api/employee/bulk', employeesWithDefaults);
 
 				return {
 					content: [

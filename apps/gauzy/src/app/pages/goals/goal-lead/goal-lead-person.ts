@@ -1,5 +1,5 @@
 import * as moment from 'moment';
-import { IEmployee, IOrganization, IOrganizationTeam, ITimeLog, RolesEnum } from '@gauzy/contracts';
+import { ID, IEmployee, IOrganization, IOrganizationTeam, ITimeLog, RolesEnum } from '@gauzy/contracts';
 import {
 	ITeamPerson,
 	ITeamPersonDay,
@@ -12,12 +12,29 @@ import {
 
 /** What the card shows beyond the lead's own record, read when the card is asked for. */
 export interface IGoalLeadReads {
-	/** Today's time logs; `null` while they are not read, or when they could not be. */
+	/** Today's time logs; `null` while they are not read, or when they could not or may not be. */
 	logs: ITimeLog[] | null;
 	teams: IOrganizationTeam[];
 }
 
 export type IGoalLeadAccess = Pick<ITeamPerson, 'canViewDetails' | 'canViewProfile' | 'canMessage'>;
+
+/**
+ * Whether an employee manages another in one of the teams, as the time-log read decides it: by the membership's
+ * manager flag (the Manager role alone gives no access to the members' time), with both memberships in effect.
+ */
+export function managesInTeams(teams: IOrganizationTeam[], managerId: ID | undefined, employeeId: ID): boolean {
+	if (!managerId) {
+		return false;
+	}
+	return teams.some(({ members = [] }) => {
+		const inEffect = members.filter((member) => member.isActive !== false && !member.isArchived);
+		return (
+			inEffect.some((member) => member.employeeId === managerId && member.isManager === true) &&
+			inEffect.some((member) => member.employeeId === employeeId)
+		);
+	});
+}
 
 /** The lead of an objective as the Teams dashboard's member card shows a person. */
 export function goalLeadPerson(

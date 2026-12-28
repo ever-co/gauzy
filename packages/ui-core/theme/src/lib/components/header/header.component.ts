@@ -2,7 +2,7 @@ import { Component, Input, OnDestroy, OnInit, AfterViewInit, ChangeDetectorRef, 
 import { Router, NavigationEnd } from '@angular/router';
 import { NbSidebarService, NbThemeService, NbMenuItem, NbDialogService, NbDialogRef } from '@nebular/theme';
 import { combineLatest, firstValueFrom, Observable, Subject } from 'rxjs';
-import { debounceTime, filter, tap } from 'rxjs/operators';
+import { debounceTime, filter, skip, tap } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
@@ -52,6 +52,7 @@ import {
 	getAvailableQuickActionIds,
 	getDefaultQuickActionShortcuts,
 	getQuickActionBindings,
+	getQuickActionDefinitions,
 	keyCodesToShortcut,
 	mayOpenContactAddForm,
 	normalizeShortcut
@@ -223,6 +224,10 @@ export class HeaderComponent extends TranslationBaseComponent implements OnInit,
 		this._loadContextMenus();
 		// -- setup shortcuts keyboards
 		this.setupShortcuts();
+		// -- the web timer turned off or on for the selected organization (the first value is what was just set up)
+		this.timeTrackerService.webTimerAllowed$
+			.pipe(skip(1), untilDestroyed(this))
+			.subscribe((allowed: boolean) => this._onWebTimerAllowedChange(allowed));
 	}
 
 	ngAfterViewInit(): void {
@@ -397,7 +402,10 @@ export class HeaderComponent extends TranslationBaseComponent implements OnInit,
 	 * @param force Bind again even when nothing changed (it also resets the keys hotkeys-js thinks are held).
 	 */
 	private registerQuickActionShortcuts(force = false) {
-		const available = getAvailableQuickActionIds(this.createQuickActionsMenu);
+		const available = getAvailableQuickActionIds(
+			this.createQuickActionsMenu,
+			getQuickActionDefinitions(this.timeTrackerService.webTimerAllowed)
+		);
 		const bindings = getQuickActionBindings(this.quickActionPreferences, available);
 		const registered = JSON.stringify(bindings);
 		if (!force && registered === this.registeredQuickActions) return;
@@ -1097,7 +1105,7 @@ export class HeaderComponent extends TranslationBaseComponent implements OnInit,
 						}
 					]
 				: []),
-			...(!!this.user.employee
+			...(!!this.user.employee && this.timeTrackerService.webTimerAllowed
 				? [
 						{
 							title: this.getTranslation('QUICK_ACTIONS_MENU.START_TIMER'),
@@ -1109,7 +1117,8 @@ export class HeaderComponent extends TranslationBaseComponent implements OnInit,
 						}
 					]
 				: []),
-			...(!this.store.hasAnyPermission(PermissionsEnum.TIMESHEET_EDIT_TIME)
+			...(!this.store.hasAnyPermission(PermissionsEnum.TIMESHEET_EDIT_TIME) &&
+			this.timeTrackerService.webTimerAllowed
 				? [
 						{
 							title: this.getTranslation('QUICK_ACTIONS_MENU.STOP_TIMER'),
@@ -1176,6 +1185,21 @@ export class HeaderComponent extends TranslationBaseComponent implements OnInit,
 	}
 
 	/**
+	 * Follows the organization turning the web timer off or on, without a reload: the timer actions and their shortcuts
+	 * leave or come back. Turned off, the timer window closes; turned on, the clock reads the running timer again.
+	 *
+	 * @param allowed Whether the selected organization lets people use the web timer.
+	 */
+	private _onWebTimerAllowedChange(allowed: boolean) {
+		this._loadContextMenus();
+		if (allowed) {
+			this._checkTimerStatus();
+		} else {
+			this.timeTrackerService.showTimerWindow = false;
+		}
+	}
+
+	/**
 	 * Checks the timer status if time tracking is enabled.
 	 */
 	private async _checkTimerStatus() {
@@ -1204,7 +1228,7 @@ export class HeaderComponent extends TranslationBaseComponent implements OnInit,
 		const isTrackingEnabled = employee?.id && employee?.isTrackingEnabled;
 		const hasPermission = store.hasPermission(PermissionsEnum.TIME_TRACKER);
 
-		return isTrackingEnabled && hasPermission && !isElectron;
+		return isTrackingEnabled && hasPermission && !isElectron && this.timeTrackerService.webTimerAllowed;
 	}
 
 	/**

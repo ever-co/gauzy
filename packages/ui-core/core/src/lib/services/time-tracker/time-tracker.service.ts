@@ -1,13 +1,15 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { firstValueFrom, Observable, timer } from 'rxjs';
-import { filter, tap } from 'rxjs/operators';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { combineLatest, firstValueFrom, Observable, timer } from 'rxjs';
+import { distinctUntilChanged, filter, map, tap } from 'rxjs/operators';
 import { BehaviorSubject } from 'rxjs';
 import moment from 'moment';
 import { StoreConfig, Store, Query } from '@datorama/akita';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { environment } from '@gauzy/ui-config';
 import {
+	FeatureEnum,
+	IFeatureOrganization,
 	ITimeLog,
 	ITimerToggleInput,
 	TimeLogType,
@@ -16,9 +18,11 @@ import {
 	TimerState,
 	TimeLogSourceEnum,
 	ITimerStatusInput,
-	ITimerPosition
+	ITimerPosition,
+	WEB_TIMER_DISABLED
 } from '@gauzy/contracts';
 import { API_PREFIX, BACKGROUND_SYNC_INTERVAL, buildHttpParams, toLocal, toUTC } from '@gauzy/ui-core/common';
+import { ErrorHandlingService } from '../notification/error-handling.service';
 import { Store as AppStore } from '../store/store.service';
 import { ITimerSynced } from './interfaces';
 
@@ -67,6 +71,15 @@ export function createInitialTimerState(): TimerState {
 	} as TimerState;
 }
 
+/**
+ * Whether the server refused a start because the organization turned the web app's timer off.
+ *
+ * @param error What the start failed with.
+ */
+export function isWebTimerRefusal(error: unknown): boolean {
+	return error instanceof HttpErrorResponse && error.error?.code === WEB_TIMER_DISABLED;
+}
+
 @Injectable({ providedIn: 'root' })
 @StoreConfig({ name: 'timer' })
 export class TimerStore extends Store<TimerState> {
@@ -98,16 +111,45 @@ export class TimeTrackerService implements OnDestroy {
 	private _trackType$: BehaviorSubject<string> = new BehaviorSubject(this.timeType);
 	public trackType$: Observable<string> = this._trackType$.asObservable();
 	private _worker: Worker;
+	/** How many times the clock was turned on: a late answer to a start tells by it whether the clock is still its own. */
+	private _clockRuns = 0;
 	private _timerSynced: ITimerSynced;
 	public timer$: Observable<number> = timer(BACKGROUND_SYNC_INTERVAL);
+
+	/**
+	 * Every feature toggle of the signed-in person's tenant, its organizations' own included, as their profile brings
+	 * them. `Store.featureOrganizations` holds the selected organization's only for people who may view every
+	 * organization. Kept while the profile comes without them, as it does right after a change of organization.
+	 */
+	private _tenantToggles: ReadonlyArray<IFeatureOrganization> = [];
+
+	/** {@link webTimerAllowed}, again whenever the selected organization or its features change it. */
+	public readonly webTimerAllowed$: Observable<boolean> = combineLatest([
+		this.store.user$,
+		this.store.selectedOrganization$,
+		this.store.featureOrganizations$,
+		this.store.featureTenant$,
+		this.store.featureToggles$
+	]).pipe(
+		map(() => this.webTimerAllowed),
+		distinctUntilChanged()
+	);
 
 	constructor(
 		protected readonly timerStore: TimerStore,
 		protected readonly timerQuery: TimerQuery,
 		protected readonly store: AppStore,
-		private readonly http: HttpClient
+		private readonly http: HttpClient,
+		private readonly errorHandlingService: ErrorHandlingService
 	) {
 		this._runWorker();
+		this.store.user$
+			.pipe(
+				map((user) => user?.tenant?.featureOrganizations),
+				filter((toggles) => !!toggles),
+				untilDestroyed(this)
+			)
+			.subscribe((toggles) => (this._tenantToggles = toggles));
 		this.store.selectedOrganization$
 			.pipe(
 				filter((organization: IOrganization) => !!organization),
@@ -146,6 +188,23 @@ export class TimeTrackerService implements OnDestroy {
 				}
 			})
 			.catch(() => {});
+	}
+
+	/**
+	 * Whether the selected organization lets people track time with the web app's own timer. Only an organization that
+	 * turned it off, while its time tracking controls are on, does not; with no organization loaded yet, it does.
+	 * While it does not, the timer running for the person may be another app's: the web app shows no timer and stops
+	 * none.
+	 */
+	public get webTimerAllowed(): boolean {
+		const { selectedOrganization: organization, featureOrganizations } = this.store;
+		if (organization?.allowWebTimer !== false) return true;
+
+		// The organization's own toggle counts before the tenant's, as in the server's check of a start
+		const toggles = [...(featureOrganizations ?? []), ...this._tenantToggles].filter(
+			({ organizationId }) => organizationId === organization.id
+		);
+		return !this.store.hasFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, toggles);
 	}
 
 	/**
@@ -280,7 +339,10 @@ export class TimeTrackerService implements OnDestroy {
 		if (!this.running) {
 			if (this.canStartTimer()) {
 				this.currentSessionDuration = 0;
-				this.toggle();
+				this.toggle().catch((error) => {
+					if (!isWebTimerRefusal(error)) throw error;
+					this.errorHandlingService.handleError(error);
+				});
 			}
 		}
 	}
@@ -298,16 +360,25 @@ export class TimeTrackerService implements OnDestroy {
 		} else {
 			this.currentSessionDuration = 0;
 			this.turnOnTimer();
+			const clockRun = this._clockRuns;
 			this.timerConfig = {
 				...this.timerConfig,
 				startedAt: toUTC(moment()).toDate(),
 				source: TimeLogSourceEnum.WEB_TIMER
 			};
-			return firstValueFrom(this.http.post<ITimeLog>(`${API_PREFIX}/timesheet/timer/start`, this.timerConfig));
+			return firstValueFrom(
+				this.http.post<ITimeLog>(`${API_PREFIX}/timesheet/timer/start`, this.timerConfig)
+			).catch((error) => {
+				// The organization turned the web timer off after this page was opened: nothing was started. A clock turned
+				// on again since then, by another start or a status read, is not this start's to stop.
+				if (isWebTimerRefusal(error) && clockRun === this._clockRuns) this.turnOffTimer();
+				throw error;
+			});
 		}
 	}
 
 	turnOnTimer() {
+		this._clockRuns++;
 		this.running = true;
 		// post state of timer to worker on start timer
 		this._worker.postMessage({

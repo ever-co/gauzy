@@ -1608,7 +1608,105 @@
 			"CLIENT_ID": "Hubstaff Kundennummer",
 			"CLIENT_SECRET": "Hubstaff Klientengeheimnis",
 			"GRANT_PERMISSION": "Als nächstes werden Sie zu Hubstaff weitergeleitet, um Gauzy Berechtigungen zu gewähren.",
-			"ENTER_CLIENT_SECRET": "Geben Sie das Client-Geheimnis ein, um Zugriffstoken zu erhalten."
+			"ENTER_CLIENT_SECRET": "Geben Sie das Client-Geheimnis ein, um Zugriffstoken zu erhalten.",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff akzeptiert diese Verbindung nicht mehr",
+				"TEXT": "Autorisieren Sie sie erneut, um aus Hubstaff zu lesen. Bereits Importiertes bleibt erhalten.",
+				"ACTION": "Erneut autorisieren"
+			},
+			"OPTIONS": {
+				"MODE": "Was ein Synchronisierungslauf liest",
+				"RANGE": "Alles im Zeitraum",
+				"RANGE_HINT": "Jeder Lauf liest alle Datensätze und die Zeit der gewählten Tage",
+				"CHANGES": "Änderungen seit dem letzten Lauf",
+				"CHANGES_HINT": "Jeder Lauf setzt dort fort, wo der letzte aufgehört hat. Er liest die Aufgaben neuer Projekte und der Projekte, für die in seinen Tagen Zeit erfasst wurde.",
+				"MARGIN": "Stunden vor dem letzten Lauf, die erneut gelesen werden",
+				"FULL_RUN_EVERY": "Tage zwischen vollständigen Läufen",
+				"LIMITS": "Eine ganze Zahl von {{ min }} bis {{ max }}",
+				"NOT_SAVED": "Die übrigen Einstellungen wurden gespeichert, die Synchronisierungsoptionen jedoch nicht"
+			},
+			"RUNS": {
+				"TITLE": "Synchronisierungsläufe",
+				"EMPTY": "Noch kein Synchronisierungslauf. Die automatische Synchronisierung startet einen.",
+				"LOAD_FAILED": "Die Synchronisierungsläufe konnten nicht geladen werden",
+				"PROGRESS_LOST": "Der Fortschritt dieses Laufs kann gerade nicht gelesen werden",
+				"EARLIER": "Frühere Läufe anzeigen",
+				"STARTED": "Gestartet",
+				"DAYS": "Tage",
+				"STATUS": "Status",
+				"IMPORTED": "Importiert",
+				"NOT_IMPORTED": "Nicht importiert",
+				"FULL": "Vollständiger Lauf",
+				"CANCEL": "Lauf abbrechen",
+				"CANCELING": "Wird angehalten",
+				"WAITING": "Wartet auf den Start",
+				"RUNNING": "Läuft",
+				"STOPPED_AT": "Angehalten bei: {{ step }}",
+				"ALREADY_RUNNING": "Für diese Verbindung läuft bereits ein Lauf. Er wird hier angezeigt.",
+				"STEPS": {
+					"PROJECTS": "Projekte werden gelesen",
+					"CLIENTS": "Kunden werden gelesen",
+					"TASKS": "Aufgaben werden gelesen",
+					"TIME": "Zeit wird gelesen",
+					"ACTIVITIES": "Apps und Websites werden gelesen",
+					"SCREENSHOTS": "Screenshots werden gelesen",
+					"FINISH": "Wird abgeschlossen"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Erfolgreich",
+					"RATE_LIMITED": "Durch das Anfragelimit von Hubstaff gestoppt",
+					"AUTHORIZATION_EXPIRED": "Gestoppt, weil die Autorisierung abgelaufen ist",
+					"CANCELLED": "Abgebrochen",
+					"FAILED": "Fehlgeschlagen"
+				},
+				"COUNTS": {
+					"PROJECT": "Projekte",
+					"CLIENT": "Kunden",
+					"TASK": "Aufgaben",
+					"ACTIVITY": "Zeiteinträge",
+					"APPLICATION": "Apps",
+					"URL": "Websites",
+					"SCREENSHOT": "Screenshots"
+				},
+				"START": {
+					"TITLE": "Synchronisierungslauf starten",
+					"ORGANIZATION": "Hubstaff-Organisation",
+					"ORGANIZATION_REQUIRED": "Wählen Sie eine Hubstaff-Organisation",
+					"FIRST_DAY": "Erster Tag",
+					"LAST_DAY": "Letzter Tag",
+					"DAYS_LIMIT": "Ein Lauf liest höchstens {{ days }} Tage",
+					"DAYS_OPTIONAL": "Der letzte Lauf hat bis {{ date }} gelesen. Lassen Sie beide Tage leer, um dort fortzusetzen, oder wählen Sie höchstens {{ days }} Tage.",
+					"DAYS_UTC": "Die Tage beginnen und enden um Mitternacht UTC",
+					"FULL_HINT": "Liest die Aufgaben aller Projekte, nicht nur der geänderten",
+					"ALWAYS_FULL": "Jeder Lauf dieser Verbindung ist vollständig: Er liest alles im Zeitraum",
+					"SUBMIT": "Lauf starten",
+					"REFUSED": "Der Lauf konnte nicht gestartet werden",
+					"RANGE": {
+						"REQUIRED": "Wählen Sie den ersten und den letzten Tag",
+						"ORDER": "Der letzte Tag liegt vor dem ersten",
+						"TOO_LONG": "Ein Lauf liest höchstens {{ days }} Tage"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Datensätze: {{ count }}",
+				"RECORD": "Datensatz",
+				"HUBSTAFF_ID": "Hubstaff-ID",
+				"REASON": "Grund",
+				"NOT_LISTED": "Hier nicht aufgeführte Datensätze: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Zeiteintrag",
+					"CLIENT": "Kunde"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "Dieselbe Zeit ist bereits vorhanden und wurde nicht von dieser Verbindung importiert",
+					"LOCKED": "Der Zeiteintrag gehört zu einem genehmigten oder abgerechneten Stundenzettel",
+					"EDITED": "Der Zeiteintrag wurde nach dem Import von einer Person geändert",
+					"SLOTS_NOT_SAVED": "Ein Teil der Zeit konnte nicht gespeichert werden. Der nächste vollständige Lauf, der diese Tage liest, versucht es erneut.",
+					"SEVERAL_CONTACTS": "Mehrere Kontakte tragen den Namen dieses Kunden",
+					"LINKING_NOT_CONFIRMED": "Das Verknüpfen von Kunden nach Namen wartet auf die Bestätigung der Vorschau"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Aktivitäten",
@@ -3265,6 +3363,12 @@
 				"TRACK_KEYBOARD_MOUSE_ACTIVITY_INFO": "Vollständige Verfolgung der Tastatur- und Mausaktivität aktivieren, einschließlich Tastenanschläge und exakte Mausbewegungen in allen Desktop-Apps und Agent.",
 				"TRACK_ALL_DISPLAYS": "Alle Bildschirme verfolgen",
 				"TRACK_ALL_DISPLAYS_INFO": "Verfolgung auf allen Bildschirmen aktivieren oder nur auf den Hauptbildschirm beschränken.",
+				"TIME_FOLLOWS_TASK_PROJECT": "Zeit folgt dem Projekt der Aufgabe",
+				"TIME_FOLLOWS_TASK_PROJECT_INFO": "Eingeschaltet wird erfasste Zeit unter dem Projekt ihrer Aufgabe abgelegt, unabhängig vom gewählten Projekt, und ein manueller Eintrag mit einem anderen Projekt wird abgelehnt. Ausgeschaltet bleibt die Zeit unter dem gewählten Projekt.",
+				"ALLOW_WEB_TIMER": "Timer in der Web-App",
+				"ALLOW_WEB_TIMER_INFO": "Ausgeschaltet kann niemand den Timer in der Web-App starten. Desktop-, Mobil- und andere Timer funktionieren weiter, und ein bereits laufender Timer kann gestoppt werden.",
+				"MEASURE_ACTIVITY_LEVEL": "Aktivitätslevel messen",
+				"MEASURE_ACTIVITY_LEVEL_INFO": "Ausgeschaltet wird die Tastatur- und Mausaktivität nicht gemessen. Screenshots und Inaktivitätserkennung behalten ihre eigenen Einstellungen.",
 				"ALLOW_MANUAL_TIME": "Erlaube manuelle Zeit",
 				"ALLOW_MANUAL_TIME_INFO": "Ermöglichen Sie Mitarbeitern, manuelle Zeit hinzuzufügen.",
 				"REQUIRE_REASON": "Benötigen Sie einen Grund",
@@ -4799,6 +4903,217 @@
 		"UPLOAD_IMAGE": "Bild hochladen",
 		"IMAGES": "Bilder",
 		"NO_IMAGES": "Noch keine Bilder"
+	},
+	"PURCHASING": {
+		"MENU": {
+			"GROUP": "Einkauf",
+			"ORDERS": "Bestellungen",
+			"RECEIPTS": "Wareneingänge",
+			"TERMS": "Lieferantenkonditionen"
+		},
+		"UNKNOWN_PRODUCT": "Unbekanntes Produkt",
+		"STATUS": {
+			"ORDER": {
+				"DRAFT": "Entwurf",
+				"SENT": "Gesendet",
+				"ACKNOWLEDGED": "Bestätigt",
+				"PARTIALLY_RECEIVED": "Teilweise erhalten",
+				"RECEIVED": "Erhalten",
+				"CLOSED": "Abgeschlossen",
+				"CANCELED": "Storniert"
+			},
+			"RECEIPT": {
+				"POSTED": "Erfasst",
+				"CANCELED": "Storniert"
+			},
+			"TERM": {
+				"DRAFT": "Entwurf",
+				"ACTIVE": "Aktiv",
+				"INACTIVE": "Inaktiv"
+			}
+		},
+		"ACTIONS": {
+			"DISMISS": "Zurück",
+			"APPROVE": "Freigeben",
+			"SEND": "Als gesendet markieren",
+			"ACKNOWLEDGE": "Als bestätigt markieren",
+			"RECEIVE": "Wareneingang erfassen",
+			"CLOSE": "Bestellung abschließen",
+			"CANCEL": "Bestellung stornieren",
+			"REVERSE": "Wareneingang stornieren",
+			"CREATE_DRAFT": "Entwurf anlegen",
+			"ADD_LINE": "Position hinzufügen",
+			"REMOVE_LINE": "Position {{ line }} entfernen"
+		},
+		"STEPS": {
+			"APPROVE": "Bestellung {{ number }} kann nach der Freigabe als gesendet markiert werden. Eine spätere Änderung hebt die Freigabe auf.",
+			"SEND": "Damit wird festgehalten, dass Bestellung {{ number }} gesendet wurde, und ihre Ware gilt als unterwegs. Der Lieferant erhält keine E-Mail und kein PDF; senden Sie ihm die Bestellung selbst.",
+			"ACKNOWLEDGE": "Festhalten, dass der Lieferant Bestellung {{ number }} bestätigt hat.",
+			"CLOSE": "Für Bestellung {{ number }} wird nichts mehr erwartet. Nicht gelieferte Mengen bleiben nicht länger offen, und eine abgeschlossene Bestellung lässt sich nicht wieder öffnen.",
+			"CANCEL": "Bestellung {{ number }} wird aufgegeben. Eine stornierte Bestellung lässt sich nicht wieder öffnen.",
+			"DELETE": "Entwurf {{ number }} wird mit seinen Positionen gelöscht.",
+			"REVERSE": "Die Ware aus Wareneingang {{ number }} wird wieder aus dem Bestand genommen, und die Bestellung wartet erneut darauf.",
+			"REASON_REPLACES_NOTE": "Der Grund ersetzt die vorhandene Notiz"
+		},
+		"STATE": {
+			"NOT_FOUND": "Diesen Eintrag gibt es in der ausgewählten Organisation nicht.",
+			"FORBIDDEN": "Sie haben keine Berechtigung, diese Seite anzusehen.",
+			"ERROR": "Diese Seite konnte nicht geladen werden.",
+			"RETRY": "Erneut versuchen"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} von {{ total }}",
+			"PREVIOUS": "Vorherige Seite",
+			"NEXT": "Nächste Seite"
+		},
+		"FILTERS": {
+			"ALL": "Alle",
+			"FULL_NUMBER": "Vollständige Nummer",
+			"NO_MATCH": "Nichts entspricht diesen Filtern"
+		},
+		"FIELDS": {
+			"NUMBER": "Nummer",
+			"ORDER_NUMBER": "Bestellnummer",
+			"RECEIPT_NUMBER": "Wareneingangsnummer",
+			"ORDER": "Bestellung",
+			"VENDOR": "Lieferant",
+			"WAREHOUSE": "Lager",
+			"CURRENCY": "Währung",
+			"STATUS": "Status",
+			"DATE": "Datum",
+			"ORDERED_AT": "Bestellt am",
+			"APPROVED_AT": "Freigegeben am",
+			"SENT_AT": "Gesendet am",
+			"ACKNOWLEDGED_AT": "Bestätigt am",
+			"EXPECTED_AT": "Erwartet am",
+			"DUE_AT": "Zahlung fällig am",
+			"RECEIVED_AT": "Erhalten am",
+			"REVERSED_AT": "Storniert am",
+			"EXPIRES_AT": "Haltbar bis",
+			"VENDOR_REFERENCE": "Referenz des Lieferanten",
+			"PAYMENT_DAYS": "Zahlungsziel in Tagen",
+			"NOTE": "Notiz",
+			"REASON": "Grund",
+			"PRODUCT": "Produkt",
+			"QUANTITY": "Menge",
+			"ORDERED": "Bestellt",
+			"RECEIVED": "Erhalten",
+			"DAMAGED": "Beschädigt",
+			"OPEN": "Offen",
+			"BILLED": "Berechnet",
+			"UNIT_COST": "Stückkosten",
+			"DISCOUNT": "Rabatt",
+			"DISCOUNT_PERCENT": "Rabatt, %",
+			"TAX": "Steuer",
+			"TAX_PERCENT": "Steuer, %",
+			"SHIPPING": "Versandkosten",
+			"SUBTOTAL": "Zwischensumme",
+			"TOTAL": "Gesamt",
+			"BATCH": "Chargennummer",
+			"MIN_QUANTITY": "Ab Menge",
+			"PACK_SIZE": "Einheiten pro Packung",
+			"PACK_LABEL": "Name der Packung",
+			"LEAD_TIME": "Lieferzeit, Tage",
+			"TOLERANCE": "Erlaubte Überlieferung, %",
+			"PRIORITY": "Priorität",
+			"VENDOR_CODE": "Artikelnummer des Lieferanten",
+			"VENDOR_PRODUCT_NAME": "Artikelname des Lieferanten"
+		},
+		"ORDERS": {
+			"NEW": "Neue Bestellung",
+			"EMPTY": "Noch keine Bestellungen",
+			"BACK": "Alle Bestellungen",
+			"BACK_TO_ORDER": "Zurück zur Bestellung",
+			"EDIT_TITLE": "Bestellung {{ number }} bearbeiten",
+			"CREATED": "Entwurf {{ number }} angelegt",
+			"SAVED": "Bestellung {{ number }} gespeichert",
+			"DELETED": "Entwurf {{ number }} gelöscht",
+			"LINES": "Positionen",
+			"NEEDS_APPROVAL": "Dieser Entwurf braucht eine Freigabe, bevor er als gesendet markiert werden kann.",
+			"READY_TO_SEND": "Diese Bestellung ist freigegeben. Senden Sie sie selbst an den Lieferanten und markieren Sie sie dann als gesendet: Von hier geht weder eine E-Mail noch ein PDF hinaus.",
+			"PRICED_FROM_TERMS": "Preis aus den Lieferantenkonditionen",
+			"AUTOMATIC": "Automatisch",
+			"FROM_VENDOR": "Wie beim Lieferanten hinterlegt",
+			"PRICE_HINT": "Lassen Sie Stückkosten und Rabatt leer, um die Lieferantenkonditionen oder den Einstandspreis des Produkts zu verwenden. Die Summen werden beim Speichern berechnet.",
+			"EDIT_WITHDRAWS_APPROVAL": "Diese Bestellung ist freigegeben. Eine gespeicherte Änderung hebt die Freigabe auf, und die Bestellung braucht eine neue.",
+			"LINES_CLEAR_DATES": "Beim Speichern geänderter Positionen entfallen die erwarteten Termine der einzelnen Positionen. Sie werden anhand der Lieferzeiten neu gesetzt, sobald die Bestellung als gesendet markiert wird.",
+			"NOT_A_DRAFT": "Nur ein Entwurf kann bearbeitet werden. Diese Bestellung ist schon weiter."
+		},
+		"RECEIPTS": {
+			"SUBTITLE": "Lieferungen werden an der Bestellung erfasst, zu der sie gehören",
+			"EMPTY": "Noch keine Wareneingänge",
+			"BACK": "Alle Wareneingänge",
+			"LINES": "Erhaltene Ware",
+			"CANCELED": "Wareneingang {{ number }} storniert"
+		},
+		"RECEIVE": {
+			"TITLE": "Wareneingang für Bestellung {{ number }} erfassen",
+			"TEXT": "Zählen Sie, was angekommen ist. Einwandfreie Einheiten kommen in den Bestand von {{ warehouse }}; beschädigte werden erfasst, aber nicht als verkaufbarer Bestand.",
+			"GOOD": "Einwandfrei",
+			"NOTHING": "Geben Sie für mindestens eine Position ein, was angekommen ist.",
+			"DONE": "Wareneingang für Bestellung {{ number }} erfasst"
+		},
+		"FLOW": {
+			"TITLE": "Wareneingänge und Eingangsrechnungen",
+			"DOCUMENT": "Beleg",
+			"RECEIPT": "Wareneingang",
+			"BILL": "Eingangsrechnung",
+			"EMPTY": "Es wurde noch nichts geliefert oder berechnet",
+			"ERROR": "Wareneingänge und Eingangsrechnungen konnten nicht geladen werden.",
+			"HIDDEN_BILLS": "Eingangsrechnungen, die Sie nicht ansehen dürfen: {{ count }}"
+		},
+		"TERMS": {
+			"NEW": "Neue Lieferantenkondition",
+			"EDIT_TITLE": "Lieferantenkondition bearbeiten",
+			"SUBTITLE": "Was jeder Lieferant für ein Produkt verlangt. Bestellungen übernehmen ihre Preise von hier.",
+			"EMPTY": "Noch keine Lieferantenkonditionen",
+			"BACK": "Alle Lieferantenkonditionen",
+			"VALID": "Gültig",
+			"SAVED": "Lieferantenkondition gespeichert",
+			"REMOVED": "Lieferantenkondition entfernt",
+			"REMOVE_TEXT": "Die Kondition von {{ vendor }} für {{ product }} wird entfernt. Hat eine Bestellung sie schon verwendet, wird sie stattdessen inaktiv.",
+			"PRICE_PER": "Preis gilt für",
+			"PER_UNIT": "Eine Einheit",
+			"PER_PACK": "Eine Packung",
+			"PACK_PRICE": "Preis der Packung",
+			"PRIORITY_HINT": "Passen zwei Konditionen, gilt die niedrigere Zahl",
+			"WINDOW_KEPT": "Der Gültigkeitszeitraum dieser Kondition bleibt unverändert",
+			"BULK": "Preisliste eingeben",
+			"BULK_HINT": "Ein Lieferant, viele Produkte. Eine Kondition für dasselbe Produkt, dieselbe Währung und Menge wird aktualisiert.",
+			"BULK_SAVED": "Lieferantenkonditionen gespeichert: {{ count }}",
+			"BULK_PARTLY_SAVED": "Einige Zeilen sind möglicherweise schon gespeichert. Beheben Sie das Problem und speichern Sie erneut: Gespeicherte Zeilen werden aktualisiert, nicht verdoppelt."
+		},
+		"VALIDATION": {
+			"HEADER": "Wählen Sie einen Lieferanten, ein Lager und eine Währung.",
+			"PAYMENT_DAYS": "Geben Sie das Zahlungsziel als ganze Zahl ein.",
+			"SHIPPING": "Geben Sie die Versandkosten als Zahl ein. Schreiben Sie Zahlen ohne Tausendertrennzeichen, zum Beispiel 1234.5.",
+			"NO_LINE": "Füllen Sie mindestens eine Position aus.",
+			"LINES": "Jede Position braucht ein Produkt und eine Menge über null. Kosten, Rabatte und Steuern sind Zahlen mit bis zu sechs Nachkommastellen. Schreiben Sie Zahlen ohne Tausendertrennzeichen, zum Beispiel 1234.5.",
+			"DUPLICATE": "Ein Produkt steht in mehreren Positionen. Fassen Sie seine Menge in einer Position zusammen.",
+			"QUANTITY": "Mengen sind Zahlen mit bis zu sechs Nachkommastellen. Schreiben Sie Zahlen ohne Tausendertrennzeichen, zum Beispiel 1234.5.",
+			"CHOICES": "Einige Listen konnten nicht geladen werden. Für Produkte und Lager ist die Berechtigung nötig, das Inventar anzusehen.",
+			"TERM": "Prüfen Sie die markierten Felder. Ein Packungspreis braucht die Einheiten pro Packung. Schreiben Sie Zahlen ohne Tausendertrennzeichen, zum Beispiel 1234.5.",
+			"BULK_HEADER": "Wählen Sie einen Lieferanten und eine Währung.",
+			"BULK_LINES": "Jede Zeile braucht ein Produkt und Stückkosten. Schreiben Sie Zahlen ohne Tausendertrennzeichen, zum Beispiel 1234.5.",
+			"BULK_DUPLICATE": "Ein Produkt steht mit derselben Menge in mehreren Zeilen."
+		},
+		"ERRORS": {
+			"ACTION": "Das konnte nicht gespeichert werden.",
+			"FORBIDDEN": "Dazu haben Sie keine Berechtigung.",
+			"PURCHASE_ORDER_VERSION_CONFLICT": "Jemand hat diese Bestellung inzwischen geändert. Gehen Sie zurück und sehen Sie sie erneut an.",
+			"GOODS_RECEIPT_VERSION_CONFLICT": "Jemand hat diesen Wareneingang inzwischen geändert. Gehen Sie zurück und sehen Sie ihn erneut an.",
+			"PURCHASE_ORDER_INVALID_STATE": "Der Status der Bestellung lässt das nicht mehr zu. Gehen Sie zurück und sehen Sie sie erneut an.",
+			"PURCHASE_ORDER_NOT_APPROVED": "Die Bestellung braucht zuerst eine Freigabe.",
+			"PURCHASE_ORDER_LINE_COST_REQUIRED": "Ein Produkt hat weder eine Lieferantenkondition noch einen Einstandspreis. Geben Sie seine Stückkosten ein.",
+			"PURCHASE_ORDER_VENDOR_INACTIVE": "Dieser Lieferant ist nicht aktiv.",
+			"PURCHASE_ORDER_SEQUENCE_MISSING": "Die Organisation hat keinen Nummernkreis für Bestellungen. Bitten Sie die Administration, einen einzurichten.",
+			"GOODS_RECEIPT_SEQUENCE_MISSING": "Die Organisation hat keinen Nummernkreis für Wareneingänge. Bitten Sie die Administration, einen einzurichten.",
+			"PRICE_EXCHANGE_RATE_MISSING": "Die Lieferantenkondition ist in einer anderen Währung, für die kein Wechselkurs vorliegt. Geben Sie die Stückkosten ein.",
+			"PURCHASING_INVENTORY_UNAVAILABLE": "Der Bestand kann gerade nicht aktualisiert werden, daher wurde nichts erfasst.",
+			"RECEIPT_OVER_TOLERANCE": "Das ist mehr als bestellt und mehr, als der Lieferant überliefern darf.",
+			"RECEIPT_STOCK_MOVED": "Ein Teil dieser Ware hat das Lager schon verlassen, daher lässt sich der Wareneingang nicht stornieren.",
+			"VENDOR_TERM_OVERLAP": "Eine aktive Kondition deckt diesen Lieferanten, dieses Produkt, diese Währung und Menge bereits ab."
+		}
 	},
 	"TASKS_PAGE": {
 		"HEADER": "Aufgaben",
@@ -6968,6 +7283,21 @@
 			"SHUTTING_DOWN": "Anwendung wird heruntergefahren",
 			"LOGOUT_IN_PROGRESS": "Abmeldung läuft"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "Was gemessen wird",
+			"DESCRIPTION": "Die Einstellungen, die der Timer für Screenshots, Aktivitätslevel und Inaktivität anwendet",
+			"SCREENSHOTS": "Screenshots",
+			"SCREENSHOTS_OFF": "Werden nicht aufgenommen",
+			"SCREENSHOTS_EVERY": "Werden alle {{ minutes }} Min. aufgenommen",
+			"SCREENSHOTS_RANDOM": "Werden zu zufälligen Zeiten aufgenommen, höchstens {{ minutes }} Min. auseinander",
+			"ACTIVITY_LEVEL": "Aktivitätslevel",
+			"ACTIVITY_LEVEL_ON": "Wie viel der Zeit Tastatur oder Maus benutzt werden, nicht welche Tasten gedrückt werden",
+			"ACTIVITY_LEVEL_OFF": "Wird nicht gemessen, Eingaben mit Tastatur und Maus werden nicht gezählt",
+			"INACTIVITY": "Inaktivität",
+			"INACTIVITY_OFF": "Wird nicht erkannt",
+			"INACTIVITY_ON": "Nach {{ limit }} Min. ohne Eingabe fragt der Timer, ob noch gearbeitet wird, und stoppt, wenn innerhalb von {{ proof }} Min. keine Antwort kommt",
+			"INACTIVITY_REMOVED": "Die inaktive Zeit wird aus der erfassten Zeit entfernt"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Systemberechtigungen",
 			"TITLE": "Systemberechtigungen",
@@ -8853,6 +9183,714 @@
 		"ACCEPT_FAILED": "Ihre Annahme konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
 		"VERSION_1_2_0": {
 			"SUMMARY": "Die neuen Bedingungen nennen Sicherheitsvorfälle in den Abschnitten zu Gewährleistung und Haftung."
+		}
+	},
+	"ADMIN_CONSOLE": {
+		"TITLE": "Administration",
+		"LOADING": "Wird geladen",
+		"NONE": "Keine",
+		"STATE": "Zustand",
+		"PROCESS": "Prozess",
+		"STARTED": "Gestartet",
+		"ERROR": "Fehler",
+		"DETAILS": "Details",
+		"BY_YOU": "Sie",
+		"BY_OPERATOR": "Anderer Betreiber",
+		"OVERVIEW": {
+			"TITLE": "Überblick",
+			"HINT": "Die Hintergrundarbeit dieser Installation und die Verwaltungsseiten an anderer Stelle",
+			"OPERATOR_ONLY": "Hintergrundaufgaben, Worker, Warteschlangen und fehlgeschlagene Aufgaben sind nur für den Betreiber dieser Installation zugänglich",
+			"NO_ACCESS": "Für Sie nicht zugänglich",
+			"NO_ANSWER": "Keine Antwort, öffnen Sie die Seite für einen neuen Versuch",
+			"JOBS": "Gesamt: {{total}}, fehlerhaft: {{failing}}, pausiert: {{paused}}",
+			"WORKERS": "Gesamt: {{total}}, ohne Meldung: {{lost}}",
+			"QUEUES": "Warteschlangen: {{total}}, wartende Aufgaben: {{waiting}}, offene Ereignisse und Zustellungen: {{pending}}, fehlerhaft: {{failing}}",
+			"QUEUES_PARTIAL": "Warteschlangen: {{total}}, nicht gezählt: {{uncounted}}, wartende Aufgaben in den übrigen: {{waiting}}, offene Ereignisse und Zustellungen: {{pending}}, fehlerhaft: {{failing}}",
+			"QUEUES_INLINE": "Keine Warteschlangen im Einsatz, offene Ereignisse und Zustellungen: {{pending}}, fehlerhaft: {{failing}}",
+			"DEAD_LETTERS": "Warten auf eine Entscheidung: {{total}}",
+			"RELATED": "Weitere Verwaltungsseiten"
+		},
+		"NOTICE": {
+			"OFF": "Die Administrationskonsole ist nicht eingeschaltet",
+			"PERMISSION": "Sie haben keine Berechtigung für diese Seite",
+			"OPERATOR": "Nur der Betreiber dieser Installation kann diese Seite öffnen",
+			"OPERATOR_NOT_NAMED": "Diese Installation hat mehrere Mandanten und nennt keinen Betreiber, daher kann niemand diese Seite öffnen. Tragen Sie die Betreiber auf dem Server in EVER_OPERATOR_USER_IDS ein.",
+			"NOT_FOUND": "Nicht gefunden, möglicherweise wurde es entfernt",
+			"FAILED": "Der Server hat nicht geantwortet. Was unten steht, kann veraltet sein."
+		},
+		"FILTERS": {
+			"LABEL": "Filter",
+			"ANY": "Alle",
+			"APPLY": "Anwenden",
+			"FROM": "Von",
+			"TO": "Bis",
+			"NO_MATCH": "Nichts entspricht diesen Filtern"
+		},
+		"PAGER": {
+			"LABEL": "Seiten",
+			"RANGE": "{{from}}–{{to}} von {{total}}",
+			"PREVIOUS": "Zurück",
+			"NEXT": "Weiter"
+		},
+		"DIALOG": {
+			"REASON": "Grund",
+			"REASON_REQUIRED": "Geben Sie einen Grund ein",
+			"WORKING": "Wird ausgeführt"
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Jemand hat diese Aufgabe inzwischen geändert. Schließen Sie dieses Fenster und prüfen Sie ihren Zustand.",
+			"ALREADY_RUNNING": "Diese Aufgabe läuft bereits oder ein Lauf ist angefordert",
+			"ALREADY_HANDLED": "Bereits wiederholt oder verworfen",
+			"LETTER_NOT_FOUND": "Der Eintrag existiert nicht mehr",
+			"QUEUE_UNAVAILABLE": "Die Warteschlange ist gerade nicht erreichbar, versuchen Sie es später erneut",
+			"NOT_SAVED": "Die Änderung wurde nicht vorgenommen"
+		},
+		"JOBS": {
+			"TITLE": "Hintergrundaufgaben",
+			"HINT": "Alle geplanten Aufgaben dieser Installation mit letztem Ergebnis und den letzten 14 Tagen",
+			"SEARCH": "Name oder ID",
+			"PLUGIN": "Plugin",
+			"COUNT": "{{shown}} von {{total}} Aufgaben",
+			"JOB": "Aufgabe",
+			"SCHEDULE": "Zeitplan",
+			"EVERY": "Alle {{interval}}",
+			"NO_SCHEDULE": "Kein Zeitplan",
+			"LAST_RUN": "Letzter Lauf",
+			"LAST_DURATION": "Letzte Dauer",
+			"NEXT_RUN": "Nächster Lauf",
+			"FAILED_14D": "Fehlgeschlagen, 14 Tage",
+			"FAILED_OF_RUNS": "{{failed}} von {{runs}}",
+			"FAILURES_IN_A_ROW": "Fehler in Folge",
+			"PAUSED": "Pausiert",
+			"NEVER_RAN": "Nie gelaufen",
+			"NOT_KNOWN": "Noch nicht bekannt",
+			"FILTER_FAILING": "Fehlerhaft",
+			"RUN_REQUESTED": "Lauf angefordert",
+			"EMPTY": "Noch kein Prozess hat eine Aufgabe gemeldet"
+		},
+		"JOB": {
+			"ALL_JOBS": "Alle Hintergrundaufgaben",
+			"PAUSE": "Pausieren",
+			"PAUSE_TITLE": "{{name}} pausieren",
+			"PAUSE_MESSAGE": "Geplante Läufe werden übersprungen, bis die Aufgabe fortgesetzt wird. Ein laufender Durchgang wird beendet.",
+			"RESUME": "Fortsetzen",
+			"RESUME_TITLE": "{{name}} fortsetzen",
+			"RESUME_MESSAGE": "Die Aufgabe läuft ab dem nächsten Termin wieder nach Zeitplan",
+			"RUN": "Jetzt ausführen",
+			"RUN_TITLE": "{{name}} jetzt ausführen",
+			"RUN_MESSAGE": "Der nächste freie Prozess startet einen Lauf zusätzlich zum Zeitplan",
+			"RUN_PAUSED_MESSAGE": "Die Aufgabe ist pausiert. Ein Lauf wird trotzdem gestartet und die Aufgabe bleibt pausiert.",
+			"PAUSE_REASON": "Grund der Pause",
+			"RESUME_REASON": "Grund der letzten Änderung",
+			"PAUSED": "Aufgabe pausiert",
+			"RESUMED": "Aufgabe fortgesetzt"
+		},
+		"RUNS": {
+			"TITLE": "Verlauf der Läufe",
+			"TRIGGER": "Ausgelöst durch",
+			"ATTEMPT": "Versuch",
+			"DURATION": "Dauer",
+			"COUNTERS": "Zähler",
+			"EMPTY": "Kein Lauf aufgezeichnet"
+		},
+		"RUN_STATUS": {
+			"RUNNING": "Läuft",
+			"SUCCEEDED": "Erfolgreich",
+			"FAILED": "Fehlgeschlagen",
+			"CANCELLED": "Abgebrochen",
+			"SKIPPED_OVERLAP": "Übersprungen, läuft noch",
+			"SKIPPED_PAUSED": "Übersprungen, pausiert"
+		},
+		"RUN_TRIGGER": {
+			"SCHEDULED": "Zeitplan",
+			"MANUAL": "Betreiber",
+			"RETRY": "Wiederholung",
+			"FAN_OUT": "Übergeordneter Lauf"
+		},
+		"CHART": {
+			"TITLE": "Läufe der letzten 14 Tage",
+			"EMPTY": "Kein Lauf in den letzten 14 Tagen",
+			"SUMMARY": "Läufe in diesem Zeitraum: {{succeeded}} erfolgreich, {{failed}} fehlgeschlagen, {{other}} sonstige. Die Tabelle darunter nennt die Zahlen.",
+			"SUCCEEDED": "Erfolgreich",
+			"FAILED": "Fehlgeschlagen",
+			"OTHER": "Sonstige",
+			"DURATION": "Durchschnittliche Dauer",
+			"PARTIAL": "Diese Aufgabe läuft häufig, daher beginnt das Diagramm am {{since}}",
+			"SHOW_TABLE": "Als Tabelle anzeigen",
+			"HIDE_TABLE": "Tabelle ausblenden",
+			"DAY": "Tag",
+			"HOUR": "Stunde"
+		},
+		"WORKERS": {
+			"TITLE": "Worker",
+			"HINT": "Die Prozesse dieser Installation, die sich melden, mit den Aufgaben und Warteschlangen, die sie bedienen",
+			"KIND_API": "API",
+			"KIND_WORKER": "Worker",
+			"REPORTING": "Meldet sich",
+			"LOST": "Meldet sich nicht",
+			"LAST_SEEN": "Zuletzt gesehen {{ago}}",
+			"RELEASE": "Version",
+			"SERVES_JOBS": "Aufgaben",
+			"SERVES_QUEUES": "Warteschlangen",
+			"JOB_COUNT": "Aufgaben: {{total}}",
+			"JOB_RUNNING": "läuft",
+			"JOB_DISABLED": "ausgeschaltet",
+			"EMPTY": "Noch hat sich kein Prozess gemeldet"
+		},
+		"QUEUES": {
+			"TITLE": "Warteschlangen",
+			"HINT": "Was in jeder Warteschlange wartet, läuft und fehlgeschlagen ist, und was außerhalb davon wartet",
+			"READ_AT": "Gezählt am {{time}}",
+			"INLINE": "Diese Installation nutzt keine Warteschlangen: Jeder Prozess erledigt seine Hintergrundarbeit selbst",
+			"EMPTY": "Kein Prozess bedient eine Warteschlange",
+			"QUEUE": "Warteschlange",
+			"WAITING": "Wartend",
+			"ACTIVE": "Aktiv",
+			"DELAYED": "Verzögert",
+			"FAILED": "Fehlgeschlagen",
+			"COMPLETED": "Abgeschlossen",
+			"OLDEST_WAITING": "Älteste wartende",
+			"PER_MINUTE": "Pro Minute",
+			"SERVED_BY": "Bedient von",
+			"SERVED_BY_NONE": "Kein Prozess",
+			"NOT_VISIBLE": "Von einem anderen Prozess bedient, hier nicht gezählt",
+			"UNREACHABLE": "Der Speicher der Warteschlangen hat nicht geantwortet",
+			"OUTBOX": "Offene Ereignisse",
+			"OUTBOX_HINT": "Ereignisse, die ein Empfänger noch nicht verarbeitet hat",
+			"CONSUMER": "Empfänger",
+			"WEBHOOKS": "Webhook-Zustellungen",
+			"WEBHOOKS_HINT": "Zustellungen, die ihren Endpunkt noch nicht erreicht haben",
+			"SUBSCRIPTION": "Abonnement",
+			"PENDING": "Offen",
+			"FAILING": "Fehlerhaft",
+			"OLDEST": "Älteste",
+			"ALL_EVENTS": "Alle Ereignisse, jedes einmal gezählt",
+			"ALL_SUBSCRIPTIONS": "Alle Abonnements, mit und ohne Fehler",
+			"CONSUMERS_LISTED": "Aufgeführt sind die Empfänger mit dem größten Rückstand, höchstens {{limit}}",
+			"SUBSCRIPTIONS_LISTED": "Aufgeführt sind die Abonnements mit Fehlern, höchstens {{limit}}",
+			"NOTHING_PENDING": "Nichts ist offen"
+		},
+		"DEAD_LETTERS": {
+			"TITLE": "Fehlgeschlagene Aufgaben",
+			"HINT": "Aufgaben, die alle Versuche verbraucht haben: wiederholen Sie eine, damit sie erneut läuft, oder verwerfen Sie sie mit einem Grund",
+			"FAILED_AT": "Fehlgeschlagen am",
+			"ATTEMPTS": "Versuche",
+			"SIZE": "Datengröße",
+			"SELECT": "Auswählen",
+			"SELECT_ALL": "Alle auswählen",
+			"SELECT_ONE": "{{name}} auswählen",
+			"SELECTED": "Ausgewählt: {{total}}",
+			"REPLAY": "Wiederholen",
+			"REPLAY_TITLE": "Fehlgeschlagene Aufgaben wiederholen: {{total}}",
+			"REPLAY_MESSAGE": "Jede kommt einmal zurück in ihre Warteschlange und läuft mit denselben Daten erneut",
+			"REPLAYED_COUNT": "Wiederholt: {{total}}",
+			"REPLAYED_AT": "Wiederholt am {{time}}",
+			"DISCARD": "Verwerfen",
+			"DISCARD_TITLE": "Fehlgeschlagene Aufgaben verwerfen: {{total}}",
+			"DISCARD_MESSAGE": "Sie werden nicht erneut ausgeführt. Sie bleiben als verworfen in dieser Liste, mit Ihrem Grund.",
+			"DISCARDED_COUNT": "Verworfen: {{total}}",
+			"DISCARDED_AT": "Verworfen am {{time}}",
+			"PAYLOAD": "Daten der Aufgabe ({{size}})",
+			"NO_PAYLOAD": "Diese Aufgabe hatte keine Daten",
+			"METADATA": "Angaben zum Fehler",
+			"EMPTY": "Keine fehlgeschlagene Aufgabe wartet auf eine Entscheidung"
+		},
+		"DEAD_LETTER_STATUS": {
+			"NEW": "Neu",
+			"REPLAYED": "Wiederholt",
+			"DISCARDED": "Verworfen"
+		}
+	},
+	"RETURNS": {
+		"TITLE": "Retouren",
+		"LOADING": "Wird geladen",
+		"LIST": {
+			"EMPTY": "Noch keine Retouren. Eine Retoure erscheint hier, wenn ein Kunde Ware zurückschicken möchte.",
+			"PROGRESS": "{{ received }} von {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "Status",
+			"ANY": "Jeder Status",
+			"NO_MATCH": "Nichts in diesem Status"
+		},
+		"PAGER": {
+			"LABEL": "Seiten",
+			"RANGE": "{{ from }}–{{ to }} von {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Offen",
+			"REQUESTED": "Angefragt",
+			"APPROVED": "Genehmigt",
+			"PARTIALLY_RECEIVED": "Teilweise eingegangen",
+			"RECEIVED": "Eingegangen",
+			"CLOSED": "Abgeschlossen",
+			"REJECTED": "Abgelehnt",
+			"CANCELED": "Storniert"
+		},
+		"FIELDS": {
+			"RETURN": "Retoure",
+			"CLAIM": "Reklamation",
+			"EXCHANGE": "Umtausch",
+			"STATE": "Status",
+			"ORDER": "Bestellung",
+			"CUSTOMER": "Kunde",
+			"REASON": "Grund",
+			"RECEIVED": "Eingegangen",
+			"REFUND": "Erstattung",
+			"LOCATION": "Standort",
+			"EXPLANATION": "Erläuterung",
+			"NOTE": "Notiz",
+			"REQUESTED_ON": "Angefragt am",
+			"APPROVED_ON": "Genehmigt am",
+			"RECEIVED_ON": "Eingegangen am",
+			"CANCELED_ON": "Storniert am",
+			"CLOSED_ON": "Abgeschlossen am",
+			"CREATED_ON": "Erstellt am",
+			"ITEM": "Artikel",
+			"ASKED_BACK": "Soll zurückkommen",
+			"RECEIVED_SOUND": "Unversehrt eingegangen",
+			"RECEIVED_DAMAGED": "Beschädigt eingegangen",
+			"OUTSTANDING": "Noch erwartet",
+			"PROBLEM": "Problem",
+			"ASKS_FOR": "Wunsch",
+			"QUANTITY": "Menge",
+			"UNIT_PRICE": "Stückpreis",
+			"GOING_OUT": "Geht raus",
+			"COMING_BACK": "Kommt zurück mit",
+			"DIFFERENCE": "Preisdifferenz",
+			"BACKORDER": "Wenn nicht auf Lager",
+			"CODE": "Code",
+			"ACTIONS": "Aktionen"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Genehmigen",
+				"TITLE": "{{ number }} genehmigen"
+			},
+			"REJECT": {
+				"BUTTON": "Ablehnen",
+				"TITLE": "{{ number }} ablehnen"
+			},
+			"CANCEL": {
+				"BUTTON": "Stornieren",
+				"TITLE": "{{ number }} stornieren",
+				"CONFIRM": "Ja, stornieren"
+			},
+			"CLOSE": {
+				"BUTTON": "Abschließen",
+				"TITLE": "{{ number }} abschließen"
+			},
+			"RECEIVE": {
+				"BUTTON": "Ware annehmen",
+				"TITLE": "Ware von {{ number }} annehmen"
+			},
+			"REFUND": {
+				"BUTTON": "Erstatten",
+				"TITLE": "{{ number }} erstatten"
+			},
+			"SHIPPING": {
+				"BUTTON": "Rücksendung anlegen",
+				"TITLE": "Rücksendung für {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "Alle Retouren",
+			"ITEMS": "Artikel",
+			"ITEM_NUMBER": "Artikel {{ number }}",
+			"OPEN_CLAIM": "Reklamation öffnen",
+			"OPEN_EXCHANGE": "Umtausch öffnen",
+			"TRACKING": "Sendungsnummer: {{ number }}.",
+			"LABEL": "Versandetikett öffnen",
+			"APPROVE": {
+				"MESSAGE": "Der Kunde darf die Ware zurückschicken, und Sie können sie hier annehmen.",
+				"DONE": "Die Retoure ist genehmigt."
+			},
+			"REJECT": {
+				"MESSAGE": "Die Ware wird nicht zurückgenommen. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Die Retoure ist abgelehnt."
+			},
+			"CANCEL": {
+				"MESSAGE": "Die Ware wird nicht mehr erwartet. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Die Retoure ist storniert."
+			},
+			"CLOSE": {
+				"MESSAGE": "Alles ist zurückgekommen. Eine Erstattung ist auch nach dem Abschluss möglich.",
+				"MESSAGE_SHORT": "Nicht alles ist zurückgekommen (es fehlen: {{ missing }}). Nach dem Abschluss kann nichts mehr angenommen werden. Eine Erstattung ist weiterhin möglich.",
+				"DONE": "Die Retoure ist abgeschlossen."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Zählen Sie, was angekommen ist, und wählen Sie, was damit geschieht.",
+				"DONE": "Die Ware ist angenommen."
+			},
+			"REFUND": {
+				"MESSAGE": "Der Kunde erhält diesen Betrag zurück. Er wird zur Erstattung der Retoure addiert, derzeit {{ recorded }}.",
+				"DONE": "Die Erstattung ist erfasst."
+			},
+			"SHIPPING": {
+				"MESSAGE": "Damit wird die Sendung angelegt, mit der die Ware zu Ihnen zurückkommt.",
+				"DONE": "Die Rücksendung ist angelegt."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Betrag",
+			"AMOUNT_REQUIRED": "Geben Sie einen Betrag über null ein, ohne Tausendertrennzeichen",
+			"NOTE": "Notiz (optional)",
+			"REASON": "Grund",
+			"REASON_OPTIONAL": "Grund (optional)",
+			"REASON_REQUIRED": "Geben Sie einen Grund ein",
+			"REPLACES": "Das ersetzt den bisherigen Eintrag: {{ text }}",
+			"REPEATS": "Ein neuer Versuch ist hier sicher, denn er sendet dieselbe Anfrage. Um etwas zu ändern, gehen Sie zurück und prüfen Sie zuerst.",
+			"ENDED": "Von hier wird nichts mehr gesendet. Gehen Sie zurück, um neu zu beginnen.",
+			"BACK": "Zurück",
+			"WORKING": "Wird gespeichert…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Noch erwartet: {{ quantity }}",
+			"QUANTITY": "Angekommen",
+			"GOODS": "Was geschieht damit",
+			"TOO_MANY": "Höchstens {{ quantity }} können angenommen werden",
+			"NOT_A_QUANTITY": "Geben Sie eine Menge ein, zum Beispiel 2",
+			"THOUSANDS": "Geben Sie die Menge ohne Tausendertrennzeichen ein",
+			"MIXED_HINT": "Ist nur ein Teil eines Artikels beschädigt, nehmen Sie zuerst die unversehrten an und die beschädigten in einem zweiten Schritt.",
+			"CHOOSE_LOCATION": "Standort wählen",
+			"LOCATION_REQUIRED": "Wählen Sie, wo die Ware angekommen ist",
+			"NO_LOCATION": "Die Retoure nennt keinen Standort, und es steht Ihnen keiner zur Auswahl. Fragen Sie jemanden, der das Inventar verwaltet.",
+			"OWN_LOCATION": "Geht an den eigenen Standort: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Geht an einen eigenen Standort",
+			"NOTHING_ARRIVED": "Geben Sie mindestens einen angekommenen Artikel ein",
+			"ALL_RECEIVED": "Es wird nichts mehr erwartet.",
+			"OUTCOME": {
+				"STOCK": "Zurück ins Lager",
+				"WRITE_OFF": "Abschreiben",
+				"DAMAGED": "Beschädigt"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Versandart",
+			"CHOOSE_OPTION": "Versandart wählen",
+			"TO": "Geht zurück an",
+			"TRACKING": "Sendungsnummer (optional)"
+		},
+		"CLAIMS": {
+			"TITLE": "Reklamationen",
+			"ALL_CLAIMS": "Alle Reklamationen",
+			"EMPTY": "Noch keine Reklamationen. Eine Reklamation erscheint hier, wenn ein Kunde ein Problem mit einer Bestellung meldet.",
+			"REPLACEMENT": "Als Ersatz verschickt",
+			"REFUND_UNFINISHED": "Die Erstattung wurde begonnen, aber nicht bestätigt. Beim Abschließen wird nicht doppelt gezahlt.",
+			"FINISH_REFUND": "Erstattung abschließen",
+			"CHECK_REFUND": "Für diese Reklamation wurde eine Erstattung begonnen, aber nicht bestätigt. Prüfen Sie, ob das Geld zurückgezahlt wurde, bevor Sie fortfahren. Das lässt sich nicht rückgängig machen.",
+			"TYPE": {
+				"REFUND": "Geld zurück",
+				"REPLACE": "Ersatz"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Fehlender Artikel",
+				"WRONG_ITEM": "Falscher Artikel",
+				"PRODUCTION_FAILURE": "Produktionsfehler",
+				"DAMAGED": "Beschädigt",
+				"OTHER": "Sonstiges"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "Der Kunde erhält diesen Betrag zurück, und die Reklamation wird abgeschlossen.",
+				"DONE": "Die Reklamation ist genehmigt und die Erstattung erfasst."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "Der Kunde erhält Ersatz. Schließen Sie die Reklamation ab, sobald er verschickt ist.",
+				"DONE": "Die Reklamation ist genehmigt."
+			},
+			"REJECT": {
+				"MESSAGE": "Der Kunde erhält für diese Reklamation nichts. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Die Reklamation ist abgelehnt."
+			},
+			"CANCEL": {
+				"MESSAGE": "Die Reklamation wird zurückgezogen. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Die Reklamation ist storniert."
+			},
+			"CLOSE": {
+				"MESSAGE": "Der Ersatz ist verschickt, und es bleibt nichts mehr zu tun.",
+				"DONE": "Die Reklamation ist abgeschlossen."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Umtausche",
+			"ALL_EXCHANGES": "Alle Umtausche",
+			"EMPTY": "Noch keine Umtausche. Ein Umtausch erscheint hier, wenn ein Kunde Ware gegen andere tauscht.",
+			"GOODS_OUT": "Ware, die rausgeht",
+			"NO_GOODS_OUT": "Noch keine Ware eingetragen",
+			"NEEDS_ITEMS": "Er kann genehmigt werden, sobald die ausgehende Ware eingetragen ist.",
+			"NEEDS_RETURN": "Er kann genehmigt werden, sobald er mit der Retoure verknüpft ist, mit der die Ware zurückkommt.",
+			"BACKORDER_YES": "Später verschicken",
+			"BACKORDER_NO": "Nicht darauf warten",
+			"DIFFERENCE": {
+				"UNKNOWN": "Nach der Genehmigung bekannt",
+				"NONE": "Keine",
+				"PAYS": "Kunde zahlt {{ amount }}",
+				"GETS_BACK": "Kunde erhält {{ amount }} zurück"
+			},
+			"APPROVE": {
+				"MESSAGE": "Damit wird die Preisdifferenz berechnet. Sie einzuziehen oder auszuzahlen ist ein eigener Schritt.",
+				"DONE": "Der Umtausch ist genehmigt."
+			},
+			"REJECT": {
+				"MESSAGE": "Die Ware wird nicht umgetauscht. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Der Umtausch ist abgelehnt."
+			},
+			"CANCEL": {
+				"MESSAGE": "Der Umtausch wird zurückgezogen. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Der Umtausch ist storniert."
+			},
+			"CLOSE": {
+				"MESSAGE": "Die Ware ist zurück, die neue ist verschickt, und es bleibt nichts mehr zu tun.",
+				"DONE": "Der Umtausch ist abgeschlossen."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Retourengründe",
+			"HINT": "Die Gründe, unter denen eine Retoure erfasst werden kann. Ein inaktiver Grund bleibt auf den Retouren, die ihn schon nennen.",
+			"ADD": "Grund hinzufügen",
+			"EMPTY": "Noch keine Gründe. Beginnen Sie mit denen, die Kunden am häufigsten nennen.",
+			"OFFERED": "Aktiv",
+			"NOT_OFFERED": "Inaktiv",
+			"EDIT_ONE": "{{ label }} bearbeiten",
+			"ACTIVATE_ONE": "{{ label }} aktivieren",
+			"DEACTIVATE_ONE": "{{ label }} deaktivieren",
+			"ACTIVATED": "{{ label }}: jetzt aktiv.",
+			"DEACTIVATED": "{{ label }}: jetzt inaktiv.",
+			"ADDED": "{{ label }}: hinzugefügt.",
+			"SAVED": "{{ label }}: gespeichert.",
+			"DIALOG_ADD": "Retourengrund hinzufügen",
+			"DIALOG_EDIT": "Retourengrund bearbeiten",
+			"LABEL": "Name",
+			"LABEL_REQUIRED": "Geben Sie einen Namen ein",
+			"CODE_REQUIRED": "Geben Sie einen Code ein",
+			"CODE_HINT": "Berichte fassen Retouren nach diesem Code zusammen. Er lässt sich später nicht ändern.",
+			"PARENT": "Teil von",
+			"NO_PARENT": "Kein anderer Grund",
+			"DESCRIPTION": "Beschreibung (optional)"
+		},
+		"NOTICE": {
+			"OFF": "Retouren sind hier ausgeschaltet. Ein Administrator kann sie in den Einstellungen unter Funktionen einschalten.",
+			"PERMISSION": "Sie haben keinen Zugriff auf diese Seite. Fragen Sie einen Administrator danach.",
+			"NOT_FOUND": "Dieser Eintrag existiert in der gewählten Organisation nicht.",
+			"FAILED": "Das konnte nicht geladen werden."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Jemand hat diese Retoure inzwischen geändert. Die Seite zeigt jetzt den neuesten Stand. Prüfen Sie ihn und versuchen Sie es erneut.",
+			"IN_PROGRESS": "Diese Änderung läuft noch. Warten Sie einen Moment und versuchen Sie es erneut.",
+			"REFUND_PERMISSION": "Sie dürfen keine Erstattungen geben. Fragen Sie einen Administrator nach dieser Berechtigung.",
+			"REFUND_UNAVAILABLE": "Zahlungen sind hier nicht eingerichtet, daher wurde kein Geld erstattet.",
+			"SHIPPING_UNAVAILABLE": "Der Versand ist hier nicht eingerichtet, daher wurde keine Sendung angelegt.",
+			"STOCK_UNAVAILABLE": "Das Inventar ist hier nicht eingerichtet, daher wurde die Ware nicht angenommen.",
+			"NOT_SAVED": "Die Änderung wurde nicht vorgenommen.",
+			"UNCERTAIN": "Es ist ein Fehler aufgetreten, die Änderung könnte also vorgenommen worden sein oder nicht. Gehen Sie zurück und prüfen Sie das, bevor Sie es erneut versuchen.",
+			"NO_ANSWER": "Es kam keine Antwort, die Änderung könnte also vorgenommen worden sein oder nicht. Prüfen Sie das, bevor Sie es erneut versuchen."
+		}
+	},
+	"TAX_ENGINE": {
+		"MENU": {
+			"CATEGORIES": "Steuerkategorien",
+			"RATES": "Steuersätze",
+			"REGIMES": "Steuerregelungen",
+			"TEST_BENCH": "Steuer-Prüfstand"
+		},
+		"COMMON": {
+			"NAME": "Name",
+			"CODE": "Code",
+			"DESCRIPTION": "Beschreibung",
+			"CATEGORY": "Steuerkategorie",
+			"CURRENCY": "Währung",
+			"PRIORITY": "Priorität",
+			"ACTIONS": "Aktionen",
+			"SEARCH": "Suchen",
+			"SHOW_DELETED": "Gelöschte anzeigen",
+			"IS_DELETED": "Gelöscht",
+			"NO_MATCH": "Nichts gefunden",
+			"CLEAR": "Leeren",
+			"LOADING": "Wird geladen",
+			"SAVE": "Speichern",
+			"SAVED": "Gespeichert",
+			"CANCEL": "Abbrechen",
+			"CLOSE": "Schließen",
+			"EDIT": "Bearbeiten",
+			"VIEW": "Ansehen",
+			"DELETE": "Löschen",
+			"DELETED": "Gelöscht. Sie können den Eintrag in dieser Liste wiederherstellen",
+			"CONFIRM_DELETE": "Wirklich löschen?",
+			"KEEP": "Behalten",
+			"RECOVER": "Wiederherstellen",
+			"RECOVERED": "Wiederhergestellt",
+			"RETRY": "Erneut versuchen",
+			"UNAVAILABLE": "Steuern sind für diese Organisation ausgeschaltet",
+			"FORBIDDEN": "Sie haben keine Berechtigung, diese Seite zu sehen",
+			"LOAD_FAILED": "Die Steuereinstellungen konnten nicht geladen werden",
+			"SAVE_FAILED": "Die Änderung konnte nicht gespeichert werden"
+		},
+		"ZONE": {
+			"TITLE": "Geltungsbereich",
+			"COUNTRY": "Land",
+			"NOT_SET": "Nicht festgelegt",
+			"ANY_COUNTRY": "Jedes Land",
+			"PROVINCE": "Bundesland oder Provinz",
+			"PROVINCE_HINT": "Der Code, zum Beispiel QC",
+			"POSTAL_PATTERN": "Muster der Postleitzahl",
+			"POSTAL_PATTERN_HINT": "Ein regulärer Ausdruck für die ganze Postleitzahl, zum Beispiel 10[0-9]{3}",
+			"REGION": "Auf eine Region beschränkt"
+		},
+		"PERIOD": {
+			"TITLE": "Gültigkeit",
+			"STARTS": "Erster Tag",
+			"ENDS": "Endtag",
+			"HINT": "Der Endtag zählt nicht mehr mit. Die Tage wechseln um Mitternacht UTC",
+			"ALWAYS": "Immer",
+			"FROM": "Ab {{ date }}",
+			"BEFORE": "Vor dem {{ date }}"
+		},
+		"DIRECTION": {
+			"LABEL": "Verwendet für",
+			"SALE": "Verkäufe",
+			"PURCHASE": "Einkäufe",
+			"BOTH": "Verkäufe und Einkäufe"
+		},
+		"CATEGORIES": {
+			"TITLE": "Steuerkategorien",
+			"SUBTITLE": "Wie das besteuert wird, was Sie verkaufen und einkaufen",
+			"NEW": "Neue Kategorie",
+			"EDIT_TITLE": "Steuerkategorie",
+			"CODE_HINT": "Eindeutig in der Organisation, zum Beispiel STANDARD",
+			"DEFAULT": "Standardkategorie",
+			"DEFAULT_HINT": "Gilt für Artikel und Kunden ohne Kategorie. Sie ersetzt die bisherige Standardkategorie",
+			"EMPTY": "Noch keine Steuerkategorien",
+			"EMPTY_HINT": "Legen Sie für jede Art der Besteuerung eine an, etwa normal, ermäßigt und null, und fügen Sie dann die Sätze hinzu"
+		},
+		"RATES": {
+			"TITLE": "Steuersätze",
+			"SUBTITLE": "Wie viel Steuer berechnet wird, wo und ab wann",
+			"NEW": "Neuer Satz",
+			"EDIT_TITLE": "Steuersatz",
+			"RATE": "Satz",
+			"AMOUNT_TYPE": "Berechnet als",
+			"PERCENTAGE": "Prozentsatz",
+			"FIXED": "Fester Betrag",
+			"PERCENT": "Satz (%)",
+			"CODE_HINT": "Wird in die Steuerzeilen übernommen, zum Beispiel CA-QC-QST",
+			"INCLUSION": "Preise",
+			"INCLUSION_REGION": "Wie in der Region festgelegt",
+			"INCLUSION_INCLUDED": "Enthalten diese Steuer",
+			"INCLUSION_EXCLUDED": "Enthalten diese Steuer nicht",
+			"PRIORITY_HINT": "Sätze für denselben Ort gelten zusammen, die höchste Zahl zuerst. Kumulative Sätze folgen nach den anderen, die niedrigste Zahl zuerst",
+			"DEFAULT": "Standardsatz, wenn kein Satz genauer zum Ziel passt",
+			"IS_DEFAULT": "Standard",
+			"COMPOUND": "Kumulativ, berechnet auf den Betrag und die Steuern davor",
+			"IS_COMPOUND": "Kumulativ",
+			"LIMITED_TO": "Nur in {{ regimes }}",
+			"NO_PLACE": "Noch nirgends",
+			"UNREACHABLE": "So wird dieser Satz nie angewendet. Wählen Sie ein Land, ergänzen Sie bei einem Postleitzahlmuster die Provinz oder machen Sie ihn zum Standardsatz",
+			"EMPTY": "Noch keine Steuersätze",
+			"EMPTY_HINT": "Legen Sie zuerst die Steuerkategorien an, dann die Sätze jeder Kategorie"
+		},
+		"PARTS": {
+			"TITLE": "Teile",
+			"NONE": "Ohne Teile ergibt der ganze Satz eine Steuerzeile",
+			"IDLE_SHARE": "In einem festen Satz berechnet eine Steuerzeile, die ein Anteil am Satz ist, nichts. Geben Sie ihr einen festen Betrag pro Einheit",
+			"PART": "Teil {{ number }}",
+			"ADD": "Teil hinzufügen",
+			"REMOVE": "Entfernen",
+			"MOVE_UP": "Nach oben",
+			"MOVE_DOWN": "Nach unten",
+			"TYPE": "Art",
+			"TYPE_TAX": "Steuerzeile",
+			"TYPE_BASE": "Nur Bemessungsgrundlage",
+			"SHARE": "Anteil am Satz (%)",
+			"BASE": "Besteuerter Anteil des Betrags (%)",
+			"AMOUNT_TYPE": "Berechnung",
+			"SHARE_OF_RATE": "Anteil am Satz",
+			"AMOUNT_PER_UNIT": "Fester Betrag pro Einheit",
+			"FIXED_AMOUNT": "Betrag pro Einheit",
+			"LABEL": "Text der Steuerzeile",
+			"POSTING_KEY": "Buchungsschlüssel",
+			"TOTALS": "Summe der Anteile: {{ positive }} %",
+			"TOTALS_SIGNED": "Summe der Anteile: {{ positive }} % und {{ negative }} %"
+		},
+		"REGIMES": {
+			"TITLE": "Steuerregelungen",
+			"SUBTITLE": "Sätze für bestimmte Kunden oder Ziele, neben den allgemeinen",
+			"NEW": "Neue Regelung",
+			"EDIT_TITLE": "Steuerregelung",
+			"CODE_HINT": "Eindeutig in der Organisation, zum Beispiel EXPORT",
+			"PRIORITY_HINT": "Entscheidet zwischen Regelungen für denselben Ort, die höchste Zahl gewinnt",
+			"RATES": "Sätze",
+			"RATES_HINT": "Sätze ohne Regelung werden auch für Belege in dieser Regelung berücksichtigt",
+			"CONFIRM_DELETE": "Wirklich löschen? Sätze, die nur zu dieser Regelung gehören, gelten dann für keinen Beleg mehr",
+			"NARROWED": "Diese Sätze gehören jetzt zu keiner Regelung. Nach dem Speichern gelten sie nur noch für Belege ihrer Regelungen: {{ rates }}",
+			"REQUIRES_REGISTRATION": "Nur für Kunden und Lieferanten mit Steuernummer",
+			"REGISTERED_ONLY": "Mit Steuernummer",
+			"ASSIGNED_ONLY": "Nur wo zugewiesen",
+			"UNREACHABLE": "Kein Ziel führt zu dieser Regelung. Sie gilt nur für Kunden und Lieferanten, denen sie zugewiesen ist",
+			"EMPTY": "Noch keine Steuerregelungen",
+			"EMPTY_HINT": "Ohne Regelungen gelten für jeden Beleg die allgemeinen Sätze"
+		},
+		"TEST_BENCH": {
+			"TITLE": "Steuer-Prüfstand",
+			"SUBTITLE": "Wie ein Verkauf oder Einkauf mit den aktuellen Einstellungen besteuert würde. Es wird nichts gespeichert",
+			"DOCUMENT": "Beleg",
+			"DEFAULT_CATEGORY": "Standardkategorie",
+			"SIDE": "Art des Belegs",
+			"SALE": "Verkauf",
+			"PURCHASE": "Einkauf",
+			"AMOUNT": "Betrag",
+			"QUANTITY": "Menge",
+			"QUANTITY_HINT": "Für feste Beträge pro Einheit",
+			"DATE": "Datum",
+			"DATE_HINT": "Leer bedeutet jetzt",
+			"PARTY": "Kunde oder Lieferant",
+			"POSTAL_CODE": "Postleitzahl",
+			"REGIME": "Steuerregelung",
+			"REGIME_BY_DESTINATION": "Nach dem Ziel gewählt",
+			"REGISTERED": "Hat eine Steuernummer",
+			"PRICES_INCLUDE_TAX": "Preise in dieser Region enthalten die Steuer",
+			"ASK": "Berechnen",
+			"NO_ANSWER": "Es kam keine Antwort. Versuchen Sie es erneut",
+			"NO_REGIME": "Keine Regelung greift, es gelten nur die allgemeinen Sätze",
+			"CALCULATION": "Berechnung",
+			"CALCULATION_NOTE": "Wählt aus den Sätzen der Regelung oben, falls eine greift, und den allgemeinen Sätzen",
+			"NET": "Netto",
+			"TAX": "Steuer",
+			"GROSS": "Gesamt",
+			"TAX_LINE": "Steuerzeile",
+			"TAXED_AMOUNT": "Besteuerter Betrag",
+			"GENERAL_RATES": "Allgemeine Sätze",
+			"GENERAL_RATES_NOTE": "Diese Liste berücksichtigt die Regelung nicht: Sätze, die zu einer Regelung gehören, fehlen darin. Die Berechnung oben berücksichtigt sie",
+			"MATCHED_BY": "Gefunden über"
+		},
+		"MATCH": {
+			"COUNTRY_PROVINCE_POSTAL": "Land, Provinz und Postleitzahl",
+			"COUNTRY_PROVINCE": "Land und Provinz",
+			"COUNTRY": "Land",
+			"REGION": "Region",
+			"DEFAULT": "Standardsatz",
+			"PARTY_OVERRIDE": "Direkt gewählt"
+		},
+		"ERRORS": {
+			"REQUIRED": "Füllen Sie dieses Feld aus",
+			"NOT_ALLOWED": "Sie haben keine Berechtigung dafür",
+			"HALF_SAVED": "Nur ein Teil der Änderung wurde gespeichert. Prüfen Sie die Felder und speichern Sie erneut",
+			"CHECK_FIELDS": "Prüfen Sie die markierten Felder",
+			"PRIORITY": "Geben Sie eine ganze Zahl ab 0 ein",
+			"WINDOW": "Der Endtag muss nach dem ersten Tag liegen",
+			"PATTERN": "Dieses Muster ist nicht gültig",
+			"PERCENT": "Geben Sie 0 oder mehr ein, mit höchstens 4 Nachkommastellen",
+			"SHARE": "Geben Sie einen Anteil ungleich 0 ein, mit höchstens 6 Nachkommastellen",
+			"BASE": "Geben Sie mehr als 0 ein, mit höchstens 4 Nachkommastellen",
+			"FIXED_AMOUNT": "Geben Sie einen Betrag mit höchstens 6 Nachkommastellen ein",
+			"CURRENCY": "Wählen Sie eine Währung",
+			"QUANTITY": "Geben Sie mehr als 0 ein",
+			"PARTS": "Prüfen Sie die markierten Teile",
+			"POSITIVE_SHARES": "Die positiven Anteile der Steuerzeilen müssen zusammen 100 % ergeben",
+			"NEGATIVE_SHARES": "Die negativen Anteile der Steuerzeilen müssen zusammen -100 % ergeben",
+			"FIXED_PART": "Ein fester Satz braucht mindestens einen Teil mit festem Betrag",
+			"REGIME_RATES": "Wählen Sie mindestens einen Satz",
+			"CODE_TAKEN": "Ein anderer Eintrag verwendet diesen Code bereits. Ändern Sie zuerst diesen und stellen Sie dann den gelöschten wieder her",
+			"DEFAULT_TAKEN": "Eine andere Kategorie ist jetzt die Standardkategorie. Schalten Sie das dort zuerst aus und stellen Sie dann diese wieder her"
 		}
 	}
 }

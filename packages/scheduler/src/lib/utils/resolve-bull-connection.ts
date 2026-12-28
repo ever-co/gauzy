@@ -29,11 +29,23 @@ function parseRedisUrl(redisUrl: string): ConnectionOptions {
 	return {
 		host: parsed.hostname,
 		port: parsePort(parsed.port, 6379),
-		username: parsed.username || undefined,
-		password: parsed.password || undefined,
+		username: decodeCredential(parsed.username) || undefined,
+		password: decodeCredential(parsed.password) || undefined,
 		...(db !== undefined && Number.isFinite(db) && db >= 0 ? { db } : {}),
 		...(isTls ? { tls: {} } : {})
 	};
+}
+
+/**
+ * Decodes a credential of a parsed URL, which keeps it percent-encoded: the queue client sends it to Redis exactly as
+ * it receives it. One that is not valid percent-encoding is kept as it is instead of throwing.
+ */
+function decodeCredential(value: string): string {
+	try {
+		return decodeURIComponent(value);
+	} catch {
+		return value;
+	}
 }
 
 function parsePort(value: string | undefined, fallback: number): number {

@@ -377,6 +377,20 @@ export function buildGraphqlRequestHash(request: {
 }
 
 /**
+ * Hashes a request together with who sends it, for an operation whose answer is its caller's alone: the same request
+ * of another caller is then another request.
+ *
+ * @param requestHash The hash of the request (see {@link buildRequestHash} and {@link buildGraphqlRequestHash}).
+ * @param callerId The user who sends it.
+ * @returns The hex sha-256 of both.
+ */
+export function buildCallerRequestHash(requestHash: string, callerId: string | null | undefined): string {
+	return createHash('sha256')
+		.update(JSON.stringify([requestHash, callerId ?? null]))
+		.digest('hex');
+}
+
+/**
  * The same arguments with the retry key removed.
  *
  * Only the member itself is removed, and only at the top level of the input: an input that carries

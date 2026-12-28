@@ -1,0 +1,117 @@
+{
+	"EVERY_DAY": "בכל יום",
+	"EVERY_N_DAYS": {
+		"two": "כל יומיים",
+		"other": "כל {count} ימים"
+	},
+	"EVERY_WEEK": "בכל שבוע: {weekdays}",
+	"EVERY_N_WEEKS": {
+		"two": "כל שבועיים: {weekdays}",
+		"other": "כל {count} שבועות: {weekdays}"
+	},
+	"EVERY_MONTH": "בכל חודש {on}",
+	"EVERY_N_MONTHS": {
+		"two": "כל חודשיים {on}",
+		"other": "כל {count} חודשים {on}"
+	},
+	"EVERY_YEAR": "בכל שנה {on}",
+	"EVERY_N_YEARS": {
+		"two": "כל שנתיים {on}",
+		"other": "כל {count} שנים {on}"
+	},
+	"DAY_OF_MONTH": "ביום ה-{day}",
+	"LAST_DAY_OF_MONTH": "ביום האחרון",
+	"DAY_OF_YEAR": "ב-{day} ב{month}",
+	"LAST_DAY_OF_YEAR_MONTH": "ביום האחרון של {month}",
+	"WEEKDAY_OF_YEAR": "{weekday} של {month}",
+	"MONTH_WITHOUT_DAY_SKIPPED": "חודש שאין בו יום כזה מדולג",
+	"MONTH_WITHOUT_DAY_ENDS_ON_LAST": "בחודש שאין בו יום כזה נלקח היום האחרון שלו",
+	"YEAR_WITHOUT_DAY_SKIPPED": "שנה שאין בה יום כזה מדולגת",
+	"YEAR_WITHOUT_DAY_ENDS_ON_LAST": "בשנה שאין בה יום כזה נלקח היום האחרון של החודש",
+	"UNTIL": "עד {day}, כולל",
+	"TIMES": {
+		"one": "פעם אחת",
+		"two": "פעמיים",
+		"other": "{count} פעמים"
+	},
+	"EXCEPT": "למעט {days}",
+	"WEEKDAY": {
+		"MONDAY": "יום שני",
+		"TUESDAY": "יום שלישי",
+		"WEDNESDAY": "יום רביעי",
+		"THURSDAY": "יום חמישי",
+		"FRIDAY": "יום שישי",
+		"SATURDAY": "שבת",
+		"SUNDAY": "יום ראשון"
+	},
+	"WEEKDAY_OF_MONTH": {
+		"FIRST": {
+			"MONDAY": "ביום שני הראשון",
+			"TUESDAY": "ביום שלישי הראשון",
+			"WEDNESDAY": "ביום רביעי הראשון",
+			"THURSDAY": "ביום חמישי הראשון",
+			"FRIDAY": "ביום שישי הראשון",
+			"SATURDAY": "בשבת הראשונה",
+			"SUNDAY": "ביום ראשון הראשון"
+		},
+		"SECOND": {
+			"MONDAY": "ביום שני השני",
+			"TUESDAY": "ביום שלישי השני",
+			"WEDNESDAY": "ביום רביעי השני",
+			"THURSDAY": "ביום חמישי השני",
+			"FRIDAY": "ביום שישי השני",
+			"SATURDAY": "בשבת השנייה",
+			"SUNDAY": "ביום ראשון השני"
+		},
+		"THIRD": {
+			"MONDAY": "ביום שני השלישי",
+			"TUESDAY": "ביום שלישי השלישי",
+			"WEDNESDAY": "ביום רביעי השלישי",
+			"THURSDAY": "ביום חמישי השלישי",
+			"FRIDAY": "ביום שישי השלישי",
+			"SATURDAY": "בשבת השלישית",
+			"SUNDAY": "ביום ראשון השלישי"
+		},
+		"FOURTH": {
+			"MONDAY": "ביום שני הרביעי",
+			"TUESDAY": "ביום שלישי הרביעי",
+			"WEDNESDAY": "ביום רביעי הרביעי",
+			"THURSDAY": "ביום חמישי הרביעי",
+			"FRIDAY": "ביום שישי הרביעי",
+			"SATURDAY": "בשבת הרביעית",
+			"SUNDAY": "ביום ראשון הרביעי"
+		},
+		"FIFTH": {
+			"MONDAY": "ביום שני החמישי",
+			"TUESDAY": "ביום שלישי החמישי",
+			"WEDNESDAY": "ביום רביעי החמישי",
+			"THURSDAY": "ביום חמישי החמישי",
+			"FRIDAY": "ביום שישי החמישי",
+			"SATURDAY": "בשבת החמישית",
+			"SUNDAY": "ביום ראשון החמישי"
+		},
+		"LAST": {
+			"MONDAY": "ביום שני האחרון",
+			"TUESDAY": "ביום שלישי האחרון",
+			"WEDNESDAY": "ביום רביעי האחרון",
+			"THURSDAY": "ביום חמישי האחרון",
+			"FRIDAY": "ביום שישי האחרון",
+			"SATURDAY": "בשבת האחרונה",
+			"SUNDAY": "ביום ראשון האחרון"
+		}
+	},
+	"MONTH": {
+		"JANUARY": "ינואר",
+		"FEBRUARY": "פברואר",
+		"MARCH": "מרץ",
+		"APRIL": "אפריל",
+		"MAY": "מאי",
+		"JUNE": "יוני",
+		"JULY": "יולי",
+		"AUGUST": "אוגוסט",
+		"SEPTEMBER": "ספטמבר",
+		"OCTOBER": "אוקטובר",
+		"NOVEMBER": "נובמבר",
+		"DECEMBER": "דצמבר"
+	}
+}

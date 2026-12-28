@@ -1623,7 +1623,105 @@
 			"CLIENT_SECRET": "Hubstaff Client Secret",
 			"GRANT_PERMISSION": "Next you will be taken to Hubstaff to grant permission to Gauzy.",
 			"ENTER_CLIENT_SECRET": "Enter client secret to get access token.",
-			"DESCRIPTION": "Activate Hubstaff integration for enhanced workforce management."
+			"DESCRIPTION": "Activate Hubstaff integration for enhanced workforce management.",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff no longer accepts this connection",
+				"TEXT": "Authorize it again to read from Hubstaff. What was imported is kept.",
+				"ACTION": "Authorize again"
+			},
+			"OPTIONS": {
+				"MODE": "What a sync run reads",
+				"RANGE": "Everything in the range",
+				"RANGE_HINT": "Each run reads every record, and the time of the days you choose",
+				"CHANGES": "Changes since the last run",
+				"CHANGES_HINT": "Each run goes on from where the last one ended. It reads the tasks of new projects and of projects with time in its days.",
+				"MARGIN": "Hours before the last run to read again",
+				"FULL_RUN_EVERY": "Days between full runs",
+				"LIMITS": "A whole number from {{ min }} to {{ max }}",
+				"NOT_SAVED": "The other settings were saved, but the sync options were not"
+			},
+			"RUNS": {
+				"TITLE": "Sync runs",
+				"EMPTY": "No sync run yet. Auto sync starts one.",
+				"LOAD_FAILED": "The sync runs could not be loaded",
+				"PROGRESS_LOST": "The progress of this run cannot be read at the moment",
+				"EARLIER": "Show earlier runs",
+				"STARTED": "Started",
+				"DAYS": "Days",
+				"STATUS": "Status",
+				"IMPORTED": "Imported",
+				"NOT_IMPORTED": "Not imported",
+				"FULL": "Full run",
+				"CANCEL": "Cancel run",
+				"CANCELING": "Stopping",
+				"WAITING": "Waiting to start",
+				"RUNNING": "Running",
+				"STOPPED_AT": "Stopped at: {{ step }}",
+				"ALREADY_RUNNING": "This connection already has a run going. It is shown here.",
+				"STEPS": {
+					"PROJECTS": "Reading projects",
+					"CLIENTS": "Reading clients",
+					"TASKS": "Reading tasks",
+					"TIME": "Reading time",
+					"ACTIVITIES": "Reading apps and websites",
+					"SCREENSHOTS": "Reading screenshots",
+					"FINISH": "Finishing"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Succeeded",
+					"RATE_LIMITED": "Stopped by the Hubstaff request limit",
+					"AUTHORIZATION_EXPIRED": "Stopped because the authorization expired",
+					"CANCELLED": "Canceled",
+					"FAILED": "Failed"
+				},
+				"COUNTS": {
+					"PROJECT": "Projects",
+					"CLIENT": "Clients",
+					"TASK": "Tasks",
+					"ACTIVITY": "Time logs",
+					"APPLICATION": "Apps",
+					"URL": "Websites",
+					"SCREENSHOT": "Screenshots"
+				},
+				"START": {
+					"TITLE": "Start a sync run",
+					"ORGANIZATION": "Hubstaff organization",
+					"ORGANIZATION_REQUIRED": "Choose a Hubstaff organization",
+					"FIRST_DAY": "First day",
+					"LAST_DAY": "Last day",
+					"DAYS_LIMIT": "A run reads at most {{ days }} days",
+					"DAYS_OPTIONAL": "The last run read up to {{ date }}. Leave both days empty to go on from there, or choose at most {{ days }} days.",
+					"DAYS_UTC": "The days start and end at midnight UTC",
+					"FULL_HINT": "Reads the tasks of every project, not only of those with changes",
+					"ALWAYS_FULL": "Every run of this connection is a full run: it reads everything in the range",
+					"SUBMIT": "Start run",
+					"REFUSED": "The run could not be started",
+					"RANGE": {
+						"REQUIRED": "Choose the first and the last day",
+						"ORDER": "The last day is before the first day",
+						"TOO_LONG": "A run reads at most {{ days }} days"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Records: {{ count }}",
+				"RECORD": "Record",
+				"HUBSTAFF_ID": "Hubstaff ID",
+				"REASON": "Reason",
+				"NOT_LISTED": "Records not listed here: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Time log",
+					"CLIENT": "Client"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "The same time is already there, and this connection did not import it",
+					"LOCKED": "Its time log is on an approved or billed timesheet",
+					"EDITED": "A person changed its time log after the import",
+					"SLOTS_NOT_SAVED": "Part of its time could not be saved. The next full run that reads these days tries again.",
+					"SEVERAL_CONTACTS": "Several contacts have the name of this client",
+					"LINKING_NOT_CONFIRMED": "Linking clients by name waits until its preview is confirmed"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Activities",
@@ -3750,6 +3848,12 @@
 				"TRACK_KEYBOARD_MOUSE_ACTIVITY_INFO": "Enable full keyboard and mouse activity tracking, including keystrokes and exact mouse movements in all desktop apps and agent.",
 				"TRACK_ALL_DISPLAYS": "Track All Displays",
 				"TRACK_ALL_DISPLAYS_INFO": "Enable tracking on all displays or limit to primary display only.",
+				"TIME_FOLLOWS_TASK_PROJECT": "Time follows the task's project",
+				"TIME_FOLLOWS_TASK_PROJECT_INFO": "When on, tracked time is filed under the project of its task, whichever project was chosen, and a manual entry with a different project is refused. When off, time stays under the project that was chosen.",
+				"ALLOW_WEB_TIMER": "Timer in the web app",
+				"ALLOW_WEB_TIMER_INFO": "When off, nobody can start the timer in the web app. The desktop, mobile and other timers keep working, and a timer that is already running can still be stopped.",
+				"MEASURE_ACTIVITY_LEVEL": "Measure activity levels",
+				"MEASURE_ACTIVITY_LEVEL_INFO": "When off, keyboard and mouse activity is not measured. Screenshots and inactivity detection keep their own settings.",
 				"ALLOW_MANUAL_TIME": "Allow Manual Time",
 				"ALLOW_MANUAL_TIME_INFO": "Allow employee to add manual time.",
 				"REQUIRE_REASON": "Require Reason",
@@ -5331,6 +5435,217 @@
 		"UPLOAD_IMAGE": "Upload an image",
 		"IMAGES": "Images",
 		"NO_IMAGES": "No images yet"
+	},
+	"PURCHASING": {
+		"MENU": {
+			"GROUP": "Purchasing",
+			"ORDERS": "Purchase orders",
+			"RECEIPTS": "Goods receipts",
+			"TERMS": "Vendor terms"
+		},
+		"UNKNOWN_PRODUCT": "Unknown product",
+		"STATUS": {
+			"ORDER": {
+				"DRAFT": "Draft",
+				"SENT": "Sent",
+				"ACKNOWLEDGED": "Confirmed",
+				"PARTIALLY_RECEIVED": "Partly received",
+				"RECEIVED": "Received",
+				"CLOSED": "Closed",
+				"CANCELED": "Canceled"
+			},
+			"RECEIPT": {
+				"POSTED": "Recorded",
+				"CANCELED": "Canceled"
+			},
+			"TERM": {
+				"DRAFT": "Draft",
+				"ACTIVE": "Active",
+				"INACTIVE": "Inactive"
+			}
+		},
+		"ACTIONS": {
+			"DISMISS": "Back",
+			"APPROVE": "Approve",
+			"SEND": "Mark as sent",
+			"ACKNOWLEDGE": "Mark as confirmed",
+			"RECEIVE": "Record receipt",
+			"CLOSE": "Close order",
+			"CANCEL": "Cancel order",
+			"REVERSE": "Cancel receipt",
+			"CREATE_DRAFT": "Create draft",
+			"ADD_LINE": "Add line",
+			"REMOVE_LINE": "Remove line {{ line }}"
+		},
+		"STEPS": {
+			"APPROVE": "Order {{ number }} can be marked as sent once it is approved. Editing it afterwards withdraws the approval.",
+			"SEND": "This records that order {{ number }} was sent and counts its goods as on their way. No email or PDF goes to the vendor, so send the order yourself.",
+			"ACKNOWLEDGE": "Record that the vendor confirmed order {{ number }}.",
+			"CLOSE": "Nothing more is expected for order {{ number }}. Quantities that did not arrive are no longer open, and a closed order cannot be opened again.",
+			"CANCEL": "Order {{ number }} is given up. A canceled order cannot be opened again.",
+			"DELETE": "Draft {{ number }} is deleted with its lines.",
+			"REVERSE": "The goods of receipt {{ number }} are taken out of stock again, and the order waits for them.",
+			"REASON_REPLACES_NOTE": "The reason replaces the note that is there now"
+		},
+		"STATE": {
+			"NOT_FOUND": "This record does not exist in the selected organization.",
+			"FORBIDDEN": "You do not have permission to view this page.",
+			"ERROR": "This page could not be loaded.",
+			"RETRY": "Try again"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} of {{ total }}",
+			"PREVIOUS": "Previous page",
+			"NEXT": "Next page"
+		},
+		"FILTERS": {
+			"ALL": "All",
+			"FULL_NUMBER": "Full number",
+			"NO_MATCH": "Nothing matches these filters"
+		},
+		"FIELDS": {
+			"NUMBER": "Number",
+			"ORDER_NUMBER": "Order number",
+			"RECEIPT_NUMBER": "Receipt number",
+			"ORDER": "Purchase order",
+			"VENDOR": "Vendor",
+			"WAREHOUSE": "Warehouse",
+			"CURRENCY": "Currency",
+			"STATUS": "Status",
+			"DATE": "Date",
+			"ORDERED_AT": "Ordered on",
+			"APPROVED_AT": "Approved on",
+			"SENT_AT": "Sent on",
+			"ACKNOWLEDGED_AT": "Confirmed on",
+			"EXPECTED_AT": "Expected on",
+			"DUE_AT": "Payment due on",
+			"RECEIVED_AT": "Received on",
+			"REVERSED_AT": "Canceled on",
+			"EXPIRES_AT": "Expires on",
+			"VENDOR_REFERENCE": "Vendor reference",
+			"PAYMENT_DAYS": "Days to pay",
+			"NOTE": "Note",
+			"REASON": "Reason",
+			"PRODUCT": "Product",
+			"QUANTITY": "Quantity",
+			"ORDERED": "Ordered",
+			"RECEIVED": "Received",
+			"DAMAGED": "Damaged",
+			"OPEN": "Open",
+			"BILLED": "Billed",
+			"UNIT_COST": "Unit cost",
+			"DISCOUNT": "Discount",
+			"DISCOUNT_PERCENT": "Discount, %",
+			"TAX": "Tax",
+			"TAX_PERCENT": "Tax, %",
+			"SHIPPING": "Shipping cost",
+			"SUBTOTAL": "Subtotal",
+			"TOTAL": "Total",
+			"BATCH": "Batch number",
+			"MIN_QUANTITY": "From quantity",
+			"PACK_SIZE": "Units per pack",
+			"PACK_LABEL": "Pack name",
+			"LEAD_TIME": "Delivery time, days",
+			"TOLERANCE": "Over-delivery allowed, %",
+			"PRIORITY": "Priority",
+			"VENDOR_CODE": "Vendor product code",
+			"VENDOR_PRODUCT_NAME": "Vendor product name"
+		},
+		"ORDERS": {
+			"NEW": "New order",
+			"EMPTY": "No purchase orders yet",
+			"BACK": "All purchase orders",
+			"BACK_TO_ORDER": "Back to the order",
+			"EDIT_TITLE": "Edit order {{ number }}",
+			"CREATED": "Draft {{ number }} created",
+			"SAVED": "Order {{ number }} saved",
+			"DELETED": "Draft {{ number }} deleted",
+			"LINES": "Lines",
+			"NEEDS_APPROVAL": "This draft needs an approval before it can be marked as sent.",
+			"READY_TO_SEND": "This order is approved. Send it to the vendor yourself, then mark it as sent: no email or PDF goes out from here.",
+			"PRICED_FROM_TERMS": "Price from the vendor terms",
+			"AUTOMATIC": "Automatic",
+			"FROM_VENDOR": "As set for the vendor",
+			"PRICE_HINT": "Leave unit cost and discount empty to use the vendor terms, or the cost price of the product. Totals are worked out when the order is saved.",
+			"EDIT_WITHDRAWS_APPROVAL": "This order is approved. Saving a change withdraws the approval, and the order needs a new one.",
+			"LINES_CLEAR_DATES": "Saving changed lines removes the expected dates set on single lines. They are set again from the delivery times when the order is marked as sent.",
+			"NOT_A_DRAFT": "Only a draft can be edited. This order has moved on."
+		},
+		"RECEIPTS": {
+			"SUBTITLE": "Deliveries are recorded on the purchase order they belong to",
+			"EMPTY": "No goods receipts yet",
+			"BACK": "All goods receipts",
+			"LINES": "Received goods",
+			"CANCELED": "Receipt {{ number }} canceled"
+		},
+		"RECEIVE": {
+			"TITLE": "Record a receipt for order {{ number }}",
+			"TEXT": "Count what arrived. Good units go into stock at {{ warehouse }}; damaged units are recorded, but not as stock you can sell.",
+			"GOOD": "Good",
+			"NOTHING": "Enter what arrived for at least one line.",
+			"DONE": "Receipt recorded for order {{ number }}"
+		},
+		"FLOW": {
+			"TITLE": "Receipts and bills",
+			"DOCUMENT": "Document",
+			"RECEIPT": "Goods receipt",
+			"BILL": "Bill",
+			"EMPTY": "Nothing has been received or billed yet",
+			"ERROR": "Receipts and bills could not be loaded.",
+			"HIDDEN_BILLS": "Bills you may not view: {{ count }}"
+		},
+		"TERMS": {
+			"NEW": "New vendor term",
+			"EDIT_TITLE": "Edit vendor term",
+			"SUBTITLE": "What each vendor charges for a product. Purchase orders take their prices from here.",
+			"EMPTY": "No vendor terms yet",
+			"BACK": "All vendor terms",
+			"VALID": "Valid",
+			"SAVED": "Vendor term saved",
+			"REMOVED": "Vendor term removed",
+			"REMOVE_TEXT": "The terms of {{ vendor }} for {{ product }} are removed. Terms an order already used become inactive instead.",
+			"PRICE_PER": "Price is for",
+			"PER_UNIT": "One unit",
+			"PER_PACK": "One pack",
+			"PACK_PRICE": "Pack price",
+			"PRIORITY_HINT": "The lower number wins when two terms match",
+			"WINDOW_KEPT": "The dates this term is valid for stay as they are",
+			"BULK": "Enter a price list",
+			"BULK_HINT": "One vendor, many products. A term for the same product, currency and quantity is updated.",
+			"BULK_SAVED": "Vendor terms saved: {{ count }}",
+			"BULK_PARTLY_SAVED": "Some rows may already be saved. Correct the problem and save again: saved rows are updated, not doubled."
+		},
+		"VALIDATION": {
+			"HEADER": "Choose a vendor, a warehouse and a currency.",
+			"PAYMENT_DAYS": "Enter the days to pay as a whole number.",
+			"SHIPPING": "Enter the shipping cost as a number. Write numbers without a thousands separator, such as 1234.5.",
+			"NO_LINE": "Fill in at least one line.",
+			"LINES": "Every line needs a product and a quantity above zero. Costs, discounts and taxes are numbers with up to six decimals. Write numbers without a thousands separator, such as 1234.5.",
+			"DUPLICATE": "A product is on more than one line. Put its whole quantity on one line.",
+			"QUANTITY": "Quantities are numbers with up to six decimals. Write numbers without a thousands separator, such as 1234.5.",
+			"CHOICES": "Some lists could not be loaded. Products and warehouses need permission to view the inventory.",
+			"TERM": "Check the marked fields. A pack price needs the units per pack. Write numbers without a thousands separator, such as 1234.5.",
+			"BULK_HEADER": "Choose a vendor and a currency.",
+			"BULK_LINES": "Every line needs a product and a unit cost. Write numbers without a thousands separator, such as 1234.5.",
+			"BULK_DUPLICATE": "A product has the same quantity on more than one line."
+		},
+		"ERRORS": {
+			"ACTION": "This could not be saved.",
+			"FORBIDDEN": "You do not have permission to do this.",
+			"PURCHASE_ORDER_VERSION_CONFLICT": "Someone changed this order in the meantime. Go back and look at it again.",
+			"GOODS_RECEIPT_VERSION_CONFLICT": "Someone changed this receipt in the meantime. Go back and look at it again.",
+			"PURCHASE_ORDER_INVALID_STATE": "The status of the order no longer allows this. Go back and look at it again.",
+			"PURCHASE_ORDER_NOT_APPROVED": "The order needs an approval first.",
+			"PURCHASE_ORDER_LINE_COST_REQUIRED": "A product has no vendor term and no cost price. Enter its unit cost.",
+			"PURCHASE_ORDER_VENDOR_INACTIVE": "This vendor is not active.",
+			"PURCHASE_ORDER_SEQUENCE_MISSING": "The organization has no number sequence for purchase orders. Ask an administrator to set one up.",
+			"GOODS_RECEIPT_SEQUENCE_MISSING": "The organization has no number sequence for goods receipts. Ask an administrator to set one up.",
+			"PRICE_EXCHANGE_RATE_MISSING": "The vendor term is in another currency and there is no exchange rate for it. Enter the unit cost.",
+			"PURCHASING_INVENTORY_UNAVAILABLE": "Stock cannot be updated right now, so nothing was recorded.",
+			"RECEIPT_OVER_TOLERANCE": "This is more than was ordered and more than the vendor may over-deliver.",
+			"RECEIPT_STOCK_MOVED": "Some of these goods have already left the warehouse, so the receipt cannot be canceled.",
+			"VENDOR_TERM_OVERLAP": "An active term already covers this vendor, product, currency and quantity."
+		}
 	},
 	"TASKS_PAGE": {
 		"HEADER": "Tasks",
@@ -7598,6 +7913,21 @@
 			"PLEASE_HOLD": "Please hold...",
 			"SHUTTING_DOWN": "Application is shutting down",
 			"LOGOUT_IN_PROGRESS": "Logout in progress"
+		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "What is measured",
+			"DESCRIPTION": "The settings the timer applies for screenshots, activity level and inactivity",
+			"SCREENSHOTS": "Screenshots",
+			"SCREENSHOTS_OFF": "Not taken",
+			"SCREENSHOTS_EVERY": "Taken every {{ minutes }} min",
+			"SCREENSHOTS_RANDOM": "Taken at random times, at most {{ minutes }} min apart",
+			"ACTIVITY_LEVEL": "Activity level",
+			"ACTIVITY_LEVEL_ON": "How much of the time the keyboard or mouse is in use, not which keys are pressed",
+			"ACTIVITY_LEVEL_OFF": "Not measured, keyboard and mouse input is not counted",
+			"INACTIVITY": "Inactivity",
+			"INACTIVITY_OFF": "Not detected",
+			"INACTIVITY_ON": "After {{ limit }} min without input the timer asks if you are still working, and stops if there is no answer within {{ proof }} min",
+			"INACTIVITY_REMOVED": "The inactive time is removed from the tracked time"
 		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "System Permissions",
@@ -10087,5 +10417,713 @@
 		"YOU": "You",
 		"OTHERS": "{{ count }} more",
 		"FAILED": "The reaction was not saved."
+	},
+	"ADMIN_CONSOLE": {
+		"TITLE": "Administration",
+		"LOADING": "Loading",
+		"NONE": "None",
+		"STATE": "State",
+		"PROCESS": "Process",
+		"STARTED": "Started",
+		"ERROR": "Error",
+		"DETAILS": "Details",
+		"BY_YOU": "You",
+		"BY_OPERATOR": "Another operator",
+		"OVERVIEW": {
+			"TITLE": "Overview",
+			"HINT": "The background work of this installation, and the administration pages kept elsewhere",
+			"OPERATOR_ONLY": "Background jobs, workers, queues and failed jobs are open only to the operator of this installation",
+			"NO_ACCESS": "Not open to you",
+			"NO_ANSWER": "No answer, open the page to try again",
+			"JOBS": "Total: {{total}}, failing: {{failing}}, paused: {{paused}}",
+			"WORKERS": "Total: {{total}}, not reporting: {{lost}}",
+			"QUEUES": "Queues: {{total}}, jobs waiting: {{waiting}}, events and deliveries pending: {{pending}}, failing: {{failing}}",
+			"QUEUES_PARTIAL": "Queues: {{total}}, not counted: {{uncounted}}, jobs waiting in the others: {{waiting}}, events and deliveries pending: {{pending}}, failing: {{failing}}",
+			"QUEUES_INLINE": "No queues in use, events and deliveries pending: {{pending}}, failing: {{failing}}",
+			"DEAD_LETTERS": "Waiting for a decision: {{total}}",
+			"RELATED": "Other administration pages"
+		},
+		"NOTICE": {
+			"OFF": "The administration console is not turned on",
+			"PERMISSION": "You do not have permission to see this page",
+			"OPERATOR": "Only the operator of this installation can open this page",
+			"OPERATOR_NOT_NAMED": "This installation has several tenants and names no operator, so nobody can open this page. Name the operators in EVER_OPERATOR_USER_IDS on the server.",
+			"NOT_FOUND": "Not found, it may have been removed",
+			"FAILED": "The server did not answer. Anything shown below may be out of date."
+		},
+		"FILTERS": {
+			"LABEL": "Filters",
+			"ANY": "Any",
+			"APPLY": "Apply",
+			"FROM": "From",
+			"TO": "To",
+			"NO_MATCH": "Nothing matches these filters"
+		},
+		"PAGER": {
+			"LABEL": "Pages",
+			"RANGE": "{{from}}–{{to}} of {{total}}",
+			"PREVIOUS": "Previous",
+			"NEXT": "Next"
+		},
+		"DIALOG": {
+			"REASON": "Reason",
+			"REASON_REQUIRED": "Enter a reason",
+			"WORKING": "Working"
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Somebody changed this job in the meantime. Close this window and check its state.",
+			"ALREADY_RUNNING": "This job is running already, or a run was requested",
+			"ALREADY_HANDLED": "Already replayed or discarded",
+			"LETTER_NOT_FOUND": "It no longer exists",
+			"QUEUE_UNAVAILABLE": "Its queue cannot be reached now, try again later",
+			"NOT_SAVED": "The change was not made"
+		},
+		"JOBS": {
+			"TITLE": "Background jobs",
+			"HINT": "Every scheduled job of this installation, with its last outcome and its last 14 days",
+			"SEARCH": "Name or ID",
+			"PLUGIN": "Plugin",
+			"COUNT": "{{shown}} of {{total}} jobs",
+			"JOB": "Job",
+			"SCHEDULE": "Schedule",
+			"EVERY": "Every {{interval}}",
+			"NO_SCHEDULE": "No schedule",
+			"LAST_RUN": "Last run",
+			"LAST_DURATION": "Last duration",
+			"NEXT_RUN": "Next run",
+			"FAILED_14D": "Failed, 14 days",
+			"FAILED_OF_RUNS": "{{failed}} of {{runs}}",
+			"FAILURES_IN_A_ROW": "Failures in a row",
+			"PAUSED": "Paused",
+			"NEVER_RAN": "Never ran",
+			"NOT_KNOWN": "Not known yet",
+			"FILTER_FAILING": "Failing",
+			"RUN_REQUESTED": "Run requested",
+			"EMPTY": "No process has reported a job yet"
+		},
+		"JOB": {
+			"ALL_JOBS": "All background jobs",
+			"PAUSE": "Pause",
+			"PAUSE_TITLE": "Pause {{name}}",
+			"PAUSE_MESSAGE": "Its scheduled runs are skipped until it is resumed. A run under way is finished.",
+			"RESUME": "Resume",
+			"RESUME_TITLE": "Resume {{name}}",
+			"RESUME_MESSAGE": "It runs on its schedule again, from the next time it is due",
+			"RUN": "Run now",
+			"RUN_TITLE": "Run {{name}} now",
+			"RUN_MESSAGE": "The next free process starts one run, in addition to its schedule",
+			"RUN_PAUSED_MESSAGE": "The job is paused. One run is started anyway, and the job stays paused.",
+			"PAUSE_REASON": "Reason for the pause",
+			"RESUME_REASON": "Reason for the last change",
+			"PAUSED": "Job paused",
+			"RESUMED": "Job resumed"
+		},
+		"RUNS": {
+			"TITLE": "Run history",
+			"TRIGGER": "Started by",
+			"ATTEMPT": "Attempt",
+			"DURATION": "Duration",
+			"COUNTERS": "Counters",
+			"EMPTY": "No run is recorded"
+		},
+		"RUN_STATUS": {
+			"RUNNING": "Running",
+			"SUCCEEDED": "Succeeded",
+			"FAILED": "Failed",
+			"CANCELLED": "Canceled",
+			"SKIPPED_OVERLAP": "Skipped, still running",
+			"SKIPPED_PAUSED": "Skipped, paused"
+		},
+		"RUN_TRIGGER": {
+			"SCHEDULED": "Schedule",
+			"MANUAL": "Operator",
+			"RETRY": "Retry",
+			"FAN_OUT": "Parent run"
+		},
+		"CHART": {
+			"TITLE": "Runs of the last 14 days",
+			"EMPTY": "No run in the last 14 days",
+			"SUMMARY": "Runs in this period: {{succeeded}} succeeded, {{failed}} failed, {{other}} other. The table below has the figures.",
+			"SUCCEEDED": "Succeeded",
+			"FAILED": "Failed",
+			"OTHER": "Other",
+			"DURATION": "Average duration",
+			"PARTIAL": "This job runs often, so the chart starts on {{since}}",
+			"SHOW_TABLE": "Show as a table",
+			"HIDE_TABLE": "Hide the table",
+			"DAY": "Day",
+			"HOUR": "Hour"
+		},
+		"WORKERS": {
+			"TITLE": "Workers",
+			"HINT": "The processes of this installation that report in, with the jobs and queues each one serves",
+			"KIND_API": "API",
+			"KIND_WORKER": "Worker",
+			"REPORTING": "Reporting",
+			"LOST": "Not reporting",
+			"LAST_SEEN": "Last seen {{ago}}",
+			"RELEASE": "Release",
+			"SERVES_JOBS": "Jobs",
+			"SERVES_QUEUES": "Queues",
+			"JOB_COUNT": "Jobs: {{total}}",
+			"JOB_RUNNING": "running",
+			"JOB_DISABLED": "turned off",
+			"EMPTY": "No process has reported yet"
+		},
+		"QUEUES": {
+			"TITLE": "Queues",
+			"HINT": "What waits, runs and failed on each queue, and what waits outside them",
+			"READ_AT": "Counted {{time}}",
+			"INLINE": "This installation uses no queues: each process runs its background work itself",
+			"EMPTY": "No process serves a queue",
+			"QUEUE": "Queue",
+			"WAITING": "Waiting",
+			"ACTIVE": "Active",
+			"DELAYED": "Delayed",
+			"FAILED": "Failed",
+			"COMPLETED": "Completed",
+			"OLDEST_WAITING": "Oldest waiting",
+			"PER_MINUTE": "Per minute",
+			"SERVED_BY": "Served by",
+			"SERVED_BY_NONE": "No process",
+			"NOT_VISIBLE": "Served by another process, not counted here",
+			"UNREACHABLE": "The queue store did not answer",
+			"OUTBOX": "Events to handle",
+			"OUTBOX_HINT": "Events that a consumer has not handled yet",
+			"CONSUMER": "Consumer",
+			"WEBHOOKS": "Webhook deliveries",
+			"WEBHOOKS_HINT": "Deliveries that have not reached their endpoint yet",
+			"SUBSCRIPTION": "Subscription",
+			"PENDING": "Pending",
+			"FAILING": "Failing",
+			"OLDEST": "Oldest",
+			"ALL_EVENTS": "All events, each counted once",
+			"ALL_SUBSCRIPTIONS": "All subscriptions, with or without failures",
+			"CONSUMERS_LISTED": "Listed are the consumers furthest behind, {{limit}} at most",
+			"SUBSCRIPTIONS_LISTED": "Listed are the subscriptions with failures, {{limit}} at most",
+			"NOTHING_PENDING": "Nothing is pending"
+		},
+		"DEAD_LETTERS": {
+			"TITLE": "Failed jobs",
+			"HINT": "Jobs that used up their attempts: replay one to run it again, or discard it with a reason",
+			"FAILED_AT": "Failed on",
+			"ATTEMPTS": "Attempts",
+			"SIZE": "Data size",
+			"SELECT": "Select",
+			"SELECT_ALL": "Select all",
+			"SELECT_ONE": "Select {{name}}",
+			"SELECTED": "Selected: {{total}}",
+			"REPLAY": "Replay",
+			"REPLAY_TITLE": "Replay failed jobs: {{total}}",
+			"REPLAY_MESSAGE": "Each one goes back on its queue once and runs again with the same data",
+			"REPLAYED_COUNT": "Replayed: {{total}}",
+			"REPLAYED_AT": "Replayed on {{time}}",
+			"DISCARD": "Discard",
+			"DISCARD_TITLE": "Discard failed jobs: {{total}}",
+			"DISCARD_MESSAGE": "They are not run again. They stay in this list as discarded, with your reason.",
+			"DISCARDED_COUNT": "Discarded: {{total}}",
+			"DISCARDED_AT": "Discarded on {{time}}",
+			"PAYLOAD": "Data of the job ({{size}})",
+			"NO_PAYLOAD": "This job carried no data",
+			"METADATA": "Failure details",
+			"EMPTY": "No failed job waits for a decision"
+		},
+		"DEAD_LETTER_STATUS": {
+			"NEW": "New",
+			"REPLAYED": "Replayed",
+			"DISCARDED": "Discarded"
+		}
+	},
+	"RETURNS": {
+		"TITLE": "Returns",
+		"LOADING": "Loading",
+		"LIST": {
+			"EMPTY": "No returns yet. A return appears here when a customer asks to send goods back.",
+			"PROGRESS": "{{ received }} of {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "State",
+			"ANY": "Any state",
+			"NO_MATCH": "Nothing in this state"
+		},
+		"PAGER": {
+			"LABEL": "Pages",
+			"RANGE": "{{ from }}–{{ to }} of {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Open",
+			"REQUESTED": "Requested",
+			"APPROVED": "Approved",
+			"PARTIALLY_RECEIVED": "Partly received",
+			"RECEIVED": "Received",
+			"CLOSED": "Closed",
+			"REJECTED": "Rejected",
+			"CANCELED": "Canceled"
+		},
+		"FIELDS": {
+			"RETURN": "Return",
+			"CLAIM": "Claim",
+			"EXCHANGE": "Exchange",
+			"STATE": "State",
+			"ORDER": "Order",
+			"CUSTOMER": "Customer",
+			"REASON": "Reason",
+			"RECEIVED": "Received",
+			"REFUND": "Refund",
+			"LOCATION": "Location",
+			"EXPLANATION": "Explanation",
+			"NOTE": "Note",
+			"REQUESTED_ON": "Requested on",
+			"APPROVED_ON": "Approved on",
+			"RECEIVED_ON": "Received on",
+			"CANCELED_ON": "Canceled on",
+			"CLOSED_ON": "Closed on",
+			"CREATED_ON": "Created on",
+			"ITEM": "Item",
+			"ASKED_BACK": "To come back",
+			"RECEIVED_SOUND": "Arrived sound",
+			"RECEIVED_DAMAGED": "Arrived damaged",
+			"OUTSTANDING": "Still expected",
+			"PROBLEM": "Problem",
+			"ASKS_FOR": "Asks for",
+			"QUANTITY": "Quantity",
+			"UNIT_PRICE": "Unit price",
+			"GOING_OUT": "Going out",
+			"COMING_BACK": "Comes back with",
+			"DIFFERENCE": "Price difference",
+			"BACKORDER": "When out of stock",
+			"CODE": "Code",
+			"ACTIONS": "Actions"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Approve",
+				"TITLE": "Approve {{ number }}"
+			},
+			"REJECT": {
+				"BUTTON": "Reject",
+				"TITLE": "Reject {{ number }}"
+			},
+			"CANCEL": {
+				"BUTTON": "Cancel",
+				"TITLE": "Cancel {{ number }}",
+				"CONFIRM": "Yes, cancel it"
+			},
+			"CLOSE": {
+				"BUTTON": "Close",
+				"TITLE": "Close {{ number }}"
+			},
+			"RECEIVE": {
+				"BUTTON": "Receive goods",
+				"TITLE": "Receive goods of {{ number }}"
+			},
+			"REFUND": {
+				"BUTTON": "Refund",
+				"TITLE": "Refund {{ number }}"
+			},
+			"SHIPPING": {
+				"BUTTON": "Create return shipment",
+				"TITLE": "Return shipment for {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "All returns",
+			"ITEMS": "Items",
+			"ITEM_NUMBER": "Item {{ number }}",
+			"OPEN_CLAIM": "Open the claim",
+			"OPEN_EXCHANGE": "Open the exchange",
+			"TRACKING": "Tracking number: {{ number }}.",
+			"LABEL": "Open the shipping label",
+			"APPROVE": {
+				"MESSAGE": "The customer may send the goods back, and you can receive them here.",
+				"DONE": "The return is approved."
+			},
+			"REJECT": {
+				"MESSAGE": "The goods are not taken back. This cannot be undone.",
+				"DONE": "The return is rejected."
+			},
+			"CANCEL": {
+				"MESSAGE": "The goods are no longer expected. This cannot be undone.",
+				"DONE": "The return is canceled."
+			},
+			"CLOSE": {
+				"MESSAGE": "Everything came back. A refund is still possible after closing.",
+				"MESSAGE_SHORT": "Not everything came back (missing: {{ missing }}). After closing, nothing more can be received. A refund is still possible.",
+				"DONE": "The return is closed."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Count what arrived and choose what happens to it.",
+				"DONE": "The goods are received."
+			},
+			"REFUND": {
+				"MESSAGE": "The customer gets this amount back. It is added to the refund on the return, now {{ recorded }}.",
+				"DONE": "The refund is recorded."
+			},
+			"SHIPPING": {
+				"MESSAGE": "This creates the shipment that brings the goods back to you.",
+				"DONE": "The return shipment is created."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Amount",
+			"AMOUNT_REQUIRED": "Enter an amount above zero, without thousands separators",
+			"NOTE": "Note (optional)",
+			"REASON": "Reason",
+			"REASON_OPTIONAL": "Reason (optional)",
+			"REASON_REQUIRED": "Enter a reason",
+			"REPLACES": "This replaces what is on record: {{ text }}",
+			"REPEATS": "Trying again here is safe, because it sends the same request. To change something, go back and check first.",
+			"ENDED": "Nothing more is sent from here. Go back to start again.",
+			"BACK": "Go back",
+			"WORKING": "Saving…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Still expected: {{ quantity }}",
+			"QUANTITY": "Arrived",
+			"GOODS": "What happens to it",
+			"TOO_MANY": "At most {{ quantity }} can be received",
+			"NOT_A_QUANTITY": "Enter a quantity, such as 2",
+			"THOUSANDS": "Enter the quantity without thousands separators",
+			"MIXED_HINT": "If only some of an item arrived damaged, receive the sound ones first and the damaged ones in a second step.",
+			"CHOOSE_LOCATION": "Choose a location",
+			"LOCATION_REQUIRED": "Choose where the goods arrived",
+			"NO_LOCATION": "The return names no location, and there is none for you to choose. Ask a colleague who manages the inventory.",
+			"OWN_LOCATION": "Goes to its own location: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Goes to a location of its own",
+			"NOTHING_ARRIVED": "Enter at least one item that arrived",
+			"ALL_RECEIVED": "Nothing more is expected.",
+			"OUTCOME": {
+				"STOCK": "Return to stock",
+				"WRITE_OFF": "Write off",
+				"DAMAGED": "Damaged"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Shipping option",
+			"CHOOSE_OPTION": "Choose an option",
+			"TO": "Goes back to",
+			"TRACKING": "Tracking number (optional)"
+		},
+		"CLAIMS": {
+			"TITLE": "Claims",
+			"ALL_CLAIMS": "All claims",
+			"EMPTY": "No claims yet. A claim appears here when a customer reports a problem with an order.",
+			"REPLACEMENT": "Sent as a replacement",
+			"REFUND_UNFINISHED": "The refund was started but not confirmed. Finishing it does not pay twice.",
+			"FINISH_REFUND": "Finish refund",
+			"CHECK_REFUND": "A refund was started for this claim but not confirmed. Check whether the money went back before you go on. This cannot be undone.",
+			"TYPE": {
+				"REFUND": "Money back",
+				"REPLACE": "Replacement"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Missing item",
+				"WRONG_ITEM": "Wrong item",
+				"PRODUCTION_FAILURE": "Production fault",
+				"DAMAGED": "Damaged",
+				"OTHER": "Other"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "The customer gets this amount back and the claim is closed.",
+				"DONE": "The claim is approved and the refund is recorded."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "The customer gets a replacement. Close the claim once it is sent.",
+				"DONE": "The claim is approved."
+			},
+			"REJECT": {
+				"MESSAGE": "The customer gets nothing for this claim. This cannot be undone.",
+				"DONE": "The claim is rejected."
+			},
+			"CANCEL": {
+				"MESSAGE": "The claim is withdrawn. This cannot be undone.",
+				"DONE": "The claim is canceled."
+			},
+			"CLOSE": {
+				"MESSAGE": "The replacement is sent and nothing is left to do.",
+				"DONE": "The claim is closed."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Exchanges",
+			"ALL_EXCHANGES": "All exchanges",
+			"EMPTY": "No exchanges yet. An exchange appears here when a customer swaps goods for others.",
+			"GOODS_OUT": "Goods going out",
+			"NO_GOODS_OUT": "No goods listed yet",
+			"NEEDS_ITEMS": "It can be approved once it lists the goods going out.",
+			"NEEDS_RETURN": "It can be approved once it is linked to the return that brings the goods back.",
+			"BACKORDER_YES": "Send it later",
+			"BACKORDER_NO": "Do not wait for it",
+			"DIFFERENCE": {
+				"UNKNOWN": "Known once approved",
+				"NONE": "None",
+				"PAYS": "Customer pays {{ amount }}",
+				"GETS_BACK": "Customer gets back {{ amount }}"
+			},
+			"APPROVE": {
+				"MESSAGE": "This works out the price difference. Collecting it or paying it back is a separate step.",
+				"DONE": "The exchange is approved."
+			},
+			"REJECT": {
+				"MESSAGE": "The goods are not exchanged. This cannot be undone.",
+				"DONE": "The exchange is rejected."
+			},
+			"CANCEL": {
+				"MESSAGE": "The exchange is withdrawn. This cannot be undone.",
+				"DONE": "The exchange is canceled."
+			},
+			"CLOSE": {
+				"MESSAGE": "The goods came back, the new ones are sent, and nothing is left to do.",
+				"DONE": "The exchange is closed."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Return reasons",
+			"HINT": "The reasons a return can be filed under. An inactive reason stays on the returns that already name it.",
+			"ADD": "Add reason",
+			"EMPTY": "No reasons yet. Start with the ones customers give most often.",
+			"OFFERED": "Active",
+			"NOT_OFFERED": "Inactive",
+			"EDIT_ONE": "Edit {{ label }}",
+			"ACTIVATE_ONE": "Activate {{ label }}",
+			"DEACTIVATE_ONE": "Deactivate {{ label }}",
+			"ACTIVATED": "{{ label }}: now active.",
+			"DEACTIVATED": "{{ label }}: now inactive.",
+			"ADDED": "{{ label }}: added.",
+			"SAVED": "{{ label }}: saved.",
+			"DIALOG_ADD": "Add return reason",
+			"DIALOG_EDIT": "Edit return reason",
+			"LABEL": "Name",
+			"LABEL_REQUIRED": "Enter a name",
+			"CODE_REQUIRED": "Enter a code",
+			"CODE_HINT": "Reports group returns by this code. It cannot be changed later.",
+			"PARENT": "Part of",
+			"NO_PARENT": "No other reason",
+			"DESCRIPTION": "Description (optional)"
+		},
+		"NOTICE": {
+			"OFF": "Returns are switched off here. An administrator can switch them on under Features in the settings.",
+			"PERMISSION": "You do not have access to this page. Ask an administrator for it.",
+			"NOT_FOUND": "This record does not exist in the selected organization.",
+			"FAILED": "This could not be loaded."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Somebody changed this return in the meantime. The page now shows its latest state. Check it and try again.",
+			"IN_PROGRESS": "This change is still being made. Wait a moment and try again.",
+			"REFUND_PERMISSION": "You are not allowed to give refunds. Ask an administrator for that permission.",
+			"REFUND_UNAVAILABLE": "Payments are not set up here, so no money was given back.",
+			"SHIPPING_UNAVAILABLE": "Shipping is not set up here, so no shipment was created.",
+			"STOCK_UNAVAILABLE": "The inventory is not set up here, so the goods were not received.",
+			"NOT_SAVED": "The change was not made.",
+			"UNCERTAIN": "Something went wrong, so the change may or may not have been made. Go back and check before you try again.",
+			"NO_ANSWER": "There was no answer, so the change may or may not have been made. Check before you try again."
+		}
+	},
+	"TAX_ENGINE": {
+		"MENU": {
+			"CATEGORIES": "Tax categories",
+			"RATES": "Tax rates",
+			"REGIMES": "Tax regimes",
+			"TEST_BENCH": "Tax test bench"
+		},
+		"COMMON": {
+			"NAME": "Name",
+			"CODE": "Code",
+			"DESCRIPTION": "Description",
+			"CATEGORY": "Tax category",
+			"CURRENCY": "Currency",
+			"PRIORITY": "Priority",
+			"ACTIONS": "Actions",
+			"SEARCH": "Search",
+			"SHOW_DELETED": "Show deleted",
+			"IS_DELETED": "Deleted",
+			"NO_MATCH": "Nothing found",
+			"CLEAR": "Clear",
+			"LOADING": "Loading",
+			"SAVE": "Save",
+			"SAVED": "Saved",
+			"CANCEL": "Cancel",
+			"CLOSE": "Close",
+			"EDIT": "Edit",
+			"VIEW": "View",
+			"DELETE": "Delete",
+			"DELETED": "Deleted. You can restore it from this list",
+			"CONFIRM_DELETE": "Delete this?",
+			"KEEP": "Keep",
+			"RECOVER": "Restore",
+			"RECOVERED": "Restored",
+			"RETRY": "Try again",
+			"UNAVAILABLE": "Tax is turned off for this organization",
+			"FORBIDDEN": "You do not have permission to see this page",
+			"LOAD_FAILED": "The tax settings could not be loaded",
+			"SAVE_FAILED": "The change could not be saved"
+		},
+		"ZONE": {
+			"TITLE": "Where it applies",
+			"COUNTRY": "Country",
+			"NOT_SET": "Not set",
+			"ANY_COUNTRY": "Any country",
+			"PROVINCE": "State or province",
+			"PROVINCE_HINT": "Its code, for example QC",
+			"POSTAL_PATTERN": "Postal code pattern",
+			"POSTAL_PATTERN_HINT": "A regular expression for the whole code, for example 10[0-9]{3}",
+			"REGION": "Limited to one region"
+		},
+		"PERIOD": {
+			"TITLE": "When it applies",
+			"STARTS": "First day",
+			"ENDS": "End day",
+			"HINT": "The end day is not included. Days change at midnight UTC",
+			"ALWAYS": "Always",
+			"FROM": "From {{ date }}",
+			"BEFORE": "Before {{ date }}"
+		},
+		"DIRECTION": {
+			"LABEL": "Used on",
+			"SALE": "Sales",
+			"PURCHASE": "Purchases",
+			"BOTH": "Sales and purchases"
+		},
+		"CATEGORIES": {
+			"TITLE": "Tax categories",
+			"SUBTITLE": "What the things you sell and buy are taxed as",
+			"NEW": "New category",
+			"EDIT_TITLE": "Tax category",
+			"CODE_HINT": "Unique in the organization, for example STANDARD",
+			"DEFAULT": "Default category",
+			"DEFAULT_HINT": "Used for items and customers without a category. It replaces the current default",
+			"EMPTY": "No tax categories yet",
+			"EMPTY_HINT": "Create one for each kind of taxation, such as standard, reduced and zero, then add their rates"
+		},
+		"RATES": {
+			"TITLE": "Tax rates",
+			"SUBTITLE": "How much tax is charged, where and from when",
+			"NEW": "New rate",
+			"EDIT_TITLE": "Tax rate",
+			"RATE": "Rate",
+			"AMOUNT_TYPE": "Charged as",
+			"PERCENTAGE": "Percentage",
+			"FIXED": "Fixed amount",
+			"PERCENT": "Rate (%)",
+			"CODE_HINT": "Copied to the tax lines, for example CA-QC-QST",
+			"INCLUSION": "Prices",
+			"INCLUSION_REGION": "As the region sets",
+			"INCLUSION_INCLUDED": "Include this tax",
+			"INCLUSION_EXCLUDED": "Do not include this tax",
+			"PRIORITY_HINT": "Rates that match the same place apply together, the highest number first. Compound rates come after the others, the lowest number first",
+			"DEFAULT": "Default rate, used when no rate matches the destination more closely",
+			"IS_DEFAULT": "Default",
+			"COMPOUND": "Compound, charged on the amount plus the taxes before it",
+			"IS_COMPOUND": "Compound",
+			"LIMITED_TO": "Only in {{ regimes }}",
+			"NO_PLACE": "Nowhere yet",
+			"UNREACHABLE": "This rate never applies as it is. Choose a country, add the province if you use a postal code pattern, or make it the default rate",
+			"EMPTY": "No tax rates yet",
+			"EMPTY_HINT": "Create the tax categories first, then the rates of each one"
+		},
+		"PARTS": {
+			"TITLE": "Parts",
+			"NONE": "Without parts the whole rate is one tax line",
+			"IDLE_SHARE": "In a fixed rate a tax line that is a share of the rate charges nothing. Give it a fixed amount per unit instead",
+			"PART": "Part {{ number }}",
+			"ADD": "Add part",
+			"REMOVE": "Remove",
+			"MOVE_UP": "Move up",
+			"MOVE_DOWN": "Move down",
+			"TYPE": "Kind",
+			"TYPE_TAX": "Tax line",
+			"TYPE_BASE": "Taxable base only",
+			"SHARE": "Share of the rate (%)",
+			"BASE": "Taxed share of the amount (%)",
+			"AMOUNT_TYPE": "Calculated as",
+			"SHARE_OF_RATE": "Share of the rate",
+			"AMOUNT_PER_UNIT": "Fixed amount per unit",
+			"FIXED_AMOUNT": "Amount per unit",
+			"LABEL": "Label on the tax line",
+			"POSTING_KEY": "Posting key",
+			"TOTALS": "Shares add up to {{ positive }}%",
+			"TOTALS_SIGNED": "Shares add up to {{ positive }}% and {{ negative }}%"
+		},
+		"REGIMES": {
+			"TITLE": "Tax regimes",
+			"SUBTITLE": "Rates for certain customers or destinations, next to the general ones",
+			"NEW": "New regime",
+			"EDIT_TITLE": "Tax regime",
+			"CODE_HINT": "Unique in the organization, for example EXPORT",
+			"PRIORITY_HINT": "Decides between regimes that match the same place, the highest number wins",
+			"RATES": "Rates",
+			"RATES_HINT": "Rates that are in no regime are considered for documents in this one too",
+			"CONFIRM_DELETE": "Delete this? Rates that are only in this regime then apply to no document",
+			"NARROWED": "These rates are in no regime now. Once saved, they apply only to documents of their regimes: {{ rates }}",
+			"REQUIRES_REGISTRATION": "Only for customers and vendors with a tax registration number",
+			"REGISTERED_ONLY": "With a tax registration number",
+			"ASSIGNED_ONLY": "Only where assigned",
+			"UNREACHABLE": "No destination selects this regime. It applies only to customers and vendors it is assigned to",
+			"EMPTY": "No tax regimes yet",
+			"EMPTY_HINT": "Without regimes every document uses the general rates"
+		},
+		"TEST_BENCH": {
+			"TITLE": "Tax test bench",
+			"SUBTITLE": "How a sale or purchase would be taxed with the current settings. Nothing is saved",
+			"DOCUMENT": "Document",
+			"DEFAULT_CATEGORY": "Default category",
+			"SIDE": "Kind of document",
+			"SALE": "Sale",
+			"PURCHASE": "Purchase",
+			"AMOUNT": "Amount",
+			"QUANTITY": "Quantity",
+			"QUANTITY_HINT": "Used by fixed amounts per unit",
+			"DATE": "Date",
+			"DATE_HINT": "Now, if empty",
+			"PARTY": "Customer or vendor",
+			"POSTAL_CODE": "Postal code",
+			"REGIME": "Tax regime",
+			"REGIME_BY_DESTINATION": "Selected by destination",
+			"REGISTERED": "Has a tax registration number",
+			"PRICES_INCLUDE_TAX": "Prices in this region include tax",
+			"ASK": "Calculate",
+			"NO_ANSWER": "No answer came back. Try again",
+			"NO_REGIME": "No regime applies, so only the general rates are used",
+			"CALCULATION": "Calculation",
+			"CALCULATION_NOTE": "Chooses from the rates of the regime above, if any, and the general rates",
+			"NET": "Net",
+			"TAX": "Tax",
+			"GROSS": "Total",
+			"TAX_LINE": "Tax line",
+			"TAXED_AMOUNT": "Taxed amount",
+			"GENERAL_RATES": "General rates",
+			"GENERAL_RATES_NOTE": "This list does not take the regime into account: rates that belong to a regime are missing from it. The calculation above considers them",
+			"MATCHED_BY": "Matched by"
+		},
+		"MATCH": {
+			"COUNTRY_PROVINCE_POSTAL": "Country, province and postal code",
+			"COUNTRY_PROVINCE": "Country and province",
+			"COUNTRY": "Country",
+			"REGION": "Region",
+			"DEFAULT": "Default rate",
+			"PARTY_OVERRIDE": "Chosen directly"
+		},
+		"ERRORS": {
+			"REQUIRED": "Fill in this field",
+			"NOT_ALLOWED": "You do not have permission for this",
+			"HALF_SAVED": "Only a part of the change was saved. Check the fields and save again",
+			"CHECK_FIELDS": "Check the marked fields",
+			"PRIORITY": "Enter a whole number, 0 or more",
+			"WINDOW": "The end day must be after the first day",
+			"PATTERN": "This is not a valid pattern",
+			"PERCENT": "Enter 0 or more, with at most 4 decimals",
+			"SHARE": "Enter a share other than 0, with at most 6 decimals",
+			"BASE": "Enter more than 0, with at most 4 decimals",
+			"FIXED_AMOUNT": "Enter an amount with at most 6 decimals",
+			"CURRENCY": "Choose a currency",
+			"QUANTITY": "Enter more than 0",
+			"PARTS": "Check the marked parts",
+			"POSITIVE_SHARES": "The positive shares of the tax lines must add up to 100%",
+			"NEGATIVE_SHARES": "The negative shares of the tax lines must add up to -100%",
+			"FIXED_PART": "A fixed rate needs at least one part with a fixed amount",
+			"REGIME_RATES": "Choose at least one rate",
+			"CODE_TAKEN": "Another record already uses this code. Change that one first, then restore this one",
+			"DEFAULT_TAKEN": "Another category is the default now. Turn that off first, then restore this one"
+		}
 	}
 }

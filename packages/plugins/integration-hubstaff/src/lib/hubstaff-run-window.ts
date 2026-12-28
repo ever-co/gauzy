@@ -1,11 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { HubstaffSyncMode, IHubstaffSyncState } from '@gauzy/contracts';
+import { HUBSTAFF_RUN_MAX_DAYS, HubstaffSyncMode, IHubstaffSyncState } from '@gauzy/contracts';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
-
-/** The longest range one run imports, in days: about three months. */
-export const HUBSTAFF_RUN_MAX_DAYS = 92;
 
 /** What a run reads: its days, and whether it reads the tasks of every project. */
 export interface IHubstaffRunWindow {

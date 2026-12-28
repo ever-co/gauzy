@@ -1,0 +1,44 @@
+.submit {
+  margin-bottom: 1.5rem;
+}
+
+.answer {
+  margin-bottom: 1.5rem;
+}
+
+.answer .note {
+  margin: 0 0 0.75rem;
+}
+
+.answer .value {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--text-basic-color);
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 0.25rem 2rem;
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+
+  dt {
+    font-weight: 400;
+    color: var(--text-hint-color);
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+    color: var(--text-basic-color);
+  }
+
+  .total {
+    font-weight: 500;
+    color: var(--text-basic-color);
+  }
+}

@@ -41,9 +41,10 @@
   `@gauzy/core` through `packages/core/src/lib/database/index.ts`; no copy in the plugin. Test: helper spec
   `packages/core/src/lib/database/migration-helpers.spec.ts` on SQLite (dialect, quoting, `hasColumn`, `hasIndex`; the
   advisory lock is a no-op off PostgreSQL). (PR #12222, cfd1786095)
-- [ ] **T5** (parallel). Menu entry and route guard for `FEATURE_PURCHASING` in the Angular shell registration; the
-  existing controllers already carry `@FeatureFlag`. Files: `apps/gauzy/src/app/pages/pages.routes.ts`,
-  `apps/gauzy/src/app/pages/purchasing-feature.guard.ts`. Test: guard spec (flag off → hidden and refused).
+- [x] **T5** (parallel). Menu entry and route guard for `FEATURE_PURCHASING` in the Angular shell registration; the
+  existing controllers already carry `@FeatureFlag`. Files: `ui/purchasing-ui.plugin.ts`,
+  `ui/guards/purchasing-feature.guard.ts` (the plugin registers the route itself, so the guard lives with it and
+  `apps/gauzy/src/app/pages` is unchanged). Test: guard spec (flag off → hidden and refused).
 - [ ] **T6**. Entity columns on `purchase-order.entity.ts`, `purchase-order-line.entity.ts`, `goods-receipt.entity.ts`,
   `goods-receipt-line.entity.ts`, `vendor-product-term.entity.ts`; migration `AddProcurementColumns` with SQLite
   rebuilds; `returns` plugin migration `AddReturnReasonAppliesTo`. Files:
@@ -204,13 +205,16 @@
 
 ## Phase 3 — UI surfaces
 
-- [ ] **T36**. `packages/plugins/purchasing-ui` scaffold (lazy module, menu, routes, i18n keys in every locale; the
+- [x] **T36**. `packages/plugins/purchasing-ui` scaffold (lazy module, menu, routes, i18n keys in every locale; the
   catalogue link `pages/purchasing/purchase-orders` kept). Files: `ui/purchasing-ui.plugin.ts`, `ui/purchasing.routes.ts`,
   `packages/ui-core/i18n/assets/i18n/*.json`. Test: rendering spec.
-- [ ] **T37**. Pages: purchase orders (list, form, lifecycle actions, flow), receipts, vendor terms. Files:
+- [x] **T37**. Pages: purchase orders (list, form, lifecycle actions, flow), receipts, vendor terms. Files:
   `ui/purchase-orders/purchase-order-list.component.ts`, `ui/purchase-orders/purchase-order-form.component.ts`,
-  `ui/receipts/goods-receipt-list.component.ts`, `ui/vendor-terms/vendor-terms.component.ts`,
+  `ui/receipts/goods-receipt-list.component.ts`, `ui/vendor-terms/vendor-term-list.component.ts`,
   `ui/services/purchasing-api.service.ts`. Test: component specs.
+  Over the routes that exist today. Not on the pages yet: the dates those routes refuse in a request body (the expected
+  date of an order that is edited or confirmed, the day of a receipt, the validity window of a vendor term), the unit of
+  an order line, the buyer, and the bin, cost and over-delivery allowance of a receipt line.
 - [ ] **T38**. Vendor page tabs through the slot registry (procurement fields, contacts, holds). Files:
   `ui/vendor-tabs/vendor-procurement-tab.component.ts`, `ui/vendor-tabs/vendor-contacts-tab.component.ts`,
   `ui/vendor-tabs/vendor-holds-tab.component.ts`, on `apps/gauzy/src/app/pages/vendors/vendors.component.ts`. Test:

@@ -1,0 +1,291 @@
+<p class="back">
+	<a [routerLink]="jobsLink" data-test="back">{{ 'ADMIN_CONSOLE.JOB.ALL_JOBS' | translate }}</a>
+</p>
+
+<ngx-admin-notice
+	[refusal]="jobRead.refusal()"
+	[loading]="jobRead.loading() && !jobRead.answer()"
+	(retry)="load()"
+></ngx-admin-notice>
+
+@if (jobRead.answer(); as job) {
+	<div class="page-header">
+		<div>
+			<h5 class="page-title" data-test="job-name">{{ nameOf(job) }}</h5>
+			<p class="hint mono">{{ job.jobId }}</p>
+		</div>
+		<div class="actions">
+			<button nbButton size="small" status="basic" type="button" data-test="refresh" (click)="load()">
+				{{ 'BUTTONS.REFRESH' | translate }}
+			</button>
+			@if (access.canManageJobs()) {
+				<button
+					nbButton
+					size="small"
+					status="basic"
+					type="button"
+					data-test="toggle-pause"
+					(click)="togglePause(job)"
+				>
+					{{ (job.control.paused ? 'ADMIN_CONSOLE.JOB.RESUME' : 'ADMIN_CONSOLE.JOB.PAUSE') | translate }}
+				</button>
+				<button nbButton size="small" status="primary" type="button" data-test="run-now" (click)="runNow(job)">
+					{{ 'ADMIN_CONSOLE.JOB.RUN' | translate }}
+				</button>
+			}
+		</div>
+	</div>
+
+	<dl class="facts" data-test="facts">
+		<div>
+			<dt>{{ 'ADMIN_CONSOLE.STATE' | translate }}</dt>
+			<dd>
+				@if (job.control.paused) {
+					<ngx-admin-status tone="warn">{{ 'ADMIN_CONSOLE.JOBS.PAUSED' | translate }}</ngx-admin-status>
+				} @else if (job.summary?.lastStatus; as last) {
+					<ngx-admin-status [tone]="runTone(last)">{{ statusKey(last) | translate }}</ngx-admin-status>
+				} @else {
+					<ngx-admin-status>{{
+						(job.summary ? 'ADMIN_CONSOLE.JOBS.NEVER_RAN' : 'ADMIN_CONSOLE.JOBS.NOT_KNOWN') | translate
+					}}</ngx-admin-status>
+				}
+				@if (job.pendingRunRequest) {
+					<div class="sub" data-test="run-requested">
+						{{ 'ADMIN_CONSOLE.JOBS.RUN_REQUESTED' | translate }}
+					</div>
+				}
+			</dd>
+		</div>
+		<div>
+			<dt>{{ 'ADMIN_CONSOLE.JOBS.SCHEDULE' | translate }}</dt>
+			<dd>
+				@if (format.interval(job.summary?.scheduleDeclared); as interval) {
+					{{ 'ADMIN_CONSOLE.JOBS.EVERY' | translate: { interval } }}
+				} @else if (job.summary?.scheduleDeclared; as cron) {
+					<span class="mono" dir="ltr">{{ cron }}</span>
+				} @else {
+					{{ 'ADMIN_CONSOLE.JOBS.NO_SCHEDULE' | translate }}
+				}
+			</dd>
+		</div>
+		<div>
+			<dt>{{ 'ADMIN_CONSOLE.JOBS.NEXT_RUN' | translate }}</dt>
+			<dd>{{ job.control.paused ? '–' : format.dateTime(job.summary?.nextRunAt) }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'ADMIN_CONSOLE.JOBS.LAST_RUN' | translate }}</dt>
+			<dd>{{ format.dateTime(job.summary?.lastRunAt) }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'ADMIN_CONSOLE.JOBS.FAILED_14D' | translate }}</dt>
+			<dd data-test="failed-runs">
+				@if (failed(); as runs) {
+					{{ 'ADMIN_CONSOLE.JOBS.FAILED_OF_RUNS' | translate: runs }}
+				} @else {
+					–
+				}
+			</dd>
+		</div>
+		<div>
+			<dt>{{ 'ADMIN_CONSOLE.JOBS.FAILURES_IN_A_ROW' | translate }}</dt>
+			<dd>{{ format.number(job.summary?.consecutiveFailures) }}</dd>
+		</div>
+		@if (job.summary?.ownerPlugin; as owner) {
+			<div>
+				<dt>{{ 'ADMIN_CONSOLE.JOBS.PLUGIN' | translate }}</dt>
+				<dd>{{ owner }}</dd>
+			</div>
+		}
+		@if (job.control.reason; as reason) {
+			<div class="wide" data-test="control">
+				<dt>
+					{{
+						(job.control.paused ? 'ADMIN_CONSOLE.JOB.PAUSE_REASON' : 'ADMIN_CONSOLE.JOB.RESUME_REASON')
+							| translate
+					}}
+				</dt>
+				<dd>
+					{{ reason }}
+					<div class="sub">
+						@if (job.control.changedById; as changedById) {
+							{{ access.operatorKey(changedById) | translate }},
+						}
+						{{ format.dateTime(job.control.updatedAt) }}
+					</div>
+				</dd>
+			</div>
+		}
+	</dl>
+
+	<section class="section">
+		<h6 class="section-title">{{ 'ADMIN_CONSOLE.CHART.TITLE' | translate }}</h6>
+		<ngx-admin-notice
+			[refusal]="chartRead.refusal()"
+			[loading]="chartRead.loading() && !chartRead.answer()"
+			(retry)="loadChart()"
+		></ngx-admin-notice>
+		@if (chart(); as runs) {
+			<ngx-admin-run-chart [chart]="runs"></ngx-admin-run-chart>
+		}
+	</section>
+
+	<section class="section">
+		<h6 class="section-title">{{ 'ADMIN_CONSOLE.RUNS.TITLE' | translate }}</h6>
+		<div class="filters" role="search" [attr.aria-label]="'ADMIN_CONSOLE.FILTERS.LABEL' | translate">
+			<label class="field">
+				{{ 'ADMIN_CONSOLE.STATE' | translate }}
+				<nb-select
+					size="small"
+					data-test="status"
+					[selected]="status()"
+					(selectedChange)="status.set($event); applyFilters()"
+				>
+					<nb-option value="">{{ 'ADMIN_CONSOLE.FILTERS.ANY' | translate }}</nb-option>
+					@for (one of statuses; track one) {
+						<nb-option [value]="one">{{ statusKey(one) | translate }}</nb-option>
+					}
+				</nb-select>
+			</label>
+			<label class="field">
+				{{ 'ADMIN_CONSOLE.RUNS.TRIGGER' | translate }}
+				<nb-select
+					size="small"
+					data-test="trigger"
+					[selected]="trigger()"
+					(selectedChange)="trigger.set($event); applyFilters()"
+				>
+					<nb-option value="">{{ 'ADMIN_CONSOLE.FILTERS.ANY' | translate }}</nb-option>
+					@for (one of triggers; track one) {
+						<nb-option [value]="one">{{ triggerKey(one) | translate }}</nb-option>
+					}
+				</nb-select>
+			</label>
+			<label class="field">
+				{{ 'ADMIN_CONSOLE.FILTERS.FROM' | translate }}
+				<input
+					nbInput
+					fieldSize="small"
+					type="date"
+					name="from"
+					data-test="from"
+					[ngModel]="from()"
+					(ngModelChange)="from.set($event); applyFilters()"
+				/>
+			</label>
+			<label class="field">
+				{{ 'ADMIN_CONSOLE.FILTERS.TO' | translate }}
+				<input
+					nbInput
+					fieldSize="small"
+					type="date"
+					name="to"
+					data-test="to"
+					[ngModel]="to()"
+					(ngModelChange)="to.set($event); applyFilters()"
+				/>
+			</label>
+			@if (hasFilters()) {
+				<button nbButton ghost size="small" type="button" data-test="clear-filters" (click)="clearFilters()">
+					{{ 'BUTTONS.CLEAR' | translate }}
+				</button>
+			}
+		</div>
+
+		<ngx-admin-notice
+			[refusal]="runsRead.refusal()"
+			[loading]="runsRead.loading() && !runsRead.answer()"
+			(retry)="loadRuns()"
+		></ngx-admin-notice>
+
+		@if (runsRead.answer(); as page) {
+			@if (page.items.length) {
+				<div
+					class="table-panel"
+					role="region"
+					tabindex="0"
+					[class.busy]="runsRead.loading()"
+					[attr.aria-label]="'ADMIN_CONSOLE.RUNS.TITLE' | translate"
+				>
+					<table class="console-table" data-test="runs">
+						<thead>
+							<tr>
+								<th scope="col">{{ 'ADMIN_CONSOLE.STARTED' | translate }}</th>
+								<th scope="col">{{ 'ADMIN_CONSOLE.STATE' | translate }}</th>
+								<th scope="col">{{ 'ADMIN_CONSOLE.RUNS.TRIGGER' | translate }}</th>
+								<th scope="col" class="num">{{ 'ADMIN_CONSOLE.RUNS.ATTEMPT' | translate }}</th>
+								<th scope="col" class="num">{{ 'ADMIN_CONSOLE.RUNS.DURATION' | translate }}</th>
+								<th scope="col">{{ 'ADMIN_CONSOLE.PROCESS' | translate }}</th>
+								<th scope="col">
+									<span class="visually-hidden">{{ 'ADMIN_CONSOLE.DETAILS' | translate }}</span>
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							@for (run of page.items; track run.id) {
+								@let isOpen = openRunId() === run.id;
+								<tr [attr.data-test]="'run-' + run.id">
+									<td class="nowrap">{{ format.dateTime(run.startedAt) }}</td>
+									<td>
+										<ngx-admin-status [tone]="runTone(run.status)">{{
+											statusKey(run.status) | translate
+										}}</ngx-admin-status>
+									</td>
+									<td>
+										{{ triggerKey(run.trigger) | translate }}
+										@if (run.requestedById; as requestedById) {
+											<div class="sub">{{ access.operatorKey(requestedById) | translate }}</div>
+										}
+									</td>
+									<td class="num">{{ format.number(run.attemptCount) }}</td>
+									<td class="num">{{ format.duration(run.durationMs) }}</td>
+									<td class="mono">{{ run.nodeId ?? '–' }}</td>
+									<td class="row-actions">
+										@if (hasDetails(run)) {
+											<button
+												nbButton
+												ghost
+												size="tiny"
+												type="button"
+												[attr.aria-expanded]="isOpen"
+												[attr.aria-controls]="isOpen ? 'run-details-' + run.id : null"
+												(click)="toggleRun(run)"
+											>
+												{{ 'ADMIN_CONSOLE.DETAILS' | translate }}
+											</button>
+										}
+									</td>
+								</tr>
+								@if (isOpen) {
+									<tr class="details" [id]="'run-details-' + run.id" data-test="run-details">
+										<td colspan="7">
+											@if (run.lastError; as error) {
+												<span class="sub">{{ 'ADMIN_CONSOLE.ERROR' | translate }}</span>
+												<pre class="excerpt" dir="ltr" tabindex="0">{{ error }}</pre>
+											}
+											@if (hasCounters(run)) {
+												<span class="sub">{{ 'ADMIN_CONSOLE.RUNS.COUNTERS' | translate }}</span>
+												<pre class="excerpt" dir="ltr" tabindex="0">{{
+													run.metadata | json
+												}}</pre>
+											}
+										</td>
+									</tr>
+								}
+							}
+						</tbody>
+					</table>
+				</div>
+			} @else {
+				<p class="empty" data-test="runs-empty">
+					{{ (hasFilters() ? 'ADMIN_CONSOLE.FILTERS.NO_MATCH' : 'ADMIN_CONSOLE.RUNS.EMPTY') | translate }}
+				</p>
+			}
+			<ngx-admin-pager
+				[total]="page.total"
+				[offset]="page.offset"
+				[limit]="pageSize"
+				(move)="goTo($event)"
+			></ngx-admin-pager>
+		}
+	</section>
+}

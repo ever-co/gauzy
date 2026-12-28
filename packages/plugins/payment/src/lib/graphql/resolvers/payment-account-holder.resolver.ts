@@ -298,7 +298,7 @@ export class PaymentAccountHolderResolver {
 
 				return instruments.items;
 			},
-			{ resource: 'PaymentAccountHolder', field: 'methodTokens' }
+			{ resource: 'PaymentAccountHolder', field: 'methodTokens', record: holder }
 		);
 	}
 }

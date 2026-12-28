@@ -1,0 +1,145 @@
+<a class="back" data-test="back" [routerLink]="home">{{ 'RETURNS.CLAIMS.ALL_CLAIMS' | translate }}</a>
+
+<div role="status">
+	@if (page.outcomeKey(); as key) {
+		<p class="outcome" data-test="outcome">{{ key | translate }}</p>
+	}
+</div>
+
+<ngx-returns-notice
+	[refusal]="page.read.refusal()"
+	[loading]="page.read.loading() && !page.read.answer()"
+	(retry)="page.load()"
+></ngx-returns-notice>
+
+@if (page.read.answer(); as claim) {
+	<div class="page-header">
+		<div>
+			<h5 class="page-title">{{ claim.number }}</h5>
+			<ngx-returns-status class="state" [status]="claim.status"></ngx-returns-status>
+			@if (refundUnfinished()) {
+				<p class="hint" data-test="refund-unfinished">{{ 'RETURNS.CLAIMS.REFUND_UNFINISHED' | translate }}</p>
+			}
+		</div>
+		@if (actions().length) {
+			<div class="actions" data-test="actions">
+				@for (action of actions(); track action) {
+					<button
+						nbButton
+						size="small"
+						type="button"
+						[status]="action === 'approve' ? 'primary' : 'basic'"
+						[attr.data-test]="'action-' + action"
+						(click)="start(action)"
+					>
+						{{
+							(action === 'approve' && refundUnfinished()
+								? 'RETURNS.CLAIMS.FINISH_REFUND'
+								: 'RETURNS.ACTIONS.' + action.toUpperCase() + '.BUTTON'
+							) | translate
+						}}
+					</button>
+				}
+			</div>
+		}
+	</div>
+
+	<dl class="facts" data-test="facts">
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.ASKS_FOR' | translate }}</dt>
+			<dd data-test="type">{{ 'RETURNS.CLAIMS.TYPE.' + claim.type | translate }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.ORDER' | translate }}</dt>
+			<dd data-test="order">{{ page.order()?.number ?? '–' }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.CUSTOMER' | translate }}</dt>
+			<dd data-test="customer">{{ page.order()?.customer ?? '–' }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.REFUND' | translate }}</dt>
+			<dd data-test="refund">{{ format.money(claim.refundAmount, claim.currency) }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.CREATED_ON' | translate }}</dt>
+			<dd>{{ format.dateTime(claim.createdAt) }}</dd>
+		</div>
+		@if (claim.canceledAt) {
+			<div>
+				<dt>{{ 'RETURNS.FIELDS.CANCELED_ON' | translate }}</dt>
+				<dd>{{ format.dateTime(claim.canceledAt) }}</dd>
+			</div>
+		}
+		@if (claim.return; as linked) {
+			<div>
+				<dt>{{ 'RETURNS.FIELDS.RETURN' | translate }}</dt>
+				<dd data-test="return">
+					@if (canOpenReturns()) {
+						<a [routerLink]="[returns, linked.id]">{{ linked.number }}</a>
+					} @else {
+						{{ linked.number }}
+					}
+				</dd>
+			</div>
+		}
+		@if (claim.reason) {
+			<div class="wide">
+				<dt>{{ 'RETURNS.FIELDS.EXPLANATION' | translate }}</dt>
+				<dd data-test="explanation">{{ claim.reason }}</dd>
+			</div>
+		}
+		@if (claim.note) {
+			<div class="wide">
+				<dt>{{ 'RETURNS.FIELDS.NOTE' | translate }}</dt>
+				<dd data-test="note">{{ claim.note }}</dd>
+			</div>
+		}
+	</dl>
+
+	<h6 class="section-title">{{ 'RETURNS.DETAIL.ITEMS' | translate }}</h6>
+	<div
+		class="table-panel"
+		role="region"
+		tabindex="0"
+		[class.busy]="page.read.loading()"
+		[attr.aria-label]="'RETURNS.DETAIL.ITEMS' | translate"
+	>
+		<table class="returns-table" data-test="lines">
+			<thead>
+				<tr>
+					<th scope="col">{{ 'RETURNS.FIELDS.ITEM' | translate }}</th>
+					<th scope="col">{{ 'RETURNS.FIELDS.PROBLEM' | translate }}</th>
+					<th scope="col" class="num">{{ 'RETURNS.FIELDS.QUANTITY' | translate }}</th>
+				</tr>
+			</thead>
+			<tbody>
+				@for (line of claim.lines; track line.id) {
+					@let named = page.item(line);
+					<tr [attr.data-test]="'line-' + line.id">
+						<th scope="row">
+							<span class="name">{{
+								named?.title ?? ('RETURNS.DETAIL.ITEM_NUMBER' | translate: { number: $index + 1 })
+							}}</span>
+							@if (named?.sku) {
+								<span class="sub">{{ named?.sku }}</span>
+							}
+						</th>
+						<td>
+							{{
+								(line.isAdditionalItem
+									? 'RETURNS.CLAIMS.REPLACEMENT'
+									: 'RETURNS.CLAIMS.PROBLEM.' + line.reason
+								) | translate
+							}}
+							@if (line.note) {
+								<span class="sub">{{ line.note }}</span>
+							}
+						</td>
+						<td class="num">{{ format.quantity(line.quantity) }}</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}

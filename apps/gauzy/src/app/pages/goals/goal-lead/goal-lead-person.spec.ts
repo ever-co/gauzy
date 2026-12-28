@@ -1,5 +1,5 @@
 import { IEmployee, IOrganization, IOrganizationTeam, ITimeLog, RolesEnum } from '@gauzy/contracts';
-import { goalLeadPerson } from './goal-lead-person';
+import { goalLeadPerson, managesInTeams } from './goal-lead-person';
 
 const lead = { id: 'lead', user: { name: 'Lead Name', email: 'lead@example.com' }, isOnline: true } as IEmployee;
 const organization = { defaultStartTime: '09:00', defaultEndTime: '17:00' } as IOrganization;
@@ -81,5 +81,35 @@ describe('goalLeadPerson', () => {
 		const overnight = { defaultStartTime: '22:00', defaultEndTime: '06:00' } as IOrganization;
 		const { day } = goalLeadPerson(lead, { logs: [log({ duration: 7200 })], teams: [] }, access, overnight);
 		expect(day).toMatchObject({ workPeriod: 28800, workdayShare: 25 });
+	});
+});
+
+describe('managesInTeams', () => {
+	const manager = { employeeId: 'manager', isManager: true };
+	const member = { employeeId: 'lead' };
+	const teamOf = (...members: object[]) => ({ id: '1', members }) as unknown as IOrganizationTeam;
+
+	it('takes a team with both on it, managed by the one', () => {
+		expect(managesInTeams([teamOf(manager), teamOf(manager, member)], 'manager', 'lead')).toBe(true);
+	});
+
+	it.each([
+		['the teams are not read', []],
+		['they share no team', [teamOf(manager), teamOf(member)]],
+		['they are only a member', [teamOf({ employeeId: 'manager' }, member)]],
+		[
+			'they hold the role without the flag',
+			[teamOf({ employeeId: 'manager', role: { name: RolesEnum.MANAGER } }, member)]
+		],
+		['their own membership ended', [teamOf({ ...manager, isActive: false }, member)]],
+		["the other's membership is archived", [teamOf(manager, { ...member, isArchived: true })]],
+		['a team came without its members', [{ id: '1' } as IOrganizationTeam]]
+	])('refuses when %s', (_, teams) => {
+		expect(managesInTeams(teams, 'manager', 'lead')).toBe(false);
+	});
+
+	it('refuses a caller without an employee', () => {
+		const teams = [teamOf({ isManager: true }, member)];
+		expect(managesInTeams(teams, undefined, 'lead')).toBe(false);
 	});
 });

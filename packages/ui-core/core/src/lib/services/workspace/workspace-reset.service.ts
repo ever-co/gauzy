@@ -127,7 +127,10 @@ export class WorkspaceResetService implements OnDestroy {
 		// Clean up time tracking and timesheet filters
 		if (this.store.user?.employee) {
 			if (this.timeTrackerService.running) {
-				if (this.timeTrackerService.timerSynced.isExternalSource) {
+				if (!this.timeTrackerService.webTimerAllowed) {
+					// The web timer is off: what runs may be another app's timer, so only this page's clock stops
+					this.timeTrackerService.turnOffTimer();
+				} else if (this.timeTrackerService.timerSynced.isExternalSource) {
 					this.timeTrackerService.remoteToggle();
 				} else {
 					await this.timeTrackerService.toggle();

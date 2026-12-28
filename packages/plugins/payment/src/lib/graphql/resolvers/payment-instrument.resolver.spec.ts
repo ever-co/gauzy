@@ -411,6 +411,24 @@ describe('PaymentMethodTokenResolver — the gate on the stored reference (17 §
 		});
 	});
 
+	it('names the record each gated field belongs to, for the field rules that depend on its values', async () => {
+		const guard = jest.spyOn(FieldVisibility.prototype, 'guard');
+		const { tokenResolver, accountResolver } = surfaces([
+			PaymentPermission.PAYMENT_METHOD_TOKENS_CHARGE,
+			PaymentPermission.PAYMENT_METHOD_TOKENS_VIEW
+		]);
+		const holder = { id: HOLDER } as never;
+
+		await tokenResolver.token(instrument);
+		await accountResolver.methodTokens(holder);
+
+		expect(guard.mock.calls.map(([, , options]) => options)).toEqual([
+			{ resource: 'PaymentMethodToken', field: 'token', record: instrument },
+			{ resource: 'PaymentAccountHolder', field: 'methodTokens', record: holder }
+		]);
+		guard.mockRestore();
+	});
+
 	it('never carries the reference in a list, for any caller', async () => {
 		const { tokenResolver, accountResolver } = surfaces([
 			PaymentPermission.PAYMENT_METHOD_TOKENS_CHARGE,

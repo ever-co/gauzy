@@ -69,7 +69,7 @@ export class JitsuService {
 	}
 }
 
-/** Whether a URL carries a `token` / `code` parameter (what {@link redactUrlSecrets} would redact). */
+/** Whether a URL carries a `token` / `code` / `jwt` parameter (what {@link redactUrlSecrets} would redact). */
 function carriesUrlSecret(url: string): boolean {
 	return !!url && redactUrlSecrets(url) !== url;
 }

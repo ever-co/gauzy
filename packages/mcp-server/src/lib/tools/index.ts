@@ -16,6 +16,7 @@ export * from './key-results';
 export * from './merchants';
 export * from './organization-contact';
 export * from './payments';
+export * from './payroll-processing';
 export * from './pipelines';
 export * from './pricing';
 export * from './product-categories';

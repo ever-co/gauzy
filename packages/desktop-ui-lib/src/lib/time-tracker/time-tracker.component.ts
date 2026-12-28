@@ -15,6 +15,7 @@ import {
 import { DomSanitizer } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import {
+	FeatureEnum,
 	IOrganization,
 	IOrganizationTeam,
 	ITask,
@@ -22,6 +23,7 @@ import {
 	ITimeLog,
 	ITimeSlot,
 	ITimeSlotTimeLogs,
+	IUser,
 	ORGANIZATION_CONTACT_CREATE_PERMISSIONS,
 	PermissionsEnum,
 	TaskStatusEnum,
@@ -2431,9 +2433,13 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			// Asked when the read fails: a read that applied while this one waited counts
 			const keepApplied = () => !!options?.fresh || this._settingsReads.appliedFor(this._store.organizationId);
 			const applies = this._settingsReads.begin(() => this._store.organizationId);
+			let isStoredUser = false;
 			const res: any = await readTimerSettings(
 				() => this.timeTrackerService.getUserDetail({ fresh: options?.fresh }),
-				() => this._store.user,
+				() => {
+					isStoredUser = true;
+					return this._store.user;
+				},
 				{
 					keepApplied,
 					offline: this._isOffline,
@@ -2482,7 +2488,9 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 					inactivityTimeLimit: res.employee.organization.inactivityTimeLimit,
 					allowTrackInactivity: res.employee.organization.allowTrackInactivity,
 					isRemoveIdleTime: res.employee.organization.isRemoveIdleTime,
-					allowScreenshotCapture: isAllowScreenCapture
+					allowScreenshotCapture: isAllowScreenCapture,
+					// The user stored at sign-in may be older than the last read: what that one said stays then
+					...(!isStoredUser && this._timeTrackingControlsOf(res))
 				});
 				const enforced = res.employee.organization.enforced;
 				const settings = {
@@ -2507,6 +2515,23 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 		} catch (error) {
 			console.log('[User Error]: ', error);
 		}
+	}
+
+	/**
+	 * Whether the organization has the time tracking controls, and whether it measures activity levels: always without
+	 * the controls. Nothing for a user read without their features (that read failed): what the main process stored last
+	 * applies then.
+	 */
+	private _timeTrackingControlsOf(user: IUser): { timeTrackingControls?: boolean; measureActivityLevel?: boolean } {
+		if (!user.tenant?.featureOrganizations) {
+			return {};
+		}
+		this._store.setFeaturesOf(user);
+		const timeTrackingControls = this._store.hasFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+		return {
+			timeTrackingControls,
+			measureActivityLevel: !timeTrackingControls || user.employee.organization.measureActivityLevel !== false
+		};
 	}
 
 	public showImage(): void {
@@ -2760,6 +2785,7 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			keyboard,
 			mouse,
 			system: overall,
+			activityMeasured,
 			startedAt,
 			activities,
 			timeLogId,
@@ -2770,9 +2796,12 @@ export class TimeTrackerComponent implements OnInit, AfterViewInit {
 			employeeId: employeeId ?? user?.employee?.id,
 			projectId: projectId ?? null,
 			duration: duration ?? 0,
-			keyboard: keyboard ?? 0,
-			mouse: mouse ?? 0,
-			overall: overall ?? null,
+			// A slot tracked while the organization measures no activity levels is sent, and stored offline, without them
+			...(activityMeasured !== false && {
+				keyboard: keyboard ?? 0,
+				mouse: mouse ?? 0,
+				overall: overall ?? null
+			}),
 			startedAt: startedAt ?? null,
 			activities: activities ?? [],
 			timeLogId: timeLogId ?? null,

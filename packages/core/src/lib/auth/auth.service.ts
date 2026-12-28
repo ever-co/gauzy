@@ -98,6 +98,7 @@ import { PasswordResetCreateCommand, PasswordResetGetCommand } from './../passwo
 import { TypeOrmPasswordResetRepository } from './../password-reset/repository/type-orm-password-reset.repository';
 import { MikroOrmPasswordResetRepository } from './../password-reset/repository/mikro-orm-password-reset.repository';
 import { RoleService } from './../role/role.service';
+import { contributedVerdict } from './../role/authorization-state-contributor';
 import { isDeactivatedEmployee } from './deactivated-employee';
 import { isPlaceholderAccount } from './placeholder-account';
 import { EmailConfirmationService } from './email-confirmation.service';
@@ -2155,6 +2156,16 @@ export class AuthService extends SocialAuthService {
 				if (permissions.length === 0) {
 					return false;
 				}
+			}
+
+			// What a contributor (`AUTHORIZATION_STATE_CONTRIBUTORS`) added or left out is not in the role's rows
+			const contribution = RequestContext.currentUser()?.permissionContribution;
+			if (contribution) {
+				const verdict = contributedVerdict(permissions, contribution);
+				if (typeof verdict === 'boolean') {
+					return verdict;
+				}
+				permissions = verdict;
 			}
 
 			// Get the current role ID from the request context

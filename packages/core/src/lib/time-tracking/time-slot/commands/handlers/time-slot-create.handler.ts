@@ -6,10 +6,14 @@ import { TimeSlotCreateCommand } from './../time-slot-create.command';
 import { RequestContext } from './../../../../core/context';
 import { TimeSlot } from './../../../../core/entities/internal';
 import { TypeOrmTimeSlotRepository } from '../../repository/type-orm-time-slot.repository';
+import { ActivityMeasurement } from '../../activity-measurement';
 
 @CommandHandler(TimeSlotCreateCommand)
 export class TimeSlotCreateHandler implements ICommandHandler<TimeSlotCreateCommand> {
-	constructor(private readonly typeOrmTimeSlotRepository: TypeOrmTimeSlotRepository) {}
+	constructor(
+		private readonly typeOrmTimeSlotRepository: TypeOrmTimeSlotRepository,
+		private readonly activityMeasurement: ActivityMeasurement
+	) {}
 
 	public async execute(command: TimeSlotCreateCommand): Promise<ITimeSlot> {
 		const { input } = command;
@@ -18,12 +22,13 @@ export class TimeSlotCreateHandler implements ICommandHandler<TimeSlotCreateComm
 		const { employeeId, duration, keyboard, mouse, overall, time_slot, organizationId }: ITimeSlot = input;
 
 		try {
+			const activity: Partial<ITimeSlot> = { keyboard, mouse, overall };
+			await this.activityMeasurement.discardUnmeasured([activity], { tenantId, organizationId });
+
 			const entity = this.typeOrmTimeSlotRepository.create({
 				employeeId,
 				duration,
-				keyboard,
-				mouse,
-				overall,
+				...activity,
 				startedAt: new Date(moment(time_slot).format('YYYY-MM-DD HH:mm:ss')),
 				organizationId,
 				tenantId

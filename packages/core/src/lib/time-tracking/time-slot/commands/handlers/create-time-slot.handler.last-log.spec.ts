@@ -75,6 +75,7 @@ describe('CreateTimeSlotHandler last stopped log', () => {
 				update: jest.fn()
 			},
 			_commandBus: { execute: jest.fn(async () => []) },
+			_activityMeasurement: { discardUnmeasured: jest.fn() },
 			logger: { debug: jest.fn() }
 		});
 	});

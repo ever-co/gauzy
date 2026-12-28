@@ -1,6 +1,6 @@
-import { NotFoundException, UseGuards } from '@nestjs/common';
+import { NotFoundException, UseGuards, UseInterceptors } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { Args, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Args, ID, Int, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { FeatureFlag } from '@gauzy/common';
 import {
 	IAmountOwedReport,
@@ -45,11 +45,21 @@ import { FeatureFlagGuard, OrganizationPermissionGuard, PermissionGuard, TenantB
 // refuses the decorator with `Invalid guard passed to @UseGuards()`, taking the whole suite down with it.
 import { EmployeeTrackedDataGuard } from '../../shared/guards/employee-tracked-data.guard';
 import { FEATURE_GRAPHQL } from '../../feature/graphql-feature.code';
+import { HiddenProjectRows, HiddenProjectsInterceptor } from '../../organization-project/hidden-projects.interceptor';
 import { TimeLog } from './time-log.entity';
 import { TimeLogController } from './time-log.controller';
 import { TimeLogService } from './time-log.service';
 import { IGetConflictTimeLogCommand } from './commands';
 import { TimeLogConflictAccessGuard } from './guards/time-log-conflict-access.guard';
+
+/**
+ * One line of the project budget report, as the resolver answers it: the delivered row, with the identifier the
+ * type carries in place of the project object. The object stays on the row, unselected: it is what tells
+ * `HiddenProjectsInterceptor` whose budget the line states, and what the interceptor marks as hidden.
+ */
+export interface IProjectBudgetLimitLine extends IProjectBudgetLimitReport {
+	projectId: Id;
+}
 
 /**
  * The activity window `TimeLogActivityLevelInput` declares in the schema.
@@ -364,6 +374,8 @@ const TIME_LOG_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  */
 @Resolver('TimeLog')
 @UseGuards(TenantBaseGuard, PermissionGuard, FeatureFlagGuard)
+// What a line tells of a private project the caller may not see is withheld, as on the routes (ever-co/ever-gauzy#12031)
+@UseInterceptors(HiddenProjectsInterceptor)
 @FeatureFlag(FEATURE_GRAPHQL)
 @Permissions(PermissionsEnum.TIME_TRACKER, PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ALL_ORG_VIEW)
 export class TimeLogResolver {
@@ -855,13 +867,15 @@ export class TimeLogResolver {
 	// tracked time the setting hides.
 	@Query('projectBudgetLimit')
 	@UseGuards(EmployeeTrackedDataGuard)
+	// A hidden project keeps the time spent on it; its budget and what is left of it are withheld, as on the route
+	@HiddenProjectRows({ withheldWithProject: ['budgetType', 'budget', 'remainingBudget', 'spentPercentage'] })
 	async projectBudgetLimit(
 		@Args('organizationId', { type: () => ID }) organizationId: Id,
 		@Args('startDate', { type: () => Date, nullable: true }) startDate?: Date,
 		@Args('endDate', { type: () => Date, nullable: true }) endDate?: Date,
 		@Args('employeeIds', { type: () => [ID], nullable: true }) employeeIds?: Id[],
 		@Args('projectIds', { type: () => [ID], nullable: true }) projectIds?: Id[]
-	): Promise<Array<IProjectBudgetLimitReport & { projectId: Id }>> {
+	): Promise<IProjectBudgetLimitLine[]> {
 		const budgets: IProjectBudgetLimitReport[] = await this.timeLogService.getProjectBudgetLimit({
 			organizationId,
 			startDate,
@@ -870,7 +884,8 @@ export class TimeLogResolver {
 			projectIds
 		} as IGetTimeLogReportInput);
 
-		// The service answers the route's shape, the project row itself; the type carries its identifier.
+		// The service answers the route's shape, the project row itself; the type carries its identifier. The project
+		// stays on the line: a hidden one is recognized by it (see `IProjectBudgetLimitLine`).
 		return budgets.map((budget) => ({ ...budget, projectId: budget.project?.id }));
 	}
 
@@ -1170,5 +1185,28 @@ export class TimeLogResolver {
 				clientId: line.client?.id
 			}))
 		};
+	}
+}
+
+/**
+ * `ProjectBudgetLimit.projectHidden`: whether the line belongs to a private project the caller may not see.
+ *
+ * `HiddenProjectsInterceptor` marks the project object of the line, which the type does not carry, so the marker is
+ * read off it here. The class carries the feature code of the report it completes; Nest runs no guard on a
+ * `@ResolveField` (the GraphQL module sets no `fieldResolverEnhancers`), and none is needed: the field states nothing
+ * the caller was not already answered, and the line it is on was read behind the guards of `projectBudgetLimit`.
+ */
+@Resolver('ProjectBudgetLimit')
+@UseGuards(TenantBaseGuard, PermissionGuard, FeatureFlagGuard)
+@FeatureFlag(FEATURE_GRAPHQL)
+export class ProjectBudgetLimitFieldResolver {
+	/**
+	 * @param line - The line of the report, after the hidden projects were withheld from it.
+	 * @returns True for a hidden project, null for any other, as the statistic of projects answers it.
+	 */
+	@ResolveField('projectHidden')
+	projectHidden(@Parent() line: IProjectBudgetLimitLine): true | null {
+		const project = line.project as { projectHidden?: boolean } | undefined;
+		return project?.projectHidden === true ? true : null;
 	}
 }

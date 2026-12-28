@@ -12,7 +12,7 @@
 			<div class="tied-entities-wrapper">
 				@for (tiedEntity of entity.tiedEntities; track tiedEntity) {
 				<div class="tied-entity">
-					@if (tiedEntity.entity === IntegrationEntity.ACTIVITY) {
+					@if (tiedEntity.entity === IntegrationEntity.ACTIVITY && !syncRunsEnabled) {
 					<div class="entity-more-options">
 						<nb-icon
 							[icon]="expandOptions ? 'chevron-down-outline' : 'chevron-right-outline'"
@@ -38,6 +38,7 @@
 						status="basic"
 					></nb-toggle>
 				</div>
+				@if (!syncRunsEnabled) {
 				<div
 					[class.visible]="expandOptions && tiedEntity.entity === IntegrationEntity.ACTIVITY"
 					[class.not-visible]="!(expandOptions && tiedEntity.entity === IntegrationEntity.ACTIVITY)"
@@ -56,15 +57,95 @@
 						(rangeChange)="onDateChange($event)"
 					></nb-rangepicker>
 				</div>
-				}
+				} }
 			</div>
 			}
 		</div>
 		}
+		@if (syncState) {
+		<form class="sync-options" [formGroup]="optionsForm" (ngSubmit)="save()" data-test="sync-options" novalidate>
+			<p class="label" id="hubstaff-sync-mode">
+				{{ 'INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.MODE' | translate }}
+			</p>
+			<nb-radio-group formControlName="syncMode" role="radiogroup" aria-labelledby="hubstaff-sync-mode">
+				<nb-radio [value]="HubstaffSyncMode.RANGE">
+					{{ 'INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.RANGE' | translate }}
+				</nb-radio>
+				<nb-radio [value]="HubstaffSyncMode.CHANGES">
+					{{ 'INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.CHANGES' | translate }}
+				</nb-radio>
+			</nb-radio-group>
+			<p class="hint">
+				{{
+					(readsChanges
+						? 'INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.CHANGES_HINT'
+						: 'INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.RANGE_HINT'
+					) | translate
+				}}
+			</p>
+			@if (readsChanges) {
+			<div class="field">
+				<label class="label" for="hubstaff-update-margin">
+					{{ 'INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.MARGIN' | translate }}
+				</label>
+				<input
+					nbInput
+					fullWidth
+					type="number"
+					id="hubstaff-update-margin"
+					formControlName="updateMarginHours"
+					aria-describedby="hubstaff-update-margin-limits"
+					data-test="margin"
+					[attr.min]="limits.updateMarginHours.min"
+					[attr.max]="limits.updateMarginHours.max"
+					[attr.aria-invalid]="isOutOfLimits('updateMarginHours')"
+				/>
+				<p
+					id="hubstaff-update-margin-limits"
+					aria-live="polite"
+					[class]="isOutOfLimits('updateMarginHours') ? 'error' : 'hint'"
+				>
+					{{ 'INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.LIMITS' | translate: limits.updateMarginHours }}
+				</p>
+			</div>
+			<div class="field">
+				<label class="label" for="hubstaff-full-run-every">
+					{{ 'INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.FULL_RUN_EVERY' | translate }}
+				</label>
+				<input
+					nbInput
+					fullWidth
+					type="number"
+					id="hubstaff-full-run-every"
+					formControlName="fullRunEveryDays"
+					aria-describedby="hubstaff-full-run-every-limits"
+					data-test="full-run-every"
+					[attr.min]="limits.fullRunEveryDays.min"
+					[attr.max]="limits.fullRunEveryDays.max"
+					[attr.aria-invalid]="isOutOfLimits('fullRunEveryDays')"
+				/>
+				<p
+					id="hubstaff-full-run-every-limits"
+					aria-live="polite"
+					[class]="isOutOfLimits('fullRunEveryDays') ? 'error' : 'hint'"
+				>
+					{{ 'INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.LIMITS' | translate: limits.fullRunEveryDays }}
+				</p>
+			</div>
+			}
+		</form>
+		}
 	</nb-card-body>
 	<nb-card-footer>
 		<div class="dialog-footer">
-			<button nbButton (click)="closeDialog(true)" status="primary" class="mr-2">
+			<button
+				nbButton
+				(click)="save()"
+				[disabled]="isOutOfLimits('updateMarginHours') || isOutOfLimits('fullRunEveryDays')"
+				status="primary"
+				class="mr-2"
+				data-test="save"
+			>
 				{{ 'BUTTONS.SAVE' | translate }}
 			</button>
 		</div>

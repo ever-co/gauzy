@@ -14,6 +14,7 @@ import { TimesheetRecalculateCommand } from './../../../timesheet/commands/times
 import { TimeSlotMergeCommand } from '../time-slot-merge.command';
 import { TypeOrmTimeSlotRepository } from '../../repository/type-orm-time-slot.repository';
 import { MikroOrmTimeSlotRepository } from '../../repository/mikro-orm-time-slot.repository';
+import { mergedActivityMark } from '../../activity-measurement';
 
 interface IAggregatedTimeSlot {
 	duration: number;
@@ -161,6 +162,7 @@ export class TimeSlotMergeHandler implements ICommandHandler<TimeSlotMergeComman
 		const newTimeSlot = new TimeSlot({
 			...omit(slot),
 			...this.calculateActivity(aggregated, slots), // Calculate activity metrics
+			...mergedActivityMark(slots), // Not measured only when no slot of the group is
 			screenshots: this.mapScreenshots(aggregated.screenshots), // Map old screenshots
 			activities: this.mapActivities(aggregated.activities), // Map old activities
 			timeLogs: this.mapUniqueTimeLogs(aggregated.timeLogs), // Deduplicate time logs
@@ -260,6 +262,7 @@ export class TimeSlotMergeHandler implements ICommandHandler<TimeSlotMergeComman
 			keyboard: newTimeSlot.keyboard,
 			mouse: newTimeSlot.mouse,
 			overall: newTimeSlot.overall,
+			...mergedActivityMark(slots),
 			startedAt: newTimeSlot.startedAt,
 			// By id, so the stored time logs are linked rather than rebuilt from their serialized copies
 			timeLogs: pluck(newTimeSlot.timeLogs, 'id')

@@ -25,7 +25,7 @@ import {
 } from '../../shared/guards';
 import { TimeLogController } from './time-log.controller';
 import { TimeLogModule } from './time-log.module';
-import { TimeLogResolver } from './time-log.resolver';
+import { ProjectBudgetLimitFieldResolver, TimeLogResolver } from './time-log.resolver';
 import { TimeLogService } from './time-log.service';
 import { IGetConflictTimeLogCommand } from './commands';
 
@@ -724,9 +724,10 @@ describe('TimeLogResolver — which members the surface exposes, and which it re
 		// exact decimal, and a binary fraction cannot hold a cent exactly.
 		expect(typeBody('TimeLogOwedAmountReportEmployee')).toMatch(/\bamount: Decimal!/);
 		expect(typeBody('TimeLogOwedAmountReportChartPoint')).toMatch(/\bvalue: Decimal!/);
-		expect(typeBody('ProjectBudgetLimit')).toMatch(/\bbudget: Decimal!/);
+		// Null for a project the caller may not see, whose budget is withheld while the spent amount stays
+		expect(typeBody('ProjectBudgetLimit')).toMatch(/\bbudget: Decimal\b(?!!)/);
 		expect(typeBody('ProjectBudgetLimit')).toMatch(/\bspent: Decimal!/);
-		expect(typeBody('ProjectBudgetLimit')).toMatch(/\bremainingBudget: Decimal!/);
+		expect(typeBody('ProjectBudgetLimit')).toMatch(/\bremainingBudget: Decimal\b(?!!)/);
 		expect(typeBody('ClientBudgetLimit')).toMatch(/\bbudget: Decimal!/);
 		expect(typeBody('ClientBudgetLimit')).toMatch(/\bspent: Decimal!/);
 		expect(typeBody('ClientBudgetLimit')).toMatch(/\bremainingBudget: Decimal!/);
@@ -1724,6 +1725,7 @@ describe('TimeLogModule — the resolver is declared where its dependencies are 
 		const providers = (Reflect.getMetadata(MODULE_METADATA.PROVIDERS, TimeLogModule) ?? []) as unknown[];
 
 		expect(providers).toContain(TimeLogResolver);
+		expect(providers).toContain(ProjectBudgetLimitFieldResolver);
 		expect(providers).toContain(TimeLogService);
 	});
 });
