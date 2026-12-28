@@ -17,6 +17,14 @@ The `FEATURE_CHAT` catalogue row is seeded by the plugin's own migration
 (`1791000006300`) on an existing installation, so Settings → Features shows the
 toggle.
 
+Two more tenant features come with the plugin, both off by default and seeded the
+same way (`1791000067890`: the two rows, and a switched-off toggle for every
+existing tenant). `FEATURE_CHAT_ADMINISTRATION` opens the chat administration
+routes, on top of `FEATURE_CHAT`: today the rights answer below; they answer 404
+while it is off. `FEATURE_TEAMS_COLLABORATION_CLIENTS` is read by the
+collaboration screens of Ever Teams and gates no route here. With both off, chat
+works as before.
+
 ## What it is built on
 
 - **Reactions** are the platform's `Reaction` rows (`entity = ChatMessage`),
@@ -105,6 +113,7 @@ message's files.
 | `POST /conversations/:id/read { messageId? }` | mark read up to a message (default: all) |
 | `GET /conversations/:id/messages?before=&after=&around=&limit=` | messages, newest by default |
 | `GET /conversations/:id/pins` | pinned messages |
+| `GET /conversations/:id/rights` | what I may do in the conversation as it is now: `{ conversationId, actions }` (below); 404 unless `FEATURE_CHAT_ADMINISTRATION` is on too |
 | `GET /conversations/:id/files?limit=&skip=` | the files the conversation's messages carry (a document the message itself names, still there), newest first, with the message and its author |
 | `POST /conversations/:id/messages` | send: `{ body?, nonce?, replyToId?, threadRootId?, alsoInConversation?, attachmentIds?, mentionEmployeeIds?, taskId? }` (the body may be empty with an attachment) |
 | `POST /conversations/:id/typing { threadRootId? }` | I am typing (members only; ephemeral, rate-limited) |
@@ -118,6 +127,19 @@ message's files.
 | `GET /link-preview?url=` | the preview of a link (below); 404 unless `GAUZY_CHAT_LINK_PREVIEWS_ENABLED=true` |
 | `GET /link-preview/image?url=` | the picture of a link's ready preview, served by the platform; 404 unless `GAUZY_CHAT_LINK_PREVIEW_IMAGES_ENABLED=true` |
 | `GET /search?q=&conversationId=&limit=&skip=` | the messages of my conversations that match, best first (the search plugin's `chat_message` index — a private declaration the generic `/search` routes leave out — filtered to the memberships I have not left) |
+
+**Who may do what** is one pure function, `decide(personKind, role,
+conversation, policy, action)` in `services/chat-rules.service.ts`: a table of
+actions (read, react, reply, post, address everyone, add and remove members,
+rename, update, pin, archive, delete, export) against the kinds of people (a
+member, a manager, a `CHAT_MANAGE` holder, a guest, a bot), with the limits of the
+conversation's kind and of an archived one. `ChatAccessService` answers its
+refusals with it (404 to someone who is not in the conversation, 403 to someone
+who does not manage it), and the rights route lists the actions it allows and
+whose route the caller's permissions open. The policies are the constant
+`CHAT_DEFAULT_POLICY`: a conversation stores none, and no caller is a guest or a
+bot yet, so nobody gains or loses anything by it. An action whose refusal depends
+on the message (editing or deleting one's own) is not listed.
 
 Mention tokens in a body: `<@employeeId>`, `<#conversationId>`, `<!channel>`,
 `<!here>` — rename-safe, rendered as chips by the clients. A task typed as
