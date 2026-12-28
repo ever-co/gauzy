@@ -74,7 +74,8 @@
       seeding of spec FR-68. Files: `setup/focus-area.service.ts`, `setup/rating-criterion.service.ts`,
       `setup/rating-scale.service.ts`, `setup/performance-setup.controller.ts`, `setup/performance-first-enable.service.ts`.
       The first request to the setup of an organization with the feature on adds it, since switching a feature on tells
-      no service. The email templates of FR-68 come with the tasks that send them, its menu group with the pages.
+      no service; an organization with any setup record, a deleted one included, gets nothing added. The email templates
+      of FR-68 come with the tasks that send them, its menu group with the pages.
       Test: unit; second enable adds nothing; existing goals untouched; a used scale is deactivated, not deleted.
 - [ ] **T9**. Goal side table service and `/performance/goals/:goalId`: focus area, cycle, start date defaulted from the
       goal's time frame (end date read from `goal.deadline`), state derivation, progress cap for roll-ups, alignment

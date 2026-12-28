@@ -15,6 +15,7 @@ export class GoalPerformanceService extends PerformanceCrudService<GoalPerforman
 		super(typeOrmGoalPerformanceRepository, mikroOrmGoalPerformanceRepository);
 	}
 
+	/** Counts the goals in a focus area, those included that were deleted and can still be recovered. */
 	countInFocusArea(focusAreaId: ID, { organizationId }: IPerformanceScope): Promise<number> {
 		return this.count({ where: { focusAreaId, organizationId } });
 	}
