@@ -123,12 +123,14 @@ function ScopedQuestion({
 		setFailed(false);
 		setResult(null);
 		try {
+			const active = activeChatHeaders(headers);
+			if (!active) return;
 			const requestId = crypto.randomUUID();
 			const response = await fetch(
 				baseUrl + '/api/ai-chat/conversations/' + encodeURIComponent(conversationId) + '/consultations' + query,
 				{
 					method: 'POST',
-					headers: { ...headers(), 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+					headers: { ...active, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
 					body: JSON.stringify({ question: draft.trim(), requestId }),
 					signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
 					redirect: 'error',
