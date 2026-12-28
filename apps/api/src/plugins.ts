@@ -52,6 +52,7 @@ import { ChatPlugin, isChatEnabled } from '@gauzy/plugin-chat';
 import { isTaskAutomationsEnabled, TaskAutomationsPlugin } from '@gauzy/plugin-task-automations';
 import { reportBuilderPlugins } from '@gauzy/plugin-report-builder';
 import { IntegrationHubPlugin, isIntegrationHubEnabled } from '@gauzy/plugin-integration-hub';
+import { CustomFieldsPlugin, isCustomFieldsEnabled } from '@gauzy/plugin-custom-fields';
 import { AdvancedAccessPlugin, isAdvancedAccessEnabled } from '@gauzy/plugin-advanced-access';
 import { EmailProviderPostmarkPlugin, isPostmarkEnabled } from '@gauzy/plugin-email-provider-postmark';
 import { EmailProviderResendPlugin, isResendEnabled } from '@gauzy/plugin-email-provider-resend';
@@ -212,6 +213,12 @@ export const plugins = [
 	// is not loaded at all (no route, no table, no role grant). Loaded, its routes answer only tenants whose
 	// FEATURE_INTEGRATION_HUB toggle is on, off by default. Any other value keeps it off and is logged once.
 	...integrationHubPlugins(),
+
+	// Custom fields and forms (fields an administrator adds to any registered record type, their rules, form layouts and
+	// actions, and record types of a tenant's own), not usable yet: this release ships its feature rows and permissions
+	// only. Off unless GAUZY_CUSTOM_FIELDS_ENABLED=true; when off it is not loaded at all. Loaded, its routes answer only
+	// tenants whose FEATURE_CUSTOM_FIELDS toggle is on, off by default. Any other value keeps it off and is logged once.
+	...(isCustomFieldsEnabled(process.env, (message) => console.warn(message)) ? [CustomFieldsPlugin] : []),
 
 	// Advanced access (role bundles, access profiles, field and record rules, sharing, user types, sign-in and key
 	// policies, elevation, the audit trail and personal data requests). Off unless GAUZY_ADVANCED_ACCESS_ENABLED=true;

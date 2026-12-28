@@ -5722,6 +5722,7 @@
 		"BUSINESS_DOCUMENTS": "Geschäftsdokumente",
 		"ORGANIZATION_STRUCTURE": "Organisationsstruktur",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-Synchronisierungsläufe",
+		"CUSTOM_FIELDS_AND_FORMS": "Benutzerdefinierte Felder und Formulare",
 		"ADVANCED_ACCESS_CONTROL": "Erweiterte Zugriffskontrolle",
 		"MULTI-CURRENCY_PRICING": "Preise in mehreren Währungen",
 		"MULTI-REGION_PRICING": "Preise in mehreren Regionen",
@@ -5742,6 +5743,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Geplante Verkäuferauszahlungen",
 		"ITEM_MASTER": "Artikelstamm",
 		"PRICING_RULES": "Preisregeln",
+		"CUSTOM_RECORD_TYPES": "Benutzerdefinierte Datensatztypen",
 		"RECORD_ACCESS_RULES": "Zugriffsregeln für Datensätze",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Verzeichnisanmeldung und Bereitstellung",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Anfragen zu personenbezogenen Daten und Aufbewahrung",
@@ -5914,6 +5916,9 @@
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff-Importe, die im Hintergrund laufen, mit Optionen pro Verbindung, Fortschritt, Problemen und einer Vorschau."
 		},
+		"CUSTOM_FIELDS_AND_FORMS": {
+			"YOUR_OWN_FIELDS_ON_ANY_RECORD_TYPE_WITH_RULES_FORM_LAYOUTS_FORM_ACTIONS_AND_RECORD_TEMPLATES.": "Eigene Felder für jeden Datensatztyp, mit Regeln, Formularlayouts, Formularaktionen und Datensatzvorlagen."
+		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Rollenbündel, Zugriffsprofile, Feldregeln, Freigaben, Benutzertypen, Anmelde- und Schlüsselrichtlinien und das Prüfprotokoll."
 		},
@@ -5973,6 +5978,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Preisregeln, Preislistenketten, Preisprüfungen und das Warenkorbangebot für Verkaufs- und Einkaufsbelege."
+		},
+		"CUSTOM_RECORD_TYPES": {
+			"RECORD_TYPES_YOU_CREATE_EACH_WITH_ITS_OWN_FIELDS_ACCESS_LIST_FORMS_AND_MENU_ENTRY.": "Selbst erstellte Datensatztypen, jeweils mit eigenen Feldern, Zugriffsrechten, eigener Liste, eigenen Formularen und eigenem Menüeintrag."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Regeln, welche Datensätze eines Typs jede Zielgruppe liest und ändert, und Benutzereinschränkungen."

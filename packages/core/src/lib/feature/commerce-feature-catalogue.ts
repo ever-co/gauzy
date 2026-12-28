@@ -312,6 +312,16 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Custom fields and forms',
+		code: 'FEATURE_CUSTOM_FIELDS',
+		description: 'Your own fields on any record type, with rules, form layouts, form actions and record templates.',
+		image: null,
+		link: 'pages/settings/customization',
+		status: 'info',
+		icon: 'options-2-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Advanced access control',
 		code: 'FEATURE_ADVANCED_ACCESS',
 		description:
@@ -523,6 +533,16 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Custom record types',
+		code: 'FEATURE_CUSTOM_RECORD_TYPES',
+		description: 'Record types you create, each with its own fields, access, list, forms and menu entry.',
+		image: null,
+		link: 'pages/settings/customization/record-types',
+		status: 'info',
+		icon: 'layers-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Record access rules',
 		code: 'FEATURE_ACCESS_RECORD_RULES',
 		description: 'Rules on which records of a type each audience reads and changes, and user restrictions.',
@@ -554,7 +574,7 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 	}
 ];
 
-/** The 46 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 48 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */

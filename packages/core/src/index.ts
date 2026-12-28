@@ -89,8 +89,8 @@ export type {
 	ICheckConstraintDefinition,
 	TCheckConstraintOutcome
 } from './lib/database/check-constraint.helper';
-// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects, and the step that
-// gives the roles of existing tenants a plugin's default permissions.
+// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects, the step that gives the
+// roles of existing tenants a plugin's default permissions, and the one that adds its features to their catalogue.
 export {
 	addColumnIfMissing,
 	addForeignKeyIfMissing,
@@ -108,6 +108,7 @@ export {
 	quoteIdentifierFor,
 	readDatabaseScopedMysqlLockName,
 	roleGrantsOf,
+	seedDefaultOffFeatures,
 	sqliteForeignKeys,
 	sqliteTenantOrganizationForeignKeys,
 	tenantOrganizationBaseColumns,
@@ -119,6 +120,7 @@ export {
 export type {
 	MigrationColumnType,
 	MigrationDialect,
+	MigrationFeatureRow,
 	MigrationForeignKeySpec,
 	MigrationIndexSpec,
 	RoleGrants

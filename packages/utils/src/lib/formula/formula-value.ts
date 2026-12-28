@@ -1,3 +1,4 @@
+import type { FormulaPlainValue } from '@gauzy/contracts';
 import { FORMULA_MAX_INTEGER_DIGITS, FORMULA_MAX_SCALE, FORMULA_MAX_TEXT_LENGTH } from './formula.constants';
 import { formatIsoDate } from './calendar';
 import { IDecimal, compareDecimals, formatDecimal, integerDigitCount, roundDecimal } from './decimal';
@@ -82,8 +83,8 @@ export type FormulaValue =
 /** What a computation gives before it is placed in the formula: a value, or why it could not be computed. */
 export type FormulaComputed = FormulaValue | IFormulaFault;
 
-/** A value as a caller stores or sends it. */
-export type FormulaPlainValue = string | boolean | null | FormulaPlainValue[] | Readonly<Record<string, unknown>>;
+/** A value as a caller stores or sends it, declared in `@gauzy/contracts`. */
+export type { FormulaPlainValue };
 
 /**
  * @param value An exact number.

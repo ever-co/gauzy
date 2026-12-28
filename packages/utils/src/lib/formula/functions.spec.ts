@@ -1,3 +1,4 @@
+import { FORMULA_FUNCTION_FAMILIES } from '@gauzy/contracts';
 import { FormulaErrorCode, IFormulaError } from './formula-error';
 import { FormulaNode } from './formula-ast';
 import { FormulaFunction, FormulaFunctions } from './formula-function';
@@ -123,6 +124,10 @@ function refusalOf(source: string): IFormulaError {
 }
 
 describe('formula functions', () => {
+	it('are the functions the contracts list, in the same order', () => {
+		expect([...FORMULA_FUNCTIONS.keys()]).toEqual(Object.values(FORMULA_FUNCTION_FAMILIES).flat());
+	});
+
 	describe('if', () => {
 		it('takes the branch its condition picks, and the other one for an empty condition', () => {
 			expect(run('if(amount > 100, "big", "small")')).toBe('big');

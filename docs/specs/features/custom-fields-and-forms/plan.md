@@ -7,7 +7,7 @@
 **Spec**: `./spec.md`
 **Tasks**: `./tasks.md`
 **Status**: `Draft`
-**Last updated**: 2026-11-23
+**Last updated**: 2026-12-28
 
 ---
 
@@ -129,7 +129,7 @@ s.position = 0 AND s.tenantId = :t`. A page of 50 records reads its values with 
 
 | Table | Columns (besides base) | Indexes and uniqueness |
 | --- | --- | --- |
-| `custom_field_definition` | `recordType`, `key`, `labels` text (per language), `description`, `helpTexts` text, `placeholder`, `type` varchar(24), `config` text (precision, currency mode, bounds, options with labels, colours and archived flags, reference targets and filter, files, multi-value limit, formula or, on self-hosted installations with scripts on, script, roll-up spec, series key), `groupKey`, `position` int, `behaviour` text (required, unique, uniqueScope, readOnly, setOnce, noCopy, nonNegative, default, list, filter, sort, search, quickEntry, hideInPrint, history, timeline, userDefaultAllowed), `viewPermission`, `editPermission` varchar(64), `organizationIds` text, `status` (`DRAFT`, `PUBLISHED`, `DEPRECATED`, `ARCHIVED`), `source` (`USER`, `PLUGIN`, `CODE`, `PACKAGE`), `sourceRef` varchar(128), `replacesFieldId`, `publishedAt`, `deprecatedAt`, `version` int | unique `(tenantId, recordType, key)` (keys never reused); index `(tenantId, recordType, status)` |
+| `custom_field_definition` | `recordType`, `key`, `labels` text (per language), `description`, `helpTexts` text, `placeholder`, `type` varchar(24), `config` text (precision, currency mode, bounds, options with labels, colours and archived flags, reference targets and filter, files, multi-value limit, formula or, on self-hosted installations with scripts on, script, roll-up spec, series key), `groupKey`, `position` int, `behavior` text (required, unique, uniqueScope, readOnly, setOnce, noCopy, nonNegative, default, list, filter, sort, search, quickEntry, hideInPrint, history, timeline, userDefaultAllowed), `viewPermission`, `editPermission` varchar(64), `organizationIds` text, `status` (`DRAFT`, `PUBLISHED`, `DEPRECATED`, `ARCHIVED`), `source` (`USER`, `PLUGIN`, `CODE`, `PACKAGE`), `sourceRef` varchar(128), `replacesFieldId`, `publishedAt`, `deprecatedAt`, `version` int | unique `(tenantId, recordType, key)` (keys never reused); index `(tenantId, recordType, status)` |
 | `custom_field_override` | `recordType`, `fieldPath` varchar(128), `labels`, `helpTexts`, `position`, `hidden`, `required`, `defaultValue` text, `listDefault`, `filterDefault`, `options` text, `organizationIds` text, `status` | unique `(tenantId, recordType, fieldPath)` |
 | `custom_field_rule` | `recordType`, `kind` (`VISIBLE`, `REQUIRED`, `READ_ONLY`, `OPTIONS`, `REFERENCE_FILTER`, `COPY_FROM`, `DEFAULT`, `VALIDATE`, `SECTION`), `target` varchar(128) (field path or section key), `formula` text (conditions are core `rule` rows owned by this row), `config` text (options subset, copy source and mode, message per language), `layoutId` (null = all layouts), `position`, `status`, `dependsOn` text (resolved paths, for cycle checks and dependents) | index `(tenantId, recordType, status)` |
 | `custom_field_record_state` | see §3.1 | unique `(tenantId, recordType, recordId)` |
@@ -137,7 +137,7 @@ s.position = 0 AND s.tenantId = :t`. A page of 50 records reads its values with 
 | `form_layout` | `recordType`, `kind` (`MAIN`, `QUICK_ENTRY`, `SIDE_PANEL`, `LINE_EDITOR`, `TRANSITION`), `name`, `audienceRoleIds` text, `device` (`ANY`, `DESKTOP`, `TABLET`, `PHONE`), `priority` int (conditions: core `rule` rows), `parentLayoutId`, `transitionKey` varchar(128), `draft` text (tabs → sections → columns → elements with overrides), `draftVersion` int, `publishedVersion` int, `status` | index `(tenantId, recordType, kind, status, priority)` |
 | `form_layout_version` | `layoutId`, `version`, `document` text, `publishedAt`, `publishedByUserId` | unique `(layoutId, version)` |
 | `form_action` | `recordType`, `key`, `labels`, `icon`, `placement` (`TOOLBAR`, `MENU`, `BULK`, `FIELD`), `fieldPath`, `permission` varchar(64) (conditions: core `rule` rows), `confirmation` text, `inputLayoutId`, `kind` (`OPEN_URL`, `OPEN_PAGE`, `SET_FIELDS`, `CREATE_RELATED`, `START_FLOW`, `WORKFLOW_TRANSITION`, `CALL_WEBHOOK`, `ASK_AGENT`), `config` text, `position`, `status` | unique `(tenantId, recordType, key)` |
-| `custom_record_type` | `key`, `labels` text (singular and plural), `icon`, `description`, `kind` (`LIST`, `LINES`, `TREE`, `SINGLE`), `parentTypeKey`, `scope` (`ORGANIZATION`, `TENANT`), `organizationIds` text, `titleFieldKey`, `titleFormula`, `seriesKey`, `capabilities` text, `menu` text, `ownerFieldKey`, `status` | unique `(tenantId, key)` |
+| `custom_record_type` | `key` (at most 57 characters, so that `custom:<key>` fits `recordType`), `labels` text (singular and plural), `icon`, `description`, `kind` (`LIST`, `LINES`, `TREE`, `SINGLE`), `parentTypeKey`, `scope` (`ORGANIZATION`, `TENANT`), `organizationIds` text, `titleFieldKey`, `titleFormula`, `seriesKey`, `capabilities` text, `menu` text, `ownerFieldKey`, `status` | unique `(tenantId, key)` |
 | `custom_record_type_access` | `recordTypeId`, `roleId`, `canView`, `canCreate`, `canEdit`, `canDelete`, `canExport`, `canImport` bools, `scope` (`OWN`, `TEAM`, `ORGANIZATION`, `ALL`); kept beside core `role_permission` because custom types are created per tenant at run time while the permission catalogue is fixed at bootstrap; shown as a section of the existing roles and permissions page | unique `(recordTypeId, roleId)` |
 | `custom_record` | `recordTypeId`, `number` varchar(64), `title` varchar(255), `ownerUserId`, `parentRecordId`, `lineOfRecordType` varchar(64), `lineOfRecordId`, `position` int, `path` varchar(1024) (tree), `version` int | unique `(organizationId, recordTypeId, number)`; index `(tenantId, recordTypeId, organizationId, updatedAt)`, `(lineOfRecordType, lineOfRecordId)`, `(recordTypeId, path)` |
 | `record_template` | `recordType`, `name`, `values` text, `visibility` (`PRIVATE`, `SHARED`), `ownerUserId`, `isDisabled` | index `(tenantId, recordType, visibility)` |
@@ -192,10 +192,12 @@ idempotent, forward-only, registered for both ORMs:
 4. `1791000030130-CreateCustomRecordTables` — record type, access, record.
 5. `1791000030140-CreateRecordTemplateTables` — template.
 6. `1791000030150-CreateCustomizationAuditTables` — package import.
+7. `1791000030190-SeedCustomFieldsFeatures` — the catalogue rows of both features for an installation that predates
+   them, switched off for each tenant.
 
 In `packages/core/src/lib/database/migrations/` (self-hosted tenant scripts, §3.3):
 
-7. `1791000030900-CreateTenantScriptRun` — tenant script run.
+8. `1791000030900-CreateTenantScriptRun` — tenant script run.
 
 Role grants come from the permission contributions' `defaultFor`. No existing table changes.
 

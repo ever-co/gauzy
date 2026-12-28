@@ -16,18 +16,21 @@
 #   POSTGRES_IMAGE   default postgres:16
 #   BOOT_TIMEOUT_MIN default 60 — one boot, demo seed included
 #   GATED_PLUGIN_FLAGS  optional, upgrade mode: space-separated KEY=true switches of the plugins that load only when
-#                    switched on (the Ever Works integration, the Inbox, Inbox email, the email providers, advanced
-#                    access, the report builder, the integration hub). Set, this branch's image boots once more on the same database with them on, and its
+#                    switched on (the Ever Works integration, the Inbox, Inbox email, the email providers, custom
+#                    fields, advanced access, the report builder, the integration hub). Set, this branch's image boots once more on the same database with them on, and its
 #                    checks go to "$RESULTS_DIR/<db>-gated/" (see "gated plugins" below). Unset, nothing of it runs.
 #   GATED_SMOKE_PATHS   optional: comma-separated GET routes of those plugins that must answer 200 then
 #   GATED_MIGRATION_PATHS  optional: space-separated path prefixes, repo-relative as NEW_MIGRATIONS lists them, of the
 #                    plugin packages those switches load (apps/api/src/plugins.ts). Default:
 #                    "packages/plugins/inbox/ packages/plugins/integration-ever-works/ packages/plugins/email-provider-
-#                    packages/plugins/advanced-access/ packages/plugins/report-builder/ packages/plugins/integration-hub/"
+#                    packages/plugins/custom-fields/ packages/plugins/advanced-access/ packages/plugins/report-builder/
+#                    packages/plugins/integration-hub/"
 #                    (GAUZY_INBOX_ENABLED / GAUZY_INBOX_EMAIL_ENABLED, EVER_WORKS_ENABLED, EMAIL_PROVIDER_*_ENABLED,
-#                    GAUZY_ADVANCED_ACCESS_ENABLED, GAUZY_REPORT_BUILDER_ENABLED, GAUZY_INTEGRATION_HUB_ENABLED).
+#                    GAUZY_CUSTOM_FIELDS_ENABLED, GAUZY_ADVANCED_ACCESS_ENABLED, GAUZY_REPORT_BUILDER_ENABLED,
+#                    GAUZY_INTEGRATION_HUB_ENABLED).
 #                    When the gated boot runs, a new migration under one of them that the switches-off boot did not
-#                    record is left to the gated boot (an info row), which must record it. Set to "", none is left
+#                    record is left to the gated boot (an info row), which must record it. The fresh control, given
+#                    the same switches, leaves it to the gated boot of the upgrade. Set to "", none is left
 #                    to it: every missing migration fails the switches-off check, as without the gated boot.
 #
 # Every check is written to "$RESULTS_DIR/<label>/checks.tsv" as "check<TAB>pass|fail|info<TAB>detail" for the
@@ -47,7 +50,7 @@ case "$MODE" in upgrade | fresh) ;; *) echo "unknown mode: $MODE" >&2; exit 2 ;;
 [ "$MODE" = fresh ] || : "${BEFORE_IMAGE:?}"
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:16}"
 BOOT_TIMEOUT_MIN="${BOOT_TIMEOUT_MIN:-60}"
-GATED_MIGRATION_PATHS="${GATED_MIGRATION_PATHS-packages/plugins/inbox/ packages/plugins/integration-ever-works/ packages/plugins/email-provider- packages/plugins/advanced-access/ packages/plugins/report-builder/ packages/plugins/integration-hub/}"
+GATED_MIGRATION_PATHS="${GATED_MIGRATION_PATHS-packages/plugins/inbox/ packages/plugins/integration-ever-works/ packages/plugins/email-provider- packages/plugins/custom-fields/ packages/plugins/advanced-access/ packages/plugins/report-builder/ packages/plugins/integration-hub/}"
 # 1 when the "gated plugins" boot below runs (an upgrade with switches to turn on).
 GATED=0
 [ "$MODE" = upgrade ] && [ -n "${GATED_PLUGIN_FLAGS:-}" ] && GATED=1
@@ -358,8 +361,9 @@ comm -13 "$OUT/expected.names" "$OUT/applied.names" >"$OUT/unexpected.names"
 # A gated plugin's migration (a file under GATED_MIGRATION_PATHS, and no file elsewhere of the same name) cannot run
 # with every switch off. When the gated boot below runs, one missing here is left to it ("deferred"): that boot checks
 # the whole expected.names again, so a gated migration that never runs still fails, in the "<db>-gated" column.
+# The fresh control boots with every switch off too and has no gated boot: it leaves them to the upgrade's.
 : >"$OUT/gated.names"
-if [ "$GATED" = 1 ]; then
+if [ -n "${GATED_PLUGIN_FLAGS:-}" ]; then
 	awk -F '\t' -v paths="$GATED_MIGRATION_PATHS" '
 		BEGIN { n = split(paths, prefix, " ") }
 		{ gated = 0; for (i = 1; i <= n; i++) if (index($2, prefix[i]) == 1) gated = 1 }

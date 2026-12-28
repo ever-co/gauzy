@@ -5777,6 +5777,7 @@
 		"BUSINESS_DOCUMENTS": "Бизнес документи",
 		"ORGANIZATION_STRUCTURE": "Структура на организацията",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации с Hubstaff",
+		"CUSTOM_FIELDS_AND_FORMS": "Персонализирани полета и формуляри",
 		"ADVANCED_ACCESS_CONTROL": "Разширен контрол на достъпа",
 		"MULTI-CURRENCY_PRICING": "Ценообразуване в няколко валути",
 		"MULTI-REGION_PRICING": "Ценообразуване в няколко региона",
@@ -5797,6 +5798,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Планирани изплащания към продавачи",
 		"ITEM_MASTER": "Номенклатура на артикулите",
 		"PRICING_RULES": "Ценови правила",
+		"CUSTOM_RECORD_TYPES": "Персонализирани типове записи",
 		"RECORD_ACCESS_RULES": "Правила за достъп до записи",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Вход чрез директория и осигуряване",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Заявки за лични данни и съхранение",
@@ -5969,6 +5971,9 @@
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Импорти от Hubstaff, които се изпълняват във фонов режим, с настройки за всяка връзка, напредък, проблеми и преглед."
 		},
+		"CUSTOM_FIELDS_AND_FORMS": {
+			"YOUR_OWN_FIELDS_ON_ANY_RECORD_TYPE_WITH_RULES_FORM_LAYOUTS_FORM_ACTIONS_AND_RECORD_TEMPLATES.": "Ваши собствени полета за всеки тип запис, с правила, оформления на формуляри, действия във формуляри и шаблони за записи."
+		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Пакети от роли, профили за достъп, правила за полета, споделяне, типове потребители, политики за вход и ключове и одитна следа."
 		},
@@ -6028,6 +6033,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Ценови правила, вериги от ценови листи, ценови проверки и офертата за кошница в документите за продажба и покупка."
+		},
+		"CUSTOM_RECORD_TYPES": {
+			"RECORD_TYPES_YOU_CREATE_EACH_WITH_ITS_OWN_FIELDS_ACCESS_LIST_FORMS_AND_MENU_ENTRY.": "Типове записи, които създавате сами, всеки със собствени полета, достъп, списък, формуляри и запис в менюто."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Правила кои записи от даден тип всяка аудитория чете и променя, и ограничения на потребители."

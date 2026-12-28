@@ -5727,6 +5727,7 @@
 		"BUSINESS_DOCUMENTS": "Documents commerciaux",
 		"ORGANIZATION_STRUCTURE": "Structure des organisations",
 		"HUBSTAFF_SYNC_RUNS": "Synchronisations Hubstaff",
+		"CUSTOM_FIELDS_AND_FORMS": "Champs et formulaires personnalisés",
 		"ADVANCED_ACCESS_CONTROL": "Contrôle d'accès avancé",
 		"MULTI-CURRENCY_PRICING": "Tarification multidevise",
 		"MULTI-REGION_PRICING": "Tarification multirégion",
@@ -5747,6 +5748,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Versements programmés aux vendeurs",
 		"ITEM_MASTER": "Référentiel articles",
 		"PRICING_RULES": "Règles de tarification",
+		"CUSTOM_RECORD_TYPES": "Types d'enregistrement personnalisés",
 		"RECORD_ACCESS_RULES": "Règles d'accès aux enregistrements",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Connexion par annuaire et provisionnement",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Demandes sur les données personnelles et conservation",
@@ -5919,6 +5921,9 @@
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importations Hubstaff exécutées en arrière-plan, avec des options par connexion, la progression, les problèmes et un aperçu."
 		},
+		"CUSTOM_FIELDS_AND_FORMS": {
+			"YOUR_OWN_FIELDS_ON_ANY_RECORD_TYPE_WITH_RULES_FORM_LAYOUTS_FORM_ACTIONS_AND_RECORD_TEMPLATES.": "Vos propres champs sur tout type d'enregistrement, avec des règles, des mises en page et des actions de formulaire et des modèles d'enregistrement."
+		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Lots de rôles, profils d'accès, règles de champs, partage, types d'utilisateurs, politiques de connexion et de clés et piste d'audit."
 		},
@@ -5978,6 +5983,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Règles de tarification, chaînes de listes de prix, contrôles de prix et devis de panier pour les documents de vente et d'achat."
+		},
+		"CUSTOM_RECORD_TYPES": {
+			"RECORD_TYPES_YOU_CREATE_EACH_WITH_ITS_OWN_FIELDS_ACCESS_LIST_FORMS_AND_MENU_ENTRY.": "Des types d'enregistrement que vous créez, chacun avec ses propres champs, accès, liste, formulaires et entrée de menu."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Règles indiquant quels enregistrements d'un type chaque audience lit et modifie, et restrictions des utilisateurs."

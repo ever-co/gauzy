@@ -26,6 +26,7 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-task-automations' &&
 		name !== '@gauzy/plugin-report-builder' &&
 		name !== '@gauzy/plugin-integration-hub' &&
+		name !== '@gauzy/plugin-custom-fields' &&
 		name !== '@gauzy/plugin-advanced-access' &&
 		name !== '@gauzy/plugin-email-provider-resend' &&
 		name !== '@gauzy/plugin-email-provider-postmark' &&
@@ -56,6 +57,7 @@ class ChatPlugin {}
 class TaskAutomationsPlugin {}
 class ReportBuilderPlugin {}
 class IntegrationHubPlugin {}
+class CustomFieldsPlugin {}
 class AdvancedAccessPlugin {}
 class EmailProviderSesPlugin {}
 class EmailProviderSendGridPlugin {}
@@ -166,6 +168,11 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 				IntegrationHubPlugin,
 				isIntegrationHubEnabled: jest.requireActual('../../../packages/plugins/integration-hub/src/lib/integration-hub-enabled')
 					.isIntegrationHubEnabled
+			}));
+			jest.doMock('@gauzy/plugin-custom-fields', () => ({
+				CustomFieldsPlugin,
+				isCustomFieldsEnabled: jest.requireActual('../../../packages/plugins/custom-fields/src/lib/custom-fields-enabled')
+					.isCustomFieldsEnabled
 			}));
 			jest.doMock('@gauzy/plugin-advanced-access', () => ({
 				AdvancedAccessPlugin,
@@ -567,6 +574,39 @@ describe('API plugin list: integration hub', () => {
 			const on = loadPlugins({ GAUZY_INTEGRATION_HUB_ENABLED: 'true' });
 			expect(off.includes(IntegrationHubPlugin)).toBe(false);
 			expect(on.filter((plugin) => plugin === IntegrationHubPlugin)).toHaveLength(1);
+			expect(on).toHaveLength(off.length + 1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: custom fields', () => {
+	it.each([
+		['unset (the default)', undefined, false, 0],
+		['empty', '', false, 0],
+		['false', 'false', false, 0],
+		['true', 'true', true, 0],
+		['TRUE', 'TRUE', false, 1],
+		['1', '1', false, 1]
+	])('GAUZY_CUSTOM_FIELDS_ENABLED %s: loaded %s, %i log line(s)', (_name, value, loaded, lines) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins({ GAUZY_CUSTOM_FIELDS_ENABLED: value });
+			expect(plugins.includes(CustomFieldsPlugin)).toBe(loaded);
+			expect(warn.mock.calls.filter(([message]) => String(message).includes('GAUZY_CUSTOM_FIELDS_ENABLED'))).toHaveLength(lines);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it('adds itself and nothing else when switched on, and leaves the list as it is when off', () => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const off = loadPlugins({ GAUZY_CUSTOM_FIELDS_ENABLED: undefined });
+			const on = loadPlugins({ GAUZY_CUSTOM_FIELDS_ENABLED: 'true' });
+			expect(off.includes(CustomFieldsPlugin)).toBe(false);
+			expect(on.filter((plugin) => plugin === CustomFieldsPlugin)).toHaveLength(1);
 			expect(on).toHaveLength(off.length + 1);
 		} finally {
 			warn.mockRestore();

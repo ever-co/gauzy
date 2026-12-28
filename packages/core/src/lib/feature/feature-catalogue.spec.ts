@@ -155,9 +155,9 @@ const deletedCodes = (executed: ExecutedQuery[], table: string): string[] =>
 const laterCodes: string[] = catalogueCodes.filter((code) => !SHIPPED_CATALOGUE_CODES.includes(code));
 
 describe('the commerce feature catalogue', () => {
-	it('is the 46 codes the programme introduces, each exactly once', () => {
+	it('is the 48 codes the programme introduces, each exactly once', () => {
 		// Counted in its two halves as well as whole, so the number says where it comes from rather than
-		// standing as a bare total: twenty-four module capabilities and twenty-two detail capabilities. The
+		// standing as a bare total: twenty-five module capabilities and twenty-three detail capabilities. The
 		// thirty-third is the marketplace payouts code, which the payout scheduler gained a flag of its
 		// own for — a capability that could not be switched from the marketplace flag beside it. The
 		// thirty-fourth is the business documents module, the thirty-fifth the integration hub and the
@@ -168,11 +168,12 @@ describe('the commerce feature catalogue', () => {
 		// report builder module, all three off by default too. The forty-second to the forty-fifth are advanced
 		// access and its three areas (record rules, directories, privacy), all off. The forty-sixth is the
 		// Hubstaff sync runs module the Hubstaff plugin contributes, the twenty-fourth module capability, off by
-		// default too.
-		expect(MODULE_FEATURES).toHaveLength(24);
-		expect(DETAIL_FEATURES).toHaveLength(22);
-		expect(COMMERCE_CATALOGUE).toHaveLength(46);
-		expect(new Set(catalogueCodes).size).toBe(46);
+		// default too. The forty-seventh and the forty-eighth are custom fields and custom record types, a module and a
+		// detail capability, both off.
+		expect(MODULE_FEATURES).toHaveLength(25);
+		expect(DETAIL_FEATURES).toHaveLength(23);
+		expect(COMMERCE_CATALOGUE).toHaveLength(48);
+		expect(new Set(catalogueCodes).size).toBe(48);
 		catalogueCodes.forEach((code) => expect(code).toMatch(/^FEATURE_[A-Z0-9_]+$/));
 	});
 
@@ -301,6 +302,8 @@ describe('SeedCoreFeatures1791000000510', () => {
 		expect(laterCodes).toContain('FEATURE_ADMIN_CONSOLE');
 		expect(laterCodes).toContain('FEATURE_ORGANIZATION_STRUCTURE');
 		expect(laterCodes).toContain('FEATURE_REPORT_BUILDER');
+		expect(laterCodes).toContain('FEATURE_CUSTOM_FIELDS');
+		expect(laterCodes).toContain('FEATURE_CUSTOM_RECORD_TYPES');
 		expect(laterCodes).toContain('FEATURE_ADVANCED_ACCESS');
 		expect(laterCodes).toContain('FEATURE_ACCESS_RECORD_RULES');
 		expect(laterCodes).toContain('FEATURE_ACCESS_DIRECTORY');

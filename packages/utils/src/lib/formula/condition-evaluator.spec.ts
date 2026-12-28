@@ -301,10 +301,26 @@ describe('the formula module', () => {
 		return ts.preProcessFile(text, true, true).importedFiles.map((file) => file.fileName);
 	}
 
+	/**
+	 * @param text A TypeScript source.
+	 * @returns The JavaScript it runs as: an import of types alone is gone, as it is from a bundle.
+	 */
+	function withoutTypes(text: string): string {
+		return ts.transpileModule(text, {
+			compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }
+		}).outputText;
+	}
+
 	it('finds a side-effect import and a require as well as an import with names', () => {
 		const source = "import 'node:fs';\nimport { a } from './a';\nexport * from \"./b\";\nconst c = require('c');";
 
 		expect(moduleSpecifiers(source)).toEqual(['node:fs', './a', './b', 'c']);
+	});
+
+	it('counts no import of types, which a bundle never loads', () => {
+		const source = "import type { A } from 'types';\nexport type { B } from 'types';\nexport * from './b';";
+
+		expect(moduleSpecifiers(withoutTypes(source))).toEqual(['./b']);
 	});
 
 	it('imports nothing a browser lacks: only its own files and the shared pattern screen', () => {
@@ -313,7 +329,7 @@ describe('the formula module', () => {
 
 		for (const file of sources) {
 			const text = readFileSync(join(__dirname, file), 'utf8');
-			const loaded = moduleSpecifiers(text).filter((specifier) => !allowed.test(specifier));
+			const loaded = moduleSpecifiers(withoutTypes(text)).filter((specifier) => !allowed.test(specifier));
 
 			expect([file, loaded]).toEqual([file, []]);
 			expect([file, /\bprocess\.|\bBuffer\b/.test(text)]).toEqual([file, false]);
