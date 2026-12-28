@@ -171,19 +171,54 @@ export function registerChatTools(server: McpServer, access: { read: boolean; wr
 		TOOL_HINTS.readOnly
 	);
 
-	registerCollaborationTool<{ q: string; conversationId?: string; limit?: number; skip?: number }>(
+	registerCollaborationTool<{
+		q: string;
+		conversationId?: string;
+		authorEmployeeId?: string;
+		conversationKind?: string;
+		inThread?: boolean;
+		hasFile?: boolean;
+		pinned?: boolean;
+		mentionsMe?: boolean;
+		from?: string;
+		to?: string;
+		limit?: number;
+		skip?: number;
+	}>(
 		server,
 		'search_chat_messages',
-		'Searches the messages of my conversations for a text, best match first; `conversationId` narrows to one conversation. Reads GET /chat/search.',
+		'Searches the messages of my conversations for a text, best match first; `conversationId` narrows to one conversation. The other filters narrow by author, conversation kind, thread, files, pin, mentions of me and date, and a message must pass every one given. Reads GET /chat/search.',
 		{
 			q: z.string().min(1).max(200).describe('The text to search for'),
 			conversationId: z.string().uuid().optional().describe('Search this conversation only'),
+			authorEmployeeId: z.string().uuid().optional().describe('Only messages this employee wrote'),
+			conversationKind: z.enum(['channel', 'direct', 'group']).optional().describe('Only messages of my conversations of this kind'),
+			inThread: z.boolean().optional().describe('true: only replies in a thread'),
+			hasFile: z.boolean().optional().describe('true: only messages that carry a file'),
+			pinned: z.boolean().optional().describe('true: only pinned messages'),
+			mentionsMe: z.boolean().optional().describe('true: only messages that mention me, by name or through @channel or @here'),
+			from: z.string().optional().describe('Only messages sent at or after this moment (ISO 8601 date or date and time, UTC unless an offset is given)'),
+			to: z.string().optional().describe('Only messages sent at or before this moment (ISO 8601; a date alone counts to the end of that day)'),
 			limit: z.number().int().min(1).max(100).optional().describe('How many (default 20)'),
 			skip: z.number().int().min(0).optional().describe('Skip the first N matches')
 		},
 		async (args) => {
 			const result = await apiClient.get<Row>(`${CHAT}/search`, {
-				params: query({ ...scope(), q: args.q, conversationId: args.conversationId, limit: args.limit, skip: args.skip })
+				params: query({
+					...scope(),
+					q: args.q,
+					conversationId: args.conversationId,
+					authorEmployeeId: args.authorEmployeeId,
+					conversationKind: args.conversationKind,
+					inThread: args.inThread,
+					hasFile: args.hasFile,
+					pinned: args.pinned,
+					mentionsMe: args.mentionsMe,
+					from: args.from,
+					to: args.to,
+					limit: args.limit,
+					skip: args.skip
+				})
 			});
 			return answer({ messages: (result?.['messages'] ?? []).map(messageSummary), total: result?.['total'] ?? null, hasMore: !!result?.['hasMore'] });
 		},
