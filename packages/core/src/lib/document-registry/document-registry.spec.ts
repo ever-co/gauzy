@@ -146,7 +146,7 @@ describe('document record actions', () => {
 	});
 
 	it('are listed, found by key, and create the record for the viewer', async () => {
-		const create = jest.fn(async (documentId: ID, _viewer: IViewer): Promise<IRecordRef> => ({
+		const create = jest.fn<Promise<IRecordRef>, [ID, IViewer]>(async (documentId) => ({
 			recordType: 'Expense',
 			recordId: `expense-of-${documentId}`
 		}));
