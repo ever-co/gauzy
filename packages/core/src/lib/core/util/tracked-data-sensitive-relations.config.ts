@@ -28,15 +28,23 @@ export const TRACKED_DATA_SENSITIVE_RELATIONS: Readonly<Record<string, Sensitive
 		timeLogs: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 		activities: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 		screenshots: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
-		timesheets: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
+		timesheets: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
+		timeSlotSessions: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
+		// The application of someone who is an employee now.
+		candidate: PermissionsEnum.ORG_CANDIDATES_VIEW
 	},
 	Task: {
 		timeLogs: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 		activities: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
 	},
+	// What a project was paid and what it cost is read under the grants `/payments`, `/expense` and `/invoice-item`
+	// state; the project itself is open to every member who may read projects.
 	OrganizationProject: {
 		timeLogs: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
-		activities: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
+		activities: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
+		payments: PermissionsEnum.ORG_PAYMENT_VIEW,
+		expenses: PermissionsEnum.ORG_EXPENSES_VIEW,
+		invoiceItems: PermissionsEnum.INVOICES_VIEW
 	},
 	OrganizationTeam: {
 		timeLogs: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
@@ -54,10 +62,53 @@ export const TRACKED_DATA_SENSITIVE_RELATIONS: Readonly<Record<string, Sensitive
 		feedbacks: PermissionsEnum.ORG_CANDIDATES_VIEW
 	},
 	Candidate: {
-		feedbacks: PermissionsEnum.ORG_CANDIDATES_VIEW
+		feedbacks: PermissionsEnum.ORG_CANDIDATES_VIEW,
+		documents: PermissionsEnum.ORG_CANDIDATES_DOCUMENTS_VIEW,
+		educations: PermissionsEnum.ORG_CANDIDATES_VIEW,
+		experience: PermissionsEnum.ORG_CANDIDATES_VIEW,
+		interview: PermissionsEnum.ORG_CANDIDATES_VIEW,
+		skills: PermissionsEnum.ORG_CANDIDATES_VIEW,
+		source: PermissionsEnum.ORG_CANDIDATES_VIEW
 	},
 	CandidateCriterionsRating: {
 		feedback: PermissionsEnum.ORG_CANDIDATES_VIEW
+	},
+	// Rows every member of the tenant reads (a tag, a skill, a department, ...), and the hops from them into records
+	// that have a read permission of their own. Each hop states the permission of the route that serves the record.
+	Tag: {
+		candidates: PermissionsEnum.ORG_CANDIDATES_VIEW,
+		employees: PermissionsEnum.ORG_EMPLOYEES_VIEW,
+		users: PermissionsEnum.ORG_USERS_VIEW,
+		organizationContacts: PermissionsEnum.ORG_CONTACT_VIEW,
+		invoices: PermissionsEnum.INVOICES_VIEW,
+		payments: PermissionsEnum.ORG_PAYMENT_VIEW,
+		expenses: PermissionsEnum.ORG_EXPENSES_VIEW,
+		incomes: PermissionsEnum.ORG_INCOMES_VIEW,
+		requestApprovals: PermissionsEnum.REQUEST_APPROVAL_VIEW
+	},
+	Skill: {
+		employees: PermissionsEnum.ORG_EMPLOYEES_VIEW
+	},
+	OrganizationDepartment: {
+		candidates: PermissionsEnum.ORG_CANDIDATES_VIEW
+	},
+	OrganizationEmploymentType: {
+		candidates: PermissionsEnum.ORG_CANDIDATES_VIEW
+	},
+	OrganizationVendor: {
+		expenses: PermissionsEnum.ORG_EXPENSES_VIEW
+	},
+	Contact: {
+		candidate: PermissionsEnum.ORG_CANDIDATES_VIEW
+	},
+	// A client is read with ORG_CONTACT_VIEW, which every employee holds by default; its money and the time tracked
+	// for it are not.
+	OrganizationContact: {
+		invoices: PermissionsEnum.INVOICES_VIEW,
+		payments: PermissionsEnum.ORG_PAYMENT_VIEW,
+		expenses: PermissionsEnum.ORG_EXPENSES_VIEW,
+		incomes: PermissionsEnum.ORG_INCOMES_VIEW,
+		timeLogs: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
 	}
 };
 
