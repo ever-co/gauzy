@@ -1,4 +1,4 @@
-import { RegisteredWindow } from '@gauzy/desktop-core';
+import { IAuth, RegisteredWindow } from '@gauzy/desktop-core';
 import { getApiBaseUrl } from '@gauzy/desktop-window';
 import { User } from '../../offline';
 import { IConfigStore, IUserRepository, IWindowService } from '../interfaces';
@@ -68,8 +68,25 @@ export class AuthenticationHandler {
 			});
 		}
 		this.configStore.set({
-			auth: { ...arg, isLogout: false }
+			auth: { ...this.lastMeasurement(lastUser, arg), ...arg, isLogout: false }
 		});
+	}
+
+	/**
+	 * What the timer window read last about measuring activity levels, for the same user in the same organization. The
+	 * Gauzy window hands its sign-in over every time it loads, also while the timer runs, and the timer window does not
+	 * read the settings again then: without this, keyboard and mouse input would be counted from the next time slot
+	 * although the organization does not measure it, until the next read (offline, until the connection is back).
+	 */
+	private lastMeasurement(last: IAuth | undefined, next: IAuth): Partial<IAuth> {
+		if (!last || last.userId !== next.userId || last.organizationId !== next.organizationId) {
+			return {};
+		}
+		const { measureActivityLevel, timeTrackingControls } = last;
+		return {
+			...(typeof measureActivityLevel === 'boolean' && { measureActivityLevel }),
+			...(typeof timeTrackingControls === 'boolean' && { timeTrackingControls })
+		};
 	}
 
 	async handleLogout(isRestart?: boolean): Promise<void> {

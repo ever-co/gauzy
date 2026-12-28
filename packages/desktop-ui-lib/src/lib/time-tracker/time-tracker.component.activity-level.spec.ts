@@ -92,6 +92,16 @@ describe('TimeTrackerComponent, activity levels', () => {
 			expect(store.hasFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS)).toBe(false);
 		});
 
+		it('still applies the settings when a stored toggle has lost its feature', async () => {
+			const orphan = { featureId: 'feature-2', feature: null, isEnabled: true } as IFeatureOrganization;
+
+			expect(await told(user(false, [orphan, feature(true)]))).toMatchObject({
+				allowScreenshotCapture: true,
+				timeTrackingControls: true,
+				measureActivityLevel: false
+			});
+		});
+
 		it('says nothing when the features could not be read, so the last answer stays', async () => {
 			const config = await told(user(false));
 

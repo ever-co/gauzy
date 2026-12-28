@@ -423,7 +423,7 @@ export class Store {
 		});
 
 		// Check if feature is enabled
-		return Array.from(uniqueFeatures.values()).some((item) => item.feature.code === feature && item.isEnabled);
+		return Array.from(uniqueFeatures.values()).some((item) => item.feature?.code === feature && item.isEnabled);
 	}
 
 	/**

@@ -646,12 +646,14 @@ export default class TimerHandler {
 		}
 
 		// The input counter also counts how long the activity held here was collected for. Without it the clock tells, so
-		// the app activity of a full slot is reset all the same and does not come back in the next one.
-		const collectedFor = this._isCountedThroughout
-			? this._eventCounter.intervalDuration
-			: Math.round(now.diff(this._activitiesSince, 'seconds', true));
+		// the app activity of a full slot is reset all the same and does not come back in the next one. By the clock, a
+		// slot that follows one built late is shorter than a period: from half of one on it is a full slot, not the
+		// collection a start makes.
+		const isFullSlot = this._isCountedThroughout
+			? this._eventCounter.intervalDuration >= updatePeriod
+			: now.diff(this._activitiesSince, 'seconds', true) >= updatePeriod / 2;
 
-		if (collectedFor >= updatePeriod) {
+		if (isFullSlot) {
 			console.log('Resetting Event Counter');
 			this._eventCounter.reset();
 			this.beginCollecting(now);

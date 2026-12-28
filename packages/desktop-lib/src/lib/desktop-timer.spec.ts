@@ -918,6 +918,38 @@ describe('TimerHandler', () => {
 			expect((await nextSlot(handler, 3)).activities).toEqual([{ eventId: 3 }]);
 		});
 
+		it('sends it once too after a time slot whose app activity took a while to read', async () => {
+			auth = { measureActivityLevel: false };
+			const { handler, activityWatch } = await startedTimer();
+			const read = activityWatch.activities.getMockImplementation();
+			activityWatch.activities.mockImplementationOnce(async (timerId: number) => {
+				await sleep(3_000);
+				return read(timerId);
+			});
+			await nextSlot(handler, 1);
+			await jest.advanceTimersByTimeAsync(3_000);
+			expect(slots().at(-1).activities).toEqual([{ eventId: 1 }]);
+
+			// Ends on time, three seconds short of a whole period
+			await handler.processWithQueue('gauzy-queue', windowEvents(7, 2), knex);
+			await jest.advanceTimersByTimeAsync((PERIOD - 3) * 1_000);
+			expect(slots().at(-1)).toMatchObject({ duration: PERIOD - 3, activities: [{ eventId: 2 }] });
+			expect((await nextSlot(handler, 3)).activities).toEqual([{ eventId: 3 }]);
+		});
+
+		it('keeps the app activity for the first time slot when a start collects it right away', async () => {
+			auth = { measureActivityLevel: false };
+			const { handler } = await startedTimer();
+			await handler.processWithQueue('gauzy-queue', windowEvents(7, 1), knex);
+			await jest.advanceTimersByTimeAsync(5_000);
+
+			expect((await handler.collectAllActivities(knex, false)).activities).toEqual([{ eventId: 1 }]);
+			await jest.advanceTimersByTimeAsync((PERIOD - 5) * 1_000);
+
+			expect(slots()).toHaveLength(1);
+			expect(slots()[0].activities).toEqual([{ eventId: 1 }]);
+		});
+
 		it('applies a change from the next time slot, both ways, with the timer still running', async () => {
 			auth = { measureActivityLevel: true };
 			const { handler, counter } = await startedTimer();

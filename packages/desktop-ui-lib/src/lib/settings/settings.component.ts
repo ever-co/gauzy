@@ -739,6 +739,14 @@ export class SettingsComponent implements OnInit, AfterViewInit, OnDestroy {
 					this.rememberSettings(this.appSetting, this.persistedAppSetting);
 				});
 				break;
+			case 'auth_setting_update':
+				// The organization's settings the timer read last. Before the page has read its own, that read brings them.
+				this._ngZone.run(() => {
+					if (this.authSetting) {
+						this.authSetting = { ...this.authSetting, ...arg.data };
+					}
+				});
+				break;
 			case 'update_not_available': {
 				this._ngZone.run(() => {
 					this._available$.next(false);
