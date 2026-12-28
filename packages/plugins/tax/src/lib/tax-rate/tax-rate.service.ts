@@ -246,7 +246,10 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 		if (entity.amountType === TaxAmountType.FIXED) {
 			// A rate that declares a fixed arithmetic carries its amount in its parts; a rate that declares
 			// one without any is a rate that states no tax at all.
-			this.assertAmountTypeMatchesParts(TaxAmountType.FIXED, await this.taxRatePartService.listForRate(id));
+			this.assertAmountTypeMatchesParts(
+				TaxAmountType.FIXED,
+				await this.taxRatePartService.listForRate(id, rate.organizationId ?? undefined)
+			);
 		}
 		if (
 			entity.code !== undefined ||
@@ -306,7 +309,7 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 			throw new NotFoundException(`The tax rate ${taxRateId} was not found.`);
 		}
 
-		return await this.taxRatePartService.listForRate(taxRateId);
+		return await this.taxRatePartService.listForRate(taxRateId, rate.organizationId ?? undefined);
 	}
 
 	/**
@@ -331,7 +334,8 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 
 		this.assertAmountTypeMatchesParts(rate.amountType ?? TaxAmountType.PERCENT, parts ?? []);
 
-		return await this.taxRatePartService.replaceForRate(taxRateId, parts ?? []);
+		// A tenant admin may write the rate of another organization than the one in the request; its parts stay with it.
+		return await this.taxRatePartService.replaceForRate(taxRateId, parts ?? [], rate.organizationId ?? undefined);
 	}
 
 	/**
