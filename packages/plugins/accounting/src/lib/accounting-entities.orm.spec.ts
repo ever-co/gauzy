@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { EntityMetadata as MikroOrmEntityMetadata } from '@mikro-orm/core';
 import type {
 	DataSource,
@@ -5,13 +6,23 @@ import type {
 	EntityMetadata as TypeOrmEntityMetadata,
 	MigrationInterface
 } from 'typeorm';
+import {
+	AccountingProfileState,
+	AccountingSetupStep,
+	ChartTemplateOrigin,
+	ChartTemplateReviewStatus,
+	FiscalPeriodPattern,
+	FiscalYearState,
+	LedgerAccountClass,
+	LedgerAccountKind
+} from '@gauzy/contracts';
 import type { AccountingDatabase } from './testing/accounting-database';
 import type { IAccountingTable } from './database/accounting-migration-builders';
 
 /**
  * The entities of the plugin against the tables its migrations create: TypeORM finds nothing to change on a migrated
- * database, and both ORMs map every entity onto the same table and columns, with the same required columns and text
- * lengths.
+ * database, both ORMs map every entity onto the same table and columns, with the same required columns and text
+ * lengths, and each ORM reads a row the other one wrote.
  *
  * Under `DB_ORM=mikro-orm` both ORMs run on one database whose tables the migrations created, so a mapping that names
  * another column stops a statement or the boot. The entities are decorated here by the platform's own decorators,
@@ -309,6 +320,179 @@ function driftOn(type: Dialect, url: string): Promise<string[]> {
 	});
 }
 
+type Row = Record<string, unknown>;
+
+/** A row of each entity, by its name, for one organization, with every reference, JSON column and calendar date filled. */
+function rowsOf(tenantId: string, organizationId: string): Array<[string, Row]> {
+	const [category, root, cash, year] = Array.from({ length: 4 }, () => randomUUID());
+	const scope = () => ({ id: randomUUID(), tenantId, organizationId });
+	const tree = { class: LedgerAccountClass.ASSET, position: 0 };
+	return [
+		[
+			'AccountingProfile',
+			{
+				...scope(),
+				state: AccountingProfileState.LIVE,
+				goLiveDate: '2027-01-01',
+				ledgerCurrency: 'EUR',
+				setupState: { completedSteps: [AccountingSetupStep.CHART] }
+			}
+		],
+		['LedgerAccountCategory', { ...scope(), ...tree, id: category, name: 'Liquid funds' }],
+		[
+			'LedgerAccount',
+			{
+				...scope(),
+				...tree,
+				id: root,
+				name: 'Assets',
+				kind: LedgerAccountKind.GROUP,
+				isRoot: true,
+				parentKey: '*',
+				path: root,
+				depth: 0
+			}
+		],
+		[
+			'LedgerAccount',
+			{
+				...scope(),
+				...tree,
+				id: cash,
+				code: '1000A',
+				codeKey: '1000a',
+				name: 'Cash',
+				nameTranslations: { de: 'Bank' },
+				kind: LedgerAccountKind.POSTING,
+				isRoot: false,
+				parentId: root,
+				parentKey: root,
+				path: `${root}/${cash}`,
+				depth: 1,
+				isRestricted: true,
+				categoryId: category,
+				sourceAccountId: root,
+				mergedIntoId: root
+			}
+		],
+		['LedgerAccountDesignation', { ...scope(), role: 'PETTY_CASH', validFrom: '2027-01-01', accountId: cash }],
+		[
+			'ChartTemplate',
+			{
+				...scope(),
+				organizationId: null,
+				key: organizationId,
+				version: '1',
+				name: 'Agency',
+				languages: ['en', 'de'],
+				reviewStatus: ChartTemplateReviewStatus.NOT_REVIEWED,
+				origin: ChartTemplateOrigin.TENANT,
+				organizationAllowList: [organizationId],
+				document: { accounts: [{ key: 'assets', name: 'Assets \u00e4 "1"', ...tree, children: [] }] }
+			}
+		],
+		[
+			'FiscalYear',
+			{
+				...scope(),
+				id: year,
+				name: '2027',
+				startDate: '2027-01-01',
+				endDate: '2027-12-31',
+				pattern: FiscalPeriodPattern.MONTHS,
+				state: FiscalYearState.OPEN
+			}
+		],
+		[
+			'FiscalPeriod',
+			{
+				...scope(),
+				fiscalYearId: year,
+				number: 1,
+				name: 'January',
+				startDate: '2027-01-01',
+				endDate: '2027-01-31'
+			}
+		],
+		['LedgerBook', { ...scope(), code: 'MAIN', name: 'Main', isPrimary: true }]
+	];
+}
+
+/** MikroORM on the database, set up as the platform sets it up for the dialect. */
+function mikroOrmOn(type: Dialect, entities: EntityClass[], database: AccountingDatabase, url: string) {
+	const { EntityCaseNamingStrategy, MikroORM } = require('@mikro-orm/core');
+	const connections = {
+		'better-sqlite3': () => ({
+			driver: require('@gauzy/config').TypeOrmCompatibleBetterSqliteDriver,
+			forceUtcTimezone: true,
+			dbName: database.dataSource.options.database
+		}),
+		postgres: () => ({ driver: require('@mikro-orm/postgresql').PostgreSqlDriver, clientUrl: url }),
+		mysql: () => ({ driver: require('@mikro-orm/mysql').MySqlDriver, clientUrl: url })
+	};
+	return MikroORM.init({
+		...connections[type](),
+		entities,
+		namingStrategy: EntityCaseNamingStrategy,
+		allowGlobalContext: true
+	});
+}
+
+/** What a row was read with, of the columns another one states. */
+function columnsOf(stated: Row, read: object | null): Row {
+	return Object.fromEntries(Object.keys(stated).map((column) => [column, (read as Row | null)?.[column]]));
+}
+
+/** Writes a row of each entity with one ORM and reads it with the other, in both directions. */
+function exchangedOn(type: Dialect, url: string): Promise<Array<{ read: Row; written: Row }>> {
+	return withEntitiesFor(type, async (modules) => {
+		const database =
+			type === 'better-sqlite3' ? await modules.database.onSqlite() : await modules.database.onServer(type, url);
+		const entityOf = (name: string) => modules.entities.find((entity) => entity.name === name) as EntityClass;
+		let typeOrm: DataSource | undefined;
+		let mikroOrm: Awaited<ReturnType<typeof mikroOrmOn>> | undefined;
+		try {
+			await database.run('up', modules.migrations);
+			typeOrm = await new modules.typeorm.DataSource({
+				...database.dataSource.options,
+				entities: modules.entities
+			} as DataSourceOptions).initialize();
+			mikroOrm = await mikroOrmOn(type, modules.entities, database, url);
+			const exchanged: Array<{ read: Row; written: Row }> = [];
+
+			const byTypeOrm = rowsOf(database.tenantId, database.organizationId);
+			for (const [name, row] of byTypeOrm) {
+				await typeOrm.getRepository(entityOf(name)).insert({ ...row });
+				const read = await mikroOrm.em.fork().findOne(entityOf(name), { id: row['id'] });
+				exchanged.push({ read: columnsOf(row, read), written: row });
+			}
+
+			const byMikroOrm = rowsOf(database.tenantId, await database.addOrganization());
+			for (const [name, row] of byMikroOrm) {
+				const { relations } = typeOrm.getMetadata(entityOf(name));
+				const references = relations.map(({ propertyName }) => [propertyName, row[`${propertyName}Id`]]);
+				const now = new Date();
+				const em = mikroOrm.em.fork();
+				em.persist(
+					em.create(
+						entityOf(name),
+						{ ...row, ...Object.fromEntries(references), createdAt: now, updatedAt: now },
+						{ partial: true }
+					)
+				);
+				await em.flush();
+				const read = await typeOrm.getRepository(entityOf(name)).findOneBy({ id: row['id'] });
+				exchanged.push({ read: columnsOf(row, read), written: row });
+			}
+			return exchanged;
+		} finally {
+			await mikroOrm?.close(true);
+			await typeOrm?.destroy();
+			await database.close(modules.tables.map(({ name }) => name));
+		}
+	});
+}
+
 const DATABASES: Array<[string, Dialect, string | undefined]> = [
 	['SQLite', 'better-sqlite3', 'a file of its own'],
 	['PostgreSQL', 'postgres', process.env['GAUZY_MIGRATION_TEST_POSTGRES_URL']],
@@ -322,6 +506,15 @@ describe('the migrated accounting tables', () => {
 			`are the ones the entities declare on ${name}`,
 			async () => {
 				expect(await driftOn(type, url ?? '')).toEqual([]);
+			},
+			TIMEOUT
+		);
+		run(
+			`hold what either ORM writes and the other one reads on ${name}`,
+			async () => {
+				for (const { read, written } of await exchangedOn(type, url ?? '')) {
+					expect(read).toEqual(written);
+				}
 			},
 			TIMEOUT
 		);
