@@ -131,8 +131,12 @@ export class TaxRegimeService extends TenantAwareCrudService<TaxRegime> {
 		assertPriority(entity.priority, 'a tax regime');
 		assertCountryCode(entity.countryCode, 'a tax regime');
 
+		// A bound the caller clears with `null` is validated as cleared; only an absent one keeps the stored value.
 		if (entity.startsAt !== undefined || entity.endsAt !== undefined) {
-			this.assertWindow(entity.startsAt ?? regime.startsAt, entity.endsAt ?? regime.endsAt);
+			this.assertWindow(
+				entity.startsAt !== undefined ? entity.startsAt : regime.startsAt,
+				entity.endsAt !== undefined ? entity.endsAt : regime.endsAt
+			);
 		}
 		if (entity.postalCodePattern !== undefined) {
 			this.assertPostalCodePattern(entity.postalCodePattern);
