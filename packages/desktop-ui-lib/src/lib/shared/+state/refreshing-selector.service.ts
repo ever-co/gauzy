@@ -39,6 +39,8 @@ export abstract class RefreshingSelectorService<T> extends SelectorService<T> {
 	/** What the list shown was loaded with, for its next pages and its background reads. */
 	private options: ISelectorLoadOptions = {};
 
+	public abstract override load(options?: ISelectorLoadOptions): Promise<void>;
+
 	protected abstract get isOffline(): boolean;
 
 	/** What a read asks the server for, beside the page: the organization, the timer's choices, and `options`. */
