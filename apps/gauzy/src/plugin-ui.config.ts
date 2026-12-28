@@ -9,6 +9,7 @@ import { InboxUiPlugin } from '@gauzy/plugin-inbox-ui';
 import { ChatUiPlugin } from '@gauzy/plugin-chat-ui';
 import { TaskAutomationsUiPlugin } from '@gauzy/plugin-task-automations-ui';
 import { TaskViewsUiPlugin } from '@gauzy/plugin-task-views-ui';
+import { BusinessDocumentsUiPlugin } from '@gauzy/plugin-business-documents-ui';
 import { IntegrationUpworkPlugin } from '@gauzy/plugin-integration-upwork-ui';
 import { IntegrationPlanePlugin } from '@gauzy/plugin-integration-plane-ui';
 import { IntegrationEverAsyncPlugin } from '@gauzy/plugin-integration-ever-async-ui';
@@ -104,6 +105,11 @@ export const uiPluginConfig: PluginUiConfig = {
 		// shortcuts). The nav entries, the shortcuts and the chip appear only where the API serves the task views
 		// extensions (GAUZY_TASK_VIEWS_ENABLED=true); elsewhere (the default) the routes only say they are off.
 		TaskViewsUiPlugin,
+
+		// Settings → Numbering (every number series of the organization). The Settings entry appears only where
+		// FEATURE_BUSINESS_DOCUMENTS is on, for a user with SEQUENCES_VIEW; elsewhere (the default) the route only
+		// says it is off.
+		BusinessDocumentsUiPlugin,
 
 		// Integration Plugins
 		IntegrationUpworkPlugin,

@@ -142,6 +142,7 @@ COPY --chown=node:node packages/plugins/inbox-ui/package.json ./packages/plugins
 COPY --chown=node:node packages/plugins/chat-ui/package.json ./packages/plugins/chat-ui/
 COPY --chown=node:node packages/plugins/task-automations-ui/package.json ./packages/plugins/task-automations-ui/
 COPY --chown=node:node packages/plugins/task-views-ui/package.json ./packages/plugins/task-views-ui/
+COPY --chown=node:node packages/plugins/business-documents-ui/package.json ./packages/plugins/business-documents-ui/
 COPY --chown=node:node packages/ui-core/package.json ./packages/ui-core/
 COPY --chown=node:node packages/ui-config/package.json ./packages/ui-config/
 COPY --chown=node:node packages/ui-auth/package.json ./packages/ui-auth/

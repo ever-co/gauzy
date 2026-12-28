@@ -143,6 +143,7 @@
 			"@gauzy/plugin-purchasing": ["./packages/plugins/purchasing/src/index.ts"],
 			"@gauzy/plugin-entitlement": ["./packages/plugins/entitlement/src/index.ts"],
 			"@gauzy/plugin-business-documents": ["./packages/plugins/business-documents/src/index.ts"],
+			"@gauzy/plugin-business-documents-ui": ["./packages/plugins/business-documents-ui/src/index.ts"],
 			"@gauzy/plugin-dashboard-time-track-angular-ui": [
 				"./packages/plugins/dashboard-time-track-angular-ui/src/index.ts"
 			],
