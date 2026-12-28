@@ -36,11 +36,17 @@ const CODE = FeatureEnum.FEATURE_DRIVE;
 const ACME = 'tenant-acme';
 const GLOBEX = 'tenant-globex';
 
+/** The secrets a production deployment does not start without, as values of this spec alone. */
+const PRODUCTION_SECRETS = Object.fromEntries(
+	['JWT_SECRET', 'JWT_REFRESH_TOKEN_SECRET', 'JWT_VERIFICATION_TOKEN_SECRET', 'EXPRESS_SESSION_SECRET'].map(
+		(name) => [name, `${name} of drive-feature.spec.ts`]
+	)
+);
+
 /** Loads something afresh in a deployment that sets `FEATURE_DRIVE` to the value, or leaves it out. */
 function inDeployment<T>(value: string | undefined, load: () => T): T {
-	if (value !== undefined) {
-		process.env.FEATURE_DRIVE = value;
-	}
+	const flag = value === undefined ? {} : { FEATURE_DRIVE: value };
+	const environment = jest.replaceProperty(process, 'env', { ...process.env, ...PRODUCTION_SECRETS, ...flag });
 	try {
 		let loaded: T;
 		jest.isolateModules(() => {
@@ -48,7 +54,7 @@ function inDeployment<T>(value: string | undefined, load: () => T): T {
 		});
 		return loaded;
 	} finally {
-		delete process.env.FEATURE_DRIVE;
+		environment.restore();
 	}
 }
 

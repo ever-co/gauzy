@@ -203,8 +203,8 @@ const parseBoolEnv = (key: string, fallback: boolean): boolean => {
 };
 
 /**
- * Reads a switch that opens a surface to requests without a sign-in: on only for exactly `true`, so no other value,
- * mistyped or meant for something else, opens it.
+ * Reads a switch that opens a surface people reach without signing in to the app: on only for exactly `true`, so no
+ * other value, mistyped or meant for something else, opens it.
  *
  * @param key The environment variable name.
  * @returns True when the variable is exactly `true`.
