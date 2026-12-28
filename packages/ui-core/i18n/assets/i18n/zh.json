@@ -5970,6 +5970,165 @@
 		"PROJECT": "项目",
 		"TAGS": "标签"
 	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "薪资",
+			"RUNS": "薪资批次"
+		},
+		"STATISTICS": {
+			"PAID_IN": "已发放（{{ currency }}）",
+			"ERROR": "无法加载已付总额。"
+		},
+		"RUNS": {
+			"NEW": "新建薪资批次",
+			"EMPTY": "还没有薪资批次。一个薪资批次包含每位员工在一个周期内的收入与扣款。"
+		},
+		"RUN": {
+			"BACK": "返回薪资批次",
+			"TITLE": "薪资批次",
+			"NEW_HINT": "请先设置周期和发薪日期，然后添加每位员工的明细。",
+			"EDIT_DETAILS": "编辑基本信息",
+			"PER_EMPLOYEE": "按员工",
+			"NAMES_MISSING": "无法加载员工姓名。您的角色可能无权查看。"
+		},
+		"UNKNOWN_EMPLOYEE": "姓名不可用",
+		"FIELDS": {
+			"PERIOD": "周期",
+			"PERIOD_START": "周期开始",
+			"PERIOD_END": "周期结束",
+			"PAY_DATE": "发薪日期",
+			"FREQUENCY": "频率",
+			"STATUS": "状态",
+			"CURRENCY": "币种",
+			"NOTES": "备注",
+			"APPROVED_AT": "批准日期",
+			"PAID_AT": "标记为已付的日期",
+			"GROSS": "应发",
+			"DEDUCTIONS": "扣款",
+			"NET": "实发",
+			"NET_PAID": "实发总额",
+			"RUN_COUNT": "已付批次",
+			"EMPLOYEE_COUNT": "已发薪员工",
+			"EMPLOYEE": "员工",
+			"TYPE": "类型",
+			"CATEGORY": "计入",
+			"QUANTITY": "数量",
+			"UNIT_PRICE": "单价",
+			"AMOUNT": "金额",
+			"DESCRIPTION": "说明",
+			"TAXABLE": "应税"
+		},
+		"STATUS": {
+			"DRAFT": "草稿",
+			"PENDING_APPROVAL": "待审批",
+			"APPROVED": "已批准",
+			"PROCESSING": "发放中",
+			"PAID": "已支付",
+			"CANCELLED": "已取消"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "每周",
+			"BI_WEEKLY": "每两周",
+			"SEMI_MONTHLY": "每月两次",
+			"MONTHLY": "每月",
+			"QUARTERLY": "每季度",
+			"ANNUALLY": "每年"
+		},
+		"CATEGORY": {
+			"EARNING": "收入",
+			"DEDUCTION": "扣款"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "基本工资",
+			"ALLOWANCE": "津贴",
+			"BONUS": "奖金",
+			"COMMISSION": "佣金",
+			"OVERTIME": "加班费",
+			"OTHER_ADDITION": "其他收入",
+			"TAX_DEDUCTION": "税款",
+			"SOCIAL_SECURITY": "社会保险",
+			"HEALTH_INSURANCE": "医疗保险",
+			"LOAN_DEDUCTION": "偿还借款",
+			"ADVANCE_DEDUCTION": "预支工资",
+			"LEAVE_DEDUCTION": "无薪休假",
+			"OTHER_DEDUCTION": "其他扣款"
+		},
+		"LINES": {
+			"TITLE": "明细",
+			"ADD": "添加明细",
+			"EDIT": "编辑明细",
+			"EARNINGS": "收入",
+			"DEDUCTIONS": "扣款",
+			"EMPTY": "此薪资批次没有明细。",
+			"EMPTY_DRAFT": "还没有明细。请添加每位员工的收入与扣款。",
+			"SAVED_NEXT": "明细已添加。您可以输入下一条。",
+			"SAVE_AND_ADD": "保存并继续添加",
+			"NOT_TAXABLE": "免税"
+		},
+		"ACTIONS": {
+			"SUBMIT": "提交审批",
+			"APPROVE": "批准",
+			"PROCESS": "标记为已支付",
+			"CANCEL": "取消薪资批次",
+			"REMOVE": "移除",
+			"SAVE": "保存",
+			"CREATE": "创建薪资批次",
+			"DISMISS": "返回"
+		},
+		"CONFIRM": {
+			"SUBMIT": "要将此薪资批次提交审批吗？提交后明细将无法更改。实发合计：{{ net }}。",
+			"SUBMIT_EMPTY": "此薪资批次没有明细，因此不会向任何人发薪。提交后无法再添加明细。仍要提交吗？",
+			"APPROVE": "要批准此薪资批次吗？实发合计：{{ net }}。",
+			"PROCESS": "要将此薪资批次标记为已支付吗？这只会记录 {{ net }} 的付款，不会转出任何款项。此操作无法撤销。",
+			"CANCEL": "要取消此薪资批次吗？取消后无法重新打开。",
+			"REMOVE_LINE": "要从薪资批次中移除这条 {{ amount }} 的明细吗？"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "此薪资批次正在等待审批。明细已无法更改。",
+			"APPROVED": "此薪资批次已批准。员工收到款项后，请将其标记为已支付。",
+			"PROCESSING": "此薪资批次正在发放。员工收到款项后，请将其标记为已支付。",
+			"CANCELLED": "此薪资批次已取消，不计入已付总额。"
+		},
+		"TOAST": {
+			"CREATED": "薪资批次已创建",
+			"SAVED": "薪资批次已保存",
+			"LINE_SAVED": "明细已保存",
+			"LINE_REMOVED": "明细已移除",
+			"SUBMIT": "薪资批次已提交审批",
+			"APPROVE": "薪资批次已批准",
+			"PROCESS": "薪资批次已标记为已支付",
+			"CANCEL": "薪资批次已取消"
+		},
+		"FILTERS": {
+			"ALL": "全部",
+			"STARTS_FROM": "周期开始不早于",
+			"STARTS_UNTIL": "周期开始不晚于",
+			"NO_MATCH": "没有符合这些筛选条件的内容",
+			"CLEAR": "清除筛选条件"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }}，共 {{ total }}",
+			"PREVIOUS": "上一页",
+			"NEXT": "下一页"
+		},
+		"STATE": {
+			"NOT_FOUND": "所选组织中不存在此薪资批次。",
+			"FORBIDDEN": "您没有查看此页面的权限。",
+			"ERROR": "无法加载此页面。",
+			"RETRY": "重试"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "您没有执行此操作的权限。",
+			"ACTION": "无法保存。"
+		},
+		"VALIDATION": {
+			"REQUIRED": "请填写此字段。",
+			"END_BEFORE_START": "周期结束不能早于周期开始。",
+			"PAY_BEFORE_START": "发薪日期不能早于周期开始。",
+			"QUANTITY": "请输入最多四位小数的数字，不使用千位分隔符，例如 7.5。",
+			"AMOUNT": "请输入最多两位小数的金额，不使用负号或千位分隔符，例如 1234.50。"
+		}
+	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "员工",
 		"SELECT_A_DATE": "日期",

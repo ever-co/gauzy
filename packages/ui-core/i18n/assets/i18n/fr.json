@@ -5438,6 +5438,165 @@
 		"PROJECT": "Projet",
 		"TAGS": "Balises"
 	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Paie",
+			"RUNS": "Cycles de paie"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Versé en {{ currency }}",
+			"ERROR": "Les totaux payés n'ont pas pu être chargés."
+		},
+		"RUNS": {
+			"NEW": "Nouveau cycle de paie",
+			"EMPTY": "Il n'y a pas encore de cycle de paie. Un cycle réunit les gains et les retenues de chaque employé pour une période."
+		},
+		"RUN": {
+			"BACK": "Retour aux cycles de paie",
+			"TITLE": "Cycle de paie",
+			"NEW_HINT": "Définissez d'abord la période et la date de paiement. Les lignes de chaque employé viennent ensuite.",
+			"EDIT_DETAILS": "Modifier les informations",
+			"PER_EMPLOYEE": "Par employé",
+			"NAMES_MISSING": "Les noms des employés n'ont pas pu être chargés. Votre rôle ne permet peut-être pas de les voir."
+		},
+		"UNKNOWN_EMPLOYEE": "Nom non disponible",
+		"FIELDS": {
+			"PERIOD": "Période",
+			"PERIOD_START": "Début de la période",
+			"PERIOD_END": "Fin de la période",
+			"PAY_DATE": "Date de paiement",
+			"FREQUENCY": "Fréquence",
+			"STATUS": "Statut",
+			"CURRENCY": "Devise",
+			"NOTES": "Notes",
+			"APPROVED_AT": "Approuvé le",
+			"PAID_AT": "Marqué comme payé le",
+			"GROSS": "Brut",
+			"DEDUCTIONS": "Retenues",
+			"NET": "Net",
+			"NET_PAID": "Net versé",
+			"RUN_COUNT": "Cycles payés",
+			"EMPLOYEE_COUNT": "Employés payés",
+			"EMPLOYEE": "Employé",
+			"TYPE": "Type",
+			"CATEGORY": "Compte comme",
+			"QUANTITY": "Quantité",
+			"UNIT_PRICE": "Taux unitaire",
+			"AMOUNT": "Montant",
+			"DESCRIPTION": "Description",
+			"TAXABLE": "Imposable"
+		},
+		"STATUS": {
+			"DRAFT": "Brouillon",
+			"PENDING_APPROVAL": "En attente d'approbation",
+			"APPROVED": "Approuvé",
+			"PROCESSING": "Paiement en cours",
+			"PAID": "Payé",
+			"CANCELLED": "Annulé"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Hebdomadaire",
+			"BI_WEEKLY": "Toutes les deux semaines",
+			"SEMI_MONTHLY": "Deux fois par mois",
+			"MONTHLY": "Mensuel",
+			"QUARTERLY": "Trimestriel",
+			"ANNUALLY": "Annuel"
+		},
+		"CATEGORY": {
+			"EARNING": "Gain",
+			"DEDUCTION": "Retenue"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Salaire de base",
+			"ALLOWANCE": "Indemnité",
+			"BONUS": "Prime",
+			"COMMISSION": "Commission",
+			"OVERTIME": "Heures supplémentaires",
+			"OTHER_ADDITION": "Autre gain",
+			"TAX_DEDUCTION": "Impôt",
+			"SOCIAL_SECURITY": "Sécurité sociale",
+			"HEALTH_INSURANCE": "Assurance maladie",
+			"LOAN_DEDUCTION": "Remboursement de prêt",
+			"ADVANCE_DEDUCTION": "Avance sur salaire",
+			"LEAVE_DEDUCTION": "Congé sans solde",
+			"OTHER_DEDUCTION": "Autre retenue"
+		},
+		"LINES": {
+			"TITLE": "Lignes",
+			"ADD": "Ajouter une ligne",
+			"EDIT": "Modifier la ligne",
+			"EARNINGS": "Gains",
+			"DEDUCTIONS": "Retenues",
+			"EMPTY": "Ce cycle de paie n'a aucune ligne.",
+			"EMPTY_DRAFT": "Aucune ligne pour l'instant. Ajoutez les gains et les retenues de chaque employé.",
+			"SAVED_NEXT": "La ligne a été ajoutée. Vous pouvez saisir la suivante.",
+			"SAVE_AND_ADD": "Enregistrer et en ajouter une autre",
+			"NOT_TAXABLE": "Non imposable"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Soumettre à l'approbation",
+			"APPROVE": "Approuver",
+			"PROCESS": "Marquer comme payé",
+			"CANCEL": "Annuler le cycle de paie",
+			"REMOVE": "Retirer",
+			"SAVE": "Enregistrer",
+			"CREATE": "Créer le cycle de paie",
+			"DISMISS": "Retour"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Soumettre ce cycle de paie à l'approbation ? Ses lignes ne pourront plus être modifiées ensuite. Total net : {{ net }}.",
+			"SUBMIT_EMPTY": "Ce cycle de paie n'a aucune ligne : personne ne serait payé. Après l'envoi, aucune ligne ne peut être ajoutée. Le soumettre quand même ?",
+			"APPROVE": "Approuver ce cycle de paie ? Total net : {{ net }}.",
+			"PROCESS": "Marquer ce cycle de paie comme payé ? Le paiement de {{ net }} est seulement enregistré : aucun argent n'est envoyé. Cette action est irréversible.",
+			"CANCEL": "Annuler ce cycle de paie ? Il ne pourra pas être rouvert.",
+			"REMOVE_LINE": "Retirer cette ligne de {{ amount }} du cycle de paie ?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Ce cycle de paie attend l'approbation. Ses lignes ne peuvent plus être modifiées.",
+			"APPROVED": "Ce cycle de paie est approuvé. Marquez-le comme payé une fois que les employés ont reçu leur argent.",
+			"PROCESSING": "Le paiement de ce cycle de paie est en cours. Marquez-le comme payé une fois que les employés ont reçu leur argent.",
+			"CANCELLED": "Ce cycle de paie a été annulé. Il ne compte pas dans les totaux payés."
+		},
+		"TOAST": {
+			"CREATED": "Cycle de paie créé",
+			"SAVED": "Cycle de paie enregistré",
+			"LINE_SAVED": "Ligne enregistrée",
+			"LINE_REMOVED": "Ligne retirée",
+			"SUBMIT": "Cycle de paie soumis à l'approbation",
+			"APPROVE": "Cycle de paie approuvé",
+			"PROCESS": "Cycle de paie marqué comme payé",
+			"CANCEL": "Cycle de paie annulé"
+		},
+		"FILTERS": {
+			"ALL": "Tous",
+			"STARTS_FROM": "La période commence à partir du",
+			"STARTS_UNTIL": "La période commence jusqu'au",
+			"NO_MATCH": "Rien ne correspond à ces filtres",
+			"CLEAR": "Effacer les filtres"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} sur {{ total }}",
+			"PREVIOUS": "Page précédente",
+			"NEXT": "Page suivante"
+		},
+		"STATE": {
+			"NOT_FOUND": "Ce cycle de paie n'existe pas dans l'organisation sélectionnée.",
+			"FORBIDDEN": "Vous n'avez pas l'autorisation de voir cette page.",
+			"ERROR": "Cette page n'a pas pu être chargée.",
+			"RETRY": "Réessayer"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "Vous n'avez pas l'autorisation de faire cela.",
+			"ACTION": "L'enregistrement n'a pas abouti."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Remplissez ce champ.",
+			"END_BEFORE_START": "La période ne peut pas se terminer avant de commencer.",
+			"PAY_BEFORE_START": "La date de paiement ne peut pas précéder le début de la période.",
+			"QUANTITY": "Saisissez un nombre avec quatre décimales au plus, sans séparateur de milliers, par exemple 7.5.",
+			"AMOUNT": "Saisissez un montant avec deux décimales au plus, sans signe moins ni séparateur de milliers, par exemple 1234.50."
+		}
+	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Employé",
 		"SELECT_A_DATE": "Date",

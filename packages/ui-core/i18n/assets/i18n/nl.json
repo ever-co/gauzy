@@ -5437,6 +5437,165 @@
 		"PROJECT": "Project",
 		"TAGS": "Tags"
 	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Salarisadministratie",
+			"RUNS": "Salarisrondes"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Uitbetaald in {{ currency }}",
+			"ERROR": "De betaalde totalen konden niet worden geladen."
+		},
+		"RUNS": {
+			"NEW": "Nieuwe salarisronde",
+			"EMPTY": "Er zijn nog geen salarisrondes. Een salarisronde bevat wat elke medewerker in één periode verdient en wat wordt ingehouden."
+		},
+		"RUN": {
+			"BACK": "Terug naar de salarisrondes",
+			"TITLE": "Salarisronde",
+			"NEW_HINT": "Stel eerst de periode en de betaaldatum in. Daarna volgen de regels van elke medewerker.",
+			"EDIT_DETAILS": "Gegevens bewerken",
+			"PER_EMPLOYEE": "Per medewerker",
+			"NAMES_MISSING": "De namen van de medewerkers konden niet worden geladen. Mogelijk mag uw rol ze niet zien."
+		},
+		"UNKNOWN_EMPLOYEE": "Naam niet beschikbaar",
+		"FIELDS": {
+			"PERIOD": "Periode",
+			"PERIOD_START": "Begin van de periode",
+			"PERIOD_END": "Einde van de periode",
+			"PAY_DATE": "Betaaldatum",
+			"FREQUENCY": "Frequentie",
+			"STATUS": "Status",
+			"CURRENCY": "Valuta",
+			"NOTES": "Notities",
+			"APPROVED_AT": "Goedgekeurd op",
+			"PAID_AT": "Als betaald gemarkeerd op",
+			"GROSS": "Bruto",
+			"DEDUCTIONS": "Inhoudingen",
+			"NET": "Netto",
+			"NET_PAID": "Netto betaald",
+			"RUN_COUNT": "Betaalde rondes",
+			"EMPLOYEE_COUNT": "Betaalde medewerkers",
+			"EMPLOYEE": "Medewerker",
+			"TYPE": "Soort",
+			"CATEGORY": "Telt als",
+			"QUANTITY": "Aantal",
+			"UNIT_PRICE": "Tarief per eenheid",
+			"AMOUNT": "Bedrag",
+			"DESCRIPTION": "Omschrijving",
+			"TAXABLE": "Belastbaar"
+		},
+		"STATUS": {
+			"DRAFT": "Concept",
+			"PENDING_APPROVAL": "Wacht op goedkeuring",
+			"APPROVED": "Goedgekeurd",
+			"PROCESSING": "Wordt betaald",
+			"PAID": "Betaald",
+			"CANCELLED": "Geannuleerd"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Wekelijks",
+			"BI_WEEKLY": "Elke twee weken",
+			"SEMI_MONTHLY": "Twee keer per maand",
+			"MONTHLY": "Maandelijks",
+			"QUARTERLY": "Per kwartaal",
+			"ANNUALLY": "Jaarlijks"
+		},
+		"CATEGORY": {
+			"EARNING": "Inkomsten",
+			"DEDUCTION": "Inhouding"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Basissalaris",
+			"ALLOWANCE": "Toeslag",
+			"BONUS": "Bonus",
+			"COMMISSION": "Provisie",
+			"OVERTIME": "Overuren",
+			"OTHER_ADDITION": "Overige inkomsten",
+			"TAX_DEDUCTION": "Belasting",
+			"SOCIAL_SECURITY": "Sociale verzekeringen",
+			"HEALTH_INSURANCE": "Zorgverzekering",
+			"LOAN_DEDUCTION": "Aflossing van een lening",
+			"ADVANCE_DEDUCTION": "Voorschot op salaris",
+			"LEAVE_DEDUCTION": "Onbetaald verlof",
+			"OTHER_DEDUCTION": "Overige inhouding"
+		},
+		"LINES": {
+			"TITLE": "Regels",
+			"ADD": "Regel toevoegen",
+			"EDIT": "Regel bewerken",
+			"EARNINGS": "Inkomsten",
+			"DEDUCTIONS": "Inhoudingen",
+			"EMPTY": "Deze salarisronde heeft geen regels.",
+			"EMPTY_DRAFT": "Nog geen regels. Voeg toe wat elke medewerker verdient en wat wordt ingehouden.",
+			"SAVED_NEXT": "De regel is toegevoegd. U kunt de volgende invoeren.",
+			"SAVE_AND_ADD": "Opslaan en nog een toevoegen",
+			"NOT_TAXABLE": "Onbelast"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Ter goedkeuring indienen",
+			"APPROVE": "Goedkeuren",
+			"PROCESS": "Als betaald markeren",
+			"CANCEL": "Salarisronde annuleren",
+			"REMOVE": "Verwijderen",
+			"SAVE": "Opslaan",
+			"CREATE": "Salarisronde aanmaken",
+			"DISMISS": "Terug"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Deze salarisronde ter goedkeuring indienen? Daarna kunnen de regels niet meer worden gewijzigd. Nettototaal: {{ net }}.",
+			"SUBMIT_EMPTY": "Deze salarisronde heeft geen regels, dus niemand zou worden betaald. Na het indienen kunnen er geen regels meer bij. Toch indienen?",
+			"APPROVE": "Deze salarisronde goedkeuren? Nettototaal: {{ net }}.",
+			"PROCESS": "Deze salarisronde als betaald markeren? De betaling van {{ net }} wordt alleen vastgelegd: er wordt geen geld overgemaakt. Dit kan niet ongedaan worden gemaakt.",
+			"CANCEL": "Deze salarisronde annuleren? Ze kan niet opnieuw worden geopend.",
+			"REMOVE_LINE": "Deze regel van {{ amount }} uit de salarisronde verwijderen?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Deze salarisronde wacht op goedkeuring. De regels kunnen niet meer worden gewijzigd.",
+			"APPROVED": "Deze salarisronde is goedgekeurd. Markeer ze als betaald zodra de medewerkers hun geld hebben.",
+			"PROCESSING": "De betaling van deze salarisronde loopt. Markeer ze als betaald zodra de medewerkers hun geld hebben.",
+			"CANCELLED": "Deze salarisronde is geannuleerd. Ze telt niet mee in de betaalde totalen."
+		},
+		"TOAST": {
+			"CREATED": "Salarisronde aangemaakt",
+			"SAVED": "Salarisronde opgeslagen",
+			"LINE_SAVED": "Regel opgeslagen",
+			"LINE_REMOVED": "Regel verwijderd",
+			"SUBMIT": "Salarisronde ter goedkeuring ingediend",
+			"APPROVE": "Salarisronde goedgekeurd",
+			"PROCESS": "Salarisronde als betaald gemarkeerd",
+			"CANCEL": "Salarisronde geannuleerd"
+		},
+		"FILTERS": {
+			"ALL": "Alle",
+			"STARTS_FROM": "Periode begint vanaf",
+			"STARTS_UNTIL": "Periode begint tot en met",
+			"NO_MATCH": "Niets voldoet aan deze filters",
+			"CLEAR": "Filters wissen"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} van {{ total }}",
+			"PREVIOUS": "Vorige pagina",
+			"NEXT": "Volgende pagina"
+		},
+		"STATE": {
+			"NOT_FOUND": "Deze salarisronde bestaat niet in de geselecteerde organisatie.",
+			"FORBIDDEN": "U hebt geen toestemming om deze pagina te bekijken.",
+			"ERROR": "Deze pagina kon niet worden geladen.",
+			"RETRY": "Opnieuw proberen"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "U hebt hier geen toestemming voor.",
+			"ACTION": "Dit kon niet worden opgeslagen."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Vul dit veld in.",
+			"END_BEFORE_START": "De periode kan niet eindigen voordat ze begint.",
+			"PAY_BEFORE_START": "De betaaldatum kan niet voor het begin van de periode liggen.",
+			"QUANTITY": "Voer een getal in met hoogstens vier decimalen, zonder scheidingsteken voor duizendtallen, bijvoorbeeld 7.5.",
+			"AMOUNT": "Voer een bedrag in met hoogstens twee decimalen, zonder minteken of scheidingsteken voor duizendtallen, bijvoorbeeld 1234.50."
+		}
+	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Medewerker",
 		"SELECT_A_DATE": "Datum",

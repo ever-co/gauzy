@@ -5439,6 +5439,165 @@
 		"PROJECT": "Proyecto",
 		"TAGS": "Etiquetas"
 	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Nómina",
+			"RUNS": "Ejecuciones de nómina"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Pagado en {{ currency }}",
+			"ERROR": "No se pudieron cargar los totales pagados."
+		},
+		"RUNS": {
+			"NEW": "Nueva ejecución de nómina",
+			"EMPTY": "Todavía no hay ejecuciones de nómina. Una ejecución reúne lo que cada empleado gana y lo que se le deduce en un período."
+		},
+		"RUN": {
+			"BACK": "Volver a las ejecuciones de nómina",
+			"TITLE": "Ejecución de nómina",
+			"NEW_HINT": "Defina primero el período y la fecha de pago. Después se añaden las líneas de cada empleado.",
+			"EDIT_DETAILS": "Editar datos",
+			"PER_EMPLOYEE": "Por empleado",
+			"NAMES_MISSING": "No se pudieron cargar los nombres de los empleados. Es posible que su rol no tenga permiso para verlos."
+		},
+		"UNKNOWN_EMPLOYEE": "Nombre no disponible",
+		"FIELDS": {
+			"PERIOD": "Período",
+			"PERIOD_START": "Inicio del período",
+			"PERIOD_END": "Fin del período",
+			"PAY_DATE": "Fecha de pago",
+			"FREQUENCY": "Frecuencia",
+			"STATUS": "Estado",
+			"CURRENCY": "Moneda",
+			"NOTES": "Notas",
+			"APPROVED_AT": "Aprobada el",
+			"PAID_AT": "Marcada como pagada el",
+			"GROSS": "Bruto",
+			"DEDUCTIONS": "Deducciones",
+			"NET": "Neto",
+			"NET_PAID": "Neto pagado",
+			"RUN_COUNT": "Ejecuciones pagadas",
+			"EMPLOYEE_COUNT": "Empleados pagados",
+			"EMPLOYEE": "Empleado",
+			"TYPE": "Tipo",
+			"CATEGORY": "Cuenta como",
+			"QUANTITY": "Cantidad",
+			"UNIT_PRICE": "Tarifa por unidad",
+			"AMOUNT": "Importe",
+			"DESCRIPTION": "Descripción",
+			"TAXABLE": "Sujeto a impuestos"
+		},
+		"STATUS": {
+			"DRAFT": "Borrador",
+			"PENDING_APPROVAL": "Pendiente de aprobación",
+			"APPROVED": "Aprobada",
+			"PROCESSING": "En pago",
+			"PAID": "Pagada",
+			"CANCELLED": "Cancelada"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Semanal",
+			"BI_WEEKLY": "Cada dos semanas",
+			"SEMI_MONTHLY": "Dos veces al mes",
+			"MONTHLY": "Mensual",
+			"QUARTERLY": "Trimestral",
+			"ANNUALLY": "Anual"
+		},
+		"CATEGORY": {
+			"EARNING": "Ingreso",
+			"DEDUCTION": "Deducción"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Salario base",
+			"ALLOWANCE": "Complemento",
+			"BONUS": "Bonificación",
+			"COMMISSION": "Comisión",
+			"OVERTIME": "Horas extra",
+			"OTHER_ADDITION": "Otro ingreso",
+			"TAX_DEDUCTION": "Impuesto",
+			"SOCIAL_SECURITY": "Seguridad social",
+			"HEALTH_INSURANCE": "Seguro médico",
+			"LOAN_DEDUCTION": "Devolución de préstamo",
+			"ADVANCE_DEDUCTION": "Anticipo de salario",
+			"LEAVE_DEDUCTION": "Permiso no retribuido",
+			"OTHER_DEDUCTION": "Otra deducción"
+		},
+		"LINES": {
+			"TITLE": "Líneas",
+			"ADD": "Añadir línea",
+			"EDIT": "Editar línea",
+			"EARNINGS": "Ingresos",
+			"DEDUCTIONS": "Deducciones",
+			"EMPTY": "Esta ejecución de nómina no tiene líneas.",
+			"EMPTY_DRAFT": "Todavía no hay líneas. Añada lo que gana cada empleado y lo que se le deduce.",
+			"SAVED_NEXT": "Se añadió la línea. Puede escribir la siguiente.",
+			"SAVE_AND_ADD": "Guardar y añadir otra",
+			"NOT_TAXABLE": "Exento de impuestos"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Enviar a aprobación",
+			"APPROVE": "Aprobar",
+			"PROCESS": "Marcar como pagada",
+			"CANCEL": "Cancelar la ejecución",
+			"REMOVE": "Quitar",
+			"SAVE": "Guardar",
+			"CREATE": "Crear ejecución",
+			"DISMISS": "Volver"
+		},
+		"CONFIRM": {
+			"SUBMIT": "¿Enviar esta ejecución de nómina a aprobación? Después ya no se podrán cambiar sus líneas. Total neto: {{ net }}.",
+			"SUBMIT_EMPTY": "Esta ejecución de nómina no tiene líneas, así que no se pagaría a nadie. Después de enviarla no se pueden añadir líneas. ¿Enviarla de todos modos?",
+			"APPROVE": "¿Aprobar esta ejecución de nómina? Total neto: {{ net }}.",
+			"PROCESS": "¿Marcar esta ejecución de nómina como pagada? Solo se registra el pago de {{ net }}: no se envía dinero. No se puede deshacer.",
+			"CANCEL": "¿Cancelar esta ejecución de nómina? No se puede volver a abrir.",
+			"REMOVE_LINE": "¿Quitar esta línea de {{ amount }} de la ejecución de nómina?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Esta ejecución de nómina está pendiente de aprobación. Sus líneas ya no se pueden cambiar.",
+			"APPROVED": "Esta ejecución de nómina está aprobada. Márquela como pagada cuando los empleados tengan su dinero.",
+			"PROCESSING": "El pago de esta ejecución de nómina está en curso. Márquela como pagada cuando los empleados tengan su dinero.",
+			"CANCELLED": "Esta ejecución de nómina se canceló. No cuenta en los totales pagados."
+		},
+		"TOAST": {
+			"CREATED": "Ejecución de nómina creada",
+			"SAVED": "Ejecución de nómina guardada",
+			"LINE_SAVED": "Línea guardada",
+			"LINE_REMOVED": "Línea quitada",
+			"SUBMIT": "Ejecución de nómina enviada a aprobación",
+			"APPROVE": "Ejecución de nómina aprobada",
+			"PROCESS": "Ejecución de nómina marcada como pagada",
+			"CANCEL": "Ejecución de nómina cancelada"
+		},
+		"FILTERS": {
+			"ALL": "Todos",
+			"STARTS_FROM": "El período empieza desde",
+			"STARTS_UNTIL": "El período empieza hasta",
+			"NO_MATCH": "Nada coincide con estos filtros",
+			"CLEAR": "Borrar filtros"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} de {{ total }}",
+			"PREVIOUS": "Página anterior",
+			"NEXT": "Página siguiente"
+		},
+		"STATE": {
+			"NOT_FOUND": "Esta ejecución de nómina no existe en la organización seleccionada.",
+			"FORBIDDEN": "No tiene permiso para ver esta página.",
+			"ERROR": "No se pudo cargar esta página.",
+			"RETRY": "Reintentar"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "No tiene permiso para hacer esto.",
+			"ACTION": "No se pudo guardar."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Rellene este campo.",
+			"END_BEFORE_START": "El período no puede terminar antes de empezar.",
+			"PAY_BEFORE_START": "La fecha de pago no puede ser anterior al inicio del período.",
+			"QUANTITY": "Escriba un número con hasta cuatro decimales, sin separador de miles, por ejemplo 7.5.",
+			"AMOUNT": "Escriba un importe con hasta dos decimales, sin signo menos ni separador de miles, por ejemplo 1234.50."
+		}
+	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Empleado",
 		"SELECT_A_DATE": "Fecha",

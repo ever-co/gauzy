@@ -5433,6 +5433,165 @@
 		"PROJECT": "Projekt",
 		"TAGS": "Schlüsselwörter"
 	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Lohnabrechnung",
+			"RUNS": "Lohnläufe"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Ausgezahlt in {{ currency }}",
+			"ERROR": "Die gezahlten Summen konnten nicht geladen werden."
+		},
+		"RUNS": {
+			"NEW": "Neuer Lohnlauf",
+			"EMPTY": "Es gibt noch keine Lohnläufe. Ein Lohnlauf enthält die Bezüge und Abzüge jedes Mitarbeiters in einem Zeitraum."
+		},
+		"RUN": {
+			"BACK": "Zurück zu den Lohnläufen",
+			"TITLE": "Lohnlauf",
+			"NEW_HINT": "Legen Sie zuerst den Zeitraum und das Zahldatum fest. Danach folgen die Zeilen der Mitarbeiter.",
+			"EDIT_DETAILS": "Angaben bearbeiten",
+			"PER_EMPLOYEE": "Je Mitarbeiter",
+			"NAMES_MISSING": "Die Namen der Mitarbeiter konnten nicht geladen werden. Möglicherweise darf Ihre Rolle sie nicht sehen."
+		},
+		"UNKNOWN_EMPLOYEE": "Name nicht verfügbar",
+		"FIELDS": {
+			"PERIOD": "Zeitraum",
+			"PERIOD_START": "Beginn des Zeitraums",
+			"PERIOD_END": "Ende des Zeitraums",
+			"PAY_DATE": "Zahldatum",
+			"FREQUENCY": "Häufigkeit",
+			"STATUS": "Status",
+			"CURRENCY": "Währung",
+			"NOTES": "Notizen",
+			"APPROVED_AT": "Genehmigt am",
+			"PAID_AT": "Als gezahlt markiert am",
+			"GROSS": "Brutto",
+			"DEDUCTIONS": "Abzüge",
+			"NET": "Netto",
+			"NET_PAID": "Netto gezahlt",
+			"RUN_COUNT": "Gezahlte Läufe",
+			"EMPLOYEE_COUNT": "Bezahlte Mitarbeiter",
+			"EMPLOYEE": "Mitarbeiter",
+			"TYPE": "Art",
+			"CATEGORY": "Zählt als",
+			"QUANTITY": "Menge",
+			"UNIT_PRICE": "Satz je Einheit",
+			"AMOUNT": "Betrag",
+			"DESCRIPTION": "Beschreibung",
+			"TAXABLE": "Steuerpflichtig"
+		},
+		"STATUS": {
+			"DRAFT": "Entwurf",
+			"PENDING_APPROVAL": "Wartet auf Genehmigung",
+			"APPROVED": "Genehmigt",
+			"PROCESSING": "Wird gezahlt",
+			"PAID": "Gezahlt",
+			"CANCELLED": "Storniert"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Wöchentlich",
+			"BI_WEEKLY": "Alle zwei Wochen",
+			"SEMI_MONTHLY": "Zweimal im Monat",
+			"MONTHLY": "Monatlich",
+			"QUARTERLY": "Vierteljährlich",
+			"ANNUALLY": "Jährlich"
+		},
+		"CATEGORY": {
+			"EARNING": "Bezug",
+			"DEDUCTION": "Abzug"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Grundgehalt",
+			"ALLOWANCE": "Zulage",
+			"BONUS": "Bonus",
+			"COMMISSION": "Provision",
+			"OVERTIME": "Überstunden",
+			"OTHER_ADDITION": "Sonstiger Bezug",
+			"TAX_DEDUCTION": "Steuer",
+			"SOCIAL_SECURITY": "Sozialversicherung",
+			"HEALTH_INSURANCE": "Krankenversicherung",
+			"LOAN_DEDUCTION": "Darlehensrückzahlung",
+			"ADVANCE_DEDUCTION": "Gehaltsvorschuss",
+			"LEAVE_DEDUCTION": "Unbezahlter Urlaub",
+			"OTHER_DEDUCTION": "Sonstiger Abzug"
+		},
+		"LINES": {
+			"TITLE": "Zeilen",
+			"ADD": "Zeile hinzufügen",
+			"EDIT": "Zeile bearbeiten",
+			"EARNINGS": "Bezüge",
+			"DEDUCTIONS": "Abzüge",
+			"EMPTY": "Dieser Lohnlauf hat keine Zeilen.",
+			"EMPTY_DRAFT": "Noch keine Zeilen. Fügen Sie die Bezüge und Abzüge jedes Mitarbeiters hinzu.",
+			"SAVED_NEXT": "Die Zeile wurde hinzugefügt. Sie können die nächste eingeben.",
+			"SAVE_AND_ADD": "Speichern und weitere hinzufügen",
+			"NOT_TAXABLE": "Steuerfrei"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Zur Genehmigung vorlegen",
+			"APPROVE": "Genehmigen",
+			"PROCESS": "Als gezahlt markieren",
+			"CANCEL": "Lohnlauf stornieren",
+			"REMOVE": "Entfernen",
+			"SAVE": "Speichern",
+			"CREATE": "Lohnlauf anlegen",
+			"DISMISS": "Zurück"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Diesen Lohnlauf zur Genehmigung vorlegen? Seine Zeilen können danach nicht mehr geändert werden. Nettosumme: {{ net }}.",
+			"SUBMIT_EMPTY": "Dieser Lohnlauf hat keine Zeilen, es würde also niemand bezahlt. Nach dem Vorlegen können keine Zeilen mehr hinzugefügt werden. Trotzdem vorlegen?",
+			"APPROVE": "Diesen Lohnlauf genehmigen? Nettosumme: {{ net }}.",
+			"PROCESS": "Diesen Lohnlauf als gezahlt markieren? Damit wird die Zahlung von {{ net }} nur festgehalten: Es wird kein Geld überwiesen. Das kann nicht rückgängig gemacht werden.",
+			"CANCEL": "Diesen Lohnlauf stornieren? Er kann nicht wieder geöffnet werden.",
+			"REMOVE_LINE": "Diese Zeile über {{ amount }} aus dem Lohnlauf entfernen?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Dieser Lohnlauf wartet auf Genehmigung. Seine Zeilen können nicht mehr geändert werden.",
+			"APPROVED": "Dieser Lohnlauf ist genehmigt. Markieren Sie ihn als gezahlt, sobald die Mitarbeiter ihr Geld haben.",
+			"PROCESSING": "Die Zahlung dieses Lohnlaufs läuft. Markieren Sie ihn als gezahlt, sobald die Mitarbeiter ihr Geld haben.",
+			"CANCELLED": "Dieser Lohnlauf wurde storniert. Er zählt nicht zu den gezahlten Summen."
+		},
+		"TOAST": {
+			"CREATED": "Lohnlauf angelegt",
+			"SAVED": "Lohnlauf gespeichert",
+			"LINE_SAVED": "Zeile gespeichert",
+			"LINE_REMOVED": "Zeile entfernt",
+			"SUBMIT": "Lohnlauf zur Genehmigung vorgelegt",
+			"APPROVE": "Lohnlauf genehmigt",
+			"PROCESS": "Lohnlauf als gezahlt markiert",
+			"CANCEL": "Lohnlauf storniert"
+		},
+		"FILTERS": {
+			"ALL": "Alle",
+			"STARTS_FROM": "Zeitraum beginnt ab",
+			"STARTS_UNTIL": "Zeitraum beginnt bis",
+			"NO_MATCH": "Nichts entspricht diesen Filtern",
+			"CLEAR": "Filter zurücksetzen"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} von {{ total }}",
+			"PREVIOUS": "Vorherige Seite",
+			"NEXT": "Nächste Seite"
+		},
+		"STATE": {
+			"NOT_FOUND": "Dieser Lohnlauf existiert in der ausgewählten Organisation nicht.",
+			"FORBIDDEN": "Sie haben keine Berechtigung, diese Seite anzusehen.",
+			"ERROR": "Diese Seite konnte nicht geladen werden.",
+			"RETRY": "Erneut versuchen"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "Dazu haben Sie keine Berechtigung.",
+			"ACTION": "Das konnte nicht gespeichert werden."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Füllen Sie dieses Feld aus.",
+			"END_BEFORE_START": "Der Zeitraum kann nicht enden, bevor er beginnt.",
+			"PAY_BEFORE_START": "Das Zahldatum kann nicht vor dem Beginn des Zeitraums liegen.",
+			"QUANTITY": "Geben Sie eine Zahl mit bis zu vier Nachkommastellen ohne Tausendertrennzeichen ein, zum Beispiel 7.5.",
+			"AMOUNT": "Geben Sie einen Betrag mit bis zu zwei Nachkommastellen ohne Minuszeichen und Tausendertrennzeichen ein, zum Beispiel 1234.50."
+		}
+	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Mitarbeiter",
 		"SELECT_A_DATE": "Datum",

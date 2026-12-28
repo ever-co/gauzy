@@ -9,6 +9,7 @@ import { InboxUiPlugin } from '@gauzy/plugin-inbox-ui';
 import { ChatUiPlugin } from '@gauzy/plugin-chat-ui';
 import { TaskAutomationsUiPlugin } from '@gauzy/plugin-task-automations-ui';
 import { TaskViewsUiPlugin } from '@gauzy/plugin-task-views-ui';
+import { PayrollUiPlugin } from '@gauzy/plugin-payroll-ui';
 import { IntegrationUpworkPlugin } from '@gauzy/plugin-integration-upwork-ui';
 import { IntegrationPlanePlugin } from '@gauzy/plugin-integration-plane-ui';
 import { IntegrationEverAsyncPlugin } from '@gauzy/plugin-integration-ever-async-ui';
@@ -104,6 +105,10 @@ export const uiPluginConfig: PluginUiConfig = {
 		// shortcuts). The nav entries, the shortcuts and the chip appear only where the API serves the task views
 		// extensions (GAUZY_TASK_VIEWS_ENABLED=true); elsewhere (the default) the routes only say they are off.
 		TaskViewsUiPlugin,
+
+		// Payroll pages (/pages/payroll): pay runs with their lines, approval and totals. The menu group and the route
+		// appear only where FEATURE_PAYROLL is on for the organization, and only to roles that may view payroll.
+		PayrollUiPlugin,
 
 		// Integration Plugins
 		IntegrationUpworkPlugin,

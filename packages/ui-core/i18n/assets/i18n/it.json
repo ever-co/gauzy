@@ -5437,6 +5437,165 @@
 		"PROJECT": "Progetto",
 		"TAGS": "Tag"
 	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Buste paga",
+			"RUNS": "Cicli paga"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Pagato in {{ currency }}",
+			"ERROR": "Impossibile caricare i totali pagati."
+		},
+		"RUNS": {
+			"NEW": "Nuovo ciclo paga",
+			"EMPTY": "Non ci sono ancora cicli paga. Un ciclo paga raccoglie le competenze e le trattenute di ogni dipendente in un periodo."
+		},
+		"RUN": {
+			"BACK": "Torna ai cicli paga",
+			"TITLE": "Ciclo paga",
+			"NEW_HINT": "Imposti prima il periodo e la data di pagamento. Poi seguono le righe di ogni dipendente.",
+			"EDIT_DETAILS": "Modifica dati",
+			"PER_EMPLOYEE": "Per dipendente",
+			"NAMES_MISSING": "Impossibile caricare i nomi dei dipendenti. Il Suo ruolo potrebbe non consentire di vederli."
+		},
+		"UNKNOWN_EMPLOYEE": "Nome non disponibile",
+		"FIELDS": {
+			"PERIOD": "Periodo",
+			"PERIOD_START": "Inizio del periodo",
+			"PERIOD_END": "Fine del periodo",
+			"PAY_DATE": "Data di pagamento",
+			"FREQUENCY": "Frequenza",
+			"STATUS": "Stato",
+			"CURRENCY": "Valuta",
+			"NOTES": "Note",
+			"APPROVED_AT": "Approvato il",
+			"PAID_AT": "Segnato come pagato il",
+			"GROSS": "Lordo",
+			"DEDUCTIONS": "Trattenute",
+			"NET": "Netto",
+			"NET_PAID": "Netto pagato",
+			"RUN_COUNT": "Cicli pagati",
+			"EMPLOYEE_COUNT": "Dipendenti pagati",
+			"EMPLOYEE": "Dipendente",
+			"TYPE": "Tipo",
+			"CATEGORY": "Conta come",
+			"QUANTITY": "Quantità",
+			"UNIT_PRICE": "Tariffa unitaria",
+			"AMOUNT": "Importo",
+			"DESCRIPTION": "Descrizione",
+			"TAXABLE": "Imponibile"
+		},
+		"STATUS": {
+			"DRAFT": "Bozza",
+			"PENDING_APPROVAL": "In attesa di approvazione",
+			"APPROVED": "Approvato",
+			"PROCESSING": "Pagamento in corso",
+			"PAID": "Pagato",
+			"CANCELLED": "Annullato"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Settimanale",
+			"BI_WEEKLY": "Ogni due settimane",
+			"SEMI_MONTHLY": "Due volte al mese",
+			"MONTHLY": "Mensile",
+			"QUARTERLY": "Trimestrale",
+			"ANNUALLY": "Annuale"
+		},
+		"CATEGORY": {
+			"EARNING": "Competenza",
+			"DEDUCTION": "Trattenuta"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Stipendio base",
+			"ALLOWANCE": "Indennità",
+			"BONUS": "Premio",
+			"COMMISSION": "Provvigione",
+			"OVERTIME": "Straordinari",
+			"OTHER_ADDITION": "Altra competenza",
+			"TAX_DEDUCTION": "Imposta",
+			"SOCIAL_SECURITY": "Contributi previdenziali",
+			"HEALTH_INSURANCE": "Assicurazione sanitaria",
+			"LOAN_DEDUCTION": "Rimborso di un prestito",
+			"ADVANCE_DEDUCTION": "Anticipo dello stipendio",
+			"LEAVE_DEDUCTION": "Permesso non retribuito",
+			"OTHER_DEDUCTION": "Altra trattenuta"
+		},
+		"LINES": {
+			"TITLE": "Righe",
+			"ADD": "Aggiungi riga",
+			"EDIT": "Modifica riga",
+			"EARNINGS": "Competenze",
+			"DEDUCTIONS": "Trattenute",
+			"EMPTY": "Questo ciclo paga non ha righe.",
+			"EMPTY_DRAFT": "Ancora nessuna riga. Aggiunga le competenze e le trattenute di ogni dipendente.",
+			"SAVED_NEXT": "La riga è stata aggiunta. Può inserire la prossima.",
+			"SAVE_AND_ADD": "Salva e aggiungi un'altra",
+			"NOT_TAXABLE": "Non imponibile"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Invia per l'approvazione",
+			"APPROVE": "Approva",
+			"PROCESS": "Segna come pagato",
+			"CANCEL": "Annulla il ciclo paga",
+			"REMOVE": "Rimuovi",
+			"SAVE": "Salva",
+			"CREATE": "Crea ciclo paga",
+			"DISMISS": "Indietro"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Inviare questo ciclo paga per l'approvazione? Dopo non sarà più possibile modificarne le righe. Totale netto: {{ net }}.",
+			"SUBMIT_EMPTY": "Questo ciclo paga non ha righe, quindi nessuno verrebbe pagato. Dopo l'invio non si possono aggiungere righe. Inviarlo comunque?",
+			"APPROVE": "Approvare questo ciclo paga? Totale netto: {{ net }}.",
+			"PROCESS": "Segnare questo ciclo paga come pagato? Il pagamento di {{ net }} viene solo registrato: non viene inviato denaro. Non si può annullare.",
+			"CANCEL": "Annullare questo ciclo paga? Non può essere riaperto.",
+			"REMOVE_LINE": "Rimuovere questa riga di {{ amount }} dal ciclo paga?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Questo ciclo paga è in attesa di approvazione. Le sue righe non possono più essere modificate.",
+			"APPROVED": "Questo ciclo paga è approvato. Lo segni come pagato quando i dipendenti hanno ricevuto il denaro.",
+			"PROCESSING": "Il pagamento di questo ciclo paga è in corso. Lo segni come pagato quando i dipendenti hanno ricevuto il denaro.",
+			"CANCELLED": "Questo ciclo paga è stato annullato. Non conta nei totali pagati."
+		},
+		"TOAST": {
+			"CREATED": "Ciclo paga creato",
+			"SAVED": "Ciclo paga salvato",
+			"LINE_SAVED": "Riga salvata",
+			"LINE_REMOVED": "Riga rimossa",
+			"SUBMIT": "Ciclo paga inviato per l'approvazione",
+			"APPROVE": "Ciclo paga approvato",
+			"PROCESS": "Ciclo paga segnato come pagato",
+			"CANCEL": "Ciclo paga annullato"
+		},
+		"FILTERS": {
+			"ALL": "Tutti",
+			"STARTS_FROM": "Il periodo inizia dal",
+			"STARTS_UNTIL": "Il periodo inizia entro il",
+			"NO_MATCH": "Nulla corrisponde a questi filtri",
+			"CLEAR": "Cancella filtri"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} di {{ total }}",
+			"PREVIOUS": "Pagina precedente",
+			"NEXT": "Pagina successiva"
+		},
+		"STATE": {
+			"NOT_FOUND": "Questo ciclo paga non esiste nell'organizzazione selezionata.",
+			"FORBIDDEN": "Non ha il permesso di vedere questa pagina.",
+			"ERROR": "Non è stato possibile caricare questa pagina.",
+			"RETRY": "Riprova"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "Non ha il permesso di farlo.",
+			"ACTION": "Non è stato possibile salvare."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Compili questo campo.",
+			"END_BEFORE_START": "Il periodo non può finire prima di iniziare.",
+			"PAY_BEFORE_START": "La data di pagamento non può precedere l'inizio del periodo.",
+			"QUANTITY": "Inserisca un numero con al massimo quattro decimali, senza separatore delle migliaia, per esempio 7.5.",
+			"AMOUNT": "Inserisca un importo con al massimo due decimali, senza segno meno né separatore delle migliaia, per esempio 1234.50."
+		}
+	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Dipendente",
 		"SELECT_A_DATE": "Data",

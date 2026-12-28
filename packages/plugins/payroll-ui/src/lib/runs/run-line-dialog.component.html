@@ -1,0 +1,126 @@
+<nb-card class="dialog" data-test="line-dialog">
+	<nb-card-header>{{ (context.line ? 'PAYROLL.LINES.EDIT' : 'PAYROLL.LINES.ADD') | translate }}</nb-card-header>
+	<nb-card-body>
+		<ngx-payroll-error [error]="error()"></ngx-payroll-error>
+		@if (saved()) {
+			<p class="notice" role="status" data-test="line-saved">{{ 'PAYROLL.LINES.SAVED_NEXT' | translate }}</p>
+		}
+		<form novalidate id="payroll-line-form" (submit)="$event.preventDefault(); submit(false)">
+			<div class="fields">
+				<div class="field wide">
+					<label for="line-employee">{{ 'PAYROLL.FIELDS.EMPLOYEE' | translate }}</label>
+					<ngx-payroll-picker
+						inputId="line-employee"
+						data-test="line-employee"
+						[choices]="context.people()"
+						[value]="form().employeeId"
+						[fallback]="form().employeeId ? ('PAYROLL.UNKNOWN_EMPLOYEE' | translate) : ''"
+						[invalid]="!!shownProblem('employeeId')"
+						(valueChange)="set({ employeeId: $event })"
+					></ngx-payroll-picker>
+					@if (shownProblem('employeeId'); as problem) {
+						<p class="field-error" role="alert" data-test="employee-error">{{ problem | translate }}</p>
+					}
+				</div>
+				<div class="field half">
+					<label for="line-type">{{ 'PAYROLL.FIELDS.TYPE' | translate }}</label>
+					<nb-select
+						id="line-type"
+						data-test="line-type"
+						[selected]="form().type"
+						(selectedChange)="chooseType($event)"
+					>
+						<nb-option-group [title]="'PAYROLL.LINES.EARNINGS' | translate">
+							@for (type of earningTypes; track type) {
+								<nb-option [value]="type">{{ 'PAYROLL.TYPE.' + type | translate }}</nb-option>
+							}
+						</nb-option-group>
+						<nb-option-group [title]="'PAYROLL.LINES.DEDUCTIONS' | translate">
+							@for (type of deductionTypes; track type) {
+								<nb-option [value]="type">{{ 'PAYROLL.TYPE.' + type | translate }}</nb-option>
+							}
+						</nb-option-group>
+					</nb-select>
+				</div>
+				<div class="field half">
+					<label for="line-category">{{ 'PAYROLL.FIELDS.CATEGORY' | translate }}</label>
+					<nb-select
+						id="line-category"
+						data-test="line-category"
+						[selected]="form().category"
+						(selectedChange)="set({ category: $event })"
+					>
+						@for (category of categories; track category) {
+							<nb-option [value]="category">{{ 'PAYROLL.CATEGORY.' + category | translate }}</nb-option>
+						}
+					</nb-select>
+				</div>
+				@for (number of numbers; track number.name) {
+					<div class="field third">
+						<label [for]="'line-' + number.name">{{ number.label | translate }}</label>
+						<input
+							nbInput
+							fullWidth
+							type="text"
+							inputmode="decimal"
+							autocomplete="off"
+							[id]="'line-' + number.name"
+							[attr.data-test]="'line-' + number.name"
+							[attr.aria-invalid]="!!shownProblem(number.name)"
+							[value]="form()[number.name]"
+							(input)="type(number.name, $any($event.target).value)"
+						/>
+						@if (shownProblem(number.name); as problem) {
+							<p class="field-error" role="alert" [attr.data-test]="number.name + '-error'">
+								{{ problem | translate }}
+							</p>
+						}
+					</div>
+				}
+				<div class="field wide">
+					<label for="line-description">{{ 'PAYROLL.FIELDS.DESCRIPTION' | translate }}</label>
+					<input
+						nbInput
+						fullWidth
+						type="text"
+						maxlength="500"
+						id="line-description"
+						data-test="line-description"
+						[value]="form().description"
+						(input)="set({ description: $any($event.target).value })"
+					/>
+				</div>
+				@if (isEarning()) {
+					<div class="field wide">
+						<nb-checkbox
+							data-test="line-taxable"
+							[checked]="form().taxable"
+							(checkedChange)="set({ taxable: $event })"
+							>{{ 'PAYROLL.FIELDS.TAXABLE' | translate }}</nb-checkbox
+						>
+					</div>
+				}
+			</div>
+		</form>
+	</nb-card-body>
+	<nb-card-footer>
+		<button nbButton ghost type="button" data-test="line-dismiss" [disabled]="busy()" (click)="dismiss()">
+			{{ 'PAYROLL.ACTIONS.DISMISS' | translate }}
+		</button>
+		@if (!context.line) {
+			<button nbButton type="button" data-test="line-save-next" [disabled]="busy()" (click)="submit(true)">
+				{{ 'PAYROLL.LINES.SAVE_AND_ADD' | translate }}
+			</button>
+		}
+		<button
+			nbButton
+			status="primary"
+			type="submit"
+			form="payroll-line-form"
+			data-test="line-save"
+			[disabled]="busy()"
+		>
+			{{ 'PAYROLL.ACTIONS.SAVE' | translate }}
+		</button>
+	</nb-card-footer>
+</nb-card>

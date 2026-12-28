@@ -5967,6 +5967,165 @@
 		"PROJECT": "Projeto",
 		"TAGS": "Tags"
 	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Folha de pagamento",
+			"RUNS": "Execuções da folha"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Pago em {{ currency }}",
+			"ERROR": "Não foi possível carregar os totais pagos."
+		},
+		"RUNS": {
+			"NEW": "Nova execução da folha",
+			"EMPTY": "Ainda não há execuções da folha. Uma execução reúne os proventos e os descontos de cada funcionário em um período."
+		},
+		"RUN": {
+			"BACK": "Voltar às execuções da folha",
+			"TITLE": "Execução da folha",
+			"NEW_HINT": "Defina primeiro o período e a data de pagamento. As linhas de cada funcionário vêm depois.",
+			"EDIT_DETAILS": "Editar dados",
+			"PER_EMPLOYEE": "Por funcionário",
+			"NAMES_MISSING": "Não foi possível carregar os nomes dos funcionários. Talvez a sua função não permita vê-los."
+		},
+		"UNKNOWN_EMPLOYEE": "Nome indisponível",
+		"FIELDS": {
+			"PERIOD": "Período",
+			"PERIOD_START": "Início do período",
+			"PERIOD_END": "Fim do período",
+			"PAY_DATE": "Data de pagamento",
+			"FREQUENCY": "Frequência",
+			"STATUS": "Status",
+			"CURRENCY": "Moeda",
+			"NOTES": "Observações",
+			"APPROVED_AT": "Aprovada em",
+			"PAID_AT": "Marcada como paga em",
+			"GROSS": "Bruto",
+			"DEDUCTIONS": "Descontos",
+			"NET": "Líquido",
+			"NET_PAID": "Líquido pago",
+			"RUN_COUNT": "Execuções pagas",
+			"EMPLOYEE_COUNT": "Funcionários pagos",
+			"EMPLOYEE": "Funcionário",
+			"TYPE": "Tipo",
+			"CATEGORY": "Conta como",
+			"QUANTITY": "Quantidade",
+			"UNIT_PRICE": "Valor por unidade",
+			"AMOUNT": "Valor",
+			"DESCRIPTION": "Descrição",
+			"TAXABLE": "Tributável"
+		},
+		"STATUS": {
+			"DRAFT": "Rascunho",
+			"PENDING_APPROVAL": "Aguardando aprovação",
+			"APPROVED": "Aprovada",
+			"PROCESSING": "Em pagamento",
+			"PAID": "Paga",
+			"CANCELLED": "Cancelada"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Semanal",
+			"BI_WEEKLY": "A cada duas semanas",
+			"SEMI_MONTHLY": "Duas vezes por mês",
+			"MONTHLY": "Mensal",
+			"QUARTERLY": "Trimestral",
+			"ANNUALLY": "Anual"
+		},
+		"CATEGORY": {
+			"EARNING": "Provento",
+			"DEDUCTION": "Desconto"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Salário-base",
+			"ALLOWANCE": "Adicional",
+			"BONUS": "Bônus",
+			"COMMISSION": "Comissão",
+			"OVERTIME": "Horas extras",
+			"OTHER_ADDITION": "Outro provento",
+			"TAX_DEDUCTION": "Imposto",
+			"SOCIAL_SECURITY": "Previdência social",
+			"HEALTH_INSURANCE": "Seguro-saúde",
+			"LOAN_DEDUCTION": "Pagamento de empréstimo",
+			"ADVANCE_DEDUCTION": "Adiantamento de salário",
+			"LEAVE_DEDUCTION": "Licença não remunerada",
+			"OTHER_DEDUCTION": "Outro desconto"
+		},
+		"LINES": {
+			"TITLE": "Linhas",
+			"ADD": "Adicionar linha",
+			"EDIT": "Editar linha",
+			"EARNINGS": "Proventos",
+			"DEDUCTIONS": "Descontos",
+			"EMPTY": "Esta execução da folha não tem linhas.",
+			"EMPTY_DRAFT": "Ainda não há linhas. Adicione os proventos e os descontos de cada funcionário.",
+			"SAVED_NEXT": "A linha foi adicionada. Pode inserir a próxima.",
+			"SAVE_AND_ADD": "Salvar e adicionar outra",
+			"NOT_TAXABLE": "Não tributável"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Enviar para aprovação",
+			"APPROVE": "Aprovar",
+			"PROCESS": "Marcar como paga",
+			"CANCEL": "Cancelar a execução",
+			"REMOVE": "Remover",
+			"SAVE": "Salvar",
+			"CREATE": "Criar execução",
+			"DISMISS": "Voltar"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Enviar esta execução da folha para aprovação? Depois disso, as linhas não podem mais ser alteradas. Total líquido: {{ net }}.",
+			"SUBMIT_EMPTY": "Esta execução da folha não tem linhas, portanto ninguém seria pago. Depois do envio não é possível adicionar linhas. Enviar mesmo assim?",
+			"APPROVE": "Aprovar esta execução da folha? Total líquido: {{ net }}.",
+			"PROCESS": "Marcar esta execução da folha como paga? O pagamento de {{ net }} é apenas registrado: nenhum dinheiro é enviado. Isso não pode ser desfeito.",
+			"CANCEL": "Cancelar esta execução da folha? Ela não pode ser reaberta.",
+			"REMOVE_LINE": "Remover esta linha de {{ amount }} da execução da folha?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Esta execução da folha aguarda aprovação. As linhas não podem mais ser alteradas.",
+			"APPROVED": "Esta execução da folha está aprovada. Marque-a como paga quando os funcionários tiverem recebido o dinheiro.",
+			"PROCESSING": "O pagamento desta execução da folha está em andamento. Marque-a como paga quando os funcionários tiverem recebido o dinheiro.",
+			"CANCELLED": "Esta execução da folha foi cancelada. Não conta para os totais pagos."
+		},
+		"TOAST": {
+			"CREATED": "Execução da folha criada",
+			"SAVED": "Execução da folha salva",
+			"LINE_SAVED": "Linha salva",
+			"LINE_REMOVED": "Linha removida",
+			"SUBMIT": "Execução da folha enviada para aprovação",
+			"APPROVE": "Execução da folha aprovada",
+			"PROCESS": "Execução da folha marcada como paga",
+			"CANCEL": "Execução da folha cancelada"
+		},
+		"FILTERS": {
+			"ALL": "Todos",
+			"STARTS_FROM": "O período começa a partir de",
+			"STARTS_UNTIL": "O período começa até",
+			"NO_MATCH": "Nada corresponde a estes filtros",
+			"CLEAR": "Limpar filtros"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} de {{ total }}",
+			"PREVIOUS": "Página anterior",
+			"NEXT": "Página seguinte"
+		},
+		"STATE": {
+			"NOT_FOUND": "Esta execução da folha não existe na organização selecionada.",
+			"FORBIDDEN": "Não tem permissão para ver esta página.",
+			"ERROR": "Não foi possível carregar esta página.",
+			"RETRY": "Tentar novamente"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "Não tem permissão para fazer isto.",
+			"ACTION": "Não foi possível guardar."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Preencha este campo.",
+			"END_BEFORE_START": "O período não pode terminar antes de começar.",
+			"PAY_BEFORE_START": "A data de pagamento não pode ser anterior ao início do período.",
+			"QUANTITY": "Insira um número com até quatro casas decimais, sem separador de milhares, por exemplo 7.5.",
+			"AMOUNT": "Insira um valor com até duas casas decimais, sem sinal de menos nem separador de milhares, por exemplo 1234.50."
+		}
+	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Funcionário",
 		"SELECT_A_DATE": "Data",
