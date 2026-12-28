@@ -206,6 +206,20 @@ describe('a licence key is shown once, at issue (owner decision 9, 2026-10-13)',
 		expect(instanceToPlain({ items: [key] })).toEqual({ items: [{ keyPrefix: 'ABCD1234' }] });
 	});
 
+	it('REST: the answer that issues a key carries the plaintext, and neither its digest nor its ciphertext', async () => {
+		const key = Object.assign(new EntitlementKey(), {
+			keyPrefix: 'ABCD1234',
+			keyHash: 'digest-of-the-key',
+			keyCiphertext: 'iv:tag:ciphertext'
+		});
+		const service = { issue: jest.fn().mockResolvedValue({ key, plaintext: 'ABCD1234-0001' }) };
+		const controller = new EntitlementKeyController(service as any);
+
+		const answer = await controller.create({ entitlementId: ID } as any);
+
+		expect(instanceToPlain(answer)).toEqual({ keyPrefix: 'ABCD1234', plaintextKey: 'ABCD1234-0001' });
+	});
+
 	describe('GraphQL: nothing reads a key back', () => {
 		it.each(['Query', 'Mutation', 'Subscription'])('no %s field reveals a key', (root) => {
 			const names = fieldsOf(root).map((field) => field.name.value);

@@ -136,6 +136,7 @@ const mockCaller: { tenantId: string | null; organizationId: string | null; user
 
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { instanceToPlain } from 'class-transformer';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DataSource, EntitySchema, MigrationInterface } from 'typeorm';
 import {
@@ -448,8 +449,8 @@ const MikroOrmKey = new MikroOrmEntitySchema<any>({
 	properties: {
 		...mikroOrmBase(),
 		...relationWithId('entitlement', 'Entitlement', false),
-		keyHash: { type: 'string' },
-		keyCiphertext: { type: 'string', nullable: true },
+		keyHash: { type: 'string', hidden: true },
+		keyCiphertext: { type: 'string', nullable: true, hidden: true },
 		keyPrefix: { type: 'string', nullable: true },
 		format: { type: 'string', default: 'UUID' },
 		status: { type: 'string', default: EntitlementKeyStatus.ISSUED },
@@ -1231,6 +1232,24 @@ describe.each([
 
 		expect(await harness.entitlements.recount(id)).toEqual({ entitlementId: id, activationCount: 1 });
 		expect((await harness.row('entitlement', id)).activationCount).toBe(1);
+	});
+
+	it('answers a key without its digest or its ciphertext, which the service still reads', async () => {
+		const { entitlement } = await harness.entitlements.grant({ quantity: 1 } as any, SCOPE);
+		const id = entitlement.id as string;
+		const { key, plaintext } = await harness.keys.issue({ entitlementId: id, storeKey: true } as any, SCOPE);
+		const read = await harness.keys.findOneScoped(key.id as string);
+		const { keys } = await harness.entitlements.findOneDetailed(id);
+
+		for (const answered of [key, read, ...keys]) {
+			const answer = instanceToPlain(answered);
+
+			expect(answer).toMatchObject({ id: key.id, keyPrefix: key.keyPrefix });
+			expect(answer).not.toHaveProperty('keyHash');
+			expect(answer).not.toHaveProperty('keyCiphertext');
+		}
+
+		expect(await harness.keys.reveal(key.id as string)).toBe(plaintext);
 	});
 
 	it('never reaches a right of another tenant or another organization', async () => {

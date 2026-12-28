@@ -84,7 +84,8 @@ export class EntitlementKeyController extends CrudController<EntitlementKey> {
 
 		const result = await this.entitlementKeyService.issue(entity as any);
 
-		return { ...result.key, plaintextKey: result.plaintext };
+		// Added to the row rather than spread with it: a copy would lose what the entity excludes from an answer.
+		return Object.assign(result.key, { plaintextKey: result.plaintext });
 	}
 
 	/**
