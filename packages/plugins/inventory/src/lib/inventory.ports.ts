@@ -11,9 +11,6 @@
  *
  * **A provider refuses by throwing.** The ledger does not wrap or translate the exception, so a provider throws the
  * error its caller should read. Inside `StockLevelService.applyMovement` the throw rolls back the whole movement.
- *
- * The members of every shape are structural (plain strings instead of enumerations of this package), so a provider can
- * restate the shape instead of importing it.
  */
 import { EntityManager } from 'typeorm';
 import { DecimalString, ID, IStockValuationPreview } from '@gauzy/contracts';
@@ -36,8 +33,8 @@ export interface IStockMovementLot {
 /**
  * One movement as the engine is about to write it.
  *
- * The quantities are the level's own, read under its row lock, so a provider decides on numbers no concurrent writer
- * can change before the transaction ends.
+ * The quantities are the level's own as this attempt read them. When another writer changes the level first, the
+ * attempt writes nothing and the ports are asked again with the new numbers.
  */
 export interface IStockMovementContext {
 	/** What the caller asked for. */
