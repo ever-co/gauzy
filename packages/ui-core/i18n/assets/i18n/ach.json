@@ -6429,6 +6429,16 @@
 			"HARDWARE_ACCELERATION_STATUS": "Lony me Tic pa Hardware kombedi tye",
 			"HARDWARE_ACCELERATION_DESC": "Lony me tic pa hardware twero kwanyo tic maber, ento twero kelo ayela i tic mogo. Ka itemo ayela ki yabo cal pa screen, tem lok yubo man.",
 			"HARDWARE_ACCELERATION": "Lony me Tic pa Hardware"
+		},
+		"TASK_TABLE": {
+			"ROW": "Task: {{ task }}",
+			"STATUS": "Status: {{ status }}",
+			"SHOW_DETAILS": "Show details: {{ task }}",
+			"EDIT_ESTIMATE": "Edit estimate",
+			"HOURS_TENS": "Hours, first digit",
+			"HOURS_UNITS": "Hours, second digit",
+			"MINUTES_TENS": "Minutes, first digit",
+			"MINUTES_UNITS": "Minutes, second digit"
 		}
 	},
 	"TIMESHEET": {
@@ -7210,7 +7220,15 @@
 		}
 	},
 	"PAGINATION": {
-		"ITEMS": "crwdns11008:0crwdne11008:0"
+		"ITEMS": "crwdns11008:0crwdne11008:0",
+		"LABEL": "Pages",
+		"FIRST": "First page",
+		"PREVIOUS": "Previous page",
+		"NEXT": "Next page",
+		"LAST": "Last page",
+		"PAGE": "Page {{ page }}",
+		"PER_PAGE": "Items per page",
+		"RANGE": "{{ start }} - {{ end }} of {{ total }}"
 	},
 	"USER_MENU": {
 		"STATUS": "crwdns11024:0crwdne11024:0",

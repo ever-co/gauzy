@@ -6911,6 +6911,16 @@
 		},
 		"NO_LIMIT": "∞ אין הגבלה",
 		"TASK": "משימה",
+		"TASK_TABLE": {
+			"ROW": "משימה: {{ task }}",
+			"STATUS": "סטטוס: {{ status }}",
+			"SHOW_DETAILS": "הצגת פרטים: {{ task }}",
+			"EDIT_ESTIMATE": "עריכת ההערכה",
+			"HOURS_TENS": "שעות, ספרה ראשונה",
+			"HOURS_UNITS": "שעות, ספרה שנייה",
+			"MINUTES_TENS": "דקות, ספרה ראשונה",
+			"MINUTES_UNITS": "דקות, ספרה שנייה"
+		},
 		"DUE": "מועדו",
 		"AW_CONNECTED": "קיימת חיבור ל־ActivityWatch",
 		"AW_DISCONNECTED": "אין חיבור ל־ActivityWatch",
@@ -7931,7 +7941,15 @@
 		}
 	},
 	"PAGINATION": {
-		"ITEMS": "Items"
+		"ITEMS": "Items",
+		"LABEL": "עמודים",
+		"FIRST": "העמוד הראשון",
+		"PREVIOUS": "העמוד הקודם",
+		"NEXT": "העמוד הבא",
+		"LAST": "העמוד האחרון",
+		"PAGE": "עמוד {{ page }}",
+		"PER_PAGE": "פריטים בעמוד",
+		"RANGE": "{{ start }} - {{ end }} מתוך {{ total }}"
 	},
 	"USER_MENU": {
 		"STATUS": "עבודה",

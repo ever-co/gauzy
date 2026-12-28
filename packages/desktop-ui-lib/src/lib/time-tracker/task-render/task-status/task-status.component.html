@@ -1,24 +1,52 @@
 @if (taskStatus$ | async) {
   <gauzy-task-badge-view
+    #control
+    (click)="openMenu($event)"
+    (nbPopoverShowStateChange)="isMenuShown = $event.isShown"
+    [attr.aria-expanded]="isMenuShown"
+    [attr.aria-label]="'TIMER_TRACKER.TASK_TABLE.STATUS' | translate : { status: statusName | replace : '-' : ' ' | titlecase }"
     [nbPopover]="contextMenu"
     [taskBadge]="taskStatus$ | async"
+    aria-haspopup="menu"
+    data-row-control
     nbPopoverTrigger="hover"
+    role="button"
+    tabindex="-1"
   ></gauzy-task-badge-view>
 } @else {
   <gauzy-task-badge-default
+    #control
+    (click)="openMenu($event)"
+    (nbPopoverShowStateChange)="isMenuShown = $event.isShown"
+    [attr.aria-expanded]="isMenuShown"
+    [attr.aria-label]="'TIMER_TRACKER.TASK_TABLE.STATUS' | translate : { status: statusName | replace : '-' : ' ' | titlecase }"
     [nbPopover]="contextMenu"
     [taskBadge]="status$ | async"
+    aria-haspopup="menu"
+    data-row-control
     nbPopoverTrigger="hover"
+    role="button"
+    tabindex="-1"
   ></gauzy-task-badge-default>
 }
 
 <ng-template #contextMenu>
-  <div class="view">
+  <div
+    #menu
+    (focusout)="onMenuBlur($event)"
+    (keydown)="onMenuKeydown($event)"
+    [attr.aria-label]="'TASK_VIEW.CHANGE_STATUS' | translate"
+    class="view"
+    role="menu"
+    tabindex="-1"
+  >
     @for (taskStatus of statuses$ | async; track taskStatus) {
       <gauzy-task-badge-view
         (click)="updateStatus(taskStatus)"
         [taskBadge]="taskStatus"
         class="status-view"
+        role="menuitem"
+        tabindex="-1"
       ></gauzy-task-badge-view>
     }
   </div>

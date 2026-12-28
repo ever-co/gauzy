@@ -7508,6 +7508,16 @@
 		},
 		"NO_LIMIT": "∞ 无限制",
 		"TASK": "任务",
+		"TASK_TABLE": {
+			"ROW": "任务：{{ task }}",
+			"STATUS": "状态：{{ status }}",
+			"SHOW_DETAILS": "显示详情：{{ task }}",
+			"EDIT_ESTIMATE": "编辑估计时间",
+			"HOURS_TENS": "小时，第一位数字",
+			"HOURS_UNITS": "小时，第二位数字",
+			"MINUTES_TENS": "分钟，第一位数字",
+			"MINUTES_UNITS": "分钟，第二位数字"
+		},
 		"DUE": "由于",
 		"AW_CONNECTED": "ActivityWatch的连接",
 		"AW_DISCONNECTED": "ActivityWatch的断开连接",
@@ -8608,7 +8618,15 @@
 		}
 	},
 	"PAGINATION": {
-		"ITEMS": "项目"
+		"ITEMS": "项目",
+		"LABEL": "页码",
+		"FIRST": "第一页",
+		"PREVIOUS": "上一页",
+		"NEXT": "下一页",
+		"LAST": "最后一页",
+		"PAGE": "第 {{ page }} 页",
+		"PER_PAGE": "每页项目数",
+		"RANGE": "{{ start }} - {{ end }}，共 {{ total }}"
 	},
 	"USER_MENU": {
 		"STATUS": "状态",

@@ -6896,6 +6896,16 @@
 		},
 		"NO_LIMIT": "∞ Sans limite",
 		"TASK": "Tâche",
+		"TASK_TABLE": {
+			"ROW": "Tâche : {{ task }}",
+			"STATUS": "Statut : {{ status }}",
+			"SHOW_DETAILS": "Afficher les détails : {{ task }}",
+			"EDIT_ESTIMATE": "Modifier l'estimation",
+			"HOURS_TENS": "Heures, premier chiffre",
+			"HOURS_UNITS": "Heures, deuxième chiffre",
+			"MINUTES_TENS": "Minutes, premier chiffre",
+			"MINUTES_UNITS": "Minutes, deuxième chiffre"
+		},
 		"DUE": "En raison de",
 		"AW_CONNECTED": "La connexion d'ActivityWatch.",
 		"AW_DISCONNECTED": "ActivityWatch est déconnecté.",
@@ -7920,7 +7930,15 @@
 		}
 	},
 	"PAGINATION": {
-		"ITEMS": "Articles"
+		"ITEMS": "Articles",
+		"LABEL": "Pages",
+		"FIRST": "Première page",
+		"PREVIOUS": "Page précédente",
+		"NEXT": "Page suivante",
+		"LAST": "Dernière page",
+		"PAGE": "Page {{ page }}",
+		"PER_PAGE": "Éléments par page",
+		"RANGE": "{{ start }} - {{ end }} sur {{ total }}"
 	},
 	"USER_MENU": {
 		"STATUS": "Statut",

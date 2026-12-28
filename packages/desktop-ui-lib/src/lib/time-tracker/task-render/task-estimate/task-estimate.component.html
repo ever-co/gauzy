@@ -17,7 +17,11 @@
       @if (!(isEditDisabled$ | async)) {
         <nb-icon
           (click)="isEdit = true"
+          [attr.aria-label]="'TIMER_TRACKER.TASK_TABLE.EDIT_ESTIMATE' | translate"
+          data-row-control
           icon="edit-2-outline"
+          role="button"
+          tabindex="-1"
         ></nb-icon>
       }
     } @else {

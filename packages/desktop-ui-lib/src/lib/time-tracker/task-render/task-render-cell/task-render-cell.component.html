@@ -1,5 +1,13 @@
 <div class="task-render">
-  <div (click)="showDetail()" class="detail">
+  <div
+    (click)="showDetail()"
+    [attr.aria-label]="'TIMER_TRACKER.TASK_TABLE.SHOW_DETAILS' | translate : { task: title }"
+    aria-haspopup="dialog"
+    class="detail"
+    data-row-control
+    role="button"
+    tabindex="-1"
+  >
     @if (number) {
       <div class="task-number">
         {{ number }}

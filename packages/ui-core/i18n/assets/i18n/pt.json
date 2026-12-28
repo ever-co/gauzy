@@ -7505,6 +7505,16 @@
 		},
 		"NO_LIMIT": "∞ Sem Limite",
 		"TASK": "Tarefa",
+		"TASK_TABLE": {
+			"ROW": "Tarefa: {{ task }}",
+			"STATUS": "Status: {{ status }}",
+			"SHOW_DETAILS": "Mostrar detalhes: {{ task }}",
+			"EDIT_ESTIMATE": "Editar estimativa",
+			"HOURS_TENS": "Horas, primeiro dígito",
+			"HOURS_UNITS": "Horas, segundo dígito",
+			"MINUTES_TENS": "Minutos, primeiro dígito",
+			"MINUTES_UNITS": "Minutos, segundo dígito"
+		},
 		"DUE": "Prazo",
 		"AW_CONNECTED": "ActivityWatch conectado",
 		"AW_DISCONNECTED": "ActivityWatch desconectado",
@@ -8605,7 +8615,15 @@
 		}
 	},
 	"PAGINATION": {
-		"ITEMS": "Itens"
+		"ITEMS": "Itens",
+		"LABEL": "Páginas",
+		"FIRST": "Primeira página",
+		"PREVIOUS": "Página anterior",
+		"NEXT": "Próxima página",
+		"LAST": "Última página",
+		"PAGE": "Página {{ page }}",
+		"PER_PAGE": "Itens por página",
+		"RANGE": "{{ start }} - {{ end }} de {{ total }}"
 	},
 	"USER_MENU": {
 		"STATUS": "Status",

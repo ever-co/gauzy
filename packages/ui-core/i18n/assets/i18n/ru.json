@@ -6918,6 +6918,16 @@
 		},
 		"NO_LIMIT": "∞ Без лимита",
 		"TASK": "Задача",
+		"TASK_TABLE": {
+			"ROW": "Задача: {{ task }}",
+			"STATUS": "Статус: {{ status }}",
+			"SHOW_DETAILS": "Показать подробности: {{ task }}",
+			"EDIT_ESTIMATE": "Изменить оценку",
+			"HOURS_TENS": "Часы, первая цифра",
+			"HOURS_UNITS": "Часы, вторая цифра",
+			"MINUTES_TENS": "Минуты, первая цифра",
+			"MINUTES_UNITS": "Минуты, вторая цифра"
+		},
 		"DUE": "Срок",
 		"AW_CONNECTED": "ActivityWatch подключено",
 		"AW_DISCONNECTED": "ActivityWatch отключено",
@@ -7939,7 +7949,15 @@
 		}
 	},
 	"PAGINATION": {
-		"ITEMS": "Предметы"
+		"ITEMS": "Предметы",
+		"LABEL": "Страницы",
+		"FIRST": "Первая страница",
+		"PREVIOUS": "Предыдущая страница",
+		"NEXT": "Следующая страница",
+		"LAST": "Последняя страница",
+		"PAGE": "Страница {{ page }}",
+		"PER_PAGE": "Элементов на странице",
+		"RANGE": "{{ start }} - {{ end }} из {{ total }}"
 	},
 	"USER_MENU": {
 		"STATUS": "Статус",

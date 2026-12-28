@@ -1,17 +1,20 @@
 import {
 	AfterViewInit,
 	Component,
+	ElementRef,
 	EventEmitter,
 	Input,
 	OnInit,
 	Output,
-	ChangeDetectionStrategy
+	ChangeDetectionStrategy,
+	ViewChild
 } from '@angular/core';
 import { UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import * as moment from 'moment';
 import { Observable, tap } from 'rxjs';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { NbIconModule } from '@nebular/theme';
+import { TranslatePipe } from '@ngx-translate/core';
 
 export interface IEstimateInput {
 	hourTen: number;
@@ -26,7 +29,7 @@ export interface IEstimateInput {
     templateUrl: './task-estimate-input.component.html',
     styleUrls: ['./task-estimate-input.component.scss'],
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [FormsModule, ReactiveFormsModule, NbIconModule]
+    imports: [FormsModule, ReactiveFormsModule, NbIconModule, TranslatePipe]
 })
 export class TaskEstimateInputComponent implements OnInit, AfterViewInit {
 	@Output()
@@ -35,6 +38,8 @@ export class TaskEstimateInputComponent implements OnInit, AfterViewInit {
 	@Input()
 	public estimate$: Observable<number>;
 	private estimate: number;
+	@ViewChild('firstInput')
+	private readonly firstInput: ElementRef<HTMLInputElement>;
 
 	constructor(private formBuilder: UntypedFormBuilder) {
 		this.submit = new EventEmitter<number>();
@@ -71,6 +76,12 @@ export class TaskEstimateInputComponent implements OnInit, AfterViewInit {
 				untilDestroyed(this)
 			)
 			.subscribe();
+		this.firstInput.nativeElement.focus();
+	}
+
+	/** Leaves the estimate as it was. */
+	public cancel(): void {
+		this.submit.emit(undefined);
 	}
 
 	public onSubmit(): void {

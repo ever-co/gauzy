@@ -29,6 +29,32 @@ nb-card {
 	flex-grow: 10;
 }
 
+/* The row, or the control in it, the keyboard is on */
+:host ::ng-deep angular2-smart-table {
+	tr:focus-visible,
+	[data-row-control]:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+	}
+
+	tr:focus-visible {
+		outline-offset: -2px;
+	}
+
+	/* Room for the header, which stays on top while the rows scroll to the one focused */
+	tbody tr {
+		scroll-margin-top: 3rem;
+	}
+
+	[data-row-control]:focus-visible {
+		border-radius: var(--border-radius);
+	}
+
+	/* A block, for the outline to go around the badge in it */
+	gauzy-task-status > [data-row-control] {
+		display: block;
+	}
+}
+
 :host .custom-table {
 	height: calc(100vh - 14.375rem);
 	display: flex;

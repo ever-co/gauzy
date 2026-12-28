@@ -1,6 +1,8 @@
-<form (ngSubmit)="onSubmit()" [formGroup]="timeForm">
+<form (keydown.escape)="cancel()" (ngSubmit)="onSubmit()" [formGroup]="timeForm">
 	<div class="d-flex inputs">
 		<input
+			#firstInput
+			[attr.aria-label]="'TIMER_TRACKER.TASK_TABLE.HOURS_TENS' | translate"
 			class="time"
 			formControlName="hourTen"
 			max="9"
@@ -8,6 +10,7 @@
 			type="number"
 		/>
 		<input
+			[attr.aria-label]="'TIMER_TRACKER.TASK_TABLE.HOURS_UNITS' | translate"
 			class="time"
 			formControlName="hourUnit"
 			max="9"
@@ -17,6 +20,7 @@
 		h
 		<span>:</span>
 		<input
+			[attr.aria-label]="'TIMER_TRACKER.TASK_TABLE.MINUTES_TENS' | translate"
 			class="time"
 			formControlName="minuteTen"
 			max="5"
@@ -24,6 +28,7 @@
 			type="number"
 		/>
 		<input
+			[attr.aria-label]="'TIMER_TRACKER.TASK_TABLE.MINUTES_UNITS' | translate"
 			class="time"
 			formControlName="minuteUnit"
 			max="9"
@@ -34,7 +39,11 @@
 	</div>
 	<nb-icon
 		(click)="onSubmit()"
+		[attr.aria-label]="'BUTTONS.SAVE' | translate"
+		data-row-control
 		icon="checkmark-circle-2-outline"
+		role="button"
 		status="success"
+		tabindex="0"
 	></nb-icon>
 </form>

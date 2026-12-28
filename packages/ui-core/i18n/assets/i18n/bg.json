@@ -6945,6 +6945,16 @@
 		},
 		"NO_LIMIT": "∞ Без лимит",
 		"TASK": "Задача",
+		"TASK_TABLE": {
+			"ROW": "Задача: {{ task }}",
+			"STATUS": "Статус: {{ status }}",
+			"SHOW_DETAILS": "Покажи подробности: {{ task }}",
+			"EDIT_ESTIMATE": "Редактиране на прогнозата",
+			"HOURS_TENS": "Часове, първа цифра",
+			"HOURS_UNITS": "Часове, втора цифра",
+			"MINUTES_TENS": "Минути, първа цифра",
+			"MINUTES_UNITS": "Минути, втора цифра"
+		},
 		"DUE": "Дължим",
 		"AW_CONNECTED": "Connected към ActivityWatch",
 		"AW_DISCONNECTED": "Disconnected към ActivityWatch",
@@ -7966,7 +7976,15 @@
 		}
 	},
 	"PAGINATION": {
-		"ITEMS": "Items"
+		"ITEMS": "Items",
+		"LABEL": "Страници",
+		"FIRST": "Първа страница",
+		"PREVIOUS": "Предишна страница",
+		"NEXT": "Следваща страница",
+		"LAST": "Последна страница",
+		"PAGE": "Страница {{ page }}",
+		"PER_PAGE": "Елементи на страница",
+		"RANGE": "{{ start }} - {{ end }} от {{ total }}"
 	},
 	"USER_MENU": {
 		"STATUS": "Статус",

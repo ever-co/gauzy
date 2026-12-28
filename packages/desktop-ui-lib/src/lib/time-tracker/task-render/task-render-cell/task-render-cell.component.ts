@@ -7,6 +7,7 @@ import { ITaskPriority, ITaskSize } from '@gauzy/contracts';
 import {NbDialogService, NbPopoverDirective} from '@nebular/theme';
 import {TaskDetailComponent} from "../task-detail/task-detail.component";
 import { TaskBadgeViewComponent } from '../task-badge-view/task-badge-view.component';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -14,7 +15,7 @@ import { TaskBadgeViewComponent } from '../task-badge-view/task-badge-view.compo
     templateUrl: './task-render-cell.component.html',
     styleUrls: ['./task-render-cell.component.scss'],
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [TaskBadgeViewComponent]
+    imports: [TaskBadgeViewComponent, TranslatePipe]
 })
 export class TaskRenderCellComponent extends TaskRenderComponent {
 	private _popover: NbPopoverDirective;
