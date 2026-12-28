@@ -71,11 +71,16 @@ export function encodeSnapshot(snapshot: ReadSnapshot): string {
 	return Buffer.from(JSON.stringify(snapshot), 'utf8').toString('base64url');
 }
 
+/** The handle comes back from the caller: a row repeated in it would be written, and announced, each time. */
+function onePerId<Row extends { id: ID }>(rows: Row[]): Row[] {
+	return [...new Map(rows.map((row) => [row.id, row])).values()];
+}
+
 export function decodeSnapshot(handle: string): ReadSnapshot | null {
 	try {
 		const parsed = JSON.parse(Buffer.from(String(handle ?? ''), 'base64url').toString('utf8')) as ReadSnapshot;
 		if (parsed?.v !== 1 || !parsed.userId || !parsed.tenantId || !Array.isArray(parsed.rows) || !Array.isArray(parsed.follows)) return null;
-		return parsed;
+		return { ...parsed, rows: onePerId(parsed.rows), follows: onePerId(parsed.follows) };
 	} catch {
 		return null;
 	}
