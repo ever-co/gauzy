@@ -122,6 +122,8 @@ export const TOOLS_REGISTRY: ToolRegistry = {
 	],
 	// The timesheets group: registered only where enabled (GAUZY_MCP_TOOLS_TIMESHEETS=true).
 	timesheets: ['timesheets_list', 'timesheets_get'],
+	// The payroll group: registered only where enabled (GAUZY_MCP_TOOLS_PAYROLL=true).
+	payroll: ['payroll_register_runs_list', 'payroll_register_run_get', 'payroll_register_summary'],
 	// The pricing and promotions groups: registered only where enabled (GAUZY_MCP_TOOLS_PRICING / _PROMOTIONS=true).
 	pricing: ['simulate_price_list'],
 	promotions: ['list_promotions', 'validate_coupon', 'get_gift_card_balance'],

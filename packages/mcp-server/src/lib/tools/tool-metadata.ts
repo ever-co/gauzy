@@ -37,7 +37,10 @@ export interface McpToolMetadata {
 	derivedEffects: boolean;
 	/** Registered before this metadata existed: derived from the tool's hints, nothing declared. */
 	legacy: boolean;
-	/** The arguments hold a secret, such as a gift card's code and PIN: only their names are logged, never the answer. */
+	/**
+	 * The arguments or the answer are private, such as a gift card's code and PIN or what people are paid: only the
+	 * names of the arguments are logged, never the answer.
+	 */
 	privateArguments?: boolean;
 }
 
