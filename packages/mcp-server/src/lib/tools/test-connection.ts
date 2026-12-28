@@ -5,8 +5,9 @@ import { version } from '../common/version';
 import { apiClient } from '../common/api-client';
 import { authManager } from '../common/auth-manager';
 import { sanitizeErrorMessage, sanitizeForLogging } from '../common/error-utils';
-import { TOOLS_REGISTRY, getToolCounts, getTotalToolCount } from '../config/index';
+import { getOfferedTools, getToolCounts, getTotalToolCount } from '../config/index';
 import { SERVER_INFO } from '../config/server-info';
+import { registeredToolsOf } from './tool-groups';
 import { registerNoArgsTool } from './tool-helper';
 import { TOOL_HINTS } from './tool-hints';
 
@@ -123,10 +124,11 @@ Connection Details:
 		'Test all MCP server tools and list available functionality',
 		async () => {
 			try {
-				// Use the centralized tools registry
-				const tools = TOOLS_REGISTRY;
-				const toolCounts = getToolCounts();
-				const totalTools = getTotalToolCount();
+				// The centralized registry names the tools of every group: only those this server registered are available
+				const registered = registeredToolsOf(server);
+				const tools = getOfferedTools((name) => name in registered);
+				const toolCounts = getToolCounts(tools);
+				const totalTools = getTotalToolCount(tools);
 
 				const results = {
 					tools,

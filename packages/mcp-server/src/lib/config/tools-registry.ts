@@ -175,11 +175,26 @@ export const getToolCategories = (): string[] => {
 };
 
 /**
+ * The registry with only the tools `isOffered` accepts, such as the ones a server registered: a group that is switched
+ * off registers none. A category left without a tool is left out.
+ */
+export const getOfferedTools = (isOffered: (toolName: string) => boolean): ToolRegistry => {
+	const offered: ToolRegistry = {};
+	for (const [category, tools] of Object.entries(TOOLS_REGISTRY)) {
+		const kept = tools.filter(isOffered);
+		if (kept.length > 0) {
+			offered[category] = kept;
+		}
+	}
+	return offered;
+};
+
+/**
  * Get tool counts by category
  */
-export const getToolCounts = (): Record<string, number> => {
-	return Object.keys(TOOLS_REGISTRY).reduce((counts, category) => {
-		counts[category] = TOOLS_REGISTRY[category].length;
+export const getToolCounts = (registry: ToolRegistry = TOOLS_REGISTRY): Record<string, number> => {
+	return Object.keys(registry).reduce((counts, category) => {
+		counts[category] = registry[category].length;
 		return counts;
 	}, {} as Record<string, number>);
 };
@@ -187,8 +202,8 @@ export const getToolCounts = (): Record<string, number> => {
 /**
  * Get total number of tools across all categories
  */
-export const getTotalToolCount = (): number => {
-	return Object.values(TOOLS_REGISTRY).reduce((sum, categoryTools) => sum + categoryTools.length, 0);
+export const getTotalToolCount = (registry: ToolRegistry = TOOLS_REGISTRY): number => {
+	return Object.values(registry).reduce((sum, categoryTools) => sum + categoryTools.length, 0);
 };
 
 /**
