@@ -4,6 +4,7 @@ import { ClsService } from 'nestjs-cls';
 import { In } from 'typeorm';
 import { ActorTypeEnum, ContactType, IHubstaffRunIssue, IntegrationEntity } from '@gauzy/contracts';
 import {
+	EmployeeCreateCommand,
 	IntegrationMap,
 	IntegrationMapSyncEntityCommand,
 	IntegrationMapSyncTimeLogCommand,
@@ -2098,6 +2099,49 @@ describe('HubstaffService.syncClients — new clients linked to the contacts tha
 		expect(issues).toEqual([
 			{ entity: IntegrationEntity.CLIENT, sourceId: 'c-2', reason: HubstaffClientIssue.LINKING_NOT_CONFIRMED }
 		]);
+	});
+});
+
+describe('HubstaffService.syncEmployee — the account of an imported person', () => {
+	it('gets a password of its own, never the published default', async () => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1');
+		const execute = jest.fn().mockResolvedValue({ id: 'employee-1' });
+		const missing = { findOneByOptions: jest.fn().mockRejectedValue(new NotFoundException()) };
+		const found = { findOneByOptions: jest.fn().mockResolvedValue({ id: 'found' }) };
+		const service = new HubstaffService(
+			{} as never,
+			{ execute } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			found as never,
+			found as never,
+			missing as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never
+		);
+		const importPerson = (email: string) =>
+			service.syncEmployee({
+				integrationId: 'integration-1',
+				organizationId: 'org-1',
+				user: { id: 1, email, name: 'Ada Example', status: 'active' }
+			});
+
+		await importPerson('ada@example.com');
+		await importPerson('bob@example.com');
+
+		const passwords = execute.mock.calls
+			.map(([command]) => command)
+			.filter((command) => command instanceof EmployeeCreateCommand)
+			.map((command) => command.input.password);
+		expect(passwords).toHaveLength(2);
+		expect(passwords).not.toContain('123456');
+		expect(passwords[0]).not.toBe(passwords[1]);
+		jest.restoreAllMocks();
 	});
 });
 

@@ -85,7 +85,8 @@ import {
 	RequestContext,
 	DEFAULT_ENTITY_SETTINGS,
 	PROJECT_TIED_ENTITIES,
-	runOutsideOrganizationBoundary
+	runOutsideOrganizationBoundary,
+	integratedUserPassword
 } from '@gauzy/core';
 import { HUBSTAFF_AUTHORIZATION_URL } from './hubstaff.config';
 import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
@@ -2141,7 +2142,7 @@ export class HubstaffService {
 							preferredComponentLayout: ComponentLayoutStyleEnum.TABLE,
 							thirdPartyId: user.id
 						},
-						password: env.defaultIntegratedUserPass,
+						password: integratedUserPassword(),
 						organization,
 						startedWorkOn: new Date(moment().format('YYYY-MM-DD HH:mm:ss')),
 						isActive,

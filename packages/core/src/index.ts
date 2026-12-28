@@ -301,7 +301,7 @@ export { AutomationTaskSyncCommand, TaskCreateCommand, TaskModule, TaskService, 
 export { normalizeTaskKey, parseTaskReference, parseTaskReferences, TASK_REFERENCES_MAX } from './lib/tasks/task-reference';
 export { TaskLinkClosedEvent } from './lib/tasks/events/task-link-closed.event';
 
-export { IntegrationModule, IntegrationService } from './lib/integration';
+export { IntegrationModule, IntegrationService, integratedUserPassword } from './lib/integration';
 export {
 	DEFAULT_ENTITY_SETTINGS,
 	IntegrationEntitySettingModule,
