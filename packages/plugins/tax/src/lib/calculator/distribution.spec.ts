@@ -135,13 +135,52 @@ describe('the amounts lines are taxed on after a document discount', () => {
 		expect(taxed(euros('0.005', '9.994'), '0', true)).toEqual(['0.01', '9.99']);
 	});
 
+	it('takes the lines to zero, and no further, when all of their nets rounds to more than they do', () => {
+		expect(taxed(euros('0.014', '0.014'), '0.028', false)).toEqual(['0', '0']);
+		expect(taxed(euros('-0.014', '-0.014'), '-0.028', false)).toEqual(['0', '0']);
+		// A line that rounds to nothing still holds a part of what is discounted.
+		expect(taxed(euros('0.014', '0.004'), '0.018', false)).toEqual(['0', '0']);
+		expect(taxed(euros('0.004', '0.004'), '0.008', false)).toEqual(['0', '0']);
+		// The credit beside the charges is not theirs to be discounted, and stays as it is.
+		expect(taxed(euros('0.014', '-5', '0.014'), '0.028', false)).toEqual(['0', '-5', '0']);
+	});
+
+	it('leaves no line below zero for any discount within nets finer than the currency', () => {
+		const below: string[] = [];
+
+		for (let first = 0; first <= 20; first += 2) {
+			for (let second = 0; second <= 20; second += 2) {
+				for (let discount = 0; discount <= first + second; discount++) {
+					const [one, other, off] = [first, second, discount].map((mills) => (mills / 1000).toFixed(3));
+					const charge = taxed(euros(one, other), off, false);
+					const credit = taxed(euros(`-${one}`, `-${other}`), `-${off}`, false);
+
+					if ([...charge, ...credit.map((amount) => String(-amount))].some((amount) => Number(amount) < 0)) {
+						below.push(`${one} and ${other} less ${off}: ${charge}, as a credit ${credit}`);
+					}
+				}
+			}
+		}
+
+		expect(below).toEqual([]);
+	});
+
 	it('takes the whole of a discount that is larger than the nets', () => {
 		expect(taxed(euros('10', '20'), '33', false)).toEqual(['-1', '-2']);
 		expect(taxed(euros('0', '0'), '3', false)).toEqual(['-1.5', '-1.5']);
+		expect(taxed(euros('0.014', '0.014'), '0.029', false)).toEqual(['-0.01', '0']);
 	});
 
 	it('refuses a discount in another currency', () => {
 		expect(() => taxableAmounts(euros('10'), Money.of('1', 'USD'), false)).toThrow(/^MONEY_CURRENCY_MISMATCH/);
+	});
+
+	it('refuses it as well when discounts come after tax, instead of rounding the nets to its decimals', () => {
+		for (const discount of ['0', '1']) {
+			expect(() => taxableAmounts(euros('5', '10.49'), Money.of(discount, 'JPY'), true)).toThrow(
+				/^MONEY_CURRENCY_MISMATCH/
+			);
+		}
 	});
 
 	it('keeps the full nets when discounts come after tax', () => {

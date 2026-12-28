@@ -157,15 +157,23 @@ function sharesByWeight(whole: bigint, weights: readonly IExactFraction[]): IExa
  * part of it unless every line is. An organization whose discounts come after tax is taxed on the full nets, and the
  * discount is taken off the total elsewhere.
  *
+ * Nets finer than the currency can round to less than their discount does: two of 0.014 hold 0.02, and a discount of
+ * 0.028, which is all of them, rounds to 0.03. It then takes the lines to zero and no further. A discount that is
+ * larger than the nets themselves is taken whole, below zero: whether a document may have one is for it to decide.
+ *
  * A document that already holds each line's share of its discount is taxed on its nets less those shares instead.
  *
  * @param nets The net of each line after the line's own discounts.
  * @param documentDiscount The discount on the document as a whole; below zero on a credit, whose nets are too.
  * @param discountAfterTax Whether the document discount leaves the taxed amounts as they are.
  * @returns The taxed amount of each line, at the currency's scale.
+ * @throws Error when a net and the discount are in different currencies, also when the discount comes after tax.
  */
 export function taxableAmounts(nets: readonly Money[], documentDiscount: Money, discountAfterTax: boolean): Money[] {
 	const { currency, decimals } = documentDiscount;
+	// The discount's scale rounds the nets, so another currency is refused before that; comparing the two does it.
+	nets.forEach((net) => net.compare(documentDiscount));
+
 	// Rounded first, as the calculator rounds them: a line then holds whole units, like the parts taken off it.
 	const rounded = nets.map((net) => net.round(RoundingMode.HALF_UP, decimals));
 
@@ -178,6 +186,20 @@ export function taxableAmounts(nets: readonly Money[], documentDiscount: Money, 
 	const shares = sharesByWeight(discount, weights.map(toFraction));
 	const limits = weights.map((weight, index) => (shares[index].numerator === 0n ? 0n : magnitude(weight)));
 	const fits = magnitude(discount) <= sumUnits(limits);
+
+	if (!fits) {
+		// What the lines that share the discount hold before rounding, those that round to zero included.
+		const sharing = nets.filter(
+			(net, index) =>
+				(weights[index] === 0n || limits[index] > 0n) &&
+				net.compareToZero() === documentDiscount.compareToZero()
+		);
+
+		if (documentDiscount.abs().lessThanOrEqual(Money.sum(sharing, currency, decimals).abs())) {
+			return rounded.map((net, index) => (limits[index] > 0n ? Money.zero(currency, decimals) : net));
+		}
+	}
+
 	const parts = roundApart(discount, shares, fits ? limits : undefined);
 
 	return rounded.map((net, index) => net.subtract(Money.fromMinorUnits(parts[index], currency, decimals)));
